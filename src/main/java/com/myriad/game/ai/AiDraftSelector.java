@@ -4,7 +4,6 @@ import com.myriad.character.CharacterType;
 import com.myriad.game.Faction;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -70,23 +69,10 @@ public final class AiDraftSelector {
             }
         }
 
-        // 1. Handle solo pinned character (keep seat difficulty & assist even if substituted).
-        if (seat.hasPinnedCharacter()) {
-            CharacterType pinned = CharacterType.byId(seat.pinnedCharacterId());
-            if (pinned != null && AiHeroPool.contains(pinned)) {
-                if (!lockedSet.contains(pinned) && !allyHighlightSet.contains(pinned)) {
-                    return new Decision(pinned, false, null);
-                }
-                Set<CharacterType> forbidden = EnumSet.copyOf(lockedSet);
-                forbidden.addAll(allyHighlightSet);
-                List<CharacterType> subs = AiHeroPool.orderedSubstitutes(pinned, forbidden);
-                if (subs.isEmpty()) {
-                    subs = AiHeroPool.orderedSubstitutes(pinned, lockedSet);
-                }
-                if (!subs.isEmpty()) {
-                    return new Decision(subs.getFirst(), true, pinned);
-                }
-            }
+        // A legal solo assignment overrides all composition preferences.
+        CharacterType pinned = seat.hasPinnedCharacter() ? CharacterType.byId(seat.pinnedCharacterId()) : null;
+        if (AiHeroPool.contains(pinned) && !lockedSet.contains(pinned) && !allyHighlightSet.contains(pinned)) {
+            return new Decision(pinned, false, null);
         }
 
         // 2. Build legal candidates from the 6-hero pool avoiding locked roles & ally active highlights.
@@ -123,9 +109,17 @@ public final class AiDraftSelector {
                 .filter(c -> !reservedForOtherPins.contains(c))
                 .toList();
         List<CharacterType> poolToScore = unreserved.isEmpty() ? candidates : unreserved;
+        if (AiHeroPool.contains(pinned)) {
+            // A forced substitution must not take the next seat's requested hero
+            // and trigger further substitutions down the draft order.
+            Set<CharacterType> excluded = EnumSet.allOf(CharacterType.class);
+            excluded.removeAll(poolToScore);
+            var replacement = AiHeroPool.orderedSubstitutes(pinned, excluded).getFirst();
+            return new Decision(replacement, true, pinned);
+        }
 
-        // 3. Analyze ally composition (locked + ally highlights across all 17 heroes) & enemy public locks.
-        List<CharacterType> allyComp = new ArrayList<>();
+        // Count distinct allied intentions once. Opponent composition comes only from public locks.
+        Set<CharacterType> allyComp = EnumSet.noneOf(CharacterType.class);
         List<CharacterType> enemyLocked = new ArrayList<>();
         Faction myFaction = seat.faction();
         if (allSeats != null) {
@@ -136,9 +130,12 @@ public final class AiDraftSelector {
                 if (other.faction() == myFaction) {
                     if (lockedHero != null) {
                         allyComp.add(lockedHero);
-                    } else if (allyShownPicks != null) {
-                        CharacterType shown = CharacterType.byId(allyShownPicks.get(other.playerId()));
-                        if (shown != null) allyComp.add(shown);
+                    } else {
+                        CharacterType shown = allyShownPicks == null ? null : CharacterType.byId(allyShownPicks.get(other.playerId()));
+                        if (shown != null && allyHighlightSet.contains(shown)) allyComp.add(shown);
+                        CharacterType allyPin = CharacterType.byId(other.pinnedCharacterId());
+                        if (reservedForOtherPins.contains(allyPin) && !lockedSet.contains(allyPin)
+                                && !allyHighlightSet.contains(allyPin)) allyComp.add(allyPin);
                     }
                 } else if (lockedHero != null) {
                     enemyLocked.add(lockedHero);
@@ -148,6 +145,7 @@ public final class AiDraftSelector {
 
         boolean hasFrontline = allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h).isFrontline());
         boolean hasRanged = allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h).isRanged());
+        boolean hasCarry = allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h).isDamageCarry());
         boolean hasSupport = allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h) == AiHeroPool.Role.SUPPORT);
         long meleeCount = allyComp.stream().filter(h -> !AiHeroPool.roleOf(h).isRanged()).count();
         long squishyCount = allyComp.stream().filter(h -> !AiHeroPool.roleOf(h).isFrontline()).count();
@@ -156,6 +154,19 @@ public final class AiDraftSelector {
         boolean enemyHasFrontline = enemyLocked.stream().anyMatch(h -> AiHeroPool.roleOf(h).isFrontline());
         boolean enemyHasAssassin = enemyLocked.stream().anyMatch(h -> AiHeroPool.roleOf(h) == AiHeroPool.Role.ASSASSIN);
 
+        // Complete the trio when everyone else's role is known. A support can
+        // provide reach but isn't a damage carry. An assassin can supply damage
+        // when both ranged carries are taken. Keep scoring if no trio fits.
+        if (allyComp.size() == 2) {
+            var balanced = poolToScore.stream().filter(cand -> {
+                var role = AiHeroPool.roleOf(cand);
+                return (hasFrontline || role.isFrontline())
+                        && (hasRanged || role.isRanged())
+                        && (hasCarry || role.isDamageCarry());
+            }).toList();
+            if (!balanced.isEmpty()) poolToScore = balanced;
+        }
+
         CharacterType best = poolToScore.getFirst();
         double bestScore = Double.NEGATIVE_INFINITY;
         for (CharacterType cand : poolToScore) {
@@ -163,7 +174,8 @@ public final class AiDraftSelector {
             double score = 0.0;
             // Prioritize filling missing frontline and ranged DPS.
             if (!hasFrontline && role.isFrontline()) score += 4.5;
-            if (!hasRanged && (role == AiHeroPool.Role.RANGED_DPS || role == AiHeroPool.Role.MAGE)) score += 4.2;
+            if ((!hasRanged || (hasFrontline && hasSupport && !hasCarry))
+                    && (role == AiHeroPool.Role.RANGED_DPS || role == AiHeroPool.Role.MAGE)) score += 4.2;
             if (!hasRanged && role == AiHeroPool.Role.SUPPORT) score += 2.2;
             // Avoid extreme all-melee or all-squishy compositions when alternatives exist.
             if (meleeCount >= 2 && !role.isRanged()) score -= 3.5;

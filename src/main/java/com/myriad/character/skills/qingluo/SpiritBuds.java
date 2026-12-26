@@ -37,6 +37,8 @@ public final class SpiritBuds {
     public static final double ALLY_PICKUP_RADIUS = 1.8;
     public static final double ENEMY_STOMP_RADIUS = 1.5;
     public static final double BLOOM_RADIUS = 4.5;
+    public static final float BLOOM_HEAL_BASE = 65f, BLOOM_HEAL_PER_LEVEL = 4f, BLOOM_HEAL_SCALE = .45f;
+    public static final float BLOOM_DAMAGE_BASE = 45f, BLOOM_DAMAGE_PER_LEVEL = 3f, BLOOM_DAMAGE_SCALE = .30f;
     public static final double COMBAT_ABSORB_RADIUS = 6.0;
     public static final float COMBAT_GROWTH_PER_100_DMG = 25.0f;
     public static final float UNRIPE_HEAL_RATIO = 0.45f;
@@ -152,14 +154,14 @@ public final class SpiritBuds {
         PlayerData data = PlayerDataProvider.get(owner);
         int level = Math.max(1, data.getLevel());
         float spell = (float) Math.max(0.0, owner.getAttributeValue(ModAttributes.SPELL_POWER));
-        return 65f + 4f * (level - 1) + 0.45f * spell;
+        return BLOOM_HEAL_BASE + BLOOM_HEAL_PER_LEVEL * (level - 1) + BLOOM_HEAL_SCALE * spell;
     }
 
     public static float bloomBaseDamage(ServerPlayer owner) {
         PlayerData data = PlayerDataProvider.get(owner);
         int level = Math.max(1, data.getLevel());
         float spell = (float) Math.max(0.0, owner.getAttributeValue(ModAttributes.SPELL_POWER));
-        return 45f + 3f * (level - 1) + 0.30f * spell;
+        return BLOOM_DAMAGE_BASE + BLOOM_DAMAGE_PER_LEVEL * (level - 1) + BLOOM_DAMAGE_SCALE * spell;
     }
 
     public static int cap(ServerPlayer owner) {

@@ -15,6 +15,12 @@ public final class AiSchedulerBudget {
     public static final int DEFAULT_MAX_RAYCASTS = 6;
 
     private static final int SAMPLE_WINDOW = 512;
+    // Entire-round histogram. 10 microsecond bins, capped at one 50 ms server tick;
+    // keep the exact maximum separately. No per-tick allocation or sorting on the hot path.
+    private static final int BIN_NS = 10_000;
+    private static final int[] MATCH_BINS = new int[5001];
+    private static int matchSamples;
+    private static long matchMaxNs;
 
     private static long tickBudgetNanos = DEFAULT_TICK_BUDGET_NANOS;
     private static long currentTickId = Long.MIN_VALUE;
@@ -48,6 +54,9 @@ public final class AiSchedulerBudget {
         sampleCount = 0;
         totalDegradedCalls = 0L;
         Arrays.fill(TICK_SAMPLES, 0L);
+        Arrays.fill(MATCH_BINS, 0);
+        matchSamples = 0;
+        matchMaxNs = 0;
     }
 
     public static void beginTick(long gameTime) {
@@ -107,7 +116,7 @@ public final class AiSchedulerBudget {
 
     /** Staggered macro refresh (8 ticks per seat so objective collapses & crab steals react fast). */
     public static boolean shouldRunMacro(int seatIndex, long gameTime) {
-        return Math.floorMod(gameTime + seatIndex * 2L, 8L) == 0L;
+        return Math.floorMod(gameTime + seatIndex * 3L, 8L) == 0L;
     }
 
     public static int currentTickDegradations() {
@@ -116,13 +125,9 @@ public final class AiSchedulerBudget {
 
     public static Telemetry snapshotTelemetry() {
         if (currentTickId != Long.MIN_VALUE && currentTickSpentNanos > 0L) {
-            // Include current tick in live snapshot without mutating ring buffer.
-            int n = Math.min(SAMPLE_WINDOW, sampleCount + 1);
-            long[] copy = new long[n];
-            if (sampleCount > 0) {
-                System.arraycopy(TICK_SAMPLES, 0, copy, 0, Math.min(sampleCount, SAMPLE_WINDOW - 1));
-            }
-            copy[n - 1] = currentTickSpentNanos;
+            // The next slot is the oldest sample after wraparound.
+            long[] copy = Arrays.copyOf(TICK_SAMPLES, Math.min(SAMPLE_WINDOW, sampleCount + 1));
+            copy[sampleCursor] = currentTickSpentNanos;
             return computeStats(copy);
         }
         if (sampleCount == 0) {
@@ -132,7 +137,32 @@ public final class AiSchedulerBudget {
         return computeStats(copy);
     }
 
+    /** Distribution of completed ticks, plus the current tick without inserting it twice. */
+    public static Telemetry matchTelemetry() {
+        int n = matchSamples + (currentTickSpentNanos > 0 ? 1 : 0);
+        return new Telemetry(n, percentile(n, 0.50), percentile(n, 0.95), percentile(n, 0.99),
+                Math.max(matchMaxNs, currentTickSpentNanos) / 1_000_000.0, totalDegradedCalls);
+    }
+
+    private static double percentile(int n, double quantile) {
+        if (n == 0) return 0;
+        int current = currentTickSpentNanos > 0 ? bucket(currentTickSpentNanos) : -1;
+        int index = (int) ((n - 1) * quantile);
+        for (int i = 0; i < MATCH_BINS.length; i++) {
+            index -= MATCH_BINS[i] + (i == current ? 1 : 0);
+            if (index < 0) return i * BIN_NS / 1_000_000.0;
+        }
+        return 0;
+    }
+
+    private static int bucket(long ns) {
+        return (int) Math.min(MATCH_BINS.length - 1, (ns + BIN_NS - 1) / BIN_NS);
+    }
+
     private static void recordSample(long nanos) {
+        MATCH_BINS[bucket(nanos)]++;
+        matchMaxNs = Math.max(matchMaxNs, nanos);
+        matchSamples++;
         TICK_SAMPLES[sampleCursor] = nanos;
         sampleCursor = (sampleCursor + 1) % SAMPLE_WINDOW;
         if (sampleCount < SAMPLE_WINDOW) sampleCount++;

@@ -55,8 +55,7 @@ public final class WinterBastionSkill extends AbilitySkill {
         }
         float dmg = DAMAGE.value(c);
         for (var t : c.enemies(c.player.position(), ENEMY_RADIUS)) {
-            c.damage(t, dmg, DAMAGE.kind());
-            FrostShatter.directBrittleFreeze(c, t);
+            FrostShatter.damageThen(c, t, dmg, DAMAGE.kind(), true, () -> FrostShatter.directBrittleFreeze(c, t));
         }
         IceBarriers.spawnBastion(c, c.player.position(), c.forward(1));
         AbilityVisuals.burst(c, c.player.position(), ENEMY_RADIUS);

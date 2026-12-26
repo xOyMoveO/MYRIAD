@@ -7,20 +7,21 @@ import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.engine.AiTerritorySafety;
+import com.myriad.game.arena.MonsterType;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lobby.RecallSystem;
 import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Cherry Front 3v3 macro planner integrated with {@link AiTeamCoordinator} and real-map topology:
- * - Coordinated base defense, win-fight crystal/tower siege, Rift Crab contests & steals,
- *   pincer shutdown collapses, early 0:20 wing-camp XP splits (adapting to cherry_v3 320% camp XP!),
- *   and anti-trickle regrouping.
- * - Eliminates the passive "fountain cowardice" loop (tight recovery thresholds, fast exit once
- *   battle-ready, no mid-fight recall spam) while preserving clean fountain healing when critically low.
- * - Preserves support/tank minion last-hit yielding ("让刀") and never recalls purely for shopping.
+ * Turns shared, sight-limited team plans into individual movement goals on Cherry Front.
+ * Each seat remembers its current rotation, so a momentary loss of vision doesn't cause
+ * repeated U-turns. Base pressure, player calls and safe siege windows can interrupt it.
  */
 public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     public enum Directive {
@@ -58,6 +59,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private static final double CAMP_INTERRUPT_SUPPORT_RANGE = 30.0;
 
     private final AiTeamSignalCoordinator signals;
+    private MatchSeat publisher;
+    private AiTeamOrders.Revision adopted = AiTeamOrders.Revision.NONE;
     private Plan lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
     private boolean recoveringToFountain;
 
@@ -67,6 +70,20 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private Vec3 committedGoal;
     private long committedSinceTick = -1L;
     private long committedExpectedSpawnTick = -1L;
+    private Vec3 campLookout;
+    private long returnFromLookout;
+    private long campRetryTick;
+    private long crabRetryTick;
+    private long crabProgressTick;
+    private double bestCrabDistance;
+    private float lowestCrabHealth;
+    private AiObservation.CampView lastSeenCrab;
+    private long crabSeenAt;
+    private boolean disengaging;
+    private float knownCrystalHealth = -1f;
+    private float knownInnerHealth = -1f;
+    private UUID lastHitStructure;
+    private long structureAlarmUntil;
 
     // Dynamic support anchor hysteresis so Support follows whoever actively drives fights/tempo
     // (frontline carry, bruiser, mage, or injured ally) instead of permanently gluing to one laner!
@@ -82,13 +99,43 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     @Override
+    public void observe(AiObservation delayed, MatchSeat seat, long now) {
+        if (publisher != null && !publisher.equals(seat)) reset();
+        publisher = seat;
+        AiTeamCoordinator.observe(delayed, seat, now);
+    }
+
+    @Override
+    public AiTeamCoordinator.TeamPlan teamPlan() { return adopted.plan(); }
+
+    /** Personal safety can revoke an accepted call on the normal tactical clock, even if
+     * long-horizon planning was deferred. A newer team proposal alone is never an interrupt. */
+    @Override
+    public boolean interrupt(AiObservation obs, long now) {
+        if (!adopted.valid(obs, now)) return true;
+        if (isDefendingBase()) return threatenedBase(obs, now) == null;
+        var self = obs.self();
+        if ((!recoveringToFountain || self.hpRatio() >= .45f) && threatenedBase(obs, now) != null) return true;
+        return !recoveringToFountain && criticallyLow(self);
+    }
+
+    private static boolean criticallyLow(AiObservation.SelfState self) {
+        return !self.hasHealingPill() && self.hpRatio() < (self.role().isFrontline() ? .28f : .32f);
+    }
+
+    @Override
     public boolean isRecoveringToFountain() {
         return recoveringToFountain;
     }
 
     @Override
     public boolean isDedicatedPveTask() {
-        return lastPlan.directive() == Directive.CLEAR_WING_CAMP;
+        return lastPlan.directive() == Directive.CLEAR_WING_CAMP || lastPlan.directive() == Directive.CONTEST_CRAB;
+    }
+
+    @Override
+    public boolean isDisengaging() {
+        return disengaging;
     }
 
     @Override
@@ -98,7 +145,16 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
     @Override
     public void reset() {
+        if (publisher != null) AiTeamCoordinator.leave(publisher);
+        publisher = null;
+        adopted = AiTeamOrders.Revision.NONE;
         recoveringToFountain = false;
+        disengaging = false;
+        lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
+        campRetryTick = crabRetryTick = 0;
+        lastSeenCrab = null;
+        knownCrystalHealth = knownInnerHealth = -1f;
+        lastHitStructure = null;
         clearCommitment();
         preferredSupportAllyId = null;
         supportAnchorLockUntilTick = -1L;
@@ -114,6 +170,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         committedGoal = null;
         committedSinceTick = -1L;
         committedExpectedSpawnTick = -1L;
+        campLookout = null;
     }
 
     private Plan commitCamp(String campId, Vec3 campPos, long expectedSpawnTick, long now, String reason) {
@@ -122,20 +179,47 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         committedGoal = campPos;
         committedSinceTick = now;
         committedExpectedSpawnTick = expectedSpawnTick;
+        campLookout = null;
         return new Plan(Directive.CLEAR_WING_CAMP, campPos, reason);
     }
 
     @Override
     public Vec3 planGoal(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
-        Plan plan = evaluate(obs, memory, seat, gameTime);
-        lastPlan = plan;
-        return plan.goal();
+        return evaluate(obs, memory, seat, gameTime).goal();
     }
 
     public Plan evaluate(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
+        disengaging = false;
+        Plan next = choosePlan(obs, seat, gameTime);
+        if (next.directive() != Directive.DEFEND_BASE && next.directive() != Directive.RECALL_SAFETY
+                && next.goal() != null && AiRouteEstimate.disconnected(obs.self().pos(), next.goal())) {
+            Vec3 mid = midLaneAnchor(obs, AiTeamCoordinator.nextEnemyStructure(obs, obs.self().faction()));
+            if (AiRouteEstimate.disconnected(obs.self().pos(), mid)) mid = reachableLanePoint(obs, mid);
+            adopted = AiTeamOrders.Revision.NONE;
+            clearCommitment();
+            next = new Plan(Directive.HOLD_MID_LANE, mid, "unreachable_goal");
+        }
+        if (lastPlan.directive() == Directive.CONTEST_CRAB && next.directive() != Directive.CONTEST_CRAB) {
+            // Another eligible scout may take over while a tier joins. Keep the former
+            // scout available if that teammate leaves. Personal failures still back off.
+            boolean handedOff = adopted.scout() != null && !obs.self().playerId().equals(adopted.scout())
+                    && AiTeamCoordinator.findLiveRiftCrab(obs) == null;
+            if (!handedOff) crabRetryTick = gameTime + 12 * 20L;
+        }
+        if (lastPlan.directive() == Directive.CLEAR_WING_CAMP && next.directive() != Directive.CLEAR_WING_CAMP) {
+            clearCommitment();
+            campRetryTick = gameTime + 10 * 20L;
+        }
+        lastPlan = next;
+        return next;
+    }
+
+    private Plan choosePlan(AiObservation obs, MatchSeat seat, long gameTime) {
         var self = obs.self();
         Faction myFaction = self.faction();
-        updateRecoveryLatch(obs, myFaction);
+        adopted = AiTeamOrders.Revision.NONE;
+        var threatenedBase = threatenedBase(obs, gameTime);
+        updateRecoveryLatch(obs, threatenedBase != null);
 
         // 0. Latched base-recovery commitment: finish walking onto the fountain heal pad & recover.
         if (recoveringToFountain) {
@@ -143,11 +227,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "fountain_recovery_latch");
         }
 
-        // 1. Highest priority: Own crystal or high-ground tower under emergency attack -> DROP EVERYTHING & DEFEND!
-        AiObservation.ObjectiveView threatenedBase = findThreatenedHighPriorityBase(obs, myFaction);
+        // Distinct defensive positions allow everyone to attack the wave without
+        // walking into the same spot inside the defended structure's collision box.
         if (threatenedBase != null) {
             clearCommitment();
-            return new Plan(Directive.DEFEND_BASE, threatenedBase.pos(), "base_emergency");
+            return interceptSiege(obs, seat, threatenedBase);
         }
 
         // 2. Active team signal integration (respects difficulty autonomy & universal suicidal dive rejection).
@@ -159,10 +243,28 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                         || self.pos().distanceToSqr(sigResponse.targetPos()) <= CAMP_INTERRUPT_SUPPORT_RANGE * CAMP_INTERRUPT_SUPPORT_RANGE;
                 if (reachableDuringCamp) {
                     clearCommitment();
-                    return new Plan(Directive.FOLLOW_SIGNAL, sigResponse.targetPos(), "ally_signal");
+                    disengaging = sigResponse.disengage();
+                    if (sigResponse.objective()) {
+                        Plan objective = signalledObjective(obs, seat, sigResponse.targetPos(), gameTime);
+                        if (objective != null) return objective;
+                    }
+                    return new Plan(Directive.FOLLOW_SIGNAL, sigResponse.targetPos(),
+                            disengaging ? "ally_warning" : "ally_signal");
                 }
             }
         }
+
+        // On a starved server a revoked objective must not hold the last offensive goal.
+        if (publisher != null && AiSchedulerBudget.isOverBudget(gameTime)) {
+            clearCommitment();
+            var next = AiTeamCoordinator.nextEnemyStructure(obs, myFaction);
+            return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, midLaneAnchor(obs, next)), "await_plan");
+        }
+        // Defense already used this seat's own alarm above. An older team call must not
+        // override the local all-clear or send the seat back to an abandoned objective.
+        var revision = AiTeamCoordinator.decision(obs, seat, gameTime);
+        if (revision.plan().call() != AiTeamCoordinator.PlayCall.DEFEND_BASE) adopted = revision;
+        var teamPlan = adopted.plan();
 
         // 3. Won teamfight / respawn-window evaluation!
         int aliveEnemies = obs.arena().aliveEnemyHeroCount();
@@ -177,58 +279,63 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "enemy_respawning_low_hp");
         }
 
-        // Consult Faction-level Shared Team Commander (for NORMAL/HARD coordinated macro!).
-        AiTeamCoordinator.TeamPlan teamPlan = AiTeamCoordinator.planFor(obs, seat, gameTime);
-
-        // Won fight or team siege call -> push towers in tier order or melt crystal directly!
-        AiObservation.ObjectiveView nextEnemyStruct = nextPushStructure(obs, myFaction);
-        boolean alliesHaveWaveNearStruct = nextEnemyStruct != null && hasAlliedMinionNear(obs, nextEnemyStruct.pos(), 16.0);
-        if (nextEnemyStruct != null
-                && ((aliveEnemies <= 1 && minEnemyRespawn >= PUSH_MIN_ENEMY_RESPAWN_TICKS)
-                    || (alliesHaveWaveNearStruct && aliveEnemies == 0)
-                    || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
-                    || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_TOWER)) {
+        // If there is no wave under the structure yet, clear the blocking wave or escort
+        // our own. Waiting by the tower while enemy minions kill the escort loses the window.
+        AiObservation.ObjectiveView nextEnemyStruct = AiTeamCoordinator.nextEnemyStructure(obs, myFaction);
+        boolean escorted = nextEnemyStruct != null && AiTerritorySafety.hasAlliedMinionUnderDefense(obs, nextEnemyStruct);
+        boolean uncollectedWave = AiTeamCoordinator.hasUncollectedLaneWave(obs, myFaction);
+        boolean outerPressure = AiTeamCoordinator.isOwnOuterPressured(obs, myFaction);
+        boolean push = (aliveEnemies <= 1 && minEnemyRespawn >= PUSH_MIN_ENEMY_RESPAWN_TICKS)
+                || (escorted && aliveEnemies == 0)
+                || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
+                || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_TOWER;
+        boolean window = (push || escorted) && nextEnemyStruct != null
+                && AiArrival.siege(obs, nextEnemyStruct, gameTime);
+        if (push && window) {
+            // A brief local tower window can end before the island scout even crosses
+            // the bridge back. Finish the approach if already much nearer to the crab.
+            // A base alarm, a won fight and an opportunity to end always take priority.
+            if (lastPlan.directive() == Directive.CONTEST_CRAB && !outerPressure
+                    && !nextEnemyStruct.isCrystal() && aliveEnemies >= 2 && self.hpRatio() >= .55f
+                    && self.pos().distanceToSqr(nextEnemyStruct.pos()) > 55 * 55 && isRoamer(obs)) {
+                Plan scout = crabRotation(obs, seat, teamPlan, uncollectedWave, false, gameTime);
+                if (scout != null && self.pos().distanceTo(scout.goal()) + 20 < self.pos().distanceTo(nextEnemyStruct.pos())) {
+                    return scout;
+                }
+            }
             clearCommitment();
             Directive dir = nextEnemyStruct.isCrystal() ? Directive.PUSH_CRYSTAL : Directive.PUSH_TOWER;
-            Vec3 siegeSpot = computeSiegeStandPoint(obs, nextEnemyStruct, seat);
-            return new Plan(dir, siegeSpot, "win_fight_push");
+            Vec3 siegeSpot = escorted ? computeSiegeStandPoint(obs, nextEnemyStruct, seat)
+                    : laneFrontPosition(obs, nextEnemyStruct, seat);
+            return new Plan(dir, approachAlongLane(obs, siegeSpot), escorted ? "wave_siege" : "clear_for_push");
         }
 
-        // 4. Rift Crab Steal / Team Contest (routed cleanly across real-map bridges via O(1) Flow Field!).
-        AiObservation.CampView liveCrab = findLiveRiftCrab(obs);
-        boolean stalemate = obs.arena().matchElapsedTicks() >= STALEMATE_TICKS;
-        boolean uncollectedWave = AiTeamCoordinator.hasUncollectedLaneWave(obs, myFaction);
-        if (liveCrab != null) {
-            boolean stealCall = teamPlan.call() == AiTeamCoordinator.PlayCall.STEAL_CRAB;
-            boolean teamCrabCall = stealCall || teamPlan.call() == AiTeamCoordinator.PlayCall.TEAM_CRAB;
-            boolean committedOnWay = lastPlan.directive() == Directive.CONTEST_CRAB
-                    && self.hpRatio() >= 0.42f
-                    && self.pos().distanceToSqr(liveCrab.pos()) <= 95.0 * 95.0;
-            boolean shouldLeaveLaneDefender = isDesignatedLaneAnchor(obs, seat)
-                    && (isOwnOuterTowerPressured(obs, myFaction) || (uncollectedWave && !committedOnWay))
-                    && !stealCall;
-            boolean readyForCrab = stealCall || stalemate || committedOnWay || (self.level() >= 3 && !uncollectedWave);
-            if ((teamCrabCall || (!shouldLeaveLaneDefender && readyForCrab && self.hpRatio() >= 0.45f))
-                    && !shouldLeaveLaneDefender) {
-                clearCommitment();
-                Vec3 crabSpot = computeCrabContestSpot(obs, liveCrab, seat);
-                return new Plan(Directive.CONTEST_CRAB, crabSpot,
-                        stealCall ? "steal_crab" : "contest_crab");
-            }
-        }
-
-        // 5. Critical HP safety (0.28 frontline / 0.32 ranged when out of pills -> eliminates 30%-HP tower-freeze!).
-        float criticalMacroHp = self.role().isFrontline() ? 0.28f : 0.32f;
-        if (self.hpRatio() < criticalMacroHp && !self.inOwnFountain() && !self.hasHealingPill()) {
+        // An expired attack window is still a good reason to approach the wave. Stage outside
+        // the ring, otherwise laneFrontPosition silently turns a lane order back into a dive.
+        if (escorted && !window && !uncollectedWave) {
+            adopted = AiTeamOrders.Revision.NONE;
             clearCommitment();
-            recoveringToFountain = true;
-            return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "critical_hp_retreat");
+            Vec3 near = behindWave(obs, nextEnemyStruct.pos(), AiTerritorySafety.effectiveDefenseRange(nextEnemyStruct) + 3);
+            return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, applyFormationSpread(obs, near, seat, 2)),
+                    "stage_next_wave");
         }
 
-        // 5b. Active Wing-Camp Commitment State Machine:
-        // Once the jungler has committed to clearing a camp (including 0:00 pre-spawn opening rotation),
-        // FINISH the camp (and seamlessly chain its adjacent paired small monster!) instead of turning
-        // back halfway when a distant mid-lane skirmish starts!
+        // 4. Keep someone on a crashing wave. Pressure on high ground already took priority.
+        if (outerPressure && (isLaneAnchor(obs) || !hasOtherAllyNearWave(obs))) {
+            return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, laneFrontPosition(obs, nextEnemyStruct, seat)),
+                    "catch_crashing_wave");
+        }
+        Plan crab = crabRotation(obs, seat, teamPlan, uncollectedWave, outerPressure, gameTime);
+        if (crab != null) return crab;
+
+        // Usually finish a camp pair. Return sooner when a teammate actually needs help
+        // or staying away from the wave would deepen an existing level deficit.
+        // A second tier can join the election just after the opening order. Yield only
+        // the very same camp that has since been assigned to the other participant.
+        if (committedCampId != null && committedCampId.equals(teamPlan.junglerCampId())
+                && teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId())) {
+            clearCommitment();
+        }
         Plan continuedCamp = continueCampCommitment(obs, teamPlan, gameTime);
         if (continuedCamp != null) {
             return continuedCamp;
@@ -255,35 +362,38 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 7. Opening Pre-Spawn & Mid-Game Wing Camp Farming (roamer commits cleanly to own-side camps!).
         boolean openingTempo = obs.arena().matchElapsedTicks() <= 75 * 20L && self.level() < 3;
         boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), openingTempo ? 15.0 : 24.0);
-        boolean allyHoldingMid = hasAliveAllyInLane(obs);
-        if (self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
-                && self.hpRatio() >= 0.52f && noCloseFight
+        boolean allyHoldingMid = hasOtherAllyNearWave(obs);
+        boolean canRotate = gameTime >= campRetryTick && !outerPressure && noCloseFight
+                && lastPlan.directive() != Directive.CLEAR_WING_CAMP;
+        if (canRotate && self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
+                && self.hpRatio() >= 0.52f
                 && (openingTempo || !uncollectedWave || allyHoldingMid
                         || self.pos().distanceToSqr(teamPlan.junglerCampPos()) <= 400.0)) {
             return commitCamp(teamPlan.junglerCampId(), teamPlan.junglerCampPos(),
                     teamPlan.junglerCampSpawnTick(), gameTime,
                     openingTempo ? "opening_wing_camp_rotation" : "team_tempo_wing_farm");
         }
-        if (!isDesignatedLaneAnchor(obs, seat)
-                && self.level() >= 3
-                && self.hpRatio() >= 0.60f
-                && noCloseFight
-                && !anyAllyInjuredInLane(obs)
-                && (!uncollectedWave || allyHoldingMid)) {
+        // Easy seats opportunistically take a nearby visible camp. Coordinated seats
+        // use the team assignment exclusively, never a second independent jungle route.
+        if (canRotate && seat != null && seat.difficulty() == AiDifficulty.EASY
+                && isRoamer(obs) && self.level() >= 3 && self.hpRatio() >= 0.60f
+                && !anyAllyInjuredInLane(obs) && (!uncollectedWave || allyHoldingMid)) {
             AiObservation.CampView wingCamp = AiTeamCoordinator.findBestOwnSideCamp(
-                    obs, myFaction, self.pos(), self.level(), gameTime, true);
-            if (wingCamp != null && (!AiTeamCoordinator.isHeavyCamp(wingCamp.typeId()) || self.level() >= 4)) {
+                    obs, myFaction, self.pos(), self.level(), gameTime, false);
+            if (wingCamp != null && self.pos().distanceToSqr(wingCamp.pos()) <= 28 * 28) {
                 return commitCamp(wingCamp.spawnPointId(), wingCamp.pos(),
                         wingCamp.respawnAtTick(), gameTime, "elastic_wing_farm");
             }
         }
 
-        // 8. Anti-trickle Regroup / Goal Staging: sync up with approaching allies instead of inting 1v2/1v3!
+        // Keep formation when regrouping. A single waypoint for three players causes
+        // sustained body collisions and gives the opponent a free area attack.
         if (teamPlan.call() == AiTeamCoordinator.PlayCall.REGROUP_STAGING && teamPlan.primaryObjective() != null) {
-            return new Plan(Directive.SCREEN_ALLY, teamPlan.primaryObjective(), "team_regroup");
+            Vec3 meetup = applyFormationSpread(obs, teamPlan.primaryObjective(), seat, 3.2);
+            return new Plan(Directive.SCREEN_ALLY, meetup, "team_regroup");
         }
         if (!uncollectedWave) {
-            Vec3 stagingPoint = computeGoalStagingPoint(obs, myFaction);
+            Vec3 stagingPoint = computeGoalStagingPoint(obs);
             if (stagingPoint != null) {
                 return new Plan(Directive.SCREEN_ALLY, stagingPoint, "goal_staging_regroup");
             }
@@ -299,7 +409,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
 
         // 10. Flank positioning when mid wave is clear and fight is brewing (never abandon wave to wander jungle!).
-        if (!uncollectedWave && seat != null && seat.difficulty() == AiDifficulty.HARD
+        if (!uncollectedWave && seat != null && seat.difficulty() != AiDifficulty.EASY
                 && self.playerId().equals(teamPlan.flankerId())
                 && teamPlan.flankWaypoint() != null
                 && self.level() >= 4
@@ -313,10 +423,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // shadows whichever active ally needs peel/healing or is driving mid/river/frontline tempo
         // (while still holding mid when a lane wave would otherwise crash uncontested!).
         if (self.role() == AiHeroPool.Role.SUPPORT && !obs.allies().isEmpty()) {
-            boolean midNeedsEmergencyCover = isOwnOuterTowerPressured(obs, myFaction)
+            boolean midNeedsEmergencyCover = outerPressure
                     || (uncollectedWave && !hasOtherAllyNearWave(obs));
             if (!midNeedsEmergencyCover) {
-                AiObservation.AllyHeroView anchor = selectDynamicSupportAnchor(obs, gameTime);
+                AiObservation.AllyHeroView anchor = selectDynamicSupportAnchor(obs, teamPlan, gameTime);
                 if (anchor != null) {
                     Vec3 supportPos = computeSupportTriangulatedSpot(obs, anchor, seat);
                     if (supportPos != null && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, supportPos)) {
@@ -328,7 +438,128 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // 11. Default: actively farm enemy lane wave (soak/last-hit XP & gold!) or escort wave into enemy structure!
         Vec3 laneFront = laneFrontPosition(obs, nextEnemyStruct, seat);
-        return new Plan(Directive.HOLD_MID_LANE, laneFront, nextEnemyStruct != null ? "lane_pressure" : "push_crystal");
+        return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, laneFront),
+                nextEnemyStruct != null ? "lane_pressure" : "push_crystal");
+    }
+
+    /** A location ping can name a visible camp, but never creates a visible unit. */
+    private Plan signalledObjective(AiObservation obs, MatchSeat seat, Vec3 point, long now) {
+        var next = AiTeamCoordinator.nextEnemyStructure(obs, obs.self().faction());
+        if (next != null && point.distanceToSqr(next.pos()) < 8 * 8
+                && AiTerritorySafety.hasAlliedMinionUnderDefense(obs, next)) {
+            return new Plan(next.isCrystal() ? Directive.PUSH_CRYSTAL : Directive.PUSH_TOWER,
+                    computeSiegeStandPoint(obs, next, seat), "signalled_siege");
+        }
+        AiObservation.CampView marked = null;
+        double closest = 7 * 7;
+        for (var camp : obs.camps()) {
+            double d2 = camp.pos().distanceToSqr(point);
+            if (!camp.alive() || d2 >= closest || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, camp.pos())
+                    || AiTerritorySafety.isInEnemyDefenseDanger(obs, camp.pos())) continue;
+            marked = camp;
+            closest = d2;
+        }
+        if (marked == null) return null;
+        if (!marked.riftCrab()) {
+            return commitCamp(marked.spawnPointId(), marked.pos(), -1L, now, "signalled_camp");
+        }
+        rememberCrab(marked, now);
+        if (lastPlan.directive() != Directive.CONTEST_CRAB) {
+            crabProgressTick = now;
+            bestCrabDistance = obs.self().pos().distanceTo(marked.pos());
+            lowestCrabHealth = marked.health();
+        }
+        return new Plan(Directive.CONTEST_CRAB, computeCrabContestSpot(obs, marked, seat), "signalled_crab");
+    }
+
+    private void rememberCrab(AiObservation.CampView crab, long now) {
+        if (crab.alive()) {
+            lastSeenCrab = crab;
+            crabSeenAt = now;
+        } else if (!crab.unscouted()) {
+            lastSeenCrab = null;
+        }
+    }
+
+    private Plan crabRotation(AiObservation obs, MatchSeat seat, AiTeamCoordinator.TeamPlan teamPlan,
+            boolean uncollectedWave, boolean outerPressure, long now) {
+        var self = obs.self();
+        if (seat == null || now < crabRetryTick || self.hpRatio() < 0.42f || obs.arena().hasRiftSiegeBuff()) return null;
+        AiObservation.CampView crab = null;
+        for (var camp : obs.camps()) {
+            if (camp.riftCrab()) {
+                crab = camp;
+                break;
+            }
+        }
+        if (crab == null) return null;
+        int opposition = AiTeamCoordinator.countNearbyActiveEnemies(obs, crab.pos(), 19);
+        int window = AiArrival.crabWindow(crab, now, opposition);
+        int arrival = AiArrival.crabTicks(obs, self.pos(), self.role(), crab.pos());
+        if (arrival > window || opposition > 0 && AiArrival.crabReady(obs, crab.pos(), window) < opposition) return null;
+        // Only the elected scout may begin a long unopposed trip. The other two seats can
+        // join from nearby or keep their wave. Existing public spawn timing still gates departure.
+        if (opposition == 0 && arrival > 15 * 20 && lastPlan.directive() != Directive.CONTEST_CRAB
+                && !isRoamer(obs)) return null;
+        rememberCrab(crab, now);
+        boolean continuing = lastPlan.directive() == Directive.CONTEST_CRAB;
+        boolean steal = teamPlan.call() == AiTeamCoordinator.PlayCall.STEAL_CRAB;
+        double distance = self.pos().distanceTo(crab.pos());
+        if (isLaneAnchor(obs)) {
+            if (!continuing && opposition == 0 && crab.alive() && !isRoamer(obs)
+                    && AiArrival.crabReady(obs, crab.pos(), window) >= 3) return null;
+            if ((outerPressure || uncollectedWave) && (!continuing || distance > 25.0 || outerPressure)) return null;
+            // Don't send the last wave clearer across both bridges for an uncontested
+            // camp. A distant scout and a second teammate can already finish it.
+            if (!continuing && !steal && distance > VisionSystem.PLAYER_VISION_RADIUS
+                    && !isRoamer(obs) && obs.arena().aliveEnemyHeroCount() > 1) return null;
+        }
+        if (!crab.alive()) {
+            // Crossing a bridge can briefly hide the island. Finish approaching the last
+            // sighting, without granting combat permission against a hidden monster.
+            if (crab.unscouted() && continuing && !outerPressure && lastSeenCrab != null
+                    && now - crabSeenAt <= 40 && distance > 9) {
+                return new Plan(Directive.CONTEST_CRAB, computeCrabContestSpot(obs, lastSeenCrab, seat),
+                        "recheck_last_crab_sighting");
+            }
+            // Only one healthy roamer scouts the marked island. HARD anticipates the
+            // public spawn timer by its travel time. NORMAL checks after the spawn.
+            if (seat.difficulty() == AiDifficulty.EASY || !isRoamer(obs)
+                    || self.level() < 3 || self.hpRatio() < 0.55f || outerPressure) return null;
+            if (crab.unscouted() && distance < 9.0) return null;
+            if (!continuing && (!hasNoCloseEnemy(obs, self.pos(), 18.0)
+                    || (uncollectedWave && (behindInLevels(obs) || !hasOtherAllyNearWave(obs))))) return null;
+            double travel = AiRouteEstimate.distance(obs, self.pos(), crab.pos(), 4);
+            long advance = seat.difficulty() == AiDifficulty.HARD ? Math.min(400, (long) (travel * 3.4)) : 0;
+            long wait = crab.unscouted()
+                    ? obs.arena().tempo().firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB) - obs.arena().matchElapsedTicks()
+                    : crab.respawnAtTick() - now;
+            if (wait > advance + (continuing ? 80 : 0)) return null;
+        } else if (seat.difficulty() == AiDifficulty.EASY) {
+            if (distance > 34 || (!continuing && (self.hpRatio() < 0.58f || uncollectedWave))) return null;
+        } else if (!steal && teamPlan.call() != AiTeamCoordinator.PlayCall.TEAM_CRAB) {
+            // Personal sight reaches beyond the team rally radius. A scout crossing
+            // that annulus should not reverse on the very tick the crab becomes visible.
+            boolean scouting = isRoamer(obs) && self.hpRatio() >= .55f
+                    && distance <= VisionSystem.PLAYER_VISION_RADIUS + 3
+                    && hasNoCloseEnemy(obs, self.pos(), 15);
+            if (!continuing || (distance > 24.0 && !scouting) || outerPressure) return null;
+        }
+
+        // When a fight on the bridge stalls, stop ordering an endless rotation. A
+        // legitimate approach or a shrinking health bar keeps the commitment alive.
+        if (!continuing || distance + 3.0 < bestCrabDistance) {
+            bestCrabDistance = distance;
+            crabProgressTick = now;
+            if (!continuing) lowestCrabHealth = Float.POSITIVE_INFINITY;
+        }
+        if (crab.alive() && crab.health() < lowestCrabHealth) {
+            lowestCrabHealth = crab.health();
+            crabProgressTick = now;
+        }
+        if (now - crabProgressTick >= 15 * 20L) return null;
+        return new Plan(Directive.CONTEST_CRAB, computeCrabContestSpot(obs, crab, seat),
+                !crab.alive() ? "scout_crab" : steal ? "steal_crab" : "contest_crab");
     }
 
     /**
@@ -360,8 +591,30 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         AiObservation.CampView target = findTrackedCamp(obs, committedCampId, committedGoal);
         if (target != null) {
+            if (obs.arena().matchElapsedTicks() >= obs.arena().tempo().firstWaveTicks()
+                    && (behindInLevels(obs) || anyAllyInjuredInLane(obs))
+                    && (target.unscouted() || self.pos().distanceToSqr(target.pos()) > 14 * 14
+                        || target.health() > target.maxHealth() * 0.65f)
+                    && hasNearbyWave(obs, 32.0)) {
+                clearCommitment();
+                return null;
+            }
+            // First spawn may occur before arrival. Public map markers then become
+            // unscouted until team vision reaches the camp, not evidence of a kill.
+            if (target.unscouted() && self.pos().distanceToSqr(target.pos()) > 9 * 9) {
+                return new Plan(Directive.CLEAR_WING_CAMP, target.pos(), "check_camp");
+            }
+            // AI observes the arena before monsters spawn on the same server tick.
+            // At a known due time allow one second for the next delayed sighting.
+            // An empty marker never gives the combat router an attackable target.
+            if (target.unscouted() && committedExpectedSpawnTick > 0
+                    && now >= committedExpectedSpawnTick && now - committedExpectedSpawnTick <= 20
+                    && hasNoCloseEnemy(obs, self.pos(), 15)) {
+                return new Plan(Directive.CLEAR_WING_CAMP, target.pos(), "check_due_camp");
+            }
             if (target.alive()) {
                 committedGoal = target.pos();
+                committedExpectedSpawnTick = -1;
                 return new Plan(Directive.CLEAR_WING_CAMP, target.pos(), "committed_camp_clear");
             }
             // Still approaching / waiting for the SAME pre-spawn window we committed to (not yet killed & respawned!).
@@ -372,6 +625,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if (sameSpawnWindow) {
                 committedGoal = target.pos();
                 committedExpectedSpawnTick = target.respawnAtTick();
+                Vec3 lookout = openingLookout(obs, now);
+                if (lookout != null) return new Plan(Directive.CLEAR_WING_CAMP, lookout, "watch_camp_entrance");
                 return new Plan(Directive.CLEAR_WING_CAMP, target.pos(), "committed_camp_prespawn");
             }
         }
@@ -383,6 +638,41 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
         clearCommitment();
         return null;
+    }
+
+    /** Use spare time on the first clear to watch the enemy approach once. Keep the
+     * actual camp as the commitment and reserve 3.5 seconds to walk back before spawn. */
+    private Vec3 openingLookout(AiObservation obs, long now) {
+        if (obs.arena().matchElapsedTicks() >= obs.arena().tempo().firstWaveTicks()) return null;
+        long remaining = committedExpectedSpawnTick - now;
+        if (campLookout == null) {
+            if (remaining <= 8 * 20 || obs.self().pos().distanceToSqr(committedGoal) > 4 * 4) return null;
+            Vec3 enemyBase = obs.arena().enemyFountain();
+            Vec3 ownBase = obs.arena().ownFountain();
+            if (enemyBase == null || ownBase == null) return null;
+            Vec3 approach = enemyBase.subtract(committedGoal).multiply(1, 0, 1).normalize();
+            if (approach.lengthSqr() < .01) return null;
+            Vec3 point = committedGoal.add(approach.scale(10));
+            if (point.distanceToSqr(ownBase) >= point.distanceToSqr(enemyBase)
+                    || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, point)
+                    || AiTerritorySafety.isInsideEnemyDefenseRange(obs, point, 4)) return null;
+            for (var ally : obs.allies()) {
+                if (ally.alive() && ally.pos().distanceToSqr(point) < 10 * 10) return null;
+            }
+            campLookout = point;
+            returnFromLookout = Math.min(now + 6 * 20, committedExpectedSpawnTick - 70);
+        }
+        if (now >= returnFromLookout || remaining <= 70) return null;
+        var grid = AiArenaNavGrid.active();
+        if (obs.self().hpRatio() < .75 || !obs.visibleHazards().isEmpty()
+                || !hasNoCloseEnemy(obs, campLookout, 17) || !hasNoCloseEnemy(obs, committedGoal, 14)
+                || AiArenaNavGrid.segmentHitsHostileBarrier(committedGoal, campLookout, obs, .55)
+                || grid != null && (!grid.hasSweptClearLine(committedGoal, campLookout, obs, true, null, now)
+                                || !grid.hasSweptClearLine(campLookout, committedGoal, obs, true, null, now))) {
+            returnFromLookout = now;
+            return null;
+        }
+        return campLookout;
     }
 
     private static AiObservation.CampView findTrackedCamp(AiObservation obs, String campId, Vec3 fallbackPos) {
@@ -435,28 +725,107 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         float hpRatio = enemyMinion.hpRatio();
         if (hpRatio > 0.35f || hpRatio < 0.12f) return false;
         for (var ally : obs.allies()) {
-            if (!ally.alive()) continue;
-            if (ally.role().isDamageCarry() && ally.pos().distanceToSqr(enemyMinion.pos()) <= 81.0) {
+            if (!ally.alive() || ally.crowdControlled()) continue;
+            double reach = ally.role().isRanged() ? 12.0 : 4.0;
+            if (ally.role().isDamageCarry() && ally.pos().distanceToSqr(enemyMinion.pos()) <= reach * reach) {
                 return true;
             }
         }
         return false;
     }
 
-    /**
-     * Disciplined fountain recovery latch (eliminates 44%-of-match fountain camping!):
-     * - Latches ON only when truly critical (<24-28% HP without potion) OR already on/beside fountain damaged.
-     * - Releases cleanly at >=85% HP & >=65% mana, OR immediately during base emergency at >=45% HP!
-     */
-    private void updateRecoveryLatch(AiObservation obs, Faction myFaction) {
+    /** Meet the actual approach lane, not a fixed tile behind the crystal. */
+    private static Plan interceptSiege(AiObservation obs, MatchSeat seat, AiObservation.ObjectiveView structure) {
+        var self = obs.self();
+        Vec3 center = structure.pos();
+        // A distant defender must return to the structure itself first. The wave can
+        // move substantially during a recall, so choose the intercept only on approach.
+        Vec3 home = obs.arena().ownCrystal() != null ? obs.arena().ownCrystal() : center;
+        if (self.pos().distanceToSqr(home) > 36 * 36 && self.pos().distanceToSqr(center) > 36 * 36) {
+            return new Plan(Directive.DEFEND_BASE, center, "return_to_base");
+        }
+        Vec3 wave = null, attacker = null;
+        double waveD2 = 24 * 24, heroD2 = 27 * 27;
+        for (var unit : obs.objectives()) {
+            if (unit.faction() == self.faction() || !unit.isMinion() || unit.health() <= 0) continue;
+            double d2 = unit.pos().distanceToSqr(center);
+            if (d2 < waveD2) {
+                waveD2 = d2;
+                wave = unit.pos();
+            }
+        }
+        for (var hero : obs.visibleEnemies()) {
+            double d2 = hero.pos().distanceToSqr(center);
+            if (d2 < heroD2) {
+                heroD2 = d2;
+                attacker = hero.pos();
+            }
+        }
+        for (var cue : obs.enemyCues()) {
+            if (!cue.alive() || !cue.visibleToTeam()) continue;
+            double d2 = cue.pos().distanceToSqr(center);
+            if (d2 < heroD2) {
+                heroD2 = d2;
+                attacker = cue.pos();
+            }
+        }
+        int defenders = self.hpRatio() >= .5 ? 1 : 0;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.hpRatio() >= .5 && !ally.crowdControlled()
+                    && ally.pos().distanceToSqr(center) <= 22 * 22) defenders++;
+        }
+        int invaders = AiTeamCoordinator.countNearbyActiveEnemies(obs, center, 27);
+        boolean backed = self.hpRatio() >= .60 && defenders > invaders;
+        boolean outnumbered = defenders < invaders || self.hpRatio() < .5;
+        // Clear an escort first unless a hero has already dived past the wave.
+        boolean clear = wave != null && (heroD2 > 7 * 7 || waveD2 <= heroD2);
+        Vec3 target = clear ? wave : attacker;
+        Vec3 dir = target == null ? AiTerritorySafety.laneAxisToEnemy(obs)
+                : target.subtract(center).multiply(1, 0, 1).normalize();
+        if (dir == null || dir.lengthSqr() < .01) dir = AiTerritorySafety.laneAxisToEnemy(obs);
+        if (dir == null) return new Plan(Directive.DEFEND_BASE, center, "base_alarm");
+        double range = self.role().isRanged() ? (self.role() == AiHeroPool.Role.RANGED_DPS ? 12 : 10)
+                : clear ? 1.7 : backed ? 2.5 : 6.5;
+        double cap = outnumbered ? 7.5 : backed ? 15 : 11;
+        double advance = target == null ? 4 : Math.clamp(Math.sqrt(clear ? waveD2 : heroD2) - range, 2.5, cap);
+        Vec3 goal = center.add(dir.scale(advance));
+        return new Plan(Directive.DEFEND_BASE, applyFormationSpread(obs, goal, seat, self.role().isRanged() ? 2.2 : 1.0),
+                clear ? "defend_wave" : backed ? "defend_counter" : "defend_cover");
+    }
+
+    /** Losing health on a friendly structure is public even if its attacker disappears.
+     * Remember the alarm briefly, never the hidden attacker's position. */
+    private AiObservation.ObjectiveView threatenedBase(AiObservation obs, long now) {
+        var visible = AiTeamCoordinator.findThreatenedBase(obs, obs.self().faction());
+        AiObservation.ObjectiveView recent = null;
+        for (var obj : obs.objectives()) {
+            if (obj.faction() != obs.self().faction()) continue;
+            float prior;
+            if (obj.isCrystal()) {
+                prior = knownCrystalHealth;
+                knownCrystalHealth = obj.health();
+            } else if (obj.isTower() && obj.tier() >= 2) {
+                prior = knownInnerHealth;
+                knownInnerHealth = obj.health();
+            } else continue;
+            if (obj.health() < prior) {
+                lastHitStructure = obj.id();
+                structureAlarmUntil = now + 60;
+            }
+            if (obj.id().equals(lastHitStructure) && now < structureAlarmUntil) recent = obj;
+        }
+        return visible != null ? visible : recent;
+    }
+
+    /** Finish healing after a retreat, but answer a base emergency as soon as combat-ready. */
+    private void updateRecoveryLatch(AiObservation obs, boolean baseEmergency) {
         var self = obs.self();
         if (!self.alive()) {
             recoveringToFountain = false;
             return;
         }
         double distToFountain = self.pos().distanceTo(obs.arena().ownFountain());
-        boolean crystalCriticalEmergency = isOwnCrystalImminentlyFalling(obs, myFaction);
-        if (crystalCriticalEmergency && self.hpRatio() >= 0.45f) {
+        if (baseEmergency && self.hpRatio() >= 0.45f) {
             recoveringToFountain = false;
             return;
         }
@@ -482,39 +851,21 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return;
         }
         // In the field: latch hard fountain recovery when critically low without a pill (closes 30%-HP tower freeze!).
-        float criticalCut = self.role().isFrontline() ? 0.28f : 0.32f;
-        if (self.hpRatio() < criticalCut && !self.hasHealingPill() && !crystalCriticalEmergency) {
+        if (!baseEmergency && criticallyLow(self)) {
             recoveringToFountain = true;
         }
     }
 
-    private static boolean isOwnCrystalImminentlyFalling(AiObservation obs, Faction myFaction) {
-        for (var obj : obs.objectives()) {
-            if (obj.faction() == myFaction && obj.isCrystal() && obj.hpRatio() < 0.50f) {
-                for (var e : obs.visibleEnemies()) {
-                    if (e.pos().distanceToSqr(obj.pos()) <= 256.0) return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Disciplined recall gate:
-     * - Never recalls purely to buy attributes!
-     * - Never recalls inside 30b of own fountain (walking is faster than 6s channel).
-     * - During DEFEND_BASE: if far from own Crystal (> 55b), RECALL IMMEDIATELY whenever no enemy
-     *   is right on top of us (> 10b) — teleporting home in 6s beats walking 25-35s across the map!
-     * - Otherwise only recalls when safe (no visible enemy within 20b) and recovering or critically low/OOM!
-     */
+    /** Compare the trip to the threatened structure with channeling plus the walk out of base. */
     public static boolean shouldRecallNow(AiObservation obs, Plan plan) {
         if (obs == null || plan == null || obs.self().inOwnFountain()) return false;
-        if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 30.0) return false;
+        if (obs.self().pos().distanceTo(obs.arena().ownFountain()) <= 30.0
+                || obs.self().dashing() || obs.self().casting()) return false;
+        if (AiTerritorySafety.isInsideEnemyDefenseRange(obs, obs.self().pos(), 0)) return false;
         if (plan.directive() == Directive.DEFEND_BASE) {
-            Vec3 crystal = obs.arena().ownCrystal() != null ? obs.arena().ownCrystal() : obs.arena().ownFountain();
-            if (crystal == null || obs.self().pos().distanceTo(crystal) <= 55.0) {
-                return false; // close enough to sprint-jump directly back to crystal!
-            }
+            Vec3 goal = plan.goal() == null ? obs.arena().ownCrystal() : plan.goal();
+            if (goal == null || obs.self().pos().distanceTo(goal)
+                    <= obs.arena().ownFountain().distanceTo(goal) + RecallSystem.durationTicks() * 0.28) return false;
             for (var e : obs.visibleEnemies()) {
                 if (e.pos().distanceToSqr(obs.self().pos()) <= 100.0) return false;
             }
@@ -530,59 +881,6 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 || "qingluo".equals(obs.self().characterId())
                 || "tianxing".equals(obs.self().characterId());
         return manaHero && !obs.self().hasManaPill() && obs.self().manaRatio() < 0.10f && obs.self().hpRatio() < 0.65f;
-    }
-
-    private static AiObservation.ObjectiveView findThreatenedHighPriorityBase(AiObservation obs, Faction myFaction) {
-        for (var obj : obs.objectives()) {
-            if (obj.faction() != myFaction) continue;
-            boolean highPriority = obj.isCrystal() || (obj.isTower() && obj.tier() >= 2);
-            if (!highPriority) continue;
-            boolean criticalCrystal = obj.isCrystal() && obj.hpRatio() < 0.60f;
-            double heroThreatR2 = obj.isCrystal()
-                    ? (criticalCrystal ? 48.0 * 48.0 : (obj.hpRatio() < 0.85f ? 34.0 * 34.0 : 28.0 * 28.0))
-                    : (obj.hpRatio() < 0.85f ? 22.0 * 22.0 : 18.0 * 18.0);
-            for (var e : obs.visibleEnemies()) {
-                if (e.pos().distanceToSqr(obj.pos()) <= heroThreatR2) return obj;
-            }
-            // Privileged live intel ensures an AI across the map IMMEDIATELY knows their Crystal is under siege!
-            for (var e : obs.privilegedEnemyIntel()) {
-                if (e.alive() && e.pos().distanceToSqr(obj.pos()) <= heroThreatR2) return obj;
-            }
-            int enemyMinionsNear = 0;
-            double minionR2 = obj.isCrystal() ? 22.0 * 22.0 : 15.0 * 15.0;
-            for (var m : obs.objectives()) {
-                if (m.isMinion() && m.faction() != myFaction && m.pos().distanceToSqr(obj.pos()) <= minionR2) {
-                    enemyMinionsNear++;
-                }
-            }
-            if (enemyMinionsNear >= (criticalCrystal ? 1 : 2)) return obj;
-        }
-        return null;
-    }
-
-    private static boolean isOwnOuterTowerPressured(AiObservation obs, Faction myFaction) {
-        for (var obj : obs.objectives()) {
-            if (obj.faction() == myFaction && obj.isTower() && obj.tier() == 1) {
-                for (var e : obs.visibleEnemies()) {
-                    if (e.pos().distanceToSqr(obj.pos()) <= 196.0) return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private static AiObservation.ObjectiveView nextPushStructure(AiObservation obs, Faction myFaction) {
-        return obs.objectives().stream()
-                .filter(o -> o.faction() != myFaction && (o.isTower() || o.isCrystal()))
-                .min(Comparator.comparingInt(o -> o.isCrystal() ? 99 : o.tier()))
-                .orElse(null);
-    }
-
-    private static AiObservation.CampView findLiveRiftCrab(AiObservation obs) {
-        for (var c : obs.camps()) {
-            if (c.riftCrab() && c.alive()) return c;
-        }
-        return null;
     }
 
     private static boolean anyAllyInjuredInLane(AiObservation obs) {
@@ -602,16 +900,22 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return true;
     }
 
-    private static boolean hasAliveAllyInLane(AiObservation obs) {
-        Vec3 ownFountain = obs.arena().ownFountain();
-        for (var ally : obs.allies()) {
-            if (!ally.alive() || ally.hpRatio() < 0.40f) continue;
-            if (ally.pos().distanceToSqr(ownFountain) >= 45.0 * 45.0) return true;
+    private static boolean behindInLevels(AiObservation obs) {
+        int threshold = obs.self().level() + 2;
+        for (var ally : obs.allies()) if (ally.level() >= threshold) return true;
+        return false;
+    }
+
+    private static boolean hasNearbyWave(AiObservation obs, double radius) {
+        for (var obj : obs.objectives()) {
+            if (obj.isMinion() && obj.faction() != obs.self().faction()
+                    && obj.pos().distanceToSqr(obs.self().pos()) <= radius * radius
+                    && !isInsideUnescortedEnemyTower(obs, obj.pos())) return true;
         }
         return false;
     }
 
-    private static Vec3 computeGoalStagingPoint(AiObservation obs, Faction myFaction) {
+    private static Vec3 computeGoalStagingPoint(AiObservation obs) {
         if (obs.visibleEnemies().size() < 2) return null;
         var self = obs.self();
         Vec3 ownBase = obs.arena().ownFountain();
@@ -648,32 +952,37 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return ownFront.pos().add(toHome.normalize().scale(4.0));
     }
 
-    private static boolean isDesignatedLaneAnchor(AiObservation obs, MatchSeat seat) {
-        var role = obs.self().role();
-        if (role == AiHeroPool.Role.RANGED_DPS || role == AiHeroPool.Role.MAGE || role == AiHeroPool.Role.SUPPORT) {
-            return true;
-        }
-        long aliveAllies = obs.allies().stream().filter(AiObservation.AllyHeroView::alive).count();
-        return aliveAllies == 0;
+    private boolean isRoamer(AiObservation obs) {
+        if (publisher == null || publisher.difficulty() == AiDifficulty.EASY) return AiTeamCoordinator.isRoamer(obs);
+        return obs.self().playerId().equals(adopted.scout());
     }
 
-    private static boolean hasAlliedMinionNear(AiObservation obs, Vec3 point, double radius) {
-        double r2 = radius * radius;
-        for (var obj : obs.objectives()) {
-            if (obj.isMinion() && obj.faction() == obs.self().faction() && obj.pos().distanceToSqr(point) <= r2) {
-                return true;
-            }
+    /** Keep one reliable wave clearer in lane while teammates rotate. */
+    private boolean isLaneAnchor(AiObservation obs) {
+        if (adopted.laneAnchor() != null) return obs.self().playerId().equals(adopted.laneAnchor());
+        int rank = laneRank(obs.self().role());
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.hpRatio() < 0.35f) continue;
+            int allyRank = laneRank(ally.role());
+            if (allyRank < rank || (allyRank == rank && ally.id().compareTo(obs.self().playerId()) < 0)) return false;
         }
-        return false;
+        return true;
     }
 
-    private static Vec3 laneFrontPosition(AiObservation obs, AiObservation.ObjectiveView targetStruct, MatchSeat seat) {
+    static int laneRank(AiHeroPool.Role role) {
+        return switch (role) {
+            case RANGED_DPS -> 0;
+            case MAGE -> 1;
+            case VANGUARD -> 2;
+            case BRUISER -> 3;
+            case SUPPORT -> 4;
+            case ASSASSIN -> 5;
+        };
+    }
+
+    static AiObservation.ObjectiveView frontMinion(AiObservation obs) {
         var self = obs.self();
         Vec3 ownFountain = obs.arena().ownFountain();
-        boolean ranged = self.role().isRanged();
-
-        // 1. Actively farm the frontmost visible ENEMY minion that is NOT behind alive enemy towers
-        //    and NOT inside an unescorted enemy defense ring!
         AiObservation.ObjectiveView bestEnemyMinion = null;
         double closestToHome = Double.POSITIVE_INFINITY;
         for (var obj : obs.objectives()) {
@@ -686,13 +995,23 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 bestEnemyMinion = obj;
             }
         }
+        return bestEnemyMinion;
+    }
+
+    private static Vec3 laneFrontPosition(AiObservation obs, AiObservation.ObjectiveView targetStruct, MatchSeat seat) {
+        var self = obs.self();
+        Vec3 ownFountain = obs.arena().ownFountain();
+        boolean ranged = self.role().isRanged();
+
+        var bestEnemyMinion = frontMinion(obs);
         if (bestEnemyMinion != null) {
-            double standOff = ranged ? 8.5 : 2.0;
-            Vec3 towardHome = ownFountain.subtract(bestEnemyMinion.pos()).multiply(1, 0, 1);
-            Vec3 base = towardHome.lengthSqr() > 1.0E-4
-                    ? bestEnemyMinion.pos().add(towardHome.normalize().scale(standOff))
-                    : bestEnemyMinion.pos();
-            return ranged ? applyFormationSpread(obs, base, seat, 3.4) : AiTerritorySafety.clampGoalToSafeTerritory(obs, base, false);
+            // Share wave income from inside the real 12-block radius. An underlevelled
+            // melee player can wait behind the wave instead of walking into a firing line.
+            boolean exposed = seat != null && seat.difficulty() != AiDifficulty.EASY
+                    && behindInLevels(obs) && !hasNoCloseEnemy(obs, bestEnemyMinion.pos(), 15);
+            double standOff = ranged ? 8.5 : exposed ? 7.0 : 2.0;
+            Vec3 base = behindWave(obs, bestEnemyMinion.pos(), standOff);
+            return applyFormationSpread(obs, base, seat, ranged ? 3.4 : exposed ? 2.2 : 1.1);
         }
 
         // 2. If allied minions are tanking the next enemy tower/crystal, step into optimal front-side siege range!
@@ -719,13 +1038,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (frontAllyMinion != null) {
             if (frontAllyMinion.pos().distanceToSqr(ownFountain) >= midAnchor.distanceToSqr(ownFountain) * 0.70) {
                 double behind = ranged ? 4.5 : 1.8;
-                Vec3 towardHome = ownFountain.subtract(frontAllyMinion.pos()).multiply(1, 0, 1);
-                if (towardHome.lengthSqr() > 1.0E-4) {
-                    Vec3 escort = frontAllyMinion.pos().add(towardHome.normalize().scale(behind));
-                    if (!isInsideUnescortedEnemyTower(obs, escort)
-                            && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, escort)) {
-                        return ranged ? applyFormationSpread(obs, escort, seat, 3.2) : escort;
-                    }
+                Vec3 escort = behindWave(obs, frontAllyMinion.pos(), behind);
+                if (!isInsideUnescortedEnemyTower(obs, escort)
+                        && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, escort)) {
+                    return ranged ? applyFormationSpread(obs, escort, seat, 3.2) : escort;
                 }
             }
         }
@@ -758,7 +1074,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
      * frontline tempo drivers (bruiser/vanguard/assassin fighting or pressuring mid/river),
      * endangered/low-HP allies needing heals/peel, and carries — rather than gluing to one mage all match!
      */
-    private AiObservation.AllyHeroView selectDynamicSupportAnchor(AiObservation obs, long now) {
+    private AiObservation.AllyHeroView selectDynamicSupportAnchor(AiObservation obs,
+            AiTeamCoordinator.TeamPlan teamPlan, long now) {
         var self = obs.self();
         Vec3 ownFountain = obs.arena().ownFountain();
         AiObservation.AllyHeroView best = null;
@@ -779,15 +1096,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 double d = e.pos().distanceTo(ally.pos());
                 if (d < nearestEnemyToAlly) nearestEnemyToAlly = d;
             }
-            if (nearestEnemyToAlly == Double.POSITIVE_INFINITY) {
-                for (var e : obs.privilegedEnemyIntel()) {
-                    if (!e.alive()) continue;
-                    double d = e.pos().distanceTo(ally.pos());
-                    if (d < nearestEnemyToAlly) nearestEnemyToAlly = d;
-                }
-            }
             if (nearestEnemyToAlly <= 16.0) score += 9.5;
             else if (nearestEnemyToAlly <= 26.0) score += 4.5;
+            if (ally.id().equals(teamPlan.junglerId()) && nearestEnemyToAlly > 16.0
+                    && ally.hpRatio() >= 0.65f) score -= 9.0;
 
             // 2. Injured or crowd-controlled ally urgently needs Qingluo heals/shield/tether!
             if (ally.crowdControlled()) score += 8.0;
@@ -878,13 +1190,16 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (!allyNearby) {
             return AiTerritorySafety.clampGoalToSafeTerritory(obs, base, false);
         }
-        Vec3 axis = AiTerritorySafety.laneAxisToEnemy(obs);
+        Vec3 axis = laneHeading(obs, base);
+        if (axis == null) axis = AiTerritorySafety.laneAxisToEnemy(obs);
         if (axis == null) return AiTerritorySafety.clampGoalToSafeTerritory(obs, base, false);
         Vec3 perp = new Vec3(-axis.z, 0, axis.x);
         double sign = switch (obs.self().role()) {
             case SUPPORT -> -1.15;
             case MAGE -> 0.85;
             case RANGED_DPS -> -0.85;
+            case BRUISER -> -1.0;
+            case ASSASSIN -> 1.0;
             default -> (seat != null && (seat.seatIndex() & 1) == 0) ? 0.5 : -0.5;
         };
         Vec3 shifted = base.add(perp.scale(magnitude * sign));
@@ -906,20 +1221,13 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             AiObservation obs, AiObservation.CampView crab, MatchSeat seat) {
         if (obs == null || crab == null) return null;
         Vec3 crabPos = crab.pos();
-        Vec3 selfPos = obs.self().pos();
         boolean ranged = obs.self().role().isRanged();
         double standoff = ranged ? 7.8 : 3.8;
 
-        // Approach vector: from crab toward self if already close on island, else toward own side/bridge.
-        Vec3 fromCrab = selfPos.subtract(crabPos).multiply(1, 0, 1);
-        double d = fromCrab.length();
-        Vec3 dir;
-        if (d >= 2.0 && d <= 24.0) {
-            dir = fromCrab.scale(1.0 / d);
-        } else {
-            Vec3 toOwn = obs.arena().ownFountain().subtract(crabPos).multiply(1, 0, 1);
-            dir = toOwn.lengthSqr() > 1.0E-4 ? toOwn.normalize() : new Vec3(0, 0, -1);
-        }
+        // Base the fan on the approach side, not the actor's current position. Adding
+        // a lateral offset to the latter every poll sends the actor orbiting the crab.
+        Vec3 toOwn = obs.arena().ownFountain().subtract(crabPos).multiply(1, 0, 1);
+        Vec3 dir = toOwn.lengthSqr() > 1.0E-4 ? toOwn.normalize() : new Vec3(0, 0, -1);
         Vec3 perp = new Vec3(-dir.z, 0, dir.x);
         double angleSpread = switch (obs.self().role()) {
             case SUPPORT -> -3.4;
@@ -946,6 +1254,25 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return candidate;
     }
 
+    /** A partly loaded lane may have two known ends and a gap in between. Advance only
+     * over the known component and leave a margin at the edge. Recheck at the normal cadence. */
+    private static Vec3 reachableLanePoint(AiObservation obs, Vec3 mid) {
+        var grid = AiArenaNavGrid.active();
+        var lane = obs.arena().laneWaypoints();
+        Vec3 here = obs.self().pos();
+        LanePoint from = project(lane, here, 32);
+        LanePoint to = project(lane, mid, 16);
+        if (grid == null || from == null || to == null) return here;
+        int steps = Math.clamp((int) Math.ceil(Math.abs(to.along - from.along) / 4), 1, 32);
+        for (int i = 1; i < steps; ++i) {
+            Vec3 point = pointAt(lane, to.along + (from.along - to.along) * i / steps);
+            if (grid.tileClearanceAt(point) >= 6 && grid.isPointFineConnected(here, point)
+                    && !AiTerritorySafety.isInsideEnemyDefenseRange(obs, point, 1.5)
+                    && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, point)) return point;
+        }
+        return here;
+    }
+
     private static Vec3 midLaneAnchor(AiObservation obs, AiObservation.ObjectiveView targetStruct) {
         Faction myFaction = obs.self().faction();
         AiObservation.ObjectiveView ownFront = obs.objectives().stream()
@@ -954,7 +1281,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 .orElse(null);
         Vec3 ownAnchor = ownFront != null ? ownFront.pos() : obs.arena().ownCrystal();
         Vec3 enemyAnchor = targetStruct != null ? targetStruct.pos() : obs.arena().enemyCrystal();
-        Vec3 mid = ownAnchor.lerp(enemyAnchor, 0.50);
+        List<Vec3> lane = obs.arena().laneWaypoints();
+        LanePoint a = project(lane, ownAnchor, 16);
+        LanePoint b = project(lane, enemyAnchor, 16);
+        Vec3 mid = a != null && b != null && b.along > a.along + 1
+                ? pointAt(lane, (a.along + b.along) * .5) : ownAnchor.lerp(enemyAnchor, .5);
         if (isInsideUnescortedEnemyTower(obs, mid)) {
             Vec3 towardHome = obs.arena().ownFountain().subtract(mid).multiply(1, 0, 1);
             if (towardHome.lengthSqr() > 1.0E-4) {
@@ -962,6 +1293,79 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             }
         }
         return AiTerritorySafety.clampGoalToSafeTerritory(obs, mid, false);
+    }
+
+    /** LaneSystem already orders the path from this team's base to the opposing base.
+     * Use horizontal arc length: platform elevations should not change lane progress. */
+    private record LanePoint(double along, Vec3 heading, double lateralSq) {}
+
+    private static LanePoint project(List<Vec3> lane, Vec3 pos, double tolerance) {
+        if (lane == null || pos == null) return null;
+        double offset = 0, best = tolerance * tolerance, progress = -1;
+        double unitX = 0, unitZ = 0;
+        for (int i = 1; i < lane.size(); i++) {
+            Vec3 a = lane.get(i - 1), b = lane.get(i);
+            double dx = b.x - a.x, dz = b.z - a.z;
+            double length = Math.sqrt(dx * dx + dz * dz);
+            if (length < 1e-4) continue;
+            double x = pos.x - a.x, z = pos.z - a.z;
+            double t = Math.clamp((x * dx + z * dz) / length, 0, length);
+            double lateralX = x - t * dx / length, lateralZ = z - t * dz / length;
+            double distance = lateralX * lateralX + lateralZ * lateralZ;
+            if (distance < best) {
+                best = distance;
+                progress = offset + t;
+                unitX = dx / length;
+                unitZ = dz / length;
+            }
+            offset += length;
+        }
+        return progress < 0 ? null : new LanePoint(progress, new Vec3(unitX, 0, unitZ), best);
+    }
+
+    static double distanceToLane(AiObservation obs, Vec3 position) {
+        LanePoint at = project(obs.arena().laneWaypoints(), position, Double.POSITIVE_INFINITY);
+        return at == null ? 0 : Math.sqrt(at.lateralSq);
+    }
+
+    private static Vec3 pointAt(List<Vec3> lane, double distance) {
+        for (int i = 1; i < lane.size(); i++) {
+            Vec3 a = lane.get(i - 1), b = lane.get(i);
+            double length = b.subtract(a).horizontalDistance();
+            if (length < 1e-4) continue;
+            if (distance <= length) return a.lerp(b, Math.max(0, distance / length));
+            distance -= length;
+        }
+        return lane.getLast();
+    }
+
+    static Vec3 laneHeading(AiObservation obs, Vec3 position) {
+        LanePoint at = project(obs.arena().laneWaypoints(), position, 12);
+        return at == null ? null : at.heading;
+    }
+
+    private static Vec3 behindWave(AiObservation obs, Vec3 unit, double distance) {
+        Vec3 forward = laneHeading(obs, unit);
+        if (forward == null) forward = unit.subtract(obs.arena().ownFountain()).multiply(1, 0, 1).normalize();
+        return unit.subtract(forward.scale(distance));
+    }
+
+    /** Advance through bends on a long lane return instead of heading across the jungle.
+     * Leave the exact endpoint and all short-range movement to the tactical/navigation layers. */
+    private static Vec3 approachAlongLane(AiObservation obs, Vec3 end) {
+        var lane = obs.arena().laneWaypoints();
+        Vec3 from = obs.self().pos();
+        if (lane == null || lane.size() < 3 || end == null || from.distanceToSqr(end) < 44 * 44) return end;
+        LanePoint a = project(lane, from, from.distanceToSqr(obs.arena().ownFountain()) < 32 * 32 ? 32 : 14);
+        LanePoint b = project(lane, end, 14);
+        if (a == null || b == null || b.along < a.along + 45) return end;
+        Vec3 step = pointAt(lane, a.along + 32);
+        Vec3 line = end.subtract(from).multiply(1, 0, 1).normalize();
+        Vec3 relative = step.subtract(from);
+        double deviation = Math.abs(relative.x * line.z - relative.z * line.x);
+        if (deviation < 6 || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, step)
+                || isInsideUnescortedEnemyTower(obs, step)) return end;
+        return step;
     }
 
     private static boolean isInsideUnescortedEnemyTower(AiObservation obs, Vec3 point) {

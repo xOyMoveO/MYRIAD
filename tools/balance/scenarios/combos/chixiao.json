@@ -1,6 +1,6 @@
 {
   "scenarioId": "chixiao.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
   "baselineCommit": "fee6c1ca91d181ce34c3d7f3aab47be7d719ec1c",
   "role": "chixiao",
@@ -43,7 +43,8 @@
           "area": true
         }
       ],
-      "range": "range"
+      "range": "range",
+      "paidWindup": "windup"
     },
     "g2_chixiao_n2": {
       "source": "src/main/java/com/myriad/character/skills/chixiao/SoulPursuitSkill.java",
@@ -67,23 +68,14 @@
         }
       ],
       "range": "dash_range",
-      "motion": "dash_duration",
-      "recast": "return_dash",
-      "recastWindow": "recast_window"
+      "motion": "dash_duration"
     },
     "g2_chixiao_ma": {
       "source": "src/main/java/com/myriad/character/skills/chixiao/CrimsonParrySkill.java",
       "events": [
         {
-          "effect": "damage",
-          "kind": "damage",
-          "at": "brace_window",
-          "radius": "range",
-          "area": true,
-          "requires": {
-            "brace_hit": true
-          },
-          "stun": "stun_duration"
+          "kind": "brace_end",
+          "at": "brace_window"
         }
       ],
       "range": "range"
@@ -141,6 +133,10 @@
           "at": 0,
           "duration": "shield_duration",
           "target": "self"
+        },
+        {
+          "kind": "roar",
+          "at": 0
         }
       ]
     }
@@ -148,11 +144,6 @@
   "execution": {
     "type": "apl",
     "steps": [
-      {
-        "action": "recast",
-        "skill": "w",
-        "judgment": true
-      },
       {
         "action": "cast",
         "skill": "r"
@@ -179,7 +170,7 @@
       "axes": [
         "damage"
       ],
-      "reason": "只覆盖脚本单英雄同目标、同次技能去重，未测实图切目标与脱战时间。"
+      "reason": "承伤蓄势按英雄来源，基础蓄势沿用 ChixiaoValor 源码常数。未模拟脱战衰减。"
     },
     "g2_chixiao_pb": {
       "axes": [
@@ -193,14 +184,14 @@
         "damage",
         "control"
       ],
-      "reason": "直线路径近似；侧向扫掠、墙、载体碰撞与回程可站立由独立引擎实测。"
+      "reason": "冲锋跨越及末端拉拢按一维直线计算，未模拟墙体、多人和打断。"
     },
     "g2_chixiao_ma": {
       "axes": [
         "damage",
         "control"
       ],
-      "reason": "正面固定来伤进入窗口时计入减伤；窗口结束时目标仍在前方才反击。未复算真实碰撞体和来伤来源切换。"
+      "reason": "正面居中反击，反击额外真伤与承伤蓄势中的未导出参数固定取 CrimsonParrySkill 与 ChixiaoValor 的源值。"
     },
     "g2_chixiao_mb": {
       "axes": [
@@ -221,13 +212,13 @@
         "damage",
         "support"
       ],
-      "reason": "按实际合法普攻命中触发三次，目标走位和真实普攻随机浮动未复算。"
+      "reason": "按怒吼及最多四次横劈计算，忽略韧性、免缓和多目标破盾。"
     }
   },
   "scripted": [
     {
-      "scenarioId": "chixiao.dash_return",
-      "scenarioVersion": 1,
+      "scenarioId": "chixiao.dash_stomp",
+      "scenarioVersion": 2,
       "category": "condition_probe",
       "status": "l3_synthetic",
       "applicableBuilds": [
@@ -245,17 +236,13 @@
             "skill": "w"
           },
           {
-            "action": "recast",
-            "skill": "w"
-          },
-          {
             "action": "cast",
             "skill": "q"
           }
         ]
       },
       "notes": [
-        "固定前方去程与免费回程，W 只在去程计伤。"
+        "追魂踏突进后拉拢，已移除旧版免费回程。"
       ]
     },
     {
@@ -312,7 +299,7 @@
         ]
       },
       "notes": [
-        "窗口内无任何来伤，期满只记录技能施放。"
+        "窗口内无来伤仍结算反击和基础护盾，晕眩需受击或蓄势达到阈值。"
       ]
     },
     {
@@ -340,7 +327,7 @@
         ]
       },
       "notes": [
-        "横刀镇岳后持续进行合法普攻，只有前三次有效伤害可获独立附伤。"
+        "战神态下最多 4 次有效普攻获得横劈。"
       ]
     }
   ]

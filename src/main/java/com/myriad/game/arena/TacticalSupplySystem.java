@@ -183,6 +183,15 @@ public final class TacticalSupplySystem {
 
     /** 战术腰带独立快捷键触发：由服务端扫描背包并经副手动画结算，不切换主手武器。 */
     public static boolean tryUseBeltSlot(ServerPlayer player, int beltSlot) {
+        return useBeltSlot(player, beltSlot, false);
+    }
+
+    /** Distinguish a consumed item from a handled but rejected key press. */
+    public static boolean consumeBeltSlot(ServerPlayer player, int beltSlot) {
+        return useBeltSlot(player, beltSlot, true);
+    }
+
+    private static boolean useBeltSlot(ServerPlayer player, int beltSlot, boolean requireConsumption) {
         if (player == null || !ModState.isActiveFor(player)
                 || com.myriad.game.lobby.LobbySafety.isLobby(player)
                 || player.isSpectator()) {
@@ -192,7 +201,8 @@ public final class TacticalSupplySystem {
         if (stack.isEmpty()) {
             return false;
         }
-        return tryUse(player, stack, InteractionHand.OFF_HAND);
+        int count = stack.getCount();
+        return tryUse(player, stack, InteractionHand.OFF_HAND) && (!requireConsumption || stack.getCount() < count);
     }
 
     private static ItemStack findBeltStack(ServerPlayer player, int beltSlot) {

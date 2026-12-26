@@ -98,7 +98,7 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
     @Override public void release(Cast c) {
         Vec3 at = c.point;
         if (at == null) return;
-        c.windup(WINDUP_TICKS, 0, () -> {
+        c.windup(WINDUP_TICKS, 0, () -> FrostShatter.resolveBlast(() -> {
             endWarning(c);
             StaffHandCues.release(c);
             List<IceBarriers.Barrier> barriers = IceBarriers.overlapping(c.player, at, RADIUS);
@@ -108,8 +108,11 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
             }
             float dmg = DAMAGE.value(c);
             List<LivingEntity> targets = c.enemies(at, blastRadius);
+            // Resolve all shatters before the direct freeze. Neither a splash that adds
+            // the third Frost stack nor this cast's own freeze may spawn another blast.
+            FrostShatter.shatterAbsoluteZero(c, targets);
             for (var t : targets) {
-                FrostShatter.shatterBrittle(c, t);
+                if (!FrostShatter.currentTarget(c, t)) continue;
                 c.damage(t, dmg, DAMAGE.kind());
                 FrostShatter.directBrittleFreeze(c, t);
             }
@@ -117,6 +120,6 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
             AbilityVisuals.seal(c, at, blastRadius, false);
             Vec3 heading = c.forward(1).multiply(1, 0, 1).normalize();
             AbilityVisuals.emit(c, PILLAR, at, at.add(heading).add(0, 3, 0), .75, 0, 13, false);
-        });
+        }));
     }
 }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "scenarioId": "fenjue.zero_preparation",
   "baselineCommit": "b368acd100b07b5676d709f03d8ac29fb4cf3e04",
   "role": "fenjue",
@@ -59,7 +59,7 @@
       "events": [
         {
           "kind": "dash_hit",
-          "effect": "damage",
+          "effect": "segment.primary",
           "radius": "dash_range",
           "area": true
         }
@@ -153,13 +153,13 @@
       "axes": [
         "damage"
       ],
-      "reason": "每个目标独立真实刻灼烧，使用首次命中时法强快照与真实刻；离线未模拟叠加来源、离线和目标死亡清理。"
+      "reason": "红刃或过热命中追加灼烧。真实多目标、脱离战场和清理需引擎复核。"
     },
     "g1_fenjue_pb": {
       "axes": [
         "damage"
       ],
-      "reason": "同输入的满血场景不提前触发低血增伤；低血独立案例使用冻结来伤，只覆盖实测技能实例。"
+      "reason": "普攻按每 20 炉热追加伤害，未模拟过热范围劈砍与多目标。"
     },
     "g1_fenjue_n1": {
       "axes": [
@@ -171,7 +171,7 @@
       "axes": [
         "damage"
       ],
-      "reason": "用一维直线名义速度估计碰撞时刻。碰撞止步、目标身体和斜坡另测。"
+      "reason": "按直线冲刺单次接触，未模拟焰轨、引爆和墙体截停。"
     },
     "g1_fenjue_ma": {
       "axes": [
@@ -184,7 +184,7 @@
       "axes": [
         "damage"
       ],
-      "reason": "固定来伤和无真实横移，低血阶梯在脚本中独立观测。"
+      "reason": "红刃按每 10 炉热结算泄压增幅，未模拟蓄力中移动及打断。"
     },
     "g1_fenjue_ua": {
       "axes": [
@@ -223,7 +223,8 @@
         "烈焰斩两个直接命中间隔 4 行动刻；第二击刷新同一个三秒真实刻截止，不增层或重置当前跳相位。"
       ],
       "startState": {
-        "distance": 3
+        "distance": 3,
+        "heat": 50
       },
       "opponentOverrides": {
         "retreatPerActionTick": 0
@@ -286,8 +287,8 @@
       }
     },
     {
-      "scenarioId": "fenjue.last_stand",
-      "scenarioVersion": 1,
+      "scenarioId": "fenjue.heated_basic",
+      "scenarioVersion": 2,
       "category": "condition_probe",
       "status": "l3_synthetic",
       "applicableBuilds": [
@@ -302,18 +303,18 @@
             "skill": "q"
           },
           {
-            "action": "cast",
-            "skill": "e"
+            "action": "basic_attack"
           }
         ]
       },
       "notes": [
-        "20% 生命开始，同一技能实例的直接命中共享战意增幅。"
+        "先以烈焰斩蓄热，再比较热度附加普攻伤害。"
       ],
       "startState": {
-        "distance": 3,
+        "distance": 2,
         "hpRatio": 0.2,
-        "casterIncoming": []
+        "casterIncoming": [],
+        "heat": 40
       },
       "opponentOverrides": {
         "retreatPerActionTick": 0
