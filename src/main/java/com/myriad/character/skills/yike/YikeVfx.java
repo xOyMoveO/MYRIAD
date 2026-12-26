@@ -82,7 +82,7 @@ public final class YikeVfx {
     public static void flight(AbilityRuntime.Cast c,Vec3 from,Vec3 to,int flightSignal,float radius,int instance){
         send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),FLIGHT,from,to,radius,flightSignal,3,c.now(),false,instance));
     }
-    public static void basicFlight(AbilityRuntime.Cast c,Vec3 from,Vec3 to,int instance){send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,2,FLIGHT,from,to,.065f,BASIC,2,c.now(),false,instance));}
+    public static void basicFlight(AbilityRuntime.Cast c,Vec3 from,Vec3 to,int instance){send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,2,FLIGHT,from,to,.10f,BASIC,2,c.now(),false,instance));}
     public static void finish(AbilityRuntime.Cast c,int instance){sendAll(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,c.now(),false,instance));}
     public static void cancel(ServerPlayer p,int index){sendAll(p,new AbilityVfxPayload(p.getId(),-1,THEME,index,CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,p.level().getGameTime(),false));}
     private static void sendAll(ServerPlayer p,AbilityVfxPayload packet){for(var viewer:p.level().players())Packets.sendToPlayer(viewer,packet);}

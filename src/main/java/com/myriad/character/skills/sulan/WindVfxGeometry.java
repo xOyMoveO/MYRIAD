@@ -496,12 +496,25 @@ public final class WindVfxGeometry {
                     g.frame(at.add(0,.065,0),X,Z,r*1.07,r*1.07,WIND_HD_RING_FLECKS,(int)(g.progress*4)+2,.78);
                     break;
                 }
-                g.ring(at,r,.07,warning?0xE5CB8A:0x8BDAC5,.94);
+                g.ring(at,r,p.personal()?.12:.07,warning?0xE5CB8A:(p.personal()?0x7CFFE0:0x8BDAC5),p.personal()?.98:.94);
                 if(p.personal()){
-                    // Owner Wind Eye: crisp hollow ring exposing ground + three porcelain-feather notch arcs
+                    // Owner-only highlighted Wind Eye: luminous dual ground rings, vertical spire & floating eye sigil.
+                    g.ring(at.add(0,.025,0),r*.80,.065,0xFFF6D2,.92);
                     for(int i=0;i<3;i++){
-                        double a=i*(Math.PI*2/3.0)+age*.04;
-                        g.bladeArc(at.add(0,.04,0),r*1.04,a,Math.PI*.18,0.11,0.06,0xF1F5EA,0x287C77);
+                        double a=i*(Math.PI*2/3.0)+clock*.065;
+                        g.bladeArc(at.add(0,.045,0),r*1.05,a,Math.PI*.22,.14,.08,0xFFFBF0,0x4BE3C2);
+                        Vec3 base=circle(at,r*.30,a,.08);
+                        Vec3 top=circle(at,r*.14,a+.45,1.48);
+                        g.line(base,top,UP,.065,i==0?0xFFF6D2:0x86FFE4,.86);
+                    }
+                    double bob=1.18+.08*Math.sin(clock*.20);
+                    g.ring(at.add(0,bob,0),.28,.055,0xFFF6D2,.95);
+                    if(!reduced){
+                        for(int i=0;i<3;i++){
+                            double a=i*(Math.PI*2/3.0)-clock*.08;
+                            Vec3 pt=circle(at,r*.94,a,.42+.18*Math.sin(clock*.22+i));
+                            feather(g,pt,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.44,.14);
+                        }
                     }
                     break;
                 }

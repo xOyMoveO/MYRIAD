@@ -256,6 +256,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             var windWake=com.myriad.character.skills.sulan.WindVfxGeometry.wakeForFlight(p);
             if(windWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(windWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,windWake));
+            var nightWake=com.myriad.character.skills.yingxiao.NightVfxGeometry.wakeForFlight(p);
+            if(nightWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(nightWake,mc.level.getGameTime()))
+                mc.particleEngine.add(new AbilityMeshParticle(mc.level,nightWake));
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }

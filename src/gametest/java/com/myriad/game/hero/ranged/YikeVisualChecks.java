@@ -38,7 +38,7 @@ public final class YikeVisualChecks {
             h.assertTrue(YikeVfxGeometry.build(p,p.life(),low).isEmpty(),"No mesh survives its absolute effect expiry");
         }
         for(Vec3 f:List.of(new Vec3(1,0,0),new Vec3(0,1,0),new Vec3(0,-1,0),new Vec3(.3,-.8,.4).normalize()))for(int signal:new int[]{BASIC,0,FIXED_SHELL,MOBILE_SHELL,SHELL_REFRACT_1,SHELL_REFRACT_2,SHRAPNEL,HEAVY}){
-            var p=packet(AbilityVfxGeometry.FLIGHT,signal,3,100,f.scale(1.4),signal==BASIC?.065f:signal==HEAVY?.36f:signal==SHRAPNEL?.11f:.14f);
+            var p=packet(AbilityVfxGeometry.FLIGHT,signal,3,100,f.scale(1.4),signal==BASIC?.10f:signal==HEAVY?.36f:signal==SHRAPNEL?.11f:.14f);
             for(boolean low:new boolean[]{false,true}){
                 var mesh=YikeVfxGeometry.build(p,.7f,low);var body=mesh.stream().filter(q->q.material()==YIKE_PROJECTILE_MODEL).toList();
                 h.assertTrue(body.size()==YikeVfxGeometry.modelFaces(signal,low)&&YikeVfxGeometry.modelParts(signal,low)>=(low?8:50),"Every flight renders its complete real full/LOD Blockbench mesh");

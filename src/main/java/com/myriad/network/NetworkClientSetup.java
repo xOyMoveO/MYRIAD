@@ -19,6 +19,7 @@ import com.myriad.network.payload.RewardFloatPayload;
 import com.myriad.network.payload.ShuoViewPayload;
 import com.myriad.network.payload.SkillChargePayload;
 import com.myriad.network.payload.SpectatorTargetPayload;
+import com.myriad.network.payload.ShadowClonesPayload;
 import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.network.payload.ThunderSkillViewPayload;
@@ -72,6 +73,12 @@ final class NetworkClientSetup {
                     com.myriad.client.state.SulanClientState.receive(payload,
                             level == null ? 0L : level.getGameTime());
                 });
+        ClientPlayNetworking.registerGlobalReceiver(ShadowClonesPayload.TYPE,
+                (payload, context) -> {
+                    var level = net.minecraft.client.Minecraft.getInstance().level;
+                    com.myriad.client.state.ShadowClonesClientState.receive(payload,
+                            level == null ? 0L : level.getGameTime());
+                });
         ClientPlayNetworking.registerGlobalReceiver(LuoxiaBowPosePayload.TYPE,
                 (payload,context) -> com.myriad.client.state.LuoxiaPoseClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(ShuoViewPayload.TYPE,
@@ -86,6 +93,7 @@ final class NetworkClientSetup {
                 (handler, client) -> {
                     com.myriad.client.NightWindupSound.reset();
                     com.myriad.client.state.SulanClientState.reset();
+                    com.myriad.client.state.ShadowClonesClientState.reset();
                 });
         ClientPlayNetworking.registerGlobalReceiver(NightSkillViewPayload.TYPE,
                 (payload,context)->com.myriad.client.firstperson.dagger.NightDaggerView.receive(payload));
