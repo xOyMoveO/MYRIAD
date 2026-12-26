@@ -75,7 +75,7 @@ def close(client):
 
 
 def train(client, lobby_action, level):
-    lobby_action(client, 1)
+    lobby_action(client, 2)  # Training follows Join and AI Match in the isolated lobby.
     st = wait_state(client, lambda s: s["screen"] == "TrainScreen", "open training controls")
     # TrainLayout: 24px rows at 28px intervals, independent of GUI scale.
     w, h = st["guiWidth"], st["guiHeight"]

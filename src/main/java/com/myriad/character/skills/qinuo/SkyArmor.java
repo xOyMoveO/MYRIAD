@@ -25,7 +25,7 @@ final class SkyArmor extends QinuoRework.Art {
         s.assembling=true;
         for (var gun:s.guns) gun.recall(s);
         OrbitView.sound(s,"assemble");
-        AbilityVisuals.charging(c,18,2,.5);
+        AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,s.p.position(),s.p.getEyePosition(),1.2,360,18,false);
         s.windup(18,12,()->{
             s.assembling=false;
             if (s.usable()==0) { c.data.setCooldown(getId(),100); return; }
@@ -70,7 +70,7 @@ final class SkyArmor extends QinuoRework.Art {
         double k=k(a.rank);
         if (key==0 && s.now()>=a.q) {
             a.q=s.now()+60;
-            AbilityVisuals.charging(c,8,15,.2);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.CHARGE,from,AbilityGeometry.clip(s.p,from,from.add(dir.scale(15))),.2,0,8,false);
             s.windup(8,8,()->OrbitShot.fire(s,c,s.p.getEyePosition(),dir,15,1.3*k,100,0,null,null),()->{});
         } else if (key==1 && s.now()>=a.w) {
             a.w=s.now()+80;
@@ -89,7 +89,7 @@ final class SkyArmor extends QinuoRework.Art {
             PulseBoost.dash(s,c,true,false);
         } else if (key==3) {
             double power=k*(1+.15*a.tier)*(1+Math.min(.2,.03*((s.expires-s.now())/20)));
-            AbilityVisuals.charging(c,10,18,.35);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.CHARGE,from,AbilityGeometry.clip(s.p,from,from.add(dir.scale(18))),.35,0,10,false);
             s.windup(10,10,()->{
                 for (int i=0;i<4;i++) OrbitShot.fire(s,c,from,dir,18,.15*power,1,0,null,null);
                 OrbitShot.fire(s,c,from,dir,18,.90*power,100,0,null,null);

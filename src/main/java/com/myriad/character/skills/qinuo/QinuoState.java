@@ -156,7 +156,7 @@ public final class QinuoState {
         sequence = ++generation;
         hold = -1;
         switching = 0;
-        anchor = next == 0 ? null : p.position();
+        anchor = piloting() || next==4 ? p.position() : null;
         sync();
     }
     void leave() {
@@ -218,7 +218,7 @@ public final class QinuoState {
         if (key == 6) {
             if (s.hold >= 0 && s.now()-s.hold < 8) {
                 s.hold = -1;
-                SkillSystem.cast(p,1);
+                Formation.confirm(s,false);
             }
             return;
         }
@@ -281,7 +281,8 @@ public final class QinuoState {
     }
     public static void tick(ServerPlayer p) {
         var old = ACTIVE.get(p.getUUID());
-        if (old != null && (p.level()!=old.level || old.p!=p || !"qinuo".equals(old.data.getCharacterId()))) clear(p);
+        if (old!=null && (p.level()!=old.level || old.p!=p || old.data!=PlayerDataProvider.get(p)
+                || !"qinuo".equals(old.data.getCharacterId()))) clear(old.p);
         if (!"qinuo".equals(PlayerDataProvider.get(p).getCharacterId()) || !TrainingGround.canFight(p)) return;
         of(p).advance();
     }
@@ -293,9 +294,7 @@ public final class QinuoState {
         if (hold>=0 && (stunned() || SilenceSystem.isSilenced(p) || !p.getMainHandItem().is(ModItems.ORBIT.get()))) hold=-1;
         if (hold >= 0 && t-hold>=8) {
             hold = -1;
-            recallAll = true;
-            try { if (free() && !stunned()) SkillSystem.cast(p,1); }
-            finally { recallAll = false; }
+            Formation.confirm(this,true);
         }
         if (charges<2 && t>=nextCharge) { charges++; nextCharge = t+recharge(); }
         if (recovery > 0) recovery -= rate; else recovery = 0;

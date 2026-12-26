@@ -47,7 +47,7 @@ final class Authorization extends QinuoRework.Art {
             g.warning=0;
             g.wait=g.delay(s);
             if (cross) {
-                AbilityVisuals.warning(c,old,2,8);
+                AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,old,old.add(0,1,0),2,359,8,false);
                 AbilityVisuals.beam(c,g.pos,old,.05);
             }
             int count=!cross && g.id==0?3:1;

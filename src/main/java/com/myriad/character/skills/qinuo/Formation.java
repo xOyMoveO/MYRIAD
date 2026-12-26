@@ -7,13 +7,24 @@ import net.minecraft.world.phys.Vec3;
 
 final class Formation extends QinuoRework.Art {
     Formation(Definition def) { super(def); }
+    static void confirm(QinuoState s,boolean recallAll) {
+        if (!s.free() || s.rank(3)==0 || s.stunned() || !s.p.getMainHandItem().is(com.myriad.registry.ModItems.ORBIT.get())) return;
+        s.recallAll=recallAll;
+        try {
+            var skill=com.myriad.character.FirstGroupSkills.node("qinuo",3);
+            com.myriad.game.lobby.RecallSystem.cancel(s.p);
+            AbilityRuntime.request(s.p,s.data,skill);
+        } finally { s.recallAll=false; }
+    }
     @Override public int cooldownTicks(Cast c) { return 0; }
     @Override public boolean canRelease(Cast c) {
         var s = QinuoState.of(c.player);
         if (!super.canRelease(c)) return false;
         if (c.player.isShiftKeyDown() || s.recallAll || s.aimed(28) != null) return true;
         var gun = s.guns[s.selected];
-        return (gun.escort() || gun.placed()) && s.charges > 0 && c.point(12) != null;
+        if (!(gun.escort() || gun.placed()) || s.charges<1) return false;
+        c.point=c.point(12);
+        return c.point!=null;
     }
     @Override public void release(Cast c) {
         var s = QinuoState.of(c.player);
@@ -24,7 +35,7 @@ final class Formation extends QinuoRework.Art {
         } else {
             var aimed = s.aimed(28);
             if (aimed != null) { aimed.recall(s); return; }
-            Vec3 at = c.point(12);
+            Vec3 at = c.point;
             if (at == null || !AbilityTargeting.legalGround(s.p,at,12,true)) return;
             Drone gun = s.guns[s.selected];
             gun.move(s, at.add(0,1,0));

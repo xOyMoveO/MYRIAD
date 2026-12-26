@@ -95,7 +95,7 @@ final class Fortress extends QinuoRework.Art {
         Vec3 at=AbilityGeometry.clip(s.p,b.core,b.core.add(s.p.getLookAngle().scale(24))).subtract(s.p.getLookAngle().scale(.04));
         if (salvo && (!OrbitShot.clear(s,b.a,at) || !OrbitShot.clear(s,b.b,at))) return;
         if (!salvo) b.q=s.now()+80;
-        AbilityVisuals.warning(c,at,3,ticks);
+        AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,at,at.add(0,1,0),3,359,ticks,false);
         s.windup(ticks,ticks,()->{
             if (s.base!=b) return;
             for (var from:salvo?new Vec3[]{b.a,b.b,b.core}:new Vec3[]{b.core}) {

@@ -82,7 +82,7 @@ final class Drone {
                 || t instanceof ServerPlayer hero && hero.isCreative()) return false;
         if (LaneSystem.isBuilding(t)) {
             if (!OrbitShot.canFollow(s,t)) return false;
-        } else if (!s.context(2).hero(t) && !(t instanceof LaneMinionEntity)
+        } else if (!(t instanceof ServerPlayer || JiarenManager.isJiaren(t.getUUID())) && !(t instanceof LaneMinionEntity)
                 && !(MonsterManager.isMonster(t) && t instanceof Mob m && m.getTarget()!=null)) return false;
         Vec3 end = t.getBoundingBox().getCenter();
         return pos.distanceTo(end)<=range(s) && OrbitShot.clear(s,pos,end);
@@ -91,7 +91,7 @@ final class Drone {
         if (s.marked() && t==s.mark) return 0;
         if (t==s.tracked && s.trackUntil>s.now()) return 1;
         if (t==s.aggressor && s.lastHit+120>s.now()) return 2;
-        return s.context(2).hero(t)?3:4;
+        return (t instanceof ServerPlayer || JiarenManager.isJiaren(t.getUUID()))?3:4;
     }
     void manual(QinuoState s) {
         if (!available(s) || wait>0 || warning>0) return;
@@ -133,6 +133,12 @@ final class Drone {
         }
         if (escort()) pos=shoulder(s);
         if (placed() && s.p.distanceToSqr(pos)>784) recall(s);
+        if (placed() && s.now()%4==0) {
+            for (var enemy:s.level.getEntitiesOfClass(ServerPlayer.class,box().inflate(5))) {
+                if (enemy.distanceToSqr(pos)<=25 && SkillTargets.enemy(s.p,enemy) && !enemy.isInvisible()
+                        && OrbitShot.clear(s,pos,enemy.getEyePosition())) { s.alarm=id==0?-1:1; break; }
+            }
+        }
         if (phase==Phase.FLIGHT || phase==Phase.RETURN) {
             Vec3 goal = phase==Phase.RETURN ? shoulder(s) : destination;
             Vec3 delta = goal.subtract(pos);
@@ -153,12 +159,7 @@ final class Drone {
             return;
         }
         if (s.mode==id+1 || wait>0) return;
-        if (placed() && s.now()%4==0) {
-            for (var enemy:s.level.getEntitiesOfClass(ServerPlayer.class,box().inflate(5))) {
-                if (enemy.distanceToSqr(pos)<=25 && SkillTargets.enemy(s.p,enemy) && !enemy.isInvisible()
-                        && OrbitShot.clear(s,pos,enemy.getEyePosition())) { s.alarm=id==0?-1:1; break; }
-            }
-        }
+        if (now%3!=id && wait==0) return;
         var targets=s.level.getEntitiesOfClass(LivingEntity.class,box().inflate(range(s)),t->canAim(s,t));
         targets.stream().min(Comparator.<LivingEntity>comparingInt(t->priority(s,t))
                 .thenComparingDouble(t->t.distanceToSqr(pos))).ifPresent(t->fire(s,t.getBoundingBox().getCenter(),false));

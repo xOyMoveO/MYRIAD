@@ -66,6 +66,19 @@ public final class QinuoChecks {
             for (var node:FirstGroupSkills.candidates("qinuo")) if (node.index()!=0 && node.index()!=4 && node.index()!=6)
                 data.setSkillLevel(node.getId(),node.maxRank());
             var s=QinuoState.of(p);
+            var ground=BlockPos.containing(origin.add(0,-1,4));
+            var original=h.getLevel().getBlockState(ground);
+            try {
+                h.getLevel().setBlockAndUpdate(ground,net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                p.setXRot(22);
+                QinuoState.input(p,new QinuoInputPayload(s.sequence,1));
+                h.assertTrue(s.hold==s.now() && s.charges==2,"W press previews without payment");
+                QinuoState.input(p,new QinuoInputPayload(s.sequence,6));
+                h.assertTrue(s.hold<0 && s.charges==1 && s.guns[0].phase==Drone.Phase.FLIGHT,
+                        "W release pays once and launches Falcon");
+                QinuoState.input(p,new QinuoInputPayload(s.sequence,6));
+                h.assertTrue(s.charges==1,"Duplicate release cannot deploy another gun");
+            } finally { h.getLevel().setBlockAndUpdate(ground,original); p.setXRot(0); }
             for (var g:s.guns) {
                 g.pos=origin.add(g.id==0?-5:5,1,7);
                 g.set(s,Drone.Phase.PLACED);
