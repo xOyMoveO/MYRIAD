@@ -519,19 +519,9 @@ public final class AiLobbyManager {
             }
         }
 
-        // External pure queue fairness check: only count pure-queue players NOT in this invite.
-        Set<UUID> pureQueueIds = QueueLobby.pureQueueMembers(MatchArena.Mode.DUEL);
-        int externalCount = 0;
-        for (UUID qid : pureQueueIds) {
-            if (!initialIds.contains(qid)) externalCount++;
-        }
-        if (blockedByExternalQueue(initialMembers.size(), externalCount)) {
-            setFeedback(host.getUUID(), "external_queue_priority");
-            host.sendSystemMessage(Component.translatable("message.myriad.ai_invite.blocked_external_queue",
-                    initialMembers.size(), externalCount));
-            return false;
-        }
-
+        // Note: external pure-queue fairness is adjudicated at lock time (tryLockInvite) rather than
+        // at creation time, because multiplayer clients always initiate solo (1 human) and allow other
+        // queued players (e.g. a 5-human pure queue) to join during the 15s voluntary invite window.
         long now = server.overworld().getGameTime();
         InviteSession session = new InviteSession(
                 ++nextToken, host.getUUID(), host.getName().getString(), splitMode, parsed, now);
@@ -665,13 +655,18 @@ public final class AiLobbyManager {
     }
 
     private static void cancelInvite(MinecraftServer server, String messageKey, boolean notifyAll) {
+        Component msg = (messageKey != null && !messageKey.isBlank())
+                ? Component.translatable(messageKey)
+                : null;
+        cancelInvite(server, msg);
+    }
+
+    private static void cancelInvite(MinecraftServer server, Component msg) {
         if (activeInvite == null) return;
         List<UUID> participants = activeInvite.memberIds();
         activeInvite = null;
-        if (server != null && messageKey != null && !messageKey.isBlank()) {
-            Component msg = Component.translatable(messageKey);
-            if (notifyAll) notifyParticipants(server, participants, msg);
-            else notifyParticipants(server, participants, msg);
+        if (server != null && msg != null) {
+            notifyParticipants(server, participants, msg);
         }
         QueueLobby.notifyLobbyChanged();
     }
@@ -704,6 +699,21 @@ public final class AiLobbyManager {
             }
             online.put(id, sp);
             humans.add(sp);
+        }
+
+        // External pure queue fairness check at lock time: only count pure-queue players NOT in this invite.
+        Set<UUID> memberIdSet = new HashSet<>(memberIds);
+        int externalCount = 0;
+        for (UUID qid : QueueLobby.pureQueueMembers(MatchArena.Mode.DUEL)) {
+            if (!memberIdSet.contains(qid)) externalCount++;
+        }
+        if (blockedByExternalQueue(memberIds.size(), externalCount)) {
+            long now = server.overworld().getGameTime();
+            HOST_CANCEL_COOLDOWN_UNTIL.put(session.hostId, now + HOST_CANCEL_COOLDOWN_TICKS);
+            setFeedback(session.hostId, "external_queue_priority");
+            cancelInvite(server, Component.translatable("message.myriad.ai_invite.blocked_external_queue",
+                    memberIds.size(), externalCount));
+            return false;
         }
 
         UUID[] finalSlots = new UUID[AiLobbyConfig.TOTAL_SLOTS];
