@@ -30,6 +30,7 @@ public final class HeroGarbMotion {
     public static final int THEME_YIKE = 12;
     public static final int THEME_RIVET = 13;
     public static final int THEME_LUOXIA = 14;
+    public static final int THEME_JIE = 16;
 
     public record Frame(
             float speed, float runBlend, float lateral, float stop, float land, float vertical,
@@ -155,7 +156,8 @@ public final class HeroGarbMotion {
                 || item.is(ModItems.ZHENQI.get())
                 || item.is(ModItems.HONG_LIE.get())
                 || item.is(ModItems.GUIXIA_BOW.get())
-                || item.is(ModItems.HENGKE.get());
+                || item.is(ModItems.HENGKE.get())
+                || item.is(ModItems.QUEYUE.get());
     }
 
     public static void reset() {
@@ -194,7 +196,7 @@ public final class HeroGarbMotion {
                 && theme != THEME_LINGYUAN && theme != THEME_HANZE
                 && theme != THEME_YUNSHENG && theme != THEME_SHUO && theme != THEME_RIVET
                 && theme != THEME_QINGLUO && theme != THEME_XUANCHEN && theme != THEME_YIKE
-                && theme != THEME_LUOXIA && theme != THEME_KEHENG) {
+                && theme != THEME_LUOXIA && theme != THEME_KEHENG && theme != THEME_JIE) {
             return;
         }
         var mc = Minecraft.getInstance();
@@ -450,6 +452,32 @@ public final class HeroGarbMotion {
                 } else if (variant == 3) { // W 错拍步
                     t.extendDash(now, 24);
                 } else if (variant == 2) { // Q 延针
+                    t.extendBurst(now, 18);
+                }
+            }
+            case THEME_JIE -> {
+                if (variant == 6) { // R-A 孤天决斗
+                    t.extendUlt(now, Math.max(70, life));
+                    t.extendGuard(now, Math.max(70, life));
+                    t.extendBurst(now, 24);
+                } else if (variant == 7) { // R-B 天地合缝
+                    if (kind == 11) {
+                        t.extendCharge(now, Math.max(18, life));
+                    } else {
+                        t.extendUlt(now, Math.max(52, life));
+                        t.extendBurst(now, 26);
+                    }
+                } else if (variant == 5) { // E-B 横关
+                    t.extendGuard(now, 60);
+                    t.extendBurst(now, 20);
+                } else if (variant == 4) { // E-A 探月
+                    t.extendDash(now, 22);
+                    t.extendBurst(now, 20);
+                } else if (variant == 3) { // W 入隙/归界
+                    t.extendDash(now, 24);
+                    t.extendBurst(now, 18);
+                } else if (variant == 2) { // Q 钩月/背刺
+                    t.extendDash(now, 20);
                     t.extendBurst(now, 18);
                 }
             }

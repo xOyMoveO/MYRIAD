@@ -18,6 +18,7 @@ public final class JieArtsChecks {
     private record Lane(ServerPlayer p, LivingEntity dummy, Vec3 origin) {}
 
     public static void run(GameTestHelper h) {
+        com.myriad.client.firstperson.JieMotionChecks.verify(h);
         var training = new JieTrainingScope();
         var lanes = new ArrayList<Lane>();
         Runnable cleanup=()->{
