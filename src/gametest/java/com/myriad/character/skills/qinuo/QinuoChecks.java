@@ -18,7 +18,43 @@ import static com.myriad.character.skills.qinuo.OrbitRules.*;
 
 public final class QinuoChecks {
     private QinuoChecks() {}
+    private static void verifyDronePose(GameTestHelper h) {
+        var origin=new Vec3(8,66,12);
+        var look=new Vec3(0,0,1);
+        for (int side=0;side<2;side++) {
+            var follow=new AbilityVfxPayload(42,42,17,3,AbilityVfxGeometry.PILLAR,
+                    origin,origin,.52f,side,7,1,false);
+            for (int i=0;i<=12;i++) {
+                float t=i/12f;
+                Vec3 eye=origin.add(t*2,t*.15,0);
+                var pose=OrbitPose.sample(follow,null,eye,t*90,look,t);
+                Vec3 offset=pose.from().subtract(eye);
+                h.assertTrue(Math.abs(offset.horizontalDistance()-.84)<1e-5 && Math.abs(offset.y-.26)<1e-5
+                        && pose.to().subtract(pose.from()).distanceTo(look)<1e-5,"Shoulder follows each frame");
+                if (i==0) h.assertTrue((side==0?1:-1)*offset.x>.83,"Correct shoulder");
+                if (i==12) h.assertTrue((side==0?1:-1)*offset.z>.83,"Quarter turn");
+            }
+            var flight=new AbilityVfxPayload(42,-1,17,3,AbilityVfxGeometry.PILLAR,
+                    origin,origin.add(look),.52f,side,4,2,false);
+            var next=new AbilityVfxPayload(42,-1,17,3,AbilityVfxGeometry.PILLAR,
+                    origin.add(look),origin.add(look.scale(2)),.52f,side,4,3,false);
+            var placed=new AbilityVfxPayload(42,-1,17,3,AbilityVfxGeometry.PILLAR,
+                    origin,origin.add(look),.72f,side,7,6,false);
+            h.assertTrue(OrbitPose.same(follow,flight) && OrbitPose.same(flight,placed),"One model across phases");
+            h.assertTrue(OrbitPose.sample(next,flight,Vec3.ZERO,0,look,.5f).from().distanceTo(origin.add(0,0,.5))<1e-6,
+                    "Interpolate consecutive server positions");
+            h.assertTrue(OrbitPose.sample(placed,next,Vec3.ZERO,90,look,.5f).from().equals(origin),"Placed cannons stay in world space");
+            var other=new AbilityVfxPayload(42,42,17,3,AbilityVfxGeometry.PILLAR,origin,origin,.52f,1-side,7,3,false);
+            h.assertTrue(!OrbitPose.same(follow,other),"Left and right may coexist");
+            var near=OrbitGeometry.build(placed,1.25f,false);
+            var far=OrbitGeometry.build(placed,1.25f,true);
+            h.assertTrue(near.size()>far.size() && far.size()>120 && near.size()<=AbilityVfxGeometry.maxQuads(placed)
+                    && far.size()<=384,"Full and reduced meshes fit their render budgets");
+        }
+    }
+
     public static void run(GameTestHelper h) {
+        verifyDronePose(h);
         for (var gun:Gun.values()) {
             var mag=new Magazine();
             double gain=0;
@@ -69,6 +105,14 @@ public final class QinuoChecks {
             for (var node:FirstGroupSkills.candidates("qinuo")) if (node.index()!=0 && node.index()!=4 && node.index()!=6)
                 data.setSkillLevel(node.getId(),node.maxRank());
             var s=QinuoState.of(p);
+            for (var gun:Gun.values()) {
+                OrbitView.rifle(p,gun);
+                var held=p.getMainHandItem();
+                String expected=new String[]{"orbit_rifle","orbit_pierce","orbit_suppress","orbit_rail"}[gun.ordinal()];
+                h.assertTrue(held.is(ModItems.ORBIT.get()) && held.get(net.minecraft.core.component.DataComponents.ITEM_MODEL)
+                        .getPath().equals(expected),"Equipment shows "+gun+" without replacing the item");
+            }
+            OrbitView.rifle(p,Gun.RAPID);
             var ground=BlockPos.containing(origin.add(0,-1,4));
             var original=h.getLevel().getBlockState(ground);
             try {

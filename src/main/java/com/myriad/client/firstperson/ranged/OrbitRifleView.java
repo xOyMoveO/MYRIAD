@@ -67,16 +67,25 @@ public final class OrbitRifleView {
             }
         }
         if (v.mode()!=3) {
-            if (raise>.08) for (int sign:new int[]{-1,1})
-                part(e,sign<0?"orbit_falcon":"orbit_chongming",sign*(.83-.34*raise),.15,-1.44,(float)(raise*.48));
-            stack.translate(side*(.32-.23*raise),-.32+.14*tilt+.13*raise,-.67+.075*kick-.19*raise);
-            stack.rotate(Axis.YP.rotation((float)(side*(.19+.98*raise+.28*tilt))));
-            stack.rotate(Axis.ZP.rotation((float)(side*(-.06+.76*tilt+.48*raise))));
+            if (raise>.08) for (int sign:new int[]{-1,1}) {
+                stack.pushPose();
+                stack.translate(sign*(1.13-.53*raise),.31+.07*raise,-1.46);
+                stack.rotate(Axis.YP.rotation((float)(Math.PI-sign*(.23+.09*raise))));
+                stack.rotate(Axis.XP.rotation(-.29f));
+                part(e,sign<0?"orbit_falcon":"orbit_chongming",0,0,0,(float)(raise*.49));
+                stack.popPose();
+            }
+            stack.translate(side*(.412-.202*raise),-.329+.14*tilt+.18*raise,-.796+.075*kick-.37*raise);
+            stack.rotate(Axis.YP.rotation((float)(side*(.152+1.17*raise+.28*tilt))));
+            stack.rotate(Axis.ZP.rotation((float)(side*(-.06+.76*tilt+.29*raise))));
             stack.rotate(Axis.XP.rotation((float)(.11+.09*kick)));
-            stack.translate(0,.11,-.10);
+            // Place the trigger in the palm. The magazine and well share this local basis.
+            stack.translate(0,.103,-.108);
             int form=raise>.4?((int)(t*8)+v.gun())%4:v.gun();
             part(e,GUNS[form],0,0,0,.78f);
-            part(e,"orbit_mag",side*.17*drop,-.15-.44*drop,-.10,.78f);
+            stack.translate(side*.17*drop,-.14-.44*drop,-.112-.052*drop);
+            stack.rotate(Axis.XP.rotation(-.122f));
+            part(e,"orbit_mag",0,0,0,.78f);
         }
         stack.popPose();
         return true;
