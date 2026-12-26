@@ -56,11 +56,14 @@ class PressureTests(unittest.TestCase):
 
     def test_full_design_covers_all_hero_build_and_option_pairs(self):
         meta = header("full")
-        meta.update(roles=list(rp.NAMES), specializations=[*rp.CHOICES, *rp.CHOICES.values()], count=3128)
+        heroes = len(rp.NAMES)
+        self.assertIn("qinuo", rp.NAMES)
+        self.assertIn("huzuo", rp.NAMES)
+        meta.update(roles=list(rp.NAMES), specializations=[*rp.CHOICES, *rp.CHOICES.values()], count=184 * heroes)
         keys = rp.index_trials(meta)
-        self.assertEqual(sum(key[4] == 0 for key in keys), 408)
-        self.assertEqual(sum(key[4] == 4 for key in keys), 1360)
-        self.assertEqual(sum(key[4] == 8 for key in keys), 1360)
+        self.assertEqual(sum(key[4] == 0 for key in keys), 24 * heroes)
+        self.assertEqual(sum(key[4] == 4 for key in keys), 80 * heroes)
+        self.assertEqual(sum(key[4] == 8 for key in keys), 80 * heroes)
         self.assertEqual(rp.branch_id(6), "ABB")
 
     def test_loss_control_and_absorbed_not_nominal_shield(self):
@@ -189,6 +192,25 @@ class PressureTests(unittest.TestCase):
         basic = self.write(top=header("basic"))
         with self.assertRaisesRegex(ValueError, "primary input"):
             rp.report(basic, self.folder / "out", basic=basic)
+
+    def test_twins_use_exported_defense_purchase_health_scale(self):
+        attributes = {attr: {"value": [v] * 20} for attr, v in (
+            ("health", 100), ("mana", 80), ("physicalDefense", 80), ("magicResistance", 70),
+            ("physicalAttack", 65), ("spellPower", 30), ("attackSpeed", .8))}
+        role = dict(id="huzuo", attributes=attributes, skills=[{"id": k} for k in (
+            "passive", "passive", "q", "w", "e", "e", "r", "r")],
+                    basicAttack={"forms": {"value": {"hpGain": .68}}})
+        rules = dict(roles=[role, dict(id="luoxia", attributes=attributes)], attributePurchases={
+            "pricing": {"value": {"startingGold": 360, "stepNumerator": 6, "stepDenominator": 5}},
+            "permanentGain": {"value": {"healthPerDefense": 45, "defensePerPoint": 10}},
+            "specializations": {"value": {"upgradeRank": 8, "options": {
+                "steelbone": {"attribute": "defense", "initial": 5}}}}})
+        row = dict(trial(), role="huzuo", specialization="steelbone", points=4, goldSpent=1932)
+        row["opening"].update(hp=222.4, armor=125, resistance=110, physical=65, spell=30, attacksPerSecond=.8)
+        rp.check_against_snapshot(row, rules)
+        row["opening"]["hp"] = 280
+        with self.assertRaisesRegex(ValueError, "opening hp"):
+            rp.check_against_snapshot(row, rules)
 
     def test_rules_binding_and_legacy_compatibility(self):
         attributes = {attr: {"value": [v] * 20} for attr, v in (
