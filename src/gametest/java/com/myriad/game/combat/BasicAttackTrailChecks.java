@@ -38,7 +38,7 @@ public final class BasicAttackTrailChecks {
                     if(!quads.isEmpty())visible++;
                     for(var q:quads)if(q.material()==0){
                         peakTipAlpha=Math.max(peakTipAlpha,q.alpha());
-                        h.assertTrue(q.color()==(role==0?0xF5F7FF:role==1?0xB5F5FF:0xFFD078),"Bright tip retains silver/cyan/gold role tint");
+                        h.assertTrue(q.color()==(role==0?0xF5F7FF:role==1?0xB5F5FF:0xFFAC58),"Bright tip retains silver/cyan/amber role tint");
                     }
                     validate(h,quads,materials);meshes++;
                     var repeated=role==0?NightBasicTrail.mesh(night,at,left):role==1?ThunderBasicTrail.mesh(thunder,at,left):FlameBasicTrail.mesh(flame,at,left);
@@ -46,7 +46,7 @@ public final class BasicAttackTrailChecks {
                     if(step==0||step==100)h.assertTrue(quads.isEmpty(),"No trail at attack entry or after completion");
                 }
                 h.assertTrue(visible>30,"Every one of the nine attacks has readable swept geometry, including the stab");
-                h.assertTrue(peakTipAlpha>=.79f&&peakTipAlpha<=.81f,"Every attack has a strong bright core, without increasing width or lifetime");
+                h.assertTrue(Math.abs(peakTipAlpha-(role==2?.686f:.80f))<=.01f,"Peak tip opacity matches the weapon, including the softer flame trail");
             }
         }
         // Equip animation moves the current weapon and every swept slice by the same amount.
