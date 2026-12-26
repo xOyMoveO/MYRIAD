@@ -132,6 +132,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                     if ("1".equals(System.getenv("MYRIAD_YIKE_CAPTURE"))) {
                         YikeVfxCapture.record(context, singleplayer);
                     }
+                    if ("1".equals(System.getenv("MYRIAD_JIE_CAPTURE"))) {
+                        JiePoseCapture.record(context, singleplayer);
+                    }
                 }
             }
         }

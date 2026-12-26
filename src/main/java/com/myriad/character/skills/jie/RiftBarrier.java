@@ -103,7 +103,7 @@ final class RiftBarrier extends JieRework.Art {
             syncVanillaAttackSpeed(p);
         }
         JieBlade.refresh(p);
-        JieAudio.pose(p, Move.FINAL, 11);
+        JieAudio.pose(p, Move.BOUNDARY, 11);
         JieAudio.play(p, "pulse", 1.05f);
         AbilityVisuals.arc(c, p.position(), 3.6, 130);
         AbilityVisuals.burst(c, p.position().add(c.forward(1.6)).add(0, .9, 0), 1.35);
@@ -131,7 +131,7 @@ final class RiftBarrier extends JieRework.Art {
         double encodedAngle = (empowered || step == 3) ? 330.0 : (step == 1 ? 158.0 : 202.0);
 
         p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), true);
-        JieAudio.pose(p, empowered || step == 1 ? Move.FINAL : step == 2 ? Move.IAI_RISE : Move.THIRD, 13);
+        JieAudio.pose(p, empowered ? Move.FINAL : step == 1 ? Move.IAI_SWEEP : step == 2 ? Move.IAI_BACK : Move.RECAST_LIFT, 13);
         JieAudio.play(p, "tear", step == 3 ? .78f : empowered ? .88f : 1.04f);
         JieAudio.play(p, "pulse", step == 3 ? .92f : 1.15f);
         AbilityVisuals.emit(c, 8, start, visualEnd, halfWidth, encodedAngle, travelTicks + 3, false);

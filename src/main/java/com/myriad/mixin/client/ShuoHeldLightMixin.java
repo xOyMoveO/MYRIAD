@@ -21,6 +21,7 @@ public abstract class ShuoHeldLightMixin {
         if(com.myriad.client.firstperson.hand.SulanHeldView.submit(layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.hand.InkHeldView.submit(layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.heavy.RivetHeldView.held((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
+        if(com.myriad.client.firstperson.JieHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.ranged.LuoxiaBowView.held((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.ranged.YikeWeaponView.held((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.blade.ShuoHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light))ci.cancel();

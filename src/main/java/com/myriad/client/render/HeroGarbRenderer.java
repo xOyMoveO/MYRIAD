@@ -1009,42 +1009,59 @@ public final class HeroGarbRenderer {
         var kit = new GarbKit(p, ModItems.QUEYUE.get(), "jie_garb_", stack, out, light);
         float time = p.tickCount + partial;
         float motion = reduced ? 0f : 1f;
-        float drift = motion * (float) Math.sin(time * .074) * .08f;
-        float sway = motion * (0.14f + 0.42f * f.speed() + 0.24f * f.dashWeight() + drift);
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), f.ultWeight())));
+        float drift = motion * (float) Math.sin(time * .085) * (.07f + .05f * vigor);
+        float sway = motion * (0.14f + 0.48f * f.runBlend() + 0.34f * f.dashWeight()
+                + 0.18f * f.stop() + 0.14f * f.land() + drift);
+        float tailRoll = motion * (f.ribbonLag() * 0.42f + f.swingPulse() * 0.14f);
         if (p.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
             kit.part(model.head, "hair", 0f, -4f, 0f, 0f, 0f, 0f, 1f, 1f);
-            kit.part(model.head, "tail", 0f, -5.2f, 5.2f, sway, 0f, motion * f.ribbonLag() * 0.32f, 1f, 1.25f);
+            kit.part(model.head, "tail", 0f, -5.2f, 5.2f, sway, 0f, tailRoll, 1f, 1.25f);
         }
         kit.part(model.body, "tunic", 0f, 6f, 0f, 0f, 0f, 0f, 1f, 1f);
         kit.part(model.leftArm, "sleeve", 0f, 4f, 0f, 0f, 0f, 0f, 1f, 1f);
         kit.part(model.rightArm, "sleeve", 0f, 4f, 0f, 0f, 0f, 0f, 1f, 1f);
-        kit.part(model.rightArm, "straw", -0.4f, 0.8f, 0f, 0.05f * f.speed(), 0f, .08f, 1f, 1f);
+        kit.part(model.rightArm, "straw", -0.4f, 0.8f, 0f, 0.08f * f.speed() + 0.06f * f.dashWeight(), 0f, .08f, 1f, 1f);
         for (int i = 0; i < 3; i++) {
+            float earPitch = .16f + drift + motion * (.34f * f.speed() + .22f * f.dashWeight() + .14f * f.swingPulse());
+            float earRoll = drift + motion * f.capeLag() * 0.24f;
             kit.part(model.rightArm, "ear", -1.9f + i * .85f, 3.4f + i * .45f, 2.75f,
-                    .16f + drift + motion * .26f * f.speed(), 0f, drift, 1f, 1f);
+                    earPitch, 0f, earRoll, 1f, 1f);
         }
-        kit.part(model.leftLeg, "coat", 0f, 5f, 0f, 0f, 0f, -drift * .3f, 1f, 1f);
-        kit.part(model.rightLeg, "coat", 0f, 5f, 0f, 0f, 0f, drift * .3f, 1f, 1f);
+        float coatPitch = motion * (0.14f * f.runBlend() + 0.12f * f.dashWeight() + 0.08f * f.stop());
+        kit.part(model.leftLeg, "coat", 0f, 5f, 0f, coatPitch, 0f, -drift * .35f - motion * f.capeLag() * .16f, 1f, 1f);
+        kit.part(model.rightLeg, "coat", 0f, 5f, 0f, coatPitch, 0f, drift * .35f - motion * f.capeLag() * .16f, 1f, 1f);
+
         var fx = com.myriad.client.firstperson.JieView.regalia(p, partial);
-        float haloRadius = fx.radius() + (reduced ? 0f : (float) Math.sin(time * .09) * .45f);
-        // Place the 6 obsidian halo shards symmetrically behind the upper torso, counter-rotating torso twist.
+        boolean barrierOn = (local && ClientDataHolder.buffTicks("jie_barrier_wave") > 0) || f.guardWeight() > 0.12f;
+        boolean crescentOn = local && ClientDataHolder.buffTicks("jie_crescent") > 0;
+        int chain = com.myriad.client.firstperson.JieView.chainTier(p);
+        boolean duel = com.myriad.client.firstperson.JieView.inDuel(p) || f.ultWeight() > 0.15f;
+
+        float haloBoost = (barrierOn ? 1.0f : 0f) + (crescentOn ? 0.8f : 0f) + f.chargeWeight() * 1.4f + f.burstWeight() * 1.2f;
+        float haloRadius = fx.radius() + haloBoost + (reduced ? 0f : (float) Math.sin(time * .11) * .45f);
+        float haloSpin = fx.spin() + motion * (f.chargeWeight() * 0.65f + f.burstWeight() * 0.55f);
+        float haloPitch = motion * (0.14f * f.runBlend() + 0.20f * f.dashWeight() + fx.tilt());
+        // 6 obsidian halo shards orbit behind upper torso, reacting cleanly to run inertia, charges, bursts, and duel state.
         for (int i = 0; i < 6; i++) {
-            float a = i * (float) Math.PI / 3f + fx.spin();
+            float a = i * (float) Math.PI / 3f + haloSpin;
             float hx = haloRadius * (float) Math.sin(a);
             float hy = 1.6f - haloRadius * (float) Math.cos(a);
-            kit.part(model.body, "halo", hx, hy, 5.2f, 0f, -model.body.yRot * 0.45f, a, fx.scale(), fx.scale());
+            kit.part(model.body, "halo", hx, hy, 5.2f + motion * 0.6f * f.runBlend(),
+                    haloPitch, -model.body.yRot * 0.45f, a, fx.scale(), fx.scale());
         }
-        int chain = com.myriad.client.firstperson.JieView.chainTier(p);
-        boolean duel = com.myriad.client.firstperson.JieView.inDuel(p);
-        if (!reduced && distance <= 26.0 && (duel || chain > 0)) {
-            var quads = new ArrayList<Quad>(12);
+
+        boolean showAura = duel || chain > 0 || barrierOn || crescentOn || f.chargeWeight() > 0.12f || f.burstWeight() > 0.18f;
+        if (!reduced && distance <= 26.0 && showAura) {
+            var quads = new ArrayList<Quad>(24);
             double r = haloRadius / 16.0;
-            int nodes = duel ? 6 : Math.min(6, 1 + chain);
-            int color = duel ? 0xE6C9FF : chain >= 4 ? 0xD69BFF : 0xB89EFF;
+            int nodes = (duel || barrierOn || f.chargeWeight() > 0.15f) ? 6 : Math.min(6, Math.max(2, 1 + chain));
+            int color = (duel || crescentOn) ? 0xF2DBFF : (barrierOn || chain >= 4) ? 0xD294FF : 0xB496FF;
+            float alpha = duel ? 0.90f : (crescentOn || barrierOn ? 0.82f : 0.72f);
             for (int i = 0; i < nodes; i++) {
-                double a = i * (Math.PI * 2.0 / nodes) + fx.spin();
+                double a = i * (Math.PI * 2.0 / nodes) + haloSpin;
                 Vec3 pt = new Vec3(Math.sin(a) * r, 0.10 - Math.cos(a) * r, 0.34);
-                addDiamond(quads, pt, duel ? 0.08 : 0.06, color, duel ? 0.88f : 0.72f);
+                addDiamond(quads, pt, duel ? 0.085 : 0.065, color, alpha);
             }
             submitBoneQuads(model.body, quads, stack, out);
         }
