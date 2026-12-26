@@ -21,7 +21,7 @@ public final class PlayerHealthSystem {
         double growth = type.growthHp() * Math.max(0, data.getLevel() - 1);
         if (com.myriad.character.FirstGroupSkills.active(data.getCharacterId())) {
             base = com.myriad.character.FirstGroupGrowth.health(data.getCharacterId(), data.getLevel())
-                    + com.myriad.character.FirstGroupGrowth.purchasedHealth(data.firstGroupAttribute("defense"));
+                    + (type == CharacterType.HUZUO ? com.myriad.character.skills.huzuo.TwinRules.PURCHASE_HP : 1) * com.myriad.character.FirstGroupGrowth.purchasedHealth(data.firstGroupAttribute("defense"));
             growth = 0;
         }
         float oldMax = data.getModMaxHealth();

@@ -17,6 +17,12 @@ public final class LifestealSystem {
         long second = p.level().getGameTime() / 20;
         double used = nbt.getLongOr("myriad_lifesteal_second", -1) == second ? nbt.getDoubleOr("myriad_lifesteal_used", 0) : 0;
         float heal = (float)Math.max(0, Math.min(actual * rate * efficiency, p.getMaxHealth() * .04 - used));
+        if (com.myriad.character.skills.huzuo.TwinState.remoteLeech(p)) {
+            float gained=com.myriad.character.skills.huzuo.TwinState.healPartner(p,heal);
+            nbt.putLong("myriad_lifesteal_second",second);
+            nbt.putDouble("myriad_lifesteal_used",used+gained);
+            return;
+        }
         heal = Math.min(heal, p.getMaxHealth() - p.getHealth());
         if (heal <= 0) return;
         float before = p.getHealth(); CombatTelemetry.heal(p, heal, "lifesteal");

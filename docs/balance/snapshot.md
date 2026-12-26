@@ -2,6 +2,8 @@
 
 `./gradlew build` 和 `./gradlew exportBalanceSnapshot` 共用导出入口。产物在 `build/balance/`，包括 `balance-snapshot.json`、逐字段覆盖报告 `balance-coverage.json` 和摘要 `balance-coverage.md`。发行时运行 `python tools/fabric/prepare-ci-release.py`。脚本验证 JAR 内绑定的快照 SHA-256，将 JAR 和快照并列写入 `build/ci-release/`，再按 `release.json` 回读两份文件。
 
+诡戏双生的 `basicAttack.forms` 分开列出两人的普攻系数、胡为的攻防成长、生命购点倍率及换身时间。技能的 `twins` 逐阶记录胡为的独立冷却与蓝耗、合印和独演派生规则。
+
 奇诺的 `basicAttack.forms` 按随身、左驻、右驻、双驻导出弹量、权重、射程与换弹窗口。技能的 `orbit` 规则按阶排列，时间单位为刻。射击、飞行与蓄力受局部缓时影响，冷却、维修与展开后的存续时间按真实时间推进。
 
 ## 读取规则

@@ -179,6 +179,22 @@ public class SkillIcon {
             Map.entry("luoxia_last_sun", "luoxia/luoxia_last_sun"),
             Map.entry("luoxia_thousand_feathers", "luoxia/luoxia_thousand_feathers"),
             Map.entry("luoxia_sunset_line", "luoxia/luoxia_sunset_line"),
+            Map.entry("huzuo_duet", "huzuo/huzuo_duet"),
+            Map.entry("huzuo_trick", "huzuo/huzuo_trick"),
+            Map.entry("huzuo_dart", "huzuo/huzuo_dart"),
+            Map.entry("huzuo_double", "huzuo/huzuo_double"),
+            Map.entry("huzuo_bridge", "huzuo/huzuo_bridge"),
+            Map.entry("huzuo_masks", "huzuo/huzuo_masks"),
+            Map.entry("huzuo_opening", "huzuo/huzuo_opening"),
+            Map.entry("huzuo_curtain", "huzuo/huzuo_curtain"),
+            Map.entry("huzuo_stab", "huzuo/huzuo_stab"),
+            Map.entry("huzuo_veil", "huzuo/huzuo_veil"),
+            Map.entry("huzuo_leap", "huzuo/huzuo_leap"),
+            Map.entry("huzuo_shadow", "huzuo/huzuo_shadow"),
+            Map.entry("huzuo_farewell", "huzuo/huzuo_farewell"),
+            Map.entry("huzuo_hunt", "huzuo/huzuo_hunt"),
+            Map.entry("huzuo_pull", "huzuo/huzuo_pull"),
+            Map.entry("huzuo_applause", "huzuo/huzuo_applause"),
             Map.entry("qinuo_sweep", "qinuo/qinuo_sweep"),
             Map.entry("qinuo_shift", "qinuo/qinuo_shift"),
             Map.entry("qinuo_piercer", "qinuo/qinuo_piercer"),
@@ -241,6 +257,7 @@ public class SkillIcon {
 
     /** 二段技能与动态状态在服务器同步窗口内切换为独立图标。 */
     private static String displayedSkillId(String skillId) {
+        if (skillId.startsWith("huzuo_")) return com.myriad.client.state.TwinClient.icon(skillId);
         if (skillId.startsWith("qinuo_")) return com.myriad.client.state.QinuoClient.icon(skillId);
         if (("g1_sulan_pa".equals(skillId) || "g1_sulan_pb".equals(skillId))
                 && ClientDataHolder.syncedCounter("sulan_passive_ready") > 0) {

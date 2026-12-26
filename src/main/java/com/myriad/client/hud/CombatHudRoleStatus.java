@@ -40,6 +40,7 @@ final class CombatHudRoleStatus {
             Map.entry("keheng", CombatHudRoleStatus::keheng),
             Map.entry("lingyuan", CombatHudRoleStatus::lingyuan),
             Map.entry("luoxia", CombatHudRoleStatus::luoxia),
+            Map.entry("huzuo",TwinHud::rows),
             Map.entry("qinuo", QinuoHud::rows),
             Map.entry("qingluo", CombatHudRoleStatus::qingluo),
             Map.entry("rivet", CombatHudRoleStatus::anchor),

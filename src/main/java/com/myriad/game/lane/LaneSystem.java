@@ -818,7 +818,8 @@ public final class LaneSystem {
 
     private static void resolveBuildingHit(Mob tower, UnitState state, LivingEntity target, long now) {
         float damage = state.kind == Kind.CRYSTAL ? CRYSTAL_ATTACK : towerAttack(state.towerTier);
-        if(target instanceof ServerPlayer hero) {
+        ServerPlayer hero=com.myriad.character.skills.huzuo.TwinState.owner(target);
+        if(hero!=null) {
             var tag=com.myriad.player.EntityState.data(tower);
             String id=hero.getUUID().toString();
             int stacks=id.equals(tag.getStringOr("myriad_tower_target",""))
@@ -902,7 +903,7 @@ public final class LaneSystem {
             if (!candidate.isAlive() || candidate == tower || candidate == rejectedLock || candidate == rejectedPriority) continue;
             var unit = UNITS.get(candidate.getUUID());
             boolean minion = unit != null && !unit.tower();
-            if (!minion && (bestIsMinion || !(candidate instanceof ServerPlayer))) continue;
+            if (!minion && (bestIsMinion || !(candidate instanceof ServerPlayer) && !com.myriad.character.skills.huzuo.TwinState.isPartner(candidate))) continue;
             double distance = tower.distanceToSqr(candidate);
             if (distance >= rangeSquared || minion == bestIsMinion && distance >= bestDistance) continue;
             TowerAim visible = towerAim(tower, state, candidate);
@@ -917,7 +918,7 @@ public final class LaneSystem {
 
     private static void warnTowerTarget(UnitState state, LivingEntity target) {
         if (state.kind != Kind.TOWER) return;
-        var hero = target instanceof ServerPlayer player ? player : null;
+        var hero = com.myriad.character.skills.huzuo.TwinState.owner(target);
         if (state.warnedHero == hero) return;
         int id = state.entity.getId();
         if (state.warnedHero != null && !state.warnedHero.isRemoved()) {
@@ -933,7 +934,9 @@ public final class LaneSystem {
      * 敌方英雄在塔下伤害守方英雄时立刻吸引塔火。已有有效英雄仇恨时保持首名目标，
      * 避免范围伤害或多人同时出手让防御塔在目标之间反复切换。
      */
-    public static void onHeroAttacked(ServerPlayer victim, ServerPlayer attacker) {
+    public static void onHeroAttacked(LivingEntity victimBody, ServerPlayer attacker) {
+        ServerPlayer victim=com.myriad.character.skills.huzuo.TwinState.owner(victimBody);
+        if (victim==null) return;
         GameManager manager = GameManager.get();
         if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || victim == attacker) return;
         Faction defender = manager.factionOf(victim), aggressor = manager.factionOf(attacker);
@@ -942,7 +945,7 @@ public final class LaneSystem {
         for (UnitState state : UNITS.values()) {
             Mob tower = state.entity;
             if (state.kind != Kind.TOWER || state.faction != defender || tower == null || !tower.isAlive()
-                    || tower.distanceToSqr(victim) > TOWER_ATTACK_RANGE * TOWER_ATTACK_RANGE
+                    || tower.distanceToSqr(victimBody) > TOWER_ATTACK_RANGE * TOWER_ATTACK_RANGE
                     || tower.distanceToSqr(attacker) > TOWER_ATTACK_RANGE * TOWER_ATTACK_RANGE
                     || towerAim(tower, state, attacker) == null) continue;
             LivingEntity priority = state.towerHeroPriorityTarget == null ? null
@@ -950,7 +953,7 @@ public final class LaneSystem {
             if (towerAim(tower, state, priority) != null) continue;
             LivingEntity locked = state.towerLockTarget == null ? null
                     : tower.level().getEntity(state.towerLockTarget) instanceof LivingEntity living ? living : null;
-            if (locked instanceof ServerPlayer && towerAim(tower, state, locked) != null) {
+            if (com.myriad.character.skills.huzuo.TwinState.owner(locked)!=null && towerAim(tower, state, locked) != null) {
                 state.towerHeroPriorityTarget = locked.getUUID();
                 continue;
             }
@@ -1528,7 +1531,26 @@ public final class LaneSystem {
         return state != null && (state.tower() || state.kind == Kind.CRYSTAL);
     }
 
+    /** Rebind in-flight shots and locks to their original physical body at handover. */
+    public static void swapActor(ServerPlayer player,LivingEntity partner) {
+        UUID a=player.getUUID(),b=partner.getUUID();
+        for (var state:UNITS.values()) {
+            if (!state.tower()) continue;
+            if (a.equals(state.towerLockTarget)) state.towerLockTarget=b;
+            else if (b.equals(state.towerLockTarget)) state.towerLockTarget=a;
+            if (a.equals(state.towerHeroPriorityTarget)) state.towerHeroPriorityTarget=b;
+            else if (b.equals(state.towerHeroPriorityTarget)) state.towerHeroPriorityTarget=a;
+            var shot=state.shot;
+            if (shot!=null && (shot.target==player || shot.target==partner))
+                state.shot=new TowerShot(shot.target==player?partner:player,shot.position,shot.aimOffset,shot.age);
+        }
+    }
+
     public static Faction factionOf(Entity entity) {
+        if (entity instanceof com.myriad.character.skills.huzuo.ActorEntity actor) {
+            if (actor.paper()) return null;
+            entity=com.myriad.character.skills.huzuo.TwinState.owner(entity);
+        }
         if (entity instanceof ServerPlayer player) {
             GameManager manager = GameManager.get();
             return manager == null ? null : manager.factionOf(player);

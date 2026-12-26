@@ -117,6 +117,13 @@ final class RosterSnapshot {
                     "原版攻速已同步且无临时增益；原版按已恢复的强度判定能否出手", "完全恢复时", ACTION));
             result.add("range", gap("missing_input", "blocks", source(VanillaMeleeAttack.class, "canSubmitIntent"),
                     "当前原版实体交互距离、攻击物品和合法攻击对象", "普攻判定时", NO_CLOCK, "需要实际交互属性与目标碰撞体"));
+        } else if (role == CharacterType.HUZUO) {
+            var rule=source(com.myriad.character.skills.huzuo.TwinRules.class,"dart");
+            result.addProperty("id","opera_twins");
+            result.add("rawDamage",field(physical*.8,"hp",rule,"胡作常规首击","命中",NO_CLOCK));
+            result.add("range",field(5,"blocks",rule,"牵红直线","出手",ACTION));
+            result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"双体独立","出手",ACTION));
+            result.add("forms",field(TwinSkillEffects.forms(),"rule_set",rule,"双体与独演","命中",ACTION));
         } else if (role == CharacterType.QINUO) {
             var rule=source(com.myriad.character.skills.qinuo.OrbitRules.Gun.class,"RAPID");
             var gun=com.myriad.character.skills.qinuo.OrbitRules.Gun.RAPID;

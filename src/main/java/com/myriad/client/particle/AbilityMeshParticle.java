@@ -303,6 +303,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 mc.options.particles().get()==net.minecraft.server.level.ParticleStatus.ALL,
                 distance,
                 com.myriad.client.LobbyClient.reducedMotion());
+        if (recipe.theme()==18 && recipe.personal() && recipe.kind()==AbilityVfxGeometry.BEAM
+                && !(recipe.variant()==0?com.myriad.client.state.ClientPreferences.Option.TWIN_THREAD:
+                    com.myriad.client.state.ClientPreferences.Option.TWIN_PATH).on()) return;
+        if (recipe.theme()==18) reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<1024;
         if (recipe.theme()==17) {
             reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<384;
             if (recipe.kind()==AbilityVfxGeometry.PILLAR && recipe.owner()==mc.player.getId()
