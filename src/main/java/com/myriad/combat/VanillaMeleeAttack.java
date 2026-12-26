@@ -47,7 +47,7 @@ public final class VanillaMeleeAttack {
     /** Gameplay attack routing, independent of any custom animation system. */
     public static boolean usesVanilla(CharacterType role){
         return role != null && switch(role){
-            case XUANCHEN, HANZE, QINGLUO, YUNSHENG, YIKE, LUOXIA, JIE -> false;
+            case XUANCHEN, HANZE, QINGLUO, YUNSHENG, YIKE, LUOXIA, JIE, QINUO -> false;
             default -> true;
         };
     }
@@ -160,6 +160,7 @@ public final class VanillaMeleeAttack {
         var weapon = player.getMainHandItem();
         // Fabric invokes AttackEntityCallback at Player.attack, including for this entry point.
         if (target == null) {
+            if (com.myriad.character.skills.qinuo.OrbitDevices.melee(player)) return true;
             if (com.myriad.character.skills.rivet.RivetBarricades.tryMeleeHit(player)) return true;
             if (com.myriad.character.skills.yike.RefractionPrisms.tryMeleeHit(player)) return true;
             if (player.getAttackStrengthScale(.5f) >= 1) {

@@ -231,6 +231,9 @@ public final class WindWallSystem {
                 hitWall = wall;
             }
         }
+        Vec3 screen = com.myriad.character.skills.qinuo.OrbitDevices.barrier(caster,from,closest==null?to:closest,1,
+                showImpact ? java.util.UUID.randomUUID() : null);
+        if (screen != null) return screen;
         if (showImpact && wallOwner != null && hitWall != null && isEnemyHeroOwner(wallOwner, caster)) {
             onEnemyHeroIntercept(wallOwner, hitWall, closest);
         }

@@ -204,11 +204,11 @@ public final class RosterBChecks {
             near(h,p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK),attack + 15,"Purchased strength "+role);near(h,p.getAttributeValue(ModAttributes.SPELL_POWER),power + 20,"Purchased wisdom "+role);
             h.assertTrue(Math.abs(p.getAttributeValue(ModAttributes.ATTACK_SPEED) - speed - .06) < .00001,"Purchased attack speed "+role);
             h.assertTrue(Math.abs(p.getAttributeValue(Attributes.MOVEMENT_SPEED)-.1025)<.00001,"Purchased movement speed "+role);
-            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE),physical + 5,"Purchased physical defense "+role);near(h,p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE),magic + 5,"Purchased magic resistance "+role);
+            near(h,p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE),physical + 10,"Purchased physical defense "+role);near(h,p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE),magic + 10,"Purchased magic resistance "+role);
             near(h,p.getAttributeValue(ModAttributes.COOLDOWN_REDUCTION),0,"Purchased haste leaves legacy percentage unchanged "+role);
             near(h,FirstGroupGrowth.skillHaste(d.firstGroupAttribute("cooldown")),12.5,"One actual purchase grants haste "+role);
             h.assertTrue(AbilityRuntime.effectiveCooldownTicks(p,d,180)==160,"One haste purchase shortens a positive cooldown "+role);
-            near(h,d.getModMaxHealth(),FirstGroupGrowth.health(role,20),"Gold attributes retain level-twenty health "+role);
+            near(h,d.getModMaxHealth(),FirstGroupGrowth.health(role,20)+45,"Defense purchase adds 45 health at level twenty "+role);
             d.setMana(123);d.setGold(4321);d.setFirstGroupAttribute("wisdom",2);verifyPersistence(h,p);
         }
     }

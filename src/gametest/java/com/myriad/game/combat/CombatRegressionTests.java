@@ -191,6 +191,8 @@ public final class CombatRegressionTests {
         register("roster_a", RosterAChecks::run);
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);
+        register("qinuo_windows", com.myriad.character.skills.qinuo.QinuoWindows::run);
+        register("qinuo_orbit", com.myriad.character.skills.qinuo.QinuoChecks::run);
         register("jie_arts", com.myriad.game.hero.jie.JieArtsChecks::run);
         register("jie_duel", com.myriad.game.hero.jie.JieDuelChecks::run);
         register("jie_rift", com.myriad.game.hero.jie.JieRiftChecks::run);
@@ -644,9 +646,14 @@ public final class CombatRegressionTests {
         helper.assertTrue(LaneSystem.minionReward(12, false) == 3 && LaneSystem.minionReward(18, false) == 4
                 && LaneSystem.minionReward(65, true) == 65 && LaneSystem.minionReward(65, false) == 16,
                 "Magic minion starts at 65 gold and non-last-hit gold rounds down at 25 percent");
-        helper.assertTrue(LaneSystem.minionReward(18, false, true) == 14
-                && LaneSystem.minionReward(24, false, true) == 19,
-                "Non-last-hit experience rounds down at 80 percent");
+        var standard = MatchTempo.STANDARD;
+        var cherry = MatchTempo.CHERRY_V4;
+        helper.assertTrue(LaneSystem.minionReward(18, false, true, 0, standard) == 14
+                && LaneSystem.minionReward(24, false, true, 0, standard) == 19,
+                "Standard non-last-hit experience rounds down at 80 percent");
+        helper.assertTrue(LaneSystem.minionReward(18, false, true, 0, cherry) == 35
+                && LaneSystem.minionReward(24, false, true, 0, cherry) == 46,
+                "Cherry V4 applies the 75 percent share and 260 percent XP before flooring");
         helper.assertTrue(LaneSystem.minionReward(12, true) == 12 && LaneSystem.minionReward(24, true) == 24,
                 "Player last hits retain full rewards");
         var queued = new java.util.ArrayDeque<Long>();
@@ -830,13 +837,13 @@ public final class CombatRegressionTests {
                     m->m.isAlive()&&m.getType()==com.myriad.registry.ModEntities.SIEGE_MINION.get()).stream().findFirst().orElseThrow();
             helper.assertTrue(siegeMob.getBbHeight()==2F && siegeMob.getBbWidth()==1.5F,
                     "Siege dimensions must be 2 high and 1.5 wide");
-            helper.assertTrue(siegeRows.getFirst().get("maxHealth").getAsFloat()==2240F
-                            && siegeRows.getFirst().get("attackDamage").getAsFloat()==63F,
-                    "Siege base stats must exceed ordinary minions");
+            helper.assertTrue(siegeRows.getFirst().get("maxHealth").getAsFloat()==2240F*.9F
+                            && siegeRows.getFirst().get("attackDamage").getAsFloat()==63F*.9F,
+                    "Third-wave siege units use the 90 percent opening scale");
 
             var enemyHit=level.getEntitiesOfClass(LaneMinionEntity.class,searchBox,
                     m->m.isAlive()&&LaneSystem.factionOf(m)==Faction.DESTRUCTION).stream().findFirst().orElseThrow();
-            NpcCombat.hit(siegeMob,enemyHit,1120,DamageCalc.Kind.TRUE);
+            NpcCombat.hit(siegeMob,enemyHit,1008,DamageCalc.Kind.TRUE);
             long fourthWaveAt = LaneSystem.snapshot().get("nextWave").getAsLong();
             levelData.setGameTime(fourthWaveAt);
             LaneSystem.tick(level);

@@ -106,6 +106,15 @@ public final class CombatHudState {
         int cooldown = artilleryShot ? yike.nextShot() : CombatHudSkillRules.blockingCooldown(
                 ClientDataHolder.cooldownTicks(slot), data.noCooldown(), recastTicks, charges, chargeRemaining);
 
+        if ("qinuo".equals(skill.role())) {
+            var view=com.myriad.client.state.QinuoClient.view();
+            if (view!=null && view.mode()>0) {
+                rank=Math.max(1,rank);
+                cooldown=slot==0?view.q():slot==1?view.w():0;
+                charges=slot==2 && view.mode()==3?view.boost():-1;
+                recastTicks=0;
+            } else if (view!=null && slot==1) charges=view.charges();
+        }
         boolean inPhase = (data.combatActive() || anchorInPreparation)
                 && (yike == null || yike.mode() != 3 || recastTicks > 0);
         boolean controlled = !skill.canCastWhileControlled() && (control.stun() > 0 || control.silence() > 0);

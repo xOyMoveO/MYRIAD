@@ -1,4 +1,106 @@
 {
+  "qinuo_shot": {
+    "subtitle": "subtitles.myriad.qinuo_shot",
+    "sounds": [
+      "myriad:qinuo/shot"
+    ]
+  },
+  "qinuo_rail": {
+    "subtitle": "subtitles.myriad.qinuo_rail",
+    "sounds": [
+      "myriad:qinuo/rail"
+    ]
+  },
+  "qinuo_reload": {
+    "subtitle": "subtitles.myriad.qinuo_reload",
+    "sounds": [
+      "myriad:qinuo/reload"
+    ]
+  },
+  "qinuo_perfect": {
+    "subtitle": "subtitles.myriad.qinuo_perfect",
+    "sounds": [
+      "myriad:qinuo/perfect"
+    ]
+  },
+  "qinuo_deploy": {
+    "subtitle": "subtitles.myriad.qinuo_deploy",
+    "sounds": [
+      "myriad:qinuo/deploy"
+    ]
+  },
+  "qinuo_repair": {
+    "subtitle": "subtitles.myriad.qinuo_repair",
+    "sounds": [
+      "myriad:qinuo/repair"
+    ]
+  },
+  "qinuo_break": {
+    "subtitle": "subtitles.myriad.qinuo_break",
+    "sounds": [
+      "myriad:qinuo/break"
+    ]
+  },
+  "qinuo_assemble": {
+    "subtitle": "subtitles.myriad.qinuo_assemble",
+    "sounds": [
+      "myriad:qinuo/assemble"
+    ]
+  },
+  "qinuo_fort": {
+    "subtitle": "subtitles.myriad.qinuo_fort",
+    "sounds": [
+      "myriad:qinuo/fort"
+    ]
+  },
+  "qinuo_salvo": {
+    "subtitle": "subtitles.myriad.qinuo_salvo",
+    "sounds": [
+      "myriad:qinuo/salvo"
+    ]
+  },
+  "qinuo_chirp": {
+    "subtitle": "subtitles.myriad.qinuo_chirp",
+    "sounds": [
+      "myriad:qinuo/chirp"
+    ]
+  },
+  "qinuo_angle": {
+    "subtitle": "subtitles.myriad.qinuo_angle",
+    "sounds": [
+      "myriad:qinuo/angle"
+    ]
+  },
+  "qinuo_zero": {
+    "subtitle": "subtitles.myriad.qinuo_zero",
+    "sounds": [
+      "myriad:qinuo/zero"
+    ]
+  },
+  "qinuo_expensive": {
+    "subtitle": "subtitles.myriad.qinuo_expensive",
+    "sounds": [
+      "myriad:qinuo/expensive"
+    ]
+  },
+  "qinuo_full": {
+    "subtitle": "subtitles.myriad.qinuo_full",
+    "sounds": [
+      "myriad:qinuo/full"
+    ]
+  },
+  "qinuo_air": {
+    "subtitle": "subtitles.myriad.qinuo_air",
+    "sounds": [
+      "myriad:qinuo/air"
+    ]
+  },
+  "qinuo_three": {
+    "subtitle": "subtitles.myriad.qinuo_three",
+    "sounds": [
+      "myriad:qinuo/three"
+    ]
+  },
   "jie_draw": {
     "subtitle": "subtitles.myriad.jie_draw",
     "sounds": [

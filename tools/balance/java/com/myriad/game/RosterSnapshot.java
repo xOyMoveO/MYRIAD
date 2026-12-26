@@ -117,6 +117,14 @@ final class RosterSnapshot {
                     "原版攻速已同步且无临时增益；原版按已恢复的强度判定能否出手", "完全恢复时", ACTION));
             result.add("range", gap("missing_input", "blocks", source(VanillaMeleeAttack.class, "canSubmitIntent"),
                     "当前原版实体交互距离、攻击物品和合法攻击对象", "普攻判定时", NO_CLOCK, "需要实际交互属性与目标碰撞体"));
+        } else if (role == CharacterType.QINUO) {
+            var rule=source(com.myriad.character.skills.qinuo.OrbitRules.Gun.class,"RAPID");
+            var gun=com.myriad.character.skills.qinuo.OrbitRules.Gun.RAPID;
+            result.addProperty("id","orbit_rifle");
+            result.add("rawDamage",field(physical*gun.scale,"hp",rule,"双炮随身，单发物理","命中",NO_CLOCK));
+            result.add("range",field(gun.range,"blocks",rule,"双炮随身","开火",NO_CLOCK));
+            result.add("recovery",field(20/(attackSpeed*gun.shots),"ticks",rule,"连续开火保留余量","开火",ACTION));
+            result.add("forms",field(QinuoSkillEffects.forms(),"rule_set",rule,"按左、右驻地位组合切换","变形",ACTION));
         } else if (role == CharacterType.JIE) {
             var rule = source(com.myriad.character.skills.jie.JieBlade.class,"multiplier");
             result.addProperty("id", "scythe");

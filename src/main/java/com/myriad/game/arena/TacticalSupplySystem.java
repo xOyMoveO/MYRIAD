@@ -223,7 +223,7 @@ public final class TacticalSupplySystem {
         PlayerData data = PlayerDataProvider.get(player);
         float maxMana = (float) player.getAttributeValue(ModAttributes.MAX_MANA);
         boolean canMana = player.isAlive() && data != null && !MANA_REMAINING.containsKey(id)
-                && maxMana > 0f && data.getMana() < maxMana;
+                && maxMana > 0f && needsMana(player,data,maxMana);
         if (canBlood && !canMana) return blood;
         if (canMana && !canBlood) return mana;
         if (canBlood && canMana) {
@@ -271,10 +271,11 @@ public final class TacticalSupplySystem {
         }
         if (stack.is(ModItems.MANA_PILL.get())) {
             float maxMana = (float) player.getAttributeValue(ModAttributes.MAX_MANA);
-            if (!player.isAlive() || MANA_REMAINING.containsKey(player.getUUID()) || data.getMana() >= maxMana) {
+            if (!player.isAlive() || MANA_REMAINING.containsKey(player.getUUID()) || !needsMana(player,data,maxMana)) {
                 player.sendSystemMessage(Component.translatable("message.myriad.supply_cannot_use"));
                 return true;
             }
+            com.myriad.character.skills.qinuo.QinuoState.supply(player,0,true);
             MANA_REMAINING.put(player.getUUID(), Regeneration.start(player.level().getGameTime(),MANA_DURATION));
             data.setBuff("mana_pill", MANA_DURATION);
             consume(player, stack);
@@ -358,6 +359,11 @@ public final class TacticalSupplySystem {
         }
     }
 
+    private static boolean needsMana(ServerPlayer player, PlayerData data, float max) {
+        return "qinuo".equals(data.getCharacterId())
+                ? com.myriad.character.skills.qinuo.QinuoState.needsSupply(player) : data.getMana() < max;
+    }
+
     public static void tickRegeneration(ServerPlayer player, long now) {
         UUID id = player.getUUID();
         Regeneration health = BLOOD_REMAINING.get(id);
@@ -382,11 +388,12 @@ public final class TacticalSupplySystem {
         }
         if (mana != null) {
             float max = (float) player.getAttributeValue(ModAttributes.MAX_MANA);
-            if (player.isAlive() && now >= mana.nextTick() && now <= mana.endTick() && data.getMana() < max) {
-                data.setMana(Math.min(max, data.getMana() + manaPerSecond(max)));
+            if (player.isAlive() && now >= mana.nextTick() && now <= mana.endTick() && needsMana(player,data,max)) {
+                if ("qinuo".equals(data.getCharacterId())) com.myriad.character.skills.qinuo.QinuoState.supply(player,manaPerSecond(max),false);
+                else data.setMana(Math.min(max, data.getMana() + manaPerSecond(max)));
                 changed = true;
             }
-            if (!player.isAlive() || now >= mana.endTick() || data.getMana() >= max) {
+            if (!player.isAlive() || now >= mana.endTick() || !needsMana(player,data,max)) {
                 MANA_REMAINING.remove(id);
                 data.setBuff("mana_pill", 0);
                 changed = true;

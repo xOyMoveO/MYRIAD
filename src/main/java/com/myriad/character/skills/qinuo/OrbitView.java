@@ -1,0 +1,103 @@
+package com.myriad.character.skills.qinuo;
+
+import com.myriad.character.ability.*;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.network.payload.QinuoViewPayload;
+import com.myriad.registry.ModSounds;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
+import static com.myriad.character.ability.AbilityVfxGeometry.*;
+
+final class OrbitView {
+    private OrbitView() {}
+    static int status(QinuoState s,Drone gun) {
+        int state=gun.phase.ordinal();
+        if (!gun.broken()) {
+            if (s.now()<gun.over) state=6;
+            else if (s.now()<gun.cool) state=7;
+            else if (gun.calibrated(s)) state=5;
+        }
+        return state*10+(int)Math.ceil(gun.hp);
+    }
+    static QinuoViewPayload snapshot(QinuoState s) {
+        var b=s.base;
+        var a=s.suit;
+        var g=s.piloting()?s.guns[s.mode-1]:null;
+        long now=s.now();
+        long q=g!=null?g.qReady:a!=null?a.q:s.mode==4&&b!=null?b.q:0;
+        long w=g!=null?g.wReady:a!=null?a.w:s.mode==4&&b!=null?b.w:0;
+        Vec3 eye=g!=null?g.pos:s.mode==4&&b!=null?b.core:Vec3.ZERO;
+        return new QinuoViewPayload(s.sequence,s.mode,eye,s.gun().ordinal(),s.mag.rounds(s.gun()),
+                (int)s.energy,(int)s.capacity(),status(s,s.guns[0]),status(s,s.guns[1]),s.selected,s.charges,
+                s.mag.loading()?1+(int)s.mag.progress():0,s.mag.loading()?s.mag.source().ordinal():0,
+                (int)Math.max(0,(g!=null||a!=null?s.expires:b!=null?b.end:0)-now),a!=null?a.charges:0,
+                b==null?0:(int)Math.ceil(b.hp),b==null?0:(int)Math.ceil(b.wall),TrainingGround.isTraining(s.p)?s.lesson+1:0,
+                (int)Math.max(0,4+s.lastShot-now),(int)(100*s.spread),s.aggressor!=null && s.lastHit+25>now?(int)s.incoming+181:0,
+                s.assembling?(int)Math.ceil(s.remaining()):0,(int)Math.max(0,q-now),(int)Math.max(0,w-now),s.alarm);
+    }
+    static void sound(QinuoState s,String cue) {
+        s.level.playSound(null,s.p,ModSounds.qinuo(cue),SoundSource.PLAYERS,cue.equals("shot")?.20f:.56f,cue.equals("repair")?1.32f:cue.equals("fort")?.78f:1);
+        switch(cue) {
+            case "perfect" -> voice(s,"zero");
+            case "deploy" -> {
+                if (s.guns[0].phase==Drone.Phase.FLIGHT) sound(s,"chirp");
+                voice(s,"angle");
+            }
+            case "break" -> voice(s,"expensive");
+            case "fort" -> voice(s,"air");
+            case "assemble" -> { if (s.energy>=80) voice(s,"full"); }
+        }
+    }
+    static void voice(QinuoState s,String cue) {
+        if (s.voice>s.now() || s.p.connection==null) return;
+        s.voice=s.now()+70;
+        s.p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(ModSounds.qinuo(cue)),
+                SoundSource.VOICE,s.p.getX(),s.p.getEyeY(),s.p.getZ(),.64f,1,s.p.getRandom().nextLong()));
+    }
+    static void devices(QinuoState s) {
+        if (s.now()%3!=0) return;
+        if (s.marked() && s.mark instanceof net.minecraft.server.level.ServerPlayer
+                && com.myriad.game.lane.VisionSystem.canSee(s.p,s.mark)) {
+            AbilityVisuals.emit(s.context(2),SEAL,s.mark.position().add(0,.03,0),s.mark.getEyePosition(),.65,360,4,true);
+        }
+        var c=s.context(3);
+        if (s.assembling || s.suit!=null) {
+            double lock=s.assembling?Math.clamp(1-s.remaining()/18,0,1):1;
+            AbilityVisuals.emit(s.context(6),SHIELD,s.p.position(),s.p.getEyePosition(),.85,100*lock,4,false);
+        }
+        if (s.hold>=0) {
+            var at=AbilityTargeting.ground(s.p,12,true);
+            if (at!=null) {
+                AbilityVisuals.reticle(c,at,1);
+                var partner=s.guns[1-s.selected];
+                if (partner.placed()) {
+                    AbilityVisuals.emit(c,BEAM,partner.pos,at.add(0,1,0),.05,0,4,true);
+                    AbilityVisuals.emit(c,BEAM,partner.pos,s.p.getEyePosition(),.05,0,4,true);
+                }
+                AbilityVisuals.emit(c,BEAM,s.p.getEyePosition(),at,.04,0,4,true);
+            }
+        }
+        for (var g:s.guns) {
+            if (s.suit!=null) continue;
+            if (g.broken()) {
+                Vec3 frame=g.shoulder(s).add(0,-.36,0);
+                AbilityVisuals.emit(c,PILLAR,frame,frame.add(0,-1,0),.28,g.id,4,false);
+                continue;
+            }
+            Vec3 dir=g.aim==null?s.p.getLookAngle():g.aim.subtract(g.pos).normalize();
+            AbilityVisuals.emit(c,PILLAR,g.pos,g.pos.add(dir),g.placed()?.72:.52,g.id,4,false);
+        }
+        if (s.base!=null) {
+            var b=s.base;
+            var fort=s.context(7);
+            AbilityVisuals.emit(fort,PILLAR,b.core,b.core.add(0,1,0),.85,2,4,false);
+            if (b.wall>0) AbilityVisuals.emit(fort,WALL,b.left,b.right,1,0,4,false);
+            Vec3 a=b.a.add(0,-.98,0),d=b.b.add(0,-.98,0),origin=b.origin.add(0,-.98,0);
+            AbilityVisuals.emit(fort,TRAIL,a,d,.05,0,4,false);
+            AbilityVisuals.emit(fort,TRAIL,origin,a,.05,0,4,false);
+            AbilityVisuals.emit(fort,TRAIL,origin,d,.05,0,4,false);
+            for (Vec3 at:new Vec3[]{b.a,b.b,b.origin}) AbilityVisuals.emit(fort,BEAM,b.core,at,.04,0,4,false);
+        }
+    }
+}

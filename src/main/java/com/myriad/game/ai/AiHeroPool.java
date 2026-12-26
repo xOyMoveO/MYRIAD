@@ -69,6 +69,7 @@ public final class AiHeroPool {
         ROLE_MAP.put(CharacterType.YUNSHENG, Role.SUPPORT);
         ROLE_MAP.put(CharacterType.YINGXIAO, Role.ASSASSIN);
         ROLE_MAP.put(CharacterType.SHUO, Role.ASSASSIN);
+        ROLE_MAP.put(CharacterType.QINUO, Role.RANGED_DPS);
         ROLE_MAP.put(CharacterType.JIE, Role.ASSASSIN);
     }
 
