@@ -161,8 +161,9 @@ public final class CherryFirstTenDamageChecks {
         p.setXRot(0);
         if (target) {
             helper.getLevel().addNewPlayer(p);
-            helper.assertTrue(p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == 45
-                    && p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) == 45, "Unmodified Tianxing defenses");
+            int defense = 45 + 6 * (level - 1);
+            helper.assertTrue(p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE) == defense
+                    && p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE) == defense, "Unmodified Tianxing defenses at level " + level);
         }
         helper.getLevel().getServer().getPlayerList().getPlayersByUUID().put(p.getUUID(), p);
         return p;
@@ -332,7 +333,8 @@ public final class CherryFirstTenDamageChecks {
                     if (id.equals("g1_fenjue_n1") || id.equals("g2_chixiao_n1")) {
                         int expectedHits = id.equals("g1_fenjue_n1") ? 2 : 1;
                         double expected = trial.skill.damageFormulas().getFirst()
-                                .value(AbilityRuntime.context(trial.caster, trial.skill)) * 100 / 145;
+                                .value(AbilityRuntime.context(trial.caster, trial.skill)) * 100
+                                / (145 + 6 * (PlayerDataProvider.get(trial.target).getLevel() - 1));
                         helper.assertTrue(hits.size() == expectedHits && hits.stream().allMatch(v -> Math.abs(v - expected) < .04),
                                 id + " public cast reaches enemy Tianxing for each advertised stroke: " + hits + ", expected " + expected);
                     }

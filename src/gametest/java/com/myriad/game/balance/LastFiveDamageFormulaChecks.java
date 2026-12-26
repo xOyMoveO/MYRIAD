@@ -80,7 +80,7 @@ public final class LastFiveDamageFormulaChecks {
                 skill("luoxia_steady_dusk", 5, physical(121, 141, 18.15)),
                 skill("luoxia_dusk_mark", 5, physical(52, 119, 4.5), physical(25, 58, 10.5)),
                 skill("luoxia_slant_step", 5),
-                skill("luoxia_feather_burst", 7, new Segment(50, 158, 3, 0, 2), physical(25, 133, 1.5)),
+                skill("luoxia_feather_burst", 7, new Segment(50, 158, 3, 0, 2), physical(25, 79, 1.5)),
                 skill("luoxia_last_sun", 7, physical(150, 190.5, 7.5)),
                 skill("luoxia_thousand_feathers", 3, new Segment(70, 81.5, 9, 0, 3)),
                 skill("luoxia_sunset_line", 3, physical(175, 281.25, 12), physical(121.153846, 194.711539, 8.307692),

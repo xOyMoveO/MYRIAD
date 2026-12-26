@@ -107,7 +107,7 @@ public final class DamageGrowthChecks {
                 add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, build,
                         (100 + 15.0 * build.strength()) * 1.21 * 1.18 * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.TIANXING, Attack.ARC, build, (73 + 7.5 * build.strength()) * PHYSICAL_FACTOR, false);
-                add(helper, trials, CharacterType.YUNSHENG, Attack.CRANE, build, (68.5 + 9 * build.wisdom()) * MAGIC_FACTOR, true);
+                add(helper, trials, CharacterType.YUNSHENG, Attack.CRANE, build, (52 + .42 * (30 + 20 * build.wisdom())) * MAGIC_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FEATHER_BURST, build, (125 + 7.5 * build.strength()) * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.TIANXING, Attack.RESONANCE, build, (44 + 6 * build.wisdom()) * MAGIC_FACTOR, false);
                 add(helper, trials, CharacterType.TIANXING, Attack.PERCENT, build, 40 * MAGIC_FACTOR, false);
@@ -211,8 +211,10 @@ public final class DamageGrowthChecks {
                 case SWORD_HEART -> primeSwordHeart(h, trial);
             }
         }
-        if (tick == 29 && trial.attack() == Attack.FULL_DRAW) BasicAttackSystem.tryAttack(actor, LuoxiaBow.RELEASE);
-        if (trial.respecAfterLaunch() && tick == (trial.attack() == Attack.FULL_DRAW ? 29 : 1)) {
+        // Attack speed shortens the draw. Preserve the advertised sweet-spot multiplier at both levels.
+        boolean release = trial.attack() == Attack.FULL_DRAW && LuoxiaBow.drawing(actor) && LuoxiaBow.inSweetSpot(actor);
+        if (release) BasicAttackSystem.tryAttack(actor, LuoxiaBow.RELEASE);
+        if (trial.respecAfterLaunch() && (trial.attack() == Attack.FULL_DRAW ? release : tick == 1)) {
             h.assertTrue(trial.target().getHealth() == HEALTH, "Damage is still in flight: " + trial.attack());
             applyBuild(actor, new Build(25, 29));
             buff(actor, ModAttributes.SPELL_POWER, 60);
