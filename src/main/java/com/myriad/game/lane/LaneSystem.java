@@ -34,6 +34,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.TrailParticleOption;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -74,6 +75,8 @@ public final class LaneSystem {
     public static final int CRYSTAL_HEALTH = 14000;
     public static final int CRYSTAL_ATTACK = 144;
     public static final double TOWER_ESCORTED_RADIUS = 12.0;
+    public static final float TOWER_OUTSIDE_RANGE_MULTIPLIER = .95F;
+    private static final int BUILDING_WARNING_INTERVAL = 5 * 20;
     public static final float TOWER_UNESCORTED_MULTIPLIER = .20F;
     public static final double RIFT_SIEGE_AURA_RADIUS = 12.0;
     public static final float RIFT_SIEGE_HERO_BUILDING_MULTIPLIER = 1.30F;
@@ -88,7 +91,9 @@ public final class LaneSystem {
     public static final int MAX_SIEGE_PER_LANE_WAVE = 1;
     public static final int RANGED_PER_WAVE = 2;
     /** 防御塔从锁定到结算一次攻击的间隔：1.4 秒。 */
-    public static final long TOWER_LOCK_TICKS = 28L;
+    public static final long TOWER_LOCK_TICKS = 25L;
+    public static final long MINION_LOCK_TICKS = 28L;
+    public static final long CRYSTAL_LOCK_TICKS = 20L;
     public static final double TOWER_ATTACK_RANGE = DefenseTowerEntity.ATTACK_RANGE;
 
     public enum Lane {
@@ -142,7 +147,9 @@ public final class LaneSystem {
         /** 首名在塔下伤害友方英雄的敌方英雄；有效期间覆盖普通小兵仇恨。 */
         transient UUID towerHeroPriorityTarget;
         transient long towerLockStarted;
+        transient TowerShot shot;
         transient long lastTowerHitFeedback = Long.MIN_VALUE;
+        transient long nextBuildingWarning;
         transient boolean towerFlashing;
         transient net.minecraft.util.Brightness towerLightBeforeHit;
         transient UUID visual;
@@ -217,8 +224,13 @@ public final class LaneSystem {
         state.attackDamage = scaledMinionAttack(state.kind, waveNumber, elapsed, tempo);
     }
 
+    // All living minions follow the current match wave. Wave zero is used for previews.
+    private static float openingMinionScale(int wave) {
+        return wave >= 1 && wave <= 4 ? .90F : 1F;
+    }
+
     public static float scaledMinionHealth(Kind kind, int wave, long elapsed, MatchTempo tempo) {
-        float base = baseHealth(kind);
+        float base = baseHealth(kind) * openingMinionScale(wave);
         if (!tempo.usesCherryV2CombatStats()) {
             return scaledMinionHealth(base, growthStage(wave), elapsed >= LATE_MINION_GROWTH_TICKS);
         }
@@ -228,9 +240,9 @@ public final class LaneSystem {
 
     public static float scaledMinionAttack(Kind kind, int wave, long elapsed, MatchTempo tempo) {
         if (!tempo.usesCherryV2CombatStats()) {
-            return scaledMinionAttack(kind, growthStage(wave), elapsed >= LATE_MINION_GROWTH_TICKS);
+            return openingMinionScale(wave) * scaledMinionAttack(kind, growthStage(wave), elapsed >= LATE_MINION_GROWTH_TICKS);
         }
-        return (float) (baseAttack(kind) * (1 + MINION_ATTACK_PER_GROWTH_STAGE * elapsedGrowthStages(elapsed, tempo)
+        return (float) (baseAttack(kind) * openingMinionScale(wave) * (1 + MINION_ATTACK_PER_GROWTH_STAGE * elapsedGrowthStages(elapsed, tempo)
                 + MINION_ATTACK_PER_PRESSURE_MINUTE * pressureMinutes(elapsed, tempo)));
     }
 
@@ -746,6 +758,10 @@ public final class LaneSystem {
                 state.visualEntity.setBrightnessOverride(state.towerLightBeforeHit);
             state.towerFlashing = false;
         }
+        if (state.shot != null) {
+            state.shot = state.shot.advance(level, tower, state);
+            if (!tower.isAlive()) return;
+        }
         LivingEntity locked = state.towerLockTarget == null ? null
                 : level.getEntity(state.towerLockTarget) instanceof LivingEntity living ? living : null;
         LivingEntity priority = state.towerHeroPriorityTarget == null ? null
@@ -767,19 +783,40 @@ public final class LaneSystem {
         Vec3 aim = choice.point();
         if (!target.getUUID().equals(state.towerLockTarget)) {
             state.towerLockTarget = target.getUUID();
-            state.towerLockStarted = now;
+            // Count the reacquisition tick toward the interval when firing at the same hero.
+            boolean repeat = target instanceof ServerPlayer && state.shot != null
+                    && state.shot.target() == target && state.lastAttackTick == now - 1;
+            state.towerLockStarted = repeat ? state.lastAttackTick : now;
             if (state.kind == Kind.CRYSTAL) level.playSound(null, tower.getX(), tower.getY(), tower.getZ(),
                     SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, .45F, 1.25F);
         }
         warnTowerTarget(state, target);
-        float lockProgress = Math.clamp((now - state.towerLockStarted) / (float) TOWER_LOCK_TICKS, 0.0F, 1.0F);
-        if ((now - state.towerLockStarted) % 2 == 0) {
-            spawnTowerLockBeam(level, TowerSight.muzzle(tower), aim, state.faction, lockProgress);
+        boolean crystal = state.kind == Kind.CRYSTAL;
+        boolean hero = target instanceof ServerPlayer;
+        long windup = crystal ? CRYSTAL_LOCK_TICKS : hero ? TOWER_LOCK_TICKS : MINION_LOCK_TICKS;
+        long charging = now - state.towerLockStarted;
+        if (charging % 2 == 0) {
+            if (crystal) spawnCrystalBeam(level, tower.position().add(0, 3, 0), aim, state.faction,
+                    Math.clamp(charging / (float) windup, .3F, 1F));
             BuildingVisuals.pulseCharge(level, state.visualEntity);
         }
-        if (now - state.towerLockStarted < TOWER_LOCK_TICKS) return;
-        state.towerLockTarget = null;
+        if (charging < windup) return;
         state.lastAttackTick = now;
+        BuildingVisuals.pulseFire(level, state.visualEntity);
+        if (crystal) {
+            // Keep the beam on this target between pulses until the lock becomes invalid.
+            state.towerLockStarted = now;
+            resolveBuildingHit(tower, state, target, now);
+        } else {
+            state.towerLockTarget = null;
+            state.shot = new TowerShot(target, TowerSight.muzzle(tower), aim.subtract(target.position()), 0);
+        }
+        level.playSound(null, tower.getX(), tower.getY(), tower.getZ(),
+                crystal ? SoundEvents.GUARDIAN_ATTACK : SoundEvents.BLAZE_SHOOT,
+                SoundSource.HOSTILE, .8F, state.towerTier == 3 ? .75F : 1.0F);
+    }
+
+    private static void resolveBuildingHit(Mob tower, UnitState state, LivingEntity target, long now) {
         float damage = state.kind == Kind.CRYSTAL ? CRYSTAL_ATTACK : towerAttack(state.towerTier);
         if(target instanceof ServerPlayer hero) {
             var tag=com.myriad.player.EntityState.data(tower);
@@ -798,10 +835,39 @@ public final class LaneSystem {
         }
         com.myriad.combat.NpcCombat.towerHit(target, tower, damage, .04F,
                 com.myriad.combat.DamageCalc.Kind.PHYSICAL);
-        spawnTowerLockBeam(level, TowerSight.muzzle(tower), aim, state.faction, 1.0F);
-        BuildingVisuals.pulseFire(level, state.visualEntity);
-        level.playSound(null, tower.getX(), tower.getY(), tower.getZ(), SoundEvents.GUARDIAN_ATTACK,
-                SoundSource.HOSTILE, .8F, state.towerTier == 3 ? .75F : 1.0F);
+    }
+
+    /** One block per tick. Expire before the next shot, even if the target escapes at high speed. */
+    private record TowerShot(LivingEntity target, Vec3 position, Vec3 aimOffset, int age) {
+        TowerShot advance(ServerLevel level, Mob tower, UnitState state) {
+            Faction faction = state.faction;
+            Faction enemy = factionOf(target);
+            if (target.level() != level || target.isRemoved() || !com.myriad.combat.NpcCombat.canTarget(target)
+                    || enemy == null || enemy == faction) return null;
+            var box = target.getBoundingBox();
+            Vec3 aim = target.position().add(aimOffset);
+            if (!box.contains(aim)) aim = box.getCenter();
+            Vec3 delta = aim.subtract(position);
+            Vec3 next = delta.lengthSqr() <= 1 ? aim : position.add(delta.normalize());
+            Vec3 contact = box.contains(position) ? position : box.clip(position, next).orElse(null);
+            Vec3 end = contact == null ? next : contact;
+            var block = TowerSight.clip(tower, position, end);
+            boolean blocked = block.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+            if (blocked) end = block.getLocation();
+            level.sendParticles(new TrailParticleOption(end, faction.rgb(), 3),
+                    position.x, position.y, position.z, 10, .12, .12, .12, 0);
+            level.sendParticles(new TrailParticleOption(end, 0xFFF5CA, 2),
+                    position.x, position.y, position.z, 5, .045, .045, .045, 0);
+            if (blocked || contact != null) {
+                level.sendParticles(new DustParticleOptions(faction.rgb(), 1.4F),
+                        end.x, end.y, end.z, 12, .16, .16, .16, .06);
+                level.playSound(null, end.x, end.y, end.z, SoundEvents.FIREWORK_ROCKET_BLAST,
+                        SoundSource.HOSTILE, .45F, 1.4F);
+                if (!blocked) resolveBuildingHit(tower, state, target, level.getGameTime());
+                return null;
+            }
+            return age + 1 >= TOWER_LOCK_TICKS ? null : new TowerShot(target, next, aimOffset, age + 1);
+        }
     }
 
     /** A sight test is valid only for this tower and tick. Keep its point through aim and fire. */
@@ -1281,7 +1347,7 @@ public final class LaneSystem {
     }
 
     /** 防御塔锁定提示线：两秒内持续追踪目标，并以粒子尺寸和双侧轮廓逐渐加粗。 */
-    private static void spawnTowerLockBeam(ServerLevel level, Vec3 from, Vec3 to, Faction faction,
+    private static void spawnCrystalBeam(ServerLevel level, Vec3 from, Vec3 to, Faction faction,
             float progress) {
         int rgb = faction.rgb();
         DustParticleOptions core = new DustParticleOptions(rgb, .35F + progress * 1.45F);
@@ -1328,6 +1394,9 @@ public final class LaneSystem {
             GameManager manager = GameManager.get();
             long elapsed = manager == null ? 0 : manager.getMatchElapsedTicks(target.level().getGameTime());
             amount *= (float) MatchBalance.towerDamageTakenScale(elapsed);
+            if (source.getEntity() instanceof ServerPlayer hero) {
+                amount *= towerRangeDamageScale(hero.position(), target.position());
+            }
         }
         // 裂隙攻城：持 Buff 英雄对建筑伤害 +30%，光环内友方兵线对建筑伤害 +25%。
         if (state.tower()) {
@@ -1343,7 +1412,10 @@ public final class LaneSystem {
         }
         float before=state.health;
         state.health = Math.max(0.0F, state.health - amount);
-        if (state.kind==Kind.TOWER && state.health<before) towerHitFeedback(target,state);
+        if (state.tower() && state.health < before) {
+            if (state.kind == Kind.TOWER) towerHitFeedback(target, state);
+            if (state.health > 0) warnDefenders(target, state);
+        }
         updateName(target, state);
         if (source.getEntity() instanceof ServerPlayer player) {
             com.myriad.network.Packets.sendToPlayer(player,
@@ -1351,6 +1423,34 @@ public final class LaneSystem {
         }
         event.setAmount(state.health <= 0 ? 2048.0F : 0.0F);
         return true;
+    }
+
+    /** Match the horizontal radius of the visible tower ring. */
+    public static float towerRangeDamageScale(Vec3 attacker, Vec3 tower) {
+        double dx = attacker.x - tower.x;
+        double dz = attacker.z - tower.z;
+        return dx * dx + dz * dz > TOWER_ATTACK_RANGE * TOWER_ATTACK_RANGE
+                ? TOWER_OUTSIDE_RANGE_MULTIPLIER : 1F;
+    }
+
+    private static void warnDefenders(LivingEntity building, UnitState state) {
+        if (!(building.level() instanceof ServerLevel level)) return;
+        long now = level.getGameTime();
+        if (now < state.nextBuildingWarning) return;
+        GameManager manager = GameManager.get();
+        if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING) return;
+        state.nextBuildingWarning = now + BUILDING_WARNING_INTERVAL;
+        Component message = state.kind == Kind.CRYSTAL
+                ? Component.translatable("message.myriad.crystal_under_attack")
+                : Component.translatable("message.myriad.tower_under_attack",
+                        Component.translatable("lane.myriad." + state.lane.id), state.towerTier);
+        for (ServerPlayer player : level.players()) {
+            if (!manager.isParticipant(player.getUUID()) || manager.factionOf(player) != state.faction) continue;
+            player.sendSystemMessage(MatchMessages.style(MatchMessages.Tone.WARNING, message), true);
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    net.minecraft.core.Holder.direct(SoundEvents.BELL_BLOCK), SoundSource.PLAYERS,
+                    player.getX(), player.getY(), player.getZ(), .8F, 1.2F, player.getRandom().nextLong()));
+        }
     }
 
     /** Shared by the final health deduction and the observer's last-hit estimate. */

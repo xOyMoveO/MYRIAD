@@ -28,14 +28,14 @@ public final class BuildingVisuals {
     public record Placement(Vec3 base, Faction faction, int tier) { }
     private BuildingVisuals() { }
 
-    /** Notify clients that this building display is charging a lock-on beam (vanilla entity event, no custom packet). */
+    /** Notify clients that this building display is charging an attack (vanilla entity event, no custom packet). */
     public static void pulseCharge(ServerLevel level, net.minecraft.world.entity.Entity visual) {
         if (visual != null && !visual.isRemoved()) {
             level.broadcastEntityEvent(visual, EVENT_TOWER_CHARGE);
         }
     }
 
-    /** Notify clients that this building display just fired its attack beam. */
+    /** Notify clients that this building display just fired its attack. */
     public static void pulseFire(ServerLevel level, net.minecraft.world.entity.Entity visual) {
         if (visual != null && !visual.isRemoved()) {
             level.broadcastEntityEvent(visual, EVENT_TOWER_FIRE);

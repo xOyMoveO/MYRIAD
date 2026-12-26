@@ -1242,6 +1242,8 @@
   "message.myriad.tower_config_incomplete": "【防御塔】部分塔位尚未配置，本局先启用兵线；完成双方三路各 3 座塔的放点后下一局生效。",
   "message.myriad.lane_system_started": "【兵线系统】对局开始，首波兵线将在 %s 秒后生成，之后每 %s 秒刷新一波。",
   "message.myriad.lane_wave_spawned": "【兵线】第 %s 波兵线已从双方基地出发。",
+  "message.myriad.tower_under_attack": "我方%s %s 塔正在被攻击！",
+  "message.myriad.crystal_under_attack": "我方水晶正在被攻击！",
   "message.myriad.tower_destroyed": "【推塔】%s的%s %s 塔已被摧毁！%s全队获得 %s 金币。",
   "hud.myriad.tower_locked": "防御塔锁定",
   "hud.myriad.ally_tower_destroyed": "我方%s %s 塔已被摧毁",

@@ -1,6 +1,8 @@
 package com.myriad.game.balance;
 
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.arena.MatchTempo;
+import net.minecraft.world.phys.Vec3;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.training.TrainingMode;
@@ -24,8 +26,24 @@ public final class BattleTuningChecks {
 
     public static void run(GameTestHelper h) {
         CombatHudStateChecks.run(h);
+        for (MatchTempo tempo : MatchTempo.values()) {
+            for (int wave = 1; wave <= 5; wave++) {
+                long elapsed = tempo.firstWaveTicks() + (wave - 1) * tempo.waveIntervalTicks();
+                float hp = LaneSystem.scaledMinionHealth(LaneSystem.Kind.MELEE, wave, elapsed, tempo);
+                float attack = LaneSystem.scaledMinionAttack(LaneSystem.Kind.MELEE, wave, elapsed, tempo);
+                float expectedHp = wave <= 4 ? .9F : tempo.usesCherryV2CombatStats() ? 1F : 1.06F;
+                float expectedAttack = wave <= 4 ? .9F : tempo.usesCherryV2CombatStats() ? 1F : 1.1F;
+                h.assertTrue(Math.abs(hp - 665 * expectedHp) < .01F && Math.abs(attack - 24 * expectedAttack) < .01F,
+                        "Opening minion stats for " + tempo + " wave " + wave);
+            }
+        }
+        double radius = LaneSystem.TOWER_ATTACK_RANGE;
+        h.assertTrue(LaneSystem.towerRangeDamageScale(new Vec3(radius, 8, 0), Vec3.ZERO) == 1F,
+                "Tower ring boundary allows full damage regardless of height");
+        h.assertTrue(LaneSystem.towerRangeDamageScale(new Vec3(radius, 0, 1), Vec3.ZERO) == .95F,
+                "Outside the horizontal tower ring retains 95% damage");
         for (float base : new float[]{665, 455, 595, 2240}) {
-            h.assertTrue(LaneSystem.scaledMinionHealth(base, 0, false) == base, "Opening minion HP is preserved");
+            h.assertTrue(LaneSystem.scaledMinionHealth(base, 0, false) == base, "Base HP before opening modifier");
             h.assertTrue(Math.abs(LaneSystem.scaledMinionHealth(base, 5, false) - base * 1.3F) < .01F,
                     "Minion removes 60% of five growth stages");
             h.assertTrue(Math.abs(LaneSystem.scaledMinionHealth(base, 5, true) - base * 2) < .01F,
@@ -93,12 +111,16 @@ public final class BattleTuningChecks {
             data.setMana(900);
             data.setLevel(1);
             LevelSystem.applyLevelAttributes(p, 1);
-            h.assertTrue(data.getMana() == 700, "Downgrading clamps current mana " + role);
+            h.assertTrue(data.getMana() == FirstGroupGrowth.maxMana(role, 1), "Downgrading clamps current mana " + role);
             for (var skill : FirstGroupSkills.candidates(role.getId())) {
                 if (!skill.isPassive()) count++;
                 float base = skill.getManaCost();
                 h.assertTrue(skill.manaCost(0) == base && skill.manaCost(1) == base, "Original first-rank cost: " + skill.getId());
                 for (int rank = 2; rank <= skill.maxRank(); rank++) {
+                    if (role == CharacterType.JIE) {
+                        h.assertTrue(skill.manaCost(rank) == base, "Jie keeps a fixed mana cost: " + skill.getId());
+                        continue;
+                    }
                     float expected = base * (1 - .05F * (rank - 1));
                     h.assertTrue(Math.abs(skill.manaCost(rank) - expected) < .001F
                             && (base == 0 ? skill.manaCost(rank) == 0 : skill.manaCost(rank) > 0
@@ -107,7 +129,7 @@ public final class BattleTuningChecks {
                 }
             }
         }
-        h.assertTrue(count == 90, "All 90 active branches have rank costs checked");
+        h.assertTrue(count == 6 * CharacterType.playableValues().length, "Check all six active branches per playable role");
     }
 
     private static void verifySupplies(GameTestHelper h, ServerPlayer p) {

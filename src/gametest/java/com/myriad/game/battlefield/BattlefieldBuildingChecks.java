@@ -261,11 +261,13 @@ public final class BattlefieldBuildingChecks {
                     var hitter = heroes.get(CharacterType.SHUO);
                     OPENING.apply(hitter);
                     float hp = LaneSystem.health(target);
+                    hitter.setPos(target.position().add(3, 0, 0));
                     float unescorted = directHit(hitter, target, 1000);
                     stage(elapsed, attacker, tier - 1, true);
                     target = tower(enemy(attacker), tier);
                     List<Mob> wave = advanceWave(attacker, target);
                     suite.check(wave.size() == 4, "Four ordinary bodies escort the normalized hit");
+                    hitter.setPos(target.position().add(3, 0, 0));
                     float escorted = directHit(hitter, target, 1000);
                     expectNear(unescorted, 200 * MatchBalance.towerDamageTakenScale(elapsed), .02, "Unescorted tower damage");
                     expectNear(escorted, 1000 * MatchBalance.towerDamageTakenScale(elapsed), .02, "Escorted tower damage");
@@ -278,7 +280,7 @@ public final class BattlefieldBuildingChecks {
                     float maxHeroHealth = actor.getHealth();
                     var pulses = new JsonArray();
                     float before = maxHeroHealth;
-                    for (int tick = 1; tick <= 59; tick++) {
+                    for (int tick = 1; tick <= 70; tick++) {
                         suite.clock(start + elapsed + tick);
                         LaneSystem.tick(level);
                         float after = actor.getHealth();
@@ -292,9 +294,11 @@ public final class BattlefieldBuildingChecks {
                         before = after;
                         actor.damageCooldownTime = Math.max(0, actor.damageCooldownTime - 1);
                     }
-                    suite.check(pulses.size() == 2 && pulses.get(0).getAsJsonObject().get("tick").getAsInt() == 29
-                            && pulses.get(1).getAsJsonObject().get("tick").getAsInt() == 58,
-                            "Each tower fires after a 28-tick lock and can then reacquire the same hero");
+                    suite.check(pulses.size() == 2, "Two projectile hits on a stationary hero");
+                    int first = pulses.get(0).getAsJsonObject().get("tick").getAsInt();
+                    int second = pulses.get(1).getAsJsonObject().get("tick").getAsInt();
+                    suite.check(first > 26 && second - first == 25,
+                            "Tower damage includes flight time and repeats every 1.25 seconds");
                     var row = row("tower", elapsed);
                     row.addProperty("tier", tier);
                     row.addProperty("initialHp", hp);
@@ -314,7 +318,7 @@ public final class BattlefieldBuildingChecks {
         }
 
         private JsonObject firstLaneShot(List<Mob> wave, long elapsed) {
-            for (int tick = 1; tick <= 29; tick++) {
+            for (int tick = 1; tick <= 50; tick++) {
                 suite.clock(start + elapsed + tick);
                 var before = wave.stream().map(LaneSystem::health).toList();
                 LaneSystem.tick(level);
@@ -566,19 +570,32 @@ public final class BattlefieldBuildingChecks {
             var ownCrystal = suite.units("CRYSTAL", Faction.GUARDIAN).getFirst();
             actor.setPos(ownCrystal.position().add(0, 0, -7));
             float before = actor.getHealth();
-            for (int tick = 1; tick <= 29; tick++) {
+            float firstHit = 0;
+            for (int tick = 1; tick <= 41; tick++) {
+                suite.clock(start + ENDGAME + tick);
+                float previous = actor.getHealth();
+                LaneSystem.tick(level);
+                boolean hit = actor.getHealth() < previous;
+                suite.check(hit == (tick == 21 || tick == 41),
+                        "Crystal beam pulses every 20 ticks from initial lock, tick " + tick);
+                if (tick == 21) firstHit = before - actor.getHealth();
+                actor.damageCooldownTime = Math.max(0, actor.damageCooldownTime - 1);
+            }
+            actor.setPos(ownCrystal.position().add(0, 0, -20));
+            float outside = actor.getHealth();
+            for (int tick = 42; tick <= 62; tick++) {
                 suite.clock(start + ENDGAME + tick);
                 LaneSystem.tick(level);
             }
-            suite.check(actor.getHealth() < before, "The crystal fires on the opposing hero");
+            suite.check(actor.getHealth() == outside, "Leaving crystal range breaks the beam");
             var row = row("crystal", ENDGAME);
             row.addProperty("initialHp", hp);
             row.addProperty("basePhysicalAttack", LaneSystem.CRYSTAL_ATTACK);
             row.addProperty("emptyHit", unescorted);
             row.addProperty("escortedHit", escorted);
-            row.addProperty("outgoingHeroHit", before - actor.getHealth());
+            row.addProperty("outgoingHeroHit", firstHit);
             row.addProperty("hero", "rivet");
-            row.addProperty("shotByTick", 29);
+            row.addProperty("shotByTick", 21);
             emit(row);
         }
 

@@ -1277,6 +1277,8 @@
   "message.myriad.tower_config_incomplete": "[Towers] Some tower positions are missing; lanes remain active. Complete 3 towers per lane for both factions before the next match.",
   "message.myriad.lane_system_started": "[Lanes] The match has started. The first wave arrives in %s seconds, then every %s seconds.",
   "message.myriad.lane_wave_spawned": "[Lanes] Wave %s has left both bases.",
+  "message.myriad.tower_under_attack": "Our %s tier %s tower is under attack!",
+  "message.myriad.crystal_under_attack": "Our crystal is under attack!",
   "message.myriad.tower_destroyed": "[Tower] %s's %s tower %s was destroyed! %s gains %s team gold.",
   "hud.myriad.tower_locked": "Tower targeting you",
   "hud.myriad.ally_tower_destroyed": "Our %s tier %s tower was destroyed",

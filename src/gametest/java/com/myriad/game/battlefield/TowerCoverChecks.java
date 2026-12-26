@@ -51,11 +51,25 @@ public final class TowerCoverChecks {
             for (int i=0; i<20; i++) { suite.clock(++start); LaneSystem.tick(level); }
             helper.assertTrue(invader.getHealth() == original, "walking behind cover breaks the original windup");
             fillColumn(level, wall, Blocks.AIR);
-            for (int i=0; i<28; i++) { suite.clock(++start); LaneSystem.tick(level); }
-            helper.assertTrue(invader.getHealth() == original, "reacquisition gets a fresh windup");
+            var state = unitState(tower);
+            var shot = state.getClass().getDeclaredField("shot");
+            shot.setAccessible(true);
+            for (int i=0; i<25; i++) { suite.clock(++start); LaneSystem.tick(level); }
+            helper.assertTrue(shot.get(state) == null, "Reacquisition gets a fresh windup");
             suite.clock(++start);
             LaneSystem.tick(level);
-            helper.assertTrue(invader.getHealth() < original, "first unobstructed shot fires after 28 ticks");
+            helper.assertTrue(shot.get(state) != null && invader.getHealth() == original,
+                    "The tower launches after 25 ticks without instant damage");
+            fillColumn(level, wall, Blocks.STONE);
+            for (int i=0; i<14; i++) { suite.clock(++start); LaneSystem.tick(level); }
+            helper.assertTrue(shot.get(state) == null && invader.getHealth() == original,
+                    "Cover raised after launch intercepts the projectile");
+            fillColumn(level, wall, Blocks.AIR);
+            for (int i=0; i<26; i++) { suite.clock(++start); LaneSystem.tick(level); }
+            invader.setPos(victim.add(2, 0, 0));
+            for (int i=0; i<14; i++) { suite.clock(++start); LaneSystem.tick(level); }
+            helper.assertTrue(invader.getHealth() < original, "The projectile tracks a moving hero until impact");
+            invader.setPos(victim);
 
             // Upper-body line of sight clears low geometry with the same sampler.
             for (Block partial : List.of(Blocks.OAK_FENCE, Blocks.STONE_STAIRS, Blocks.STONE_SLAB)) {
@@ -80,23 +94,29 @@ public final class TowerCoverChecks {
         var state = unitState(tower);
         var field = state.getClass().getDeclaredField("lastTowerHitFeedback");
         field.setAccessible(true);
+        var warning = state.getClass().getDeclaredField("nextBuildingWarning");
+        warning.setAccessible(true);
         var visual = state.getClass().getDeclaredField("visualEntity");
         visual.setAccessible(true);
         var display = (net.minecraft.world.entity.Display.ItemDisplay) visual.get(state);
         var normal = display.getBrightnessOverride();
         float before = LaneSystem.health(tower);
         DamageCalc.dealBasicDamage(defender, tower, 100, DamageCalc.Kind.TRUE);
-        h.assertTrue(LaneSystem.health(tower) == before && field.getLong(state) == Long.MIN_VALUE,
+        h.assertTrue(LaneSystem.health(tower) == before && field.getLong(state) == Long.MIN_VALUE && warning.getLong(state) == 0,
                 "A friendly hit triggers neither tower damage nor feedback");
         DamageCalc.dealBasicDamage(invader, tower, 100, DamageCalc.Kind.TRUE);
         float after = LaneSystem.health(tower);
-        h.assertTrue(after < before && field.getLong(state) == now
+        h.assertTrue(after < before && field.getLong(state) == now && warning.getLong(state) == now + 100
                 && new net.minecraft.util.Brightness(15,15).equals(display.getBrightnessOverride()),
                 "A legal hit both reduces actual tower HP and starts the flash");
         suite.clock(now + 1);
+        invader.setPos(tower.position().add(LaneSystem.TOWER_ATTACK_RANGE + 1, 0, 0));
         DamageCalc.dealBasicDamage(invader, tower, 100, DamageCalc.Kind.TRUE);
         h.assertTrue(LaneSystem.health(tower) < after && field.getLong(state) == now,
                 "Feedback limit does not suppress damage");
+        h.assertTrue(warning.getLong(state) == now + 100
+                && Math.abs(after - LaneSystem.health(tower) - (before - after) * .95F) < .02F,
+                "Outside hit retains 95% of damage without repeating the warning");
         suite.clock(now + 4);
         LaneSystem.tick(suite.server.overworld());
         h.assertTrue(java.util.Objects.equals(normal, display.getBrightnessOverride()),
