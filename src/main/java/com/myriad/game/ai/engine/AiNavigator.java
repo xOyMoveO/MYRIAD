@@ -14,6 +14,7 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -35,6 +36,9 @@ public final class AiNavigator {
     private static final double[] BODY_RAY_HEIGHTS = {0.25, 0.85, 1.65};
     private static final int LOCAL_DETOUR_NODES = 1024;
     private static final double[] STEP_PROBES = {0.55, 0.85};
+    // MC 26.3 flat stone, 12 ticks per jump: ground sprint overtakes held jump between .135 and .136.
+    private static final double FLAT_SPRINT_CROSSOVER = 0.1357;
+    private static final Identifier SPRINT_MODIFIER = Identifier.withDefaultNamespace("sprinting");
 
     private List<Vec3> macroPath = List.of();
     private int macroCursor = 0;
@@ -64,7 +68,6 @@ public final class AiNavigator {
     private Vec3 previousDestination;
     private boolean previousAvoidTowers;
     private AiArenaNavGrid routeGrid;
-    private long nextTravelJumpTick;
 
     /** Online D*-Lite style temporary avoidance memory for tiles that physically triggered horizontalCollision. */
     private final Map<Integer, Long> tempBlockedTiles = new LinkedHashMap<>(24, 0.75f, true) {
@@ -79,7 +82,6 @@ public final class AiNavigator {
     public void reset() {
         clearRoute();
         routeGrid = null;
-        nextTravelJumpTick = 0L;
         sidestepDir = 1;
         tempBlockedTiles.clear();
     }
@@ -505,9 +507,10 @@ public final class AiNavigator {
         boolean sprint = forward > (needJump ? 0.94f : 0.52f) && !obs.self().casting() && horizDistSqr > 3.2;
         // Travel jumps commit the next several blocks of movement. Keep the ability to
         // strafe near fights and corners; check the full overhead corridor, not two samples.
-        if (!needJump && sprint && forward > 0.94f && now >= nextTravelJumpTick
+        if (!needJump && sprint && forward > 0.94f
                 && !self.isUsingItem()
                 && self.onGround()
+                && travelJumpFaster(self)
                 && horizDistSqr(pos, stepTarget) > 25.0
                 && rawDistSqr > 42.25
                 && stuckStage == 0
@@ -525,14 +528,19 @@ public final class AiNavigator {
                 && level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(pos.x, pos.y + 1.25, pos.z, 0.32, 1.80)
                         .expandTowards(desiredDir.scale(4.5)), true)) {
             needJump = true;
-            // Leave a few grounded strides after landing. Stagger followers so that a
-            // rotation down the lane doesn't turn into six synchronized bunny hops.
-            nextTravelJumpTick = now + 16L + Math.floorMod(self.seatIndex() * 3L + now / 20L, 6L);
         }
         prevTickPos = pos;
         lastDesiredDir = desiredDir;
         lastCommandedMove = true;
         return new NavCommand(new AiMotionController.MoveInput(forward, strafe, needJump, sprint, false), moveYaw, false);
+    }
+
+    private static boolean travelJumpFaster(AiHeroPlayer self) {
+        var speed = self.getAttribute(Attributes.MOVEMENT_SPEED);
+        // Remove only last tick's vanilla sprint multiplier. Keep purchases, haste and slows.
+        var sprint = speed.getModifier(SPRINT_MODIFIER);
+        double multiplier = sprint == null ? 1.0 : 1.0 + sprint.amount();
+        return speed.getValue() < FLAT_SPRINT_CROSSOVER * multiplier;
     }
 
     private static boolean isClearTransit(AiObservation obs, Vec3 pos) {
@@ -601,7 +609,10 @@ public final class AiNavigator {
         }
         if (macroCursor < macroPath.size() - 1) {
             Vec3 nextMwp = macroPath.get(macroCursor + 1);
-            if (horizDistSqr(pos, nextMwp) <= 144.0
+            // A smoothed 10-cell diagonal spans 14.14 blocks. Look beyond the next join
+            // within the five-block takeoff margin, still requiring a clear swept path.
+            double lookahead = horizDistSqr(pos, macroPath.get(macroCursor)) <= 25.0 ? 20.0 : 12.0;
+            if (horizDistSqr(pos, nextMwp) <= lookahead * lookahead
                     && Math.abs(nextMwp.y - pos.y) <= 0.60
                     && grid.hasSweptClearLine(pos, nextMwp, obs, avoidEnemyTowers, tempBlockedTiles, now, 0.32)) {
                 macroCursor++;

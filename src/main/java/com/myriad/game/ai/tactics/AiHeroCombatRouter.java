@@ -17,6 +17,7 @@ import com.myriad.character.skills.hanze.FrozenExpanseSkill;
 import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.character.skills.hanze.WinterBastionSkill;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.luoxia.LuoxiaRework;
 import com.myriad.character.skills.qingluo.SpiritBuds;
 import com.myriad.character.skills.tianxing.ThunderArcSkill;
 import com.myriad.character.skills.tianxing.ThunderBlinkSkill;
@@ -152,6 +153,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         PlayerData data = PlayerDataProvider.get(player);
         int type = data.getPlacementType();
         retreat = micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT;
+        if (retreat && hero == CharacterType.LUOXIA) heldEnemy = null;
         if (retreat || !obs.self().casting()) chargingArc = null;
         dive = micro != null && micro.allowTowerDive();
         // A staged melee seat may still poke, farm, or retreat. Keep offensive mobility in reserve.
@@ -187,6 +189,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
         brakingSince = -1;
         readyMask = readySkills(player, data, obs, now);
+        // Slant Step follows the movement keys. Keep the camera on the escape route
+        // instead of aiming at a pursuer or picking a minion to shoot under our tower.
+        if (retreat && hero == CharacterType.LUOXIA) return AimAndMoveOverride.NONE;
         if (hero == CharacterType.QINGLUO) {
             support = triage(player, obs, ready(0), ready(2), ready(3));
             supportRecipient = support == null ? null : support.recipient();
@@ -202,7 +207,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 blinkAim = blinkPoint(player.position(), obs.arena().ownFountain());
                 return direct(blinkAim);
             }
-            if (obs.self().role().isRanged()) return aimAtEnemy(player, memory, stepBack(distance));
+            if (obs.self().role().isRanged()) return aimAtEnemy(player, memory, null);
             if (distance <= 3 || difficulty == AiDifficulty.EASY) return AimAndMoveOverride.NONE;
         }
         if (retreat && distance <= Math.max(18.8, basicRange(player)) && difficulty != AiDifficulty.EASY) {
@@ -337,6 +342,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     @Override
     public void onTickCombat(AiHeroPlayer player, MatchSeat seat, AiObservation obs, AiReactionBuffer memory,
             AiMicroEngine.Decision micro, AiMotionController motion, AiActionGateway actions, long now) {
+        if (retreat) cancelBow(player, actions);
         // 1. Dynamic progression (skill upgrades, Rank-4 attribute rush, supplies) + clean non-spam supply usage.
         progression.tickProgression(player, seat, obs, actions, now);
         progression.tickSupplies(player, obs, actions, now);
@@ -394,7 +400,6 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
         if (retreat) {
             if (hasSight) defendWhileRetreating(player, obs, actions, now);
-            else cancelBow(player, actions);
             return;
         }
         if (!hasSight) {
@@ -485,7 +490,6 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private boolean coverAvailable(AiHeroPlayer player, AiObservation obs, double d, AiReactionBuffer memory) {
-        if (hero == CharacterType.LUOXIA) return d <= basicRange(player);
         // Allow a few steps either side of the launch boundary while turning. This
         // margin only affects the camera. A cast still requires the actual range.
         boolean watching = isAimAligned(player, chest(), 90);
@@ -512,15 +516,6 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         // Backpedal while firing at pursuit. Never turn a retreat into a forward dash or a long windup.
         boolean canTrade = predictedChest != null && difficulty != AiDifficulty.EASY
                 && !AiTerritorySafety.isInEnemyDefenseDanger(obs, player.position());
-        if (hero == CharacterType.LUOXIA && canTrade && d > 7.2 && d <= basicRange(player)) {
-            if (ready(0) && !LuoxiaBow.drawing(player) && d < 19.5 && aligned(player, d)) {
-                cast(player, 0, actions, now);
-            } else {
-                drawBow(player, chest(), false, actions, now);
-            }
-            return;
-        }
-        cancelBow(player, actions);
         if (canTrade && aligned(player, d)) {
             int slot = coverSlot(player, obs, d, 0);
             boolean staff = hero == CharacterType.HANZE || hero == CharacterType.QINGLUO;
@@ -738,13 +733,18 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private boolean safeStepBack(AiHeroPlayer p, AiObservation obs) {
-        if (!isAimAligned(p, chest(), 24)) return false;
+        if (!retreat && !isAimAligned(p, chest(), 24)) return false;
+        // W runs before this tick's movement. A stale chase input or a no-input
+        // backstep while facing home can launch us toward the pursuer.
         Vec3 move = p.getLastClientMoveIntent().multiply(1, 0, 1);
+        Vec3 away = p.position().subtract(focus.lastKnownPos).multiply(1, 0, 1).normalize();
+        if (retreat && move.dot(away) < 0.5) return false;
         if (move.lengthSqr() < .01) move = p.getLookAngle().multiply(-1, 0, -1);
-        Vec3 next = p.position().add(move.normalize().scale(4.5));
+        Vec3 next = p.position().add(move.normalize().scale(LuoxiaRework.SLANT_STEP_RANGE));
         return next.distanceToSqr(focus.lastKnownPos) > p.position().distanceToSqr(focus.lastKnownPos)
                 && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, next)
-                && !AiTerritorySafety.isInEnemyDefenseDanger(obs, next);
+                && !AiTerritorySafety.isInEnemyDefenseDanger(obs, next)
+                && isDashPathOpen(p, obs, next);
     }
 
     private void qingluo(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
