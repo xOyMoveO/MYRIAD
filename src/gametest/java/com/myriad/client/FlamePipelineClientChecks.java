@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 /** The original pipeline assertions require Minecraft's physical client classes. */
 public final class FlamePipelineClientChecks {
     public static void verify(ClientAssertions h) {
+        com.myriad.client.particle.FlameGridChecks.verify(h);
         var base=RenderPipelines.TRANSLUCENT_PARTICLE;var flame=FlameTransparentLayer.LAYER.pipeline();
         h.assertTrue(base.getDepthStencilState().writeDepth()&&!flame.getDepthStencilState().writeDepth(),"Only Fenjue's layered sheets stop writing depth; vanilla pipeline stays unchanged");
         h.assertTrue(flame.getDepthStencilState().depthTest()==base.getDepthStencilState().depthTest(),"Depth testing is retained: fire never becomes an x-ray overlay through terrain");

@@ -170,10 +170,74 @@ public final class SkillTooltipDescriptions {
         return Component.translatableWithFallback(ability.nameKey(), ability.definition().name()).getString();
     }
 
+    public enum MetricKind { PHYSICAL, MAGIC, TRUE, HEAL, SHIELD, STAT, TOTAL }
+
+    public record MetricLine(MetricKind kind, String primary, String secondary) {
+        public String plainText() {
+            return secondary == null || secondary.isEmpty() ? primary : primary + secondary;
+        }
+    }
+
+    public static String previewSummary(AbilitySkill skill) {
+        String key = "skill.myriad." + skill.getId() + ".hover.summary";
+        if (Language.getInstance().has(key)) return text(key);
+        var clauses = SkillTextFormatter.splitGuideClauses(previewMechanicsText(skill, skill.baseAvailable() ? 0 : 1));
+        return clauses.isEmpty() ? "" : clauses.getFirst();
+    }
+
+    public static String previewLimit(AbilitySkill skill, int rank) {
+        String key = "skill.myriad." + skill.getId() + ".hover.limit";
+        if (!Language.getInstance().has(key)) return "";
+        String raw = fieldText(skill, key, rank);
+        return AbilityFormulaText.evaluate(raw, rank, 1, FirstGroupGrowth.baselineSpellPower(), 0);
+    }
+
+    public static String previewMechanicsText(AbilitySkill skill, int rawRank) {
+        int rank = Math.clamp(rawRank, skill.baseAvailable() ? 0 : 1, skill.maxRank());
+        double innateSpell = FirstGroupGrowth.baselineSpellPower();
+        String mechanics = skill.description();
+        String language = Minecraft.getInstance().getLanguageManager().getSelected();
+        if (!language.startsWith("zh_")) mechanics = Language.getInstance().getOrDefault(skill.descKey(), mechanics);
+        mechanics = skill.resolveSupportText(skill.resolveDescriptionFields(mechanics, rank), rank, innateSpell, 0);
+        if (!skill.damageFormulas().isEmpty()) mechanics = AbilityFormulaText.withoutInlineDamageAmounts(mechanics);
+        return AbilityFormulaText.evaluate(mechanics, rank, 1, innateSpell, 0);
+    }
+
+    public static List<MetricLine> previewMetricLines(AbilitySkill skill, int rawRank) {
+        int rank = Math.clamp(rawRank, skill.baseAvailable() ? 0 : 1, skill.maxRank());
+        double innateSpell = FirstGroupGrowth.baselineSpellPower();
+        var role = CharacterType.byId(skill.role());
+        double innatePhysical = FirstGroupGrowth.baselinePhysicalAttack(role);
+        var entries = new ArrayList<MetricLine>();
+        if (skill instanceof RainbowShell) {
+            entries.add(new MetricLine(MetricKind.STAT, fieldText(skill, skill.nameKey() + ".guide_cooldown", rank), ""));
+            entries.add(new MetricLine(MetricKind.STAT, rainbowArtilleryLine(ShotForm.FIXED), ""));
+            entries.add(new MetricLine(MetricKind.STAT, rainbowArtilleryLine(ShotForm.MOBILE), ""));
+        }
+        for (var amount : skill.supportAmounts()) {
+            entries.add(supportEntry(amount, rank, skill.maxRank(), innateSpell, 0));
+        }
+        double total = 0;
+        for (var formula : skill.damageFormulas()) {
+            double value = formula.value(rank, innatePhysical, innateSpell, 0, 0);
+            if (Double.isFinite(value)) {
+                entries.add(damageEntry(formula, rank, skill.maxRank(), value, false,
+                        innatePhysical, innateSpell, 0, 0));
+            }
+            total += value * formula.maxHits();
+        }
+        if (!skill.singleTargetTotalKey().isEmpty() && Double.isFinite(total)) {
+            entries.add(new MetricLine(MetricKind.TOTAL,
+                    text(skill.singleTargetTotalKey(), AbilityFormulaText.amount(total)), ""));
+        }
+        return entries;
+    }
+
     private static List<String> abilityLines(AbilitySkill skill, int rawRank, boolean usePlayer) {
         int rank = Math.clamp(rawRank, skill.baseAvailable() ? 0 : 1, skill.maxRank());
         var data = ClientDataHolder.get();
         boolean currentRole = usePlayer && data != null && skill.role().equals(data.characterId());
+        int heroLevel = currentRole ? Math.max(1, data.level()) : 1;
         double physical = currentRole ? ClientDataHolder.attrValue(ModAttributes.PHYSICAL_ATTACK.value().getDescriptionId()) : Double.NaN;
         double spell = currentRole ? ClientDataHolder.attrValue(ModAttributes.SPELL_POWER.value().getDescriptionId()) : Double.NaN;
         int wisdom = currentRole ? data.buffs().getOrDefault("g1_attribute_wisdom", 0) : 0;
@@ -189,7 +253,7 @@ public final class SkillTooltipDescriptions {
         mechanics = skill.resolveSupportText(skill.resolveDescriptionFields(mechanics, rank), rank, power, bonusPhysical);
         var formulas = skill.damageFormulas();
         if (!formulas.isEmpty()) mechanics = AbilityFormulaText.withoutInlineDamageAmounts(mechanics);
-        var lines = new ArrayList<>(readableLines(AbilityFormulaText.evaluate(mechanics, rank, Double.isFinite(spell) ? spell : innateSpell)));
+        var lines = new ArrayList<>(readableLines(AbilityFormulaText.evaluate(mechanics, rank, heroLevel, power, bonusPhysical)));
         if (skill instanceof RainbowShell) {
             lines.add(fieldText(skill, skill.nameKey() + ".guide_cooldown", rank));
             lines.add(rainbowArtilleryLine(ShotForm.FIXED));
@@ -220,7 +284,7 @@ public final class SkillTooltipDescriptions {
         return lines;
     }
 
-    static String fieldText(AbilitySkill skill, String key, int rank, Object... args) {
+    public static String fieldText(AbilitySkill skill, String key, int rank, Object... args) {
         return skill.resolveDescriptionFields(text(key, args), rank);
     }
 
@@ -258,28 +322,35 @@ public final class SkillTooltipDescriptions {
         return supportLine(amount, rank, 0, spellPower, bonusPhysicalAttack);
     }
 
-    static String supportLine(AbilitySkill.SupportAmount amount, int rank, int maxRank,
+    static MetricLine supportEntry(AbilitySkill.SupportAmount amount, int rank, int maxRank,
             double spellPower, double bonusPhysicalAttack) {
         int effective = maxRank > 0 ? Math.clamp(Math.max(1, rank), 1, maxRank) : Math.max(1, rank);
         double current = amount.value(effective, spellPower, bonusPhysicalAttack);
-        String line = text("screen.myriad.hover.amount_" + amount.effect().id(),
+        String primary = text("screen.myriad.hover.amount_" + amount.effect().id(),
                 AbilityFormulaText.amount(current));
+        StringBuilder secondary = new StringBuilder();
         if (maxRank > 1) {
             double first = amount.value(1, spellPower, bonusPhysicalAttack);
             double next = amount.value(Math.min(maxRank, effective + 1), spellPower, bonusPhysicalAttack);
             double max = amount.value(maxRank, spellPower, bonusPhysicalAttack);
-            line += growthSuffix(first, current, next, max, effective, maxRank, true);
+            secondary.append(growthSuffix(first, current, next, max, effective, maxRank, true));
         }
         if (amount.scaling() == AbilitySkill.SupportScaling.BONUS_PHYSICAL) {
             double perPoint = amount.scale() * FirstGroupGrowth.purchasedPhysicalAttack(1);
-            line += " · " + text("skill.myriad.bonus_physical_per_point", AbilityFormulaText.amount(perPoint));
+            secondary.append(" · ").append(text("skill.myriad.bonus_physical_per_point", AbilityFormulaText.amount(perPoint)));
         }
-        return line;
+        MetricKind kind = amount.effect() == AbilitySkill.SupportEffect.HEAL ? MetricKind.HEAL : MetricKind.SHIELD;
+        return new MetricLine(kind, primary, secondary.toString());
     }
 
-    static String hoverDamage(AbilitySkill skill, int index, int rank, PlayerDataPayload data) {
+    static String supportLine(AbilitySkill.SupportAmount amount, int rank, int maxRank,
+            double spellPower, double bonusPhysicalAttack) {
+        return supportEntry(amount, rank, maxRank, spellPower, bonusPhysicalAttack).plainText();
+    }
+
+    static MetricLine hoverDamageEntry(AbilitySkill skill, int index, int rank, PlayerDataPayload data) {
         var formulas = skill.damageFormulas();
-        if (index < 0 || index >= formulas.size()) return "";
+        if (index < 0 || index >= formulas.size()) return null;
         var formula = formulas.get(index);
         var role = CharacterType.byId(skill.role());
         var attrs = data == null ? java.util.Map.<String, Double>of() : data.attrs();
@@ -292,47 +363,64 @@ public final class SkillTooltipDescriptions {
         int maxRank = skill.maxRank();
         int effective = Math.clamp(Math.max(1, rank), 1, maxRank);
         double value = formula.value(effective, attack, spell, bonusPhysical, wisdom);
-        if (!Double.isFinite(value)) return "";
-        String kind = text("skill.myriad.damage." + formula.kind().name().toLowerCase(Locale.ROOT));
-        String line = text("screen.myriad.hover.damage", AbilityFormulaText.amount(value), kind);
+        if (!Double.isFinite(value)) return null;
+        String kindText = text("skill.myriad.damage." + formula.kind().name().toLowerCase(Locale.ROOT));
+        String valuePart = AbilityFormulaText.amount(value) + " " + kindText;
+        String primary = (!formula.labelKey().isEmpty() && Language.getInstance().has(formula.labelKey()))
+                ? text(formula.labelKey()) + " · " + valuePart
+                : valuePart;
+        StringBuilder secondary = new StringBuilder();
         if (maxRank > 1) {
             double first = formula.value(1, attack, spell, bonusPhysical, wisdom);
             double next = formula.value(Math.min(maxRank, effective + 1), attack, spell, bonusPhysical, wisdom);
             double max = formula.value(maxRank, attack, spell, bonusPhysical, wisdom);
-            line += growthSuffix(first, value, next, max, effective, maxRank,
-                    Math.abs(formula.scaleGrowth()) < 1e-6f);
+            secondary.append(growthSuffix(first, value, next, max, effective, maxRank,
+                    Math.abs(formula.scaleGrowth()) < 1e-6f));
         }
-        if (!formula.labelKey().isEmpty()) line = text(formula.labelKey()) + " · " + line;
+        if (formula.maxHits() > 1) {
+            secondary.append(" · ").append(text("skill.myriad.damage.hit_count", formula.maxHits()));
+        }
         if (index == 0 && !skill.singleTargetTotalKey().isEmpty()) {
             double total = formulas.stream().mapToDouble(segment ->
                     segment.value(effective, attack, spell, bonusPhysical, wisdom) * segment.maxHits()).sum();
-            if (Double.isFinite(total)) line += " · " + text(skill.singleTargetTotalKey(), AbilityFormulaText.amount(total));
+            if (Double.isFinite(total)) {
+                secondary.append(" · ").append(text(skill.singleTargetTotalKey(), AbilityFormulaText.amount(total)));
+            }
         }
-        return line;
+        MetricKind kind = switch (formula.kind()) {
+            case PHYSICAL -> MetricKind.PHYSICAL;
+            case MAGIC -> MetricKind.MAGIC;
+            case TRUE -> MetricKind.TRUE;
+        };
+        return new MetricLine(kind, primary, secondary.toString());
     }
 
-    private static String damageLine(AbilityDamageFormula formula, int rank, int maxRank, double value,
+    static String hoverDamage(AbilitySkill skill, int index, int rank, PlayerDataPayload data) {
+        MetricLine entry = hoverDamageEntry(skill, index, rank, data);
+        return entry == null ? "" : entry.plainText();
+    }
+
+    private static MetricLine damageEntry(AbilityDamageFormula formula, int rank, int maxRank, double value,
             boolean current, double totalPhysical, double totalSpell, double bonusPhysical, int wisdom) {
         String kind = text(switch (formula.kind()) {
             case PHYSICAL -> "skill.myriad.damage.physical";
             case MAGIC -> "skill.myriad.damage.magic";
             case TRUE -> "skill.myriad.damage.true";
         });
-        var fragments = new ArrayList<String>();
-        if (formula.labelKey() != null && !formula.labelKey().isBlank() && Language.getInstance().has(formula.labelKey())) {
-            fragments.add(text(formula.labelKey()));
-        }
-        String amountText = text(current ? "skill.myriad.damage.current" : "skill.myriad.damage.reference",
-                AbilityFormulaText.amount(value), kind);
+        String labelPrefix = (formula.labelKey() != null && !formula.labelKey().isBlank()
+                && Language.getInstance().has(formula.labelKey()))
+                ? text(formula.labelKey()) + " · " : "";
+        String primary = labelPrefix + AbilityFormulaText.amount(value) + " " + kind;
+        var extra = new ArrayList<String>();
         if (maxRank > 1) {
             int effective = Math.clamp(Math.max(1, rank), 1, maxRank);
             double first = formula.value(1, totalPhysical, totalSpell, bonusPhysical, wisdom);
             double next = formula.value(Math.min(maxRank, effective + 1), totalPhysical, totalSpell, bonusPhysical, wisdom);
             double max = formula.value(maxRank, totalPhysical, totalSpell, bonusPhysical, wisdom);
-            amountText += growthSuffix(first, value, next, max, effective, maxRank,
+            String growth = growthSuffix(first, value, next, max, effective, maxRank,
                     Math.abs(formula.scaleGrowth()) < 1e-6f);
+            if (!growth.isEmpty()) extra.add(growth.replaceFirst("^\\s*·\\s*", ""));
         }
-        fragments.add(amountText);
         var slopeKey = switch (formula.scaling()) {
             case BONUS_PHYSICAL -> "skill.myriad.bonus_physical_per_point";
             case TOTAL_PHYSICAL -> "skill.myriad.damage.strength_per_point";
@@ -340,9 +428,20 @@ public final class SkillTooltipDescriptions {
             case FIXED -> "";
         };
         double perPoint = formula.perPoint(rank);
-        if (!slopeKey.isEmpty() && Double.isFinite(perPoint)) fragments.add(text(slopeKey, AbilityFormulaText.amount(perPoint)));
-        if (formula.maxHits() > 1) fragments.add(text("skill.myriad.damage.hit_count", formula.maxHits()));
-        return String.join(" · ", fragments);
+        if (!slopeKey.isEmpty() && Double.isFinite(perPoint)) extra.add(text(slopeKey, AbilityFormulaText.amount(perPoint)));
+        if (formula.maxHits() > 1) extra.add(text("skill.myriad.damage.hit_count", formula.maxHits()));
+        String secondary = extra.isEmpty() ? "" : " · " + String.join(" · ", extra);
+        MetricKind metricKind = switch (formula.kind()) {
+            case PHYSICAL -> MetricKind.PHYSICAL;
+            case MAGIC -> MetricKind.MAGIC;
+            case TRUE -> MetricKind.TRUE;
+        };
+        return new MetricLine(metricKind, primary, secondary);
+    }
+
+    private static String damageLine(AbilityDamageFormula formula, int rank, int maxRank, double value,
+            boolean current, double totalPhysical, double totalSpell, double bonusPhysical, int wisdom) {
+        return damageEntry(formula, rank, maxRank, value, current, totalPhysical, totalSpell, bonusPhysical, wisdom).plainText();
     }
 
     private static String text(String key, Object... args) { return Component.translatable(key, args).getString(); }

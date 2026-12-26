@@ -380,8 +380,8 @@ public final class CherryHeroDamageChecks {
             }
             // Q precedes the slow field. The boundary grants one mark, then R consumes that mark.
             case ECHO -> new double[]{95+10*w,93.5+9*w,370.5+27*w+51.6+4.4*w};
-            case WALL_HAMMER -> new double[]{90+75.0/14*s,35+15.0/7*s,attack+30+3.75*s};
-            case WALL_CHARGE -> new double[]{170+9*s,45+3*s};
+            case WALL_HAMMER -> new double[]{110+75.0/14*s,45+15.0/7*s,attack+30+3.75*s};
+            case WALL_CHARGE -> new double[]{200+9*s,60+3*s};
             case YIKE_DENIAL -> new double[]{57.5+5*w};
             case BEAM -> repeated(77.5+5*w, 5);
             case BOMBARD -> new double[]{284.5+23*w};
@@ -390,8 +390,8 @@ public final class CherryHeroDamageChecks {
             case FOLLOW -> new double[]{105+10*w};
             case DOMAIN -> repeated(27.6+2.4*w, 6);
             case PENETRATE -> new double[]{370.5+27*w};
-            case HAMMER -> new double[]{90+75.0/14*s};
-            case CHARGE -> new double[]{170+9*s};
+            case HAMMER -> new double[]{110+75.0/14*s};
+            case CHARGE -> new double[]{200+9*s};
             // Q's return slash leaves a 50% wound. Completing the sheathe detonates it at +20%.
             case RETREAT -> new double[]{40.2+9*s,26.8+10.5*s,(26.8+10.5*s)*.50*1.20};
             case SWEEP -> new double[]{78.5+7.5*s};

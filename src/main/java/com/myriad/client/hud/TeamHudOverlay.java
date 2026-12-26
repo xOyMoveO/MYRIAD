@@ -165,7 +165,6 @@ public final class TeamHudOverlay {
                                    long estimatedServerTick, int elapsedTicks, boolean liveTrails) {
         if (list.isEmpty()) return;
         var base = HudGeometry.base(HudLayoutConfig.Element.TEAM, gui.guiWidth(), gui.guiHeight());
-        float fit = Math.min(1.0F, gui.guiWidth() / 427.0F);
         boolean skin = SkillIcon.hasResource(CombatHudSkin.PATH);
         boolean showNumbers = Option.TEAM_NUMBERS.on();
         long nowMs = Util.getMillis();
@@ -173,7 +172,6 @@ public final class TeamHudOverlay {
 
         gui.pose().pushMatrix();
         gui.pose().translate(base.x(), base.y());
-        gui.pose().scale(fit);
         int y = 0;
         for (Member member : list) {
             drawCard(gui, font, member, y, estimatedServerTick, elapsedTicks, liveTrails,

@@ -1,0 +1,6 @@
+MYRIAD - Jie / Broken Crescent
+Original art direction and design: MYRIAD Jie v2.0.
+Portrait and ability artwork: generated with OpenAI ImageGen for this project.
+Scythe, garb and effects: original project assets.
+Jie sound cues and Mandarin performance: generated with OpenAI Sound for this project.
+Edited into mono Vorbis game cues. No third-party recordings.

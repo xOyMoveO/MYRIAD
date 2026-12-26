@@ -150,12 +150,26 @@ public final class DamageCalc {
         return dealTypedDamage(attacker, target, base, kind, true);
     }
 
+    public static Roll dealPhysicalBladeHit(net.minecraft.server.level.ServerPlayer attacker, LivingEntity target, float base) {
+        double chance = Math.clamp(attacker.getAttributeValue(ModAttributes.CRIT_CHANCE), 0, CRIT_CHANCE_CAP);
+        boolean critical = chance > 0 && attacker.getRandom().nextDouble() * 100 < chance;
+        return dealTypedDamage(attacker, target, base, Kind.PHYSICAL, true, critical);
+    }
+
     private static Roll dealTypedDamage(LivingEntity attacker, LivingEntity target, float base, Kind kind, boolean basic) {
+        return dealTypedDamage(attacker, target, base, kind, basic, false);
+    }
+
+    private static Roll dealTypedDamage(LivingEntity attacker, LivingEntity target, float base, Kind kind, boolean basic, boolean critical) {
         if (attacker instanceof net.minecraft.server.level.ServerPlayer player
                 && !SkillTargets.hostile(player, target)) {
             return new Roll(0.0F, false);
         }
         Roll roll = rollDamage(attacker, target, base, kind);
+        if (critical) {
+            float amount = roll.damage() * (float)(effectiveCritDamage(attacker) / 100);
+            roll = new Roll(applyMonsterCritReduction(target, amount, true), true);
+        }
         DamageSource source = attacker instanceof Player player
                 ? target.damageSources().playerAttack(player)
                 : target.damageSources().mobAttack(attacker);

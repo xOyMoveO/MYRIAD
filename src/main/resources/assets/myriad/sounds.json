@@ -1,4 +1,106 @@
 {
+  "jie_draw": {
+    "subtitle": "subtitles.myriad.jie_draw",
+    "sounds": [
+      "myriad:jie/draw"
+    ]
+  },
+  "jie_hook": {
+    "subtitle": "subtitles.myriad.jie_hook",
+    "sounds": [
+      "myriad:jie/hook"
+    ]
+  },
+  "jie_hit": {
+    "subtitle": "subtitles.myriad.jie_hit",
+    "sounds": [
+      "myriad:jie/hit"
+    ]
+  },
+  "jie_tear": {
+    "subtitle": "subtitles.myriad.jie_tear",
+    "sounds": [
+      "myriad:jie/tear"
+    ]
+  },
+  "jie_reset": {
+    "subtitle": "subtitles.myriad.jie_reset",
+    "sounds": [
+      "myriad:jie/reset"
+    ]
+  },
+  "jie_swing": {
+    "subtitle": "subtitles.myriad.jie_swing",
+    "sounds": [
+      "myriad:jie/swing"
+    ]
+  },
+  "jie_rise": {
+    "subtitle": "subtitles.myriad.jie_rise",
+    "sounds": [
+      "myriad:jie/rise"
+    ]
+  },
+  "jie_enter": {
+    "subtitle": "subtitles.myriad.jie_enter",
+    "sounds": [
+      "myriad:jie/enter"
+    ]
+  },
+  "jie_return": {
+    "subtitle": "subtitles.myriad.jie_return",
+    "sounds": [
+      "myriad:jie/return"
+    ]
+  },
+  "jie_fold": {
+    "subtitle": "subtitles.myriad.jie_fold",
+    "sounds": [
+      "myriad:jie/fold"
+    ]
+  },
+  "jie_duel": {
+    "subtitle": "subtitles.myriad.jie_duel",
+    "sounds": [
+      "myriad:jie/duel"
+    ]
+  },
+  "jie_pulse": {
+    "subtitle": "subtitles.myriad.jie_pulse",
+    "sounds": [
+      "myriad:jie/pulse"
+    ]
+  },
+  "jie_select": {
+    "subtitle": "subtitles.myriad.jie_select",
+    "sounds": [
+      "myriad:jie/select"
+    ]
+  },
+  "jie_pass": {
+    "subtitle": "subtitles.myriad.jie_pass",
+    "sounds": [
+      "myriad:jie/pass"
+    ]
+  },
+  "jie_miss": {
+    "subtitle": "subtitles.myriad.jie_miss",
+    "sounds": [
+      "myriad:jie/miss"
+    ]
+  },
+  "jie_harvest": {
+    "subtitle": "subtitles.myriad.jie_harvest",
+    "sounds": [
+      "myriad:jie/harvest"
+    ]
+  },
+  "jie_alone": {
+    "subtitle": "subtitles.myriad.jie_alone",
+    "sounds": [
+      "myriad:jie/alone"
+    ]
+  },
   "yingxiao_throw": {
     "subtitle": "subtitles.myriad.yingxiao_throw",
     "sounds": [

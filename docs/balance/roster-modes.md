@@ -15,7 +15,7 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 
 加上 `--baseline "$BASELINE_SNAPSHOT"` 比较两个版本，参数指向快照 JSON 文件。默认沿用每个角色自己的起始距离。跨角色比较近身与远距时，可分别用 `--distance 2.5`、`--distance 7.5` 复算到两个目录。核对 `snapshot`、`baseline` 和 `scenarioSha256`，避免把不同规则、不同距离或不同动作模型的结果混在一起。
 
-16 名角色各有 8 个候选技能和 8 套互斥分支。每套分支按[阶段定义](../../tools/balance/scenarios/combos/roster-114-stages.json)跑 4、12、20 级，分别取零购买和预算购点、独自出手和队友先控、默认反应和零额外延迟，共 3,072 案。分支码三位依次表示被动、主要技能 E、终极技能 R，Q、W 保留。预算分别为 500、3,600、4,885 金，先买主攻属性再买防御，按快照逐档报价，保留余额，未选专精。实际对局能否在相应等级攒到这些钱要另查经济记录。
+当前 17 名角色各有 8 个候选技能和 8 套互斥分支。L3 连招复算覆盖其中 16 名角色，界尚未建模。已建模的 128 套分支按[阶段定义](../../tools/balance/scenarios/combos/roster-114-stages.json)跑 4、12、20 级，分别取零购买和预算购点、独自出手和队友先控、默认反应和零额外延迟，共 3,072 案。分支码三位依次表示被动、主要技能 E、终极技能 R，Q、W 保留。预算分别为 500、3,600、4,885 金，先买主攻属性再买防御，按快照逐档报价，保留余额，未选专精。实际对局能否在相应等级攒到这些钱要另查经济记录。
 
 统一报告中的 `roster/` 包含下列文件。只复算阵容时也可直接运行 `python tools/balance/calibration/evaluate_roster.py --snapshot build/balance/balance-snapshot.json --out build/balance/roster`。
 

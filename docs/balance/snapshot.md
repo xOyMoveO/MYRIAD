@@ -9,7 +9,7 @@
 python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json --out build/balance/evaluation
 ```
 
-[全阵容与对局模式](roster-modes.md)说明如何比较两个快照、复核场景假设和读取交互报告。当前导出登记 16 名角色、128 个候选技能及 128 套合法终局分支。可计算性逐字段判断，具体角色机制还需查[受压试验与整局复核](ai-and-roster-evaluation.md)。
+[全阵容与对局模式](roster-modes.md)说明如何比较两个快照、复核场景假设和读取交互报告。当前快照登记 17 名角色、136 个候选技能及 136 套合法终局分支。L3 连招模型覆盖其中 16 人，界的连招效果尚未建模。可计算性逐字段判断，具体角色机制还需查[受压试验与整局复核](ai-and-roster-evaluation.md)。
 
 归档时分别保存源码提交、工作区状态、快照文件 SHA-256、规则摘要与场景摘要。相同提交也可能带有不同的未提交改动。两版对照应保留各自快照，并用相同场景与计算模型重跑。共享输出目录会被下一次导出覆盖。
 
@@ -27,7 +27,7 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 - `rules.roles` 通过角色表和已绑定技能生成。每个角色含从一级开始的属性、普攻、分支组合和候选技能。技能的 `ranks` 记录实际调用的逐阶蓝耗与基础冷却。位置无关的效果标识位于 `effects[].id`，取值、本游戏版本的单位、规则来源、条件、取值时点和时基位于 `effects[].rule`。炮台姿态等效果内可以再带分字段。距离和时长统一写作 `blocks`、`ticks`，时基分别为 `real_tick`、`action_tick` 或 `not_timed`。
 - 法师普攻的 `flightSpeed` 已乘公用英雄投射物速度系数，缓时由飞行事件另行结算。`rules.skillRules.incomingGuardResolution` 登记共享法阵减伤取强、独立减伤相乘，以及真伤和乘数下限。实际盾疗、减伤与净控制须按来伤、有效覆盖和到期前吸收复跑。
 - `defined` 与 `zero` 都是可读定义，`zero` 表示该字段的合法数字零。`not_applicable` 和 `missing_input` 使用空值并带理由。伤害公式与名义盾疗可以独立取数。连续有效命中、实际存活、多个技能段能否相加，以及缺条件的几何、触发与 Buff 交互须按场景验证。
-- `rules.battlefield` 包含真实规则定义与樱隙前线 3v3 已提交的地图配置。5v5 使用部署时的世界设施及营地配置，未提供的点位在报告中列为缺输入。野怪成长、塔保护、赏金等有明确场景的读数按其输入取样。小兵先按地图的 `tempoProfile` 读取 `minions.types.<兵种>.byTempo` 中对应的基础赏金与时间轴。原有 `baseGold`、`growthSamples` 和 `rewardSamplesBeforeCatchUpAndGlobalGold` 保留旧节奏样本。野怪首刷的各版本生命、攻击与零穿透有效生命见 `monsters.types.<种类>.combatStatsByTempo`。
+- `rules.battlefield` 包含真实规则定义与樱隙前线 3v3 已提交的地图配置。5v5 使用部署时的世界设施及营地配置，未提供的点位在报告中列为缺输入。野怪成长、塔保护、赏金等有明确场景的读数按其输入取样。小兵先按地图的 `tempoProfile` 读取 `minions.types.<兵种>.byTempo` 中对应的基础赏金与时间轴。第 1～4 波期间，场上小兵的生命和攻击均乘以 0.9，第 5 波起恢复原成长曲线。英雄在防御塔射程圈外点塔时，伤害另乘以 0.95，与无兵线和前期保护叠加，水晶不受射程修正。防御塔持续攻击同一英雄时每 25 刻发射一枚追踪弹，命中时结算伤害。水晶激光持续锁定时每 20 刻结算一次伤害。原有 `baseGold`、`growthSamples` 和 `rewardSamplesBeforeCatchUpAndGlobalGold` 保留旧节奏样本。野怪首刷的各版本生命、攻击与零穿透有效生命见 `monsters.types.<种类>.combatStatsByTempo`。
 - 覆盖报告保留与[刻衡历史中文长说明](../../tools/balance/archived/zh_cn.json)的两条对照。现行「窃时错拍」`keheng_kehen` 与「迟界」`keheng_chijie` 的伤害每阶成长分别为 16 和 22.5，归档说明为 12 和 18。提醒用于追溯历史差异，不据此改回旧值或覆盖归档。
 
 ## 历史快照样本 · #105

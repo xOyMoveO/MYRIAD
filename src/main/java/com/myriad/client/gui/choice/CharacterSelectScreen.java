@@ -4,10 +4,15 @@ import com.myriad.client.gui.choice.CharacterChoiceLayout;
 import com.myriad.client.gui.choice.CharacterGuideScreen;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.gui.choice.SkillChoiceLayout;
+import com.myriad.client.hud.SkillIcon;
+import com.myriad.client.hud.SkillTextFormatter;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityFormulaText;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.client.*;
 import com.myriad.network.NetworkSetup;
 import com.myriad.registry.ModItems;
@@ -16,7 +21,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.item.ItemStack;
 import com.myriad.network.Packets;
 import java.util.*;
@@ -32,6 +40,10 @@ public final class CharacterSelectScreen extends Screen {
     private String current="";
     private CharacterChoiceLayout layout;
     private Button confirm;
+    private AbilitySkill hoveredSkill;
+    private String hoveredCategory = "";
+    private int hoveredRank = 1;
+    private SkillChoiceLayout.Box hoveredAnchor;
     public CharacterSelectScreen(){this(null,false);}
     public CharacterSelectScreen(Screen parent, boolean browseOnly){
         super(Component.translatable(browseOnly ? "lobby.myriad.guide" : "screen.myriad.choose.title"));
@@ -104,6 +116,9 @@ public final class CharacterSelectScreen extends Screen {
         var page=Component.translatable("screen.myriad.choose.range",first,last,CharacterType.playableValues().length);
         g.text(font,page,grid.x()+(grid.w()-font.width(page))/2,layout.previous().y()+7,MUTED);
         super.extractRenderState(g,mx,my,partial);
+        if (hoveredSkill != null && hoveredAnchor != null) {
+            drawSkillPopover(g, hoveredSkill, hoveredCategory, hoveredRank, hoveredAnchor);
+        }
     }
     private void drawDetails(GuiGraphicsExtractor g,CharacterType role,SkillChoiceLayout.Box b,int mx,int my){
         boolean tide=role==CharacterType.CENDU && b.w()>=135;
@@ -121,28 +136,283 @@ public final class CharacterSelectScreen extends Screen {
             g.setComponentTooltipForNextFrame(font,List.of(status),mx,my);
         g.fill(b.x()+8,b.y()+39,b.right()-8,b.y()+40,0xFF385C65);
         var v=layout.skillViewport();if(v.h()<=0)return;
+        hoveredSkill = null;
+        hoveredAnchor = null;
         detailScroll=Math.clamp(detailScroll,0,detailMaximum);int y=v.y()+3-detailScroll;
         g.enableScissor(v.x(),v.y(),v.right(),v.bottom());
         String[] categories={"passive_a","passive_b","regular_a","regular_b","main_a","main_b","ultimate_a","ultimate_b"};
+        int[] accents={GOLD, GOLD, 0xFF72C6DC, 0xFF72C6DC, JADE, JADE, GOLD_BRIGHT, GOLD_BRIGHT};
         for(var skill:FirstGroupSkills.candidates(role.getId())){
-            var preview = SkillTooltipDescriptions.previewLines(skill, skill.baseAvailable() ? 0 : 1);
-            var heading=Component.translatable("screen.myriad.choose."+categories[skill.index()]).append(" · ").append(SkillTooltipDescriptions.abilityName(skill));
-            for(var line:font.split(heading,v.w()-8)){g.text(font,line,v.x()+3,y,GOLD);y+=11;}
-            int headingEnd=y;
-            for(var line:font.split(Component.literal(preview.stream().findFirst().orElse("")),v.w()-8)){
-                g.text(font,line,v.x()+3,y,0xFFBFCED6);y+=10;
+            int rank = skill.baseAvailable() ? 0 : 1;
+            int idx = skill.index();
+            int accent = accents[idx];
+            String category = Component.translatable("screen.myriad.choose."+categories[idx]).getString();
+            String skillName = SkillTooltipDescriptions.abilityName(skill);
+            String summary = SkillTooltipDescriptions.previewSummary(skill);
+
+            int cardX = v.x() + 2;
+            int cardW = Math.max(32, v.w() - 7);
+            int innerX = cardX + 6;
+            int innerW = Math.max(20, cardW - 10);
+            var summaryLines = SkillTextFormatter.wrapFormatted(font, summary, innerW, SkillTextFormatter.SUBTLE_TEXT);
+            int cardH = 4 + 17 + 3 + summaryLines.size() * 10 + 4;
+
+            boolean hovered = mx >= cardX && mx < cardX + cardW
+                    && my >= Math.max(v.y(), y) && my < Math.min(v.bottom(), y + cardH);
+            g.fill(cardX, y, cardX + cardW, y + cardH, hovered ? 0xC6132B34 : 0x8E0A1B24);
+            g.fill(cardX, y, cardX + 2, y + cardH, accent);
+            g.fill(cardX, y + cardH - 1, cardX + cardW, y + cardH, hovered ? 0x7792C4B8 : 0x384A6E72);
+
+            SkillIcon.drawArtwork(g, font, innerX, y + 4, 14, skill);
+            int tx = innerX + 18;
+            int tw = Math.max(16, cardX + cardW - 4 - tx);
+            MutableComponent heading = Component.literal(category + " · ")
+                    .withStyle(Style.EMPTY.withColor(accent))
+                    .append(Component.literal(skillName)
+                            .withStyle(Style.EMPTY.withColor(GOLD_BRIGHT).withBold(true)));
+            String fittedHeading = font.width(heading) > tw
+                    ? font.plainSubstrByWidth(category + " · " + skillName, Math.max(1, tw - font.width("…"))) + "…"
+                    : null;
+            if (fittedHeading == null) {
+                g.text(font, heading, tx, y + 3, 0xFFFFFFFF);
+            } else {
+                g.text(font, fittedHeading, tx, y + 3, GOLD_BRIGHT);
             }
-            if(mx>=v.x()&&mx<v.right()&&my>=Math.max(v.y(),headingEnd-22)&&my<Math.min(v.bottom(),y)){
-                var lines=new ArrayList<Component>();for(String line:preview)lines.add(Component.literal(line));
-                g.setComponentTooltipForNextFrame(font,lines,mx,my);
+            String meta = skill.isPassive()
+                    ? Component.translatable("screen.myriad.info.skill_passive_resource").getString()
+                    : compactSkillMeta(skill, rank);
+            g.text(font, SkillTextFormatter.formatCostLine(meta), tx, y + 12, 0xFFFFFFFF);
+
+            int sy = y + 23;
+            for (var line : summaryLines) {
+                g.text(font, line, innerX, sy, 0xFFFFFFFF);
+                sy += 10;
             }
-            y+=10;
+            if (hovered) {
+                hoveredSkill = skill;
+                hoveredCategory = category;
+                hoveredRank = rank;
+                hoveredAnchor = new SkillChoiceLayout.Box(cardX, Math.max(v.y(), y), cardW, cardH);
+            }
+            y += cardH + 5;
         }
         detailMaximum=Math.max(0,y+detailScroll-v.bottom());g.disableScissor();
         if(detailMaximum>0){
             int h=Math.max(8,v.h()*v.h()/(v.h()+detailMaximum));
             scrollbar(g,new SkillChoiceLayout.Box(b.right()-5,v.y(),2,v.h()),new SkillChoiceLayout.Box(b.right()-5,v.y()+(v.h()-h)*detailScroll/detailMaximum,2,h));
         }
+    }
+
+    private static String compactSkillMeta(AbilitySkill skill, int rank) {
+        float mana = skill.manaCost(rank);
+        String manaPart = mana <= 0.001f
+                ? Component.translatable("screen.myriad.hover.free").getString()
+                : Component.translatable("screen.myriad.hover.mana", AbilityFormulaText.amount(mana)).getString();
+        String cdPart = Component.translatable("screen.myriad.hover.cd",
+                AbilityFormulaText.amount(skill.getCooldownTicks(rank) / 20.0)).getString();
+        return manaPart + " · " + cdPart;
+    }
+
+    /** Custom opaque Xianxia-styled skill popover positioned beside the details panel without ghosting. */
+    private void drawSkillPopover(GuiGraphicsExtractor g, AbilitySkill skill, String category,
+            int rank, SkillChoiceLayout.Box anchor) {
+        int pad = 8;
+        int popW = Math.min(256, Math.max(176, width - 20));
+        int innerW = popW - pad * 2;
+        String skillName = SkillTooltipDescriptions.abilityName(skill);
+        String rankTag = Component.translatable("hero.guide.max_rank_tag", skill.maxRank()).getString();
+        String cost = skill.isPassive()
+                ? Component.translatable("screen.myriad.info.skill_passive_resource").getString()
+                : compactSkillMeta(skill, rank);
+        var summaryClauses = SkillTextFormatter.splitClauses(SkillTooltipDescriptions.previewSummary(skill));
+
+        var metrics = new ArrayList<SkillTooltipDescriptions.MetricLine>();
+        String fieldsKey = "skill.myriad." + skill.getId() + ".hover.fields";
+        if (Language.getInstance().has(fieldsKey)) {
+            String resolved = AbilityFormulaText.evaluate(
+                    SkillTooltipDescriptions.fieldText(skill, fieldsKey, Math.max(1, rank)),
+                    Math.max(1, rank), 1, FirstGroupGrowth.baselineSpellPower(), 0);
+            for (String row : SkillTextFormatter.splitFieldRows(resolved)) {
+                metrics.add(new SkillTooltipDescriptions.MetricLine(SkillTooltipDescriptions.MetricKind.STAT, row, ""));
+            }
+        }
+        metrics.addAll(SkillTooltipDescriptions.previewMetricLines(skill, rank));
+        boolean hasDamage = !skill.damageFormulas().isEmpty();
+        var limitClauses = SkillTextFormatter.splitClauses(SkillTooltipDescriptions.previewLimit(skill, Math.max(1, rank)));
+        String guideTip = Component.translatable("screen.myriad.choose.guide_tip").getString();
+
+        // Pre-measure height
+        int h = pad + 18 + 4 + 14 + 5;
+        if (summaryClauses.size() <= 1) {
+            h += SkillTextFormatter.wrapPlain(font, summaryClauses.isEmpty() ? "" : summaryClauses.getFirst(), innerW).size() * 10;
+        } else {
+            for (int i = 0; i < summaryClauses.size(); i++) {
+                if (i > 0) h += 2;
+                h += SkillTextFormatter.wrapPlain(font, summaryClauses.get(i), Math.max(20, innerW - 8)).size() * 10;
+            }
+        }
+        int metricsH = 0;
+        if (!metrics.isEmpty()) {
+            metricsH = 6;
+            for (int i = 0; i < metrics.size(); i++) {
+                if (i > 0) metricsH += 2;
+                var m = metrics.get(i);
+                int mw = Math.max(20, innerW - 8);
+                if (m.secondary().isEmpty() || font.width(m.plainText()) <= mw) {
+                    metricsH += SkillTextFormatter.wrapPlain(font, m.plainText(), mw).size() * 10;
+                } else {
+                    metricsH += SkillTextFormatter.wrapPlain(font, m.primary(), mw).size() * 10;
+                    metricsH += SkillTextFormatter.wrapPlain(font, m.secondary().replaceFirst("^\\s*·\\s*", ""), Math.max(16, mw - 4)).size() * 10;
+                }
+            }
+            if (hasDamage) metricsH += 11;
+            metricsH += 3;
+            h += 5 + metricsH;
+        }
+        int limitH = 0;
+        if (!limitClauses.isEmpty()) {
+            limitH = 4 + 10;
+            for (int i = 0; i < limitClauses.size(); i++) {
+                if (i > 0) limitH += 1;
+                limitH += SkillTextFormatter.wrapPlain(font, limitClauses.get(i), Math.max(20, innerW - 14)).size() * 10;
+            }
+            limitH += 3;
+            h += 5 + limitH;
+        }
+        h += 6 + 10 + pad;
+
+        // Place cleanly to the left of the details panel so it never covers the hovered skill list
+        var detailsBox = layout.details();
+        int px = detailsBox.x() - popW - 6;
+        if (px < 6) px = Math.min(width - popW - 6, anchor.right() + 6);
+        px = Math.clamp(px, 6, Math.max(6, width - popW - 6));
+        int py = Math.clamp(anchor.y() - 8, 6, Math.max(6, height - h - 6));
+        var box = new SkillChoiceLayout.Box(px, py, popW, h);
+
+        g.nextStratum();
+        g.fill(px + 2, py + 3, px + popW + 2, py + h + 3, 0xA802070B);
+        SkillChoiceTheme.tooltipPanel(g, box);
+        g.fill(px + 2, py + 2, px + popW - 2, py + h - 2, 0xF609161D);
+
+        int ix = px + pad;
+        int cy = py + pad;
+        SkillIcon.drawArtwork(g, font, ix, cy, 16, skill);
+        MutableComponent title = Component.literal(skillName)
+                .withStyle(Style.EMPTY.withColor(GOLD_BRIGHT).withBold(true))
+                .append(Component.literal("  ·  " + category + "（" + rankTag + "）")
+                        .withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED)));
+        g.text(font, title, ix + 21, cy + 4, 0xFFFFFFFF);
+        cy += 18;
+        g.fill(ix, cy, px + popW - pad, cy + 1, 0x66C6A268);
+        cy += 4;
+
+        // Resource bar
+        g.fill(ix, cy, ix + innerW, cy + 13, 0x990D222B);
+        g.fill(ix, cy, ix + 2, cy + 13, SkillTextFormatter.MANA);
+        g.text(font, SkillTextFormatter.formatCostLine(cost), ix + 5, cy + 2, 0xFFFFFFFF);
+        cy += 18;
+
+        // Summary
+        if (summaryClauses.size() <= 1) {
+            for (var line : SkillTextFormatter.wrapFormatted(font,
+                    summaryClauses.isEmpty() ? "" : summaryClauses.getFirst(), innerW, SkillTextFormatter.BASE_TEXT)) {
+                g.text(font, line, ix, cy, 0xFFFFFFFF);
+                cy += 10;
+            }
+        } else {
+            for (int i = 0; i < summaryClauses.size(); i++) {
+                if (i > 0) cy += 2;
+                g.text(font, Component.literal("▸").withStyle(Style.EMPTY.withColor(GOLD)), ix, cy, GOLD);
+                for (var line : SkillTextFormatter.wrapFormatted(font, summaryClauses.get(i),
+                        Math.max(20, innerW - 8), SkillTextFormatter.BASE_TEXT)) {
+                    g.text(font, line, ix + 8, cy, 0xFFFFFFFF);
+                    cy += 10;
+                }
+            }
+        }
+
+        // Metrics panel
+        if (!metrics.isEmpty()) {
+            cy += 5;
+            int mTop = cy;
+            g.fill(ix, mTop, ix + innerW, mTop + metricsH, 0xA40D2028);
+            g.fill(ix, mTop, ix + innerW, mTop + 1, 0x48588A82);
+            g.fill(ix, mTop + metricsH - 1, ix + innerW, mTop + metricsH, 0x48588A82);
+            int my = mTop + 4;
+            int mw = Math.max(20, innerW - 8);
+            for (int i = 0; i < metrics.size(); i++) {
+                if (i > 0) my += 2;
+                var m = metrics.get(i);
+                int accent = switch (m.kind()) {
+                    case PHYSICAL -> SkillTextFormatter.PHYSICAL;
+                    case MAGIC -> SkillTextFormatter.MAGIC;
+                    case TRUE -> SkillTextFormatter.TRUE_DMG;
+                    case HEAL -> SkillTextFormatter.HEAL;
+                    case SHIELD -> SkillTextFormatter.SHIELD;
+                    case TOTAL -> GOLD_BRIGHT;
+                    case STAT -> SkillTextFormatter.STAT_ACCENT;
+                };
+                int rowStart = my;
+                if (m.secondary().isEmpty() || font.width(m.plainText()) <= mw) {
+                    if (m.secondary().isEmpty()) {
+                        for (var line : SkillTextFormatter.wrapFormatted(font, m.primary(), mw, SkillTextFormatter.BASE_TEXT)) {
+                            g.text(font, line, ix + 6, my, 0xFFFFFFFF);
+                            my += 10;
+                        }
+                    } else {
+                        g.text(font, SkillTextFormatter.formatWithMutedTail(m.primary(), m.secondary(), SkillTextFormatter.BASE_TEXT),
+                                ix + 6, my, 0xFFFFFFFF);
+                        my += 10;
+                    }
+                } else {
+                    for (var line : SkillTextFormatter.wrapFormatted(font, m.primary(), mw, SkillTextFormatter.BASE_TEXT)) {
+                        g.text(font, line, ix + 6, my, 0xFFFFFFFF);
+                        my += 10;
+                    }
+                    String tail = m.secondary().replaceFirst("^\\s*·\\s*", "");
+                    for (String line : SkillTextFormatter.wrapPlain(font, tail, Math.max(16, mw - 4))) {
+                        g.text(font, Component.literal(line).withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED)),
+                                ix + 10, my, SkillTextFormatter.MUTED);
+                        my += 10;
+                    }
+                }
+                g.fill(ix + 2, rowStart + 1, ix + 4, Math.max(rowStart + 7, my - 2), accent);
+            }
+            if (hasDamage) {
+                my += 1;
+                g.text(font, Component.translatable("screen.myriad.hover.pre_mitigation_note")
+                                .withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED)),
+                        ix + 6, my, SkillTextFormatter.MUTED);
+            }
+            cy = mTop + metricsH;
+        }
+
+        // Limits box
+        if (!limitClauses.isEmpty()) {
+            cy += 5;
+            int lTop = cy;
+            g.fill(ix, lTop, ix + innerW, lTop + limitH, 0x522B1D0E);
+            g.fill(ix, lTop, ix + 2, lTop + limitH, SkillTextFormatter.CAUTION);
+            int ly = lTop + 3;
+            g.text(font, Component.translatable("screen.myriad.hover.limit_header")
+                            .withStyle(Style.EMPTY.withColor(SkillTextFormatter.CAUTION).withBold(true)),
+                    ix + 5, ly, SkillTextFormatter.CAUTION);
+            ly += 10;
+            for (int i = 0; i < limitClauses.size(); i++) {
+                if (i > 0) ly += 1;
+                g.text(font, Component.literal("·").withStyle(Style.EMPTY.withColor(SkillTextFormatter.CAUTION)),
+                        ix + 5, ly, SkillTextFormatter.CAUTION);
+                for (var line : SkillTextFormatter.wrapFormatted(font, limitClauses.get(i),
+                        Math.max(20, innerW - 14), SkillTextFormatter.CAUTION_TEXT)) {
+                    g.text(font, line, ix + 12, ly, 0xFFFFFFFF);
+                    ly += 10;
+                }
+            }
+            cy = lTop + limitH;
+        }
+
+        cy += 6;
+        g.text(font, Component.literal(guideTip).withStyle(Style.EMPTY.withColor(0xFFAEC8C4)), ix, cy, 0xFFAEC8C4);
     }
     private class PanelButton extends Button {
         PanelButton(SkillChoiceLayout.Box b,Component label,OnPress press){super(b.x(),b.y(),b.w(),b.h(),label,press,DEFAULT_NARRATION);}

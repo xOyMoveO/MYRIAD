@@ -188,7 +188,7 @@ public final class BalanceDamageSupportChecks {
     }
 
     private static void shieldSequence(GameTestHelper h, ServerPlayer caster, ServerPlayer attacker, Build build) {
-        double defense = build == DEFENSE ? 50 : 45;
+        double defense = build == DEFENSE ? 45 + FirstGroupGrowth.DEFENSE_GAIN : 45;
         double expectedEach = 4000 / (100 + defense);
         double expectedTrue = 57.5 - expectedEach * 2;
         double health = caster.getHealth();

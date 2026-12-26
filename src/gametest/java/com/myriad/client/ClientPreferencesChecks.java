@@ -1,6 +1,7 @@
 package com.myriad.client;
 
 import com.myriad.client.hud.HudGeometry;
+import com.myriad.client.hud.RealmLocationHud;
 import com.myriad.client.hud.HudHistory;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
@@ -27,7 +28,25 @@ final class ClientPreferencesChecks {
             }
         } catch (IOException e) { throw new IllegalStateException(e); }
     }
+    private static void checkRealmCard(GameTestHelper h) {
+        var info = RealmLocationHud.reserve(Element.INFO, new HudGeometry.Box(6, 6, 148, 25, 1), null, 6, 240);
+        var cards = new HudGeometry.Box(6, 37, 296, 242, 2);
+        var team = RealmLocationHud.reserve(Element.TEAM, cards, info, 6, 240);
+        h.assertTrue(info.y() == 48 && team.y() >= info.y() + info.h() + 6 && team.y() + team.h() <= 240,
+                "Stack information and oversized team panels below the location card");
+        h.assertTrue(RealmLocationHud.reserve(Element.TEAM, cards, null, 6, 240).y() == 48,
+                "A hidden information group leaves no empty row");
+        var custom = new HudGeometry.Box(300, 12, 148, 25, 1);
+        h.assertTrue(RealmLocationHud.reserve(Element.INFO, custom, null, 6, 240).equals(custom),
+                "A moved HUD outside the badge retains its position");
+        var announcement = new HudGeometry.Box(48, 12, 224, 58, 1);
+        var compact = RealmLocationHud.reserve(Element.ANNOUNCEMENTS, announcement, null, 4, 240);
+        h.assertTrue(compact.x() >= 122 && compact.x() + compact.w() == 272,
+                "A narrow notification avoids the badge without extending toward the minimap");
+    }
+
     private static void check(GameTestHelper h,Path dir) throws IOException {
+        checkRealmCard(h);
         var old=dir.resolve("myriad_fabric_hud_layout.json");
         String legacy="""
                 {"menuAnimations":false, "minimap":{"x":0.82,"y":0.22,"scale":1,"visible":false},

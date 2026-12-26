@@ -1,6 +1,6 @@
 package com.myriad.character.skills.fenjue.vfx;
 
-/** Native 443/444px replacement phases, centered without scaling on safe 512px canvases. */
+/** 64-square pixel art with the established 512px UV canvas. */
 public final class CrispFlameSlashFrames {
     public static final int CELL=512,WIDTH=2048,HEIGHT=1024;
     // Shared occupied bounds across all phases are Y=184..408. Never recenter individual animation frames.

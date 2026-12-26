@@ -99,12 +99,12 @@ public final class RivetPush {
 
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
                       float wallDamage, int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia) {
-        start(c, target, direction, distance, wallDamage, 0f, rootTicks, anchorRootTicks, hammer, inertia);
+        start(c, target, direction, distance, wallDamage, 0f, rootTicks, anchorRootTicks, hammer, inertia, new HashSet<>());
     }
 
     static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
                       float baseWallDamage, float chargeWallBonus,
-                      int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia) {
+                      int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia, Set<UUID> waveHits) {
         if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return;
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
         if (flat.lengthSqr() < .01) return;
@@ -170,7 +170,7 @@ public final class RivetPush {
                         && c.now() - start <= HAMMER_WALL_WINDOW_TICKS) {
                     wallHit(c, target, flat, baseWallDamage, chargeWallBonus,
                             rootTicks, anchorRootTicks, rootTicks, hammer, inertia,
-                            step.barricade(), step.guardrail());
+                            step.barricade(), step.guardrail(), waveHits);
                 }
                 finish.run(); return false;
             }
@@ -250,7 +250,7 @@ public final class RivetPush {
                         || Math.abs(flat.x) > .01 && Math.abs(probe.velocity().x) < .005
                         || Math.abs(flat.z) > .01 && Math.abs(probe.velocity().z) < .005))
                     wallHit(c, target, flat, wallDamage, 0f, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
-                            probe.barricade(), probe.guardrail());
+                            probe.barricade(), probe.guardrail(), new HashSet<>());
                 if (passenger == null && KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
             }
         };
@@ -260,7 +260,7 @@ public final class RivetPush {
                                 float baseWallDamage, float chargeWallBonus,
                                 int rootTicks, int anchorRootTicks, int barricadeRootTicks,
                                 boolean hammer, boolean inertia,
-                                RivetBarricades.Barricade barricade, boolean guardrail) {
+                                RivetBarricades.Barricade barricade, boolean guardrail, Set<UUID> waveHits) {
         Vec3 contact = wallPoint(target, flat);
         boolean ownBarricade = barricade != null && barricade.ownerId.equals(c.player.getUUID());
         TacticalAnchor.StrikeResult strike = TacticalAnchor.consumeStrikeResult(c.player, contact, barricade, guardrail);
@@ -305,7 +305,7 @@ public final class RivetPush {
         }
         float shockwaveDmg = 0f;
         if (shockwaveMultiplier > 0f) {
-            shockwaveDmg = ImpactHammer.triggerShockwave(c, contact, shockwaveMultiplier);
+            shockwaveDmg = ImpactHammer.triggerShockwave(c, contact, shockwaveMultiplier, waveHits);
         }
         LAST_LEDGER.put(target.getUUID(), new WallLedger(
                 finalBaseWall, shieldCrushDamage, shockwaveDmg, strike, material, duration));

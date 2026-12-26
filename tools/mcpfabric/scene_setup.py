@@ -10,7 +10,8 @@ SLOTS = {"n1": "q", "n2": "w", "ma": "e", "mb": "e", "ua": "r", "ub": "r"}
 
 def definition(skill):
     group = "first" if skill.startswith("g1_") else "second"
-    source = json.loads((SKILLS / f"{group}_group.json").read_text(encoding="utf-8"))
+    file = "jie.json" if skill.startswith("jie_") else f"{group}_group.json"
+    source = json.loads((SKILLS / file).read_text(encoding="utf-8"))
     return next(item for item in source["skills"] if item["id"] == skill)
 
 
@@ -20,7 +21,9 @@ class LockedUltimate(ValueError):
 
 def ready(state, skill):
     spec = definition(skill)
-    slot = SLOTS[skill.split("_")[-1]]
+    if spec["index"] < 2:
+        raise ValueError("A passive cannot be cast")
+    slot = "qweerr"[spec["index"] - 2]
     if state["character"] != spec["role"] or state["dimension"] != GROUND or not state["lobby"]["sparring"]:
         raise ValueError("Wrong character, training world or sparring state")
     if state["screen"] != "none" or state["heldInputs"] or state["placementType"]:
@@ -111,13 +114,13 @@ def learn(client, skills):
     row = min(64, max(34, (h - 88) // 4))
     view = w - 36 - max(52, min(64, w // 8))
     for skill in skills:
-        suffix = skill.split("_")[-1]
         index = definition(skill)["index"]
+        old_rank = client.state()["skills"].get(skill, 0)
         x = right - 8 - int(view * (.19 if index % 2 else .56))
-        y = top + row * {"n": 2, "m": 1, "u": 3}[suffix[0]] + row // 2
+        y = top + row * (0, 2, 1, 3)[index // 2] + row // 2
         click(client, x, y)
         click(client, right - 50, top + h - 74)
-        wait_state(client, lambda s: s["skills"].get(skill), f"learn {skill}")
+        wait_state(client, lambda s: s["skills"].get(skill, 0) > old_rank, f"learn {skill}")
     close(client)
 
 

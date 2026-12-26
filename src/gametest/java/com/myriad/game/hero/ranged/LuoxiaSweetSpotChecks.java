@@ -312,15 +312,15 @@ public final class LuoxiaSweetSpotChecks {
                     "Sweet-spot arrow (+20% velocity) arrives earlier over 16 blocks: sweet=" + sweetTravelTicks + " normal=" + normalTravelTicks);
             h.assertTrue(wCdAfterHit <= wCdBeforeHit - 40 && wCdAfterHit >= wCdBeforeHit - 52,
                     "Sweet-spot hit refunds W cooldown by 2.0s (40 ticks): before=" + wCdBeforeHit + " after=" + wCdAfterHit);
-            // P-A rank 1: 流霞箭直接叠 2 层（+30% AS）
-            h.assertTrue(Math.abs(asAfterSweet - 0.7 * 1.30) < 1e-4,
+            // P-A rank 1: 流霞箭直接叠 2 层（+10% AS）
+            h.assertTrue(Math.abs(asAfterSweet - 0.7 * 1.10) < 1e-4,
                     "P-A sweet-spot hit grants 2 Chase Dusk stacks immediately: " + asAfterSweet);
             h.assertTrue(highAsWindowTicks >= 6,
                     "High attack speed retains at least 6 real ticks sweet-spot floor: " + highAsWindowTicks);
         }
     }
 
-    /** Lane 1: P-B 凝霞满弓甜区设在满弓(20行动刻)窗口，满弓流霞箭额外附带 8% 已损生命物理斩杀。 */
+    /** Lane 1: P-B 凝霞满弓甜区设在满弓(20行动刻)窗口，满弓流霞箭额外附带 2% 已损生命物理斩杀。 */
     private final class SteadyDuskSweetSpotLane implements Lane {
         final ServerPlayer luoxia, target;
         float expectedSweet, steadySweetDamage, steadyLateDamage, hpBeforeLate;
@@ -340,7 +340,7 @@ public final class LuoxiaSweetSpotChecks {
                 float maxHp = target.getMaxHealth();
                 float startHp = maxHp * 0.5f;
                 target.setHealth(startHp);
-                expectedSweet = 100f * 1.21f * 1.18f + (maxHp - startHp) * 0.08f;
+                expectedSweet = 100f * 1.21f * 1.18f + (maxHp - startHp) * 0.02f;
                 LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 1);
             }
             if (age == 16) {
@@ -353,7 +353,7 @@ public final class LuoxiaSweetSpotChecks {
             }
             if (age == 30) {
                 steadySweetDamage = target.getMaxHealth() * 0.5f - target.getHealth();
-                // 错过甜区后释放普通满弓箭（无+18%与8%斩杀）
+                // 错过甜区后释放普通满弓箭（无+18%与2%斩杀）
                 target.setHealth(target.getMaxHealth() * 0.5f);
                 hpBeforeLate = target.getHealth();
                 LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 2);
@@ -370,7 +370,7 @@ public final class LuoxiaSweetSpotChecks {
         @Override
         public void verify() {
             h.assertTrue(Math.abs(steadySweetDamage - expectedSweet) < 0.5f,
-                    "P-B full sweet-spot arrow deals 121% * 1.18 + 8% missing HP (" + expectedSweet + "): " + steadySweetDamage);
+                    "P-B full sweet-spot arrow deals 121% * 1.18 + 2% missing HP (" + expectedSweet + "): " + steadySweetDamage);
             h.assertTrue(Math.abs(steadyLateDamage - 121f) < 0.5f,
                     "P-B missed sweet-spot full arrow deals 121% with no penalty: " + steadyLateDamage);
         }

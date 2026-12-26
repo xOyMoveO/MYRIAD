@@ -279,6 +279,7 @@ def specializations(rules, spec, gains):
                 uncapped = base + points * gains["attackSpeedPerPoint"]
                 cap = gains["attackSpeedMax"]
                 defense = points * gains["defensePerPoint"]
+                defense_hp = attr(role, "health") + points * gains.get("healthPerDefense", 0)
                 # Only the initial form's ordinary positive cooldowns, without resets/extra charges.
                 spells = {}
                 for spell in definition["skills"]:
@@ -291,10 +292,10 @@ def specializations(rules, spec, gains):
                 impact[role] = {
                     "flurryExtraAttacksPerSecond": min(cap, uncapped + bonus["flurry"]) - min(cap, uncapped),
                     "flurryCappedLoss": max(0, uncapped + bonus["flurry"] - cap) - max(0, uncapped - cap),
-                    "steelboneExtraRawPhysicalCapacity": attr(role, "health") * bonus["steelbone"] / 100,
-                    "spiritArmorExtraRawMagicCapacity": attr(role, "health") * bonus["spirit_armor"] / 100,
-                    "physicalCapacityAfterDefensePoints": attr(role, "health") * (1 + (attr(role, "physicalDefense") + defense) / 100),
-                    "magicCapacityAfterDefensePoints": attr(role, "health") * (1 + (attr(role, "magicResistance") + defense) / 100),
+                    "steelboneExtraRawPhysicalCapacity": defense_hp * bonus["steelbone"] / 100,
+                    "spiritArmorExtraRawMagicCapacity": defense_hp * bonus["spirit_armor"] / 100,
+                    "physicalCapacityAfterDefensePoints": defense_hp * (1 + (attr(role, "physicalDefense") + defense) / 100),
+                    "magicCapacityAfterDefensePoints": defense_hp * (1 + (attr(role, "magicResistance") + defense) / 100),
                     "rankOneCooldownTicks": spells}
             rows.append({"level": level, "points": points, "targets": "luoxia", "perRole": impact,
                          "strengthPhysical": points * gains["physicalAttackPerStrength"],

@@ -35,6 +35,7 @@ public final class LobbySystem {
 
     public static boolean teleportToLobby(ServerPlayer p) {
         var server = p.level().getServer();
+        boolean watching = MatchSpectators.watching(p);
         GuideBook.give(p);
         OverridePos override = com.myriad.integration.RealmSession.isManaged() ? null : readCustomOverride(server);
         if (override != null) {
@@ -44,6 +45,7 @@ public final class LobbySystem {
             boolean moved = p.teleportTo(server.overworld(), override.x(), override.y(), override.z(),
                     Set.of(), override.yaw(), 0F, true);
             p.setYRot(override.yaw());
+            if (moved && watching) MatchSpectators.restoreMode(p);
             p.setXRot(0F);
             return moved;
         }
@@ -52,13 +54,14 @@ public final class LobbySystem {
             Myriad.LOGGER.error("Built-in lobby dimension {} is unavailable", LobbyMap.KEY);
             return false;
         }
-        VanillaSession.recordPreLobbyLocation(p);
+        if (!watching) VanillaSession.recordPreLobbyLocation(p);
         p.setCamera(p);
         p.setDeltaMovement(Vec3.ZERO);
         p.resetFallDistance();
         boolean moved = p.teleportTo(lobby, LobbyMap.SPAWN_POS.x, LobbyMap.SPAWN_POS.y, LobbyMap.SPAWN_POS.z,
                 Set.of(), LobbyMap.SPAWN_YAW, LobbyMap.SPAWN_PITCH, true);
         p.setYRot(LobbyMap.SPAWN_YAW);
+        if (moved && watching) MatchSpectators.restoreMode(p);
         p.setXRot(LobbyMap.SPAWN_PITCH);
         return moved;
     }

@@ -102,8 +102,12 @@ public final class HealthBarSkin {
 
     /** 以横向 3-slice 绘制血条/资源条槽框，端帽锁定 2:1 不拉伸。 */
     public static void drawFrame(GuiGraphicsExtractor gui, Frame frame, int x, int y, int w, int h, boolean faded) {
-        if (w <= 0 || h <= 0) return;
-        int color = tint(faded);
+        drawFrameAlpha(gui, frame, x, y, w, h, faded ? 0x88 : 0xFF);
+    }
+
+    public static void drawFrameAlpha(GuiGraphicsExtractor gui, Frame frame, int x, int y, int w, int h, int alpha) {
+        if (w <= 0 || h <= 0 || alpha <= 0) return;
+        int color = tintAlpha(alpha);
         int capDst = Math.min(frame.capSrc / 2, w / 2);
         int capSrc = capDst * 2;
         if (capDst > 0) {
@@ -123,6 +127,10 @@ public final class HealthBarSkin {
     /** 横向 2:1 平铺 + 纵向 3-slice 绘制色相偏移像素填充条，任意宽度均不拉伸失真。 */
     public static void drawFill(GuiGraphicsExtractor gui, Fill fill, int x, int y, int w, int h, boolean faded) {
         drawFillTinted(gui, fill, x, y, w, h, tint(faded));
+    }
+
+    public static void drawFillAlpha(GuiGraphicsExtractor gui, Fill fill, int x, int y, int w, int h, int alpha) {
+        drawFillTinted(gui, fill, x, y, w, h, tintAlpha(alpha));
     }
 
     public static void drawFillTinted(GuiGraphicsExtractor gui, Fill fill, int x, int y, int w, int h, int argbColor) {
@@ -150,8 +158,12 @@ public final class HealthBarSkin {
 
     /** 横向 2:1 无缝平铺 45° 护盾斜纹，同时保留顶高光与底暗槽且不压扁斜角。 */
     public static void drawShield(GuiGraphicsExtractor gui, Shield shield, int x, int y, int w, int h, boolean faded) {
-        if (w <= 0 || h <= 0) return;
-        int color = tint(faded);
+        drawShieldAlpha(gui, shield, x, y, w, h, faded ? 0x88 : 0xFF);
+    }
+
+    public static void drawShieldAlpha(GuiGraphicsExtractor gui, Shield shield, int x, int y, int w, int h, int alpha) {
+        if (w <= 0 || h <= 0 || alpha <= 0) return;
+        int color = tintAlpha(alpha);
         for (int off = 0; off < w; off += 16) {
             int chunk = Math.min(16, w - off);
             int srcW = chunk * 2;
@@ -168,24 +180,41 @@ public final class HealthBarSkin {
         }
     }
 
-    /** 英雄头顶八角古铜/鎏金等级铭牌（推荐 18x13 GUI px）。 */
+    /** 英雄头顶八角古铜/鎏金等级铭牌（推荐 16x13 ~ 18x13 GUI px）。 */
     public static void drawLevelBadge(GuiGraphicsExtractor gui, int x, int y, int w, int h,
                                       boolean gold, boolean faded) {
-        blit(gui, x, y, w, h, gold ? 268 : 224, 8, 36, 26, tint(faded));
+        drawLevelBadgeAlpha(gui, x, y, w, h, gold, faded ? 0x88 : 0xFF);
+    }
+
+    public static void drawLevelBadgeAlpha(GuiGraphicsExtractor gui, int x, int y, int w, int h,
+                                           boolean gold, int alpha) {
+        blit(gui, x, y, w, h, gold ? 268 : 224, 8, 36, 26, tintAlpha(alpha));
     }
 
     /** 无敌/保护状态鎏金鸢盾徽章（推荐 10x10 ~ 11x11 GUI px）。 */
     public static void drawImmuneShield(GuiGraphicsExtractor gui, int x, int y, int size, boolean faded) {
-        blit(gui, x, y, size, size, 312, 8, 22, 22, tint(faded));
+        drawImmuneShieldAlpha(gui, x, y, size, faded ? 0x88 : 0xFF);
+    }
+
+    public static void drawImmuneShieldAlpha(GuiGraphicsExtractor gui, int x, int y, int size, int alpha) {
+        blit(gui, x, y, size, size, 312, 8, 22, 22, tintAlpha(alpha));
     }
 
     /** 首领血条左右星枢紫晶棱饰（推荐 15x17 GUI px）。 */
     public static void drawBossCapLeft(GuiGraphicsExtractor gui, int x, int y, int w, int h, boolean faded) {
-        blit(gui, x, y, w, h, 224, 44, 30, 34, tint(faded));
+        drawBossCapLeftAlpha(gui, x, y, w, h, faded ? 0x88 : 0xFF);
+    }
+
+    public static void drawBossCapLeftAlpha(GuiGraphicsExtractor gui, int x, int y, int w, int h, int alpha) {
+        blit(gui, x, y, w, h, 224, 44, 30, 34, tintAlpha(alpha));
     }
 
     public static void drawBossCapRight(GuiGraphicsExtractor gui, int x, int y, int w, int h, boolean faded) {
-        blit(gui, x, y, w, h, 262, 44, 30, 34, tint(faded));
+        drawBossCapRightAlpha(gui, x, y, w, h, faded ? 0x88 : 0xFF);
+    }
+
+    public static void drawBossCapRightAlpha(GuiGraphicsExtractor gui, int x, int y, int w, int h, int alpha) {
+        blit(gui, x, y, w, h, 262, 44, 30, 34, tintAlpha(alpha));
     }
 
     /** 顶部目标血条左右青铜白玉端饰（推荐 8x10 GUI px）。 */

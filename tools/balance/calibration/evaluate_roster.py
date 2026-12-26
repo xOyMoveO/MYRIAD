@@ -39,6 +39,8 @@ AXES = ("burstHp", "sustainedHpPerSecond", "controlActionSeconds", "effectiveSup
 MODELS = Path(__file__).resolve().parent
 PROFILES = ("zero", "budget")
 SCHEMA = 1
+# Exported roles without a validated event model remain visible in the coverage report.
+UNMODELED = {"jie": "界"}
 
 
 def digest_rules(rules):
@@ -53,7 +55,7 @@ def snapshot(path):
     if data["rulesSha256"] != digest_rules(data["rules"]):
         raise ValueError(f"{path.name}: rulesSha256 mismatch")
     ids = [role["id"] for role in data["rules"]["roles"]]
-    if len(ids) != len(ROSTER) or set(ids) != ROSTER.keys():
+    if len(ids) != len(set(ids)) or set(ids) - UNMODELED.keys() != ROSTER.keys():
         raise ValueError(f"{path.name}: missing or unregistered heroes {set(ids) ^ ROSTER.keys()}")
     seen = set()
     for spec in data["rules"]["roles"]:
@@ -68,6 +70,7 @@ def snapshot(path):
             seen.add(skill["id"])
     info = {key: data[key] for key in ("formatVersion", "rulesSha256", "sourceSha", "sourceDirty")}
     info.update(file=path.name, sha256=sha256(path.read_bytes()).hexdigest())
+    info["unmodeledRoles"] = [role for role in ids if role in UNMODELED]
     return data["rules"], info
 
 
@@ -229,6 +232,8 @@ def condition_probes(rules, defaults, configs):
     """Run the versioned exceptions separately. Never pool them with the unprepared APL."""
     scripts = []
     for hero, spec in named(rules["roles"]).items():
+        if hero in UNMODELED:
+            continue
         config = configs[hero]
         for scenario in config["scripted"]:
             combination = next(row for row in verify_combinations(spec)
@@ -265,6 +270,8 @@ def evaluate(snapshot_path, baseline_path=None, distance=None):
     configs = {hero: load(SCENARIOS / f"{hero}.json") for hero in ROSTER}
     for spec in rules["roles"]:
         key = spec["id"]
+        if key in UNMODELED:
+            continue
         config = configs[key]
         name, archetype, model = ROSTER[key]
         cases = list(replay_cases(rules, spec, config, defaults, stages, distance, True))
@@ -291,6 +298,8 @@ def evaluate(snapshot_path, baseline_path=None, distance=None):
                 "warnings": []}
         summarize(role)
         roles[key] = role
+    missing = [UNMODELED[key] for key in identity["unmodeledRoles"]]
+    notes = ["未纳入 L3 连招对照的角色为" + "、".join(missing) + "，缺少已验证的逐刻模型。"] if missing else []
     return {
         "formatVersion": SCHEMA, "snapshot": identity, "baseline": old, "scenarioSha256": scenario_digest(),
         "stages": stages["stages"], "basis": "L1 静态属性、冻结购点报价、L3 合成逐刻对照",
@@ -301,7 +310,7 @@ def evaluate(snapshot_path, baseline_path=None, distance=None):
                         "supportTemplates": defaults["supportTemplates"]},
         "metrics": {k: {"label": v[0], "unit": v[1]} for k, v in METRICS.items()}, "roles": roles,
         "conditionProbes": condition_probes(rules, defaults, configs),
-        "warnings": ["三级 · 仅作离线对照。全部读数受动作优先级、直线撤步与模型覆盖限制，尚需引擎和真人实战复核。",
+        "warnings": notes + ["三级 · 仅作离线对照。全部读数受动作优先级、直线撤步与模型覆盖限制，尚需引擎和真人实战复核。",
                      "近战追身单独重放。仅在未施法、未位移且未选点的空闲刻朝目标移动最多 0.1 格，至相距 2.4 格停止。远程不适用。",
                      "新增护盾累计每次实际增加量，计入支援的只有消耗量。受援人按场景选自己或首名队友。"],
     }

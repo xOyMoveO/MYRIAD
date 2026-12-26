@@ -7,15 +7,16 @@ import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.WarSpiritHandCues;
 import com.myriad.combat.DamageCalc;
+import com.myriad.player.ModShieldSystem;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
 /**
  * 主要 A E-A「赤霄反锋」：
- * - 横刀架势 0.8s（16 刻）：非真实减伤 35%、承伤蓄势翻倍，地面预警 7 格扇形与 2.2 格中轴甜区；
+ * - 横刀架势 0.8s（16 刻）：不能普攻或施放其他技能，非真实减伤 35%、承伤蓄势翻倍，地面预警 7 格扇形与 2.2 格中轴甜区；
  * - 架势结束必然泄空全部豪烈势：
- *   (1) 2.5s（50 刻）豪烈护盾：基础 70 + 22(r-1) + 0.35×额外物攻 + 每泄 1 势 +0.3% 最大生命；
+ *   (1) 2s（40 刻）内线性衰减的豪烈护盾：基础 70 + 22(r-1) + 0.35×额外物攻 + 每泄 1 势 +0.3% 最大生命；
  *   (2) 7 格 100° 扇形重刀反震波：基础 75 + 24(r-1) + 0.50×额外物攻 物理 + 每泄 1 势追加 1.2 + 0.2(r-1) + 0.008×额外物攻；
  *   (3) 宽 2.2 格中轴甜区内豪烈追加伤害全额转为真实伤害；若架势期间承伤或泄出 ≥50 势，中轴命中附加 0.75s（15 刻）眩晕。
  */
@@ -29,7 +30,7 @@ public final class CrimsonParrySkill extends AbilitySkill {
     public static final double DAMAGE_TAKEN_RATE = 0.65;
     public static final double BRACE_VALOR_MULTIPLIER = 2.0;
     public static final int BRACE_TICKS = 16;
-    public static final int SHIELD_TICKS = 50;
+    public static final int SHIELD_TICKS = 40;
     public static final float SHIELD_MAX_HP_PER_VALOR = 0.003f;
     public static final int STUN_TICKS = 15;
     public static final float VALOR_DAMAGE_BASE = 1.2f;
@@ -81,6 +82,7 @@ public final class CrimsonParrySkill extends AbilitySkill {
 
             float shieldAmount = SHIELD.value(c) + c.player.getMaxHealth() * SHIELD_MAX_HP_PER_VALOR * vented;
             c.shield(c.player, shieldAmount, SHIELD_TICKS);
+            ModShieldSystem.startLinearDecay(c.player, ChixiaoValor.maShieldSource(c.player));
 
             Vec3 origin = c.player.position();
             Vec3 facing = c.forward(1);

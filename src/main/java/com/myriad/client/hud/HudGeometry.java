@@ -10,16 +10,50 @@ public final class HudGeometry {
     public record BaseRect(float x,float y,float w,float h) {}
     public record Box(int x,int y,int w,int h,float scale) {}
 
+    public static final float REF_WIDTH = 760.0F;
+    public static final float REF_HEIGHT = 430.0F;
+    public static final float MIN_AUTO_SCALE = 0.50F;
+
+    /**
+     * Responsive scale for large Minecraft GUI scales (small logical width/height).
+     * At roomy viewports (>= 760x430, e.g. 1080p @ GUI scale 2 = 960x540 or 800x500), returns 1.0.
+     * At large GUI scales (e.g. 1080p @ scale 3/4/5 or 720p @ scale 3/4), scales default HUD
+     * smoothly down to keep the battlefield clear while preserving user HUD editor multipliers.
+     */
+    public static float viewportScale(int width, int height) {
+        if (width <= 0 || height <= 0) return 1.0F;
+        return Math.clamp(Math.min(width / REF_WIDTH, height / REF_HEIGHT), MIN_AUTO_SCALE, 1.0F);
+    }
+
+    public static float autoScale(Element e, int width, int height) {
+        return switch (e) {
+            case TAB, FLOATERS, WORLD_BARS -> 1.0F;
+            case FEEDBACK -> Math.max(0.75F, viewportScale(width, height));
+            default -> viewportScale(width, height);
+        };
+    }
+
     public static Box at(Element e,State s,int width,int height) {
         BaseRect b=base(e,width,height);
-        int pad=e==Element.MINIMAP?6:0;
-        float scale=Math.min(s.scale(),Math.min((width-2*pad)/b.w,(height-2*pad)/b.h));
+        boolean cornerPinned = e==Element.MINIMAP || e==Element.BELT;
+        int pad = cornerPinned ? CombatHudLayout.GAP : 0;
+        float wantedScale = s.scale() * autoScale(e, width, height);
+        float scale=Math.min(wantedScale,Math.min((width-2*pad)/b.w,(height-2*pad)/b.h));
         int w=Math.min(width,(int)Math.ceil(b.w*scale)), h=Math.min(height,(int)Math.ceil(b.h*scale));
-        if (e==Element.MINIMAP) return new Box(pad+Math.round((width-w-2*pad)*s.x()),
+        if (cornerPinned) return new Box(pad+Math.round((width-w-2*pad)*s.x()),
                 pad+Math.round((height-h-2*pad)*s.y()),w,h,scale);
         int x=Math.round(width*s.x()+(b.x-e.defaultX()*width)*scale);
-        int y=Math.round(height*s.y()+(b.y-e.defaultY()*height)*scale);
-        return new Box(Math.clamp(x,0,width-w),Math.clamp(y,0,height-h),w,h,scale);
+        int y=e==Element.BUFFS
+                ? Math.round(b.y+(s.y()-e.defaultY())*height)
+                : Math.round(height*s.y()+(b.y-e.defaultY()*height)*scale);
+        Box box = new Box(Math.clamp(x,0,width-w),Math.clamp(y,0,height-h),w,h,scale);
+        if (!RealmLocationHud.enabled() || box.x() >= RealmLocationHud.RIGHT) return box;
+        Box info = null;
+        if (e == Element.TEAM) {
+            State infoState = HudLayoutConfig.state(Element.INFO);
+            if (infoState.visible()) info = at(Element.INFO, infoState, width, height);
+        }
+        return RealmLocationHud.reserve(e, box, info, Math.max(4, Math.round(6 * viewportScale(width, height))), height);
     }
 
     public static int buffsY(int width,int height) {
@@ -27,7 +61,8 @@ public final class HudGeometry {
         if (mapState.visible() && (com.myriad.client.state.MinimapClientState.configured()
                 || net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen)) {
             var map=at(Element.MINIMAP,mapState,width,height);
-            if (map.x()+map.w()>=width-150 && map.y()<80 && map.y()+map.h()+66<=height)
+            int buffsSpace = (int)Math.ceil(66 * viewportScale(width, height));
+            if (map.x()+map.w()>=width-150 && map.y()<80 && map.y()+map.h()+buffsSpace<=height)
                 return map.y()+map.h()+6;
         }
         return 6;
@@ -51,28 +86,27 @@ public final class HudGeometry {
     }
 
     public static float teamY(int width, int height) {
-        float fit = Math.min(1.0F, width / 427.0F);
+        float fit = viewportScale(width, height);
         if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() != net.fabricmc.api.EnvType.CLIENT) {
             return 37 * fit;
         }
         var infoState = HudLayoutConfig.state(Element.INFO);
         if (infoState.visible()) {
             var info = at(Element.INFO, infoState, width, height);
-            if (info.x() < 160 && info.y() < 60 && info.y() + info.h() + 34 <= height) {
-                return info.y() + info.h() + 6 * fit;
+            if (info.x() < 160 && info.y() < 60 && info.y() + info.h() + Math.ceil(34 * fit) <= height) {
+                return info.y() + info.h() + Math.max(4, Math.round(6 * fit));
             }
         }
-        return 6 * fit;
+        return 6;
     }
 
     public static BaseRect base(Element element,int width,int height) {
-        float fit = Math.min(1.0F, width / 427.0F);
         float centerX = width * .5F;
         float centerY = height * .5F;
         return switch (element) {
-            case INFO -> new BaseRect(6 * fit, 6 * fit, 148 * fit, 25 * fit);
-            case TEAM -> new BaseRect(6 * fit, teamY(width, height),
-                    TEAM_WIDTH * fit, teamPanelHeight() * fit);
+            case INFO -> new BaseRect(6, 6, 148, 25);
+            case TEAM -> new BaseRect(6, teamY(width, height),
+                    TEAM_WIDTH, teamPanelHeight());
             case COMBAT, DPS -> throw new IllegalArgumentException(element.id());
             case BELT -> new BaseRect(CombatHudLayout.GAP,
                     height - com.myriad.client.state.TacticalBeltPolicy.BELT_HEIGHT - CombatHudLayout.GAP,

@@ -160,7 +160,11 @@ class EvidenceIndexTests(unittest.TestCase):
         self.assertIsNone(manifest["baseline"])
         self.assertFalse(manifest["settings"]["externalArena3v3"])
         self.assertIsNone(manifest["sections"]["economy"]["arena3v3"])
-        self.assertEqual(manifest["sections"]["roster"]["coverage"]["cases"], 3072)
+        roster = manifest["sections"]["roster"]
+        self.assertEqual(roster["coverage"]["cases"], 3072)
+        unmodeled = [r["id"] for r in json.loads(EXPORT.read_bytes())["rules"]["roles"] if r["id"] == "jie"]
+        self.assertEqual(roster["coverage"]["unmodeledRoles"], unmodeled)
+        self.assertEqual(roster["state"], "partial" if unmodeled else "available")
         self.assertEqual(set(manifest["sections"]["economy"]["coverage"]), {"3v3", "5v5"})
         self.assertEqual(manifest["sections"]["human"]["state"], "pending")
         paths = Links()

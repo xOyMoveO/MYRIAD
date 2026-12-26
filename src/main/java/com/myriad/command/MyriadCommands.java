@@ -29,6 +29,7 @@ public final class MyriadCommands {
                 .then(PlayerActionCommands.buildJiarenCommand())
                 .then(PlayerActionCommands.buildCharCommand())
                 .then(PlayerActionCommands.buildTrainCommand())
+                .then(PlayerActionCommands.buildTutorialCommand())
                 .then(PlayerActionCommands.buildExitCommand())
                 .then(PlayerActionCommands.buildSupplyCommand())
                 .then(PlayerActionCommands.buildGoldCommand())

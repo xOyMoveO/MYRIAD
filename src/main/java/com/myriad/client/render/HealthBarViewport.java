@@ -1,9 +1,96 @@
 package com.myriad.client.render;
 
+import com.myriad.client.hud.HudGeometry;
+import com.myriad.network.payload.EnemyHealthPayload.Kind;
+
 /** Visible screen in local coordinates after the HUD editor's scale and translation. */
 public record HealthBarViewport(float left, float top, float right, float bottom) {
+    /** Computed per-plate visual style adapting to GUI scale, distance, and lane wave crowding. */
+    public record PlateStyle(float scale, boolean compact, boolean hideName, int alpha) {}
+
     public static HealthBarViewport of(int width, int height, float sx, float sy, float tx, float ty) {
         return new HealthBarViewport(-tx / sx, -ty / sy, (width - tx) / sx, (height - ty) / sy);
+    }
+
+    /**
+     * Pure viewport/distance/crowd sizing policy for overhead plates.
+     * In dense minion waves, unfocused enemy hero plates scale down, switch to compact layout,
+     * drop redundant name text, and become gently translucent so they never block lane vision.
+     */
+    public static PlateStyle style(
+            Kind kind,
+            boolean ally,
+            boolean focus,
+            boolean lastHit,
+            boolean fullHp,
+            float distance,
+            int userScalePercent,
+            int screenWidth,
+            int screenHeight,
+            int visibleMinions,
+            int nearbyMinions,
+            int nearbyPlates,
+            boolean nearCrosshair,
+            boolean focusingOther) {
+        float vpScale = Math.clamp(HudGeometry.viewportScale(screenWidth, screenHeight) * 1.10F, 0.62F, 1.0F);
+        float dist = Math.max(0.1F, distance);
+        float distScale = switch (kind) {
+            case BOSS -> !focus && dist > kind.full ? Math.max(0.62F, kind.full / dist) : 1.0F;
+            case HERO, DUMMY -> focus
+                    ? (dist > 10.0F ? Math.max(0.74F, (float) Math.pow(10.0F / dist, 0.45)) : 1.0F)
+                    : (dist > 6.5F ? Math.max(0.54F, (float) Math.pow(6.5F / dist, 0.55)) : 1.0F);
+            case MONSTER -> focus
+                    ? (dist > 10.0F ? Math.max(0.70F, 10.0F / dist) : 1.0F)
+                    : (dist > 8.0F ? Math.max(0.56F, (float) Math.pow(8.0F / dist, 0.55)) : 1.0F);
+            case MINION -> focus
+                    ? (dist > 9.0F ? Math.max(0.68F, 9.0F / dist) : 1.0F)
+                    : (dist > 5.5F ? Math.max(0.52F, (float) Math.pow(5.5F / dist, 0.55)) : 1.0F);
+        };
+
+        boolean far = dist > kind.full && !focus;
+        boolean denseWave = visibleMinions >= 4;
+        boolean heavyWave = visibleMinions >= 7;
+        float crowdScale = 1.0F;
+        boolean compact = far;
+        boolean hideName = kind == Kind.MINION;
+        int alpha = 255;
+
+        if (!focus) {
+            if (kind == Kind.HERO) {
+                boolean crowded = nearbyMinions >= 2 || (denseWave && nearbyPlates >= 2) || heavyWave;
+                if (crowded) {
+                    boolean heavyCrowd = nearbyMinions >= 4 || (heavyWave && nearbyMinions >= 2);
+                    crowdScale = heavyCrowd ? 0.76F : 0.84F;
+                    if (nearCrosshair && focusingOther) crowdScale *= 0.90F;
+                    if (!ally) {
+                        compact = compact || dist > 7.5F || nearbyMinions >= 3 || (nearCrosshair && focusingOther);
+                        hideName = nearbyMinions >= 3 || (heavyWave && nearbyMinions >= 1)
+                                || (nearCrosshair && focusingOther);
+                        alpha = nearCrosshair && focusingOther ? 165 : heavyCrowd ? 184 : 206;
+                    } else {
+                        compact = compact || dist > 8.0F || nearbyMinions >= 3;
+                        hideName = nearbyMinions >= 3 || heavyWave;
+                        alpha = nearCrosshair && focusingOther ? 165 : 196;
+                    }
+                } else if (nearCrosshair && focusingOther) {
+                    crowdScale = 0.88F;
+                    alpha = 188;
+                }
+            } else if (kind == Kind.MINION) {
+                if (lastHit) {
+                    crowdScale = denseWave ? 0.92F : 1.0F;
+                } else if (ally && fullHp && denseWave) {
+                    crowdScale = 0.78F;
+                    alpha = heavyWave ? 132 : 156;
+                } else if (denseWave) {
+                    crowdScale = heavyWave ? 0.80F : 0.88F;
+                    alpha = nearCrosshair && focusingOther ? 176 : 220;
+                }
+            }
+        }
+
+        float scale = Math.max(0.42F, userScalePercent * 0.01F * vpScale * distScale * crowdScale);
+        return new PlateStyle(scale, compact, hideName, alpha);
     }
 
     /** Return the closest legal centre. Try less detail before allowing a large displacement. */

@@ -21,6 +21,7 @@ class ChixiaoReplayMixin:
         self.valor = 0.0
         self.will_ready = self.burst_until = self.guard_until = self.brace_until = 0
         self.brace_hit = False
+        self.parry_decay = 0
         self.blade_until = self.blade_hits = self.sunder_until = 0
         self.blade_last = self.intent_last = -100
         self.wave_valor = 0
@@ -75,6 +76,13 @@ class ChixiaoReplayMixin:
             self.leap_point = self.enemies[0].position
         super().release(skill, step)
 
+    def advance(self):
+        # Real ticks, independent of action speed. Absorption does not reset the slope.
+        if self.parry_decay:
+            remaining, end = self.caster.shields[PARRY]
+            self.caster.shields[PARRY] = max(0, remaining - self.parry_decay), end
+        super().advance()
+
     def incoming(self, target, kind, raw):
         if target is not self.caster or target.hp <= 0:
             return super().incoming(target, kind, raw)
@@ -126,7 +134,10 @@ class ChixiaoReplayMixin:
             vented = self.vent(skill)
             shield = amount(effect(self.skills[skill], "shield"), self.ranks[skill], self.stats)
             shield += self.stats["health"] * self.value(skill, "shield_max_hp_per_valor") * vented
-            self.shield(self.caster, shield, self.value(skill, "shield_duration"), skill)
+            duration = self.value(skill, "shield_duration")
+            self.shield(self.caster, shield, duration, skill)
+            if self.caster.hp > 0 and self.brace_rule("shield_linear_decay", 0):
+                self.parry_decay = self.caster.shields[skill][0] / duration
             for enemy in self.enemies:
                 if self.distance(enemy) <= self.value(skill, "range"):
                     self.formula_hit(enemy, skill, "damage", token=token)

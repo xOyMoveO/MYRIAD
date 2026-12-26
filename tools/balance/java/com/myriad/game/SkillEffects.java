@@ -78,7 +78,8 @@ final class SkillEffects {
             new RoleCoverageEntry("yike", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("rivet", RoleCoverage.DEDICATED),
             new RoleCoverageEntry("luoxia", RoleCoverage.DEDICATED),
-            new RoleCoverageEntry("cendu", RoleCoverage.DEDICATED)
+            new RoleCoverageEntry("cendu", RoleCoverage.DEDICATED),
+            new RoleCoverageEntry("jie", RoleCoverage.DEDICATED)
     );
 
     private static final Map<String, RoleCoverage> ROLE_COVERAGE;
@@ -128,6 +129,7 @@ final class SkillEffects {
         if (skill.role().equals("tianxing")) return TianxingSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("yike")) return YikeSkillEffects.damageCondition(skill);
         if (skill.role().equals("rivet")) return RivetSkillEffects.damageCondition(skill, id);
+        if (skill.role().equals("jie")) return skill.description();
         if (skill.role().equals("cendu")) return CenduSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("shuo")) return ShuoSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("chixiao")) return ChixiaoSkillEffects.damageCondition(skill, id);
@@ -189,6 +191,26 @@ final class SkillEffects {
             case "tianxing" -> TianxingSkillEffects.add(effects, skill);
             case "yike" -> YikeSkillEffects.add(effects, skill);
             case "rivet" -> RivetSkillEffects.add(effects, skill);
+            case "jie" -> {
+                var values = new java.util.TreeMap<String, Object>();
+                values.put("rank_cap", skill.maxRank());
+                values.put("mana_cost", skill.manaCost(1));
+                values.put("cooldown_ticks", skill.definition().cooldowns());
+                switch (skill.index()) {
+                    case 0 -> { values.put("kill_refund", .90); values.put("mana_refund", .10); values.put("threshold", .35); }
+                    case 1 -> { values.put("radius", 2.8); values.put("true_hp_per_second", .01); values.put("pulses", 3); }
+                    case 2 -> { values.put("range", 4.5); values.put("tip", 1.2); }
+                    case 3 -> { values.put("duration_ticks", new int[]{80,110,140,170,200}); values.put("exit_ticks", 8); }
+                    case 4 -> { values.put("execute", new double[]{.05,.055,.06,.065,.07,.075,.08}); values.put("distance", 3); }
+                    case 5 -> { values.put("duration_ticks", 100); values.put("wave_range", 11); values.put("wave_width", 2.8); }
+                    case 6 -> { values.put("isolation_ticks", new int[]{80,100,120}); values.put("radius",10); }
+                    case 7 -> { values.put("reach", 9); values.put("pull",4); values.put("strike_width",3); }
+                    default -> throw new IllegalArgumentException(skill.getId());
+                }
+                effects.add(RosterSnapshot.effect(skill,"rift","branch_mechanic",
+                        SnapshotJson.field(values,"rule_set",SnapshotJson.source(skill.getClass(),"release"),
+                                skill.description(),"技能命中与分支条件分别结算",REAL)));
+            }
             case "cendu" -> CenduSkillEffects.add(effects, skill);
             case "shuo" -> ShuoSkillEffects.add(effects, skill);
             case "chixiao" -> ChixiaoSkillEffects.add(effects, skill);

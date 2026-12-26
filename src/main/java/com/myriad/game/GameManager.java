@@ -2025,6 +2025,7 @@ public class GameManager {
         pendingResults = null;
         resetMatchObjectives();
         phase = Phase.WAITING;
+        server.getPlayerList().getPlayers().forEach(com.myriad.game.lobby.MatchSpectators::leave);
         loadSpiritVeinSpawns();
         winner = null;
         List<ServerPlayer> humanParticipants = participants.stream()

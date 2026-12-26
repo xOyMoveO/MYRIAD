@@ -52,11 +52,8 @@ public final class FlameCrossSlashVfx {
             {
                 double a=w.tail(),b=w.head();
                 float opacity=(float)w.opacity();
-                for(int layer=0;layer<(low?1:2);layer++){
-                    // Identical canvas/frame alignment avoids resized inner copies and blended-frame ghosting.
-                    int tint=layer==0?0xFFFFFF:0xFFE4AD;float alpha=opacity*(layer==0?1:.64f);
-                    imageArc(out,center,f,diagonal,r,a,b,cut,tint,alpha,CrispFlameSlashFrames.cell(cell),low?9:18);
-                }
+                // A single sharp front trails into cooler fragments instead of stacking the same crescent twice.
+                imageArc(out,center,f,diagonal,r,a,b,cut,0xFFFFFF,opacity,CrispFlameSlashFrames.cell(cell),low?9:18);
                 if(!low)embers(out,center,f,diagonal,r,w,cut,phase);
             }
         }
@@ -78,6 +75,20 @@ public final class FlameCrossSlashVfx {
             double dist = toCam.length();
             double grazing = dist < 1e-4 ? 0 : Math.abs(toCam.dot(normal)) / dist;
             double weight = 1 - Math.clamp(grazing / .52, 0, 1);
+            if (!low) {
+                // Peel sparks away from the leading edge in the actual cut plane, even when viewed head-on.
+                for (int i=0;i<9;i++) {
+                    double behind=.055+i*.068;
+                    double sweep=w.head()-behind;
+                    if(sweep<=w.tail())continue;
+                    double u=cut==0?sweep:1-sweep;
+                    double drift=behind*(.36+.22*(i%3));
+                    Vec3 rim=world(center,f,d,localPoint(u,sourceEdge(u)/512,p.radius()));
+                    Vec3 head=rim.add(normal.scale(drift*(i%2==0?1:-1))).subtract(f.scale(.3*behind));
+                    Vec3 tail=head.add(d.scale((cut==0?1:-1)*(.08+.04*(i%3))));
+                    FlameMajorVfx.spark(out,head,tail,normal.scale(.026),w.opacity()*(1-behind),i%3!=1);
+                }
+            }
             if (weight < .04) continue;
             double start = cut == 0 ? w.tail() : 1 - w.head();
             double end = cut == 0 ? w.head() : 1 - w.tail();
@@ -87,10 +98,14 @@ public final class FlameCrossSlashVfx {
             for (int i = 0; i <= segments && out.size() <= 190; i++) {
                 double t = start + (end - start) * i / segments;
                 Vec3 at = world(center, f, d, localPoint(t, sourceEdge(t) / 512, p.radius()));
-                Vec3 half = normal.scale(.032 + .28 * Math.sin(Math.PI * i / segments));
-                Vec3 a = at.subtract(half), b = at.add(half);
+                double along = i/(double)segments;
+                double taper = Math.sin(Math.PI*along);
+                double curl = .08*Math.sin(13*along-age*.9+cut);
+                // Keep the leading edge anchored. Let the cooling wake curl behind it.
+                Vec3 a = at.subtract(normal.scale(.026 + taper*(.49+curl)));
+                Vec3 b = at.add(normal.scale(.026 + taper*(.33-curl)));
                 if (i > 0) {
-                    float alpha = (float)(weight * w.opacity() * .87);
+                    float alpha = (float)(weight * w.opacity() * (.65+.33*(cut==0?along:1-along)));
                     float u0 = cell.u0() + (cell.u1() - cell.u0()) * (i - 1) / segments;
                     float u1 = cell.u0() + (cell.u1() - cell.u0()) * i / segments;
                     out.add(new Quad(prevA, a, b, prevB, 0xffe7a6, alpha, FENJUE_PIXEL_STREAM, false, u0, u1, cell.v0(), cell.v1()));
@@ -118,8 +133,10 @@ public final class FlameCrossSlashVfx {
             var p2=world(center,forward,diagonal,localPoint(a,1,radius));var p3=world(center,forward,diagonal,localPoint(a,0,radius));
             float v0=cell.v0()+(cell.v1()-cell.v0())*(float)(SOURCE_TOP+(SOURCE_BOTTOM-SOURCE_TOP)*a);
             float v1=cell.v0()+(cell.v1()-cell.v0())*(float)(SOURCE_TOP+(SOURCE_BOTTOM-SOURCE_TOP)*b);
-            out.add(new Quad(p0,p1,p2,p3,tint,alpha,FENJUE_CRISP_SLASH,false,cell.u0(),cell.u1(),v0,v1));
-            out.add(new Quad(p3,p2,p1,p0,tint,alpha,FENJUE_CRISP_SLASH,true,cell.u0(),cell.u1(),v0,v1));
+            double sweep=cut==0?(a+b)*.5:1-(a+b)*.5;
+            float intensity=alpha*(float)(.56+.44*smooth(1-(end-sweep)));
+            out.add(new Quad(p0,p1,p2,p3,tint,intensity,FENJUE_CRISP_SLASH,false,cell.u0(),cell.u1(),v0,v1));
+            out.add(new Quad(p3,p2,p1,p0,tint,intensity,FENJUE_CRISP_SLASH,true,cell.u0(),cell.u1(),v0,v1));
         }
     }
     private static Vec3 world(Vec3 center,Vec3 forward,Vec3 diagonal,Vec3 p){return center.add(diagonal.scale(p.x)).add(forward.scale(p.y));}
@@ -133,8 +150,8 @@ public final class FlameCrossSlashVfx {
             var u=forward.scale(r*.25*(1-i*.12));var v=diagonal.scale(r*.12*(1-i*.12));
             var a=at.subtract(u).subtract(v);var b=at.add(u).subtract(v);var c=at.add(u).add(v);var d=at.subtract(u).add(v);
             var cell=FlameFlipbook.once(Math.clamp(phase/10,0,1),i);
-            out.add(new Quad(a,b,c,d,0xFFD39A,alpha,FENJUE_PIXEL_EMBERS,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
-            out.add(new Quad(d,c,b,a,0xFFD39A,alpha,FENJUE_PIXEL_EMBERS,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
+            out.add(new Quad(a,b,c,d,0xFFB65D,alpha,FENJUE_PIXEL_EMBERS,false,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
+            out.add(new Quad(d,c,b,a,0xFFB65D,alpha,FENJUE_PIXEL_EMBERS,true,cell.u0(),cell.u1(),cell.v0(),cell.v1()));
         }
     }
 }

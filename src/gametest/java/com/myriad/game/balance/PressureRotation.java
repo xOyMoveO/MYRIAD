@@ -51,6 +51,7 @@ final class PressureRotation {
             case YINGXIAO -> "RWQE";
             case SHUO -> setup.ultimate() == 7 ? "RRRQEW" : "REQW";
             case RIVET -> "WREQ";
+            case JIE -> "QERW";
             case SULAN -> "WRQE";
             case FENJUE -> "QWER";
             case CHIXIAO -> "QERW";
@@ -186,14 +187,22 @@ final class PressureRotation {
         } else {
             // A dash may carry the actor through the target. Close that gap on foot after
             // the opener, at the actual purchased speed, without moving the opponent.
-            double reach = setup.role() == CharacterType.CENDU ? 6.8 : 3.0;
+            double reach = switch (setup.role()) {
+                case CENDU -> 6.8;
+                case JIE -> data.getBuff("jie_crescent") > 0 ? 4.5 : 3.5;
+                default -> 3.0;
+            };
             double distance = setup.strafe() ? sample.distanceTo(caster.position()) : caster.distanceTo(enemy);
             if (distance > reach - .6) {
                 caster.motion().submitMove(new AiMotionController.MoveInput(1, 0, false, false, false),
                         caster.level().getGameTime());
             }
             if (distance > reach) return;
-            if (caster.getAttackStrengthScale(.5f) >= 1) {
+            if (setup.role() == CharacterType.JIE) {
+                if (BasicAttackSystem.cooldownRemaining(caster) > 0) return;
+                BasicAttackSystem.tryAttack(caster, -1);
+                record(tick, "basic", BasicAttackSystem.cooldownRemaining(caster) > 0);
+            } else if (caster.getAttackStrengthScale(.5f) >= 1) {
                 record(tick, "basic", VanillaMeleeAttack.tryAuthoritativeMelee(caster));
             }
         }

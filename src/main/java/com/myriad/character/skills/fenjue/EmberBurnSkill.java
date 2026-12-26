@@ -92,7 +92,8 @@ public final class EmberBurnSkill extends AbilitySkill {
                 if (c.now() - m.last >= PULSE_TICKS) {
                     m.last = c.now();
                     FurnaceFeedback.sparks(c.player, h.target(), ParticleTypes.SMOKE, 2, .1);
-                    c.damage(h.target(), DAMAGE.value(c), DAMAGE.kind(), false);
+                    com.myriad.character.skills.jie.JieState.attached(c.player,h.target(),
+                            () -> c.damage(h.target(), DAMAGE.value(c), DAMAGE.kind(), false));
                 }
                 return true;
             });

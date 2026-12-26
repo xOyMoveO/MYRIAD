@@ -56,11 +56,11 @@ class PressureTests(unittest.TestCase):
 
     def test_full_design_covers_all_hero_build_and_option_pairs(self):
         meta = header("full")
-        meta.update(roles=list(rp.NAMES), specializations=[*rp.CHOICES, *rp.CHOICES.values()], count=2944)
+        meta.update(roles=list(rp.NAMES), specializations=[*rp.CHOICES, *rp.CHOICES.values()], count=3128)
         keys = rp.index_trials(meta)
-        self.assertEqual(sum(key[4] == 0 for key in keys), 384)
-        self.assertEqual(sum(key[4] == 4 for key in keys), 1280)
-        self.assertEqual(sum(key[4] == 8 for key in keys), 1280)
+        self.assertEqual(sum(key[4] == 0 for key in keys), 408)
+        self.assertEqual(sum(key[4] == 4 for key in keys), 1360)
+        self.assertEqual(sum(key[4] == 8 for key in keys), 1360)
         self.assertEqual(rp.branch_id(6), "ABB")
 
     def test_loss_control_and_absorbed_not_nominal_shield(self):

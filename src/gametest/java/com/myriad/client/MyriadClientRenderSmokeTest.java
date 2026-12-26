@@ -34,6 +34,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         // The dedicated Fenjue fixture owns its world and screenshots.
         if (Boolean.getBoolean("myriad.fenjueClientTest")) return;
+        if ("1".equals(System.getenv("MYRIAD_SKILL_READABILITY_CAPTURE"))) {
+            SkillReadabilityCapture.record(context);
+            return;
+        }
         List<String> renderedDimensions = new ArrayList<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(FRAMES_PER_DIMENSION);

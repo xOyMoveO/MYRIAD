@@ -105,7 +105,7 @@ for name, values in languages.items():
             errors.append(f"Placeholder mismatch: {name}:{key}")
 literal_keys = set()
 for path in (root / "src/main/java").rglob("*.java"):
-    literal_keys.update(re.findall(r'(?:translatable|I18n\.get)\("([^"\n]*\.myriad[^"\n]*)"\s*[,)]', path.read_text()))
+    literal_keys.update(re.findall(r'(?:translatable|I18n\.get)\("([^"\n]*\.myriad[^"\n]*)"\s*[,)]', path.read_text(encoding="utf-8")))
 for key in sorted(literal_keys - primary.keys()):
     errors.append("Missing literal primary language key: " + key)
 

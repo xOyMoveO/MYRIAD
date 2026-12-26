@@ -23,6 +23,7 @@ class RivetReplay(Replay):
     def apply(self, skill, row, token, elapsed, label):
         if skill == CHARGE:
             steps = self.value(skill, "motion_duration")
+            self.contact_radius = self.legacy_value(skill, "contact_radius", .45, "BreachCharge")
             delta = copysign(self.value(skill, "dash_range") / steps,
                              self.enemies[0].position - self.position)
             self.after_action(1, self.charge_step, delta, steps, token, label, None)
@@ -32,7 +33,7 @@ class RivetReplay(Replay):
     def charge_step(self, step, remaining, token, label, separation):
         enemy = self.enemies[0]
         self.position += step
-        if separation is None and enemy.hp > 0 and self.distance(enemy) <= .45 + self.initial["targetCollisionDistanceAllowance"]:
+        if separation is None and enemy.hp > 0 and self.distance(enemy) <= self.contact_radius + self.initial["targetCollisionDistanceAllowance"]:
             if self.formula_hit(enemy, CHARGE, "direct_hit", token=token, label=label):
                 separation = enemy.position - self.position
         if separation is not None and enemy.hp > 0:

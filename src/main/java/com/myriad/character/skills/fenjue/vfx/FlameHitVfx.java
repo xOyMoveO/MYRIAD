@@ -21,13 +21,13 @@ public final class FlameHitVfx {
         double t=age/p.life(),r=p.radius();boolean ember=p.angle()==FlameHitVisuals.EMBER;
         float fade=(float)Math.min(1,(p.life()-age)/2);
         int phase=ember?Math.max(4,frame(age,p.life())):frame(age,p.life());
-        sheet(out,p.from(),right,up,r,r,FENJUE_HIT,phase,ember?.58f:1f);
+        sheet(out,p.from(),right,up,r*(.64+.26*t),r*(.56+.20*t),FENJUE_HIT,phase,fade*(ember?.41f:.90f));
         int chips=low?3:6;
         for(int i=0;i<chips;i++){
-            double a=i*2.399+Math.floorMod(p.started(),200)*.11,travel=r*(.08+t*.95),bend=.16*Math.sin(i*3.7);
+            double a=i*2.399+Math.floorMod(p.started(),200)*.11,travel=r*(.04+(1-(1-t)*(1-t))*(.69+.16*(i%3))),bend=.16*Math.sin(i*3.7);
             Vec3 radial=right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
-            Vec3 at=p.from().add(radial.scale(travel)).add(f.scale(bend*t)).add(0,t*.12,0);
-            double size=r*(.12+.035*(i%3))*(1-t*.6);
+            Vec3 at=p.from().add(radial.scale(travel)).add(f.scale((bend+.16)*t)).add(0,r*t*(.65-.87*t),0);
+            double size=r*(.15+.04*(i%3))*(1-t*.6);
             Vec3 across=i%2==0?right:right.scale(.5).add(f.scale(.8660254)).normalize();
             sheet(out,at,across,up,size,size,FENJUE_PIXEL_EMBERS,Math.min(7,phase+i%2),fade*(ember?.34f:.72f));
             if(!low&&!ember&&i%2==0&&t>.10&&t<.78){

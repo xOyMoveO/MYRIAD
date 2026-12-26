@@ -9,7 +9,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** A small local edge streak bridges the hand cut into the endpoint's larger world-space blade image. */
 public final class FlameStepTrail {
-    private static final AttackTrailMesh.Style STYLE=new AttackTrailMesh.Style(FENJUE_PIXEL_STREAM,FENJUE_PIXEL_SLASH,0xFFFFFF,0xFFE4AD,.88f,.022);
+    private static final AttackTrailMesh.Style STYLE=new AttackTrailMesh.Style(FENJUE_PIXEL_STREAM,FENJUE_PIXEL_SLASH,0xFFEDCE,0xFFC374,.76f,.017);
     private FlameStepTrail(){}
     public static List<Quad> mesh(FlameStepMotion motion,double now,boolean left,float equip){
         if(!motion.slashing(now))return List.of();

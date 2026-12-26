@@ -33,7 +33,7 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Automated verification for #363:
  * - All-3v3 team-only highlight vs private preselect vs public lock visibility boundaries
- * - AI natural draft timing (1.5-3s), ally highlight avoidance, 16-hero archetype recognition,
+ * - AI natural draft timing (1.5-3s), ally highlight avoidance, 17-hero archetype recognition,
  *   5-of-6 pool zero-deadlock, solo pin substitution keeping difficulty & assist, offline 20s timeout
  * - Minimal AI identity & non-duplicated Tab/Results transparency + zero vanilla PlayerList AI
  * - Relative-to-locked-humans EarlyRemake (asymmetric rosters, 20s/60s/90s boundaries, first blood/tower)
@@ -175,6 +175,9 @@ public final class AiDraftAndLifecycleChecks {
         ServerPlayer h2 = suite.player(2);
         ServerPlayer h3 = suite.player(3);
         ServerPlayer bystander = suite.player(4);
+
+        suite.check(AiHeroPool.roleOfId("jie") == AiHeroPool.Role.ASSASSIN && !AiHeroPool.containsId("jie"),
+                "Jie is recognized as a human assassin without expanding the AI pool");
 
         // Start a 2v1 human + 3 AI match (h1, h2 on Guardian; h3 on Destruction) to test ALL 4 viewer perspectives.
         List<MatchSeat.Spec> specs = List.of(

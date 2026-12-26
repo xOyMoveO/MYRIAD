@@ -61,7 +61,7 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 
 /**
- * Coordinates Zero Realm (次元之界) multi-player session isolation, core ownership (`you_xi = 6`),
+ * Coordinates Zero Realm (次元之界) multi-player session isolation, core ownership (mode 6),
  * precondition validation, reconnect handoff, and safe return to the Zero Realm main hall.
  */
 public final class RealmSession {
@@ -119,7 +119,7 @@ public final class RealmSession {
 
     public static boolean isRealmHost(MinecraftServer server) {
         if (server == null) return false;
-        return managed || server.getFunctions().get(LAUNCH_HALL_FUNCTION).isPresent();
+        return managed || RealmGameCore.available() || server.getFunctions().get(LAUNCH_HALL_FUNCTION).isPresent();
     }
 
     public static boolean isInMyriadDimension(Entity entity) {
@@ -247,6 +247,7 @@ public final class RealmSession {
     }
 
     public static int readCoreGameId(MinecraftServer server, Entity core) {
+        if (server != null && RealmGameCore.available()) return RealmGameCore.mode(server);
         if (server == null || core == null) return -1;
         Objective obj = server.getScoreboard().getObjective(CORE_OBJECTIVE);
         if (obj == null) return -1;
@@ -255,6 +256,10 @@ public final class RealmSession {
     }
 
     public static void setCoreGameId(MinecraftServer server, Entity core, int gameId) {
+        if (server != null && RealmGameCore.available()) {
+            RealmGameCore.setMode(server, gameId);
+            return;
+        }
         if (server == null || core == null) return;
         Objective obj = server.getScoreboard().getObjective(CORE_OBJECTIVE);
         if (obj == null) return;
@@ -263,6 +268,10 @@ public final class RealmSession {
 
     public static void releaseCore(MinecraftServer server) {
         if (server == null) return;
+        if (RealmGameCore.available()) {
+            if (RealmGameCore.mode(server) == MYRIAD_GAME_ID) RealmGameCore.setMode(server, 0);
+            return;
+        }
         Entity core = findCoreEntity(server);
         if (core == null) {
             Myriad.LOGGER.warn("Cannot release Zero Realm core: missing {} at {}", CORE_TAG, CORE_POS);
@@ -285,7 +294,7 @@ public final class RealmSession {
     }
 
     private static void setCoreChunkForced(MinecraftServer server, boolean forced) {
-        if (server == null) return;
+        if (server == null || RealmGameCore.available()) return;
         ChunkPos chunk = ChunkPos.containing(BlockPos.containing(CORE_POS));
         if (forced) {
             if (!coreChunkForced) {
@@ -302,24 +311,28 @@ public final class RealmSession {
         MinecraftServer server = player.level().getServer();
         if (server == null) return;
 
-        // 1. Validate core, objective, return function, dimensions, and 3v3 map configuration.
-        Entity core = findCoreEntity(server);
-        if (core == null) {
-            reject(player, "minecraft:overworld (80.5, 68.5, 16.5) [tag=" + CORE_TAG + "]");
-            return;
-        }
-        Objective obj = server.getScoreboard().getObjective(CORE_OBJECTIVE);
-        if (obj == null) {
-            reject(player, "scoreboard objective '" + CORE_OBJECTIVE + "'");
-            return;
+        // Keep the legacy checks in connect for older maps and the 0_realm 1.0.37 mixin targets.
+        // A Java host needs neither an overworld entity nor a datapack.
+        Entity core = null;
+        if (!RealmGameCore.available()) {
+            core = findCoreEntity(server);
+            if (core == null) {
+                reject(player, "minecraft:overworld (80.5, 68.5, 16.5) [tag=" + CORE_TAG + "]");
+                return;
+            }
+            Objective obj = server.getScoreboard().getObjective(CORE_OBJECTIVE);
+            if (obj == null) {
+                reject(player, "scoreboard objective '" + CORE_OBJECTIVE + "'");
+                return;
+            }
+            if (server.getFunctions().get(LAUNCH_HALL_FUNCTION).isEmpty()) {
+                reject(player, "function " + LAUNCH_HALL_FUNCTION);
+                return;
+            }
         }
         int coreGameId = readCoreGameId(server, core);
         if (coreGameId != 0 && coreGameId != MYRIAD_GAME_ID) {
             player.sendSystemMessage(Component.translatable("message.myriad.realm_core_occupied", coreGameId));
-            return;
-        }
-        if (server.getFunctions().get(LAUNCH_HALL_FUNCTION).isEmpty()) {
-            reject(player, "function " + LAUNCH_HALL_FUNCTION);
             return;
         }
         ServerLevel lobbyLevel = server.getLevel(LobbyMap.KEY);
@@ -350,7 +363,6 @@ public final class RealmSession {
         String prevSessionId = sessionId;
         boolean prevModEnabled = ModState.isEnabled();
         String prevModSession = ModState.session();
-        int prevCoreScore = coreGameId;
 
         if (openingSession) {
             GameManager manager = GameManager.get();
@@ -398,22 +410,25 @@ public final class RealmSession {
                 managed = prevManaged;
                 sessionId = prevSessionId;
                 ModState.resume(prevModEnabled, prevModSession);
-                if (prevCoreScore == 0) {
+                if (coreGameId == 0) {
                     releaseCore(server);
                     setCoreChunkForced(server, false);
                 } else {
-                    setCoreGameId(server, core, prevCoreScore);
+                    setCoreGameId(server, core, coreGameId);
                 }
             }
             reject(player, LobbyMap.ID.toString());
             return;
         }
 
+        // Each host-selected player has already been initialized for this reset generation.
+        FullGameReset.markSynced(player);
         GuideBook.give(player);
         MatchTeams.sync(server);
         QueueLobby.sync(player);
         BattleSnapshots.syncPlayerHud(player, true);
         PlayerNames.refresh(player);
+        com.myriad.game.TutorialHostStore.offerIfNew(player);
         save(server);
         MatchProgress.save(server);
     }
@@ -475,11 +490,7 @@ public final class RealmSession {
             closeSessionAndReleaseCore(server);
         }
 
-        VanillaSession.restoreWithoutTeleport(player);
-        teleportToZeroRealmHall(player);
-        BattleSnapshots.syncPlayerHud(player, true);
-        QueueLobby.clearClient(player);
-        PlayerNames.refresh(player);
+        restoreHallPlayer(player);
         save(server);
         MatchProgress.save(server);
         return true;
@@ -511,7 +522,7 @@ public final class RealmSession {
         GameManager manager = GameManager.get();
         if (manager != null && (manager.getPhase() == GameManager.Phase.PICKING
                 || manager.getPhase() == GameManager.Phase.PLAYING)) {
-            // Keep match ownership and core score (you_xi=6) for reconnect during draft/match.
+            // Keep mode 6 for reconnect during draft/match.
             return;
         }
         // WAITING / ENDED: if no other member remains online, release the core and defer offline snapshots.
@@ -577,13 +588,7 @@ public final class RealmSession {
         ModEntityTracker.clearMyriadDimensions(server);
         releaseCore(server);
         setCoreChunkForced(server, false);
-        for (ServerPlayer member : activeOnline) {
-            VanillaSession.restoreWithoutTeleport(member);
-            teleportToZeroRealmHall(member);
-            BattleSnapshots.syncPlayerHud(member, true);
-            QueueLobby.clearClient(member);
-            PlayerNames.refresh(member);
-        }
+        for (ServerPlayer member : activeOnline) restoreHallPlayer(member);
         save(server);
         MatchProgress.save(server);
     }
@@ -627,13 +632,17 @@ public final class RealmSession {
         TacticalSupplySystem.clearPlayer(player);
         VisionSystem.clearPlayer(player);
         MatchTeams.removePlayer(server, player);
+        restoreHallPlayer(player);
+        save(server);
+    }
+
+    private static void restoreHallPlayer(ServerPlayer player) {
         VanillaSession.restoreWithoutTeleport(player);
         teleportToZeroRealmHall(player);
         FullGameReset.markSynced(player);
         BattleSnapshots.syncPlayerHud(player, true);
         QueueLobby.clearClient(player);
         PlayerNames.refresh(player);
-        save(server);
     }
 
     public static void teleportToZeroRealmHall(ServerPlayer player) {

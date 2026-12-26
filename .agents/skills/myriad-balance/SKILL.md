@@ -10,7 +10,7 @@ description: 在万象 MYRIAD 中评估角色数值、技能分支、购点专�
 ## 当前入口
 
 - **读快照或定位实改。** 按[快照契约](../../../docs/balance/snapshot.md)核对生效定义、技能介绍卡与导出。用 `python .agents/skills/myriad-balance/scripts/diff_snapshots.py <基线> <候选>` 比较两个 JSON 文件或包含快照的目录。对照表用于初筛。只有两版都导出且口径可比的字段才可直接量化。新增、移除或缺输入转为有值的字段，需回查前后服务端实现，确认是新登记的旧规则还是实际机制变动。
-- **评估当前阵容。** 先保存基线，运行 `./gradlew exportBalanceSnapshot` 后用下方命令生成离线报告。已有对应快照时可直接分析。可选 `--baseline` 接收基线快照文件。当前全量用 16 人、128 套分支，[全阵容与对局模式](../../../docs/balance/roster-modes.md)中的 #114 为历史 15 人样本。
+- **评估当前阵容。** 先保存基线，运行 `./gradlew exportBalanceSnapshot` 后用下方命令生成离线报告。已有对应快照时可直接分析。可选 `--baseline` 接收基线快照文件。当前快照含 17 人。离线连招覆盖其中 16 人、128 套分支，界的未建模项单列。[全阵容与对局模式](../../../docs/balance/roster-modes.md)中的 #114 为历史 15 人样本。
 - **复核技能、专精、经济或 AI 表现。** 用[场景选择与复算入口](references/scenarios.md)选择需要的实验。先隔离构筑、难度、阵营和地图效应。自动局和固定目标的引擎试验各自保留，不能代替正式地图真人判断。
 - **交付评估。** 见[证据记录与报告格式](references/evidence.md)的分层读数和评审卡。预算口径见 [ADR 0011](../../../docs/adr/0011-balance-budget-and-evidence.md) 和[术语表](../../../GLOSSARY.md)。
 

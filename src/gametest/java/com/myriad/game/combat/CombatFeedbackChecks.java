@@ -323,6 +323,30 @@ public final class CombatFeedbackChecks {
                 && moved.center(160,100,100,1.5f,true) == null,
                 "HUD transforms constrain both sides, including oversized labels");
 
+        var duelEnemy = HealthBarViewport.style(EnemyHealthPayload.Kind.HERO, false, false, false, false,
+                6.0F, 100, 960, 540, 0, 0, 0, false, false);
+        var waveEnemy = HealthBarViewport.style(EnemyHealthPayload.Kind.HERO, false, false, false, false,
+                9.0F, 100, 960, 540, 8, 4, 5, true, true);
+        var focusedWaveEnemy = HealthBarViewport.style(EnemyHealthPayload.Kind.HERO, false, true, false, false,
+                9.0F, 100, 960, 540, 8, 4, 5, true, false);
+        var largeGuiEnemy = HealthBarViewport.style(EnemyHealthPayload.Kind.HERO, false, false, false, false,
+                6.0F, 100, 480, 270, 0, 0, 0, false, false);
+        var lastHitMinion = HealthBarViewport.style(EnemyHealthPayload.Kind.MINION, false, false, true, false,
+                8.0F, 100, 960, 540, 8, 4, 5, false, false);
+        var fullAllyMinion = HealthBarViewport.style(EnemyHealthPayload.Kind.MINION, true, false, false, true,
+                8.0F, 100, 960, 540, 8, 4, 5, false, false);
+        helper.assertTrue(duelEnemy.scale() == 1.0F && !duelEnemy.compact() && !duelEnemy.hideName() && duelEnemy.alpha() == 255,
+                "Close 1v1 enemy hero plate keeps full size, details, and opacity");
+        helper.assertTrue(waveEnemy.scale() < 0.65F && waveEnemy.compact() && waveEnemy.hideName() && waveEnemy.alpha() < 180,
+                "Unfocused enemy hero plate in a dense minion wave shrinks, compacts, hides name, and turns translucent");
+        helper.assertTrue(focusedWaveEnemy.scale() == 1.0F && !focusedWaveEnemy.compact()
+                        && !focusedWaveEnemy.hideName() && focusedWaveEnemy.alpha() == 255,
+                "Focusing an enemy hero in a wave restores full detail and opacity immediately");
+        helper.assertTrue(largeGuiEnemy.scale() < duelEnemy.scale(),
+                "Large GUI scale viewport shrinks overhead hero plates automatically");
+        helper.assertTrue(lastHitMinion.alpha() == 255 && fullAllyMinion.alpha() < 160,
+                "Last-hit enemy minions stay fully opaque while full-HP ally minions fade in heavy waves");
+
         var trail = new DamageTrail();
         trail.hit(1000,0);
         helper.assertTrue(trail.value(900,150) == 1000 && trail.value(900,300) == 950

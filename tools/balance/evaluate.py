@@ -238,15 +238,17 @@ def evaluate(args):
     prior_digest = (roster["baseline"] or {}).get("rulesSha256")
     n = sum(len(role["cases"]) for role in roles.values())
     branches = sum(len({case["branch"] for case in r["cases"]}) for r in roles.values())
-    count = {"roles": len(roles), "branches": branches, "cases": n,
+    unmodeled = roster["snapshot"].get("unmodeledRoles", [])
+    count = {"roles": len(roles), "unmodeledRoles": unmodeled, "branches": branches, "cases": n,
              "rolesWithGaps": sum(bool(r["gaps"]) for r in roles.values()),
              "conditionCases": len(roster["conditionProbes"]["scripts"]),
              "multiTargetGroups": len(roster["conditionProbes"]["multiTarget"])}
     sections = {
         "roster": {
-            "state": "available", "coverage": count,
+            "state": "partial" if unmodeled else "available", "coverage": count,
             "summary": f"{len(roles)} 名角色，{branches} 套终局分支，{n} 条离线轨迹。"
-                       f"其中 {count['rolesWithGaps']} 名角色仍有未覆盖的效果或条件。",
+                       f"其中 {count['rolesWithGaps']} 名角色仍有未覆盖的效果或条件。"
+                       + (roster["warnings"][0] if unmodeled else ""),
             "notes": [f'另列 {count["conditionCases"]} 条特定条件轨迹和 {count["multiTargetGroups"]} 组多目标对照。'
                       "预算用于比较相同资源下的选择，实战购买时点另核。"
                       "连招表使用固定优先级，受目标生命、站位与模型覆盖限制。"],

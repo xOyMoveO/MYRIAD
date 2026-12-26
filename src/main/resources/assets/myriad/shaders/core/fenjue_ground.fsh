@@ -55,80 +55,57 @@ vec3 moltenRamp(float t) {
     return mix(c3, c4, (t - 0.82) / 0.18);
 }
 
-vec4 sampleBilinear(sampler2D tex, vec2 uv) {
-    vec2 size = vec2(textureSize(tex, 0));
-    vec2 pos = uv * size - 0.5;
-    vec2 f = fract(pos);
-    vec2 base = (floor(pos) + 0.5) / size;
-    vec2 d = 1.0 / size;
-    vec4 c00 = texture(tex, base);
-    vec4 c10 = texture(tex, base + vec2(d.x, 0.0));
-    vec4 c01 = texture(tex, base + vec2(0.0, d.y));
-    vec4 c11 = texture(tex, base + d);
-    vec4 p00 = vec4(c00.rgb * c00.a, c00.a);
-    vec4 p10 = vec4(c10.rgb * c10.a, c10.a);
-    vec4 p01 = vec4(c01.rgb * c01.a, c01.a);
-    vec4 p11 = vec4(c11.rgb * c11.a, c11.a);
-    vec4 pm = mix(mix(p00, p10, f.x), mix(p01, p11, f.x), f.y);
-    return vec4(pm.a > 0.001 ? pm.rgb / pm.a : vec3(0.0), pm.a);
-}
+layout(location = 6) in vec3 groundCell;
 
 void main() {
-    vec4 tex = sampleBilinear(Sampler0, texCoord0);
-    float rawAlpha = tex.a * vertexColor.a * ColorModulator.a;
-    if (rawAlpha < 0.008) {
-        discard;
-    }
-
+    // The fracture network stays fixed to the blocks. Only heat moves through it.
+    vec2 xz = (floor(worldPosMod.xz * 16.0) + 0.5) / 16.0;
     float sec = GameTime * 1200.0;
-    float detailFade = 1.0 - smoothstep(22.0, 52.0, viewDistance);
-
-    // Continuous world-XZ domain-warped magma flow & crust fissure veins.
-    vec2 xz = worldPosMod.xz * 2.0;
-    float flowA = noise2(xz + vec2(sec * 0.55, -sec * 0.42));
-    float flowB = noise2(xz * 2.0 + vec2(-sec * 0.85, sec * 0.65) + vec2(flowA * 1.7));
-    float veins = ridged2(xz * 2.0 + vec2(flowA * 1.5, flowB * 1.5) + vec2(sec * 0.35, -sec * 0.28));
-    float shimmer = 0.5 + 0.5 * sin(sec * 4.5 + flowA * 6.2831);
-
-    // Detect untextured fissure/corridor quads (FENJUE_GROUND samples pure white center of vanilla glow).
-    float chroma = max(tex.r, max(tex.g, tex.b)) - min(tex.r, min(tex.g, tex.b));
-    bool isFissure = (chroma < 0.05 && tex.r > 0.92 && tex.a > 0.85);
-
-    vec3 tint = vertexColor.rgb * ColorModulator.rgb;
+    float grain = noise2(floor(xz * 16.0));
+    float rock = noise2(xz * 2.0);
+    float seam = ridged2(xz + vec2(rock, -rock) * 0.36);
+    float pulse = 0.5 + 0.5 * sin(4.0 * sec + rock * 8.0 + seam * 2.0);
+    float aa = clamp(fwidth(seam), 0.025, 0.19);
+    float cracks = smoothstep(0.66-aa, 0.74+aa, seam + 0.09*(grain-0.5));
+    float alpha = vertexColor.a * ColorModulator.a;
     vec3 rgb;
-    float outAlpha = rawAlpha;
-
-    if (isFissure) {
-        // Transform flat magma cracks / corridor rails into living volcanic fissures with glowing veins.
-        float tintLuma = dot(tint, vec3(0.32, 0.54, 0.14));
-        float crustHeat = clamp(tintLuma * 0.78 + veins * 0.42 * detailFade + (flowB - 0.5) * 0.22 * detailFade, 0.0, 1.0);
-        vec3 molten = moltenRamp(crustHeat);
-        // Preserve authored route/rail color identity (gold warn vs crimson magma vs ash cool) while adding molten veins.
-        rgb = mix(tint, molten, 0.58 * detailFade);
-        float crackCore = smoothstep(0.62, 0.94, veins) * (0.20 + 0.12 * shimmer) * detailFade * smoothstep(0.28, 0.70, tintLuma);
-        rgb = clamp(rgb + vec3(1.0, 0.92, 0.68) * crackCore, 0.0, 1.0);
+    if (groundCell.z < 0.5) {
+        // Route and aim lines retain their gameplay colours, with broken coal edges.
+        rgb = vertexColor.rgb * (0.75 + 0.24 * grain) + vec3(0.22,0.12,0.03)*cracks;
+        alpha *= 0.56 + 0.44 * smoothstep(0.17,0.72,rock+0.18*grain);
     } else {
-        // Textured HD ground ring & swirling fire-sea field: preserve painterly brushwork + add live magma shimmer.
-        float texHeat = dot(tex.rgb, vec3(0.32, 0.54, 0.14));
-        float bodyMask = smoothstep(0.08, 0.52, tex.a) * detailFade;
-        float liveHeat = clamp(texHeat + (veins * 0.22 + (flowB - 0.5) * 0.13) * bodyMask * smoothstep(0.20, 0.86, texHeat), 0.0, 1.0);
-        vec3 tintedTex = tex.rgb * tint;
-        vec3 furnace = moltenRamp(liveHeat) * tint;
-        // Keep 80% of Nano Banana's calligraphic fire currents intact while adding living flowing magma veins.
-        rgb = mix(tintedTex, furnace, 0.20 * bodyMask);
-
-        // Restrained shimmering incandescent highlight along the hottest painted swirls.
-        float corePop = smoothstep(0.66, 0.96, liveHeat) * (0.12 + 0.14 * veins * detailFade);
-        rgb = clamp(rgb + vec3(1.0, 0.92, 0.70) * corePop, 0.0, 1.0);
-
-        float fringe = (1.0 - smoothstep(0.14, 0.52, tex.a)) * detailFade;
-        outAlpha = clamp(rawAlpha + ((flowB - 0.5) * 0.11 + (veins - 0.5) * 0.07) * fringe, 0.0, 1.0);
-        if (outAlpha < 0.008) {
-            discard;
+        float r = length(groundCell.xy)*1.14;
+        float feather = clamp(fwidth(r),0.012,0.09);
+        float uneven = (rock-0.5)*0.052 + (grain-0.5)*0.013;
+        float rim = 1.0-smoothstep(0.006,0.025+feather,abs(r-0.976+uneven));
+        float inside = 1.0-smoothstep(0.92,1.0+feather,r);
+        bool ring = groundCell.z > 1.5 && groundCell.z < 2.5;
+        float bed = inside * (ring ? smoothstep(0.69,0.95,r) : 1.0);
+        if (bed + rim < 0.002) discard;
+        vec4 tex = texelFetch(Sampler0,ivec2(texCoord0*vec2(textureSize(Sampler0,0))),0);
+        float heat = tex.a*(0.26+0.43*tex.g) + 0.18*pulse;
+        // Moving gold glints are confined to the existing fissures and preserve the telegraph outline.
+        float wave = 0.5 + 0.5*cos(22.0*r - sec*6.0 + rock*3.0);
+        float glint = step(0.86,wave)*step(0.45,grain)*cracks;
+        float lava = cracks*(0.76 + 0.24*heat);
+        float edge = rim*(0.42+0.36*grain+0.22*pulse);
+        float hot = max(lava,edge);
+        vec3 crust = vec3(0.19,0.066,0.039) * vertexColor.rgb;
+        vec3 coal = moltenRamp(floor((0.24+0.58*hot+0.10*heat)*8.0)/8.0);
+        rgb = mix(crust,coal,smoothstep(0.12,0.51,hot+heat*0.32));
+        rgb *= mix(vertexColor.rgb,vec3(1.0),0.80*hot);
+        if (groundCell.z > 2.5) {
+            // Diffuse footprint under each flame, broken by individual stone texels.
+            float d = max(0.0,r+0.18*(rock-0.5)+0.08*(grain-0.5));
+            float root = 1.0-smoothstep(0.02,0.64,d);
+            rgb = mix(vec3(0.24,0.075,0.025),vec3(1.0,0.35+0.31*root,0.065),root+0.19*cracks);
+            alpha *= (1.0-smoothstep(0.18,1.02,d))*(0.36+0.53*root+0.10*pulse);
+        } else {
+            rgb = mix(rgb,vec3(1.0,0.87,0.40),0.83*glint);
+            alpha *= max(edge,bed*clamp(0.18+0.40*heat+lava,0.0,1.0));
         }
     }
-
-    vec4 color = vec4(rgb, outAlpha);
-    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance,
+    if (alpha < 0.008) discard;
+    fragColor = apply_fog(vec4(rgb*ColorModulator.rgb,alpha), sphericalVertexDistance, cylindricalVertexDistance,
         FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

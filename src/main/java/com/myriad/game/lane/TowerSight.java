@@ -5,7 +5,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** Use the beam socket and actual block collision shapes for every defensive tower shot. */
+/** Use the muzzle and actual block collision shapes for every defensive tower shot. */
 public final class TowerSight {
     private TowerSight() {}
 
@@ -32,7 +32,11 @@ public final class TowerSight {
     }
 
     private static boolean clear(LivingEntity tower, Vec3 from, Vec3 to) {
+        return clip(tower, from, to).getType() == HitResult.Type.MISS;
+    }
+
+    static HitResult clip(LivingEntity tower, Vec3 from, Vec3 to) {
         return tower.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, tower)).getType() == HitResult.Type.MISS;
+                ClipContext.Fluid.NONE, tower));
     }
 }

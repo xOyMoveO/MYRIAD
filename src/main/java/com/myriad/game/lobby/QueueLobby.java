@@ -424,11 +424,18 @@ public final class QueueLobby {
                     queue.deadline = now + PROPOSAL_TICKS;
                 }
             }
-            case "join", "requeue", "leave", "train", "return" -> {
+            case "join", "requeue", "leave", "train", "return", "spectate", "stop_spectating" -> {
                 if (before.participant() || request.token() != before.queueToken()) break;
                 switch (request.action()) {
                     case "join", "requeue" -> join(player, now);
                     case "leave" -> leave(player.getUUID());
+                    case "spectate" -> {
+                        if (MatchSpectators.enter(player)) actionTokens.remove(player.getUUID());
+                    }
+                    case "stop_spectating" -> {
+                        MatchSpectators.leave(player);
+                        actionTokens.remove(player.getUUID());
+                    }
                     case "train" -> {
                         if (!before.training() && TrainingGround.enter(player)) actionTokens.remove(player.getUUID());
                     }
@@ -482,6 +489,7 @@ public final class QueueLobby {
         String reason;
         if (!enabled) reason = "disabled";
         else if (participant) reason = "participant";
+        else if (MatchSpectators.watching(player)) reason = "watching";
         else if (mode != active) reason = "inactive";
         else if (!ready || queue.failedStartToken == queue.proposalToken) reason = "unready";
         else if (occupied) reason = "occupied";

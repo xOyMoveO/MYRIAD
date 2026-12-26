@@ -45,6 +45,7 @@ public final class BasicAttackSystem {
         if (role == null || !canAttackNow(attacker, data)) return;
         if (data.getBuff("g1_stun") > 0) { InputFailure.STUN.send(attacker); return; }
         if (com.myriad.character.ability.AbilityRuntime.channeling(attacker)) { InputFailure.CHANNEL.send(attacker); return; }
+        if (role == CharacterType.JIE) { com.myriad.character.skills.jie.JieBlade.swing(attacker); return; }
         if(role==CharacterType.YIKE){com.myriad.character.skills.yike.YikeBasicAttack.tryFire(attacker);return;}
         if (VanillaMeleeAttack.usesVanilla(role)) return;
         // Retained ranged heroes fire through MagicBullet; custom target-hit packets cannot deal damage.
@@ -58,6 +59,7 @@ public final class BasicAttackSystem {
     public static boolean canAttackNow(ServerPlayer player, PlayerData data) {
         return player.isAlive() && !player.isSpectator()
                 && !com.myriad.character.skills.shuo.ShuoCombat.blocked(player)
+                && !com.myriad.character.skills.chixiao.ChixiaoValor.isBracing(player)
                 && data.getPlacementType() == 0
                 && TrainingGround.canFight(player);
     }
@@ -85,6 +87,7 @@ public final class BasicAttackSystem {
 
     public static int cooldownRemaining(ServerPlayer player) {
         if("luoxia".equals(PlayerDataProvider.get(player).getCharacterId()))return 0;
+        if("jie".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.jie.JieBlade.remaining(player);
         if(VanillaMeleeAttack.usesVanilla(CharacterType.byId(PlayerDataProvider.get(player).getCharacterId())))
             return Math.max(0,(int)Math.ceil((1-player.getAttackStrengthScale(0))*player.getCurrentItemAttackStrengthDelay()));
         if("yike".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.yike.YikeBasicAttack.remaining(player);
@@ -95,6 +98,7 @@ public final class BasicAttackSystem {
 
     public static int cooldownTotal(ServerPlayer player) {
         if("luoxia".equals(PlayerDataProvider.get(player).getCharacterId()))return 0;
+        if("jie".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.jie.JieBlade.total(player);
         if(VanillaMeleeAttack.usesVanilla(CharacterType.byId(PlayerDataProvider.get(player).getCharacterId())))
             return Math.max(1,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));
         if("yike".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.yike.YikeBasicAttack.total(player);

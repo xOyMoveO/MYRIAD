@@ -25,6 +25,7 @@ import com.myriad.network.payload.ThunderSkillViewPayload;
 import com.myriad.network.payload.TowerAlertPayload;
 import com.myriad.network.payload.TowerLockPayload;
 import com.myriad.network.payload.SupplyUsePayload;
+import com.myriad.network.payload.TutorialPromptPayload;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.YikeStatePayload;
@@ -237,5 +238,7 @@ final class NetworkClientSetup {
                 (payload, context) -> com.myriad.client.state.MinimapClientState.update(payload));
         ClientPlayNetworking.registerGlobalReceiver(MinimapBackdropPayload.TYPE,
                 (payload, context) -> com.myriad.client.state.MinimapClientState.updateBackdrop(payload.texture()));
+        ClientPlayNetworking.registerGlobalReceiver(TutorialPromptPayload.TYPE,
+                (payload, context) -> com.myriad.client.TutorialClient.receive(payload));
     }
 }

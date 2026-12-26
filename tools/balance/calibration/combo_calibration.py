@@ -47,7 +47,8 @@ def attributes(role, level, purchases, gain):
     defense = purchases.get("defense", 0) * gain["defensePerPoint"]
     speed = purchases.get("speed", 0) * gain["attackSpeedPerPoint"]
     return {
-        "health": attribute("health"), "mana": attribute("mana"),
+        "health": attribute("health") + purchases.get("defense", 0) * gain.get("healthPerDefense", 0),
+        "mana": attribute("mana"),
         "healthRegen": attribute("healthRegen"), "manaRegen": attribute("manaRegen"),
         "bonus_physical": innate_attack - opening_attack + strength, "total_physical": innate_attack + strength,
         "spell_above_level_one": innate_spell - opening_spell + wisdom, "total_spell": innate_spell + wisdom,

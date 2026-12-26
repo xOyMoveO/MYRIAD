@@ -107,20 +107,13 @@ public class HudOverlay implements HudElement {
     }
 
     private static final int LINE_HEIGHT = 12;
-    /** 界面适配基准宽度（guiScale=2、854 宽窗口），guiScale 越大文本整体收缩，保证完整显示 */
-    private static final float FIT_REF_WIDTH = 427.0f;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
     private static final int HIGHLIGHT_COLOR = 0xFF55FFFF;
-
-    /** 适配玩家界面尺寸的缩放因子：guiScale 越大（屏幕逻辑宽越小）文本越小，保证完整显示 */
-    private static float fitScale() {
-        float w = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        return Math.min(1.0f, w / FIT_REF_WIDTH);
-    }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
         if (Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen) return;
+        RealmLocationHud.draw(gui);
         boolean inLobby = LobbyHudPolicy.isInLobby();
         if (inLobby) {
             renderLobbyHud(gui);
@@ -151,6 +144,7 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BELT, () -> TacticalBeltOverlay.render(gui, font));
         ControlStatusOverlay.render(gui, font, combatLayout != null);
         YikeHud.drawMuzzle(gui, font);
+        com.myriad.client.state.JieHearing.draw(gui, font);
         var preparation=ClientDataHolder.pickState();
         int seconds = LobbyClient.preparationSeconds();
         if (seconds < 0 && preparation != null && preparation.state() == 1 && preparation.countdownTick() >= 0
@@ -160,10 +154,6 @@ public class HudOverlay implements HudElement {
         Component notice = LobbyHudPolicy.resolveNotice(false, LobbyClient.snapshot(), seconds, data.characterId());
         drawNoticeBanner(gui, font, notice);
         if (data.combatActive() || data.combatPreparing()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.INFO, () -> {
-            float s = fitScale();
-            int line = (int) (LINE_HEIGHT * s);
-            gui.pose().pushMatrix();
-            gui.pose().scale(s);
             int x = 6;
             int y = 6;
             Component faction = Component.literal("阵营: " + ClientDataHolder.factionName())
@@ -181,12 +171,11 @@ public class HudOverlay implements HudElement {
             }
             boolean occluded = combatLayout != null && Minecraft.getInstance().gui.screen() instanceof ChatScreen
                     && (overlapsInfoRow(gui, combatLayout.bounds(), x, y, font.width(faction), font.lineHeight)
-                    || objective != null && overlapsInfoRow(gui, combatLayout.bounds(), x, y + line, font.width(objective), font.lineHeight));
+                    || objective != null && overlapsInfoRow(gui, combatLayout.bounds(), x, y + LINE_HEIGHT, font.width(objective), font.lineHeight));
             if (!occluded) {
                 gui.text(font, faction, x, y, HIGHLIGHT_COLOR);
-                if (objective != null) gui.text(font, objective, x, y + line, TEXT_COLOR);
+                if (objective != null) gui.text(font, objective, x, y + LINE_HEIGHT, TEXT_COLOR);
             }
-            gui.pose().popMatrix();
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
@@ -219,6 +208,8 @@ public class HudOverlay implements HudElement {
             RewardFloater.render(gui, font);
         });
         EnemyHealthBars.render(gui,font,delta.getGameTimeDeltaPartialTick(false));
+        com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);
+        com.myriad.client.gui.lobby.TeamSignalWheel.renderOverlay(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
     }
 
@@ -326,9 +317,24 @@ public class HudOverlay implements HudElement {
         if (notice == null) {
             return;
         }
-        int px = (Minecraft.getInstance().getWindow().getGuiScaledWidth() - font.width(notice)) / 2;
-        gui.fill(px - 5, 18, px + font.width(notice) + 5, 32, 0xDD111C24);
-        gui.text(font, notice, px, 20, 0xFFFFD79A);
+        int width = font.width(notice) + 10;
+        int left = (gui.guiWidth() - width) / 2;
+        if (left < RealmLocationHud.RIGHT && RealmLocationHud.visible()) {
+            // Leave the right edge used by the lobby music plaque unchanged.
+            int available = Math.min(gui.guiWidth() - 8, left + width) - RealmLocationHud.RIGHT;
+            if (available > 0) {
+                float scale = Math.min(1F, (float) available / width);
+                gui.pose().pushMatrix();
+                gui.pose().translate(RealmLocationHud.RIGHT, 25 - 7 * scale);
+                gui.pose().scale(scale);
+                gui.fill(0, 0, width, 14, 0xDD111C24);
+                gui.text(font, notice, 5, 2, 0xFFFFD79A);
+                gui.pose().popMatrix();
+                return;
+            }
+        }
+        gui.fill(left, 18, left + width, 32, 0xDD111C24);
+        gui.text(font, notice, left + 5, 20, 0xFFFFD79A);
     }
 
     private static boolean overlapsInfoRow(GuiGraphicsExtractor gui, CombatHudLayout.Bounds panel,
@@ -366,7 +372,8 @@ public class HudOverlay implements HudElement {
         int ticks = ClientDataHolder.buffTicks("recall");
         if (ticks <= 0) return;
         String text=Component.translatable("hud.myriad.recall",String.format(java.util.Locale.ROOT,"%.1f",ticks/20.0)).getString();
-        float progress=1.0F-ticks/(float)com.myriad.game.lobby.RecallSystem.DURATION;
+        int duration = ClientDataHolder.syncedCounter(com.myriad.game.lobby.RecallSystem.DURATION_KEY);
+        float progress = 1.0F - ticks / (float)Math.max(ticks, duration);
         CastProgressBar.draw(gui,font,text,progress);
     }
 
@@ -566,9 +573,11 @@ public class HudOverlay implements HudElement {
         }
         CharacterType role = CharacterType.byId(ClientDataHolder.characterId());
         if (role == null) return;
-        boolean inTarget = com.myriad.combat.VanillaMeleeAttack.usesVanilla(role)
-                ? com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)
-                : hasRangedBasicTarget(mc, role);
+        boolean inTarget = role == CharacterType.JIE
+                ? hasJieBasicTarget(mc)
+                : com.myriad.combat.VanillaMeleeAttack.usesVanilla(role)
+                        ? com.myriad.client.input.MeleeAssistInput.hasAttackTarget(mc)
+                        : hasRangedBasicTarget(mc, role);
         if (!inTarget) return;
 
         boolean ready = role == CharacterType.LUOXIA
@@ -585,6 +594,82 @@ public class HudOverlay implements HudElement {
         gui.fill(cx - 6, cy + 5, cx - 5, cy + 7, color);
         gui.fill(cx + 5, cy + 5, cx + 7, cy + 6, color);
         gui.fill(cx + 5, cy + 5, cx + 6, cy + 7, color);
+    }
+
+    private boolean hasJieBasicTarget(Minecraft mc) {
+        var player = mc.player;
+        if (player == null || mc.level == null) return false;
+        boolean barrier = ClientDataHolder.buffTicks("jie_barrier_wave") > 0;
+        boolean empowered = ClientDataHolder.buffTicks("jie_crescent") > 0;
+        boolean third = ClientDataHolder.buffTicks("jie_third") > 0;
+        var look = player.getLookAngle();
+        var flat = new net.minecraft.world.phys.Vec3(look.x, 0, look.z);
+        if (flat.lengthSqr() < 1e-6) {
+            flat = net.minecraft.world.phys.Vec3.directionFromRotation(0, player.getYRot());
+        } else {
+            flat = flat.normalize();
+        }
+        var origin = player.position();
+        if (barrier) {
+            var guide = com.myriad.client.particle.AbilityMeshParticle.jieGuide(mc.level.getGameTime());
+            if (guide == null || guide.variant() != 5) return false;
+            var start = guide.from();
+            var end = guide.to();
+            double range = start.distanceTo(end);
+            double halfWidth = guide.radius();
+            var dir3 = end.subtract(start).normalize();
+            var right3 = dir3.cross(new net.minecraft.world.phys.Vec3(0, 1, 0));
+            right3 = right3.lengthSqr() > 1e-4 ? right3.normalize() : new net.minecraft.world.phys.Vec3(flat.z, 0, -flat.x);
+            var up3 = right3.cross(dir3).normalize();
+            var search = new net.minecraft.world.phys.AABB(start, end).inflate(halfWidth + 1.5);
+            for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, search,
+                    t -> t != player && t.isAlive() && !t.isSpectator() && isJieBasicCandidate(player, t)
+                            && player.hasLineOfSight(t))) {
+                var box = e.getBoundingBox();
+                var targetCenter = e.position().add(0, e.getBbHeight() * 0.5, 0);
+                var delta = targetCenter.subtract(start);
+                double proj = delta.dot(dir3);
+                double pad = Math.max(box.getXsize(), box.getZsize()) * 0.5;
+                if (proj < -.7 || proj > range + .7) continue;
+                double lateral = Math.abs(delta.dot(right3));
+                double vertical = Math.abs(delta.dot(up3));
+                if (lateral <= halfWidth + pad && vertical <= 1.25 + e.getBbHeight() * .5
+                        && mc.level.clip(new net.minecraft.world.level.ClipContext(start, targetCenter,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, player)).getType()
+                        == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+            }
+            return false;
+        }
+        double reach = empowered ? 4.5 : 3.5;
+        double angle = empowered ? 150.0 : third ? 130.0 : 100.0;
+        double limit = Math.cos(Math.toRadians(angle / 2.0));
+        var search = player.getBoundingBox().inflate(reach, 1.0, reach);
+        for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, search,
+                t -> t != player && t.isAlive() && !t.isSpectator() && isJieBasicCandidate(player, t)
+                        && player.hasLineOfSight(t))) {
+            var delta = e.position().subtract(origin).multiply(1, 0, 1);
+            if (delta.lengthSqr() <= reach * reach
+                    && (delta.lengthSqr() <= 0.001 || delta.normalize().dot(flat) >= limit)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isJieBasicCandidate(
+            net.minecraft.client.player.LocalPlayer player,
+            net.minecraft.world.entity.LivingEntity target) {
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity) {
+            var name = target.getCustomName();
+            var team = ClientDataHolder.faction();
+            return team != null && name != null
+                    && name.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                    && text.getArgs().length > 0
+                    && text.getArgs()[0] instanceof net.minecraft.network.chat.Component faction
+                    && !faction.equals(team.displayName());
+        }
+        return com.myriad.client.input.MeleeAssistInput.visibleOpponent(player, target);
     }
 
     private boolean hasRangedBasicTarget(Minecraft mc, CharacterType role) {
@@ -748,6 +833,7 @@ public class HudOverlay implements HudElement {
                     || entry.getKey().equals("g1_cendu_tip_window") || entry.getKey().equals("g1_cendu_pb_cd")
                     || entry.getKey().startsWith("g1_shuo_") || entry.getKey().startsWith("g1_luoxia_") || entry.getKey().startsWith("g1_yike_")
                     || entry.getKey().startsWith("rune_") || entry.getKey().equals("g1_channel")
+                    || entry.getKey().startsWith("jie_mark_") || entry.getKey().startsWith("jie_chain_")
                     || entry.getKey().equals("hero_respawn") || entry.getKey().equals("recall") || entry.getKey().endsWith("_recast")
                     || entry.getKey().equals(com.myriad.character.skills.yunsheng.CovenantLink.BUFF_TEMP)
                     || entry.getKey().equals("g2_yunsheng_covenant_state") || entry.getKey().equals("g2_yunsheng_beacon")

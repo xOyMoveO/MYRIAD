@@ -12,7 +12,7 @@ public final class StationArmor extends RivetSkill {
     public static final double DEFENSE_FACTOR = .7;
     public static final double ANCHOR_RADIUS = 4;
     public static final int GROUNDED_TICKS = 40, LEAVE_TICKS = 40, BREAK_RECOVERY_TICKS = 200;
-    public static final float RETURN_SHIELD_FRACTION = .2f, STRIKE_RESTORE_FRACTION = .5f;
+    public static final float RETURN_SHIELD_FRACTION = .4f, STRIKE_RESTORE_FRACTION = .5f;
     private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 68, 21.6f, .4f);
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD); }

@@ -11,7 +11,7 @@
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
-| `character/skills/<id>/` | 16 名现役角色独立技能实现（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包）。云笙的双源起手与合击音效见 `yunsheng/SpiritCues`，纸鹤、索节和领域分层见 `yunsheng/SpiritVfxGeometry`，契约与铃台状态见 `yunsheng/CovenantLink`。夜影的影分身、死影倒计时和受击侧表现见 `yingxiao/ShadowClones`、`DeathMark`、`NightVisuals` 和 `NightVfxGeometry`（[验收与回放](../verification/yingxiao.md)）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。伊珂的独立弹体和棱镜模型、弹体光带、棱镜扫描、预警和贯虹双螺旋见 `yike/YikeVfxGeometry`（[分层与采帧验收](../verification/yike.md)）。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
+| `character/skills/<id>/` | 17 名现役角色独立技能实现。界的隙天、孤天与跨层判定见 `jie/JieState`、`jie/RiftWalk` 和 `jie/SolitarySky`。各角色源码组织（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包，像素火焰图集由 `tools/vfx/textures/FenjuePixels.java` 生成，地火分块和火舌分别见 `FlameGroundFlipbook`、`FlameMajorVfx`。客户端由 `FlameSurfaceProjection` 贴地，`AbilityMeshState` 传递地表坐标，着色器在 `assets/myriad/shaders/core/fenjue_*`）。云笙的双源起手与合击音效见 `yunsheng/SpiritCues`，纸鹤、索节和领域分层见 `yunsheng/SpiritVfxGeometry`，契约与铃台状态见 `yunsheng/CovenantLink`。夜影的影分身、死影倒计时和受击侧表现见 `yingxiao/ShadowClones`、`DeathMark`、`NightVisuals` 和 `NightVfxGeometry`（[验收与回放](../verification/yingxiao.md)）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。伊珂的独立弹体和棱镜模型、弹体光带、棱镜扫描、预警和贯虹双螺旋见 `yike/YikeVfxGeometry`（[分层与采帧验收](../verification/yike.md)）。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
 | `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
@@ -21,10 +21,10 @@
 | `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理采纳、紧急中断和队友信号，见[团队决策与执行](../research/ai-team-decision.md)。`AiProgressionManager` 负责两套构筑及补给。`AiHeroCombatRouter` 处理六名角色出手、撤退转向和前摇瞄准，`AiFarmTarget`、`AiSupportPlan`、`AiSkillPlacement` 分别处理兵线与野怪的目标身份、支援预判和技能选点 |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
-| `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |
+| `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
 | `game/signal/` | 团队信号规则、目标、轮盘几何与回城 |
-| `integration/` | 次元之界（Zero Realm）接入会话、核心校验、参与态、重连与退出恢复 |
+| `integration/` | 次元之界（Zero Realm）的 Java 核心接口（`RealmGameCore`）、逐人接入、会话归属、重连与退出恢复（`RealmSession`） |
 | `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
 | `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
 | `registry/` | 物品、方块、实体、属性、粒子、音效与创造标签注册 |
@@ -33,8 +33,8 @@
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端 |
-| `client/integration/` | 次元之界客户端参与态入口（仅客户端环境加载） |
-| `client/hud/` | 主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
+| `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
+| `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、服务器管理、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
@@ -78,7 +78,7 @@
 | `balance/` | `evaluate.py` 读取快照与可选的受压记录、AI 对局摘要，生成本地评估首页、来源清单与分项报告 |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
-| `balance/calibration/` | 十六角色模型按 `replay_registry.py` 选择，`combo_calibration.py` 推进动作与事件，`evaluate_roster.py` 对照快照、等级、配点和分支，`roster_view.py` 生成本地交互页面。`build_role_editor.py` 从快照与中文语言文件更新或核对 `role-balance-editor.html` 内嵌数据，回归见 `test_build_role_editor.py`。凌渊与寒泽见 `sword_frost_calibration.py`，夜影单目标影分身模型见 `yingxiao_calibration.py` |
+| `balance/calibration/` | 十六名角色的连招模型按 `replay_registry.py` 选择，`combo_calibration.py` 推进动作与事件，`evaluate_roster.py` 对照快照、等级、配点和分支，`roster_view.py` 生成本地交互页面。`build_role_editor.py` 从快照与中文语言文件更新或核对 `role-balance-editor.html` 内嵌数据，回归见 `test_build_role_editor.py`。凌渊与寒泽见 `sword_frost_calibration.py`，夜影单目标影分身模型见 `yingxiao_calibration.py` |
 | `balance/replay/` | `run_ai_matches.py` 串行执行[六席 AI 完整局](../../tools/balance/replay/AI_MATCHES.md)，`ai_matches.py` 比较行为和指定构筑，`ai_coordination.py` 从批次清单和时间线配对复算[接敌、脱节和建筑变化](../research/ai-team-decision.md#复验与取舍)。`lineup_audit.py` 列出并分析[十种三人对阵](../../tools/balance/replay/AI_MATCHES.md#十种三人对阵)，回归见 `test_lineup_audit.py`。`human_reference.py` 按[匿名真人样本说明](../../tools/balance/replay/HUMAN_REFERENCE.md)比较整局。`roster_pressure.py` 核验引擎受压记录，`economy_audit.py` 检查收入和购点。夜影配对发行包与三路影匕事件对照见 `replay-yingxiao.py` |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
 | `arena-check/` | 战区、大厅、训练场的结构构建、打包与小地图导出。`prepare_ai_map.py` 从[获授权的樱隙地图](../../tools/balance/replay/AI_MATCHES.md#使用指定地图)只读提取六份 3v3 配置及主世界地形，供 `run_ai_matches.py --world` 建立独立测试实例。导入隔离检查见 `test_prepare_ai_map.py` |
@@ -96,7 +96,7 @@
 ## 4. 资源与文档顶层入口
 
 - `src/main/resources/assets/myriad/`：客户端模型、贴图、物品定义、语言文件（`lang/`）、音效（`sounds.json`）与技能选单指标（路径受 MC/Fabric 规范约束）。
-- `src/main/resources/data/myriad/`：服务端数据与 16 角色技能定义（`role_rework/*.json`）。
+- `src/main/resources/data/myriad/`：服务端数据与 17 名角色的技能定义（`role_rework/*.json`）。
 - `src/main/resources/myriad.mixins.json` / `src/gametest/resources/fabric.mod.json`：Mixin 与 GameTest 入口清单，迁移类后同步更新。
 - `docs/`：文档总索引见 [docs/README.md](../README.md)；设计、调研与草稿按自由区规则归位。
 

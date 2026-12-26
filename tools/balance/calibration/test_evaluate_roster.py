@@ -109,8 +109,26 @@ class SnapshotReplayTest(unittest.TestCase):
                     self.assertEqual(c["delta"]["firstLethalTick"] is None, c["firstLethalTick"] is None)
                     self.assertTrue(c["timeline"])
 
+    def test_defense_health_and_linear_shield_use_the_paired_rules(self):
+        role = named(self.rules["roles"])["chixiao"]
+        config = load(roster.SCENARIOS / "chixiao.json")
+        combo = next(c for c in role["legalBranches"]["terminalCombinations"] if "g2_chixiao_ma" in c)
+        trial = replay_type("chixiao")(self.rules, self.defaults, config, combo, "solo", "human_default",
+                                       script={"startState": {"purchases": {"defense": 1}},
+                                               "execution": config["execution"]})
+        gains = self.rules["attributePurchases"]["permanentGain"]["value"]
+        self.assertEqual(trial.caster.stats["health"], role["attributes"]["health"]["value"][trial.level - 1]
+                         + gains.get("healthPerDefense", 0))
+        trial.apply("g2_chixiao_ma", {"kind": "brace_end"}, 0, 0, "brace")
+        amount, end = trial.caster.shields["g2_chixiao_ma"]
+        trial.tick += 1
+        trial.advance()
+        has_decay = "g2_chixiao_ma.shield_linear_decay" in named(trial.skills["g2_chixiao_ma"]["effects"])
+        self.assertAlmostEqual(trial.caster.shields["g2_chixiao_ma"][0], amount * (1 - int(has_decay) / end))
+
     def test_role_scripts_and_legacy_multi_target(self):
-        for hero, definition in named(self.rules["roles"]).items():
+        for hero in ROSTER:
+            definition = named(self.rules["roles"])[hero]
             with self.subTest(hero=hero):
                 config = load(roster.SCENARIOS / f"{hero}.json")
                 outcome = run_role(self.rules, self.defaults, config, definition, replay_type(hero))

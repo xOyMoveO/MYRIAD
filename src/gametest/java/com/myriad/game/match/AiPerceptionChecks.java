@@ -64,6 +64,11 @@ public final class AiPerceptionChecks {
             var target = AiMatchRuntime.aiPlayers().stream()
                     .filter(ai -> "luoxia".equals(AiMatchRuntime.seat(ai.getUUID()).lockedCharacterId())).findFirst().orElseThrow();
             suite.check(viewers.size() == 3 && !viewers.contains(target), "observer and opposing seats");
+            // The fixture installs the floor only. Establish an open sightline before testing cover.
+            var arena = target.level();
+            for (BlockPos p : BlockPos.betweenClosed(324, 64, 90, 350, 66, 95)) {
+                arena.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+            }
             for (var ai : AiMatchRuntime.aiPlayers()) ai.setPos(403.5, 64, 92.5);
             for (var viewer : viewers) viewer.setPos(324.5, 64, 92.5);
             checkHidden(suite, viewers, "outside vision");
@@ -106,10 +111,11 @@ public final class AiPerceptionChecks {
             data.setCooldown(escape, 0);
             data.setCooldown(ult, 0);
             var cue = observe(viewer).cueFor(id);
+            suite.check(cue != null && viewer.hasLineOfSight(target), "visible control target in open corridor");
             data.setFirstGroupAttribute("strength", 6);
             data.setCooldown(escape, 120);
             data.setCooldown(ult, 600);
-            suite.check(cue != null && cue.equals(observe(viewer).cueFor(id)),
+            suite.check(cue.equals(observe(viewer).cueFor(id)),
                     "public tactics unchanged by private cooldowns and purchases");
         }
         data.setBuff("g1_root", 40);

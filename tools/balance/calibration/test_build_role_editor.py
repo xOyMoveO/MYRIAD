@@ -29,6 +29,18 @@ class EditorChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             editor.attribute({"value": curve, "source": "test"})
 
+    def test_scythe_uses_first_outer_edge_hit(self):
+        role = {"id": "jie", "attributes": {"physicalAttack": {"value": [65 + i for i in range(20)]},
+                                              "spellPower": {"value": 30}},
+                "basicAttack": {"id": "scythe", "rawDamage": {"value": 65},
+                                "edge": {"value": {"handle": .6, "third": 1.15, "rift": 1.3}}},
+                "skills": []}
+        result = editor.role_data(role, {"character.myriad.jie": "听虚·界"})
+        self.assertEqual(result["basicAttack"], {"id": "scythe", "spellScaling": None})
+        role["basicAttack"]["rawDamage"]["value"] = 65 * .6
+        with self.assertRaises(ValueError):
+            editor.role_data(role, {"character.myriad.jie": "听虚·界"})
+
     def test_render_and_data_escaping(self):
         template = '<script>\nconst DATA = {};\n</script>'
         data = {"name": "</script><test>\u2028\u2029"}

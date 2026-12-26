@@ -106,12 +106,26 @@ final class AbilityMeshState extends QuadParticleRenderState {
         for(var e:mesh) {
             if(!e.layer.equals(layer))continue;
             var q=e.q;int argb=((int)(Math.clamp(q.alpha()*e.nearAlpha,0,1)*255)<<24)|q.color();
-            vertex(builder,q.a(),e,argb,e.u0,e.v1);vertex(builder,q.b(),e,argb,e.u1,e.v1);
-            vertex(builder,q.c(),e,argb,e.u1,e.v0);vertex(builder,q.d(),e,argb,e.u0,e.v0);
+            vertex(builder,q.a(),e,argb,e.u0,e.v1,0,1);vertex(builder,q.b(),e,argb,e.u1,e.v1,1,1);
+            vertex(builder,q.c(),e,argb,e.u1,e.v0,1,0);vertex(builder,q.d(),e,argb,e.u0,e.v0,0,0);
         }
     }
-    private static void vertex(VertexConsumer b,Vec3 p,Entry e,int color,float u,float v) {
+    private static void vertex(VertexConsumer b,Vec3 p,Entry e,int color,float u,float v,int col,int row) {
+        int light=e.light;
+        if (e.layer==FlameTransparentLayer.GROUND) light=groundLight(e.q,light,col,row);
         Vec3 relative=p.subtract(e.camera);
-        b.addVertex((float)relative.x,(float)relative.y,(float)relative.z).setUv(u,v).setColor(color).setLight(e.light);
+        b.addVertex((float)relative.x,(float)relative.y,(float)relative.z).setUv(u,v).setColor(color).setLight(light);
+    }
+
+    // UV2 uses the low byte of each short for light. The dedicated shader decodes
+    // tile coordinates from the spare bits before sampling the vanilla lightmap.
+    static int groundLight(Quad q,int light,int col,int row) {
+        boolean ring=q.material()==AbilityVfxMaterials.FENJUE_FLOW_RING;
+        if (!ring && q.material()!=AbilityVfxMaterials.FENJUE_FLOW_FIELD) return light;
+        float u=col==0?q.startU():q.endU(), v=row==0?q.startV():q.endV();
+        int x=Math.round((u*4-(int)(q.startU()*4))*32);
+        int y=Math.round((v*2-(int)(q.startV()*2))*32);
+        boolean pool=q.endU()-q.startU()>.24f;
+        return light | ((1+x+(ring?64:0))<<8) | ((1+y+(pool?64:0))<<24);
     }
 }

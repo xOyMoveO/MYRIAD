@@ -42,8 +42,8 @@ final class ChixiaoSkillEffects {
         return switch (skill) {
             case UnbrokenWillSkill ignored -> "生命<=50%泄出>=50势，或血线跌破40%承伤且10s内置冷却就绪，同时回复8%已损生命";
             case CrimsonParrySkill ignored -> String.format(java.util.Locale.ROOT,
-                    "0.8s架势结束泄空豪烈势后立即授予，每泄1势额外+%.1f%%最大生命",
-                    CrimsonParrySkill.SHIELD_MAX_HP_PER_VALOR * 100);
+                    "0.8s架势结束泄空豪烈势后立即授予，每泄1势额外+%.1f%%最大生命，护盾在%.1f秒内线性衰减",
+                    CrimsonParrySkill.SHIELD_MAX_HP_PER_VALOR * 100, CrimsonParrySkill.SHIELD_TICKS / 20.0);
             case WarBladeSkill ignored -> "合法主动施放立即授予（开启时已带>=50势额外+25%）";
             default -> throw new IllegalArgumentException(skill.getId());
         };
@@ -116,6 +116,8 @@ final class ChixiaoSkillEffects {
                 add(effects, skill, "brace_window", "timing", CrimsonParrySkill.BRACE_TICKS, "ticks", "BRACE_TICKS", "横刀架势时长（0.8s）", REAL);
                 add(effects, skill, "damage_taken_rate", "damage_multiplier", CrimsonParrySkill.DAMAGE_TAKEN_RATE, "ratio", "DAMAGE_TAKEN_RATE", "架势期间非真实来伤倍率", NONE);
                 add(effects, skill, "shield_duration", "shield_duration", CrimsonParrySkill.SHIELD_TICKS, "ticks", "SHIELD_TICKS", "泄势豪烈护盾持续时长", REAL);
+                add(effects, skill, "shield_linear_decay", "shield", 1, "flag", "release",
+                        "反锋护盾从授予时开始线性衰减", REAL);
                 add(effects, skill, "shield_max_hp_per_valor", "shield", CrimsonParrySkill.SHIELD_MAX_HP_PER_VALOR, "ratio", "SHIELD_MAX_HP_PER_VALOR", "每泄1点豪烈势追加最大生命护盾比例", NONE);
                 add(effects, skill, "stun_duration", "control_duration", CrimsonParrySkill.STUN_TICKS, "ticks", "STUN_TICKS", "期间承伤或泄>=50势时中轴甜区眩晕时长", REAL);
             }

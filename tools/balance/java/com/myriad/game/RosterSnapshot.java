@@ -117,6 +117,14 @@ final class RosterSnapshot {
                     "原版攻速已同步且无临时增益；原版按已恢复的强度判定能否出手", "完全恢复时", ACTION));
             result.add("range", gap("missing_input", "blocks", source(VanillaMeleeAttack.class, "canSubmitIntent"),
                     "当前原版实体交互距离、攻击物品和合法攻击对象", "普攻判定时", NO_CLOCK, "需要实际交互属性与目标碰撞体"));
+        } else if (role == CharacterType.JIE) {
+            var rule = source(com.myriad.character.skills.jie.JieBlade.class,"multiplier");
+            result.addProperty("id", "scythe");
+            result.add("rawDamage",field(physical, "hp",rule,"普通外刃首击","命中",NO_CLOCK));
+            result.add("range",field(3.5,"blocks",rule,"常态外刃","挥击",NO_CLOCK));
+            result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"未购买或增益","出手",ACTION));
+            result.add("edge",field(java.util.Map.of("handle",.60,"third",1.15,"rift",1.3,"range",4.5),
+                    "rule_set",rule,"柄击、坠月与破界","命中",NO_CLOCK));
         } else if (role == CharacterType.YIKE) {
             result.addProperty("id", "cannon");
             result.add("rawDamage", field(physical, "hp", source(YikeBasicAttack.class, "tryFire"),
@@ -275,14 +283,17 @@ final class RosterSnapshot {
                         "rounding", "nearest_gold_each_step", "freeTrainingCounts", true,
                         "movementSpeedGold", FirstGroupGrowth.MOVEMENT_SPEED_PRICE), "rule_set",
                 source(FirstGroupGrowth.class, "price"), "移速固定价，其余按本项已购点数计档", "on_purchase", NO_CLOCK));
-        rules.add("permanentGain", field(Map.of("physicalAttackPerStrength", FirstGroupGrowth.purchasedPhysicalAttack(1),
-                        "spellPowerPerWisdom", FirstGroupGrowth.purchasedSpellPower(1),
-                        "defensePerPoint", FirstGroupGrowth.DEFENSE_GAIN, "attackSpeedPerPoint", FirstGroupGrowth.SPEED_ATTACK_GAIN,
-                        "movementSpeedPerPoint", FirstGroupGrowth.OPENING_MOVEMENT_SPEED_GAIN,
-                        "lateMovementSpeedPerPoint", FirstGroupGrowth.LATE_MOVEMENT_SPEED_GAIN,
-                        "movementSpeedUpgradeTick", FirstGroupGrowth.MOVEMENT_SPEED_UPGRADE_TICK,
-                        "attackSpeedMax", ModAttributes.MAX_ATTACK_SPEED,
-                        "movementSpeedMax", Attributes.MOVEMENT_SPEED.value().sanitizeValue(Double.MAX_VALUE)), "rule_set",
+        rules.add("permanentGain", field(Map.ofEntries(
+                        Map.entry("physicalAttackPerStrength", FirstGroupGrowth.purchasedPhysicalAttack(1)),
+                        Map.entry("spellPowerPerWisdom", FirstGroupGrowth.purchasedSpellPower(1)),
+                        Map.entry("defensePerPoint", FirstGroupGrowth.DEFENSE_GAIN),
+                        Map.entry("healthPerDefense", FirstGroupGrowth.DEFENSE_HEALTH_GAIN),
+                        Map.entry("attackSpeedPerPoint", FirstGroupGrowth.SPEED_ATTACK_GAIN),
+                        Map.entry("movementSpeedPerPoint", FirstGroupGrowth.OPENING_MOVEMENT_SPEED_GAIN),
+                        Map.entry("lateMovementSpeedPerPoint", FirstGroupGrowth.LATE_MOVEMENT_SPEED_GAIN),
+                        Map.entry("movementSpeedUpgradeTick", FirstGroupGrowth.MOVEMENT_SPEED_UPGRADE_TICK),
+                        Map.entry("attackSpeedMax", ModAttributes.MAX_ATTACK_SPEED),
+                        Map.entry("movementSpeedMax", Attributes.MOVEMENT_SPEED.value().sanitizeValue(Double.MAX_VALUE))), "rule_set",
                 source(FirstGroupGrowth.class, "purchaseError"),
                 "按当前等级固有值、已有购点及专精判断。至少一项永久分量有增益才按当前档全价成交，训练免金仍记点",
                 "before_purchase", NO_CLOCK));

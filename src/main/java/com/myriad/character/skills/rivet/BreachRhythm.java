@@ -23,8 +23,8 @@ public final class BreachRhythm extends RivetSkill {
     public static final int WINDOW_TICKS = 80, PRECISION_WINDOW_TICKS = 100, RECOVERY_TICKS = 100,
             MAJOR_REFUND_TICKS = 40, ANCHOR_REFUND_TICKS = 30,
             PRECISION_MAJOR_REFUND_TICKS = 50, PRECISION_ANCHOR_REFUND_TICKS = 40;
-    public static final double PRECISION_WAVE_RADIUS = 2.0;
-    public static final float PRECISION_WAVE_RATIO = 0.30f;
+    public static final double PRECISION_WAVE_RADIUS = 2.5;
+    public static final float PRECISION_WAVE_RATIO = 0.50f;
     public static final String BUFF_RHYTHM = "g1_rivet_rhythm";
     public static final String BUFF_PRECISION = "g1_rivet_precision_rhythm";
 

@@ -146,7 +146,7 @@ def role_data(role, lang):
     attrs = {k: attribute(v) for k, v in role["attributes"].items()}
     attack = role["basicAttack"]
     ratio = attack.get("spellScaling", {}).get("value")
-    if attack["id"] not in {"vanilla_melee", "bow", "cannon", "magic_bullet"}:
+    if attack["id"] not in {"vanilla_melee", "bow", "cannon", "magic_bullet", "scythe"}:
         raise ValueError(f"Unsupported basic attack {name}")
     expected = attrs["physicalAttack"]["base"] * (ratio / .5 if ratio is not None else 1)
     if not math.isclose(expected, attack["rawDamage"]["value"], abs_tol=1e-5):

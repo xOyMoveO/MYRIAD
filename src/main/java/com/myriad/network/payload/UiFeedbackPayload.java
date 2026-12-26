@@ -14,9 +14,11 @@ public record UiFeedbackPayload(int kind) implements CustomPacketPayload {
             (p,b) -> b.writeVarInt(p.kind), b -> new UiFeedbackPayload(b.readVarInt()));
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static final int MELEE_RECOVERY_RESTORE = 11;
+    public static final int MELEE_RECOVERY_START = 12;
     public static void levelUp(ServerPlayer p) { Packets.sendToPlayer(p,new UiFeedbackPayload(0)); }
     public static void purchase(ServerPlayer p, boolean success) { Packets.sendToPlayer(p,new UiFeedbackPayload(success ? 1 : 2)); }
     public static void restoreMeleeRecovery(ServerPlayer p) { Packets.sendToPlayer(p, new UiFeedbackPayload(MELEE_RECOVERY_RESTORE)); }
+    public static void startMeleeRecovery(ServerPlayer p) { Packets.sendToPlayer(p, new UiFeedbackPayload(MELEE_RECOVERY_START)); }
     public static void shopAccess(ServerPlayer p, ShopAccess access) {
         Packets.sendToPlayer(p, new UiFeedbackPayload(access.kind()));
     }

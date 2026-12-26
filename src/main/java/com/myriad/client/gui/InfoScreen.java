@@ -591,9 +591,10 @@ public class InfoScreen extends Screen {
     private void addSkillDescriptionAndDamage(List<Component> tooltip, CharacterType type, Skill skill, int level) {
         int valueLevel = Math.max(1, level);
         tooltip.add(Component.translatable("screen.myriad.info.skill_section_description")
-                .withStyle(Style.EMPTY.withColor(0xFFFFD782)));
+                .withStyle(Style.EMPTY.withColor(0xFFFFD782).withBold(true)));
         for (String line : com.myriad.client.hud.SkillTooltipDescriptions.describeLines(skill, valueLevel)) {
-            tooltip.add(Component.literal(line).withStyle(Style.EMPTY.withColor(0xFFD5EED5)));
+            tooltip.add(com.myriad.client.hud.SkillTextFormatter.format(line,
+                    com.myriad.client.hud.SkillTextFormatter.BASE_TEXT));
         }
 
         LocalPlayer player = Minecraft.getInstance().player;
@@ -606,10 +607,10 @@ public class InfoScreen extends Screen {
                 skill, valueLevel, data.level(), ad, sp, bonusAd, data.maxHealth());
         if (!damageLines.isEmpty()) {
             tooltip.add(Component.translatable("screen.myriad.info.skill_section_values")
-                    .withStyle(Style.EMPTY.withColor(0xFFFFD782)));
+                    .withStyle(Style.EMPTY.withColor(0xFFFFD782).withBold(true)));
         }
         for (String line : damageLines) {
-            tooltip.add(Component.literal(line).withStyle(Style.EMPTY.withColor(0xFFFFC766)));
+            tooltip.add(com.myriad.client.hud.SkillTextFormatter.format(line, 0xFFFFD28A));
         }
     }
 

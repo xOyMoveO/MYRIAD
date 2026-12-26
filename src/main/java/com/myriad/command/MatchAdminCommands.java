@@ -99,6 +99,9 @@ public final class MatchAdminCommands {
                     }
                     PlayerDataProvider.broadcastModState(server);
                     MatchProgress.save(server);
+                    for (ServerPlayer participant : server.getPlayerList().getPlayers()) {
+                        com.myriad.game.TutorialHostStore.offerIfNew(participant);
+                    }
                     return 1;
                 }))
                 .then(Commands.literal("off").executes(ctx -> {

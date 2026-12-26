@@ -114,9 +114,9 @@ public final class RivetVfx {
         c.whileActive(2400,age->{if(!AbilityRuntime.preparingSkill(c.player).equals(c.skill.getId()))return false;
             if(age%2==0)action(c,CHARGE,c.player.position(),c.player.position().add(c.forward(3)),3,c.windupProgress(),3);return true;});
     }
-    public static void hammer(Cast c,boolean inertia){
+    public static void hammer(Cast c,boolean inertia,double range){
         RivetAudio.play(c.player, inertia ? "swing_heavy" : "hammer_swing");
-        action(c,ARC,c.player.position(),c.player.position().add(c.forward(3)),3,inertia?111:110,7);
+        action(c,ARC,c.player.position(),c.player.position().add(c.forward(range)),range,inertia?111:110,7);
     }
     public static void anchor(Cast c,Vec3 point,Vec3 normal,boolean ready){
         anchor(c, point, normal, ready ? 1 : 0);
@@ -367,7 +367,7 @@ public final class RivetVfx {
             case CHARGE->{
                 if(p.variant()==2){
                     double lift=smooth(p.angle());Vec3 head=at.add(d.scale(.55-.22*lift)).add(s.scale(-.64)).add(0,1.75+.30*lift,0);
-                    double ready=-Math.toRadians(55);Vec3 hammerX=d.scale(Math.sin(ready)).subtract(s.scale(Math.cos(ready)));
+                    double ready=-Math.toRadians(ImpactHammer.ARC_DEGREES / 2.0);Vec3 hammerX=d.scale(Math.sin(ready)).subtract(s.scale(Math.cos(ready)));
                     MODELS.appendOriented(solids,useLod?"hammer_lod":"hammer",head,UP,hammerX,1.45,RIVET_MODEL,1);
                     g.plane(head.add(d.scale(.025)),s,UP,.28,.13,RIVET_FLUX,AMBER,.35+.35*lift);
                     // Short piston compression lines hug the head, rather than covering the full melee arc.
@@ -396,7 +396,7 @@ public final class RivetVfx {
                 }
             }
             case ARC->{
-                double sweep=smooth(t/.62),half=Math.toRadians(55),angle=-half+2*half*sweep;
+                double sweep=smooth(t/.62),half=Math.toRadians(ImpactHammer.ARC_DEGREES / 2.0),angle=-half+2*half*sweep;
                 Vec3 f=d.scale(Math.cos(angle)).add(s.scale(Math.sin(angle))),head=at.add(f.scale(2.35)).add(0,1.28-.16*sweep,0);
                 Vec3 hammerX=d.scale(Math.sin(angle)).subtract(s.scale(Math.cos(angle)));
                 MODELS.appendOriented(solids,useLod?"hammer_lod":"hammer",head,UP,hammerX,1.5,RIVET_MODEL,(float)(1-.32*smooth((t-.65)/.35)));

@@ -282,7 +282,8 @@ public final class ClientDataHolder {
         java.util.Map<String, Integer> result = new java.util.LinkedHashMap<>();
         for (java.util.Map.Entry<String, Integer> e : data.buffs().entrySet()) {
             // 多充能同步计数只供技能栏使用，不属于右上角的持续 Buff。
-            if (e.getKey().startsWith("skill_charge_")) {
+            if (e.getKey().startsWith("skill_charge_")
+                    || e.getKey().equals(com.myriad.game.lobby.RecallSystem.DURATION_KEY)) {
                 continue;
             }
 

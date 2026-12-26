@@ -27,7 +27,7 @@ public final class TacticalAnchor extends RivetSkill {
             this(level, block, attached, point, normal, Vec3.atLowerCornerOf(normal.getUnitVec3i()), until, false);
         }
     }
-    public static final double PLACEMENT_RANGE = 8, STRIKE_RADIUS = 1.5, PERFECT_STRIKE_RADIUS = 0.5;
+    public static final double PLACEMENT_RANGE = 10, STRIKE_RADIUS = 1.5, PERFECT_STRIKE_RADIUS = 0.5;
     public static final int LIFETIME_TICKS = 360, BARRICADE_LIFETIME_TICKS = RivetBarricades.LIFETIME_TICKS,
             STRIKE_RECOVERY_TICKS = 100, PERFECT_STRIKE_RECOVERY_TICKS = 80,
             RECLAIM_TICKS = 7, BARRICADE_RECLAIM_LOCK_TICKS = 20;

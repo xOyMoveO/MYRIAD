@@ -865,7 +865,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (plan.directive() == Directive.DEFEND_BASE) {
             Vec3 goal = plan.goal() == null ? obs.arena().ownCrystal() : plan.goal();
             if (goal == null || obs.self().pos().distanceTo(goal)
-                    <= obs.arena().ownFountain().distanceTo(goal) + RecallSystem.DURATION * 0.28) return false;
+                    <= obs.arena().ownFountain().distanceTo(goal) + RecallSystem.durationTicks() * 0.28) return false;
             for (var e : obs.visibleEnemies()) {
                 if (e.pos().distanceToSqr(obs.self().pos()) <= 100.0) return false;
             }

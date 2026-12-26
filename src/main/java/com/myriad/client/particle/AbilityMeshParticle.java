@@ -52,6 +52,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(p.theme()==1)return com.myriad.character.skills.tianxing.ThunderVfxGeometry.bounds(p);
         if(p.theme()==2)return com.myriad.character.skills.fenjue.vfx.FlameVfxGeometry.bounds(p);
         if(p.theme()==11)return com.myriad.character.skills.keheng.KehengVfx.bounds(p);
+        if(p.theme()==16&&p.kind()==AbilityVfxGeometry.PILLAR&&p.angle()>0)
+            return new AABB(p.from(),p.to()).inflate(Math.max(p.radius()*2.2,3.6));
         return com.myriad.character.skills.lingyuan.HeavenSwordVfx.owns(p)
                 ?com.myriad.character.skills.lingyuan.HeavenSwordVfx.bounds(p)
                 :new AABB(p.from(),p.to()).inflate(Math.max(p.radius()+.5,p.theme()==5?5:2));
@@ -69,12 +71,20 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 &&(recipe.theme()==5&&recipe.variant()==4||(recipe.theme()==0||recipe.theme()==1||recipe.theme()==3
                     ||recipe.theme()==4||recipe.theme()==11||recipe.theme()==14||FrostHerbLayers.owns(recipe)
                     ||com.myriad.character.ability.WarSpiritModels.flight(recipe))&&recipe.instance()>0
-                ||com.myriad.character.skills.yike.YikeVfxGeometry.movingBody(recipe));
+                ||com.myriad.character.skills.yike.YikeVfxGeometry.movingBody(recipe))
+                ||recipe.theme()==16&&(recipe.kind()==AbilityVfxGeometry.TRAIL
+                    ||recipe.kind()==AbilityVfxGeometry.PILLAR&&recipe.angle()>0);
         age=movingBody?0:(int)Math.clamp(level.getGameTime()-recipe.started(),0,lifetime);
         hasPhysics=false;gravity=0;xd=yd=zd=0;
         setBoundingBox(com.myriad.character.skills.fenjue.vfx.FlameStepVfx.sides(recipe)&&anchor!=null
                 ?visualBounds(recipe).move(anchor.position().subtract(anchorOrigin)):visualBounds(recipe));
     }
+    private static AbilityVfxPayload jieGuide;
+    public static AbilityVfxPayload jieGuide(long now) {
+        return jieGuide != null && now >= jieGuide.started() - 2 && now < jieGuide.started() + jieGuide.life()
+                ? jieGuide : null;
+    }
+
     public static void receive(AbilityVfxPayload p) {
         var mc=Minecraft.getInstance();
         if(!p.valid())return;
@@ -116,6 +126,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(mc.level==null||mc.player==null||!ClientDataHolder.modEnabled())return;
         if(p.personal()&&p.owner()!=mc.player.getId())return;
+        if (p.theme()==16 && p.personal() && p.kind()==AbilityVfxGeometry.RETICLE
+                && (p.variant()==5 || p.variant()==4 && p.radius()!=3.5f)) jieGuide = p;
         if (p.theme()==CenduVfx.THEME && p.kind()==AbilityVfxGeometry.TRAIL
                 && com.myriad.client.state.ClientPreferences.Option.TIDE_AIR.on()
                 && com.myriad.client.state.ClientPreferences.Option.TIDE_QUALITY.value()>=2
@@ -190,7 +202,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(!p.personal()&&!FogOfWarClient.shouldRenderPlayer(p.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p)&&p.owner()==mc.player.getId())
                 &&!(p.theme()==12&&p.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(p)
-                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(p))return;
+                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(p)
+                &&!(p.theme()==16&&p.anchor()<0&&(p.kind()==AbilityVfxGeometry.SEAL||p.kind()==AbilityVfxGeometry.PILLAR||p.kind()==AbilityVfxGeometry.WALL||p.kind()==AbilityVfxGeometry.TRAIL)))return;
         if(p.anchor()!=mc.player.getId()&&mc.level.getEntity(p.anchor()) instanceof net.minecraft.world.entity.player.Player
                 &&!FogOfWarClient.shouldRenderPlayer(p.anchor()))return;
         if(mc.player.position().distanceToSqr(p.from())>Math.pow(80+p.radius(),2))return;
@@ -246,7 +259,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
+    public static void reset(){jieGuide=null;com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}
@@ -269,7 +282,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(!recipe.personal()&&!FogOfWarClient.shouldRenderPlayer(recipe.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe)&&recipe.owner()==mc.player.getId())
                 &&!(recipe.theme()==12&&recipe.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(recipe)
-                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(recipe))return;
+                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(recipe)
+                &&!(recipe.theme()==16&&recipe.anchor()<0&&(recipe.kind()==AbilityVfxGeometry.SEAL||recipe.kind()==AbilityVfxGeometry.PILLAR||recipe.kind()==AbilityVfxGeometry.WALL||recipe.kind()==AbilityVfxGeometry.TRAIL)))return;
         if(recipe.anchor()!=mc.player.getId()&&level.getEntity(recipe.anchor()) instanceof net.minecraft.world.entity.player.Player
                 &&!FogOfWarClient.shouldRenderPlayer(recipe.anchor()))return;
         // The local bow's serving already signals a full draw. Keep the remote/world flash for other cameras.
@@ -407,15 +421,15 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         q.alpha(),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
             }
             if(majorFlame&&(com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material())
-                    ||q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE&&recipe.kind()!=AbilityVfxGeometry.SHIELD&&recipe.kind()!=AbilityVfxGeometry.TRAIL)){
+                    ||(q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_HD_FIRE
+                        ||q.material()==com.myriad.character.ability.AbilityVfxMaterials.FENJUE_PIXEL_STREAM)&&recipe.kind()!=AbilityVfxGeometry.SHIELD&&recipe.kind()!=AbilityVfxGeometry.TRAIL)){
                 boolean ground = com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material());
                 q = flameRoute ? flameSurface.route(q, level, displayed, ground)
                         : flameSurface.project(q, level, displayed.from().y, ground);
                 if(q==null)continue;
             }
             int light=0xF000F0;
-            if(com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx.owns(recipe)
-                    ||com.myriad.character.skills.fenjue.vfx.FlameStepVfx.finish(recipe)||majorFlame){
+            if(recipe.theme()==2){
                 var center=q.a().add(q.b()).add(q.c()).add(q.d()).scale(.25);var pos=net.minecraft.core.BlockPos.containing(center);
                 int block=level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK,pos),sky=level.getBrightness(net.minecraft.world.level.LightLayer.SKY,pos);
                 light=majorFlame?com.myriad.character.skills.fenjue.vfx.FlameMajorVfx.sceneLight((block<<4)|(sky<<20),com.myriad.character.ability.AbilityVfxMaterials.flameGround(q.material()))

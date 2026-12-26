@@ -122,6 +122,13 @@ public final class CombatHudState {
     }
 
     static int recastTicks(AbilitySkill skill, YikeStatePayload yike, ControlStatusPayload control) {
+        if (skill.getId().equals("jie_gouyue")) return ClientDataHolder.buffTicks("jie_hook_recast");
+        if (skill.getId().equals("jie_tanyue")) return ClientDataHolder.buffTicks("jie_hunt_recast");
+        if (skill.getId().equals("jie_ruxi")) {
+            int master=ClientDataHolder.buffTicks("jie_master");
+            if (master>0 && ClientDataHolder.buffTicks("jie_used")==0) return master;
+            return Math.max(0, ClientDataHolder.buffTicks("jie_rift") - (master>0 ? 4 : 8));
+        }
         int ticks = SecondCastDisplay.remainingTicks(skill.getId());
         if (skill.getId().equals("keheng_suixing")) {
             return ClientDataHolder.buffTicks("g1_keheng_follow");
@@ -141,7 +148,7 @@ public final class CombatHudState {
     private static Attack attack(PlayerDataPayload data, CharacterType character, LocalPlayer player,
             YikeStatePayload yike, ControlStatusPayload control) {
         boolean melee = VanillaMeleeAttack.usesVanilla(character);
-        int remaining = data.basicAttackCooldown();
+        int remaining = ClientDataHolder.basicAttackCooldownNow();
         float progress = 1.0F - Math.clamp(remaining / (float) Math.max(1, data.basicAttackCooldownMax()), 0, 1);
         if (melee) {
             progress = player.getAttackStrengthScale(.5f);

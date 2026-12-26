@@ -404,6 +404,8 @@ public final class AiFoundationChecks {
         // Recall start + movement cancel.
         allyAi.teleportTo(45.5, 64.0, 45.5);
         suite.check(AiActionGateway.INSTANCE.requestRecall(allyAi).accepted(), "AI starts recall");
+        suite.check(com.myriad.game.lobby.RecallSystem.channelDuration(allyAi) == 100,
+                "3v3 recall takes five seconds");
         allyAi.teleportTo(47.5, 64.0, 45.5);
         suite.clock(stunTick + 2);
         suite.tick();

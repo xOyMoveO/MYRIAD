@@ -29,6 +29,27 @@ public final class FlameGroundChecks {
         var seen=new HashSet<Integer>();
         for(int time=0;time<16;time++)seen.add(FlameGroundFlipbook.frame(time));
         h.assertTrue(seen.size()==8&&FlameGroundFlipbook.frame(16)==FlameGroundFlipbook.frame(0),"Eight real phases at ten frames/second, bounded loop");
+        var cleave=new AbilityVfxPayload(1,-1,2,2,BURST,Vec3.ZERO,new Vec3(0,0,1),3.2f,360,9,100,false);
+        for(boolean low:new boolean[]{false,true}){
+            var hit=AbilityVfxGeometry.build(cleave,2,low);
+            h.assertTrue(hit.stream().anyMatch(q->q.material()==FENJUE_FLOW_RING)
+                    && hit.stream().anyMatch(q->q.material()==FENJUE_HD_FIRE)
+                    && hit.size()<=(low?80:192)
+                    && hit.stream().flatMap(q->java.util.stream.Stream.of(q.a(),q.b(),q.c(),q.d())).allMatch(v->v.y<1),
+                    "Molten Cleave stays at the target's feet and leaves the upper body clear");
+        }
+        var fullHit=AbilityVfxGeometry.build(cleave,3,false);
+        h.assertTrue(fullHit.stream().anyMatch(q->q.material()==FENJUE_PIXEL_STREAM)
+                && fullHit.equals(AbilityVfxGeometry.build(cleave,3,false))
+                && AbilityVfxGeometry.build(cleave,3,true).stream().noneMatch(q->q.material()==FENJUE_PIXEL_STREAM),
+                "Ballistic sparks are deterministic, optional and separate from the hazard");
+        for(int signal:new int[]{357,358,359}){
+            var enhanced=new AbilityVfxPayload(1,-1,2,6,BURST,Vec3.ZERO,new Vec3(0,0,1),6,signal,10,100,false);
+            var flash=AbilityVfxGeometry.build(enhanced,3,false);
+            h.assertTrue(flash.size()<=192 && flash.stream().anyMatch(q->q.material()==FENJUE_HD_FIRE)
+                    && flash.stream().anyMatch(q->q.material()==FENJUE_PIXEL_STREAM),
+                    "Enhanced landings have room for both flames and sparks");
+        }
         int cases=0;
         for(int variant=4;variant<=7;variant++)for(int kind:new int[]{SEAL,BURST,CHARGE,SHIELD})for(boolean low:new boolean[]{false,true})for(float age:new float[]{0,2,5,10,16,39,78}){
             var p=new AbilityVfxPayload(1,-1,2,variant,kind,Vec3.ZERO,new Vec3(0,0,1),5,360,80,100,false);
