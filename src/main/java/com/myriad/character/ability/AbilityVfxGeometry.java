@@ -20,6 +20,7 @@ public final class AbilityVfxGeometry {
     /** Complex closed models have their own budget; other role recipes stay at 192. */
     public static int maxQuads(AbilityVfxPayload p) {
         if (p.theme()==18) return 1024;
+        if (com.myriad.character.skills.qinuo.OrbitPose.drone(p)) return com.myriad.character.skills.qinuo.OrbitPose.NEAR_QUADS;
         if (p.theme()==17) return 384;
         return p.theme()==5&&p.kind()!=RETICLE&&p.kind()!=INVALID&&p.kind()!=CANCEL?4096
                 :com.myriad.character.skills.xuanchen.InkVfxGeometry.bannerField(p)?768

@@ -81,6 +81,7 @@ public final class QinuoState {
         var s = ACTIVE.remove(p.getUUID());
         if (s == null) return;
         s.mode = 0;
+        OrbitView.rifle(p,Gun.RAPID);
         s.suit = null;
         s.modifiers(0,0);
         Matrix.expire(s,Long.MAX_VALUE);

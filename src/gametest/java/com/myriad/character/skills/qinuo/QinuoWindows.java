@@ -107,6 +107,19 @@ public final class QinuoWindows {
                     p.getAttributeValue(ModAttributes.ATTACK_SPEED));
         }
     }
+    /** Use the live input generation in the roster probe, including tap-to-deploy. */
+    public static boolean pressureInput(ServerPlayer player, int key) {
+        var state = QinuoState.of(player);
+        var drone = state.piloting() ? state.guns[state.mode - 1] : null;
+        double previousWait = drone == null ? 0 : drone.wait;
+        long previousShot = state.lastShot;
+        int charges = state.charges;
+        press(state, key);
+        if (key == 1 && state.hold >= 0) press(state, 6);
+        return state.lastShot != previousShot || state.charges != charges
+                || drone != null && drone.wait > previousWait;
+    }
+
     private static void press(QinuoState s,int key) {
         QinuoState.input(s.p,new QinuoInputPayload(s.sequence,key));
     }

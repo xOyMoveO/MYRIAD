@@ -13,12 +13,23 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 public final class TwinChecks {
     private TwinChecks() {}
+
+    /** Drive the active body through the same generation and serial checks as a client. */
+    public static boolean pressureInput(ServerPlayer player, int key) {
+        var state = TwinState.of(player);
+        var rhythm = state.wei ? state.attack.wei : state.attack.zuo;
+        double previous = rhythm.remaining;
+        TwinState.input(player, new TwinInputPayload(state.sequence, state.lastInput + 1, key, false));
+        return rhythm.remaining > previous;
+    }
+
     private static void run(GameTestHelper h, java.util.function.Consumer<TwinState> check) {
         boolean enabled=ModState.isEnabled(), training=TrainingMode.isEnabled();
         ModState.setEnabled(true);

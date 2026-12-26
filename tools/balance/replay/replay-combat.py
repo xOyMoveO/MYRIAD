@@ -127,11 +127,15 @@ def calculate(rules, purchase_rules, new):
         record("bonus_physical_damage", build, effectiveAttack=attack, bonusAttack=bonus, first=damage,
                total=damage * sweep["maxHitsPerTarget"])
     shuo = skill(roles, "shuo", "shuo_qiaofan")
+    # The fixture sends the incoming hit on the tick the guard starts. Builds
+    # before the perfect-window mechanic only had the ordinary counter.
+    has_perfect = "shuo_qiaofan.perfect_damage" in named(shuo["effects"])
+    counter_multiplier = effect(shuo, "perfect_damage") if has_perfect else 1
     for build in ("zero", "strength", "azure", "defense", "whiff"):
         _, bonus = attack_stats("shuo", build)
         shield = 0 if build == "whiff" else amount(effect(shuo, "shield"), attack_bonus=bonus,
                                                     spell_power=stats(roles, "shuo", "spellPower"))
-        riposte = 0 if build == "whiff" else amount(effect(shuo, "riposte"), attack_bonus=bonus)
+        riposte = 0 if build == "whiff" else amount(effect(shuo, "riposte"), attack_bonus=bonus) * counter_multiplier
         record("shuo_qiaofan_shield", build, bonusAttack=bonus, shield=shield, riposte=riposte)
         if build in ("zero", "defense"):
             defense_gain = gain["defensePerPoint"] if build == "defense" else 0
@@ -140,6 +144,9 @@ def calculate(rules, purchase_rules, new):
             true_absorbed = shield - physical - magic
             record("shuo_shield_damage_sequence", build, physicalAbsorbed=physical, magicAbsorbed=magic,
                    trueAbsorbed=true_absorbed, healthLost=30 - true_absorbed)
+            if has_perfect:
+                record("same_tick_contacts", build, timer=3, first=physical, second=physical,
+                       trueLoss=30, immuneLoss=0)
     dew = effect(skill(roles, "qingluo", "g2_qingluo_n1"), "heal")
     for build in ("zero", "strength", "wisdom", "overflow"):
         spell = stats(roles, "qingluo", "spellPower") + (gain["spellPowerPerWisdom"] if build in ("wisdom", "overflow") else 0)
@@ -150,7 +157,7 @@ def calculate(rules, purchase_rules, new):
         for build in ("zero", "strength_azure"):
             _, bonus = attack_stats("shuo", build, 20)
             shield = amount(effect(shuo, "shield"), attack_bonus=bonus)
-            riposte = amount(effect(shuo, "riposte"), attack_bonus=bonus)
+            riposte = amount(effect(shuo, "riposte"), attack_bonus=bonus) * counter_multiplier
             record("shuo_qiaofan_shield", f"lv20_{build}", bonusAttack=bonus, shield=shield, riposte=riposte)
         for build, bonus in (("zero", 0), ("wisdom_buff", gain["spellPowerPerWisdom"] + 16)):
             spell = stats(roles, "qingluo", "spellPower", 20) + bonus
@@ -222,7 +229,7 @@ def read_engine(directory):
         passed = (f"Will run tests matching myriad:{name} (1 tests)" in text
                   and "1 GAME TESTS COMPLETE" in text and "All 1 required tests passed" in text
                   and len(cases) == 1 and cases[0].get("name") == f"myriad:{name}"
-                  and cases[0].find("failure") is None and cases[0].find("error") is None)
+                  and not any(cases[0].find(k) is not None for k in ("failure", "error", "skipped")))
         runs.append({"filter": name, "passed": passed, "xmlCases": len(cases), "log": str(log), "xml": str(xml)})
         for line in text.splitlines():
             if "MYRIAD_COMBAT " in line:
@@ -258,20 +265,16 @@ def metadata(path, snapshot):
             "file": str(path), "fileSha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("baseline", "snapshot", "logs", "output"):
-        parser.add_argument(f"--{option}", type=Path, required=True)
-    args = parser.parse_args()
-    old, new = load(args.baseline), load(args.snapshot)
-    if old["formatVersion"] not in (1, 2) or new["formatVersion"] not in (2, 3):
-        parser.error("expected a version 1 or 2 baseline and a version 2 or 3 snapshot")
+def report(baseline, snapshot, logs, output):
+    old, new = load(baseline), load(snapshot)
+    if old["formatVersion"] not in (1, 2, 3) or new["formatVersion"] not in (2, 3):
+        raise ValueError("expected a version 1–3 baseline and a version 2 or 3 snapshot")
     purchase_rules = new["rules"]["attributePurchases"]
     old_purchase_rules = old["rules"].get("attributePurchases", purchase_rules)
-    before = calculate(old["rules"], old_purchase_rules if old["formatVersion"] == 2 else purchase_rules,
-                       old["formatVersion"] == 2)
+    before = calculate(old["rules"], old_purchase_rules if old["formatVersion"] >= 2 else purchase_rules,
+                       old["formatVersion"] >= 2)
     after = calculate(new["rules"], purchase_rules, True)
-    observed, runs = read_engine(args.logs)
+    observed, runs = read_engine(logs)
     rows = []
     for (case, variant), expected in after.items():
         actual = observed.pop((case, variant), None)
@@ -280,12 +283,13 @@ def main():
         rows.append({"case": case, "variant": variant, "before": before.get((case, variant)), "offline": expected,
                      "engine": actual, "matched": same})
     matched = sum(row["matched"] for row in rows)
-    report = {"scenarioVersion": 1, "baseline": metadata(args.baseline, old), "snapshot": metadata(args.snapshot, new),
+    report = {"scenarioVersion": 2 if ("same_tick_contacts", "zero") in after else 1,
+              "baseline": metadata(baseline, old), "snapshot": metadata(snapshot, new),
               "engineRuns": runs, "matched": matched, "cases": rows,
               "extraEngineCases": [{"case": case, "variant": variant, "engine": result}
                                    for (case, variant), result in observed.items()]}
-    args.output.mkdir(parents=True, exist_ok=True)
-    (args.output / "combat-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "combat-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     lines = ["# 公共战斗规则对照", "", f"基线 `{old['sourceSha']}`。新快照 `{new['sourceSha']}`。",
              f"离线与引擎匹配 {matched}/{len(rows)} 条。", "", "| 场景 | 样本 | 改前复算 | 改后复算 | 引擎 | 一致 |",
              "| --- | --- | --- | --- | --- | --- |"]
@@ -293,7 +297,21 @@ def main():
         cells = [row["case"], row["variant"], *(json.dumps(row[key], ensure_ascii=False) for key in ("before", "offline", "engine")),
                  "是" if row["matched"] else "待核对"]
         lines.append("| " + " | ".join(cells) + " |")
-    (args.output / "combat-report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (output / "combat-report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("baseline", "snapshot", "logs", "output"):
+        parser.add_argument(f"--{option}", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        data = report(**vars(args))
+    except ValueError as exc:
+        parser.error(str(exc))
+    matched, rows, runs = data["matched"], data["cases"], data["engineRuns"]
+    observed = data["extraEngineCases"]
     print(f"Combat replay: {matched}/{len(rows)} matching cases, {sum(run['passed'] for run in runs)}/{len(runs)} GameTests")
     return int(matched != len(rows) or any(not run["passed"] for run in runs) or bool(observed))
 

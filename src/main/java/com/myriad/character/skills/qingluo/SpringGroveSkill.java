@@ -16,6 +16,7 @@ public final class SpringGroveSkill extends AbilitySkill {
     public static final double RADIUS = 7.0;
     public static final int DURATION_TICKS = 100; // 5s (5 pulses)
     public static final double SPAWN_RING_RADIUS = 3.2;
+    public static final int SPAWN_COUNT = 3;
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(HEAL); }
 
@@ -41,8 +42,8 @@ public final class SpringGroveSkill extends AbilitySkill {
         StaffHandCues.release(c);
         Vec3 at = c.point;
         SpiritBuds.registerGrove(c.player, at, DURATION_TICKS);
-        for (int i = 0; i < 3; i++) {
-            double angle = i * (Math.PI * 2.0 / 3.0);
+        for (int i = 0; i < SPAWN_COUNT; i++) {
+            double angle = i * (Math.PI * 2.0 / SPAWN_COUNT);
             Vec3 pos = at.add(Math.cos(angle) * SPAWN_RING_RADIUS, 0, Math.sin(angle) * SPAWN_RING_RADIUS);
             SpiritBuds.spawn(c.player, pos, 100f);
         }

@@ -6,8 +6,10 @@ import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiNavigator;
 import com.myriad.game.ai.engine.AiObservation;
@@ -21,8 +23,11 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -46,10 +51,15 @@ public final class AiFairVisionAndMicroChecks {
             suite.command("myriad mod on");
             suite.command("myriad arena 3v3");
 
+            AiMovementChecks.run(suite, server);
             testInformationIsolationAcrossHiddenBranches(suite);
             testThreeTierReactionAndIceConeBenchmark(suite);
+            testTrackingAndScheduling(suite);
             testMicroControlsAndHumanAiProtectionParity(suite);
             testTeamfightEarlyRetreatBeforeAllyDies(suite);
+            AiSkirmishChecks.run(suite);
+            testSprintCadence(suite, server);
+            testMarksmanDisengage(suite);
             testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(suite, server);
 
             helper.succeed();
@@ -158,8 +168,8 @@ public final class AiFairVisionAndMicroChecks {
 
         // Reaction delay gradient benchmark:
         // Tick 0: enemy moves +Z (vel = +0.25); Tick 1: enemy reverses (-Z, vel = -0.25).
-        // HARD (1-2t delay): tick 1 clue is NOT available at tick 1, legally available by tick 3.
-        // NORMAL (3-5t delay): tick 1 clue is NOT available at tick 3, legally available by tick 6.
+        // HARD (3-4t delay): tick 1 clue is NOT available at tick 1, legally available by tick 5.
+        // NORMAL (5-7t delay): tick 1 clue is NOT available at tick 5, legally available by tick 8.
         // EASY (8-12t delay): tick 1 clue is NOT available at tick 8, legally available by tick 14.
         AiReactionBuffer hard = new AiReactionBuffer(AiDifficulty.HARD, 101L);
         AiReactionBuffer normal = new AiReactionBuffer(AiDifficulty.NORMAL, 101L);
@@ -177,23 +187,23 @@ public final class AiFairVisionAndMicroChecks {
             if (t == 1) {
                 var hTracked = hard.trackedEnemy(enemyId);
                 suite.check(hTracked != null && hTracked.lastObservedTick < 1 && hTracked.lastKnownVel.z > 0,
-                        "HARD at tick 1 still respects minimum 1-tick causal delay");
+                        "HARD at tick 1 still respects minimum causal delay");
             }
-            if (t == 3) {
+            if (t == 5) {
                 var hTracked = hard.trackedEnemy(enemyId);
                 suite.check(hTracked != null && hTracked.lastObservedTick >= 1 && hTracked.lastKnownVel.z < 0,
-                        "HARD (1-2t delay) reacts crisply by tick 3");
+                        "HARD (3-4t delay) reacts crisply by tick 5");
                 var nTracked = normal.trackedEnemy(enemyId);
                 suite.check(nTracked != null && nTracked.lastObservedTick < 1 && nTracked.lastKnownVel.z > 0,
-                        "NORMAL (3-5t delay) has not yet reacted at tick 3");
+                        "NORMAL (5-7t delay) has not yet reacted at tick 5");
             }
-            if (t == 6) {
+            if (t == 8) {
                 var nTracked = normal.trackedEnemy(enemyId);
                 suite.check(nTracked != null && nTracked.lastObservedTick >= 1 && nTracked.lastKnownVel.z < 0,
-                        "NORMAL legally reacts by tick 6");
+                        "NORMAL legally reacts by tick 8");
                 var eTracked = easy.trackedEnemy(enemyId);
                 suite.check(eTracked != null && eTracked.lastObservedTick < 1,
-                        "EASY (8-12t delay) still has not reacted at tick 6");
+                        "EASY (8-12t delay) still has not reacted at tick 8");
             }
             if (t == 14) {
                 var eTracked = easy.trackedEnemy(enemyId);
@@ -215,6 +225,54 @@ public final class AiFairVisionAndMicroChecks {
         suite.check(pHard.maxTurnDegPerTick() > pNorm.maxTurnDegPerTick()
                         && pNorm.maxTurnDegPerTick() > pEasy.maxTurnDegPerTick(),
                 "turn speed ordering strictly satisfies HARD > NORMAL > EASY");
+    }
+
+    private static void testTrackingAndScheduling(ArenaFixtureChecks.Suite suite) {
+        UUID self = new UUID(0, 100);
+        UUID target = new UUID(0, 200);
+        Vec3 eye = new Vec3(0, 65, 0);
+        double previous = Double.POSITIVE_INFINITY;
+        for (AiDifficulty difficulty : AiDifficulty.values()) {
+            var buffer = new AiReactionBuffer(difficulty, 78L);
+            var profile = buffer.profile();
+            double error = 0;
+            for (int tick = 0; tick < 90; tick++) {
+                // A walking client reports zero entity velocity. Estimate lateral motion from the visible track.
+                var view = enemyView(target, new Vec3(12, 64, tick * .15 - 6), Vec3.ZERO, 100, 100, false, tick);
+                var obs = syntheticObs(tick, self, eye, AiHeroPool.Role.MAGE, 100, List.of(), List.of(view), List.of());
+                buffer.ingest(obs, tick);
+                if (tick < profile.maxDelayTicks()) continue;
+                long age = tick - buffer.latestAppliedObsTick();
+                suite.check(age >= profile.minDelayTicks() && age <= profile.maxDelayTicks(),
+                        "each enemy clue is in the legal reaction window");
+                var track = buffer.trackedEnemy(target);
+                var point = track.lastKnownPos.add(0, 1, 0);
+                var aim = buffer.computeAim(target, eye, point, track.lastKnownVel, 1.5);
+                buffer.flushAvailable(tick);
+                suite.check(aim.equals(buffer.computeAim(target, eye, point, track.lastKnownVel, 1.5)),
+                        "no aim reroll or extra convergence on duplicate tick");
+                if (tick < 24) continue;
+                suite.check(Math.abs(track.lastKnownVel.z - .15) < 1e-5, "client walking velocity from adjacent samples");
+                double expected = Math.toDegrees(Math.atan2((tick + 9) * .15 - 6, 12)) - 90;
+                error += Math.abs(expected - aim.yaw());
+            }
+            suite.check(error < previous, "interception accuracy improves across difficulties");
+            previous = error;
+            buffer.resetForNewLife();
+            suite.check(buffer.latestAvailable() == null && buffer.trackedEnemies().isEmpty(),
+                    "respawn clears sight history and pending clues");
+        }
+        for (int t = 0; t < 8; t++) {
+            int scheduled = 0;
+            for (int seat = 0; seat < 6; seat++) if (AiSchedulerBudget.shouldRunMacro(seat, t)) scheduled++;
+            suite.check(scheduled <= 1, "macro slots stagger even with six seats");
+        }
+        AiSchedulerBudget.resetTelemetry();
+        for (int t = 0; t < 513; t++) AiSchedulerBudget.recordSpend(t, t == 0 ? 9_000_000 : 100_000);
+        suite.check(AiSchedulerBudget.snapshotTelemetry().maxMs() < 1
+                && AiSchedulerBudget.matchTelemetry().samples() == 513
+                && AiSchedulerBudget.matchTelemetry().maxMs() == 9, "rolling and full-match timings remain distinct");
+        AiSchedulerBudget.resetTelemetry();
     }
 
     private static void testMicroControlsAndHumanAiProtectionParity(ArenaFixtureChecks.Suite suite) {
@@ -408,6 +466,111 @@ public final class AiFairVisionAndMicroChecks {
         var decLos = losMicro.evaluate(losBuf.latestAvailable(), losBuf, new Vec3(0, 64, 0), 595);
         suite.check(decLos.moveGoal().x >= 10.0,
                 "ranged AI with blocked 3D line-of-sight repositions around obstacle instead of freezing behind wall (goalX=" + decLos.moveGoal().x + ")");
+    }
+
+    private static void testMarksmanDisengage(ArenaFixtureChecks.Suite suite) {
+        UUID self = UUID.randomUUID(), diver = UUID.randomUUID(), bait = UUID.randomUUID();
+        Vec3 pos = new Vec3(0, 64, 0);
+        var role = AiHeroPool.Role.RANGED_DPS;
+        var healthy = enemyView(diver, pos.add(5, 0, 0), Vec3.ZERO, 95, 100, false, 600);
+        var weak = enemyView(bait, pos.add(12, 0, 0), Vec3.ZERO, 12, 100, false, 600);
+        var frontline = new AiObservation.AllyHeroView(UUID.randomUUID(), "chixiao", AiHeroPool.Role.VANGUARD,
+                pos.add(3, 0, 0), Vec3.ZERO, 90, 100, 0, true, 0, false, false);
+        for (var difficulty : AiDifficulty.values()) {
+            var memory = new AiReactionBuffer(difficulty, 45L);
+            var micro = new AiMicroEngine();
+            var losing = syntheticObs(600, self, pos, role, 52, List.of(), List.of(healthy, weak), List.of());
+            memory.ingest(losing, 615);
+            var decision = micro.evaluate(losing, memory, weak.pos(), 615);
+            suite.check(decision.stance() == AiMicroEngine.Stance.RETREAT && diver.equals(decision.focusEnemyId())
+                            && decision.moveGoal().x < pos.x && !decision.allowTowerDive(),
+                    difficulty + " ignores a low-HP decoy and retreats from the closest pursuer");
+
+            var chasing = syntheticObs(630, self, pos.add(-13, 0, 0), role, 52,
+                    List.of(), List.of(healthy), List.of());
+            memory.ingest(chasing, 645);
+            suite.check(micro.evaluate(chasing, memory, healthy.pos(), 645).stance() == AiMicroEngine.Stance.RETREAT,
+                    difficulty + " keeps disengaging at 18 blocks even after the stance lock expires");
+
+            var covered = syntheticObs(660, self, pos, role, 52, List.of(frontline), List.of(healthy), List.of());
+            memory.ingest(covered, 675);
+            suite.check(micro.evaluate(covered, memory, healthy.pos(), 675).stance() != AiMicroEngine.Stance.RETREAT,
+                    difficulty + " resumes combat behind an ally");
+
+            var winning = syntheticObs(690, self, pos, role, 85, List.of(), List.of(weak), List.of());
+            memory.ingest(winning, 705);
+            var finish = micro.evaluate(winning, memory, weak.pos(), 705);
+            suite.check(finish.stance() == AiMicroEngine.Stance.POKE && bait.equals(finish.focusEnemyId()),
+                    difficulty + " keeps shooting a lone finishable target");
+        }
+    }
+
+    private static void testSprintCadence(ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        Vec3 start = new Vec3(810.5, 64, 240.5);
+        Vec3 goal = start.add(46, 0, 46);
+        // A diagonal crosses the 10-cell path joins where the old navigation skipped a landing.
+        for (int i = -2; i <= 48; i++) {
+            for (int side = -3; side <= 3; side++) {
+                BlockPos floor = BlockPos.containing(start).offset(i, -1, i + side);
+                level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+                for (int h = 1; h <= 4; h++) level.setBlockAndUpdate(floor.above(h), Blocks.AIR.defaultBlockState());
+            }
+        }
+        AiArenaNavGrid.clear();
+        var nav = new AiNavigator();
+        var hero = sprintRunner(server, start, "ai_sprint");
+        var held = sprintRunner(server, start, "held_jump");
+        try {
+            var speed = hero.getAttribute(Attributes.MOVEMENT_SPEED);
+            var haste = new AttributeModifier(Identifier.parse("myriad:test_haste"), 1.80,
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            List<Vec3> lane = List.of(start, goal);
+            int jumps = 0;
+            for (int t = 0; t < 120; t++) {
+                long gt = 14000L + t;
+                if (t == 96) speed.addTransientModifier(haste);
+                var obs = syntheticObsWithWaypoints(gt, hero.getUUID(), hero.position(), lane, MatchTempo.CHERRY_V3);
+                var cmd = nav.step(level, hero, obs, goal, false, true, gt);
+                hero.motion().submitNavigation(cmd.move(), hero.getYRot(), gt);
+                hero.motion().submitAim(cmd.desiredYaw(), 0.0f, 28.0f, gt);
+                boolean grounded = hero.onGround();
+                hero.tickAuthoritative(gt);
+                if (t < 96) {
+                    held.motion().submitMove(new AiMotionController.MoveInput(1, 0, true, true, false), gt);
+                    held.tickAuthoritative(gt);
+                    if (grounded && !hero.onGround()) jumps++;
+                    suite.check(Math.abs(hero.getY() - held.getY()) < 1.0E-5,
+                            "flat sprint matches held jump through diagonal waypoints at tick " + t);
+                } else {
+                    suite.check(hero.isSprinting() && hero.onGround() && !cmd.move().jump(),
+                            "departure haste stays grounded at tick " + t);
+                }
+            }
+            suite.check(jumps == 8 && hero.position().distanceTo(held.position()) > 18,
+                    "eight consecutive jumps followed by a full-speed grounded sprint");
+            speed.removeModifier(haste.id());
+            var obs = syntheticObsWithWaypoints(14120L, hero.getUUID(), hero.position(), lane, MatchTempo.CHERRY_V3);
+            suite.check(nav.step(level, hero, obs, goal, false, true, 14120L).move().jump(),
+                    "jump resumes as haste expires even with the vanilla sprint modifier active");
+            speed.setBaseValue(0.136);
+            suite.check(!nav.step(level, hero, obs, goal, false, true, 14121L).move().jump(),
+                    "sustained speed above the crossover skips travel jumps without a haste buff");
+        } finally {
+            held.discardEphemeralResources();
+            hero.discardEphemeralResources();
+            AiArenaNavGrid.clear();
+        }
+    }
+
+    private static AiHeroPlayer sprintRunner(MinecraftServer server, Vec3 start, String name) {
+        var hero = new AiHeroPlayer(server, server.overworld(), new com.mojang.authlib.GameProfile(UUID.randomUUID(), name),
+                UUID.randomUUID(), 9, "[AI] 跑跳验证");
+        hero.setPos(start);
+        hero.setYRot(-45.0f);
+        hero.setOnGround(true);
+        hero.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.12);
+        return hero;
     }
 
     private static void testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(
@@ -775,9 +938,11 @@ public final class AiFairVisionAndMicroChecks {
                 new Vec3(-35, 81, 5), Vec3.ZERO, 45f, 100f, 0f, true, 0, false, false);
         var distantSkirmishEnemy = new AiObservation.EnemyHeroView(farEnemyId, "fenjue", AiHeroPool.Role.BRUISER,
                 new Vec3(-72, 81, 52), Vec3.ZERO, 0f, 55f, 100f, 0f, false, false, null, 280L, true);
-        var distantIntel = new AiObservation.EnemyIntelView(farEnemyId, "fenjue", AiHeroPool.Role.BRUISER,
-                new Vec3(-32, 81, 4), Vec3.ZERO, 0f, 45f, 100f, 0f, 100f, 100f, 1, 0, true, true,
-                false, false, false, false, false, false, false, 60, 0, false, false, 0.8f);
+        var distantIntel = new AiObservation.EnemyCue(
+                farEnemyId, AiHeroPool.Role.BRUISER, new Vec3(-32, 81, 4),
+                45f, 100f, 0f, 1, true, true,
+                false, false, false,
+                false, false, false, false, 0.8f);
         var arenaCtx280 = new AiObservation.ArenaContext(
                 280L, MatchTempo.CHERRY_V3, gFountain, dFountain, new Vec3(-123, 85, 35), new Vec3(123, 85, -35),
                 List.of(gFountain, new Vec3(0, 81, 0), dFountain), false, false, false, 3, 0);
@@ -1056,9 +1221,9 @@ public final class AiFairVisionAndMicroChecks {
             suite.check(com.myriad.game.ai.tactics.AiProgressionManager.isStrategicWardLocation(crabObs),
                     "scout_totem placement is allowed in contested Rift Crab / jungle vision zones");
             suite.check(com.myriad.game.ai.tactics.AiHeroCombatRouter.placementMaxRange(
-                            com.myriad.character.CharacterType.HANZE, 103) >= 13.5
+                            com.myriad.character.CharacterType.HANZE, 104) >= 13.5
                             && com.myriad.game.ai.tactics.AiHeroCombatRouter.placementMaxRange(
-                            com.myriad.character.CharacterType.HANZE, 102) >= 11.5,
+                            com.myriad.character.CharacterType.HANZE, 103) == 12.0,
                     "Hanze ground-placement cancel range matches authoritative 14b E-A/R-A & 12b W pointRange");
         }
 
@@ -1112,7 +1277,7 @@ public final class AiFairVisionAndMicroChecks {
                     AiObservation stepObs = syntheticObsWithWaypoints(
                             gt, simId, simHero.position(), List.of(goalAcross, sprintGoal), MatchTempo.CHERRY_V3);
                     var cmd = nav.step(level, simHero, stepObs, goalAcross, false, true, gt);
-                    simHero.motion().submitMove(cmd.move(), gt);
+                    simHero.motion().submitNavigation(cmd.move(), simHero.getYRot(), gt);
                     simHero.motion().submitAim(cmd.desiredYaw(), 0.0f, 35.0f, gt);
                     simHero.tickAuthoritative(gt);
                     if (simHero.position().distanceTo(goalAcross) <= 1.35) {
@@ -1133,7 +1298,7 @@ public final class AiFairVisionAndMicroChecks {
                         12400L, simId, openStart, List.of(openStart, sprintGoal), MatchTempo.CHERRY_V3);
                 var openCmd = nav.step(level, simHero, openObs, sprintGoal, false, true, 12400L);
                 suite.check(openCmd.move().sprint() && openCmd.move().jump(),
-                        "flat open-ground sprint transit activates sprint-jumping for +27% movement speed");
+                        "flat open-ground sprint transit activates sprint-jumping");
 
                 // Low overhang above head (y = by + 2.5..3.0 ceiling) MUST suppress flat sprint-jumping!
                 for (int x = bx + 1; x <= bx + 6; x++) {
@@ -1143,10 +1308,21 @@ public final class AiFairVisionAndMicroChecks {
                 suite.check(lowCeilCmd.move().sprint() && !lowCeilCmd.move().jump(),
                         "low 3-block ceiling suppresses flat sprint-jumping so AIs never bang heads");
 
-                // Melee jump-crit initiation check ("跳劈 +10%"):
+                // Haste suppresses travel jumps but not an actual one-block climb.
                 for (int x = bx + 1; x <= bx + 6; x++) {
                     level.setBlockAndUpdate(new BlockPos(x, by + 3, bz + 4), Blocks.AIR.defaultBlockState());
                 }
+                var speed = simHero.getAttribute(Attributes.MOVEMENT_SPEED);
+                double initialSpeed = speed.getBaseValue();
+                speed.setBaseValue(0.28);
+                BlockPos step = BlockPos.containing(openStart).east();
+                level.setBlockAndUpdate(step, Blocks.STONE.defaultBlockState());
+                suite.check(nav.step(level, simHero, openObs, sprintGoal, false, true, 12402L).move().jump(),
+                        "departure speed never suppresses a required one-block step-up");
+                level.setBlockAndUpdate(step, Blocks.AIR.defaultBlockState());
+                speed.setBaseValue(initialSpeed);
+
+                // Melee jump-crit initiation check ("跳劈 +10%"):
                 simHero.setPos(openStart.x, openStart.y, openStart.z);
                 simHero.setOnGround(true);
                 for (int k = 0; k < 20; k++) simHero.tickAuthoritative(12410L + k); // recharge attackStrengthScale -> 1.0
@@ -1245,20 +1421,20 @@ public final class AiFairVisionAndMicroChecks {
                     new int[5], new int[]{3, 3, 3, 2, 1});
             var dyingCrystal = new AiObservation.ObjectiveView(
                     UUID.randomUUID(), "CRYSTAL", Faction.GUARDIAN, 3, ownCry, 1920f, 4000f, null, 16.0);
-            var siegeIntel = new AiObservation.EnemyIntelView(
-                    siegeEnemyId, "sulan", AiHeroPool.Role.ASSASSIN, new Vec3(-102, 64, 35), Vec3.ZERO,
-                    0f, 1800f, 2000f, 0f, 100f, 100f, 16, 12,
-                    true, true, false, false, false, false, false, true, true, 0, 0, false, false, 1.0f);
+            var siegeIntel = new AiObservation.EnemyCue(
+                siegeEnemyId, AiHeroPool.Role.ASSASSIN, new Vec3(-102, 64, 35),
+                1800f, 2000f, 0f, 16, true, true,
+                false, false, false,
+                false, false, false, false, 1.0f);
             var jungleBait = enemyView(jungleEnemyId, new Vec3(82, 64, -38), Vec3.ZERO, 1400f, 2000f, false, 12500L);
             var defObs = new AiObservation(12500L, defSelf, List.of(), List.of(jungleBait),
-                    List.of(dyingCrystal), List.of(), List.of(), List.of(), List.of(), arena)
-                    .withLiveSelfAndHazards(defSelf, null, List.of(siegeIntel));
+                    List.of(dyingCrystal), List.of(), List.of(), List.of(), List.of(), arena, List.of(siegeIntel));
             var defSeat = new MatchSeat(UUID.randomUUID(), 0, com.myriad.game.ai.ParticipantType.AI, defSelfId,
                     "ai_0", "[AI] 赤霄", Faction.GUARDIAN, "chixiao", AiDifficulty.HARD, AiStatAssist.NONE);
             var defMacro = new com.myriad.game.ai.tactics.AiMacroPlanner(new com.myriad.game.ai.tactics.AiTeamSignalCoordinator());
             var defPlan = defMacro.evaluate(defObs, new AiReactionBuffer(AiDifficulty.HARD, 77L), defSeat, 12500L);
             suite.check(defPlan.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.DEFEND_BASE,
-                    "dying own crystal under siege triggers DEFEND_BASE via live privileged intel even from 200b away");
+                    "dying own crystal under siege triggers DEFEND_BASE via allied sight even from 200b away");
             suite.check(com.myriad.game.ai.tactics.AiMacroPlanner.shouldRecallNow(defObs, defPlan),
                     "AI >55b away during DEFEND_BASE recalls home immediately instead of walking 35s across map");
             var defMem = new AiReactionBuffer(AiDifficulty.HARD, 77L);
@@ -1331,7 +1507,8 @@ public final class AiFairVisionAndMicroChecks {
             List<AiObservation.EnemyHeroView> enemies,
             List<AiObservation.ObjectiveView> objectives) {
         var self = new AiObservation.SelfState(
-                selfId, Faction.GUARDIAN, "hanze", role, selfPos, selfPos.add(0, 1.62, 0), Vec3.ZERO,
+                selfId, Faction.GUARDIAN, role == AiHeroPool.Role.RANGED_DPS ? "luoxia" : "hanze",
+                role, selfPos, selfPos.add(0, 1.62, 0), Vec3.ZERO,
                 0f, 0f, hp, 100f, 0f, 100f, 100f, 5, 500, 0, true, false, null,
                 false, false, false, false, false, false, false, false, false, false, false,
                 new int[5], new int[]{1, 1, 1, 1, 1});

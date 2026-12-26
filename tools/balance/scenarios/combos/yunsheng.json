@@ -1,6 +1,6 @@
 {
   "scenarioId": "yunsheng.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
   "baselineCommit": "b368acd100b07b5676d709f03d8ac29fb4cf3e04",
   "role": "yunsheng",
@@ -23,7 +23,8 @@
       "no_passive_marks",
       "no_existing_shield"
     ],
-    "aimFriendlyCrane": false
+    "aimFriendlyCrane": false,
+    "allRecipients": true
   },
   "opponentCondition": [
     "solo",
@@ -103,11 +104,35 @@
           "movementSlow": [
             "movement_rate",
             "slow_duration"
+          ]
+        },
+        {
+          "kind": "field_contact",
+          "center": "point",
+          "radius": "radius",
+          "area": true,
+          "effect": "segment.entry",
+          "firstEntry": true,
+          "unconditionalControl": true,
+          "movementSlow": [
+            "movement_rate",
+            "slow_duration"
           ],
           "repeat": [
             "first_entry_poll",
             "field_duration"
           ]
+        },
+        {
+          "kind": "shield",
+          "center": "point",
+          "radius": "radius",
+          "area": true,
+          "at": 0,
+          "target": "allies",
+          "includeSelf": true,
+          "effect": "shield",
+          "duration": "shield_duration"
         },
         {
           "kind": "shield",
@@ -157,29 +182,7 @@
       "source": "src/main/java/com/myriad/character/skills/yunsheng/ConvergingChorusSkill.java",
       "events": [
         {
-          "kind": "heal",
-          "center": "point",
-          "radius": "radius",
-          "area": true,
-          "effect": "heal",
-          "target": "allies",
-          "includeSelf": true,
-          "repeat": [
-            "pulse_interval",
-            "field_duration"
-          ]
-        },
-        {
-          "kind": "field_contact",
-          "center": "point",
-          "radius": "radius",
-          "area": true,
-          "effect": "segment.pulse",
-          "derived": true,
-          "repeat": [
-            "pulse_interval",
-            "field_duration"
-          ]
+          "kind": "chorus"
         }
       ],
       "point": true,
@@ -249,14 +252,14 @@
         "control",
         "support"
       ],
-      "reason": "弧线纸鹤在合成开阔场使用名义飞行时长；视线突变、风墙、敌我准星竞争与受援返蓝的额外动作另采。"
+      "reason": "按直线无遮挡与选择敌友的固定输入计算，未计弹道飞行中换目标、风墙和队友返蓝后的额外操作。"
     },
     "g2_yunsheng_n2": {
       "axes": [
         "damage",
         "control"
       ],
-      "reason": "按固定路线逐刻核对距离；三维视线需另给输入，另列主动切断的脚本。"
+      "reason": "按固定路线逐刻检查双索距离，镜像索与主索打同一人。临时小铃、第三角余波及主动切断镜像索未计。"
     },
     "g2_yunsheng_ma": {
       "axes": [
@@ -264,26 +267,26 @@
         "control",
         "support"
       ],
-      "reason": "按首轮非零刻轮询和逐目标驻留模拟；同刻第零次轮询取决于引擎输入相位，开场几何及视线为冻结值。"
+      "reason": "模拟选点确认与施法者本刻首次更新同刻，再逐周期刷新。延迟到下一刻更新时，首轮触发会顺延。"
     },
     "g2_yunsheng_mb": {
       "axes": [
         "support"
       ],
-      "reason": "假定合法无碰撞着陆并按实际停点范围估盾；墙阻和移动加速带来的有效出手待路径输入。"
+      "reason": "按合法无碰撞落地后的双圈并集与重叠量计算护盾，未估计净化和加速的走位收益。"
     },
     "g2_yunsheng_ua": {
       "axes": [
         "damage",
         "support"
       ],
-      "reason": "冻结无打断和一维落点，用敌我各自驻留判定；局部缓时变化、强制位移、穿插视线须另采。"
+      "reason": "主域和跟随契约队友、界标或自身的副域逐跳计入重叠加成。首次共振按可见敌人计算，未模拟玩家临时换位及强制位移。"
     },
     "g2_yunsheng_ub": {
       "axes": [
         "support"
       ],
-      "reason": "范围盾和实际吸收可计算；移速提高是否保住队友出手依赖路径。"
+      "reason": "按实际受击和单次双圈护盾计入吸收，未模拟主动二段拉人和净化。"
     }
   },
   "scripted": [

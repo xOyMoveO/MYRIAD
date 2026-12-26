@@ -6,8 +6,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 主要 A E-A：护心丹阵（温室双苞护盾阵）
- * 14 格内选点展开半径 4.5 格护心丹阵持续 4 秒，每秒为阵内友军刷新 80 + 25(r-1) + 35%S 护盾（持续 1.25s）；
- * 展开瞬间在阵边缘对称种下 2 株初生灵苞，阵存续期间阵内己方灵苞成长速度翻倍（2.5 秒成熟）且免疫敌方踩踏破坏。
+ * 开阵给全额护盾，后续每秒按比例刷新，保留更强的同源余盾。
+ * 阵内灵苞成长速度翻倍且免疫敌方踩踏。
  */
 public final class HeartPillArraySkill extends AbilitySkill {
     private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 80, 25f, .35f);
@@ -15,9 +15,14 @@ public final class HeartPillArraySkill extends AbilitySkill {
     public static final double RADIUS = 4.5;
     public static final int DURATION_TICKS = 80;
     public static final int SHIELD_TICKS = 25;
+    public static final int REFRESH_INTERVAL = 20;
+    public static final float REFRESH_RATIO = .60f;
     public static final double BUD_EDGE_OFFSET = 3.5;
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD); }
+    @Override public java.util.Map<String, Number> descriptionFields(int rank) {
+        return java.util.Map.of("refresh_pct", Math.round(100 * REFRESH_RATIO), "radius", RADIUS);
+    }
 
     public HeartPillArraySkill(Definition definition) { super(definition); }
 
@@ -28,6 +33,11 @@ public final class HeartPillArraySkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        var array = c.memory("array");
+        if (array.count != 0 && c.now() < array.until) AbilityVisuals.finishFlight(c, array.count);
+        int instance = c.newVisualInstance();
+        array.count = instance;
+        array.until = c.now() + DURATION_TICKS;
         StaffHandCues.release(c);
         Vec3 at = c.point;
         SpiritBuds.registerArray(c.player, at, RADIUS, DURATION_TICKS);
@@ -38,14 +48,22 @@ public final class HeartPillArraySkill extends AbilitySkill {
         SpiritBuds.spawn(c.player, at.add(side.scale(BUD_EDGE_OFFSET)), 0f);
         SpiritBuds.spawn(c.player, at.subtract(side.scale(BUD_EDGE_OFFSET)), 0f);
 
-        pulse(c, at);
-        c.repeat(DURATION_TICKS, 20, i -> pulse(c, at));
+        float opening = SHIELD.value(c);
+        pulse(c, at, opening);
+        // Replacing a field retires its pulses. Existing shields keep their own expiry.
+        c.whileActive(DURATION_TICKS, age -> {
+            if (array.count != instance) return false;
+            if (age > 0 && age % REFRESH_INTERVAL == 0) pulse(c, at, opening * REFRESH_RATIO);
+            return age < DURATION_TICKS;
+        });
     }
 
-    @Override public void present(Cast c) { AbilityVisuals.field(c, c.point, RADIUS, DURATION_TICKS); }
+    @Override public void present(Cast c) {
+        AbilityVisuals.fieldLayer(c, AbilityVfxGeometry.SEAL, c.point.add(0, .06, 0), c.point.add(c.forward(1)),
+                RADIUS, 360, DURATION_TICKS, c.memory("array").count);
+    }
 
-    private static void pulse(Cast c, Vec3 at) {
-        float amount = SHIELD.value(c);
+    private static void pulse(Cast c, Vec3 at, float amount) {
         boolean shieldedSelf = false;
         for (var ally : c.allies(at, RADIUS)) {
             c.shield(ally, amount, SHIELD_TICKS);

@@ -149,8 +149,8 @@ public final class GlacierLanceSkill extends AbilitySkill {
                     c.damage(target, critDmg, DAMAGE.kind());
                     sprayBehindShotgun(c, target, shotgunDir, baseDmg * CONE_RATIO);
                 } else {
-                    c.damage(target, baseDmg, DAMAGE.kind());
-                    FrostShatter.addStacks(c, target, 1);
+                    FrostShatter.damageThen(c, target, baseDmg, DAMAGE.kind(), true,
+                            () -> FrostShatter.addStacks(c, target, 1));
                 }
             }
 
@@ -185,8 +185,8 @@ public final class GlacierLanceSkill extends AbilitySkill {
             if (flat.lengthSqr() > CONE_RANGE * CONE_RANGE + 1.0E-6) continue;
             if (flat.lengthSqr() >= 1.0E-6 && flat.normalize().dot(dir) < cosHalf - 1.0E-6) continue;
             AbilityVisuals.beam(c, blastEye, other.getBoundingBox().getCenter(), 0.12);
-            c.damage(other, splashDmg, DAMAGE.kind(), false);
-            FrostShatter.addStacks(c, other, 2);
+            FrostShatter.damageThen(c, other, splashDmg, DAMAGE.kind(), false,
+                    () -> FrostShatter.addStacks(c, other, 2));
         }
         AbilityVisuals.emit(c, com.myriad.character.ability.AbilityVfxGeometry.ARC,
                 origin.add(0, 0.7, 0), origin.add(dir).add(0, 0.7, 0), CONE_RANGE, CONE_ANGLE, 10, false);

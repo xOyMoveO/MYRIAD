@@ -13,6 +13,7 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 public final class FrostStacksSkill extends AbilitySkill {
     public static final int BASIC_ICD_TICKS = 50;
     public static final int CD_REFUND_TICKS = 40;
+    public static final int REFUND_INTERVAL_TICKS = 1;
     public static final int STACKS = FrostShatter.MAX_STACKS;
     public static final int STACK_WINDOW_TICKS = FrostShatter.STACK_WINDOW_TICKS;
     public static final int IMMUNITY_TICKS = FrostShatter.IMMUNITY_TICKS;

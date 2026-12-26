@@ -19,7 +19,7 @@ class YikeReplayMixin:
         super().__init__(*args, **kwargs)
         self.stance = None
         self.beam = None
-        self.w_until = self.barrier_ready_tick = 0
+        self.barrier_ready_tick = 0
         self.mark_targets = {}
         self.mark_seen = set()
         self.horizontal_path = self.initial.get("casterHorizontalPath", [])
@@ -36,7 +36,7 @@ class YikeReplayMixin:
         return 0 if skill == Q and self.stance else super().cooldown(skill)
 
     def _shot_ready(self):
-        return max(self.stance["next_muzzle"], self.stance["paused_until"],
+        return max(self.stance["next_muzzle"],
                    self.ready.get(Q, 0) if not self.stance["fired"] else 0)
 
     def _exit_stance(self, reason):
@@ -80,7 +80,7 @@ class YikeReplayMixin:
                                                     and skill == self.selected[self.omitted_slot]):
             return False
         if action in ("cast", "recast", "cancel") and self.stance and skill == self.stance["skill"]:
-            if self.config["execution"]["type"] == "apl" and not self.script:
+            if self.execution["type"] == "apl":
                 return False
             self._exit_stance("manual")
             return True
@@ -90,7 +90,7 @@ class YikeReplayMixin:
                 self.channel = None
                 self.record("cancelled", skill=BEAM, channel="beam", manaCost=0)
                 return True
-        if action == "cast" and (self.beam or self.tick < self.w_until):
+        if action == "cast" and self.beam:
             return False
         if action == "cast" and skill == Q:
             form = self.form_rules[self._form_name()]
@@ -106,14 +106,14 @@ class YikeReplayMixin:
                     self.tick < self.ready.get(W, 0) or self.mana_cost(W) > self.mana
                     or self.distance() > self.value(W, "target_range")):
                 return False
-            # A real W request cancels an unpaid Q before it checks W mana or enters point selection.
-            self.channel = None
-            self.record("cancelled", skill=Q, channel="unpaid_windup", paid=False)
-            previous_input_ready, self.input_ready = self.input_ready, self.tick
-            if not super().execute(step):
-                self.input_ready = previous_input_ready
-                self.record("cast_requested", skill=W, accepted=False, reason="unavailable_after_q_cancel")
-            return True
+            # RefractionDenial permits placement during an unpaid Q. Preserve the
+            # actual muzzle deadline and the actor's ongoing recovery.
+            channel, recovery = self.channel, self.input_ready
+            self.channel, self.input_ready = None, self.tick
+            try:
+                return super().execute(step)
+            finally:
+                self.channel, self.input_ready = channel, max(self.input_ready, recovery)
         return super().execute(step)
 
     def begin(self, skill, step):
@@ -144,7 +144,7 @@ class YikeReplayMixin:
             form = self.form_rules[name]
             self.stance = {
                 "form": name, "skill": skill, "end": self.tick + self._form_value(form, "duration"),
-                "next_muzzle": self.tick, "paused_until": 0, "fired": False,
+                "next_muzzle": self.tick, "fired": False,
                 "ammo": self._form_value(form, "shots")
             }
             self.record("stance_entered", skill=skill, form=name, ammo=self.stance["ammo"], manaLeft=self.mana)
@@ -152,12 +152,7 @@ class YikeReplayMixin:
         elif skill == Q:
             self._muzzle(token, label)
         elif skill == W:
-            delay = self.value(W, "warning_ticks")
-            self.w_until = self.tick + delay
-            if self.stance:
-                form = self.form_rules[self.stance["form"]]
-                self.stance["paused_until"] = max(self.stance["paused_until"], self.tick + self._form_value(form, "pauseForW"))
-            self.later(delay, self._explode, W, step["pointBlocks"], token, label)
+            self._explode(W, step["pointBlocks"], token, label)
         elif skill == HEAVY:
             flight = self.value(HEAVY, "flight")
             distance = abs(step["pointBlocks"] - self.position)
@@ -242,7 +237,7 @@ class YikeReplayMixin:
         super().advance()
 
     def basic(self, step):
-        if self.stance or self.beam or self.tick < self.w_until:
+        if self.stance or self.beam:
             return False
         return super().basic(step)
 
@@ -268,5 +263,6 @@ class YikeReplayMixin:
         self.record("passive_mark", skill=MARK, target=target, count=count, untilTick=until)
         if count >= self.value(MARK, "marks_to_trigger"):
             self.formula_hit(enemy, MARK, "damage", indirect=True, rapid=True)
+            self.reduce_cooldown(W, self.value(MARK, "w_cooldown_refund"))
             count = 0
         self.mark_targets[target] = count, until
