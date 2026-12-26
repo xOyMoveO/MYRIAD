@@ -1,5 +1,7 @@
 package com.myriad.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.myriad.character.skills.sulan.GaleThrustSkill;
 import com.myriad.character.skills.sulan.ThousandWindDashSkill;
 import com.myriad.character.skills.sulan.WindEyes;
@@ -11,10 +13,14 @@ import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.registry.ModItems;
 import java.util.List;
 import java.util.function.BiPredicate;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -49,6 +55,7 @@ public final class SulanWorldPreview {
     public record AimClip(Vec3 end, boolean wallBlocked, double distance) {}
 
     private static volatile HudCue current = HudCue.EMPTY;
+    private static volatile int currentQAimEyeId = 0;
 
     private SulanWorldPreview() {}
 
@@ -58,6 +65,7 @@ public final class SulanWorldPreview {
 
     public static void reset() {
         current = HudCue.EMPTY;
+        currentQAimEyeId = 0;
     }
 
     public static void tick(Minecraft mc) {
@@ -112,6 +120,7 @@ public final class SulanWorldPreview {
                         (a, b) -> ThousandWindDashSkill.hasClearLeg(level, a, b))
                 : List.of();
 
+        currentQAimEyeId = qEye == null ? 0 : qEye.id();
         current = new HudCue(
                 qWindowOpen,
                 qStage,
@@ -277,5 +286,187 @@ public final class SulanWorldPreview {
             particle.setParticleSpeed(0, 0, 0);
             particle.setLifetime(life);
         }
+    }
+
+    /**
+     * Owner-only fullbright 3D highlight for Sulan's active Wind Eyes:
+     * luminous dual ground ring + translucent glow band + rising vertical beacon + floating diamond sigil.
+     */
+    public static void collectSubmits(LevelRenderContext context) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || mc.player == null) return;
+        var data = ClientDataHolder.get();
+        if (data == null || !data.modEnabled() || !"sulan".equals(data.characterId())
+                || !mc.player.isAlive() || mc.player.isSpectator()
+                || mc.getCameraEntity() != mc.player) {
+            return;
+        }
+        Vec3 cameraPos = context.levelState().cameraRenderState.pos;
+        if (cameraPos == null) return;
+
+        ClientLevel level = mc.level;
+        long now = level.getGameTime();
+        List<WindEyes.EyeRef> eyes = SulanClientState.previewEyes(mc.player.getId(), now);
+        if (eyes.isEmpty()) return;
+
+        PoseStack poseStack = context.poseStack();
+        SubmitNodeCollector collector = context.submitNodeCollector();
+        boolean reduced = LobbyClient.reducedMotion();
+        double timeSec = (now + context.levelState().worldPartialTicks) / 20.0;
+        float pulse = reduced ? 0.5f : (0.5f + 0.5f * Mth.sin((float) (timeSec * 5.2)));
+        boolean fullCap = eyes.size() >= WindEyes.MAX_EYES;
+        HudCue cue = current;
+        int qAimId = currentQAimEyeId;
+
+        for (int idx = 0; idx < eyes.size(); idx++) {
+            WindEyes.EyeRef eye = eyes.get(idx);
+            Vec3 pos = eye.pos();
+            double dx = pos.x - cameraPos.x;
+            double dy = pos.y - cameraPos.y;
+            double dz = pos.z - cameraPos.z;
+            if (dx * dx + dy * dy + dz * dz > 72.0 * 72.0) continue;
+
+            long rem = Math.max(0L, eye.expiresAt() - now);
+            boolean expiring = rem <= 40L;
+            boolean oldestEvict = fullCap && idx == 0;
+            boolean highlightedTarget = eye.id() == qAimId || eye.id() == cue.ultFirstEyeId();
+
+            int outerLine;
+            int innerLine;
+            int bandFill;
+            int crystalFill;
+            if (highlightedTarget) {
+                outerLine = 0xFFFFE98A;
+                innerLine = 0xFFF7FFF8;
+                bandFill = 0x4EFFE484;
+                crystalFill = 0x99FFF0A8;
+            } else if (expiring || oldestEvict) {
+                outerLine = 0xFFF8CF72;
+                innerLine = 0xFF8CFFDF;
+                bandFill = 0x42F5C86A;
+                crystalFill = 0x82FFE094;
+            } else {
+                outerLine = 0xFF6BFFE2;
+                innerLine = 0xFFF4FFE8;
+                bandFill = 0x4464FFD8;
+                crystalFill = 0x887EFFDF;
+            }
+
+            double outerR = (highlightedTarget ? 1.04 : 0.94) + 0.05 * pulse;
+            double innerR = 0.62;
+            float yRing = (float) (dy + 0.07);
+            submitHighlightRing(poseStack, collector, (float) dx, yRing, (float) dz,
+                    (float) innerR, (float) outerR, outerLine, innerLine, bandFill, highlightedTarget ? 3.2f : 2.6f);
+
+            // Luminous vertical spire + rotating floating diamond beacon so Wind Eyes stand out over terrain/combat.
+            float spireTop = (float) (dy + (highlightedTarget ? 2.15 : 1.85));
+            float crystalY = (float) (dy + 1.24 + (reduced ? 0.0 : 0.09 * Mth.sin((float) (timeSec * 3.8 + idx * 1.4))));
+            float crystalR = highlightedTarget ? 0.28f : 0.23f;
+            float crystalH = highlightedTarget ? 0.44f : 0.36f;
+            float rot = reduced ? 0.0f : (float) (timeSec * 2.2 + idx * 1.1);
+            submitEyeBeacon(poseStack, collector, (float) dx, yRing, spireTop, crystalY, (float) dz,
+                    crystalR, crystalH, rot, outerLine, innerLine, crystalFill);
+        }
+    }
+
+    private static void submitHighlightRing(
+            PoseStack poseStack, SubmitNodeCollector collector,
+            float cx, float cy, float cz, float innerR, float outerR,
+            int outerLine, int innerLine, int bandFill, float lineWidth) {
+        final int segs = 28;
+        float[] ox = new float[segs], oz = new float[segs];
+        float[] ix = new float[segs], iz = new float[segs];
+        for (int i = 0; i < segs; i++) {
+            double a = Math.TAU * i / segs;
+            float ca = (float) Math.cos(a);
+            float sa = (float) Math.sin(a);
+            ox[i] = cx + ca * outerR;
+            oz[i] = cz + sa * outerR;
+            ix[i] = cx + ca * innerR;
+            iz[i] = cz + sa * innerR;
+        }
+        collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buf) -> {
+            for (int i = 0; i < segs; i++) {
+                int j = (i + 1) % segs;
+                quad(buf, pose, ix[i], cy, iz[i], ox[i], cy, oz[i], ox[j], cy, oz[j], ix[j], cy, iz[j], bandFill);
+            }
+        });
+        collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucentNoDepthWrite(), (pose, buf) -> {
+            for (int i = 0; i < segs; i++) {
+                int j = (i + 1) % segs;
+                line(buf, pose, ox[i], cy + 0.01f, oz[i], ox[j], cy + 0.01f, oz[j], outerLine, lineWidth);
+                line(buf, pose, ix[i], cy + 0.015f, iz[i], ix[j], cy + 0.015f, iz[j], innerLine, lineWidth * 0.72f);
+            }
+        });
+    }
+
+    private static void submitEyeBeacon(
+            PoseStack poseStack, SubmitNodeCollector collector,
+            float cx, float yBase, float yTop, float cy, float cz,
+            float r, float h, float rot, int outerLine, int innerLine, int crystalFill) {
+        float[] px = new float[4];
+        float[] pz = new float[4];
+        for (int i = 0; i < 4; i++) {
+            float a = rot + i * Mth.HALF_PI;
+            px[i] = cx + Mth.cos(a) * r;
+            pz[i] = cz + Mth.sin(a) * r;
+        }
+        float topY = cy + h;
+        float botY = cy - h;
+        int beamColor = (0xA8 << 24) | (outerLine & 0x00FFFFFF);
+
+        // Translucent octahedron faces + luminous vertical beacon column.
+        collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, buf) -> {
+            for (int i = 0; i < 4; i++) {
+                int j = (i + 1) % 4;
+                quad(buf, pose, cx, topY, cz, px[i], cy, pz[i], px[j], cy, pz[j], cx, topY, cz, crystalFill);
+                quad(buf, pose, cx, botY, cz, px[j], cy, pz[j], px[i], cy, pz[i], cx, botY, cz, crystalFill);
+            }
+            float pillarR = 0.075f;
+            int pillarFill = (0x34 << 24) | (outerLine & 0x00FFFFFF);
+            quad(buf, pose, cx - pillarR, yBase, cz, cx + pillarR, yBase, cz,
+                    cx + pillarR * 0.5f, yTop, cz, cx - pillarR * 0.5f, yTop, cz, pillarFill);
+            quad(buf, pose, cx, yBase, cz - pillarR, cx, yBase, cz + pillarR,
+                    cx, yTop, cz + pillarR * 0.5f, cx, yTop, cz - pillarR * 0.5f, pillarFill);
+        });
+
+        // Crisp fullbright wireframe diamond + center vertical shaft.
+        collector.submitCustomGeometry(poseStack, RenderTypes.linesTranslucentNoDepthWrite(), (pose, buf) -> {
+            line(buf, pose, cx, yBase, cz, cx, yTop, cz, beamColor, 2.0f);
+            for (int i = 0; i < 4; i++) {
+                int j = (i + 1) % 4;
+                line(buf, pose, cx, topY, cz, px[i], cy, pz[i], innerLine, 2.2f);
+                line(buf, pose, cx, botY, cz, px[i], cy, pz[i], outerLine, 2.0f);
+                line(buf, pose, px[i], cy, pz[i], px[j], cy, pz[j], innerLine, 2.2f);
+            }
+        });
+    }
+
+    private static void line(
+            VertexConsumer buf, PoseStack.Pose pose,
+            float x1, float y1, float z1, float x2, float y2, float z2, int argb, float width) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float dz = z2 - z1;
+        float len = Mth.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1.0E-5f) return;
+        float nx = dx / len;
+        float ny = dy / len;
+        float nz = dz / len;
+        buf.addVertex(pose, x1, y1, z1).setColor(argb).setNormal(pose, nx, ny, nz).setLineWidth(width);
+        buf.addVertex(pose, x2, y2, z2).setColor(argb).setNormal(pose, nx, ny, nz).setLineWidth(width);
+    }
+
+    private static void quad(
+            VertexConsumer buf, PoseStack.Pose pose,
+            float x1, float y1, float z1,
+            float x2, float y2, float z2,
+            float x3, float y3, float z3,
+            float x4, float y4, float z4,
+            int argb) {
+        buf.addVertex(pose, x1, y1, z1).setColor(argb);
+        buf.addVertex(pose, x2, y2, z2).setColor(argb);
+        buf.addVertex(pose, x3, y3, z3).setColor(argb);
+        buf.addVertex(pose, x4, y4, z4).setColor(argb);
     }
 }

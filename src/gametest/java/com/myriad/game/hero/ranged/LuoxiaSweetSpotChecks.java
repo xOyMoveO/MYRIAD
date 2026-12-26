@@ -629,10 +629,10 @@ public final class LuoxiaSweetSpotChecks {
         }
     }
 
-    /** Lane 5: R-A 千羽照野引爆霞痕向 5 格内至多 2 敌弹射 60% 箭片，后续轮次主目标 +15% 增伤，完毕赋「瞬弦流霞」。 */
+    /** Lane 5: R-A 千羽照野引爆霞痕向 5 格内至多 2 敌弹射 60% 箭片，后续轮次主目标 +15% 增伤，每波随当前朝向射出，完毕赋「瞬弦流霞」。 */
     private final class ThousandFeathersRicochetLane implements Lane {
-        final ServerPlayer luoxia, mainTarget, side1, side2;
-        float hpBeforeR, dmgMain, dmgSide1, dmgSide2;
+        final ServerPlayer luoxia, mainTarget, side1, side2, rearTarget;
+        float hpBeforeR, dmgMain, dmgSide1, dmgSide2, dmgRear;
 
         ThousandFeathersRicochetLane(int idx) {
             Vec3 origin = prepareLane(idx);
@@ -640,7 +640,8 @@ public final class LuoxiaSweetSpotChecks {
             mainTarget = spawnHero("shuo", Faction.DESTRUCTION, origin.add(0, 0, 7), null);
             side1 = spawnHero("shuo", Faction.DESTRUCTION, origin.add(3, 0, 7), null);
             side2 = spawnHero("shuo", Faction.DESTRUCTION, origin.add(-3, 0, 7), null);
-            for (var t : List.of(mainTarget, side1, side2)) zeroArmor(t);
+            rearTarget = spawnHero("shuo", Faction.DESTRUCTION, origin.add(0, 0, -3), null);
+            for (var t : List.of(mainTarget, side1, side2, rearTarget)) zeroArmor(t);
             var d = PlayerDataProvider.get(luoxia);
             d.setSkillLevel(FirstGroupSkills.node("luoxia", 2).getId(), 1); // Q
             d.setSkillLevel(FirstGroupSkills.node("luoxia", 6).getId(), 1); // R-A
@@ -658,6 +659,19 @@ public final class LuoxiaSweetSpotChecks {
                 dmgSide1 = side1.getMaxHealth() - side1.getHealth();
                 dmgSide2 = side2.getMaxHealth() - side2.getHealth();
                 h.assertTrue(LuoxiaBow.hasInstantSweetSpot(luoxia), "R-A grants Instant Sweet-Spot on final volley");
+                h.assertTrue(rearTarget.getHealth() == rearTarget.getMaxHealth(), "Rear target untouched before turn test");
+            }
+            if (age == 65) {
+                PlayerDataProvider.get(luoxia).setCooldown("luoxia_thousand_feathers", 0);
+                luoxia.setYRot(0);
+                SkillSystem.cast(luoxia, CharacterType.SLOT_R);
+            }
+            if (age == 75) {
+                // Wave 1 fired toward +Z; turn 180° toward -Z so Wave 2 & 3 fire at rearTarget.
+                luoxia.setYRot(180);
+            }
+            if (age == 115) {
+                dmgRear = rearTarget.getMaxHealth() - rearTarget.getHealth();
             }
         }
 
@@ -669,6 +683,9 @@ public final class LuoxiaSweetSpotChecks {
             // side1 & side2 各受到 60% * 70 = 42 弹射伤害
             h.assertTrue(Math.abs(dmgSide1 - 42f) < 0.5f && Math.abs(dmgSide2 - 42f) < 0.5f,
                     "R-A ricochets 60% arrow shard (42) to up to 2 nearby enemies: " + dmgSide1 + "/" + dmgSide2);
+            // Wave 2 & 3 after 180° turn each hit rearTarget for 70 -> 140
+            h.assertTrue(Math.abs(dmgRear - 140f) < 1.0f,
+                    "R-A waves align to current player facing across 180° turn (140): " + dmgRear);
         }
     }
 

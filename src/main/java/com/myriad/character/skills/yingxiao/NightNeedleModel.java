@@ -10,6 +10,7 @@ import java.util.*;
 
 /** Immutable cached model from the validated editable BBModel source, no display entities. */
 public final class NightNeedleModel {
+    public static final double LENGTH=1.90;
     private record Face(Vec3 a,Vec3 b,Vec3 c,Vec3 d,float u0,float v0,float u1,float v1,int shade){}
     private static final Map<String,List<Face>> MESHES=load();
     private NightNeedleModel(){}
@@ -32,7 +33,7 @@ public final class NightNeedleModel {
         }catch(Exception e){throw new IllegalStateException("Cannot load Night needle",e);}
     }
     public static int faces(boolean low){return MESHES.get(low?"lod":"body").size();}
-    /** Source +Y maps to real 3D travel. Tip is precisely at tip, tail 1.25 blocks behind. */
+    /** Source +Y maps to real 3D travel. Tip is precisely at tip, tail LENGTH blocks behind. */
     public static void append(List<Quad> out,Vec3 tip,Vec3 direction,boolean low,float alpha){
         Vec3 f=direction.normalize(),s=f.cross(new Vec3(0,1,0));
         if(s.lengthSqr()<1E-8)s=new Vec3(1,0,0);else s=s.normalize();
@@ -42,7 +43,7 @@ public final class NightNeedleModel {
                 q.shade,alpha,AbilityVfxMaterials.NIGHT_NEEDLE_MODEL,false,q.u0,q.u1,q.v0,q.v1));
     }
     private static Vec3 world(Vec3 p,Vec3 tip,Vec3 f,Vec3 s,Vec3 u){
-        double scale=1.25/64;
+        double scale=LENGTH/64;
         return tip.add(f.scale((p.y-64)*scale)).add(s.scale(p.x*scale)).add(u.scale(p.z*scale));
     }
 }

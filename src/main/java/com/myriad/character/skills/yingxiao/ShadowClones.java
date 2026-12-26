@@ -6,8 +6,12 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.SkillTargets;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.ShadowClonesPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -77,6 +81,7 @@ public final class ShadowClones {
     private record AttackOrigin(Vec3 pos, boolean fromClone) {}
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger();
+    private static final AtomicLong NEXT_SEQ = new AtomicLong();
     private static final Map<UUID, OwnerState> STATES = new HashMap<>();
     private static final ThreadLocal<Deque<AttackOrigin>> ATTACK_ORIGINS = ThreadLocal.withInitial(ArrayDeque::new);
 
@@ -127,6 +132,7 @@ public final class ShadowClones {
 
         if (visualCast != null) NightVisuals.cloneSpawn(visualCast, created);
         syncHud(player, data, state, now);
+        syncSnapshots(player);
         return created;
     }
 
@@ -137,7 +143,10 @@ public final class ShadowClones {
         ServerLevel level = player.level();
         long now = level.getGameTime();
         boolean changed = pruneExpired(player, state, level, now, true);
-        if (changed) syncHud(player, PlayerDataProvider.get(player), state, now);
+        if (changed) {
+            syncHud(player, PlayerDataProvider.get(player), state, now);
+            syncSnapshots(player);
+        }
         List<Clone> result = new ArrayList<>(2);
         if (state.regular != null) result.add(state.regular);
         if (state.ultimate != null) result.add(state.ultimate);
@@ -196,6 +205,7 @@ public final class ShadowClones {
             Cast visualCast = visualCast(player);
             if (visualCast != null) NightVisuals.cloneExpire(visualCast, removed.pos());
             syncHud(player, PlayerDataProvider.get(player), state, now);
+            syncSnapshots(player);
         }
         return removed;
     }
@@ -209,6 +219,7 @@ public final class ShadowClones {
         long now = level.getGameTime();
         if (pruneExpired(player, state, level, now, true)) {
             syncHud(player, PlayerDataProvider.get(player), state, now);
+            syncSnapshots(player);
         }
         if (canSwapTo(player, state.regular)) return state.regular;
         if (canSwapTo(player, state.ultimate)) return state.ultimate;
@@ -236,6 +247,7 @@ public final class ShadowClones {
         else return null;
         Cast visualCast = visualCast(player);
         if (visualCast != null) NightVisuals.cloneSpawn(visualCast, moved);
+        syncSnapshots(player);
         return moved;
     }
 
@@ -336,7 +348,7 @@ public final class ShadowClones {
         }
         ServerLevel level = player.level();
         long now = level.getGameTime();
-        pruneExpired(player, state, level, now, true);
+        boolean pruned = pruneExpired(player, state, level, now, true);
         int e = syncRecastWindow(player, "g1_yingxiao_mb", true);
         int r = syncRecastWindow(player, "g1_yingxiao_ua", false);
         boolean changed = data.getDirectBuff(RETURN_E) != e || data.getDirectBuff(RETURN_R) != r;
@@ -348,8 +360,12 @@ public final class ShadowClones {
         syncHud(player, data, state, now);
 
         if (state.regular == null && state.ultimate == null) {
+            if (pruned) syncSnapshots(player);
             if (!state.vanishStealthActive) STATES.remove(player.getUUID());
             return;
+        }
+        if (pruned || now % 4 == 0) {
+            syncSnapshots(player);
         }
         if (now % 6 == 0) {
             Cast visualCast = visualCast(player);
@@ -394,7 +410,50 @@ public final class ShadowClones {
             data.setBuff("g1_yingxiao_mb_recast", 0);
             data.setBuff("g1_yingxiao_ua_recast", 0);
         }
-        if (state != null) state.vanishStealthActive = false;
+        if (state != null) {
+            state.vanishStealthActive = false;
+            syncSnapshots(player);
+        }
+    }
+
+    /** Builds a fog-of-war-safe snapshot of visible clones for a viewer. */
+    public static ShadowClonesPayload snapshotFor(ServerPlayer owner, ServerPlayer viewer, long seq) {
+        if (owner == null) return new ShadowClonesPayload(0, new UUID(0L, 0L), seq, List.of());
+        OwnerState state = STATES.get(owner.getUUID());
+        List<ShadowClonesPayload.CloneEntry> entries = new ArrayList<>(2);
+        if (state != null && owner.level() instanceof ServerLevel level) {
+            long now = level.getGameTime();
+            boolean ownerView = viewer == owner || (viewer != null && viewer.getUUID().equals(owner.getUUID()));
+            for (Clone clone : new Clone[]{state.regular, state.ultimate}) {
+                if (clone == null || clone.level() != level || now >= clone.expiresAt()) continue;
+                if (!ownerView && viewer != null) {
+                    if (viewer.level() != level) continue;
+                    if (viewer.position().distanceToSqr(clone.pos()) > 72.0 * 72.0) continue;
+                    if (!VisionSystem.canSeePosition(viewer, clone.pos().add(0, 0.9, 0))) continue;
+                }
+                int kindCode = clone.isUltimate()
+                        ? ShadowClonesPayload.KIND_ULTIMATE
+                        : (clone.expiresAt() - clone.createdAt() == REMNANT_TICKS
+                                ? ShadowClonesPayload.KIND_REMNANT
+                                : ShadowClonesPayload.KIND_REGULAR);
+                float yawDeg = (float) Math.toDegrees(Math.atan2(-clone.facing().x, clone.facing().z));
+                int rem = Math.clamp(clone.remainingTicks(now), 0, ShadowClonesPayload.MAX_LIFETIME_TICKS);
+                entries.add(new ShadowClonesPayload.CloneEntry(
+                        clone.id(), clone.pos().x, clone.pos().y, clone.pos().z, yawDeg, kindCode, rem));
+            }
+        }
+        return new ShadowClonesPayload(owner.getId(), owner.getUUID(), seq, entries);
+    }
+
+    private static void syncSnapshots(ServerPlayer owner) {
+        if (owner == null || !(owner.level() instanceof ServerLevel level)) return;
+        if (owner.connection != null) {
+            Packets.sendToPlayer(owner, snapshotFor(owner, owner, NEXT_SEQ.incrementAndGet()));
+        }
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer == null || viewer.getUUID().equals(owner.getUUID()) || viewer.connection == null) continue;
+            Packets.sendToPlayer(viewer, snapshotFor(owner, viewer, NEXT_SEQ.incrementAndGet()));
+        }
     }
 
     public static void clearAll() {

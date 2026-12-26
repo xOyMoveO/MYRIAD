@@ -47,7 +47,7 @@ public final class RosterVfxTuningChecks {
                         var p = new AbilityVfxPayload(1,-1,theme,2,AbilityVfxGeometry.FLIGHT,start,end,.36f,signal,3,100,false,9);
                         int material = theme == 11 ? KEHENG_PROJECTILE_MODEL : YIKE_PROJECTILE_MODEL;
                         String key = theme == 11 ? (low ? "needle_lod" : "needle") : YikeVfxGeometry.modelKey(signal,low);
-                        double oldLength = theme == 11 ? .92 : signal == YikeVfx.BASIC ? .22 : signal == YikeVfx.HEAVY ? 1.2 : .62;
+                        double oldLength = theme == 11 ? .92 : signal == YikeVfx.BASIC ? .44 : signal == YikeVfx.HEAVY ? 1.2 : .62;
                         var original = new ArrayList<Quad>();
                         models.append(original,key,tip,direction,oldLength,material,theme == 11 ? .98f : 1);
                         var body = AbilityVfxGeometry.build(p,.7f,low).stream().filter(q -> q.material() == material).toList();

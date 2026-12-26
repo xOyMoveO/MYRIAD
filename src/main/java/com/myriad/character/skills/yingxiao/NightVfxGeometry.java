@@ -11,7 +11,15 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 /** Authored ash-gray sprite layers with real depth separation, never a generic voxel projectile. */
 public final class NightVfxGeometry {
     public static net.minecraft.world.phys.AABB bounds(AbilityVfxPayload p) {
-        return new net.minecraft.world.phys.AABB(p.from(),p.to()).inflate(Math.max(2.1,p.radius()*1.85+.4));
+        return new net.minecraft.world.phys.AABB(p.from(),p.to()).inflate(Math.max(2.6,p.radius()*1.85+.4));
+    }
+    /** Persistent planar trajectory wake for Shadow Dagger (Q) flights so the full 3D path reads crisply. */
+    public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload p) {
+        if(p.theme()!=0||p.kind()!=FLIGHT||p.variant()!=2||p.instance()<=0
+                ||p.from().distanceToSqr(p.to())<1E-8)return null;
+        int wakeLife=p.angle()==NightVisuals.REMNANT?5:7;
+        return new AbilityVfxPayload(p.owner(),-1,0,p.variant(),TRAIL,
+                p.from(),p.to(),p.radius(),p.angle(),wakeLife,p.started(),false);
     }
     private static final Vec3 UP=new Vec3(0,1,0),X=new Vec3(1,0,0),Z=new Vec3(0,0,1);
     private static final int WHITE=0xFFFFFF,ASH=0xB8B8B8,SILVER=0xD8D8D8;
@@ -193,24 +201,35 @@ public final class NightVfxGeometry {
                 if(delta.lengthSqr()<1E-8)return;
                 var tip=at.lerp(end,Math.clamp(age,0,1));
                 if (p.angle()==NightVisuals.REGULAR || p.angle()==NightVisuals.ULTIMATE) {
-                    // Separate wisps frame the same needle. The ultimate adds a third centre streak.
+                    // Twin wisps frame the needle with a crisp converging centre trajectory core.
+                    boolean ult=p.angle()==NightVisuals.ULTIMATE;
+                    wake(at.subtract(f.scale(ult?1.10:.78)),tip,ult?.19:.15,.98);
                     for (int sign : new int[]{-1,1}) {
-                        Vec3 tail=at.subtract(f.scale(.69)).add(s.scale(sign*.17));
-                        wake(tail,tip,.15,.90);
+                        Vec3 sideOff=s.scale(sign*.19);
+                        wake(at.subtract(f.scale(ult?.88:.68)).add(sideOff),tip.add(sideOff),.16,.92);
                     }
-                    if(p.angle()==NightVisuals.ULTIMATE)wake(at.subtract(f.scale(.98)),tip,.13,.97);
                 } else if(p.angle()==NightVisuals.REMNANT) {
-                    wake(at.subtract(f.scale(.32)),tip,.26,.76);
-                } else wake(at.subtract(f.scale(.85)),tip,.66,.96);
+                    wake(at.subtract(f.scale(.48)),tip,.30,.84);
+                    wake(at.subtract(f.scale(.24)),tip,.13,.94);
+                } else {
+                    // Main Shadow Dagger: high-contrast silver core rail + wide outer shadow sheath + speed lines.
+                    wake(at.subtract(f.scale(1.10)),tip,.68,.92);
+                    wake(at.subtract(f.scale(.55)),tip,.24,1.0);
+                    if(!low)for(int sign:new int[]{-1,1}){
+                        Vec3 sideOffset=s.scale(sign*.14);
+                        wake(at.subtract(f.scale(.78)).add(sideOffset),tip.add(sideOffset),.10,.86);
+                    }
+                }
                 // One packet is one tick of travel. Old frames fade as smoke, never park a knife.
                 if(age<1){
                     if(p.variant()==2)NightNeedleModel.append(out,tip,f,low,fade);
                     else blade(tip,f,.25+phase*.2,1,.98);
                 }
-                if(!low)for(int i=0;i<3;i++)smoke(tip.subtract(f.scale(.65+i*.32)),.23+i*.04,phase+i,.36-i*.06,i*2);
+                if(!low)for(int i=0;i<3;i++)smoke(tip.subtract(f.scale(.72+i*.38)),.24+i*.05,phase+i,.38-i*.06,i*2);
             }
             case TRAIL,BEAM -> {
                 if(delta.lengthSqr()<1E-8)return;
+                if(p.kind()==TRAIL&&p.variant()==2){daggerTrajectory(at,end,f,s);return;}
                 wake(at,end,p.kind()==TRAIL?.78:.34,.94);
                 if(p.kind()==TRAIL&&!low) {
                     var lifted=at.add(0,.58*(1-progress),0);
@@ -353,6 +372,42 @@ public final class NightVfxGeometry {
             Vec3 head=at.add(s.scale(.4-t*.8)).add(f.scale(.25));
             slash(head,f,.42,1.1-t*.45,.92);
             if(!low)wake(at.add(s.scale(.45)),head,.12,.55);
+        }
+    }
+    /** Crisp lingering 3D trajectory ribbon for Shadow Dagger (Q) segments, strictly bounded in [at, end]. */
+    private void daggerTrajectory(Vec3 at,Vec3 end,Vec3 f,Vec3 s){
+        var u=s.cross(f).normalize();
+        double reveal=p.life()<=8?Math.clamp(age,.35,1.0):1.0;
+        Vec3 tip=at.lerp(end,reveal);
+        Vec3 tail=at.lerp(tip,progress*progress*.72);
+        var seg=tip.subtract(tail);
+        if(seg.lengthSqr()<1E-8)return;
+        double halfLen=seg.length()*.5;
+        Vec3 mid=tail.lerp(tip,.5);
+        double energy=Math.pow(1-progress,1.25);
+        boolean clone=p.angle()==NightVisuals.REGULAR||p.angle()==NightVisuals.ULTIMATE||p.angle()==NightVisuals.REMNANT;
+        boolean ult=p.angle()==NightVisuals.ULTIMATE;
+        double coreW=(clone?(ult?.14:.11):.16)*(1-.38*progress);
+        double sheathW=(clone?(ult?.32:.26):.40)*(1-.32*progress);
+        // High-contrast crossed bright trajectory core rail (readable from any viewing angle).
+        plane(mid,f,s,halfLen,coreW,NIGHT_GRAY_WAKE,WHITE,.96*energy,0,false);
+        plane(mid,f,u,halfLen,coreW*.94,NIGHT_GRAY_WAKE,WHITE,.92*energy,1,false);
+        // Wider tapered outer ink sheath.
+        plane(mid,f,s,halfLen,sheathW,NIGHT_GRAY_WAKE,SILVER,.72*energy,2,false);
+        plane(mid,f,u,halfLen,sheathW*.88,NIGHT_GRAY_WAKE,ASH,.64*energy,4,false);
+        if(!low){
+            if(clone&&p.angle()!=NightVisuals.REMNANT){
+                double spread=.15*(1-.45*progress);
+                for(int sign:new int[]{-1,1}){
+                    plane(mid.add(s.scale(sign*spread)),f,u,halfLen*.92,.075*(1-.3*progress),
+                            NIGHT_GRAY_WAKE,ult?WHITE:SILVER,.72*energy,sign>0?3:5,false);
+                }
+            }else if(!clone&&progress<.72){
+                Vec3 glint=tail.lerp(tip,.74);
+                plane(glint,f,s.add(u).normalize(),Math.min(.28,halfLen*.45),.09*(1-progress),
+                        NIGHT_GRAY_BLADE,WHITE,.84*energy,0,false);
+            }
+            smoke(mid,.18+.12*progress,phase,.34*energy,2);
         }
     }
 }

@@ -167,6 +167,18 @@ public final class YingxiaoShadowCloneChecks {
                         && data.getBuff(ShadowClones.BUFF_COUNT) == 2
                         && data.getBuff(ShadowClones.BUFF_CAP) == 2,
                         "Ultimate period allows temporary cap 2 (1 regular + 1 ultimate)");
+                var snap = ShadowClones.snapshotFor(actor, actor, 1L);
+                h.assertTrue(snap.valid() && snap.clones().size() == 2
+                                && snap.ownerId() == actor.getId() && snap.ownerUuid().equals(actor.getUUID()),
+                        "Shadow clone translucent-player snapshot carries both active clones");
+                var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+                try {
+                    com.myriad.network.payload.ShadowClonesPayload.CODEC.encode(buf, snap);
+                    h.assertTrue(snap.equals(com.myriad.network.payload.ShadowClonesPayload.CODEC.decode(buf)),
+                            "ShadowClonesPayload wire roundtrip matches exactly");
+                } finally {
+                    buf.release();
+                }
             }
             if (tick == 90) {
                 h.assertTrue(ShadowClones.isAlive(actor, secondId), "Regular clone remains alive before 90 ticks elapse");

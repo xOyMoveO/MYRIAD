@@ -46,7 +46,7 @@ public final class YikeVfxGeometry {
     }
     public static int modelFaces(int signal,boolean reduced){return MODELS.faces(modelKey(signal,reduced));}
     public static int modelParts(int signal,boolean reduced){return MODELS.parts(modelKey(signal,reduced));}
-    public static double modelLength(int signal){return (signal==BASIC?.22:signal==HEAVY?1.2:signal==SHRAPNEL?.42:.62)*RosterVfxTuning.PROJECTILE_SCALE;}
+    public static double modelLength(int signal){return (signal==BASIC?.44:signal==HEAVY?1.2:signal==SHRAPNEL?.42:.62)*RosterVfxTuning.PROJECTILE_SCALE;}
     public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload p){
         if(!movingBody(p)||p.from().distanceToSqr(p.to())<1E-10)return null;
         int s=signal(p);
@@ -307,9 +307,9 @@ public final class YikeVfxGeometry {
             coil(at,end,s,v,r*(signal==BASIC?.32:.84),p.started()*twist,travelled*twist,
                     signal==SHRAPNEL||signal==SHELL_REFRACT_2?ACCENT:PHOTON,alpha*.84,5);
             if(signal==BASIC){
-                Vec3 start=end.lerp(at,.22);tailLayer(start,end,s.scale(.014),s.scale(.006),PHOTON,.55*alpha);
-                for(int i=0;i<2;i++){Vec3 center=start.lerp(end,.35+i*.32).add(v.scale(i==0?.025:-.025));double length=start.distanceTo(end)*.04;
-                    face(center.add(f.scale(length)).add(s.scale(.007)),center.subtract(f.scale(length)).add(s.scale(.007)),center.subtract(f.scale(length)).subtract(s.scale(.007)),center.add(f.scale(length)).subtract(s.scale(.007)),ACCENT,.6*alpha);}
+                Vec3 start=end.lerp(at,.22);tailLayer(start,end,s.scale(.026),s.scale(.011),PHOTON,.62*alpha);
+                for(int i=0;i<2;i++){Vec3 center=start.lerp(end,.35+i*.32).add(v.scale(i==0?.042:-.042));double length=start.distanceTo(end)*.05;
+                    face(center.add(f.scale(length)).add(s.scale(.013)),center.subtract(f.scale(length)).add(s.scale(.013)),center.subtract(f.scale(length)).subtract(s.scale(.013)),center.add(f.scale(length)).subtract(s.scale(.013)),ACCENT,.66*alpha);}
             }else if(signal==SHRAPNEL){
                 tailLayer(at,end,s.scale(r*.58),s.scale(r*.18),ACCENT,.72*alpha);
                 tailLayer(at,end,v.scale(r*.30),v.scale(r*.10),CORE,.82*alpha);
@@ -334,10 +334,10 @@ public final class YikeVfxGeometry {
             double length=modelLength(signal);
             MODELS.append(mesh,modelKey(signal,reduced),head,f,length,YIKE_PROJECTILE_MODEL,1);
             Vec3 rear=head.subtract(f.scale(length*.95)),front=head.subtract(f.scale(length*.08));
-            tailLayer(rear,front,s.scale(r*(basic?.75:shrapnel?.85:refr2?1.12:1.05)),s.scale(r*(refr2?.32:.24)),refr2?ACCENT:PHOTON,refr2?.68:.50);
+            tailLayer(rear,front,s.scale(r*(basic?.88:shrapnel?.85:refr2?1.12:1.05)),s.scale(r*(refr2?.32:.24)),refr2?ACCENT:PHOTON,refr2?.68:.50);
             tailLayer(rear,front,v.scale(r*(refr2?.66:.55)),v.scale(r*(refr2?.26:.15)),CORE,refr2?.78:.42);
             double spin=time*(refr2?2.6:refr1?1.8:1.1);
-            double lens=r*(basic?.82:heavy?1.14:refr2?1.27:1);
+            double lens=r*(basic?.92:heavy?1.14:refr2?1.27:1);
             dial(head.subtract(f.scale(length*.28)),s,v,lens,spin,YIKE_HD_ARC,.72);
             if(refr1||refr2||heavy)
                 dial(head.subtract(f.scale(length*.63)),s,v,lens*1.12,-spin*.6,YIKE_HD_RING,.64);
