@@ -58,6 +58,44 @@ public final class FenjueClientChecks implements FabricClientGameTest {
                 mc.gui.hud.getChat().clearMessages(true);
             });
             client.waitTicks(38);
+            if (Boolean.getBoolean("myriad.fenjueLighting")) {
+                // Actual landing and persistent field on several materials, with the same view at night.
+                server.runOnServer(mc -> {
+                    var p = mc.getPlayerList().getPlayers().getFirst();
+                    var data = PlayerDataProvider.get(p);
+                    data.setSkillLevel(FirstGroupSkills.node("fenjue",7).getId(),0);
+                    data.setSkillLevel(FirstGroupSkills.node("fenjue",6).getId(),1);
+                    var base = BlockPos.containing(origin).below();
+                    for (int x=-12;x<=12;x++) for (int z=-6;z<=18;z++) {
+                        var block = x < -2 ? Blocks.GRASS_BLOCK : x > 2 ? Blocks.DEEPSLATE_BRICKS : Blocks.STONE_BRICKS;
+                        mc.overworld().setBlockAndUpdate(base.offset(x,0,z),block.defaultBlockState());
+                        if (x==3 && z>=3 && z<=9)
+                            mc.overworld().setBlockAndUpdate(base.offset(x,1,z),Blocks.STONE_SLAB.defaultBlockState());
+                    }
+                    FurnaceHeat.setHeat(p,75);
+                    PlayerDataProvider.syncToClient(p);
+                });
+                client.runOnClient(mc -> mc.player.setXRot(15));
+                client.waitTicks(12);
+                server.runOnServer(mc -> {
+                    var p=mc.getPlayerList().getPlayers().getFirst();
+                    SkillSystem.cast(p,CharacterType.SLOT_R);
+                    AbilityRuntime.confirm(p);
+                    if (!AbilityRuntime.moving(p)) throw new AssertionError("Fire sea leap did not start");
+                });
+                for(int i=0;i<88;i++) {
+                    if (i==23) server.runOnServer(mc -> {
+                        var p=mc.getPlayerList().getPlayers().getFirst();
+                        if (p.position().distanceTo(origin)<3 || AbilityRuntime.moving(p))
+                            throw new AssertionError("Expected completed leap before returning camera");
+                        p.connection.teleport(origin.x,origin.y,origin.z-2,0,13);
+                    });
+                    if (i==45) server.runOnServer(mc -> mc.getCommands().performPrefixedCommand(
+                            mc.createCommandSourceStack().withSuppressedOutput(),"time set midnight"));
+                    client.takeScreenshot("fenjue-light-%03d".formatted(i));
+                }
+                return;
+            }
             if (Boolean.getBoolean("myriad.fenjueBuilds")) {
                 FenjueBuildsCapture.record(client, world, origin);
                 return;

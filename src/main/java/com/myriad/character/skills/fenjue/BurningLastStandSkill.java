@@ -47,7 +47,7 @@ public final class BurningLastStandSkill extends AbilitySkill {
         int tiers = tiers(FurnaceHeat.heat(h.player()));
         if (tiers > 0) {
             if (!FurnaceHeat.isOverheated(h.player())) {
-                FurnaceFeedback.sparks(h.player(), h.target(), net.minecraft.core.particles.ParticleTypes.FLAME, tiers, .18);
+                FurnaceFeedback.sparks(h.player(), h.target(), FurnaceHeat.RED_SPARK, tiers, .18);
             }
             FurnaceFeedback.bonusHit(c, h.target(), HEAT_BASIC_DAMAGE.value(c) * tiers);
         }

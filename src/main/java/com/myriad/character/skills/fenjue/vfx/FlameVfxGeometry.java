@@ -40,8 +40,8 @@ public final class FlameVfxGeometry {
         double turn=offset*2.399+phase*.14;
         var across=new Vec3(Math.cos(turn),0,Math.sin(turn));
         var lift=new Vec3(Math.sin(phase+offset)*.08,1,Math.cos(phase+offset)*.08).normalize();
-        plane(feet.add(0,size*.64,0),across,lift,size*.80,size*1.1,FENJUE_PIXEL_FLAME,WHITE,.98,offset,false);
-        if(!low)plane(feet.add(0,size*.59,.025),across.cross(UP),lift,size*.68,size,FENJUE_PIXEL_FLAME,RED,.76,offset+3,false);
+        plane(feet.add(0,size*.64,0),across,lift,size*.61,size*.91,FENJUE_PIXEL_FLAME,WHITE,.84,offset,false);
+        if(!low)plane(feet.add(0,size*.59,.025),across.cross(UP),lift,size*.49,size*.70,FENJUE_PIXEL_FLAME,RED,.54,offset+3,false);
     }
     private void ring(Vec3 at,double radius,boolean warning){
         // The padded source ring occupies about half the canvas; compensate visual radius.
@@ -51,8 +51,8 @@ public final class FlameVfxGeometry {
     }
     private void embers(Vec3 at,double size,int offset,boolean once){
         var s=new Vec3(Math.cos(offset+phase*.1),0,Math.sin(offset+phase*.1));
-        plane(at.add(0,size*.45+progress*.45,0),s,UP,size*.9,size*.9,FENJUE_PIXEL_EMBERS,WHITE,.70,offset,once);
-        if(!low)plane(at.add(0,size*.48+progress*.6,.025),s.cross(UP),UP,size*.8,size*.86,FENJUE_PIXEL_EMBERS,RED,.48,offset+2,once);
+        plane(at.add(0,size*.34+progress*.68,0),s,UP,size*.9,size*.9,FENJUE_PIXEL_EMBERS,WHITE,.70,offset,once);
+        if(!low)plane(at.add(0,size*.38+progress*.85,.025),s.cross(UP),UP,size*.8,size*.86,FENJUE_PIXEL_EMBERS,RED,.48,offset+2,once);
     }
     private void ribbon(Vec3 a,Vec3 b,double width,int tint,double opacity,int offset){
         if(a.distanceToSqr(b)<1E-9)return;var f=direction(a,b);var s=side(f);var v=s.cross(f).normalize();var center=a.lerp(b,.5);
@@ -61,7 +61,7 @@ public final class FlameVfxGeometry {
     }
     private void burst(Vec3 at,Vec3 f,double radius){
         var s=side(f);var v=s.cross(f).normalize();double spread=radius*(.35+.65*progress);
-        plane(at.add(0,.25,0),s,v,radius*1.30,radius*1.30,FENJUE_PIXEL_BURST,WHITE,.98,0,true);
+        plane(at.add(0,.25,0),s,v,radius*1.09,radius*.92,FENJUE_PIXEL_BURST,WHITE,.98,0,true);
         if(!low)plane(at.add(0,.23,0),f,v,radius*1.13,radius*1.13,FENJUE_PIXEL_BURST,ORANGE,.76,1,true);
         ring(at.add(0,.035,0),Math.max(.18,spread),false);
         int count=low?4:7;

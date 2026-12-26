@@ -99,6 +99,9 @@ python tools/firstperson/assemble_fenjue_duel.py
 bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueRoutes
 python tools/firstperson/assemble_fenjue_duel.py --routes
 
+# 焚诀实跳落地，草地、石砖、半砖和深板岩砖上的同机位昼夜火海
+bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueLighting
+
 # 焚诀八构筑双方取证与明暗/低粒子/3v3 重叠压测（4 组 E/R × 双被动 × 成功/反制 × 攻防双方）
 bash ./gradlew --offline runGameTestClient -PmyriadGameTests -PmyriadFenjueClientTest -PmyriadFenjueBuilds
 python tools/firstperson/assemble_fenjue_builds.py

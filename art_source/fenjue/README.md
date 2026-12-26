@@ -15,3 +15,18 @@
 - 离线模型预览：[背面（炉匣）](garb_front.png) · [正面（胸甲/额冠）](garb_rear.png) · [斜视](garb_isometric.png)
 - 实机客户端对照：[过热正面](client/garb-molten-front.png) · [过热背面（炉芯与排气焰）](client/garb-molten-back.png) · [隐藏开关关闭](client/garb-hidden.png)
 - 复现命令：`python tools/assets/models/render_bbmodel.py art_source/fenjue/fenjue_garb.bbmodel art_source/fenjue/garb_isometric.png --view isometric`
+
+## 像素火焰图集
+
+在仓库根目录运行 `java tools/vfx/textures/FenjuePixels.java` 可从零生成 11 张运行时图集与 `build/fenjue-pixels.png` 预览。原有高清素材和生成脚本保留作历史参考，重新导入旧图集会覆盖当前像素画。
+
+[逐帧预览](pixels.png) 从上到下依次是主火焰、小火苗、流焰、短刀光、双斩刀弧、余烬、命中、爆发、火圈、地面边界和熔裂纹。每行 8 帧，运行时按 4 列 2 行打包。颜色共用 8 个色阶，另有完全透明的留白。主火焰每 2 tick 切换一帧，单次冲击沿用各自的技能时长。
+
+普通图案在 32×32 格上绘制，双斩和地面图案在 64×64 格上绘制。每格等比展开成 8×8 个同色纹素以兼容刀弧轮廓和既有采样坐标。`fenjue_hd_fire` 保留旧资源名，主焰现在与流焰共用 `FlameFlipbook`。刀刃高温线采样流焰首帧的亮芯。
+
+## 场景火焰
+
+- 刀弧只绘制一层主刃，沿挥动方向衰减。命中碎火沿受击面飞散后下坠，余烬与直接命中共用较小的接触范围。
+- 双斩沿刃口剥离金色火星，重劈和落地爆发向外抛出逐渐冷却的碎火。火牢用交错的高低火柱标记边界。火海在圈内错开喷发，爆发沿外沿推开，护甲环绕身体上升。预警期只绘制地面标记。低粒子模式保留技能边界和主体，省去额外的金色火星。
+- 地面图集控制热度。着色器按世界坐标生成固定熔裂纹，用 1/16 格颗粒衔接方块。地火、明火的方块光下限分别为 8 和 12，保留实际天空光与更亮的局部光照，不改世界光源。
+- 地表网格的两个 UV2 分量各自保留低字节给原版光照。高字节传递格点索引加一，横向索引另加 64 标识环形，纵向索引加 64 标识火根光斑。普通路径线的高字节为零。调整网格时须同时检查 `AbilityMeshState.groundLight` 与 `fenjue_fire.vsh`。
