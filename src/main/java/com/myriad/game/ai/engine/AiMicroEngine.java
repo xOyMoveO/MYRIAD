@@ -235,6 +235,7 @@ public final class AiMicroEngine {
         AiReactionBuffer.TrackedEnemy bestLost = null;
         int nearbyVisibleEnemies = 0;
         double enemyHpSum = 0.0;
+        AiReactionBuffer.TrackedEnemy nearestEnemy = null;
         double nearestEnemyDist = Double.POSITIVE_INFINITY;
         double engageScanRange = dedicatedPveTask ? 13.0 : (diff == AiDifficulty.HARD ? 38.0 : 34.0);
         double waveEngagementCap = self.role().isRanged() ? 14.5 : 9.5;
@@ -243,7 +244,10 @@ public final class AiMicroEngine {
             if (e.isCurrentlyVisible()) {
                 double dist = e.lastKnownPos.distanceTo(self.pos());
                 if (dist <= 22.0 && (e.hasLineOfSight || dist <= 7.0)) {
-                    if (dist < nearestEnemyDist) nearestEnemyDist = dist;
+                    if (dist < nearestEnemyDist) {
+                        nearestEnemy = e;
+                        nearestEnemyDist = dist;
+                    }
                     nearbyVisibleEnemies++;
                     enemyHpSum += effectiveRatio(e);
                 }
@@ -328,9 +332,10 @@ public final class AiMicroEngine {
                 && bestVisible.lastKnownPos.distanceTo(self.pos()) <= (self.role().isRanged() ? 14.5 : 5.5)
                 && self.hpRatio() >= (nearbyVisibleEnemies >= 2 ? 0.46f : 0.22f)
                 && (nearbyVisibleEnemies <= 1 || hasBackup(obs));
-        boolean selfCritical = disengage || territoryDanger || (!killConfirmWindow && shouldRetreat(
+        // A vulnerable target may interrupt a stance lock, but cannot override danger.
+        boolean selfCritical = disengage || territoryDanger || shouldRetreat(
                 obs, nearbyVisibleEnemies, enemyNearbyAvgHp, recentHpLoss,
-                currentStance == Stance.RETREAT, nearestEnemyDist, plan, diff));
+                currentStance == Stance.RETREAT, nearestEnemy, nearestEnemyDist, plan, diff);
         boolean rescue = urgentAlly != null && bestVisible != null && urgentAlly.hpRatio() < 0.50f
                 && urgentAlly.pos().distanceToSqr(bestVisible.lastKnownPos) <= 6 * 6;
         Vec3 staging = null;
@@ -610,6 +615,7 @@ public final class AiMicroEngine {
             double enemyNearbyAvgHp,
             float recentHpLoss,
             boolean alreadyRetreating,
+            AiReactionBuffer.TrackedEnemy nearestEnemy,
             double nearestEnemyDist,
             AiTeamCoordinator.TeamPlan teamPlan,
             AiDifficulty diff) {
@@ -620,12 +626,17 @@ public final class AiMicroEngine {
         float protectedHp = hp + Math.min(0.2f, (effectiveHpRatio - hp) * 0.7f);
 
         int nearbyCombatAllies = 0;
+        boolean hasCover = false;
         double allyHpSum = hp;
         for (var ally : obs.allies()) {
             if (ally.alive() && ally.pos().distanceToSqr(self.pos()) <= (ally.role().isRanged() ? 361.0 : 256.0)
                     && ally.hpRatio() >= 0.28f) {
                 nearbyCombatAllies++;
                 allyHpSum += ally.hpRatio();
+                if (nearestEnemy != null && !ally.crowdControlled()
+                        && ally.pos().distanceToSqr(nearestEnemy.lastKnownPos) <= 100.0) {
+                    hasCover = true;
+                }
             }
         }
         int ourTotal = nearbyCombatAllies + 1;
@@ -686,6 +697,22 @@ public final class AiMicroEngine {
         }
         if (safeUnderOwnTower && hp >= 0.34f && nearestEnemyDist > 6.5) {
             return false;
+        }
+
+        // Turn and run before critical HP. Give the marksman room to disengage before
+        // turning back, unless tower cover or an ally has arrived.
+        if (self.role() == AiHeroPool.Role.RANGED_DPS && !hasCover && nearestEnemy != null
+                && nearestEnemyDist <= (alreadyRetreating ? 21.0 : 16.0)) {
+            float enemyHp = effectiveRatio(nearestEnemy);
+            var cue = obs.cueFor(nearestEnemy.id);
+            boolean outleveled = cue != null && cue.visibleToTeam() && cue.level() >= self.level() + 2;
+            boolean losingTrade = protectedHp <= (alreadyRetreating ? 0.70f : 0.65f)
+                    && enemyHp >= protectedHp + (alreadyRetreating ? 0.15f : 0.25f);
+            boolean cornered = nearestEnemyDist <= 7.5 && !nearestEnemy.crowdControlled
+                    && enemyHp >= protectedHp - 0.10f && (!self.escapeReady() || self.silenced());
+            boolean pressured = outleveled && enemyHp >= protectedHp && nearestEnemyDist <= 10.5;
+            boolean burst = recentHpLoss >= 0.20f && protectedHp < 0.70f;
+            if (losingTrade || (enemyHp >= 0.55f && (cornered || pressured || burst))) return true;
         }
 
         // Outnumbered (1v2 or 1v3 or 2v3) -> disengage early to own tower/allies instead of feeding!

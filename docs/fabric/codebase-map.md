@@ -17,8 +17,8 @@
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/ai/` | 无客户端 AI 参赛席位与六角色池（`AiHeroPool`）、选角（`AiDraftSelector`）、玩家实体与连接（`AiHeroPlayer`、`AiPacketListener`）、随转向修正的移动输入与物品使用速度（`AiMotionController`）、战斗与养成请求（`AiActionGateway`）、独立数值辅助（`AiStatAssist`）、准备倒计时的中路区块预载和对局生命周期（`AiMatchRuntime`）及逐席行为记录（`AiMatchTelemetry`） |
-| `game/ai/engine/` | 三档共用的可见信息和本人视线（`AiObservation`、`AiPerceptionBuilder`）、反应延迟、预判与失联记忆（`AiReactionBuffer`）、目标选择、追击进展、撤退绕人和弹道躲避（`AiMicroEngine`、`AiRetreatStep`、`AiCombatFootwork`）、塔区和泉水安全（`AiTerritorySafety`）、分刻预热、流场、避塔绕障和脱困（`AiArenaNavGrid`、`AiNavigator`）、错峰调度、宏观与微操的计划交接和耗时统计（`AiSchedulerBudget`、`AiTacticalBrain`） |
-| `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理采纳、紧急中断和队友信号，见[团队决策与执行](../research/ai-team-decision.md)。`AiProgressionManager` 负责两套构筑及补给。`AiHeroCombatRouter` 处理六名角色出手、撤退转向和前摇瞄准，`AiFarmTarget`、`AiSupportPlan`、`AiSkillPlacement` 分别处理兵线与野怪的目标身份、支援预判和技能选点 |
+| `game/ai/engine/` | 三档共用的可见信息和本人视线（`AiObservation`、`AiPerceptionBuilder`）、反应延迟、预判与失联记忆（`AiReactionBuffer`）、目标选择、追击进展、射手脱离劣势交战、撤退绕人和弹道躲避（`AiMicroEngine`、`AiRetreatStep`、`AiCombatFootwork`）、塔区和泉水安全（`AiTerritorySafety`）、分刻预热、流场、按移速切换疾跑与连跳、避塔绕障和脱困（`AiArenaNavGrid`、`AiNavigator`）、错峰调度、宏观与微操的计划交接和耗时统计（`AiSchedulerBudget`、`AiTacticalBrain`） |
+| `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理采纳、紧急中断和队友信号，见[团队决策与执行](../research/ai-team-decision.md)。`AiProgressionManager` 负责两套构筑及补给。`AiHeroCombatRouter` 处理六名角色出手、撤退转向、落霞收弓与撤步方向和前摇瞄准，`AiFarmTarget`、`AiSupportPlan`、`AiSkillPlacement` 分别处理兵线与野怪的目标身份、支援预判和技能选点 |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |

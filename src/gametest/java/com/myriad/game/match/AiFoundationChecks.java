@@ -4,6 +4,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.InputFailure;
 import com.myriad.game.Faction;
@@ -13,13 +14,21 @@ import com.myriad.game.ModState;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.AiSeatController;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.ai.engine.AiMicroEngine;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiPerceptionBuilder;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.integration.RealmParticipation;
@@ -60,6 +69,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.TicketStorage;
@@ -640,6 +650,8 @@ public final class AiFoundationChecks {
         suite.check(gm.getPhase() == GameManager.Phase.PLAYING && !gm.remakeView().active(),
                 "clientless AIs are never miscounted as disconnected humans by EarlyRemake");
 
+        testLuoxiaDisengage(suite, aiLuoxia, sigTick + 451);
+
         // Disconnecting human2 keeps all 6 seats intact (roster does not shrink).
         server.getPlayerList().getPlayers().remove(human2);
         server.getPlayerList().getPlayersByUUID().remove(human2.getUUID());
@@ -652,6 +664,91 @@ public final class AiFoundationChecks {
 
         gm.resetToLobby(server, false);
         suite.removePlayers();
+    }
+
+    private static void testLuoxiaDisengage(ArenaFixtureChecks.Suite suite, AiHeroPlayer player, long now) {
+        var actions = AiActionGateway.INSTANCE;
+        var seat = AiMatchRuntime.seat(player.getUUID());
+        String step = FirstGroupSkills.node("luoxia", 3).getId();
+        suite.clock(now);
+        suite.check(actions.learnOrUpgradeSkill(player, step).accepted(), "Luoxia learns Slant Step");
+        player.teleportTo(65.5, 64.0, 65.5);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.setYRot(0);
+        player.setXRot(0);
+        player.setHealth(player.getMaxHealth() * 0.52f);
+        player.setLastClientInput(new Input(true, false, false, false, false, false, true));
+        suite.check(actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted(), "Luoxia starts drawing before pursuit");
+
+        // Seed an already perceived diver. The first movement input still points straight at him.
+        Vec3 start = player.position();
+        var pursuer = new AiObservation.EnemyHeroView(UUID.randomUUID(), "fenjue", AiHeroPool.Role.BRUISER,
+                start.add(0, 0, 5), Vec3.ZERO, 180f, 95f, 100f, 0f, false, false, null, now - 8);
+        var arena = new AiObservation.ArenaContext(now, MatchTempo.CHERRY_V4,
+                start.add(0, 0, -35), start.add(0, 0, 45), start.add(0, 0, -30), start.add(0, 0, 40),
+                List.of(start), false, false, false, 1, 0);
+        var self = AiPerceptionBuilder.observe(player.level(), player, seat, now).self();
+        var obs = new AiObservation(now - 8, self, List.of(), List.of(pursuer), List.of(),
+                List.of(), List.of(), List.of(), List.of(), arena);
+        var combat = new AiHeroCombatRouter(CharacterType.LUOXIA,
+                new AiProgressionManager(CharacterType.LUOXIA, false), null, null);
+        var brain = new AiTacticalBrain(seat, 123L).withHeroPlugin(combat);
+        brain.reactionBuffer().ingest(obs, now);
+        brain.tick(player, seat, player.motion(), actions, now);
+        var data = PlayerDataProvider.get(player);
+        suite.check(brain.lastMicroDecision().stance() == AiMicroEngine.Stance.RETREAT
+                        && !LuoxiaBow.drawing(player) && data.getCooldown(step) == 0,
+                "losing Luoxia cancels draw without dashing on stale forward input");
+        player.tickAuthoritative(now);
+        suite.check(player.getLastClientMoveIntent().z < -0.5 && Math.abs(player.getYRot()) > 10,
+                "Luoxia turns toward safety and moves away from the pursuer");
+        suite.clock(++now);
+        brain.tick(player, seat, player.motion(), actions, now);
+        suite.check(data.getCooldown(step) > 0 && !LuoxiaBow.drawing(player),
+                "Luoxia spends W only after the escape input is authoritative");
+        for (int i = 0; i < 10; i++) {
+            suite.clock(now + i);
+            player.tickAuthoritative(now + i);
+        }
+        suite.check(player.getZ() < start.z - 2.0, "Slant Step actually opens distance from the diver");
+
+        // At 12 blocks the pursuer is still in bow range. Do not resume firing after W.
+        suite.clock(now + 10);
+        player.setYRot(0);
+        player.setXRot(0);
+        var ready = AiPerceptionBuilder.observe(player.level(), player, seat, now + 10).self();
+        var chase = new AiObservation.EnemyHeroView(pursuer.id(), "fenjue", AiHeroPool.Role.BRUISER,
+                ready.pos().add(0, 0, 12), Vec3.ZERO, 180f, 95f, 100f, 0f, false, false, null, now + 2);
+        var exposed = new AiObservation(now + 2, ready, List.of(), List.of(chase), List.of(),
+                List.of(), List.of(), List.of(), List.of(), arena);
+        var memory = brain.reactionBuffer();
+        memory.ingest(exposed, now + 10);
+        var flee = brain.microEngine().evaluate(exposed, memory, chase.pos(), now + 10);
+        var aim = combat.prepareAimAndMove(player, seat, exposed, memory, flee, now + 10);
+        combat.onTickCombat(player, seat, exposed, memory, flee, player.motion(), actions, now + 10);
+        suite.check(flee.stance() == AiMicroEngine.Stance.RETREAT && aim.aimPoint() == null
+                        && aim.moveOverride() == null && !LuoxiaBow.drawing(player),
+                "Luoxia leaves aim and sprint to navigation even with a pursuer in bow range");
+
+        // The diver drops out of sight as we retreat past a tower and a last-hit.
+        suite.clock(now + 11);
+        var tower = new AiObservation.ObjectiveView(UUID.randomUUID(), "TOWER", seat.faction(), 1,
+                player.position().add(4, 0, 0), 1000, 1000, null, 10);
+        var minion = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.GUARDIAN, 0,
+                player.position().add(0, 0, 5), 1, 100, null, 0);
+        var wave = new AiObservation(now + 3, ready, List.of(), List.of(), List.of(tower, minion),
+                List.of(), List.of(), List.of(), List.of(), arena);
+        memory.ingest(wave, now + 11);
+        var retreat = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, null, null,
+                arena.ownFountain(), null, Vec3.ZERO, false, false);
+        combat.prepareAimAndMove(player, seat, wave, memory, retreat, now + 11);
+        combat.onTickCombat(player, seat, wave, memory, retreat, player.motion(), actions, now + 11);
+        suite.check(!LuoxiaBow.drawing(player), "retreating Luoxia does not re-nock to last-hit a minion");
+        suite.clock(now + 12);
+        combat.prepareAimAndMove(player, seat, wave, memory, null, now + 12);
+        combat.onTickCombat(player, seat, wave, memory, null, player.motion(), actions, now + 12);
+        suite.check(LuoxiaBow.drawing(player), "the same last-hit is attackable after disengagement ends");
+        actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
     }
 
     private static AiHeroPlayer findAiByRole(String roleId) {
