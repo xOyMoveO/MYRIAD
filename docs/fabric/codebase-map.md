@@ -21,7 +21,7 @@
 | `game/ai/tactics/` | 阵营级正交分工与时空 ETA 调度指挥（`AiTeamCoordinator`）、樱隙 3v3 宏观推进、水晶危急远端回城、刷野承诺、动态辅助跟防与裂隙蟹外圈站位（`AiMacroPlanner`）、7 种团队信号协作与冲突裁决（`AiTeamSignalCoordinator`）、6 角色双流派动态养成、永久属性攒钱保护与战略视野插眼（`AiProgressionManager`）、首批 6 角色招牌打法、近战跳劈下落窗同步、位移安全门控与落霞拟真拉弓节奏路由（`AiHeroCombatRouter`、`AiBrainFactory`） |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
-| `game/lobby/` | 大厅系统、匹配队列、安全区、大厅实体/星盘、早退重开与全量重置 |
+| `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
 | `game/signal/` | 团队信号规则、目标、轮盘几何与回城 |
 | `integration/` | 次元之界（Zero Realm）接入会话、核心校验、参与态、重连与退出恢复 |
