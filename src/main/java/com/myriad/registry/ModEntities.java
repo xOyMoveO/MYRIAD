@@ -17,6 +17,10 @@ public final class ModEntities {
         EntityType<T> type = net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE, id, factory.apply(id));
         return () -> type;
     }
+    public static final java.util.function.Supplier<EntityType<com.myriad.character.skills.huzuo.ActorEntity>> ACTOR =
+            register("opera_actor", id -> EntityType.Builder.of(com.myriad.character.skills.huzuo.ActorEntity::new, MobCategory.MISC)
+                    .sized(.6F,1.8F).clientTrackingRange(10).updateInterval(1).noLootTable().noSummon().noSave()
+                    .build(ResourceKey.create(Registries.ENTITY_TYPE,id)));
     public static final java.util.function.Supplier<EntityType<DefenseTowerEntity>> BASE_CRYSTAL=
             register("base_crystal",id->EntityType.Builder.of(DefenseTowerEntity::new,MobCategory.MISC)
                     .sized(4F,5F).clientTrackingRange(10).fireImmune().build(ResourceKey.create(Registries.ENTITY_TYPE,id)));

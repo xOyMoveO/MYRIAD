@@ -100,6 +100,9 @@ public final class HeroGarbRenderer {
             Map.entry("lingyuan", LINGYUAN_PARTS),
             Map.entry("hanze", HANZE_PARTS),
             Map.entry("yunsheng", YUNSHENG_PARTS),
+            Map.entry("huzuo",List.of("opera_zuo_hair","opera_zuo_mask","opera_zuo_coat","opera_zuo_arm",
+                    "opera_zuo_leg","opera_zuo_ribbon","opera_wei_hair","opera_wei_mask","opera_wei_coat",
+                    "opera_wei_arm","opera_wei_leg","opera_wei_ribbon")),
             Map.entry("qinuo",List.of("qinuo_garb_hair","qinuo_garb_visor","qinuo_garb_terminal",
                     "qinuo_garb_jacket","qinuo_garb_boot","qinuo_garb_wing","qinuo_garb_spine",
                     "qinuo_garb_pod","qinuo_garb_mask","qinuo_garb_arm","qinuo_garb_blade")),
@@ -139,6 +142,27 @@ public final class HeroGarbRenderer {
         boolean local = actor == mc.player;
         boolean reduced = LobbyClient.reducedMotion();
 
+        if (item.is(ModItems.RED_THREAD.get())) {
+            var look=com.myriad.client.state.TwinClient.pose(actor.getId());
+            if (look==null) return;
+            boolean wei=look.wei();
+            var kit=new GarbKit(actor,ModItems.RED_THREAD.get(),wei?"opera_wei_":"opera_zuo_",stack,out,light);
+            float idle=reduced?0:(float)Math.sin((actor.tickCount+partial)*.15)*.13f;
+            kit.part(model.body,"coat",0,6,0,0,0,0,1,1);
+            kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
+            kit.part(model.head,"mask",0,-4,-4.92f,0,0,wei || look.solo()?0:.15f,1,1);
+            var weapon=new GarbKit(actor,ModItems.RED_THREAD.get(),"",stack,out,light);
+            for (int sign:new int[]{-1,1}) {
+                var bone=sign>0?model.leftArm:model.rightArm;
+                kit.part(bone,"arm",sign,4,0,0,0,0,1,1);
+                kit.part(sign>0?model.leftLeg:model.rightLeg,"leg",0,6,0,0,0,0,1,1);
+                kit.part(model.body,"ribbon",sign*5.2f,1,3.8f,-.33f-idle,0,-sign*(.93f+idle),1,1);
+                boolean main=(sign>0)==(state.mainArm==HumanoidArm.LEFT);
+                if (main || wei) weapon.part(bone,wei?(main?"opera_long":"opera_short"):"red_thread",sign,9,-2.4f,.34f,0,(wei?2.05f:.83f)*sign,.87f,.87f);
+            }
+            if (look.solo()) weapon.part(model.body,wei?"opera_zuo_mask":"opera_wei_mask",10,3+idle*5,-1,0,-.2f,idle,.68f,.68f);
+            return;
+        }
         if (item.is(ModItems.ORBIT.get())) {
             if (!ClientPreferences.Option.QINUO_COSMETICS.on()) return;
             var kit=new GarbKit(actor,ModItems.ORBIT.get(),"qinuo_garb_",stack,out,light);

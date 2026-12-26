@@ -10,7 +10,7 @@
 4. 按[整局实验说明](../../tools/balance/replay/AI_MATCHES.md)改变难度、换边、换阵容和场地。只比较辅助比例一致的对局。AI 个人种子按英雄固定，世界随机数和对局实例仍各自独立。增加重复时，应让每套阵容使用同一组种子。同规则下比较 AI 算法时，用 [`ai_coordination.py` 复算团队决策表现](../research/ai-team-decision.md#复验与取舍)，核对接战人数、脱节和取得人数优势后的建筑变化。
 5. 在[客户端和真人验收](../verification/ai-match-v1.md)中分别检查网络呈现、可反制性与体感。自动化数据不能代替真人对手的判断。在取得真人样本前，按可观察的反应时延、失误、视野、团队协作和卡顿诊断。
 
-18 人快照下，服务端 `full` 面板计划 3,312 组，`range` 计划 432 组。以实际归档的场景和结算数核对覆盖。一次完整的近距与远距对照需要两次独立的服务器运行。测试会在下一轮覆盖同名 JSONL 和 XML，每次完成后都应保存两个文件。下面以类 Unix 终端为例，`OUT` 指向本版本的独立空目录。
+19 人快照下，服务端 `full` 面板计划 3,496 组，`range` 计划 456 组。以实际归档的场景和结算数核对覆盖。一次完整的近距与远距对照需要两次独立的服务器运行。测试会在下一轮覆盖同名 JSONL 和 XML，每次完成后都应保存两个文件。下面以类 Unix 终端为例，`OUT` 指向本版本的独立空目录。
 
 ```sh
 OUT=build/reports/roster-candidate
@@ -42,7 +42,7 @@ python tools/balance/evaluate.py --snapshot "$OUT/snapshot.json" --baseline "$BA
   --out build/reports/balance-review
 ```
 
-打开 `build/reports/balance-review/index.html`。先看证据覆盖范围与版本，再在角色表中切换等级、预算、控制和延迟，选择两个只相差一项的分支。快照含 18 名角色，界、奇诺尚未纳入 L3 连招模型。已建模角色的常规面板有 16 × 8 × 3 × 2 × 2 × 2 = 3,072 条轨迹。首轮比较保留角色的默认起手距离。需要比较同距离表现时，额外用 `--distance 2.5` 或 `--distance 7.5` 输出到另一目录。建模缺口、未验证条件和首次致死读数与实际零值分开处理。
+打开 `build/reports/balance-review/index.html`。先看证据覆盖范围与版本，再在角色表中切换等级、预算、控制和延迟，选择两个只相差一项的分支。快照含 19 名角色，界、奇诺、诡戏双生尚未纳入 L3 连招模型。已建模角色的常规面板有 16 × 8 × 3 × 2 × 2 × 2 = 3,072 条轨迹。首轮比较保留角色的默认起手距离。需要比较同距离表现时，额外用 `--distance 2.5` 或 `--distance 7.5` 输出到另一目录。建模缺口、未验证条件和首次致死读数与实际零值分开处理。
 
 `baseline` 的 11 局用于同条件版本比较。`ladder` 的 8 局把简单、普通和困难按相邻档互换，使用相同的新种子和两套非默认阵容。如果旧版没有这一组，额外场次只用于本版的难度分析。用 `--combat-logs` 传入 `balance_damage_support`、`balance_control_supply`、`balance_haste` 的日志与 XML 所在目录，可同时比对受击、护盾和急速。可选 `--human` 与[匿名真人结算说明](../../tools/balance/replay/HUMAN_REFERENCE.md)配合使用。
 

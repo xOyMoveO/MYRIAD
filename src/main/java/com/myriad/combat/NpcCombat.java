@@ -36,7 +36,8 @@ public final class NpcCombat {
     public static void towerHit(LivingEntity target, LivingEntity attacker, float base,
             float maxHealthPercent, DamageCalc.Kind kind) {
         if (!(target.level() instanceof ServerLevel level) || !canTarget(target)) return;
-        float raw = base + target.getMaxHealth() * Math.clamp(maxHealthPercent, 0.0F, 1.0F);
+        var owner=com.myriad.character.skills.huzuo.TwinState.owner(target);
+        float raw = base + (owner==null?target.getMaxHealth():owner.getMaxHealth()) * Math.clamp(maxHealthPercent, 0.0F, 1.0F);
         float damage = DamageCalc.applyMitigation(attacker, target, raw, kind);
         DamageSource source = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
                 .getOrThrow(kind == DamageCalc.Kind.MAGIC ? MAGIC : ATTACK), attacker);

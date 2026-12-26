@@ -95,13 +95,18 @@ public final class TrainingActions {
             }
             case "refresh" -> {
                 data.clearSkillCooldowns();
+                com.myriad.character.skills.huzuo.TwinState.refill(player);
                 com.myriad.character.skills.qinuo.QinuoState.refill(player);
                 com.myriad.character.skills.cendu.SidestepThrust.refillCharges(player);
             }
-            case "health" -> PlayerHealthSystem.fill(player);
+            case "health" -> {
+                PlayerHealthSystem.fill(player);
+                com.myriad.character.skills.huzuo.TwinState.healPartner(player,player.getMaxHealth());
+            }
             case "mana" -> data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
             case "restore" -> {
                 PlayerHealthSystem.fill(player);
+                com.myriad.character.skills.huzuo.TwinState.healPartner(player,player.getMaxHealth());
                 data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
             }
             case "dummy" -> JiarenManager.create(player);

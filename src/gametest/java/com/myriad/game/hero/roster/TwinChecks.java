@@ -1,0 +1,179 @@
+package com.myriad.character.skills.huzuo;
+
+import com.myriad.character.*;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.game.ModState;
+import com.myriad.game.hero.shuo.ShuoChecks;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.network.payload.*;
+import com.myriad.player.*;
+import com.myriad.registry.ModItems;
+import io.netty.buffer.Unpooled;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+public final class TwinChecks {
+    private TwinChecks() {}
+
+    /** Drive the active body through the same generation and serial checks as a client. */
+    public static boolean pressureInput(ServerPlayer player, int key) {
+        var state = TwinState.of(player);
+        var rhythm = state.wei ? state.attack.wei : state.attack.zuo;
+        double previous = rhythm.remaining;
+        TwinState.input(player, new TwinInputPayload(state.sequence, state.lastInput + 1, key, false));
+        return rhythm.remaining > previous;
+    }
+
+    private static void run(GameTestHelper h, java.util.function.Consumer<TwinState> check) {
+        boolean enabled=ModState.isEnabled(), training=TrainingMode.isEnabled();
+        ModState.setEnabled(true);
+        TrainingMode.setEnabled(true);
+        var level=h.getLevel();
+        var center=h.absolutePos(new BlockPos(20,78,20));
+        var floor=BlockPos.betweenClosedStream(center.offset(-4,-1,-4),center.offset(4,-1,6)).map(BlockPos::immutable).toList();
+        var old=floor.stream().map(level::getBlockState).toList();
+        var p=ShuoChecks.player(h,Vec3.atBottomCenterOf(center),new ArrayList<>());
+        try {
+            for (var pos:floor) level.setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());
+            var d=PlayerDataProvider.get(p);
+            d.setCharacterId("huzuo");
+            p.setItemInHand(InteractionHand.MAIN_HAND,ModItems.RED_THREAD.get().getDefaultInstance());
+            for (int i:new int[]{0,2,3,4,6}) {
+                var skill=TwinState.node(i);
+                d.setSkillLevel(skill.getId(),skill.maxRank());
+            }
+            PlayerHealthSystem.fill(p);
+            var state=TwinState.of(p);
+            check.accept(state);
+            var actor=state.actor;
+            AbilityRuntime.clear(p);
+            h.assertTrue(!TwinState.ACTIVE.containsKey(p.getUUID()) && (actor==null || actor.isRemoved()),"No lingering actor");
+            h.succeed();
+        } finally {
+            AbilityRuntime.clear(p);
+            p.discard();
+            for (int i=0;i<floor.size();i++) level.setBlockAndUpdate(floor.get(i),old.get(i));
+            TrainingMode.setEnabled(training);
+            ModState.setEnabled(enabled);
+        }
+    }
+    public static void relay(GameTestHelper h) {
+        double[] distances={10,10.001,25,25.001,40,40.001};
+        int[] ticks={3,5,5,16,16,50},cd={40,80,80,140,140,240};
+        for (int i=0;i<ticks.length;i++) {
+            var tier=TwinRules.tier(distances[i],0,false);
+            h.assertTrue(tier.ticks()==ticks[i] && tier.cooldown()==cd[i] && tier.close()==(i<3)
+                    && tier.lockUltimate()==(i==5),"Range threshold "+distances[i]);
+        }
+        h.assertTrue(TwinRules.tier(16,5,true).ticks()==3 && !TwinRules.tier(26,5,true).close(),"Low health speedup");
+        var mark=new Duet.Mark();
+        h.assertTrue(!mark.relay(false,true,0) && mark.relay(true,false,1) && !mark.relay(true,true,2)
+                && !mark.relay(false,true,50) && mark.relay(false,false,51) && mark.until==0,"Alternation and lockout");
+        for (int mask=0;mask<8;mask++) {
+            var ranks=new HashMap<String,Integer>();
+            for (int i:new int[]{mask>>2,2,3,4+(mask>>1&1),6+(mask&1)}) {
+                var node=TwinState.node(i);
+                ranks.put(node.getId(),node.maxRank());
+            }
+            h.assertTrue(FirstGroupSkills.spentPoints(ranks,true)==20,"Build "+mask);
+        }
+        run(h,s->{
+            var p=s.p;
+            var start=p.position();
+            var end=s.actor.position();
+            var d=s.data;
+            var q=TwinState.node(2).getId();
+            d.setCooldown(q,76);
+            var pose=new TwinPosePayload(p.getId(),true,false,false);
+            var old=new TwinInputPayload(s.sequence,1,4,false);
+            var buf=new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                TwinPosePayload.CODEC.encode(buf,pose);
+                h.assertTrue(TwinPosePayload.CODEC.decode(buf).equals(pose),"Public costume wire");
+                TwinInputPayload.CODEC.encode(buf,old);
+                h.assertTrue(TwinInputPayload.CODEC.decode(buf).equals(old),"Command wire");
+                var view=s.snapshot();
+                TwinViewPayload.CODEC.encode(buf,view);
+                h.assertTrue(TwinViewPayload.CODEC.decode(buf).equals(view) && buf.readableBytes()==0,"Private HUD wire");
+            } finally { buf.release(); }
+            d.setBuff("g1_root",10);
+            s.begin();
+            h.assertTrue(s.transition==null,"Root forbids swapping");
+            d.setBuff("g1_root",0);
+            s.actor.control(20,true);
+            s.reserve=p.getMaxHealth()*.6f;
+            float oldBody=p.getHealth(),newBody=s.reserve;
+            s.attack.start();
+            TwinState.input(p,old);
+            TwinState.input(p,new TwinInputPayload(s.sequence,2,10,false));
+            h.assertTrue(s.transition!=null && s.attack.darts.size()==1,"Short tap during flight "+s.transition+" "+s.attack.darts.size()+" "+s.now()+" "+s.pressed+" "+s.lastInput+" "+s.controlled()+" "+s.legal(s.actor.position())+" "+s.partnerAlive()+" "+s.free());
+            s.launch--;
+            for (int i=0;i<3;i++) s.update();
+            h.assertTrue(s.wei && p.position().distanceTo(end)<.01 && s.actor.position().distanceTo(start)<.01,"Possession only");
+            h.assertTrue(p.getHealth()==newBody && s.reserve==oldBody && d.getBuff("g1_stun")>0,"Body health and stun");
+            h.assertTrue(d.getCooldown(q)==0 && s.cd(2,false)==76 && s.body(false)==s.actor,"Dart source and Q timer");
+            TwinState.input(p,new TwinInputPayload(old.sequence(),3,4,false));
+            h.assertTrue(s.pressed<0,"Stale input");
+            s.company.add(start.add(1,0,0),false,Company.Kind.RUNNER,80,Vec3.ZERO);
+            var paper=s.company.papers.getFirst().actor();
+            TwinState.hurtActor(paper,null,1);
+            h.assertTrue(paper.isRemoved() && s.reserve==oldBody && s.company.papers.isEmpty(),"Paper has no shared health");
+            s.solo.paid=true;
+            TwinReconnect.store(s);
+            AbilityRuntime.clear(p);
+            d.setCooldown(q,777);
+            TwinReconnect.restore(p);
+            var restored=TwinState.of(p);
+            h.assertTrue(restored.wei && restored.solo.paid && restored.sequence!=s.sequence
+                    && restored.cd(2,false)==76 && restored.cd(2,true)==0 && restored.reserve==oldBody
+                    && restored.actor.position().distanceTo(start)<.01,"Reconnect restores body, clocks and receipt");
+            var vfx=new AbilityVfxPayload(p.getId(),-1,18,2,9,start,end,.1f,0,4,s.now(),false);
+            var mesh=com.myriad.character.ability.AbilityVfxGeometry.build(vfx,.5f,false);
+            h.assertTrue(mesh.size()>100 && mesh.size()<1024,"Dart geometry and flight budget");
+        });
+    }
+    public static void solo(GameTestHelper h) {
+        h.assertTrue(TwinRules.rescue(true,40,true)==TwinRules.Rescue.HOME
+                && TwinRules.rescue(false,40,true)==TwinRules.Rescue.MASK,"Rescue precedence");
+        run(h,s->{
+            float mana=s.data.getMana();
+            s.data.setCooldown(TwinState.node(6).getId(),901);
+            TwinState.hurtActor(s.actor,null,s.reserve);
+            s.solo.resolve();
+            h.assertTrue(s.solo() && s.actor==null && s.solo.deadline==s.now()+300,"First down");
+            s.solo.channel=39;
+            s.solo.interrupt();
+            s.solo.resolve();
+            h.assertTrue(s.solo.channel==0,"Direct damage interrupts mask");
+            s.solo.interrupted=-1;
+            s.solo.deadline=s.now();
+            s.solo.channel=39;
+            s.solo.kill=true;
+            s.solo.resolve();
+            h.assertTrue(!s.solo() && s.partnerAlive() && Math.abs(s.reserve-.45*s.p.getMaxHealth())<.01
+                    && s.data.getMana()==mana && s.cd(6,s.wei)==901,"Mask wins on last tick without refund "+s.now()+" "+s.solo.deadline+" "+s.partnerAlive()+" "+s.reserve+"/"+s.p.getMaxHealth()+" "+s.solo.channel+" "+s.solo.mask+" "+s.p.position());
+            h.assertTrue(s.solo.fatigue==s.now()+600,"Exhaustion");
+            s.solo.fatigue=0;
+            Solo.intercept(s.p,null);
+            s.solo.resolve();
+            h.assertTrue(s.wei && s.solo() && s.p.getHealth()>1,"Forced takeover");
+            Solo.takedown(s.p);
+            s.solo.resolve();
+            h.assertTrue(Math.abs(s.reserve-.35*s.p.getMaxHealth())<.01 && !s.solo(),"Kill participation");
+            TwinState.hurtActor(s.actor,null,s.reserve);
+            s.solo.resolve();
+            h.assertTrue(s.solo.finalizing && !TwinState.ACTIVE.containsKey(s.p.getUUID()),"Death during exhaustion");
+            var next=TwinState.of(s.p);
+            Solo.intercept(s.p,null);
+            TwinState.hurtActor(next.actor,null,next.reserve);
+            next.solo.resolve();
+            h.assertTrue(next.solo.finalizing && !next.solo() && !next.solo.paid,"Same-tick deaths bypass advance");
+        });
+    }
+}

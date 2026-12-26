@@ -40,7 +40,7 @@ MODELS = Path(__file__).resolve().parent
 PROFILES = ("zero", "budget")
 SCHEMA = 1
 # Exported roles without a validated event model remain visible in the coverage report.
-UNMODELED = {"jie": "界", "qinuo": "奇诺"}
+UNMODELED = {"jie": "界", "qinuo": "奇诺", "huzuo": "诡戏双生"}
 
 
 def digest_rules(rules):

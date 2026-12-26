@@ -9,7 +9,9 @@
 python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json --out build/balance/evaluation
 ```
 
-[全阵容与对局模式](roster-modes.md)说明如何比较两个快照、复核场景假设和读取交互报告。当前快照登记 18 名角色、144 个候选技能及 144 套合法终局分支。L3 连招模型覆盖其中 16 人，界、奇诺的连招效果尚未建模。可计算性逐字段判断，具体角色机制还需查[受压试验与整局复核](ai-and-roster-evaluation.md)。
+[全阵容与对局模式](roster-modes.md)说明如何比较两个快照、复核场景假设和读取交互报告。当前快照登记 19 名角色、152 个候选技能及 152 套合法终局分支。L3 连招模型覆盖其中 16 人，界、奇诺、诡戏双生的连招效果尚未建模。可计算性逐字段判断，具体角色机制还需查[受压试验与整局复核](ai-and-roster-evaluation.md)。
+
+诡戏双生的 `basicAttack.forms` 分开列出两人的普攻系数、胡为的攻防成长、生命购点倍率及换身时间。技能的 `twins` 逐阶记录胡为的独立冷却与蓝耗、合印和独演派生规则。
 
 奇诺的 `basicAttack.forms` 按随身、左驻、右驻、双驻导出弹量、权重、射程与换弹窗口。技能的 `orbit` 规则按阶排列，时间单位为刻。射击、飞行与蓄力受局部缓时影响，冷却、维修与展开后的存续时间按真实时间推进。
 

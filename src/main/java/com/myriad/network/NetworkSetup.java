@@ -15,6 +15,9 @@ import com.myriad.network.payload.FlameSkillViewPayload;
 import com.myriad.network.payload.KillAnnouncementPayload;
 import com.myriad.network.payload.LeapStepPayload;
 import com.myriad.network.payload.LuoxiaBowInputPayload;
+import com.myriad.network.payload.TwinInputPayload;
+import com.myriad.network.payload.TwinPosePayload;
+import com.myriad.network.payload.TwinViewPayload;
 import com.myriad.network.payload.QinuoInputPayload;
 import com.myriad.network.payload.QinuoViewPayload;
 import com.myriad.network.payload.LuoxiaBowPosePayload;
@@ -1316,6 +1319,9 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(ThunderSkillViewPayload.TYPE, ThunderSkillViewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(NightWindupPayload.TYPE, NightWindupPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(NightSkillViewPayload.TYPE, NightSkillViewPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(TwinInputPayload.TYPE,TwinInputPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TwinPosePayload.TYPE,TwinPosePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TwinViewPayload.TYPE,TwinViewPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(QinuoInputPayload.TYPE,QinuoInputPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(QinuoViewPayload.TYPE,QinuoViewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(LuoxiaBowPosePayload.TYPE, LuoxiaBowPosePayload.CODEC);
@@ -1424,11 +1430,14 @@ public final class NetworkSetup {
                 com.myriad.character.skills.shuo.CrescentGesture.input(context.player(), input.gesture(), input.edge()));
         ServerPlayNetworking.registerGlobalReceiver(RivetInputPayload.TYPE, (input, context) ->
                 com.myriad.character.skills.rivet.RivetRework.handleInput(context.player(), input));
+        ServerPlayNetworking.registerGlobalReceiver(TwinInputPayload.TYPE,
+                (payload,ctx)->com.myriad.character.skills.huzuo.TwinState.input(ctx.player(),payload));
         ServerPlayNetworking.registerGlobalReceiver(QinuoInputPayload.TYPE,
                 (payload,ctx) -> com.myriad.character.skills.qinuo.QinuoState.input(ctx.player(),payload));
         ServerPlayNetworking.registerGlobalReceiver(CastSkillPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
+            if ("huzuo".equals(PlayerDataProvider.get(player).getCharacterId())) return;
             if ("qinuo".equals(PlayerDataProvider.get(player).getCharacterId())) return;
             SkillSystem.cast(player, payload.slot());
         });

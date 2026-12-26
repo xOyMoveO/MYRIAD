@@ -14,7 +14,7 @@ STAGES = {4: (2, 1, 1, 1, 1), 12: (4, 3, 3, 4, 2), 20: (5, 5, 5, 7, 3)}
 NAMES = dict(yingxiao="夜影", tianxing="天刑", fenjue="焚诀", xuanchen="墨尘", sulan="素岚",
              lingyuan="凌渊", hanze="寒泽", qingluo="青萝", chixiao="赤霄", yunsheng="云笙",
              shuo="朔", keheng="刻衡", yike="伊珂", rivet="铆钉", luoxia="落霞", cendu="岑渡", jie="界",
-             qinuo="奇诺")
+             qinuo="奇诺", huzuo="诡戏双生")
 KEY = ("role", "level", "branch", "specialization", "points", "distance")
 METRICS = ("hpLoss30", "hpLoss120", "controlTicks", "actionDelay", "selfAbsorb", "allyAbsorb",
            "selfPeakShield", "allyPeakShield", "selfMaxHp", "selfRecovered", "allyRecovered",
@@ -116,7 +116,9 @@ def check_against_snapshot(row, rules):
     if track == "wisdom":
         expected["spell"] += points * gains["spellPowerPerWisdom"]
     if track == "defense":
-        expected["hp"] += points * gains.get("healthPerDefense", 0)
+        # The two bodies receive a fraction of purchased HP, with the same defense per point.
+        hp_scale = role["basicAttack"]["forms"]["value"]["hpGain"] if role["id"] == "huzuo" else 1
+        expected["hp"] += points * gains.get("healthPerDefense", 0) * hp_scale
         expected["armor"] += points * gains["defensePerPoint"] + (bonus if choice == "steelbone" else 0)
         expected["resistance"] += points * gains["defensePerPoint"] + (bonus if choice == "spirit_armor" else 0)
     if track == "speed":
