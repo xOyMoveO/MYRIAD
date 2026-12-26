@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Compare two MYRIAD balance snapshots and separate real numeric changes from unchanged checks.
+"""Screen two MYRIAD balance snapshots for comparable values and changes in export coverage.
 
 Standard library only. Accepts either balance-snapshot.json files or directories containing them
 (e.g. build/balance or build/ci-release).
@@ -11,6 +11,10 @@ from pathlib import Path
 
 
 RULE_META_KEYS = {"source", "reason", "condition", "sampledAt"}
+SCOPE_NOTE = (
+    "仅能直接量化两版都导出、单位和生效条件可比的字段。新增、删除字段及覆盖变化需回查两版服务端源码和同输入试验，"
+    "区分补录旧定义与实际机制变动。未检出字段差异也不能证明全部运行逻辑相同。"
+)
 SECTION_ORDER = ("attributePurchases", "skillRules", "modeProfiles", "battlefield")
 SECTION_LABELS = {
     "attributePurchases": "属性购点、永久增益与专精",
@@ -83,7 +87,12 @@ def diff_nodes(before, after, path: str, include_meta: bool, out: list[dict]) ->
         core_after = {k: v for k, v in after.items() if k not in RULE_META_KEYS}
         if core_before != core_after:
             before_value, after_value = before.get("value"), after.get("value")
-            if (path.startswith("attributes.") and isinstance(before_value, (int, float))
+            missing = {"not_applicable", "missing_input"}
+            if before.get("status") in missing or after.get("status") in missing:
+                out.append({"path": path, "kind": "coverage", "before": leaf_summary(before), "after": leaf_summary(after)})
+            elif before.get("unit") != after.get("unit") or before.get("clock") != after.get("clock"):
+                out.append({"path": path, "kind": "schema", "before": leaf_summary(before), "after": leaf_summary(after)})
+            elif (path.startswith("attributes.") and isinstance(before_value, (int, float))
                     and isinstance(after_value, list) and after_value
                     and all(value == before_value for value in after_value)):
                 out.append({"path": path, "kind": "schema", "before": leaf_summary(before), "after": leaf_summary(after)})
@@ -213,9 +222,12 @@ def diff_snapshots(before_snap: dict, after_snap: dict, *, role_filter: set[str]
             unchanged_roles.append(rid)
 
     reminder_diff = None
-    if before_cov is not None or after_cov is not None:
-        b_rem = (before_cov or {}).get("presentationReminders", [])
-        a_rem = (after_cov or {}).get("presentationReminders", [])
+    coverage_paired = (before_cov is not None and after_cov is not None
+                       and before_cov.get("rulesSha256") == before_snap.get("rulesSha256")
+                       and after_cov.get("rulesSha256") == after_snap.get("rulesSha256"))
+    if coverage_paired:
+        b_rem = before_cov.get("presentationReminders", [])
+        a_rem = after_cov.get("presentationReminders", [])
         if b_rem != a_rem:
             reminder_diff = {"before": b_rem, "after": a_rem}
 
@@ -232,7 +244,11 @@ def diff_snapshots(before_snap: dict, after_snap: dict, *, role_filter: set[str]
             "sourceDirty": after_snap.get("sourceDirty"),
             "rulesSha256": after_snap.get("rulesSha256"),
         },
-        "identicalRules": before_snap.get("rulesSha256") == after_snap.get("rulesSha256"),
+        "identicalRules": before_snap.get("rulesSha256") == after_snap.get("rulesSha256")
+        if before_snap.get("rulesSha256") and after_snap.get("rulesSha256") else None,
+        "scopeNote": SCOPE_NOTE,
+        "globalCompared": not role_filter,
+        "coveragePaired": coverage_paired,
         "summary": {
             "rolesChecked": len(all_role_ids),
             "rolesValueChanged": len(roles_value_changed),
@@ -247,6 +263,7 @@ def diff_snapshots(before_snap: dict, after_snap: dict, *, role_filter: set[str]
                 k: {
                     "changed": sum(1 for r in v if r["kind"] == "changed"),
                     "addedOrRemoved": sum(1 for r in v if r["kind"] in ("added", "removed")),
+                    "other": sum(1 for r in v if r["kind"] in ("schema", "coverage", "meta")),
                 }
                 for k, v in sections.items()
             },
@@ -274,38 +291,43 @@ def format_markdown(result: dict, limit: int) -> str:
     b = result["before"]
     a = result["after"]
     s = result["summary"]
+    same = {True: "相同", False: "不同", None: "缺少摘要，无法比较"}[result["identicalRules"]]
     lines = [
         "# 万象平衡快照前后对照",
         "",
-        f"- **基线**：`{b['sourceSha']}`（v{b['formatVersion']}，dirty={b['sourceDirty']}，`rulesSha256={str(b['rulesSha256'])[:12]}`）",
-        f"- **候选**：`{a['sourceSha']}`（v{a['formatVersion']}，dirty={a['sourceDirty']}，`rulesSha256={str(a['rulesSha256'])[:12]}`）",
-        f"- **规则摘要一致**：{'是（无规则变化）' if result['identicalRules'] else '否（存在规则变化）'}",
+        f"- 基线提交 `{b['sourceSha']}`（v{b['formatVersion']}，dirty={b['sourceDirty']}，`rulesSha256={str(b['rulesSha256'])[:12]}`）",
+        f"- 候选提交 `{a['sourceSha']}`（v{a['formatVersion']}，dirty={a['sourceDirty']}，`rulesSha256={str(a['rulesSha256'])[:12]}`）",
+        f"- 两版规则摘要{same}。",
         "",
-        "## 改动概览（实改值 vs 仅增删导出项 vs 仅核对未变）",
+        "## 快照字段初筛",
         "",
-        f"- **角色**：共核对 {s['rolesChecked']} 名；**实改值 {s['rolesValueChanged']} 名**，仅增删导出项 {s['rolesSchemaOnly']} 名，未变 {s['rolesUnchanged']} 名"
+        result["scopeNote"],
+        "",
+        f"- 角色共核对 {s['rolesChecked']} 名，其中 {s['rolesValueChanged']} 名存在双方均已导出的数值差异，增删或其他变化 {s['rolesSchemaOnly']} 名，未见字段差异 {s['rolesUnchanged']} 名"
         + (f"（`{'`, `'.join(s['unchangedRoleIds'])}`）" if s["unchangedRoleIds"] else ""),
-        f"- **技能候选**：共核对 {s['skillsChecked']} 个；**实改值 {s['skillsValueChanged']} 个**，仅增删导出项 {s['skillsSchemaOnly']} 个，未变 {s['skillsUnchanged']} 个",
+        f"- 技能候选共核对 {s['skillsChecked']} 个，其中 {s['skillsValueChanged']} 个存在双方均已导出的数值差异，增删或其他变化 {s['skillsSchemaOnly']} 个，未见字段差异 {s['skillsUnchanged']} 个。",
     ]
-    if s["globalSectionChanges"]:
-        parts = [
-            f"{SECTION_LABELS.get(k, k)}（实改 {v['changed']} / 增删 {v['addedOrRemoved']}）"
-            for k, v in s["globalSectionChanges"].items()
-        ]
-        lines.append("- **全局与战场规则**：" + "；".join(parts))
+    if not result["globalCompared"]:
+        lines.append("- 已按指定角色筛选，未对照全局与战场规则。")
+    elif s["globalSectionChanges"]:
+        for key, values in s["globalSectionChanges"].items():
+            lines.append(f"- {SECTION_LABELS.get(key, key)}的同字段差异 {values['changed']} 项，"
+                         f"字段增删 {values['addedOrRemoved']} 项，其他变化 {values['other']} 项。")
     else:
-        lines.append("- **全局与战场规则**：无变化")
+        lines.append("- 全局与战场规则未见导出字段差异。")
+    if not result["coveragePaired"]:
+        lines.append("- 未同时取得与两份快照匹配的覆盖报告，未比较文案提醒。")
 
     if b["formatVersion"] != a["formatVersion"]:
-        lines.append(f"- **跨结构版本提示**：快照从 v{b['formatVersion']} 升至 v{a['formatVersion']}，`added` 项可能包含新导出的既有规则，请区分“真实改数”与“新增导出字段”。")
+        lines.append(f"- 基线快照为 v{b['formatVersion']}，候选快照为 v{a['formatVersion']}，请先核对两版字段语义。")
 
     effective_limit = limit if limit > 0 else 10**9
 
     for sec, rows in result["sections"].items():
         changed = [r for r in rows if r["kind"] == "changed"]
         added_removed = [r for r in rows if r["kind"] in ("added", "removed")]
-        meta = [r for r in rows if r["kind"] == "meta"]
-        lines += ["", f"## {SECTION_LABELS.get(sec, sec)}（实改 {len(changed)} / 增删 {len(added_removed)}）"]
+        meta = [r for r in rows if r["kind"] in ("meta", "coverage", "schema")]
+        lines += ["", f"## {SECTION_LABELS.get(sec, sec)}（同字段差异 {len(changed)} / 增删 {len(added_removed)}）"]
         if changed:
             lines.append("")
             lines.extend(render_rows(changed, effective_limit))
@@ -313,11 +335,11 @@ def format_markdown(result: dict, limit: int) -> str:
             lines += ["", f"### 新增或移除导出项（{len(added_removed)} 项）", ""]
             lines.extend(render_rows(added_removed, effective_limit))
         if meta:
-            lines += ["", f"### 元数据变化（{len(meta)} 项）", ""]
+            lines += ["", f"### 口径、覆盖或元数据变化（{len(meta)} 项）", ""]
             lines.extend(render_rows(meta, effective_limit))
 
     if result["roles"]:
-        lines += ["", "## 角色与技能明细（按实改值优先）", ""]
+        lines += ["", "## 角色与技能明细（按同字段差异优先）", ""]
         ordered_roles = sorted(
             result["roles"].items(),
             key=lambda kv: (-sum(1 for r in kv[1] if r["kind"] == "changed"), kv[0]),
@@ -325,14 +347,14 @@ def format_markdown(result: dict, limit: int) -> str:
         for rid, rows in ordered_roles:
             changed = [r for r in rows if r["kind"] == "changed"]
             other = [r for r in rows if r["kind"] != "changed"]
-            lines += [f"### `{rid}`（实改 {len(changed)} / 增删或其他 {len(other)}）", ""]
+            lines += [f"### `{rid}`（同字段差异 {len(changed)} / 增删或其他 {len(other)}）", ""]
             lines.extend(render_rows(changed + other, effective_limit))
             lines.append("")
 
     if result["presentationReminders"] is not None:
         lines += ["", "## 文案提醒变化", ""]
-        lines.append(f"- 改前：{len(result['presentationReminders']['before'])} 条")
-        lines.append(f"- 改后：{len(result['presentationReminders']['after'])} 条")
+        lines.append(f"- 改前有 {len(result['presentationReminders']['before'])} 条")
+        lines.append(f"- 改后有 {len(result['presentationReminders']['after'])} 条")
 
     return "\n".join(lines).rstrip() + "\n"
 

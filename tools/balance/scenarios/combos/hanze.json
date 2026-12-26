@@ -1,14 +1,15 @@
 {
   "scenarioId": "hanze.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
-  "baselineCommit": "b368acd",
+  "baselineCommit": "f5f635b5",
   "role": "hanze",
   "applicableBuilds": "all_terminal_combinations",
   "category": "zero_preparation",
   "status": "candidate_l3_partial",
   "startState": {
     "distance": 2.6,
+    "pressureFromPrimary": true,
     "purchases": {
       "wisdom": 6,
       "speed": 1,
@@ -67,6 +68,8 @@
     },
     "g2_hanze_n2": {
       "source": "src/main/java/com/myriad/character/skills/hanze/FrostShieldSkill.java",
+      "point": true,
+      "range": "point_range",
       "events": [
         {
           "kind": "shield",
@@ -76,7 +79,7 @@
         },
         {
           "kind": "control",
-          "geometry": "caster_area",
+          "geometry": "point_area",
           "radius": "radius",
           "slow_duration": "slow_duration"
         }
@@ -88,8 +91,7 @@
         {
           "kind": "damage",
           "effect": "damage",
-          "geometry": "point_area",
-          "root_duration": "root_duration"
+          "geometry": "point_area"
         }
       ],
       "point": true,
@@ -101,7 +103,7 @@
       "events": [
         {
           "kind": "damage",
-          "effect": "damage",
+          "effect": "segment.primary",
           "geometry": "projectile",
           "pierces": true,
           "slow_duration": "slow_duration"
@@ -143,8 +145,7 @@
           "kind": "damage",
           "effect": "damage",
           "geometry": "caster_area",
-          "radius": "enemy_radius",
-          "root_duration": "root_duration"
+          "radius": "enemy_radius"
         }
       ]
     }
@@ -239,7 +240,7 @@
       }
     },
     {
-      "scenarioId": "hanze.frozen_expanse_multiple_pulses_no_stack",
+      "scenarioId": "hanze.frozen_expanse_three_stack_then_shatter",
       "applicableBuilds": [
         "g2_hanze_pa",
         "g2_hanze_ua"
@@ -287,6 +288,18 @@
     }
   ],
   "coverageGaps": {
+    "g2_hanze_pa": {
+      "axes": ["damage", "control"],
+      "reason": "碎冰按共线目标及无遮挡结算。未建模复杂地形、非英雄单位离场及回弹带来的时序变化。"
+    },
+    "g2_hanze_pb": {
+      "axes": ["control", "support"],
+      "reason": "设定施法者承受的伤害来自主目标。未建模多人交替攻击和不同来源的反制冷却。"
+    },
+    "g2_hanze_n2": {
+      "axes": ["damage", "control"],
+      "reason": "按固定选点与墙面厚度计算轴向碎冰。未建模敌方被墙体推开、绕行、跳越及侧翼接触。"
+    },
     "g2_hanze_n1": {
       "axes": [
         "damage",
@@ -306,7 +319,7 @@
         "damage",
         "control"
       ],
-      "reason": "按一维直线贯穿，实际间隔、地形和敌方风墙改变量另采。"
+      "reason": "按共线贯穿与轴向霰弹计算。未建模霰弹扇区两侧偏移、地形、敌方风墙及侧移躲避。"
     },
     "g2_hanze_ua": {
       "axes": [
@@ -321,7 +334,7 @@
         "control",
         "support"
       ],
-      "reason": "明确受援者为可见友军，默认距施法者 2／5 格；实图视野、相对站位与受压时序另采。"
+      "reason": "受援者默认为可见友军，距施法者 2／5 格。未建模冰垒弧形侧翼、实图视野与位置挤压。"
     }
   }
 }

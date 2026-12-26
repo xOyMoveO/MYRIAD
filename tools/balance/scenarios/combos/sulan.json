@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "scenarioId": "sulan.zero_preparation",
   "baselineCommit": "b368acd100b07b5676d709f03d8ac29fb4cf3e04",
   "role": "sulan",
@@ -37,7 +37,7 @@
       "events": [
         {
           "kind": "dash_hit",
-          "effect": "damage",
+          "effect": "segment.primary",
           "radius": "dash_range",
           "area": true
         }
@@ -55,7 +55,8 @@
           "movementSlow": [
             "movement_rate",
             "slow_duration"
-          ]
+          ],
+          "speed": "projectile_speed"
         }
       ],
       "range": "range"
@@ -78,20 +79,19 @@
       "source": "src/main/java/com/myriad/character/skills/sulan/ThousandWindDashSkill.java",
       "events": [
         {
-          "kind": "stop_dash",
+          "kind": "eye_dash",
           "clock": "action_tick"
         }
       ],
       "range": "dash_range",
-      "paidWindup": "windup",
-      "motion": "dash_duration"
+      "paidWindup": "windup"
     },
     "g1_sulan_ub": {
       "source": "src/main/java/com/myriad/character/skills/sulan/WindDomainSkill.java",
       "events": [
         {
           "kind": "damage",
-          "effect": "damage",
+          "effect": "segment.primary",
           "radius": "radius",
           "area": true
         },
@@ -104,12 +104,17 @@
             "field_duration"
           ]
         }
-      ]
+      ],
+      "range": "radius"
     }
   },
   "execution": {
     "type": "apl",
     "steps": [
+      {
+        "action": "cast",
+        "skill": "w"
+      },
       {
         "action": "cast",
         "skill": "r"
@@ -119,15 +124,11 @@
         "skill": "e"
       },
       {
-        "action": "cast",
-        "skill": "q"
-      },
-      {
         "action": "basic_attack"
       },
       {
         "action": "cast",
-        "skill": "w"
+        "skill": "q"
       }
     ]
   },
@@ -161,14 +162,14 @@
         "damage",
         "control"
       ],
-      "reason": "沿一维模拟接触停止和终点爆发；实际转向、墙与路径接触由引擎验证。"
+      "reason": "御风千里须先有风眼。仅按正面灵风标记生成的一枚风眼计算路径与爆发，同段去重。"
     },
     "g1_sulan_ub": {
       "axes": [
         "control",
         "support"
       ],
-      "reason": "近似一维跟随场；友军加速带来的净闪避、实际续挂位置与视线另测。"
+      "reason": "风域随身减速和收束按直线合成，牵引、加速影响与三维风眼碰撞待核对。"
     }
   },
   "scripted": [
@@ -190,7 +191,7 @@
         ]
       },
       "notes": [
-        "普通地面起手，未走满 30 格。"
+        "未蓄满自然移动里程。"
       ],
       "startState": {
         "naturalTravel": 0
@@ -259,8 +260,8 @@
       }
     },
     {
-      "scenarioId": "sulan.wind_mark_next_hit",
-      "scenarioVersion": 1,
+      "scenarioId": "sulan.wind_eye_follow",
+      "scenarioVersion": 2,
       "category": "condition_probe",
       "status": "l3_synthetic",
       "applicableBuilds": [
@@ -280,7 +281,7 @@
         ]
       },
       "notes": [
-        "标记本次伤害与下一次普攻增幅分开结算。"
+        "W 命中后生成风眼，随后普攻不再套用旧版标记增伤。"
       ],
       "startState": {
         "distance": 2

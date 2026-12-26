@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.qingluo.*;
 import com.myriad.combat.HeroProjectileTuning;
+import java.util.Map;
 
 final class QingluoSkillEffects {
     private static final String REAL = "real_tick";
@@ -28,7 +29,7 @@ final class QingluoSkillEffects {
             case HerbalEssenceSkill ignored -> "普攻或技能直接命中敌人攒药露（最多3枚，命中英雄18格灵苞+20%），下次治疗/护盾或引爆灵苞消耗并每枚回12蓝";
             case VerdantDewSkill ignored -> "指向14格内灵苞瞬间催熟绽放并返2s冷却；否则治疗12格内友军（无则自身）并使3.5格内初生灵苞+50%进度";
             case BriarSeedSkill ignored -> "花种命中敌方单位时，治疗命中点3格内可见友军并在目标脚下种下40%初始进度灵苞";
-            case HeartPillArraySkill ignored -> "14格内选点展开4.5格护心丹阵持续4s，落地对称种2株灵苞，阵内灵苞成长翻倍且免踩";
+            case HeartPillArraySkill ignored -> "护心丹阵开阵全额护盾，后续各跳按刷新比例与同源余盾取高。落地种2株灵苞，阵内成长翻倍且免踩";
             case LifeThreadSkill ignored -> "为12格内友军加盾4s并维系渡厄灵丝（超15格/隔墙断丝），灵苞绽放传导60%群奶净化，血量<30%自动抽苞按80%急救";
             case SpringGroveSkill ignored -> "14格内选点唤出7格春林持续5s（5跳），补种3株灵苞（上限扩至5）并催熟24格全部灵苞，1.5s后可二段连爆（重叠50%衰减）";
             case JadeCanopySkill ignored -> "为自身及8格内友军群奶、加盾5s与20%加速3s，并为12格内指向友军（未指则8格内血量比例最低友军）施加4s悬壶借命";
@@ -68,12 +69,22 @@ final class QingluoSkillEffects {
                 add(effects, skill, "root_duration", "control_duration", BriarSeedSkill.ROOT_TICKS, "ticks", "ROOT_TICKS", "命中首个敌人的禁锢时长（未减韧性）", REAL);
                 add(effects, skill, "splash_heal_radius", "range", BriarSeedSkill.SPLASH_HEAL_RADIUS, "blocks", "SPLASH_HEAL_RADIUS", "命中敌人时治疗周围友军的半径", NONE);
                 add(effects, skill, "hit_initial_growth", "resource", BriarSeedSkill.HIT_INITIAL_GROWTH, "percent", "HIT_INITIAL_GROWTH", "命中敌人脚下种下灵苞的初始成长进度", NONE);
+                add(effects, skill, "bloom_radius", "range", SpiritBuds.BLOOM_RADIUS, "blocks", "BLOOM_RADIUS", "全技能共用的灵苞绽放范围", NONE);
+                add(effects, skill, "bloom_root", "control_duration", SpiritBuds.BLOOM_ROOT_TICKS, "ticks", "BLOOM_ROOT_TICKS", "灵苞绽放时的禁锢", REAL);
+                add(effects, skill, "bloom_heal", "level_formula", Map.of("base", SpiritBuds.BLOOM_HEAL_BASE,
+                        "levelGrowth", SpiritBuds.BLOOM_HEAL_PER_LEVEL, "spellScale", SpiritBuds.BLOOM_HEAL_SCALE),
+                        "hp_raw", "bloomBaseHeal", "每株盛放灵苞按青萝等级和总法强计算基础治疗", NONE);
+                add(effects, skill, "bloom_damage", "level_formula", Map.of("base", SpiritBuds.BLOOM_DAMAGE_BASE,
+                        "levelGrowth", SpiritBuds.BLOOM_DAMAGE_PER_LEVEL, "spellScale", SpiritBuds.BLOOM_DAMAGE_SCALE),
+                        "hp_raw", "bloomBaseDamage", "每株盛放灵苞按青萝等级和总法强计算基础魔法伤害", NONE);
             }
             case HeartPillArraySkill ignored -> {
                 add(effects, skill, "range", "range", HeartPillArraySkill.RANGE, "blocks", "RANGE", "选点最大施法距离", NONE);
                 add(effects, skill, "field_radius", "range", HeartPillArraySkill.RADIUS, "blocks", "RADIUS", "护心丹阵半径（阵内灵苞成长翻倍且免疫敌踩）", NONE);
                 add(effects, skill, "field_duration", "timing", HeartPillArraySkill.DURATION_TICKS, "ticks", "DURATION_TICKS", "护心丹阵持续时间", REAL);
                 add(effects, skill, "shield_duration", "shield_duration", HeartPillArraySkill.SHIELD_TICKS, "ticks", "SHIELD_TICKS", "每秒刷新的护盾时长", REAL);
+                add(effects, skill, "refresh_interval", "timing", HeartPillArraySkill.REFRESH_INTERVAL, "ticks", "REFRESH_INTERVAL", "开阵后相邻两次刷新之间的间隔", REAL);
+                add(effects, skill, "refresh_ratio", "shield_multiplier", HeartPillArraySkill.REFRESH_RATIO, "ratio", "REFRESH_RATIO", "后续每跳护盾相对开阵盾量的比例，同源余盾较高时只刷新时长", NONE);
             }
             case LifeThreadSkill ignored -> {
                 add(effects, skill, "cast_range", "range", LifeThreadSkill.CAST_RANGE, "blocks", "CAST_RANGE", "指向施加护盾与灵丝的距离", NONE);
@@ -88,6 +99,8 @@ final class QingluoSkillEffects {
                 add(effects, skill, "field_radius", "range", SpringGroveSkill.RADIUS, "blocks", "RADIUS", "春林持续治疗半径", NONE);
                 add(effects, skill, "field_duration", "timing", SpringGroveSkill.DURATION_TICKS, "ticks", "DURATION_TICKS", "春林持续时间（5跳）", REAL);
                 add(effects, skill, "grove_bud_cap", "resource", SpiritBuds.GROVE_CAP, "count", "GROVE_CAP", "春林期间临时扩容后的灵苞上限", NONE);
+                add(effects, skill, "spawn_count", "resource", SpringGroveSkill.SPAWN_COUNT, "count", "SPAWN_COUNT", "展开时种下的成熟灵苞数", NONE);
+                add(effects, skill, "spawn_radius", "range", SpringGroveSkill.SPAWN_RING_RADIUS, "blocks", "SPAWN_RING_RADIUS", "春林展开时种苞的环形半径", NONE);
                 add(effects, skill, "detonate_range", "range", SpiritBuds.GROVE_DETONATE_RANGE, "blocks", "GROVE_DETONATE_RANGE", "催熟与二段连爆覆盖半径", NONE);
                 add(effects, skill, "recast_delay", "timing", SpiritBuds.GROVE_RECAST_DELAY_TICKS, "ticks", "GROVE_RECAST_DELAY_TICKS", "开启后可主动二段引爆的最短延迟", REAL);
                 add(effects, skill, "overlap_decay", "damage_multiplier", SpiritBuds.GROVE_OVERLAP_DECAY, "ratio", "GROVE_OVERLAP_DECAY", "多株灵苞重叠作用于同一目标时后续衰减比例", NONE);
@@ -110,7 +123,8 @@ final class QingluoSkillEffects {
 
     private static void add(JsonArray effects, AbilitySkill skill, String id, String type, Object value,
                             String unit, String member, String condition, String clock) {
-        Class<?> owner = (member.startsWith("PA_") || member.startsWith("THREAD_") || member.startsWith("GROVE_"))
+        Class<?> owner = (member.startsWith("PA_") || member.startsWith("THREAD_") || member.startsWith("GROVE_")
+                || member.startsWith("BLOOM_") || member.startsWith("bloomBase"))
                 ? SpiritBuds.class
                 : (member.startsWith("WARD_") || member.startsWith("OVERDRAFT_") || member.startsWith("SURVIVE_"))
                 ? BorrowedLife.class

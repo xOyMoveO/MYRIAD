@@ -154,8 +154,10 @@ class Rules:
     def __init__(self, snapshot, track, tempo="CHERRY_V1", *, current=False):
         self.track = track
         self.tempo = tempo
-        self.cherry_curve = tempo in ("CHERRY_V2", "CHERRY_V3")
-        if tempo == "CHERRY_V3":
+        self.cherry_curve = tempo in ("CHERRY_V2", "CHERRY_V3", "CHERRY_V4")
+        self.same_team_gold = False
+        self.nearby_xp = 80
+        if tempo in ("CHERRY_V3", "CHERRY_V4"):
             profile = snapshot["rules"]["modeProfiles"]["cherry_3v3"]
             self.farm_xp_percent = {kind: value(profile, kind + "ExperiencePercent") for kind in ("lane", "camp")}
         else:
@@ -187,6 +189,15 @@ class Rules:
                      for level, row in self.economy["respawnByHeroLevel"].items()}
         self.catalog = self.battlefield["minions"]
         self.map = self.battlefield["maps"]["3v3"]
+        self.reward_cap = value(self.catalog, "lateGrowthBegins") if self.cherry_curve else None
+        if tempo == "CHERRY_V4":
+            self.same_team_gold = value(profile, "sharesNearbyTeammateGold")
+            self.nearby_xp = value(profile, "nearbyLaneXpSharePercent")
+            self.reward_cap = value(profile, "minionRewardCapTicks")
+            self.catalog = {**self.catalog, "waveInterval": profile["waveIntervalTicks"]}
+            for tick, observation in self.economy["respawnTimeFloorCherryV4"].items():
+                if self.respawn_floor(int(tick)) != observation["value"]:
+                    raise ValueError(f"Unexpected Cherry V4 respawn sample at {tick}")
         self.offers = self.battlefield["supplies"]["offers"]
         self.pill_limit = value(self.battlefield["supplies"], "pillCarryLimit")
         self.monsters = self.battlefield["monsters"]["types"]
@@ -209,14 +220,27 @@ class Rules:
     def gold(self, base):
         return round_java(base * self.gold_scale)
 
-    def lane_reward(self, base, tick, share):
+    def lane_reward(self, base, tick, share, *, experience=False):
         if self.cherry_curve:
-            cap = value(self.catalog, "lateGrowthBegins")
-            return base * (cap + min(tick, cap)) * share // (100 * cap)
+            # V4 applies its XP percentage before the one integer division. V3
+            # retains the separate rounding step after the V2 integer share.
+            supply = self.farm_xp_percent["lane"] if experience and self.tempo == "CHERRY_V4" else 100
+            cap = self.reward_cap
+            return base * (cap + min(tick, cap)) * share * supply // (10000 * cap)
         return base * (10 + min(10, tick // 2400)) * share // 1000
 
     def farm_experience(self, base, kind):
+        if kind == "lane" and self.tempo == "CHERRY_V4":
+            return base
         return (base * self.farm_xp_percent[kind] + 50) // 100
+
+    def respawn_floor(self, tick):
+        # HeroRespawnSystem.timeFloorTicks. Only V4 applies a time floor.
+        if self.tempo != "CHERRY_V4" or tick < 7200:
+            return 0
+        seconds = (round_java(18 + 32 * ((tick - 7200) / 10800)) if tick <= 18000
+                   else min(55, 50 + (tick - 18000) // 1200))
+        return seconds * TICKS
 
     @lru_cache(maxsize=None)
     def price(self, rank):
@@ -233,13 +257,19 @@ class Rules:
         return self.protection[-1][1]
 
     def check_samples(self):
-        # The historical exporter records formula observations instead of an expression.
-        for sample in self.economy["heroKillRewards"]:
+        # Historical and current releases export samples, not the expression. Select one
+        # formula for the whole release and fail explicitly if the samples disagree.
+        def matches(formula, sample):
             args = (sample["elapsedTicks"], sample["victimStreak"], sample["victimDeathsWithoutKill"],
                     sample["victimLevelMinusKiller"], 1)
-            if (kill_reward(False, *args)[1] != value(sample, "preGlobalGold")
-                    or kill_reward(True, *args)[1] != value(sample, "experience")):
-                raise ValueError("Kill formula differs from a snapshot sample")
+            return (formula(False, *args)[1] == value(sample, "preGlobalGold")
+                    and formula(True, *args)[1] == value(sample, "experience"))
+
+        samples = self.economy["heroKillRewards"]
+        compatible = [fn for fn in (kill_reward, current_kill_reward) if all(matches(fn, row) for row in samples)]
+        if len(compatible) != 1:
+            raise ValueError("Kill formula differs from snapshot samples or is ambiguous")
+        self.kill_reward = compatible[0]
         for unit, definition in self.catalog["types"].items():
             if self.cherry_curve:
                 samples = definition["byTempo"][self.tempo]["timelineBeforeCatchUpAndGlobalGold"]
@@ -248,12 +278,24 @@ class Rules:
             for sample in samples:
                 tick = sample["elapsedTicks"]
                 gold, xp = self.lane_rewards[unit]
-                actual = (self.lane_reward(gold, tick, 100), self.farm_experience(self.lane_reward(xp, tick, 100), "lane"),
-                          self.lane_reward(gold, tick, 25), self.farm_experience(self.lane_reward(xp, tick, 80), "lane"))
+                actual = (self.lane_reward(gold, tick, 100),
+                          self.farm_experience(self.lane_reward(xp, tick, 100, experience=True), "lane"),
+                          self.lane_reward(gold, tick, 25),
+                          self.farm_experience(self.lane_reward(xp, tick, self.nearby_xp, experience=True), "lane"))
                 expected = tuple(value(sample, key) for key in (
                     "lastHitGold", "lastHitExperience", "nonPlayerKillNearbyGold", "nearbyExperience"))
                 if actual != expected:
                     raise ValueError(f"Minion formula differs from snapshot samples for {unit}")
+
+def current_kill_reward(xp, tick, streak, deaths, gap, weight):
+    """MatchBalance.killReward with independent gold (10m) and XP (12m) curves."""
+    base = (100 + 140 * min(1, max(0, tick) / 14400) if xp
+            else 120 + 60 * min(1, max(0, tick) / 12000))
+    match = (base + min(5, max(0, streak)) * (30 if xp else 45)) * max(.30, 1 - .15 * max(0, deaths - 1))
+    if gap >= 2:
+        match *= 1 + min(1, .25 * (gap - 1))
+    return round_java(base), round_java(base + weight * (match - base))
+
 
 def kill_reward(xp, tick, streak, deaths, gap, weight):
     # MatchBalance#killReward at #107 and #108. Weight scales the delta from timed base.
@@ -596,8 +638,10 @@ class Replay:
                     missed=[seat.config["id"] for seat in team if seat not in eligible])
         for seat in eligible:
             last = leading and seat is finisher
-            self.earn_farm(seat, self.rules.lane_reward(gold, self.tick, 100 if last else (0 if leading else 25)),
-                           self.rules.lane_reward(xp, self.tick, 100 if last else 80), "lane", event["id"])
+            gold_share = 100 if last else (0 if leading and not self.rules.same_team_gold else 25)
+            self.earn_farm(seat, self.rules.lane_reward(gold, self.tick, gold_share),
+                           self.rules.lane_reward(xp, self.tick, 100 if last else self.rules.nearby_xp,
+                                                  experience=True), "lane", event["id"])
 
     def camp(self, event):
         player = self.seats[event["player"]]
@@ -663,13 +707,14 @@ class Replay:
         gap_before = self.gaps()
         victim_level = victim.level
         args = (self.tick, victim.streak, victim.prior_deaths, victim.level - killer.level, self.kill_weight)
-        base, final = kill_reward(False, *args)
-        base_xp, final_xp = kill_reward(True, *args)
+        base, final = self.rules.kill_reward(False, *args)
+        base_xp, final_xp = self.rules.kill_reward(True, *args)
         base_gold, final_gold = self.rules.gold(base), self.rules.gold(final)
         splits = self.assist(event, killer)
         self.award(killer, base_gold, final_gold - base_gold, base_xp, final_xp - base_xp,
                    source="kill", cause=event["id"])
-        victim.waiting_until = self.tick + self.rules.wait[victim_level]
+        wait = max(self.rules.wait[victim_level], self.rules.respawn_floor(self.tick))
+        victim.waiting_until = self.tick + wait
         self.scheduled[victim.waiting_until].append({"type": "respawn", "player": victim.config["id"],
                                                     "id": event["id"]})
         self.record("kill", **event, victimLevel=victim_level, victimStreak=victim.streak,
@@ -682,7 +727,7 @@ class Replay:
         self.objectives.append({"id": event["id"], "tick": self.tick, "kind": "kill", "killer": event["killer"],
                                 "victim": event["victim"], "round": event.get("round"), "coreBefore": gap_before,
                                 "killerGold": final_gold, "killerXp": final_xp, "assists": splits,
-                                "victimLevel": victim_level, "waitTicks": self.rules.wait[victim_level]})
+                                "victimLevel": victim_level, "waitTicks": wait})
 
     def connection(self, event):
         player = self.seats[event["player"]]
@@ -773,7 +818,7 @@ class Replay:
                               "passiveRanksUnlocked": sum(seat.level >= lv for lv in (1, 4, 7, 10, 13)),
                               "frontierBudget": seat.wallet + seat.attribute_spend})
             if self.rules.cherry_curve:
-                state["normalRespawnTicksAtLevel"] = self.rules.wait[seat.level]
+                state["normalRespawnTicksAtLevel"] = max(self.rules.wait[seat.level], self.rules.respawn_floor(self.tick))
                 state["activeShare"] = active_share(state["sources"], seat.earned)
             states[id_] = state
         return states
@@ -790,7 +835,8 @@ class Replay:
         for event_list in self.scheduled.values():
             for event in event_list:
                 if event["type"] == "kill":
-                    moments.update(event_tick(event) + wait for wait in self.rules.wait.values())
+                    when = event_tick(event)
+                    moments.update(when + max(wait, self.rules.respawn_floor(when)) for wait in self.rules.wait.values())
         for self.tick in sorted(t for t in moments if self.start <= t <= self.end):
             if self.grade and self.tick == self.start:
                 self.checkpoints[self.tick] = self.states(self.trace is not None)

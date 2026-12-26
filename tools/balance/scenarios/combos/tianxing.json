@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scenarioId": "tianxing.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "baselineCommit": "b368acd100b07b5676d709f03d8ac29fb4cf3e04",
   "role": "tianxing",
   "startState": {
@@ -123,7 +123,7 @@
       "events": [
         {
           "kind": "damage",
-          "effect": "damage",
+          "effect": "segment.primary",
           "at": 0,
           "radius": "range",
           "area": true,
@@ -163,13 +163,13 @@
       "axes": [
         "damage"
       ],
-      "reason": "单体闭环按有效普攻计数。合成追加目标脚本采用一维固定站位，实体查询顺序及漏击另用引擎专项。"
+      "reason": "有效普攻叠加感电，麻痹伤害沿用 ThunderCircuit 源码参数。雷楔连锁和多目标需引擎复核。"
     },
     "g1_tianxing_pb": {
       "axes": [
         "damage"
       ],
-      "reason": "对手为合法英雄；额外溅射路径与实际多目标调度需独立证据。"
+      "reason": "单体优先按麻痹触发共鸣，未覆盖雷楔链路触发及二次传导。"
     },
     "g1_tianxing_n1": {
       "axes": [
@@ -210,7 +210,7 @@
         "damage",
         "control"
       ],
-      "reason": "剧本敌人位于正面单轴，实际侧向角度与遮挡另核对。"
+      "reason": "零预置无感电、无雷楔，侧向目标、引爆和多段需引擎复核。"
     }
   },
   "scripted": [
@@ -242,7 +242,7 @@
         ]
       },
       "notes": [
-        "固定正面主目标和三个合法额外目标。连击每三次触发，读出各目标损血；实际漏击、换目标和超时由独立 GameTest 重放。"
+        "普攻累计三次追加感电，溅射仅命中已感电的其他目标。"
       ]
     }
   ]

@@ -118,6 +118,13 @@ public final class CombatRegressionTests {
     }
 
     private static void registerCoreAndBattlefield() {
+        register("qingluo_shield_budget", com.myriad.game.balance.QingluoShieldBudgetChecks::run);
+        register("ai_grid_warmup", com.myriad.game.match.AiGridWarmupChecks::run);
+        register("roster_pressure", com.myriad.game.balance.RosterPressureChecks::run);
+        register("ai_perception", com.myriad.game.match.AiPerceptionChecks::run);
+        register("ai_hero_decisions", com.myriad.game.match.AiHeroDecisionsChecks::run);
+        register("ai_strategy", com.myriad.game.match.AiStrategyChecks::run);
+        register("ai_full_match", com.myriad.game.match.AiFullMatchChecks::run);
         register("ai_foundation", com.myriad.game.match.AiFoundationChecks::run);
         register("ai_lobby_arbitration", com.myriad.game.match.AiLobbyArbitrationChecks::run);
         register("ai_draft_lifecycle", com.myriad.game.match.AiDraftAndLifecycleChecks::run);

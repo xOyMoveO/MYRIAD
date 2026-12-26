@@ -2,6 +2,23 @@
 
 `./gradlew build` 和 `./gradlew exportBalanceSnapshot` 共用导出入口。产物在 `build/balance/`，包括 `balance-snapshot.json`、逐字段覆盖报告 `balance-coverage.json` 和摘要 `balance-coverage.md`。发行时运行 `python tools/fabric/prepare-ci-release.py`。脚本验证 JAR 内绑定的快照 SHA-256，将 JAR 和快照并列写入 `build/ci-release/`，再按 `release.json` 回读两份文件。
 
+## 当前使用入口
+
+```sh
+./gradlew exportBalanceSnapshot
+python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json --out build/balance/evaluation
+```
+
+[全阵容与对局模式](roster-modes.md)说明如何比较两个快照、复核场景假设和读取交互报告。当前快照登记 17 名角色、136 个候选技能及 136 套合法终局分支。L3 连招模型覆盖其中 16 人，界的连招效果尚未建模。可计算性逐字段判断，具体角色机制还需查[受压试验与整局复核](ai-and-roster-evaluation.md)。
+
+归档时分别保存源码提交、工作区状态、快照文件 SHA-256、规则摘要与场景摘要。相同提交也可能带有不同的未提交改动。两版对照应保留各自快照，并用相同场景与计算模型重跑。共享输出目录会被下一次导出覆盖。
+
+## 运行规则配对
+
+新增 `myriad:roster_pressure` 受压试验或直接运行 `myriad:ai_full_match` 时，给 `runGameTestServer` 加 `-PpairBalanceSnapshot=true`。Gradle 从本次编译产物导出规则快照，将 `rulesSha256` 注入试验。受压试验把该值写在 JSONL 首条记录中，AI 整局写在摘要中。[AI 批次运行器](../../tools/balance/replay/AI_MATCHES.md)自动开启配对并校验本次快照。每次试验归档同版本快照、日志、XML 和原始记录。
+
+`-PaiSourceId` 是运行来源标签。即使标签相同，也要分别核对实际规则摘要、代码和场景版本。受压报告的 `rulesVerified` 标明是否核实配对。历史记录没有运行摘要时，核对开局面板、技能和报价只能证明这些输入相容。规则摘要不匹配时排查交叉引用的快照或旧报告，再按需要复跑。
+
 ## 读取规则
 
 - `formatVersion` 表示结构与单位版本。版本 2 导出技能急速和购点契约，盾疗字段以 `scaling` 和 `scale` 表示指定的属性与系数。版本 1 的 `spellScale` 表示总法强系数。`sourceSha` 标明构建时检出的提交。`sourceDirty` 标明该工作区还有未提交文件。源码归档可正常构建，未带 Git 元数据时两值分别为 `unknown` 和 `null`。
@@ -11,9 +28,9 @@
 - 法师普攻的 `flightSpeed` 已乘公用英雄投射物速度系数，缓时由飞行事件另行结算。`rules.skillRules.incomingGuardResolution` 登记共享法阵减伤取强、独立减伤相乘，以及真伤和乘数下限。实际盾疗、减伤与净控制须按来伤、有效覆盖和到期前吸收复跑。
 - `defined` 与 `zero` 都是可读定义，`zero` 表示该字段的合法数字零。`not_applicable` 和 `missing_input` 使用空值并带理由。伤害公式与名义盾疗可以独立取数。连续有效命中、实际存活、多个技能段能否相加，以及缺条件的几何、触发与 Buff 交互须按场景验证。
 - `rules.battlefield` 包含真实规则定义与樱隙前线 3v3 已提交的地图配置。5v5 使用部署时的世界设施及营地配置，未提供的点位在报告中列为缺输入。野怪成长、塔保护、赏金等有明确场景的读数按其输入取样。小兵先按地图的 `tempoProfile` 读取 `minions.types.<兵种>.byTempo` 中对应的基础赏金与时间轴。第 1～4 波期间，场上小兵的生命和攻击均乘以 0.9，第 5 波起恢复原成长曲线。英雄在防御塔射程圈外点塔时，伤害另乘以 0.95，与无兵线和前期保护叠加，水晶不受射程修正。防御塔持续攻击同一英雄时每 25 刻发射一枚追踪弹，命中时结算伤害。水晶激光持续锁定时每 20 刻结算一次伤害。原有 `baseGold`、`growthSamples` 和 `rewardSamplesBeforeCatchUpAndGlobalGold` 保留旧节奏样本。野怪首刷的各版本生命、攻击与零穿透有效生命见 `monsters.types.<种类>.combatStatsByTempo`。
-- 覆盖报告包含刻衡两条[历史中文长说明](../../tools/balance/archived/zh_cn.json)的成长系数差异。提醒指出技能、语言和字段。游戏内「刻痕回响」按生效公式生成成长系数。
+- 覆盖报告保留与[刻衡历史中文长说明](../../tools/balance/archived/zh_cn.json)的两条对照。现行「窃时错拍」`keheng_kehen` 与「迟界」`keheng_chijie` 的伤害每阶成长分别为 16 和 22.5，归档说明为 12 和 18。提醒用于追溯历史差异，不据此改回旧值或覆盖归档。
 
-## 改前样本
+## 历史快照样本 · #105
 
 样本对应 `3cfec8e`，该提交与玩法基线 `bae9d06` 在 `src/main/` 及 `maps/` 的内容相同。
 
@@ -28,7 +45,7 @@
 | 樱隙前线 3v3 | 首波 700 真实刻，13 个营地配置点，中路部署一、三塔 |
 | 对局基础经济 | 初始金 500，精确一次 |
 
-复跑命令使用 JDK 25，在仓库根目录执行。发行阶段需在 Git 检出中运行。
+复核历史期望时，使用归档对应版本的源码、脚本和快照。下列命令使用 JDK 25，在对应检出的仓库根目录执行。
 
 ```sh
 ./gradlew build
@@ -38,7 +55,7 @@ python tools/fabric/prepare-ci-release.py
 ./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:damage_growth
 ```
 
-基线脚本保留 #105 独立期望，并检查版本 3 的成长曲线和预算。正常 Gradle 构建不运行这份基线脚本。引擎专项使用全阵容逐级面板、技能公式和实际伤害的独立期望，实际用例可从 `build/reports/fabric-gametest.xml` 读回。
+`check-baseline.py` 仍含独立的历史期望（如刻衡的 14.4 和落霞的 2,000 生命），不能作为当前数值的通过条件。其可选参数是含快照与覆盖报告的目录。正常 Gradle 构建不运行这份基线脚本。引擎专项使用全阵容逐级面板、技能公式和实际伤害的独立期望，实际用例可从 `build/reports/fabric-gametest.xml` 读回。
 
 ## 公共战斗规则对照
 

@@ -4,6 +4,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.game.ai.AiSeatController;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiTacticalBrain;
+import java.util.SplittableRandom;
 
 /**
  * Default factory assembling the complete Cherry Front 3v3 AI brain for each seat:
@@ -14,11 +15,23 @@ public final class AiBrainFactory {
     private AiBrainFactory() {}
 
     public static AiSeatController create(MatchSeat seat) {
-        long matchBits = seat.matchId().getMostSignificantBits() ^ seat.matchId().getLeastSignificantBits();
-        long seed = matchBits ^ (seat.seatIndex() * 0x9E3779B97F4A7C15L);
-        CharacterType hero = CharacterType.byId(seat.lockedCharacterId());
-        boolean buildB = ((seed >>> 3) & 1L) == 1L;
+        long seed = seedFor(seat);
+        // Mix the whole seat seed. Sampling one low bit tied every draft to two mirrored build sets.
+        return assemble(seat, seed, new SplittableRandom(seed).nextBoolean());
+    }
 
+    /** Select a build explicitly while preserving this seat's perception and movement seed. */
+    public static AiSeatController createWithBuild(MatchSeat seat, boolean buildB) {
+        return assemble(seat, seedFor(seat), buildB);
+    }
+
+    private static long seedFor(MatchSeat seat) {
+        long matchBits = seat.matchId().getMostSignificantBits() ^ seat.matchId().getLeastSignificantBits();
+        return matchBits ^ (seat.seatIndex() * 0x9E3779B97F4A7C15L);
+    }
+
+    private static AiSeatController assemble(MatchSeat seat, long seed, boolean buildB) {
+        CharacterType hero = CharacterType.byId(seat.lockedCharacterId());
         AiTeamSignalCoordinator signals = new AiTeamSignalCoordinator();
         AiMacroPlanner macro = new AiMacroPlanner(signals);
         AiProgressionManager progression = new AiProgressionManager(hero, buildB);

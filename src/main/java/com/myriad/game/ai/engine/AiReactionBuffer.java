@@ -1,27 +1,19 @@
 package com.myriad.game.ai.engine;
 
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPool;
 import java.util.ArrayDeque;
 import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Three-tier reaction delay queue, smooth decaying aim offset, and lost-sight memory.
- *
- * <p>Difficulty profiles (at 20 TPS):
- * <ul>
- *   <li>{@link AiDifficulty#EASY}: delay 8-12 ticks, initial aim sigma 5.0 deg, halving 7 ticks, turn 15 deg/t</li>
- *   <li>{@link AiDifficulty#NORMAL}: delay 3-5 ticks, initial aim sigma 2.2 deg, halving 4 ticks, turn 28 deg/t</li>
- *   <li>{@link AiDifficulty#HARD}: delay 1-2 ticks, initial aim sigma 0.6 deg, halving 2 ticks, turn 42 deg/t</li>
- * </ul>
  *
  * <p>Preserves strict monotonic timestamp ordering and deterministic frozen lost-sight tracking
  * whenever enemies are absent from the ingested observation.
@@ -41,8 +33,8 @@ public final class AiReactionBuffer {
             AiDifficulty d = difficulty == null ? AiDifficulty.DEFAULT : difficulty;
             return switch (d) {
                 case EASY -> new DifficultyProfile(8, 12, 5.0, 7.0, 20, 50, 12, 15.0f);
-                case NORMAL -> new DifficultyProfile(3, 5, 2.2, 4.0, 35, 90, 45, 28.0f);
-                case HARD -> new DifficultyProfile(1, 2, 0.6, 2.0, 45, 120, 60, 42.0f);
+                case NORMAL -> new DifficultyProfile(5, 7, 2.4, 4.0, 35, 90, 45, 28.0f);
+                case HARD -> new DifficultyProfile(3, 4, 1.1, 2.5, 45, 120, 60, 42.0f);
             };
         }
     }
@@ -57,6 +49,7 @@ public final class AiReactionBuffer {
     public static final class TrackedEnemy {
         public final UUID id;
         public String characterId;
+        public AiHeroPool.Role role;
         public Vec3 lastKnownPos;
         public Vec3 lastKnownVel;
         public float lastKnownYaw;
@@ -78,8 +71,19 @@ public final class AiReactionBuffer {
 
         void updateFrom(AiObservation.EnemyHeroView v) {
             this.characterId = v.characterId();
+            this.role = v.role();
+            // Client-controlled walking is not reliably encoded in a server player's velocity.
+            // Estimate it only between adjacent visible positions, never across a blink or a gap.
+            long dt = v.observedTick() - lastObservedTick;
+            Vec3 velocity = v.velocity();
+            if (lastKnownPos != null && hasLineOfSight && v.lineOfSight() && isCurrentlyVisible() && dt > 0 && dt <= 3) {
+                Vec3 measured = v.pos().subtract(lastKnownPos).scale(1.0 / dt);
+                if (measured.horizontalDistanceSqr() > 1.0e-5 && measured.horizontalDistanceSqr() < 0.49) {
+                    velocity = new Vec3(measured.x, velocity.y, measured.z);
+                }
+            }
             this.lastKnownPos = v.pos();
-            this.lastKnownVel = v.velocity();
+            this.lastKnownVel = velocity;
             this.lastKnownYaw = v.yaw();
             this.lastKnownHp = v.health();
             this.lastKnownMaxHp = v.maxHealth();
@@ -113,8 +117,14 @@ public final class AiReactionBuffer {
     private final AiDifficulty difficulty;
     private final DifficultyProfile profile;
     private final Random rng;
+    private final Random perceptionRng;
+    private final double errorDecay;
+    private long clock = Long.MIN_VALUE;
+    private long lastAimTick = Long.MIN_VALUE;
+    private long nextDelaySample = Long.MIN_VALUE;
+    private int delayTicks;
     private final ArrayDeque<DelayedSnapshot> pending = new ArrayDeque<>();
-    private final Map<UUID, TrackedEnemy> trackedEnemies = new HashMap<>();
+    private final Map<UUID, TrackedEnemy> trackedEnemies = new LinkedHashMap<>();
 
     private long latestAppliedObsTick = Long.MIN_VALUE;
     private AiObservation latestAvailable;
@@ -128,6 +138,8 @@ public final class AiReactionBuffer {
         this.difficulty = difficulty == null ? AiDifficulty.DEFAULT : difficulty;
         this.profile = DifficultyProfile.of(this.difficulty);
         this.rng = new Random(seed);
+        this.perceptionRng = new Random(seed ^ 0x54734e52L);
+        this.errorDecay = Math.pow(0.5, 1.0 / profile.aimHalfLifeTicks());
     }
 
     public AiDifficulty difficulty() { return difficulty; }
@@ -137,6 +149,7 @@ public final class AiReactionBuffer {
     /** Clears transient combat memory & aim state on death or recovery. */
     public void resetForNewLife() {
         pending.clear();
+        clock = lastAimTick = nextDelaySample = Long.MIN_VALUE;
         trackedEnemies.clear();
         latestAppliedObsTick = Long.MIN_VALUE;
         latestAvailable = null;
@@ -151,14 +164,28 @@ public final class AiReactionBuffer {
      */
     public void ingest(AiObservation raw, long now) {
         if (raw == null) return;
-        int delay = sampleDelayTicks();
-        long availableAt = raw.tick() + delay;
+        // Attention varies in short bouts. Independent per-frame rolls bias toward the minimum
+        // (a later observation overtakes its predecessor) and produce alternating skips and stalls.
+        if (now >= nextDelaySample) {
+            int requested = sampleDelayTicks();
+            delayTicks = nextDelaySample == Long.MIN_VALUE ? requested
+                    : delayTicks + Integer.signum(requested - delayTicks);
+            nextDelaySample = now + 8 + perceptionRng.nextInt(13);
+        }
+        long availableAt = raw.tick() + delayTicks;
         pending.addLast(new DelayedSnapshot(raw.tick(), availableAt, raw));
         flushAvailable(now);
     }
 
     /** Flushes any queued snapshots that have become legally available at {@code now}. */
     public void flushAvailable(long now) {
+        if (now < clock) return;
+        if (aimedTargetId != null && now > clock) {
+            double decay = now == clock + 1 ? errorDecay : Math.pow(errorDecay, (double) now - clock);
+            aimYawErrorDeg *= decay;
+            aimPitchErrorDeg *= decay;
+        }
+        clock = now;
         Iterator<DelayedSnapshot> it = pending.iterator();
         while (it.hasNext()) {
             DelayedSnapshot ds = it.next();
@@ -171,28 +198,30 @@ public final class AiReactionBuffer {
                 }
             }
         }
-        if (aimedTargetId != null) {
-            double decay = Math.pow(0.5, 1.0 / profile.aimHalfLifeTicks());
-            aimYawErrorDeg *= decay;
-            aimPitchErrorDeg *= decay;
-        }
     }
 
     private void applyEnemyUpdates(AiObservation obs, long now) {
-        Set<UUID> seenNow = new HashSet<>();
         for (var e : obs.visibleEnemies()) {
-            seenNow.add(e.id());
             TrackedEnemy existing = trackedEnemies.get(e.id());
             if (existing == null) {
                 trackedEnemies.put(e.id(), new TrackedEnemy(e));
             } else {
+                if (e.id().equals(aimedTargetId) && (!existing.isCurrentlyVisible()
+                        || (!existing.hasLineOfSight && e.lineOfSight()))) aimedTargetId = null;
                 existing.updateFrom(e);
             }
         }
         Iterator<Map.Entry<UUID, TrackedEnemy>> it = trackedEnemies.entrySet().iterator();
         while (it.hasNext()) {
             TrackedEnemy t = it.next().getValue();
-            if (seenNow.contains(t.id)) continue;
+            boolean seen = false;
+            for (var e : obs.visibleEnemies()) {
+                if (e.id().equals(t.id)) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (seen) continue;
             if (t.lostSightAtTick < 0L) {
                 t.lostSightAtTick = now;
                 t.vanishReason = classifyVanish(obs, t);
@@ -283,13 +312,9 @@ public final class AiReactionBuffer {
 
     public record AimAngles(float yaw, float pitch) {}
 
-    /**
-     * Computes target yaw/pitch with initial Gaussian acquisition error and smooth exponential
-     * convergence, applying difficulty-graded lead prediction (including +1 tick motion compensation
-     * on HARD to match single-tick authoritative aim application).
-     */
+    /** Predict from delayed motion only. Losing contact or looking elsewhere costs reacquisition time. */
     public AimAngles computeAim(UUID targetId, Vec3 eyePos, Vec3 targetPoint, Vec3 targetVel, double projectileSpeedPerTick) {
-        if (targetId != null && !targetId.equals(aimedTargetId)) {
+        if (targetId != null && (!targetId.equals(aimedTargetId) || clock - lastAimTick > 5)) {
             aimedTargetId = targetId;
             aimYawErrorDeg = clampError(rng.nextGaussian() * profile.initialAimSigmaDeg());
             aimPitchErrorDeg = clampError(rng.nextGaussian() * (profile.initialAimSigmaDeg() * 0.40));
@@ -299,22 +324,8 @@ public final class AiReactionBuffer {
             aimPitchErrorDeg = 0.0;
         }
 
-        Vec3 aimPoint = targetPoint;
-        if (difficulty != AiDifficulty.EASY && targetVel != null && projectileSpeedPerTick > 0.1) {
-            double dist = eyePos.distanceTo(targetPoint);
-            double leadFactor = difficulty == AiDifficulty.HARD ? 1.0 : 0.78;
-            double extraLatencyTicks = difficulty == AiDifficulty.HARD ? 1.0 : 0.5;
-            double flightTicks = Math.min(18.0, dist / projectileSpeedPerTick + extraLatencyTicks) * leadFactor;
-            // Clamp horizontal lead to avoid wild overshoot during knockback/dashes.
-            Vec3 horizVel = new Vec3(targetVel.x, 0.0, targetVel.z);
-            double maxLeadDist = difficulty == AiDifficulty.HARD ? 5.5 : 4.0;
-            Vec3 leadVec = horizVel.scale(flightTicks);
-            if (leadVec.length() > maxLeadDist) {
-                leadVec = leadVec.normalize().scale(maxLeadDist);
-            }
-            aimPoint = targetPoint.add(leadVec);
-        }
-
+        lastAimTick = clock;
+        Vec3 aimPoint = predictedAimPoint(targetId, eyePos, targetPoint, targetVel, projectileSpeedPerTick);
         Vec3 d = aimPoint.subtract(eyePos);
         double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
         float baseYaw = (float) (Mth.atan2(d.z, d.x) * (180.0 / Math.PI)) - 90.0f;
@@ -324,9 +335,33 @@ public final class AiReactionBuffer {
         return new AimAngles(finalYaw, finalPitch);
     }
 
+    /** Same interception used for attack alignment, without sampling or changing aim error. */
+    public Vec3 predictedAimPoint(UUID targetId, Vec3 eyePos, Vec3 targetPoint, Vec3 targetVel, double projectileSpeedPerTick) {
+        Vec3 aimPoint = targetPoint;
+        TrackedEnemy track = trackedEnemy(targetId);
+        if (targetVel != null && projectileSpeedPerTick > 0.1 && (track == null || track.isCurrentlyVisible())) {
+            double dist = eyePos.distanceTo(targetPoint);
+            double age = track == null ? 0 : Mth.clamp(clock - track.lastObservedTick, 0, profile.maxDelayTicks());
+            // Motion is applied after combat input. A human can anticipate a steady strafe, but not
+            // a fresh reversal. Bound lead on knockback and do not double-extrapolate a blind shot.
+            double factor = switch (difficulty) {
+                case EASY -> 0.25;
+                case NORMAL -> 0.70;
+                case HARD -> 0.97;
+            };
+            double ticks = Math.min(18.0, dist / projectileSpeedPerTick + age + 1) * factor;
+            double speed = targetVel.horizontalDistance();
+            if (speed > 0.001) {
+                double lead = Math.min(ticks, (difficulty == AiDifficulty.HARD ? 5.0 : 3.5) / speed);
+                aimPoint = targetPoint.add(targetVel.x * lead, 0, targetVel.z * lead);
+            }
+        }
+        return aimPoint;
+    }
+
     private int sampleDelayTicks() {
         int span = Math.max(0, profile.maxDelayTicks() - profile.minDelayTicks());
-        return profile.minDelayTicks() + (span == 0 ? 0 : rng.nextInt(span + 1));
+        return profile.minDelayTicks() + (span == 0 ? 0 : perceptionRng.nextInt(span + 1));
     }
 
     private double clampError(double err) {

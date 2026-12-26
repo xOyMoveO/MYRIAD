@@ -107,7 +107,9 @@ public final class DamageGrowthChecks {
                 add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, build,
                         (100 + 15.0 * build.strength()) * 1.21 * 1.18 * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.TIANXING, Attack.ARC, build, (73 + 7.5 * build.strength()) * PHYSICAL_FACTOR, false);
-                add(helper, trials, CharacterType.YUNSHENG, Attack.CRANE, build, (68.5 + 9 * build.wisdom()) * MAGIC_FACTOR, true);
+                // One direct crane, no partner or beacon. Snapshot total spell power on cast.
+                add(helper, trials, CharacterType.YUNSHENG, Attack.CRANE, build,
+                        (52 + .42 * (30 + 20 * build.wisdom())) * MAGIC_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FEATHER_BURST, build, (125 + 7.5 * build.strength()) * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.TIANXING, Attack.RESONANCE, build, (44 + 6 * build.wisdom()) * MAGIC_FACTOR, false);
                 add(helper, trials, CharacterType.TIANXING, Attack.PERCENT, build, 40 * MAGIC_FACTOR, false);
@@ -122,7 +124,8 @@ public final class DamageGrowthChecks {
             add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, new Build(0, 1), 40.00, false);
             add(helper, trials, CharacterType.KEHENG, Attack.MELEE, 20, ZERO, 141 * PHYSICAL_FACTOR, false);
             add(helper, trials, CharacterType.YIKE, Attack.YIKE, 20, new Build(1, 0), 137 * PHYSICAL_FACTOR, true);
-            add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, 20, ZERO, 480 * 1.21 * 1.18 * PHYSICAL_FACTOR, false);
+            // Lv20 automatically grants rank five of the selected passive, i.e. 121% + 4 × 5%.
+            add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, 20, ZERO, 480 * 1.41 * 1.18 * PHYSICAL_FACTOR, false);
             add(helper, trials, CharacterType.TIANXING, Attack.ARC, 20, ZERO, (73 + 114 * .5) * PHYSICAL_FACTOR, false);
             var trainedFenjue = add(helper, trials, CharacterType.FENJUE, Attack.FLAME_SLASH, 20, new Build(1, 0),
                     (92 + (247 + 15 + 16) * .70) * PHYSICAL_FACTOR, true);
@@ -211,8 +214,15 @@ public final class DamageGrowthChecks {
                 case SWORD_HEART -> primeSwordHeart(h, trial);
             }
         }
-        if (tick == 29 && trial.attack() == Attack.FULL_DRAW) BasicAttackSystem.tryAttack(actor, LuoxiaBow.RELEASE);
-        if (trial.respecAfterLaunch() && tick == (trial.attack() == Attack.FULL_DRAW ? 29 : 1)) {
+        int launchTick = 1;
+        if (trial.attack() == Attack.FULL_DRAW) {
+            // Twenty work units at AS / .70 per tick. A fixed 28-tick hold misses the
+            // sweet window for an unpurchased Lv20 archer (1.355 attacks per second).
+            int level = PlayerDataProvider.get(actor).getLevel();
+            launchTick += (int) Math.ceil(20 * .70 / (.50 + .045 * (level - 1)));
+            if (tick == launchTick) BasicAttackSystem.tryAttack(actor, LuoxiaBow.RELEASE);
+        }
+        if (trial.respecAfterLaunch() && tick == launchTick) {
             h.assertTrue(trial.target().getHealth() == HEALTH, "Damage is still in flight: " + trial.attack());
             applyBuild(actor, new Build(25, 29));
             buff(actor, ModAttributes.SPELL_POWER, 60);
@@ -315,7 +325,7 @@ public final class DamageGrowthChecks {
     private static AbilitySkill learn(ServerPlayer player, int index) {
         var data = PlayerDataProvider.get(player);
         var skill = FirstGroupSkills.node(data.getCharacterId(), index);
-        data.setSkillLevel(skill.getId(), 1);
+        data.setSkillLevel(skill.getId(), skill.isPassive() ? 1 + Math.min(4, (data.getLevel() - 1) / 3) : 1);
         return skill;
     }
 

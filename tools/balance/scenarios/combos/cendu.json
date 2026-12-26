@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scenarioId": "cendu.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "baselineCommit": "39aa1f022731100d89667ee4d6edbeee35bdf6b9",
   "role": "cendu",
   "applicableBuilds": "all_terminal_combinations",
@@ -29,7 +29,7 @@
     "zero_extra_delay"
   ],
   "basicAttack": {
-    "range": 4.2,
+    "range": 7.0,
     "source": "src/main/java/com/myriad/character/skills/cendu/TideRange.java"
   },
   "skills": {
@@ -40,7 +40,7 @@
       "events": [
         {
           "kind": "damage",
-          "effect": "tip",
+          "effect": "shaft",
           "at": 0,
           "radius": "range"
         }
@@ -70,14 +70,12 @@
     },
     "cendu_sidestep_thrust": {
       "source": "src/main/java/com/myriad/character/skills/cendu/SidestepThrust.java",
-      "range": "thrust_range",
-      "motion": 5,
+      "range": "strike_range",
+      "motion": "dash_duration",
       "events": [
         {
-          "kind": "damage",
-          "effect": "damage",
-          "at": 5,
-          "radius": "thrust_range",
+          "kind": "thrust",
+          "at": "dash_duration",
           "clock": "action_tick"
         }
       ]
@@ -103,10 +101,8 @@
       "motion": "dash_duration",
       "events": [
         {
-          "kind": "damage",
-          "effect": "thrust",
+          "kind": "cross",
           "at": "dash_duration",
-          "radius": "thrust_range",
           "clock": "action_tick"
         }
       ]
@@ -151,14 +147,14 @@
         "support",
         "control"
       ],
-      "reason": "合成轨起手位于 3.8 格矛尖线，未触发近身杆击护盾与破盾反震减速，详见服务端专项 myriad:cendu_tide 与 myriad:cendu_builds。"
+      "reason": "近身杆击按实际吸收计入护盾。破盾反震和叠满潮峰强化需引擎复核。"
     },
     "cendu_measure_tide": {
       "axes": [
         "damage",
         "control"
       ],
-      "reason": "合成轨按常规矛尖直刺复算，未建模满峰裂潮穿刺波、减速、持矛按放与退潮预输入，详见 myriad:cendu_tide 与 myriad:cendu_builds。"
+      "reason": "量潮按即时轻按分段，不含蓄满、满潮贯穿波及退潮衔接。"
     },
     "cendu_yield_shore": {
       "axes": [
@@ -180,7 +176,7 @@
         "damage",
         "timing"
       ],
-      "reason": "侧移停步转向与错身避锋 +3 层/40% 返还依赖引擎轨迹，详见 myriad:cendu_motion 与 myriad:cendu_builds。"
+      "reason": "逐潮刺两次充能沿直线追击，停步选目标。未模拟斜坡、碰撞截停、视线及多目标吸附。"
     },
     "cendu_close_crossing": {
       "axes": [

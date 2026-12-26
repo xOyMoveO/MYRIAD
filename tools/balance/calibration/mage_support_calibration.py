@@ -1,7 +1,9 @@
 """Ink arrays and player-by-player spirit support for the #113 formation replay."""
 
 from collections import defaultdict
+from math import ceil, cos, hypot, pi, sin
 from combo_calibration import amount, effect
+from formation_calibration import FormationReplay
 
 
 class MageSupportReplayMixin:
@@ -11,10 +13,25 @@ class MageSupportReplayMixin:
         self.echo_marks = {}
         self.tether_breaks = set()
 
+    def rule(self, skill, field, prior):
+        """Read the current export, or the f5f635b5 value for fields missing from the old export."""
+        return self.legacy_value(skill, field, prior, self.skills[skill]["implementation"])
+
+    def level_amount(self, skill, field, prior):
+        old = dict(zip(("base", "levelGrowth", "spellScale"), prior, strict=True))
+        formula = self.rule(skill, field, old)
+        return (formula["base"] + (self.level - 1) * formula["levelGrowth"]
+                + self.stats["total_spell"] * formula["spellScale"])
+
     def execute(self, step):
         if self.tick < step.get("notBeforeTick", 0):
             return False
         return super().execute(step)
+
+    def ally_position(self):
+        if self.conditions.get("noAllies") or self.allies[0].hp <= 0:
+            return self.position
+        return self.allies[0].position
 
     def grant_reception(self, skill, row, token, elapsed, label):
         if row["target"] == "aimed_ally" and self.conditions.get("noAllies"):
@@ -102,7 +119,103 @@ class MageSupportReplayMixin:
                 "sameSourceRefreshesWithoutGain": sum(event["newShieldHp"] == 0 for event in shields)}
 
 
+class QingluoReplay(MageSupportReplayMixin, FormationReplay):
+    """Use the same recipient roster and source-isolated shields as other support jobs."""
+
+    def value(self, skill, source):
+        if source == "refresh_interval" and not any(
+                item["id"] == f"{skill}.{source}" for item in self.skills[skill]["effects"]):
+            return self.legacy_value(skill, source, 20, "HeartPillArraySkill.release")
+        return super().value(skill, source)
+
+    def placement(self, skill):
+        # Array and Grove are ground-targeted at the pressured ally, not the retreating enemy.
+        if skill in ("g2_qingluo_ma", "g2_qingluo_ua"):
+            return self.ally_position()
+        return super().placement(skill)
+
+    def cast_distance(self, skill):
+        if skill in ("g2_qingluo_ma", "g2_qingluo_mb", "g2_qingluo_n1", "g2_qingluo_ua"):
+            return abs(self.ally_position() - self.position)
+        return super().cast_distance(skill)
+
+    def grant_reception(self, skill, row, token, elapsed, label):
+        if row["target"] == "ally":
+            row = {**row, "target": "aimed_ally"}
+        if row.get("refresh"):
+            base = amount(effect(self.skills[skill], "shield"), self.ranks[skill], self.stats)
+            # Before this change the four repeats were at full strength.
+            nominal = base * self.rule(skill, "refresh_ratio", 1.0)
+            for target in self.supports(row, token, elapsed):
+                self.shield(target, nominal, self.value(skill, "shield_duration"), skill)
+            return
+        super().grant_reception(skill, row, token, elapsed, label)
+
+    def support_passive(self, target):
+        passive = self.selected_passive()
+        if passive == "g2_qingluo_pb" and self.herbal_stacks:
+            restored = self.value(passive, "mana_per_stack") * self.herbal_stacks
+            self.mana = min(self.stats["mana"], self.mana + restored)
+        super().support_passive(target)
+
+    def impact(self, skill, row, enemy, index, token, label):
+        super().impact(skill, row, enemy, index, token, label)
+        if skill == "g2_qingluo_n2":
+            heal = amount(effect(self.skills[skill], "heal"), self.ranks[skill], self.stats)
+            for target in self.supports({"target": "allies", "includeSelf": True}, token):
+                position = self.position if target is self.caster else target.position
+                if abs(position - enemy.position) <= self.value(skill, "splash_heal_radius"):
+                    self.heal(target, heal, skill)
+
+    def apply(self, skill, row, token, elapsed, label):
+        if row["kind"] != "grove_bloom":
+            return super().apply(skill, row, token, elapsed, label)
+        # Only the three guaranteed buds, stationary actors and expiry detonation.
+        w = "g2_qingluo_n2"
+        heal = self.level_amount(w, "bloom_heal", (65, 4, .45))
+        damage = self.level_amount(w, "bloom_damage", (45, 3, .30))
+        count = self.rule(skill, "spawn_count", 3)
+        spawn = self.rule(skill, "spawn_radius", 3.2)
+        radius = self.rule(w, "bloom_radius", 4.5)
+        scale = self.value(skill, "overlap_decay")
+        center = self.formation_points[token]
+        buds = [(center + spawn * cos(i * 2 * pi / count), spawn * sin(i * 2 * pi / count)) for i in range(count)]
+        allies = self.supports({"target": "allies", "includeSelf": True}, token, self.value(skill, "field_duration"))
+        for target in [*allies, *self.enemies]:
+            position = self.position if target is self.caster else target.position
+            overlap = sum(hypot(position - x, z) <= radius for x, z in buds)
+            for n in range(overlap):
+                factor = scale if n else 1
+                if target in allies:
+                    self.heal(target, factor * heal, skill)
+                elif not self.probe or self.probe.get("beneficiaries") != "allies":
+                    self.damage(target, factor * damage, "magic", skill, token=token)
+                    self.control(target, "root", self.rule(w, "bloom_root", 16), skill)
+
+
 class XuanchenReplayMixin(MageSupportReplayMixin):
+    def apply(self, skill, row, token, elapsed, label):
+        if row["kind"] != "ink_volley":
+            return super().apply(skill, row, token, elapsed, label)
+        gap = self.rule(skill, "shot_gap", 4)
+        speed = self.rule(skill, "flight_speed", 1.82)
+        scale = self.rule(skill, "repeat_scale", .65)
+        base = amount(effect(self.skills[skill], row["effect"]), self.ranks[skill], self.stats)
+
+        def shoot(index):
+            distance = self.distance()
+            if distance > self.value(skill, "range"):
+                return
+            flight = ceil(max(.01, distance - self.initial["targetCollisionDistanceAllowance"]) / speed)
+            nominal = base if index == 0 else base * scale
+            for i, enemy in enumerate(self.enemies):
+                if self.probe and index * gap + flight > self.probe["fieldStayTicks"][i]:
+                    continue
+                self.later(flight, self.damage, enemy, nominal, "magic", skill, label, True, False, token)
+
+        for index in range(self.value(skill, "shots")):
+            self.after_action(index * gap, shoot, index)
+
     def commit(self, skill, step):
         previous = self.ready.get(skill)
         super().commit(skill, step)
@@ -135,16 +248,165 @@ class XuanchenReplayMixin(MageSupportReplayMixin):
 
 
 class YunshengReplayMixin(MageSupportReplayMixin):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.link = None
+        self.beacon = None
+        self.mirrors = {}
+        self.silence_until = {}
+        self.last_chime = -100
+        self.resonance_ready = 0
+
+    def secondary(self):
+        if self.link is not None and self.link.hp > 0 and abs(self.link.position - self.position) <= 18:
+            return self.link.position
+        if self.beacon and self.beacon[1] > self.tick:
+            return self.beacon[0]
+        return None
+
+    def cast_distance(self, skill):
+        if skill == "g2_yunsheng_n1" and self.conditions.get("aimFriendlyCrane"):
+            return abs(self.ally_position() - self.position)
+        return super().cast_distance(skill)
+
+    def release(self, skill, step):
+        token = skill, self.tick
+        if skill == "g2_yunsheng_ma":
+            self.beacon = self.confirmed_points[skill], self.tick + self.value(skill, "field_duration")
+        elif skill == "g2_yunsheng_n1" and self.conditions.get("aimFriendlyCrane"):
+            if not self.conditions.get("noAllies"):
+                self.link = self.allies[0]
+        elif skill in ("g2_yunsheng_n1", "g2_yunsheng_n2") and self.secondary() is not None:
+            distance = abs(self.secondary() - self.enemies[0].position)
+            reach = self.value(skill, "flight_tether_range" if skill.endswith("n1") else "mirror_range")
+            if distance <= reach:
+                self.mirrors[token] = self.secondary()
+        super().release(skill, step)
+
+    def grant_reception(self, skill, row, token, elapsed, label):
+        if skill == "g2_yunsheng_n1" and self.link is not None:
+            heal = amount(effect(self.skills[skill], "heal"), self.ranks[skill], self.stats)
+            self.heal(self.caster, heal * self.rule(skill, "return_heal_ratio", .60), skill)
+        if row["kind"] != "shield":
+            return super().grant_reception(skill, row, token, elapsed, label)
+        recipients = self.supports(row, token, elapsed)
+        if skill in ("g2_yunsheng_ub", "g2_yunsheng_mb"):
+            radius = self.value(skill, "radius")
+            if self.link is None or self.link.hp <= 0:
+                self.link = min((a for a in recipients if a is not self.caster and a.hp > 0),
+                                key=lambda a: abs(a.position - self.position), default=None)
+            if self.link is not None:
+                others = self.supports({**row, "radius": None}, token, elapsed)
+                recipients.extend(a for a in others if a not in recipients and abs(a.position - self.link.position) <= radius)
+        base = amount(effect(self.skills[skill], "shield"), self.ranks[skill], self.stats)
+        for target in recipients:
+            factor = 1
+            if skill == "g2_yunsheng_ma" and target is self.link:
+                factor += self.rule(skill, "ally_shield_bonus", .25)
+            if skill == "g2_yunsheng_mb" and self.link and abs(self.link.position - self.position) <= 2 * radius:
+                factor += self.rule(skill, "overlap_shield_bonus", .4)
+            self.shield(target, base * factor, self.value(skill, row["duration"]), skill)
+
+    def apply(self, skill, row, token, elapsed, label):
+        if row["kind"] != "chorus":
+            return super().apply(skill, row, token, elapsed, label)
+        interval = self.rule(skill, "overlap_poll", 4)
+        for age in range(0, self.value(skill, "field_duration") + 1, interval):
+            self.later(age, self.chorus, skill, token, age)
+
+    def chorus(self, skill, token, age):
+        primary = self.formation_points[token]
+        secondary = self.secondary()
+        mirror = self.position if secondary is None else secondary
+        radius = self.value(skill, "radius")
+        bonus = self.rule(skill, "overlap_bonus", .5)
+        pulse = age and age % self.value(skill, "pulse_interval") == 0
+
+        def factor(at):
+            count = (abs(at - primary) <= radius) + (abs(at - mirror) <= radius)
+            return 1 + bonus if count == 2 else count
+
+        for index, enemy in enumerate(self.enemies):
+            if enemy.hp <= 0 or self.probe and age > self.probe["fieldStayTicks"][index]:
+                continue
+            scale = factor(enemy.position)
+            if scale > 1 and index not in self.entered_fields[token]:
+                self.entered_fields[token].add(index)
+                self.resonate(enemy, skill)
+            if pulse and scale:
+                raw = amount(effect(self.skills[skill], "segment.pulse"), self.ranks[skill], self.stats)
+                self.damage(enemy, scale * raw, "magic", skill, rapid=True, indirect=True)
+        if pulse:
+            heal = amount(effect(self.skills[skill], "heal"), self.ranks[skill], self.stats)
+            for target in self.supports({"target": "allies", "includeSelf": True}, token, age):
+                scale = factor(self.position if target is self.caster else target.position)
+                if scale:
+                    self.heal(target, scale * heal, skill)
+
+    def resonate(self, enemy, skill):
+        if enemy.hp <= 0:
+            return
+        ua = "g2_yunsheng_ua"
+        raw = self.level_amount(ua, "resonance_damage", (45, 4, .35))
+        self.damage(enemy, raw, "magic", skill, label="dual_resonance", rapid=True, indirect=True)
+        if self.silence_until.get(enemy, 0) <= self.tick:
+            self.control(enemy, "silence", self.rule(ua, "resonance_silence", 17), skill)
+            self.silence_until[enemy] = self.tick + self.rule(ua, "silence_immunity", 100)
+        else:
+            self.control(enemy, "movement_slow", self.rule(ua, "immune_slow_ticks", 20),
+                         skill, self.rule(ua, "immune_movement_rate", .7))
+        passive = self.selected_passive()
+        if passive == "g2_yunsheng_pa" and self.tick >= self.resonance_ready:
+            self.resonance_ready = self.tick + self.value(passive, "internal_cooldown")
+            self.paired_shield(self.link or self.caster, passive)
+        elif passive == "g2_yunsheng_pb":
+            if self.tick - self.last_chime >= 20:
+                self.chime(passive)
+            for key in ("g2_yunsheng_n1", "g2_yunsheng_n2"):
+                self.reduce_cooldown(key, self.value(passive, "cooldown_refund"))
+
+    def mirror_hit(self, skill, token, enemy, name):
+        base = amount(effect(self.skills[skill], name), self.ranks[skill], self.stats)
+        self.damage(enemy, base * self.rule(skill, "mirror_damage_ratio", .6), "magic", skill,
+                    label="mirror", token=token, rapid=True, indirect=True)
+
+    def impact(self, skill, row, enemy, index, token, label):
+        super().impact(skill, row, enemy, index, token, label)
+        if token in self.mirrors:
+            self.mirror_hit(skill, token, enemy, row["effect"])
+            self.resonate(enemy, skill)
+
+    def check_tether(self, skill, token, elapsed, label):
+        if token not in self.mirrors:
+            return super().check_tether(skill, token, elapsed, label)
+        enemy = self.enemies[0]
+        if enemy.hp <= 0 or token in self.tether_breaks:
+            return
+        if self.tick == self.initial.get("tetherBreakTick") or self.distance(enemy) > self.value(skill, "range"):
+            self.tether_breaks.add(token)
+            self.record("tether_broken", skill=skill, target=0)
+        elif elapsed == self.value(skill, "tether_duration"):
+            self.formula_hit(enemy, skill, "segment.tether", token=token, label=label)
+            if abs(self.mirrors[token] - enemy.position) <= self.value(skill, "mirror_range"):
+                self.mirror_hit(skill, token, enemy, "segment.tether")
+            self.control(enemy, "root", self.value(skill, "resonant_end_root"), skill)
+
     def on_hit(self, enemy, skill, passive, token):
         super().on_hit(enemy, skill, passive, token)
         if passive != "g2_yunsheng_pb" or self.tick < self.caster.passive_ready:
             return
         self.caster.passive_ready = self.tick + self.value(passive, "internal_cooldown")
-        self.formation_points[(passive, self.tick)] = self.position
-        row = {"target": "allies", "radius": "radius", "includeSelf": True}
+        self.chime(passive)
+
+    def chime(self, passive):
+        self.last_chime = self.tick
+        row = {"target": "allies", "includeSelf": True}
         nominal = amount(effect(self.skills[passive], "heal"), self.ranks[passive], self.stats)
+        centers = [self.position, self.secondary()]
         for ally in self.supports(row, (passive, self.tick)):
-            self.heal(ally, nominal, passive, False)
+            at = self.position if ally is self.caster else ally.position
+            if any(c is not None and abs(at - c) <= self.value(passive, "radius") for c in centers):
+                self.heal(ally, nominal, passive, False)
 
     def support_passive(self, target):
         super().support_passive(target)
@@ -161,5 +423,12 @@ class YunshengReplayMixin(MageSupportReplayMixin):
         if stacks >= self.value(passive, "support_count"):
             self.echo_marks[label] = 0, self.tick, -1
             target.passive_ready = self.tick + self.value(passive, "internal_cooldown")
-            nominal = amount(effect(self.skills[passive], "shield"), self.ranks[passive], self.stats)
-            self.shield(target, nominal, self.value(passive, "shield_duration"), passive)
+            self.paired_shield(target, passive)
+
+    def paired_shield(self, target, passive):
+        nominal = amount(effect(self.skills[passive], "shield"), self.ranks[passive], self.stats)
+        duration = self.value(passive, "shield_duration")
+        self.shield(target, nominal, duration, passive, trigger=False)
+        partner = self.link if self.link and self.link is not target else self.caster
+        if partner is not target:
+            self.shield(partner, nominal, duration, passive, trigger=False)

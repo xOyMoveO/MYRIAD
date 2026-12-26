@@ -26,6 +26,9 @@ public final class RecallSystem {
                 && TrainingGround.canFight(p)
                 && com.myriad.character.CharacterType.byId(PlayerDataProvider.get(p).getCharacterId()) != null;
     }
+    public static int durationTicks() {
+        return MatchArena.active() == MatchArena.Mode.DUEL ? 5 * 20 : 8 * 20;
+    }
     public static void request(ServerPlayer p) {
         if (CHANNELS.containsKey(p.getUUID())) { cancel(p); return; }
         if (!eligible(p)||com.myriad.character.ability.SkillChargeSystem.active(p)) return;
@@ -33,7 +36,7 @@ public final class RecallSystem {
         if (LaneSystem.respawnPoint(faction)==null) {
             p.sendSystemMessage(Component.translatable("message.myriad.recall_no_base"));return;
         }
-        int duration = MatchArena.active() == MatchArena.Mode.DUEL ? 5 * 20 : 8 * 20;
+        int duration = durationTicks();
         CHANNELS.put(p.getUUID(),new Channel(p.position(),p.level().getGameTime()+duration,faction,duration));
         PlayerDataProvider.get(p).setBuff("recall",duration);
         PlayerDataProvider.syncToClient(p);

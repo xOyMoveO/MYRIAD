@@ -127,6 +127,11 @@ public final class QingluoZoneUltChecks {
             ServerPlayer z3Ally = hero(o3.add(0, 0, 3), "shuo", Faction.GUARDIAN, true);
 
             ServerPlayer z3Enemy = hero(o3.add(8, 0, -2), "shuo", Faction.DESTRUCTION, true);
+            Vec3 replacement = arena();
+            var owner = hero(replacement, "qingluo", Faction.GUARDIAN, true);
+            var previous = hero(replacement.add(0, 0, 6), "shuo", Faction.GUARDIAN, true);
+            var current = hero(replacement.add(0, 0, -6), "shuo", Faction.GUARDIAN, true);
+            learn(owner, 4);
             final float[] saved = new float[8];
             final SpiritBuds.Bud[] arrayBud = new SpiritBuds.Bud[2];
             long startTick = h.getLevel().getGameTime();
@@ -142,6 +147,8 @@ public final class QingluoZoneUltChecks {
                             AbilityRuntime.tick(actor);
                         }
                     }
+
+                    checkArrayReplacement(age, owner, previous, current);
 
                     // --- Tick 1 ---
                     if (age == 1) {
@@ -305,7 +312,7 @@ public final class QingluoZoneUltChecks {
                         h.assertTrue(ModShieldSystem.value(z0Ally) < saved[0], "Spend shield before each refresh");
                     }
                     if (age >= 21 && age <= 101 && age % 20 == 1) {
-                        if (age <= 81) h.assertTrue(Math.abs(ModShieldSystem.value(z0Ally) - saved[0]) < .01,
+                        if (age <= 81) h.assertTrue(Math.abs(ModShieldSystem.value(z0Ally) - .60 * saved[0]) < .01,
                                 "E-A refresh at tick " + age);
                         h.assertTrue(z1Auto.getHealth() > saved[1] + 40, "R-A periodic heal at tick " + age);
                         saved[1] = z1Auto.getHealth();
@@ -528,6 +535,36 @@ public final class QingluoZoneUltChecks {
                     && data.getBuff("g2_qingluo_ub_ward") == 0 && data.getBuff("g2_qingluo_ub_overdraft") == 0
                     && data.getBuff("g2_qingluo_ub_progress") == 0, label + "cleanup");
             System.out.println("[MYRIAD-QINGLUO-BUILD] " + label + "PASS");
+        }
+    }
+
+    /** Training permits a second placement before the first field expires. */
+    private void checkArrayReplacement(long age, ServerPlayer owner, ServerPlayer previous, ServerPlayer current) {
+        float opening = 80 + .35f * 30; // Rank one, no purchases.
+        if (age == 1 || age == 8) {
+            ServerPlayer recipient = age == 1 ? previous : current;
+            boolean noCooldown = TrainingMode.isNoCooldown();
+            try {
+                TrainingMode.setNoCooldown(true);
+                face(owner, recipient.position());
+                castSkill(owner, 4);
+                AbilityRuntime.confirm(owner);
+            } finally {
+                TrainingMode.setNoCooldown(noCooldown);
+            }
+            h.assertTrue(Math.abs(ModShieldSystem.value(recipient) - opening) < .01, "New field grants full opening shield");
+            ModShieldSystem.consume(recipient, age == 1 ? opening / 2 : opening);
+        }
+        if (age == 21) {
+            h.assertTrue(Math.abs(ModShieldSystem.value(previous) - opening / 2) < .01,
+                    "Replacing an array neither erases nor replenishes the old occupant's shield");
+        }
+        if (age == 26 || age == 41 || age == 81) {
+            h.assertTrue(ModShieldSystem.value(previous) == 0, "Replaced field must not shield again at " + age);
+        }
+        if (age == 28 || age == 88) {
+            h.assertTrue(Math.abs(ModShieldSystem.value(current) - opening * .60) < .01,
+                    "Replacement field still refreshes on schedule at " + age);
         }
     }
 

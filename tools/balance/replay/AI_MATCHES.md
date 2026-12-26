@@ -1,0 +1,187 @@
+# 樱隙前线 AI 整局实验
+
+本工具比较同一场地里的 AI 决策、发育和推进。默认使用合成场地，也可以显式导入获授权的樱隙地图地形。只接收六个 AI 席位自然打到水晶摧毁的 3v3 摘要。真人混编、实图体验及正式角色平衡分别按[实战验收](../../../docs/verification/ai-match-v1.md)和[全阵容与模式验证](../../../docs/balance/roster-modes.md)记录。
+
+## 从一局开始
+
+在仓库根目录使用 JDK 25 和 Python 3.10 或更高版本。运行器使用离线 Gradle，需已有构建依赖。每个场次使用独立 GameTest JVM 和报告文件。避免同一检出同时运行其他 GameTest。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --panel single --seed 371 \
+  --blue normal --red hard --lineup 012345 --scenario mirrored-mid-v1 \
+  --output build/balance/ai-trial
+python -m unittest tools.balance.replay.test_ai_matches
+```
+
+`--blue` 指守护，`--red` 指毁灭，可选 `easy`、`normal`、`hard`。角色数字依次为 0 赤霄、1 寒泽、2 青萝、3 焚诀、4 落霞、5 天刑。`--lineup` 要求每位角色恰好一次，前三位守护，后三位毁灭。`--swap` 交换两组三人并保留各队内顺序，难度仍跟阵营。如果要连同难度一起换边，需同时交换 blue 和 red。
+
+### 固定种子比较一名英雄的两套构筑
+
+仅 `--panel single` 支持 `--builds`。六个大写 A 或 B 始终对应英雄 012345，改动 `--lineup` 或 `--swap` 不改变这个顺序。A、B 分别选 [AiProgressionManager.buildFor](../../../src/main/java/com/myriad/game/ai/tactics/AiProgressionManager.java) 的第一、第二套，涵盖技能分支、升级与购点计划。默认仍按种子选择。以下两场仅将青萝从第一套换到第二套。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --panel single --seed 371 --builds ABABBB --output build/balance/ai-q-a
+python tools/balance/replay/run_ai_matches.py --panel single --seed 371 --builds ABBBBB --output build/balance/ai-q-b
+python tools/balance/replay/ai_matches.py --inputs 'build/balance/ai-q-a/summaries/*.json' \
+  'build/balance/ai-q-b/summaries/*.json' --output build/balance/ai-q-comparison
+```
+
+运行器传入 `-PaiBuilds`，核对 JVM 的 `[ai-full-builds]` 标记和六席实际 `buildName`。指定构筑时，批次清单与 `summaries/` 中的分析副本带 `forcedBuilds`，`runs/<场次>/runtime-summary.json` 保留原始字节。两个摘要的 SHA-256 分别见清单的 `sha256`、`runtimeSha256`。不要把同一局的两份摘要同时送入分析器。
+
+同一批分析输入中有显式选择的对局时，查看 `buildContrasts`。每组固定源码标识、规则摘要、场景、节奏、种子、席位、英雄、阵营、难度与另外五人的实际构筑。当前英雄的 B 套均值减 A 套均值，星号标出改变的英雄。换边后另成一组。可与实际构筑名称可识别的默认局配对。固定控制器种子无法消除独立世界随机性。两套构筑可能同时改动多项，差值不能单独归因于其中一个技能。
+
+换边、档位互换和常规版本差值分别按相同的显式选择记录配对，未指定的历史局仍按原有条件比较。整体描述统计包含所有已纳入构筑。只想观察一套构筑时分别指定对应的摘要目录。团队配合工具核对清单与摘要的显式选择，再按六席实际构筑和选择方式严格配对。即使实际构筑相同，也不会把显式指定局和默认局混在同一对内。
+
+### 批次
+
+`--output` 指向新目录或空目录。`--dry-run` 只将计划写到标准输出。`--timeout` 为每个 JVM 的墙钟秒数，默认 600 秒。AI 座席的反应种子受控，世界、实体及并发调度仍有随机性。
+
+| `--panel` | 默认场次 | 对照条件 |
+| --- | ---: | --- |
+| `single` | 1 | 自定义档位、排列、换边和 `--seed`，省略时为双普通、012345、原边、371 |
+| `smoke`（默认） | 2 | 012345、种子 371、双方普通，原边与换边各一场 |
+| `baseline` | 11 | 三种排列各做一次简单对困难和困难对简单。012345 另加三档同档对局、换边双普通、换边困难对简单 |
+| `swaps` | 6 | 双方普通。以 012345 为参照，每次只交换一对同位置的角色，312045、042315、015342 分别原边与换边。共同种子默认 371，可用 `--seed` 覆盖 |
+| `ladder` | 8 | 固定 024315、015324 及共同种子 847，每套阵容将简单与普通、普通与困难分别双向互换。可用 `--seed` 覆盖共同种子 |
+| `full` | 54 | 三种排列 × 原边和换边 × 守护三档 × 毁灭三档。可用 `--seeds` 指定所有排列共用的一组种子，每种子 54 局 |
+
+`baseline` 和 `full` 的三种排列及默认种子为 `012345 / 371`、`024315 / 517`、`015324 / 953`。默认配置的种子与阵容相互关联。比较阵容效应时，优先对所有阵容重复使用同一组种子。
+
+用 `swaps` 与 `smoke` 或 `baseline` 中同种子的双普通原边和换边两局对照。三组依次交换赤霄与焚诀、寒泽与落霞、青萝与天刑。每组都同步改变两队构成，结果可提示阵容克制或协同效应，不能单独归因于某名角色的强度。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --panel swaps --seed 371 --output build/balance/ai-swaps
+python tools/balance/replay/run_ai_matches.py --panel ladder --seed 847 --output build/balance/ai-ladder
+python tools/balance/replay/run_ai_matches.py --panel full --seeds 371 517 953 \
+  --output build/balance/ai-matrix --dry-run
+python tools/balance/replay/run_ai_matches.py --panel baseline \
+  --scenario close-mid-v1 --output build/balance/ai-close
+```
+
+### 合成场地与版本
+
+- `mirrored-mid-v1` 为默认场地。以中线为参照，双方外塔间距 56 格，内塔间距 98 格。两侧布置对称营地，另设裂隙蟹点。
+- `close-mid-v1` 使用相同营地和裂隙蟹点，保留合成夹具的近距离塔位。
+- `fixture-v1` 保留合成夹具的原塔位和营地。三种场景均为 `CHERRY_V4`，均不读取原始实图。
+- `sourceId` 默认取源码指纹，亦可用 `--source-id` 传入短标识。无论是否指定，批次清单均记录构建配置、主代码与测试 Java、主数据、测试资源和快照导出工具的内容指纹。该指纹用于发现批内变化。正式发行的规则版本应另存[配对快照](../../../docs/balance/snapshot.md)和构建来源。
+
+### 使用指定地图
+
+仅在已获授权时把 `MYRIAD_WORLD` 设为存档根目录。该目录下应有 `myriad_arenas/3v3` 及主世界地形。输出目录放在存档外。`--world` 与合成场地选项 `--scenario` 互斥，可配合全部批次。导入器使用 `uv run --offline`，需本机已有 `nbtlib==2.0.4` 及依赖。先核对预检输出的场景、节奏和区块数，预检不建世界、不启动 Gradle。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel single \
+  --output build/balance/ai-map --dry-run
+python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel single \
+  --output build/balance/ai-map
+```
+
+- [导入器](../../arena-check/prepare_ai_map.py)只读 3v3 的路线、迷你地图、节奏、草丛、灵脉与野怪六份 JSON，以及迷你地图范围向外多一圈区块的主世界地形。支持双方各两塔、单中路且明确配置 `cherry_v3` 或 `cherry_v4` 的樱隙布局。仅保留区块方块与群系数据及必要的版本和坐标字段，不加载 `level.dat`，不复制玩家、实体、容器内容、计划刻或对局存档。
+- 每局使用全新的 `run-fabric-gametest/map-<runId>` 实例，原存档路径不交给 Gradle。实例只启动一次，`arena-map.json` 保存配置和地形文件摘要及采样点。GameTest 按服务器实际载入的泉水、水晶、塔、路线和营地下方的方块核验地形。核对日志中的 `[ai-map]` 和场次 `runId`，排查地图或实例错配。
+- `scenarioId` 为 `imported-3v3-` 加地图 SHA-256 的前 16 位。完整摘要由规范化的六份配置和保留地形共同决定，见批次 `manifest.json` 与报告。节奏按游戏开战后的实测值记录，避免在结算阶段读到默认值。跨批次复核还需核对两边的完整地图摘要。导入与合成场景、不同地图或不同节奏不能配对。
+- 实图侧重看高地塔和水晶受掩护时是否可见、能否触及，检查桥头绕行与近战接近。导入局不能验证正式客户端呈现、联机延迟或真人在场的配合感受。
+
+### 产物与故障
+
+运行器为每场自动传入 `-PpairBalanceSnapshot=true`。从当次 `build/balance/balance-snapshot.json` 的 `rules` 重算 SHA-256，核对快照、摘要与本批首个有效场次的一致性。首份有效快照存入输出目录，`manifest.json` 的 `snapshot` 保存来源和规则摘要，各场记录摘要文件、规则和快照文件的散列。直接运行 Gradle 时可单独传该属性。
+
+```sh
+bash ./gradlew --offline runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:ai_full_match \
+  -PpairBalanceSnapshot=true -PaiScenario=mirrored-mid-v1 -PaiSeed=371
+```
+
+- `manifest.json` 记录场地、源码、所有计划、退出状态、耗时、失败原因和有效摘要 SHA-256。单场对局失败时继续运行后续场次。地图准备失败、实例复用、批内地图、源码或规则变化时终止批次，保留尚未执行的场次。需要重测时为失败参数指定新目录。
+- `runs/<场次>/game.log` 和 `report.xml` 记录实际执行。运行器检查本轮新生成的 XML，仅接受恰好一项 `myriad:ai_full_match` 且无跳过、错误或失败的结果，并核对日志中的匹配数、完成数、胜方、水晶时刻及本轮导出的摘要。可用时复制对应 `timeline.jsonl`。
+- `summaries/` 只保留上述检测通过且种子、来源、阵容、档位、场地和节奏与计划一致的摘要。`ai-matches.md` 和 `ai-matches.json` 汇总纳入局。没有通过的场次时仍保留故障记录。运行器仅在全部计划有效完成时返回 0，胜率或经济读数均不影响返回值。
+
+## 用十秒时间线复核团队配合
+
+[ai_coordination.py](ai_coordination.py) 读取运行器生成的批次根目录。可将同一版本的原边、换边等多个批次一同传入。省略 `--baseline` 可单独描述候选组。脚本只读已保存的数据，不启动游戏。
+
+```sh
+python tools/balance/replay/ai_coordination.py \
+  --inputs build/balance/ai-current build/balance/ai-current-swaps \
+  --baseline build/balance/ai-reference build/balance/ai-reference-swaps \
+  --output build/balance/ai-coordination
+python -m unittest tools.balance.replay.test_ai_coordination tools.balance.replay.test_ai_matches
+```
+
+先看 `ai-coordination.md` 的收录数、各项分母和排除原因，再从 `ai-coordination.json` 的 `rows` 核对每局条件、构筑、文件摘要和原始次数。每行先列候选，有配对时第二项为基线。每个比例先在一局内合并两队的分子和分母，再对有机会的局等权平均。表中括号给出可比局累计次数，直接相除可能不同于等权均值。只在双方均有读数的配对上计算该项差值，百分数之差用百分点。没有机会的指标记为 `null`，实测零值保留。
+
+| 指标 | 观察方法 |
+| --- | --- |
+| 近两敌与脱节 | 每 10 秒每队贡献一个队帧。英雄 16 格内有至少两名存活敌人算近两敌。另有存活队友且 18 格内无人接应算脱节。既看全部队帧中是否有人近两敌、是否有人脱节近两敌，也看尚有队友的近两敌英雄帧中脱节占比。另列存活不足两人的队帧占比 |
+| 多人推进 | 至少两名存活队员的指令为 `PUSH_TOWER` 或 `PUSH_CRYSTAL`。没有任何一对推进者相距 18 格以内算脱节。在首次满足多人推进的帧起算 20 秒，核对敌方建筑总生命是否下降 |
+| 新人数优势 | 己方至少两人存活、敌方至多一人存活，上一帧未满足。观察其后 20、30 秒内敌建筑是否掉血，另看 20 秒内是否少了建筑。结算前不足观察时长时取水晶结算的剩余建筑 |
+| 实际活动 | 英雄伤害、被接受的普攻和技能按每席每游戏分钟统计，无战斗停留占存活刻。沿用下文的逐席口径，六席齐全才给出该项局均值。减少接战、少发令或少出手都可能让脱节比例下降 |
+
+从第 30 秒开始取窗口，距离按水平直线计算。`--scope even` 只保留双方建筑数量相同且队伍平均等级相差至多一级的起点。段首仍看前一帧，整局活动指标始终覆盖全场。十秒采样会漏掉短暂会合与撤退，不能还原视线、攻击时兵线、伤害来源或主动意图。建筑也会被小兵打掉。不同策略发出推进指令的时机可能不同，比较时优先交叉检查不依赖指令的接敌、人数优势和拆除结果。
+
+团队工具核对 `manifest.json`、首份 `balance-snapshot.json`、通过局摘要及 `runs/<场次>/timeline.jsonl`。时间线须包含开局、连续 200 刻的活动帧及一致的结算帧。报告记录本次读取的时间线散列，旧批次没有运行时的时间线散列，仍需保留原始证据。中断、失败、缺文件、错配和重复项列在 `excluded`。无有效局或配对时仍写报告并返回 2，部分缺样时检查排除清单。
+
+每侧限定同一源码指纹、规则、场景、完整地图摘要与节奏。版本间进一步固定种子、阵营、席位、英雄、难度和实际构筑。此处要求一对一配对，同条件有多局时单独传入对应批次。共用对局 ID 的两侧均排除。控制器种子相同仍有世界随机性，帧数不能当作独立对局数。自动局不能替代真人操作与配合验收。
+
+## 比较两版
+
+```sh
+python tools/balance/replay/ai_matches.py \
+  --inputs 'build/balance/candidate/summaries/*.json' \
+  --baseline 'build/balance/reference/summaries/*.json' \
+  --output build/balance/ai-compare
+```
+
+`--inputs` 和可选的 `--baseline` 接收多个路径或通配表达式。用引号保留通配符，避免 shell 对空匹配直接报错。只传摘要，勿传时间线、清单或已生成的统计报告。统一入口 `tools/balance/evaluate.py` 可把当前与基线各自的快照摘要传入分析器，已声明但不相符的局按 `rules_mismatch` 排除。旧局缺失规则摘要时单列场数。分析器不启动游戏，无法独立证明 XML 已通过。审查外部摘要需同时检查上游清单及实际日志。
+
+| 问题 | 固定条件与读法 |
+| --- | --- |
+| 提高难度改变了什么 | 在同一版本、场地、节奏、种子、双方角色及席次下互换两边难度。`difficultyEffects` 给出配对条件数、高档胜率及行为差。两队档位同时改变，结果包含对手响应 |
+| 胜负是否跟着出生侧走 | `sideCrossovers` 要求阵容和档位一起换边，保留队内顺序。看守护胜率并核对同一阵容在两侧的表现 |
+| 阵容是否存在克制 | `byLineup` 区分双方构成和难度。优先检查同档、换边和共用种子。仅同一三人组重复获胜时，无法从中分离某名角色的贡献 |
+| 角色是否需要改数 | `byHero` 记录所在队胜负、队友组合数、发育与单位时间输出。与同等级、同预算、相同构筑的技能复算和引擎对照交叉验证，另收集真人反馈 |
+| 场地影响多大 | `byMap` 按场地、场景和节奏列出时间与阵营分布。改变场地要重跑相同阵容和种子，跨场景样本不进入版本差值 |
+| 版本前后有何变化 | `comparison` 按场地、场景、节奏、种子、阵营及六席有序角色和难度精确配对。重复试验先在条件内平均，求候选减基线，再等权汇总条件。单侧同条件版本混杂时排除该组 |
+
+### 收录与分母
+
+1. 水晶结算须有胜方、首塔时刻及一致的完局时间。核对六位不同角色、每边三席、有效档位与生死时间。三项 `assistPercent` 必须全部为 100。缺席、不完整结算、混编、缺字段和不匹配输入见 `coverage.excluded`。
+2. `matchId` 相同且统计内容相同只算一次。有效摘要内容冲突时该 ID 整组排除。两批出现同一 ID 时两边均排除。
+3. 历史摘要只有在六席均未记录辅助且已从实验配置确认关闭时才可显式使用 `--assume-default-assist`。旧局没有场地与种子时，指定 `--legacy-fixture 3v3 mirrored-mid-v1` 需要另行核实场地。工具从同名 `.log` 校验完成标志、胜方、水晶时刻和 ID 前缀，读取唯一实验种子。不会从文件名猜测种子。两种假设的场数分别列出。
+4. 每个行为指标先按席归一，再在同场相关席位中取均值，最后按场等权。胜率只按整局计数。异档胜率只计双方各自统一且不同档的局。缺条件的局只进入描述统计。Wilson 95% 区间按独立二项试验计算，仅展示小样本不确定性。重复种子、共用阵容和同策略会削弱独立性。互换档位后的非平局方向区间仅描述条件结果倾向。
+5. 未测量或分母为零记为 JSON 的 `null`、表中的破折号。实测 0 保留。每项汇总均有自己的 `n`。不要把旧的滚动 512 刻性能读数与新全场直方图相减。
+
+### 指标定义
+
+- 等级、属性购点、手头金币取终局读数。每分钟金币使用含初始金的累计收入，短局读数会受初始金影响。对英雄伤害、承伤、受疗、阵亡按完整对局分钟归一，受疗不代表该角色提供的治疗。
+- 普攻与技能按网关接受数计，拒绝率分母为接受加拒绝。接受动作不保证命中或造成有效伤害。查原因时回看每席摘要中的 `topRejectReasons` 和技能分槽计数。
+- 撤退、泉水、低位移和导航第 2／3 阶段占比的分母均为存活刻。低位移包括站定作战等情形。短回摆为切换 10 刻内回到前一姿态，按存活分钟统计。更换敌方目标在前后可直视目标相隔不超过 20 刻时计数，按可直视目标存在的分钟归一。
+- `matchAiPerf` 按每场全程分位数汇总。P95 表格以各场 P95 的中位数呈现，不能解释成并接全部原始 tick 后的分位数。直方图以 0.01 毫秒分桶到 50 毫秒，最大值另行记录。AI 决策模块开销、整服刻耗和客户端流畅度分开检查。
+
+### 低位移与无出手时间
+
+以每名角色连续存活的 20 刻为窗口，比较首尾位置。净位移小于 0.2 格，且结束时不在泉水补给区、没有引导回城，才计入低位移。下列三项互斥，分母均为该席存活刻。
+
+| 指标 | 窗口判定 |
+| --- | --- |
+| `lowMotionCombatPct` | 窗内有普攻、技能或选点确认被接受 |
+| `lowMotionReturnPct` | 没有上述动作，但实际累计路程至少 0.5 格 |
+| `stationaryNoCombatPct` | 以上都没有，需结合阵地和指令判读 |
+
+`longestStationaryNoCombatSeconds` 是每席上述第三类最长连续时间。分档表的 `longestQuietSeconds` 取该档所有席位最大值。版本配对则按每场各席最长时间的均值比较。每席 `stationaryStances` 记录这些窗口所处姿态的刻数。旧版缺少分项、分项合计与总数不符时，拆分指标显示为未测。只有部分局带新字段时，总低位移和分项均值的样本范围可能不同。
+
+守线、等兵、等野怪和敌人在掩体后都可能出现无出手停留。先查附近威胁、目标血量、经济变化、进攻/回防指令与导航受阻阶段。十秒时间线只能定位疑点，不足以还原每秒动作，不能仅凭停留判定停摆。
+
+## 十种三人对阵
+
+六名 AI 角色分成两队，忽略队内顺序和阵营后有十种对阵。每种安排两场，次场交换阵营并保留队内次序。先用 `--plan` 列出 20 条 `run_ai_matches.py --panel single` 的参数数组。此步骤只打印 JSON，不读取地图、不创建目录或启动游戏。下例使用同一随机种子、普通难度和按角色 0–5 排列的构筑码。不传 `--world` 时，列出的命令使用默认合成场地。
+
+```sh
+python tools/balance/replay/lineup_audit.py --plan --seed 371 --tier normal --builds BAABBB \
+  --world "$MYRIAD_WORLD" --output build/balance/lineups
+# 在同一源码状态下依次完成列出的单局后，读取对应的批次目录
+python tools/balance/replay/lineup_audit.py --inputs build/balance/lineups/robin-* \
+  --output build/balance/lineup-report
+```
+
+读取时核对来源、地图完整摘要、场景、节奏、规则快照、种子、同档难度、全员默认辅助及每名角色的实际构筑。指定构筑的实验还核对运行时原始摘要。条件混杂时分批重算。只有完整换边组进入 `lineup-audit.md` 和 `lineup-audit.json` 的对照表。相同比赛副本只算一次。同一方向出现多场不同比赛时不擅自选择。任何缺失、失败、重复或无法配对的例外都会列入报告，命令以状态码 2 退出。
+
+胜局分母是每组两局，换边后两次获胜或各胜一场按组统计。首塔只计首次掉塔的采样中能判明归属的局。180 秒金币差和等级差按两队各三席合计，在组内两场都仍进行、有相应字段时才取均值。开野仅表示第 10–70 秒有存活队员接到清营任务，不说明已经拿到奖励。败方未拆塔指胜方两座塔都还在。相同三人组的换边两局、同局六个席位以及多行共现条件都有关联，不能据此单独判定英雄或技能强度。

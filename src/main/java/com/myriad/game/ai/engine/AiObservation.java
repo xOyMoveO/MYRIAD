@@ -14,16 +14,9 @@ import net.minecraft.world.phys.Vec3;
  * <p>Architectural isolation rule: this record tree MUST NEVER hold any reference to {@code Entity},
  * {@code ServerPlayer}, {@code Level}, or {@code MinecraftServer}.
  *
- * <p>Tiered intelligence model:
- * <ul>
- *   <li>{@code EASY}: strictly human-equivalent visible enemies and basic battlefield state.</li>
- *   <li>{@code NORMAL}: adds real custom projectile tracking, global camp/crab awareness, and
- *       tactical combat metrics (cooldowns, windups, power score) for visible enemies.</li>
- *   <li>{@code HARD}: adds privileged server-side tactical intel ({@link EnemyIntelView}) across
- *       the arena — exact enemy cooldowns, escape/ultimate readiness, bow-draw/cast windups,
- *       recall/camp/crab activity, and hidden flank/ambush tracking — while all AI actions still
- *       execute strictly through legal {@code AiActionGateway} and movement rules.</li>
- * </ul>
+ * <p>All difficulties receive the same observable facts. An enemy seen only by a teammate can
+ * inform a rotation while {@link EnemyHeroView#lineOfSight()} remains false for this shooter.
+ * Reaction time, interpretation and execution belong to the consuming seat.
  */
 public record AiObservation(
         long tick,
@@ -36,9 +29,9 @@ public record AiObservation(
         List<HazardView> visibleHazards,
         List<SignalView> teamSignals,
         ArenaContext arena,
-        List<EnemyIntelView> privilegedEnemyIntel) {
+        List<EnemyCue> enemyCues) {
 
-    /** Compatibility constructor for synthetic tests without privileged intel. */
+    /** Compatibility constructor for synthetic tests without additional enemy cues. */
     public AiObservation(
             long tick,
             SelfState self,
@@ -54,26 +47,15 @@ public record AiObservation(
                 teamSignals, arena, List.of());
     }
 
-    /** Returns a copy with live (0-tick-delay) self state & live incoming hazards merged onto a delayed snapshot. */
-    public AiObservation withLiveSelfAndHazards(SelfState liveSelf, List<HazardView> liveHazards,
-            List<EnemyIntelView> liveIntel) {
-        return new AiObservation(
-                tick,
-                liveSelf != null ? liveSelf : self,
-                allies,
-                visibleEnemies,
-                objectives,
-                camps,
-                visibleBarriers,
-                liveHazards != null ? liveHazards : visibleHazards,
-                teamSignals,
-                arena,
-                liveIntel != null ? liveIntel : privilegedEnemyIntel);
+    /** Only proprioception is immediate. All external information belongs to the delayed frame. */
+    public AiObservation withSelf(SelfState liveSelf) {
+        return new AiObservation(tick, liveSelf, allies, visibleEnemies, objectives, camps, visibleBarriers,
+                visibleHazards, teamSignals, arena, enemyCues);
     }
 
-    public EnemyIntelView intelFor(UUID enemyId) {
-        if (enemyId == null || privilegedEnemyIntel == null) return null;
-        for (var e : privilegedEnemyIntel) {
+    public EnemyCue cueFor(UUID enemyId) {
+        if (enemyId == null || enemyCues == null) return null;
+        for (var e : enemyCues) {
             if (enemyId.equals(e.id())) return e;
         }
         return null;
@@ -158,7 +140,16 @@ public record AiObservation(
             boolean alive,
             int respawnTicksRemaining,
             boolean crowdControlled,
-            boolean underEnemyTower) {
+            boolean underEnemyTower,
+            int level) {
+
+        public AllyHeroView(
+                UUID id, String characterId, AiHeroPool.Role role, Vec3 pos, Vec3 velocity,
+                float health, float maxHealth, float shield, boolean alive, int respawnTicksRemaining,
+                boolean crowdControlled, boolean underEnemyTower) {
+            this(id, characterId, role, pos, velocity, health, maxHealth, shield, alive,
+                    respawnTicksRemaining, crowdControlled, underEnemyTower, 1);
+        }
 
         public float hpRatio() {
             return maxHealth <= 0f ? 0f : health / maxHealth;
@@ -210,40 +201,13 @@ public record AiObservation(
         }
     }
 
-    /**
-     * Privileged server-side tactical intel on an enemy hero (populated for HARD across the map
-     * and for NORMAL on visible enemies; empty on EASY). Gives the AI superhuman tactical reading:
-     * exact cooldowns, escape/ult readiness, bow-draw/cast windups, recall/crab/camp status, and
-     * combat power comparison without mutating game rules or stats.
-     */
-    public record EnemyIntelView(
-            UUID id,
-            String characterId,
-            AiHeroPool.Role role,
-            Vec3 pos,
-            Vec3 velocity,
-            float yaw,
-            float health,
-            float maxHealth,
-            float shield,
-            float mana,
-            float maxMana,
-            int level,
-            int totalAttrPoints,
-            boolean alive,
-            boolean visibleToTeam,
-            boolean crowdControlled,
-            boolean casting,
-            boolean drawingBow,
-            boolean recalling,
-            boolean facingSelf,
-            boolean escapeSkillReady,
-            boolean ultimateReady,
-            int escapeCooldownTicks,
-            int ultimateCooldownTicks,
-            boolean nearRiftCrab,
-            boolean nearNeutralCamp,
-            float combatPowerScore) {
+    /** Public combat cues. Private cooldowns, loadouts and inventory have no representation. */
+    public record EnemyCue(
+            UUID id, AiHeroPool.Role role, Vec3 pos,
+            float health, float maxHealth, float shield, int level,
+            boolean alive, boolean visibleToTeam, boolean crowdControlled,
+            boolean casting, boolean drawingBow, boolean recalling, boolean facingSelf,
+            boolean nearRiftCrab, boolean nearNeutralCamp, float combatPowerScore) {
 
         public float hpRatio() {
             return maxHealth <= 0f ? 0f : health / maxHealth;
@@ -254,7 +218,7 @@ public record AiObservation(
         }
 
         public boolean highThreatCarry() {
-            return role.isDamageCarry() || level >= 6 || totalAttrPoints >= 4;
+            return role.isDamageCarry() || level >= 6;
         }
     }
 
@@ -284,7 +248,10 @@ public record AiObservation(
             boolean alive,
             float health,
             float maxHealth,
-            long respawnAtTick) {}
+            long respawnAtTick) {
+        /** The map marks the site, but the team has no evidence about its current occupant. */
+        public boolean unscouted() { return !alive && respawnAtTick <= 0; }
+    }
 
     public record BarrierView(
             int id,
@@ -300,7 +267,34 @@ public record AiObservation(
             Vec3 center,
             Vec3 approxDirection,
             double radius,
-            long observedTick) {}
+            long observedTick,
+            double speed) {
+        public HazardView(Vec3 center, Vec3 approxDirection, double radius, long observedTick) {
+            this(center, approxDirection, radius, observedTick, 0.0);
+        }
+
+        /** Ticks until the observed line passes closest to the body, or infinity for a miss. */
+        public double threatEta(Vec3 feet, double height, double margin, long now) {
+            Vec3 dir = approxDirection.normalize();
+            if (dir.lengthSqr() < 1.0E-6) return Double.POSITIVE_INFINITY;
+            double horizontal2 = dir.horizontalDistanceSqr();
+            Vec3 offset = feet.subtract(center);
+            // Closest points of the flight ray and a vertical segment from feet to head.
+            double projected = horizontal2 < 1.0E-6 ? 0
+                    : (offset.x * dir.x + offset.z * dir.z) / horizontal2;
+            double y = Math.clamp(projected * dir.y - offset.y, 0.0, height);
+            double along = offset.dot(dir) + y * dir.y;
+            if (along <= 0) return Double.POSITIVE_INFINITY;
+            double dx = offset.x - along * dir.x;
+            double dy = offset.y + y - along * dir.y;
+            double dz = offset.z - along * dir.z;
+            double reach = radius + margin;
+            if (dx * dx + dy * dy + dz * dz > reach * reach) return Double.POSITIVE_INFINITY;
+            // Unknown speed is only a rough first-sighting estimate.
+            double eta = speed > .01 ? along / speed - Math.max(0L, now - observedTick) : along / 1.5;
+            return eta > 0 ? eta : Double.POSITIVE_INFINITY;
+        }
+    }
 
     public record SignalView(
             long serial,

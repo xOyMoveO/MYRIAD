@@ -41,6 +41,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -49,14 +50,19 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.TicketStorage;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
@@ -155,6 +161,21 @@ public final class AiFoundationChecks {
         suite.removePlayers();
     }
 
+    private static void checkLanePreparation(ArenaFixtureChecks.Suite suite, MinecraftServer server) {
+        // Between the fixture's two outer towers, away from either spawn. A previous
+        // round may have left a short-lived ticket here in the same GameTest world.
+        var bridge = ChunkPos.containing(new BlockPos(336, 64, 64));
+        var storage = MatchArena.arenaLevel(server).getChunkSource().getDataStorage().get(TicketStorage.TYPE);
+        var combat = BuiltInRegistries.TICKET_TYPE.getOptional(Identifier.fromNamespaceAndPath("myriad", "combat"))
+                .orElseThrow();
+        storage.removeTicketWithRadius(combat, bridge, 1);
+        AiMatchRuntime.tickServer(server, server.overworld().getGameTime());
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.PICKING && combat.timeout() == 60
+                        && storage.getTickets(bridge.pack()).stream().anyMatch(ticket -> ticket.getType() == combat
+                        && ticket.getTicketLevel() == ChunkLevel.byStatus(FullChunkStatus.FULL) - 1),
+                "the AI countdown requests the missing mid-lane crossing with a short-lived radius-one ticket");
+    }
+
     private static void testFullLifecycleMovementActionsAndParity(ArenaFixtureChecks.Suite suite,
             MinecraftServer server) throws Exception {
         List<Packet<?>> observedPackets = new ArrayList<>();
@@ -182,6 +203,7 @@ public final class AiFoundationChecks {
         }
         suite.check(gm.queuePreparationDeadline() >= 0, "entered 10s fountain preparation");
         suite.check(AiMatchRuntime.aiPlayers().size() == 5, "all 5 clientless AI entities spawned on preparation");
+        checkLanePreparation(suite, server);
 
         // Verify vanilla PlayerList isolation and unlisted PlayerInfo (listed = false).
         suite.check(server.getPlayerList().getPlayers().size() == 1

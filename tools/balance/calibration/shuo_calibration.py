@@ -109,7 +109,10 @@ class ShuoReplayMixin:
             self.counter_until = self.tick + self.value(GUARD, "counter_window")
             if self.selected_passive() == JIANQIE:
                 self.passive_until = self.tick + self.value(JIANQIE, "ready_window")
-            self.record("parry", skill=GUARD, incomingRawHp=raw, recastUntilTick=self.counter_until)
+            self.record("parry", skill=GUARD, perfect=self.perfect, incomingRawHp=raw, recastUntilTick=self.counter_until)
+            # Only prevented damage after resistance counts. A missed riposte can
+            # still have blocked the initial hit but must never grant a shield.
+            super().incoming(target, kind, raw, multiplier=0)
         else:
             super().incoming(target, kind, raw)
 
