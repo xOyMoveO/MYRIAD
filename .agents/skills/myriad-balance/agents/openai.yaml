@@ -1,4 +1,4 @@
 interface:
   display_name: "万象数值平衡"
-  short_description: "导出与对比万象平衡快照，复跑 L1–L4 角色与经济场景，并按实改与未变分层输出可复核报告"
-  default_prompt: "使用 $myriad-balance 核对这项数值改动：先摘要玩家体感变化，再分列正式实改、仅核对未变、L1–L4 证据与仍缺的读数。"
+  short_description: "对比角色分支、购点和战场经济，结合受压试验与 AI 整局定位需要复核的数值"
+  default_prompt: "使用 $myriad-balance 对比当前和基线快照，说明玩家受到的影响，并区分连招复算、引擎试验、AI 对局与真人证据。"

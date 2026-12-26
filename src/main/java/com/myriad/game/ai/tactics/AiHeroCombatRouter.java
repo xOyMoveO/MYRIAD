@@ -1,53 +1,56 @@
 package com.myriad.game.ai.tactics;
 
 import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityTargeting;
+import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.chixiao.SoulPursuitSkill;
+import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
+import com.myriad.character.skills.fenjue.FlameSlashSkill;
+import com.myriad.character.skills.fenjue.FlameStepSkill;
 import com.myriad.character.skills.fenjue.FurnaceHeat;
-import com.myriad.character.skills.hanze.FrostShatter;
+import com.myriad.character.skills.fenjue.LavaCageSkill;
 import com.myriad.character.skills.hanze.FrozenExpanseSkill;
 import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.character.skills.hanze.WinterBastionSkill;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.character.skills.qingluo.SpiritBuds;
+import com.myriad.character.skills.tianxing.ThunderArcSkill;
+import com.myriad.character.skills.tianxing.ThunderBlinkSkill;
 import com.myriad.character.skills.tianxing.ThunderCircuit;
+import com.myriad.character.skills.tianxing.ThunderSlashSkill;
+import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.HeroProjectileTuning;
+import com.myriad.combat.MagicBullet;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.engine.AiReactionBuffer.TrackedEnemy;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
+import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * High-skill 6-hero combat router using live 0-tick self-state, privileged enemy cooldown/windup
- * reads on HARD, true skill ranges, ground-feet placement prediction, active lowest-HP minion
- * last-hitting, rapid Rift Crab / wing-camp clearing, and crisp combo execution:
- * <ul>
- *   <li>Chixiao (赤霄): long-range gap-close W, reactive windup/projectile Parry, RendingWave poke,
- *       execute leap R-A + free recast</li>
- *   <li>Fenjue (焚诀): aggressive gap-close W + escape W, LavaCage punish on escape-down/CC,
- *       Red-Blade Q/R-A fire-trail detonation, heat-locked Armor</li>
- *   <li>Hanze (寒泽): 3-stack frost-shatter burst, trap/peel ally-safe Ice Wall, E-B wall shotgun,
- *       FrozenExpanse recast</li>
- *   <li>Luoxia (落霞): relentless sweet-spot bow cycling, W-kite + instant sweet-spot snap shot,
- *       Dusk Mark before E/R</li>
- *   <li>Qingluo (青萝): proactive ally sustain/buds, clutch <50% HP lifesaving Ult + Grove recast,
- *       15b Briar root peel/pick + continuous MagicBullet weave</li>
- *   <li>Tianxing (天刑): aggressive 6.5..14b forward Q blink gap-close + retreat Q blink escape,
- *       20b E-B root/wedge -> 18b W Paralysis chain -> Q/R burst</li>
- * </ul>
+ * One seated controller. Aiming and input use the same choice, including support and lane targets.
+ * All opponents come from delayed observations. Only local state and terrain are read at submission.
  */
 public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugin {
     private final CharacterType hero;
@@ -58,18 +61,45 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private long luoxiaDrawStartedTick = -1L;
     private long luoxiaSweetEnteredTick = -1L;
     private long luoxiaNextDrawTick = -1L;
-    private int luoxiaShotSeq = 0;
-    private long placementBackoffUntilTick = -1L;
-    private boolean luoxiaShotOverdrawsSweet = false;
-    private int luoxiaSweetHoldTicks = 2;
+    private int luoxiaShotSeq;
+    private int luoxiaSweetHoldTicks;
     private long lastCastTick = -1_000_000L;
     private long lastRecallAttemptTick = -1_000_000L;
+    private long brakingSince = -1L;
+    private long placementSince = -1L;
+    private long placementBackoffUntilTick = -1L;
+    private long meleeRetryAfter;
+    private long blinkRetryAfter;
+    private long dashRetryAfter;
+    private long retryRecallAfter;
+    private long skillRetryAfter;
+    private long holdAimThrough;
+    private UUID heldEnemy;
+    private AiFarmTarget chargingArc;
+    private UUID lastMarkTarget;
+    private long markArrival;
+    private UUID supportRecipient;
+    private Vec3 expanseCenter;
 
-    public AiHeroCombatRouter(
-            CharacterType hero,
-            AiProgressionManager progression,
-            AiMacroPlanner macro,
-            AiTeamSignalCoordinator signals) {
+    // Rebuilt for each prepareAimAndMove, then consumed exactly once by onTickCombat.
+    private TrackedEnemy focus;
+    private AiFarmTarget farm;
+    private AiSupportPlan support;
+    private Vec3 placement;
+    private Vec3 blinkAim;
+    private Vec3 escapeAim;
+    private Vec3 predictedChest;
+    private boolean hasSight;
+    private boolean retreat;
+    private boolean dive;
+    private boolean holdEntry;
+    private boolean screened;
+    private boolean holdAim;
+    private int readyMask;
+    private AiDifficulty difficulty = AiDifficulty.DEFAULT;
+
+    public AiHeroCombatRouter(CharacterType hero, AiProgressionManager progression,
+            AiMacroPlanner macro, AiTeamSignalCoordinator signals) {
         this.hero = hero == null ? CharacterType.CHIXIAO : hero;
         this.progression = progression;
         this.macro = macro;
@@ -77,7 +107,35 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     public String buildName() {
-        return progression == null ? "" : progression.build().buildName();
+        return progression.build().buildName();
+    }
+
+    @Override
+    public void reset() {
+        resetLuoxiaDraw();
+        luoxiaNextDrawTick = brakingSince = placementSince = placementBackoffUntilTick = -1L;
+        meleeRetryAfter = skillRetryAfter = blinkRetryAfter = dashRetryAfter = retryRecallAfter = holdAimThrough = 0;
+        lastCastTick = lastRecallAttemptTick = -1_000_000L;
+        supportRecipient = heldEnemy = lastMarkTarget = null;
+        chargingArc = null;
+        markArrival = 0;
+        expanseCenter = null;
+        clearChoice();
+    }
+
+    private void clearChoice() {
+        focus = null;
+        farm = null;
+        support = null;
+        placement = blinkAim = escapeAim = predictedChest = null;
+        hasSight = retreat = dive = holdEntry = holdAim = screened = false;
+        readyMask = 0;
+    }
+
+    @Override
+    public boolean wantsJumpCrit() {
+        return !retreat && !holdAim && brakingSince < 0 && placementSince < 0 && blinkAim == null
+                && (hasSight || farm != null) && (farm == null || farm.kind() != AiFarmTarget.Kind.STRUCTURE);
     }
 
     @Override
@@ -86,199 +144,199 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     @Override
-    public AimAndMoveOverride prepareAimAndMove(
-            AiHeroPlayer player,
-            MatchSeat seat,
-            AiObservation obs,
-            AiReactionBuffer memory,
-            AiMicroEngine.Decision micro,
-            long now) {
+    public AimAndMoveOverride prepareAimAndMove(AiHeroPlayer player, MatchSeat seat, AiObservation obs,
+            AiReactionBuffer memory, AiMicroEngine.Decision micro, long now) {
+        clearChoice();
         if (obs == null || !obs.self().alive()) return AimAndMoveOverride.NONE;
-        AiDifficulty diff = seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
-        AiReactionBuffer.TrackedEnemy focus = micro == null ? null : memory.trackedEnemy(micro.focusEnemyId());
-        boolean hasVisibleFocus = focus != null && focus.isCurrentlyVisible();
-        AiObservation.EnemyIntelView focusIntel = focus == null ? null : obs.intelFor(focus.id);
-        Vec3 focusPos = (diff == AiDifficulty.HARD && focusIntel != null && focusIntel.alive())
-                ? focusIntel.pos()
-                : (hasVisibleFocus ? focus.lastKnownPos : null);
-        Vec3 focusVel = (diff == AiDifficulty.HARD && focusIntel != null && focusIntel.alive())
-                ? focusIntel.velocity()
-                : (hasVisibleFocus ? focus.lastKnownVel : Vec3.ZERO);
-
-        // 1. Pending ground-targeted placement: aim at predicted GROUND FEET!
-        PlayerData selfData = PlayerDataProvider.get(player);
-        if (selfData != null && selfData.getPlacementType() != 0) {
+        difficulty = memory.difficulty();
+        PlayerData data = PlayerDataProvider.get(player);
+        int type = data.getPlacementType();
+        retreat = micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT;
+        if (retreat || !obs.self().casting()) chargingArc = null;
+        dive = micro != null && micro.allowTowerDive();
+        // A staged melee seat may still poke, farm, or retreat. Keep offensive mobility in reserve.
+        holdEntry = !obs.self().role().isRanged() && !dive && micro != null
+                && micro.stance() == AiMicroEngine.Stance.POKE && micro.focusEnemyId() != null;
+        holdAim = heldEnemy != null && (now <= holdAimThrough || AbilityRuntime.channeling(player)
+                || LuoxiaBow.sequence(player) || !AbilityRuntime.preparingSkill(player).isEmpty());
+        if (!holdAim && type == 0) heldEnemy = null;
+        focus = memory.trackedEnemy(heldEnemy != null ? heldEnemy : micro == null ? null : micro.focusEnemyId());
+        if (retreat && type == 0 && !holdAim && !visible(focus)) {
+            for (var e : memory.trackedEnemies()) {
+                if (visible(e) && e.hasLineOfSight && (!visible(focus)
+                        || e.lastKnownPos.distanceToSqr(player.position()) < focus.lastKnownPos.distanceToSqr(player.position()))) {
+                    focus = e;
+                }
+            }
+        }
+        hasSight = visible(focus) && focus.hasLineOfSight && hasClearLos(player, focus.lastKnownPos);
+        if (type != 0) {
+            brakingSince = -1;
+            if (placementSince < 0) placementSince = now;
             if (hero == CharacterType.QINGLUO) {
-                AiObservation.AllyHeroView ally = findMostEndangeredAlly(obs, player.position(), 14.0, 0.90f);
-                Vec3 groundPt = ally != null ? ally.pos().add(0, -0.05, 0) : player.position().add(0, -0.05, 0);
-                return new AimAndMoveOverride(groundPt, Vec3.ZERO, 10.0, false, null);
+                support = triage(player, obs, false, type == AiSkillPlacement.E_A, type == AiSkillPlacement.R_A);
             }
-            Vec3 groundBase = focusPos;
-            if (groundBase == null) {
-                Vec3 pve = findBestPveAimPoint(player, obs);
-                if (pve != null) groundBase = new Vec3(pve.x, player.position().y, pve.z);
+            placement = AiSkillPlacement.predict(hero, type, obs, difficulty, focus, support);
+            return placement == null ? AimAndMoveOverride.NONE : direct(placement);
+        }
+        placementSince = -1;
+        if (holdAim && hasSight) return aimAtEnemy(player, memory, null);
+        if (shouldBrakeForRecall(player, obs, now)) {
+            if (brakingSince < 0) brakingSince = now;
+            return new AimAndMoveOverride(null, Vec3.ZERO, 1, false, AiMotionController.MoveInput.NONE);
+        }
+        brakingSince = -1;
+        readyMask = readySkills(player, data, obs, now);
+        if (hero == CharacterType.QINGLUO) {
+            support = triage(player, obs, ready(0), ready(2), ready(3));
+            supportRecipient = support == null ? null : support.recipient();
+            if (support != null) return direct(support.aim());
+        }
+        double distance = hasSight ? player.position().distanceTo(focus.lastKnownPos) : Double.POSITIVE_INFINITY;
+        if (retreat && distance <= 10) {
+            if (dashOnW() && ready(1)) {
+                escapeAim = escapeDirection(player, obs, micro.moveGoal());
+                if (escapeAim != null) return direct(escapeAim);
             }
-            if (groundBase != null) {
-                Vec3 predictedFeet = groundBase.add(0, -0.05, 0);
-                if (hero == CharacterType.HANZE && selfData.getPlacementType() == 100 + 1 && focusPos != null) {
-                    // Hanze W wall: place between self & diver if close, or slightly behind fleeing target!
-                    double d = player.position().distanceTo(focusPos);
-                    if (d <= 6.5) {
-                        predictedFeet = player.position().lerp(focusPos, 0.55).add(0, -0.05, 0);
-                    } else if (diff == AiDifficulty.HARD) {
-                        Vec3 away = focusPos.subtract(player.position()).multiply(1, 0, 1);
-                        if (away.lengthSqr() > 1.0E-4) {
-                            predictedFeet = focusPos.add(away.normalize().scale(1.6)).add(0, -0.05, 0);
-                        }
-                    }
-                } else if (diff == AiDifficulty.HARD && focusPos != null && focusVel != null && focusVel.horizontalDistanceSqr() > 0.002) {
-                    Vec3 lead = new Vec3(focusVel.x, 0, focusVel.z).scale(4.0);
-                    if (lead.length() > 3.0) lead = lead.normalize().scale(3.0);
-                    predictedFeet = predictedFeet.add(lead);
-                }
-                // Clamp ground placement target strictly inside the active skill's authoritative pointRange!
-                double maxPlaceRange = placementMaxRange(hero, selfData.getPlacementType());
-                double clampRange = Math.max(8.5, maxPlaceRange - 0.5);
-                Vec3 fromSelf = predictedFeet.subtract(player.position());
-                double horizDist = Math.hypot(fromSelf.x, fromSelf.z);
-                if (horizDist > clampRange) {
-                    double scale = clampRange / horizDist;
-                    predictedFeet = new Vec3(
-                            player.position().x + fromSelf.x * scale,
-                            predictedFeet.y,
-                            player.position().z + fromSelf.z * scale);
-                }
-                var grid = com.myriad.game.ai.engine.AiArenaNavGrid.active();
-                if (grid != null && !grid.isFineTileWalkable(predictedFeet)) {
-                    predictedFeet = grid.snapToWalkable(predictedFeet).add(0, -0.05, 0);
-                }
-                return new AimAndMoveOverride(predictedFeet, Vec3.ZERO, 10.0, false, null);
+            if (hero == CharacterType.TIANXING && ready(0) && now >= blinkRetryAfter) {
+                blinkAim = blinkPoint(player.position(), obs.arena().ownFountain());
+                return direct(blinkAim);
             }
+            if (obs.self().role().isRanged()) return aimAtEnemy(player, memory, stepBack(distance));
+            if (distance <= 3 || difficulty == AiDifficulty.EASY) return AimAndMoveOverride.NONE;
+        }
+        if (retreat && distance <= Math.max(18.8, basicRange(player)) && difficulty != AiDifficulty.EASY) {
+            // Backpedalling prevents sprinting. Turn toward safety when there is no
+            // ranged answer, but start tracking again before our shot is ready.
+            boolean canWatch = distance <= 10 || !AiTerritorySafety.isInEnemyDefenseDanger(obs, player.position());
+            if (canWatch && coverAvailable(player, obs, distance, memory)) return aimAtEnemy(player, memory, null);
             return AimAndMoveOverride.NONE;
         }
-
-        // 2. Retreat defensive & escape-mobility aim overrides!
-        if (micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT) {
-            if (focusPos != null) {
-                double dist = player.position().distanceTo(focusPos);
-                if (dist <= 10.0) {
-                    switch (hero) {
-                        case CHIXIAO, FENJUE -> {
-                            if (canCastSlot(obs, seat, 1, now) && dist <= 8.0) {
-                                return new AimAndMoveOverride(
-                                        obs.arena().ownFountain().add(0, 0.5, 0), Vec3.ZERO, 10.0, false, null);
-                            }
-                        }
-                        case TIANXING -> {
-                            if (canCastSlot(obs, seat, 0, now) && dist <= 8.5) {
-                                Vec3 escapeDir = obs.arena().ownFountain().subtract(player.position()).multiply(1, 0, 1);
-                                Vec3 blinkPt = escapeDir.lengthSqr() > 1.0E-4
-                                        ? player.position().add(escapeDir.normalize().scale(6.0)).add(0, -0.05, 0)
-                                        : obs.arena().ownFountain();
-                                return new AimAndMoveOverride(blinkPt, Vec3.ZERO, 10.0, false, null);
-                            }
-                        }
-                        case HANZE -> {
-                            if (canCastSlot(obs, seat, 1, now) && !IceBarriers.hasWall(player) && dist <= 8.5
-                                    && isWallPlacementAllySafe(obs, focusPos)) {
-                                Vec3 midGround = player.position().lerp(focusPos, 0.5).add(0, -0.05, 0);
-                                return new AimAndMoveOverride(midGround, Vec3.ZERO, 10.0, false, null);
-                            }
-                        }
-                        case QINGLUO -> {
-                            if (canCastSlot(obs, seat, 1, now) && dist <= 10.0) {
-                                return new AimAndMoveOverride(focusPos.add(0, 1.0, 0), focusVel, 1.2, true, null);
-                            }
-                        }
-                        case LUOXIA -> {
-                            if (canCastSlot(obs, seat, 1, now) && dist <= 8.0) {
-                                return new AimAndMoveOverride(
-                                        focusPos.add(0, 1.0, 0), focusVel, 2.5, true,
-                                        new AiMotionController.MoveInput(-1.0f, 0.0f, false, false, false));
-                            }
-                        }
-                        default -> { }
-                    }
-                }
-            }
+        if (retreat && (macro != null && macro.isRecoveringToFountain() || !isNearOwnStructure(obs))) {
             return AimAndMoveOverride.NONE;
         }
+        if (chargingArc == null && micro != null && micro.blindCastOpportunity() && !visible(focus) && focus != null) {
+            return direct(focus.extrapolatedPos(now, 4).add(0, 1, 0));
+        }
+        boolean melee = !obs.self().role().isRanged();
+        boolean protect = micro != null && (micro.stance() == AiMicroEngine.Stance.PEEL_ALLY && distance <= 14
+                || melee && micro.stance() == AiMicroEngine.Stance.ENGAGE && distance <= 10.5
+                    && (focus.crowdControlled || obs.self().escapeReady() && canCommit(obs, focus)));
+        // W samples the reticle six action ticks after pressing. Its cooldown makes
+        // the ordinary farm selector lose targets outside melee range during that gap.
+        if (chargingArc != null) {
+            var winding = AbilityRuntime.winding(player);
+            if (!protect && distance > 7 && winding != null && winding.skill instanceof ThunderArcSkill) {
+                Vec3 point = chargingArc.releasedAim(obs);
+                if (point != null && player.position().distanceToSqr(point) <= ThunderArcSkill.RANGE * ThunderArcSkill.RANGE
+                        && AiPerceptionBuilder.clearRay(player.level(), player, point)) return direct(point);
+            }
+            chargingArc = null;
+        }
+        double reach = basicRange(player);
+        farm = AiFarmTarget.choose(obs, hero, difficulty, macro == null ? AiMacroPlanner.Directive.HOLD_MID_LANE
+                        : macro.lastPlan().directive(), distance, visible(focus) ? effectiveLife(focus) : 1,
+                protect, reach, clearRange(player, obs),
+                point -> AiPerceptionBuilder.clearRay(player.level(), player, point));
+        if (farm != null) {
+            if (melee && farm.kind() == AiFarmTarget.Kind.MINION) {
+                screened = AiTerritorySafety.meleeScreened(obs, farm.aim(), player.entityInteractionRange());
+            }
+            return direct(farm.aim());
+        }
+        if (!hasSight) return AimAndMoveOverride.NONE;
 
-        // 3. Hybrid lane priority: if a dying/lane minion is in our attack range (or focus hero is out of
-        // reach / blocked behind a wall while minions/towers/camps have clear LOS), aim at PVE first!
-        if (focusPos != null) {
-            double dist = player.position().distanceTo(focusPos);
-            boolean hasLos = hasClearLos(player, focusPos);
-            float focusHpRatio = focusIntel != null
-                    ? focusIntel.hpRatio()
-                    : (focus == null ? 1.0f : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp));
-            Vec3 urgentPveAim = findPriorityHybridPveAim(player, obs, focusPos, focusHpRatio, dist, hasLos);
-            if (urgentPveAim != null) {
-                return new AimAndMoveOverride(urgentPveAim, Vec3.ZERO, 10.0, false, null);
+        // Spend an extended native swing before using the blink to close an already
+        // covered gap. Rescue and retreat blinks keep their usual priority.
+        boolean extendedSwing = melee && reach > BasicAttackSystem.MELEE_REACH && distance <= reach
+                && micro != null && micro.stance() == AiMicroEngine.Stance.ENGAGE && micro.protectAllyId() == null
+                && canSwing(player, now)
+                && !AiTerritorySafety.meleeScreened(obs, focus.lastKnownPos.add(0, 1.25, 0), reach);
+        if (!extendedSwing && hero == CharacterType.TIANXING && ready(0)
+                && now >= blinkRetryAfter && distance >= 2.6 && distance <= 12
+                && !(ready(1) || ready(2) && thunderSlash())
+                && canCommit(obs, focus) && (distance <= 9 || effectiveLife(focus) < .4f || focus.crowdControlled)) {
+            Vec3 point = blinkPoint(player.position(), focus.lastKnownPos);
+            if (AiSkillPlacement.safeEngage(obs, point, dive)) {
+                blinkAim = point;
+                return direct(point);
             }
-            if (!hasLos) {
-                return AimAndMoveOverride.NONE;
+        }
+        var aim = aimAtEnemy(player, memory, stepBack(distance));
+        if (melee) screened = AiTerritorySafety.meleeScreened(obs, predictedChest, player.entityInteractionRange() + .1);
+        return aim;
+    }
+
+    private boolean shouldBrakeForRecall(AiHeroPlayer player, AiObservation obs, long now) {
+        return macro != null && now >= retryRecallAfter && now - lastRecallAttemptTick >= (macro.isDefendingBase() ? 40 : 140)
+                && !obs.self().casting() && !obs.self().dashing() && !RecallSystem.isChanneling(player)
+                && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan());
+    }
+
+    private static boolean visible(TrackedEnemy e) {
+        return e != null && e.isCurrentlyVisible();
+    }
+
+    private static float effectiveLife(TrackedEnemy e) {
+        return (e.lastKnownHp + Math.max(0, e.lastKnownShield)) / Math.max(1, e.lastKnownMaxHp);
+    }
+
+    private static AimAndMoveOverride direct(Vec3 point) {
+        return new AimAndMoveOverride(point, Vec3.ZERO, 1, false, null);
+    }
+
+    private static Vec3 blinkPoint(Vec3 from, Vec3 target) {
+        Vec3 delta = target.subtract(from).multiply(1, 0, 1);
+        // Stop slightly short of the target's occupied feet.
+        double d = Math.clamp(delta.length() - .8, .8, 6.1);
+        return from.add(delta.normalize().scale(d)).add(0, -.04, 0);
+    }
+
+    private AiMotionController.MoveInput stepBack(double distance) {
+        return hero == CharacterType.LUOXIA && ready(1) && distance <= 7.2
+                ? new AiMotionController.MoveInput(-1, 0, false, false, false) : null;
+    }
+
+    private AimAndMoveOverride aimAtEnemy(AiHeroPlayer player, AiReactionBuffer memory, AiMotionController.MoveInput move) {
+        double speed = switch (hero) {
+            case TIANXING -> {
+                // Both shots sample the reticle at release. During windup readiness is
+                // cleared, so use the actual cast even if the other shot is learned.
+                var winding = AbilityRuntime.winding(player);
+                boolean slash = winding != null ? winding.skill instanceof ThunderSlashSkill
+                        : !retreat && ready(2) && thunderSlash();
+                yield slash ? ThunderSlashSkill.SPEED : ThunderArcSkill.SPEED;
             }
-            boolean allowDive = micro != null && micro.allowTowerDive();
-            // CRITICAL (fixes Tianxing 206-damage aim deadlock!): only look down at blinkGround for Q
-            // when NOT rooted AND higher-priority ranged chest-aim skills (E-B 20b / W 18b) are NOT ready!
-            boolean tianxingHigherRangedReady = hero == CharacterType.TIANXING
-                    && (("g1_tianxing_mb".equals(progression.build().majorId())
-                            && canCastSlot(obs, seat, 2, now) && dist <= 19.5)
-                        || (canCastSlot(obs, seat, 1, now) && dist <= 17.8));
-            if (hero == CharacterType.TIANXING
-                    && !obs.self().rooted()
-                    && !tianxingHigherRangedReady
-                    && canCastSlot(obs, seat, 0, now)
-                    && dist >= 2.6 && dist <= 13.5
-                    && !isBlindSuicideDive(obs, player.position(), focus)
-                    && isDashDestinationSafe(obs, player.position(), focusPos, Math.min(dist, 6.2), allowDive)) {
-                // Gap-close blink! Only aim at floor when blinking from >= 2.6b (never block melee chest hits < 2.6b!).
-                Vec3 blinkGround;
-                if (dist <= 6.2) {
-                    blinkGround = focusPos.add(0, -0.05, 0);
-                } else {
-                    Vec3 dir = focusPos.subtract(player.position()).multiply(1, 0, 1);
-                    blinkGround = dir.lengthSqr() > 1.0E-4
-                            ? player.position().add(dir.normalize().scale(6.0)).add(0, -0.05, 0)
-                            : focusPos.add(0, -0.05, 0);
+            case LUOXIA -> {
+                if (LuoxiaBow.drawing(player)) {
+                    yield (steadyBow() ? 2.8 : 1.65)
+                            * (LuoxiaBow.inSweetSpot(player) ? LuoxiaBow.SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
                 }
-                return new AimAndMoveOverride(blinkGround, dist <= 6.2 ? focusVel : Vec3.ZERO, 8.0, false, null);
+                yield steadyBow() && !ready(0) ? 3 : 1.65;
             }
-            if (hero == CharacterType.LUOXIA && canCastSlot(obs, seat, 1, now) && dist <= 7.2) {
-                return new AimAndMoveOverride(
-                        focusPos.add(0, 1.0, 0), focusVel, 2.5, true,
-                        new AiMotionController.MoveInput(-1.0f, 0.0f, false, false, false));
-            }
-            double projSpeed = switch (hero) {
-                case TIANXING -> 3.0;
-                case LUOXIA -> 2.6;
-                case HANZE -> 1.75;
-                case CHIXIAO, QINGLUO -> 1.35;
-                case FENJUE -> 1.8;
-                default -> 1.6;
-            };
-            return new AimAndMoveOverride(focusPos.add(0, 1.0, 0), focusVel, projSpeed, true, null);
-        }
+            case HANZE -> ready(2) && lance() ? 1.2 : 1.5;
+            case QINGLUO -> ready(1) ? 1.2 : 1.5;
+            case CHIXIAO -> ready(2) && !parry() ? 1.2 : 3;
+            default -> 3;
+        };
+        double flight = speed * HeroProjectileTuning.SPEED;
+        // Aim and release must agree: a good lead can be several degrees off a stale chest.
+        // Apply lead once here. The brain still adds the seat's acquisition error and turn limit.
+        double near = Math.max(5, player.entityInteractionRange());
+        boolean closeMelee = !AiHeroPool.roleOf(hero).isRanged() && player.position().distanceToSqr(focus.lastKnownPos) <= near * near;
+        predictedChest = memory.predictedAimPoint(focus.id, player.getEyePosition(),
+                focus.lastKnownPos.add(0, closeMelee ? 1.25 : 1, 0), focus.lastKnownVel, closeMelee ? 100 : flight);
+        return new AimAndMoveOverride(predictedChest, Vec3.ZERO, flight, true, move, focus.id);
+    }
 
-        // 4. PVE targeting override (enemy crystal/tower -> LOWEST-HP enemy minion -> live camp/crab)!
-        Vec3 pveTarget = findBestPveAimPoint(player, obs);
-        if (pveTarget != null) {
-            return new AimAndMoveOverride(pveTarget, Vec3.ZERO, 10.0, false, null);
-        }
-        return AimAndMoveOverride.NONE;
+    private AiSupportPlan triage(AiHeroPlayer player, AiObservation obs, boolean heal, boolean shield, boolean rescue) {
+        return AiSupportPlan.choose(obs, difficulty, groundSupport(), heal, shield, rescue, supportRecipient,
+                point -> hasClearLos(player, point));
     }
 
     @Override
-    public void onTickCombat(
-            AiHeroPlayer player,
-            MatchSeat seat,
-            AiObservation obs,
-            AiReactionBuffer memory,
-            AiMicroEngine.Decision micro,
-            AiMotionController motion,
-            AiActionGateway actions,
-            long now) {
+    public void onTickCombat(AiHeroPlayer player, MatchSeat seat, AiObservation obs, AiReactionBuffer memory,
+            AiMicroEngine.Decision micro, AiMotionController motion, AiActionGateway actions, long now) {
         // 1. Dynamic progression (skill upgrades, Rank-4 attribute rush, supplies) + clean non-spam supply usage.
         progression.tickProgression(player, seat, obs, actions, now);
         progression.tickSupplies(player, obs, actions, now);
@@ -299,429 +357,528 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 }
             }
         }
-        long recallCooldown = (macro != null && macro.lastPlan().directive() == AiMacroPlanner.Directive.DEFEND_BASE)
-                ? 40L : 140L;
-        if (macro != null && now - lastRecallAttemptTick >= recallCooldown
-                && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan())
-                && !RecallSystem.isChanneling(player)) {
-            lastRecallAttemptTick = now;
-            actions.requestRecall(player);
+        if (placementSince >= 0) {
+            confirmPlacement(player, obs, actions, now);
             return;
         }
-
-        AiDifficulty diff = seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
-        AiReactionBuffer.TrackedEnemy focus = micro == null ? null : memory.trackedEnemy(micro.focusEnemyId());
-        boolean hasVisibleFocus = focus != null && focus.isCurrentlyVisible();
-        AiObservation.EnemyIntelView focusIntel = focus == null ? null : obs.intelFor(focus.id);
-        Vec3 focusPos = (diff == AiDifficulty.HARD && focusIntel != null && focusIntel.alive())
-                ? focusIntel.pos()
-                : (hasVisibleFocus ? focus.lastKnownPos : null);
-
-        // 3. Confirm pending ground placement once look vector aligns with predicted feet!
-        PlayerData selfData = PlayerDataProvider.get(player);
-        if (selfData != null && selfData.getPlacementType() != 0) {
-            Vec3 expectedGround = null;
-            if (hero == CharacterType.QINGLUO) {
-                AiObservation.AllyHeroView ally = findMostEndangeredAlly(obs, player.position(), 14.0, 0.90f);
-                expectedGround = ally != null ? ally.pos() : player.position();
-            } else if (focusPos != null) {
-                expectedGround = focusPos;
-            } else {
-                Vec3 pve = findBestPveAimPoint(player, obs);
-                if (pve != null) expectedGround = new Vec3(pve.x, player.position().y, pve.z);
-            }
-            double maxPlaceRange = placementMaxRange(hero, selfData.getPlacementType());
-            if (expectedGround == null || player.position().distanceTo(expectedGround) > maxPlaceRange + 2.0
-                    || (hero == CharacterType.HANZE && !hasClearLos(player, expectedGround))) {
-                actions.cancelPlacement(player);
-                placementBackoffUntilTick = now + 10L;
-            } else {
-                double clampRange = Math.max(8.5, maxPlaceRange - 0.5);
-                Vec3 fromSelf = expectedGround.subtract(player.position());
-                double horizDist = Math.hypot(fromSelf.x, fromSelf.z);
-                Vec3 clamped = horizDist > clampRange
-                        ? new Vec3(player.position().x + fromSelf.x * (clampRange / horizDist),
-                                expectedGround.y,
-                                player.position().z + fromSelf.z * (clampRange / horizDist))
-                        : expectedGround;
-                if (isAimAligned(player, clamped.add(0, -0.05, 0), 26.0)) {
-                    var res = actions.confirmPlacement(player);
-                    if (!res.accepted() && "point".equals(res.reason())) {
-                        actions.cancelPlacement(player);
-                        placementBackoffUntilTick = now + 12L;
-                    }
-                }
+        if (brakingSince >= 0) {
+            if (player.onGround() && player.getDeltaMovement().horizontalDistanceSqr() < .0016) {
+                cancelBow(player, actions);
+                if (actions.requestRecall(player).accepted()) lastRecallAttemptTick = now;
+                else retryRecallAfter = now + 20;
+                brakingSince = -1;
+            } else if (now - brakingSince > 18) {
+                // Knockback or a fall prevented settling. Resume walking before trying again.
+                retryRecallAfter = now + 20;
+                brakingSince = -1;
             }
             return;
         }
+        if (holdAim || obs.self().stunned() || obs.self().casting() || SkillChargeSystem.active(player)
+                || !AbilityRuntime.preparingSkill(player).isEmpty() || LuoxiaBow.sequence(player)) return;
 
-        // 4. During RETREAT: cancel bow draw, fire escape dashes/blinks/peel tools cleanly!
-        // If safely holding under own tower (not recovering to fountain) with no close diver, clear minions!
-        if (micro != null && micro.stance() == AiMicroEngine.Stance.RETREAT) {
-            if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(player)) {
-                actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
-                luoxiaDrawStartedTick = -1L;
-            }
-            double pursuerDist = focusPos == null ? Double.POSITIVE_INFINITY : player.position().distanceTo(focusPos);
-            if (focusPos != null && pursuerDist <= 10.0) {
-                tickRetreatDefensives(player, seat, obs, focusPos, pursuerDist, actions, now);
+        if (hero == CharacterType.QINGLUO) {
+            if (SpiritBuds.canDetonateGrove(player) && shouldBloomNow(obs)) {
+                cast(player, 3, actions, now);
                 return;
             }
-            if ((macro == null || !macro.isRecoveringToFountain()) && pursuerDist > 7.5 && isNearOwnStructure(obs)) {
-                tickObjectiveOrMinionAttack(player, seat, obs, actions, now);
+            if (support != null) {
+                boolean area = groundSupport() && support.slot() != 0;
+                if (area || aimedAtSupport(player)) cast(player, support.slot(), actions, now);
+                return;
             }
+        }
+        if (farm != null) {
+            attackFarmTarget(player, obs, actions, now);
             return;
         }
-
-        // 5. PVE farming / Rift Crab melting / Tower & Crystal pushing when no enemy hero is in combat range!
-        if (focusPos == null) {
-            if (micro != null && micro.blindCastOpportunity() && focus != null) {
-                if (isAimAligned(player, focus.lastKnownPos.add(0, 1.0, 0), alignmentCap(diff))
-                        && tryBlindCast(player, seat, obs, actions, now)) {
+        if (retreat) {
+            if (hasSight) defendWhileRetreating(player, obs, actions, now);
+            else cancelBow(player, actions);
+            return;
+        }
+        if (!hasSight) {
+            cancelBow(player, actions);
+            if (focus != null && !focus.isCurrentlyVisible() && micro != null && micro.blindCastOpportunity()
+                    && !focus.blindCastUsed && isAimAligned(player, focus.extrapolatedPos(now, 4).add(0, 1, 0), 10)) {
+                // A blind shot may miss. Never spend the escape, heal or ultimate into fog.
+                int slot = switch (hero) {
+                    case TIANXING, QINGLUO -> 1;
+                    case CHIXIAO -> parry() ? -1 : 2;
+                    case FENJUE -> -1;
+                    default -> 0;
+                };
+                if (slot >= 0 && ready(slot) && obs.self().manaRatio() > .45 && cast(player, slot, actions, now)) {
                     focus.blindCastUsed = true;
                 }
-                return;
-            }
-            tickObjectiveOrMinionAttack(player, seat, obs, actions, now);
-            if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(player) && findBestPveAimPoint(player, obs) == null) {
-                actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
-                luoxiaDrawStartedTick = -1L;
             }
             return;
         }
-
-        // 6. Hybrid laning CS & wave/structure clearing EVEN when an enemy hero is visible:
-        // - Always last-hit dying minions (<=45% HP) or clear active minions when hero is healthy & outside close brawl!
-        // - If enemy hero is out of reach or blocked by a wall while minions/tower/camp have clear LOS, farm them!
-        double dist = player.position().distanceTo(focusPos);
-        boolean hasLos = hasClearLos(player, focusPos);
-        float focusHpRatio = focusIntel != null
-                ? focusIntel.hpRatio()
-                : (focus == null ? 1.0f : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp));
-        if (findPriorityHybridPveAim(player, obs, focusPos, focusHpRatio, dist, hasLos) != null) {
-            tickObjectiveOrMinionAttack(player, seat, obs, actions, now);
-            return;
-        }
-
-        // 7. 3D Projectile Line-of-Sight Gate: NEVER waste arrows, magic bullets, or linear dashes into solid rock/pillars!
-        if (!hasLos) {
-            if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(player)) {
-                actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
-                luoxiaDrawStartedTick = -1L;
-            }
-            if (hero == CharacterType.QINGLUO) {
-                // Qingluo can still heal/shield/ult endangered allies even while repositioning around a pillar!
-                AiObservation.AllyHeroView lowestAlly = findMostEndangeredAlly(obs, player.position(), 16.0, 0.85f);
-                if (lowestAlly != null) {
-                    if (lowestAlly.hpRatio() < 0.52f && canCastSlot(obs, seat, 3, now)) { cast(player, 3, actions, now); return; }
-                    if (canCastSlot(obs, seat, 2, now)) { cast(player, 2, actions, now); return; }
-                    if (canCastSlot(obs, seat, 0, now)) { cast(player, 0, actions, now); return; }
-                }
-            }
-            return;
-        }
-
-        // 8. Hero-specific high-skill combat!
-        boolean allowDive = micro != null && micro.allowTowerDive();
+        double d = player.position().distanceTo(focus.lastKnownPos);
         switch (hero) {
-            case CHIXIAO -> tickChixiao(player, seat, obs, focus, focusIntel, focusPos, dist, allowDive, actions, now);
-            case FENJUE -> tickFenjue(player, seat, obs, focus, focusIntel, focusPos, dist, allowDive, actions, now);
-            case HANZE -> tickHanze(player, seat, obs, focus, focusIntel, focusPos, dist, actions, now);
-            case LUOXIA -> tickLuoxia(player, seat, obs, focus, focusIntel, focusPos, dist, actions, now);
-            case QINGLUO -> tickQingluo(player, seat, obs, focus, focusIntel, focusPos, dist, actions, now);
-            case TIANXING -> tickTianxing(player, seat, obs, focus, focusIntel, focusPos, dist, allowDive, actions, now);
-            default -> {
-                if (dist <= 3.05) actions.meleeAttackBuffered(player);
-            }
+            case CHIXIAO -> chixiao(player, obs, d, actions, now);
+            case FENJUE -> fenjue(player, obs, d, actions, now);
+            case HANZE -> hanze(player, obs, d, actions, now);
+            case LUOXIA -> luoxia(player, obs, d, actions, now);
+            case QINGLUO -> qingluo(player, obs, d, actions, now);
+            case TIANXING -> tianxing(player, obs, d, actions, now);
+            default -> { }
         }
     }
 
-    private void tickRetreatDefensives(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs, Vec3 pursuerPos,
-            double dist, AiActionGateway actions, long now) {
-        if (dist > 10.0) return;
-        switch (hero) {
-            case CHIXIAO -> {
-                if ("g2_chixiao_ma".equals(progression.build().majorId())
-                        && canCastSlot(obs, seat, 2, now) && (dist <= 6.5 || isThreatIncomingAtSelf(obs))) {
-                    cast(player, 2, actions, now);
-                } else if (canCastSlot(obs, seat, 1, now) && dist <= 8.0
-                        && isAimAligned(player, obs.arena().ownFountain().add(0, 0.5, 0), 34.0)) {
-                    cast(player, 1, actions, now);
+    private void confirmPlacement(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
+        int type = PlayerDataProvider.get(player).getPlacementType();
+        if (type == 0) return;
+        boolean leap = AiSkillPlacement.leap(hero, type);
+        boolean wall = hero == CharacterType.HANZE && type == AiSkillPlacement.W;
+        long pending = now - placementSince;
+        boolean invalid = placement == null || pending >= 15 || leap && (retreat || holdEntry || obs.self().rooted())
+                || hero != CharacterType.QINGLUO && (!hasSight || retreat && !wall);
+        if (!invalid) {
+            if (obs.self().stunned() || obs.self().silenced() || !isAimAligned(player, placement, 13)) return;
+            Vec3 point = AbilityTargeting.ground(player, placementMaxRange(hero, type), leap);
+            double tolerance = wall ? 1.45 : leap ? 1.8 : 2.5;
+            if (point == null || point.distanceToSqr(placement) > tolerance * tolerance) {
+                if (pending < 6) return; // wait for the bounded turn, not just the submitted aim
+            } else if ((!leap || AiSkillPlacement.safeEngage(obs, point, dive))
+                    && (!wall || isWallPlacementAllySafe(obs, point))) {
+                if (actions.confirmPlacement(player).accepted()) {
+                    lastCastTick = now;
+                    if (hero == CharacterType.HANZE && type == AiSkillPlacement.R_A) expanseCenter = point;
+                    return;
                 }
             }
-            case FENJUE -> {
-                if ("g1_fenjue_ub".equals(progression.build().ultimateId()) && canCastSlot(obs, seat, 3, now) && dist <= 7.0) {
+        }
+        if (PlayerDataProvider.get(player).getPlacementType() != 0) actions.cancelPlacement(player);
+        placementBackoffUntilTick = now + 14;
+    }
+
+    private boolean aimedAtSupport(AiHeroPlayer player) {
+        // The ability uses a 0.65-block inflated box, not the whole camera cone.
+        Vec3 delta = support.aim().subtract(player.getEyePosition());
+        double along = player.getLookAngle().dot(delta);
+        return along > 0 && delta.lengthSqr() - along * along < .64;
+    }
+
+    private static boolean shouldBloomNow(AiObservation obs) {
+        if (obs.self().hpRatio() < .42f) return true;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.hpRatio() < .55f && ally.pos().distanceToSqr(obs.self().pos()) <= 24 * 24) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int coverSlot(AiHeroPlayer player, AiObservation obs, double d, double margin) {
+        if (d < 7 - margin || d > 17.8 + margin) return -1;
+        return switch (hero) {
+            case TIANXING -> blinkAim == null && (obs.self().rooted() || isNearOwnStructure(obs)
+                    || difficulty == AiDifficulty.HARD && d > 12 - margin) ? 1 : -1;
+            case CHIXIAO -> !parry() && d < 14.5 + margin ? 2 : -1;
+            case FENJUE -> d < 9.8 + margin && FurnaceHeat.isRedBlade(player)
+                    && canHeat(player, FlameSlashSkill.HEAT_GAIN) ? 0 : -1;
+            case HANZE -> d < 14.8 + margin ? 0 : -1;
+            case QINGLUO -> d < 14.8 + margin ? 1 : -1;
+            default -> -1;
+        };
+    }
+
+    private boolean coverAvailable(AiHeroPlayer player, AiObservation obs, double d, AiReactionBuffer memory) {
+        if (hero == CharacterType.LUOXIA) return d <= basicRange(player);
+        // Allow a few steps either side of the launch boundary while turning. This
+        // margin only affects the camera. A cast still requires the actual range.
+        boolean watching = isAimAligned(player, chest(), 90);
+        double margin = watching ? 1.5 : .75;
+        boolean staff = hero == CharacterType.HANZE || hero == CharacterType.QINGLUO;
+        if (d <= 10 + margin && (staff || hero == CharacterType.CHIXIAO && parry()
+                && (ChixiaoValor.isBracing(player) || ready(2)))) return true;
+        int slot = coverSlot(player, obs, d, margin);
+        if (slot < 0) return false;
+        var self = obs.self();
+        int turn = (int) Math.ceil(180 / memory.profile().maxTurnDegPerTick());
+        // Keep a useful angle until we have enough time to turn away and back.
+        int window = watching ? 2 * turn : turn;
+        if (staff && MagicBullet.remaining(player) <= window) return true;
+        if (staff && self.manaRatio() <= .22f) return false;
+        if (ready(slot)) return true;
+        return slot < self.skillLevels().length && self.skillLevels()[slot] > 0
+                && slot < self.skillCooldowns().length && self.skillCooldowns()[slot] > 0
+                && self.skillCooldowns()[slot] <= window && self.mana() > 0;
+    }
+
+    private void defendWhileRetreating(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
+        double d = player.position().distanceTo(focus.lastKnownPos);
+        // Backpedal while firing at pursuit. Never turn a retreat into a forward dash or a long windup.
+        boolean canTrade = predictedChest != null && difficulty != AiDifficulty.EASY
+                && !AiTerritorySafety.isInEnemyDefenseDanger(obs, player.position());
+        if (hero == CharacterType.LUOXIA && canTrade && d > 7.2 && d <= basicRange(player)) {
+            if (ready(0) && !LuoxiaBow.drawing(player) && d < 19.5 && aligned(player, d)) {
+                cast(player, 0, actions, now);
+            } else {
+                drawBow(player, chest(), false, actions, now);
+            }
+            return;
+        }
+        cancelBow(player, actions);
+        if (canTrade && aligned(player, d)) {
+            int slot = coverSlot(player, obs, d, 0);
+            boolean staff = hero == CharacterType.HANZE || hero == CharacterType.QINGLUO;
+            if (slot >= 0 && ready(slot) && (!staff || obs.self().manaRatio() > .22f)) {
+                cast(player, slot, actions, now);
+                return;
+            }
+            if (slot >= 0 && staff) {
+                magic(player, actions);
+                return;
+            }
+        }
+        if (d > 10) return;
+        switch (hero) {
+            case CHIXIAO, FENJUE -> {
+                if (hero == CharacterType.CHIXIAO && parry() && ready(2) && isThreatIncomingAtSelf(obs, now)) {
+                    cast(player, 2, actions, now);
+                } else if (hero == CharacterType.FENJUE && armor() && ready(3) && d <= 7
+                        && (obs.self().hpRatio() < .45 || FurnaceHeat.isOverheated(player))) {
                     cast(player, 3, actions, now);
-                } else if (canCastSlot(obs, seat, 1, now) && dist <= 8.0
-                        && isAimAligned(player, obs.arena().ownFountain().add(0, 0.5, 0), 34.0)) {
+                } else if (ready(1) && escapeAim != null && isAimAligned(player, escapeAim, 24)
+                        && escapePathOpen(player, obs, player.getLookAngle())) {
                     cast(player, 1, actions, now);
                 }
             }
             case TIANXING -> {
-                if (canCastSlot(obs, seat, 0, now) && dist <= 8.5) {
-                    cast(player, 0, actions, now);
-                } else if ("g1_tianxing_ma".equals(progression.build().majorId()) && canCastSlot(obs, seat, 2, now) && dist <= 6.5) {
+                if (blinkAim != null && ready(0)) {
+                    tryBlink(player, obs, actions, now, true);
+                } else if (!thunderSlash() && ready(2) && d <= 6.5) {
                     cast(player, 2, actions, now);
                 }
             }
             case HANZE -> {
-                if (canCastSlot(obs, seat, 1, now) && !IceBarriers.hasWall(player) && dist <= 8.5
-                        && isWallPlacementAllySafe(obs, pursuerPos)) {
+                if (ready(1) && !IceBarriers.hasWall(player) && d <= 8.5 && isWallPlacementAllySafe(obs, focus.lastKnownPos)) {
                     cast(player, 1, actions, now);
-                } else if ("g2_hanze_ub".equals(progression.build().ultimateId()) && canCastSlot(obs, seat, 3, now) && dist <= 6.0) {
+                } else if (bastion() && ready(3) && d <= 5.5) {
                     cast(player, 3, actions, now);
                 }
             }
             case LUOXIA -> {
-                if (canCastSlot(obs, seat, 1, now) && dist <= 8.0) {
-                    cast(player, 1, actions, now);
-                }
+                if (ready(1) && d <= 7.2 && safeStepBack(player, obs)) cast(player, 1, actions, now);
             }
             case QINGLUO -> {
-                if (canCastSlot(obs, seat, 0, now) && obs.self().hpRatio() < 0.70f) {
-                    cast(player, 0, actions, now);
-                } else if (canCastSlot(obs, seat, 1, now) && dist <= 10.0
-                        && isAimAligned(player, pursuerPos.add(0, 1.0, 0), 25.0)) {
-                    cast(player, 1, actions, now);
-                }
+                if (ready(1) && aligned(player, d)) cast(player, 1, actions, now);
             }
             default -> { }
         }
     }
 
-    // ==================== 1. 破军·赤霄 (CHIXIAO) ====================
-    private void tickChixiao(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs,
-            AiReactionBuffer.TrackedEnemy focus, AiObservation.EnemyIntelView intel, Vec3 focusPos,
-            double dist, boolean allowDive, AiActionGateway actions, long now) {
-        int valor = ChixiaoValor.valor(player);
-        float targetHpRatio = intel != null ? intel.hpRatio() : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp);
-        boolean enemyHasShield = (intel != null ? intel.shield() : focus.lastKnownShield) > 25f;
-        boolean escapeDown = intel != null && !intel.escapeSkillReady();
-        Vec3 targetChest = focusPos.add(0, 1.0, 0);
-        double alignDeg = alignmentCap(seat.difficulty());
+    private boolean parry() { return "g2_chixiao_ma".equals(progression.build().majorId()); }
+    private boolean armor() { return "g1_fenjue_ub".equals(progression.build().ultimateId()); }
+    private boolean lance() { return "g2_hanze_mb".equals(progression.build().majorId()); }
+    private boolean bastion() { return "g2_hanze_ub".equals(progression.build().ultimateId()); }
+    private boolean steadyBow() { return "luoxia_steady_dusk".equals(progression.build().passiveId()); }
+    private boolean groundSupport() { return "g2_qingluo_ma".equals(progression.build().majorId()); }
+    private boolean thunderSlash() { return "g1_tianxing_mb".equals(progression.build().majorId()); }
 
-        // Free R-A recast (破军无回再跃) immediately when available AND landing safely!
-        if ("g2_chixiao_ua".equals(progression.build().ultimateId())
-                && ChixiaoValor.hasUaRecast(player) && dist <= 11.8
-                && isDashDestinationSafe(obs, player.position(), focusPos, Math.min(dist, 11.8), allowDive)) {
-            cast(player, 3, actions, now);
+    private void chixiao(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+        int valor = ChixiaoValor.valor(p);
+        boolean incoming = isThreatIncomingAtSelf(obs, now);
+        boolean shield = focus.lastKnownShield > 25;
+        boolean melee = d <= 5.9;
+        if (parry() && ready(2) && (incoming || d <= 6.8 && aligned(p, d)
+                && (valor >= 35 || obs.self().hpRatio() < .60 || committedAttack(obs)))) {
+            cast(p, 2, a, now);
             return;
         }
-
-        // Reactive E-A (赤霄反锋 Parry): pop immediately when an enemy is winding up/bow-drawing at us or projectile incoming!
-        boolean buildParry = "g2_chixiao_ma".equals(progression.build().majorId());
-        if (buildParry && canCastSlot(obs, seat, 2, now)) {
-            boolean reactiveTrigger = isThreatIncomingAtSelf(obs)
-                    || (intel != null && intel.facingSelf() && (intel.drawingBow() || intel.casting()) && dist <= 16.0);
-            if (reactiveTrigger || (dist <= 6.5 && (obs.self().hpRatio() < 0.85f || obs.visibleEnemies().size() >= 2))) {
-                cast(player, 2, actions, now);
-                return;
-            }
-        }
-
-        // W (追魂踏, 7.5b dash): close gap aggressively from up to 12.5b ONLY if landing is territory/tower-safe!
-        if (!obs.self().rooted() && canCastSlot(obs, seat, 1, now) && dist >= 3.2 && dist <= (escapeDown ? 13.0 : 11.5)
-                && isDashDestinationSafe(obs, player.position(), focusPos, 7.5, allowDive)
-                && isAimAligned(player, targetChest, 22.0)) {
-            cast(player, 1, actions, now);
-            return;
-        }
-
-        // E-B (裂阵刀罡, 15b ranged wave): poke & burst up to 14.8b once aligned!
-        if (!buildParry && canCastSlot(obs, seat, 2, now) && dist <= 14.8
-                && (valor >= 30 || dist >= 5.0 || targetHpRatio < 0.65f || enemyHasShield || escapeDown)
-                && isAimAligned(player, targetChest, alignDeg)) {
-            cast(player, 2, actions, now);
-            return;
-        }
-
-        // R: Build A (破军无回, 12b ground leap execute) / Build B (横刀镇岳, 6b brawl ult)!
-        if (canCastSlot(obs, seat, 3, now)) {
-            boolean buildReaper = "g2_chixiao_ua".equals(progression.build().ultimateId());
-            if (buildReaper) {
-                if (dist <= 11.8
-                        && isDashDestinationSafe(obs, player.position(), focusPos, Math.min(dist, 11.8), allowDive)
-                        && (targetHpRatio <= 0.54f || focus.crowdControlled || (escapeDown && targetHpRatio <= 0.68f))) {
-                    cast(player, 3, actions, now);
+        if (ready(3)) {
+            if ("g2_chixiao_ua".equals(progression.build().ultimateId())) {
+                double line = UnreturningLeapSkill.EXECUTE_BASE_RATIO
+                        + UnreturningLeapSkill.EXECUTE_PER_10_VALOR * (valor / 10.0);
+                boolean execute = focus.lastKnownHp < line * focus.lastKnownMaxHp;
+                if (!holdEntry && d <= 11.8 && (execute || ChixiaoValor.hasUaRecast(p)
+                        || valor >= 40 && (effectiveLife(focus) < .58f || clustered(obs, 4)))
+                        && AiSkillPlacement.safeEngage(obs, focus.lastKnownPos, dive)) {
+                    cast(p, 3, a, now);
                     return;
                 }
-            } else if (dist <= 6.2 && (valor >= 35 || obs.visibleEnemies().size() >= 2 || enemyHasShield || targetHpRatio < 0.65f)) {
-                cast(player, 3, actions, now);
+            } else if (d <= 5 && (clustered(obs, 5) || shield || effectiveLife(focus) <= .65f
+                    || incoming || obs.self().hpRatio() < .65f)) {
+                cast(p, 3, a, now);
                 return;
             }
         }
-
-        // Q (断岳斩, 6.0b 100° cone): cast reliably in melee/mid range!
-        if (canCastSlot(obs, seat, 0, now) && dist <= 5.9 && isAimAligned(player, targetChest, 38.0)) {
-            cast(player, 0, actions, now);
-            return;
-        }
-
-        if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
-            tryMeleeBasic(player, actions, dist);
+        // Do not spend momentum on a wave if Q can break the shield and build toward a leap.
+        if (ready(0) && melee && isAimAligned(p, chest(), 30)) {
+            cast(p, 0, a, now);
+        } else if (ready(1) && d >= 4.3 && d <= 10.5 && safeDash(p, obs, SoulPursuitSkill.DASH_RANGE)) {
+            cast(p, 1, a, now);
+        } else if (!parry() && ready(2) && d <= 14.8 && aligned(p, d)
+                && (valor >= 30 || effectiveLife(focus) < .36f || shield || committedAttack(obs))) {
+            cast(p, 2, a, now);
+        } else {
+            meleeIfClose(p, d, a, now);
         }
     }
 
-    // ==================== 2. 火部·焚诀 (FENJUE) ====================
-    private void tickFenjue(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs,
-            AiReactionBuffer.TrackedEnemy focus, AiObservation.EnemyIntelView intel, Vec3 focusPos,
-            double dist, boolean allowDive, AiActionGateway actions, long now) {
-        int heat = FurnaceHeat.heat(player);
-        boolean overheated = FurnaceHeat.isOverheated(player);
-        boolean ultReady = obs.self().skillReady(3);
-        boolean buildArmor = "g1_fenjue_ub".equals(progression.build().ultimateId());
-        boolean escapeDown = intel != null && !intel.escapeSkillReady();
-        float targetHpRatio = intel != null ? intel.hpRatio() : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp);
-        Vec3 targetChest = focusPos.add(0, 1.0, 0);
-        double alignDeg = alignmentCap(seat.difficulty());
-
-        // Overheat guard: dump into ult if ready, otherwise weave autos while cooling down!
-        if (overheated || (heat >= 85 && !ultReady)) {
-            if (ultReady && dist <= (buildArmor ? 9.0 : 13.8)
-                    && (buildArmor || isDashDestinationSafe(obs, player.position(), focusPos, Math.min(dist, 13.8), allowDive))) {
-                cast(player, 3, actions, now);
-                return;
-            }
-            if (dist <= 3.45 && isAimAligned(player, targetChest, 40.0)) tryMeleeBasic(player, actions, dist);
-            return;
-        }
-
-        // W (炎步, 8.0b dash + fire trail): aggressively close gap ONLY if landing is territory/tower-safe!
-        if (!obs.self().rooted() && canCastSlot(obs, seat, 1, now) && dist >= 2.8 && dist <= (escapeDown ? 13.5 : 11.8) && heat < 82
-                && isDashDestinationSafe(obs, player.position(), focusPos, 8.0, allowDive)
-                && isAimAligned(player, targetChest, 22.0)) {
-            cast(player, 1, actions, now);
-            return;
-        }
-
-        // E: Build A (熔岩牢笼, 12b ground trap — lethal punish on escape-down/CC/bow-draw!) / Build B (焚诀爆发, 6.2b AoE)!
-        boolean buildCage = "g1_fenjue_ma".equals(progression.build().majorId());
-        if (canCastSlot(obs, seat, 2, now) && heat < 85) {
-            if (buildCage && dist <= 11.8) {
-                cast(player, 2, actions, now);
-                return;
-            }
-            if (!buildCage && dist <= 6.2) {
-                cast(player, 2, actions, now);
-                return;
-            }
-        }
-
-        // R: Build A (焚天火海, 14b ground leap/AoE) / Build B (赤焰战甲 shield + heat lock)!
-        if (canCastSlot(obs, seat, 3, now)) {
-            if (buildArmor && dist <= 9.0 && (obs.self().hpRatio() < 0.78f || heat >= 60)) {
-                cast(player, 3, actions, now);
-                return;
-            }
-            if (!buildArmor && dist <= 13.8
-                    && isDashDestinationSafe(obs, player.position(), focusPos, Math.min(dist, 13.8), allowDive)
-                    && (focus.crowdControlled || escapeDown || obs.visibleEnemies().size() >= 2
-                        || targetHpRatio < 0.78f || heat >= 65)) {
-                cast(player, 3, actions, now);
-                return;
-            }
-        }
-
-        // Q (烈焰斩, 10.0b wave + melee sweep): poke & burst up to 9.8b once aligned!
-        if (canCastSlot(obs, seat, 0, now) && dist <= 9.8 && heat < 85
-                && isAimAligned(player, targetChest, alignDeg)) {
-            cast(player, 0, actions, now);
-            return;
-        }
-
-        if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
-            tryMeleeBasic(player, actions, dist);
+    private void fenjue(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+        int heat = FurnaceHeat.heat(p);
+        boolean red = FurnaceHeat.isRedBlade(p);
+        boolean cage = "g1_fenjue_ma".equals(progression.build().majorId());
+        if (!cage && ready(2) && red && d <= 6.5 && (heat >= 70 || clustered(obs, 5) || focus.crowdControlled)) {
+            cast(p, 2, a, now); // vent while hot, before another Q/W would lock the furnace
+        } else if (armor() && ready(3) && d <= 7 && (heat >= 65 || obs.self().hpRatio() < .60)) {
+            cast(p, 3, a, now);
+        } else if (!armor() && ready(3) && d <= 13.8
+                && (heat >= 70 || focus.crowdControlled || clustered(obs, 5) || effectiveLife(focus) < .48f)
+                && AiSkillPlacement.safeEngage(obs, focus.lastKnownPos, dive) && canCommit(obs, focus)) {
+            cast(p, 3, a, now);
+        } else if (cage && ready(2) && d <= 11.8
+                && (holdEntry || committedAttack(obs) || d < 7 || red || !ready(1)) && canHeat(p, LavaCageSkill.HEAT_GAIN)) {
+            cast(p, 2, a, now);
+        } else if (ready(1) && d >= 4.2 && d <= 10.8 && canHeat(p, FlameStepSkill.HEAT_GAIN)
+                && safeDash(p, obs, FlameStepSkill.DISTANCE)) {
+            cast(p, 1, a, now);
+        } else if (ready(0) && d <= slashRange(red) && canHeat(p, FlameSlashSkill.HEAT_GAIN)
+                && isAimAligned(p, chest(), d > 4.5 ? 14 : 24)) {
+            cast(p, 0, a, now);
+        } else if (!cage && ready(2) && d <= 5.5) {
+            cast(p, 2, a, now);
+        } else {
+            meleeIfClose(p, d, a, now);
         }
     }
 
-    // ==================== 3. 霜部·寒泽 (HANZE) ====================
-    private void tickHanze(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs,
-            AiReactionBuffer.TrackedEnemy focus, AiObservation.EnemyIntelView intel, Vec3 focusPos,
-            double dist, AiActionGateway actions, long now) {
-        ServerPlayer targetEntity = AiMatchRuntime.resolveHero(player.level().getServer(), focus.id);
-        int frostStacks = targetEntity == null ? 0 : FrostShatter.stacks(player, targetEntity);
-        boolean enemyFrozenOrBrittle = frostStacks >= 3 || focus.crowdControlled;
-        boolean escapeDown = intel != null && !intel.escapeSkillReady();
-        Vec3 targetChest = focusPos.add(0, 1.0, 0);
-        double alignDeg = alignmentCap(seat.difficulty());
+    private static boolean canHeat(AiHeroPlayer p, int gain) {
+        return FurnaceHeat.isLockedRed(p) || FurnaceHeat.heat(p) + gain < FurnaceHeat.MAX_HEAT;
+    }
 
-        // R-A (千里冰封) recast shatter immediately when available!
-        PlayerData selfData = PlayerDataProvider.get(player);
-        if (selfData != null && selfData.getBuff(FrozenExpanseSkill.RECAST_BUFF) > 0
-                && (enemyFrozenOrBrittle || dist <= 14.0)) {
-            if (cast(player, 3, actions, now)) return;
+    public static double slashRange(boolean redBlade) {
+        return redBlade ? FlameSlashSkill.WAVE_RANGE - .2 : 4.1;
+    }
+
+    private void hanze(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+        // Three stacks clear immediately at freeze. Read the visible control window, not live enemy state.
+        boolean frozen = focus.crowdControlled;
+        if (expanseCenter != null && PlayerDataProvider.get(p).getBuff(FrozenExpanseSkill.RECAST_BUFF) > 0
+                && frozen && focus.lastKnownPos.distanceToSqr(expanseCenter) < 49) {
+            cast(p, 3, a, now);
+            expanseCenter = null;
+        } else if (bastion() && ready(3) && needsBastion(obs, d, now)) {
+            cast(p, 3, a, now);
+        } else if (lance() && ready(2) && d <= 17.6 && aligned(p, d)
+                && (frozen || IceBarriers.firstFriendlyHit(p, p.getEyePosition(), chest(), .5) != null)) {
+            cast(p, 2, a, now);
+        } else if (ready(1) && !IceBarriers.hasWall(p) && d >= 2.5 && d <= 11.6
+                && (d <= 6.8 || committedAttack(obs) || fleeing(p))
+                && isWallPlacementAllySafe(obs, focus.lastKnownPos)) {
+            cast(p, 1, a, now);
+        } else if (!bastion() && ready(3) && d <= 13.7
+                && (clustered(obs, 6) || frozen || effectiveLife(focus) < .48f)) {
+            cast(p, 3, a, now);
+        } else if (!lance() && ready(2) && d <= 13.7
+                && (IceBarriers.hasWall(p) || committedAttack(obs) || clustered(obs, 4) || !ready(0))) {
+            cast(p, 2, a, now);
+        } else if (ready(0) && d <= 14.8 && aligned(p, d)) {
+            cast(p, 0, a, now);
+        } else if (lance() && ready(2) && d <= 17.6 && aligned(p, d)
+                && (d > 14.8 || d <= 6.5 || !ready(0) && effectiveLife(focus) < .7)) {
+            cast(p, 2, a, now);
+        } else if (d <= 15 && aligned(p, d)) {
+            magic(p, a);
         }
+    }
 
-        boolean buildLance = "g2_hanze_mb".equals(progression.build().majorId());
-        double eRange = buildLance ? 17.5 : 13.2;
-        boolean placementReady = now >= placementBackoffUntilTick;
-
-        // Instant shatter burst on frozen / 3-stack / CC'd target!
-        if (enemyFrozenOrBrittle && dist <= eRange) {
-            if (canCastSlot(obs, seat, 2, now)
-                    && (buildLance ? isAimAligned(player, targetChest, alignDeg) : placementReady)) {
-                cast(player, 2, actions, now);
-                return;
-            }
-            if (placementReady && canCastSlot(obs, seat, 3, now) && dist <= 13.2) {
-                cast(player, 3, actions, now);
-                return;
-            }
+    private static boolean needsBastion(AiObservation obs, double d, long now) {
+        if (d <= WinterBastionSkill.ENEMY_RADIUS
+                || (isThreatIncomingAtSelf(obs, now) && obs.self().hpRatio() < .65f)) return true;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.hpRatio() < .5f && ally.pos().distanceToSqr(obs.self().pos()) <= 36
+                    && (ally.crowdControlled() || d < 10)) return true;
         }
+        return false;
+    }
 
-        // Self-shatter own ice wall with E-B (裂冰长棱) shotgun when enemy is near wall!
-        if (buildLance && IceBarriers.hasWall(player) && canCastSlot(obs, seat, 2, now)) {
-            for (var b : IceBarriers.activeBarriers(player)) {
-                if (b.center.distanceToSqr(focusPos) <= 36.0) {
-                    cast(player, 2, actions, now);
-                    return;
+    private void luoxia(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+        if (LuoxiaBow.hasInstantSweetSpot(p) && d <= basicRange(p)) {
+            drawBow(p, chest(), false, a, now);
+            return;
+        }
+        if (ready(1) && d <= 7.2 && safeStepBack(p, obs)) {
+            if (LuoxiaBow.drawing(p)) {
+                if (LuoxiaBow.inSweetSpot(p) && d >= 4.5 && aligned(p, d)) {
+                    releaseBow(p, a, now);
+                } else {
+                    cancelBow(p, a);
                 }
+                return;
             }
-        }
-
-        // W (玄霜冰墙, 12b): peel diving melees OR cut off fleeing escape-down targets (ally-safe)!
-        if (placementReady && canCastSlot(obs, seat, 1, now) && !IceBarriers.hasWall(player) && dist >= 3.0 && dist <= 11.4
-                && (dist <= 7.0 || escapeDown || focus.crowdControlled)
-                && isWallPlacementAllySafe(obs, focusPos)) {
-            cast(player, 1, actions, now);
+            cast(p, 1, a, now);
             return;
         }
-
-        // E (裂冰长棱 18b / 绝对零度 14b): cast actively at >= 2 stacks or escape-down/close!
-        if (canCastSlot(obs, seat, 2, now) && dist <= eRange && (frostStacks >= 2 || escapeDown || dist <= 12.5)) {
-            if (buildLance ? isAimAligned(player, targetChest, alignDeg) : placementReady) {
-                cast(player, 2, actions, now);
+        if (!LuoxiaBow.drawing(p) && aligned(p, d)) {
+            boolean marked = PlayerDataProvider.get(p).getBuff("g1_luoxia_dusk_mark") > 0;
+            if (ready(0) && d <= 19.8 && !marked) {
+                cast(p, 0, a, now);
+                return;
+            }
+            // Let a recently launched mark reach its victim before starting the follow-up.
+            if (!marked && lastMarkTarget != null && lastMarkTarget.equals(focus.id)
+                    && now < markArrival && difficulty != AiDifficulty.EASY) return;
+            if (ready(3) && d <= (steadyBow() ? 30 : 21.8)
+                    && (focus.crowdControlled || effectiveLife(focus) < .56 || clustered(obs, 4))) {
+                cast(p, 3, a, now);
+                return;
+            }
+            if (ready(2) && d <= (steadyBow() ? 25.6 : 18.8)
+                    && (!steadyBow() || marked || effectiveLife(focus) < .75 || !ready(0))) {
+                cast(p, 2, a, now);
                 return;
             }
         }
+        if (d <= basicRange(p)) drawBow(p, chest(), false, a, now);
+        else cancelBow(p, a);
+    }
 
-        // R: 千里冰封 (14b) / 凛冬壁垒 (ally shield when dived)!
-        boolean buildBastion = "g2_hanze_ub".equals(progression.build().ultimateId());
-        if (canCastSlot(obs, seat, 3, now)) {
-            if (buildBastion && (obs.self().hpRatio() < 0.78f || dist <= 6.5 || isThreatIncomingAtSelf(obs))) {
-                cast(player, 3, actions, now);
-                return;
-            }
-            if (!buildBastion && placementReady && dist <= 13.2
-                    && (obs.visibleEnemies().size() >= 2 || frostStacks >= 2 || escapeDown)) {
-                cast(player, 3, actions, now);
-                return;
-            }
+    private boolean safeStepBack(AiHeroPlayer p, AiObservation obs) {
+        if (!isAimAligned(p, chest(), 24)) return false;
+        Vec3 move = p.getLastClientMoveIntent().multiply(1, 0, 1);
+        if (move.lengthSqr() < .01) move = p.getLookAngle().multiply(-1, 0, -1);
+        Vec3 next = p.position().add(move.normalize().scale(4.5));
+        return next.distanceToSqr(focus.lastKnownPos) > p.position().distanceToSqr(focus.lastKnownPos)
+                && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, next)
+                && !AiTerritorySafety.isInEnemyDefenseDanger(obs, next);
+    }
+
+    private void qingluo(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+        if (ready(1) && d <= 14.8 && aligned(p, d)
+                && (d < 10.5 || committedAttack(obs) || fleeing(p) || effectiveLife(focus) < .7f)) {
+            cast(p, 1, a, now);
+        } else if (d <= 15 && aligned(p, d)) {
+            magic(p, a);
         }
+    }
 
-        // Q (冰锥术, 15b 3-shot volley)
-        if (canCastSlot(obs, seat, 0, now) && dist <= 14.8 && isAimAligned(player, targetChest, alignDeg)) {
-            cast(player, 0, actions, now);
+    private void tianxing(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+        if (blinkAim != null) {
+            tryBlink(p, obs, a, now, false);
             return;
         }
-
-        if (dist <= 14.8 && isAimAligned(player, targetChest, alignDeg + 5.0)) {
-            tryMagicBasic(player, actions);
+        boolean blade = thunderSlash();
+        boolean wedge = ready(3) || ready(2) && !blade
+                ? !ThunderCircuit.wedgesInRange(p, focus.lastKnownPos, 4.5, false).isEmpty()
+                : false;
+        if (blade && ready(2) && d <= 19.7 && aligned(p, d)) {
+            cast(p, 2, a, now);
+        } else if (ready(1) && d <= 17.8 && aligned(p, d)) {
+            cast(p, 1, a, now);
+        } else if (!blade && ready(2)
+                && (d <= 4.8 || wedge && d <= 9 || isThreatIncomingAtSelf(obs, now))) {
+            cast(p, 2, a, now);
+        } else if (ready(3) && !blade && d <= 13.8
+                && (committedAttack(obs) || wedge || clustered(obs, 5) || effectiveLife(focus) < .63f)) {
+            cast(p, 3, a, now);
+        } else if (ready(3) && blade && isAimAligned(p, chest(), 36)
+                && (d <= 7.6 && (wedge || committedAttack(obs) || effectiveLife(focus) < .75f)
+                    || d <= 15 && wedge && effectiveLife(focus) < .27f)) {
+            cast(p, 3, a, now);
+        } else {
+            meleeIfClose(p, d, a, now);
         }
+    }
+
+    private void tryBlink(AiHeroPlayer p, AiObservation obs, AiActionGateway a, long now, boolean escaping) {
+        if (!isAimAligned(p, blinkAim, 12)) return;
+        Vec3 actual = ThunderBlinkSkill.landing(p);
+        if (actual == null || actual.distanceToSqr(blinkAim) > 6.25) {
+            blinkRetryAfter = now + 9;
+            return;
+        }
+        if (escaping ? actual.distanceToSqr(focus.lastKnownPos) > p.position().distanceToSqr(focus.lastKnownPos)
+                && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, actual)
+                : AiSkillPlacement.safeEngage(obs, actual, dive)) {
+            cast(p, 0, a, now);
+        } else {
+            blinkRetryAfter = now + 9;
+        }
+    }
+
+    private boolean committedAttack(AiObservation obs) {
+        var seen = obs.cueFor(focus.id);
+        return focus.crowdControlled || difficulty != AiDifficulty.EASY && seen != null
+                && (seen.drawingBow() || seen.casting()) && seen.facingSelf();
+    }
+
+    private boolean fleeing(AiHeroPlayer p) {
+        return difficulty != AiDifficulty.EASY && focus.lastKnownVel.multiply(1, 0, 1)
+                .dot(focus.lastKnownPos.subtract(p.position()).normalize()) > .08;
+    }
+
+    private boolean clustered(AiObservation obs, double radius) {
+        for (var other : obs.visibleEnemies()) {
+            if (other.lineOfSight() && !other.id().equals(focus.id)
+                    && other.pos().distanceToSqr(focus.lastKnownPos) < radius * radius) return true;
+        }
+        return false;
+    }
+
+    private boolean canCommit(AiObservation obs, TrackedEnemy enemy) {
+        if (holdEntry) return false;
+        int allies = 0;
+        int threats = 0;
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.hpRatio() < .24f) continue;
+            double reach = switch (ally.role()) {
+                case RANGED_DPS -> 22;
+                case MAGE -> 18;
+                case SUPPORT -> 15;
+                default -> 14;
+            };
+            if (ally.pos().distanceToSqr(enemy.lastKnownPos) <= reach * reach) allies++;
+        }
+        for (var e : obs.visibleEnemies()) {
+            if (e.pos().distanceToSqr(enemy.lastKnownPos) < 144) threats++;
+        }
+        if (allies == 0 && threats >= 3) return false;
+        if (difficulty == AiDifficulty.EASY) return true;
+        float health = obs.self().hpRatio();
+        if (health < .30f && effectiveLife(enemy) > .28f) return false;
+        return allies + 1 >= threats || effectiveLife(enemy) < .34 || health > .75f && enemy.crowdControlled;
+    }
+
+    private boolean safeDash(AiHeroPlayer p, AiObservation obs, double range) {
+        if (!canCommit(obs, focus) || !isAimAligned(p, chest(), 17)) return false;
+        Vec3 forward = p.getLookAngle().multiply(1, 0, 1).normalize();
+        Vec3 landing = p.position().add(forward.scale(range));
+        return AiSkillPlacement.safeEngage(obs, landing, dive)
+                && isDashPathOpen(p, obs, landing);
+    }
+
+    // An escape is still useful outnumbered or at low HP. Try the retreat route if the
+    // direct path home is blocked, without applying the offensive commitment checks.
+    private Vec3 escapeDirection(AiHeroPlayer p, AiObservation obs, Vec3 route) {
+        Vec3 home = obs.arena().ownFountain();
+        Vec3 back = home.subtract(p.position()).multiply(1, 0, 1);
+        if (escapePathOpen(p, obs, back)) return home.add(0, .5, 0);
+        if (route == null || route.equals(home)) return null;
+        Vec3 via = route.subtract(p.position()).multiply(1, 0, 1);
+        if (via.lengthSqr() < 1 || back.normalize().dot(via.normalize()) < .5) return null;
+        return escapePathOpen(p, obs, via) ? route.add(0, .5, 0) : null;
+    }
+
+    private boolean escapePathOpen(AiHeroPlayer p, AiObservation obs, Vec3 direction) {
+        double distance = hero == CharacterType.CHIXIAO ? SoulPursuitSkill.DASH_RANGE : FlameStepSkill.DISTANCE;
+        Vec3 flat = direction.multiply(1, 0, 1).normalize();
+        return flat.lengthSqr() > .01 && isDashPathOpen(p, obs, p.position().add(flat.scale(distance)));
+    }
+
+    /** Preflight may read static terrain and released barrier clues only. Actual dash collision
+     * is still checked by the skill against current walls, barricades and bodies on every step. */
+    public static boolean isDashPathOpen(AiHeroPlayer player, AiObservation obs, Vec3 landing) {
+        Vec3 firstStep = landing.subtract(player.position()).scale(1.0 / 6.0);
+        var area = player.getBoundingBox().expandTowards(firstStep);
+        var level = player.level();
+        return level.getWorldBorder().isWithinBounds(area)
+                && level.noBlockCollision(null, area, true)
+                && !AiArenaNavGrid.segmentHitsHostileBarrier(player.position(), landing, obs,
+                        player.getBbWidth() * .5 + .05);
     }
 
     /** True iff placing a wall between self/target does not cut off a low-HP retreating ally behind enemy lines. */
@@ -739,481 +896,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return true;
     }
 
-    // ==================== 4. 落霞 (LUOXIA) ====================
-    private void tickLuoxia(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs,
-            AiReactionBuffer.TrackedEnemy focus, AiObservation.EnemyIntelView intel, Vec3 focusPos,
-            double dist, AiActionGateway actions, long now) {
-        // LuoxiaSkill.canRelease strictly rejects any skill/bow input while FeatherBurst/ThousandFeathers volley runs!
-        if (LuoxiaBow.sequence(player) || obs.self().stunned()) {
-            return;
-        }
-        Vec3 targetChest = focusPos.add(0, 1.0, 0);
-        double alignDeg = alignmentCap(seat.difficulty());
-        float targetHpRatio = intel != null ? intel.hpRatio() : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp);
-
-        // Instant sweet-spot shot right after W (斜照撤步), with human-like snap-aim cadence!
-        AiDifficulty diff = seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
-        if (LuoxiaBow.hasInstantSweetSpot(player) && dist <= 22.0 && isAimAligned(player, targetChest, alignDeg + 6.0)) {
-            int snapDelay = switch (diff) {
-                case HARD -> 3;
-                case NORMAL -> 5;
-                case EASY -> 7;
-            };
-            if (!LuoxiaBow.drawing(player)) {
-                if (now >= luoxiaNextDrawTick && actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) {
-                    luoxiaDrawStartedTick = now;
-                    luoxiaSweetEnteredTick = now;
-                }
-            } else if (now - luoxiaDrawStartedTick >= snapDelay) {
-                actions.luoxiaBowInput(player, LuoxiaBow.RELEASE, 0);
-                finishLuoxiaShot(diff, now);
-            }
-            return;
-        }
-
-        // Kite-away W (斜照撤步): dash away immediately when melee closes <= 7.2b (skip while rooted)!
-        if (!obs.self().rooted() && canCastSlot(obs, seat, 1, now) && dist <= 7.2) {
-            if (LuoxiaBow.drawing(player)) {
-                actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
-                resetLuoxiaDraw();
-            }
-            cast(player, 1, actions, now);
-            return;
-        }
-
-        // Q (雁过霞痕): mark target before dumping E/R!
-        if (canCastSlot(obs, seat, 0, now) && dist <= 19.0 && !LuoxiaBow.drawing(player)
-                && isAimAligned(player, targetChest, alignDeg)) {
-            cast(player, 0, actions, now);
-            return;
-        }
-
-        // E (飞羽连弦 / 一点残阳)
-        boolean buildLastSun = "luoxia_last_sun".equals(progression.build().majorId());
-        if (canCastSlot(obs, seat, 2, now) && dist <= (buildLastSun ? 24.0 : 18.0) && !LuoxiaBow.drawing(player)
-                && isAimAligned(player, targetChest, alignDeg)) {
-            if (!buildLastSun || targetHpRatio < 0.78f || !obs.self().skillReady(0)) {
-                cast(player, 2, actions, now);
-                return;
-            }
-        }
-
-        // R (千羽照野 / 霞沉一线): punish < 68% HP, CC'd, or grouped targets!
-        if (canCastSlot(obs, seat, 3, now) && dist <= 22.0 && !LuoxiaBow.drawing(player)
-                && isAimAligned(player, targetChest, alignDeg)
-                && (targetHpRatio < 0.68f || focus.crowdControlled || obs.visibleEnemies().size() >= 2)) {
-            cast(player, 3, actions, now);
-            return;
-        }
-
-        // Human-paced bow cycling with realistic re-nock cooldown & sweet-spot reaction timing!
-        if (dist <= 22.0) {
-            stepLuoxiaBowCycle(player, diff, targetChest, alignDeg + 6.0, actions, now);
-        } else if (LuoxiaBow.drawing(player)) {
-            actions.luoxiaBowInput(player, LuoxiaBow.CANCEL, 0);
-            resetLuoxiaDraw();
-        }
-    }
-
-    // ==================== 5. 丹心·青萝 (QINGLUO) ====================
-    private void tickQingluo(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs,
-            AiReactionBuffer.TrackedEnemy focus, AiObservation.EnemyIntelView intel, Vec3 focusPos,
-            double dist, AiActionGateway actions, long now) {
-        Vec3 targetChest = focusPos.add(0, 1.0, 0);
-        double alignDeg = alignmentCap(seat.difficulty());
-        AiObservation.AllyHeroView lowestAlly = findMostEndangeredAlly(obs, player.position(), 16.0, 0.88f);
-
-        // Detonate SpringGrove recast cleanly!
-        if (SpiritBuds.canDetonateGrove(player) && (lowestAlly != null || dist <= 14.0)) {
-            if (cast(player, 3, actions, now)) return;
-        }
-
-        // Clutch lifesaving Ult (<52% ally HP or <42% self HP when isolated — NEVER when team is full HP!).
-        boolean emergencyAlly = lowestAlly != null && lowestAlly.hpRatio() < 0.52f;
-        boolean emergencySelf = obs.self().hpRatio() < 0.42f && lowestAlly == null;
-        if (canCastSlot(obs, seat, 3, now) && (emergencyAlly || emergencySelf)) {
-            cast(player, 3, actions, now);
-            return;
-        }
-
-        // W (缚生藤, 15b root): peel diver OR root focus/escape-down/bow-drawing enemy to start team CC-chain!
-        boolean highValueRoot = dist <= 10.5 || emergencyAlly
-                || (intel != null && (!intel.escapeSkillReady() || intel.drawingBow() || intel.casting()))
-                || focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp) < 0.78f;
-        if (canCastSlot(obs, seat, 1, now) && dist <= 14.8 && highValueRoot
-                && isAimAligned(player, targetChest, alignDeg)) {
-            cast(player, 1, actions, now);
-            return;
-        }
-
-        // E (护心丹阵 / 千丝渡厄): proactive shield/buds/tether in fights!
-        if (canCastSlot(obs, seat, 2, now) && (lowestAlly != null || obs.self().hpRatio() < 0.80f)) {
-            cast(player, 2, actions, now);
-            return;
-        }
-
-        // Q (青藤玉露): sustain injured allies & mature buds!
-        if (canCastSlot(obs, seat, 0, now) && (lowestAlly != null || obs.self().hpRatio() < 0.82f)) {
-            cast(player, 0, actions, now);
-            return;
-        }
-
-        if (dist <= 14.8 && isAimAligned(player, targetChest, alignDeg + 5.0)) {
-            tryMagicBasic(player, actions);
-        }
-    }
-
-    // ==================== 6. 雷部·天刑 (TIANXING) ====================
-    private void tickTianxing(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs,
-            AiReactionBuffer.TrackedEnemy focus, AiObservation.EnemyIntelView intel, Vec3 focusPos,
-            double dist, boolean allowDive, AiActionGateway actions, long now) {
-        Vec3 targetChest = focusPos.add(0, 1.0, 0);
-        Vec3 targetFeet = focusPos.add(0, -0.05, 0);
-        double alignDeg = alignmentCap(seat.difficulty());
-        boolean blindSuicideDive = isBlindSuicideDive(obs, player.position(), focus);
-        int wedgesNear = ThunderCircuit.wedgesInRange(player, focusPos, 10.0, false).size();
-        boolean buildSlash = "g1_tianxing_mb".equals(progression.build().majorId());
-        boolean buildNineThunder = "g1_tianxing_ua".equals(progression.build().ultimateId());
-        boolean escapeDown = intel != null && !intel.escapeSkillReady();
-        float targetHpRatio = intel != null ? intel.hpRatio() : focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp);
-
-        // E-B (斩雷, 20b ultra-fast blade that roots & plants wedge behind hero!): fire first to set up W chain!
-        if (buildSlash && canCastSlot(obs, seat, 2, now) && dist <= 19.5
-                && isAimAligned(player, targetChest, alignDeg)) {
-            cast(player, 2, actions, now);
-            return;
-        }
-
-        // W (雷电劫, 18b fast lightning arc): poke/slow & detonate Thunder Wedges for Paralysis stun + Q refund!
-        if (canCastSlot(obs, seat, 1, now) && dist <= 17.8 && isAimAligned(player, targetChest, alignDeg)) {
-            cast(player, 1, actions, now);
-            return;
-        }
-
-        // Q (闪雷, 6.5b blink + wedge): blink ONLY if landing is territory/tower-safe!
-        if (!obs.self().rooted() && !blindSuicideDive && canCastSlot(obs, seat, 0, now) && dist >= 2.6 && dist <= 13.5
-                && isDashDestinationSafe(obs, player.position(), focusPos, Math.min(dist, 6.2), allowDive)) {
-            Vec3 aimPoint;
-            if (dist <= 6.2) {
-                aimPoint = targetFeet;
-            } else {
-                Vec3 dir = focusPos.subtract(player.position()).multiply(1, 0, 1);
-                aimPoint = dir.lengthSqr() > 1.0E-4
-                        ? player.position().add(dir.normalize().scale(6.0)).add(0, -0.05, 0)
-                        : targetFeet;
-            }
-            if (isAimAligned(player, aimPoint, 24.0)) {
-                cast(player, 0, actions, now);
-                return;
-            }
-        }
-
-        // E-A (天雷护体, 4.5b pulse + 9b wedge link shield): activate in melee, near wedge, or under threat!
-        if (!buildSlash && canCastSlot(obs, seat, 2, now)
-                && (dist <= 5.5 || (wedgesNear > 0 && dist <= 9.0) || isThreatIncomingAtSelf(obs))) {
-            cast(player, 2, actions, now);
-            return;
-        }
-
-        // R: NineThunder (R-A, 14b ground AoE) / ThunderJudgment (R-B, 8b cone + 16b wedge detonate)!
-        if (canCastSlot(obs, seat, 3, now)) {
-            if (buildNineThunder && dist <= 13.8
-                    && (focus.crowdControlled || wedgesNear > 0 || escapeDown || obs.visibleEnemies().size() >= 2
-                        || targetHpRatio < 0.78f)) {
-                cast(player, 3, actions, now);
-                return;
-            }
-            if (!buildNineThunder && (dist <= 7.8 || (wedgesNear > 0 && dist <= 15.5))
-                    && isAimAligned(player, targetChest, 45.0)
-                    && (focus.crowdControlled || wedgesNear > 0 || escapeDown || targetHpRatio < 0.78f)) {
-                cast(player, 3, actions, now);
-                return;
-            }
-        }
-
-        if (dist <= 2.95 && isAimAligned(player, targetChest, 36.0)) {
-            tryMeleeBasic(player, actions, dist);
-        }
-    }
-
-    private static boolean isThreatIncomingAtSelf(AiObservation obs) {
-        if (obs == null || obs.visibleHazards().isEmpty()) return false;
-        Vec3 selfPos = obs.self().pos();
+    private static boolean isThreatIncomingAtSelf(AiObservation obs, long now) {
         for (var h : obs.visibleHazards()) {
-            Vec3 dir = h.approxDirection().multiply(1, 0, 1);
-            if (dir.lengthSqr() < 1.0E-4) continue;
-            dir = dir.normalize();
-            Vec3 toSelf = selfPos.subtract(h.center()).multiply(1, 0, 1);
-            double along = toSelf.dot(dir);
-            if (along < 0.2 || along > 9.0) continue;
-            double miss = toSelf.subtract(dir.scale(along)).length();
-            if (miss <= h.radius() + 1.0) return true;
+            if (h.threatEta(obs.self().pos(), 1.8, .45, now) <= 6.0) return true;
         }
         return false;
-    }
-
-    private static boolean isBlindSuicideDive(AiObservation obs, Vec3 selfPos, AiReactionBuffer.TrackedEnemy focus) {
-        return obs.visibleEnemies().size() >= 3
-                && focus.lastKnownHp / Math.max(1f, focus.lastKnownMaxHp) > 0.70f
-                && !focus.crowdControlled
-                && obs.allies().stream().noneMatch(a -> a.alive() && a.pos().distanceToSqr(selfPos) <= 225.0);
-    }
-
-    /**
-     * Prevents gap-closing dashes/leaps/blinks from launching an AI into enemy fountain, behind alive
-     * enemy front towers, or into an unescorted enemy defense structure when diving is not authorized!
-     */
-    private static boolean isDashDestinationSafe(
-            AiObservation obs, Vec3 selfPos, Vec3 targetPos, double dashDist, boolean allowDive) {
-        if (obs == null || selfPos == null || targetPos == null) return false;
-        Vec3 delta = targetPos.subtract(selfPos).multiply(1, 0, 1);
-        double d = delta.length();
-        Vec3 land = d > 1.0E-4
-                ? selfPos.add(delta.scale(Math.min(dashDist, d) / d))
-                : targetPos;
-        Vec3 mid = selfPos.lerp(land, 0.5);
-        if (AiTerritorySafety.isInEnemyFountainZone(obs, land, 1.0)
-                || AiTerritorySafety.isInEnemyFountainZone(obs, mid, 0.5)) {
-            return false;
-        }
-        if (AiTerritorySafety.isBehindFrontEnemyTower(obs, land, AiTerritorySafety.BEHIND_FRONT_TOWER_STRICT_MARGIN)
-                || AiTerritorySafety.isBehindFrontEnemyTower(obs, mid, AiTerritorySafety.BEHIND_FRONT_TOWER_MARGIN)) {
-            return false;
-        }
-        if (!allowDive && (AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, land, 0.5)
-                || AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, mid, 0.5))) {
-            return false;
-        }
-        return true;
-    }
-
-    private static AiObservation.AllyHeroView findMostEndangeredAlly(
-            AiObservation obs, Vec3 selfPos, double maxRange, float maxHpRatio) {
-        AiObservation.AllyHeroView lowest = null;
-        float lowestRatio = maxHpRatio;
-        double r2 = maxRange * maxRange;
-        for (var ally : obs.allies()) {
-            if (!ally.alive() || ally.pos().distanceToSqr(selfPos) > r2) continue;
-            if (ally.hpRatio() < lowestRatio) {
-                lowestRatio = ally.hpRatio();
-                lowest = ally;
-            }
-        }
-        return lowest;
-    }
-
-    private boolean tryBlindCast(AiHeroPlayer player, MatchSeat seat, AiObservation obs, AiActionGateway actions, long now) {
-        if (!canCastSlot(obs, seat, 0, now)) return false;
-        return cast(player, 0, actions, now);
-    }
-
-    /**
-     * Hybrid laning target resolver: determines when an AI should prioritize a PVE target (last-hit
-     * dying minion, actively clear lane wave, hit tower/crystal, finish camp) EVEN while an enemy hero
-     * is visible. Prevents tunnel-visioning on distant/kiting/wall-blocked heroes while waves die uncollected!
-     */
-    private Vec3 findPriorityHybridPveAim(
-            AiHeroPlayer player, AiObservation obs, Vec3 focusPos, float focusHpRatio, double focusDist, boolean focusHasLos) {
-        if (obs == null || focusPos == null) return null;
-        // Never interrupt an imminent kill-confirm (<28% HP with LOS) or close-range melee brawl (<4.5b)!
-        if (focusHasLos && focusHpRatio <= 0.28f && focusDist <= 18.0) return null;
-        if (focusHasLos && focusDist <= 4.5) return null;
-
-        boolean ranged = obs.self().role().isRanged();
-        double attackRange = ranged ? 14.8 : 3.2;
-        double effectiveHeroRange = switch (hero) {
-            case LUOXIA -> 21.0;
-            case HANZE, QINGLUO -> 15.5;
-            case TIANXING -> obs.self().skillReady(1) || obs.self().skillReady(2) ? 16.0 : 10.5;
-            case CHIXIAO, FENJUE -> obs.self().skillReady(1) ? 11.5 : 8.5;
-            default -> 9.0;
-        };
-
-        // Priority A: Secure dying / low-HP enemy minion (<=45% HP or <=140 HP) right inside our attack range!
-        AiObservation.ObjectiveView lastHit = null;
-        float lowestHp = Float.POSITIVE_INFINITY;
-        AiObservation.ObjectiveView anyWaveMinion = null;
-        float lowestAnyHp = Float.POSITIVE_INFINITY;
-        for (var obj : obs.objectives()) {
-            if (obj.faction() == obs.self().faction() || !obj.isMinion()) continue;
-            if (obj.pos().distanceTo(player.position()) > attackRange) continue;
-            if (ranged && !hasClearLos(player, obj.pos())) continue;
-            if (AiMacroPlanner.shouldYieldMinionLastHit(obs, obj)) continue;
-            if ((obj.hpRatio() <= 0.45f || obj.health() <= 140f) && obj.health() < lowestHp) {
-                lowestHp = obj.health();
-                lastHit = obj;
-            }
-            if (obj.health() < lowestAnyHp) {
-                lowestAnyHp = obj.health();
-                anyWaveMinion = obj;
-            }
-        }
-        if (lastHit != null) return lastHit.pos().add(0, 0.8, 0);
-
-        // Priority B: Active lane-wave clearing when focus hero is healthy (>38% HP) and outside active trade range!
-        // Last-hits (Priority A) always happen; healthy minion clearing pauses when enemy steps into close trade range.
-        double closeBrawlCut = ranged ? 14.5 : 5.5;
-        if (anyWaveMinion != null && (!focusHasLos || (focusHpRatio > 0.38f && focusDist > closeBrawlCut))) {
-            return anyWaveMinion.pos().add(0, 0.8, 0);
-        }
-
-        // Priority C: Focus hero is out of reach or blocked by a wall -> farm wave/tower/camp with clear LOS!
-        if (!focusHasLos || focusDist > effectiveHeroRange) {
-            return findBestPveAimPoint(player, obs);
-        }
-
-        // Priority D: When explicitly pushing crystal/tower with allied wave and enemy hero is > 10b away, melt structure!
-        if (macro != null && (macro.lastPlan().directive() == AiMacroPlanner.Directive.PUSH_CRYSTAL
-                || macro.lastPlan().directive() == AiMacroPlanner.Directive.PUSH_TOWER)
-                && focusDist > 10.0) {
-            for (var obj : obs.objectives()) {
-                if (obj.faction() != obs.self().faction() && (obj.isCrystal() || obj.isTower())
-                        && obj.pos().distanceTo(player.position()) <= attackRange + 2.0
-                        && (!ranged || hasClearLos(player, obj.pos()))) {
-                    return obj.pos().add(0, 1.2, 0);
-                }
-            }
-        }
-        return null;
-    }
-
-    /** Selects best PVE target with clear LOS: attackable crystal/tower -> LOWEST-HP minion -> live camp/crab. */
-    private Vec3 findBestPveAimPoint(AiHeroPlayer player, AiObservation obs) {
-        boolean ranged = obs.self().role().isRanged();
-        double range = ranged ? 15.0 : 3.6;
-        for (var obj : obs.objectives()) {
-            if (obj.faction() == obs.self().faction()) continue;
-            if ((obj.isCrystal() || obj.isTower()) && obj.pos().distanceTo(player.position()) <= range + 2.0
-                    && (!ranged || hasClearLos(player, obj.pos()))) {
-                return obj.pos().add(0, 1.2, 0);
-            }
-        }
-        // True last-hitting: pick the LOWEST-HP enemy minion in attack range!
-        AiObservation.ObjectiveView lowestMinion = null;
-        float lowestHp = Float.POSITIVE_INFINITY;
-        for (var obj : obs.objectives()) {
-            if (obj.faction() == obs.self().faction() || !obj.isMinion()) continue;
-            if (obj.pos().distanceTo(player.position()) <= range) {
-                if (ranged && !hasClearLos(player, obj.pos())) continue;
-                if (AiMacroPlanner.shouldYieldMinionLastHit(obs, obj)) continue;
-                if (obj.health() < lowestHp) {
-                    lowestHp = obj.health();
-                    lowestMinion = obj;
-                }
-            }
-        }
-        if (lowestMinion != null) return lowestMinion.pos().add(0, 0.8, 0);
-
-        AiObservation.CampView nearestCamp = null;
-        double bestCampD2 = (range + 2.0) * (range + 2.0);
-        for (var camp : obs.camps()) {
-            if (!camp.alive()) continue;
-            double d2 = camp.pos().distanceToSqr(player.position());
-            if (d2 <= bestCampD2 && (!ranged || hasClearLos(player, camp.pos()))) {
-                bestCampD2 = d2;
-                nearestCamp = camp;
-            }
-        }
-        return nearestCamp == null ? null : nearestCamp.pos().add(0, 0.9, 0);
-    }
-
-    private void tickObjectiveOrMinionAttack(
-            AiHeroPlayer player, MatchSeat seat, AiObservation obs, AiActionGateway actions, long now) {
-        boolean ranged = obs.self().role().isRanged();
-        double attackRange = ranged ? 14.5 : 2.95;
-        boolean spareMana = obs.self().maxMana() <= 1f || obs.self().manaRatio() >= 0.35f;
-
-        AiDifficulty diff = seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty();
-
-        // 1. Melt attackable enemy crystal / tower relentlessly!
-        for (var obj : obs.objectives()) {
-            if (obj.faction() == obs.self().faction()) continue;
-            if ((obj.isCrystal() || obj.isTower())
-                    && obj.pos().distanceTo(player.position()) <= (ranged ? 16.0 : 3.6)
-                    && (!ranged || hasClearLos(player, obj.pos()))) {
-                attackBasicOrBow(player, diff, obj.pos().add(0, 1.0, 0), actions, now);
-                return;
-            }
-        }
-
-        // 2. Last-hit lowest-HP enemy minion (and weave Q wave-clear when >=2 minions clustered)!
-        AiObservation.ObjectiveView lowestMinion = null;
-        float lowestHp = Float.POSITIVE_INFINITY;
-        int minionsInRange = 0;
-        for (var obj : obs.objectives()) {
-            if (obj.faction() == obs.self().faction() || !obj.isMinion()) continue;
-            double d = obj.pos().distanceTo(player.position());
-            if (d <= (ranged ? 15.0 : 5.8)) {
-                if (ranged && !hasClearLos(player, obj.pos())) continue;
-                minionsInRange++;
-                if (AiMacroPlanner.shouldYieldMinionLastHit(obs, obj)) continue;
-                if (obj.health() < lowestHp) {
-                    lowestHp = obj.health();
-                    lowestMinion = obj;
-                }
-            }
-        }
-        if (lowestMinion != null) {
-            double d = lowestMinion.pos().distanceTo(player.position());
-            boolean useWaveClear = spareMana && hero != CharacterType.QINGLUO && hero != CharacterType.TIANXING
-                    && (minionsInRange >= 2 || lowestMinion.hpRatio() > 0.40f);
-            if (useWaveClear && canCastSlot(obs, seat, 0, now)
-                    && d <= (ranged ? 13.0 : 5.5)
-                    && isAimAligned(player, lowestMinion.pos().add(0, 0.8, 0), 26.0)) {
-                cast(player, 0, actions, now);
-                return;
-            }
-            if (d <= attackRange && isAimAligned(player, lowestMinion.pos().add(0, 0.8, 0), 36.0)) {
-                attackBasicOrBow(player, diff, lowestMinion.pos().add(0, 0.8, 0), actions, now);
-            }
-            return;
-        }
-
-        // 3. Melt neutral camps & Rift Crab rapidly (weave Q + W + E on Crab/heavy monsters!).
-        AiObservation.CampView nearestCamp = null;
-        double bestDist = ranged ? 15.5 : 5.5;
-        for (var camp : obs.camps()) {
-            if (!camp.alive()) continue;
-            double d = camp.pos().distanceTo(player.position());
-            if (d <= bestDist && (!ranged || hasClearLos(player, camp.pos()))) {
-                bestDist = d;
-                nearestCamp = camp;
-            }
-        }
-        if (nearestCamp != null) {
-            boolean burstCamp = nearestCamp.riftCrab() || nearestCamp.maxHealth() >= 900f;
-            Vec3 campAim = nearestCamp.pos().add(0, 0.9, 0);
-            if (spareMana && hero != CharacterType.QINGLUO) {
-                if (canCastSlot(obs, seat, 0, now)
-                        && bestDist <= (ranged ? 13.0 : 5.5)
-                        && isAimAligned(player, campAim, 28.0)) {
-                    cast(player, 0, actions, now);
-                    return;
-                }
-                if (burstCamp && hero != CharacterType.HANZE && hero != CharacterType.LUOXIA
-                        && canCastSlot(obs, seat, 1, now)
-                        && bestDist <= (ranged ? 13.0 : 6.5)
-                        && isAimAligned(player, campAim, 28.0)) {
-                    cast(player, 1, actions, now);
-                    return;
-                }
-                if (nearestCamp.riftCrab() && canCastSlot(obs, seat, 2, now)
-                        && !(hero == CharacterType.HANZE && "g2_hanze_ma".equals(progression.build().majorId()))
-                        && bestDist <= (ranged ? 13.0 : 5.8)
-                        && isAimAligned(player, campAim, 30.0)) {
-                    cast(player, 2, actions, now);
-                    return;
-                }
-            }
-            // Rift Crab is 5.87b wide (~2.9b shell radius), so melee hits cleanly from ~4.8b center distance!
-            double campMeleeReach = nearestCamp.riftCrab() ? 4.8 : (burstCamp ? 3.6 : 3.1);
-            if (bestDist <= (ranged ? 14.5 : campMeleeReach) && isAimAligned(player, campAim, 38.0)) {
-                attackBasicOrBow(player, diff, campAim, actions, now);
-            }
-        }
     }
 
     private static boolean hasClearLos(AiHeroPlayer player, Vec3 targetFeetPos) {
@@ -1240,78 +927,105 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return false;
     }
 
-    private void attackBasicOrBow(
-            AiHeroPlayer player, AiDifficulty diff, Vec3 aimTarget, AiActionGateway actions, long now) {
-        if (hero == CharacterType.LUOXIA) {
-            if (!LuoxiaBow.sequence(player)) {
-                stepLuoxiaBowCycle(player, diff, aimTarget, 36.0, actions, now);
+
+    private double basicRange(AiHeroPlayer player) {
+        return switch (hero) {
+            case LUOXIA -> steadyBow() ? 25.5 : LuoxiaBow.NORMAL_RANGE - .25;
+            case HANZE, QINGLUO -> MagicBullet.MAX_RANGE - .25;
+            default -> Math.max(0, player.entityInteractionRange() - .05);
+        };
+    }
+
+    private double clearRange(AiHeroPlayer p, AiObservation obs) {
+        if (!ready(clearSlot()) || (hero != CharacterType.FENJUE && obs.self().manaRatio() < .35)) return 0;
+        return switch (hero) {
+            case CHIXIAO -> 5.8;
+            case FENJUE -> canHeat(p, FlameSlashSkill.HEAT_GAIN) ? slashRange(FurnaceHeat.isRedBlade(p)) : 0;
+            case TIANXING -> 12;
+            case HANZE -> 14.5;
+            case LUOXIA -> LuoxiaBow.drawing(p) ? 0 : 17.5;
+            default -> 0;
+        };
+    }
+
+    private int clearSlot() {
+        // Q is mobility on Tianxing and healing on Qingluo.
+        return hero == CharacterType.TIANXING ? 1 : 0;
+    }
+
+    private void attackFarmTarget(AiHeroPlayer p, AiObservation obs, AiActionGateway a, long now) {
+        if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(p)) {
+            drawBow(p, farm.aim(), true, a, now);
+            return;
+        }
+        if (!isAimAligned(p, farm.aim(), farm.distance() > 6 ? 8 : 19)) return;
+        if (farm.waveClear() && farm.distance() <= clearRange(p, obs)) {
+            cast(p, clearSlot(), a, now);
+            return;
+        }
+        if (farm.kind() == AiFarmTarget.Kind.CRAB && ready(2)
+                && (hero == CharacterType.FENJUE || obs.self().manaRatio() > .4)) {
+            boolean damaging = switch (hero) {
+                case CHIXIAO -> !parry() && farm.distance() < 14;
+                case FENJUE -> armor() && farm.distance() < 6 && FurnaceHeat.isRedBlade(p);
+                case TIANXING -> thunderSlash() || farm.distance() < 4.5;
+                case HANZE -> lance();
+                case LUOXIA -> true;
+                default -> false;
+            };
+            if (damaging) {
+                cast(p, 2, a, now);
+                return;
             }
-        } else if (hero == CharacterType.CHIXIAO || hero == CharacterType.FENJUE || hero == CharacterType.TIANXING) {
-            double dist = aimTarget == null ? 0.0 : player.position().distanceTo(aimTarget);
-            tryMeleeBasic(player, actions, dist);
-        } else {
-            tryMagicBasic(player, actions);
+        }
+        switch (hero) {
+            case LUOXIA -> drawBow(p, farm.aim(), true, a, now);
+            case HANZE, QINGLUO -> magic(p, a);
+            default -> melee(p, farm.distance(), a, now);
         }
     }
 
-    /**
-     * Human-paced Luoxia bow cadence replacing zero-latency robotic 100%-sweet-spot polling:
-     * - Enforces realistic re-nock interval between shots (HARD 4t, NORMAL 6t, EASY 9t).
-     * - Reacts to sweet-spot entry after human visual/audio reaction delay (2-7t) and naturally
-     *   overdraws past the 6-tick sweet-spot window on a difficulty-scaled fraction of shots
-     *   (HARD ~65% sweet-spot rate, NORMAL ~45%, EASY ~22%) so Luoxia AI hits hard like a strong
-     *   human marksman instead of a 5-arrow/sec 100%-sweet-spot machine gun!
-     */
-    private void stepLuoxiaBowCycle(
-            AiHeroPlayer player, AiDifficulty diff, Vec3 aimTarget, double maxAlignDeg,
-            AiActionGateway actions, long now) {
-        AiDifficulty effective = diff == null ? AiDifficulty.NORMAL : diff;
-        if (!LuoxiaBow.drawing(player)) {
-            if (now < luoxiaNextDrawTick) return;
-            if (actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted()) {
+    private void drawBow(AiHeroPlayer p, Vec3 aim, boolean farming, AiActionGateway a, long now) {
+        if (!LuoxiaBow.drawing(p)) {
+            if (now < luoxiaNextDrawTick || !BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))) return;
+            boolean instant = LuoxiaBow.hasInstantSweetSpot(p);
+            if (a.luoxiaBowInput(p, LuoxiaBow.PRESS, 0).accepted()) {
                 luoxiaDrawStartedTick = now;
-                luoxiaSweetEnteredTick = -1L;
-                luoxiaShotSeq++;
-                int h = Math.floorMod((player.getUUID().hashCode() * 31) ^ (luoxiaShotSeq * 1103515245), 100);
-                int sweetHitPct = switch (effective) {
-                    case HARD -> 65;
-                    case NORMAL -> 45;
-                    case EASY -> 22;
+                luoxiaSweetEnteredTick = instant ? now : -1;
+                int sample = Math.floorMod((p.getUUID().hashCode() * 31) ^ (++luoxiaShotSeq * 1103515245), 100);
+                int chance = switch (difficulty) {
+                    case HARD -> 72;
+                    case NORMAL -> 48;
+                    case EASY -> 24;
                 };
-                luoxiaShotOverdrawsSweet = h >= sweetHitPct;
-                luoxiaSweetHoldTicks = switch (effective) {
-                    case HARD -> luoxiaShotOverdrawsSweet ? (7 + (h % 3)) : (2 + (h % 2));
-                    case NORMAL -> luoxiaShotOverdrawsSweet ? (8 + (h % 3)) : (3 + (h % 2));
-                    case EASY -> luoxiaShotOverdrawsSweet ? (9 + (h % 4)) : (4 + (h % 2));
-                };
+                // A settled shot is easier than one under pressure. The instant buff is spent on PRESS.
+                if (farming || instant) chance += 15;
+                if (!farming && aim.distanceToSqr(p.position()) < 36) chance -= 12;
+                int reaction = switch (difficulty) { case HARD -> 2; case NORMAL -> 3; case EASY -> 4; };
+                luoxiaSweetHoldTicks = reaction + sample % 2 + (sample < chance ? 0 : 5);
             }
             return;
         }
-
-        if (luoxiaSweetEnteredTick < 0L && LuoxiaBow.inSweetSpot(player)) {
-            luoxiaSweetEnteredTick = now;
-        }
-        long drawn = now - luoxiaDrawStartedTick;
-        boolean aligned = aimTarget == null || isAimAligned(player, aimTarget, maxAlignDeg);
-        boolean readyBySweetTiming = luoxiaSweetEnteredTick >= 0L
-                && (now - luoxiaSweetEnteredTick) >= luoxiaSweetHoldTicks
-                && aligned;
-        // Safety release cap if sweet spot already passed or held long enough to finish full draw.
-        long hardCap = effective == AiDifficulty.HARD ? 26L : 30L;
-        if (readyBySweetTiming || drawn >= hardCap) {
-            actions.luoxiaBowInput(player, LuoxiaBow.RELEASE, 0);
-            finishLuoxiaShot(effective, now);
+        if (luoxiaSweetEnteredTick < 0 && LuoxiaBow.inSweetSpot(p)) luoxiaSweetEnteredTick = now;
+        if (luoxiaSweetEnteredTick >= 0 && now - luoxiaSweetEnteredTick >= luoxiaSweetHoldTicks
+                && isAimAligned(p, aim, farming ? 10 : 18)) {
+            releaseBow(p, a, now);
+        } else if (now - luoxiaDrawStartedTick >= 48) {
+            cancelBow(p, a); // avoid shooting into the ground when the target evades the turn
         }
     }
 
-    private void finishLuoxiaShot(AiDifficulty diff, long now) {
+    private void releaseBow(AiHeroPlayer p, AiActionGateway a, long now) {
+        a.luoxiaBowInput(p, LuoxiaBow.RELEASE, 0);
         resetLuoxiaDraw();
-        long renockTicks = switch (diff == null ? AiDifficulty.NORMAL : diff) {
-            case HARD -> 4L;
-            case NORMAL -> 6L;
-            case EASY -> 9L;
-        };
-        luoxiaNextDrawTick = now + renockTicks;
+        luoxiaNextDrawTick = now + switch (difficulty) { case HARD -> 4; case NORMAL -> 6; case EASY -> 9; };
+    }
+
+    private void cancelBow(AiHeroPlayer p, AiActionGateway a) {
+        if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(p)) {
+            a.luoxiaBowInput(p, LuoxiaBow.CANCEL, 0);
+            resetLuoxiaDraw();
+        }
     }
 
     private void resetLuoxiaDraw() {
@@ -1319,91 +1033,108 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         luoxiaSweetEnteredTick = -1L;
     }
 
-    private static void tryMeleeBasic(AiHeroPlayer player, AiActionGateway actions, double targetDist) {
-        if (com.myriad.character.ability.AbilityRuntime.channeling(player)
-                || com.myriad.character.ability.AbilityRuntime.controlled(player)
-                || player.getAttackStrengthScale(0.0f) < 0.99f) {
-            return;
-        }
-        // Jump-Crit falling-window sync: when airborne and still ascending near a comfortably-in-reach
-        // target, wait 1-3 ticks until apex crosses into fallDistance > 0 (+10% melee damage bonus!).
-        if (!player.onGround()
-                && player.fallDistance <= 0.0f
-                && player.getDeltaMovement().y > 0.04
-                && targetDist <= 3.15) {
-            return;
-        }
-        actions.meleeAttackBuffered(player);
+    private void meleeIfClose(AiHeroPlayer p, double d, AiActionGateway a, long now) {
+        double reach = p.entityInteractionRange();
+        double distance = p.getEyePosition().distanceTo(chest());
+        if (distance <= reach && d < reach + 1.5 && isAimAligned(p, chest(), 19)) melee(p, distance, a, now);
     }
 
-    private static void tryMagicBasic(AiHeroPlayer player, AiActionGateway actions) {
-        if (com.myriad.character.ability.AbilityRuntime.channeling(player)
-                || com.myriad.character.ability.AbilityRuntime.controlled(player)
-                || com.myriad.combat.MagicBullet.remaining(player) > 0) {
-            return;
-        }
-        actions.basicAttack(player);
+    private boolean canSwing(AiHeroPlayer p, long now) {
+        return now >= meleeRetryAfter && !p.isUsingItem() && p.getAttackStrengthScale(.5f) >= 1
+                && BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p));
     }
 
-    /** Authoritative ground-placement range per hero/placementType so open-cast & cancel gates NEVER contradict! */
+    private void melee(AiHeroPlayer p, double d, AiActionGateway a, long now) {
+        if (screened || !canSwing(p, now)) return;
+        if (!p.onGround() && p.fallDistance <= 0 && p.getDeltaMovement().y > .04 && d <= 3.15) return;
+        Vec3 aim = farm != null ? farm.aim() : chest();
+        if (d > 2.1 && !isAimAligned(p, aim, 12)) return;
+        if (!a.meleeAttackBuffered(p).accepted()) {
+            meleeRetryAfter = now + switch (difficulty) { case HARD -> 3; case NORMAL -> 5; case EASY -> 7; };
+        }
+    }
+
+    private static void magic(AiHeroPlayer p, AiActionGateway a) {
+        if (MagicBullet.remaining(p) <= 0 && BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))) {
+            a.basicAttack(p);
+        }
+    }
+
     public static double placementMaxRange(CharacterType hero, int placementType) {
-        if (hero == CharacterType.HANZE) {
-            // FrostShieldSkill (W, slot 1 -> index 2 -> 102) has pointRange 12.0; AbsoluteZero & FrozenExpanse have 14.0!
-            if (placementType == 101 || placementType == 102) return 11.8;
-            return 13.8;
+        return AiSkillPlacement.range(hero, placementType);
+    }
+
+    private Vec3 chest() {
+        return predictedChest == null ? focus.lastKnownPos.add(0, 1, 0) : predictedChest;
+    }
+
+    private boolean aligned(AiHeroPlayer p, double distance) {
+        double tolerance = switch (difficulty) { case EASY -> 22; case NORMAL -> 17; case HARD -> 14; };
+        return isAimAligned(p, chest(), distance < 4 ? 24 : tolerance);
+    }
+
+    private static boolean isAimAligned(AiHeroPlayer p, Vec3 target, double angle) {
+        Vec3 to = target.subtract(p.getEyePosition());
+        return p.getLookAngle().dot(to) >= Math.cos(Math.toRadians(angle)) * to.length();
+    }
+
+    private boolean ready(int slot) {
+        return (readyMask & (1 << slot)) != 0;
+    }
+
+    private int readySkills(AiHeroPlayer p, PlayerData data, AiObservation obs, long now) {
+        var self = obs.self();
+        if (self.casting() || self.stunned() || self.silenced() || self.dashing()
+                || AbilityRuntime.moving(p) || SkillChargeSystem.active(p) || now < skillRetryAfter) return 0;
+        int gap = switch (difficulty) { case HARD -> 3; case NORMAL -> 5; case EASY -> 8; };
+        if (now - lastCastTick < gap) return 0;
+        int mask = 0;
+        for (int slot = 0; slot < 4; slot++) {
+            if (slot == 1 && dashOnW() && now < dashRetryAfter) continue;
+            boolean freeLeap = slot == 3 && hero == CharacterType.CHIXIAO && ChixiaoValor.hasUaRecast(p);
+            if (!freeLeap && !self.skillReady(slot)) continue;
+            if (hero == CharacterType.FENJUE && slot < 3 && FurnaceHeat.isOverheated(p)) continue;
+            if ((self.rooted() || data.getBuff("g1_root") > 0) && mobility(slot)) continue;
+            if (!(FirstGroupSkills.resolve(hero, slot, data.getSkillLevels()) instanceof AbilitySkill skill)) continue;
+            if (skill.needsPoint() && now < placementBackoffUntilTick || AbilityRuntime.inputRecoveryRemaining(p, skill) > 0) continue;
+            if (!freeLeap && self.mana() < skill.manaCost(data.skillLevel(skill.getId()))) continue;
+            mask |= 1 << slot;
         }
-        if (hero == CharacterType.QINGLUO) return 13.8;
-        return 11.8;
+        return mask;
     }
 
-    private static boolean isAimAligned(AiHeroPlayer player, Vec3 targetPoint, double maxAngleDeg) {
-        Vec3 toTarget = targetPoint.subtract(player.getEyePosition());
-        double len = toTarget.length();
-        if (len < 1.0E-4) return true;
-        Vec3 look = player.getLookAngle();
-        double dot = Mth.clamp(look.dot(toTarget.scale(1.0 / len)), -1.0, 1.0);
-        return Math.toDegrees(Math.acos(dot)) <= maxAngleDeg;
+    private boolean dashOnW() {
+        return hero == CharacterType.CHIXIAO || hero == CharacterType.FENJUE;
     }
 
-    private static double alignmentCap(AiDifficulty difficulty) {
-        return switch (difficulty == null ? AiDifficulty.NORMAL : difficulty) {
-            case HARD -> 14.0;
-            case NORMAL -> 20.0;
-            case EASY -> 28.0;
+    private boolean mobility(int slot) {
+        return switch (hero) {
+            case CHIXIAO, FENJUE -> slot == 1 || slot == 3 && progression.build().ultimateId().endsWith("_ua");
+            case TIANXING -> slot == 0;
+            case LUOXIA -> slot == 1;
+            default -> false;
         };
     }
 
-    private boolean canCastSlot(AiObservation obs, MatchSeat seat, int slot, long now) {
-        if (obs.self().casting() || obs.self().stunned() || obs.self().silenced()) return false;
-        long minGap = switch (seat == null || seat.difficulty() == null ? AiDifficulty.NORMAL : seat.difficulty()) {
-            case HARD -> 1L;
-            case NORMAL -> 3L;
-            case EASY -> 7L;
-        };
-        if (now - lastCastTick < minGap || !obs.self().skillReady(slot)) return false;
-        AiHeroPlayer selfPlayer = AiMatchRuntime.aiPlayer(obs.self().playerId());
-        if (selfPlayer != null) {
-            if (com.myriad.character.ability.AbilityRuntime.moving(selfPlayer)) return false;
-            PlayerData d = PlayerDataProvider.get(selfPlayer);
-            if (d != null) {
-                if (d.getPlacementType() != 0) return false;
-                var resolved = com.myriad.character.FirstGroupSkills.resolve(hero, slot, d.getSkillLevels());
-                if (resolved instanceof com.myriad.character.ability.AbilitySkill ab) {
-                    int rank = Math.max(1, d.skillLevel(ab.getId()));
-                    float cost = ab.manaCost(rank);
-                    if (cost > 0f && obs.self().mana() < cost) return false;
-                }
+    private boolean cast(AiHeroPlayer p, int slot, AiActionGateway actions, long now) {
+        if (!actions.castSkill(p, slot).accepted()) {
+            // A collision can still occur after the observation. Let movement change the
+            // angle before trying W again, without delaying a parry or counterattack.
+            if (slot == 1 && dashOnW()) dashRetryAfter = now + 10;
+            else skillRetryAfter = now + 4;
+            return false;
+        }
+        lastCastTick = now;
+        if (hero == CharacterType.TIANXING && slot == 1) chargingArc = farm;
+        if (visible(focus) && farm == null && support == null) {
+            heldEnemy = focus.id;
+            // The third heavy icicle uses the live reticle eight action ticks after the first.
+            holdAimThrough = now + (hero == CharacterType.HANZE && slot == 0 ? 8 : 1);
+            if (hero == CharacterType.LUOXIA && slot == 0) {
+                lastMarkTarget = focus.id;
+                markArrival = now + (long) Math.ceil(p.position().distanceTo(focus.lastKnownPos) / (1.6 * HeroProjectileTuning.SPEED));
             }
         }
         return true;
-    }
-
-    private boolean cast(AiHeroPlayer player, int slot, AiActionGateway actions, long now) {
-        var res = actions.castSkill(player, slot);
-        if (res.accepted()) {
-            lastCastTick = now;
-            return true;
-        }
-        return false;
     }
 }

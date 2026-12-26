@@ -1,6 +1,6 @@
 {
   "scenarioId": "luoxia.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
   "baselineCommit": "d94b3534ef6fcff7d7fef1263b33425575a4a479",
   "role": "luoxia",
@@ -49,7 +49,7 @@
     "luoxia_slant_step": {
       "source": "src/main/java/com/myriad/character/skills/luoxia/SlantStep.java",
       "events": [],
-      "notes": "斜照撤步不打断拉弓进度，结束后赋予 2.5 秒瞬弦流霞；水平位移方向仍由实机决定。"
+      "notes": "斜照撤步不打断拉弓进度，结束后赋予 2.5 秒瞬弦流霞；本轨按无方向输入后撤 4.5 格。"
     },
     "luoxia_feather_burst": {
       "source": "src/main/java/com/myriad/character/skills/luoxia/FeatherBurst.java",

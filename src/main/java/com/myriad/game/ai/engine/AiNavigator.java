@@ -1,5 +1,6 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
@@ -30,6 +32,9 @@ public final class AiNavigator {
             {1, 0}, {-1, 0}, {0, 1}, {0, -1},
             {1, 1}, {1, -1}, {-1, 1}, {-1, -1}
     };
+    private static final double[] BODY_RAY_HEIGHTS = {0.25, 0.85, 1.65};
+    private static final int LOCAL_DETOUR_NODES = 1024;
+    private static final double[] STEP_PROBES = {0.55, 0.85};
 
     private List<Vec3> macroPath = List.of();
     private int macroCursor = 0;
@@ -43,6 +48,7 @@ public final class AiNavigator {
 
     private Vec3 progressAnchor;
     private long progressAnchorTick = -1_000_000L;
+    private double minimumProgress;
     private Vec3 prevTickPos;
     private Vec3 lastDesiredDir;
     private boolean lastCommandedMove = false;
@@ -55,6 +61,10 @@ public final class AiNavigator {
     private Vec3 pocketEscapeTarget;
     private long pocketEscapeUntilTick = -1L;
     private boolean settledAtGoal = false;
+    private Vec3 previousDestination;
+    private boolean previousAvoidTowers;
+    private AiArenaNavGrid routeGrid;
+    private long nextTravelJumpTick;
 
     /** Online D*-Lite style temporary avoidance memory for tiles that physically triggered horizontalCollision. */
     private final Map<Integer, Long> tempBlockedTiles = new LinkedHashMap<>(24, 0.75f, true) {
@@ -67,6 +77,15 @@ public final class AiNavigator {
     public record NavCommand(AiMotionController.MoveInput move, float desiredYaw, boolean narrowBridgeChoke) {}
 
     public void reset() {
+        clearRoute();
+        routeGrid = null;
+        nextTravelJumpTick = 0L;
+        sidestepDir = 1;
+        tempBlockedTiles.clear();
+    }
+
+    /** Drop path cursors and progress sensors together without forgetting real obstacles. */
+    private void clearRoute() {
         macroPath = List.of();
         macroCursor = 0;
         lastMacroGoal = null;
@@ -77,6 +96,7 @@ public final class AiNavigator {
         lastPlanTick = -1_000_000L;
         progressAnchor = null;
         progressAnchorTick = -1_000_000L;
+        minimumProgress = 0;
         prevTickPos = null;
         lastDesiredDir = null;
         lastCommandedMove = false;
@@ -88,7 +108,7 @@ public final class AiNavigator {
         pocketEscapeTarget = null;
         pocketEscapeUntilTick = -1L;
         settledAtGoal = false;
-        tempBlockedTiles.clear();
+        previousDestination = null;
     }
 
     public int stuckStage() {
@@ -132,36 +152,66 @@ public final class AiNavigator {
             boolean allowReplan,
             long now) {
         if (rawGoal == null || !obs.self().alive()) {
-            lastCommandedMove = false;
+            clearRoute();
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
         Vec3 pos = self.position();
         double rawDistSqr = horizDistSqr(pos, rawGoal);
         double rawVertGap = Math.abs(pos.y - rawGoal.y);
-        if ((rawDistSqr <= 0.81 && rawVertGap <= 1.25)
-                || (settledAtGoal && rawDistSqr <= 2.25 && rawVertGap <= 1.25)) {
+        if (rawDistSqr <= (settledAtGoal ? 1.44 : 0.64) && rawVertGap <= 1.25) {
+            // A goal on this tile can be a temporary hold while unloaded chunks split the
+            // graph. Keep its normal budgeted refresh alive even if every seat has stopped.
+            if (allowReplan) AiArenaNavGrid.advanceWhileHolding(level, obs, now);
+            if (!settledAtGoal) clearRoute();
             settledAtGoal = true;
-            stuckStage = 0;
-            escapeAttempt = 0;
-            horizCollisionStreak = 0;
-            lastCommandedMove = false;
-            prevTickPos = pos;
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
         settledAtGoal = false;
 
-        if (obs.self().isCrowdControlled() || obs.self().casting() || obs.self().dashing()) {
-            progressAnchor = pos;
-            progressAnchorTick = now;
-            prevTickPos = pos;
-            horizCollisionStreak = 0;
-            lastCommandedMove = false;
+        // Silence doesn't immobilize a player. A mobile windup retains movement at the
+        // server-adjusted speed; the motion controller suppresses sprint and jump.
+        var charge = obs.self().casting() ? SkillChargeSystem.view(self) : null;
+        boolean stationaryCast = obs.self().casting() && (charge == null || charge.walkFactor() <= 0);
+        if (obs.self().stunned() || obs.self().rooted() || stationaryCast || obs.self().dashing()) {
+            clearRoute();
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
 
         boolean escapingTower = avoidEnemyTowers && insideEnemyTowerRing(pos, obs);
         boolean effectiveAvoidTowers = avoidEnemyTowers && !escapingTower;
-        AiArenaNavGrid grid = allowReplan ? AiArenaNavGrid.ensureReady(level, obs, now) : AiArenaNavGrid.active();
+        AiArenaNavGrid grid = AiArenaNavGrid.forNavigation(level, obs, now, allowReplan);
+        if (routeGrid != grid) {
+            // Tile indices are local to a particular grid origin and width.
+            clearRoute();
+            tempBlockedTiles.clear();
+            routeGrid = grid;
+        } else if (previousDestination != null) {
+            // Disengage immediately even on a tick without budget for a new A* search.
+            double alignment = (previousDestination.x - pos.x) * (rawGoal.x - pos.x)
+                    + (previousDestination.z - pos.z) * (rawGoal.z - pos.z);
+            if (previousAvoidTowers != effectiveAvoidTowers || alignment <= 0
+                    || (prevTickPos != null && horizDistSqr(prevTickPos, pos) > 9.0)) {
+                clearRoute();
+            }
+        }
+        previousDestination = rawGoal;
+        previousAvoidTowers = effectiveAvoidTowers;
+
+        // During an incomplete bake only move over a short, independently checked corridor.
+        // Never walk toward an unchecked raw goal or an unloaded chunk.
+        if (grid == null) {
+            Vec3 ahead = nextStrategicWaypoint(obs, rawGoal).subtract(pos).multiply(1, 0, 1);
+            double length = ahead.length();
+            Vec3 probe = pos.add(ahead.scale(Math.min(1.0, 2.5 / Math.max(0.01, length))));
+            if (length < 0.1 || !hasDirectClearWalk(level, self, null, pos, probe, obs,
+                    effectiveAvoidTowers, tempBlockedTiles, now)) {
+                return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
+            }
+            float yaw = (float) Math.toDegrees(Mth.atan2(ahead.z, ahead.x)) - 90.0f;
+            float rel = (float) Math.toRadians(Mth.wrapDegrees(yaw - self.getYRot()));
+            return new NavCommand(new AiMotionController.MoveInput(
+                    Mth.cos(rel), -Mth.sin(rel), false, false, false), yaw, false);
+        }
 
         // Lazy prune expired dynamic blocked-tile entries.
         if (!tempBlockedTiles.isEmpty()) {
@@ -172,9 +222,13 @@ public final class AiNavigator {
         // so wall/pillar/lantern snags trigger immediate online learning & physics-verified escape (~0.25s)!
         double tickMove2 = prevTickPos != null ? horizDistSqr(pos, prevTickPos) : 1.0;
         if (lastCommandedMove && prevTickPos != null) {
+            // Slow windups, item use and crowd slows are real motion constraints. Accumulate
+            // a conservative expectation over the window, including the ticks before release.
+            double speed = Math.min(0.10, self.getAttributeValue(Attributes.MOVEMENT_SPEED));
+            minimumProgress += 0.55 * speed * AiMotionController.itemUseSpeedMultiplier(self);
             if (self.horizontalCollision && tickMove2 < 0.015) {
                 horizCollisionStreak++;
-            } else if (tickMove2 >= 0.04) {
+            } else {
                 horizCollisionStreak = Math.max(0, horizCollisionStreak - 1);
             }
         }
@@ -183,9 +237,9 @@ public final class AiNavigator {
                 && horizCollisionStreak >= 5
                 && (self.onGround() || horizCollisionStreak >= 9);
         boolean progressStall = rawDistSqr > 2.56
-                && progressAnchor != null
+                && lastCommandedMove && progressAnchor != null
                 && now - progressAnchorTick >= 10L
-                && horizDistSqr(pos, progressAnchor) < 0.30;
+                && horizDistSqr(pos, progressAnchor) < minimumProgress * minimumProgress;
 
         if (rawDistSqr <= 2.56) {
             stuckStage = 0;
@@ -252,6 +306,7 @@ public final class AiNavigator {
             progressAnchor = pos;
             progressAnchorTick = now;
         }
+        if (progressAnchorTick == now) minimumProgress = 0;
 
         // Active physics-verified 1-step escape pulls cleanly out of corners/alcoves without crossing walls.
         if (pocketEscapeTarget != null && now <= pocketEscapeUntilTick) {
@@ -289,14 +344,20 @@ public final class AiNavigator {
                     || AiArenaNavGrid.isBlockedByHostileBarrier(activeStep, obs, 0.50));
 
         // 1. Macro routing via O(1) Flow Fields + D*-Lite local repair / Unbounded 4x4 Coarse / Fine A*.
-        Vec3 goal = resolveMacroStepGoal(level, self, grid, pos, rawGoal, obs, effectiveAvoidTowers,
+        Vec3 goal = resolveMacroStepGoal(grid, pos, rawGoal, obs, effectiveAvoidTowers,
                 allowReplan, iceWallBlocking, now);
         double horizDistSqr = horizDistSqr(pos, goal);
 
         // 2. Local 1-block exact pathing: direct walk ONLY when swept C-space corridor is completely clear
         // on flat/auto-step terrain; otherwise pre-baked Fine A* with online blocked-tile awareness (~0.04ms)!
-        boolean goalMoved = lastGoal == null || horizDistSqr(lastGoal, goal) > (now - lastPlanTick < 8L ? 4.0 : 2.25);
-        boolean pathExhausted = localPath.isEmpty() || pathCursor >= localPath.size();
+        // Re-use the exact same route for small aim changes, but follow a moving kite
+        // point before reaching its previous position. A consumed partial route must
+        // also be extended even when the ultimate destination hasn't changed.
+        boolean goalMoved = lastGoal == null || horizDistSqr(lastGoal, goal) > (horizDistSqr <= 36.0 ? 0.16 : 1.0)
+                || Math.abs(lastGoal.y - goal.y) > 0.65;
+        boolean pathExhausted = localPath.isEmpty() || pathCursor >= localPath.size()
+                || (pathCursor == localPath.size() - 1 && horizDistSqr(pos, localPath.getLast()) <= 0.36
+                        && (goalMoved || now - lastPlanTick >= 5L));
         if (allowReplan && (goalMoved || pathExhausted || iceWallBlocking)) {
             if (!iceWallBlocking && stuckStage == 0 && tempBlockedTiles.isEmpty()
                     && hasDirectClearWalk(level, self, grid, pos, goal, obs, effectiveAvoidTowers, tempBlockedTiles, now)) {
@@ -305,31 +366,21 @@ public final class AiNavigator {
                 lastGoal = goal;
                 lastPlanTick = now;
             } else if (now - lastPlanTick >= 5L || pathExhausted || iceWallBlocking) {
-                if (grid != null) {
-                    // Fast zero-BlockState 1-block Fine A* with exact Ice Wall OBB + online blocked-tile repair!
-                    List<Vec3> fine = grid.planFinePath(
-                            pos, goal, obs, effectiveAvoidTowers, tempBlockedTiles, now, iceWallBlocking ? 700 : 450);
-                    if (!fine.isEmpty()) {
-                        localPath = fine;
-                        pathCursor = 0;
-                    } else if (pathExhausted) {
-                        localPath = List.of(grid.snapToWalkableInComp(goal, pos));
-                        pathCursor = 0;
-                    }
-                    lastGoal = goal;
-                    lastPlanTick = now;
-                } else if (AiSchedulerBudget.tryConsumeAStarSlot(now)) {
-                    List<Vec3> planned = planLocalAStar(level, pos, goal, obs, effectiveAvoidTowers, 96);
-                    if (!planned.isEmpty()) {
-                        localPath = planned;
-                        pathCursor = 0;
-                    } else if (pathExhausted) {
-                        localPath = List.of(goal);
-                        pathCursor = 0;
-                    }
-                    lastGoal = goal;
-                    lastPlanTick = now;
+                // A nearby goal may require a long detour if the closest opening is
+                // guarded. Let this search finish within one bounded planning slot.
+                int nodes = iceWallBlocking ? 700 : 450;
+                if (effectiveAvoidTowers && horizDistSqr <= 26 * 26) nodes = LOCAL_DETOUR_NODES;
+                List<Vec3> fine = grid.planFinePath(
+                        pos, goal, obs, effectiveAvoidTowers, tempBlockedTiles, now, nodes);
+                if (!fine.isEmpty()) {
+                    localPath = fine;
+                    pathCursor = 0;
+                } else if (pathExhausted) {
+                    localPath = List.of();
+                    pathCursor = 0;
                 }
+                lastGoal = goal;
+                lastPlanTick = now;
             }
         }
 
@@ -353,9 +404,19 @@ public final class AiNavigator {
                 }
             }
         }
-        Vec3 stepTarget = (!localPath.isEmpty() && pathCursor < localPath.size())
-                ? localPath.get(pathCursor)
-                : goal;
+        boolean followingRoute = pathCursor < localPath.size();
+        Vec3 stepTarget = followingRoute ? localPath.get(pathCursor) : goal;
+        if (!followingRoute) {
+            // Budget deferral or a disconnected goal leaves no verified edge.
+            // Permit an immediate retreat on clear ground, never a blind step
+            // into a ravine while waiting for the next planning slot.
+            Vec3 delta = stepTarget.subtract(pos).multiply(1, 0, 1);
+            Vec3 probe = delta.lengthSqr() > 2.25 ? pos.add(delta.normalize().scale(1.5)) : stepTarget;
+            if (!grid.hasSweptClearLine(pos, probe, obs, effectiveAvoidTowers, tempBlockedTiles, now)) {
+                lastCommandedMove = false;
+                return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
+            }
+        }
 
         // Soft personal-space separation ONLY in open corridors (NEVER deflect into walls/pillars/corners!)
         // plus shell repulsion from the giant 5.87b-wide Rift Crab & pedestals!
@@ -424,6 +485,13 @@ public final class AiNavigator {
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
         }
         desiredDir = desiredDir.normalize();
+        // A remembered route is useful for planning but cannot authorize entry into an unloaded chunk.
+        double nextX = pos.x + desiredDir.x * 1.2, nextZ = pos.z + desiredDir.z * 1.2;
+        if (!AiArenaNavGrid.loaded(level, Mth.floor(nextX - .32), Mth.floor(nextZ - .32),
+                Mth.floor(nextX + .32), Mth.floor(nextZ + .32))) {
+            lastCommandedMove = false;
+            return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
+        }
 
         float moveYaw = (float) (Mth.atan2(desiredDir.z, desiredDir.x) * (180.0 / Math.PI)) - 90.0f;
         float relRad = (float) Math.toRadians(Mth.wrapDegrees(moveYaw - self.getYRot()));
@@ -434,25 +502,32 @@ public final class AiNavigator {
         }
 
         boolean needJump = shouldJumpStepUp(level, self, pos, desiredDir, stepTarget);
-        boolean sprint = forward > 0.52f && !obs.self().casting() && horizDistSqr > 3.2;
-        // Flat open-ground sprint-jumping (+27% faster travel speed ~7.12 m/s, matching real players!)
-        // ONLY when sprinting cleanly forward across wide-open flat terrain with >=3.05b headroom ahead!
-        if (!needJump && sprint && forward > 0.72f
+        boolean sprint = forward > (needJump ? 0.94f : 0.52f) && !obs.self().casting() && horizDistSqr > 3.2;
+        // Travel jumps commit the next several blocks of movement. Keep the ability to
+        // strafe near fights and corners; check the full overhead corridor, not two samples.
+        if (!needJump && sprint && forward > 0.94f && now >= nextTravelJumpTick
                 && !self.isUsingItem()
                 && self.onGround()
-                && horizDistSqr > 16.0
-                && rawDistSqr > 16.0
+                && horizDistSqr(pos, stepTarget) > 25.0
+                && rawDistSqr > 42.25
                 && stuckStage == 0
                 && horizCollisionStreak == 0
                 && now > sidestepUntilTick
                 && Math.abs(stepTarget.y - pos.y) <= 0.35
                 && grid != null
                 && grid.tileClearanceAt(pos) >= 7
-                && grid.hasSweptClearLine(pos, pos.add(desiredDir.scale(2.2)), obs, effectiveAvoidTowers, tempBlockedTiles, now, 0.36)
-                && level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(pos.x, pos.y + 1.25, pos.z, 0.30, 1.80), true)
-                && level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(
-                        pos.x + desiredDir.x * 1.4, pos.y + 1.25, pos.z + desiredDir.z * 1.4, 0.30, 1.80), true)) {
+                && isClearTransit(obs, pos)
+                && grid.hasSweptClearLine(pos, pos.add(desiredDir.scale(4.5)), obs, effectiveAvoidTowers, tempBlockedTiles, now, 0.38)
+                && AiArenaNavGrid.loaded(level, Mth.floor(Math.min(pos.x, pos.x + desiredDir.x * 4.5) - .32),
+                        Mth.floor(Math.min(pos.z, pos.z + desiredDir.z * 4.5) - .32),
+                        Mth.floor(Math.max(pos.x, pos.x + desiredDir.x * 4.5) + .32),
+                        Mth.floor(Math.max(pos.z, pos.z + desiredDir.z * 4.5) + .32))
+                && level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(pos.x, pos.y + 1.25, pos.z, 0.32, 1.80)
+                        .expandTowards(desiredDir.scale(4.5)), true)) {
             needJump = true;
+            // Leave a few grounded strides after landing. Stagger followers so that a
+            // rotation down the lane doesn't turn into six synchronized bunny hops.
+            nextTravelJumpTick = now + 16L + Math.floorMod(self.seatIndex() * 3L + now / 20L, 6L);
         }
         prevTickPos = pos;
         lastDesiredDir = desiredDir;
@@ -460,9 +535,17 @@ public final class AiNavigator {
         return new NavCommand(new AiMotionController.MoveInput(forward, strafe, needJump, sprint, false), moveYaw, false);
     }
 
+    private static boolean isClearTransit(AiObservation obs, Vec3 pos) {
+        for (var enemy : obs.visibleEnemies()) {
+            if (horizDistSqr(enemy.pos(), pos) < 14.0 * 14.0) return false;
+        }
+        for (var hazard : obs.visibleHazards()) {
+            if (horizDistSqr(hazard.center(), pos) < 12.0 * 12.0) return false;
+        }
+        return true;
+    }
+
     private Vec3 resolveMacroStepGoal(
-            ServerLevel level,
-            AiHeroPlayer self,
             AiArenaNavGrid grid,
             Vec3 pos,
             Vec3 rawGoal,
@@ -475,17 +558,23 @@ public final class AiNavigator {
         if (grid == null) {
             return dist2 > 100.0 ? nextStrategicWaypoint(obs, rawGoal) : rawGoal;
         }
-        boolean blockedShort = !iceWallBlocking && dist2 > 6.25 && dist2 <= 100.0
-                && !hasDirectClearWalk(level, self, grid, pos, rawGoal, obs, avoidEnemyTowers, tempBlockedTiles, now);
-        boolean needsMacro = dist2 > 100.0 || blockedShort || iceWallBlocking
-                || Math.abs(rawGoal.y - pos.y) > 0.65 || stuckStage >= 1 || !tempBlockedTiles.isEmpty();
-        if (!needsMacro) {
+        // For nearby goals the local planner already performs an exact sweep and
+        // escalates to coarse routing on cliffs. Avoid tracing the same ray twice.
+        // A verified detour can take us away from a nearby goal at first. Crossing
+        // the distance threshold alone must not send us back to the same corner.
+        boolean onDetour = !iceWallBlocking && pathCursor < localPath.size() - 1
+                && horizDistSqr(localPath.getLast(), rawGoal) < 0.64
+                && Math.abs(localPath.getLast().y - rawGoal.y) <= 0.65;
+        if (dist2 <= 100.0 || onDetour) {
             macroPath = List.of();
+            macroCursor = 0;
             return rawGoal;
         }
 
-        boolean macroGoalMoved = lastMacroGoal == null || horizDistSqr(lastMacroGoal, rawGoal) > 49.0;
+        boolean macroGoalMoved = lastMacroGoal == null
+                || horizDistSqr(lastMacroGoal, rawGoal) > (dist2 <= 625.0 ? 6.25 : 49.0);
         boolean macroExpired = macroPath.isEmpty() || macroCursor >= macroPath.size()
+                || (macroCursor == macroPath.size() - 1 && horizDistSqr(pos, macroPath.getLast()) <= 1.21)
                 || (now - lastMacroPlanTick >= 45L && dist2 > 196.0);
         // Strictly throttle macro replans to at most once every 10 ticks per seat (eliminates CPU spikes!).
         boolean cooldownReady = now - lastMacroPlanTick >= 10L;
@@ -551,7 +640,9 @@ public final class AiNavigator {
             return false;
         }
         if (avoidTowers && segmentEntersEnemyTower(from, to, obs)) return false;
-        if (!level.hasChunkAt(BlockPos.containing(to))) return false;
+        if (!AiArenaNavGrid.loaded(level, Mth.floor(Math.min(from.x, to.x) - .33),
+                Mth.floor(Math.min(from.z, to.z) - .33), Mth.floor(Math.max(from.x, to.x) + .33),
+                Mth.floor(Math.max(from.z, to.z) + .33))) return false;
 
         Vec3 horiz = to.subtract(from).multiply(1, 0, 1);
         double len = horiz.length();
@@ -578,7 +669,7 @@ public final class AiNavigator {
 
         // Feet (0.25), torso (0.85), and head-top (1.65) swept shoulder raycasts catch lanterns, bamboo, walls & low logs!
         Vec3 perp = len > 1.0E-4 ? new Vec3(-horiz.z / len, 0, horiz.x / len).scale(0.32) : Vec3.ZERO;
-        for (double yOff : new double[]{0.25, 0.85, 1.65}) {
+        for (double yOff : BODY_RAY_HEIGHTS) {
             if (level.clip(new ClipContext(from.add(0, yOff, 0), to.add(0, yOff, 0),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self)).getType() != HitResult.Type.MISS) {
                 return false;
@@ -693,7 +784,7 @@ public final class AiNavigator {
     }
 
     private static double findStandableSurfaceY(ServerLevel level, BlockPos.MutableBlockPos mpos, int x, int baseY, int z) {
-        if (!level.hasChunkAt(mpos.set(x, baseY, z))) return Double.NaN;
+        if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return Double.NaN;
         for (int dy : new int[]{0, 1, -1, -2}) {
             short surf16 = AiArenaNavGrid.standableSurface16(level, mpos, x, baseY + dy, z);
             if (surf16 != Short.MIN_VALUE) {
@@ -705,29 +796,21 @@ public final class AiNavigator {
 
     private static boolean shouldJumpStepUp(
             ServerLevel level, AiHeroPlayer self, Vec3 pos, Vec3 dir, Vec3 stepTarget) {
-        // First verify authoritative block headroom right above the player so we NEVER bang head on overhangs!
-        if (!level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(pos.x, pos.y + 1.0, pos.z, 0.30, 1.80), true)) {
-            return false;
-        }
-
-        // 1. Direct waypoint elevation trigger (handles angled approaches onto stairs/pedestals cleanly!).
+        if (!self.onGround() && !self.isInWater()) return false;
+        // Only query the two collision boxes when there is a real step to climb.
         if (stepTarget != null && horizDistSqr(pos, stepTarget) <= 2.25) {
             double dy = stepTarget.y - pos.y;
-            if (dy > 0.52 && dy <= 1.15
-                    && level.noBlockCollision(null,
-                        AiArenaNavGrid.playerBoxAt(stepTarget.x, stepTarget.y, stepTarget.z, 0.30, 1.80), true)) {
+            if (dy > 0.52 && dy <= 1.15 && canJumpTo(level, pos, stepTarget.x, stepTarget.y, stepTarget.z)) {
                 return true;
             }
         }
 
-        // 2. Speed-aware forward step-block probe with authoritative landing-box verification!
-        // Uses 0.55b close probe always, and 0.85b sprint lead ONLY when moving fast so stationary starts
-        // never jump early and land short before the ledge.
-        double horizSpeed2 = self.getDeltaMovement().horizontalDistanceSqr();
-        double[] probes = horizSpeed2 >= 0.025 ? new double[]{0.55, 0.85} : new double[]{0.55};
-        for (double probe : probes) {
+        // Only probe the second, farther landing while already moving at speed.
+        int count = self.getDeltaMovement().horizontalDistanceSqr() >= 0.025 ? 2 : 1;
+        for (int i = 0; i < count; i++) {
+            double probe = STEP_PROBES[i];
             BlockPos ahead = BlockPos.containing(pos.x + dir.x * probe, Math.floor(pos.y + 0.1), pos.z + dir.z * probe);
-            if (!level.hasChunkAt(ahead)) continue;
+            if (level.getChunkSource().getChunkNow(ahead.getX() >> 4, ahead.getZ() >> 4) == null) continue;
             BlockState aheadState = level.getBlockState(ahead);
             if (AiArenaNavGrid.isTallBarrierBlock(aheadState)) continue;
             var aheadShape = aheadState.getCollisionShape(level, ahead);
@@ -735,13 +818,16 @@ public final class AiNavigator {
             double stepTop = ahead.getY() + aheadShape.max(Direction.Axis.Y);
             double stepHeight = stepTop - pos.y;
             if (stepHeight <= 0.52 || stepHeight > 1.15) continue;
-            // Authoritative landing-box check immediately rejects 1.56b lantern pillars, bamboo, walls & low ceilings!
-            if (level.noBlockCollision(null,
-                    AiArenaNavGrid.playerBoxAt(ahead.getX() + 0.5, stepTop, ahead.getZ() + 0.5, 0.30, 1.80), true)) {
+            if (canJumpTo(level, pos, ahead.getX() + 0.5, stepTop, ahead.getZ() + 0.5)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean canJumpTo(ServerLevel level, Vec3 from, double x, double y, double z) {
+        return level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(from.x, from.y + 1.0, from.z, 0.30, 1.80), true)
+                && level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(x, y, z, 0.30, 1.80), true);
     }
 
     private static boolean insideEnemyTowerRing(Vec3 point, AiObservation obs) {

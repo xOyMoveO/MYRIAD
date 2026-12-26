@@ -63,13 +63,13 @@ public final class BalanceDamageSupportChecks {
             ModState.setEnabled(enabled);
         };
         try {
-            shield(h, 1, ZERO, 62, 57.5);
-            shield(h, 1, STRENGTH, 69.5, 63.5);
-            shield(h, 1, AZURE, 66.875, 61.4);
-            shield(h, 1, DEFENSE, 62, 57.5);
-            shield(h, 1, WHIFF, 0, 0);
-            shield(h, 20, ZERO, 214, 57.5 + 304.0 * .4);
-            shield(h, 20, STRENGTH_AZURE, 250.3, 57.5 + 376.6 * .4);
+            shield(h, 1, ZERO, 0);
+            shield(h, 1, STRENGTH, 15);
+            shield(h, 1, AZURE, 65 * .15);
+            shield(h, 1, DEFENSE, 0);
+            shield(h, 1, WHIFF, 0);
+            shield(h, 20, ZERO, 16 * 19);
+            shield(h, 20, STRENGTH_AZURE, (65 + 16 * 19 + 15) * 1.15 - 65);
             heal(h, 1, ZERO, 84.4, 84.4);
             heal(h, 1, STRENGTH, 84.4, 84.4);
             heal(h, 1, WISDOM, 94.0, 94.0);
@@ -138,7 +138,7 @@ public final class BalanceDamageSupportChecks {
         cast(caster, skill);
     }
 
-    private static void shield(GameTestHelper h, int level, Build build, double damage, double shield) {
+    private static void shield(GameTestHelper h, int level, Build build, double expectedBonus) {
         var start = position(h, 0);
         var caster = actor(h, CharacterType.SHUO, start);
         // Hero attacks reach the player damage path even in the GameTest world's difficulty.
@@ -158,16 +158,22 @@ public final class BalanceDamageSupportChecks {
             near(h, ModShieldSystem.value(caster), 0, "Starting the guard grants no shield");
             hit(target, caster, 100, DamageCalc.Kind.PHYSICAL);
             h.assertTrue(data.getBuff("shuo_qiaofan_recast") > 0, "Frontal incoming hit opens the counter");
+            // The incoming attack is on the very tick the guard opens. The first three
+            // ticks give a perfect parry: the 15% bonus modifies the counter, never the shield.
+            h.assertTrue(data.getBuff("g1_shuo_perfect") > 0, "Same-tick guard enters perfect follow-up");
             near(h, caster.getHealth(), health, "Successful guard cancels the incoming damage");
             near(h, ModShieldSystem.value(caster), 0, "Parrying alone grants no shield");
             if (build == WHIFF) target.setPos(start.add(0, 0, -2));
             SkillSystem.cast(caster, skill.slot());
             double taken = enemyHealth - target.getHealth();
             double granted = ModShieldSystem.value(caster);
+            double damage = build == WHIFF ? 0 : (62 + expectedBonus * .50) * 1.15;
+            double shield = build == WHIFF ? 0 : 57.5 + expectedBonus * .40;
             near(h, taken, damage, "Sheath Reversal counter damage " + build.name());
             near(h, granted, shield, "Sheath Reversal actual shield " + build.name());
             double bonus = FirstGroupGrowth.bonusPhysicalAttack(CharacterType.SHUO,
                     caster.getAttributeValue(ModAttributes.PHYSICAL_ATTACK));
+            near(h, bonus, expectedBonus, "Sheath Reversal physical attack over level one " + build.name());
             if (build != WHIFF) {
                 var formula = skill.supportAmounts().getFirst();
                 near(h, formula.value(1, 30, bonus), granted, "Sheath Reversal amount on the formula card");
@@ -189,11 +195,14 @@ public final class BalanceDamageSupportChecks {
         double before = ModShieldSystem.value(caster);
         hit(attacker, caster, 40, DamageCalc.Kind.PHYSICAL);
         double physical = before - ModShieldSystem.value(caster);
-        hit(attacker, caster, 40, DamageCalc.Kind.MAGIC);
+        // Keep the actual post-hit timer. The 26.3 hurt gate only rejects repeats
+        // above ten ticks. A MYRIAD contact leaves three ticks on that counter.
+        h.assertTrue(caster.damageCooldownTime == 3, "Full shield contact leaves the MYRIAD timer");
+        DamageCalc.dealSkillDamage(attacker, caster, 40, DamageCalc.Kind.MAGIC, 1);
         double magic = before - physical - ModShieldSystem.value(caster);
         near(h, caster.getHealth(), health, "Shield absorbs both resisted hits");
         double trueAbsorbed = ModShieldSystem.value(caster);
-        hit(attacker, caster, 30, DamageCalc.Kind.TRUE);
+        DamageCalc.dealUncriticalSkillDamage(attacker, caster, 30, DamageCalc.Kind.TRUE, 2);
         double lost = health - caster.getHealth();
         near(h, physical, expectedEach, "Resisted physical damage absorbed");
         near(h, magic, expectedEach, "Resisted magic damage absorbed");
@@ -202,6 +211,41 @@ public final class BalanceDamageSupportChecks {
         near(h, lost, 30 - expectedTrue, "Actual HP lost after exhausting the shield");
         System.out.printf(Locale.ROOT, "MYRIAD_COMBAT case=shuo_shield_damage_sequence build=%s physicalAbsorbed=%.4f magicAbsorbed=%.4f trueAbsorbed=%.4f healthLost=%.4f%n",
                 build.name(), physical, magic, trueAbsorbed, lost);
+        sameTickContacts(h, caster, attacker, expectedEach, build);
+    }
+
+    private static void sameTickContacts(GameTestHelper h, ServerPlayer victim, ServerPlayer attacker,
+                                         double expected, Build build) {
+        float start = victim.getHealth();
+        DamageCalc.dealSkillDamage(attacker, victim, 40, DamageCalc.Kind.PHYSICAL, 0);
+        float first = start - victim.getHealth();
+        near(h, first, expected, "First unshielded hit after partial absorption");
+        int timer = victim.damageCooldownTime;
+        h.assertTrue(timer == 3, "Actual HP loss leaves the MYRIAD timer");
+        DamageCalc.dealSkillDamage(attacker, victim, 40, DamageCalc.Kind.PHYSICAL, 0);
+        float second = start - victim.getHealth() - first;
+        near(h, second, expected, "Same-tick repeated ordinary hit still deals full resisted damage");
+
+        // An ordinary hit blocked by vanilla's long hurt timer and a protected
+        // player are separate cases. Bypass only the timer, never hard immunity.
+        float beforeGate = victim.getHealth();
+        victim.damageCooldownTime = 20;
+        DamageCalc.dealSkillDamage(attacker, victim, 40, DamageCalc.Kind.PHYSICAL, 0);
+        near(h, victim.getHealth(), beforeGate, "Long vanilla gate blocks equal ordinary hits");
+        DamageCalc.dealUncriticalSkillDamage(attacker, victim, 30, DamageCalc.Kind.TRUE, 4);
+        double trueLoss = beforeGate - victim.getHealth();
+        near(h, trueLoss, 30, "True secondary damage bypasses the long hurt gate");
+        float beforeImmunity = victim.getHealth();
+        boolean invulnerable = victim.getAbilities().invulnerable;
+        try {
+            victim.getAbilities().invulnerable = true;
+            DamageCalc.dealUncriticalSkillDamage(attacker, victim, 30, DamageCalc.Kind.TRUE, 4);
+            near(h, victim.getHealth(), beforeImmunity, "Rapid true damage respects hard immunity");
+        } finally {
+            victim.getAbilities().invulnerable = invulnerable;
+        }
+        System.out.printf(Locale.ROOT, "MYRIAD_COMBAT case=same_tick_contacts build=%s timer=%d first=%.4f second=%.4f trueLoss=%.4f immuneLoss=%.4f%n",
+                build.name(), timer, first, second, trueLoss, beforeImmunity - victim.getHealth());
     }
 
     private static void heal(GameTestHelper h, int level, Build build, double amount, double effective) {

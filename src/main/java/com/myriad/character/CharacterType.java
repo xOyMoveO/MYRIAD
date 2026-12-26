@@ -551,7 +551,7 @@ public enum CharacterType {
             new Skill[] { new HanzeSkills(HanzeSkills.Type.PASSIVE) },
             new HanzeSkills(HanzeSkills.Type.Q), new HanzeSkills(HanzeSkills.Type.W),
             new HanzeSkills(HanzeSkills.Type.E), new HanzeSkills(HanzeSkills.Type.R)) {
-        @Override public double initialHp() { return 740.0; }
+        @Override public double initialHp() { return HanzeRework.INITIAL_HEALTH; }
         @Override public double initialAd() { return 65.0; }
         @Override public double initialSp() { return 30.0; }
         @Override public double initialMp() { return 700.0; }
@@ -561,7 +561,7 @@ public enum CharacterType {
         @Override public double initialMs() { return 0.10; }
         @Override public double initialManaRegen() { return 4.0; }
         @Override public double initialHpRegen() { return 2.0; }
-        @Override public double growthHp() { return 115.0; }
+        @Override public double growthHp() { return HanzeRework.HEALTH_PER_LEVEL; }
         @Override public double growthAd() { return 0.0; }
         @Override public double growthSp() { return 0.0; }
         @Override public double growthAs() { return 0.0; }
