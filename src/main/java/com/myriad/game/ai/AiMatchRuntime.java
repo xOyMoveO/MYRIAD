@@ -491,6 +491,7 @@ public final class AiMatchRuntime {
     /** Called immediately on hero death to clear AI targets, paths, and pending inputs for this life. */
     public static void onHeroDeath(ServerPlayer player) {
         if (!(player instanceof AiHeroPlayer ai) || !isRegisteredAi(ai)) return;
+        ai.aiConnection().warnings().clear();
         ai.motion().clearLifeState();
         VanillaMeleeAttack.cancelBuffered(ai);
         ai.pollInputFailure();

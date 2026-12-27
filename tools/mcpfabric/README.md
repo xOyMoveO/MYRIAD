@@ -133,7 +133,7 @@ Windows 优先读取现有 Loom 资源，再查用户共享库和 `%APPDATA%\.mi
 
 ## 架构与手工启动入口
 
-`client-adapter/` 是独立 Fabric 客户端测试模组，复用上游认证桥接及能力开关。通过 `KeyboardHandler.keyPress`、`MouseHandler.onButton` 发送真实 SDL 输入；技能、GUI 加点等仍由生产包和服务端校验。观察计数由测试 mixin 在真实处理函数入口采集。临时绑定使用未占用的 SDL F13–F24，1–20 tick 后恢复；鼠标 API 保持 0 左/1 右/2 中，内部映射到 SDL 常量。切世界、打开界面或玩家 STOP 会释放持有输入。
+`client-adapter/` 是独立 Fabric 客户端测试模组，复用上游认证桥接及能力开关。通过 `KeyboardHandler.keyPress`、`MouseHandler.onButton` 发送真实 SDL 输入；技能、GUI 加点等仍由生产包和服务端校验。观察计数由测试 mixin 在真实处理函数入口采集。临时绑定使用未占用的 SDL F13–F24，1–20 tick 后恢复；鼠标 API 为 0 左、1 右、2 中、3 和 4 分别对应侧键 4 和 5，内部映射到 SDL 常量。切世界、打开界面或玩家 STOP 会释放持有输入。
 
 以下底层脚本只供前台手动启动独立客户端。后台验收、自动化采集和清理均使用上述统一入口。
 
@@ -186,7 +186,7 @@ python tools/mcpfabric/call-rpc.py myriad.state --run-dir run-fabric-observer
 
 正式比赛开战后，使用 `myriad.input` 发送 `{"kind":"key","key":"key.myriad.tactical_map","holdTicks":20}`。先检查 `myriad.state` 的 `mapVersion`、`tacticalMapOpen` 与实际 GUI 像素区域 `tacticalMapView`，再按该区域计算位置。`{"kind":"map_move","x":120,"y":100}` 仅在战术图打开时向原生鼠标处理器提交移动，`tacticalMapX`、`tacticalMapY` 为实际光标位置，`tacticalMapTargetSerial` 为所选信号序号（无信号时为 0）。按下鼠标左键后移动再松开可核对拖动，或用原生方向键、Tab、数字键和回车。移动和点击均需玩家控制权限，地图移动还需界面操作及观察权限。
 
-双端分别回读 `mapSignals` 中的队内二维标记、序号和 `acknowledgements`。重试时保持发送间隔，并核对过期、取消和松键后的状态。验收适配器不直接提交标记或回应。
+`mapIntel` 与 `mapMemory` 只读客户端已获准的地形差异、接触点、设施、计时和最后位置。切换跟随者后先核对 `session` 与 `eye`。缺字段时不推断世界状态。开图过渡结束后再操作，读取光标结果确认落点。双端分别回读 `mapSignals` 中的队内二维标记、序号和 `acknowledgements`。用 `replies` 核对三个类别及本人选择，用 `mapStatuses` 核对分类、服务端剩余刻和到期。实测绑定用原始 `key.keyboard.m` 或已绑定的鼠标侧键，命名映射借用临时键，只能验证输入流程。重试时保持发送间隔，并核对过期、取消和松键后的状态。验收适配器不直接提交标记或回应。
 
 ## 第一人称固定机位截图
 
@@ -210,9 +210,17 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 使用已启动的隔离双端训练环境。执行 `python tools/mcpfabric/qinuo-combat-check.py`，依次采集伴飞集火、重明接管、合体与终焉、主炮齐射、屏障正背面与拆炮。可用 `--case armor`、`--case fort` 或 `--case counter` 单独重跑。工具通过训练界面选技能，按真实按键施放，输出到 `outputs/qinuo-383/`。每段保留双方帧、按键计数、视角序号、炮体与弹匣状态和静音合成片。结束后运行 `python tools/mcpfabric/dev-session.py down`，用 `status` 确认进程回收。
 
 
+### 防御塔实景采集
+
+仅在获授权验证仓库发行地图时运行 `MYRIAD_TOWER_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`。此专项固定读取仓库的[樱隙前线 3v3 缩小版](../../maps/cherry-rift-frontline/3v3-scaled/README.md)，核对 ZIP 摘要后解包到本工作树测试实例的全新目录。不接受个人存档路径，不覆盖原世界，不用于平衡验收。
+
+单个隔离客户端在集成服通过单人补位入口开局，服务端完成轮选和十秒准备后，移动观察者检查己方塔、近距塔身、原版模式和敌塔。使用测试伤害值调用正式伤害结算，检查扣血和摧毁。在独立副本中加墙，核对双方视野过滤，再查看水晶。取证在 `run-fabric-client-render-smoke/screenshots/`，文件名含 `tower-`，日志以 `[TOWER]` 标记。一次运行不能代替正式多端联机或完整对局验收。
+
 ### 战斗 HUD 取样
+
+`MYRIAD_HUD_LAYOUT_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在隔离单人世界运行 `BattleSevenClientChecks`。集成服配置方形小地图边界和一名离线队友，同步天刑技能、生命与法力。按 `layout-battle`、`layout-editor`、`layout-small`、`layout-heat` 采集 1920×1080（GUI 3）对局和编辑器、1280×960（GUI 4）对局及焚诀热量。使用相同的默认设置做前后对照。测试平台未配置塔和完整兵线，预期出现设施提示。旧版配置迁移可在同一隔离实例按顺序运行两个版本验证，勿覆盖个人配置。
 
 在隔离的客户端测试目录中运行 `MYRIAD_HUD_CAPTURE=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`。此选项仅用于本地 GameTest。开发机负载偏高时先等待资源空闲。测试会保留原配置并在采样结束后恢复界面模式、装饰和缩放值。
 
-- 使用既有 BattleSevenClientChecks 的合成战斗，焚诀站立、固定低血量。两种模式均使用同一地图和镜头。依次切至经典、完整、完整、经典。每段丢弃 16 帧，记录 60 帧，输出 `[MYRIAD-HUD]`。每种模式取一次截图。另检查战斗图鉴与坠入虚空后的阵亡等待。
+- 使用既有 BattleSevenClientChecks 的合成战斗，焚诀站立、固定低血量。两种模式均使用同一地图和镜头。依次切至原版、完整、完整、原版。日志的 `classic` 表示原版界面模式，现在两种模式均使用经典战斗布局。每段丢弃 16 帧，记录 60 帧，输出 `[MYRIAD-HUD]`。每种模式取一次截图。另检查战斗图鉴与坠入虚空后的阵亡等待。
 - 时间取自 `HudOverlay.extractRenderState` 的入口和返回，包含该层内部的同步处理。没有计入其他独立图层、GPU、呈现和输入延迟。此处比较同一提交中的两种显示模式。正式团战与改造前版本的热稳态对照、平均帧率和低帧仍需另测。

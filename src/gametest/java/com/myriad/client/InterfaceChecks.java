@@ -27,7 +27,8 @@ final class InterfaceChecks {
                 var l=TitleLayout.of(w,height);
                 var plate=HudGeometry.at(HudLayoutConfig.Element.INFO,HudLayoutConfig.defaults(HudLayoutConfig.Element.INFO),w,height);
                 int y=HudGeometry.noticeTop(plate,(w-150)/2,150);
-                h.assertTrue(y>=plate.y()+plate.h()+3 && y+14<height/2,"Reconnect overlaps clock or crosshair");
+                boolean clear = (w-150)/2 >= plate.x()+plate.w() || y >= plate.y()+plate.h()+3;
+                h.assertTrue(clear && y+14<height/2,"Reconnect overlaps faction or crosshair");
                 h.assertTrue(l.logoY()>=0 && l.logoY()+l.logoWidth()*3/4<l.top(),"logo/menu overlap");
                 h.assertTrue(l.left()+l.width()+l.height()+4<w,"resume actions clipped");
                 h.assertTrue(l.y(6)+l.height()<height-l.toolbar()-l.toolbar()/4,"footer overlap");
@@ -75,6 +76,17 @@ final class InterfaceChecks {
             h.assertTrue(saved.value(Option.UI_MODE)==2 && saved.value(Option.UI_PARTICLES)==0,"option bounds");
             h.assertTrue(saved.value(Option.ANIMATIONS)==0 && saved.value(Option.UI_QUALITY)==1,"preference migration");
             h.assertTrue(existing.snapshot().equals(saved.snapshot()),"HUD moved");
+            var id = new java.util.UUID(42, 1);
+            var mute = new ClientPreferences.Filter("Ally", true, false);
+            existing.applyMap(Map.of(Option.MAP_PALETTE,4,Option.MAP_ALLY,0xFF8B01,Option.MAP_LOW,1),
+                    Map.of(id,mute));
+            existing.resetHud();
+            var filters = new ClientPreferences(dir,640,360);
+            h.assertTrue(filters.filter(id).equals(mute) && filters.value(Option.MAP_ALLY)==0xFF8B01
+                    && filters.value(Option.MAP_PALETTE)==4 && filters.value(Option.MAP_LOW)==1,
+                    "E7 player filters, colors and low settings survive a layout reset");
+            filters.applyMap(Map.of(), Map.of(id,new ClientPreferences.Filter("Ally",false,false)));
+            h.assertTrue(new ClientPreferences(dir,480,270).filters().isEmpty(), "E7 remove player filter");
             Files.delete(dir.resolve("myriad-client.json"));
             var file=dir.resolve("myriad-client.json");
             Files.createDirectory(file);

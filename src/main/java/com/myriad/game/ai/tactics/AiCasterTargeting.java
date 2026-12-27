@@ -12,9 +12,9 @@ final class AiCasterTargeting {
     static Vec3 impact(Context c, double ticks) {
         var target = c.focus();
         if (target.crowdControlled || c.difficulty() == AiDifficulty.EASY) return target.lastKnownPos;
-        double lead = c.difficulty() == AiDifficulty.HARD ? ticks : ticks * .5;
-        Vec3 delta = target.lastKnownVel.multiply(1, 0, 1).scale(lead);
-        return target.lastKnownPos.add(delta.lengthSqr() > 9 ? delta.normalize().scale(3) : delta);
+        double age = Math.clamp(c.now() - target.lastObservedTick, 0, 7);
+        double lead = c.difficulty() == AiDifficulty.HARD ? ticks + age * .8 : ticks * .65 + age * .4;
+        return target.lastKnownPos.add(target.lead(lead, 3, c.difficulty()));
     }
 
     static Vec3 within(Context c, Vec3 point, double range) {

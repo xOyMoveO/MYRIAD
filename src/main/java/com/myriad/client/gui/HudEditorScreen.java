@@ -58,6 +58,8 @@ public final class HudEditorScreen extends Screen {
                 add(Component.literal("▼"),5+panel/2,26+16*rows,panel/2,14,()->{first++;init();}).active=first+rows<EDITABLE.size();
             }
         }
+        if (selected == Element.MINIMAP)
+            add(text("map_options"), width-107, 25, 101, 18, () -> minecraft.gui.setScreen(new MapOptionsScreen(this)));
         int x=width-6;
         for (boolean redo : new boolean[]{true,false}) {
             x-=48;

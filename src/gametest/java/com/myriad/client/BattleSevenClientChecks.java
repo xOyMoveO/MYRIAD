@@ -4,6 +4,7 @@ import com.myriad.client.state.DeathRecapStore;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
+import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.ModState;
 import com.myriad.character.SkillSystem;
@@ -26,6 +27,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Physical client, integrated server, and an isolated generated world. */
 public final class BattleSevenClientChecks implements FabricClientGameTest {
+    private static final boolean CAPTURE_LAYOUT = "1".equals(System.getenv("MYRIAD_HUD_LAYOUT_CAPTURE"));
+
     @Override public void runTest(ClientGameTestContext client) {
         if (System.getenv("MYRIAD_TRIAL_SMOKE") != null) return;
         if (Boolean.getBoolean("myriad.keyHintClientTest") || Boolean.getBoolean("myriad.minimapClientTest")
@@ -50,6 +53,7 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
             server.runOnServer(mc -> setHealth(mc, 200));
             client.waitFor(mc -> ClientDataHolder.get() != null && ClientDataHolder.get().health() == 200);
             client.takeScreenshot("battle-seven-health-20");
+            if (CAPTURE_LAYOUT) captureLayout(client, server);
             HudCostCapture.record(client);
             if (HudCostCapture.ENABLED) {
                 client.runOnClient(mc -> mc.gui.setScreen(new com.myriad.client.gui.lobby.HeroArchiveScreen(null)));
@@ -101,6 +105,14 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
         snapshot.getAsJsonArray("queueRoster").add(offline.toString());
         snapshot.getAsJsonArray("pickOrder").add(p.getUUID().toString());
         snapshot.getAsJsonArray("pickOrder").add(offline.toString());
+        if (CAPTURE_LAYOUT) {
+            var ally = new UUID(0, 81);
+            snapshot.getAsJsonObject("factions").addProperty(ally.toString(), Faction.GUARDIAN.getName());
+            snapshot.getAsJsonObject("queueNames").addProperty(ally.toString(), "Qinghe");
+            snapshot.getAsJsonObject("charPicks").addProperty("yunsheng", ally.toString());
+            snapshot.getAsJsonArray("queueRoster").add(ally.toString());
+            snapshot.getAsJsonArray("pickOrder").add(ally.toString());
+        }
         GameManager.restore(snapshot, server);
         var waiting = new com.google.gson.JsonObject();
         var row = new com.google.gson.JsonObject();
@@ -114,6 +126,54 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
         p.teleportTo(origin.x, origin.y, origin.z);
         setHealth(server, 200);
         return origin;
+    }
+
+    /** Real integrated-server snapshots, with an offline ally and a synthetic square arena. */
+    private static void captureLayout(ClientGameTestContext client, TestServerContext server) {
+        var input = client.getInput();
+        int scale = client.computeOnClient(mc -> mc.options.guiScale().get());
+        input.resizeWindow(1920, 1080);
+        client.runOnClient(mc -> {
+            mc.options.guiScale().set(3);
+            mc.resizeGui();
+        });
+        server.runOnServer(mc -> {
+            var player = mc.getPlayerList().getPlayers().getFirst();
+            var floor = player.blockPosition();
+            MapSystem.activate(new MapSystem.Layout(java.util.Map.of(
+                    1, floor.offset(-48, 0, -48), 2, floor.offset(48, 0, -48),
+                    3, floor.offset(48, 0, 48), 4, floor.offset(-48, 0, 48)), null));
+            MapSystem.tick(mc.overworld());
+            com.myriad.network.payload.TeamStatusPayload.sync(mc);
+            var data = PlayerDataProvider.get(player);
+            data.setCharacterId("tianxing");
+            for (int i : new int[]{0, 2, 3, 4, 6}) data.setSkillLevel(FirstGroupSkills.node("tianxing", i).getId(), 1);
+            data.setMana(150);
+            setHealth(mc, 680);
+        });
+        client.waitFor(mc -> com.myriad.client.state.MinimapClientState.configured()
+                && com.myriad.client.hud.TeamHudOverlay.visibleNow()
+                && "tianxing".equals(ClientDataHolder.characterId()) && mc.gui.screen() == null, 100);
+        client.waitTicks(6);
+        client.takeScreenshot("layout-battle");
+        client.runOnClient(mc -> mc.gui.setScreen(new com.myriad.client.gui.HudEditorScreen(null)));
+        client.waitTicks(5);
+        client.takeScreenshot("layout-editor");
+        client.runOnClient(mc -> mc.gui.screen().onClose());
+        input.resizeWindow(1280, 960);
+        client.runOnClient(mc -> { mc.options.guiScale().set(4); mc.resizeGui(); });
+        client.waitTicks(5);
+        client.takeScreenshot("layout-small");
+        server.runOnServer(mc -> {
+            var player = mc.getPlayerList().getPlayers().getFirst();
+            PlayerDataProvider.get(player).setCharacterId("fenjue");
+            setHealth(mc, 200);
+        });
+        client.waitFor(mc -> "fenjue".equals(ClientDataHolder.characterId()), 60);
+        client.waitTicks(4);
+        client.takeScreenshot("layout-heat");
+        client.runOnClient(mc -> { mc.options.guiScale().set(scale); mc.resizeGui(); });
+        input.resizeWindow(854, 480);
     }
 
     private static void setHealth(MinecraftServer server, float health) {

@@ -88,6 +88,7 @@ public final class LuoxiaInput {
         if (owner != 0 && connection == mc.getConnection()) finish(mc, true);
     }
 
+    static boolean drawing() { return owner != 0; }
     public static boolean consumesUse() { return consumeUse; }
     public static void afterKeybinds() { if ((down & USE) == 0) consumeUse = false; }
 

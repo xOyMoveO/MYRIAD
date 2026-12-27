@@ -4,7 +4,11 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.hud.HudGeometry;
 import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.overlay.ControlStatusOverlay;
 import com.myriad.network.payload.EnemyHealthPayload;
+import com.myriad.registry.ModEntities;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -63,7 +67,8 @@ public final class EnemyHealthBars {
 
     public static boolean managed(Entity target) {
         if (target instanceof com.myriad.game.lane.LaneMinionEntity) return true;
-        if (target instanceof com.myriad.game.lane.DefenseTowerEntity && Astral.enabled()) return true;
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity)
+            return target.getType() == ModEntities.DEFENSE_TOWER.get() || Astral.enabled();
         var custom = target.getCustomName();
         if (custom == null) return false;
         if (custom.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text)
@@ -76,7 +81,7 @@ public final class EnemyHealthBars {
         HealthPlate.Motion m = motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion());
         m.update(e, now);
         gui.pose().pushMatrix();
-        gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,46);
+        gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,22);
         HealthPlate.draw(gui,font,e,name,HealthPlate.number(e,true),false,false,m,now);
         gui.pose().popMatrix();
     }
@@ -99,6 +104,16 @@ public final class EnemyHealthBars {
         return e;
     }
 
+    private static String towerTitle(Entity target) {
+        var name = target.getCustomName();
+        if (name != null && name.getContents() instanceof TranslatableContents text
+                && text.getKey().equals("entity.myriad.lane_tower") && text.getArgs().length >= 3) {
+            var args = text.getArgs();
+            return Component.translatable("hud.myriad.tower_label", args[0], args[1], args[2]).getString();
+        }
+        return target.getType().getDescription().getString();
+    }
+
     private record Plate(Entry e, String name, int x, int y, float distance, boolean focus, boolean self) {}
     private record Placement(int x, int y, float scale, String name, String number, boolean compact,
                              int alpha, OverheadControlRow.Bounds bounds) {}
@@ -109,7 +124,10 @@ public final class EnemyHealthBars {
         boolean fullHp = p.e.maximum() > 0 && p.e.health() >= p.e.maximum() - 0.5f;
         boolean lowPriorityAllyMinion = kind == Kind.MINION && p.e.ally() && fullHp && !p.focus && visibleMinions >= 6;
         float scale = style.scale();
-        int[] offsets = kind == Kind.HERO || kind == Kind.BOSS
+        boolean tower = kind == Kind.TOWER;
+        var controls = tower ? ControlStatusOverlay.footprint() : null;
+        int[] offsets = tower ? new int[]{0, -12, -24, -36, -48, 16, 32, 48}
+                : kind == Kind.HERO || kind == Kind.BOSS
                 ? new int[]{0, -9, -18, -27, -36, 9}
                 : lowPriorityAllyMinion
                         ? new int[]{0, -7}
@@ -119,9 +137,11 @@ public final class EnemyHealthBars {
             String name = style.hideName() || (compact && kind != Kind.BOSS && kind != Kind.HERO)
                     || (mode == 2 && kind == Kind.HERO && !p.focus)
                     ? "" : p.name;
-            String number = mode != 0 || (compact && kind != Kind.BOSS && !p.focus)
+            String number = tower ? HealthPlate.number(p.e, p.focus)
+                    : mode != 0 || (compact && kind != Kind.BOSS && !p.focus)
                     ? "" : HealthPlate.number(p.e, p.focus);
-            int top = name.isEmpty() && number.isEmpty() ? 3
+            int top = tower ? (name.isEmpty() ? 3 : 15)
+                    : name.isEmpty() && number.isEmpty() ? 3
                     : name.isEmpty() || number.isEmpty() || kind == Kind.BOSS ? 13 : 23;
             int text = (Math.max(font.width(name), font.width(number)) + 1) / 2 + 2;
             int half = HealthPlate.width(kind) / 2;
@@ -132,11 +152,21 @@ public final class EnemyHealthBars {
             Integer x = viewport.center(p.x, left, right, scale, mode == 2);
             if (x == null) continue;
             int bottomExtent = kind == Kind.MINION ? 7 : (kind == Kind.HERO && compact ? 10 : 14);
+            int anchor = p.y;
+            if (tower) {
+                int min = (int) Math.ceil(viewport.top() + top * scale) + 4;
+                int max = (int) Math.floor(viewport.bottom() - bottomExtent * scale) - 4;
+                if (min > max) continue;
+                anchor = Math.clamp(p.y - Math.round(17 * scale), min, max);
+            }
             for (int offset : offsets) {
-                int y = p.y + Math.round(offset * scale);
+                int y = anchor + Math.round(offset * scale);
                 var bounds = new OverheadControlRow.Bounds(x - left * scale, y - top * scale, x + right * scale,
                         y + bottomExtent * scale);
                 if (bounds.top() < viewport.top() || bounds.bottom() > viewport.bottom()) continue;
+                if (tower && controls != null && bounds.left() < controls.x() + controls.w() + 2
+                        && bounds.right() > controls.x() - 2 && bounds.top() < controls.y() + controls.h() + 2
+                        && bounds.bottom() > controls.y() - 2) continue;
                 if (taken.stream().noneMatch(bounds::overlaps))
                     return new Placement(x, y, scale, name, number, compact, style.alpha(), bounds);
             }
@@ -179,14 +209,23 @@ public final class EnemyHealthBars {
         for (Entry e : snapshot.entries()) {
             var target = world.getEntity(e.entityId());
             if (target == null || visible(target) == null) continue;
-            if (e.kind().building() && !Astral.enabled()) continue;
+            if (e.kind() == Kind.CRYSTAL && !Astral.enabled()) continue;
             double headLift = e.kind() == Kind.HERO ? .42 : .30;
             Vec3 head = target.getPosition(partialTick).add(0, target.getBbHeight() + headLift, 0);
             Vec3 offset = head.subtract(camera.position());
             if (offset.dot(new Vec3(camera.forwardVector())) <= 0) continue;
             var pt = mc.gameRenderer.projectPointToScreen(head);
             int x = (int)((pt.x+1)*width*.5), y = (int)((1-pt.y)*height*.5);
-            if (x<0 || x>width || y<0 || y>height) continue;
+            if (e.kind() == Kind.TOWER) {
+                var base = target.getPosition(partialTick);
+                if (base.subtract(camera.position()).dot(new Vec3(camera.forwardVector())) <= 0) continue;
+                var foot = mc.gameRenderer.projectPointToScreen(base);
+                var anchor = HealthBarViewport.towerAnchor((pt.x + 1) * width * .5, (1 - pt.y) * height * .5,
+                        (foot.x + 1) * width * .5, (1 - foot.y) * height * .5, width, height);
+                if (anchor == null) continue;
+                x = anchor.x();
+                y = anchor.y();
+            } else if (x<0 || x>width || y<0 || y>height) continue;
             if (!fixedFocus && target != eye) {
                 var contact = target.getBoundingBox().clip(origin, end);
                 if (contact.isPresent() && origin.distanceToSqr(contact.get()) < nearest) {
@@ -194,9 +233,9 @@ public final class EnemyHealthBars {
                     focused = target;
                 }
             }
-            String name = com.myriad.MyriadClient.entityDisplayName(target);
-            // The server-supplied building title already contains health. Never duplicate the number row.
-            if (e.kind().building() && !HealthOptions.enabled(HealthOptions.Toggle.NUMBERS)) name = "";
+            // A tower's name supplies faction, lane and tier only. Its bar and digits share one health sample.
+            String name = e.kind() == Kind.TOWER ? towerTitle(target) : com.myriad.MyriadClient.entityDisplayName(target);
+            if (e.kind() == Kind.CRYSTAL && !HealthOptions.enabled(HealthOptions.Toggle.NUMBERS)) name = "";
             plates.add(new Plate(e,name,x,y,eye.distanceTo(target),false,target==observer));
             seen.add(e.playerId());
             motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion()).update(e,now);

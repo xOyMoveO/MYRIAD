@@ -32,6 +32,7 @@ public final class ControlStatusOverlay {
     private enum Covered { STUN, ROOT, IMMUNE, UNSTOPPABLE, GUARD }
     private static final EnumSet<Covered> drawn = EnumSet.noneOf(Covered.class);
     private static final List<Badge> badges = new ArrayList<>();
+    private static HudGeometry.Box footprint;
     private static int[] widths = new int[4];
     private static net.minecraft.client.multiplayer.ClientLevel world;
     private static long received;
@@ -49,6 +50,7 @@ public final class ControlStatusOverlay {
         }
     }
     public static void reset() {
+        footprint = null;
         towers.clear();
         towerWorld = null;
         latest = EMPTY;
@@ -92,7 +94,16 @@ public final class ControlStatusOverlay {
     }
 
     private static String seconds(int ticks) { return String.format(Locale.ROOT, "%.1f", ticks / 20d); }
+    /** Screen-space footprint for this frame, so a projected tower cannot obscure the lock warning. */
+    public static HudGeometry.Box footprint() {
+        // The tactical map draws controls after the world plates, so never reuse the previous frame.
+        if (com.myriad.client.input.TacticalMapInput.isOpen()
+                || com.myriad.client.render.MinimapOverlay.isHeld()) return null;
+        return footprint;
+    }
+
     public static void render(GuiGraphicsExtractor gui, Font font, boolean combatPanel) {
+        footprint = null;
         drawn.clear();
         badges.clear();
         var s = current();
@@ -137,6 +148,12 @@ public final class ControlStatusOverlay {
             y += 9;
         }
         gui.pose().popMatrix();
+        footprint = bounds(sw, top, width, height, scale);
+    }
+
+    private static HudGeometry.Box bounds(int screenWidth, float top, int width, int height, float scale) {
+        int w = (int) Math.ceil(width * scale);
+        return new HudGeometry.Box((screenWidth - w) / 2, (int) top, w, (int) Math.ceil(height * scale), scale);
     }
 
     private static final int STUN = 0xFFFFCC6A, ROOT = 0xFF9CDFFF, SILENCE = 0xFFD5AEFF;
@@ -255,6 +272,9 @@ public final class ControlStatusOverlay {
         if (immune > 0) drawn.add(Covered.IMMUNE);
         if (unstoppable > 0) drawn.add(Covered.UNSTOPPABLE);
         if (guard) drawn.add(Covered.GUARD);
+        int span = hint == null ? 0 : width;
+        for (int i = 0; i < lines; i++) span = Math.max(span, widths[i]);
+        footprint = bounds(sw, top, span, height, scale);
     }
 
     private static void dial(GuiGraphicsExtractor g, Font font, int x, int y, Badge b) {

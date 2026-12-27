@@ -1,11 +1,10 @@
 package com.myriad.client.hud;
 
-import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.astral.Astral;
-import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.render.HealthBarFx;
 import com.myriad.client.render.HealthBarMotion;
 import com.myriad.client.render.HealthBarSkin;
@@ -22,7 +21,6 @@ import com.myriad.client.hud.CombatHudSkin.Slice;
 import com.myriad.client.hud.CombatHudState.SkillStatus;
 import com.myriad.client.hud.CombatHudState.Slot;
 import com.myriad.client.hud.CombatHudState.Snapshot;
-import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.AttackIndicatorStatus;
@@ -36,7 +34,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 
 public final class CombatHudOverlay {
-    private static final int WHITE = 0xFFF6F0DF;
+    static final int WHITE = 0xFFF6F0DF;
     private static final int TEXT_DIM = 0xFFC2CCCF;
     private static final int MANA = 0xFF508EBA;
     private static final int LIFE = 0xFFA74152;
@@ -271,77 +269,6 @@ public final class CombatHudOverlay {
         return CombatHudLayout.hotbar(width, height, left, right);
     }
 
-    private static void drawPanel(GuiGraphicsExtractor gui, Font font, Layout layout, Snapshot state,
-                                  List<CombatHudRoleStatus.Row> roleRows, List<Component> controls, boolean skin,
-                                  boolean live) {
-        boolean full = !layout.attackRow();
-        boolean hasMedallion = !layout.compact();
-        int bodyTop = layout.bodyTop();
-        int bodyHeight = layout.height() - bodyTop;
-        int panelLeft = hasMedallion ? (full ? 28 : 24) : 0;
-        int panelTop = bodyTop + 3;
-        int panelRight = layout.width();
-        int panelBottom = bodyTop + bodyHeight - 1;
-        boolean lowHp = state.health() / Math.max(1.0F, state.maxHealth()) < .30F;
-        if (Astral.enabled() && Option.HUD_DECOR.on()) {
-            drawAstral(gui, font, layout, state, roleRows, controls, skin, live);
-            return;
-        }
-
-        drawMobaFrame(gui, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop, lowHp);
-
-        // Long bottom HP & Mana/Heat bars (drawn before medallion so the circular rim overlaps cleanly)
-        int barX = hasMedallion ? (full ? 52 : 46) : GAP;
-        int barRight = panelRight - (full ? 6 : 5);
-        int hpY = bodyTop + (full ? 40 : 34);
-        int hpH = 10;
-        int manaY = hpY + hpH + 1;
-        int manaH = 8;
-        drawHealth(gui, font, state, barX, barRight, hpY, hpH, skin, live);
-        drawManaOrHeat(gui, font, state, barX - (hasMedallion ? 2 : 0), barRight, manaY, manaH, skin);
-
-        // Top skill row: Passive (left) + 4 Active slots (Q/W/E/R) with bottom rank pips + D/F side slots
-        int passiveSize = full ? 20 : 18;
-        int skillSize = full ? 26 : 22;
-        int skillStep = full ? 29 : (hasMedallion ? 25 : 24);
-        int passiveX = hasMedallion ? (full ? 62 : 54) : GAP;
-        int passiveY = bodyTop + (full ? 9 : 8);
-        int firstSkillX = passiveX + passiveSize + (full ? 4 : 2);
-        int skillY = bodyTop + (full ? 7 : 6);
-        int pipY = skillY + skillSize + 2;
-
-        drawSkillSlot(gui, font, state.passive(), passiveX, passiveY, passiveSize, skin, 0, null, false);
-        for (int i = 0; i < 4; i++) {
-            int sx = firstSkillX + i * skillStep;
-            drawSkillSlot(gui, font, state.activeSlots().get(i), sx, skillY, skillSize, skin, pipY, null, false);
-        }
-
-        // Right-side D/F style utility slots (Basic Attack + Gold)
-        int sideX = firstSkillX + 4 * skillStep + (full ? 3 : 1);
-        int sideSize = 22;
-        int sideY = bodyTop + (full ? 9 : 6);
-        drawAttackBox(gui, font, state, sideX, sideY, sideSize, skin);
-        if (full) {
-            drawGoldBox(gui, font, state, sideX + sideSize + 4, sideY, panelRight - 6 - (sideX + sideSize + 4), sideSize, skin);
-        }
-
-        // Left circular hero medallion (overlaps left end of main frame & bars just like classic MOBA HUD)
-        if (hasMedallion) {
-            int medSize = full ? 62 : 56;
-            drawMedallion(gui, font, state, 0, bodyTop, medSize);
-        } else {
-            // Ultra-narrow fallback: show level & unspent points in floating header
-            String lv = "Lv." + state.level();
-            gui.fill(GAP, bodyTop - 10, GAP + font.width(lv) + 6, bodyTop - 1, 0xD00B171D);
-            border(gui, GAP, bodyTop - 10, font.width(lv) + 6, 9, 0xFFC49E5A);
-            gui.text(font, lv, GAP + 3, bodyTop - 9, WHITE, false);
-            drawSkillPoints(gui, font, state.skillPoints(), GAP + font.width(lv) + 26, bodyTop - 10);
-        }
-
-        // Floating role status & control pills cleanly tucked above the main frame
-        drawFloatingHeader(gui, font, layout, state, roleRows, controls, panelLeft, panelRight, bodyTop, full, skin);
-    }
-
     private static final int[] previousCooldown = new int[4];
     private static final long[] readyUntil = new long[4];
 
@@ -366,12 +293,97 @@ public final class CombatHudOverlay {
         return mask;
     }
 
-    private static boolean detailedTrim() {
-        return Option.UI_MODE.value() == 0 && Option.UI_QUALITY.value() > 0;
+    private static void drawPanel(GuiGraphicsExtractor gui, Font font, Layout layout, Snapshot state,
+                                  List<CombatHudRoleStatus.Row> roleRows, List<Component> controls, boolean skin,
+                                  boolean live) {
+        boolean full = !layout.attackRow();
+        boolean hasMedallion = !layout.compact();
+        int bodyTop = layout.bodyTop();
+        int bodyHeight = layout.height() - bodyTop;
+        int panelLeft = hasMedallion ? (full ? 28 : 24) : 0;
+        int panelTop = bodyTop + 3;
+        int panelRight = layout.width();
+        int panelBottom = bodyTop + bodyHeight - 1;
+        boolean lowHp = state.health() / Math.max(1.0F, state.maxHealth()) < .30F;
+
+        drawMobaFrame(gui, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop, lowHp);
+
+        // Long bottom HP & Mana/Heat bars (drawn before medallion so the circular rim overlaps cleanly)
+        int barX = hasMedallion ? (full ? 52 : 46) : GAP;
+        int barRight = panelRight - (full ? 6 : 5);
+        int hpY = bodyTop + (full ? 40 : 34);
+        int hpH = 10;
+        int manaY = hpY + hpH + 1;
+        int manaH = 8;
+        drawHealth(gui, font, state, barX, barRight, hpY, hpH, skin, live);
+        if (state.unlimitedMana() || state.maxMana() > 0 || state.character() == com.myriad.character.CharacterType.FENJUE)
+            drawManaOrHeat(gui, font, state, barX - (hasMedallion ? 2 : 0), barRight, manaY, manaH, skin);
+
+        // Top skill row: Passive (left) + 4 Active slots (Q/W/E/R) with bottom rank pips + D/F side slots
+        int passiveSize = full ? 20 : 18;
+        int skillSize = full ? 26 : 22;
+        int skillStep = full ? 29 : (hasMedallion ? 25 : 24);
+        int passiveX = hasMedallion ? (full ? 62 : 54) : GAP;
+        int passiveY = bodyTop + (full ? 9 : 8);
+        int firstSkillX = passiveX + passiveSize + (full ? 4 : 2);
+        int skillY = bodyTop + (full ? 7 : 6);
+        int pipY = skillY + skillSize + 2;
+
+        int hints = live ? learningHints(ClientDataHolder.get(), state) : 0;
+        drawSkillSlot(gui, font, state.passive(), passiveX, passiveY, passiveSize, true, skin, 0, state);
+        CombatHudTrim.drawCornerKeyTag(gui, font, passiveX, passiveY + passiveSize, PASSIVE_TAG.getString(), false);
+        if ((hints & PASSIVE_HINT) != 0) CombatHudTrim.learn(gui, passiveX, passiveY, false);
+        long now = net.minecraft.util.Util.getMillis();
+        for (int i = 0; i < 4; i++) {
+            int sx = firstSkillX + i * skillStep;
+            Slot slot = state.activeSlots().get(i);
+            drawSkillSlot(gui, font, slot, sx, skillY, skillSize, false, skin, pipY, state);
+            if (live) {
+                if (previousCooldown[i] > 0 && slot.status() == SkillStatus.READY) readyUntil[i] = now + 180;
+                previousCooldown[i] = slot.cooldownTicks();
+                if (now < readyUntil[i] && slot.status() == SkillStatus.READY && !casting(slot, state)
+                        && motionAllowed()) {
+                    border(gui, sx - 1, skillY - 1, skillSize + 2, skillSize + 2, 0xFFFFF5B6);
+                }
+            }
+            if ((hints & (1 << i)) != 0) CombatHudTrim.learn(gui, sx, skillY, slot.rank() > 0);
+        }
+
+        // Right-side D/F style utility slots (Basic Attack + Gold)
+        int sideX = firstSkillX + 4 * skillStep + (full ? 3 : 1);
+        int sideSize = 22;
+        int sideY = bodyTop + (full ? 9 : 6);
+        drawAttackBox(gui, font, state, sideX, sideY, sideSize, skin);
+        if (full) {
+            drawGoldBox(gui, font, state, sideX + sideSize + 4, sideY, panelRight - 6 - (sideX + sideSize + 4), sideSize, skin);
+        }
+
+        // Left circular hero medallion (overlaps left end of main frame & bars just like classic MOBA HUD)
+        if (hasMedallion) {
+            int medSize = full ? 62 : 56;
+            CombatHudTrim.drawMedallion(gui, font, state, 0, bodyTop, medSize);
+        } else {
+            // Ultra-narrow fallback: show level & unspent points in floating header
+            String lv = "Lv." + state.level();
+            gui.fill(GAP, bodyTop - 10, GAP + font.width(lv) + 6, bodyTop - 1, 0xD00B171D);
+            border(gui, GAP, bodyTop - 10, font.width(lv) + 6, 9, 0xFFC49E5A);
+            gui.text(font, lv, GAP + 3, bodyTop - 9, WHITE, false);
+            CombatHudTrim.drawSkillPoints(gui, font, state.skillPoints(), GAP + font.width(lv) + 26, bodyTop - 10);
+        }
+
+        // Floating role status & control pills cleanly tucked above the main frame
+        drawFloatingHeader(gui, font, layout, state, roleRows, controls, panelLeft, panelRight, bodyTop, full, skin);
     }
 
-    /** Shared with the layout editor. Text and critical marks always remain fully opaque. */
+    /** Map background. The caller owns projection, clipping and any map-specific opacity. */
     public static void plate(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, 0xDD05080B);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFFE4C56A);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xC9131B22);
+    }
+
+    /** Event cards stay independent of the combat layout. */
+    public static void eventPlate(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         int opacity = Option.HUD_OPACITY.value();
         if (opacity == 100 && Option.HUD_DECOR.on()) {
             Astral.panel(g, x, y, w, h);
@@ -381,64 +393,13 @@ public final class CombatHudOverlay {
         }
     }
 
-    private static void drawAstral(GuiGraphicsExtractor g, Font font, Layout layout, Snapshot state,
-            List<CombatHudRoleStatus.Row> roles, List<Component> controls, boolean skin, boolean live) {
-        int w = layout.width(), y = layout.bodyTop(), h = layout.height() - y;
-        boolean full = !layout.attackRow(), portrait = !layout.compact();
-        int x = portrait ? h - 1 : 6;
-        plate(g, 0, y, w, h);
-        if (portrait) {
-            int size = h - 13;
-            CharacterPortrait.draw(g, state.character(), 6, y + 6, size, 1f);
-            border(g, 5, y + 5, size + 2, size + 2, Astral.GOLD);
-            CombatHudTrim.portrait(g, state.character(), 5, y + 5, size + 2, detailedTrim());
-            String badge = "Lv." + state.level();
-            int bw = font.width(badge) + 6, bx = 6 + (size - bw) / 2;
-            g.fill(bx, y + h - 14, bx + bw, y + h - 3, 0xEF050F20);
-            border(g, bx, y + h - 14, bw, 11, Astral.GOLD);
-            g.text(font, badge, bx + 3, y + h - 13, Astral.GOLD, false);
-        } else {
-            g.text(font, "Lv." + state.level(), 2, y - 9, Astral.GOLD);
-        }
-        drawHealth(g, font, state, x, w - 6, y + 4, 10, skin, live);
-        if (state.maxMana() > 0 || state.character() == com.myriad.character.CharacterType.FENJUE)
-            drawManaOrHeat(g, font, state, x, w - 6, y + 15, 8, skin);
-        g.fill(x, y + 24, w - 6, y + 26, 0xDD031122);
-        int xp = state.maxLevel() ? w - 6 - x : length(w - 6 - x, state.xp() / (float)Math.max(1, state.xpToNext()));
-        g.fill(x, y + 24, x + xp, y + 26, Astral.GOLD);
-        int size = full ? 25 : 21, sy = y + 29, gap = full ? 5 : 3;
-        int hints = live ? learningHints(ClientDataHolder.get(), state) : 0;
-        drawSkillSlot(g, font, state.passive(), x, sy + 1, size - 2, skin, 0, state, false);
-        drawCornerKeyTag(g, font, x, sy + size - 1, PASSIVE_TAG.getString(), false);
-        if ((hints & PASSIVE_HINT) != 0) CombatHudTrim.learn(g, x, sy + 1, false);
-        long now = net.minecraft.util.Util.getMillis();
-        boolean motion = live && Astral.motion() && !Option.FLASH_LIMIT.on();
-        for (int i = 0; i < 4; i++) {
-            Slot slot = state.activeSlots().get(i);
-            int sx = x + (i + 1) * (size + gap) - 2;
-            boolean ultimate = i == 3;
-            int actual = ultimate ? size + 2 : size;
-            int top = ultimate ? sy - 1 : sy;
-            if (live) {
-                if (previousCooldown[i] > 0 && slot.status() == SkillStatus.READY) readyUntil[i] = now + 180;
-                previousCooldown[i] = slot.cooldownTicks();
-            }
-            drawSkillSlot(g, font, slot, sx, top, actual, skin, sy + size + 2, state,
-                    motion && now < readyUntil[i]);
-            if ((hints & (1 << i)) != 0) CombatHudTrim.learn(g, sx, top, slot.status() != SkillStatus.LOCKED);
-        }
-        int side = x + 5 * (size + gap) - 1;
-        drawAttackBox(g, font, state, side, sy, 21, skin);
-        if (full) drawGoldBox(g, font, state, side + 23, sy, w - 4 - side - 23, 21, skin);
-        if (state.skillPoints() > 0) drawSkillPoints(g, font, state.skillPoints(), side + 23, y + h - 10);
-        if (state.health() < .15f * state.maxHealth()) {
-            g.fill(x + 1, y + 5, x + 11, y + 13, 0xFFE24045);
-            g.text(font, "!", x + 5, y + 5, WHITE, false);
-        }
-        drawFloatingHeader(g, font, layout, state, roles, controls, 0, w, y, full, skin);
-    }
-
     private static void drawMobaFrame(GuiGraphicsExtractor gui, int x, int y, int w, int h, boolean lowHp) {
+        int opacity = Option.HUD_OPACITY.value();
+        if (opacity < 100 || !Option.HUD_DECOR.on()) {
+            gui.fill(x, y, x + w, y + h, (opacity * 242 / 100 << 24) | 0x0B171D);
+            border(gui, x, y, w, h, lowHp ? 0xFFD94F5E : 0xFF9C7B42);
+            return;
+        }
         // Outer drop shadow & crisp dark silhouette
         gui.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xA803080B);
         // Sculptured antique gold outer rim (lit top edge, warm sides, shaded bronze bottom)
@@ -457,63 +418,6 @@ public final class CombatHudOverlay {
         gui.fill(x + w - 3, y + h - 3, x + w - 2, y + h - 2, 0xAAEAD088);
         if (lowHp) {
             border(gui, x, y, w, h, 0xFFD94F5E);
-        }
-    }
-
-    private static void drawMedallion(GuiGraphicsExtractor gui, Font font, Snapshot state, int x, int y, int size) {
-        float cx = x + size * (66.0F / 128.0F);
-        float cy = y + size * (62.0F / 128.0F);
-        // 1. Portrait centered inside circular aperture (size = 58.6% fills hole while corners hide under rim)
-        int portSize = Math.round(size * 0.586F);
-        int portX = Math.round(cx - portSize * 0.5F);
-        int portY = Math.round(cy - portSize * 0.5F);
-        gui.fill(portX, portY, portX + portSize, portY + portSize, 0xFF0E1A20);
-        if (!CharacterPortrait.draw(gui, state.character(), portX, portY, portSize, 1.0F)) {
-            String name = Component.translatable("character.myriad." + state.character().getId()).getString();
-            centered(gui, font, name.isEmpty() ? "?" : name.substring(0, 1), portX, portY + portSize / 2 - 4, portSize, WHITE);
-        }
-
-        // 2. High-res circular gold medallion frame + left 3-segment wing + bottom-right level socket
-        if (SkillIcon.hasResource(CombatHudSkin.MEDALLION_PATH)) {
-            CombatHudSkin.drawMedallion(gui, x, y, size);
-        } else {
-            border(gui, portX - 2, portY - 2, portSize + 4, portSize + 4, 0xFFD8B76E);
-        }
-
-        // 3. Dynamic glowing XP arc nested along the right recessed channel (+50 deg -> -64 deg)
-        float xpFrac = state.maxLevel() ? 1.0F : Math.clamp(state.xp() / (float) Math.max(1, state.xpToNext()), 0.0F, 1.0F);
-        drawXpArc(gui, cx, cy, size * (43.25F / 128.0F), xpFrac, state.maxLevel());
-
-        // 4. Crisp hero level number centered in bottom-right circular level badge
-        int lvCx = Math.round(x + size * (95.0F / 128.0F));
-        int lvCy = Math.round(y + size * (96.0F / 128.0F));
-        String lvText = Integer.toString(state.level());
-        float lvScale = lvText.length() > 1 ? 0.78F : 0.90F;
-        gui.pose().pushMatrix();
-        gui.pose().translate(lvCx, lvCy);
-        gui.pose().scale(lvScale);
-        gui.text(font, lvText, -font.width(lvText) / 2, -4, WHITE);
-        gui.pose().popMatrix();
-
-        // 5. Unspent skill points gold badge on upper-right edge of medallion
-        if (state.skillPoints() > 0) {
-            drawSkillPoints(gui, font, state.skillPoints(), x + size - 1, y + 2);
-        }
-    }
-
-    private static void drawXpArc(GuiGraphicsExtractor gui, float cx, float cy, float radius, float fraction, boolean maxLevel) {
-        if (fraction <= 0.005F) return;
-        double startDeg = 50.0;   // bottom-right, just above the level badge
-        double sweepDeg = -114.0 * fraction; // sweeps upward along right curve toward top clasp
-        int steps = Math.max(8, (int) Math.ceil(Math.abs(sweepDeg) * 0.75));
-        int glow = maxLevel ? 0x90E6B44C : 0x90803CC8;
-        int core = maxLevel ? 0xFFFFE494 : 0xFFCE88FF;
-        for (int i = 0; i <= steps; i++) {
-            double rad = Math.toRadians(startDeg + sweepDeg * (i / (double) steps));
-            int px = Math.round(cx + (float) Math.cos(rad) * radius);
-            int py = Math.round(cy + (float) Math.sin(rad) * radius);
-            gui.fill(px - 1, py - 1, px + 2, py + 2, glow);
-            gui.fill(px, py, px + 1, py + 1, core);
         }
     }
 
@@ -569,16 +473,6 @@ public final class CombatHudOverlay {
         }
     }
 
-    private static void drawSkillPoints(GuiGraphicsExtractor gui, Font font, int points, int right, int y) {
-        if (points <= 0) return;
-        String text = "+" + points;
-        int w = font.width(text) + 4;
-        int left = right - w;
-        gui.fill(left, y, right, y + 10, 0xF0152D33);
-        border(gui, left, y, w, 10, 0xFFEAD088);
-        gui.text(font, text, left + 2, y + 1, 0xFFFFF4CC, false);
-    }
-
     private static void drawHealth(GuiGraphicsExtractor gui, Font font, Snapshot state, int x, int right,
                                    int y, int h, boolean skin, boolean live) {
         int width = right - x;
@@ -618,15 +512,7 @@ public final class CombatHudOverlay {
             }
         }
         if (filled > 0) {
-            if (Astral.enabled()) {
-                int color = lowHp ? 0xFFE54B56 : ratio <= .50f ? 0xFFE5A544 : 0xFF139C8D;
-                gui.fill(innerX, innerY, hpEnd, innerY + innerH, color);
-                gui.fill(innerX, innerY, hpEnd, innerY + 1, 0x78F1FFEA);
-                if (lowHp && trailOn && Astral.motion() && !Option.FLASH_LIMIT.on()) {
-                    int alpha = (int)(58 + 46 * Math.cos(nowMs * .006));
-                    gui.fill(innerX, innerY, hpEnd, innerY + innerH, (alpha << 24) | 0xFFBB99);
-                }
-            } else if (barSkin) {
+            if (barSkin) {
                 HealthBarSkin.drawFill(gui, lowHp ? HealthBarSkin.Fill.LOW_HP : HealthBarSkin.Fill.SELF,
                         innerX, innerY, filled, innerH, false);
                 if (filled > 2 && filled < interior && state.shield() <= 0) {
@@ -636,6 +522,12 @@ public final class CombatHudOverlay {
                 gui.fill(innerX, innerY, hpEnd, innerY + innerH, lowHp ? LIFE : 0xFF28B84E);
                 gui.fill(innerX, innerY, hpEnd, innerY + 1, 0x48FFFFFF);
                 gui.fill(innerX, innerY + innerH - 1, hpEnd, innerY + innerH, 0x44000000);
+            }
+            if (!lowHp && ratio <= .50F) {
+                gui.fill(innerX, innerY, hpEnd, innerY + innerH, 0xE4EC9B27);
+            } else if (lowHp && live && trailOn && motionAllowed()) {
+                int alpha = (int) (58 + 46 * Math.cos(nowMs * .006));
+                gui.fill(innerX, innerY, hpEnd, innerY + innerH, (alpha << 24) | 0xFFBB99);
             }
         }
         if (live && trailOn) {
@@ -679,6 +571,9 @@ public final class CombatHudOverlay {
         int tx = bx + (width - font.width(hpText)) / 2;
         if (tx + font.width(hpText) + 3 > shieldLeft) {
             tx = Math.max(bx + 3, shieldLeft - font.width(hpText) - 3);
+        }
+        if (ratio > 0 && ratio < .15F && tx > bx + 12) {
+            gui.text(font, "!", bx + 6, y + 1, AMBER);
         }
         gui.text(font, hpText, tx, y + 1, WHITE);
     }
@@ -760,7 +655,7 @@ public final class CombatHudOverlay {
         gui.pose().popMatrix();
         var attackKey = Minecraft.getInstance().options.keyAttack;
         String key = attackKey.isUnbound() ? "—" : keyCap(font, attackKey.getTranslatedKeyMessage(), size);
-        drawCornerKeyTag(gui, font, x, y + size, key, value.ready());
+        CombatHudTrim.drawCornerKeyTag(gui, font, x, y + size, key, value.ready());
     }
 
     private static void drawGoldBox(GuiGraphicsExtractor gui, Font font, Snapshot state,
@@ -775,7 +670,7 @@ public final class CombatHudOverlay {
         gui.pose().scale(ts);
         gui.text(font, gold, -font.width(gold) / 2, -4, AMBER);
         gui.pose().popMatrix();
-        drawCornerKeyTag(gui, font, x, y + h,
+        CombatHudTrim.drawCornerKeyTag(gui, font, x, y + h,
                 fit(font, TacticalBeltOverlay.keyCap(Minecraft.getInstance().options.keyInventory), 15), false);
     }
 
@@ -792,32 +687,35 @@ public final class CombatHudOverlay {
         return Math.max(1, Math.max(effective, slot.cooldownTicks()));
     }
 
-    /** The classic panel passes no Astral snapshot, and only active slots have a rank row. */
+    private static boolean motionAllowed() {
+        return Option.ANIMATIONS.on() && !Option.FLASH_LIMIT.on()
+                && !Minecraft.getInstance().options.hideLightningFlash().get();
+    }
+
+    private static boolean casting(Slot slot, Snapshot state) {
+        return slot.status() != SkillStatus.LOCKED && !CombatHudSkillRules.showRecast(slot.status(), slot.recastTicks())
+                && state.control().charge() > 0 && slot.skill().getId().equals(state.control().chargeSkill());
+    }
+
     private static void drawSkillSlot(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y, int size,
-                                      boolean skin, int pipY, Snapshot astral, boolean flash) {
-        boolean passive = pipY == 0;
-        boolean casting = astral != null && !passive && slot != null && slot.status() != SkillStatus.LOCKED
-                && !CombatHudSkillRules.showRecast(slot.status(), slot.recastTicks())
-                && astral.control().charge() > 0 && slot.skill().getId().equals(astral.control().chargeSkill());
-        boolean ready = slot != null && slot.status() == SkillStatus.READY && !casting;
-        int inset = astral == null ? 0 : 1;
-        gui.fill(x + inset, y + inset, x + size - inset, y + size - inset, 0xFF142228);
+                                      boolean passive, boolean skin, int pipY, Snapshot state) {
+        gui.fill(x, y, x + size, y + size, 0xFF142228);
         if (slot != null) SkillIcon.drawArtwork(gui, font, x + 2, y + 2, size - 4, slot.skill());
         boolean ultimate = slot != null && slot.skill().isUltimate();
-        if (astral == null) {
-            if (skin) (ultimate ? CombatHudSkin.ULTIMATE : CombatHudSkin.SKILL).frame9(gui, x, y, size, size);
-            else border(gui, x, y, size, size, ultimate ? 0xFFD9B872 : (passive ? 0xFF9A8352 : 0xFF748A84));
-        }
+        if (skin) (ultimate ? CombatHudSkin.ULTIMATE : CombatHudSkin.SKILL).frame9(gui, x, y, size, size);
+        else border(gui, x, y, size, size, ultimate ? 0xFFD9B872 : (passive ? 0xFF9A8352 : 0xFF748A84));
 
         if (slot == null || slot.status() == SkillStatus.LOCKED) {
             gui.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xA80D151B);
-            int lockSize = Math.min(astral == null ? 12 : 8, size - 8);
+            int lockSize = Math.min(12, size - 8);
             int lockOff = (size - lockSize) / 2;
             if (skin) CombatHudSkin.LOCK.draw(gui, x + lockOff, y + lockOff, lockSize, lockSize);
             else {
                 border(gui, x + size / 2 - 3, y + size / 2 - 4, 6, 6, TEXT_DIM);
                 gui.fill(x + size / 2 - 4, y + size / 2, x + size / 2 + 4, y + size / 2 + 6, TEXT_DIM);
             }
+        } else if (!passive && casting(slot, state)) {
+            CombatHudTrim.badge(gui, font, CAST_TAG.getString(), x, y, size, 0xFF9FDEFF);
         } else if (slot.status() == SkillStatus.COOLDOWN) {
             int mask = size - 2;
             if (slot.skill().getId().startsWith("cendu_")) {
@@ -825,17 +723,20 @@ public final class CombatHudOverlay {
                 mask = Math.clamp((int) Math.ceil((size - 2.0) * slot.cooldownTicks() / total), 1, size - 2);
             }
             gui.fill(x + 1, y + 1, x + size - 1, y + 1 + mask, 0xB409141C);
-            if (astral == null) centered(gui, font, seconds(slot.cooldownTicks()), x, y + (size - 8) / 2, size, AMBER);
+            centered(gui, font, seconds(slot.cooldownTicks()), x, y + (size - 8) / 2, size, AMBER);
         } else if (slot.status() == SkillStatus.NO_MANA) {
             gui.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xC40A2438);
-            if (!casting) {
-                if (skin) CombatHudSkin.NO_MANA.draw(gui, x + (size - 8) / 2, y + (size - 8) / 2, 8, 8);
-                else centered(gui, font, "MP", x, y + (size - 8) / 2, size, 0xFFB8EBFA);
-            }
+            if (skin) CombatHudSkin.NO_MANA.draw(gui, x + (size - 8) / 2, y + (size - 8) / 2, 8, 8);
+            else centered(gui, font, "MP", x, y + (size - 8) / 2, size, 0xFFB8EBFA);
         } else if (slot.status() == SkillStatus.UNAVAILABLE) {
             gui.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xA810171C);
-            if (astral == null) centered(gui, font, "—", x, y + (size - 8) / 2, size, TEXT_DIM);
-        } else if (astral == null && ready) {
+            var control = state.control();
+            if (!state.preparing() && slot.skill() instanceof AbilitySkill skill && !skill.canCastWhileControlled()
+                    && (control.stun() > 0 || control.silence() > 0)) {
+                Component tag = control.stun() > 0 ? STUN_TAG : SILENCE_TAG;
+                CombatHudTrim.badge(gui, font, tag.getString(), x, y, size, 0xFFFFACAC);
+            } else centered(gui, font, "—", x, y + (size - 8) / 2, size, TEXT_DIM);
+        } else if (slot.status() == SkillStatus.READY) {
             int borderInset = ultimate ? 1 : 0;
             if (skin) CombatHudSkin.READY.frame9(gui, x + borderInset, y + borderInset,
                     size - 2 * borderInset, size - 2 * borderInset);
@@ -843,15 +744,11 @@ public final class CombatHudOverlay {
                     size - 2 * borderInset, size - 2 * borderInset, READY);
         }
 
-        if (astral != null) CombatHudTrim.frame(gui, x, y, size, ultimate, ready, ready && flash,
-                ultimate && detailedTrim());
         if (slot == null) return;
         drawRoleSlot(gui, slot, x, y, size);
         if (passive) return;
 
-        if (astral != null) {
-            drawSlotBadge(gui, font, slot, astral, casting, x, y, size);
-        } else if (slot.recastTicks() > 0) {
+        if (CombatHudSkillRules.showRecast(slot.status(), slot.recastTicks())) {
             String time = slot.skill() instanceof AbilitySkill a && "huzuo".equals(a.role())
                     ? RECAST_TAG.getString() : seconds(slot.recastTicks());
             int tw = font.width(time) + 4;
@@ -865,31 +762,11 @@ public final class CombatHudOverlay {
             gui.pose().popMatrix();
         }
 
-        if (slot.charges() >= 0) drawCharges(gui, font, slot, x, y, size, astral != null);
-        drawCornerKeyTag(gui, font, x, y + size, keyCap(font, slot.binding(), size), ready);
+        if (slot.charges() >= 0) drawCharges(gui, font, slot, x, y, size);
+        CombatHudTrim.drawCornerKeyTag(gui, font, x, y + size, keyCap(font, slot.binding(), size),
+                slot.status() == SkillStatus.READY && !casting(slot, state));
         int maxRank = slot.skill() instanceof AbilitySkill a ? a.maxRank() : (ultimate ? 3 : 5);
-        drawRankPips(gui, x, pipY, size, slot.rank(), Math.clamp(maxRank, 1, 7));
-    }
-
-    private static void drawSlotBadge(GuiGraphicsExtractor gui, Font font, Slot slot, Snapshot state,
-                                      boolean casting, int x, int y, int size) {
-        if (casting) {
-            CombatHudTrim.badge(gui, font, CAST_TAG.getString(), x, y, size, 0xFF9FDEFF);
-        } else if (slot.status() == SkillStatus.COOLDOWN) {
-            CombatHudTrim.badge(gui, font, seconds(slot.cooldownTicks()), x, y, size, WHITE);
-        } else if (slot.status() == SkillStatus.UNAVAILABLE) {
-            var control = state.control();
-            if (!state.preparing() && slot.skill() instanceof AbilitySkill skill && !skill.canCastWhileControlled()
-                    && (control.stun() > 0 || control.silence() > 0)) {
-                Component tag = control.stun() > 0 ? STUN_TAG : SILENCE_TAG;
-                CombatHudTrim.badge(gui, font, tag.getString(), x, y, size, 0xFFFFACAC);
-            } else centered(gui, font, "—", x, y + (size - 8) / 2, size, TEXT_DIM);
-        } else if (CombatHudSkillRules.showRecast(slot.status(), slot.recastTicks())) {
-            // TwinClient carries a bit per skill, not a remaining duration.
-            String text = RECAST_TAG.getString();
-            if (state.character() != CharacterType.HUZUO) text += seconds(slot.recastTicks());
-            CombatHudTrim.badge(gui, font, text, x, y, size, AMBER);
-        }
+        CombatHudTrim.drawRankPips(gui, x, pipY, size, slot.rank(), Math.clamp(maxRank, 1, 7));
     }
 
     private static void drawRoleSlot(GuiGraphicsExtractor gui, Slot slot, int x, int y, int size) {
@@ -922,7 +799,7 @@ public final class CombatHudOverlay {
         CombatHudRoleStatus.drawSlotOverlay(gui, slot, x, y, size);
     }
 
-    private static void drawCharges(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y, int size, boolean astral) {
+    private static void drawCharges(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y, int size) {
         if (slot.chargeTotal() > 0 && slot.chargeRemaining() > 0) {
             float frac = 1F - slot.chargeRemaining() / (float) slot.chargeTotal();
             int bw = length(size - 4, frac);
@@ -931,12 +808,8 @@ public final class CombatHudOverlay {
         }
         String ch = Integer.toString(slot.charges());
         int cw = font.width(ch);
-        float scale = astral ? Math.min(1F, (CombatHudTrim.badgeTop(size) - 1) / 8F) : 1F;
-        int right = x + size - 1;
-        gui.fill(right - Math.round(cw * scale) - 2, y + 1, right, y + 1 + Math.round(8 * scale), 0xEB081218);
-        gui.pose().pushMatrix().translate(right - 1, y + 1).scale(scale);
-        gui.text(font, ch, -cw, 0, slot.charges() > 0 ? WHITE : TEXT_DIM, false);
-        gui.pose().popMatrix();
+        gui.fill(x + size - cw - 3, y + 1, x + size - 1, y + 9, 0xCC081218);
+        gui.text(font, ch, x + size - cw - 2, y + 1, slot.charges() > 0 ? WHITE : TEXT_DIM, false);
     }
 
     private static String keyCap(Font font, Component binding, int size) {
@@ -957,41 +830,6 @@ public final class CombatHudOverlay {
             }
         }
         return fit(font, binding.getString(), Math.min(30, Math.round((size - 4) / .65F)));
-    }
-
-    private static void drawCornerKeyTag(GuiGraphicsExtractor gui, Font font, int slotLeft, int slotBottom,
-                                         String keyLabel, boolean active) {
-        if (keyLabel == null || keyLabel.isEmpty()) return;
-        float ts = keyLabel.length() > 1 ? 0.65F : 0.78F;
-        int tw = Math.round(font.width(keyLabel) * ts);
-        int tagW = Math.max(8, tw + 3);
-        int tagH = 8;
-        int tx = slotLeft - 1;
-        int ty = slotBottom - tagH + 1;
-        gui.fill(tx, ty, tx + tagW, ty + tagH, 0xEB071015);
-        border(gui, tx, ty, tagW, tagH, active ? 0xFFC8A662 : 0xFF4A5C60);
-        gui.pose().pushMatrix();
-        gui.pose().translate(tx + tagW * 0.5F, ty + tagH * 0.5F);
-        gui.pose().scale(ts);
-        gui.text(font, keyLabel, -font.width(keyLabel) / 2, -4, active ? 0xFFFFF4CC : WHITE, false);
-        gui.pose().popMatrix();
-    }
-
-    private static void drawRankPips(GuiGraphicsExtractor gui, int slotX, int y, int slotSize, int rank, int maxRank) {
-        boolean large = slotSize >= 26 && maxRank <= 5;
-        int pipW = large ? 3 : 2;
-        int pipH = large ? 3 : 2;
-        int gap = large ? 2 : 1;
-        int totalW = maxRank * pipW + (maxRank - 1) * gap;
-        int startX = slotX + (slotSize - totalW) / 2;
-        for (int i = 0; i < maxRank; i++) {
-            int px = startX + i * (pipW + gap);
-            boolean lit = i < rank;
-            gui.fill(px, y, px + pipW, y + pipH, lit ? 0xFFF2CC72 : 0xFF1A2A30);
-            if (lit && pipW >= 2) {
-                gui.fill(px, y, px + 1, y + 1, 0xFFFFFCE2);
-            }
-        }
     }
 
     private static List<Component> controlRows(Snapshot state) {
@@ -1035,7 +873,7 @@ public final class CombatHudOverlay {
         gui.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
     }
 
-    private static void centered(GuiGraphicsExtractor gui, Font font, String text, int x, int y,
+    static void centered(GuiGraphicsExtractor gui, Font font, String text, int x, int y,
                                  int width, int color) {
         gui.text(font, text, x + (width - font.width(text)) / 2, y, color);
     }

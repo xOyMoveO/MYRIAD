@@ -97,13 +97,13 @@ final class KillFeedClientChecks {
             var map = HudGeometry.at(Element.MINIMAP, HudLayoutConfig.defaults(Element.MINIMAP), w, ht);
             var box = HudGeometry.at(Element.KILL_FEED, HudLayoutConfig.defaults(Element.KILL_FEED), w, ht);
             var team = HudGeometry.at(Element.TEAM, HudLayoutConfig.defaults(Element.TEAM), w, ht);
-            h.assertTrue(map.x() + map.w() < box.x() && box.y() + box.h() <= team.y(),
-                    "Astral reserves top right for kill rows above the team at " + w + "x" + ht);
-            var legacy = HudGeometry.at(Element.MINIMAP, new HudLayoutConfig.State(1,0,1,true), w, ht);
-            var placed = HudGeometry.besideMap(box, legacy, w, ht);
-            h.assertTrue(placed.x() + placed.w() < legacy.x() && placed.y() + placed.h() <= ht
+            var info = HudGeometry.at(Element.INFO, HudLayoutConfig.defaults(Element.INFO), w, ht);
+            h.assertTrue(map.x()+map.w() == w-6 && map.y()==6 && team.x() < w/4 && info.x() < w/4
+                    && team.y() >= info.y()+info.h(), "Classic team and map positions at " + w + "x" + ht);
+            var placed = HudGeometry.besideMap(box, map, w, ht);
+            h.assertTrue(placed.x() + placed.w() < map.x() && placed.y() + placed.h() <= ht
                     && (placed.y() + placed.h() < ht / 2 - 7 || placed.x() > w / 2 + 7),
-                    "Legacy right map clears the feed and reticle at " + w + "x" + ht);
+                    "Default right map clears the feed and reticle at " + w + "x" + ht);
         }
     }
 }
