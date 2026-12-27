@@ -126,6 +126,14 @@ loom {
             }
             def gameTestFilter = providers.gradleProperty('gameTestFilter').getOrElse('myriad:first_group')
             vmArg '-Dfabric-api.gametest.filter=' + gameTestFilter
+            def budgetProfile = providers.gradleProperty('aiBudgetProfile').orNull
+            if (budgetProfile != null) {
+                if (gameTestFilter != 'myriad:ai_full_match' || !providers.gradleProperty('myriadGameTests').isPresent() ||
+                        !(budgetProfile in ['control', 'sustained', 'recovery'])) {
+                    throw new GradleException('Use control, sustained or recovery only with the isolated ai_full_match GameTest')
+                }
+                vmArg '-Dmyriad.aiBudgetProfile=' + budgetProfile
+            }
             def forcedBuilds = providers.gradleProperty('aiBuilds').orNull
             if (gameTestFilter == 'myriad:ai_full_match' && forcedBuilds != null) {
                 if (!(forcedBuilds ==~ /[AB]{6}/)) throw new GradleException('aiBuilds must be six A/B letters in legacy 012345 or explicit pre-swap hero order')

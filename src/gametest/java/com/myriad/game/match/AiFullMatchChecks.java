@@ -1,6 +1,7 @@
 package com.myriad.game.match;
 
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
@@ -41,6 +42,45 @@ public final class AiFullMatchChecks {
     private static final int WATCHDOG = DRAFT_LIMIT + PLAY_LIMIT + 200;
 
     private AiFullMatchChecks() {}
+
+    /** Replaces only the previous server-work sample. AI work is still measured on the real clock. */
+    private static final class BudgetExperiment {
+        private final String profile = System.getProperty("myriad.aiBudgetProfile");
+        private int samples;
+        private int heavySamples;
+
+        void label() {
+            if (profile == null) return;
+            if (!Boolean.getBoolean("myriad.combatTests") || !Boolean.getBoolean("fabric-api.gametest")
+                    || !"myriad:ai_full_match".equals(System.getProperty("fabric-api.gametest.filter"))
+                    || !List.of("control", "sustained", "recovery").contains(profile)) {
+                throw new IllegalArgumentException("Invalid budget experiment or GameTest filter");
+            }
+            AiMatchTelemetry.labelBudgetExperiment(profile);
+        }
+
+        void observe(GameManager gm, long now) {
+            if (profile == null) return;
+            // GameTest runs before END_SERVER_TICK, which also starts PLAYING on the preparation deadline.
+            if (gm.getPhase() != GameManager.Phase.PLAYING
+                    && !(gm.getPhase() == GameManager.Phase.PICKING && gm.queuePreparationDeadline() == now)) return;
+            boolean heavy = profile.equals("sustained") || profile.equals("recovery") && samples < 2400;
+            AiSchedulerBudget.observeServerTick(now, heavy ? 60_000_000L : 20_000_000L, 50_000_000L);
+            samples++;
+            if (heavy) heavySamples++;
+        }
+
+        void verify(ArenaFixtureChecks.Suite suite, JsonObject report) {
+            if (profile == null) return;
+            var budget = report.getAsJsonObject("aiBudget");
+            suite.check(profile.equals(report.get("budgetProfile").getAsString())
+                    && samples == budget.get("serverSamples").getAsLong()
+                    && Math.abs(report.get("elapsedTicks").getAsLong() - samples) <= 1,
+                    "budget sample coverage " + profile + " injected=" + samples + " budget=" + budget);
+            Myriad.LOGGER.info("[ai-full-budget] profile={} samples={} heavySamples={} workMs=20/60 targetMs=50",
+                    profile, samples, heavySamples);
+        }
+    }
 
     private static int playLimitTicks() {
         String override = System.getProperty("myriad.aiTestPlayLimitTicks");
@@ -150,6 +190,8 @@ public final class AiFullMatchChecks {
             var gm = GameManager.get();
             suite.check(gm.startSeatedMatch(server, List.of(), specs), "six-seat match starts");
             AiMatchTelemetry.labelExperiment(scenario, seed, System.getProperty("myriad.aiSourceId"));
+            var budget = new BudgetExperiment();
+            budget.label();
             Myriad.LOGGER.info("[ai-full] seed={} swap={} lineup={} blue={} red={}", seed, swap, lineup, specs.getFirst().difficulty(),
                     specs.getLast().difficulty());
             // Run the terminal action exactly once. A test with a pending failure can still receive
@@ -159,6 +201,7 @@ public final class AiFullMatchChecks {
                 long now = server.overworld().getGameTime();
                 long elapsed = gm.getMatchElapsedTicks(now);
                 var phase = gm.getPhase();
+                budget.observe(gm, now);
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0 && elapsed % 1200 == 0) {
                     Myriad.LOGGER.info("[ai-full] tick={} elapsedTicks={} firstTower={} crab={} report={}", tick,
                             elapsed, gm.firstTowerTick(), gm.crabKillCount(), AiMatchTelemetry.activeSummaryPath());
@@ -192,6 +235,7 @@ public final class AiFullMatchChecks {
                             && report.get("crystalTick").getAsLong() > report.get("firstTowerTick").getAsLong()
                             && !report.get("winner").getAsString().isEmpty()
                             && report.get("tempo").getAsString().equals(tempo.name()), "natural crystal win");
+                    budget.verify(suite, report);
                     var seats = report.getAsJsonArray("seats");
                     suite.check(seats.size() == 6, "six participants");
                     for (var elem : seats) {

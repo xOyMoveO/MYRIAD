@@ -40,7 +40,7 @@ python tools/balance/replay/run_ai_matches.py --panel roster --seed 371 --tier n
 
 ### 固定种子比较一名英雄的两套构筑
 
-`--panel single` 和 `--panel roster` 支持 `--builds`。数字阵容的六个大写 A 或 B 始终对应英雄 012345，按 ID 选角时则对应换边前的输入顺序。A、B 分别选 [AiProgressionManager.buildFor](../../../src/main/java/com/myriad/game/ai/tactics/AiProgressionManager.java) 的第一、第二套，涵盖技能分支、升级与购点计划。单局默认按种子选择。以下两场仅将青萝从第一套换到第二套。
+`--panel single`、`--panel roster` 和 `--panel budget` 支持 `--builds`。数字阵容的六个大写 A 或 B 始终对应英雄 012345，按 ID 选角时则对应换边前的输入顺序。A、B 分别选 [AiProgressionManager.buildFor](../../../src/main/java/com/myriad/game/ai/tactics/AiProgressionManager.java) 的第一、第二套，涵盖技能分支、升级与购点计划。单局默认按种子选择。以下两场仅将青萝从第一套换到第二套。
 
 ```sh
 python tools/balance/replay/run_ai_matches.py --panel single --seed 371 --builds ABABBB --output build/balance/ai-q-a
@@ -64,6 +64,7 @@ python tools/balance/replay/ai_matches.py --inputs 'build/balance/ai-q-a/summari
 | `--panel` | 默认场次 | 对照条件 |
 | --- | ---: | --- |
 | `single` | 1 | 自定义档位、排列、换边和 `--seed`，省略时为双普通、012345、原边、371 |
+| [`budget`](#调度预算对照) | 3 | 沿用 `single` 的参数，固定双方条件，只切换模拟的服务端负载输入。可用 `--budget-profile` 单独复跑一项 |
 | `roster` | 16 | 四组阵容 × 原边和换边 × 全 A 和全 B，默认双方普通、种子 371，支持 `--seed`、`--builds` 和 `--tier` |
 | `smoke`（默认） | 2 | 012345、种子 371、双方普通，原边与换边各一场 |
 | `baseline` | 11 | 三种排列各做一次简单对困难和困难对简单。012345 另加三档同档对局、换边双普通、换边困难对简单 |
@@ -107,6 +108,23 @@ python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel si
 - `scenarioId` 为 `imported-3v3-` 加地图 SHA-256 的前 16 位。完整摘要由规范化的六份配置和保留地形共同决定，见批次 `manifest.json` 与报告。节奏按游戏开战后的实测值记录，避免在结算阶段读到默认值。跨批次复核还需核对两边的完整地图摘要。导入与合成场景、不同地图或不同节奏不能配对。
 - 实图侧重看高地塔和水晶受掩护时是否可见、能否触及，检查桥头绕行与近战接近。导入局不能验证正式客户端呈现、联机延迟或真人在场的配合感受。
 
+### 调度预算对照
+
+先跑普通局看真实采样，再用相同条件检查 AI 调度器的降级和恢复。下例使用[指定地图](#使用指定地图)。删去两行中的 `--world "$MYRIAD_WORLD"` 可改用合成场地。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --panel single --seed 371 --world "$MYRIAD_WORLD" --output build/balance/ai-live
+python tools/balance/replay/run_ai_matches.py --panel budget --seed 371 --world "$MYRIAD_WORLD" --output build/balance/ai-budget
+python tools/balance/replay/ai_budget.py build/balance/ai-budget
+python -m unittest tools.balance.replay.test_ai_budget
+```
+
+普通局用上一完整刻的服务器工作时间。摘要和时间线中的 `aiBudget.serverSamples` 只统计有效输入。开战首刻可能还没有上一刻的读数，仍计入分档停留时间。`normalTicks`、`busyTicks`、`criticalTicks` 分别统计三档刻数。`planningDeferrals` 和 `fairGrants` 分别记录推迟规划、超出软预算后仍按席放行的次数。
+
+只有独立的 `myriad:ai_full_match` GameTest 接收 `-PaiBudgetProfile`。三局的目标刻时长均为 50 毫秒。`control` 每刻输入 20 毫秒，`sustained` 每刻输入 60 毫秒，`recovery` 前 2400 刻输入 60 毫秒，之后输入 20 毫秒。运行器另支持 `--panel budget --budget-profile recovery` 等单项复跑。测试保持 AI 实际计时和自然对局进程，机器繁忙时对照组也可能升压，应核对实际分档占比。这里仅验证调度响应，无法据此推断低配置机器上的吞吐、整服流畅度或胜率。
+
+三种输入均把 `budgetProfile` 写入原始摘要与每帧时间线，另存分析副本到 `budget-summaries/`。常规分析器排除这些局。上面的 `ai_budget.py` 只读复核清单、快照、日志、XML、摘要、实际构筑和时间线，重新输出与 `ai-budget.json` 同口径的逐局结果。核对 `lastWorkNanos`、`targetNanos`、分档占比与 `matchAiPerf`。`firstNormalObservationAfterRelease` 是缓解后首次观察到正常档的开战相对刻数。时间线每 200 刻采样，实际回落可能更早。
+
 ### 产物与故障
 
 运行器为每场自动传入 `-PpairBalanceSnapshot=true`。从当次 `build/balance/balance-snapshot.json` 的 `rules` 重算 SHA-256，核对快照、摘要与本批首个有效场次的一致性。首份有效快照存入输出目录，`manifest.json` 的 `snapshot` 保存来源和规则摘要，各场记录摘要文件、规则和快照文件的散列。直接运行 Gradle 时可单独传该属性。
@@ -118,7 +136,7 @@ bash ./gradlew --offline runGameTestServer -PmyriadGameTests -PgameTestFilter=my
 
 - `manifest.json` 记录场地、源码、所有计划、退出状态、耗时、失败原因和有效摘要 SHA-256。单场对局失败时继续运行后续场次。地图准备失败、实例复用、批内地图、源码或规则变化时终止批次，保留尚未执行的场次。需要重测时为失败参数指定新目录。
 - `runs/<场次>/game.log` 和 `report.xml` 记录实际执行。运行器检查本轮新生成的 XML，仅接受恰好一项 `myriad:ai_full_match` 且无跳过、错误或失败的结果，并核对日志中的匹配数、完成数、胜方、水晶时刻及本轮导出的摘要。可用时复制对应 `timeline.jsonl`。
-- `summaries/` 只保留上述检测通过且种子、来源、阵容、档位、场地和节奏与计划一致的摘要。`ai-matches.md` 和 `ai-matches.json` 汇总纳入局。没有通过的场次时仍保留故障记录。运行器仅在全部计划有效完成时返回 0，胜率或经济读数均不影响返回值。
+- 常规批次的 `summaries/` 只保留上述检测通过且种子、来源、阵容、档位、场地和节奏与计划一致的摘要。`ai-matches.md` 和 `ai-matches.json` 汇总纳入局。没有通过的场次时仍保留故障记录。运行器仅在全部计划有效完成时返回 0，胜率或经济读数均不影响返回值。
 
 ## 用十秒时间线复核团队配合
 

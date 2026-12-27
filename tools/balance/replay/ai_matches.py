@@ -44,9 +44,13 @@ def number(value):
     return type(value) in (float, int) and math.isfinite(value) and value >= 0
 
 
-def validate(data, assume_default_assist=False):
+def validate(data, assume_default_assist=False, *, budget_profile=None):
     """Return True iff the old format needed an explicit assumption on all six seats."""
     require(isinstance(data, dict), "invalid_object")
+    if budget_profile is None:
+        require("budgetProfile" not in data, "synthetic_budget_experiment")
+    else:
+        require(data.get("budgetProfile") == budget_profile, "mismatched_budget_profile")
     require(data.get("final") is True and data.get("endReason") == "crystal", "not_crystal_finish")
     require(data.get("winner") in SIDES, "invalid_winner")
     require(isinstance(data.get("matchId"), str) and data["matchId"].strip(), "missing_match_id")

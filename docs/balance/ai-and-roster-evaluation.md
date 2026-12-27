@@ -73,7 +73,7 @@ python tools/balance/evaluate.py --snapshot "$OUT/snapshot.json" --baseline "$BA
 | 地图是否偏向一侧 | 双方连同档位换边，另设只改变塔距的场景 | 两队同时换英雄或种子会混入构筑差异 |
 | 某个角色是否过强 | 等级、金钱、压力时点相同，逐分支改变初态 | 站桩靶高命中率和训练复原会放大输出 |
 | 某条专精是否占优 | 同角色、同技能、同购点数、同属性的可选项互比 | 与零购相减还包括购点本身的收益 |
-| 卡顿是否影响整局 | 分离选角预热、对局期间六席合计开销和完整服务器刻 | 末尾 512 刻窗口可能漏掉开局峰值 |
+| 卡顿是否影响整局 | 分离选角预热、六席控制器合计开销与完整服务器刻，核对[负载档位与采样](../verification/ai-match-v1.md#按服务器负载调节规划) | 末尾 512 刻可能漏掉开局峰值。模拟负载批次只用于调度复验 |
 
 方法上参考了 [Riot 的分层平衡评估](https://www.leagueoflegends.com/en-us/news/dev/dev-balance-framework-update/)与[机器人开发经验](https://www.leagueoflegends.com/en-us/news/dev/dev-leveling-up-bots/)，以及[分层战术决策研究](https://arxiv.org/abs/1812.07887)。本项目的难度、时间窗和对照条件由自己的规则与实验确定，未套用其他游戏的胜率阈值。
 

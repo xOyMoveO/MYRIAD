@@ -24,6 +24,7 @@ SNAPSHOT = ROOT / "build" / "balance" / "balance-snapshot.json"
 HEROES = tuple(stats.HERO_BUILDS)
 FIXTURES = ("mirrored-mid-v1", "close-mid-v1", "fixture-v1")
 PANELS = (("012345", 371), ("024315", 517), ("015324", 953))
+BUDGET_PROFILES = ("control", "sustained", "recovery")
 # Match frontline + ranged + support against the same roles, then use assassins in the third slot.
 ROSTER = (
     "rivet,yike,yunsheng,cendu,xuanchen,qingluo",
@@ -51,10 +52,13 @@ class Case:
     red: str
     swap: bool = False
     builds: str | None = None
+    profile: str | None = None
 
     @property
     def name(self):
         suffix = f"-{self.builds}" if self.builds else ""
+        if self.profile:
+            suffix += "-budget-" + self.profile
         return f'{self.lineup}-{self.seed}-{self.blue}-{self.red}{"-swap" if self.swap else ""}{suffix}'
 
     def record(self):
@@ -65,6 +69,9 @@ class Case:
 def plan(args):
     if args.panel == "single":
         return [Case(args.lineup, args.seed, args.blue, args.red, args.swap)]
+    if args.panel == "budget":
+        profiles = [args.budget_profile] if args.budget_profile else BUDGET_PROFILES
+        return [Case(args.lineup, args.seed, args.blue, args.red, args.swap, profile=p) for p in profiles]
     if args.panel == "roster":
         profiles = [args.builds] if args.builds else ("AAAAAA", "BBBBBB")
         tier = args.tier or "normal"
@@ -143,6 +150,7 @@ def command(case, scenario, source_id, xml, run_id=None, *, builds=None):
             f"-PaiSourceId={source_id}", f"-PaiScenario={scenario}", f"-PaiSeed={case.seed}",
             f"-PaiLineup={case.lineup}", f"-PaiBlue={case.blue}", f"-PaiRed={case.red}",
             f"-PaiSwap={str(case.swap).lower()}", *([f"-PaiMapRun={run_id}"] if run_id else []),
+            *([f"-PaiBudgetProfile={case.profile}"] if case.profile else []),
             *([f"-PaiBuilds={builds}"] if builds else [])]
 
 
@@ -178,10 +186,11 @@ def paired_snapshot(data):
     return raw, {**binding, "file": SNAPSHOT.name, "sha256": hashlib.sha256(raw).hexdigest()}
 
 
-def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds=None):
+def read_case(case, scenario, source_id, directory, start_ns, *, arena=None, builds=None):
+    """Offline replay (start_ns=None) reads only archived files, never paths from a log."""
     builds = case.builds or builds
     report = directory / "report.xml"
-    stats.require(report.is_file() and report.stat().st_mtime_ns >= start_ns, "missing_or_stale_xml")
+    stats.require(report.is_file() and report.stat().st_mtime_ns >= (start_ns or 0), "missing_or_stale_xml")
     root = ET.parse(report).getroot()
     stats.require([c.get("name") for c in root.iter("testcase")] == ["myriad:ai_full_match"]
                   and not any(node.tag in ("skipped", "failure", "error") for node in root.iter())
@@ -202,10 +211,16 @@ def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds
     results = stats.RESULT.findall(log)
     stats.require(len(results) == 1, "missing_or_ambiguous_result")
     winner, tick, path = results[0]
-    summary = Path(path.strip()).resolve()
-    stats.require(summary.parent == telemetry.resolve() and summary.name.endswith("-summary.json")
-                  and summary.stat().st_mtime_ns >= start_ns, "invalid_or_stale_summary")
-    raw = summary.read_bytes()
+    if start_ns is None:
+        summary = Path(path.strip().replace("\\", "/"))
+        if arena:
+            stats.require(summary.parent.parts[-4:] == telemetry.parts[-4:], "mismatched_map_run")
+        raw = (directory / "runtime-summary.json").read_bytes()
+    else:
+        summary = Path(path.strip()).resolve()
+        stats.require(summary.parent == telemetry.resolve() and summary.name.endswith("-summary.json")
+                      and summary.stat().st_mtime_ns >= start_ns, "invalid_or_stale_summary")
+        raw = summary.read_bytes()
     data = json.loads(raw)
     markers = re.findall(r"\[ai-full-builds\] builds=(\S+)", log)
     stats.require(markers == ([builds] if builds else []) and isinstance(data, dict)
@@ -218,7 +233,16 @@ def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds
         data["buildOptions"] = json.loads(options[0])
     if builds:
         data["forcedBuilds"] = builds
-    stats.validate(data)
+    stats.validate(data, budget_profile=case.profile)
+    if case.profile:
+        stats.require(isinstance(data.get("aiBudget"), dict), "missing_budget_telemetry")
+        samples = data["aiBudget"].get("serverSamples")
+        stats.require(type(samples) is int and abs(samples - data["elapsedTicks"]) <= 1, "incomplete_budget_samples")
+        heavy = {"control": 0, "sustained": samples, "recovery": 2400}[case.profile]
+        marker = f"[ai-full-budget] profile={case.profile} samples={samples} heavySamples={heavy} workMs=20/60 targetMs=50"
+        stats.require(log.count("[ai-full-budget]") == 1 and marker in log, "mismatched_budget_schedule")
+    else:
+        stats.require("[ai-full-budget]" not in log, "unexpected_budget_schedule")
     if "buildOptions" in data:
         stats.require(tuple(row[0] for row in data["buildOptions"]) == ids, "mismatched_build_order")
     stats.require(summary.name.endswith(f'-{data["matchId"][:8]}-summary.json')
@@ -231,12 +255,17 @@ def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds
         expected = ids[(i + (3 if case.swap else 0)) % 6]
         stats.require(seat["hero"] == expected and seat["faction"] == stats.SIDES[i // 3]
                       and seat["difficulty"] == (case.blue if i < 3 else case.red), "mismatched_seat")
+    return raw, data, summary
+
+
+def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds=None):
+    raw, data, summary = read_case(case, scenario, source_id, directory, start_ns, arena=arena, builds=builds)
     timeline = summary.with_name(summary.name.removesuffix("-summary.json") + "-timeline.jsonl")
     if timeline.is_file() and not timeline.is_symlink() and timeline.stat().st_mtime_ns >= start_ns:
         shutil.copyfile(timeline, directory / "timeline.jsonl")
     snapshot, binding = paired_snapshot(data)
-    if builds or "buildOptions" in data:
-        # Preserve the runtime bytes. Only the copy used by the analyzer carries the experiment label.
+    if case.profile or "forcedBuilds" in data or "buildOptions" in data:
+        # The runtime records budgetProfile itself. Only analyzer copies carry build annotations.
         (directory / "runtime-summary.json").write_bytes(raw)
         raw = (json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
     return raw, data["matchId"], snapshot, binding
@@ -248,7 +277,8 @@ def run(args, cases):
         raise SystemExit("Place evidence outside the supplied world directory.")
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise SystemExit("Use an empty output directory to keep runs isolated.")
-    (out / "summaries").mkdir(parents=True)
+    summaries = out / ("budget-summaries" if args.panel == "budget" else "summaries")
+    summaries.mkdir(parents=True)
     source_hash = fingerprint()
     source_id = args.source_id or source_hash
     manifest = {"formatVersion": 1, "scenarioId": args.scenario, "sourceId": source_id,
@@ -290,15 +320,17 @@ def run(args, cases):
             stats.require(record["exitCode"] == 0, "gradle_failure")
             raw, match_id, snapshot, binding = verify(
                 case, manifest["scenarioId"], source_id, directory, start, arena=info, **selection)
-            if selection or "," in case.lineup:
+            if case.profile or selection or "," in case.lineup:
                 record["runtimeSha256"] = hashlib.sha256((directory / "runtime-summary.json").read_bytes()).hexdigest()
+            if case.profile:
+                record["timelineSha256"] = hashlib.sha256((directory / "timeline.jsonl").read_bytes()).hexdigest()
             stats.require(match_id not in observed, "repeated_match_id")
             stats.require(fingerprint() == source_hash, "source_changed_during_batch")
             if "snapshot" not in manifest:
                 (out / SNAPSHOT.name).write_bytes(snapshot)
                 manifest["snapshot"] = binding
             stats.require(binding["rulesSha256"] == manifest["snapshot"]["rulesSha256"], "rules_changed_during_batch")
-            target = out / "summaries" / (case.name + ".json")
+            target = summaries / (case.name + ".json")
             target.write_bytes(raw)
             accepted.append(target)
             observed.add(match_id)
@@ -316,6 +348,12 @@ def run(args, cases):
         if (args.world and "runId" not in record
                 or record.get("reason") in ("source_changed_during_batch", "rules_changed_during_batch")):
             break
+    if args.panel == "budget":
+        if __package__:
+            from . import ai_budget
+        else:
+            import ai_budget
+        return ai_budget.report(out, save=True)
     report = stats.build(accepted)
     counts = {status: sum(record["status"] == status for record in manifest["cases"])
               for status in ("pending", "failed", "passed")}
@@ -333,18 +371,19 @@ def run(args, cases):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="New or empty directory")
-    parser.add_argument("--panel", choices=("single", "smoke", "roster", "baseline", "swaps", "ladder", "full"),
+    parser.add_argument("--panel", choices=("single", "smoke", "roster", "baseline", "swaps", "ladder", "full", "budget"),
                         default="smoke")
+    parser.add_argument("--budget-profile", choices=BUDGET_PROFILES, help="Budget only, run just one synthetic input")
     arena = parser.add_mutually_exclusive_group()
     arena.add_argument("--scenario", choices=FIXTURES, help="Synthetic layout, default mirrored-mid-v1")
     arena.add_argument("--world", type=Path, help="Explicitly supplied 3v3 world, one isolated copy per trial")
     parser.add_argument("--source-id", help="Optional label, default is a fingerprint of the tested source")
     parser.add_argument("--seeds", type=int, nargs="+", help="Full panel only, run every lineup at each seed")
-    parser.add_argument("--seed", type=int, help="Single match, roster or swaps (default 371), ladder (default 847)")
+    parser.add_argument("--seed", type=int, help="Single, budget, roster or swaps (default 371), ladder (default 847)")
     lineup = parser.add_mutually_exclusive_group()
-    lineup.add_argument("--lineup", help="Single match, permutation of 012345")
-    lineup.add_argument("--heroes", help="Single match, six comma-separated unique hero IDs, guardian first")
-    parser.add_argument("--builds", help="Six A/B letters in 012345 or pre-swap ID order (single or roster)")
+    lineup.add_argument("--lineup", help="Single or budget, permutation of 012345")
+    lineup.add_argument("--heroes", help="Single or budget, six comma-separated unique hero IDs, guardian first")
+    parser.add_argument("--builds", help="Six A/B letters in 012345 or pre-swap ID order (single, budget or roster)")
     parser.add_argument("--tier", choices=stats.TIERS, help="Roster only, both teams at this tier (default normal)")
     parser.add_argument("--blue", choices=stats.TIERS)
     parser.add_argument("--red", choices=stats.TIERS)
@@ -352,14 +391,16 @@ def main(argv=None):
     parser.add_argument("--timeout", type=int, default=600, help="Wall seconds per JVM")
     parser.add_argument("--dry-run", action="store_true", help="Print the plan without writing files or starting Gradle")
     args = parser.parse_args(argv)
-    if args.builds is not None and (args.panel not in ("single", "roster") or not re.fullmatch("[AB]{6}", args.builds)):
-        parser.error("--builds requires --panel single or roster and six A/B letters")
+    if args.budget_profile and args.panel != "budget":
+        parser.error("--budget-profile requires --panel budget")
+    if args.builds is not None and (args.panel not in ("single", "budget", "roster") or not re.fullmatch("[AB]{6}", args.builds)):
+        parser.error("--builds requires --panel single, budget or roster and six A/B letters")
     if args.tier and args.panel != "roster":
         parser.error("--tier requires --panel roster")
-    if args.panel != "single" and (args.swap or args.lineup is not None or args.heroes is not None or args.blue or args.red):
-        parser.error("--lineup, --heroes, --blue, --red and --swap require --panel single")
-    if args.seed is not None and args.panel not in ("single", "roster", "swaps", "ladder"):
-        parser.error("--seed requires --panel single, roster, swaps or ladder")
+    if args.panel not in ("single", "budget") and (args.swap or args.lineup is not None or args.heroes is not None or args.blue or args.red):
+        parser.error("--lineup, --heroes, --blue, --red and --swap require --panel single or budget")
+    if args.seed is not None and args.panel not in ("single", "budget", "roster", "swaps", "ladder"):
+        parser.error("--seed requires --panel single, budget, roster, swaps or ladder")
     if args.panel != "full" and args.seeds:
         parser.error("--seeds requires --panel full")
     args.lineup = "012345" if args.lineup is None else args.lineup

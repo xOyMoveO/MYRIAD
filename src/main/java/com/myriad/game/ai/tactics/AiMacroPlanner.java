@@ -261,7 +261,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
 
         // On a starved server a revoked objective must not hold the last offensive goal.
-        if (publisher != null && AiSchedulerBudget.isOverBudget(gameTime)) {
+        if (publisher != null && AiSchedulerBudget.isOverBudget(seat.seatIndex(), gameTime)) {
             clearCommitment();
             var next = AiTeamCoordinator.nextEnemyStructure(obs, myFaction);
             return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, midLaneAnchor(obs, next)), "await_plan");

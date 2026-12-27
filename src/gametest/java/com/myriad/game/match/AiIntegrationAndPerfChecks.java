@@ -45,7 +45,7 @@ import net.minecraft.server.level.ServerPlayer;
  * - Budget overrun degradation, silent fault recovery within 12s, unrecoverable fault timeout abort & clean teardown
  */
 public final class AiIntegrationAndPerfChecks {
-    private static final List<String> BENCHMARK_AI = List.of("qingluo", "lingyuan", "luoxia", "jie", "xuanchen");
+    static final List<String> BENCHMARK_AI = List.of("qingluo", "lingyuan", "luoxia", "jie", "xuanchen");
 
     private AiIntegrationAndPerfChecks() {}
 

@@ -133,6 +133,30 @@ AI 只根据延迟送达的本方可见信息作战。自己的位置、血蓝�
 - `AiArenaNavGrid` 在主线程分刻建图。单个后台线程只读已完成的静态地形，用反向 Dijkstra 计算到目标格的流场，不访问世界、实体或观测。同一目标格共用任务，每张图运行与排队的任务合计最多 8 个。主线程只接收当前图的结果，最多缓存 16 个流场。新图接替时取消旧任务并清空旧缓存，清场时关闭工作线程。
 - 流场未就绪或队列已满时，主线程先尝试粗网格寻路，再沿用仍有效的路线或做有节点上限的局部搜索。长途路线为空时，通常间隔至少 10 刻重试。目标明显改变或新冰墙挡路时可提前重算。`AiNavigator` 行进时按当前观测复核可见冰墙、塔区与泉水，并检查临时阻塞和真实碰撞。
 
+### 按服务器负载调节规划
+
+单人和专服共用两项读数。**服务器占比**用上一完整战斗刻的工作耗时除以当前目标刻长（`nanosecondsPerTick()`，20 TPS 时为 50 ms）。**AI 占比**用该刻所有 AI 控制器的主线程合计耗时除以原配置预算（默认 1.5 ms），分母不随档位缩小。两项单独比较，客户端 FPS 不参与。
+
+| 当前负载 | 全席每刻软预算（默认） | 升一级的条件 | 降一级的条件 |
+| --- | ---: | --- | --- |
+| 0 正常 | 1.5 ms | 服务器 ≥ 82% 或 AI ≥ 100% | — |
+| 1 繁忙 | 1.0 ms | 服务器 ≥ 98% 或 AI ≥ 130% | 服务器 < 70% 且 AI < 80% |
+| 2 高压 | 0.5 ms | — | 服务器 < 88% 且 AI < 105% |
+
+升降分别计数，每个有效样本满足条件加一，否则减一，最低为零。升档累计到 8 或恢复累计到 20 时切换一级并清零两项计数。单次尖峰只计一次。预算用于决定能否再做规划，实际耗时可能超出。
+
+- **计时** 由 `ServerCallbacks` 在 Fabric 服务端刻的默认开始回调前、默认结束回调后读取 `System.nanoTime()`。差值包含世界更新与万象对局回调，排除刻间休眠。每个游戏刻最多采一次。首刻、暂停、冻结、`tick sprint`、刻序中断或目标刻长变化时丢弃无效样本，重置升降计数，缺测不能触发恢复。游戏时间倒退或清场时清除压力。
+- **安全赶路时** 可推迟重复的宏观与微操判断。繁忙时每三个宏观时段可让出一个，高压时每两个可让出一个，不能连续让出。新目标在下次微操时采用。接敌、掉血、撤退、回防或收到信号时停止这项延后。感知和反应延迟照常推进，交战仍按简单、普通、困难每 4、2、1 刻判断，保留逐刻移动、瞄准、出手和服务端校验。
+- **末席保护** 在繁忙和高压时生效。即使前面的席位耗尽预算，每席仍按 8 刻错峰周期保留一次规划机会。仅轮到的席位可用，强制超支演练的 0 或 1 ns 预算仍生效。
+- **导航建图** 每刻最多推进一个共享分片。准备期目标 1.2 ms，战斗期按三级负载依次为 0.35、0.25、0.15 ms。战斗期首次建图或刚发现任一席缺地形时保留 0.35 ms。
+- **流场任务** 按目标去重后依次排队。繁忙时每刻最多提交一个、已提交未完成的任务最多两个，高压时每两刻最多提交一个、未完成的最多一个。安全长途赶路时可延后刷新相同路线。发现冰墙时，即使未获规划机会也要停用被挡路段。
+
+**读数与复验**
+
+摘要和时间线的 `aiBudget` 记录当前档位、有效软预算、切档次数和最近有效的工作耗时与目标刻长。`serverSamples` 只计有效输入，`normalTicks`、`busyTicks`、`criticalTicks` 包含缺测时仍按该档运行的刻，三者之和可能更大。`planningDeferrals` 统计预算拒绝次数，`fairGrants` 统计超支后按席放行次数。逐席 `deferredMacros`、`deferredMicros` 单列安全赶路时让出的判断次数，实际执行次数看 `macroEvaluations`、`microEvaluations`。
+
+五席 `ai_load_pressure` 用两对同构筑短局，按相反顺序注入 15 或 75 ms 工作耗时，检查赶路判断、近敌操作、养成与出手。六席按[调度预算对照](../../tools/balance/replay/AI_MATCHES.md#调度预算对照)运行 `--panel budget`，按 `budgetProfile` 分开复核低负载、持续高负载和中途缓解。两种试验的目标刻长均为 50 ms，控制器耗时仍实测。另用未注入的正常速率对局核对真实采样。模拟输入不能证明整服 MSPT、TPS 或客户端流畅度。
+
 ### 移动和撤退回归
 
 - `ai_fair_vision_micro` 在平坦石面上对比两名无客户端玩家。一名持续按住前进、疾跑和跳跃，另一名沿斜向路线导航。移速属性为 0.12 时，前 96 刻应逐刻同高，连续起跳 8 次。施加与离城加速相同的 +180% 移速修饰后，导航者保持地面疾跑，效果结束后恢复连跳。低顶、上坎和近战跳劈另设用例。
@@ -149,10 +173,10 @@ bash ./gradlew build
 python tools/fabric/verify-fast.py --jar build/libs/6_myriad.jar
 python tools/fabric/run-ci-gametests.py --offline ai_foundation ai_lobby_arbitration ai_draft_lifecycle \
   ai_perception ai_fair_vision_micro ai_grid_warmup ai_strategy ai_macro_and_heroes \
-  ai_hero_decisions ai_integration_perf ai_caster_policies ai_blade_policies \
+  ai_hero_decisions ai_integration_perf ai_load_pressure ai_caster_policies ai_blade_policies \
   ai_front_policies ai_special_policies
 python -m unittest tools.balance.replay.test_ai_matches tools.balance.replay.test_ai_coordination \
-  tools.balance.replay.test_lineup_audit
+  tools.balance.replay.test_lineup_audit tools.balance.replay.test_ai_budget
 ```
 
 | 测试 ID | 对应子任务 | 核心覆盖范围 |
@@ -162,12 +186,13 @@ python -m unittest tools.balance.replay.test_ai_matches tools.balance.replay.tes
 | `myriad:ai_draft_lifecycle` | `#363` | 全 3v3 私下预选 vs 队内亮选 vs 公开锁定的四视角（本人／队友／对手／候场者）可见性边界、单人首手排序、AI 1.5–3s 自然选角、全角色定位识别与最后一手合法补位、单人点名冲突保难度替补、离线 20s 选角、Tab/结算去重命名与全链路明示、非对称按锁定真人缺额重开（20s/60s/90s）、合作一致提前结束、重启无责中止与兼容无 `aiMatch` 历史纯真人检查点、水晶结算与单人「再来一局」 |
 | `myriad:ai_perception` | 视野 | 服务端遮挡、队友视野、草丛边界、真视半径、图腾移除、控制提示距离与各档可见信息 |
 | `myriad:ai_fair_vision_micro` | `#364` | 隐藏分支与反向盲放、观测与转向、队友身份同权、失联记忆、目标保持、进退与跟进、避挡和弹道、地形与冰墙绕行、预算降级 |
-| `myriad:ai_grid_warmup` | 导航 | 分刻建图、延后加载、流场就绪前的回退、换图隔离、缓存路线遇冰墙与清场释放 |
+| `myriad:ai_grid_warmup` | 导航 | 分刻建图、延后加载、流场就绪前的回退、换图隔离、高压时缓存路线遭冰墙封堵及恢复、清场释放 |
 | `myriad:ai_strategy` | 团队策略 | 缺失敌情、队伍分工、争蟹、警告和撤退信号 |
 | `myriad:ai_macro_and_heroes` | `#365` | 二十名角色的双构筑合法性、原六人招牌机制、同条件短时交锋、技能实伤、让刀、回防、推进、信号和养成 |
 | `myriad:ai_hero_decisions` | 出手与目标 | 辅助技能朝向与实疗、墙体放置、二段、建筑顺序、高台遮挡、近战水晶射程与兵线目标 |
 | `myriad:ai_caster_policies`、`myriad:ai_blade_policies`、`myriad:ai_front_policies`、`myriad:ai_special_policies` | 角色策略 | 按上表后四组搭建受控交锋，复用正式选角、观测和动作校验。局势与战术姿态由用例设定，完整局另测 |
 | `myriad:ai_integration_perf` | `#366` | 单人和多人混编流程、五席开局 240 刻判定、后续最多 1,200 刻独立诊断、超支降级、故障恢复和超时中止 |
+| `myriad:ai_load_pressure` | 负载调度 | 尖峰与恢复、AI 单独超支、末席轮转、五席混档实战与清场 |
 | `myriad:ai_full_match` | 完整局 | 六个生产控制器自然推进至水晶结算。核对场景、席位、实际构筑、有效参与、首塔和清场 |
 
 ### 五席性能诊断
@@ -250,14 +275,14 @@ python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel si
 | 5 席 AI 增量感知／决策／寻路 P95 | — | `1.026 ms` | 满足首轮目标（`≤ 2.0 ms`） |
 | 5 席 AI 增量感知／决策／寻路 P99 | — | `2.311 ms` | 满足首轮目标（`≤ 4.0 ms`） |
 | 5 席 AI 增量峰值 Max | — | `2.911 ms` | 峰值显著收敛，受预算调度护栏约束 |
-| 整服对局刻耗时 P50 / P95 / P99 | `0.001 / 0.001 / 0.002 ms` | `0.735 / 2.204 / 3.734 ms` | 远低于 50 ms 单刻上限 |
+| 对局循环 P50 / P95 / P99 | `0.001 / 0.001 / 0.002 ms` | `0.735 / 2.204 / 3.734 ms` | 只计大厅、对局管理与 AI 三段 |
 | 超支降级演练（1 ns 预算） | — | `52` 次降级 | 仅延迟远期规划，未跳过物理／感知／合法校验 |
 | 故障静默恢复演练（10 s 窗） | — | 通过 | 恢复窗内静默自愈，对局不中断 |
 | 不可恢复故障超时中止与清理 | — | 通过 | 满窗自动无责中止，实体／席位／观察资料零残留 |
 
 完整局摘要的 `aiPerf` 是最近最多 512 刻的窗口，`matchAiPerf` 是全场 AI 决策耗时分布。记录全场 P95、P99、峰值、样本数和降级次数。两项指标都无法单独证明整服 TPS、客户端帧率或玩家的主观流畅度。
 
-五席专项的对局计时范围为 `QueueLobby.tick`、`GameManager.tick` 和 `AiMatchRuntime.tickServer`。上表“整服对局刻耗时”沿用首版名称，计时范围不含原版世界更新等其他服务器工作。AI 增量另由 `AiSchedulerBudget` 记录。
+五席专项的对局计时范围为 `QueueLobby.tick`、`GameManager.tick` 和 `AiMatchRuntime.tickServer`。计时范围不含原版世界更新等其他服务器工作。AI 增量另由 `AiSchedulerBudget` 记录。
 
 **集成回归。** 首轮专项指纹 `4806a10411cf` 通过 29/31 项。赤霄开局用例补齐了建靶时的 V1 节奏，营地用例拆分核对 STANDARD、V1、V4 首刷和不同重生时长。两项在 `6e9f450be0d3` 重测通过，混档修正后的十项 AI 专项在同一指纹下也全部通过。逐项取最新日志与 XML，31 项都有通过记录，其中 19 项沿用首轮，完整局另计。专项与整局工具的指纹覆盖文件不同，整局工具对同一工作树给出的指纹前缀为 `3ae768cabafb`。
 

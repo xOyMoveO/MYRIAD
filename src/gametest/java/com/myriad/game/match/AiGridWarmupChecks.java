@@ -12,6 +12,7 @@ import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiNavigator;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
+import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.MonsterType;
 import java.util.Arrays;
@@ -111,6 +112,7 @@ public final class AiGridWarmupChecks {
             for (int i = 441; i <= 700; ++i) AiArenaNavGrid.prewarm(level, i);
             suite.check(AiArenaNavGrid.active() == extended && extended.isPointFineConnected(start, goal),
                     "stable loaded area needs no further bake and retains the original route");
+            checkBusyWall(suite, hero, obs, start);
             checkFlowField(helper, suite, ready, extended, obs, start, home);
             awaitingFlow = true;
         } catch (Exception failure) {
@@ -123,6 +125,38 @@ public final class AiGridWarmupChecks {
             }
             suite.removePlayers();
         }
+    }
+
+    private static void checkBusyWall(ArenaFixtureChecks.Suite suite, AiHeroPlayer hero, AiObservation obs, Vec3 start) {
+        AiSchedulerBudget.resetTelemetry();
+        try {
+            for (long t = 701; t <= 735; t++) AiSchedulerBudget.observeServerTick(t, 60_000_000L, 50_000_000L);
+            var nav = new AiNavigator();
+            var west = start.add(-4, 0, 0);
+            var none = AiMotionController.MoveInput.NONE;
+            boolean first = planningAfterOverrun(hero, 736L);
+            suite.check(AiSchedulerBudget.pressureLevel() == 2 && first
+                            && !nav.step(hero.level(), hero, obs, west, false, first, 736L).move().equals(none),
+                    "a reserved slot starts a clear route despite the overrun");
+            var ice = new AiObservation.BarrierView(2, false, start.add(-1.5, 0, 0), new Vec3(1, 0, 0), 2, .35, 8);
+            var blocked = new AiObservation(obs.tick(), obs.self(), obs.allies(), obs.visibleEnemies(),
+                    obs.objectives(), obs.camps(), List.of(ice), obs.visibleHazards(), obs.teamSignals(), obs.arena());
+            boolean deferred = planningAfterOverrun(hero, 737L);
+            suite.check(!deferred && nav.step(hero.level(), hero, blocked, west, false, deferred, 737L).move().equals(none),
+                    "new ice blocks a remembered edge even without a planning slot");
+            boolean next = planningAfterOverrun(hero, 744L);
+            suite.check(next && AiSchedulerBudget.loadTelemetry().fairGrants() == 2
+                            && !nav.step(hero.level(), hero, obs, west, false, next, 744L).move().equals(none),
+                    "the next reserved slot resumes movement after the ice disappears");
+        } finally {
+            AiSchedulerBudget.resetTelemetry();
+        }
+    }
+
+    private static boolean planningAfterOverrun(AiHeroPlayer hero, long now) {
+        AiSchedulerBudget.observeServerTick(now, 60_000_000L, 50_000_000L);
+        AiSchedulerBudget.recordSpend(now, AiSchedulerBudget.effectiveTickBudgetNanos());
+        return AiSchedulerBudget.tryConsumePlanningBudget(hero.seatIndex(), now);
     }
 
     private static void checkFlowField(GameTestHelper helper, ArenaFixtureChecks.Suite suite,

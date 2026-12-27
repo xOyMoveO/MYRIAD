@@ -4,6 +4,7 @@ import com.myriad.game.Faction;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.lane.LaneSystem;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -11,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.core.BlockPos;
@@ -88,6 +89,8 @@ public final class AiArenaNavGrid {
     private BitSet scanChunks;
     private final int chunksWide;
     private long lastProbe;
+    private long lastMissingTick = Long.MIN_VALUE;
+    private boolean occupiedChunkReady;
 
     private final ResourceKey<Level> dimension;
     private final int minX;
@@ -129,7 +132,11 @@ public final class AiArenaNavGrid {
 
     // Only the server owns the futures and LRU. A ready field is always scoped to this graph.
     private FlowSearch flowSearch;
-    private final Map<Integer, Future<FlowField>> flowJobs = new LinkedHashMap<>();
+    private final Map<Integer, FutureTask<FlowField>> flowJobs = new LinkedHashMap<>();
+    // Subset of flowJobs. Reserve each target's place before rate limiting so a later
+    // seat needn't win the race to submit again on the next tick.
+    private final ArrayDeque<FutureTask<FlowField>> waitingFields = new ArrayDeque<>(MAX_PENDING_FIELDS);
+    private long nextFieldTick = Long.MIN_VALUE;
     private final Map<Integer, FlowField> flowFields = new LinkedHashMap<>(24, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Integer, FlowField> eldest) {
@@ -243,10 +250,22 @@ public final class AiArenaNavGrid {
         } else if (allowReplan) {
             return ensureReady(level, obs, now);
         }
-        if (active == null || !active.dimension.equals(level.dimension()) || !active.contains(obs.self().pos())) return null;
-        int x = Mth.floor(obs.self().pos().x);
-        int z = Mth.floor(obs.self().pos().z);
-        return active.missingChunks.get(active.chunkIndex(x, z)) ? null : active;
+        if (active == null || !active.dimension.equals(level.dimension())) return null;
+        return active.hasSeatTerrain(level, obs.self().pos(), now) ? active : null;
+    }
+
+    private boolean hasSeatTerrain(ServerLevel level, Vec3 pos, long now) {
+        if (contains(pos)) {
+            int x = Mth.floor(pos.x), z = Mth.floor(pos.z);
+            if (!missingChunks.get(chunkIndex(x, z))) return true;
+            // Another seat may have spent the global probe on a different edge. Check
+            // only the chunk already occupied by this seat, never a neighboring chunk.
+            if (pending == null && !occupiedChunkReady && level.getChunkSource().getChunkNow(x >> 4, z >> 4) != null) {
+                occupiedChunkReady = true;
+            }
+        }
+        lastMissingTick = now;
+        return false;
     }
 
     /** A settled seat may spend the usual shared play slice on an unfinished bake.
@@ -254,6 +273,7 @@ public final class AiArenaNavGrid {
     static void advanceWhileHolding(ServerLevel level, AiObservation obs, long now) {
         if (warmingDimension != null && warmingDimension.equals(level.dimension())
                 && (pending != null || active != null && !active.missingChunks.isEmpty())) {
+            if (active != null) active.hasSeatTerrain(level, obs.self().pos(), now);
             advance(level, obs, now, PLAY_BUDGET_NS);
         }
     }
@@ -261,7 +281,14 @@ public final class AiArenaNavGrid {
     private static void advance(ServerLevel level, AiObservation obs, long now, long budget) {
         if (lastSlice == now) return;
         long start = System.nanoTime();
-        if (active != null) active.collectFlowFields();
+        if (active != null) {
+            active.collectFlowFields(now);
+            // Keep the full slice for spawn, the initial bake and any seat lacking terrain,
+            // even if that seat comes last and another player advances the next shared slice.
+            if (obs != null && active.lastMissingTick < now - 1L) {
+                budget -= 100_000L * AiSchedulerBudget.pressureLevel();
+            }
+        }
         if (pending == null) {
             if (active != null && now - active.builtAtTick < 24_000L
                     && (obs == null || active.coversObservation(obs))) {
@@ -302,6 +329,7 @@ public final class AiArenaNavGrid {
     /** A ticket can precede a FULL chunk. Ignore transient view-distance changes in the
      * 24-block margin unless a player is actually approaching the corresponding edge. */
     private boolean newTerrain(ServerLevel level, AiObservation obs, long now) {
+        if (occupiedChunkReady) return true;
         if (missingChunks.isEmpty() || now - lastProbe < 20L) return false;
         lastProbe = now;
         for (int i = missingChunks.nextSetBit(0); i >= 0; i = missingChunks.nextSetBit(i + 1)) {
@@ -1172,7 +1200,7 @@ public final class AiArenaNavGrid {
     private List<Vec3> extractFlowFieldPath(
             int startIdx, int targetIdx, AiObservation obs, boolean rejectEnemyTowers,
             Map<Integer, Long> tempBlocked, long now, int maxSteps) {
-        FlowField ff = requestFlowField(targetIdx);
+        FlowField ff = requestFlowField(targetIdx, now);
         if (ff == null || ff.distSteps[startIdx] == Short.MAX_VALUE) return List.of();
 
         boolean hasBarriers = obs != null && !obs.visibleBarriers().isEmpty();
@@ -1252,11 +1280,12 @@ public final class AiArenaNavGrid {
         for (var job : flowJobs.values()) job.cancel(true);
         if (flowWorker != null) flowWorker.getQueue().clear();
         flowJobs.clear();
+        waitingFields.clear();
         flowFields.clear();
         flowSearch = null;
     }
 
-    private void collectFlowFields() {
+    private void collectFlowFields(long now) {
         if (flowJobs.isEmpty()) return;
         var jobs = flowJobs.values().iterator();
         while (jobs.hasNext()) {
@@ -1272,19 +1301,37 @@ public final class AiArenaNavGrid {
             }
             jobs.remove();
         }
+        if (!waitingFields.isEmpty()) dispatchFields(now);
     }
 
-    private FlowField requestFlowField(int targetIdx) {
+    private FlowField requestFlowField(int targetIdx, long now) {
         if (this != active || targetIdx < 0 || targetIdx >= fineSurf16.length
                 || fineSurf16[targetIdx] == UNWALKABLE) return null;
-        collectFlowFields();
+        collectFlowFields(now);
         FlowField ready = flowFields.get(targetIdx);
         if (ready != null || flowJobs.containsKey(targetIdx) || flowJobs.size() >= MAX_PENDING_FIELDS) return ready;
         // The sole producer caps running + queued jobs at the queue capacity. A saturated
         // planner keeps its normal local fallback and may retry on the next route request.
         FlowSearch search = flowSearch;
-        flowJobs.put(targetIdx, worker().submit(() -> search.compute(targetIdx)));
+        var task = new FutureTask<>(() -> search.compute(targetIdx));
+        flowJobs.put(targetIdx, task);
+        waitingFields.addLast(task);
+        dispatchFields(now);
         return null;
+    }
+
+    private void dispatchFields(long now) {
+        int pressure = AiSchedulerBudget.pressureLevel();
+        if (pressure > 0) {
+            // Busy: one new job per tick, at most two submitted. Critical: one every
+            // other tick and no extra queued job on the worker. Never wait for it.
+            int submitted = flowJobs.size() - waitingFields.size();
+            if (now < nextFieldTick || submitted >= 3 - pressure) return;
+            nextFieldTick = now + pressure;
+        }
+        do {
+            worker().execute(waitingFields.removeFirst());
+        } while (pressure == 0 && !waitingFields.isEmpty());
     }
 
     /** Reverse Dijkstra on completed static terrain only. The single worker owns all
