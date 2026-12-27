@@ -586,7 +586,9 @@ public final class SpiritBuds {
             float scale = (healedBefore != null && !healedBefore.add(ally.getUUID())) ? GROVE_OVERLAP_DECAY : 1.0f;
             AbilityRuntime.cleanseSlows(ally);
             AbilityRuntime.cleanseRoot(ally);
+            float before = ally.getHealth();
             HerbVisuals.heal(cast, ally, baseHeal * scale, 0.95);
+            if (ally.getHealth()>before) com.myriad.game.intro.Trial.healed(owner,ally,true);
             cast.slow(ally, -BLOOM_HASTE, BLOOM_HASTE_TICKS);
             bloomHealedIds.add(ally.getUUID());
             if (lowBefore) rescuedLowAlly = true;

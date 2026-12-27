@@ -11,10 +11,11 @@ import net.minecraft.network.chat.Component;
 import static com.myriad.client.gui.astral.Astral.*;
 
 public final class TrialScreen extends Screen {
-    enum Page { WELCOME, KEYS, PAUSE, RESULT }
+    enum Page { WELCOME, KEYS, PAUSE, RESULT, ROUTES, HELP }
     private final Screen parent;
     private final Page page;
     private int top, span;
+    private String route;
 
     TrialScreen(Screen parent, Page page) {
         super(Component.literal("万象初境 · 新手教学"));
@@ -33,6 +34,12 @@ public final class TrialScreen extends Screen {
                 Component.literal(label),false,action));
     }
 
+    private void keys(String choice) {
+        var next=new TrialScreen(this,Page.KEYS);
+        next.route=choice;
+        minecraft.gui.setScreen(next);
+    }
+
     @Override protected void init() {
         top = Math.max(1, (height-166)/2);
         span = Math.min(218, width-36);
@@ -40,7 +47,8 @@ public final class TrialScreen extends Screen {
             case WELCOME -> {
                 option(0, TrialClient.resume() ? "继续初境" : "开始新手教程",
                         () -> minecraft.gui.setScreen(new TrialScreen(this, Page.KEYS)));
-                option(1, "稍后再说", this::onClose);
+                pair(1,0,"稍后再说",this::onClose);
+                pair(1,1,"课程选择",()->minecraft.gui.setScreen(new TrialScreen(this,Page.ROUTES)));
                 option(2, "跳过教程", () -> {
                     try {
                         var store = TrialClient.profile();
@@ -51,8 +59,20 @@ public final class TrialScreen extends Screen {
                     } catch (Exception e) { TrialClient.problem(e); }
                 });
             }
+            case ROUTES -> {
+                option(0,"天刑 · 近战唤雷",()->keys("intro.thunder"));
+                option(1,"落霞 · 甜区射击",()->keys("intro.sunset"));
+                option(2,"青萝 · 团队保护",()->keys("intro.dew"));
+            }
+            case HELP -> {
+                pair(0,0,"观看示范",()->minecraft.gui.setScreen(new DemoScreen(this)));
+                pair(0,1,"操作设置",()->minecraft.gui.setScreen(new SkillKeyScreen(this,null)));
+                pair(1,0,"降低压力",()->TrialClient.action("assist"));
+                pair(1,1,"跳步 · 不计分",()->TrialClient.action("skip"));
+                option(2,"返回",this::onClose);
+            }
             case KEYS -> {
-                option(0, "确认并进入初境", () -> TrialClient.start(this));
+                option(0, "确认并进入初境", () -> TrialClient.start(this,route));
                 option(1, "快捷绑定技能 / 修改按键", () -> minecraft.gui.setScreen(new SkillKeyScreen(this, null)));
                 option(2, "返回", this::onClose);
             }
@@ -60,7 +80,7 @@ public final class TrialScreen extends Screen {
                 pair(0,0,"继续练习",this::onClose);
                 pair(0,1,"重播指引",() -> { onClose(); Guide.replay(); });
                 pair(1,0,"重试当前段",() -> TrialClient.action("reset"));
-                pair(1,1,"按键设置",() -> minecraft.gui.setScreen(new SkillKeyScreen(this,null)));
+                pair(1,1,"示范 / 帮助",() -> minecraft.gui.setScreen(new TrialScreen(this,Page.HELP)));
                 pair(2,0,"从头重练",() -> TrialClient.action("restart"));
                 pair(2,1,"退出初境",() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
             }
@@ -88,6 +108,12 @@ public final class TrialScreen extends Screen {
             b = "信号 " + key(MyriadClient.KEY_SIGNAL) + "   地图 " + key(MyriadClient.KEY_TACTICAL_MAP);
             label(g, Component.literal("技能   " + key(MyriadClient.KEY_SKILL_Q) + " / " + key(MyriadClient.KEY_SKILL_W)
                     + " / " + key(MyriadClient.KEY_SKILL_E) + " / " + key(MyriadClient.KEY_SKILL_R)), cx, top+34,w-20,1,JADE);
+        } else if (page == Page.ROUTES) {
+            a = "选择基础路线";
+            b = "切换路线将从该课起点开始 · Esc 返回";
+        } else if (page == Page.HELP) {
+            a = "示范时暂停实战，可随时接管";
+            b = "降低压力单独记录，跳步不写入完成";
         } else if (page == Page.PAUSE) {
             a = "练习已暂停";
             var v=com.myriad.game.intro.Trial.view();
@@ -95,7 +121,7 @@ public final class TrialScreen extends Screen {
         } else if (page == Page.RESULT) {
             var v=com.myriad.game.intro.Trial.view();
             a = v==null || v.debug() ? "观摩结束 · 不计入档案" : !v.saved() ? "未保存 · 暂停后重试" : "初境结业 · 已保存";
-            b = "普攻   ·   技能命中   ·   集合   ·   水晶";
+            b = "已完成本次课程目标";
         }
         label(g, Component.literal(a), cx, top+49,w-20,1,WHITE);
         label(g, Component.literal(b), cx, top+64,w-20,1,WHITE);

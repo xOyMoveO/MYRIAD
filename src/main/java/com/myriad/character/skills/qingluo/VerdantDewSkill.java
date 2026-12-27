@@ -40,7 +40,9 @@ public final class VerdantDewSkill extends AbilitySkill {
         LivingEntity ally = c.target(ALLY_RANGE, true);
         if (ally == null) ally = c.player;
         StaffHandCues.release(c, ally == c.player);
+        float before = ally.getHealth();
         c.heal(ally, HEAL.value(c));
+        if (ally.getHealth()>before) com.myriad.game.intro.Trial.healed(c.player,ally,false);
         c.slow(ally, -HASTE_BONUS, HASTE_TICKS);
         SpiritBuds.accelerateNear(c.player, ally.position(), NEARBY_BUD_RADIUS, NEARBY_BUD_GROWTH);
         HerbVisuals.targetBeam(c, ally, c.player.position().add(0, 1, 0), ally.position().add(0, 1, 0), .12, 0, 6, 0);

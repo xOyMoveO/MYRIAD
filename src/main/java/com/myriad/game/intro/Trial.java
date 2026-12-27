@@ -31,6 +31,9 @@ public final class Trial {
     public static boolean fighter(ServerPlayer p) {
         return p != null && active(p.level().getServer()) && (owns(p) || p instanceof com.myriad.game.ai.AiHeroPlayer);
     }
+    public static void healed(ServerPlayer p, LivingEntity target,boolean bloom) {
+        if (lesson!=null && lesson.player==p) lesson.healed(target,bloom);
+    }
     public static void pill(ServerPlayer p, boolean used) {
         if (lesson != null && lesson.player == p) lesson.pill(used);
     }

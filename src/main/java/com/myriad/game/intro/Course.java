@@ -16,6 +16,14 @@ public record Course(String id, int version, String hero, String prelearn, Strin
         DRINK("按 {belt} 服用回灵丹，满蓝先用雷电劫"), GATHER("瞄准前方青旗，按住 {signal} 选择集合"),
         ARRIVE("守星者已接单，等待队友走到青旗"), ULT("跟随兵线，按 {ult} 并点选对手脚下，让神雷命中"),
         TOWER("兵线进圈再普攻拆塔，红线锁定时后退"), CORE("塔已破，跟随兵线普攻击破水晶"),
+        NEAR("站在金线旁，用 {attack} 蓄力射中近靶"),
+        FAR("保持十格以上，射中远靶"), SWEET("亮起甜区时松弦，强化箭需命中"),
+        TRACK("瞄准横移人偶的前方，预判命中"), BACKSTEP("靠近对手，按 {skill} 斜照撤步拉开距离"),
+        KILL("在六格外用流霞箭亲自击败对手"),
+        HEAL("面向受伤的守星者，按 {first} 直疗"),
+        BLOOM("用 {major} 在守星者脚下布阵，再用 {first} 点苞绽放"),
+        RESCUE("转向血量更低的另一位队友，用 {first} 救援"),
+        PROTECT("跟上守星者，用 {first} 治疗，再击退对手"),
         DONE("初境结业 · 按 Esc 返回");
         public final String hint;
         Step(String hint) { this.hint = hint; }
@@ -51,6 +59,7 @@ public record Course(String id, int version, String hero, String prelearn, Strin
             steps = course.steps;
             for (int i=0; i<steps.size(); i++) if (steps.get(i).name().equals(checkpoint)) index = i;
         }
+        public void skip() { if (current()!=Step.DONE) index++; }
         public Step current() { return steps.get(index); }
         public boolean accept(Step fact, int instance) {
             if (fact == Step.CAST && instance > token && (current() == Step.CAST || current() == Step.HIT)) {

@@ -41,6 +41,8 @@ public final class TrialStore {
         public int offers;
         public boolean skipped, started, completed;
         public String checkpoint = "";
+        public String course = "intro.thunder";
+        public java.util.Set<String> practised = new java.util.HashSet<>();
         public boolean ask() { return !started && !skipped && !completed && offers < 3; }
     }
 
@@ -52,7 +54,7 @@ public final class TrialStore {
             throw new IOException("Unsafe trial profile");
         try {
             var value = JSON.fromJson(Files.readString(file), Progress.class);
-            if (value == null || value.version != 1 || value.offers < 0 || value.offers > 3 || value.checkpoint == null)
+            if (value == null || value.version != 1 || value.offers < 0 || value.offers > 3 || value.checkpoint == null || value.practised == null || value.course == null)
                 throw new IOException("Unsupported trial profile");
             return value;
         } catch (RuntimeException ex) { throw new IOException("Invalid trial profile", ex); }

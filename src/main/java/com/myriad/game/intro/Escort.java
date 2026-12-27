@@ -22,7 +22,21 @@ import static com.myriad.game.intro.Island.*;
 final class Escort {
     private final ServerPlayer student;
     final AiHeroPlayer ally;
-    AiHeroPlayer enemy;
+    AiHeroPlayer enemy, second;
+    void patients() {
+        ally.snapTo(.5,Y,16.5,180,0);
+        ally.setHealth(ally.getMaxHealth()*.48f);
+        second=spawn(true,at(4,15));
+        second.setAiDisplayName("巡星者");
+    }
+    void attend() {
+        move(ally,at(0,16),.4);
+        if (second!=null) move(second,at(4,15),.4);
+    }
+
+    void depart() {
+        if (second!=null) { discard(second); second=null; }
+    }
     private long lastSignal, accepted;
     private int warnings;
 
@@ -93,12 +107,12 @@ final class Escort {
                         student.level().getGameTime()+1);
                 else VanillaMeleeAttack.tryAuthoritativeMelee(enemy);
             }
-            if (warnings%45==0 && enemy.getHealth()>enemy.getMaxHealth()*.5) VanillaMeleeAttack.tryAuthoritativeMelee(ally);
+            if (warnings%45==0 && enemy.getHealth()>enemy.getMaxHealth()*.6) VanillaMeleeAttack.tryAuthoritativeMelee(ally);
         }
     }
 
     void removeEnemy() { discard(enemy); enemy=null; }
-    void close() { removeEnemy(); discard(ally); }
+    void close() { removeEnemy(); depart(); discard(ally); }
 
     private void discard(AiHeroPlayer ai) {
         if (ai==null) return;

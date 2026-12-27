@@ -61,6 +61,8 @@ public final class TrialClient {
         var view = Trial.view();
         if (view == null || !Trial.active(mc.getSingleplayerServer()) || mc.gui.screen() != null) return;
         String hint = view.hint().replace("{attack}",mc.options.keyAttack.getTranslatedKeyMessage().getString())
+                .replace("{first}",com.myriad.MyriadClient.KEY_SKILL_Q.getTranslatedKeyMessage().getString())
+                .replace("{major}",com.myriad.MyriadClient.KEY_SKILL_E.getTranslatedKeyMessage().getString())
                 .replace("{signal}",com.myriad.MyriadClient.KEY_SIGNAL.getTranslatedKeyMessage().getString())
                 .replace("{belt}",com.myriad.MyriadClient.KEY_SUPPLY_POTION.getTranslatedKeyMessage().getString())
                 .replace("{ult}",com.myriad.MyriadClient.KEY_SKILL_R.getTranslatedKeyMessage().getString())
@@ -71,7 +73,8 @@ public final class TrialClient {
         g.fill(8,30,8+width,61,0xdb09162c);
         g.fill(8,30,10,61,0xffffd892);
         g.text(mc.font,view.debug() ? "演练 · 不记录" : "万象初境 · "+Guide.milestone(view.step())+"/7",16,34,0xffffd892);
-        g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,47,0xffebf9ff);
+        g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,47,Guide.highlight()?0xffffedaf:0xffebf9ff);
+        if (!Guide.help().isEmpty()) g.text(mc.font,Guide.help(),12,65,0xffacf9ee);
     }
 
     static void action(String name) {
@@ -136,7 +139,8 @@ public final class TrialClient {
         store = null;
     }
 
-    public static void start(Screen retry) {
+    public static void start(Screen retry) { start(retry,null); }
+    public static void start(Screen retry,String selected) {
         var mc = Minecraft.getInstance();
         if (!enabled() || launching || lease != null || mc.level != null || mc.getConnection() != null
                 || mc.getSingleplayerServer() != null) return;
@@ -146,7 +150,10 @@ public final class TrialClient {
         try {
             store = profile();
             var p = store.read();
-            var course = com.myriad.game.intro.Course.load().get("intro.thunder");
+            var courses = com.myriad.game.intro.Course.load();
+            var course = courses.getOrDefault(selected==null ? p.course : selected,courses.get("intro.thunder"));
+            if (!course.id().equals(p.course)) p.checkpoint="";
+            p.course=course.id();
             lease = store.create();
             Trial.prepare(lease.world(), SkillKeyGuide.profile(), store, p, course);
             var source = LevelStorageSource.createDefault(lease.root());

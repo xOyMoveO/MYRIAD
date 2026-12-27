@@ -1,6 +1,8 @@
 package com.myriad.client;
 
 import com.myriad.character.CharacterActions;
+import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.SkillSystem;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.intro.Course.Step;
@@ -19,7 +21,122 @@ final class TrialPlay {
     private final ClientGameTestContext client;
     private TrialPlay(ClientGameTestContext client, MinecraftServer server) { this.server=server; this.client=client; }
 
-    static void run(ClientGameTestContext client, MinecraftServer server) { new TrialPlay(client,server).thunder(); }
+    static void run(ClientGameTestContext client, MinecraftServer server,String route) {
+        var play=new TrialPlay(client,server);
+        if ("intro.sunset".equals(route)) play.sunset();
+        else if ("intro.dew".equals(route)) play.dew();
+        else play.thunder();
+    }
+    private void aim(ServerPlayer player,net.minecraft.world.phys.Vec3 pos) {
+        var d=pos.subtract(player.getEyePosition());
+        player.setYRot((float)Math.toDegrees(Math.atan2(-d.x,d.z)));
+        player.setXRot((float)-Math.toDegrees(Math.atan2(d.y,d.horizontalDistance())));
+    }
+    private void shot(double z) {
+        perform(p -> LuoxiaBow.input(p,LuoxiaBow.PRESS));
+        var fired = new java.util.concurrent.atomic.AtomicBoolean();
+        for (int tick=0; tick<30 && !fired.get();tick++) {
+            client.waitTicks(1);
+            perform(p -> {
+                if (!LuoxiaBow.drawing(p)) throw new AssertionError("Bow cancelled "+p.getMainHandItem());
+                if (LuoxiaBow.inSweetSpot(p)) {
+                    if (Trial.view().step()==TRACK) {
+                        for (var e:p.level().getAllEntities()) if (com.myriad.game.arena.JiarenManager.isJiaren(e.getUUID()))
+                            aim(p,e.position().add(0,1,0));
+                    } else if (Trial.view().step()==KILL) aim(p,actor(p,false).position().add(0,1,0));
+                    else aim(p,new net.minecraft.world.phys.Vec3(.5,129,z));
+                    LuoxiaBow.input(p,LuoxiaBow.RELEASE);
+                    fired.set(true);
+                }
+            });
+        }
+        if (!fired.get()) throw new AssertionError("No sweet spot");
+        client.waitTicks(12);
+    }
+
+    private void sunset() {
+        move(9);
+        expect(NEAR);
+        perform(p -> { LuoxiaBow.input(p,LuoxiaBow.PRESS); LuoxiaBow.input(p,LuoxiaBow.CANCEL); });
+        client.waitTicks(5);
+        expect(NEAR);
+        shot(14.5);
+        expect(FAR);
+        shot(23.5);
+        expect(SWEET);
+        shot(23.5);
+        expect(TRACK);
+        move(19);
+        for(int i=0;i<4 && Trial.view().step()==TRACK;i++) shot(23.5);
+        rally(BACKSTEP);
+        perform(p -> SkillSystem.cast(p,1));
+        client.waitTicks(16);
+        expect(KILL);
+        move(24);
+        perform(p -> actor(p,false).setHealth(15));
+        shot(34.5);
+        expect(DONE);
+    }
+
+    private ServerPlayer actor(ServerPlayer p,boolean ally) {
+        return p.level().players().stream().filter(a -> a!=p && (PlayerDataProvider.get(a).getFaction()
+                ==com.myriad.game.Faction.GUARDIAN)==ally).findFirst().orElseThrow();
+    }
+
+    private void rally(Step next) {
+        expect(GATHER);
+        move(17);
+        perform(p -> {
+            if (!com.myriad.game.signal.TeamSignals.request(p, new com.myriad.network.payload.TeamSignalRequest(2,
+                    new net.minecraft.world.phys.Vec3(2.5,130,24.5)))) throw new AssertionError("signal");
+        });
+        expect(ARRIVE);
+        client.waitTicks(48);
+        expect(next);
+        move(28);
+    }
+    private void dew() {
+        move(10);
+        expect(HEAL);
+        perform(p -> {
+            aim(p,new net.minecraft.world.phys.Vec3(.5,129,16.5));
+            SkillSystem.cast(p,0);
+        });
+        expect(BLOOM);
+        client.waitTicks(10);
+        perform(p -> {
+            aim(p,new net.minecraft.world.phys.Vec3(.5,128,16.5));
+            SkillSystem.cast(p,2);
+            AbilityRuntime.confirm(p);
+        });
+        client.waitTicks(15);
+        perform(p -> {
+            var buds=com.myriad.character.skills.qingluo.SpiritBuds.snapshot(p);
+            if (buds.isEmpty()) throw new AssertionError("Missing buds "+PlayerDataProvider.get(p).getSkillLevels());
+            com.myriad.character.skills.qingluo.SpiritBuds.forceBloom(
+                    AbilityRuntime.context(p,com.myriad.character.FirstGroupSkills.byId("g2_qingluo_n1")),buds.getFirst());
+        });
+        expect(RESCUE);
+        client.waitTicks(12);
+        perform(p -> {
+            PlayerDataProvider.get(p).clearSkillCooldowns();
+            aim(p,new net.minecraft.world.phys.Vec3(4.5,129,15.5));
+            SkillSystem.cast(p,0);
+        });
+        rally(PROTECT);
+        perform(p -> {
+            PlayerDataProvider.get(p).clearSkillCooldowns();
+            aim(p,actor(p,true).position().add(0,1,0));
+            SkillSystem.cast(p,0);
+        });
+        client.waitTicks(12);
+        perform(p -> {
+            PlayerDataProvider.get(p).clearSkillCooldowns();
+            aim(p,actor(p,false).position().add(0,1,0));
+            SkillSystem.cast(p,1);
+        });
+        expect(DONE);
+    }
 
     private void perform(Consumer<ServerPlayer> action) {
         var result = server.submit(() -> action.accept(server.getPlayerList().getPlayers().getFirst()));
@@ -33,7 +150,9 @@ final class TrialPlay {
                 for(var entity:p.level().getAllEntities()) if (entity instanceof net.minecraft.world.entity.LivingEntity living)
                     com.myriad.Myriad.LOGGER.info("[trial] {} {} health {}", living.getName().getString(),living.position(),
                             com.myriad.game.lane.LaneSystem.health(living));
-                var d=PlayerDataProvider.get(p);
+                for (var e:p.level().getAllEntities()) if(com.myriad.game.arena.JiarenManager.isJiaren(e.getUUID()))
+                com.myriad.Myriad.LOGGER.info("[trial] dummy hp {}",com.myriad.game.arena.JiarenManager.hp(e.getUUID()));
+            var d=PlayerDataProvider.get(p);
                 com.myriad.Myriad.LOGGER.info("[trial] skills {} mana {} placement {}",d.getSkillLevels(),d.getMana(),d.getPlacementType());
             });
             throw new AssertionError("Expected "+step+", got "+Trial.view(),error); }

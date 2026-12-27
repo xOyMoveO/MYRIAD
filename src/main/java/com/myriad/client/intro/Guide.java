@@ -133,7 +133,7 @@ final class Guide {
     static double destination(Step step) {
         return switch(step) {
             case GATHER,ARRIVE -> 24;
-            case ULT -> 32;
+            case ULT,BACKSTEP,KILL,PROTECT -> 32;
             case TOWER -> 51;
             case CORE,DONE -> 68;
             default -> 10;
@@ -143,7 +143,9 @@ final class Guide {
     static int milestone(Step step) {
         return switch(step) {
             case MOVE -> 1;
-            case BASIC -> 2;
+            case BASIC,NEAR,HEAL -> 2;
+            case FAR,SWEET,BLOOM -> 3;
+            case TRACK,RESCUE -> 4;
             case LEARN,CAST,HIT -> 3;
             case POWER,BUY,DRINK -> 4;
             case GATHER,ARRIVE -> 5;
@@ -164,6 +166,16 @@ final class Guide {
             case DRINK -> "按住腰带键，选中回灵丹再松开。";
             case GATHER -> "朝旗帜发出集合信号，叫队友过来。";
             case ARRIVE -> "收到回应了，等他走到旗边。";
+            case NEAR -> "拉开弓，留意刻度。";
+            case FAR -> "给箭留足飞行距离。";
+            case SWEET -> "亮起来的时候松弦！";
+            case TRACK -> "看准它前进的方向，稍微往前瞄。";
+            case HEAL -> "看准少血的队友，别点到花苞。";
+            case BLOOM -> "留意阵边的花心，点苞让它绽放。";
+            case RESCUE -> "另一位队友更危险，转身救援。";
+            case BACKSTEP -> "拉开距离，再找机会射击。";
+            case KILL -> "保持距离，最后一箭交给你。";
+            case PROTECT -> "护住队友，再一起反击。";
             case ULT -> "他来了。现在试试九天神雷！";
             case TOWER -> "等塔锁定小兵，再出手。";
             case CORE -> "最后一步，击破水晶！";
@@ -185,6 +197,23 @@ final class Guide {
             else UiSounds.confirm.run();
         }
     }
+
+    static String help() {
+        if (previous==null || previous==DONE) return "";
+        if (age>=500) return "遇到困难？Esc 可选择减压或跳步";
+        if (age>=300) return "Esc 可观看操作示范";
+        if (age>=200) return switch(previous) {
+            case DRINK -> "检查法力，满蓝时先施法";
+            case CAST,HIT,ULT -> "检查射程、法力与冷却，移开障碍";
+            case GATHER -> "走到距青旗 18 格以内，对准旗面";
+            case BLOOM -> "点选阵边花苞，确保队友在附近";
+            case RESCUE -> "面向另一侧血量更低的队友";
+            default -> "靠近地面光点，检查目标和距离";
+        };
+        return "";
+    }
+
+    static boolean highlight() { return age>=100; }
 
     static void caption(GuiGraphicsExtractor g,Minecraft mc) {
         if (subtitle<=0 || previous==null) return;

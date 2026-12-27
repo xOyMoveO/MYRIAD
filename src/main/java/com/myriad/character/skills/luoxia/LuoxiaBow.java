@@ -65,6 +65,8 @@ public final class LuoxiaBow {
 
     private LuoxiaBow() {}
 
+    public static boolean resolvingArrow() { return ACTIVE_SHOT.get()!=ShotContext.NONE; }
+
     public static ShotContext currentShot() {
         return ACTIVE_SHOT.get();
     }
