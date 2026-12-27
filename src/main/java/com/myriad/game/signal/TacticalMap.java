@@ -20,6 +20,8 @@ public record TacticalMap(long version, MinimapProjection projection, ServerLeve
     private static TacticalMap current;
     private static long sequence;
 
+    public static boolean expanded() { return !Boolean.getBoolean("myriad.legacyTacticalMap"); }
+
     public static void invalidate() {
         current = null;
     }
@@ -54,7 +56,7 @@ public record TacticalMap(long version, MinimapProjection projection, ServerLeve
                 && current.matches(author.level()) && current.eligible(author);
     }
 
-    static TacticalMap forPlayer(ServerPlayer player) {
+    public static TacticalMap forPlayer(ServerPlayer player) {
         if (current == null || !current.matches(player.level()) || !current.eligible(player)
                 || Boolean.getBoolean("myriad.disableTacticalMap")) return null;
         var eye = TeamSignals.viewpoint(player);

@@ -1,6 +1,7 @@
 package com.myriad.client.overlay;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.hud.BattleScore;
 import com.myriad.client.XianxiaUiSkin;
 import com.myriad.network.payload.MatchTabPayload;
 import net.minecraft.client.Minecraft;
@@ -17,8 +18,19 @@ public final class MatchTabOverlay {
     public static long elapsedTicks() {
         return snapshot != null && snapshotLevel == Minecraft.getInstance().level ? snapshot.elapsedTicks() : -1;
     }
-    public static void update(MatchTabPayload packet) { snapshot = packet; snapshotLevel = Minecraft.getInstance().level; }
-    public static void clear() { snapshot = null; snapshotLevel = null; }
+    private static BattleScore crystalScore;
+
+    public static BattleScore crystalScore() {
+        return snapshotLevel == Minecraft.getInstance().level ? crystalScore : null;
+    }
+
+    public static void update(MatchTabPayload packet) {
+        snapshot = packet;
+        snapshotLevel = Minecraft.getInstance().level;
+        crystalScore = BattleScore.crystal(packet);
+    }
+
+    public static void clear() { snapshot = null; snapshotLevel = null; crystalScore = null; }
     public static boolean active() {
         var mc = Minecraft.getInstance();
         // 对局开始前保留原版 Tab：只显示当前在线玩家，不显示阵营、角色、经济和战绩。

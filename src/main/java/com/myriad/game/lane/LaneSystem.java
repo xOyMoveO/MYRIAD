@@ -17,6 +17,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.myriad.network.NetworkSetup;
+import com.myriad.network.payload.MapIntelPayload.Building;
 import com.myriad.player.LevelSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -153,6 +154,7 @@ public final class LaneSystem {
         transient TowerShot shot;
         transient long lastTowerHitFeedback = Long.MIN_VALUE;
         transient long nextBuildingWarning;
+        transient long mapHitUntil;
         transient boolean towerFlashing;
         transient net.minecraft.util.Brightness towerLightBeforeHit;
         transient UUID visual;
@@ -1420,6 +1422,7 @@ public final class LaneSystem {
         float before=state.health;
         state.health = Math.max(0.0F, state.health - amount);
         if (state.tower() && state.health < before) {
+            state.mapHitUntil = target.level().getGameTime() + 30;
             if (source.getEntity() instanceof ServerPlayer hero)
                 com.myriad.game.MatchReport.building(hero, before - state.health);
             if (state.kind == Kind.TOWER) towerHitFeedback(target, state);
@@ -2048,6 +2051,27 @@ public final class LaneSystem {
                 };
                 result.add(new MinimapUnit(entity.getX(), entity.getZ(), state.faction, kind, entity.getEyePosition()));
             }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Layout and tower falls are public. Dynamic data needs ownership or actual team sight. */
+    public static List<Building> mapBuildings(ServerLevel level, Faction team) {
+        var result = new ArrayList<Building>();
+        layout.towers.forEach((key, pos) -> {
+            if (layout.enabled.contains(key.lane) && layout.tiers.contains(key.tier)
+                    && DESTROYED_TOWERS.contains(towerId(key.faction, key.lane, key.tier)))
+                result.add(new Building(pos.getX() + .5f, pos.getZ() + .5f, 0, false, false));
+        });
+        for (var unit : UNITS.values()) {
+            if (!unit.tower() || unit.entity == null || unit.entity.level() != level || !unit.entity.isAlive()
+                    || unit.health <= 0 || unit.maxHealth <= 0) continue;
+            var pos = unit.kind == Kind.CRYSTAL ? crystalPoint(unit.faction)
+                    : layout.towers.get(new TowerKey(unit.faction, unit.lane, unit.towerTier));
+            if (pos == null || unit.faction != team && !VisionSystem.seesObjective(level, team, unit.entity.getEyePosition())) continue;
+            result.add(new Building(pos.getX() + .5f, pos.getZ() + .5f,
+                    Math.clamp(Math.round(100 * unit.health / unit.maxHealth), 1, 100),
+                    unit.mapHitUntil > level.getGameTime(), isTowerVulnerable(unit)));
         }
         return List.copyOf(result);
     }

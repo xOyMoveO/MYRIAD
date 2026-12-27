@@ -1,6 +1,8 @@
 package com.myriad.client;
 
+import com.myriad.client.hud.BattleScore;
 import com.myriad.client.hud.CombatHudState;
+import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.FirstGroupSkills;
@@ -21,7 +23,26 @@ public final class CombatHudStateChecks {
         checkCooldownAndMana(h);
         checkTrainingAndBranches(h);
         checkPlayerSnapshotCodec(h);
+        checkScore(h);
         System.out.println("[MYRIAD-COMBAT-HUD-STATE] PASS: learned/base, preparation lock, mana/CD priority, recasts, charges, passive branch, formatted timers and owner snapshot codec");
+    }
+
+    private static void checkScore(GameTestHelper h) {
+        var rows = List.of(
+                new MatchTabPayload.Entry(new java.util.UUID(1, 1), "a", "", 1, 1, 2, 3, 4, 123, -1),
+                new MatchTabPayload.Entry(new java.util.UUID(1, 2), "b", "", 1, 1, 4, 2, 0, 0, 240, true, "AI"),
+                new MatchTabPayload.Entry(new java.util.UUID(1, 3), "c", "", 2, 0, 1, 0, 3, 0, -1),
+                new MatchTabPayload.Entry(new java.util.UUID(1, 4), "viewer", "", 0, 1, 99, 0, 0, 0, -1));
+        h.assertTrue(BattleScore.crystal(null) == null
+                        && BattleScore.crystal(new MatchTabPayload(-1, 900, rows)) == null,
+                "No synthetic 0-0 while waiting for the live scoreboard");
+        h.assertTrue(BattleScore.crystal(new MatchTabPayload(1219, 9999, rows))
+                        .equals(new BattleScore(false, 60, 6, 1)),
+                "Crystal scoreboard sums kills across faction seats, excluding observers and world time");
+        h.assertTrue(BattleScore.timed(1201, 12, 7).equals(new BattleScore(true, 61, 12, 7))
+                        && BattleScore.timed(1, 12, 7).seconds() == 1
+                        && BattleScore.timed(0, 12, 7).seconds() == 0,
+                "Timed scoreboard uses victory points and rounds remaining seconds up");
     }
 
     private static void checkCooldownAndMana(GameTestHelper h) {

@@ -1,8 +1,10 @@
 package com.myriad.game.ai;
 
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.game.ai.engine.AiSkillWarnings;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.payload.AbilityMotionPayload;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.payload.LeapStepPayload;
 import io.netty.channel.ChannelFutureListener;
 import java.util.Set;
@@ -30,6 +32,7 @@ import org.jspecify.annotations.Nullable;
 public final class AiPacketListener extends ServerGamePacketListenerImpl {
     private final AiHeroPlayer aiPlayer;
     private final MemoryConnection memoryConnection;
+    private final AiSkillWarnings warnings = new AiSkillWarnings();
     private boolean closed;
 
     public AiPacketListener(MinecraftServer server, AiHeroPlayer player) {
@@ -47,8 +50,11 @@ public final class AiPacketListener extends ServerGamePacketListenerImpl {
 
     public void closeAdapter() {
         closed = true;
+        warnings.clear();
         memoryConnection.markClosed();
     }
+
+    public AiSkillWarnings warnings() { return warnings; }
 
     public boolean isClosed() {
         return closed;
@@ -57,7 +63,9 @@ public final class AiPacketListener extends ServerGamePacketListenerImpl {
     /** Consumes custom payloads directed at this AI seat without network serialization or UI leakage. */
     public void consumeCustomPayload(CustomPacketPayload payload) {
         if (closed || payload == null) return;
-        if (payload instanceof AbilityMotionPayload motion) {
+        if (payload instanceof AbilityVfxPayload cue) {
+            warnings.accept(aiPlayer, cue);
+        } else if (payload instanceof AbilityMotionPayload motion) {
             aiPlayer.motion().acceptBoundedMotion(motion);
         } else if (payload instanceof NetworkSetup.DashPayload dash) {
             aiPlayer.motion().acceptDash(dash.dirX(), dash.dirY(), dash.dirZ(), dash.ticks());

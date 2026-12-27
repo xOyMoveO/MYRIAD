@@ -2,18 +2,31 @@ package com.myriad.game.match;
 
 import com.mojang.authlib.GameProfile;
 import com.myriad.game.Faction;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMotionController.MoveInput;
+import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
+import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiNavigator;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiPerceptionBuilder;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.tactics.AiBrainFactory;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.game.signal.TeamSignals.MapOrder;
 import com.myriad.registry.ModItems;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +37,117 @@ import net.minecraft.world.phys.Vec3;
 /** Checks the handoff from tactical goals to actual server movement. */
 public final class AiMovementChecks {
     private AiMovementChecks() {}
+
+    private enum Obstacle { NONE, AHEAD, FLANK, PROJECTILE, LOW_CEILING }
+
+    /** Use registered seats for skill ownership, actual movement attributes and server physics. */
+    static void retreat(ArenaFixtureChecks.Suite suite, AiHeroPlayer archer, AiHeroPlayer melee,
+            ServerPlayer pursuer, long now) {
+        AiArenaNavGrid.clear();
+        for (var hero : List.of(archer, melee)) {
+            var seat = AiMatchRuntime.seat(hero.getUUID());
+            for (var tier : AiDifficulty.values()) {
+                var variant = new MatchSeat(seat.matchId(), seat.seatIndex(), seat.type(), seat.playerId(),
+                        seat.profileName(), seat.displayName(), seat.faction(), seat.lockedCharacterId(),
+                        tier, seat.statAssist());
+                for (var reason : List.of("fountain_recovery_latch", "ally_warning", "map_warning")) {
+                    retreatStep(suite, hero, variant, now += 20, reason, Obstacle.NONE);
+                }
+            }
+        }
+        var seat = AiMatchRuntime.seat(archer.getUUID());
+        for (var obstacle : Obstacle.values()) {
+            retreatStep(suite, archer, seat, now += 20, "ally_warning", obstacle);
+        }
+        AiArenaNavGrid.clear();
+        sustainedRetreat(suite, archer, seat, pursuer, now + 20);
+    }
+
+    private static AiObservation.EnemyHeroView enemy(int id, Vec3 pos, long tick) {
+        return new AiObservation.EnemyHeroView(new UUID(4, id), "chixiao", AiHeroPool.Role.BRUISER,
+                pos, Vec3.ZERO, -90, 100, 100, 0, false, false, null, tick);
+    }
+
+    private static void retreatStep(ArenaFixtureChecks.Suite suite, AiHeroPlayer hero, MatchSeat seat,
+            long now, String reason, Obstacle obstacle) {
+        var start = new Vec3(321.5, 64, 98.5);
+        var level = hero.level();
+        suite.clock(now - 1);
+        hero.motion().clearLifeState();
+        hero.tickAuthoritative(now - 1); // Release the previous jump before setting up this takeoff.
+        suite.clock(now);
+        place(hero, start, -90);
+        hero.setHealth(hero.getMaxHealth() * (reason.equals("fountain_recovery_latch") ? .2f : 1));
+        var brain = (AiTacticalBrain) AiBrainFactory.createWithBuild(seat, false);
+        var arena = new AiObservation.ArenaContext(now, MatchTempo.CHERRY_V4,
+                start.add(22, 0, 0), start.add(-40, 0, 0), start.add(18, 0, 0), start.add(-32, 0, 0),
+                List.of(start.add(10, 0, 0), start, start.add(-12, 0, 0)), false, false, false, 1, 0);
+        long seen = now - 15;
+        var rear = enemy(1, start.add(-9, 0, 0), seen);
+        var enemies = switch (obstacle) {
+            case FLANK -> List.of(rear, enemy(3, start.add(0, 0, 8), seen));
+            case AHEAD -> List.of(rear, enemy(3, start.add(8, 0, 0), seen));
+            default -> List.of(rear);
+        };
+        var ping = new AiObservation.SignalView(31, new UUID(4, 2), TeamSignalKind.RETREAT, rear.pos(), 100, seen);
+        var order = new MapOrder(1, now, ping.senderId(), ping.kind().ordinal(), rear.pos().x, rear.pos().z, now + 85);
+        var shot = new AiObservation.HazardView(start.add(-6, 0, 0), new Vec3(1, 0, 0), 1, seen);
+        var self = AiPerceptionBuilder.observe(level, hero, seat, now).self();
+        var frame = new AiObservation(seen, self, List.of(), enemies, List.of(), List.of(), List.of(),
+                obstacle == Obstacle.PROJECTILE ? List.of(shot) : List.of(),
+                reason.equals("ally_warning") ? List.of(ping) : List.of(), arena,
+                List.of(), AiObservation.OwnerHints.NONE, List.of(), List.of(),
+                reason.equals("map_warning") ? List.of(order) : List.of());
+        var beam = BlockPos.containing(start).offset(3, 3, 0);
+        var prior = level.getBlockState(beam);
+        if (obstacle == Obstacle.LOW_CEILING) level.setBlockAndUpdate(beam, Blocks.STONE.defaultBlockState());
+        try {
+            if (obstacle == Obstacle.NONE) {
+                var travel = new AiNavigator().step(level, hero, frame, arena.ownFountain(), true, true, now).move();
+                suite.check(travel.sprint() && !travel.jump(), "ordinary travel stays grounded beside a fight");
+            }
+            brain.reactionBuffer().ingest(frame, now);
+            brain.tick(hero, seat, hero.motion(), AiActionGateway.INSTANCE, now);
+            hero.tickAuthoritative(now);
+            var plan = ((AiMacroPlanner) brain.macroAdvisor()).lastPlan();
+            var keys = hero.getLastClientInput();
+            boolean jump = obstacle == Obstacle.NONE;
+            boolean moving = obstacle == Obstacle.PROJECTILE ? Math.abs(hero.getZ() - start.z) > .01
+                    : keys.sprint() && hero.getX() > start.x;
+            suite.check(reason.equals(plan.reason()) && brain.lastMicroDecision().stance() == AiMicroEngine.Stance.RETREAT
+                            && moving && keys.jump() == jump && (hero.getY() > start.y) == jump,
+                    self.characterId() + " " + seat.difficulty() + " " + reason + " " + obstacle
+                            + " plan=" + plan.reason() + " keys=" + keys + " delta=" + hero.position().subtract(start));
+        } finally {
+            if (obstacle == Obstacle.LOW_CEILING) level.setBlockAndUpdate(beam, prior);
+            brain.onCleanup(hero, seat);
+        }
+    }
+
+    /** No injected frame here. Keep a hostile seat in vision and count actual consecutive takeoffs. */
+    private static void sustainedRetreat(ArenaFixtureChecks.Suite suite, AiHeroPlayer hero, MatchSeat seat,
+            ServerPlayer pursuer, long now) {
+        var start = Vec3.atBottomCenterOf(LaneSystem.fountainPoint(seat.faction())).add(0, 0, 40);
+        place(hero, start, 180);
+        hero.setHealth(hero.getMaxHealth() * .2f);
+        var brain = (AiTacticalBrain) AiBrainFactory.createWithBuild(seat, false);
+        int jumps = 0;
+        for (int i = 0; i < 40; i++) {
+            suite.clock(++now);
+            pursuer.teleportTo(hero.getX(), start.y, hero.getZ() + 8);
+            boolean grounded = hero.onGround();
+            brain.tick(hero, seat, hero.motion(), AiActionGateway.INSTANCE, now);
+            hero.tickAuthoritative(now);
+            var obs = brain.reactionBuffer().latestAvailable();
+            var keys = hero.getLastClientInput();
+            if (grounded && !hero.onGround() && hero.getY() > start.y && keys.jump() && keys.sprint()
+                    && obs != null && brain.lastMicroDecision().stance() == AiMicroEngine.Stance.RETREAT
+                    && obs.visibleEnemies().stream().anyMatch(e -> e.id().equals(pursuer.getUUID())
+                            && e.pos().z > hero.getZ() && e.pos().distanceToSqr(hero.position()) < 14 * 14)) jumps++;
+        }
+        brain.onCleanup(hero, seat);
+        suite.check(jumps >= 2 && hero.getZ() < start.z - 8, "continuous retreat jumps=" + jumps + " pos=" + hero.position());
+    }
 
     public static void run(ArenaFixtureChecks.Suite suite, MinecraftServer server) {
         var level = server.overworld();

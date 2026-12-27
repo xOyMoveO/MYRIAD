@@ -14,8 +14,8 @@ import net.minecraft.client.Minecraft;
 public final class BattleControls {
     private static final KeyMapping UPGRADE = new KeyMapping("key.myriad.upgrade_modifier",
             InputConstants.KEY_LALT, MyriadClient.KEY_CATEGORY);
-    private static final KeyMapping MAP = new KeyMapping("key.myriad.map_zoom",
-            InputConstants.KEY_M, MyriadClient.KEY_CATEGORY);
+    static final KeyMapping MAP = new KeyMapping("key.myriad.map_zoom",
+            InputConstants.UNKNOWN.getValue(), MyriadClient.KEY_CATEGORY);
     private static boolean opened;
     private static Object connection;
 
@@ -49,7 +49,10 @@ public final class BattleControls {
     }
 
     public static boolean mapHeld() {
-        return MAP.isDown() && !MatchScene.cinematic() && Minecraft.getInstance().gui.screen() == null;
+        var mc = Minecraft.getInstance();
+        if (!MAP.isDown() || TacticalMapInput.isOpen() || MatchScene.cinematic() || mc.gui.screen() != null) return false;
+        var key = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(MAP);
+        return !key.equals(InputConstants.UNKNOWN) && TacticalMapKeys.conflict(mc.options, key, true) == null;
     }
 
     public static boolean tryUpgrade(int slot) {

@@ -10,6 +10,22 @@
 
 ## 当前集成版
 
+### 防御塔与经典血条
+
+对照 [d4b29dc5](https://github.com/xOyMoveO/MYRIAD/tree/d4b29dc524af263232e35f181a63222524158a83/src/main/java/com/myriad/client/render)。英雄、兵线、野怪、首领仍走经典皮肤和分段绘制。准星攻击目标方法、队友卡、英雄快照、姓名解析、护盾及主资源绘制、残影、控制提示和首领顶栏画法保持一致。保留瞄准可见首领时的空闲栏预览与授权校验。防御塔的生命数字和条长共用当前观察者收到的快照。
+
+[专项采集](../../tools/mcpfabric/README.md#防御塔实景采集)使用仓库樱隙前线 3v3 缩小版，1920×1080、GUI 3，英文客户端与集成服，单人补位加五个 AI，经过轮选和十秒准备进入战斗。前后为独立对局，比较同一塔位和观察角度，阵容与局内时刻会变化。改前 `9e08d16f` 相对 `549d7c25` 只增加测试，改后为 `5ba727d7`。
+
+| 观察点 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 己方一塔，4 格 | [塔顶出屏后无血条](../../art_source/ui/preview/towers/before-close.jpg) | [塔身可见时保留](../../art_source/ui/preview/towers/close.jpg) · [准星指地](../../art_source/ui/preview/towers/close-free.jpg) |
+| 己方一塔，15 格 | [原版模式只有名牌](../../art_source/ui/preview/towers/before-vanilla.jpg) | [原版模式](../../art_source/ui/preview/towers/vanilla.jpg) · [完整模式](../../art_source/ui/preview/towers/ally.jpg) |
+| 敌方一塔，15 格 | [塔名和锁定警告重叠](../../art_source/ui/preview/towers/before-enemy.jpg) | [避开预警](../../art_source/ui/preview/towers/enemy.jpg) · [受伤](../../art_source/ui/preview/towers/damage.jpg) · [摧毁](../../art_source/ui/preview/towers/destroyed.jpg) |
+| 视线与回归 | 同轮在独立副本中临时加墙 | [墙后隐藏](../../art_source/ui/preview/towers/wall.jpg) · [水晶](../../art_source/ui/preview/towers/crystal.jpg) · [队友](../../art_source/ui/preview/towers/team.jpg) |
+
+- **樱隙塔血**的 15 格观察点准星未命中实体。4 格的原对照角度碰到塔的判定箱，另拍准星指地画面确认不要求瞄准。测试用指定伤害量调用服务端伤害流程，双方记录从 6000/6000 变为 3900/6000，摧毁后收起。插入石墙后服务端快照不含该塔，客户端已加载的实体也无法获得有效血条。水晶仍显示 14000/14000。
+- 初次使用普通近战事件未能打掉塔，改用测试指定的伤害量并检查是否真的摧毁。另一次选角时随机出生点落在虚空，改用地图中路起点。定点采图、人工造墙和加速打塔只核验显示与同步。56,379 项客户端断言通过。未在此轮采齐小兵、野怪、首领、英雄带盾、六真人联机、5v5 和拥挤视野的画面，人工验收待定。
+
 ### 经典对局 HUD
 
 画面 06 的对局布局与外观已按后续要求恢复为 [d4b29dc5 的实际界面](https://github.com/xOyMoveO/MYRIAD/tree/d4b29dc524af263232e35f181a63222524158a83/src/main/java/com/myriad/client/hud)。下面的 Q67–Q73、Q78、Q81 以经典样式为准。旧图与原性能采样仅保留版本记录。其余界面、技能绑定、战术地图与信号、命中、来袭方向、击杀和信息权限保持独立。
@@ -23,6 +39,23 @@
 - **经典对照**使用[同一采集程序](../../tools/mcpfabric/README.md#战斗-hud-取样)。改前源码对应 `62593602`（在 `70a56829` 上只加测试），改后对应 `5b2dc665`。默认完整主题、装饰开启、底板不透明度 100%，首次迁移沿用第一轮生成的隔离实例配置，整理绘制类后再次启动，恢复后图取自重启复测。恢复前、首次迁移和重启复测均通过 56,373 项客户端断言、战斗和四个维度渲染烟测。配置变更只涉及版本号与四组默认坐标。
 - 图中为真实客户端与测试集成服，角色和离线席位为合成夹具。未布置兵线和塔，聊天区可见设施提示。测试包含编辑器入口，未覆盖全部拖动与语言组合。另按 XML 核对 `training_ui`、`team_hud`、`tactical_belt_and_hub`、`hud_sync`。正式多人团战、可读性与人工手感待验。
 
+### 对局信息与技能状态核对
+
+对照 `70a56829` 与 `549d7c25`。保留经典两行信息区、圆形头像、技能槽和右上角小地图。摧晶取 `MatchTabPayload` 中服务端公布的战斗时间与各阵营席位击杀，含 AI 和离线席位，排除无阵营项。计时取 `PlayerDataPayload` 的剩余刻数与两队积分。开局前、训练和结局不套用正在进行的正式对局计分。无有效战况时不填示例分数。
+
+| 对局与证据 | 实测结果 |
+| --- | --- |
+| [摧晶开战](../../art_source/ui/preview/score/crystal-start.jpg) · [首杀后](../../art_source/ui/preview/score/crystal-kill.jpg) · [小窗](../../art_source/ui/preview/score/crystal-narrow.jpg) | 樱隙前线 3v3 发行地图，单人补位与五个 AI。开战后时间递增，服务端登记一次英雄击杀，击杀总数加一。 |
+| [计时开战](../../art_source/ui/preview/score/timed-start.jpg) · [首杀后](../../art_source/ui/preview/score/timed-kill.jpg) · [小窗](../../art_source/ui/preview/score/timed-narrow.jpg) | 5v5 无水晶规则，单客户端与九个测试席位。剩余时间递减。服务端击杀发生变化，积分仍为 0 比 0。现有 `addTeamScore` 未找到调用点，不把击杀替代为胜负分。非零积分经 `battle_tuning` 检查。 |
+| [冷却末秒](../../art_source/ui/preview/score/crystal-skill.jpg) · [就绪](../../art_source/ui/preview/score/crystal-refresh.jpg) | 服务端设置技能等级、可用点和冷却，观察天刑可学、升级、未绑键槽号和冷却结束短亮。 |
+| [橙色](../../art_source/ui/preview/score/crystal-hp45.jpg) · [低血](../../art_source/ui/preview/score/crystal-hp24.jpg) · [危险](../../art_source/ui/preview/score/crystal-hp10.jpg) · [关闭](../../art_source/ui/preview/score/crystal-hidden.jpg) | 服务端分档调整生命。关闭对局信息、红晕、心跳和掉血动画后仍有静态危险提示。仅核验画面，心跳听感未验。 |
+
+两局均经集成服轮选、统一备战、开战与结束。1920×1080、GUI 3 和 1280×720、GUI 2/3，窄屏另测 90% 信息缩放并恢复。3v3 校验要求双方水晶，不能直接删掉进入计时。计时场地取同一地形副本和泉水配置，按 5v5 根配置加载、移除水晶，再用十席服务端入口开局。两局都通过测试调用 `recordHeroDeath` 登记击杀。未进行自然完整局、十真人联机或定时局积分来源验收。
+
+- Q68–Q77 保留经典边框与经验环、血盾和专属资源。升级修饰键、分支选择、完整和快捷界枢、双击、交易等待与回执、六类属性报价仍走原有输入和服务端规则。未逐一实拍全角色分支与特殊形态。
+- Q78–Q84、Q86 保留地图授权、放大和信号轮盘、队友与首领血条、控制状态、飘字、击杀及建筑告警、四预设和布局编辑。战雾、完整状态种类及高频飘字见下表，不将历史部分项视为验收完成。
+- [五项体验](https://github.com/xOyMoveO/MYRIAD/issues/404)的快捷绑键、命中和护盾反馈、八向受击、击杀播报与战术地图指挥入口均保留。此次核对代码及相邻专项，不替代多端、重连、性能或人工体验验收。
+
 ### 暂停、设置、排队、目标栏与战报 · 协议 69
 
 本轮以 #420 合入后的 `34edce5e` 为基线，运行代码为 `1c6bc3ce`。沿用协议 69，未改动服务端、存档、AI、技能按键或战绩格式。强调色缺省青玉，控制界面焦点、选择和进度等，战场敌我标色独立。当前主责项与未覆盖范围见下表。
@@ -34,7 +67,7 @@
 | 整队浏览 | [设置](../../art_source/ui/preview/closeout/queue.jpg) · [图鉴](../../art_source/ui/preview/closeout/archive.jpg) | 两端先后打开设置、主题和图鉴。位置分别保持 1、2。第二人点击图鉴排队条，条目在回执后收起。第一人仍在首位，随后从主题页退排，队列归零。 |
 | 结算分析 | [技能对英雄伤害](../../art_source/ui/preview/closeout/skill.jpg) · [首杀展开](../../art_source/ui/preview/closeout/first.jpg) · [实得零金币](../../art_source/ui/preview/closeout/small-event.jpg) | 六席合成记录，不写入个人历史。切换普攻和技能总量，展开和返回首杀、营地奖励，缺数据保留缺失标记。未证明自然长局统计及评级。 |
 
-- **收尾客户端**执行 `MYRIAD_INTERFACE_FINISH=1 python tools/mcpfabric/dev-session.py check`。通过 56,373 项断言，其中界面 279、排队状态及令牌 7、首领指向与建筑边界和图标 16、贡献与战报 19。10 帧单客户端截图只覆盖对应操作。建筑及首领的实际战场表现待实测。
+- **收尾客户端**执行 `MYRIAD_INTERFACE_FINISH=1 python tools/mcpfabric/dev-session.py check`。通过 56,373 项断言，其中界面 279、排队状态及令牌 7、首领指向与建筑边界和图标 16、贡献与战报 19。10 帧单客户端截图只覆盖对应操作。该轮未覆盖建筑与首领的实际战场表现，防御塔后续取证见上。
 - **收尾双端**在[独立合成场地](../../tools/mcpfabric/README.md)执行 `MYRIAD_INTERFACE_FINISH=1 python tools/mcpfabric/dev-session.py capture-match --party`，采集号 `20261227-150214-4d44a2b9`。独服与两个隔离客户端在 3v3 场地走少人 1v1。开场、备战、开战的服务端包时间分别为 603、703、803 刻。主端学习伊珂 Q、购点，余额 500→140，尝试传送 20 格未能离泉。开战首个采样均已收起快捷页。用服务端指令对塔和水晶施加伤害，878 刻冻结、978 刻返厅。双方输入均已释放。168 张采样帧和两段无声视频只证明本次操作，不代表满员局、连续帧性能、正式镜头或人工体验。
 
 ### 子任务与证据边界
@@ -48,7 +81,7 @@
 | [#396](https://github.com/xOyMoveO/MYRIAD/issues/396) | 5 | 8 | 0 | [#411](https://github.com/xOyMoveO/MYRIAD/pull/411)、[#412](https://github.com/xOyMoveO/MYRIAD/pull/412)、[#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮暂停战况、强调色、HUD 预览。保留 [#413](https://github.com/xOyMoveO/MYRIAD/pull/413) 技能键入口。 | 单机验证背包、箱子转移、TAB、死亡和重生。本轮另测联机暂停和设置。 | 复杂工作站、创造页、模组设置检索、频道和极限死亡等仍需补全或复测。 |
 | [#397](https://github.com/xOyMoveO/MYRIAD/issues/397) | 8 | 0 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮状态条。满员 15 秒确认，组队不拆分，退排保序。 | QueueProof、arena_fixture、ai_lobby_arbitration。双端实测少人提议、组队和跨页退排。 | 满员 6/10 端确认、拒绝或超时、掉线与沟通待测。少人提议不覆盖满员确认。 |
 | [#398](https://github.com/xOyMoveO/MYRIAD/issues/398) | 8 | 2 | 0 | [#411](https://github.com/xOyMoveO/MYRIAD/pull/411)、[#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 图鉴、构筑、亮选、轮选和静态图解。对峙显示模式和实有席位。 | 20 角 160 候选、阵容断言与 1v1 双端。 | 缺高清原画和同模式实际地图身份。跨阵营亮选需至少三席验证。构筑只推荐，不含技能演示。 |
-| [#399](https://github.com/xOyMoveO/MYRIAD/issues/399) | 13 | 6 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮首领和建筑反馈。保留 [#413](https://github.com/xOyMoveO/MYRIAD/pull/413)、[#414](https://github.com/xOyMoveO/MYRIAD/pull/414)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#416](https://github.com/xOyMoveO/MYRIAD/pull/416)、[#418](https://github.com/xOyMoveO/MYRIAD/pull/418) 的键位、命中、击杀、地图和来袭方向。 | 协议 69 战斗夹具与本轮目标栏断言。早期[回应](../../art_source/experience/map/ack-pilot-00.png)和[三杀](../../art_source/experience/kills/triple-pilot.png)来自各自版本。 | 首领遮挡及塔和水晶远近细节待实景。全角色状态、雾罩与团战信息密度需复核。 |
+| [#399](https://github.com/xOyMoveO/MYRIAD/issues/399) | 13 | 6 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮首领和建筑反馈。保留 [#413](https://github.com/xOyMoveO/MYRIAD/pull/413)、[#414](https://github.com/xOyMoveO/MYRIAD/pull/414)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#416](https://github.com/xOyMoveO/MYRIAD/pull/416)、[#418](https://github.com/xOyMoveO/MYRIAD/pull/418) 的键位、命中、击杀、地图和来袭方向。 | 协议 69 战斗夹具与本轮目标栏断言。早期[回应](../../art_source/experience/map/ack-pilot-00.png)和[三杀](../../art_source/experience/kills/triple-pilot.png)来自各自版本。 | 塔和水晶另有樱隙实测，首领遮挡与远距细节待验。全角色状态、雾罩与团战信息密度需复核。 |
 | [#400](https://github.com/xOyMoveO/MYRIAD/issues/400) | 4 | 3 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 两段各 100 刻，胜负冻结后 100 刻返厅。 | arena_fixture、match_assists、双端少人实机，含备战回执和离泉拦截。 | 正式地图镜头、实机重连、平局、无责重开和管理员终止的收益核对待补。 |
 | [#401](https://github.com/xOyMoveO/MYRIAD/issues/401) | 7 | 5 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮伤害来源对比、事件详情。提供荣誉、历史、导出、点赞、再排。 | match_assists、ResultArchiveChecks、ResultMetricsChecks。短局与六席合成战报分开。 | 缺按技能拆分的伤害。自然长局评级、点赞、再组队和导出隐私需人验。 |
 | [#402](https://github.com/xOyMoveO/MYRIAD/issues/402) | 0 | 4 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 原创音乐、音效、角色语音、抢占与字幕。 | [声音清单](../../art_source/interface-audio/README.md)含 9 段音乐、7 个音效、18 角 41 条中文录音，20 角均有字幕。 | 缺 19 条角色录音和中文战局播报，部分击杀保留英文。音色、混音、连续操作和静音需听审。 |
@@ -71,7 +104,7 @@
 - 首轮回环检测因连接线程晚于固定采集时刻而中断。改为限时等待断线页。双生技能先验证原始消耗，再等语言资源生效后核对实际展示。重跑通过取消、拒绝、重试、小窗长错误恢复、1–8 键技能切换和合成合影到 MVP 的跳转。单机检查保留服务器核准的箱子移动，并增加模式卡焦点探针。悬停或键盘经过训练卡不改变实际操作目标。
 - 独立串行 GameTest 按 XML 核对。通过 `tactical_map`、`kill_announcements`、`combat_feedback`、`hud_sync`、`team_hud`、`tactical_belt_and_hub`、`match_assists`、`ai_lobby_arbitration`、`ai_draft_lifecycle`、`arena_fixture`、`training_ui`、`tianxing_circuit`。
 - 双端采集号 `20261227-142726-411d639c`。隔离合成 3v3 场地使用少人 1v1，以服务端指令向两塔及水晶施加伤害来验证决胜。两端实测在第 668 刻进入开场，第 768 刻开放备战，第 868 刻开战。主端首次采到快捷页为 771 刻，另一端为 769 刻。开战首个采样两端均已收起面板。主端学习与购点收到回执，余额 500→140。尝试传送 20 格后服务端坐标不变。第 923 刻冻结结果，第 1023 刻返厅。邀请、接受、准备、整队入队、单方退出保序及双方输入释放通过。没有实际 6 人或 10 人自然完赛。
-- AI 沿用队列互斥、真人优先、服务端锁定和结局清理。准备期会生成 AI 并预热导航。[泉水备战](ai-match-v1.md#泉水备战与结局冻结)期间 AI 通过服务端学习和购买，不操作玩家快捷页。近距轮盘保留原有信号响应，远程战术地图标记不进入 AI 观测。
+- AI 沿用队列互斥、真人优先、服务端锁定和结局清理。准备期会生成 AI 并预热导航。[泉水备战](ai-match-v1.md#泉水备战与结局冻结)期间 AI 通过服务端学习和购买，不操作玩家快捷页。近距轮盘保留原有信号响应，该基线未接入远程指令。后续的独立意图通道见[战术地图与团队信号验收](tactical-signals.md)。
 
 字幕避让修订后，`e903b807` 重新构建并通过带包快检，再次用双端采集 `20261227-143032-3581cedd`。选角字幕位于模型下沿，不遮挡候选头像。两端实测在第 624 刻进入开场，第 724 刻开放备战，第 824 刻开战。主端首次采到快捷页为 730 刻，另一端为 728 刻。开战首个采样两端均已收起面板。主端学习与购点收到回执，余额 500→140。尝试传送 20 格后服务端坐标不变。第 877 刻冻结结果，第 977 刻返厅。邀请、接受、准备、整队入队、单方退出保序及双方输入释放通过。 这是采样所见的时间，未测量精确输入到呈现延迟。合影字幕仍待有实际 MVP 语音的足时对局验收。
 
@@ -250,13 +283,13 @@
 
 | Q | 主责 | 画面 | 能力 | 实现 | 当前路径及缺口 | 依赖 | 复测场景 | 自动 | 实机 | 人工 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Q67 | #399 | 06 | 改造 | 部分 | `CombatHudOverlay`、`TeamHudOverlay` 和 `HudGeometry` 恢复左上阵营、比分与队友、右上地图、底部经典面板和左下腰带，密集叠加待验 | 战斗快照、布局 | 多人团战叠加长聊天、击杀与小地图，测准星留白 | 部分（InterfaceChecks、team_hud） | 部分（经典对照） | 待验 |
+| Q67 | #399 | 06 | 改造 | 部分 | `BattleScore` 复用左上对局信息。摧晶显示已用时间和双方英雄击杀，计时显示剩余时间和判胜积分。队友在下、地图在右。开战学习与购物提醒避让角色资源行 | 战斗快照、布局 | 多人团战叠加长聊天、击杀与小地图，测准星留白 | 部分（battle_tuning、team_hud） | 部分（摧晶与计时） | 待验 |
 | Q68 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 恢复经典圆形头像与经验外环。界面主题和边框装饰均不会切回方形头像布局 | HUD 装饰选项 | 数个角色互换，比较槽位坐标和旧皮肤 | 部分（training_ui） | 部分（经典对照） | 待验 |
 | Q69 | #399 | 06 | 改造 | 已接入 | `CombatHudState` 和 `CombatHudOverlay` 汇总血盾、经验、被动、主动与受击残影 | PlayerDataPayload | 连续受伤、破盾、升级并核对实时数值 | 待验 | 部分（经典对照） | 待验 |
-| Q70 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 在低于 25% 生命时显示低血边框，`LowHealthVignette` 在低于 20% 时提示，`InterfaceAudio` 的心跳独立 | 生命同步与减闪 | 分别穿越 30%、25% 与 20% 阈值，测减闪、边框与心跳 | 待验 | 部分（经典对照·边框） | 待验 |
-| Q71 | #399 | 06 | 复用 | 已接入 | `CombatHudRoleStatus` 与 `CombatHudOverlay` 显示角色副资源和热量 | 角色状态与充能同步 | 切焚诀、伊珂、无蓝角色，核对资源条和分段 | 待验 | 部分（经典对照） | 待验 |
+| Q70 | #399 | 06 | 改造 | 已接入 | 生命 30%–50% 橙色，低于 30% 红色及边缘提示，低于 15% 危险标记和独立心跳。掉血动画、心跳、红晕分别可关 | 生命同步与减闪 | 分别穿越 50%、30% 与 15% 阈值，测减闪、边框与心跳 | 待验 | 部分（血条、红晕与关闭） | 待验 |
+| Q71 | #399 | 06 | 复用 | 已接入 | `CombatHudRoleStatus` 与 `CombatHudOverlay` 显示角色副资源和热量。主资源上限明确为零时收起该行 | 角色状态与充能同步 | 切焚诀、伊珂、无蓝角色，核对资源条和分段 | 待验 | 部分（经典对照） | 待验 |
 | Q72 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 使用经典被动、四主动槽、技能等级点和实时绑定键，保留大招框 | 技能图标与等级 | 对比普通槽、大招就绪及低缩放下的可辨性 | 部分（training_ui） | 部分（经典对照） | 待验 |
-| Q73 | #399 | 06 | 改造 | 部分 | `CombatHudOverlay` 复用经典冷却、缺蓝、不可用、充能与二段提示，施法与控制由独立状态显示，特殊二段仍需逐一核验 | 技能、按键与控制快照 | 逐一触发未学、缺蓝、引导、沉默、二段和末秒冷却 | 部分（training_ui） | 部分（经典对照） | 待验 |
+| Q73 | #399 | 06 | 改造 | 部分 | `CombatHudOverlay` 标记可学、升级、蓄力、沉默、眩晕，保留冷却小数、缺蓝、充能与二段。就绪短亮遵循减闪，特殊二段仍需逐一核验 | 技能、按键与控制快照 | 逐一触发未学、缺蓝、引导、沉默、二段和末秒冷却 | 部分（battle_tuning、training_ui） | 部分（天刑冷却、可学和升级） | 待验 |
 | Q74 | #399 | 06、07 | 新增 | 已接入 | `BattleControls` 注册可改键修饰键，`FirstGroupScreen` 打开升级和分支入口 | #400 阶段、服务端资格 | 改绑后升级两种分支，检查拒绝和回执 | 待验 | 待验 | 待验 |
 | Q75 | #399 | 07 | 改造 | 已接入 | `BattleHub` 与 `NexusLayout` 展示角色、技能、属性、补给及确认目标预览 | 服务端报价与技能定义 | 选中目标后移开鼠标，核对确认及下级预览仍对应 | 部分（BattleProbe） | 部分（协议 69·备战转详细页） | 待验 |
 | Q76 | #399 | 07 备战 | 新增 | 已接入 | `BattleHub` 快捷页并列技能、属性和倒计时，`HeroJournal` 仅高亮推荐 | #400 阶段与交易令牌 | 连点购买、切完整页、关窗重开，跨开战时刻核账 | 部分（BattleProbe、arena_fixture） | 部分（双端） | 待验 |
@@ -264,7 +297,7 @@
 | Q78 | #399 | 06 | 改造 | 部分 | `MinimapOverlay` 默认右上金边，保留地图投影、裁切、信号与缺图回退，多地图组合待验 | 地图标定和底图 | 有图、缺图、不同长宽比各测投影 | 部分（rift_crab_minimap） | 部分（经典对照） | 待验 |
 | Q79 | #399 | 06 | 改造 | 部分 | `MinimapProjection` 与 `MinimapOverlay` 依授权数据绘制，阵亡显示己方泉水，不下发敌方英雄位置，缺完整雾罩 | 战雾及已知刷新 | 失去视野后放大地图，检查敌方坐标和野怪刷新 | 部分（rift_crab_minimap） | 待验 | 待验 |
 | Q80 | #399 | 06 | 改造 | 已接入 | `SignalChoice` 扩展前往和防守，`TeamSignals` 校验视线、范围、队伍和频率，`TeamSignalClient` 可屏蔽 | 队友范围与限频 | 中键及地图连续标点，旁观和敌方端核对不可见 | 部分（combat_feedback、tactical_map） | 部分（#416·双端回应） | 待验 |
-| Q81 | #399 | 06 | 改造 | 已接入 | `HealthPlate` 恢复本人和友方绿色，保留护盾、补刀、塔垛与晶面。`EnemyHealthBars` 复用顶部空闲目标栏预览 20 格内指向的可见首领 | 观察者授权状态 | 测英雄、补刀单位、野怪、首领与远距离简化 | 部分（combat_feedback、ObjectivePlateChecks） | 待验 | 待验 |
+| Q81 | #399 | 06 | 改造 | 已接入 | `HealthPlate` 恢复本人和友方绿色，保留护盾、补刀、塔垛与晶面。`EnemyHealthBars` 复用顶部空闲目标栏预览 20 格内指向的可见首领 | 观察者授权状态 | 测英雄、补刀单位、野怪、首领与远距离简化 | 部分（combat_feedback、ObjectivePlateChecks） | 部分（樱隙塔血、队友及水晶） | 待验 |
 | Q82 | #399 | 06 | 改造 | 部分 | `ControlStatusOverlay` 增加末秒环、可见减速、免控和护盾等，层数限有可靠来源的角色状态，完整矩阵待核 | 状态公开范围 | 连续减速、眩晕、免疫与护盾，比较自己和旁观视角 | 部分（combat_feedback） | 待验 | 待验 |
 | Q83 | #399 | 06 | 复用 | 部分 | `DamageFloater`、`HealFloater` 和 `RewardFloater` 区分来源、暴击、吸收与收益，可过滤，密集叠加仍需实测 | 真实伤害与奖励事件 | 连续多段暴击、治疗、吸收、金币和经验同屏 | 部分（combat_feedback） | 待验 | 待验 |
 | Q84 | #399 | 06 | 改造 | 已接入 | `KillAnnouncementOverlay` 和 `KillAnnouncementPayload` 处理首杀、连杀、终结和团灭，建筑告警走现有事件 | 服务端事件顺序 | 首杀至五杀叠加建筑告警，检查优先级与归属 | 部分（kill_announcements、kill_feed） | 部分（#415·双端三杀） | 待验 |

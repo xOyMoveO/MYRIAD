@@ -160,6 +160,11 @@ public final class AiNavigator {
             boolean avoidEnemyTowers,
             boolean allowReplan,
             long now) {
+        return step(level, self, obs, rawGoal, avoidEnemyTowers, allowReplan, now, false);
+    }
+
+    NavCommand step(ServerLevel level, AiHeroPlayer self, AiObservation obs, Vec3 rawGoal,
+            boolean avoidEnemyTowers, boolean allowReplan, long now, boolean navigatingRetreat) {
         if (rawGoal == null || !obs.self().alive()) {
             clearRoute();
             return new NavCommand(AiMotionController.MoveInput.NONE, self.getYRot(), false);
@@ -365,7 +370,7 @@ public final class AiNavigator {
         boolean quiet = pressure > 0 && allowReplan && effectiveAvoidTowers
                 && !self.horizontalCollision && horizCollisionStreak == 0 && stuckStage == 0
                 && tempBlockedTiles.isEmpty() && obs.visibleBarriers().isEmpty()
-                && !obs.self().inOwnFountain() && isClearTransit(obs, pos);
+                && !obs.self().inOwnFountain() && isClearTransit(obs, pos, null);
         int delay = quiet && rawDistSqr > 26 * 26 && rawGoal.equals(lastMacroGoal) ? pressure : 0;
         Vec3 goal = resolveMacroStepGoal(grid, pos, rawGoal, obs, effectiveAvoidTowers,
                 allowReplan, wall, now, delay);
@@ -551,7 +556,7 @@ public final class AiNavigator {
                 && Math.abs(stepTarget.y - pos.y) <= 0.35
                 && grid != null
                 && grid.tileClearanceAt(pos) >= 7
-                && isClearTransit(obs, pos)
+                && isClearTransit(obs, pos, navigatingRetreat ? desiredDir : null)
                 && grid.hasSweptClearLine(pos, pos.add(desiredDir.scale(4.5)), obs, effectiveAvoidTowers, tempBlockedTiles, now, 0.38)
                 && AiArenaNavGrid.loaded(level, Mth.floor(Math.min(pos.x, pos.x + desiredDir.x * 4.5) - .32),
                         Mth.floor(Math.min(pos.z, pos.z + desiredDir.z * 4.5) - .32),
@@ -575,9 +580,14 @@ public final class AiNavigator {
         return speed.getValue() < FLAT_SPRINT_CROSSOVER * multiplier;
     }
 
-    private static boolean isClearTransit(AiObservation obs, Vec3 pos) {
+    /** Only a retreat jump supplies a direction. A pursuit never qualifies for deferred planning. */
+    private static boolean isClearTransit(AiObservation obs, Vec3 pos, Vec3 escapeDir) {
+        if (obs.nearDanger(pos, 5.5)) return false;
         for (var enemy : obs.visibleEnemies()) {
-            if (horizDistSqr(enemy.pos(), pos) < 14.0 * 14.0) return false;
+            double dx = enemy.pos().x - pos.x, dz = enemy.pos().z - pos.z;
+            if (dx * dx + dz * dz >= 14.0 * 14.0) continue;
+            // Compare each contact with the steered segment, including bends along the way home.
+            if (escapeDir == null || dx * escapeDir.x + dz * escapeDir.z >= 0) return false;
         }
         for (var hazard : obs.visibleHazards()) {
             if (horizDistSqr(hazard.center(), pos) < 12.0 * 12.0) return false;
@@ -674,6 +684,21 @@ public final class AiNavigator {
             }
         }
         return macroPath.get(Math.min(macroCursor, macroPath.size() - 1));
+    }
+
+    boolean canEvade(AiHeroPlayer player, AiObservation obs, Vec3 from, Vec3 to, long now) {
+        var level = player.level();
+        var grid = AiArenaNavGrid.active();
+        boolean avoidTowers = !insideEnemyTowerRing(from, obs);
+        // The regular route can be stationary here. Its last grid may already be obsolete.
+        if (grid == null) {
+            return hasDirectClearWalk(level, player, null, from, to, obs, avoidTowers, tempBlockedTiles, now);
+        }
+        return AiArenaNavGrid.loaded(level, Mth.floor(Math.min(from.x, to.x) - .33),
+                Mth.floor(Math.min(from.z, to.z) - .33), Mth.floor(Math.max(from.x, to.x) + .33),
+                Mth.floor(Math.max(from.z, to.z) + .33))
+                && grid.hasSweptClearLine(from, to, obs, avoidTowers, tempBlockedTiles, now)
+                && AiArenaNavGrid.isPhysicsSweepClear(level, from, to);
     }
 
     private static boolean hasDirectClearWalk(

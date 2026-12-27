@@ -115,4 +115,31 @@ final class CombatHudTrim {
             }
         }
     }
+
+    static void learn(GuiGraphicsExtractor g, int x, int y, boolean learned) {
+        g.fill(x - 1, y - 1, x + 6, y + 6, 0xFA081427);
+        if (learned) {
+            g.fill(x + 2, y, x + 3, y + 5, 0xFFFFD167);
+            g.fill(x + 1, y + 1, x + 4, y + 2, 0xFFFFD167);
+            g.fill(x, y + 2, x + 5, y + 3, 0xFFFFD167);
+        } else {
+            g.fill(x + 2, y, x + 3, y + 5, 0xFF82FFCB);
+            g.fill(x, y + 2, x + 5, y + 3, 0xFF82FFCB);
+        }
+    }
+
+    static int badgeTop(int size) {
+        return size / 2 - (size < 23 ? 3 : 4);
+    }
+
+    /** Keep the centre readable between a charge count and the key cap even at 21 GUI units. */
+    static void badge(GuiGraphicsExtractor g, Font font, String text, int x, int y, int size, int color) {
+        int width = font.width(text);
+        float scale = Math.min(size < 23 ? .75F : 1F, (size - 4F) / Math.max(1, width));
+        int cy = y + size / 2, top = badgeTop(size);
+        g.fill(x + 1, y + top, x + size - 1, y + size - top, 0xDF041022);
+        g.pose().pushMatrix().translate(x + size * .5F, cy).scale(scale);
+        g.text(font, text, -width / 2, -4, color, false);
+        g.pose().popMatrix();
+    }
 }

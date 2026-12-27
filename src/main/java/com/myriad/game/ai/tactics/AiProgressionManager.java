@@ -10,7 +10,9 @@ import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.network.payload.MatchScenePayload;
 import com.myriad.network.payload.UseSupplyPayload;
@@ -319,6 +321,11 @@ public final class AiProgressionManager {
 
     /** Uses tactical supplies cleanly without spamming while buff is already active or wasting wards/pills in base! */
     public void tickSupplies(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
+        tickSupplies(player, obs, actions, now, null);
+    }
+
+    void tickSupplies(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now,
+            AiMicroEngine.Decision intent) {
         if (obs == null || !obs.self().alive()) return;
         // Keep observing nearby threats even while the trinket slot is empty.
         if (obs.arena().enemyTeamHasStealthHero()) {
@@ -338,8 +345,8 @@ public final class AiProgressionManager {
                         && obs.self().pos().distanceToSqr(obs.arena().ownFountain()) <= 196.0
                         && noCloseEnemy(obs, 14.0));
 
-        // Sustain proactively in lane/fights with blood pill (<72% HP), NEVER wasting pills while resting in fountain!
-        if (!safeAtOwnFountain && obs.self().hasHealingPill() && !bloodActive && obs.self().hpRatio() < 0.72f) {
+        if (!safeAtOwnFountain && obs.self().hasHealingPill() && !bloodActive && obs.self().hpRatio() < 0.72f
+                && canRecover(data, obs, intent, now)) {
             if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_BLOOD_PILL).accepted()) {
                 lastSupplyUseTick = now;
                 return;
@@ -390,6 +397,18 @@ public final class AiProgressionManager {
     private static boolean canLearn(PlayerData data, String id) {
         return FirstGroupSkills.learnError(data.getCharacterId(), data.getSkillLevels(),
                 data.getSkillPoints(), data.getLevel(), id) == null;
+    }
+
+    // No instant heal. A new hit before the first pulse would cut it to 10%.
+    private static boolean canRecover(PlayerData data, AiObservation obs, AiMicroEngine.Decision intent, long now) {
+        if (data == null || PlayerDataProvider.isInCombat(now, data.getLastCombatGameTime())) return false;
+        if (intent != null && intent.focusEnemyId() != null && intent.stance() != AiMicroEngine.Stance.RETREAT) return false;
+        var pos = obs.self().pos();
+        if (!noCloseEnemy(obs, 14) || obs.nearDanger(pos, 2) || AiTerritorySafety.isInEnemyDefenseDanger(obs, pos)) return false;
+        for (var shot : obs.visibleHazards()) {
+            if (shot.threatEta(pos, 1.8, .4, now) <= TacticalSupplySystem.PILL_PULSE_TICKS) return false;
+        }
+        return true;
     }
 
     private static boolean noCloseEnemy(AiObservation obs, double radius) {

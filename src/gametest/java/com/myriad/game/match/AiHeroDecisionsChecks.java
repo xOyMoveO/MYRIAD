@@ -86,6 +86,7 @@ public final class AiHeroDecisionsChecks {
             checkNativeReach(suite, now + 100);
             checkParry(suite, now + 260);
             checkGrove(suite, healer, hero("chixiao"), hero("fenjue"), now + 400);
+            checkMarkerTurn(suite, now + 600);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -99,6 +100,39 @@ public final class AiHeroDecisionsChecks {
 
     private static MatchSeat.Spec ai(Faction side, String hero) {
         return MatchSeat.Spec.ai(side, AiDifficulty.NORMAL, AiStatAssist.NONE, hero);
+    }
+
+    private static void checkMarkerTurn(ArenaFixtureChecks.Suite suite, long now) {
+        suite.clock(now);
+        for (var bot : AiMatchRuntime.aiPlayers()) bot.setPos(403.5, 64, 92.5);
+        var player = hero("luoxia");
+        var seat = AiMatchRuntime.seat(player.getUUID());
+        var victim = hero("hanze");
+        player.setPos(324.5, 64, 92.5);
+        victim.setPos(338.5, 64, 92.5);
+        victim.setHealth(victim.getMaxHealth());
+        var progression = new AiProgressionManager(CharacterType.LUOXIA, false);
+        var data = PlayerDataProvider.get(player);
+        var marker = progression.build().normal1Id();
+        data.setSkillLevel(marker, 1);
+        data.setCooldown(marker, 0);
+        data.setMana(400);
+        data.setSkillPoints(0);
+        var router = new AiHeroCombatRouter(CharacterType.LUOXIA, progression, null, null);
+        var memory = new AiReactionBuffer(AiDifficulty.HARD, 60L);
+        var focus = new AiMicroEngine.Decision(AiMicroEngine.Stance.POKE, victim.getUUID(), null,
+                victim.position(), null, Vec3.ZERO, false, false);
+        memory.ingest(AiPerceptionBuilder.observe(player.level(), player, seat, now), now + 4);
+        for (int i = 0; i < 2; i++) {
+            suite.clock(now + 4 + i);
+            var obs = memory.latestAvailable();
+            var aim = router.prepareAimAndMove(player, seat, obs, memory, focus, now + 4 + i);
+            face(player, aim.aimPoint());
+            if (i == 0) player.setYRot(player.getYRot() + 9);
+            router.onTickCombat(player, seat, obs, memory, focus, player.motion(), AiActionGateway.INSTANCE, now + 4 + i);
+            suite.check((data.getCooldown(marker) > 0) == (i == 1),
+                    "Luoxia corrects the reticle before using the marker without committing to a basic draw, tick " + i);
+        }
     }
 
     private static void checkParry(ArenaFixtureChecks.Suite suite, long now) {
@@ -276,6 +310,57 @@ public final class AiHeroDecisionsChecks {
             }
         }
         AbilityRuntime.cancel(actor);
+
+        // Clearing at range costs a W, and a nearby opponent may force a Q escape.
+        // Exercise both sides of the actual learned costs without changing the wallet.
+        long tick = now + 125;
+        for (int mana : new int[]{130, 200}) {
+            tick += 5;
+            suite.clock(tick);
+            combat.reset();
+            data.setMana(mana);
+            data.setCooldown(build.normal1Id(), 0);
+            data.setCooldown(build.normal2Id(), 0);
+            var state = AiPerceptionBuilder.observe(actor.level(), actor, seat, tick);
+            var minion = new AiObservation.ObjectiveView(unit, "MELEE", Faction.GUARDIAN, 0,
+                    actor.position().add(8, 0, 0), 90, 500, null, 16);
+            var threat = new AiObservation.EnemyHeroView(target.getUUID(), "chixiao", AiHeroPool.Role.VANGUARD,
+                    actor.position().add(14, 0, 0), Vec3.ZERO, 90, 100, 100, 0, false, false, null, tick);
+            var frame = new AiObservation(tick, state.self(), List.of(), List.of(threat), List.of(minion),
+                    List.of(), List.of(), List.of(), List.of(), state.arena());
+            var shot = combat.prepareAimAndMove(actor, seat, frame, lane, null, tick);
+            if (shot.aimPoint() != null) face(actor, shot.aimPoint());
+            combat.onTickCombat(actor, seat, frame, lane, null, actor.motion(), AiActionGateway.INSTANCE, tick);
+            suite.check((AbilityRuntime.winding(actor) != null) == (mana == 200),
+                    "Tianxing preserves 70 mana for blink after a 65 mana lane spell, mana=" + mana);
+            AbilityRuntime.cancel(actor);
+        }
+        for (var tier : AiDifficulty.values()) {
+            tick += 5;
+            suite.clock(tick);
+            combat.reset();
+            data.setMana(400);
+            data.setCooldown(build.normal2Id(), 0);
+            data.setCooldown(build.majorId(), 40);
+            var frame = AiPerceptionBuilder.observe(actor.level(), actor, seat, tick);
+            var track = new AiReactionBuffer(tier, 7L);
+            track.ingest(frame, tick + 12);
+            int released = -1;
+            for (int offset : new int[]{12, 6, 2}) {
+                suite.clock(++tick);
+                var reticle = combat.prepareAimAndMove(actor, seat, frame, track, engage, tick + 12);
+                face(actor, reticle.aimPoint());
+                actor.setYRot(actor.getYRot() + offset);
+                combat.onTickCombat(actor, seat, frame, track, engage, actor.motion(), AiActionGateway.INSTANCE, tick + 12);
+                if (AbilityRuntime.winding(actor) != null) {
+                    released = offset;
+                    AbilityRuntime.cancel(actor);
+                    break;
+                }
+            }
+            suite.check(released == switch (tier) { case EASY -> 12; case NORMAL -> 6; case HARD -> 2; },
+                    "real arc waits for a usable aim at range " + tier + " released=" + released);
+        }
     }
 
     private static void reachAttempt(AiHeroPlayer actor, AiHeroCombatRouter combat, AiMicroEngine.Decision decision, long now) {

@@ -64,6 +64,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private long luoxiaDrawStartedTick = -1L;
     private long luoxiaSweetEnteredTick = -1L;
     private long luoxiaNextDrawTick = -1L;
+    private long luoxiaAlignSince = -1L;
     private int luoxiaShotSeq;
     private int luoxiaSweetHoldTicks;
     private long lastCastTick = -1_000_000L;
@@ -119,6 +120,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (executor != null) executor.reset();
         resetLuoxiaDraw();
         luoxiaNextDrawTick = brakingSince = placementSince = placementBackoffUntilTick = -1L;
+        luoxiaAlignSince = -1L;
         meleeRetryAfter = skillRetryAfter = blinkRetryAfter = dashRetryAfter = retryRecallAfter = holdAimThrough = 0;
         lastCastTick = lastRecallAttemptTick = -1_000_000L;
         supportRecipient = heldEnemy = lastMarkTarget = null;
@@ -298,6 +300,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private boolean shouldBrakeForRecall(AiHeroPlayer player, AiObservation obs, long now) {
         return macro != null && now >= retryRecallAfter && now - lastRecallAttemptTick >= (macro.isDefendingBase() ? 40 : 140)
                 && !obs.self().casting() && !obs.self().dashing() && !RecallSystem.isChanneling(player)
+                && !obs.nearDanger(obs.self().pos(), .5)
                 // Neither side of a duel nor a player in Rift Walk can channel a recall.
                 && !JieState.isolated(player) && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan());
     }
@@ -369,9 +372,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (retreat) cancelBow(player, actions);
         // 1. Dynamic progression (skill upgrades, Rank-4 attribute rush, supplies) + clean non-spam supply usage.
         progression.tickProgression(player, seat, obs, actions, now);
-        progression.tickSupplies(player, obs, actions, now);
+        progression.tickSupplies(player, obs, actions, now, micro);
 
         // 2. Team signals & disciplined recall.
+        if (macro != null) macro.mapOrders.answer(player, actions, now);
         if (signals != null) {
             var sigResp = signals.evaluateIncomingSignals(obs, seat, now);
             if (sigResp.replyKind() != null) {
@@ -736,22 +740,32 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             cast(p, 1, a, now);
             return;
         }
-        if (!LuoxiaBow.drawing(p) && aligned(p, d)) {
+        if (!LuoxiaBow.drawing(p)) {
             boolean marked = PlayerDataProvider.get(p).getBuff("g1_luoxia_dusk_mark") > 0;
-            if (ready(0) && d <= 19.8 && !marked) {
+            boolean mark = ready(0) && d <= 19.8 && !marked;
+            boolean ult = ready(3) && d <= (steadyBow() ? 30 : 21.8)
+                    && (focus.crowdControlled || effectiveLife(focus) < .56 || clustered(obs, 4));
+            boolean follow = ready(2) && d <= (steadyBow() ? 25.6 : 18.8)
+                    && (!steadyBow() || marked || effectiveLife(focus) < .75 || !ready(0));
+            boolean aimed = aligned(p, d);
+            if (!aimed && difficulty != AiDifficulty.EASY && (mark || ult || follow)) {
+                // Starting a draw locks out the whole marker sequence. Give the bounded
+                // camera turn a short chance to settle before falling back to a basic.
+                if (luoxiaAlignSince < 0 || now - luoxiaAlignSince > 6) luoxiaAlignSince = now;
+                if (now - luoxiaAlignSince < (difficulty == AiDifficulty.HARD ? 2 : 3)) return;
+            } else luoxiaAlignSince = -1;
+            if (aimed && mark) {
                 cast(p, 0, a, now);
                 return;
             }
             // Let a recently launched mark reach its victim before starting the follow-up.
             if (!marked && lastMarkTarget != null && lastMarkTarget.equals(focus.id)
                     && now < markArrival && difficulty != AiDifficulty.EASY) return;
-            if (ready(3) && d <= (steadyBow() ? 30 : 21.8)
-                    && (focus.crowdControlled || effectiveLife(focus) < .56 || clustered(obs, 4))) {
+            if (aimed && ult) {
                 cast(p, 3, a, now);
                 return;
             }
-            if (ready(2) && d <= (steadyBow() ? 25.6 : 18.8)
-                    && (!steadyBow() || marked || effectiveLife(focus) < .75 || !ready(0))) {
+            if (aimed && follow) {
                 cast(p, 2, a, now);
                 return;
             }
@@ -820,6 +834,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
         if (escaping ? actual.distanceToSqr(focus.lastKnownPos) > p.position().distanceToSqr(focus.lastKnownPos)
+                && !obs.nearDanger(actual, .35)
                 && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, actual)
                 : AiSkillPlacement.safeEngage(obs, actual, dive)) {
             cast(p, 0, a, now);
@@ -848,7 +863,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private boolean canCommit(AiObservation obs, TrackedEnemy enemy) {
-        if (holdEntry) return false;
+        if (holdEntry || obs.nearDanger(enemy.lastKnownPos, .35)) return false;
         int allies = 0;
         int threats = 0;
         for (var ally : obs.allies()) {
@@ -900,6 +915,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     /** Preflight may read static terrain and released barrier clues only. Actual dash collision
      * is still checked by the skill against current walls, barricades and bodies on every step. */
     public static boolean isDashPathOpen(AiHeroPlayer player, AiObservation obs, Vec3 landing) {
+        if (obs.unsafeDash(landing)) return false;
         Vec3 firstStep = landing.subtract(player.position()).scale(1.0 / 6.0);
         var area = player.getBoundingBox().expandTowards(firstStep);
         var level = player.level();
@@ -965,7 +981,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private double clearRange(AiHeroPlayer p, AiObservation obs) {
-        if (!ready(clearSlot()) || (hero != CharacterType.FENJUE && obs.self().manaRatio() < .35)) return 0;
+        if (!ready(clearSlot()) || (hero != CharacterType.FENJUE && obs.self().manaRatio() <
+                (difficulty == AiDifficulty.EASY ? .35 : .25))) return 0;
+        if ((macro == null || !macro.isDefendingBase()) && !AiCombatTiming.affordClear(
+                hero, PlayerDataProvider.get(p), obs, difficulty, clearSlot())) return 0;
         return switch (hero) {
             case CHIXIAO -> 5.8;
             case FENJUE -> canHeat(p, FlameSlashSkill.HEAT_GAIN) ? slashRange(FurnaceHeat.isRedBlade(p)) : 0;
@@ -1104,7 +1123,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     private boolean aligned(AiHeroPlayer p, double distance) {
         double tolerance = switch (difficulty) { case EASY -> 22; case NORMAL -> 17; case HARD -> 14; };
-        return isAimAligned(p, chest(), distance < 4 ? 24 : tolerance);
+        return isAimAligned(p, chest(), distance < 4 ? 24
+                : AiCombatTiming.releaseAngle(difficulty, distance, tolerance));
     }
 
     static boolean isAimAligned(AiHeroPlayer p, Vec3 target, double angle) {
@@ -1120,7 +1140,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         var self = obs.self();
         if (self.casting() || self.stunned() || self.silenced() || self.dashing()
                 || AbilityRuntime.moving(p) || SkillChargeSystem.active(p) || now < skillRetryAfter) return 0;
-        int gap = switch (difficulty) { case HARD -> 3; case NORMAL -> 5; case EASY -> 8; };
+        int gap = AiCombatTiming.spellGap(difficulty, obs, focus, retreat);
         if (now - lastCastTick < gap) return 0;
         int mask = 0;
         java.util.Map<String, Integer> ranks = null;

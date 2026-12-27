@@ -318,7 +318,9 @@ public final class VisionSystem {
         return false;
     }
 
-    private static boolean clearSight(ServerLevel level, Vec3 from, Vec3 to) {
+    /** Map rays may cross a chunk boundary but must never cause a terrain load. */
+    public static boolean clearSight(ServerLevel level, Vec3 from, Vec3 to) {
+        if (!level.hasChunksAt(net.minecraft.core.BlockPos.containing(from), net.minecraft.core.BlockPos.containing(to))) return false;
         return level.clip(new net.minecraft.world.level.ClipContext(from, to,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
                 net.minecraft.world.phys.shapes.CollisionContext.empty())).getType()

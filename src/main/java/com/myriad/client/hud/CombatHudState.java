@@ -73,7 +73,9 @@ public final class CombatHudState {
 
         double maxMana = data.attrs().getOrDefault(ModAttributes.MAX_MANA.value().getDescriptionId(), 0.0);
         var character = CharacterType.byId(data.characterId());
-        if (maxMana <= 0 && character != CharacterType.FENJUE) return null;
+        // Missing attributes mean an incomplete snapshot. A reported zero only hides the resource row.
+        if (!data.attrs().containsKey(ModAttributes.MAX_MANA.value().getDescriptionId())
+                && character != CharacterType.FENJUE) return null;
         var control = ControlStatusOverlay.current();
         var yike = character == CharacterType.YIKE ? YikeClientState.get(player.getId()) : null;
         boolean unlimitedMana = data.training() && data.noMana();

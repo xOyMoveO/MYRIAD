@@ -42,6 +42,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             SkillReadabilityCapture.record(context);
             return;
         }
+        if ("1".equals(System.getenv("MYRIAD_TOWER_CAPTURE"))) {
+            TowerHudCapture.record(context);
+            return;
+        }
         List<String> renderedDimensions = new ArrayList<>();
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             context.waitTicks(FRAMES_PER_DIMENSION);

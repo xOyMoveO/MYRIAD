@@ -99,7 +99,8 @@ final class AiPolicyExecutor {
             boolean commit, AiMacroPlanner.Directive directive) {
         int type = data.getPlacementType();
         if (selecting && type == 0) clearHold();
-        var ready = new Readiness(player, data, obs, now, memory.difficulty());
+        var ready = new Readiness(player, data, obs, now,
+                AiCombatTiming.spellGap(memory.difficulty(), obs, focus, retreat));
         var c = new Context(player, obs, micro, now, memory.difficulty(), progression.alternate,
                 progression.build(), focus, null, retreat, commit, ready);
         AiFarmTarget farm = chooseFarm(c, directive);
@@ -113,6 +114,11 @@ final class AiPolicyExecutor {
         }
 
         plan = policy.decide(c);
+        if (farm != null && farm.kind() == AiFarmTarget.Kind.MINION && plan.targeted() && plan.slot() >= 0
+                && directive != AiMacroPlanner.Directive.DEFEND_BASE && !ready.recasting(plan.slot())
+                && !AiCombatTiming.affordClear(hero, data, obs, c.difficulty(), plan.slot())) {
+            plan = AiHeroPolicy.basic(0);
+        }
         // Keep the reticle on the original victim until release. A legal recast or custom
         // gesture still takes precedence, including cutting a channel short to retreat.
         if (held != null && held.targeted() && (plan.slot() == AiHeroPolicy.BASIC
@@ -139,6 +145,9 @@ final class AiPolicyExecutor {
             if (skill.needsPoint() && !ready.recasting(plan.slot())) {
                 Vec3 feet = plan.targeted() ? new Vec3(aim.x, c.enemy() ? focus.lastKnownPos.y
                         : aim.y - (obs.self().role().isRanged() ? .8 : 1.15), aim.z) : aim;
+                if (c.enemy() && !retreat) {
+                    feet = AiSkillPlacement.coverGroup(hero, 100 + skill.index(), obs, c.difficulty(), focus, feet);
+                }
                 double range = AiHeroCombatRouter.placementRange(player, 100 + skill.index());
                 aim = AiSkillPlacement.groundAim(player.position(), feet, range);
             }
@@ -193,12 +202,12 @@ final class AiPolicyExecutor {
         private Map<String, Integer> ranks;
         private int checked, ready, recasts;
 
-        Readiness(AiHeroPlayer player, PlayerData data, AiObservation obs, long now, AiDifficulty difficulty) {
+        Readiness(AiHeroPlayer player, PlayerData data, AiObservation obs, long now, int gap) {
             this.player = player;
             this.data = data;
             this.obs = obs;
             this.now = now;
-            gap = switch (difficulty) { case HARD -> 3; case NORMAL -> 5; case EASY -> 8; };
+            this.gap = gap;
         }
 
         @Override public boolean test(int slot) {
@@ -254,6 +263,9 @@ final class AiPolicyExecutor {
         if (aim != null) {
             double tolerance = c.distance() <= 4 ? 22 : c.farm() != null ? 9
                     : switch (c.difficulty()) { case EASY -> 21; case NORMAL -> 16; case HARD -> 13; };
+            if (plan.targeted() && c.enemy() && plan.speed() > 0) {
+                tolerance = AiCombatTiming.releaseAngle(c.difficulty(), c.distance(), tolerance);
+            }
             if (!AiHeroCombatRouter.isAimAligned(player, aim, tolerance)) return;
         }
         if (slot == AiHeroPolicy.CUSTOM) {
