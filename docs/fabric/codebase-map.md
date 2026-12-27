@@ -38,7 +38,7 @@
 | `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、服务器管理、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
-| `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动时间轴、主题设置、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
+| `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动与重载时间轴（Opening）、主题设置（ThemeScreen）、原版连接与死亡页装饰（ScreenDecorations）、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
 | `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器。技能按键草稿与冲突检查见 `SkillKeyDraft`，首次提示与施法确认见 `SkillKeyGuide`，对应界面与客户端测试为 `client/gui/SkillKeyScreen`、`client/SkillKeyGuideChecks` |
