@@ -24,6 +24,23 @@ SNAPSHOT = ROOT / "build" / "balance" / "balance-snapshot.json"
 HEROES = tuple(stats.HERO_BUILDS)
 FIXTURES = ("mirrored-mid-v1", "close-mid-v1", "fixture-v1")
 PANELS = (("012345", 371), ("024315", 517), ("015324", 953))
+# Match frontline + ranged + support against the same roles, then use assassins in the third slot.
+ROSTER = (
+    "rivet,yike,yunsheng,cendu,xuanchen,qingluo",
+    "lingyuan,hanze,yingxiao,sulan,yike,shuo",
+    "yinzhe,qinuo,jie,keheng,luoxia,huzuo",
+    "chixiao,qinuo,tianxing,fenjue,luoxia,shuo",
+)
+
+
+def parse_lineup(lineup):
+    """Validate before using the lineup in a path, including on manifest replay."""
+    stats.require(isinstance(lineup, str), "invalid_plan")
+    if sorted(lineup) == list("012345"):
+        return tuple(HEROES[int(digit)] for digit in lineup)
+    ids = tuple(lineup.split(","))
+    stats.require(len(ids) == len(set(ids)) == 6 and all(h in stats.HERO_NAMES for h in ids), "invalid_plan")
+    return ids
 
 
 @dataclass(frozen=True)
@@ -33,15 +50,26 @@ class Case:
     blue: str
     red: str
     swap: bool = False
+    builds: str | None = None
 
     @property
     def name(self):
-        return f'{self.lineup}-{self.seed}-{self.blue}-{self.red}{"-swap" if self.swap else ""}'
+        suffix = f"-{self.builds}" if self.builds else ""
+        return f'{self.lineup}-{self.seed}-{self.blue}-{self.red}{"-swap" if self.swap else ""}{suffix}'
+
+    def record(self):
+        # Older panels had no per-match build flag in the manifest.
+        return {key: value for key, value in asdict(self).items() if value is not None}
 
 
 def plan(args):
     if args.panel == "single":
         return [Case(args.lineup, args.seed, args.blue, args.red, args.swap)]
+    if args.panel == "roster":
+        profiles = [args.builds] if args.builds else ("AAAAAA", "BBBBBB")
+        tier = args.tier or "normal"
+        return [Case(ids, args.seed, tier, tier, swap, builds)
+                for builds in profiles for ids in ROSTER for swap in (False, True)]
     if args.panel == "smoke":
         return [Case("012345", 371, "normal", "normal", swap) for swap in (False, True)]
     if args.panel == "swaps":
@@ -108,6 +136,7 @@ def prepare_map(world, *, inspect=False):
 
 
 def command(case, scenario, source_id, xml, run_id=None, *, builds=None):
+    builds = case.builds or builds
     wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["bash", "./gradlew"]
     return [*wrapper, "--offline", "runGameTestServer", "-PmyriadGameTests",
             "-PpairBalanceSnapshot=true", "-PgameTestFilter=myriad:ai_full_match", f"-PgameTestReport={xml}",
@@ -150,6 +179,7 @@ def paired_snapshot(data):
 
 
 def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds=None):
+    builds = case.builds or builds
     report = directory / "report.xml"
     stats.require(report.is_file() and report.stat().st_mtime_ns >= start_ns, "missing_or_stale_xml")
     root = ET.parse(report).getroot()
@@ -178,11 +208,19 @@ def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds
     raw = summary.read_bytes()
     data = json.loads(raw)
     markers = re.findall(r"\[ai-full-builds\] builds=(\S+)", log)
-    stats.require(markers == ([builds] if builds else []) and isinstance(data, dict) and "forcedBuilds" not in data,
+    stats.require(markers == ([builds] if builds else []) and isinstance(data, dict)
+                  and "forcedBuilds" not in data and "buildOptions" not in data,
                   "mismatched_build_request")
+    ids = parse_lineup(case.lineup)
+    if "," in case.lineup:
+        options = re.findall(r"\[ai-full-roster\] options=([^\r\n]+)", log)
+        stats.require(len(options) == 1, "missing_roster_options")
+        data["buildOptions"] = json.loads(options[0])
     if builds:
         data["forcedBuilds"] = builds
     stats.validate(data)
+    if "buildOptions" in data:
+        stats.require(tuple(row[0] for row in data["buildOptions"]) == ids, "mismatched_build_order")
     stats.require(summary.name.endswith(f'-{data["matchId"][:8]}-summary.json')
                   and data["winner"] == winner and data["crystalTick"] == int(tick)
                   and data.get("seed") == case.seed and data.get("sourceId") == source_id
@@ -190,14 +228,14 @@ def verify(case, scenario, source_id, directory, start_ns, *, arena=None, builds
                   and data["tempo"] == tempo, "mismatched_scenario")
     for seat in data["seats"]:
         i = seat["seatIndex"]
-        expected = HEROES[int(case.lineup[(i + (3 if case.swap else 0)) % 6])]
+        expected = ids[(i + (3 if case.swap else 0)) % 6]
         stats.require(seat["hero"] == expected and seat["faction"] == stats.SIDES[i // 3]
                       and seat["difficulty"] == (case.blue if i < 3 else case.red), "mismatched_seat")
     timeline = summary.with_name(summary.name.removesuffix("-summary.json") + "-timeline.jsonl")
     if timeline.is_file() and not timeline.is_symlink() and timeline.stat().st_mtime_ns >= start_ns:
         shutil.copyfile(timeline, directory / "timeline.jsonl")
     snapshot, binding = paired_snapshot(data)
-    if builds:
+    if builds or "buildOptions" in data:
         # Preserve the runtime bytes. Only the copy used by the analyzer carries the experiment label.
         (directory / "runtime-summary.json").write_bytes(raw)
         raw = (json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
@@ -216,7 +254,7 @@ def run(args, cases):
     manifest = {"formatVersion": 1, "scenarioId": args.scenario, "sourceId": source_id,
                 "tempo": None if args.world else "CHERRY_V4",
                 "sourceFingerprint": source_hash, "panel": args.panel,
-                "cases": [dict(asdict(case), name=case.name, status="pending") for case in cases]}
+                "cases": [dict(case.record(), name=case.name, status="pending") for case in cases]}
     selection = {}
     if getattr(args, "builds", None):
         selection["builds"] = manifest["forcedBuilds"] = args.builds
@@ -252,7 +290,7 @@ def run(args, cases):
             stats.require(record["exitCode"] == 0, "gradle_failure")
             raw, match_id, snapshot, binding = verify(
                 case, manifest["scenarioId"], source_id, directory, start, arena=info, **selection)
-            if selection:
+            if selection or "," in case.lineup:
                 record["runtimeSha256"] = hashlib.sha256((directory / "runtime-summary.json").read_bytes()).hexdigest()
             stats.require(match_id not in observed, "repeated_match_id")
             stats.require(fingerprint() == source_hash, "source_changed_during_batch")
@@ -295,27 +333,33 @@ def run(args, cases):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="New or empty directory")
-    parser.add_argument("--panel", choices=("single", "smoke", "baseline", "swaps", "ladder", "full"), default="smoke")
+    parser.add_argument("--panel", choices=("single", "smoke", "roster", "baseline", "swaps", "ladder", "full"),
+                        default="smoke")
     arena = parser.add_mutually_exclusive_group()
     arena.add_argument("--scenario", choices=FIXTURES, help="Synthetic layout, default mirrored-mid-v1")
     arena.add_argument("--world", type=Path, help="Explicitly supplied 3v3 world, one isolated copy per trial")
     parser.add_argument("--source-id", help="Optional label, default is a fingerprint of the tested source")
     parser.add_argument("--seeds", type=int, nargs="+", help="Full panel only, run every lineup at each seed")
-    parser.add_argument("--seed", type=int, help="Single match or swaps (default 371), ladder (default 847)")
-    parser.add_argument("--lineup", help="Single match, permutation of 012345")
-    parser.add_argument("--builds", help="Single match only. Six uppercase A/B choices in hero order 012345")
+    parser.add_argument("--seed", type=int, help="Single match, roster or swaps (default 371), ladder (default 847)")
+    lineup = parser.add_mutually_exclusive_group()
+    lineup.add_argument("--lineup", help="Single match, permutation of 012345")
+    lineup.add_argument("--heroes", help="Single match, six comma-separated unique hero IDs, guardian first")
+    parser.add_argument("--builds", help="Six A/B letters in 012345 or pre-swap ID order (single or roster)")
+    parser.add_argument("--tier", choices=stats.TIERS, help="Roster only, both teams at this tier (default normal)")
     parser.add_argument("--blue", choices=stats.TIERS)
     parser.add_argument("--red", choices=stats.TIERS)
     parser.add_argument("--swap", action="store_true")
     parser.add_argument("--timeout", type=int, default=600, help="Wall seconds per JVM")
     parser.add_argument("--dry-run", action="store_true", help="Print the plan without writing files or starting Gradle")
     args = parser.parse_args(argv)
-    if args.builds is not None and (args.panel != "single" or not re.fullmatch("[AB]{6}", args.builds)):
-        parser.error("--builds requires --panel single and six A/B letters in hero order 012345")
-    if args.panel != "single" and (args.swap or args.lineup is not None or args.blue or args.red):
-        parser.error("--lineup, --blue, --red and --swap require --panel single")
-    if args.seed is not None and args.panel not in ("single", "swaps", "ladder"):
-        parser.error("--seed requires --panel single, swaps or ladder")
+    if args.builds is not None and (args.panel not in ("single", "roster") or not re.fullmatch("[AB]{6}", args.builds)):
+        parser.error("--builds requires --panel single or roster and six A/B letters")
+    if args.tier and args.panel != "roster":
+        parser.error("--tier requires --panel roster")
+    if args.panel != "single" and (args.swap or args.lineup is not None or args.heroes is not None or args.blue or args.red):
+        parser.error("--lineup, --heroes, --blue, --red and --swap require --panel single")
+    if args.seed is not None and args.panel not in ("single", "roster", "swaps", "ladder"):
+        parser.error("--seed requires --panel single, roster, swaps or ladder")
     if args.panel != "full" and args.seeds:
         parser.error("--seeds requires --panel full")
     args.lineup = "012345" if args.lineup is None else args.lineup
@@ -324,6 +368,14 @@ def main(argv=None):
     args.blue, args.red = args.blue or "normal", args.red or "normal"
     if sorted(args.lineup) != list("012345"):
         parser.error("--lineup must be a permutation of 012345")
+    if args.heroes is not None:
+        try:
+            if "," not in args.heroes:
+                parser.error("--heroes takes six comma-separated IDs")
+            parse_lineup(args.heroes)
+        except ValueError:
+            parser.error("--heroes takes six unique, known hero IDs")
+        args.lineup = args.heroes
     if args.timeout < 1 or any(not -(2**63) <= seed < 2**63 for seed in (args.seeds or [args.seed])):
         parser.error("Expected positive timeout and signed 64-bit seeds")
     if args.source_id is not None and not re.fullmatch("[A-Za-z0-9._-]{1,128}", args.source_id):
@@ -340,7 +392,7 @@ def main(argv=None):
                 parser.error(str(error))
         if args.builds:
             metadata["forcedBuilds"] = args.builds
-        print(json.dumps({**metadata, "cases": [asdict(case) for case in cases]}, indent=2))
+        print(json.dumps({**metadata, "cases": [case.record() for case in cases]}, indent=2))
         return 0
     return run(args, cases)
 

@@ -7,11 +7,11 @@ import unittest
 
 if __package__:
     from . import ai_coordination as coordination, run_ai_matches as runner
-    from .test_ai_matches import sample
+    from .test_ai_matches import named, sample
 else:
     import ai_coordination as coordination
     import run_ai_matches as runner
-    from test_ai_matches import sample
+    from test_ai_matches import named, sample
 
 
 def sha(raw):
@@ -48,9 +48,9 @@ class Coordination(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def store(self, name, game, frames, map_sha=None, rules=None):
+    def store(self, name, game, frames, map_sha=None, rules=None, plan=None):
         folder = self.root / name
-        plan = runner.Case("012345", game["seed"], "normal", "normal")
+        plan = plan or runner.Case("012345", game["seed"], "normal", "normal")
         if map_sha:
             game["scenarioId"] = "imported-3v3-" + map_sha[:16]
         rules = rules or {}
@@ -60,18 +60,41 @@ class Coordination(unittest.TestCase):
         case = dict(vars(plan), name=plan.name, status="passed", exitCode=0, sha256=sha(raw),
                     matchId=game["matchId"], rulesSha256=game["rulesSha256"], snapshotSha256=sha(snapshot))
         manifest = {k: game[k] for k in ("sourceId","scenarioId","tempo")}
-        if "forcedBuilds" in game:
+        if "forcedBuilds" in game and not plan.builds:
             manifest["forcedBuilds"] = game["forcedBuilds"]
         manifest.update(formatVersion=1, cases=[case], sourceFingerprint=sha(game["sourceId"].encode()),
                         mapSha256=map_sha, snapshot=dict(sha256=sha(snapshot), rulesSha256=game["rulesSha256"]))
         target = folder / "runs" / plan.name
         target.mkdir(parents=True)
+        if "buildOptions" in game:
+            runtime = json.dumps({k: v for k, v in game.items() if k not in ("forcedBuilds", "buildOptions")}).encode()
+            case["runtimeSha256"] = sha(runtime)
+            (target/"runtime-summary.json").write_bytes(runtime)
         (folder/"summaries").mkdir()
         (folder/"manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         (folder/"balance-snapshot.json").write_bytes(snapshot)
         (folder/"summaries"/(plan.name+".json")).write_bytes(raw)
         (target/"timeline.jsonl").write_text("".join(json.dumps(f)+"\n" for f in frames), encoding="utf-8")
         return folder
+
+    def test_roster_replay_checks_order_runtime_and_batch_builds(self):
+        game, frames = example()
+        plan = runner.Case(runner.ROSTER[2], 371, "normal", "normal", True, "ABABAB")
+        named(game, plan.lineup, True, plan.builds)
+        for frame in frames:
+            for h in frame["heroes"]:
+                h["hero"] = game["seats"][h["seat"]]["hero"]
+        folder = self.store("roster", game, frames, plan=plan)
+        self.assertEqual(coordination.build([folder])["games"], 1)
+        (folder/"runs"/plan.name/"runtime-summary.json").write_text("{}")
+        self.assertEqual(coordination.build([folder])["excluded"]["candidate"][0][1], "runtime_mismatch")
+        game["buildOptions"] = game["buildOptions"][2:] + game["buildOptions"][:2]
+        reordered = self.store("reordered", game, frames, plan=plan)
+        self.assertEqual(coordination.build([reordered])["excluded"]["candidate"][0][1], "mismatched_build_order")
+        for lineup, code in ((plan.lineup, "../ABC"), ("bad/../ids", plan.builds)):
+            bad = runner.Case(lineup, 371, "normal", "normal", False, code)
+            with self.assertRaisesRegex(ValueError, "invalid_plan"):
+                coordination.load_game(folder, {}, dict(bad.record(), name=bad.name), "all")
 
     def test_team_frames_hero_frames_edges_and_progress(self):
         folder = self.store("team", *example())

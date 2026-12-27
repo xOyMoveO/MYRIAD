@@ -15,9 +15,32 @@ python -m unittest tools.balance.replay.test_ai_matches
 
 `--blue` 指守护，`--red` 指毁灭，可选 `easy`、`normal`、`hard`。角色数字依次为 0 赤霄、1 寒泽、2 青萝、3 焚诀、4 落霞、5 天刑。`--lineup` 要求每位角色恰好一次，前三位守护，后三位毁灭。`--swap` 交换两组三人并保留各队内顺序，难度仍跟阵营。如果要连同难度一起换边，需同时交换 blue 和 red。
 
+### 按 ID 选角与全角色回归
+
+`--panel single --heroes` 接受六个用英文逗号分隔的[角色 ID](../../../docs/协作开发与内部命名.md)。每个 ID 只能出现一次，前三人守护，后三人毁灭。它与数字参数 `--lineup` 互斥。GameTest 会核对所选角色是否在实际 AI 池中。以下命令让铆钉、伊珂、云笙换到毁灭侧，保留原先指定的 A、B、A 构筑。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --panel single --seed 371 \
+  --heroes rivet,yike,yunsheng,cendu,xuanchen,qingluo --builds ABABAB --swap \
+  --blue normal --red hard --output build/balance/ai-custom
+python tools/balance/replay/run_ai_matches.py --panel roster --seed 371 --tier normal \
+  --world "$MYRIAD_WORLD" --output build/balance/ai-roster --dry-run
+```
+
+`roster` 为四组双边对照。每侧配前排、远程输出和一名辅助或刺客。默认每组在全 A、全 B 下各打两局，第二局交换阵营，所有角色都在两边使用两套构筑。加 `--builds` 可只跑一个指定组合，共 8 局。用 `--tier` 切换双方共同难度。该批次用于检查可玩性，双方同时切换构筑，无法单独识别某个构筑的强弱。
+
+| 换边前的守护 | 换边前的毁灭 |
+| --- | --- |
+| 铆钉、伊珂、云笙 | 岑渡、墨尘、青萝 |
+| 凌渊、寒泽、夜影 | 素岚、伊珂、朔 |
+| 殷蛰、奇诺、界 | 刻衡、落霞、胡作与胡为 |
+| 赤霄、奇诺、天刑 | 焚诀、落霞、朔 |
+
+`ai-matches.md` 为按 ID 选角的完局列出逐局拆晶时间、AI 开销和每席的普攻、Q/W/E/R 接受及拒绝次数、发育、主要指令、撤退与卡住比例。分槽读数是操作回执，无法证明命中或时机正确。遇到零次时还应从原始摘要的 `skillsLearned` 核对是否解锁，并对照对局时长、技能触发条件与时间线。全部指令持续刻数见 `ai-matches.json` 的 `candidate.matches[].seats[].directiveTicks`。
+
 ### 固定种子比较一名英雄的两套构筑
 
-仅 `--panel single` 支持 `--builds`。六个大写 A 或 B 始终对应英雄 012345，改动 `--lineup` 或 `--swap` 不改变这个顺序。A、B 分别选 [AiProgressionManager.buildFor](../../../src/main/java/com/myriad/game/ai/tactics/AiProgressionManager.java) 的第一、第二套，涵盖技能分支、升级与购点计划。默认仍按种子选择。以下两场仅将青萝从第一套换到第二套。
+`--panel single` 和 `--panel roster` 支持 `--builds`。数字阵容的六个大写 A 或 B 始终对应英雄 012345，按 ID 选角时则对应换边前的输入顺序。A、B 分别选 [AiProgressionManager.buildFor](../../../src/main/java/com/myriad/game/ai/tactics/AiProgressionManager.java) 的第一、第二套，涵盖技能分支、升级与购点计划。单局默认按种子选择。以下两场仅将青萝从第一套换到第二套。
 
 ```sh
 python tools/balance/replay/run_ai_matches.py --panel single --seed 371 --builds ABABBB --output build/balance/ai-q-a
@@ -26,7 +49,9 @@ python tools/balance/replay/ai_matches.py --inputs 'build/balance/ai-q-a/summari
   'build/balance/ai-q-b/summaries/*.json' --output build/balance/ai-q-comparison
 ```
 
-运行器传入 `-PaiBuilds`，核对 JVM 的 `[ai-full-builds]` 标记和六席实际 `buildName`。指定构筑时，批次清单与 `summaries/` 中的分析副本带 `forcedBuilds`，`runs/<场次>/runtime-summary.json` 保留原始字节。两个摘要的 SHA-256 分别见清单的 `sha256`、`runtimeSha256`。不要把同一局的两份摘要同时送入分析器。
+运行器传入 `-PaiBuilds`，核对 JVM 的 `[ai-full-builds]` 标记和六席实际 `buildName`。指定构筑时，批次清单与 `summaries/` 中的分析副本带 `forcedBuilds`。多构筑批次在清单的 `cases[].builds` 分局标记。按 ID 选角时，分析副本的 `buildOptions` 取自 JVM 输出的六组三元组，每组依次是角色 ID、A 套名、B 套名。以上实验均在 `runs/<场次>/runtime-summary.json` 保留原始字节。两个摘要的 SHA-256 分别见清单的 `sha256`、`runtimeSha256`。不要把同一局的两份摘要同时送入分析器。
+
+分析器会把构筑码按角色归一，便于配对换边局。旧六人组合沿用 012345 顺序，其他组合按角色 ID 升序排列。比较单个英雄时，可在 `buildContrasts[].heroOrder` 核对顺序。
 
 同一批分析输入中有显式选择的对局时，查看 `buildContrasts`。每组固定源码标识、规则摘要、场景、节奏、种子、席位、英雄、阵营、难度与另外五人的实际构筑。当前英雄的 B 套均值减 A 套均值，星号标出改变的英雄。换边后另成一组。可与实际构筑名称可识别的默认局配对。固定控制器种子无法消除独立世界随机性。两套构筑可能同时改动多项，差值不能单独归因于其中一个技能。
 
@@ -39,6 +64,7 @@ python tools/balance/replay/ai_matches.py --inputs 'build/balance/ai-q-a/summari
 | `--panel` | 默认场次 | 对照条件 |
 | --- | ---: | --- |
 | `single` | 1 | 自定义档位、排列、换边和 `--seed`，省略时为双普通、012345、原边、371 |
+| `roster` | 16 | 四组阵容 × 原边和换边 × 全 A 和全 B，默认双方普通、种子 371，支持 `--seed`、`--builds` 和 `--tier` |
 | `smoke`（默认） | 2 | 012345、种子 371、双方普通，原边与换边各一场 |
 | `baseline` | 11 | 三种排列各做一次简单对困难和困难对简单。012345 另加三档同档对局、换边双普通、换边困难对简单 |
 | `swaps` | 6 | 双方普通。以 012345 为参照，每次只交换一对同位置的角色，312045、042315、015342 分别原边与换边。共同种子默认 371，可用 `--seed` 覆盖 |
@@ -153,6 +179,7 @@ python tools/balance/replay/ai_matches.py \
 
 - 等级、属性购点、手头金币取终局读数。每分钟金币使用含初始金的累计收入，短局读数会受初始金影响。对英雄伤害、承伤、受疗、阵亡按完整对局分钟归一，受疗不代表该角色提供的治疗。
 - 普攻与技能按网关接受数计，拒绝率分母为接受加拒绝。接受动作不保证命中或造成有效伤害。查原因时回看每席摘要中的 `topRejectReasons` 和技能分槽计数。
+- 旧版在打开选点预览时就增加 `skillAccepted`，随后取消也保留该次计数。自 AI 角色池扩至二十人起，选点技能只在服务端确认成功后计入，预览和主动取消均不计。跨版本比较时先核对 `placementConfirmed` 和 `placementCancelled`，不要把每分钟技能次数或拒绝率的差异直接归因于操作变化。
 - 撤退、泉水、低位移和导航第 2／3 阶段占比的分母均为存活刻。低位移包括站定作战等情形。短回摆为切换 10 刻内回到前一姿态，按存活分钟统计。更换敌方目标在前后可直视目标相隔不超过 20 刻时计数，按可直视目标存在的分钟归一。
 - `matchAiPerf` 按每场全程分位数汇总。P95 表格以各场 P95 的中位数呈现，不能解释成并接全部原始 tick 后的分位数。直方图以 0.01 毫秒分桶到 50 毫秒，最大值另行记录。AI 决策模块开销、整服刻耗和客户端流畅度分开检查。
 
@@ -172,7 +199,7 @@ python tools/balance/replay/ai_matches.py \
 
 ## 十种三人对阵
 
-六名 AI 角色分成两队，忽略队内顺序和阵营后有十种对阵。每种安排两场，次场交换阵营并保留队内次序。先用 `--plan` 列出 20 条 `run_ai_matches.py --panel single` 的参数数组。此步骤只打印 JSON，不读取地图、不创建目录或启动游戏。下例使用同一随机种子、普通难度和按角色 0–5 排列的构筑码。不传 `--world` 时，列出的命令使用默认合成场地。
+此专项仅接收原六名 AI 的数字阵容。将这六人分成两队，忽略队内顺序和阵营后有十种对阵。每种安排两场，次场交换阵营并保留队内次序。先用 `--plan` 列出 20 条 `run_ai_matches.py --panel single` 的参数数组。此步骤只打印 JSON，不读取地图、不创建目录或启动游戏。下例使用同一随机种子、普通难度和按角色 0–5 排列的构筑码。不传 `--world` 时，列出的命令使用默认合成场地。
 
 ```sh
 python tools/balance/replay/lineup_audit.py --plan --seed 371 --tier normal --builds BAABBB \

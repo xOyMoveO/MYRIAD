@@ -44,6 +44,8 @@ python tools/balance/evaluate.py --snapshot "$OUT/snapshot.json" --baseline "$BA
 
 打开 `build/reports/balance-review/index.html`。先看证据覆盖范围与版本，再在角色表中切换等级、预算、控制和延迟，选择两个只相差一项的分支。快照含 20 名角色，界、奇诺、殷蛰、诡戏双生尚未纳入 L3 连招模型。已建模角色的常规面板有 16 × 8 × 3 × 2 × 2 × 2 = 3,072 条轨迹。首轮比较保留角色的默认起手距离。需要比较同距离表现时，额外用 `--distance 2.5` 或 `--distance 7.5` 输出到另一目录。建模缺口、未验证条件和首次致死读数与实际零值分开处理。
 
+按[自选阵容与全角色回归](../../tools/balance/replay/AI_MATCHES.md#按-id-选角与全角色回归)运行 `--panel roster`，可分别核对二十名 AI 的两套构筑、逐席回执和换边表现。该批次的四组对阵无法分离个人强度与队伍构成。原六人的数字面板保留给旧版对照。
+
 `baseline` 的 11 局用于同条件版本比较。`ladder` 的 8 局把简单、普通和困难按相邻档互换，使用相同的新种子和两套非默认阵容。如果旧版没有这一组，额外场次只用于本版的难度分析。用 `--combat-logs` 传入 `balance_damage_support`、`balance_control_supply`、`balance_haste` 的日志与 XML 所在目录，可同时比对受击、护盾和急速。可选 `--human` 与[匿名真人结算说明](../../tools/balance/replay/HUMAN_REFERENCE.md)配合使用。
 
 若更改大脑和角色数值，分别保留原版、只改 AI、两者都改三组对局。第一组和第二组之间看行为，第二组和第三组之间看角色变动后的整体响应。由于 AI 会改变走位、购点和施法，单个技能的数值效应仍需同初态的引擎对照。

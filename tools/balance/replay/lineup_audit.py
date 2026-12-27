@@ -48,6 +48,7 @@ def plan(seed, tier, builds, output, world=None):
 
 
 def observe(folder, manifest, case):
+    stats.require(isinstance(case["lineup"], str) and "," not in case["lineup"], "requires_legacy_lineup")
     game = coordination.load_game(folder, manifest, case, "all")
     stats.require(game["sourceId"] and game["sourceFingerprint"], "missing_source")
     stats.require(case["blue"] == case["red"], "mixed_difficulty")
