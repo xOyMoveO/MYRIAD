@@ -120,6 +120,22 @@ public final class BattleSnapshots {
             Myriad.LOGGER.info("[sync] skip (no data): {}", player.getName().getString());
             return;
         }
+        var snapshot = buildHud(player, data, force, false);
+        var delivery = of(player);
+        var manager = GameManager.get();
+        if (!delivery.sendHud(snapshot, player.tickCount, force)) return;
+        NetworkSetup.sendToPlayer(player, snapshot);
+        Myriad.LOGGER.debug("[sync] -> {}@{}: lv={} char={} faction={} phase={}",
+                player.getName().getString(), System.identityHashCode(player), data.getLevel(), data.getCharacterId(),
+                data.getFaction(), manager == null ? "-" : manager.getPhase());
+    }
+
+    /** Read-only sample. Never consume the ally's delivery heartbeat or send their pick roster. */
+    public static PlayerDataPayload spectatorHud(ServerPlayer ally) {
+        return buildHud(ally, PlayerDataProvider.get(ally), false, true);
+    }
+
+    private static PlayerDataPayload buildHud(ServerPlayer player, PlayerData data, boolean force, boolean watching) {
         boolean activeForPlayer = ModState.isActiveFor(player);
         GameManager manager = GameManager.get();
         boolean showMatch = activeForPlayer && shouldShowMatch(manager, TrainingGround.isTraining(player),
@@ -155,7 +171,7 @@ public final class BattleSnapshots {
         if ("fenjue".equals(data.getCharacterId())) {
             com.myriad.character.skills.fenjue.FurnaceHeat.appendTimers(player, buffs);
         }
-        var snapshot = new PlayerDataPayload(
+        return new PlayerDataPayload(
                 data.getLevel(),
                 data.getXp(),
                 xpToNext,
@@ -177,7 +193,7 @@ public final class BattleSnapshots {
                 TrainingMode.isNoGoldCost(player),
                 TrainingMode.isNoMana(player),
                 buffs,
-                takenByOthers(player, force),
+                watching ? Map.of() : takenByOthers(player, force),
                 data.getSkillPoints(),
                 data.getPlacementType(),
                 data.getSkillLevels(),
@@ -198,11 +214,6 @@ public final class BattleSnapshots {
                 player.level().dimension().identifier(),
                 TrainingGround.canFight(player),
                 combatPreparing);
-        if (!delivery.sendHud(snapshot, player.tickCount, force)) return;
-        NetworkSetup.sendToPlayer(player, snapshot);
-        Myriad.LOGGER.debug("[sync] -> {}@{}: lv={} char={} faction={} phase={}",
-                player.getName().getString(), System.identityHashCode(player), data.getLevel(), data.getCharacterId(),
-                data.getFaction(), manager == null ? "-" : manager.getPhase());
     }
 
     public static Map<String, Boolean> takenByOthers(ServerPlayer self) {

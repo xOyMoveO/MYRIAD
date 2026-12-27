@@ -180,7 +180,8 @@ public final class ClientDataHolder {
     }
 
     public static PlayerDataPayload get() {
-        return data;
+        var panel = RespawnSpectatorView.panel();
+        return panel == null ? data : panel.hud();
     }
 
     /** Reject snapshots held across dimension changes, respawns or a stalled update stream. */
@@ -247,11 +248,13 @@ public final class ClientDataHolder {
 
     /** 角色 id（未选择为空串） */
     public static String characterId() {
+        var data = get();
         return data == null || data.characterId() == null ? "" : data.characterId();
     }
 
     /** 技能槽位剩余冷却（刻），0 表示就绪 */
     public static int cooldownTicks(int slot) {
+        var data = get();
         if (data == null) {
             return 0;
         }
@@ -263,16 +266,18 @@ public final class ClientDataHolder {
             default -> data.cdF();
         };
         net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
-        int elapsed = p == null ? 0 : Math.max(0, p.tickCount - skillCdSnapshotTick);
+        int elapsed = p == null ? 0 : Math.max(0, p.tickCount - RespawnSpectatorView.snapshotTick(skillCdSnapshotTick));
         return Math.max(0, snapshot - elapsed);
     }
 
     /** 训练模式（无限法力/金币/无冷却） */
     public static boolean isTraining() {
+        var data = get();
         return data != null && data.training();
     }
 
     public static boolean noCooldown() {
+        var data = get();
         return data != null && data.noCooldown();
     }
 
@@ -281,16 +286,18 @@ public final class ClientDataHolder {
     }
 
     public static boolean noMana() {
+        var data = get();
         return data != null && data.noMana();
     }
 
     /** 技能附加效果剩余时长（技能 id -> 剩余刻），本地按流逝 tick 递减，显示连续变化 */
     public static java.util.Map<String, Integer> buffs() {
+        var data = get();
         if (data == null) {
             return java.util.Map.of();
         }
         net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
-        int elapsed = p == null ? 0 : p.tickCount - buffSnapshotTick;
+        int elapsed = p == null ? 0 : p.tickCount - RespawnSpectatorView.snapshotTick(buffSnapshotTick);
         java.util.Map<String, Integer> result = new java.util.LinkedHashMap<>();
         for (java.util.Map.Entry<String, Integer> e : data.buffs().entrySet()) {
             // 多充能同步计数只供技能栏使用，不属于右上角的持续 Buff。
@@ -309,6 +316,7 @@ public final class ClientDataHolder {
 
     /** 单个持续状态的逐 tick 剩余时间；同步计数器请使用 {@link #syncedCounter(String)}。 */
     public static int buffTicks(String key) {
+        var data = get();
         if (data == null || key.startsWith("skill_charge_")) return 0;
         int ticks = data.buffs().getOrDefault(key, 0);
         if (key.equals("g1_root")) {
@@ -321,12 +329,13 @@ public final class ClientDataHolder {
 
     public static int syncedRemainingTicks(int ticks) {
         LocalPlayer player = Minecraft.getInstance().player;
-        int elapsed = player == null ? 0 : Math.max(0, player.tickCount - buffSnapshotTick);
+        int elapsed = player == null ? 0 : Math.max(0, player.tickCount - RespawnSpectatorView.snapshotTick(buffSnapshotTick));
         return Math.max(0, ticks - elapsed);
     }
 
     /** 不随客户端时间递减的同步计数器，例如技能充能层数。 */
     public static int syncedCounter(String key) {
+        var data = get();
         return data == null ? 0 : data.buffs().getOrDefault(key, 0);
     }
 
@@ -337,11 +346,13 @@ public final class ClientDataHolder {
 
     /** 是否正在汲取灵源 */
     public static boolean isChanneling() {
+        var data = get();
         return data != null && data.channeling();
     }
 
     /** 汲取进度（刻数） */
     public static int channelTicks() {
+        var data = get();
         return data == null ? 0 : data.channelTicks();
     }
 
@@ -357,6 +368,7 @@ public final class ClientDataHolder {
 
     /** 服务端属性快照值（descriptionId -> 值；未同步返回 NaN 表示用本地读） */
     public static double attrValue(String descriptionId) {
+        var data = get();
         if (data == null) {
             return Double.NaN;
         }
@@ -366,19 +378,21 @@ public final class ClientDataHolder {
 
     /** 墨尘布阵阶段类型（0=无，1=墨灵护阵，2=传送阵；预览圆跟随准星，左键确认/右键取消） */
     public static int placementType() {
+        var data = get();
         return data == null ? 0 : data.placementType();
     }
 
     /** 普攻剩余冷却（刻）。服务端仅在开始冷却时同步一次，客户端每 tick 自行递减显示。 */
     public static int basicAttackCooldownNow() {
+        var data = get();
         if (data == null) {
             return 0;
         }
         net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
-        if(p!=null&&modEnabled()&&com.myriad.combat.VanillaMeleeAttack.usesVanilla(
+        if(RespawnSpectatorView.panel()==null&&p!=null&&modEnabled()&&com.myriad.combat.VanillaMeleeAttack.usesVanilla(
                 com.myriad.character.CharacterType.byId(data.characterId())))
             return Math.max(0,(int)Math.ceil((1-p.getAttackStrengthScale(0))*p.getCurrentItemAttackStrengthDelay()));
-        int elapsed = p == null ? 0 : Math.max(0, p.tickCount - basicAttackSnapshotTick);
+        int elapsed = p == null ? 0 : Math.max(0, p.tickCount - RespawnSpectatorView.snapshotTick(basicAttackSnapshotTick));
         return Math.max(0, data.basicAttackCooldown() - elapsed);
     }
 

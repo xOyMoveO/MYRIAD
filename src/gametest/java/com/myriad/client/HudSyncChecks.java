@@ -74,6 +74,11 @@ public final class HudSyncChecks {
             var pData = PlayerDataProvider.get(participant.player);
             int nextGold = pData.getGold() + 50;
             pData.setGold(nextGold);
+            var ally = BattleSnapshots.spectatorHud(participant.player);
+            h.assertTrue(ally.ownerEntityId() == participant.player.getId() && ally.gold() == nextGold
+                            && ally.characterId().equals("luoxia") && ally.taken().isEmpty()
+                            && participant.payloads.isEmpty(),
+                    "Sampling an ally reads current combat data without sending or consuming their own HUD update");
             participant.player.tickCount = 103;
             BattleSnapshots.syncPlayerHud(participant.player, false);
             h.assertTrue(participant.payloads.size() == 1 && participant.payloads.getLast().gold() == nextGold,

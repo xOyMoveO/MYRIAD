@@ -298,7 +298,7 @@ final class CombatHudRoleStatus {
                     ? List.of(new Row(Component.translatable("skill.myriad." + passive.skill().getId())
                               .append(" · ").append(label("ready")), AMBER)) : List.of();
         }
-        var actor=Minecraft.getInstance().player;
+        var actor=CombatHudState.subject();
         if (actor!=null) {
             int venom=com.myriad.client.firstperson.QianyaView.stage(actor,true);
             if (venom>0) {
@@ -455,7 +455,7 @@ final class CombatHudRoleStatus {
         if (!id.startsWith("g1_sulan_")) return;
         var mc = Minecraft.getInstance();
         long tick = mc.level != null ? mc.level.getGameTime() : (mc.player != null ? mc.player.tickCount : 0L);
-        int localId = mc.player == null ? -1 : mc.player.getId();
+        int localId = CombatHudState.subject() == null ? -1 : CombatHudState.subject().getId();
         var eyes = localId >= 0 ? SulanClientState.previewEyes(localId, tick) : List.<com.myriad.character.skills.sulan.WindEyes.EyeRef>of();
         var latest = localId >= 0 ? SulanClientState.latest(localId) : null;
 
@@ -556,7 +556,7 @@ final class CombatHudRoleStatus {
         var rows = new ArrayList<Row>(5);
         var mc = Minecraft.getInstance();
         long tick = mc.level != null ? mc.level.getGameTime() : (mc.player != null ? mc.player.tickCount : 0L);
-        int localId = mc.player == null ? -1 : mc.player.getId();
+        int localId = CombatHudState.subject() == null ? -1 : CombatHudState.subject().getId();
         var eyes = localId >= 0 ? SulanClientState.previewEyes(localId, tick) : List.<com.myriad.character.skills.sulan.WindEyes.EyeRef>of();
         int fallbackCount = Math.clamp(ClientDataHolder.syncedCounter("g1_sulan_wind_eyes"), 0, 3);
 
@@ -941,7 +941,7 @@ final class CombatHudRoleStatus {
     }
 
     private static List<Row> yike(CombatHudState.Snapshot state) {
-        var player = Minecraft.getInstance().player;
+        var player = CombatHudState.subject();
         var yike = player == null ? null : YikeClientState.get(player.getId());
         if (yike == null) return List.of();
         var rows = new ArrayList<Row>(4);
@@ -1021,7 +1021,7 @@ final class CombatHudRoleStatus {
     }
 
     private static List<Row> luoxia(CombatHudState.Snapshot state) {
-        var player = Minecraft.getInstance().player;
+        var player = CombatHudState.subject();
         boolean sweet = LuoxiaPoseClient.inSweetSpot(player);
         int instant = ClientDataHolder.buffTicks("g1_luoxia_instant_sweet");
         int stepHaste = ClientDataHolder.buffTicks("g1_luoxia_step_haste");

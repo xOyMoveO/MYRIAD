@@ -2,6 +2,14 @@ package com.myriad.client;
 
 import com.google.gson.GsonBuilder;
 import com.myriad.Myriad;
+import com.myriad.client.hud.CombatHudState;
+import com.myriad.network.NetworkSetup.PlayerDataPayload;
+import com.myriad.network.payload.ControlStatusPayload;
+import com.myriad.network.payload.SpectatorTargetPayload;
+import com.myriad.registry.ModAttributes;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.RemotePlayer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,6 +65,7 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                 if (org.lwjgl.sdl.SDLMouse.SDL_GetWindowRelativeMouseMode(mc.getWindow().handle()))
                     throw new AssertionError("Render smoke must leave the desktop cursor free");
             });
+            context.runOnClient(MyriadClientRenderSmokeTest::checkDeathCamera);
             renderedDimensions.add(Level.OVERWORLD.identifier().toString());
 
             List<ResourceKey<Level>> customDimensions = singleplayer.getServer().computeOnServer(server ->
@@ -422,6 +431,50 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             Files.writeString(path, new GsonBuilder().setPrettyPrinting().create().toJson(report));
         } catch (IOException error) {
             throw new IllegalStateException("Failed to write client render smoke report: " + path, error);
+        }
+    }
+
+    private static void checkDeathCamera(Minecraft mc) {
+        var owner = ClientDataHolder.get();
+        var original = mc.options.getCameraType();
+        var allies = new ArrayList<RemotePlayer>();
+        try {
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            for (int cooldown : List.of(65, 17)) {
+                String name = "Ally" + cooldown;
+                var ally = new RemotePlayer(mc.level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name));
+                ally.setId(2_000_000 + cooldown);
+                allies.add(ally);
+                ally.setPos(mc.player.position());
+                var hud = new PlayerDataPayload(6, 17, 61, 840, 196, 0, 1, 3, 2, 0, "rivet",
+                        cooldown, 9, 20, 0, 0, false, false, false, false, Map.of(), Map.of(),
+                        0, 0, Map.of("rivet_tactical_anchor", 2), false, 0, true, 180,
+                        Map.of(ModAttributes.MAX_MANA.value().getDescriptionId(), 300.0), 0, 0, 3, 8,
+                        842, 1200, 116, 20, ally.getId(), mc.level.dimension().identifier(), true, false);
+                RespawnSpectatorView.update(new SpectatorTargetPayload(true, name, hud, ControlStatusPayload.empty(), null, null));
+                if (RespawnSpectatorView.combatPanel(() -> hud) != null) throw new AssertionError("Stale camera HUD");
+                mc.level.addEntity(ally);
+                RespawnSpectatorView.enforceFirstPerson();
+                var panel = RespawnSpectatorView.combatPanel(CombatHudState::current);
+                if (mc.getCameraEntity() != ally || !mc.options.getCameraType().isFirstPerson()
+                        || panel == null || panel.activeSlots().getFirst().cooldownTicks() != cooldown
+                        || panel.health() != 842 || panel.mana() != 196 || ClientDataHolder.get() != owner)
+                    throw new AssertionError("Camera, HUD or owner isolation failed for " + name + ": " + panel);
+            }
+            long now = net.minecraft.util.Util.getMillis();
+            if (!RespawnSpectatorView.summaryVisible(now) || RespawnSpectatorView.summaryVisible(now + 5000))
+                throw new AssertionError("Death summary timeout");
+            RespawnSpectatorView.update(new SpectatorTargetPayload(true, ""));
+            if (RespawnSpectatorView.combatPanel(() -> owner) != null || mc.getCameraEntity() != mc.player)
+                throw new AssertionError("Missing target did not release camera");
+            RespawnSpectatorView.update(new SpectatorTargetPayload(false, ""));
+            if (mc.options.getCameraType() != net.minecraft.client.CameraType.THIRD_PERSON_BACK || RespawnSpectatorView.isActive())
+                throw new AssertionError("Respawn did not restore camera");
+            System.out.println("[MYRIAD-DEATH-CAMERA] PASS");
+        } finally {
+            RespawnSpectatorView.reset();
+            mc.options.setCameraType(original);
+            for (var ally : allies) mc.level.removeEntity(ally.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         }
     }
 }
