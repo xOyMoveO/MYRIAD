@@ -38,6 +38,8 @@
 
 ## 界面与联机验证
 
+[战术地图与团队信号验收](verification/tactical-signals.md)记录双入口基线、键位迁移、情境指令、回应与状态分享。
+
 [原生界面需求与验收对照](verification/interface-coverage.md)按画面、服务端能力、自动检查、实机和人工体验分别追踪。
 
 ## 命名自由子目录

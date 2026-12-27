@@ -200,7 +200,7 @@ public final class MapSystem {
                 p3.getX() + 0.5F, p3.getZ() + 0.5F,
                 p4.getX() + 0.5F, p4.getZ() + 0.5F,
                 paths,
-                List.copyOf(markers), crabs, mapVersion);
+                List.copyOf(markers), crabs, mapVersion, mapVersion > 0 && TacticalMap.expanded());
     }
 
     private static final NetworkSetup.MinimapSnapshotPayload EMPTY = new NetworkSetup.MinimapSnapshotPayload(

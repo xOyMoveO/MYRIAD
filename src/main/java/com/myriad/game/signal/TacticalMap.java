@@ -20,6 +20,8 @@ public record TacticalMap(long version, MinimapProjection projection, ServerLeve
     private static TacticalMap current;
     private static long sequence;
 
+    public static boolean expanded() { return !Boolean.getBoolean("myriad.legacyTacticalMap"); }
+
     public static void invalidate() {
         current = null;
     }

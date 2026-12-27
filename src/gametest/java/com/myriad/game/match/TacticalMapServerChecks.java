@@ -7,7 +7,12 @@ import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MatchProgress;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.signal.SignalChoice;
+import com.myriad.game.signal.SignalStatus;
+import com.myriad.network.payload.SignalAckRequest.Reply;
+import com.myriad.network.payload.SignalStatusRequest;
+import com.myriad.network.payload.TeamSignalsPayload.Replies;
 import com.myriad.game.signal.TacticalMap;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.game.training.TrainingMode;
@@ -54,6 +59,12 @@ public final class TacticalMapServerChecks {
         boolean ack(long version, long serial) {
             return TeamSignals.acknowledge(player, new SignalAckRequest(version, serial));
         }
+        boolean reply(long version, long serial, Reply choice) {
+            return TeamSignals.acknowledge(player, new SignalAckRequest(version, serial, choice));
+        }
+        boolean share(long version, SignalStatus status) {
+            return TeamSignals.request(player, new SignalStatusRequest(version, status));
+        }
         boolean wheel() {
             return TeamSignals.request(player, new TeamSignalRequest(0, player.getEyePosition().add(0, 0, 1)));
         }
@@ -92,8 +103,10 @@ public final class TacticalMapServerChecks {
         var respawns = HeroRespawnSystem.snapshot();
         boolean enabled = ModState.isEnabled(), training = TrainingMode.isEnabled();
         String disabled = System.getProperty("myriad.disableTacticalMap");
+        String legacy = System.getProperty("myriad.legacyTacticalMap");
         List<ServerPlayer> players = null;
         try {
+            System.clearProperty("myriad.legacyTacticalMap");
             System.clearProperty("myriad.disableTacticalMap");
             ModState.setEnabled(true);
             TrainingMode.setEnabled(false);
@@ -130,6 +143,7 @@ public final class TacticalMapServerChecks {
             fogAndReplies(blue, ally, red, version);
             limits(blue, ally, version);
             permissions(blue, ally, red, version);
+            expanded(blue, viewers.get(2), viewers.get(3), red);
             MapSystem.tick(level);
             long beforeRestart = blue.version();
             GameManager.restore(match, server);
@@ -142,6 +156,8 @@ public final class TacticalMapServerChecks {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         } finally {
+            if (legacy == null) System.clearProperty("myriad.legacyTacticalMap");
+            else System.setProperty("myriad.legacyTacticalMap", legacy);
             if (disabled == null) System.clearProperty("myriad.disableTacticalMap");
             else System.setProperty("myriad.disableTacticalMap", disabled);
             for (var viewer : viewers) {
@@ -168,7 +184,7 @@ public final class TacticalMapServerChecks {
                 "Unloaded target stays unloaded after marking");
         var point = ally.latest().mapEntries().getLast();
         h.assertTrue(point.x() == calibration.x2() && point.z() == calibration.z2() && point.remaining() == 100
-                && ally.latest().entries().isEmpty() && ally.latest().equals(blue.latest())
+                && ally.latest().entries().isEmpty() && ally.latest().mapEntries().equals(blue.latest().mapEntries())
                 && red.signals.isEmpty() && viewers.get(6).signals.isEmpty(), "Static XZ is sent only to teammates");
         int packet = wire(ally.latest(), TeamSignalsPayload.CODEC);
         int request = wire(new MapSignalRequest(version, 1, 0, 6), MapSignalRequest.CODEC);
@@ -191,7 +207,7 @@ public final class TacticalMapServerChecks {
         h.assertTrue(points.size() == 3 && points.stream().allMatch(p -> p.x() == point.x() && p.z() == point.z()
                 && p.kind() == point.kind()) && red.signals.isEmpty()
                 && TeamSignals.activeSignalsFor(Faction.GUARDIAN, level).isEmpty(), "No world or AI point leaked");
-        h.assertTrue(ally.ack(version, point.serial()) && !ally.ack(version, point.serial())
+        h.assertTrue(ally.ack(version, point.serial()) && ally.ack(version, point.serial())
                 && ally.ack(version, points.get(1).serial()) && !ally.ack(version, points.get(2).serial())
                 && viewers.get(2).ack(version, point.serial()), "One per sender and two accepted per rolling second");
         var updated = blue.latest().mapEntries();
@@ -222,7 +238,7 @@ public final class TacticalMapServerChecks {
         }
         h.assertTrue(!ally.mark(version) && !ally.wheel(), "Both channels share eight attempts");
         at(220);
-        h.assertTrue(!TeamSignals.request(ally.player, new MapSignalRequest(version, 0, 1, 7)) && ally.mark(version),
+        h.assertTrue(!TeamSignals.request(ally.player, new MapSignalRequest(version, 0, 1, 12)) && ally.mark(version),
                 "Attempts replenish after 20 ticks, invalid enum not accepted");
         for (int kind = 7; kind < SignalChoice.COUNT; kind++) {
             at(220 + 20 * (kind - 7));
@@ -252,8 +268,8 @@ public final class TacticalMapServerChecks {
         measureTick(12);
         int bytes = wire(full, TeamSignalsPayload.CODEC);
         System.out.printf("[MYRIAD-MAP-WIRE] full=%d bytes entries=%d%n", bytes, full.mapEntries().size() + full.entries().size());
-        var invalid = new TeamSignalsPayload.MapEntry(1, blue.player.getUUID(), "MapSeat", 1, Double.NaN, 1, 10, 0);
-        var bad = new TeamSignalsPayload(full.dimension(), full.faction(), List.of(), version, List.of(invalid));
+        var invalid = new TeamSignalsPayload.MapEntry(1, blue.player.getUUID(), "MapSeat", 1, Double.NaN, 1, 10, Replies.NONE, false);
+        var bad = new TeamSignalsPayload(full.dimension(), full.faction(), List.of(), version, List.of(invalid), List.of(), 1);
         try {
             wire(bad, TeamSignalsPayload.CODEC);
             h.fail("Accepted non-finite marker coordinate");
@@ -263,7 +279,7 @@ public final class TacticalMapServerChecks {
         var malformed = new ArrayList<>(full.mapEntries());
         malformed.add(full.mapEntries().getFirst());
         try {
-            new TeamSignalsPayload(full.dimension(), full.faction(), full.entries(), version, malformed);
+            new TeamSignalsPayload(full.dimension(), full.faction(), full.entries(), version, malformed, List.of(), 1);
             h.fail("Accepted more than 12 markers across both lists");
         } catch (IllegalArgumentException expected) {
             // Combined list cap also applies to server-created snapshots.
@@ -325,6 +341,74 @@ public final class TacticalMapServerChecks {
         h.assertTrue(blue.version() == 0 && !blue.mark(next) && !ally.ack(next, serial) && blue.wheel(),
                 "Rollback blocks map and replies but keeps original wheel");
         System.clearProperty("myriad.disableTacticalMap");
+    }
+
+    private void expanded(Viewer author, Viewer one, Viewer two, Viewer red) {
+        at(700);
+        MapSystem.tick(level);
+        long version = author.version();
+        h.assertTrue(version > 0 && author.maps.getLast().expanded(), "E3 map advertises extended input");
+        var order = new MapSignalRequest(version, .25, .75, SignalChoice.SUSPECTED_WARD);
+        wire(order, MapSignalRequest.CODEC);
+        h.assertTrue(TeamSignals.request(author.player, order), "E5 extended map command");
+        long serial = author.latest().mapEntries().getFirst().serial();
+        wire(new SignalAckRequest(version, serial, Reply.UNAVAILABLE), SignalAckRequest.CODEC);
+        h.assertTrue(one.reply(version, serial, Reply.COMING) && two.reply(version, serial, Reply.COMING)
+                && !author.reply(version, serial, Reply.COMING) && !red.reply(version, serial, Reply.COMING),
+                "E4 same tick, same team only");
+        var before = author.latest();
+        h.assertTrue(one.reply(version, serial, Reply.COMING) && before == author.latest(),
+                "E4 identical retry has no effect");
+        h.assertTrue(one.reply(version, serial, Reply.UNAVAILABLE) && !one.ack(version, serial)
+                && one.latest().mapEntries().getFirst().replies().equals(new Replies(0, 1, 1, Reply.UNAVAILABLE))
+                && two.latest().mapEntries().getFirst().replies().mine() == Reply.COMING
+                && author.latest().mapEntries().getFirst().replies().equals(new Replies(0, 1, 1, null)),
+                "E4 only the recipient knows their own choice, two accepted changes per second");
+        wire(one.latest(), TeamSignalsPayload.CODEC);
+        at(720);
+        h.assertTrue(one.ack(version, serial) && author.latest().mapEntries().getFirst().remaining() == 80
+                && author.latest().mapEntries().getFirst().replies().equals(new Replies(1, 1, 0, null)),
+                "E4 changing a plan does not extend the ping");
+        var data = PlayerDataProvider.get(author.player);
+        h.assertTrue(!author.share(version, SignalStatus.READY) && !author.share(version, SignalStatus.COOLDOWN)
+                && !author.share(version - 1, SignalStatus.RECALL) && !author.share(version, SignalStatus.LOW_MANA),
+                "E5 unlearned ultimate, sufficient mana and stale versions rejected");
+        String ult = FirstGroupSkills.node("shuo", 6).getId();
+        data.setSkillLevel(ult, 1);
+        data.setMana(1000);
+        data.setCooldown(ult, 37);
+        wire(new SignalStatusRequest(version, SignalStatus.COOLDOWN), SignalStatusRequest.CODEC);
+        int enemies = red.signals.size();
+        h.assertTrue(!author.share(version, SignalStatus.READY) && author.share(version, SignalStatus.COOLDOWN)
+                && !author.wheel() && one.latest().statuses().getFirst().ticks() == 37
+                && !one.ack(version, one.latest().statuses().getFirst().serial()) && red.signals.size() == enemies,
+                "E5 actual ticks, shared budget, no status replies or cross-team delivery");
+        wire(one.latest(), TeamSignalsPayload.CODEC);
+        at(757);
+        h.assertTrue(one.latest().statuses().isEmpty(), "E5 zero expires without announcing readiness");
+        data.setCooldown(ult, 0);
+        h.assertTrue(author.share(version, SignalStatus.READY) && !author.mark(version), "E5 server-ready ultimate");
+        at(800);
+        h.assertTrue(!one.reply(version, serial, Reply.COMING) && author.share(version, SignalStatus.AVAILABLE)
+                && TeamSignals.activeSignalsFor(Faction.GUARDIAN, level).isEmpty(), "E4 expired, no AI follow-up");
+        var other = PlayerDataProvider.get(two.player);
+        other.setSkillLevel(ult, 1);
+        other.setMana(0);
+        h.assertTrue(!two.share(version, SignalStatus.READY) && two.share(version, SignalStatus.LOW_MANA)
+                && one.latest().statuses().getLast().status() == SignalStatus.LOW_MANA, "E5 actual resource shortage");
+        other.setMana(1000);
+        at(801);
+        h.assertTrue(one.latest().statuses().stream().noneMatch(s -> s.status() == SignalStatus.LOW_MANA),
+                "E5 mana replenishment retires obsolete status");
+        at(820);
+        System.setProperty("myriad.legacyTacticalMap", "true");
+        MapSystem.tick(level);
+        h.assertTrue(!author.maps.getLast().expanded() && !TeamSignals.request(author.player, order)
+                && !author.share(version, SignalStatus.RECALL) && author.mark(version), "E3 rollback keeps seven orders");
+        long next = author.latest().mapEntries().getLast().serial();
+        h.assertTrue(!one.reply(version, next, Reply.COMING) && one.ack(version, next), "E4 rollback keeps Seen");
+        System.clearProperty("myriad.legacyTacticalMap");
+        at(930);
     }
 
     private void at(int offset) {

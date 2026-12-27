@@ -5,6 +5,13 @@ import com.myriad.MyriadClient;
 import com.myriad.client.TeamSignalClient.MapSignal;
 import com.myriad.client.input.TacticalMapGesture;
 import com.myriad.client.input.TacticalMapInput;
+import com.myriad.client.input.TacticalMapKeys;
+import com.myriad.client.overlay.SignalGuidance;
+import com.myriad.game.signal.SignalChoice;
+import com.myriad.game.signal.SignalStatus;
+import com.myriad.network.payload.SignalAckRequest.Reply;
+import com.myriad.network.payload.TeamSignalsPayload.Replies;
+import java.util.Set;
 import com.myriad.client.overlay.TacticalMapOverlay;
 import com.myriad.client.render.MinimapViewport;
 import com.myriad.game.signal.TeamSignalKind;
@@ -64,6 +71,7 @@ final class TacticalMapChecks {
                         && five.unproject(.5, Double.NaN) == null && five.unproject(Double.POSITIVE_INFINITY, .5) == null,
                 "E1 invalid calibration, coordinates and subpixel map fail closed");
         gestures(a);
+        expanded(a);
         bindings(a);
     }
 
@@ -96,14 +104,14 @@ final class TacticalMapChecks {
         }
         var markers = List.of(new MinimapMarker(1, 1, 50, 50, SELF),
                 new MinimapMarker(MinimapMarker.BOSS, 0, 50, 50, MinimapMarker.NO_PLAYER));
-        var teammate = new MapSignal(7, ALLY, "Ally", 6, 51, 51, 100, 1);
+        var teammate = new MapSignal(7, ALLY, "Ally", 6, 51, 51, 100, new Replies(1, 0, 0, null));
         var ack = new TacticalMapGesture(view, SELF);
         ack.targets(map, markers, List.of(teammate));
         ack.press();
         a.assertTrue(ack.confirm(true).acknowledge() == 7 && ack.confirm(false) == null, "E2 teammate before facility");
         for (int kind = 7; kind < com.myriad.game.signal.SignalChoice.COUNT; kind++) {
             var humanOnly = new TacticalMapGesture(view, SELF);
-            humanOnly.targets(map, markers, List.of(new MapSignal(42, ALLY, "Ally", kind, 50, 50, 100, 0)));
+            humanOnly.targets(map, markers, List.of(new MapSignal(42, ALLY, "Ally", kind, 50, 50, 100, Replies.NONE)));
             humanOnly.choose(kind);
             var reply = humanOnly.confirm(false);
             a.assertTrue(reply.acknowledge() == 42 && reply.kind() == kind,
@@ -112,8 +120,8 @@ final class TacticalMapChecks {
         var concurrent = new TacticalMapGesture(view, SELF);
         concurrent.targets(map, markers, List.of(teammate));
         concurrent.cycle();
-        var ai = new MapSignal(8, new UUID(3, 3), "AI", 0, 51, 51, 100, 0);
-        concurrent.targets(map, markers, List.of(new MapSignal(7, ALLY, "Ally", 6, 51, 51, 95, 2), ai));
+        var ai = new MapSignal(8, new UUID(3, 3), "AI", 0, 51, 51, 100, Replies.NONE);
+        concurrent.targets(map, markers, List.of(new MapSignal(7, ALLY, "Ally", 6, 51, 51, 95, new Replies(2, 0, 0, null)), ai));
         a.assertTrue(concurrent.confirm(false).acknowledge() == 7, "E2 later AI wheel ping cannot steal a Tab selection");
         var expired = new TacticalMapGesture(view, SELF);
         expired.targets(map, markers, List.of(teammate));
@@ -129,8 +137,71 @@ final class TacticalMapChecks {
         var order = keyboard.confirm(false);
         a.assertTrue(order.acknowledge() == 0 && order.kind() == 6 && order.point().u() == .5, "E3 Tab, 7, Enter on boss");
         var mine = new TacticalMapGesture(view, SELF);
-        mine.targets(map, markers, List.of(new MapSignal(8, SELF, "Me", 6, 50, 50, 100, 1)));
+        mine.targets(map, markers, List.of(new MapSignal(8, SELF, "Me", 6, 50, 50, 100, new Replies(1, 0, 0, null))));
         a.assertTrue(mine.confirm(false) == null, "E2 own signal is not a reply target");
+    }
+
+    private static void expanded(ClientAssertions a) {
+        var map = MinimapProjection.of(0, 0, 100, 0, 100, 100, 0, 100);
+        var view = MinimapViewport.fit(10, 20, 201, 201, map, true);
+        long[] now = {0};
+        var g = new TacticalMapGesture(view, SELF, true, () -> now[0]);
+        for (int faction : new int[]{1, 2}) {
+            g.targets(map, List.of(new MinimapMarker(4, faction, 50, 50, MinimapMarker.NO_PLAYER)),
+                    List.of(), 1, Set.of());
+            a.assertTrue(g.preview().kind() == (faction == 1 ? SignalChoice.DEFEND : 0), "E5 public towers");
+        }
+        var boss = List.of(new MinimapMarker(MinimapMarker.BOSS, 0, 50, 50, MinimapMarker.NO_PLAYER));
+        g.targets(map, boss, List.of());
+        a.assertTrue(g.preview().kind() == 6, "E5 boss default");
+        g.press();
+        g.move(0, -8, 320, 240);
+        now[0] += 301;
+        a.assertTrue(!g.menu() && g.confirm(true).kind() == 0, "E5 drag wins before timeout");
+        g.rearm();
+        g.move(0, 8, 320, 240);
+        g.targets(map, List.of(new MinimapMarker(0, 2, 50, 50, ALLY)), List.of(), 1, Set.of(ALLY));
+        a.assertTrue(g.preview().kind() == 2, "E2 no enemy hero targeting");
+        var low = List.of(new MinimapMarker(0, 1, 50, 50, ALLY));
+        g.targets(map, low, List.of(), 1, Set.of(ALLY));
+        g.press();
+        g.targets(map, List.of(new MinimapMarker(0, 1, 80, 80, ALLY)), List.of(), 1, Set.of(ALLY));
+        a.assertTrue(g.preview().point().u() == .5 && g.preview().kind() == 3, "E5 low ally, frozen point");
+        g.targets(map, low, List.of(), 1, Set.of());
+        a.assertTrue(g.confirm(true) == null && g.expired(), "E5 recovery cancels instead of gathering");
+        g.cancelDraft();
+        for (int action : new int[]{9, 10, 8, 7, 11}) {
+            g.openMenu();
+            g.choose(List.of(9, 10, 8, 7, 11).indexOf(action));
+            a.assertTrue(g.confirm(false).kind() == action, "E5 context " + action);
+            g.rearm();
+        }
+        var ally = new MapSignal(12, ALLY, "Ally", 6, 50, 50, 90, Replies.NONE);
+        g.targets(map, boss, List.of(ally));
+        g.press();
+        now[0] += 300;
+        g.move(12, 8, 320, 240);
+        a.assertTrue(g.menu() && g.confirm(true).reply() == Reply.COMING, "E5 long hold reply");
+        g.rearm();
+        for (var reply : Reply.values()) {
+            g.cycle();
+            g.openMenu();
+            g.choose(reply.ordinal());
+            a.assertTrue(g.confirm(false).reply() == reply, "E5 keyboard reply " + reply);
+            g.rearm();
+        }
+        var first = new TacticalMapGesture.Share(SignalStatus.COOLDOWN, 2);
+        var changed = new TacticalMapGesture.Share(SignalStatus.COOLDOWN, 1);
+        a.assertTrue(g.status(first, true) == null && g.status(changed, true) == null && changed.equals(g.share())
+                && g.status(changed, true).status() == SignalStatus.COOLDOWN && g.status(changed, true) == null,
+                "E5 changed preview requires another confirmation");
+        var legacy = new TacticalMapGesture(view, SELF, false, () -> now[0]);
+        legacy.targets(map, boss, List.of());
+        legacy.openMenu();
+        a.assertTrue(!legacy.menu() && legacy.preview().kind() == 2, "E3 fallback");
+        a.assertTrue(SignalGuidance.direction(0, 10, 0) == 0 && SignalGuidance.direction(-10, 0, 0) == 2
+                && SignalGuidance.direction(10, 0, 0) == 6 && SignalGuidance.direction(0, 10, 180) == 4,
+                "E5 camera-relative horizontal bearings");
     }
 
     private static void bindings(ClientAssertions a) {
@@ -148,6 +219,23 @@ final class TacticalMapChecks {
         }
         a.assertTrue(before.equals(KeyMappingHelper.getBoundKeyOf(map)), "E3 recommendation does not modify a binding");
         try {
+            var zoom = java.util.Arrays.stream(options.keyMappings).filter(k -> k.getName().equals("key.myriad.map_zoom"))
+                    .findFirst().orElseThrow();
+            var savedZoom = KeyMappingHelper.getBoundKeyOf(zoom);
+            var m = InputConstants.getKey("key.keyboard.m");
+            try {
+                a.assertTrue(map.getDefaultKey().equals(m) && zoom.getDefaultKey().equals(InputConstants.UNKNOWN),
+                        "E3 fresh default M only");
+                map.setKey(InputConstants.UNKNOWN);
+                zoom.setKey(m);
+                a.assertTrue(TacticalMapKeys.legacy() && TacticalMapKeys.conflict(options, m, false) != null,
+                        "E3 retain legacy zoom until confirmed");
+                zoom.setKey(InputConstants.UNKNOWN);
+                a.assertTrue(!TacticalMapKeys.legacy() && map.isUnbound(), "E3 respect explicit clear");
+                map.setKey(KeyMappingHelper.getBoundKeyOf(options.keyUp));
+                a.assertTrue(TacticalMapKeys.warning(options) != null && map.same(options.keyUp),
+                        "E3 conflicting key remains assigned");
+            } finally { zoom.setKey(savedZoom); }
             var mouse = InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_5);
             map.setKey(mouse);
             KeyMapping.resetMapping();

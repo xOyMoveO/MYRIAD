@@ -86,7 +86,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             .register(Identifier.fromNamespaceAndPath(Myriad.MODID, "keys"));
 
     public static final KeyMapping KEY_TACTICAL_MAP =
-            new KeyMapping("key.myriad.tactical_map", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
+            new KeyMapping("key.myriad.tactical_map", InputConstants.KEY_M, KEY_CATEGORY);
     public static final KeyMapping KEY_SIGNAL = new KeyMapping("key.myriad.team_signal",
             InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, KEY_CATEGORY);
     public static final KeyMapping KEY_DEATH_RECAP =
@@ -126,6 +126,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         NetworkSetup.registerClient();
         com.myriad.client.LobbyClient.register();
         onRegisterGuiLayers();
+        com.myriad.client.input.TacticalMapKeys.registerDefaults();
         onRegisterKeyMappings();
         com.myriad.client.input.BattleControls.register();
         com.myriad.client.audio.InterfaceAudio.register();

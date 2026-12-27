@@ -6,6 +6,7 @@ import com.myriad.client.gui.lobby.QueueStrip;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.MyriadClient;
 import com.myriad.client.input.TacticalMapInput;
+import com.myriad.client.input.TacticalMapKeys;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.state.ClientPreferences;
@@ -110,6 +111,12 @@ public final class ClientOptionsScreen extends Screen {
             var hint = Tooltip.create(text(key + ".hint"));
             if (key.equals("tactical_map")) {
                 var map = MyriadClient.KEY_TACTICAL_MAP;
+                var conflict = TacticalMapKeys.warning(minecraft.options);
+                if (conflict != null || TacticalMapKeys.legacy()) {
+                    button(text(conflict != null ? "map_title" : "map_upgrade"), left, y, half, false,
+                            () -> TacticalMapKeys.prompt(this)).setTooltip(conflict != null ? Tooltip.create(conflict) : hint);
+                    continue;
+                }
                 var suggestion = map.isUnbound() ? TacticalMapInput.recommend(minecraft.options) : null;
                 var label = suggestion == null ? text(key, map.isUnbound() ? text("manual") : map.getTranslatedKeyMessage())
                         : text("recommend_map", suggestion.getDisplayName());

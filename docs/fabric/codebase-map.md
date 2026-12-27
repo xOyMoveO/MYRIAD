@@ -23,7 +23,7 @@
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流。个人与队友共享视野、草丛边界及侦灵图腾判定见 `VisionSystem` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
-| `game/signal/` | 团队信号规则、目标、轮盘几何与回城。`SignalChoice` 包括九项近距轮盘指令，`SignalWheelGeometry.mapSector` 仅解析远程的七种指令。`TacticalMap` 绑定本局标定和指挥权限，`TeamSignals` 处理近距与远程信号、共享限频及队内回应。专项测试见 `game/match/TacticalMapServerChecks` 和 `client/TacticalMapChecks` |
+| `game/signal/` | 团队信号规则、目标、轮盘几何与回城。`SignalChoice` 维护九项近距轮盘与扩展地图意图，`SignalWheelGeometry` 解析扇区，`SignalStatus` 核对本人状态。`TacticalMap` 绑定本局标定和指挥权限，`TeamSignals` 处理近距与远程信号、共享限频及队内回应。专项测试见 `game/match/TacticalMapServerChecks` 和 `client/TacticalMapChecks` |
 | `integration/` | 次元之界（Zero Realm）的 Java 核心接口（`RealmGameCore`）、逐人接入、会话归属、重连与退出恢复（`RealmSession`） |
 | `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
 | `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
@@ -36,12 +36,12 @@
 | `client/audio/` | 按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
 | `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、角色纹章与技能槽修饰（`CombatHudTrim`）、受击八向短弧与布局避让（`HudOverlay`、`HurtArcs`）、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
-| `client/overlay/` | 战术地图（`TacticalMapOverlay`）、战斗聊天、飘字、击杀记录与音效播放（`KillAnnouncementOverlay`，声音抢占和小屏避让测试见 `client/KillFeedClientChecks`）、防御塔警戒、Tab 计分板与残血提示 |
+| `client/overlay/` | 战术地图（`TacticalMapOverlay`）、信号方向与状态展示（`SignalGuidance`）、战斗聊天、飘字、击杀记录与音效播放（`KillAnnouncementOverlay`，声音抢占和小屏避让测试见 `client/KillFeedClientChecks`）、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、服务器管理、HUD 编辑器、结算事件详情（`MatchResultsScreen`）、伤害来源和队内贡献展示（`ResultMetrics`）、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动与重载时间轴（Opening）、主题设置和 HUD 缩略预览（ThemeScreen，复用 HudEditorScreen 的布局）、原版连接与死亡页装饰（ScreenDecorations）、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、阵容提示（DraftComposition）、队伍管理、图鉴与设置共用的排队条（QueueStrip）、技能静态图解（SkillDiagram）与三维展示（HeroStage） |
 | `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
-| `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器。`TacticalMapInput` 处理地图输入，`TacticalMapGesture` 解析点选、拖动与回应。技能按键草稿与冲突检查见 `SkillKeyDraft`，首次提示与施法确认见 `SkillKeyGuide`，对应界面与客户端测试为 `client/gui/SkillKeyScreen`、`client/SkillKeyGuideChecks` |
+| `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器。`TacticalMapKeys` 负责地图键位迁移和冲突提示，`TacticalMapInput` 处理输入归属，`TacticalMapGesture` 解析点选、长按、拖动与回应，`TacticalStatus` 预览本人状态。技能按键草稿与冲突检查见 `SkillKeyDraft`，首次提示与施法确认见 `SkillKeyGuide`，对应界面与客户端测试为 `client/gui/SkillKeyScreen`、`client/SkillKeyGuideChecks` |
 | `client/render/` | 阵营小地图与战术地图共用 `MinimapOverlay`、`MinimapViewport` 的底图、裁切和点击范围。[头顶血条](../design/overhead-health-bars.md)与动态预览（EnemyHealthBars、HealthPlate、HealthBarViewport，首领准星预览和建筑徽记校验见 client/ObjectivePlateChecks）、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |
 | `client/state/` | 本机偏好与迁移（`ClientPreferences`）、击杀去重、记录与播报优先级（`KillFeed`）、战术腰带与 `E` 键界枢接管策略（`TacticalBeltPolicy`、`TacticalBeltClient`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
 | `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。赤霄的刃弧、扇区和中轴见 `character/skills/chixiao/WarLayers`，冲撞、盾甲、刀罡和落区见同目录的 `WarVfxGeometry`。凌渊流光/碎光与寒泽极光/冰晶碎光的加色绘制见 `AbilityMeshState`，凌渊菱纹、光带与序列帧混合见 `character/skills/lingyuan/JadeInlay`、`SwordFlipbook`，寒泽序列帧混合、叠层与冰晶嵌边见 `character/skills/hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |

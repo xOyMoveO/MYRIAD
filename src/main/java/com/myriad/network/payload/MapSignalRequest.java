@@ -1,6 +1,6 @@
 package com.myriad.network.payload;
 
-import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.game.signal.SignalChoice;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -19,7 +19,7 @@ public record MapSignalRequest(long mapVersion, double u, double v, int kind) im
             b -> new MapSignalRequest(b.readVarLong(), b.readDouble(), b.readDouble(), b.readVarInt()));
 
     public boolean valid() {
-        return mapVersion > 0 && u >= 0 && u <= 1 && v >= 0 && v <= 1 && TeamSignalKind.valid(kind);
+        return mapVersion > 0 && u >= 0 && u <= 1 && v >= 0 && v <= 1 && SignalChoice.validMap(kind);
     }
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

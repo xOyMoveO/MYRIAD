@@ -5,6 +5,10 @@ import com.mojang.blaze3d.platform.InputConstants.Key;
 import com.myriad.MyriadClient;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
+import com.myriad.client.hud.TeamHudOverlay;
+import com.myriad.client.input.TacticalMapGesture.Share;
+import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.network.payload.SignalStatusRequest;
 import com.myriad.client.TeamSignalClient;
 import com.myriad.client.gui.lobby.TacticalSupplyWheel;
 import com.myriad.client.gui.lobby.TeamSignalWheel;
@@ -32,7 +36,12 @@ public final class TacticalMapInput {
     private static TacticalMapInput active;
 
     private final Key key;
+    private final Set<Key> held = new HashSet<>();
+    private final boolean toggle;
     private final Entity camera;
+    private Share pressedShare;
+    private Set<java.util.UUID> lowAllies = Set.of();
+    private int refreshedTick = -1;
     private final long version;
     private final TacticalMapOverlay.Layout layout;
     private final TacticalMapGesture gesture;
@@ -42,9 +51,10 @@ public final class TacticalMapInput {
     private TacticalMapInput(Key key, Minecraft mc, MinimapSnapshotPayload data, TacticalMapOverlay.Layout layout) {
         this.key = key;
         this.camera = mc.getCameraEntity();
+        this.toggle = data.expanded() && Option.MAP_TOGGLE.on();
         this.version = data.mapVersion();
         this.layout = layout;
-        this.gesture = new TacticalMapGesture(layout.area().view(), mc.player.getUUID());
+        this.gesture = new TacticalMapGesture(layout.area().view(), mc.player.getUUID(), data.expanded(), net.minecraft.util.Util::getMillis);
         refresh(data);
     }
 
@@ -63,15 +73,14 @@ public final class TacticalMapInput {
         for (int code : new int[]{InputConstants.KEY_M, InputConstants.KEY_N, InputConstants.KEY_Y,
                 InputConstants.KEY_U, InputConstants.KEY_I, InputConstants.KEY_O, InputConstants.KEY_K}) {
             Key candidate = InputConstants.Type.KEYBOARD.getOrCreate(code);
-            if (free(options, candidate)) return candidate;
+            if (free(options, candidate) && java.util.Arrays.stream(options.debugKeys).noneMatch(k -> k.matches(candidate)))
+                return candidate;
         }
         return null;
     }
 
     private static boolean free(Options options, Key candidate) {
-        for (var mapping : options.keyMappings)
-            if (mapping != MyriadClient.KEY_TACTICAL_MAP && mapping.matches(candidate)) return false;
-        return true;
+        return TacticalMapKeys.conflict(options, candidate, false) == null;
     }
 
     private static boolean allowed(Minecraft mc, MinimapSnapshotPayload data) {
@@ -80,10 +89,12 @@ public final class TacticalMapInput {
                 || !mc.isWindowActive() || mc.options.keyPlayerList.isDown()
                 || MatchScene.cinematic() || MatchScene.preparing() || BattleControls.mapHeld()
                 || ClientDataHolder.isTraining() || ClientDataHolder.pickActive() || LobbyClient.drafting()
+                || ClientDataHolder.isChanneling() || LuoxiaInput.drawing() || mc.player == null || mc.player.isUsingItem()
                 || ClientDataHolder.placementType() != 0 || TacticalBeltInput.isPreviewActive()
                 || TacticalSupplyWheel.isOpen() || TeamSignalWheel.isOpen()
                 || !ClientDataHolder.canFight() || !TeamSignalClient.available()
                 || !ClientPlayNetworking.canSend(MapSignalRequest.TYPE)
+                || data.expanded() && !ClientPlayNetworking.canSend(SignalStatusRequest.TYPE)
                 || !ClientPlayNetworking.canSend(SignalAckRequest.TYPE)) return false;
         var eye = mc.getCameraEntity();
         return eye != null && eye.isAlive() && !eye.isSpectator()
@@ -108,10 +119,18 @@ public final class TacticalMapInput {
 
     private void refresh(MinimapSnapshotPayload data) {
         var next = TeamSignalClient.mapSignals(version);
-        if (snapshot != data || signals != next) {
+        int tick = Minecraft.getInstance().player.tickCount;
+        if (snapshot == data && signals == next && refreshedTick == tick) return;
+        refreshedTick = tick;
+        var low = new HashSet<java.util.UUID>();
+        for (var ally : TeamHudOverlay.members()) {
+            if (ally.online() && ally.health() > 0 && ally.health() < ally.maxHealth() * .25f) low.add(ally.id());
+        }
+        if (snapshot != data || signals != next || !lowAllies.equals(low)) {
             snapshot = data;
             signals = next;
-            gesture.targets(layout.area().projection(), data.markers(), next);
+            lowAllies = low;
+            gesture.targets(layout.area().projection(), data.markers(), next, ClientDataHolder.get().factionId(), low);
         }
     }
 
@@ -119,7 +138,7 @@ public final class TacticalMapInput {
         if (active == null) return;
         var data = MinimapClientState.snapshot();
         if (!allowed(mc, data) || data.mapVersion() != active.version || mc.getCameraEntity() != active.camera
-                || !active.layout.matches(mc, data)) {
+                || data.expanded() != active.gesture.expanded() || !active.layout.matches(mc, data)) {
             cancel();
             return;
         }
@@ -130,18 +149,22 @@ public final class TacticalMapInput {
     public static boolean handle(Key key, int action) {
         if (action == InputConstants.RELEASE) {
             if (!captured.remove(key)) return false;
-            if (active != null) {
-                if (active.key.equals(key)) cancel();
-                else if (key.getType() == InputConstants.Type.MOUSE && key.getValue() == InputConstants.MOUSE_BUTTON_LEFT) {
-                    tick(Minecraft.getInstance());
-                    if (active != null) active.confirm(true);
+            if (active != null && active.held.remove(key)) {
+                tick(Minecraft.getInstance());
+                if (active == null) return true;
+                if (active.key.equals(key)) {
+                    if (!active.toggle) cancel();
+                } else if (key.getType() == InputConstants.Type.MOUSE && key.getValue() == InputConstants.MOUSE_BUTTON_LEFT) {
+                    active.confirm(true);
                 }
+                if (active != null && active.toggle && active.held.isEmpty()) active.gesture.rearm();
             }
             return true;
         }
         if (action == InputConstants.REPEAT) {
             if (!captured.contains(key)) return false;
-            if (active != null && !active.key.equals(key) && key.getType() == InputConstants.Type.KEYBOARD)
+            if (active != null && active.held.contains(key) && !active.key.equals(key)
+                    && key.getType() == InputConstants.Type.KEYBOARD)
                 active.arrow(key.getValue());
             return true;
         }
@@ -155,19 +178,53 @@ public final class TacticalMapInput {
             tick(mc);
             if (mc.gui.screen() != null) return false;
             // A press arriving as the visible map becomes invalid must not become an attack.
-            if (active != null && !active.key.equals(key)) active.press(key);
+            if (active != null) {
+                if (active.key.equals(key)) {
+                    if (active.toggle) cancel();
+                } else if (movement(mc.options, key)) {
+                    return false; // Vanilla owns both edges, even when the player releases after closing.
+                } else active.press(key);
+            }
         }
+        if (active != null) active.held.add(key);
         captured.add(key);
         return true;
+    }
+
+    private static boolean movement(Options o, Key key) {
+        if (!(o.keyUp.matches(key) || o.keyDown.matches(key) || o.keyLeft.matches(key) || o.keyRight.matches(key)))
+            return false;
+        for (var mapping : o.keyMappings) {
+            if (mapping != o.keyUp && mapping != o.keyDown && mapping != o.keyLeft && mapping != o.keyRight
+                    && mapping.matches(key) && !java.util.Arrays.asList(o.debugKeys).contains(mapping)) return false;
+        }
+        return true;
+    }
+
+    private Share hover() {
+        if (!gesture.expanded()) return null;
+        var choices = TacticalStatus.choices();
+        int row = layout.statusRow(gesture.x(), gesture.y());
+        return row >= 0 && row < choices.size() ? choices.get(row) : null;
     }
 
     private void press(Key input) {
         int code = input.getValue();
         if (input.getType() == InputConstants.Type.MOUSE) {
             if (code == InputConstants.MOUSE_BUTTON_RIGHT) cancel();
-            else if (code == InputConstants.MOUSE_BUTTON_LEFT) gesture.press();
-        } else if (code == InputConstants.KEY_ESCAPE) cancel();
-        else if (code == InputConstants.KEY_TAB) gesture.cycle();
+            else if (code == InputConstants.MOUSE_BUTTON_LEFT) {
+                pressedShare = hover();
+                if (pressedShare == null) gesture.press();
+            }
+        } else if (code == InputConstants.KEY_ESCAPE) {
+            if (gesture.submitted() || !gesture.cancelDraft()) cancel();
+            pressedShare = null;
+        } else if (code == InputConstants.KEY_8) gesture.openMenu();
+        else if (code == InputConstants.KEY_9 && gesture.expanded()) {
+            var choices = TacticalStatus.choices();
+            int index = choices.indexOf(gesture.share());
+            gesture.status(choices.get((index + 1) % choices.size()), false);
+        } else if (code == InputConstants.KEY_TAB) gesture.cycle();
         else if (code == InputConstants.KEY_RETURN || code == InputConstants.KEY_NUMPADENTER) confirm(false);
         else if (code >= InputConstants.KEY_1 && code <= InputConstants.KEY_7) gesture.choose(code - InputConstants.KEY_1);
         else if (code >= InputConstants.KEY_NUMPAD1 && code <= InputConstants.KEY_NUMPAD7) gesture.choose(code - InputConstants.KEY_NUMPAD1);
@@ -181,10 +238,23 @@ public final class TacticalMapInput {
     }
 
     private void confirm(boolean mouseRelease) {
-        var command = gesture.confirm(mouseRelease);
+        TacticalMapGesture.Command command;
+        if (mouseRelease && pressedShare != null) {
+            var current = hover();
+            var previous = pressedShare;
+            pressedShare = null;
+            if (current == null || current.status() != previous.status()) return;
+            command = gesture.status(current, true);
+        } else if (!mouseRelease && gesture.share() != null) {
+            var current = TacticalStatus.choices().stream()
+                    .filter(choice -> choice.status() == gesture.share().status()).findFirst().orElse(null);
+            command = gesture.status(current, true);
+        } else command = gesture.confirm(mouseRelease);
         if (command == null) return;
-        if (command.acknowledge() > 0) {
-            Packets.sendToServer(new SignalAckRequest(version, command.acknowledge()));
+        if (command.status() != null) {
+            Packets.sendToServer(new SignalStatusRequest(version, command.status()));
+        } else if (command.acknowledge() > 0) {
+            Packets.sendToServer(new SignalAckRequest(version, command.acknowledge(), command.reply()));
         } else {
             Packets.sendToServer(new MapSignalRequest(version, command.point().u(), command.point().v(), command.kind()));
         }
