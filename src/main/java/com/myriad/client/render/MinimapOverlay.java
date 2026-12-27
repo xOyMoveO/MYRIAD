@@ -26,7 +26,6 @@ public final class MinimapOverlay {
     public static final int SIZE = 154;
     private static final int BORDER = 0xFFE4C56A;
     private static final int BACKGROUND = 0xC9131B22;
-    private static final int GRID = 0x3F8EA5AD;
     private static final int GUARDIAN = com.myriad.game.Faction.GUARDIAN.argb();
     private static final int DESTRUCTION = com.myriad.game.Faction.DESTRUCTION.argb();
     private static final Identifier MELEE_ICON = icon("melee_minion");
@@ -76,22 +75,27 @@ public final class MinimapOverlay {
         Component title = Component.translatable("hud.myriad.minimap");
         gui.text(font, title, x + (SIZE - font.width(title)) / 2, y + 4, 0xFFFFE6A0);
 
-        int left = x + 5;
-        int top = y + 15;
-        int width = SIZE - 10;
-        int height = SIZE - 31;
-        MinimapProjection projection = MinimapProjection.of(data);
-        if (projection == null) return;
-        Identifier texture = availableTexture(backdrop);
-        if (texture != null) {
-            double aspect = projection.aspect();
-            int fittedWidth = Math.clamp((int) Math.round(height * aspect), 2, width);
-            int fittedHeight = Math.clamp((int) Math.round(width / aspect), 2, height);
-            left += (width - fittedWidth) / 2;
-            top += (height - fittedHeight) / 2;
-            width = fittedWidth;
-            height = fittedHeight;
-        }
+        var area = area(data, backdrop, x + 5, y + 15, SIZE - 10, SIZE - 31);
+        if (area == null) return;
+        renderMap(gui, font, data, area);
+        renderLegend(gui, font, x + 5, y + SIZE - 12);
+    }
+
+    public record Area(MinimapProjection projection, MinimapViewport view, Identifier texture) {}
+
+    public static Area area(NetworkSetup.MinimapSnapshotPayload data, Identifier backdrop,
+            int x, int y, int width, int height) {
+        var projection = MinimapProjection.of(data);
+        var texture = availableTexture(backdrop);
+        var view = MinimapViewport.fit(x, y, width, height, projection, texture != null);
+        return view == null ? null : new Area(projection, view, texture);
+    }
+
+    public static void renderMap(GuiGraphicsExtractor gui, Font font, NetworkSetup.MinimapSnapshotPayload data, Area area) {
+        var projection = area.projection();
+        var texture = area.texture();
+        var view = area.view();
+        int left = view.left(), top = view.top(), width = view.width(), height = view.height();
         gui.enableScissor(left, top, left + width, top + height);
         if (texture != null) {
             gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, width, height, width, height);
@@ -108,18 +112,36 @@ public final class MinimapOverlay {
             if (marker.kind() > 1) continue;
             renderMarker(gui, marker, projection, left, top, width, height);
         }
-        for (var signal : TeamSignalClient.entries()) {
-            var uv = projection.project(signal.position().x, signal.position().z);
-            if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) continue;
-            int px = left + (int)Math.round(uv[0] * (width - 1));
-            int py = top + (int)Math.round(uv[1] * (height - 1));
-            TeamSignalClient.glyph(gui, px, py, com.myriad.game.signal.TeamSignalKind.values()[signal.kind()].color, 4, signal.kind());
-        }
         for (RiftCrabMarker crab : data.crabs()) {
             renderCrabStatus(gui, font, crab, projection, left, top, width, height);
         }
+        for (var signal : TeamSignalClient.mapSignals(data.mapVersion())) {
+            var point = view.project(projection, signal.x(), signal.z());
+            if (point == null) continue;
+            int px = point.x(view), py = point.y(view);
+            TeamSignalClient.glyph(gui, px, py, com.myriad.game.signal.TeamSignalKind.values()[signal.kind()].color, 4, signal.kind());
+            if (signal.acknowledgements() > 0) {
+                String label = "✓ " + signal.acknowledgements();
+                int span = font.width(label);
+                int tx = px + 8 + span <= view.right() ? px + 7 : px - span - 7;
+                int ty = Math.clamp(py - 4, top, Math.max(top, view.bottom() - font.lineHeight));
+                gui.fill(tx - 1, ty - 1, tx + span + 1, ty + font.lineHeight, 0xEC071B26);
+                gui.text(font, label, tx, ty, 0xFF95F9DF);
+            }
+        }
+        for (int i = 0; i < view.cut(); i++) {
+            int inset = view.cut() - i;
+            mask(gui, view, top + i, inset);
+            mask(gui, view, view.bottom() - i, inset);
+        }
         gui.disableScissor();
-        renderLegend(gui, font, x + 5, y + SIZE - 12);
+    }
+
+    private static void mask(GuiGraphicsExtractor gui, MinimapViewport view, int y, int inset) {
+        gui.fill(view.left(), y, view.left() + inset, y + 1, 0xFF101B24);
+        gui.fill(view.right() + 1 - inset, y, view.right() + 1, y + 1, 0xFF101B24);
+        gui.fill(view.left() + inset - 1, y, view.left() + inset, y + 1, BORDER);
+        gui.fill(view.right() + 1 - inset, y, view.right() + 2 - inset, y + 1, BORDER);
     }
 
     private static Identifier availableTexture(Identifier backdrop) {

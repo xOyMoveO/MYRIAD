@@ -1,6 +1,8 @@
 package com.myriad.mixin.client;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.input.TacticalMapInput;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.platform.KeyInput;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
@@ -14,6 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MyriadKeyboardMixin {
     @Inject(method="keyPress",at=@At("HEAD"),cancellable=true)
     private void myriad$cancelRadialWheelOnEscape(long window,int action,KeyEvent event,CallbackInfo ci) {
+        if (window == Minecraft.getInstance().getWindow().handle()
+                && TacticalMapInput.handle(InputConstants.getKey(event), action)) {
+            ci.cancel();
+            return;
+        }
         if (window == Minecraft.getInstance().getWindow().handle()
                 && action == com.mojang.blaze3d.platform.InputConstants.PRESS
                 && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE

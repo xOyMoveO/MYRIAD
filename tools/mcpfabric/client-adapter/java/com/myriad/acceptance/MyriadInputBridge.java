@@ -4,6 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.TeamSignalClient;
+import com.myriad.client.input.TacticalMapInput;
+import com.myriad.client.state.MinimapClientState;
 import dev.mcpfabric.McpFabric;
 import dev.mcpfabric.bridge.RpcContext;
 import dev.mcpfabric.bridge.RpcException;
@@ -151,6 +154,22 @@ public final class MyriadInputBridge implements ClientModInitializer {
         int maximumHold = trainingDraw ? 50 : 20;
         if (duration < 1 || duration > maximumHold) throw RpcException.badRequest("holdTicks must be 1.." + maximumHold);
         if (c.optInt("captureFrames", 0) > 0) startCapture(c);
+        if (kind.equals("map_move")) {
+            Gates.uiControl();
+            Gates.vision();
+            if (!TacticalMapInput.isOpen() || mc.gui.screen() != null)
+                throw RpcException.badRequest("Hold the tactical map key first");
+            var window = mc.getWindow();
+            double x = c.getDouble("x"), y = c.getDouble("y");
+            if (!(x >= 0 && x < window.getGuiScaledWidth() && y >= 0 && y < window.getGuiScaledHeight()))
+                throw RpcException.badRequest("Pointer outside GUI");
+            double dx = (x - TacticalMapInput.cursorX()) * window.getScreenWidth() / window.getGuiScaledWidth();
+            double dy = (y - TacticalMapInput.cursorY()) * window.getScreenHeight() / window.getGuiScaledHeight();
+            mc.mouseHandler.onMove(window.handle(), mc.mouseHandler.xpos() + dx, mc.mouseHandler.ypos() + dy, dx, dy);
+            var result = state();
+            result.addProperty("inputRoute", "native_mouse_move");
+            return result;
+        }
         if (kind.equals("scroll")) {
             var screen = mc.gui.screen();
             if (screen == null) throw RpcException.badRequest("GUI scroll requires an open screen");
@@ -198,7 +217,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 default -> InputConstants.MOUSE_BUTTON_MIDDLE;
             };
             key = new Held(null, null, -1, nativeButton, tick + duration);
-        } else throw RpcException.badRequest("kind must be key, mouse or scroll");
+        } else throw RpcException.badRequest("kind must be key, mouse, map_move or scroll");
         float strength = mc.player.getAttackStrengthScale(.5f);
         inputWorld = mc.level;
         held.add(key);
@@ -273,6 +292,17 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.add("lobby", json.toJsonTree(com.myriad.client.LobbyClient.snapshot()));
         o.add("draft", json.toJsonTree(ClientDataHolder.pickState()));
         o.addProperty("phase", ClientDataHolder.phase().name());
+        var map = MinimapClientState.snapshot();
+        long version = map == null ? 0 : map.mapVersion();
+        o.addProperty("mapVersion", version);
+        o.add("mapSignals", json.toJsonTree(TeamSignalClient.mapSignals(version)));
+        o.addProperty("tacticalMapOpen", TacticalMapInput.isOpen());
+        if (TacticalMapInput.isOpen()) {
+            o.add("tacticalMapView", json.toJsonTree(TacticalMapInput.area().view()));
+            o.addProperty("tacticalMapTargetSerial", TacticalMapInput.targetSerial());
+            o.addProperty("tacticalMapX", TacticalMapInput.cursorX());
+            o.addProperty("tacticalMapY", TacticalMapInput.cursorY());
+        }
         o.addProperty("reducedMotion", com.myriad.client.LobbyClient.reducedMotion());
         o.addProperty("menuAnimations", com.myriad.client.hud.HudLayoutConfig.menuAnimations());
         var lobbyHud = com.myriad.client.state.LobbyHudPolicy.current();

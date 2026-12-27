@@ -1,5 +1,7 @@
 package com.myriad.client.gui;
 
+import com.myriad.MyriadClient;
+import com.myriad.client.input.TacticalMapInput;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.hud.HudLayoutConfig;
@@ -51,6 +53,7 @@ public final class ClientOptionsScreen extends Screen {
             list.add(new Item("editor", null, null));
             list.add(new Item("hud_reset", null, null));
             list.add(new Item("minimap", null, Element.MINIMAP));
+            if (TacticalMapInput.enabled()) list.add(new Item("tactical_map", null, null));
             list.add(new Item("team", null, Element.TEAM));
             list.add(new Item("stats", null, Element.COMBAT_STATS));
             list.add(new Item("dps", null, Element.DPS));
@@ -100,6 +103,26 @@ public final class ClientOptionsScreen extends Screen {
             String key = item.key();
             var o = item.option();
             var hint = Tooltip.create(text(key + ".hint"));
+            if (key.equals("tactical_map")) {
+                var map = MyriadClient.KEY_TACTICAL_MAP;
+                var suggestion = map.isUnbound() ? TacticalMapInput.recommend(minecraft.options) : null;
+                var label = suggestion == null ? text(key, map.isUnbound() ? text("manual") : map.getTranslatedKeyMessage())
+                        : text("recommend_map", suggestion.getDisplayName());
+                button(label, left, y, half, false, () -> {
+                    if (suggestion == null) {
+                        minecraft.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(
+                                this, minecraft.options));
+                        return;
+                    }
+                    if (map.isUnbound() && suggestion.equals(TacticalMapInput.recommend(minecraft.options))) {
+                        map.setKey(suggestion);
+                        net.minecraft.client.KeyMapping.resetMapping();
+                        minecraft.options.save();
+                    }
+                    init();
+                }).setTooltip(hint);
+                continue;
+            }
             if (o != null && o.max > 3) {
                 var slider = new StyledSlider(left, y, half, 20, o, key);
                 slider.setTooltip(hint);
