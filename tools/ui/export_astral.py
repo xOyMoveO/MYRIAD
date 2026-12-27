@@ -101,9 +101,10 @@ def main():
     for state in ("normal", "hover", "pressed", "disabled", "selected", "focus"):
         button = "button_" + state
         render("controls", button, args.check, button, 256, 96)
-    for group in ET.parse(SRC / "icons.svg").getroot().findall("{*}g"):
-        icon = group.attrib["id"]
-        render("icons", "icons/" + icon, args.check, icon)
+    for sheet in ("icons", "stats"):
+        for group in ET.parse(SRC / f"{sheet}.svg").getroot().findall("{*}g"):
+            icon = group.attrib["id"]
+            render(sheet, sheet + "/" + icon, args.check, icon)
 
 
 if __name__ == "__main__":

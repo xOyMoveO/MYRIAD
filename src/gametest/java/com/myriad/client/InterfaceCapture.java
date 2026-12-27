@@ -17,6 +17,13 @@ final class InterfaceCapture {
     private long start;
     private int samples, ticks;
     private TitleScreen title;
+    private final long[] openings = new long[100];
+    private static final int[][] SIZES = {{960,540,2},{1280,720,3},{960,600,3},{1260,540,3},{1600,450,3}};
+    private static final String[] SCENES = {"1080p","1440p","16x10","21x9","32x9"};
+    private long baseline;
+    private static long heapUsed() {
+        return Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
+    }
     static boolean start() {
         if (!"1".equals(System.getenv("MYRIAD_INTERFACE_CAPTURE"))) return false;
         var probe = new InterfaceCapture();
@@ -51,7 +58,11 @@ final class InterfaceCapture {
         if (n == 286) shot(mc,"cold-model");
         if (n == 289) {
             mc.gui.setScreen(title);
+            long entered=System.nanoTime();
             press(title, "menu.options");
+            if(!(mc.gui.screen() instanceof com.myriad.client.gui.astral.ThemeScreen))
+                throw new AssertionError("Theme screen unavailable");
+            System.out.println("[UI-PROBE] first settings synchronous open ns="+(System.nanoTime()-entered));
         }
         if (n == 300) shot(mc, "settings");
         if (n == 309) mc.gui.screen().onClose();
@@ -71,6 +82,10 @@ final class InterfaceCapture {
         if (n == 435) shot(mc,"skills");
         if (n == 440) press(mc.gui.screen(),"archive.myriad.model");
         if (n == 460) shot(mc,"model");
+        if (n == 470) mc.gui.setScreen(ResultArchiveChecks.preview());
+        if (n == 492) shot(mc, "results");
+        if (n == 498) press(mc.gui.screen(), "screen.myriad.report.personal");
+        if (n == 510) shot(mc, "results-personal");
         if (n == 518) {
             mc.gui.setScreen(new TitleScreen(false));
             mc.getWindow().setWindowed(640,480);
@@ -80,7 +95,62 @@ final class InterfaceCapture {
         if (n == 535) shot(mc,"small");
         if (n == 540) press(mc.gui.screen(),"menu.options");
         if (n == 552) shot(mc,"small-settings");
-        if (n == 564) mc.stop();
+        if (n>=564) matrix(mc,n-564);
+    }
+
+    private void matrix(Minecraft mc,int n) {
+        int index=n/32, step=n%32;
+        var window=mc.getWindow();
+        if(index<SIZES.length) {
+            int[] size=SIZES[index];
+            if(step==0) {
+                window.setWindowed(size[0],size[1]);
+                mc.options.guiScale().set(size[2]);
+                mc.resizeGui();
+                mc.gui.setScreen(new TitleScreen(false));
+            }
+            if(step==10) shot(mc,SCENES[index]);
+            if(step==14) press(mc.gui.screen(),"menu.options");
+            if(step==25) shot(mc,SCENES[index]+"-settings");
+            return;
+        }
+        int t=n-SIZES.length*32;
+        if(t==0) {
+            window.setWindowed(960,540);
+            mc.options.guiScale().set(3);
+            mc.resizeGui();
+            mc.gui.setScreen(new TitleScreen(false));
+        }
+        if(t==8) {
+            var screen=mc.gui.screen();
+            var layout=com.myriad.client.gui.astral.TitleLayout.of(screen.width,screen.height);
+            mc.mouseHandler.onMove(window.handle(),
+                    (layout.left()+layout.width()/2.0)*window.getScreenWidth()/screen.width,
+                    (layout.y(1)+layout.height()/2.0)*window.getScreenHeight()/screen.height,0,0);
+        }
+        if(t==15) shot(mc,"hover");
+        if(t==18) {
+            mc.mouseHandler.onMove(window.handle(),4,4,0,0);
+            mc.setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB);
+            mc.gui.setScreen(new TitleScreen(false));
+        }
+        if(t==23) shot(mc,"focus");
+        if(t==26) baseline=heapUsed();
+        if(t>=26 && t<126) {
+            var current=mc.gui.screen();
+            long before=System.nanoTime();
+            press(current,"menu.options");
+            openings[t-26]=System.nanoTime()-before;
+            if (mc.gui.screen()==current) throw new AssertionError("Settings action was lost");
+            mc.gui.screen().onClose();
+            if(!(mc.gui.screen() instanceof TitleScreen)) throw new AssertionError("Return failed");
+        }
+        if(t==134) {
+            Arrays.sort(openings);
+            System.out.printf("[UI-PROBE] 100 settings cycles: medianNs=%d p95Ns=%d maxNs=%d heapBefore=%d heapAfter=%d%n",
+                    openings[49],openings[94],openings[99],baseline,heapUsed());
+            mc.stop();
+        }
     }
     private static void press(Screen screen,String key) {
         for (var child:screen.children()) {
@@ -89,10 +159,13 @@ final class InterfaceCapture {
                 return;
             }
         }
-        System.out.println("[UI-PROBE] Missing action: "+key);
+        throw new AssertionError("Missing action: "+key+" in "+screen.getClass().getName());
     }
     private static void shot(Minecraft mc, String name) {
-        System.out.println("[UI-PROBE] "+name+" "+mc.gui.screen());
+        var w=mc.getWindow();
+        System.out.printf("[UI-PROBE] %s %s %dx%d GUI %dx%d scale=%d%n",name,
+                mc.gui.screen().getClass().getSimpleName(),w.getWidth(),w.getHeight(),
+                w.getGuiScaledWidth(),w.getGuiScaledHeight(),w.getGuiScale());
         Screenshot.grab(mc.gameDirectory,"interface-"+name+".png",mc.gameRenderer.mainRenderTarget(),1,
                 message -> System.out.println("[UI-PROBE] "+message.getString()));
     }

@@ -1,6 +1,7 @@
 package com.myriad.mixin.client;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.state.MatchScene;
 import com.myriad.client.state.HanzeFrostView;
 import com.myriad.client.state.ZhoutianChannelView;
 import com.myriad.client.platform.CameraAngles;
@@ -16,8 +17,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MyriadCameraMixin {
     @org.spongepowered.asm.mixin.Shadow protected abstract void setPosition(net.minecraft.world.phys.Vec3 position);
 
+    @org.spongepowered.asm.mixin.Shadow protected abstract void setRotation(float yaw, float pitch);
+    @org.spongepowered.asm.mixin.Shadow private boolean detached;
+
     @Inject(method="alignWithEntity",at=@At("TAIL"))
     private void myriad$orbitView(float partial,org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (MatchScene.cinematic()) {
+            var camera = (Camera) (Object) this;
+            var shot = MatchScene.camera(partial, camera.position(), camera.yRot(), camera.xRot());
+            if (shot != null) {
+                detached = shot.blend() > .08f;
+                setPosition(shot.eye());
+                setRotation(shot.yaw(), shot.pitch());
+            }
+            return;
+        }
         var eye=com.myriad.client.state.QinuoClient.eye();
         if (eye!=null) setPosition(eye);
     }
@@ -31,6 +45,6 @@ public abstract class MyriadCameraMixin {
     }
     @Inject(method="calculateFov",at=@At("RETURN"),cancellable=true)
     private void myriad$dashFov(float partial,CallbackInfoReturnable<Float> cir) {
-        cir.setReturnValue(MyriadClient.computeFov(cir.getReturnValue()));
+        cir.setReturnValue(MatchScene.fov(MyriadClient.computeFov(cir.getReturnValue())));
     }
 }

@@ -117,8 +117,20 @@ public final class BattleTuningChecks {
                 float base = skill.getManaCost();
                 h.assertTrue(skill.manaCost(0) == base && skill.manaCost(1) == base, "Original first-rank cost: " + skill.getId());
                 for (int rank = 2; rank <= skill.maxRank(); rank++) {
-                    if (role == CharacterType.JIE) {
-                        h.assertTrue(skill.manaCost(rank) == base, "Jie keeps a fixed mana cost: " + skill.getId());
+                    if (role == CharacterType.YINZHE) {
+                        // The archive must show the authored ascending costs, not the generic rank discount.
+                        float cost = switch (skill.index()) {
+                            case 2 -> new int[]{40,44,48,52,55}[rank-1];
+                            case 3 -> new int[]{35,39,43,47,50}[rank-1];
+                            case 4 -> new int[]{45,48,50,53,55,58,60}[rank-1];
+                            case 5 -> new int[]{50,53,55,58,60,63,65}[rank-1];
+                            default -> base;
+                        };
+                        h.assertTrue(skill.manaCost(rank) == cost, "Yinzhe archive cost: " + skill.getId() + " rank " + rank);
+                        continue;
+                    }
+                    if (role == CharacterType.JIE || role == CharacterType.HUZUO) {
+                        h.assertTrue(skill.manaCost(rank) == base, "Fixed base cost before form modifiers: " + skill.getId());
                         continue;
                     }
                     float expected = base * (1 - .05F * (rank - 1));

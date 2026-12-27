@@ -89,7 +89,7 @@ public final class LobbyHudPolicy {
         if (remake != null) {
             return remake;
         }
-        if (inLobby && queue != null && queue.position() > 0) {
+        if (queue != null && queue.position() > 0) {
             String arenaKey = queue.queuedArena() != null && !queue.queuedArena().isEmpty()
                     ? queue.queuedArena()
                     : queue.arena();
@@ -99,7 +99,7 @@ public final class LobbyHudPolicy {
                     arenaName,
                     queue.count(),
                     queue.capacity(),
-                    MyriadClient.KEY_LOBBY.getTranslatedKeyMessage());
+                    MyriadClient.KEY_LOBBY.getTranslatedKeyMessage(), queue.waitedSeconds());
         }
         return null;
     }

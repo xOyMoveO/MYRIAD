@@ -44,6 +44,13 @@ public final class CombatChatChecks {
             verifySafe(focused, width, height, hud, hotbar, check);
         }
 
+        var centered = new Bounds(188, 258, 194, 55);
+        var belt = new Bounds(6, 282, 75, 32);
+        var map = new Bounds(6, 6, 118, 118);
+        var left = CombatChatLayout.create(570,320,centered,belt,map,false,false,false,320,20,1f,9);
+        check.accept(left != null && left.x() + left.width() < centered.x() && left.top() > map.bottom()
+                && left.historyBottom() < belt.y(), "Battle chat clears central captions, map and belt");
+
         int width = 427, height = 240;
         Bounds hotbar = CombatHudLayout.hotbar(width, height, 29, 24);
         Bounds topHud = CombatHudLayout.at(width, height, .55F, .3F, 1F, 0, 0, false, hotbar).bounds();

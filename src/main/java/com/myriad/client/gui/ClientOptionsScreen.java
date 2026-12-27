@@ -111,7 +111,7 @@ public final class ClientOptionsScreen extends Screen {
                     : o == Option.EFFECTS || o == Option.TIDE_QUALITY || o == Option.SULAN_QUALITY ? text(key, text("quality" + o.value()))
                     : o != null ? toggle(key, o.on()) : text(key);
             button(label, left, y, half, key.equals("editor"), () -> {
-                if (key.equals("theme")) { minecraft.gui.setScreen(new com.myriad.client.gui.astral.ThemeScreen(this)); return; }
+                if (key.equals("theme")) { minecraft.gui.setScreen(parent instanceof com.myriad.client.gui.astral.ThemeScreen ? parent : new com.myriad.client.gui.astral.ThemeScreen(this)); return; }
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }
                 if (key.equals("hud_reset")) { confirm(key, HudLayoutConfig::resetAll); return; }
                 if (item.element() != null) HudLayoutConfig.toggle(item.element());

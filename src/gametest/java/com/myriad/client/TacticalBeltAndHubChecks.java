@@ -4,6 +4,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.client.hud.CombatHudLayout;
 import com.myriad.client.hud.CombatHudLayout.Bounds;
 import com.myriad.client.hud.HudGeometry;
+import com.myriad.client.gui.choice.NexusLayout;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.state.ClientPreferences;
@@ -117,6 +118,23 @@ public final class TacticalBeltAndHubChecks {
     }
 
     private static void verifyHudBeltGeometryAndPrefs(GameTestHelper h) {
+        for (int[] size : new int[][]{{320,180},{320,240},{427,240},{640,360},{960,540},{1920,1080},{3840,1080}}) {
+            var quick = NexusLayout.create(size[0], size[1], true, false);
+            var full = NexusLayout.create(size[0], size[1], false, false);
+            for (var l : java.util.List.of(quick, full))
+                h.assertTrue(l.x() >= 0 && l.y() >= 0 && l.x() + l.w() * l.scale() <= size[0]
+                        && l.y() + l.h() * l.scale() <= size[1], "Nexus remains inside scaled GUI");
+            h.assertTrue(full.list().right() < full.details().x() && full.list().w() > 180
+                    && (full.hero().w() == 0 || full.hero().right() < full.list().x()), "Readable list and distinct details");
+            for (int row=0; row<3; row++) for (int col=0; col<2*(row+1); col++) {
+                var b = quick.quickItem(row, col);
+                double x = quick.x() + (b.x() + b.w()/2f) * quick.scale();
+                double y = quick.y() + (b.y() + b.h()/2f) * quick.scale();
+                h.assertTrue(b.contains(quick.localX(x),quick.localY(y)) && b.right() < quick.w()
+                        && b.bottom() < 232 && (col == 0 || !b.overlaps(quick.quickItem(row,col-1))),
+                        "All twelve quick actions are distinct and hit-tested in draw coordinates");
+            }
+        }
         var beltDefaults = HudLayoutConfig.defaults(Element.BELT);
         var combatDefaults = HudLayoutConfig.defaults(Element.COMBAT);
         h.assertTrue(beltDefaults.x() == 0F && beltDefaults.y() == 1F,

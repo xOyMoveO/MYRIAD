@@ -265,6 +265,14 @@ public final class TrainingUiChecks {
                 "Reject a stale quote even when the wallet can pay 432");
         new com.myriad.network.ProgressAction(3, data.getCharacterId(), id, 1, 432).handle(player);
         h.assertTrue(data.getGold() == 8 && data.firstGroupAttribute("strength") == 2, "Explicit new price may settle");
+        data.setGold(300);
+        var supply = new com.myriad.network.ProgressAction(4, data.getCharacterId(), "spirit_snare", 0, 100);
+        h.assertTrue(supply.handleAndReport(player) && !supply.handleAndReport(player) && data.getGold() == 200,
+                "A repeated supply order settles once through the shared sequence gate");
+        h.assertTrue(!new com.myriad.network.ProgressAction(5, data.getCharacterId(), "spirit_snare", 0, 60)
+                .handleAndReport(player) && data.getGold() == 200, "Reject stale supply quote");
+        h.assertTrue(new com.myriad.network.ProgressAction(6, data.getCharacterId(), "spirit_snare", 0, 100)
+                .handleAndReport(player) && data.getGold() == 100, "A fresh second supply order settles once");
         for(String key:com.myriad.character.FirstGroupGrowth.ATTRIBUTES)data.setFirstGroupAttribute(key,0);
         com.myriad.character.FirstGroupGrowth.apply(player,data);data.setGold(originalGold);TrainingMode.setNoGoldCost(free);
         System.out.println("[MYRIAD-ATTRIBUTE-ROWS] PASS: double-click purchase, exact payment/synced rank, insufficient gold, and counts above the old limits");

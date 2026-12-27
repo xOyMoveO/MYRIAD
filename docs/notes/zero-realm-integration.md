@@ -57,7 +57,7 @@
   3. 导入 3v3 战区配置时，将 `myriad_arenas/3v3/`（含 `myriad_lane_layout.json`、`myriad_brush_zones.json`、`myriad_monster_spawns.json`、`myriad_vein_spawns.json`、`myriad_minimap.json`、`myriad_match_tempo.json`）及 `myriad_arena_selection.json`（`{"mode":"3v3"}`）放入目标存档根目录，**不要**覆盖 `dimensions/minecraft/overworld/`（保留次元主大厅与 `game_core`）。
   4. 使用适配 MC 26.3 的 NBT 与区域文件工具检查玩家位置（`Dimension`）、重生点（`respawn`）、地图、实体、方块实体、命令及持久化配置，仅精确转换维度引用，禁止对压缩文件做文本替换。若交付包含地图模板、安装脚本或 `world_overlay`，同步更新目录映射。
 - **退出万象的三路入口**：
-  - 命令：`/myriad exit`（对局 `PICKING` / `PLAYING` 期间禁止退出，等待结算或重开）。
+  - 命令：`/myriad exit`（本局参赛者在选角与准备、战斗、五秒结局期间均须等待结算或重开，返厅后可退出）。
   - 2D 大厅面板：`返回次元大厅` 按钮（仅次元之界会话显示）。
   - 3D 准备区：`myriad:lobby` 出生点后方 `(0.5, 65.0, 16.5)` 的全息交互锚点（仅次元之界会话显示）。
   - 所有退出路径均先恢复进入前背包与状态，再将玩家传回 `minecraft:overworld (80.5, 65.0, 31.5)`（朝向 `180°`）并重设个人重生点。

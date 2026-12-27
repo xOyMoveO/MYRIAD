@@ -61,8 +61,60 @@ public final class FirstGroupScreen extends Screen {
     private SkillChoiceTooltipLayout tooltipLayout;
     private static final SkillChoiceInteraction.SubmissionGate PROGRESS = new SkillChoiceInteraction.SubmissionGate();
     private NetworkSetup.PlayerDataPayload displayedSnapshot;
-    private Object supplySnapshot;
-    private long supplySubmitted;
+    private BattleHub hub;
+    private static long feedbackUntil;
+    private static String feedbackKey;
+    private static String submittedId;
+
+    public static void onReceipt(boolean applied) {
+        String reason = !applied && submittedId != null ? error(submittedId) : null;
+        feedbackKey = applied ? "screen.myriad.nexus.applied"
+                : reason != null ? reason : "screen.myriad.nexus.rejected";
+        feedbackUntil = System.nanoTime() + 1_200_000_000L;
+        if (!applied && !(net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof FirstGroupScreen))
+            notifyError(feedbackKey);
+    }
+
+    static String feedback() {
+        if (pending()) return "screen.myriad.g1.wait_server";
+        return System.nanoTime() < feedbackUntil ? feedbackKey : null;
+    }
+
+    private static void notifyError(String reason) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null) player.sendSystemMessage(Component.translatable(reason));
+    }
+
+    public static FirstGroupScreen quick() {
+        var screen = new FirstGroupScreen(false);
+        screen.hub = new BattleHub(screen, SKILLS, BattleHub.PREPARE);
+        return screen;
+    }
+
+    public boolean isQuick() { return hub != null && hub.preparing(); }
+
+    /** Branch selection is explicit even if a saved recommendation exists. */
+    public static void upgrade(int slot) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var data = ClientDataHolder.currentPlayerSnapshot(mc);
+        if (data == null || !FirstGroupSkills.active(data.characterId()) || pending()) return;
+        int index = switch (slot) { case 0 -> 2; case 1 -> 3; case 2 -> 4; case 3 -> 6; default -> -1; };
+        if (index < 0) return;
+        var skill = FirstGroupSkills.node(data.characterId(), index);
+        if (index >= 4) {
+            var chosen = FirstGroupSkills.selected(data.characterId(), index, data.skillLevels());
+            if (data.skillLevels().getOrDefault(chosen.getId(), 0) == 0) {
+                var screen = new FirstGroupScreen(false);
+                screen.hub = new BattleHub(screen, SKILLS, index);
+                mc.setScreenAndShow(screen);
+                return;
+            }
+            skill = chosen;
+        }
+        String reason = error(skill.getId());
+        if (reason != null) notifyError(reason);
+        else send(data, skill.getId());
+    }
     private long openedAtMs;
     private long lastActionFlashMs;
     private String lastActionFlashId = "";
@@ -74,7 +126,10 @@ public final class FirstGroupScreen extends Screen {
 
     @Override public void tick() {
         super.tick();
-        if (!minecraft.isWindowActive()) selection.clearPair();
+        if (!minecraft.isWindowActive()) {
+            selection.clearPair();
+            if (hub != null) hub.resetInput();
+        }
     }
 
     private enum ActionKind { CLOSE, TRAIN, PAGE, ITEM, CONFIRM, SUPPLY, SPECIALIZATION }
@@ -93,12 +148,16 @@ public final class FirstGroupScreen extends Screen {
     }
 
     public static FirstGroupScreen openSmart() {
-        return new FirstGroupScreen(TacticalBeltClient.resolveSmartHubTab());
+        return com.myriad.client.state.MatchScene.preparing() ? quick()
+                : new FirstGroupScreen(TacticalBeltClient.resolveSmartHubTab());
     }
 
     @Override public boolean isPauseScreen() { return false; }
 
     @Override protected void init() {
+        if (hub == null && com.myriad.client.gui.astral.Astral.enabled())
+            hub = new BattleHub(this, page, BattleHub.FULL);
+        if (hub != null) hub.resetInput();
         openedAtMs = MenuMotion.nowMs();
         actions.clear();
         draggingContent = activationHeld = false;
@@ -133,16 +192,12 @@ public final class FirstGroupScreen extends Screen {
         keyboardTooltip = "";
     }
 
-    private boolean pending() { return progressGate().pending(); }
+    private static boolean pending() { return progressGate().pending(); }
 
-    private String error(String id) {
+    static String error(String id) {
         var data = ClientDataHolder.get();
         if (data == null) return "screen.myriad.g1.loading";
-        if (!TacticalSupplySystem.isSupply(id)) {
-            if (pending()) return "screen.myriad.g1.wait_server";
-        } else if (supplySnapshot == data && System.nanoTime() - supplySubmitted < 1_500_000_000L) {
-            return "screen.myriad.g1.processing";
-        }
+        if (pending()) return "screen.myriad.g1.wait_server";
         var option = AttributeSpecializations.fromAction(id);
         if (option != null) {
             if (!UiFeedback.shopAccess().attributes()) return "screen.myriad.shop.unavailable";
@@ -164,25 +219,30 @@ public final class FirstGroupScreen extends Screen {
     }
 
     private void submit(String id) {
-        if (error(id) != null) return;
-        var data = displayedSnapshot;
-        if (data == null) return;
-        if (TacticalSupplySystem.isSupply(id)) {
-            supplySnapshot = data;
-            supplySubmitted = System.nanoTime();
-            Packets.sendToServer(new NetworkSetup.ShopBuyPayload(id));
-        } else {
-            long sequence = progressGate().begin();
-            if (sequence == 0) return;
-            boolean attribute = id.startsWith(ATTRIBUTE_PREFIX);
-            var option = AttributeSpecializations.fromAction(id);
-            int previous = option != null ? data.buffs().getOrDefault(ATTRIBUTE_PREFIX + option.attribute, 0)
-                    : attribute ? data.buffs().getOrDefault(id, 0) : data.skillLevels().getOrDefault(id, 0);
-            long quote = attribute && !(data.training() && data.noGoldCost())
-                    ? FirstGroupGrowth.price(id.substring(ATTRIBUTE_PREFIX.length()), previous) : 0;
-            Packets.sendToServer(new com.myriad.network.ProgressAction(sequence, data.characterId(), id, previous, quote));
-        }
+        if (displayedSnapshot != null && error(id) == null) send(displayedSnapshot, id);
         actions.clear();
+    }
+
+    static void send(NetworkSetup.PlayerDataPayload data, String id) {
+        var current = ClientDataHolder.currentPlayerSnapshot(net.minecraft.client.Minecraft.getInstance());
+        if (current == null || !current.modEnabled() || !current.characterId().equals(data.characterId())
+                || !net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(com.myriad.network.ProgressAction.TYPE)) {
+            feedbackKey = "screen.myriad.nexus.rejected";
+            feedbackUntil = System.nanoTime() + 1_200_000_000L;
+            return;
+        }
+        long sequence = progressGate().begin();
+        if (sequence == 0) return;
+        submittedId = id;
+        feedbackUntil = 0;
+        boolean attribute = id.startsWith(ATTRIBUTE_PREFIX);
+        var option = AttributeSpecializations.fromAction(id);
+        int previous = option != null ? data.buffs().getOrDefault(ATTRIBUTE_PREFIX + option.attribute, 0)
+                : attribute ? data.buffs().getOrDefault(id, 0) : data.skillLevels().getOrDefault(id, 0);
+        long quote = data.training() && data.noGoldCost() ? 0
+                : attribute ? FirstGroupGrowth.price(id.substring(ATTRIBUTE_PREFIX.length()), previous)
+                : TacticalSupplySystem.supplyPrice(id);
+        Packets.sendToServer(new com.myriad.network.ProgressAction(sequence, data.characterId(), id, previous, quote));
     }
 
     private boolean perform(Action action, boolean twice, boolean keyboard) {
@@ -226,6 +286,7 @@ public final class FirstGroupScreen extends Screen {
         if (MyriadClient.KEY_INFO.matchesMouse(event)
                 || (minecraft != null && minecraft.options.keyInventory.matchesMouse(event))) return closeFromBinding();
         if (event.buttonInfo().button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, twice);
+        if (hub != null) return hub.click(event.x(), event.y(), twice);
         keyboardTooltip = "";
         var layout = layout();
         double x = event.x(), y = event.y();
@@ -292,6 +353,7 @@ public final class FirstGroupScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (hub != null) return hub.scroll(dy);
         if (tooltip != null && tooltipLayout != null && tooltipLayout.maximum() > 0
                 && (tooltip.anchor.contains(x, y) || tooltipLayout.box().contains(x, y))) {
             tooltipScroll = Math.clamp(tooltipScroll - (int) Math.round(dy * 3), 0, tooltipLayout.maximum());
@@ -325,6 +387,15 @@ public final class FirstGroupScreen extends Screen {
     @Override public boolean keyPressed(KeyEvent event) {
         if (MyriadClient.KEY_INFO.matches(event)
                 || (minecraft != null && minecraft.options.keyInventory.matches(event))) return closeFromBinding();
+        if (hub != null) {
+            if (isActivationKey(event)) {
+                if (!activationHeld) hub.activate();
+                activationHeld = true;
+                return true;
+            }
+            if (hub.key(event)) return true;
+            return super.keyPressed(event);
+        }
         if (event.key() == InputConstants.KEY_TAB && !actions.isEmpty()) {
             selection.clearPair();
             var ids = actions.stream().map(Action::id).toList();
@@ -420,6 +491,10 @@ public final class FirstGroupScreen extends Screen {
             selection.reset();
             scroll = 0;
             clearTooltip();
+        }
+        if (hub != null) {
+            hub.draw(g, font, mx, my, ClientDataHolder.currentPlayerSnapshot(minecraft));
+            return;
         }
         if (data == null) clearTooltip();
         clampScroll();
@@ -765,7 +840,7 @@ public final class FirstGroupScreen extends Screen {
         return "";
     }
 
-    private List<String> attributeLines(String key) {
+    List<String> attributeLines(String key) {
         var data = ClientDataHolder.get();
         String id = ATTRIBUTE_PREFIX + key;
         int rank = ClientDataHolder.syncedCounter(id);
@@ -922,13 +997,13 @@ public final class FirstGroupScreen extends Screen {
         }
     }
 
-    private int supplyOwnedCount(String id) {
+    int supplyOwnedCount(String id) {
         if (minecraft == null || minecraft.player == null) return 0;
         var offer = TacticalSupplySystem.offer(id);
         return offer == null ? 0 : TacticalBeltClient.countItem(minecraft.player, offer.item().get());
     }
 
-    private static KeyMapping supplyKey(String id) {
+    static KeyMapping supplyKey(String id) {
         return switch (id) {
             case "blood_pill", "mana_pill" -> MyriadClient.KEY_SUPPLY_POTION;
             case "scout_totem", "true_sight_charm" -> MyriadClient.KEY_SUPPLY_VISION;

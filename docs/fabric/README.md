@@ -32,7 +32,9 @@ python tools/mcpfabric/dev-session.py smoke
 
 ## 界面客观检查
 
-`python tools/mcpfabric/dev-session.py check` 覆盖界面布局边界、时间轴中断和本机偏好。附加环境变量 `MYRIAD_INTERFACE_CAPTURE=1` 时，会在隔离客户端切到标题、设置、单人、多人、离线图鉴和持械模型页。输出为 `run-fabric-gametest-client/screenshots/interface-*.png` 和日志中的 `[UI-PROBE]`。仅操作合成测试实例。单人页可能直接进入创建流程，多人页可能显示安全提示，实际页名以日志为准。
+`python tools/mcpfabric/dev-session.py check` 覆盖界面布局边界、时间轴中断和本机偏好。附加环境变量 `MYRIAD_INTERFACE_CAPTURE=1` 时，会在隔离客户端切到标题、设置、单人、多人、离线图鉴和持械模型页。输出为 `run-fabric-gametest-client/screenshots/interface-*.png` 和日志中的 `[UI-PROBE]`。仅操作合成测试实例。采集还包括标题和设置的多档 GUI 与宽高比、合成战绩页及百次设置开关。多人页可能显示安全提示，实际页名以日志为准。
+
+使用 `MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 进入合成单人场景，采集暂停、物品栏和提示、容器及快速转移、普通 TAB、聊天、创造、返厅和大厅。该分支替代本轮常规烟测。另行运行不带变量的 `smoke` 核对全部注册维度。
 
 同设备相同缩放下记录 120 次标题页 CPU 提取耗时，独立记录帧缓冲尺寸、逻辑 GUI 尺寸及采样帧率。该局部指标不覆盖 GPU 呈现、整帧增量、战斗 HUD、低帧或内存稳定性，不能替代人工体验。
 

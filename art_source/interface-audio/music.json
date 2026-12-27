@@ -1,0 +1,111 @@
+{
+  "authoring": "OpenAI Sound",
+  "seconds": 146,
+  "caption": {
+    "description": "An original fantasy strategy game's instrumental orchestral suite in D major with Chinese pentatonic colour. An airy rising question and a quiet falling answer recur in contrasting arrangements. Xiao flute, guzheng, full symphonic strings, brass, deep Chinese drums and ethereal wordless choir pads. Cinematic wide natural stereo stage, dynamic, detailed and clean. Each section cadences and decays briefly before its contrasting successor, no spoken words, effects or lyrics."
+  },
+  "seed": 402116,
+  "sections": [
+    {
+      "start": 0,
+      "end": 34,
+      "description": "Distant stars. Broad, spacious 72 BPM main theme. Solitary airy xiao over shimmering strings, weightless sustained choral texture, answer from radiant plucked zither harmonics. Resolve softly on D, closing on ambient strings as it began."
+    },
+    {
+      "start": 34,
+      "end": 65,
+      "description": "Jade pavilion. Relaxed and welcoming, 80 BPM. Warm silk strings, gentle flowing plucked zither and quiet woodwind replies. No drums. Return to the opening texture."
+    },
+    {
+      "start": 65,
+      "end": 94,
+      "description": "Gathering. A quickening ascending string and pipa ostinato. Grow from mezzo piano to forte, layered with bold horn calls, mounting percussion and wordless choir. A brief unresolved suspension."
+    },
+    {
+      "start": 94,
+      "end": 97,
+      "description": "A brilliant three second matching success motif on bell, horns and crisp unison strings."
+    },
+    {
+      "start": 97,
+      "end": 107,
+      "description": "To arms. Marching war drums and soaring brass taking the theme up one octave, epic choral swell, strong cadence."
+    },
+    {
+      "start": 107,
+      "end": 113,
+      "description": "A short triumphant victory fanfare of radiant high brass, cymbal and wordless choir."
+    },
+    {
+      "start": 113,
+      "end": 119,
+      "description": "Restrained minor-key descent on cello and horn, rueful defeat, decrescendo."
+    },
+    {
+      "start": 119,
+      "end": 131,
+      "description": "A dignified solo hero rises. Stately noble French horn reprise over slowly blossoming choral and string harmonies, no percussion."
+    },
+    {
+      "start": 131,
+      "end": 146,
+      "description": "Home. Relax and soften, sparse quiet guzheng harmonics over suspended warm strings release to silence on D."
+    }
+  ],
+  "clips": {
+    "title": [
+      0,
+      32,
+      0.03,
+      0.55
+    ],
+    "lobby": [
+      33.954,
+      63.85,
+      0.04,
+      0.6
+    ],
+    "draft": [
+      65.394,
+      93.94,
+      0.09,
+      0.5
+    ],
+    "match": [
+      93.985,
+      97.006,
+      0.02,
+      0.47
+    ],
+    "opening": [
+      96.941,
+      107,
+      0.1,
+      0.47
+    ],
+    "victory": [
+      106.991,
+      112.946,
+      0.013,
+      0.3
+    ],
+    "defeat": [
+      113.014,
+      118.993,
+      0.02,
+      0.23
+    ],
+    "mvp": [
+      118.994,
+      131.78,
+      0.02,
+      0.81
+    ],
+    "results": [
+      131.269,
+      144.05,
+      0.7,
+      1.2
+    ]
+  }
+}

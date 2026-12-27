@@ -10,6 +10,7 @@ Subcommands:
   check       Run title-screen assertions and exit.
   smoke       Render test frames in each dimension and exit.
   capture-*   Run a scene, first-person or lobby capture and exit.
+  capture-match Record a real-time 1v1 in a running synthetic duo, including the result transition.
   start-match Drive H-lobby queue -> 1v1 proposal -> PLAYING (and optional --wave N) on a duo session.
   cmd         Run a server command (via loopback RCON in duo mode, or command.run in single mode).
   shot        Capture a raw PNG via myriad.capture and copy it to --out.
@@ -530,6 +531,16 @@ def open_lobby_screen(client: BridgeClient) -> dict:
 
 def click_lobby_action(client: BridgeClient, button_index: int) -> None:
     st = open_lobby_screen(client)
+    if "uiButtons" in st:
+        from scene_setup import click_widget
+        if button_index == 0:
+            keys = ("lobby.myriad.join", "lobby.myriad.results.requeue")
+        elif (st.get("lobby") or {}).get("training"):
+            keys = ("lobby.myriad.training_controls",)
+        else:
+            keys = ("lobby.myriad.propose",)
+        click_widget(client, *keys)
+        return
     x, y = lobby_button_coords(int(st["guiWidth"]), int(st["guiHeight"]), button_index)
     client.ensure_active()
     client.rpc("myriad.input", {"kind": "mouse", "button": 0, "x": x, "y": y, "holdTicks": 2})
@@ -539,6 +550,21 @@ def click_lobby_action(client: BridgeClient, button_index: int) -> None:
 # ---------------------------------------------------------------------------
 # Subcommand implementations
 # ---------------------------------------------------------------------------
+def duo_launch_flags(build: Path) -> tuple[str, ...]:
+    """All three detached JVMs must consume the same completed compile, never compete for its output."""
+    resources, classes = build / "resources/main", build / "classes/java/main"
+    config = json.loads((resources / "myriad.mixins.json").read_text(encoding="utf-8"))
+    names = ["com.myriad.Myriad", "com.myriad.MyriadClient"]
+    names.extend(config["package"] + "." + name for side in ("mixins", "client", "server")
+                 for name in config.get(side, []))
+    files = [resources / "fabric.mod.json", *(classes / (name.replace(".", "/") + ".class") for name in names)]
+    missing = [str(f.relative_to(build)) for f in files if not f.is_file() or f.stat().st_size == 0]
+    if missing:
+        raise RuntimeError("Incomplete duo classes/resources. Finish other builds first: " + ", ".join(missing))
+    # The exclusions apply only to these three run tasks, after classes succeeded in this invocation.
+    return "-x", "compileJava", "-x", "processResources"
+
+
 def cmd_up(args: argparse.Namespace) -> int:
     state = require_session(args.sid)
 
@@ -650,7 +676,12 @@ def cmd_up(args: argparse.Namespace) -> int:
         }, ensure_ascii=False, indent=2))
         return 0
 
-    # mode == "duo"
+    # mode == "duo". myriadAdapter depends on classes. --skip-prepare only skips asset/adapter work.
+    if args.skip_prepare:
+        stage(args.sid, "build shared duo classes")
+        run_bound(args.sid, gradle_command("--offline", "classes", f"-PmyriadRun={args.sid}"),
+                  launch_env(args.sid, args.hidden), check=True)
+    shared = duo_launch_flags(ROOT / "build")
     rcon_port, rcon_password = prepare_dedicated_server(args.port, args.fresh, args.accept_eula)
     prepare_client("pilot", bridge_jar, server_port=args.port)
     prepare_client("observer", bridge_jar, server_port=args.port)
@@ -665,17 +696,17 @@ def cmd_up(args: argparse.Namespace) -> int:
         raise SystemExit("An unmanaged server is already using the configured test port.")
     if not pid_alive(pids.get("server")):
         log = STATE_DIR / "server.log"
-        pids["server"] = spawn_gradle_task(args.sid, "runServer", log)
+        pids["server"] = spawn_gradle_task(args.sid, "runServer", log, *shared)
         launched_procs["server"] = (pids["server"], log)
         print(f"Started runServer on 127.0.0.1:{args.port} (pid {pids['server']})", flush=True)
     if pilot.try_status() is None:
         log = STATE_DIR / "pilot.log"
-        pids["pilot"] = spawn_gradle_task(args.sid, "runClient", log, *flags)
+        pids["pilot"] = spawn_gradle_task(args.sid, "runClient", log, *shared, *flags)
         launched_procs["pilot"] = (pids["pilot"], log)
         print(f"Started runClient (pid {pids['pilot']})", flush=True)
     if observer.try_status() is None:
         log = STATE_DIR / "observer.log"
-        pids["observer"] = spawn_gradle_task(args.sid, "runObserver", log, *flags)
+        pids["observer"] = spawn_gradle_task(args.sid, "runObserver", log, *shared, *flags)
         launched_procs["observer"] = (pids["observer"], log)
         print(f"Started runObserver (pid {pids['observer']})", flush=True)
 
@@ -713,6 +744,18 @@ def cmd_up(args: argparse.Namespace) -> int:
         "observer": {"dimension": st_o.get("dimension"), "phase": st_o.get("phase"), "heldInputs": st_o.get("heldInputs")},
     }, ensure_ascii=False, indent=2))
     return 0
+
+
+def cmd_capture_match(args: argparse.Namespace) -> int:
+    import capture_match
+    state = load_state()
+    if state.get("mode") != "duo" or state.get("arena") != "3v3" or state.get("starting"):
+        raise SystemExit("capture-match requires an active synthetic duo in 3v3")
+    require_session(state["sessionId"])
+    clients = {role: BridgeClient(role) for role in ("pilot", "observer")}
+    rcon = RconClient("127.0.0.1", int(state["rconPort"]), str(state["rconPassword"]))
+    return capture_match.run(ROOT, state, clients, rcon.command, open_lobby_screen,
+                             lambda: require_session(state["sessionId"]), args.ending_only, args.png_only, args.party)
 
 
 def cmd_start_match(args: argparse.Namespace) -> int:
@@ -1130,6 +1173,11 @@ def build_parser() -> argparse.ArgumentParser:
                          bridge_jar=None, fresh=False, skip_prepare=False, show_hints=False, grab_mouse=False)
     for entry in (p_up, p_scene, *(sub.choices[name] for name in ("check", "smoke", "capture-firstperson", "capture-lobby"))):
         entry.add_argument("--panel", action=argparse.BooleanOptionalAction, help="One-click stop window (default: hidden up only)")
+    p_duo = sub.add_parser("capture-match", help="Record an existing synthetic duo without starting or stopping JVMs")
+    p_duo.add_argument("--ending-only", action="store_true", help="Resume at PLAYING on the active synthetic match")
+    p_duo.add_argument("--party", action="store_true", help="After results, check invitations, ready, group queue and withdrawal")
+    p_duo.add_argument("--png-only", action="store_true", help="Skip the optional silent ffmpeg pair")
+    p_duo.set_defaults(func=cmd_capture_match)
     p_match = sub.add_parser("start-match", help="Queue both clients, propose 1v1, and sprint into PLAYING (duo mode)")
     p_match.add_argument("--arena", choices=("3v3", "5v5"), default="3v3")
     p_match.add_argument("--wave", type=int, default=0, help="Optional wave number to sprint to after PLAYING (e.g. 3)")
@@ -1183,7 +1231,7 @@ def main() -> int:
         def interrupted(signum, frame):
             raise SystemExit(128 + signum)
         signal.signal(signal.SIGTERM, interrupted)
-    elif args.subcommand in ("shot", "start-match", "cmd"):
+    elif args.subcommand in ("shot", "start-match", "capture-match", "cmd"):
         try:
             os.utime(STATE_FILE)
         except FileNotFoundError:

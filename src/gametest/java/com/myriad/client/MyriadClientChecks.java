@@ -30,6 +30,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
             checks.put("shuo_sheathed_grip", ShuoSheathedGripChecks::verify);
             checks.put("shuo_held_transform", ShuoHeldHookClientChecks::verify);
             checks.put("lobby_visuals", LobbyVisualsClientChecks::verify);
+            checks.put("match_history", ResultArchiveChecks::verify);
             checks.put("tutorial_onboarding", TutorialClientChecks::verify);
         }
         var results = new LinkedHashMap<String, Object>();

@@ -13,7 +13,7 @@ public final class DeathRecapStore {
     public static DeathRecapPayload latest() { return world == Minecraft.getInstance().level ? latest : null; }
     public static void receive(DeathRecapPayload payload) {
         if (!payload.present()) clear();
-        else { world = Minecraft.getInstance().level; latest = payload; }
+        else { world = Minecraft.getInstance().level; latest = payload; MatchResultsStore.remember(payload); }
     }
     public static void clear() {
         latest = null;

@@ -233,11 +233,21 @@ def _matches_record(record, changed_files):
     return sorted(dict.fromkeys(hits))
 
 
+MATCH_RUNS = {
+    "scene:match-clock": ["capture-match"],
+    "scene:match-clock-party": ["capture-match", "--party"],
+    "scene:match-clock-ending": ["capture-match", "--ending-only"],
+    "scene:match-clock-ending-party": ["capture-match", "--ending-only", "--party"],
+}
+
+
 def rerun_command(record):
     kind = record.get("kind")
     test_id = record.get("test_id") or ""
     if kind == "automated" and test_id.startswith("myriad:"):
         return f"python tools/fabric/run-ci-gametests.py --offline {test_id.removeprefix('myriad:')}"
+    if kind == "live" and test_id in MATCH_RUNS:
+        return "python tools/mcpfabric/dev-session.py " + " ".join(MATCH_RUNS[test_id])
     if kind == "live" and test_id.startswith("scene:"):
         parts = test_id.split(":")
         if len(parts) == 3:
@@ -418,6 +428,9 @@ def execute_rerun(diff_report, *, dry_run=False, offline=True, root=ROOT):
         cmd.extend(gt)
         commands.append(cmd)
     for s in diff_report["rerun"]["scenes"]:
+        if s in MATCH_RUNS:
+            commands.append([sys.executable, str(root / "tools/mcpfabric/dev-session.py"), *MATCH_RUNS[s]])
+            continue
         parts = s.split(":")
         cmd = [sys.executable, str(root / "tools/mcpfabric/dev-session.py"), "capture-scene", parts[1]]
         if len(parts) == 3:

@@ -21,16 +21,16 @@ public final class CombatHudStateChecks {
         checkCooldownAndMana(h);
         checkTrainingAndBranches(h);
         checkPlayerSnapshotCodec(h);
-        System.out.println("[MYRIAD-COMBAT-HUD-STATE] PASS: learned/base, prep anchor, mana/CD priority, recasts, charges, passive branch, formatted timers and owner snapshot codec");
+        System.out.println("[MYRIAD-COMBAT-HUD-STATE] PASS: learned/base, preparation lock, mana/CD priority, recasts, charges, passive branch, formatted timers and owner snapshot codec");
     }
 
     private static void checkCooldownAndMana(GameTestHelper h) {
         var shell = FirstGroupSkills.node("yike", 2);
-        boolean enoughMana = CombatHudSkillRules.enoughMana(shell, 34, false, false, 0);
-        h.assertTrue(!enoughMana && CombatHudSkillRules.enoughMana(shell, 35, false, false, 0),
+        boolean enoughMana = CombatHudSkillRules.enoughMana(shell, 34, false, 0);
+        h.assertTrue(!enoughMana && CombatHudSkillRules.enoughMana(shell, 35, false, 0),
                 "Shell uses its actual 35-mana cost");
-        h.assertTrue(!CombatHudSkillRules.enoughMana(shell, 2, 33.249f, false, false, 0)
-                        && CombatHudSkillRules.enoughMana(shell, 2, 33.25f, false, false, 0),
+        h.assertTrue(!CombatHudSkillRules.enoughMana(shell, 2, 33.249f, false, 0)
+                        && CombatHudSkillRules.enoughMana(shell, 2, 33.25f, false, 0),
                 "HUD and server use the same fractional rank-2 shell threshold");
         int cooldown = CombatHudSkillRules.blockingCooldown(40, false, 0, -1, 0);
         h.assertTrue(CombatHudSkillRules.status(true, true, cooldown, 0, -1, enoughMana, false)
@@ -41,7 +41,7 @@ public final class CombatHudStateChecks {
                         == SkillStatus.UNAVAILABLE, "Control does not create fake cooldown");
 
         h.assertTrue(CombatHudSkillRules.blockingCooldown(40, false, 23, -1, 0) == 0
-                        && CombatHudSkillRules.enoughMana(shell, 0, false, false, 23),
+                        && CombatHudSkillRules.enoughMana(shell, 0, false, 23),
                 "An open, free recast is usable during the initial cast's cooldown");
         h.assertTrue(CombatHudSkillRules.blockingCooldown(40, false, 0, 1, 53) == 0
                         && CombatHudSkillRules.status(true, true, 0, 0, 1, true, false) == SkillStatus.READY,
@@ -67,13 +67,11 @@ public final class CombatHudStateChecks {
                 "Untrained basic anchor is usable and other truly unlearned skills are locked");
         h.assertTrue(CombatHudSkillRules.learned(ordinary, 0, true) && !CombatHudSkillRules.learned(shell, 0, true)
                         && CombatHudSkillRules.blockingCooldown(20, true, 0, -1, 0) == 0
-                        && CombatHudSkillRules.enoughMana(ordinary, 0, true, false, 0),
+                        && CombatHudSkillRules.enoughMana(ordinary, 0, true, 0),
                 "Training flags apply individually and the shell still requires a learned rank");
-        h.assertTrue(CombatHudSkillRules.freePreparation(anchor, true)
-                        && CombatHudSkillRules.enoughMana(anchor, 0, false, true, 0)
-                        && !CombatHudSkillRules.freePreparation(ordinary, true)
-                        && !CombatHudSkillRules.freePreparation(anchor, false),
-                "Only the preparation anchor waives payment");
+        h.assertTrue(CombatHudSkillRules.status(true, false, 0, 0, -1, true, false)
+                        == SkillStatus.UNAVAILABLE && !CombatHudSkillRules.enoughMana(anchor, 0, false, 0),
+                "Opening W requires no skill point but still respects phase and mana");
         var fixed = FirstGroupSkills.node("yike", 4);
         var mobile = FirstGroupSkills.node("yike", 5);
         h.assertTrue(FirstGroupSkills.resolve(CharacterType.YIKE, CharacterType.SLOT_E, Map.of(fixed.getId(), 2)) == fixed

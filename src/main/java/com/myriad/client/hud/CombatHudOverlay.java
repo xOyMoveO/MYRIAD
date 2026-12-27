@@ -1,6 +1,8 @@
 package com.myriad.client.hud;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.gui.astral.Astral;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.render.HealthBarFx;
 import com.myriad.client.render.HealthBarMotion;
@@ -45,6 +47,8 @@ public final class CombatHudOverlay {
 
     public static void resetMotion() {
         SELF_HEALTH_MOTION.clear();
+        java.util.Arrays.fill(previousCooldown, 0);
+        java.util.Arrays.fill(readyUntil, 0);
     }
 
     static {
@@ -264,7 +268,11 @@ public final class CombatHudOverlay {
         int panelTop = bodyTop + 3;
         int panelRight = layout.width();
         int panelBottom = bodyTop + bodyHeight - 1;
-        boolean lowHp = state.health() / Math.max(1.0F, state.maxHealth()) < .25F;
+        boolean lowHp = state.health() / Math.max(1.0F, state.maxHealth()) < .30F;
+        if (Astral.enabled() && Option.HUD_DECOR.on()) {
+            drawAstral(gui, font, layout, state, roleRows, controls, skin, live);
+            return;
+        }
 
         drawMobaFrame(gui, panelLeft, panelTop, panelRight - panelLeft, panelBottom - panelTop, lowHp);
 
@@ -318,6 +326,82 @@ public final class CombatHudOverlay {
 
         // Floating role status & control pills cleanly tucked above the main frame
         drawFloatingHeader(gui, font, layout, state, roleRows, controls, panelLeft, panelRight, bodyTop, full, skin);
+    }
+
+    private static final int[] previousCooldown = new int[4];
+    private static final long[] readyUntil = new long[4];
+
+    /** Shared with the layout editor. Text and critical marks always remain fully opaque. */
+    public static void plate(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        int opacity = Option.HUD_OPACITY.value();
+        if (opacity == 100 && Option.HUD_DECOR.on()) {
+            Astral.panel(g, x, y, w, h);
+        } else {
+            g.fill(x, y, x + w, y + h, (opacity * 238 / 100 << 24) | 0x07162B);
+            border(g, x, y, w, h, (opacity * 218 / 100 << 24) | 0xD8B470);
+        }
+    }
+
+    private static void drawAstral(GuiGraphicsExtractor g, Font font, Layout layout, Snapshot state,
+            List<CombatHudRoleStatus.Row> roles, List<Component> controls, boolean skin, boolean live) {
+        int w = layout.width(), y = layout.bodyTop(), h = layout.height() - y;
+        boolean full = !layout.attackRow(), portrait = !layout.compact();
+        int x = portrait ? h - 1 : 6;
+        plate(g, 0, y, w, h);
+        if (portrait) {
+            int size = h - 13;
+            CharacterPortrait.draw(g, state.character(), 6, y + 6, size, 1f);
+            border(g, 5, y + 5, size + 2, size + 2, Astral.GOLD);
+            // The portrait and trim change per hero. Slot positions do not.
+            int accent = roles.isEmpty() ? Astral.JADE : roles.getFirst().color();
+            g.fill(9, y + 5, 4 + size, y + 6, accent);
+            String badge = "Lv." + state.level();
+            int bw = font.width(badge) + 6, bx = 6 + (size - bw) / 2;
+            g.fill(bx, y + h - 14, bx + bw, y + h - 3, 0xEF050F20);
+            border(g, bx, y + h - 14, bw, 11, Astral.GOLD);
+            g.text(font, badge, bx + 3, y + h - 13, Astral.GOLD, false);
+        } else {
+            g.text(font, "Lv." + state.level(), 2, y - 9, Astral.GOLD);
+        }
+        drawHealth(g, font, state, x, w - 6, y + 4, 10, skin, live);
+        if (state.maxMana() > 0 || state.character() == com.myriad.character.CharacterType.FENJUE)
+            drawManaOrHeat(g, font, state, x, w - 6, y + 15, 8, skin);
+        g.fill(x, y + 24, w - 6, y + 26, 0xDD031122);
+        int xp = state.maxLevel() ? w - 6 - x : length(w - 6 - x, state.xp() / (float)Math.max(1, state.xpToNext()));
+        g.fill(x, y + 24, x + xp, y + 26, Astral.GOLD);
+        int size = full ? 25 : 21, sy = y + 29, gap = full ? 5 : 3;
+        drawSkillSlot(g, font, state.passive(), x, sy + 1, size - 2, true, skin, 0);
+        drawCornerKeyTag(g, font, x, sy + size - 1, label("passive").getString(), false);
+        var data = live ? ClientDataHolder.get() : null;
+        long now = net.minecraft.util.Util.getMillis();
+        for (int i = 0; i < 4; i++) {
+            Slot slot = state.activeSlots().get(i);
+            int sx = x + (i + 1) * (size + gap) - 2;
+            boolean ultimate = i == 3;
+            int actual = ultimate ? size + 2 : size;
+            int top = ultimate ? sy - 1 : sy;
+            drawSkillSlot(g, font, slot, sx, top, actual, false, skin, sy + size + 2);
+            if (!live) continue;
+            if (previousCooldown[i] > 0 && slot.status() == SkillStatus.READY) readyUntil[i] = now + 180;
+            previousCooldown[i] = slot.cooldownTicks();
+            if (ultimate && slot.status() == SkillStatus.READY || now < readyUntil[i] && Astral.motion())
+                border(g, sx - 1, top - 1, actual + 2, actual + 2, ultimate ? Astral.GOLD : Astral.JADE);
+            if (data != null && data.skillPoints() > 0 && FirstGroupSkills.learnError(data.characterId(),
+                    data.skillLevels(), data.skillPoints(), data.level(), slot.skill().getId(),
+                    !data.buffs().containsKey("g1_legacy_skill_budget")) == null) {
+                g.fill(sx, top, sx + 8, top + 8, 0xEC102B33);
+                g.text(font, "+", sx + 1, top, slot.rank() == 0 ? Astral.JADE : Astral.GOLD, false);
+            }
+        }
+        int side = x + 5 * (size + gap) - 1;
+        drawAttackBox(g, font, state, side, sy, 21, skin);
+        if (full) drawGoldBox(g, font, state, side + 23, sy, w - 4 - side - 23, 21, skin);
+        if (state.skillPoints() > 0) drawSkillPoints(g, font, state.skillPoints(), side + 23, y + h - 10);
+        if (state.health() < .15f * state.maxHealth()) {
+            g.fill(x + 1, y + 5, x + 11, y + 13, 0xFFE24045);
+            g.text(font, "!", x + 5, y + 5, WHITE, false);
+        }
+        drawFloatingHeader(g, font, layout, state, roles, controls, 0, w, y, full, skin);
     }
 
     private static void drawMobaFrame(GuiGraphicsExtractor gui, int x, int y, int w, int h, boolean lowHp) {
@@ -486,7 +570,8 @@ public final class CombatHudOverlay {
         int innerY = y + 1;
         int innerH = h - 2;
         float maxHp = Math.max(1.0F, state.maxHealth());
-        boolean lowHp = state.health() / maxHp < 0.25F;
+        float ratio = state.health() / maxHp;
+        boolean lowHp = ratio < .30F;
         int filled = length(interior, state.health() / maxHp);
         int hpEnd = innerX + filled;
         float flash = live && trailOn ? SELF_HEALTH_MOTION.flashAlpha(nowMs) : 0.0F;
@@ -499,8 +584,15 @@ public final class CombatHudOverlay {
             }
         }
         if (filled > 0) {
-            if (barSkin) {
-                // Classic vibrant emerald self-HP bar (switches to crimson below 25%)
+            if (Astral.enabled()) {
+                int color = lowHp ? 0xFFE54B56 : ratio <= .50f ? 0xFFE5A544 : 0xFF139C8D;
+                gui.fill(innerX, innerY, hpEnd, innerY + innerH, color);
+                gui.fill(innerX, innerY, hpEnd, innerY + 1, 0x78F1FFEA);
+                if (lowHp && trailOn && Astral.motion() && !Option.FLASH_LIMIT.on()) {
+                    int alpha = (int)(58 + 46 * Math.cos(nowMs * .006));
+                    gui.fill(innerX, innerY, hpEnd, innerY + innerH, (alpha << 24) | 0xFFBB99);
+                }
+            } else if (barSkin) {
                 HealthBarSkin.drawFill(gui, lowHp ? HealthBarSkin.Fill.LOW_HP : HealthBarSkin.Fill.SELF,
                         innerX, innerY, filled, innerH, false);
                 if (filled > 2 && filled < interior && state.shield() <= 0) {
@@ -647,7 +739,8 @@ public final class CombatHudOverlay {
         gui.pose().scale(ts);
         gui.text(font, gold, -font.width(gold) / 2, -4, AMBER);
         gui.pose().popMatrix();
-        drawCornerKeyTag(gui, font, x, y + h, "E", false);
+        drawCornerKeyTag(gui, font, x, y + h,
+                fit(font, TacticalBeltOverlay.keyCap(Minecraft.getInstance().options.keyInventory), 15), false);
     }
 
     private static int effectiveCooldownTotal(Slot slot) {

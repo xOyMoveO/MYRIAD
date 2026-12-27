@@ -1,0 +1,15 @@
+MYRIAD • Astral interface audio
+Scope: assets/myriad/sounds/interface/*.ogg
+
+Original music, effects and fictional Chinese character dialogue were created
+for MYRIAD using OpenAI Sound from project descriptions and scripts. No external
+song, stock recording, real-person voice sample or reference audio was supplied.
+Lossless edit masters and cue sheets are kept in art_source/interface-audio/.
+They follow the non-code asset terms in META-INF/LICENSE-SCOPE.txt.
+
+The interface suite and seven effects are edited from music.flac, sfx.flac
+and heart.flac. Filenames beginning voice_ use the corresponding character's
+voice reel. tools/audio/prepare_interface.py applies the cue boundaries, fades,
+channel conversion and gain before encoding 48 kHz Vorbis. The music is streamed
+in stereo. Short effects and spoken cues are mono. No voice IDs, private workspace
+data or continuation files are needed to build or play the mod.

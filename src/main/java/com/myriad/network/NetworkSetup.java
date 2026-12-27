@@ -1314,6 +1314,9 @@ public final class NetworkSetup {
     public static void register() {
         BattleSnapshots.initialize();
         NetworkProtocol.register();
+        com.myriad.game.MatchReport.register();
+        PayloadTypeRegistry.clientboundPlay().register(com.myriad.network.payload.MatchScenePayload.TYPE,
+                com.myriad.network.payload.MatchScenePayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(WeaponPosePayload.TYPE, WeaponPosePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(YikeStatePayload.TYPE, YikeStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SulanEyesPayload.TYPE, SulanEyesPayload.CODEC);

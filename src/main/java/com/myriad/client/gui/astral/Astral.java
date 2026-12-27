@@ -78,6 +78,13 @@ public final class Astral {
         }
         g.disableScissor();
     }
+    static void sharpLayer(GuiGraphicsExtractor g,int w,int h,int percent) {
+        var id=texture("title");
+        if(id==null || percent<=0) return;
+        int sw=Math.round(h*16f/9);
+        int tint=(Math.clamp(percent,0,100)*255/100)<<24 | 0xffffff;
+        g.blit(RenderPipelines.GUI_TEXTURED,id,w-sw,0,0,0,sw,h,sw,h,tint);
+    }
     public static void panel(GuiGraphicsExtractor g,int x,int y,int w,int h) {
         int corner=Math.clamp(h/10,6,12);
         nine(g,"panel",x,y,w,h,128,128,48,48,corner,corner,0xee10213b);

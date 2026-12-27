@@ -75,7 +75,7 @@ public final class ModShieldSystem {
             float used = Math.min(left, earliest.remaining);
             // Only the effective layer can earn protection, including highest-only shield families.
             if (used > 0 && hit != null)
-                com.myriad.game.arena.MatchAssists.absorbed(earliest.owner, hit.getEntity(), player);
+                com.myriad.game.arena.MatchAssists.absorbed(earliest.owner, hit.getEntity(), player, used);
             String group = earliest.group;
             if (group.isEmpty()) {
                 earliest.remaining -= used;
@@ -99,6 +99,14 @@ public final class ModShieldSystem {
         }
         float absorbed = damage - left;
         updateValue(player, layers, absorbed > 0.0f);
+        if (hit != null && absorbed > 0 && player instanceof ServerPlayer owner
+                && owner.connection != null && com.myriad.game.ModState.isActiveFor(owner)
+                && !(owner instanceof com.myriad.game.ai.AiHeroPlayer)) {
+            // Only the shield owner learns the absorbed amount. This is never attacker DPS.
+            com.myriad.network.Packets.sendToPlayer(owner, new com.myriad.network.NetworkSetup.DamageFloatPayload(
+                    com.myriad.client.overlay.DamageFloater.TYPE_ABSORBED, Math.max(1, Math.round(absorbed)), false,
+                    owner.getX(), owner.getY(), owner.getZ()));
+        }
         return absorbed;
     }
 

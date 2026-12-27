@@ -60,6 +60,8 @@ public final class EnemyHealthBars {
 
     public static boolean managed(Entity target) {
         if (target instanceof com.myriad.game.lane.LaneMinionEntity) return true;
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity
+                && com.myriad.client.gui.astral.Astral.enabled()) return true;
         var custom = target.getCustomName();
         if (custom == null) return false;
         if (custom.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text)
@@ -72,7 +74,7 @@ public final class EnemyHealthBars {
         HealthPlate.Motion m = motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion());
         m.update(e, now);
         gui.pose().pushMatrix();
-        gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,22);
+        gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,46);
         HealthPlate.draw(gui,font,e,name,HealthPlate.number(e,true),false,false,m,now);
         gui.pose().popMatrix();
     }
@@ -175,6 +177,7 @@ public final class EnemyHealthBars {
         for (Entry e : snapshot.entries()) {
             var target = world.getEntity(e.entityId());
             if (target == null || visible(target) == null) continue;
+            if (e.kind().building() && !com.myriad.client.gui.astral.Astral.enabled()) continue;
             double headLift = e.kind() == Kind.HERO ? .42 : .30;
             Vec3 head = target.getPosition(partialTick).add(0, target.getBbHeight() + headLift, 0);
             Vec3 offset = head.subtract(camera.position());
@@ -190,6 +193,8 @@ public final class EnemyHealthBars {
                 }
             }
             String name = com.myriad.MyriadClient.entityDisplayName(target);
+            // The server-supplied building title already contains health. Never duplicate the number row.
+            if (e.kind().building() && !HealthOptions.enabled(HealthOptions.Toggle.NUMBERS)) name = "";
             plates.add(new Plate(e,name,x,y,eye.distanceTo(target),false,target==observer));
             seen.add(e.playerId());
             motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion()).update(e,now);

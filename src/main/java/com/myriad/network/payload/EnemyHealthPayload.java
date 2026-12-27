@@ -19,9 +19,10 @@ public record EnemyHealthPayload(Identifier dimension, long sequence, List<Entry
     }
 
     public enum Kind {
-        HERO(12,40), BOSS(20,40), DUMMY(12,40), MONSTER(12,24), MINION(12,24);
+        HERO(12,40), BOSS(20,40), DUMMY(12,40), MONSTER(12,24), MINION(12,24), TOWER(16,40), CRYSTAL(18,40);
         public final int full, limit;
         Kind(int full, int limit) { this.full = full; this.limit = limit; }
+        public boolean building() { return this == TOWER || this == CRYSTAL; }
         public boolean visible(double squared) { return squared <= limit * limit; }
     }
 

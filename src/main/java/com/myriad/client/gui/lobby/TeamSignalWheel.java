@@ -2,7 +2,8 @@ package com.myriad.client.gui.lobby;
 
 import com.myriad.client.TeamSignalClient;
 import com.myriad.game.signal.SignalWheelGeometry;
-import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.game.signal.SignalChoice;
+import com.myriad.client.render.MinimapOverlay;
 import com.myriad.network.payload.TeamSignalRequest;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -35,11 +36,12 @@ public final class TeamSignalWheel {
         if (camera == null || mc.level == null) return;
         TacticalSupplyWheel.cancel();
         Vec3 origin = camera.getEyePosition();
+        Vec3 onMap = MinimapOverlay.signalPoint();
         Vec3 end = com.myriad.game.signal.TeamSignalTargeting.end(origin, camera.getLookAngle());
         var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(origin, end,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.NONE, camera));
-        point = com.myriad.game.signal.TeamSignalTargeting.select(origin, camera.getLookAngle(), hit, mc.hitResult);
+        point = onMap != null ? onMap : com.myriad.game.signal.TeamSignalTargeting.select(origin, camera.getLookAngle(), hit, mc.hitResult);
         open = true;
         cursorX = 0.0;
         cursorY = 0.0;
@@ -84,7 +86,7 @@ public final class TeamSignalWheel {
 
     /** Routes grabbed mouse movement into the signal wheel's virtual cursor without turning the camera. */
     public static boolean consumeMouseDelta(double rawDx, double rawDy) {
-        if (!open) return false;
+        if (!open) return MinimapOverlay.movePointer(rawDx, rawDy);
         var mc = Minecraft.getInstance();
         var win = mc.getWindow();
         double scaleX = win.getGuiScaledWidth() / (double) Math.max(1, win.getScreenWidth());
@@ -126,11 +128,11 @@ public final class TeamSignalWheel {
             gui.fill(cx + b, cy + dy, cx + a, cy + dy + 2, 0xA91A2635);
         }
         var font = mc.font;
-        for (int i = 0; i < 7; i++) {
-            double angle = i * Math.PI * 2 / 7 - Math.PI / 2;
-            int color = TeamSignalKind.values()[i].color;
+        for (int i = 0; i < SignalChoice.COUNT; i++) {
+            double angle = i * Math.PI * 2 / SignalChoice.COUNT - Math.PI / 2;
+            int color = SignalChoice.get(i).color();
             if (i == selected) {
-                for (double a = angle - Math.PI / 7 + .03; a < angle + Math.PI / 7 - .03; a += .055) {
+                for (double a = angle - Math.PI / SignalChoice.COUNT + .03; a < angle + Math.PI / SignalChoice.COUNT - .03; a += .055) {
                     for (int r = inner + 2; r < outer; r += 4) {
                         int x = cx + (int) (Math.cos(a) * r), y = cy + (int) (Math.sin(a) * r);
                         gui.fill(x - 2, y - 2, x + 2, y + 2, 0x806D849A);
@@ -140,13 +142,13 @@ public final class TeamSignalWheel {
             int x = cx + (int) (Math.cos(angle) * (inner + outer) * .5);
             int y = cy + (int) (Math.sin(angle) * (inner + outer) * .5);
             TeamSignalClient.glyph(gui, x, y - 5, color, i == selected ? 6 : 4, i);
-            String label = Component.translatable(TeamSignalKind.values()[i].key() + ".short").getString();
+            String label = Component.translatable(SignalChoice.get(i).key() + ".short").getString();
             gui.text(font, label, x - font.width(label) / 2, y + 5, color);
         }
         String center = Component.translatable(
-                selected < 0 ? "signal.myriad.cancel" : TeamSignalKind.values()[selected].key() + ".short").getString();
+                selected < 0 ? "signal.myriad.cancel" : SignalChoice.get(selected).key() + ".short").getString();
         gui.text(font, center, cx - font.width(center) / 2, cy - 4, 0xFFFFFFFF);
-        int accent = selected >= 0 ? (0xFF000000 | (TeamSignalKind.values()[selected].color & 0x00FFFFFF)) : 0xFFE3EDF5;
+        int accent = selected >= 0 ? (0xFF000000 | (SignalChoice.get(selected).color() & 0x00FFFFFF)) : 0xFFE3EDF5;
         TacticalSupplyWheel.drawVirtualCursor(gui, cx, cy, cursorX, cursorY, accent);
         int hintY = cy + outer + 8;
         for (var line : font.split(Component.translatable("signal.myriad.hold_hint"), Math.max(80, width - 12))) {

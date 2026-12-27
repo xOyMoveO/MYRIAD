@@ -614,7 +614,7 @@ public final class AiMacroAndHeroRosterChecks {
 
         // Finish match by destroying enemy crystal and confirm clean teardown.
         GameManager.get().crystalDestroyed(Faction.GUARDIAN, now);
-        now++;
+        now += 100;
         suite.clock(now);
         GameManager.get().tick(server, now);
         suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats(),

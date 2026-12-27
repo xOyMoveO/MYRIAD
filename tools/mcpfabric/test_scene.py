@@ -2,12 +2,40 @@
 import unittest
 from unittest.mock import Mock
 
+import capture_match
 import capture_scene as scene
 import scene_setup as setup
 from scene_media import timeline
 
 
 class SceneTests(unittest.TestCase):
+    def test_stage_ticks_and_duplicate_samples(self):
+        def event(name, tick, remain):
+            return dict(scenePacket=name, scenePacketTick=tick, scenePacketRemaining=remain)
+        track = [event("CLEAR", 0, 0), event("OPENING", 650, 60), event("OPENING", 670, 40),
+                 event("PREPARATION", 730, 80), event("LIVE", 810, 0),
+                 event("VICTORY", 920, 80), event("CLEAR", 1000, 0)]
+        self.assertEqual(capture_match.verify_ticks(track, "OPENING", "PREPARATION"), 710)
+        self.assertEqual(capture_match.verify_ticks(track, "PREPARATION", "LIVE"), 810)
+        self.assertEqual(capture_match.verify_ticks(track, "VICTORY", "CLEAR"), 1000)
+        with self.assertRaisesRegex(RuntimeError, "no CLEAR"):
+            capture_match.verify_ticks(track[:-1], "VICTORY", "CLEAR")
+        track[-1]["scenePacketTick"] += 1
+        with self.assertRaisesRegex(RuntimeError, "deadline"):
+            capture_match.verify_ticks(track, "VICTORY", "CLEAR")
+
+    def test_ending_only_is_distinct_evidence(self):
+        partial = {"kind": "live", "test_id": "scene:match-clock-ending"}
+        full = {"kind": "live", "test_id": "scene:match-clock-party"}
+        self.assertTrue(scene.evidence.rerun_command(partial).endswith("capture-match --ending-only"))
+        self.assertTrue(scene.evidence.rerun_command(full).endswith("capture-match --party"))
+
+    def test_actual_button_bounds(self):
+        state = dict(uiButtons=[dict(key="lobby.myriad.join", active=False, x=9, y=14),
+                                dict(key="lobby.myriad.propose", active=True, x=405, y=203)])
+        self.assertIsNone(setup.button_center(state, "lobby.myriad.join"))
+        self.assertEqual(setup.button_center(state, "lobby.myriad.propose"), (405, 203))
+
     def test_config_and_retry(self):
         config = scene.configuration({"preset": "chixiao-wave"}, "blocked")
         self.assertEqual(config["cases"], ["blocked"])

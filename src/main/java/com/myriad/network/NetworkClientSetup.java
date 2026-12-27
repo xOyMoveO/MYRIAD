@@ -56,6 +56,9 @@ final class NetworkClientSetup {
     private NetworkClientSetup() {}
 
     static void register() {
+        com.myriad.client.state.MatchResultsStore.register();
+        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.MatchScenePayload.TYPE,
+                (payload, context) -> com.myriad.client.state.MatchScene.receive(payload));
         ClientConfigurationNetworking.registerGlobalReceiver(NetworkProtocol.VersionPayload.TYPE, (payload, context) -> {
             if (payload.version() != NetworkProtocol.VERSION) {
                 context.responseSender().disconnect(NetworkProtocol.mismatch());
@@ -65,6 +68,7 @@ final class NetworkClientSetup {
             context.responseSender().sendPacket(new NetworkProtocol.VersionPayload(NetworkProtocol.VERSION));
         });
         ClientConfigurationConnectionEvents.COMPLETE.register((listener, client) -> {
+            // Ordinary servers never advertise our protocol. An advertised protocol still requires a matching challenge.
             if (!MATCHED.remove(listener) && ClientConfigurationNetworking.canSend(NetworkProtocol.VersionPayload.TYPE))
                 ClientConfigurationNetworking.getSender().disconnect(NetworkProtocol.mismatch());
         });
@@ -116,11 +120,16 @@ final class NetworkClientSetup {
                 (payload, context) -> com.myriad.client.RespawnSpectatorView.update(
                 payload.active(), payload.targetName()));
         ClientPlayNetworking.registerGlobalReceiver(KillAnnouncementPayload.TYPE,
-                (payload, context) -> com.myriad.client.overlay.KillAnnouncementOverlay.show(
+                (payload, context) -> {
+            com.myriad.client.audio.InterfaceAudio.kill(payload.multiKill(), payload.firstBlood());
+            com.myriad.client.overlay.KillAnnouncementOverlay.show(
                 payload.killerId(), payload.killerName(), payload.victimId(),
-                payload.victimName(), payload.multiKill()));
+                payload.victimName(), payload.multiKill(), payload.flags());
+        });
         ClientPlayNetworking.registerGlobalReceiver(MatchTabPayload.TYPE,
-                (payload, context) -> com.myriad.client.overlay.MatchTabOverlay.update(payload));
+                (payload, context) -> {
+            com.myriad.client.overlay.MatchTabOverlay.update(payload);
+        });
         ClientPlayNetworking.registerGlobalReceiver(TeamStatusPayload.TYPE,
                 (payload, context) -> com.myriad.client.hud.TeamHudOverlay.update(payload));
         ClientPlayNetworking.registerGlobalReceiver(HitBloodPayload.TYPE,
@@ -242,8 +251,9 @@ final class NetworkClientSetup {
                 payload.durationTicks()));
         ClientPlayNetworking.registerGlobalReceiver(ProgressAction.Receipt.TYPE, (receipt, context) -> {
             var gate = com.myriad.client.gui.choice.FirstGroupScreen.progressGate();
-            if (gate.receive(receipt.sequence()) && receipt.applied())
-                com.myriad.client.UiFeedback.receive(1);
+            if (!gate.receive(receipt.sequence())) return;
+            com.myriad.client.gui.choice.FirstGroupScreen.onReceipt(receipt.applied());
+            if (receipt.applied()) com.myriad.client.UiFeedback.receive(1);
         });
         ClientPlayNetworking.registerGlobalReceiver(HitFeedbackPayload.TYPE,
                 (payload, context) -> com.myriad.client.HitFeedback.receive(payload));

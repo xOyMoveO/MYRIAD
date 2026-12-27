@@ -1,6 +1,7 @@
 MYRIAD interface asset sources
 
 assets/myriad/textures/gui/astral/
+assets/myriad/textures/gui/sprites/tooltip/astral/
   title, lobby, lane and thunder are unmodified original background illustrations
   from xOyMoveO/MYRIAD, commit b8f1a2ef49dda7bc6c938c30376730807893569f,
   art_source/interface/art/. The design handoff records AI-assisted artwork.

@@ -193,10 +193,12 @@ public final class PlayerLifecycleSystem {
             manager.tick(server, server.overworld().getGameTime());
             com.myriad.game.ai.AiMatchRuntime.tickServer(server, server.overworld().getGameTime());
             manager.checkTimeout(server.overworld().getGameTime());
-            MonsterManager.tick(arena);
-            LaneSystem.tick(arena);
-            MapSystem.tick(arena);
-            TacticalSupplySystem.tick(arena);
+            if (manager.getPhase() != GameManager.Phase.ENDED) {
+                MonsterManager.tick(arena);
+                LaneSystem.tick(arena);
+                MapSystem.tick(arena);
+                TacticalSupplySystem.tick(arena);
+            }
         }
         // 即使模组刚被关闭也要继续发送一次“关闭迷雾”，避免客户端保留旧可见列表。
         if (manager != null && arena != null && (!managedRealm || ModState.isEnabled())) {

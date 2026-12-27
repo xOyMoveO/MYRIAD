@@ -86,7 +86,8 @@ public final class MatchProgress {
             var mObj = root.getAsJsonObject("match");
             savedAiMatch = mObj.has("aiMatch") && mObj.get("aiMatch").getAsBoolean();
         }
-        if (savedAiMatch) {
+        boolean frozen = hasFrozenResult(root);
+        if (savedAiMatch && !frozen) {
             // Unfinished AI matches are never resumed across restarts: mark no-fault abort and return humans to lobby.
             GameManager.abortRestoredAiMatch(root.get("match"), server);
             ModState.resume(root.get("enabled").getAsBoolean(), root.has("session") ? root.get("session").getAsString() : "");
@@ -101,6 +102,9 @@ public final class MatchProgress {
             }
             return;
         }
+        // Only the immutable result and the original ending deadline survive. Neither AI
+        // controllers nor live objectives are restored and endMatch is never evaluated again.
+        if (savedAiMatch) com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         GameManager.restore(root.get("match"), server);
         ModState.resume(root.get("enabled").getAsBoolean(), root.has("session") ? root.get("session").getAsString() : "");
         TrainingMode.setEnabled(root.has("training") && root.get("training").getAsBoolean());
@@ -113,8 +117,18 @@ public final class MatchProgress {
                 LaneSystem.restore(arena, root.getAsJsonObject("lanes"));
                 MonsterManager.restore(arena, root.getAsJsonObject("monsters"));
             }
+        }
+        if (ModState.isEnabled() && (GameManager.get().getPhase() == GameManager.Phase.PLAYING || frozen)) {
             HeroRespawnSystem.restore(root.get("respawns"));
         }
+    }
+
+    private static boolean hasFrozenResult(JsonObject root) {
+        if (!(root.get("match") instanceof JsonObject match)
+                || !(match.get("phase") instanceof com.google.gson.JsonPrimitive phase)
+                || !GameManager.Phase.ENDED.name().equals(phase.getAsString())
+                || !(match.get("pendingResults") instanceof JsonObject result)) return false;
+        return result.get("entries") instanceof com.google.gson.JsonArray rows && !rows.isEmpty();
     }
 
     /** Host leaving a local/LAN world ends the session before the final checkpoint. */

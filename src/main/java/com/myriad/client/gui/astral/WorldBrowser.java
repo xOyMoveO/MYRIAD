@@ -291,9 +291,9 @@ public final class WorldBrowser extends Screen {
             long bytes = size.getNow(-2L);
             String value = bytes == -2 ? "…" : bytes < 0 ? "—" : String.format(Locale.ROOT, "%.1f MiB", bytes / 1048576D);
             label(g, body(Component.literal(selectedId + "  ·  " + value)), width / 2, centerY - 3 * unit,
-                    2 * half - gap, 1, MUTED);
+                    2 * half - gap, Math.max(1F, unit * .044F), MUTED);
             label(g, body(message != null ? message : tr("drop")), width / 2, centerY - 2 * unit,
-                    2 * half - gap, 1, JADE);
+                    2 * half - gap, Math.max(1F, unit * .044F), JADE);
         } else {
             image(g, "mark", left, gap, unit, unit);
             int room = Math.min(widthUsed / 4, 4 * unit);
@@ -351,20 +351,22 @@ public final class WorldBrowser extends Screen {
             int pad = Math.max(3, gap);
             panel(g, x, y, w, h);
             int iw = compact ? Math.min(w / 4, (h - 2 * pad) * 16 / 9) : w - 2 * pad;
-            int ih = compact ? h - 2 * pad : Math.max(10, h - 3 * pad - 29);
+            float scale = Math.max(1F, Math.min(unit * .045F, compact ? h / 24F : h / 80F));
+            int line = Math.round(11 * scale);
+            int ih = compact ? h - 2 * pad : Math.max(10, h - 3 * pad - 3 * line);
             covers.draw(g, level.getLevelId(), x + pad, y + pad, iw, ih);
             int start = compact ? x + iw + 2 * pad : x + pad;
             int room = x + w - pad - start;
-            int mid = start + room / 2, baseline = compact ? y + h / 2 : y + h - pad - 15;
+            int mid = start + room / 2, baseline = compact ? y + h / 2 : y + h - pad - 3 * line / 2;
             boolean hot = isHoveredOrFocused();
             if (compact) {
-                label(g, name, start + room / 5, baseline, room * 2 / 5 - gap, 1.11F, WHITE);
-                label(g, detail, start + room * 3 / 5, baseline, room * 2 / 5 - gap, 1F, MUTED);
-                label(g, timestamp, start + room * 9 / 10, baseline, room / 5 - gap, 1F, GOLD);
+                label(g, name, start + room / 5, baseline, room * 2 / 5 - gap, 1.1F * scale, WHITE);
+                label(g, detail, start + room * 3 / 5, baseline, room * 2 / 5 - gap, scale, MUTED);
+                label(g, timestamp, start + room * 9 / 10, baseline, room / 5 - gap, scale, GOLD);
             } else {
-                label(g, name, mid, baseline - 10, room, 1.1F, WHITE);
-                label(g, detail, mid, baseline + 1, room, 1F, MUTED);
-                label(g, timestamp, mid, baseline + 11, room, 1F, GOLD);
+                label(g, name, mid, baseline - line, room, 1.1F * scale, WHITE);
+                label(g, detail, mid, baseline, room, scale, MUTED);
+                label(g, timestamp, mid, baseline + line, room, scale, GOLD);
             }
             if (selected == level || hot) {
                 g.outline(x, y, w, h, hot ? WHITE : JADE);

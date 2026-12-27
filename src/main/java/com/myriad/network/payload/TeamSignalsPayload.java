@@ -21,7 +21,7 @@ public record TeamSignalsPayload(String dimension,int faction,List<Entry> entrie
         if(team<0||team>2||count<0||count>LIMIT)throw new IllegalArgumentException("Invalid signal snapshot");
         var list=new ArrayList<Entry>(); for(int i=0;i<count;i++){var e=new Entry(b.readLong(),b.readUUID(),b.readUtf(64),b.readVarInt(),
                 new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readVarInt());
-            if(e.serial<=0||!com.myriad.game.signal.TeamSignalKind.valid(e.kind)||!TeamSignalRequest.finite(e.position)||e.remaining<1||e.remaining>LIFE)
+            if(e.serial<=0||!com.myriad.game.signal.SignalChoice.valid(e.kind)||!TeamSignalRequest.finite(e.position)||e.remaining<1||e.remaining>LIFE)
                 throw new IllegalArgumentException("Invalid signal entry"); list.add(e);}
         return new TeamSignalsPayload(dim,team,list); }
     @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}

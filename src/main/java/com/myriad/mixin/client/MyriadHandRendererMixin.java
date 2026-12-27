@@ -27,6 +27,7 @@ public abstract class MyriadHandRendererMixin {
     private void myriad$authoredHands(PlayerRenderState player,FirstPersonHandsAndItemsRenderState hands,
             float partial,float pitch,InteractionHand hand,float swing,ItemStack item,float height,
             PoseStack pose,SubmitNodeCollector collector,int light,CallbackInfo ci) {
+        if (com.myriad.client.state.MatchScene.cinematic()) { ci.cancel(); return; }
         if(hands.isScoping||player.avatarRenderState==null)return;
         HandRenderContext event=new HandRenderContext(hand,item,pose,collector,light,partial,height,swing);
         MyriadClient.onRenderHand(event);

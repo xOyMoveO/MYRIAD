@@ -87,27 +87,33 @@ public final class MatchAssists {
 
     public static void controlled(ServerPlayer owner, LivingEntity target) {
         GameManager manager = opponents(owner, target);
-        if (manager != null && owner.isAlive() && target.isAlive())
+        if (manager != null && owner.isAlive() && target.isAlive()) {
             manager.assists().hit(owner.getUUID(), target.getUUID(), target.level().getGameTime(), 0, true);
+            manager.report().controlled(owner.getUUID());
+        }
     }
 
     public static void healed(ServerPlayer owner, LivingEntity target, float gained) {
         if (!(target instanceof ServerPlayer ally) || owner == ally || owner.level() != ally.level() || !(gained > 0)) return;
         GameManager manager = match(ally);
-        if (manager != null && manager == match(owner) && manager.factionOf(owner) == manager.factionOf(ally))
+        if (manager != null && manager == match(owner) && manager.factionOf(owner) == manager.factionOf(ally)) {
             manager.assists().protect(owner.getUUID(), ally.getUUID(), ally.level().getGameTime());
+            manager.report().healed(owner.getUUID(), gained);
+        }
     }
 
     /** A consumed shield proves both the enemy interaction and protection of this particular ally. */
-    public static void absorbed(UUID shieldOwner, Entity attacker, LivingEntity target) {
+    public static void absorbed(UUID shieldOwner, Entity attacker, LivingEntity target, float used) {
         GameManager manager = opponents(attacker, target);
         if (manager == null) return;
         var ledger = manager.assists();
         long now = target.level().getGameTime();
         ledger.hit(attacker.getUUID(), target.getUUID(), now, 0, false);
         if (shieldOwner != null && !shieldOwner.equals(target.getUUID())
-                && manager.queueFaction(shieldOwner) == manager.queueFaction(target.getUUID()))
+                && manager.queueFaction(shieldOwner) == manager.queueFaction(target.getUUID())) {
             ledger.rescue(attacker.getUUID(), shieldOwner, target.getUUID(), now);
+            manager.report().shielded(shieldOwner, used);
+        }
     }
 
     public void hit(UUID owner, UUID target, long now, float health, boolean control) {

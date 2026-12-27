@@ -1,6 +1,11 @@
 package com.myriad.client.overlay;
 
 import java.util.UUID;
+import java.util.ArrayDeque;
+import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.hud.CombatHudOverlay;
+import com.myriad.client.hud.HudGeometry;
+import com.myriad.network.payload.KillAnnouncementPayload;
 
 import com.myriad.registry.ModSounds;
 
@@ -16,6 +21,10 @@ import net.minecraft.world.entity.player.PlayerSkin;
 /** 屏幕顶端英雄击杀播报：击杀者头像、击杀文字、阵亡者头像及多杀称号。 */
 public final class KillAnnouncementOverlay {
     private static final int DURATION_TICKS = 40;
+    private record Event(UUID killer, String from, UUID victim, String to, long created) {}
+    private static final ArrayDeque<Event> feed = new ArrayDeque<>();
+    private static int priority;
+    private static String headline;
     private static UUID killerId;
     private static UUID victimId;
     private static String killerName = "";
@@ -26,19 +35,37 @@ public final class KillAnnouncementOverlay {
     private KillAnnouncementOverlay() { }
 
     public static void show(UUID newKillerId, String newKillerName, UUID newVictimId,
-                            String newVictimName, int newMultiKill) {
+                            String newVictimName, int newMultiKill, int flags) {
         Minecraft minecraft = Minecraft.getInstance();
         com.myriad.client.firstperson.dagger.CenduMotion.kill(newKillerId);
         if (newKillerId != null && com.myriad.client.ClientDataHolder.modEnabled()) {
             com.myriad.client.firstperson.heavy.RivetHeldView.salute(newKillerId);
         }
         if (!com.myriad.client.state.ClientPreferences.Option.KILLS.on()) { clear(); return; }
+        long now = minecraft.level == null ? 0 : minecraft.level.getGameTime();
+        if (Astral.enabled()) {
+            feed.addFirst(new Event(newKillerId, newKillerName, newVictimId, newVictimName, now));
+            if (feed.size() > 3) feed.removeLast();
+            int incoming = (flags & KillAnnouncementPayload.WIPE) != 0 ? 9
+                    : (flags & KillAnnouncementPayload.FIRST) != 0 ? 8
+                    : newMultiKill >= 2 ? Math.min(5, newMultiKill) + 1
+                    : (flags & KillAnnouncementPayload.SHUTDOWN) != 0 ? 2 : 0;
+            if (incoming == 0 || isActive() && priority > incoming) return;
+            priority = incoming;
+            headline = switch (incoming) {
+                case 9 -> "hud.myriad.ace";
+                case 8 -> "hud.myriad.first_blood";
+                case 2 -> "hud.myriad.shutdown";
+                default -> null;
+            };
+        } else headline = null;
         killerId = newKillerId;
         victimId = newVictimId;
         killerName = newKillerName == null ? "" : newKillerName;
         victimName = newVictimName == null ? "" : newVictimName;
         multiKill = Math.max(1, Math.min(5, newMultiKill));
         startTick = minecraft.level == null ? 0 : minecraft.level.getGameTime();
+        if (com.myriad.client.gui.astral.Astral.enabled()) return; // InterfaceAudio owns the single voice channel.
         var sound = switch (multiKill) {
             case 2 -> ModSounds.KILL_DOUBLE;
             case 3 -> ModSounds.KILL_TRIPLE;
@@ -51,6 +78,9 @@ public final class KillAnnouncementOverlay {
 
     public static void clear() {
         startTick = Long.MIN_VALUE;
+        feed.clear();
+        priority = 0;
+        headline = null;
         killerId = null;
         victimId = null;
     }
@@ -62,19 +92,40 @@ public final class KillAnnouncementOverlay {
         return age >= 0 && age < DURATION_TICKS;
     }
 
+    public static void drawFeed(GuiGraphicsExtractor gui, Font font) {
+        var mc = Minecraft.getInstance();
+        if (!Astral.enabled() || mc.level == null || feed.isEmpty()) return;
+        long now = mc.level.getGameTime();
+        feed.removeIf(e -> now < e.created || now - e.created >= 80);
+        float scale = HudGeometry.viewportScale(gui.guiWidth(), gui.guiHeight());
+        int w = Math.min(150, (int)(gui.guiWidth() * .32f / scale));
+        gui.pose().pushMatrix();
+        gui.pose().translate(gui.guiWidth() - 6 - w * scale, 5);
+        gui.pose().scale(scale);
+        int y = 0;
+        for (var event : feed) {
+            CombatHudOverlay.plate(gui, 0, y, w, 20);
+            drawFace(gui, event.killer, 4, y + 4, 12, Astral.JADE);
+            drawFace(gui, event.victim, w - 16, y + 4, 12, Astral.RED);
+            int available = Math.max(12, w / 2 - 29);
+            drawCenteredTrimmed(gui, font, event.from, 20 + available / 2, y + 6, available, Astral.WHITE);
+            drawCenteredTrimmed(gui, font, event.to, w - 20 - available / 2, y + 6, available, Astral.WHITE);
+            gui.centeredText(font,"⚔",w / 2,y + 6,Astral.GOLD);
+            y += 22;
+        }
+        gui.pose().popMatrix();
+    }
+
     public static void render(GuiGraphicsExtractor gui, Font font) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!isActive()) {
-            clear();
-            return;
-        }
+        if (!isActive()) return;
         long age = minecraft.level.getGameTime() - startTick;
         float fade = age < 30 ? 1.0F : Math.max(0.0F, (DURATION_TICKS - age) / 10.0F);
         int alpha = Math.round(224 * fade);
         int textAlpha = Math.round(255 * fade);
         int centerX = minecraft.getWindow().getGuiScaledWidth() / 2;
-        int y = Math.max(10, Math.round(minecraft.getWindow().getGuiScaledHeight() * .10F) - 12);
-        boolean showTitle = multiKill >= 2;
+        int y = Math.max(35, Math.round(minecraft.getWindow().getGuiScaledHeight() * .10F) - 12);
+        boolean showTitle = multiKill >= 2 || headline != null;
         int height = showTitle ? 58 : 48;
         int width = 218;
         int left = centerX - width / 2;
@@ -86,7 +137,7 @@ public final class KillAnnouncementOverlay {
         gui.fill(left, y, left + width, y + 2, (textAlpha << 24) | 0xD4A84D);
         gui.fill(left + 7, y + height - 2, left + width - 7, y + height, (textAlpha << 24) | 0x7A2735);
         if (showTitle) {
-            Component title = Component.translatable("hud.myriad.multi_kill." + multiKill);
+            Component title = Component.translatable(headline != null ? headline : "hud.myriad.multi_kill." + multiKill);
             gui.text(font, title, centerX - font.width(title) / 2, y + 6,
                     (textAlpha << 24) | 0xFFD76A);
         }

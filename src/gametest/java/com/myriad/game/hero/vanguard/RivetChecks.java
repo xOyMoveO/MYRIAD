@@ -90,21 +90,21 @@ public final class RivetChecks {
             NetworkSetup.handleChooseCharacter(prep.p,new NetworkSetup.ChooseCharacterPayload("rivet"));
             h.assertTrue(prep.p.position().distanceTo(prep.origin)<.01&&noWall.p.position().distanceTo(noWall.origin)>3,"The online final pick immediately arrives while an offline teammate is queued for its own fountain");
             h.assertTrue(prep.packets.stream().filter(NetworkSetup.PickStatePayload.class::isInstance).map(NetworkSetup.PickStatePayload.class::cast).anyMatch(p->p.state()==1),"Final pick immediately sends the actual close-screen packet");
-            h.assertTrue(manager.getPhase()==GameManager.Phase.PICKING&&manager.preparationFor(prep.p),"Fountain preparation reuses PICKING and only qualifies the selected Rivet");
+            h.assertTrue(manager.getPhase()==GameManager.Phase.PICKING&&!manager.canPrepare(prep.p),"The unskippable camera keeps the shop closed even for Rivet");
             var pd=PlayerDataProvider.get(prep.p);h.assertTrue(pd.getSkillPoints()==1&&pd.skillLevel(node(3).getId())==0&&pd.getModMaxHealth()==700,"Free base W never consumes the opening point");
             PlayerDataProvider.upgradeSkill(prep.p,node(2).getId());
-            h.assertTrue(pd.skillLevel(node(2).getId())==1&&pd.getSkillPoints()==0,"The opening point can learn Q while base W remains free");
+            h.assertTrue(pd.skillLevel(node(2).getId())==0&&pd.getSkillPoints()==1,"The opening camera blocks learning");
             wall(prep,4,3);SkillSystem.cast(prep.p,1);float prepMana=pd.getMana();
-            h.assertTrue(TacticalAnchor.anchor(prep.p)!=null&&prepMana==700,"Preparation base W places a real side-wall anchor without mana");
+            h.assertTrue(TacticalAnchor.anchor(prep.p)==null&&prepMana==700,"Preparation blocks base W even with a real wall in range");
             SkillSystem.cast(prep.p,0);SkillSystem.cast(prep.p,2);SkillSystem.cast(prep.p,3);
             SkillSystem.cast(noWall.p,1);
-            h.assertTrue(pd.getMana()==prepMana&&pd.getCooldown(node(2).getId())==0&&TacticalAnchor.anchor(noWall.p)==null,"Preparation allows only Rivet W and does not require anyone to find a wall");
+            h.assertTrue(pd.getMana()==prepMana&&pd.getCooldown(node(2).getId())==0&&TacticalAnchor.anchor(noWall.p)==null,"All active skills stay locked without spending cooldowns or mana");
             trace("rivet.anchor_placement", "preparation_w0", "cast_result", 0,
                     "paidRank", pd.skillLevel(node(3).getId()), "manaSpent", 700 - prepMana,
                     "cooldownTicks", pd.getCooldown(node(3).getId()), "lifetimeTicks", TacticalAnchor.remaining(prep.p),
                     "skillPointsLeft", pd.getSkillPoints(), "anchorActive", TacticalAnchor.anchor(prep.p) != null,
                     "strikeReady", TacticalAnchor.anchorReady(prep.p));
-            long anchorUntil=TacticalAnchor.anchor(prep.p).until();long deadline=(Long)field(GameManager.class,manager,"pickCountdownEndTick");
+            long deadline=(Long)field(GameManager.class,manager,"pickCountdownEndTick");
             h.assertTrue(deadline-h.getLevel().getGameTime()==200,"The existing preparation countdown is exactly ten seconds, once");
             for(int n=1;n<=205;n++){final int tick=n;h.runAfterDelay(n,()->{
                 if(done[0])return;
@@ -118,11 +118,20 @@ public final class RivetChecks {
                     }
                     AbilityRuntime.tick(prep.p);manager.tick(h.getLevel().getServer(),h.getLevel().getGameTime());
                     if(tick==100){list.add(noWall.p);h.getLevel().getServer().getPlayerList().getPlayersByUUID().put(noWall.p.getUUID(),noWall.p);h.getLevel().players().add(noWall.p);manager.onPlayerJoin(noWall.p);h.assertTrue(noWall.p.position().distanceTo(noWall.origin)<.01&&(Long)field(GameManager.class,manager,"pickCountdownEndTick")==deadline&&noWall.packets.stream().filter(NetworkSetup.PickStatePayload.class::isInstance).map(NetworkSetup.PickStatePayload.class::cast).anyMatch(packet->packet.state()==1),"A teammate reconnecting during preparation receives its missed fountain transfer and closed draft without restarting the timer");}
-                    if(tick==100)h.assertTrue(!TacticalAnchor.anchorReady(prep.p)&&manager.getPhase()==GameManager.Phase.PICKING&&TacticalAnchor.anchor(prep.p).until()==anchorUntil,"Preparation does not restart the countdown or anchor lifetime");
+                    if (tick == 101) {
+                        h.assertTrue(manager.canPrepare(prep.p) && manager.canPrepare(noWall.p),
+                                "The same preparation window opens for both returning and connected heroes");
+                        PlayerDataProvider.upgradeSkill(prep.p, node(2).getId());
+                        SkillSystem.cast(prep.p, 1);
+                        h.assertTrue(pd.skillLevel(node(2).getId()) == 1 && pd.getSkillPoints() == 0
+                                        && TacticalAnchor.anchor(prep.p) == null && pd.getMana() == prepMana,
+                                "Learning Q is allowed but W cannot be deployed before the starting signal");
+                    }
                     if(tick==202){
-                        h.assertTrue(manager.getPhase()==GameManager.Phase.PLAYING&&TacticalAnchor.anchorReady(prep.p)&&TacticalAnchor.anchor(prep.p)!=null&&TacticalAnchor.anchor(prep.p).until()==anchorUntil,"Formal start retains the existing anchor and its remaining lifetime");
+                        h.assertTrue(manager.getPhase()==GameManager.Phase.PLAYING && TacticalAnchor.anchor(prep.p)==null,
+                                "Rejected W is never queued across the opening transition");
                         pd.setCooldown(node(3).getId(),0);SkillSystem.cast(prep.p,1);
-                        h.assertTrue(pd.getMana()<=prepMana-30&&pd.getMana()>=prepMana-31,"Formal base W now pays its normal 30 mana");
+                        h.assertTrue(TacticalAnchor.anchor(prep.p)!=null&&pd.getMana()<=prepMana-30&&pd.getMana()>=prepMana-31,"Formal base W now pays its normal 30 mana");
                         list.remove(prep.p);list.remove(noWall.p);cleanup(prep);cleanup(noWall);fixtures.clear();
                         for(int i=0;i<CASES;i++){var f=fixture(h,i);fixtures.add(f);setup(h,f,manager);}
 

@@ -470,9 +470,8 @@ public final class RealmSession {
             return false;
         }
         GameManager manager = GameManager.get();
-        if (manager != null && manager.isParticipant(player.getUUID())
-                && (manager.getPhase() == GameManager.Phase.PICKING
-                || manager.getPhase() == GameManager.Phase.PLAYING)) {
+        // The seat is released only when the ending has finished and the player is back in the lobby.
+        if (manager != null && manager.isParticipant(player.getUUID())) {
             player.sendSystemMessage(Component.translatable("message.myriad.exit_match_running"));
             return false;
         }

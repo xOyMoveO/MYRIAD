@@ -128,9 +128,11 @@ public final class DamageEventSystem {
                 pending.abilitySource(), pending.direct(), pending.type());
         com.myriad.character.SkillPresentation.hit(attacker, target, pending.crit());
         if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage);
+        com.myriad.game.MatchReport.damage(attacker, victim == null ? target : victim, actualDamage, pending.skill());
         if (event.visibleTarget == null) return;
         Packets.sendToPlayer(attacker,
-                new NetworkSetup.DamageFloatPayload(pending.type(), Math.max(1, Math.round(actualDamage)), pending.crit(),
+                new NetworkSetup.DamageFloatPayload(!pending.skill() && pending.type() == DamageFloater.TYPE_PHYSICAL
+                        ? DamageFloater.TYPE_BASIC : pending.type(), Math.max(1, Math.round(actualDamage)), pending.crit(),
                         target.getX(), target.getY() + target.getBbHeight() * .8, target.getZ()));
     }
 

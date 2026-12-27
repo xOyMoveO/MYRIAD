@@ -2338,5 +2338,419 @@
       "myriad:skill/sulan/reject_1",
       "myriad:skill/sulan/reject_2"
     ]
+  },
+  "bgm_astral_title": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_title",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_lobby": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_lobby",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_draft": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_draft",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_match": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_match",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_opening": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_opening",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_victory": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_victory",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_defeat": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_defeat",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_mvp",
+        "stream": true
+      }
+    ]
+  },
+  "bgm_astral_results": {
+    "sounds": [
+      {
+        "name": "myriad:interface/bgm_astral_results",
+        "stream": true
+      }
+    ]
+  },
+  "ui_astral_crystal": {
+    "sounds": [
+      {
+        "name": "myriad:interface/ui_astral_crystal"
+      }
+    ],
+    "subtitle": "subtitles.myriad.ui_astral_crystal"
+  },
+  "ui_astral_hover": {
+    "sounds": [
+      {
+        "name": "myriad:interface/ui_astral_hover"
+      }
+    ],
+    "subtitle": "subtitles.myriad.ui_astral_hover"
+  },
+  "ui_astral_confirm": {
+    "sounds": [
+      {
+        "name": "myriad:interface/ui_astral_confirm"
+      }
+    ],
+    "subtitle": "subtitles.myriad.ui_astral_confirm"
+  },
+  "ui_astral_open": {
+    "sounds": [
+      {
+        "name": "myriad:interface/ui_astral_open"
+      }
+    ],
+    "subtitle": "subtitles.myriad.ui_astral_open"
+  },
+  "ui_astral_match": {
+    "sounds": [
+      {
+        "name": "myriad:interface/ui_astral_match"
+      }
+    ],
+    "subtitle": "subtitles.myriad.ui_astral_match"
+  },
+  "ui_astral_ending": {
+    "sounds": [
+      {
+        "name": "myriad:interface/ui_astral_ending"
+      }
+    ],
+    "subtitle": "subtitles.myriad.ui_astral_ending"
+  },
+  "ui_astral_heartbeat": {
+    "sounds": [
+      {
+        "name": "myriad:interface/ui_astral_heartbeat"
+      }
+    ]
+  },
+  "voice_cendu_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_cendu_lock"
+      }
+    ]
+  },
+  "voice_cendu_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_cendu_mvp"
+      }
+    ]
+  },
+  "voice_chixiao_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_chixiao_select"
+      }
+    ]
+  },
+  "voice_chixiao_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_chixiao_lock"
+      }
+    ]
+  },
+  "voice_chixiao_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_chixiao_mvp"
+      }
+    ]
+  },
+  "voice_fenjue_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_fenjue_select"
+      }
+    ]
+  },
+  "voice_fenjue_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_fenjue_lock"
+      }
+    ]
+  },
+  "voice_fenjue_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_fenjue_mvp"
+      }
+    ]
+  },
+  "voice_hanze_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_hanze_lock"
+      }
+    ]
+  },
+  "voice_hanze_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_hanze_mvp"
+      }
+    ]
+  },
+  "voice_jie_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_jie_select"
+      }
+    ]
+  },
+  "voice_jie_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_jie_lock"
+      }
+    ]
+  },
+  "voice_keheng_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_keheng_select"
+      }
+    ]
+  },
+  "voice_keheng_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_keheng_lock"
+      }
+    ]
+  },
+  "voice_lingyuan_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_lingyuan_select"
+      }
+    ]
+  },
+  "voice_lingyuan_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_lingyuan_lock"
+      }
+    ]
+  },
+  "voice_luoxia_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_luoxia_select"
+      }
+    ]
+  },
+  "voice_qingluo_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_qingluo_select"
+      }
+    ]
+  },
+  "voice_qingluo_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_qingluo_lock"
+      }
+    ]
+  },
+  "voice_qingluo_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_qingluo_mvp"
+      }
+    ]
+  },
+  "voice_rivet_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_rivet_lock"
+      }
+    ]
+  },
+  "voice_rivet_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_rivet_mvp"
+      }
+    ]
+  },
+  "voice_shuo_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_shuo_select"
+      }
+    ]
+  },
+  "voice_shuo_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_shuo_lock"
+      }
+    ]
+  },
+  "voice_sulan_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_sulan_select"
+      }
+    ]
+  },
+  "voice_sulan_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_sulan_lock"
+      }
+    ]
+  },
+  "voice_tianxing_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_tianxing_select"
+      }
+    ]
+  },
+  "voice_tianxing_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_tianxing_lock"
+      }
+    ]
+  },
+  "voice_tianxing_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_tianxing_mvp"
+      }
+    ]
+  },
+  "voice_xuanchen_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_xuanchen_select"
+      }
+    ]
+  },
+  "voice_xuanchen_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_xuanchen_lock"
+      }
+    ]
+  },
+  "voice_xuanchen_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_xuanchen_mvp"
+      }
+    ]
+  },
+  "voice_yike_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yike_select"
+      }
+    ]
+  },
+  "voice_yike_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yike_lock"
+      }
+    ]
+  },
+  "voice_yingxiao_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yingxiao_select"
+      }
+    ]
+  },
+  "voice_yingxiao_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yingxiao_lock"
+      }
+    ]
+  },
+  "voice_yingxiao_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yingxiao_mvp"
+      }
+    ]
+  },
+  "voice_yinzhe_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yinzhe_mvp"
+      }
+    ]
+  },
+  "voice_yunsheng_select": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yunsheng_select"
+      }
+    ]
+  },
+  "voice_yunsheng_lock": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yunsheng_lock"
+      }
+    ]
+  },
+  "voice_yunsheng_mvp": {
+    "sounds": [
+      {
+        "name": "myriad:interface/voice_yunsheng_mvp"
+      }
+    ]
   }
 }

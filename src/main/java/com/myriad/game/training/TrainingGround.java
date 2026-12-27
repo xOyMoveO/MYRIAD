@@ -86,7 +86,7 @@ public final class TrainingGround {
     }
 
     public static boolean canFight(ServerPlayer player) {
-        if (!ModState.isActiveFor(player) || LobbySafety.isLobby(player)) return false;
+        if (!ModState.isActiveFor(player) || LobbySafety.isLobby(player) || GameManager.restrictsCombat(player)) return false;
         if (TrainingMode.isEnabled(player)) return true;
         var match = GameManager.get();
         return match != null && match.getPhase() == GameManager.Phase.PLAYING
@@ -95,7 +95,8 @@ public final class TrainingGround {
 
     /** Apply at target selection and again at impact, as either player can leave or revoke consent. */
     public static boolean mayInteract(ServerPlayer actor, LivingEntity target) {
-        if (LobbySafety.isLobby(actor) || actor.level() != target.level()) return false;
+        if (LobbySafety.isLobby(actor) || actor.level() != target.level()
+                || GameManager.restrictsCombat(actor) || GameManager.restrictsCombat(target)) return false;
         if (target instanceof com.myriad.character.skills.huzuo.ActorEntity)
             return com.myriad.character.skills.huzuo.TwinState.owner(target)!=null && mayInteract(actor,com.myriad.character.skills.huzuo.TwinState.owner(target));
         if (!ModState.isActiveFor(actor)) return false;

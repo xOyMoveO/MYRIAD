@@ -8,13 +8,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 /** 每个模组 HUD 分组的本地位置、缩放与显隐配置。 */
 public final class HudLayoutConfig {
     public enum Element {
-        INFO("info", .02F, .04F, true),
-        TEAM("team", .02F, .14F, true),
+        INFO("info", .50F, 0F, true),
+        TEAM("team", 1F, .23F, true),
         COMBAT("combat", .50F, 1F, true),
         BELT("belt", 0F, 1F, true),
-        MINIMAP("minimap", 1F, 0F, true),
+        MINIMAP("minimap", 0F, 0F, true),
         BUFFS("buffs", .96F, .08F, true),
-        TARGET("target", .50F, .05F, true),
+        TARGET("target", .50F, .08F, true),
         OBJECTIVE("objective", .50F, .14F, true),
         ANNOUNCEMENTS("announcements", .50F, .12F, true),
         PROMPTS("prompts", .50F, .50F, true),

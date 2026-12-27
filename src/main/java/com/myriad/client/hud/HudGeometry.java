@@ -40,8 +40,13 @@ public final class HudGeometry {
         float wantedScale = s.scale() * autoScale(e, width, height);
         float scale=Math.min(wantedScale,Math.min((width-2*pad)/b.w,(height-2*pad)/b.h));
         int w=Math.min(width,(int)Math.ceil(b.w*scale)), h=Math.min(height,(int)Math.ceil(b.h*scale));
-        if (cornerPinned) return new Box(pad+Math.round((width-w-2*pad)*s.x()),
-                pad+Math.round((height-h-2*pad)*s.y()),w,h,scale);
+        if (cornerPinned) {
+            int left = pad + Math.round((width-w-2*pad)*s.x());
+            int top = pad + Math.round((height-h-2*pad)*s.y());
+            if (e == Element.MINIMAP && left < RealmLocationHud.RIGHT && RealmLocationHud.enabled())
+                top = Math.max(top, Math.min(height-h-pad, RealmLocationHud.BELOW));
+            return new Box(left,top,w,h,scale);
+        }
         int x=Math.round(width*s.x()+(b.x-e.defaultX()*width)*scale);
         int y=e==Element.BUFFS
                 ? Math.round(b.y+(s.y()-e.defaultY())*height)
@@ -65,7 +70,7 @@ public final class HudGeometry {
             if (map.x()+map.w()>=width-150 && map.y()<80 && map.y()+map.h()+buffsSpace<=height)
                 return map.y()+map.h()+6;
         }
-        return 6;
+        return Math.max(6, height - Math.round(78 * viewportScale(width, height)));
     }
 
     public static final int TEAM_WIDTH = 148;
@@ -86,26 +91,15 @@ public final class HudGeometry {
     }
 
     public static float teamY(int width, int height) {
-        float fit = viewportScale(width, height);
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() != net.fabricmc.api.EnvType.CLIENT) {
-            return 37 * fit;
-        }
-        var infoState = HudLayoutConfig.state(Element.INFO);
-        if (infoState.visible()) {
-            var info = at(Element.INFO, infoState, width, height);
-            if (info.x() < 160 && info.y() < 60 && info.y() + info.h() + Math.ceil(34 * fit) <= height) {
-                return info.y() + info.h() + Math.max(4, Math.round(6 * fit));
-            }
-        }
-        return 6;
+        return Math.max(62, height * Element.TEAM.defaultY());
     }
 
     public static BaseRect base(Element element,int width,int height) {
         float centerX = width * .5F;
         float centerY = height * .5F;
         return switch (element) {
-            case INFO -> new BaseRect(6, 6, 148, 25);
-            case TEAM -> new BaseRect(6, teamY(width, height),
+            case INFO -> new BaseRect(centerX - 74, 6, 148, 25);
+            case TEAM -> new BaseRect(width - TEAM_WIDTH - 6, teamY(width, height),
                     TEAM_WIDTH, teamPanelHeight());
             case COMBAT, DPS -> throw new IllegalArgumentException(element.id());
             case BELT -> new BaseRect(CombatHudLayout.GAP,
@@ -116,8 +110,8 @@ public final class HudGeometry {
                     0,0,
                     MinimapOverlay.SIZE, MinimapOverlay.SIZE);
             case BUFFS -> new BaseRect(width - 150, buffsY(width,height), 144, 60);
-            case TARGET -> new BaseRect(centerX - 90, 9, 180, 35);
-            case OBJECTIVE -> new BaseRect(centerX - 91, 9, 182, 43);
+            case TARGET -> new BaseRect(centerX - 90, 35, 180, 35);
+            case OBJECTIVE -> new BaseRect(centerX - 91, 35, 182, 43);
             case ANNOUNCEMENTS -> new BaseRect(centerX - 112, Math.max(10,Math.round(height*.1f)-12), 224, 58);
             case PROMPTS -> new BaseRect(centerX - 87, centerY - 33, 174, 97);
             case COMBAT_STATS -> new BaseRect(width - 162, 88, 154, com.myriad.client.overlay.CombatStatsPanel.height());

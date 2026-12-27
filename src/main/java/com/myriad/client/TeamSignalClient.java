@@ -3,6 +3,8 @@ package com.myriad.client;
 import com.myriad.network.payload.TeamSignalRequest;
 import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.game.signal.SignalChoice;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.network.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -26,21 +28,21 @@ public final class TeamSignalClient {
             &&(mc.player.isAlive()&&!mc.player.isSpectator()||mc.player.isSpectator()
                 &&ClientDataHolder.buffTicks("hero_respawn")>0&&mc.getCameraEntity()!=mc.player);}
     public static void receive(TeamSignalsPayload p){var mc=Minecraft.getInstance();
-        if(!available()||!p.dimension().equals(mc.level.dimension().identifier().toString())||p.faction()!=ClientDataHolder.get().factionId()){reset();return;}
+        if(!Option.TEAM_SIGNALS.on()||!available()||!p.dimension().equals(mc.level.dimension().identifier().toString())||p.faction()!=ClientDataHolder.get().factionId()){reset();return;}
         if(world!=mc.level)reset(); world=mc.level;updated=world.getGameTime();snapshot=p;
         TeamSignalsPayload.Entry newest=null;
         for(var e:p.entries())if(seen.add(e.serial()))newest=e;
         if(seen.size()>256){seen.clear();for(var e:p.entries())seen.add(e.serial());}
-        if(newest!=null&&updated-lastSound>=8){var kind=TeamSignalKind.values()[newest.kind()];
-            mc.player.playSound(kind==TeamSignalKind.DANGER||kind==TeamSignalKind.RETREAT?SoundEvents.NOTE_BLOCK_BELL.value():SoundEvents.NOTE_BLOCK_PLING.value(),.45f,kind.pitch);lastSound=updated;}
+        if(newest!=null&&updated-lastSound>=8){var kind=SignalChoice.get(newest.kind());
+            mc.player.playSound(newest.kind()==TeamSignalKind.DANGER.ordinal()||newest.kind()==TeamSignalKind.RETREAT.ordinal()?SoundEvents.NOTE_BLOCK_BELL.value():SoundEvents.NOTE_BLOCK_PLING.value(),.45f,kind.pitch());lastSound=updated;}
     }
     public static List<TeamSignalsPayload.Entry> entries(){var mc=Minecraft.getInstance();
-        if(!available()||world!=mc.level||snapshot==null||snapshot.faction()!=ClientDataHolder.get().factionId()
+        if(!Option.TEAM_SIGNALS.on()||!available()||world!=mc.level||snapshot==null||snapshot.faction()!=ClientDataHolder.get().factionId()
                 ||!snapshot.dimension().equals(mc.level.dimension().identifier().toString()))return List.of();
         long age=mc.level.getGameTime()-updated;
         if(age<0||age>12)return List.of();return snapshot.entries().stream().filter(e->e.remaining()>age).toList();
     }
-    public static Component label(TeamSignalsPayload.Entry e){return Component.translatable(TeamSignalKind.values()[e.kind()].key());}
+    public static Component label(TeamSignalsPayload.Entry e){return Component.translatable(SignalChoice.get(e.kind()).key());}
     public static void render(GuiGraphicsExtractor gui,Font font){var mc=Minecraft.getInstance();var entries=entries();if(entries.isEmpty())return;
         int w=mc.getWindow().getGuiScaledWidth(),h=mc.getWindow().getGuiScaledHeight();var camera=mc.gameRenderer.mainCamera();
         for(var e:entries){Vec3 point=e.position().add(0,.65,0);if(point.distanceToSqr(camera.position())>96*96
@@ -50,7 +52,7 @@ public final class TeamSignalClient {
             if(obstacle.getType()!=net.minecraft.world.phys.HitResult.Type.MISS&&obstacle.getLocation().distanceToSqr(point)>.7)continue;
             var projected=mc.gameRenderer.projectPointToScreen(point);int x=(int)((projected.x+1)*.5*w),y=(int)((1-projected.y)*.5*h);
             if(x<20||x>w-20||y<20||y>h-50)continue;
-            int color=TeamSignalKind.values()[e.kind()].color;
+            int color=SignalChoice.get(e.kind()).color();
             if(Math.abs(x-w/2)<36&&Math.abs(y-h/2)<32){gui.fill(x,y-20,x+1,y-7,color);y-=26;}
             glyph(gui,x,y,color,6,e.kind());String text=font.plainSubstrByWidth(label(e).getString(),Math.max(40,w-12));int tw=font.width(text);
             x=Math.clamp(x,tw/2+3,Math.max(tw/2+3,w-tw/2-3));
@@ -59,7 +61,7 @@ public final class TeamSignalClient {
         int y=Math.max(48,(int)(h*.58));int start=Math.max(0,entries.size()-3);
         for(int i=start;i<entries.size();i++){var e=entries.get(i);String text=e.name()+" · "+label(e).getString();
             text=font.plainSubstrByWidth(text,Math.max(80,Math.min(230,w/2-12)));
-            gui.fill(6,y-2,12+font.width(text),y+10,0xA8101823);gui.text(font,text,9,y,TeamSignalKind.values()[e.kind()].color);y+=15;}
+            gui.fill(6,y-2,12+font.width(text),y+10,0xA8101823);gui.text(font,text,9,y,SignalChoice.get(e.kind()).color());y+=15;}
     }
     public static void glyph(GuiGraphicsExtractor g,int x,int y,int color,int r){
         glyph(g,x,y,color,r,5);
@@ -74,6 +76,8 @@ public final class TeamSignalClient {
                 if(kind==2){g.fill(x-2,y-2,x-1,y-1,color);g.fill(x+2,y+2,x+3,y+3,color);}}
             case 4->{g.fill(x-1,y-3,x+2,y-2,color);g.fill(x+1,y-2,x+2,y,color);g.fill(x,y,x+1,y+1,color);g.fill(x,y+2,x+1,y+3,color);}
             case 6->{g.fill(x-2,y-3,x-1,y+3,color);g.fill(x-1,y-3,x+3,y,color);}
+            case 7->{g.fill(x-3,y,x+4,y+1,color);g.fill(x+1,y-1,x+3,y+2,color);g.fill(x+1,y-2,x+2,y+3,color);}
+            case 8->{g.fill(x-2,y-2,x+3,y,color);g.fill(x-1,y,x+2,y+2,color);g.fill(x,y+2,x+1,y+3,color);}
             default->{g.fill(x,y-3,x+1,y+1,color);g.fill(x,y+2,x+1,y+3,color);}
         }
     }

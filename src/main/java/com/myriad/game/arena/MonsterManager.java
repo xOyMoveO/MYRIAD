@@ -989,6 +989,7 @@ public final class MonsterManager {
         }
         com.myriad.player.LevelSystem.addXp(killer, data, xp);
         com.myriad.network.payload.RewardFloatPayload.send(killer, victim, killerPaidGold, xp);
+        com.myriad.game.MatchReport.objective(killer, victim, type.getNameKey(), killerPaidGold);
         if (type.getBuff() != null) {
             long now = victim.level().getGameTime();
             if ("spirit".equals(type.getBuff())) {
@@ -1012,7 +1013,8 @@ public final class MonsterManager {
 
     private static boolean eligibleForReward(ServerPlayer player) {
         var match = GameManager.get();
-        return !TrainingGround.isTraining(player.level()) && (match == null || match.getPhase() != GameManager.Phase.PLAYING
+        return !GameManager.restrictsCombat(player) && !TrainingGround.isTraining(player.level())
+                && (match == null || match.getPhase() != GameManager.Phase.PLAYING
                 || match.isParticipant(player.getUUID()));
     }
 

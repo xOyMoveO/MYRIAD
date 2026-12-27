@@ -29,7 +29,14 @@ public final class HealFloater {
         if (!com.myriad.client.state.ClientPreferences.Option.HEAL.on()
                 || !com.myriad.client.hud.HudLayoutConfig.state(com.myriad.client.hud.HudLayoutConfig.Element.FLOATERS).visible()) return;
         entries.removeIf(e -> mc.player.tickCount-e.bornTick() >= LIFETIME_TICKS);
-        entries.add(new HealEntry(amount, mc.player.tickCount));
+        if (!entries.isEmpty() && mc.player.tickCount - entries.getLast().bornTick() <= 3) {
+            var last = entries.getLast();
+            entries.set(entries.size() - 1, new HealEntry(
+                    (int)Math.min(Integer.MAX_VALUE, (long)last.amount() + amount), last.bornTick()));
+        } else {
+            entries.add(new HealEntry(amount, mc.player.tickCount));
+            if (entries.size() > 4) entries.removeFirst();
+        }
     }
 
     /** HUD 层调用：在生命值上方渲染 */
@@ -42,6 +49,7 @@ public final class HealFloater {
         entries.removeIf(e -> (now - e.bornTick()) >= LIFETIME_TICKS);
         int baseX = mc.getWindow().getGuiScaledWidth() / 2 - 91;
         int baseY = mc.getWindow().getGuiScaledHeight() - 47;
+        int index = entries.size();
         for (HealEntry e : entries) {
             float age = now - e.bornTick();
             if (age < 0) {
@@ -51,7 +59,7 @@ public final class HealFloater {
             int color = (alpha << 24) | 0x55FF55;
             String text = "+" + e.amount();
             int x = baseX + 20;
-            int y = baseY - 16 - (int) (age * 1.2f);
+            int y = baseY - 30 - (int) (age * 1.2f) - 7 * --index;
             gui.text(font, text, x, y, color);
         }
     }

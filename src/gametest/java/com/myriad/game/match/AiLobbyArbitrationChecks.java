@@ -49,6 +49,7 @@ public final class AiLobbyArbitrationChecks {
             testEligibilityAndSoloFlow(suite, server);
             testMultiplayerInviteSplitsTimersAndOverrides(suite, server);
             testExternalQueueFairnessAndShortHandedPriority(suite, server);
+            testPartyQueueIsolation(suite, server);
             testSixthPlayerPreemptionAndTrainingRollback(suite, server);
 
             helper.succeed();
@@ -406,6 +407,57 @@ public final class AiLobbyArbitrationChecks {
                 "2 vs 2 external pure queue allowed at lock via real create+join flow");
     }
 
+    /** Exercise the registered C2S receivers, including the boundary between party and AI actions. */
+    private static void testPartyQueueIsolation(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
+        resetArena(suite, server);
+        var leader = suite.player(1);
+        var partner = suite.player(2);
+        var host = suite.player(3);
+        var other = suite.player(4);
+        var fillers = List.of(host, other, suite.player(5), suite.player(6));
+        for (String exit : List.of("leave", "decline_match", "timeout")) {
+            QueueLobby.reset(server);
+            AiLobbyManager.setSoloModeOverrideForTest(false);
+            suite.lobby(leader, "party_invite", partner.getUUID().toString());
+            suite.lobby(partner, "party_accept", "");
+            suite.lobby(partner, "party_ready", "on");
+            suite.lobby(leader, "join", "");
+            suite.check(QueueLobby.snapshot(partner).position() == 2, "both party tickets are enrolled");
+
+            if (exit.equals("leave")) {
+                var create = new AiLobbyActionPayload("invite_create", 0, "manual", "");
+                suite.receive(leader, create);
+                suite.check(!AiLobbyManager.isInviteActive(), "queued party leader cannot start an AI invite");
+                suite.lobby(other, "party_invite", host.getUUID().toString());
+                suite.check(QueueLobby.partyState(host).invitation() != 0, "ordinary party invitation issued");
+                suite.receive(host, create);
+                long token = AiLobbyManager.activeInviteToken();
+                suite.check(token != 0 && AiLobbyManager.isInActiveInvite(host.getUUID()), "solo host may still invite");
+                suite.lobby(host, "party_accept", "");
+                suite.check(QueueLobby.partyState(host).members().isEmpty(), "AI host cannot accept an earlier party invite");
+                suite.receive(partner, new AiLobbyActionPayload("invite_join", token, "", ""));
+                suite.check(!AiLobbyManager.isInActiveInvite(partner.getUUID())
+                        && QueueLobby.snapshot(partner).position() == 2, "AI join cannot detach a queued party member");
+                suite.receive(host, new AiLobbyActionPayload("invite_leave", token, "", ""));
+            }
+            for (var player : fillers) suite.lobby(player, "join", "");
+            long offer = QueueLobby.partyState(leader).offer();
+            suite.check(offer != 0, "full party queue has a live confirmation");
+            if (exit.equals("timeout")) {
+                suite.lobby(partner, "accept_match", "");
+                for (var player : fillers) suite.lobby(player, "accept_match", "");
+                tick(suite, 300);
+            } else suite.lobby(leader, exit, "");
+            suite.check(QueueLobby.snapshot(leader).position() == 0 && QueueLobby.snapshot(partner).position() == 1
+                    && QueueLobby.partyState(partner).members().isEmpty() && QueueLobby.snapshot(host).position() == 2,
+                    exit + " removes only the departing member without stranding their partner");
+            suite.lobby(leader, "join", "");
+            var next = QueueLobby.partyState(partner);
+            suite.check(next.offer() != 0 && next.offer() != offer && QueueLobby.snapshot(leader).position() == 6,
+                    exit + " allows a new legal FIFO roster with the former partner still first");
+        }
+    }
+
     private static void testSixthPlayerPreemptionAndTrainingRollback(
             ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
         resetArena(suite, server);
@@ -449,8 +501,12 @@ public final class AiLobbyArbitrationChecks {
         QueueLobby.handle(p6, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p6).queueToken()));
         // Pure 6-human match (p1..p6) MUST preempt AI invite on exact same tick!
         suite.check(!AiLobbyManager.isInviteActive(), "6th pure-queue arrival cancels unlocked AI invite");
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING
+                        && QueueLobby.partyState(p6).seconds() == 15 && QueueLobby.partyState(p7).offer() == 0,
+                "only the six humans in the pure queue get a confirmation offer");
+        for (var member : List.of(p1, p2, p3, p4, p5, p6)) suite.lobby(member, "accept_match", "");
         suite.check(GameManager.get().getPhase() == GameManager.Phase.PICKING,
-                "pure 6-human match locks immediately");
+                "pure 6-human match locks once confirmed");
         suite.check(!AiMatchRuntime.hasAiSeats() && AiMatchRuntime.humanSeats().size() == 6,
                 "pure 6-human match wins over AI invite on exact lock tick");
         suite.check(!GameManager.get().isParticipant(p7.getUUID()),

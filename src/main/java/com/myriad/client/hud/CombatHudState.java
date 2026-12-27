@@ -96,7 +96,6 @@ public final class CombatHudState {
             ControlStatusPayload control, boolean unlimitedMana) {
         int slot = skill.slot();
         int rank = data.skillLevels().getOrDefault(skill.getId(), 0);
-        boolean anchorInPreparation = CombatHudSkillRules.freePreparation(skill, data.combatPreparing());
         boolean artilleryShot = skill instanceof RainbowShell && yike != null && (yike.mode() == 1 || yike.mode() == 2);
         String chargeKey = "skill_charge_" + skill.getId();
         int charges = SkillChargeDisplay.chargeCount(skill, data.buffs());
@@ -119,13 +118,13 @@ public final class CombatHudState {
                 recastTicks=0;
             } else if (view!=null && slot==1) charges=view.charges();
         }
-        boolean inPhase = (data.combatActive() || anchorInPreparation)
+        boolean inPhase = data.combatActive()
                 && (yike == null || yike.mode() != 3 || recastTicks > 0);
         boolean controlled = !skill.canCastWhileControlled() && (control.stun() > 0 || control.silence() > 0);
         controlled |= CombatHudSkillRules.furnaceBlocked(skill, data.buffs());
         boolean twin="huzuo".equals(skill.role());
         var pose=twin?com.myriad.client.state.TwinClient.view():null;
-        boolean enough=pose==null ? CombatHudSkillRules.enoughMana(skill, rank, data.mana(), unlimitedMana, anchorInPreparation, recastTicks)
+        boolean enough=pose==null ? CombatHudSkillRules.enoughMana(skill, rank, data.mana(), unlimitedMana, recastTicks)
                 : unlimitedMana || recastTicks>0 || data.mana()>=com.myriad.character.skills.huzuo.TwinRules.cost(skill.index(),pose.body()==1);
         SkillStatus status = CombatHudSkillRules.status(CombatHudSkillRules.learned(skill, rank, data.training() && !twin),
                 inPhase, cooldown, recastTicks, charges,

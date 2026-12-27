@@ -50,10 +50,12 @@ final class OverheadSamples {
         if (eye == null || eye.isSpectator() || !eye.isAlive() || eye.level() != viewer.level()) return;
         var data = PlayerDataProvider.get(eye);
         for (var unit : eye.level().getEntitiesOfClass(LivingEntity.class, eye.getBoundingBox().inflate(40),
-                e -> e.isAlive() && (e instanceof LaneMinionEntity || MonsterManager.isMonster(e)
+                e -> e.isAlive() && (e instanceof LaneMinionEntity || e instanceof DefenseTowerEntity && LaneSystem.isManaged(e) || MonsterManager.isMonster(e)
                         || JiarenManager.isJiaren(e.getUUID())))) {
             var type = MonsterManager.typeOf(unit);
-            Kind kind = unit instanceof LaneMinionEntity ? Kind.MINION : type == null ? Kind.DUMMY
+            Kind kind = unit instanceof DefenseTowerEntity
+                    ? (unit.getType() == com.myriad.registry.ModEntities.BASE_CRYSTAL.get() ? Kind.CRYSTAL : Kind.TOWER)
+                    : unit instanceof LaneMinionEntity ? Kind.MINION : type == null ? Kind.DUMMY
                     : type.isLargeBoss() ? Kind.BOSS : Kind.MONSTER;
             if (kind == Kind.DUMMY && !JiarenManager.mayEdit(eye, unit)) continue;
             if (!kind.visible(eye.distanceToSqr(unit)) || unit.isInvisibleTo(eye)
@@ -61,11 +63,11 @@ final class OverheadSamples {
             boolean ally = false;
             float hp, max;
             int flags = 0;
-            if (kind == Kind.MINION) {
+            if (kind == Kind.MINION || kind.building()) {
                 ally = data.getFaction() != null && data.getFaction() == LaneSystem.factionOf(unit);
                 hp = LaneSystem.health(unit);
                 max = LaneSystem.maxHealth(unit);
-                if (!ally && eye == viewer && data.getFaction() != null && FirstGroupSkills.active(data.getCharacterId())
+                if (kind == Kind.MINION && !ally && eye == viewer && data.getFaction() != null && FirstGroupSkills.active(data.getCharacterId())
                         && hp > 0 && hp <= LastHitEstimate.damage(eye, unit)) flags = EnemyHealthPayload.LAST_HIT;
             } else if (kind == Kind.DUMMY) {
                 hp = JiarenManager.hp(unit.getUUID());

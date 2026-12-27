@@ -270,6 +270,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("relativeMouse", org.lwjgl.sdl.SDLMouse.SDL_GetWindowRelativeMouseMode(mc.getWindow().handle()));
         o.addProperty("logicalMouseGrab", mc.mouseHandler.isMouseGrabbed());
         var json = new com.google.gson.Gson();
+        MatchObservation.append(mc, o);
         o.add("lobby", json.toJsonTree(com.myriad.client.LobbyClient.snapshot()));
         o.add("draft", json.toJsonTree(ClientDataHolder.pickState()));
         o.addProperty("phase", ClientDataHolder.phase().name());
@@ -331,6 +332,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("screen", mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName());
         var data = ClientDataHolder.get();
         if (data != null) {
+            o.addProperty("factionId", data.factionId());
             o.addProperty("gold", data.gold()); o.addProperty("noCooldown", data.noCooldown());
             o.addProperty("noMana", data.noMana()); o.addProperty("noGoldCost", data.noGoldCost());
             o.addProperty("level", data.level()); o.addProperty("mana", data.mana());
