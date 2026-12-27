@@ -258,7 +258,7 @@ class MatchCapture:
         controls.key(pilot, "keyboard.escape")
         controls.wait_state(pilot, lambda s: s["screen"] == "PauseScreen", "open pause during combat")
         self.until("server still playing", lambda s: s["phase"] == "PLAYING")
-        self.capture("match-pause", 1, 1)
+        self.capture("match-pause", 4, 5)
         self.collect()
         controls.key(pilot, "keyboard.escape")
         controls.wait_state(pilot, lambda s: s["screen"] == "none", "resume combat")

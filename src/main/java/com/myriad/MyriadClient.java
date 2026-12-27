@@ -510,6 +510,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static boolean hideLiving(
             net.minecraft.client.renderer.entity.state.LivingEntityRenderState state) {
         if (!com.myriad.client.ClientDataHolder.modEnabled()) return false;
+        // Preview avatars have no world visibility record. Never infer this from an id or an open menu.
+        if (com.myriad.client.gui.lobby.HeroStage.isPreview(state)) return false;
         var viewer = Minecraft.getInstance().player;
         if (viewer != null && viewer.isSpectator()
                 && com.myriad.client.ClientDataHolder.syncedCounter("hero_respawn") <= 0) return false;

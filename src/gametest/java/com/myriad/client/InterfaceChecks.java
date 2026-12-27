@@ -14,6 +14,11 @@ import java.util.Map;
 /** Physical-client checks: local options and geometry only. No event consumption or server state mutation. */
 final class InterfaceChecks {
     static void verify(ClientAssertions h) {
+        var unknown = new net.minecraft.client.renderer.entity.state.AvatarRenderState();
+        unknown.id = -1;
+        unknown.entityType = net.minecraft.world.entity.EntityTypes.PLAYER;
+        h.assertTrue(!com.myriad.client.gui.lobby.HeroStage.isPreview(unknown),
+                "A missing player id must not exempt a world avatar from fog");
         for (int[] size:new int[][]{{320,240},{480,270},{640,360},{768,480},{1280,720},{1920,1080},
                 {2560,1440},{3840,2160},{3440,1440},{5120,1440},{720,540}}) {
             for(int scale=1;scale<=8;scale++) {
