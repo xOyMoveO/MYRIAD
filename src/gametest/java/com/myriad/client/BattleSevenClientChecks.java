@@ -27,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 /** Physical client, integrated server, and an isolated generated world. */
 public final class BattleSevenClientChecks implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext client) {
+        if (System.getenv("MYRIAD_TRIAL_SMOKE") != null) return;
         if (Boolean.getBoolean("myriad.keyHintClientTest") || Boolean.getBoolean("myriad.minimapClientTest")
                 || Boolean.getBoolean("myriad.fenjueClientTest")
                 || Boolean.getBoolean("myriad.cenduClientTest")) return;

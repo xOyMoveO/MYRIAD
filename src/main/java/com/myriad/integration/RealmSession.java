@@ -428,7 +428,6 @@ public final class RealmSession {
         QueueLobby.sync(player);
         BattleSnapshots.syncPlayerHud(player, true);
         PlayerNames.refresh(player);
-        com.myriad.game.TutorialHostStore.offerIfNew(player);
         save(server);
         MatchProgress.save(server);
     }

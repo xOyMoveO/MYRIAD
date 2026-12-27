@@ -1,0 +1,139 @@
+package com.myriad.client.intro;
+
+import com.myriad.Myriad;
+import com.myriad.client.input.SkillKeyGuide;
+import com.myriad.game.intro.Trial;
+import com.myriad.game.intro.TrialStore;
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.worldselection.WorldOpenFlows;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.level.storage.LevelStorageSource;
+
+public final class TrialClient {
+    private static final Set<UUID> offered = new HashSet<>();
+    private static TrialStore.Lease lease;
+    private static TrialStore store;
+    private static boolean launching;
+    private static Screen retryScreen;
+    private static int titleTicks;
+    static String warning = "";
+
+    private TrialClient() {}
+    public static boolean enabled() { return !Boolean.getBoolean("myriad.disableIntro"); }
+    static TrialStore profile() throws IOException {
+        return new TrialStore(Minecraft.getInstance().gameDirectory.toPath(), SkillKeyGuide.profile());
+    }
+
+    static boolean resume() {
+        try {
+            var p = profile().read();
+            return p.started && !p.completed;
+        } catch (Exception ignored) { return false; }
+    }
+
+    public static Component entry() {
+        try {
+            var p = profile().read();
+            if (p.started && !p.completed) return Component.literal("继续初境");
+            if (!p.completed) return Component.literal("✦ 新手教程");
+        } catch (Exception ignored) {}
+        return Component.literal("新手教程");
+    }
+
+    public static void open(Screen parent) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null && mc.getConnection() == null && !launching && enabled())
+            mc.gui.setScreen(new TrialScreen(parent, TrialScreen.Page.WELCOME));
+    }
+
+    public static void tick(Minecraft mc) {
+        if (Trial.active(mc.getSingleplayerServer()) && mc.gui.screen() instanceof PauseScreen pause && pause.isPauseScreen()) {
+            mc.gui.setScreen(new TrialScreen(null, TrialScreen.Page.PAUSE));
+            return;
+        }
+        if (!launching && lease != null && mc.getSingleplayerServer() == null && mc.gui.screen() == retryScreen) {
+            warning = "加载失败，可重试或返回主菜单";
+            release();
+        }
+        if (lease != null && !launching && mc.getSingleplayerServer() == null
+                && (Trial.finished() || mc.gui.screen() instanceof TitleScreen)) {
+            release();
+            // A deferred disconnect may replace the initial title with the saving screen.
+            if (mc.level == null && mc.gui.screen() instanceof net.minecraft.client.gui.screens.GenericMessageScreen)
+                mc.gui.setScreen(new TitleScreen(false));
+        }
+        if (launching || mc.level != null || mc.getSingleplayerServer() != null || mc.gui.overlay() != null
+                || !(mc.gui.screen() instanceof TitleScreen title)) {
+            titleTicks = 0;
+            return;
+        }
+        if (lease != null) return;
+        UUID owner = SkillKeyGuide.profile();
+        if (!enabled() || owner == null || offered.contains(owner) || ++titleTicks < 152) return;
+        offered.add(owner);
+        try {
+            TrialStore local = profile();
+            if (local.recover() != 0) warning = "已保留无法确认归属或仍在使用的目录";
+            var p = local.read();
+            if (!p.ask() || Boolean.getBoolean("myriad.acceptance") || Boolean.getBoolean("fabric.client.gametest")
+                    || Boolean.getBoolean("myriad.clientChecksOnly")) return;
+            p.offers++;
+            local.save(p);
+            open(title);
+        } catch (Exception ex) { problem(ex); }
+    }
+
+    static void problem(Exception ex) {
+        warning = "初境读写失败，请检查存储后重试";
+        Myriad.LOGGER.warn("Trial unavailable", ex);
+    }
+
+    private static void release() {
+        retryScreen = null;
+        Trial.cancel();
+        try {
+            lease.close();
+            if (store.recover() != 0) warning = "保留了未通过安全检查的目录";
+        } catch (Exception ex) { problem(ex); }
+        lease = null;
+        store = null;
+    }
+
+    public static void start(Screen retry) {
+        var mc = Minecraft.getInstance();
+        if (!enabled() || launching || lease != null || mc.level != null || mc.getConnection() != null
+                || mc.getSingleplayerServer() != null) return;
+        launching = true;
+        retryScreen = retry;
+        warning = "";
+        try {
+            store = profile();
+            var p = store.read();
+            lease = store.create();
+            Trial.prepare(lease.world(), SkillKeyGuide.profile());
+            var source = LevelStorageSource.createDefault(lease.root());
+            var settings = new LevelSettings("万象初境", GameType.ADVENTURE, LevelSettings.DifficultySettings.DEFAULT,
+                    false, WorldDataConfiguration.DEFAULT);
+            p.started = true;
+            store.save(p);
+            new WorldOpenFlows(mc, source).createFreshLevel("trial", settings, new WorldOptions(6, false, false),
+                    WorldPresets::createTestWorldDimensions, retry);
+            // Fabric may defer doWorldLoad. Keep the lease until failure or return to title.
+        } catch (Exception ex) {
+            problem(ex);
+            if (mc.getSingleplayerServer() == null) mc.gui.setScreen(retry);
+        } finally {
+            launching = false;
+        }
+    }
+}

@@ -47,7 +47,7 @@ public final class WorldCovers implements AutoCloseable {
         if (pending != null || !(mc.gui.screen() instanceof PauseScreen) || !Astral.title()
                 || !Option.UI_LISTS.on() || !WorldLibrary.get().has("auto")) return;
         var server = mc.getSingleplayerServer();
-        if (server == null || server.isPublished()) return;
+        if (server == null || com.myriad.game.intro.Trial.active(server) || server.isPublished()) return;
         String id = server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
         var future = new CompletableFuture<NativeImage>();
         pending = new Capture(path(id, false), future);

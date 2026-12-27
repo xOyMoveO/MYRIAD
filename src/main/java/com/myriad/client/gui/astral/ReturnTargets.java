@@ -39,6 +39,7 @@ public final class ReturnTargets {
         pending=null; source.clear();
         if(!Astral.title()) return;
         var local=mc.getSingleplayerServer();
+        if(com.myriad.game.intro.Trial.active(local)) return;
         var data=mc.getCurrentServer();
         String value;
         if (local!=null) value=local.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();

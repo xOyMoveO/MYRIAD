@@ -1,6 +1,7 @@
 package com.myriad.mixin.client;
 
 import com.myriad.client.gui.astral.*;
+import com.myriad.client.intro.TrialClient;
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
 import com.myriad.client.state.ClientPreferences.Option;
 import java.util.List;
@@ -87,8 +88,13 @@ abstract class AstralTitleMixin extends Screen {
         var solo=myriad$action(1,single.getMessage(),()->myriad$worlds(single));
         myriad$action(2,text("archive"),()->minecraft.gui.setScreen(new HeroArchiveScreen(this)));
         var online=myriad$action(3,realms.getMessage(),()->myriad$invoke(realms));
-        myriad$action(4,Component.translatable("menu.options"),()->minecraft.gui.setScreen(new ThemeScreen(this)));
-        myriad$action(5,quit.getMessage(),()->myriad$invoke(quit));
+        int settings=4;
+        if(TrialClient.enabled()) {
+            myriad$action(4,TrialClient.entry(),()->TrialClient.open(this));
+            settings++;
+        }
+        myriad$action(settings,Component.translatable("menu.options"),()->minecraft.gui.setScreen(new ThemeScreen(this)));
+        myriad$action(settings+1,quit.getMessage(),()->myriad$invoke(quit));
         multi.active=multiplayer.active;
         online.active=realms.active;
         Component reason=getMultiplayerDisabledReason();
