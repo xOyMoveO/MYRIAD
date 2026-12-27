@@ -97,9 +97,15 @@ final class TrialPlay {
         expect(CORE);
         siege(68,CORE);
         expect(DONE);
+        client.waitForScreen(com.myriad.client.intro.TrialScreen.class);
+        if ("1".equals(System.getenv("MYRIAD_TRIAL_CAPTURE")))
+            System.out.println("[trial] "+client.takeScreenshot("trial-done"));
+        client.runOnClient(mc -> mc.gui.screen().onClose());
     }
 
     private void siege(double z, Step step) {
+        // Give the escort wave time to reach each ring. Rushing straight into focus fire can kill the pupil.
+        client.waitTicks(step==TOWER ? 75 : 55);
         move(z);
         for (int i=0;i<9 && Trial.view().step()==step;i++) {
             client.waitTicks(24);

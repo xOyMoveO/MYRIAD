@@ -15,7 +15,7 @@ public final class Trial {
     private static volatile Launch pending;
     private static volatile MinecraftServer active;
 
-    public record View(Course.Step step, String hint, boolean debug) {}
+    public record View(Course.Step step, String hint, boolean debug,boolean repeat,boolean saved) {}
     private static volatile View view;
     private static Launch launch;
     private static Lesson lesson;
@@ -54,7 +54,7 @@ public final class Trial {
             lesson = new Lesson(player, launch.course, launch.store, launch.progress);
         } catch (RuntimeException e) {
             com.myriad.Myriad.LOGGER.error("Unable to start lesson",e);
-            view = new View(Course.Step.MOVE,"课程初始化失败，按 Esc 退出重试",true);
+            view = new View(Course.Step.MOVE,"课程初始化失败，按 Esc 退出重试",true,false,false);
         }
     }
     public static void tick() {

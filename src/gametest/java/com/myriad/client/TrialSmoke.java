@@ -17,7 +17,13 @@ final class TrialSmoke {
             context.runOnClient(mc -> TrialClient.open(mc.gui.screen()));
             context.waitForScreen(TrialScreen.class);
             context.runOnClient(mc -> TrialClient.start(mc.gui.screen()));
-            context.waitFor(mc -> mc.player != null && mc.gui.screen() == null && mc.level != null, 1200);
+            context.waitFor(mc -> mc.player != null && mc.level != null && (mc.gui.screen() == null
+                    || mc.gui.screen() instanceof com.myriad.client.intro.Flyover),1200);
+            context.waitTicks(5);
+            context.runOnClient(mc -> {
+                if (mc.gui.screen() instanceof com.myriad.client.intro.Flyover opening) opening.onClose();
+                if (mc.getCameraEntity()!=mc.player) throw new AssertionError("Opening retained camera");
+            });
             var server = context.computeOnClient(mc -> mc.getSingleplayerServer());
             var path = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
             var base = context.computeOnClient(mc -> mc.getLevelSource().getBaseDir().toAbsolutePath().normalize());
@@ -25,6 +31,8 @@ final class TrialSmoke {
                     || path.startsWith(base))
                 throw new AssertionError("Unsafe world " + path);
             context.waitTicks(6);
+            if ("1".equals(System.getenv("MYRIAD_TRIAL_CAPTURE")))
+                System.out.println("[trial] "+context.takeScreenshot("trial-intro"));
             if ("1".equals(System.getenv("MYRIAD_TRIAL_PLAY"))) TrialPlay.run(context,server);
             context.runOnClient(mc -> mc.pauseGame(false));
             context.waitFor(mc -> mc.gui.screen() instanceof TrialScreen && mc.isPaused(), 80);

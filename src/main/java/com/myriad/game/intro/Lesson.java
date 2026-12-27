@@ -31,6 +31,7 @@ final class Lesson {
     private Escort escort;
     private boolean bought, drank, advanceWave, respawn;
     private int waveTicks, ultToken;
+    private final boolean repeat;
     private boolean debug;
     private String pendingSave;
 
@@ -39,6 +40,7 @@ final class Lesson {
         this.course = course;
         this.store = store;
         this.progress = progress;
+        this.repeat = progress.completed;
         var level = player.level();
         Island.build(level);
         reset(safeCheckpoint(progress.checkpoint));
@@ -187,6 +189,6 @@ final class Lesson {
     }
 
     private void publish() {
-        Trial.publish(new Trial.View(step(), pendingSave != null ? "保存失败，请暂停后重试" : step().hint, debug));
+        Trial.publish(new Trial.View(step(), pendingSave != null ? "保存失败，请暂停后重试" : step().hint, debug,repeat,pendingSave==null));
     }
 }

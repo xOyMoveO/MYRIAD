@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import static com.myriad.client.gui.astral.Astral.*;
 
 public final class TrialScreen extends Screen {
-    enum Page { WELCOME, KEYS, PAUSE }
+    enum Page { WELCOME, KEYS, PAUSE, RESULT }
     private final Screen parent;
     private final Page page;
     private int top, span;
@@ -25,6 +25,12 @@ public final class TrialScreen extends Screen {
     private void option(int row, String label, Runnable action) {
         addRenderableWidget(new AstralButton((width-span)/2, top+82+22*row, span, 20,
                 Component.literal(label), row == 0, action));
+    }
+
+    private void pair(int row, int side,String label,Runnable action) {
+        int w=(span-4)/2;
+        addRenderableWidget(new AstralButton((width-span)/2+side*(w+4),top+82+22*row,w,20,
+                Component.literal(label),false,action));
     }
 
     @Override protected void init() {
@@ -51,9 +57,17 @@ public final class TrialScreen extends Screen {
                 option(2, "返回", this::onClose);
             }
             case PAUSE -> {
-                option(0, "继续练习", this::onClose);
-                option(1, "重建当前步骤 / 重试保存", () -> TrialClient.action("reset"));
-                option(2, "退出初境", () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
+                pair(0,0,"继续练习",this::onClose);
+                pair(0,1,"重播指引",() -> { onClose(); Guide.replay(); });
+                pair(1,0,"重试当前段",() -> TrialClient.action("reset"));
+                pair(1,1,"按键设置",() -> minecraft.gui.setScreen(new SkillKeyScreen(this,null)));
+                pair(2,0,"从头重练",() -> TrialClient.action("restart"));
+                pair(2,1,"退出初境",() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
+            }
+            case RESULT -> {
+                option(0,"返回主菜单",() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
+                option(1,"重新练习",() -> TrialClient.action("restart"));
+                option(2,"查看场地",this::onClose);
             }
         }
     }
@@ -62,7 +76,7 @@ public final class TrialScreen extends Screen {
     private String key(KeyMapping mapping) { return mapping.getTranslatedKeyMessage().getString(); }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float dt) {
-        if (page != Page.PAUSE) scene(g, "title", width, height);
+        if (page == Page.KEYS || page==Page.WELCOME) scene(g, "title", width, height);
         g.fill(0,0,width,height,0x8c030917);
         int cx = width/2, w = Math.min(width-14, 352);
         panel(g, cx-w/2, top, w, 163);
@@ -76,7 +90,12 @@ public final class TrialScreen extends Screen {
                     + " / " + key(MyriadClient.KEY_SKILL_E) + " / " + key(MyriadClient.KEY_SKILL_R)), cx, top+34,w-20,1,JADE);
         } else if (page == Page.PAUSE) {
             a = "练习已暂停";
-            b = "退出将回收临时世界";
+            var v=com.myriad.game.intro.Trial.view();
+            b = v!=null && !v.saved() ? "保存失败，请选择重试当前段" : "退出将回收临时世界";
+        } else if (page == Page.RESULT) {
+            var v=com.myriad.game.intro.Trial.view();
+            a = v==null || v.debug() ? "观摩结束 · 不计入档案" : !v.saved() ? "未保存 · 暂停后重试" : "初境结业 · 已保存";
+            b = "普攻   ·   技能命中   ·   集合   ·   水晶";
         }
         label(g, Component.literal(a), cx, top+49,w-20,1,WHITE);
         label(g, Component.literal(b), cx, top+64,w-20,1,WHITE);

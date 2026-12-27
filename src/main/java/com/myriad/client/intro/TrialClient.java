@@ -66,11 +66,12 @@ public final class TrialClient {
                 .replace("{ult}",com.myriad.MyriadClient.KEY_SKILL_R.getTranslatedKeyMessage().getString())
                 .replace("{hub}",mc.options.keyInventory.getTranslatedKeyMessage().getString())
                 .replace("{skill}",com.myriad.MyriadClient.KEY_SKILL_W.getTranslatedKeyMessage().getString());
-        int width = Math.min(mc.getWindow().getGuiScaledWidth()-16, mc.font.width(hint)+16);
-        g.fill(8,8,8+width,39,0xdb09162c);
-        g.fill(8,8,10,39,0xffffd892);
-        g.text(mc.font,view.debug() ? "演练 · 不记录" : "万象初境",16,12,0xffffd892);
-        g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,25,0xffebf9ff);
+        int width = Math.min(g.guiWidth()-16, Math.max(125,mc.font.width(hint)+16));
+        Guide.caption(g,mc);
+        g.fill(8,30,8+width,61,0xdb09162c);
+        g.fill(8,30,10,61,0xffffd892);
+        g.text(mc.font,view.debug() ? "演练 · 不记录" : "万象初境 · "+Guide.milestone(view.step())+"/7",16,34,0xffffd892);
+        g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,47,0xffebf9ff);
     }
 
     static void action(String name) {
@@ -82,6 +83,7 @@ public final class TrialClient {
     }
 
     public static void tick(Minecraft mc) {
+        Guide.tick(mc);
         if (Trial.active(mc.getSingleplayerServer()) && mc.gui.screen() instanceof PauseScreen pause && pause.isPauseScreen()) {
             mc.gui.setScreen(new TrialScreen(null, TrialScreen.Page.PAUSE));
             return;
