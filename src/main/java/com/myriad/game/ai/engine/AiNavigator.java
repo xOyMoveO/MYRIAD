@@ -35,6 +35,7 @@ public final class AiNavigator {
     };
     private static final double[] BODY_RAY_HEIGHTS = {0.25, 0.85, 1.65};
     private static final int LOCAL_DETOUR_NODES = 1024;
+    private static final long MACRO_REFRESH_TICKS = 45L;
     private static final double[] STEP_PROBES = {0.55, 0.85};
     // MC 26.3 flat stone, 12 ticks per jump: ground sprint overtakes held jump between .135 and .136.
     private static final double FLAT_SPRINT_CROSSOVER = 0.1357;
@@ -43,11 +44,14 @@ public final class AiNavigator {
     private List<Vec3> macroPath = List.of();
     private int macroCursor = 0;
     private Vec3 lastMacroGoal;
+    private Vec3 retainedStep;
+    private Integer lastMacroWall;
     private long lastMacroPlanTick = -1_000_000L;
 
     private List<Vec3> localPath = List.of();
     private int pathCursor = 0;
     private Vec3 lastGoal;
+    private int failedFrom = -1;
     private long lastPlanTick = -1_000_000L;
 
     private Vec3 progressAnchor;
@@ -91,10 +95,13 @@ public final class AiNavigator {
         macroPath = List.of();
         macroCursor = 0;
         lastMacroGoal = null;
+        retainedStep = null;
+        lastMacroWall = null;
         lastMacroPlanTick = -1_000_000L;
         localPath = List.of();
         pathCursor = 0;
         lastGoal = null;
+        failedFrom = -1;
         lastPlanTick = -1_000_000L;
         progressAnchor = null;
         progressAnchorTick = -1_000_000L;
@@ -341,13 +348,27 @@ public final class AiNavigator {
         Vec3 activeStep = (!localPath.isEmpty() && pathCursor < localPath.size())
                 ? localPath.get(pathCursor)
                 : (!macroPath.isEmpty() && macroCursor < macroPath.size() ? macroPath.get(macroCursor) : rawGoal);
-        boolean iceWallBlocking = !obs.visibleBarriers().isEmpty()
-                && (AiArenaNavGrid.segmentHitsHostileBarrier(pos, activeStep, obs, 0.50)
-                    || AiArenaNavGrid.isBlockedByHostileBarrier(activeStep, obs, 0.50));
+        var wall = AiArenaNavGrid.blockingBarrier(pos, activeStep, obs, 0.50);
+        boolean iceWallBlocking = wall != null;
 
-        // 1. Macro routing via O(1) Flow Fields + D*-Lite local repair / Unbounded 4x4 Coarse / Fine A*.
+        int pressure = AiSchedulerBudget.pressureLevel();
+        if (pressure > 0 && iceWallBlocking) {
+            // Even a seat waiting for its turn must stop following the blocked edge.
+            // Without a new route the short swept probe below remains mandatory.
+            localPath = List.of();
+            pathCursor = 0;
+            failedFrom = -1;
+        }
+        // Only repeated long trips on quiet ground are optional. A turn, grid change,
+        // tower escape, new threat, collision or active recovery bypasses this delay.
+        boolean reserved = pressure > 0 && allowReplan && AiSchedulerBudget.isOverBudget(now);
+        boolean quiet = pressure > 0 && allowReplan && effectiveAvoidTowers
+                && !self.horizontalCollision && horizCollisionStreak == 0 && stuckStage == 0
+                && tempBlockedTiles.isEmpty() && obs.visibleBarriers().isEmpty()
+                && !obs.self().inOwnFountain() && isClearTransit(obs, pos);
+        int delay = quiet && rawDistSqr > 26 * 26 && rawGoal.equals(lastMacroGoal) ? pressure : 0;
         Vec3 goal = resolveMacroStepGoal(grid, pos, rawGoal, obs, effectiveAvoidTowers,
-                allowReplan, iceWallBlocking, now);
+                allowReplan, wall, now, delay);
         double horizDistSqr = horizDistSqr(pos, goal);
 
         // 2. Local 1-block exact pathing: direct walk ONLY when swept C-space corridor is completely clear
@@ -360,7 +381,14 @@ public final class AiNavigator {
         boolean pathExhausted = localPath.isEmpty() || pathCursor >= localPath.size()
                 || (pathCursor == localPath.size() - 1 && horizDistSqr(pos, localPath.getLast()) <= 0.36
                         && (goalMoved || now - lastPlanTick >= 5L));
-        if (allowReplan && (goalMoved || pathExhausted || iceWallBlocking)) {
+        // A reserved slot may skip one identical failed search. Run the full search
+        // again by the second slot: a clipped search could miss a safe cliff detour.
+        boolean recentMiss = quiet && failedFrom >= 0 && failedFrom == grid.fineIndexAt(pos)
+                && localPath.isEmpty() && goal.equals(lastGoal) && lastMacroPlanTick != now
+                && (reserved && now - lastPlanTick < 16L
+                    || delay > 0 && macroPath.isEmpty() && now - lastPlanTick <= delay);
+        if (allowReplan && !recentMiss && (goalMoved || pathExhausted || iceWallBlocking)) {
+            failedFrom = -1;
             if (!iceWallBlocking && stuckStage == 0 && tempBlockedTiles.isEmpty()
                     && hasDirectClearWalk(level, self, grid, pos, goal, obs, effectiveAvoidTowers, tempBlockedTiles, now)) {
                 localPath = List.of(goal);
@@ -372,12 +400,16 @@ public final class AiNavigator {
                 // guarded. Let this search finish within one bounded planning slot.
                 int nodes = iceWallBlocking ? 700 : 450;
                 if (effectiveAvoidTowers && horizDistSqr <= 26 * 26) nodes = LOCAL_DETOUR_NODES;
+                // If the long-range route was empty, keep moving locally without
+                // duplicating the exhausted portal search during its retry interval.
+                boolean allowEscalation = rawDistSqr <= 100.0 || !macroPath.isEmpty();
                 List<Vec3> fine = grid.planFinePath(
-                        pos, goal, obs, effectiveAvoidTowers, tempBlockedTiles, now, nodes);
+                        pos, goal, obs, effectiveAvoidTowers, tempBlockedTiles, now, nodes, allowEscalation);
                 if (!fine.isEmpty()) {
                     localPath = fine;
                     pathCursor = 0;
                 } else if (pathExhausted) {
+                    if (obs.visibleBarriers().isEmpty()) failedFrom = grid.fineIndexAt(pos);
                     localPath = List.of();
                     pathCursor = 0;
                 }
@@ -560,8 +592,10 @@ public final class AiNavigator {
             AiObservation obs,
             boolean avoidEnemyTowers,
             boolean allowReplan,
-            boolean iceWallBlocking,
-            long now) {
+            AiObservation.BarrierView wall,
+            long now,
+            int delay) {
+        boolean iceWallBlocking = wall != null;
         double dist2 = horizDistSqr(pos, rawGoal);
         if (grid == null) {
             return dist2 > 100.0 ? nextStrategicWaypoint(obs, rawGoal) : rawGoal;
@@ -580,23 +614,44 @@ public final class AiNavigator {
         }
 
         boolean macroGoalMoved = lastMacroGoal == null
+                || Math.abs(lastMacroGoal.y - rawGoal.y) > 0.85
                 || horizDistSqr(lastMacroGoal, rawGoal) > (dist2 <= 625.0 ? 6.25 : 49.0);
-        boolean macroExpired = macroPath.isEmpty() || macroCursor >= macroPath.size()
-                || (macroCursor == macroPath.size() - 1 && horizDistSqr(pos, macroPath.getLast()) <= 1.21)
-                || (now - lastMacroPlanTick >= 45L && dist2 > 196.0);
-        // Strictly throttle macro replans to at most once every 10 ticks per seat (eliminates CPU spikes!).
+        boolean consumed = macroPath.isEmpty() || macroCursor >= macroPath.size()
+                || (macroCursor == macroPath.size() - 1 && horizDistSqr(pos, macroPath.getLast()) <= 1.21);
+        long age = now - lastMacroPlanTick;
+        boolean macroExpired = consumed || (age >= MACRO_REFRESH_TICKS && dist2 > 196.0);
+        if (macroExpired && !consumed && age < MACRO_REFRESH_TICKS + 10L * delay
+                && lastCommandedMove && pathCursor < localPath.size()) {
+            // Sweep once per retained waypoint. Repeating a long sweep every tick can
+            // cost more than the refresh. Live barrier and collision checks still run.
+            Vec3 step = localPath.get(pathCursor);
+            if (step == retainedStep || grid.hasSweptClearLine(pos, step, obs, avoidEnemyTowers, tempBlockedTiles, now)) {
+                retainedStep = step;
+                macroExpired = false;
+            }
+        }
+        // A failed portal search also consumes a planning slot. A new destination or
+        // blocking wall can interrupt, but each tick of the same wall cannot.
+        boolean newWall = iceWallBlocking && (lastMacroWall == null || lastMacroWall != wall.id());
         boolean cooldownReady = now - lastMacroPlanTick >= 10L;
-        if (allowReplan && (macroGoalMoved || macroExpired || iceWallBlocking) && (cooldownReady || macroPath.isEmpty())) {
+        if (allowReplan && (macroGoalMoved || newWall || (cooldownReady && (macroExpired || iceWallBlocking)))) {
+            if ((macroGoalMoved && lastMacroGoal != null) || newWall) {
+                localPath = List.of();
+                pathCursor = 0;
+            }
             List<Vec3> planned = grid.planMacroPath(pos, rawGoal, obs, avoidEnemyTowers, tempBlockedTiles, now);
             if (!planned.isEmpty()) {
                 macroPath = planned;
                 macroCursor = 0;
-            } else if (macroGoalMoved) {
-                // CRITICAL: NEVER keep walking along a stale path toward a completely different old goal!
+            } else if (macroGoalMoved || consumed || iceWallBlocking) {
+                // A pending flow may reuse only a still useful route. Otherwise let the
+                // bounded local planner take over until the next planning slot.
                 macroPath = List.of();
                 macroCursor = 0;
             }
             lastMacroGoal = rawGoal;
+            retainedStep = null;
+            lastMacroWall = wall == null ? null : wall.id();
             lastMacroPlanTick = now;
         }
         if (macroPath.isEmpty()) {

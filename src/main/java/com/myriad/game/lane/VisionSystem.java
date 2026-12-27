@@ -50,15 +50,19 @@ public final class VisionSystem {
     public static final class BrushDraft {
         final BlockPos pos1;
         final BlockPos pos2;
-        BrushDraft(BlockPos pos1, BlockPos pos2) { this.pos1 = pos1; this.pos2 = pos2; }
-        boolean complete() { return pos1 != null && pos2 != null; }
-        BrushInfo info(String id) {
-            return new BrushInfo(id,
-                    new BlockPos(Math.min(pos1.getX(), pos2.getX()), Math.min(pos1.getY(), pos2.getY()),
-                            Math.min(pos1.getZ(), pos2.getZ())),
-                    new BlockPos(Math.max(pos1.getX(), pos2.getX()), Math.max(pos1.getY(), pos2.getY()),
-                            Math.max(pos1.getZ(), pos2.getZ())));
+        private final BlockPos min;
+        private final BlockPos max;
+
+        BrushDraft(BlockPos pos1, BlockPos pos2) {
+            this.pos1 = pos1;
+            this.pos2 = pos2;
+            min = complete() ? new BlockPos(Math.min(pos1.getX(), pos2.getX()), Math.min(pos1.getY(), pos2.getY()),
+                    Math.min(pos1.getZ(), pos2.getZ())) : null;
+            max = complete() ? new BlockPos(Math.max(pos1.getX(), pos2.getX()), Math.max(pos1.getY(), pos2.getY()),
+                    Math.max(pos1.getZ(), pos2.getZ())) : null;
         }
+        boolean complete() { return pos1 != null && pos2 != null; }
+        BrushInfo info(String id) { return new BrushInfo(id, min, max); }
     }
 
     private static final Map<String, BrushDraft> BRUSHES = new LinkedHashMap<>();
@@ -227,28 +231,7 @@ public final class VisionSystem {
 
     private static boolean personalCanSee(ServerPlayer viewer, ServerPlayer targetPlayer) {
         if (!com.myriad.character.skills.jie.JieState.together(viewer,targetPlayer)) return false;
-        GameManager manager = GameManager.get();
-        boolean personalVision = viewer.distanceToSqr(targetPlayer) <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS;
-        Faction faction = manager.factionOf(viewer);
-        List<Vec3> wards = faction == null ? List.of() : TacticalSupplySystem.wardPositions(viewer.level(), faction);
-        boolean wardVision = wards.stream().anyMatch(pos -> pos.distanceToSqr(targetPlayer.position())
-                <= TacticalSupplySystem.wardVisionRadiusSqr());
-        if (!personalVision && !wardVision) return false;
-
-        String targetBrush = brushAt(targetPlayer.position());
-        if (targetBrush == null) return true;
-        long now = targetPlayer.level().getGameTime();
-        if (REVEALED_UNTIL.getOrDefault(targetPlayer.getUUID(), 0L) > now) return true;
-        if (targetBrush.equals(brushAt(viewer.position()))) return true;
-        if (TacticalSupplySystem.hasActiveTrueSight(viewer)
-                && viewer.distanceToSqr(targetPlayer) <= TacticalSupplySystem.trueSightRadiusSqr()) return true;
-        for (Vec3 ward : wards) {
-            if (targetBrush.equals(brushAt(ward))
-                    && ward.distanceToSqr(targetPlayer.position()) <= TacticalSupplySystem.wardVisionRadiusSqr()) {
-                return true;
-            }
-        }
-        return false;
+        return withinVision(viewer, targetPlayer.position(), viewer.distanceToSqr(targetPlayer), targetPlayer);
     }
 
     /** 非实体战场特效的可见性判定；用于节点、边线等，避免全局粒子泄露迷雾外坐标。 */
@@ -270,20 +253,34 @@ public final class VisionSystem {
 
     private static boolean personalCanSeePosition(ServerPlayer viewer, Vec3 position) {
         if (com.myriad.character.skills.jie.JieState.isolated(viewer)) return false;
-        GameManager manager = GameManager.get();
-        boolean personalVision = viewer.position().distanceToSqr(position)
-                <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS;
-        Faction faction = manager.factionOf(viewer);
-        List<Vec3> wards = faction == null ? List.of() : TacticalSupplySystem.wardPositions(viewer.level(), faction);
-        boolean wardVision = wards.stream().anyMatch(pos -> pos.distanceToSqr(position)
-                <= TacticalSupplySystem.wardVisionRadiusSqr());
-        if (!personalVision && !wardVision) return false;
+        return withinVision(viewer, position, viewer.position().distanceToSqr(position), null);
+    }
+
+    // Keep a ward snapshot local to this source and target. Nearby open ground needs no ward lookup.
+    private static boolean withinVision(ServerPlayer viewer, Vec3 position, double distanceSquared, ServerPlayer combatant) {
+        boolean personal = distanceSquared <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS;
+        List<Vec3> wards = List.of();
+        if (!personal) {
+            wards = TacticalSupplySystem.wardPositions(viewer.level(), GameManager.get().factionOf(viewer));
+            if (!wardReaches(wards, position, null)) return false;
+        }
         String brush = brushAt(position);
-        if (brush == null || brush.equals(brushAt(viewer.position()))) return true;
-        if (TacticalSupplySystem.hasActiveTrueSight(viewer)
-                && viewer.position().distanceToSqr(position) <= TacticalSupplySystem.trueSightRadiusSqr()) return true;
-        return wards.stream().anyMatch(ward -> brush.equals(brushAt(ward))
-                && ward.distanceToSqr(position) <= TacticalSupplySystem.wardVisionRadiusSqr());
+        if (brush == null) return true;
+        if (combatant != null && REVEALED_UNTIL.getOrDefault(combatant.getUUID(), 0L)
+                > combatant.level().getGameTime()) return true;
+        if (brush.equals(brushAt(viewer.position()))) return true;
+        if (distanceSquared <= TacticalSupplySystem.trueSightRadiusSqr()
+                && TacticalSupplySystem.hasActiveTrueSight(viewer)) return true;
+        if (personal) wards = TacticalSupplySystem.wardPositions(viewer.level(), GameManager.get().factionOf(viewer));
+        return wardReaches(wards, position, brush);
+    }
+
+    private static boolean wardReaches(List<Vec3> wards, Vec3 position, String brush) {
+        for (Vec3 ward : wards) {
+            if (ward.distanceToSqr(position) <= TacticalSupplySystem.wardVisionRadiusSqr()
+                    && (brush == null || brush.equals(brushAt(ward)))) return true;
+        }
+        return false;
     }
 
     /** Only a living teammate or a ward that can actually see the objective may establish team knowledge. */
@@ -343,9 +340,8 @@ public final class VisionSystem {
 
     public static String brushAt(Vec3 position) {
         for (Map.Entry<String, BrushDraft> entry : BRUSHES.entrySet()) {
-            BrushDraft draft = entry.getValue();
-            if (!draft.complete()) continue;
-            BrushInfo brush = draft.info(entry.getKey());
+            BrushDraft brush = entry.getValue();
+            if (!brush.complete()) continue;
             if (position.x >= brush.min.getX() && position.x < brush.max.getX() + 1.0
                     && position.y >= brush.min.getY() && position.y < brush.max.getY() + 1.0
                     && position.z >= brush.min.getZ() && position.z < brush.max.getZ() + 1.0) {

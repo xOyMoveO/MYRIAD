@@ -270,10 +270,18 @@ public final class AiSkirmishChecks {
         suite.check(!bridge.allowTowerDive(), "a minion outside 3D tower range cannot cover an approach");
         var ally = new AiObservation.AllyHeroView(new UUID(1, 4), "luoxia", AiHeroPool.Role.RANGED_DPS,
                 POS.add(-2, 0, 0), Vec3.ZERO, 20, 100, 0, true, 0, true, false);
-        var peel = new Duel(AiDifficulty.NORMAL).sample(0, List.of(enemy(FIRST, 6, 90, 0)),
+        var guard = new Duel(AiDifficulty.NORMAL);
+        var peel = guard.sample(0, List.of(enemy(FIRST, 6, 90, 0)),
                 List.of(ally), List.of(), List.of(), LANE, false);
-        suite.check(peel.stance() == AiMicroEngine.Stance.PEEL_ALLY && peel.moveGoal().x > 3 && peel.moveGoal().x < 6,
+        suite.check(peel.stance() == AiMicroEngine.Stance.PEEL_ALLY && ally.id().equals(peel.protectAllyId())
+                        && peel.moveGoal().x > 3 && peel.moveGoal().x < 6,
                 "frontliner intercepts within melee reach on the protected ally's side");
+        var atHome = new AiObservation.AllyHeroView(ally.id(), ally.characterId(), ally.role(),
+                POS.add(-72, 0, 0), Vec3.ZERO, 20, 100, 0, true, 0, false, false);
+        var release = guard.sample(24, List.of(enemy(FIRST, 6, 90, 0)),
+                List.of(atHome), List.of(), List.of(), LANE, false);
+        suite.check(release.protectAllyId() == null && release.stance() != AiMicroEngine.Stance.PEEL_ALLY
+                        && release.moveGoal().x > 0, "the guard releases a recalled ally and stays on the front");
     }
 
     private static void projectileTiming(ArenaFixtureChecks.Suite suite) {

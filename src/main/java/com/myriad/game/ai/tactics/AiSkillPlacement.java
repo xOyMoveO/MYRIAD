@@ -1,15 +1,9 @@
 package com.myriad.game.ai.tactics;
 
 import com.myriad.character.CharacterType;
-import com.myriad.character.skills.chixiao.UnreturningLeapSkill;
-import com.myriad.character.skills.fenjue.HeavenFireSeaSkill;
-import com.myriad.character.skills.fenjue.LavaCageSkill;
-import com.myriad.character.skills.hanze.AbsoluteZeroSkill;
-import com.myriad.character.skills.hanze.FrostShieldSkill;
-import com.myriad.character.skills.hanze.FrozenExpanseSkill;
-import com.myriad.character.skills.qingluo.HeartPillArraySkill;
-import com.myriad.character.skills.qingluo.SpringGroveSkill;
-import com.myriad.character.skills.tianxing.NineThunderSkill;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.xuanchen.PairedPortalSkill;
+import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
@@ -25,15 +19,11 @@ public final class AiSkillPlacement {
     static final int R_A = 106;
 
     static double range(CharacterType hero, int type) {
-        return switch (hero) {
-            case HANZE -> type == W ? FrostShieldSkill.POINT_RANGE
-                    : type == E_A ? AbsoluteZeroSkill.POINT_RANGE : FrozenExpanseSkill.POINT_RANGE;
-            case CHIXIAO -> UnreturningLeapSkill.RANGE;
-            case FENJUE -> type == E_A ? LavaCageSkill.RANGE : HeavenFireSeaSkill.RANGE;
-            case TIANXING -> NineThunderSkill.RANGE;
-            case QINGLUO -> type == E_A ? HeartPillArraySkill.RANGE : SpringGroveSkill.RANGE;
-            default -> 12;
-        };
+        var skill = FirstGroupSkills.node(hero.getId(), type - 100);
+        if (skill == null || !skill.needsPoint()) return 0;
+        if (skill instanceof PairedPortalSkill) return PairedPortalSkill.range(skill.maxRank());
+        if (skill instanceof CloudEscortSkill) return CloudEscortSkill.COVENANT_RANGE;
+        return skill.pointRange(null);
     }
 
     static boolean leap(CharacterType hero, int type) {
@@ -77,8 +67,12 @@ public final class AiSkillPlacement {
                 }
             }
         }
+        return groundAim(from, point, range(hero, type));
+    }
+
+    static Vec3 groundAim(Vec3 from, Vec3 point, double maximum) {
         Vec3 delta = point.subtract(from);
-        double range = range(hero, type) - .45;
+        double range = Math.max(.1, maximum - .45);
         if (delta.lengthSqr() > range * range) point = from.add(delta.normalize().scale(range));
         return point.add(0, -.04, 0);
     }

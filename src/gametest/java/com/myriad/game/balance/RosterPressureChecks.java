@@ -64,7 +64,8 @@ public final class RosterPressureChecks {
         try {
             String profile = System.getProperty("myriad.rosterPressureProfile",
                     System.getenv().getOrDefault("MYRIAD_ROSTER_PRESSURE_PROFILE", "full")).toLowerCase(Locale.ROOT);
-            List<Setup> cases = cases(profile);
+            List<Exclusion> exclusions = new ArrayList<>();
+            List<Setup> cases = cases(profile, exclusions);
             helper.assertTrue(!cases.isEmpty(), "roster pressure requires at least one active role");
             Files.createDirectories(REPORT.getParent());
             writer = Files.newBufferedWriter(REPORT);
@@ -74,6 +75,7 @@ public final class RosterPressureChecks {
                     "pressureRawFraction", PressureTrial.PRESSURE, "target", "luoxia", "ally", "luoxia"));
             header.put("roles", cases.stream().map(c -> c.role.getId()).distinct().toList());
             header.put("specializations", java.util.Arrays.stream(Option.values()).map(o -> o.id).toList());
+            if (profile.equals("full")) header.put("exclusions", exclusions);
             header.put("sourceId", System.getProperty("myriad.aiSourceId"));
             String rulesHash = System.getProperty("myriad.rulesSha256");
             if (rulesHash != null) header.put("rulesSha256", rulesHash);
@@ -217,7 +219,10 @@ public final class RosterPressureChecks {
         terrain.failFirst(cause);
     }
 
-    private static List<Setup> cases(String profile) {
+    private record Exclusion(String role, int level, int branch, String specialization, int points,
+            double distance, int blockedPoint, String reason) {}
+
+    private static List<Setup> cases(String profile, List<Exclusion> exclusions) {
         boolean smoke = "smoke".equals(profile);
         boolean full = "full".equals(profile);
         boolean wide = "range".equals(profile) || "strafe".equals(profile) || "late".equals(profile);
@@ -234,7 +239,14 @@ public final class RosterPressureChecks {
                     cases.add(new Setup(role, level, branch, null, 0, distance, profile));
                     if (full && level >= 12) {
                         for (var choice : Option.values()) {
-                            cases.add(new Setup(role, level, branch, choice, level == 12 ? 4 : 8, distance, profile));
+                            var setup = new Setup(role, level, branch, choice, level == 12 ? 4 : 8, distance, profile);
+                            int blocked = setup.blockedSpeedPoint();
+                            if (blocked == 0) {
+                                cases.add(setup);
+                            } else {
+                                exclusions.add(new Exclusion(role.getId(), level, branch, choice.id, setup.rank(),
+                                        distance, blocked, "attack_speed_cap"));
+                            }
                         }
                     }
                 }
@@ -245,6 +257,16 @@ public final class RosterPressureChecks {
 
     record Setup(CharacterType role, int level, int branch, Option option, int rank, double distance, String profile) {
         boolean strafe() { return profile.equals("strafe") || profile.equals("late"); }
+        // buy() checks the gain before spending gold. The choice applies only after buying point four.
+        int blockedSpeedPoint() {
+            if (option == null || !FirstGroupGrowth.ATTACK_SPEED.equals(option.attribute)) return 0;
+            for (int paid = 0; paid < rank; paid++) {
+                int selected = paid < AttributeSpecializations.UNLOCK_RANK ? 0 : option.choice;
+                if (FirstGroupGrowth.nextAttackSpeedGain(role, level, paid, selected) == 0) return paid + 1;
+            }
+            return 0;
+        }
+
         long cost() {
             long gold = 0;
             for (int i = 0; i < rank; i++) gold += FirstGroupGrowth.price(option.attribute, i);
