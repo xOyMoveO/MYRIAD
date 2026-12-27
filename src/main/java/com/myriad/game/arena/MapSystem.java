@@ -3,6 +3,8 @@ package com.myriad.game.arena;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.signal.TacticalMap;
+import com.myriad.network.MinimapProjection;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
@@ -46,6 +48,7 @@ public final class MapSystem {
     }
 
     public static void shutdown() {
+        TacticalMap.invalidate();
         server = null;
         CORNERS.clear();
         backdrop = null;
@@ -94,6 +97,7 @@ public final class MapSystem {
         }
         GameManager manager = GameManager.get();
         if (manager == null) return;
+        TacticalMap.bind(level, () -> MinimapProjection.of(snapshot(List.of(), List.of(), List.of(), 0)));
         var units = LaneSystem.minimapUnits(level);
         var unitsByTeam = new EnumMap<Faction, List<NetworkSetup.MinimapMarker>>(Faction.class);
         List<NetworkSetup.MinimapMarker> camps = neutralCampMarkers();
@@ -139,7 +143,7 @@ public final class MapSystem {
             List<RiftCrabMarker> crabs = viewerFaction == null || !manager.isParticipant(viewer.getUUID())
                     || TrainingMode.isEnabled(viewer) ? List.of()
                     : crabsByTeam.computeIfAbsent(viewerFaction, team -> MonsterManager.crabMapMarkers(level, team));
-            sendChanged(viewer, snapshot(paths, markers, crabs), backdrop);
+            sendChanged(viewer, snapshot(paths, markers, crabs, TacticalMap.versionFor(viewer)), backdrop);
         }
     }
 
@@ -185,7 +189,7 @@ public final class MapSystem {
     }
 
     private static NetworkSetup.MinimapSnapshotPayload snapshot(List<NetworkSetup.MinimapPathPoint> paths,
-            List<NetworkSetup.MinimapMarker> markers, List<RiftCrabMarker> crabs) {
+            List<NetworkSetup.MinimapMarker> markers, List<RiftCrabMarker> crabs, long mapVersion) {
         BlockPos p1 = CORNERS.get(1);
         BlockPos p2 = CORNERS.get(2);
         BlockPos p3 = CORNERS.get(3);
@@ -196,7 +200,7 @@ public final class MapSystem {
                 p3.getX() + 0.5F, p3.getZ() + 0.5F,
                 p4.getX() + 0.5F, p4.getZ() + 0.5F,
                 paths,
-                List.copyOf(markers), crabs);
+                List.copyOf(markers), crabs, mapVersion);
     }
 
     private static final NetworkSetup.MinimapSnapshotPayload EMPTY = new NetworkSetup.MinimapSnapshotPayload(
@@ -261,6 +265,7 @@ public final class MapSystem {
     }
 
     public static void activate(Layout next) {
+        TacticalMap.invalidate();
         CORNERS.clear();
         CORNERS.putAll(next.corners());
         backdrop = next.backdrop();

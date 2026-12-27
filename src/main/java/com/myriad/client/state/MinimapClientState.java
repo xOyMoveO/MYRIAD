@@ -16,6 +16,11 @@ public final class MinimapClientState {
     private static Identifier backdrop;
 
     public static void update(NetworkSetup.MinimapSnapshotPayload payload) {
+        if (payload == null || level != Minecraft.getInstance().level
+                || snapshot != null && snapshot.mapVersion() != payload.mapVersion()) {
+            com.myriad.client.input.TacticalMapInput.cancel();
+            com.myriad.client.render.MinimapOverlay.releasePointer();
+        }
         level = payload == null ? null : Minecraft.getInstance().level;
         snapshot = payload;
         if (payload == null) updateBackdrop(null);

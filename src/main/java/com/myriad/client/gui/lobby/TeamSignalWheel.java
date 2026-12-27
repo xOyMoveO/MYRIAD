@@ -37,6 +37,7 @@ public final class TeamSignalWheel {
         TacticalSupplyWheel.cancel();
         Vec3 origin = camera.getEyePosition();
         Vec3 onMap = MinimapOverlay.signalPoint();
+        if (MinimapOverlay.isHeld() && onMap == null) return;
         Vec3 end = com.myriad.game.signal.TeamSignalTargeting.end(origin, camera.getLookAngle());
         var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(origin, end,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,

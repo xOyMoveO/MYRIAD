@@ -7,7 +7,6 @@ import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.input.BattleControls;
 import net.minecraft.world.phys.Vec3;
 import com.myriad.client.state.MinimapClientState;
-import com.myriad.client.state.MinimapConfig;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.MinimapProjection;
 import com.myriad.network.RiftCrabMarker;
@@ -30,8 +29,6 @@ public final class MinimapOverlay {
 
     public static final int SIZE = 154;
     private static final int BORDER = 0xFFE4C56A;
-    private static final int BACKGROUND = 0xC9131B22;
-    private static final int GRID = 0x3F8EA5AD;
     private static final int GUARDIAN = com.myriad.game.Faction.GUARDIAN.argb();
     private static final int DESTRUCTION = com.myriad.game.Faction.DESTRUCTION.argb();
     private static final Identifier MELEE_ICON = icon("melee_minion");
@@ -50,22 +47,22 @@ public final class MinimapOverlay {
     private static double u, v;
     private static MinimapProjection pointer;
     private static float zoom;
-    private static int mapWidth, mapHeight;
+    private static MinimapViewport pointerView;
 
     public static boolean isHeld() {
-        return BattleControls.mapHeld() && MinimapClientState.configured()
+        return BattleControls.mapHeld() && Minecraft.getInstance().isWindowActive() && MinimapClientState.configured()
                 && HudLayoutConfig.state(HudLayoutConfig.Element.MINIMAP).visible();
     }
 
-    public static void releasePointer() { pointer = null; }
+    public static void releasePointer() { pointer = null; pointerView = null; }
 
     public static boolean movePointer(double dx, double dy) {
-        if (!isHeld() || pointer == null || !TeamSignalClient.available()) return false;
+        if (!isHeld() || pointer == null || pointerView == null || !TeamSignalClient.available()) return false;
         var window = Minecraft.getInstance().getWindow();
         u = Math.clamp(u + dx * window.getGuiScaledWidth() / Math.max(1,window.getScreenWidth())
-                / (zoom * (mapWidth - 1)), 0, 1);
+                / (zoom * (pointerView.width() - 1)), 0, 1);
         v = Math.clamp(v + dy * window.getGuiScaledHeight() / Math.max(1,window.getScreenHeight())
-                / (zoom * (mapHeight - 1)), 0, 1);
+                / (zoom * (pointerView.height() - 1)), 0, 1);
         return true;
     }
 
@@ -73,6 +70,8 @@ public final class MinimapOverlay {
         var eye = Minecraft.getInstance().getCameraEntity();
         if (!isHeld() || eye == null || pointer == null
                 || !pointer.equals(MinimapProjection.of(MinimapClientState.snapshot()))) return null;
+        var point = new MinimapViewport.Point(u, v);
+        if (pointerView == null || !pointerView.contains(point.x(pointerView), point.y(pointerView))) return null;
         return pointer.unproject(u, v, eye.getEyePosition().y);
     }
 
@@ -117,22 +116,35 @@ public final class MinimapOverlay {
             NetworkSetup.MinimapSnapshotPayload data, Identifier backdrop, boolean enlarged) {
         CombatHudOverlay.plate(gui, x, y, SIZE, SIZE);
 
-        int left = x + 5;
-        int top = y + 5;
-        int width = SIZE - 10;
-        int height = SIZE - (enlarged ? 21 : 10);
-        MinimapProjection projection = MinimapProjection.of(data);
-        if (projection == null) return;
-        Identifier texture = availableTexture(backdrop);
-        if (texture != null) {
-            double aspect = projection.aspect();
-            int fittedWidth = Math.clamp((int) Math.round(height * aspect), 2, width);
-            int fittedHeight = Math.clamp((int) Math.round(width / aspect), 2, height);
-            left += (width - fittedWidth) / 2;
-            top += (height - fittedHeight) / 2;
-            width = fittedWidth;
-            height = fittedHeight;
+        var area = area(data, backdrop, x + 5, y + 5, SIZE - 10, SIZE - (enlarged ? 21 : 10));
+        if (area == null) {
+            if (enlarged) releasePointer();
+            return;
         }
+        renderMap(gui, font, data, area, enlarged);
+        if (enlarged) renderLegend(gui, font, x + 5, y + SIZE - 12);
+    }
+
+    public record Area(MinimapProjection projection, MinimapViewport view, Identifier texture) {}
+
+    public static Area area(NetworkSetup.MinimapSnapshotPayload data, Identifier backdrop,
+            int x, int y, int width, int height) {
+        var projection = MinimapProjection.of(data);
+        var texture = availableTexture(backdrop);
+        var view = MinimapViewport.fit(x, y, width, height, projection, texture != null);
+        return view == null ? null : new Area(projection, view, texture);
+    }
+
+    public static void renderMap(GuiGraphicsExtractor gui, Font font, NetworkSetup.MinimapSnapshotPayload data, Area area) {
+        renderMap(gui, font, data, area, false);
+    }
+
+    private static void renderMap(GuiGraphicsExtractor gui, Font font, NetworkSetup.MinimapSnapshotPayload data,
+            Area area, boolean enlarged) {
+        var projection = area.projection();
+        var texture = area.texture();
+        var view = area.view();
+        int left = view.left(), top = view.top(), width = view.width(), height = view.height();
         gui.enableScissor(left, top, left + width, top + height);
         if (texture != null) {
             gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, width, height, width, height);
@@ -149,15 +161,22 @@ public final class MinimapOverlay {
             if (marker.kind() > 1) continue;
             renderMarker(gui, marker, projection, left, top, width, height);
         }
-        for (var signal : TeamSignalClient.entries()) {
-            var uv = projection.project(signal.position().x, signal.position().z);
-            if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) continue;
-            int px = left + (int)Math.round(uv[0] * (width - 1));
-            int py = top + (int)Math.round(uv[1] * (height - 1));
-            TeamSignalClient.glyph(gui, px, py, com.myriad.game.signal.SignalChoice.get(signal.kind()).color(), 4, signal.kind());
-        }
         for (RiftCrabMarker crab : data.crabs()) {
             renderCrabStatus(gui, font, crab, projection, left, top, width, height);
+        }
+        for (var signal : TeamSignalClient.mapSignals(data.mapVersion())) {
+            var point = view.project(projection, signal.x(), signal.z());
+            if (point == null) continue;
+            int px = point.x(view), py = point.y(view);
+            TeamSignalClient.glyph(gui, px, py, com.myriad.game.signal.SignalChoice.get(signal.kind()).color(), 4, signal.kind());
+            if (signal.acknowledgements() > 0) {
+                String label = "✓ " + signal.acknowledgements();
+                int span = font.width(label);
+                int tx = px + 8 + span <= view.right() ? px + 7 : px - span - 7;
+                int ty = Math.clamp(py - 4, top, Math.max(top, view.bottom() - font.lineHeight));
+                gui.fill(tx - 1, ty - 1, tx + span + 1, ty + font.lineHeight, 0xEC071B26);
+                gui.text(font, label, tx, ty, 0xFF95F9DF);
+            }
         }
         if (enlarged && TeamSignalClient.available()) {
             var eye = Minecraft.getInstance().getCameraEntity();
@@ -168,8 +187,7 @@ public final class MinimapOverlay {
                     v = Math.clamp(self[1], 0, 1);
                     pointer = projection;
                 }
-                mapWidth = width;
-                mapHeight = height;
+                pointerView = view;
                 int px = left + (int)Math.round(u * (width - 1));
                 int py = top + (int)Math.round(v * (height - 1));
                 Vec3 origin = eye.getEyePosition();
@@ -178,8 +196,19 @@ public final class MinimapOverlay {
                 gui.fill(px, py - 4, px + 1, py + 5, color);
             }
         }
+        for (int i = 0; i < view.cut(); i++) {
+            int inset = view.cut() - i;
+            mask(gui, view, top + i, inset);
+            mask(gui, view, view.bottom() - i, inset);
+        }
         gui.disableScissor();
-        if (enlarged) renderLegend(gui, font, x + 5, y + SIZE - 12);
+    }
+
+    private static void mask(GuiGraphicsExtractor gui, MinimapViewport view, int y, int inset) {
+        gui.fill(view.left(), y, view.left() + inset, y + 1, 0xFF101B24);
+        gui.fill(view.right() + 1 - inset, y, view.right() + 1, y + 1, 0xFF101B24);
+        gui.fill(view.left() + inset - 1, y, view.left() + inset, y + 1, BORDER);
+        gui.fill(view.right() + 1 - inset, y, view.right() + 2 - inset, y + 1, BORDER);
     }
 
     private static Identifier availableTexture(Identifier backdrop) {

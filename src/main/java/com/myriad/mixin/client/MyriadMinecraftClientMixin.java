@@ -59,6 +59,7 @@ public abstract class MyriadMinecraftClientMixin {
             com.myriad.client.input.TacticalBeltInput.clearPreview();
             com.myriad.client.gui.lobby.TacticalSupplyWheel.cancel();
             com.myriad.client.gui.lobby.TeamSignalWheel.cancel();
+            com.myriad.client.input.TacticalMapInput.cancel();
         }
     }
 

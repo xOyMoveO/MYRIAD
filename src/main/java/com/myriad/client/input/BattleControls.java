@@ -31,7 +31,8 @@ public final class BattleControls {
             connection = mc.getConnection();
             opened = false;
         }
-        if (!mapHeld() || mc.level == null) com.myriad.client.render.MinimapOverlay.releasePointer();
+        if (!com.myriad.client.render.MinimapOverlay.isHeld() || mc.level == null)
+            com.myriad.client.render.MinimapOverlay.releasePointer();
         var screen = mc.gui.screen();
         if (!MatchScene.preparing()) {
             opened = false;
@@ -48,7 +49,7 @@ public final class BattleControls {
     }
 
     public static boolean mapHeld() {
-        return MAP.isDown() && Minecraft.getInstance().gui.screen() == null;
+        return MAP.isDown() && !MatchScene.cinematic() && Minecraft.getInstance().gui.screen() == null;
     }
 
     public static boolean tryUpgrade(int slot) {
