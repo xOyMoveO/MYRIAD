@@ -62,8 +62,11 @@ final class InterfaceChecks {
         try {
             var dir=Files.createTempDirectory("myriad-interface");
             var existing=new ClientPreferences(dir,480,270);
-            existing.updateOptions(Map.of(Option.ANIMATIONS,0,Option.UI_MODE,12,Option.UI_PARTICLES,-1));
+            h.assertTrue(existing.value(Option.UI_ACCENT)==0,"default jade accent");
+            existing.updateOptions(Map.of(Option.ANIMATIONS,0,Option.UI_MODE,12,Option.UI_PARTICLES,-1,
+                    Option.UI_ACCENT,7,Option.HUD_OPACITY,4));
             var saved=new ClientPreferences(dir,640,360);
+            h.assertTrue(saved.value(Option.UI_ACCENT)==2 && saved.value(Option.HUD_OPACITY)==30,"clamped theme options");
             h.assertTrue(saved.value(Option.UI_MODE)==2 && saved.value(Option.UI_PARTICLES)==0,"option bounds");
             h.assertTrue(saved.value(Option.ANIMATIONS)==0 && saved.value(Option.UI_QUALITY)==1,"preference migration");
             h.assertTrue(existing.snapshot().equals(saved.snapshot()),"HUD moved");

@@ -12,6 +12,17 @@ public record HealthBarViewport(float left, float top, float right, float bottom
         return new HealthBarViewport(-tx / sx, -ty / sy, (width - tx) / sx, (height - ty) / sy);
     }
 
+    /** Only an already visible, pointed-at boss may borrow the idle attack target slot. */
+    public static boolean previewBoss(Kind kind, boolean focused, float distance, boolean idle) {
+        return idle && focused && kind == Kind.BOSS && distance >= 0 && distance <= kind.full;
+    }
+
+    /** Extra width on each side of the health scale including room for impact motion. */
+    public static int endCap(Kind kind, boolean compact) {
+        if (kind == Kind.BOSS) return 8;
+        return kind.building() && !compact ? 16 : 2;
+    }
+
     /**
      * Pure viewport/distance/crowd sizing policy for overhead plates.
      * In dense minion waves, unfocused enemy hero plates scale down, switch to compact layout,

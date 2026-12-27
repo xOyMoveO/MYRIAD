@@ -1,6 +1,7 @@
 """Record the natural two-part clock and forced ending of an existing synthetic 1v1."""
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -252,6 +253,32 @@ class MatchCapture:
             verify_ticks(track, "PREPARATION", "LIVE")
             require(live[role]["camera"] == before[role]["camera"], "camera mode changed during intro")
 
+    def pause(self):
+        pilot = self.clients["pilot"]
+        controls.key(pilot, "keyboard.escape")
+        controls.wait_state(pilot, lambda s: s["screen"] == "PauseScreen", "open pause during combat")
+        self.until("server still playing", lambda s: s["phase"] == "PLAYING")
+        self.capture("match-pause", 1, 1)
+        self.collect()
+        controls.key(pilot, "keyboard.escape")
+        controls.wait_state(pilot, lambda s: s["screen"] == "none", "resume combat")
+
+    def browse(self, queued):
+        pilot, observer = self.clients["pilot"], self.clients["observer"]
+        controls.click_widget(pilot, "archive.myriad.settings")
+        controls.click_widget(observer, "lobby.myriad.guide")
+        for label, screen in [("queued-browser", "ClientOptionsScreen"), ("queued-theme", "ThemeScreen")]:
+            if screen == "ThemeScreen":
+                controls.click_widget(pilot, "myriad.options.theme")
+            for role, client in self.clients.items():
+                expect = screen if role == "pilot" else "HeroArchiveScreen"
+                controls.wait_state(client, lambda s: s["screen"] == expect
+                                    and controls.button_center(s, "lobby.myriad.queue_strip"), "queue in " + expect)
+                require(self.read(client)["lobby"]["position"] == queued[role]["lobby"]["position"],
+                        f"{role} lost queue position in {expect}")
+            self.capture(label, 1, 1)
+            self.collect()
+
     def party(self):
         pilot, observer = self.clients["pilot"], self.clients["observer"]
         for c in self.clients.values():
@@ -280,13 +307,20 @@ class MatchCapture:
         require({s["lobby"]["position"] for s in queued.values()} == {1, 2}, "duplicate party position")
         self.capture("party", 1, 1)
         self.collect()
-        controls.click_widget(observer, "lobby.myriad.leave")
+        browse = self.report.get("closeout")
+        if browse:
+            self.browse(queued)
+        leave = "lobby.myriad.queue_strip" if browse else "lobby.myriad.leave"
+        controls.click_widget(observer, leave)
         retained = self.until("one member leaves", lambda s: s["lobby"]["count"] == 1)
         require(retained["pilot"]["lobby"]["position"] == 1 and retained["observer"]["lobby"]["position"] == 0,
                 "withdrawal changed the remaining member's place")
+        if browse:
+            controls.wait_state(observer, lambda s: s["screen"] == "HeroArchiveScreen"
+                                and not controls.button_center(s, leave), "hide acknowledged withdrawal")
         self.capture("withdrawal", 1, 1)
         self.collect()
-        controls.click_widget(pilot, "lobby.myriad.leave")
+        controls.click_widget(pilot, leave)
         self.until("empty queue", lambda s: s["lobby"]["count"] == 0)
 
     def ending(self, layout):
@@ -328,6 +362,7 @@ def run(root, state, clients, command, lobby, check_session, ending_only=False, 
     prov = evidence.collect_provenance()
     report = dict(run_id=run_id, revision=state["revision"], provenance=prov, status="incomplete",
                   samples={r: [] for r in ROLES}, frames={}, commands=[], human="pending",
+                  closeout=os.environ.get("MYRIAD_INTERFACE_FINISH") == "1",
                   setup="synthetic 1v1, server damage commands for the two towers and crystal", endingOnly=ending_only, party=party)
     task = MatchCapture(state, clients, command, lobby, check_session, folder, report)
     try:
@@ -339,6 +374,8 @@ def run(root, state, clients, command, lobby, check_session, ending_only=False, 
                     "expected an idle match")
             task.draft()
             task.opening(layout)
+            if report["closeout"]:
+                task.pause()
         task.ending(layout)
         if party:
             task.party()

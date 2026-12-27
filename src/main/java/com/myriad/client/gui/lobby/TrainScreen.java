@@ -24,6 +24,7 @@ public final class TrainScreen extends Screen {
     private int scroll, level = 1;
     private boolean inside;
     private Button keyGuide;
+    private QueueStrip queueStrip;
     private final List<Control> controls = new ArrayList<>();
     private record Control(TrainControlButton button, int row, int column, int columns, boolean requiresTraining, boolean groundOnly) {}
     private TrainControlButton levelLabel, travel, resetSkills;
@@ -119,6 +120,7 @@ public final class TrainScreen extends Screen {
                 b -> Minecraft.getInstance().setScreenAndShow(new AiLobbyScreen(this))));
         addRenderableWidget(LobbyTheme.primaryButton(p.right() - 88, p.bottom() - 25, 76, 18,
                 Component.translatable("gui.done"), b -> onClose()));
+        queueStrip = addRenderableWidget(new QueueStrip(p.right() - 10, p.y() + 5, Math.min(165, p.w()/2), 18));
         refresh();
     }
 
@@ -153,6 +155,7 @@ public final class TrainScreen extends Screen {
     }
 
     @Override public void tick() {
+        queueStrip.refresh();
         if (keyGuide.visible != SkillKeyGuide.offer()) {
             keyGuide.visible = !keyGuide.visible;
             keyGuide.setMessage(SkillKeyGuide.entry());
@@ -198,8 +201,8 @@ public final class TrainScreen extends Screen {
         var data = ClientDataHolder.get();
         boolean ground = inGround();
         if (p.h() >= 107) {
-            Component badge = ground ? Component.literal("Lv." + (data == null ? 1 : data.level())) : null;
-            LobbyTheme.header(g, font, p.x(), p.y(), p.w(), title, badge, LobbyTheme.JADE);
+            Component badge = ground && !queueStrip.visible ? Component.literal("Lv." + (data == null ? 1 : data.level())) : null;
+            LobbyTheme.header(g, font, p.x(), p.y(), p.w() - (queueStrip.visible ? queueStrip.getWidth() : 0), title, badge, LobbyTheme.JADE);
         } else {
             g.text(font, title, p.x() + 12, p.y() + 6, LobbyTheme.GOLD);
         }

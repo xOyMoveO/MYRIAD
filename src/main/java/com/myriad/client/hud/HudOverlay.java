@@ -213,7 +213,6 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.OBJECTIVE, () -> renderVeinStatus(gui, font));
         if (KillAnnouncementOverlay.isActive()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.KILL_FEED,
                 () -> KillAnnouncementOverlay.render(gui, font));
-        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         DpsTracker.render(gui, font, combatLayout);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.COMBAT_STATS,
                 () -> CombatStatsPanel.render(gui, font));
@@ -222,7 +221,13 @@ public class HudOverlay implements HudElement {
             if (Option.DAMAGE.on()) DamageFloater.render(gui, font, delta.getGameTimeDeltaPartialTick(false));
             if (Option.FLOAT_REWARDS.on()) RewardFloater.render(gui, font);
         });
-        EnemyHealthBars.render(gui,font,delta.getGameTimeDeltaPartialTick(false));
+        // The cursor may borrow an idle target slot, never displace an attack, objective or interaction.
+        boolean previewBoss = targetEntityId < 0 && !map && notice == null && (veinStatus == null || !veinStatus.visible())
+                && Minecraft.getInstance().gui.screen() == null && !Minecraft.getInstance().options.keyPlayerList.isDown()
+                && !com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()
+                && !com.myriad.client.gui.lobby.TeamSignalWheel.isOpen();
+        EnemyHealthBars.render(gui, font, delta.getGameTimeDeltaPartialTick(false), previewBoss);
+        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         renderYinzheLethalEdge(gui);
         if (zoom) MinimapOverlay.enlarged(gui, font);
         com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);

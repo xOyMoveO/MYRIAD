@@ -54,7 +54,7 @@ public final class AstralButton extends Button {
         boolean focused=isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
         if(symbol!=null) {
             g.fill(x,y,x+w,y+h,pressed?0xf1073041:hot||focused?0xd6195d70:0xb0081427);
-            g.outline(x,y,w,h,focused?JADE:hot?GOLD:0x99937851);
+            g.outline(x,y,w,h,focused?accent():hot?GOLD:0x99937851);
             if(wave<1) ripple(g,x,y,w,h,wave);
             int size=h*2/3;
             icon(g,symbol,x+(w-size)/2,y+(h-size)/2,size);

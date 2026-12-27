@@ -44,6 +44,7 @@ public final class HeroArchiveScreen extends Screen {
     private final HeroFilters filters = new HeroFilters();
     private final HeroStage stage = new HeroStage();
     private final Screen parent;
+    private QueueStrip queueStrip;
     private final boolean compact;
     private CharacterType hero;
     private int tab, page, pages, skill, rank, preview = -1, slot, branches, attribute, scroll, maximum;
@@ -202,6 +203,8 @@ public final class HeroArchiveScreen extends Screen {
                 action(left + unit + 21, bottom - unit - 6, right - left - 42 - 2 * unit, label("pose"), false, () -> stage.play(false));
             }
         }
+        int queueRight = width - u(compact ? 134 : parent instanceof LobbyScreen ? 164 : 88);
+        queueStrip = addRenderableWidget(new QueueStrip(queueRight, 7, Math.min(u(176), Math.max(72, queueRight / 2)), unit));
         maximum = Math.max(0, content.size() * lineHeight + diagramHeight - (bottom - bodyY - 8));
         scroll = Math.min(scroll, maximum);
     }
@@ -422,6 +425,7 @@ public final class HeroArchiveScreen extends Screen {
         lines(label("plan"), MUTED);
     }
     @Override public void tick() {
+        queueStrip.refresh();
         if (searchDirty) {
             searchDirty = false;
             searchFocus = true;
@@ -467,8 +471,12 @@ public final class HeroArchiveScreen extends Screen {
         icon(g, "gem", 8, 6, unit);
         var heading = Astral.heading(title.copy().append("   /   ").append(Component.translatable(hero.nameKey())));
         int room = width - u(compact ? 166 : parent instanceof LobbyScreen ? 198 : 124);
+        if (queueStrip.visible) {
+            room = Math.max(0, queueStrip.getX() - u(36));
+            if (room < font.width(heading) * scale) heading = Astral.heading(Component.translatable(hero.nameKey()));
+        }
         int headingW = Math.min(room, Math.round(font.width(heading) * scale * 1.15f));
-        Astral.label(g, heading, u(32) + headingW / 2, 6 + unit / 2, headingW, 1.15f * scale, GOLD);
+        if (headingW >= u(40)) Astral.label(g, heading, u(32) + headingW / 2, 6 + unit / 2, headingW, 1.15f * scale, GOLD);
         panel(g, 6, top, left - 12, bottom - top);
         panel(g, left, top, right - left, bottom - top);
         if (roles.isEmpty()) g.centeredText(font, label("empty"), (left + 1) / 2, top + unit * 2 + 22, MUTED);
