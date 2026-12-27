@@ -30,7 +30,9 @@ public record AiObservation(
         List<SignalView> teamSignals,
         ArenaContext arena,
         List<EnemyCue> enemyCues,
-        OwnerHints ownerHints) {
+        OwnerHints ownerHints,
+        List<Vec3> visibleActors,
+        List<Vec3> visibleEmplacements) {
 
     /** Reticle/chain prompts depend on contact with a target. Release them with the observed frame. */
     public enum TwinQ { NONE, PULL, LEAP }
@@ -43,7 +45,7 @@ public record AiObservation(
             List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
             List<HazardView> visibleHazards, List<SignalView> teamSignals, ArenaContext arena, List<EnemyCue> enemyCues) {
         this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards,
-                teamSignals, arena, enemyCues, OwnerHints.NONE);
+                teamSignals, arena, enemyCues, OwnerHints.NONE, List.of(), List.of());
     }
 
     /** Compatibility constructor for synthetic tests without additional enemy cues. */
@@ -65,7 +67,7 @@ public record AiObservation(
     /** Only proprioception is immediate. All external information belongs to the delayed frame. */
     public AiObservation withSelf(SelfState liveSelf) {
         return new AiObservation(tick, liveSelf, allies, visibleEnemies, objectives, camps, visibleBarriers,
-                visibleHazards, teamSignals, arena, enemyCues, ownerHints);
+                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements);
     }
 
     public EnemyCue cueFor(UUID enemyId) {

@@ -8,8 +8,10 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.character.skills.jie.JieState;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.qinuo.OrbitDevices;
 import com.myriad.character.skills.qinuo.QinuoControls;
 import com.myriad.character.skills.rivet.TacticalAnchor;
 import com.myriad.character.skills.rivet.TowCable;
@@ -89,6 +91,7 @@ public final class AiPerceptionBuilder {
         List<AiObservation.EnemyHeroView> visibleEnemies = new ArrayList<>(3);
         List<AiObservation.EnemyCue> cues = new ArrayList<>(3);
         List<AiObservation.BarrierView> barriers = new ArrayList<>();
+        List<Vec3> actors = List.of(), emplacements = List.of();
         boolean enemyHasStealth = false;
         boolean enemyHasShield = false;
         int aliveEnemyCount = 0;
@@ -130,7 +133,12 @@ public final class AiPerceptionBuilder {
             enemyHasShield |= AiHeroPool.isShieldHeavyHero(otherType);
             if (alive) aliveEnemyCount++;
             else if (remaining > 0) minEnemyRespawn = Math.min(minEnemyRespawn, remaining);
-            if (!alive || !isFairlyVisibleEnemy(self, other)) continue;
+            if (!alive) continue;
+            // Each hero is unique. Costumes are position-gated even if the owner is hidden,
+            // whereas OrbitView also requires visibility of the caster for its broadcast.
+            if (otherType == CharacterType.HUZUO) actors = TwinState.visibleActors(self, other);
+            if (!isFairlyVisibleEnemy(self, other)) continue;
+            if (otherType == CharacterType.QINUO) emplacements = OrbitDevices.visibleEmplacements(self, other);
 
             // Fog and brush visibility can come from a teammate or ward. Only a personal
             // sightline permits reading the body, health bar and control icons.
@@ -194,7 +202,8 @@ public final class AiPerceptionBuilder {
 
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 objectives, List.copyOf(camps), List.copyOf(barriers),
-                List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues), ownerHints(self, selfData));
+                List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues), ownerHints(self, selfData),
+                actors, emplacements);
     }
 
     private static OwnerHints ownerHints(AiHeroPlayer p, PlayerData data) {
