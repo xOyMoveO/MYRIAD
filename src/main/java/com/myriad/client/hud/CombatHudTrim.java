@@ -1,118 +1,118 @@
 package com.myriad.client.hud;
 
-import com.myriad.character.CharacterType;
-import com.myriad.client.gui.astral.Astral;
-import java.util.Map;
+import com.myriad.client.hud.CombatHudState.Snapshot;
+import com.myriad.client.overlay.CharacterPortrait;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 
-/** Native pixel trim. All dimensions are in the unscaled combat panel's GUI units. */
+import static com.myriad.client.hud.CombatHudOverlay.WHITE;
+import static com.myriad.client.hud.CombatHudOverlay.border;
+import static com.myriad.client.hud.CombatHudOverlay.centered;
+
+/** Classic portrait medallion, XP arc and skill socket details, in unscaled panel coordinates. */
 final class CombatHudTrim {
     private CombatHudTrim() {}
 
-    // Seven by five inlays, kept as legible rows. Each run is submitted as a single stroke.
-    private record Crest(int tint, String... rows) {}
-    private static final Map<CharacterType, Crest> CRESTS = Map.ofEntries(
-            Map.entry(CharacterType.CENDU,    new Crest(0xFF78F4DE, "....##.", "...#..#", "..#....", ".#..##.", "#.##..#")),
-            Map.entry(CharacterType.CHIXIAO,  new Crest(0xFFFFA46F, "#..#..#", ".#.#.#.", ".#####.", "..###..", "...#...")),
-            Map.entry(CharacterType.FENJUE,   new Crest(0xFFFF9950, "...#...", "..##.#.", ".##.##.", ".#.###.", "..###..")),
-            Map.entry(CharacterType.HANZE,    new Crest(0xFFABECFF, ".#.#.#.", "..###..", "##.#.##", "..###..", ".#.#.#.")),
-            Map.entry(CharacterType.HUZUO,    new Crest(0xFFFFB8A0, "###.###", "#.#.###", "###.#.#", ".#..###", ".....#.")),
-            Map.entry(CharacterType.JIE,      new Crest(0xFFE2B6FF, "...#...", ".#..##.", "#..#..#", ".##..#.", "...#...")),
-            Map.entry(CharacterType.KEHENG,   new Crest(0xFFFFDE98, ".#####.", "..#.#..", "...#...", "..###..", ".#####.")),
-            Map.entry(CharacterType.LINGYUAN, new Crest(0xFF93F9F4, "...#...", ".#.#.#.", ".#.#.#.", "..###..", "...#...")),
-            Map.entry(CharacterType.LUOXIA,   new Crest(0xFFFFBF81, "....#..", ".#...#.", "#######", ".#...#.", "....#..")),
-            Map.entry(CharacterType.QINGLUO,  new Crest(0xFFACF397, "...#...", "#.#.#.#", "##.#.##", ".#####.", "...#...")),
-            Map.entry(CharacterType.QINUO,    new Crest(0xFF9DE1FF, "#.....#", "##.#.##", ".#.#.#.", "..###..", "..#.#..")),
-            Map.entry(CharacterType.RIVET,    new Crest(0xFFFFCC7B, ".#####.", "##.#.##", ".#####.", "...#...", "...#...")),
-            Map.entry(CharacterType.SHUO,     new Crest(0xFFFFEDBA, "..###..", ".##....", ".#...#.", ".##....", "..###..")),
-            Map.entry(CharacterType.SULAN,    new Crest(0xFF83E8C9, "....###", "..####.", ".##.#..", "..##...", ".#.....")),
-            Map.entry(CharacterType.TIANXING, new Crest(0xFFA2CBFF, "...###.", "..##...", ".#####.", "...##..", "..#....")),
-            Map.entry(CharacterType.XUANCHEN, new Crest(0xFFFBE7B0, "#######", ".#...#.", "..###..", "...#...", "..###..")),
-            Map.entry(CharacterType.YIKE,     new Crest(0xFFCFACFF, "...#...", "..#.#..", ".#.#.#.", "..#.#..", "...#...")),
-            Map.entry(CharacterType.YINGXIAO, new Crest(0xFFD1ABFF, "..##.##", ".##.##.", "##.##..", "#..#...", "..#....")),
-            Map.entry(CharacterType.YINZHE,   new Crest(0xFF84FFB5, ".#...#.", "..###..", "##.#.##", ".#####.", "#..#..#")),
-            Map.entry(CharacterType.YUNSHENG, new Crest(0xFFFFD9AB, "#.....#", ".##.##.", "..###..", "...#...", "..#.#.."))
-    );
+    static void drawMedallion(GuiGraphicsExtractor gui, Font font, Snapshot state, int x, int y, int size) {
+        float cx = x + size * (66.0F / 128.0F);
+        float cy = y + size * (62.0F / 128.0F);
+        // 1. Portrait centered inside circular aperture (size = 58.6% fills hole while corners hide under rim)
+        int portSize = Math.round(size * 0.586F);
+        int portX = Math.round(cx - portSize * 0.5F);
+        int portY = Math.round(cy - portSize * 0.5F);
+        gui.fill(portX, portY, portX + portSize, portY + portSize, 0xFF0E1A20);
+        if (!CharacterPortrait.draw(gui, state.character(), portX, portY, portSize, 1.0F)) {
+            String name = Component.translatable("character.myriad." + state.character().getId()).getString();
+            centered(gui, font, name.isEmpty() ? "?" : name.substring(0, 1), portX, portY + portSize / 2 - 4, portSize, WHITE);
+        }
 
-    static void portrait(GuiGraphicsExtractor g, CharacterType hero, int x, int y, int size, boolean detailed) {
-        var crest = CRESTS.get(hero);
-        int tint = crest == null ? Astral.JADE : crest.tint();
-        g.fill(x + 4, y, x + size - 4, y + 1, tint);
-        if (!detailed || crest == null) return;
-        int cx = x + size / 2;
-        g.fill(cx - 7, y - 2, cx + 8, y + 3, Astral.INK);
-        g.fill(cx - 5, y - 3, cx + 6, y + 4, Astral.INK);
-        g.fill(cx - 4, y - 4, cx + 5, y - 3, Astral.GOLD);
-        g.fill(cx - 4, y + 4, cx + 5, y + 5, Astral.GOLD);
-        for (int row = 0; row < crest.rows().length; row++) {
-            String line = crest.rows()[row];
-            for (int i = 0; i < line.length();) {
-                if (line.charAt(i) == '.') { i++; continue; }
-                int start = i++;
-                while (i < line.length() && line.charAt(i) == '#') i++;
-                g.fill(cx - 3 + start, y - 2 + row, cx - 3 + i, y - 1 + row, tint);
+        // 2. High-res circular gold medallion frame + left 3-segment wing + bottom-right level socket
+        if (SkillIcon.hasResource(CombatHudSkin.MEDALLION_PATH)) {
+            CombatHudSkin.drawMedallion(gui, x, y, size);
+        } else {
+            border(gui, portX - 2, portY - 2, portSize + 4, portSize + 4, 0xFFD8B76E);
+        }
+
+        // 3. Dynamic glowing XP arc nested along the right recessed channel (+50 deg -> -64 deg)
+        float xpFrac = state.maxLevel() ? 1.0F : Math.clamp(state.xp() / (float) Math.max(1, state.xpToNext()), 0.0F, 1.0F);
+        drawXpArc(gui, cx, cy, size * (43.25F / 128.0F), xpFrac, state.maxLevel());
+
+        // 4. Crisp hero level number centered in bottom-right circular level badge
+        int lvCx = Math.round(x + size * (95.0F / 128.0F));
+        int lvCy = Math.round(y + size * (96.0F / 128.0F));
+        String lvText = Integer.toString(state.level());
+        float lvScale = lvText.length() > 1 ? 0.78F : 0.90F;
+        gui.pose().pushMatrix();
+        gui.pose().translate(lvCx, lvCy);
+        gui.pose().scale(lvScale);
+        gui.text(font, lvText, -font.width(lvText) / 2, -4, WHITE);
+        gui.pose().popMatrix();
+
+        // 5. Unspent skill points gold badge on upper-right edge of medallion
+        if (state.skillPoints() > 0) {
+            drawSkillPoints(gui, font, state.skillPoints(), x + size - 1, y + 2);
+        }
+    }
+
+    private static void drawXpArc(GuiGraphicsExtractor gui, float cx, float cy, float radius, float fraction, boolean maxLevel) {
+        if (fraction <= 0.005F) return;
+        double startDeg = 50.0;   // bottom-right, just above the level badge
+        double sweepDeg = -114.0 * fraction; // sweeps upward along right curve toward top clasp
+        int steps = Math.max(8, (int) Math.ceil(Math.abs(sweepDeg) * 0.75));
+        int glow = maxLevel ? 0x90E6B44C : 0x90803CC8;
+        int core = maxLevel ? 0xFFFFE494 : 0xFFCE88FF;
+        for (int i = 0; i <= steps; i++) {
+            double rad = Math.toRadians(startDeg + sweepDeg * (i / (double) steps));
+            int px = Math.round(cx + (float) Math.cos(rad) * radius);
+            int py = Math.round(cy + (float) Math.sin(rad) * radius);
+            gui.fill(px - 1, py - 1, px + 2, py + 2, glow);
+            gui.fill(px, py, px + 1, py + 1, core);
+        }
+    }
+
+    static void drawSkillPoints(GuiGraphicsExtractor gui, Font font, int points, int right, int y) {
+        if (points <= 0) return;
+        String text = "+" + points;
+        int w = font.width(text) + 4;
+        int left = right - w;
+        gui.fill(left, y, right, y + 10, 0xF0152D33);
+        border(gui, left, y, w, 10, 0xFFEAD088);
+        gui.text(font, text, left + 2, y + 1, 0xFFFFF4CC, false);
+    }
+
+    static void drawCornerKeyTag(GuiGraphicsExtractor gui, Font font, int slotLeft, int slotBottom,
+                                         String keyLabel, boolean active) {
+        if (keyLabel == null || keyLabel.isEmpty()) return;
+        float ts = keyLabel.length() > 1 ? 0.65F : 0.78F;
+        int tw = Math.round(font.width(keyLabel) * ts);
+        int tagW = Math.max(8, tw + 3);
+        int tagH = 8;
+        int tx = slotLeft - 1;
+        int ty = slotBottom - tagH + 1;
+        gui.fill(tx, ty, tx + tagW, ty + tagH, 0xEB071015);
+        border(gui, tx, ty, tagW, tagH, active ? 0xFFC8A662 : 0xFF4A5C60);
+        gui.pose().pushMatrix();
+        gui.pose().translate(tx + tagW * 0.5F, ty + tagH * 0.5F);
+        gui.pose().scale(ts);
+        gui.text(font, keyLabel, -font.width(keyLabel) / 2, -4, active ? 0xFFFFF4CC : WHITE, false);
+        gui.pose().popMatrix();
+    }
+
+    static void drawRankPips(GuiGraphicsExtractor gui, int slotX, int y, int slotSize, int rank, int maxRank) {
+        boolean large = slotSize >= 26 && maxRank <= 5;
+        int pipW = large ? 3 : 2;
+        int pipH = large ? 3 : 2;
+        int gap = large ? 2 : 1;
+        int totalW = maxRank * pipW + (maxRank - 1) * gap;
+        int startX = slotX + (slotSize - totalW) / 2;
+        for (int i = 0; i < maxRank; i++) {
+            int px = startX + i * (pipW + gap);
+            boolean lit = i < rank;
+            gui.fill(px, y, px + pipW, y + pipH, lit ? 0xFFF2CC72 : 0xFF1A2A30);
+            if (lit && pipW >= 2) {
+                gui.fill(px, y, px + 1, y + 1, 0xFFFFFCE2);
             }
         }
-    }
-
-    static void frame(GuiGraphicsExtractor g, int x, int y, int size, boolean ultimate,
-                      boolean ready, boolean flash, boolean detailed) {
-        int light = flash ? 0xFFFFFDE2 : ready ? 0xFFFFE0A5 : 0xFFC4A56C;
-        int shade = flash ? Astral.JADE : ready ? 0xFFC49854 : 0xFF806B49;
-        int cut = ultimate && detailed ? 3 : 2;
-        bevel(g, x, y, size, cut, light, shade);
-        if (ready) g.fill(x + 4, y + 1, x + size - 4, y + 2, flash ? Astral.WHITE : Astral.JADE);
-        if (!ultimate) return;
-        // One unit of clearance up to the XP track, rank pips and attack slot.
-        int rim = flash ? Astral.WHITE : ready ? Astral.GOLD : 0xFF77603D;
-        bevel(g, x - 1, y - 1, size + 2, cut + 1, rim, rim);
-        if (ready && detailed) {
-            int cy = y + size / 2;
-            g.fill(x - 1, cy - 2, x + 1, cy + 3, Astral.WHITE);
-            g.fill(x + size - 1, cy - 2, x + size + 1, cy + 3, Astral.WHITE);
-        }
-    }
-
-    private static void bevel(GuiGraphicsExtractor g, int x, int y, int size, int cut, int light, int shade) {
-        int r = x + size, b = y + size;
-        g.fill(x + cut, y, r - cut, y + 1, light);
-        g.fill(x, y + cut, x + 1, b - cut, light);
-        g.fill(r - 1, y + cut, r, b - cut, shade);
-        g.fill(x + cut, b - 1, r - cut, b, shade);
-        for (int i = 1; i < cut; i++) {
-            int j = cut - i;
-            g.fill(x + i, y + j, x + i + 1, y + j + 1, light);
-            g.fill(r - i - 1, y + j, r - i, y + j + 1, light);
-            g.fill(x + i, b - j - 1, x + i + 1, b - j, shade);
-            g.fill(r - i - 1, b - j - 1, r - i, b - j, shade);
-        }
-    }
-
-    static void learn(GuiGraphicsExtractor g, int x, int y, boolean learned) {
-        g.fill(x - 1, y - 1, x + 6, y + 6, 0xFA081427);
-        if (learned) {
-            g.fill(x + 2, y, x + 3, y + 5, Astral.GOLD);
-            g.fill(x + 1, y + 1, x + 4, y + 2, Astral.GOLD);
-            g.fill(x, y + 2, x + 5, y + 3, Astral.GOLD);
-        } else {
-            g.fill(x + 2, y, x + 3, y + 5, Astral.JADE);
-            g.fill(x, y + 2, x + 5, y + 3, Astral.JADE);
-        }
-    }
-
-    static int badgeTop(int size) {
-        return size / 2 - (size < 23 ? 3 : 4);
-    }
-
-    /** Keep the centre readable between a charge count and the key cap even at 21 GUI units. */
-    static void badge(GuiGraphicsExtractor g, Font font, String text, int x, int y, int size, int color) {
-        int width = font.width(text);
-        float scale = Math.min(size < 23 ? .75F : 1F, (size - 4F) / Math.max(1, width));
-        int cy = y + size / 2, top = badgeTop(size);
-        g.fill(x + 1, y + top, x + size - 1, y + size - top, 0xDF041022);
-        g.pose().pushMatrix().translate(x + size * .5F, cy).scale(scale);
-        g.text(font, text, -width / 2, -4, color, false);
-        g.pose().popMatrix();
     }
 }
