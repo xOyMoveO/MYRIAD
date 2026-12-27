@@ -265,6 +265,8 @@ final class NetworkClientSetup {
         ClientPlayNetworking.registerGlobalReceiver(MapFacilitySnapshotPayload.TYPE,
                 (payload, context) -> com.myriad.client.gui.lobby.MapFacilityEditorScreen.receive(
                 payload.entries()));
+        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.MapIntelPayload.TYPE,
+                (payload, context) -> com.myriad.client.state.MinimapClientState.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(MinimapSnapshotPayload.TYPE,
                 (payload, context) -> com.myriad.client.state.MinimapClientState.update(payload));
         ClientPlayNetworking.registerGlobalReceiver(MinimapBackdropPayload.TYPE,

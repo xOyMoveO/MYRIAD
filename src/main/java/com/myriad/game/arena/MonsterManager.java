@@ -441,6 +441,14 @@ public final class MonsterManager {
         return GameManager.combatTempo().firstSpawnTicks(type);
     }
 
+    static boolean observedTimer(ServerLevel level, Faction team, String point) {
+        var site = SPAWN_POINTS.get(point);
+        if (site == null) return false;
+        var stand = RESPAWN_DISPLAY.get(site.pos);
+        return stand != null && stand.level() == level && stand.isAlive()
+                && VisionSystem.seesObjective(level, team, stand.position());
+    }
+
     static List<RiftCrabMarker> crabMapMarkers(ServerLevel level, Faction team) {
         GameManager manager = GameManager.get();
         if (team == null || manager == null || manager.getPhase() != GameManager.Phase.PLAYING

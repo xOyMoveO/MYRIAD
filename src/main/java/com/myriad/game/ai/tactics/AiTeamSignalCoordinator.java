@@ -45,6 +45,7 @@ public final class AiTeamSignalCoordinator {
 
     public static void clearGlobal() {
         LAST_TEAM_PING_TICK.clear();
+        AiMapOrders.clear();
     }
 
     /**

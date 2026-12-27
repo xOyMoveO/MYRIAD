@@ -4,6 +4,7 @@ import com.myriad.game.Faction;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.game.signal.TeamSignals.MapOrder;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +33,25 @@ public record AiObservation(
         List<EnemyCue> enemyCues,
         OwnerHints ownerHints,
         List<Vec3> visibleActors,
-        List<Vec3> visibleEmplacements) {
+        List<Vec3> visibleEmplacements,
+        List<MapOrder> mapOrders,
+        List<AiDangerZone> dangerZones) {
+
+    public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
+            List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
+            List<HazardView> visibleHazards, List<SignalView> teamSignals, ArenaContext arena, List<EnemyCue> enemyCues,
+            OwnerHints hints, List<Vec3> actors, List<Vec3> emplacements, List<MapOrder> mapOrders) {
+        this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards, teamSignals,
+                arena, enemyCues, hints, actors, emplacements, mapOrders, List.of());
+    }
+
+    public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
+            List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
+            List<HazardView> visibleHazards, List<SignalView> teamSignals, ArenaContext arena, List<EnemyCue> enemyCues,
+            OwnerHints hints, List<Vec3> actors, List<Vec3> emplacements) {
+        this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards, teamSignals,
+                arena, enemyCues, hints, actors, emplacements, List.of());
+    }
 
     /** Reticle/chain prompts depend on contact with a target. Release them with the observed frame. */
     public enum TwinQ { NONE, PULL, LEAP }
@@ -67,7 +86,27 @@ public record AiObservation(
     /** Only proprioception is immediate. All external information belongs to the delayed frame. */
     public AiObservation withSelf(SelfState liveSelf) {
         return new AiObservation(tick, liveSelf, allies, visibleEnemies, objectives, camps, visibleBarriers,
-                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements);
+                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements, mapOrders, dangerZones);
+    }
+
+    public boolean nearDanger(Vec3 point, double margin) {
+        for (var zone : dangerZones) if (zone.clearance(point) <= margin) return true;
+        return false;
+    }
+
+    /** Permit leaving the current area, but do not dash into another or finish in danger. */
+    public boolean unsafeDash(Vec3 landing) {
+        if (dangerZones.isEmpty()) return false;
+        Vec3 start = self.pos();
+        int steps = Math.clamp((int) Math.ceil(start.distanceTo(landing) / .5), 1, 48);
+        for (var zone : dangerZones) {
+            if (zone.clearance(landing) <= .35 || zone.crossesRing(start, landing)) return true;
+            double floor = Math.min(.35, zone.clearance(start));
+            for (int i = 1; i < steps; i++) {
+                if (zone.clearance(start.lerp(landing, (double) i / steps)) < floor - .01) return true;
+            }
+        }
+        return false;
     }
 
     public EnemyCue cueFor(UUID enemyId) {
@@ -319,10 +358,26 @@ public record AiObservation(
 
         /** Ticks until the observed line passes closest to the body, or infinity for a miss. */
         public double threatEta(Vec3 feet, double height, double margin, long now) {
+            return threatEta(feet, height, margin, now, Vec3.ZERO);
+        }
+
+        /** Advance only the observed shot through the delay. Our feet are already current. */
+        public double threatEta(Vec3 feet, double height, double margin, long now, Vec3 walking) {
             Vec3 dir = approxDirection.normalize();
+            double rate = speed;
+            long age = Math.max(0L, now - observedTick);
+            Vec3 offset = feet.subtract(center);
+            if (speed > .01 && walking.horizontalDistanceSqr() > .001) {
+                Vec3 flight = dir.scale(speed);
+                offset = offset.subtract(flight.scale(age));
+                Vec3 relative = flight.subtract(walking.x, 0, walking.z);
+                rate = relative.length();
+                if (rate < .01) return Double.POSITIVE_INFINITY;
+                dir = relative.scale(1 / rate);
+                age = 0;
+            }
             if (dir.lengthSqr() < 1.0E-6) return Double.POSITIVE_INFINITY;
             double horizontal2 = dir.horizontalDistanceSqr();
-            Vec3 offset = feet.subtract(center);
             // Closest points of the flight ray and a vertical segment from feet to head.
             double projected = horizontal2 < 1.0E-6 ? 0
                     : (offset.x * dir.x + offset.z * dir.z) / horizontal2;
@@ -335,7 +390,7 @@ public record AiObservation(
             double reach = radius + margin;
             if (dx * dx + dy * dy + dz * dz > reach * reach) return Double.POSITIVE_INFINITY;
             // Unknown speed is only a rough first-sighting estimate.
-            double eta = speed > .01 ? along / speed - Math.max(0L, now - observedTick) : along / 1.5;
+            double eta = rate > .01 ? along / rate - age : along / 1.5;
             return eta > 0 ? eta : Double.POSITIVE_INFINITY;
         }
     }

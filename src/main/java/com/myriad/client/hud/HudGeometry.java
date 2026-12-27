@@ -101,9 +101,10 @@ public final class HudGeometry {
             if (map.x()+map.w()>=width-150 && map.y()<80 && map.y()+map.h()+buffsSpace<=height)
                 return map.y()+map.h()+6;
         }
-        return Math.max(6, height - Math.round(78 * viewportScale(width, height)));
+        return 6;
     }
 
+    public static final int INFO_WIDTH = 148;
     public static final int TEAM_WIDTH = 148;
     public static final int TEAM_CARD_HEIGHT = 28;
     public static final int TEAM_CARD_GAP = 3;
@@ -122,15 +123,26 @@ public final class HudGeometry {
     }
 
     public static float teamY(int width, int height) {
-        return Math.max(62, height * Element.TEAM.defaultY());
+        float fit = viewportScale(width, height);
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() != net.fabricmc.api.EnvType.CLIENT) {
+            return 37 * fit;
+        }
+        var infoState = HudLayoutConfig.state(Element.INFO);
+        if (infoState.visible()) {
+            var info = at(Element.INFO, infoState, width, height);
+            if (info.x() < 160 && info.y() < 60 && info.y() + info.h() + Math.ceil(34 * fit) <= height) {
+                return info.y() + info.h() + Math.max(4, Math.round(6 * fit));
+            }
+        }
+        return 6;
     }
 
     public static BaseRect base(Element element,int width,int height) {
         float centerX = width * .5F;
         float centerY = height * .5F;
         return switch (element) {
-            case INFO -> new BaseRect(centerX - 74, 6, 148, 25);
-            case TEAM -> new BaseRect(width - TEAM_WIDTH - 6, teamY(width, height),
+            case INFO -> new BaseRect(6, 6, INFO_WIDTH, 25);
+            case TEAM -> new BaseRect(6, teamY(width, height),
                     TEAM_WIDTH, teamPanelHeight());
             case COMBAT, DPS -> throw new IllegalArgumentException(element.id());
             case BELT -> new BaseRect(CombatHudLayout.GAP,
@@ -141,8 +153,8 @@ public final class HudGeometry {
                     0,0,
                     MinimapOverlay.SIZE, MinimapOverlay.SIZE);
             case BUFFS -> new BaseRect(width - 150, buffsY(width,height), 144, 60);
-            case TARGET -> new BaseRect(centerX - 90, 35, 180, 35);
-            case OBJECTIVE -> new BaseRect(centerX - 91, 35, 182, 43);
+            case TARGET -> new BaseRect(centerX - 90, 9, 180, 35);
+            case OBJECTIVE -> new BaseRect(centerX - 91, 9, 182, 43);
             case KILL_FEED -> {
                 boolean compact = killRows(width, height) == 2;
                 int span = compact ? 142 : 172;

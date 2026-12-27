@@ -37,12 +37,12 @@ public final class SkillKeyScreen extends Screen {
         super(label("title"));
         this.parent = parent;
         this.next = next;
-        settings = parent instanceof ClientOptionsScreen;
+        settings = parent instanceof ClientOptionsScreen || parent instanceof com.myriad.client.intro.TrialScreen;
         var lobby = LobbyClient.snapshot();
         entryToken = lobby == null ? 0 : lobby.queueToken();
     }
 
-    @Override public boolean isPauseScreen() { return false; }
+    @Override public boolean isPauseScreen() { return parent instanceof com.myriad.client.intro.TrialScreen; }
 
     @Override protected void init() {
         if (draft == null) draft = new SkillKeyDraft(minecraft.options);

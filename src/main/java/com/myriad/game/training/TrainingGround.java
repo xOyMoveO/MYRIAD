@@ -87,7 +87,7 @@ public final class TrainingGround {
 
     public static boolean canFight(ServerPlayer player) {
         if (!ModState.isActiveFor(player) || LobbySafety.isLobby(player) || GameManager.restrictsCombat(player)) return false;
-        if (TrainingMode.isEnabled(player)) return true;
+        if (com.myriad.game.intro.Trial.fighter(player) || TrainingMode.isEnabled(player)) return true;
         var match = GameManager.get();
         return match != null && match.getPhase() == GameManager.Phase.PLAYING
                 && match.isParticipant(player.getUUID());
@@ -114,6 +114,7 @@ public final class TrainingGround {
     }
 
     public static boolean enter(ServerPlayer player) {
+        if (com.myriad.game.intro.Trial.owns(player)) return false;
         if (!ModState.isActiveFor(player)) return false;
         if (com.myriad.game.lobby.MatchSpectators.watching(player)) return false;
         if (isTraining(player)) return true;

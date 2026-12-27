@@ -31,6 +31,7 @@ public final class AiSkirmishChecks {
         meleeScreen(suite);
         keepDefenseLine(suite);
         projectileTiming(suite);
+        AiDifficultyChecks.run(suite);
     }
 
     private static void keepDefenseLine(ArenaFixtureChecks.Suite suite) {

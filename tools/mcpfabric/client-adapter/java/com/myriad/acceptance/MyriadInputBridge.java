@@ -203,7 +203,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
             key = new Held(mapping, original, code, -1, tick + duration);
         } else if (kind.equals("mouse")) {
             int button = c.getInt("button");
-            if (button < 0 || button > 2) throw RpcException.badRequest("button must be 0..2");
+            if (button < 0 || button > 4) throw RpcException.badRequest("button must be 0..4");
             if (mc.gui.screen() != null) {
                 if (!c.has("x") || !c.has("y")) throw RpcException.badRequest("GUI mouse input needs x and y");
                 var window = mc.getWindow();
@@ -214,7 +214,9 @@ public final class MyriadInputBridge implements ClientModInitializer {
             int nativeButton = switch(button) {
                 case 0 -> InputConstants.MOUSE_BUTTON_LEFT;
                 case 1 -> InputConstants.MOUSE_BUTTON_RIGHT;
-                default -> InputConstants.MOUSE_BUTTON_MIDDLE;
+                case 2 -> InputConstants.MOUSE_BUTTON_MIDDLE;
+                case 3 -> InputConstants.MOUSE_BUTTON_4;
+                default -> InputConstants.MOUSE_BUTTON_5;
             };
             key = new Held(null, null, -1, nativeButton, tick + duration);
         } else throw RpcException.badRequest("kind must be key, mouse, map_move or scroll");
@@ -313,7 +315,18 @@ public final class MyriadInputBridge implements ClientModInitializer {
         var map = MinimapClientState.snapshot();
         long version = map == null ? 0 : map.mapVersion();
         o.addProperty("mapVersion", version);
-        o.add("mapSignals", json.toJsonTree(TeamSignalClient.mapSignals(version)));
+        var intel = MinimapClientState.intel();
+        if (intel != null) {
+            o.add("mapIntel", json.toJsonTree(intel.frame()));
+            o.add("mapMemory", json.toJsonTree(intel.memory(mc.level.getGameTime())));
+        }
+        var markers = TeamSignalClient.mapSignals(version);
+        var signals = json.toJsonTree(markers).getAsJsonArray();
+        for (int i = 0; i < signals.size(); i++) {
+            signals.get(i).getAsJsonObject().addProperty("acknowledgements", markers.get(i).acknowledgements());
+        }
+        o.add("mapSignals", signals);
+        o.add("mapStatuses", json.toJsonTree(TeamSignalClient.statuses()));
         o.addProperty("tacticalMapOpen", TacticalMapInput.isOpen());
         if (TacticalMapInput.isOpen()) {
             o.add("tacticalMapView", json.toJsonTree(TacticalMapInput.area().view()));

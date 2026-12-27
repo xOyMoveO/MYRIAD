@@ -40,6 +40,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (System.getenv("MYRIAD_TRIAL_SMOKE") != null) {
+            TrialSmoke.run(context);
+            return;
+        }
         // The dedicated Fenjue fixture owns its world and screenshots.
         if (Boolean.getBoolean("myriad.fenjueClientTest")) return;
         if ("1".equals(System.getenv("MYRIAD_WORLD_UI_CAPTURE"))) {
@@ -48,6 +52,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
         }
         if ("1".equals(System.getenv("MYRIAD_SKILL_READABILITY_CAPTURE"))) {
             SkillReadabilityCapture.record(context);
+            return;
+        }
+        if ("1".equals(System.getenv("MYRIAD_TOWER_CAPTURE"))) {
+            TowerHudCapture.record(context);
             return;
         }
         List<String> renderedDimensions = new ArrayList<>();

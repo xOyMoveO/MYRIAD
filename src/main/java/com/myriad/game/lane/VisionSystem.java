@@ -116,7 +116,8 @@ public final class VisionSystem {
         for (ServerPlayer viewer : level.players()) {
             if (viewer instanceof com.myriad.game.ai.AiHeroPlayer) continue;
             boolean active = ModState.isActiveFor(viewer);
-            boolean participant = active && match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer);
+            boolean participant = active && (com.myriad.game.intro.Trial.owns(viewer)
+                    || match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer));
             if (active && (participant || TrainingMode.isEnabled(viewer))) {
                 Packets.sendToPlayer(viewer, healthSnapshot(viewer));
                 HEALTH_VIEWERS.add(viewer.getUUID());
@@ -204,6 +205,9 @@ public final class VisionSystem {
         if (!(target instanceof ServerPlayer targetPlayer) || viewer == targetPlayer) return true;
         if (viewer.level() != targetPlayer.level()) return false;
         GameManager manager = GameManager.get();
+        if (com.myriad.game.intro.Trial.fighter(viewer)) {
+            return manager.factionOf(viewer)==manager.factionOf(targetPlayer) || personalCanSee(viewer,targetPlayer);
+        }
         if (TrainingMode.isEnabled(viewer) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
                 || !ModState.isActiveFor(viewer) || !manager.isParticipant(viewer.getUUID())) return true;
         if (!manager.isParticipant(targetPlayer.getUUID())) return false;
@@ -318,7 +322,9 @@ public final class VisionSystem {
         return false;
     }
 
-    private static boolean clearSight(ServerLevel level, Vec3 from, Vec3 to) {
+    /** Map rays may cross a chunk boundary but must never cause a terrain load. */
+    public static boolean clearSight(ServerLevel level, Vec3 from, Vec3 to) {
+        if (!level.hasChunksAt(net.minecraft.core.BlockPos.containing(from), net.minecraft.core.BlockPos.containing(to))) return false;
         return level.clip(new net.minecraft.world.level.ClipContext(from, to,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
                 net.minecraft.world.phys.shapes.CollisionContext.empty())).getType()
@@ -431,6 +437,10 @@ public final class VisionSystem {
         if (!ArenaConfigFile.save(configPath(), root)) return false;
         activateBrushes(next);
         return true;
+    }
+
+    public static void trialBrush(ServerLevel level,BlockPos a,BlockPos b) {
+        if (com.myriad.game.intro.Trial.active(level.getServer())) activateBrushes(Map.of("practice",new BrushDraft(a,b)));
     }
 
     public static void activateBrushes(Map<String, BrushDraft> next) {

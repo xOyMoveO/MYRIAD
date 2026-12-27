@@ -27,6 +27,8 @@
     "common.PlayerListAiIsolationMixin"
   ],
   "client": [
+    "client.TrialLanMixin",
+    "client.TrialQuickPlayMixin",
     "client.AstralTitleMixin",
     "client.AstralButtonMixin",
     "client.AstralCheckboxMixin",

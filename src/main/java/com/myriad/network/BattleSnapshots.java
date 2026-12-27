@@ -69,6 +69,9 @@ public final class BattleSnapshots {
     private PlayerDataPayload hud;
     private int hudTick;
     private MinimapSnapshotPayload map;
+    private final com.myriad.game.arena.MapSight sight = new com.myriad.game.arena.MapSight();
+
+    public com.myriad.game.arena.MapSight sight() { return sight; }
     private MinimapBackdropPayload mapBackdrop;
     private MatchTabPayload tab;
     private TeamStatusPayload team;

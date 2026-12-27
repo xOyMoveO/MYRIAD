@@ -86,7 +86,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             .register(Identifier.fromNamespaceAndPath(Myriad.MODID, "keys"));
 
     public static final KeyMapping KEY_TACTICAL_MAP =
-            new KeyMapping("key.myriad.tactical_map", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
+            new KeyMapping("key.myriad.tactical_map", InputConstants.KEY_M, KEY_CATEGORY);
     public static final KeyMapping KEY_SIGNAL = new KeyMapping("key.myriad.team_signal",
             InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, KEY_CATEGORY);
     public static final KeyMapping KEY_DEATH_RECAP =
@@ -126,6 +126,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         NetworkSetup.registerClient();
         com.myriad.client.LobbyClient.register();
         onRegisterGuiLayers();
+        com.myriad.client.input.TacticalMapKeys.registerDefaults();
+        com.myriad.client.render.MinimapOverlay.registerReloadListener();
         onRegisterKeyMappings();
         com.myriad.client.input.BattleControls.register();
         com.myriad.client.audio.InterfaceAudio.register();
@@ -172,6 +174,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.gui.lobby.TacticalSupplyWheel.tick(client);
             com.myriad.client.gui.lobby.TeamSignalWheel.tick(client);
             com.myriad.client.input.TacticalMapInput.tick(client);
+            com.myriad.client.audio.SignalAudio.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
@@ -185,6 +188,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.QianyaView.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
+            com.myriad.client.intro.TrialClient.tick(client);
             com.myriad.client.TutorialClient.tick(client);
             com.myriad.client.MatchBgm.tick(client);
             com.myriad.client.overlay.KillAnnouncementOverlay.tick(client);
@@ -823,7 +827,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 });
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), (g,d) -> {
-                    if (!com.myriad.client.state.MatchScene.cinematic()) com.myriad.client.overlay.KeyHintOverlay.render(g,d);
+                    if (com.myriad.game.intro.Trial.view() != null) com.myriad.client.intro.TrialClient.draw(g);
+                    else if (!com.myriad.client.state.MatchScene.cinematic()) com.myriad.client.overlay.KeyHintOverlay.render(g,d);
                 });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);
@@ -949,6 +954,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (event.matches(KEY_LOBBY) && Minecraft.getInstance().gui.screen() == null) {
+            if (com.myriad.game.intro.Trial.active(Minecraft.getInstance().getSingleplayerServer())) return;
             if (com.myriad.client.ClientDataHolder.modEnabled()
                     || com.myriad.client.LobbyClient.snapshot() != null) {
                 com.myriad.client.LobbyClient.open();

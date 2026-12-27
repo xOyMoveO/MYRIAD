@@ -6,6 +6,7 @@ import com.myriad.client.gui.lobby.QueueStrip;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.MyriadClient;
 import com.myriad.client.input.TacticalMapInput;
+import com.myriad.client.input.TacticalMapKeys;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.state.ClientPreferences;
@@ -53,6 +54,8 @@ public final class ClientOptionsScreen extends Screen {
     private List<Item> items() {
         var list = new ArrayList<Item>();
         if (page == 0) {
+            if (minecraft.level == null && com.myriad.client.intro.TrialClient.enabled())
+                list.add(new Item("intro", null, null));
             list.add(new Item("editor", null, null));
             list.add(new Item("theme", null, null));
             list.add(new Item("hud_reset", null, null));
@@ -62,6 +65,7 @@ public final class ClientOptionsScreen extends Screen {
             list.add(new Item("team", null, Element.TEAM));
             list.add(new Item("stats", null, Element.COMBAT_STATS));
             list.add(new Item("dps", null, Element.DPS));
+            list.add(new Item("map_options", null, null));
         }
         if (page == 1) list.add(new Item("bars", null, Element.WORLD_BARS));
         if (page == 2) list.add(new Item("hit", null, Element.FEEDBACK));
@@ -108,8 +112,19 @@ public final class ClientOptionsScreen extends Screen {
             String key = item.key();
             var o = item.option();
             var hint = Tooltip.create(text(key + ".hint"));
+            if (key.equals("intro")) {
+                button(com.myriad.client.intro.TrialClient.entry(), left, y, half, true,
+                        () -> com.myriad.client.intro.TrialClient.open(this));
+                continue;
+            }
             if (key.equals("tactical_map")) {
                 var map = MyriadClient.KEY_TACTICAL_MAP;
+                var conflict = TacticalMapKeys.warning(minecraft.options);
+                if (conflict != null || TacticalMapKeys.legacy()) {
+                    button(text(conflict != null ? "map_title" : "map_upgrade"), left, y, half, false,
+                            () -> TacticalMapKeys.prompt(this)).setTooltip(conflict != null ? Tooltip.create(conflict) : hint);
+                    continue;
+                }
                 var suggestion = map.isUnbound() ? TacticalMapInput.recommend(minecraft.options) : null;
                 var label = suggestion == null ? text(key, map.isUnbound() ? text("manual") : map.getTranslatedKeyMessage())
                         : text("recommend_map", suggestion.getDisplayName());
@@ -139,6 +154,7 @@ public final class ClientOptionsScreen extends Screen {
                     : o != null ? toggle(key, o.on()) : text(key);
             button(label, left, y, half, key.equals("editor"), () -> {
                 if (key.equals("theme")) { minecraft.gui.setScreen(parent instanceof com.myriad.client.gui.astral.ThemeScreen ? parent : new com.myriad.client.gui.astral.ThemeScreen(this)); return; }
+                if (key.equals("map_options")) { minecraft.gui.setScreen(new MapOptionsScreen(this)); return; }
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }
                 if (key.equals("hud_reset")) { confirm(key, HudLayoutConfig::resetAll); return; }
                 if (key.equals("skill_keys")) { SkillKeyGuide.open(this, null); return; }

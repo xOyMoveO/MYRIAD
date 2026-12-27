@@ -1,0 +1,17 @@
+[
+  {
+    "id":"intro.thunder","version":1,"hero":"tianxing",
+    "prelearn":"g1_tianxing_n1","skill":"g1_tianxing_n2","ultimate":"g1_tianxing_ua",
+    "steps":["MOVE","BASIC","LEARN","CAST","HIT","POWER","BUY","DRINK","GATHER","ARRIVE","ULT","TOWER","CORE","DONE"]
+  },
+  {
+    "id":"intro.sunset","version":1,"hero":"luoxia",
+    "prelearn":"luoxia_slant_step","skill":"luoxia_dusk_mark","ultimate":"luoxia_thousand_feathers",
+    "steps":["MOVE","NEAR","FAR","SWEET","TRACK","GATHER","ARRIVE","BACKSTEP","KILL","DONE"]
+  },
+  {
+    "id":"intro.dew","version":1,"hero":"qingluo",
+    "prelearn":"g2_qingluo_n1","skill":"g2_qingluo_n2","ultimate":"g2_qingluo_ua",
+    "steps":["MOVE","HEAL","BLOOM","RESCUE","GATHER","ARRIVE","PROTECT","DONE"]
+  }
+]

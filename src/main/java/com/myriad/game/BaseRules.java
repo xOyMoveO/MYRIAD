@@ -35,6 +35,7 @@ public final class BaseRules {
     }
 
     public static boolean canBuySupplies(ServerPlayer player) {
+        if (com.myriad.game.intro.Trial.owns(player)) return player.isAlive() && player.getZ() < 26;
         if (GameManager.get() != null && GameManager.get().canPrepare(player)) return true;
         return TrainingGround.canFight(player) && (TrainingMode.isEnabled(player)
                 || !HeroRespawnSystem.isWaiting(player) && player.isAlive() && !player.isSpectator() && inside(player, LaneSystem.fountainPoint(factionOf(player))));

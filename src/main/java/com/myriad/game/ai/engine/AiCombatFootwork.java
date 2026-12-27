@@ -67,9 +67,7 @@ final class AiCombatFootwork {
             } else {
                 double lead = easy || target.crowdControlled ? 0.0
                         : Math.min(hard ? 6.0 : 4.5, Math.max(0, now - target.lastObservedTick) + 1.5);
-                Vec3 velocity = target.lastKnownVel.multiply(1, 0, 1);
-                if (velocity.lengthSqr() > 0.16) velocity = velocity.normalize().scale(0.4);
-                Vec3 intercept = enemy.add(velocity.scale(lead));
+                Vec3 intercept = lead > 0 ? enemy.add(target.lead(lead, .4 * lead, diff)) : enemy;
                 // A spear tip or the edge of a crescent needs room. The escape and
                 // body-block paths above still take precedence over trading at ideal reach.
                 double spacing = switch (self.characterId()) {
@@ -98,6 +96,15 @@ final class AiCombatFootwork {
                 default -> self.role() == AiHeroPool.Role.RANGED_DPS ? 10.5 : 8.5;
             };
             double ideal = shortCannon ? 9.1 : minimum + 2.5;
+            if (!easy && threat.equals(enemy) && !target.crowdControlled && distance < ideal + 3) {
+                // Give ground before a closing diver gets into dash range. Do not
+                // back away from a retreating target or fire past a second pursuer.
+                double closing = -target.lastKnownVel.dot(forward);
+                if (closing > .09) {
+                    minimum += Math.min(hard ? 2.4 : 1.35, closing * (hard ? 9 : 6));
+                    ideal = Math.max(ideal, minimum + (shortCannon ? .4 : 1.3));
+                }
+            }
             if (from.distanceToSqr(threat) < minimum * minimum) {
                 goal = keepDistance(from, threat, ideal);
                 if (from.distanceToSqr(goal) < 0.25) goal = obs.arena().ownFountain();
@@ -299,6 +306,9 @@ final class AiCombatFootwork {
         Vec3 sidestep = null;
         for (var h : obs.visibleHazards()) {
             double eta = h.threatEta(from, 1.8, hard ? .65 : .30, now);
+            if (eta >= earliest && self.velocity().horizontalDistanceSqr() > .0025) {
+                eta = h.threatEta(from, 1.8, hard ? .5 : .25, now, self.velocity());
+            }
             if (eta >= earliest) continue;
             Vec3 dir = h.approxDirection().multiply(1, 0, 1).normalize();
             Vec3 tangent = dir.lengthSqr() > .01 ? new Vec3(-dir.z, 0, dir.x) : new Vec3(1, 0, 0);
@@ -315,13 +325,38 @@ final class AiCombatFootwork {
         }
         Vec3 advance = base == null ? Vec3.ZERO : base.subtract(from).multiply(1, 0, 1).normalize();
         Vec3 candidate = from.add(sidestep).add(advance.scale(0.9));
-        if (!validStep(obs, candidate)) {
+        if (!clearDodge(obs, from, candidate, now)) {
             candidate = from.subtract(sidestep);
-            if (!validStep(obs, candidate)) return base;
+            if (!clearDodge(obs, from, candidate, now)) return base;
+        } else if (hard && obs.visibleHazards().size() > 1) {
+            // A second shot can punish the habitual side. Keep the same lane progress
+            // and only reverse when the other side exposes us to fewer observed shots.
+            int risk = crossings(obs, candidate, now);
+            if (risk > 0) {
+                Vec3 other = candidate.subtract(sidestep.scale(2));
+                if (crossings(obs, other, now) < risk && clearDodge(obs, from, other, now)) candidate = other;
+            }
         }
         dodgeGoal = candidate;
         dodgeUntil = now + (hard ? 4 : 3);
         return candidate;
+    }
+
+    private static int crossings(AiObservation obs, Vec3 goal, long now) {
+        var pos = obs.self().pos();
+        var walk = goal.subtract(pos).normalize().scale(.22);
+        int threats = 0;
+        for (var shot : obs.visibleHazards()) {
+            if (shot.threatEta(pos, 1.8, .3, now, walk) <= 12) threats++;
+        }
+        return threats;
+    }
+
+    private static boolean clearDodge(AiObservation obs, Vec3 from, Vec3 to, long now) {
+        if (!validStep(obs, to) || obs.unsafeDash(to)
+                || AiArenaNavGrid.segmentHitsHostileBarrier(from, to, obs, .4)) return false;
+        var grid = AiArenaNavGrid.active();
+        return grid == null || grid.hasSweptClearLine(from, to, obs, true, null, now);
     }
 
     private static boolean validStep(AiObservation obs, Vec3 goal) {

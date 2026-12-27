@@ -360,6 +360,12 @@ public final class AiActionGateway {
         return wasChanneling ? ActionResult.OK : ActionResult.rejected("not_recalling");
     }
 
+    public ActionResult answerMapOrder(AiHeroPlayer player, com.myriad.network.payload.SignalAckRequest reply) {
+        if (!eligibleActor(player) || reply == null || !com.myriad.game.arena.MapSight.enabled()
+                || Boolean.getBoolean("myriad.disableMapAI")) return ActionResult.rejected("ineligible");
+        return TeamSignals.acknowledge(player, reply) ? ActionResult.OK : ActionResult.rejected("expired_or_limited");
+    }
+
     public ActionResult sendTeamSignal(AiHeroPlayer player, TeamSignalRequest request) {
         if (!eligibleActor(player) || request == null) return ActionResult.rejected("ineligible");
         boolean sent = TeamSignals.request(player, request);

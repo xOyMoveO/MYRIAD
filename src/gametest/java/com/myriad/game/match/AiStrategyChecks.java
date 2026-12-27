@@ -9,6 +9,9 @@ import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiMapOrders;
+import com.myriad.game.signal.TeamSignals.MapOrder;
+import com.myriad.network.payload.SignalAckRequest.Reply;
 import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall;
@@ -41,10 +44,12 @@ public final class AiStrategyChecks {
         try {
             warnings(h);
             attackSignals(h);
+            mapOrders(h);
             markedObjectives(h);
             fogAndFocus(h);
             coverRetreat(h);
             rotations(h);
+            crabPace(h);
             bridgeRotation(h);
             openingCamp(h);
             laneAndCampTravel(h);
@@ -55,6 +60,58 @@ public final class AiStrategyChecks {
         } finally {
             AiTeamCoordinator.clearGlobal();
         }
+    }
+
+    private static void mapOrders(GameTestHelper h) {
+        var frame = scene(MID.add(-12, 0, 0), ALLIES, List.of(), List.of(), List.of());
+        var gather = new MapOrder(1, 21, ALLY, 2, 1, 1, NOW+100);
+        var help = new MapOrder(1, 22, ALLY, 3, 3, 1, NOW+100);
+        var warning = new MapOrder(1, 23, ALLY, 5, 1, 1, NOW+100);
+        var observed = new AiObservation(NOW, frame.self(), frame.allies(), List.of(), frame.objectives(),
+                frame.camps(), List.of(), List.of(), List.of(), frame.arena(), List.of(), frame.ownerHints(),
+                List.of(), List.of(), List.of(gather, help));
+        h.assertTrue(AiMapOrders.select(observed.withSelf(frame.self()), NOW) == help
+                && AiMapOrders.select(observed, NOW+100) == null, "E6 correction supersedes earlier request and expires");
+        var accepted = AiMapOrders.evaluate(frame, help, NOW, false, false);
+        h.assertTrue(accepted.reply() == Reply.COMING && accepted.goal().equals(MID),
+                "E6 use public route anchor instead of arbitrary map coordinates");
+        h.assertTrue(AiMapOrders.evaluate(frame, help, NOW, true, false).reply() == Reply.UNAVAILABLE
+                && AiMapOrders.evaluate(frame, help, NOW, false, true).goal() == null,
+                "E6 recovery, defense and near calls win");
+        var remote = new MapOrder(1, 24, ALLY, 0, 3100, 14, NOW+100);
+        h.assertTrue(AiMapOrders.evaluate(frame, remote, NOW, false, false).goal() == null
+                && AiMapOrders.evaluate(frame, warning, NOW, false, false).reply() == Reply.SEEN,
+                "E6 unknown location and danger cannot pull AI into combat");
+        var tower = objective(5, Faction.DESTRUCTION, "TOWER", 1, MID);
+        var dive = scene(MID.add(-22, 0, 0), ALLIES, List.of(tower), List.of(), List.of());
+        h.assertTrue(AiMapOrders.evaluate(dive, gather, NOW, false, false).reply() == Reply.UNAVAILABLE,
+                "E6 tower without escort rejected");
+        var camp = new AiObservation.CampView(null, "crab", "rift", true, MID, false, 0, 0, NOW+200);
+        var early = scene(MID, ALLIES, List.of(), List.of(camp), List.of());
+        h.assertTrue(AiMapOrders.evaluate(early, gather, NOW, false, false).goal() == null,
+                "E6 unspawned objective creates no combat target");
+        var planner = new AiMacroPlanner(new AiTeamSignalCoordinator());
+        var seat = seat(AiDifficulty.NORMAL);
+        var inner = new AiObservation.ObjectiveView(new UUID(4, 2), "TOWER", Faction.GUARDIAN, 2,
+                MID.add(-32,0,0), 8000, 8000, null, 16);
+        var high = new AiObservation.ObjectiveView(new UUID(4, 3), "TOWER", Faction.GUARDIAN, 3,
+                MID.add(-48,0,0), 10000, 10000, null, 16);
+        var buildings = scene(MID, ALLIES, List.of(high, inner), List.of(), List.of());
+        h.assertTrue(planner.evaluate(buildings, null, seat, NOW).directive() != Directive.DEFEND_BASE
+                && planner.evaluate(buildings, null, seat, NOW+1).directive() != Directive.DEFEND_BASE,
+                "E6 two healthy structures with different maxima cannot trigger a false alarm");
+        var hit = new AiObservation.ObjectiveView(inner.id(), "TOWER", Faction.GUARDIAN, 2, inner.pos(), 7999, 8000, null, 16);
+        h.assertTrue(planner.evaluate(scene(MID, ALLIES, List.of(hit, high), List.of(), List.of()), null, seat, NOW+2)
+                .directive() == Directive.DEFEND_BASE, "E6 genuine damage still interrupts");
+        planner.reset();
+        planner.observe(observed, seat, NOW);
+        h.assertTrue(planner.evaluate(observed, null, seat, NOW).directive() == Directive.FOLLOW_SIGNAL,
+                "E6 elected seat accepts the delayed map call");
+        planner.observe(frame, seat, NOW+1);
+        h.assertTrue(planner.interrupt(frame, NOW+1), "E6 removed call interrupts the cached goal");
+        planner.reset();
+        AiTeamSignalCoordinator.clearGlobal();
+        AiTeamCoordinator.clearGlobal();
     }
 
     private static void markedObjectives(GameTestHelper h) {
@@ -284,6 +341,31 @@ public final class AiStrategyChecks {
         var distant = withCues(scene(MID.add(-25, 0, 0), List.of(runner), List.of(), List.of(), List.of()), bait, close);
         plan = AiTeamCoordinator.planFor(distant, seat(AiDifficulty.HARD), NOW + 120);
         h.assertTrue(bait.id().equals(plan.focusEnemyId()), "do not call for an interception nobody can reach");
+        AiTeamCoordinator.clearGlobal();
+    }
+
+    private static void crabPace(GameTestHelper h) {
+        for (var tier : AiDifficulty.values()) {
+            for (int distance : new int[]{9, 29}) for (boolean burning : new boolean[]{true, false}) {
+                AiTeamCoordinator.clearGlobal();
+                var planner = new AiMacroPlanner(null);
+                var seat = seat(tier);
+                var location = ISLAND.add(-distance, 0, 0);
+                for (int i = 0; i <= 3; i++) {
+                    long tick = NOW + 12L * i;
+                    float hp = 1200 + (3 - i) * (burning ? 540 : 12);
+                    var crab = new AiObservation.CampView(new UUID(9, 2), "rift", "cherry_rift_crab", true,
+                            ISLAND, true, hp, 3000, -1);
+                    var local = scene(location, ALLIES, List.of(), List.of(crab), List.of());
+                    var frame = new AiObservation(tick, local.self(), local.allies(), List.of(), List.of(),
+                            local.camps(), List.of(), List.of(), List.of(), local.arena());
+                    var plan = planner.evaluate(frame, null, seat, tick + 4);
+                    boolean tooLate = burning && distance == 29 && tier != AiDifficulty.EASY && i >= 2;
+                    h.assertTrue((plan.directive() == Directive.CONTEST_CRAB) != tooLate,
+                            "crab arrival " + tier + " fast=" + burning + " distance=" + distance + " sample=" + i + " plan=" + plan);
+                }
+            }
+        }
         AiTeamCoordinator.clearGlobal();
     }
 

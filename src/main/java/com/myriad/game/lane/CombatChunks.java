@@ -24,8 +24,8 @@ public final class CombatChunks {
     }
 
     /**
-     * 对局期间持续保持一整条兵线路径处于加载和模拟状态。
-     * 路段按最多12格取样并去重到区块，半径1足够覆盖道路两侧且不会加载整片地图。
+     * 路段按最多 12 格取样，半径 1 维持道路方块模拟。
+     * 实体模拟需要半径 2，由 LaneSystem 在单位跨区块时按需续期。
      */
     public static void holdLaneRoute(ServerLevel level, java.util.List<BlockPos> route) {
         if (route == null || route.isEmpty()) return;

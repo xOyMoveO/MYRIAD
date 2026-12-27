@@ -32,6 +32,10 @@ import net.minecraft.util.RandomSource;
 public final class MatchBgm {
     public enum Track {
         TITLE("title", true),
+        TRIAL_WELCOME("intro_welcome", true),
+        TRIAL_EXPLORE("intro_explore", true),
+        TRIAL_BATTLE("intro_battle", true),
+        TRIAL_END("intro_end", false),
         LOBBY("lobby", false),
         MATCH("match", false),
         DRAFT("draft", true),
@@ -100,7 +104,7 @@ public final class MatchBgm {
     private static final List<Track> LOBBY_QUEUE = new ArrayList<>();
     private static final RandomSource LOBBY_RANDOM = RandomSource.create();
     private static BgmInstance current;
-    private static Track currentTrack;
+    private static Track currentTrack, lastTrialCue;
     private static Track lastLobbyTrack;
     private static long currentTrackStartedAtMs;
     private static Object lastConnection;
@@ -262,6 +266,24 @@ public final class MatchBgm {
         InterfaceAudio.tick(mc);
         pruneFinished(mc);
         boolean title = mc.level == null && mc.gui.screen() instanceof TitleScreen && Astral.title();
+        var lesson=com.myriad.game.intro.Trial.view();
+        if (Option.MATCH_BGM.on() && mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS)>0
+                && lesson!=null && com.myriad.game.intro.Trial.active(mc.getSingleplayerServer())) {
+            if (mc.isPaused()) return;
+            Track cue=mc.gui.screen() instanceof com.myriad.client.intro.Flyover ? Track.TRIAL_WELCOME : switch (lesson.step()) {
+                case ULT,TOWER,CORE,PROTECT,BACKSTEP,KILL,DRILL -> Track.TRIAL_BATTLE;
+                case DONE -> Track.TRIAL_END;
+                default -> Track.TRIAL_EXPLORE;
+            };
+            if (mc.getSoundManager().getSoundEvent(cue.soundEvent().location())==null) {
+                if (current!=null) fadeOutCurrent(6);
+            } else if (cue==Track.TRIAL_END) {
+                if (lastTrialCue!=cue) crossfadeTo(mc,cue,7);
+            } else ensurePlaying(mc,cue,7);
+            lastTrialCue=cue;
+            return;
+        }
+        lastTrialCue=null;
         boolean world = mc.player != null && mc.level != null && RealmClientParticipation.showOptions();
         boolean inLobby = world && LobbyHudPolicy.isInLobby(mc.level);
         boolean modEnabled = world && ClientDataHolder.modEnabled();
@@ -445,7 +467,8 @@ public final class MatchBgm {
     }
 
     private static float targetGain(Track track) {
-        return track.baseGain * (Math.clamp(Option.MATCH_BGM.value(), 0, 100) / 100.0f);
+        float speech=com.myriad.game.intro.Trial.view()!=null && com.myriad.client.intro.TrialClient.speaking() ? .5f : 1f;
+        return speech * track.baseGain * (Math.clamp(Option.MATCH_BGM.value(), 0, 100) / 100.0f);
     }
 
     private static final class BgmInstance extends AbstractTickableSoundInstance {

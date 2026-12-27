@@ -9,7 +9,19 @@ import net.minecraft.world.phys.Vec3;
 public final class NpcNavigation {
     public static final class Route {
         Path path; Vec3 goal; long nextPlan; int stuckTicks;
-        public void clear(){path=null;goal=null;nextPlan=0;stuckTicks=0;}
+        private final FlatLaneNavigation lane;
+
+        public Route() { this(false); }
+        Route(boolean flat) { lane = flat ? new FlatLaneNavigation() : null; }
+        boolean flatLane() { return lane != null; }
+
+        public void clear() {
+            path = null;
+            goal = null;
+            nextPlan = 0;
+            stuckTicks = 0;
+            if (lane != null) lane.clear();
+        }
     }
     public static void move(ServerLevel level,Mob mob,Route route,Vec3 goal,double step){
         if (com.myriad.character.skills.rivet.RivetPush.autonomousMovementBlocked(mob)) return;
@@ -17,6 +29,15 @@ public final class NpcNavigation {
         // This is the autonomous movement layer: do not scale entity velocity, gravity or external pushes.
         step*=Math.min(com.myriad.character.ability.AbilityRuntime.ordinarySlowRate(mob),
                 com.myriad.character.skills.keheng.KehengTimeFields.managedNpcRate(mob,now));
+        if (route.flatLane()) {
+            Vec3 motion = route.lane.step(level, mob, goal, step);
+            if (motion.lengthSqr() > 0) {
+                Vec3 before = mob.position();
+                mob.move(MoverType.SELF, motion);
+                faceMotion(mob, motion, before);
+            }
+            return;
+        }
         if (route.goal != null && route.goal.distanceToSqr(goal)>2.25) route.clear();
         if(now>=route.nextPlan && (route.path==null||route.path.isDone()||route.goal==null||route.goal.distanceToSqr(goal)>2.25)){
             route.path=mob.getNavigation().createPath(net.minecraft.core.BlockPos.containing(goal),0);
@@ -61,6 +82,9 @@ public final class NpcNavigation {
             route.path=null;
             route.nextPlan=now+2;
         } else route.stuckTicks=0;
+        faceMotion(mob, dir, before);
+    }
+    private static void faceMotion(Mob mob, Vec3 dir, Vec3 before) {
         if(mob instanceof LaneMinionEntity minion)minion.setMoving(before.distanceToSqr(mob.position())>.0001);
         float yaw=(float)(Math.toDegrees(Math.atan2(dir.z,dir.x))-90);
         mob.setYRot(yaw);mob.setYBodyRot(yaw);mob.setYHeadRot(yaw);
@@ -89,6 +113,9 @@ public final class NpcNavigation {
                 .getType()==net.minecraft.world.phys.HitResult.Type.MISS;
     }
     public static void separate(ServerLevel level,LaneMinionEntity mob){
+        separate(level, mob, null);
+    }
+    static void separate(ServerLevel level, LaneMinionEntity mob, Route route) {
         if (com.myriad.character.skills.rivet.RivetPush.autonomousMovementBlocked(mob)) return;
         Vec3 correction=Vec3.ZERO;
         for(LaneMinionEntity other:level.getEntitiesOfClass(LaneMinionEntity.class,mob.getBoundingBox().inflate(1.8),e->e!=mob&&e.isAlive())){
@@ -109,6 +136,7 @@ public final class NpcNavigation {
             correction=correction.add(delta.normalize().scale(Math.min(.18,(desired-distance)*.35)));
         }
         if(correction.lengthSqr()>.0144)correction=correction.normalize().scale(.12);
-        if(correction.lengthSqr()>.000001)mob.move(MoverType.SELF,correction);
+        if (correction.lengthSqr() > .000001 && (route == null || !route.flatLane()
+                || FlatLaneNavigation.walkable(level, mob, correction))) mob.move(MoverType.SELF, correction);
     }
 }

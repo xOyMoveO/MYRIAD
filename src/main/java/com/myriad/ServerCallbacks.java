@@ -29,6 +29,8 @@ import net.minecraft.world.InteractionResult;
 public final class ServerCallbacks {
     private ServerCallbacks() { }
     public static void initialize() {
+        ServerLifecycleEvents.SERVER_STARTING.register(com.myriad.game.intro.Trial::starting);
+        ServerLifecycleEvents.SERVER_STOPPED.register(com.myriad.game.intro.Trial::stopped);
         ServerLifecycleEvents.SERVER_STARTING.register(PlayerLifecycleSystem::onServerStarting);
         ServerLifecycleEvents.SERVER_STARTED.register(PlayerLifecycleSystem::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPING.register(PlayerLifecycleSystem::onServerStopping);

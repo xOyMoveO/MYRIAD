@@ -1,0 +1,238 @@
+package com.myriad.client;
+
+import com.myriad.client.render.EnemyHealthBars;
+import com.myriad.combat.DamageCalc;
+import com.myriad.network.payload.EnemyHealthPayload.Kind;
+import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.ModState;
+import com.myriad.game.arena.MatchArena;
+import com.myriad.game.lane.DefenseTowerEntity;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lobby.AiLobbyManager;
+import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.player.PlayerDataProvider;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.impl.client.gametest.world.TestWorldSaveImpl;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+
+/** Opt-in only. Each run uses a disposable copy of the repository's published, player-free map. */
+final class TowerHudCapture {
+    private TowerHudCapture() {}
+
+    static void record(ClientGameTestContext c) {
+        var path = c.computeOnClient(mc -> mc.gameDirectory.toPath().resolve("saves"));
+        var directory = unpack(path);
+        System.out.println("[TOWER] Opening isolated Cherry Rift distribution " + directory.getFileName());
+        c.getInput().resizeWindow(1920,1080);
+        int mode = c.computeOnClient(mc -> Option.UI_MODE.value());
+        try (var world = new TestWorldSaveImpl(c, directory).open()) {
+            var server = world.getServer();
+            c.runOnClient(mc -> {
+                mc.options.guiScale().set(3);
+                mc.resizeGui();
+                mc.gui.setScreen(null);
+                Option.UI_MODE.set(0);
+            });
+            server.runOnServer(s -> {
+                var p = player(s);
+                p.setGameMode(GameType.ADVENTURE);
+                ModState.setEnabled(true, s);
+                PlayerDataProvider.broadcastModState(s);
+                require(MatchArena.active() == MatchArena.Mode.DUEL && AiLobbyManager.isAiRouteReady(s), "map not ready");
+                // The flat map has void outside its island. Keep the draft on the paved middle lane.
+                p.teleportTo(s.overworld(), -32.5, 83, 31.5, Set.of(), 0, 0, true);
+                p.fallDistance = 0;
+                AiLobbyManager.setRngForTest(new java.util.Random(363L));
+                require(AiLobbyManager.handle(p, new AiLobbyActionPayload("solo_start", 0L, "", "")),
+                        "Could not start solo match: "+AiLobbyManager.availabilityReason(s,p.getUUID(),MatchArena.refreshReadiness(s)));
+            });
+            for (int i=0;i<50;i++) {
+                if (server.computeOnServer(s -> player(s).getUUID().equals(GameManager.get().queueCurrentPicker()))) break;
+                c.waitTicks(4);
+            }
+            server.runOnServer(s -> {
+                var p = player(s);
+                require(GameManager.get().queueLock(p, "tianxing") || GameManager.get().queueLock(p, "hanze"), "lock role");
+            });
+            c.waitFor(mc -> ClientDataHolder.phase() == GameManager.Phase.PLAYING, 1300);
+            c.runOnClient(mc -> mc.gui.setScreen(null));
+            c.waitTicks(28);
+            server.runOnServer(s -> require(player(s).isAlive() && GameManager.get().queuePickOrder().size() == 6,
+                    "need a live participant and five AI"));
+
+            var home = server.computeOnServer(s -> GameManager.get().factionOf(player(s)));
+            var foe = home == Faction.GUARDIAN ? Faction.DESTRUCTION : Faction.GUARDIAN;
+            System.out.println("[TOWER] PLAYING, human on "+home+", seats="+server.computeOnServer(s -> GameManager.get().queuePickOrder().size()));
+            faceAlly(c);
+            c.takeScreenshot("tower-team");
+            view(c, server, home, 15, "ally");
+            // The 4-block baseline grazes the tower's hitbox. Then look down at the pavement.
+            view(c, server, home, 4, "close");
+            c.runOnClient(mc -> mc.player.setXRot(14));
+            c.waitTicks(5);
+            shot(c, server, home, "close-free");
+            c.runOnClient(mc -> Option.UI_MODE.set(2));
+            view(c, server, home, 15, "vanilla");
+            c.runOnClient(mc -> Option.UI_MODE.set(0));
+            view(c, server, foe, 15, "enemy");
+            var enemyId = server.computeOnServer(s -> LaneSystem.activeUnitSnapshots().stream()
+                    .filter(u -> u.faction() == foe && u.kind().equals("TOWER") && u.tier() == 1)
+                    .findFirst().orElseThrow().id());
+            hit(server,foe,14000);
+            c.waitTicks(12);
+            shot(c,server,foe,"damage");
+            hit(server,foe,2000000);
+            c.waitTicks(16);
+            c.runOnClient(mc -> {
+                var old = mc.level.getEntity(enemyId);
+                require(old == null || EnemyHealthBars.visible(old) == null, "stale tower after lethal damage");
+            });
+            shot(c,server,foe,"destroyed");
+            verifyOcclusion(c, server, home);
+            server.runOnServer(s -> {
+                var pos = LaneSystem.crystalPoint(home);
+                int dir = home == Faction.GUARDIAN ? 1 : -1;
+                player(s).teleportTo(s.overworld(), pos.getX() + .5 + 14 * dir, pos.getY() + 1,
+                        pos.getZ() + .5, Set.of(), dir * 90 + 14, -7, true);
+            });
+            c.waitTicks(22);
+            c.takeScreenshot("tower-crystal");
+        } finally {
+            AiLobbyManager.setRngForTest(null);
+            c.runOnClient(mc -> Option.UI_MODE.set(mode));
+        }
+    }
+
+    private static void faceAlly(ClientGameTestContext c) {
+        c.runOnClient(mc -> {
+            var viewer = mc.player;
+            for (var target : mc.level.players()) {
+                var sample = EnemyHealthBars.visible(target);
+                if (target == viewer || sample == null || !sample.ally() || target.distanceTo(viewer) < 3) continue;
+                var delta = target.getEyePosition().subtract(viewer.getEyePosition());
+                viewer.setYRot((float) Math.toDegrees(Math.atan2(-delta.x,delta.z)));
+                viewer.setXRot(-4);
+                System.out.println("[TOWER] ally hero " + sample);
+                break;
+            }
+        });
+        c.waitTicks(3);
+    }
+
+    /** Add a wall only in the disposable test copy, then check the live server and client filters. */
+    private static void verifyOcclusion(ClientGameTestContext c, TestServerContext server, Faction side) {
+        view(c,server,side,15,"clear");
+        var id = server.computeOnServer(s -> {
+            var pos = LaneSystem.towerPoint(side, LaneSystem.Lane.MID, 1);
+            int dir = side == Faction.GUARDIAN ? 1 : -1;
+            for (int y=-2;y<10;y++) for (int z=-4;z<=4;z++)
+                s.overworld().setBlockAndUpdate(pos.offset(dir * 7,y,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            return LaneSystem.activeUnitSnapshots().stream()
+                    .filter(u -> u.faction()==side && u.kind().equals("TOWER") && u.tier()==1)
+                    .findFirst().orElseThrow().id();
+        });
+        c.waitTicks(12);
+        server.runOnServer(s -> require(com.myriad.game.lane.VisionSystem.healthSnapshot(player(s)).entries()
+                .stream().noneMatch(row -> row.playerId().equals(id)), "tower through wall on server"));
+        c.runOnClient(mc -> {
+            var target = mc.level.getEntity(id);
+            require(target != null && EnemyHealthBars.visible(target) == null, "tower through wall on client");
+        });
+        c.takeScreenshot("tower-wall");
+        System.out.println("[TOWER] PASS occlusion on server and client");
+    }
+
+    private static ServerPlayer player(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().stream().filter(p -> !(p instanceof com.myriad.game.ai.AiHeroPlayer))
+                .findFirst().orElseThrow();
+    }
+
+    private static void view(ClientGameTestContext c, TestServerContext server, Faction side, int range, String name) {
+        server.runOnServer(s -> {
+            var tower=LaneSystem.towerPoint(side, LaneSystem.Lane.MID, 1);
+            int dir=side==Faction.GUARDIAN?1:-1;
+            var p=player(s);
+            p.teleportTo(s.overworld(), tower.getX()+.5+range*dir, tower.getY()+1, tower.getZ()+.5,
+                    Set.of(),dir*90+(range < 6 ? 29 : 17), -5, true);
+        });
+        c.waitTicks(18);
+        shot(c,server,side,name);
+    }
+
+    private static void shot(ClientGameTestContext c, TestServerContext server, Faction side, String name) {
+        var sample=server.computeOnServer(s -> {
+            var p=player(s);
+            var t=LaneSystem.activeUnitSnapshots().stream().filter(u -> u.faction()==side && u.kind().equals("TOWER") && u.tier()==1)
+                    .findFirst().orElse(null);
+            System.out.println("[TOWER] "+name+" server="+t+" player="+p.position()+" hp="+p.getHealth());
+            if (name.equals("destroyed")) {
+                require(t == null, "tower still standing after lethal test damage");
+                return null;
+            }
+            require(t != null && t.health() > 0 && (!name.equals("damage") || t.health() < t.maxHealth()),
+                    "missing live tower or no test damage");
+            return t;
+        });
+        c.runOnClient(mc -> {
+            var target = sample == null ? null : mc.level.getEntity(sample.id());
+            var e = target == null ? null : EnemyHealthBars.visible(target);
+            require(mc.gui.screen() == null && ClientDataHolder.inGame(), "battle HUD obscured: " + mc.gui.screen());
+            if (sample != null) {
+                if (!name.equals("close")) {
+                    require(!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target),
+                            "unexpected tower pick " + name);
+                }
+                require(e != null && e.kind() == Kind.TOWER && e.ally() == (com.myriad.network.NetworkSetup.factionId(side) == ClientDataHolder.get().factionId())
+                        && e.health() == sample.health() && e.maximum() == sample.maxHealth(), "tower receipt " + name);
+            }
+            System.out.println("[TOWER] "+name+" client="+e+" aim="+mc.hitResult.getType()+" screen="+mc.gui.screen());
+        });
+        c.takeScreenshot("tower-"+name);
+    }
+
+    private static void hit(TestServerContext server, Faction side, float amount) {
+        server.runOnServer(s -> {
+            var p=player(s);
+            var unit=LaneSystem.activeUnitSnapshots().stream().filter(u -> u.faction()==side && u.kind().equals("TOWER") && u.tier()==1)
+                    .findFirst().orElseThrow();
+            var tower=(DefenseTowerEntity)s.overworld().getEntity(unit.id());
+            tower.damageCooldownTime = 0;
+            DamageCalc.dealBasicDamage(p, tower, amount, DamageCalc.Kind.TRUE);
+        });
+    }
+
+    private static void require(boolean value,String msg) { if(!value)throw new AssertionError(msg); }
+
+    private static Path unpack(Path saves) {
+        var zip = Path.of("../maps/cherry-rift-frontline/3v3-scaled/cherry-rift-frontline-3v3-90pct.zip");
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            var hash = java.util.HexFormat.of().formatHex(digest.digest(Files.readAllBytes(zip)));
+            require(hash.equals("2b23b1f86bf2c4849f371fb3e8345cf021755d94c975613a739397627e9342f2"),
+                    "unrecognized Cherry Rift distribution");
+            Files.createDirectories(saves);
+            var dest=Files.createTempDirectory(saves, "tower-check-");
+            try (var input = new java.util.zip.ZipInputStream(Files.newInputStream(zip))) {
+                for (var entry=input.getNextEntry(); entry!=null; entry=input.getNextEntry()) {
+                    String prefix="Cherry_Rift_3v3_90pct/";
+                    require(entry.getName().startsWith(prefix),"unexpected archive root");
+                    var file=dest.resolve(entry.getName().substring(prefix.length())).normalize();
+                    require(file.startsWith(dest),"unexpected archive path");
+                    if(entry.isDirectory())continue;
+                    Files.createDirectories(file.getParent());
+                    Files.copy(input,file);
+                }
+            }
+            return dest;
+        } catch(IOException | java.security.NoSuchAlgorithmException ex) {throw new IllegalStateException(ex);}
+    }
+}

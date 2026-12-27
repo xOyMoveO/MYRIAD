@@ -226,7 +226,7 @@ public final class KillAnnouncementOverlay {
 
     private static void card(GuiGraphicsExtractor g, int x, int y, int right, int h, int border, int fill) {
         if (Astral.enabled()) {
-            CombatHudOverlay.plate(g, x, y, right - x, h);
+            CombatHudOverlay.eventPlate(g, x, y, right - x, h);
             if (border == GOLD) {
                 g.fill(x, y, right, y + 1, GOLD);
                 g.fill(x, y + h - 1, right, y + h, GOLD);

@@ -1,0 +1,43 @@
+package com.myriad.client.intro;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.decoration.ArmorStand;
+
+/** Non-combat opening. Camera is local, detached and never added to the level. */
+public final class Flyover extends Screen {
+    private ArmorStand camera;
+    private int tick;
+
+    Flyover() { super(Component.literal("万象初境")); }
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float dt) {}
+    @Override protected void init() {
+        if (camera!=null || minecraft.player==null) return;
+        camera=new ArmorStand(minecraft.level,.5,139,-5);
+        camera.setId(-1023);
+        camera.snapTo(.5,139,-5,0,25);
+        minecraft.setCameraEntity(camera);
+    }
+    @Override public void tick() {
+        if (++tick>=160 || minecraft.player==null || camera==null) { onClose(); return; }
+        double t=tick/160.0;
+        double smooth=t*t*(3-2*t);
+        camera.setId(-1023);
+        camera.snapTo(.5,139-11*smooth,-5+5.5*smooth,0,(float)(25-16*smooth));
+    }
+    @Override public void removed() {
+        if (minecraft.getCameraEntity()==camera && minecraft.player!=null) minecraft.setCameraEntity(minecraft.player);
+        camera=null;
+    }
+    @Override public boolean keyPressed(KeyEvent e) { onClose(); return true; }
+    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) { onClose(); return true; }
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt) {
+        g.fill(0,height-38,width,height,0xd6071529);
+        g.centeredText(font,"引星者 · 星璃     挑战者，星门已经打开了。",width/2,height-30,0xffffe2ad);
+        g.centeredText(font,"按任意键跳过",width/2,height-15,0xffa4d4ee);
+    }
+}

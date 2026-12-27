@@ -34,7 +34,9 @@ import com.myriad.network.payload.ShadowClonesPayload;
 import com.myriad.network.payload.SulanEyesPayload;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.network.payload.MapSignalRequest;
+import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.network.payload.SignalAckRequest;
+import com.myriad.network.payload.SignalStatusRequest;
 import com.myriad.network.payload.TeamSignalRequest;
 import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.network.payload.ThunderSkillViewPayload;
@@ -984,21 +986,22 @@ public final class NetworkSetup {
     public record MinimapSnapshotPayload(boolean configured,
             float x1, float z1, float x2, float z2, float x3, float z3, float x4, float z4,
             java.util.List<MinimapPathPoint> paths,
-            java.util.List<MinimapMarker> markers, java.util.List<RiftCrabMarker> crabs, long mapVersion)
+            java.util.List<MinimapMarker> markers, java.util.List<RiftCrabMarker> crabs, long mapVersion, boolean expanded, long sightSession)
             implements CustomPacketPayload {
         public MinimapSnapshotPayload {
-            if (mapVersion < 0 || !configured && mapVersion != 0) throw new IllegalArgumentException("Invalid map version");
+            if (mapVersion < 0 || !configured && mapVersion != 0 || sightSession < 0
+                    || sightSession != 0 && (!expanded || mapVersion == 0)) throw new IllegalArgumentException("Invalid map version");
         }
 
         public MinimapSnapshotPayload(boolean configured,
                 float x1, float z1, float x2, float z2, float x3, float z3, float x4, float z4,
                 java.util.List<MinimapPathPoint> paths, java.util.List<MinimapMarker> markers,
                 java.util.List<RiftCrabMarker> crabs) {
-            this(configured, x1, z1, x2, z2, x3, z3, x4, z4, paths, markers, crabs, 0);
+            this(configured, x1, z1, x2, z2, x3, z3, x4, z4, paths, markers, crabs, 0, false, 0);
         }
 
         public static final Type<MinimapSnapshotPayload> TYPE =
-                new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "minimap_snapshot_v4"));
+                new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "minimap_snapshot_v6"));
         public static final StreamCodec<FriendlyByteBuf, MinimapSnapshotPayload> STREAM_CODEC =
                 StreamCodec.ofMember(MinimapSnapshotPayload::write, MinimapSnapshotPayload::decode);
 
@@ -1016,6 +1019,8 @@ public final class NetworkSetup {
             PayloadBuffers.writeCollection(buf, payload.markers(), MinimapMarker::write);
             PayloadBuffers.writeCollection(buf, payload.crabs(), RiftCrabMarker::write);
             buf.writeVarLong(payload.mapVersion());
+            buf.writeBoolean(payload.expanded());
+            buf.writeVarLong(payload.sightSession());
         }
 
         private static MinimapSnapshotPayload decode(FriendlyByteBuf buf) {
@@ -1024,7 +1029,7 @@ public final class NetworkSetup {
                     buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
                     PayloadBuffers.readList(buf, MinimapPathPoint::read),
                     PayloadBuffers.readList(buf, MinimapMarker::read), PayloadBuffers.readList(buf, RiftCrabMarker::read),
-                    buf.readVarLong());
+                    buf.readVarLong(), buf.readBoolean(), buf.readVarLong());
         }
 
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
@@ -1394,6 +1399,10 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(MapSignalRequest.TYPE, (payload, context) -> {
             if (!TeamSignals.request(context.player(), payload)) TeamSignals.rejected(context.player(), true);
         });
+        PayloadTypeRegistry.serverboundPlay().register(SignalStatusRequest.TYPE, SignalStatusRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SignalStatusRequest.TYPE, (payload, context) -> {
+            if (!TeamSignals.request(context.player(), payload)) TeamSignals.rejected(context.player(), true);
+        });
         PayloadTypeRegistry.serverboundPlay().register(SignalAckRequest.TYPE, SignalAckRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SignalAckRequest.TYPE, (payload, context) -> {
             if (!TeamSignals.acknowledge(context.player(), payload)) TeamSignals.rejected(context.player(), true);
@@ -1459,6 +1468,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(MapFacilitySnapshotPayload.TYPE, MapFacilitySnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(RequestMapFacilityEditorPayload.TYPE, RequestMapFacilityEditorPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(MapFacilityActionPayload.TYPE, MapFacilityActionPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MapIntelPayload.TYPE, MapIntelPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapSnapshotPayload.TYPE, MinimapSnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopBuyPayload.TYPE, ShopBuyPayload.STREAM_CODEC);

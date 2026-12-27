@@ -26,6 +26,7 @@
 - [角色固有属性与技能调整](balance/role-stat-growth.md)记录赤霄、寒泽、青萝的生效条件、对照数据与回归检查。
 - [平衡快照](balance/snapshot.md)说明导出规则和覆盖范围。[全阵容与对局模式](balance/roster-modes.md)区分角色平衡、地图供给与真人整局证据。
 - [AI 补位首版验收记录](verification/ai-match-v1.md)保留初版测试与人工核对项。当前难度和行为以现行实现及评估说明为准。
+- [AI 技能规避与回春丹](verification/ai-skill-avoidance.md)逐项列出二十名角色的可见预警、反应边界、用药条件与服务端复测结果。
 
 ## 严格约束子目录
 
@@ -37,6 +38,8 @@
 | `docs/balance/` | 数值平衡契约与快照（半严格） | 必须保留 7 份核心契约文档，其余平衡专题 `.md` 可按需增删 |
 
 ## 界面与联机验证
+
+[战术地图与团队信号验收](verification/tactical-signals.md)记录双入口基线、键位迁移、情境指令、回应与状态分享。
 
 [原生界面需求与验收对照](verification/interface-coverage.md)按画面、服务端能力、自动检查、实机和人工体验分别追踪。
 

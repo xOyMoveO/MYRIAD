@@ -65,6 +65,8 @@ public final class LuoxiaBow {
 
     private LuoxiaBow() {}
 
+    public static boolean resolvingArrow() { return ACTIVE_SHOT.get()!=ShotContext.NONE; }
+
     public static ShotContext currentShot() {
         return ACTIVE_SHOT.get();
     }
@@ -258,6 +260,7 @@ public final class LuoxiaBow {
         double range = full ? SteadyDusk.RANGE : NORMAL_RANGE;
         LuoxiaArrow.Shape shape = full ? LuoxiaArrow.Shape.FULL_DRAW : LuoxiaArrow.Shape.BASIC;
         ShotContext shot = new ShotContext(sweetSpot, sweetSpot && full);
+        com.myriad.game.intro.Trial.arrow(p,shot);
         Cast c = presentation(p);
         LuoxiaVfx.basicShot(c, full, sweetSpot);
         LuoxiaArrow.launch(c, p.getLookAngle(), range, speed, shape, true, sweetSpot, target -> {

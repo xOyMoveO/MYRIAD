@@ -20,6 +20,7 @@ public final class TutorialClientChecks {
     private TutorialClientChecks() {}
 
     public static void verify(ClientAssertions check) {
+        TrialStoreChecks.verify(check);
         var resources = Minecraft.getInstance().getResourceManager();
         for (String name : List.of("welcome", "page_lobby", "page_training", "page_supplies", "page_combat", "page_match")) {
             Identifier id = Identifier.fromNamespaceAndPath(Myriad.MODID, "textures/gui/tutorial/" + name + ".png");

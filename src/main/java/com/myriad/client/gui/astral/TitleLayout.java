@@ -8,7 +8,7 @@ public record TitleLayout(int left,int top,int width,int height,int stride,int t
         int toolbar=Math.clamp(h/20,14,40);
         int bw=Math.min((int)(w*.365),Math.max(108,Math.round(h*.426f)));
         int x=Math.max(6,Math.min(w/14,Math.round(h*.123f)));
-        int y=Math.min(Math.round(h*.409f),h-(bh+gap)*6-toolbar-3);
+        int y=Math.min(Math.round(h*.409f),h-(bh+gap)*7-toolbar-toolbar/4-2);
         int logo=Math.min((y-5)*4/3,Math.round(bw*1.06f));
         return new TitleLayout(x,y,bw,bh,bh+gap,toolbar,logo,(y-logo*3/4)/2);
     }
