@@ -91,7 +91,7 @@ public final class QinuoChecks {
         int[] energies={25,39,40,79,80,100}, tiers={0,0,1,1,2,2};
         for (int i=0;i<energies.length;i++) {
             int t=tier(energies[i]);
-            h.assertTrue(t==tiers[i] && shield(t,1)*2==shield(t,2) && shield(t,0)==0,"Tier at "+energies[i]);
+            h.assertTrue(t==tiers[i],"Tier at "+energies[i]);
         }
         boolean mod=ModState.isEnabled(), training=TrainingMode.isEnabled();
         ModState.setEnabled(true);
@@ -162,6 +162,21 @@ public final class QinuoChecks {
             h.assertTrue(s.usable()==0 && !armor.skill.canRelease(armor) && !Fortress.legal(s),"Both ultimates blocked");
             s.guns[0].repair();
             h.assertTrue(s.usable()==1 && armor.skill.canRelease(armor),"Single gun can assemble");
+            h.assertTrue(shield(1)==1.25 && shield(2)==1.75 && shield(3)==2.25,"Shield by rank");
+            var clock=(net.minecraft.world.level.storage.ServerLevelData)s.level.getLevelData();
+            long start=s.now();
+            try {
+                armor.skill.release(armor);
+                for (int i=1;i<=18;i++) {
+                    clock.setGameTime(start+i);
+                    QinuoState.tick(p);
+                }
+                h.assertTrue(s.mode==3 && com.myriad.player.ModShieldSystem.sourceValue(p,SkyArmor.SHIELD)==p.getMaxHealth()*2.25F,"Single gun grants full shield");
+                com.myriad.player.ModShieldSystem.removeSource(p,SkyArmor.SHIELD);
+                clock.setGameTime(start+19);
+                QinuoState.tick(p);
+                h.assertTrue(s.mode==0 && s.suit==null,"Shield loss ends armor");
+            } finally { clock.setGameTime(start); }
             AbilityRuntime.clear(p);
             h.assertTrue(!QinuoState.ACTIVE.containsKey(p.getUUID()),"Lifecycle cleanup");
             h.succeed();

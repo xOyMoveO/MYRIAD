@@ -37,14 +37,13 @@ final class SkyArmor extends QinuoRework.Art {
             s.energy=0;
             int duration=armorTicks(suit.tier);
             s.expires=s.now()+duration;
-            ModShieldSystem.grant(s.p,SHIELD,(float)(s.p.getMaxHealth()*shield(suit.tier,s.usable())),duration);
+            ModShieldSystem.grant(s.p,SHIELD,(float)(s.p.getMaxHealth()*shield(suit.rank)),duration);
             AbilityVisuals.emit(c,AbilityVfxGeometry.SHIELD,s.p.position(),s.p.getEyePosition(),.85,100,4,false);
             s.camera(3);
         },()->{ s.assembling=false; c.data.setCooldown(getId(),100); });
     }
     static void tick(QinuoState s) {
         var a=s.suit;
-        if (s.now()>=s.expires && s.remaining()==0) { exit(s); return; }
         if (a.charges<2 && s.now()>=a.next) { a.charges++; a.next+=80; }
         if (s.p.onGround()) {
             if (a.ground==0) a.ground=s.now();

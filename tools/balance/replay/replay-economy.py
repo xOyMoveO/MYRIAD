@@ -188,6 +188,8 @@ class Rules:
         self.wait = {int(level): value(row, "normal")
                      for level, row in self.economy["respawnByHeroLevel"].items()}
         self.catalog = self.battlefield["minions"]
+        if "sharesNearbyTeammateGold" in self.catalog:
+            self.same_team_gold = value(self.catalog, "sharesNearbyTeammateGold")
         self.map = self.battlefield["maps"]["3v3"]
         self.reward_cap = value(self.catalog, "lateGrowthBegins") if self.cherry_curve else None
         if tempo == "CHERRY_V4":

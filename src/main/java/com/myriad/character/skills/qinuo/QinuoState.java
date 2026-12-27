@@ -333,6 +333,10 @@ public final class QinuoState {
             if (switching==4 && base!=null && !stunned() && p.distanceToSqr(base.core)<=9) camera(4);
             else camera(0);
         }
+        if (suit != null && (t >= expires || !ModShieldSystem.hasSource(p, SkyArmor.SHIELD))) {
+            release = cancel = null;
+            SkyArmor.exit(this);
+        }
         advanceCast(rate);
         if (suit!=null) SkyArmor.tick(this);
         if (base!=null) Fortress.tick(this);

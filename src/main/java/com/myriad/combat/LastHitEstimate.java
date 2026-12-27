@@ -27,6 +27,7 @@ public final class LastHitEstimate {
 
     public static float damage(ServerPlayer player, LivingEntity target) {
         if (!SkillTargets.enemy(player, target)) return 0;
+        if (LaneSystem.canExecuteMinion(player, target)) return LaneSystem.health(target);
         var data = PlayerDataProvider.get(player);
         var id = data.getCharacterId();
         boolean magic = MagicBullet.isMage(player);

@@ -231,6 +231,9 @@ final class BattlefieldSnapshot {
         var result = new JsonObject();
         result.add("waveInterval", at(LaneSystem.WAVE_INTERVAL, "ticks", LaneSystem.class, "WAVE_INTERVAL",
                 "首波生成以后", "wave_spawn", REAL));
+        result.add("rewardRadius", constant(LaneSystem.MINION_REWARD_RADIUS, "blocks", LaneSystem.class, "MINION_REWARD_RADIUS"));
+        result.add("sharesNearbyTeammateGold", constant(MatchTempo.STANDARD.sharesNearbyTeammateGold(),
+                "boolean", MatchTempo.class, "sharesNearbyTeammateGold"));
         result.add("meleeSlots", constant(LaneSystem.MELEE_PER_WAVE, "minions_per_side_lane_wave", LaneSystem.class, "MELEE_PER_WAVE"));
         result.add("rangedSlots", constant(LaneSystem.RANGED_PER_WAVE, "minions_per_side_lane_wave", LaneSystem.class, "RANGED_PER_WAVE"));
         result.add("siegeSlots", at(LaneSystem.MAX_SIEGE_PER_LANE_WAVE, "minions_per_side_lane_wave", LaneSystem.class,
