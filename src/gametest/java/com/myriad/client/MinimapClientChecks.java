@@ -20,6 +20,7 @@ public final class MinimapClientChecks implements FabricClientGameTest {
     private static final Identifier MISSING = Identifier.parse("myriad:minimap/maps/test_missing");
 
     @Override public void runTest(ClientGameTestContext client) {
+        if (MapMotionCapture.ENABLED) { MapMotionCapture.run(client); return; }
         if (!Boolean.getBoolean("myriad.minimapClientTest")) return;
         try (var world = client.worldBuilder().setUseConsistentSettings(true).create()) {
             var server = world.getServer();
