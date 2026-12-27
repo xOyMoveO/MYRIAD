@@ -22,6 +22,7 @@ public final class BraceShore extends CenduSkill {
             boolean broken=!c.ownShield(c.player);
             if (broken) { band.until=0; c.buff("g1_cendu_shield",0); }
             CenduVfx.shieldHit(c,broken);
+            if (broken) com.myriad.combat.DamageContext.playedShieldBreak(c.player);
             if (!broken || source==null || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer enemy)
                     || !com.myriad.combat.SkillTargets.hostile(c.player,enemy) || !CenduTideCrests.shockReady(c)) return;
             for (var target:c.enemies(c.player.position(),SHOCK_RADIUS))

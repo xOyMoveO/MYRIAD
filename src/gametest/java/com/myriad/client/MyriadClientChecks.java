@@ -18,6 +18,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
     private static void run() {
         var checks = new LinkedHashMap<String, java.util.function.Consumer<ClientAssertions>>();
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);
+        checks.put("hit_feedback", HitFeedbackClientChecks::verify);
         checks.put("interface", InterfaceChecks::verify);
         checks.put("world_library", com.myriad.client.gui.astral.WorldLibraryChecks::verify);
         if (!Boolean.getBoolean("myriad.fenjueClientTest")) {
