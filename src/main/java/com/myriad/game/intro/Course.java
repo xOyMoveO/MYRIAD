@@ -31,7 +31,7 @@ public record Course(String id, int version, String hero, String prelearn, Strin
 
     public Course {
         steps = List.copyOf(steps);
-        if (version != 1 || !id.matches("[a-z0-9.]+") || steps.isEmpty() || steps.getLast() != Step.DONE
+        if (version != ("p06".equals(id) ? 2 : 1) || !id.matches("[a-z0-9.]+") || steps.isEmpty() || steps.getLast() != Step.DONE
                 || new HashSet<>(steps).size() != steps.size()
                 || steps.indexOf(Step.HIT) >= 0 && (!steps.contains(Step.CAST) || steps.indexOf(Step.CAST) + 1 != steps.indexOf(Step.HIT)))
             throw new IllegalArgumentException("Invalid course " + id);

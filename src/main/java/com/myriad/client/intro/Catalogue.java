@@ -61,7 +61,7 @@ final class Catalogue extends Screen {
         if (selection!=null) {
             for (int i=0;i<selection.goals().size();i++) label(g,Component.literal(TrialClient.keys(selection.goals().get(i))),
                     width/2,top+38+i*15,w,1,WHITE);
-            String rule=selection.id().equals("p06")?"远程联动待接入 · 此练习不计荣誉"
+            String rule=selection.id().equals("p06")?"近距热身后跨线指挥 · 三步 30 / 30 / 40 分"
                     :selection.challenge()?"每项 5 分 · 必要目标未完成最高 59 分":"完成三段才通过 · 失败后可重练";
             label(g,Component.literal(rule),width/2,top+114,w,1,JADE);
         }

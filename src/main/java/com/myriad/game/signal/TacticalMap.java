@@ -3,6 +3,7 @@ package com.myriad.game.signal;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
+import com.myriad.game.intro.Trial;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.network.MinimapProjection;
@@ -28,8 +29,10 @@ public record TacticalMap(long version, MinimapProjection projection, ServerLeve
 
     public static void bind(ServerLevel level, Supplier<MinimapProjection> calibration) {
         var game = GameManager.get();
-        if (game == null || !game.isQueuedMatch() || game.getPhase() != GameManager.Phase.PLAYING
-                || !ModState.isEnabled() || Boolean.getBoolean("myriad.disableTacticalMap")) {
+        boolean authorized = game != null && (Trial.active(level.getServer())
+                ? !game.isQueuedMatch() && level.players().stream().anyMatch(Trial::mapMember)
+                : game.isQueuedMatch() && game.getPhase() == GameManager.Phase.PLAYING);
+        if (!authorized || !ModState.isEnabled() || Boolean.getBoolean("myriad.disableTacticalMap")) {
             invalidate();
             return;
         }
@@ -46,7 +49,8 @@ public record TacticalMap(long version, MinimapProjection projection, ServerLeve
 
     private boolean eligible(ServerPlayer player) {
         var data = PlayerDataProvider.get(player);
-        return ModState.isActiveFor(player) && !TrainingMode.isEnabled(player) && match.hasCurrentQueueSeat(player)
+        boolean seat = Trial.active(level.getServer()) ? Trial.mapMember(player) : match.hasCurrentQueueSeat(player);
+        return seat && ModState.isActiveFor(player) && !TrainingMode.isEnabled(player)
                 && match.factionOf(player) == data.getFaction() && FirstGroupSkills.active(data.getCharacterId());
     }
 

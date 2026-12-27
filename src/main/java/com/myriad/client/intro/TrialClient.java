@@ -73,6 +73,7 @@ public final class TrialClient {
                 .replace("{vision}",com.myriad.MyriadClient.KEY_SUPPLY_VISION.getTranslatedKeyMessage().getString())
                 .replace("{first}",com.myriad.MyriadClient.KEY_SKILL_Q.getTranslatedKeyMessage().getString())
                 .replace("{major}",com.myriad.MyriadClient.KEY_SKILL_E.getTranslatedKeyMessage().getString())
+                .replace("{map}",com.myriad.MyriadClient.KEY_TACTICAL_MAP.getTranslatedKeyMessage().getString())
                 .replace("{signal}",com.myriad.MyriadClient.KEY_SIGNAL.getTranslatedKeyMessage().getString())
                 .replace("{belt}",com.myriad.MyriadClient.KEY_SUPPLY_POTION.getTranslatedKeyMessage().getString())
                 .replace("{ult}",com.myriad.MyriadClient.KEY_SKILL_R.getTranslatedKeyMessage().getString())
@@ -85,13 +86,35 @@ public final class TrialClient {
         var view = Trial.view();
         if (view == null || !Trial.active(mc.getSingleplayerServer()) || mc.gui.screen() != null) return;
         String hint=keys(view.hint());
+        var area = com.myriad.client.input.TacticalMapInput.area();
+        if (area != null && view.flag() != null) {
+            var v = area.view();
+            var point = v.project(area.projection(), view.flag().x, view.flag().z);
+            if (point != null) {
+                int x = point.x(v), y = point.y(v);
+                for (int side : new int[]{-1,1}) {
+                    g.fill(x-7,y+side*7,x+8,y+side*7+1,0xffffd892);
+                    g.fill(x+side*7,y-7,x+side*7+1,y+8,0xffffd892);
+                }
+            }
+            int w = Math.min(mc.font.width(hint)+10,g.guiWidth()-8);
+            int left = (g.guiWidth()-w)/2;
+            g.fill(left,1,left+w,14,0xee09162c);
+            g.text(mc.font,mc.font.plainSubstrByWidth(hint,w-8),left+4,4,0xffffd892);
+            return;
+        }
         int width = Math.min(g.guiWidth()-16, Math.max(125,mc.font.width(hint)+16));
         Guide.caption(g,mc);
+        var team = com.myriad.client.hud.TeamHudOverlay.activeBounds(g.guiWidth(),g.guiHeight());
+        g.pose().pushMatrix();
+        if (view.flag()!=null && team!=null && team.x()<width+8 && team.y()<61)
+            g.pose().translate(0,Math.max(0,team.bottom()-26));
         g.fill(8,30,8+width,61,0xdb09162c);
         g.fill(8,30,10,61,0xffffd892);
         g.text(mc.font,view.debug() ? "演练 · 不记录" : view.step()==com.myriad.game.intro.Course.Step.DRILL ? "万象初境 · 试炼" : "万象初境 · "+Guide.milestone(view.step())+"/7",16,34,0xffffd892);
         g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,47,Guide.highlight()?0xffffedaf:0xffebf9ff);
         if (!Guide.help().isEmpty()) g.text(mc.font,Guide.help(),12,65,0xffacf9ee);
+        g.pose().popMatrix();
     }
 
     static void action(String name) {
@@ -179,8 +202,10 @@ public final class TrialClient {
                     : exercise.asCourse(hero!=null ? hero : selected==null ? p.hero : exercise.hero());
             if (mode!=null) p.mode=mode;
             p.hero=course.hero();
-            if (p.courseVersion!=course.version()) { p.checkpoint=""; p.checkpoints.clear(); }
-            else if (!course.id().equals(p.course)) p.checkpoint=p.checkpoints.getOrDefault(course.id(),"");
+            if (course.id().equals(p.course) && p.courseVersion!=course.version()) {
+                p.checkpoint="";
+                p.checkpoints.remove(course.id());
+            } else if (!course.id().equals(p.course)) p.checkpoint=p.checkpoints.getOrDefault(course.id(),"");
             p.courseVersion=course.version();
             p.course=course.id();
             lease = store.create();

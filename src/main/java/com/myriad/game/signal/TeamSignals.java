@@ -5,6 +5,7 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
+import com.myriad.game.intro.Trial;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.training.TrainingGround;
@@ -52,7 +53,7 @@ public final class TeamSignals {
         }
 
         boolean valid() {
-            var p = AiMatchRuntime.resolveHero(level.getServer(), sender);
+            var p = resolve(level.getServer(), sender);
             return p != null && p.level() == level && until > level.getGameTime()
                     && until - level.getGameTime() <= TeamSignalsPayload.LIFE
                     && playing(p) && teamOf(p) == team && PlayerDataProvider.get(p).getFaction() == team
@@ -135,6 +136,14 @@ public final class TeamSignals {
             FEEDBACK.put(player.getUUID(), now);
             player.sendSystemMessage(Component.translatable(map ? "signal.myriad.map_rejected" : "signal.myriad.rejected"), true);
         }
+    }
+
+    private static ServerPlayer resolve(MinecraftServer server, UUID id) {
+        if (Trial.active(server)) {
+            var student = server.getPlayerList().getPlayer(id);
+            return student != null ? student : Trial.signalPartner(server, id);
+        }
+        return AiMatchRuntime.resolveHero(server, id);
     }
 
     private static boolean playing(ServerPlayer player) {
@@ -244,6 +253,8 @@ public final class TeamSignals {
         ACTIVE.add(new Active(++serial, sender, name.substring(0, Math.min(64, name.length())),
                 PlayerDataProvider.get(p).getCharacterId(), team, level, TrainingGround.isTraining(p),
                 kind, target, until, new HashMap<>()));
+        if (target instanceof MapPoint map && Trial.active(level.getServer()))
+            Trial.mapSent(p, serial, kind, map.x, map.z);
         publish(level.getServer(), team, level);
         return true;
     }
@@ -259,7 +270,7 @@ public final class TeamSignals {
         for (var signal : ACTIVE) {
             if (signal.serial != request.serial()) continue;
             if (!signal.visibleTo(team, level) || !signal.valid() || signal.sender.equals(id)
-                    || !TacticalMap.currentAuthor(AiMatchRuntime.resolveHero(level.getServer(), signal.sender), request.mapVersion())
+                    || !TacticalMap.currentAuthor(resolve(level.getServer(), signal.sender), request.mapVersion())
                     || signal.target instanceof SharedStatus) return false;
             var previous = signal.replies.get(id);
             if (previous == request.reply()) return true; // Idempotent, with no feedback, budget or new snapshot.
@@ -272,18 +283,28 @@ public final class TeamSignals {
         return false;
     }
 
+    /** Query the live, server-accepted reply, never a client counter or a predicted action. */
+    public static boolean answered(ServerPlayer author, long serial, ServerPlayer responder) {
+        var map = TacticalMap.forPlayer(responder);
+        if (map == null || TacticalMap.forPlayer(author) != map || teamOf(author) != teamOf(responder)) return false;
+        for (var a : ACTIVE) if (a.serial == serial && a.sender.equals(author.getUUID())
+                && a.visibleTo(teamOf(author), author.level()) && a.valid())
+            return a.replies.containsKey(responder.getUUID());
+        return false;
+    }
+
     public static void tick(MinecraftServer server) {
         ensureContext(server);
         boolean changed = ACTIVE.removeIf(a -> !a.valid());
         for (var signal : ACTIVE) {
             changed |= signal.replies.keySet().removeIf(id -> {
-                var player = AiMatchRuntime.resolveHero(server, id);
+                var player = resolve(server, id);
                 return player == null || player.level() != signal.level || teamOf(player) != signal.team
                         || PlayerDataProvider.get(player).getFaction() != signal.team;
             });
         }
-        RATES.keySet().removeIf(id -> AiMatchRuntime.resolveHero(server, id) == null);
-        FEEDBACK.keySet().removeIf(id -> AiMatchRuntime.resolveHero(server, id) == null);
+        RATES.keySet().removeIf(id -> resolve(server, id) == null);
+        FEEDBACK.keySet().removeIf(id -> resolve(server, id) == null);
         SENT.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         if (changed || server.getTickCount() % 5 == 0 && (!ACTIVE.isEmpty() || !SENT.isEmpty())) {
             publish(server, null, null);
@@ -304,7 +325,10 @@ public final class TeamSignals {
             if (!(a.target instanceof MapPoint point) || point.version != version
                     || !a.visibleTo(team, player.level()) || !a.valid()) continue;
             var author = AiMatchRuntime.seat(a.sender);
-            if (author != null && author.isHuman() && author.faction() == team)
+            boolean human = Trial.active(player.level().getServer())
+                    ? Trial.owns(resolve(player.level().getServer(), a.sender))
+                    : author != null && author.isHuman() && author.faction() == team;
+            if (human)
                 out.add(new MapOrder(version, a.serial, a.sender, a.kind, point.x, point.z, a.until));
         }
         return List.copyOf(out);
@@ -341,7 +365,7 @@ public final class TeamSignals {
                                 point.x, point.z, a.remaining(), replies,
                                 TacticalMap.expanded() && localCue(p, point)));
                     } else if (a.target instanceof SharedStatus share && share.version == version) {
-                        var author = AiMatchRuntime.resolveHero(server, a.sender);
+                        var author = resolve(server, a.sender);
                         int current = author == null ? -1 : share.status.sample(author);
                         if (current < 0) continue;
                         int ticks = (int) Math.min(current, Math.max(0, share.readyAt - p.level().getGameTime()));

@@ -9,6 +9,7 @@ import com.myriad.character.skills.yike.PrismaticBeam;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.intro.Trial;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
 import com.myriad.game.training.TrainingGround;
@@ -149,6 +150,12 @@ public record TeamStatusPayload(long serverTick, List<Member> members) implement
     public static TeamStatusPayload snapshotFor(MinecraftServer server, GameManager gm, ServerPlayer viewer, long now) {
         if (viewer == null || gm == null || !ModState.isActiveFor(viewer) || TrainingGround.isTraining(viewer)) {
             return new TeamStatusPayload(now, List.of());
+        }
+        if (Trial.active(server)) {
+            if (!Trial.owns(viewer) || !Trial.mapMember(viewer)) return new TeamStatusPayload(now, List.of());
+            var escort = viewer.level().players().stream().filter(p -> p != viewer && Trial.mapMember(p)
+                    && gm.factionOf(p) == gm.factionOf(viewer)).map(p -> sampleOnline(p, gm, now)).toList();
+            return new TeamStatusPayload(now, escort);
         }
         GameManager.Phase phase = gm.getPhase();
         if (phase != GameManager.Phase.PLAYING && phase != GameManager.Phase.PICKING) {

@@ -4,6 +4,7 @@ import com.myriad.character.skills.jie.JieState;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
+import com.myriad.game.intro.Trial;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.MinimapProjection;
@@ -28,7 +29,8 @@ final class MapFog {
         var fog = new MapFog(level, map);
         var game = GameManager.get();
         for (var p : level.players()) {
-            if (game.factionOf(p) != team || !game.hasCurrentQueueSeat(p) || !ModState.isActiveFor(p)
+            boolean seat = Trial.active(level.getServer()) ? Trial.mapMember(p) : game.hasCurrentQueueSeat(p);
+            if (game.factionOf(p) != team || !seat || !ModState.isActiveFor(p)
                     || !p.isAlive() || p.isSpectator() || JieState.isolated(p)) continue;
             fog.reveal(p.getEyePosition(), p.position(), VisionSystem.PLAYER_VISION_RADIUS, TacticalSupplySystem.hasActiveTrueSight(p));
         }
