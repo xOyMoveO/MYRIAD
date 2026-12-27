@@ -21,7 +21,6 @@ public final class DamageFloater {
     public static final int TYPE_TRUE = 2;
     public static final int TYPE_BASIC = 3;
     public static final int TYPE_ABSORBED = 4;
-    public static final int TYPE_HIDDEN = 5;
 
     private static final int LIFETIME_TICKS = 20;
     private static final float CRIT_SCALE = 1.5f;
@@ -45,7 +44,7 @@ public final class DamageFloater {
         }
         boolean absorbed = type == TYPE_ABSORBED;
         if (!absorbed) DpsTracker.record(amount);
-        if (type == TYPE_HIDDEN || !com.myriad.client.state.ClientPreferences.Option.DAMAGE.on()
+        if (!com.myriad.client.state.ClientPreferences.Option.DAMAGE.on()
                 || !absorbed && com.myriad.client.state.ClientPreferences.Option.FLOAT_SELF.on()) return;
         int screenX = -1;
         int screenY = -1;

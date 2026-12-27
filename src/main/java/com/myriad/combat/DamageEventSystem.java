@@ -1,5 +1,6 @@
 package com.myriad.combat;
 
+import com.myriad.combat.DamageContext.Attack;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.combat.effect.LifestealSystem;
@@ -36,17 +37,13 @@ import com.myriad.game.lane.SpiritFlow;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
-import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.player.EntityState;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -75,35 +72,46 @@ public final class DamageEventSystem {
             LingYuanSkills::onDamageEvent,
             ChiXiaoSkills::onDamageEvent);
 
-    /** Incoming 阶段记录颜色/暴击，Post 阶段按真正生命损失发送飘字。按 DamageContext 绑定以隔离嵌套伤害。 */
-    private static final Map<DamageContext, PendingDamageFloat> PENDING_DAMAGE_FLOATS = new WeakHashMap<>();
-
-    private record PendingDamageFloat(UUID attacker, int type, boolean crit, boolean skill, String abilitySource, boolean direct, boolean directBasic) { }
-
     private DamageEventSystem() { }
 
     public static void clearAll() {
-        PENDING_DAMAGE_FLOATS.clear();
+        CombatImpactFeedback.clearAll();
         HitBloodVisuals.clearAll();
     }
 
     public static void clearFor(UUID playerId) {
-        PENDING_DAMAGE_FLOATS.entrySet().removeIf(entry -> entry.getKey().getEntity().getUUID().equals(playerId));
+        CombatImpactFeedback.clearFor(playerId);
         HitBloodVisuals.clearFor(playerId);
     }
 
-    private static PendingDamageFloat pollDamageFloat(DamageContext transaction) {
-        return PENDING_DAMAGE_FLOATS.remove(transaction);
+    /** One server-side result for attacker and victim, before recursive on-hit callbacks. */
+    private static void settle(DamageContext event, float actualDamage) {
+        var result = event.finish(actualDamage);
+        if (result == null) return;
+        var target = result.target();
+        var source = result.source().getEntity();
+        if (target instanceof ServerPlayer victim && result.healthLoss() > 0) {
+            boolean skillContact = source instanceof ServerPlayer attacker
+                    && NightAudio.ownsImpact(result.abilitySource())
+                    && NightAudio.canHear(attacker, victim, victim.getBoundingBox().getCenter());
+            Packets.sendToPlayer(victim, new NetworkSetup.HurtFeedbackPayload(result.healthLoss(), victim.getMaxHealth(),
+                    !skillContact && !result.shieldBreakSound()));
+        }
+        if (event.attack != null && source instanceof ServerPlayer attacker) {
+            CombatImpactFeedback.confirmed(attacker, result, event.attack.type(), event.visibleTarget);
+            if (result.healthLoss() > 0 && target.level() instanceof ServerLevel level) {
+                // Preserve the original online/registered-AI gate for stats, leech and recursive procs.
+                var owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), attacker.getUUID());
+                if (owner != null) sendActualDamageFloat(owner, event, result.healthLoss());
+            }
+        }
     }
 
-    private static void sendActualDamageFloat(LivingEntity target, PendingDamageFloat pending, float actualDamage) {
-        if (pending == null || actualDamage <= 0 || !(target.level() instanceof ServerLevel level)) return;
-        ServerPlayer attacker = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), pending.attacker());
-        if (attacker == null) return;
-        // Confirm the primary contact before on-hit passives can recursively deal secondary damage.
-        CombatImpactFeedback.confirmed(attacker, target, pending.type(), pending.crit(),
-                pending.skill() && !pending.direct(), actualDamage, false, pending.abilitySource());
-        if (pending.directBasic()) RivetVfx.basicContact(attacker,target,RivetVfx.HERO);
+    private static void sendActualDamageFloat(ServerPlayer attacker, DamageContext event, float actualDamage) {
+        LivingEntity target = event.getEntity();
+        Attack pending = event.attack;
+        if (!(target.level() instanceof ServerLevel level)) return;
+        if (pending.directBasic() && event.result().absorbed() == 0) RivetVfx.basicContact(attacker,target,RivetVfx.HERO);
         emitHitBlood(attacker, target, actualDamage, pending.crit(), pending.skill() && !pending.direct());
         if (!pending.skill()) NightBasicVisuals.confirmed(attacker, target);
         var victim=com.myriad.character.skills.huzuo.TwinState.owner(target);
@@ -121,23 +129,11 @@ public final class DamageEventSystem {
         com.myriad.character.SkillPresentation.hit(attacker, target, pending.crit());
         if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage);
         com.myriad.game.MatchReport.damage(attacker, victim == null ? target : victim, actualDamage, pending.skill());
-        long hitNow = level.getGameTime();
-        if (hitNow - EntityState.data(attacker).getLongOr("myriad_hit_feedback", -10) >= 2) {
-            EntityState.data(attacker).putLong("myriad_hit_feedback", hitNow);
-            Packets.sendToPlayer(attacker, new UiFeedbackPayload(pending.crit() ? 6 : 5));
-        }
-        // A confirmed blind hit does not grant a precise target location. Keep the real damage amount
-        // for personal DPS. Neither a target location nor a drawable marker is sent.
-        boolean visible = attacker.level() == target.level() && !attacker.isSpectator()
-                && com.myriad.game.lane.VisionSystem.canSee(attacker, target)
-                && com.myriad.game.lane.VisionSystem.canSeePosition(attacker, target.position())
-                && !target.isInvisibleTo(attacker);
-        var display = visible ? target.position().add(0, target.getBbHeight() * .8, 0) : net.minecraft.world.phys.Vec3.ZERO;
+        if (event.visibleTarget == null) return;
         Packets.sendToPlayer(attacker,
-                new NetworkSetup.DamageFloatPayload(!visible ? DamageFloater.TYPE_HIDDEN
-                        : !pending.skill() && pending.type() == DamageFloater.TYPE_PHYSICAL
+                new NetworkSetup.DamageFloatPayload(!pending.skill() && pending.type() == DamageFloater.TYPE_PHYSICAL
                         ? DamageFloater.TYPE_BASIC : pending.type(), Math.max(1, Math.round(actualDamage)), pending.crit(),
-                        display.x, display.y, display.z));
+                        target.getX(), target.getY() + target.getBbHeight() * .8, target.getZ()));
     }
 
     private static boolean isMyriadContext(LivingEntity subject, net.minecraft.world.entity.Entity source) {
@@ -188,11 +184,10 @@ public final class DamageEventSystem {
             }
         }
         float amountBeforeTargetMitigation = event.getAmount();
-        PendingDamageFloat damageFloat = null;
-        if (entity.level().isClientSide()) {
-            return;
+        // Snapshot permissions before this same hit grants combat vision.
+        if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getAmount() > 0) {
+            event.visibleTarget = CombatImpactFeedback.visibleTarget(attacker, entity);
         }
-
         if (event.getAmount() > 0) {
             com.myriad.game.lane.VisionSystem.revealCombatant(entity);
             com.myriad.game.lane.VisionSystem.revealCombatant(event.getSource().getEntity());
@@ -371,7 +366,7 @@ public final class DamageEventSystem {
                 event.setAmount(event.getAmount()
                         + AttributeSpecializations.pursuitDamage(attacker, attackerData, entity) * DamageCalc.procWeight() * targetMitigationScale);
             }
-            // 伤害飘字（仅对攻击者可见）：按实际伤害类别选择客户端配色
+            // 伤害飘字（仅对攻击者可见）：物理=红 / 法术=蓝 / 真实=白
             int type = DamageFloater.TYPE_PHYSICAL;
             if (skillKind != null) {
                 // 技能伤害按实际伤害类型区分颜色
@@ -386,10 +381,10 @@ public final class DamageEventSystem {
             // Contact audio belongs after actual HP/shield loss, not an unconfirmed crit roll.
             // 此处仍处于 Incoming 阶段，只记录显示上下文；真正数值在 LivingDamageEvent.Post
             // 或独立生命池扣除后发送，避免减伤、吸收与防御导致飘字大于实际掉血。
-            damageFloat = new PendingDamageFloat(attacker.getUUID(), type, crit, skillHit && !customBasicAttack,
+            event.attack = new Attack(type, crit, skillHit && !customBasicAttack,
                     AbilityRuntime.sourceSkill(), AbilityRuntime.sourceDirect(), basic && AbilityRuntime.sourceDirect());
             // 攻击目标生命显示（非玩家实体，玩家自身血条已有显示）
-            if (entity.isAlive() && !(entity instanceof ServerPlayer)) {
+            if (event.visibleTarget != null && entity.isAlive() && !(entity instanceof ServerPlayer)) {
                 Packets.sendToPlayer(attacker,
                         new NetworkSetup.TargetHealthPayload(entity.getId(),
                                 (float) DamageCalc.defenseValue(entity, DamageCalc.Kind.PHYSICAL),
@@ -406,30 +401,23 @@ public final class DamageEventSystem {
         }
         // 模组护盾在全部攻防修正完成后吸收最终伤害；生命扣除阶段不再依赖原版吸收生命。
         if (event.getAmount() > 0.0f) {
-            float absorbed = ModShieldSystem.consume(entity, event.getAmount(), event.getSource());
+            float absorbed = event.consumeShield();
             if (absorbed > 0.0f) {
                 // Fabric enters after vanilla has set its cooldown; accepted shield/pool hits
                 // need the same three-tick cadence as accepted vanilla HP loss.
                 entity.damageCooldownTime = 3;
-                if (damageFloat != null && event.getSource().getEntity() instanceof ServerPlayer shieldAttacker) {
+                if (event.getAmount() <= absorbed) settle(event, 0);
+                if (event.attack != null && event.getSource().getEntity() instanceof ServerPlayer shieldAttacker) {
                     if(ShuoCombat.isShuo(shieldAttacker))
                         com.myriad.character.skills.shuo.ShuoVisuals.impact(shieldAttacker,entity,
                                 com.myriad.character.skills.shuo.ShuoSkillVfx.SHIELD_HIT);
-                    CombatImpactFeedback.confirmed(shieldAttacker, entity, damageFloat.type(),
-                            damageFloat.crit(), damageFloat.skill() && !damageFloat.direct(), absorbed, true,
-                            damageFloat.abilitySource());
-                    if (damageFloat.directBasic()) {
-                        RivetVfx.basicContact(shieldAttacker,entity,RivetVfx.ARMOR);
-                        // The HP remainder of a partial absorb belongs to this same contact.
-                        damageFloat = new PendingDamageFloat(damageFloat.attacker(), damageFloat.type(), damageFloat.crit(),
-                                damageFloat.skill(), damageFloat.abilitySource(), damageFloat.direct(), false);
-                    }
+                    if (event.attack.directBasic()) RivetVfx.basicContact(shieldAttacker,entity,RivetVfx.ARMOR);
                     // A fully absorbed hit still counts; partial absorption already notifies through the HP-loss path.
                     if (event.getAmount() - absorbed <= .0001f) {
-                        AbilityRuntime.hit(shieldAttacker, entity, absorbed, !damageFloat.skill(),
-                                damageFloat.abilitySource(), damageFloat.direct(),
-                                damageFloat.type() == DamageFloater.TYPE_MAGIC ? 1
-                                        : damageFloat.type() == DamageFloater.TYPE_TRUE ? 2 : 0);
+                        AbilityRuntime.hit(shieldAttacker, entity, absorbed, !event.attack.skill(),
+                                event.attack.abilitySource(), event.attack.direct(),
+                                event.attack.type() == DamageFloater.TYPE_MAGIC ? 1
+                                        : event.attack.type() == DamageFloater.TYPE_TRUE ? 2 : 0);
                     }
                 }
                 if (entity instanceof ServerPlayer shieldedPlayer) {
@@ -455,8 +443,8 @@ public final class DamageEventSystem {
                     com.myriad.game.arena.MatchAssists.healthLost(event.getSource().getEntity(),owner,damage);
                 }
                 BaseRules.combat(actor,event.getSource().getEntity());
-                sendActualDamageFloat(actor,damageFloat,damage);
             }
+            settle(event, damage);
             event.setAmount(0);
             return;
         }
@@ -467,9 +455,8 @@ public final class DamageEventSystem {
             float actual = Math.max(0.0F, before - MonsterManager.modHealth(entity));
             if (actual > 0) entity.damageCooldownTime = 3;
             if (actual > 0) BaseRules.combat(entity, event.getSource().getEntity());
-            sendActualDamageFloat(entity, damageFloat, actual);
-            damageFloat = null;
-            if (event.getSource().getEntity() instanceof ServerPlayer ap) {
+            settle(event, actual);
+            if (event.visibleTarget != null && event.getSource().getEntity() instanceof ServerPlayer ap) {
                 Packets.sendToPlayer(ap,
                         new NetworkSetup.JiarenHpPayload(entity.getId(),
                                 MonsterManager.modHealth(entity),
@@ -486,8 +473,7 @@ public final class DamageEventSystem {
             float actual = Math.max(0.0F, laneHealthBefore - LaneSystem.health(entity));
             if (actual > 0) entity.damageCooldownTime = 3;
             if (actual > 0) BaseRules.combat(entity, event.getSource().getEntity());
-            sendActualDamageFloat(entity, damageFloat, actual);
-            damageFloat = null;
+            settle(event, actual);
         }
         // 假人（训练目标）：使用 mod 血量（原版血量上限 1024），只扣 mod 血、阻止原版扣血/死亡，
         // 并把 mod 血量同步给攻击者显示
@@ -498,19 +484,15 @@ public final class DamageEventSystem {
             float before = JiarenManager.hp(entity.getUUID());
             JiarenManager.damage(entity, real);
             event.setAmount(0.0f);
-            sendActualDamageFloat(entity, damageFloat, Math.min(real, before));
-            damageFloat = null;
-            if (event.getSource().getEntity() instanceof ServerPlayer ap) {
+            settle(event, Math.min(real, before));
+            if (event.visibleTarget != null && event.getSource().getEntity() instanceof ServerPlayer ap) {
                 Packets.sendToPlayer(ap,
                         new NetworkSetup.JiarenHpPayload(entity.getId(),
                                 JiarenManager.hp(entity.getUUID()),
                                 JiarenManager.MAX_HP));
             }
         }
-        // 仅当本次伤害仍会进入原版生命扣除链时排队；全额免伤或护盾完全吸收不会留下陈旧上下文。
-        if (damageFloat != null && event.getAmount() > 0.0F) {
-            PENDING_DAMAGE_FLOATS.put(event, damageFloat);
-        }
+        if (event.getAmount() <= 0) settle(event, 0);
         SpiritFlow.onDamage(entity);
     }
 
@@ -530,22 +512,10 @@ public final class DamageEventSystem {
                 LaneSystem.defendPlayer(victimPlayer, attacker);
             CombatTelemetry.recordDamage(victimPlayer, damage, source.getEntity());
             AbilityRuntime.onDamageTaken(victimPlayer, source.getEntity(), damage, false);
-            boolean skillContact = source.getEntity() instanceof ServerPlayer attacker
-                    && NightAudio.ownsImpact(AbilityRuntime.sourceSkill())
-                    && NightAudio.canHear(attacker, victimPlayer, victimPlayer.getBoundingBox().getCenter());
-            Packets.sendToPlayer(victimPlayer,
-                    new NetworkSetup.HurtFeedbackPayload(damage, victimPlayer.getMaxHealth(),
-                            !skillContact && !transaction.hasShieldBreakSound()));
         }
-        // 这些目标已在 Incoming 阶段按各自独立生命池的真实差值发送并消费上下文。
-        if (MonsterManager.isMonster(entity)
-                || LaneSystem.isManaged(entity)
-                || JiarenManager.isJiaren(entity.getUUID())) return;
-
-        PendingDamageFloat pending = pollDamageFloat(transaction);
-        if (pending != null) {
-            sendActualDamageFloat(entity, pending, damage);
-        } else if (damage > 0.0F) {
+        settle(transaction, damage);
+        if (transaction.attack == null && damage > 0 && !MonsterManager.isMonster(entity)
+                && !LaneSystem.isManaged(entity) && !JiarenManager.isJiaren(entity.getUUID())) {
             emitHitBlood(source.getEntity(), entity, damage, false, false);
         }
     }

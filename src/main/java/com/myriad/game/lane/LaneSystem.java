@@ -1426,7 +1426,7 @@ public final class LaneSystem {
             if (state.health > 0) warnDefenders(target, state);
         }
         updateName(target, state);
-        if (source.getEntity() instanceof ServerPlayer player) {
+        if (event.mayShowTarget() && source.getEntity() instanceof ServerPlayer player) {
             com.myriad.network.Packets.sendToPlayer(player,
                     new NetworkSetup.JiarenHpPayload(target.getId(), state.health, state.maxHealth));
         }

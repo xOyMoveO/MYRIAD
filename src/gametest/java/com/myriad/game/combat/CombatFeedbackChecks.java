@@ -52,7 +52,7 @@ import com.myriad.game.lane.LaneMinionEntity;
 import com.myriad.registry.ModAttributes;
 
 public final class CombatFeedbackChecks {
-    private record Viewer(ServerPlayer player, List<CustomPacketPayload> packets, List<ParticleOptions> particles) {
+    record Viewer(ServerPlayer player, List<CustomPacketPayload> packets, List<ParticleOptions> particles) {
         <T> T latest(Class<T> type) {
             return packets.reversed().stream().filter(type::isInstance).map(type::cast).findFirst().orElse(null);
         }
@@ -120,6 +120,7 @@ public final class CombatFeedbackChecks {
                 online.getPlayersByUUID().put(item.player.getUUID(), item.player);
             }
             var sender = fixtures.get(0); var ally = fixtures.get(1); var rival = fixtures.get(2);
+            HitFeedbackChecks.verify(helper, sender, ally);
             checkPlateMath(helper);
             checkOverhead(helper, sender.player, rival.player);
             var origin = sender.player.getEyePosition();
@@ -211,7 +212,7 @@ public final class CombatFeedbackChecks {
             }
             wire(helper, new EnemyHealthPayload(victim.level().dimension().identifier(), 7, entries), EnemyHealthPayload.CODEC);
             wire(helper, new com.myriad.network.payload.HealthPreviewPayload(), com.myriad.network.payload.HealthPreviewPayload.CODEC);
-            sender.packets.clear();
+            HitFeedbackChecks.begin(sender);
             rival.packets.clear();
             float start = victim.getHealth();
             cast.damage(victim, 20, DamageCalc.Kind.TRUE);
@@ -226,9 +227,14 @@ public final class CombatFeedbackChecks {
                     && playerFloat != null && playerFloat.dmgType() == com.myriad.client.overlay.DamageFloater.TYPE_TRUE
                     && playerFloat.amount() == 15 && hurtFeedback != null && Math.abs(hurtFeedback.healthDamage() - 15) < .01F,
                     "Partial shield absorption reports actual HP loss (15) to both attacker float and victim hurt feedback");
+            HitFeedbackChecks.marker(helper, sender, com.myriad.network.payload.HitFeedbackPayload.Target.HERO,
+                    com.myriad.network.payload.HitFeedbackPayload.Contact.BREAK, false);
             nestedNonPlayerDamageFeedback(helper, sender);
+            HitFeedbackChecks.begin(sender);
             victim.damageCooldownTime = 0;
             cast.damage(victim, 100000, DamageCalc.Kind.TRUE);
+            HitFeedbackChecks.marker(helper, sender, com.myriad.network.payload.HitFeedbackPayload.Target.HERO,
+                    com.myriad.network.payload.HitFeedbackPayload.Contact.HIT, false);
             DeathRecaps.tick(server);
             var recap = rival.latest(DeathRecapPayload.class);
             helper.assertTrue(recap != null && recap.present() && HeroRespawnSystem.isWaiting(victim), "Real lethal Fabric hit emits a formal recap");
