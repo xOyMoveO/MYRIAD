@@ -175,6 +175,7 @@ public final class PlayerLifecycleSystem {
         AbilityRuntime.cleanup();
         if (com.myriad.game.intro.Trial.active(server)) {
             com.myriad.game.intro.Trial.tick();
+            VisionSystem.tick(server.overworld());
             TacticalSupplySystem.tick(server.overworld());
             return;
         }

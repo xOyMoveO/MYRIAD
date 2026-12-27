@@ -41,7 +41,9 @@ public final class TrialStore {
         public int offers;
         public boolean skipped, started, completed;
         public String checkpoint = "";
-        public String course = "intro.thunder";
+        public String course = "intro.thunder", hero = "tianxing";
+        public Exercise.Mode mode=Exercise.Mode.STANDARD;
+        public RecordBook book=new RecordBook();
         public java.util.Set<String> practised = new java.util.HashSet<>();
         public boolean ask() { return !started && !skipped && !completed && offers < 3; }
     }
@@ -50,22 +52,45 @@ public final class TrialStore {
         requireDirectory(home);
         Path file = home.resolve("progress.json");
         if (Files.notExists(file, NOFOLLOW_LINKS)) return new Progress();
+        return readFile(file);
+    }
+
+    private Progress readFile(Path file) throws IOException {
         if (!Files.isRegularFile(file, NOFOLLOW_LINKS) || Files.size(file) > 1_048_576)
             throw new IOException("Unsafe trial profile");
         try {
-            var value = JSON.fromJson(Files.readString(file), Progress.class);
-            if (value == null || value.version != 1 || value.offers < 0 || value.offers > 3 || value.checkpoint == null || value.practised == null || value.course == null)
+            var source=com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            if (!source.has("version") || !java.util.Set.of("version","offers","started","completed","skipped","checkpoint",
+                    "course","hero","practised","mode","book").containsAll(source.keySet()))
+                throw new IOException("Unknown trial profile");
+            var value = JSON.fromJson(source, Progress.class);
+            if (value == null || value.version != 1 || value.offers < 0 || value.offers > 3 || value.checkpoint == null || value.practised == null || value.course == null || value.book == null || value.mode == null)
                 throw new IOException("Unsupported trial profile");
+            if (!java.util.Set.of("intro.thunder","intro.sunset","intro.dew").containsAll(value.practised)
+                    || value.hero==null || value.checkpoint.length()>32 || !value.course.matches("intro\\.(thunder|sunset|dew)|p0[1-8]|s[1-8]"))
+                throw new IOException("Invalid trial course");
+            value.book.validate();
             return value;
         } catch (RuntimeException ex) { throw new IOException("Invalid trial profile", ex); }
     }
 
-    public void save(Progress value) throws IOException {
+    public void save(Progress value) throws IOException { write("progress.json",value); }
+    public void exportProfile() throws IOException { write("export.json",read()); }
+    public Progress preview(boolean backup) throws IOException {
+        requireDirectory(home);
+        return readFile(home.resolve(backup?"backup.json":"import.json"));
+    }
+    public void replace(Progress reviewed) throws IOException {
+        write("backup.json",read());
+        save(reviewed);
+    }
+    private void write(String name, Progress value) throws IOException {
         requireDirectory(home);
         Path temp = Files.createTempFile(home, "progress", ".tmp");
         try {
             Files.writeString(temp, JSON.toJson(value), WRITE, TRUNCATE_EXISTING, NOFOLLOW_LINKS);
-            Files.move(temp, home.resolve("progress.json"), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            if (Files.size(temp)>1_048_576) throw new IOException("Trial profile too large");
+            Files.move(temp, home.resolve(name), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } finally { Files.deleteIfExists(temp); }
     }
 

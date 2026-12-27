@@ -15,7 +15,14 @@ public final class TrialScreen extends Screen {
     private final Screen parent;
     private final Page page;
     private int top, span;
-    private String route;
+    private String route,hero;
+    private com.myriad.game.intro.Exercise.Mode mode;
+    TrialScreen(Screen parent,String route,String hero,com.myriad.game.intro.Exercise.Mode mode) {
+        this(parent,Page.KEYS);
+        this.route=route;
+        this.hero=hero;
+        this.mode=mode;
+    }
 
     TrialScreen(Screen parent, Page page) {
         super(Component.literal("万象初境 · 新手教学"));
@@ -60,9 +67,11 @@ public final class TrialScreen extends Screen {
                 });
             }
             case ROUTES -> {
-                option(0,"天刑 · 近战唤雷",()->keys("intro.thunder"));
-                option(1,"落霞 · 甜区射击",()->keys("intro.sunset"));
-                option(2,"青萝 · 团队保护",()->keys("intro.dew"));
+                pair(0,0,"天刑 · 唤雷",()->keys("intro.thunder"));
+                pair(0,1,"落霞 · 射击",()->keys("intro.sunset"));
+                pair(1,0,"青萝 · 保护",()->keys("intro.dew"));
+                pair(1,1,"进阶与专项",()->minecraft.gui.setScreen(new Catalogue(this)));
+                option(2,"试炼档案",()->minecraft.gui.setScreen(new Journal(this)));
             }
             case HELP -> {
                 pair(0,0,"观看示范",()->minecraft.gui.setScreen(new DemoScreen(this)));
@@ -72,7 +81,7 @@ public final class TrialScreen extends Screen {
                 option(2,"返回",this::onClose);
             }
             case KEYS -> {
-                option(0, "确认并进入初境", () -> TrialClient.start(this,route));
+                option(0, "确认并进入初境", () -> TrialClient.start(this,route,hero,mode));
                 option(1, "快捷绑定技能 / 修改按键", () -> minecraft.gui.setScreen(new SkillKeyScreen(this, null)));
                 option(2, "返回", this::onClose);
             }
@@ -87,7 +96,8 @@ public final class TrialScreen extends Screen {
             case RESULT -> {
                 option(0,"返回主菜单",() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
                 option(1,"重新练习",() -> TrialClient.action("restart"));
-                option(2,"查看场地",this::onClose);
+                pair(2,0,"查看场地",this::onClose);
+                pair(2,1,"试炼档案",()->minecraft.gui.setScreen(new Journal(this)));
             }
         }
     }
@@ -109,7 +119,7 @@ public final class TrialScreen extends Screen {
             label(g, Component.literal("技能   " + key(MyriadClient.KEY_SKILL_Q) + " / " + key(MyriadClient.KEY_SKILL_W)
                     + " / " + key(MyriadClient.KEY_SKILL_E) + " / " + key(MyriadClient.KEY_SKILL_R)), cx, top+34,w-20,1,JADE);
         } else if (page == Page.ROUTES) {
-            a = "选择基础路线";
+            a = "基础、进阶与专项";
             b = "切换路线将从该课起点开始 · Esc 返回";
         } else if (page == Page.HELP) {
             a = "示范时暂停实战，可随时接管";
@@ -120,8 +130,8 @@ public final class TrialScreen extends Screen {
             b = v!=null && !v.saved() ? "保存失败，请选择重试当前段" : "退出将回收临时世界";
         } else if (page == Page.RESULT) {
             var v=com.myriad.game.intro.Trial.view();
-            a = v==null || v.debug() ? "观摩结束 · 不计入档案" : !v.saved() ? "未保存 · 暂停后重试" : "初境结业 · 已保存";
-            b = "已完成本次课程目标";
+            a = v==null || v.debug() ? "观摩结束 · 不计入档案" : !v.saved() ? "未保存 · 暂停后重试" : "试炼结算";
+            b = v==null ? "" : v.hint();
         }
         label(g, Component.literal(a), cx, top+49,w-20,1,WHITE);
         label(g, Component.literal(b), cx, top+64,w-20,1,WHITE);

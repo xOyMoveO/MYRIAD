@@ -35,6 +35,9 @@ final class Lesson {
     private double retreat;
     private boolean debug, assisted, protectedAlly;
     private int phaseTicks;
+    ExerciseRun run;
+    private String outcome;
+    private String lastHint;
     private boolean support() { return course.hero().equals("qingluo"); }
     private boolean archer() { return course.hero().equals("luoxia"); }
     private String pendingSave;
@@ -55,6 +58,8 @@ final class Lesson {
     }
 
     void close() {
+        if (run!=null) run.close();
+        run=null;
         if (escort!=null) escort.close();
         escort=null;
         LaneSystem.trialTick(player.level(),true);
@@ -81,6 +86,15 @@ final class Lesson {
         CharacterActions.applyChosenCharacter(player, data);
         CharacterActions.upgradeSkill(player, course.prelearn());
         cursor = new Course.Cursor(course, checkpoint);
+        if (step()==DRILL) {
+            var card=Exercise.all().get(course.id());
+            outcome=null;
+            returnToPath();
+            run=card.challenge()?new Challenge(this,card,progress.mode):new Chapter(this,card,progress.mode);
+            BattleSnapshots.syncPlayerHud(player,true);
+            publish();
+            return;
+        }
         if (support()) { CharacterActions.upgradeSkill(player,course.skill()); CharacterActions.upgradeSkill(player,"g2_qingluo_ma"); }
         else if (step() == CAST || step() == POWER || step()==GATHER) CharacterActions.upgradeSkill(player, course.skill());
         if (step()==GATHER) FirstGroupGrowth.buy(player,data,"strength");
@@ -110,6 +124,13 @@ final class Lesson {
         BaseRules.tick(player);
         if (player.getY()<Y-2 || Math.abs(player.getX())>Island.width(player.getBlockZ())+.4
                 || player.getZ() < -5 || player.getZ()>78) returnToPath();
+        if (run!=null) {
+            if (step()==DRILL) {
+                run.tick();
+                if (!run.finished && !run.hint().equals(lastHint)) publish();
+            }
+            return;
+        }
         if (player.getZ() >= 8) advance(MOVE,0);
         if (PlayerDataProvider.get(player).skillLevel(course.skill())>0) advance(LEARN,0);
         if (PlayerDataProvider.get(player).firstGroupAttribute("strength")>0) advance(POWER,0);
@@ -174,6 +195,7 @@ final class Lesson {
     void pill(boolean used) { if (used) drank=true; else bought=true; }
     void destroyed(boolean core) { advance(core ? CORE : TOWER,0); }
     void defeated(ServerPlayer p, net.minecraft.world.entity.Entity killer) {
+        if (run!=null) { run.death(p,killer); return; }
         if (p==player || escort!=null && p==escort.ally) respawn=true;
         if (escort==null || p!=escort.enemy || killer!=player) return;
         if (step()==KILL && player.distanceTo(p)>=6
@@ -181,6 +203,7 @@ final class Lesson {
         if (step()==PROTECT && protectedAlly && escort.ally.isAlive()) advance(PROTECT,0);
     }
     void healed(LivingEntity target,boolean bloom) {
+        if (run!=null) { run.heal(target); return; }
         if (escort==null || !support()) return;
         if (target==escort.ally) {
             if (step()==PROTECT) protectedAlly=true;
@@ -189,6 +212,7 @@ final class Lesson {
     }
 
     void commit(String id, int token) {
+        if (run!=null) { run.cast(id); return; }
         if (step()==BACKSTEP && id.equals(course.prelearn()) && escort.enemy!=null) retreat=player.distanceTo(escort.enemy);
         if (step()==ULT && course.ultimate().equals(id)) ultToken=token;
         if (course.skill().equals(id)) {
@@ -198,6 +222,7 @@ final class Lesson {
         }
     }
     void hit(LivingEntity target, boolean basic, String source, int token) {
+        if (run!=null) { run.hit(target,basic,source); return; }
         if (step()==ULT && escort!=null && target==escort.enemy && token==ultToken && token>0 && course.ultimate().equals(source)) {
             advanceWave=true;
             advance(ULT,token);
@@ -225,6 +250,7 @@ final class Lesson {
         if (step()==DONE && !debug) {
             if ("intro.thunder".equals(course.id())) progress.completed=true;
             progress.practised.add(course.id());
+            progress.book.unlock(progress);
             save("");
         }
         publish();
@@ -242,7 +268,25 @@ final class Lesson {
         }
     }
 
+    void finish(ExerciseRun finished,int score) {
+        if (finished!=run || step()!=DRILL) return;
+        cursor.accept(DRILL,0);
+        boolean practice=course.id().equals("p06");
+        outcome=practice?"近距练习 · 不计远程成绩":RecordBook.grade(score)+" · "+score+" 分"
+                +(finished.assisted?" · 辅助":"")+" · "+finished.ticks/20+" 秒";
+        if (!practice && !debug) {
+            progress.book.record(course,finished.mode,finished.assisted,score,finished.ticks,finished.longest);
+            progress.book.unlock(progress);
+            save("");
+        }
+        publish();
+    }
+
     void action(String action) {
+        if (run!=null) {
+            run.action(action);
+            if ("assist".equals(action)) run.assisted=true;
+        }
         if ("retry".equals(action) && pendingSave != null) save(pendingSave);
         if ("reset".equals(action)) { if (pendingSave!=null) save(pendingSave); else reset(safeCheckpoint(progress.checkpoint)); }
         if ("restart".equals(action)) { save(""); reset(""); }
@@ -259,6 +303,7 @@ final class Lesson {
     }
 
     private void publish() {
-        Trial.publish(new Trial.View(step(), pendingSave != null ? "保存失败，请暂停后重试" : step().hint, debug,repeat,pendingSave==null));
+        lastHint=run==null ? step().hint : step()==DONE ? outcome==null?"仅观摩":outcome : run.hint();
+        Trial.publish(new Trial.View(step(),pendingSave!=null?"保存失败，请暂停后重试":lastHint,debug,repeat,pendingSave==null));
     }
 }

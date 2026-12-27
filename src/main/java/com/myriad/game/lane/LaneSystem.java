@@ -656,16 +656,41 @@ public final class LaneSystem {
     public static void trialWave(ServerLevel level, BlockPos start, BlockPos tower, BlockPos core, boolean siege) {
         if (!com.myriad.game.intro.Trial.active(level.getServer())) return;
         if (siege) {
-            spawnTower(level,new TowerKey(Faction.DESTRUCTION,Lane.MID,1),tower);
+            int tier=UNITS.values().stream().anyMatch(UnitState::tower) ? 3 : 1;
+            spawnTower(level,new TowerKey(Faction.DESTRUCTION,Lane.MID,tier),tower);
             spawnCrystal(level,Faction.DESTRUCTION,core);
             for (var unit:UNITS.values()) if (unit.tower()) {
                 unit.health=unit.maxHealth=unit.kind==Kind.TOWER ? 110 : 155;
                 updateName(unit.entity,unit);
             }
+            if (tier==3) return; // P03 first teaches hero lock-on before the escort arrives.
         }
         if (UNITS.values().stream().filter(u -> !u.tower()).count() >= 6) return;
         for (int i=0;i<3;i++)
             spawnMinion(level,Faction.GUARDIAN,Lane.MID,List.of(start.offset(i-1,0,0),tower,core),Kind.MELEE,i);
+    }
+
+    public static LivingEntity trialMinion(ServerLevel level,BlockPos at) {
+        if (!com.myriad.game.intro.Trial.active(level.getServer())) return null;
+        var before=java.util.Set.copyOf(UNITS.keySet());
+        spawnMinion(level,Faction.DESTRUCTION,Lane.MID,List.of(at,at.offset(0,0,-4)),Kind.MELEE,0);
+        for (var e:UNITS.entrySet()) if (!before.contains(e.getKey())) {
+            var unit=e.getValue();
+            unit.health=35;
+            updateName(unit.entity,unit);
+            return unit.entity;
+        }
+        return null;
+    }
+
+    public static void trialOuter(ServerLevel level,BlockPos at) {
+        if (com.myriad.game.intro.Trial.active(level.getServer()))
+            spawnTower(level,new TowerKey(Faction.DESTRUCTION,Lane.MID,1),at);
+    }
+
+    public static boolean trialLock(ServerPlayer player) {
+        return com.myriad.game.intro.Trial.owns(player) && UNITS.values().stream().anyMatch(u ->
+                u.tower() && player.getUUID().equals(u.towerLockTarget));
     }
 
     public static void trialTick(ServerLevel level, boolean clear) {
@@ -847,6 +872,7 @@ public final class LaneSystem {
     }
 
     private static void resolveBuildingHit(Mob tower, UnitState state, LivingEntity target, long now) {
+        if (target instanceof ServerPlayer p) com.myriad.game.intro.Trial.towerHit(p);
         float damage = state.kind == Kind.CRYSTAL ? CRYSTAL_ATTACK : towerAttack(state.towerTier);
         ServerPlayer hero=com.myriad.character.skills.huzuo.TwinState.owner(target);
         if(hero!=null) {
@@ -1605,6 +1631,12 @@ public final class LaneSystem {
         if (state == null) return;
         if (entity.level() instanceof ServerLevel level) removeVisual(level, state);
         if (com.myriad.game.intro.Trial.active(server)) {
+            if (!state.tower() && state.health<=0 && !administrativeRemoval && killerEntity instanceof ServerPlayer hitter
+                    && factionOf(hitter)!=state.faction && com.myriad.game.intro.Trial.farm(entity,hitter)) {
+                rewardMinion(hitter,entity,state,MinionCredit.LAST_HIT);
+                for (var ally:hitter.level().players()) if (ally!=hitter && factionOf(ally)==factionOf(hitter)
+                        && ally.distanceToSqr(entity)<=144) rewardMinion(ally,entity,state,MinionCredit.TEAMMATE);
+            }
             if (state.tower() && state.health <= 0 && killerEntity instanceof ServerPlayer hero)
                 com.myriad.game.intro.Trial.destroyed(hero,state.kind==Kind.CRYSTAL);
             return;

@@ -13,7 +13,7 @@ public final class DeathRecapStore {
     public static DeathRecapPayload latest() { return world == Minecraft.getInstance().level ? latest : null; }
     public static void receive(DeathRecapPayload payload) {
         if (!payload.present()) clear();
-        else { world = Minecraft.getInstance().level; latest = payload; MatchResultsStore.remember(payload); }
+        else { world = Minecraft.getInstance().level; latest = payload; if (!com.myriad.game.intro.Trial.active(Minecraft.getInstance().getSingleplayerServer())) MatchResultsStore.remember(payload); }
     }
     public static void clear() {
         latest = null;
@@ -29,5 +29,7 @@ public final class DeathRecapStore {
             mc.gui.chatListener().handleSystemMessage(Component.translatable("recap.myriad.unavailable"), false); return;
         }
         mc.setScreenAndShow(new com.myriad.client.gui.DeathRecapScreen(recap));
+        var server=mc.getSingleplayerServer();
+        if (com.myriad.game.intro.Trial.active(server)) server.execute(()->com.myriad.game.intro.Trial.action(server,"recap"));
     }
 }

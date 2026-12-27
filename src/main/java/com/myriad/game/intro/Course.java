@@ -24,14 +24,14 @@ public record Course(String id, int version, String hero, String prelearn, Strin
         BLOOM("用 {major} 在守星者脚下布阵，再用 {first} 点苞绽放"),
         RESCUE("转向血量更低的另一位队友，用 {first} 救援"),
         PROTECT("跟上守星者，用 {first} 治疗，再击退对手"),
-        DONE("初境结业 · 按 Esc 返回");
+        DRILL("试炼进行中"), DONE("初境结业 · 按 Esc 返回");
         public final String hint;
         Step(String hint) { this.hint = hint; }
     }
 
     public Course {
         steps = List.copyOf(steps);
-        if (version != 1 || !id.matches("[a-z.]+") || steps.isEmpty() || steps.getLast() != Step.DONE
+        if (version != 1 || !id.matches("[a-z0-9.]+") || steps.isEmpty() || steps.getLast() != Step.DONE
                 || new HashSet<>(steps).size() != steps.size()
                 || steps.indexOf(Step.HIT) >= 0 && (!steps.contains(Step.CAST) || steps.indexOf(Step.CAST) + 1 != steps.indexOf(Step.HIT)))
             throw new IllegalArgumentException("Invalid course " + id);

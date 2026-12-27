@@ -106,7 +106,7 @@ final class Guide {
                     : pos.add(mc.player.getLookAngle().multiply(1,0,1).scale(2)).add(-1.4,1.6,0);
             if (detailed) ring(star,transform>0?.5:.19,4);
             if (previous==DONE && detailed && age<100) ring(pos.add(0,.3,0),age*.04,14);
-            if (previous!=DONE) {
+            if (previous!=DONE && previous!=DRILL) {
                 double end=destination(previous);
                 double dz=end-pos.z;
                 for (int i=2;i<Math.min(Math.abs(dz),16);i+=detailed?2:4) {
@@ -156,6 +156,7 @@ final class Guide {
 
     private static String line(Step step) {
         return switch(step) {
+            case DRILL -> "按目标逐项练习，需要帮助时按 Esc。";
             case MOVE -> "沿着星光，来我这边。";
             case BASIC -> "对准人偶，试着挥一剑。";
             case LEARN -> "打中了！现在打开界枢。";
@@ -199,7 +200,7 @@ final class Guide {
     }
 
     static String help() {
-        if (previous==null || previous==DONE) return "";
+        if (previous==null || previous==DONE || previous==DRILL) return "";
         if (age>=500) return "遇到困难？Esc 可选择减压或跳步";
         if (age>=300) return "Esc 可观看操作示范";
         if (age>=200) return switch(previous) {

@@ -22,7 +22,7 @@ public final class RecallSystem {
     private static boolean eligible(ServerPlayer p) {
         if (com.myriad.character.skills.jie.JieState.isolated(p)) return false;
         return p.isAlive() && !p.isSpectator() && !p.isPassenger() && ModState.isActiveFor(p)
-                && com.myriad.game.arena.MatchArena.isArenaLevel(p.level())
+                && (com.myriad.game.intro.Trial.owns(p) || com.myriad.game.arena.MatchArena.isArenaLevel(p.level()))
                 && TrainingGround.canFight(p)
                 && com.myriad.character.CharacterType.byId(PlayerDataProvider.get(p).getCharacterId()) != null;
     }
@@ -33,7 +33,7 @@ public final class RecallSystem {
         if (CHANNELS.containsKey(p.getUUID())) { cancel(p); return; }
         if (!eligible(p)||com.myriad.character.ability.SkillChargeSystem.active(p)) return;
         Faction faction = GameManager.get()==null ? PlayerDataProvider.get(p).getFaction() : GameManager.get().factionOf(p);
-        if (LaneSystem.respawnPoint(faction)==null) {
+        if (!com.myriad.game.intro.Trial.owns(p) && LaneSystem.respawnPoint(faction)==null) {
             p.sendSystemMessage(Component.translatable("message.myriad.recall_no_base"));return;
         }
         int duration = durationTicks();
@@ -47,6 +47,11 @@ public final class RecallSystem {
         if(!eligible(p)||faction!=c.faction||p.position().distanceToSqr(c.origin)>.0225){cancel(p);return;}
         long remaining=c.until-p.level().getGameTime();
         if(remaining<=0){
+            if (com.myriad.game.intro.Trial.owns(p)) {
+                cancel(p);
+                com.myriad.game.intro.Trial.recall(p);
+                return;
+            }
             var base=LaneSystem.respawnPoint(c.faction);
             cancel(p);
             if(base==null)return;

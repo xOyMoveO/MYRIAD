@@ -25,8 +25,168 @@ final class TrialPlay {
         var play=new TrialPlay(client,server);
         if ("intro.sunset".equals(route)) play.sunset();
         else if ("intro.dew".equals(route)) play.dew();
+        else if (route!=null && com.myriad.game.intro.Exercise.all().containsKey(route)) play.exercise(route);
         else play.thunder();
     }
+    private void exercise(String id) {
+        expect(DRILL);
+        com.myriad.Myriad.LOGGER.info("[trial] playing {}",id);
+        switch (id) {
+            case "p01" -> {
+                client.waitTicks(55);
+                perform(p -> {
+                    aim(p,new net.minecraft.world.phys.Vec3(.5,129,13.5));
+                    VanillaMeleeAttack.tryAuthoritativeMelee(p);
+                });
+                client.waitTicks(8);
+                move(23);
+                expect(DONE);
+            }
+            case "p02" -> {
+                perform(p -> {
+                    var data=PlayerDataProvider.get(p);
+                    for(int i=0;i<8;i++) {
+                        if (i==4) com.myriad.character.AttributeSpecializations.choose(p,data,
+                                com.myriad.character.AttributeSpecializations.Option.ARMOR_PIERCE,4);
+                        if (!com.myriad.character.FirstGroupGrowth.buy(p,data,"strength")) throw new AssertionError("rank "+i);
+                    }
+                });
+                expect(DONE);
+            }
+            case "p03" -> {
+                move(27);
+                client.waitTicks(15);
+                move(18);
+                client.waitTicks(10);
+                if (!Trial.view().hint().startsWith("2/")) throw new AssertionError("lock-on: "+Trial.view());
+                strikeBuilding(39);
+                strikeBuilding(53);
+                strikeBuilding(70);
+                expect(DONE);
+            }
+            case "p05" -> {
+                move(23);
+                send(6,0,32);
+                client.waitTicks(12);
+                if (!Trial.view().hint().startsWith("3/")) throw new AssertionError("objective "+Trial.view());
+                move(30);
+                perform(p -> {
+                    for (var entity:p.level().getAllEntities()) if (entity instanceof net.minecraft.world.entity.LivingEntity living
+                            && com.myriad.game.arena.MonsterManager.isMonster(living)) deal(p,living);
+                });
+                expect(DONE);
+            }
+            case "p06" -> {
+                move(17);
+                send(2,2,24);
+                client.waitTicks(58);
+                send(1,0,11);
+                move(12);
+                expect(DONE);
+            }
+            case "p07" -> {
+                perform(com.myriad.game.lobby.RecallSystem::request);
+                client.waitTicks(168);
+                move(17);
+                client.waitTicks(12);
+                client.runOnClient(mc -> com.myriad.client.state.DeathRecapStore.open());
+                client.waitForScreen(com.myriad.client.gui.DeathRecapScreen.class);
+                client.runOnClient(mc -> mc.gui.screen().onClose());
+                move(4);
+                client.waitTicks(55);
+                expect(DONE);
+            }
+            case "p08" -> {
+                perform(p -> com.myriad.character.FirstGroupGrowth.buy(p,PlayerDataProvider.get(p),"strength"));
+                move(17);
+                send(2,2,24);
+                client.waitTicks(55);
+                perform(p -> {
+                    if (p.level().players().size()!=4) throw new AssertionError("2v2 seats "+p.level().players().size());
+                    deal(p,actor(p,false));
+                });
+                strikeBuilding(53);
+                strikeBuilding(70);
+                expect(DONE);
+            }
+            case "s1" -> {
+                client.waitTicks(24);
+                perform(p -> {
+                    aim(p,new net.minecraft.world.phys.Vec3(.5,129,13.5));
+                    VanillaMeleeAttack.tryAuthoritativeMelee(p);
+                });
+                client.waitTicks(3);
+                if (!Trial.view().hint().contains("1/20")) throw new AssertionError("last hit "+Trial.view());
+            }
+            case "s2" -> { client.waitTicks(15); move(13); client.waitTicks(20); }
+            case "s3" -> {
+                shot(21.5);
+                if (!Trial.view().hint().contains("2/20")) throw new AssertionError("arrow "+Trial.view());
+            }
+            case "s4" -> {
+                move(10);
+                client.waitTicks(27);
+                perform(p -> {
+                    aim(p,new net.minecraft.world.phys.Vec3(.5,129,12.5));
+                    if (!VanillaMeleeAttack.tryAuthoritativeMelee(p)) throw new AssertionError("Opening hit");
+                });
+                client.waitTicks(6);
+                perform(p -> SkillSystem.cast(p,1));
+                client.waitTicks(12);
+                if (!Trial.view().hint().contains("2/20")) throw new AssertionError("combo "+Trial.view());
+            }
+            case "s5" -> {
+                perform(p -> { aim(p,actor(p,true).position().add(0,1,0)); SkillSystem.cast(p,0); });
+                client.waitTicks(94);
+            }
+            case "s6" -> client.waitTicks(45);
+            case "s7" -> {
+                client.waitTicks(85);
+                strikeBuilding(53);
+                if (!Trial.view().hint().contains("第2轮")) throw new AssertionError("tower "+Trial.view());
+            }
+            case "s8" -> { send(2,2,24); move(23); client.waitTicks(50); }
+            case "p04" -> {
+                move(14);
+                perform(p -> {
+                    aim(p,new net.minecraft.world.phys.Vec3(.5,128,16.5));
+                    if (!com.myriad.game.arena.TacticalSupplySystem.consumeBeltSlot(p,1)) throw new AssertionError("ward");
+                });
+                client.waitTicks(6);
+                move(10);
+                perform(p -> {
+                    com.myriad.game.arena.TacticalSupplySystem.buy(p,"true_sight_charm");
+                    com.myriad.game.arena.TacticalSupplySystem.consumeBeltSlot(p,1);
+                });
+                expect(DONE);
+            }
+        }
+        com.myriad.Myriad.LOGGER.info("[trial] {} {}",id,Trial.view());
+        if (Trial.view().step()==DONE) {
+            client.waitForScreen(com.myriad.client.intro.TrialScreen.class);
+            client.runOnClient(mc -> mc.gui.screen().onClose());
+        }
+    }
+
+    private void deal(ServerPlayer p,net.minecraft.world.entity.LivingEntity target) {
+        com.myriad.combat.DamageCalc.dealBasicDamage(p,target,15000,com.myriad.combat.DamageCalc.Kind.PHYSICAL);
+    }
+    private void strikeBuilding(int z) {
+        move(z-2);
+        perform(p -> {
+            for(var entity:p.level().getAllEntities()) if (entity instanceof net.minecraft.world.entity.LivingEntity building
+                    && com.myriad.game.lane.LaneSystem.isBuilding(building) && entity.getBlockZ()==z) deal(p,building);
+        });
+        client.waitTicks(4);
+    }
+
+    private void send(int kind,double x,double z) {
+        perform(p -> {
+            if (!com.myriad.game.signal.TeamSignals.request(p,new com.myriad.network.payload.TeamSignalRequest(kind,
+                    new net.minecraft.world.phys.Vec3(.5+x,129,.5+z)))) throw new AssertionError("Signal rejected");
+        });
+    }
+
     private void aim(ServerPlayer player,net.minecraft.world.phys.Vec3 pos) {
         var d=pos.subtract(player.getEyePosition());
         player.setYRot((float)Math.toDegrees(Math.atan2(-d.x,d.z)));

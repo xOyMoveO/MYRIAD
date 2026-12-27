@@ -105,6 +105,7 @@ public final class DeathEventSystem {
             if (com.myriad.game.intro.Trial.fighter(player)) {
                 PlayerHealthSystem.fill(player);
                 player.damageCooldownTime = 20;
+                com.myriad.combat.effect.DeathRecaps.died(player,source);
                 com.myriad.game.intro.Trial.defeated(player,deathKiller);
                 return true;
             }

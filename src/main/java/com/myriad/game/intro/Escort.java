@@ -47,7 +47,7 @@ final class Escort {
             lastSignal=Math.max(lastSignal,signal.serial());
     }
 
-    private AiHeroPlayer spawn(boolean friendly,Vec3 pos) {
+    AiHeroPlayer spawn(boolean friendly,Vec3 pos) {
         var level=student.level();
         var ai=new AiHeroPlayer(level.getServer(),level,new GameProfile(UUID.randomUUID(),friendly?"StarGuard":"StarRival"),
                 UUID.randomUUID(),friendly?1:2,friendly?"守星者":"试炼对手");
@@ -64,7 +64,7 @@ final class Escort {
         return ai;
     }
 
-    private void move(AiHeroPlayer ai,Vec3 dest,double stop) {
+    void move(AiHeroPlayer ai,Vec3 dest,double stop) {
         var diff=dest.subtract(ai.position());
         float yaw=(float)Math.toDegrees(Math.atan2(-diff.x,diff.z));
         long now=student.level().getGameTime();

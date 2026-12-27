@@ -581,7 +581,7 @@ public final class TacticalSupplySystem {
     }
 
     private static Faction factionOf(ServerPlayer player) {
-        if (TrainingMode.isEnabled(player)) return PlayerDataProvider.get(player).getFaction();
+        if (com.myriad.game.intro.Trial.fighter(player) || TrainingMode.isEnabled(player)) return PlayerDataProvider.get(player).getFaction();
         GameManager manager = GameManager.get();
         return manager == null || !manager.isParticipant(player.getUUID()) ? null : manager.factionOf(player);
     }

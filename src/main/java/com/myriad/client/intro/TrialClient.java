@@ -56,11 +56,12 @@ public final class TrialClient {
             mc.gui.setScreen(new TrialScreen(parent, TrialScreen.Page.WELCOME));
     }
 
-    public static void draw(net.minecraft.client.gui.GuiGraphicsExtractor g) {
-        var mc = Minecraft.getInstance();
-        var view = Trial.view();
-        if (view == null || !Trial.active(mc.getSingleplayerServer()) || mc.gui.screen() != null) return;
-        String hint = view.hint().replace("{attack}",mc.options.keyAttack.getTranslatedKeyMessage().getString())
+    static String keys(String raw) {
+        var mc=Minecraft.getInstance();
+        return raw.replace("{attack}",mc.options.keyAttack.getTranslatedKeyMessage().getString())
+                .replace("{recall}",com.myriad.MyriadClient.KEY_RECALL.getTranslatedKeyMessage().getString())
+                .replace("{recap}",com.myriad.MyriadClient.KEY_DEATH_RECAP.getTranslatedKeyMessage().getString())
+                .replace("{vision}",com.myriad.MyriadClient.KEY_SUPPLY_VISION.getTranslatedKeyMessage().getString())
                 .replace("{first}",com.myriad.MyriadClient.KEY_SKILL_Q.getTranslatedKeyMessage().getString())
                 .replace("{major}",com.myriad.MyriadClient.KEY_SKILL_E.getTranslatedKeyMessage().getString())
                 .replace("{signal}",com.myriad.MyriadClient.KEY_SIGNAL.getTranslatedKeyMessage().getString())
@@ -68,11 +69,18 @@ public final class TrialClient {
                 .replace("{ult}",com.myriad.MyriadClient.KEY_SKILL_R.getTranslatedKeyMessage().getString())
                 .replace("{hub}",mc.options.keyInventory.getTranslatedKeyMessage().getString())
                 .replace("{skill}",com.myriad.MyriadClient.KEY_SKILL_W.getTranslatedKeyMessage().getString());
+    }
+
+    public static void draw(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+        var mc = Minecraft.getInstance();
+        var view = Trial.view();
+        if (view == null || !Trial.active(mc.getSingleplayerServer()) || mc.gui.screen() != null) return;
+        String hint=keys(view.hint());
         int width = Math.min(g.guiWidth()-16, Math.max(125,mc.font.width(hint)+16));
         Guide.caption(g,mc);
         g.fill(8,30,8+width,61,0xdb09162c);
         g.fill(8,30,10,61,0xffffd892);
-        g.text(mc.font,view.debug() ? "演练 · 不记录" : "万象初境 · "+Guide.milestone(view.step())+"/7",16,34,0xffffd892);
+        g.text(mc.font,view.debug() ? "演练 · 不记录" : view.step()==com.myriad.game.intro.Course.Step.DRILL ? "万象初境 · 试炼" : "万象初境 · "+Guide.milestone(view.step())+"/7",16,34,0xffffd892);
         g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,47,Guide.highlight()?0xffffedaf:0xffebf9ff);
         if (!Guide.help().isEmpty()) g.text(mc.font,Guide.help(),12,65,0xffacf9ee);
     }
@@ -140,7 +148,8 @@ public final class TrialClient {
     }
 
     public static void start(Screen retry) { start(retry,null); }
-    public static void start(Screen retry,String selected) {
+    public static void start(Screen retry,String selected) { start(retry,selected,null,null); }
+    public static void start(Screen retry,String selected,String hero,com.myriad.game.intro.Exercise.Mode mode) {
         var mc = Minecraft.getInstance();
         if (!enabled() || launching || lease != null || mc.level != null || mc.getConnection() != null
                 || mc.getSingleplayerServer() != null) return;
@@ -151,7 +160,12 @@ public final class TrialClient {
             store = profile();
             var p = store.read();
             var courses = com.myriad.game.intro.Course.load();
-            var course = courses.getOrDefault(selected==null ? p.course : selected,courses.get("intro.thunder"));
+            String id=selected==null ? p.course : selected;
+            var exercise=com.myriad.game.intro.Exercise.all().get(id);
+            var course = exercise==null ? courses.getOrDefault(id,courses.get("intro.thunder"))
+                    : exercise.asCourse(hero!=null ? hero : selected==null ? p.hero : exercise.hero());
+            if (mode!=null) p.mode=mode;
+            p.hero=course.hero();
             if (!course.id().equals(p.course)) p.checkpoint="";
             p.course=course.id();
             lease = store.create();

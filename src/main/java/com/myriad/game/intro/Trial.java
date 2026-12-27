@@ -40,11 +40,29 @@ public final class Trial {
     public static void defeated(ServerPlayer p, net.minecraft.world.entity.Entity killer) {
         if (lesson != null) lesson.defeated(p,killer);
     }
+    public static void arrow(ServerPlayer p, com.myriad.character.skills.luoxia.LuoxiaBow.ShotContext shot) {
+        if (lesson!=null && lesson.player==p && lesson.run!=null) lesson.run.arrow(shot);
+    }
+    public static void recall(ServerPlayer p) {
+        if (lesson==null || lesson.player!=p || !(lesson.run instanceof Chapter chapter)) return;
+        chapter.teleport(1);
+        chapter.recalled();
+    }
+    public static boolean farm(LivingEntity entity,ServerPlayer hitter) {
+        return lesson!=null && lesson.run!=null && lesson.run.farm(entity,hitter);
+    }
+    public static void towerHit(ServerPlayer p) {
+        if (lesson!=null && lesson.player==p && lesson.run!=null) lesson.run.towerHit();
+    }
     public static boolean canBreak(ServerPlayer p,boolean core) {
+        if (lesson!=null && lesson.player==p && lesson.run!=null) return !lesson.run.finished && lesson.run.canBreak(core);
         return lesson != null && lesson.player == p && lesson.step() == (core ? Course.Step.CORE : Course.Step.TOWER);
     }
     public static void destroyed(ServerPlayer p,boolean core) {
-        if (canBreak(p,core)) lesson.destroyed(core);
+        if (canBreak(p,core)) {
+            if (lesson.run!=null) lesson.run.destroyed(core);
+            else lesson.destroyed(core);
+        }
     }
     public static void close() {
         if (lesson != null) lesson.close();

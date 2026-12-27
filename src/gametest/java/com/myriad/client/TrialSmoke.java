@@ -18,7 +18,9 @@ final class TrialSmoke {
             context.waitForScreen(TrialScreen.class);
             String route="1".equals(System.getenv("MYRIAD_TRIAL_ROUTES")) ?
                     (i%2==0 ? "intro.sunset":"intro.dew") : System.getenv("MYRIAD_TRIAL_COURSE");
-            context.runOnClient(mc -> TrialClient.start(mc.gui.screen(),route));
+            String list=System.getenv("MYRIAD_TRIAL_LIST");
+            String selected=list==null?route:list.split(",")[i];
+            context.runOnClient(mc -> TrialClient.start(mc.gui.screen(),selected));
             context.waitFor(mc -> mc.player != null && mc.level != null && (mc.gui.screen() == null
                     || mc.gui.screen() instanceof com.myriad.client.intro.Flyover),1200);
             context.waitTicks(5);
@@ -35,7 +37,7 @@ final class TrialSmoke {
             context.waitTicks(6);
             if ("1".equals(System.getenv("MYRIAD_TRIAL_CAPTURE")))
                 System.out.println("[trial] "+context.takeScreenshot("trial-intro"));
-            if ("1".equals(System.getenv("MYRIAD_TRIAL_PLAY"))) TrialPlay.run(context,server,route);
+            if ("1".equals(System.getenv("MYRIAD_TRIAL_PLAY"))) TrialPlay.run(context,server,selected);
             context.runOnClient(mc -> mc.pauseGame(false));
             context.waitFor(mc -> mc.gui.screen() instanceof TrialScreen && mc.isPaused(), 80);
             context.waitTicks(5);
