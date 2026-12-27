@@ -83,6 +83,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private double bestCrabDistance;
     private float lowestCrabHealth;
     private AiObservation.CampView lastSeenCrab;
+    private AiObservation.CampView crabSample;
+    private long crabSampleTick;
+    private double lastCrabLoss, sustainedCrabLoss;
     private long crabSeenAt;
     private boolean disengaging;
     // Different tiers and lanes have different maximum health, even when all are undamaged.
@@ -163,6 +166,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
         campRetryTick = crabRetryTick = 0;
         lastSeenCrab = null;
+        crabSample = null;
+        lastCrabLoss = sustainedCrabLoss = 0;
         buildingHealth.clear();
         lastHitStructure = null;
         clearCommitment();
@@ -200,6 +205,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
     public Plan evaluate(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
         disengaging = false;
+        if (seat != null && seat.difficulty() != AiDifficulty.EASY) observeCrabPace(obs);
         Plan next = choosePlan(obs, seat, gameTime);
         boolean urgent = next.directive() == Directive.DEFEND_BASE || next.directive() == Directive.RECALL_SAFETY
                 || rescue || recoveringToFountain;
@@ -501,6 +507,26 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
     }
 
+    /** Two consecutive losses on the same observed spawn. Fog, healing or a single burst
+     * invalidates the estimate. Only use it to decline a late solo rotation. */
+    private void observeCrabPace(AiObservation obs) {
+        var seen = AiTeamCoordinator.findLiveRiftCrab(obs);
+        long elapsed = obs.tick() - crabSampleTick;
+        if (seen == null || crabSample == null || seen.entityId() == null
+                || !seen.entityId().equals(crabSample.entityId()) || elapsed < 0 || elapsed > 30
+                || seen.health() > crabSample.health()) {
+            lastCrabLoss = sustainedCrabLoss = 0;
+        } else if (elapsed < 6) {
+            return;
+        } else {
+            double loss = (crabSample.health() - seen.health()) / elapsed;
+            sustainedCrabLoss = Math.min(loss, lastCrabLoss);
+            lastCrabLoss = loss;
+        }
+        crabSample = seen;
+        crabSampleTick = obs.tick();
+    }
+
     private Plan crabRotation(AiObservation obs, MatchSeat seat, AiTeamCoordinator.TeamPlan teamPlan,
             boolean uncollectedWave, boolean outerPressure, long now) {
         var self = obs.self();
@@ -516,6 +542,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         int opposition = AiTeamCoordinator.countNearbyActiveEnemies(obs, crab.pos(), 19);
         int window = AiArrival.crabWindow(crab, now, opposition);
         int arrival = AiArrival.crabTicks(obs, self.pos(), self.role(), crab.pos());
+        if (crab.alive() && sustainedCrabLoss > 0 && arrival > AiArrival.TRADE
+                && seat.difficulty() != AiDifficulty.EASY && crab.health() < .65 * crab.maxHealth()) {
+            double remaining = crab.health() / sustainedCrabLoss - Math.max(0, now - obs.tick());
+            int slack = seat.difficulty() == AiDifficulty.HARD ? 10 : 26;
+            if (arrival > remaining + slack) return null;
+        }
         if (arrival > window || opposition > 0 && AiArrival.crabReady(obs, crab.pos(), window) < opposition) return null;
         // Only the elected scout may begin a long unopposed trip. The other two seats can
         // join from nearby or keep their wave. Existing public spawn timing still gates departure.

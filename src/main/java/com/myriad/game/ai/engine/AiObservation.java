@@ -358,10 +358,26 @@ public record AiObservation(
 
         /** Ticks until the observed line passes closest to the body, or infinity for a miss. */
         public double threatEta(Vec3 feet, double height, double margin, long now) {
+            return threatEta(feet, height, margin, now, Vec3.ZERO);
+        }
+
+        /** Advance only the observed shot through the delay. Our feet are already current. */
+        public double threatEta(Vec3 feet, double height, double margin, long now, Vec3 walking) {
             Vec3 dir = approxDirection.normalize();
+            double rate = speed;
+            long age = Math.max(0L, now - observedTick);
+            Vec3 offset = feet.subtract(center);
+            if (speed > .01 && walking.horizontalDistanceSqr() > .001) {
+                Vec3 flight = dir.scale(speed);
+                offset = offset.subtract(flight.scale(age));
+                Vec3 relative = flight.subtract(walking.x, 0, walking.z);
+                rate = relative.length();
+                if (rate < .01) return Double.POSITIVE_INFINITY;
+                dir = relative.scale(1 / rate);
+                age = 0;
+            }
             if (dir.lengthSqr() < 1.0E-6) return Double.POSITIVE_INFINITY;
             double horizontal2 = dir.horizontalDistanceSqr();
-            Vec3 offset = feet.subtract(center);
             // Closest points of the flight ray and a vertical segment from feet to head.
             double projected = horizontal2 < 1.0E-6 ? 0
                     : (offset.x * dir.x + offset.z * dir.z) / horizontal2;
@@ -374,7 +390,7 @@ public record AiObservation(
             double reach = radius + margin;
             if (dx * dx + dy * dy + dz * dz > reach * reach) return Double.POSITIVE_INFINITY;
             // Unknown speed is only a rough first-sighting estimate.
-            double eta = speed > .01 ? along / speed - Math.max(0L, now - observedTick) : along / 1.5;
+            double eta = rate > .01 ? along / rate - age : along / 1.5;
             return eta > 0 ? eta : Double.POSITIVE_INFINITY;
         }
     }

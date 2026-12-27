@@ -2,8 +2,17 @@ package com.myriad.game.ai.tactics;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.skills.fenjue.LavaCageSkill;
+import com.myriad.character.skills.hanze.AbsoluteZeroSkill;
+import com.myriad.character.skills.hanze.FrozenExpanseSkill;
+import com.myriad.character.skills.keheng.BeyondOneSecondSkill;
+import com.myriad.character.skills.keheng.DelayedBoundarySkill;
+import com.myriad.character.skills.tianxing.NineThunderSkill;
 import com.myriad.character.skills.xuanchen.PairedPortalSkill;
+import com.myriad.character.skills.xuanchen.SealedBoundarySkill;
+import com.myriad.character.skills.yike.DistantBombardment;
 import com.myriad.character.skills.yunsheng.CloudEscortSkill;
+import com.myriad.character.skills.yunsheng.ConvergingChorusSkill;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
@@ -17,6 +26,7 @@ public final class AiSkillPlacement {
     static final int W = 103;
     static final int E_A = 104;
     static final int R_A = 106;
+    static final int R_B = 107;
 
     static double range(CharacterType hero, int type) {
         var skill = FirstGroupSkills.node(hero.getId(), type - 100);
@@ -59,15 +69,59 @@ public final class AiSkillPlacement {
                 if (!focus.crowdControlled) {
                     double ticks = switch (difficulty) {
                         case EASY -> 0;
-                        case NORMAL -> 3;
-                        case HARD -> leap(hero, type) || type == E_A ? 8 : 5;
+                        case NORMAL -> leap(hero, type) || type == E_A ? 6 : 4;
+                        case HARD -> leap(hero, type) || type == E_A ? 11 : 7;
                     };
-                    var lead = focus.lastKnownVel.multiply(1, 0, 1).scale(ticks);
-                    point = point.add(lead.lengthSqr() > 9 ? lead.normalize().scale(3) : lead);
+                    if (ticks > 0) point = point.add(focus.lead(ticks, 3, difficulty));
                 }
+                point = coverGroup(hero, type, obs, difficulty, focus, point);
             }
         }
         return groundAim(from, point, range(hero, type));
+    }
+
+    /** Move a damaging field just far enough to cover another visible hero.
+     * Do not give up the primary target, a previous hit, or a purpose-built retreat cast. */
+    public static Vec3 coverGroup(CharacterType hero, int type, AiObservation obs, AiDifficulty tier,
+            AiReactionBuffer.TrackedEnemy focus, Vec3 center) {
+        if (tier == AiDifficulty.EASY || obs.visibleEnemies().size() < 2 || focus == null
+                || !focus.isCurrentlyVisible() || !focus.hasLineOfSight) return center;
+        double radius = switch (hero) {
+            case HANZE -> type == E_A ? AbsoluteZeroSkill.RADIUS : type == R_A ? FrozenExpanseSkill.RADIUS : 0;
+            case TIANXING -> type == R_A ? NineThunderSkill.RADIUS : 0;
+            case FENJUE -> type == E_A ? LavaCageSkill.RADIUS : 0;
+            case KEHENG -> type == E_A ? DelayedBoundarySkill.RADIUS : type == R_A ? BeyondOneSecondSkill.RADIUS : 0;
+            case XUANCHEN -> type == R_B ? SealedBoundarySkill.RADIUS : 0;
+            case YIKE -> type == R_A ? DistantBombardment.BLAST_RADIUS : 0;
+            case YUNSHENG -> type == R_A ? ConvergingChorusSkill.RADIUS : 0;
+            default -> 0;
+        };
+        if (radius <= 0 || center.distanceToSqr(focus.lastKnownPos) > radius * radius) return center;
+        boolean hard = tier == AiDifficulty.HARD;
+        Vec3 best = center;
+        double bestScore = 0;
+        for (var other : obs.visibleEnemies()) {
+            if (!other.lineOfSight() || other.id().equals(focus.id) || Math.abs(other.pos().y - center.y) > 1.5) continue;
+            Vec3 delta = other.pos().subtract(center).multiply(1, 0, 1);
+            double distance = delta.length();
+            if (distance <= radius || distance > radius * (hard ? 1.6 : 1.32)) continue;
+            double shift = distance - radius + (hard ? .55 : .3);
+            Vec3 candidate = center.add(delta.scale(shift / distance));
+            if (candidate.distanceTo(focus.lastKnownPos) > radius - .2) continue;
+            double score = -shift * .1;
+            for (var e : obs.visibleEnemies()) {
+                if (!e.lineOfSight() || e.id().equals(focus.id)) continue;
+                boolean before = e.pos().distanceToSqr(center) <= radius * radius;
+                boolean after = e.pos().distanceToSqr(candidate) <= radius * radius;
+                if (before && !after) { score = -1; break; }
+                if (after && !before) score += hard && e.crowdControlled() ? 1.5 : 1;
+            }
+            if (score > bestScore) {
+                best = candidate;
+                bestScore = score;
+            }
+        }
+        return best;
     }
 
     static Vec3 groundAim(Vec3 from, Vec3 point, double maximum) {
