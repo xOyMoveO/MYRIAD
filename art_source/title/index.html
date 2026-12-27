@@ -29,7 +29,7 @@ function light(x,y,r,rgb,a){
 }
 function crystal(t){
  const travel=ease((t-2.1)/1.35)
- c.save();c.translate(800+305*travel,450-251*travel)
+ c.save();c.translate(800+305*travel,450-145*travel)
  c.globalAlpha=ease(t/.5)*(1-ease((t-3.1)/.65))
  light(0,0,440,'0,172,255',.33)
  c.rotate((1-travel)*-.5)
@@ -90,7 +90,7 @@ function draw(t){
   let g=c.createLinearGradient(0,0,0,900)
   g.addColorStop(0,'#01062300');g.addColorStop(.83,'#01062300');g.addColorStop(1,'#020717ee')
   c.fillStyle=g;c.fillRect(0,0,1600,900)
-  light(1105,199,202,'85,255,255',.17+.13*Math.sin(t*2))
+  light(1105,305,202,'85,255,255',.17+.13*Math.sin(t*2))
   c.globalAlpha=1
  }
  for(let i=0;i<160;i++){
