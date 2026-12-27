@@ -151,7 +151,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     @Override
-    public void onTickWhileRespawning(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long now) {
+    public void onProgressionTick(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long now) {
         progression.tickProgression(player, seat, null, actions, now);
     }
 

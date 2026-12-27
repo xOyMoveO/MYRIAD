@@ -636,11 +636,11 @@ public final class AiMatchRuntime {
                         Myriad.LOGGER.error("[ai] controller tick threw for seat {} ({})",
                                 seat.seatIndex(), seat.displayName(), ex);
                     }
-                } else if (phase == GameManager.Phase.PLAYING) {
+                } else if (phase == GameManager.Phase.PLAYING || gm.canPrepare(ai)) {
                     try {
-                        ctrl.tickWhileWaitingRespawn(ai, seat, AiActionGateway.INSTANCE, gameTime);
+                        ctrl.tickProgressionOnly(ai, seat, AiActionGateway.INSTANCE, gameTime);
                     } catch (Exception ex) {
-                        Myriad.LOGGER.debug("[ai] respawn progression tick failed for seat {}: {}",
+                        Myriad.LOGGER.debug("[ai] progression tick failed for seat {}: {}",
                                 seat.seatIndex(), ex.getMessage());
                     }
                 }

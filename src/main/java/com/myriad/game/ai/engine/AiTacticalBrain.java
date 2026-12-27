@@ -94,7 +94,7 @@ public final class AiTacticalBrain implements AiSeatController {
                 AiActionGateway actions,
                 long gameTime);
 
-        default void onTickWhileRespawning(
+        default void onProgressionTick(
                 AiHeroPlayer player,
                 MatchSeat seat,
                 AiActionGateway actions,
@@ -383,9 +383,9 @@ public final class AiTacticalBrain implements AiSeatController {
     }
 
     @Override
-    public void tickWhileWaitingRespawn(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long gameTime) {
+    public void tickProgressionOnly(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long gameTime) {
         if (heroPlugin != null) {
-            heroPlugin.onTickWhileRespawning(player, seat, actions, gameTime);
+            heroPlugin.onProgressionTick(player, seat, actions, gameTime);
         }
     }
 
