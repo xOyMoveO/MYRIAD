@@ -2,12 +2,20 @@ package com.myriad.game.match;
 
 import com.mojang.authlib.GameProfile;
 import com.myriad.game.Faction;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.MinimapProjection;
+import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MatchProgress;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.signal.SignalChoice;
+import com.myriad.game.signal.SignalStatus;
+import com.myriad.network.payload.SignalAckRequest.Reply;
+import com.myriad.network.payload.SignalStatusRequest;
+import com.myriad.network.payload.TeamSignalsPayload.Replies;
 import com.myriad.game.signal.TacticalMap;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.game.training.TrainingMode;
@@ -47,12 +55,19 @@ import net.minecraft.world.phys.Vec3;
 
 /** Synthetic queued seats, real server networking recipients, authority checks, expiry and wire codecs. */
 public final class TacticalMapServerChecks {
-    private record Viewer(ServerPlayer player, List<TeamSignalsPayload> signals, List<MinimapSnapshotPayload> maps) {
+    private record Viewer(ServerPlayer player, List<TeamSignalsPayload> signals, List<MinimapSnapshotPayload> maps, List<MapIntelPayload> views) {
+        MapIntelPayload view() { return views.getLast(); }
         TeamSignalsPayload latest() { return signals.getLast(); }
         long version() { return maps.getLast().mapVersion(); }
         boolean mark(long version) { return TeamSignals.request(player, new MapSignalRequest(version, 1, 0, 6)); }
         boolean ack(long version, long serial) {
             return TeamSignals.acknowledge(player, new SignalAckRequest(version, serial));
+        }
+        boolean reply(long version, long serial, Reply choice) {
+            return TeamSignals.acknowledge(player, new SignalAckRequest(version, serial, choice));
+        }
+        boolean share(long version, SignalStatus status) {
+            return TeamSignals.request(player, new SignalStatusRequest(version, status));
         }
         boolean wheel() {
             return TeamSignals.request(player, new TeamSignalRequest(0, player.getEyePosition().add(0, 0, 1)));
@@ -92,8 +107,10 @@ public final class TacticalMapServerChecks {
         var respawns = HeroRespawnSystem.snapshot();
         boolean enabled = ModState.isEnabled(), training = TrainingMode.isEnabled();
         String disabled = System.getProperty("myriad.disableTacticalMap");
+        String legacy = System.getProperty("myriad.legacyTacticalMap");
         List<ServerPlayer> players = null;
         try {
+            System.clearProperty("myriad.legacyTacticalMap");
             System.clearProperty("myriad.disableTacticalMap");
             ModState.setEnabled(true);
             TrainingMode.setEnabled(false);
@@ -130,6 +147,8 @@ public final class TacticalMapServerChecks {
             fogAndReplies(blue, ally, red, version);
             limits(blue, ally, version);
             permissions(blue, ally, red, version);
+            expanded(blue, viewers.get(2), viewers.get(3), red);
+            sight(blue, red);
             MapSystem.tick(level);
             long beforeRestart = blue.version();
             GameManager.restore(match, server);
@@ -142,6 +161,8 @@ public final class TacticalMapServerChecks {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         } finally {
+            if (legacy == null) System.clearProperty("myriad.legacyTacticalMap");
+            else System.setProperty("myriad.legacyTacticalMap", legacy);
             if (disabled == null) System.clearProperty("myriad.disableTacticalMap");
             else System.setProperty("myriad.disableTacticalMap", disabled);
             for (var viewer : viewers) {
@@ -168,7 +189,7 @@ public final class TacticalMapServerChecks {
                 "Unloaded target stays unloaded after marking");
         var point = ally.latest().mapEntries().getLast();
         h.assertTrue(point.x() == calibration.x2() && point.z() == calibration.z2() && point.remaining() == 100
-                && ally.latest().entries().isEmpty() && ally.latest().equals(blue.latest())
+                && ally.latest().entries().isEmpty() && ally.latest().mapEntries().equals(blue.latest().mapEntries())
                 && red.signals.isEmpty() && viewers.get(6).signals.isEmpty(), "Static XZ is sent only to teammates");
         int packet = wire(ally.latest(), TeamSignalsPayload.CODEC);
         int request = wire(new MapSignalRequest(version, 1, 0, 6), MapSignalRequest.CODEC);
@@ -191,7 +212,7 @@ public final class TacticalMapServerChecks {
         h.assertTrue(points.size() == 3 && points.stream().allMatch(p -> p.x() == point.x() && p.z() == point.z()
                 && p.kind() == point.kind()) && red.signals.isEmpty()
                 && TeamSignals.activeSignalsFor(Faction.GUARDIAN, level).isEmpty(), "No world or AI point leaked");
-        h.assertTrue(ally.ack(version, point.serial()) && !ally.ack(version, point.serial())
+        h.assertTrue(ally.ack(version, point.serial()) && ally.ack(version, point.serial())
                 && ally.ack(version, points.get(1).serial()) && !ally.ack(version, points.get(2).serial())
                 && viewers.get(2).ack(version, point.serial()), "One per sender and two accepted per rolling second");
         var updated = blue.latest().mapEntries();
@@ -222,7 +243,7 @@ public final class TacticalMapServerChecks {
         }
         h.assertTrue(!ally.mark(version) && !ally.wheel(), "Both channels share eight attempts");
         at(220);
-        h.assertTrue(!TeamSignals.request(ally.player, new MapSignalRequest(version, 0, 1, 7)) && ally.mark(version),
+        h.assertTrue(!TeamSignals.request(ally.player, new MapSignalRequest(version, 0, 1, 12)) && ally.mark(version),
                 "Attempts replenish after 20 ticks, invalid enum not accepted");
         for (int kind = 7; kind < SignalChoice.COUNT; kind++) {
             at(220 + 20 * (kind - 7));
@@ -252,8 +273,8 @@ public final class TacticalMapServerChecks {
         measureTick(12);
         int bytes = wire(full, TeamSignalsPayload.CODEC);
         System.out.printf("[MYRIAD-MAP-WIRE] full=%d bytes entries=%d%n", bytes, full.mapEntries().size() + full.entries().size());
-        var invalid = new TeamSignalsPayload.MapEntry(1, blue.player.getUUID(), "MapSeat", 1, Double.NaN, 1, 10, 0);
-        var bad = new TeamSignalsPayload(full.dimension(), full.faction(), List.of(), version, List.of(invalid));
+        var invalid = new TeamSignalsPayload.MapEntry(1, blue.player.getUUID(), "MapSeat", 1, Double.NaN, 1, 10, Replies.NONE, false);
+        var bad = new TeamSignalsPayload(full.dimension(), full.faction(), List.of(), version, List.of(invalid), List.of(), 1);
         try {
             wire(bad, TeamSignalsPayload.CODEC);
             h.fail("Accepted non-finite marker coordinate");
@@ -263,7 +284,7 @@ public final class TacticalMapServerChecks {
         var malformed = new ArrayList<>(full.mapEntries());
         malformed.add(full.mapEntries().getFirst());
         try {
-            new TeamSignalsPayload(full.dimension(), full.faction(), full.entries(), version, malformed);
+            new TeamSignalsPayload(full.dimension(), full.faction(), full.entries(), version, malformed, List.of(), 1);
             h.fail("Accepted more than 12 markers across both lists");
         } catch (IllegalArgumentException expected) {
             // Combined list cap also applies to server-created snapshots.
@@ -327,6 +348,167 @@ public final class TacticalMapServerChecks {
         System.clearProperty("myriad.disableTacticalMap");
     }
 
+    private void expanded(Viewer author, Viewer one, Viewer two, Viewer red) {
+        at(700);
+        MapSystem.tick(level);
+        long version = author.version();
+        h.assertTrue(version > 0 && author.maps.getLast().expanded(), "E3 map advertises extended input");
+        var order = new MapSignalRequest(version, .25, .75, SignalChoice.SUSPECTED_WARD);
+        wire(order, MapSignalRequest.CODEC);
+        h.assertTrue(TeamSignals.request(author.player, order), "E5 extended map command");
+        long serial = author.latest().mapEntries().getFirst().serial();
+        wire(new SignalAckRequest(version, serial, Reply.UNAVAILABLE), SignalAckRequest.CODEC);
+        h.assertTrue(one.reply(version, serial, Reply.COMING) && two.reply(version, serial, Reply.COMING)
+                && !author.reply(version, serial, Reply.COMING) && !red.reply(version, serial, Reply.COMING),
+                "E4 same tick, same team only");
+        var before = author.latest();
+        h.assertTrue(one.reply(version, serial, Reply.COMING) && before == author.latest(),
+                "E4 identical retry has no effect");
+        h.assertTrue(one.reply(version, serial, Reply.UNAVAILABLE) && !one.ack(version, serial)
+                && one.latest().mapEntries().getFirst().replies().equals(new Replies(0, 1, 1, Reply.UNAVAILABLE))
+                && two.latest().mapEntries().getFirst().replies().mine() == Reply.COMING
+                && author.latest().mapEntries().getFirst().replies().equals(new Replies(0, 1, 1, null)),
+                "E4 only the recipient knows their own choice, two accepted changes per second");
+        wire(one.latest(), TeamSignalsPayload.CODEC);
+        at(720);
+        h.assertTrue(one.ack(version, serial) && author.latest().mapEntries().getFirst().remaining() == 80
+                && author.latest().mapEntries().getFirst().replies().equals(new Replies(1, 1, 0, null)),
+                "E4 changing a plan does not extend the ping");
+        var data = PlayerDataProvider.get(author.player);
+        h.assertTrue(!author.share(version, SignalStatus.READY) && !author.share(version, SignalStatus.COOLDOWN)
+                && !author.share(version - 1, SignalStatus.RECALL) && !author.share(version, SignalStatus.LOW_MANA),
+                "E5 unlearned ultimate, sufficient mana and stale versions rejected");
+        String ult = FirstGroupSkills.node("shuo", 6).getId();
+        data.setSkillLevel(ult, 1);
+        data.setMana(1000);
+        data.setCooldown(ult, 37);
+        wire(new SignalStatusRequest(version, SignalStatus.COOLDOWN), SignalStatusRequest.CODEC);
+        int enemies = red.signals.size();
+        h.assertTrue(!author.share(version, SignalStatus.READY) && author.share(version, SignalStatus.COOLDOWN)
+                && !author.wheel() && one.latest().statuses().getFirst().ticks() == 37
+                && !one.ack(version, one.latest().statuses().getFirst().serial()) && red.signals.size() == enemies,
+                "E5 actual ticks, shared budget, no status replies or cross-team delivery");
+        wire(one.latest(), TeamSignalsPayload.CODEC);
+        at(757);
+        h.assertTrue(one.latest().statuses().isEmpty(), "E5 zero expires without announcing readiness");
+        data.setCooldown(ult, 0);
+        h.assertTrue(author.share(version, SignalStatus.READY) && !author.mark(version), "E5 server-ready ultimate");
+        at(800);
+        h.assertTrue(!one.reply(version, serial, Reply.COMING) && author.share(version, SignalStatus.AVAILABLE)
+                && TeamSignals.activeSignalsFor(Faction.GUARDIAN, level).isEmpty(), "E4 expired, no AI follow-up");
+        var other = PlayerDataProvider.get(two.player);
+        other.setSkillLevel(ult, 1);
+        other.setMana(0);
+        h.assertTrue(!two.share(version, SignalStatus.READY) && two.share(version, SignalStatus.LOW_MANA)
+                && one.latest().statuses().getLast().status() == SignalStatus.LOW_MANA, "E5 actual resource shortage");
+        other.setMana(1000);
+        at(801);
+        h.assertTrue(one.latest().statuses().stream().noneMatch(s -> s.status() == SignalStatus.LOW_MANA),
+                "E5 mana replenishment retires obsolete status");
+        at(820);
+        System.setProperty("myriad.legacyTacticalMap", "true");
+        MapSystem.tick(level);
+        h.assertTrue(!author.maps.getLast().expanded() && !TeamSignals.request(author.player, order)
+                && !author.share(version, SignalStatus.RECALL) && author.mark(version), "E3 rollback keeps seven orders");
+        long next = author.latest().mapEntries().getLast().serial();
+        h.assertTrue(!one.reply(version, next, Reply.COMING) && one.ack(version, next), "E4 rollback keeps Seen");
+        System.clearProperty("myriad.legacyTacticalMap");
+        at(930);
+    }
+
+    private void sight(Viewer blue, Viewer red) {
+        var enemy = red.player;
+        var site = origin.offset(-2, 0, 3);
+        var old = System.getProperty("myriad.disableMapIntel");
+        var brushes = new com.google.gson.JsonObject();
+        var list = new com.google.gson.JsonArray();
+        var brush = new com.google.gson.JsonObject();
+        brush.addProperty("id", "map_test");
+        for (int i : new int[]{1, 2}) {
+            brush.addProperty("x" + i, site.getX());
+            brush.addProperty("y" + i, site.getY() + (i - 1) * 3);
+            brush.addProperty("z" + i, site.getZ() + (i - 1) * 2);
+        }
+        list.add(brush);
+        brushes.add("brushes", list);
+        try {
+            at(1000);
+            enemy.setPos(Vec3.atBottomCenterOf(site));
+            MapSystem.tick(level);
+            var visible = blue.view();
+            h.assertTrue(visible.enemies().size() == 1 && visible.enemies().getFirst().id().equals(enemy.getUUID())
+                    && visible.eye() == blue.player.getId() && viewers.get(6).views.isEmpty(), "E2 eligible viewers only");
+            int fullBytes = wire(visible, MapIntelPayload.CODEC);
+            // Float positions lose the half-block above 2^23. A signed click must survive the wire exactly.
+            var farContact = new MapIntelPayload.Contact(enemy.getUUID(), "shuo", -12792478.5, 11500000.5);
+            wire(new MapIntelPayload(visible.version(), visible.session(), visible.dimension(), visible.faction(),
+                    visible.eye(), visible.tick(), visible.previous(), visible.changedRows(), visible.rows(),
+                    List.of(farContact), List.of(), List.of()), MapIntelPayload.CODEC);
+            var uv = MinimapProjection.of(blue.maps.getLast()).project(enemy.getX(), enemy.getZ());
+            var request = new MapSignalRequest(blue.version(), uv[0], uv[1], 0, visible.session(), visible.tick());
+            wire(request, MapSignalRequest.CODEC);
+            h.assertTrue(!TeamSignals.request(viewers.get(2).player, request) && !TeamSignals.request(blue.player,
+                    new MapSignalRequest(blue.version(), .8, .4, 0, visible.session(), visible.tick())), "E2 forged point or session");
+            VisionSystem.activateBrushes(VisionSystem.decodeBrushes(brushes));
+            h.assertTrue(!TeamSignals.request(blue.player, request), "E2 release revoked before next snapshot");
+            at(1005);
+            MapSystem.tick(level);
+            var hidden = blue.view();
+            System.out.printf("[MYRIAD-MAP-INTEL] fullVisible=%d hiddenDelta=%d bytes%n",
+                    fullBytes, wire(hidden, MapIntelPayload.CODEC));
+            enemy.setPos(Vec3.atBottomCenterOf(site.south()));
+            at(1010);
+            MapSystem.tick(level);
+            h.assertTrue(hidden.enemies().isEmpty() && blue.view().enemies().isEmpty()
+                    && blue.view().changedRows() == 0 && hidden.camps().equals(blue.view().camps())
+                    && hidden.buildings().equals(blue.view().buildings()), "E2 hidden motion changes no visible facts");
+            VisionSystem.activateBrushes(Map.of());
+            enemy.setInvisible(true);
+            at(1015);
+            MapSystem.tick(level);
+            h.assertTrue(blue.view().enemies().isEmpty(), "E2 invisibility stays hidden");
+            enemy.setInvisible(false);
+            at(1020);
+            MapSystem.tick(level);
+            var again = blue.view();
+            h.assertTrue(!again.enemies().isEmpty() && !TeamSignals.request(blue.player, request),
+                    "E2 reappearance cannot revive an old press");
+            var point = MinimapProjection.of(blue.maps.getLast()).project(enemy.getX(), enemy.getZ());
+            enemy.setPos(Vec3.atBottomCenterOf(site));
+            h.assertTrue(TeamSignals.request(blue.player, new MapSignalRequest(blue.version(), point[0], point[1], 0,
+                    again.session(), again.tick())) && Math.abs(blue.latest().mapEntries().getLast().z() - site.getZ() - 1.5) < .01,
+                    "E2 authorized release locks the originally seen point");
+            System.setProperty("myriad.disableMapIntel", "true");
+            at(1040);
+            MapSystem.tick(level);
+            h.assertTrue(blue.maps.getLast().sightSession() == 0 && blue.maps.getLast().expanded()
+                    && !TeamSignals.request(blue.player, request) && blue.mark(blue.version()), "E2 independent A1 fallback");
+            System.clearProperty("myriad.disableMapIntel");
+            // A small local arena for cost sampling. Never use the 4096-block unloaded projection as a load test.
+            var corner = origin.offset(-64,0,-64);
+            MapSystem.activate(new MapSystem.Layout(Map.of(1, corner, 2, corner.east(128),
+                    3, corner.east(128).south(128), 4, corner.south(128)), null));
+            long[] nanos = new long[24];
+            for (int i = -8; i < nanos.length; i++) {
+                clock.setGameTime(start + 1100 + (i+8)*5);
+                long before = System.nanoTime();
+                MapSystem.tick(level);
+                if (i >= 0) nanos[i] = System.nanoTime() - before;
+            }
+            Arrays.sort(nanos);
+            System.out.printf("[MYRIAD-MAP-INTEL] 128x128 six seats n=%d median_ns=%d p95_ns=%d%n",
+                    nanos.length, nanos[12], nanos[22]);
+            MapSystem.activate(layout);
+            MapSystem.tick(level);
+        } finally {
+            if (old == null) System.clearProperty("myriad.disableMapIntel");
+            else System.setProperty("myriad.disableMapIntel", old);
+            VisionSystem.activateBrushes(Map.of());
+            enemy.setInvisible(false);
+            at(1300);
+        }
+    }
+
     private void at(int offset) {
         clock.setGameTime(start + offset);
         TeamSignals.tick(level.getServer());
@@ -351,12 +533,14 @@ public final class TacticalMapServerChecks {
         var player = new ServerPlayer(server, level, profile, ClientInformation.createDefault());
         var signals = new ArrayList<TeamSignalsPayload>();
         var maps = new ArrayList<MinimapSnapshotPayload>();
+        var views = new ArrayList<MapIntelPayload>();
         player.connection = new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND), player,
                 CommonListenerCookie.createInitial(profile, false)) {
             @Override public void send(Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket custom) {
                     if (custom.payload() instanceof TeamSignalsPayload payload) signals.add(payload);
                     if (custom.payload() instanceof MinimapSnapshotPayload map) maps.add(map);
+                    if (custom.payload() instanceof MapIntelPayload view) views.add(view);
                 }
             }
         };
@@ -371,6 +555,6 @@ public final class TacticalMapServerChecks {
         data.setCharacterId("shuo");
         data.beginQueueRound(round);
         level.addNewPlayer(player);
-        return new Viewer(player, signals, maps);
+        return new Viewer(player, signals, maps, views);
     }
 }

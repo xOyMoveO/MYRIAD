@@ -133,7 +133,7 @@ Windows 优先读取现有 Loom 资源，再查用户共享库和 `%APPDATA%\.mi
 
 ## 架构与手工启动入口
 
-`client-adapter/` 是独立 Fabric 客户端测试模组，复用上游认证桥接及能力开关。通过 `KeyboardHandler.keyPress`、`MouseHandler.onButton` 发送真实 SDL 输入；技能、GUI 加点等仍由生产包和服务端校验。观察计数由测试 mixin 在真实处理函数入口采集。临时绑定使用未占用的 SDL F13–F24，1–20 tick 后恢复；鼠标 API 保持 0 左/1 右/2 中，内部映射到 SDL 常量。切世界、打开界面或玩家 STOP 会释放持有输入。
+`client-adapter/` 是独立 Fabric 客户端测试模组，复用上游认证桥接及能力开关。通过 `KeyboardHandler.keyPress`、`MouseHandler.onButton` 发送真实 SDL 输入；技能、GUI 加点等仍由生产包和服务端校验。观察计数由测试 mixin 在真实处理函数入口采集。临时绑定使用未占用的 SDL F13–F24，1–20 tick 后恢复；鼠标 API 为 0 左、1 右、2 中、3 和 4 分别对应侧键 4 和 5，内部映射到 SDL 常量。切世界、打开界面或玩家 STOP 会释放持有输入。
 
 以下底层脚本只供前台手动启动独立客户端。后台验收、自动化采集和清理均使用上述统一入口。
 
@@ -186,7 +186,7 @@ python tools/mcpfabric/call-rpc.py myriad.state --run-dir run-fabric-observer
 
 正式比赛开战后，使用 `myriad.input` 发送 `{"kind":"key","key":"key.myriad.tactical_map","holdTicks":20}`。先检查 `myriad.state` 的 `mapVersion`、`tacticalMapOpen` 与实际 GUI 像素区域 `tacticalMapView`，再按该区域计算位置。`{"kind":"map_move","x":120,"y":100}` 仅在战术图打开时向原生鼠标处理器提交移动，`tacticalMapX`、`tacticalMapY` 为实际光标位置，`tacticalMapTargetSerial` 为所选信号序号（无信号时为 0）。按下鼠标左键后移动再松开可核对拖动，或用原生方向键、Tab、数字键和回车。移动和点击均需玩家控制权限，地图移动还需界面操作及观察权限。
 
-双端分别回读 `mapSignals` 中的队内二维标记、序号和 `acknowledgements`。重试时保持发送间隔，并核对过期、取消和松键后的状态。验收适配器不直接提交标记或回应。
+`mapIntel` 与 `mapMemory` 只读客户端已获准的地形差异、接触点、设施、计时和最后位置。切换跟随者后先核对 `session` 与 `eye`。缺字段时不推断世界状态。开图过渡结束后再操作，读取光标结果确认落点。双端分别回读 `mapSignals` 中的队内二维标记、序号和 `acknowledgements`。用 `replies` 核对三个类别及本人选择，用 `mapStatuses` 核对分类、服务端剩余刻和到期。实测绑定用原始 `key.keyboard.m` 或已绑定的鼠标侧键，命名映射借用临时键，只能验证输入流程。重试时保持发送间隔，并核对过期、取消和松键后的状态。验收适配器不直接提交标记或回应。
 
 ## 第一人称固定机位截图
 

@@ -16,7 +16,7 @@ if (config.host !== '127.0.0.1' || config.requireAuth !== true || !config.token)
 const inputFields = {
   kind: { type: 'string', enum: ['key', 'mouse', 'map_move', 'scroll'] },
   key: { type: 'string', description: 'A KeyMapping name (key.myriad.skill_e) or raw key.keyboard.escape. Named mappings temporarily borrow an unused key and restore the original binding.' },
-  button: { type: 'integer', minimum: 0, maximum: 2 },
+  button: { type: 'integer', minimum: 0, maximum: 4, description: 'Left, right, middle, side 4, side 5' },
   x: { type: 'number', description: 'GUI-scaled mouse X, required with y for map_move or an open screen.' },
   y: { type: 'number' },
   amount: { type: 'number', minimum: -20, maximum: 20, description: 'Vertical wheel steps for scroll input' },

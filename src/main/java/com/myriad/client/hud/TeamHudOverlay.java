@@ -108,6 +108,15 @@ public final class TeamHudOverlay {
         return snapshot.members();
     }
 
+    public static int mapElapsed() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? Integer.MAX_VALUE : Math.max(0, player.tickCount - receivedTick);
+    }
+
+    public static long mapTime() {
+        return snapshot == null ? 0 : snapshot.serverTick() + mapElapsed();
+    }
+
     public static int heightFor(int count) {
         return count <= 0 ? 0 : count * CARD_HEIGHT + (count - 1) * CARD_GAP;
     }

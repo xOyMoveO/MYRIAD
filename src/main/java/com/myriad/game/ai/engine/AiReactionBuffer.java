@@ -63,13 +63,17 @@ public final class AiReactionBuffer {
         public long lostSightAtTick = -1L;
         public VanishReason vanishReason = VanishReason.NONE;
         public boolean blindCastUsed;
+        private int steadyTicks;
+        private long lastTurn = -100, weaveUntil = -1;
+        private Vec3 heading = Vec3.ZERO;
+        private Vec3 recentCenter;
 
-        TrackedEnemy(AiObservation.EnemyHeroView v) {
+        TrackedEnemy(AiObservation.EnemyHeroView v, AiDifficulty difficulty) {
             this.id = v.id();
-            updateFrom(v);
+            updateFrom(v, difficulty);
         }
 
-        void updateFrom(AiObservation.EnemyHeroView v) {
+        void updateFrom(AiObservation.EnemyHeroView v, AiDifficulty difficulty) {
             this.characterId = v.characterId();
             this.role = v.role();
             // Client-controlled walking is not reliably encoded in a server player's velocity.
@@ -78,9 +82,29 @@ public final class AiReactionBuffer {
             Vec3 velocity = v.velocity();
             if (lastKnownPos != null && hasLineOfSight && v.lineOfSight() && isCurrentlyVisible() && dt > 0 && dt <= 3) {
                 Vec3 measured = v.pos().subtract(lastKnownPos).scale(1.0 / dt);
-                if (measured.horizontalDistanceSqr() > 1.0e-5 && measured.horizontalDistanceSqr() < 0.49) {
+                if (difficulty != AiDifficulty.EASY && measured.horizontalDistanceSqr() < .49) {
+                    // A travel packet can retain drift after the feet have stopped. Measure
+                    // only consecutive visible poses, and forget a weave across a gap.
                     velocity = new Vec3(measured.x, velocity.y, measured.z);
-                }
+                    double speed2 = measured.horizontalDistanceSqr();
+                    if (speed2 > .0016) {
+                        double alignment = measured.x * heading.x + measured.z * heading.z;
+                        if (alignment < -.35 * Math.sqrt(speed2 * heading.horizontalDistanceSqr())) {
+                            if (v.observedTick() - lastTurn <= 14) weaveUntil = v.observedTick() + 13;
+                            lastTurn = v.observedTick();
+                            steadyTicks = 0;
+                        }
+                        heading = measured;
+                        steadyTicks = Math.min(24, steadyTicks + (int) dt);
+                    } else {
+                        steadyTicks = 0;
+                    }
+                    recentCenter = recentCenter == null ? v.pos() : recentCenter.lerp(v.pos(), .16 * dt);
+                } else if (measured.horizontalDistanceSqr() > 1.0e-5 && measured.horizontalDistanceSqr() < 0.49) {
+                    velocity = new Vec3(measured.x, velocity.y, measured.z);
+                } else resetMotion(v.pos());
+            } else {
+                resetMotion(v.pos());
             }
             this.lastKnownPos = v.pos();
             this.lastKnownVel = velocity;
@@ -95,6 +119,26 @@ public final class AiReactionBuffer {
             this.lostSightAtTick = -1L;
             this.vanishReason = VanishReason.NONE;
             this.blindCastUsed = false;
+        }
+
+        private void resetMotion(Vec3 pos) {
+            recentCenter = pos;
+            heading = Vec3.ZERO;
+            steadyTicks = 0;
+            lastTurn = -100;
+            weaveUntil = -1;
+        }
+
+        /** A repeated left-right juke is poor evidence of a long run in either direction. */
+        public Vec3 lead(double ticks, double limit, AiDifficulty difficulty) {
+            if (difficulty != AiDifficulty.EASY && lastObservedTick <= weaveUntil && steadyTicks < 9
+                    && recentCenter != null && recentCenter.distanceToSqr(lastKnownPos) < 4) {
+                return recentCenter.subtract(lastKnownPos).multiply(1, 0, 1)
+                        .scale(difficulty == AiDifficulty.HARD ? .95 : .6);
+            }
+            double speed = lastKnownVel.horizontalDistance();
+            if (speed < .001) return Vec3.ZERO;
+            return lastKnownVel.multiply(1, 0, 1).scale(Math.min(ticks, limit / speed));
         }
 
         public boolean isCurrentlyVisible() {
@@ -204,11 +248,11 @@ public final class AiReactionBuffer {
         for (var e : obs.visibleEnemies()) {
             TrackedEnemy existing = trackedEnemies.get(e.id());
             if (existing == null) {
-                trackedEnemies.put(e.id(), new TrackedEnemy(e));
+                trackedEnemies.put(e.id(), new TrackedEnemy(e, difficulty));
             } else {
                 if (e.id().equals(aimedTargetId) && (!existing.isCurrentlyVisible()
                         || (!existing.hasLineOfSight && e.lineOfSight()))) aimedTargetId = null;
-                existing.updateFrom(e);
+                existing.updateFrom(e, difficulty);
             }
         }
         Iterator<Map.Entry<UUID, TrackedEnemy>> it = trackedEnemies.entrySet().iterator();
@@ -346,14 +390,29 @@ public final class AiReactionBuffer {
             // a fresh reversal. Bound lead on knockback and do not double-extrapolate a blind shot.
             double factor = switch (difficulty) {
                 case EASY -> 0.25;
-                case NORMAL -> 0.70;
-                case HARD -> 0.97;
+                case NORMAL -> track != null && track.steadyTicks >= 5 ? .88 : .70;
+                case HARD -> .97;
             };
-            double ticks = Math.min(18.0, dist / projectileSpeedPerTick + age + 1) * factor;
             double speed = targetVel.horizontalDistance();
             if (speed > 0.001) {
-                double lead = Math.min(ticks, (difficulty == AiDifficulty.HARD ? 5.0 : 3.5) / speed);
-                aimPoint = targetPoint.add(targetVel.x * lead, 0, targetVel.z * lead);
+                double flight = dist / projectileSpeedPerTick;
+                boolean measured = track != null && difficulty != AiDifficulty.EASY && targetVel.equals(track.lastKnownVel);
+                if (measured && speed < .55 && projectileSpeedPerTick > speed * 1.5) {
+                    // Intercept a receding/closing runner at launch rather than firing at
+                    // the range from several ticks ago. Keep knockback and blind fire bounded.
+                    Vec3 v = targetVel.multiply(1, 0, 1);
+                    Vec3 displacement = targetPoint.subtract(eyePos).add(v.scale(age + 1));
+                    double a = projectileSpeedPerTick * projectileSpeedPerTick - speed * speed;
+                    double b = displacement.dot(v);
+                    flight = (b + Math.sqrt(b * b + a * displacement.lengthSqr())) / a;
+                }
+                double ticks = Math.min(18.0, flight + age + 1) * factor;
+                double limit = difficulty == AiDifficulty.HARD ? 5.0 : 3.5;
+                if (measured) aimPoint = targetPoint.add(track.lead(ticks, limit, difficulty));
+                else {
+                    double lead = Math.min(ticks, limit / speed);
+                    aimPoint = targetPoint.add(targetVel.x * lead, 0, targetVel.z * lead);
+                }
             }
         }
         return aimPoint;

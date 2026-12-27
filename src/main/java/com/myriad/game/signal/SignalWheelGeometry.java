@@ -15,7 +15,7 @@ public final class SignalWheelGeometry {
         return sector(dx, dy, deadzone, MAP_SECTORS);
     }
 
-    private static int sector(double dx, double dy, double deadzone, int count) {
+    public static int sector(double dx, double dy, double deadzone, int count) {
         if(!Double.isFinite(dx)||!Double.isFinite(dy)||!Double.isFinite(deadzone)||deadzone<0||dx*dx+dy*dy<deadzone*deadzone)return -1;
         double angle=Math.atan2(dy,dx)+Math.PI/2+Math.PI/count;
         return Math.floorMod((int)Math.floor(angle/(Math.PI*2/count)),count);

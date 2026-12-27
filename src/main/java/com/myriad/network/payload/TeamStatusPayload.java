@@ -263,9 +263,9 @@ public record TeamStatusPayload(long serverTick, List<Member> members) implement
                 0);
     }
 
-    private record UltSample(String skillId, UltState state, int cooldownTicks, int cooldownTotal, int activeTicks) {}
+    public record UltSample(String skillId, UltState state, int cooldownTicks, int cooldownTotal, int activeTicks) {}
 
-    private static UltSample sampleUltimate(ServerPlayer target, PlayerData data, String roleId) {
+    public static UltSample sampleUltimate(ServerPlayer target, PlayerData data, String roleId) {
         if (data == null || roleId.isEmpty()) {
             return new UltSample("", UltState.LOCKED, 0, 0, 0);
         }

@@ -195,7 +195,11 @@ public final class LobbyScreen extends Screen {
         if (!main.active && !party.members().isEmpty()) main.setTooltip(Tooltip.create(label("notReady")));
         propose.visible = propose.active = queued && s.canPropose();
     }
-    @Override public void tick() { update(); }
+    @Override public void tick() {
+        update();
+        if (!queued && minecraft.gui.screen() == this && !SkillKeyGuide.locked())
+            com.myriad.client.input.TacticalMapKeys.offerOnce(this);
+    }
     @Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
         if (model && e.x() > x / 3.0 && e.x() < x && e.y() > nav + 14 && e.y() < height - nav - 14) {
             stage.yaw += dx * 2;

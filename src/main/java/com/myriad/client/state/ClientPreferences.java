@@ -22,7 +22,10 @@ public final class ClientPreferences {
         HURT(2), HURT_DIRECTION(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
         FOV(2,100,0,100), WEAPON_MOTION(2), DIM(2), FLASH_LIMIT(2,0,0,1),
         OWN_SKILLS(2,100,0,100), OTHER_FX(2,100,0,100), HIT_STOP(2), RIVET_CALLOUTS(2,0,0,1), MATCH_BGM(2,80,0,100),
-        SIGNAL_SOUND(0),
+        SIGNAL_SOUND(0), SIGNAL_VOLUME(0,100,0,100), SIGNAL_VOICE(0), SIGNAL_CAPTIONS(0), MAP_TOGGLE(0,0,0,1), MAP_ROTATE(0,0,0,1), MAP_OFFERED(4,0,0,1),
+        MAP_FRAME(5), MAP_OPACITY(5,100,40,100), MAP_PORTRAITS(5,100,75,125),
+        MAP_HEALTH(5), MAP_ULT(5), MAP_TIMERS(5), MAP_LOW(5,0,0,1), MAP_AI(5,2,0,2),
+        MAP_PALETTE(5,0,0,4), MAP_ALLY(5,0x62C7FF,0,0xFFFFFF), MAP_ENEMY(5,0xFF7068,0,0xFFFFFF),
         SULAN_COSMETICS(2), SULAN_QUALITY(2,2,0,3), SULAN_CAMERA(2),
         FENJUE_COSMETICS(2), FENJUE_TRAIL(2), FENJUE_HIT_STOP(2),
         CHIXIAO_COSMETICS(2), TIANXING_COSMETICS(2), LINGYUAN_COSMETICS(2), HANZE_COSMETICS(2),
@@ -55,6 +58,31 @@ public final class ClientPreferences {
     private final EnumMap<Option,Integer> values = new EnumMap<>(Option.class);
     private final EnumMap<Element,State> layout = new EnumMap<>(Element.class);
     private boolean failed, preserveOriginal;
+
+    public record Filter(String name, boolean mute, boolean hide) {}
+    private final Map<UUID, Filter> filters = new HashMap<>();
+    public Map<UUID, Filter> filters() { return Map.copyOf(filters); }
+    public Filter filter(UUID player) { return filters.get(player); }
+
+    public void applyMap(Map<Option,Integer> options, Map<UUID,Filter> choices) {
+        filters.clear();
+        choices.forEach((id, filter) -> { if (filter.mute || filter.hide) filters.put(id, filter); });
+        updateOptions(options);
+    }
+
+    private void readFilters(JsonElement data) {
+        if (data == null || !data.isJsonObject()) return;
+        var gson = new Gson();
+        for (var entry : data.getAsJsonObject().entrySet()) {
+            try {
+                var filter = gson.fromJson(entry.getValue(), Filter.class);
+                if (filter != null && filter.name != null && filter.name.length() <= 64 && (filter.hide || filter.mute))
+                    filters.put(UUID.fromString(entry.getKey()), filter);
+            } catch (RuntimeException ignored) {
+                // A malformed per-player entry does not invalidate the rest of the layout.
+            }
+        }
+    }
 
     /** Never stores a replacement for an existing binding. The undo record contains only keys assigned to empty slots. */
     public record KeyGuide(boolean offered, boolean completed, Map<String,String> assigned) {
@@ -116,6 +144,7 @@ public final class ClientPreferences {
                     layout.put(e,e==Element.WORLD_BARS ? new State(.5f,.5f,1,saved.visible()) : saved);
                 }
                 readKeyGuides(root.get("keyGuides"));
+                readFilters(root.get("signalFilters"));
                 migrateAnnouncements(hud);
                 if (hudVersion < HUD_VERSION) {
                     if (hudVersion < 2) migrateSwapCombatAndBelt();
@@ -258,6 +287,7 @@ public final class ClientPreferences {
         layout.forEach((key,state) -> hud.add(key.id(),gson.toJsonTree(state)));
         root.add("hud",hud);
         root.add("options",gson.toJsonTree(values));
+        if (!filters.isEmpty()) root.add("signalFilters", gson.toJsonTree(filters));
         if (!keyGuides.isEmpty()) root.add("keyGuides", gson.toJsonTree(keyGuides));
         try {
             Files.createDirectories(file.getParent());

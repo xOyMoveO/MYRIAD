@@ -174,6 +174,7 @@ public final class AiMicroEngine {
             Vec3 fountainCenter = obs.arena().ownFountain();
             Vec3 goal = self.pos().distanceToSqr(fountainCenter) <= 12.25 ? self.pos() : fountainCenter;
             goal = escape.choose(obs, goal, now);
+            if (!obs.visibleHazards().isEmpty()) goal = footwork.evade(obs, diff, goal, now);
             return new Decision(Stance.RETREAT, nearestPursuer == null ? null : nearestPursuer.id,
                     null, goal,
                     nearestPursuer == null ? null : nearestPursuer.lastKnownPos.add(0, 1.0, 0),
@@ -198,6 +199,7 @@ public final class AiMicroEngine {
             // A fresh defense plan identifies the attacked crystal or high-ground tower.
             // A team call alone must never reuse this seat's previous camp or attack goal.
             Vec3 homeGoal = defendingBase ? macroGoal : plan.primaryObjective();
+            if (!obs.visibleHazards().isEmpty()) homeGoal = footwork.evade(obs, diff, homeGoal, now);
             return new Decision(Stance.RETREAT, closeBlocker == null ? null : closeBlocker.id,
                     null, homeGoal != null ? homeGoal : ownCrystal,
                     closeBlocker == null ? null : closeBlocker.lastKnownPos.add(0, 1.0, 0),
@@ -517,6 +519,12 @@ public final class AiMicroEngine {
             case NORMAL -> 66;
             case HARD -> 48;
         };
+        if (diff != AiDifficulty.EASY && e.hasLineOfSight && !e.crowdControlled && effectiveRatio(e) > .35f
+                && dist > bestDistance + 2 && e.lastKnownVel.dot(e.lastKnownPos.subtract(self.pos())) > .12 * dist) {
+            // The gap is opening despite the chase. A weaving target or a brief
+            // obstruction alone does not end the pursuit.
+            patience = diff == AiDifficulty.HARD ? 18 : 32;
+        }
         if (now - lastProgress < patience + (effectiveRatio(e) < 0.30f ? 20 : 0)) return false;
         abandonedTarget = e.id;
         reconsiderAt = now + 48;
@@ -697,6 +705,19 @@ public final class AiMicroEngine {
         }
         if (safeUnderOwnTower && hp >= 0.34f && nearestEnemyDist > 6.5) {
             return false;
+        }
+
+        // A lone backliner needs time to turn and open a gap. Use the damage we
+        // actually took and the opponent's observed approach, not their cooldowns.
+        if (diff != AiDifficulty.EASY && !hasCover && nearestEnemy != null && self.role().isRanged()
+                && !nearestEnemy.crowdControlled && !clearNumberAdvantage && nearestEnemyDist < 10
+                && effectiveRatio(nearestEnemy) > protectedHp && recentHpLoss >= .12f) {
+            double approach = nearestEnemy.lastKnownVel.dot(self.pos().subtract(nearestEnemy.lastKnownPos))
+                    / Math.max(1, nearestEnemyDist);
+            double separation = nearestEnemyDist - Math.max(0, approach) * (diff == AiDifficulty.HARD ? 9 : 5);
+            double reserve = self.escapeReady() && !self.silenced() ? .08 : 0;
+            if (separation < 5.5 && protectedHp + reserve - recentHpLoss * (diff == AiDifficulty.HARD ? 1.5 : 1)
+                    < (diff == AiDifficulty.HARD ? .42 : .35)) return true;
         }
 
         // Turn and run before critical HP. Give the marksman room to disengage before

@@ -68,10 +68,24 @@ final class AiSpecialPolicyChecks {
         f.prime();
         guns = QinuoControls.read(p);
         var marker = f.think(Stance.POKE);
-        f.face(marker.aimPoint().add(0, 0, 1.5)); // legal turn tolerance, deliberately misses the body
+        f.face(marker.aimPoint().add(0, 0, 1.5));
         f.act();
-        f.check(guns.busy(), "Off-axis marker starts its real windup");
-        f.advance(15);
+        f.check(!guns.busy(), "normal Qinuo holds a marker aimed visibly off the target");
+        f.advance(1);
+        play(f, Stance.POKE);
+        f.check(guns.busy(), "the corrected marker starts its real windup");
+        // Authorization locks its direction on press. Sidestep after the press
+        // to test a genuine miss without relying on a deliberately poor aim.
+        for (int i = 0; i < 7; i++) {
+            f.target().setPos(f.target().position().add(0, 0, .32));
+            f.advance(1);
+        }
+        f.advance(8);
+        // Escort drones may still deal damage. Inspect the authoritative marker only
+        // in the harness, before checking the AI's independent delayed volley attempt.
+        var authorization = FirstGroupSkills.node("qinuo", 2);
+        f.check(!authorization.recastAvailable(AbilityRuntime.context(p, authorization)),
+                "the sidestep avoids the locked marker");
         energy = guns.energy();
         f.check(f.think(Stance.POKE).aimPoint() == null, "An unconfirmed shot makes the same delayed volley attempt");
         f.act();
