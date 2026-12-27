@@ -661,6 +661,7 @@ public final class AiFoundationChecks {
                 "clientless AIs are never miscounted as disconnected humans by EarlyRemake");
 
         testLuoxiaDisengage(suite, aiLuoxia, sigTick + 451);
+        AiMovementChecks.retreat(suite, aiLuoxia, aiFenjue, human1, sigTick + 480);
 
         // Disconnecting human2 keeps all 6 seats intact (roster does not shrink).
         server.getPlayerList().getPlayers().remove(human2);

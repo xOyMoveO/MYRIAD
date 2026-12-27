@@ -213,8 +213,12 @@ public final class AiTacticalBrain implements AiSeatController {
             Vec3 moveGoal = cachedMicro != null && cachedMicro.moveGoal() != null
                     ? cachedMicro.moveGoal()
                     : cachedMacroGoal;
+            boolean retreating = cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
+            // A cover shot or a skill can turn the camera away from the escape route.
+            boolean navigatingRetreat = retreating && combatOverride.aimPoint() == null
+                    && combatOverride.moveOverride() == null;
             AiNavigator.NavCommand nav = navigator.step(
-                    level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime);
+                    level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime, navigatingRetreat);
             AiMotionController.MoveInput finalMove =
                     combatOverride.moveOverride() != null ? combatOverride.moveOverride() : nav.move();
             // Melee Jump-Crit ("跳劈 +10% 伤害"): initiate a timed jump right around 48% attack recharge
@@ -235,7 +239,6 @@ public final class AiTacticalBrain implements AiSeatController {
             }
 
             float turnCap = reactionBuffer.profile().maxTurnDegPerTick();
-            boolean retreating = cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
             if (combatOverride.aimPoint() != null) {
                 UUID intended = combatOverride.targetId() != null ? combatOverride.targetId() : cachedMicro.focusEnemyId();
                 if (combatOverride.useEnemyErrorProfile() && intended != null) {
