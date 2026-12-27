@@ -17,10 +17,10 @@
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/ai/` | 无客户端 AI 参赛席位与二十人角色池（`AiHeroPool`）、选角（`AiDraftSelector`）、玩家实体与连接（`AiHeroPlayer`、`AiPacketListener`）、随转向修正的移动输入与物品使用速度（`AiMotionController`）、战斗与养成请求（`AiActionGateway`）、独立数值辅助（`AiStatAssist`）、准备倒计时的中路区块预载和对局生命周期（`AiMatchRuntime`）及逐席行为记录（`AiMatchTelemetry`） |
-| `game/ai/engine/` | 三档共用的可见信息和本人视线（`AiObservation`、`AiPerceptionBuilder`）、反应延迟、预判与失联记忆（`AiReactionBuffer`）、目标选择、追击进展、射手脱离劣势交战、撤退绕人和弹道躲避（`AiMicroEngine`、`AiRetreatStep`、`AiCombatFootwork`）、塔区和泉水安全（`AiTerritorySafety`）、分刻预热、流场、按移速切换疾跑与连跳、避塔绕障和脱困（`AiArenaNavGrid`、`AiNavigator`）、错峰调度、宏观与微操的计划交接和耗时统计（`AiSchedulerBudget`、`AiTacticalBrain`） |
+| `game/ai/engine/` | 三档共用的可见信息和本人视线（`AiObservation`、`AiPerceptionBuilder`）、反应延迟、预判与失联记忆（`AiReactionBuffer`）、目标选择、追击进展、射手脱离劣势交战、撤退绕人和弹道躲避（`AiMicroEngine`、`AiRetreatStep`、`AiCombatFootwork`）、塔区和泉水安全（`AiTerritorySafety`）、分刻建图与静态地形流场的有界异步计算（`AiArenaNavGrid`）、主线程复核路段、避塔绕障、脱困及按移速切换疾跑与连跳（`AiNavigator`）、错峰调度、宏观与微操的计划交接和耗时统计（`AiSchedulerBudget`、`AiTacticalBrain`） |
 | `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理采纳、紧急中断和队友信号，见[团队决策与执行](../research/ai-team-decision.md)。`AiProgressionManager` 负责两套构筑及补给。`AiHeroCombatRouter` 保留原六名角色的专属出手逻辑。另十四名角色由 `AiBrainFactory.policyFor` 创建逐席 `AiHeroPolicy`，`AiPolicyExecutor` 统一处理瞄准、蓄力、选点与动作回执。`AiFarmTarget`、`AiSupportPlan`、`AiSkillPlacement` 分别处理兵线与野怪的目标身份、支援预判和技能选点 |
 | `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
-| `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流 |
+| `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流。个人与队友共享视野、草丛边界及侦灵图腾判定见 `VisionSystem` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
 | `game/signal/` | 团队信号规则、目标、轮盘几何与回城 |
@@ -58,7 +58,7 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
-| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。`AiPolicyFixture` 复用选角、感知与服务端动作入口，分组运行 `AiCasterPolicyChecks`、`AiBladePolicyChecks`、`AiFrontPolicyChecks`、`AiSpecialPolicyChecks`。六席指定构筑完整局与五席性能检查见 `AiFullMatchChecks`、`AiIntegrationAndPerfChecks`。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
+| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。`AiPolicyFixture` 复用选角、感知与服务端动作入口，分组运行 `AiCasterPolicyChecks`、`AiBladePolicyChecks`、`AiFrontPolicyChecks`、`AiSpecialPolicyChecks`。六席指定构筑完整局见 `AiFullMatchChecks`。`AiIntegrationAndPerfChecks` 分开统计[五席开局与后续诊断窗口](../verification/ai-match-v1.md#五席性能诊断)。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
 | `game/balance/` | 数值平衡、伤害公式、成长与经济检查。全角色六秒受压对照见 `RosterPressureChecks`、`PressureTrial` 和 `PressureRotation`，青萝护心丹阵的单人及三人实际吸盾见 `QingluoShieldBudgetChecks` |
