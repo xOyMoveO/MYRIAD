@@ -30,6 +30,8 @@ final class InterfaceCapture {
     private long baseline;
     private ServerSocket loopback;
     private ServerData target;
+    private int connectionWaitTicks;
+    private long awaitingRefusal;
     private static long heapUsed() {
         return Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
     }
@@ -176,6 +178,7 @@ final class InterfaceCapture {
 
     /** A bound loopback endpoint deliberately delays the handshake. Closing it causes a real refusal on retry. */
     private void checkLocalConnection(Minecraft mc,int t) {
+        t -= connectionWaitTicks;
         try {
             if(t==0) {
                 loopback=new ServerSocket(0,2,InetAddress.getByName("127.0.0.1"));
@@ -191,8 +194,19 @@ final class InterfaceCapture {
             }
             if(t==20) connect(mc);
             if(t==55 || t==101) {
-                if(!(mc.gui.screen() instanceof DisconnectedScreen)) throw new AssertionError("Expected refusal");
-                shot(mc,t==55?"failure":"retry");
+                // Networking is asynchronous. Do not block the render thread waiting for its own callback.
+                if (!(mc.gui.screen() instanceof DisconnectedScreen)) {
+                    if (awaitingRefusal==0) awaitingRefusal=System.nanoTime();
+                    if (!(mc.gui.screen() instanceof ConnectScreen) || System.nanoTime()-awaitingRefusal>10_000_000_000L)
+                        throw new AssertionError("Expected refusal, got " + mc.gui.screen());
+                    connectionWaitTicks++;
+                    return;
+                }
+                awaitingRefusal=0;
+            }
+            if (t==58 || t==104) {
+                if (!(mc.gui.screen() instanceof DisconnectedScreen)) throw new AssertionError("Refusal screen disappeared");
+                shot(mc,t==58?"failure":"retry");
             }
             if(t==60) {
                 press(mc.gui.screen(),"myriad.ui.retry");
