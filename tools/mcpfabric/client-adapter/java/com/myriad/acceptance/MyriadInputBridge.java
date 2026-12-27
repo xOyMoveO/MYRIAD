@@ -267,10 +267,27 @@ public final class MyriadInputBridge implements ClientModInitializer {
     }
     private static void releaseAll() throws Exception { for (Held key : List.copyOf(held)) release(key); }
 
+    public static JsonArray hurtArcs() {
+        var result = new JsonArray();
+        for (var arc : com.myriad.client.hud.HurtArcs.snapshot()) {
+            var entry = new JsonObject();
+            entry.addProperty("direction", arc.direction().name());
+            entry.addProperty("source", arc.source().name());
+            entry.addProperty("weight", arc.weight().name());
+            entry.addProperty("angleDegrees", arc.angleDegrees());
+            entry.addProperty("x", arc.x());
+            entry.addProperty("y", arc.y());
+            entry.addProperty("remainingMs", arc.remainingMs());
+            result.add(entry);
+        }
+        return result;
+    }
+
     private static JsonObject state() {
         Minecraft mc = Minecraft.getInstance();
         JsonObject o = new JsonObject();
         o.addProperty("adapterVersion", 4);
+        o.add("hurtArcs", hurtArcs());
         o.addProperty("acceptance", ACCEPTANCE);
         o.addProperty("sessionId", System.getProperty("myriad.sessionId", ""));
         long flags = org.lwjgl.sdl.SDLVideo.SDL_GetWindowFlags(mc.getWindow().handle());

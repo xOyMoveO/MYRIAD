@@ -19,7 +19,7 @@ public final class ClientPreferences {
     public enum Option {
         ANIMATIONS(0), KEY_GUIDE(0), TIDE_PREVIEW(0), TIDE_RANGE(0), TIDE_METERS(0,0,0,1), TIDE_QUALITY(2,2,0,3), TIDE_AIR(2), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
         HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1), KILL_SOUND(1), KILL_SINGLE(1,0,0,1),
-        HURT(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
+        HURT(2), HURT_DIRECTION(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
         FOV(2,100,0,100), WEAPON_MOTION(2), DIM(2), FLASH_LIMIT(2,0,0,1),
         OWN_SKILLS(2,100,0,100), OTHER_FX(2,100,0,100), HIT_STOP(2), RIVET_CALLOUTS(2,0,0,1), MATCH_BGM(2,80,0,100),
         SIGNAL_SOUND(0),
@@ -106,6 +106,9 @@ public final class ClientPreferences {
                     values.put(key,Math.clamp(options.get(key.name()).getAsInt(),key.min,key.max));
                 // Before independent switches, disabling notices also muted all five sounds.
                 if (!options.has("KILL_SOUND")) values.put(Option.KILL_SOUND, values.get(Option.KILLS));
+                if (!options.has(Option.HURT_DIRECTION.name())) {
+                    values.put(Option.HURT_DIRECTION, values.get(Option.HURT));
+                }
                 var hud = root.getAsJsonObject("hud");
                 int hudVersion = root.has("hudVersion") ? root.get("hudVersion").getAsInt() : 1;
                 for (var e : Element.values()) {

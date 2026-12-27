@@ -75,6 +75,7 @@ public final class ClientDataHolder {
             TeamHudOverlay.clear();
             CombatHudOverlay.resetMotion();
             HudOverlay.resetTargetMotion();
+            HudOverlay.resetHurtFeedback();
             HitFeedback.reset();
             HitBloodEffect.reset();
             LeapMotionClient.clear();
@@ -91,6 +92,7 @@ public final class ClientDataHolder {
             TeamHudOverlay.clear();
             CombatHudOverlay.resetMotion();
             HudOverlay.resetTargetMotion();
+            HudOverlay.resetHurtFeedback();
             HitFeedback.reset();
             HitBloodEffect.reset();
             pickState = null;
@@ -124,6 +126,7 @@ public final class ClientDataHolder {
         com.myriad.client.state.MatchScene.clear();
         MatchBgm.reset();
         UiFeedback.resetShopAccess();
+        HudOverlay.resetHurtFeedback();
         HitFeedback.reset();
         MatchTabOverlay.clear();
         TeamHudOverlay.clear();

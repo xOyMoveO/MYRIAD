@@ -90,12 +90,17 @@ public final class DamageEventSystem {
         if (result == null) return;
         var target = result.target();
         var source = result.source().getEntity();
-        if (target instanceof ServerPlayer victim && result.healthLoss() > 0) {
+        if (target instanceof ServerPlayer victim && IncomingDamage.recipient(victim)) {
+            float health = result.healthLoss();
+            float maxHealth = victim.getMaxHealth();
+            var bearing = result.periodic() ? HurtDirection.UNKNOWN : event.incoming.resolve(health, maxHealth);
             boolean skillContact = source instanceof ServerPlayer attacker
                     && NightAudio.ownsImpact(result.abilitySource())
                     && NightAudio.canHear(attacker, victim, victim.getBoundingBox().getCenter());
-            Packets.sendToPlayer(victim, new NetworkSetup.HurtFeedbackPayload(result.healthLoss(), victim.getMaxHealth(),
-                    !skillContact && !result.shieldBreakSound()));
+            if (health > 0 || !Boolean.getBoolean("myriad.disableHurtDirection")) {
+                Packets.sendToPlayer(victim, new NetworkSetup.HurtFeedbackPayload(health, maxHealth,
+                        health > 0 && !skillContact && !result.shieldBreakSound(), bearing));
+            }
         }
         if (event.attack != null && source instanceof ServerPlayer attacker) {
             CombatImpactFeedback.confirmed(attacker, result, event.attack.type(), event.visibleTarget);
@@ -189,6 +194,8 @@ public final class DamageEventSystem {
             event.visibleTarget = CombatImpactFeedback.visibleTarget(attacker, entity);
         }
         if (event.getAmount() > 0) {
+            if (entity instanceof ServerPlayer victimPlayer)
+                event.incoming = IncomingDamage.capture(victimPlayer, event);
             com.myriad.game.lane.VisionSystem.revealCombatant(entity);
             com.myriad.game.lane.VisionSystem.revealCombatant(event.getSource().getEntity());
         }

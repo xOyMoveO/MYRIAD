@@ -79,7 +79,8 @@ public final class ShadowExecutionSkill extends AbilitySkill {
             AbilityVisuals.burst(c,at.add(0,.35,0),.75);
             NightSkillPresentation.play(c,NightSkillViewPayload.STRIKE,10);
             NightAudio.play(c, at, BLINK);
-            c.damage(target,DAMAGE.value(c),DAMAGE.kind()); // The passive owns the confirmed backstab accent.
+            com.myriad.combat.IncomingDamage.melee(c.player, target,
+                    () -> c.damage(target, DAMAGE.value(c), DAMAGE.kind())); // Passive owns the accent.
             DeathMark.apply(c.player, target, c.rank);
             NightVisuals.executionHit(c,target);
         });

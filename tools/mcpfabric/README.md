@@ -58,6 +58,10 @@ python tools/mcpfabric/dev-session.py down
 - 小窗用项目已有的 JDK 25，不需要额外安装 GUI 库。Windows 使用无控制台进程。远程无桌面、窗口启动失败或需要重试时，在同一检出目录执行 `python tools/mcpfabric/dev-session.py down`，再执行 `python tools/mcpfabric/dev-session.py status` 核对 `ownedPids` 为空。启动及停止异常查 `outputs/dev-session/watch.log` 和各端日志。
 - `status --passive` 只读启动阶段、运行时长、桥接与采集进度、剩余空闲秒数，不续期。普通 `status` 会读取完整游戏状态，计入 RPC 活动。小窗绑定本次检出和会话，旧窗口无法结束新会话。
 
+### 受击方向观测
+
+`myriad.presentation` 的 `hurt_feedback` 记录本端实际解码的 `healthDamage`、`maxHealth`、`playSound`、`flags`、`direction`、`source`、`weight` 和接收后的 `arcs`。`myriad.state.hurtArcs` 是当前可显示的弧，`angleDegrees` 以屏幕正上方为 0、顺时针为正，`x`、`y` 是 GUI 像素，`remainingMs` 是余时。适配器不查找攻击实体。未知来向没有方向字段以外的位置提示，检查时还需确认既有弧未被未知事件覆盖。
+
 ## 双端开场、备战和结局
 
 `up --mode duo` 先编译主代码与适配器，检查入口、资源和每个 Mixin，再由三个进程共用此次编译结果。加 `--skip-prepare` 仍会单独编译一次主代码。启动与采集期间请将其他 Gradle 编译安排在独立检出，避免覆盖本次正在加载的类。游戏代码变化后用 `up --restart` 重新编译。

@@ -97,7 +97,8 @@ public final class MountainCleaveSkill extends AbilitySkill {
             float amount = shattered > 0.0f ? baseDamage * (1.0f + SHIELD_BREAK_BONUS) : baseDamage;
             float hpBefore = target.getHealth();
             float shieldBefore = ModShieldSystem.value(target);
-            boolean confirmed = cast.damage(target, amount, DAMAGE.kind());
+            boolean confirmed = com.myriad.combat.IncomingDamage.melee(cast.player, target,
+                    () -> cast.damage(target, amount, DAMAGE.kind()));
             boolean landed = confirmed || shattered > 0.0f || !target.isAlive()
                     || target.getHealth() != hpBefore || ModShieldSystem.value(target) != shieldBefore;
             if (landed && cast.hero(target)) {

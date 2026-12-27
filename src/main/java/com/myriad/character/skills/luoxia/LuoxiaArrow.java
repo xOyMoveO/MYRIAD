@@ -189,7 +189,8 @@ final class LuoxiaArrow {
                     if (stopsAtPrism(segmentStart, hit.point())) return false;
                     segmentStart = hit.point();
                     struck.add(hit.target.getUUID());
-                    Impact result = impact.apply(hit.target);
+                    Impact result = com.myriad.combat.IncomingDamage.flight(c.player, hit.target, pos, hit.point,
+                            () -> impact.apply(hit.target));
                     if (result.feedback != Feedback.NONE) {
                         LuoxiaVfx.impact(c, hit.point, direction, shape.heavy, result.feedback == Feedback.GRAZE);
                     }
