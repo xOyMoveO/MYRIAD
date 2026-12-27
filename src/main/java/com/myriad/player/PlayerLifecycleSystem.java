@@ -127,16 +127,18 @@ public final class PlayerLifecycleSystem {
     /** Fabric STARTING precedes levels and the player list; map/runtime binding needs both. */
     public static void onServerStarted(MinecraftServer server) {
         GameManager.get().setServer(server);
-        RealmSession.load(server);
+        if (!com.myriad.game.intro.Trial.active(server)) RealmSession.load(server);
         MonsterManager.initialize(server);
         LaneSystem.initialize(server);
         VisionSystem.initialize(server);
         MapSystem.initialize(server);
+        if (com.myriad.game.intro.Trial.active(server)) return;
         MatchProgress.load(server);
         RealmSession.reconcileAfterCheckpoint(server);
     }
 
     public static void onServerStopping(MinecraftServer server) {
+        if (com.myriad.game.intro.Trial.active(server)) return;
         TrainingGround.closeAll(server);
         MatchProgress.onServerStopping(server);
     }
@@ -171,6 +173,11 @@ public final class PlayerLifecycleSystem {
     /** 服务端每 tick：对局状态、选人轮次与野怪重生。 */
     public static void onServerTick(MinecraftServer server) {
         AbilityRuntime.cleanup();
+        if (com.myriad.game.intro.Trial.active(server)) {
+            com.myriad.game.intro.Trial.tick();
+            TacticalSupplySystem.tick(server.overworld());
+            return;
+        }
         boolean managedRealm = RealmSession.isManaged();
         if (server.overworld().getGameTime() % 20 == 0) MatchTeams.sync(server);
         enforceDedicatedServerDistanceCap(server);
@@ -242,6 +249,10 @@ public final class PlayerLifecycleSystem {
         MinecraftServer server = player.level().getServer();
         DeathEventSystem.beginHeroLife(player.getUUID());
         RetiredRuneCleanup.clean(player);
+        if (com.myriad.game.intro.Trial.active(server)) {
+            com.myriad.game.intro.Trial.login(player);
+            return;
+        }
 
         if (RealmSession.isRealmHost(server)) {
             if (!ModState.isEnabled() || !RealmSession.isMember(player.getUUID())) {

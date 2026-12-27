@@ -52,7 +52,7 @@ public final class TrialScreen extends Screen {
             }
             case PAUSE -> {
                 option(0, "继续练习", this::onClose);
-                option(1, "查看按键", () -> minecraft.gui.setScreen(new SkillKeyScreen(this, null)));
+                option(1, "重建当前步骤 / 补齐技能点", () -> TrialClient.action("reset"));
                 option(2, "退出初境", () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
             }
         }

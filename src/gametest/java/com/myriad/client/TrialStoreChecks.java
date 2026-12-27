@@ -7,6 +7,14 @@ import java.util.UUID;
 
 final class TrialStoreChecks {
     static void verify(ClientAssertions check) {
+        var thunder = com.myriad.game.intro.Course.load().get("intro.thunder");
+        var steps = new com.myriad.game.intro.Course.Cursor(thunder, "CAST");
+        check.assertTrue(!steps.accept(com.myriad.game.intro.Course.Step.HIT, 1), "Hit before commit");
+        check.assertTrue(steps.accept(com.myriad.game.intro.Course.Step.CAST, 5), "Paid cast");
+        steps.accept(com.myriad.game.intro.Course.Step.CAST, 6);
+        check.assertTrue(!steps.accept(com.myriad.game.intro.Course.Step.HIT, 5), "Stale cast");
+        check.assertTrue(steps.accept(com.myriad.game.intro.Course.Step.HIT, 6)
+                && !steps.accept(com.myriad.game.intro.Course.Step.HIT, 6), "Single receipt");
         try {
             var game = Files.createTempDirectory("myriad-trial-test").toRealPath();
             var owner = UUID.randomUUID();

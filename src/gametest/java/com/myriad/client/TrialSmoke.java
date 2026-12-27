@@ -25,6 +25,7 @@ final class TrialSmoke {
                     || path.startsWith(base))
                 throw new AssertionError("Unsafe world " + path);
             context.waitTicks(6);
+            if ("1".equals(System.getenv("MYRIAD_TRIAL_PLAY"))) TrialPlay.run(context,server);
             context.runOnClient(mc -> mc.pauseGame(false));
             context.waitFor(mc -> mc.gui.screen() instanceof TrialScreen && mc.isPaused(), 80);
             context.waitTicks(5);

@@ -228,6 +228,7 @@ public final class QueueLobby {
     }
 
     public static void tick(MinecraftServer server) {
+        if (com.myriad.game.intro.Trial.active(server)) return;
         if (!ModState.isEnabled()) {
             if (selected != null) reset(server);
             return;
@@ -443,6 +444,7 @@ public final class QueueLobby {
     }
 
     public static void handle(ServerPlayer player, LobbyNetworking.Action request) {
+        if (com.myriad.game.intro.Trial.owns(player)) return;
         if ("refresh".equals(request.action())) {
             sync(player);
             return;

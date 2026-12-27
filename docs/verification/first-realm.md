@@ -9,3 +9,10 @@
 - 在专用测试实例执行 `MYRIAD_TRIAL_SMOKE=1 python tools/mcpfabric/dev-session.py smoke`，数字指定循环数。用 `python tools/mcpfabric/dev-session.py check` 检查身份、提示上限、跳过、损坏标记、锁和符号链接。
 - 发现存档异常时使用 `-Dmyriad.disableIntro=true` 关闭教学入口与自动回收，保留手动指南。先备份异常档案再分析。
 - B1 实测两轮独立创建、进场、暂停、退出、回到标题。暂停期间服务端 tick 保持不变，两轮服务器均停止且临时目录消失。隔离测试实例普通 saves 目录的 3006 个文件路径、大小、修改时间及 level.dat 摘要一致。客户端断言 56,383 项通过。首次调试发现 Fabric 延迟启动和保存画面覆盖标题的问题，已按实际服务器关闭状态回收并恢复标题。独立测试模式跳过另行建档的角色位移夹具。
+
+## B2 · 天刑单关
+
+`data/myriad/intro/courses.json` 声明有限顺序、英雄、技能和版本。课程绑定本地服务器、本人及本次人偶。沿用角色实装、级别与技能点校验，成功提交和正伤害分开结算，同一施法编号才能确认命中。重置清空施法与旧目标。只有集成服拥有教学会话，普通世界、局域网来客和服务器不能通过数据包启动。正式匹配管理、玩家选角、排队、正式断点及训练场入口在本地试炼隔离。
+
+- `MYRIAD_TRIAL_PLAY=1 MYRIAD_TRIAL_SMOKE=1 python tools/mcpfabric/dev-session.py smoke` 在真实客户端和集成服驱动服务端动作，检查移动、权威近战、亲学雷电劫、提交、命中、重建、暂停及退出。B2 单关通过，另测错序、旧实例和重放。此夹具直接定位角色并调用实装动作，不代表新手键鼠计时。
+- 加 `-Dmyriad.introDev=true` 才启用本地 `/trial anchor|validate|skip|reset|restart`。跳步标记调试，禁止写入进度。课程异常可从暂停菜单重建或退出。下一段接补给、集合和推进。

@@ -1,0 +1,60 @@
+package com.myriad.game.intro;
+
+import com.google.gson.Gson;
+import com.myriad.character.FirstGroupSkills;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+/** Ordered, finite steps only. No expressions, commands, data packs or client-authored events. */
+public record Course(String id, int version, String hero, String prelearn, String skill, String ultimate, List<Step> steps) {
+    public enum Step {
+        MOVE("沿星轨走到人偶面前"), BASIC("瞄准人偶，用 {attack} 普攻"),
+        LEARN("按 {hub} 打开界枢，双击学习雷电劫"), CAST("瞄准人偶，按 {skill} 施放雷电劫"),
+        HIT("已施放，等待命中。若挥空，请对准人偶再施放"), DONE("唤雷完成 · 按 Esc 返回");
+        public final String hint;
+        Step(String hint) { this.hint = hint; }
+    }
+
+    public Course {
+        steps = List.copyOf(steps);
+        if (version != 1 || !id.matches("[a-z.]+") || steps.isEmpty() || steps.getLast() != Step.DONE
+                || new HashSet<>(steps).size() != steps.size()
+                || steps.indexOf(Step.HIT) >= 0 && (!steps.contains(Step.CAST) || steps.indexOf(Step.CAST) + 1 != steps.indexOf(Step.HIT)))
+            throw new IllegalArgumentException("Invalid course " + id);
+        for (String key : List.of(prelearn, skill, ultimate)) {
+            var node = FirstGroupSkills.byId(key);
+            if (node == null || !node.role().equals(hero)) throw new IllegalArgumentException("Unknown skill " + key);
+        }
+    }
+
+    public static Map<String,Course> load() {
+        try (var input = Course.class.getResourceAsStream("/data/myriad/intro/courses.json")) {
+            var result = new LinkedHashMap<String,Course>();
+            var list = new Gson().fromJson(new InputStreamReader(Objects.requireNonNull(input), StandardCharsets.UTF_8), Course[].class);
+            for (var row : list) if (result.put(row.id, row) != null) throw new IllegalArgumentException("Duplicate " + row.id);
+            if (!result.containsKey("intro.thunder")) throw new IllegalArgumentException("Intro missing");
+            return Collections.unmodifiableMap(result);
+        } catch (Exception e) { throw new IllegalStateException("Invalid trial definitions", e); }
+    }
+
+    /** One instance per server run. Only the most recently committed cast can complete a hit. */
+    public static final class Cursor {
+        private final List<Step> steps;
+        private int index, token;
+        public Cursor(Course course, String checkpoint) {
+            steps = course.steps;
+            for (int i=0; i<steps.size(); i++) if (steps.get(i).name().equals(checkpoint)) index = i;
+        }
+        public Step current() { return steps.get(index); }
+        public boolean accept(Step fact, int instance) {
+            if (fact == Step.CAST && instance > token && (current() == Step.CAST || current() == Step.HIT)) {
+                token = instance;
+                if (current() == Step.HIT) return false;
+            } else if (fact == Step.CAST || fact == Step.HIT && (token == 0 || instance != token)) return false;
+            if (fact != current() || fact == Step.DONE) return false;
+            index++;
+            return true;
+        }
+    }
+}

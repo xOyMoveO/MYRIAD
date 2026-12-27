@@ -1,0 +1,7 @@
+[
+  {
+    "id":"intro.thunder","version":1,"hero":"tianxing",
+    "prelearn":"g1_tianxing_n1","skill":"g1_tianxing_n2","ultimate":"g1_tianxing_ua",
+    "steps":["MOVE","BASIC","LEARN","CAST","HIT","DONE"]
+  }
+]

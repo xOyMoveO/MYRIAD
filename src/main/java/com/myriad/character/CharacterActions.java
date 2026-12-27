@@ -33,6 +33,7 @@ public final class CharacterActions {
 
     /** 选择角色（UI 与 /myriad char 命令共用）：每个角色仅一人可选，校验后设置并同步 */
     public static void chooseCharacter(ServerPlayer player, CharacterType type) {
+        if (com.myriad.game.intro.Trial.owns(player)) return;
         if (!ModState.isActiveFor(player)) {
             player.sendSystemMessage(Component.translatable("message.myriad.mod_off"));
             return;

@@ -56,6 +56,28 @@ public final class TrialClient {
             mc.gui.setScreen(new TrialScreen(parent, TrialScreen.Page.WELCOME));
     }
 
+    public static void draw(net.minecraft.client.gui.GuiGraphicsExtractor g) {
+        var mc = Minecraft.getInstance();
+        var view = Trial.view();
+        if (view == null || !Trial.active(mc.getSingleplayerServer()) || mc.gui.screen() != null) return;
+        String hint = view.hint().replace("{attack}",mc.options.keyAttack.getTranslatedKeyMessage().getString())
+                .replace("{hub}",mc.options.keyInventory.getTranslatedKeyMessage().getString())
+                .replace("{skill}",com.myriad.MyriadClient.KEY_SKILL_W.getTranslatedKeyMessage().getString());
+        int width = Math.min(mc.getWindow().getGuiScaledWidth()-16, mc.font.width(hint)+16);
+        g.fill(8,8,8+width,39,0xdb09162c);
+        g.fill(8,8,10,39,0xffffd892);
+        g.text(mc.font,view.debug() ? "演练 · 不记录" : "万象初境",16,12,0xffffd892);
+        g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,25,0xffebf9ff);
+    }
+
+    static void action(String name) {
+        var mc = Minecraft.getInstance();
+        var server = mc.getSingleplayerServer();
+        if (!Trial.active(server)) return;
+        mc.gui.setScreen(null);
+        server.execute(() -> Trial.action(server,name));
+    }
+
     public static void tick(Minecraft mc) {
         if (Trial.active(mc.getSingleplayerServer()) && mc.gui.screen() instanceof PauseScreen pause && pause.isPauseScreen()) {
             mc.gui.setScreen(new TrialScreen(null, TrialScreen.Page.PAUSE));
@@ -119,8 +141,9 @@ public final class TrialClient {
         try {
             store = profile();
             var p = store.read();
+            var course = com.myriad.game.intro.Course.load().get("intro.thunder");
             lease = store.create();
-            Trial.prepare(lease.world(), SkillKeyGuide.profile());
+            Trial.prepare(lease.world(), SkillKeyGuide.profile(), store, p, course);
             var source = LevelStorageSource.createDefault(lease.root());
             var settings = new LevelSettings("万象初境", GameType.ADVENTURE, LevelSettings.DifficultySettings.DEFAULT,
                     false, WorldDataConfiguration.DEFAULT);

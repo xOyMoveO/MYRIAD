@@ -824,7 +824,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 });
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), (g,d) -> {
-                    if (!com.myriad.client.state.MatchScene.cinematic()) com.myriad.client.overlay.KeyHintOverlay.render(g,d);
+                    if (com.myriad.game.intro.Trial.view() != null) com.myriad.client.intro.TrialClient.draw(g);
+                    else if (!com.myriad.client.state.MatchScene.cinematic()) com.myriad.client.overlay.KeyHintOverlay.render(g,d);
                 });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);
@@ -950,6 +951,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (event.matches(KEY_LOBBY) && Minecraft.getInstance().gui.screen() == null) {
+            if (com.myriad.game.intro.Trial.active(Minecraft.getInstance().getSingleplayerServer())) return;
             if (com.myriad.client.ClientDataHolder.modEnabled()
                     || com.myriad.client.LobbyClient.snapshot() != null) {
                 com.myriad.client.LobbyClient.open();
