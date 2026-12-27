@@ -55,6 +55,8 @@
 
 ---
 
+战斗读数从 `client/hud/BattleScore` 追溯。摧晶局汇总 `client/overlay/MatchTabOverlay` 当前世界的席位击杀与对局时间，计时局直接读取个人快照的剩余刻数和胜负积分。
+
 ## 2. GameTest 目录（`src/gametest/java/com/myriad/`）
 
 | 子目录 | 职责 |
