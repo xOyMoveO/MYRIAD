@@ -49,6 +49,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -156,8 +157,10 @@ public final class LaneSystem {
         transient net.minecraft.util.Brightness towerLightBeforeHit;
         transient UUID visual;
         transient Mob entity;
+        transient ChunkPos heldChunk;
+        transient boolean awaitingTracking;
         transient net.minecraft.world.entity.Display.ItemDisplay visualEntity;
-        final transient NpcNavigation.Route navigation = new NpcNavigation.Route();
+        final transient NpcNavigation.Route navigation;
         long nextTargetScan;
         UUID chaseTarget;
         transient UUID defendedAgainst;
@@ -174,6 +177,8 @@ public final class LaneSystem {
             this.towerTier = towerTier;
             this.path = path;
             this.waypointIndex = path == null || path.size() < 2 ? 0 : 1;
+            this.navigation = new NpcNavigation.Route(path != null && path.size() >= 2 && usesManualPath(lane)
+                    && path.stream().allMatch(p -> p.getY() == path.getFirst().getY()));
             this.health = maxHealth;
             this.maxHealth = maxHealth;
         }
@@ -452,47 +457,17 @@ public final class LaneSystem {
 
     private static void spawnPreviewTargetDummy(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
             Vec3 pos, float yaw) {
-        java.util.Set<UUID> before = java.util.Set.copyOf(UNITS.keySet());
-        spawnMinion(level, faction, lane, path, Kind.SIEGE, 0);
-        for (Map.Entry<UUID, UnitState> entry : UNITS.entrySet()) {
-            if (before.contains(entry.getKey())) continue;
-            UnitState state = entry.getValue();
-            state.maxHealth = 50000.0F;
-            state.health = 50000.0F;
-            if (state.entity != null) {
-                CombatChunks.prepare(level, BlockPos.containing(pos));
-                state.entity.setPos(pos.x, pos.y, pos.z);
-                state.entity.setYRot(yaw);
-                state.entity.setYHeadRot(yaw);
-                state.entity.setYBodyRot(yaw);
-                if (state.entity instanceof LaneMinionEntity m) {
-                    m.setMoving(false);
-                    m.setDisplayHealth(state.health, state.maxHealth);
-                }
-                updateName(state.entity, state);
-            }
-            break;
-        }
+        UnitState state = spawnMinionAt(level, faction, lane, path, Kind.SIEGE, pos, yaw);
+        if (state == null) return;
+        state.maxHealth = 50000.0F;
+        state.health = 50000.0F;
+        updateName(state.entity, state);
     }
 
     private static void spawnPreviewMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
             Kind kind, Vec3 pos, float yaw, int waypointIndex) {
-        java.util.Set<UUID> before = java.util.Set.copyOf(UNITS.keySet());
-        spawnMinion(level, faction, lane, path, kind, 0);
-        for (Map.Entry<UUID, UnitState> entry : UNITS.entrySet()) {
-            if (before.contains(entry.getKey())) continue;
-            UnitState state = entry.getValue();
-            state.waypointIndex = Math.clamp(waypointIndex, 0, Math.max(0, path.size() - 1));
-            if (state.entity != null) {
-                CombatChunks.prepare(level, BlockPos.containing(pos));
-                state.entity.setPos(pos.x, pos.y, pos.z);
-                state.entity.setYRot(yaw);
-                state.entity.setYHeadRot(yaw);
-                state.entity.setYBodyRot(yaw);
-                updateName(state.entity, state);
-            }
-            break;
-        }
+        UnitState state = spawnMinionAt(level, faction, lane, path, kind, pos, yaw);
+        if (state != null) state.waypointIndex = Math.clamp(waypointIndex, 0, Math.max(0, path.size() - 1));
     }
 
     public static void tick(ServerLevel level) {
@@ -533,15 +508,17 @@ public final class LaneSystem {
 
     private static void tickUnits(ServerLevel level, long now, boolean simulateCombat) {
         for (Map.Entry<UUID, UnitState> entry : new HashMap<>(UNITS).entrySet()) {
+            UnitState state = entry.getValue();
             Entity entity = level.getEntity(entry.getKey());
-            if (entity == null) entity = entry.getValue().entity;
+            // A live reference may outlast tracking during a cold chunk handoff.
+            // Pause only autonomous movement, leaving health and attack clocks alone.
+            state.awaitingTracking = entity == null;
+            if (entity == null) entity = state.entity;
             if (!(entity instanceof Mob mob) || !mob.isAlive()) {
-                removeVisual(level, entry.getValue());
+                removeVisual(level, state);
                 UNITS.remove(entry.getKey());
                 continue;
             }
-            UnitState state = entry.getValue();
-            if (now % 20 == 0) CombatChunks.hold(level, mob.blockPosition());
             if (simulateCombat) {
                 if (state.tower()) tickTower(level, mob, state, now);
                 else if (previewActive && previewTowerTargetsOnly) {
@@ -553,6 +530,13 @@ public final class LaneSystem {
                 } else tickMinion(level, mob, state, now);
             } else if (state.tower() && now % 20 == 0) {
                 ensureTowerVisual(level, mob, state);
+            }
+            // Lane logic can move a NoAI mob even in a block-ticking chunk. Vanilla
+            // stops sending its movement there until entity simulation catches up.
+            // Renew at the destination immediately, not up to 19 ticks later.
+            if (now % 20 == 0 || !state.tower() && !mob.chunkPosition().equals(state.heldChunk)) {
+                CombatChunks.hold(level, mob.blockPosition());
+                state.heldChunk = mob.chunkPosition();
             }
             if (now % 20 == 0) updateName(mob, state);
         }
@@ -714,9 +698,6 @@ public final class LaneSystem {
 
     private static void spawnMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
             Kind kind, double formationIndex) {
-        Entity raw = (kind==Kind.SIEGE?com.myriad.registry.ModEntities.SIEGE_MINION:com.myriad.registry.ModEntities.LANE_MINION).get()
-                .create(level, EntitySpawnReason.MOB_SUMMONED);
-        if (!(raw instanceof Mob minion)) return;
         Vec3 start = Vec3.atBottomCenterOf(path.getFirst());
         Vec3 direction = Vec3.atBottomCenterOf(path.get(1)).subtract(start).multiply(1, 0, 1);
         Vec3 forward = direction.horizontalDistanceSqr() < 1.0E-6
@@ -727,10 +708,21 @@ public final class LaneSystem {
                 ? Math.min(start.subtract(Vec3.atBottomCenterOf(path.get(1))).horizontalDistance() * .8,
                         (3.0 - formationIndex) * 1.8)
                 : -formationIndex * 1.8;
-        Vec3 spawn = start.add(forward.scale(offset));
+        spawnMinionAt(level, faction, lane, path, kind, start.add(forward.scale(offset)), 0);
+    }
+
+    // Entity tracking starts inside addFreshEntity. Preview and restored units must
+    // already be at their final coordinates when the first observer sees them.
+    private static UnitState spawnMinionAt(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
+            Kind kind, Vec3 spawn, float yaw) {
+        var type = kind == Kind.SIEGE ? com.myriad.registry.ModEntities.SIEGE_MINION : com.myriad.registry.ModEntities.LANE_MINION;
+        LaneMinionEntity minion = type.get().create(level, EntitySpawnReason.MOB_SUMMONED);
+        if (minion == null) return null;
         CombatChunks.prepare(level, BlockPos.containing(spawn));
-        minion.setPos(spawn.x, spawn.y, spawn.z);
-        ((LaneMinionEntity)minion).configure(faction, kind == Kind.MAGIC ? 2 : kind == Kind.RANGED ? 1 : 0);
+        minion.snapTo(spawn, yaw, 0);
+        minion.setYBodyRot(yaw);
+        minion.setYHeadRot(yaw);
+        minion.configure(faction, kind == Kind.MAGIC ? 2 : kind == Kind.RANGED ? 1 : 0);
         minion.setNoAi(true);
         minion.setPersistenceRequired();
         minion.setCanPickUpLoot(false);
@@ -743,9 +735,10 @@ public final class LaneSystem {
         minion.addTag(LANE_ENTITY_TAG);
         if (!level.addFreshEntity(ModEntityTracker.markGenerated(minion))) {
             com.myriad.Myriad.LOGGER.error("[lane] failed to spawn {} {} at {}", faction, lane, spawn);
-            return;
+            return null;
         }
         UNITS.put(minion.getUUID(), state);
+        return state;
     }
 
     private static void configureProxyHealth(Mob mob, float maxHealth) {
@@ -977,16 +970,17 @@ public final class LaneSystem {
         }
         ((LaneMinionEntity)minion).setMoving(false);
         scaleMinion(minion,state,now);
-        NpcNavigation.separate(level,(LaneMinionEntity)minion);
+        if (!state.awaitingTracking) NpcNavigation.separate(level, (LaneMinionEntity) minion, state.navigation);
         // Old checkpoints may contain a pending retreat. Resume forward instead.
         state.returning = false;
         advanceLaneProgress(minion, state);
         Vec3 laneReturn = laneReturnPoint(minion, state);
-        if (laneReturn != null && minion.position().multiply(1, 0, 1).distanceToSqr(laneReturn.multiply(1, 0, 1)) > 100) {
+        double offLane = laneReturn == null ? 0 : minion.position().subtract(laneReturn).horizontalDistanceSqr();
+        if (offLane > 100) {
+            if (state.chaseTarget != null || !state.navigation.flatLane()) state.navigation.clear();
             state.chaseTarget = null;
             state.defendedAgainst = null;
             state.chaseOrigin = null;
-            state.navigation.clear();
             moveToward(level, minion, laneReturn, .28);
             return;
         }
@@ -1102,10 +1096,16 @@ public final class LaneSystem {
             return;
         }
         if (state.path == null || state.waypointIndex >= state.path.size()) return;
-        // Tower positions remain geometric waypoints after destruction. Skipping them
-        // makes the wave cut across walls toward a distant next tower.
-        if (state.waypointIndex >= state.path.size()) return;
         Vec3 waypoint = Vec3.atBottomCenterOf(state.path.get(state.waypointIndex));
+        // A long segment can run beside several raised foundations. After combat,
+        // rejoin the corridor just ahead of the projection instead of cutting across them.
+        if (state.navigation.flatLane() && offLane > 1.5 * 1.5) {
+            Vec3 remaining = waypoint.subtract(laneReturn);
+            if (remaining.lengthSqr() > 4) {
+                Vec3 rejoin = laneReturn.add(remaining.normalize().scale(2));
+                if (NpcNavigation.clearWalk(minion, rejoin)) waypoint = rejoin;
+            }
+        }
         moveToward(level, minion, waypoint, .28);
     }
 
@@ -1225,7 +1225,7 @@ public final class LaneSystem {
 
     private static void moveToward(ServerLevel level, Mob mob, Vec3 target, double speed) {
         UnitState state = UNITS.get(mob.getUUID());
-        if (state != null) NpcNavigation.move(level,mob,state.navigation,target,speed);
+        if (state != null && !state.awaitingTracking) NpcNavigation.move(level, mob, state.navigation, target, speed);
     }
 
     /** 使用模组减伤和护盾链路，不受世界难度缩放影响。 */
@@ -2393,7 +2393,7 @@ public final class LaneSystem {
             java.util.Set<UUID> before=java.util.Set.copyOf(UNITS.keySet());
             if(saved.kind==Kind.CRYSTAL)spawnCrystal(level,saved.faction,BlockPos.containing(position));
             else if(saved.tower())spawnTower(level,new TowerKey(saved.faction,saved.lane,saved.towerTier),BlockPos.containing(position));
-            else spawnMinion(level,saved.faction,saved.lane,orderedPath(saved.lane,saved.faction),saved.kind,0);
+            else spawnMinionAt(level, saved.faction, saved.lane, orderedPath(saved.lane, saved.faction), saved.kind, position, 0);
             for(var entry:UNITS.entrySet())if(!before.contains(entry.getKey())) {
                 UnitState live=entry.getValue();live.maxHealth=saved.maxHealth;live.health=saved.health;
                 if (!live.tower()) {
@@ -2401,7 +2401,8 @@ public final class LaneSystem {
                     configureProxyHealth(live.entity, live.maxHealth);
                 }
                 if (java.util.Objects.equals(live.path,saved.path)) live.waypointIndex=saved.waypointIndex;
-                live.lastAttackTick=saved.lastAttackTick;live.attackRecovery=saved.attackRecovery;live.entity.setPos(position.x,position.y,position.z);
+                live.lastAttackTick=saved.lastAttackTick;live.attackRecovery=saved.attackRecovery;
+                if (live.tower()) live.entity.setPos(position.x,position.y,position.z);
                 CombatChunks.prepare(level,BlockPos.containing(position));updateName(live.entity,live);
             }
         }

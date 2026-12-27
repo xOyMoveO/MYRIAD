@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["nbtlib==2.0.4"]
 # ///
-"""Prepare an explicitly supplied Cherry 3v3 arena for one isolated ai_full_match.
+"""Prepare a supplied Cherry 3v3 arena for one isolated ai_full_match or cherry_minion_route.
 
 Only read six configuration files and terrain chunks from the overworld region directory.
 Never start a game, load level.dat or carry over entities, containers, commands, scheduled
