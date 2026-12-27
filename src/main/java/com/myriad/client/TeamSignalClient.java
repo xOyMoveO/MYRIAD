@@ -2,7 +2,6 @@ package com.myriad.client;
 
 import com.myriad.network.payload.TeamSignalRequest;
 import com.myriad.network.payload.TeamSignalsPayload;
-import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.client.overlay.SignalGuidance;
 import com.myriad.network.payload.TeamSignalsPayload.Replies;
@@ -15,7 +14,7 @@ import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
+import com.myriad.client.audio.SignalAudio;
 import net.minecraft.world.phys.Vec3;
 
 public final class TeamSignalClient {
@@ -27,7 +26,7 @@ public final class TeamSignalClient {
     private static TeamSignalsPayload snapshot;
     private static List<MapSignal> markers = List.of();
     private static net.minecraft.client.multiplayer.ClientLevel world;
-    private static long updated,lastSound=-100;
+    private static long updated;
     private static long revision;
     private static final Set<Long> seen=new HashSet<>();
     private TeamSignalClient(){}
@@ -42,7 +41,7 @@ public final class TeamSignalClient {
         markers = List.of();
         seen.clear();
         updated = 0;
-        lastSound = -100;
+        SignalAudio.reset();
     }
     public static boolean available(){var mc=Minecraft.getInstance();return ClientDataHolder.modEnabled()&&mc.player!=null&&mc.level!=null
             &&ClientDataHolder.get()!=null&&ClientDataHolder.get().factionId()>0
@@ -65,7 +64,7 @@ public final class TeamSignalClient {
         }
         if (world != mc.level || snapshot != null && snapshot.mapVersion() != p.mapVersion()) {
             seen.clear();
-            lastSound = -100;
+            SignalAudio.reset();
         }
         world = mc.level;
         updated = world.getGameTime();
@@ -81,17 +80,10 @@ public final class TeamSignalClient {
         }
         all.sort(Comparator.comparingLong(MapSignal::serial));
         markers = List.copyOf(all);
-        MapSignal newest = null;
-        for (var e : markers) if (seen.add(e.serial())) newest = e;
+        for (var e : markers) if (seen.add(e.serial())) SignalAudio.offer(e);
         if (seen.size() > 256) {
             seen.clear();
             for (var e : markers) seen.add(e.serial());
-        }
-        if (newest != null && updated - lastSound >= 8 && Option.SIGNAL_SOUND.on()) {
-            var kind = SignalChoice.get(newest.kind());
-            mc.player.playSound(newest.kind() == TeamSignalKind.DANGER.ordinal() || newest.kind() == TeamSignalKind.RETREAT.ordinal()
-                    ? SoundEvents.NOTE_BLOCK_BELL.value() : SoundEvents.NOTE_BLOCK_PLING.value(), .45f, kind.pitch());
-            lastSound = updated;
         }
     }
 
@@ -142,6 +134,7 @@ public final class TeamSignalClient {
                 && TacticalMapInput.enabled() && !TacticalMapInput.isOpen()) {
             SignalGuidance.render(gui, font, snapshot.mapEntries(), statuses(), age);
         }
+        if (age >= 0 && age <= 12 && !TacticalMapInput.isOpen()) SignalAudio.render(gui);
         var entries=entries();if(entries.isEmpty())return;
         int w=mc.getWindow().getGuiScaledWidth(),h=mc.getWindow().getGuiScaledHeight();var camera=mc.gameRenderer.mainCamera();
         for(var e:entries){Vec3 point=e.position().add(0,.65,0);if(point.distanceToSqr(camera.position())>96*96

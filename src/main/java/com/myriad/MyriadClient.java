@@ -173,6 +173,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.gui.lobby.TacticalSupplyWheel.tick(client);
             com.myriad.client.gui.lobby.TeamSignalWheel.tick(client);
             com.myriad.client.input.TacticalMapInput.tick(client);
+            com.myriad.client.audio.SignalAudio.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);

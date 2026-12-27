@@ -76,6 +76,9 @@ final class TacticalMapChecks {
         gestures(a);
         expanded(a);
         sight(a);
+        a.assertTrue(com.myriad.client.audio.SignalAudio.priority(5) > com.myriad.client.audio.SignalAudio.priority(3)
+                && com.myriad.client.audio.SignalAudio.priority(3) > com.myriad.client.audio.SignalAudio.priority(0),
+                "E6 danger precedes support and ordinary orders");
         bindings(a);
     }
 

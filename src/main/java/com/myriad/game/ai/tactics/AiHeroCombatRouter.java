@@ -372,6 +372,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         progression.tickSupplies(player, obs, actions, now);
 
         // 2. Team signals & disciplined recall.
+        if (macro != null) macro.mapOrders.answer(player, actions, now);
         if (signals != null) {
             var sigResp = signals.evaluateIncomingSignals(obs, seat, now);
             if (sigResp.replyKind() != null) {

@@ -153,10 +153,12 @@ public final class InterfaceAudio {
     private static void message(Component message, boolean overlay) {
         if (!ClientDataHolder.modEnabled() || ClientDataHolder.isTraining()) return;
         com.myriad.client.overlay.KillAnnouncementOverlay.onMessage(message, overlay);
-        if (!Astral.enabled()) return;
         // MatchMessages.style wraps the translated message in an empty component.
         if (message.getSiblings().size() == 1) message = message.getSiblings().getFirst();
         if (!(message.getContents() instanceof TranslatableContents text)) return;
+        if (overlay && (text.getKey().equals("message.myriad.crystal_under_attack")
+                || text.getKey().equals("message.myriad.tower_under_attack"))) SignalAudio.alarm();
+        if (!Astral.enabled()) return;
         switch (text.getKey()) {
             case "message.myriad.crystal_under_attack" -> { if (overlay) announce(Cue.CRYSTAL); }
             case "message.myriad.tower_under_attack" -> { if (overlay) announce(Cue.TOWER); }

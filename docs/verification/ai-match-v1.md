@@ -138,7 +138,7 @@
 
 - `ai_caster_policies`、`ai_blade_policies`、`ai_front_policies`、`ai_special_policies` 覆盖全部 20 名角色。检查剩余 101、100、1 刻与正式开战时的技能、余额、备战权限与动作，不允许离泉购点、提前感知或出手。开战沿用同一构筑和账本。
 - `ai_macro_and_heroes` 比较困难和简单的首次学习时机及开局反隐分工。`ai_draft_lifecycle` 在决胜时核对 AI 停步与位移纠正，并检查冻结结果、重启恢复和清场。
-- `ai_strategy`、`tactical_map` 分别检查近距信号与战术地图的观测边界。
+- `ai_strategy`、`tactical_map` 分别检查近距信号、地图意图仲裁与观测边界。远程协作见[战术地图与团队信号验收](tactical-signals.md)。
 
 ### 三档共用什么信息
 

@@ -60,6 +60,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private static final double CAMP_INTERRUPT_SUPPORT_RANGE = 30.0;
 
     private final AiTeamSignalCoordinator signals;
+    final AiMapOrders mapOrders = new AiMapOrders();
     private MatchSeat publisher;
     private AiTeamOrders.Revision adopted = AiTeamOrders.Revision.NONE;
     private Plan lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
@@ -84,8 +85,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private AiObservation.CampView lastSeenCrab;
     private long crabSeenAt;
     private boolean disengaging;
-    private float knownCrystalHealth = -1f;
-    private float knownInnerHealth = -1f;
+    // Different tiers and lanes have different maximum health, even when all are undamaged.
+    private final java.util.Map<UUID, Float> buildingHealth = new java.util.HashMap<>();
     private UUID lastHitStructure;
     private long structureAlarmUntil;
 
@@ -107,6 +108,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (publisher != null && !publisher.equals(seat)) reset();
         publisher = seat;
         AiTeamCoordinator.observe(delayed, seat, now);
+        mapOrders.observe(delayed, seat, now);
     }
 
     @Override
@@ -116,6 +118,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
      * long-horizon planning was deferred. A newer team proposal alone is never an interrupt. */
     @Override
     public boolean interrupt(AiObservation obs, long now) {
+        if (mapOrders.changed(lastPlan.reason().startsWith("map_"), now)) return true;
         if (rescue && !recoveringToFountain) return true;
         if (!adopted.valid(obs, now)) return true;
         if (isDefendingBase()) return threatenedBase(obs, now) == null;
@@ -150,6 +153,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
     @Override
     public void reset() {
+        mapOrders.reset();
         if (publisher != null) AiTeamCoordinator.leave(publisher);
         publisher = null;
         adopted = AiTeamOrders.Revision.NONE;
@@ -159,7 +163,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
         campRetryTick = crabRetryTick = 0;
         lastSeenCrab = null;
-        knownCrystalHealth = knownInnerHealth = -1f;
+        buildingHealth.clear();
         lastHitStructure = null;
         clearCommitment();
         preferredSupportAllyId = null;
@@ -197,6 +201,16 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     public Plan evaluate(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
         disengaging = false;
         Plan next = choosePlan(obs, seat, gameTime);
+        boolean urgent = next.directive() == Directive.DEFEND_BASE || next.directive() == Directive.RECALL_SAFETY
+                || rescue || recoveringToFountain;
+        var order = mapOrders.plan(obs, gameTime, urgent, next.directive() == Directive.FOLLOW_SIGNAL
+                || next.reason().startsWith("signal") || next.reason().startsWith("ally_"));
+        if (order != null && order.goal() != null) {
+            clearCommitment();
+            adopted = AiTeamOrders.Revision.NONE;
+            disengaging = order.reason().equals("map_warning");
+            next = new Plan(Directive.FOLLOW_SIGNAL, order.goal(), order.reason());
+        }
         if (next.directive() != Directive.DEFEND_BASE && next.directive() != Directive.RECALL_SAFETY
                 && next.goal() != null && AiRouteEstimate.disconnected(obs.self().pos(), next.goal())) {
             Vec3 mid = midLaneAnchor(obs, AiTeamCoordinator.nextEnemyStructure(obs, obs.self().faction()));
@@ -808,15 +822,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         AiObservation.ObjectiveView recent = null;
         for (var obj : obs.objectives()) {
             if (obj.faction() != obs.self().faction()) continue;
-            float prior;
-            if (obj.isCrystal()) {
-                prior = knownCrystalHealth;
-                knownCrystalHealth = obj.health();
-            } else if (obj.isTower() && obj.tier() >= 2) {
-                prior = knownInnerHealth;
-                knownInnerHealth = obj.health();
-            } else continue;
-            if (obj.health() < prior) {
+            if (!obj.isCrystal() && !(obj.isTower() && obj.tier() >= 2)) continue;
+            Float prior = buildingHealth.put(obj.id(), obj.health());
+            if (prior != null && obj.health() < prior) {
                 lastHitStructure = obj.id();
                 structureAlarmUntil = now + 60;
             }

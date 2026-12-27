@@ -290,7 +290,27 @@ public final class TeamSignals {
         }
     }
 
-    /** AI observes only original wheel signals, never map coordinates or player responses. */
+    public record MapOrder(long version, long serial, UUID sender, int kind, double x, double z, long until) {}
+
+    /** A separate human-intent channel, never a world point, aim target, reply or status. */
+    public static List<MapOrder> ordersFor(com.myriad.game.ai.AiHeroPlayer player) {
+        if (ACTIVE.isEmpty() || !com.myriad.game.arena.MapSight.enabled() || Boolean.getBoolean("myriad.disableMapAI")
+                || com.myriad.character.skills.jie.JieState.isolated(player)) return List.of();
+        long version = TacticalMap.versionFor(player);
+        if (version <= 0) return List.of();
+        Faction team = teamOf(player);
+        var out = new ArrayList<MapOrder>();
+        for (var a : ACTIVE) {
+            if (!(a.target instanceof MapPoint point) || point.version != version
+                    || !a.visibleTo(team, player.level()) || !a.valid()) continue;
+            var author = AiMatchRuntime.seat(a.sender);
+            if (author != null && author.isHuman() && author.faction() == team)
+                out.add(new MapOrder(version, a.serial, a.sender, a.kind, point.x, point.z, a.until));
+        }
+        return List.copyOf(out);
+    }
+
+    /** The existing AI wheel channel remains world-only. */
     public static List<TeamSignalsPayload.Entry> activeSignalsFor(Faction team, ServerLevel level) {
         if (team == null || level == null) return List.of();
         var out = new ArrayList<TeamSignalsPayload.Entry>();

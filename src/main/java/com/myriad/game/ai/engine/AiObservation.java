@@ -4,6 +4,7 @@ import com.myriad.game.Faction;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.game.signal.TeamSignals.MapOrder;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
@@ -32,7 +33,16 @@ public record AiObservation(
         List<EnemyCue> enemyCues,
         OwnerHints ownerHints,
         List<Vec3> visibleActors,
-        List<Vec3> visibleEmplacements) {
+        List<Vec3> visibleEmplacements,
+        List<MapOrder> mapOrders) {
+
+    public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
+            List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
+            List<HazardView> visibleHazards, List<SignalView> teamSignals, ArenaContext arena, List<EnemyCue> enemyCues,
+            OwnerHints hints, List<Vec3> actors, List<Vec3> emplacements) {
+        this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards, teamSignals,
+                arena, enemyCues, hints, actors, emplacements, List.of());
+    }
 
     /** Reticle/chain prompts depend on contact with a target. Release them with the observed frame. */
     public enum TwinQ { NONE, PULL, LEAP }
@@ -67,7 +77,7 @@ public record AiObservation(
     /** Only proprioception is immediate. All external information belongs to the delayed frame. */
     public AiObservation withSelf(SelfState liveSelf) {
         return new AiObservation(tick, liveSelf, allies, visibleEnemies, objectives, camps, visibleBarriers,
-                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements);
+                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements, mapOrders);
     }
 
     public EnemyCue cueFor(UUID enemyId) {

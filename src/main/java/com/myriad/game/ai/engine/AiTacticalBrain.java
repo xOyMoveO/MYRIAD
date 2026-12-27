@@ -360,7 +360,7 @@ public final class AiTacticalBrain implements AiSeatController {
                 || self.pos().distanceToSqr(cachedMacroGoal) < 8 * 8) return false;
         if (self.health() < lastMicroHealth || self.hpRatio() < .7f || self.manaRatio() < .2f
                 || self.isCrowdControlled() || self.casting() || self.dashing()) return false;
-        if (!obs.teamSignals().isEmpty() || !obs.visibleHazards().isEmpty() || !obs.visibleBarriers().isEmpty()) return false;
+        if (!obs.mapOrders().isEmpty() || !obs.teamSignals().isEmpty() || !obs.visibleHazards().isEmpty() || !obs.visibleBarriers().isEmpty()) return false;
         if (macroAdvisor != null && (macroAdvisor.isDefendingBase() || macroAdvisor.isDisengaging())) return false;
         for (var enemy : reactionBuffer.trackedEnemies()) {
             if (self.pos().distanceToSqr(enemy.lastKnownPos) <= 40 * 40) return false;
