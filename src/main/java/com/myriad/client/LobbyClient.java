@@ -58,6 +58,7 @@ public final class LobbyClient {
                     false, () -> { if (current != null && current.position() > 0) send("leave", ""); });
             ScreenEvents.afterTick(screen).register(owner -> {
                 button.visible = button.active = current != null && current.position() > 0;
+                if (owner instanceof ThemeScreen theme) theme.reserveQueueStrip(button.active ? button.getX() : width);
                 if (!button.active) return;
                 if (!owner.children().contains(button)) Screens.getWidgets(owner).add(button);
                 int seconds = current.waitedSeconds();

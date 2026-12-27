@@ -1,6 +1,13 @@
 package com.myriad.client;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.util.Arrays;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
@@ -21,6 +28,8 @@ final class InterfaceCapture {
     private static final int[][] SIZES = {{960,540,2},{1280,720,3},{960,600,3},{1260,540,3},{1600,450,3}};
     private static final String[] SCENES = {"1080p","1440p","16x10","21x9","32x9"};
     private long baseline;
+    private ServerSocket loopback;
+    private ServerData target;
     private static long heapUsed() {
         return Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
     }
@@ -46,6 +55,14 @@ final class InterfaceCapture {
                 if (ticks > 170 && samples < elapsed.length) elapsed[samples++] = System.nanoTime() - start;
             });
         }
+        if (n == 11) {
+            press(title,"myriad.ui.replay");
+            var enter=new KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN,0,0);
+            if (!title.keyPressed(enter) || !title.keyPressed(enter) || !title.keyReleased(enter)
+                    || mc.gui.screen()!=title) throw new AssertionError("Intro skip activated a title action");
+        }
+        if (n == 14) press(title,"myriad.ui.replay");
+        if (n == 24 || n == 51 || n == 79 || n == 105 || n == 123 || n == 143 || n == 150) shot(mc,"opening-"+n);
         if (n == 180) shot(mc, "title");
         if (n == 275) {
             var w = mc.getWindow();
@@ -65,6 +82,9 @@ final class InterfaceCapture {
             System.out.println("[UI-PROBE] first settings synchronous open ns="+(System.nanoTime()-entered));
         }
         if (n == 300) shot(mc, "settings");
+        if (n == 302) press(mc.gui.screen(),"myriad.ui.ui_mode");
+        if (n == 306) shot(mc,"settings-lite");
+        if (n == 308) press(mc.gui.screen(),"myriad.ui.undo");
         if (n == 309) mc.gui.screen().onClose();
         if (n == 320) press(mc.gui.screen(), "menu.singleplayer");
         if (n == 345) shot(mc,"worlds");
@@ -149,9 +169,74 @@ final class InterfaceCapture {
             Arrays.sort(openings);
             System.out.printf("[UI-PROBE] 100 settings cycles: medianNs=%d p95Ns=%d maxNs=%d heapBefore=%d heapAfter=%d%n",
                     openings[49],openings[94],openings[99],baseline,heapUsed());
-            mc.stop();
+        }
+        if (t>=135) checkLocalConnection(mc,t-135);
+    }
+
+    /** A bound loopback endpoint deliberately delays the handshake. Closing it causes a real refusal on retry. */
+    private void checkLocalConnection(Minecraft mc,int t) {
+        try {
+            if(t==0) {
+                loopback=new ServerSocket(0,2,InetAddress.getByName("127.0.0.1"));
+                target=new ServerData("UI check","127.0.0.1:"+loopback.getLocalPort(),ServerData.Type.OTHER);
+                connect(mc);
+            }
+            if(t==9) shot(mc,"connecting");
+            if(t==13) {
+                if(!(mc.gui.screen() instanceof ConnectScreen)) throw new AssertionError("Missing cancel screen");
+                press(mc.gui.screen(),"gui.cancel");
+                if(mc.gui.screen()!=title) throw new AssertionError("Cancel did not return to parent");
+                loopback.close();
+            }
+            if(t==20) connect(mc);
+            if(t==55 || t==101) {
+                if(!(mc.gui.screen() instanceof DisconnectedScreen)) throw new AssertionError("Expected refusal");
+                shot(mc,t==55?"failure":"retry");
+            }
+            if(t==60) {
+                press(mc.gui.screen(),"myriad.ui.retry");
+                if(!(mc.gui.screen() instanceof ConnectScreen)) throw new AssertionError("Retry did not reconnect");
+            }
+            if(t==110) {
+                System.out.println("[UI-PROBE] loopback cancel, refusal, retry and second refusal passed");
+                mc.getWindow().setWindowed(640,480);
+                mc.options.guiScale().set(4);
+                mc.resizeGui();
+            }
+            if (t==118) {
+                StringBuilder reason=new StringBuilder();
+                for (int i=1;i<=35;i++) reason.append("Layout probe ").append(i).append('\n');
+                mc.gui.setScreen(new DisconnectedScreen(title,Component.translatable("connect.failed"),
+                        Component.literal(reason.toString())));
+            }
+            if (t==125) {
+                Screen screen=mc.gui.screen();
+                int buttons=0;
+                boolean scroll=false;
+                for (var child:screen.children()) {
+                    if (child instanceof Button button && button.visible) {
+                        if (button.getY()<0 || button.getBottom()>screen.height || button.getX()<0
+                                || button.getRight()>screen.width) throw new AssertionError("Recovery action clipped");
+                        buttons++;
+                    }
+                    if(child instanceof net.minecraft.client.gui.components.FittingMultiLineTextWidget reason)
+                        scroll=reason.showingScrollBar();
+                }
+                if(buttons!=2 || !scroll) throw new AssertionError("Long reason displaced recovery actions");
+                shot(mc,"long-error");
+            }
+            if(t==132) mc.stop();
+        } catch(IOException e) {
+            throw new AssertionError("Loopback probe unavailable",e);
+        } catch(RuntimeException | Error e) {
+            if(loopback!=null) try { loopback.close(); } catch(IOException close) { e.addSuppressed(close); }
+            throw e;
         }
     }
+    private void connect(Minecraft mc) {
+        ConnectScreen.startConnecting(title,mc,ServerAddress.parseString(target.ip),target,false,null);
+    }
+
     private static void press(Screen screen,String key) {
         for (var child:screen.children()) {
             if (child instanceof Button button && button.active && button.getMessage().getString().equals(Component.translatable(key).getString())) {

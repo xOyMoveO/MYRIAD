@@ -6,6 +6,7 @@ import com.myriad.client.gui.ClientOptionsScreen;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.AstralButton;
 import com.myriad.client.overlay.CharacterPortrait;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.MatchResultsStore;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.payload.PartyStatePayload;
@@ -22,11 +23,16 @@ import static com.myriad.client.gui.lobby.HeroArchiveScreen.label;
 
 /** Panel and world entrances share QueueLobby snapshots and the same action tokens. */
 public final class LobbyScreen extends Screen {
+    private static final Identifier LANE = Identifier.fromNamespaceAndPath("myriad", "textures/gui/astral/lane.png");
+    private static final Identifier RIFT = Identifier.fromNamespaceAndPath("myriad", "textures/gui/lobby/map_5v5.png");
+    private static final Identifier TRAINING = Identifier.fromNamespaceAndPath("myriad", "textures/gui/tutorial/page_training.png");
+    private final long opened = MenuMotion.nowMs();
+    private final int initialSky = rotatingSky();
     private final boolean afterRemake;
     private final HeroJournal journal = HeroJournal.get();
     private final HeroStage stage = new HeroStage();
     private final List<Button> context = new ArrayList<>();
-    private int x, y, w, h, mapH, row, nav;
+    private int x, y, w, h, mapH, row, nav, seats;
     private boolean training, queued, watching, spectate, realm, model;
     private String offer;
     private PartyStatePayload party;
@@ -85,10 +91,10 @@ public final class LobbyScreen extends Screen {
                 () -> minecraft.setScreenAndShow(new ClientOptionsScreen(this)));
         action(width - each - 5, top, each - 2, nav, label("close"), false, this::onClose);
 
-        int n = Math.max(3, s == null ? 3 : s.capacity() / 2);
+        seats = memberRows(s);
         int room = h - 60 - nav;
-        row = Math.clamp((room - 27) / n, 13, 34);
-        mapH = Math.clamp(room - row * n, 24, Math.max(30, w * 9 / 16));
+        row = Math.clamp((room - 24) / seats, 9, 34);
+        mapH = Math.clamp(room - row * seats, 17, Math.max(30, w * 9 / 16));
         int bw = w - 14;
         action(x + 7, y + 7, bw, mapH, label("modes"), false, () -> minecraft.setScreenAndShow(new Modes(this)));
         group = action(x + 7, y + mapH + 10, bw, 18, label(party.invitation() == 0 ? "party" : "pendingInvite"),
@@ -137,6 +143,11 @@ public final class LobbyScreen extends Screen {
         context.add(b);
         return b;
     }
+    private static int memberRows(LobbyNetworking.Snapshot s) {
+        // The host can switch mode while a larger party still exists.
+        return Math.max(LobbyClient.party().members().size(), s == null ? 3 : Math.max(3, s.capacity() / 2));
+    }
+
     private static boolean canSpectate(LobbyNetworking.Snapshot s) {
         var match = LobbyClient.aiSnapshot();
         return s != null && !s.participant() && !s.training() && !"disabled".equals(s.reason())
@@ -146,7 +157,7 @@ public final class LobbyScreen extends Screen {
     public void update() {
         if (main == null) return;
         var s = LobbyClient.snapshot();
-        if (((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
+        if (seats != memberRows(s) || ((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
                 || ((s != null && s.realmManaged()) != realm)
                 || spectate != canSpectate(s) || watching != (s != null && "watching".equals(s.reason()))
                 || !offer.equals(s == null ? "" : s.remakeOfferId())
@@ -185,17 +196,7 @@ public final class LobbyScreen extends Screen {
             g.fill(0, 0, width, height, Astral.INK);
             Astral.scene(g, "lobby", artWidth, height);
         }
-        int sky = journal.sky == 0 ? (int) ((System.currentTimeMillis() / 180000L) % 4) + 1 : journal.sky;
-        int tint = switch (sky) { case 1 -> 0x4683B1CE; case 3 -> 0x44B85638; case 4 -> 0x88141E57; default -> 0; };
-        g.fill(0, 0, width, height, tint);
-        if (Astral.motion() && sky != 2) {
-            long now = MenuMotion.nowMs();
-            for (int i = 0; i < 28; i++) {
-                int px = (int) ((i * 137L + now / (sky == 4 ? 42 : 94)) % width);
-                int py = (int) ((i * 73L + now / (sky == 3 ? 38 : 135)) % height);
-                g.fill(px, py, px + (sky == 4 ? 4 : 2), py + 1, sky == 3 ? 0xBBFFD9E3 : 0xBBE7F6FE);
-            }
-        }
+        atmosphere(g);
         if (model) stage.draw(g, journal.showcase(), x / 4, nav + 10, x * 3 / 4, height - nav * 2 - 23);
         g.fillGradient(0, 0, width, nav + 22, 0xF8071327, 0x00071327);
         g.fillGradient(0, height - nav - 36, width, height, 0x00071327, 0xF8071327);
@@ -246,53 +247,237 @@ public final class LobbyScreen extends Screen {
             Astral.label(g, lobby("count", state.count(), state.capacity()), x + w / 2, y + h - nav - 21, w - 20, 1f, Astral.MUTED);
     }
 
-    private static void map(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
-        if (mode.isEmpty()) return;
-        if ("3v3".equals(mode)) Astral.image(g, "lane", x, y, w, h);
-        else if ("5v5".equals(mode)) g.blit(Identifier.fromNamespaceAndPath("myriad", "textures/gui/lobby/map_5v5.png"),
-                x, y, x + w, y + h, 0, 1, 0, 1);
-        else Astral.image(g, "starfield", x, y, w, h);
-        g.fillGradient(x, y, x + w, y + h, 0x10061125, 0xFA061125);
-        var text = mode.equals("training") ? lobby("train")
-                : Component.literal(mode + "  ·  ").append(label(mode));
-        Astral.label(g, text, x + w / 2, y + h - 10, w - 6, 1.05f, Astral.WHITE);
+    private static int rotatingSky() {
+        return 1 + (int) (System.currentTimeMillis() / 180_000L % 4);
     }
 
+    /** Panel-only lighting. Locked skies do not change the world clock or weather. */
+    private void atmosphere(GuiGraphicsExtractor g) {
+        boolean animate = Astral.enabled() && Astral.motion() && Option.UI_BACKGROUND.on();
+        int sky = journal.sky != 0 ? journal.sky : animate ? rotatingSky() : initialSky;
+        switch (sky) {
+            case 1 -> {
+                g.fillGradient(0, 0, width, height, 0x344E96C2, 0x51C8ECED);
+                g.fillGradient(0, height / 3, width, height * 2 / 3, 0x00E0F1ED, 0x2EE0F1ED);
+                g.fillGradient(0, height * 2 / 3, width, height, 0x2EE0F1ED, 0x00E0F1ED);
+            }
+            case 2 -> g.fillGradient(0, 0, width, height / 2, 0x1532A5CF, 0x00FFF6D0);
+            case 3 -> g.fillGradient(0, 0, width, height, 0x5975327F, 0x42FF8D46);
+            case 4 -> g.fillGradient(0, 0, width, height, 0xBB071139, 0x5C223B6C);
+        }
+        if (!animate || !Option.UI_PARTICLES.on()) return;
+        long time = (MenuMotion.nowMs() - opened) * Option.UI_SPEED.value() / 100;
+        int particles = Math.max(1, Option.UI_PARTICLES.value() * (8 + 4 * Option.UI_QUALITY.value()) / 100);
+        int size = Math.clamp(height / 240, 1, 5);
+        g.enableScissor(0, nav + 4, x - 2, height - nav);
+        if (sky <= 2) {
+            // Thin terraced banks drift along the horizon, leaving faces and controls clear.
+            for (int i = 0; i < Math.min(6, particles); i++) {
+                int span = x / (4 + i % 3);
+                int px = (int) ((time / (62 + i * 7) + i * 199L) % (x + span)) - span;
+                int py = height * (sky == 1 ? 60 + i * 4 : 32 + i * 5) / 100;
+                int tint = sky == 1 ? 0x23E2FBFF : 0x18F5FAFF;
+                g.fillGradient(px, py, px + span, py + size * 6, tint, 0x00DDF5FF);
+                g.fillGradient(px + span / 5, py - size * 2, px + span * 3 / 4, py, 0x00DDF5FF, tint);
+            }
+        } else if (sky == 3) {
+            for (int i = 0; i < particles; i++) {
+                double phase = time * .0016 + i * 2.4;
+                int px = (int) ((i * 131L + time / 32) % x + 12 * Math.sin(phase));
+                int py = (int) ((i * 73L + time / (23 + i % 13)) % height);
+                g.pose().pushMatrix().translate(px, py).rotate((float) phase);
+                g.fill(-size, -size, size, size, 0xCDF3A2B2);
+                g.fill(0, 0, size * 2, size, 0xE8FFDBD6);
+                g.pose().popMatrix();
+            }
+        } else {
+            // Tangents on concentric orbits, with a short trailing arc behind each head.
+            for (int i = 0; i < particles; i++) {
+                double angle = i * 2.4 + time * .00008;
+                int r = height * (25 + i * 13 % 55) / 100;
+                for (int k = 0; k < 4; k++) {
+                    double a = angle - k * .023;
+                    float px = x * .53f + (float) Math.cos(a) * r;
+                    float py = height * .15f + (float) Math.sin(a) * r * .55f;
+                    g.pose().pushMatrix().translate(px, py).scale(1f, .55f).rotate((float) a);
+                    g.fill(0, -Math.max(1, r / 40), size, 1, ((170 - k * 41) << 24) | 0x9CCFFF);
+                    g.pose().popMatrix();
+                }
+            }
+        }
+        if (!Option.FLASH_LIMIT.on()) skyEvent(g, time % 37_000, size);
+        g.disableScissor();
+    }
+
+    /** One brief meteor and a separate distant rift per cycle. No callbacks or gameplay side effects. */
+    private void skyEvent(GuiGraphicsExtractor g, long time, int size) {
+        if (time >= 8_000 && time < 9_300) {
+            float t = (time - 8_000) / 1300f;
+            int alpha = Math.round(201 * (float) Math.sin(t * Math.PI));
+            g.pose().pushMatrix().translate(x * (.93f - .32f * t), height * (.12f + .15f * t)).rotate(1.24f);
+            g.fillGradient(-size, -height / 6, size, 0, 0x008CE3FF, (alpha << 24) | 0x8CE3FF);
+            g.fill(-size, -size, size, size, (alpha << 24) | 0xFFFBDC);
+            g.pose().popMatrix();
+        } else if (time >= 22_000 && time < 24_400) {
+            float light = (float) Math.sin((time - 22_000) * Math.PI / 2400);
+            int length = Math.max(1, Math.round(height * .053f * light));
+            int alpha = Math.round(155 * light);
+            g.pose().pushMatrix().translate(x * .83f, height * .56f).rotate(.42f);
+            for (int i = -3; i <= 3; i++) {
+                int py = i * length / 3;
+                int dx = i % 2 * size, spread = size * (4 - Math.abs(i));
+                g.fill(dx - spread, py, dx + spread, py + length / 3 + 1, (alpha / 3 << 24) | 0x63BBFF);
+                g.fill(dx - size, py, dx + size, py + length / 3 + 1, (alpha << 24) | 0xADF4F2);
+            }
+            g.pose().popMatrix();
+        }
+    }
+
+    private static Component modeName(String mode) {
+        return mode.equals("training") ? Component.translatable("training.myriad.map.ground")
+                : Component.literal(mode + "  ·  ").append(label(mode));
+    }
+
+    private static void landscape(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        var image = switch (mode) { case "3v3" -> LANE; case "5v5" -> RIFT; default -> TRAINING; };
+        float aspect = image == RIFT ? 3 : 16f / 9;
+        float u = Math.min(1, w / (h * aspect)), v = Math.min(1, h * aspect / w);
+        g.blit(image, x, y, x + w, y + h, (1 - u) / 2, (1 + u) / 2, (1 - v) / 2, (1 + v) / 2);
+    }
+
+    private static void map(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
+        if (mode.isEmpty()) return;
+        landscape(g, mode, x, y, w, h);
+        g.fillGradient(x, y, x + w, y + h, 0x10061125, 0xFA061125);
+        Astral.label(g, modeName(mode), x + w / 2, y + h - Math.min(10, h / 2), w - 6, 1.05f, Astral.WHITE);
+    }
+
+    /** All three previews are focusable. Only the separate action can enter training or return to the host queue. */
     private static final class Modes extends Screen {
+        private static final List<String> MODES = List.of("3v3", "5v5", "training");
         private final LobbyScreen parent;
-        Modes(LobbyScreen parent) { super(label("modes")); this.parent = parent; }
+        private final List<HallButton> cards = new ArrayList<>();
+        private String selectedMode;
+        private int gap, left, span, top, cardY, cardW, cardH, unit;
+        private float scale;
+        private AstralButton enter;
+
+        Modes(LobbyScreen parent) {
+            super(label("modes"));
+            this.parent = parent;
+            var state = LobbyClient.snapshot();
+            selectedMode = state == null || !MODES.contains(state.arena()) ? MODES.getFirst() : state.arena();
+        }
         @Override public boolean isPauseScreen() { return false; }
         @Override public void onClose() { minecraft.setScreenAndShow(parent); }
-        @Override protected void init() {
-            var s = LobbyClient.snapshot();
-            int w = (width - 32) / 3, h = Math.min(w * 9 / 16 + 28, height - 66);
-            int i = 0;
-            for (String mode : List.of("3v3", "5v5", "training")) {
-                boolean train = mode.equals("training");
-                boolean active = s != null && !s.participant() && !"disabled".equals(s.reason())
-                        && (train ? !"watching".equals(s.reason()) : mode.equals(s.arena()));
-                var message = train ? lobby("train") : Component.translatable("arena.myriad." + mode);
-                int x = 8 + i++ * (w + 8), y = (height - h) / 2;
-                var button = addRenderableWidget(new HallButton(x, y, w, h, message, active, () -> {
-                    onClose();
-                    if (train) parent.training();
-                }) {
-                    @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
-                        Astral.panel(g, x, y, w, h);
-                        int pad = isHoveredOrFocused() ? 3 : 6;
-                        map(g, mode, x + pad, y + pad, w - pad * 2, h - 23);
-                        Astral.label(g, label(active ? train ? "separate" : "host" : "inactive"),
-                                x + w / 2, y + h - 10, w - 8, 1, active ? Astral.JADE : Astral.MUTED);
-                    }
-                });
-                button.active = active;
-                button.setTooltip(Tooltip.create(active ? message : label("inactive")));
-            }
-            addRenderableWidget(new AstralButton(width / 2 - 42, height - 26, 84, 19, label("back"), false, this::onClose));
+
+        private static boolean allowed(LobbyNetworking.Snapshot s, String mode) {
+            if (s == null || s.participant() || "disabled".equals(s.reason())) return false;
+            if (mode.equals("training")) return !"watching".equals(s.reason());
+            return mode.equals(s.arena()) && (s.position() == 0 || mode.equals(s.queuedArena()));
         }
+
+        private Component status(LobbyNetworking.Snapshot s, String mode) {
+            if (s == null) return lobby("sync");
+            if (s.participant()) return lobby("reason.participant");
+            if ("disabled".equals(s.reason())) return lobby("reason.disabled");
+            if (mode.equals("training"))
+                return "watching".equals(s.reason()) ? label("leaveSpectate") : label("separate");
+            if (!mode.equals(s.arena())) return label("hostOnly", s.arena());
+            if (!s.reason().isEmpty()) return lobby("reason." + s.reason());
+            return label("host");
+        }
+
+        private void open() {
+            var s = LobbyClient.snapshot();
+            if (!allowed(s, selectedMode)) return;
+            onClose();
+            if (selectedMode.equals("training")) parent.training();
+        }
+
+        @Override protected void init() {
+            scale = Math.clamp(Math.min(width / 640f, height / 360f), 1f, 2.4f);
+            gap = Math.round(scale * 6);
+            unit = Math.round(scale * 19);
+            cardW = (Math.min(width, height * 2) - gap * 4) / 3;
+            span = cardW * 3 + gap * 2;
+            left = (width - span) / 2;
+            top = gap * 2 + unit;
+            cardH = Math.min(height * 28 / 100, cardW * 9 / 16 + unit);
+            cardY = height - unit - 2 * gap - cardH;
+
+            cards.clear();
+            for (String mode : MODES) {
+                int x = left + cards.size() * (cardW + gap);
+                var card = new HallButton(x, cardY, cardW, cardH, label("previewMode", modeName(mode)),
+                        false, () -> { selectedMode = mode; updateActions(); }) {
+                    @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
+                        var state = LobbyClient.snapshot();
+                        boolean canEnter = allowed(state, mode);
+                        boolean current = mode.equals(selectedMode);
+                        int pad = Math.max(2, gap / 2);
+                        int rim = current ? Astral.JADE : canEnter ? Astral.GOLD : 0xFF60728B;
+                        g.fill(x, cardY, x + cardW, cardY + cardH, current ? 0xF0114958 : Astral.INK);
+                        g.outline(x, cardY, cardW, cardH, rim);
+                        if (isHoveredOrFocused()) g.outline(x + 2, cardY + 2, cardW - 4, cardH - 4, Astral.GOLD);
+                        landscape(g, mode, x + pad, cardY + pad, cardW - 2 * pad, cardH - unit - pad);
+                        if (!canEnter) {
+                            g.fill(x + pad, cardY + pad, x + cardW - pad, cardY + cardH - unit, 0x89041122);
+                            Astral.icon(g, "lock", x + (cardW - unit) / 2, cardY + cardH / 2 - unit, unit);
+                        }
+                        Astral.label(g, Astral.body(modeName(mode)), x + cardW / 2, cardY + cardH - unit / 2,
+                                cardW - 2 * pad, scale, current ? Astral.WHITE : rim);
+                    }
+                };
+                card.setTooltip(null);
+                cards.add(addRenderableWidget(card));
+            }
+            int buttonW = Math.min(span / 3, unit * 7);
+            addRenderableWidget(new AstralButton(left, height - gap - unit, buttonW, unit,
+                    label("back"), false, this::onClose));
+            enter = addRenderableWidget(new AstralButton(left + span - buttonW, height - gap - unit, buttonW, unit,
+                    lobby("title"), true, this::open));
+            updateActions();
+        }
+
+        private void updateActions() {
+            var s = LobbyClient.snapshot();
+            enter.active = allowed(s, selectedMode);
+            enter.setMessage(!enter.active ? label("inactive") : selectedMode.equals("training")
+                    ? lobby(s.training() ? "training_controls" : "train") : label("queuePanel"));
+        }
+        @Override public void tick() { updateActions(); }
+
         @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
+            // Passing over a card to reach the action must never change where that action takes the player.
+            String shown = selectedMode;
+            boolean keyboard = minecraft.getLastInputType().isKeyboard();
+            for (int i = 0; i < cards.size(); i++) {
+                var card = cards.get(i);
+                if (keyboard ? card.isFocused() : card.isMouseOver(mx, my)) shown = MODES.get(i);
+            }
+            updateActions();
+            var s = LobbyClient.snapshot();
+            int end = cardY - gap;
             Astral.scene(g, "starfield", width, height);
-            g.centeredText(font, title, width / 2, 11, Astral.GOLD);
+            g.fill(0, 0, width, height, 0x91071325);
+            Astral.label(g, Astral.heading(title), width / 2, gap + unit / 2, span, scale * 1.25f, Astral.GOLD);
+            landscape(g, shown, left, top, span, end - top);
+            g.fillGradient(left, top, left + span, end, 0x22081628, 0xF3091528);
+            g.outline(left, top, span, end - top, Astral.GOLD);
+            Astral.label(g, Astral.heading(modeName(shown)), width / 2, end - 5 * unit / 2,
+                    span - 2 * gap, scale * 1.45f, Astral.WHITE);
+            Astral.label(g, Astral.body(label("detail." + shown)), width / 2, end - 3 * unit / 2,
+                    span - 2 * gap, scale, Astral.WHITE);
+            Astral.label(g, Astral.body(status(s, shown)), width / 2, end - unit / 2, span - 2 * gap,
+                    scale, allowed(s, shown) ? Astral.JADE : Astral.GOLD);
+            // The snapshot's count belongs to the retained ticket's mode, even after a host switch.
+            if (s != null && shown.equals(s.position() > 0 ? s.queuedArena() : s.arena()) && s.capacity() > 0) {
+                int available = span - enter.getWidth() * 2 - 2 * gap;
+                Astral.label(g, lobby("count", s.count(), s.capacity()), width / 2,
+                        height - gap - unit / 2, available, scale, Astral.WHITE);
+            }
             super.extractRenderState(g, mx, my, partial);
         }
     }

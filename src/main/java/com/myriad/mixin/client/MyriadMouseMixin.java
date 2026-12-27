@@ -35,6 +35,10 @@ public abstract class MyriadMouseMixin {
     @Inject(method="onButton",at=@At("HEAD"),cancellable=true)
     private void myriad$placementClick(long window,MouseButtonInfo button,int action,CallbackInfo ci) {
         if(window!=Minecraft.getInstance().getWindow().handle()) return;
+        if (action == com.mojang.blaze3d.platform.InputConstants.PRESS
+                && Minecraft.getInstance().gui.overlay() instanceof net.minecraft.client.gui.screens.LoadingOverlay) {
+            com.myriad.client.gui.astral.Opening.skipLoading(button.button());
+        }
         MouseInput event=new MouseInput(button.button(),action);
         MyriadClient.onMouseButton(event);
         if(event.isCanceled())ci.cancel();
