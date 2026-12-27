@@ -19,8 +19,16 @@ public final class Trial {
     private static volatile View view;
     private static Launch launch;
     private static Lesson lesson;
+    private static volatile String phase;
+    private static volatile boolean abort;
+    public static void requestAbort() { if (phase!=null) abort=true; }
+    public static boolean aborting() { return abort; }
+    public static String loadingPhase() { return abort ? "正在安全退出…" : phase; }
+    static void stage(String value) { phase=value; }
 
     public static void prepare(Path path, UUID owner, TrialStore store, TrialStore.Progress p, Course course) {
+        abort=false;
+        phase="正在创建本地世界";
         pending = new Launch(path, owner, store, p, course);
     }
     static void publish(View next) { view = next; }
@@ -43,10 +51,15 @@ public final class Trial {
     public static void arrow(ServerPlayer p, com.myriad.character.skills.luoxia.LuoxiaBow.ShotContext shot) {
         if (lesson!=null && lesson.player==p && lesson.run!=null) lesson.run.arrow(shot);
     }
+    public static boolean canRecall(ServerPlayer p) {
+        return lesson!=null && lesson.player==p && lesson.course.id().equals("p07");
+    }
     public static void recall(ServerPlayer p) {
-        if (lesson==null || lesson.player!=p || !(lesson.run instanceof Chapter chapter)) return;
-        chapter.teleport(1);
-        chapter.recalled();
+        if (lesson==null || lesson.player!=p) return;
+        if (lesson.run instanceof Chapter chapter) {
+            chapter.teleport(1);
+            chapter.recalled();
+        }
     }
     public static boolean farm(LivingEntity entity,ServerPlayer hitter) {
         return lesson!=null && lesson.run!=null && lesson.run.farm(entity,hitter);
@@ -69,10 +82,12 @@ public final class Trial {
         lesson = null;
     }
     public static void login(ServerPlayer player) {
-        if (!owns(player)) return;
+        if (!owns(player) || abort) return;
+        stage("正在搭建星轨");
         ModState.setEnabled(true);
         try {
             lesson = new Lesson(player, launch.course, launch.store, launch.progress);
+            stage("角色已就绪");
         } catch (RuntimeException e) {
             com.myriad.Myriad.LOGGER.error("Unable to start lesson",e);
             view = new View(Course.Step.MOVE,"课程初始化失败，按 Esc 退出重试",true,false,false);
@@ -92,7 +107,7 @@ public final class Trial {
     }
 
     public static boolean finished() { return active == null && pending == null; }
-    public static void cancel() { pending = null; }
+    public static void cancel() { pending=null; phase=null; abort=false; }
     public static boolean active(MinecraftServer server) { return server != null && server == active; }
 
     public static void starting(MinecraftServer server) {

@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import static com.myriad.client.gui.astral.Astral.*;
 
@@ -33,6 +34,13 @@ public final class ScreenDecorations {
                 decorateConnection(mc,connecting);
             } else if (page instanceof DisconnectedScreen || page instanceof LevelLoadingScreen
                     || page instanceof SafetyScreen || page instanceof CreateWorldScreen || page instanceof ConfirmScreen) {
+                if (page instanceof LevelLoadingScreen && com.myriad.game.intro.Trial.loadingPhase()!=null) {
+                    ScreenKeyboardEvents.allowKeyPress(page).register((p,key)->{
+                        if (key.key()!=InputConstants.KEY_ESCAPE || mc.gui.screen()!=p) return true;
+                        com.myriad.game.intro.Trial.requestAbort();
+                        return false;
+                    });
+                }
                 if(enabled() && Option.UI_LOADING.on() && !(mc.level!=null && page instanceof ConfirmScreen))
                     styleActions(page);
                 ScreenEvents.afterBackground(page).register((p,g,mx,my,dt)->{
@@ -43,6 +51,11 @@ public final class ScreenDecorations {
                         image(g,"sigil",w/2-h/9,h/9,h*2/9,h*2/9);
                     } else scene(g,"title",w,h);
                     g.fill(0,0,w,h,0xb0080f20);
+                    var phase=com.myriad.game.intro.Trial.loadingPhase();
+                    if (p instanceof LevelLoadingScreen && phase!=null) {
+                        label(g,Component.literal("✦  星璃 · "+phase),w/2,h-30,w-18,1,GOLD);
+                        label(g,Component.literal("Esc 取消加载，等待本地服务器安全关闭。"),w/2,h-15,w-18,1,WHITE);
+                    }
                 });
             } else if (page instanceof ChatScreen) {
                 ScreenEvents.afterBackground(page).register((p,g,mx,my,dt)->{

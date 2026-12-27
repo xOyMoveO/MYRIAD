@@ -122,6 +122,18 @@ final class TrialPlay {
             case "s3" -> {
                 shot(21.5);
                 if (!Trial.view().hint().contains("2/20")) throw new AssertionError("arrow "+Trial.view());
+                if ("1".equals(System.getenv("MYRIAD_TRIAL_SCORE"))) {
+                    for (int attempt=1;attempt<10;attempt++) shot(21.5);
+                    expect(DONE);
+                    if (!Trial.view().hint().startsWith("SSS") || !Trial.view().saved()) throw new AssertionError(Trial.view());
+                    client.runOnClient(mc -> {
+                        try {
+                            var profile=new com.myriad.game.intro.TrialStore(mc.gameDirectory.toPath(),mc.getUser().getProfileId()).read();
+                            if (!profile.book.badges.containsAll(java.util.Set.of(3,4)) || profile.completed)
+                                throw new AssertionError("Scoring awarded the wrong honours");
+                        } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+                    });
+                }
             }
             case "s4" -> {
                 move(10);

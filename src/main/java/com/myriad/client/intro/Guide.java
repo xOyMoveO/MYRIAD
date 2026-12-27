@@ -184,6 +184,10 @@ final class Guide {
         };
     }
 
+    static boolean speaking() {
+        return voice!=null && Minecraft.getInstance().getSoundManager().isActive(voice);
+    }
+
     static void replay() {
         if (previous==null) return;
         subtitle=90;

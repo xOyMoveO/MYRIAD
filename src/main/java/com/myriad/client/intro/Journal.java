@@ -75,7 +75,7 @@ final class Journal extends Screen {
                 default -> store.read();
             };
             switch(name) {
-                case "重置断点" -> next.checkpoint="";
+                case "重置断点" -> { next.checkpoint=""; next.checkpoints.clear(); }
                 case "重置成绩" -> next.book.records.clear();
                 case "重置荣誉" -> next.book.badges.clear();
                 case "恢复询问" -> { next.offers=0; next.skipped=false; next.started=false; }

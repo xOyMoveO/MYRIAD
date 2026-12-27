@@ -31,7 +31,7 @@ public final class RecordBook {
     public static String grade(int score) {
         return score<60?"未通过":score<70?"C":score<80?"B":score<90?"A":score<95?"S":score<100?"SS":"SSS";
     }
-    public static int score(int points,boolean terminal) { return Math.clamp(points*5,0,terminal?100:59); }
+    public static int score(int points,boolean terminal) { return Math.clamp((long)points*5,0,terminal?100:59); }
 
     public void record(Course course,Exercise.Mode mode,boolean assisted,int score,int ticks,int streak) {
         String key=course.id()+"/"+course.hero()+"/"+mode+"/"+course.version()+"/"+(assisted?"assist":"normal");

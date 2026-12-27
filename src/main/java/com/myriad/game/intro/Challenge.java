@@ -7,7 +7,6 @@ import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.signal.TeamSignalKind;
-import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;

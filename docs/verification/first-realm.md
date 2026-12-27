@@ -30,7 +30,7 @@
 
 - 声音入口按步骤查找 `myriad:intro/xingli/<小写步骤名>`。缺少录音时沿用界面反馈和中文台词，角色与界面音量分别生效。关闭声音仍保留任务文字。
 - G01–G10 设计评审、星璃正式模型、动作表情、配音、原创主题分轨、独立星空和最终场景均未签收。代理截图只用于检查界面与流程。
-- 真实客户端开启代理后跑通首课，捕获[任务与代理](../../art_source/experience/intro/guide.png)和[已保存结业页](../../art_source/experience/intro/result.png)。测试检查开场后的相机、结业、暂停和回收。一次提前越过兵线的测试触发阵亡并退回集合，此后夹具等待兵线再推进。截图为 B4 阶段，后续菜单有调整。
+- 真实客户端开启代理后跑通首课，捕获[任务与代理](../../art_source/experience/intro/guide.png)和[已保存结业页](../../art_source/experience/intro/result.png)。测试检查开场后的相机、结业、暂停和回收。一次提前越过兵线的测试触发阵亡并退回集合，此后夹具等待兵线再推进。链接已更新至集成复测帧。
 
 ## B5 · 重练与帮助
 
@@ -59,3 +59,28 @@
 - 用 `MYRIAD_TRIAL_LIST=p01,p02,p03,p04 MYRIAD_TRIAL_PLAY=1 MYRIAD_TRIAL_SMOKE=4 python tools/mcpfabric/dev-session.py smoke` 逐世界运行，每个编号一个新会话。P01、P02 和 P04 达到结算，P03 锁定后退到第二段。初测图腾被误判为无阵营，修复后复测通过。
 - 后续一轮串行 P05–P08、S1–S8 共 12 次实际启动、暂停与退出，测试普通存档清单不变。P06 近距练习、P07 回城、死亡回顾和返程达成。P08 检查四席。另用真实战斗结算入口和放大的夹具伤害，跑通 P03 双塔、P05 营地和 P08 破晶。并非 2v2 完整局平衡验证。
 - 八专项均进场并观测部分回合。补刀 1 项、闪避 1 项、强化箭 2 项、连招前两节点、救援 2 项、反杀首轮距离项、拆塔 4 项、指挥 4 项。未全量穷举 16 课与各英雄、难度、辅助、跳步的全部组合。仍需校准超时、难度、经济节奏与真实按键可达性。
+
+## B7 · 集成复核
+
+- 启动状态跟随实际本地服和场景进度。加载时 Esc 发出取消请求，等连接可安全断开后再回收。角色初始化成功后写入开始状态，三条基础路线分别保留断点。暂停中可重练、慢放示范或切入独立辅助场次。退回标题后才开放档案替换。主菜单和本地设置提供入口，临时世界不进入万象最近列表、封面或原版快速启动日志。
+- 本地音乐通道预留 `myriad:bgm_astral_intro_welcome`、`_explore`、`_battle`、`_end` 四种切换事件。录音播放时压低该通道。没有可用资源时保留文字提示与界面提示音。尚未交付同步分轨或正式录音。
+- [首课](../../art_source/experience/intro/guide.png) · [结业页](../../art_source/experience/intro/result.png) · [试炼档案](../../art_source/experience/intro/journal.png) · [课程目录](../../art_source/experience/intro/catalogue.png) 均为隔离实例实机帧。保留原始分辨率。星璃与浮台均为代理。
+
+### 实机与性能
+
+- `MYRIAD_TRIAL_FLOW=1 MYRIAD_TRIAL_METRICS=1 MYRIAD_TRIAL_CAPTURE=1 MYRIAD_TRIAL_PLAY=1 MYRIAD_TRIAL_SMOKE=1 python tools/mcpfabric/dev-session.py smoke` 使用独立身份。真实控件进入快捷绑键与首课，示范期间世界停止，Esc 接管，脚本推进天刑实战，结业后从暂停页退出，再从标题打开档案与课程。测试输入经控件回调和服务端动作入口，未替代真人键鼠确认。
+- 单次隐藏客户端、854×480、GUI 2 倍。进入至首个场景画面约 2.30 秒，跳过开场。课程调度 `Trial.tick` 554 次，平均 0.456 ms、P95 1.079 ms。任务绘制 `TrialClient.draw` 1733 次，平均 0.037 ms、P95 0.058 ms。数据仅覆盖这两个方法，包含暂停页提前返回的绘制样本。未测全机帧率差、显存、堆长期变化及第三方组合。
+- `MYRIAD_TRIAL_RECOVERY=1 MYRIAD_TRIAL_METRICS=1 MYRIAD_TRIAL_SMOKE=2 python tools/mcpfabric/dev-session.py smoke` 触发加载取消后返回标题，再分别用 1.67、1.53 秒重复进入。验证服务器停止、目录消失、会话和战斗状态清空。另建同名普通集成服作为对照，未继承初境或战斗开关。测试实例普通存档清单不变。未在真实用户存档或正式服务器执行。
+- 编译和命名空间检查通过，JAR 中的两份课程定义与源文件逐字节一致，未打包实机夹具。客户端 56,727 项断言通过。服务端独立回归通过 `training_ui`、`tactical_belt_and_hub`、`tactical_map`、`ai_perception`、`luoxia_sweet_spot`、`qingluo_buds`。
+- `python tools/fabric/run-ci-gametests.py --offline lane_rewards` 在初境分支与单独检出的基础版本 `70a56829` 均失败在 `ArenaFixtureChecks.laneRewards` 的首波补刀 84 经验、共享 66 经验断言。未放宽断言，未调整正式收益。构建保留刻衡既有两条中文成长说明提醒。
+
+### 后续依赖与回退
+
+1. 战术地图远程协议和 AI 合流后，对齐团队信号入口、地图可见性和按键设置，补 P06 跨线落点、AI 合理拒绝、队友回应与再次下令。此前 P06 只练近距。S8 使用五种近距轮盘语义。
+2. 场景为主轴白盒，单一营地和短线 AI 是实操夹具。侧岛、星空、图层美术、星璃资产、逐招精确幽灵轨迹、完整多语言与混音待补齐。荣誉仅在档案内展示，未接外部服务器展示协议。
+3. 待五名首次玩家测试时长与误触、术语和引导舒适度，补完整首课录像、长局 AI 调优、灵苞与蓄力手操、不同难度全流程、真实掉电恢复、次元之界回连、画质和第三方组合验证。未签收正式发布。
+4. 启动异常使用 `-Dmyriad.disableIntro=true`，保留用户档案。回退至无初境版本前先退出教学世界，原训练场、图文指南与正式存档无需迁移。
+
+### 档案回读复核
+
+`MYRIAD_TRIAL_SCORE=1 MYRIAD_TRIAL_COURSE=s3 MYRIAD_TRIAL_PLAY=1 MYRIAD_TRIAL_SMOKE=1 python tools/mcpfabric/dev-session.py smoke` 连续十发在实际甜区松弦，命中累计 20 项，结算 100 分 SSS。读回档案确认银、金纪念徽章已解锁，未误写天刑首课完成。这里是脚本射击，不能作为玩家精度分布。

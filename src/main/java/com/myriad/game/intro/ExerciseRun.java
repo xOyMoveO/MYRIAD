@@ -1,23 +1,17 @@
 package com.myriad.game.intro;
 
 import com.myriad.character.CharacterActions;
-import com.myriad.character.FirstGroupGrowth;
-import com.myriad.combat.DamageCalc;
-import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.Faction;
-import com.myriad.game.ai.AiHeroPlayer;
-import com.myriad.game.arena.*;
+import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.lane.*;
 import com.myriad.game.signal.*;
 import com.myriad.player.*;
-import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.game.intro.Island.*;
 

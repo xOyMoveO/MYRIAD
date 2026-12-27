@@ -20,9 +20,10 @@ public record Exercise(String id,String title,String hero,List<String> goals) {
         return new Course(id,1,role,FirstGroupSkills.node(role,2).getId(),FirstGroupSkills.node(role,3).getId(),
                 FirstGroupSkills.node(role,6).getId(),List.of(Course.Step.DRILL,Course.Step.DONE));
     }
-    public static Map<String,Exercise> all() { return Definitions.ALL; }
-    private static final class Definitions {
-        static final Map<String,Exercise> ALL=read();
+    private static Map<String,Exercise> definitions;
+    public static synchronized Map<String,Exercise> all() {
+        if (definitions==null) definitions=read();
+        return definitions;
     }
     private static Map<String,Exercise> read() {
         try (var input=Exercise.class.getResourceAsStream("/data/myriad/intro/exercises.json")) {

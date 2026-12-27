@@ -41,6 +41,8 @@ public final class TrialStore {
         public int offers;
         public boolean skipped, started, completed;
         public String checkpoint = "";
+        public int courseVersion=1;
+        public java.util.Map<String,String> checkpoints=new java.util.HashMap<>();
         public String course = "intro.thunder", hero = "tianxing";
         public Exercise.Mode mode=Exercise.Mode.STANDARD;
         public RecordBook book=new RecordBook();
@@ -61,7 +63,7 @@ public final class TrialStore {
         try {
             var source=com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonObject();
             if (!source.has("version") || !java.util.Set.of("version","offers","started","completed","skipped","checkpoint",
-                    "course","hero","practised","mode","book").containsAll(source.keySet()))
+                    "course","hero","practised","mode","book","courseVersion","checkpoints").containsAll(source.keySet()))
                 throw new IOException("Unknown trial profile");
             var value = JSON.fromJson(source, Progress.class);
             if (value == null || value.version != 1 || value.offers < 0 || value.offers > 3 || value.checkpoint == null || value.practised == null || value.course == null || value.book == null || value.mode == null)
@@ -69,6 +71,13 @@ public final class TrialStore {
             if (!java.util.Set.of("intro.thunder","intro.sunset","intro.dew").containsAll(value.practised)
                     || value.hero==null || value.checkpoint.length()>32 || !value.course.matches("intro\\.(thunder|sunset|dew)|p0[1-8]|s[1-8]"))
                 throw new IOException("Invalid trial course");
+            if (value.checkpoints==null || value.checkpoints.size()>3 || value.courseVersion<1
+                    || !com.myriad.character.FirstGroupSkills.active(value.hero))
+                throw new IOException("Invalid course identity");
+            for (var e:value.checkpoints.entrySet()) {
+                if (!java.util.Set.of("intro.thunder","intro.sunset","intro.dew").contains(e.getKey())
+                        || e.getValue()==null || e.getValue().length()>32) throw new IOException("Invalid checkpoint");
+            }
             value.book.validate();
             return value;
         } catch (RuntimeException ex) { throw new IOException("Invalid trial profile", ex); }

@@ -46,7 +46,14 @@ public record Course(String id, int version, String hero, String prelearn, Strin
             var result = new LinkedHashMap<String,Course>();
             var list = new Gson().fromJson(new InputStreamReader(Objects.requireNonNull(input), StandardCharsets.UTF_8), Course[].class);
             for (var row : list) if (result.put(row.id, row) != null) throw new IllegalArgumentException("Duplicate " + row.id);
-            if (!result.containsKey("intro.thunder")) throw new IllegalArgumentException("Intro missing");
+            if (!result.keySet().equals(Set.of("intro.thunder","intro.sunset","intro.dew")))
+                throw new IllegalArgumentException("Incomplete introduction");
+            for (var course : result.values()) {
+                if (course.steps.getFirst()!=Step.MOVE || course.steps.contains(Step.DRILL)
+                        || course.steps.indexOf(Step.GATHER)<0
+                        || course.steps.indexOf(Step.ARRIVE)!=course.steps.indexOf(Step.GATHER)+1)
+                    throw new IllegalArgumentException("Unreachable rally in "+course.id);
+            }
             return Collections.unmodifiableMap(result);
         } catch (Exception e) { throw new IllegalStateException("Invalid trial definitions", e); }
     }

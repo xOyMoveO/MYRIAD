@@ -2,7 +2,6 @@ package com.myriad.game.intro;
 
 import com.mojang.authlib.GameProfile;
 import com.myriad.character.CharacterActions;
-import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.*;
@@ -116,7 +115,6 @@ final class Escort {
 
     private void discard(AiHeroPlayer ai) {
         if (ai==null) return;
-        AbilityRuntime.clear(ai);
         PlayerLifecycleSystem.clearMatchPlayerState(ai);
         ai.discardEphemeralResources();
         if (!ai.isRemoved()) ai.level().removePlayerImmediately(ai,Entity.RemovalReason.DISCARDED);

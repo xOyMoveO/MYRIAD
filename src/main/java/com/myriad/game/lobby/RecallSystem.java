@@ -22,7 +22,7 @@ public final class RecallSystem {
     private static boolean eligible(ServerPlayer p) {
         if (com.myriad.character.skills.jie.JieState.isolated(p)) return false;
         return p.isAlive() && !p.isSpectator() && !p.isPassenger() && ModState.isActiveFor(p)
-                && (com.myriad.game.intro.Trial.owns(p) || com.myriad.game.arena.MatchArena.isArenaLevel(p.level()))
+                && (com.myriad.game.intro.Trial.owns(p) ? com.myriad.game.intro.Trial.canRecall(p) : com.myriad.game.arena.MatchArena.isArenaLevel(p.level()))
                 && TrainingGround.canFight(p)
                 && com.myriad.character.CharacterType.byId(PlayerDataProvider.get(p).getCharacterId()) != null;
     }

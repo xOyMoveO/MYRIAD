@@ -29,6 +29,7 @@ public final class TrialClient {
     static String warning = "";
 
     private TrialClient() {}
+    public static boolean speaking() { return Guide.speaking(); }
     public static boolean enabled() { return !Boolean.getBoolean("myriad.disableIntro"); }
     static TrialStore profile() throws IOException {
         return new TrialStore(Minecraft.getInstance().gameDirectory.toPath(), SkillKeyGuide.profile());
@@ -53,7 +54,15 @@ public final class TrialClient {
     public static void open(Screen parent) {
         var mc = Minecraft.getInstance();
         if (mc.level == null && mc.getConnection() == null && !launching && enabled())
-            mc.gui.setScreen(new TrialScreen(parent, TrialScreen.Page.WELCOME));
+            mc.gui.setScreen(new TrialScreen(parent, landing()));
+    }
+
+    private static TrialScreen.Page landing() {
+        try {
+            var progress=profile().read();
+            if (progress.completed || progress.skipped && !progress.started) return TrialScreen.Page.ROUTES;
+        } catch (Exception e) { problem(e); }
+        return TrialScreen.Page.WELCOME;
     }
 
     static String keys(String raw) {
@@ -94,6 +103,10 @@ public final class TrialClient {
     }
 
     public static void tick(Minecraft mc) {
+        if (Trial.aborting() && Trial.active(mc.getSingleplayerServer()) && mc.player!=null && mc.level!=null) {
+            mc.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+            return;
+        }
         Guide.tick(mc);
         if (Trial.active(mc.getSingleplayerServer()) && mc.gui.screen() instanceof PauseScreen pause && pause.isPauseScreen()) {
             mc.gui.setScreen(new TrialScreen(null, TrialScreen.Page.PAUSE));
@@ -166,15 +179,15 @@ public final class TrialClient {
                     : exercise.asCourse(hero!=null ? hero : selected==null ? p.hero : exercise.hero());
             if (mode!=null) p.mode=mode;
             p.hero=course.hero();
-            if (!course.id().equals(p.course)) p.checkpoint="";
+            if (p.courseVersion!=course.version()) { p.checkpoint=""; p.checkpoints.clear(); }
+            else if (!course.id().equals(p.course)) p.checkpoint=p.checkpoints.getOrDefault(course.id(),"");
+            p.courseVersion=course.version();
             p.course=course.id();
             lease = store.create();
             Trial.prepare(lease.world(), SkillKeyGuide.profile(), store, p, course);
             var source = LevelStorageSource.createDefault(lease.root());
             var settings = new LevelSettings("万象初境", GameType.ADVENTURE, LevelSettings.DifficultySettings.DEFAULT,
                     false, WorldDataConfiguration.DEFAULT);
-            p.started = true;
-            store.save(p);
             new WorldOpenFlows(mc, source).createFreshLevel("trial", settings, new WorldOptions(6, false, false),
                     WorldPresets::createTestWorldDimensions, retry);
             // Fabric may defer doWorldLoad. Keep the lease until failure or return to title.

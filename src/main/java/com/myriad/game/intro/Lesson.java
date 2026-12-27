@@ -7,7 +7,6 @@ import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.CharacterActions;
-import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.game.Faction;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.network.BattleSnapshots;
@@ -50,11 +49,18 @@ final class Lesson {
         this.repeat = progress.practised.contains(course.id());
         var level = player.level();
         Island.build(level);
+        Trial.stage("正在准备角色");
         reset(safeCheckpoint(progress.checkpoint));
+        if (!Trial.aborting()) {
+            progress.started=true;
+            save(safeCheckpoint(progress.checkpoint));
+        }
+        publish();
     }
 
     private String safeCheckpoint(String id) {
-        return Set.of("LEARN","CAST","POWER","GATHER").contains(id) ? id : "";
+        if (!Set.of("LEARN","CAST","POWER","GATHER").contains(id)) return "";
+        return course.steps().contains(Course.Step.valueOf(id)) ? id : "";
     }
 
     void close() {
@@ -103,10 +109,10 @@ final class Lesson {
             escort=new Escort(player);
             if (step()!=GATHER) escort.patients();
         } else {
-        dummy = JiarenManager.createPracticeTarget(player);
-        if (dummy == null) throw new IllegalStateException("No trial target");
-        dummy.setPos(.5,Y,12.5);
-        dummy.setNoGravity(true);
+            dummy = JiarenManager.createPracticeTarget(player);
+            if (dummy == null) throw new IllegalStateException("No trial target");
+            dummy.setPos(.5,Y,12.5);
+            dummy.setNoGravity(true);
         }
         BattleSnapshots.syncPlayerHud(player,true);
         publish();
@@ -260,6 +266,8 @@ final class Lesson {
         if (debug) return;
         try {
             progress.checkpoint = checkpoint;
+            if (checkpoint.isEmpty()) progress.checkpoints.remove(course.id());
+            else progress.checkpoints.put(course.id(),checkpoint);
             store.save(progress);
             pendingSave = null;
         } catch (IOException error) {
@@ -285,17 +293,28 @@ final class Lesson {
     void action(String action) {
         if (run!=null) {
             run.action(action);
-            if ("assist".equals(action)) run.assisted=true;
+            if ("assist".equals(action)) {
+                // An easier window must not inherit a partially completed standard run.
+                reset("");
+                run.assisted=true;
+            }
         }
         if ("retry".equals(action) && pendingSave != null) save(pendingSave);
         if ("reset".equals(action)) { if (pendingSave!=null) save(pendingSave); else reset(safeCheckpoint(progress.checkpoint)); }
-        if ("restart".equals(action)) { save(""); reset(""); }
+        if ("restart".equals(action)) {
+            if (pendingSave!=null) { save(pendingSave); if (pendingSave!=null) return; }
+            debug=assisted=false;
+            save("");
+            reset("");
+        }
         if ("assist".equals(action)) assisted=true;
         if ("skip".equals(action)) {
             debug=true;
             if (step()==GATHER || step()==ARRIVE) { if (escort==null) escort=new Escort(player); }
             if (step()==ARRIVE) { if (course.steps().contains(TOWER)) wave(true); }
             if (step()==ULT) advanceWave=true;
+            // A skipped tower still protects the core. End as observation instead of forging a kill.
+            if (step()==TOWER) cursor.skip();
             cursor.skip();
             phaseTicks=0;
         }
