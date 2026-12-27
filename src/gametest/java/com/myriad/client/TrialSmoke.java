@@ -24,6 +24,9 @@ final class TrialSmoke {
                     (i%2==0 ? "intro.sunset":"intro.dew") : System.getenv("MYRIAD_TRIAL_COURSE");
             String list=System.getenv("MYRIAD_TRIAL_LIST");
             String selected=list==null?route:list.split(",")[i];
+            boolean p06="p06".equals(selected) && "1".equals(System.getenv("MYRIAD_TRIAL_PLAY"));
+            var original = p06 ? context.computeOnClient(CooperationPlay::prepare) : null;
+            if (p06) context.getInput().resizeWindow(1280,800);
             if (flow) {
                 context.waitTicks(3);
                 context.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(), "开始新手教程"));
@@ -86,6 +89,11 @@ final class TrialSmoke {
             if (Trial.active(server) || Files.exists(path.getParent())) throw new AssertionError("Leaked " + path);
             if (Trial.view()!=null || com.myriad.game.ModState.isEnabled() || com.myriad.game.GameManager.get()!=null)
                 throw new AssertionError("Trial state leaked to title");
+            if (p06) {
+                context.runOnClient(CooperationPlay::verify);
+                context.runOnClient(mc->CooperationPlay.restore(mc,original));
+                context.getInput().resizeWindow(854,480);
+            }
             TrialMetrics.LESSON.report("lesson");
             TrialMetrics.HUD.report("hud");
             com.myriad.Myriad.LOGGER.info("[trial] returned safely cycle {}", i + 1);

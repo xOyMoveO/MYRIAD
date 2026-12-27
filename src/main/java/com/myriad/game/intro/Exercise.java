@@ -13,11 +13,12 @@ public record Exercise(String id,String title,String hero,List<String> goals) {
         if (!id.matches("p0[1-8]|s[1-8]") || title.isBlank() || !FirstGroupSkills.active(hero)
                 || goals.size()!=(id.startsWith("p")?3:1)) throw new IllegalArgumentException("Invalid exercise "+id);
     }
+    public int version() { return id.equals("p06") ? 2 : 1; }
     public boolean challenge() { return id.startsWith("s"); }
     public boolean fixedHero() { return id.equals("s3") || id.equals("s5"); }
     public Course asCourse(String selected) {
         String role=fixedHero() || !FirstGroupSkills.active(selected) ? hero : selected;
-        return new Course(id,1,role,FirstGroupSkills.node(role,2).getId(),FirstGroupSkills.node(role,3).getId(),
+        return new Course(id,version(),role,FirstGroupSkills.node(role,2).getId(),FirstGroupSkills.node(role,3).getId(),
                 FirstGroupSkills.node(role,6).getId(),List.of(Course.Step.DRILL,Course.Step.DONE));
     }
     private static Map<String,Exercise> definitions;

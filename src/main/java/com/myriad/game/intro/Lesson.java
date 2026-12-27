@@ -96,7 +96,9 @@ final class Lesson {
             var card=Exercise.all().get(course.id());
             outcome=null;
             returnToPath();
-            run=card.challenge()?new Challenge(this,card,progress.mode):new Chapter(this,card,progress.mode);
+            run=card.challenge()?new Challenge(this,card,progress.mode)
+                    :card.id().equals("p06")?new Cooperation(this,card,progress.mode):new Chapter(this,card,progress.mode);
+            if (run instanceof Cooperation) run.assisted=assisted;
             BattleSnapshots.syncPlayerHud(player,true);
             publish();
             return;
@@ -128,7 +130,8 @@ final class Lesson {
     void tick() {
         if (respawn) { reset(safeCheckpoint(progress.checkpoint)); return; }
         BaseRules.tick(player);
-        if (player.getY()<Y-2 || Math.abs(player.getX())>Island.width(player.getBlockZ())+.4
+        boolean branch = run instanceof Cooperation coop && coop.onBranch(player);
+        if (player.getY()<Y-2 || !branch && Math.abs(player.getX())>Island.width(player.getBlockZ())+.4
                 || player.getZ() < -5 || player.getZ()>78) returnToPath();
         if (run!=null) {
             if (step()==DRILL) {
@@ -279,12 +282,15 @@ final class Lesson {
     void finish(ExerciseRun finished,int score) {
         if (finished!=run || step()!=DRILL) return;
         cursor.accept(DRILL,0);
-        boolean practice=course.id().equals("p06");
-        outcome=practice?"近距练习 · 不计远程成绩":RecordBook.grade(score)+" · "+score+" 分"
+        outcome=RecordBook.grade(score)+" · "+score+" 分"
                 +(finished.assisted?" · 辅助":"")+" · "+finished.ticks/20+" 秒";
-        if (!practice && !debug) {
-            progress.book.record(course,finished.mode,finished.assisted,score,finished.ticks,finished.longest);
-            progress.book.unlock(progress);
+        if (!debug) {
+            progress.book.record(course,finished.mode,finished.assisted,score,finished.ticks,finished.longest,
+                    finished instanceof Cooperation coop ? coop.facts() : null);
+            boolean title=progress.book.badges.contains(2);
+            if (!(finished instanceof Cooperation) || !finished.assisted && finished.mode!=Exercise.Mode.GUIDED && score==100)
+                progress.book.unlock(progress);
+            if (!title && progress.book.badges.contains(2)) outcome+=" · 获得星途行者";
             save("");
         }
         publish();
@@ -309,6 +315,7 @@ final class Lesson {
         }
         if ("assist".equals(action)) assisted=true;
         if ("skip".equals(action)) {
+            if (run instanceof Cooperation cooperation) cooperation.stopMap();
             debug=true;
             if (step()==GATHER || step()==ARRIVE) { if (escort==null) escort=new Escort(player); }
             if (step()==ARRIVE) { if (course.steps().contains(TOWER)) wave(true); }
@@ -323,6 +330,7 @@ final class Lesson {
 
     private void publish() {
         lastHint=run==null ? step().hint : step()==DONE ? outcome==null?"仅观摩":outcome : run.hint();
-        Trial.publish(new Trial.View(step(),pendingSave!=null?"保存失败，请暂停后重试":lastHint,debug,repeat,pendingSave==null));
+        Trial.publish(new Trial.View(step(),pendingSave!=null?"保存失败，请暂停后重试":lastHint,debug,repeat,pendingSave==null,
+                run instanceof Cooperation coop ? coop.flag() : null));
     }
 }

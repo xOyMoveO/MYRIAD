@@ -64,11 +64,15 @@ final class Escort {
     }
 
     void move(AiHeroPlayer ai,Vec3 dest,double stop) {
+        move(ai,dest,stop,false);
+    }
+
+    void move(AiHeroPlayer ai,Vec3 dest,double stop,boolean sprint) {
         var diff=dest.subtract(ai.position());
         float yaw=(float)Math.toDegrees(Math.atan2(-diff.x,diff.z));
         long now=student.level().getGameTime();
         ai.motion().submitAim(yaw,8,28,now);
-        var input=diff.horizontalDistance()>stop ? new AiMotionController.MoveInput(1,0,false,false,false)
+        var input=diff.horizontalDistance()>stop ? new AiMotionController.MoveInput(1,0,false,sprint && diff.horizontalDistance()>3,false)
                 : AiMotionController.MoveInput.NONE;
         ai.motion().submitNavigation(input,yaw,now);
         ai.tickAuthoritative(now);

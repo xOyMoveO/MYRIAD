@@ -1,5 +1,7 @@
 package com.myriad.client;
 
+import com.myriad.game.intro.Exercise;
+import com.myriad.game.intro.RecordBook;
 import com.myriad.game.intro.TrialStore;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,6 +30,7 @@ final class TrialStoreChecks {
                 && !steps.accept(com.myriad.game.intro.Course.Step.HIT, 6), "Single receipt");
         try {
             var game = Files.createTempDirectory("myriad-trial-test").toRealPath();
+            cooperation(check,game);
             var owner = UUID.randomUUID();
             var store = new TrialStore(game, owner);
             var other = new TrialStore(game, UUID.randomUUID());
@@ -86,5 +89,81 @@ final class TrialStoreChecks {
                 for (var p : tree.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(p);
             }
         } catch (IOException error) { throw new AssertionError(error); }
+    }
+
+    private static void cooperation(ClientAssertions check, java.nio.file.Path game) throws IOException {
+        var owner = UUID.randomUUID();
+        var store = new TrialStore(game,owner);
+        var p = store.read();
+        p.course="p06";
+        p.courseVersion=1;
+        p.checkpoints.put("intro.thunder","POWER");
+        store.save(p);
+        check.assertTrue(store.read().book.records.isEmpty(),"Legacy practice never becomes a P06 score");
+        var course=Exercise.all().get("p06").asCourse("tianxing");
+        p.courseVersion=course.version();
+        boolean blocked=false;
+        try { p.book.record(course,Exercise.Mode.STANDARD,false,100,200,0); }
+        catch (IllegalArgumentException expected) { blocked=true; }
+        check.assertTrue(blocked && p.book.records.isEmpty(),"P06 cannot be scored without server facts");
+        var file=game.resolve("myriad-intro").resolve(owner.toString()).resolve("import.json");
+        var gson=new com.google.gson.Gson();
+        p.book.badges.add(2);
+        reject(check,store,file,gson.toJson(p),"Bare title");
+        p.book.badges.clear();
+        for (int n=1;n<=7;n++) if (n!=6) {
+            var card=Exercise.all().get("p0"+n);
+            p.book.record(card.asCourse("tianxing"),Exercise.Mode.STANDARD,false,100,400,0);
+        }
+        var run=new RecordBook.Run(100,350,0,"2026-12-27",new RecordBook.CooperationFacts(3,201,4,234,6,350));
+        var history=new RecordBook.History();
+        history.attempts=1;
+        history.fastest=350;
+        history.best=run;
+        history.recent.add(run);
+        String key="p06/tianxing/STANDARD/2/normal";
+        p.book.records.put(key,history);
+        p.book.unlock(p);
+        check.assertTrue(!p.book.badges.contains(2),"P06 alone cannot replace P08");
+        p.book.record(Exercise.all().get("p08").asCourse("tianxing"),Exercise.Mode.CHALLENGE,false,100,400,0);
+        p.book.records.remove(key);
+        p.book.records.put("p06/tianxing/STANDARD/2/assist",history);
+        p.book.records.put("p06/tianxing/GUIDED/2/normal",history);
+        p.book.unlock(p);
+        check.assertTrue(!p.book.badges.contains(2),"Assisted and guided practice do not count");
+        var partial=new RecordBook.History();
+        partial.attempts=1;
+        partial.best=new RecordBook.Run(59,240,0,"2026-12-27",new RecordBook.CooperationFacts(3,201,4,234,0,0));
+        partial.recent.add(partial.best);
+        p.book.records.put(key,partial);
+        p.book.unlock(p);
+        check.assertTrue(!p.book.badges.contains(2),"A reply without a regroup cannot complete P06");
+        store.save(p);
+        check.assertTrue(store.read().book.records.get(key).best.score()==59,"Partial results survive reload");
+        p.book.records.put(key,history);
+        p.book.unlock(p);
+        p.book.unlock(p);
+        check.assertTrue(p.book.badges.equals(java.util.Set.of(2,3,4)),"Eight completed chapters unlock the title exactly once");
+        var json=gson.toJson(p);
+        reject(check,store,file,json.replace("STANDARD/2/normal","STANDARD/1/normal"),"Legacy P06 score");
+        reject(check,store,file,json.replace("\"courseVersion\":2","\"courseVersion\":3"),"Future P06 course");
+        reject(check,store,file,json.replace("\"retreat\":6","\"retreat\":4"),"Replayed serial");
+        reject(check,store,file,json.replace("\"reunited\":350","\"reunited\":0"),"Forged completion");
+        reject(check,store,file,json.replace("\"cooperation\":","\"unknown\":"),"Missing facts");
+        Files.writeString(file,json);
+        store.replace(store.preview(false));
+        var restored=store.read();
+        check.assertTrue(restored.book.badges.contains(2) && restored.book.records.get(key).best.equals(run)
+                && "POWER".equals(restored.checkpoints.get("intro.thunder"))
+                && !store.preview(true).book.badges.contains(2),"P06 import preserves facts, other checkpoints and backup");
+    }
+
+    private static void reject(ClientAssertions check, TrialStore store, java.nio.file.Path file,
+            String json, String reason) throws IOException {
+        Files.writeString(file,json);
+        boolean rejected=false;
+        try { store.preview(false); }
+        catch (IOException expected) { rejected=true; }
+        check.assertTrue(rejected && !store.read().book.badges.contains(2),reason);
     }
 }

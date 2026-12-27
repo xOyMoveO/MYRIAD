@@ -72,6 +72,7 @@ public final class TrialStore {
                     || value.hero==null || value.checkpoint.length()>32 || !value.course.matches("intro\\.(thunder|sunset|dew)|p0[1-8]|s[1-8]"))
                 throw new IOException("Invalid trial course");
             if (value.checkpoints==null || value.checkpoints.size()>3 || value.courseVersion<1
+                    || value.course.equals("p06") && value.courseVersion > Exercise.all().get("p06").version()
                     || !com.myriad.character.FirstGroupSkills.active(value.hero))
                 throw new IOException("Invalid course identity");
             for (var e:value.checkpoints.entrySet()) {
@@ -87,7 +88,11 @@ public final class TrialStore {
     public void exportProfile() throws IOException { write("export.json",read()); }
     public Progress preview(boolean backup) throws IOException {
         requireDirectory(home);
-        return readFile(home.resolve(backup?"backup.json":"import.json"));
+        var next=readFile(home.resolve(backup?"backup.json":"import.json"));
+        // A local reset of scores may retain earned honours. An external import cannot mint a bare title.
+        if (!backup && next.book.badges.contains(2) && !next.book.eightChapters() && !read().book.badges.contains(2))
+            throw new IOException("Missing chapter results");
+        return next;
     }
     public void replace(Progress reviewed) throws IOException {
         write("backup.json",read());

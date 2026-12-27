@@ -15,7 +15,8 @@ public final class Trial {
     private static volatile Launch pending;
     private static volatile MinecraftServer active;
 
-    public record View(Course.Step step, String hint, boolean debug,boolean repeat,boolean saved) {}
+    public record View(Course.Step step, String hint, boolean debug,boolean repeat,boolean saved,
+            net.minecraft.world.phys.Vec3 flag) {}
     private static volatile View view;
     private static Launch launch;
     private static Lesson lesson;
@@ -36,6 +37,30 @@ public final class Trial {
     public static boolean owns(ServerPlayer player) {
         return player != null && active(player.level().getServer()) && launch.owner.equals(player.getUUID());
     }
+    private static Cooperation cooperation(MinecraftServer server) {
+        return active(server) && server.isSameThread() && !abort && lesson != null
+                && lesson.step() == Course.Step.DRILL && lesson.run instanceof Cooperation run
+                && run.remote() ? run : null;
+    }
+
+    /** Capability scoped to the live integrated-server lesson. Never add a practice actor to a queue. */
+    public static boolean mapMember(ServerPlayer actor) {
+        if (actor == null) return false;
+        var run = cooperation(actor.level().getServer());
+        return run != null && run.member(actor);
+    }
+
+    public static void mapSent(ServerPlayer p, long serial, int kind, double x, double z) {
+        var run = cooperation(p.level().getServer());
+        if (run != null && run.p == p) run.sent(serial, kind, x, z);
+    }
+
+    public static ServerPlayer signalPartner(MinecraftServer server, UUID id) {
+        var run = cooperation(server);
+        if (run == null || !run.team.ally.getUUID().equals(id) || !run.member(run.team.ally)) return null;
+        return run.team.ally;
+    }
+
     public static boolean fighter(ServerPlayer p) {
         return p != null && active(p.level().getServer()) && (owns(p) || p instanceof com.myriad.game.ai.AiHeroPlayer);
     }
@@ -90,7 +115,7 @@ public final class Trial {
             stage("角色已就绪");
         } catch (RuntimeException e) {
             com.myriad.Myriad.LOGGER.error("Unable to start lesson",e);
-            view = new View(Course.Step.MOVE,"课程初始化失败，按 Esc 退出重试",true,false,false);
+            view = new View(Course.Step.MOVE,"课程初始化失败，按 Esc 退出重试",true,false,false,null);
         }
     }
     public static void tick() {

@@ -279,9 +279,17 @@ public final class HeroRespawnSystem {
             player.teleportTo(target.getX(), target.getY(), target.getZ());
             player.setCamera(target);
         }
-        if (forceSync || cameraChanged) {
-            Packets.sendToPlayer(player, new SpectatorTargetPayload(true,
-                    target == null ? "" : target.getName().getString()));
+        if (player instanceof com.myriad.game.ai.AiHeroPlayer) return;
+        if (!forceSync && !cameraChanged && (target == null || player.tickCount % 3 != 0)) return;
+        ServerPlayer ally = followedAlly(player);
+        if (ally == null) {
+            Packets.sendToPlayer(player, new SpectatorTargetPayload(true, ""));
+            return;
         }
+        var hud = com.myriad.network.BattleSnapshots.spectatorHud(ally);
+        Packets.sendToPlayer(player, new SpectatorTargetPayload(true, ally.getName().getString(), hud,
+                com.myriad.combat.effect.ControlStatusSystem.snapshot(ally),
+                com.myriad.character.skills.huzuo.TwinState.spectatorView(ally),
+                com.myriad.character.skills.qinuo.QinuoState.spectatorView(ally)));
     }
 }

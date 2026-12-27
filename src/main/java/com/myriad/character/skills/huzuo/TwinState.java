@@ -61,6 +61,11 @@ public final class TwinState {
         actor.setXRot(p.getXRot());
         stats();
     }
+    public static TwinViewPayload spectatorView(ServerPlayer player) {
+        var state = ACTIVE.get(player.getUUID());
+        return state == null ? null : state.snapshot();
+    }
+
     static TwinState of(ServerPlayer p) {
         return ACTIVE.computeIfAbsent(p.getUUID(),id->new TwinState(p));
     }

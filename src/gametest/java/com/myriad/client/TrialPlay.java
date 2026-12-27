@@ -77,12 +77,12 @@ final class TrialPlay {
                 expect(DONE);
             }
             case "p06" -> {
-                move(17);
-                send(2,2,24);
-                client.waitTicks(58);
-                send(1,0,11);
-                move(12);
-                expect(DONE);
+                var cooperation = new CooperationPlay(client,server);
+                warmup();
+                cooperation.skipAndRestart();
+                warmup();
+                cooperation.remote();
+                return;
             }
             case "p07" -> {
                 perform(com.myriad.game.lobby.RecallSystem::request);
@@ -178,6 +178,14 @@ final class TrialPlay {
             client.waitForScreen(com.myriad.client.intro.TrialScreen.class);
             client.runOnClient(mc -> mc.gui.screen().onClose());
         }
+    }
+
+    private void warmup() {
+        move(17);
+        send(2,2,24);
+        client.waitTicks(58);
+        send(1,0,11);
+        move(12);
     }
 
     private void deal(ServerPlayer p,net.minecraft.world.entity.LivingEntity target) {

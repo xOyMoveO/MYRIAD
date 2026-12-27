@@ -360,14 +360,19 @@ public final class AiActionGateway {
         return wasChanneling ? ActionResult.OK : ActionResult.rejected("not_recalling");
     }
 
+    // P06 authorizes only the local escort's two signal actions, never a match combat or shop action.
+    private static boolean signalActor(AiHeroPlayer player) {
+        return eligibleActor(player) || com.myriad.game.intro.Trial.mapMember(player);
+    }
+
     public ActionResult answerMapOrder(AiHeroPlayer player, com.myriad.network.payload.SignalAckRequest reply) {
-        if (!eligibleActor(player) || reply == null || !com.myriad.game.arena.MapSight.enabled()
+        if (!signalActor(player) || reply == null || !com.myriad.game.arena.MapSight.enabled()
                 || Boolean.getBoolean("myriad.disableMapAI")) return ActionResult.rejected("ineligible");
         return TeamSignals.acknowledge(player, reply) ? ActionResult.OK : ActionResult.rejected("expired_or_limited");
     }
 
     public ActionResult sendTeamSignal(AiHeroPlayer player, TeamSignalRequest request) {
-        if (!eligibleActor(player) || request == null) return ActionResult.rejected("ineligible");
+        if (!signalActor(player) || request == null) return ActionResult.rejected("ineligible");
         boolean sent = TeamSignals.request(player, request);
         return sent ? ActionResult.OK : ActionResult.rejected("signal_rejected");
     }

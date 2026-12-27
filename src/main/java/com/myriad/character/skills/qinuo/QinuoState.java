@@ -74,6 +74,11 @@ public final class QinuoState {
         data = PlayerDataProvider.get(p);
         combat = now();
     }
+    public static QinuoViewPayload spectatorView(ServerPlayer player) {
+        var state = ACTIVE.get(player.getUUID());
+        return state == null ? null : OrbitView.snapshot(state);
+    }
+
     static QinuoState of(ServerPlayer p) {
         return ACTIVE.computeIfAbsent(p.getUUID(), id -> new QinuoState(p));
     }
