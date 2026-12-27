@@ -336,6 +336,14 @@ public class GameManager {
     }
 
     public boolean isQueuedMatch() { return !queueRoster.isEmpty(); }
+
+    /** Roster and round identity only. Does not resolve arena terrain or read any chunks. */
+    public boolean hasCurrentQueueSeat(ServerPlayer player) {
+        return phase == Phase.PLAYING && queueRound != null && queueRoster.contains(player.getUUID())
+                && factions.containsKey(player.getUUID()) && PlayerDataProvider.get(player).belongsToQueueRound(queueRound)
+                && com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(server, player);
+    }
+
     public long queuePickToken() { return pickToken; }
     public String queuePreselected(UUID id) { return preselected.getOrDefault(id, ""); }
     public String queueShownPick(UUID id) { return shownPicks.getOrDefault(id, ""); }

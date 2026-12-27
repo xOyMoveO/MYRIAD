@@ -1,135 +1,285 @@
 package com.myriad.game.signal;
 
-import com.myriad.network.payload.TeamSignalRequest;
-import com.myriad.network.payload.TeamSignalsPayload;
+import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
+import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingMode;
-import com.myriad.network.*;
-import com.myriad.player.*;
-import java.util.*;
+import com.myriad.network.NetworkSetup;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.MapSignalRequest;
+import com.myriad.network.payload.SignalAckRequest;
+import com.myriad.network.payload.TeamSignalRequest;
+import com.myriad.network.payload.TeamSignalsPayload;
+import com.myriad.player.PlayerDataProvider;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /** All admission, position, audience and lifecycle decisions are server-owned. */
 public final class TeamSignals {
-    private record Active(TeamSignalsPayload.Entry entry,Faction team,String role,String dimension,boolean personalTraining,long until) {}
-    private record Rate(long last,ArrayDeque<Long> times) {}
-    private static final List<Active> ACTIVE=new ArrayList<>();
-    private static final Map<UUID,Rate> RATES=new HashMap<>();
-    private static final Map<UUID,ArrayDeque<Long>> ATTEMPTS=new HashMap<>();
-    private static final Set<UUID> SENT=new HashSet<>();
-    private static final Map<UUID,Long> FEEDBACK=new HashMap<>();
-    private static GameManager match; private static boolean trainingSession; private static long serial, matchStart;
-    private TeamSignals(){}
-    public static void clear(){ACTIVE.clear();RATES.clear();ATTEMPTS.clear();SENT.clear();FEEDBACK.clear();match=null;trainingSession=false;}
-    public static void rejected(ServerPlayer p){long now=p.level().getGameTime();Long previous=FEEDBACK.get(p.getUUID());
-        if(previous==null||now<previous||now-previous>=20){FEEDBACK.put(p.getUUID(),now);
-            p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("signal.myriad.rejected"),true);}}
-    private static boolean playing(ServerPlayer player){
+    private sealed interface Target permits WorldPoint, MapPoint {}
+    private record WorldPoint(Vec3 position) implements Target {}
+    private record MapPoint(long version, double x, double z) implements Target {}
+    private record Active(long serial, UUID sender, String name, String role, Faction team, ServerLevel level,
+            boolean personalTraining, int kind, Target target, long until, Set<UUID> replies) {
+        boolean visibleTo(Faction faction, ServerLevel arena) {
+            return team == faction && level == arena && until > level.getGameTime();
+        }
+
+        boolean valid() {
+            var p = AiMatchRuntime.resolveHero(level.getServer(), sender);
+            return p != null && p.level() == level && until > level.getGameTime()
+                    && until - level.getGameTime() <= TeamSignalsPayload.LIFE
+                    && playing(p) && teamOf(p) == team && PlayerDataProvider.get(p).getFaction() == team
+                    && role.equals(PlayerDataProvider.get(p).getCharacterId())
+                    && (!(target instanceof MapPoint map) || TacticalMap.currentAuthor(p, map.version));
+        }
+
+        int remaining() { return (int) (until - level.getGameTime()); }
+
+        TeamSignalsPayload.Entry worldEntry(WorldPoint point, int acknowledgements) {
+            return new TeamSignalsPayload.Entry(serial, sender, name, kind, point.position, remaining(), acknowledgements);
+        }
+    }
+
+    private static final class Rate {
+        private final ArrayDeque<Long> attempts = new ArrayDeque<>();
+        private final ArrayDeque<Long> sends = new ArrayDeque<>();
+        private final ArrayDeque<Long> replies = new ArrayDeque<>();
+
+        boolean attempt(long now) {
+            attempts.removeIf(t -> t <= now - 20 || t > now);
+            if (attempts.size() >= 8) return false;
+            attempts.add(now);
+            sends.removeIf(t -> t <= now - 100 || t > now);
+            return sends.size() < 3 && (sends.isEmpty() || now - sends.getLast() >= 20);
+        }
+
+        boolean reply(long now) {
+            replies.removeIf(t -> t <= now - 20 || t > now);
+            if (replies.size() >= 2) return false;
+            replies.add(now);
+            return true;
+        }
+    }
+
+    private static final List<Active> ACTIVE = new ArrayList<>();
+    private static final Map<UUID, Rate> RATES = new HashMap<>();
+    private static final Set<UUID> SENT = new HashSet<>();
+    private static final Map<UUID, Long> FEEDBACK = new HashMap<>();
+    private static GameManager match;
+    private static boolean trainingSession;
+    private static long serial, matchStart;
+    private static String session;
+
+    private TeamSignals() {}
+
+    public static void clear() {
+        ACTIVE.clear();
+        RATES.clear();
+        SENT.clear();
+        FEEDBACK.clear();
+        TacticalMap.invalidate();
+        match = null;
+        session = null;
+    }
+
+    public static void rejected(ServerPlayer player, boolean map) {
+        long now = player.level().getGameTime();
+        Long previous = FEEDBACK.get(player.getUUID());
+        if (previous == null || now < previous || now - previous >= 20) {
+            FEEDBACK.put(player.getUUID(), now);
+            player.sendSystemMessage(Component.translatable(map ? "signal.myriad.map_rejected" : "signal.myriad.rejected"), true);
+        }
+    }
+
+    private static boolean playing(ServerPlayer player) {
         return ModState.isActiveFor(player) && TrainingGround.canFight(player);
     }
-    private static Faction teamOf(ServerPlayer p){return TrainingMode.isEnabled(p)?PlayerDataProvider.get(p).getFaction()
-            :GameManager.get()==null?null:GameManager.get().factionOf(p);}
-    private static long start(){var active=GameManager.get();return active==null?-1:active.getMatchStartTime();}
-    private static boolean contextChanged(){return match!=GameManager.get()||trainingSession!=TrainingMode.isEnabled()||matchStart!=start();}
-    private static void bindContext(){match=GameManager.get();trainingSession=TrainingMode.isEnabled();matchStart=start();}
-    private static void resetContext(MinecraftServer server){
-        ACTIVE.removeIf(signal -> !signal.personalTraining);
+
+    private static Faction teamOf(ServerPlayer p) {
+        if (TrainingMode.isEnabled(p)) return PlayerDataProvider.get(p).getFaction();
+        return GameManager.get() == null ? null : GameManager.get().factionOf(p);
+    }
+
+    private static void ensureContext(MinecraftServer server) {
+        var game = GameManager.get();
+        long start = game == null ? -1 : game.getMatchStartTime();
+        boolean sameSession = ModState.session().equals(session);
+        if (game == match && start == matchStart && trainingSession == TrainingMode.isEnabled() && sameSession) return;
+        match = game;
+        matchStart = start;
+        session = ModState.session();
+        trainingSession = TrainingMode.isEnabled();
+        ACTIVE.removeIf(signal -> !sameSession || !signal.personalTraining);
         for (var player : server.getPlayerList().getPlayers()) {
-            if (TrainingGround.isTraining(player)) continue;
+            if (sameSession && TrainingGround.isTraining(player)) continue;
             UUID id = player.getUUID();
             RATES.remove(id);
-            ATTEMPTS.remove(id);
             FEEDBACK.remove(id);
-            if (SENT.contains(id)) send(player, List.of());
+            if (SENT.contains(id)) send(player, List.of(), 0, List.of());
         }
     }
-    public static Entity viewpoint(ServerPlayer p){
-        if(!p.isSpectator())return p.isAlive()?p:null;
-        if(!HeroRespawnSystem.isWaiting(p))return null;
-        Entity camera=p.getCamera();
-        return camera instanceof ServerPlayer ally&&ally!=p&&ally.isAlive()&&!ally.isSpectator()&&ally.level()==p.level()
-                &&teamOf(p)!=null&&teamOf(p)==teamOf(ally)?ally:null;
+
+    public static Entity viewpoint(ServerPlayer p) {
+        if (!p.isSpectator()) return p.isAlive() ? p : null;
+        return HeroRespawnSystem.followedAlly(p);
     }
-    public static boolean request(ServerPlayer p,TeamSignalRequest request){
-        if(!playing(p)||!request.valid())return false;
-        if(contextChanged()){resetContext(p.level().getServer());bindContext();}
-        Faction team=teamOf(p); Entity eye=viewpoint(p);
-        if(team==null||eye==null||PlayerDataProvider.get(p).getFaction()!=team)return false;
-        if(!com.myriad.character.FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId()))return false;
-        long now=p.level().getGameTime();
-        var attempts=ATTEMPTS.computeIfAbsent(p.getUUID(),id->new ArrayDeque<>());
-        attempts.removeIf(t->t<=now-20||t>now);if(attempts.size()>=8)return false;attempts.add(now);
-        Rate rate=RATES.get(p.getUUID());
-        if(rate!=null){rate.times.removeIf(t->t<=now-100||t>now);
-            if(now<rate.last||now-rate.last<20||rate.times.size()>=3)return false;}
-        Vec3 point=request.position(),origin=eye.getEyePosition();
-        if(!TeamSignalRules.inRange(origin,point)||!p.level().hasChunkAt(net.minecraft.core.BlockPos.containing(point))
-                ||!p.level().getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(point))
-                ||!VisionSystem.canSeePosition((ServerPlayer)eye,point))return false;
-        int steps=Math.max(1,(int)Math.ceil(origin.distanceTo(point)/4));
-        for(int i=0;i<=steps;i++)if(!p.level().hasChunkAt(net.minecraft.core.BlockPos.containing(origin.lerp(point,i/(double)steps))))return false;
-        var hit=p.level().clip(new ClipContext(origin,point,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,eye));
-        if(hit.getType()!=HitResult.Type.MISS&&hit.getLocation().distanceToSqr(point)>.36)return false;
-        if(rate==null)rate=new Rate(now-20,new ArrayDeque<>());
-        rate.times.add(now);RATES.put(p.getUUID(),new Rate(now,rate.times));
-        while(ACTIVE.stream().filter(a->a.entry.sender().equals(p.getUUID())).count()>=2)
-            ACTIVE.remove(ACTIVE.stream().filter(a->a.entry.sender().equals(p.getUUID())).findFirst().orElseThrow());
-        String dimension = p.level().dimension().identifier().toString();
-        while(ACTIVE.stream().filter(a->a.team==team && a.dimension.equals(dimension)).count()>=TeamSignalsPayload.LIMIT){
-            ACTIVE.remove(ACTIVE.stream().filter(a->a.team==team && a.dimension.equals(dimension)).findFirst().orElseThrow()); }
-        String name=p.getName().getString();if(name.length()>64)name=name.substring(0,64);
-        ACTIVE.add(new Active(new TeamSignalsPayload.Entry(++serial,p.getUUID(),name,request.kind(),point,100),team,
-                PlayerDataProvider.get(p).getCharacterId(),dimension,TrainingGround.isTraining(p),now+100));
-        publish(p.level().getServer());return true;
+
+    private static boolean beginSend(ServerPlayer p) {
+        if (!playing(p)) return false;
+        ensureContext(p.level().getServer());
+        var data = PlayerDataProvider.get(p);
+        return data.getFaction() != null && teamOf(p) == data.getFaction() && FirstGroupSkills.active(data.getCharacterId())
+                && RATES.computeIfAbsent(p.getUUID(), id -> new Rate()).attempt(p.level().getGameTime());
     }
-    public static void tick(MinecraftServer server){
-        if(contextChanged()){
-            resetContext(server); bindContext();
+
+    /** The existing wheel still requires a visible, loaded target and an unobstructed path within 18 blocks. */
+    public static boolean request(ServerPlayer p, TeamSignalRequest request) {
+        if (!beginSend(p) || !request.valid() || !(viewpoint(p) instanceof ServerPlayer eye)) return false;
+        Vec3 point = request.position(), origin = eye.getEyePosition();
+        var level = p.level();
+        if (!TeamSignalRules.inRange(origin, point) || !level.hasChunkAt(BlockPos.containing(point))
+                || !level.getWorldBorder().isWithinBounds(BlockPos.containing(point))
+                || !VisionSystem.canSeePosition(eye, point)) return false;
+        int steps = Math.max(1, (int) Math.ceil(origin.distanceTo(point) / 4));
+        for (int i = 0; i <= steps; i++) {
+            if (!level.hasChunkAt(BlockPos.containing(origin.lerp(point, i / (double) steps)))) return false;
         }
-        boolean changed=ACTIVE.removeIf(a->{var p=com.myriad.game.ai.AiMatchRuntime.resolveHero(server, a.entry.sender());
-            return p==null||!playing(p)||teamOf(p)!=a.team||PlayerDataProvider.get(p).getFaction()!=a.team
-                    ||!Objects.equals(PlayerDataProvider.get(p).getCharacterId(),a.role)||!p.level().dimension().identifier().toString().equals(a.dimension)
-                    ||p.level().getGameTime()>=a.until;});
-        RATES.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
-        ATTEMPTS.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
-        FEEDBACK.keySet().removeIf(id->com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id)==null);
-        SENT.removeIf(id->server.getPlayerList().getPlayer(id)==null);
-        if(changed||server.getTickCount()%5==0)publish(server);
+        var hit = level.clip(new ClipContext(origin, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, eye));
+        if (hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceToSqr(point) > .36) return false;
+        return add(p, request.kind(), new WorldPoint(point));
     }
-    public static List<TeamSignalsPayload.Entry> activeSignalsFor(Faction team, net.minecraft.server.level.ServerLevel level) {
-        if (team == null || level == null) return List.of();
+
+    /** Static X/Z only. No terrain, fog, entities, or chunk availability are consulted for this target. */
+    public static boolean request(ServerPlayer p, MapSignalRequest request) {
+        if (!beginSend(p) || !request.valid()) return false;
+        var map = TacticalMap.forPlayer(p);
+        if (map == null || map.version() != request.mapVersion()) return false;
+        var point = map.projection().unproject(request.u(), request.v());
+        if (point == null || !TeamSignalsPayload.validPoint(point[0], point[1])) return false;
+        return add(p, request.kind(), new MapPoint(map.version(), point[0], point[1]));
+    }
+
+    private static boolean add(ServerPlayer p, int kind, Target target) {
+        var level = p.level();
+        var team = teamOf(p);
+        var sender = p.getUUID();
+        ACTIVE.removeIf(a -> !a.valid());
+        if (target instanceof WorldPoint) {
+            // Preserve the original two wheel points per sender independently of map clicks.
+            var own = ACTIVE.stream().filter(a -> a.sender.equals(sender) && a.target instanceof WorldPoint).toList();
+            if (own.size() >= 2) ACTIVE.remove(own.getFirst());
+        }
+        var visible = ACTIVE.stream().filter(a -> a.visibleTo(team, level)).toList();
+        if (visible.size() >= TeamSignalsPayload.LIMIT) {
+            // A remote point must never evict a live AI order.
+            var oldestMap = visible.stream().filter(a -> a.target instanceof MapPoint).findFirst();
+            if (oldestMap.isEmpty() && target instanceof MapPoint) return false;
+            ACTIVE.remove(oldestMap.orElse(visible.getFirst()));
+        }
         long now = level.getGameTime();
-        String dim = level.dimension().identifier().toString();
-        List<TeamSignalsPayload.Entry> out = new ArrayList<>();
+        RATES.get(sender).sends.add(now);
+        String name = p.getName().getString();
+        ACTIVE.add(new Active(++serial, sender, name.substring(0, Math.min(64, name.length())),
+                PlayerDataProvider.get(p).getCharacterId(), team, level, TrainingGround.isTraining(p),
+                kind, target, now + TeamSignalsPayload.LIFE, new HashSet<>()));
+        publish(level.getServer(), team, level);
+        return true;
+    }
+
+    public static boolean acknowledge(ServerPlayer player, SignalAckRequest request) {
+        if (!request.valid() || !playing(player)) return false;
+        var level = player.level();
+        ensureContext(level.getServer());
+        if (TacticalMap.versionFor(player) != request.mapVersion()) return false;
+        UUID id = player.getUUID();
+        var team = teamOf(player);
+        for (var signal : ACTIVE) {
+            if (signal.serial != request.serial()) continue;
+            if (!signal.visibleTo(team, level) || !signal.valid() || signal.sender.equals(id)
+                    || !TacticalMap.currentAuthor(AiMatchRuntime.resolveHero(level.getServer(), signal.sender), request.mapVersion())
+                    || signal.replies.contains(id) || signal.replies.size() >= 4
+                    || !RATES.computeIfAbsent(id, ignored -> new Rate()).reply(level.getGameTime())) return false;
+            signal.replies.add(id);
+            publish(level.getServer(), team, level);
+            return true;
+        }
+        return false;
+    }
+
+    public static void tick(MinecraftServer server) {
+        ensureContext(server);
+        boolean changed = ACTIVE.removeIf(a -> !a.valid());
+        RATES.keySet().removeIf(id -> AiMatchRuntime.resolveHero(server, id) == null);
+        FEEDBACK.keySet().removeIf(id -> AiMatchRuntime.resolveHero(server, id) == null);
+        SENT.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+        if (changed || server.getTickCount() % 5 == 0 && (!ACTIVE.isEmpty() || !SENT.isEmpty())) {
+            publish(server, null, null);
+        }
+    }
+
+    /** AI observes only original wheel signals, never map coordinates or player responses. */
+    public static List<TeamSignalsPayload.Entry> activeSignalsFor(Faction team, ServerLevel level) {
+        if (team == null || level == null) return List.of();
+        var out = new ArrayList<TeamSignalsPayload.Entry>();
         for (Active a : ACTIVE) {
-            if (a.team == team && a.dimension.equals(dim) && a.until > now) {
-                var e = a.entry;
-                out.add(new TeamSignalsPayload.Entry(e.serial(), e.sender(), e.name(), e.kind(), e.position(), (int) (a.until - now)));
-            }
+            if (a.target instanceof WorldPoint world && a.visibleTo(team, level)) out.add(a.worldEntry(world, 0));
         }
         return List.copyOf(out);
     }
 
-    private static void publish(MinecraftServer server){for(var p:server.getPlayerList().getPlayers()){
-        Faction team=teamOf(p);var list=new ArrayList<TeamSignalsPayload.Entry>();
-        if(playing(p)&&team!=null&&team==PlayerDataProvider.get(p).getFaction()&&(p.isAlive()&&!p.isSpectator()||HeroRespawnSystem.isWaiting(p)))
-            for(var a:ACTIVE)if(a.team==team&&a.dimension.equals(p.level().dimension().identifier().toString())&&a.until>p.level().getGameTime()){
-                var e=a.entry;list.add(new TeamSignalsPayload.Entry(e.serial(),e.sender(),e.name(),e.kind(),e.position(),(int)(a.until-p.level().getGameTime())));}
-        if(!list.isEmpty()||SENT.contains(p.getUUID()))send(p,list);
-    }}
-    private static void send(ServerPlayer p,List<TeamSignalsPayload.Entry> list){
-        var team=PlayerDataProvider.get(p).getFaction();int faction=team==null?0:team==Faction.GUARDIAN?1:2;
-        if (p.connection != null && net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(p,TeamSignalsPayload.TYPE))
-            Packets.sendToPlayer(p,new TeamSignalsPayload(p.level().dimension().identifier().toString(),faction,list));
-        if(list.isEmpty())SENT.remove(p.getUUID());else SENT.add(p.getUUID());
+    private static void publish(MinecraftServer server, Faction changedTeam, ServerLevel changedLevel) {
+        for (var p : server.getPlayerList().getPlayers()) {
+            Faction team = teamOf(p);
+            if (changedTeam != null && (changedTeam != team || changedLevel != p.level())) continue;
+            var world = new ArrayList<TeamSignalsPayload.Entry>();
+            var remote = new ArrayList<TeamSignalsPayload.MapEntry>();
+            long version = TacticalMap.versionFor(p);
+            if (playing(p) && team != null && team == PlayerDataProvider.get(p).getFaction() && viewpoint(p) != null) {
+                for (var a : ACTIVE) {
+                    if (!a.visibleTo(team, p.level())) continue;
+                    int count = version > 0 ? a.replies.size() : 0;
+                    if (a.target instanceof WorldPoint point) {
+                        world.add(a.worldEntry(point, count));
+                    } else if (a.target instanceof MapPoint point && point.version == version) {
+                        remote.add(new TeamSignalsPayload.MapEntry(a.serial, a.sender, a.name, a.kind,
+                                point.x, point.z, a.remaining(), count));
+                    }
+                }
+            }
+            if (!world.isEmpty() || !remote.isEmpty() || SENT.contains(p.getUUID())) send(p, world, version, remote);
+        }
+    }
+
+    private static void send(ServerPlayer p, List<TeamSignalsPayload.Entry> world, long version,
+            List<TeamSignalsPayload.MapEntry> remote) {
+        int faction = NetworkSetup.factionId(PlayerDataProvider.get(p).getFaction());
+        if (p.connection != null && ServerPlayNetworking.canSend(p, TeamSignalsPayload.TYPE)) {
+            Packets.sendToPlayer(p, new TeamSignalsPayload(p.level().dimension().identifier().toString(),
+                    faction, world, version, remote));
+        }
+        if (world.isEmpty() && remote.isEmpty()) SENT.remove(p.getUUID());
+        else SENT.add(p.getUUID());
     }
 }

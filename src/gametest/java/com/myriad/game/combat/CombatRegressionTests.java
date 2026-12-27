@@ -158,6 +158,7 @@ public final class CombatRegressionTests {
         register("myriad_commands", MyriadCommandChecks::run);
         register("player_tick", PlayerTickChecks::run);
         register("rift_crab_minimap", RiftCrabMinimapChecks::run);
+        register("tactical_map", com.myriad.game.match.TacticalMapServerChecks::run);
         register("tower_cover", TowerCoverChecks::run);
         register("training_ui", TrainingUiChecks::run);
         register("vfx_lifecycle_visibility", VfxLifecycleAndVisibilityChecks::run);
