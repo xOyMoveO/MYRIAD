@@ -182,15 +182,25 @@ class MatchCapture:
                 controls.wait_state(picker, lambda s: s["lobby"]["picker"] != st["uuid"], "next seat")
                 self.until("both clients observe next seat", lambda s: s["lobby"]["picker"] != st["uuid"])
 
+    def pilot_position(self):
+        pos = self.server("data get entity MyriadPilot Pos")
+        xyz = [float(n) for n in re.findall(r"(-?\d+(?:\.\d+)?)[dD]", pos)]
+        require(len(xyz) == 3, f"unknown player position: {pos}")
+        return xyz
+
     def opening(self, layout):
         before = self.until("opening camera", lambda s: s["scene"] == "OPENING" and s["screen"] == "none", 20)
         pilot = self.clients["pilot"]
         for st in before.values():
             require(not st["shopAttributes"] and not st["shopSupplies"], "shop available before 5s")
+        # At initial teleport, the rendered Y can oscillate while the client predicts gravity.
+        # Verify all three axes on the server, and check the direction of the input locally as well.
+        anchor = self.pilot_position()
         controls.native(pilot, kind="key", key="key.forward", holdTicks=12)
         time.sleep(.8)
         locked = self.both()["pilot"]
-        require(math.dist([locked[k] for k in "xyz"], [before["pilot"][k] for k in "xyz"]) < .15,
+        require(locked["scene"] == "OPENING" and math.dist(anchor, self.pilot_position()) < .15
+                and math.dist([locked[k] for k in "xz"], [before["pilot"][k] for k in "xz"]) < .15,
                 "opening movement escaped the lock")
         shop = self.until("quick hub on both clients", lambda s: s["scene"] == "PREPARATION"
                           and s.get("quick") and s["shopAttributes"] and s["shopSupplies"] and s["gold"] == 500)
@@ -221,9 +231,8 @@ class MatchCapture:
         center = [fountain[k] + .5 for k in "xyz"]
 
         def server_position():
-            pos = self.server("data get entity MyriadPilot Pos")
-            xyz = [float(n) for n in re.findall(r"(-?\d+(?:\.\d+)?)[dD]", pos)]
-            require(len(xyz) == 3 and math.dist(xyz, center) <= 6, f"outside own fountain: {pos}")
+            xyz = self.pilot_position()
+            require(math.dist(xyz, center) <= 6, f"outside own fountain: {xyz}")
             return xyz
 
         origin = server_position()
