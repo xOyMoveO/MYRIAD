@@ -34,7 +34,16 @@ public record AiObservation(
         OwnerHints ownerHints,
         List<Vec3> visibleActors,
         List<Vec3> visibleEmplacements,
-        List<MapOrder> mapOrders) {
+        List<MapOrder> mapOrders,
+        List<AiDangerZone> dangerZones) {
+
+    public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
+            List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
+            List<HazardView> visibleHazards, List<SignalView> teamSignals, ArenaContext arena, List<EnemyCue> enemyCues,
+            OwnerHints hints, List<Vec3> actors, List<Vec3> emplacements, List<MapOrder> mapOrders) {
+        this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards, teamSignals,
+                arena, enemyCues, hints, actors, emplacements, mapOrders, List.of());
+    }
 
     public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
             List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
@@ -77,7 +86,27 @@ public record AiObservation(
     /** Only proprioception is immediate. All external information belongs to the delayed frame. */
     public AiObservation withSelf(SelfState liveSelf) {
         return new AiObservation(tick, liveSelf, allies, visibleEnemies, objectives, camps, visibleBarriers,
-                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements, mapOrders);
+                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements, mapOrders, dangerZones);
+    }
+
+    public boolean nearDanger(Vec3 point, double margin) {
+        for (var zone : dangerZones) if (zone.clearance(point) <= margin) return true;
+        return false;
+    }
+
+    /** Permit leaving the current area, but do not dash into another or finish in danger. */
+    public boolean unsafeDash(Vec3 landing) {
+        if (dangerZones.isEmpty()) return false;
+        Vec3 start = self.pos();
+        int steps = Math.clamp((int) Math.ceil(start.distanceTo(landing) / .5), 1, 48);
+        for (var zone : dangerZones) {
+            if (zone.clearance(landing) <= .35 || zone.crossesRing(start, landing)) return true;
+            double floor = Math.min(.35, zone.clearance(start));
+            for (int i = 1; i < steps; i++) {
+                if (zone.clearance(start.lerp(landing, (double) i / steps)) < floor - .01) return true;
+            }
+        }
+        return false;
     }
 
     public EnemyCue cueFor(UUID enemyId) {

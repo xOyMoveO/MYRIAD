@@ -36,7 +36,6 @@ import com.myriad.integration.RealmSession;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.network.payload.TeamStatusPayload;
-import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.LevelSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -425,8 +424,7 @@ public final class AiFoundationChecks {
         suite.check(AiActionGateway.INSTANCE.buySupply(allyAi, "blood_pill").accepted(),
                 "in-fountain supply purchase succeeds for AI");
         allyAi.setHealth(Math.max(1.0F, allyAi.getMaxHealth() * 0.5F));
-        suite.check(AiActionGateway.INSTANCE.useSupplyBelt(allyAi, UseSupplyPayload.ITEM_BLOOD_PILL).accepted(),
-                "AI uses purchased blood pill via belt action");
+        testBloodPill(suite, allyAi);
 
         // Recall start + movement cancel.
         allyAi.teleportTo(45.5, 64.0, 45.5);
@@ -662,6 +660,7 @@ public final class AiFoundationChecks {
 
         testLuoxiaDisengage(suite, aiLuoxia, sigTick + 451);
         AiMovementChecks.retreat(suite, aiLuoxia, aiFenjue, human1, sigTick + 480);
+        AiWarningChecks.run(suite, aiLuoxia, aiHanze, human2, sigTick + 1100);
 
         // Disconnecting human2 keeps all 6 seats intact (roster does not shrink).
         server.getPlayerList().getPlayers().remove(human2);
@@ -675,6 +674,41 @@ public final class AiFoundationChecks {
 
         gm.resetToLobby(server, false);
         suite.removePlayers();
+    }
+
+    private static void testBloodPill(ArenaFixtureChecks.Suite suite, AiHeroPlayer bot) {
+        var seat = AiMatchRuntime.seat(bot.getUUID());
+        var manager = new AiProgressionManager(CharacterType.byId(seat.lockedCharacterId()), false);
+        var data = PlayerDataProvider.get(bot);
+        var actions = AiActionGateway.INSTANCE;
+        long now = bot.level().getGameTime();
+        long lastCombat = data.getLastCombatGameTime();
+        data.setLastCombatGameTime(now - 101);
+        var home = AiPerceptionBuilder.observe(bot.level(), bot, seat, now);
+        suite.check(home.self().hasHealingPill() && home.self().inOwnFountain(), "pill ready at home");
+        manager.tickSupplies(bot, home, actions, now);
+        suite.check(data.getBuff("blood_pill") == 0, "save the blood pill while resting in fountain");
+        bot.teleportTo(45.5, 64, 45.5);
+        var self = AiPerceptionBuilder.observe(bot.level(), bot, seat, now).self();
+        var quiet = new AiObservation(now, self, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), home.arena());
+        data.setLastCombatGameTime(now - 100);
+        manager.tickSupplies(bot, quiet, actions, now);
+        suite.check(data.getBuff("blood_pill") == 0, "combat includes tick 100 even without a visible attacker");
+        data.setLastCombatGameTime(now - 101);
+        var threat = new AiObservation.EnemyHeroView(UUID.randomUUID(), "chixiao", AiHeroPool.Role.BRUISER,
+                self.pos().add(7, 0, 0), Vec3.ZERO, 90, 100, 100, 0, false, false, null, now);
+        var contact = new AiObservation(now, self, List.of(), List.of(threat), List.of(), List.of(),
+                List.of(), List.of(), List.of(), home.arena());
+        manager.tickSupplies(bot, contact, actions, now);
+        var shot = new AiObservation.HazardView(threat.pos(), new Vec3(-1, 0, 0), .6, now, 1);
+        var incoming = new AiObservation(now, self, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(shot), List.of(), home.arena());
+        manager.tickSupplies(bot, incoming, actions, now);
+        suite.check(data.getBuff("blood_pill") == 0, "wait out nearby enemies and incoming damage after combat");
+        manager.tickSupplies(bot, quiet, actions, now);
+        suite.check(data.getBuff("blood_pill") > 0, "use purchased blood pill through the belt in safety at tick 101");
+        data.setLastCombatGameTime(lastCombat);
     }
 
     private static void testLuoxiaDisengage(ArenaFixtureChecks.Suite suite, AiHeroPlayer player, long now) {

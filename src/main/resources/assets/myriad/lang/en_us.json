@@ -2992,7 +2992,7 @@
   "tutorial.myriad.c3.s3.head": "3. Aiming Vision Wards & Traps",
   "tutorial.myriad.c3.s3.body": "Hold %1$s (Scout Totem: 120s ward revealing 20 blocks) or %2$s (Spirit Snare: slows & reveals foes) to preview a 3D ghost + range ring, then release to place (ESC cancels). True Sight Charm reveals stealth and replaces Scout Totem.",
   "tutorial.myriad.c3.tip.head": "Potion Rules to Remember",
-  "tutorial.myriad.c3.tip.body": "You may hold up to 5 pills total. Taking combat damage halves Blood Pill ticks for 5s, and active pills cannot stack. Watch the top HP/Mana bar on the belt slot, or hold %s to pick a specific pill.",
+  "tutorial.myriad.c3.tip.body": "Carry up to 5 pills in total. Each Blood Pill pulse within 5 seconds of combat heals only 10%% of its usual amount. Pills of the same type don't stack. The belt bars show time left. Hold %s to choose a pill.",
   "tutorial.myriad.c4.s1.head": "1. Skill Upgrades & Dual Branches",
   "tutorial.myriad.c4.s1.body": "Start with 1 skill point and level up to 20. Press %s for your hero panel. Learn both basic skills and choose one passive, major and ultimate branch each.",
   "tutorial.myriad.c4.s2.head": "2. Bind Your Skill Keys First",

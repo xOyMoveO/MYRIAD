@@ -298,6 +298,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private boolean shouldBrakeForRecall(AiHeroPlayer player, AiObservation obs, long now) {
         return macro != null && now >= retryRecallAfter && now - lastRecallAttemptTick >= (macro.isDefendingBase() ? 40 : 140)
                 && !obs.self().casting() && !obs.self().dashing() && !RecallSystem.isChanneling(player)
+                && !obs.nearDanger(obs.self().pos(), .5)
                 // Neither side of a duel nor a player in Rift Walk can channel a recall.
                 && !JieState.isolated(player) && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan());
     }
@@ -369,7 +370,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (retreat) cancelBow(player, actions);
         // 1. Dynamic progression (skill upgrades, Rank-4 attribute rush, supplies) + clean non-spam supply usage.
         progression.tickProgression(player, seat, obs, actions, now);
-        progression.tickSupplies(player, obs, actions, now);
+        progression.tickSupplies(player, obs, actions, now, micro);
 
         // 2. Team signals & disciplined recall.
         if (macro != null) macro.mapOrders.answer(player, actions, now);
@@ -849,7 +850,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private boolean canCommit(AiObservation obs, TrackedEnemy enemy) {
-        if (holdEntry) return false;
+        if (holdEntry || obs.nearDanger(enemy.lastKnownPos, .35)) return false;
         int allies = 0;
         int threats = 0;
         for (var ally : obs.allies()) {
@@ -901,6 +902,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     /** Preflight may read static terrain and released barrier clues only. Actual dash collision
      * is still checked by the skill against current walls, barricades and bodies on every step. */
     public static boolean isDashPathOpen(AiHeroPlayer player, AiObservation obs, Vec3 landing) {
+        if (obs.unsafeDash(landing)) return false;
         Vec3 firstStep = landing.subtract(player.position()).scale(1.0 / 6.0);
         var area = player.getBoundingBox().expandTowards(firstStep);
         var level = player.level();

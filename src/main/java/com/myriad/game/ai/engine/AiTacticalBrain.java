@@ -117,6 +117,7 @@ public final class AiTacticalBrain implements AiSeatController {
     private float lastMicroHealth;
     private long macroEvaluations, microEvaluations, deferredMacros, deferredMicros;
     private long nextJumpDecision;
+    private final AiAreaAvoidance areaAvoidance = new AiAreaAvoidance();
 
     public AiTacticalBrain(MatchSeat seat, long seed) {
         this.reactionBuffer = new AiReactionBuffer(seat.difficulty(), seed);
@@ -196,7 +197,7 @@ public final class AiTacticalBrain implements AiSeatController {
                         break;
                     }
                 }
-                if (closeThreat) {
+                if (closeThreat || effectiveObs.nearDanger(player.position(), .5)) {
                     actions.cancelRecall(player);
                 } else {
                     motion.submitMove(AiMotionController.MoveInput.NONE, gameTime);
@@ -221,18 +222,23 @@ public final class AiTacticalBrain implements AiSeatController {
                     level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime, navigatingRetreat);
             AiMotionController.MoveInput finalMove =
                     combatOverride.moveOverride() != null ? combatOverride.moveOverride() : nav.move();
+            var dodge = areaAvoidance.steer(player, effectiveObs, finalMove, navigator, seat.difficulty(), gameTime);
+            if (dodge != null) {
+                nav = dodge;
+                finalMove = dodge.move();
+            }
             // Melee Jump-Crit ("跳劈 +10% 伤害"): initiate a timed jump right around 48% attack recharge
             // so attackStrengthScale peaks at 1.0 during the falling half (fallDistance > 0 -> +10% damage!).
             Vec3 activeCombatAim = combatOverride.aimPoint() != null ? combatOverride.aimPoint() : aimPoint;
-            if (!finalMove.jump() && (heroPlugin == null || heroPlugin.wantsJumpCrit())
+            if (dodge == null && !finalMove.jump() && (heroPlugin == null || heroPlugin.wantsJumpCrit())
                     && gameTime >= nextJumpDecision
                     && shouldInitiateMeleeJumpCrit(level, player, effectiveObs, cachedMicro, activeCombatAim)
                     && commitJumpAttack(effectiveObs, gameTime)) {
                 finalMove = new AiMotionController.MoveInput(
                         finalMove.forward(), finalMove.strafe(), true, finalMove.sprint(), false);
             }
-            if (combatOverride.moveOverride() == null) {
-                if (heroPlugin != null) finalMove = heroPlugin.travel(finalMove, gameTime);
+            if (dodge != null || combatOverride.moveOverride() == null) {
+                if (dodge == null && heroPlugin != null) finalMove = heroPlugin.travel(finalMove, gameTime);
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
             } else {
                 motion.submitMove(finalMove, gameTime);
@@ -363,7 +369,8 @@ public final class AiTacticalBrain implements AiSeatController {
                 || self.pos().distanceToSqr(cachedMacroGoal) < 8 * 8) return false;
         if (self.health() < lastMicroHealth || self.hpRatio() < .7f || self.manaRatio() < .2f
                 || self.isCrowdControlled() || self.casting() || self.dashing()) return false;
-        if (!obs.mapOrders().isEmpty() || !obs.teamSignals().isEmpty() || !obs.visibleHazards().isEmpty() || !obs.visibleBarriers().isEmpty()) return false;
+        if (!obs.mapOrders().isEmpty() || !obs.teamSignals().isEmpty() || !obs.visibleHazards().isEmpty()
+                || !obs.dangerZones().isEmpty() || !obs.visibleBarriers().isEmpty()) return false;
         if (macroAdvisor != null && (macroAdvisor.isDefendingBase() || macroAdvisor.isDisengaging())) return false;
         for (var enemy : reactionBuffer.trackedEnemies()) {
             if (self.pos().distanceToSqr(enemy.lastKnownPos) <= 40 * 40) return false;
@@ -409,6 +416,7 @@ public final class AiTacticalBrain implements AiSeatController {
 
     private void resetLife(boolean waiting) {
         reactionBuffer.resetForNewLife();
+        areaAvoidance.reset();
         navigator.reset();
         microEngine.reset();
         if (macroAdvisor != null) macroAdvisor.reset();

@@ -582,6 +582,7 @@ public final class AiNavigator {
 
     /** Only a retreat jump supplies a direction. A pursuit never qualifies for deferred planning. */
     private static boolean isClearTransit(AiObservation obs, Vec3 pos, Vec3 escapeDir) {
+        if (obs.nearDanger(pos, 5.5)) return false;
         for (var enemy : obs.visibleEnemies()) {
             double dx = enemy.pos().x - pos.x, dz = enemy.pos().z - pos.z;
             if (dx * dx + dz * dz >= 14.0 * 14.0) continue;
@@ -683,6 +684,21 @@ public final class AiNavigator {
             }
         }
         return macroPath.get(Math.min(macroCursor, macroPath.size() - 1));
+    }
+
+    boolean canEvade(AiHeroPlayer player, AiObservation obs, Vec3 from, Vec3 to, long now) {
+        var level = player.level();
+        var grid = AiArenaNavGrid.active();
+        boolean avoidTowers = !insideEnemyTowerRing(from, obs);
+        // The regular route can be stationary here. Its last grid may already be obsolete.
+        if (grid == null) {
+            return hasDirectClearWalk(level, player, null, from, to, obs, avoidTowers, tempBlockedTiles, now);
+        }
+        return AiArenaNavGrid.loaded(level, Mth.floor(Math.min(from.x, to.x) - .33),
+                Mth.floor(Math.min(from.z, to.z) - .33), Mth.floor(Math.max(from.x, to.x) + .33),
+                Mth.floor(Math.max(from.z, to.z) + .33))
+                && grid.hasSweptClearLine(from, to, obs, avoidTowers, tempBlockedTiles, now)
+                && AiArenaNavGrid.isPhysicsSweepClear(level, from, to);
     }
 
     private static boolean hasDirectClearWalk(
