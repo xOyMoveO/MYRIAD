@@ -1,6 +1,8 @@
 package com.myriad.client.audio;
 
+import com.myriad.client.gui.MatchResultsScreen;
 import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.gui.lobby.DraftScreen;
 import com.myriad.client.state.ClientPreferences.Option;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,7 +16,9 @@ final class AudioCaption {
         if (key == null || !Option.AUDIO_CAPTIONS.on() || !Astral.enabled()) return;
         Minecraft client = Minecraft.getInstance();
         var font = client.font;
-        int maxWidth = Math.min(330, gui.guiWidth() - 32);
+        var screen = client.gui.screen();
+        int maxWidth = Math.min(330, screen instanceof DraftScreen draft
+                ? draft.captionWidth() : gui.guiWidth() - 32);
         if (maxWidth < 24 || gui.guiHeight() < 56) return;
         String bounded = AudioPolicy.caption(Component.translatable(key).getString());
         var lines = font.split(Component.literal(bounded), maxWidth);
@@ -26,7 +30,12 @@ final class AudioCaption {
         int left = center - width / 2 - 9;
         int right = center + (width + 1) / 2 + 9;
         int line = font.lineHeight + 2;
-        int y = client.gui.screen() != null ? gui.guiHeight() - 32 : gui.guiHeight() * 2 / 3;
+        int y = switch (screen) {
+            case DraftScreen draft -> draft.captionBottom();
+            case MatchResultsScreen results -> results.captionBottom();
+            case null -> gui.guiHeight() * 2 / 3;
+            default -> gui.guiHeight() - 32;
+        };
         int top = y - line * count - 5;
         gui.nextStratum();
         gui.fill(left, top, right, y + 3, 0xe2091527);

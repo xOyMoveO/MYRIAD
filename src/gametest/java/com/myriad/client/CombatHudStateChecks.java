@@ -25,6 +25,10 @@ public final class CombatHudStateChecks {
     }
 
     private static void checkCooldownAndMana(GameTestHelper h) {
+        h.assertTrue(CombatHudSkillRules.showRecast(SkillStatus.READY, 1)
+                        && !CombatHudSkillRules.showRecast(SkillStatus.UNAVAILABLE, 1)
+                        && !CombatHudSkillRules.showRecast(SkillStatus.READY, 0),
+                "A legal second press must remain visible during a beam channel");
         var shell = FirstGroupSkills.node("yike", 2);
         boolean enoughMana = CombatHudSkillRules.enoughMana(shell, 34, false, 0);
         h.assertTrue(!enoughMana && CombatHudSkillRules.enoughMana(shell, 35, false, 0),

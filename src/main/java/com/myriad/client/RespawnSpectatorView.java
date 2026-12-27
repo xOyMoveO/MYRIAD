@@ -1,20 +1,36 @@
 package com.myriad.client;
 
+import com.myriad.MyriadClient;
+import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.hud.CombatHudOverlay;
+import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.DeathRecapStore;
+import com.myriad.network.payload.DeathRecapPayload;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 
 /** 死亡等待期间锁定第一人称附体视角，并保存/恢复玩家原先的相机模式。 */
 public final class RespawnSpectatorView {
     private static CameraType previousCameraType;
     private static boolean active;
     private static String targetName = "";
+    private static DeathRecapPayload priorLife;
+    private static Summary summary;
+    private static final int[] DAMAGE_COLORS = {0xFFFFAD7D, 0xFF83BFFF, 0xFFF1F4FF, 0xFFB9C2CF};
 
     private RespawnSpectatorView() { }
 
     public static void update(boolean newActive, String newTargetName) {
         Minecraft minecraft = Minecraft.getInstance();
         if (newActive) {
-            if (!active) previousCameraType = minecraft.options.getCameraType();
+            if (!active) {
+                previousCameraType = minecraft.options.getCameraType();
+                // The last recap survives revival. The new one arrives after this life's spectator target.
+                priorLife = DeathRecapStore.latest();
+            }
             active = true;
             targetName = newTargetName == null ? "" : newTargetName;
             minecraft.options.setCameraType(CameraType.FIRST_PERSON);
@@ -43,5 +59,126 @@ public final class RespawnSpectatorView {
         previousCameraType = null;
         active = false;
         targetName = "";
+        priorLife = null;
+        summary = null;
+    }
+
+    /** Called inside the movable 174 × 97 PROMPTS group. Leave its centre open for the ally's view. */
+    public static void render(GuiGraphicsExtractor gui, Font font) {
+        if (!active || ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()) == null) return;
+        int ticks = ClientDataHolder.buffTicks("hero_respawn");
+        if (ticks <= 0) return;
+        int x = gui.guiWidth() / 2, y = gui.guiHeight() / 2;
+        Component countdown = Component.translatable("hud.myriad.hero_respawn", Math.ceilDiv(ticks, 20));
+        var recap = DeathRecapStore.latest();
+        if (recap == priorLife) recap = null;
+        boolean decorated = Astral.enabled() && Option.UI_DEATH.on() && Option.HUD_DECOR.on();
+        Component target = targetName.isBlank() ? Component.translatable("hud.myriad.spectating_none")
+                : Component.translatable(decorated ? "hud.myriad.respawn.follow" : "hud.myriad.spectating",
+                        fitName(font, targetName, 90));
+        var key = MyriadClient.KEY_DEATH_RECAP;
+        var binding = key.isUnbound() ? Component.literal("/myriad recap") : key.getTranslatedKeyMessage();
+        if (!decorated) {
+            gui.fill(x - 87, y - 32, x + 87, y - 12, 0xD0101722);
+            Astral.label(gui, countdown, x, y - 22, 162, 1, 0xFFFFD782);
+            gui.fill(x - 87, y + 11, x + 87, y + 27, 0xB8101722);
+            Astral.label(gui, target, x, y + 19, 162, 1, 0xFFB9DFFF);
+            if (recap != null) Astral.label(gui, Component.translatable("recap.myriad.hint", key.getTranslatedKeyMessage()),
+                    x, y + 35, 162, 1, 0xFFFFD48B);
+            return;
+        }
+        CombatHudOverlay.plate(gui, x - 87, y - 32, 174, 23);
+        crystal(gui, x - 69, y - 21, ticks);
+        Astral.label(gui, countdown, x + 14, y - 21, 130, 1.18f, Astral.GOLD);
+        if (recap != null && (summary == null || summary.source != recap)) summary = summarize(recap);
+        int h = 17;
+        if (recap != null) h += 11 + (summary.cause == null ? 0 : 11) + (summary.types > 0 ? 15 : 0);
+        CombatHudOverlay.plate(gui, x - 87, y + 9, 174, h);
+        int line = y + 18;
+        Astral.label(gui, target, x, line, 162, 1, Astral.JADE);
+        if (recap == null) return;
+        if (summary.cause != null) {
+            line += 11;
+            Astral.label(gui, summary.cause, x, line, 162, 1, 0xFFFFAC9B);
+        }
+        if (summary.types > 0) {
+            line += 11;
+            damage(gui, summary, x, line);
+            line += 4;
+        }
+        Component hint = Component.translatable(recap.limited() ? "hud.myriad.respawn.limited" : "hud.myriad.respawn.recap",
+                binding, DeathRecapPayload.WINDOW / 20);
+        Astral.label(gui, hint, x, line + 11, 162, 1, Astral.GOLD);
+    }
+
+    private static String fitName(Font font, String name, int width) {
+        return font.width(name) <= width ? name : font.plainSubstrByWidth(name, width - font.width("…")) + "…";
+    }
+
+    /** Four facets settle over the final three seconds. No guessed total, local clock or delayed callback. */
+    private static void crystal(GuiGraphicsExtractor g, int x, int y, int ticks) {
+        boolean animate = Astral.motion() && !Option.FLASH_LIMIT.on() && Option.UI_PARTICLES.on();
+        float gap = animate ? Math.clamp((ticks - 1) / 60f, 0, 1) : 0;
+        var pose = g.pose();
+        pose.pushMatrix().translate(x, y).scale(.82f, 1f).rotate((float) (Math.PI / 4));
+        pose.pushMatrix().translate(-gap * 2, -gap * 2);
+        g.fillGradient(-5, -5, 0, 0, 0xFFFCFFF2, 0xFF89FFF5);
+        pose.popMatrix();
+        pose.pushMatrix().translate(gap * 2, -gap * 2);
+        g.fillGradient(0, -5, 5, 0, 0xFF44D6DB, 0xFF166B95);
+        pose.popMatrix();
+        pose.pushMatrix().translate(gap * 2, gap * 2);
+        g.fillGradient(0, 0, 5, 5, 0xFF2FADB1, 0xFF18486B);
+        pose.popMatrix();
+        pose.pushMatrix().translate(-gap * 2, gap * 2);
+        g.fillGradient(-5, 0, 0, 5, 0xFF93FFEF, 0xFF2CC7B4);
+        pose.popMatrix();
+        pose.popMatrix();
+    }
+
+    private record Summary(DeathRecapPayload source, Component cause, double[] amounts, double total, int types) {}
+
+    /** Compute once per immutable recap. A last hit without the fatal flag is not a kill attribution. */
+    private static Summary summarize(DeathRecapPayload recap) {
+        Component cause = null;
+        if (recap.voidKiller() != null) {
+            cause = recap.voidKiller().isEmpty() ? Component.translatable("recap.myriad.void")
+                    : Component.translatable("recap.myriad.void_credit", recap.voidKiller());
+        }
+        double[] amounts = new double[DAMAGE_COLORS.length];
+        double total = 0;
+        int types = 0;
+        for (var hit : recap.hits()) {
+            double amount = (double) hit.health() + hit.shield();
+            if (amount > 0 && amounts[hit.kind()] == 0) types++;
+            amounts[hit.kind()] += amount;
+            total += amount;
+            if (cause == null && hit.fatal()) {
+                var source = hit.source();
+                var name = switch (source.category()) {
+                    case 0 -> Component.literal(source.name());
+                    case 4 -> Component.translatable(source.name());
+                    default -> Component.translatable("recap.myriad.source." + source.category());
+                };
+                cause = Component.translatable("recap.myriad.fatal").append(" ").append(name);
+            }
+        }
+        return new Summary(recap, cause, amounts, total, types);
+    }
+
+    private static void damage(GuiGraphicsExtractor g, Summary s, int x, int y) {
+        int width = 160 / s.types;
+        int slot = 0, left = x - 80;
+        double sum = 0;
+        for (int i = 0; i < s.amounts.length; i++) {
+            double amount = s.amounts[i];
+            if (amount <= 0) continue;
+            sum += amount;
+            int right = x - 80 + (int) Math.round(sum * 160 / s.total);
+            if (right > left) g.fill(left, y + 6, right, y + 8, DAMAGE_COLORS[i]);
+            left = right;
+            var label = Component.translatable("hud.myriad.respawn.kind." + i, Math.round(amount * 100 / s.total));
+            Astral.label(g, label, x - 80 + width * slot++ + width / 2, y, width - 2, 1, DAMAGE_COLORS[i]);
+        }
     }
 }

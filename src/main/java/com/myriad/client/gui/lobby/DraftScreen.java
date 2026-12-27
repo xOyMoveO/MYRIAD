@@ -9,7 +9,6 @@ import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.game.Faction;
-import com.myriad.game.ai.AiHeroPool;
 import com.myriad.network.LobbyNetworking.Seat;
 import com.myriad.network.LobbyNetworking.Snapshot;
 import java.util.ArrayList;
@@ -35,13 +34,15 @@ public final class DraftScreen extends Screen {
     private Button confirm, show, guide;
     private List<CharacterType> roles;
     private String previous = "", locked = "";
-    private long visualStart;
-    private int visualDuration;
     private List<Seat> compositionSeats = List.of();
     private Component analysis = Component.empty();
 
     public DraftScreen() { super(Component.translatable("screen.myriad.pick.title")); }
     @Override public boolean isPauseScreen() { return false; }
+
+    // Keep live voice lines inside the stage, above the composition strip and all clickable cards.
+    public int captionWidth() { return Math.max(24, width - 2 * (side + margin) - 30); }
+    public int captionBottom() { return bar - unit - 6; }
     private Component draft(String key, Object... args) {
         return Component.translatable("lobby.myriad.draft." + key, args);
     }
@@ -124,9 +125,9 @@ public final class DraftScreen extends Screen {
             buttons.add(addRenderableWidget(new RoleButton(role, start + n * cell)));
         }
         action(width - margin - side, margin / 2 + 3, side, label(journal.composition ? "hideTips" : "showTips"),
-                false, () -> { journal.composition = !journal.composition; journal.save(); rebuildWidgets(); });
+                false, () -> { journal.composition = !journal.composition; journal.save(); rebuildWidgets(); })
+                .setTooltip(Tooltip.create(label("teamLegend")));
         action(margin, margin / 2 + 3, side, label("skip"), false, () -> {
-            visualDuration = 0;
             stage.skip();
             com.myriad.client.audio.InterfaceAudio.skipHero();
         });
@@ -150,21 +151,19 @@ public final class DraftScreen extends Screen {
             conflict = true;
         if (!s.preselected().isEmpty() || !self.role().isEmpty()) conflict = false;
         if (!s.preselected().isEmpty() && !previous.equals(s.preselected())) {
-            visualStart = MenuMotion.nowMs();
-            visualDuration = 1000;
+            stage.play(false);
         }
+        boolean previewChanged = !previous.equals(s.preselected());
         previous = s.preselected();
         if (!locked.equals(self.role())) {
             locked = self.role();
             if (!locked.isEmpty()) {
-                visualStart = MenuMotion.nowMs();
-                visualDuration = 2000;
                 stage.play(true);
             }
         }
-        if (!s.seats().equals(compositionSeats)) {
+        if (previewChanged || !s.seats().equals(compositionSeats)) {
             compositionSeats = s.seats();
-            analysis = analyze(s, self);
+            analysis = DraftComposition.of(s.seats(), self, s.preselected()).summary();
         }
         for (var b : buttons) b.update(s, self);
     }
@@ -187,38 +186,6 @@ public final class DraftScreen extends Screen {
         return super.mouseDragged(event, dx, dy);
     }
 
-    private static Component analyze(Snapshot s, Seat self) {
-        boolean front = false, damage = false, burst = false, support = false, control = false;
-        for (var seat : s.seats()) {
-            if (!seat.faction().equals(self.faction())) continue;
-            String id = seat.role().isEmpty() ? seat.shownRole() : seat.role();
-            if (id.isBlank()) continue;
-            var role = AiHeroPool.roleOfId(id);
-            front |= role.isFrontline();
-            damage |= role == AiHeroPool.Role.RANGED_DPS || role == AiHeroPool.Role.BRUISER;
-            burst |= role == AiHeroPool.Role.MAGE || role == AiHeroPool.Role.ASSASSIN;
-            support |= role == AiHeroPool.Role.SUPPORT;
-            for (var skill : FirstGroupSkills.candidates(id)) {
-                String description = skill.description();
-                control |= description.contains("击退") || description.contains("禁锢") || description.contains("眩晕")
-                        || description.contains("击飞") || description.contains("冰冻") || description.contains("麻痹");
-            }
-        }
-        var result = Component.empty();
-        for (String key : List.of("front", "damage", "burst", "control", "support")) {
-            boolean covered = switch (key) {
-                case "front" -> front;
-                case "damage" -> damage;
-                case "burst" -> burst;
-                case "control" -> control;
-                default -> support;
-            };
-            result.append(label(key).copy().append(Component.literal(covered ? " ✓   " : " –   "))
-                    .withStyle(style -> style.withColor(covered ? Astral.JADE : Astral.MUTED)));
-        }
-        return result;
-    }
-
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
         var s = LobbyClient.snapshot();
         var self = me(s);
@@ -230,7 +197,6 @@ public final class DraftScreen extends Screen {
         Astral.scene(g, illustration ? "thunder" : "starfield", width, height);
         int mid = width / 2, center = width - 2 * (side + margin) - 8;
         if (!illustration) {
-            drawEntrance(g, display, mid, top + unit, center, bar - top - unit * 2 - 4);
             stage.draw(g, display, mid - center / 2, top + unit, center, bar - top - unit * 2 - 4);
         }
         var name = Component.translatable(display.nameKey());
@@ -256,7 +222,11 @@ public final class DraftScreen extends Screen {
         team(g, s, mine == Faction.GUARDIAN ? Faction.DESTRUCTION : Faction.GUARDIAN, width - side - margin, mx, my);
         if (conflict) Astral.label(g, Component.translatable("message.myriad.queue_preselection_taken"), mid,
                 bar - unit / 2, center, scale, Astral.RED);
-        else if (journal.composition) Astral.label(g, analysis, mid, bar - unit / 2, center, scale, Astral.WHITE);
+        else if (journal.composition) {
+            Astral.label(g, analysis, mid, bar - unit / 2, center, scale, Astral.WHITE);
+            if (Math.abs(mx - mid) < center / 2 && my >= bar - unit && my < bar)
+                g.setTooltipForNextFrame(font.split(label("teamLegend"), Math.min(210, width / 2)), mx, my);
+        }
         if (roles.isEmpty()) g.centeredText(font, label("empty"), mid, gridY + 6, Astral.MUTED);
         if (hero != null) {
             int size = Math.min(unit, (width / 2 - 32) / 8);
@@ -269,56 +239,6 @@ public final class DraftScreen extends Screen {
             }
         }
         super.extractRenderState(g, mx, my, partial);
-    }
-
-    /** Short cosmetic motifs use only the acknowledged role. They never gate input or alter the pick token. */
-    private void drawEntrance(GuiGraphicsExtractor g, CharacterType hero, int mid, int y, int w, int h) {
-        if (!Astral.motion() || visualDuration == 0 || h < 45) return;
-        float t = (MenuMotion.nowMs() - visualStart) / (float) visualDuration;
-        if (t >= 1) return;
-        int budget = com.myriad.client.state.ClientPreferences.Option.UI_PARTICLES.value() / 6;
-        int rgb = switch (hero) {
-            case TIANXING, YIKE -> 0x71B9FF;
-            case HANZE, CENDU -> 0x9BECFF;
-            case QINGLUO, SULAN -> 0x67EABD;
-            case XUANCHEN, YINGXIAO -> 0x836EC9;
-            case FENJUE, CHIXIAO, HUZUO -> 0xFF6950;
-            case YINZHE, JIE, LINGYUAN -> 0xBBA4FF;
-            default -> 0xFFD488;
-        };
-        int alpha = Math.round(240 * (1 - t));
-        int color = (alpha << 24) | rgb;
-        g.enableScissor(mid - w / 2, y, mid + w / 2, y + h);
-        for (int k = 0; k < budget; k++) {
-            double a = k * 2.4 + t * 1.7;
-            float radius = (float) Math.min(w * .42, h * .54) * (.6f + .55f * t);
-            int px = mid + (int) (Math.cos(a) * radius);
-            int py = y + h / 2 + (int) (Math.sin(a) * radius * .8);
-            int length = Math.max(4, h / 14);
-            g.pose().pushMatrix().translate(px, py).rotate((float) a);
-            switch (hero) {
-                case TIANXING -> {
-                    g.fill(0, 0, length, 1, color);
-                    g.fill(length - 1, -3, length, 1, color);
-                    g.fill(length, -3, length * 2, -2, color);
-                }
-                case HANZE -> {
-                    g.fill(-length / 2, -1, length / 2, 1, color);
-                    g.fill(-1, -length / 2, 1, length / 2, color);
-                }
-                case QINGLUO, SULAN -> {
-                    g.fill(-length / 2, 0, length, 1, color);
-                    g.fill(0, -2, length / 2, 2, color);
-                }
-                case XUANCHEN -> {
-                    g.fill(-length / 2, -2, length, 2, color);
-                    g.fill(length + 2, 1, length + 4, 3, color);
-                }
-                default -> g.fill(0, -1, length, 1, color);
-            }
-            g.pose().popMatrix();
-        }
-        g.disableScissor();
     }
 
     private void team(GuiGraphicsExtractor g, Snapshot s, Faction faction, int x, int mx, int my) {

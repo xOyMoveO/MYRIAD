@@ -33,6 +33,13 @@ public final class HudGeometry {
         };
     }
 
+    /** The notice normally starts at y=18. Move it below the actual score plate only when they intersect. */
+    public static int noticeTop(Box plate, int left, int width) {
+        if (plate == null || left + width <= plate.x() || left >= plate.x() + plate.w()
+                || plate.y() >= 35 || plate.y() + plate.h() <= 15) return 18;
+        return plate.y() + plate.h() + 3;
+    }
+
     public static Box at(Element e,State s,int width,int height) {
         BaseRect b=base(e,width,height);
         boolean cornerPinned = e==Element.MINIMAP || e==Element.BELT;

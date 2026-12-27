@@ -176,6 +176,29 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
         shot(context, "lobby");
+        context.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"archive.myriad.modes"));
+        context.waitTicks(4);
+        shot(context, "modes");
+        context.runOnClient(mc -> {
+            var screen = mc.gui.screen();
+            var cards = screen.children().stream().filter(w -> w instanceof net.minecraft.client.gui.components.Button)
+                    .map(w -> (net.minecraft.client.gui.components.Button)w).toList();
+            var training = Component.translatable("archive.myriad.previewMode",
+                    Component.translatable("training.myriad.map.ground")).getString();
+            var card = cards.stream().filter(b -> b.getMessage().getString().equals(training))
+                    .findFirst().orElseThrow();
+            mc.setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB);
+            screen.setFocused(card);
+        });
+        shot(context,"modes-focus");
+        context.runOnClient(mc -> {
+            var train = Component.translatable("lobby.myriad.train").getString();
+            for (var w : mc.gui.screen().children())
+                if (w instanceof net.minecraft.client.gui.components.Button b && b.getMessage().getString().equals(train))
+                    throw new AssertionError("Preview changed the execution target");
+        });
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitForScreen(LobbyScreen.class);
         close(context);
     }
 
