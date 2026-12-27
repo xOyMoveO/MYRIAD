@@ -41,7 +41,7 @@ final class Chapter extends ExerciseRun {
                     p.level().setBlock(new BlockPos(x,Y-1,z),Blocks.MOSS_BLOCK.defaultBlockState(),2);
                 TacticalSupplySystem.buy(p,"scout_totem");
             }
-            case "p05","p06","p08" -> ally();
+            case "p05","p08" -> ally();
             case "p07" -> { ally(); p.setHealth(p.getMaxHealth()*.6f); }
         }
     }
@@ -66,7 +66,6 @@ final class Chapter extends ExerciseRun {
             case "p03" -> push();
             case "p04" -> vision();
             case "p05" -> jungle();
-            case "p06" -> signals();
             case "p07" -> survival();
             case "p08" -> combat();
         }
@@ -154,19 +153,6 @@ final class Chapter extends ExerciseRun {
             if (!target.isAlive()) { if (involved) next(); else { stage=0; target=null; } return; }
             team.move(team.ally,target.position(),2);
             if (involved && team.ally.distanceTo(target)<3 && age%20==0) VanillaMeleeAttack.tryAuthoritativeMelee(team.ally);
-        }
-    }
-
-    private void signals() {
-        if (stage==0 && team.ordered()) { next(); note("守星者 · 正在前往"); }
-        if (stage==1 && team.arrive()) next();
-        if (stage==2) {
-            var cmd=order();
-            if (cmd!=null && cmd.kind()==TeamSignalKind.RETREAT.ordinal() && cmd.position().z<FLAG) rally=true;
-            if (rally) {
-                team.move(team.ally,at(-1,11),1);
-                if (team.ally.getZ()<14 && p.getZ()<15) next();
-            }
         }
     }
 

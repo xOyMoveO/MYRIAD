@@ -107,7 +107,9 @@ public final class MapSystem {
                 .toList();
         var layers = new EnumMap<Faction, MapSight.Layer>(Faction.class);
         var crabsByTeam = new EnumMap<Faction, List<RiftCrabMarker>>(Faction.class);
+        boolean trial = com.myriad.game.intro.Trial.active(level.getServer());
         for (ServerPlayer viewer : level.players()) {
+            if (trial && !com.myriad.game.intro.Trial.owns(viewer)) continue;
             if (!ModState.isActiveFor(viewer) || manager.isQueuedMatch() && (!manager.isParticipant(viewer.getUUID())
                     || manager.getPhase() == GameManager.Phase.PLAYING && (!manager.hasCurrentQueueSeat(viewer)
                     || manager.factionOf(viewer) != com.myriad.player.PlayerDataProvider.get(viewer).getFaction()))) {
@@ -123,6 +125,7 @@ public final class MapSystem {
             markers.addAll(camps);
             if (viewerFaction != null) {
                 for (ServerPlayer candidate : level.players()) {
+                    if (trial && !com.myriad.game.intro.Trial.mapMember(candidate)) continue;
                     if (!ModState.isActiveFor(candidate) || manager.factionOf(candidate) != viewerFaction) continue;
                     if (HeroRespawnSystem.isWaiting(candidate)) {
                         // Never publish the free camera or a followed ally as the dead player's location.

@@ -97,7 +97,12 @@ public final class TrialScreen extends Screen {
                 option(0, "确认并进入初境", () -> TrialClient.start(this,route,hero,mode));
                 boolean missing=MyriadClient.KEY_SKILL_W.isUnbound() || MyriadClient.KEY_SKILL_R.isUnbound()
                         || MyriadClient.KEY_SKILL_Q.isUnbound() || MyriadClient.KEY_SKILL_E.isUnbound();
-                option(1, missing ? "有技能未绑定 · 快捷绑键" : "快捷绑定技能 / 修改按键",
+                if ("p06".equals(route) && (MyriadClient.KEY_TACTICAL_MAP.isUnbound()
+                        || MyriadClient.KEY_SIGNAL.isUnbound()
+                        || com.myriad.client.input.TacticalMapKeys.warning(minecraft.options)!=null))
+                    option(1, "检查地图与信号按键", () -> minecraft.gui.setScreen(
+                            new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)));
+                else option(1, missing ? "有技能未绑定 · 快捷绑键" : "快捷绑定技能 / 修改按键",
                         () -> minecraft.gui.setScreen(new SkillKeyScreen(this, null)));
                 option(2, "返回", this::onClose);
             }
