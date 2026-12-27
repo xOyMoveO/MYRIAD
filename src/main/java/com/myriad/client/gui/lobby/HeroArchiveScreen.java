@@ -311,7 +311,7 @@ public final class HeroArchiveScreen extends Screen {
                     py + art + lineHeight / 2, side, scale, GOLD);
             int rightX = left + inset + side;
             stage.draw(g, hero, rightX, bodyY, side, usable - lineHeight);
-            Astral.label(g, label("playerWeapon"), rightX + side / 2, py + art + lineHeight / 2, side, scale, JADE);
+            Astral.label(g, label(minecraft.level == null ? "playerModel" : "playerWeapon"), rightX + side / 2, py + art + lineHeight / 2, side, scale, JADE);
         }
         if (tab == 1) Astral.label(g, label("rank", rank), (left + right) / 2, bodyY - inset - unit / 2, u(108), scale, JADE);
         g.enableScissor(left + 5, bodyY, right - 5, Math.max(bodyY + 1, bottom - 5));

@@ -3030,5 +3030,6 @@
   "myriad.ui.empty_server": "尚未添加服务器",
   "myriad.ui.select_server": "请选择服务器",
   "myriad.ui.retry": "重试",
-  "archive.myriad.playerWeapon": "玩家皮肤 · 持械预览"
+  "archive.myriad.playerWeapon": "玩家皮肤 · 持械预览",
+  "archive.myriad.playerModel": "玩家皮肤预览 · 进入世界后显示武器"
 }

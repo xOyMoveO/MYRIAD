@@ -43,7 +43,9 @@ public final class HeroStage {
         if (w < 32 || h < 34 || hero == null) return;
         if (!role.equals(hero.getId())) {
             role = hero.getId();
-            weapon = new ItemStack(ModItems.initialWeaponItem(role));
+            // Before the first world load, item holders have no component map.
+            // Even constructing a stack here can crash on a clean title screen.
+            weapon = Minecraft.getInstance().level == null ? ItemStack.EMPTY : new ItemStack(ModItems.initialWeaponItem(role));
             play(false);
         }
         var mc = Minecraft.getInstance();
@@ -63,11 +65,13 @@ public final class HeroStage {
         state.scale = state.ageScale = state.speedValue = 1;
         state.showHat = state.showJacket = state.showLeftPants = state.showRightPants = true;
         state.showLeftSleeve = state.showRightSleeve = true;
-        state.rightArmPose = HumanoidModel.ArmPose.ITEM;
-        state.rightHandItemStack = weapon;
+        if (!weapon.isEmpty()) {
+            state.rightArmPose = HumanoidModel.ArmPose.ITEM;
+            state.rightHandItemStack = weapon;
+            mc.getItemModelResolver().updateForTopItem(state.rightHandItemState, weapon,
+                    ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, mc.level, null, 0);
+        }
         state.lightCoords = 0xF000F0;
-        mc.getItemModelResolver().updateForTopItem(state.rightHandItemState, weapon,
-                ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, mc.level, null, 0);
         long now = MenuMotion.nowMs();
         float p = !Astral.motion() || duration == 0 ? 1 : Math.clamp((now - start) / (float) duration, 0f, 1f);
         state.ageInTicks = Astral.motion() ? (now % 600000L) / 50f : 0;

@@ -45,6 +45,12 @@ final class InterfaceCapture {
             System.out.printf("[UI-PROBE] %dx%d GUI %dx%d scale=%d fps=%d samples=%d meanExtractNs=%.1f%n",
                     w.getWidth(),w.getHeight(),title.width,title.height,w.getGuiScale(),mc.getFps(),samples,
                     Arrays.stream(elapsed,0,samples).average().orElse(-1));
+            press(title, "myriad.ui.archive");
+        }
+        if (n == 279) press(mc.gui.screen(),"archive.myriad.model");
+        if (n == 286) shot(mc,"cold-model");
+        if (n == 289) {
+            mc.gui.setScreen(title);
             press(title, "menu.options");
         }
         if (n == 300) shot(mc, "settings");

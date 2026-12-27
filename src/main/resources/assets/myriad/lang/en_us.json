@@ -3078,5 +3078,6 @@
   "myriad.ui.empty_server": "No saved servers",
   "myriad.ui.select_server": "Select a saved server",
   "myriad.ui.retry": "Retry",
-  "archive.myriad.playerWeapon": "Player skin · Weapon preview"
+  "archive.myriad.playerWeapon": "Player skin · Weapon preview",
+  "archive.myriad.playerModel": "Player skin · Weapons appear in world"
 }
