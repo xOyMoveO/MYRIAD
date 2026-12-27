@@ -2,6 +2,9 @@ package com.myriad.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
+import com.myriad.client.render.MapLayout;
+import com.myriad.client.state.MapKnowledge;
+import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.client.TeamSignalClient.MapSignal;
 import com.myriad.client.input.TacticalMapGesture;
 import com.myriad.client.input.TacticalMapInput;
@@ -72,6 +75,7 @@ final class TacticalMapChecks {
                 "E1 invalid calibration, coordinates and subpixel map fail closed");
         gestures(a);
         expanded(a);
+        sight(a);
         bindings(a);
     }
 
@@ -202,6 +206,41 @@ final class TacticalMapChecks {
         a.assertTrue(SignalGuidance.direction(0, 10, 0) == 0 && SignalGuidance.direction(-10, 0, 0) == 2
                 && SignalGuidance.direction(10, 0, 0) == 6 && SignalGuidance.direction(0, 10, 180) == 4,
                 "E5 camera-relative horizontal bearings");
+    }
+
+    private static void sight(ClientAssertions a) {
+        var map = MinimapProjection.of(0, 0, 100, 0, 100, 100, 0, 100);
+        var view = MinimapViewport.fit(10, 20, 201, 201, map, true);
+        var state = new MapKnowledge();
+        var enemy = new MapIntelPayload.Contact(ALLY, "shuo", 50, 50);
+        var seen = new MapIntelPayload(4, 8, "dim", 1, 5, 100, -1, -1,
+                java.util.Collections.nCopies(32, -1), List.of(enemy), List.of(), List.of());
+        a.assertTrue(state.accept(seen, 100) && !state.accept(seen, 101), "E2 reject replay");
+        var self = List.of(new MinimapMarker(1, 1, 50, 50, SELF));
+        var pin = MapLayout.fixed(view).pins(map, self, seen).getLast();
+        a.assertTrue(pin.pixel().x() != 110 || pin.pixel().y() != 120, "E1 separate overlapping pins");
+        var g = new TacticalMapGesture(view, SELF);
+        g.targets(map, self, List.of(), 1, Set.of(), seen);
+        g.move(pin.pixel().x()-g.x(), pin.pixel().y()-g.y(), 320, 240);
+        g.press();
+        a.assertTrue(g.preview().session() == 8 && g.preview().kind() == 0 && g.preview().point().u() == .5,
+                "E2 displaced avatar sends only real anchor");
+        for (long tick = 105; tick <= 140; tick += 5) {
+            var hidden = new MapIntelPayload(4, 8, "dim", 1, 5, tick, tick-5, 1, List.of(0),
+                    List.of(), List.of(), List.of());
+            state.accept(hidden, tick);
+            g.targets(map, self, List.of(), 1, Set.of(), hidden);
+            a.assertTrue(state.row(0) == 0 && state.row(1) == -1 && state.memory(tick).size() == (tick < 140 ? 1 : 0),
+                    "E2 memory measured from last authorization " + tick);
+        }
+        a.assertTrue(g.confirm(true) == null && !state.fresh(153), "E2 lost target cancels and stale fog expires");
+        var gap = new MapIntelPayload(4, 8, "dim", 1, 5, 155, 150, 0, List.of(), List.of(), List.of(), List.of());
+        a.assertTrue(!state.accept(gap, 155) && state.frame() == null, "E2 missing predecessor fails closed");
+        for (int yaw = -180; yaw < 180; yaw += 15) {
+            var rotated = MapLayout.facing(view, map, yaw);
+            var center = rotated.pixel(new MinimapViewport.Point(.5, .5));
+            a.assertTrue(center.x() == 110 && center.y() == 120 && rotated.scale() <= 1, "E1 stable rotation center");
+        }
     }
 
     private static void bindings(ClientAssertions a) {

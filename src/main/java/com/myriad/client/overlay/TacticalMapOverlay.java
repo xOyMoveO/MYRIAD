@@ -4,6 +4,7 @@ import com.myriad.client.TeamSignalClient;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.input.TacticalMapGesture;
 import com.myriad.client.render.MinimapOverlay;
+import com.myriad.client.render.MapDetails;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.game.signal.SignalChoice;
 import com.myriad.client.input.TacticalStatus;
@@ -85,7 +86,7 @@ public final class TacticalMapOverlay {
                 : cursor.share() != null ? Component.translatable("signal.myriad.map.confirm", TacticalStatus.label(cursor.share()))
                 : command == null ? text(cursor.menu() ? "choose" : "cancel")
                 : command.acknowledge() > 0 ? reply(command.reply())
-                : selected > 6 ? shortName(selected) : target != null && target.ally() != null && selected == 3
+                : selected > 6 ? shortName(selected) : target != null && target.facility() == 0 && selected == 3
                         ? text("protect") : text("order." + selected);
         label(gui, font, action, panel, y + 1, layout.legend, selected < 0 ? LobbyTheme.GOLD : accent);
         if (target != null && target.signal() != null) {
@@ -97,6 +98,13 @@ public final class TacticalMapOverlay {
             label(gui, font, Component.translatable("signal.myriad.map.counts", counts.seen(), counts.coming(),
                     counts.unavailable()), panel, y + 24, layout.legend, LobbyTheme.JADE);
         } else {
+            var detail = MapDetails.detail(data, layout.area, cursor.x(), cursor.y());
+            if (detail != null) {
+                int width = Math.min(layout.mapWidth - 8, font.width(detail));
+                int top = cursor.y() > y + h/2 ? y + 3 : y + h - 13;
+                gui.fill(x+2, top-1, x+width+6, top+10, 0xF0081520);
+                label(gui, font, Component.literal(detail), x+4, top, width, LobbyTheme.TEXT);
+            }
             if (target != null) label(gui, font, facility(target), panel, y + 13, layout.legend, LobbyTheme.TEXT);
             label(gui, font, text(cursor.expanded() ? "extra" : "title"), panel, y + 24, layout.legend, LobbyTheme.JADE);
         }
@@ -173,6 +181,7 @@ public final class TacticalMapOverlay {
 
     private static Component facility(TacticalMapGesture.Target target) {
         return text(switch (target.facility()) {
+            case TacticalMapGesture.ENEMY -> "enemy";
             case 0 -> "ally";
             case 4 -> "tower";
             case 5 -> "crystal";

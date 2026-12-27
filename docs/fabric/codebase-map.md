@@ -19,7 +19,7 @@
 | `game/ai/` | 无客户端 AI 参赛席位与二十人角色池（`AiHeroPool`）、选角（`AiDraftSelector`）、玩家实体、原版进度隔离与连接（`AiHeroPlayer`、`AiPacketListener`）、随转向修正的移动输入与物品使用速度（`AiMotionController`）、备战与等待复活时的独立养成入口（`AiSeatController.tickProgressionOnly`）、战斗与养成请求校验（`AiActionGateway`）、独立数值辅助（`AiStatAssist`）、中路预载、对局生命周期与服务端工作计时（`AiMatchRuntime`、`ServerCallbacks`），逐席行为与 `aiBudget` 记录（`AiMatchTelemetry`） |
 | `game/ai/engine/` | 三档共用的可见信息和本人视线（`AiObservation`、`AiPerceptionBuilder`）、反应延迟、预判与失联记忆（`AiReactionBuffer`）、目标选择、追击进展、射手脱离劣势交战、撤退绕人和弹道躲避（`AiMicroEngine`、`AiRetreatStep`、`AiCombatFootwork`）、塔区和泉水安全（`AiTerritorySafety`）、分刻建图与静态地形流场的有界异步计算（`AiArenaNavGrid`）、主线程复核路段、避塔绕障、脱困及按移速切换疾跑与连跳（`AiNavigator`）、[按负载调节规划预算](../verification/ai-match-v1.md#按服务器负载调节规划)、错峰调度和耗时统计（`AiSchedulerBudget`），宏观与微操的计划交接和安全赶路时的决策频率（`AiTacticalBrain`） |
 | `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理队令采纳、紧急中断和队友信号。进攻信号先按剩余时间筛掉来不及参战的地点，再合并邻近标记，见[团队决策与执行](../research/ai-team-decision.md)。`AiProgressionManager` 负责两套构筑及补给。`AiHeroCombatRouter` 保留原六名角色的专属出手逻辑。另十四名角色由 `AiBrainFactory.policyFor` 创建逐席 `AiHeroPolicy`，`AiPolicyExecutor` 统一处理瞄准、蓄力、选点与动作回执。`AiFarmTarget` 选择建筑、兵线和野怪，也可就近攻击 `TwinState.visibleActors` 与 `OrbitDevices.visibleEmplacements` 提供的可见目标。`AiSupportPlan` 和 `AiSkillPlacement` 处理支援预判与技能选点 |
-| `game/arena/` | 战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
+| `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流。个人与队友共享视野、草丛边界及侦灵图腾判定见 `VisionSystem` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
@@ -42,8 +42,8 @@
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、阵容提示（DraftComposition）、队伍管理、图鉴与设置共用的排队条（QueueStrip）、技能静态图解（SkillDiagram）与三维展示（HeroStage） |
 | `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器。`TacticalMapKeys` 负责地图键位迁移和冲突提示，`TacticalMapInput` 处理输入归属，`TacticalMapGesture` 解析点选、长按、拖动与回应，`TacticalStatus` 预览本人状态。技能按键草稿与冲突检查见 `SkillKeyDraft`，首次提示与施法确认见 `SkillKeyGuide`，对应界面与客户端测试为 `client/gui/SkillKeyScreen`、`client/SkillKeyGuideChecks` |
-| `client/render/` | 阵营小地图与战术地图共用 `MinimapOverlay`、`MinimapViewport` 的底图、裁切和点击范围。[头顶血条](../design/overhead-health-bars.md)与动态预览（EnemyHealthBars、HealthPlate、HealthBarViewport，首领准星预览和建筑徽记校验见 client/ObjectivePlateChecks）、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |
-| `client/state/` | 本机偏好与迁移（`ClientPreferences`）、击杀去重、记录与播报优先级（`KillFeed`）、战术腰带与 `E` 键界枢接管策略（`TacticalBeltPolicy`、`TacticalBeltClient`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
+| `client/render/` | `MapDetails` 绘制授权情报，`MapLayout` 负责旋转与头像错位。阵营小地图与战术地图共用 `MinimapOverlay`、`MinimapViewport` 的底图、裁切和点击范围。[头顶血条](../design/overhead-health-bars.md)与动态预览（EnemyHealthBars、HealthPlate、HealthBarViewport，首领准星预览和建筑徽记校验见 client/ObjectivePlateChecks）、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |
+| `client/state/` | 地图情报时效（`MapKnowledge`）、本机偏好与迁移（`ClientPreferences`）、击杀去重、记录与播报优先级（`KillFeed`）、战术腰带与 `E` 键界枢接管策略（`TacticalBeltPolicy`、`TacticalBeltClient`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
 | `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。赤霄的刃弧、扇区和中轴见 `character/skills/chixiao/WarLayers`，冲撞、盾甲、刀罡和落区见同目录的 `WarVfxGeometry`。凌渊流光/碎光与寒泽极光/冰晶碎光的加色绘制见 `AbilityMeshState`，凌渊菱纹、光带与序列帧混合见 `character/skills/lingyuan/JadeInlay`、`SwordFlipbook`，寒泽序列帧混合、叠层与冰晶嵌边见 `character/skills/hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像），以及听虚·界长镰一三人称运动学与持握（`JieScythePrototype`、`JieContact`、`JieView`、`JieThirdPersonPose`、`JieHeldView`） |

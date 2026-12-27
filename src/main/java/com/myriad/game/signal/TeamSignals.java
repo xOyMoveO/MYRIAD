@@ -201,6 +201,8 @@ public final class TeamSignals {
         if (!TacticalMap.expanded() && !TeamSignalKind.valid(request.kind())) return false;
         var map = TacticalMap.forPlayer(p);
         if (map == null || map.version() != request.mapVersion()) return false;
+        if (request.sightSession() != 0 && !com.myriad.network.BattleSnapshots.of(p).sight()
+                .accepts(p, request, map.projection())) return false;
         var point = map.projection().unproject(request.u(), request.v());
         if (point == null || !TeamSignalsPayload.validPoint(point[0], point[1])) return false;
         return add(p, request.kind(), new MapPoint(map.version(), point[0], point[1]));

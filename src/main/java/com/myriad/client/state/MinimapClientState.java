@@ -1,6 +1,8 @@
 package com.myriad.client.state;
 
 import com.myriad.network.NetworkSetup;
+import com.myriad.client.ClientDataHolder;
+import com.myriad.network.payload.MapIntelPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
@@ -14,10 +16,38 @@ public final class MinimapClientState {
     private static ClientLevel level;
     private static ClientLevel backdropLevel;
     private static Identifier backdrop;
+    private static final MapKnowledge intel = new MapKnowledge();
+
+    private static boolean matches(MapIntelPayload p) {
+        var mc = Minecraft.getInstance();
+        var map = snapshot();
+        var eye = mc.getCameraEntity();
+        var owner = ClientDataHolder.currentPlayerSnapshot(mc);
+        return map != null && p != null && map.mapVersion() == p.version() && map.sightSession() == p.session()
+                && mc.level != null && mc.level.dimension().identifier().toString().equals(p.dimension())
+                && owner != null && owner.factionId() == p.faction() && owner.combatActive() && !owner.training()
+                && eye != null && eye.getId() == p.eye() && eye.isAlive() && !eye.isSpectator()
+                && (mc.player.isSpectator() ? eye != mc.player && ClientDataHolder.buffTicks("hero_respawn") > 0
+                        : eye == mc.player);
+    }
+
+    public static void receive(MapIntelPayload payload) {
+        if (matches(payload)) intel.accept(payload, level.getGameTime());
+    }
+
+    public static MapKnowledge intel() {
+        if (!matches(intel.frame())) {
+            if (intel.frame() != null) intel.reset();
+            return null;
+        }
+        return intel.fresh(level.getGameTime()) ? intel : null;
+    }
 
     public static void update(NetworkSetup.MinimapSnapshotPayload payload) {
         if (payload == null || level != Minecraft.getInstance().level
-                || snapshot != null && snapshot.mapVersion() != payload.mapVersion()) {
+                || snapshot != null && (snapshot.mapVersion() != payload.mapVersion()
+                    || snapshot.sightSession() != payload.sightSession())) {
+            intel.reset();
             com.myriad.client.input.TacticalMapInput.cancel();
             com.myriad.client.render.MinimapOverlay.releasePointer();
         }

@@ -46,6 +46,7 @@ public final class TacticalMapInput {
     private final TacticalMapOverlay.Layout layout;
     private final TacticalMapGesture gesture;
     private MinimapSnapshotPayload snapshot;
+    private com.myriad.network.payload.MapIntelPayload intel;
     private List<TeamSignalClient.MapSignal> signals;
 
     private TacticalMapInput(Key key, Minecraft mc, MinimapSnapshotPayload data, TacticalMapOverlay.Layout layout) {
@@ -120,17 +121,20 @@ public final class TacticalMapInput {
     private void refresh(MinimapSnapshotPayload data) {
         var next = TeamSignalClient.mapSignals(version);
         int tick = Minecraft.getInstance().player.tickCount;
-        if (snapshot == data && signals == next && refreshedTick == tick) return;
+        var live = MinimapClientState.intel();
+        var frame = live == null ? null : live.frame();
+        if (snapshot == data && intel == frame && signals == next && refreshedTick == tick) return;
         refreshedTick = tick;
         var low = new HashSet<java.util.UUID>();
         for (var ally : TeamHudOverlay.members()) {
             if (ally.online() && ally.health() > 0 && ally.health() < ally.maxHealth() * .25f) low.add(ally.id());
         }
-        if (snapshot != data || signals != next || !lowAllies.equals(low)) {
+        if (snapshot != data || intel != frame || signals != next || !lowAllies.equals(low)) {
+            intel = frame;
             snapshot = data;
             signals = next;
             lowAllies = low;
-            gesture.targets(layout.area().projection(), data.markers(), next, ClientDataHolder.get().factionId(), low);
+            gesture.targets(layout.area().projection(), data.markers(), next, ClientDataHolder.get().factionId(), low, intel);
         }
     }
 
@@ -256,7 +260,8 @@ public final class TacticalMapInput {
         } else if (command.acknowledge() > 0) {
             Packets.sendToServer(new SignalAckRequest(version, command.acknowledge(), command.reply()));
         } else {
-            Packets.sendToServer(new MapSignalRequest(version, command.point().u(), command.point().v(), command.kind()));
+            Packets.sendToServer(new MapSignalRequest(version, command.point().u(), command.point().v(), command.kind(),
+                    command.session(), command.observed()));
         }
     }
 

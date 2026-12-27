@@ -2,6 +2,9 @@ package com.myriad.game.match;
 
 import com.mojang.authlib.GameProfile;
 import com.myriad.game.Faction;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.network.MinimapProjection;
+import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
@@ -52,7 +55,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Synthetic queued seats, real server networking recipients, authority checks, expiry and wire codecs. */
 public final class TacticalMapServerChecks {
-    private record Viewer(ServerPlayer player, List<TeamSignalsPayload> signals, List<MinimapSnapshotPayload> maps) {
+    private record Viewer(ServerPlayer player, List<TeamSignalsPayload> signals, List<MinimapSnapshotPayload> maps, List<MapIntelPayload> views) {
+        MapIntelPayload view() { return views.getLast(); }
         TeamSignalsPayload latest() { return signals.getLast(); }
         long version() { return maps.getLast().mapVersion(); }
         boolean mark(long version) { return TeamSignals.request(player, new MapSignalRequest(version, 1, 0, 6)); }
@@ -144,6 +148,7 @@ public final class TacticalMapServerChecks {
             limits(blue, ally, version);
             permissions(blue, ally, red, version);
             expanded(blue, viewers.get(2), viewers.get(3), red);
+            sight(blue, red);
             MapSystem.tick(level);
             long beforeRestart = blue.version();
             GameManager.restore(match, server);
@@ -411,6 +416,75 @@ public final class TacticalMapServerChecks {
         at(930);
     }
 
+    private void sight(Viewer blue, Viewer red) {
+        var enemy = red.player;
+        var site = origin.offset(-2, 0, 3);
+        var old = System.getProperty("myriad.disableMapIntel");
+        var brushes = new com.google.gson.JsonObject();
+        var list = new com.google.gson.JsonArray();
+        var brush = new com.google.gson.JsonObject();
+        brush.addProperty("id", "map_test");
+        for (int i : new int[]{1, 2}) {
+            brush.addProperty("x" + i, site.getX());
+            brush.addProperty("y" + i, site.getY() + (i - 1) * 3);
+            brush.addProperty("z" + i, site.getZ() + (i - 1) * 2);
+        }
+        list.add(brush);
+        brushes.add("brushes", list);
+        try {
+            at(1000);
+            enemy.setPos(Vec3.atBottomCenterOf(site));
+            MapSystem.tick(level);
+            var visible = blue.view();
+            h.assertTrue(visible.enemies().size() == 1 && visible.enemies().getFirst().id().equals(enemy.getUUID())
+                    && visible.eye() == blue.player.getId() && viewers.get(6).views.isEmpty(), "E2 eligible viewers only");
+            wire(visible, MapIntelPayload.CODEC);
+            var uv = MinimapProjection.of(blue.maps.getLast()).project(enemy.getX(), enemy.getZ());
+            var request = new MapSignalRequest(blue.version(), uv[0], uv[1], 0, visible.session(), visible.tick());
+            wire(request, MapSignalRequest.CODEC);
+            h.assertTrue(!TeamSignals.request(viewers.get(2).player, request) && !TeamSignals.request(blue.player,
+                    new MapSignalRequest(blue.version(), .8, .4, 0, visible.session(), visible.tick())), "E2 forged point or session");
+            VisionSystem.activateBrushes(VisionSystem.decodeBrushes(brushes));
+            h.assertTrue(!TeamSignals.request(blue.player, request), "E2 release revoked before next snapshot");
+            at(1005);
+            MapSystem.tick(level);
+            var hidden = blue.view();
+            enemy.setPos(Vec3.atBottomCenterOf(site.south()));
+            at(1010);
+            MapSystem.tick(level);
+            h.assertTrue(hidden.enemies().isEmpty() && blue.view().enemies().isEmpty()
+                    && blue.view().changedRows() == 0 && hidden.camps().equals(blue.view().camps())
+                    && hidden.buildings().equals(blue.view().buildings()), "E2 hidden motion changes no visible facts");
+            VisionSystem.activateBrushes(Map.of());
+            enemy.setInvisible(true);
+            at(1015);
+            MapSystem.tick(level);
+            h.assertTrue(blue.view().enemies().isEmpty(), "E2 invisibility stays hidden");
+            enemy.setInvisible(false);
+            at(1020);
+            MapSystem.tick(level);
+            var again = blue.view();
+            h.assertTrue(!again.enemies().isEmpty() && !TeamSignals.request(blue.player, request),
+                    "E2 reappearance cannot revive an old press");
+            var point = MinimapProjection.of(blue.maps.getLast()).project(enemy.getX(), enemy.getZ());
+            enemy.setPos(Vec3.atBottomCenterOf(site));
+            h.assertTrue(TeamSignals.request(blue.player, new MapSignalRequest(blue.version(), point[0], point[1], 0,
+                    again.session(), again.tick())) && Math.abs(blue.latest().mapEntries().getLast().z() - site.getZ() - 1.5) < .01,
+                    "E2 authorized release locks the originally seen point");
+            System.setProperty("myriad.disableMapIntel", "true");
+            at(1040);
+            MapSystem.tick(level);
+            h.assertTrue(blue.maps.getLast().sightSession() == 0 && blue.maps.getLast().expanded()
+                    && !TeamSignals.request(blue.player, request) && blue.mark(blue.version()), "E2 independent A1 fallback");
+        } finally {
+            if (old == null) System.clearProperty("myriad.disableMapIntel");
+            else System.setProperty("myriad.disableMapIntel", old);
+            VisionSystem.activateBrushes(Map.of());
+            enemy.setInvisible(false);
+            at(1160);
+        }
+    }
+
     private void at(int offset) {
         clock.setGameTime(start + offset);
         TeamSignals.tick(level.getServer());
@@ -435,12 +509,14 @@ public final class TacticalMapServerChecks {
         var player = new ServerPlayer(server, level, profile, ClientInformation.createDefault());
         var signals = new ArrayList<TeamSignalsPayload>();
         var maps = new ArrayList<MinimapSnapshotPayload>();
+        var views = new ArrayList<MapIntelPayload>();
         player.connection = new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND), player,
                 CommonListenerCookie.createInitial(profile, false)) {
             @Override public void send(Packet<?> packet) {
                 if (packet instanceof ClientboundCustomPayloadPacket custom) {
                     if (custom.payload() instanceof TeamSignalsPayload payload) signals.add(payload);
                     if (custom.payload() instanceof MinimapSnapshotPayload map) maps.add(map);
+                    if (custom.payload() instanceof MapIntelPayload view) views.add(view);
                 }
             }
         };
@@ -455,6 +531,6 @@ public final class TacticalMapServerChecks {
         data.setCharacterId("shuo");
         data.beginQueueRound(round);
         level.addNewPlayer(player);
-        return new Viewer(player, signals, maps);
+        return new Viewer(player, signals, maps, views);
     }
 }

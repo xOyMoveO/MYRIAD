@@ -29,7 +29,7 @@ import com.myriad.network.Packets;
 
 /**
  * 服务端权威小地图。四角按左上、右上、右下、左下设置，支持相对世界 X/Z 轴旋转的矩形。
- * 客户端只收到边界内的同阵营玩家和兵线标记，不能借小地图获取敌方玩家坐标。
+ * 基础层不含敌方英雄。独立的 MapSight 只向合法视角发送当前获准的动态情报。
  */
 public final class MapSystem {
     private MapSystem() {}
@@ -97,7 +97,7 @@ public final class MapSystem {
         }
         GameManager manager = GameManager.get();
         if (manager == null) return;
-        TacticalMap.bind(level, () -> MinimapProjection.of(snapshot(List.of(), List.of(), List.of(), 0)));
+        TacticalMap.bind(level, () -> MinimapProjection.of(snapshot(List.of(), List.of(), List.of(), 0, 0)));
         var units = LaneSystem.minimapUnits(level);
         var unitsByTeam = new EnumMap<Faction, List<NetworkSetup.MinimapMarker>>(Faction.class);
         List<NetworkSetup.MinimapMarker> camps = neutralCampMarkers();
@@ -105,6 +105,7 @@ public final class MapSystem {
                 .map(point -> new NetworkSetup.MinimapPathPoint(point.lane(), point.order(),
                         (float) point.x(), (float) point.z()))
                 .toList();
+        var layers = new EnumMap<Faction, MapSight.Layer>(Faction.class);
         var crabsByTeam = new EnumMap<Faction, List<RiftCrabMarker>>(Faction.class);
         for (ServerPlayer viewer : level.players()) {
             if (!ModState.isActiveFor(viewer) || manager.isQueuedMatch() && !manager.isParticipant(viewer.getUUID())) {
@@ -112,6 +113,10 @@ public final class MapSystem {
                 continue;
             }
             Faction viewerFaction = manager.factionOf(viewer);
+            long version = TacticalMap.versionFor(viewer);
+            var sight = com.myriad.network.BattleSnapshots.of(viewer).sight();
+            long session = sight.bind(viewer, version, viewerFaction);
+            boolean restricted = manager.isQueuedMatch() && (version == 0 || MapSight.enabled() && session == 0);
             List<NetworkSetup.MinimapMarker> markers = new ArrayList<>();
             markers.addAll(camps);
             if (viewerFaction != null) {
@@ -134,16 +139,25 @@ public final class MapSystem {
                                     : NetworkSetup.MinimapMarker.encodeHeading(candidate.getYRot())));
                 }
             }
-            if (viewerFaction != null) {
+            if (restricted) {
+                markers.addAll(teamMarkers(level, geometry, units, null));
+            } else if (viewerFaction != null) {
                 markers.addAll(unitsByTeam.computeIfAbsent(viewerFaction,
                         team -> teamMarkers(level, geometry, units, team)));
             } else {
                 markers.addAll(teamMarkers(level, geometry, units, null));
             }
-            List<RiftCrabMarker> crabs = viewerFaction == null || !manager.isParticipant(viewer.getUUID())
+            List<RiftCrabMarker> crabs = restricted || session > 0 || viewerFaction == null || !manager.isParticipant(viewer.getUUID())
                     || TrainingMode.isEnabled(viewer) ? List.of()
                     : crabsByTeam.computeIfAbsent(viewerFaction, team -> MonsterManager.crabMapMarkers(level, team));
-            sendChanged(viewer, snapshot(paths, markers, crabs, TacticalMap.versionFor(viewer)), backdrop);
+            sendChanged(viewer, snapshot(paths, markers, crabs, version, session), backdrop);
+            if (sight.due(level.getGameTime())) {
+                var map = TacticalMap.forPlayer(viewer);
+                if (map != null) {
+                    var layer = layers.computeIfAbsent(viewerFaction, team -> MapSight.layer(level, team, map.projection(), units));
+                    sight.publish(viewer, layer, map.projection());
+                }
+            }
         }
     }
 
@@ -167,6 +181,7 @@ public final class MapSystem {
 
     private static void sendChanged(ServerPlayer viewer, NetworkSetup.MinimapSnapshotPayload snapshot, Identifier texture) {
         var delivery = com.myriad.network.BattleSnapshots.of(viewer);
+        if (!snapshot.configured()) delivery.sight().bind(viewer, 0, null);
         var art = new NetworkSetup.MinimapBackdropPayload(texture);
         if (delivery.sendMapBackdrop(art)) Packets.sendToPlayer(viewer, art);
         if (delivery.sendMap(snapshot)) Packets.sendToPlayer(viewer, snapshot);
@@ -189,7 +204,7 @@ public final class MapSystem {
     }
 
     private static NetworkSetup.MinimapSnapshotPayload snapshot(List<NetworkSetup.MinimapPathPoint> paths,
-            List<NetworkSetup.MinimapMarker> markers, List<RiftCrabMarker> crabs, long mapVersion) {
+            List<NetworkSetup.MinimapMarker> markers, List<RiftCrabMarker> crabs, long mapVersion, long session) {
         BlockPos p1 = CORNERS.get(1);
         BlockPos p2 = CORNERS.get(2);
         BlockPos p3 = CORNERS.get(3);
@@ -200,7 +215,7 @@ public final class MapSystem {
                 p3.getX() + 0.5F, p3.getZ() + 0.5F,
                 p4.getX() + 0.5F, p4.getZ() + 0.5F,
                 paths,
-                List.copyOf(markers), crabs, mapVersion, mapVersion > 0 && TacticalMap.expanded());
+                List.copyOf(markers), crabs, mapVersion, mapVersion > 0 && TacticalMap.expanded(), session);
     }
 
     private static final NetworkSetup.MinimapSnapshotPayload EMPTY = new NetworkSetup.MinimapSnapshotPayload(

@@ -315,6 +315,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
         var map = MinimapClientState.snapshot();
         long version = map == null ? 0 : map.mapVersion();
         o.addProperty("mapVersion", version);
+        var intel = MinimapClientState.intel();
+        if (intel != null) {
+            o.add("mapIntel", json.toJsonTree(intel.frame()));
+            o.add("mapMemory", json.toJsonTree(intel.memory(mc.level.getGameTime())));
+        }
         var markers = TeamSignalClient.mapSignals(version);
         var signals = json.toJsonTree(markers).getAsJsonArray();
         for (int i = 0; i < signals.size(); i++) {

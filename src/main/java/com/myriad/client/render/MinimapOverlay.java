@@ -121,7 +121,7 @@ public final class MinimapOverlay {
             if (enlarged) releasePointer();
             return;
         }
-        renderMap(gui, font, data, area, enlarged);
+        renderMap(gui, font, data, area, enlarged, !enlarged);
         if (enlarged) renderLegend(gui, font, x + 5, y + SIZE - 12);
     }
 
@@ -136,28 +136,44 @@ public final class MinimapOverlay {
     }
 
     public static void renderMap(GuiGraphicsExtractor gui, Font font, NetworkSetup.MinimapSnapshotPayload data, Area area) {
-        renderMap(gui, font, data, area, false);
+        renderMap(gui, font, data, area, false, false);
     }
 
     private static void renderMap(GuiGraphicsExtractor gui, Font font, NetworkSetup.MinimapSnapshotPayload data,
-            Area area, boolean enlarged) {
+            Area area, boolean enlarged, boolean compact) {
         var projection = area.projection();
         var texture = area.texture();
         var view = area.view();
         int left = view.left(), top = view.top(), width = view.width(), height = view.height();
         gui.enableScissor(left, top, left + width, top + height);
+        var intel = data.sightSession() > 0 ? MinimapClientState.intel() : null;
+        var eye = Minecraft.getInstance().getCameraEntity();
+        var layout = compact && data.sightSession() > 0 && eye != null
+                && com.myriad.client.state.ClientPreferences.Option.MAP_ROTATE.on()
+                ? MapLayout.facing(view, projection, eye.getYRot()) : MapLayout.fixed(view);
+        gui.pose().pushMatrix();
+        layout.terrain(gui);
         if (texture != null) {
             gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, width, height, width, height);
         } else {
             renderSchematic(gui, left, top, width, height);
             renderPaths(gui, data.paths(), projection, left, top, width, height);
         }
+        if (data.sightSession() > 0) MapDetails.fog(gui, view, intel);
+        gui.pose().popMatrix();
         // 建筑与兵线先画，玩家头像最后画，混战时仍能一眼找到队友。
         for (NetworkSetup.MinimapMarker marker : data.markers()) {
-            if (marker.kind() <= 1) continue;
+            if (marker.kind() <= 1 || data.sightSession() > 0 && marker.kind() == MapSystem.RESPAWNING) continue;
+            var anchor = view.project(projection, marker.x(), marker.z());
+            if (anchor == null) continue;
+            var pos = layout.pixel(anchor);
+            gui.pose().pushMatrix();
+            gui.pose().translate(pos.x()-anchor.x(view), pos.y()-anchor.y(view));
             renderMarker(gui, marker, projection, left, top, width, height);
+            gui.pose().popMatrix();
         }
-        for (NetworkSetup.MinimapMarker marker : data.markers()) {
+        if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel);
+        else for (NetworkSetup.MinimapMarker marker : data.markers()) {
             if (marker.kind() > 1) continue;
             renderMarker(gui, marker, projection, left, top, width, height);
         }
@@ -167,7 +183,8 @@ public final class MinimapOverlay {
         for (var signal : TeamSignalClient.mapSignals(data.mapVersion())) {
             var point = view.project(projection, signal.x(), signal.z());
             if (point == null) continue;
-            int px = point.x(view), py = point.y(view);
+            var pos = layout.pixel(point);
+            int px = pos.x(), py = pos.y();
             TeamSignalClient.glyph(gui, px, py, com.myriad.game.signal.SignalChoice.get(signal.kind()).color(), 4, signal.kind());
             if (signal.acknowledgements() > 0) {
                 String label = "✓ " + signal.acknowledgements();
@@ -179,7 +196,6 @@ public final class MinimapOverlay {
             }
         }
         if (enlarged && TeamSignalClient.available()) {
-            var eye = Minecraft.getInstance().getCameraEntity();
             if (eye != null) {
                 if (!projection.equals(pointer)) {
                     var self = projection.project(eye.getX(), eye.getZ());
@@ -229,7 +245,7 @@ public final class MinimapOverlay {
                     boolean self = marker.kind() == 1;
                     int size = self ? 10 : 8;
                     renderPlayerFace(gui, marker, px, py, size, color, self);
-                    renderHeading(gui, projection, marker, px, py, size, width, height, self ? 0xFFFFEBB3 : color);
+                    renderHeading(gui, projection, marker, px, py, size, width, height, self ? 0xFFFFEBB3 : color, 0);
                 }
                 case MapSystem.WARD -> {
                     gui.fill(px-3, py-2, px+4, py+3, 0xEE092238);
@@ -255,8 +271,8 @@ public final class MinimapOverlay {
             }
     }
 
-    private static void renderHeading(GuiGraphicsExtractor gui, MinimapProjection projection,
-            NetworkSetup.MinimapMarker marker, int x, int y, int face, int width, int height, int color) {
+    static void renderHeading(GuiGraphicsExtractor gui, MinimapProjection projection,
+            NetworkSetup.MinimapMarker marker, int x, int y, int face, int width, int height, int color, double angle) {
         float yaw = marker.yaw();
         if (marker.kind() == 1 && marker.heading() == NetworkSetup.MinimapMarker.NO_HEADING) {
             var player = Minecraft.getInstance().player;
@@ -265,6 +281,9 @@ public final class MinimapOverlay {
         }
         if (!Float.isFinite(yaw)) return;
         double[] direction = projection.heading(marker.x(), marker.z(), yaw, width, height);
+        double dx = direction[0], dy = direction[1];
+        direction[0] = dx*Math.cos(angle) - dy*Math.sin(angle);
+        direction[1] = dx*Math.sin(angle) + dy*Math.cos(angle);
         double offset = (face * .5 + 2.5) / Math.max(Math.abs(direction[0]), Math.abs(direction[1]));
         gui.pose().pushMatrix();
         gui.pose().translate((float) (x + direction[0] * offset), (float) (y + direction[1] * offset));
@@ -415,7 +434,7 @@ public final class MinimapOverlay {
         }
     }
 
-    private static void drawLine(GuiGraphicsExtractor gui, int x1, int y1, int x2, int y2,
+    static void drawLine(GuiGraphicsExtractor gui, int x1, int y1, int x2, int y2,
             int thickness, int color) {
         int dx = x2 - x1;
         int dy = y2 - y1;

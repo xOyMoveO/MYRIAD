@@ -2,6 +2,8 @@ package com.myriad.client.input;
 
 import com.myriad.client.TeamSignalClient.MapSignal;
 import com.myriad.client.render.MinimapViewport;
+import com.myriad.client.render.MapLayout;
+import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.client.render.MinimapViewport.Point;
 import com.myriad.game.signal.SignalChoice;
 import com.myriad.game.signal.SignalStatus;
@@ -19,8 +21,21 @@ import net.minecraft.util.Util;
 
 /** One frozen target per draft. Refreshes can invalidate a target but cannot move a submitted point. */
 public final class TacticalMapGesture {
-    public record Target(Point point, int facility, MapSignal signal, UUID ally, int order) {}
-    public record Command(Point point, int kind, long acknowledge, Reply reply, SignalStatus status) {}
+    public static final int ENEMY = -2;
+    public record Target(Point point, int facility, MapSignal signal, UUID ally, int order,
+            MapLayout.Pixel pixel, long session, long observed) {
+        Target(Point point, int facility, MapSignal signal, UUID ally, int order) {
+            this(point, facility, signal, ally, order, null, 0, 0);
+        }
+        int x(MinimapViewport view) { return pixel == null ? point.x(view) : pixel.x(); }
+        int y(MinimapViewport view) { return pixel == null ? point.y(view) : pixel.y(); }
+    }
+    public record Command(Point point, int kind, long acknowledge, Reply reply, SignalStatus status,
+            long session, long observed) {
+        Command(Point point, int kind, long acknowledge, Reply reply, SignalStatus status) {
+            this(point, kind, acknowledge, reply, status, 0, 0);
+        }
+    }
     public record Share(SignalStatus status, int seconds) {}
 
     private static final int DRAG = 5;
@@ -79,17 +94,32 @@ public final class TacticalMapGesture {
 
     public void targets(MinimapProjection projection, List<MinimapMarker> markers, List<MapSignal> signals,
             int faction, Set<UUID> lowAllies) {
+        targets(projection, markers, signals, faction, lowAllies, null);
+    }
+
+    public void targets(MinimapProjection projection, List<MinimapMarker> markers, List<MapSignal> signals,
+            int faction, Set<UUID> lowAllies, MapIntelPayload intel) {
         var next = new ArrayList<Target>();
         for (var signal : signals.reversed()) {
             var point = view.project(projection, signal.x(), signal.z());
             if (point != null) next.add(new Target(point, -1, signal, null, -1));
+        }
+        if (expanded && intel != null) {
+            for (var pin : MapLayout.fixed(view).pins(projection, markers, intel)) {
+                if (pin.enemy() != null) {
+                    next.add(new Target(pin.anchor(), ENEMY, null, pin.id(), TeamSignalKind.ATTACK.ordinal(),
+                            pin.pixel(), intel.session(), intel.tick()));
+                } else if (pin.ally().kind() == 0 && pin.ally().factionId() == faction && lowAllies.contains(pin.id())) {
+                    next.add(new Target(pin.anchor(), 0, null, pin.id(), TeamSignalKind.HELP.ordinal(), pin.pixel(), 0, 0));
+                }
+            }
         }
         for (var marker : markers) {
             int order = TeamSignalKind.GATHER.ordinal();
             UUID ally = null;
             switch (marker.kind()) {
                 case 0 -> {
-                    if (!expanded || faction <= 0 || marker.factionId() != faction || marker.playerId().equals(player)
+                    if (intel != null || !expanded || faction <= 0 || marker.factionId() != faction || marker.playerId().equals(player)
                             || !lowAllies.contains(marker.playerId())) continue;
                     ally = marker.playerId();
                     order = TeamSignalKind.HELP.ordinal();
@@ -131,7 +161,7 @@ public final class TacticalMapGesture {
     private int indexOf(Target target) {
         if (target != null) for (int i = 0; i < targets.size(); i++) {
             Target candidate = targets.get(i);
-            if (target.ally != null ? target.ally.equals(candidate.ally)
+            if (target.ally != null ? target.ally.equals(candidate.ally) && target.session == candidate.session
                     : target.signal == null ? target.equals(candidate)
                     : candidate.signal != null && candidate.signal.serial() == target.signal.serial()) return i;
         }
@@ -145,8 +175,8 @@ public final class TacticalMapGesture {
             share = null;
             invalid = false;
             tabbed = targets.get((indexOf(tabbed) + 1) % targets.size());
-            x = tabbed.point.x(view);
-            y = tabbed.point.y(view);
+            x = tabbed.x(view);
+            y = tabbed.y(view);
         }
     }
 
@@ -182,7 +212,7 @@ public final class TacticalMapGesture {
         int distance = 50;
         for (var candidate : targets) {
             if (best != null && best.signal != null && candidate.signal == null) break;
-            int dx = candidate.point.x(view) - x(), dy = candidate.point.y(view) - y();
+            int dx = candidate.x(view) - x(), dy = candidate.y(view) - y();
             int squared = dx * dx + dy * dy;
             if (squared < distance) {
                 best = candidate;
@@ -215,7 +245,8 @@ public final class TacticalMapGesture {
                     target.signal.serial(), menu() ? Reply.values()[index] : Reply.SEEN, null);
         }
         int kind = index < 0 ? target.order : order(index);
-        return new Command(point, kind, 0, null, null);
+        var anchor = pressed == null ? target : pressed;
+        return new Command(point, kind, 0, null, null, anchor.session, anchor.observed);
     }
 
     public Command confirm(boolean mouseRelease) {

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
-/** Static, atlas-backed hero portraits. Player skin markers on the minimap stay unchanged. */
+/** Static, atlas-backed hero portraits. Shared by hero panels and authorized map pins. */
 public final class CharacterPortrait {
     private CharacterPortrait(){}
     public static boolean draw(GuiGraphicsExtractor gui,CharacterType type,int x,int y,int size,float alpha){
