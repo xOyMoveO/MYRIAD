@@ -92,6 +92,7 @@ public final class MatchResultsScreen extends ResultView {
 
     private boolean live() { return parent == null && sheet == MatchResultsStore.latest(); }
     private boolean show() { return page == Page.PHOTO || page == Page.MVP; }
+    public int captionBottom() { return show() ? height * 60 / 100 : bottom - 6; }
     private void open(Page next) {
         if (parent == null && page != next) {
             if (next == Page.MVP) InterfaceAudio.mvp(entries.get(mvp).character());

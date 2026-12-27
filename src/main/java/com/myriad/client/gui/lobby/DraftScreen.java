@@ -39,6 +39,10 @@ public final class DraftScreen extends Screen {
 
     public DraftScreen() { super(Component.translatable("screen.myriad.pick.title")); }
     @Override public boolean isPauseScreen() { return false; }
+
+    // Keep live voice lines inside the stage, above the composition strip and all clickable cards.
+    public int captionWidth() { return Math.max(24, width - 2 * (side + margin) - 30); }
+    public int captionBottom() { return bar - unit - 6; }
     private Component draft(String key, Object... args) {
         return Component.translatable("lobby.myriad.draft." + key, args);
     }
