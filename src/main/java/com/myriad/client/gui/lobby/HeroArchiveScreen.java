@@ -11,6 +11,7 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.hud.SkillIcon;
+import com.myriad.client.hud.SkillTextFormatter;
 import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.client.overlay.CharacterPortrait;
@@ -44,6 +45,9 @@ public final class HeroArchiveScreen extends Screen {
     private final HeroFilters filters = new HeroFilters();
     private final HeroStage stage = new HeroStage();
     private final Screen parent;
+    private final long openedAtMs = MenuMotion.nowMs();
+    private float smoothScroll;
+    private long lastFrameMs;
     private QueueStrip queueStrip;
     private final boolean compact;
     private CharacterType hero;
@@ -60,7 +64,9 @@ public final class HeroArchiveScreen extends Screen {
     private int diagramAt, diagramHeight;
     private Component rankLabel;
     private final List<Row> content = new ArrayList<>();
-    private record Row(FormattedCharSequence text, int color) {}
+    private record Row(FormattedCharSequence text, int color, int accent, int bg) {
+        Row(FormattedCharSequence text, int color) { this(text, color, 0, 0); }
+    }
 
     public HeroArchiveScreen(Screen parent) { this(parent, null); }
     public HeroArchiveScreen(Screen parent, CharacterType selected) {
@@ -91,7 +97,7 @@ public final class HeroArchiveScreen extends Screen {
         feedback = "";
     }
 
-    private void refresh() { scroll = 0; rebuildWidgets(); }
+    private void refresh() { scroll = 0; smoothScroll = 0f; rebuildWidgets(); }
     private void select(CharacterType role) {
         hero = role;
         var data = owner();
@@ -212,6 +218,16 @@ public final class HeroArchiveScreen extends Screen {
         var styled = color == GOLD ? Astral.heading(text) : Astral.body(text);
         for (var row : font.split(styled, Math.max(32, (int) ((right - left - inset * 3) / scale))))
             content.add(new Row(row, color));
+    }
+    private void richLines(String text, int baseColor, int accent, int bg, boolean bullet) {
+        if (text == null || text.isBlank()) return;
+        int maxW = Math.max(32, (int) ((right - left - inset * 3) / scale) - (accent != 0 ? 8 : 0));
+        var clauses = bullet ? SkillTextFormatter.splitClauses(text) : List.of(text.trim());
+        for (String clause : clauses) {
+            var prefix = clauses.size() > 1 ? "▸ " : "";
+            for (var row : SkillTextFormatter.wrapFormatted(font, prefix + clause, maxW, baseColor))
+                content.add(new Row(row, 0xFFFFFFFF, accent, bg));
+        }
     }
     private void overview() {
         lines(Component.translatable(hero.nameKey()), GOLD);
@@ -356,16 +372,26 @@ public final class HeroArchiveScreen extends Screen {
         }
         lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
         lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
-        for (var resource : costs(a, rank)) lines(resource.text(), GOLD);
-        field(a, "fields", current, JADE);
-        if (current) {
-            for (var line : SkillTooltipDescriptions.describeLines(a, rank)) lines(Component.literal(line), WHITE);
-        } else {
-            lines(Component.literal(SkillTooltipDescriptions.previewMechanicsText(a, rank)), WHITE);
-            for (var metric : SkillTooltipDescriptions.previewMetricLines(a, rank))
-                lines(Component.literal(metric.plainText()), JADE);
+        for (var resource : costs(a, rank)) {
+            var formatted = SkillTextFormatter.formatCostLine(resource.text().getString());
+            for (var row : font.split(formatted, Math.max(32, (int) ((right - left - inset * 3) / scale) - 8)))
+                content.add(new Row(row, 0xFFFFFFFF, SkillTextFormatter.MANA, 0xAD0D222E));
         }
-        field(a, "limit", current, GOLD);
+        fieldRich(a, "fields", current, SkillTextFormatter.STAT_ACCENT, SkillTextFormatter.STAT_ACCENT, 0x990C1D2A);
+        if (current) {
+            for (var line : SkillTooltipDescriptions.describeLines(a, rank))
+                richLines(line, SkillTextFormatter.BASE_TEXT, 0, 0, true);
+        } else {
+            richLines(SkillTooltipDescriptions.previewMechanicsText(a, rank), SkillTextFormatter.BASE_TEXT, 0, 0, true);
+            for (var metric : SkillTooltipDescriptions.previewMetricLines(a, rank)) {
+                int accent = com.myriad.client.gui.choice.StructuredDetailView.metricAccent(metric.kind());
+                int base = com.myriad.client.gui.choice.StructuredDetailView.metricBaseColor(metric.kind());
+                var comp = SkillTextFormatter.formatWithMutedTail(metric.primary(), metric.secondary(), base);
+                for (var row : font.split(comp, Math.max(32, (int) ((right - left - inset * 3) / scale) - 8)))
+                    content.add(new Row(row, 0xFFFFFFFF, accent, 0xAA0D1E2B));
+            }
+        }
+        fieldRich(a, "limit", current, SkillTextFormatter.CAUTION_TEXT, SkillTextFormatter.CAUTION, 0x522E1E0F);
     }
 
     record Cost(String bodyKey, float mana, int cooldownTicks) {
@@ -386,13 +412,13 @@ public final class HeroArchiveScreen extends Screen {
         return List.of(new Cost("", skill.manaCost(rank), skill.getCooldownTicks(rank)));
     }
 
-    private void field(AbilitySkill a, String suffix, boolean current, int color) {
+    private void fieldRich(AbilitySkill a, String suffix, boolean current, int baseColor, int accent, int bg) {
         String key = "skill.myriad." + a.getId() + ".hover." + suffix;
         if (!Language.getInstance().has(key)) return;
         String value = AbilityFormulaText.evaluate(SkillTooltipDescriptions.fieldText(a, key, rank), rank,
                 current ? loadout.level() : 1, current ? loadout.power() : FirstGroupGrowth.baselineSpellPower(),
                 current ? FirstGroupGrowth.bonusPhysicalAttack(hero, loadout.attack()) : 0);
-        if (!value.isBlank()) lines(Component.literal(value), color);
+        if (!value.isBlank()) richLines(value, baseColor, accent, bg, suffix.equals("limit"));
     }
 
     private void build() {
@@ -466,8 +492,19 @@ public final class HeroArchiveScreen extends Screen {
         return true;
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
+        long nowMs = MenuMotion.nowMs();
+        float dt = lastFrameMs == 0L ? 0.016f : Math.clamp((nowMs - lastFrameMs) / 1000f, 0.001f, 0.1f);
+        lastFrameMs = nowMs;
+        if (MenuMotion.reducedMotion()) smoothScroll = scroll;
+        else {
+            smoothScroll += (scroll - smoothScroll) * Math.min(1f, dt * 16f);
+            if (Math.abs(smoothScroll - scroll) < 0.35f) smoothScroll = scroll;
+        }
         HeroStage.background(g, "starfield", width, height);
-        g.fill(0, 0, width, height, 0x6010233A);
+        Astral.vignette(g, width, height, 0.72f);
+        g.pose().pushMatrix();
+        float openDy = MenuMotion.openOffsetY(openedAtMs);
+        if (openDy > 0.05f) g.pose().translate(0f, openDy);
         icon(g, "gem", 8, 6, unit);
         var heading = Astral.heading(title.copy().append("   /   ").append(Component.translatable(hero.nameKey())));
         int room = width - u(compact ? 166 : parent instanceof LobbyScreen ? 198 : 124);
@@ -493,12 +530,12 @@ public final class HeroArchiveScreen extends Screen {
                     py + art + lineHeight / 2, side, scale, GOLD);
             int rightX = left + inset + side;
             stage.draw(g, hero, rightX, bodyY, side, usable - lineHeight);
-            Astral.label(g, label(minecraft.level == null ? "playerModel" : "playerWeapon"), rightX + side / 2, py + art + lineHeight / 2, side, scale, JADE);
+            Astral.label(g, label("playerWeapon"), rightX + side / 2, py + art + lineHeight / 2, side, scale, JADE);
         }
         if (tab == 1 && rankLabel != null)
             Astral.label(g, rankLabel, (left + right) / 2, bodyY - u(6) - unit / 2, u(108), scale, JADE);
         g.enableScissor(left + 5, bodyY, right - 5, Math.max(bodyY + 1, bottom - 5));
-        int y = bodyY - scroll;
+        int y = bodyY - Math.round(smoothScroll);
         for (int i = 0; i < content.size(); i++) {
             if (diagram != null && i == diagramAt) {
                 if (y + diagramHeight > bodyY && y < bottom) {
@@ -511,18 +548,24 @@ public final class HeroArchiveScreen extends Screen {
             var row = content.get(i);
             if (y > bottom) break;
             if (y > bodyY - lineHeight) {
-                if (row.color() == GOLD) {
+                if (row.bg() != 0) {
+                    g.fill(left + inset / 2, y, right - inset, y + lineHeight, row.bg());
+                }
+                if (row.accent() != 0) {
+                    g.fill(left + inset / 2, y, left + inset / 2 + 2, y + lineHeight, row.accent());
+                } else if (row.color() == GOLD) {
                     g.fill(left + inset / 2, y, left + inset / 2 + 2, y + lineHeight - 3, GOLD);
                     g.fill(left + inset / 2 + 2, y, right - inset, y + lineHeight - 3, 0x189BC4DF);
                 }
-                g.pose().pushMatrix().translate(left + inset, y + 1).scale(scale, scale);
+                int textOffset = row.accent() != 0 ? inset + u(4) : inset;
+                g.pose().pushMatrix().translate(left + textOffset, y + 1).scale(scale, scale);
                 g.text(font, row.text(), 0, 0, row.color(), false);
                 g.pose().popMatrix();
             }
             y += lineHeight;
         }
         g.disableScissor();
-        LobbyTheme.scrollbar(g, right - 5, bodyY, bottom - bodyY - 6, scroll, maximum, bottom - bodyY - 6);
+        LobbyTheme.scrollbar(g, right - 5, bodyY, bottom - bodyY - 6, Math.round(smoothScroll), maximum, bottom - bodyY - 6);
         super.extractRenderState(g, mx, my, partial);
         if (!feedback.isEmpty()) {
             var message = label(feedback);
@@ -530,5 +573,6 @@ public final class HeroArchiveScreen extends Screen {
             g.fill(cx - half, top + 24, cx + half, top + 36, 0xFF112439);
             g.centeredText(font, message, cx, top + 26, GOLD);
         }
+        g.pose().popMatrix();
     }
 }

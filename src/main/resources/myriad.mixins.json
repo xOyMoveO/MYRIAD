@@ -31,6 +31,8 @@
     "client.TrialQuickPlayMixin",
     "client.AstralTitleMixin",
     "client.AstralButtonMixin",
+    "client.AstralCycleButtonMixin",
+    "client.AstralSliderMixin",
     "client.AstralCheckboxMixin",
     "client.AstralMessageMixin",
     "client.AstralEditBoxMixin",

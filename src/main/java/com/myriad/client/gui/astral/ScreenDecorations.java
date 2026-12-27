@@ -2,8 +2,12 @@ package com.myriad.client.gui.astral;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.RespawnSpectatorView;
+import com.myriad.client.gui.JiarenSettingsScreen;
+import com.myriad.client.gui.MapOptionsScreen;
 import com.myriad.client.gui.lobby.DraftScreen;
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.PartyScreen;
 import com.myriad.client.state.ClientPreferences.Option;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -16,6 +20,9 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.*;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -43,20 +50,33 @@ public final class ScreenDecorations {
                 }
                 if(enabled() && Option.UI_LOADING.on() && !(mc.level!=null && page instanceof ConfirmScreen))
                     styleActions(page);
+                var loadingFade = new Timeline(380);
                 ScreenEvents.afterBackground(page).register((p,g,mx,my,dt)->{
                     if(!enabled() || !Option.UI_LOADING.on() || mc.level!=null && p instanceof ConfirmScreen) return;
                     if(p instanceof LevelLoadingScreen) {
+                        boolean animate = backgroundMotion();
+                        float t = Timeline.ease(loadingFade.advance(animate, Option.UI_SPEED.value() / 100f));
+                        float zoom = animate ? 1.03f - 0.03f * t : 1f;
+                        g.pose().pushMatrix().translate(w * .5f, h * .5f).scale(zoom, zoom).translate(-w * .5f, -h * .5f);
                         scene(g,"starfield",w,h);
-                        if(motion()) Opening.stars(g,w,h,(System.nanoTime()%60000000000L)/1e9f,Option.UI_PARTICLES.value());
-                        image(g,"sigil",w/2-h/9,h/9,h*2/9,h*2/9);
-                    } else scene(g,"title",w,h);
-                    g.fill(0,0,w,h,0xb0080f20);
+                        g.pose().popMatrix();
+                        if(animate) Opening.stars(g,w,h,(System.nanoTime()%60000000000L)/1e9f,Option.UI_PARTICLES.value());
+                        vignette(g,w,h,0.85f);
+                        int sigilSize = h * 2 / 9;
+                        int sx = w / 2 - sigilSize / 2, sy = h / 9;
+                        image(g,"sigil",sx,sy,sigilSize,sigilSize);
+                    } else {
+                        scene(g,"title",w,h);
+                        vignette(g,w,h,1.05f);
+                    }
                     var phase=com.myriad.game.intro.Trial.loadingPhase();
                     if (p instanceof LevelLoadingScreen && phase!=null) {
                         label(g,Component.literal("✦  星璃 · "+phase),w/2,h-30,w-18,1,GOLD);
                         label(g,Component.literal("Esc 取消加载，等待本地服务器安全关闭。"),w/2,h-15,w-18,1,WHITE);
                     }
                 });
+            } else if (isSettingsScreen(page)) {
+                decorateSettings(mc, page);
             } else if (page instanceof ChatScreen) {
                 ScreenEvents.afterBackground(page).register((p,g,mx,my,dt)->{
                     if(!enabled() || !Option.UI_CHAT.on() || com.myriad.client.overlay.CombatChat.current(mc)!=null) return;
@@ -67,11 +87,52 @@ public final class ScreenDecorations {
         });
     }
 
+    public static boolean isSettingsScreen(Screen page) {
+        return enabled() && (page instanceof OptionsScreen || page instanceof OptionsSubScreen
+                || page instanceof PackSelectionScreen);
+    }
+
     public static boolean themedFields(Screen page) {
         return page instanceof ThemeScreen || page instanceof HeroArchiveScreen || page instanceof DraftScreen
                 || page instanceof PartyScreen || page instanceof WorldBrowser || page instanceof WorldPresets
+                || page instanceof MapOptionsScreen || page instanceof JiarenSettingsScreen
+                || isSettingsScreen(page)
                 || page instanceof JoinMultiplayerScreen && enabled() && Option.UI_LISTS.on()
                 || page instanceof CreateWorldScreen && enabled() && Option.UI_LOADING.on();
+    }
+
+    private static void decorateSettings(Minecraft mc, Screen page) {
+        for (var child : page.children()) {
+            if (child instanceof StringWidget title && title.getY() < 24) {
+                title.setMessage(heading(title.getMessage()).copy().withColor(LobbyTheme.GOLD));
+            }
+        }
+        long openedAtMs = MenuMotion.nowMs();
+        ScreenEvents.afterBackground(page).register((p, g, mx, my, dt) -> {
+            if (!isSettingsScreen(p)) return;
+            int w = p.width, h = p.height;
+            if (w <= 0 || h <= 0) return;
+            if (mc.level == null) {
+                scene(g, "title", w, h);
+                vignette(g, w, h, 1.1f);
+                g.fill(0, 0, w, h, 0x9c060e1c);
+            } else {
+                g.fill(0, 0, w, h, MenuMotion.scrimColor(openedAtMs));
+            }
+            int headerH = 33, footerH = 33;
+            int panelW = Math.min(w - 16, Math.max(336, w * 78 / 100));
+            int panelX = (w - panelW) / 2;
+            g.fill(0, 0, w, headerH, 0xdd071222);
+            g.fill(0, h - footerH, w, h, 0xdd071222);
+            if (h > headerH + footerH + 24) {
+                g.fill(panelX, headerH, panelX + panelW, h - footerH, 0x96091626);
+                g.fill(panelX, headerH, panelX + 1, h - footerH, 0x66c4a068);
+                g.fill(panelX + panelW - 1, headerH, panelX + panelW, h - footerH, 0x66c4a068);
+                MenuMotion.drawPanelAtmosphere(g, panelX, headerH, panelW, h - headerH - footerH, false);
+            }
+            LobbyTheme.divider(g, panelX + 8, headerH - 1, panelW - 16);
+            LobbyTheme.divider(g, panelX + 8, h - footerH, panelW - 16);
+        });
     }
 
     private static void styleActions(Screen page) {
@@ -114,7 +175,7 @@ public final class ScreenDecorations {
             boolean animate=backgroundMotion();
             scene(g,"starfield",w,h);
             if(animate) Opening.stars(g,w,h,(System.nanoTime()%60000000000L)/1e9f,Option.UI_PARTICLES.value());
-            g.fill(0,0,w,h,0x99080f20);
+            vignette(g,w,h,0.82f);
             int space=h/2-50;
             int r=Math.min(Math.min(w/5,h/8),(space-12)/2);
             if(r>=6) rift(g,w/2,space/2,r,Timeline.ease(opening.advance(animate,Option.UI_SPEED.value()/100f)));

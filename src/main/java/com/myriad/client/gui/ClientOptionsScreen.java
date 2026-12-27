@@ -149,18 +149,29 @@ public final class ClientOptionsScreen extends Screen {
                 addRenderableWidget(slider);
                 continue;
             }
-            Component label = item.element() != null ? toggle(key, HudLayoutConfig.state(item.element()).visible())
-                    : o == Option.EFFECTS || o == Option.TIDE_QUALITY || o == Option.SULAN_QUALITY ? text(key, text("quality" + o.value()))
-                    : o != null ? toggle(key, o.on()) : text(key);
+            if (item.element() != null || (o != null && o.max == 1)) {
+                boolean on = item.element() != null ? HudLayoutConfig.state(item.element()).visible() : o.on();
+                Object animKey = item.element() != null ? (Object) item.element() : o;
+                var toggleBtn = new ToggleButton(left, y, half, 20,
+                        text(key, Component.empty()).getString().replace("：", "").replace(":", "").replace("·", "").trim(),
+                        on, animKey, () -> {
+                    if (item.element() != null) HudLayoutConfig.toggle(item.element());
+                    else o.toggle();
+                    init();
+                });
+                toggleBtn.setTooltip(hint);
+                addRenderableWidget(toggleBtn);
+                continue;
+            }
+            Component label = o == Option.EFFECTS || o == Option.TIDE_QUALITY || o == Option.SULAN_QUALITY ? text(key, text("quality" + o.value()))
+                    : text(key);
             button(label, left, y, half, key.equals("editor"), () -> {
                 if (key.equals("theme")) { minecraft.gui.setScreen(parent instanceof com.myriad.client.gui.astral.ThemeScreen ? parent : new com.myriad.client.gui.astral.ThemeScreen(this)); return; }
                 if (key.equals("map_options")) { minecraft.gui.setScreen(new MapOptionsScreen(this)); return; }
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }
                 if (key.equals("hud_reset")) { confirm(key, HudLayoutConfig::resetAll); return; }
                 if (key.equals("skill_keys")) { SkillKeyGuide.open(this, null); return; }
-                if (item.element() != null) HudLayoutConfig.toggle(item.element());
-                else if (o == Option.EFFECTS || o == Option.TIDE_QUALITY || o == Option.SULAN_QUALITY) o.set((o.value() + 1) % (o.max + 1));
-                else o.toggle();
+                if (o != null) o.set((o.value() + 1) % (o.max + 1));
                 init();
             }).setTooltip(hint);
         }
@@ -203,8 +214,47 @@ public final class ClientOptionsScreen extends Screen {
             LobbyTheme.header(gui, font, panelLeft, panelTop, panelW - queueStrip.getWidth(), name, null, badgeColor);
         } else LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, badge, badgeColor);
         LobbyTheme.divider(gui, panelLeft + 10, panelTop + panelH - 32, panelW - 20);
+        if (maxOffset > 0) {
+            int bodyTop = panelTop + 57, bodyH = panelH - 93;
+            int rows = Math.max(1, bodyH / 24);
+            LobbyTheme.scrollbar(gui, panelLeft + panelW - 8, bodyTop, bodyH, offset, maxOffset, rows);
+        }
         super.extractRenderState(gui, mx, my, dt);
         LobbyTheme.endFloating(gui);
+    }
+
+    private final class ToggleButton extends Button {
+        private final boolean on;
+        private final Object animKey;
+        private float hoverLevel;
+        private long lastMs;
+        private long clickMs;
+
+        ToggleButton(int x, int y, int w, int h, String label, boolean on, Object animKey, Runnable action) {
+            super(x, y, w, h, Component.literal(label), b -> {
+                ((ToggleButton) b).clickMs = MenuMotion.nowMs();
+                action.run();
+            }, DEFAULT_NARRATION);
+            this.on = on;
+            this.animKey = animKey;
+        }
+
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float dt) {
+            int sx = getX(), sy = getY(), sw = getWidth(), sh = getHeight();
+            boolean hot = active && isHoveredOrFocused();
+            long now = MenuMotion.nowMs();
+            float step = lastMs == 0L ? 0.016f : Math.clamp((now - lastMs) / 1000f, 0.001f, 0.1f);
+            lastMs = now;
+            if (MenuMotion.reducedMotion()) hoverLevel = hot ? 1f : 0f;
+            else hoverLevel += ((hot ? 1f : 0f) - hoverLevel) * Math.min(1f, step * 14f);
+
+            LobbyTheme.subpanel(g, sx, sy, sw, sh, hot);
+            MenuMotion.drawButtonFx(g, sx, sy, sw, sh, active, false, hoverLevel, clickMs);
+            LobbyTheme.toggleAnimated(g, sx + sw - 31, sy + (sh - 13) / 2, on, active, animKey);
+            String line = font.plainSubstrByWidth(getMessage().getString(), Math.max(1, sw - 40));
+            g.text(font, line, sx + 7, sy + (sh - 8) / 2,
+                    !active ? LobbyTheme.MUTED : hot ? LobbyTheme.GOLD : on ? LobbyTheme.TEXT : LobbyTheme.MUTED);
+        }
     }
 
     private final class StyledSlider extends AbstractSliderButton {

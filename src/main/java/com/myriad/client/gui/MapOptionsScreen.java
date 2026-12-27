@@ -2,6 +2,7 @@ package com.myriad.client.gui;
 
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.render.MapPalette;
 import com.myriad.client.state.ClientPreferences;
@@ -24,6 +25,7 @@ public final class MapOptionsScreen extends Screen {
     private final EnumMap<Option,Integer> draft = new EnumMap<>(Option.class);
     private final LinkedHashMap<UUID,Filter> people = new LinkedHashMap<>();
     private final String[] colors = new String[2];
+    private final long openedAtMs = MenuMotion.nowMs();
     private int page, first, left, top, w, h;
     private static final List<Option> LAYERS = List.of(Option.MAP_FRAME, Option.MAP_OPACITY, Option.MAP_PORTRAITS,
             Option.MAP_ROTATE, Option.MAP_HEALTH, Option.MAP_ULT, Option.MAP_TIMERS, Option.MAP_LOW,
@@ -50,31 +52,34 @@ public final class MapOptionsScreen extends Screen {
     private static String hex(int value) { return String.format(Locale.ROOT, "%06X", value); }
 
     private void button(Component name, int x, int y, int width, Runnable action) {
-        addRenderableWidget(LobbyTheme.button(x, y, width, 16, name, b -> action.run()));
+        addRenderableWidget(LobbyTheme.button(x, y, width, 18, name, b -> action.run()));
     }
 
     @Override protected void init() {
         clearWidgets();
-        w = Math.min(width - 12, 390);
-        h = Math.min(height - 8, 224);
+        w = Math.min(width - 16, 404);
+        h = Math.min(height - 16, 256);
         left = (width - w) / 2;
         top = (height - h) / 2;
-        int third = (w - 20) / 3;
+        int inner = w - 24;
+        int x = left + 12;
+        int third = (inner - 8) / 3;
+        int tabY = top + 31;
         for (int i = 0; i < 3; i++) {
             int index = i;
-            button(label("page" + i), left + 6 + i*(third + 4), top + 19, third,
-                    () -> { page = index; first = 0; init(); });
+            addRenderableWidget(LobbyTheme.tabButton(x + i * (third + 4), tabY, third, 20, label("page" + i),
+                    i == page, b -> { page = index; first = 0; init(); }));
         }
-        int x = left+7, y = top+40, half = (w-18)/2, bottom = top+h-21;
+        int y = tabY + 26, half = (inner - 4) / 2, bottom = top + h - 27;
         if (page == 0) {
-            int gap = Math.clamp((h-62)/5, 17, 24);
-            for (int i=0; i<LAYERS.size(); i++) {
+            int gap = Math.clamp((bottom - 10 - y) / 5, 20, 26);
+            for (int i = 0; i < LAYERS.size(); i++) {
                 var option = LAYERS.get(i);
                 int value = draft.get(option);
                 var title = option == Option.MAP_AI ? label("ai" + value)
                         : label(option.name().toLowerCase(Locale.ROOT), option.max == 1
                             ? Component.translatable(value == 1 ? "options.on" : "options.off") : value);
-                button(title, x + i%2*(half+4), y + i/2*gap, half, () -> {
+                button(title, x + i % 2 * (half + 4), y + i / 2 * gap, half, () -> {
                     int step = option == Option.MAP_PORTRAITS ? 25 : option == Option.MAP_OPACITY ? 20 : 1;
                     draft.put(option, value + step > option.max ? option.min : value + step);
                     init();
@@ -82,43 +87,43 @@ public final class MapOptionsScreen extends Screen {
             }
         } else if (page == 1) {
             int mode = draft.get(Option.MAP_PALETTE);
-            button(label("palette"+mode), x, y, w-14, () -> { draft.put(Option.MAP_PALETTE, (mode+1)%5); init(); });
-            for (int i=0; i<2; i++) {
-                int index=i;
-                var field = addRenderableWidget(new EditBox(font,x + i*(half+4),y+39,half,16,label("color"+i)));
+            button(label("palette" + mode), x, y + 4, inner, () -> { draft.put(Option.MAP_PALETTE, (mode + 1) % 5); init(); });
+            for (int i = 0; i < 2; i++) {
+                int index = i;
+                var field = addRenderableWidget(new EditBox(font, x + i * (half + 4), y + 44, half, 18, label("color" + i)));
                 field.setMaxLength(6);
                 field.setValue(colors[i]);
-                field.setResponder(v -> colors[index]=v);
+                field.setResponder(v -> colors[index] = v);
                 field.setEditable(mode == 4);
             }
         } else {
-            int rows = Math.max(1,(h-85)/19);
+            int rows = Math.max(1, (bottom - 28 - y) / 22);
             var ids = new ArrayList<>(people.keySet());
-            first = Math.clamp(first, 0, Math.max(0, ids.size()-rows));
-            for (int i=first; i<Math.min(ids.size(),first+rows); i++) {
+            first = Math.clamp(first, 0, Math.max(0, ids.size() - rows));
+            for (int i = first; i < Math.min(ids.size(), first + rows); i++) {
                 UUID id = ids.get(i);
                 Filter f = people.get(id);
-                int row = y+(i-first)*19;
-                button(label(f.mute() ? "unmute" : "mute"), left+w-130, row, 60,
-                        () -> { people.put(id,new Filter(f.name(),!f.mute(),f.hide())); init(); });
-                button(label(f.hide() ? "show" : "hide"), left+w-67, row, 60,
-                        () -> { people.put(id,new Filter(f.name(),f.mute(),!f.hide())); init(); });
+                int row = y + 4 + (i - first) * 22;
+                button(label(f.mute() ? "unmute" : "mute"), left + w - 138, row, 60,
+                        () -> { people.put(id, new Filter(f.name(), !f.mute(), f.hide())); init(); });
+                button(label(f.hide() ? "show" : "hide"), left + w - 74, row, 60,
+                        () -> { people.put(id, new Filter(f.name(), f.mute(), !f.hide())); init(); });
             }
             if (ids.size() > rows) {
-                button(Component.literal("▲"), x,bottom-19,42,() -> { first-=rows; init(); });
-                button(Component.literal("▼"), x+45,bottom-19,42,() -> { first+=rows; init(); });
+                button(Component.literal("▲"), x, bottom - 26, 42, () -> { first -= rows; init(); });
+                button(Component.literal("▼"), x + 46, bottom - 26, 42, () -> { first += rows; init(); });
             }
         }
-        button(Component.translatable("gui.cancel"), x, bottom, half, this::onClose);
-        button(label("apply"), x+half+4, bottom, half, () -> {
-            if (draft.get(Option.MAP_PALETTE) == 4 && !valid()) { page=1; init(); return; }
+        addRenderableWidget(LobbyTheme.button(x, bottom, half, 19, Component.translatable("gui.cancel"), b -> onClose()));
+        addRenderableWidget(LobbyTheme.primaryButton(x + half + 4, bottom, half, 19, label("apply"), b -> {
+            if (draft.get(Option.MAP_PALETTE) == 4 && !valid()) { page = 1; init(); return; }
             if (valid()) {
-                draft.put(Option.MAP_ALLY, Integer.parseInt(colors[0],16));
-                draft.put(Option.MAP_ENEMY, Integer.parseInt(colors[1],16));
+                draft.put(Option.MAP_ALLY, Integer.parseInt(colors[0], 16));
+                draft.put(Option.MAP_ENEMY, Integer.parseInt(colors[1], 16));
             }
-            ClientPreferences.get().applyMap(draft,people);
+            ClientPreferences.get().applyMap(draft, people);
             onClose();
-        });
+        }));
     }
 
     private boolean valid() { return colors[0].matches("[a-fA-F0-9]{6}") && colors[1].matches("[a-fA-F0-9]{6}"); }
@@ -126,27 +131,41 @@ public final class MapOptionsScreen extends Screen {
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mx, int my, float dt) {
-        LobbyTheme.panel(gui,false,left,top,w,h);
-        gui.centeredText(font,title,width/2,top+6,LobbyTheme.GOLD);
+        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
+        LobbyTheme.panel(gui, false, left, top, w, h);
+        Component badge = page == 1 ? label(valid() ? "hint" : "invalid") : null;
+        LobbyTheme.header(gui, font, left, top, w, title, badge, valid() ? LobbyTheme.JADE : LobbyTheme.CRIMSON);
+        LobbyTheme.divider(gui, left + 10, top + h - 33, w - 20);
+        int inner = w - 24, x = left + 12, bodyY = top + 57, bodyH = h - 94;
         if (page == 1) {
-            int mode=draft.get(Option.MAP_PALETTE);
-            for (int i=0; i<2; i++) {
-                int x=left+7+i*((w-18)/2+4);
-                gui.text(font,label("color"+i),x,top+65,LobbyTheme.TEXT);
-                int color=MapPalette.color(mode,i==0,valid()?Integer.parseInt(colors[0],16):0,valid()?Integer.parseInt(colors[1],16):0);
-                gui.fill(x,top+100,x+(w-18)/2,top+106,color);
+            LobbyTheme.subpanel(gui, x - 2, bodyY, inner + 4, Math.max(24, bodyH), false);
+            int mode = draft.get(Option.MAP_PALETTE);
+            int half = (inner - 4) / 2;
+            for (int i = 0; i < 2; i++) {
+                int cx = x + i * (half + 4);
+                gui.text(font, label("color" + i), cx, bodyY + 30, LobbyTheme.GOLD);
+                int color = MapPalette.color(mode, i == 0, valid() ? Integer.parseInt(colors[0], 16) : 0,
+                        valid() ? Integer.parseInt(colors[1], 16) : 0);
+                LobbyTheme.subpanel(gui, cx, bodyY + 67, half, 12, false);
+                gui.fill(cx + 2, bodyY + 69, cx + half - 2, bodyY + 77, color);
             }
-            gui.centeredText(font,label(valid() ? "hint" : "invalid"),width/2,top+111,LobbyTheme.JADE);
+            gui.centeredText(font, label(valid() ? "hint" : "invalid"), width / 2, bodyY + 86,
+                    valid() ? LobbyTheme.JADE : LobbyTheme.CRIMSON);
         } else if (page == 2) {
-            if (people.isEmpty()) gui.centeredText(font,label("empty"),width/2,top+53,LobbyTheme.MUTED);
-            int i=0;
+            LobbyTheme.subpanel(gui, x - 2, bodyY, inner + 4, Math.max(24, bodyH), false);
+            if (people.isEmpty()) gui.centeredText(font, label("empty"), width / 2, bodyY + 24, LobbyTheme.MUTED);
+            int rows = Math.max(1, (top + h - 55 - bodyY) / 22);
+            int i = 0;
             for (var entry : people.entrySet()) {
-                int row=i++-first;
-                if (row<0 || row>=Math.max(1,(h-85)/19)) continue;
-                String line=entry.getValue().name()+" · "+entry.getKey().toString().substring(0,4);
-                gui.text(font,font.plainSubstrByWidth(line,w-144),left+9,top+44+row*19,LobbyTheme.TEXT);
+                int row = i++ - first;
+                if (row < 0 || row >= rows) continue;
+                int ry = bodyY + 4 + row * 22;
+                LobbyTheme.subpanel(gui, x + 2, ry - 1, inner - 4, 20, my >= ry - 1 && my < ry + 19 && mx >= x && mx < x + inner);
+                String line = entry.getValue().name() + " · " + entry.getKey().toString().substring(0, 4);
+                gui.text(font, font.plainSubstrByWidth(line, inner - 144), x + 8, ry + 5, LobbyTheme.TEXT);
             }
         }
-        super.extractRenderState(gui,mx,my,dt);
+        super.extractRenderState(gui, mx, my, dt);
+        LobbyTheme.endFloating(gui);
     }
 }

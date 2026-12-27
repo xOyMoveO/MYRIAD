@@ -39,10 +39,12 @@ abstract class AstralPauseMixin extends Screen {
     @Shadow public abstract boolean showsPauseMenu();
     @Unique private boolean myriad$themed;
     @Unique private final HeroStage myriad$model=new HeroStage();
+    @Unique private long myriad$openedAt;
     protected AstralPauseMixin(Component name) { super(name); }
 
     @Inject(method="init",at=@At("TAIL"))
     private void myriad$menu(CallbackInfo ci) {
+        myriad$openedAt=com.myriad.client.gui.lobby.MenuMotion.nowMs();
         myriad$themed=showsPauseMenu() && enabled() && Option.UI_PAUSE.on() && height>=215 && width>=310;
         if(!myriad$themed) return;
         var nodes=List.copyOf(children());
@@ -89,7 +91,9 @@ abstract class AstralPauseMixin extends Screen {
         label(g,heading(Component.literal("万象")),x+logo*2,height/12,logo*2,logo*.073f,GOLD);
         boolean paused=minecraft.hasSingleplayerServer() && !minecraft.getSingleplayerServer().isPublished();
         var status=text(paused?"paused":"running").copy();
-        int w=Math.min(width*41/100,height*4/5),h=height*8/10,l=width-x-w,t=height/10;
+        float openP=com.myriad.client.gui.lobby.MenuMotion.openProgress(myriad$openedAt);
+        int slideX=Math.round((1f-openP)*14f);
+        int w=Math.min(width*41/100,height*4/5),h=height*8/10,l=width-x-w+slideX,t=height/10;
         panel(g,l,t,w,h);
         int mid=l+w/2;
         var p=ClientDataHolder.currentPlayerSnapshot(minecraft);

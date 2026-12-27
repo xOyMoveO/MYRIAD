@@ -16,6 +16,15 @@ SCENES = {
     "lobby": "e83e688137fc3fd8bafd6bd6874137ef4700881b002022bc0abe223a4ace1be9",
     "thunder": "cfe08384d7f096537eaef69ad682f6542a6c22c12fdbf13cf45ee3176dec2dae",
     "lane": "fe16871ca88e25ae60db61e78be50cfd7c3775501a6b0a25ddd060a8baea31a3",
+    "starfield": "23f32903a6f5c20a1afd42511880572166089cab82b28f5768b3a697f10440a6",
+}
+RASTER_STATS = {
+    "stats/strength": "15315a222b278431677c43dbb4c350a8ed7e1e7f1c523165647ed47140663df4",
+    "stats/wisdom": "3cc28be3a23a8a4e49a42d47b03a9d91394f802d0c310a1cafd87e516d58dc0a",
+    "stats/attack_speed": "7d131b9b3c03976202ada687aa774855cd1003837e03bd598cee7fc0cdd79f1e",
+    "stats/defense": "4acf5142ad399b17aa53439108359a02caf576c06c4aacb5b2438813d99e5ff3",
+    "stats/haste": "cc7bc773d2aee9aa886cc8535a026597f5cdb5388c05980622f11879cb1d511b",
+    "stats/movement": "d46f089ac418f8a4f49429feed8b7303b25664d79af88e8bd6e5e55c563894d0",
 }
 
 
@@ -92,19 +101,22 @@ def main():
             raise SystemExit(f"Unexpected handoff art: {source}")
         if args.art:
             export(scene, data, args.check)
+    for stat, digest in RASTER_STATS.items():
+        source = OUT / (stat + ".png")
+        data = source.read_bytes()
+        if sha256(data).hexdigest() != digest:
+            raise SystemExit(f"Unexpected stat icon art: {source}")
     inventory(args.check)
     render("brand", "logo", args.check)
     render("brand", "sigil", args.check, "sigil", size=512)
     render("mark", "mark", args.check)
-    render("starfield", "starfield", args.check, size=1920)
     render("controls", "panel", args.check, "panel")
     for state in ("normal", "hover", "pressed", "disabled", "selected", "focus"):
         button = "button_" + state
         render("controls", button, args.check, button, 256, 96)
-    for sheet in ("icons", "stats"):
-        for group in ET.parse(SRC / f"{sheet}.svg").getroot().findall("{*}g"):
-            icon = group.attrib["id"]
-            render(sheet, sheet + "/" + icon, args.check, icon)
+    for group in ET.parse(SRC / "icons.svg").getroot().findall("{*}g"):
+        icon = group.attrib["id"]
+        render("icons", "icons/" + icon, args.check, icon)
 
 
 if __name__ == "__main__":

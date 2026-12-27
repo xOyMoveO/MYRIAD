@@ -22,9 +22,9 @@ public record NexusLayout(int x, int y, int w, int h, float scale) {
 
     public int localX(double screenX) { return (int) Math.floor((screenX - x) / scale); }
     public int localY(double screenY) { return (int) Math.floor((screenY - y) / scale); }
-    public Box hero() { return new Box(0, 44, w < 440 ? 0 : Math.min(w / 4, w - 352), h - 44); }
+    public Box hero() { return new Box(0, 44, w < 440 ? 0 : Math.min(w * 23 / 100, w - 372), h - 44); }
     public Box details() {
-        int width = Math.max(150, w * 30 / 100);
+        int width = Math.max(168, w * 33 / 100);
         return new Box(w - width, 44, width, h - 44);
     }
     public Box list() {

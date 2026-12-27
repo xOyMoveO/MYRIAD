@@ -192,16 +192,21 @@ public final class SkillKeyScreen extends Screen {
             text(g, label("column" + i), start, top + 30, w / 5, LobbyTheme.MUTED);
         }
         for (int i = 0; i < rows.length; i++) {
-            int y = rowY(i) + (rows[i].getHeight() - 8) / 2;
-            text(g, label("slot" + i), x, y, currentX - x - 3, LobbyTheme.GOLD);
+            int ry = rowY(i);
+            int rh = rows[i].getHeight();
+            boolean rowHot = listening == i || (mx >= x - 2 && mx < left + w - 10 && my >= ry - 1 && my < ry + rh + 1);
+            LobbyTheme.subpanel(g, x - 3, ry - 1, w - 18, rh + 2, rowHot);
+            int y = ry + (rh - 8) / 2;
+            text(g, label("slot" + i), x + 2, y, currentX - x - 5, LobbyTheme.GOLD);
             text(g, KeyHintOverlay.keyName(KeyHintOverlay.skills().get(i).binding()), currentX, y, keyX - currentX - 3, LobbyTheme.TEXT);
             var note = conflicts[i] != null ? label("conflict", conflicts[i])
                     : !rows[i].active ? label("keep") : draft.proposed(i).equals(InputConstants.UNKNOWN) ? label("empty") : label("ready");
-            text(g, note, noteX, y, left + w - noteX - 8, conflicts[i] == null ? LobbyTheme.JADE : LobbyTheme.CRIMSON);
+            text(g, note, noteX, y, left + w - noteX - 10, conflicts[i] != null ? LobbyTheme.CRIMSON : listening == i ? LobbyTheme.GOLD : LobbyTheme.JADE);
         }
+        LobbyTheme.divider(g, left + 10, top + h - 57, w - 20);
         Component help = listening >= 0 ? label("listen_hint") : message != null ? message
                 : label(SkillKeyGuide.enabled() ? "edit_hint" : "disabled");
-        text(g, help, x, top + h - 68, w - 24, message != null ? LobbyTheme.GOLD : LobbyTheme.TEXT);
+        text(g, help, x, top + h - 71, w - 24, listening >= 0 || message != null ? LobbyTheme.GOLD : LobbyTheme.MUTED);
         super.extractRenderState(g, mx, my, delta);
         LobbyTheme.endFloating(g);
     }

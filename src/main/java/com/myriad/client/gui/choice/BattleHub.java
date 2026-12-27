@@ -5,16 +5,21 @@ import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
-import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.ability.AbilityFormulaText;
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.client.gui.CultivationIcons;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.UiSounds;
 import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
 import com.myriad.client.gui.lobby.HeroJournal;
+import com.myriad.client.gui.lobby.HeroStage;
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.TrainScreen;
 import com.myriad.client.hud.SkillHoverDetails;
 import com.myriad.client.hud.SkillIcon;
+import com.myriad.client.hud.SkillTextFormatter;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.client.hud.TacticalBeltOverlay;
 import com.myriad.client.overlay.CharacterPortrait;
@@ -31,7 +36,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import static com.myriad.client.gui.astral.Astral.*;
@@ -46,10 +51,13 @@ final class BattleHub {
     private final FirstGroupScreen screen;
     private final List<Target> targets = new ArrayList<>();
     private final SkillChoiceInteraction interaction = new SkillChoiceInteraction();
+    private final HeroStage heroStage = new HeroStage();
+    private final long openedAtMs = MenuMotion.nowMs();
     private final int mode;
     private int page, mx, my, offset, maxOffset;
+    private float smoothOffset, smoothTab = -1f;
+    private long lastFrameMs;
     private String focused = "", hovered = "", lastClick = "", role = "", detailId = "";
-    private AbilitySkill hoveredSkill;
     private NexusLayout layout;
     private PlayerDataPayload data;
     private Font font;
@@ -99,7 +107,7 @@ final class BattleHub {
     }
 
     boolean scroll(double direction) {
-        offset = Math.clamp(offset - (int)Math.round(direction * 2), 0, maxOffset);
+        offset = Math.clamp(offset - (int) Math.round(direction * 22), 0, maxOffset);
         return true;
     }
 
@@ -160,13 +168,27 @@ final class BattleHub {
         targets.clear();
         String previousHover = hovered;
         hovered = "";
-        hoveredSkill = null;
         layout = NexusLayout.create(screen.width, screen.height, preparing(), mode >= 0);
         mx = layout.localX(x);
         my = layout.localY(y);
-        g.fill(0, 0, screen.width, screen.height, mode == FULL ? 0x99051020 : 0x56051020);
+        long nowMs = MenuMotion.nowMs();
+        float dt = lastFrameMs == 0L ? 0.016f : Math.clamp((nowMs - lastFrameMs) / 1000f, 0.001f, 0.1f);
+        lastFrameMs = nowMs;
+        if (MenuMotion.reducedMotion()) {
+            smoothOffset = offset;
+            smoothTab = page;
+        } else {
+            smoothOffset += (offset - smoothOffset) * Math.min(1f, dt * 16f);
+            if (Math.abs(smoothOffset - offset) < 0.35f) smoothOffset = offset;
+            if (smoothTab < 0f) smoothTab = page;
+            else smoothTab += (page - smoothTab) * Math.min(1f, dt * 15f);
+        }
+        float openP = MenuMotion.openProgress(openedAtMs);
+        int scrimAlpha = Math.round((mode == FULL ? 0x99 : 0x56) * openP);
+        g.fill(0, 0, screen.width, screen.height, (scrimAlpha << 24) | 0x051020);
         g.pose().pushMatrix();
-        g.pose().translate(layout.x(), layout.y());
+        float dy = MenuMotion.openOffsetY(openedAtMs);
+        g.pose().translate(layout.x(), layout.y() + dy);
         g.pose().scale(layout.scale());
         if (data == null || !FirstGroupSkills.active(role)) {
             panel(g, 0, 0, layout.w(), layout.h());
@@ -298,8 +320,6 @@ final class BattleHub {
         int iconX = box.x() + 5;
         int iconY = compact ? box.y() + 4 : box.y() + (box.h() - iconSize) / 2;
         SkillIcon.drawArtwork(g, font, iconX, iconY, iconSize, skill);
-        if (!direct && mx >= iconX && mx < iconX + iconSize && my >= iconY && my < iconY + iconSize)
-            hoveredSkill = skill;
         int tx = iconX + iconSize + 4;
         int available = box.right() - tx - 3;
         String name = SkillTooltipDescriptions.abilityName(skill);
@@ -343,11 +363,11 @@ final class BattleHub {
     private void full(GuiGraphicsExtractor g) {
         int w = layout.w();
         heading(g, label("title"), 4, 1);
-        action(g, "close", new Box(w - 53, 4, 53, 21), label("back"), true, false);
-        action(g, "archive", new Box(w - 110, 4, 52, 21), label("archive"), true, false);
-        if (data.training()) action(g, "train", new Box(w - 169, 4, 54, 21),
+        action(g, "close", new Box(w - 68, 4, 68, 21), label("back"), true, false);
+        action(g, "archive", new Box(w - 126, 4, 54, 21), label("archive"), true, false);
+        if (data.training()) action(g, "train", new Box(w - 184, 4, 54, 21),
                 text("screen.myriad.g1.open_training"), true, false);
-        if (MatchScene.preparing()) action(g, "quick", new Box(w - 189, 4, 75, 21),
+        if (MatchScene.preparing()) action(g, "quick", new Box(w - 206, 4, 76, 21),
                 label("quick", (MatchScene.remainingTicks() + 19) / 20), true, true);
         String response = FirstGroupScreen.feedback();
         String status = response != null ? text(response)
@@ -358,13 +378,15 @@ final class BattleHub {
         if (layout.hero().w() > 0) hero(g, layout.hero());
         Box list = layout.list();
         panel(g, list.x(), list.y(), list.w(), list.h());
-        int tabWidth = (list.w() - 72) / 3;
+        int tabWidth = (list.w() - 62) / 3;
         for (int i = 0; i < TABS.length; i++) {
             Box tab = new Box(list.x() + 6 + i * tabWidth, list.y() + 7, tabWidth - 2, 21);
             action(g, "tab." + i, tab, text(TABS[i]), true, page == i);
         }
+        int indX = list.x() + 6 + Math.round((smoothTab < 0 ? page : smoothTab) * tabWidth);
+        g.fill(indX + 6, list.y() + 27, indX + tabWidth - 8, list.y() + 29, GOLD);
         line(g, page == 0 ? label("points", data.skillPoints()) : text("hud.myriad.combat.gold", data.gold()),
-                list.right() - 61, list.y() + 13, 57, page == 0 ? JADE : GOLD);
+                list.right() - 52, list.y() + 13, 48, page == 0 ? JADE : GOLD);
         Box grid = new Box(list.x() + 8, list.y() + 32, list.w() - 16, list.h() - 38);
         if (page == 0) {
             int stride = grid.h() / 4;
@@ -383,41 +405,104 @@ final class BattleHub {
         } else if (page == 1) attributes(g, grid);
         else supplies(g, grid);
         details(g, layout.details());
-        if (hoveredSkill != null) {
-            Box area = layout.hero().w() >= 124 ? layout.hero().inset(6) : layout.details().inset(7);
-            if (layout.hero().w() < 124)
-                area = new Box(area.x(), area.y(), area.w(), area.h() - 52);
-            SkillHoverCard.inside(g, font, area, hoveredSkill, SkillHoverDetails.describe(hoveredSkill, data));
-        }
     }
 
     private void hero(GuiGraphicsExtractor g, Box box) {
         panel(g, box.x(), box.y(), box.w(), box.h());
-        int size = Math.min(box.w() - 12, box.h() - 106);
-        int x = box.x() + (box.w() - size) / 2, y = box.y() + 6;
-        var mc = Minecraft.getInstance();
-        if (mc.player != null && new Box(x, y, size, size).contains(mx, my)) {
-            net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(
-                    g, x, y, x + size, y + size - 14, Math.max(18, (size - 18) * 4 / 9),
-                    .0625f, mx, my, mc.player);
-        } else CharacterPortrait.draw(g, CharacterType.byId(role), x, y, size, 1f);
-        g.fillGradient(x, y + size / 2, x + size, y + size, 0x00091728, 0xF0051426);
-        line(g, text("character.myriad." + role) + " · Lv." + data.level(), x + 3, y + size - 15, size - 6, GOLD);
-        int stride = (box.h() - size - 17) / 6;
-        String[] rows = {
-                text("hud.myriad.combat.health", Math.max(0, (int)Math.ceil(data.health())),
-                        Math.round(data.maxHealth())),
-                text("hud.myriad.combat.mana", Math.round(data.mana()), Math.round(stat(ModAttributes.MAX_MANA))),
-                text("screen.myriad.g1.hero_stat_ad_ap", Math.round(stat(ModAttributes.PHYSICAL_ATTACK)),
-                        Math.round(stat(ModAttributes.SPELL_POWER))),
-                text("screen.myriad.g1.hero_stat_def_mr", Math.round(stat(ModAttributes.PHYSICAL_DEFENSE)),
-                        Math.round(stat(ModAttributes.MAGIC_RESISTANCE))),
-                text("screen.myriad.g1.hero_stat_as", number(stat(ModAttributes.ATTACK_SPEED))),
-                text("hud.myriad.combat.gold", data.gold())
-        };
-        for (int i = 0; i < rows.length; i++) {
-            line(g, rows[i], box.x() + 10, y + size + 5 + i * stride, box.w() - 18, i == 5 ? GOLD : i == 0 ? JADE : WHITE);
+        int pad = 7;
+        int innerW = box.w() - pad * 2;
+        int portraitH = Math.clamp(box.h() - 154, 62, innerW + 12);
+        int px = box.x() + pad, py = box.y() + pad;
+        var heroType = CharacterType.byId(role);
+        boolean hoverPortrait = new Box(px, py, innerW, portraitH).contains(mx, my);
+        g.fillGradient(px, py, px + innerW, py + portraitH, 0xFF0A1B30, 0xFF05101F);
+        if (hoverPortrait && heroType != null) {
+            float targetYaw = Math.clamp((mx - (px + innerW * 0.5f)) * 0.85f, -45f, 45f);
+            heroStage.setYaw(targetYaw);
+            heroStage.drawStill(g, heroType, px + 2, py + 2, innerW - 4, portraitH - 14);
+        } else {
+            int artSize = Math.min(innerW, portraitH);
+            CharacterPortrait.draw(g, heroType, px + (innerW - artSize) / 2, py + (portraitH - artSize) / 2, artSize, 1f);
         }
+        g.fillGradient(px, py + portraitH * 45 / 100, px + innerW, py + portraitH, 0x00071525, 0xF2051222);
+        g.outline(px, py, innerW, portraitH, hoverPortrait ? JADE : 0xAA9E865B);
+        String heroName = fit(text("character.myriad." + role), innerW - 36);
+        g.text(font, Astral.heading(Component.literal(heroName)), px + 5, py + portraitH - 14, GOLD);
+        String lv = "Lv." + data.level();
+        int lvW = font.width(lv) + 6;
+        g.fill(px + innerW - lvW - 3, py + portraitH - 15, px + innerW - 3, py + portraitH - 5, 0xCC0C2634);
+        g.outline(px + innerW - lvW - 3, py + portraitH - 15, lvW, 10, 0xAA51E6DA);
+        g.text(font, digits(Component.literal(lv)), px + innerW - lvW, py + portraitH - 14, JADE);
+
+        int y = py + portraitH + 6;
+        // 1. Vitals bars (HP & Mana)
+        int curHp = Math.max(0, (int) Math.ceil(data.health()));
+        int maxHp = Math.max(1, Math.round(data.maxHealth()));
+        drawVitalBar(g, px, y, innerW, 13, curHp / (float) maxHp,
+                "HP", curHp + " / " + maxHp, 0xFF1A5B44, SkillTextFormatter.HEAL);
+        y += 16;
+        int curMp = Math.max(0, Math.round(data.mana()));
+        int maxMp = Math.max(1, (int) Math.round(stat(ModAttributes.MAX_MANA)));
+        drawVitalBar(g, px, y, innerW, 13, curMp / (float) maxMp,
+                "MP", curMp + " / " + maxMp, 0xFF1A4672, SkillTextFormatter.MANA);
+        y += 17;
+
+        // 2. Section divider
+        g.fill(px, y, px + innerW, y + 1, 0x66C6A968);
+        y += 5;
+
+        // 3. Structured 2-column semantic stat grid
+        int cellGap = 4;
+        int cellW = (innerW - cellGap) / 2;
+        int cellH = Math.max(22, (box.bottom() - pad - y - 28) / 3);
+        drawStatCell(g, px, y, cellW, cellH, "物攻",
+                Long.toString(Math.round(stat(ModAttributes.PHYSICAL_ATTACK))), SkillTextFormatter.PHYSICAL);
+        drawStatCell(g, px + cellW + cellGap, y, cellW, cellH, "法强",
+                Long.toString(Math.round(stat(ModAttributes.SPELL_POWER))), SkillTextFormatter.MAGIC);
+        y += cellH + 3;
+        drawStatCell(g, px, y, cellW, cellH, "物防",
+                Long.toString(Math.round(stat(ModAttributes.PHYSICAL_DEFENSE))), 0xFFAEC7E0);
+        drawStatCell(g, px + cellW + cellGap, y, cellW, cellH, "魔抗",
+                Long.toString(Math.round(stat(ModAttributes.MAGIC_RESISTANCE))), 0xFFB0B8FF);
+        y += cellH + 3;
+        drawStatCell(g, px, y, cellW, cellH, text("screen.myriad.g1.attribute.speed"),
+                number(stat(ModAttributes.ATTACK_SPEED)), 0xFFF2C879);
+        int haste = Math.round((float) AttributeSpecializations.skillHaste(
+                data.buffs().getOrDefault(ATTR + "cooldown", 0),
+                data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + "cooldown", 0)));
+        drawStatCell(g, px + cellW + cellGap, y, cellW, cellH, text("screen.myriad.g1.attribute.cooldown"),
+                Integer.toString(haste), SkillTextFormatter.COOLDOWN);
+
+        // 4. Gold balance bar anchored at panel bottom
+        int goldY = box.bottom() - pad - 20;
+        g.fillGradient(px, goldY, px + innerW, goldY + 20, 0xD8202634, 0xE60B1522);
+        g.fill(px, goldY, px + innerW, goldY + 1, 0xAAE8C17A);
+        g.fill(px, goldY, px + 2, goldY + 20, GOLD);
+        g.text(font, Component.literal("金币").withStyle(Style.EMPTY.withColor(MUTED)), px + 7, goldY + 6, MUTED);
+        String goldText = Long.toString(data.gold());
+        g.text(font, digits(Component.literal(goldText)), px + innerW - font.width(goldText) - 6, goldY + 6, GOLD);
+    }
+
+    private void drawVitalBar(GuiGraphicsExtractor g, int x, int y, int w, int h, float ratio,
+                              String tag, String value, int fillColor, int accent) {
+        g.fill(x, y, x + w, y + h, 0xCC061321);
+        int fillW = Math.clamp(Math.round((w - 2) * ratio), 0, Math.max(0, w - 2));
+        if (fillW > 0) {
+            g.fill(x + 1, y + 1, x + 1 + fillW, y + h - 1, fillColor);
+            g.fill(x + 1, y + 1, x + 1 + fillW, y + 2, (0x88 << 24) | (accent & 0x00FFFFFF));
+        }
+        g.outline(x, y, w, h, 0x666E8EA8);
+        g.text(font, tag, x + 4, y + (h - 8) / 2, accent);
+        int vw = font.width(value);
+        g.text(font, digits(Component.literal(value)), x + w - vw - 4, y + (h - 8) / 2, WHITE);
+    }
+
+    private void drawStatCell(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, String val, int accent) {
+        g.fillGradient(x, y, x + w, y + h, 0xB80E2034, 0xCC081524);
+        g.fill(x, y, x + 2, y + h, accent);
+        g.fill(x, y, x + w, y + 1, 0x337EC5DF);
+        line(g, label, x + 5, y + 3, w - 7, MUTED);
+        line(g, val, x + 5, y + h - 10, w - 7, accent);
     }
 
     private void attributes(GuiGraphicsExtractor g, Box grid) {
@@ -473,87 +558,151 @@ final class BattleHub {
         if (!detailId.equals(id)) {
             detailId = id;
             offset = 0;
+            smoothOffset = 0f;
         }
         var skill = FirstGroupSkills.byId(id);
         var option = AttributeSpecializations.fromAction(id);
         String reason = FirstGroupScreen.error(id);
-        var lines = new ArrayList<String>();
-        String name, button;
+        var doc = new StructuredDetailView(font, inner.w() - 5);
+        String name, subtitle = "", button;
         int bottom = inner.bottom() - 48;
         if (skill != null) {
-            SkillIcon.drawArtwork(g, font, inner.x(), inner.y(), 31, skill);
+            g.fill(inner.x() - 1, inner.y() - 1, inner.x() + 33, inner.y() + 33, 0xCC061322);
+            g.outline(inner.x() - 1, inner.y() - 1, 34, 34, 0xAAC6A268);
+            SkillIcon.drawArtwork(g, font, inner.x(), inner.y(), 32, skill);
             var info = SkillHoverDetails.describe(skill, data);
             name = info.name();
-            lines.add(info.group() + " · " + info.rank());
-            if (!info.costs().isBlank()) lines.add(info.costs());
-            lines.add(info.summary());
-            lines.addAll(info.metrics());
-            if (!info.condition().isBlank()) lines.add(info.condition());
-            if (!info.usual().isBlank()) lines.add(info.usual());
+            subtitle = info.group();
             int rank = data.skillLevels().getOrDefault(id, 0);
             boolean passive = skill.isPassive() && !data.buffs().containsKey("g1_legacy_skill_budget");
+            String nextHead = null;
+            List<String> nextLines = null;
             if (rank < skill.maxRank() && !info.locked() && !(passive && rank > 0)) {
                 int next = passive ? FirstGroupSkills.passiveRank(data.level()) : rank + 1;
-                lines.add(label("rank", rank, next));
-                lines.addAll(SkillTooltipDescriptions.describeLines(skill, next));
+                nextHead = label("rank", rank, next);
+                nextLines = SkillTooltipDescriptions.describeLines(skill, next);
             }
+            doc.addSkillDetails(info, nextHead, nextLines);
             button = text(passive ? "screen.myriad.hover.choose_passive"
                     : skill.baseAvailable() ? "screen.myriad.hover.reinforce"
                     : rank == 0 ? "screen.myriad.g1.learn" : "screen.myriad.g1.rank_up");
         } else if (page == 1) {
             String key = option != null ? option.attribute : id.substring(ATTR.length());
             name = option == null ? text("screen.myriad.g1.attribute." + key) : text(option.nameKey());
-            attributeIcon(g, key, new Box(inner.x(), inner.y(), 31, 31));
+            g.fill(inner.x() - 1, inner.y() - 1, inner.x() + 33, inner.y() + 33, 0xCC061322);
+            g.outline(inner.x() - 1, inner.y() - 1, 34, 34, 0xAAC6A268);
+            attributeIcon(g, key, new Box(inner.x(), inner.y(), 32, 32));
             String counter = ATTR + key;
             int rank = data.buffs().getOrDefault(counter, 0);
-            lines.add(label("gain", preview(key, rank), preview(key, rank + 1)));
-            lines.addAll(screen.attributeLines(key));
+            subtitle = text("screen.myriad.g1.attribute_rank", rank);
+
+            String priceBadge = data.training() && data.noGoldCost()
+                    ? text("screen.myriad.g1.attribute_free")
+                    : text("screen.myriad.g1.attribute_next_price", cost(counter));
+            doc.gainStrip("当前", preview(key, rank), preview(key, rank + 1), priceBadge, attributeAccent(key));
+
+            doc.sectionTitle("核心效果", attributeAccent(key));
+            String effectText = key.equals("cooldown")
+                    ? text("screen.myriad.g1.attribute_effect.cooldown",
+                            AbilityFormulaText.amount(FirstGroupGrowth.HASTE_PER_POINT),
+                            AbilityRuntime.SKILL_HASTE_REFERENCE, AbilityRuntime.MIN_POSITIVE_COOLDOWN)
+                    : key.equals(FirstGroupGrowth.ATTACK_SPEED)
+                            ? text("screen.myriad.g1.attribute_attack_speed_next",
+                                    number(FirstGroupGrowth.nextAttackSpeedGain(CharacterType.byId(role), data.level(), rank,
+                                            data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + key, 0))))
+                            : text("screen.myriad.g1.attribute_effect." + key);
+            doc.formattedParagraph(effectText, SkillTextFormatter.BASE_TEXT, true);
+
             var options = AttributeSpecializations.choices(key);
             int selected = data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + key, 0);
             if (!options.isEmpty()) {
+                doc.sectionTitle("属性专精", GOLD);
+                doc.formattedParagraph(text("screen.myriad.specialization.rules",
+                        AttributeSpecializations.UNLOCK_RANK, AttributeSpecializations.UPGRADE_RANK),
+                        SkillTextFormatter.MUTED, false);
                 bottom -= 24;
                 for (int i = 0; i < options.size(); i++) {
                     var branch = options.get(i);
+                    boolean isActive = selected == branch.choice;
+                    boolean isFocusedBranch = branch == option;
+                    String branchEffect = text(branch.nameKey() + ".effect",
+                            trimNum(branch.initial), trimNum(branch.improved));
+                    doc.card(text(branch.nameKey()),
+                            isActive ? text("screen.myriad.specialization.active") : null,
+                            branchEffect, isActive || isFocusedBranch, isActive ? JADE : GOLD);
                     action(g, branch.actionId(), NexusLayout.cell(inner.x(), bottom + 2, inner.w(), 20, 3, 2, i),
-                            text(branch.nameKey()), true, branch == option || selected == branch.choice);
+                            text(branch.nameKey()), true, isFocusedBranch || isActive);
                 }
             }
             button = option == null ? text("screen.myriad.g1.buy", cost(id)) : text("screen.myriad.g1.choose");
         } else {
             name = text("item.myriad." + id);
-            CultivationIcons.supply(g, id, new Box(inner.x(), inner.y(), 31, 31));
-            lines.add(text("screen.myriad.g1.supply_owned", screen.supplyOwnedCount(id)));
-            lines.add(TacticalSupplySystem.supplyDescription(id).getString());
-            String key = TacticalBeltOverlay.keyCap(FirstGroupScreen.supplyKey(id));
-            if (!key.isEmpty()) lines.add(text("screen.myriad.g1.supply_belt_tip", key));
+            int owned = screen.supplyOwnedCount(id);
+            subtitle = text("screen.myriad.g1.supply_owned", owned);
+            g.fill(inner.x() - 1, inner.y() - 1, inner.x() + 33, inner.y() + 33, 0xCC061322);
+            g.outline(inner.x() - 1, inner.y() - 1, 34, 34, 0xAAC6A268);
+            CultivationIcons.supply(g, id, new Box(inner.x(), inner.y(), 32, 32));
+
+            var statusComp = Component.literal("单价 ").withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED))
+                    .append(Component.literal(cost(id) + " 金币").withStyle(Style.EMPTY.withColor(GOLD).withBold(true)))
+                    .append(Component.literal("  ·  ").withStyle(Style.EMPTY.withColor(0xFF5D7688)))
+                    .append(Component.literal(subtitle).withStyle(Style.EMPTY.withColor(owned > 0 ? JADE : MUTED)));
+            doc.banner(statusComp, GOLD, 0xAA0D222E);
+
+            doc.sectionTitle("补给效果", JADE);
+            String desc = TacticalSupplySystem.supplyDescription(id).getString();
+            var mainParts = new ArrayList<String>();
+            var cautionParts = new ArrayList<String>();
+            for (String sentence : desc.split("。")) {
+                String s = sentence.trim();
+                if (s.isEmpty()) continue;
+                if (s.contains("交战") || s.contains("不可重复") || s.contains("阵亡")) cautionParts.add(s);
+                else mainParts.add(s);
+            }
+            if (!mainParts.isEmpty()) {
+                doc.formattedParagraph(String.join("；", mainParts), SkillTextFormatter.BASE_TEXT, true);
+            }
+            if (!cautionParts.isEmpty()) {
+                doc.cautionBox("使用限制", String.join("；", cautionParts));
+            }
+            String keyCap = TacticalBeltOverlay.keyCap(FirstGroupScreen.supplyKey(id));
+            if (!keyCap.isEmpty()) {
+                doc.banner(SkillTextFormatter.format(text("screen.myriad.g1.supply_belt_tip", keyCap), JADE),
+                        JADE, 0xAA0D222E);
+            }
             button = text("screen.myriad.g1.buy", cost(id));
         }
-        String headline = fit(name, inner.w() - 37);
-        g.text(font, Astral.heading(Component.literal(headline)), inner.x() + 37, inner.y() + 10, GOLD);
-        g.fill(inner.x(), inner.y() + 36, inner.right(), inner.y() + 37, 0x776E644D);
-        paragraphs(g, lines, inner.x(), inner.y() + 43, inner.w(), bottom);
+        String headline = fit(name, inner.w() - 39);
+        g.text(font, Astral.heading(Component.literal(headline)), inner.x() + 39, inner.y() + 5, GOLD);
+        if (!subtitle.isBlank()) {
+            line(g, subtitle, inner.x() + 39, inner.y() + 18, inner.w() - 39, JADE);
+        }
+        LobbyTheme.divider(g, inner.x(), inner.y() + 36, inner.w());
+        maxOffset = doc.render(g, inner.x(), inner.y() + 42, inner.w(), Math.max(24, bottom - (inner.y() + 44)), Math.round(smoothOffset));
+        offset = Math.min(offset, maxOffset);
+        smoothOffset = Math.min(smoothOffset, maxOffset);
         if (reason != null) {
             var rows = font.split(Component.translatable(reason), inner.w());
             for (int i = 0; i < Math.min(2, rows.size()); i++)
-                g.text(font, rows.get(i), inner.x(), inner.bottom() - 47 + 10 * i, MUTED);
+                g.text(font, rows.get(i), inner.x(), inner.bottom() - 47 + 10 * i, SkillTextFormatter.CAUTION);
         }
         action(g, "confirm", new Box(inner.x(), inner.bottom() - 25, inner.w(), 25), button, reason == null, true);
     }
 
-    private void paragraphs(GuiGraphicsExtractor g, List<String> lines, int x, int y, int w, int end) {
-        var wrapped = new ArrayList<FormattedCharSequence>();
-        for (String line : lines) wrapped.addAll(font.split(Component.literal(line), w - 5));
-        int rows = Math.max(1, (end - y) / 11);
-        maxOffset = Math.max(0, wrapped.size() - rows);
-        offset = Math.min(maxOffset, offset);
-        for (int i = 0; i < rows && i + offset < wrapped.size(); i++)
-            g.text(font, wrapped.get(offset + i), x, y + i * 11, i + offset == 0 ? JADE : WHITE);
-        if (maxOffset > 0) {
-            int handle = Math.max(6, (end - y) * rows / wrapped.size());
-            int top = y + (end - y - handle) * offset / maxOffset;
-            g.fill(x + w - 2, y, x + w, end, 0xB01A3046);
-            g.fill(x + w - 2, top, x + w, top + handle, JADE);
-        }
+    private static int attributeAccent(String key) {
+        return switch (key) {
+            case "strength" -> SkillTextFormatter.PHYSICAL;
+            case "wisdom" -> SkillTextFormatter.MAGIC;
+            case "speed" -> 0xFFF2C879;
+            case "defense" -> 0xFFAEC7E0;
+            case "cooldown" -> SkillTextFormatter.COOLDOWN;
+            case "movement_speed" -> SkillTextFormatter.HEAL;
+            default -> JADE;
+        };
+    }
+
+    private static String trimNum(double value) {
+        return java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
     private double stat(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
