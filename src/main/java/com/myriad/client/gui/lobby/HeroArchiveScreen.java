@@ -6,6 +6,7 @@ import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityFormulaText;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.astral.Astral;
@@ -317,6 +318,7 @@ public final class HeroArchiveScreen extends Screen {
                 }
             });
             button.setTooltip(Tooltip.create(desc));
+            button.setTooltipDelay(java.time.Duration.ofMillis(480));
             if (idx == skill && !search.isFocused() && minecraft.getLastInputType().isKeyboard())
                 setInitialFocus(button);
         }
@@ -351,7 +353,7 @@ public final class HeroArchiveScreen extends Screen {
         }
         lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
         lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
-        if (!a.isPassive()) lines(label("resource", amount(a.manaCost(rank)), amount(a.getCooldownTicks(rank) / 20.0)), GOLD);
+        for (var resource : costs(a, rank)) lines(resource, GOLD);
         field(a, "fields", current, JADE);
         if (current) {
             for (var line : SkillTooltipDescriptions.describeLines(a, rank)) lines(Component.literal(line), WHITE);
@@ -361,6 +363,20 @@ public final class HeroArchiveScreen extends Screen {
                 lines(Component.literal(metric.plainText()), JADE);
         }
         field(a, "limit", current, GOLD);
+    }
+
+    static List<Component> costs(AbilitySkill skill, int rank) {
+        if (skill.isPassive()) return List.of();
+        if (CharacterType.HUZUO.getId().equals(skill.role()) && skill.index() >= 2 && skill.index() < 6) {
+            // Both bodies share a skill id, but an archive preview cannot assume which body will cast.
+            int slot = skill.index();
+            return List.of(
+                    label("zuoCost", label("resource", amount(TwinRules.cost(slot, false)),
+                            amount(skill.getCooldownTicks(rank) / 20.0))),
+                    label("weiCost", label("resource", amount(TwinRules.cost(slot, true)),
+                            amount(TwinRules.weiCooldown(slot, rank) / 20.0))));
+        }
+        return List.of(label("resource", amount(skill.manaCost(rank)), amount(skill.getCooldownTicks(rank) / 20.0)));
     }
 
     private void field(AbilitySkill a, String suffix, boolean current, int color) {

@@ -45,6 +45,16 @@ public final class ArchiveDiagramChecks {
                 throw new AssertionError(file, e);
             }
         }
+        for (int index = 2; index <= 5; index++) {
+            var skill = FirstGroupSkills.node(CharacterType.HUZUO.getId(), index);
+            for (int rank = 1; rank <= skill.maxRank(); rank++) {
+                var costs = HeroArchiveScreen.costs(skill, rank);
+                h.assertTrue(costs.size() == 2 && !costs.get(0).equals(costs.get(1)), "Twin resource rows");
+            }
+        }
+        var q = HeroArchiveScreen.costs(FirstGroupSkills.node("huzuo", 2), 1);
+        h.assertTrue(q.get(0).getString().contains("35") && q.get(0).getString().contains("8")
+                && q.get(1).getString().contains("40") && q.get(1).getString().contains("9"), "Body-dependent Q costs");
         for (var role : CharacterType.playableValues()) {
             var list = FirstGroupSkills.candidates(role.getId());
             for (var a : list) {

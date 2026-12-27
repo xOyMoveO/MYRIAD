@@ -825,6 +825,8 @@ public class HudOverlay implements HudElement {
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
             // The tactical map defers its warnings until after this pass. Never reuse last frame's badge list.
             if (stripDrawn && ControlStatusOverlay.replacesBuff(entry.getKey())) continue;
+            // Thunder Guard stamps both the damage-reduction lease and the named ability for the same lifetime.
+            if ("g1_guard15".equals(entry.getKey()) && ClientDataHolder.buffTicks("g1_tianxing_ma") > 0) continue;
             if ("chixiao_passive".equals(entry.getKey()) || "sulan_passive_ready".equals(entry.getKey())
                     || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g1_sulan_pa_progress".equals(entry.getKey())
                     || "g1_sulan_pa_icd".equals(entry.getKey()) || "g1_sulan_pb_ready".equals(entry.getKey())
@@ -896,6 +898,7 @@ public class HudOverlay implements HudElement {
             "fentianhuohai_ad", "fentianhuohai",
             "g1_rivet_rhythm", "rivet_breach_rhythm",
             "g1_cendu_shred", "cendu_break_tide",
+            "g1_guard15", "g1_tianxing_ma",
             "g1_guard18", "g1_xuanchen_mb",
             "g1_guard_ink_sub", "g1_xuanchen_mb",
             "g1_guard25", "g1_xuanchen_ua");

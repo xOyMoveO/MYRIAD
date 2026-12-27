@@ -78,7 +78,7 @@ public final class ControlStatusOverlay {
             case "g1_root" -> drawn.contains(Covered.ROOT);
             case "g1_control_immune" -> drawn.contains(Covered.IMMUNE);
             case "g1_unstoppable" -> drawn.contains(Covered.UNSTOPPABLE);
-            case "g1_guard15", "g1_guard12", "g1_guard25", "g1_guard18", "g1_guard_ink_sub" -> drawn.contains(Covered.GUARD);
+            case "g1_guard12", "g1_guard25", "g1_guard18", "g1_guard_ink_sub" -> drawn.contains(Covered.GUARD);
             default -> false;
         };
     }
@@ -202,7 +202,7 @@ public final class ControlStatusOverlay {
                     (long) Math.ceil(owner.shield())).getString(), Astral.GOLD, 0, 0);
             // Overlapping arrays apply the strongest reduction. Their short leases refresh while inside.
             guard = ClientDataHolder.buffTicks("g1_guard25") > 0 || ClientDataHolder.buffTicks("g1_guard18") > 0
-                    || ClientDataHolder.buffTicks("g1_guard_ink_sub") > 0 || ClientDataHolder.buffTicks("g1_guard15") > 0
+                    || ClientDataHolder.buffTicks("g1_guard_ink_sub") > 0
                     || ClientDataHolder.buffTicks("g1_guard12") > 0;
             if (guard) badge(list, font, Component.translatable("control.myriad.guard").getString(), Astral.JADE, 0, 0);
             marks(list, font, owner.characterId());

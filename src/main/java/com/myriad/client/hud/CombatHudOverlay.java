@@ -797,6 +797,7 @@ public final class CombatHudOverlay {
                                       boolean skin, int pipY, Snapshot astral, boolean flash) {
         boolean passive = pipY == 0;
         boolean casting = astral != null && !passive && slot != null && slot.status() != SkillStatus.LOCKED
+                && !CombatHudSkillRules.showRecast(slot.status(), slot.recastTicks())
                 && astral.control().charge() > 0 && slot.skill().getId().equals(astral.control().chargeSkill());
         boolean ready = slot != null && slot.status() == SkillStatus.READY && !casting;
         int inset = astral == null ? 0 : 1;
@@ -883,7 +884,7 @@ public final class CombatHudOverlay {
                 Component tag = control.stun() > 0 ? STUN_TAG : SILENCE_TAG;
                 CombatHudTrim.badge(gui, font, tag.getString(), x, y, size, 0xFFFFACAC);
             } else centered(gui, font, "—", x, y + (size - 8) / 2, size, TEXT_DIM);
-        } else if (slot.status() == SkillStatus.READY && slot.recastTicks() > 0) {
+        } else if (CombatHudSkillRules.showRecast(slot.status(), slot.recastTicks())) {
             // TwinClient carries a bit per skill, not a remaining duration.
             String text = RECAST_TAG.getString();
             if (state.character() != CharacterType.HUZUO) text += seconds(slot.recastTicks());

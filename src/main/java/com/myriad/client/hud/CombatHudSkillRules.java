@@ -33,6 +33,11 @@ public final class CombatHudSkillRules {
         return unlimited || recastTicks > 0 || mana >= cost;
     }
 
+    /** An actionable second press (including early beam cancellation) wins over a channel badge. */
+    public static boolean showRecast(SkillStatus status, int remaining) {
+        return status == SkillStatus.READY && remaining > 0;
+    }
+
     public static int blockingCooldown(int baseCooldown, boolean noCooldown, int recastTicks,
             int charges, int chargeRemaining) {
         if (recastTicks > 0 || charges > 0) return 0;

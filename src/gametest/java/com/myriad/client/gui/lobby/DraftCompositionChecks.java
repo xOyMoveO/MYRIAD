@@ -29,6 +29,8 @@ public final class DraftCompositionChecks {
         var assassin = DraftComposition.of(List.of(locked, foe), locked, "rivet");
         h.assertTrue(assassin.locked().equals(Set.of(BURST)) && assassin.tentative().isEmpty(),
                 "A cleanse or movement restriction is not applied enemy control");
+        var wind = DraftComposition.of(List.of(me), me, "sulan");
+        h.assertTrue(wind.tentative().contains(CONTROL), "A converging wind domain can move enemies");
         var unknown = DraftComposition.of(List.of(me), me, "nonexistent_role");
         h.assertTrue(unknown.tentative().isEmpty(), "An unknown role cannot be a default frontline");
     }

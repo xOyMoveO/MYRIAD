@@ -22,7 +22,7 @@ record DraftComposition(Set<Trait> locked, Set<Trait> tentative) {
     // One or more actual candidates per qualifying hero. A skill disabled by roots or granting
     // immunity to knockback is not itself control. Never inspect a localized tooltip for mechanics.
     static final Set<String> CONTROL_SKILLS = Set.of(
-            "g1_tianxing_ua", "g1_fenjue_ma", "g1_xuanchen_n1",
+            "g1_tianxing_ua", "g1_fenjue_ma", "g1_xuanchen_n1", "g1_sulan_ub",
             "g2_lingyuan_ub", "g2_hanze_ma", "g2_qingluo_n2", "g2_chixiao_mb", "g2_yunsheng_n2",
             "rivet_impact_hammer", "cendu_bridge_guard", "shuo_duanliu", "huzuo_opening",
             "jie_gouyue", "yinzhe_yugu", "keheng_yimiao");

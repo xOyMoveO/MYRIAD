@@ -15,6 +15,7 @@ import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.MatchReportPayload;
+import com.myriad.network.payload.PartyStatePayload.Member;
 import com.myriad.network.payload.MatchReportPayload.Event;
 import com.myriad.network.payload.MatchReportPayload.Kind;
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ public final class MatchResultsScreen extends ResultView {
     private int x, w, split, top, bottom, unit, selected, offset, capacity, metric;
     private long since = MenuMotion.nowMs();
     private Button praise, requeue;
+    private String partyHint = "";
     private String status = "";
     private boolean exporting;
     private int photoFrames = -1;
@@ -133,9 +135,8 @@ public final class MatchResultsScreen extends ResultView {
             requeue = action(x+2*(bw+gap), bottom, bw, unit, sheet.hasAi() && !sheet.soloRematchAvailable()
                     ? tr("ai") : Component.translatable(sheet.soloRematchAvailable()
                     ? "lobby.myriad.results.solo_rematch" : "lobby.myriad.results.requeue"), true, this::requeue);
-            requeue.active = canRequeue();
-            if (!LobbyClient.party().members().isEmpty()) requeue.setTooltip(
-                    Tooltip.create(Component.translatable("archive.myriad.notReady")));
+            partyHint = "";
+            syncRequeue();
         } else {
             action(x+bw+gap, bottom, bw, unit, tr("history"), true, this::onClose);
             action(x+2*(bw+gap), bottom, bw, unit, tr("photo"), false, () -> open(Page.PHOTO)).active = !winners.isEmpty();
@@ -158,10 +159,31 @@ public final class MatchResultsScreen extends ResultView {
         var state = LobbyClient.snapshot();
         if (!live() || state == null || state.participant() || state.position() > 0
                 || "disabled".equals(state.reason()) || minecraft.player == null) return false;
-        if (sheet.hasAi()) return true;
-        var party = LobbyClient.party().members();
-        return party.size() <= state.capacity()/2 && party.stream().allMatch(member ->
-                member.leader() ? member.id().equals(minecraft.player.getUUID()) : member.ready());
+        return acceptsParty(sheet.hasAi() || sheet.soloRematchAvailable(), state.capacity(),
+                LobbyClient.party().members(), minecraft.player.getUUID());
+    }
+
+    static boolean acceptsParty(boolean ai, int capacity, List<Member> party, java.util.UUID player) {
+        if (party.isEmpty()) return true;
+        if (ai || party.size() > capacity / 2) return false;
+        boolean leads = false;
+        for (var member : party) {
+            if (member.leader()) {
+                if (!member.id().equals(player) || leads) return false;
+                leads = true;
+            } else if (!member.ready()) return false;
+        }
+        return leads;
+    }
+
+    private void syncRequeue() {
+        requeue.active = canRequeue();
+        String key = requeue.active || LobbyClient.party().members().isEmpty() ? ""
+                : sheet.hasAi() || sheet.soloRematchAvailable() ? "aiSolo" : "notReady";
+        if (!key.equals(partyHint)) {
+            partyHint = key;
+            requeue.setTooltip(key.isEmpty() ? null : Tooltip.create(Component.translatable("archive.myriad." + key)));
+        }
     }
 
     private void requeue() {
@@ -386,7 +408,7 @@ public final class MatchResultsScreen extends ResultView {
         if (show() && parent == null && MenuMotion.nowMs() - since >= 5000) {
             open(page == Page.PHOTO && mvp >= 0 ? Page.MVP : Page.TABLE);
         }
-        if (requeue != null) requeue.active = canRequeue();
+        if (requeue != null) syncRequeue();
         if (praise != null && MatchResultsStore.praised(report.seats().get(selected).id())) {
             praise.active = false;
             praise.setMessage(tr("sent"));

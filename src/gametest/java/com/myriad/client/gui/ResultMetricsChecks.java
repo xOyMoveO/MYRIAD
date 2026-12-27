@@ -2,12 +2,24 @@ package com.myriad.client.gui;
 
 import com.myriad.client.ClientAssertions;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
+import com.myriad.network.payload.PartyStatePayload.Member;
 import com.myriad.network.payload.MatchReportPayload.Seat;
 import java.util.List;
 import java.util.UUID;
 
 public final class ResultMetricsChecks {
     public static void verify(ClientAssertions h) {
+        var id = UUID.randomUUID();
+        var captain = new Member(id,"A","",true,false);
+        var ready = new Member(UUID.randomUUID(),"B","",false,true);
+        var waiting = new Member(ready.id(),"B","",false,false);
+        var party = List.of(captain,ready);
+        h.assertTrue(MatchResultsScreen.acceptsParty(true,6,List.of(),id),"Solo rematch should remain available");
+        h.assertTrue(!MatchResultsScreen.acceptsParty(true,6,party,id),"Party cannot request an AI rematch");
+        h.assertTrue(MatchResultsScreen.acceptsParty(false,6,party,id),"Ready captain may submit");
+        h.assertTrue(!MatchResultsScreen.acceptsParty(false,6,party,ready.id()),"Only captain may submit");
+        h.assertTrue(!MatchResultsScreen.acceptsParty(false,6,List.of(captain,waiting),id),"Missing readiness");
+        h.assertTrue(!MatchResultsScreen.acceptsParty(false,2,party,id),"Oversized party");
         var ally = new MatchResultEntry("A","guardian","qingluo",10,1,0,2,4500,250,500,20000);
         var mate = new MatchResultEntry("B","guardian","rivet",11,5,0,1,4500,750,1500,0);
         var foe = new MatchResultEntry("C","destruction","hanze",12,4,2,0,5000,10000,500,0);
