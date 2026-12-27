@@ -1,5 +1,6 @@
 package com.myriad.client.gui.astral;
 
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.state.ClientPreferences.Option;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,6 +21,8 @@ public final class AstralButton extends Button {
     private Button original;
     private boolean inside;
     private long down;
+    private float hoverLevel;
+    private long lastFrameMs;
     public AstralButton(int x,int y,int w,int h,Component label,boolean selected,Runnable action) {
         this(x,y,w,h,label,selected,null,b->action.run());
     }
@@ -67,8 +70,14 @@ public final class AstralButton extends Button {
     @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial) {
         float elapsed=active && down!=0?(System.nanoTime()-down)/1_000_000f:Float.POSITIVE_INFINITY;
         boolean hot=isHovered(), pressed=elapsed<PRESS_MS;
-        boolean animate=active && down!=0 && enabled() && motion() && !Option.FLASH_LIMIT.on();
-        float wave=animate?elapsed*Option.UI_SPEED.value()/(100f*RIPPLE_MS):1;
+        boolean animate=active && enabled() && motion() && !Option.FLASH_LIMIT.on();
+        long nowMs=MenuMotion.nowMs();
+        float dt=lastFrameMs==0L?0.016f:Math.clamp((nowMs-lastFrameMs)/1000f,0.001f,0.1f);
+        lastFrameMs=nowMs;
+        boolean lit=active && (hot || isFocused());
+        if (!animate) hoverLevel=lit?1f:0f;
+        else hoverLevel+=((lit?1f:0f)-hoverLevel)*Math.min(1f,dt*14f);
+        float wave=animate && down!=0?elapsed*Option.UI_SPEED.value()/(100f*RIPPLE_MS):1;
         if(!pressed && wave>=1) down=0;
         if (active && hot && !inside) UiSounds.hover.run();
         inside=hot;
@@ -76,10 +85,17 @@ public final class AstralButton extends Button {
         boolean focused=isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
         if(symbol!=null) {
             toolFrame(g,x,y,w,h,active,hot,pressed,focused);
+            if(hoverLevel>0.03f && active) {
+                int a=Math.round(hoverLevel*0x78);
+                g.fill(x+2,y+1,x+w-2,y+2,(a<<24)|(GOLD&0x00ffffff));
+            }
             if(wave<1) ripple(g,x,y,w,h,wave);
             toolIcon(g,symbol,x,y,w,h,active);
         } else {
             int room=drawAction(g,this,y,selected,pressed,focused);
+            if(hoverLevel>0.03f && active) {
+                MenuMotion.drawButtonFx(g,x,y,w,h,true,selected,hoverLevel,0L);
+            }
             if(wave<1) {
                 // Both inlays respond equally to keyboard and pointer activation. Keep the label clear.
                 int edge=(w-room)/2;

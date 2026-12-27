@@ -32,7 +32,7 @@
 | `network/` | 联机协议版本、编解码、收发通道与战斗快照构造，`MinimapProjection` 负责四角标定的正反投影 |
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
-| `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`）。主题页保留原生交互，按钮（含图标）、复选框、输入框和提示框外观分别见 `AstralButtonMixin`、`AstralCheckboxMixin`、`AstralEditBoxMixin` 和 `AstralMessageMixin`。多人列表外观见 `AstralServerListMixin`，布局和操作见 `AstralServersMixin` |
+| `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`）。主题页与设置页保留原生交互，按钮（含图标）、循环按钮、滑块、复选框、输入框和提示框外观分别见 `AstralButtonMixin`、`AstralCycleButtonMixin`、`AstralSliderMixin`、`AstralCheckboxMixin`、`AstralEditBoxMixin` 和 `AstralMessageMixin`。多人列表外观见 `AstralServerListMixin`，布局和操作见 `AstralServersMixin` |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端。`HitFeedback.current` 提供当前准星标记，`HudOverlay` 在 HUD 编辑器的 `FEEDBACK` 布局内绘制 |
 | `client/audio/` | `SignalAudio` 负责团队信号优先级、静音和字幕。按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
@@ -41,9 +41,9 @@
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、图层配色与个人屏蔽（`MapOptionsScreen`）、服务器管理、HUD 编辑器、结算事件详情（`MatchResultsScreen`）、伤害来源和队内贡献展示（`ResultMetrics`）、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动与重载时间轴（Opening）、主题设置和 HUD 缩略预览（ThemeScreen，复用 HudEditorScreen 的布局）、原版连接与死亡页装饰（ScreenDecorations）、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、阵容提示（DraftComposition）、队伍管理、图鉴与设置共用的排队条（QueueStrip）、技能静态图解（SkillDiagram）与三维展示（HeroStage） |
-| `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
+| `client/gui/choice/` | 技能选择、提示卡、内嵌结构化详情（`StructuredDetailView`）与首组/分支界面（`BattleHub`）布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器。`TacticalMapKeys` 负责地图键位迁移和冲突提示，`TacticalMapInput` 处理输入归属，`TacticalMapGesture` 解析点选、长按、拖动与回应，`TacticalStatus` 预览本人状态。技能按键草稿与冲突检查见 `SkillKeyDraft`，首次提示与施法确认见 `SkillKeyGuide`，对应界面与客户端测试为 `client/gui/SkillKeyScreen`、`client/SkillKeyGuideChecks` |
-| `client/render/` | `MapPalette` 提供阵营与指令配色，`MapDetails` 绘制授权情报，`MapFogLayer` 缓存雾层行，`MapLayout` 负责旋转与图标避让。实机对照入口见 `client/MapMotionCapture`。阵营小地图与战术地图共用 `MinimapOverlay`、`MinimapViewport` 的底图、裁切和点击范围。[头顶血条](../design/overhead-health-bars.md)与动态预览（EnemyHealthBars、HealthPlate、HealthBarViewport，首领准星预览和建筑徽记校验见 client/ObjectivePlateChecks）、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |
+| `client/render/` | `MapPalette` 提供阵营与指令配色，`MapDetails` 绘制授权情报，`MapFogLayer` 缓存雾层行，`MapLayout` 负责旋转与图标避让。实机对照入口见 `client/MapMotionCapture`。阵营小地图与战术地图共用 `MinimapOverlay`、`MinimapViewport` 的底图、裁切和点击范围。角色全身服饰与舞台预览见 `HeroGarbRenderer`、`HeroStageGarb`。[头顶血条](../design/overhead-health-bars.md)与动态预览（EnemyHealthBars、HealthPlate、HealthBarViewport，首领准星预览和建筑徽记校验见 client/ObjectivePlateChecks）、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |
 | `client/state/` | 个人信号过滤和相邻聚合（`SignalFilter`）、地图情报时效（`MapKnowledge`）与常驻头像的授权位置插值（`MapMotion`）、本机偏好与迁移（`ClientPreferences`）、击杀去重、记录与播报优先级（`KillFeed`）、战术腰带与 `E` 键界枢接管策略（`TacticalBeltPolicy`、`TacticalBeltClient`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
 | `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。赤霄的刃弧、扇区和中轴见 `character/skills/chixiao/WarLayers`，冲撞、盾甲、刀罡和落区见同目录的 `WarVfxGeometry`。凌渊流光/碎光与寒泽极光/冰晶碎光的加色绘制见 `AbilityMeshState`，凌渊菱纹、光带与序列帧混合见 `character/skills/lingyuan/JadeInlay`、`SwordFlipbook`，寒泽序列帧混合、叠层与冰晶嵌边见 `character/skills/hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |

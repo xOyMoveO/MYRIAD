@@ -2,6 +2,8 @@ package com.myriad.client.gui.astral;
 
 import com.myriad.client.gui.ClientOptionsScreen;
 import com.myriad.client.gui.HudEditorScreen;
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.QueueStrip;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
@@ -62,6 +64,7 @@ public final class ThemeScreen extends Screen {
     private String query="";
     private int gap,top,bottom,left,side,row,offset,count,col,control,first,preview;
     private boolean refresh;
+    private final long openedAtMs = MenuMotion.nowMs();
     public ThemeScreen(Screen parent) {
         super(Component.translatable("menu.options"));
         this.parent=parent;
@@ -137,26 +140,26 @@ public final class ThemeScreen extends Screen {
             collectPreview();
             int x=width-left-preview;
             int bw=preview-2*gap;
-            var edit=addRenderableWidget(new AstralButton(x,bottom-row-gap,bw,row,
-                    Component.translatable("myriad.options.editor"),false,()->open(new HudEditorScreen(this))));
+            var edit=addRenderableWidget(LobbyTheme.primaryButton(x+4,bottom-row-gap,Math.max(24,bw-8),row,
+                    Component.translatable("myriad.options.editor"),b->open(new HudEditorScreen(this))));
             edit.setTooltip(Tooltip.create(Component.translatable("myriad.options.editor.hint")));
         }
         int foot=height-row-gap, fw=Math.min((width-2*left)/5,Math.max(72,4*row));
-        addRenderableWidget(new AstralButton(left,foot,fw,row,text("defaults"),false,()->open(new ConfirmScreen(ok->{
+        addRenderableWidget(LobbyTheme.button(left,foot,fw,row,text("defaults"),b->open(new ConfirmScreen(ok->{
             if(ok) reset(true);
             open(this);
         },text("defaults"),text("reset_prompt")))));
-        addRenderableWidget(new AstralButton(left+fw+gap,foot,fw,row,text("undo"),false,()->{reset(false);rebuildWidgets();}));
-        addRenderableWidget(new AstralButton(width-left-fw,foot,fw,row,Component.translatable("gui.done"),true,this::onClose));
+        addRenderableWidget(LobbyTheme.button(left+fw+gap,foot,fw,row,text("undo"),b->{reset(false);rebuildWidgets();}));
+        addRenderableWidget(LobbyTheme.primaryButton(width-left-fw,foot,fw,row,Component.translatable("gui.done"),b->onClose()));
         int px=left+2*fw+gap*2;
         for(int d:new int[]{-1,1}) {
-            var btn=addRenderableWidget(new AstralButton(px,foot,row+4,row,Component.literal(d==-1?"‹":"›"),false,()->page(d*count)));
+            var btn=addRenderableWidget(LobbyTheme.button(px,foot,row+4,row,Component.literal(d==-1?"‹":"›"),b->page(d*count)));
             btn.active=d<0?offset>0:offset+count<filtered.size();
             px+=row+gap+4;
         }
         if (preview==0 && width-left-fw-gap-px>=32) {
-            var edit=addRenderableWidget(new AstralButton(px,foot,width-left-fw-gap-px,row,
-                    text("hud_edit"), false,()->open(new HudEditorScreen(this))));
+            var edit=addRenderableWidget(LobbyTheme.button(px,foot,width-left-fw-gap-px,row,
+                    text("hud_edit"),b->open(new HudEditorScreen(this))));
             edit.setTooltip(Tooltip.create(Component.translatable("myriad.options.editor.hint")));
         }
         queueStrip=addRenderableWidget(new QueueStrip(width-left,Math.max(3,(top-row)/2),
@@ -241,36 +244,45 @@ public final class ThemeScreen extends Screen {
         g.fill(0,0,width,height,0xc4080f20);
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
+        g.pose().pushMatrix();
+        float openDy = MenuMotion.openOffsetY(openedAtMs);
+        if (openDy > 0.05f) g.pose().translate(0f, openDy);
         int right=width-left;
         image(g,"sigil",left,gap,top-2*gap,top-2*gap);
         var prefs=ClientPreferences.get();
         boolean queued=headerRight<right;
         boolean compact=prefs.failed() || queued && headerRight-left-top<side+146 && restrictedReason()!=null;
-        if(!compact) label(g,heading(title),left+top+side/2,top/2,side,top*.047f,WHITE);
-        g.fill(left,top-gap,right,top-gap+1,0x99e8c17a);
-        panel(g,left,top,side,bottom-top);
-        panel(g,col,top,right-col,bottom-top);
-        label(g,heading(text("interface")),col+(control-col)/2,top+gap+row/2,control-col-2*gap,row*.055f,GOLD);
+        if(!compact) label(g,heading(title),left+top+side/2,top/2,side,top*.047f,LobbyTheme.GOLD);
+        LobbyTheme.divider(g,left,top-gap,right-left);
+        LobbyTheme.panel(g,false,left,top,side,bottom-top);
+        LobbyTheme.panel(g,false,col,top,right-col,bottom-top);
+        label(g,heading(text("interface")),col+(control-col)/2,top+gap+row/2,control-col-2*gap,row*.052f,LobbyTheme.GOLD);
+        LobbyTheme.divider(g,col+gap,first-gap,right-col-2*gap);
         Component reason=restrictedReason();
         if(filtered.isEmpty()) label(g,text("no_hits"),(col+right-preview)/2,first+row,right-preview-col-gap,1,MUTED);
         for(int i=0;i<count && offset+i<filtered.size();i++) {
             int y=first+i*row;
+            int rowH=row-gap;
+            boolean rowHot=mx>=col+gap && mx<right-preview-gap && my>=y && my<y+rowH;
+            if (rowHot) LobbyTheme.subpanel(g,col+gap,y-1,right-preview-col-2*gap,rowH+2,true);
+            else g.fill(col+gap,y+row-gap/2,right-preview-gap,y+row-gap/2+1,0x337ec5df);
             var item=filtered.get(offset+i);
-            label(g,body(text(key(item))),(col+control)/2,y+(row-gap)/2,control-col-3*gap,Math.max(1,row*.036f),reason!=null && motionSetting(item)?MUTED:WHITE);
-            g.fill(col+gap,y+row-gap/2,right-preview-gap,y+row-gap/2+1,0x337ec5df);
+            int textColor=reason!=null && motionSetting(item)?MUTED:rowHot?LobbyTheme.GOLD:WHITE;
+            label(g,body(text(key(item))),(col+control)/2,y+rowH/2,control-col-3*gap,Math.max(1,row*.036f),textColor);
         }
         if(preview>0) {
             int x=right-preview,w=preview-2*gap,h=previewHeight();
+            LobbyTheme.subpanel(g,x-4,first-4,w+8,bottom-first-row-gap,false);
             drawPreview(g,x,first,w,h);
-            label(g,heading(text("hud_preview")),x+w/2,first+h+row/2,w,row*.043f,GOLD);
+            label(g,heading(text("hud_preview")),x+w/2,first+h+row/2,w,row*.043f,LobbyTheme.GOLD);
+            LobbyTheme.divider(g,x+4,first+h+row-2,w-8);
             label(g,body(valueOf(UI_MODE)),x+w/2,first+h+row*3/2,w,row*.038f,WHITE);
             label(g,body(valueOf(UI_ACCENT).copy().append("  ·  ").append(valueOf(HUD_OPACITY))),
                     x+w/2,first+h+row*5/2,w,row*.036f,accent());
         }
         if(filtered.size()>count) {
             int length=bottom-first-gap;
-            int sy=first+length*offset/filtered.size();
-            g.fill(right-preview-gap,sy,right-preview-gap+2,sy+length*count/filtered.size(),accent());
+            LobbyTheme.scrollbar(g,right-preview-gap,first,length,offset,Math.max(1,filtered.size()-count),count);
         }
         int page=filtered.isEmpty()?0:1+(offset+count-1)/count;
         int pages=(filtered.size()+count-1)/count;
@@ -278,7 +290,7 @@ public final class ThemeScreen extends Screen {
         int noticeLeft=left+top+(compact?0:side+gap);
         int noticeRight=headerRight-(retry.visible?retry.getWidth()+gap:paginate?side:0);
         if (paginate) {
-            label(g,digits(Component.literal(page+" / "+pages)),right-side/2,top/2,side,Math.max(1,row*.034f),MUTED);
+            LobbyTheme.pill(g,font,right,Math.max(4,top/2-6),digits(Component.literal(page+" / "+pages)),LobbyTheme.GOLD);
         }
         if (prefs.failed() || reason!=null) {
             Component notice=prefs.failed() ? prefs.canRetrySave() ?
@@ -287,10 +299,13 @@ public final class ThemeScreen extends Screen {
                     Math.max(1,row*.034f),prefs.failed()?RED:GOLD);
         }
         super.extractRenderState(g,mx,my,dt);
+        g.pose().popMatrix();
     }
     /** Secondary navigation stays quiet until it is current, hovered or focused. */
     private static final class Navigation extends Button {
         private final boolean current;
+        private float hoverLevel;
+        private long lastMs;
         Navigation(int x,int y,int w,int h,Component label,boolean current,Runnable action) {
             super(x,y,w,h,label,b->action.run(),DEFAULT_NARRATION);
             this.current=current;
@@ -298,19 +313,30 @@ public final class ThemeScreen extends Screen {
         @Override public void playDownSound(net.minecraft.client.sounds.SoundManager sounds) { UiSounds.confirm.run(); }
         @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial) {
             int x=getX(),y=getY(),w=getWidth(),h=getHeight(),size=Math.max(6,h/3);
-            if(current || isHoveredOrFocused()) {
-                button(g,x,y,w,h,true,isHovered(),current,false,isFocused());
-            } else {
-                icon(g,"gem",x+h/4,y+(h-size)/2,size);
+            boolean hot=isHoveredOrFocused();
+            long now=MenuMotion.nowMs();
+            float dt=lastMs==0L?0.016f:Math.clamp((now-lastMs)/1000f,0.001f,0.1f);
+            lastMs=now;
+            if (MenuMotion.reducedMotion()) hoverLevel=hot?1f:0f;
+            else hoverLevel+=((hot?1f:0f)-hoverLevel)*Math.min(1f,dt*14f);
+            if(current || hoverLevel>0.03f) {
+                LobbyTheme.subpanel(g,x,y,w,h,current || hot);
+                int barA=Math.round((current?1f:hoverLevel)*255);
+                g.fill(x+1,y+3,x+3,y+h-3,(barA<<24)|((current?accent():LobbyTheme.GOLD)&0x00FFFFFF));
+                if (current) MenuMotion.drawButtonFx(g,x,y,w,h,true,true,0.35f,0L);
+                else MenuMotion.drawButtonFx(g,x,y,w,h,true,false,hoverLevel,0L);
             }
-            label(g,body(getMessage()),x+w/2,y+h/2,w-h,Math.max(1,h*.0375f),current?WHITE:isHoveredOrFocused()?GOLD:MUTED);
+            icon(g,"gem",x+Math.max(5,h/4),y+(h-size)/2,size);
+            label(g,body(getMessage()),x+w/2+size/4,y+h/2,w-h-4,Math.max(1,h*.0375f),current?LobbyTheme.GOLD:hot?WHITE:MUTED);
         }
     }
 
     /** Native buttons preserve Tab order and narration when a value changes. */
     private static final class Setting extends Button {
         private final Option option;
-        private long changed;
+        private float hoverLevel;
+        private long lastMs;
+        private long clickMs;
         Setting(int x,int y,int w,int h,Option item) {
             super(x,y,w,h,text(key(item)),b->((Setting)b).change(),DEFAULT_NARRATION);
             option=item;
@@ -318,7 +344,7 @@ public final class ThemeScreen extends Screen {
         }
         private void change() {
             option.set((option.value()+1)%(option.max+1));
-            changed=System.nanoTime();
+            clickMs=MenuMotion.nowMs();
             setTooltip(Tooltip.create(createNarrationMessage()));
         }
         @Override protected net.minecraft.network.chat.MutableComponent createNarrationMessage() {
@@ -328,20 +354,27 @@ public final class ThemeScreen extends Screen {
         @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
             int x=getX(),y=getY(),w=getWidth(),h=getHeight();
             boolean hot=isHoveredOrFocused();
+            long now=MenuMotion.nowMs();
+            float step=lastMs==0L?0.016f:Math.clamp((now-lastMs)/1000f,0.001f,0.1f);
+            lastMs=now;
+            if (MenuMotion.reducedMotion()) hoverLevel=hot?1f:0f;
+            else hoverLevel+=((hot?1f:0f)-hoverLevel)*Math.min(1f,step*14f);
             int cy=y+h/2;
             float scale=Math.max(1,h*.041f);
             if(option.max==1) {
-                int tw=Math.min(w/2,h*2),th=Math.max(6,h/2),tx=x+w-tw-3;
-                g.fill(tx,cy-th/2,tx+tw,cy-th/2+th,option.on()?0xff167777:0xff112439);
-                g.outline(tx,cy-th/2,tw,th,hot?accent():GOLD);
-                float progress=motion() && changed>0?Timeline.ease(Math.clamp((System.nanoTime()-changed)/145000000f,0,1)):1;
-                int center=tx+th/2+Math.round((tw-th)*(option.on()?progress:1-progress));
-                icon(g,"gem",center-h/2,y,h);
-                label(g,body(valueOf(option)),x+(w-tw)/2,cy,w-tw-6,scale,option.on()?accent():MUTED);
+                LobbyTheme.subpanel(g,x,y,w,h,hot);
+                MenuMotion.drawButtonFx(g,x,y,w,h,active,false,hoverLevel,clickMs);
+                int tx=x+w-30, ty=cy-6;
+                if (w >= 46) {
+                    LobbyTheme.toggleAnimated(g,tx,ty,option.on(),active,option);
+                    label(g,body(valueOf(option)),x+(w-32)/2,cy,w-38,scale,option.on()?LobbyTheme.JADE:MUTED);
+                } else {
+                    LobbyTheme.toggleAnimated(g,x+(w-26)/2,ty,option.on(),active,option);
+                }
             } else {
-                g.fill(x,y,x+w,y+h,0xd0061428);
-                g.outline(x,y,w,h,hot?accent():0x997f775d);
-                label(g,body(valueOf(option)),x+w/2-h/4,cy,w-h,scale,GOLD);
+                LobbyTheme.drawButtonSurface(g,x,y,w,h,active,hot,false);
+                MenuMotion.drawButtonFx(g,x,y,w,h,active,false,hoverLevel,clickMs);
+                label(g,body(valueOf(option)),x+w/2-h/5,cy,w-h,scale,hot?LobbyTheme.GOLD:WHITE);
                 icon(g,"drop",x+w-h*3/4,y+h/4,h/2);
             }
             if(isFocused()) g.outline(x-1,y-1,w+2,h+2,accent());
@@ -351,6 +384,8 @@ public final class ThemeScreen extends Screen {
     private static final class Gauge extends AbstractSliderButton {
         private final Option option;
         private final int valueWidth;
+        private float hoverLevel;
+        private long lastMs;
         Gauge(int x,int y,int w,int h,Option option) {
             // Match the native slider's 4 px inset and pointer range to the track, excluding the label.
             super(x,y,w*2/3,h,text(key(option)),(option.value()-option.min)/(double)(option.max-option.min));
@@ -368,13 +403,21 @@ public final class ThemeScreen extends Screen {
             if(n!=option.value()) option.set(n);
         }
         @Override public void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
-            int x=getX(),y=getY()+getHeight()/2,w=getWidth(),k=x+4+(int)((w-8)*value);
-            g.fill(x,y-1,x+w,y+1,0xff4a5b70);
-            g.fill(x,y-1,k,y+1,accent());
-            int s=Math.min(getHeight(),18);
-            icon(g,"gem",k-s/2,y-s/2,s);
-            label(g,valueOf(option),x+w+valueWidth/2,y,valueWidth-1,Math.max(1,getHeight()*.04f),GOLD);
-            if (isFocused() || isHovered()) g.outline(x,getY(),getWidth(),getHeight(),GOLD);
+            int x=getX(),y=getY(),w=getWidth(),h=getHeight(),cy=y+h/2;
+            boolean hot=active && isHoveredOrFocused();
+            long now=MenuMotion.nowMs();
+            float step=lastMs==0L?0.016f:Math.clamp((now-lastMs)/1000f,0.001f,0.1f);
+            lastMs=now;
+            if (MenuMotion.reducedMotion()) hoverLevel=hot?1f:0f;
+            else hoverLevel+=((hot?1f:0f)-hoverLevel)*Math.min(1f,step*14f);
+            LobbyTheme.subpanel(g,x,y,w,h,hot);
+            int trackH=Math.min(10,Math.max(6,h-8));
+            LobbyTheme.sliderTrack(g,x+3,cy-trackH/2,Math.max(4,w-6),trackH,value);
+            int thumbX=x+3+(int)Math.round(value*Math.max(0,w-14));
+            LobbyTheme.sliderThumb(g,thumbX,cy-8,hot);
+            MenuMotion.drawButtonFx(g,x,y,w,h,active,false,hoverLevel,0L);
+            label(g,digits(valueOf(option)),x+w+valueWidth/2,cy,valueWidth-2,Math.max(1,h*.04f),hot?LobbyTheme.GOLD:WHITE);
+            if (isFocused()) g.outline(x-1,y-1,w+2,h+2,accent());
         }
     }
 }

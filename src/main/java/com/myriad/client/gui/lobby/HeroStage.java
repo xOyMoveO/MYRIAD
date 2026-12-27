@@ -2,6 +2,7 @@ package com.myriad.client.gui.lobby;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.render.HeroStageGarb;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.registry.ModItems;
 import java.util.Objects;
@@ -12,25 +13,36 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity.SwingDescription;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.component.SwingAnimation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Render-only avatar carrying the actual role item. Never modifies the player, its inventory or its view. */
+/** Render-only avatar carrying full hero body, 3D garb, equipment, and weapon. Never mutates world state. */
 public final class HeroStage {
     // A stage owns a detached render state, never a renderer extracted from a world entity.
-    private static final class PreviewAvatar extends AvatarRenderState {}
+    private static final class PreviewAvatar extends AvatarRenderState {
+        final CharacterType hero;
+        PreviewAvatar(CharacterType hero) { this.hero = hero; }
+    }
 
     public static boolean isPreview(LivingEntityRenderState state) {
         return state instanceof PreviewAvatar;
+    }
+
+    public static CharacterType previewHero(LivingEntityRenderState state) {
+        return state instanceof PreviewAvatar preview ? preview.hero : null;
     }
 
     private enum Cue {
@@ -49,6 +61,10 @@ public final class HeroStage {
     private UUID player;
     private HeroStageArt art;
     private ItemStack weapon = ItemStack.EMPTY;
+    private ItemStack offhand = ItemStack.EMPTY;
+    private ItemStack chestArmor = ItemStack.EMPTY;
+    private ItemStack legsArmor = ItemStack.EMPTY;
+    private ItemStack feetArmor = ItemStack.EMPTY;
     private Cue scene, pending, cue = Cue.STILL;
     private long start;
     private boolean finished;
@@ -68,9 +84,16 @@ public final class HeroStage {
                 0, 0, width, height, (1 - u) / 2, (1 + u) / 2, (1 - v) / 2, (1 + v) / 2);
     }
 
-    void draw(GuiGraphicsExtractor g, CharacterType hero, int x, int y, int w, int h) {
+    public void draw(GuiGraphicsExtractor g, CharacterType hero, int x, int y, int w, int h) {
         render(g, hero, null, x, y, w, h, Cue.SELECT);
     }
+
+    public void drawStill(GuiGraphicsExtractor g, CharacterType hero, int x, int y, int w, int h) {
+        render(g, hero, null, x, y, w, h, Cue.STILL);
+    }
+
+    public void setYaw(float yaw) { this.yaw = yaw; }
+    public float yaw() { return yaw; }
 
     public void drawWinner(GuiGraphicsExtractor g, CharacterType hero, UUID playerId, int x, int y, int w, int h) {
         drawWinner(g, hero, playerId, x, y, w, h, false);
@@ -100,28 +123,61 @@ public final class HeroStage {
         if (role != hero) {
             role = hero;
             art = HeroStageArt.forHero(hero);
-            weapon = ItemStack.EMPTY;
+            weapon = safeItem(() -> ModItems.initialWeaponItem(hero.getId()).getDefaultInstance());
+            offhand = hero == CharacterType.YINGXIAO
+                    ? safeItem(() -> ModItems.YINGCI.get().getDefaultInstance())
+                    : ItemStack.EMPTY;
+            if (HeroStageGarb.hasFullBodyGarb(hero)) {
+                chestArmor = legsArmor = feetArmor = ItemStack.EMPTY;
+            } else {
+                int[] colors = HeroStageGarb.outfitColors(hero);
+                chestArmor = dyedArmor(Items.LEATHER_CHESTPLATE, colors[0]);
+                legsArmor = dyedArmor(Items.LEATHER_LEGGINGS, colors[1]);
+                feetArmor = dyedArmor(Items.LEATHER_BOOTS, colors[2]);
+            }
         }
-        // Before the first world load, item holders have no component map. Also handle the
-        // same role going from title to world (or back) without retaining a world reference.
-        if (mc.level == null) weapon = ItemStack.EMPTY;
-        else if (weapon.isEmpty()) weapon = new ItemStack(ModItems.initialWeaponItem(hero.getId()));
         if (w < 32 || h < 34) return;
 
         boolean motion = Astral.motion() && Astral.enabled();
         int speed = Option.UI_SPEED.value();
         float p = !motion || finished ? 1 : Math.clamp((now - start) * (speed / 100f) / cue.millis, 0f, 1f);
         if (p >= 1) finished = true;
-        var state = avatar(mc, playerId);
+        var state = avatar(mc, hero, playerId);
         state.ageInTicks = motion ? (now * speed / 100L % 600000L) / 50f : 0;
         float scale = pose(state, p);
+        drawPedestalGlow(g, x, y, w, h);
         if (p < 1) art.draw(g, x, y, w, h, p, cue == Cue.PHOTO, cue == Cue.MVP);
-        g.entity(state, Math.min(w * .55f, h * .46f) * scale, new Vector3f(0, .95f, 0),
+        g.entity(state, Math.min(w * .52f, h * .42f) * scale, new Vector3f(0, .96f, 0),
                 new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), x, y, x + w, y + h);
     }
 
-    private AvatarRenderState avatar(Minecraft mc, UUID playerId) {
-        var state = new PreviewAvatar();
+    private static ItemStack safeItem(java.util.function.Supplier<ItemStack> supplier) {
+        try {
+            return supplier.get();
+        } catch (RuntimeException ignored) {
+            return ItemStack.EMPTY;
+        }
+    }
+
+    private static ItemStack dyedArmor(net.minecraft.world.item.Item item, int rgb) {
+        return safeItem(() -> {
+            ItemStack stack = new ItemStack(item);
+            stack.set(DataComponents.DYED_COLOR, new DyedItemColor(rgb));
+            return stack;
+        });
+    }
+
+    private static void drawPedestalGlow(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        int footY = y + h * 86 / 100;
+        int rx = Math.max(12, Math.min(w * 34 / 100, h * 26 / 100));
+        int cx = x + w / 2;
+        g.fillGradient(cx - rx, footY - 3, cx + rx, footY + 4, 0x00071222, 0x8806101e);
+        g.fill(cx - rx * 3 / 4, footY + 1, cx + rx * 3 / 4, footY + 2, 0x5551e6da);
+        g.fill(cx - rx / 2, footY + 2, cx + rx / 2, footY + 3, 0x44e8c17a);
+    }
+
+    private AvatarRenderState avatar(Minecraft mc, CharacterType hero, UUID playerId) {
+        var state = new PreviewAvatar(hero);
         if (playerId == null) {
             state.skin = mc.player == null ? DefaultPlayerSkin.get(mc.getGameProfile()) : mc.player.getSkin();
         } else {
@@ -138,11 +194,31 @@ public final class HeroStage {
         state.scale = state.ageScale = state.speedValue = 1;
         state.showHat = state.showJacket = state.showLeftPants = state.showRightPants = true;
         state.showLeftSleeve = state.showRightSleeve = true;
+
+        boolean useLiveArmor = mc.player != null && (playerId == null || playerId.equals(mc.player.getUUID()))
+                && (!mc.player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                || !mc.player.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+                || !mc.player.getItemBySlot(EquipmentSlot.FEET).isEmpty());
+        if (useLiveArmor) {
+            state.chestEquipment = mc.player.getItemBySlot(EquipmentSlot.CHEST).copy();
+            state.legsEquipment = mc.player.getItemBySlot(EquipmentSlot.LEGS).copy();
+            state.feetEquipment = mc.player.getItemBySlot(EquipmentSlot.FEET).copy();
+        } else {
+            state.chestEquipment = chestArmor;
+            state.legsEquipment = legsArmor;
+            state.feetEquipment = feetArmor;
+        }
         if (!weapon.isEmpty()) {
             state.rightArmPose = HumanoidModel.ArmPose.ITEM;
             state.rightHandItemStack = weapon;
             mc.getItemModelResolver().updateForTopItem(state.rightHandItemState, weapon,
                     ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, mc.level, null, 0);
+        }
+        if (!offhand.isEmpty()) {
+            state.leftArmPose = HumanoidModel.ArmPose.ITEM;
+            state.leftHandItemStack = offhand;
+            mc.getItemModelResolver().updateForTopItem(state.leftHandItemState, offhand,
+                    ItemDisplayContext.THIRD_PERSON_LEFT_HAND, mc.level, null, 0);
         }
         state.lightCoords = 0xF000F0;
         return state;

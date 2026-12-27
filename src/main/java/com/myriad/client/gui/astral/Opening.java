@@ -167,12 +167,15 @@ public final class Opening {
             long ms = (System.nanoTime() - start) / 1_000_000;
             float t = intro == null ? 7 : intro.advance(false);
             int value = percent(progress);
+            boolean ready = textReady();
+            float sky = (ready || Minecraft.getInstance().isGameLoadFinished()) && hasTexture("starfield")
+                    ? 0.78f * ease(ms / 650f) : 0f;
             g.nextStratum();
-            backdrop(g, w, h, Math.min(4, t), 0);
+            backdrop(g, w, h, Math.min(4, t), sky);
             crystal(g, w, h, Math.min(4, t), finished ? 1 : value < 0 ? -1 : progress);
             int y = h * 81 / 100;
             if (!finished) progressBar(g, w, h, y, value < 0 ? -1 : progress);
-            if (!textReady()) return;
+            if (!ready) return;
             float scale = Math.max(1, h / 440f);
             if (!finished) {
                 var status = value < 0 ? text("opening.loading") : Component.literal(value + "%");
@@ -191,17 +194,30 @@ public final class Opening {
 
     private static void progressBar(GuiGraphicsExtractor g, int w, int h, int y, float progress) {
         int length = Math.min(w * 3 / 5, h * 2 / 3), x = (w - length) / 2;
-        int thickness = Math.max(1, h / 400);
-        g.fill(x, y, x + length, y + thickness, 0xff39506a);
+        int thickness = Math.max(2, h / 220);
+        // Recessed obsidian-bronze track with top/bottom hairlines
+        g.fill(x - 1, y - 1, x + length + 1, y + thickness + 1, 0xaa050c19);
+        g.fill(x, y, x + length, y + thickness, 0xd01b2e46);
+        g.fill(x, y - 1, x + length, y, 0x66c8a86b);
+        g.fill(x, y + thickness, x + length, y + thickness + 1, 0x44526d8a);
         if (progress >= 0) {
             int tip = x + Math.round(length * progress);
-            if (tip > x) g.fill(x, y, tip, y + thickness, JADE);
-            diamond(g, tip, y, Math.max(2, h * .006f), WHITE);
+            if (tip > x) {
+                g.fillGradient(x, y, tip, y + thickness, 0xff8dfaf0, 0xff29a8a6);
+                g.fill(x, y, tip, y + 1, 0xdddcfffb);
+            }
+            diamond(g, tip, y + thickness * 0.5f, Math.max(4, h * .011f), 0x4451e6da);
+            diamond(g, tip, y + thickness * 0.5f, Math.max(2, h * .0065f), WHITE);
+        } else if (motion()) {
+            float sweep = (float) ((System.nanoTime() / 1_400_000_000.0) % 1.0);
+            int span = Math.max(18, length / 5);
+            int head = x + Math.round((length - span) * sweep);
+            g.fillGradient(head, y, head + span, y + thickness, 0x4451e6da, 0xff7ef7ec);
         }
         for (int i = 0; i < 2; i++) {
             int end = x + i * length;
-            diamond(g, end, y, Math.max(3, h * .008f), GOLD);
-            diamond(g, end, y, Math.max(1, h * .004f), INK);
+            diamond(g, end, y + thickness * 0.5f, Math.max(3, h * .0085f), GOLD);
+            diamond(g, end, y + thickness * 0.5f, Math.max(1, h * .004f), INK);
         }
     }
 
@@ -226,8 +242,16 @@ public final class Opening {
     private static void backdrop(GuiGraphicsExtractor g, int w, int h, float t, float sky) {
         // Reveal the controls only once the lettering has mostly cleared the first menu row.
         float opacity = 1 - ease((t - 6.58f) / .42f);
-        if (sky > 0) scene(g, "starfield", w, h);
-        g.fillGradient(0, 0, w, h, fade(0xff03091b, opacity - sky), fade(0xff152d51, opacity - sky));
+        if (sky > 0) {
+            boolean animateBg = motion() && Option.UI_BACKGROUND.on() && !Option.FLASH_LIMIT.on();
+            float drift = animateBg ? 1.035f - 0.025f * ease(Math.min(t, 4f) / 4f) : 1f;
+            g.pose().pushMatrix().translate(w * .5f, h * .5f).scale(drift, drift).translate(-w * .5f, -h * .5f);
+            scene(g, "starfield", w, h);
+            g.pose().popMatrix();
+            vignette(g, w, h, 0.78f * opacity);
+        }
+        float veil = Math.max(0f, opacity - sky);
+        if (veil > 0.01f) g.fillGradient(0, 0, w, h, fade(0xff03091b, veil), fade(0xff152d51, veil));
         if (t > 4) {
             // The painted environment becomes a silhouette first, then resolves into the actual menu.
             // Reach the menu's exact crop before compositing it, so the crystal never doubles.

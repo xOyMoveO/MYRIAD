@@ -63,11 +63,11 @@ public final class SettingsScreen extends Screen {
             durationButton(controlsX + 52, durationY, resetW, Component.translatable("controls.reset"),
                     GameRules.DEFAULT_MATCH_DURATION_SECONDS, editable && duration != GameRules.DEFAULT_MATCH_DURATION_SECONDS);
         }
-        int btnY = infoBottom + 8;
+        int btnY = infoBottom + 10;
         addRenderableWidget(LobbyTheme.button(contentX, btnY, contentW, 20,
                 Component.translatable("screen.myriad.map_editor.open"),
                 b -> Packets.sendToServer(new NetworkSetup.RequestMapFacilityEditorPayload())));
-        addRenderableWidget(LobbyTheme.button(contentX, btnY + 24, contentW, 20,
+        addRenderableWidget(LobbyTheme.primaryButton(contentX, btnY + 24, contentW, 20,
                 Component.translatable("lobby.myriad.arena.title"),
                 b -> Minecraft.getInstance().setScreenAndShow(new TeamManageScreen())));
     }
@@ -83,8 +83,10 @@ public final class SettingsScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
         LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelLeft, panelTop, panelW, panelH);
-        LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, null, 0);
+        Component badge = settings == null ? Component.translatable("lobby.myriad.sync") : null;
+        LobbyTheme.header(gui, font, panelLeft, panelTop, panelW, title, badge, LobbyTheme.JADE);
         LobbyTheme.subpanel(gui, contentX, panelTop + 32, contentW, Math.max(20, infoBottom - (panelTop + 32)), false);
+        LobbyTheme.divider(gui, panelLeft + 10, infoBottom + 4, panelW - 20);
 
         int y = ruleY;
         for (var line : ruleLines) {

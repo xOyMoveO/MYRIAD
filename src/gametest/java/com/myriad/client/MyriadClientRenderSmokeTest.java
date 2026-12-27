@@ -42,6 +42,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             WorldInterfaceCapture.record(context);
             return;
         }
+        if ("1".equals(System.getenv("MYRIAD_UI_POLISH_CAPTURE"))) {
+            UiPolishCapture.record(context);
+            return;
+        }
         if ("1".equals(System.getenv("MYRIAD_SKILL_READABILITY_CAPTURE"))) {
             SkillReadabilityCapture.record(context);
             return;

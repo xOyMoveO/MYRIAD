@@ -63,6 +63,7 @@ public final class Astral {
         }
         return textures.get(name);
     }
+    public static boolean hasTexture(String name) { return texture(name)!=null; }
     public static void image(GuiGraphicsExtractor g,String name,int x,int y,int w,int h) {
         var id=texture(name);
         if (id!=null && w>0 && h>0) g.blit(RenderPipelines.GUI_TEXTURED,id,x,y,0,0,w,h,w,h);
@@ -72,13 +73,23 @@ public final class Astral {
     }
     public static void scene(GuiGraphicsExtractor g,String name,int w,int h) {
         g.fillGradient(0,0,w,h,0xff091529,0xff142541);
-        int sw=Math.round(h*16f/9);
-        boolean fit=name.equals("lobby") && sw>w;
-        if (fit) sw=w;
-        int sh=fit?Math.round(sw*9f/16):h;
-        int x=name.equals("title")?w-sw:(w-sw)/2;
+        int sw, sh, x, y;
+        if (name.equals("starfield")) {
+            float cover=Math.max(w/16f,h/9f);
+            sw=Math.max(w,Math.round(cover*16f));
+            sh=Math.max(h,Math.round(cover*9f));
+            x=(w-sw)/2;
+            y=(h-sh)/2;
+        } else {
+            sw=Math.round(h*16f/9);
+            boolean fit=name.equals("lobby") && sw>w;
+            if (fit) sw=w;
+            sh=fit?Math.round(sw*9f/16):h;
+            x=name.equals("title")?w-sw:(w-sw)/2;
+            y=(h-sh)/2;
+        }
         g.enableScissor(0,0,w,h);
-        image(g,name,x,(h-sh)/2,sw,sh);
+        image(g,name,x,y,sw,sh);
         if(x>0) {
             int fade=Math.min(sw/5,120);
             g.pose().pushMatrix().translate(x,h).rotate(-(float)Math.PI/2);
@@ -86,6 +97,17 @@ public final class Astral {
             g.pose().popMatrix();
         }
         g.disableScissor();
+    }
+    /** Layered atmospheric vignette that preserves painted mid-ground detail while framing center/footer UI. */
+    public static void vignette(GuiGraphicsExtractor g,int w,int h,float strength) {
+        if (w<=0 || h<=0 || strength<=0f) return;
+        float k=Math.clamp(strength,0f,1.4f);
+        int topA=Math.min(255,Math.round(115*k));
+        int midA=Math.min(255,Math.round(42*k));
+        int botA=Math.min(255,Math.round(200*k));
+        int band=h*38/100;
+        g.fillGradient(0,0,w,band,(topA<<24)|0x060d1c,(midA<<24)|0x081326);
+        g.fillGradient(0,band,w,h,(midA<<24)|0x081326,(botA<<24)|0x050b18);
     }
     static void sharpLayer(GuiGraphicsExtractor g,int w,int h,int percent) {
         var id=texture("title");
