@@ -210,6 +210,12 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 使用已启动的隔离双端训练环境。执行 `python tools/mcpfabric/qinuo-combat-check.py`，依次采集伴飞集火、重明接管、合体与终焉、主炮齐射、屏障正背面与拆炮。可用 `--case armor`、`--case fort` 或 `--case counter` 单独重跑。工具通过训练界面选技能，按真实按键施放，输出到 `outputs/qinuo-383/`。每段保留双方帧、按键计数、视角序号、炮体与弹匣状态和静音合成片。结束后运行 `python tools/mcpfabric/dev-session.py down`，用 `status` 确认进程回收。
 
 
+### 防御塔实景采集
+
+仅在获授权验证仓库发行地图时运行 `MYRIAD_TOWER_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`。此专项固定读取仓库的[樱隙前线 3v3 缩小版](../../maps/cherry-rift-frontline/3v3-scaled/README.md)，核对 ZIP 摘要后解包到本工作树测试实例的全新目录。不接受个人存档路径，不覆盖原世界，不用于平衡验收。
+
+单个隔离客户端在集成服通过单人补位入口开局，服务端完成轮选和十秒准备后，移动观察者检查己方塔、近距塔身、原版模式和敌塔。使用测试伤害值调用正式伤害结算，检查扣血和摧毁。在独立副本中加墙，核对双方视野过滤，再查看水晶。取证在 `run-fabric-client-render-smoke/screenshots/`，文件名含 `tower-`，日志以 `[TOWER]` 标记。一次运行不能代替正式多端联机或完整对局验收。
+
 ### 战斗 HUD 取样
 
 `MYRIAD_HUD_LAYOUT_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在隔离单人世界运行 `BattleSevenClientChecks`。集成服配置方形小地图边界和一名离线队友，同步天刑技能、生命与法力。按 `layout-battle`、`layout-editor`、`layout-small`、`layout-heat` 采集 1920×1080（GUI 3）对局和编辑器、1280×960（GUI 4）对局及焚诀热量。使用相同的默认设置做前后对照。测试平台未配置塔和完整兵线，预期出现设施提示。旧版配置迁移可在同一隔离实例按顺序运行两个版本验证，勿覆盖个人配置。
