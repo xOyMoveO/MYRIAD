@@ -144,6 +144,7 @@ public final class StationArmor extends RivetSkill {
         state.anchorTicks = state.coreTicks = 0;
         state.fullRecovery = true;
         RivetAudio.play(player, "armor_break");
+        com.myriad.combat.DamageContext.playedShieldBreak(player);
     }
     public static void clear(ServerPlayer player) {
         STATES.remove(player.getUUID());

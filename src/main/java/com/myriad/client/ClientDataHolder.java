@@ -68,12 +68,14 @@ public final class ClientDataHolder {
                 com.myriad.client.state.SulanClientState.reset();
                 com.myriad.client.render.HeroGarbMotion.reset();}
         if (data != null && (data.modEnabled() != payload.modEnabled() || data.training() != payload.training()
+                || !data.dimension().equals(payload.dimension()) || data.ownerEntityId() != payload.ownerEntityId()
                 || data.phaseId() != payload.phaseId() || data.factionId() != payload.factionId()
                 || !java.util.Objects.equals(data.characterId(), payload.characterId()))) {
             TeamSignalClient.reset(); ControlStatusOverlay.reset(); EnemyHealthBars.reset(); DeathRecapStore.clear();
             TeamHudOverlay.clear();
             CombatHudOverlay.resetMotion();
             HudOverlay.resetTargetMotion();
+            HitFeedback.reset();
             HitBloodEffect.reset();
             LeapMotionClient.clear();
             LowHealthVignette.reset();
@@ -86,6 +88,7 @@ public final class ClientDataHolder {
             TeamHudOverlay.clear();
             CombatHudOverlay.resetMotion();
             HudOverlay.resetTargetMotion();
+            HitFeedback.reset();
             HitBloodEffect.reset();
             pickState = null;
             RespawnSpectatorView.reset();
@@ -117,6 +120,7 @@ public final class ClientDataHolder {
     public static void resetConnection() {
         MatchBgm.reset();
         UiFeedback.resetShopAccess();
+        HitFeedback.reset();
         MatchTabOverlay.clear();
         TeamHudOverlay.clear();
         CombatHudOverlay.resetMotion();
