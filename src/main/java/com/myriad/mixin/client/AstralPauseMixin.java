@@ -1,16 +1,24 @@
 package com.myriad.mixin.client;
 
+import com.myriad.MyriadClient;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.ClientOptionsScreen;
 import com.myriad.client.gui.astral.*;
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
 import com.myriad.client.gui.lobby.HeroStage;
+import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.SkillIcon;
+import com.myriad.client.hud.SkillTooltipDescriptions;
+import com.myriad.client.overlay.KeyHintOverlay;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.game.GameManager;
+import com.myriad.network.NetworkSetup.PlayerDataPayload;
+import com.myriad.network.payload.MatchTabPayload;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
@@ -80,27 +88,60 @@ abstract class AstralPauseMixin extends Screen {
         image(g,"sigil",x,height/30,logo,logo);
         label(g,heading(Component.literal("万象")),x+logo*2,height/12,logo*2,logo*.073f,GOLD);
         boolean paused=minecraft.hasSingleplayerServer() && !minecraft.getSingleplayerServer().isPublished();
-        g.text(font,body(text(paused?"paused":"running")),x,height*15/100,paused?JADE:GOLD);
+        var status=text(paused?"paused":"running").copy();
         int w=Math.min(width*41/100,height*4/5),h=height*8/10,l=width-x-w,t=height/10;
         panel(g,l,t,w,h);
         int mid=l+w/2;
         var p=ClientDataHolder.currentPlayerSnapshot(minecraft);
-        CharacterType hero=p==null || !p.modEnabled()?null:CharacterType.byId(p.characterId());
+        var phase=ClientDataHolder.phase();
+        boolean match=p!=null && !p.training() && (phase==GameManager.Phase.PLAYING || phase==GameManager.Phase.ENDED);
+        CharacterType hero=p==null || !p.modEnabled() || !(match || p.training() || p.combatPreparing())
+                ? null : CharacterType.byId(p.characterId());
         if(hero!=null) {
-            myriad$model.drawWinner(g,hero,null,l+6,t+6,w-12,h*5/10);
-            label(g,heading(Component.translatable(hero.nameKey())),mid,t+h*56/100,w-14,h*.007f,GOLD);
-            label(g,text("level_score",p.level(),p.guardianScore(),p.destructionScore()),mid,t+h*67/100,w-16,h*.005f,WHITE);
-            var snap=LobbyClient.snapshot();
-            long tick=MatchTabOverlay.elapsedTicks();
-            label(g,body(Component.literal((snap==null?"":snap.arena())+(tick>=0?"   "+MatchTabOverlay.formatTime(tick):""))),
-                    mid,t+h*75/100,w-16,h*.005f,JADE);
-            int size=Math.min((w-24)/5,h/7);
-            for(int i=0;i<5;i++) {
-                var ability=i==0?FirstGroupSkills.selected(hero.getId(),0,p.skillLevels()):FirstGroupSkills.resolve(hero,i-1,p.skillLevels());
-                int sx=mid-(size+2)*5/2+i*(size+2),sy=t+h*82/100;
-                if(ability!=null && p.skillLevels().getOrDefault(ability.getId(),0)>0) SkillIcon.drawArtwork(g,font,sx,sy,size,ability);
-                else g.outline(sx,sy,size,size,0x886797ae);
+            long elapsed=match?MatchTabOverlay.elapsedTicks():-1;
+            var roster=elapsed>=0?MatchTabOverlay.players():List.<MatchTabPayload.Entry>of();
+            MatchTabPayload.Entry self=null;
+            int blue=0,red=0;
+            boolean ai=false;
+            for(var entry:roster) {
+                if(entry.faction()==1) blue++;
+                if(entry.faction()==2) red++;
+                ai|=entry.ai();
+                if(entry.id().equals(minecraft.player.getUUID()) && entry.character().equals(p.characterId())
+                        && entry.faction()==p.factionId()) self=entry;
             }
+            if(match) status.append("    ").append(p.remainTicks()>=0
+                    ? text("pause.remaining",MatchTabOverlay.formatTime((long)p.remainTicks()+19))
+                    : Component.literal(self==null?"—":MatchTabOverlay.formatTime(elapsed)));
+            var arena=myriad$arena(p).copy();
+            if(self!=null && blue>0 && red>0) arena.append("   "+blue+"v"+red+(ai?"   AI":""));
+            var score=match?text("level_score",p.level(),p.guardianScore(),p.destructionScore())
+                    :Component.translatable("hud.myriad.combat.level",p.level());
+            // Tab gold counts all income this match. Use the same spendable balance as the HUD.
+            var stats=Component.translatable("hud.myriad.combat.gold",p.gold());
+            if(match) {
+                String kda=self==null?"—":self.kills()+"/"+self.deaths()+"/"+self.assists();
+                stats=Component.literal("K/D/A  "+kda+"    ").append(stats);
+            }
+            int respawn=p.buffs().getOrDefault("hero_respawn",0);
+            var health=respawn>0?Component.translatable("tab.myriad.respawn",Math.ceilDiv(respawn,20))
+                    :Component.translatable("hud.myriad.combat.health",(int)Math.ceil(p.health()),(int)Math.ceil(p.maxHealth()));
+            myriad$model.drawWinner(g,hero,null,l+6,t+6,w-12,h*39/100);
+            float scale=h*.0048f;
+            label(g,heading(Component.translatable(hero.nameKey())),mid,t+h*46/100,w-14,h*.0065f,GOLD);
+            label(g,body(arena),mid,t+h*54/100,w-16,scale,JADE);
+            label(g,body(score),mid,t+h*61/100,w-16,scale,WHITE);
+            label(g,body(stats),mid,t+h*68/100,w-16,scale,GOLD);
+            label(g,body(health),mid,t+h*75/100,w-16,scale,respawn>0?RED:WHITE);
+            myriad$skills(g,mx,my,hero,p,mid,t+h*81/100,Math.min((w-24)/5,h/7));
+            var keys=text("pause.info",KeyHintOverlay.keyName(MyriadClient.KEY_INFO)).copy();
+            if(match && !minecraft.gui.hud.isHidden() && HudLayoutConfig.state(HudLayoutConfig.Element.TAB).visible())
+                keys.append("    ").append(text("pause.tab",KeyHintOverlay.keyName(minecraft.options.keyPlayerList)));
+            var hints=body(keys);
+            int room=Math.min(width/2-x,Math.round(font.width(hints)*scale));
+            int cy=height*96/100,pad=(int)Math.ceil(scale*6);
+            g.fill(x-3,cy-pad,x+room+3,cy+pad,0xc0080f20);
+            label(g,hints,x+room/2,cy,room,scale,WHITE);
         } else {
             int s=Math.min(w-12,h/2);
             image(g,"sigil",mid-s/2,t+h/3-s/2,s,s);
@@ -111,6 +152,50 @@ abstract class AstralPauseMixin extends Screen {
             if(minecraft.level!=null) label(g,body(Component.literal(minecraft.level.dimension().identifier().toString())),
                     mid,t+h*4/5,w-16,h*.005f,MUTED);
         }
+        var line=body(status);
+        int room=width/2-x-14;
+        if(font.width(line)<=room) g.text(font,line,x,height*15/100,paused?JADE:GOLD);
+        else label(g,line,x+room/2,height*15/100+4,room,1,paused?JADE:GOLD);
         super.extractRenderState(g,mx,my,dt);
+    }
+
+    @Unique
+    private static Component myriad$arena(PlayerDataPayload p) {
+        if(p.training()) return text("pause.training");
+        var snap=LobbyClient.snapshot();
+        if(snap==null || !snap.participant()) return Component.literal("—");
+        // The active arena distinguishes lane layouts, not which 3v3 map or tempo was loaded.
+        Component name=switch(snap.arena()) {
+            case "3v3" -> text("pause.lane");
+            case "5v5" -> Component.translatable("screen.myriad.report.arena.5v5");
+            default -> Component.literal("—");
+        };
+        if(!p.combatPreparing()) return name;
+        return name.copy().append("   ").append(snap.preparationSeconds()>=0
+                ? Component.translatable("hud.myriad.match.preparation",snap.preparationSeconds())
+                : Component.translatable("tab.myriad.waiting"));
+    }
+
+    @Unique
+    private void myriad$skills(GuiGraphicsExtractor g,int mx,int my,CharacterType hero,PlayerDataPayload p,
+                               int mid,int y,int size) {
+        for(int i=0;i<5;i++) {
+            var skill=i==0?FirstGroupSkills.selected(hero.getId(),0,p.skillLevels()):FirstGroupSkills.resolve(hero,i-1,p.skillLevels());
+            int x=mid-(size+2)*5/2+i*(size+2)+1;
+            int rank=skill==null?0:p.skillLevels().getOrDefault(skill.getId(),0);
+            boolean equipped=rank>0 || skill instanceof AbilitySkill a && a.baseAvailable();
+            if(equipped) SkillIcon.drawArtwork(g,font,x,y,size,skill);
+            else g.outline(x,y,size,size,0x886797ae);
+            if(mx<x || mx>=x+size || my<y || my>=y+size) continue;
+            g.outline(x,y,size,size,JADE);
+            var tip=Component.empty().append(i==0?Component.translatable("hud.myriad.combat.passive")
+                    :KeyHintOverlay.keyName(KeyHintOverlay.skills().get(i-1).binding()));
+            if(equipped && skill instanceof AbilitySkill ability) {
+                tip.append("   "+SkillTooltipDescriptions.abilityName(ability)).append("\n").append(rank>0
+                        ? Component.translatable("archive.myriad.equipped",rank)
+                        : Component.translatable("screen.myriad.rivet.anchor_rank",rank,ability.maxRank()));
+            } else tip.append("   ").append(text("pause.unlearned"));
+            g.setTooltipForNextFrame(font.split(tip,Math.min(width-24,230)),mx,my);
+        }
     }
 }

@@ -35,8 +35,9 @@ final class InterfaceCapture {
     private static long heapUsed() {
         return Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
     }
+    private static final boolean CLOSEOUT = "1".equals(System.getenv("MYRIAD_INTERFACE_FINISH"));
     static boolean start() {
-        if (!"1".equals(System.getenv("MYRIAD_INTERFACE_CAPTURE"))) return false;
+        if (!CLOSEOUT && !"1".equals(System.getenv("MYRIAD_INTERFACE_CAPTURE"))) return false;
         var probe = new InterfaceCapture();
         ClientTickEvents.END_CLIENT_TICK.register(probe::tick);
         return true;
@@ -44,6 +45,10 @@ final class InterfaceCapture {
     private void tick(Minecraft mc) {
         if (mc.gui.overlay() != null) return;
         int n = ticks++;
+        if (CLOSEOUT) {
+            closeout(mc,n);
+            return;
+        }
         if (n == 0) {
             mc.getWindow().setWindowed(1920,1080);
             mc.options.guiScale().set(3);
@@ -279,9 +284,77 @@ final class InterfaceCapture {
         ConnectScreen.startConnecting(title,mc,ServerAddress.parseString(target.ip),target,false,null);
     }
 
-    static void press(Screen screen,String key) {
+    private int originalAccent;
+    private void closeout(Minecraft mc, int n) {
+        var screen = mc.gui.screen();
+        var accent = com.myriad.client.state.ClientPreferences.Option.UI_ACCENT;
+        switch (n) {
+            case 0 -> {
+                mc.getWindow().setWindowed(960,540);
+                mc.options.guiScale().set(3);
+                mc.resizeGui();
+            }
+            case 6 -> {
+                originalAccent = accent.value();
+                mc.gui.setScreen(new com.myriad.client.gui.astral.ThemeScreen(new TitleScreen(false)));
+            }
+            case 12 -> shot(mc,"theme");
+            case 14 -> press(screen,"myriad.ui.ui_accent");
+            case 20 -> {
+                if (accent.value() != (originalAccent+1)%3) throw new AssertionError("Accent did not apply");
+                shot(mc,"accent");
+            }
+            case 22 -> press(screen,"myriad.ui.undo");
+            case 24 -> {
+                if (accent.value() != originalAccent) throw new AssertionError("Accent undo failed");
+                press(screen,"myriad.options.editor");
+            }
+            case 29 -> {
+                if (!(screen instanceof com.myriad.client.gui.HudEditorScreen)) throw new AssertionError("Editor route failed");
+                shot(mc,"editor");
+            }
+            case 31 -> screen.onClose();
+            case 34 -> {
+                if (!(screen instanceof com.myriad.client.gui.astral.ThemeScreen)) throw new AssertionError("Editor return failed");
+                mc.gui.setScreen(ResultArchiveChecks.preview());
+            }
+            case 40 -> press(screen,"screen.myriad.report.compare");
+            case 42 -> pressMetric(screen,0);
+            case 47 -> shot(mc,"basic");
+            case 49 -> pressMetric(screen,11);
+            case 54 -> shot(mc,"skill");
+            case 56 -> press(screen,"screen.myriad.report.events");
+            case 61 -> shot(mc,"events");
+            case 63 -> press(screen,"screen.myriad.report.event.first");
+            case 68 -> shot(mc,"first");
+            case 70 -> press(screen,"gui.back");
+            case 72 -> press(screen,"screen.myriad.report.event.resource");
+            case 77 -> shot(mc,"zero");
+            case 79 -> {
+                mc.getWindow().setWindowed(640,480);
+                mc.options.guiScale().set(4);
+                mc.resizeGui();
+            }
+            case 85 -> shot(mc,"small-event");
+            case 87 -> press(screen,"gui.back");
+            case 89 -> mc.gui.setScreen(new com.myriad.client.gui.astral.ThemeScreen(new TitleScreen(false)));
+            case 94 -> shot(mc,"small-theme");
+            case 96 -> press(screen,"myriad.ui.hud_edit");
+            case 102 -> {
+                if (!(screen instanceof com.myriad.client.gui.HudEditorScreen)) throw new AssertionError("Narrow editor route failed");
+                mc.stop();
+            }
+        }
+    }
+
+    private static void pressMetric(Screen screen,int index) {
+        var stat = Component.translatable("screen.myriad.report.stat."+index);
+        press(screen, "screen.myriad.report.metric", stat);
+    }
+
+    static void press(Screen screen,String key,Object... args) {
         for (var child:screen.children()) {
-            if (child instanceof Button button && button.active && button.getMessage().getString().equals(Component.translatable(key).getString())) {
+            if (child instanceof Button button && button.active && button.getMessage().getString().equals(Component.translatable(key,args).getString())) {
                 button.onPress(new KeyEvent(13,13,0));
                 return;
             }

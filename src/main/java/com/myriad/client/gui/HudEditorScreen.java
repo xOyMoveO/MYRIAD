@@ -106,7 +106,9 @@ public final class HudEditorScreen extends Screen {
     @Override public void removed() { finishDrag(); }
     @Override public void onClose() { finishDrag(); minecraft.gui.setScreen(parent); }
 
-    private Box rect(Element e) {
+    private Box rect(Element e) { return previewBounds(e,width,height); }
+    /** Actual player layout in GUI coordinates, also used for the small theme preview. */
+    public static Box previewBounds(Element e,int width,int height) {
         var s=HudLayoutConfig.state(e);
         if (e!=Element.COMBAT && e!=Element.DPS) return HudGeometry.at(e,s,width,height);
         var panel=CombatHudOverlay.preview(width,height);

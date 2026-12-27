@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
@@ -25,6 +26,13 @@ import org.joml.Vector3f;
 
 /** Render-only avatar carrying the actual role item. Never modifies the player, its inventory or its view. */
 public final class HeroStage {
+    // A stage owns a detached render state, never a renderer extracted from a world entity.
+    private static final class PreviewAvatar extends AvatarRenderState {}
+
+    public static boolean isPreview(LivingEntityRenderState state) {
+        return state instanceof PreviewAvatar;
+    }
+
     private enum Cue {
         STILL(0), SELECT(1000), LOCK(2000), PHOTO(1650), MVP(2400);
 
@@ -113,7 +121,7 @@ public final class HeroStage {
     }
 
     private AvatarRenderState avatar(Minecraft mc, UUID playerId) {
-        var state = new AvatarRenderState();
+        var state = new PreviewAvatar();
         if (playerId == null) {
             state.skin = mc.player == null ? DefaultPlayerSkin.get(mc.getGameProfile()) : mc.player.getSkin();
         } else {

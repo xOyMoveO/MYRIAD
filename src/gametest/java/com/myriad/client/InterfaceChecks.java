@@ -14,6 +14,11 @@ import java.util.Map;
 /** Physical-client checks: local options and geometry only. No event consumption or server state mutation. */
 final class InterfaceChecks {
     static void verify(ClientAssertions h) {
+        var unknown = new net.minecraft.client.renderer.entity.state.AvatarRenderState();
+        unknown.id = -1;
+        unknown.entityType = net.minecraft.world.entity.EntityTypes.PLAYER;
+        h.assertTrue(!com.myriad.client.gui.lobby.HeroStage.isPreview(unknown),
+                "A missing player id must not exempt a world avatar from fog");
         for (int[] size:new int[][]{{320,240},{480,270},{640,360},{768,480},{1280,720},{1920,1080},
                 {2560,1440},{3840,2160},{3440,1440},{5120,1440},{720,540}}) {
             for(int scale=1;scale<=8;scale++) {
@@ -62,8 +67,11 @@ final class InterfaceChecks {
         try {
             var dir=Files.createTempDirectory("myriad-interface");
             var existing=new ClientPreferences(dir,480,270);
-            existing.updateOptions(Map.of(Option.ANIMATIONS,0,Option.UI_MODE,12,Option.UI_PARTICLES,-1));
+            h.assertTrue(existing.value(Option.UI_ACCENT)==0,"default jade accent");
+            existing.updateOptions(Map.of(Option.ANIMATIONS,0,Option.UI_MODE,12,Option.UI_PARTICLES,-1,
+                    Option.UI_ACCENT,7,Option.HUD_OPACITY,4));
             var saved=new ClientPreferences(dir,640,360);
+            h.assertTrue(saved.value(Option.UI_ACCENT)==2 && saved.value(Option.HUD_OPACITY)==30,"clamped theme options");
             h.assertTrue(saved.value(Option.UI_MODE)==2 && saved.value(Option.UI_PARTICLES)==0,"option bounds");
             h.assertTrue(saved.value(Option.ANIMATIONS)==0 && saved.value(Option.UI_QUALITY)==1,"preference migration");
             h.assertTrue(existing.snapshot().equals(saved.snapshot()),"HUD moved");

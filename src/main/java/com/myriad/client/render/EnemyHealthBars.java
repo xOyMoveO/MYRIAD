@@ -1,6 +1,9 @@
 package com.myriad.client.render;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.hud.HudGeometry;
+import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.network.payload.EnemyHealthPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -60,8 +63,7 @@ public final class EnemyHealthBars {
 
     public static boolean managed(Entity target) {
         if (target instanceof com.myriad.game.lane.LaneMinionEntity) return true;
-        if (target instanceof com.myriad.game.lane.DefenseTowerEntity
-                && com.myriad.client.gui.astral.Astral.enabled()) return true;
+        if (target instanceof com.myriad.game.lane.DefenseTowerEntity && Astral.enabled()) return true;
         var custom = target.getCustomName();
         if (custom == null) return false;
         if (custom.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text)
@@ -101,7 +103,7 @@ public final class EnemyHealthBars {
     private record Placement(int x, int y, float scale, String name, String number, boolean compact,
                              int alpha, OverheadControlRow.Bounds bounds) {}
 
-    private static Placement place(Plate p, Font font, List<Placement> taken, HealthBarViewport viewport,
+    private static Placement place(Plate p, Font font, List<OverheadControlRow.Bounds> taken, HealthBarViewport viewport,
                                    HealthBarViewport.PlateStyle style, int visibleMinions) {
         var kind = p.e.kind();
         boolean fullHp = p.e.maximum() > 0 && p.e.health() >= p.e.maximum() - 0.5f;
@@ -123,10 +125,10 @@ public final class EnemyHealthBars {
                     : name.isEmpty() || number.isEmpty() || kind == Kind.BOSS ? 13 : 23;
             int text = (Math.max(font.width(name), font.width(number)) + 1) / 2 + 2;
             int half = HealthPlate.width(kind) / 2;
-            int edge = kind == Kind.BOSS ? 8 : 2;
+            int edge = HealthBarViewport.endCap(kind, compact);
             int left = Math.max(text, half + (kind == Kind.HERO && !compact ? HealthPlate.HERO_LEVEL_BADGE_WIDTH : edge));
             boolean shieldIcon = p.e.has(EnemyHealthPayload.IMMUNE | EnemyHealthPayload.PROTECTED);
-            int right = Math.max(text, half + (shieldIcon ? 12 : edge));
+            int right = Math.max(text, half + (shieldIcon ? Math.max(12, edge) : edge));
             Integer x = viewport.center(p.x, left, right, scale, mode == 2);
             if (x == null) continue;
             int bottomExtent = kind == Kind.MINION ? 7 : (kind == Kind.HERO && compact ? 10 : 14);
@@ -135,7 +137,7 @@ public final class EnemyHealthBars {
                 var bounds = new OverheadControlRow.Bounds(x - left * scale, y - top * scale, x + right * scale,
                         y + bottomExtent * scale);
                 if (bounds.top() < viewport.top() || bounds.bottom() > viewport.bottom()) continue;
-                if (taken.stream().noneMatch(other -> other.bounds.overlaps(bounds)))
+                if (taken.stream().noneMatch(bounds::overlaps))
                     return new Placement(x, y, scale, name, number, compact, style.alpha(), bounds);
             }
         }
@@ -153,7 +155,7 @@ public final class EnemyHealthBars {
         return p.e.kind().ordinal();
     }
 
-    public static void render(GuiGraphicsExtractor gui, Font font, float partialTick) {
+    public static void render(GuiGraphicsExtractor gui, Font font, float partialTick, boolean previewBoss) {
         if (snapshot == null || snapshot.entries().isEmpty() || !ClientDataHolder.modEnabled()) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.level != world || mc.player != observer) return;
@@ -177,7 +179,7 @@ public final class EnemyHealthBars {
         for (Entry e : snapshot.entries()) {
             var target = world.getEntity(e.entityId());
             if (target == null || visible(target) == null) continue;
-            if (e.kind().building() && !com.myriad.client.gui.astral.Astral.enabled()) continue;
+            if (e.kind().building() && !Astral.enabled()) continue;
             double headLift = e.kind() == Kind.HERO ? .42 : .30;
             Vec3 head = target.getPosition(partialTick).add(0, target.getBbHeight() + headLift, 0);
             Vec3 offset = head.subtract(camera.position());
@@ -200,9 +202,11 @@ public final class EnemyHealthBars {
             motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion()).update(e,now);
         }
         motion.keySet().retainAll(seen);
-        if (focused != null) {
+        if (focused != null && focused.level() == world) {
             int id = focused.getId();
-            plates.replaceAll(p -> p.e.entityId() == id ? new Plate(p.e,p.name,p.x,p.y,p.distance,true,p.self) : p);
+            UUID uuid = focused.getUUID();
+            plates.replaceAll(p -> p.e.entityId() == id && p.e.playerId().equals(uuid)
+                    ? new Plate(p.e,p.name,p.x,p.y,p.distance,true,p.self) : p);
         }
         plates.sort(Comparator.comparingInt(EnemyHealthBars::plateOrder)
                 .thenComparingDouble(Plate::distance).thenComparingInt(p -> p.e.entityId()));
@@ -211,20 +215,32 @@ public final class EnemyHealthBars {
             if (p.e.kind() == Kind.MINION) visibleMinions++;
         }
         boolean hasFocused = focused != null;
-        float vpFit = Math.clamp(com.myriad.client.hud.HudGeometry.viewportScale(width, height) * 1.10F, 0.62F, 1.0F);
+        float vpFit = Math.clamp(HudGeometry.viewportScale(width, height) * 1.10F, 0.62F, 1.0F);
         float crowdDx = 92f * vpFit;
         float crowdDy = 66f * vpFit;
         float crosshairDx = 58f * vpFit;
         float crosshairDy = 38f * vpFit;
         float cx = width * 0.5f;
         float cy = height * 0.5f;
-        var taken = new ArrayList<Placement>();
-        boolean showBars = com.myriad.client.hud.HudLayoutConfig.state(
-                com.myriad.client.hud.HudLayoutConfig.Element.WORLD_BARS).visible();
+        var taken = new ArrayList<OverheadControlRow.Bounds>();
+        boolean showBars = HudLayoutConfig.state(HudLayoutConfig.Element.WORLD_BARS).visible();
         var controls = new OverheadControlRow();
         var pose = gui.pose();
         var viewport = HealthBarViewport.of(width,height,pose.m00(),pose.m11(),pose.m20(),pose.m21());
         for (Plate p : plates) {
+            // The focused plate sorts first. Reuse this frame's clipped HUD ray and observer-filtered
+            // sample only; looking away must not acquire or extend an attack target.
+            if (HealthBarViewport.previewBoss(p.e.kind(), p.focus, p.distance, previewBoss) && Astral.enabled()) {
+                var target = HudLayoutConfig.Element.TARGET;
+                var state = HudLayoutConfig.state(target);
+                if (state.visible()) {
+                    var box = HudGeometry.at(target, state, width, height);
+                    var bounds = new OverheadControlRow.Bounds(box.x(), box.y(), box.x() + box.w(), box.y() + box.h());
+                    taken.add(bounds);
+                    controls.protect(bounds);
+                    HudLayoutConfig.transform(gui, target, () -> drawBoss(gui, font, p.e, p.name));
+                }
+            }
             if (!showBars) {
                 if (p.e.controls().active() && EnemyHealthPayload.inRange(p.distance*p.distance))
                     controls.offer(p.e.entityId(),p.distance,p.x,p.y+19,1,pose.m00(),p.e.controls(),age);
@@ -249,7 +265,7 @@ public final class EnemyHealthBars {
                     hasFocused && !p.focus);
             Placement slot = place(p, font, taken, viewport, style, visibleMinions);
             if (slot == null) continue;
-            taken.add(slot);
+            taken.add(slot.bounds);
             controls.protect(slot.bounds);
             if (p.e.controls().active() && EnemyHealthPayload.inRange(p.distance*p.distance)) {
                 controls.offer(p.e.entityId(),p.distance,slot.x,slot.y - Math.round(slot.scale*2),

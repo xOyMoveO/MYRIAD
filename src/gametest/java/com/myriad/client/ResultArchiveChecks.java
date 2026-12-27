@@ -8,6 +8,8 @@ import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.MatchReportPayload;
+import com.myriad.network.payload.MatchReportPayload.Event;
+import com.myriad.network.payload.MatchReportPayload.Kind;
 import com.myriad.network.payload.MatchReportPayload.Sample;
 import com.myriad.network.payload.MatchReportPayload.Seat;
 import java.io.IOException;
@@ -55,7 +57,17 @@ public final class ResultArchiveChecks {
 
     public static MatchResultsScreen preview() {
         var game = game(System.currentTimeMillis());
-        return new MatchResultsScreen(game.sheet(), game.report(), null, null, false);
+        var r = game.report();
+        // Visual fixture only. Keep a paid zero beside an unknown reward without changing the on-disk tests.
+        var events = List.of(
+                new Event(0, Kind.START, -1, -1, List.of(), 0, 0, "", -1),
+                new Event(60, Kind.FIRST, 4, 0, List.of(3, 5), -34, 6, "luoxia_sunset_line", -1),
+                new Event(95, Kind.RESOURCE, 2, -1, List.of(), 12, 9, "monster.myriad.cherry_frost_hare", 0),
+                new Event(185, Kind.RESOURCE, 1, -1, List.of(), 35, 7, "monster.myriad.cherry_rift_crab", -1),
+                new Event(game.sheet().durationSeconds(), Kind.END, -1, -1, List.of(), 0, 0, "", -1));
+        var report = new MatchReportPayload(r.round(), r.sheetHash(), r.arena(), r.self(), r.privateGrade(),
+                r.seats(), events, false);
+        return new MatchResultsScreen(game.sheet(), report, null, null, false);
     }
 
     public static void verify(ClientAssertions test) {

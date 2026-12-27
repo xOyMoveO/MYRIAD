@@ -28,6 +28,15 @@ public final class Astral {
     public static boolean title() {
         return !REALM && enabled() && Option.UI_MENU.on() && !Minecraft.getInstance().isDemo();
     }
+    /** Cosmetic focus color only. Enemy, ally, resource and warning colors stay semantic. */
+    public static int accent() {
+        return switch (Option.UI_ACCENT.value()) {
+            case 1 -> 0xff85c8ff;
+            case 2 -> 0xffffcd7c;
+            default -> JADE;
+        };
+    }
+
     public static boolean motion() {
         return Option.UI_MODE.value()==0 && Option.UI_QUALITY.value()>0 && Option.ANIMATIONS.on();
     }
@@ -95,6 +104,10 @@ public final class Astral {
                 hovered?"button_hover":selected?"button_selected":"button_normal";
         nine(g,name,x,y,w,h,256,96,64,36,Math.min(w/4,2*h/3),3*h/8,
                 active && (hovered||focused||selected)?0xff115661:0xff142541);
+        if (active && (focused || selected) && w > 12 && h > 5) {
+            int inset = Math.min(w/3, h);
+            g.fill(x+inset,y+h-3,x+w-inset,y+h-2,accent());
+        }
     }
     private static void nine(GuiGraphicsExtractor g,String name,int x,int y,int w,int h,
                              int sw,int sh,int sx,int sy,int dx,int dy,int fallback) {

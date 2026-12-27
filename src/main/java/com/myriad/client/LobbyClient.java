@@ -1,11 +1,6 @@
 package com.myriad.client;
 
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
-import com.myriad.client.gui.ClientOptionsScreen;
-import com.myriad.client.gui.astral.AstralButton;
-import com.myriad.client.gui.astral.ThemeScreen;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import com.myriad.client.gui.lobby.HeroJournal;
 import com.myriad.client.gui.lobby.MatchOfferScreen;
 import com.myriad.client.gui.lobby.PartyScreen;
@@ -43,34 +38,7 @@ public final class LobbyClient {
     public static PartyStatePayload party() { return party; }
     public static void invite(java.util.UUID id) { if (id != null) send("party_invite", id.toString()); }
 
-    /** Keep cancellation available when browsing without covering native controls or intercepting shortcuts. */
-    private static void registerQueueStrip() {
-        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
-            if (mc.player == null || current == null || current.position() <= 0) return;
-            boolean archive = screen instanceof HeroArchiveScreen;
-            if (!archive && !(screen instanceof ThemeScreen) && !(screen instanceof ClientOptionsScreen)) return;
-            float scale = Math.clamp(Math.min(width / 658f, height / 380f), 1f, 2.5f);
-            int h = Math.round(18 * scale);
-            int right = archive ? width - Math.round(164 * scale) : width - 10;
-            int w = Math.min(Math.round(175 * scale), archive ? right - Math.round(225 * scale) : width / 3);
-            if (w < 86 || screen instanceof ClientOptionsScreen && height < 335) return;
-            var button = new AstralButton(right - w, 7, w, h, Component.translatable("lobby.myriad.leave"),
-                    false, () -> { if (current != null && current.position() > 0) send("leave", ""); });
-            ScreenEvents.afterTick(screen).register(owner -> {
-                button.visible = button.active = current != null && current.position() > 0;
-                if (owner instanceof ThemeScreen theme) theme.reserveQueueStrip(button.active ? button.getX() : width);
-                if (!button.active) return;
-                if (!owner.children().contains(button)) Screens.getWidgets(owner).add(button);
-                int seconds = current.waitedSeconds();
-                button.setMessage(Component.literal(current.queuedArena() + "  " + (seconds / 60) + ":"
-                        + (seconds % 60 < 10 ? "0" : "") + seconds % 60 + "   ·   ")
-                        .append(Component.translatable("lobby.myriad.leave")));
-            });
-        });
-    }
-
     public static void register() {
-        registerQueueStrip();
         ClientPlayNetworking.registerGlobalReceiver(PartyStatePayload.TYPE, (state, context) -> {
             boolean joined = party.members().isEmpty() && !state.members().isEmpty();
             party = state;

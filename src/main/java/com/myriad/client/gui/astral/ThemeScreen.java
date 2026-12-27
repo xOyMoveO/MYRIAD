@@ -1,6 +1,10 @@
 package com.myriad.client.gui.astral;
 
 import com.myriad.client.gui.ClientOptionsScreen;
+import com.myriad.client.gui.HudEditorScreen;
+import com.myriad.client.gui.lobby.QueueStrip;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.state.ClientPreferences.Option;
 import java.util.ArrayList;
@@ -23,7 +27,7 @@ import static com.myriad.client.state.ClientPreferences.Option.*;
 
 /** Settings stay operable even with the theme itself disabled. Vanilla pages own their side effects. */
 public final class ThemeScreen extends Screen {
-    private static final List<Option> OPTIONS=List.of(UI_MODE,UI_QUALITY,UI_BACKGROUND,UI_PARTICLES,UI_BLUR,
+    private static final List<Option> OPTIONS=List.of(UI_MODE,UI_QUALITY,UI_ACCENT,HUD_OPACITY,UI_BACKGROUND,UI_PARTICLES,UI_BLUR,
             ANIMATIONS,FLASH_LIMIT,UI_SPEED,UI_FONT,UI_INTRO,UI_VOLUME,MATCH_BGM,ANNOUNCER_VOLUME,HERO_VOLUME,
             AUDIO_CAPTIONS,UI_MENU,UI_PAUSE,UI_INVENTORY,UI_CHAT,UI_LOADING,UI_DEATH,UI_LISTS);
     private final Screen parent;
@@ -32,8 +36,12 @@ public final class ThemeScreen extends Screen {
     private EditBox search;
     private AstralButton retry;
     private int headerRight;
-    /** The optional queue strip is registered by LobbyClient after the native screen has been built. */
-    public void reserveQueueStrip(int stripLeft) {
+    private QueueStrip queueStrip;
+    private static final Element[] PREVIEW = {Element.INFO, Element.MINIMAP, Element.BELT, Element.TEAM,
+            Element.COMBAT, Element.KILL_FEED, Element.FEEDBACK};
+    private record PreviewBox(int x, int y, int w, int h) {}
+    private final List<PreviewBox> previewBoxes=new ArrayList<>();
+    private void reserveQueueStrip(int stripLeft) {
         headerRight=Math.min(width-left,stripLeft-gap);
         retry.setX(headerRight-retry.getWidth());
     }
@@ -81,7 +89,7 @@ public final class ThemeScreen extends Screen {
         top=Math.max(25,height/7); bottom=height-row-3*gap;
         col=left+side+gap;
         int space=width-left-col;
-        preview=space>=370?space*36/100:0;
+        preview=space>=370 && height>=258 ? space*36/100:0;
         control=col+(space-preview)*55/100;
         first=top+row+3*gap;
         count=Math.max(1,Math.min(7,(bottom-first-gap)/row));
@@ -125,6 +133,14 @@ public final class ThemeScreen extends Screen {
                 addRenderableWidget(new Setting(control,y,w,h,item));
             }
         }
+        if(preview>0) {
+            collectPreview();
+            int x=width-left-preview;
+            int bw=preview-2*gap;
+            var edit=addRenderableWidget(new AstralButton(x,bottom-row-gap,bw,row,
+                    Component.translatable("myriad.options.editor"),false,()->open(new HudEditorScreen(this))));
+            edit.setTooltip(Tooltip.create(Component.translatable("myriad.options.editor.hint")));
+        }
         int foot=height-row-gap, fw=Math.min((width-2*left)/5,Math.max(72,4*row));
         addRenderableWidget(new AstralButton(left,foot,fw,row,text("defaults"),false,()->open(new ConfirmScreen(ok->{
             if(ok) reset(true);
@@ -138,7 +154,55 @@ public final class ThemeScreen extends Screen {
             btn.active=d<0?offset>0:offset+count<filtered.size();
             px+=row+gap+4;
         }
+        if (preview==0 && width-left-fw-gap-px>=32) {
+            var edit=addRenderableWidget(new AstralButton(px,foot,width-left-fw-gap-px,row,
+                    text("hud_edit"), false,()->open(new HudEditorScreen(this))));
+            edit.setTooltip(Tooltip.create(Component.translatable("myriad.options.editor.hint")));
+        }
+        queueStrip=addRenderableWidget(new QueueStrip(width-left,Math.max(3,(top-row)/2),
+                Math.min(width/3,Math.max(156,row*7)),Math.min(row,top-2*gap)));
+        reserveQueueStrip(queueStrip.visible ? queueStrip.getX() : width);
     }
+    private int previewHeight() {
+        return Math.min((preview-2*gap)*9/16, bottom-first-4*row-2*gap);
+    }
+
+    /** Scale the player's saved geometry. Never render live entities, hidden units or fake HP here. */
+    private void collectPreview() {
+        previewBoxes.clear();
+        int w=preview-2*gap, h=previewHeight();
+        for(var element:PREVIEW) {
+            var saved=HudLayoutConfig.state(element);
+            if(!saved.visible()) continue;
+            var box=HudEditorScreen.previewBounds(element,width,height);
+            if (box.w()<=0 || box.h()<=0) continue;
+            int bw=Math.min(w, Math.max(3,Math.round((float)box.w()*w/width)));
+            int bh=Math.min(h, Math.max(2,Math.round((float)box.h()*h/height)));
+            previewBoxes.add(new PreviewBox(Math.clamp(Math.round((float)box.x()*w/width),0,w-bw),
+                    Math.clamp(Math.round((float)box.y()*h/height),0,h-bh),bw,bh));
+        }
+    }
+
+    private void drawPreview(GuiGraphicsExtractor g,int x,int y,int w,int h) {
+        g.enableScissor(x,y,x+w,y+h);
+        int sw=Math.max(w,Math.round(h*16f/9)), sh=Math.max(h,Math.round(w*9f/16));
+        image(g,"title",x+w-sw,y+(h-sh)/2,sw,sh);
+        if (motion() && UI_BACKGROUND.on() && UI_PARTICLES.on()) {
+            g.pose().pushMatrix().translate(x,y);
+            float t=(System.nanoTime()%60_000_000_000L)/1e9f*UI_SPEED.value()/100f;
+            Opening.stars(g,w,h,t,UI_PARTICLES.value()*UI_QUALITY.value()/5);
+            g.pose().popMatrix();
+        }
+        int tint=(HUD_OPACITY.value()*232/100 << 24) | 0x061125;
+        for (var box:previewBoxes) {
+            int bx=x+box.x,by=y+box.y;
+            g.fill(bx,by,bx+box.w,by+box.h,tint);
+            g.outline(bx,by,box.w,box.h,accent());
+        }
+        g.disableScissor();
+        g.outline(x-1,y-1,w+2,h+2,GOLD);
+    }
+
     private void reset(boolean defaults) {
         var values=new EnumMap<>(original);
         if(defaults) values.replaceAll((o,v)->o.initial);
@@ -150,6 +214,8 @@ public final class ThemeScreen extends Screen {
     }
     @Override public void tick() {
         syncRetry();
+        queueStrip.refresh();
+        reserveQueueStrip(queueStrip.visible?queueStrip.getX():width);
         if(refresh) { refresh=false; rebuildWidgets(); setInitialFocus(search); }
     }
     @Override public boolean keyPressed(KeyEvent e) {
@@ -194,25 +260,17 @@ public final class ThemeScreen extends Screen {
             g.fill(col+gap,y+row-gap/2,right-preview-gap,y+row-gap/2+1,0x337ec5df);
         }
         if(preview>0) {
-            int x=right-preview, w=preview-2*gap, h=w*9/16;
-            image(g,"title",x,first,w,h);
-            if (motion() && UI_BACKGROUND.on() && UI_PARTICLES.on()) {
-                g.enableScissor(x,first,x+w,first+h);
-                g.pose().pushMatrix().translate(x,first);
-                float t=(System.nanoTime()%60_000_000_000L)/1e9f*UI_SPEED.value()/100f;
-                Opening.stars(g,w,h,t,UI_PARTICLES.value()*UI_QUALITY.value()/5);
-                g.pose().popMatrix();
-                g.disableScissor();
-            }
-            g.outline(x,first,w,h,GOLD);
-            label(g,heading(text("theme")),x+w/2,first+h+row/2,w,row*.048f,GOLD);
+            int x=right-preview,w=preview-2*gap,h=previewHeight();
+            drawPreview(g,x,first,w,h);
+            label(g,heading(text("hud_preview")),x+w/2,first+h+row/2,w,row*.043f,GOLD);
             label(g,body(valueOf(UI_MODE)),x+w/2,first+h+row*3/2,w,row*.038f,WHITE);
-            label(g,body(valueOf(UI_QUALITY)),x+w/2,first+h+row*5/2,w,row*.036f,JADE);
+            label(g,body(valueOf(UI_ACCENT).copy().append("  ·  ").append(valueOf(HUD_OPACITY))),
+                    x+w/2,first+h+row*5/2,w,row*.036f,accent());
         }
         if(filtered.size()>count) {
             int length=bottom-first-gap;
             int sy=first+length*offset/filtered.size();
-            g.fill(right-preview-gap,sy,right-preview-gap+2,sy+length*count/filtered.size(),JADE);
+            g.fill(right-preview-gap,sy,right-preview-gap+2,sy+length*count/filtered.size(),accent());
         }
         int page=filtered.isEmpty()?0:1+(offset+count-1)/count;
         int pages=(filtered.size()+count-1)/count;
@@ -275,39 +333,47 @@ public final class ThemeScreen extends Screen {
             if(option.max==1) {
                 int tw=Math.min(w/2,h*2),th=Math.max(6,h/2),tx=x+w-tw-3;
                 g.fill(tx,cy-th/2,tx+tw,cy-th/2+th,option.on()?0xff167777:0xff112439);
-                g.outline(tx,cy-th/2,tw,th,hot?JADE:GOLD);
+                g.outline(tx,cy-th/2,tw,th,hot?accent():GOLD);
                 float progress=motion() && changed>0?Timeline.ease(Math.clamp((System.nanoTime()-changed)/145000000f,0,1)):1;
                 int center=tx+th/2+Math.round((tw-th)*(option.on()?progress:1-progress));
                 icon(g,"gem",center-h/2,y,h);
-                label(g,body(valueOf(option)),x+(w-tw)/2,cy,w-tw-6,scale,option.on()?JADE:MUTED);
+                label(g,body(valueOf(option)),x+(w-tw)/2,cy,w-tw-6,scale,option.on()?accent():MUTED);
             } else {
                 g.fill(x,y,x+w,y+h,0xd0061428);
-                g.outline(x,y,w,h,hot?JADE:0x997f775d);
+                g.outline(x,y,w,h,hot?accent():0x997f775d);
                 label(g,body(valueOf(option)),x+w/2-h/4,cy,w-h,scale,GOLD);
                 icon(g,"drop",x+w-h*3/4,y+h/4,h/2);
             }
-            if(isFocused()) g.outline(x-1,y-1,w+2,h+2,JADE);
+            if(isFocused()) g.outline(x-1,y-1,w+2,h+2,accent());
         }
     }
 
     private static final class Gauge extends AbstractSliderButton {
         private final Option option;
+        private final int valueWidth;
         Gauge(int x,int y,int w,int h,Option option) {
-            super(x,y,w,h,text(key(option)),(option.value()-option.min)/(double)(option.max-option.min));
+            // Match the native slider's 4 px inset and pointer range to the track, excluding the label.
+            super(x,y,w*2/3,h,text(key(option)),(option.value()-option.min)/(double)(option.max-option.min));
             this.option=option;
+            this.valueWidth=w-getWidth();
+            updateMessage();
         }
         @Override protected void updateMessage() { setMessage(text(key(option)).copy().append(" ").append(valueOf(option))); }
+        @Override public void onRelease(net.minecraft.client.input.MouseButtonEvent event) {
+            if (option==UI_VOLUME) UiSounds.confirm.run();
+            else super.onRelease(event);
+        }
         @Override protected void applyValue() {
             int n=option.min+(int)Math.round(value*(option.max-option.min));
             if(n!=option.value()) option.set(n);
         }
         @Override public void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
-            int x=getX(),y=getY()+getHeight()/2,w=getWidth()*2/3,k=x+4+(int)((w-8)*value);
+            int x=getX(),y=getY()+getHeight()/2,w=getWidth(),k=x+4+(int)((w-8)*value);
             g.fill(x,y-1,x+w,y+1,0xff4a5b70);
-            g.fill(x,y-1,k,y+1,JADE);
+            g.fill(x,y-1,k,y+1,accent());
             int s=Math.min(getHeight(),18);
             icon(g,"gem",k-s/2,y-s/2,s);
-            label(g,valueOf(option),x+(w+getWidth())/2,y,getWidth()-w-1,Math.max(1,getHeight()*.04f),GOLD);
+            label(g,valueOf(option),x+w+valueWidth/2,y,valueWidth-1,Math.max(1,getHeight()*.04f),GOLD);
             if (isFocused() || isHovered()) g.outline(x,getY(),getWidth(),getHeight(),GOLD);
         }
     }

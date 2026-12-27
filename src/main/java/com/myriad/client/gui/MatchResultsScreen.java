@@ -31,6 +31,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /** A read-only projection of a frozen match. Live intents still go through the lobby and server. */
 public final class MatchResultsScreen extends ResultView {
@@ -47,6 +48,7 @@ public final class MatchResultsScreen extends ResultView {
     private final String outcome, arena;
     private Page page, previous = Page.TABLE;
     private int x, w, split, top, bottom, unit, selected, offset, capacity, metric;
+    private int expandedEvent = -1;
     private long since = MenuMotion.nowMs();
     private Button praise, requeue;
     private String partyHint = "";
@@ -101,6 +103,7 @@ public final class MatchResultsScreen extends ResultView {
         photoFrames = -1;
         page = next;
         since = MenuMotion.nowMs();
+        expandedEvent = -1;
         offset = 0;
         status = "";
         rebuildWidgets();
@@ -212,9 +215,10 @@ public final class MatchResultsScreen extends ResultView {
 
     private void table() {
         if (page == Page.COMPARE) {
-            tab(x, top, w, 16, tr("metric", tr("stat." + metric)), true, () -> {
-                metric = (metric+1) % 11; rebuildWidgets();
+            var choose = tab(x, top, w, 16, tr("metric", tr("stat." + metric)), true, () -> {
+                metric = ResultMetrics.nextMetric(metric); rebuildWidgets();
             });
+            if (minecraft.getLastInputType().isKeyboard()) setInitialFocus(choose);
             top += 18;
         }
         int header = Math.clamp(height/22, 12, 25);
@@ -347,34 +351,114 @@ public final class MatchResultsScreen extends ResultView {
     private void events() {
         if (report == null || report.events().isEmpty()) return;
         var events = report.events();
-        int area = bottom-top-5;
-        if (report.truncated()) top += 11;
-        paginate(events.size(), area - (report.truncated() ? 11 : 0), 26);
-        int y = top;
+        int y = top + (report.truncated() ? 12 : 0);
+        if (expandedEvent >= 0) {
+            expanded(events.get(expandedEvent), y);
+            return;
+        }
+        int focus = offset;
+        paginate(events.size(), bottom-y-5, 26);
         for (int i = offset; i < Math.min(offset+capacity, events.size()); i++) {
             var event = events.get(i);
-            String key = "event." + event.kind().name().toLowerCase(Locale.ROOT);
-            String heading = clock(event.second()) + "    " + tr(key).getString() + "   " + name(event.actor())
-                    + (event.victim() < 0 ? "" : "  ›  " + name(event.victim()));
-            var detail = detail(event);
-            int cy = y+7;
-            addRenderableOnly((g, mx, my, tick) -> {
-                g.fill(x+4, cy-6, x+5, cy+19, 0xff4f6478);
-                g.fill(x+3, cy-1, x+6, cy+2, JADE);
-                label(g, heading, x+12, cy, w-14, GOLD);
-                label(g, detail, x+12, cy+11, w-14, MUTED);
-                if (mx >= x && mx < x+w && my >= cy-6 && my < cy+19 && font.width(detail) > w-14)
-                    g.setTooltipForNextFrame(font.split(Component.literal(detail), Math.min(width-24, 290)), mx, my);
-            });
+            int cy = y + 7;
+            String title = eventTitle(event);
+            if (event.kind() == Kind.START || event.kind() == Kind.END) {
+                String subtitle = event.kind() == Kind.START ? arena : tr(outcome).getString();
+                addRenderableOnly((g, mx, my, tick) -> eventRow(g, cy, title, subtitle, false, false));
+            } else {
+                int index = i;
+                String heading = title + "   " + name(event.actor())
+                        + (event.victim() < 0 ? "" : (event.actor() < 0 ? "" : "  ›  ") + name(event.victim()));
+                String subtitle = detail(event);
+                class EventButton extends Button {
+                    EventButton(int y) {
+                        super(MatchResultsScreen.this.x, y, MatchResultsScreen.this.w, 26, eventKind(event),
+                                b -> showEvent(index), DEFAULT_NARRATION);
+                    }
+                    @Override protected MutableComponent createNarrationMessage() {
+                        return Component.literal(title + "\n").append(eventDetails(entries, event));
+                    }
+                    @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float tick) {
+                        eventRow(g, cy, heading, subtitle, true, isHoveredOrFocused());
+                    }
+                }
+                var row = addRenderableWidget(new EventButton(y));
+                if (focus == index && minecraft.getLastInputType().isKeyboard()) setInitialFocus(row);
+            }
             y += 26;
         }
     }
+
+    private void eventRow(GuiGraphicsExtractor g, int cy, String heading, String detail, boolean expandable, boolean hot) {
+        if (hot) {
+            g.fill(x, cy-7, x+w, cy+19, 0xc4265269);
+            g.outline(x, cy-7, w, 26, JADE);
+        }
+        g.fill(x+4, cy-6, x+5, cy+19, 0xff4f6478);
+        g.fill(x+3, cy-1, x+6, cy+2, JADE);
+        label(g, heading, x+12, cy, w-26, GOLD);
+        label(g, detail, x+12, cy+11, w-26, hot ? WHITE : MUTED);
+        if (expandable) center(g, "›", x+w-14, cy+5, 12, JADE);
+    }
+
+    private void showEvent(int index) {
+        offset = index < 0 ? expandedEvent : 0;
+        expandedEvent = index;
+        rebuildWidgets();
+    }
+
+    private void expanded(Event event, int y) {
+        var back = tab(x, y, w/3, 17, Component.translatable("gui.back"), false, () -> showEvent(-1));
+        if (minecraft.getLastInputType().isKeyboard()) setInitialFocus(back);
+        String title = eventTitle(event);
+        var lines = font.split(eventDetails(entries, event), w-20);
+        paginate(lines.size(), bottom-y-27, 12);
+        addRenderableOnly((g, mx, my, tick) -> {
+            label(g, title, x+w/3+8, y+8, w*2/3-8, GOLD);
+            int count = Math.min(capacity, lines.size()-offset);
+            g.fill(x, y+20, x+w, y+25+12*count, 0x8013314a);
+            g.fill(x, y+20, x+2, y+25+12*count, JADE);
+            for (int j = 0; j < count; j++)
+                g.text(font, lines.get(offset+j), x+10, y+24+12*j, offset+j == 0 ? JADE : WHITE);
+        });
+    }
+
+    private static Component eventKind(Event e) { return tr("event." + e.kind().name().toLowerCase(Locale.ROOT)); }
+    private static String eventTitle(Event e) { return clock(e.second()) + "    " + eventKind(e).getString(); }
+
+    private static String participant(List<MatchResultEntry> rows, int i) {
+        if (i < 0 || i >= rows.size()) return "—";
+        var row = rows.get(i);
+        return (row.ai() ? "[AI] " : "") + row.name() + " · " + hero(row.character());
+    }
+
+    private static Component source(Event e) {
+        if (e.source().isBlank()) return Component.literal("—");
+        boolean camp = e.kind() == Kind.RESOURCE;
+        if (camp && !e.source().startsWith("monster.myriad.")) return Component.literal("—");
+        return Component.translatableWithFallback(camp ? e.source() : "skill.myriad." + e.source(), "—");
+    }
+
+    // Only objectives carry the killer's paid gold. A missing skill does not imply a basic attack.
+    static Component eventDetails(List<MatchResultEntry> rows, Event e) {
+        if (e.kind() == Kind.START || e.kind() == Kind.END) return Component.empty();
+        var text = Component.literal("X " + e.x() + "   Z " + e.z());
+        text.append("\n").append(tr("event.actor", participant(rows, e.actor())));
+        if (e.victim() >= 0) text.append("\n").append(tr("event.victim", participant(rows, e.victim())));
+        if (e.kind() == Kind.RESOURCE) {
+            text.append("\n").append(tr("event.camp", source(e)));
+            text.append("\n").append(tr("event.gold", fmt(e.gold())));
+        } else if (e.kind() == Kind.FIRST || e.kind() == Kind.KILL || e.kind() == Kind.DEATH) {
+            text.append("\n").append(tr("event.skill", source(e)));
+        }
+        if (!e.helpers().isEmpty()) text.append("\n").append(tr("assist", e.helpers().stream()
+                .map(i -> participant(rows, i)).collect(Collectors.joining(", "))));
+        return text;
+    }
+
     private String name(int i) { return i < 0 || i >= entries.size() ? "" : entries.get(i).name(); }
     private String detail(Event e) {
-        if (e.kind() == Kind.START) return arena;
-        if (e.kind() == Kind.END) return tr(outcome).getString();
-        String source = e.source().isEmpty() ? "" : Component.translatable(
-                e.kind() == Kind.RESOURCE ? e.source() : "skill.myriad." + e.source()).getString() + "  ";
+        String source = e.source().isEmpty() ? "" : source(e).getString() + "  ";
         String helpers = e.helpers().isEmpty() ? "" : "   " + tr("assist", e.helpers().stream()
                 .map(this::name).collect(Collectors.joining(", "))).getString();
         return source + "X " + e.x() + "  Z " + e.z() + (e.gold() >= 0 ? "   +" + e.gold() + " G" : "") + helpers;
@@ -420,7 +504,8 @@ public final class MatchResultsScreen extends ResultView {
         super.removed();
     }
     @Override public void onClose() {
-        if (show() || page == Page.SHARE) open(Page.TABLE);
+        if (expandedEvent >= 0) showEvent(-1);
+        else if (show() || page == Page.SHARE) open(Page.TABLE);
         else if (page == Page.PLAYER) open(previous);
         else minecraft.setScreenAndShow(parent);
     }
@@ -462,8 +547,8 @@ public final class MatchResultsScreen extends ResultView {
                     center(g, status, x, top+31, w, GOLD);
                 }
                 case EVENTS -> {
-                    if (report == null) center(g, tr("missing").getString(), x, top+16, w, MUTED);
-                    else if (report.truncated()) center(g, tr("truncated").getString(), x, top-6, w, MUTED);
+                    if (report == null || report.events().isEmpty()) center(g, tr("missing").getString(), x, top+16, w, MUTED);
+                    else if (report.truncated()) center(g, tr("truncated").getString(), x, top+5, w, MUTED);
                 }
                 default -> {}
             }

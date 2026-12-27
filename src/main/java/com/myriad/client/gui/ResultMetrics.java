@@ -10,6 +10,13 @@ import java.util.List;
 final class ResultMetrics {
     private ResultMetrics() {}
 
+    // Keep the two reported sources next to total hero damage, outside the MVP selection.
+    private static final List<Integer> COMPARISONS = List.of(0, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+
+    static int nextMetric(int current) {
+        return COMPARISONS.get((COMPARISONS.indexOf(current) + 1) % COMPARISONS.size());
+    }
+
     static int value(MatchResultEntry r, Seat s, int key) {
         return switch (key) {
             case 0 -> r.heroDamage();
@@ -23,6 +30,8 @@ final class ResultMetrics {
             case 8 -> s == null ? -1 : s.camps();
             case 9 -> s == null ? -1 : s.casts();
             case 10 -> r.kills() + r.assists();
+            case 11 -> s == null ? -1 : s.basicDamage();
+            case 12 -> s == null ? -1 : s.skillDamage();
             default -> -1;
         };
     }

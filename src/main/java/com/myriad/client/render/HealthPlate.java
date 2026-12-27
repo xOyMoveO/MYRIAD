@@ -4,8 +4,12 @@ import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.network.payload.EnemyHealthPayload.Entry;
 import com.myriad.network.payload.EnemyHealthPayload.Kind;
 import com.myriad.network.payload.EnemyHealthPayload.Resource;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
 
 import static com.myriad.client.render.HealthOptions.Toggle;
 import static com.myriad.network.payload.EnemyHealthPayload.*;
@@ -21,6 +25,8 @@ final class HealthPlate {
     }
 
     static final int HERO_LEVEL_BADGE_WIDTH = 16;
+    private static final Identifier TOWER_GLYPH = Identifier.fromNamespaceAndPath("myriad", "minimap/tower");
+    private static final Identifier CRYSTAL_GLYPH = Identifier.fromNamespaceAndPath("myriad", "minimap/crystal");
 
     static int width(Kind kind) {
         return switch (kind) {
@@ -117,17 +123,7 @@ final class HealthPlate {
             g.fill(l,0,end,1,scaleColorAlpha(0x55ffffff, alpha));
             g.fill(l,h-1,end,h,scaleColorAlpha(0x44000000, alpha));
         }
-        if (!compact && e.kind().building()) {
-            if (e.kind() == Kind.TOWER) {
-                for (int x = l + 6; x < r - 3; x += 8) g.fill(x, -2, x + 3, 1, metal);
-            } else {
-                for (int k = -3; k <= 3; k++) {
-                    int d = 3 - Math.abs(k);
-                    g.fill(-d - 1, k + 4, d + 2, k + 5, ink);
-                    g.fill(-d, k + 4, d + 1, k + 5, metal);
-                }
-            }
-        }
+        if (!compact && e.kind().building()) building(g, e.kind(), l, end, r, alpha, immune);
         float healAlpha = motion.anim.healAlpha(now);
         if (healAlpha > 0.0F && motion.anim.healedFrom() < e.health()) {
             int x = l + Math.round(motion.anim.healedFrom() * unit);
@@ -229,5 +225,31 @@ final class HealthPlate {
         int white = tone(0xffffff,alpha);
         if (!number.isEmpty()) g.centeredText(font,number,0,boss ? 1 : -12,white);
         if (!name.isEmpty()) g.centeredText(font,name,0,number.isEmpty() || boss ? -12 : -22,white);
+    }
+
+    /** Stone battlements and a glass bevel. Keep both map glyphs outside the health scale. */
+    private static void building(GuiGraphicsExtractor g, Kind kind, int l, int end, int r, int alpha, boolean shieldIcon) {
+        boolean tower = kind == Kind.TOWER;
+        int rim = tone(tower ? 0xb59d78 : 0xeed298, alpha);
+        if (tower) {
+            for (int x = l + 5; x < r - 3; x += 8) g.fill(x, -2, x + 4, 0, rim);
+            g.fill(l, 4, end, 5, scaleColorAlpha(0x40142538, alpha));
+        } else {
+            g.fill(l + 3, -2, r - 3, -1, rim);
+            g.fillGradient(l, 0, end, 4, scaleColorAlpha(0x68ffffff, alpha), 0x00ffffff);
+            g.fill(l, 6, end, 7, scaleColorAlpha(0x45dfffff, alpha));
+        }
+        var glyph = tower ? TOWER_GLYPH : CRYSTAL_GLYPH;
+        var atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        if (atlas.getSprite(glyph) == atlas.missingSprite()) return;
+        buildingCap(g, glyph, l - 14, rim, alpha);
+        if (!shieldIcon) buildingCap(g, glyph, r + 2, rim, alpha);
+    }
+
+    private static void buildingCap(GuiGraphicsExtractor g, Identifier glyph, int x, int rim, int alpha) {
+        g.fill(x + 1, -2, x + 11, 10, rim);
+        g.fill(x, -1, x + 12, 9, rim);
+        g.fill(x + 1, -1, x + 11, 9, tone(0x0c1a2b, alpha));
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, glyph, x + 1, -1, 10, 10, HealthBarSkin.tintAlpha(alpha));
     }
 }

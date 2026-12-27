@@ -21,6 +21,8 @@ public final class MyriadClientChecks implements ClientModInitializer {
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);
         checks.put("hit_feedback", HitFeedbackClientChecks::verify);
         checks.put("interface", InterfaceChecks::verify);
+        checks.put("queue_strip", com.myriad.client.gui.lobby.QueueStripChecks::verify);
+        checks.put("objective_plates", ObjectivePlateChecks::verify);
         checks.put("draft_composition", com.myriad.client.gui.lobby.DraftCompositionChecks::verify);
         checks.put("archive_diagrams", com.myriad.client.gui.lobby.ArchiveDiagramChecks::verify);
         checks.put("mvp_contributions", com.myriad.client.gui.ResultMetricsChecks::verify);
