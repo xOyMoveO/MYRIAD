@@ -1,9 +1,9 @@
 package com.myriad.client.gui;
 
-import com.myriad.MyriadClient;
-import com.myriad.client.input.TacticalMapInput;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.MyriadClient;
+import com.myriad.client.input.TacticalMapInput;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.state.ClientPreferences;

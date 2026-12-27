@@ -23,7 +23,7 @@
 | `game/lane/` | 兵线系统、小兵/防御塔/樱谷野怪实体、NPC 寻路、实体追踪与灵流。个人与队友共享视野、草丛边界及侦灵图腾判定见 `VisionSystem` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
-| `game/signal/` | 团队信号规则、目标、轮盘几何与回城。`TacticalMap` 绑定本局标定和指挥权限，`TeamSignals` 处理近距与远程信号、共享限频及队内回应 |
+| `game/signal/` | 团队信号规则、目标、轮盘几何与回城。`TacticalMap` 绑定本局标定和指挥权限，`TeamSignals` 处理近距与远程信号、共享限频及队内回应。专项测试见 `game/match/TacticalMapServerChecks` 和 `client/TacticalMapChecks` |
 | `integration/` | 次元之界（Zero Realm）的 Java 核心接口（`RealmGameCore`）、逐人接入、会话归属、重连与退出恢复（`RealmSession`） |
 | `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
 | `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
@@ -58,13 +58,13 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
-| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。战术地图权限、限频与回应见 `TacticalMapServerChecks`。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，入场隔离见 `AiFoundationChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 检查进攻信号的到场时机，并调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。`AiPolicyFixture` 复用选角、感知与服务端动作入口，分组运行 `AiCasterPolicyChecks`、`AiBladePolicyChecks`、`AiFrontPolicyChecks`、`AiSpecialPolicyChecks`。五席负载与恢复检查见 `AiLoadPressureChecks`，六席指定构筑完整局和模拟负载对照见 `AiFullMatchChecks`。`AiTacticalBrain` 只在该专项用 `[ai-full-spike]` 标记当刻累计耗时首次超过 40 ms 的席位。`AiIntegrationAndPerfChecks` 分开统计[五席开局与后续诊断窗口](../verification/ai-match-v1.md#五席性能诊断)。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
+| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，入场隔离见 `AiFoundationChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 检查进攻信号的到场时机，并调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。`AiPolicyFixture` 复用选角、感知与服务端动作入口，分组运行 `AiCasterPolicyChecks`、`AiBladePolicyChecks`、`AiFrontPolicyChecks`、`AiSpecialPolicyChecks`。五席负载与恢复检查见 `AiLoadPressureChecks`，六席指定构筑完整局和模拟负载对照见 `AiFullMatchChecks`。`AiTacticalBrain` 只在该专项用 `[ai-full-spike]` 标记当刻累计耗时首次超过 40 ms 的席位。`AiIntegrationAndPerfChecks` 分开统计[五席开局与后续诊断窗口](../verification/ai-match-v1.md#五席性能诊断)。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 数值平衡、伤害公式、成长与经济检查。全角色六秒受压对照见 `RosterPressureChecks`、`PressureTrial` 和 `PressureRotation`，青萝护心丹阵的单人及三人实际吸盾见 `QingluoShieldBudgetChecks` |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。墨尘的墨门与联动见 `casters/XuanchenInkPortalChecks`（`xuanchen_ink_portals`），三段音画/边界/八构筑验收见 `casters/XuanchenAcceptanceChecks`（`xuanchen_acceptance`，[双向墨门与镜像阵验收](../verification/xuanchen.md)）；云笙见 `casters/YunshengCovenantChecks`（[双源施法验收](../verification/yunsheng.md)）；刻衡见 `ranged/KehengChecks`、`ranged/KehengTimeTheftChecks`、`ranged/KehengVisualChecks` 与 `ranged/KehengAcceptanceChecks`（[缓时与擦弹验收](../verification/keheng.md)）；寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体、范围技能与千里冰封收阵顺序见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`）；青萝的灵苞与 Q/W/E-B 见 `casters/QingluoBudChecks`（`qingluo_buds`），E-A/R-A/R-B 与八套构筑逐刻回归见 `casters/QingluoZoneUltChecks`（`qingluo_zone_ult`），事件核验与异常回归见 `casters/QingluoAcceptanceChecks`（`qingluo_acceptance`）；伊珂的棱镜定向、二折炮路、实时分光与八套构筑回归见 `ranged/YikeAcceptanceChecks`（`yike_acceptance`，[验收记录](../verification/yike.md)）；落霞的弓姿原型、甜区机制与三段全项验收见 `ranged/LuoxiaBowPrototypeChecks`、`ranged/LuoxiaChecks`（`luoxia`）、`ranged/LuoxiaSweetSpotChecks`（`luoxia_sweet_spot`）与 `ranged/LuoxiaAcceptanceChecks`（`luoxia_acceptance`，[满弓甜区与撤步瞬弦验收](../verification/luoxia.md)） |
-| `client/` | 客户端 UI、HUD、小地图与战术地图（`TacticalMapChecks`）、按键提示、渲染烟测与客户端入口。赤霄连续施法见 `ChixiaoVfxCapture`，青萝灵苞、急救和借命采集见 `QingluoVfxCapture`，墨尘阵旗与墨门双阵采集见 `XuanchenVfxCapture`，伊珂双姿态、转角双镜、重轰与多视角分光逐刻采集见 `YikeVfxCapture`，落霞第一/第三人称拉弓、霞痕、穿透与双终极采帧见 `LuoxiaVfxCapture`，刻衡细剑与八技能采帧见 `KehengVfxCapture`，听虚·界一三人称全姿态与全技能采帧见 `JiePoseCapture`，与凌渊共用测试相机 `TrainingCamera` |
+| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口。赤霄连续施法见 `ChixiaoVfxCapture`，青萝灵苞、急救和借命采集见 `QingluoVfxCapture`，墨尘阵旗与墨门双阵采集见 `XuanchenVfxCapture`，伊珂双姿态、转角双镜、重轰与多视角分光逐刻采集见 `YikeVfxCapture`，落霞第一/第三人称拉弓、霞痕、穿透与双终极采帧见 `LuoxiaVfxCapture`，刻衡细剑与八技能采帧见 `KehengVfxCapture`，听虚·界一三人称全姿态与全技能采帧见 `JiePoseCapture`，与凌渊共用测试相机 `TrainingCamera` |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查（听虚·界一三人称 30/60/120 fps 运动学、连续性、镜像与顿挫围栏见 `JieMotionChecks`） |
 | `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |
 

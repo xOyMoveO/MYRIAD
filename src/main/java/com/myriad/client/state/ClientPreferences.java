@@ -20,6 +20,7 @@ public final class ClientPreferences {
         HURT(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
         FOV(2,100,0,100), WEAPON_MOTION(2), DIM(2), FLASH_LIMIT(2,0,0,1),
         OWN_SKILLS(2,100,0,100), OTHER_FX(2,100,0,100), HIT_STOP(2), RIVET_CALLOUTS(2,0,0,1), MATCH_BGM(2,80,0,100),
+        SIGNAL_SOUND(0),
         SULAN_COSMETICS(2), SULAN_QUALITY(2,2,0,3), SULAN_CAMERA(2),
         FENJUE_COSMETICS(2), FENJUE_TRAIL(2), FENJUE_HIT_STOP(2),
         CHIXIAO_COSMETICS(2), TIANXING_COSMETICS(2), LINGYUAN_COSMETICS(2), HANZE_COSMETICS(2),
@@ -28,7 +29,7 @@ public final class ClientPreferences {
         YIKE_COSMETICS(2), LUOXIA_COSMETICS(2), KEHENG_COSMETICS(2), JIE_COSMETICS(2),
         QINUO_COSMETICS(2), QINUO_LESSONS(2), QINUO_PREVIEW(2),
         YINZHE_COSMETICS(2), TWIN_LESSONS(2), TWIN_RELAY(2), TWIN_ARROWS(2), TWIN_THREAD(2), TWIN_PATH(2),
-        TWIN_TRANSITION(2), TWIN_INHERIT(2,0,0,1), SIGNAL_SOUND(0);
+        TWIN_TRANSITION(2), TWIN_INHERIT(2,0,0,1);
         public final int page, initial, min, max;
         Option(int page) { this(page,1,0,1); }
         Option(int page,int initial,int min,int max) {
