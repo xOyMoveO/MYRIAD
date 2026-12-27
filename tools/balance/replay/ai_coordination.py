@@ -131,15 +131,25 @@ def measure(frames, scope):
 
 
 def load_game(folder, manifest, case, scope):
-    plan = runner.Case(*(case[k] for k in ("lineup", "seed", "blue", "red", "swap")))
-    require(isinstance(plan.lineup, str) and sorted(plan.lineup) == list("012345")
-            and type(plan.seed) is int and type(plan.swap) is bool
+    plan = runner.Case(*(case[k] for k in ("lineup", "seed", "blue", "red", "swap")), builds=case.get("builds"))
+    ids = runner.parse_lineup(plan.lineup)
+    require(type(plan.seed) is int and type(plan.swap) is bool
+            and (plan.builds is None or "," in plan.lineup and isinstance(plan.builds, str)
+                 and re.fullmatch("[AB]{6}", plan.builds))
             and plan.blue in stats.TIERS and plan.red in stats.TIERS and case["name"] == plan.name, "invalid_plan")
     path = folder / "summaries" / (plan.name + ".json")
     raw = path.read_bytes()
     data = json.loads(raw)
     stats.validate(data)
-    require(manifest.get("forcedBuilds") == data.get("forcedBuilds"), "manifest_build_mismatch")
+    require(manifest.get("forcedBuilds", plan.builds) == data.get("forcedBuilds")
+            and (plan.builds is None or plan.builds == data.get("forcedBuilds")), "manifest_build_mismatch")
+    require(("," in plan.lineup) == ("buildOptions" in data), "manifest_roster_mismatch")
+    if "buildOptions" in data:
+        require(tuple(row[0] for row in data["buildOptions"]) == ids, "mismatched_build_order")
+        original = (folder / "runs" / plan.name / "runtime-summary.json").read_bytes()
+        require(hashlib.sha256(original).hexdigest() == case["runtimeSha256"]
+                and json.loads(original) == {k: v for k, v in data.items() if k not in ("buildOptions", "forcedBuilds")},
+                "runtime_mismatch")
     game = stats.match(path, raw, False, data, False)
     require(case["exitCode"] == 0 and game["sha256"] == case["sha256"] and game["matchId"] == case["matchId"]
             and game["seed"] == plan.seed and game["arenaId"] == "3v3"
@@ -147,7 +157,7 @@ def load_game(folder, manifest, case, scope):
             and game["rulesSha256"] == case["rulesSha256"] == manifest["snapshot"]["rulesSha256"],
             "manifest_mismatch")
     for i, seat in enumerate(game["seats"]):
-        hero = runner.HEROES[int(plan.lineup[(i + 3*plan.swap) % 6])]
+        hero = ids[(i + 3*plan.swap) % 6]
         require(seat["hero"] == hero and seat["side"] == stats.SIDES[i//3] and seat["build"]
                 and seat["tier"] == (plan.blue if i < 3 else plan.red), "lineup_or_build")
     trace = (folder / "runs" / plan.name / "timeline.jsonl").read_bytes()

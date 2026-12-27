@@ -3,10 +3,15 @@ package com.myriad.game.match;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.chixiao.CrimsonParrySkill;
+import com.myriad.character.skills.chixiao.MountainCleaveSkill;
 import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.character.skills.tianxing.ThunderArcSkill;
 import com.myriad.character.skills.tianxing.ThunderResonanceSkill;
 import com.myriad.character.skills.tianxing.ThunderSlashSkill;
+import com.myriad.character.skills.xuanchen.PairedPortalSkill;
+import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.game.Faction;
@@ -79,6 +84,8 @@ public final class AiHeroDecisionsChecks {
             checkRecast(suite, healer, now + 10, "g2_qingluo_ua");
             checkRecast(suite, hero("hanze"), now + 50, "g2_hanze_ua");
             checkNativeReach(suite, now + 100);
+            checkParry(suite, now + 260);
+            checkGrove(suite, healer, hero("chixiao"), hero("fenjue"), now + 400);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -92,6 +99,54 @@ public final class AiHeroDecisionsChecks {
 
     private static MatchSeat.Spec ai(Faction side, String hero) {
         return MatchSeat.Spec.ai(side, AiDifficulty.NORMAL, AiStatAssist.NONE, hero);
+    }
+
+    private static void checkParry(ArenaFixtureChecks.Suite suite, long now) {
+        suite.clock(now);
+        var fighter = hero("chixiao");
+        var target = hero("tianxing");
+        var seat = AiMatchRuntime.seat(fighter.getUUID());
+        var progression = new AiProgressionManager(CharacterType.CHIXIAO, false);
+        var combat = new AiHeroCombatRouter(CharacterType.CHIXIAO, progression, null, null);
+        var data = PlayerDataProvider.get(fighter);
+        fighter.setPos(334.5, 64, 92.5);
+        fighter.setHealth(fighter.getMaxHealth() * .5f);
+        fighter.setDeltaMovement(Vec3.ZERO);
+        target.setPos(337.5, 64, 92.5);
+        data.setSkillPoints(0);
+        data.setMana(400);
+        data.setSkillLevel("g2_chixiao_mb", 0);
+        for (var skill : List.of(progression.build().normal1Id(), progression.build().majorId())) {
+            data.setSkillLevel(skill, 1);
+            data.setCooldown(skill, 0);
+        }
+        var engage = new AiMicroEngine.Decision(AiMicroEngine.Stance.ENGAGE, target.getUUID(), null,
+                target.position(), null, Vec3.ZERO, false, false);
+        reachAttempt(fighter, combat, engage, now);
+        suite.check(ChixiaoValor.isBracing(fighter), "Chixiao opens with parry under pressure");
+
+        long release = now + CrimsonParrySkill.BRACE_TICKS;
+        suite.clock(release - 1);
+        var obs = AiPerceptionBuilder.observe(fighter.level(), fighter, seat, release - 1);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 51L);
+        var unseen = new AiObservation(release - 1, obs.self(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), obs.arena());
+        suite.check(combat.prepareAimAndMove(fighter, seat, unseen, memory, engage, release + 18).aimPoint() == null,
+                "the parry cannot track a target without a released observation");
+        memory.ingest(obs, release - 1);
+        memory.flushAvailable(release + 19);
+        var aim = combat.prepareAimAndMove(fighter, seat, obs, memory, null, release + 19);
+        suite.check(target.getUUID().equals(aim.targetId()) && !combat.wantsJumpCrit(),
+                "parry keeps tracking the observed target without a new engagement order");
+        // Pressing Q just before release would impose a four-tick rejection backoff.
+        reachAttempt(fighter, combat, engage, release - 1);
+        suite.clock(release);
+        AbilityRuntime.tick(fighter);
+        reachAttempt(fighter, combat, engage, release);
+        var winding = AbilityRuntime.winding(fighter);
+        suite.check(winding != null && winding.skill instanceof MountainCleaveSkill,
+                "no invalid Q during parry delays the first legal cleave");
+        AbilityRuntime.cancel(fighter);
     }
 
     private static void checkNativeReach(ArenaFixtureChecks.Suite suite, long now) throws ReflectiveOperationException {
@@ -286,10 +341,12 @@ public final class AiHeroDecisionsChecks {
         healer.setXRot(0);
         ally.setPos(332.5, 64, 92.5);
         ally.setDeltaMovement(Vec3.ZERO);
-        ally.setHealth(ally.getMaxHealth() * .45f);
+        ally.setHealth(ally.getMaxHealth() * .25f);
         float before = ally.getHealth();
         var data = PlayerDataProvider.get(healer);
         data.setSkillLevel("g2_qingluo_n1", 1);
+        data.setSkillLevel("g2_qingluo_ua", 1);
+        data.setMana(400);
         var seat = AiMatchRuntime.seat(healer.getUUID());
         var combat = new AiHeroCombatRouter(CharacterType.QINGLUO,
                 new AiProgressionManager(CharacterType.QINGLUO, false), null, null);
@@ -304,8 +361,9 @@ public final class AiHeroDecisionsChecks {
         face(healer, aim.aimPoint());
         combat.prepareAimAndMove(healer, seat, obs, memory, null, now + 1);
         combat.onTickCombat(healer, seat, obs, memory, null, healer.motion(), AiActionGateway.INSTANCE, now + 1);
-        suite.check(ally.getHealth() > before && data.getCooldown("g2_qingluo_n1") > 0,
-                "authoritative Q heals the intended teammate");
+        suite.check(ally.getHealth() > before && data.getCooldown("g2_qingluo_n1") > 0
+                        && data.getPlacementType() == 0 && data.getCooldown("g2_qingluo_ua") == 0,
+                "without pressure even a critical ally gets Q rather than the available grove");
         healer.setPos(403, 64, 92);
         ally.setPos(403, 64, 92);
     }
@@ -382,6 +440,61 @@ public final class AiHeroDecisionsChecks {
         fighter.setPos(403, 64, 92);
     }
 
+    private static void checkGrove(ArenaFixtureChecks.Suite suite, AiHeroPlayer healer, AiHeroPlayer ally,
+            AiHeroPlayer enemy, long now) {
+        suite.clock(now);
+        for (var bot : AiMatchRuntime.aiPlayers()) {
+            AbilityRuntime.clear(bot);
+            bot.setPos(403.5, 64, 92.5);
+            bot.setHealth(bot.getMaxHealth());
+            bot.setDeltaMovement(Vec3.ZERO);
+        }
+        healer.setPos(324.5, 64, 92.5);
+        ally.setPos(332.5, 64, 92.5);
+        enemy.setPos(335.5, 64, 92.5);
+        var seat = AiMatchRuntime.seat(healer.getUUID());
+        var data = PlayerDataProvider.get(healer);
+        var progress = new AiProgressionManager(CharacterType.QINGLUO, false);
+        var combat = new AiHeroCombatRouter(CharacterType.QINGLUO, progress, null, null);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 379L);
+        var ult = progress.build().ultimateId();
+        data.setSkillLevel(progress.build().majorId(), 1);
+        data.setSkillLevel(ult, 1);
+        data.setSkillPoints(0);
+        data.clearSkillCooldowns();
+        data.setMana(400);
+        var full = AiPerceptionBuilder.observe(healer.level(), healer, seat, now);
+        suite.check(full.self().skillReady(3) && !full.visibleEnemies().isEmpty(),
+                "the grove is learned and the enemy pressing our ally is visible");
+        combat.prepareAimAndMove(healer, seat, full, memory, null, now);
+        combat.onTickCombat(healer, seat, full, memory, null, healer.motion(), AiActionGateway.INSTANCE, now);
+        suite.check(data.getPlacementType() == 0 && data.getCooldown(ult) == 0,
+                "pressure without a wounded recipient does not spend the grove");
+
+        ally.setHealth(ally.getMaxHealth() * .25f);
+        float before = ally.getHealth();
+        var danger = AiPerceptionBuilder.observe(healer.level(), healer, seat, now + 1);
+        memory.ingest(danger, now + 1);
+        memory.flushAvailable(now + 21);
+        var peel = new AiMicroEngine.Decision(AiMicroEngine.Stance.PEEL_ALLY, enemy.getUUID(), ally.getUUID(),
+                ally.position(), null, Vec3.ZERO, false, false);
+        var obs = memory.latestAvailable();
+        suite.clock(now + 21);
+        combat.prepareAimAndMove(healer, seat, obs, memory, peel, now + 21);
+        combat.onTickCombat(healer, seat, obs, memory, peel, healer.motion(), AiActionGateway.INSTANCE, now + 21);
+        suite.check(data.getPlacementType() == 106, "a threatened critical ally takes priority over Q and E");
+        suite.clock(now + 22);
+        var aim = combat.prepareAimAndMove(healer, seat, obs, memory, peel, now + 22);
+        face(healer, aim.aimPoint());
+        combat.onTickCombat(healer, seat, obs, memory, peel, healer.motion(), AiActionGateway.INSTANCE, now + 22);
+        suite.check(data.getPlacementType() == 0 && data.getCooldown(ult) > 0, "the router confirms R-A");
+        for (int i = 1; i <= 20; i++) {
+            suite.clock(now + 22 + i);
+            AbilityRuntime.tick(healer);
+        }
+        suite.check(ally.getHealth() > before, "the first grove pulse actually heals the threatened ally");
+    }
+
     private static void checkActualWall(ArenaFixtureChecks.Suite suite, AiHeroPlayer frost, AiHeroPlayer enemy, long now) {
         frost.setPos(324.5, 64, 92.5);
         enemy.setPos(329.5, 64, 92.5);
@@ -444,7 +557,9 @@ public final class AiHeroDecisionsChecks {
         for (var hero : AiHeroPool.POOL) {
             for (var skill : FirstGroupSkills.candidates(hero.getId())) {
                 if (!skill.needsPoint()) continue;
-                suite.check(AiHeroCombatRouter.placementMaxRange(hero, 100 + skill.index()) == skill.pointRange(null),
+                double maximum = skill instanceof PairedPortalSkill ? PairedPortalSkill.range(skill.maxRank())
+                        : skill instanceof CloudEscortSkill ? CloudEscortSkill.COVENANT_RANGE : skill.pointRange(null);
+                suite.check(maximum > 0 && AiHeroCombatRouter.placementMaxRange(hero, 100 + skill.index()) == maximum,
                         "authoritative placement reach " + skill.getId());
             }
         }

@@ -16,6 +16,7 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
+import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.CombatChunks;
@@ -75,6 +76,7 @@ public final class AiMatchRuntime {
     private static final Set<UUID> SYNCED_VIEWERS = new HashSet<>();
 
     private static UUID activeMatchId;
+    private static ServerWorkTimer workTimer;
     private static int faultRecoveryTicks = DEFAULT_FAULT_RECOVERY_TICKS;
     private static Function<MatchSeat, AiSeatController> defaultControllerFactory =
             com.myriad.game.ai.tactics.AiBrainFactory::create;
@@ -221,6 +223,7 @@ public final class AiMatchRuntime {
                 throw new IllegalArgumentException("Duplicate seat UUID: " + seat.playerId());
             }
         }
+        workTimer = hasAiSeats() ? new ServerWorkTimer() : null;
         AiMatchTelemetry.beginMatch(matchId, seats);
     }
 
@@ -525,6 +528,61 @@ public final class AiMatchRuntime {
     }
 
     /**
+     * In 26.3 vanilla tallies tickTimesNanos before Fabric's END_SERVER_TICK, omitting the
+     * match, AI, lanes and vision. Measure from before tickChildren through the default end
+     * callbacks, excluding sleep. Consume only the previous, fully completed playing tick.
+     */
+    private static final class ServerWorkTimer {
+        int tick;
+        long targetNanos;
+        long startedNanos;
+        long completedNanos;
+        long gameTime = Long.MIN_VALUE;
+        boolean playing;
+
+        static long target(MinecraftServer server) {
+            var rate = server.tickRateManager();
+            return server.isPaused() || rate.isFrozen() || rate.isSprinting() || !rate.runsNormally()
+                    ? 0L : rate.nanosecondsPerTick();
+        }
+
+        void start(MinecraftServer server) {
+            long target = target(server);
+            if (server.getTickCount() != tick + 1 || targetNanos != target) completedNanos = 0L;
+            tick = server.getTickCount();
+            targetNanos = target;
+            playing = false;
+            if (target > 0) startedNanos = System.nanoTime();
+        }
+
+        boolean valid(MinecraftServer server) {
+            return targetNanos > 0 && server.getTickCount() == tick && target(server) == targetNanos;
+        }
+
+        void observe(MinecraftServer server, long now) {
+            boolean consecutive = gameTime == now - 1 && valid(server);
+            AiSchedulerBudget.observeServerTick(now, consecutive ? completedNanos : 0L, targetNanos);
+            completedNanos = 0L;
+            gameTime = now;
+            playing = true;
+        }
+
+        void finish(MinecraftServer server) {
+            completedNanos = playing && valid(server) && server.overworld().getGameTime() == gameTime
+                    ? System.nanoTime() - startedNanos : 0L;
+            playing = false;
+        }
+    }
+
+    public static void startServerWork(MinecraftServer server) {
+        if (workTimer != null) workTimer.start(server);
+    }
+
+    public static void finishServerWork(MinecraftServer server) {
+        if (workTimer != null) workTimer.finish(server);
+    }
+
+    /**
      * Main per-server-tick AI execution loop: runs controller decisions, single-tick authoritative
      * movement & player ticks, BaseRules, and abnormal stall detection/recovery/abort fallback.
      */
@@ -548,7 +606,7 @@ public final class AiMatchRuntime {
 
         // Include ticks spent waiting for respawn in the match-wide AI time distribution.
         if (phase == GameManager.Phase.PLAYING) {
-            com.myriad.game.ai.engine.AiSchedulerBudget.beginTick(gameTime);
+            workTimer.observe(server, gameTime);
         }
         // Snapshot iteration list so an abort/cleanup inside the loop exits safely.
         List<UUID> ids = new ArrayList<>(AI_PLAYERS.keySet());
@@ -730,6 +788,8 @@ public final class AiMatchRuntime {
         SEATS.clear();
         SYNCED_VIEWERS.clear();
         activeMatchId = null;
+        workTimer = null;
+        AiSchedulerBudget.clearPressure();
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
         com.myriad.game.ai.tactics.AiTeamCoordinator.clearGlobal();
         com.myriad.game.ai.tactics.AiTeamSignalCoordinator.clearGlobal();

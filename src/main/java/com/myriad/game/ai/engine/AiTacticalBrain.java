@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.Myriad;
+import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
@@ -14,6 +16,10 @@ import net.minecraft.world.phys.Vec3;
 
 /** Runs one seat from delayed, team-visible observations to legal movement and combat inputs. */
 public final class AiTacticalBrain implements AiSeatController {
+    private static final boolean TRACE_MATCH_SPIKES = Boolean.getBoolean("fabric-api.gametest")
+            && "myriad:ai_full_match".equals(System.getProperty("fabric-api.gametest.filter"));
+    private static final long SPIKE_NS = 40_000_000L;
+
     @FunctionalInterface
     public interface MacroAdvisor {
         Vec3 planGoal(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime);
@@ -49,6 +55,10 @@ public final class AiTacticalBrain implements AiSeatController {
         default void reset() {}
 
         default boolean wantsJumpCrit() { return true; }
+
+        default AiMotionController.MoveInput travel(AiMotionController.MoveInput step, long now) {
+            return step;
+        }
 
         record AimAndMoveOverride(
                 Vec3 aimPoint,
@@ -102,6 +112,10 @@ public final class AiTacticalBrain implements AiSeatController {
     private AiMicroEngine.Decision cachedMicro;
     private boolean legitimatelyWaiting;
     private long lastMacroTick = Long.MIN_VALUE;
+    private boolean postponedMacro;
+    private boolean microNeedsGoal;
+    private float lastMicroHealth;
+    private long macroEvaluations, microEvaluations, deferredMacros, deferredMicros;
     private long nextJumpDecision;
 
     public AiTacticalBrain(MatchSeat seat, long seed) {
@@ -124,6 +138,13 @@ public final class AiTacticalBrain implements AiSeatController {
     public AiMicroEngine.Decision lastMicroDecision() { return cachedMicro; }
     public MacroAdvisor macroAdvisor() { return macroAdvisor; }
     public HeroCombatPlugin heroPlugin() { return heroPlugin; }
+
+    /** Controller lifetime counts. Deferrals count scheduled slots yielded during safe travel,
+     * separately from planning budget rejections and the number of decisions actually executed. */
+    public long macroEvaluations() { return macroEvaluations; }
+    public long microEvaluations() { return microEvaluations; }
+    public long deferredMacros() { return deferredMacros; }
+    public long deferredMicros() { return deferredMicros; }
 
     @Override
     public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
@@ -148,39 +169,12 @@ public final class AiTacticalBrain implements AiSeatController {
             legitimatelyWaiting = false;
 
             // Only our own state bypasses reaction latency. Never merge a fresh enemy or projectile.
-            AiDifficulty diff = reactionBuffer.difficulty();
             if (macroAdvisor != null) macroAdvisor.observe(delayed, seat, gameTime);
             AiObservation effectiveObs = delayed.withSelf(rawObs.self());
 
-            // 2. Staggered macro planning (8 ticks per seat; fast refresh when retreating/fountain).
-            boolean allowExpensivePlan = AiSchedulerBudget.tryConsumePlanningBudget(gameTime);
-            boolean recoveringNow = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
-            boolean needFastMacroRefresh = recoveringNow
-                    || effectiveObs.self().inOwnFountain()
-                    || (cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT);
-            boolean tactical = cachedMicro == null || AiSchedulerBudget.shouldRunTactical(seat.seatIndex(), diff, gameTime);
-            boolean interrupt = tactical && macroAdvisor != null && macroAdvisor.interrupt(effectiveObs, gameTime);
-            if (cachedMacroGoal == null || interrupt
-                    || (allowExpensivePlan && (gameTime - lastMacroTick >= 12L
-                            || AiSchedulerBudget.shouldRunMacro(seat.seatIndex(), gameTime)
-                            || (needFastMacroRefresh && Math.floorMod(gameTime + seat.seatIndex(), 4L) == 0L)))) {
-                lastMacroTick = gameTime;
-                cachedMacroGoal = macroAdvisor != null
-                        ? macroAdvisor.planGoal(effectiveObs, reactionBuffer, seat, gameTime)
-                        : defaultLaneGoal(effectiveObs);
-            }
-
-            // 3. A teammate's new order cannot change this seat's micro before it adopts that goal.
-            boolean recovering = macroAdvisor != null && macroAdvisor.isRecoveringToFountain();
-            boolean dedicatedPve = macroAdvisor != null && macroAdvisor.isDedicatedPveTask();
-            boolean defendingBase = macroAdvisor != null && macroAdvisor.isDefendingBase();
-            if (tactical) {
-                AiTeamCoordinator.TeamPlan teamPlan = macroAdvisor == null
-                        ? AiTeamCoordinator.TeamPlan.EMPTY : macroAdvisor.teamPlan();
-                cachedMicro = microEngine.evaluate(
-                        effectiveObs, reactionBuffer, cachedMacroGoal, recovering, dedicatedPve, defendingBase,
-                        macroAdvisor != null && macroAdvisor.isDisengaging(), teamPlan, gameTime);
-            }
+            // 2–3. Only repeated travel decisions may yield. Always prepare fresh combat inputs below.
+            boolean allowExpensivePlan = AiSchedulerBudget.tryConsumePlanningBudget(seat.seatIndex(), gameTime);
+            refreshDecisions(effectiveObs, seat, gameTime, allowExpensivePlan);
 
             // Preserve the selected target between tactical evaluations. Only update from released clues.
             Vec3 aimPoint = cachedMicro.aimPoint();
@@ -193,6 +187,7 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 4. Every-tick real-map navigation + single authoritative move & aim submission.
             if (RecallSystem.isChanneling(player)) {
+                boolean defendingBase = macroAdvisor != null && macroAdvisor.isDefendingBase();
                 double cancelThreatR2 = defendingBase ? 81.0 : 196.0;
                 boolean closeThreat = false;
                 for (var e : effectiveObs.visibleEnemies()) {
@@ -233,6 +228,7 @@ public final class AiTacticalBrain implements AiSeatController {
                         finalMove.forward(), finalMove.strafe(), true, finalMove.sprint(), false);
             }
             if (combatOverride.moveOverride() == null) {
+                if (heroPlugin != null) finalMove = heroPlugin.travel(finalMove, gameTime);
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
             } else {
                 motion.submitMove(finalMove, gameTime);
@@ -280,8 +276,110 @@ public final class AiTacticalBrain implements AiSeatController {
                 }
             }
         } finally {
-            AiSchedulerBudget.recordSpend(gameTime, System.nanoTime() - startNs);
+            long spent = System.nanoTime() - startNs;
+            AiSchedulerBudget.recordSpend(gameTime, spent);
+            if (TRACE_MATCH_SPIKES) {
+                // Log the first crossing only. Subsequent seats can still add to the final tick total.
+                long total = AiSchedulerBudget.currentTickSpentNanos();
+                if (total > SPIKE_NS && total - spent <= SPIKE_NS) {
+                    var gm = GameManager.get();
+                    Myriad.LOGGER.info("[ai-full-spike] tick={} playTick={} phase={} seat={} hero={} seatNs={} throughSeatNs={} stance={} pressure={}",
+                            gameTime, gm.getMatchElapsedTicks(gameTime), gm.getPhase(), seat.seatIndex(),
+                            seat.lockedCharacterId(), spent, total, cachedMicro == null ? null : cachedMicro.stance(),
+                            AiSchedulerBudget.pressureLevel());
+                }
+            }
         }
+    }
+
+    private void refreshDecisions(AiObservation obs, MatchSeat seat, long now, boolean allowPlan) {
+        int index = seat.seatIndex();
+        AiDifficulty difficulty = reactionBuffer.difficulty();
+        boolean tactical = cachedMicro == null || AiSchedulerBudget.shouldRunTactical(index, difficulty, now);
+        boolean interrupt = tactical && macroAdvisor != null && macroAdvisor.interrupt(obs, now);
+        boolean fast = obs.self().inOwnFountain() || macroAdvisor != null && macroAdvisor.isRecoveringToFountain()
+                || cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
+        int pressure = AiSchedulerBudget.pressureLevel();
+        boolean slot = AiSchedulerBudget.shouldRunMacro(index, now);
+
+        // Keep the reserved 8-tick phase. Yield one in three slots when busy, one in two
+        // when critical. Never yield twice, even across load transitions. Resume on contact.
+        long age = cachedMacroGoal == null ? 0 : now - lastMacroTick;
+        long macroPhase = now + index * 3L;
+        boolean yieldMacro = pressure > 0 && slot && !postponedMacro && age <= 8L
+                && Math.floorMod(macroPhase, pressure == 1 ? 24L : 16L) == 0L;
+        // Align alternate tactical slots with macro handoffs. For every third slot use
+        // the tactical phase instead, so three seats do not all wake on the same tick.
+        boolean yieldMicro = pressure > 0 && tactical && !microNeedsGoal
+                && Math.floorMod((pressure == 1 ? macroPhase : now + index)
+                        / AiSchedulerBudget.tacticalPeriod(difficulty), pressure + 1) != 0;
+        boolean checkRoute = allowPlan && (yieldMacro || postponedMacro && tactical);
+        boolean travel = pressure > 0 && !fast && !interrupt && (yieldMicro || checkRoute)
+                && quietTravel(obs);
+        boolean due = slot || fast && Math.floorMod(now + index, 4L) == 0L
+                || (postponedMacro ? age >= 16L || tactical && !travel : age >= 12L);
+        if (cachedMacroGoal == null || interrupt || allowPlan && due) {
+            if (travel && yieldMacro) {
+                postponedMacro = true;
+                deferredMacros++;
+            } else {
+                cachedMacroGoal = macroAdvisor != null
+                        ? macroAdvisor.planGoal(obs, reactionBuffer, seat, now)
+                        : defaultLaneGoal(obs);
+                lastMacroTick = now;
+                postponedMacro = false;
+                microNeedsGoal = true;
+                macroEvaluations++;
+            }
+        }
+
+        if (!tactical) return;
+        // Thin only the seat's own tactical slots. A new goal always reaches micro on
+        // its first regular opportunity, including when a macro landed between slots.
+        if (travel && yieldMicro && !microNeedsGoal) {
+            deferredMicros++;
+            return;
+        }
+        cachedMicro = microEngine.evaluate(obs, reactionBuffer, cachedMacroGoal,
+                macroAdvisor != null && macroAdvisor.isRecoveringToFountain(),
+                macroAdvisor != null && macroAdvisor.isDedicatedPveTask(),
+                macroAdvisor != null && macroAdvisor.isDefendingBase(),
+                macroAdvisor != null && macroAdvisor.isDisengaging(),
+                macroAdvisor == null ? AiTeamCoordinator.TeamPlan.EMPTY : macroAdvisor.teamPlan(), now);
+        microNeedsGoal = false;
+        lastMicroHealth = obs.self().health();
+        microEvaluations++;
+    }
+
+    /** Uses released contacts, including our last sighting, and immediate self state only. */
+    private boolean quietTravel(AiObservation obs) {
+        var self = obs.self();
+        if (cachedMacroGoal == null || cachedMicro == null || cachedMicro.stance() != AiMicroEngine.Stance.POKE
+                || cachedMicro.focusEnemyId() != null || cachedMicro.protectAllyId() != null || cachedMicro.allowTowerDive()
+                || cachedMicro.moveGoal() == null || cachedMicro.moveGoal().distanceToSqr(cachedMacroGoal) > 1
+                || self.pos().distanceToSqr(cachedMacroGoal) < 8 * 8) return false;
+        if (self.health() < lastMicroHealth || self.hpRatio() < .7f || self.manaRatio() < .2f
+                || self.isCrowdControlled() || self.casting() || self.dashing()) return false;
+        if (!obs.teamSignals().isEmpty() || !obs.visibleHazards().isEmpty() || !obs.visibleBarriers().isEmpty()) return false;
+        if (macroAdvisor != null && (macroAdvisor.isDefendingBase() || macroAdvisor.isDisengaging())) return false;
+        for (var enemy : reactionBuffer.trackedEnemies()) {
+            if (self.pos().distanceToSqr(enemy.lastKnownPos) <= 40 * 40) return false;
+        }
+        for (var ally : obs.allies()) {
+            if (ally.alive() && (ally.crowdControlled() || ally.underEnemyTower() || ally.hpRatio() < .7f)
+                    && self.pos().distanceToSqr(ally.pos()) <= 20 * 20) return false;
+        }
+        for (var obj : obs.objectives()) {
+            if (obj.faction() == self.faction()) continue;
+            // Include the active wave and custom tower ranges, regardless of elevation.
+            double reach = obj.isMinion() ? 30 : Math.max(30, AiTerritorySafety.effectiveDefenseRange(obj) + 3);
+            double dx = obj.pos().x - self.pos().x, dz = obj.pos().z - self.pos().z;
+            if (dx * dx + dz * dz <= reach * reach) return false;
+        }
+        for (var camp : obs.camps()) {
+            if (camp.alive() && self.pos().distanceToSqr(camp.pos()) <= 20 * 20) return false;
+        }
+        return !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, self.pos());
     }
 
     @Override
@@ -315,6 +413,8 @@ public final class AiTacticalBrain implements AiSeatController {
         cachedMicro = null;
         cachedMacroGoal = null;
         lastMacroTick = Long.MIN_VALUE;
+        postponedMacro = microNeedsGoal = false;
+        lastMicroHealth = 0;
         nextJumpDecision = 0L;
         legitimatelyWaiting = waiting;
     }

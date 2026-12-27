@@ -70,7 +70,16 @@ final class AiCombatFootwork {
                 Vec3 velocity = target.lastKnownVel.multiply(1, 0, 1);
                 if (velocity.lengthSqr() > 0.16) velocity = velocity.normalize().scale(0.4);
                 Vec3 intercept = enemy.add(velocity.scale(lead));
-                goal = keepDistance(from, intercept, distance < 3.1 ? 1.65 : 1.05);
+                // A spear tip or the edge of a crescent needs room. The escape and
+                // body-block paths above still take precedence over trading at ideal reach.
+                double spacing = switch (self.characterId()) {
+                    case "cendu" -> 5.35;
+                    case "jie", "huzuo" -> 2.85;
+                    case "lingyuan", "sulan", "rivet", "yinzhe", "keheng" -> 2.55;
+                    case "shuo", "yingxiao" -> 2.35;
+                    default -> distance < 3.1 ? 1.65 : 1.05;
+                };
+                goal = keepDistance(from, intercept, spacing);
                 // Approach ranged fire from one side, but close the last gap directly.
                 if (!easy && !target.crowdControlled && distance > 6.5 && distance < 21.0
                         && target.role.isRanged()) {
@@ -80,14 +89,21 @@ final class AiCombatFootwork {
         } else {
             // It is possible to shoot one enemy and kite away from another.
             Vec3 threat = nearestThreat(obs, target, easy);
-            double minimum = self.role() == AiHeroPool.Role.RANGED_DPS ? 10.5 : 8.5;
-            double ideal = minimum + 2.5;
+            // Yike loses her basic at ten blocks. Leave a small margin to account
+            // for sideways movement and the delay before the next observation.
+            boolean shortCannon = "yike".equals(self.characterId());
+            double minimum = switch (self.characterId()) {
+                case "yike" -> 7.5;
+                case "qinuo" -> 9;
+                default -> self.role() == AiHeroPool.Role.RANGED_DPS ? 10.5 : 8.5;
+            };
+            double ideal = shortCannon ? 9.1 : minimum + 2.5;
             if (from.distanceToSqr(threat) < minimum * minimum) {
                 goal = keepDistance(from, threat, ideal);
                 if (from.distanceToSqr(goal) < 0.25) goal = obs.arena().ownFountain();
             } else if (self.role() == AiHeroPool.Role.SUPPORT) {
                 goal = supportPosition(obs, protectedAlly, enemy);
-            } else if (distance > ideal + 2.25) {
+            } else if (distance > (shortCannon ? 9.55 : ideal + 2.25)) {
                 goal = keepDistance(from, enemy, ideal);
             } else {
                 goal = easy || target.crowdControlled ? from : from.add(lateral.scale(hard ? 2.8 : 2.0));

@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * First-batch 6-hero AI playable pool and role-archetype knowledge across all active heroes.
+ * AI playable pool and role knowledge for team composition and positioning.
  *
  * <p>Humans may choose any active character; AI seats choose strictly from
  * {@link #POOL} while recognizing all heroes' roles for balanced team-filling and highlight
@@ -38,32 +38,44 @@ public final class AiHeroPool {
         }
     }
 
-    /** First-batch 6-hero AI pool mandated by #360. */
+    /** Opt in only after a hero has an executable combat policy and tested progression. */
     public static final List<CharacterType> POOL = List.of(
             CharacterType.CHIXIAO,
             CharacterType.FENJUE,
             CharacterType.HANZE,
             CharacterType.LUOXIA,
             CharacterType.QINGLUO,
-            CharacterType.TIANXING);
+            CharacterType.TIANXING,
+            CharacterType.YIKE,
+            CharacterType.XUANCHEN,
+            CharacterType.YUNSHENG,
+            CharacterType.KEHENG,
+            CharacterType.LINGYUAN,
+            CharacterType.SULAN,
+            CharacterType.YINGXIAO,
+            CharacterType.JIE,
+            CharacterType.CENDU,
+            CharacterType.RIVET,
+            CharacterType.SHUO,
+            CharacterType.QINUO,
+            CharacterType.YINZHE,
+            CharacterType.HUZUO);
 
     private static final EnumSet<CharacterType> POOL_SET = EnumSet.copyOf(POOL);
     private static final Map<CharacterType, Role> ROLE_MAP = new EnumMap<>(CharacterType.class);
 
     static {
-        // First-batch 6 AI heroes
         ROLE_MAP.put(CharacterType.CHIXIAO, Role.VANGUARD);
         ROLE_MAP.put(CharacterType.FENJUE, Role.BRUISER);
         ROLE_MAP.put(CharacterType.HANZE, Role.MAGE);
         ROLE_MAP.put(CharacterType.LUOXIA, Role.RANGED_DPS);
         ROLE_MAP.put(CharacterType.QINGLUO, Role.SUPPORT);
         ROLE_MAP.put(CharacterType.TIANXING, Role.ASSASSIN);
-        // Other active heroes recognized for draft composition & team-highlight synergy
         ROLE_MAP.put(CharacterType.RIVET, Role.VANGUARD);
         ROLE_MAP.put(CharacterType.CENDU, Role.VANGUARD);
         ROLE_MAP.put(CharacterType.LINGYUAN, Role.BRUISER);
         ROLE_MAP.put(CharacterType.SULAN, Role.BRUISER);
-        ROLE_MAP.put(CharacterType.KEHENG, Role.RANGED_DPS);
+        ROLE_MAP.put(CharacterType.KEHENG, Role.BRUISER);
         ROLE_MAP.put(CharacterType.YIKE, Role.MAGE);
         ROLE_MAP.put(CharacterType.XUANCHEN, Role.MAGE);
         ROLE_MAP.put(CharacterType.YUNSHENG, Role.SUPPORT);
@@ -107,7 +119,7 @@ public final class AiHeroPool {
     }
 
     /**
-     * Returns available heroes from the 6-hero pool ordered by closest archetype similarity to
+     * Returns available heroes from the AI pool ordered by closest archetype similarity to
      * {@code target}, excluding {@code forbidden}.
      */
     public static List<CharacterType> orderedSubstitutes(CharacterType target, Collection<CharacterType> forbidden) {

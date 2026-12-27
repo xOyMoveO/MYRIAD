@@ -1,5 +1,6 @@
 package com.myriad.game.ai.tactics;
 
+import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
@@ -63,6 +64,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private AiTeamOrders.Revision adopted = AiTeamOrders.Revision.NONE;
     private Plan lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
     private boolean recoveringToFountain;
+    private boolean rescue;
+
+    void requestRescue(boolean value) { rescue = value; }
 
     // Explicit macro task commitment (hysteresis) preventing half-way camp <-> mid oscillation!
     private Directive committedDirective;
@@ -112,6 +116,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
      * long-horizon planning was deferred. A newer team proposal alone is never an interrupt. */
     @Override
     public boolean interrupt(AiObservation obs, long now) {
+        if (rescue && !recoveringToFountain) return true;
         if (!adopted.valid(obs, now)) return true;
         if (isDefendingBase()) return threatenedBase(obs, now) == null;
         var self = obs.self();
@@ -148,6 +153,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (publisher != null) AiTeamCoordinator.leave(publisher);
         publisher = null;
         adopted = AiTeamOrders.Revision.NONE;
+        rescue = false;
         recoveringToFountain = false;
         disengaging = false;
         lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
@@ -255,7 +261,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
 
         // On a starved server a revoked objective must not hold the last offensive goal.
-        if (publisher != null && AiSchedulerBudget.isOverBudget(gameTime)) {
+        if (publisher != null && AiSchedulerBudget.isOverBudget(seat.seatIndex(), gameTime)) {
             clearCommitment();
             var next = AiTeamCoordinator.nextEnemyStructure(obs, myFaction);
             return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, midLaneAnchor(obs, next)), "await_plan");
@@ -726,7 +732,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (hpRatio > 0.35f || hpRatio < 0.12f) return false;
         for (var ally : obs.allies()) {
             if (!ally.alive() || ally.crowdControlled()) continue;
-            double reach = ally.role().isRanged() ? 12.0 : 4.0;
+            double reach = "yike".equals(ally.characterId()) ? YikeBasicAttack.RANGE - .2
+                    : ally.role().isRanged() ? 12.0 : 3.3;
             if (ally.role().isDamageCarry() && ally.pos().distanceToSqr(enemyMinion.pos()) <= reach * reach) {
                 return true;
             }
@@ -784,7 +791,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 : target.subtract(center).multiply(1, 0, 1).normalize();
         if (dir == null || dir.lengthSqr() < .01) dir = AiTerritorySafety.laneAxisToEnemy(obs);
         if (dir == null) return new Plan(Directive.DEFEND_BASE, center, "base_alarm");
-        double range = self.role().isRanged() ? (self.role() == AiHeroPool.Role.RANGED_DPS ? 12 : 10)
+        double range = "yike".equals(self.characterId()) ? YikeBasicAttack.RANGE - 1.5
+                : self.role().isRanged() ? (self.role() == AiHeroPool.Role.RANGED_DPS ? 12 : 10)
                 : clear ? 1.7 : backed ? 2.5 : 6.5;
         double cap = outnumbered ? 7.5 : backed ? 15 : 11;
         double advance = target == null ? 4 : Math.clamp(Math.sqrt(clear ? waveD2 : heroD2) - range, 2.5, cap);
@@ -822,6 +830,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         var self = obs.self();
         if (!self.alive()) {
             recoveringToFountain = false;
+            return;
+        }
+        // A healthy survivor can still be on a short deadline to save the hero.
+        if (rescue) {
+            recoveringToFountain = true;
             return;
         }
         double distToFountain = self.pos().distanceTo(obs.arena().ownFountain());
@@ -1061,6 +1074,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         double standOff = escorted
                 ? (ranged ? Math.min(10.5, Math.max(7.5, defenseR - 4.0)) : 2.8)
                 : (defenseR + 2.2);
+        // Artillery mode cannot shoot buildings. Leave room for formation spread and the raised pedestal.
+        if (escorted && "yike".equals(self.characterId())) {
+            standOff = Math.min(standOff, YikeBasicAttack.RANGE - 1.5);
+        }
         Vec3 towardHome = obs.arena().ownFountain().subtract(struct.pos()).multiply(1, 0, 1);
         Vec3 base = towardHome.lengthSqr() > 1.0E-4
                 ? struct.pos().add(towardHome.normalize().scale(standOff))
@@ -1211,29 +1228,30 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return AiTerritorySafety.clampGoalToSafeTerritory(obs, shifted, false);
     }
 
-    /**
-     * Positions heroes AROUND the giant 5.87b-wide Rift Crab instead of walking straight into its
-     * center hitbox and getting wedged inside it:
-     * - Ranged heroes (Mage/ADC/Support) hold a 7.2-8.8b fanned arc on the approach side.
-     * - Melee heroes stand cleanly at the 3.8b outer shell edge (reachable for melee, never wedged!).
-     */
+    /** Face the crab from the approach side. Most attacks test the shell, Jie tests the center. */
     private static Vec3 computeCrabContestSpot(
             AiObservation obs, AiObservation.CampView crab, MatchSeat seat) {
         if (obs == null || crab == null) return null;
         Vec3 crabPos = crab.pos();
         boolean ranged = obs.self().role().isRanged();
-        double standoff = ranged ? 7.8 : 3.8;
+        boolean centerStrike = "jie".equals(obs.self().characterId());
+        double standoff = centerStrike ? 3.18 : ranged ? 7.8 : 3.8;
 
         // Base the fan on the approach side, not the actor's current position. Adding
         // a lateral offset to the latter every poll sends the actor orbiting the crab.
         Vec3 toOwn = obs.arena().ownFountain().subtract(crabPos).multiply(1, 0, 1);
         Vec3 dir = toOwn.lengthSqr() > 1.0E-4 ? toOwn.normalize() : new Vec3(0, 0, -1);
+        if (centerStrike) {
+            // The box is 5.45 wide. A diagonal approach can stop outside the 3.5 block slash.
+            dir = Math.abs(dir.x) > Math.abs(dir.z) ? new Vec3(Math.signum(dir.x), 0, 0)
+                    : new Vec3(0, 0, Math.signum(dir.z));
+        }
         Vec3 perp = new Vec3(-dir.z, 0, dir.x);
         double angleSpread = switch (obs.self().role()) {
             case SUPPORT -> -3.4;
             case MAGE -> 2.8;
             case RANGED_DPS -> -2.6;
-            default -> (seat != null && (seat.seatIndex() & 1) == 0) ? 1.4 : -1.4;
+            default -> centerStrike ? .35 : (seat != null && (seat.seatIndex() & 1) == 0) ? 1.4 : -1.4;
         };
 
         Vec3 candidate = crabPos.add(dir.scale(standoff)).add(perp.scale(angleSpread));

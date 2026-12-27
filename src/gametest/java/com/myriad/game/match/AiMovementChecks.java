@@ -105,6 +105,7 @@ public final class AiMovementChecks {
             hero.stopUsingItem();
             checkUnevenRoute(suite, hero);
             checkGuardedOpening(suite, hero);
+            checkBridge(suite, hero);
         } finally {
             hero.discardEphemeralResources();
             hero.discard();
@@ -210,6 +211,46 @@ public final class AiMovementChecks {
         }
         suite.check(!enteredTower && hero.position().distanceToSqr(goal) <= 1.44,
                 "safe detour survives the change in planning distance, ticks=" + ticks + " pos=" + hero.position());
+    }
+
+    private static void checkBridge(ArenaFixtureChecks.Suite suite, AiHeroPlayer hero) {
+        var level = hero.level();
+        var origin = new BlockPos(848, 81, 296);
+        for (int x = -2; x <= 14; x++) {
+            int halfWidth = x <= 1 || x >= 11 ? 2 : 0;
+            for (int z = -halfWidth; z <= halfWidth; z++) {
+                level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        var center = Vec3.atBottomCenterOf(origin.east(6));
+        for (int direction : new int[]{1, -1}) {
+            var start = center.add(-6 * direction, 0, 0);
+            var goal = center.add(6 * direction, 0, 0);
+            place(hero, start, -90 * direction);
+            AiArenaNavGrid.clear();
+            var base = observe(hero, false, false, List.of());
+            long first = direction == 1 ? 1200 : 1400;
+            AiArenaNavGrid.ensureReady(level, base, first);
+            var wall = new AiObservation.BarrierView(7, false, center, new Vec3(1, 0, 0), 2, .65, 28);
+            var blocked = new AiObservation(first, base.self(), List.of(), List.of(), List.of(), List.of(),
+                    List.of(wall), List.of(), List.of(), base.arena());
+            var nav = new AiNavigator();
+            int ticks = 0;
+            while (ticks < 140 && hero.position().distanceToSqr(goal) > 1) {
+                long now = first + ticks++;
+                boolean ice = ticks > 4 && ticks <= 32;
+                var obs = (ice ? blocked : base).withSelf(observe(hero, false, false, List.of()).self());
+                var step = nav.step(level, hero, obs, goal, false, ticks % 3 != 0, now);
+                hero.motion().submitNavigation(step.move(), hero.getYRot(), now);
+                hero.motion().submitAim(step.desiredYaw(), 0, 32, now);
+                hero.tickAuthoritative(now);
+                suite.check(hero.getY() >= start.y && (!ice || (hero.getX() - center.x) * direction < 0),
+                        "a visible wall across the only bridge cannot be crossed or bypassed over the void");
+            }
+            suite.check(ticks > 32 && hero.position().distanceToSqr(goal) <= 1 && nav.stuckStage() < 2,
+                    "resume across the one-block bridge after thaw, direction " + direction
+                            + " ticks " + ticks + " position " + hero.position());
+        }
     }
 
     private static double drawingTravel(AiHeroPlayer hero, AiNavigator nav, Vec3 start, Item bow, int tick) {

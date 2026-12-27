@@ -45,6 +45,7 @@ public final class AiMatchTelemetry {
     private static UUID currentMatchId;
     private static String scenarioId;
     private static String sourceId;
+    private static String budgetProfile;
     private static String matchTempo;
     private static Long experimentSeed;
     private static long matchStartTick = -1L;
@@ -147,6 +148,7 @@ public final class AiMatchTelemetry {
         currentMatchId = matchId;
         scenarioId = "live";
         sourceId = null;
+        budgetProfile = null;
         matchTempo = null;
         experimentSeed = null;
         matchStartTick = -1L;
@@ -166,6 +168,22 @@ public final class AiMatchTelemetry {
         scenarioId = scenario;
         experimentSeed = seed;
         sourceId = source;
+    }
+
+    /** Metadata only. A synthetic load trace must remain identifiable after copying a raw report. */
+    public static void labelBudgetExperiment(String profile) {
+        budgetProfile = profile;
+    }
+
+    /** Read-only accepted action counters for a seat, without enabling disk export. */
+    public record Actions(int skillsLearned, int attributesBought, int basics, int skills) {}
+
+    public static Actions actions(UUID id) {
+        var st = SEATS.get(id);
+        if (st == null) return new Actions(0, 0, 0, 0);
+        int casts = 0;
+        for (int accepted : st.skillAccepted) casts += accepted;
+        return new Actions(st.skillsLearned, st.attributesBought, st.basicAccepted, casts);
     }
 
     public static void recordAction(UUID playerId, String kind, int slot, boolean accepted, String reason) {
@@ -375,15 +393,18 @@ public final class AiMatchTelemetry {
         List<String> lines = new ArrayList<>();
         long elapsedSec = matchStartTick < 0L ? 0L : Math.max(0L, (now - matchStartTick) / 20L);
         var perf = AiSchedulerBudget.snapshotTelemetry();
+        var load = AiSchedulerBudget.loadTelemetry();
         lines.add(String.format(java.util.Locale.ROOT,
-                "[AI-Telemetry] %02d:%02d | phase=%s | 5/6-AI P50=%.3fms P95=%.3fms P99=%.3fms",
-                elapsedSec / 60, elapsedSec % 60, gm.getPhase().name(), perf.p50Ms(), perf.p95Ms(), perf.p99Ms()));
+                "[AI-Telemetry] %02d:%02d | phase=%s | %d AI P50=%.3fms P95=%.3fms P99=%.3fms | pressure=%d budget=%.2fms",
+                elapsedSec / 60, elapsedSec % 60, gm.getPhase().name(), SEATS.size(),
+                perf.p50Ms(), perf.p95Ms(), perf.p99Ms(), load.pressureLevel(),
+                load.effectiveTickBudgetNanos() / 1_000_000.0));
         for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
             UUID id = ai.getUUID();
             SeatTelemetry st = SEATS.get(id);
             PlayerData d = PlayerDataProvider.get(ai);
             if (st == null || d == null) continue;
-            int totalSkillCasts = st.skillAccepted[0] + st.skillAccepted[1] + st.skillAccepted[2] + st.skillAccepted[3];
+            int totalSkillCasts = actions(id).skills();
             lines.add(String.format(java.util.Locale.ROOT,
                     "  [%s] %s (%s) Lv.%d K/D/A=%d/%d/%d Dmg=%d Taken=%d Heal=%d Gold=%d Casts=%d(%d/%d/%d/%d) Basic=%d/%d Stuck3=%dt",
                     st.faction, st.displayName, st.hero, d.getLevel(),
@@ -428,6 +449,7 @@ public final class AiMatchTelemetry {
             snap.put("tick", now);
             snap.put("elapsedSec", elapsedTicks / 20.0);
             snap.put("phase", gm.getPhase().name());
+            writeBudget(snap);
 
             List<Map<String, Object>> structs = new ArrayList<>();
             for (var u : LaneSystem.activeUnitSnapshots()) {
@@ -482,6 +504,11 @@ public final class AiMatchTelemetry {
         }
     }
 
+    private static void writeBudget(Map<String, Object> record) {
+        if (budgetProfile != null) record.put("budgetProfile", budgetProfile);
+        record.put("aiBudget", AiSchedulerBudget.loadTelemetry());
+    }
+
     private static void writeSummaryFile(
             MinecraftServer server, GameManager gm, Faction winner, String endReason, long now, boolean finalDump) {
         if (activeSummaryPath == null) return;
@@ -518,6 +545,7 @@ public final class AiMatchTelemetry {
             perfMap.put("degradedCalls", perf.degradedCalls());
             root.put("aiPerf", perfMap);
             root.put("matchAiPerf", AiSchedulerBudget.matchTelemetry());
+            writeBudget(root);
 
             List<Map<String, Object>> structs = new ArrayList<>();
             for (var u : LaneSystem.activeUnitSnapshots()) {
@@ -587,6 +615,12 @@ public final class AiMatchTelemetry {
                         : (double) st.totalObservationAge / st.observationCount);
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
+                if (AiMatchRuntime.controller(id) instanceof AiTacticalBrain brain) {
+                    m.put("macroEvaluations", brain.macroEvaluations());
+                    m.put("microEvaluations", brain.microEvaluations());
+                    m.put("deferredMacros", brain.deferredMacros());
+                    m.put("deferredMicros", brain.deferredMicros());
+                }
                 m.put("basicAccepted", st.basicAccepted);
                 m.put("basicRejected", st.basicRejected);
                 m.put("skillAccepted", st.skillAccepted);

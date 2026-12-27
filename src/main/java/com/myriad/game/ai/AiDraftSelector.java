@@ -34,8 +34,7 @@ public final class AiDraftSelector {
     }
 
     /**
-     * Selects a legal hero for {@code seat} from {@link AiHeroPool#POOL} (or fallback to any
-     * available hero only if the entire 6-hero pool were somehow locked).
+     * Selects a legal hero for {@code seat} from {@link AiHeroPool#POOL}.
      *
      * @param seat the AI seat currently picking
      * @param allSeats all 6 seats of the current match
@@ -75,7 +74,7 @@ public final class AiDraftSelector {
             return new Decision(pinned, false, null);
         }
 
-        // 2. Build legal candidates from the 6-hero pool avoiding locked roles & ally active highlights.
+        // 2. Build legal candidates from the AI pool avoiding locked roles & ally active highlights.
         List<CharacterType> candidates = new ArrayList<>();
         for (CharacterType hero : AiHeroPool.POOL) {
             if (!lockedSet.contains(hero) && !allyHighlightSet.contains(hero)) {
@@ -89,10 +88,7 @@ public final class AiDraftSelector {
             }
         }
         if (candidates.isEmpty()) {
-            for (CharacterType hero : CharacterType.playableValues()) {
-                if (!lockedSet.contains(hero)) return new Decision(hero, false, null);
-            }
-            return new Decision(AiHeroPool.POOL.getFirst(), false, null);
+            throw new IllegalStateException("No playable AI hero remains in the draft");
         }
 
         // Softly reserve other unpicked AI seats' solo pinned heroes when alternatives exist.
@@ -147,46 +143,48 @@ public final class AiDraftSelector {
         boolean hasRanged = allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h).isRanged());
         boolean hasCarry = allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h).isDamageCarry());
         boolean hasSupport = allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h) == AiHeroPool.Role.SUPPORT);
-        long meleeCount = allyComp.stream().filter(h -> !AiHeroPool.roleOf(h).isRanged()).count();
-        long squishyCount = allyComp.stream().filter(h -> !AiHeroPool.roleOf(h).isFrontline()).count();
-
         boolean enemyHasHeavyShield = enemyLocked.stream().anyMatch(AiHeroPool::isShieldHeavyHero);
         boolean enemyHasFrontline = enemyLocked.stream().anyMatch(h -> AiHeroPool.roleOf(h).isFrontline());
         boolean enemyHasAssassin = enemyLocked.stream().anyMatch(h -> AiHeroPool.roleOf(h) == AiHeroPool.Role.ASSASSIN);
 
-        // Complete the trio when everyone else's role is known. A support can
-        // provide reach but isn't a damage carry. An assassin can supply damage
-        // when both ranged carries are taken. Keep scoring if no trio fits.
-        if (allyComp.size() == 2) {
-            var balanced = poolToScore.stream().filter(cand -> {
-                var role = AiHeroPool.roleOf(cand);
-                return (hasFrontline || role.isFrontline())
-                        && (hasRanged || role.isRanged())
-                        && (hasCarry || role.isDamageCarry());
+        // Do not paint a later seat into a corner (e.g. two assassins with no way to
+        // cover both range and frontline). Treat manual compositions as soft constraints.
+        if (!allyComp.isEmpty()) {
+            var options = poolToScore;
+            var viable = options.stream().filter(candidate -> {
+                var role = AiHeroPool.roleOf(candidate);
+                boolean front = hasFrontline || role.isFrontline();
+                boolean range = hasRanged || role.isRanged();
+                boolean carry = hasCarry || role.isDamageCarry();
+                if (front && range && carry) return true;
+                if (allyComp.size() >= 2) return false;
+                for (var other : options) {
+                    if (candidate == other) continue;
+                    var next = AiHeroPool.roleOf(other);
+                    if ((front || next.isFrontline()) && (range || next.isRanged())
+                            && (carry || next.isDamageCarry())) return true;
+                }
+                return false;
             }).toList();
-            if (!balanced.isEmpty()) poolToScore = balanced;
+            if (!viable.isEmpty()) poolToScore = viable;
         }
 
+        // Draw proportionally among viable compositions. A fixed score + tiny noise
+        // systematically shut melee carries out of the larger pool, even in good matchups.
         CharacterType best = poolToScore.getFirst();
         double bestScore = Double.NEGATIVE_INFINITY;
         for (CharacterType cand : poolToScore) {
-            AiHeroPool.Role role = AiHeroPool.roleOf(cand);
-            double score = 0.0;
-            // Prioritize filling missing frontline and ranged DPS.
-            if (!hasFrontline && role.isFrontline()) score += 4.5;
-            if ((!hasRanged || (hasFrontline && hasSupport && !hasCarry))
-                    && (role == AiHeroPool.Role.RANGED_DPS || role == AiHeroPool.Role.MAGE)) score += 4.2;
-            if (!hasRanged && role == AiHeroPool.Role.SUPPORT) score += 2.2;
-            // Avoid extreme all-melee or all-squishy compositions when alternatives exist.
-            if (meleeCount >= 2 && !role.isRanged()) score -= 3.5;
-            if (squishyCount >= 2 && !role.isFrontline()) score -= 3.5;
-            if (hasSupport && role == AiHeroPool.Role.SUPPORT) score -= 2.0;
-            // Light counter-adjustment ONLY against publicly locked enemies.
-            if (enemyHasHeavyShield && cand == CharacterType.CHIXIAO) score += 1.2;
-            if (enemyHasFrontline && (cand == CharacterType.LUOXIA || cand == CharacterType.HANZE)) score += 0.9;
-            if (enemyHasAssassin && (cand == CharacterType.QINGLUO || cand == CharacterType.CHIXIAO)) score += 0.9;
-            // Reasonable variety across matches.
-            score += (rng == null ? 0.0 : rng.nextDouble() * 1.1);
+            var role = AiHeroPool.roleOf(cand);
+            double weight = 1;
+            if (!hasFrontline && role.isFrontline()) weight += 1.6;
+            if (!hasRanged && role.isRanged()) weight += 1.2;
+            if (!hasCarry && role.isDamageCarry()) weight += 1.4;
+            if (!hasSupport && role == AiHeroPool.Role.SUPPORT) weight += hasCarry ? 2.2 : .8;
+            if (allyComp.stream().anyMatch(h -> AiHeroPool.roleOf(h) == role)) weight *= .35;
+            if (enemyHasHeavyShield && cand == CharacterType.CHIXIAO) weight += 1.2;
+            if (enemyHasFrontline && role == AiHeroPool.Role.RANGED_DPS) weight += .9;
+            if (enemyHasAssassin && (role == AiHeroPool.Role.SUPPORT || role == AiHeroPool.Role.VANGUARD)) weight += .9;
+            double score = rng == null ? weight : Math.log1p(-rng.nextDouble()) / weight;
             if (score > bestScore) {
                 bestScore = score;
                 best = cand;

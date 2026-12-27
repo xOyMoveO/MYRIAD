@@ -2,8 +2,10 @@ package com.myriad.character.skills.qinuo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.combat.*;
+import com.myriad.game.lane.VisionSystem;
 import java.util.*;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
 
 /** Device contacts use clipped weapon paths, never player-supplied entity IDs. */
@@ -20,6 +22,25 @@ public final class OrbitDevices {
     private static boolean enemy(ServerPlayer p,QinuoState s) {
         return p!=s.p && s.level==p.level() && SkillTargets.enemy(p,s.p);
     }
+    /** Only the published stationary model distinguishes a deployed gun. Outbound and
+     * returning models look alike. Their contacts stay with the ordinary weapon path. */
+    public static List<Vec3> visibleEmplacements(ServerPlayer viewer, ServerPlayer owner) {
+        var s = QinuoState.ACTIVE.get(owner.getUUID());
+        if (s == null || s.p != owner || s.suit != null || !s.guns[0].placed() && !s.guns[1].placed()
+                || !enemy(viewer, s) || !VisionSystem.canSee(viewer, owner)) return List.of();
+        var points = new ArrayList<Vec3>();
+        for (var gun : s.guns) {
+            if (gun.placed() && gun.publishedPhase == Drone.Phase.PLACED
+                    && viewer.distanceToSqr(gun.pos) <= VisionSystem.PLAYER_VISION_RADIUS * VisionSystem.PLAYER_VISION_RADIUS
+                    && VisionSystem.canSeePosition(viewer, gun.pos)
+                    && s.level.clip(new ClipContext(viewer.getEyePosition(), gun.pos, ClipContext.Block.COLLIDER,
+                            ClipContext.Fluid.NONE, viewer)).getType() == HitResult.Type.MISS) {
+                points.add(gun.pos);
+            }
+        }
+        return List.copyOf(points);
+    }
+
     private static List<Part> parts(ServerPlayer p) {
         if (QinuoState.ACTIVE.isEmpty()) return List.of();
         List<Part> parts=new ArrayList<>();
