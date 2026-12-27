@@ -20,7 +20,7 @@ public final class SilenceSystem {
             PlayerDataProvider.syncToClient(player);
         }
     }
-    public static long remaining(ServerPlayer player) {
+    public static long remaining(LivingEntity player) {
         return Math.max(0, SILENCED_UNTIL.getOrDefault(player.getUUID(), 0L) - player.level().getGameTime());
     }
     public static boolean isSilenced(ServerPlayer player) {
@@ -30,6 +30,12 @@ public final class SilenceSystem {
     public static void cleanse(ServerPlayer player) {
         clearFor(player.getUUID());
         PlayerDataProvider.get(player).setBuff("zhongshengguizong", 0);
+    }
+    public static void exchange(ServerPlayer player,LivingEntity other) {
+        Long a=SILENCED_UNTIL.remove(player.getUUID()), b=SILENCED_UNTIL.remove(other.getUUID());
+        if (a!=null) SILENCED_UNTIL.put(other.getUUID(),a);
+        if (b!=null) SILENCED_UNTIL.put(player.getUUID(),b);
+        PlayerDataProvider.get(player).setBuff("zhongshengguizong",(int)remaining(player));
     }
     public static void clearFor(UUID target) { SILENCED_UNTIL.remove(target); }
     public static void tick(long now) { SILENCED_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now); }

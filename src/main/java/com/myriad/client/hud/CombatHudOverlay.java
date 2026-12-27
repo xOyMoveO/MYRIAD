@@ -72,6 +72,7 @@ public final class CombatHudOverlay {
         drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin, true);
         gui.pose().popMatrix();
         QinuoHud.draw(gui,font);
+        TwinHud.draw(gui,font);
         drawBlinkLanding(gui, panel.state());
         if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font,layout.bounds());
         return layout;

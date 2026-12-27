@@ -41,6 +41,10 @@ public abstract class ServerDamageMixin {
     private void myriad$knockback(double strength,double x,double z,DamageSource source,float amount,boolean impulse,CallbackInfo ci) {
         if(DamageEventSystem.blockVanillaKnockback((LivingEntity)(Object)this))ci.cancel();
     }
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method="heal",at=@At("HEAD"),argsOnly=true)
+    private float myriad$venomHealing(float amount) {
+        return com.myriad.character.skills.yinzhe.GuState.healing((LivingEntity)(Object)this,amount);
+    }
     @Inject(method="heal",at=@At("HEAD"))
     private void myriad$heal(float amount,CallbackInfo ci) { com.myriad.combat.CombatHealingEvents.heal((LivingEntity)(Object)this,amount); }
 }

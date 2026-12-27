@@ -743,6 +743,35 @@ public enum CharacterType {
         @Override public double initialMs(){return .10;}
         @Override public double initialHpRegen(){return 2;}
         @Override public double initialManaRegen(){return 4;}
+    },
+    YINZHE("yinzhe", Faction.GUARDIAN, "yinzhe", com.myriad.character.skills.yinzhe.YinzheRework::bind, new Skill[0]) {
+        @Override public double initialHp(){return 660;}
+        @Override public double initialAd(){return 62;}
+        @Override public double initialSp(){return 30;}
+        @Override public double initialMp(){return 360;}
+        @Override public double initialPd(){return 30;}
+        @Override public double initialMr(){return 32;}
+        @Override public double initialAs(){return .70;}
+        @Override public double initialMs(){return .10;}
+        @Override public double initialHpRegen(){return 2;}
+        @Override public double initialManaRegen(){return 4;}
+        @Override public double growthHp(){return 95;}
+    },
+    HUZUO("huzuo", Faction.GUARDIAN, "huzuo", com.myriad.character.skills.huzuo.HuzuoRework::bind, new Skill[0]) {
+        @Override public double initialHp(){return 380;}
+        @Override public double growthHp(){return 58;}
+        @Override public double initialAd(){return 58;}
+        @Override public double growthAd(){return 3.2;}
+        @Override public double initialSp(){return 30;}
+        @Override public double initialPd(){return 23;}
+        @Override public double growthPd(){return 3.5;}
+        @Override public double initialMr(){return 28;}
+        @Override public double growthMr(){return 1.5;}
+        @Override public double initialAs(){return .70;}
+        @Override public double growthAs(){return .030;}
+        @Override public double initialMs(){return .10;}
+        @Override public double initialHpRegen(){return 2;}
+        @Override public double initialManaRegen(){return 4;}
     };
 
     public static final int SLOT_Q = 0;

@@ -9,6 +9,8 @@ import net.minecraft.world.phys.Vec3;
 /** A compact visual recipe, never a damage or motion instruction. */
 public record AbilityVfxPayload(int owner, int anchor, int theme, int variant, int kind, Vec3 from, Vec3 to,
         float radius, float angle, int life, long started, boolean personal,int instance) implements CustomPacketPayload {
+    public static final int YINZHE_THEME = 18, HUZUO_THEME = 19;
+
     public AbilityVfxPayload(int owner,int anchor,int theme,int variant,int kind,Vec3 from,Vec3 to,
             float radius,float angle,int life,long started,boolean personal){
         this(owner,anchor,theme,variant,kind,from,to,radius,angle,life,started,personal,0);
@@ -28,7 +30,7 @@ public record AbilityVfxPayload(int owner, int anchor, int theme, int variant, i
                 b.readFloat(),b.readFloat(),b.readVarInt(),b.readLong(),b.readBoolean(),b.readVarInt());
     }
     public boolean valid() {
-        return owner>=0&&anchor>=-1&&theme>=0&&theme<18&&variant>=0&&variant<8&&kind>=0&&kind<13
+        return owner>=0&&anchor>=-1&&theme>=0&&theme<=HUZUO_THEME&&variant>=0&&variant<8&&kind>=0&&kind<13
                 &&finite(from)&&finite(to)&&from.distanceToSqr(to)<=128*128
                 &&Float.isFinite(radius)&&radius>=0&&radius<=24&&Float.isFinite(angle)&&angle>=0&&angle<=363
                 &&life>=1&&life<=120&&instance>=0&&(!(kind==12&&angle==2)||instance>0);

@@ -1,0 +1,71 @@
+package com.myriad.character.skills.huzuo;
+
+import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.DamageCalc;
+import com.myriad.combat.effect.KnockbackBuffer;
+import net.minecraft.world.entity.LivingEntity;
+
+final class Invitation extends HuzuoRework.Art {
+    Invitation(Definition d) { super(d); }
+    @Override public int commitWindupTicks(net.minecraft.server.level.ServerPlayer p) {
+        return TwinState.of(p).wei?4:3;
+    }
+    static boolean linked(TwinState s) {
+        var t=s.rope;
+        var source=s.body(false);
+        return source!=null && t!=null && t.isAlive() && source.distanceToSqr(t)<=144 && source.hasLineOfSight(t);
+    }
+    static void pull(TwinState s,LivingEntity t,double distance) {
+        var source=s.body(false);
+        if (source==null || !source.hasLineOfSight(t) || !KnockbackBuffer.allow(t)) return;
+        var delta=source.position().subtract(t.position()).multiply(1,0,1);
+        var step=delta.normalize().scale(Math.min(distance,Math.max(0,delta.length()-.8))/4);
+        s.context(2).tickFor(4,i->{
+            if (t.isAlive() && s.level.noCollision(t,t.getBoundingBox().expandTowards(step))) {
+                t.move(net.minecraft.world.entity.MoverType.SELF,step);
+                if (t instanceof net.minecraft.server.level.ServerPlayer hero) hero.teleportTo(t.getX(),t.getY(),t.getZ());
+            }
+        });
+    }
+    @Override boolean ready(TwinState s,Cast c) { return !s.wei || !s.controlled(); }
+    @Override public boolean recastAvailable(Cast c) {
+        var s=TwinState.of(c.player);
+        return s.free() && s.rank(2)>0 && (s.wei?s.leap>s.now():s.ropeUntil>s.now() && linked(s));
+    }
+    @Override public void recast(Cast c) {
+        var s=TwinState.of(c.player);
+        s.reveal();
+        if (!s.wei) {
+            s.ropeUntil=0;
+            pull(s,s.rope,s.strongRope?3:1.5);
+        } else {
+            s.leap=0;
+            c.actionDash(s.forward().scale(3),4,.45,(t,b)->c.damage(t,(float)(.5*TwinRules.q(true,c.rank,s.ad(true))),DamageCalc.Kind.PHYSICAL),()->{},false,false);
+        }
+    }
+    @Override void cast(TwinState s,Cast c) {
+        if (!s.wei) {
+            s.cue("dart",s.p.position());
+            c.actionProjectile(11,1.2,.22,false,false,(t,b)->{
+                if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)) return;
+                var from=s.body(false);
+                if (from==null) return;
+                boolean joined=s.chain.contact(s,t,false,true,true,false);
+                s.strongRope=joined && from.distanceToSqr(t)>=16;
+                s.rope=t;
+                s.ropeUntil=s.now()+30;
+                AbilityVisuals.beam(c,from.getEyePosition(),t.getBoundingBox().getCenter(),.08);
+            });
+        } else {
+            s.cue("blade",s.p.position());
+            c.actionDashFirst(s.forward().scale(4),4,.5,t->{
+                boolean back=c.behind(t);
+                if (c.damage(t,(float)(TwinRules.q(true,c.rank,s.ad(true))+(back?.25*s.bonusAd():0)),DamageCalc.Kind.PHYSICAL)) {
+                    if (s.chain.contact(s,t,true,true,true,back)) s.leap=s.now()+30;
+                    s.attack.hunt(t);
+                }
+            },()->{});
+        }
+    }
+}

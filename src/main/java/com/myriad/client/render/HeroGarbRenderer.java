@@ -93,6 +93,11 @@ public final class HeroGarbRenderer {
     public static final List<String> JIE_PARTS = List.of(
             "jie_garb_hair", "jie_garb_tail", "jie_garb_tunic", "jie_garb_straw", "jie_garb_ear",
             "jie_garb_coat", "jie_garb_sleeve", "jie_garb_halo", "jie_garb_grip", "jie_garb_orb");
+    public static final List<String> YINZHE_PARTS = List.of(
+            "yinzhe_garb_mask", "yinzhe_garb_crown", "yinzhe_garb_skirt", "yinzhe_garb_robe",
+            "yinzhe_garb_hair", "yinzhe_garb_sleeve", "yinzhe_garb_mother", "yinzhe_garb_child",
+            "yinzhe_garb_king", "yinzhe_garb_leg", "yinzhe_garb_tip", "yinzhe_garb_needle",
+            "yinzhe_garb_blood");
 
     public static final Map<String, List<String>> ALL_GARB_PARTS = Map.ofEntries(
             Map.entry("chixiao", CHIXIAO_PARTS),
@@ -100,9 +105,13 @@ public final class HeroGarbRenderer {
             Map.entry("lingyuan", LINGYUAN_PARTS),
             Map.entry("hanze", HANZE_PARTS),
             Map.entry("yunsheng", YUNSHENG_PARTS),
+            Map.entry("huzuo",List.of("opera_zuo_hair","opera_zuo_mask","opera_zuo_coat","opera_zuo_arm",
+                    "opera_zuo_leg","opera_zuo_ribbon","opera_wei_hair","opera_wei_mask","opera_wei_coat",
+                    "opera_wei_arm","opera_wei_leg","opera_wei_ribbon")),
             Map.entry("qinuo",List.of("qinuo_garb_hair","qinuo_garb_visor","qinuo_garb_terminal",
                     "qinuo_garb_jacket","qinuo_garb_boot","qinuo_garb_wing","qinuo_garb_spine",
                     "qinuo_garb_pod","qinuo_garb_mask","qinuo_garb_arm","qinuo_garb_blade")),
+            Map.entry("yinzhe", YINZHE_PARTS),
             Map.entry("jie", JIE_PARTS),
             Map.entry("shuo", SHUO_PARTS),
             Map.entry("rivet", RIVET_PARTS),
@@ -139,6 +148,55 @@ public final class HeroGarbRenderer {
         boolean local = actor == mc.player;
         boolean reduced = LobbyClient.reducedMotion();
 
+        int layers = com.myriad.client.firstperson.QianyaView.stage(actor, true);
+        if (layers > 0) {
+            var mark = new GarbKit(actor, ModItems.QIANYA.get(), "yinzhe_garb_", stack, out, light);
+            float t = reduced ? 0f : state.ageInTicks;
+            float bob = reduced ? 0f : (float) Math.sin(t * .21f) * .45f;
+            if (layers == 15) {
+                // Iconic black-gold Mother-Gu perched prominently over the host's shoulder so visible from front & back!
+                mark.part(model.body, "mother", -5.2f, -1.6f + bob * .6f, 1.8f,
+                        .24f, -.35f, -.22f + bob * .10f, 1.18f, 1.18f);
+                if (!reduced && distance <= 26.0) {
+                    var halo = new ArrayList<Quad>(8);
+                    double a = t * .12;
+                    for (int i = 0; i < 4; i++) {
+                        double ang = a + i * (Math.PI * 0.5);
+                        addDiamond(halo, new Vec3(Math.cos(ang) * .48, -.05 + Math.sin(ang * 2) * .06, Math.sin(ang) * .48),
+                                .055, i % 2 == 0 ? 0xFFD266 : 0xBA55FF, .85f);
+                    }
+                    submitBoneQuads(model.body, halo, stack, out);
+                }
+            } else {
+                float orbit = t * (layers >= 10 ? .18f : .11f);
+                float rad = layers >= 10 ? 5.6f : 4.8f;
+                float size = layers >= 10 ? .66f : .52f;
+                mark.part(model.body, layers >= 10 ? "blood" : "needle",
+                        (float) Math.cos(orbit) * rad, 2.2f + bob, (float) Math.sin(orbit) * rad,
+                        .25f, -orbit, bob * .35f, size, size);
+            }
+        }
+        if (item.is(ModItems.RED_THREAD.get())) {
+            var look=com.myriad.client.state.TwinClient.pose(actor.getId());
+            if (look==null) return;
+            boolean wei=look.wei();
+            var kit=new GarbKit(actor,ModItems.RED_THREAD.get(),wei?"opera_wei_":"opera_zuo_",stack,out,light);
+            float idle=reduced?0:(float)Math.sin((actor.tickCount+partial)*.15)*.13f;
+            kit.part(model.body,"coat",0,6,0,0,0,0,1,1);
+            kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
+            kit.part(model.head,"mask",0,-4,-4.92f,0,0,wei || look.solo()?0:.15f,1,1);
+            var weapon=new GarbKit(actor,ModItems.RED_THREAD.get(),"",stack,out,light);
+            for (int sign:new int[]{-1,1}) {
+                var bone=sign>0?model.leftArm:model.rightArm;
+                kit.part(bone,"arm",sign,4,0,0,0,0,1,1);
+                kit.part(sign>0?model.leftLeg:model.rightLeg,"leg",0,6,0,0,0,0,1,1);
+                kit.part(model.body,"ribbon",sign*5.2f,1,3.8f,-.33f-idle,0,-sign*(.93f+idle),1,1);
+                boolean main=(sign>0)==(state.mainArm==HumanoidArm.LEFT);
+                if (main || wei) weapon.part(bone,wei?(main?"opera_long":"opera_short"):"red_thread",sign,9,-2.4f,.34f,0,(wei?2.05f:.83f)*sign,.87f,.87f);
+            }
+            if (look.solo()) weapon.part(model.body,wei?"opera_zuo_mask":"opera_wei_mask",10,3+idle*5,-1,0,-.2f,idle,.68f,.68f);
+            return;
+        }
         if (item.is(ModItems.ORBIT.get())) {
             if (!ClientPreferences.Option.QINUO_COSMETICS.on()) return;
             var kit=new GarbKit(actor,ModItems.ORBIT.get(),"qinuo_garb_",stack,out,light);
@@ -159,7 +217,11 @@ public final class HeroGarbRenderer {
             if (lock>.70f) kit.part(model.head,"mask",0,-4,0,0,0,0,1,1);
             return;
         }
-        if (item.is(ModItems.CHIXIAO_BLADE.get())) {
+        if (item.is(ModItems.QIANYA.get())) {
+            if (ClientPreferences.Option.YINZHE_COSMETICS.on()) {
+                renderYinzhe(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
+            }
+        } else if (item.is(ModItems.CHIXIAO_BLADE.get())) {
             if (ClientPreferences.Option.CHIXIAO_COSMETICS.on()) {
                 renderChixiao(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
             }
@@ -1003,6 +1065,126 @@ public final class HeroGarbRenderer {
     // =========================================================================
     // 6. SHUO (居合·朔) — Tied Topknot, Inky-Navy Wrap Collar, Floating Crescent Crest, Split Haori
     // =========================================================================
+    private static void renderYinzhe(PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+                                     float partial, boolean local, boolean reduced, double distance,
+                                     PoseStack stack, SubmitNodeCollector out, int light) {
+        int stage = com.myriad.client.firstperson.QianyaView.stage(p, false);
+        if (local) {
+            int power = ClientDataHolder.syncedCounter("yz_power");
+            int formTicks = ClientDataHolder.buffTicks("yz_form");
+            if (formTicks > 0) stage = Math.max(stage, 3);
+            else if (power >= 60) stage = Math.max(stage, 2);
+            else if (power >= 30) stage = Math.max(stage, 1);
+        }
+        boolean form = stage >= 3;
+        boolean hive = stage >= 4;
+        var kit = new GarbKit(p, ModItems.QIANYA.get(), "yinzhe_garb_", stack, out, light);
+        float time = reduced ? 0f : (p.tickCount + partial);
+        float motion = reduced ? 0f : 1f;
+        float drift = motion * (float) Math.sin(time * .09f) * .09f;
+        float hairSway = motion * (0.14f + 0.42f * f.speed() + 0.24f * f.dashWeight() + drift);
+
+        kit.part(model.body, "robe", 0f, 6f, 0f, 0f, 0f, 0f, 1.03f, 1.05f);
+        if (p.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
+            kit.part(model.head, "crown", 0f, -4f, 0f, 0f, 0f, 0f, 1.01f, 1.01f);
+            kit.part(model.head, "hair", 0f, .2f, 4.7f, hairSway, 0f, motion * f.ribbonLag() * .32f, 1.02f, 1.06f);
+            if (form) kit.part(model.head, "mask", 0f, -4f, 0f, 0f, 0f, 0f, 1.02f, 1.02f);
+        }
+        kit.part(model.leftLeg, "skirt", .10f, 4.1f, 0f, 0.04f * f.speed(), 0f, -drift * .45f, 1.01f, 1.02f);
+        kit.part(model.rightLeg, "skirt", -.10f, 4.1f, 0f, 0.04f * f.speed(), 0f, drift * .45f, 1.01f, 1.02f);
+        kit.part(model.leftArm, "sleeve", .6f, 1.5f, 0f, 0f, 0f, 0f, .88f, .94f);
+        kit.part(model.rightArm, "sleeve", -.6f, 1.4f, 0f, 0f, 0f, 0f, 1.03f, 1.03f);
+
+        // Dorsal Mother-Gu nest emblem escalating into the towering hovering Royal Gu King above crown during R-II Hive.
+        if (hive) {
+            float hover = motion * (float) Math.sin(time * .14f) * .85f;
+            kit.part(model.body, "king", 0f, -14.2f + hover, 3.8f, .12f, 0f, drift * .5f, 1.32f, 1.32f);
+        } else {
+            kit.part(model.body, "mother", 0f, 3.6f + drift * 4f, 3.55f, .06f, 0f, drift * .5f,
+                    form ? 1.08f : .88f, form ? 1.08f : .88f);
+        }
+
+        // Orbiting active gu beetles (clear silhouette outside shoulders even in idle).
+        float orbitSpeed = hive ? .15f : form ? .11f : .075f;
+        float orbitRad = hive ? 9.2f : form ? 8.2f : 7.4f;
+        for (int side : new int[]{-1, 1}) {
+            float phase = side * time * orbitSpeed + (side > 0 ? 0f : (float) Math.PI);
+            float bx = side * (orbitRad * .85f) + (float) Math.sin(phase) * 1.8f;
+            float by = -0.8f + (float) Math.cos(phase * 1.4f) * 1.8f + drift * 8f;
+            float bz = 1.6f + (float) Math.cos(phase) * 2.2f;
+            kit.part(model.body, "child", bx, by, bz, .20f, 0f, side * .25f + drift, .72f, .72f);
+        }
+
+        // Four strictly mirror-symmetrical arching chitin spider back-legs (yaw=0 so left & right profiles match 100%!).
+        if (stage >= 2) {
+            float reach = hive ? 1.15f : form ? 1.02f : 0.62f;
+            for (int side : new int[]{-1, 1}) {
+                for (int row = 0; row < 2; row++) {
+                    float legWave = motion * (float) Math.sin(time * (hive ? .16f : .11f) + row * 1.4f) * .09f;
+                    float roll = side * (0.68f + row * 0.48f + legWave);
+                    float x = side * 3.8f;
+                    float y = 1.8f + row * 3.2f;
+                    float z = 4.5f;
+                    kit.part(model.body, "leg", x, y, z, -0.14f, 0f, roll, reach, reach);
+                    float femurLen = 11.4f * reach;
+                    float elbowX = x + femurLen * (float) Math.sin(roll);
+                    float elbowY = y - femurLen * (float) Math.cos(roll);
+                    float elbowZ = z + 1.4f * reach;
+                    float tipRoll = side * (2.28f + row * 0.14f - legWave * 0.8f);
+                    kit.part(model.body, "tip", elbowX, elbowY, elbowZ, 0.12f, 0f, tipRoll, reach, reach);
+                }
+            }
+        }
+
+        if (distance <= 28.0) {
+            submitBoneQuads(model.body, yinzheDynamicQuads(f, stage, form, hive, reduced), stack, out);
+        }
+    }
+
+    public static List<Quad> yinzheDynamicQuads(HeroGarbMotion.Frame f, int stage, boolean form, boolean hive, boolean reduced) {
+        var quads = new ArrayList<Quad>(hive ? 36 : form ? 24 : 10);
+        float t = reduced ? 0f : f.clock();
+        // Idle ambient emerald-gold venom motes & slender chitin-silk filaments behind shoulders.
+        int motes = reduced ? 2 : (hive ? 8 : form ? 6 : 3);
+        double rad = hive ? 0.62 : form ? 0.48 : 0.36;
+        for (int i = 0; i < motes; i++) {
+            double a = (Math.PI * 2.0 * i / motes) + t * (hive ? 0.14 : 0.08);
+            Vec3 pt = new Vec3(Math.cos(a) * rad, 0.16 + Math.sin(a * 1.5 + i) * 0.14, 0.30 + Math.sin(a) * 0.10);
+            int col = (i % 3 == 0) ? 0x36DB91 : (i % 3 == 1 ? 0xBA58F8 : 0xF7D778);
+            addDiamond(quads, pt, hive ? 0.056 : form ? 0.048 : 0.036, col, hive ? 0.90f : 0.72f);
+        }
+        // Flowing silk trail threads behind the mantle (present in idle, amplified on movement/form).
+        if (!reduced) {
+            for (int side : new int[]{-1, 1}) {
+                double sway = Math.sin(t * 0.11 + side) * 0.06 + f.ribbonLag() * 0.08;
+                Vec3 a = new Vec3(side * 0.24, 0.10, 0.24);
+                Vec3 b = new Vec3(side * (0.30 + (form ? 0.12 : 0.0)) + sway, 0.58 + f.speed() * 0.12, 0.34);
+                addDoubleStrip(quads, a, b, new Vec3(0.022, 0, 0), form ? 0xBD56F8 : 0x35C98E, form ? 0.78f : 0.46f);
+            }
+        }
+        // Transformed / Hive dorsal Nanjiang gu-sigil halo & violet energy arcs across back-leg arch.
+        if (stage >= 2 || form || hive) {
+            int segs = reduced ? 6 : 12;
+            double haloR = hive ? 0.56 : form ? 0.44 : 0.34;
+            double spin = reduced ? 0.0 : t * (hive ? 0.09 : 0.05);
+            Vec3 prev = null;
+            for (int i = 0; i <= segs; i++) {
+                double a = spin + (Math.PI * 2.0 * i / segs);
+                Vec3 cur = new Vec3(Math.cos(a) * haloR, 0.14 + Math.sin(a) * haloR, 0.35);
+                if (prev != null) {
+                    int col = hive ? (i % 2 == 0 ? 0xFFD972 : 0xCA5CFF) : (i % 2 == 0 ? 0xB84EF5 : 0x3EF0A6);
+                    addDoubleStrip(quads, prev, cur, new Vec3(0, 0.018, 0), col, hive ? 0.88f : 0.68f);
+                }
+                prev = cur;
+            }
+            if (hive && !reduced) {
+                addLightningArc(quads, new Vec3(-0.48, -0.18, 0.32), new Vec3(0.48, -0.18, 0.32),
+                        (int) t, 0.06, 0xF9DA82, 0.84f, 6);
+            }
+        }
+        return quads;
+    }
+
     private static void renderJie(PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
                                   float partial, boolean local, boolean reduced, double distance,
                                   PoseStack stack, SubmitNodeCollector out, int light) {

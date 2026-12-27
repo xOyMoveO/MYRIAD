@@ -59,7 +59,9 @@ public final class AbilityVfxMaterials {
     public static final int RIVET_STEEL=146, RIVET_FLUX=147, RIVET_COIL=148, RIVET_GUARD=149, RIVET_ARC=150;
     public static final int JIE_ARC=151, JIE_RIFT=152, JIE_SEAL=153, JIE_BURST=154;
     public static final int QINUO_METAL=155;
-    public static final int MAX=QINUO_METAL;
+    public static final int YINZHE_SLASH=156, YINZHE_THREAD=157, YINZHE_SIGIL=158, YINZHE_BURST=159, YINZHE_SWARM=160;
+    public static final int OPERA_SILK=161,OPERA_STEEL=162;
+    public static final int MAX=OPERA_STEEL;
     public static boolean cenduGlow(int material){return material>=CENDU_GLOW_LINE&&material<=CENDU_GLOW_RIM;}
     public static boolean hanzeGlow(int material){return material==HANZE_ANIM_AURORA||material==HANZE_ANIM_MOTES;}
     public static boolean flameGround(int material){return material==FENJUE_GROUND||material==FENJUE_FLOW_RING||material==FENJUE_FLOW_FIELD;}

@@ -94,6 +94,7 @@ public abstract class AbilitySkill extends Skill {
     public boolean skipsInputRecovery(){return false;}
     /** Basic availability is independent of paid rank; paid ranks still consume ordinary skill points. */
     public boolean baseAvailable(){return false;}
+    public float manaCost(AbilityRuntime.Cast cast) { return manaCost(cast.rank); }
     public float manaCost(int rank) {
         int steps=Math.clamp(rank,1,maxRank())-1;
         return (float)(getManaCost()*(100-steps*5)/100.0);
@@ -110,6 +111,7 @@ public abstract class AbilitySkill extends Skill {
             net.minecraft.world.phys.Vec3 outboundDirection){}
     public void projectileBlockedByWind(AbilityRuntime.Cast cast, net.minecraft.world.phys.Vec3 contact) {}
     public void preparing(AbilityRuntime.Cast c){}
+    public void interruptedWindup(AbilityRuntime.Cast c){}
     public void selectionPose(AbilityRuntime.Cast c,boolean selecting){}
     /** Additional observer policy for public effects, after owner and anchor checks. */
     public boolean visibleEffect(ServerPlayer viewer, com.myriad.network.payload.AbilityVfxPayload effect) { return true; }

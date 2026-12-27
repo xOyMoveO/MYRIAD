@@ -18,6 +18,7 @@ public abstract class RivetWorldRollMixin {
         RivetImpactCamera.applyToWorld(stack);
         com.myriad.client.firstperson.blade.ShuoView.applyImpact(stack);
         com.myriad.client.firstperson.JieView.applyImpact(stack);
+        com.myriad.client.firstperson.QianyaView.applyImpact(stack);
         return stack;
     }
 }

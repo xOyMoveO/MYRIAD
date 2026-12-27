@@ -39,7 +39,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     private static final java.util.Map<Long,Integer> SKILL_EPOCHS=new java.util.HashMap<>();
     private static final com.myriad.character.ability.AbilityVisualLifetime FLIGHTS=new com.myriad.character.ability.AbilityVisualLifetime();
     private final int bornEpoch,bornOwnerEpoch,bornSkillEpoch;
-    private static long skillKey(AbilityVfxPayload p){return ((long)p.owner()<<7)|((long)p.theme()<<3)|p.variant();}
+    private static long skillKey(AbilityVfxPayload p){return ((long)p.owner()<<8)|((long)p.theme()<<3)|p.variant();}
     private static AABB visualBounds(AbilityVfxPayload p){
         if (OrbitPose.drone(p) && p.anchor()>=0) return new AABB(p.from(),p.to()).inflate(3.5);
         if(com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p))
@@ -325,6 +325,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 mc.options.particles().get()==net.minecraft.server.level.ParticleStatus.ALL,
                 distance,
                 com.myriad.client.LobbyClient.reducedMotion());
+        if (recipe.theme()==AbilityVfxPayload.HUZUO_THEME && recipe.personal() && recipe.kind()==AbilityVfxGeometry.BEAM
+                && !(recipe.variant()==0?com.myriad.client.state.ClientPreferences.Option.TWIN_THREAD:
+                    com.myriad.client.state.ClientPreferences.Option.TWIN_PATH).on()) return;
+        if (recipe.theme()==AbilityVfxPayload.HUZUO_THEME) reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<1024;
         if (recipe.theme()==17) {
             reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<(drone?OrbitPose.NEAR_QUADS:384);
             if (recipe.kind()==AbilityVfxGeometry.PILLAR && recipe.owner()==mc.player.getId()

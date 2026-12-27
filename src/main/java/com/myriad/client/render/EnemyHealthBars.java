@@ -270,6 +270,31 @@ public final class EnemyHealthBars {
                     gui.text(font,execute?"☽":"×",-3,markY,execute?0xffbd7eff:0xffd5edff);
                 }
             }
+            if (!p.e.ally() && p.e.maximum()>0 && "yinzhe".equals(com.myriad.client.ClientDataHolder.characterId())) {
+                var targetEntity = mc.level == null ? null : mc.level.getEntity(p.e.entityId());
+                int venom = targetEntity == null ? 0 : com.myriad.client.firstperson.QianyaView.stage(targetEntity, true);
+                if (venom > 0) {
+                    int side = HealthPlate.width(p.e.kind()) / 2;
+                    boolean mother = venom >= 15;
+                    boolean deep = venom >= 10;
+                    int col = mother ? 0xFFFFD86B : deep ? 0xFFE07BFF : 0xFF4BFFB5;
+                    if (deep) {
+                        var data = com.myriad.client.ClientDataHolder.get();
+                        double ad = data == null ? 62.0 : data.attrs().getOrDefault(
+                                com.myriad.registry.ModAttributes.PHYSICAL_ATTACK.value().getDescriptionId(), 62.0);
+                        double est = mother ? (0.50 * ad + 0.01 * p.e.maximum())
+                                : (0.03 * ad * venom + 0.005 * p.e.maximum());
+                        boolean lethal = est * 0.72 >= p.e.health() + p.e.shield();
+                        int edgeCol = lethal ? 0xFFFF5CE6 : col;
+                        gui.fill(-side - 2, -2, -side, 4, edgeCol);
+                        gui.fill(side, -2, side + 2, 4, edgeCol);
+                    }
+                    String badge = mother ? "✦15" : (venom + "/15");
+                    int markY = (!slot.name.isEmpty() && !slot.number.isEmpty()) ? -33
+                            : (!slot.name.isEmpty() || !slot.number.isEmpty()) ? -23 : -13;
+                    gui.text(font, badge, -font.width(badge) / 2, markY, col);
+                }
+            }
             gui.pose().popMatrix();
         }
         controls.draw(gui,width,height,age);

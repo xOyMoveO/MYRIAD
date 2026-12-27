@@ -120,12 +120,23 @@ public final class ModSounds {
         for (String cue : "shot rail reload perfect deploy repair break assemble fort salvo chirp angle zero expensive full air three".split(" "))
             QINUO.put(cue,register("qinuo_"+cue));
     }
+    private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> OPERA=new java.util.HashMap<>();
+    static {
+        for (String cue : "dart blade bell paper drum gong debut to_wei to_zuo double danger fallen_zuo fallen_wei reunion finale qinuo yinzhe".split(" ")) OPERA.put(cue,register("opera_"+cue));
+    }
+    public static SoundEvent opera(String cue) { return OPERA.get(cue).get(); }
     public static SoundEvent qinuo(String cue) { return QINUO.get(cue).get(); }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> JIE = new java.util.HashMap<>();
     static {
         for (String cue : "draw hook hit tear reset swing rise enter return fold duel pulse select pass miss harvest alone".split(" "))
             JIE.put(cue,register("jie_"+cue));
     }
+    private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> YINZHE = new java.util.HashMap<>();
+    static {
+        for (String cue : "bite slash chain leap shell burst hive mother molt".split(" "))
+            YINZHE.put(cue,register("yinzhe_"+cue));
+    }
+    public static SoundEvent yinzhe(String cue) { return YINZHE.get(cue).get(); }
     public static SoundEvent jie(String cue) { return JIE.get(cue).get(); }
     public static SoundEvent cendu(String cue) { return CENDU.get(cue).get(); }
     public static SoundEvent shuo(String cue){return SHUO.get(cue).get();}

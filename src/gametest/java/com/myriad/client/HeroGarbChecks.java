@@ -14,14 +14,14 @@ public final class HeroGarbChecks {
 
     public static void verify(ClientAssertions h) {
         // 1. All packaged 3D bone models, item definitions, and textures exist on classpath.
-        var expected = Set.of("chixiao", "tianxing", "lingyuan", "hanze", "yunsheng", "jie", "qinuo", "shuo",
+        var expected = Set.of("chixiao", "tianxing", "lingyuan", "hanze", "yunsheng", "jie", "qinuo", "yinzhe", "huzuo", "shuo",
                 "rivet", "yingxiao", "qingluo", "xuanchen", "yike", "luoxia", "keheng");
         var registered = HeroGarbRenderer.ALL_GARB_PARTS.keySet();
         h.assertTrue(registered.equals(expected), "Expected garb sets " + expected + ", registered " + registered);
         for (var entry : HeroGarbRenderer.ALL_GARB_PARTS.entrySet()) {
             String hero = entry.getKey();
             h.assertTrue(!entry.getValue().isEmpty(), "Registered garb parts for " + hero);
-            h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/textures/item/" + ("qinuo".equals(hero)?"qinuo_metal":hero+"_garb") + ".png") != null,
+            h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/textures/item/" + ("huzuo".equals(hero)?"opera_silk":"qinuo".equals(hero)?"qinuo_metal":hero+"_garb") + ".png") != null,
                     "Packaged garb texture for " + hero);
             for (String part : entry.getValue()) {
                 h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/models/item/" + part + ".json") != null,
@@ -34,7 +34,7 @@ public final class HeroGarbChecks {
         // 2. Toggle options default ON on visual settings page (page 2).
         for (var opt : List.of(Option.CHIXIAO_COSMETICS, Option.TIANXING_COSMETICS,
                 Option.LINGYUAN_COSMETICS, Option.HANZE_COSMETICS,
-                Option.YUNSHENG_COSMETICS, Option.JIE_COSMETICS, Option.QINUO_COSMETICS, Option.SHUO_COSMETICS,
+                Option.YUNSHENG_COSMETICS, Option.JIE_COSMETICS, Option.QINUO_COSMETICS, Option.YINZHE_COSMETICS, Option.SHUO_COSMETICS,
                 Option.RIVET_COSMETICS, Option.CENDU_COSMETICS,
                 Option.YINGXIAO_COSMETICS, Option.QINGLUO_COSMETICS,
                 Option.XUANCHEN_COSMETICS, Option.YIKE_COSMETICS,
@@ -150,6 +150,53 @@ public final class HeroGarbChecks {
         assertFinite(h, "keheng", khIdle);
         assertFinite(h, "keheng_ult", khUlt);
         assertFinite(h, "keheng_reduced", khReduced);
+
+        var yzIdle = HeroGarbRenderer.yinzheDynamicQuads(idle, 0, false, false, false);
+        var yzForm = HeroGarbRenderer.yinzheDynamicQuads(active, 3, true, false, false);
+        var yzHive = HeroGarbRenderer.yinzheDynamicQuads(active, 4, true, true, false);
+        var yzReduced = HeroGarbRenderer.yinzheDynamicQuads(active, 4, true, true, true);
+        h.assertTrue(!yzIdle.isEmpty() && yzForm.size() > yzIdle.size() && yzHive.size() > yzForm.size(),
+                "Yinzhe form/hive expands chitin halo, ribbons & venom motes");
+        assertFinite(h, "yinzhe", yzIdle);
+        assertFinite(h, "yinzhe_form", yzForm);
+        assertFinite(h, "yinzhe_hive", yzHive);
+        assertFinite(h, "yinzhe_reduced", yzReduced);
+
+        // 4. Quantitative 30/60/120 fps first-person kinematics gate for Qianya (ADR 0009).
+        h.assertTrue(com.myriad.client.firstperson.QianyaView.testStaleFence(), "Qianya stale-receipt fence rejects late/duplicate contact");
+        var moves = com.myriad.network.payload.WeaponPosePayload.Move.values();
+        for (int fps : new int[]{30, 60, 120}) {
+            int steps = Math.max(6, fps / 5);
+            for (var move : new com.myriad.network.payload.WeaponPosePayload.Move[]{
+                    com.myriad.network.payload.WeaponPosePayload.Move.FIRST,
+                    com.myriad.network.payload.WeaponPosePayload.Move.SECOND,
+                    com.myriad.network.payload.WeaponPosePayload.Move.THIRD,
+                    com.myriad.network.payload.WeaponPosePayload.Move.FINAL,
+                    com.myriad.network.payload.WeaponPosePayload.Move.CLEAVE,
+                    com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE,
+                    com.myriad.network.payload.WeaponPosePayload.Move.ECHO,
+                    com.myriad.network.payload.WeaponPosePayload.Move.STEP,
+                    com.myriad.network.payload.WeaponPosePayload.Move.DOME,
+                    com.myriad.network.payload.WeaponPosePayload.Move.LINE}) {
+                for (int i = 0; i <= steps; i++) {
+                    double t = i / (double) steps;
+                    var r = com.myriad.client.firstperson.QianyaView.samplePose(move, t, false);
+                    var l = com.myriad.client.firstperson.QianyaView.samplePose(move, t, true);
+                    h.assertTrue(r.grip().isFinite() && r.rotation().isFinite() && r.scale() > 0, "Qianya right finite");
+                    h.assertTrue(l.grip().isFinite() && l.rotation().isFinite() && l.scale() > 0, "Qianya left finite");
+                    h.assertTrue(r.grip().z <= -0.25f && l.grip().z <= -0.25f, "Qianya near-clip safety: " + move);
+                    h.assertTrue(Math.abs(l.grip().x + r.grip().x) < 1e-4f
+                            && Math.abs(l.grip().y - r.grip().y) < 1e-4f
+                            && Math.abs(l.grip().z - r.grip().z) < 1e-4f, "Qianya sagittal grip mirror");
+                    h.assertTrue(Math.abs(l.rotation().x - r.rotation().x) < 1e-4f
+                            && Math.abs(l.rotation().y + r.rotation().y) < 1e-4f
+                            && Math.abs(l.rotation().z + r.rotation().z) < 1e-4f
+                            && Math.abs(l.rotation().w - r.rotation().w) < 1e-4f, "Qianya sagittal quat mirror");
+                }
+            }
+        }
+        var yzIdlePose = com.myriad.client.firstperson.QianyaView.samplePose(null, 0, false);
+        h.assertTrue(Math.abs(yzIdlePose.grip().x) >= 0.30f && yzIdlePose.grip().y <= -0.30f, "Qianya idle crosshair clearance");
     }
 
     private static void assertFinite(ClientAssertions h, String label, List<Quad> quads) {

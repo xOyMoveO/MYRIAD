@@ -29,6 +29,7 @@ public final class SkillTargets {
     }
 
     public static boolean sameTeam(ServerPlayer caster, Entity target) {
+        if (target instanceof com.myriad.character.skills.huzuo.ActorEntity) target=com.myriad.character.skills.huzuo.TwinState.owner(target);
         if (target == caster || target instanceof LivingEntity living
                 && JiarenManager.isFriendlyDummy(caster, living)) return true;
         // Mutual sparring partners are opponents even if they chose the same practice faction.
@@ -41,7 +42,8 @@ public final class SkillTargets {
 
     /** Opposing targets, including structures for basic attacks and just-defeated targets for hit receipts. */
     public static boolean hostile(ServerPlayer caster, Entity target) {
-        return canTarget(caster, target) && !sameTeam(caster, target);
+        return canTarget(caster, target) && !sameTeam(caster, target)
+                && !com.myriad.character.skills.yinzhe.GuBeetle.allied(caster,target);
     }
 
     public static boolean enemy(ServerPlayer caster, Entity target) {

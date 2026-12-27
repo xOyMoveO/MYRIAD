@@ -84,6 +84,7 @@ public final class DeathEventSystem {
                     player, source, creditedKiller(player, source.getEntity()))) {
                 return true;
             }
+            if (!matchVoid && com.myriad.character.skills.huzuo.Solo.intercept(player, creditedKiller(player,source.getEntity()))) return true;
             long deathTick = player.level().getGameTime();
             Long previousDeath = LAST_PLAYER_DEATH_EVENT.put(player.getUUID(), deathTick);
             if (previousDeath != null && deathTick - previousDeath <= 10L) {
@@ -94,6 +95,7 @@ public final class DeathEventSystem {
             if (deathKiller instanceof ServerPlayer killerPlayer && killerPlayer != player) {
                 AbilityRuntime.onHeroKilled(killerPlayer, player);
             }
+            com.myriad.character.skills.yinzhe.GuState.died(player);
             AbilityRuntime.clear(player);
             com.myriad.game.ai.AiMatchRuntime.onHeroDeath(player);
 

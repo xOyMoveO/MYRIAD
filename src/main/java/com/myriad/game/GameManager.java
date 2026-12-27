@@ -1549,7 +1549,20 @@ public class GameManager {
         return true;
     }
 
-    /** 英雄击杀：金币、经验与连杀赏金，保证双方发生正面冲突时有明确收益。 */
+    private final Map<UUID,Integer> twinAdvances=new HashMap<>();
+    public boolean advanceTwinReward(ServerPlayer victim,ServerPlayer killer) {
+        if (!countsForMatch(victim) || !countsForMatch(killer) || factionOf(victim)==factionOf(killer)
+                || twinAdvances.containsKey(victim.getUUID())) return false;
+        int base=GlobalBalance.goldIncome(MatchBalance.killReward(false,MatchBalance.elapsed(killer),0,
+                com.myriad.player.EntityState.data(victim).getIntOr("myriad_deaths_without_kill",0),
+                PlayerDataProvider.get(victim).getLevel()-PlayerDataProvider.get(killer).getLevel()));
+        int advance=base/5;
+        twinAdvances.put(victim.getUUID(),advance);
+        payHeroReward(killer.getUUID(),killer,advance,0);
+        return true;
+    }
+
+    /** 同一轮生命只结算一次击杀、经验与连杀赏金，扣除已付首倒金币。 */
     private void settleHeroKill(MatchAssists.HeroContact credit, ServerPlayer killer, ServerPlayer victim) {
         UUID killerId = credit.id();
         long now = victim.level().getGameTime();
@@ -1561,6 +1574,7 @@ public class GameManager {
         long elapsed = killer == null ? getMatchElapsedTicks(now) : MatchBalance.elapsed(killer);
         int gold = GlobalBalance.goldIncome(MatchBalance.killReward(false, elapsed, victimStreak, priorDeaths, gap));
         int xp = MatchBalance.killReward(true, elapsed, victimStreak, priorDeaths, gap);
+        gold=Math.max(0,gold-twinAdvances.getOrDefault(victim.getUUID(),0));
         payHeroReward(killerId, killer, gold, xp);
         killStreaks.merge(killerId, 1, Integer::sum);
         killStreaks.remove(victim.getUUID());
@@ -1617,6 +1631,7 @@ public class GameManager {
             settleHeroKill(credit, killer, victim);
             settleAssists(eligible);
         }
+        twinAdvances.remove(victim.getUUID());
     }
 
     private void settleAssists(List<UUID> eligible) {
@@ -1626,6 +1641,8 @@ public class GameManager {
             int xp = MatchBalance.assistShare(MatchBalance.ASSIST_XP_POOL, eligible.size(), i);
             if (gold == 0 && xp == 0) continue;
             ServerPlayer online = participantPlayer(id);
+            com.myriad.character.skills.yinzhe.GuState.takedown(online);
+            if (online!=null) com.myriad.character.skills.huzuo.Solo.takedown(online);
             if (online!=null) com.myriad.character.skills.qinuo.QinuoState.takedown(online);
             payHeroReward(id, online, gold, xp);
         }
@@ -1662,6 +1679,8 @@ public class GameManager {
         spiritVeins.clear();
         clearSpiritVeinBonuses();
         spiritVeinAvailableAt = -1;
+        com.myriad.character.skills.huzuo.TwinReconnect.clear();
+        twinAdvances.clear();
         killStreaks.clear();
         multiKills.clear();
         matchKills.clear();
