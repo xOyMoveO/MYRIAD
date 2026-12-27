@@ -14,7 +14,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -43,7 +42,8 @@ public final class FrozenExpanseSkill extends AbilitySkill {
                 "radius", RADIUS,
                 "duration", DURATION_TICKS / 20.0,
                 "recast_delay", RECAST_DELAY_TICKS / 20.0,
-                "slow_pct", SLOW * 100);
+                "slow_pct", SLOW * 100,
+                "overlap_pct", FrostShatter.UA_OVERLAP_SCALE * 100);
     }
 
     public FrozenExpanseSkill(Definition definition) {
@@ -135,12 +135,7 @@ public final class FrozenExpanseSkill extends AbilitySkill {
         for (var b : barriers) {
             IceBarriers.shatter(c, b, b.center.subtract(at), false, 0f, overlapCounts, false);
         }
-        List<LivingEntity> targets = c.enemies(at, RADIUS);
-        for (LivingEntity t : targets) {
-            if (FrostShatter.isBrittle(c.player, t)) {
-                detonated |= FrostShatter.shatterBrittle(c, t, overlapCounts, false);
-            }
-        }
+        detonated |= FrostShatter.shatterArea(c, c.enemies(at, RADIUS), overlapCounts);
         AbilityVisuals.burst(c, at, RADIUS);
         AbilityVisuals.seal(c, at, RADIUS, false);
         if (detonated) {

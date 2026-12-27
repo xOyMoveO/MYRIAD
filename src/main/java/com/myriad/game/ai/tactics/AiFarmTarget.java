@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** One selection per decision, shared by the look command and the attack that follows. */
 public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveClear, UUID targetId) {
-    public enum Kind { STRUCTURE, MINION, CAMP, CRAB }
+    public enum Kind { STRUCTURE, MINION, CAMP, CRAB, ACTOR, EMPLACEMENT }
 
     /** Refresh a committed shot from this seat's delayed reports only. A site marker
      * without a visible occupant is insufficient, even if another monster took its place. */
@@ -77,6 +77,23 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         };
         if (enemyLife < .32f && heroDistance <= reach) return null;
 
+        // Take an uncontested shot without counting a costume as a hero or a gun as a
+        // minion. Never pursue these contacts or retain a target lock after losing sight.
+        if ((!obs.visibleActors().isEmpty() || !obs.visibleEmplacements().isEmpty())
+                && heroDistance > Math.min(9, basicRange)) {
+            AiFarmTarget exposed = null;
+            for (var point : obs.visibleActors()) {
+                exposed = closer(exposed, Kind.ACTOR, point, self.eyePos(), basicRange, heroDistance, clearSight);
+            }
+            // These two custom basic attacks have no device collision path.
+            if (hero != CharacterType.HUZUO && hero != CharacterType.JIE) {
+                for (var point : obs.visibleEmplacements()) {
+                    exposed = closer(exposed, Kind.EMPLACEMENT, point, self.eyePos(), basicRange, heroDistance, clearSight);
+                }
+            }
+            if (exposed != null) return exposed;
+        }
+
         AiObservation.ObjectiveView best = null;
         double aimHeight = ranged ? .8 : 1.15;
         double bestScore = Double.POSITIVE_INFINITY;
@@ -118,6 +135,14 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         }
         return new AiFarmTarget(Kind.MINION, best.pos().add(0, aimHeight, 0), d,
                 waveClear || d > basicRange || directive == Directive.DEFEND_BASE && d <= clearRange, best.id());
+    }
+
+    private static AiFarmTarget closer(AiFarmTarget best, Kind kind, Vec3 point, Vec3 eye,
+            double range, double heroDistance, Predicate<Vec3> clearSight) {
+        double distance = eye.distanceTo(point);
+        if (distance > range || distance >= heroDistance || best != null && distance >= best.distance()
+                || !clearSight.test(point)) return best;
+        return new AiFarmTarget(kind, point, distance, false, null);
     }
 
     /**

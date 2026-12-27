@@ -1,12 +1,17 @@
 package com.myriad.game.ai;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.serialization.Lifecycle;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.player.PlayerTickSystem;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.PlayerAdvancements;
@@ -202,9 +207,14 @@ public final class AiHeroPlayer extends ServerPlayer {
     }
 
     private static final class EphemeralAdvancements extends PlayerAdvancements {
+        // PlayerAdvancements eagerly creates progress and listeners for every advancement.
+        // AI never earns them. Share only an empty definition tree, keeping progress per seat.
+        private static final ServerAdvancementManager EMPTY = new ServerAdvancementManager(
+                new RegistryAccess.ImmutableRegistryAccess(List.of(
+                        new MappedRegistry<>(Registries.ADVANCEMENT, Lifecycle.stable()).freeze())));
+
         EphemeralAdvancements(MinecraftServer server, PlayerList playerList, Path virtualFile, ServerPlayer player) {
-            super(server.getFixerUpper(), playerList, server.getAdvancements(), virtualFile, player);
-            this.clearTriggers();
+            super(server.getFixerUpper(), playerList, EMPTY, virtualFile, player);
         }
 
         @Override

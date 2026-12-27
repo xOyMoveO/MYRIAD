@@ -39,6 +39,20 @@ def controlled(uid, code, **extra):
     return data
 
 
+def named(game, lineup, swap=False, builds=None):
+    """Model the running JVM's choice labels, independent of Python's historical six."""
+    ids = runner.parse_lineup(lineup)
+    options = [[h, h + "_alpha", h + "_beta"] for h in ids]
+    game["buildOptions"] = options
+    if builds:
+        game["forcedBuilds"] = builds
+    for i, seat in enumerate(game["seats"]):
+        n = (i + 3*swap) % 6
+        seat.update(hero=ids[n], buildName=options[n][2 if builds and builds[n] == "B" else 1],
+                    directiveTicks={"PUSH_TOWER": 20, "HOLD_MID_LANE": 100})
+    return game
+
+
 def log_text(path):
     return ("Will run tests matching myriad:ai_full_match (1 tests)\n"
             "[ai-full] seed=371 swap=false lineup=012345 blue=NORMAL red=NORMAL\n"
@@ -202,7 +216,8 @@ class Reports(unittest.TestCase):
         self.assertEqual(len(result["byHero"]), 6)
 
     def test_panel_sizes_and_unique_cases(self):
-        for panel, count in (("single", 1), ("smoke", 2), ("baseline", 11), ("swaps", 6), ("ladder", 8), ("full", 54)):
+        for panel, count in (("single", 1), ("smoke", 2), ("baseline", 11), ("swaps", 6), ("ladder", 8),
+                             ("full", 54), ("roster", 16)):
             text = io.StringIO()
             with redirect_stdout(text):
                 runner.main(["--dry-run", "--panel", panel, "--output", str(self.temp / "no-write")])
@@ -211,7 +226,96 @@ class Reports(unittest.TestCase):
             self.assertEqual(len({runner.Case(**c).name for c in cases}), count)
             self.assertFalse((self.temp / "no-write").exists())
 
-    def test_forced_build_cli_requires_single_and_uppercase(self):
+    def test_roster_covers_both_sides_and_rejects_bad_plans(self):
+        args = ["--dry-run", "--output", str(self.temp/"dry")]
+        with redirect_stdout(io.StringIO()) as out:
+            runner.main([*args, "--panel", "roster", "--seed", "-82"])
+        cases = json.loads(out.getvalue())["cases"]
+        for builds in ("AAAAAA", "BBBBBB"):
+            for swapped in (True, False):
+                drafts = [c for c in cases if c["swap"] == swapped and c["builds"] == builds]
+                self.assertEqual({h for c in drafts for h in runner.parse_lineup(c["lineup"])}, set(stats.HERO_NAMES))
+                self.assertTrue(all(c["seed"] == -82 and c["blue"] == c["red"] == "normal" for c in drafts))
+                for draft in drafts:
+                    cmd = runner.command(runner.Case(**draft), runner.FIXTURES[0], "unit", self.temp/"test.xml")
+                    self.assertIn("-PaiBuilds=" + builds, cmd)
+        with redirect_stdout(io.StringIO()) as out:
+            runner.main([*args, "--panel", "roster", "--tier", "hard", "--builds", "ABBABA"])
+        cases = json.loads(out.getvalue())["cases"]
+        self.assertEqual(len(cases), 8)
+        self.assertTrue(all(c["blue"] == c["red"] == "hard" and c["builds"] == "ABBABA" for c in cases))
+        for ids in ("012345", "rivet,rivet,shuo,jie,yike,keheng", "../a,rivet,shuo,jie,yike,keheng",
+                    "qinuo,rivet,shuo,jie,yike", "invalid,rivet,shuo,jie,yike,keheng"):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                runner.main([*args, "--panel", "single", "--heroes", ids])
+        for extra in (["--panel", "single", "--lineup", "012345"], ["--panel", "roster"]):
+            with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                runner.main([*args, "--heroes", runner.ROSTER[0], *extra])
+
+    def test_roster_uses_jvm_builds_and_preserves_original_on_swap(self):
+        digest = hashlib.sha256(b"{}").hexdigest()
+        snapshot = self.store("balance-snapshot", {"rules": {}, "rulesSha256": digest})
+        ids = runner.ROSTER[0]
+        for variant in ("natural", "forced", "wrong_order", "wrong_choice", "missing_options"):
+            out = self.temp / variant
+            original = self.temp / "match-00000001-summary.json"
+            builds = None if variant == "natural" else "ABABAB"
+
+            def fake(cmd, log, timeout):
+                self.assertIn("-PaiLineup=" + ids, cmd)
+                self.assertIn("-PaiSwap=true", cmd)
+                game = named(sample(1, "hard", "easy", rulesSha256=digest), ids, True, builds)
+                options = game.pop("buildOptions")
+                game.pop("forcedBuilds", None)
+                if variant == "wrong_order":
+                    options = options[2:] + options[:2]
+                if variant == "wrong_choice":
+                    game["seats"][0]["buildName"] = options[3][1]
+                original.write_text(json.dumps(game))
+                marker = "[ai-full-builds] builds=" + builds + "\n" if builds else ""
+                if variant != "missing_options":
+                    marker += "[ai-full-roster] options=" + json.dumps(options) + "\n"
+                log.write_text(marker + log_text(original))
+                (log.parent/"report.xml").write_text('<testsuite><testcase name="myriad:ai_full_match"/></testsuite>')
+                return 0
+
+            with patch.object(runner, "launch", fake), patch.object(runner, "TELEMETRY", self.temp), \
+                    patch.object(runner, "SNAPSHOT", snapshot), patch.object(runner, "fingerprint", return_value="unit"), \
+                    redirect_stdout(io.StringIO()):
+                result = runner.main(["--output", str(out), "--panel", "single", "--swap", "--heroes", ids,
+                                      "--blue", "hard", "--red", "easy", *(["--builds", builds] if builds else [])])
+            passed = variant in ("natural", "forced")
+            self.assertEqual(result, 0 if passed else 1, variant)
+            if passed:
+                case, = json.loads((out/"manifest.json").read_bytes())["cases"]
+                self.assertEqual(case["runtimeSha256"], hashlib.sha256(original.read_bytes()).hexdigest())
+                summary = json.loads((out/"summaries"/(case["name"]+".json")).read_bytes())
+                self.assertEqual(summary.get("forcedBuilds"), builds)
+                report = json.loads((out/"ai-matches.json").read_bytes())["candidate"]["matches"][0]
+                self.assertEqual(report["seats"][0]["skillAccepted"], [1, 2, 3, 0])
+                self.assertEqual(report["seats"][0]["hero"], "cendu")
+                text = (out/"ai-matches.md").read_text(encoding="utf-8")
+                self.assertIn("HOLD_MID_LANE", text)
+                self.assertIn("1/2/3/0", text)
+
+    def test_roster_pairing_tracks_heroes_across_input_orders(self):
+        ids = runner.ROSTER[1]
+        half = ids.split(",")
+        reverse = ",".join(half[3:] + half[:3])
+        def save(i, order, builds, swap=False):
+            return self.store(str(i), named(sample(i, rulesSha256="rule"), order, swap, builds))
+        base = save(1, ids, "ABBBBB")
+        wrong = save(2, reverse, "ABBBBB")
+        match = save(3, reverse, "BBBABB")
+        changed = save(4, reverse, "BBBBBB", True)
+        self.assertFalse(stats.build([base, wrong])["candidate"]["sideCrossovers"])
+        cohort = stats.build([base, match, changed])["candidate"]
+        self.assertEqual(len(cohort["sideCrossovers"]), 1)
+        row, = cohort["buildContrasts"]
+        self.assertEqual(row["hero"], half[0])
+        self.assertEqual(row["heroOrder"][row["otherBuilds"].index("*")], half[0])
+
+    def test_forced_build_cli_requires_supported_panel_and_uppercase(self):
         args = ["--output", str(self.temp/"dry"), "--dry-run"]
         for panel, code in (("smoke","ABBBBB"),("single","A"),("single","abbbbb"),("single","AABBBX")):
             with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):

@@ -270,21 +270,27 @@ public final class FrostShatter {
         return true;
     }
 
-    /**
-     * E-A snapshots Brittle after barrier collapse and before any enemy detonates.
-     * A victim can receive its own primary and a single splash from another statue.
-     * R-A keeps its separate multi-hit overlap rule.
-     */
     static void shatterAbsoluteZero(Cast c, List<LivingEntity> targets) {
+        shatterArea(c, targets, null);
+    }
+
+    /**
+     * Lock statues and their splash contacts after the walls, before dealing any statue damage.
+     * E-A keeps one splash per victim. R-A carries the walls' hit counts into every primary
+     * and then every splash. Newly frozen victims remain Brittle until a later attack.
+     */
+    static boolean shatterArea(Cast c, List<LivingEntity> targets, Map<UUID, Integer> overlapCounts) {
+        boolean expanse = overlapCounts != null;
         List<LivingEntity> primaries = targets.stream().filter(t -> currentTarget(c, t) && isBrittle(c.player, t))
                 .sorted(Comparator.comparing(LivingEntity::getUUID)).toList();
-        if (primaries.isEmpty()) return;
-        Map<LivingEntity, Vec3> splashes = new LinkedHashMap<>();
+        if (primaries.isEmpty()) return false;
+        Map<LivingEntity, List<Vec3>> splashes = new LinkedHashMap<>();
         for (LivingEntity target : primaries) {
             entry(c.player, target).brittleUntil = 0;
             Vec3 center = target.getBoundingBox().getCenter();
             for (LivingEntity other : splashTargets(c, target)) {
-                splashes.putIfAbsent(other, center);
+                var origins = splashes.computeIfAbsent(other, ignored -> new ArrayList<>(1));
+                if (expanse || origins.isEmpty()) origins.add(center);
             }
         }
         float total = baseShatterDamage(c) + paBonusDamage(c);
@@ -293,14 +299,19 @@ public final class FrostShatter {
             if (!currentTarget(c, target)) continue;
             Vec3 targetPos = target.position();
             Vec3 center = target.getBoundingBox().getCenter();
-            c.damage(target, total, Kind.MAGIC, false);
+            c.damage(target, nextOverlapDamage(total, target.getUUID(), overlapCounts), Kind.MAGIC, false);
             showShatter(c, targetPos, center, false);
         }
         for (var hit : splashes.entrySet()) {
-            splash(c, hit.getValue(), hit.getKey(), total * SHATTER_SPLASH_RATIO);
+            LivingEntity victim = hit.getKey();
+            for (Vec3 origin : hit.getValue()) {
+                float damage = nextOverlapDamage(total * SHATTER_SPLASH_RATIO, victim.getUUID(), overlapCounts);
+                splash(c, origin, victim, damage);
+            }
         }
-        playShatterSound(c.player, soundPos);
+        if (!expanse) playShatterSound(c.player, soundPos);
         onShatterTriggered(c);
+        return true;
     }
 
     private static List<LivingEntity> splashTargets(Cast c, LivingEntity target) {

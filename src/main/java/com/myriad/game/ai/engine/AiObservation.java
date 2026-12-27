@@ -29,7 +29,24 @@ public record AiObservation(
         List<HazardView> visibleHazards,
         List<SignalView> teamSignals,
         ArenaContext arena,
-        List<EnemyCue> enemyCues) {
+        List<EnemyCue> enemyCues,
+        OwnerHints ownerHints,
+        List<Vec3> visibleActors,
+        List<Vec3> visibleEmplacements) {
+
+    /** Reticle/chain prompts depend on contact with a target. Release them with the observed frame. */
+    public enum TwinQ { NONE, PULL, LEAP }
+    public record OwnerHints(int venomLayers, int venomAim, boolean venomJump, TwinQ twinQ, boolean rivetTowReachable) {
+        public static final OwnerHints NONE = new OwnerHints(0, 0, false, TwinQ.NONE, false);
+        static final OwnerHints TOW = new OwnerHints(0, 0, false, TwinQ.NONE, true);
+    }
+
+    public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
+            List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
+            List<HazardView> visibleHazards, List<SignalView> teamSignals, ArenaContext arena, List<EnemyCue> enemyCues) {
+        this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards,
+                teamSignals, arena, enemyCues, OwnerHints.NONE, List.of(), List.of());
+    }
 
     /** Compatibility constructor for synthetic tests without additional enemy cues. */
     public AiObservation(
@@ -50,7 +67,7 @@ public record AiObservation(
     /** Only proprioception is immediate. All external information belongs to the delayed frame. */
     public AiObservation withSelf(SelfState liveSelf) {
         return new AiObservation(tick, liveSelf, allies, visibleEnemies, objectives, camps, visibleBarriers,
-                visibleHazards, teamSignals, arena, enemyCues);
+                visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements);
     }
 
     public EnemyCue cueFor(UUID enemyId) {
@@ -94,7 +111,33 @@ public record AiObservation(
             boolean hasTrueSightItem,
             boolean hasTrapItem,
             int[] skillCooldowns,
-            int[] skillLevels) {
+            int[] skillLevels,
+            boolean escapeReady) {
+
+        /** Synthetic reports lack the owner's branch and equipment. Only infer unconditional exits. */
+        public SelfState(UUID playerId, Faction faction, String characterId, AiHeroPool.Role role,
+                Vec3 pos, Vec3 eyePos, Vec3 velocity, float yaw, float pitch, float health, float maxHealth,
+                float shield, float mana, float maxMana, int level, int gold, int unspentSkillPoints,
+                boolean alive, boolean inOwnFountain, String currentBrushId, boolean stunned, boolean silenced,
+                boolean rooted, boolean dashing, boolean casting, boolean hasTrueSight, boolean hasHealingPill,
+                boolean hasManaPill, boolean hasWardItem, boolean hasTrueSightItem, boolean hasTrapItem,
+                int[] skillCooldowns, int[] skillLevels) {
+            this(playerId, faction, characterId, role, pos, eyePos, velocity, yaw, pitch, health, maxHealth,
+                    shield, mana, maxMana, level, gold, unspentSkillPoints, alive, inOwnFountain, currentBrushId,
+                    stunned, silenced, rooted, dashing, casting, hasTrueSight, hasHealingPill, hasManaPill,
+                    hasWardItem, hasTrueSightItem, hasTrapItem, skillCooldowns, skillLevels,
+                    alive && !stunned && !silenced && !rooted
+                            && ready(escapeSlot(characterId), skillCooldowns, skillLevels));
+        }
+
+        static int escapeSlot(String id) {
+            if (id == null) return -1;
+            return switch (id) {
+                case "tianxing", "sulan", "lingyuan", "shuo" -> 0;
+                case "chixiao", "fenjue", "luoxia", "keheng", "yingxiao", "cendu", "jie", "xuanchen" -> 1;
+                default -> -1;
+            };
+        }
 
         public float hpRatio() {
             return maxHealth <= 0f ? 0f : health / maxHealth;
@@ -113,15 +156,16 @@ public record AiObservation(
         }
 
         public boolean skillReady(int slot) {
+            return ready(slot, skillCooldowns, skillLevels);
+        }
+
+        private static boolean ready(int slot, int[] skillCooldowns, int[] skillLevels) {
             return slot >= 0 && slot < skillCooldowns.length
                     && slot < skillLevels.length
                     && skillLevels[slot] > 0
                     && skillCooldowns[slot] <= 0;
         }
 
-        public boolean escapeReady() {
-            return "tianxing".equals(characterId) ? skillReady(0) : skillReady(1);
-        }
     }
 
     /**

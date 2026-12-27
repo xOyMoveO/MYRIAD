@@ -8,11 +8,16 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.Skill;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.cendu.MeasureTide;
+import com.myriad.character.skills.huzuo.TwinControls;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.qinuo.QinuoControls;
 import com.myriad.character.skills.rivet.RivetRework;
 import com.myriad.character.skills.shuo.CrescentGesture;
-import com.myriad.character.skills.yike.YikeBasicAttack;
+import com.myriad.character.skills.shuo.ShuoCombat;
+import com.myriad.character.skills.sulan.GaleThrustSkill;
+import com.myriad.character.skills.yinzhe.YinzheRework;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.InputFailure;
 import com.myriad.combat.MagicBullet;
@@ -21,6 +26,7 @@ import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.game.training.TrainingMode;
+import com.myriad.item.ShuoSwordItem;
 import com.myriad.network.ProgressAction;
 import com.myriad.network.payload.RivetInputPayload;
 import com.myriad.network.payload.TeamSignalRequest;
@@ -57,9 +63,7 @@ public final class AiActionGateway {
         if (role == CharacterType.LUOXIA) {
             return ActionResult.rejected("use_bow_gesture");
         }
-        if (role == CharacterType.YIKE) {
-            return yikeBasicAttack(player);
-        }
+        if (role == CharacterType.YIKE || role == CharacterType.JIE) return timedAttack(player);
         if (MagicBullet.isMage(player)) {
             return magicBulletAttack(player);
         }
@@ -96,15 +100,16 @@ public final class AiActionGateway {
 
     public ActionResult yikeBasicAttack(AiHeroPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
+        if (!"yike".equals(PlayerDataProvider.get(player).getCharacterId())) return ActionResult.rejected("wrong_character");
+        return timedAttack(player);
+    }
+
+    private ActionResult timedAttack(AiHeroPlayer player) {
         player.pollInputFailure();
-        int beforeCd = YikeBasicAttack.remaining(player);
+        int beforeCd = BasicAttackSystem.cooldownRemaining(player);
         BasicAttackSystem.tryAttack(player, -1);
-        int afterCd = YikeBasicAttack.remaining(player);
-        InputFailure failure = player.pollInputFailure();
-        if (failure != null) {
-            return ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
-        }
-        return afterCd > beforeCd ? ActionResult.OK : ActionResult.rejected("yike_basic_rejected");
+        boolean accepted = BasicAttackSystem.cooldownRemaining(player) > beforeCd;
+        return record(player, "basic", -1, resultFrom(player, accepted, "basic_rejected"));
     }
 
     /** Submits Luoxia bow press / release / cancel gestures through LuoxiaBow.input. */
@@ -147,9 +152,9 @@ public final class AiActionGateway {
         float beforeMana = data.getMana();
         // A paid skill's second press (e.g. Spring Grove or Frozen Expanse) consumes
         // its own recast window without creating a new token, cooldown or mana cost.
-        var paid = beforeCd > 0 && resolved instanceof com.myriad.character.ability.AbilitySkill skill
+        var paid = resolved instanceof AbilitySkill skill
                 ? AbilityRuntime.context(player, skill) : null;
-        boolean couldRecast = paid != null && paid.skill.recastAvailable(paid);
+        int beforePhase = recastPhase(paid);
 
         SkillSystem.cast(player, slot);
 
@@ -159,13 +164,30 @@ public final class AiActionGateway {
         }
         int afterToken = AbilityRuntime.castToken(player);
         int afterPlacement = data.getPlacementType();
+        // Selecting a reticle starts no cast. Credit this slot only on successful confirmation.
+        if (afterPlacement >= 100 && afterPlacement != beforePlacement) return ActionResult.OK;
         int afterCd = resolved == null ? 0 : data.getCooldown(resolved.getId());
         boolean accepted = afterToken != beforeToken
                 || afterPlacement != beforePlacement
                 || afterCd > beforeCd
-                || (couldRecast && !paid.skill.recastAvailable(paid))
+                || beforePhase != 0 && recastPhase(paid) != beforePhase
                 || data.getMana() < beforeMana - 1.0E-4F;
         return record(player, "skill", slot, accepted ? ActionResult.OK : ActionResult.rejected("cast_rejected"));
+    }
+
+    /** A paid sequence may stay open through another press. Only count an actual stage change. */
+    private static int recastPhase(AbilityRuntime.Cast cast) {
+        if (cast == null || !cast.skill.recastAvailable(cast)) return 0;
+        if ("jie".equals(cast.skill.role()) && cast.skill.index() == 4) {
+            return cast.data.getBuff("jie_hunt_recast") > 0 ? 2 : 1;
+        }
+        if ("jie".equals(cast.skill.role()) && cast.skill.slot() == 1) {
+            return 1 | (cast.data.getBuff("jie_rift") > 0 ? 2 : 0)
+                    | (cast.data.getBuff("jie_return") > 0 ? 4 : 0)
+                    | (cast.data.getBuff("jie_used") > 0 ? 8 : 0);
+        }
+        if (cast.skill instanceof GaleThrustSkill) return 1 + GaleThrustSkill.windowTicks(cast.player);
+        return 1;
     }
 
     /** Confirms a pending ground-placement skill using the AI's current authoritative eye/look ray. */
@@ -176,13 +198,18 @@ public final class AiActionGateway {
         player.pollInputFailure();
         int beforeToken = AbilityRuntime.castToken(player);
         int beforePlacement = data.getPlacementType();
+        var skill = FirstGroupSkills.node(data.getCharacterId(), beforePlacement - 100);
         CharacterActions.confirmPlacement(player);
         InputFailure failure = player.pollInputFailure();
-        if (failure != null) {
-            return record(player, "placement_confirm", -1, ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT)));
+        boolean accepted = skill == null ? data.getPlacementType() != beforePlacement
+                : AbilityRuntime.castToken(player) != beforeToken;
+        var result = failure != null ? ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT))
+                : accepted ? ActionResult.OK : ActionResult.rejected("placement_rejected");
+        if (skill != null) {
+            record(player, "skill", skill.slot(), result);
+            if (!result.accepted()) return result; // Only one rejection reason per input.
         }
-        boolean accepted = AbilityRuntime.castToken(player) != beforeToken || data.getPlacementType() != beforePlacement;
-        return record(player, "placement_confirm", -1, accepted ? ActionResult.OK : ActionResult.rejected("placement_rejected"));
+        return record(player, "placement_confirm", -1, result);
     }
 
     public ActionResult cancelPlacement(AiHeroPlayer player) {
@@ -219,6 +246,26 @@ public final class AiActionGateway {
         InputFailure failure = player.pollInputFailure();
         return failure == null ? ActionResult.OK
                 : ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    // These inputs include non-attacking edges. The policy identifies the committing edge.
+    public boolean qinuoInput(AiHeroPlayer player, int key) {
+        return eligibleActor(player) && QinuoControls.press(player, key);
+    }
+
+    public boolean twinInput(AiHeroPlayer player, int key) {
+        return eligibleActor(player) && TwinControls.press(player, key);
+    }
+
+    public void yinzheRelease(AiHeroPlayer player) {
+        if (eligibleActor(player)) YinzheRework.releaseKey(player);
+    }
+
+    public ActionResult sheathe(AiHeroPlayer player) {
+        if (!eligibleActor(player) || !(player.getMainHandItem().getItem() instanceof ShuoSwordItem)) {
+            return ActionResult.rejected("ineligible");
+        }
+        return ShuoCombat.requestSheathe(player) ? ActionResult.OK : ActionResult.rejected("sheathe_rejected");
     }
 
     /** Learns a branch or upgrades a skill via the shared ProgressAction sequence & validation gate. */
