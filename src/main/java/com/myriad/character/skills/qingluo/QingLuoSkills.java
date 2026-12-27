@@ -276,7 +276,7 @@ public final class QingLuoSkills extends Skill {
 
     private static void applyShield(ServerLevel level, ServerPlayer caster, LivingEntity target, float amount, int duration) {
         float beforeShield = ModShieldSystem.value(target);
-        ModShieldSystem.ensureAtLeast(target, "qingluo_huxindanzhen", amount, duration);
+        ModShieldSystem.ensureAtLeast(target, "qingluo_huxindanzhen", amount * .75F, duration);
         
         target.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, duration, 0, false, false, false));
         SHIELDS.put(target.getUUID(), new ShieldState(level.getGameTime() + duration,
@@ -299,7 +299,7 @@ public final class QingLuoSkills extends Skill {
 
     private static void heal(LivingEntity target, float amount) {
         if (amount <= 0 || target.getHealth() >= target.getMaxHealth()) return;
-        float actual = Math.min(amount, target.getMaxHealth() - target.getHealth());
+        float actual = Math.min(amount * .75F, target.getMaxHealth() - target.getHealth());
         com.myriad.combat.CombatTelemetry.heal(target, actual, "qingluo_skill");
         if (target instanceof ServerPlayer player) com.myriad.network.Packets.sendToPlayer(player,
                 new NetworkSetup.HealFloatPayload(Math.max(1, Math.round(actual))));

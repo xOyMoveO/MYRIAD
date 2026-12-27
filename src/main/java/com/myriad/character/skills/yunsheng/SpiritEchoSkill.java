@@ -26,7 +26,7 @@ public final class SpiritEchoSkill extends AbilitySkill {
     private static final Identifier CHASE_MODIFIER_ID = Identifier.fromNamespaceAndPath("myriad", "yunsheng_covenant_chase");
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 55, 20, 0.28f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 41.25f, 15f, 0.21f);
 
     public SpiritEchoSkill(Definition definition) {
         super(definition);

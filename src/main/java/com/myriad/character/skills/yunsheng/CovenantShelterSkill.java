@@ -22,7 +22,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
     public static final int SELF_RETREAT_TICKS = 8;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 210, 78, 0.65f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 157.5f, 58.5f, 0.4875f);
 
     public CovenantShelterSkill(Definition definition) {
         super(definition);

@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
  * - 盛开灵苞救治到 <60% 血量友军时，在青萝身边补种 1 株初生灵苞（内置 8 秒冷却，由 SpiritBuds 结算）。
  */
 public final class KindHerbalistSkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 22, 10f, .20f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 16.5f, 7.5f, 0.15f);
     public static final float LOW_HP_THRESHOLD = 0.60f;
     public static final float HASTE_BONUS = 0.15f;
     public static final int HASTE_TICKS = 40;

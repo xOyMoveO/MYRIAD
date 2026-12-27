@@ -12,7 +12,7 @@ import net.minecraft.world.entity.LivingEntity;
  * - 下次治疗/护盾技能或灵苞绽放消耗全部药露：每枚额外治疗 15 + 6(r-1) + 12%S 并为青萝回复 12 点法力。
  */
 public final class HerbalEssenceSkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 15, 6f, .12f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 11.25f, 4.5f, 0.09f);
     public static final int MAX_STACKS = 3;
     public static final float MANA_PER_STACK = 12f;
     public static final double HERO_HIT_BUD_RADIUS = 18.0;

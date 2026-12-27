@@ -1739,7 +1739,7 @@ public final class LaneSystem {
     }
 
     public static int minionBaseXp(Kind kind) {
-        return kind == Kind.SIEGE ? 50 : kind.ranged() ? 24 : 18;
+        return kind == Kind.SIEGE ? 53 : kind.ranged() ? 25 : 19;
     }
 
     public static int minionReward(int base, boolean playerKill) {

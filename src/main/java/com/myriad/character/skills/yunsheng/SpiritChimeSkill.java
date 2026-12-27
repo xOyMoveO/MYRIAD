@@ -22,7 +22,7 @@ public final class SpiritChimeSkill extends AbilitySkill {
     public static final int CD_REFUND_TICKS = 30;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 22, 9, 0.18f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 16.5f, 6.75f, 0.135f);
 
     public SpiritChimeSkill(Definition definition) {
         super(definition);

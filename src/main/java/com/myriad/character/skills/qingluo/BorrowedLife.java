@@ -29,7 +29,7 @@ import java.util.*;
 
 /**
  * 丹心·青萝 U-B「悬壶借命」逆天续命引擎：
- * 4 秒免死锁 1 HP -> 3 秒透支态（+25% 移速、+20% 攻速）-> 参与击杀/助攻或奶回 >=25% 最大生命生还并额外回 15% 血，
+ * 4 秒免死锁 1 HP -> 3 秒透支态（+25% 移速、+20% 攻速）-> 参与击杀/助攻或奶回 >=25% 最大生命生还并额外回 11.25% 血，
  * 否则 3 秒到期结算倒下并归属原致死敌方英雄。
  */
 public final class BorrowedLife {
@@ -38,7 +38,7 @@ public final class BorrowedLife {
     public static final double OVERDRAFT_MS_BONUS = 0.25; // +25% 移速
     public static final double OVERDRAFT_AS_BONUS = 0.20; // +20% 攻速
     public static final float SURVIVE_HP_RATIO = 0.25f;   // 奶回 >=25% 最大生命生还
-    public static final float SURVIVE_BONUS_HEAL = 0.15f; // 生还额外回复 15% 最大生命
+    public static final float SURVIVE_BONUS_HEAL = 0.1125f; // 生还额外回复 11.25% 最大生命
     private static final int ASSIST_WINDOW_TICKS = 200;   // 10s 助攻窗口
 
     private static final Identifier MS_ID = Identifier.fromNamespaceAndPath("myriad", "g2_qingluo_ub_overdraft_ms");

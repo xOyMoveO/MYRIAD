@@ -666,11 +666,16 @@ public final class CombatRegressionTests {
                 "Magic minion starts at 65 gold and non-last-hit gold rounds down at 25 percent");
         var standard = MatchTempo.STANDARD;
         var cherry = MatchTempo.CHERRY_V4;
-        helper.assertTrue(LaneSystem.minionReward(18, false, true, 0, standard) == 14
-                && LaneSystem.minionReward(24, false, true, 0, standard) == 19,
+        helper.assertTrue(LaneSystem.minionReward(19, false, true, 0, standard) == 15
+                && LaneSystem.minionReward(25, false, true, 0, standard) == 20,
                 "Standard non-last-hit experience rounds down at 80 percent");
-        helper.assertTrue(LaneSystem.minionReward(18, false, true, 0, cherry) == 35
-                && LaneSystem.minionReward(24, false, true, 0, cherry) == 46,
+        helper.assertTrue(LaneSystem.minionBaseXp(LaneSystem.Kind.MELEE) == 19
+                && LaneSystem.minionBaseXp(LaneSystem.Kind.RANGED) == 25
+                && LaneSystem.minionBaseXp(LaneSystem.Kind.MAGIC) == 25
+                && LaneSystem.minionBaseXp(LaneSystem.Kind.SIEGE) == 53,
+                "Lane XP budget across all minion types");
+        helper.assertTrue(LaneSystem.minionReward(19, false, true, 0, cherry) == 37
+                && LaneSystem.minionReward(25, false, true, 0, cherry) == 48,
                 "Cherry V4 applies the 75 percent share and 260 percent XP before flooring");
         helper.assertTrue(LaneSystem.minionReward(12, true) == 12 && LaneSystem.minionReward(24, true) == 24,
                 "Player last hits retain full rewards");

@@ -328,7 +328,7 @@ public final class YunShengSkills extends Skill {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
                 new net.minecraft.world.phys.AABB(pending.center, pending.center).inflate(5), LivingEntity::isAlive)) {
             if (ally(owner, target)) {
-                float heal = (float)(40 + (pending.level - 1) * 12 + pending.sp * .50);
+                float heal = (float)(30 + (pending.level - 1) * 9 + pending.sp * .375);
                 float effective = Math.min(heal, target.getMaxHealth() - target.getHealth());
                 com.myriad.combat.CombatTelemetry.heal(target, heal, "yunsheng_skill");
 

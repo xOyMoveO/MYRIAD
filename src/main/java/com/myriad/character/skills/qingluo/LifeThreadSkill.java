@@ -14,8 +14,8 @@ import net.minecraft.world.entity.LivingEntity;
  * 队友血量跌破 30% 时自动隔空引爆最近 1 株灵苞按盛开 80% 急救抬血（每次施法至多 1 次）。
  */
 public final class LifeThreadSkill extends AbilitySkill {
-    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 150, 42f, .65f);
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 22, 9f, .16f);
+    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 112.5f, 31.5f, 0.4875f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 16.5f, 6.75f, 0.12f);
     public static final double CAST_RANGE = 12.0;
     public static final double BREAK_RANGE = 15.0;
     public static final int DURATION_TICKS = 80;

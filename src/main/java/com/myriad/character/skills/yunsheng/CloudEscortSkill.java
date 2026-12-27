@@ -23,7 +23,7 @@ public final class CloudEscortSkill extends AbilitySkill {
     public static final float OVERLAP_SHIELD_BONUS = 0.40f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 110, 30, 0.48f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 82.5f, 22.5f, 0.36f);
 
     public CloudEscortSkill(Definition definition) {
         super(definition);

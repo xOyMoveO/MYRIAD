@@ -25,7 +25,7 @@ public final class ConvergingChorusSkill extends AbilitySkill {
     public static final float OVERLAP_BONUS = 0.50f;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 48, 20, 0.25f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 36f, 15f, 0.1875f);
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.spellPower(MAGIC, 48, 22, 0.25f)

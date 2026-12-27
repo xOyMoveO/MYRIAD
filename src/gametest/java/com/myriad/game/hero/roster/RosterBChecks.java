@@ -127,7 +127,7 @@ public final class RosterBChecks {
         }
     }
     private static void verifyImmediate(GameTestHelper h,Scene s){
-        double shield=switch(s.role){case "lingyuan"->s.index==3?96:0;case "hanze"->s.index==3?145:s.index==7?220:0;case "yunsheng"->s.index==7?210:0;default->0;};
+        double shield=switch(s.role){case "lingyuan"->s.index==3?96:0;case "hanze"->s.index==3?145:s.index==7?220:0;case "yunsheng"->s.index==7?157.5:0;default->0;};
         if(shield>0)near(h,ModShieldSystem.value(s.actor),shield,"Exact rank-one S0 shield "+label(s));
         if(s.role.equals("yingxiao")&&s.index==7)h.assertTrue(ModShieldSystem.value(s.actor)==0&&s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Night R-B rework grants 1s short invisibility and zero shield");
         if(s.role.equals("yingxiao")&&s.index==3)h.assertTrue(s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Vanish grants actual invisibility");
@@ -162,7 +162,7 @@ public final class RosterBChecks {
         if(s.role.equals("yunsheng")&&s.index==0&&Set.of(1,6).contains(age)){if(age==6)ModShieldSystem.consume(s.actor,10);var skill=FirstGroupSkills.node(s.role,7);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(3,0,0));}
         if(age==120&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Three separated slowed basics trigger the frost passive root");
         if(age==20&&s.role.equals("lingyuan")&&s.index==1)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),55,"Mass recall (>=3 swords) + basic consume resonance and grant exact passive shield");
-        if(age==7&&s.role.equals("yunsheng")&&s.index==0)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),75,"Two separated actual shelter casts trigger exact echo shield");
+        if(age==7&&s.role.equals("yunsheng")&&s.index==0)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),56.25,"Two separated actual shelter casts trigger exact echo shield");
         if(age==2&&s.role.equals("hanze")&&s.index==1)near(h,ModShieldSystem.value(s.actor),75,"An effective freeze triggers exact rime shield");
     }
     private static void basic(Scene s){
@@ -177,7 +177,7 @@ public final class RosterBChecks {
         if(s.role.equals("lingyuan")&&s.index==0)h.assertTrue(d.getSwordQi()==1,"Actual basic grants exactly one sword heart stack");
         if(s.role.equals("lingyuan")&&s.index==1)h.assertTrue(s.loss>=96&&d.getBuff(node(s).getId()+"_ready")==0,"Resonance adds actual magic damage once and consumes readiness");
         if(s.role.equals("hanze")&&s.index==0)h.assertTrue(Math.abs(10000-s.target.getHealth()-180)<.15&&s.root,"Three slowed magic basics trigger 3-stack freeze; loss="+(10000-s.target.getHealth()));
-        if(s.role.equals("yunsheng")&&s.index==1)near(h,s.actor.getHealth(),122,"Effective hero hit triggers exact spirit chime healing");
+        if(s.role.equals("yunsheng")&&s.index==1)near(h,s.actor.getHealth(),116.5,"Effective hero hit triggers exact spirit chime healing");
         AbilityRuntime.clear(s.actor);
     }
     private static void verifyLearningAndPersistence(GameTestHelper h,ServerPlayer p){
