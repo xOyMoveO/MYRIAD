@@ -1,5 +1,6 @@
 package com.myriad.client.overlay;
 
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.hud.HudLayoutConfig;
@@ -96,6 +97,8 @@ public final class KeyHintOverlay {
         return binding.isUnbound() ? text("unbound") : binding.getTranslatedKeyMessage();
     }
 
+    public static List<SkillHint> skills() { return SKILLS; }
+
     public static List<SkillHint> unboundSkills() {
         return SKILLS.stream().filter(slot -> slot.binding().isUnbound()).toList();
     }
@@ -154,32 +157,24 @@ public final class KeyHintOverlay {
     private static boolean renderWithSkills(GuiGraphicsExtractor gui, Minecraft mc, Component action, Component key,
             int rowWidth, int cap, int right, int available, List<ScreenRectangle> occupied, float scale) {
         List<SkillHint> missing = unboundSkills();
-        if (missing.isEmpty()) return false;
+        var practice = SkillKeyGuide.practiceHint(mc);
+        if (missing.isEmpty() && practice == null) return false;
         Font font = mc.font;
         int wrap = Math.min((int) Math.floor(available / Math.max(0.5f, scale)), 230);
         List<Line> lines = new ArrayList<>();
-        String recommendations = missing.stream().map(slot -> text("recommendation", slot.name(), slot.slot()).getString())
-                .collect(Collectors.joining(text("separator").getString()));
-        append(lines, font, text("missing", recommendations), wrap, ACCENT);
+        if (practice != null) append(lines, font, practice, wrap, ACCENT);
         int minimum = lines.size();
-        append(lines, font, text("settings_path", Component.translatable("options.title"),
-                Component.translatable("controls.title"), Component.translatable("controls.keybinds.title"),
-                Component.translatable("key.category.myriad.keys")), wrap, DIM_COLOR);
-        int withPath = lines.size();
-        var conflicts = new ArrayList<String>();
-        var hotbar = new ArrayList<String>();
-        for (var slot : missing) {
-            if (hotbarConflict(mc.options, slot)) hotbar.add(Integer.toString(slot.slot()));
-            else {
-                var conflict = otherConflict(mc.options, slot);
-                if (conflict != null) conflicts.add(conflict.getString());
-            }
+        if (!missing.isEmpty()) {
+            String recommendations = missing.stream().map(slot -> SkillKeyGuide.label("slot" + (slot.slot() - 1)).getString())
+                .collect(Collectors.joining(text("separator").getString()));
+            append(lines, font, text("missing", recommendations), wrap, ACCENT);
+            if (minimum == 0) minimum = lines.size();
+            append(lines, font, text("settings_path", Component.translatable("options.title"),
+                    Component.translatable("controls.title"), Component.translatable("controls.keybinds.title"),
+                    Component.translatable("key.category.myriad.keys")), wrap, DIM_COLOR);
         }
-        if (!hotbar.isEmpty()) conflicts.addFirst(text("hotbar_conflict", String.join(" / ", hotbar)).getString());
-        if (!conflicts.isEmpty()) append(lines, font,
-                Component.literal(String.join(text("separator").getString(), conflicts)), wrap, DIM_COLOR);
         int lineHeight = font.lineHeight + 2;
-        for (int count : new int[]{lines.size(), withPath, minimum}) {
+        for (int count : new int[]{lines.size(), minimum}) {
             int width = rowWidth;
             for (int line = 0; line < count; line++) width = Math.max(width, font.width(lines.get(line).text()));
             int rise = count * lineHeight + GAP;

@@ -39,6 +39,7 @@ import com.myriad.network.payload.TowerAlertPayload;
 import com.myriad.network.payload.TowerLockPayload;
 import com.myriad.network.payload.SupplyUsePayload;
 import com.myriad.network.payload.TutorialActionPayload;
+import com.myriad.network.payload.TrainingCastPayload;
 import com.myriad.network.payload.TutorialPromptPayload;
 import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.network.payload.UiFeedbackPayload;
@@ -1410,6 +1411,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ShopBuyPayload.TYPE, ShopBuyPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(UseSupplyPayload.TYPE, UseSupplyPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TrainingCastPayload.TYPE, TrainingCastPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TutorialPromptPayload.TYPE, TutorialPromptPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TutorialActionPayload.TYPE, TutorialActionPayload.CODEC);
 

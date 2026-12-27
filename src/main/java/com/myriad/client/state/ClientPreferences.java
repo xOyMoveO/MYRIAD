@@ -9,13 +9,15 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.UUID;
 import java.util.Properties;
 import net.minecraft.client.Minecraft;
 
 /** One local file per installation. No server, world or account dependency. */
 public final class ClientPreferences {
     public enum Option {
-        ANIMATIONS(0), TIDE_PREVIEW(0), TIDE_RANGE(0), TIDE_METERS(0,0,0,1), TIDE_QUALITY(2,2,0,3), TIDE_AIR(2), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
+        ANIMATIONS(0), KEY_GUIDE(0), TIDE_PREVIEW(0), TIDE_RANGE(0), TIDE_METERS(0,0,0,1), TIDE_QUALITY(2,2,0,3), TIDE_AIR(2), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
         HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1),
         HURT(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
         FOV(2,100,0,100), WEAPON_MOTION(2), DIM(2), FLASH_LIMIT(2,0,0,1),
@@ -47,6 +49,36 @@ public final class ClientPreferences {
     private final EnumMap<Element,State> layout = new EnumMap<>(Element.class);
     private boolean failed, preserveOriginal;
 
+    /** Never stores a replacement for an existing binding. The undo record contains only keys assigned to empty slots. */
+    public record KeyGuide(boolean offered, boolean completed, Map<String,String> assigned) {
+        public KeyGuide { assigned = Map.copyOf(assigned); }
+        private static final KeyGuide NEW = new KeyGuide(false, false, Map.of());
+    }
+    private final Map<UUID, KeyGuide> keyGuides = new HashMap<>();
+
+    public KeyGuide keyGuide(UUID profile) { return keyGuides.getOrDefault(profile, KeyGuide.NEW); }
+    public boolean saveKeyGuide(UUID profile, KeyGuide next) {
+        var old = keyGuides.put(profile, next);
+        save();
+        if (!failed) return true;
+        if (old == null) keyGuides.remove(profile);
+        else keyGuides.put(profile, old);
+        return false;
+    }
+
+    private void readKeyGuides(JsonElement saved) {
+        if (saved == null || !saved.isJsonObject()) return;
+        var gson = new Gson();
+        for (var entry : saved.getAsJsonObject().entrySet()) {
+            try {
+                var guide = gson.fromJson(entry.getValue(), KeyGuide.class);
+                if (guide != null) keyGuides.put(UUID.fromString(entry.getKey()), guide);
+            } catch (RuntimeException ignored) {
+                // A damaged optional profile must not discard the player's other settings.
+            }
+        }
+    }
+
     public static ClientPreferences get() {
         if (instance == null) {
             var mc = Minecraft.getInstance();
@@ -71,6 +103,7 @@ public final class ClientPreferences {
                     var saved = HudLayoutConfig.stateFrom(hud,e);
                     layout.put(e,e==Element.WORLD_BARS ? new State(.5f,.5f,1,saved.visible()) : saved);
                 }
+                readKeyGuides(root.get("keyGuides"));
                 if (hudVersion < HUD_VERSION) {
                     migrateSwapCombatAndBelt();
                     save();
@@ -187,6 +220,7 @@ public final class ClientPreferences {
         layout.forEach((key,state) -> hud.add(key.id(),gson.toJsonTree(state)));
         root.add("hud",hud);
         root.add("options",gson.toJsonTree(values));
+        if (!keyGuides.isEmpty()) root.add("keyGuides", gson.toJsonTree(keyGuides));
         try {
             Files.createDirectories(file.getParent());
             Path tmp = Files.createTempFile(file.getParent(),"myriad-client-", ".tmp");

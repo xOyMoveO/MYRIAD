@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
 import com.myriad.game.ai.AiDifficulty;
@@ -176,7 +177,8 @@ public final class AiLobbyScreen extends Screen {
 
         // Primary 1-click start button in footer left
         Button start = addRenderableWidget(LobbyTheme.primaryButton(x, top + panelHeight - 26, Math.min(180, w - 92), 20,
-                label("solo_start"), b -> LobbyClient.sendAiAction("solo_start", 0L, "", draftConfig.toJsonString())));
+                label("solo_start"), b -> SkillKeyGuide.before(this,
+                        () -> LobbyClient.sendAiAction("solo_start", 0L, "", draftConfig.toJsonString()))));
         start.active = avail;
     }
 
@@ -219,7 +221,7 @@ public final class AiLobbyScreen extends Screen {
                     // Multiplayer strictly disallows pinned roles.
                     AiLobbyConfig clean = draftConfig.copy();
                     for (int i = 0; i < AiLobbyConfig.TOTAL_SLOTS; i++) clean.setSlotPinnedRole(i, "");
-                    LobbyClient.sendAiAction("invite_create", 0L, draftSplitMode.id, clean.toJsonString());
+                    SkillKeyGuide.before(this, () -> LobbyClient.sendAiAction("invite_create", 0L, draftSplitMode.id, clean.toJsonString()));
                 }));
         create.active = avail;
     }
@@ -242,14 +244,14 @@ public final class AiLobbyScreen extends Screen {
                     b -> LobbyClient.sendAiAction("invite_leave", snap.inviteToken(), "", "")));
         } else if (snap.queueFullRedirect()) {
             addRenderableWidget(LobbyTheme.primaryButton(btnX, footerY, 170, 20,
-                    label("goto_pure_queue"), b -> {
+                    label("goto_pure_queue"), b -> SkillKeyGuide.before(this, () -> {
                         LobbyClient.send("join", "");
                         onClose();
-                    }));
+                    })));
         } else {
             Button join = addRenderableWidget(LobbyTheme.primaryButton(btnX, footerY, 140, 20,
                     label("join_invite"),
-                    b -> LobbyClient.sendAiAction("invite_join", snap.inviteToken(), "", "")));
+                    b -> SkillKeyGuide.before(this, () -> LobbyClient.sendAiAction("invite_join", snap.inviteToken(), "", ""))));
             join.active = snap.canJoinInvite();
         }
     }

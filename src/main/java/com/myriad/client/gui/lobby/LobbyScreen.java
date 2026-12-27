@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.LobbyClient;
@@ -18,7 +19,7 @@ public final class LobbyScreen extends Screen {
     private final boolean afterRemake;
     private String shownOffer = "";
     private final List<Button> actions = new ArrayList<>();
-    private boolean showSpectate, watching;
+    private boolean showSpectate, watching, offerKeys;
     private boolean queued, training, showProposal, realmManaged;
     private Button main, aiMatch, propose, train, exitRealm;
     private int scroll, maximum;
@@ -66,7 +67,10 @@ public final class LobbyScreen extends Screen {
             });
         }
         String joinLabel = afterRemake ? "results.requeue" : "join";
-        main = action(queued ? "leave" : joinLabel, !queued, () -> LobbyClient.send(queued ? "leave" : "join", ""));
+        main = action(queued ? "leave" : joinLabel, !queued, () -> {
+            if (queued) LobbyClient.send("leave", "");
+            else SkillKeyGuide.before(this, () -> LobbyClient.send("join", ""));
+        });
         var aiSnap = LobbyClient.aiSnapshot();
         String aiBtnKey = aiSnap != null && aiSnap.inviteActive() ? "ai_invite_open"
                 : (aiSnap != null && aiSnap.soloMode() ? "ai_solo" : "ai_fill");
@@ -79,8 +83,10 @@ public final class LobbyScreen extends Screen {
         propose = showProposal ? action("propose", true, () -> LobbyClient.send("propose", "")) : null;
         train = action(training ? "training_controls" : "train", false, () -> {
             if (training) Minecraft.getInstance().setScreenAndShow(new TrainScreen(this));
-            else LobbyClient.send("train", "");
+            else SkillKeyGuide.before(this, () -> LobbyClient.send("train", ""));
         });
+        offerKeys = SkillKeyGuide.offer();
+        if (offerKeys) action("train", false, () -> SkillKeyGuide.open(this, null)).setMessage(SkillKeyGuide.entry());
         action("guide", false, () -> Minecraft.getInstance().setScreenAndShow(new CharacterSelectScreen(this, true)));
         action("tutorial", false, () -> Minecraft.getInstance().setScreenAndShow(new TutorialScreen(this, false)));
         exitRealm = realmManaged ? action("exit_realm", false, () -> LobbyClient.send("exit_realm", "")) : null;
@@ -122,7 +128,7 @@ public final class LobbyScreen extends Screen {
             var resource = Identifier.fromNamespaceAndPath("myriad", "textures/gui/lobby/map_" + newArena + ".png");
             previewTexture = Minecraft.getInstance().getResourceManager().getResource(resource).isPresent() ? resource : null;
         }
-        if (((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
+        if (offerKeys != SkillKeyGuide.offer() || ((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
                 || ((s != null && s.realmManaged()) != realmManaged)
                 || showSpectate != canSpectate(s) || watching != (s != null && "watching".equals(s.reason()))
                 || !shownOffer.equals(s == null ? "" : s.remakeOfferId())

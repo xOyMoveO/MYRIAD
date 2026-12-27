@@ -826,6 +826,9 @@ public final class AbilityRuntime {
             player.removeEffect(MobEffects.INVISIBILITY);data.setStealthBonus(false);
             if(hadVanishStealth&&!"g1_yingxiao_n2".equals(skill.getId()))com.myriad.character.skills.yingxiao.ShadowClones.onActiveStealthBreak(player,skill.getId());
             skill.release(this);skill.present(this);SkillPresentation.cast(player,skill);
+            if (TrainingGround.isTraining(player) && skill.slot() >= 0 && data.skillLevel(skill.getId()) > 0) {
+                Packets.sendToPlayer(player, new com.myriad.network.payload.TrainingCastPayload(skill.getId()));
+            }
             AbilitySkill passive=passive(player);if(passive!=null)passive.onCast(this);
             if(phase==Phase.COMMITTED)phase=Phase.COMPLETED;
             PlayerDataProvider.syncToClient(player);return true;
