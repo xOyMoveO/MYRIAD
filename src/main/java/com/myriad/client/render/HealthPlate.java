@@ -41,9 +41,10 @@ final class HealthPlate {
     }
 
     static String number(Entry e, boolean focus) {
-        if (e.kind().building() || !HealthOptions.enabled(Toggle.NUMBERS) || (e.kind() == Kind.HERO || e.kind() == Kind.MINION) && !focus) return "";
+        if (e.kind() == Kind.CRYSTAL || !HealthOptions.enabled(Toggle.NUMBERS) || (e.kind() == Kind.HERO || e.kind() == Kind.MINION) && !focus) return "";
         String hp = Integer.toString(Math.max(1, Math.round(e.health())));
         if (e.kind() == Kind.MINION) return hp;
+        if (e.kind() == Kind.TOWER) return hp + "/" + Math.round(e.maximum());
         return hp + " / " + Math.round(e.maximum()) + (e.shield() > 0 ? " +" + Math.max(1, Math.round(e.shield())) : "");
     }
 
@@ -74,7 +75,7 @@ final class HealthPlate {
         int shakeX = trailOn && Option.ANIMATIONS.on() && !compact
                 ? motion.anim.shakeOffsetPx(now, boss ? 2.0F : 1.5F) : 0;
         int w = width(e.kind()), l = -w/2 + shakeX, r = w/2 + shakeX;
-        int h = boss ? 11 : e.kind().building() ? 8 : hero || e.kind() == Kind.DUMMY ? 7 : e.kind() == Kind.MINION ? 4 : 5;
+        int h = boss || e.kind() == Kind.TOWER ? 11 : e.kind() == Kind.CRYSTAL ? 8 : hero || e.kind() == Kind.DUMMY ? 7 : e.kind() == Kind.MINION ? 4 : 5;
         int ink = tone(0x101720, alpha), metal = tone(immune || marked ? 0xffeb86 : 0xc39860, alpha);
         int fill = tone(marked ? 0xff962d : boss ? 0xffc139 : e.kind() == Kind.MONSTER ? 0xe9982d
                 : self ? 0x94fa52 : e.ally() ? 0x45db91 : 0xf3515b, alpha);
@@ -223,6 +224,15 @@ final class HealthPlate {
             }
         }
         int white = tone(0xffffff,alpha);
+        if (e.kind() == Kind.TOWER) {
+            if (!name.isEmpty()) {
+                int half = font.width(name) / 2 + 2;
+                g.fill(-half, -14, half, -3, tone(0x101720, alpha * 4 / 5));
+                g.centeredText(font, name, 0, -12, white);
+            }
+            if (!number.isEmpty()) g.centeredText(font, number, 0, 2, white);
+            return;
+        }
         if (!number.isEmpty()) g.centeredText(font,number,0,boss ? 1 : -12,white);
         if (!name.isEmpty()) g.centeredText(font,name,0,number.isEmpty() || boss ? -12 : -22,white);
     }
