@@ -192,7 +192,12 @@ public final class MagicBullet {
         var hit = findFirstEnemy(segment, remaining);
         if (hit != null) {
             LivingEntity target = hit.target();
-            DamageCalc.dealBasicDamage(caster, target, b.rawDamageAtLaunch, DamageCalc.Kind.MAGIC);
+            if (b.visualId > 0 || b.traveled > 0) {
+                IncomingDamage.flight(caster, target, b.pos, hit.point(),
+                        () -> DamageCalc.dealBasicDamage(caster, target, b.rawDamageAtLaunch, DamageCalc.Kind.MAGIC));
+            } else {
+                DamageCalc.dealBasicDamage(caster, target, b.rawDamageAtLaunch, DamageCalc.Kind.MAGIC);
+            }
             if (b.visualId>0) {
                 Vec3 at = hit.point();
                 MagicBulletVisuals.sample(caster,b.visualTheme,b.visualId,b.pos,at);

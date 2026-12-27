@@ -98,7 +98,16 @@ public class HudOverlay implements HudElement {
         targetModMaxHp = maxHp;
     }
 
-    public static void showHurtFeedback(float damage, float maxHealth, boolean playSound) {
+    public static void resetHurtFeedback() {
+        hurtFeedbackUntil = 0;
+        hurtFeedbackStrength = 0;
+        HurtArcs.reset();
+    }
+
+    public static void showHurtFeedback(NetworkSetup.HurtFeedbackPayload payload) {
+        HurtArcs.receive(payload.direction());
+        float damage = payload.healthDamage(), maxHealth = payload.maxHealth();
+        boolean playSound = payload.playSound();
         if(!ClientDataHolder.modEnabled()||!Float.isFinite(damage)||damage<=0)return;
         float ratio = damage / Math.max(1.0F, maxHealth);
         hurtFeedbackStrength = Math.max(hurtFeedbackStrength,
@@ -217,6 +226,8 @@ public class HudOverlay implements HudElement {
             ControlStatusOverlay.render(gui, font, combatLayout != null);
             HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         }
+        // Keep the safety cue above tactical maps, wheels and the scoreboard.
+        HurtArcs.draw(gui, combatLayout);
     }
 
     private static void renderYinzheLethalEdge(GuiGraphicsExtractor gui) {

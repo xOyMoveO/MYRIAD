@@ -94,7 +94,7 @@ public final class JieBlade {
             double distance = t.position().subtract(origin).horizontalDistance();
             float raw = (float)(c.totalPhysicalAttack * multiplier(step, empowered, distance));
             float health=t.getHealth(), shield=com.myriad.player.ModShieldSystem.value(t);
-            DamageCalc.dealPhysicalBladeHit(p, t, raw);
+            com.myriad.combat.IncomingDamage.melee(p, t, () -> DamageCalc.dealPhysicalBladeHit(p, t, raw));
             if (!impact && (t.getHealth()<health || com.myriad.player.ModShieldSystem.value(t)<shield)) {
                 impact=true;
                 JieAudio.contact(p,empowered?85:distance<2?45:65);

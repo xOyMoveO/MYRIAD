@@ -147,7 +147,8 @@ public final class ThunderSlashSkill extends ThunderSkill {
                 ThunderAudio.play(c, ThunderAudio.Cue.HIT, target.position());
                 int existingCharged = ThunderCircuit.charged(c.player, target);
                 float dmg = baseDmg * (existingCharged >= CHARGED_BONUS_THRESHOLD ? 1.0f + CHARGED_BONUS_RATE : 1.0f);
-                c.damage(target, dmg, DAMAGE.kind());
+                com.myriad.combat.IncomingDamage.flight(c.player, target, pos[0], contact.point(),
+                        () -> c.damage(target, dmg, DAMAGE.kind()));
                 AbilityVisuals.burst(c, target.position().add(0, .5, 0), .6);
                 ThunderCircuit.addCharged(c, target, 1);
 

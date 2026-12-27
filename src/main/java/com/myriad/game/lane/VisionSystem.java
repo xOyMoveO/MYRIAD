@@ -229,6 +229,17 @@ public final class VisionSystem {
         return false;
     }
 
+    /** Incoming bearings never borrow an ally's sight or the spectator camera. Call before revealCombatant. */
+    public static boolean personallySeesHero(ServerPlayer viewer, ServerPlayer hero) {
+        return viewer.level() == hero.level() && viewer.distanceToSqr(hero) <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS
+                && canSee(viewer, hero) && personalCanSee(viewer, hero);
+    }
+
+    public static boolean personallySeesPoint(ServerPlayer viewer, Vec3 point) {
+        return viewer.position().distanceToSqr(point) <= PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS
+                && personalCanSeePosition(viewer, point);
+    }
+
     private static boolean personalCanSee(ServerPlayer viewer, ServerPlayer targetPlayer) {
         if (!com.myriad.character.skills.jie.JieState.together(viewer,targetPlayer)) return false;
         return withinVision(viewer, targetPlayer.position(), viewer.distanceToSqr(targetPlayer), targetPlayer);
@@ -271,6 +282,7 @@ public final class VisionSystem {
         if (brush.equals(brushAt(viewer.position()))) return true;
         if (distanceSquared <= TacticalSupplySystem.trueSightRadiusSqr()
                 && TacticalSupplySystem.hasActiveTrueSight(viewer)) return true;
+        if (GameManager.get() == null) return false;
         if (personal) wards = TacticalSupplySystem.wardPositions(viewer.level(), GameManager.get().factionOf(viewer));
         return wardReaches(wards, position, brush);
     }

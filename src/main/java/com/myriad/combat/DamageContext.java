@@ -28,6 +28,7 @@ public final class DamageContext {
     private Settlement result;
     Attack attack;
     Target visibleTarget;
+    IncomingDamage.Bearing incoming = IncomingDamage.Bearing.UNKNOWN;
 
     public DamageContext(LivingEntity entity, DamageSource source, float amount) { this.entity=entity; this.source=source; this.amount=amount; }
     public LivingEntity getEntity() { return entity; }

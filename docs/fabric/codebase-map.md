@@ -12,7 +12,7 @@
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
 | `character/skills/<id>/` | 20 名现役角色独立技能实现。殷蛰的施术者状态、毒层时钟和技能分派分别见 `yinzhe/GuState`、`Venom` 和 `YinzheRework`。诡戏双生的操控、在途攻击和救援见 `huzuo/TwinState`、`huzuo/TwinAttack` 和 `huzuo/Solo`。奇诺的比例弹匣、双炮与接管见 `qinuo/OrbitRules`、`qinuo/Drone` 和 `qinuo/QinuoState`。随身炮逐帧肩位与飞行插值见 `qinuo/OrbitPose`。界的隙天、孤天与跨层判定见 `jie/JieState`、`jie/RiftWalk` 和 `jie/SolitarySky`。各角色源码组织（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包，像素火焰图集由 `tools/vfx/textures/FenjuePixels.java` 生成，地火分块和火舌分别见 `FlameGroundFlipbook`、`FlameMajorVfx`。客户端由 `FlameSurfaceProjection` 贴地，`AbilityMeshState` 传递地表坐标，着色器在 `assets/myriad/shaders/core/fenjue_*`）。云笙的双源起手与合击音效见 `yunsheng/SpiritCues`，纸鹤、索节和领域分层见 `yunsheng/SpiritVfxGeometry`，契约与铃台状态见 `yunsheng/CovenantLink`。夜影的影分身、死影倒计时和受击侧表现见 `yingxiao/ShadowClones`、`DeathMark`、`NightVisuals` 和 `NightVfxGeometry`（[验收与回放](../verification/yingxiao.md)）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。伊珂的独立弹体和棱镜模型、弹体光带、棱镜扫描、预警和贯虹双螺旋见 `yike/YikeVfxGeometry`（[分层与采帧验收](../verification/yike.md)）。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
-| `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测。`DamageContext.Settlement` 由 `DamageEventSystem.settle` 一次性归集真实盾血损失。`CombatImpactFeedback.flush` 在服务端刻末选出攻击者主标记，分别控制准星与共享接触音频率。副身与纸人的近战直接命中判定见 `MeleeAssistTargeting.buffered` |
+| `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测。`DamageContext.Settlement` 由 `DamageEventSystem.settle` 一次性归集真实盾血损失。`CombatImpactFeedback.flush` 在服务端刻末选出攻击者主标记，分别控制准星与共享接触音频率。受击者本人视野、投射物入向和八向量化见 `IncomingDamage`、`HurtDirection`。副身与纸人的近战直接命中判定见 `MeleeAssistTargeting.buffered` |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
@@ -35,7 +35,7 @@
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端。`HitFeedback.current` 提供当前准星标记，`HudOverlay` 在 HUD 编辑器的 `FEEDBACK` 布局内绘制 |
 | `client/audio/` | 按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
-| `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
+| `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、受击八向短弧与布局避让（`HudOverlay`、`HurtArcs`）、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 战术地图（`TacticalMapOverlay`）、战斗聊天、飘字、击杀记录与音效播放（`KillAnnouncementOverlay`，声音抢占和小屏避让测试见 `client/KillFeedClientChecks`）、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、服务器管理、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动时间轴、主题设置、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
