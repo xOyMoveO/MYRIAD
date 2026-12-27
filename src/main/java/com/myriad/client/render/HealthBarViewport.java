@@ -12,6 +12,35 @@ public record HealthBarViewport(float left, float top, float right, float bottom
         return new HealthBarViewport(-tx / sx, -ty / sy, (width - tx) / sx, (height - ty) / sy);
     }
 
+    public record Anchor(int x, int y) {}
+
+    /**
+     * Project the visible part of a tall tower, not an indicator at the screen edge.
+     * Clip its projected axis from crown to base before allowing any inward adjustment.
+     * Both endpoints must already be in front of the camera.
+     */
+    public static Anchor towerAnchor(double x, double y, double baseX, double baseY, int width, int height) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(baseX) || !Double.isFinite(baseY)) return null;
+        double dx = baseX - x, dy = baseY - y;
+        double enter = 0, leave = 1;
+        if (dx == 0) {
+            if (x < 0 || x > width) return null;
+        } else {
+            double a = -x / dx, b = (width - x) / dx;
+            enter = Math.max(enter, Math.min(a, b));
+            leave = Math.min(leave, Math.max(a, b));
+        }
+        if (dy == 0) {
+            if (y < 0 || y > height) return null;
+        } else {
+            double a = -y / dy, b = (height - y) / dy;
+            enter = Math.max(enter, Math.min(a, b));
+            leave = Math.min(leave, Math.max(a, b));
+        }
+        if (enter > leave) return null;
+        return new Anchor((int) Math.round(x + dx * enter), (int) Math.round(y + dy * enter));
+    }
+
     /** Only an already visible, pointed-at boss may borrow the idle attack target slot. */
     public static boolean previewBoss(Kind kind, boolean focused, float distance, boolean idle) {
         return idle && focused && kind == Kind.BOSS && distance >= 0 && distance <= kind.full;

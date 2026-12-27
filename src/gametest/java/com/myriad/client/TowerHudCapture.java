@@ -48,6 +48,9 @@ final class TowerHudCapture {
                 ModState.setEnabled(true, s);
                 PlayerDataProvider.broadcastModState(s);
                 require(MatchArena.active() == MatchArena.Mode.DUEL && AiLobbyManager.isAiRouteReady(s), "map not ready");
+                // The flat map has void outside its island. Keep the draft on the paved middle lane.
+                p.teleportTo(s.overworld(), -32.5, 83, 31.5, Set.of(), 0, 0, true);
+                p.fallDistance = 0;
                 AiLobbyManager.setRngForTest(new java.util.Random(363L));
                 require(AiLobbyManager.handle(p, new AiLobbyActionPayload("solo_start", 0L, "", "")),
                         "Could not start solo match: "+AiLobbyManager.availabilityReason(s,p.getUUID(),MatchArena.refreshReadiness(s)));
@@ -63,26 +66,89 @@ final class TowerHudCapture {
             c.waitFor(mc -> ClientDataHolder.phase() == GameManager.Phase.PLAYING, 1300);
             c.runOnClient(mc -> mc.gui.setScreen(null));
             c.waitTicks(28);
+            server.runOnServer(s -> require(player(s).isAlive() && GameManager.get().queuePickOrder().size() == 6,
+                    "need a live participant and five AI"));
+
             var home = server.computeOnServer(s -> GameManager.get().factionOf(player(s)));
             var foe = home == Faction.GUARDIAN ? Faction.DESTRUCTION : Faction.GUARDIAN;
             System.out.println("[TOWER] PLAYING, human on "+home+", seats="+server.computeOnServer(s -> GameManager.get().queuePickOrder().size()));
+            faceAlly(c);
             c.takeScreenshot("tower-team");
             view(c, server, home, 15, "ally");
+            // The 4-block baseline grazes the tower's hitbox. Then look down at the pavement.
             view(c, server, home, 4, "close");
+            c.runOnClient(mc -> mc.player.setXRot(14));
+            c.waitTicks(5);
+            shot(c, server, home, "close-free");
             c.runOnClient(mc -> Option.UI_MODE.set(2));
             view(c, server, home, 15, "vanilla");
             c.runOnClient(mc -> Option.UI_MODE.set(0));
             view(c, server, foe, 15, "enemy");
+            var enemyId = server.computeOnServer(s -> LaneSystem.activeUnitSnapshots().stream()
+                    .filter(u -> u.faction() == foe && u.kind().equals("TOWER") && u.tier() == 1)
+                    .findFirst().orElseThrow().id());
             hit(server,foe,14000);
             c.waitTicks(12);
             shot(c,server,foe,"damage");
             hit(server,foe,2000000);
             c.waitTicks(16);
+            c.runOnClient(mc -> {
+                var old = mc.level.getEntity(enemyId);
+                require(old == null || EnemyHealthBars.visible(old) == null, "stale tower after lethal damage");
+            });
             shot(c,server,foe,"destroyed");
+            verifyOcclusion(c, server, home);
+            server.runOnServer(s -> {
+                var pos = LaneSystem.crystalPoint(home);
+                int dir = home == Faction.GUARDIAN ? 1 : -1;
+                player(s).teleportTo(s.overworld(), pos.getX() + .5 + 14 * dir, pos.getY() + 1,
+                        pos.getZ() + .5, Set.of(), dir * 90 + 14, -7, true);
+            });
+            c.waitTicks(22);
+            c.takeScreenshot("tower-crystal");
         } finally {
             AiLobbyManager.setRngForTest(null);
             c.runOnClient(mc -> Option.UI_MODE.set(mode));
         }
+    }
+
+    private static void faceAlly(ClientGameTestContext c) {
+        c.runOnClient(mc -> {
+            var viewer = mc.player;
+            for (var target : mc.level.players()) {
+                var sample = EnemyHealthBars.visible(target);
+                if (target == viewer || sample == null || !sample.ally() || target.distanceTo(viewer) < 3) continue;
+                var delta = target.getEyePosition().subtract(viewer.getEyePosition());
+                viewer.setYRot((float) Math.toDegrees(Math.atan2(-delta.x,delta.z)));
+                viewer.setXRot(-4);
+                System.out.println("[TOWER] ally hero " + sample);
+                break;
+            }
+        });
+        c.waitTicks(3);
+    }
+
+    /** Add a wall only in the disposable test copy, then check the live server and client filters. */
+    private static void verifyOcclusion(ClientGameTestContext c, TestServerContext server, Faction side) {
+        view(c,server,side,15,"clear");
+        var id = server.computeOnServer(s -> {
+            var pos = LaneSystem.towerPoint(side, LaneSystem.Lane.MID, 1);
+            int dir = side == Faction.GUARDIAN ? 1 : -1;
+            for (int y=-2;y<10;y++) for (int z=-4;z<=4;z++)
+                s.overworld().setBlockAndUpdate(pos.offset(dir * 7,y,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            return LaneSystem.activeUnitSnapshots().stream()
+                    .filter(u -> u.faction()==side && u.kind().equals("TOWER") && u.tier()==1)
+                    .findFirst().orElseThrow().id();
+        });
+        c.waitTicks(12);
+        server.runOnServer(s -> require(com.myriad.game.lane.VisionSystem.healthSnapshot(player(s)).entries()
+                .stream().noneMatch(row -> row.playerId().equals(id)), "tower through wall on server"));
+        c.runOnClient(mc -> {
+            var target = mc.level.getEntity(id);
+            require(target != null && EnemyHealthBars.visible(target) == null, "tower through wall on client");
+        });
+        c.takeScreenshot("tower-wall");
+        System.out.println("[TOWER] PASS occlusion on server and client");
     }
 
     private static ServerPlayer player(MinecraftServer server) {
@@ -119,8 +185,12 @@ final class TowerHudCapture {
         c.runOnClient(mc -> {
             var target = sample == null ? null : mc.level.getEntity(sample.id());
             var e = target == null ? null : EnemyHealthBars.visible(target);
-            require(mc.gui.screen() == null && ClientDataHolder.inGame(), "battle HUD obscured");
+            require(mc.gui.screen() == null && ClientDataHolder.inGame(), "battle HUD obscured: " + mc.gui.screen());
             if (sample != null) {
+                if (!name.equals("close")) {
+                    require(!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target),
+                            "unexpected tower pick " + name);
+                }
                 require(e != null && e.kind() == Kind.TOWER && e.ally() == (com.myriad.network.NetworkSetup.factionId(side) == ClientDataHolder.get().factionId())
                         && e.health() == sample.health() && e.maximum() == sample.maxHealth(), "tower receipt " + name);
             }

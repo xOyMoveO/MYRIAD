@@ -1663,6 +1663,7 @@
   "lane.myriad.top": "Top Lane",
   "lane.myriad.mid": "Mid Lane",
   "lane.myriad.bottom": "Bottom Lane",
+  "hud.myriad.tower_label": "%s · %s T%s",
   "entity.myriad.lane_tower": "%s %s Tower %s  %s/%s",
   "entity.myriad.melee_minion": "%s Melee Minion  %s/%s",
   "entity.myriad.ranged_minion": "%s Ranged Minion  %s/%s",

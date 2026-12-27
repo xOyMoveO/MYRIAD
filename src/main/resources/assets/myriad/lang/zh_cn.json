@@ -1628,6 +1628,7 @@
   "lane.myriad.top": "上路",
   "lane.myriad.mid": "中路",
   "lane.myriad.bottom": "下路",
+  "hud.myriad.tower_label": "%s·%s %s 塔",
   "entity.myriad.lane_tower": "%s·%s %s 塔  %s/%s",
   "entity.myriad.melee_minion": "%s近战兵  %s/%s",
   "entity.myriad.ranged_minion": "%s远程兵  %s/%s",

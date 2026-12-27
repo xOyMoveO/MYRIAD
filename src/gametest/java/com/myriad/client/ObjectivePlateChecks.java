@@ -17,6 +17,14 @@ final class ObjectivePlateChecks {
         h.assertTrue(!HealthBarViewport.previewBoss(Kind.BOSS, true, 20.01f, true)
                 && !HealthBarViewport.previewBoss(Kind.BOSS, true, Float.NaN, true), "Invalid or far boss preview");
 
+        var crown = HealthBarViewport.towerAnchor(104, 48, 110, 160, 320, 180);
+        h.assertTrue(crown != null && crown.x() == 104 && crown.y() == 48, "Use a visible crown");
+        var close = HealthBarViewport.towerAnchor(120, -80, 80, 80, 320, 180);
+        h.assertTrue(close != null && close.x() == 100 && close.y() == 0, "Keep a visible shaft when the top is cropped");
+        h.assertTrue(HealthBarViewport.towerAnchor(120, -80, 90, -2, 320, 180) == null, "No offscreen crown indicator");
+        h.assertTrue(HealthBarViewport.towerAnchor(-50, -80, -5, 90, 320, 180) == null, "No offscreen side indicator");
+        h.assertTrue(HealthBarViewport.towerAnchor(-80, 30, 20, -80, 320, 180) == null, "Reject diagonal corner misses");
+        h.assertTrue(HealthBarViewport.towerAnchor(Double.NaN, 8, 8, 8, 320, 180) == null, "Invalid tower projection");
         var viewport = HealthBarViewport.of(320, 180, 1, 1, 0, 0);
         var resources = Minecraft.getInstance().getResourceManager();
         for (Kind kind : new Kind[]{Kind.TOWER, Kind.CRYSTAL}) {
