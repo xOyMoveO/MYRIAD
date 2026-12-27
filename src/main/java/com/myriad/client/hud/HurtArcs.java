@@ -26,6 +26,7 @@ public final class HurtArcs {
 
     public static final class Timeline {
         private final Arc[] slots = new Arc[2];
+        private int newest;
 
         public void clear() { slots[0] = slots[1] = null; }
 
@@ -42,6 +43,7 @@ public final class HurtArcs {
                 if (old == null) available = i;
                 else if (old.hit().octant() == hit.octant()) {
                     if (now - old.started() <= 120 && old.hit().weight().ordinal() > hit.weight().ordinal()) return;
+                    newest = i;
                     slots[i] = new Arc(hit, now);
                     return;
                 }
@@ -49,8 +51,10 @@ public final class HurtArcs {
             if (available < 0) {
                 int first = slots[0].hit().weight().ordinal(), second = slots[1].hit().weight().ordinal();
                 if (hit.weight().ordinal() < Math.min(first, second)) return;
-                available = first == second ? (slots[0].started() <= slots[1].started() ? 0 : 1) : first < second ? 0 : 1;
+                // A packet burst can share a millisecond. Preserve receipt order as the tie-breaker.
+                available = first == second ? 1 - newest : first < second ? 0 : 1;
             }
+            newest = available;
             slots[available] = new Arc(hit, now);
         }
     }

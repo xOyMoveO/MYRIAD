@@ -77,6 +77,12 @@ public final class IncomingDamage {
     }
 
     static Bearing capture(ServerPlayer victim, DamageContext event) {
+        Contact hit = CONTACT.isBound() ? CONTACT.get() : null;
+        if (hit != null) {
+            if (hit.used || hit.owner != event.getSource().getEntity() || hit.target != victim) return Bearing.UNKNOWN;
+            // Claim even a hidden first hit: revealCombatant must not authorize its nested follow-up.
+            hit.used = true;
+        }
         if (!recipient(victim) || Boolean.getBoolean("myriad.disableHurtDirection")
                 || !victim.level().getServer().isRunning()) return Bearing.UNKNOWN;
         var damage = event.getSource();
@@ -106,10 +112,7 @@ public final class IncomingDamage {
         }
         if (damage.getDirectEntity() != hero || !damage.is(DamageTypes.PLAYER_ATTACK)
                 || !AbilityRuntime.sourceDirect()) return Bearing.UNKNOWN;
-        if (CONTACT.isBound()) {
-            Contact hit = CONTACT.get();
-            if (hit.used || hit.owner != hero || hit.target != victim) return Bearing.UNKNOWN;
-            hit.used = true;
+        if (hit != null) {
             if (hit.from != null) return projectile(victim, hit.from, hit.to);
         } else {
             // An ordinary vanilla swing has no skill context. A typed caster shot can never

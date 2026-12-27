@@ -119,6 +119,7 @@ public final class CombatFeedbackChecks {
             }
             var sender = fixtures.get(0); var ally = fixtures.get(1); var rival = fixtures.get(2);
             HitFeedbackChecks.verify(helper, sender, ally);
+            HurtDirectionChecks.verify(helper, sender, rival, ally);
             checkPlateMath(helper);
             checkOverhead(helper, sender.player, rival.player);
             var origin = sender.player.getEyePosition();

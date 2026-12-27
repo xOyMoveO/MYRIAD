@@ -65,6 +65,9 @@ public final class ClientPreferences {
                 var options = root.getAsJsonObject("options");
                 for (var key : Option.values()) if (options.has(key.name()))
                     values.put(key,Math.clamp(options.get(key.name()).getAsInt(),key.min,key.max));
+                if (!options.has(Option.HURT_DIRECTION.name())) {
+                    values.put(Option.HURT_DIRECTION, values.get(Option.HURT));
+                }
                 var hud = root.getAsJsonObject("hud");
                 int hudVersion = root.has("hudVersion") ? root.get("hudVersion").getAsInt() : 1;
                 for (var e : Element.values()) {
