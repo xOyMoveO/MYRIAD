@@ -97,6 +97,7 @@ public final class CharacterActions {
         if (type == CharacterType.YINZHE) player.sendSystemMessage(
                 net.minecraft.network.chat.Component.translatable("line.myriad.yinzhe.select"),true);
         if (type == CharacterType.JIE) com.myriad.character.skills.jie.JieAudio.voice(player,"select");
+        if (type == CharacterType.RIVET) com.myriad.character.skills.rivet.RivetVfx.prepareAnchorDepth();
         if (type == CharacterType.SHUO)
             com.myriad.character.skills.shuo.ShuoCombat.introduce(player);
     }

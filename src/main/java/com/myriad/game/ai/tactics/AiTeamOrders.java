@@ -131,7 +131,7 @@ final class AiTeamOrders {
         long computed = latest.plan().computedTick();
         long cadence = difficulty == AiDifficulty.HARD ? 6 : 10;
         boolean due = latest == Revision.NONE || now < computed || now - computed >= cadence;
-        if (due && (personal == null || !AiSchedulerBudget.isOverBudget(now))) {
+        if (due && (personal == null || !AiSchedulerBudget.isOverBudget(seat.seatIndex(), now))) {
             Set<UUID> active = personal == null ? null : new HashSet<>(3);
             AiObservation frame = personal == null ? local : sharedFrame(now, active);
             if (frame != null) {
