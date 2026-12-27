@@ -3,6 +3,7 @@ package com.myriad.client;
 import com.myriad.network.payload.TeamSignalRequest;
 import com.myriad.network.payload.TeamSignalsPayload;
 import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.client.input.TacticalMapInput;
 import com.myriad.game.signal.SignalChoice;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.network.*;
@@ -14,12 +15,27 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
 
 public final class TeamSignalClient {
+    public record MapSignal(long serial, UUID sender, String name, int kind, double x, double z,
+            int remaining, int acknowledgements) {}
+
     private static TeamSignalsPayload snapshot;
+    private static List<MapSignal> markers = List.of();
     private static net.minecraft.client.multiplayer.ClientLevel world;
     private static long updated,lastSound=-100;
     private static final Set<Long> seen=new HashSet<>();
     private TeamSignalClient(){}
-    public static void reset(){snapshot=null;world=null;seen.clear();updated=0;lastSound=-100;}
+    public static void reset() {
+        clearReceived();
+        TacticalMapInput.cancel();
+    }
+    private static void clearReceived() {
+        snapshot = null;
+        world = null;
+        markers = List.of();
+        seen.clear();
+        updated = 0;
+        lastSound = -100;
+    }
     public static boolean available(){var mc=Minecraft.getInstance();return ClientDataHolder.modEnabled()&&mc.player!=null&&mc.level!=null
             &&ClientDataHolder.get()!=null&&ClientDataHolder.get().factionId()>0
             &&net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(TeamSignalRequest.TYPE)
@@ -28,19 +44,66 @@ public final class TeamSignalClient {
             &&(mc.player.isAlive()&&!mc.player.isSpectator()||mc.player.isSpectator()
                 &&ClientDataHolder.buffTicks("hero_respawn")>0&&mc.getCameraEntity()!=mc.player);}
     public static void receive(TeamSignalsPayload p){var mc=Minecraft.getInstance();
-        if(!Option.TEAM_SIGNALS.on()||!available()||!p.dimension().equals(mc.level.dimension().identifier().toString())||p.faction()!=ClientDataHolder.get().factionId()){reset();return;}
-        if(world!=mc.level)reset(); world=mc.level;updated=world.getGameTime();snapshot=p;
-        TeamSignalsPayload.Entry newest=null;
-        for(var e:p.entries())if(seen.add(e.serial()))newest=e;
-        if(seen.size()>256){seen.clear();for(var e:p.entries())seen.add(e.serial());}
-        if(newest!=null&&updated-lastSound>=8){var kind=SignalChoice.get(newest.kind());
-            mc.player.playSound(newest.kind()==TeamSignalKind.DANGER.ordinal()||newest.kind()==TeamSignalKind.RETREAT.ordinal()?SoundEvents.NOTE_BLOCK_BELL.value():SoundEvents.NOTE_BLOCK_PLING.value(),.45f,kind.pitch());lastSound=updated;}
+        if(!available()||!p.dimension().equals(mc.level.dimension().identifier().toString())||p.faction()!=ClientDataHolder.get().factionId()){reset();return;}
+        // Muting incoming signals must not interrupt an outgoing gesture.
+        if (!Option.TEAM_SIGNALS.on()) {
+            clearReceived();
+            return;
+        }
+        if (world != mc.level || snapshot != null && snapshot.mapVersion() != p.mapVersion()) {
+            seen.clear();
+            lastSound = -100;
+        }
+        world = mc.level;
+        updated = world.getGameTime();
+        snapshot = p;
+        var all = new ArrayList<MapSignal>(p.entries().size() + p.mapEntries().size());
+        for (var e : p.entries()) {
+            all.add(new MapSignal(e.serial(), e.sender(), e.name(), e.kind(), e.position().x, e.position().z,
+                    e.remaining(), e.acknowledgements()));
+        }
+        if (TacticalMapInput.enabled()) for (var e : p.mapEntries()) {
+            all.add(new MapSignal(e.serial(), e.sender(), e.name(), e.kind(), e.x(), e.z(),
+                    e.remaining(), e.acknowledgements()));
+        }
+        all.sort(Comparator.comparingLong(MapSignal::serial));
+        markers = List.copyOf(all);
+        MapSignal newest = null;
+        for (var e : markers) if (seen.add(e.serial())) newest = e;
+        if (seen.size() > 256) {
+            seen.clear();
+            for (var e : markers) seen.add(e.serial());
+        }
+        if (newest != null && updated - lastSound >= 8 && Option.SIGNAL_SOUND.on()) {
+            var kind = SignalChoice.get(newest.kind());
+            mc.player.playSound(newest.kind() == TeamSignalKind.DANGER.ordinal() || newest.kind() == TeamSignalKind.RETREAT.ordinal()
+                    ? SoundEvents.NOTE_BLOCK_BELL.value() : SoundEvents.NOTE_BLOCK_PLING.value(), .45f, kind.pitch());
+            lastSound = updated;
+        }
     }
-    public static List<TeamSignalsPayload.Entry> entries(){var mc=Minecraft.getInstance();
-        if(!Option.TEAM_SIGNALS.on()||!available()||world!=mc.level||snapshot==null||snapshot.faction()!=ClientDataHolder.get().factionId()
-                ||!snapshot.dimension().equals(mc.level.dimension().identifier().toString()))return List.of();
-        long age=mc.level.getGameTime()-updated;
-        if(age<0||age>12)return List.of();return snapshot.entries().stream().filter(e->e.remaining()>age).toList();
+
+    private static long age() {
+        var mc = Minecraft.getInstance();
+        if (snapshot == null || !Option.TEAM_SIGNALS.on() || world != mc.level || !available()
+                || snapshot.faction() != ClientDataHolder.get().factionId()
+                || !snapshot.dimension().equals(world.dimension().identifier().toString())) return -1;
+        return world.getGameTime() - updated;
+    }
+
+    /** Never submit a remote position to the camera, world clip or world feed below. */
+    public static List<MapSignal> mapSignals(long mapVersion) {
+        if (markers.isEmpty() || snapshot.mapVersion() != mapVersion) return List.of();
+        long age = age();
+        if (age < 0 || age > 12) return List.of();
+        for (var marker : markers) if (marker.remaining() <= age)
+            return markers.stream().filter(e -> e.remaining() > age).toList();
+        return markers;
+    }
+
+    public static List<TeamSignalsPayload.Entry> entries() {
+        long age = age();
+        if (age < 0 || age > 12 || snapshot.entries().isEmpty()) return List.of();
+        return snapshot.entries().stream().filter(e -> e.remaining() > age).toList();
     }
     public static Component label(TeamSignalsPayload.Entry e){return Component.translatable(SignalChoice.get(e.kind()).key());}
     public static void render(GuiGraphicsExtractor gui,Font font){var mc=Minecraft.getInstance();var entries=entries();if(entries.isEmpty())return;

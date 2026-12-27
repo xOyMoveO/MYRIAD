@@ -1,6 +1,8 @@
 package com.myriad.mixin.client;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.input.TacticalMapInput;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.platform.KeyInput;
 import com.myriad.client.platform.MouseInput;
 import net.minecraft.client.Minecraft;
@@ -20,9 +22,21 @@ public abstract class MyriadMouseMixin {
     @Shadow private SmoothDouble smoothTurnX;
     @Shadow private SmoothDouble smoothTurnY;
 
+    // Drain each event before the next click, even for a drag and release inside a single frame.
+    @Inject(method="onMove", at=@At("RETURN"))
+    private void myriad$moveMapPointer(long handle, double x, double y, double dx, double dy, CallbackInfo ci) {
+        if (!TacticalMapInput.isOpen()) return;
+        var mc = Minecraft.getInstance();
+        if (handle != mc.getWindow().handle() || mc.gui.screen() != null) return;
+        TacticalMapInput.move(mc, accumulatedDX, accumulatedDY);
+        accumulatedDX = accumulatedDY = 0;
+        smoothTurnX.reset();
+        smoothTurnY.reset();
+    }
+
     @Inject(method="turnPlayer",at=@At("HEAD"),cancellable=true)
     private void myriad$radialWheelCursor(double dt, CallbackInfo ci) {
-        if (com.myriad.client.state.MatchScene.cinematic()
+        if (com.myriad.client.state.MatchScene.cinematic() || TacticalMapInput.isOpen()
                 || com.myriad.client.gui.lobby.TacticalSupplyWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)
                 || com.myriad.client.gui.lobby.TeamSignalWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)) {
             accumulatedDX = 0.0;
@@ -35,9 +49,13 @@ public abstract class MyriadMouseMixin {
     @Inject(method="onButton",at=@At("HEAD"),cancellable=true)
     private void myriad$placementClick(long window,MouseButtonInfo button,int action,CallbackInfo ci) {
         if(window!=Minecraft.getInstance().getWindow().handle()) return;
-        if (action == com.mojang.blaze3d.platform.InputConstants.PRESS
+        if (action == InputConstants.PRESS
                 && Minecraft.getInstance().gui.overlay() instanceof net.minecraft.client.gui.screens.LoadingOverlay) {
             com.myriad.client.gui.astral.Opening.skipLoading(button.button());
+        }
+        if (TacticalMapInput.handle(InputConstants.Type.MOUSE.getOrCreate(button.button()), action)) {
+            ci.cancel();
+            return;
         }
         MouseInput event=new MouseInput(button.button(),action);
         MyriadClient.onMouseButton(event);
@@ -51,6 +69,10 @@ public abstract class MyriadMouseMixin {
     private void myriad$rivetPreviewScroll(long handle,double xoffset,double yoffset,CallbackInfo ci) {
         Minecraft mc=Minecraft.getInstance();
         if(handle!=0L&&handle==mc.getWindow().handle()&&mc.gui.overlay()==null&&mc.gui.screen()==null) {
+            if (TacticalMapInput.isOpen()) {
+                ci.cancel();
+                return;
+            }
             double delta=yoffset!=0.0?yoffset:-xoffset;
             if(com.myriad.client.input.RivetInput.onScroll(mc,delta)) {
                 ci.cancel();

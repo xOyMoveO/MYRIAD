@@ -1,6 +1,8 @@
 package com.myriad.mixin.client;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.input.TacticalMapInput;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.platform.KeyInput;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
@@ -18,6 +20,11 @@ public abstract class MyriadKeyboardMixin {
                 && action == com.mojang.blaze3d.platform.InputConstants.PRESS
                 && Minecraft.getInstance().gui.overlay() instanceof net.minecraft.client.gui.screens.LoadingOverlay) {
             com.myriad.client.gui.astral.Opening.skipLoading();
+        }
+        if (window == Minecraft.getInstance().getWindow().handle()
+                && TacticalMapInput.handle(InputConstants.getKey(event), action)) {
+            ci.cancel();
+            return;
         }
         if (window == Minecraft.getInstance().getWindow().handle()
                 && action == com.mojang.blaze3d.platform.InputConstants.PRESS

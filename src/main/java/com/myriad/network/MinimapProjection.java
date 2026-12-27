@@ -3,13 +3,29 @@ package com.myriad.network;
 public record MinimapProjection(double originX, double originZ,
         double ux, double uz, double vx, double vz, double determinant) {
     public static MinimapProjection of(NetworkSetup.MinimapSnapshotPayload data) {
-        double ux = ((data.x2() - data.x1()) + (data.x3() - data.x4())) * .5;
-        double uz = ((data.z2() - data.z1()) + (data.z3() - data.z4())) * .5;
-        double vx = ((data.x4() - data.x1()) + (data.x3() - data.x2())) * .5;
-        double vz = ((data.z4() - data.z1()) + (data.z3() - data.z2())) * .5;
+        return data == null || !data.configured() ? null
+                : of(data.x1(), data.z1(), data.x2(), data.z2(), data.x3(), data.z3(), data.x4(), data.z4());
+    }
+
+    /** Same averaged edge vectors and validity limits as the arena corner calibration. */
+    public static MinimapProjection of(double x1, double z1, double x2, double z2,
+            double x3, double z3, double x4, double z4) {
+        double ux = ((x2 - x1) + (x3 - x4)) * .5;
+        double uz = ((z2 - z1) + (z3 - z4)) * .5;
+        double vx = ((x4 - x1) + (x3 - x2)) * .5;
+        double vz = ((z4 - z1) + (z3 - z2)) * .5;
         double determinant = ux * vz - uz * vx;
-        return Math.abs(determinant) < .001 ? null :
-                new MinimapProjection(data.x1(), data.z1(), ux, uz, vx, vz, determinant);
+        if (!Double.isFinite(determinant) || Math.abs(determinant) < 1
+                || ux * ux + uz * uz < 16 || vx * vx + vz * vz < 16) return null;
+        return new MinimapProjection(x1, z1, ux, uz, vx, vz, determinant);
+    }
+
+    /** Static X/Z only. Reject instead of clamping invalid network or pointer input. */
+    public double[] unproject(double u, double v) {
+        if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) return null;
+        double x = originX + u * ux + v * vx;
+        double z = originZ + u * uz + v * vz;
+        return Double.isFinite(x) && Double.isFinite(z) ? new double[]{x, z} : null;
     }
 
     public double aspect() {
@@ -23,9 +39,8 @@ public record MinimapProjection(double originX, double originZ,
 
     /** Invert the same calibrated affine projection. No terrain or hidden-unit query. */
     public net.minecraft.world.phys.Vec3 unproject(double u, double v, double eyeY) {
-        if (!Double.isFinite(u) || !Double.isFinite(v) || !Double.isFinite(eyeY)
-                || u < 0 || u > 1 || v < 0 || v > 1) return null;
-        return new net.minecraft.world.phys.Vec3(originX + u * ux + v * vx, eyeY, originZ + u * uz + v * vz);
+        double[] point = unproject(u, v);
+        return point == null || !Double.isFinite(eyeY) ? null : new net.minecraft.world.phys.Vec3(point[0], eyeY, point[1]);
     }
 
     public double[] heading(double x, double z, float yaw, int width, int height) {

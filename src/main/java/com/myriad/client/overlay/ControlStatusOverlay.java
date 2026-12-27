@@ -64,7 +64,11 @@ public final class ControlStatusOverlay {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         float hudScale = com.myriad.client.hud.HudGeometry.viewportScale(sw, sh);
-        int width = Math.max(80, Math.min(312, Math.round((sw - 18) / Math.max(0.5f, hudScale))));
+        int limit = Math.max(80, Math.min(312, Math.round((sw - 18) / Math.max(0.5f, hudScale))));
+        // Keep tower and control warnings above the open map without a wide bar across its legend.
+        int width = com.myriad.client.input.TacticalMapInput.isOpen()
+                ? Math.clamp(rows.stream().mapToInt(row -> font.width(row.text) + 16).max().orElse(80), 80, limit)
+                : limit;
         var wrapped = rows.stream().map(row -> font.split(row.text, width - 16)).toList();
         int height = wrapped.stream().mapToInt(p -> p.size() * 11 + 9).sum() + 5;
         float scale = Math.min(hudScale, sh * .32f / Math.max(1, height));

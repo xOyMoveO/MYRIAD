@@ -176,6 +176,12 @@ python tools/mcpfabric/call-rpc.py myriad.state --run-dir run-fabric-observer
 
 先读 `get_status` / `myriad_state` 并确认 `aiPaused=false`；操作结束读回 `heldInputs=0`。`myriad.presentation` 为只读生产表现/声音提交观测，不作画面或听感评价；全部画面、音效听感、手感、流畅性和平衡结论由人验收。
 
+## 战术地图输入与观测
+
+正式比赛开战后，使用 `myriad.input` 发送 `{"kind":"key","key":"key.myriad.tactical_map","holdTicks":20}`。先检查 `myriad.state` 的 `mapVersion`、`tacticalMapOpen` 与实际 GUI 像素区域 `tacticalMapView`，再按该区域计算位置。`{"kind":"map_move","x":120,"y":100}` 仅在战术图打开时向原生鼠标处理器提交移动，`tacticalMapX`、`tacticalMapY` 为实际光标位置，`tacticalMapTargetSerial` 为所选信号序号（无信号时为 0）。按下鼠标左键后移动再松开可核对拖动，或用原生方向键、Tab、数字键和回车。移动和点击均需玩家控制权限，地图移动还需界面操作及观察权限。
+
+双端分别回读 `mapSignals` 中的队内二维标记、序号和 `acknowledgements`。重试时保持发送间隔，并核对过期、取消和松键后的状态。验收适配器不直接提交标记或回应。
+
 ## 第一人称固定机位截图
 
 在仓库根目录运行以下命令。每次都把当前工作树编译为新的 JAR，启动一个独立的本地 Fabric 单人客户端，由游戏实际渲染十个角色并拍摄。朔另拍出鞘，夜影另拍午夜待机。

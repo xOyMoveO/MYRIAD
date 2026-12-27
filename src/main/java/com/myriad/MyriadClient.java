@@ -85,6 +85,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category
             .register(Identifier.fromNamespaceAndPath(Myriad.MODID, "keys"));
 
+    public static final KeyMapping KEY_TACTICAL_MAP =
+            new KeyMapping("key.myriad.tactical_map", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     public static final KeyMapping KEY_SIGNAL = new KeyMapping("key.myriad.team_signal",
             InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, KEY_CATEGORY);
     public static final KeyMapping KEY_DEATH_RECAP =
@@ -169,6 +171,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.input.TacticalBeltInput.tick(client);
             com.myriad.client.gui.lobby.TacticalSupplyWheel.tick(client);
             com.myriad.client.gui.lobby.TeamSignalWheel.tick(client);
+            com.myriad.client.input.TacticalMapInput.tick(client);
             com.myriad.client.input.LuoxiaInput.tick(client);
             com.myriad.client.input.CrescentInput.tick(client);
             com.myriad.client.input.TideInput.tick(client);
@@ -845,7 +848,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_DEATH_RECAP,
+                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_TACTICAL_MAP, KEY_DEATH_RECAP,
                 KEY_SUPPLY_POTION, KEY_SUPPLY_VISION, KEY_SUPPLY_TRAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }

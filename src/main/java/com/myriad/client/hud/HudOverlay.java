@@ -9,6 +9,7 @@ import com.myriad.client.LobbyClient;
 import com.myriad.client.MatchBgm;
 import com.myriad.client.RespawnSpectatorView;
 import com.myriad.client.TeamSignalClient;
+import com.myriad.client.input.TacticalMapInput;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.overlay.CombatStatsPanel;
@@ -143,7 +144,9 @@ public class HudOverlay implements HudElement {
         TeamSignalClient.render(gui,font);
         var combatLayout = CombatHudOverlay.draw(gui, font);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BELT, () -> TacticalBeltOverlay.render(gui, font));
-        ControlStatusOverlay.render(gui, font, combatLayout != null);
+        boolean zoom = MinimapOverlay.isHeld();
+        boolean map = TacticalMapInput.isOpen() || zoom;
+        if (!map) ControlStatusOverlay.render(gui, font, combatLayout != null);
         YikeHud.drawMuzzle(gui, font);
         com.myriad.client.state.JieHearing.draw(gui, font);
         var preparation=ClientDataHolder.pickState();
@@ -175,8 +178,7 @@ public class HudOverlay implements HudElement {
             if (data.factionId() != 0) gui.fill(marker - 8, y + 19, marker + 8, y + 20, 0xFF71EEE0);
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
-        if (!com.myriad.client.input.BattleControls.mapHeld())
-            HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
+        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font));
         com.myriad.client.input.TideInput.drawAtmosphere(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FEEDBACK,
@@ -195,7 +197,7 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.OBJECTIVE, () -> renderVeinStatus(gui, font));
         if (KillAnnouncementOverlay.isActive()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.KILL_FEED,
                 () -> KillAnnouncementOverlay.render(gui, font));
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
+        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         DpsTracker.render(gui, font, combatLayout);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.COMBAT_STATS,
                 () -> CombatStatsPanel.render(gui, font));
@@ -206,11 +208,15 @@ public class HudOverlay implements HudElement {
         });
         EnemyHealthBars.render(gui,font,delta.getGameTimeDeltaPartialTick(false));
         renderYinzheLethalEdge(gui);
-        if (com.myriad.client.input.BattleControls.mapHeld() && HudLayoutConfig.state(HudLayoutConfig.Element.MINIMAP).visible())
-            MinimapOverlay.enlarged(gui, font);
+        if (zoom) MinimapOverlay.enlarged(gui, font);
         com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);
         com.myriad.client.gui.lobby.TeamSignalWheel.renderOverlay(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
+        if (map) {
+            if (!zoom) TacticalMapInput.draw(gui);
+            ControlStatusOverlay.render(gui, font, combatLayout != null);
+            HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
+        }
     }
 
     private static void renderYinzheLethalEdge(GuiGraphicsExtractor gui) {
