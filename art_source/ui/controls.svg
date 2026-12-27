@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="640" height="288" viewBox="0 0 640 288" role="img" aria-labelledby="title">
+  <title id="title">万象 · 界面底板与六态按钮</title>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#28435f"/><stop offset=".18" stop-color="#182e49"/>
+      <stop offset=".61" stop-color="#0a1a31"/><stop offset="1" stop-color="#050c1b"/>
+    </linearGradient>
+    <linearGradient id="jade" x2="0" y2="1">
+      <stop stop-color="#9affed"/><stop offset=".05" stop-color="#37b0ad"/>
+      <stop offset=".22" stop-color="#126b75"/><stop offset=".6" stop-color="#0b4357"/>
+      <stop offset=".9" stop-color="#136c72"/><stop offset="1" stop-color="#80ffeb"/>
+    </linearGradient>
+    <linearGradient id="deep" x2="0" y2="1">
+      <stop stop-color="#041623"/><stop offset=".15" stop-color="#062431"/>
+      <stop offset=".78" stop-color="#103747"/><stop offset="1" stop-color="#26938d"/>
+    </linearGradient>
+    <linearGradient id="silver" x2="0" y2="1">
+      <stop stop-color="#e2e8ee"/><stop offset="1" stop-color="#8798b0"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#fffce4"/><stop offset=".3" stop-color="#f8ce82"/>
+      <stop offset=".63" stop-color="#b97d42"/><stop offset="1" stop-color="#ffe2a2"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#93fff7" stop-opacity=".83"/>
+      <stop offset=".36" stop-color="#41eadb" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#40eedc" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="damask" patternUnits="userSpaceOnUse" width="24" height="24">
+      <path d="M12 0 24 12 12 24 0 12Z M12 10 14 12 12 14 10 12Z" stroke="#9ccfdd"
+            stroke-opacity=".063" fill="none" stroke-width="1.25"/>
+    </pattern>
+    <path id="plate" d="M20 2H236L254 20V76L236 94H20L2 76V20Z"/>
+    <path id="trim" d="M22 7H234L249 22V74L234 89H22L7 74V22Z"/>
+    <g id="corner">
+      <path d="M1 34V19L19 1H61L42 5H21L5 21V28Z" fill="url(#metal)"/>
+      <path d="M11 30V23L23 11H44M17 24L24 17" stroke="#ffdd9d" fill="none" stroke-width="1.6"/>
+      <path d="M49 11 53 9 57 11 53 13Z" fill="#f5ca80"/>
+    </g>
+    <g id="corners">
+      <use xlink:href="#corner"/>
+      <use xlink:href="#corner" transform="translate(256 0) scale(-1 1)"/>
+      <use xlink:href="#corner" transform="translate(0 96) scale(1 -1)"/>
+      <use xlink:href="#corner" transform="translate(256 96) scale(-1 -1)"/>
+    </g>
+    <!-- The clouds end before x=64. Nothing asymmetric crosses the middle strip. -->
+    <g id="side">
+      <path d="M8 48 29 37 50 48 29 59Z M39 42 61 48 39 54" stroke="currentColor" fill="none" stroke-width="1.6"/>
+      <path d="M10 43Q14 38 20 38L15 36Q20 33 25 35L34 30Q39 29 43 32L39 33Q46 38 57 38Q45 40 37 36Q32 33 28 38L29 34Q20 42 10 43Z"
+            fill="currentColor" opacity=".32"/>
+      <path d="M10 53Q14 58 20 58L15 60Q20 63 25 61L34 66Q39 67 43 64L39 63Q46 58 57 58Q45 56 37 60Q32 63 28 58L29 62Q20 54 10 53Z"
+            fill="currentColor" opacity=".32"/>
+    </g>
+    <g id="stone">
+      <path d="M29 37 38 48 29 59 20 48Z" fill="#07283f" stroke="url(#metal)" stroke-width="2"/>
+      <path d="M29 40 35 48 29 56 23 48Z" fill="currentColor"/>
+      <path d="M29 40V56L23 48Z" fill="#0b3666" opacity=".47"/>
+      <path d="M29 40 35 48H29Z" fill="#fff" opacity=".76"/>
+    </g>
+    <g id="active">
+      <ellipse cx="29" cy="48" rx="28" ry="30" fill="url(#halo)"/>
+      <use xlink:href="#side" color="#ffdf9c"/>
+      <use xlink:href="#stone" color="#65fff3"/>
+    </g>
+    <g id="active-pair">
+      <use xlink:href="#active"/>
+      <use xlink:href="#active" transform="translate(256 0) scale(-1 1)"/>
+    </g>
+    <g id="rest">
+      <use xlink:href="#side" color="#d5b77d"/>
+      <use xlink:href="#stone" color="#ffdf9a" transform="translate(6.96 11.52) scale(.76)"/>
+    </g>
+    <g id="ban" fill="none" stroke="url(#silver)" stroke-width="3">
+      <circle cx="29" cy="48" r="9"/><path d="M22 55 36 41"/>
+    </g>
+    <g id="focus-bracket" stroke="#faffff" fill="none" stroke-width="4">
+      <path d="M3 35V20L20 3H55M3 61V76L20 93H55"/>
+    </g>
+    <g id="selected-edge">
+      <path d="M12 36 19 48 12 60 15 48Z M48 42 58 48 48 54Z" fill="#fff9df"/>
+    </g>
+  </defs>
+  <!-- Fixed cuts at x=64,192 and y=36,60 in every button. -->
+  <g id="button_normal">
+    <use xlink:href="#plate" fill="url(#night)" stroke="#ac9060" stroke-width="2.6"/>
+    <use xlink:href="#trim" fill="url(#damask)" stroke="#658299" stroke-opacity=".55"/>
+    <use xlink:href="#corners"/>
+    <use xlink:href="#rest"/>
+    <use xlink:href="#rest" transform="translate(256 0) scale(-1 1)"/>
+  </g>
+  <g id="button_hover" transform="translate(256 0)">
+    <use xlink:href="#plate" fill="url(#night)" stroke="#f6d18f" stroke-width="2.8"/>
+    <use xlink:href="#trim" fill="#0b8f93" fill-opacity=".24" stroke="#6de8e3" stroke-width="1.6"/>
+    <use xlink:href="#trim" fill="url(#damask)"/>
+    <use xlink:href="#corners"/><use xlink:href="#active-pair"/>
+  </g>
+  <g id="button_pressed" transform="translate(0 96)">
+    <use xlink:href="#plate" fill="#050e18" stroke="#c6a768" stroke-width="2.8"/>
+    <use xlink:href="#trim" fill="url(#deep)" stroke="#4bcac1" stroke-width="2.5"/>
+    <use xlink:href="#trim" fill="url(#damask)"/>
+    <use xlink:href="#corners" opacity=".72"/>
+    <use xlink:href="#active-pair" transform="translate(0 2)"/>
+    <path d="M42 36 54 48 42 60M214 36 202 48 214 60" stroke="#99fff6" stroke-width="3" fill="none"/>
+  </g>
+  <g id="button_disabled" transform="translate(256 96)">
+    <use xlink:href="#plate" fill="#141e2c" stroke="#8391a1" stroke-width="2.7"/>
+    <use xlink:href="#trim" fill="url(#damask)" stroke="#344658" stroke-width="2"/>
+    <use xlink:href="#ban"/><use xlink:href="#ban" x="198"/>
+  </g>
+  <g id="button_selected" transform="translate(0 192)">
+    <use xlink:href="#plate" fill="url(#jade)" stroke="#ffd99e" stroke-width="3.5"/>
+    <use xlink:href="#trim" fill="url(#damask)" stroke="#b9fff6" stroke-width="1.6"/>
+    <use xlink:href="#corners"/><use xlink:href="#active-pair"/>
+    <use xlink:href="#selected-edge"/><use xlink:href="#selected-edge" transform="translate(256 0) scale(-1 1)"/>
+  </g>
+  <g id="button_focus" transform="translate(256 192)">
+    <use xlink:href="#plate" fill="url(#jade)" stroke="#a3fff5" stroke-width="3.7"/>
+    <use xlink:href="#trim" fill="url(#damask)" stroke="#ffdc92" stroke-width="2.8"/>
+    <use xlink:href="#active-pair"/>
+    <use xlink:href="#focus-bracket"/>
+    <use xlink:href="#focus-bracket" transform="translate(256 0) scale(-1 1)"/>
+  </g>
+  <!-- The 128 square panel leaves 32 pixels in both axes for stretching. -->
+  <g id="panel" transform="translate(512 0)">
+    <path d="M20 2H108L126 20V108L108 126H20L2 108V20Z" stroke="#cdb382" stroke-width="3"
+          fill="url(#night)" fill-opacity=".978"/>
+    <path d="M22 7H106L121 22V106L106 121H22L7 106V22Z" stroke="#486581" stroke-width="1.2" fill="none"/>
+    <use xlink:href="#corner" transform="scale(.718)" x="6" y="6"/>
+    <use xlink:href="#corner" transform="translate(128 0) scale(-.718 .718)" x="6" y="6"/>
+    <use xlink:href="#corner" transform="translate(0 128) scale(.718 -.718)" x="6" y="6"/>
+    <use xlink:href="#corner" transform="translate(128 128) scale(-.718)" x="6" y="6"/>
+  </g>
+</svg>
