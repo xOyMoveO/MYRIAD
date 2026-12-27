@@ -1086,7 +1086,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
             }catch(Exception error){throw new IllegalStateException(error);}
         }
     }
-    private static Object field(Object instance,String name) throws Exception {
+    static Object field(Object instance,String name) throws Exception {
         Class<?> type=instance instanceof Class<?> clazz?clazz:instance.getClass();
         var field=type.getDeclaredField(name);field.setAccessible(true);return field.get(instance instanceof Class<?>?null:instance);
     }

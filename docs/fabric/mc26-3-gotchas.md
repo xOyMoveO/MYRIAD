@@ -30,6 +30,22 @@
 - 同一 GameTest 中并行运行多个场景时，按攻击轨迹和受击范围隔开场地。需要在回调里继续安排下一步时，用 `h.startSequence().thenExecuteAfter(...)`。26.3 遍历 `runAfterDelay` 的回调表时，嵌套写入可能让其他场景的回调推迟到下一刻。对时序敏感的步骤用 `h.getTick()` 核对实际执行刻。
 - `SERVER_STOPPED` 清理未完成施法时，区块已关闭。观察者通知应在视线射线检测前检查服务器状态，避免关服时等待区块加载。
 
+### 樱隙兵线回归
+
+26.3 的 `addTicketWithRadius` 从 FULL 等级 33 扣减半径。半径 1 的道路票只保证中心区块的方块模拟。小兵进入新区块时，`CombatChunks.hold` 为该区块续上半径 2 的实体模拟票。只看服务端坐标可能漏掉追踪中断，需要同时观察原版 `ServerEntity.getPositionBase()`。测试里手动调用 `sendChanges()` 会掩盖漏发。
+
+`cherry_minion_route` 默认使用合成走廊检查临时封路、绕行和交战。验证[樱隙前线 3v3 缩小版](../../maps/cherry-rift-frontline/3v3-scaled/README.md)时，将 `MYRIAD_WORLD` 指向获授权的存档根目录。复用[只读地图导入器](../../tools/balance/replay/AI_MATCHES.md#使用指定地图)，每次生成一次性副本。
+
+```bash
+meta=$(uv run --offline tools/arena-check/prepare_ai_map.py --world "$MYRIAD_WORLD") &&
+run=$(printf '%s' "$meta" | python -c 'import json,sys; print(json.load(sys.stdin)["runId"])') &&
+scenario=$(printf '%s' "$meta" | python -c 'import json,sys; print(json.load(sys.stdin)["scenarioId"])') &&
+bash ./gradlew --offline --max-workers=1 --no-parallel runGameTestServer -PmyriadGameTests \
+  -PgameTestFilter=myriad:cherry_minion_route -PaiMapRun="$run" -PaiScenario="$scenario"
+```
+
+导入模式在首波行军时逐刻采样 8 只小兵的追踪位置，再检查双方交战。随后从首波快照恢复指定单位，隔离塔火和其他小兵，检查双向转角、塔侧归线、受阻与恢复。对照日志中的 `[ai-map]`、`[minion-tracking]`、`[minion-route]` 和 `[minion-wall]`。这些是服务器检查，客户端画面与真实网络延迟另行验收。
+
 ## 5. 超出 48×48×48 的 `.nbt` 结构导出
 
 - 48³ 体积限制仅存在于原版 `StructureBlockEntity`；服务端直接调用 `StructureTemplate.fillFromWorld(level, origin, size, ...)` + `template.save(new CompoundTag())` + `NbtIo.writeCompressed(tag, path)` 无 48³ 上限。

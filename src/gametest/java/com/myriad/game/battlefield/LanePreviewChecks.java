@@ -32,6 +32,11 @@ public final class LanePreviewChecks {
             // 1) Repeated preview openings must suppress static layout displays and avoid duplicate ItemDisplays
             int spawnedLive = LaneSystem.previewShowcase(overworld, true);
             helper.assertTrue(spawnedLive >= 14, "3v3 live preview spawns towers, crystals, and 4 minion types per side");
+            for (String kind : List.of("MELEE", "RANGED", "MAGIC", "SIEGE")) {
+                var pair = suite.units(kind, null);
+                helper.assertTrue(pair.size() == 2 && pair.stream().allMatch(m -> m.getPosition(0).equals(m.position())),
+                        "Both " + kind + " previews start at the displayed position without a cross-map move");
+            }
             assertNoDuplicateDisplays(helper, overworld, "live preview");
 
             int retriggeredLive = LaneSystem.previewShowcase(overworld, true);
