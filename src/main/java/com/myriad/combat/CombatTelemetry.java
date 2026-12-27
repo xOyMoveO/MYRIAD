@@ -18,6 +18,15 @@ public final class CombatTelemetry {
 
     public static void heal(LivingEntity target, float amount, String source) {
         if (amount <= 0) return;
+        if (target instanceof com.myriad.character.skills.huzuo.ActorEntity actor) {
+            var owner=com.myriad.character.skills.huzuo.TwinState.owner(actor);
+            if (owner!=null && !actor.paper()) {
+                float gained=com.myriad.character.skills.huzuo.TwinState.healPartner(owner,amount);
+                if (gained>0 && com.myriad.game.GameManager.get()!=null)
+                    com.myriad.game.GameManager.get().recordHealingReceived(owner,gained);
+            }
+            return;
+        }
         String previous = HEAL_SOURCE.get();
         HEAL_SOURCE.set(sanitize(source));
         try {

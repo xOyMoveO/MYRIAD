@@ -106,6 +106,10 @@ public final class CombatHudState {
         int cooldown = artilleryShot ? yike.nextShot() : CombatHudSkillRules.blockingCooldown(
                 ClientDataHolder.cooldownTicks(slot), data.noCooldown(), recastTicks, charges, chargeRemaining);
 
+        if ("huzuo".equals(skill.role())) {
+            var view=com.myriad.client.state.TwinClient.view();
+            if (view!=null && (view.recast() & (1<<slot))!=0) { cooldown=0; recastTicks=1; }
+        }
         if ("qinuo".equals(skill.role())) {
             var view=com.myriad.client.state.QinuoClient.view();
             if (view!=null && view.mode()>0) {
@@ -119,9 +123,13 @@ public final class CombatHudState {
                 && (yike == null || yike.mode() != 3 || recastTicks > 0);
         boolean controlled = !skill.canCastWhileControlled() && (control.stun() > 0 || control.silence() > 0);
         controlled |= CombatHudSkillRules.furnaceBlocked(skill, data.buffs());
-        SkillStatus status = CombatHudSkillRules.status(CombatHudSkillRules.learned(skill, rank, data.training()),
+        boolean twin="huzuo".equals(skill.role());
+        var pose=twin?com.myriad.client.state.TwinClient.view():null;
+        boolean enough=pose==null ? CombatHudSkillRules.enoughMana(skill, rank, data.mana(), unlimitedMana, anchorInPreparation, recastTicks)
+                : unlimitedMana || recastTicks>0 || data.mana()>=com.myriad.character.skills.huzuo.TwinRules.cost(skill.index(),pose.body()==1);
+        SkillStatus status = CombatHudSkillRules.status(CombatHudSkillRules.learned(skill, rank, data.training() && !twin),
                 inPhase, cooldown, recastTicks, charges,
-                CombatHudSkillRules.enoughMana(skill, rank, data.mana(), unlimitedMana, anchorInPreparation, recastTicks),
+                enough,
                 controlled);
 
         KeyMapping binding = BINDINGS.get(slot);

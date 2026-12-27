@@ -6,6 +6,7 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.SkillChargeSystem;
+import com.myriad.character.skills.huzuo.TwinChecks;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.character.skills.qinuo.QinuoWindows;
 import com.myriad.character.skills.shuo.ShuoCombat;
@@ -62,6 +63,7 @@ final class PressureRotation {
             case LUOXIA -> "QERW";
             case QINUO -> "WQER";
             case YINZHE -> "QERW";
+            case HUZUO -> "QWER";
             case YIKE -> "WREQ";
             case LINGYUAN -> "ERWQ";
             case QINGLUO -> "ERWQ";
@@ -134,9 +136,12 @@ final class PressureRotation {
         float mana = data.getMana();
         var context = AbilityRuntime.context(caster, skill);
         boolean recast = skill.recastAvailable(context);
-        boolean orbit = setup.role() == CharacterType.QINUO;
-        boolean orbitAction = orbit && QinuoWindows.pressureInput(caster, slot);
-        if (!orbit) SkillSystem.cast(caster, slot);
+        boolean orbitAction = false;
+        switch (setup.role()) {
+            case QINUO -> orbitAction = QinuoWindows.pressureInput(caster, slot);
+            case HUZUO -> TwinChecks.pressureInput(caster, slot);
+            default -> SkillSystem.cast(caster, slot);
+        }
         if (data.getPlacementType() != 0) {
             AbilityRuntime.confirm(caster);
             if (data.getPlacementType() != 0) AbilityRuntime.cancel(caster);
@@ -174,6 +179,10 @@ final class PressureRotation {
         caster.pollInputFailure();
         if (setup.role() == CharacterType.QINUO) {
             if (QinuoWindows.pressureInput(caster, 5)) record(tick, "basic", true);
+            return;
+        }
+        if (setup.role() == CharacterType.HUZUO) {
+            if (TwinChecks.pressureInput(caster, 5)) record(tick, "basic", true);
             return;
         }
         if (setup.role() == CharacterType.LUOXIA) {

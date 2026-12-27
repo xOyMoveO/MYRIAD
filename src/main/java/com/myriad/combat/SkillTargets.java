@@ -29,6 +29,7 @@ public final class SkillTargets {
     }
 
     public static boolean sameTeam(ServerPlayer caster, Entity target) {
+        if (target instanceof com.myriad.character.skills.huzuo.ActorEntity) target=com.myriad.character.skills.huzuo.TwinState.owner(target);
         if (target == caster || target instanceof LivingEntity living
                 && JiarenManager.isFriendlyDummy(caster, living)) return true;
         // Mutual sparring partners are opponents even if they chose the same practice faction.

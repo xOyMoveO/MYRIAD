@@ -106,19 +106,20 @@ public final class DamageEventSystem {
         if (pending.directBasic()) RivetVfx.basicContact(attacker,target,RivetVfx.HERO);
         emitHitBlood(attacker, target, actualDamage, pending.crit(), pending.skill() && !pending.direct());
         if (!pending.skill()) NightBasicVisuals.confirmed(attacker, target);
-        if (target instanceof ServerPlayer victim && attacker != victim && !TrainingGround.isTraining(attacker)
+        var victim=com.myriad.character.skills.huzuo.TwinState.owner(target);
+        if (victim!=null && attacker != victim && !TrainingGround.isTraining(attacker)
                 && GameManager.get() != null
                 && GameManager.get().factionOf(attacker) != null
                 && GameManager.get().factionOf(attacker) != GameManager.get().factionOf(victim)) {
             EntityState.data(victim).putString("myriad_last_hero", attacker.getUUID().toString());
             EntityState.data(victim).putLong("myriad_last_hero_at", level.getGameTime());
-            LaneSystem.onHeroAttacked(victim, attacker);
+            LaneSystem.onHeroAttacked(target, attacker);
         }
         LifestealSystem.onActualDamage(attacker, target, actualDamage, pending.type(), pending.skill());
         AbilityRuntime.hit(attacker, target, actualDamage, !pending.skill(),
                 pending.abilitySource(), pending.direct(), pending.type());
         com.myriad.character.SkillPresentation.hit(attacker, target, pending.crit());
-        if (GameManager.get() != null) GameManager.get().recordDamage(attacker, target, actualDamage);
+        if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage);
         long hitNow = level.getGameTime();
         if (hitNow - EntityState.data(attacker).getLongOr("myriad_hit_feedback", -10) >= 2) {
             EntityState.data(attacker).putLong("myriad_hit_feedback", hitNow);
@@ -135,7 +136,7 @@ public final class DamageEventSystem {
         if (subject instanceof ServerPlayer sp && ModState.isActiveFor(sp)) return true;
         net.minecraft.world.entity.Entity owner = source instanceof net.minecraft.world.entity.projectile.Projectile proj ? proj.getOwner() : source;
         if (owner instanceof ServerPlayer ap && ModState.isActiveFor(ap)) return true;
-        return MonsterManager.isMonster(subject) || LaneSystem.isManaged(subject)
+        return subject instanceof com.myriad.character.skills.huzuo.ActorEntity || MonsterManager.isMonster(subject) || LaneSystem.isManaged(subject)
                 || JiarenManager.isJiaren(subject.getUUID());
     }
 
@@ -165,6 +166,16 @@ public final class DamageEventSystem {
             event.setAmount(0.0F);
             event.setCanceled(true);
             return;
+        }
+        if (entity instanceof com.myriad.character.skills.huzuo.ActorEntity actor) {
+            var attacker=event.getSource().getEntity();
+            if (attacker instanceof ServerPlayer hero && !SkillTargets.hostile(hero,actor)) {
+                event.setAmount(0); event.setCanceled(true); return;
+            }
+            if (actor.paper()) {
+                com.myriad.character.skills.huzuo.TwinState.hurtActor(actor,attacker,event.getAmount());
+                event.setAmount(0); event.setCanceled(true); return;
+            }
         }
         float amountBeforeTargetMitigation = event.getAmount();
         PendingDamageFloat damageFloat = null;
@@ -425,6 +436,20 @@ public final class DamageEventSystem {
         }
 
         event.setAmount(com.myriad.character.skills.yinzhe.GuState.limit(entity,event.getAmount()));
+        if (entity instanceof com.myriad.character.skills.huzuo.ActorEntity actor) {
+            float damage=com.myriad.character.skills.huzuo.TwinState.hurtActor(actor,event.getSource().getEntity(),event.getAmount());
+            if (damage>0) {
+                var owner=com.myriad.character.skills.huzuo.TwinState.owner(actor);
+                if (owner!=null) {
+                    CombatTelemetry.recordDamage(owner,damage,event.getSource().getEntity());
+                    com.myriad.game.arena.MatchAssists.healthLost(event.getSource().getEntity(),owner,damage);
+                }
+                BaseRules.combat(actor,event.getSource().getEntity());
+                sendActualDamageFloat(actor,damageFloat,damage);
+            }
+            event.setAmount(0);
+            return;
+        }
         // 野怪：使用模组生命池（原版血量上限 1024），仅在真实生命归零时交由原版完成死亡事件。
         if (MonsterManager.isMonster(entity) && event.getAmount() > 0) {
             float before = MonsterManager.modHealth(entity);

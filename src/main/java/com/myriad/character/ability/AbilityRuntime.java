@@ -180,6 +180,7 @@ public final class AbilityRuntime {
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
         GuState.clear(p);
         com.myriad.character.skills.qinuo.QinuoState.clear(p);
+        com.myriad.character.skills.huzuo.TwinState.clear(p);
         com.myriad.character.skills.jie.JieState.clear(p);
         com.myriad.character.skills.shuo.ShuoCombat.clear(p);
         com.myriad.character.skills.cendu.CenduTideCrests.clear(p);
@@ -225,6 +226,7 @@ public final class AbilityRuntime {
     }
     public static void clearAll(){GuState.clearAll();for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
         com.myriad.character.skills.qinuo.QinuoState.clearAll();
+        com.myriad.character.skills.huzuo.TwinState.clearAll();
         OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.sulan.GaleThrustSkill.clearAll();com.myriad.character.skills.sulan.SulanAudio.clearAll();com.myriad.character.skills.sulan.SulanDrill.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
@@ -260,7 +262,7 @@ public final class AbilityRuntime {
                 && com.myriad.character.skills.chixiao.ChixiaoValor.hasUaRecast(cast.player);
         if (!TrainingMode.isNoCooldown(cast.player) && !cast.skill.cooldownReady(cast)) return InputFailure.COOLDOWN;
         if (!preparationFor(cast.player, cast.skill) && !freeUaRecast && !TrainingMode.isNoMana(cast.player)
-                && cast.data.getMana() < cast.skill.manaCost(cast.rank)) return InputFailure.MANA;
+                && cast.data.getMana() < cast.skill.manaCost(cast)) return InputFailure.MANA;
         return null;
     }
 
@@ -494,6 +496,7 @@ public final class AbilityRuntime {
         }
         GuState.tick(p);
         com.myriad.character.skills.qinuo.QinuoState.tick(p);
+        com.myriad.character.skills.huzuo.TwinState.tick(p);
         com.myriad.character.skills.jie.JieState.tick(p);
         com.myriad.character.skills.shuo.ShuoCombat.tick(p);
         com.myriad.character.skills.cendu.CenduTideCrests.tick(p);
@@ -751,6 +754,7 @@ public final class AbilityRuntime {
         }
     }
     public static void onDamageTaken(ServerPlayer victim,net.minecraft.world.entity.Entity attacker,float amount,boolean fromShield){
+        com.myriad.character.skills.huzuo.TwinState.hurt(victim,attacker,amount);
         com.myriad.character.skills.qinuo.QinuoState.hurt(victim,attacker,amount);
         com.myriad.character.skills.chixiao.ChixiaoValor.onDamageTaken(victim,attacker,amount,fromShield);
         com.myriad.character.skills.hanze.RimeSkinSkill.onDamageTaken(victim,attacker,amount,fromShield);
@@ -760,6 +764,7 @@ public final class AbilityRuntime {
     public static void onHeroKilled(ServerPlayer killer,ServerPlayer victim){
         GuState.takedown(killer);
         com.myriad.character.skills.jie.BoneEcho.killed(killer,victim);
+        com.myriad.character.skills.huzuo.Solo.takedown(killer);
         com.myriad.character.skills.qinuo.QinuoState.takedown(killer);
         com.myriad.character.skills.chixiao.ChixiaoValor.onHeroKilled(killer,victim);
         com.myriad.character.skills.qingluo.BorrowedLife.onHeroKilled(killer,victim);
@@ -812,7 +817,7 @@ public final class AbilityRuntime {
             committed=true;phase=Phase.COMMITTED;if(!parallel)owner.preparing=null;
             if(!(skill instanceof com.myriad.character.skills.sulan.GaleThrustSkill))
                 com.myriad.character.skills.sulan.GaleThrustSkill.onOtherActiveSkillCommitted(player);
-            if(!noMana)data.spendMana(skill.manaCost(rank));
+            if(!noMana)data.spendMana(skill.manaCost(this));
             if (!noCd && !freeUaRecast) {
                 int ticks = effectiveCooldownTicks(player, data, skill.cooldownTicks(this));
                 if (ticks > 0) data.setCooldown(skill.getId(), ticks);
@@ -865,7 +870,7 @@ public final class AbilityRuntime {
             var block=player.level().clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,player));if(block.getType()!=HitResult.Type.MISS)to=block.getLocation();
             final Vec3 end=to;
             return player.level().getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(1.2),t->t!=player&&t.isAlive()&&!t.isSpectator()&&!(t instanceof DefenseTowerEntity)
-                &&(friendly?SkillTargets.ally(player,t)&&t instanceof ServerPlayer:enemy(t)&&!com.myriad.character.skills.jie.JieState.hiddenFromLock(t)&&VisionSystem.canSee(player,t))&&!t.isInvisibleTo(player))
+                &&(friendly?SkillTargets.ally(player,t)&&t instanceof ServerPlayer:!(t instanceof com.myriad.character.skills.huzuo.ActorEntity)&&enemy(t)&&!com.myriad.character.skills.jie.JieState.hiddenFromLock(t)&&VisionSystem.canSee(player,t))&&!t.isInvisibleTo(player))
                 .stream().filter(t->t.getBoundingBox().inflate(.65).clip(from,end).isPresent())
                 .min(Comparator.comparingDouble(t->t.distanceToSqr(player))).orElse(null);
         }
@@ -981,6 +986,7 @@ public final class AbilityRuntime {
         private void applyControl(LivingEntity t, int ticks, boolean stun, String key) {
             if (!TrainingGround.mayInteract(player, t) || !com.myriad.character.skills.jie.JieState.together(player,t)) return;
             t.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,ticks,6,false,false));
+            if(t instanceof com.myriad.character.skills.huzuo.ActorEntity actor) actor.control(ticks,stun);
             if(t instanceof ServerPlayer hero){double ten=Math.clamp(t.getAttributeValue(ModAttributes.TENACITY),0,60)/100;
                 int duration=Math.max(1,(int)Math.ceil(ticks*(1-ten)));
                 String control = stun ? "g1_stun" : "g1_root";

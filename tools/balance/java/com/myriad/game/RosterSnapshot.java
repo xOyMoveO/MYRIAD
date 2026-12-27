@@ -124,6 +124,13 @@ final class RosterSnapshot {
             result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"未购买或增益","出手",ACTION));
             result.add("combo",field(java.util.Map.of("scale",new double[]{.85,.9,1.05,1.25},"layers",new int[]{1,1,2,2}),
                     "rule_set",rule,"四击叠六层","命中",NO_CLOCK));
+        } else if (role == CharacterType.HUZUO) {
+            var rule=source(com.myriad.character.skills.huzuo.TwinRules.class,"dart");
+            result.addProperty("id","opera_twins");
+            result.add("rawDamage",field(physical*.8,"hp",rule,"胡作常规首击","命中",NO_CLOCK));
+            result.add("range",field(5,"blocks",rule,"牵红直线","出手",ACTION));
+            result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"双体独立","出手",ACTION));
+            result.add("forms",field(TwinSkillEffects.forms(),"rule_set",rule,"双体与独演","命中",ACTION));
         } else if (role == CharacterType.QINUO) {
             var rule=source(com.myriad.character.skills.qinuo.OrbitRules.Gun.class,"RAPID");
             var gun=com.myriad.character.skills.qinuo.OrbitRules.Gun.RAPID;

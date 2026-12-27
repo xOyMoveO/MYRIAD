@@ -160,6 +160,8 @@
     "myriad:vfx/yinzhe_thread",
     "myriad:vfx/yinzhe_sigil",
     "myriad:vfx/yinzhe_burst",
-    "myriad:vfx/yinzhe_swarm"
+    "myriad:vfx/yinzhe_swarm",
+    "myriad:vfx/opera_silk",
+    "myriad:vfx/opera_steel"
   ]
 }

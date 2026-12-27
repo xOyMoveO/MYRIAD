@@ -1,0 +1,41 @@
+package com.myriad.game;
+
+import com.google.gson.JsonArray;
+import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.skills.huzuo.TwinRules;
+import java.util.*;
+import static com.myriad.character.skills.huzuo.TwinRules.*;
+
+final class TwinSkillEffects {
+    static Map<String,Object> forms() {
+        return Map.of("zuo",dart(),"wei",blades(),"weiAd",List.of(64,3.5),"weiDefense",List.of(25,3.5),
+                "hpGain",PURCHASE_HP,"switchRanges",List.of(10,25,40),"swapTicks",List.of(3,5,16,50),
+                "swapCooldown",List.of(40,80,140,240),"solo",SOLO,"fatigue",FATIGUE);
+    }
+    static void add(JsonArray out,AbilitySkill skill) {
+        var values=new ArrayList<Map<String,Object>>();
+        int i=skill.index();
+        for (int r=1;r<=skill.maxRank();r++) {
+            var row=new TreeMap<String,Object>();
+            row.put("weiCost",cost(i,true));
+            row.put("weiCooldown",i>=2 && i<6?weiCooldown(i,r):skill.getCooldownTicks(r));
+            Map<String,Object> effects=switch(i) {
+                case 0 -> Map.of("relayBonus",duet(r),"refund",2*r,"chainTicks",160,"mark",100,"interval",50,"relay",List.of(20,3,.65));
+                case 1 -> Map.of("speed",speed(r),"fastRange",11+r,"duration",30,"interval",80);
+                case 2 -> Map.of("zuo",List.of(q(false,r,0),.65),"wei",List.of(q(true,r,0),.80),"range",List.of(11,4),"recast",30,"back",.25);
+                case 3 -> Map.of("speed",2.5+.5*r,"ambush",35+5*r,"haste",.175+.025*r,"bonus",first(r));
+                case 4 -> Map.of("range",9,"line",60,"roll",roll(r),"haste",.06+.02*r);
+                case 5 -> Map.of("disguise",30+10*r,"hide",6+2*r,"range",25);
+                case 6 -> Map.of("flat",ultimate(r,0),"bonus",1.5,"shares",List.of(.3,.3,.4),"range",7+r,"partner",14+2*r);
+                case 7 -> Map.of("count",actors(r),"swaps",swaps(r),"range",radius(r),"duration",80+20*r);
+                default -> throw new IllegalArgumentException();
+            };
+            row.putAll(effects);
+            if (i>=6) row.put("solo",Map.of("hunt",hunt(r,0),"bonus",.6,"speed",.15+.05*r));
+            values.add(row);
+        }
+        out.add(RosterSnapshot.effect(skill,"twins","branch_mechanic",
+                SnapshotJson.field(values,"rule_set",SnapshotJson.source(TwinRules.class,"tier"),
+                        skill.description(),"按阶，起手和飞行随局部时间推进，窗口与冷却按真实时间","real_tick")));
+    }
+}

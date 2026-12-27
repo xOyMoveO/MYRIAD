@@ -1,0 +1,140 @@
+{
+  "skills": [
+    {
+      "id": "huzuo_duet",
+      "role": "huzuo",
+      "index": 0,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "同台共演",
+      "description": "合印缩短近切冷却。同一英雄8秒内再次合印提高伤害。每两次强化下次登台。",
+      "iconAlias": "huzuo_duet"
+    },
+    {
+      "id": "huzuo_trick",
+      "role": "huzuo",
+      "index": 1,
+      "maxRank": 5,
+      "mana": 0,
+      "cooldowns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "name": "偷天换日",
+      "description": "换身留影1.5秒。敌方英雄击碎暴露落点并使两体加速1.5秒，间隔4秒。搭档低血扩大快切范围。",
+      "iconAlias": "huzuo_trick"
+    },
+    {
+      "id": "huzuo_dart",
+      "role": "huzuo",
+      "index": 2,
+      "maxRank": 5,
+      "mana": 35,
+      "cooldowns": [
+        160,
+        145,
+        130,
+        115,
+        100
+      ],
+      "name": "请君入场",
+      "description": "胡作投出11格绳镖，1.5秒内再按拉回1.5格，合印改拉3格。胡为突刺4格，合印后再按穿刺3格，半伤。",
+      "iconAlias": "huzuo_dart"
+    },
+    {
+      "id": "huzuo_double",
+      "role": "huzuo",
+      "index": 3,
+      "maxRank": 5,
+      "mana": 50,
+      "cooldowns": [
+        320,
+        290,
+        260,
+        230,
+        200
+      ],
+      "name": "冒名顶替",
+      "description": "胡作派纸人前行，4秒内再按与10格内纸人换位。胡为隐匿加速，3格内可辨，下次普攻按背击结算。施法、攻击或受击显形。",
+      "iconAlias": "huzuo_double"
+    },
+    {
+      "id": "huzuo_bridge",
+      "role": "huzuo",
+      "index": 4,
+      "maxRank": 7,
+      "mana": 40,
+      "cooldowns": [
+        280,
+        260,
+        240,
+        220,
+        200,
+        180,
+        160
+      ],
+      "name": "牵线搭桥",
+      "description": "胡作拉向9格内墙面或胡为，连搭档留下3秒红线。胡为翻身5格，线端2格内沿线最多9格并强化下次普攻。",
+      "iconAlias": "huzuo_bridge"
+    },
+    {
+      "id": "huzuo_masks",
+      "role": "huzuo",
+      "index": 5,
+      "maxRank": 7,
+      "mana": 45,
+      "cooldowns": [
+        360,
+        340,
+        320,
+        300,
+        280,
+        260,
+        240
+      ],
+      "name": "张冠李戴",
+      "description": "胡作在25格内互换敌人所见身份。胡为留影并侧移3格，半隐至出手或受击。",
+      "iconAlias": "huzuo_masks"
+    },
+    {
+      "id": "huzuo_opening",
+      "role": "huzuo",
+      "index": 6,
+      "maxRank": 3,
+      "mana": 90,
+      "cooldowns": [
+        2000,
+        1700,
+        1400
+      ],
+      "name": "好戏开场",
+      "description": "预告0.5秒，胡作先手定身，胡为先手封路减速。三段物理伤害占30%、30%、40%。离场、隔墙或硬控打断。独演改为追魂或谢幕。",
+      "iconAlias": "huzuo_opening"
+    },
+    {
+      "id": "huzuo_curtain",
+      "role": "huzuo",
+      "index": 7,
+      "maxRank": 3,
+      "mana": 90,
+      "cooldowns": [
+        2100,
+        1800,
+        1500
+      ],
+      "name": "假戏真做",
+      "description": "两体相距20格内抛面具，0.35秒后纸人散开，再按与所指纸人换位。次数共享。独演改为追魂或谢幕。",
+      "iconAlias": "huzuo_curtain"
+    }
+  ]
+}

@@ -96,6 +96,8 @@ public final class TrainingGround {
     /** Apply at target selection and again at impact, as either player can leave or revoke consent. */
     public static boolean mayInteract(ServerPlayer actor, LivingEntity target) {
         if (LobbySafety.isLobby(actor) || actor.level() != target.level()) return false;
+        if (target instanceof com.myriad.character.skills.huzuo.ActorEntity)
+            return com.myriad.character.skills.huzuo.TwinState.owner(target)!=null && mayInteract(actor,com.myriad.character.skills.huzuo.TwinState.owner(target));
         if (!ModState.isActiveFor(actor)) return false;
         if (target instanceof ServerPlayer other && !ModState.isActiveFor(other)) return false;
         if (!isTraining(actor.level())) {

@@ -64,14 +64,19 @@ def describe(hero):
     binding = directory / f"{hero.capitalize()}Rework.java"
     data = ROOT / f"src/main/resources/data/myriad/role_rework/{group}.json"
     skills = [s for s in json.loads(data.read_text(encoding="utf-8"))["skills"] if s["role"] == hero]
-    targets = dict(re.findall(r"case\s+(\d+)\s*->\s*new\s+(\w+)", binding.read_text(encoding="utf-8")))
+    source = binding.read_text(encoding="utf-8")
+    targets = dict(re.findall(r"case\s+(\d+)\s*->\s*new\s+(\w+)\s*\(", source))
+    local_classes = set(re.findall(r"\bclass\s+(\w+)", source))
     print(f"{hero} | {JAVA.relative_to(ROOT)}/character/CharacterType.java:{line}")
     print(f"定义 {data.relative_to(ROOT)}\n绑定 {binding.relative_to(ROOT)}")
     for skill in sorted(skills, key=lambda item: item["index"]):
         index = skill["index"]
         target = targets.get(str(index))
         path = directory / f"{target}.java"
-        print(f"  {index} {skill['name']} {skill['id']} -> {path.name if path.is_file() else '查 bind()'}")
+        location = path.name if path.is_file() else "查 bind()"
+        if target in local_classes:
+            location = f"{binding.name}#{target}"
+        print(f"  {index} {skill['name']} {skill['id']} -> {location}")
 
     references = set()
     for path in directory.rglob("*.java"):

@@ -33,6 +33,7 @@ public final class SkillPresentation {
             case KEHENG -> new Style("blade",0x42D9BD,0);
             case YIKE -> new Style("shot",0x5DDEFF,2);
             case YINZHE -> new Style("blade",0x36DB91,0);
+            case HUZUO -> new Style("shot",0xF44332,2);
             case QINUO -> new Style("shot",0x48DFFF,2);
             case JIE -> new Style("blade",0xBCA9FF,0);
             case SHUO -> new Style("blade",0xCBEAFF,0);

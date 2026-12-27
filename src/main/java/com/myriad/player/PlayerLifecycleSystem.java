@@ -299,6 +299,7 @@ public final class PlayerLifecycleSystem {
             RetiredRuneCleanup.clean(player);
             if (!HeroRespawnSystem.isWaiting(player)) {
                 InitialLoadout.applyWeaponLock(player, data);
+                com.myriad.character.skills.huzuo.TwinReconnect.login(player);
             }
         }
         BattleSnapshots.syncPlayerHud(player, true);
@@ -326,6 +327,7 @@ public final class PlayerLifecycleSystem {
     public static void onPlayerLoggedOut(Player subject) {
         if (!(subject instanceof ServerPlayer player)) return;
         com.myriad.character.skills.yinzhe.GuState.forget(player);
+        com.myriad.character.skills.huzuo.TwinReconnect.logout(player);
         TrainingGround.onLogout(player);
         AbilityRuntime.clear(player);
         DeathEventSystem.beginHeroLife(player.getUUID());

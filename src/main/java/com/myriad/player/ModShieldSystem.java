@@ -208,6 +208,14 @@ public final class ModShieldSystem {
             updateValue(entity, layers, entity instanceof ServerPlayer);
     }
 
+    public static void exchange(ServerPlayer player,LivingEntity reserve) {
+        var a=LAYERS.remove(player.getUUID());
+        var b=LAYERS.remove(reserve.getUUID());
+        if (a!=null) LAYERS.put(reserve.getUUID(),a);
+        if (b!=null) LAYERS.put(player.getUUID(),b);
+        PlayerDataProvider.get(player).setModShield(value(player));
+    }
+
     public static void clearFor(UUID playerId) {
         LAYERS.remove(playerId);
     }

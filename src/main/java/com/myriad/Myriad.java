@@ -44,6 +44,7 @@ public final class Myriad implements ModInitializer {
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.BASE_CRYSTAL.get(),com.myriad.game.lane.DefenseTowerEntity.createAttributes());
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.DEFENSE_TOWER.get(),com.myriad.game.lane.DefenseTowerEntity.createAttributes());
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.SIEGE_MINION.get(),com.myriad.game.lane.LaneMinionEntity.createAttributes());
+        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.ACTOR.get(), com.myriad.character.skills.huzuo.ActorEntity.attributes());
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ModEntities.LANE_MINION.get(),com.myriad.game.lane.LaneMinionEntity.createAttributes());
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(
                 ModEntities.CHERRY_RIFT_MONSTER.get(), com.myriad.game.arena.CherryRiftMonsterEntity.createAttributes());

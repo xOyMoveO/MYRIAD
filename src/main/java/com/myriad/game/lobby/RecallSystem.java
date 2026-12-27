@@ -70,6 +70,16 @@ public final class RecallSystem {
         Channel channel = CHANNELS.get(p.getUUID());
         return channel == null ? 0 : channel.duration();
     }
+    public static long pause(ServerPlayer p) {
+        var channel=CHANNELS.remove(p.getUUID());
+        if (channel==null) return 0;
+        PlayerDataProvider.get(p).setBuff("recall",0);
+        return channel.until;
+    }
+    public static void resume(ServerPlayer p,Vec3 at,long until) {
+        var faction=PlayerDataProvider.get(p).getFaction();
+        CHANNELS.put(p.getUUID(),new Channel(at,until,faction,MatchArena.active()==MatchArena.Mode.DUEL?100:160));
+    }
     public static boolean isChanneling(ServerPlayer p) {
         return p != null && CHANNELS.containsKey(p.getUUID());
     }
