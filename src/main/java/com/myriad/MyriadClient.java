@@ -127,6 +127,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         com.myriad.client.LobbyClient.register();
         onRegisterGuiLayers();
         com.myriad.client.input.TacticalMapKeys.registerDefaults();
+        com.myriad.client.render.MinimapOverlay.registerReloadListener();
         onRegisterKeyMappings();
         com.myriad.client.input.BattleControls.register();
         com.myriad.client.audio.InterfaceAudio.register();

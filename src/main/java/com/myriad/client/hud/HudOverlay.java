@@ -197,7 +197,6 @@ public class HudOverlay implements HudElement {
             }
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
-        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font, !map));
         com.myriad.client.input.TideInput.drawAtmosphere(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FEEDBACK,
@@ -230,6 +229,8 @@ public class HudOverlay implements HudElement {
                 && !com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()
                 && !com.myriad.client.gui.lobby.TeamSignalWheel.isOpen();
         EnemyHealthBars.render(gui, font, delta.getGameTimeDeltaPartialTick(false), previewBoss);
+        // World-space health bars must not cover the map when the camera turns.
+        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
         if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         renderYinzheLethalEdge(gui);
         if (zoom) MinimapOverlay.enlarged(gui, font);

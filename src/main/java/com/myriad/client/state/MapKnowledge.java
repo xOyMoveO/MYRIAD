@@ -16,6 +16,7 @@ public final class MapKnowledge {
     private final int[] rows = new int[MapIntelPayload.SIZE];
     private final Map<UUID, Last> seen = new HashMap<>();
     private final Map<Site, Known> sites = new HashMap<>();
+    private final Map<UUID, MapMotion> previous = new HashMap<>();
     private MapIntelPayload frame;
     private long received, newest = -1;
 
@@ -26,6 +27,7 @@ public final class MapKnowledge {
 
     private void clear() {
         frame = null;
+        previous.clear();
         seen.clear();
         sites.clear();
         Arrays.fill(rows, 0);
@@ -45,6 +47,15 @@ public final class MapKnowledge {
         for (int i = 0; i < rows.length; i++) {
             if ((next.changedRows() & 1 << i) != 0) rows[i] = next.rows().get(index++);
         }
+        previous.clear();
+        if (frame != null && next.tick() - frame.tick() == MapIntelPayload.INTERVAL) {
+            for (var contact : next.enemies()) for (var old : frame.enemies()) {
+                if (old.id().equals(contact.id()) && old.role().equals(contact.role())) {
+                    previous.put(contact.id(), MapMotion.of(old));
+                    break;
+                }
+            }
+        }
         frame = next;
         received = localTick;
         seen.values().removeIf(last -> next.tick() - last.tick >= MapIntelPayload.MEMORY);
@@ -61,6 +72,12 @@ public final class MapKnowledge {
             return false;
         }
         return true;
+    }
+
+    /** Iterate the live frame only. Lost contacts have no segment, even if a memory marker still exists. */
+    public MapMotion position(MapIntelPayload.Contact contact, double now) {
+        if (!fresh((long) now) || !frame.enemies().contains(contact)) return null;
+        return MapMotion.between(previous.get(contact.id()), MapMotion.of(contact), now - received, MapIntelPayload.INTERVAL);
     }
 
     public long time(long now) { return frame.tick() + Math.max(0, now - received); }

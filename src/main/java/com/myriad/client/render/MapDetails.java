@@ -25,34 +25,9 @@ public final class MapDetails {
     private static final int GOLD = 0xFFFFDC7C, DIM = 0xFFBBC9D0;
     private MapDetails() {}
 
-    static void fog(GuiGraphicsExtractor gui, MinimapViewport v, MapKnowledge intel) {
-        int size = MapIntelPayload.SIZE;
-        for (int y = 0; y < size; y++) {
-            int row = intel == null ? 0 : intel.row(y);
-            for (int x = 0; x < size;) {
-                if ((row & 1 << x) != 0) {
-                    if (!Option.MAP_LOW.on()) {
-                        int a = v.left()+v.width()*x/size, b = v.left()+v.width()*(x+1)/size;
-                        int c = v.top()+v.height()*y/size, d = v.top()+v.height()*(y+1)/size;
-                        // Feather strictly inside a granted cell. Unknown cells never become transparent.
-                        if (x > 0 && (row & 1 << (x-1)) == 0) gui.fill(a,c,a+1,d,0x50030D1E);
-                        if (x < size-1 && (row & 1 << (x+1)) == 0) gui.fill(b-1,c,b,d,0x50030D1E);
-                        if (y > 0 && (intel.row(y-1) & 1 << x) == 0) gui.fill(a,c,b,c+1,0x50030D1E);
-                        if (y < size-1 && (intel.row(y+1) & 1 << x) == 0) gui.fill(a,d-1,b,d,0x50030D1E);
-                    }
-                    x++;
-                    continue;
-                }
-                int start = x++;
-                while (x < size && (row & 1 << x) == 0) x++;
-                gui.fill(v.left() + v.width()*start/size, v.top() + v.height()*y/size,
-                        v.left() + v.width()*x/size, v.top() + v.height()*(y+1)/size, 0xAC030D1E);
-            }
-        }
-    }
-
     static void layers(GuiGraphicsExtractor g, Font font, MinimapSnapshotPayload data, MinimapOverlay.Area area,
-            MapLayout layout, MapKnowledge intel) {
+            MapLayout layout, MapKnowledge intel, MapLayout.Labels labels) {
+        boolean compact = labels != null;
         var view = area.view();
         long now = Minecraft.getInstance().level.getGameTime();
         if (Option.MAP_TIMERS.on()) for (var m : data.markers()) {
@@ -65,8 +40,17 @@ public final class MapDetails {
             long left = site == null ? 0 : site.camp().spawnAt() - intel.time(now);
             String text = site == null || !site.camp().alive() && left <= 0 ? "?"
                     : site.camp().alive() ? live ? "•" : "◦" : Math.ceilDiv(left, 20) + "s";
+            if (compact && (site == null || site.camp().alive())) {
+                if (site != null) {
+                    int x = pos.x()+4, y = pos.y()-5;
+                    g.fill(x-2, y-2, x+3, y+3, 0xFF071421);
+                    g.fill(x-1, y-1, x+2, y+2, live ? GOLD : DIM);
+                    if (!live) g.fill(x, y, x+1, y+1, 0xFF071421);
+                }
+                continue;
+            }
             int width = font.width(text);
-            int x = pos.x() + width + 7 > view.right() ? pos.x() - width - 6 : pos.x() + 6;
+            int x = pos.x() + width + 7 > layout.bounds().right() ? pos.x() - width - 6 : pos.x() + 6;
             badge(g, font, text, x, pos.y() - 4, live ? GOLD : DIM);
         }
         if (intel != null) {
@@ -77,8 +61,10 @@ public final class MapDetails {
                 int x = pos.x(), y = pos.y();
                 if (b.percent() == 0) { badge(g, font, "×", x - 3, y - 4, DIM); continue; }
                 int color = b.attacked() ? 0xFFFF8255 : b.vulnerable() ? GOLD : 0xFF89D4BD;
-                g.fill(x - 7, y + 5, x + 7, y + 9, 0xE0081520);
-                g.fill(x - 6, y + 6, x - 6 + Math.ceilDiv(12*b.percent(), 100), y + 8, color);
+                if (!compact || b.percent() < 100 || b.attacked()) {
+                    g.fill(x - 7, y + 5, x + 7, y + 9, 0xE0081520);
+                    g.fill(x - 6, y + 6, x - 6 + Math.ceilDiv(12*b.percent(), 100), y + 8, color);
+                }
                 if (b.vulnerable()) g.fill(x - 2, y - 8, x + 3, y - 6, GOLD);
                 if (b.attacked() && (Option.MAP_LOW.on() || !Option.ANIMATIONS.on() || com.myriad.client.LobbyClient.reducedMotion() || now % 10 < 7))
                     badge(g, font, "!", x - 1, y - 13, 0xFFFF8255);
@@ -91,55 +77,70 @@ public final class MapDetails {
                 g.text(font, "?", pos.x() - 2, pos.y() - 4, alpha << 24 | 0xBBC9D0);
             }
         }
-        var pins = layout.pins(area.projection(), data.markers(), intel == null ? null : intel.frame());
+        float scale = Option.MAP_PORTRAITS.value() / 100f;
+        double time = now + (double) Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var pins = compact
+                ? layout.compactPins(area.projection(), data.markers(), intel, time, 2 * Math.round(7 * scale) + 4)
+                : layout.pins(area.projection(), data.markers(), intel == null ? null : intel.frame());
         for (var pin : pins) {
+            if (compact) labels.reserve(pin.center(), Math.round(7*scale)+3);
             var p = layout.pixel(pin.anchor());
             if (!p.equals(pin.pixel())) MinimapOverlay.drawLine(g, p.x(), p.y(), pin.pixel().x(), pin.pixel().y(), 1, 0xBFD5DFE4);
         }
         for (var pin : pins.reversed()) {
-            int x = pin.pixel().x(), y = pin.pixel().y();
-            var m = pin.ally();
-            var member = member(pin);
-            boolean self = m != null && m.playerId().equals(Minecraft.getInstance().player.getUUID());
-            if (m != null && m.kind() == MapSystem.RESPAWNING) {
-                long ticks = self ? ClientDataHolder.buffTicks("hero_respawn")
-                        : member == null ? -1 : member.respawnTick() - TeamHudOverlay.mapTime();
-                badge(g, font, ticks > 0 ? Long.toString(Math.ceilDiv(ticks, 20)) : "?", x - 3, y - 4, DIM);
-                continue;
-            }
-            String role = m == null ? pin.enemy().role() : self ? ClientDataHolder.characterId()
-                    : member == null ? "" : member.characterId();
-            int side = m == null ? 3 - intel.frame().faction() : m.factionId();
-            int color = self ? GOLD : MapPalette.side(side);
-            int r = Math.round((self ? 6 : 5) * Option.MAP_PORTRAITS.value() / 100f);
-            g.fill(x-r-1, y-r-1, x+r+1, y+r+1, 0xFF071421);
-            if (m == null) {
-                g.fill(x-r+2, y-r, x+r-2, y+r, color);
-                g.fill(x-r, y-r+2, x+r, y+r-2, color);
-            } else {
-                for (int i=-r; i<=r; i++) {
-                    int span=(int)Math.round(Math.sqrt(r*r-i*i));
-                    g.fill(x-span, y+i, x+span+1, y+i+1, color);
-                }
-            }
-            if (!CharacterPortrait.draw(g, CharacterType.byId(role), x-r+1, y-r+1, 2*r-2, 1))
-                g.centeredText(font, "?", x, y-4, DIM);
-            if (m == null) {
-                for (int d : new int[]{-1, 1}) g.fill(x+d*6-1, y-2, x+d*6+1, y+2, color);
-                continue;
-            }
-            if (member != null && member.maxHealth() > 0 && member.health() > 0) {
-                double ratio = member.health() / member.maxHealth();
-                if (Option.MAP_HEALTH.on()) for (int i = 0; i < 24 * ratio; i++) {
-                    double theta = Math.PI * i / 12;
-                    int px = x + (int) Math.round((r+1)*Math.sin(theta)), py = y - (int) Math.round((r+1)*Math.cos(theta));
-                    g.fill(px-1, py-1, px+1, py+1, ratio < .25 ? 0xFFFFAD54 : 0xFF80EBC2);
-                }
-                if (Option.MAP_ULT.on() && member.ultState() != UltState.LOCKED)
-                    g.fill(x+4, y-7, x+7, y-4, member.ultState() == UltState.READY ? GOLD : DIM);
-            }
-            MinimapOverlay.renderHeading(g, area.projection(), m, x, y, r*2, view.width(), view.height(), color, layout.angle());
+            g.pose().pushMatrix();
+            g.pose().translate(pin.center().x(), pin.center().y());
+            drawPin(g, font, area, layout, intel, pin, Math.round((compact ? 7 : 5) * scale));
+            g.pose().popMatrix();
         }
+    }
+
+    private static void drawPin(GuiGraphicsExtractor g, Font font, MinimapOverlay.Area area,
+            MapLayout layout, MapKnowledge intel, MapLayout.Pin pin, int radius) {
+        var m = pin.ally();
+        var member = member(pin);
+        boolean self = m != null && m.playerId().equals(Minecraft.getInstance().player.getUUID());
+        if (m != null && m.kind() == MapSystem.RESPAWNING) {
+            long ticks = self ? ClientDataHolder.buffTicks("hero_respawn")
+                    : member == null ? -1 : member.respawnTick() - TeamHudOverlay.mapTime();
+            badge(g, font, ticks > 0 ? Long.toString(Math.ceilDiv(ticks, 20)) : "?", -3, -4, DIM);
+            return;
+        }
+        String role = m == null ? pin.enemy().role() : self ? ClientDataHolder.characterId()
+                : member == null ? "" : member.characterId();
+        int side = m == null ? 3 - intel.frame().faction() : m.factionId();
+        int color = self ? GOLD : MapPalette.side(side);
+        int r = self ? radius + 1 : radius;
+        g.fill(-r-2, -r-2, r+2, r+2, 0xFF050F19);
+        int frame = self ? r+1 : r;
+        g.fill(-frame, -frame, frame, frame, color);
+        if (!CharacterPortrait.draw(g, CharacterType.byId(role), 1-r, 1-r, 2*r-2, 1))
+            g.centeredText(font, "?", 0, -4, DIM);
+        if (m == null) {
+            // Side tabs remain distinguishable with identical custom colors.
+            g.fill(-r-2, -3, 1-r, 3, color);
+            g.fill(r-1, -3, r+2, 3, color);
+            return;
+        }
+        if (member != null && member.maxHealth() > 0 && member.health() > 0) {
+            if (Option.MAP_HEALTH.on()) health(g, r+1, member.health() / member.maxHealth());
+            if (Option.MAP_ULT.on() && member.ultState() != UltState.LOCKED)
+                g.fill(r-2, -r-1, r+1, 2-r, member.ultState() == UltState.READY ? GOLD : DIM);
+        }
+        var view = area.view();
+        MinimapOverlay.renderHeading(g, area.projection(), m, 0, 0, r*2, view.width(), view.height(),
+                color, layout.angle(), pin.yaw());
+    }
+
+    /** Clockwise perimeter. Keep team color and health outside the portrait itself. */
+    private static void health(GuiGraphicsExtractor g, int r, double ratio) {
+        int left = (int)Math.ceil(Math.min(1, ratio) * 8*r);
+        int color = ratio < .25 ? 0xFFFFAD54 : 0xFF80EBC2;
+        int edge = r*2;
+        g.fill(-r, -r, Math.min(r, left-r), 1-r, color);
+        if ((left -= edge) > 0) g.fill(r-1, -r, r, Math.min(r, left-r), color);
+        if ((left -= edge) > 0) g.fill(Math.max(-r, r-left), r-1, r, r, color);
+        if ((left -= edge) > 0) g.fill(-r, Math.max(-r, r-left), 1-r, r, color);
     }
 
     private static Member member(MapLayout.Pin pin) {

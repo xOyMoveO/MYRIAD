@@ -6,6 +6,7 @@ import com.myriad.client.render.MapLayout;
 import com.myriad.client.render.MapPalette;
 import com.myriad.client.state.SignalFilter;
 import com.myriad.client.state.MapKnowledge;
+import com.myriad.client.state.MapMotion;
 import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.client.TeamSignalClient.MapSignal;
 import com.myriad.client.input.TacticalMapGesture;
@@ -78,6 +79,7 @@ final class TacticalMapChecks {
         gestures(a);
         expanded(a);
         sight(a);
+        motion(a);
         var old = new MapSignal(31, SELF, "X", 0, 10, 20, 80, new Replies(1, 0, 0, null));
         var fresh = new MapSignal(32, ALLY, "X", 0, 14, 20, 100, new Replies(0, 1, 0, null));
         var far = new MapSignal(33, ALLY, "X", 0, 18.1, 20, 100, Replies.NONE);
@@ -257,6 +259,54 @@ final class TacticalMapChecks {
             var center = rotated.pixel(new MinimapViewport.Point(.5, .5));
             a.assertTrue(center.x() == 110 && center.y() == 120 && rotated.scale() <= 1, "E1 stable rotation center");
         }
+    }
+
+    private static void motion(ClientAssertions a) {
+        var from = new MapMotion(10, 4, 350);
+        var to = new MapMotion(11, 3, 10);
+        var mid = MapMotion.between(from, to, .5, 1);
+        a.assertTrue(mid.x() == 10.5 && mid.z() == 3.5 && mid.yaw() % 360 == 0, "E1 shortest heading across north");
+        var far = new MapMotion(50, 20, 10);
+        a.assertTrue(MapMotion.between(from, far, .1, 1) == far && MapMotion.between(from, to, 3, 1) == to,
+                "E1 no teleport trail or extrapolation");
+        var state = new MapKnowledge();
+        var first = new MapIntelPayload.Contact(ALLY, "shuo", 48, 50);
+        var second = new MapIntelPayload.Contact(ALLY, "shuo", 50, 50);
+        state.accept(frame(100, 5, first), 200);
+        state.accept(frame(105, 5, second), 205);
+        a.assertTrue(state.position(second, 207.5).x() == 49 && state.position(first, 207.5) == null
+                && state.position(second, 211).x() == 50, "E2 only the current contact may move between grants");
+        state.accept(frame(110, 5), 210);
+        a.assertTrue(state.position(second, 210) == null && state.memory(210).equals(List.of(new MapKnowledge.Last(50, 50, 105))),
+                "E2 loss drops portrait immediately, memory is the last grant");
+        state.accept(frame(115, 5, first), 215);
+        a.assertTrue(state.position(first, 215).x() == 48, "E2 reacquired contact never crosses a hidden interval");
+        state.accept(frame(120, 6, second), 220);
+        a.assertTrue(state.position(second, 220).x() == 50, "E2 no segment across camera change");
+        state.accept(frame(130, 6, first), 230);
+        a.assertTrue(state.position(first, 230).x() == 48 && state.position(first, 243) == null,
+                "E2 missing update and stale grant invalidate motion");
+        var map = MinimapProjection.of(0, 0, 100, 0, 100, 100, 0, 100);
+        var view = MinimapViewport.fit(0, 0, 101, 101, map, true);
+        var rotated = MapLayout.facing(view, map, 45);
+        a.assertTrue(rotated.scale() == MapLayout.facing(view, map, 0).scale(),
+                "E1 heading changes do not change the resident scale");
+        var wide = new MinimapViewport(5, 22, 144, 110, 5);
+        for (int yaw = -180; yaw < 180; yaw += 15) {
+            var layout = MapLayout.facing(wide, map, yaw);
+            var corner = layout.center(new MinimapViewport.Point(0, 0));
+            a.assertTrue(layout.bounds().width() == 144 && layout.bounds().height() == 144
+                    && corner.x() >= 5 && corner.y() >= 5 && corner.x() <= 148 && corner.y() <= 148,
+                    "E1 rotation stays inside the classic slot " + yaw);
+        }
+        var center = rotated.center(new MinimapViewport.Point(.5, .5));
+        var moved = rotated.center(new MinimapViewport.Point(.501, .5));
+        a.assertTrue(center.x() != moved.x() && center.y() != moved.y(), "E1 rotate before pixel rounding");
+    }
+
+    private static MapIntelPayload frame(long tick, int eye, MapIntelPayload.Contact... contacts) {
+        return new MapIntelPayload(4, 8, "dim", 1, eye, tick, -1, -1, java.util.Collections.nCopies(32, -1),
+                List.of(contacts), List.of(), List.of());
     }
 
     private static void bindings(ClientAssertions a) {

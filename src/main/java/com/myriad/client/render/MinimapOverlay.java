@@ -14,6 +14,9 @@ import com.myriad.network.RiftCrabMarker;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -43,6 +46,17 @@ public final class MinimapOverlay {
         NetworkSetup.MinimapSnapshotPayload data = MinimapClientState.snapshot();
         if (data == null || !data.configured()) return;
         renderAt(gui, font, 0, 0, data, MinimapClientState.backdrop());
+    }
+
+    private static final MapFogLayer FOG = new MapFogLayer();
+    private static Identifier checkedBackdrop, cachedTexture;
+
+    public static void registerReloadListener() {
+        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
+                Identifier.fromNamespaceAndPath("myriad", "map_textures"), (ResourceManagerReloadListener) resources -> {
+                    checkedBackdrop = cachedTexture = null;
+                    com.myriad.client.overlay.CharacterPortrait.invalidate();
+                });
     }
 
     private static double u, v;
@@ -112,17 +126,24 @@ public final class MinimapOverlay {
 
     private static void renderAt(GuiGraphicsExtractor gui, Font font, int x, int y,
             NetworkSetup.MinimapSnapshotPayload data, Identifier backdrop, boolean enlarged) {
-        if (Option.MAP_FRAME.on()) {
-            if (Option.MAP_OPACITY.value() == 100) CombatHudOverlay.plate(gui, x, y, SIZE, SIZE);
-            else gui.fill(x, y, x+SIZE, y+SIZE, opacity(0xEE0D1D2B));
-        }
-
         var area = area(data, backdrop, x + 5, y + 5, SIZE - 10, SIZE - (enlarged ? 21 : 10));
         if (area == null) {
             if (enlarged) releasePointer();
             return;
         }
-        renderMap(gui, font, data, area, enlarged, !enlarged);
+        var eye = Minecraft.getInstance().getCameraEntity();
+        var layout = !enlarged && data.sightSession() > 0 && eye != null && Option.MAP_ROTATE.on()
+                ? MapLayout.facing(area.view(), area.projection(), eye.getYRot()) : MapLayout.fixed(area.view());
+        if (Option.MAP_FRAME.on()) {
+            // Fit the classic plate to the calibrated terrain within the existing HUD slot.
+            var v = layout.bounds();
+            int a = enlarged ? x : v.left()-4, b = enlarged ? y : v.top()-4;
+            int w = enlarged ? SIZE : v.width()+8, h = enlarged ? SIZE : v.height()+8;
+            if (Option.MAP_OPACITY.value() == 100) CombatHudOverlay.plate(gui, a, b, w, h);
+            else gui.fill(a, b, a+w, b+h, opacity(0xEE0D1D2B));
+            if (layout.scale() < 1) gui.fill(a+2, b+2, a+w-2, b+h-2, opacity(0xFF0B1623));
+        }
+        renderMap(gui, font, data, area, layout, enlarged, !enlarged);
         if (enlarged) renderLegend(gui, font, x + 5, y + SIZE - 12);
     }
 
@@ -137,46 +158,55 @@ public final class MinimapOverlay {
     }
 
     public static void renderMap(GuiGraphicsExtractor gui, Font font, NetworkSetup.MinimapSnapshotPayload data, Area area) {
-        renderMap(gui, font, data, area, false, false);
+        renderMap(gui, font, data, area, MapLayout.fixed(area.view()), false, false);
     }
 
     private static void renderMap(GuiGraphicsExtractor gui, Font font, NetworkSetup.MinimapSnapshotPayload data,
-            Area area, boolean enlarged, boolean compact) {
+            Area area, MapLayout layout, boolean enlarged, boolean compact) {
         var projection = area.projection();
         var texture = area.texture();
         var view = area.view();
         int left = view.left(), top = view.top(), width = view.width(), height = view.height();
-        gui.enableScissor(left, top, left + width, top + height);
+        var bounds = layout.bounds();
+        gui.enableScissor(bounds.left(), bounds.top(), bounds.right()+1, bounds.bottom()+1);
         var intel = data.sightSession() > 0 ? MinimapClientState.intel() : null;
         var eye = Minecraft.getInstance().getCameraEntity();
-        var layout = compact && data.sightSession() > 0 && eye != null
-                && Option.MAP_ROTATE.on()
-                ? MapLayout.facing(view, projection, eye.getYRot()) : MapLayout.fixed(view);
         gui.pose().pushMatrix();
         layout.terrain(gui);
         if (texture != null) {
             gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, width, height, width, height, opacity(0xFFFFFFFF));
         } else {
             renderSchematic(gui, left, top, width, height);
-            renderPaths(gui, data.paths(), projection, left, top, width, height);
         }
-        if (data.sightSession() > 0) MapDetails.fog(gui, view, intel);
+        if (texture == null || data.sightSession() > 0) renderPaths(gui, data.paths(), projection, view);
+        if (data.sightSession() > 0) FOG.draw(gui, view, intel, Option.MAP_LOW.on());
         gui.pose().popMatrix();
-        // 建筑与兵线先画，玩家头像最后画，混战时仍能一眼找到队友。
-        for (NetworkSetup.MinimapMarker marker : data.markers()) {
-            if (marker.kind() <= 1 || data.sightSession() > 0 && marker.kind() == MapSystem.RESPAWNING) continue;
+        var labels = compact ? layout.new Labels() : null;
+        // Anonymous minions never borrow another unit’s history. Facilities and portraits stay above the wave.
+        for (int layer = 0; layer < 3; layer++) for (var marker : data.markers()) {
+            int kind = marker.kind();
+            if (kind <= 1 || data.sightSession() > 0 && kind == MapSystem.RESPAWNING) continue;
+            boolean wave = kind == 2 || kind == 3 || kind == 6 || kind == 7;
+            boolean fountain = kind == NetworkSetup.MinimapMarker.FOUNTAIN;
+            if (layer != (wave ? 0 : fountain ? 2 : 1)) continue;
             var anchor = view.project(projection, marker.x(), marker.z());
             if (anchor == null) continue;
-            var pos = layout.pixel(anchor);
+            var pos = layout.center(anchor);
+            if (compact && !wave) {
+                if (fountain) pos = label(gui, labels, pos, 5, MapPalette.side(marker.factionId()));
+                else labels.reserve(pos, kind == 5 ? 7 : 6);
+            }
             gui.pose().pushMatrix();
-            gui.pose().translate(pos.x()-anchor.x(view), pos.y()-anchor.y(view));
-            renderMarker(gui, marker, projection, left, top, width, height);
+            gui.pose().translate(pos.x(), pos.y());
+            if (wave && compact) renderWave(gui, kind, MapPalette.side(marker.factionId()));
+            else renderMarker(gui, marker, projection, 0, 0, width, height);
             gui.pose().popMatrix();
         }
-        if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel);
-        else for (NetworkSetup.MinimapMarker marker : data.markers()) {
+        if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel, labels);
+        else for (var marker : data.markers()) {
             if (marker.kind() > 1) continue;
-            renderMarker(gui, marker, projection, left, top, width, height);
+            var anchor = view.project(projection, marker.x(), marker.z());
+            if (anchor != null) renderMarker(gui, marker, projection, anchor.x(view), anchor.y(view), width, height);
         }
         if (Option.MAP_TIMERS.on()) for (RiftCrabMarker crab : data.crabs()) {
             renderCrabStatus(gui, font, crab, projection, left, top, width, height);
@@ -184,20 +214,22 @@ public final class MinimapOverlay {
         for (var signal : TeamSignalClient.mapSignals(data.mapVersion())) {
             var point = view.project(projection, signal.x(), signal.z());
             if (point == null) continue;
-            var pos = layout.pixel(point);
-            int px = pos.x(), py = pos.y();
             int ticks = TeamSignalClient.remaining(signal);
             int color = MapPalette.intent(signal.kind(), com.myriad.game.signal.SignalChoice.get(signal.kind()).color());
             boolean motion = !Option.MAP_LOW.on() && Option.ANIMATIONS.on() && !com.myriad.client.LobbyClient.reducedMotion();
-            int radius = motion && ticks > 92 ? 4 + (ticks-92)/2 : 4;
+            int radius = (compact ? 6 : 4) + (motion && ticks > 92 ? (ticks-92)/2 : 0);
+            var pos = compact ? label(gui, labels, layout.center(point), 9, color).rounded() : layout.pixel(point);
+            int px = pos.x(), py = pos.y();
             if (motion && ticks < 20) color = (color & 0xFFFFFF) | (70 + ticks*9) << 24;
+            if (compact) gui.fill(px-radius-2, py-radius-2, px+radius+3, py+radius+3, 0xE3071421);
             TeamSignalClient.glyph(gui, px, py, color, radius, signal.kind());
-            gui.fill(px-5, py+6, px-5+Math.ceilDiv(ticks,10), py+7, color);
+            gui.fill(px-5, py+radius+1, px-5+Math.ceilDiv(ticks,10), py+radius+2, color);
             if (signal.acknowledgements() > 0) {
                 String label = "✓ " + signal.acknowledgements();
                 int span = font.width(label);
-                int tx = px + 8 + span <= view.right() ? px + 7 : px - span - 7;
-                int ty = Math.clamp(py - 4, top, Math.max(top, view.bottom() - font.lineHeight));
+                int margin = radius + 3;
+                int tx = px + margin + span <= bounds.right() ? px + margin : px - span - margin;
+                int ty = Math.clamp(py - 4, bounds.top(), Math.max(bounds.top(), bounds.bottom() - font.lineHeight));
                 gui.fill(tx - 1, ty - 1, tx + span + 1, ty + font.lineHeight, 0xEC071B26);
                 gui.text(font, label, tx, ty, 0xFF95F9DF);
             }
@@ -219,10 +251,10 @@ public final class MinimapOverlay {
                 gui.fill(px, py - 4, px + 1, py + 5, color);
             }
         }
-        for (int i = 0; i < view.cut(); i++) {
-            int inset = view.cut() - i;
-            mask(gui, view, top + i, inset);
-            mask(gui, view, view.bottom() - i, inset);
+        for (int i = 0; i < bounds.cut(); i++) {
+            int inset = bounds.cut() - i;
+            mask(gui, bounds, bounds.top() + i, inset);
+            mask(gui, bounds, bounds.bottom() - i, inset);
         }
         gui.disableScissor();
     }
@@ -240,51 +272,70 @@ public final class MinimapOverlay {
 
     private static Identifier availableTexture(Identifier backdrop) {
         if (backdrop == null) return null;
-        Identifier texture = backdrop.withPath("textures/gui/" + backdrop.getPath() + ".png");
-        return Minecraft.getInstance().getResourceManager().getResource(texture).isPresent() ? texture : null;
+        if (!backdrop.equals(checkedBackdrop)) {
+            Identifier texture = backdrop.withPath("textures/gui/" + backdrop.getPath() + ".png");
+            cachedTexture = Minecraft.getInstance().getResourceManager().getResource(texture).isPresent() ? texture : null;
+            checkedBackdrop = backdrop;
+        }
+        return cachedTexture;
+    }
+
+    private static MapLayout.Center label(GuiGraphicsExtractor gui, MapLayout.Labels labels, MapLayout.Center anchor,
+            int radius, int color) {
+        var pos = labels.place(anchor, radius);
+        var a = anchor.rounded();
+        var b = pos.rounded();
+        if (!a.equals(b)) {
+            drawLine(gui, a.x(), a.y(), b.x(), b.y(), 1, color);
+            gui.fill(a.x()-1, a.y()-1, a.x()+2, a.y()+2, color);
+        }
+        return pos;
+    }
+
+    private static void renderWave(GuiGraphicsExtractor gui, int kind, int color) {
+        int r = kind == 7 ? 3 : 2;
+        gui.fill(-r-1, -r-1, r+1, r+1, 0xF2061320);
+        gui.fill(-r, -r, r, r, color);
+        if (kind == 3 || kind == 7) gui.fill(-1, -1, 1, 1, 0xFF071421);
+        if (kind == 6) gui.fill(-1, -1, 1, 1, 0xFFFFFFFF);
     }
 
     private static void renderMarker(GuiGraphicsExtractor gui, NetworkSetup.MinimapMarker marker,
-            MinimapProjection projection, int left, int top, int width, int height) {
-            double[] uv = projection.project(marker.x(), marker.z());
-            if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) return;
-            int px = left + (int) Math.round(uv[0] * (width - 1));
-            int py = top + (int) Math.round(uv[1] * (height - 1));
-            int color = MapPalette.side(marker.factionId());
-            switch (marker.kind()) {
-                case 0, 1 -> {
-                    boolean self = marker.kind() == 1;
-                    int size = self ? 10 : 8;
-                    renderPlayerFace(gui, marker, px, py, size, color, self);
-                    renderHeading(gui, projection, marker, px, py, size, width, height, self ? 0xFFFFEBB3 : color, 0);
-                }
-                case MapSystem.WARD -> {
-                    gui.fill(px-3, py-2, px+4, py+3, 0xEE092238);
-                    gui.fill(px-2, py-1, px+3, py+2, 0xFF8EEEDA);
-                    gui.fill(px, py-1, px+1, py+2, 0xFF06131F);
-                }
-                case MapSystem.RESPAWNING -> {
-                    for (int i=-2; i<=2; i++) {
-                        gui.fill(px+i, py-8+i, px+i+1, py-7+i, 0xFFE6E8EB);
-                        gui.fill(px-i, py-8+i, px-i+1, py-7+i, 0xFFE6E8EB);
-                    }
-                }
-                case 2 -> renderIcon(gui, MELEE_ICON, px, py, 7, color);
-                case 3 -> renderIcon(gui, RANGED_ICON, px, py, 7, color);
-                case 4 -> renderIcon(gui, TOWER_ICON, px, py, 10, color);
-                case 5 -> renderIcon(gui, CRYSTAL_ICON, px, py, 12, color);
-                case 6 -> renderIcon(gui, MAGIC_ICON, px, py, 8, color);
-                case 7 -> renderIcon(gui, SIEGE_ICON, px, py, 9, color);
-                case NetworkSetup.MinimapMarker.CAMP -> renderCamp(gui, px, py, false);
-                case NetworkSetup.MinimapMarker.BOSS -> renderCamp(gui, px, py, true);
-                case NetworkSetup.MinimapMarker.FOUNTAIN -> renderFountain(gui, px, py, color);
-                default -> { }
+            MinimapProjection projection, int px, int py, int width, int height) {
+        int color = MapPalette.side(marker.factionId());
+        switch (marker.kind()) {
+            case 0, 1 -> {
+                boolean self = marker.kind() == 1;
+                int size = self ? 10 : 8;
+                renderPlayerFace(gui, marker, px, py, size, color, self);
+                renderHeading(gui, projection, marker, px, py, size, width, height, self ? 0xFFFFEBB3 : color, 0, marker.yaw());
             }
+            case MapSystem.WARD -> {
+                gui.fill(px-3, py-2, px+4, py+3, 0xEE092238);
+                gui.fill(px-2, py-1, px+3, py+2, 0xFF8EEEDA);
+                gui.fill(px, py-1, px+1, py+2, 0xFF06131F);
+            }
+            case MapSystem.RESPAWNING -> {
+                for (int i=-2; i<=2; i++) {
+                    gui.fill(px+i, py-8+i, px+i+1, py-7+i, 0xFFE6E8EB);
+                    gui.fill(px-i, py-8+i, px-i+1, py-7+i, 0xFFE6E8EB);
+                }
+            }
+            case 2 -> renderIcon(gui, MELEE_ICON, px, py, 7, color);
+            case 3 -> renderIcon(gui, RANGED_ICON, px, py, 7, color);
+            case 4 -> renderIcon(gui, TOWER_ICON, px, py, 10, color);
+            case 5 -> renderIcon(gui, CRYSTAL_ICON, px, py, 12, color);
+            case 6 -> renderIcon(gui, MAGIC_ICON, px, py, 8, color);
+            case 7 -> renderIcon(gui, SIEGE_ICON, px, py, 9, color);
+            case NetworkSetup.MinimapMarker.CAMP -> renderCamp(gui, px, py, false);
+            case NetworkSetup.MinimapMarker.BOSS -> renderCamp(gui, px, py, true);
+            case NetworkSetup.MinimapMarker.FOUNTAIN -> renderFountain(gui, px, py, color);
+            default -> { }
+        }
     }
 
     static void renderHeading(GuiGraphicsExtractor gui, MinimapProjection projection,
-            NetworkSetup.MinimapMarker marker, int x, int y, int face, int width, int height, int color, double angle) {
-        float yaw = marker.yaw();
+            NetworkSetup.MinimapMarker marker, int x, int y, int face, int width, int height, int color, double angle, float yaw) {
         if (marker.kind() == 1 && marker.heading() == NetworkSetup.MinimapMarker.NO_HEADING) {
             var player = Minecraft.getInstance().player;
             if (player == null || !player.isAlive() || player.isSpectator() || !player.getUUID().equals(marker.playerId())) return;
@@ -426,37 +477,56 @@ public final class MinimapOverlay {
         }
     }
 
+    private record Segment(int x, int y, int length, float angle) {}
+    private record Lanes(MinimapProjection projection, MinimapViewport view,
+            List<NetworkSetup.MinimapPathPoint> paths, List<Segment> lines) {}
+    private static Lanes lanes;
+
     private static void renderPaths(GuiGraphicsExtractor gui, List<NetworkSetup.MinimapPathPoint> paths,
-            MinimapProjection projection, int left, int top, int width, int height) {
-        for (int lane = 0; lane < 3; lane++) {
-            List<NetworkSetup.MinimapPathPoint> points = new ArrayList<>();
-            for (NetworkSetup.MinimapPathPoint point : paths) if (point.lane() == lane) points.add(point);
-            points.sort(Comparator.comparingInt(NetworkSetup.MinimapPathPoint::order));
+            MinimapProjection projection, MinimapViewport view) {
+        if (paths.isEmpty()) return;
+        if (lanes == null || !view.equals(lanes.view) || !projection.equals(lanes.projection) || !paths.equals(lanes.paths)) {
+            var points = new ArrayList<>(paths);
+            points.sort(Comparator.comparingInt(NetworkSetup.MinimapPathPoint::lane)
+                    .thenComparingInt(NetworkSetup.MinimapPathPoint::order));
+            var lines = new ArrayList<Segment>();
             for (int i = 1; i < points.size(); i++) {
-                double[] from = projection.project(points.get(i - 1).x(), points.get(i - 1).z());
-                double[] to = projection.project(points.get(i).x(), points.get(i).z());
-                int x1 = left + (int) Math.round(from[0] * (width - 1));
-                int y1 = top + (int) Math.round(from[1] * (height - 1));
-                int x2 = left + (int) Math.round(to[0] * (width - 1));
-                int y2 = top + (int) Math.round(to[1] * (height - 1));
-                drawLine(gui, x1, y1, x2, y2, 3, 0xB52B342D);
-                drawLine(gui, x1, y1, x2, y2, 1, 0xFFD0B36B);
+                var a = points.get(i-1);
+                var b = points.get(i);
+                if (a.lane() != b.lane()) continue;
+                var from = view.project(projection, a.x(), a.z());
+                var to = view.project(projection, b.x(), b.z());
+                if (from == null || to == null) continue;
+                int x = from.x(view), y = from.y(view);
+                lines.add(segment(x, y, to.x(view), to.y(view)));
             }
+            lanes = new Lanes(projection, view, List.copyOf(paths), lines);
         }
+        for (var line : lanes.lines) {
+            poseLine(gui, line);
+            gui.fill(0, -1, line.length+1, 2, opacity(0xB6182029));
+            gui.fill(0, 0, line.length+1, 1, opacity(0xFFFFE3A0));
+            gui.pose().popMatrix();
+        }
+    }
+
+    private static Segment segment(int x, int y, int endX, int endY) {
+        int dx = endX-x, dy = endY-y;
+        return new Segment(x, y, (int)Math.round(Math.hypot(dx, dy)), (float)Math.atan2(dy, dx));
+    }
+
+    private static void poseLine(GuiGraphicsExtractor gui, Segment line) {
+        gui.pose().pushMatrix();
+        gui.pose().translate(line.x, line.y);
+        gui.pose().rotate(line.angle);
     }
 
     static void drawLine(GuiGraphicsExtractor gui, int x1, int y1, int x2, int y2,
             int thickness, int color) {
-        int dx = x2 - x1;
-        int dy = y2 - y1;
-        int steps = Math.max(Math.abs(dx), Math.abs(dy));
-        if (steps == 0) steps = 1;
-        int half = thickness / 2;
-        for (int i = 0; i <= steps; i++) {
-            int x = Math.round(x1 + dx * (i / (float) steps));
-            int y = Math.round(y1 + dy * (i / (float) steps));
-            gui.fill(x - half, y - half, x - half + thickness, y - half + thickness, color);
-        }
+        var line = segment(x1, y1, x2, y2);
+        poseLine(gui, line);
+        gui.fill(0, -thickness/2, line.length+1, (thickness+1)/2, color);
+        gui.pose().popMatrix();
     }
 
     private static Identifier icon(String name) {
