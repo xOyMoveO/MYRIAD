@@ -68,9 +68,9 @@ def make_video(folder, label, tracks, anchors):
         paths = [next(p for at, p in reversed(rows) if at <= t) for t in range(start, end + 1)]
         playlist.write_text("".join(f"file '{p}'\nduration 0.05\n" for p in paths), encoding="utf-8")
         inputs += ["-f", "concat", "-safe", "1", "-i", playlist.name]
-    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", *inputs, "-filter_complex",
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", *inputs, "-filter_complex_threads", "1", "-filter_complex",
                     "[0:v]fps=20,scale=-2:540[a];[1:v]fps=20,scale=-2:540[b];[a][b]hstack=shortest=1",
-                    "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast",
+                    "-an", "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", "-preset", "veryfast",
                     "-crf", "18", f"{label}.mp4"], cwd=folder, check=True, timeout=120)
 
 
@@ -182,7 +182,7 @@ class MatchCapture:
                 controls.wait_state(picker, lambda s: s["lobby"]["picker"] != st["uuid"], "next seat")
                 self.until("both clients observe next seat", lambda s: s["lobby"]["picker"] != st["uuid"])
 
-    def opening(self):
+    def opening(self, layout):
         before = self.until("opening camera", lambda s: s["scene"] == "OPENING" and s["screen"] == "none", 20)
         pilot = self.clients["pilot"]
         for st in before.values():
@@ -213,11 +213,23 @@ class MatchCapture:
         controls.key(pilot, "keyboard.escape")
         controls.wait_state(pilot, lambda s: s["screen"] == "none", "close quick hub", 1)
         controls.key(pilot, "myriad.skill_q")
+        # The first client PREPARATION sample may still be one block above the ground.
+        # Compare server positions on both sides of the attempted escape and check the authored spawn.
+        home = {1: {"guardian", "xuanxiao"}, 2: {"destruction", "youming"}}.get(st["factionId"])
+        require(home, "missing preparation faction")
+        fountain = next(p for p in layout["fountains"] if p["faction"] in home)
+        center = [fountain[k] + .5 for k in "xyz"]
+
+        def server_position():
+            pos = self.server("data get entity MyriadPilot Pos")
+            xyz = [float(n) for n in re.findall(r"(-?\d+(?:\.\d+)?)[dD]", pos)]
+            require(len(xyz) == 3 and math.dist(xyz, center) <= 6, f"outside own fountain: {pos}")
+            return xyz
+
+        origin = server_position()
         self.server("execute as MyriadPilot at @s run tp @s ~20 ~ ~")
         time.sleep(.3)
-        pos = self.server("data get entity MyriadPilot Pos")
-        xyz = [float(n) for n in re.findall(r"(-?\d+(?:\.\d+)?)[dD]", pos)]
-        require(len(xyz) == 3 and math.dist(xyz, [st[k] for k in "xyz"]) < 1, "server fountain restriction failed")
+        require(math.dist(server_position(), origin) < 1, "server fountain restriction failed")
         probe = self.read(pilot)
         require(probe["scene"] == "PREPARATION" and probe["mana"] == paid["mana"]
                 and probe["cooldowns"][0] == 0, "early skill changed cooldown or mana")
@@ -317,7 +329,7 @@ def run(root, state, clients, command, lobby, check_session, ending_only=False, 
             require(all(s["phase"] == "WAITING" and not s["lobby"]["participant"] for s in start.values()),
                     "expected an idle match")
             task.draft()
-            task.opening()
+            task.opening(layout)
         task.ending(layout)
         if party:
             task.party()
