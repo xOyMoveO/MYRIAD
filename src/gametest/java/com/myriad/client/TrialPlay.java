@@ -28,7 +28,15 @@ final class TrialPlay {
     }
     private void expect(Step step) {
         try { client.waitFor(mc -> Trial.view()!=null && Trial.view().step()==step,65); }
-        catch (AssertionError error) { throw new AssertionError("Expected "+step+", got "+Trial.view(),error); }
+        catch (AssertionError error) {
+            perform(p -> {
+                for(var entity:p.level().getAllEntities()) if (entity instanceof net.minecraft.world.entity.LivingEntity living)
+                    com.myriad.Myriad.LOGGER.info("[trial] {} {} health {}", living.getName().getString(),living.position(),
+                            com.myriad.game.lane.LaneSystem.health(living));
+                var d=PlayerDataProvider.get(p);
+                com.myriad.Myriad.LOGGER.info("[trial] skills {} mana {} placement {}",d.getSkillLevels(),d.getMana(),d.getPlacementType());
+            });
+            throw new AssertionError("Expected "+step+", got "+Trial.view(),error); }
         com.myriad.Myriad.LOGGER.info("[trial] verified {}",step);
     }
     private void move(double z) {
@@ -52,8 +60,50 @@ final class TrialPlay {
         expect(CAST);
         perform(p -> SkillSystem.cast(p,1));
         expect(HIT);
-        expect(DONE);
+        expect(POWER);
         perform(p -> Trial.action(server,"reset"));
+        expect(POWER);
+        perform(p -> {
+            var data=PlayerDataProvider.get(p);
+            if (!com.myriad.character.FirstGroupGrowth.buy(p,data,"strength")) throw new AssertionError("strength");
+        });
+        expect(BUY);
+        perform(p -> {
+            if (!com.myriad.game.arena.TacticalSupplySystem.buy(p,"mana_pill")) throw new AssertionError("buy failed");
+        });
+        expect(DRINK);
+        perform(p -> SkillSystem.cast(p,1));
+        client.waitTicks(10);
+        perform(p -> {
+            if (!com.myriad.game.arena.TacticalSupplySystem.consumeBeltSlot(p,0)) throw new AssertionError("drink failed");
+        });
+        expect(GATHER);
+        move(17);
+        perform(p -> {
+            if (!com.myriad.game.signal.TeamSignals.request(p, new com.myriad.network.payload.TeamSignalRequest(2,
+                    new net.minecraft.world.phys.Vec3(2.5,130,24.5)))) throw new AssertionError("signal");
+        });
+        expect(ARRIVE);
+        client.waitTicks(46);
+        expect(ULT);
+        move(28);
+        perform(p -> {
+            p.setXRot(15);
+            SkillSystem.cast(p,3);
+            if (PlayerDataProvider.get(p).getPlacementType()!=0) com.myriad.character.ability.AbilityRuntime.confirm(p);
+        });
+        expect(TOWER);
+        siege(51,TOWER);
+        expect(CORE);
+        siege(68,CORE);
         expect(DONE);
+    }
+
+    private void siege(double z, Step step) {
+        move(z);
+        for (int i=0;i<9 && Trial.view().step()==step;i++) {
+            client.waitTicks(24);
+            perform(p -> VanillaMeleeAttack.tryAuthoritativeMelee(p));
+        }
     }
 }

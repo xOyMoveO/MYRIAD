@@ -26,7 +26,26 @@ public final class Trial {
     static void publish(View next) { view = next; }
     public static View view() { return view; }
     public static boolean owns(ServerPlayer player) {
-        return active(player.level().getServer()) && launch.owner.equals(player.getUUID());
+        return player != null && active(player.level().getServer()) && launch.owner.equals(player.getUUID());
+    }
+    public static boolean fighter(ServerPlayer p) {
+        return p != null && active(p.level().getServer()) && (owns(p) || p instanceof com.myriad.game.ai.AiHeroPlayer);
+    }
+    public static void pill(ServerPlayer p, boolean used) {
+        if (lesson != null && lesson.player == p) lesson.pill(used);
+    }
+    public static void defeated(ServerPlayer p, net.minecraft.world.entity.Entity killer) {
+        if (lesson != null) lesson.defeated(p,killer);
+    }
+    public static boolean canBreak(ServerPlayer p,boolean core) {
+        return lesson != null && lesson.player == p && lesson.step() == (core ? Course.Step.CORE : Course.Step.TOWER);
+    }
+    public static void destroyed(ServerPlayer p,boolean core) {
+        if (canBreak(p,core)) lesson.destroyed(core);
+    }
+    public static void close() {
+        if (lesson != null) lesson.close();
+        lesson = null;
     }
     public static void login(ServerPlayer player) {
         if (!owns(player)) return;

@@ -138,7 +138,7 @@ public final class PlayerLifecycleSystem {
     }
 
     public static void onServerStopping(MinecraftServer server) {
-        if (com.myriad.game.intro.Trial.active(server)) return;
+        if (com.myriad.game.intro.Trial.active(server)) { com.myriad.game.intro.Trial.close(); return; }
         TrainingGround.closeAll(server);
         MatchProgress.onServerStopping(server);
     }

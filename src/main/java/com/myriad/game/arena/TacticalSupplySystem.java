@@ -141,6 +141,7 @@ public final class TacticalSupplySystem {
         Component itemName = bought.getHoverName();
         if (!player.getInventory().add(bought)) player.drop(bought, false, net.minecraft.util.Prediction.SERVER_ONLY);
         if (!free) data.spendGold(offer.price);
+        if (item == ModItems.MANA_PILL.get()) com.myriad.game.intro.Trial.pill(player,false);
         PlayerDataProvider.syncToClient(player);
         player.sendSystemMessage(Component.translatable("message.myriad.supply_bought",
                 itemName, offer.price));
@@ -289,6 +290,7 @@ public final class TacticalSupplySystem {
             MANA_REMAINING.put(player.getUUID(), Regeneration.start(player.level().getGameTime(),MANA_DURATION));
             data.setBuff("mana_pill", MANA_DURATION);
             consume(player, stack);
+            com.myriad.game.intro.Trial.pill(player,true);
             notifyUsed(player, hand, SupplyUsePayload.MANA_PILL);
             playUse(player, ParticleTypes.ENCHANT);
             player.sendSystemMessage(manaText("message.myriad.mana_pill_used"));

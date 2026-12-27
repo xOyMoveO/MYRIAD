@@ -11,7 +11,12 @@ public record Course(String id, int version, String hero, String prelearn, Strin
     public enum Step {
         MOVE("沿星轨走到人偶面前"), BASIC("瞄准人偶，用 {attack} 普攻"),
         LEARN("按 {hub} 打开界枢，双击学习雷电劫"), CAST("瞄准人偶，按 {skill} 施放雷电劫"),
-        HIT("已施放，等待命中。若挥空，请对准人偶再施放"), DONE("唤雷完成 · 按 Esc 返回");
+        HIT("已施放，等待命中。若挥空，请对准人偶再施放"),
+        POWER("按 {hub} 打开界枢，购买一点力量"), BUY("在演武台打开商店，购买回灵丹"),
+        DRINK("按 {belt} 服用回灵丹，满蓝先用雷电劫"), GATHER("瞄准前方青旗，按住 {signal} 选择集合"),
+        ARRIVE("守星者已接单，等待队友走到青旗"), ULT("跟随兵线，按 {ult} 并点选对手脚下，让神雷命中"),
+        TOWER("兵线进圈再普攻拆塔，红线锁定时后退"), CORE("塔已破，跟随兵线普攻击破水晶"),
+        DONE("初境结业 · 按 Esc 返回");
         public final String hint;
         Step(String hint) { this.hint = hint; }
     }

@@ -331,7 +331,7 @@ public class GameManager {
     }
 
     public Faction factionOf(ServerPlayer player) {
-        if (TrainingMode.isEnabled(player)) {
+        if (com.myriad.game.intro.Trial.fighter(player) || TrainingMode.isEnabled(player)) {
             PlayerData data = PlayerDataProvider.get(player);
             if (data != null) return data.getFaction();
         }

@@ -652,6 +652,32 @@ public final class LaneSystem {
         return true;
     }
 
+    /** Private integrated server. Uses live combat bodies, lock-on and escort rules, never its match clock. */
+    public static void trialWave(ServerLevel level, BlockPos start, BlockPos tower, BlockPos core, boolean siege) {
+        if (!com.myriad.game.intro.Trial.active(level.getServer())) return;
+        if (siege) {
+            spawnTower(level,new TowerKey(Faction.DESTRUCTION,Lane.MID,1),tower);
+            spawnCrystal(level,Faction.DESTRUCTION,core);
+            for (var unit:UNITS.values()) if (unit.tower()) {
+                unit.health=unit.maxHealth=unit.kind==Kind.TOWER ? 110 : 155;
+                updateName(unit.entity,unit);
+            }
+        }
+        if (UNITS.values().stream().filter(u -> !u.tower()).count() >= 6) return;
+        for (int i=0;i<3;i++)
+            spawnMinion(level,Faction.GUARDIAN,Lane.MID,List.of(start.offset(i-1,0,0),tower,core),Kind.MELEE,i);
+    }
+
+    public static void trialTick(ServerLevel level, boolean clear) {
+        if (!com.myriad.game.intro.Trial.active(level.getServer())) return;
+        if (clear) { clearRuntime(level); return; }
+        for (var unit:List.copyOf(UNITS.values())) {
+            if (unit.entity==null || !unit.entity.isAlive()) continue;
+            if (unit.tower()) tickTower(level,unit.entity,unit,level.getGameTime());
+            else tickMinion(level,unit.entity,unit,level.getGameTime());
+        }
+    }
+
     private static void spawnTower(ServerLevel level, TowerKey key, BlockPos pos) {
         CombatChunks.prepare(level, pos);
         Entity raw = com.myriad.registry.ModEntities.DEFENSE_TOWER.get()
@@ -1333,7 +1359,7 @@ public final class LaneSystem {
     }
 
     private static boolean isTowerVulnerable(UnitState tower) {
-        if(tower.kind==Kind.CRYSTAL)return crystalVulnerable(tower.faction);
+        if(tower.kind==Kind.CRYSTAL && !com.myriad.game.intro.Trial.active(server))return crystalVulnerable(tower.faction);
         if (!tower.tower()) return true;
         for (UnitState state : UNITS.values()) {
             if (state.tower() && state.faction == tower.faction && state.lane == tower.lane
@@ -1382,7 +1408,8 @@ public final class LaneSystem {
         UnitState state = UNITS.get(target.getUUID());
         if (state == null) return false;
         Faction attacker = factionOf(source.getEntity());
-        if(state.kind==Kind.CRYSTAL&&(GameManager.get()==null||GameManager.get().getPhase()!=GameManager.Phase.PLAYING)){
+        boolean trial = com.myriad.game.intro.Trial.active(server);
+        if(!trial && state.kind==Kind.CRYSTAL&&(GameManager.get()==null||GameManager.get().getPhase()!=GameManager.Phase.PLAYING)){
             event.setAmount(0);return true;
         }
         if (attacker == null || attacker == state.faction || (state.tower() && !isTowerVulnerable(state))) {
@@ -1417,6 +1444,9 @@ public final class LaneSystem {
                 }
             }
         }
+        if (trial && state.tower() && (!(source.getEntity() instanceof ServerPlayer hero)
+                || !com.myriad.game.intro.Trial.canBreak(hero,state.kind==Kind.CRYSTAL)))
+            amount=Math.min(amount,Math.max(0,state.health-1));
         float before=state.health;
         state.health = Math.max(0.0F, state.health - amount);
         if (state.tower() && state.health < before) {
@@ -1574,6 +1604,11 @@ public final class LaneSystem {
         UnitState state = UNITS.remove(entity.getUUID());
         if (state == null) return;
         if (entity.level() instanceof ServerLevel level) removeVisual(level, state);
+        if (com.myriad.game.intro.Trial.active(server)) {
+            if (state.tower() && state.health <= 0 && killerEntity instanceof ServerPlayer hero)
+                com.myriad.game.intro.Trial.destroyed(hero,state.kind==Kind.CRYSTAL);
+            return;
+        }
         if (GameManager.get() != null && GameManager.get().getPhase() == GameManager.Phase.ENDED) return;
         Faction killerFaction = factionOf(killerEntity);
         if(state.kind==Kind.CRYSTAL){

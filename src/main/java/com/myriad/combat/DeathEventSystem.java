@@ -102,6 +102,12 @@ public final class DeathEventSystem {
             TacticalSupplySystem.clearRegeneration(player);
             ModShieldSystem.clearFor(player);
             GameManager manager = GameManager.get();
+            if (com.myriad.game.intro.Trial.fighter(player)) {
+                PlayerHealthSystem.fill(player);
+                player.damageCooldownTime = 20;
+                com.myriad.game.intro.Trial.defeated(player,deathKiller);
+                return true;
+            }
             if (TrainingMode.isEnabled(player)) {
                 cancelled = true;
                 if (TrainingGround.isTraining(player)) TrainingGround.teleportToSpawn(player, player.level());

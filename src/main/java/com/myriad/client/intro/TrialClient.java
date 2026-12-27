@@ -61,6 +61,9 @@ public final class TrialClient {
         var view = Trial.view();
         if (view == null || !Trial.active(mc.getSingleplayerServer()) || mc.gui.screen() != null) return;
         String hint = view.hint().replace("{attack}",mc.options.keyAttack.getTranslatedKeyMessage().getString())
+                .replace("{signal}",com.myriad.MyriadClient.KEY_SIGNAL.getTranslatedKeyMessage().getString())
+                .replace("{belt}",com.myriad.MyriadClient.KEY_SUPPLY_POTION.getTranslatedKeyMessage().getString())
+                .replace("{ult}",com.myriad.MyriadClient.KEY_SKILL_R.getTranslatedKeyMessage().getString())
                 .replace("{hub}",mc.options.keyInventory.getTranslatedKeyMessage().getString())
                 .replace("{skill}",com.myriad.MyriadClient.KEY_SKILL_W.getTranslatedKeyMessage().getString());
         int width = Math.min(mc.getWindow().getGuiScaledWidth()-16, mc.font.width(hint)+16);
