@@ -64,6 +64,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private AiTeamOrders.Revision adopted = AiTeamOrders.Revision.NONE;
     private Plan lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
     private boolean recoveringToFountain;
+    private boolean rescue;
+
+    void requestRescue(boolean value) { rescue = value; }
 
     // Explicit macro task commitment (hysteresis) preventing half-way camp <-> mid oscillation!
     private Directive committedDirective;
@@ -113,6 +116,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
      * long-horizon planning was deferred. A newer team proposal alone is never an interrupt. */
     @Override
     public boolean interrupt(AiObservation obs, long now) {
+        if (rescue && !recoveringToFountain) return true;
         if (!adopted.valid(obs, now)) return true;
         if (isDefendingBase()) return threatenedBase(obs, now) == null;
         var self = obs.self();
@@ -149,6 +153,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (publisher != null) AiTeamCoordinator.leave(publisher);
         publisher = null;
         adopted = AiTeamOrders.Revision.NONE;
+        rescue = false;
         recoveringToFountain = false;
         disengaging = false;
         lastPlan = new Plan(Directive.HOLD_MID_LANE, Vec3.ZERO, "init");
@@ -825,6 +830,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         var self = obs.self();
         if (!self.alive()) {
             recoveringToFountain = false;
+            return;
+        }
+        // A healthy survivor can still be on a short deadline to save the hero.
+        if (rescue) {
+            recoveringToFountain = true;
             return;
         }
         double distToFountain = self.pos().distanceTo(obs.arena().ownFountain());

@@ -138,6 +138,12 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     @Override
+    public AiMotionController.MoveInput travel(AiMotionController.MoveInput step, long now) {
+        if (progression.policy == null || macro != null && macro.isDefendingBase()) return step;
+        return progression.policy.travel(step, now);
+    }
+
+    @Override
     public boolean wantsJumpCrit() {
         if (executor != null) return brakingSince < 0 && executor.wantsJumpCrit();
         return !retreat && !holdAim && brakingSince < 0 && placementSince < 0 && blinkAim == null
@@ -154,6 +160,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             AiReactionBuffer memory, AiMicroEngine.Decision micro, long now) {
         clearChoice();
         if (obs == null || !obs.self().alive()) return AimAndMoveOverride.NONE;
+        if (macro != null && progression.policy != null) {
+            macro.requestRescue(progression.policy.needsFountain(player, obs));
+        }
         difficulty = memory.difficulty();
         PlayerData data = PlayerDataProvider.get(player);
         int type = data.getPlacementType();
@@ -289,7 +298,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private boolean shouldBrakeForRecall(AiHeroPlayer player, AiObservation obs, long now) {
         return macro != null && now >= retryRecallAfter && now - lastRecallAttemptTick >= (macro.isDefendingBase() ? 40 : 140)
                 && !obs.self().casting() && !obs.self().dashing() && !RecallSystem.isChanneling(player)
-                && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan());
+                // Neither side of a duel nor a player in Rift Walk can channel a recall.
+                && !JieState.isolated(player) && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan());
     }
 
     private static boolean visible(TrackedEnemy e) {

@@ -9,6 +9,7 @@ import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.player.PlayerDataProvider;
 import java.util.UUID;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Moon Hook into a duel/three cuts, or a ranged seam folded across the enemy front. */
@@ -119,7 +120,8 @@ final class AiJiePolicy extends AiHeroPolicy {
             if (!wave && c.ready(2) && d <= 10.5 && (!lastHit || d > 6.45 || !c.ready(0))) return cast(2);
         } else if (!hunt) {
             if (c.ready(3) && !JieState.isolated(c.player()) && !hook && d < 3.65 && !lastHit
-                    && (engage || peel) && self.hpRatio() > (peel ? .42 : .56)) return shot(3, 0);
+                    && (engage || peel) && self.hpRatio() > (peel ? .42 : .56)
+                    && !insideDuelTarget(c)) return shot(3, 0);
             if (c.ready(2) && d < 3.45) return shot(2, 0);
         }
         if (c.ready(0) && !hook && d < 6.45 && (!wave || peel || d < 4 || lastHit)) return shot(0, 0);
@@ -131,6 +133,12 @@ final class AiJiePolicy extends AiHeroPolicy {
             if (c.safe(self.pos().add(away))) return track(0).move(BACK);
         }
         return strike(c);
+    }
+
+    private static boolean insideDuelTarget(Context c) {
+        // Cast.target needs an entering face. Estimate the standing hitbox from released sight only.
+        var center = c.focus().lastKnownPos.add(0, .9, 0);
+        return AABB.ofSize(center, .6, 1.8, .6).inflate(.65).contains(c.obs().self().eyePos());
     }
 
     private Plan farm(Context c) {

@@ -1,13 +1,21 @@
 package com.myriad.game.match;
 
+import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.huzuo.Solo;
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.character.skills.qinuo.OrbitRules.Gun;
 import com.myriad.character.skills.qinuo.QinuoControls;
 import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiMotionController.MoveInput;
+import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.game.ai.engine.AiObservation.TwinQ;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 
@@ -140,6 +148,16 @@ final class AiSpecialPolicyChecks {
         play(f, Stance.ENGAGE);
         f.check(!t.canAttack() && !AiActionGateway.INSTANCE.twinInput(p, 5),
                 "Arrival strike consumes the correct body's attack clock exactly once");
+        f.drive(5);
+        f.target().setPos(403.5, 64, 92.5);
+        f.prime();
+        var crouch = f.think(Stance.RETREAT).moveOverride();
+        f.check(t.canFollow() && crouch != null && crouch.sneak(), "A safe return starts Shift+F after swapping");
+        p.motion().submitMove(crouch, f.now());
+        f.drive(1);
+        play(f, Stance.RETREAT);
+        f.check(t.following() && t.wei(), "Shift+F resumes following without another body exchange");
+        f.drive(1);
 
         p = f.setup("huzuo", true, 4.5);
         f.advance(1);
@@ -150,5 +168,60 @@ final class AiSpecialPolicyChecks {
         play(f, Stance.POKE);
         f.check(!t.wei() && PlayerDataProvider.get(p).getCooldown(FirstGroupSkills.node("huzuo", 5).getId()) > 0,
                 "A staged poke disguises the partners without committing Hu Wei");
+        travel(f);
+        rescue(f);
+        for (boolean alternate : new boolean[]{false, true}) {
+            p = f.setup("huzuo", alternate, 4.5);
+            f.advance(1);
+            p.setHealth(p.getMaxHealth() * .60f);
+            var data = PlayerDataProvider.get(p);
+            data.setCooldown(FirstGroupSkills.node("huzuo", 2).getId(), 90);
+            f.prime();
+            play(f, Stance.PEEL_ALLY);
+            f.check(data.getCooldown(FirstGroupSkills.node("huzuo", alternate ? 7 : 6).getId()) > 0,
+                    "A nearby partner enables the selected ultimate when peeling, alternate=" + alternate);
+        }
+    }
+
+    private static void travel(AiPolicyFixture f) {
+        var p = f.setup("huzuo", true, 4);
+        f.target().setPos(403.5, 64, 92.5);
+        f.advance(1);
+        p.setPos(344.5, 64, 92.5);
+        f.advance(1);
+        f.prime();
+        var t = TwinControls.read(p);
+        var sprint = new MoveInput(1, .2f, false, true, false);
+        var march = new AiMicroEngine.Decision(Stance.POKE, null, null, p.position().add(10, 0, 0),
+                null, net.minecraft.world.phys.Vec3.ZERO, false, false);
+        f.router().prepareAimAndMove(p, f.seat(), f.memory().latestAvailable().withSelf(f.obs().self()),
+                f.memory(), march, f.now());
+        var step = f.router().travel(sprint, f.now());
+        f.check(t.walking() && !step.sprint() && step.forward() > 0 && step.strafe() > 0,
+                "Match a trailing partner without stopping or replacing the route");
+        f.advance(1);
+        f.think(Stance.RETREAT);
+        f.check(f.router().travel(sprint, f.now()).equals(sprint), "Retreat immediately restores full speed");
+    }
+
+    private static void rescue(AiPolicyFixture f) {
+        var p = f.setup("huzuo", true, 4.5);
+        f.advance(1);
+        var home = f.obs().arena().ownFountain();
+        f.check(Solo.intercept(p, null), "First down enters the shared rescue rules");
+        TwinState.finishTick(p.level().getServer());
+        var t = TwinControls.read(p);
+        f.check(t.solo() && t.wei(), "Forced takeover leaves Hu Wei in solo");
+        p.setPos(home.add(34, 0, 0));
+        f.prime();
+        var planner = new AiMacroPlanner(null);
+        var combat = new AiHeroCombatRouter(CharacterType.HUZUO,
+                new AiProgressionManager(CharacterType.HUZUO, true), planner, null);
+        var obs = f.obs();
+        combat.prepareAimAndMove(p, f.seat(), obs, f.memory(), null, f.now());
+        var plan = planner.evaluate(obs, f.memory(), f.seat(), f.now());
+        f.check(obs.self().hpRatio() > .85 && planner.isRecoveringToFountain()
+                        && plan.directive() == AiMacroPlanner.Directive.RECALL_SAFETY && plan.goal().equals(home),
+                "A healthy survivor returns to the nearby fountain instead of chasing a distant mask");
     }
 }

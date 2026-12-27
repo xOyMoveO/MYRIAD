@@ -26,6 +26,9 @@ public final class TwinControls {
         return s.partnerAlive() && s.now() >= s.ready && !s.controlled() && !s.actor.controlled()
                 && s.transition == null && !s.solo() && s.pressed < 0;
     }
+    public boolean following() { return s.partnerAlive() && s.partner.mode == 0; }
+    public boolean blocked() { return s.partner.blocked; }
+    public boolean walking() { return following() && s.partner.walking; }
     public boolean canFollow() {
         return s.partnerAlive() && s.partner.mode == 1 && !s.solo() && s.now() >= s.toggle;
     }

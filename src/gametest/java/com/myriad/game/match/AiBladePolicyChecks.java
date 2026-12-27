@@ -1,5 +1,6 @@
 package com.myriad.game.match;
 
+import com.myriad.character.CharacterType;
 import com.myriad.character.skills.jie.JieBlade;
 import com.myriad.character.skills.jie.JieState;
 import com.myriad.character.skills.lingyuan.EmbeddedSwords;
@@ -7,10 +8,19 @@ import com.myriad.character.skills.lingyuan.SwordResonanceSkill;
 import com.myriad.character.skills.sulan.GaleThrustSkill;
 import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.character.skills.yingxiao.ShadowClones;
+import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiMotionController.MoveInput;
+import com.myriad.game.ai.engine.AiMicroEngine.Decision;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.lobby.RecallSystem;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModItems;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /** Exercise the inputs, including targeting and second presses, with no grants of hero-specific resources. */
 final class AiBladePolicyChecks {
@@ -20,6 +30,8 @@ final class AiBladePolicyChecks {
         shadows(f);
         crescent(f);
         huntDirection(f);
+        duelTarget(f);
+        riftRecall(f);
     }
 
     private static void play(AiPolicyFixture f, Stance stance) {
@@ -142,6 +154,61 @@ final class AiBladePolicyChecks {
         f.advance(6);
         play(f, Stance.ENGAGE);
         f.check(PlayerDataProvider.get(p).getBuff("jie_fold_lock") > 0, "Jie folds the line over the recent wave seam");
+    }
+
+    private static void duelTarget(AiPolicyFixture f) {
+        var p = f.setup("jie", false, .8);
+        f.prime();
+        play(f, Stance.ENGAGE);
+        f.advance(5);
+        f.check(PlayerDataProvider.get(p).getBuff("jie_hunt_second") > 0,
+                "Jie opens Moon Hunt when the eye is inside the expanded duel target");
+
+        p = f.setup("jie", false, 2.5);
+        f.prime();
+        play(f, Stance.ENGAGE);
+        f.advance(11);
+        f.check(JieState.isolated(p) && JieState.isolated(f.target()) && JieState.together(p, f.target()),
+                "Jie still opens a duel on an unobstructed nearby hero");
+    }
+
+    private static void riftRecall(AiPolicyFixture f) {
+        var p = f.setup("jie", false, 32);
+        p.setHealth(p.getMaxHealth() * .2f);
+        var inventory = p.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(ModItems.BLOOD_PILL.get())) inventory.setItem(i, ItemStack.EMPTY);
+        }
+        f.prime();
+        var macro = new AiMacroPlanner(null);
+        var router = new AiHeroCombatRouter(CharacterType.JIE, new AiProgressionManager(CharacterType.JIE, false), macro, null);
+        var actions = AiActionGateway.INSTANCE;
+        var obs = f.memory().latestAvailable().withSelf(f.obs().self());
+        var micro = new Decision(Stance.POKE, null, null, obs.arena().ownFountain(), null, Vec3.ZERO, false, false);
+
+        // Leave a pending stop in the router, then enter the rift before the next decision.
+        p.setOnGround(false);
+        var stop = router.prepareAimAndMove(p, f.seat(), obs, f.memory(), micro, f.now());
+        f.check(MoveInput.NONE.equals(stop.moveOverride()), "Low health would normally stop movement to recall");
+        router.onTickCombat(p, f.seat(), obs, f.memory(), micro, p.motion(), actions, f.now());
+        p.setOnGround(true);
+        f.check(actions.castSkill(p, 1).accepted(), "Jie enters Rift Walk through the skill gateway");
+        f.advance(24);
+        obs = f.memory().latestAvailable().withSelf(f.obs().self());
+        f.check(JieState.outside(p) && AiMacroPlanner.shouldRecallNow(obs, macro.lastPlan()),
+                "The recall goal remains active while isolated");
+        var move = router.prepareAimAndMove(p, f.seat(), obs, f.memory(), micro, f.now());
+        f.check(move.moveOverride() == null, "No recall stop steals navigation during Rift Walk");
+        router.onTickCombat(p, f.seat(), obs, f.memory(), micro, p.motion(), actions, f.now());
+        f.check(PlayerDataProvider.get(p).getBuff("jie_return") > 0,
+                "The pending recall stop clears so the policy can request a return");
+        f.advance(9);
+        p.setOnGround(true); // The fixture does not simulate landing after the return teleport.
+        obs = f.memory().latestAvailable().withSelf(f.obs().self());
+        router.prepareAimAndMove(p, f.seat(), obs, f.memory(), micro, f.now());
+        router.onTickCombat(p, f.seat(), obs, f.memory(), micro, p.motion(), actions, f.now());
+        f.check(!JieState.isolated(p) && RecallSystem.isChanneling(p), "Normal recall resumes immediately after return");
+        RecallSystem.cancel(p);
     }
 
     private static void huntDirection(AiPolicyFixture f) {

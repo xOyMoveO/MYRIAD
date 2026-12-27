@@ -50,6 +50,10 @@ public final class AiTacticalBrain implements AiSeatController {
 
         default boolean wantsJumpCrit() { return true; }
 
+        default AiMotionController.MoveInput travel(AiMotionController.MoveInput step, long now) {
+            return step;
+        }
+
         record AimAndMoveOverride(
                 Vec3 aimPoint,
                 Vec3 aimVelocity,
@@ -233,6 +237,7 @@ public final class AiTacticalBrain implements AiSeatController {
                         finalMove.forward(), finalMove.strafe(), true, finalMove.sprint(), false);
             }
             if (combatOverride.moveOverride() == null) {
+                if (heroPlugin != null) finalMove = heroPlugin.travel(finalMove, gameTime);
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
             } else {
                 motion.submitMove(finalMove, gameTime);

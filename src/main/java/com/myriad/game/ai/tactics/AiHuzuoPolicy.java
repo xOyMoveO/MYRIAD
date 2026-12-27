@@ -6,8 +6,10 @@ import com.myriad.character.skills.huzuo.TwinControls;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
+import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiObservation.TwinQ;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +21,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     private static final MoveInput CROUCH = new MoveInput(0, 0, false, false, true);
     private long nextSkill, nextSwap, nextFollow, invitationUntil;
     private long lastQPress = -1;
+    private long pacingTick = -1, paceUntil, paceAgain;
     private UUID invited;
 
     @Override AiProgressionManager.HeroBuild build(boolean b) {
@@ -34,8 +37,49 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
 
     @Override void reset() {
         nextSkill = nextSwap = nextFollow = invitationUntil = 0;
-        lastQPress = -1;
+        lastQPress = pacingTick = -1;
+        paceUntil = paceAgain = 0;
         invited = null;
+    }
+
+    @Override boolean needsFountain(AiHeroPlayer player, AiObservation obs) {
+        var t = TwinControls.read(player);
+        // Forced takeover can leave the healthy body back near spawn, far from the mask.
+        // The normal recovery route walks the final stretch or channels a safe recall.
+        return t != null && t.solo() && t.mask() != null && obs.self().pos().distanceToSqr(t.mask()) >= 49
+                && obs.self().pos().distanceToSqr(obs.arena().ownFountain()) <= 75 * 75;
+    }
+
+    @Override MoveInput travel(MoveInput step, long now) {
+        if (pacingTick != now || !step.sprint() || step.sneak() || step.forward() <= 0) return step;
+        // Walk alongside a trailing partner. Preserve the path and never replace a step-up or dodge.
+        float pace = step.jump() ? 1 : .8f;
+        return new MoveInput(step.forward() * pace, step.strafe() * pace, step.jump(), false, false);
+    }
+
+    private static boolean nearbyEnemy(Context c, TwinControls t) {
+        for (var enemy : c.obs().visibleEnemies()) {
+            if (enemy.pos().distanceToSqr(c.obs().self().pos()) < 26 * 26
+                    || enemy.pos().distanceToSqr(t.partner()) < 20 * 20) return true;
+        }
+        return false;
+    }
+
+    private void pace(Context c, TwinControls t) {
+        if (c.target() || c.micro() == null || c.micro().stance() != Stance.POKE || c.micro().protectAllyId() != null
+                || !t.walking() || nearbyEnemy(c, t) || c.incoming()
+                || c.player().horizontalCollision) return;
+        var self = c.obs().self().pos();
+        double gap = self.distanceToSqr(t.partner());
+        if (gap < 64 || gap > 900 || c.micro().moveGoal() == null
+                || self.subtract(t.partner()).dot(c.micro().moveGoal().subtract(self)) <= 0) return;
+        // Keep making forward progress. Reassess after at most four seconds of matching pace.
+        if (c.now() >= paceUntil) {
+            if (c.now() < paceAgain) return;
+            paceUntil = c.now() + 80;
+            paceAgain = paceUntil + 12;
+        }
+        pacingTick = c.now();
     }
 
     @Override Plan decide(Context c) {
@@ -50,6 +94,18 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             if (distance < 7 && !c.retreat()) {
                 return watch(t.mask().add(0, 1, 0)).move(new MoveInput(1, 0, false, false, false));
             }
+        }
+        // A swap, reunion or blocked path leaves the other body on hold. Resume even while
+        // returning safely, before another farm shot can take the second half of Shift+F.
+        boolean follow = t.canFollow() && c.now() >= nextFollow && !self.rooted();
+        if (follow && !c.enemy() && !c.incoming()) {
+            // Repeating the same path order cannot free a body caught behind a corner.
+            // Take over the stalled body only within short-swap range on a quiet, safe route.
+            if (t.blocked() && !c.target() && !c.retreat() && !nearbyEnemy(c, t)
+                    && !c.player().isShiftKeyDown() && c.now() >= nextSwap && t.canSwap()
+                    && t.reserve() > .53 && self.hpRatio() > .53 && self.pos().distanceToSqr(t.partner()) <= 625
+                    && AiSkillPlacement.safeEngage(c.obs(), t.partner(), false)) return custom(SWAP, null);
+            return follow(c);
         }
         boolean skill = c.now() >= nextSkill && !self.silenced();
         boolean swap = t.canSwap() && c.now() >= nextSwap && !c.player().isShiftKeyDown()
@@ -68,14 +124,15 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (t.canAttack() && (c.farm() != null || c.distance() <= (t.wei() ? 3.15 : 5))) {
             return customShot(HIT, t.wei() ? 0 : DART);
         }
-        // Swap leaves the previous body on hold. Restoring follow needs a real Shift+F input.
-        if (t.canFollow() && c.now() >= nextFollow && !self.rooted()
-                && (!c.enemy() || self.pos().distanceToSqr(t.partner()) > 25)) {
-            return c.player().isShiftKeyDown() ? custom(FOLLOW, null) : idle().move(CROUCH);
-        }
+        if (follow && c.enemy() && !threat && self.pos().distanceToSqr(t.partner()) > 25) return follow(c);
         if (!c.enemy() && t.wei() && swap && t.reserve() > .53 && c.safe(t.partner())
                 && (c.farm() == null || c.distance() > 3.2)) return custom(SWAP, null);
+        pace(c, t);
         return c.target() ? track(t.wei() ? 0 : DART) : idle();
+    }
+
+    private Plan follow(Context c) {
+        return c.player().isShiftKeyDown() ? custom(FOLLOW, null) : idle().move(CROUCH);
     }
 
     private Plan duel(Context c, TwinControls t, boolean swap, boolean skill, boolean threat) {

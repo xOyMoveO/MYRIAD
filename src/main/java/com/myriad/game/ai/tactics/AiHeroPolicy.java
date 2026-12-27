@@ -28,6 +28,8 @@ abstract class AiHeroPolicy {
     double basicRange(Context c) { return 3.3; }
     double clearRange(Context c) { return 0; }
     void reset() {}
+    MoveInput travel(MoveInput step, long now) { return step; }
+    boolean needsFountain(AiHeroPlayer player, AiObservation obs) { return false; }
     void accepted(Context c, Plan p) {}
 
     /** Special input edges go through the corresponding real action gateway. */
