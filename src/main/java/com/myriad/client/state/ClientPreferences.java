@@ -229,6 +229,7 @@ public final class ClientPreferences {
     }
     public void resetAll() { defaults(); save(); }
     public boolean failed() { return failed; }
+    public boolean canRetrySave() { return failed && !preserveOriginal; }
     public void save() {
         if (preserveOriginal) return;
         var root = new JsonObject();
