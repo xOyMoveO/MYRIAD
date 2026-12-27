@@ -1,0 +1,50 @@
+package com.myriad.client;
+
+import com.myriad.client.gui.astral.Timeline;
+import com.myriad.client.gui.astral.TitleLayout;
+import com.myriad.client.state.ClientPreferences;
+import com.myriad.client.state.ClientPreferences.Option;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.Map;
+
+/** Physical-client checks: local options and geometry only. No event consumption or server state mutation. */
+final class InterfaceChecks {
+    static void verify(ClientAssertions h) {
+        for (int[] size:new int[][]{{320,240},{480,270},{640,360},{768,480},{1280,720},{1920,1080},
+                {2560,1440},{3840,2160},{3440,1440},{5120,1440},{720,540}}) {
+            for(int scale=1;scale<=8;scale++) {
+                int w=size[0]/scale,height=size[1]/scale;
+                if(w<300 || height<180) continue;
+                var l=TitleLayout.of(w,height);
+                h.assertTrue(l.logoY()>=0 && l.logoY()+l.logoWidth()*3/4<l.top(),"logo/menu overlap");
+                h.assertTrue(l.left()+l.width()+l.height()+4<w,"resume actions clipped");
+                h.assertTrue(l.y(5)+l.height()<height-l.toolbar()-l.toolbar()/4,"footer overlap");
+                h.assertTrue(l.stride()>l.height(),"touch targets overlap");
+            }
+        }
+        int[] now={0}, calls={0};
+        var t=new Timeline(100,()->now[0]).at(50,()->calls[0]++).at(99,()->calls[0]++);
+        now[0]=49;
+        h.assertTrue(t.advance(true,1)<.5 && calls[0]==0,"early sound");
+        now[0]=50;
+        t.advance(true,1); t.advance(true,1);
+        h.assertTrue(calls[0]==1,"cue must fire once");
+        t.close();
+        now[0]=101;
+        h.assertTrue(t.advance(true,1)==1 && calls[0]==1,"cue after return");
+        var still=new Timeline(10,()->now[0]).at(0,()->calls[0]++);
+        h.assertTrue(still.advance(false,1)==1 && calls[0]==1,"reduced motion emitted a cue");
+        try {
+            var dir=Files.createTempDirectory("myriad-interface");
+            var existing=new ClientPreferences(dir,480,270);
+            existing.updateOptions(Map.of(Option.ANIMATIONS,0,Option.UI_MODE,12,Option.UI_PARTICLES,-1));
+            var saved=new ClientPreferences(dir,640,360);
+            h.assertTrue(saved.value(Option.UI_MODE)==2 && saved.value(Option.UI_PARTICLES)==0,"option bounds");
+            h.assertTrue(saved.value(Option.ANIMATIONS)==0 && saved.value(Option.UI_QUALITY)==1,"preference migration");
+            h.assertTrue(existing.snapshot().equals(saved.snapshot()),"HUD moved");
+            Files.delete(dir.resolve("myriad-client.json"));
+            Files.delete(dir);
+        } catch(IOException e) { throw new AssertionError(e); }
+    }
+}

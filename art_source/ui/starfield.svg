@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1920 1080" width="3840" height="2160" role="img" aria-labelledby="name">
+  <title id="name">万象 · 星海陈列台</title>
+  <defs>
+    <radialGradient id="sky" cx=".5" cy=".49" r=".62">
+      <stop stop-color="#4983a6"/><stop offset=".35" stop-color="#25537b"/>
+      <stop offset=".7" stop-color="#112341"/><stop offset="1" stop-color="#070e1f"/>
+    </radialGradient>
+    <radialGradient id="mist">
+      <stop stop-color="#71dbff" stop-opacity=".42"/><stop offset="1" stop-color="#8ef7f8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nebula">
+      <stop stop-color="#a284ee" stop-opacity=".34"/><stop offset="1" stop-color="#a687ef" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brass" x1=".1" x2=".75" y2="1">
+      <stop stop-color="#704834"/><stop offset=".16" stop-color="#ffde99"/>
+      <stop offset=".34" stop-color="#9c6843"/><stop offset=".6" stop-color="#f8ca76"/>
+      <stop offset="1" stop-color="#674534"/>
+    </linearGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#204468"/><stop offset=".44" stop-color="#0e243e"/><stop offset="1" stop-color="#080f20"/>
+    </linearGradient>
+    <pattern id="stars" width="321" height="231" patternUnits="userSpaceOnUse" patternTransform="rotate(23)">
+      <path d="M4 92h1M30 44h1M91 109h1M129 192h1M42 159h1M111 133h1M221 168h1M248 199h1M301 21h1
+        M129 162h1M230 44h1M61 147h1M200 208h1M9 185h1M245 45h1M33 201h1M230 102h1M179 7h1"
+        fill="none" stroke="#efebff" stroke-width="1.9" stroke-linecap="round" opacity=".64"/>
+      <circle cx="69" cy="27" r="2" fill="#a2f5ff"/><circle cx="166" cy="87" r="1.7" fill="#f9d493"/>
+    </pattern>
+    <g id="glint">
+      <circle r="22" fill="url(#mist)"/>
+      <path d="M0-14 1-2 9 0 1 2 0 14-1 2-9 0-1-2Z" fill="#edfffb"/>
+    </g>
+    <g id="facet">
+      <ellipse rx="47" ry="81" fill="url(#mist)"/>
+      <path d="M0-55 18 0 0 55-18 0Z" fill="#1ca5b4" stroke="#a6fffe" stroke-width="2"/>
+      <path d="M0-55 5 4-18 0Z" fill="#acfff9"/>
+      <path d="M0 55 5 4-18 0Z" fill="#1b557f"/>
+      <path d="M0 55 5 4 18 0Z" fill="#45e4d5"/>
+    </g>
+    <g id="constellation">
+      <path d="M26 20 103 62 188 43 256 134 354 77 386 112 441 95" fill="none" stroke="#afd0f0" opacity=".42"/>
+      <use xlink:href="#glint" x="26" y="20"/><use xlink:href="#glint" x="103" y="62"/>
+      <use xlink:href="#glint" x="188" y="43"/><use xlink:href="#glint" x="256" y="134"/>
+      <use xlink:href="#glint" x="354" y="77"/><use xlink:href="#glint" x="386" y="112"/>
+      <use xlink:href="#glint" x="441" y="95"/>
+    </g>
+    <g id="arc" stroke-linecap="square">
+      <path d="M-21-328H21V-300H-21Z M-40-318H-27M27-318H40" stroke="#ffe5ac" stroke-width="3" fill="url(#brass)"/>
+      <path d="M-8-314 0-324 8-314 0-304Z" fill="#9afff2"/>
+      <path d="M-27-309H-58L-77-290H-98M27-309H58L77-290H98" stroke="#f8cf94" stroke-width="2" fill="none"/>
+    </g>
+  </defs>
+  <g id="horizon">
+    <rect width="1920" height="1080" fill="url(#sky)"/>
+    <ellipse transform="translate(1540 250) rotate(-35)" rx="883" ry="180" fill="url(#nebula)"/>
+    <ellipse transform="translate(282 582) rotate(-16)" rx="883" ry="150" fill="url(#mist)"/>
+    <ellipse transform="translate(450 139) rotate(34)" rx="963" ry="160" fill="url(#nebula)"/>
+    <ellipse transform="translate(1211 552) rotate(-27)" rx="790" ry="110" fill="url(#mist)"/>
+    <rect width="1920" height="1080" fill="url(#stars)"/>
+    <rect x="-620" y="-550" width="3800" height="2400" transform="rotate(30 920 520) scale(.83)" fill="url(#stars)" opacity=".48"/>
+    <use xlink:href="#constellation" transform="translate(135 170) rotate(-18)"/>
+    <use xlink:href="#constellation" transform="translate(1470 166) rotate(30) scale(.74)"/>
+    <use xlink:href="#constellation" transform="translate(124 706) rotate(-12) scale(.7)"/>
+  </g>
+  <g id="orbit" transform="translate(960 403)" fill="none">
+    <circle r="302" fill="url(#mist)"/>
+    <circle r="314" stroke="url(#brass)" stroke-width="13" stroke-dasharray="144 12 12 9 42 27"/>
+    <circle r="307" stroke="#ffe09d" stroke-width="1.8" stroke-dasharray="96 9 28 16"/>
+    <circle r="291" stroke="#5bcfe1" stroke-width="1.6" stroke-dasharray="16 15 38 18"/>
+    <circle r="278" stroke="#63f9f2" stroke-width="2.2" opacity=".47"/>
+    <circle r="335" stroke="#ffd69c" stroke-width="1.4" opacity=".5"/>
+    <circle r="349" stroke="#efd090" stroke-width="4" stroke-dasharray="1 17" opacity=".7"/>
+    <use xlink:href="#arc"/><use xlink:href="#arc" transform="rotate(45)"/>
+    <use xlink:href="#arc" transform="rotate(-45)"/><use xlink:href="#arc" transform="rotate(90)"/>
+    <use xlink:href="#arc" transform="rotate(-90)"/>
+    <ellipse rx="572" ry="126" stroke="#80fffd" stroke-width="1.45" transform="rotate(-19)" opacity=".56"/>
+    <ellipse rx="566" ry="111" stroke="url(#brass)" stroke-width="2.6" transform="rotate(-19)" stroke-dasharray="61 8 16 6 272 9"/>
+    <ellipse rx="552" ry="95" stroke="#b4e8fa" transform="rotate(24)" opacity=".5"/>
+    <use xlink:href="#glint" transform="translate(-276 -145) scale(1.8)"/>
+    <use xlink:href="#glint" transform="translate(258 177) scale(2.1)"/>
+    <use xlink:href="#glint" transform="translate(284 -130) scale(1.5)"/>
+    <use xlink:href="#facet" transform="translate(-509 103) rotate(16) scale(.95)"/>
+    <use xlink:href="#facet" transform="translate(-450 30) rotate(-8) scale(.34)"/>
+    <use xlink:href="#facet" transform="translate(521 -114) rotate(15) scale(.7)"/>
+    <use xlink:href="#facet" transform="translate(405 156) rotate(-17) scale(.4)"/>
+    <use xlink:href="#facet" transform="translate(-356 -120) rotate(-9) scale(.6)"/>
+  </g>
+  <g id="dais" transform="translate(960 800)">
+    <ellipse cy="-100" rx="1080" ry="168" fill="url(#mist)"/>
+    <ellipse cy="167" rx="1410" ry="317" fill="url(#ground)"/>
+    <g fill="none" stroke="url(#brass)" opacity=".75">
+      <ellipse cy="136" rx="1100" ry="244" stroke-width="6" stroke-dasharray="200 10"/>
+      <ellipse cy="109" rx="954" ry="193" stroke-width="2"/>
+    </g>
+    <ellipse cy="42" rx="611" ry="143" fill="url(#ground)" stroke="#254e6b" stroke-width="18"/>
+    <ellipse cy="23" rx="604" ry="140" fill="url(#ground)" stroke="url(#brass)" stroke-width="8"/>
+    <ellipse cy="22" rx="526" ry="112" fill="none" stroke="#58c9cc" stroke-dasharray="13 6 52 6" stroke-width="4"/>
+    <ellipse cy="10" rx="436" ry="91" fill="url(#mist)" stroke="#9de9ff" stroke-width="2"/>
+    <ellipse cy="0" rx="420" ry="73" fill="none" stroke="#cdb489" stroke-width="1.5"/>
+  </g>
+</svg>

@@ -23,6 +23,8 @@
     "common.PlayerListAiIsolationMixin"
   ],
   "client": [
+    "client.AstralTitleMixin",
+    "client.AstralLoadingMixin",
     "client.MyriadOptionsMixin",
     "client.ClientInputAccessor",
     "client.GuiGraphicsExtractorAccessor",
