@@ -60,7 +60,10 @@ public final class CombatImpactChecks {
 
         var previous=player.connection;var data=PlayerDataProvider.get(player);String role=data.getCharacterId();
         var captured=new ArrayList<Integer>();boolean mod=ModState.isEnabled();
-        var target=h.spawn(net.minecraft.world.entity.EntityTypes.PIG,new net.minecraft.core.BlockPos(4,2,4));
+        var position = player.position();
+        player.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new net.minecraft.core.BlockPos(3, 2, 3))));
+        var target=com.myriad.game.arena.JiarenManager.createPracticeTarget(player);
+        target.setPos(player.position().add(0, 0, 1));
         player.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),
                 new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND),player,
                 net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(),false)){
@@ -71,27 +74,30 @@ public final class CombatImpactChecks {
         };
         player.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
         try{
-            data.setCharacterId("lingyuan");ModState.setEnabled(true);var state=com.myriad.player.EntityState.data(player);
-            state.remove("myriad_impact_audio_at");
+            data.setCharacterId("lingyuan");ModState.setEnabled(true);
+            h.assertTrue(player.hasLineOfSight(target), "Shield audio test uses a visible training dummy");
+            DamageEventSystem.clearFor(player.getUUID());
             CombatImpactFeedback.confirmed(player,target,0,false,false,0,false);
             CombatImpactFeedback.confirmed(player,target,0,false,false,Float.NaN,false);
             h.assertTrue(captured.isEmpty(),"No contact confirmation for zero/invalid effective loss");
             CombatImpactFeedback.confirmed(player,target,0,false,false,10,false);
             CombatImpactFeedback.confirmed(player,target,0,false,false,10,false);
+            CombatImpactFeedback.flush(h.getLevel().getServer());
             h.assertTrue(captured.size()==1&&captured.getFirst()==CombatImpactProfile.BLADE.payload(false),"One authoritative private audio outcome for repeated same-tick contacts");
-            captured.clear();state.remove("myriad_impact_audio_at");
+            captured.clear();DamageEventSystem.clearFor(player.getUUID());
             ModState.setEnabled(false);CombatImpactFeedback.confirmed(player,target,0,false,false,10,false);
             h.assertTrue(captured.isEmpty(),"Mod off leaves vanilla audio untouched");
-            ModState.setEnabled(true);state.remove("myriad_impact_audio_at");
+            ModState.setEnabled(true);DamageEventSystem.clearFor(player.getUUID());
             ModShieldSystem.grant(target,"impact_audio_test",500,40);float hp=target.getHealth();
             target.damageCooldownTime = 0;
             DamageCalc.dealUncriticalSkillDamage(player,target,12,DamageCalc.Kind.MAGIC,4);
             h.assertTrue(target.getHealth()==hp&&ModShieldSystem.value(target)<500,"The real incoming chain consumed shield without HP loss");
-            h.assertTrue(captured.contains(CombatImpactProfile.SHIELD.payload(false)),"Full shield absorption still sends a real shield contact confirmation");
+            CombatImpactFeedback.flush(h.getLevel().getServer());
+            h.assertTrue(captured.contains(CombatImpactProfile.SHIELD.payload(false)),"Full shield absorption still sends a real shield contact confirmation: " + captured);
         }finally{
-            player.connection=previous;data.setCharacterId(role);ModState.setEnabled(mod);
-            com.myriad.player.EntityState.data(player).remove("myriad_impact_audio_at");com.myriad.player.EntityState.data(player).remove("myriad_impact_audio_crit");
-            ModShieldSystem.clearFor(target.getUUID());target.discard();
+            player.connection=previous;player.setPos(position);data.setCharacterId(role);ModState.setEnabled(mod);
+            DamageEventSystem.clearFor(player.getUUID());
+            ModShieldSystem.clearFor(target.getUUID());com.myriad.game.arena.JiarenManager.discardPracticeTarget(player,target);
         }
         System.out.println("[MYRIAD-IMPACT-AUDIO] PASS: 8 events / 24 mono Vorbis assets, CC0 credits, profile wire, contact cadence, mod-off, actual full-shield hit");
     }
