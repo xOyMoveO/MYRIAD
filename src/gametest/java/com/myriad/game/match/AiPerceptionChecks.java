@@ -134,7 +134,45 @@ public final class AiPerceptionChecks {
         for (var viewer : viewers) viewer.setPos(324.5, 64, 52.5);
         suite.check(VisionSystem.brushAt(target.position()) != null, "fixture brush exists");
         checkHidden(suite, viewers, "inside another brush");
+        checkBrushVision(suite, viewers, target);
         for (var viewer : viewers) viewer.setPos(324.5, 64, 92.5);
+    }
+
+    private static void checkBrushVision(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers, AiHeroPlayer target) {
+        var scout = viewers.getFirst();
+        var viewer = viewers.getLast();
+        var level = target.level();
+        suite.check("3_brush".equals(VisionSystem.brushAt(new Vec3(332, 64, 48)))
+                        && "3_brush".equals(VisionSystem.brushAt(new Vec3(340.99, 68.99, 56.99)))
+                        && VisionSystem.brushAt(new Vec3(341, 64, 52)) == null,
+                "brush contains both corner blocks and excludes the next block");
+        try {
+            TacticalSupplySystem.tryUse(scout, new ItemStack(ModItems.TRUE_SIGHT_CHARM.get()), InteractionHand.OFF_HAND);
+            checkTeamVision(suite, viewer, target, true, "true sight at its exact radius");
+            scout.setPos(324.49, 64, 52.5);
+            checkTeamVision(suite, viewer, target, false, "just beyond true sight");
+            scout.setXRot(86);
+            for (int x : new int[]{330, 334}) {
+                TacticalSupplySystem.clearFor(List.of(scout.getUUID()));
+                scout.setPos(x + 0.5, 64, 52.5);
+                TacticalSupplySystem.tryUse(scout, new ItemStack(ModItems.SCOUT_TOTEM.get()), InteractionHand.OFF_HAND);
+                var wards = TacticalSupplySystem.wardPositions(level, Faction.GUARDIAN);
+                suite.check(wards.size() == 1 && wards.getFirst().x == x + 0.5, "ward planted at " + x);
+                scout.setPos(viewer.position());
+                checkTeamVision(suite, viewer, target, x == 334, "ward must occupy the target brush");
+            }
+            for (var ally : viewers) ally.setPos(270.5, 64, 52.5);
+            checkTeamVision(suite, viewer, target, true, "ward beyond player vision");
+        } finally {
+            TacticalSupplySystem.clearFor(List.of(scout.getUUID()));
+        }
+        checkTeamVision(suite, viewer, target, false, "same-tick ward removal");
+    }
+
+    private static void checkTeamVision(ArenaFixtureChecks.Suite suite, AiHeroPlayer viewer, AiHeroPlayer target,
+            boolean expected, String label) {
+        suite.check(VisionSystem.canSee(viewer, target) == expected
+                && VisionSystem.canSeePosition(viewer, target.position()) == expected, label);
     }
 
     private static void checkPhysicalCover(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers, AiHeroPlayer target) {

@@ -10,6 +10,10 @@ import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -52,6 +56,7 @@ public final class AiArenaNavGrid {
     /** Swept corridor half-width (0.33b) guaranteeing 0.60b-wide bodies never graze solid corners. */
     static final double SWEPT_CORRIDOR_HALF_WIDTH = 0.33;
     private static final int MAX_CACHED_FLOW_FIELDS = 16;
+    private static final int MAX_PENDING_FIELDS = 8;
 
     static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
     static final int[] DZ = {0, 0, 1, -1, 1, -1, 1, -1};
@@ -65,6 +70,7 @@ public final class AiArenaNavGrid {
     // Only the server thread advances a bake. The old graph remains usable throughout a refresh.
     private static AiArenaNavGrid active;
     private static AiArenaNavGrid pending;
+    private static ThreadPoolExecutor flowWorker;
     private static long lastSlice = Long.MIN_VALUE;
     private static ResourceKey<Level> warmingDimension;
     private static int builds;
@@ -104,7 +110,7 @@ public final class AiArenaNavGrid {
     private final byte[] coarseDirMask;
     private final byte[] coarseClearance;
 
-    // Reusable scratch buffers for zero-allocation Fine A*, Coarse A*, and Flow Field Dijkstra.
+    // Reusable A* scratch buffers belong exclusively to the server thread.
     private final int[] fineGGen;
     private final int[] fineClosedGen;
     private final float[] fineG;
@@ -121,7 +127,9 @@ public final class AiArenaNavGrid {
     private final float[] coarseHeapF;
     private int coarseSearchGen = 1;
 
-    // Cached O(1) full-map Dijkstra Flow Fields keyed by destination fine tile index (LRU capped at 16).
+    // Only the server owns the futures and LRU. A ready field is always scoped to this graph.
+    private FlowSearch flowSearch;
+    private final Map<Integer, Future<FlowField>> flowJobs = new LinkedHashMap<>();
     private final Map<Integer, FlowField> flowFields = new LinkedHashMap<>(24, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Integer, FlowField> eldest) {
@@ -189,6 +197,11 @@ public final class AiArenaNavGrid {
         if (warmingDimension != null && Boolean.getBoolean("myriad.combatTests")) {
             System.out.println("[ai-grid] builds=" + builds + " playSlices=" + playSlices);
         }
+        if (active != null) active.retireFields();
+        if (flowWorker != null) {
+            flowWorker.shutdownNow();
+            flowWorker = null;
+        }
         builds = playSlices = 0;
         active = null;
         pending = null;
@@ -206,6 +219,7 @@ public final class AiArenaNavGrid {
         if (!level.dimension().equals(warmingDimension)) {
             clear();
             warmingDimension = level.dimension();
+            worker().prestartCoreThread();
         }
         advance(level, null, now, PREPARE_BUDGET_NS);
     }
@@ -247,6 +261,7 @@ public final class AiArenaNavGrid {
     private static void advance(ServerLevel level, AiObservation obs, long now, long budget) {
         if (lastSlice == now) return;
         long start = System.nanoTime();
+        if (active != null) active.collectFlowFields();
         if (pending == null) {
             if (active != null && now - active.builtAtTick < 24_000L
                     && (obs == null || active.coversObservation(obs))) {
@@ -273,6 +288,9 @@ public final class AiArenaNavGrid {
         grid.builtAtTick = now;
         grid.lastProbe = now;
         grid.scanChunks = null;
+        if (active != null) active.retireFields();
+        // Subsequent terrain extensions bake into new arrays. These are read-only from now on.
+        grid.flowSearch = new FlowSearch(grid.fineW, grid.fineSurf16, grid.fineDirMask, grid.fineClearance);
         active = grid;
         pending = null;
     }
@@ -891,13 +909,18 @@ public final class AiArenaNavGrid {
 
     /** Exact 2D oriented-box (OBB) segment intersection matching {@code IceBarriers.Segment.segmentHit}. */
     public static boolean segmentHitsHostileBarrier(Vec3 from, Vec3 to, AiObservation obs, double pad) {
-        if (from == null || to == null || obs == null || obs.visibleBarriers().isEmpty()) return false;
+        return blockingBarrier(from, to, obs, pad) != null;
+    }
+
+    static AiObservation.BarrierView blockingBarrier(Vec3 from, Vec3 to, AiObservation obs, double pad) {
+        if (from == null || to == null || obs == null || obs.visibleBarriers().isEmpty()) return null;
         for (var b : obs.visibleBarriers()) {
             if (b.friendly()) continue;
             Vec3 fwd = b.normal().multiply(1, 0, 1);
             double len = fwd.length();
             if (len < 1.0E-4) {
-                if (isBlockedByHostileBarrier(from.lerp(to, 0.5), obs, pad)) return true;
+                double r = b.halfWidth() + pad;
+                if (horizDistSqr(from.lerp(to, .5), b.center()) <= r * r || horizDistSqr(to, b.center()) <= r * r) return b;
                 continue;
             }
             fwd = fwd.scale(1.0 / len);
@@ -911,9 +934,9 @@ public final class AiArenaNavGrid {
             double[] span = clip1D(d0, d1, -hd, hd, 0.0, 1.0);
             if (span == null) continue;
             span = clip1D(r0, r1, -hw, hw, span[0], span[1]);
-            if (span != null) return true;
+            if (span != null) return b;
         }
-        return false;
+        return null;
     }
 
     private static double[] clip1D(double p0, double p1, double lo, double hi, double tMin, double tMax) {
@@ -929,14 +952,8 @@ public final class AiArenaNavGrid {
         return nMin <= nMax ? new double[]{nMin, nMax} : null;
     }
 
-    /**
-     * Plans a guaranteed full-map route using:
-     * 1) O(1) exact 1-block Dijkstra Flow Field for strategic landmarks (Rift Crab, Fountains,
-     *    Crystals, Wing Camps, Towers) when free of nearby enemy towers/ice walls — ZERO chasm cliff stalls!
-     * 2) Unbounded 4x4 coarse A* (~4500 cells total across the entire arena) for long-range dynamic
-     *    or tower-avoiding routes — guaranteed to find West/East bridges around chasms!
-     * 3) Fast zero-BlockState 1-block Fine A* for medium/short routes or dynamic Ice Wall detours!
-     */
+    /** Short trips use fine A*. Long trips can reuse a shared field, with a coarse
+     * portal route while it builds. The follower still validates each local segment. */
     public List<Vec3> planMacroPath(Vec3 start, Vec3 goal, AiObservation obs, boolean avoidEnemyTowers) {
         return planMacroPath(start, goal, obs, avoidEnemyTowers, null, 0L);
     }
@@ -978,16 +995,17 @@ public final class AiArenaNavGrid {
             if (!ffPath.isEmpty()) return ffPath;
         }
 
-        // 3. Unbounded 4x4 Coarse Graph (<= 4500 cells for entire arena -> ALWAYS finds bridge around chasm!).
+        // 3. Route through the coarse portals without waiting on a field miss.
         List<Vec3> coarse = planCoarsePath(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now);
         if (!coarse.isEmpty()) return coarse;
 
-        // 4. Final fallback: Flow Field directly to goalIdx (guaranteed optimal 1-block route if connected!).
-        if (fineComp[startIdx] != 0 && fineComp[startIdx] == fineComp[goalIdx]) {
-            List<Vec3> ffPath = extractFlowFieldPath(startIdx, goalIdx, obs, false, tempBlocked, now, 260);
-            if (!ffPath.isEmpty()) return ffPath;
+        // 4. A narrow entrance may have no coarse portal. Request the exact tile once.
+        // An empty result lets the follower retain a useful route or run its bounded local
+        // search immediately. A synthetic waypoint at our feet would stall until cooldown.
+        if (goalIdx != landmarkIdx && fineComp[startIdx] != 0 && fineComp[startIdx] == fineComp[goalIdx]) {
+            return extractFlowFieldPath(startIdx, goalIdx, obs, avoidEnemyTowers, tempBlocked, now, 260);
         }
-        return List.of(fineCenter(startIdx));
+        return List.of();
     }
 
     /**
@@ -1001,6 +1019,12 @@ public final class AiArenaNavGrid {
     public List<Vec3> planFinePath(
             Vec3 start, Vec3 goal, AiObservation obs, boolean avoidEnemyTowers,
             Map<Integer, Long> tempBlocked, long now, int maxNodes) {
+        return planFinePath(start, goal, obs, avoidEnemyTowers, tempBlocked, now, maxNodes, true);
+    }
+
+    List<Vec3> planFinePath(
+            Vec3 start, Vec3 goal, AiObservation obs, boolean avoidEnemyTowers,
+            Map<Integer, Long> tempBlocked, long now, int maxNodes, boolean allowEscalation) {
         if (start == null || goal == null) return List.of();
         int startIdx = findNearestWalkableFine(start, 3, (short) 0);
         if (startIdx < 0) return List.of();
@@ -1011,6 +1035,8 @@ public final class AiArenaNavGrid {
             return List.of(reachableEndpoint(goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now));
         }
         List<Vec3> fine = planFinePathInternal(startIdx, goalIdx, goal, obs, avoidEnemyTowers, tempBlocked, now, maxNodes);
+        // The macro planner may already have exhausted the portals for this destination.
+        if (!allowEscalation) return fine;
         Vec3 goalCenter = fineCenter(goalIdx);
         boolean reached3D = !fine.isEmpty()
                 && horizDistSqr(fine.getLast(), goalCenter) <= 2.25
@@ -1146,7 +1172,7 @@ public final class AiArenaNavGrid {
     private List<Vec3> extractFlowFieldPath(
             int startIdx, int targetIdx, AiObservation obs, boolean rejectEnemyTowers,
             Map<Integer, Long> tempBlocked, long now, int maxSteps) {
-        FlowField ff = getOrComputeFlowField(targetIdx);
+        FlowField ff = requestFlowField(targetIdx);
         if (ff == null || ff.distSteps[startIdx] == Short.MAX_VALUE) return List.of();
 
         boolean hasBarriers = obs != null && !obs.visibleBarriers().isEmpty();
@@ -1209,60 +1235,119 @@ public final class AiArenaNavGrid {
         return cur;
     }
 
-    /**
-     * Computes (once) a full-map weighted Dijkstra Flow Field backwards from {@code targetIdx} over
-     * the pre-baked 1-block graph (~1.2 ms once, then O(1) lookup for the entire match!).
-     */
-    private FlowField getOrComputeFlowField(int targetIdx) {
-        FlowField cached = flowFields.get(targetIdx);
-        if (cached != null) return cached;
-        if (targetIdx < 0 || targetIdx >= fineSurf16.length || fineSurf16[targetIdx] == UNWALKABLE) return null;
+    private static ThreadPoolExecutor worker() {
+        if (flowWorker == null) {
+            flowWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS,
+                    new ArrayBlockingQueue<>(MAX_PENDING_FIELDS),
+                    Thread.ofPlatform().name("MYRIAD AI flow").daemon()
+                            .inheritInheritableThreadLocals(false).factory());
+            flowWorker.allowCoreThreadTimeOut(true);
+        }
+        return flowWorker;
+    }
 
-        FlowField ff = new FlowField(targetIdx, fineSurf16.length);
-        int gen = nextFineGen();
-        int heapSize = 0;
-        fineGGen[targetIdx] = gen;
-        fineG[targetIdx] = 0f;
-        ff.distSteps[targetIdx] = 0;
-        heapSize = heapPush(fineHeapNodes, fineHeapF, heapSize, targetIdx, 0f);
+    private void retireFields() {
+        // Only one published graph may submit jobs. Cancel the in-flight search and
+        // release all queued terrain references, including on same-dimension refresh.
+        for (var job : flowJobs.values()) job.cancel(true);
+        if (flowWorker != null) flowWorker.getQueue().clear();
+        flowJobs.clear();
+        flowFields.clear();
+        flowSearch = null;
+    }
 
-        while (heapSize > 0) {
-            int cur = fineHeapNodes[0];
-            heapSize = heapPop(fineHeapNodes, fineHeapF, heapSize);
-            if (fineClosedGen[cur] == gen) continue;
-            fineClosedGen[cur] = gen;
+    private void collectFlowFields() {
+        if (flowJobs.isEmpty()) return;
+        var jobs = flowJobs.values().iterator();
+        while (jobs.hasNext()) {
+            var job = jobs.next();
+            switch (job.state()) {
+                case RUNNING -> { continue; }
+                case SUCCESS -> {
+                    FlowField field = job.resultNow();
+                    if (field != null) flowFields.put(field.targetIdx, field);
+                }
+                case FAILED -> com.myriad.Myriad.LOGGER.warn("[ai] flow search failed", job.exceptionNow());
+                case CANCELLED -> { }
+            }
+            jobs.remove();
+        }
+    }
 
-            int cx = cur % fineW;
-            int cz = cur / fineW;
-            float curG = fineG[cur];
-            short curSurf = fineSurf16[cur];
-            int curClr = fineClearance[cur] & 0xFF;
+    private FlowField requestFlowField(int targetIdx) {
+        if (this != active || targetIdx < 0 || targetIdx >= fineSurf16.length
+                || fineSurf16[targetIdx] == UNWALKABLE) return null;
+        collectFlowFields();
+        FlowField ready = flowFields.get(targetIdx);
+        if (ready != null || flowJobs.containsKey(targetIdx) || flowJobs.size() >= MAX_PENDING_FIELDS) return ready;
+        // The sole producer caps running + queued jobs at the queue capacity. A saturated
+        // planner keeps its normal local fallback and may retry on the next route request.
+        FlowSearch search = flowSearch;
+        flowJobs.put(targetIdx, worker().submit(() -> search.compute(targetIdx)));
+        return null;
+    }
 
-            // Explore neighbors `prev` that can legally step INTO `cur` (reverse direction)!
-            for (int d = 0; d < 8; d++) {
-                int px = cx - DX[d];
-                int pz = cz - DZ[d];
-                if (px < 0 || px >= fineW || pz < 0 || pz >= fineH) continue;
-                int prev = pz * fineW + px;
-                if (fineClosedGen[prev] == gen) continue;
-                if ((fineDirMask[prev] & (1 << d)) == 0) continue;
+    /** Reverse Dijkstra on completed static terrain only. The single worker owns all
+     * search scratch. No grid, observation, world, entity or A* state crosses threads. */
+    private static final class FlowSearch {
+        private final int width;
+        private final short[] surface;
+        private final byte[] edges;
+        private final byte[] clearance;
+        private float[] best;
+        private int[] nodes;
+        private float[] costs;
 
-                // Cost of walking from `prev` -> `cur` (strongly prefers wide flat roads over tight alcoves & jumps!).
-                float stepCost = FINE_BASE_COST[d] + tileTraversalPenalty(fineSurf16[prev], curSurf, curClr);
-                float candG = curG + stepCost;
-                if (fineGGen[prev] != gen || candG < fineG[prev]) {
-                    fineGGen[prev] = gen;
-                    fineG[prev] = candG;
-                    ff.nextDir[prev] = (byte) d;
-                    ff.distSteps[prev] = (short) Math.min(Short.MAX_VALUE - 1, Math.round(candG));
-                    if (heapSize < fineHeapNodes.length) {
-                        heapSize = heapPush(fineHeapNodes, fineHeapF, heapSize, prev, candG);
+        FlowSearch(int width, short[] surface, byte[] edges, byte[] clearance) {
+            this.width = width;
+            this.surface = surface;
+            this.edges = edges;
+            this.clearance = clearance;
+        }
+
+        FlowField compute(int targetIdx) {
+            if (best == null) {
+                best = new float[surface.length];
+                nodes = new int[Math.min(512, surface.length)];
+                costs = new float[nodes.length];
+            }
+            Arrays.fill(best, Float.POSITIVE_INFINITY);
+            FlowField field = new FlowField(targetIdx, surface.length);
+            field.distSteps[targetIdx] = 0;
+            best[targetIdx] = 0f;
+            int size = heapPush(nodes, costs, 0, targetIdx, 0f);
+            int popped = 0;
+            while (size > 0) {
+                if ((popped++ & 255) == 0 && Thread.currentThread().isInterrupted()) return null;
+                int cur = nodes[0];
+                float cost = costs[0];
+                size = heapPop(nodes, costs, size);
+                if (cost > best[cur]) continue;
+                int x = cur % width;
+                for (int d = 0; d < 8; d++) {
+                    int px = x - DX[d];
+                    int prev = cur - DZ[d] * width - DX[d];
+                    if (px < 0 || px >= width || prev < 0 || prev >= surface.length
+                            || (edges[prev] & (1 << d)) == 0) continue;
+                    // Reverse the edge, not its cost: a legal drop may be too high to climb.
+                    float step = FINE_BASE_COST[d]
+                            + tileTraversalPenalty(surface[prev], surface[cur], clearance[cur] & 0xFF);
+                    float next = cost + step;
+                    if (next >= best[prev]) continue;
+                    best[prev] = next;
+                    field.nextDir[prev] = (byte) d;
+                    field.distSteps[prev] = (short) Math.min(Short.MAX_VALUE - 1, Math.round(next));
+                    // An improvement can leave a stale heap entry for the same cell.
+                    // Grow on the worker, bounded by one relaxation per directed edge.
+                    if (size == nodes.length) {
+                        nodes = Arrays.copyOf(nodes, size * 2);
+                        costs = Arrays.copyOf(costs, nodes.length);
                     }
+                    size = heapPush(nodes, costs, size, prev, next);
                 }
             }
+            return field;
         }
-        flowFields.put(targetIdx, ff);
-        return ff;
     }
 
     /** Unbounded 4x4 coarse A* (~4500 cells total across entire 340x280 map -> ALWAYS finds bridges around chasms!). */

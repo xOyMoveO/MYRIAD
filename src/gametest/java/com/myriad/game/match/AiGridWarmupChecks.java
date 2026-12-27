@@ -10,10 +10,12 @@ import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiNavigator;
+import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.MonsterType;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -31,6 +33,7 @@ public final class AiGridWarmupChecks {
         var suite = new ArenaFixtureChecks.Suite(server);
         ServerLevel level = server.overworld();
         AiHeroPlayer hero = null;
+        boolean awaitingFlow = false;
         try {
             suite.install();
             suite.command("myriad mod on");
@@ -94,6 +97,10 @@ public final class AiGridWarmupChecks {
                     level.setBlockAndUpdate(edge.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
                 }
             }
+            // Enqueue a route on the old graph just before refreshing the terrain.
+            Vec3 home = obs.arena().ownFountain();
+            suite.check(!ready.planMacroPath(start, home, obs, true).isEmpty(),
+                    "a coarse route is usable on the first landmark miss");
             AiArenaNavGrid.prewarm(level, 240L);
             suite.check(AiArenaNavGrid.active() == ready, "prior graph stays active during refresh");
             for (int i = 241; i <= 440 && AiArenaNavGrid.active() == ready; i++) AiArenaNavGrid.prewarm(level, i);
@@ -104,17 +111,62 @@ public final class AiGridWarmupChecks {
             for (int i = 441; i <= 700; ++i) AiArenaNavGrid.prewarm(level, i);
             suite.check(AiArenaNavGrid.active() == extended && extended.isPointFineConnected(start, goal),
                     "stable loaded area needs no further bake and retains the original route");
-            helper.succeed();
+            checkFlowField(helper, suite, ready, extended, obs, start, home);
+            awaitingFlow = true;
         } catch (Exception failure) {
             throw new IllegalStateException(failure);
         } finally {
-            AiArenaNavGrid.clear();
+            if (!awaitingFlow) AiArenaNavGrid.clear();
             if (hero != null) {
                 hero.discardEphemeralResources();
                 hero.discard();
             }
             suite.removePlayers();
         }
+    }
+
+    private static void checkFlowField(GameTestHelper helper, ArenaFixtureChecks.Suite suite,
+            AiArenaNavGrid old, AiArenaNavGrid grid, AiObservation obs, Vec3 start, Vec3 home) {
+        // This diagonal has a nonintegral Euclidean fallback and an integer weighted cost.
+        double direct = start.distanceTo(home);
+        suite.check(direct > 26 && direct != Math.rint(direct)
+                        && old.estimateWalkDistance(start, home, obs) == direct
+                        && grid.estimateWalkDistance(start, home, obs) == direct,
+                "replacement discards old completed and pending fields");
+        var cold = grid.planMacroPath(start, home, obs, true);
+        suite.check(!cold.isEmpty() && cold.getLast().distanceTo(home) < 1
+                        && grid.estimateWalkDistance(start, home, obs) == direct,
+                "a cold route reaches home without synchronously publishing a field");
+        helper.startSequence().thenWaitUntil(() -> {
+            grid.planMacroPath(start, home, obs, true);
+            helper.assertTrue(helper.getTick() >= 300 || grid.estimateWalkDistance(start, home, obs) != direct,
+                    "waiting for the async landmark field");
+        }).thenExecute(() -> {
+            try {
+                double cost = grid.estimateWalkDistance(start, home, obs);
+                suite.check(cost > direct && cost == Math.rint(cost)
+                                && old.estimateWalkDistance(start, home, obs) == direct,
+                        "only the active graph accepts the completed field");
+                var ice = new AiObservation.BarrierView(1, false, start.add(-7, 0, -3),
+                        new Vec3(1, 0, 0), 5, .65, 80);
+                var blocked = new AiObservation(obs.tick(), obs.self(), obs.allies(), obs.visibleEnemies(),
+                        obs.objectives(), obs.camps(), List.of(ice), obs.visibleHazards(), obs.teamSignals(), obs.arena());
+                var detour = grid.planMacroPath(start, home, blocked, true);
+                Vec3 from = start;
+                for (Vec3 point : detour) {
+                    suite.check(!AiArenaNavGrid.segmentHitsHostileBarrier(from, point, blocked, .45),
+                            "a new visible wall is rechecked on the cached route");
+                    from = point;
+                }
+                suite.check(from.x < ice.center().x - 1, "local repair makes progress past the new wall");
+                AiArenaNavGrid.clear();
+                suite.check(grid.estimateWalkDistance(start, home, obs) == direct,
+                        "match cleanup releases completed fields");
+                helper.succeed();
+            } finally {
+                AiArenaNavGrid.clear();
+            }
+        });
     }
 
     private static boolean loaded(ServerLevel level, BlockPos pos) {

@@ -18,6 +18,8 @@ import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 
 /** No resource grants or alternate attack path. Only turn completion and the tactical stance are scripted. */
 final class AiSpecialPolicyChecks {
@@ -169,6 +171,7 @@ final class AiSpecialPolicyChecks {
         f.check(!t.wei() && PlayerDataProvider.get(p).getCooldown(FirstGroupSkills.node("huzuo", 5).getId()) > 0,
                 "A staged poke disguises the partners without committing Hu Wei");
         travel(f);
+        relay(f);
         rescue(f);
         for (boolean alternate : new boolean[]{false, true}) {
             p = f.setup("huzuo", alternate, 4.5);
@@ -202,6 +205,44 @@ final class AiSpecialPolicyChecks {
         f.advance(1);
         f.think(Stance.RETREAT);
         f.check(f.router().travel(sprint, f.now()).equals(sprint), "Retreat immediately restores full speed");
+    }
+
+    private static void relay(AiPolicyFixture f) {
+        var p = f.setup("huzuo", true, 4);
+        f.target().setPos(403.5, 64, 92.5);
+        f.advance(1);
+        var t = TwinControls.read(p);
+        var level = p.level();
+        // The leader has jumped a one-block gap. Ordinary follow cannot walk across it.
+        var lip = BlockPos.containing(t.partner().add(2, -1, 0));
+        var top = level.getBlockState(lip);
+        var below = level.getBlockState(lip.below());
+        p.setPos(t.partner().add(10, 0, 0));
+        level.setBlockAndUpdate(lip, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(lip.below(), Blocks.AIR.defaultBlockState());
+        try {
+            f.prime();
+            for (int i = 0; i < 29 && !t.wei(); i++) {
+                play(f, Stance.POKE);
+                f.advance(1);
+            }
+            f.check(t.wei() && p.getX() < lip.getX() && t.partner().x > lip.getX(),
+                    "Take over a stranded partner before the delayed blocked icon");
+            f.check(t.canFollow() && f.think(Stance.POKE).moveOverride() == null,
+                    "The other body holds beyond the gap while the rescued one catches up");
+            f.advance(1);
+            p.setPos(t.partner().add(-2, 0, 0));
+            var resume = f.think(Stance.POKE).moveOverride();
+            f.check(resume != null && resume.sneak(), "Rejoin via Shift+F after both bodies have crossed");
+            p.motion().submitMove(resume, f.now());
+            f.drive(1);
+            play(f, Stance.POKE);
+            f.check(t.following() && t.wei(), "The relay resumes follow without a second exchange");
+            f.drive(1);
+        } finally {
+            level.setBlockAndUpdate(lip.below(), below);
+            level.setBlockAndUpdate(lip, top);
+        }
     }
 
     private static void rescue(AiPolicyFixture f) {
