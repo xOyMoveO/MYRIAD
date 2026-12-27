@@ -32,9 +32,15 @@ public final class LowHealthVignette {
         return data.health() / (double) data.maxHealth();
     }
 
+    /** Heartbeat keeps its independent 30% threshold. Only the screen edge uses the classic 20%. */
+    public static double visualRatio() {
+        double ratio = currentRatio();
+        return ratio < .20 ? ratio : -1;
+    }
+
     public static void render(GuiGraphicsExtractor gui, DeltaTracker delta) {
         var client = Minecraft.getInstance();
-        double ratio = currentRatio();
+        double ratio = visualRatio();
         if (ratio < 0 || client.gui.screen() != null || com.myriad.client.state.MatchScene.cinematic()) {
             reset();
             return;

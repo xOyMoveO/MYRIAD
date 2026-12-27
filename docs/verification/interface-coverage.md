@@ -10,6 +10,19 @@
 
 ## 当前集成版
 
+### 经典对局 HUD
+
+画面 06 的对局布局与外观已按后续要求恢复为 [d4b29dc5 的实际界面](https://github.com/xOyMoveO/MYRIAD/tree/d4b29dc524af263232e35f181a63222524158a83/src/main/java/com/myriad/client/hud)。下面的 Q67–Q73、Q78、Q81 以经典样式为准。旧图与原性能采样仅保留版本记录。其余界面、技能绑定、战术地图与信号、命中、来袭方向、击杀和信息权限保持独立。
+
+| 相同场地和窗口 | 恢复前 | 恢复后 |
+| --- | --- | --- |
+| 天刑 · 1920×1080，GUI 3 | [顶部比分、左侧地图](../../art_source/ui/preview/classic-hud/before-battle.jpg) | [左上阵营队友、右上地图、圆形头像](../../art_source/ui/preview/classic-hud/after-battle.jpg) |
+| 天刑 · 1280×960，GUI 4 | [窄屏技能在下](../../art_source/ui/preview/classic-hud/before-small.jpg) | [窄屏技能在上](../../art_source/ui/preview/classic-hud/after-small.jpg) |
+| 焚诀 · 1280×960，GUI 4 | [原主题热量条](../../art_source/ui/preview/classic-hud/before-heat.jpg) | [经典热量条与低血边框](../../art_source/ui/preview/classic-hud/after-heat.jpg) |
+
+- **经典对照**使用[同一采集程序](../../tools/mcpfabric/README.md#战斗-hud-取样)。改前源码对应 `62593602`（在 `70a56829` 上只加测试），改后对应 `5b2dc665`。默认完整主题、装饰开启、底板不透明度 100%，首次迁移沿用第一轮生成的隔离实例配置，整理绘制类后再次启动，恢复后图取自重启复测。恢复前、首次迁移和重启复测均通过 56,373 项客户端断言、战斗和四个维度渲染烟测。配置变更只涉及版本号与四组默认坐标。
+- 图中为真实客户端与测试集成服，角色和离线席位为合成夹具。未布置兵线和塔，聊天区可见设施提示。测试包含编辑器入口，未覆盖全部拖动与语言组合。另按 XML 核对 `training_ui`、`team_hud`、`tactical_belt_and_hub`、`hud_sync`。正式多人团战、可读性与人工手感待验。
+
 ### 暂停、设置、排队、目标栏与战报 · 协议 69
 
 本轮以 #420 合入后的 `34edce5e` 为基线，运行代码为 `1c6bc3ce`。沿用协议 69，未改动服务端、存档、AI、技能按键或战绩格式。强调色缺省青玉，控制界面焦点、选择和进度等，战场敌我标色独立。当前主责项与未覆盖范围见下表。
@@ -237,25 +250,25 @@
 
 | Q | 主责 | 画面 | 能力 | 实现 | 当前路径及缺口 | 依赖 | 复测场景 | 自动 | 实机 | 人工 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Q67 | #399 | 06 | 改造 | 部分 | `CombatHudOverlay`、`TeamHudOverlay` 和 `HudGeometry` 重排技能、队友和腰带，跨比例防遮挡待验 | 战斗快照、布局 | 多人团战叠加长聊天、击杀与小地图，测准星留白 | 部分（InterfaceChecks、team_hud） | 部分（焚诀 HUD） | 待验 |
-| Q68 | #399 | 06 | 改造 | 已接入 | `CombatHudTrim` 为 20 名角色绘制独立纹章，技能位置保持一致，保留经典回退 | HUD 装饰选项 | 数个角色互换，比较槽位坐标和旧皮肤 | 部分（training_ui） | 部分（焚诀 HUD） | 待验 |
-| Q69 | #399 | 06 | 改造 | 已接入 | `CombatHudState` 和 `CombatHudOverlay` 汇总血盾、经验、被动、主动与受击残影 | PlayerDataPayload | 连续受伤、破盾、升级并核对实时数值 | 待验 | 部分（双端） | 待验 |
-| Q70 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 与 `LowHealthVignette` 按阈值切色、呼吸及危险标记，`InterfaceAudio` 单独控制心跳 | 生命同步与减闪 | 血量穿越 50%、30%、15%，分别关闭提示和动画 | 待验 | 部分（协议 69·低血站立） | 待验 |
-| Q71 | #399 | 06 | 复用 | 已接入 | `CombatHudRoleStatus` 与 `CombatHudOverlay` 显示角色副资源和热量 | 角色状态与充能同步 | 切焚诀、伊珂、无蓝角色，核对资源条和分段 | 待验 | 待验 | 待验 |
-| Q72 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 单独标识被动，`CombatHudTrim` 绘制切角、金框和大招外环 | 技能图标与等级 | 对比普通槽、大招就绪及低缩放下的可辨性 | 部分（training_ui） | 部分（焚诀 HUD） | 待验 |
-| Q73 | #399 | 06 | 改造 | 部分 | `CombatHudOverlay` 依据同步技能与控制状态标识可释放、升级、资源不足、沉默、眩晕与蓄力等，特殊二段仍需逐一核验 | 技能、按键与控制快照 | 逐一触发未学、缺蓝、引导、沉默、二段和末秒冷却 | 部分（training_ui） | 部分（焚诀 HUD） | 待验 |
+| Q67 | #399 | 06 | 改造 | 部分 | `CombatHudOverlay`、`TeamHudOverlay` 和 `HudGeometry` 恢复左上阵营、比分与队友、右上地图、底部经典面板和左下腰带，密集叠加待验 | 战斗快照、布局 | 多人团战叠加长聊天、击杀与小地图，测准星留白 | 部分（InterfaceChecks、team_hud） | 部分（经典对照） | 待验 |
+| Q68 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 恢复经典圆形头像与经验外环。界面主题和边框装饰均不会切回方形头像布局 | HUD 装饰选项 | 数个角色互换，比较槽位坐标和旧皮肤 | 部分（training_ui） | 部分（经典对照） | 待验 |
+| Q69 | #399 | 06 | 改造 | 已接入 | `CombatHudState` 和 `CombatHudOverlay` 汇总血盾、经验、被动、主动与受击残影 | PlayerDataPayload | 连续受伤、破盾、升级并核对实时数值 | 待验 | 部分（经典对照） | 待验 |
+| Q70 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 在低于 25% 生命时显示低血边框，`LowHealthVignette` 在低于 20% 时提示，`InterfaceAudio` 的心跳独立 | 生命同步与减闪 | 分别穿越 30%、25% 与 20% 阈值，测减闪、边框与心跳 | 待验 | 部分（经典对照·边框） | 待验 |
+| Q71 | #399 | 06 | 复用 | 已接入 | `CombatHudRoleStatus` 与 `CombatHudOverlay` 显示角色副资源和热量 | 角色状态与充能同步 | 切焚诀、伊珂、无蓝角色，核对资源条和分段 | 待验 | 部分（经典对照） | 待验 |
+| Q72 | #399 | 06 | 改造 | 已接入 | `CombatHudOverlay` 使用经典被动、四主动槽、技能等级点和实时绑定键，保留大招框 | 技能图标与等级 | 对比普通槽、大招就绪及低缩放下的可辨性 | 部分（training_ui） | 部分（经典对照） | 待验 |
+| Q73 | #399 | 06 | 改造 | 部分 | `CombatHudOverlay` 复用经典冷却、缺蓝、不可用、充能与二段提示，施法与控制由独立状态显示，特殊二段仍需逐一核验 | 技能、按键与控制快照 | 逐一触发未学、缺蓝、引导、沉默、二段和末秒冷却 | 部分（training_ui） | 部分（经典对照） | 待验 |
 | Q74 | #399 | 06、07 | 新增 | 已接入 | `BattleControls` 注册可改键修饰键，`FirstGroupScreen` 打开升级和分支入口 | #400 阶段、服务端资格 | 改绑后升级两种分支，检查拒绝和回执 | 待验 | 待验 | 待验 |
 | Q75 | #399 | 07 | 改造 | 已接入 | `BattleHub` 与 `NexusLayout` 展示角色、技能、属性、补给及确认目标预览 | 服务端报价与技能定义 | 选中目标后移开鼠标，核对确认及下级预览仍对应 | 部分（BattleProbe） | 部分（协议 69·备战转详细页） | 待验 |
 | Q76 | #399 | 07 备战 | 新增 | 已接入 | `BattleHub` 快捷页并列技能、属性和倒计时，`HeroJournal` 仅高亮推荐 | #400 阶段与交易令牌 | 连点购买、切完整页、关窗重开，跨开战时刻核账 | 部分（BattleProbe、arena_fixture） | 部分（双端） | 待验 |
 | Q77 | #399 | 07 | 改造 | 已接入 | `BattleHub` 显示六类属性图形、等级、前后收益和报价，沿用价格与资格校验 | 属性规则与专精互斥 | 六项各购一点，再测试专精与封顶 | 部分（arena_fixture） | 部分（双端） | 待验 |
-| Q78 | #399 | 06 | 改造 | 部分 | `MinimapOverlay` 保留标定投影与缺图回退，切角边框需视觉核对 | 地图标定和底图 | 有图、缺图、不同长宽比各测投影 | 部分（rift_crab_minimap） | 部分（双端） | 待验 |
+| Q78 | #399 | 06 | 改造 | 部分 | `MinimapOverlay` 默认右上金边，保留地图投影、裁切、信号与缺图回退，多地图组合待验 | 地图标定和底图 | 有图、缺图、不同长宽比各测投影 | 部分（rift_crab_minimap） | 部分（经典对照） | 待验 |
 | Q79 | #399 | 06 | 改造 | 部分 | `MinimapProjection` 与 `MinimapOverlay` 依授权数据绘制，阵亡显示己方泉水，不下发敌方英雄位置，缺完整雾罩 | 战雾及已知刷新 | 失去视野后放大地图，检查敌方坐标和野怪刷新 | 部分（rift_crab_minimap） | 待验 | 待验 |
 | Q80 | #399 | 06 | 改造 | 已接入 | `SignalChoice` 扩展前往和防守，`TeamSignals` 校验视线、范围、队伍和频率，`TeamSignalClient` 可屏蔽 | 队友范围与限频 | 中键及地图连续标点，旁观和敌方端核对不可见 | 部分（combat_feedback、tactical_map） | 部分（#416·双端回应） | 待验 |
-| Q81 | #399 | 06 | 改造 | 已接入 | `HealthPlate` 与 `EnemyHealthBars` 在分段、护盾、敌我与补刀提示外区分塔垛和水晶徽记。20 格内瞄准可见首领复用空闲目标栏 | 观察者授权状态 | 测英雄、补刀单位、野怪、首领与远距离简化 | 部分（combat_feedback、ObjectivePlateChecks） | 待验 | 待验 |
+| Q81 | #399 | 06 | 改造 | 已接入 | `HealthPlate` 恢复本人和友方绿色，保留护盾、补刀、塔垛与晶面。`EnemyHealthBars` 复用顶部空闲目标栏预览 20 格内指向的可见首领 | 观察者授权状态 | 测英雄、补刀单位、野怪、首领与远距离简化 | 部分（combat_feedback、ObjectivePlateChecks） | 待验 | 待验 |
 | Q82 | #399 | 06 | 改造 | 部分 | `ControlStatusOverlay` 增加末秒环、可见减速、免控和护盾等，层数限有可靠来源的角色状态，完整矩阵待核 | 状态公开范围 | 连续减速、眩晕、免疫与护盾，比较自己和旁观视角 | 部分（combat_feedback） | 待验 | 待验 |
 | Q83 | #399 | 06 | 复用 | 部分 | `DamageFloater`、`HealFloater` 和 `RewardFloater` 区分来源、暴击、吸收与收益，可过滤，密集叠加仍需实测 | 真实伤害与奖励事件 | 连续多段暴击、治疗、吸收、金币和经验同屏 | 部分（combat_feedback） | 待验 | 待验 |
 | Q84 | #399 | 06 | 改造 | 已接入 | `KillAnnouncementOverlay` 和 `KillAnnouncementPayload` 处理首杀、连杀、终结和团灭，建筑告警走现有事件 | 服务端事件顺序 | 首杀至五杀叠加建筑告警，检查优先级与归属 | 部分（kill_announcements、kill_feed） | 部分（#415·双端三杀） | 待验 |
-| Q86 | #399 | 03、06 | 改造 | 已接入 | `HudProfiles`、`HudProfilesScreen` 与 `HudEditorScreen` 管理四预设、导入导出、撤销和透明度 | 旧 HUD 偏好文件 | 加载旧布局，拖动缩放后导出、还原、撤销和重做 | 部分（BattleProbe） | 待验 | 待验 |
+| Q86 | #399 | 03、06 | 改造 | 已接入 | `HudProfiles`、`HudProfilesScreen` 与 `HudEditorScreen` 管理四预设、导入导出、撤销和透明度 | 旧 HUD 偏好文件 | 加载旧布局，拖动缩放后导出、还原、撤销和重做 | 部分（training_ui、BattleProbe） | 部分（经典对照·配置迁移） | 待验 |
 
 ## [#400 五秒运镜、五秒泉水备战与结局](https://github.com/xOyMoveO/MYRIAD/issues/400)
 

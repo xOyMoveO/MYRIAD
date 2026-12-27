@@ -87,13 +87,13 @@ public final class RespawnSpectatorView {
                     x, y + 35, 162, 1, 0xFFFFD48B);
             return;
         }
-        CombatHudOverlay.plate(gui, x - 87, y - 32, 174, 23);
+        CombatHudOverlay.eventPlate(gui, x - 87, y - 32, 174, 23);
         crystal(gui, x - 69, y - 21, ticks);
         Astral.label(gui, countdown, x + 14, y - 21, 130, 1.18f, Astral.GOLD);
         if (recap != null && (summary == null || summary.source != recap)) summary = summarize(recap);
         int h = 17;
         if (recap != null) h += 11 + (summary.cause == null ? 0 : 11) + (summary.types > 0 ? 15 : 0);
-        CombatHudOverlay.plate(gui, x - 87, y + 9, 174, h);
+        CombatHudOverlay.eventPlate(gui, x - 87, y + 9, 174, h);
         int line = y + 18;
         Astral.label(gui, target, x, line, 162, 1, Astral.JADE);
         if (recap == null) return;

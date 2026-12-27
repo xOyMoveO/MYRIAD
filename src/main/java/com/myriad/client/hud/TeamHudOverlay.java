@@ -29,7 +29,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
-/** 队伍信息面板（仅显示同阵营队友的血量、护盾、蓝量/热量与大招状态）。 */
+/** 左上角队伍信息面板（仅显示同阵营队友的血量、护盾、蓝量/热量与大招状态）。 */
 public final class TeamHudOverlay {
     public static final int WIDTH = HudGeometry.TEAM_WIDTH;
     public static final int CARD_HEIGHT = HudGeometry.TEAM_CARD_HEIGHT;
@@ -199,10 +199,7 @@ public final class TeamHudOverlay {
         boolean lowHp = !inactive && m.maxHealth() > 0 && (m.health() / m.maxHealth()) < 0.25F;
 
         boolean barSkin = HealthBarSkin.available();
-        if (com.myriad.client.gui.astral.Astral.enabled() && Option.HUD_DECOR.on()) {
-            CombatHudOverlay.plate(gui, 0, y, WIDTH, CARD_HEIGHT);
-            if (spectated || lowHp) border(gui, 0, y, WIDTH, CARD_HEIGHT, spectated ? BORDER_SPECTATE : BORDER_LOW_HP);
-        } else if (skin) {
+        if (skin) {
             CombatHudSkin.Slice cardSlice = spectated ? CombatHudSkin.TEAM_SPECTATE
                     : lowHp ? CombatHudSkin.TEAM_LOW_HP
                     : inactive ? CombatHudSkin.TEAM_DEAD : CombatHudSkin.TEAM_PANEL;
