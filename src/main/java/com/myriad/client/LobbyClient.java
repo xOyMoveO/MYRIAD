@@ -77,6 +77,7 @@ public final class LobbyClient {
             if (state.offer() == 0) displayedOffer = 0;
         });
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.RemadePayload.TYPE, (payload, context) -> {
+            com.myriad.client.overlay.KillAnnouncementOverlay.clear();
             MatchBgm.fadeOutAndClear();
             context.client().setScreenAndShow(new LobbyScreen(true));
         });

@@ -52,6 +52,13 @@ public final class HudGeometry {
                 ? Math.round(b.y+(s.y()-e.defaultY())*height)
                 : Math.round(height*s.y()+(b.y-e.defaultY()*height)*scale);
         Box box = new Box(Math.clamp(x,0,width-w),Math.clamp(y,0,height-h),w,h,scale);
+        if (e == Element.KILL_FEED && s.x() == 1 && s.y() == 0
+                && net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT) {
+            var map = HudLayoutConfig.state(Element.MINIMAP);
+            if (map.visible() && (com.myriad.client.state.MinimapClientState.configured()
+                    || net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen))
+                box = besideMap(box, at(Element.MINIMAP, map, width, height), width, height);
+        }
         if (!RealmLocationHud.enabled() || box.x() >= RealmLocationHud.RIGHT) return box;
         Box info = null;
         if (e == Element.TEAM) {
@@ -59,6 +66,23 @@ public final class HudGeometry {
             if (infoState.visible()) info = at(Element.INFO, infoState, width, height);
         }
         return RealmLocationHud.reserve(e, box, info, Math.max(4, Math.round(6 * viewportScale(width, height))), height);
+    }
+
+    public static int killRows(int width, int height) {
+        return width < 640 || height < 360 ? 2 : 3;
+    }
+
+    /** Default right corner is also used by the classic minimap. Leave the central target and alarm clear. */
+    public static Box besideMap(Box feed, Box map, int width, int height) {
+        if (map.x() + map.w() <= feed.x() || map.y() >= feed.y() + feed.h()) return feed;
+        int left = map.x() - feed.w() - 4;
+        float fit = viewportScale(width, height);
+        if (left < width / 2 - 4)
+            return new Box(feed.x(), Math.min(height - feed.h(), map.y() + map.h() + 4),
+                    feed.w(), feed.h(), feed.scale());
+        int top = left < width / 2 + 112 * fit
+                ? Math.max(Math.round(height * .12f) + Math.round(52 * fit), Math.round(65 * fit)) : feed.y();
+        return new Box(left, Math.min(height - feed.h(), top), feed.w(), feed.h(), feed.scale());
     }
 
     public static int buffsY(int width,int height) {
@@ -112,6 +136,11 @@ public final class HudGeometry {
             case BUFFS -> new BaseRect(width - 150, buffsY(width,height), 144, 60);
             case TARGET -> new BaseRect(centerX - 90, 35, 180, 35);
             case OBJECTIVE -> new BaseRect(centerX - 91, 35, 182, 43);
+            case KILL_FEED -> {
+                boolean compact = killRows(width, height) == 2;
+                int span = compact ? 142 : 172;
+                yield new BaseRect(width - span - 6, 6, span, compact ? 62 : 84);
+            }
             case ANNOUNCEMENTS -> new BaseRect(centerX - 112, Math.max(10,Math.round(height*.1f)-12), 224, 58);
             case PROMPTS -> new BaseRect(centerX - 87, centerY - 33, 174, 97);
             case COMBAT_STATS -> new BaseRect(width - 162, 88, 154, com.myriad.client.overlay.CombatStatsPanel.height());

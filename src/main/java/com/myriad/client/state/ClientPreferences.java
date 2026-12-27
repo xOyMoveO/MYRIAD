@@ -18,7 +18,7 @@ import net.minecraft.client.Minecraft;
 public final class ClientPreferences {
     public enum Option {
         ANIMATIONS(0), KEY_GUIDE(0), TIDE_PREVIEW(0), TIDE_RANGE(0), TIDE_METERS(0,0,0,1), TIDE_QUALITY(2,2,0,3), TIDE_AIR(2), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
-        HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1),
+        HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1), KILL_SOUND(1), KILL_SINGLE(1,0,0,1),
         HURT(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),
         FOV(2,100,0,100), WEAPON_MOTION(2), DIM(2), FLASH_LIMIT(2,0,0,1),
         OWN_SKILLS(2,100,0,100), OTHER_FX(2,100,0,100), HIT_STOP(2), RIVET_CALLOUTS(2,0,0,1), MATCH_BGM(2,80,0,100),
@@ -103,6 +103,8 @@ public final class ClientPreferences {
                 var options = root.getAsJsonObject("options");
                 for (var key : Option.values()) if (options.has(key.name()))
                     values.put(key,Math.clamp(options.get(key.name()).getAsInt(),key.min,key.max));
+                // Before independent switches, disabling notices also muted all five sounds.
+                if (!options.has("KILL_SOUND")) values.put(Option.KILL_SOUND, values.get(Option.KILLS));
                 var hud = root.getAsJsonObject("hud");
                 int hudVersion = root.has("hudVersion") ? root.get("hudVersion").getAsInt() : 1;
                 for (var e : Element.values()) {
@@ -110,6 +112,7 @@ public final class ClientPreferences {
                     layout.put(e,e==Element.WORLD_BARS ? new State(.5f,.5f,1,saved.visible()) : saved);
                 }
                 readKeyGuides(root.get("keyGuides"));
+                migrateAnnouncements(hud);
                 if (hudVersion < HUD_VERSION) {
                     migrateSwapCombatAndBelt();
                     save();
@@ -145,6 +148,7 @@ public final class ClientPreferences {
             var hud = Files.exists(old) ? read(old) : new JsonObject();
             if (hud.has("menuAnimations")) values.put(Option.ANIMATIONS,hud.get("menuAnimations").getAsBoolean()?1:0);
             for (var e : Element.values()) if (hud.has(e.id())) layout.put(e,HudLayoutConfig.stateFrom(hud,e));
+            migrateAnnouncements(hud);
             var pos = Files.exists(map) ? read(map) : new JsonObject();
             var m = layout.get(Element.MINIMAP);
             float x = pos.has("horizontal") ? pos.get("horizontal").getAsFloat() : 1;
@@ -170,6 +174,10 @@ public final class ClientPreferences {
         values.put(Option.HEALTH_SCALE,Math.clamp(Math.round(values.get(Option.HEALTH_SCALE)*bars.scale()),70,150));
         layout.put(Element.WORLD_BARS,new State(.5f,.5f,1,bars.visible()));
         save();
+    }
+    private void migrateAnnouncements(JsonObject hud) {
+        if (hud.has(Element.KILL_FEED.id())) return;
+        layout.put(Element.KILL_FEED, HudLayoutConfig.inheritedKillFeed(layout.get(Element.ANNOUNCEMENTS)));
     }
     private void migrateSwapCombatAndBelt() {
         var combat = layout.get(Element.COMBAT);

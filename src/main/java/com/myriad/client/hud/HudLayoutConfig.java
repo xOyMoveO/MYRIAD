@@ -16,6 +16,7 @@ public final class HudLayoutConfig {
         BUFFS("buffs", .96F, .08F, true),
         TARGET("target", .50F, .08F, true),
         OBJECTIVE("objective", .50F, .14F, true),
+        KILL_FEED("kill_feed", 1F, 0F, true),
         ANNOUNCEMENTS("announcements", .50F, .12F, true),
         PROMPTS("prompts", .50F, .50F, true),
         DPS("dps", .05F, .92F, true),
@@ -48,6 +49,13 @@ public final class HudLayoutConfig {
     public static void toggleMenuAnimations() { Option.ANIMATIONS.toggle(); }
     public static State state(Element e) { return ClientPreferences.get().state(e); }
     public static State defaults(Element e) { return new State(e.defaultX,e.defaultY,1,e.defaultVisible); }
+    /** Older layouts shared a single anchor for kills and tower warnings. */
+    public static State inheritedKillFeed(State old) {
+        var defaults = defaults(Element.ANNOUNCEMENTS);
+        boolean moved = old.x() != defaults.x() || old.y() != defaults.y();
+        return new State(moved ? old.x() : Element.KILL_FEED.defaultX(), moved ? old.y() : Element.KILL_FEED.defaultY(),
+                old.scale(), old.visible());
+    }
     public static void reset(Element e) { ClientPreferences.get().put(e,defaults(e)); saveNow(); }
     public static void resetAll() { ClientPreferences.get().resetHud(); }
     public static void saveNow() { ClientPreferences.get().save(); }

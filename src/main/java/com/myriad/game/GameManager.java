@@ -103,7 +103,9 @@ public class GameManager {
     private long spiritVeinAvailableAt = -1;
     /** 英雄连杀仅在本局有效，用于击杀赏金。 */
     private final Map<UUID, Integer> killStreaks = new HashMap<>();
-    /** 十秒连续击杀窗口，用于一杀至五杀的顶栏播报与语音。 */
+    /** Opaque presentation ID. Do not expose queueRound or the pick token. */
+    private UUID announcementRound = UUID.randomUUID();
+    /** 十秒连续击杀窗口，与经济系统的连杀赏金独立。 */
     private record MultiKill(int count, long lastKillTick) { }
     private final Map<UUID, MultiKill> multiKills = new HashMap<>();
     /** 当局 K/D/A，按锁定席位保存。 */
@@ -771,6 +773,9 @@ public class GameManager {
         }
         // Connection-local pick state is empty after reconnect; resend without restarting the countdown.
         if (phase == Phase.PICKING) broadcastPickState();
+        if (phase == Phase.PLAYING && faction != null && ModState.isActiveFor(player)) {
+            com.myriad.network.Packets.sendToPlayer(player, matchStarted(true));
+        }
     }
 
     private void rememberPlayerStats(ServerPlayer player) {
@@ -1667,15 +1672,17 @@ public class GameManager {
         multiKills.put(killerId, new MultiKill(multiKill, now));
         multiKills.remove(victim.getUUID());
         if (server != null) {
-            boolean first = matchKills.size() == 1 && killsOf(killerId) == 1;
+            long settlement = completedKills();
+            int killerFaction = factionOf(victim) == Faction.GUARDIAN ? 2 : 1;
             var team = factions.entrySet().stream().filter(e -> e.getValue() == factionOf(victim))
                     .map(Map.Entry::getKey).toList();
             // The victim's respawn entry may be created after kill settlement. Never count a disconnect as a death.
             boolean wipe = team.size() > 1 && team.stream().allMatch(id ->
                     id.equals(victim.getUUID()) || HeroRespawnSystem.deadline(id) > now);
             var announcement = new com.myriad.network.payload.KillAnnouncementPayload(
-                    killerId, credit.name(), victim.getUUID(), victim.getName().getString(), multiKill,
-                    com.myriad.network.payload.KillAnnouncementPayload.flags(first, victimStreak, wipe));
+                    announcementRound, settlement,
+                    com.myriad.network.payload.KillAnnouncementPayload.flags(settlement == 1, victimStreak, wipe),
+                    killerId, credit.name(), killerFaction, victim.getUUID(), victim.getName().getString(), multiKill);
             for (ServerPlayer viewer : matchPlayers()) {
                 com.myriad.network.Packets.sendToPlayer(viewer, announcement);
             }
@@ -1772,6 +1779,7 @@ public class GameManager {
         twinAdvances.clear();
         killStreaks.clear();
         multiKills.clear();
+        announcementRound = UUID.randomUUID();
         matchKills.clear();
         matchDeaths.clear();
         assists = new MatchAssists();
@@ -2270,14 +2278,20 @@ public class GameManager {
         broadcast(body);
     }
 
-    /** 开局后提示客户端显示「请选择角色」 */
+    // The ledger includes offline seats and survives checkpoints, including those predating the feed.
+    private long completedKills() {
+        long total = 0;
+        for (int kills : matchKills.values()) total += kills;
+        return total;
+    }
+
+    private com.myriad.network.NetworkSetup.MatchStartedPayload matchStarted(boolean resume) {
+        return new com.myriad.network.NetworkSetup.MatchStartedPayload(announcementRound, completedKills(), resume);
+    }
+
     private void broadcastMatchStarted() {
-        if (server == null) {
-            return;
-        }
-        for (ServerPlayer p : matchPlayers()) {
-            com.myriad.network.Packets.sendToPlayer(p,
-                    new com.myriad.network.NetworkSetup.MatchStartedPayload());
-        }
+        if (server == null) return;
+        var packet = matchStarted(false);
+        for (ServerPlayer p : matchPlayers()) com.myriad.network.Packets.sendToPlayer(p, packet);
     }
 }

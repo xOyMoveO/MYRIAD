@@ -21,6 +21,10 @@ public final class InterfaceAudioChecks {
                 && !player.offer(PENTA, "penta", 940, 940) && player.active(4199) == CRYSTAL
                 && player.active(4200) == null);
         verify("402-EXPIRE", !player.offer(DOUBLE, "double", 1000, 4800));
+        verify("408-KILL-CHANNEL", FIRST.killNotice() && KILL.killNotice() && DOUBLE.killNotice()
+                && TRIPLE.killNotice() && QUADRA.killNotice() && PENTA.killNotice()
+                && !TOWER.killNotice() && !CRYSTAL.killNotice() && !FALL.killNotice()
+                && !VICTORY.killNotice() && !MVP.killNotice() && !START.killNotice());
         verify("402-FIRST", AudioPolicy.kill(1, true) == FIRST && AudioPolicy.kill(1, false) == KILL
                 && AudioPolicy.kill(5, false) == PENTA);
         String caption = AudioPolicy.caption("界🌙".repeat(110));

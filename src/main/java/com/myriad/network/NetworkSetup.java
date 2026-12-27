@@ -727,8 +727,12 @@ public final class NetworkSetup {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    /** 开局提示（服务端 -> 客户端）：屏幕中央显示「请选择角色」3 秒 */
-    public record MatchStartedPayload() implements CustomPacketPayload {
+    /** Establish the live round and the last settled sequence without replaying old kills on reconnect. */
+    public record MatchStartedPayload(java.util.UUID round, long completedKills, boolean resume) implements CustomPacketPayload {
+        public MatchStartedPayload {
+            if (completedKills < 0) throw new IllegalArgumentException("Negative kill count");
+        }
+
         public static final Type<MatchStartedPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "match_started"));
 
@@ -736,10 +740,13 @@ public final class NetworkSetup {
                 StreamCodec.ofMember(MatchStartedPayload::write, MatchStartedPayload::decode);
 
         private static void write(MatchStartedPayload payload, FriendlyByteBuf buf) {
+            buf.writeUUID(payload.round());
+            buf.writeVarLong(payload.completedKills());
+            buf.writeBoolean(payload.resume());
         }
 
         private static MatchStartedPayload decode(FriendlyByteBuf buf) {
-            return new MatchStartedPayload();
+            return new MatchStartedPayload(buf.readUUID(), buf.readVarLong(), buf.readBoolean());
         }
 
         @Override
