@@ -8,6 +8,7 @@ import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.command.MyriadCommands;
 import com.myriad.game.ModEntityTracker;
 import com.myriad.game.ModState;
+import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.lobby.LobbySafety;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.game.training.TrainingGround;
@@ -17,8 +18,10 @@ import com.myriad.combat.PlayerInteractions;
 import com.myriad.player.PlayerLifecycleSystem;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.*;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.*;
 import net.fabricmc.fabric.api.event.player.*;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 
 /** Explicit server hooks. Movement modifiers run before native Player.tick; post work observes the connection's restored accepted position. */
@@ -29,6 +32,12 @@ public final class ServerCallbacks {
         ServerLifecycleEvents.SERVER_STARTED.register(PlayerLifecycleSystem::onServerStarted);
         ServerLifecycleEvents.SERVER_STOPPING.register(PlayerLifecycleSystem::onServerStopping);
         ServerLifecycleEvents.SERVER_STOPPED.register(PlayerLifecycleSystem::onServerStopped);
+        // Bracket the default phases, including later registrations such as QueueLobby.tick.
+        var timing = Identifier.fromNamespaceAndPath(Myriad.MODID, "ai_work_time");
+        ServerTickEvents.START_SERVER_TICK.addPhaseOrdering(timing, Event.DEFAULT_PHASE);
+        ServerTickEvents.START_SERVER_TICK.register(timing, AiMatchRuntime::startServerWork);
+        ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, timing);
+        ServerTickEvents.END_SERVER_TICK.register(timing, AiMatchRuntime::finishServerWork);
         ServerTickEvents.START_SERVER_TICK.register(com.myriad.character.skills.keheng.KehengTimeFields::clock);
         ServerTickEvents.END_SERVER_TICK.register(PlayerLifecycleSystem::onServerTick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.character.skills.yinzhe.GuState::residualTick);
@@ -37,6 +46,7 @@ public final class ServerCallbacks {
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.signal.TeamSignals::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.effect.ControlStatusSystem::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.effect.DeathRecaps::tick);
+        ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.CombatImpactFeedback::flush);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             com.myriad.game.signal.TeamSignals.clear();
             com.myriad.combat.effect.ControlStatusSystem.clearAll();

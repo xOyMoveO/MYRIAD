@@ -11,7 +11,7 @@ public final class UiFeedback {
     public static void resetShopAccess() { shopAccess = ShopAccess.NONE; }
     public static void receive(int kind) {
         var mc = Minecraft.getInstance();
-        if(com.myriad.combat.CombatImpactProfile.isPayload(kind)){
+        if(com.myriad.combat.CombatImpactProfile.isPayload(kind) || kind == com.myriad.network.payload.UiFeedbackPayload.SHIELD_BREAK){
             CombatImpactAudio.receive(kind);return;
         }
         if (kind == 5 || kind == 6) {

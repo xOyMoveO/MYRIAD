@@ -42,6 +42,7 @@ import com.myriad.network.payload.TutorialActionPayload;
 import com.myriad.network.payload.TrainingCastPayload;
 import com.myriad.network.payload.TutorialPromptPayload;
 import com.myriad.network.payload.UseSupplyPayload;
+import com.myriad.network.payload.HitFeedbackPayload;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.YikeStatePayload;
@@ -1386,6 +1387,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(FrostViewPayload.TYPE, FrostViewPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ProgressAction.Receipt.TYPE, ProgressAction.Receipt.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ProgressAction.TYPE, ProgressAction.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(HitFeedbackPayload.TYPE, HitFeedbackPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(UiFeedbackPayload.TYPE, UiFeedbackPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SupplyUsePayload.TYPE, SupplyUsePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ConfirmPlacementPayload.TYPE, ConfirmPlacementPayload.STREAM_CODEC);

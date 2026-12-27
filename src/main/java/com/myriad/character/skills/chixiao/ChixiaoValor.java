@@ -277,6 +277,7 @@ public final class ChixiaoValor {
 
         boolean full = ModShieldSystem.value(target) <= 0.001f;
         ChixiaoAudio.shieldShatter(cast.player, target, shattered, full);
+        if (full) com.myriad.combat.CombatImpactFeedback.shattered(cast.player, target, shattered);
         var hit = target.position().add(0, target.getBbHeight() * 0.55, 0);
         AbilityVisuals.emit(cast, AbilityVfxGeometry.BURST, hit, hit.add(cast.forward(1)),
                 full ? 1.05 : 0.72, full ? MountainCleaveSkill.SHATTER_BREAK_ANGLE : MountainCleaveSkill.SHATTER_CRACK_ANGLE,

@@ -28,8 +28,19 @@ public final class RivetVfx {
         if (distance > LOD_NEAR_DIST || effectsDensity <= 1 || reducedMotion) return LodTier.MID;
         return LodTier.NEAR;
     }
-    private static final RosterProjectileModels MODELS=RosterProjectileModels.load("rivet_models_mesh.json");
+    // Every direct basic hit checks basicContact, even in matches without Rivet.
+    // Only mesh drawing and a cable attached to terrain need the model data.
+    private static final class Geometry {
+        static final RosterProjectileModels MODELS = RosterProjectileModels.load("rivet_models_mesh.json");
+        static final double TERRAIN_ANCHOR_DEPTH = MODELS.tipOffset("anchor", 1.2) + .045;
+    }
     private RivetVfx(){}
+
+    /** Resolve the terrain cable attachment once at Rivet selection, before the first tow. */
+    public static double prepareAnchorDepth() {
+        return Geometry.TERRAIN_ANCHOR_DEPTH;
+    }
+
     public static boolean stationary(AbilityVfxPayload p){return p.theme()==THEME&&p.anchor()<0
             &&(p.kind()==WALL||p.kind()==SEAL||p.kind()==BURST&&p.variant()==3);}
     /** Position-authorized attachments/regions do not require a tracked caster entity beside them. */
@@ -174,7 +185,7 @@ public final class RivetVfx {
         AbilityVisuals.following(c,SHIELD,target,radius,0,12);
     }
     static Vec3 ring(TacticalAnchor.Anchor anchor) {
-        double depth = anchor.barricade() ? .045 : MODELS.tipOffset("anchor",1.2)+.045;
+        double depth = anchor.barricade() ? .045 : prepareAnchorDepth();
         return anchor.point().add(anchor.normalVec().scale(depth));
     }
 
@@ -301,8 +312,8 @@ public final class RivetVfx {
                     Vec3 rightAxis=d.cross(UP);
                     if(rightAxis.lengthSqr()<1e-6)rightAxis=s; else rightAxis=rightAxis.normalize();
                     double scale=2.8;
-                    Vec3 tip=at.add(0,MODELS.tipOffset(model,scale),0);
-                    MODELS.appendOriented(solids,model,tip,UP,rightAxis,scale,RIVET_MODEL,1);
+                    Vec3 tip=at.add(0,Geometry.MODELS.tipOffset(model,scale),0);
+                    Geometry.MODELS.appendOriented(solids,model,tip,UP,rightAxis,scale,RIVET_MODEL,1);
                     double hw=p.radius(),hh=RivetBarricades.HEIGHT*.5,hd=RivetBarricades.HALF_DEPTH;
                     Vec3 mid=at.add(0,hh,0);
                     // Three top status lights: 3 white (intact), 2 amber (damaged), 1 pulsing red (critical)
@@ -339,8 +350,8 @@ public final class RivetVfx {
                     break;
                 }
                 // Mesh +Y is the wall-normal. The back plate sits beyond the real wall face.
-                String model=useLod?"anchor_lod":"anchor";double tip=MODELS.tipOffset(model,1.2)+.015;
-                MODELS.append(solids,model,at.add(d.scale(tip)),d,1.2,RIVET_MODEL,1);
+                String model=useLod?"anchor_lod":"anchor";double tip=Geometry.MODELS.tipOffset(model,1.2)+.015;
+                Geometry.MODELS.append(solids,model,at.add(d.scale(tip)),d,1.2,RIVET_MODEL,1);
                 Vec3 center=at.add(d.scale(tip+.03));
                 int anchorState=(int)p.angle();
                 boolean latched=anchorState>=2;
@@ -368,7 +379,7 @@ public final class RivetVfx {
                 if(p.variant()==2){
                     double lift=smooth(p.angle());Vec3 head=at.add(d.scale(.55-.22*lift)).add(s.scale(-.64)).add(0,1.75+.30*lift,0);
                     double ready=-Math.toRadians(ImpactHammer.ARC_DEGREES / 2.0);Vec3 hammerX=d.scale(Math.sin(ready)).subtract(s.scale(Math.cos(ready)));
-                    MODELS.appendOriented(solids,useLod?"hammer_lod":"hammer",head,UP,hammerX,1.45,RIVET_MODEL,1);
+                    Geometry.MODELS.appendOriented(solids,useLod?"hammer_lod":"hammer",head,UP,hammerX,1.45,RIVET_MODEL,1);
                     g.plane(head.add(d.scale(.025)),s,UP,.28,.13,RIVET_FLUX,AMBER,.35+.35*lift);
                     // Short piston compression lines hug the head, rather than covering the full melee arc.
                     for(int i=0;i<3;i++){
@@ -399,7 +410,7 @@ public final class RivetVfx {
                 double sweep=smooth(t/.62),half=Math.toRadians(ImpactHammer.ARC_DEGREES / 2.0),angle=-half+2*half*sweep;
                 Vec3 f=d.scale(Math.cos(angle)).add(s.scale(Math.sin(angle))),head=at.add(f.scale(2.35)).add(0,1.28-.16*sweep,0);
                 Vec3 hammerX=d.scale(Math.sin(angle)).subtract(s.scale(Math.cos(angle)));
-                MODELS.appendOriented(solids,useLod?"hammer_lod":"hammer",head,UP,hammerX,1.5,RIVET_MODEL,(float)(1-.32*smooth((t-.65)/.35)));
+                Geometry.MODELS.appendOriented(solids,useLod?"hammer_lod":"hammer",head,UP,hammerX,1.5,RIVET_MODEL,(float)(1-.32*smooth((t-.65)/.35)));
                 // A short, moving three-band wake follows the actual head; it never fills the whole cone.
                 int steps=far?3:useLod?4:6;double tail=Math.max(-half,angle-.70);
                 for(int i=0;i<steps;i++){
@@ -698,9 +709,9 @@ public final class RivetVfx {
                     Vec3 rightAxis=d.cross(UP);
                     if(rightAxis.lengthSqr()<1e-6)rightAxis=s; else rightAxis=rightAxis.normalize();
                     double scale=2.8;
-                    Vec3 tip=at.add(0,MODELS.tipOffset(model,scale),0);
+                    Vec3 tip=at.add(0,Geometry.MODELS.tipOffset(model,scale),0);
                     var raw=new ArrayList<Quad>();
-                    MODELS.appendOriented(raw,model,tip,UP,rightAxis,scale,RIVET_MODEL,.52f);
+                    Geometry.MODELS.appendOriented(raw,model,tip,UP,rightAxis,scale,RIVET_MODEL,.52f);
                     for(var q:raw){
                         solids.add(new Quad(q.a(),q.b(),q.c(),q.d(),tint,.46f,q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV()));
                     }
@@ -711,9 +722,9 @@ public final class RivetVfx {
                     if(showStation)previewRing(g,anchorFloor,4.0,.04,valid?AMBER:ALERT_RED,.65,18);
                 }else{
                     String model=useLod?"anchor_lod":"anchor";
-                    double tipOff=MODELS.tipOffset(model,1.2)+.015;
+                    double tipOff=Geometry.MODELS.tipOffset(model,1.2)+.015;
                     var raw=new ArrayList<Quad>();
-                    MODELS.append(raw,model,at.add(d.scale(tipOff)),d,1.2,RIVET_MODEL,.58f);
+                    Geometry.MODELS.append(raw,model,at.add(d.scale(tipOff)),d,1.2,RIVET_MODEL,.58f);
                     for(var q:raw){
                         solids.add(new Quad(q.a(),q.b(),q.c(),q.d(),tint,.52f,q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV()));
                     }

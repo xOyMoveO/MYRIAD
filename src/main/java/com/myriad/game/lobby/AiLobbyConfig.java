@@ -183,7 +183,7 @@ public final class AiLobbyConfig {
         return effectiveTeamAssist(isAlpha(slot));
     }
 
-    /** Validates assist bounds/step and solo-only unique 6-hero pool pins. */
+    /** Validates assist bounds/step and solo-only unique AI hero pins. */
     public ValidationResult validate(boolean soloMode) {
         ValidationResult check = validateAssist(globalAssist, "global");
         if (!check.valid()) return check;
