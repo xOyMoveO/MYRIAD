@@ -29,10 +29,16 @@ public final class TacticalMapOverlay {
         }
     }
 
+    /** Allow a compact legend at high GUI scales, keeping the outer seven-pixel border onscreen. */
+    public static int panelHeight(int height) {
+        int normal = Math.min(height - 52, Math.clamp(height * 7 / 10, 168, 440));
+        return Math.min(height - 16, Math.max(152, normal));
+    }
+
     public static Layout layout(Minecraft mc, MinimapSnapshotPayload data) {
         int width = mc.getWindow().getGuiScaledWidth(), height = mc.getWindow().getGuiScaledHeight();
         int legend = Math.clamp(width / 4, 108, 160);
-        int h = Math.min(height - 52, Math.clamp(height * 7 / 10, 168, 440));
+        int h = panelHeight(height);
         int w = Math.min(width - legend - 34, h * 4 / 3);
         if (w < 96 || h < 148) return null;
         int x = (width - w - legend - 10) / 2, y = (height - h) / 2;

@@ -1,5 +1,6 @@
 package com.myriad.client.gui.astral;
 
+import com.myriad.client.state.ClientPreferences.Option;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -11,8 +12,10 @@ import static com.myriad.client.gui.astral.Astral.*;
 
 /** Native focus, narration and keyboard/mouse dispatch. Decorations are never separate hit targets. */
 public final class AstralButton extends Button {
+    private static final int PRESS_MS=95, RIPPLE_MS=260;
     private final boolean selected;
     private final String symbol;
+    private Button original;
     private boolean inside;
     private long down;
     public AstralButton(int x,int y,int w,int h,Component label,boolean selected,Runnable action) {
@@ -24,26 +27,63 @@ public final class AstralButton extends Button {
         this.symbol=symbol;
         if(symbol!=null || Minecraft.getInstance().font.width(label)>w-10) setTooltip(Tooltip.create(label));
     }
+    /** Only for static vanilla actions. Preserve the delegate and original mouse or keyboard event. */
+    public static AstralButton wrap(Button button) {
+        var themed=new AstralButton(button.getX(),button.getY(),button.getWidth(),button.getHeight(),
+                button.getMessage(),false,null,b->{});
+        themed.original=button;
+        themed.active=button.active;
+        themed.visible=button.visible;
+        return themed;
+    }
     @Override public void playDownSound(SoundManager sounds) { UiSounds.confirm.run(); }
     @Override public void onPress(InputWithModifiers input) {
         down=System.nanoTime();
-        super.onPress(input);
+        if (original==null) super.onPress(input);
+        else if (original.visible && original.active) original.onPress(input);
     }
     @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial) {
-        boolean hot=isHovered(), pressed=down!=0 && System.nanoTime()-down<95_000_000L;
+        float elapsed=active && down!=0?(System.nanoTime()-down)/1_000_000f:Float.POSITIVE_INFINITY;
+        boolean hot=isHovered(), pressed=elapsed<PRESS_MS;
+        boolean animate=active && down!=0 && enabled() && motion() && !Option.FLASH_LIMIT.on();
+        float wave=animate?elapsed*Option.UI_SPEED.value()/(100f*RIPPLE_MS):1;
+        if(!pressed && wave>=1) down=0;
         if (active && hot && !inside) UiSounds.hover.run();
         inside=hot;
-        int x=getX(), y=getY()+(pressed && motion()?1:0), w=getWidth(), h=getHeight();
+        int x=getX(), y=getY()+(pressed && animate?1:0), w=getWidth(), h=getHeight();
         boolean focused=isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
         if(symbol!=null) {
-            g.fill(x,y,x+w,y+h,hot||focused?0xd6195d70:0xb0081427);
+            g.fill(x,y,x+w,y+h,pressed?0xf1073041:hot||focused?0xd6195d70:0xb0081427);
             g.outline(x,y,w,h,focused?JADE:hot?GOLD:0x99937851);
+            if(wave<1) ripple(g,x,y,w,h,wave);
             int size=h*2/3;
             icon(g,symbol,x+(w-size)/2,y+(h-size)/2,size);
         } else {
             button(g,x,y,w,h,active,hot,selected,pressed,focused);
             int room=w-Math.min(w/3,h*4/3);
+            if(wave<1) {
+                // Both inlays respond equally to keyboard and pointer activation. Keep the label clear.
+                int edge=(w-room)/2;
+                ripple(g,x,y,edge,h,wave);
+                ripple(g,x+w-edge,y,edge,h,wave);
+            }
             label(g,heading(getMessage()),x+w/2,y+h/2,room,Math.max(1,h*.046f),active?WHITE:MUTED);
         }
+    }
+
+    private static void ripple(GuiGraphicsExtractor g,int x,int y,int w,int h,float wave) {
+        if(w<4 || h<6) return;
+        g.enableScissor(x+1,y+1,x+w-1,y+h-1);
+        var pose=g.pose();
+        pose.pushMatrix().translate(x+w*.5f,y+h*.5f).scale(w/32f,h/32f).rotate((float)Math.PI/4);
+        for(int i=0;i<2;i++) {
+            float t=wave-i*.18f;
+            if(t<0) break;
+            int radius=2+Math.round(13*Timeline.ease(t));
+            int alpha=Math.round((1-t)*(i==0?180:90));
+            g.outline(-radius,-radius,radius*2,radius*2,alpha<<24 | 0xb3fff5);
+        }
+        pose.popMatrix();
+        g.disableScissor();
     }
 }
