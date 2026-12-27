@@ -38,6 +38,10 @@ abstract class AstralTitleMixin extends Screen {
     @Unique private void myriad$tool(int x,int y,int size,String icon,Component text,Runnable action) {
         addRenderableWidget(new AstralButton(x,y,size,size,text,false,icon,b->action.run()));
     }
+    @Unique private void myriad$worlds(Button single) {
+        if (Option.UI_LISTS.on()) minecraft.gui.setScreen(new WorldBrowser(this));
+        else myriad$invoke(single);
+    }
     @Unique private void myriad$invoke(Button b) {
         if(b.active) b.onPress(new KeyEvent(13,13,0));
     }
@@ -68,7 +72,7 @@ abstract class AstralTitleMixin extends Screen {
             }
         }
         var multi=myriad$action(0,multiplayer.getMessage(),()->myriad$invoke(multiplayer));
-        var solo=myriad$action(1,single.getMessage(),()->myriad$invoke(single));
+        var solo=myriad$action(1,single.getMessage(),()->myriad$worlds(single));
         myriad$action(2,text("archive"),()->minecraft.gui.setScreen(new HeroArchiveScreen(this)));
         var online=myriad$action(3,realms.getMessage(),()->myriad$invoke(realms));
         myriad$action(4,Component.translatable("menu.options"),()->minecraft.gui.setScreen(new ThemeScreen(this)));
@@ -86,7 +90,7 @@ abstract class AstralTitleMixin extends Screen {
         if (ReturnTargets.world(minecraft)!=null) myriad$tool(qx,l.y(1)+1,q,"play",text("continue"),()->{
             String id=ReturnTargets.world(minecraft);
             if(id!=null) minecraft.createWorldOpenFlows().openWorld(id,()->minecraft.gui.setScreen(this));
-            else myriad$invoke(single);
+            else myriad$worlds(single);
         });
         myriad$tool(topX,margin,s,"language",Component.translatable("options.language"),()->minecraft.gui.setScreen(
                 new LanguageSelectScreen(this,minecraft.options,minecraft.getLanguageManager())));

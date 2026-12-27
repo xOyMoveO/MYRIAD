@@ -65,7 +65,8 @@ final class NetworkClientSetup {
             context.responseSender().sendPacket(new NetworkProtocol.VersionPayload(NetworkProtocol.VERSION));
         });
         ClientConfigurationConnectionEvents.COMPLETE.register((listener, client) -> {
-            if (!MATCHED.remove(listener)) ClientConfigurationNetworking.getSender().disconnect(NetworkProtocol.mismatch());
+            if (!MATCHED.remove(listener) && ClientConfigurationNetworking.canSend(NetworkProtocol.VersionPayload.TYPE))
+                ClientConfigurationNetworking.getSender().disconnect(NetworkProtocol.mismatch());
         });
         ClientConfigurationConnectionEvents.DISCONNECT.register((listener, client) -> MATCHED.remove(listener));
 

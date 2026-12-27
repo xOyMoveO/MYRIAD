@@ -15,6 +15,20 @@ import net.minecraft.world.level.storage.LevelResource;
 /** Only remember successful joins. A previously saved server must still exist in the native list. */
 public final class ReturnTargets {
     private ReturnTargets() {}
+    private static java.lang.ref.WeakReference<Screen> source=new java.lang.ref.WeakReference<>(null);
+    private static ServerData pending;
+    public static void attempt(Screen parent,ServerData target) {
+        pending=Astral.title() && target!=null && !target.isRealm() && !target.isLan()?target:null;
+        source=new java.lang.ref.WeakReference<>(pending==null?null:parent);
+    }
+    public static boolean canRetry(Screen parent) {
+        return pending!=null && parent!=null && source.get()==parent && Minecraft.getInstance().allowsMultiplayer()
+                && ServerAddress.isValidAddress(pending.ip);
+    }
+    public static void retry(Screen parent) {
+        if(!canRetry(parent)) { Minecraft.getInstance().gui.setScreen(parent); return; }
+        ConnectScreen.startConnecting(parent,Minecraft.getInstance(),ServerAddress.parseString(pending.ip),pending,false,null);
+    }
     private static Path file(Minecraft mc,boolean server) {
         return mc.gameDirectory.toPath().resolve("config/myriad-last-"+(server?"server":"world")+".txt");
     }
@@ -22,6 +36,7 @@ public final class ReturnTargets {
         return UUID.nameUUIDFromBytes(address.getBytes(StandardCharsets.UTF_8)).toString();
     }
     public static void remember(Minecraft mc) {
+        pending=null; source.clear();
         if(!Astral.title()) return;
         var local=mc.getSingleplayerServer();
         var data=mc.getCurrentServer();

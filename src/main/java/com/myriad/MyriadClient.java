@@ -125,6 +125,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         com.myriad.client.LobbyClient.register();
         onRegisterGuiLayers();
         onRegisterKeyMappings();
+        com.myriad.client.gui.astral.ScreenDecorations.register();
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
                 (handler, sender, client) -> com.myriad.client.gui.astral.ReturnTargets.remember(client));
         onRegisterParticleProviders();
