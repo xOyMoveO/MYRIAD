@@ -78,6 +78,8 @@ public final class ClientDataHolder {
             LeapMotionClient.clear();
             LowHealthVignette.reset();
         }
+        if (phase() == GameManager.Phase.PLAYING && (payload.phaseId() != 1 || payload.training()
+                || payload.factionId() != data.factionId())) KillAnnouncementOverlay.clear();
         data = payload;
         if (!payload.modEnabled()) {
             com.myriad.client.state.SulanClientState.reset();

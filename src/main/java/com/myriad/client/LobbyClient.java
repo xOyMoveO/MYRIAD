@@ -30,6 +30,7 @@ public final class LobbyClient {
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.RemadePayload.TYPE, (payload, context) -> {
+            com.myriad.client.overlay.KillAnnouncementOverlay.clear();
             MatchBgm.fadeOutAndClear();
             context.client().setScreenAndShow(new LobbyScreen(true));
         });

@@ -16,6 +16,7 @@ public final class HudLayoutConfig {
         BUFFS("buffs", .96F, .08F, true),
         TARGET("target", .50F, .05F, true),
         OBJECTIVE("objective", .50F, .14F, true),
+        KILL_FEED("kill_feed", 1F, 0F, true),
         ANNOUNCEMENTS("announcements", .50F, .12F, true),
         PROMPTS("prompts", .50F, .50F, true),
         DPS("dps", .05F, .92F, true),

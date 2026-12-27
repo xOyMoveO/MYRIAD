@@ -151,6 +151,7 @@ public final class CombatRegressionTests {
         register("long_arena_stability", LongArenaStabilityChecks::run);
         register("map_config_commands", MapConfigCommandChecks::run);
         register("match_assists", MatchAssistChecks::run);
+        register("kill_announcements", com.myriad.game.match.KillAnnouncementChecks::run);
         register("match_economy", MatchEconomyChecks::run);
         register("match_void", MatchVoidChecks::run);
         register("mode_supply_cherry", ModeSupplyChecks::cherry);

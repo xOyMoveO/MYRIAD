@@ -156,6 +156,8 @@ python tools/mcpfabric/call-rpc.py myriad.presentation
 python tools/mcpfabric/call-rpc.py myriad.state --run-dir run-fabric-observer
 ```
 
+击杀观测事件 `kill_accepted` 在去重并调用岑渡和铆钉动作后记录。双端按 `round` 和 `killSequence` 核对同一条事件，`firstBlood`、`multiKill`、`killerName` 和 `victimName` 来自击杀包。紧急提示进入仲裁时记录 `kill_interrupted`。按客户端刻和 `sound_submission` 核对播报是否提交，动作回调执行不代表持械动画可见。
+
 先读 `get_status` / `myriad_state` 并确认 `aiPaused=false`；操作结束读回 `heldInputs=0`。`myriad.presentation` 为只读生产表现/声音提交观测，不作画面或听感评价；全部画面、音效听感、手感、流畅性和平衡结论由人验收。
 
 ## 第一人称固定机位截图

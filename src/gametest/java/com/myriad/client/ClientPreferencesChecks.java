@@ -87,6 +87,20 @@ final class ClientPreferencesChecks {
         for (var key : Option.values()) h.assertTrue(fresh.value(key)==key.initial,"Full reset " + key);
         for (var key : Element.values()) h.assertTrue(fresh.state(key).equals(HudLayoutConfig.defaults(key)),"Reset " + key);
         h.assertTrue(Files.readString(old).equals(legacy),"Legacy backup must not be rewritten");
+        var config = dir.resolve("myriad-client.json");
+        var previous = com.google.gson.JsonParser.parseString(Files.readString(config)).getAsJsonObject();
+        previous.getAsJsonObject("options").addProperty("KILLS", 0);
+        previous.getAsJsonObject("options").remove("KILL_SOUND");
+        previous.getAsJsonObject("hud").remove("kill_feed");
+        previous.getAsJsonObject("hud").getAsJsonObject("announcements").addProperty("visible", false);
+        Files.writeString(config, previous.toString());
+        var migrated = new ClientPreferences(dir, 800, 500);
+        h.assertTrue(migrated.value(Option.KILLS) == 0 && migrated.value(Option.KILL_SOUND) == 0
+                && !migrated.state(Element.KILL_FEED).visible(), "Legacy hidden and muted notices stay off");
+        migrated.change(Option.KILL_SOUND, 1);
+        var audioOnly = new ClientPreferences(dir, 800, 500);
+        h.assertTrue(audioOnly.value(Option.KILLS) == 0 && audioOnly.value(Option.KILL_SOUND) == 1,
+                "An explicit independent sound choice survives another restart");
         Files.writeString(dir.resolve("myriad-client.json"),"{broken");
         var recovered=new ClientPreferences(dir,800,500);
         try (var files=Files.list(dir)) {

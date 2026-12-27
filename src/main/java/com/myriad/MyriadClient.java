@@ -141,6 +141,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 com.myriad.registry.ModEntities.CHERRY_RIFT_MONSTER.get(), com.myriad.client.render.CherryRiftMonsterRenderer::new);
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register(
                 com.myriad.client.input.InputFeedback::allowMessage);
+        net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register(
+                com.myriad.client.overlay.KillAnnouncementOverlay::onMessage);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(
                 com.myriad.client.input.MeleeAttackBuffer::validate);
         net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_COMMAND.register(
@@ -177,6 +179,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.TutorialClient.tick(client);
             com.myriad.client.MatchBgm.tick(client);
+            com.myriad.client.overlay.KillAnnouncementOverlay.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
             com.myriad.client.render.BuildingAnimations.tick(client);
             var screen=client.gui.screen();

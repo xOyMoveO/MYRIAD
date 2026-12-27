@@ -114,9 +114,7 @@ final class NetworkClientSetup {
                 (payload, context) -> com.myriad.client.RespawnSpectatorView.update(
                 payload.active(), payload.targetName()));
         ClientPlayNetworking.registerGlobalReceiver(KillAnnouncementPayload.TYPE,
-                (payload, context) -> com.myriad.client.overlay.KillAnnouncementOverlay.show(
-                payload.killerId(), payload.killerName(), payload.victimId(),
-                payload.victimName(), payload.multiKill()));
+                (payload, context) -> com.myriad.client.overlay.KillAnnouncementOverlay.show(payload));
         ClientPlayNetworking.registerGlobalReceiver(MatchTabPayload.TYPE,
                 (payload, context) -> com.myriad.client.overlay.MatchTabOverlay.update(payload));
         ClientPlayNetworking.registerGlobalReceiver(TeamStatusPayload.TYPE,
@@ -166,10 +164,10 @@ final class NetworkClientSetup {
                 payload.entityId(), payload.hp(), payload.maxHp()));
         ClientPlayNetworking.registerGlobalReceiver(MatchStartedPayload.TYPE,
                 (payload, context) -> {
+            com.myriad.client.overlay.KillAnnouncementOverlay.begin(payload);
+            if (payload.resume()) return;
             com.myriad.client.overlay.CombatStatsPanel.reset();
             com.myriad.client.state.MatchResultsStore.clear();
-            com.myriad.client.overlay.TowerAlertOverlay.clear();
-            com.myriad.client.overlay.KillAnnouncementOverlay.clear();
             com.myriad.client.RespawnSpectatorView.reset();
             com.myriad.client.MatchBgm.onMatchStarted();
         });
@@ -177,7 +175,10 @@ final class NetworkClientSetup {
                 (payload, context) -> com.myriad.client.overlay.CombatStatsPanel.record(
                 payload.kind(), payload.amount(), payload.source()));
         ClientPlayNetworking.registerGlobalReceiver(MatchResultsPayload.TYPE,
-                (payload, context) -> com.myriad.client.state.MatchResultsStore.receive(payload));
+                (payload, context) -> {
+                    com.myriad.client.overlay.KillAnnouncementOverlay.clear();
+                    com.myriad.client.state.MatchResultsStore.receive(payload);
+                });
         ClientPlayNetworking.registerGlobalReceiver(OpenPickScreenPayload.TYPE,
                 (payload, context) -> {
             if (net.minecraft.client.Minecraft.getInstance().player != null) {

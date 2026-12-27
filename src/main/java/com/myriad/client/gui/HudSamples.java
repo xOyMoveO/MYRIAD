@@ -64,9 +64,10 @@ final class HudSamples {
                         g.text(f,ClientOptionsScreen.text("buff"),w-92,2,0xff7dead2);
                         g.text(f,"+15%   00:08",w-92,15,0xffffffff);
                     }
+                    case KILL_FEED -> com.myriad.client.overlay.KillAnnouncementOverlay.preview(g, f, w);
                     case ANNOUNCEMENTS -> {
                         g.fill(12,4,w-12,h-4,0xc0182126);
-                        g.centeredText(f,"Aster    ✦    Echo",cx,cy-4,0xffffcd78);
+                        g.centeredText(f,Component.translatable("hud.myriad.tower_warning"),cx,cy-4,0xffffcd78);
                     }
                     default -> {}
                 }

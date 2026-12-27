@@ -19,6 +19,7 @@
     "AbilityPresentationMixin",
     "RivetHammerContactMixin",
     "LuoxiaBowPoseMixin",
+    "KillPresentationMixin",
     "SoundPresentationMixin"
   ],
   "injectors": {

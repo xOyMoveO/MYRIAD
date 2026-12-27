@@ -195,10 +195,9 @@ public class HudOverlay implements HudElement {
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TARGET, () -> renderTargetHealth(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.OBJECTIVE, () -> renderVeinStatus(gui, font));
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> {
-            if (Option.KILLS.on()) KillAnnouncementOverlay.render(gui, font);
-            TowerAlertOverlay.render(gui, font);
-        });
+        if (KillAnnouncementOverlay.isActive()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.KILL_FEED,
+                () -> KillAnnouncementOverlay.render(gui, font));
+        HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         DpsTracker.render(gui, font, combatLayout);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.COMBAT_STATS,
                 () -> CombatStatsPanel.render(gui, font));
