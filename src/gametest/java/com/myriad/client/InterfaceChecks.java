@@ -1,5 +1,6 @@
 package com.myriad.client;
 
+import com.myriad.client.gui.astral.Opening;
 import com.myriad.client.gui.astral.Timeline;
 import com.myriad.client.gui.astral.TitleLayout;
 import com.myriad.client.state.ClientPreferences;
@@ -23,6 +24,15 @@ final class InterfaceChecks {
                 h.assertTrue(l.stride()>l.height(),"touch targets overlap");
             }
         }
+        h.assertTrue(Opening.durationMillis(0,false,true)==7000,"first visit must get the full sequence");
+        h.assertTrue(Opening.durationMillis(0,true,true)==2000,"return visit must get a short sequence");
+        h.assertTrue(Opening.durationMillis(1,false,true)==2000,"first visit must respect short mode");
+        h.assertTrue(Opening.durationMillis(2,false,true)==0,"disabled intro");
+        h.assertTrue(Opening.durationMillis(0,false,false)==0,"motion limit");
+        h.assertTrue(Opening.percent(0)==0 && Opening.percent(1)==100,"reload endpoints");
+        h.assertTrue(Opening.percent(.9999f)==99,"premature completion");
+        for (float invalid:new float[]{Float.NaN, Float.POSITIVE_INFINITY, -.03f, 1.1f})
+            h.assertTrue(Opening.percent(invalid)==-1,"untrusted reload fraction");
         int[] now={0}, calls={0};
         var t=new Timeline(100,()->now[0]).at(50,()->calls[0]++).at(99,()->calls[0]++);
         now[0]=49;
@@ -44,6 +54,15 @@ final class InterfaceChecks {
             h.assertTrue(saved.value(Option.ANIMATIONS)==0 && saved.value(Option.UI_QUALITY)==1,"preference migration");
             h.assertTrue(existing.snapshot().equals(saved.snapshot()),"HUD moved");
             Files.delete(dir.resolve("myriad-client.json"));
+            var file=dir.resolve("myriad-client.json");
+            Files.createDirectory(file);
+            existing.change(Option.UI_MODE,1);
+            h.assertTrue(existing.canRetrySave() && existing.value(Option.UI_MODE)==1,"failed save loses preference");
+            Files.delete(file);
+            existing.save();
+            h.assertTrue(!existing.failed() && !existing.canRetrySave(),"retry did not clear save error");
+            h.assertTrue(new ClientPreferences(dir,480,270).value(Option.UI_MODE)==1,"retry lost latest preference");
+            Files.delete(file);
             Files.delete(dir);
         } catch(IOException e) { throw new AssertionError(e); }
     }

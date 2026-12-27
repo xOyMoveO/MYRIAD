@@ -30,6 +30,20 @@ public final class ThemeScreen extends Screen {
     private final EnumMap<Option,Integer> original=new EnumMap<>(Option.class);
     private final List<Option> filtered=new ArrayList<>();
     private EditBox search;
+    private AstralButton retry;
+    private static Component restrictedReason() {
+        if (UI_MODE.value()!=0) return text("motion_mode", valueOf(UI_MODE));
+        if (UI_QUALITY.value()==0) return text("motion_quality");
+        if (!ANIMATIONS.on()) return text("motion_off");
+        return null;
+    }
+    private static boolean motionSetting(Option item) {
+        return switch(item) {
+            case UI_BACKGROUND, UI_PARTICLES, UI_BLUR, UI_SPEED, UI_INTRO -> true;
+            case ANIMATIONS -> UI_MODE.value()!=0 || UI_QUALITY.value()==0;
+            default -> false;
+        };
+    }
     private String query="";
     private int gap,top,bottom,left,side,row,offset,count,col,control,first,preview;
     private boolean refresh;
@@ -64,6 +78,15 @@ public final class ThemeScreen extends Screen {
         control=col+(space-preview)*55/100;
         first=top+row+3*gap;
         count=Math.max(1,Math.min(7,(bottom-first-gap)/row));
+        int retryWidth=Math.clamp(side,46,120);
+        int retryHeight=Math.min(top-2*gap,row);
+        retry=addRenderableWidget(new AstralButton(width-left-retryWidth,(top-retryHeight)/2,
+                retryWidth,retryHeight,text("retry"),false,()->{
+            ClientPreferences.get().save();
+            syncRetry();
+        }));
+        retry.setTooltip(Tooltip.create(Component.translatable("myriad.options.failed")));
+        syncRetry();
         var o=minecraft.options;
         link(0,"base",()->open(new OptionsScreen(this,o)));
         link(1,"video",()->open(new VideoSettingsScreen(this,minecraft,o)));
@@ -113,7 +136,12 @@ public final class ThemeScreen extends Screen {
         if(defaults) values.replaceAll((o,v)->o.initial);
         ClientPreferences.get().updateOptions(values);
     }
+    private void syncRetry() {
+        retry.visible=retry.active=ClientPreferences.get().canRetrySave();
+        if (!retry.visible && retry.isFocused()) setInitialFocus(search);
+    }
     @Override public void tick() {
+        syncRetry();
         if(refresh) { refresh=false; rebuildWidgets(); setInitialFocus(search); }
     }
     @Override public boolean keyPressed(KeyEvent e) {
@@ -146,16 +174,25 @@ public final class ThemeScreen extends Screen {
         panel(g,left,top,side,bottom-top);
         panel(g,col,top,right-col,bottom-top);
         label(g,heading(text("interface")),col+(control-col)/2,top+gap+row/2,control-col-2*gap,row*.055f,GOLD);
+        Component reason=restrictedReason();
         if(filtered.isEmpty()) label(g,text("no_hits"),(col+right-preview)/2,first+row,right-preview-col-gap,1,MUTED);
         for(int i=0;i<count && offset+i<filtered.size();i++) {
             int y=first+i*row;
             var item=filtered.get(offset+i);
-            label(g,body(text(key(item))),(col+control)/2,y+(row-gap)/2,control-col-3*gap,Math.max(1,row*.036f),WHITE);
+            label(g,body(text(key(item))),(col+control)/2,y+(row-gap)/2,control-col-3*gap,Math.max(1,row*.036f),reason!=null && motionSetting(item)?MUTED:WHITE);
             g.fill(col+gap,y+row-gap/2,right-preview-gap,y+row-gap/2+1,0x337ec5df);
         }
         if(preview>0) {
             int x=right-preview, w=preview-2*gap, h=w*9/16;
             image(g,"title",x,first,w,h);
+            if (motion() && UI_BACKGROUND.on() && UI_PARTICLES.on()) {
+                g.enableScissor(x,first,x+w,first+h);
+                g.pose().pushMatrix().translate(x,first);
+                float t=(System.nanoTime()%60_000_000_000L)/1e9f*UI_SPEED.value()/100f;
+                Opening.stars(g,w,h,t,UI_PARTICLES.value()*UI_QUALITY.value()/5);
+                g.pose().popMatrix();
+                g.disableScissor();
+            }
             g.outline(x,first,w,h,GOLD);
             label(g,heading(text("theme")),x+w/2,first+h+row/2,w,row*.048f,GOLD);
             label(g,body(valueOf(UI_MODE)),x+w/2,first+h+row*3/2,w,row*.038f,WHITE);
@@ -168,8 +205,18 @@ public final class ThemeScreen extends Screen {
         }
         int page=filtered.isEmpty()?0:1+(offset+count-1)/count;
         int pages=(filtered.size()+count-1)/count;
-        if(pages>1) label(g,digits(Component.literal(page+" / "+pages)),width-left-side/2,top/2,side,Math.max(1,row*.034f),MUTED);
-        if(ClientPreferences.get().failed()) g.text(font,Component.translatable("myriad.options.failed"),width/2,gap,RED);
+        var prefs=ClientPreferences.get();
+        int noticeLeft=left+top+side+gap;
+        int noticeRight=right-(retry.visible?retry.getWidth()+gap:prefs.failed()?0:side);
+        if (!prefs.failed() && pages>1) {
+            label(g,digits(Component.literal(page+" / "+pages)),right-side/2,top/2,side,Math.max(1,row*.034f),MUTED);
+        }
+        if (prefs.failed() || reason!=null) {
+            Component notice=prefs.failed() ? prefs.canRetrySave() ?
+                    Component.translatable("myriad.options.failed") : text("save_protected") : reason;
+            label(g,body(notice),(noticeLeft+noticeRight)/2,top/2,noticeRight-noticeLeft,
+                    Math.max(1,row*.034f),prefs.failed()?RED:GOLD);
+        }
         super.extractRenderState(g,mx,my,dt);
     }
     /** Secondary navigation stays quiet until it is current, hovered or focused. */

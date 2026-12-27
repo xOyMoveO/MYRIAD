@@ -6,6 +6,7 @@ import com.myriad.client.state.ClientPreferences.Option;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
+import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.options.*;
@@ -25,6 +26,8 @@ abstract class AstralTitleMixin extends Screen {
     @Unique private final Opening myriad$opening=new Opening();
     @Unique private TitleLayout myriad$layout;
     @Unique private int myriad$music=80;
+    @Unique private int myriad$skipKey=Integer.MIN_VALUE;
+    @Unique private boolean myriad$skipClick;
     @Unique private AstralButton myriad$default;
     protected AstralTitleMixin(Component title) { super(title); }
 
@@ -36,8 +39,8 @@ abstract class AstralTitleMixin extends Screen {
         var l=myriad$layout;
         return addRenderableWidget(new AstralButton(l.left(),l.y(row),l.width(),l.height(),name,row==0,action));
     }
-    @Unique private void myriad$tool(int x,int y,int size,String icon,Component text,Runnable action) {
-        addRenderableWidget(new AstralButton(x,y,size,size,text,false,icon,b->action.run()));
+    @Unique private AstralButton myriad$tool(int x,int y,int size,String icon,Component text,Runnable action) {
+        return addRenderableWidget(new AstralButton(x,y,size,size,text,false,icon,b->action.run()));
     }
     @Unique private void myriad$worlds(Button single) {
         if (Option.UI_LISTS.on()) minecraft.gui.setScreen(new WorldBrowser(this));
@@ -50,12 +53,18 @@ abstract class AstralTitleMixin extends Screen {
     private void myriad$init(CallbackInfo ci) {
         myriad$layout=null;
         myriad$default=null;
-        if (!Astral.title() || width<300 || height<180) return;
+        if (!Astral.title() || width<300 || height<180) {
+            myriad$opening.skip();
+            return;
+        }
         var multiplayer=myriad$find("menu.multiplayer");
         var single=myriad$find("menu.singleplayer");
         var realms=myriad$find("menu.online");
         var quit=myriad$find("menu.quit");
-        if(multiplayer==null || single==null || realms==null || quit==null) return;
+        if(multiplayer==null || single==null || realms==null || quit==null) {
+            myriad$opening.skip();
+            return;
+        }
         var l=myriad$layout=TitleLayout.of(width,height);
         int s=l.toolbar(),gap=s+3,margin=Math.max(5,s/2);
         int topX=width-margin-3*gap, bottom=height-s-margin/2;
@@ -103,7 +112,11 @@ abstract class AstralTitleMixin extends Screen {
             minecraft.options.save();
         });
         int replay=width-margin-s;
-        myriad$tool(replay,bottom,s,"replay",text("replay"),myriad$opening::replay);
+        var replayButton=myriad$tool(replay,bottom,s,"replay",text("replay"),myriad$opening::replay);
+        if(!motion()) {
+            replayButton.active=false;
+            replayButton.setTooltip(Tooltip.create(text("opening.motion")));
+        }
         myriad$tool(replay-gap,bottom,s,Option.MATCH_BGM.on()?"music":"muted",text("music"),()->{
             if (Option.MATCH_BGM.on()) { myriad$music=Option.MATCH_BGM.value(); Option.MATCH_BGM.set(0); }
             else Option.MATCH_BGM.set(myriad$music);
@@ -124,6 +137,11 @@ abstract class AstralTitleMixin extends Screen {
         var l=myriad$layout;
         if(l==null) return;
         ci.cancel();
+        float opening=myriad$opening.frame();
+        if(opening<6) {
+            myriad$opening.draw(g,width,height,l,opening);
+            return;
+        }
         scene(g,"title",width,height);
         if(motion() && Option.UI_BACKGROUND.on()) {
             float t=(System.nanoTime()%900_000_000_000L)/1e9f;
@@ -135,19 +153,43 @@ abstract class AstralTitleMixin extends Screen {
             g.fillGradient(0,0,height,width/2,0xea080f20,0);
             g.pose().popMatrix();
         }
-        image(g,"logo",l.logoX(),l.logoY(),l.logoWidth(),l.logoWidth()*3/4);
+        if(opening>=7) image(g,"logo",l.logoX(),l.logoY(),l.logoWidth(),l.logoWidth()*3/4);
         label(g,body(Component.literal("Minecraft "+net.minecraft.SharedConstants.getCurrentVersion().name()+"  /  Fabric")),
                 l.toolbar()*2+width/8,height-l.toolbar()*3/4,width/4,Math.max(1,l.toolbar()*.042f),WHITE);
-        super.extractRenderState(g,mx,my,dt);
-        myriad$opening.draw(g,width,height,l.logoX(),l.logoY(),l.logoWidth(),l.logoWidth()*3/4);
+        // No hover sound or pointer tooltip from the controls under the moving logo.
+        super.extractRenderState(g,opening<7 ? -1 : mx,opening<7 ? -1 : my,dt);
+        myriad$opening.draw(g,width,height,l,opening);
     }
     @Inject(method="mouseClicked",at=@At("HEAD"),cancellable=true)
     private void myriad$mouse(MouseButtonEvent e,boolean twice,CallbackInfoReturnable<Boolean> ci) {
-        if(myriad$layout!=null) ci.setReturnValue(myriad$opening.skip() || super.mouseClicked(e,twice));
+        if(myriad$layout==null) return;
+        boolean skipped=myriad$opening.skip();
+        boolean second=twice && myriad$skipClick;
+        myriad$skipClick=skipped;
+        ci.setReturnValue(skipped || second || super.mouseClicked(e,twice));
     }
     @Override public boolean keyPressed(KeyEvent e) {
-        return myriad$opening.skip() || super.keyPressed(e);
+        if(myriad$layout!=null) {
+            if(myriad$skipKey==e.key()) return true;
+            // KeyboardHandler still calls Screen during a loading overlay, unlike MouseHandler.
+            if(minecraft.gui.overlay() instanceof LoadingOverlay || myriad$opening.skip()) {
+                myriad$skipKey=e.key();
+                return true;
+            }
+        }
+        return super.keyPressed(e);
+    }
+    @Override public boolean keyReleased(KeyEvent e) {
+        if(myriad$skipKey==e.key()) {
+            myriad$skipKey=Integer.MIN_VALUE;
+            return true;
+        }
+        return super.keyReleased(e);
     }
     @Inject(method="removed",at=@At("HEAD"))
-    private void myriad$dispose(CallbackInfo ci) { myriad$opening.skip(); }
+    private void myriad$dispose(CallbackInfo ci) {
+        myriad$opening.skip();
+        myriad$skipKey=Integer.MIN_VALUE;
+        myriad$skipClick=false;
+    }
 }
