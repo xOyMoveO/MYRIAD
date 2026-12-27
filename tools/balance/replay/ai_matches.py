@@ -15,8 +15,11 @@ from statistics import NormalDist
 
 SIDES = ("guardian", "destruction")
 TIERS = ("easy", "normal", "hard")
-NAMES = dict(chixiao="赤霄", fenjue="焚诀", hanze="寒泽", luoxia="落霞", qingluo="青萝", tianxing="天刑",
-             guardian="守护", destruction="毁灭", easy="简单", normal="普通", hard="困难")
+HERO_NAMES = dict(chixiao="赤霄", fenjue="焚诀", hanze="寒泽", luoxia="落霞", qingluo="青萝", tianxing="天刑",
+                  rivet="铆钉", keheng="刻衡", yunsheng="云笙", cendu="岑渡", yike="伊珂", lingyuan="凌渊",
+                  yingxiao="夜影", sulan="素岚", xuanchen="墨尘", shuo="朔", yinzhe="殷蛰", qinuo="奇诺",
+                  jie="界", huzuo="胡作、胡为")
+NAMES = dict(HERO_NAMES, guardian="守护", destruction="毁灭", easy="简单", normal="普通", hard="困难")
 ASSIST = {"damage": 100, "tank": 100, "income": 100}
 RESULT = re.compile(r'\[ai-full\] winner="?(guardian|destruction)"? crystal=(\d+) report=([^\r\n]+)')
 CONDITIONS = ("arenaId", "scenarioId", "tempo", "seed")
@@ -41,9 +44,13 @@ def number(value):
     return type(value) in (float, int) and math.isfinite(value) and value >= 0
 
 
-def validate(data, assume_default_assist=False):
+def validate(data, assume_default_assist=False, *, budget_profile=None):
     """Return True iff the old format needed an explicit assumption on all six seats."""
     require(isinstance(data, dict), "invalid_object")
+    if budget_profile is None:
+        require("budgetProfile" not in data, "synthetic_budget_experiment")
+    else:
+        require(data.get("budgetProfile") == budget_profile, "mismatched_budget_profile")
     require(data.get("final") is True and data.get("endReason") == "crystal", "not_crystal_finish")
     require(data.get("winner") in SIDES, "invalid_winner")
     require(isinstance(data.get("matchId"), str) and data["matchId"].strip(), "missing_match_id")
@@ -64,11 +71,22 @@ def validate(data, assume_default_assist=False):
                 and re.fullmatch("[a-z][a-z0-9_]*", s["hero"]) for s in seats), "invalid_seat")
     require({s["seatIndex"] for s in seats} == set(range(6)) and len({s["hero"] for s in seats}) == 6
             and sum(s["faction"] == SIDES[0] for s in seats) == 3, "invalid_roster")
+    actual = {s["hero"]: s.get("buildName") for s in seats}
+    options = HERO_BUILDS
+    if "buildOptions" in data:
+        # The running JVM exports [hero, A, B] in draft order. Numeric archives retain their fixed order.
+        rows = data["buildOptions"]
+        require(isinstance(rows, list) and len(rows) == 6
+                and all(isinstance(row, list) and len(row) == 3 and row[1] != row[2]
+                        and all(isinstance(v, str) and v.strip() for v in row) for row in rows),
+                "invalid_build_options")
+        options = {hero: (a, b) for hero, a, b in rows}
+        require(options.keys() == actual.keys() and all(actual[h] in pair for h, pair in options.items()),
+                "mismatched_build_options")
     if "forcedBuilds" in data:
         code = data["forcedBuilds"]
         require(isinstance(code, str) and re.fullmatch("[AB]{6}", code), "invalid_forced_builds")
-        actual = {s["hero"]: s.get("buildName") for s in seats}
-        require(all(actual.get(hero) == names[flag == "B"] for (hero, names), flag in zip(HERO_BUILDS.items(), code)),
+        require(all(actual.get(hero) == names[flag == "B"] for (hero, names), flag in zip(options.items(), code)),
                 "mismatched_forced_builds")
     assumed = all("assistPercent" not in s for s in seats)
     if assumed:
@@ -181,10 +199,37 @@ def wins(flags):
             "wilson95": [0 if count == 0 else center - margin, 1 if count == n else center + margin]}
 
 
+def build_profile(data):
+    """Keep pair keys independent of which team was listed first or which side it played."""
+    profile = {"forcedBuilds": data["forcedBuilds"]} if "forcedBuilds" in data else {}
+    if "buildOptions" in data:
+        options = {h: (a, b) for h, a, b in data["buildOptions"]}
+        order = HERO_BUILDS if options.keys() == HERO_BUILDS.keys() else sorted(options)
+        profile["buildOptions"] = {h: options[h] for h in order}
+        if "forcedBuilds" in data:
+            flags = dict(zip(options, data["forcedBuilds"]))
+            profile["forcedBuilds"] = "".join(flags[h] for h in order)
+    return profile
+
+
+def seat_actions(seat):
+    def count(n):
+        return type(n) is int and n >= 0
+
+    def slots(key):
+        values = seat.get(key)
+        return values if isinstance(values, list) and len(values) == 4 and all(map(count, values)) else None
+
+    directives = seat.get("directiveTicks")
+    return {"basicAccepted": seat.get("basicAccepted") if count(seat.get("basicAccepted")) else None,
+            "skillAccepted": slots("skillAccepted"), "skillRejected": slots("skillRejected"),
+            "directiveTicks": directives if isinstance(directives, dict) and all(map(count, directives.values())) else None}
+
+
 def match(path, raw, assumed, data, legacy):
     seats = [{"index": s["seatIndex"], "hero": s["hero"], "side": s["faction"], "tier": s["difficulty"],
               "build": s.get("buildName"), "stationaryStances": s.get("stationaryStances"),
-              "metrics": seat_metrics(s, data["durationSeconds"])}
+              **seat_actions(s), "metrics": seat_metrics(s, data["durationSeconds"])}
              for s in sorted(data["seats"], key=lambda r: r["seatIndex"])]
     perf = data.get("matchAiPerf")
     if not isinstance(perf, dict) or not number(perf.get("samples")) or abs(perf["samples"] - data["elapsedTicks"]) > 1:
@@ -194,7 +239,7 @@ def match(path, raw, assumed, data, legacy):
                **{k: perf[k] if number(perf.get(k)) else None for k in ("p95Ms", "p99Ms", "maxMs")},
                **means([s["metrics"] for s in seats])}
     return {"matchId": data["matchId"], "file": path.name, "sha256": hashlib.sha256(raw).hexdigest(),
-            **({"forcedBuilds": data["forcedBuilds"]} if "forcedBuilds" in data else {}),
+            **build_profile(data),
             **{k: data.get(k) for k in (*CONDITIONS, *SOURCES)}, "legacyFixture": legacy,
             "assumedAssist": assumed, "winner": data["winner"], "seats": seats, "metrics": metrics}
 
@@ -344,10 +389,11 @@ def build_contrasts(matches):
         if not complete(m) or not m["rulesSha256"] or not (m["sourceId"] or m["sourceSha"]):
             continue
         actual = {s["hero"]: s["build"] for s in m["seats"]}
-        if any(actual.get(h) not in names for h, names in HERO_BUILDS.items()):
+        options = m.get("buildOptions", HERO_BUILDS)
+        if any(actual.get(h) not in names for h, names in options.items()):
             continue
-        code = "".join("AB"[names.index(actual[h])] for h, names in HERO_BUILDS.items())
-        for i, hero in enumerate(HERO_BUILDS):
+        code = "".join("AB"[names.index(actual[h])] for h, names in options.items())
+        for i, hero in enumerate(options):
             other = code[:i] + "*" + code[i+1:]
             key = condition(m), tuple(m[k] for k in SOURCES), hero, other
             blocks[key][code[i] == "B"].append(m)
@@ -358,7 +404,8 @@ def build_contrasts(matches):
         def average(games):
             return means([s["metrics"] for m in games for s in m["seats"] if s["hero"] == hero])
         a, b = groups
-        rows.append({"hero": hero, "otherBuilds": other, **{k:a[0][k] for k in (*CONDITIONS, *SOURCES)},
+        rows.append({"hero": hero, "otherBuilds": other, "heroOrder": list(a[0].get("buildOptions", HERO_BUILDS)),
+                     **{k:a[0][k] for k in (*CONDITIONS, *SOURCES)},
                      "a": [m["matchId"] for m in a], "b": [m["matchId"] for m in b],
                      "bMinusA": difference(average(b), average(a))})
     return rows
@@ -471,6 +518,32 @@ def table(lines, columns, rows):
     lines.append("")
 
 
+def roster_details(lines, matches):
+    def main_order(seat):
+        ticks = seat["directiveTicks"]
+        return label(max(ticks, key=ticks.get)) if ticks and any(ticks.values()) else "—"
+
+    def slots(values):
+        return "/".join(map(str, values)) if values is not None else "—"
+
+    games = [m for m in matches if "buildOptions" in m]
+    if not games:
+        return
+    lines += ["### 自选阵容逐局与逐席记录", "", "只列按 ID 选角的自然完局。普攻和技能按服务端接受次数统计，"
+              "不代表命中次数。主要指令取累计时间最长的一项，完整分布见 JSON。", ""]
+    table(lines, ["局号", "种子", "拆晶方", "首塔秒", "完局秒", "AI P95 毫秒", "AI P99 毫秒"],
+          ([m["matchId"][:8], m["seed"], label(m["winner"]),
+            *[fmt(m["metrics"][k], 2) for k in ("firstTowerSeconds", "durationSeconds", "p95Ms", "p99Ms")]]
+           for m in games))
+    table(lines, ["局号／席", "阵营", "角色", "难度", "构筑", "普攻", "Q/W/E/R", "技能拒绝", "英雄伤害／分",
+                  "等级", "累计金币", "主要指令", "撤退 %", "卡住 %"],
+          ([f'{m["matchId"][:8]}／{s["index"]}', *[label(s[k]) for k in ("side", "hero", "tier", "build")],
+            fmt(s["basicAccepted"], 0), slots(s["skillAccepted"]), slots(s["skillRejected"]),
+            fmt(s["metrics"]["heroDamagePerMin"]), s["metrics"]["level"], s["metrics"]["totalGoldEarned"],
+            main_order(s), fmt(s["metrics"]["retreatPct"], 2), fmt(s["metrics"]["stuckPct"], 2)]
+           for m in games for s in m["seats"]))
+
+
 def markdown(report):
     lines = ["# AI 补位对局 · 整局比较", "", "样本仅含双方各三名 AI、正常拆毁水晶的对局。"
              "每场只算一次，难度与数值辅助分开。所有提醒供平衡评审参考。", ""]
@@ -501,6 +574,7 @@ def markdown(report):
         if set(forced) != {"按种子"}:
             lines += ["构筑选择为 " + "、".join(f"{code} × {n}" for code, n in forced.items()) +
                       "。下方全局、角色和难度汇总含不同构筑，单英雄差值另列。", ""]
+        roster_details(lines, data["matches"])
         if data["buildContrasts"]:
             lines += ["### 单英雄构筑对照", "",
                       "同一版本、种子、场景、双方阵容和难度，另五人实际构筑相同。星号为改变的英雄。"

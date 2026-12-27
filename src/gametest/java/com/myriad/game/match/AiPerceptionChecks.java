@@ -1,16 +1,29 @@
 package com.myriad.game.match;
 
+import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.huzuo.ActorEntity;
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinState;
+import com.myriad.character.skills.qinuo.QinuoControls;
+import com.myriad.character.skills.qinuo.QinuoState;
+import com.myriad.combat.BasicAttackAssist;
+import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
+import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.MonsterType;
 import com.myriad.game.arena.TacticalSupplySystem;
@@ -47,11 +60,11 @@ public final class AiPerceptionChecks {
             var gm = GameManager.get();
             suite.check(gm.startSeatedMatch(server, List.of(), List.of(
                     MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.EASY, AiStatAssist.NONE, "chixiao"),
-                    MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE, "hanze"),
-                    MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "qingluo"),
+                    MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE, "fenjue"),
+                    MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "lingyuan"),
                     MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE, "luoxia"),
-                    MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE, "fenjue"),
-                    MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE, "tianxing"))),
+                    MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE, "huzuo"),
+                    MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE, "qinuo"))),
                     "three difficulties share one team view");
             long now = server.overworld().getGameTime();
             for (int i = 0; i < 750 && gm.getPhase() != GameManager.Phase.PLAYING; i++) {
@@ -76,6 +89,14 @@ public final class AiPerceptionChecks {
             checkVisibleCues(suite, viewers, target);
             checkPhysicalCover(suite, viewers, target);
             checkCampKnowledge(suite, viewers, target, crab);
+            for (var viewer : viewers) {
+                if (AiMatchRuntime.seat(viewer.getUUID()).difficulty() == AiDifficulty.EASY) continue;
+                for (var ai : AiMatchRuntime.aiPlayers()) {
+                    ai.setPos(viewers.contains(ai) ? 270.5 : 403.5, 64, 92.5);
+                }
+                checkActors(suite, viewer);
+                checkEmplacement(suite, viewer);
+            }
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -90,6 +111,132 @@ public final class AiPerceptionChecks {
     private static AiObservation observe(AiHeroPlayer viewer) {
         return AiPerceptionBuilder.observe(viewer.level(), viewer, AiMatchRuntime.seat(viewer.getUUID()),
                 viewer.level().getGameTime());
+    }
+
+    private static AiHeroPlayer owner(String id) {
+        var owner = AiMatchRuntime.aiPlayers().stream()
+                .filter(ai -> id.equals(AiMatchRuntime.seat(ai.getUUID()).lockedCharacterId())).findFirst().orElseThrow();
+        AbilityRuntime.clear(owner);
+        var data = PlayerDataProvider.get(owner);
+        data.setSkillLevel(FirstGroupSkills.node(id, 3).getId(), 1);
+        data.clearSkillCooldowns();
+        data.setMana(200);
+        return owner;
+    }
+
+    private static void face(AiHeroPlayer viewer, Vec3 aim) {
+        var delta = aim.subtract(viewer.getEyePosition());
+        viewer.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
+        viewer.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance())));
+    }
+
+    /** Hold the scene still for one reaction interval. Only recovery and turn completion
+     * are scripted. Both old and expanded policies have to choose and submit the attack. */
+    private static AiReactionBuffer shoot(ArenaFixtureChecks.Suite suite, AiHeroPlayer viewer, Vec3 expected) {
+        var seat = AiMatchRuntime.seat(viewer.getUUID());
+        var type = CharacterType.byId(seat.lockedCharacterId());
+        var router = new AiHeroCombatRouter(type, new AiProgressionManager(type, false), null, null);
+        var memory = new AiReactionBuffer(seat.difficulty(), 379);
+        var obs = observe(viewer);
+        long now = obs.tick();
+        memory.ingest(obs, now);
+        memory.flushAvailable(now + memory.profile().minDelayTicks() - 1);
+        suite.check(memory.latestAvailable() == null, seat.difficulty() + " no early target");
+        now += memory.profile().maxDelayTicks();
+        suite.clock(now);
+        memory.flushAvailable(now);
+        var delayed = memory.latestAvailable().withSelf(observe(viewer).self());
+        var micro = new AiMicroEngine.Decision(AiMicroEngine.Stance.POKE, null, null,
+                viewer.position(), null, Vec3.ZERO, false, false);
+        VanillaMeleeAttack.resetAttackRecovery(viewer);
+        var choice = router.prepareAimAndMove(viewer, seat, delayed, memory, micro, now);
+        suite.check(expected.equals(choice.aimPoint()), seat.difficulty() + " aims at " + expected + " got " + choice.aimPoint());
+        face(viewer, choice.aimPoint());
+        router.onTickCombat(viewer, seat, delayed, memory, micro, viewer.motion(), AiActionGateway.INSTANCE, now);
+        return memory;
+    }
+
+    private static void rejected(ArenaFixtureChecks.Suite suite, AiHeroPlayer viewer, Vec3 aim) {
+        face(viewer, aim);
+        VanillaMeleeAttack.resetAttackRecovery(viewer);
+        var result = AiActionGateway.INSTANCE.meleeAttackBuffered(viewer);
+        suite.check(!result.accepted() && "attack_target".equals(result.reason()), "stale or blocked target " + result);
+    }
+
+    private static void checkActors(ArenaFixtureChecks.Suite suite, AiHeroPlayer viewer) {
+        var twins = owner("huzuo");
+        twins.setPos(332.5, 64, 92.5);
+        twins.setYRot(90);
+        TwinState.tick(twins);
+        suite.check(AiActionGateway.INSTANCE.twinInput(twins, 1), "stand-in W creates a paper actor");
+        for (int i = 0; i < 3; i++) {
+            suite.clock(twins.level().getGameTime() + 1);
+            TwinState.tick(twins);
+        }
+        var bodies = twins.level().getEntitiesOfClass(ActorEntity.class, twins.getBoundingBox().inflate(6));
+        var paper = bodies.stream().filter(ActorEntity::paper).findFirst().orElseThrow();
+        var reserve = bodies.stream().filter(b -> !b.paper()).findFirst().orElseThrow();
+        var point = paper.getBoundingBox().getCenter();
+        var partner = reserve.getBoundingBox().getCenter();
+        twins.setPos(403.5, 64, 92.5);
+        viewer.setPos(329.8, 64, 92.5);
+        var controls = TwinControls.read(twins);
+        var original = controls.reserve();
+        var visible = observe(viewer);
+        suite.check(visible.visibleActors().size() == 2 && visible.visibleActors().containsAll(List.of(point, partner))
+                && visible.visibleEnemies().isEmpty() && !BasicAttackAssist.canAssist(viewer, paper)
+                && !BasicAttackAssist.canAssist(viewer, reserve), "costumes " + visible.visibleActors()
+                        + " expected " + List.of(point, partner) + " enemies " + visible.visibleEnemies());
+        wall(viewer.level(), true);
+        suite.check(observe(viewer).visibleActors().isEmpty(), "wall hides both actors");
+        rejected(suite, viewer, point);
+        wall(viewer.level(), false);
+        var memory = shoot(suite, viewer, point);
+        suite.check(paper.isRemoved() && controls.reserve() == original, "nearer paper fools both difficulties");
+        var lost = observe(viewer);
+        memory.ingest(lost, lost.tick());
+        suite.check(memory.latestAvailable().withSelf(lost.self()).visibleActors().contains(point)
+                && !lost.visibleActors().contains(point), "self refresh cannot announce a shattered paper");
+        rejected(suite, viewer, point);
+        memory.flushAvailable(lost.tick() + memory.profile().maxDelayTicks());
+        suite.check(memory.latestAvailable().visibleActors().equals(List.of(partner)), "loss reaches delayed frame");
+        viewer.setPos(reserve.position().add(-2.3, 0, 0));
+        shoot(suite, viewer, partner);
+        suite.check(controls.reserve() < original, "direct reserve contact deals real damage");
+        TwinState.clear(twins);
+    }
+
+    private static void checkEmplacement(ArenaFixtureChecks.Suite suite, AiHeroPlayer viewer) {
+        var owner = owner("qinuo");
+        owner.setPos(338.5, 64, 92.5);
+        viewer.setPos(324.5, 64, 92.5);
+        face(owner, new Vec3(332, 64, 92.5));
+        QinuoState.tick(owner);
+        var guns = QinuoControls.read(owner);
+        suite.check(observe(viewer).visibleEmplacements().isEmpty() && AiActionGateway.INSTANCE.qinuoInput(owner, 1),
+                "escorts cannot be selected, W deploys a real Falcon");
+        suite.check(observe(viewer).visibleEmplacements().isEmpty(), "outbound flight is not a stationary target");
+        for (int i = 0; i < 12 && guns.placed(0) == null; i++) {
+            suite.clock(owner.level().getGameTime() + 1);
+            QinuoState.tick(owner);
+        }
+        var point = guns.placed(0);
+        suite.check(point != null && observe(viewer).visibleEmplacements().equals(List.of(point)), "deployed cannon");
+        viewer.setPos(point.x - 2.3, 64, point.z);
+        owner.setPos(336.5, 64, 52.5);
+        suite.check(observe(viewer).visibleEmplacements().isEmpty(), "hidden caster withholds OrbitView");
+        owner.setPos(338.5, 64, 92.5);
+        wall(viewer.level(), true);
+        suite.check(observe(viewer).visibleEmplacements().isEmpty(), "wall hides the gun");
+        rejected(suite, viewer, point);
+        wall(viewer.level(), false);
+        for (int i = 1; i <= 3; i++) {
+            shoot(suite, viewer, point);
+            suite.check((guns.placed(0) == null) == (i == 3), "Falcon hit " + i);
+        }
+        suite.check(guns.usable() == 1 && observe(viewer).visibleEmplacements().isEmpty(), "broken cannon removed");
+        rejected(suite, viewer, point);
+        QinuoState.clear(owner);
     }
 
     private static void checkHidden(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers, String label) {
@@ -134,7 +281,45 @@ public final class AiPerceptionChecks {
         for (var viewer : viewers) viewer.setPos(324.5, 64, 52.5);
         suite.check(VisionSystem.brushAt(target.position()) != null, "fixture brush exists");
         checkHidden(suite, viewers, "inside another brush");
+        checkBrushVision(suite, viewers, target);
         for (var viewer : viewers) viewer.setPos(324.5, 64, 92.5);
+    }
+
+    private static void checkBrushVision(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers, AiHeroPlayer target) {
+        var scout = viewers.getFirst();
+        var viewer = viewers.getLast();
+        var level = target.level();
+        suite.check("3_brush".equals(VisionSystem.brushAt(new Vec3(332, 64, 48)))
+                        && "3_brush".equals(VisionSystem.brushAt(new Vec3(340.99, 68.99, 56.99)))
+                        && VisionSystem.brushAt(new Vec3(341, 64, 52)) == null,
+                "brush contains both corner blocks and excludes the next block");
+        try {
+            TacticalSupplySystem.tryUse(scout, new ItemStack(ModItems.TRUE_SIGHT_CHARM.get()), InteractionHand.OFF_HAND);
+            checkTeamVision(suite, viewer, target, true, "true sight at its exact radius");
+            scout.setPos(324.49, 64, 52.5);
+            checkTeamVision(suite, viewer, target, false, "just beyond true sight");
+            scout.setXRot(86);
+            for (int x : new int[]{330, 334}) {
+                TacticalSupplySystem.clearFor(List.of(scout.getUUID()));
+                scout.setPos(x + 0.5, 64, 52.5);
+                TacticalSupplySystem.tryUse(scout, new ItemStack(ModItems.SCOUT_TOTEM.get()), InteractionHand.OFF_HAND);
+                var wards = TacticalSupplySystem.wardPositions(level, Faction.GUARDIAN);
+                suite.check(wards.size() == 1 && wards.getFirst().x == x + 0.5, "ward planted at " + x);
+                scout.setPos(viewer.position());
+                checkTeamVision(suite, viewer, target, x == 334, "ward must occupy the target brush");
+            }
+            for (var ally : viewers) ally.setPos(270.5, 64, 52.5);
+            checkTeamVision(suite, viewer, target, true, "ward beyond player vision");
+        } finally {
+            TacticalSupplySystem.clearFor(List.of(scout.getUUID()));
+        }
+        checkTeamVision(suite, viewer, target, false, "same-tick ward removal");
+    }
+
+    private static void checkTeamVision(ArenaFixtureChecks.Suite suite, AiHeroPlayer viewer, AiHeroPlayer target,
+            boolean expected, String label) {
+        suite.check(VisionSystem.canSee(viewer, target) == expected
+                && VisionSystem.canSeePosition(viewer, target.position()) == expected, label);
     }
 
     private static void checkPhysicalCover(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers, AiHeroPlayer target) {

@@ -1,0 +1,110 @@
+package com.myriad.game.ai.tactics;
+
+import com.myriad.character.AttributeSpecializations.Option;
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMotionController.MoveInput;
+import com.myriad.game.ai.engine.AiMicroEngine;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiPerceptionBuilder;
+import com.myriad.game.ai.engine.AiReactionBuffer.TrackedEnemy;
+import java.util.List;
+import java.util.function.IntPredicate;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * One policy per seated player. Policies own their build and combos, never a live opponent.
+ * The executor handles aim limits, action pacing, ground confirmation and acknowledgement.
+ */
+abstract class AiHeroPolicy {
+    abstract AiProgressionManager.HeroBuild build(boolean alternate);
+    abstract Plan decide(Context c);
+
+    String unlockOrder(boolean alternate) { return "QWE"; }
+    String upgradeOrder(boolean alternate) { return "QEW"; }
+    double basicRange(Context c) { return 3.3; }
+    double clearRange(Context c) { return 0; }
+    void reset() {}
+    MoveInput travel(MoveInput step, long now) { return step; }
+    boolean needsFountain(AiHeroPlayer player, AiObservation obs) { return false; }
+    void accepted(Context c, Plan p) {}
+
+    /** Special input edges go through the corresponding real action gateway. */
+    boolean custom(Context c, AiActionGateway actions, int code) { return false; }
+    /** Report only the committing edge, never a preview, hold tick or cancellation. */
+    int customSlot(int code) { return CUSTOM; }
+
+    record Context(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
+            AiDifficulty difficulty, boolean alternate, AiProgressionManager.HeroBuild build,
+            TrackedEnemy focus, AiFarmTarget farm, boolean retreat, boolean commit, IntPredicate readiness) {
+        boolean enemy() { return focus != null && farm == null; }
+        boolean target() { return farm != null || focus != null; }
+        Vec3 aim() {
+            if (farm != null) return farm.aim();
+            return focus == null ? null : focus.lastKnownPos.add(0, 1, 0);
+        }
+        double distance() {
+            if (farm != null) return farm.distance();
+            return focus == null ? Double.POSITIVE_INFINITY : obs.self().pos().distanceTo(focus.lastKnownPos);
+        }
+        boolean ready(int slot) { return slot >= 0 && slot < 4 && readiness.test(slot); }
+        boolean incoming() { return AiHeroCombatRouter.isThreatIncomingAtSelf(obs, now); }
+        boolean clear(Vec3 feet) {
+            return feet != null && AiPerceptionBuilder.hasClearLineOfSight(player.level(), player, feet);
+        }
+        boolean safe(Vec3 feet) {
+            return clear(feet) && AiSkillPlacement.safeEngage(obs, feet, micro != null && micro.allowTowerDive())
+                    && AiHeroCombatRouter.isDashPathOpen(player, obs, feet);
+        }
+        Vec3 escape() {
+            Vec3 home = obs.arena().ownFountain();
+            Vec3 from = obs.self().pos();
+            Vec3 goal = retreat && micro != null ? micro.moveGoal() : null;
+            if (goal == null || goal.distanceToSqr(from) < 1) goal = home;
+            if (goal == null && focus != null) goal = from.subtract(focus.lastKnownPos).add(from);
+            return goal == null ? Vec3.ZERO : goal.subtract(from).multiply(1, 0, 1).normalize();
+        }
+    }
+
+    static final int BASIC = -1, CUSTOM = -2, IDLE = -3;
+    record Plan(int slot, int code, Vec3 point, boolean targeted, double speed, Vec3 origin,
+            MoveInput moveOverride, boolean alignKeys) {
+        Plan move(MoveInput move) { return new Plan(slot, code, point, targeted, speed, origin, move, false); }
+        /** For instant dashes whose default (no directional key) also follows the intended direction. */
+        Plan afterMove(MoveInput move) { return new Plan(slot, code, point, targeted, speed, origin, move, true); }
+    }
+
+    private static final Plan NONE = watch(null);
+    static Plan idle() { return NONE; }
+    static Plan watch(Vec3 point) { return aim(IDLE, point); }
+    static Plan track(double speed) { return shot(IDLE, speed); }
+    static Plan basic(double speed) { return shot(BASIC, speed); }
+    static Plan cast(int slot) { return aim(slot, null); }
+    static Plan aim(int slot, Vec3 point) { return new Plan(slot, 0, point, false, 0, null, null, false); }
+    static Plan shot(int slot, double speed) { return new Plan(slot, 0, null, true, speed, null, null, false); }
+    static Plan custom(int code, Vec3 point) { return new Plan(CUSTOM, code, point, false, 0, null, null, false); }
+    static Plan customShot(int code, double speed) { return customShot(code, speed, null); }
+    static Plan customShot(int code, double speed, Vec3 origin) {
+        return new Plan(CUSTOM, code, null, true, speed, origin, null, false);
+    }
+
+    /** The three letters select passive, E and R branches from the authoritative skill book. */
+    static AiProgressionManager.HeroBuild profile(CharacterType hero, boolean b, String branches, String... stats) {
+        if (!branches.matches("[AB]{3}")) throw new IllegalArgumentException(branches);
+        String id = hero.getId();
+        var attributes = List.of(stats);
+        boolean durable = attributes.indexOf("defense") == 0;
+        return new AiProgressionManager.HeroBuild(id + (b ? "_b" : "_a"),
+                FirstGroupSkills.node(id, branches.charAt(0) - 'A').getId(),
+                FirstGroupSkills.node(id, 2).getId(), FirstGroupSkills.node(id, 3).getId(),
+                FirstGroupSkills.node(id, 4 + branches.charAt(1) - 'A').getId(),
+                FirstGroupSkills.node(id, 6 + branches.charAt(2) - 'A').getId(), attributes,
+                b ? Option.PURSUIT : Option.ARMOR_PIERCE,
+                durable ? Option.BLESSING : Option.MAGIC_PIERCE,
+                b ? Option.LIGHTFOOT : Option.FLURRY,
+                b ? Option.SPIRIT_ARMOR : Option.STEELBONE, b ? Option.BREATH : Option.COMBO);
+    }
+}

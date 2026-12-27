@@ -9,10 +9,31 @@ import java.util.SplittableRandom;
 /**
  * Default factory assembling the complete Cherry Front 3v3 AI brain for each seat:
  * fair perception + 3-tier reaction buffer + real-map navigator + encounter micro +
- * macro planner + team signal coordinator + dual-build 6-hero combat & dynamic progression.
+ * macro planner + team signal coordinator + dual-build combat & dynamic progression.
  */
 public final class AiBrainFactory {
     private AiBrainFactory() {}
+
+    /** A fresh instance owns only this seat's combo and gesture state. No generic fallback. */
+    static AiHeroPolicy policyFor(CharacterType hero) {
+        return switch (hero) {
+            case CHIXIAO, FENJUE, HANZE, LUOXIA, QINGLUO, TIANXING -> null; // Original combat router.
+            case CENDU -> new AiCenduPolicy();
+            case HUZUO -> new AiHuzuoPolicy();
+            case JIE -> new AiJiePolicy();
+            case KEHENG -> new AiKehengPolicy();
+            case LINGYUAN -> new AiLingyuanPolicy();
+            case QINUO -> new AiQinuoPolicy();
+            case RIVET -> new AiRivetPolicy();
+            case SHUO -> new AiShuoPolicy();
+            case SULAN -> new AiSulanPolicy();
+            case XUANCHEN -> new AiXuanchenPolicy();
+            case YIKE -> new AiYikePolicy();
+            case YINGXIAO -> new AiYingxiaoPolicy();
+            case YINZHE -> new AiYinzhePolicy();
+            case YUNSHENG -> new AiYunshengPolicy();
+        };
+    }
 
     public static AiSeatController create(MatchSeat seat) {
         long seed = seedFor(seat);

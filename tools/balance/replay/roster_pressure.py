@@ -53,7 +53,28 @@ def parse_snapshot(path):
     return rules, meta
 
 
-def index_trials(header):
+def blocked_speed_point(rules, attributes, level, option, points):
+    """Match buy(): select after the unlock purchase, then compare capped values at each paid rank."""
+    purchases = rules["attributePurchases"]
+    gains = purchases["permanentGain"]["value"]
+    specs = purchases["specializations"]["value"]
+    choice = specs["options"][option]
+    if choice["attribute"] != "speed":
+        return None
+    base = attributes["attackSpeed"]["value"][level - 1]
+
+    def speed(rank, selected):
+        bonus = choice["improved" if rank >= specs["upgradeRank"] else "initial"] if selected else 0
+        return min(gains["attackSpeedMax"], base + rank * gains["attackSpeedPerPoint"] + bonus)
+
+    for paid in range(points):
+        selected = option == "flurry" and paid >= specs["unlockRank"]
+        if speed(paid + 1, selected) == speed(paid, selected):
+            return paid + 1
+    return None
+
+
+def index_trials(header, rules=None):
     profile = header["profile"]
     require(header["event"] == "begin" and header["format"] == 2, "unsupported trial format")
     require(profile in {"smoke", "core", "range", "full", *EXPERIMENTS}, "unknown experiment profile")
@@ -77,6 +98,32 @@ def index_trials(header):
                 if level >= 12 and profile == "full":
                     for spec in specs:
                         expected.add((role, level, branch, spec, 4 if level == 12 else 8, 2.5))
+    exclusions = header.get("exclusions", [])
+    require(isinstance(exclusions, list) and (not exclusions or profile == "full"), "invalid exclusions")
+    blocked = {}
+    for entry in exclusions:
+        require(isinstance(entry, dict) and entry.get("reason") == "attack_speed_cap"
+                and all(k in entry for k in KEY), "invalid exclusion record")
+        key = tuple(entry[k] for k in KEY)
+        point = entry.get("blockedPoint")
+        require(type(entry["branch"]) is int and key in expected and key not in blocked
+                and entry["specialization"] in ("flurry", "lightfoot")
+                and type(point) is int and 1 <= point <= entry["points"], "invalid or duplicate speed exclusion")
+        blocked[key] = point
+    for (role, level, _, spec, points, distance), point in blocked.items():
+        require(all(blocked.get((role, level, b, spec, points, distance)) == point for b in range(8)),
+                "speed exclusions must agree across all eight branches")
+    if rules and profile == "full":
+        attributes = {r["id"]: r["attributes"] for r in rules["roles"]}
+        predicted = {}
+        for key in expected:
+            role, level, _, spec, points, _ = key
+            if points:
+                point = blocked_speed_point(rules, attributes[role], level, spec, points)
+                if point is not None:
+                    predicted[key] = point
+        require(blocked == predicted, "attack speed exclusions differ from the snapshot")
+    expected.difference_update(blocked)
     require(header["count"] == len(expected), "header count does not reflect the experiment design")
     return expected
 
@@ -196,7 +243,6 @@ def load_trials(path, snapshot=None):
     lines = path.read_text(encoding="utf-8").splitlines()
     require(lines, "empty trial file")
     header = json.loads(lines[0])
-    expected = index_trials(header)
     declared = header.get("rulesSha256")
     if declared is not None:
         require(isinstance(declared, str) and len(declared) == 64
@@ -207,6 +253,7 @@ def load_trials(path, snapshot=None):
         require(set(header["roles"]) == {r["id"] for r in rules["roles"]}, "roster changed")
         options = rules["attributePurchases"]["specializations"]["value"]["options"]
         require(set(header["specializations"]) == set(options), "specializations changed")
+    expected = index_trials(header, rules)
     rows, invalid, seen = {}, [], set()
     ended = False
     for number, line in enumerate(lines[1:], 2):
@@ -229,9 +276,12 @@ def load_trials(path, snapshot=None):
         except (IndexError, KeyError, ValueError, TypeError, AttributeError) as exc:
             invalid.append({"line": number, "reason": str(exc)})
     missing = sorted(expected - rows.keys())
+    unverified = bool(header.get("exclusions")) and not (declared and identity)
     return rows, {"file": path.name, "sha256": digest(path), "snapshot": identity, "protocol": header,
                   "rulesVerified": bool(declared and identity),
-                  "complete": ended and not invalid and not missing, "endSeen": ended, "acceptedRows": len(rows),
+                  "unverifiedExclusions": unverified,
+                  "complete": ended and not invalid and not missing and not unverified,
+                  "endSeen": ended, "acceptedRows": len(rows),
                   "invalid": invalid, "missing": missing}
 
 
@@ -285,7 +335,7 @@ def coverage(rows):
                    attributedHp=counter.get("observedLoss"))
 
 
-def paired(current, other, comparison, excluded=None):
+def paired(current, other, comparison, excluded=None, unavailable=()):
     for key, new in sorted(current.items()):
         hero, level, branch, option, points, distance = key
         if comparison == "specialization":
@@ -296,6 +346,8 @@ def paired(current, other, comparison, excluded=None):
             if option not in CHOICES:
                 continue
             lookup = hero, level, branch, CHOICES[option], points, distance
+            if lookup in unavailable:
+                continue  # The alternative is legal but has no same-budget first option at the cap.
         elif comparison == "range":
             if points or distance != 7.5:
                 continue
@@ -442,6 +494,10 @@ def summary_text(info, groups, comparisons, evidence, excluded):
             continue
         lines.append(f"- {label}　`{dataset['file']}`　{dataset['acceptedRows']} 组合　"
                      f"SHA-256 `{dataset['sha256']}`")
+        if blocked := dataset["protocol"].get("exclusions"):
+            check = "缺少配对快照，排除条件未核实。" if dataset["unverifiedExclusions"] else "已按配对快照逐点核验。"
+            lines.append(f"  - 攻速达到上限，排除 {len(blocked)} 个无法购满的组合。{check}"
+                         "具体分支与受阻点见 `protocol.exclusions`，不计入同预算专精配对。")
         if dataset.get("snapshot"):
             snap = dataset["snapshot"]
             verification = "已核验运行规则摘要。" if dataset["rulesVerified"] else "历史样本仅核对属性、购点和技能分支相容性。"
@@ -460,7 +516,9 @@ def report(candidate, output, snapshot=None, baseline=None, baseline_snapshot=No
             "a report requires a near-distance rotation as the primary input")
     info = {"candidate": main}
     excluded = []
-    checks = [item for kind in ("specialization", "choice") for item in paired(rows, rows, kind, excluded)]
+    unavailable = {tuple(entry[k] for k in KEY) for entry in main["protocol"].get("exclusions", [])}
+    checks = [item for kind in ("specialization", "choice")
+              for item in paired(rows, rows, kind, excluded, unavailable)]
     require(not baseline_distant or baseline and distant, "range baseline needs both baseline and range inputs")
     require(not baseline_snapshot or baseline, "baseline snapshot needs a baseline")
     if baseline is not None:

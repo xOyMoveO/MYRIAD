@@ -29,6 +29,8 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public final class AiTeamCoordinator {
+    private static final String COVER_RETREAT = "cover_retreat";
+
     public enum PlayCall {
         DEFEND_BASE,
         WIN_SIEGE_CRYSTAL,
@@ -117,11 +119,13 @@ public final class AiTeamCoordinator {
         // Collect all alive allied units (self + allies) for team centroid, roles & power math.
         List<TeamMember> aliveTeam = new ArrayList<>(3);
         if (self.alive()) {
-            aliveTeam.add(new TeamMember(self.playerId(), self.role(), self.pos(), self.hpRatio(), self.level()));
+            aliveTeam.add(new TeamMember(self.playerId(), self.role(), self.pos(), self.hpRatio(), self.level(),
+                    self.effectiveHp() < .35f * self.maxHealth(), self.velocity()));
         }
         for (var ally : obs.allies()) {
             if (ally.alive()) {
-                aliveTeam.add(new TeamMember(ally.id(), ally.role(), ally.pos(), ally.hpRatio(), ally.level()));
+                aliveTeam.add(new TeamMember(ally.id(), ally.role(), ally.pos(), ally.hpRatio(), ally.level(),
+                        ally.effectiveHp() < .35f * ally.maxHealth(), ally.velocity()));
             }
         }
         if (aliveTeam.isEmpty()) return AiTeamOrders.Revision.NONE;
@@ -232,7 +236,8 @@ public final class AiTeamCoordinator {
         Vec3 flankWaypoint = null;
         boolean outerPressure = isOwnOuterPressured(obs, myFaction);
         int atFight = focus.id == null ? 0 : AiArrival.trading(obs, focus.pos);
-        boolean pincerWindow = atFight >= 2
+        boolean covering = COVER_RETREAT.equals(focus.reason);
+        boolean pincerWindow = !covering && atFight >= 2
                 && !AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, focus.pos, 0.5)
                 && (hard || focus.commitAllIn || "exposed_support".equals(focus.reason));
         if (pincerWindow && !outerPressure && powerRatio >= (hard ? 0.80f : 0.95f)) {
@@ -258,7 +263,7 @@ public final class AiTeamCoordinator {
             }
         }
 
-        boolean commitAllIn = focus.id != null && atFight >= countNearbyActiveEnemies(obs, focus.pos, 20)
+        boolean commitAllIn = !covering && focus.id != null && atFight >= countNearbyActiveEnemies(obs, focus.pos, 20)
                 && ((focus.commitAllIn && powerRatio >= 0.8f)
                     || (powerRatio >= 1.25f && teamAvgHp >= 0.55));
 
@@ -352,7 +357,7 @@ public final class AiTeamCoordinator {
         }
 
         // Only collapse when there is no uncollected wave and the opponent is exposed.
-        if (hard && laneSquad.size() >= 2 && teamAvgHp >= 0.52 && !activeLaneWave && !outerPressure) {
+        if (hard && !covering && laneSquad.size() >= 2 && teamAvgHp >= 0.52 && !activeLaneWave && !outerPressure) {
             AiObservation.EnemyCue collapseTarget = findCollapseTarget(obs, laneSquad);
             if (collapseTarget != null) {
                 boolean sameTarget = collapseTarget.id().equals(focus.id);
@@ -388,7 +393,8 @@ public final class AiTeamCoordinator {
                 powerRatio, commitAllIn, playSafeBehind);
     }
 
-    private record TeamMember(UUID id, AiHeroPool.Role role, Vec3 pos, float hpRatio, int level) {}
+    private record TeamMember(UUID id, AiHeroPool.Role role, Vec3 pos, float hpRatio, int level,
+            boolean critical, Vec3 velocity) {}
 
     private record FocusPick(UUID id, Vec3 pos, String reason, boolean commitAllIn) {}
 
@@ -441,13 +447,18 @@ public final class AiTeamCoordinator {
             if (e.recalling() || e.drawingBow() || e.casting()) {
                 score += 4.0;
             }
-            // Peel bonus if enemy is diving our backline carry/support!
-            for (var m : team) {
-                if ((m.role == AiHeroPool.Role.RANGED_DPS || m.role == AiHeroPool.Role.MAGE || m.role == AiHeroPool.Role.SUPPORT)
-                        && e.pos().distanceToSqr(m.pos) <= 49.0 && m.hpRatio < 0.75f) {
-                    score += 7.5;
-                    reason = "peel_carry";
-                    break;
+            // Covering a teammate's exit keeps the group facing the pursuer. It must
+            // not release a flanker or turn a local rescue into a full-team chase.
+            if (!commit && !underDefense && !e.recalling() && canCover(obs, team, e.pos(), hard)) {
+                score += hard ? 11 : 8;
+                reason = COVER_RETREAT;
+            } else {
+                for (var m : team) {
+                    if (m.role.isRanged() && e.pos().distanceToSqr(m.pos) <= 49.0 && m.hpRatio < .75f) {
+                        score += 7.5;
+                        reason = "peel_carry";
+                        break;
+                    }
                 }
             }
             // Slight penalty if enemy is safely sitting deep under an unescorted enemy tower.
@@ -486,6 +497,22 @@ public final class AiTeamCoordinator {
             }
         }
         return new FocusPick(bestId, bestPos, bestReason, bestCommit);
+    }
+
+    private static boolean canCover(AiObservation obs, List<TeamMember> team, Vec3 enemy, boolean hard) {
+        for (var m : team) {
+            if (!m.critical) continue;
+            double distanceSq = enemy.distanceToSqr(m.pos);
+            if (distanceSq > 4.5 * 4.5) {
+                if (!hard || distanceSq > 9 * 9) continue;
+                // Earlier warning needs evidence of withdrawal, with the opponent
+                // behind the runner rather than on the safe side of the formation.
+                Vec3 home = obs.arena().ownFountain().subtract(m.pos).multiply(1, 0, 1).normalize();
+                if (m.velocity.dot(home) < .08 || enemy.subtract(m.pos).dot(home) > -2) continue;
+            }
+            return AiArrival.trading(obs, enemy) > 0;
+        }
+        return false;
     }
 
     /**

@@ -80,6 +80,28 @@ public final class TwinState {
         if (e instanceof ActorEntity a && a.state!=null) return a.state.p;
         return e instanceof ServerPlayer hero?hero:null;
     }
+    /** Opponents see the same costumes on the reserve and the paper actors. Do not expose
+     * identity, owner-side flags, health or even a preferred ordering to the observer. */
+    public static List<Vec3> visibleActors(ServerPlayer viewer, ServerPlayer owner) {
+        var s = ACTIVE.get(owner.getUUID());
+        if (s == null || s.p != owner || s.level != viewer.level() || SkillTargets.sameTeam(viewer, owner)) return List.of();
+        var points = new ArrayList<Vec3>();
+        addVisibleActor(viewer, s.actor, points);
+        for (var paper : s.company.papers) addVisibleActor(viewer, paper.actor(), points);
+        if (points.size() > 1) {
+            points.sort(Comparator.comparingDouble(Vec3::x).thenComparingDouble(Vec3::y).thenComparingDouble(Vec3::z));
+        }
+        return List.copyOf(points);
+    }
+
+    private static void addVisibleActor(ServerPlayer viewer, ActorEntity body, List<Vec3> points) {
+        if (body != null && SkillTargets.enemy(viewer, body) && !body.isInvisibleTo(viewer)
+                && viewer.distanceToSqr(body) <= VisionSystem.PLAYER_VISION_RADIUS * VisionSystem.PLAYER_VISION_RADIUS
+                && VisionSystem.canSeePosition(viewer, body.position()) && viewer.hasLineOfSight(body)) {
+            points.add(body.getBoundingBox().getCenter());
+        }
+    }
+
     public static boolean remoteLeech(ServerPlayer p) {
         var s=ACTIVE.get(p.getUUID());
         return s!=null && s.inFlightBasic;

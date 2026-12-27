@@ -439,7 +439,7 @@ class SwordFrostReplayMixin:
         self.shatter_proc()
 
     def detonate(self, skill, frozen, targets, overlaps=None):
-        """Each primary settles before any collateral damage in the revised E-A."""
+        """After primaries, E-A permits one splash per victim and R-A counts each source."""
         if not frozen:
             return
         total = self.shatter_amount()
@@ -450,9 +450,13 @@ class SwordFrostReplayMixin:
             self.shatter_damage(skill, enemy, total, overlaps)
             self.shatter_proc()
         for enemy in targets:
-            if any(other is not enemy and abs(other.position - enemy.position) <= radius for other in frozen):
+            for other in frozen:
+                if other is enemy or abs(other.position - enemy.position) > radius:
+                    continue
                 self.shatter_damage(skill, enemy, total * ratio, overlaps)
                 self.add_frost(enemy)
+                if skill != EXPANSE:
+                    break
 
     def blast(self, skill, center, elapsed, token, label):
         radius = self.value(skill, "radius")
@@ -464,12 +468,18 @@ class SwordFrostReplayMixin:
                     radius = self.value(skill, "expanded_radius")
         present = self.present(elapsed)
         hit = [enemy for enemy in present if abs(enemy.position - center) <= radius]
-        batched = skill == ZERO and self.legacy_value(ZERO, "splash_limit", 0, "AbsoluteZeroSkill.release") == 1
+        if skill == EXPANSE:
+            order = self.legacy_value(EXPANSE, "collapse_order", "per_target", "FrozenExpanseSkill.shatterExpanse")
+            if order not in ("per_target", "walls_then_primaries_then_splashes"):
+                raise ValueError(f"Unknown Frozen Expanse collapse order: {order}")
+            batched = order == "walls_then_primaries_then_splashes"
+        else:
+            batched = self.legacy_value(ZERO, "splash_limit", 0, "AbsoluteZeroSkill.release") == 1
         if batched:
-            self.detonate(skill, [e for e in hit if self.frost[e].brittle > self.tick], present)
+            self.detonate(skill, [e for e in hit if self.frost[e].brittle > self.tick], present, overlaps)
         for enemy in hit:
             if not batched and self.frost[enemy].brittle > self.tick:
-                # R-A and the legacy E-A traverse each explosion in fixture order.
+                # Older snapshots traverse one explosion at a time in fixture order.
                 self.detonate(skill, [enemy], present, overlaps)
             if skill == ZERO:
                 self.formula_hit(enemy, skill, "damage", label=label, token=token)
