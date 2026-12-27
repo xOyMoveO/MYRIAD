@@ -612,8 +612,10 @@ public class GameManager {
     private boolean countsForMatch(ServerPlayer player) {
         if (player == null) return false;
         if (player instanceof com.myriad.game.ai.AiHeroPlayer ai) {
-            return com.myriad.game.ai.AiMatchRuntime.isRegisteredAiForCurrentMatch(ai)
-                    && factions.containsKey(ai.getUUID());
+            // The outro still owns the actor's pose, but no longer accepts its actions.
+            return factions.containsKey(ai.getUUID()) && (phase == Phase.ENDED
+                    ? com.myriad.game.ai.AiMatchRuntime.isRegisteredAi(ai) && ai.matchId().equals(queueRound)
+                    : com.myriad.game.ai.AiMatchRuntime.isRegisteredAiForCurrentMatch(ai));
         }
         if (com.myriad.integration.RealmSession.isManaged()
                 && !com.myriad.integration.RealmSession.isMember(player.getUUID())) {

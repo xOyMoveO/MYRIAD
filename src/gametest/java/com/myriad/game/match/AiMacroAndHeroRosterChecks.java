@@ -392,6 +392,14 @@ public final class AiMacroAndHeroRosterChecks {
             suite.clock(++now);
             gm.tick(server, now);
             AiMatchRuntime.tickServer(server, now);
+            if (now == open - 80 || now == open - 1) {
+                for (var bot : AiMatchRuntime.aiPlayers()) {
+                    var seat = AiMatchRuntime.seat(bot.getUUID());
+                    boolean ready = now == open - 1 || seat.difficulty() == AiDifficulty.HARD;
+                    suite.check((PlayerDataProvider.get(bot).getSkillPoints() == 0) == ready,
+                            "hard plans first, both tiers learn before the gate opens");
+                }
+            }
         }
         suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "HARD vs EASY entered PLAYING");
         // Grant the same XP and gold to both sides. Skill choices and combat remain autonomous.

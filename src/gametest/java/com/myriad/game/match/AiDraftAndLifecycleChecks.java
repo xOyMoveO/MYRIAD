@@ -485,9 +485,17 @@ public final class AiDraftAndLifecycleChecks {
         HeroRespawnSystem.begin(solo, false);
         suite.clock(HeroRespawnSystem.deadline(solo.getUUID()) - 20);
         Faction winner = gm.factionOf(solo);
+        var bot = AiMatchRuntime.aiPlayers().getFirst();
+        var finalPosition = bot.position();
+        bot.setDeltaMovement(0.2, 0, 0);
         gm.crystalDestroyed(winner, server.overworld().getGameTime());
         suite.check(gm.getPhase() == GameManager.Phase.ENDED, "crystal destruction enters ENDED phase");
+        suite.check(bot.getDeltaMovement().lengthSqr() == 0 && !gm.canPrepare(bot)
+                        && !AiMatchRuntime.isRegisteredAiForCurrentMatch(bot),
+                "the result scene freezes AI without retaining action permissions");
+        bot.setPos(finalPosition.add(1, 0, 0));
         tick(suite, 30);
+        suite.check(bot.position().distanceToSqr(finalPosition) < 1e-6, "outro restores displaced AI");
         suite.check(HeroRespawnSystem.tick(solo) && solo.isSpectator() && HeroRespawnSystem.isWaiting(solo)
                         && AiMatchRuntime.hasSeats(), "the expired respawn remains frozen before restart");
         var report = gm.report().forPlayer(solo.getUUID());

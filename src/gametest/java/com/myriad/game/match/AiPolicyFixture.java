@@ -9,19 +9,24 @@ import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.engine.AiTacticalBrain.HeroCombatPlugin.AimAndMoveOverride;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.player.ModShieldSystem;
+import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
+import com.myriad.registry.ModItems;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -79,12 +84,20 @@ public final class AiPolicyFixture {
             }
             suite.check(gm.startSeatedMatch(server, List.of(), seats), "enter 3v3 draft");
             long time = server.overworld().getGameTime();
+            int boundaries = 0;
             for (int i = 0; i < 750 && gm.getPhase() != GameManager.Phase.PLAYING; i++) {
                 suite.clock(++time);
                 gm.tick(server, time);
                 AiMatchRuntime.tickServer(server, time);
+                long left = gm.queuePreparationDeadline() - time;
+                if (left == 101 || left == 100 || left == 1) {
+                    boundaries++;
+                    suite.check(AiMatchRuntime.aiPlayers().size() == 6, "six live participants at each boundary");
+                    for (var bot : AiMatchRuntime.aiPlayers()) checkPreparation(suite, gm, bot, left);
+                }
             }
-            suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "six pinned heroes start playing");
+            suite.check(boundaries == 3 && gm.getPhase() == GameManager.Phase.PLAYING, "5 + 5 seconds then PLAYING");
+            for (var bot : AiMatchRuntime.aiPlayers()) checkLoadout(suite, bot);
             var fixture = new AiPolicyFixture(suite, time);
             for (var id : heroes) {
                 var seat = AiMatchRuntime.seat(fixture.hero(id).getUUID());
@@ -113,6 +126,67 @@ public final class AiPolicyFixture {
             QueueLobby.reset(server);
             suite.removePlayers();
         }
+    }
+
+    private static void checkPreparation(ArenaFixtureChecks.Suite suite, GameManager gm, AiHeroPlayer bot, long left) {
+        var data = PlayerDataProvider.get(bot);
+        var brain = (AiTacticalBrain) AiMatchRuntime.controller(bot.getUUID());
+        var actions = AiMatchTelemetry.actions(bot.getUUID());
+        var gateway = AiActionGateway.INSTANCE;
+        suite.check(gm.canPrepare(bot) == (left <= 100) && data.openingPurseClaimed() == (left <= 100),
+                "the official fountain and purse window starts with 100 ticks left");
+        suite.check(brain.reactionBuffer().latestAvailable() == null && brain.microEvaluations() == 0
+                        && brain.macroEvaluations() == 0 && bot.getLastClientMoveIntent().lengthSqr() == 0
+                        && actions.basics() == 0 && actions.skills() == 0
+                        && !gateway.basicAttack(bot).accepted() && !gateway.castSkill(bot, 0).accepted(),
+                "no early movement, targeting, attack or cast: " + data.getCharacterId());
+        if (left == 101) {
+            suite.check(!gateway.buyAttribute(bot, "defense").accepted()
+                            && !gateway.learnOrUpgradeSkill(bot, AiProgressionManager
+                                    .buildFor(CharacterType.byId(data.getCharacterId()), false).passiveId()).accepted(),
+                    "opening lock blocks manual progress requests");
+        } else if (left == 100) {
+            var home = bot.position();
+            try {
+                bot.setPos(home.add(20, 0, 0));
+                suite.check(!gm.canPrepare(bot) && !gateway.buyAttribute(bot, "defense").accepted()
+                                && !gateway.buySupply(bot, "blood_pill").accepted(),
+                        "an active timer cannot authorize shopping outside the fountain");
+            } finally {
+                bot.setPos(home);
+            }
+        }
+        if (left >= 100) {
+            suite.check(actions.skillsLearned() == 0 && actions.attributesBought() == 0
+                            && data.getGold() == (left == 100 ? PlayerData.OPENING_PURSE_GOLD : 0),
+                    "no spending before the first planning slot");
+        } else {
+            checkLoadout(suite, bot);
+        }
+    }
+
+    private static void checkLoadout(ArenaFixtureChecks.Suite suite, AiHeroPlayer bot) {
+        var data = PlayerDataProvider.get(bot);
+        var seat = AiMatchRuntime.seat(bot.getUUID());
+        var brain = (AiTacticalBrain) AiMatchRuntime.controller(bot.getUUID());
+        var router = (AiHeroCombatRouter) brain.heroPlugin();
+        var hero = CharacterType.byId(data.getCharacterId());
+        var build = AiProgressionManager.buildFor(hero, false);
+        if (!router.buildName().equals(build.buildName())) build = AiProgressionManager.buildFor(hero, true);
+        suite.check(build.buildName().equals(router.buildName()) && data.skillLevel(build.passiveId()) > 0
+                        && data.getSkillPoints() == 0 && data.spentSkillPoints() == 1
+                        && build.legalSkillIds().containsAll(data.getSkillLevels().keySet()),
+                "AI learns its own build before combat and retains it: " + hero);
+        boolean charm = AiProgressionManager.isDesignatedAntiStealthSeat(seat) && AiMatchRuntime.seats().stream()
+                .anyMatch(other -> other.faction() != seat.faction() && "yingxiao".equals(other.lockedCharacterId()));
+        var primary = build.attributePriority().getFirst();
+        long spent = charm ? TacticalSupplySystem.supplyPrice("true_sight_charm") : FirstGroupGrowth.price(primary, 0);
+        suite.check(data.getMatchGoldEarned() == PlayerData.OPENING_PURSE_GOLD
+                        && data.getGold() == PlayerData.OPENING_PURSE_GOLD - spent
+                        && data.firstGroupAttribute(primary) == (charm ? 0 : 1)
+                        && bot.getInventory().countItem(ModItems.TRUE_SIGHT_CHARM.get()) == (charm ? 1 : 0)
+                        && !TacticalSupplySystem.hasActiveTrueSight(bot),
+                "one opening purchase, including the designated anti-stealth exception: " + hero);
     }
 
     void check(boolean condition, String message) { suite.check(condition, message); }

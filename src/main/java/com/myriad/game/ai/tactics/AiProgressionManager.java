@@ -4,6 +4,7 @@ import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
@@ -11,6 +12,7 @@ import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.network.payload.MatchScenePayload;
 import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -189,12 +191,24 @@ public final class AiProgressionManager {
             AiActionGateway actions,
             long now) {
         int seatSlot = seat == null ? 0 : Math.floorMod(seat.seatIndex(), 10);
-        if (lastProgressTick >= 0L && (now - lastProgressTick < 10L || Math.floorMod(now, 10L) != seatSlot)) return;
-        if (lastProgressTick < 0L && Math.floorMod(now, 10L) != seatSlot) return;
-        lastProgressTick = now;
-
+        if (Math.floorMod(now, 10L) != seatSlot || now - lastProgressTick < 10L) return;
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null) return;
+        GameManager match = GameManager.get();
+        boolean preparing = obs == null && match != null && match.getPhase() == GameManager.Phase.PICKING;
+        if (preparing) {
+            // Wait for the server's grant. Slower seats take one or two more planning slots.
+            if (seat == null || !data.openingPurseClaimed()) return;
+            long opened = match.queuePreparationDeadline() - MatchScenePayload.SCENE_TICKS;
+            int delay = switch (seat.difficulty()) {
+                case HARD -> 5;
+                case NORMAL -> 15;
+                case EASY -> 25;
+            };
+            if (now - opened < delay) return;
+        }
+        boolean firstPlan = lastProgressTick < 0;
+        lastProgressTick = now;
 
         // The eligibility check is shared with the real skill menu, including the 4/8/12 ultimate gates.
         if (data.skillLevel(selectedBuild.passiveId()) <= 0 && canLearn(data, selectedBuild.passiveId())) {
@@ -204,6 +218,9 @@ public final class AiProgressionManager {
             String next = nextSkill(data);
             if (next == null || !actions.learnOrUpgradeSkill(player, next).accepted()) break;
         }
+
+        // Finish choosing the opening skills before spending the purse on the next slot.
+        if (preparing && firstPlan) return;
 
         // 2. Choose attribute specializations immediately upon reaching rank 4 (adaptive armor vs MR!).
         for (String attr : selectedBuild.attributePriority()) {
@@ -223,7 +240,8 @@ public final class AiProgressionManager {
                 && isDesignatedAntiStealthSeat(seat);
         boolean needsCharm = antiStealthDuty && obs.self().alive() && obs.self().inOwnFountain()
                 && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight();
-        if (needsCharm && lastSightBuyTick < 0 && totalAttributePoints(data) == 0) {
+        if (lastSightBuyTick < 0 && (needsCharm || preparing && openingCharmDuty(seat))
+                && totalAttributePoints(data) == 0) {
             buyCharm(player, actions, data.getGold(), now);
         }
 
@@ -508,6 +526,16 @@ public final class AiProgressionManager {
             sum += data.firstGroupAttribute(key);
         }
         return sum;
+    }
+
+    /** At the fountain only the public, locked draft is available. No live arena observation. */
+    private static boolean openingCharmDuty(MatchSeat seat) {
+        if (!isDesignatedAntiStealthSeat(seat)) return false;
+        for (MatchSeat other : AiMatchRuntime.seats()) {
+            if (other.faction() != seat.faction()
+                    && AiHeroPool.isStealthHero(CharacterType.byId(other.lockedCharacterId()))) return true;
+        }
+        return false;
     }
 
     /** Deterministically designates at least one AI seat on the faction to carry anti-stealth supplies. */
