@@ -22,6 +22,7 @@ import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.InputFailure;
 import com.myriad.combat.MagicBullet;
 import com.myriad.combat.VanillaMeleeAttack;
+import com.myriad.game.GameManager;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.game.signal.TeamSignals;
@@ -328,7 +329,7 @@ public final class AiActionGateway {
 
     /** Purchases a tactical supply item subject to fountain range, alive state, pill limit, and gold. */
     public ActionResult buySupply(AiHeroPlayer player, String supplyId) {
-        if (!eligibleActor(player) || supplyId == null || !TacticalSupplySystem.isSupply(supplyId)) {
+        if (!eligibleForProgress(player) || supplyId == null || !TacticalSupplySystem.isSupply(supplyId)) {
             return ActionResult.rejected("invalid_supply");
         }
         boolean bought = TacticalSupplySystem.buy(player, supplyId);
@@ -351,7 +352,7 @@ public final class AiActionGateway {
     }
 
     public ActionResult cancelRecall(AiHeroPlayer player) {
-        if (player == null || !AiMatchRuntime.isRegisteredAiForCurrentMatch(player)) {
+        if (!eligibleActor(player)) {
             return ActionResult.rejected("ineligible");
         }
         boolean wasChanneling = RecallSystem.isChanneling(player);
@@ -360,20 +361,22 @@ public final class AiActionGateway {
     }
 
     public ActionResult sendTeamSignal(AiHeroPlayer player, TeamSignalRequest request) {
-        if (!eligibleForProgress(player) || request == null) return ActionResult.rejected("ineligible");
+        if (!eligibleActor(player) || request == null) return ActionResult.rejected("ineligible");
         boolean sent = TeamSignals.request(player, request);
         return sent ? ActionResult.OK : ActionResult.rejected("signal_rejected");
     }
 
     private static boolean eligibleActor(AiHeroPlayer player) {
-        return player != null
-                && !player.isRemoved()
-                && !player.hasDisconnected()
-                && AiMatchRuntime.isRegisteredAiForCurrentMatch(player);
+        return registered(player) && GameManager.get().getPhase() == GameManager.Phase.PLAYING;
     }
 
-    /** Attributes/skills/signals can be requested while alive or waiting to respawn during PLAYING. */
+    /** ProgressAction and the shop still validate the individual action, price and position. */
     private static boolean eligibleForProgress(AiHeroPlayer player) {
+        return registered(player) && (GameManager.get().getPhase() == GameManager.Phase.PLAYING
+                || GameManager.get().canPrepare(player));
+    }
+
+    private static boolean registered(AiHeroPlayer player) {
         return player != null
                 && !player.isRemoved()
                 && !player.hasDisconnected()
