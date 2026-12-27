@@ -35,7 +35,7 @@ import net.minecraft.server.level.ServerPlayer;
  * Automated verification for #363:
  * - All-3v3 team-only highlight vs private preselect vs public lock visibility boundaries
  * - AI natural draft timing (1.5-3s), ally highlight avoidance, full-roster archetype recognition,
- *   5-of-6 pool zero-deadlock, solo pin substitution keeping difficulty & assist, offline 20s timeout
+ *   last available hero selection, solo pin substitution keeping difficulty & assist, offline 20s timeout
  * - Minimal AI identity & non-duplicated Tab/Results transparency + zero vanilla PlayerList AI
  * - Relative-to-locked-humans EarlyRemake (asymmetric rosters, 20s/60s/90s boundaries, first blood/tower)
  * - Coop unanimous early end vs PvP non-conversion, 60s all-offline auto abort, restart abort vs legacy pure-human checkpoint
@@ -95,7 +95,8 @@ public final class AiDraftAndLifecycleChecks {
                 mage.playerId(), "hanze", archer.playerId(), "luoxia"));
         var replacement = AiDraftSelector.choose(conflict, seats, Set.copyOf(locks.values()), Map.of(), locks, rng);
         suite.check(replacement.substituted() && replacement.substitutedFrom() == CharacterType.CHIXIAO
-                        && replacement.chosen() == CharacterType.TIANXING,
+                        && AiHeroPool.roleOf(replacement.chosen()) == AiHeroPool.Role.VANGUARD
+                        && replacement.chosen() != CharacterType.CHIXIAO,
                 "one human lock displaces only the requested hero, preserving pending ally and opponent pins");
         locks.put(conflict.playerId(), replacement.chosen().getId());
         var retained = AiDraftSelector.choose(partner, seats, Set.copyOf(locks.values()), Map.of(), locks, rng);
@@ -107,7 +108,8 @@ public final class AiDraftAndLifecycleChecks {
         locks.remove(conflict.playerId());
         var nearest = AiDraftSelector.choose(conflict, List.of(solo, conflict, fill, mage, archer, support),
                 Set.copyOf(locks.values()), Map.of(), locks, rng);
-        suite.check(nearest.chosen() == CharacterType.FENJUE, "free same-line substitute keeps role proximity");
+        suite.check(AiHeroPool.roleOf(nearest.chosen()) == AiHeroPool.Role.VANGUARD,
+                "prefer a free vanguard over replacing one with a bruiser");
 
         var enemy1 = draftSeat(round, 3, ParticipantType.HUMAN, "");
         var enemy2 = draftSeat(round, 4, ParticipantType.HUMAN, "");
@@ -118,13 +120,13 @@ public final class AiDraftAndLifecycleChecks {
         locks.put(solo.playerId(), "fenjue");
         locks.put(teammate.playerId(), "qingluo");
         var carry = AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()), Map.of(), locks, rng);
-        suite.check(carry.chosen() == CharacterType.TIANXING,
-                "frontline and support need a carry even when both ranged carries are taken");
+        suite.check(AiHeroPool.roleOf(carry.chosen()).isDamageCarry(),
+                "frontline and support need a carry even when the original two ranged carries are taken");
         locks.put(solo.playerId(), "chixiao");
         locks.put(teammate.playerId(), "fenjue");
         var reach = AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()), Map.of(), locks, rng);
-        suite.check(reach.chosen() == CharacterType.QINGLUO,
-                "when no complete trio is possible keep ranged access over a third melee");
+        suite.check(AiHeroPool.roleOf(reach.chosen()).isRanged() && AiHeroPool.roleOf(reach.chosen()).isDamageCarry(),
+                "two melee frontliners receive a ranged damage carry");
 
         locks.put(solo.playerId(), "yunsheng");
         locks.remove(teammate.playerId());
@@ -135,12 +137,14 @@ public final class AiDraftAndLifecycleChecks {
         for (int i = 0; i < 32; i++) {
             picks.add(AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()), shown, locks, rng).chosen());
         }
-        suite.check(picks.equals(Set.of(CharacterType.HANZE, CharacterType.LUOXIA)),
-                "human support plus a public frontline highlight leaves both ranged carries in rotation");
+        suite.check(picks.stream().allMatch(h -> AiHeroPool.roleOf(h).isDamageCarry())
+                        && picks.stream().anyMatch(h -> AiHeroPool.roleOf(h) == AiHeroPool.Role.ASSASSIN)
+                        && picks.stream().anyMatch(h -> AiHeroPool.roleOf(h).isRanged()),
+                "human support plus a public frontline highlight keeps both melee and ranged carries in rotation");
         var frontline = AiDraftSelector.choose(fill, mixed, Set.copyOf(locks.values()),
                 Map.of(teammate.playerId(), "yike"), locks, rng);
         suite.check(AiHeroPool.roleOf(frontline.chosen()).isFrontline(),
-                "a human support and highlighted out-of-pool mage receive frontline cover");
+                "a human support and highlighted mage receive frontline cover");
     }
 
     private static void tick(ArenaFixtureChecks.Suite suite, int n) {
@@ -177,8 +181,8 @@ public final class AiDraftAndLifecycleChecks {
         ServerPlayer h3 = suite.player(3);
         ServerPlayer bystander = suite.player(4);
 
-        suite.check(AiHeroPool.roleOfId("jie") == AiHeroPool.Role.ASSASSIN && !AiHeroPool.containsId("jie"),
-                "Jie is recognized as a human assassin without expanding the AI pool");
+        suite.check(AiHeroPool.roleOfId("jie") == AiHeroPool.Role.ASSASSIN && AiHeroPool.containsId("jie"),
+                "Jie is available as an assassin");
 
         // Start a 2v1 human + 3 AI match (h1, h2 on Guardian; h3 on Destruction) to test ALL 4 viewer perspectives.
         List<MatchSeat.Spec> specs = List.of(
@@ -200,7 +204,7 @@ public final class AiDraftAndLifecycleChecks {
                     "AI seat never enters vanilla PlayerList");
         }
 
-        // h1 privately preselects "yike" (out-of-pool hero) AND highlights "luoxia" (which conflicts with ally AI pin!).
+        // h1 privately preselects "yike" AND highlights "luoxia" (which conflicts with ally AI pin!).
         long pickToken = QueueLobby.snapshot(h1).pickToken();
         QueueLobby.handle(h1, new LobbyNetworking.Action("preselect", "yike", pickToken));
         QueueLobby.handle(h1, new LobbyNetworking.Action("show_pick", "luoxia", pickToken));
@@ -221,7 +225,7 @@ public final class AiDraftAndLifecycleChecks {
         // Bystander sees ZERO draft seats!
         suite.check(snapBy.seats().isEmpty() && snapBy.preselected().isEmpty(), "bystander sees no draft state");
 
-        // Complete draft: when human turns come up, lock out-of-pool heroes (h1=luoxia, h2=yike, h3=yingxiao)
+        // Complete draft: when human turns come up, lock requested heroes (h1=luoxia, h2=yike, h3=yingxiao)
         // while letting AI seats pick naturally in 1.5-3s!
         Map<UUID, String> humanChoices = Map.of(h1.getUUID(), "luoxia", h2.getUUID(), "yike", h3.getUUID(), "yingxiao");
         int safety = 0;
@@ -233,28 +237,29 @@ public final class AiDraftAndLifecycleChecks {
                 long tok = QueueLobby.snapshot(sp).pickToken();
                 QueueLobby.handle(sp, new LobbyNetworking.Action("lock", humanChoices.get(picker), tok));
                 // If an earlier enemy AI (which cannot see our team-only highlight) already took our choice, lock a fallback!
-                if (picker.equals(gm.queueCurrentPicker())) {
-                    QueueLobby.handle(sp, new LobbyNetworking.Action("lock", "sulan", tok));
+                for (var hero : AiHeroPool.POOL) {
+                    if (!picker.equals(gm.queueCurrentPicker())) break;
+                    QueueLobby.handle(sp, new LobbyNetworking.Action("lock", hero.getId(), tok));
                 }
             }
             tick(suite, 1);
         }
         suite.check(gm.queueCurrentPicker() == null, "all 6 seats locked cleanly without timeout or deadlock");
-        // Verify all 6 locked roles are unique, AI picked strictly from 6-hero pool, and substituted AI kept HARD + 120% assist!
+        // Verify all 6 locked roles are unique, AI picked strictly from the AI pool, and substituted AI kept HARD + 120% assist!
         Set<String> uniqueRoles = new HashSet<>();
         for (MatchSeat seat : AiMatchRuntime.seats()) {
             suite.check(!seat.lockedCharacterId().isEmpty() && uniqueRoles.add(seat.lockedCharacterId()),
                     "every seat has a globally unique locked hero");
             if (seat.isAi()) {
                 suite.check(AiHeroPool.containsId(seat.lockedCharacterId()),
-                        "AI picked strictly within 6-hero pool: " + seat.lockedCharacterId());
+                        "AI picked strictly within the AI pool: " + seat.lockedCharacterId());
                 suite.check(seat.displayName().startsWith("[AI] ") && !seat.displayName().contains("号"),
                         "post-lock AI display name switches to [AI] <ShortName>: " + seat.displayName());
                 if ("luoxia".equals(seat.pinnedCharacterId())) {
                     suite.check(!"luoxia".equals(seat.lockedCharacterId())
                                     && seat.difficulty() == AiDifficulty.HARD
                                     && seat.statAssist().damagePercent() == 120,
-                            "conflicted pinned AI substituted from 6-pool while preserving HARD difficulty & 120% assist");
+                            "conflicted pinned AI substituted from the AI pool while preserving HARD difficulty & 120% assist");
                 }
             }
         }
@@ -300,14 +305,24 @@ public final class AiDraftAndLifecycleChecks {
                 "offline human locks valid private preselection on 20s timeout");
         reconnect(suite, solo);
 
-        // Unit check: 5 of 6 pool heroes locked -> 6th AI MUST select the remaining 6th pool hero with zero deadlock!
-        MatchSeat ai6 = new MatchSeat(UUID.randomUUID(), 5, com.myriad.game.ai.ParticipantType.AI,
-                UUID.randomUUID(), "myriad_ai_5", "[AI] 5 号", Faction.DESTRUCTION, "",
-                AiDifficulty.NORMAL, AiStatAssist.NONE, "");
-        Set<String> fiveLocked = Set.of("chixiao", "fenjue", "hanze", "luoxia", "qingluo");
-        var decision = AiDraftSelector.choose(ai6, List.of(ai6), fiveLocked, Map.of(), Map.of(), new Random(1L));
-        suite.check(decision.chosen() == CharacterType.TIANXING,
-                "when 5 of 6 pool heroes are locked, AI locks the remaining 6th hero without deadlock");
+        // Keep the constrained legacy draft and also prove that every policy is selectable.
+        var round = UUID.randomUUID();
+        var open = draftSeat(round, 5, ParticipantType.AI, "");
+        var rng = new Random(1L);
+        var seen = new HashSet<CharacterType>();
+        for (var hero : AiHeroPool.POOL) {
+            var pin = draftSeat(round, 5, ParticipantType.AI, hero.getId());
+            suite.check(AiDraftSelector.choose(pin, List.of(pin), Set.of(), Map.of(), Map.of(), rng).chosen() == hero,
+                    "solo pins allow " + hero);
+            Set<String> taken = new HashSet<>(CharacterType.ids());
+            taken.remove(hero.getId());
+            suite.check(AiDraftSelector.choose(open, List.of(open), taken, Map.of(), Map.of(), rng).chosen() == hero,
+                    "last candidate cannot deadlock " + hero);
+        }
+        for (int i = 0; i < 512; i++) {
+            seen.add(AiDraftSelector.choose(open, List.of(open), Set.of(), Map.of(), Map.of(), rng).chosen());
+        }
+        suite.check(seen.containsAll(AiHeroPool.POOL), "every hero can open an automatic draft");
     }
 
     private static void testAsymmetricRemakeCoopEndAndAllOfflineAbort(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
@@ -447,7 +462,11 @@ public final class AiDraftAndLifecycleChecks {
         while (gm.getPhase() == GameManager.Phase.PICKING && guard++ < 700) {
             UUID cur = gm.queueCurrentPicker();
             if (solo.getUUID().equals(cur)) {
-                QueueLobby.handle(solo, new LobbyNetworking.Action("lock", "yike", QueueLobby.snapshot(solo).pickToken()));
+                var token = QueueLobby.snapshot(solo).pickToken();
+                for (var hero : AiHeroPool.POOL) {
+                    if (!solo.getUUID().equals(gm.queueCurrentPicker())) break;
+                    QueueLobby.handle(solo, new LobbyNetworking.Action("lock", hero.getId(), token));
+                }
             }
             tick(suite, 1);
         }

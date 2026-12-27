@@ -5,8 +5,18 @@ import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.Skill;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinState;
+import com.myriad.character.skills.jie.JieState;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.qinuo.OrbitDevices;
+import com.myriad.character.skills.qinuo.QinuoControls;
+import com.myriad.character.skills.rivet.TacticalAnchor;
+import com.myriad.character.skills.rivet.TowCable;
+import com.myriad.character.skills.sulan.GaleThrustSkill;
+import com.myriad.character.skills.xuanchen.InkPortals;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
@@ -15,6 +25,8 @@ import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiObservation.OwnerHints;
+import com.myriad.game.ai.engine.AiObservation.TwinQ;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.LaneSystem;
@@ -30,6 +42,7 @@ import com.myriad.registry.ModAttributes;
 import com.myriad.registry.ModItems;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -56,12 +69,12 @@ public final class AiPerceptionBuilder {
         GameManager gm = GameManager.get();
         Faction myFaction = seat.faction();
         PlayerData selfData = PlayerDataProvider.get(self);
-        var selfState = selfState(self, seat, selfData);
         BlockPos ownFountainPos = LaneSystem.fountainPoint(myFaction);
         BlockPos enemyFountainPos = LaneSystem.fountainPoint(opposite(myFaction));
         BlockPos ownCrystalPos = LaneSystem.crystalPoint(myFaction);
         BlockPos enemyCrystalPos = LaneSystem.crystalPoint(opposite(myFaction));
         Vec3 ownFountain = ownFountainPos == null ? self.position() : Vec3.atBottomCenterOf(ownFountainPos);
+        var selfState = selfState(self, seat, selfData, ownFountain);
         Vec3 enemyFountain = enemyFountainPos == null ? self.position() : Vec3.atBottomCenterOf(enemyFountainPos);
         Vec3 ownCrystal = ownCrystalPos == null ? ownFountain : Vec3.atBottomCenterOf(ownCrystalPos);
         Vec3 enemyCrystal = enemyCrystalPos == null ? enemyFountain : Vec3.atBottomCenterOf(enemyCrystalPos);
@@ -78,6 +91,7 @@ public final class AiPerceptionBuilder {
         List<AiObservation.EnemyHeroView> visibleEnemies = new ArrayList<>(3);
         List<AiObservation.EnemyCue> cues = new ArrayList<>(3);
         List<AiObservation.BarrierView> barriers = new ArrayList<>();
+        List<Vec3> actors = List.of(), emplacements = List.of();
         boolean enemyHasStealth = false;
         boolean enemyHasShield = false;
         int aliveEnemyCount = 0;
@@ -119,7 +133,12 @@ public final class AiPerceptionBuilder {
             enemyHasShield |= AiHeroPool.isShieldHeavyHero(otherType);
             if (alive) aliveEnemyCount++;
             else if (remaining > 0) minEnemyRespawn = Math.min(minEnemyRespawn, remaining);
-            if (!alive || !isFairlyVisibleEnemy(self, other)) continue;
+            if (!alive) continue;
+            // Each hero is unique. Costumes are position-gated even if the owner is hidden,
+            // whereas OrbitView also requires visibility of the caster for its broadcast.
+            if (otherType == CharacterType.HUZUO) actors = TwinState.visibleActors(self, other);
+            if (!isFairlyVisibleEnemy(self, other)) continue;
+            if (otherType == CharacterType.QINUO) emplacements = OrbitDevices.visibleEmplacements(self, other);
 
             // Fog and brush visibility can come from a teammate or ward. Only a personal
             // sightline permits reading the body, health bar and control icons.
@@ -183,18 +202,35 @@ public final class AiPerceptionBuilder {
 
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 objectives, List.copyOf(camps), List.copyOf(barriers),
-                List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues));
+                List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues), ownerHints(self, selfData),
+                actors, emplacements);
     }
 
-    private static AiObservation.SelfState selfState(AiHeroPlayer self, MatchSeat seat, PlayerData selfData) {
+    private static OwnerHints ownerHints(AiHeroPlayer p, PlayerData data) {
+        if (data == null) return OwnerHints.NONE;
+        if ("yinzhe".equals(data.getCharacterId())) {
+            return new OwnerHints(data.getBuff("yz_layers"), data.getBuff("yz_aim"),
+                    data.getBuff("yz_jump") > 0, TwinQ.NONE, false);
+        }
+        if ("rivet".equals(data.getCharacterId()) && data.getBuff("g1_rivet_tow_reachable") > 0) return OwnerHints.TOW;
+        if ("huzuo".equals(data.getCharacterId())) {
+            var twin = TwinControls.read(p);
+            if (twin != null && twin.secondQ()) {
+                return new OwnerHints(0, 0, false, twin.wei() ? TwinQ.LEAP : TwinQ.PULL, false);
+            }
+        }
+        return OwnerHints.NONE;
+    }
+
+    private static AiObservation.SelfState selfState(AiHeroPlayer self, MatchSeat seat, PlayerData selfData, Vec3 home) {
         String myCharId = selfData == null || selfData.getCharacterId() == null
                 ? seat.lockedCharacterId() : selfData.getCharacterId();
         CharacterType myType = CharacterType.byId(myCharId);
 
         int[] cds = new int[5];
         int[] lvls = new int[5];
-        if (selfData != null && myType != null) {
-            var levels = selfData.getSkillLevels();
+        Map<String, Integer> levels = selfData != null && myType != null ? selfData.getSkillLevels() : null;
+        if (levels != null) {
             for (int slot = 0; slot < 5; slot++) {
                 Skill skill = FirstGroupSkills.resolve(myType, slot, levels);
                 if (skill != null) {
@@ -244,7 +280,92 @@ public final class AiPerceptionBuilder {
                 self.motion().isDashing(),
                 AbilityRuntime.channeling(self),
                 TacticalSupplySystem.hasActiveTrueSight(self),
-                blood, mana, ward, trueSight, trap, cds, lvls);
+                blood, mana, ward, trueSight, trap, cds, lvls,
+                selfData != null && myType != null && selfCtrl.stun() == 0 && selfCtrl.silence() == 0
+                        && selfCtrl.root() == 0
+                        && canDisengage(self, selfData, myType, home, levels));
+    }
+
+    /**
+     * Mobility in reserve for the next exchange. Don't abandon a viable route during a brief
+     * windup, dash or input recovery. The executor checks those locks again on the actual press.
+     */
+    private static boolean canDisengage(AiHeroPlayer p, PlayerData data, CharacterType hero, Vec3 home,
+            Map<String, Integer> levels) {
+        int slot = AiObservation.SelfState.escapeSlot(hero.getId());
+        switch (hero) {
+            case CENDU -> {
+                if (inReserve(p, data, hero, 0, levels)) return true; // A remaining Q charge works even with W down.
+            }
+            case SULAN -> {
+                if (GaleThrustSkill.windowTicks(p) > 0) return false; // Follow-up reserved for the existing chain.
+            }
+            case JIE -> {
+                if (JieState.isolated(p)) return data.getBuff("jie_master") > 0
+                        && data.getBuff("jie_used") == 0 && !JieState.outside(p);
+            }
+            case XUANCHEN -> {
+                if (InkPortals.hasActivePortal(p)) {
+                    for (Vec3 entry : InkPortals.activeEndpoints(p)) {
+                        if (entry.distanceToSqr(p.position()) > 2) continue;
+                        Vec3 end = InkPortals.fartherPortal(p, entry);
+                        if (end != null && end.distanceTo(home) + 4 < p.position().distanceTo(home)) return true;
+                    }
+                    return false;
+                }
+            }
+            case YINGXIAO -> {
+                if (inReserve(p, data, hero, 2, levels)) return true;
+            }
+            case YUNSHENG -> {
+                if (!learnedBranch(data, hero, 5)) return false; // E-B Cloud Escort.
+                slot = 2;
+            }
+            case YINZHE -> {
+                if (!learnedBranch(data, hero, 4)) return false;
+                slot = 2;
+            }
+            case RIVET -> {
+                if (!learnedBranch(data, hero, 5)) return false;
+                var anchor = TacticalAnchor.anchor(p);
+                if (anchor == null || anchor.point().distanceToSqr(p.position()) > TowCable.RANGE * TowCable.RANGE
+                        || anchor.point().distanceTo(home) + 3 >= p.position().distanceTo(home)) return false;
+                slot = 2;
+            }
+            case QINUO -> {
+                var equipment = QinuoControls.read(p);
+                if (equipment == null || equipment.busy()) return false;
+                if (equipment.mode() == 3) return equipment.armorDash();
+                if (equipment.mode() != 0 || !learnedBranch(data, hero, 4)) return false;
+                if (equipment.boosting()) return equipment.energy() >= 20;
+                slot = 2;
+            }
+            case HUZUO -> {
+                var twin = TwinControls.read(p);
+                if (twin == null || !twin.free()) return false;
+                if (twin.wei()) return inReserve(p, data, hero, 2, levels)
+                        || !twin.veiled() && inReserve(p, data, hero, 1, levels);
+                Vec3 ally = twin.partner();
+                if (ally == null || ally.distanceToSqr(p.position()) > 81
+                        || ally.distanceTo(home) + 2 >= p.position().distanceTo(home)) return false;
+                return twin.canSwap() && twin.reserve() > p.getHealth() / p.getMaxHealth() + .16
+                        || learnedBranch(data, hero, 4) && inReserve(p, data, hero, 2, levels);
+            }
+            default -> {}
+        }
+        return slot >= 0 && inReserve(p, data, hero, slot, levels);
+    }
+
+    private static boolean learnedBranch(PlayerData data, CharacterType hero, int index) {
+        return data.skillLevel(FirstGroupSkills.node(hero.getId(), index).getId()) > 0;
+    }
+
+    private static boolean inReserve(AiHeroPlayer p, PlayerData data, CharacterType hero, int slot,
+            Map<String, Integer> levels) {
+        if (!(FirstGroupSkills.resolve(hero, slot, levels) instanceof AbilitySkill skill)
+                || !skill.baseAvailable() && data.skillLevel(skill.getId()) <= 0) return false;
+        var cast = AbilityRuntime.context(p, skill);
+        return skill.cooldownReady(cast) && data.getMana() >= skill.manaCost(cast);
     }
 
     private static List<AiObservation.ObjectiveView> objectives(ServerLevel level, AiHeroPlayer self, Faction myFaction) {

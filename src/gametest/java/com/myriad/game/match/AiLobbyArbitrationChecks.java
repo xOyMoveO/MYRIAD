@@ -24,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Automated verification for #362:
- * - Solo 1-click start, custom 6-hero unique pins, difficulty/assist scoping, "reset all auto"
+ * - Solo 1-click start, unique custom pins, difficulty/assist scoping, "reset all auto"
  * - Multiplayer 15s voluntary AI-fill invite (1-5 humans, all legal splits, 6th player redirect)
  * - Free side switch 2s CD, RANDOM_BALANCED hiding/blocking switch & balanced split at lock
  * - 5s extension, 10s first-opposing-humans alert, 30s hard cap, last-5s switch lock with withdraw
@@ -135,8 +135,12 @@ public final class AiLobbyArbitrationChecks {
         suite.check(!AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_update", 0L, "", dupPin.toJsonString())),
                 "duplicate solo pinned role rejected");
 
-        AiLobbyConfig outOfPool = AiLobbyConfig.defaults()
-                .setSlotPinnedRole(3, CharacterType.YINGXIAO.getId());
+        for (var hero : com.myriad.game.ai.AiHeroPool.POOL) {
+            var config = AiLobbyConfig.defaults().setSlotPinnedRole(3, hero.getId());
+            suite.check(config.validate(true).valid() && !config.validate(false).valid(),
+                    "only solo seats allow a pin for " + hero);
+        }
+        AiLobbyConfig outOfPool = AiLobbyConfig.defaults().setSlotPinnedRole(3, "unknown_hero");
         suite.check(!AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_update", 0L, "", outOfPool.toJsonString())),
                 "out-of-pool hero pin rejected");
 

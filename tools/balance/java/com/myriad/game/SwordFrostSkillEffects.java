@@ -42,7 +42,7 @@ final class SwordFrostSkillEffects {
                     : "冰棱贯穿至多一次（墙或风墙截断）；命中脆化冰雕时伤害翻倍并向身后 60°/6 格喷射 65% 碎冰霰弹";
             case FrozenExpanseSkill ignored -> id.equals("segment.pulse")
                     ? PULSE + "，每跳挂 +1 层寒霜（3 秒冻成脆化冰雕）"
-                    : "1.5 秒后可二段主动引爆（或 5 秒结束自动触发），同时引爆域内脆化冰雕与自家冰墙";
+                    : "1.5 秒后可二段收阵，或 5 秒后自动收阵。先碎墙，锁定可见冰雕，先结算全部冰雕自身伤害再溅射";
             case WinterBastionSkill ignored -> "合法施放时施法者 5 格内可见敌人受到魔法伤害并直接冻成脆化冰雕，前方 4.5 格立起 8 格弧形玄冬冰垒";
             default -> throw new IllegalArgumentException("No damage for " + skill.getId() + "." + id);
         };
@@ -196,7 +196,10 @@ final class SwordFrostSkillEffects {
                 slow(effects, skill, GlacierLanceSkill.SLOW, GlacierLanceSkill.SLOW_TICKS, "每个实际碰到的敌人");
             }
             case FrozenExpanseSkill ignored -> {
-                frost(effects, skill, "overlap_scale", FrostShatter.UA_OVERLAP_SCALE, "ratio", "UA_OVERLAP_SCALE", "千里冰封收阵时对同一目标的第二次及后续碎冰伤害倍率", NONE);
+                effects.add(effect(skill, "collapse_order", "shatter", field("walls_then_primaries_then_splashes", "rule",
+                        source(FrostShatter.class, "shatterArea"), "碎墙后锁定可见冰雕，先结算全部主伤害，再逐次溅射。溅射新冻成的冰雕留到下次",
+                        "千里冰封收阵", NONE)));
+                frost(effects, skill, "overlap_scale", FrostShatter.UA_OVERLAP_SCALE, "ratio", "UA_OVERLAP_SCALE", "收阵时碎墙、冰雕自身伤害和溅射合计，同一目标第 2 次及以后每次的伤害倍率", NONE);
                 pointField(effects, skill, FrozenExpanseSkill.POINT_RANGE, FrozenExpanseSkill.RADIUS, FrozenExpanseSkill.PULSE_TICKS, FrozenExpanseSkill.DURATION_TICKS);
                 time(effects, skill, "recast_delay", FrozenExpanseSkill.RECAST_DELAY_TICKS, "RECAST_DELAY_TICKS", "展开后允许二段主动引爆的最短延迟", REAL);
                 slow(effects, skill, FrozenExpanseSkill.SLOW, FrozenExpanseSkill.SLOW_TICKS, PULSE);

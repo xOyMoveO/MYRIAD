@@ -1,6 +1,7 @@
 package com.myriad.game.match;
 
 import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
@@ -13,6 +14,7 @@ import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.tactics.AiBrainFactory;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
@@ -21,11 +23,15 @@ import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiTeamSignalCoordinator;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.LevelSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModItems;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -34,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Automated verification for #365:
- * - All 6 first-batch AI heroes x 2 compatible endgame builds (12 legal builds, zero cross-branch violations)
+ * - Two distinct, role-specific builds per AI hero
  * - Signature hero anti-pattern guards (Chixiao parry/ult, Fenjue overheat/cage, Hanze ally-safe wall,
  *   Luoxia sweet-spot/kite, Qingluo no-full-HP-ult, Tianxing no-1v3-blind-dive)
  * - Macro division & objectives: minion last-hit yielding, drop-crab base defense, win-fight push vs
@@ -54,7 +60,7 @@ public final class AiMacroAndHeroRosterChecks {
             suite.command("myriad arena 3v3");
             AiTeamSignalCoordinator.clearGlobal();
 
-            testAllSixHeroDualBuildsAndLegalProgression(suite, server);
+            testDualBuilds(suite);
             testMacroObjectivesYieldingAndNoAttributeRecall(suite);
             testNearFountainRecoveryLatchPreventsRespawnUturn(suite);
             testTeamSignalDedupConflictAndSuicidalDiveRefusal(suite);
@@ -78,14 +84,13 @@ public final class AiMacroAndHeroRosterChecks {
         }
     }
 
-    private static void testAllSixHeroDualBuildsAndLegalProgression(
-            ArenaFixtureChecks.Suite suite, MinecraftServer server) {
-        // Verify all 12 builds (6 heroes x Build A & Build B) have 5 distinct legal skills
-        // that resolve cleanly via FirstGroupSkills and learn cleanly via AiActionGateway without cross-branch violation!
+    private static void testDualBuilds(ArenaFixtureChecks.Suite suite) {
         for (CharacterType hero : AiHeroPool.POOL) {
+            suite.check(!AiProgressionManager.buildFor(hero, false).legalSkillIds().equals(
+                    AiProgressionManager.buildFor(hero, true).legalSkillIds()), hero + " has two distinct builds");
             for (boolean buildB : new boolean[]{false, true}) {
                 var build = AiProgressionManager.buildFor(hero, buildB);
-                suite.check(build.legalSkillIds().size() == 5, hero.getId() + " build has 5 skills");
+                suite.check(build.legalSkillIds().stream().distinct().count() == 5, hero.getId() + " has 5 distinct skills");
                 for (String skillId : build.legalSkillIds()) {
                     var skill = FirstGroupSkills.byId(skillId);
                     suite.check(skill != null && skill.role().equals(hero.getId()),
@@ -512,8 +517,8 @@ public final class AiMacroAndHeroRosterChecks {
         var human = suite.player(1);
         List<MatchSeat.Spec> specs = List.of(
                 MatchSeat.Spec.human(human.getUUID(), human.getName().getString(), Faction.DESTRUCTION),
-                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
-                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE, "fenjue"),
+                MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, AiStatAssist.NONE, "luoxia"),
                 MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.HARD, AiStatAssist.NONE, "chixiao"),
                 MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE, "hanze"),
                 MatchSeat.Spec.ai(Faction.GUARDIAN, AiDifficulty.NORMAL, AiStatAssist.NONE, "qingluo"));
@@ -542,10 +547,16 @@ public final class AiMacroAndHeroRosterChecks {
         for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
             MatchSeat s = AiMatchRuntime.seat(ai.getUUID());
             if (s != null && s.faction() == Faction.GUARDIAN) {
-                suite.check(!com.myriad.game.arena.TacticalSupplySystem.hasActiveTrueSight(ai),
+                suite.check(!TacticalSupplySystem.hasActiveTrueSight(ai),
                         "team composition alone never burns true sight on spawn");
-                if (ai.getInventory().countItem(com.myriad.registry.ModItems.TRUE_SIGHT_CHARM.get()) > 0) {
+                boolean carriesSight = ai.getInventory().countItem(ModItems.TRUE_SIGHT_CHARM.get()) > 0;
+                suite.check(carriesSight == AiProgressionManager.isDesignatedAntiStealthSeat(s),
+                        "only the designated seat pays for opening true sight");
+                if (carriesSight) {
                     anyGuardianBoughtTrueSight = true;
+                    expendCharm(suite, ai);
+                    var base = LaneSystem.fountainPoint(s.faction());
+                    ai.teleportTo(base.getX() + .5, base.getY() + 1, base.getZ() + .5);
                 }
             }
         }
@@ -589,6 +600,18 @@ public final class AiMacroAndHeroRosterChecks {
         }
         suite.check(progressedAis == 5, "all 5 live AIs dynamically learned skills and bought attributes");
 
+        for (var ai : AiMatchRuntime.aiPlayers()) {
+            var seat = AiMatchRuntime.seat(ai.getUUID());
+            if (seat.faction() == Faction.GUARDIAN && AiProgressionManager.isDesignatedAntiStealthSeat(seat)) {
+                suite.check(ai.getInventory().countItem(ModItems.TRUE_SIGHT_CHARM.get()) == 0,
+                        "an empty belt after spawn does not consume the next upgrade");
+                var data = PlayerDataProvider.get(ai);
+                suite.check(FirstGroupGrowth.ATTRIBUTES.stream().anyMatch(key -> data.firstGroupAttribute(key) >= 4),
+                        "the designated seat still reaches its first specialization with 2500 gold");
+                testSightRestock(suite, ai, seat, now);
+            }
+        }
+
         // Finish match by destroying enemy crystal and confirm clean teardown.
         GameManager.get().crystalDestroyed(Faction.GUARDIAN, now);
         now += 100;
@@ -596,6 +619,41 @@ public final class AiMacroAndHeroRosterChecks {
         GameManager.get().tick(server, now);
         suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats(),
                 "crystal destruction settles and tears down all 5 tactical AIs cleanly");
+    }
+
+    private static void expendCharm(ArenaFixtureChecks.Suite suite, AiHeroPlayer ai) {
+        suite.check(AiActionGateway.INSTANCE.useSupplyBelt(ai, UseSupplyPayload.ITEM_TRUE_SIGHT_CHARM).accepted(),
+                "fixture expends the carried charm");
+        TacticalSupplySystem.clearRegeneration(ai); // simulate expiry before the next shop visit
+    }
+
+    private static void testSightRestock(ArenaFixtureChecks.Suite suite, AiHeroPlayer ai, MatchSeat seat, long now) {
+        var base = LaneSystem.fountainPoint(seat.faction());
+        ai.teleportTo(base.getX() + .5, base.getY() + 1, base.getZ() + .5);
+        var manager = new AiProgressionManager(CharacterType.byId(seat.lockedCharacterId()), false);
+        var data = PlayerDataProvider.get(ai);
+        for (String key : manager.build().attributePriority()) data.setFirstGroupAttribute(key, 1);
+        data.setFirstGroupAttribute(manager.build().attributePriority().getFirst(), 4);
+        int price = TacticalSupplySystem.supplyPrice("true_sight_charm");
+        data.setGold(price);
+        data.resetMatchGoldEarned(3000);
+        long tick = now + 3000 + Math.floorMod(seat.seatIndex() - now, 10);
+        var shop = AiPerceptionBuilder.observe(ai.level(), ai, seat, tick);
+        var actions = AiActionGateway.INSTANCE;
+        manager.tickProgression(ai, seat, shop, actions, tick);
+        suite.check(data.getGold() == price, "enemy draft alone does not justify restocking");
+        var threat = new AiObservation.EnemyHeroView(UUID.randomUUID(), "yingxiao", AiHeroPool.Role.ASSASSIN,
+                ai.position().add(5, 0, 0), Vec3.ZERO, 0, 100, 100, 0, false, true, null, tick);
+        var contact = new AiObservation(tick, shop.self(), shop.allies(), List.of(threat), shop.objectives(),
+                shop.camps(), List.of(), List.of(), List.of(), shop.arena());
+        manager.tickSupplies(ai, contact, actions, tick);
+        manager.tickProgression(ai, seat, shop, actions, tick + 10);
+        suite.check(data.getGold() == 0, "recent contact permits an affordable refill after rank four");
+        expendCharm(suite, ai);
+        data.setGold(price);
+        manager.tickSupplies(ai, contact, actions, tick + 3000);
+        manager.tickProgression(ai, seat, shop, actions, tick + 3010);
+        suite.check(data.getGold() == price, "even a fresh contact after the interval cannot exceed the supply budget");
     }
 
     private static AiObservation obsWith(

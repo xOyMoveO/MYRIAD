@@ -126,6 +126,10 @@ class LineupAudit(unittest.TestCase):
         self.assertTrue(all("single" in r["argv"] and "not read" in r["argv"] for r in rows))
         self.assertFalse((self.root/"none").exists())
 
+    def test_rejects_roster_panels(self):
+        with self.assertRaisesRegex(ValueError, "requires_legacy_lineup"):
+            audit.observe(self.root, {}, {"lineup": audit.runner.ROSTER[0]})
+
 
 if __name__ == "__main__":
     unittest.main()
