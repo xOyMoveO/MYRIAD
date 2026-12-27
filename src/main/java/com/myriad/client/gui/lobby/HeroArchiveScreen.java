@@ -8,6 +8,7 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.hud.SkillIcon;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.game.ai.AiHeroPool;
@@ -143,8 +144,12 @@ public final class HeroArchiveScreen extends Screen {
                 }).setTooltip(Tooltip.create(label("favorite")));
         if (parent instanceof LobbyScreen && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
             action(width - u(160), 7, u(73), Component.translatable("lobby.myriad.train"), false, () -> {
-                if (LobbyClient.snapshot() != null && !LobbyClient.snapshot().training()) LobbyClient.send("train", "");
-                onClose();
+                var current = LobbyClient.snapshot();
+                if (current == null || current.training()) { onClose(); return; }
+                SkillKeyGuide.before(this, () -> {
+                    LobbyClient.send("train", "");
+                    onClose();
+                });
             });
         }
         int count = compact ? 2 : TABS.length;

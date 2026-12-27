@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.input.SkillKeyGuide;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.Myriad;
 import com.myriad.MyriadClient;
@@ -119,13 +120,16 @@ public final class TutorialScreen extends Screen {
             enterTrainingBtn = addRenderableWidget(LobbyTheme.primaryButton(
                     leftColX + 6, btnY, leftColW - 12, 18,
                     Component.translatable("tutorial.myriad.action.enter_training"),
-                    b -> {
+                    b -> SkillKeyGuide.before(this, () -> {
                         if (isNewPlayer) {
                             TutorialClient.sendComplete();
                         }
                         LobbyClient.send("train", "");
                         Minecraft.getInstance().setScreenAndShow(null);
-                    }));
+                    })));
+        } else if (chapter == 3 && SkillKeyGuide.offer()) {
+            enterTrainingBtn = addRenderableWidget(LobbyTheme.button(leftColX + 6, bodyY + bodyH - 21, leftColW - 12,
+                    18, SkillKeyGuide.entry(), b -> SkillKeyGuide.open(this, null)));
         }
 
         // Bottom footer bar
@@ -517,7 +521,11 @@ public final class TutorialScreen extends Screen {
                         Component.translatable("tutorial.myriad.c4.s1.body", kInfo), false));
                 list.add(new Section(
                         Component.translatable("tutorial.myriad.c4.s2.head"),
-                        Component.translatable("tutorial.myriad.c4.s2.body", kInspect), false));
+                        Component.translatable("tutorial.myriad.c4.s2.body", kInspect,
+                                com.myriad.client.overlay.KeyHintOverlay.keyName(MyriadClient.KEY_SKILL_Q),
+                                com.myriad.client.overlay.KeyHintOverlay.keyName(MyriadClient.KEY_SKILL_W),
+                                com.myriad.client.overlay.KeyHintOverlay.keyName(MyriadClient.KEY_SKILL_E),
+                                com.myriad.client.overlay.KeyHintOverlay.keyName(MyriadClient.KEY_SKILL_R)), false));
                 list.add(new Section(
                         Component.translatable("tutorial.myriad.c4.s3.head"),
                         Component.translatable("tutorial.myriad.c4.s3.body", kInfo, kShop), false));

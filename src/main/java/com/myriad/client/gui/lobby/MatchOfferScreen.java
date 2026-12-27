@@ -23,6 +23,7 @@ public final class MatchOfferScreen extends Screen {
 
     public MatchOfferScreen(Screen parent, long offer) {
         super(HeroArchiveScreen.label(offer == 0 ? "small" : "match"));
+        if (parent instanceof com.myriad.client.gui.SkillKeyScreen keys) keys.suspendForOffer();
         this.parent = parent;
         this.offer = offer;
     }

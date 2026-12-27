@@ -3,6 +3,7 @@ package com.myriad.client.gui.lobby;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.ClientOptionsScreen;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.AstralButton;
 import com.myriad.client.overlay.CharacterPortrait;
@@ -33,7 +34,7 @@ public final class LobbyScreen extends Screen {
     private final HeroStage stage = new HeroStage();
     private final List<Button> context = new ArrayList<>();
     private int x, y, w, h, mapH, row, nav, seats;
-    private boolean training, queued, watching, spectate, realm, model;
+    private boolean training, queued, watching, spectate, realm, model, offerKeys;
     private String offer;
     private PartyStatePayload party;
     private Button main, train, ai, propose, group;
@@ -61,7 +62,7 @@ public final class LobbyScreen extends Screen {
     }
     private void training() {
         if (training) minecraft.setScreenAndShow(new TrainScreen(this));
-        else LobbyClient.send("train", "");
+        else SkillKeyGuide.before(this, () -> LobbyClient.send("train", ""));
     }
 
     @Override protected void init() {
@@ -100,7 +101,16 @@ public final class LobbyScreen extends Screen {
         group = action(x + 7, y + mapH + 10, bw, 18, label(party.invitation() == 0 ? "party" : "pendingInvite"),
                 party.invitation() != 0, () -> minecraft.setScreenAndShow(new PartyScreen(this)));
         main = action(x + 7, y + h - nav - 10, bw, nav, lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"),
-                !queued, () -> LobbyClient.send(queued ? "leave" : "join", ""));
+                !queued, () -> {
+                    if (queued) { LobbyClient.send("leave", ""); return; }
+                    var members = party.members();
+                    SkillKeyGuide.before(this, () -> {
+                        var current = LobbyClient.snapshot();
+                        // A leader or ready-state change needs a new explicit join, never an automatic solo fallback.
+                        if (current != null && current.position() == 0 && !current.participant()
+                                && members.equals(LobbyClient.party().members())) LobbyClient.send("join", "");
+                    });
+                });
         propose = action(x + 7, y + h - nav - 31, bw, 18, lobby("propose"), false, () -> LobbyClient.send("propose", ""));
 
         context.clear();
@@ -112,6 +122,11 @@ public final class LobbyScreen extends Screen {
         });
         if (realm) addContext("exit_realm", () -> LobbyClient.send("exit_realm", ""));
         if (!offer.isEmpty()) addContext("remake.action", () -> LobbyClient.send("remake", offer));
+        offerKeys = SkillKeyGuide.offer();
+        if (offerKeys) {
+            context.add(action(8, nav + 15 + context.size() * 21, Math.min(126, x / 2), 18,
+                    SkillKeyGuide.entry(), true, () -> SkillKeyGuide.open(this, null)));
+        }
 
         int control = Math.min(90, (x - 74) / 3);
         int cy = height - nav - 8;
@@ -157,7 +172,7 @@ public final class LobbyScreen extends Screen {
     public void update() {
         if (main == null) return;
         var s = LobbyClient.snapshot();
-        if (seats != memberRows(s) || ((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
+        if (seats != memberRows(s) || offerKeys != SkillKeyGuide.offer() || ((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
                 || ((s != null && s.realmManaged()) != realm)
                 || spectate != canSpectate(s) || watching != (s != null && "watching".equals(s.reason()))
                 || !offer.equals(s == null ? "" : s.remakeOfferId())

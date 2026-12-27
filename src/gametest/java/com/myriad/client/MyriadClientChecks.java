@@ -32,6 +32,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
             checks.put("lobby_visuals", LobbyVisualsClientChecks::verify);
             checks.put("match_history", ResultArchiveChecks::verify);
             checks.put("tutorial_onboarding", TutorialClientChecks::verify);
+            checks.put("skill_key_guide", SkillKeyGuideChecks::verify);
         }
         var results = new LinkedHashMap<String, Object>();
         var assertions = new ClientAssertions();

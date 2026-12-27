@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.hud.HudLayoutConfig;
@@ -51,6 +52,7 @@ public final class ClientOptionsScreen extends Screen {
             list.add(new Item("editor", null, null));
             list.add(new Item("theme", null, null));
             list.add(new Item("hud_reset", null, null));
+            list.add(new Item("skill_keys", null, null));
             list.add(new Item("minimap", null, Element.MINIMAP));
             list.add(new Item("team", null, Element.TEAM));
             list.add(new Item("stats", null, Element.COMBAT_STATS));
@@ -114,6 +116,7 @@ public final class ClientOptionsScreen extends Screen {
                 if (key.equals("theme")) { minecraft.gui.setScreen(parent instanceof com.myriad.client.gui.astral.ThemeScreen ? parent : new com.myriad.client.gui.astral.ThemeScreen(this)); return; }
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }
                 if (key.equals("hud_reset")) { confirm(key, HudLayoutConfig::resetAll); return; }
+                if (key.equals("skill_keys")) { SkillKeyGuide.open(this, null); return; }
                 if (item.element() != null) HudLayoutConfig.toggle(item.element());
                 else if (o == Option.EFFECTS || o == Option.TIDE_QUALITY || o == Option.SULAN_QUALITY) o.set((o.value() + 1) % (o.max + 1));
                 else o.toggle();

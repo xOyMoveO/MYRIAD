@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
@@ -22,6 +23,7 @@ public final class TrainScreen extends Screen {
     private final long openedAtMs = MenuMotion.nowMs();
     private int scroll, level = 1;
     private boolean inside;
+    private Button keyGuide;
     private final List<Control> controls = new ArrayList<>();
     private record Control(TrainControlButton button, int row, int column, int columns, boolean requiresTraining, boolean groundOnly) {}
     private TrainControlButton levelLabel, travel, resetSkills;
@@ -75,7 +77,10 @@ public final class TrainScreen extends Screen {
     @Override protected void init() {
         controls.clear();
         travel = control(0, 0, 1, label("enter"), false, false, true, null,
-                b -> LobbyClient.send(inGround() ? "return" : "train", ""));
+                b -> {
+                    if (inGround()) LobbyClient.send("return", "");
+                    else SkillKeyGuide.before(this, () -> LobbyClient.send("train", ""));
+                });
         control(1, 0, 4, Component.literal("−"), true, false, false, null, b -> { level = Math.max(1, level - 1); refresh(); });
         levelLabel = control(1, 1, 4, Component.literal("" + level), true, false, false, null,
                 b -> { level = level == 20 ? 1 : 20; refresh(); });
@@ -106,6 +111,9 @@ public final class TrainScreen extends Screen {
                 .setTooltip(Tooltip.create(label("clear_owned_dummies_hint")));
 
         var p = layout().panel();
+        keyGuide = addRenderableWidget(LobbyTheme.button(p.x() + 12, p.bottom() - 25, Math.max(1, p.w() - 203), 18,
+                SkillKeyGuide.entry(), b -> SkillKeyGuide.open(this, null)));
+        keyGuide.visible = SkillKeyGuide.offer();
         addRenderableWidget(LobbyTheme.button(p.right() - 186, p.bottom() - 25, 92, 18,
                 Component.translatable("lobby.myriad.ai_fill"),
                 b -> Minecraft.getInstance().setScreenAndShow(new AiLobbyScreen(this))));
@@ -145,6 +153,10 @@ public final class TrainScreen extends Screen {
     }
 
     @Override public void tick() {
+        if (keyGuide.visible != SkillKeyGuide.offer()) {
+            keyGuide.visible = !keyGuide.visible;
+            keyGuide.setMessage(SkillKeyGuide.entry());
+        }
         boolean now = inGround();
         if (inside && !now) { LobbyClient.openLobby(); return; }
         inside = now;
@@ -225,7 +237,7 @@ public final class TrainScreen extends Screen {
         }
 
         LobbyTheme.divider(g, p.x() + 10, p.bottom() - 30, p.w() - 20);
-        g.text(font, font.plainSubstrByWidth(label("scroll").getString(), Math.max(0, p.w() - 106)),
+        if (!keyGuide.visible) g.text(font, font.plainSubstrByWidth(label("scroll").getString(), Math.max(0, p.w() - 203)),
                 p.x() + 13, p.bottom() - 19, TrainingGlass.MUTED);
         super.extractRenderState(g, mx, my, partial);
         LobbyTheme.endFloating(g);

@@ -43,7 +43,11 @@ public enum InputFailure {
             return;
         }
         if (player.connection != null && windows.computeIfAbsent(player, ignored -> new Window())
-                .allow(this, player.tickCount)) player.sendSystemMessage(text(), true);
+                .allow(this, player.tickCount)) {
+            var hint = this == TARGET && com.myriad.game.training.TrainingGround.isTraining(player)
+                    ? Component.translatable("input.myriad.training_target") : text();
+            player.sendSystemMessage(hint, true);
+        }
     }
 
     public static final class Window {
