@@ -12,7 +12,7 @@
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
 | `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
 | `character/skills/<id>/` | 20 名现役角色独立技能实现。殷蛰的施术者状态、毒层时钟和技能分派分别见 `yinzhe/GuState`、`Venom` 和 `YinzheRework`。诡戏双生的操控、在途攻击和救援见 `huzuo/TwinState`、`huzuo/TwinAttack` 和 `huzuo/Solo`。奇诺的比例弹匣、双炮与接管见 `qinuo/OrbitRules`、`qinuo/Drone` 和 `qinuo/QinuoState`。随身炮逐帧肩位与飞行插值见 `qinuo/OrbitPose`。界的隙天、孤天与跨层判定见 `jie/JieState`、`jie/RiftWalk` 和 `jie/SolitarySky`。各角色源码组织（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包，像素火焰图集由 `tools/vfx/textures/FenjuePixels.java` 生成，地火分块和火舌分别见 `FlameGroundFlipbook`、`FlameMajorVfx`。客户端由 `FlameSurfaceProjection` 贴地，`AbilityMeshState` 传递地表坐标，着色器在 `assets/myriad/shaders/core/fenjue_*`）。云笙的双源起手与合击音效见 `yunsheng/SpiritCues`，纸鹤、索节和领域分层见 `yunsheng/SpiritVfxGeometry`，契约与铃台状态见 `yunsheng/CovenantLink`。夜影的影分身、死影倒计时和受击侧表现见 `yingxiao/ShadowClones`、`DeathMark`、`NightVisuals` 和 `NightVfxGeometry`（[验收与回放](../verification/yingxiao.md)）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。伊珂的独立弹体和棱镜模型、弹体光带、棱镜扫描、预警和贯虹双螺旋见 `yike/YikeVfxGeometry`（[分层与采帧验收](../verification/yike.md)）。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
-| `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测 |
+| `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测。`DamageContext.Settlement` 由 `DamageEventSystem.settle` 一次性归集真实盾血损失。`CombatImpactFeedback.flush` 在服务端刻末选出攻击者主标记，分别控制准星与共享接触音频率 |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
@@ -32,7 +32,7 @@
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
-| `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端 |
+| `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端。`HitFeedback.current` 提供当前准星标记，`HudOverlay` 在 HUD 编辑器的 `FEEDBACK` 布局内绘制 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
 | `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
@@ -60,7 +60,7 @@
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
 | `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。六席指定构筑完整局与五席性能检查见 `AiFullMatchChecks`、`AiIntegrationAndPerfChecks`。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
-| `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归 |
+| `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 数值平衡、伤害公式、成长与经济检查。全角色六秒受压对照见 `RosterPressureChecks`、`PressureTrial` 和 `PressureRotation`，青萝护心丹阵的单人及三人实际吸盾见 `QingluoShieldBudgetChecks` |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。墨尘的墨门与联动见 `casters/XuanchenInkPortalChecks`（`xuanchen_ink_portals`），三段音画/边界/八构筑验收见 `casters/XuanchenAcceptanceChecks`（`xuanchen_acceptance`，[双向墨门与镜像阵验收](../verification/xuanchen.md)）；云笙见 `casters/YunshengCovenantChecks`（[双源施法验收](../verification/yunsheng.md)）；刻衡见 `ranged/KehengChecks`、`ranged/KehengTimeTheftChecks`、`ranged/KehengVisualChecks` 与 `ranged/KehengAcceptanceChecks`（[缓时与擦弹验收](../verification/keheng.md)）；寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体与范围技能见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`）；青萝的灵苞与 Q/W/E-B 见 `casters/QingluoBudChecks`（`qingluo_buds`），E-A/R-A/R-B 与八套构筑逐刻回归见 `casters/QingluoZoneUltChecks`（`qingluo_zone_ult`），事件核验与异常回归见 `casters/QingluoAcceptanceChecks`（`qingluo_acceptance`）；伊珂的棱镜定向、二折炮路、实时分光与八套构筑回归见 `ranged/YikeAcceptanceChecks`（`yike_acceptance`，[验收记录](../verification/yike.md)）；落霞的弓姿原型、甜区机制与三段全项验收见 `ranged/LuoxiaBowPrototypeChecks`、`ranged/LuoxiaChecks`（`luoxia`）、`ranged/LuoxiaSweetSpotChecks`（`luoxia_sweet_spot`）与 `ranged/LuoxiaAcceptanceChecks`（`luoxia_acceptance`，[满弓甜区与撤步瞬弦验收](../verification/luoxia.md)） |
