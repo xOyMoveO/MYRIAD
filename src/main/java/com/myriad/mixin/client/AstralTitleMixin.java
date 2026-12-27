@@ -37,7 +37,7 @@ abstract class AstralTitleMixin extends Screen {
     }
     @Unique private AstralButton myriad$action(int row,Component name,Runnable action) {
         var l=myriad$layout;
-        return addRenderableWidget(new AstralButton(l.left(),l.y(row),l.width(),l.height(),name,row==0,action));
+        return addRenderableWidget(new AstralButton(l.left(),l.y(row),l.width(),l.height(),name,false,action));
     }
     @Unique private AstralButton myriad$tool(int x,int y,int size,String icon,Component text,Runnable action) {
         return addRenderableWidget(new AstralButton(x,y,size,size,text,false,icon,b->action.run()));
@@ -72,6 +72,7 @@ abstract class AstralTitleMixin extends Screen {
         for(var child:List.copyOf(children())) {
             if (child instanceof FriendsButton friends) {
                 friends.setRectangle(s,s,topX-gap,margin);
+                AstralButton.style(friends);
                 extra++;
             } else if(child instanceof PlainTextButton credits) {
                 removeWidget(credits);
@@ -132,6 +133,11 @@ abstract class AstralTitleMixin extends Screen {
         if(myriad$default!=null) setInitialFocus(myriad$default);
         else super.setInitialFocus();
     }
+    @Override public void mouseMoved(double x,double y) {
+        super.mouseMoved(x,y);
+        if (myriad$layout!=null && minecraft.getLastInputType().isKeyboard() && getChildAt(x,y).isPresent())
+            minecraft.setLastInputType(net.minecraft.client.InputType.MOUSE);
+    }
     @Inject(method="extractRenderState",at=@At("HEAD"),cancellable=true)
     private void myriad$render(GuiGraphicsExtractor g,int mx,int my,float dt,CallbackInfo ci) {
         var l=myriad$layout;
@@ -157,7 +163,8 @@ abstract class AstralTitleMixin extends Screen {
         label(g,body(Component.literal("Minecraft "+net.minecraft.SharedConstants.getCurrentVersion().name()+"  /  Fabric")),
                 l.toolbar()*2+width/8,height-l.toolbar()*3/4,width/4,Math.max(1,l.toolbar()*.042f),WHITE);
         // No hover sound or pointer tooltip from the controls under the moving logo.
-        super.extractRenderState(g,opening<7 ? -1 : mx,opening<7 ? -1 : my,dt);
+        boolean pointer = opening>=7 && !(minecraft.getLastInputType().isKeyboard() && getFocused()!=null);
+        super.extractRenderState(g,pointer ? mx : -1,pointer ? my : -1,dt);
         myriad$opening.draw(g,width,height,l,opening);
     }
     @Inject(method="mouseClicked",at=@At("HEAD"),cancellable=true)

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     viewBox="0 0 640 384" width="640" height="384" role="img" aria-labelledby="name"
+     viewBox="0 0 640 512" width="640" height="512" role="img" aria-labelledby="name"
      fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
   <title id="name">万象 · 基础操作图标</title>
   <defs>
@@ -80,5 +80,24 @@
   </g>
   <g id="drop" transform="translate(512 256)">
     <path d="M20 43 64 87 108 43" stroke-width="13"/>
+  </g>
+  <g id="friends" transform="translate(0 384)">
+    <path d="M80 29a17 17 0 1 1 0 32M89 77q24 5 27 28" stroke="#8ffdef"/>
+    <circle cx="46" cy="42" r="21"/>
+    <path d="M10 106a36 32 0 0 1 72 0"/>
+  </g>
+  <g id="bug" transform="translate(128 384)" stroke-width="9">
+    <path d="M44 34a20 20 0 0 1 40 0M37 53 15 39M35 74H11M37 93 16 108M91 53 113 39M93 74H117M91 93 112 108"/>
+    <path d="M34 45H94V80a30 30 0 0 1-60 0Z"/>
+    <path d="M64 65V89" stroke="#8ffdef"/>
+  </g>
+  <g id="feedback" transform="translate(256 384)">
+    <path d="M16 30 26 20H102L112 30V79L102 89H64L36 111V89H26L16 79Z"/>
+    <path d="M40 44H88M40 65H71" stroke="#8ffdef"/>
+  </g>
+  <g id="report" transform="translate(384 384)">
+    <path d="M64 12 108 29V57Q108 93 64 116Q20 93 20 57V29Z"/>
+    <path d="M64 39V63" stroke="#8ffdef" stroke-width="12"/>
+    <circle cx="64" cy="84" r="7" fill="#8ffdef" stroke="none"/>
   </g>
 </svg>

@@ -57,13 +57,13 @@ abstract class AstralPauseMixin extends Screen {
             if(!(child instanceof Button b)) continue;
             if(b instanceof SpriteIconButton || b instanceof FriendsButton) {
                 b.setPosition(width/2-12,8+24*icons++);
+                AstralButton.style(b);
                 continue;
             }
             Component name=b.getMessage();
             boolean settings=name.getString().equals(Component.translatable("menu.options").getString());
-            boolean resume=name.getString().equals(Component.translatable("menu.returnToGame").getString());
             removeWidget(b);
-            var proxy=addRenderableWidget(new AstralButton(x,y,w,h,name,resume,()->{
+            var proxy=addRenderableWidget(new AstralButton(x,y,w,h,name,false,()->{
                 if(settings) minecraft.gui.setScreen(new ThemeScreen(this));
                 else if(b.active) b.onPress(new KeyEvent(13,13,0));
             }));

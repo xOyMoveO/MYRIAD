@@ -198,9 +198,9 @@ abstract class AstralServersMixin extends Screen {
         for(var child:children()) if(child instanceof Button button && label.equals(button.getMessage())) return button;
         return null;
     }
-    @Unique private AstralButton myriad$shortcut(Button target,boolean primary) {
+    @Unique private AstralButton myriad$shortcut(Button target) {
         if(target==null) return null;
-        return addRenderableWidget(new AstralButton(0,0,120,20,target.getMessage(),primary,()->{
+        return addRenderableWidget(new AstralButton(0,0,120,20,target.getMessage(),false,()->{
             if(target.active && target.visible) target.onPress(new KeyEvent(257,0,0));
         }));
     }
@@ -211,12 +211,18 @@ abstract class AstralServersMixin extends Screen {
         myriad$query=null;
         myriad$drag=null;
         if(!enabled() || !Option.UI_LISTS.on()) return;
+        layout.visitWidgets(widget -> {
+            if (widget instanceof Button.Plain action) AstralButton.style(action);
+            if (widget instanceof net.minecraft.client.gui.components.StringWidget title) {
+                title.setMessage(heading(title.getMessage()).copy().withColor(GOLD));
+            }
+        });
         myriad$kind=0;
         myriad$noMatch=false;
         myriad$nativeAdd=myriad$native("selectServer.add");
         myriad$nativeDirect=myriad$native("selectServer.direct");
-        myriad$add=myriad$shortcut(myriad$nativeAdd,true);
-        myriad$direct=myriad$shortcut(myriad$nativeDirect,false);
+        myriad$add=myriad$shortcut(myriad$nativeAdd);
+        myriad$direct=myriad$shortcut(myriad$nativeDirect);
         myriad$marks=new ServerBookmarks();
         myriad$last=ReturnTargets.server(minecraft);
         myriad$query=addRenderableWidget(new EditBox(font,7,7,Math.min(186,width/4),18,text("search_server")));
@@ -228,10 +234,10 @@ abstract class AstralServersMixin extends Screen {
             myriad$filter();
         }));
         myriad$next=addRenderableWidget(new AstralButton(width-36,7,30,18,Component.literal("›"),false,()->myriad$seek(true)));
-        myriad$scanButton=addRenderableWidget(new AstralButton(0,0,120,18,text("server_probe_pause"),true,this::myriad$scanAction));
+        myriad$scanButton=addRenderableWidget(new AstralButton(0,0,120,18,text("server_probe_pause"),false,this::myriad$scanAction));
         myriad$scanButton.visible=false;
         myriad$star=addRenderableWidget(new AstralButton(0,0,80,18,text("favorite"),false,()->myriad$failed=!myriad$marks.toggle(myriad$entry())));
-        myriad$join=addRenderableWidget(new AstralButton(0,0,80,18,Component.translatable("selectServer.select"),true,()->{
+        myriad$join=addRenderableWidget(new AstralButton(0,0,80,18,Component.translatable("selectServer.select"),false,()->{
             var d=myriad$entry();
             if(d!=null) join(d);
             else if(serverSelectionList.getSelected() instanceof NetworkServerEntry lan) lan.join();

@@ -31,7 +31,7 @@
 | `network/` | 联机协议版本、编解码、收发通道与战斗快照构造，`MinimapProjection` 负责四角标定的正反投影 |
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
-| `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
+| `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`）。主题页保留原生交互，按钮（含图标）、复选框、输入框和提示框外观分别见 `AstralButtonMixin`、`AstralCheckboxMixin`、`AstralEditBoxMixin` 和 `AstralMessageMixin`。多人列表外观见 `AstralServerListMixin`，布局和操作见 `AstralServersMixin` |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端。`HitFeedback.current` 提供当前准星标记，`HudOverlay` 在 HUD 编辑器的 `FEEDBACK` 布局内绘制 |
 | `client/audio/` | 按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |

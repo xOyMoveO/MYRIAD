@@ -1,5 +1,6 @@
 package com.myriad.client;
 
+import com.myriad.client.gui.astral.AstralButton;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -152,17 +153,37 @@ final class InterfaceCapture {
         if(t==8) {
             var screen=mc.gui.screen();
             var layout=com.myriad.client.gui.astral.TitleLayout.of(screen.width,screen.height);
-            mc.mouseHandler.onMove(window.handle(),
-                    (layout.left()+layout.width()/2.0)*window.getScreenWidth()/screen.width,
-                    (layout.y(1)+layout.height()/2.0)*window.getScreenHeight()/screen.height,0,0);
+            double x=layout.left()+layout.width()/2.0, y=layout.y(1)+layout.height()/2.0;
+            // A hidden SDL window receives pointer coordinates but may skip mouseMoved dispatch.
+            mc.setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB);
+            mc.mouseHandler.onMove(window.handle(),x*window.getScreenWidth()/screen.width,
+                    y*window.getScreenHeight()/screen.height,0,0);
+            screen.mouseMoved(x,y);
         }
-        if(t==15) shot(mc,"hover");
+        if(t==15) {
+            if(mc.getLastInputType().isKeyboard()) throw new AssertionError("Stale keyboard highlight");
+            for(var child : mc.gui.screen().children())
+                if(child instanceof AstralButton b && b.isSelected())
+                    throw new AssertionError("Title action permanently selected: "+b.getMessage().getString());
+            var hovered=mc.gui.screen().children().stream()
+                    .filter(c -> c instanceof Button b && b.isHovered()).toList();
+            if(hovered.size()!=1 || !((Button)hovered.getFirst()).getMessage().getString()
+                    .equals(Component.translatable("menu.singleplayer").getString()))
+                throw new AssertionError("Expected only singleplayer under the pointer");
+            shot(mc,"hover");
+        }
         if(t==18) {
             mc.mouseHandler.onMove(window.handle(),4,4,0,0);
             mc.setLastInputType(net.minecraft.client.InputType.KEYBOARD_TAB);
             mc.gui.setScreen(new TitleScreen(false));
         }
-        if(t==23) shot(mc,"focus");
+        if(t==23) {
+            var screen=mc.gui.screen();
+            if(!(screen.getFocused() instanceof Button b) || !b.active
+                    || !b.getMessage().getString().equals(Component.translatable("menu.multiplayer").getString()))
+                throw new AssertionError("Expected initial multiplayer keyboard focus");
+            shot(mc,"focus");
+        }
         if(t==26) baseline=heapUsed();
         if(t>=26 && t<126) {
             var current=mc.gui.screen();
