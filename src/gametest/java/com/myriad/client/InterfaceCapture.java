@@ -57,17 +57,30 @@ final class InterfaceCapture {
         if (n == 309) mc.gui.screen().onClose();
         if (n == 320) press(mc.gui.screen(), "menu.singleplayer");
         if (n == 345) shot(mc,"worlds");
-        if (n == 350) mc.gui.setScreen(new TitleScreen(false));
+        if (n == 348) press(mc.gui.screen(),"myriad.ui.world.new");
+        if (n == 354) shot(mc,"presets");
+        if (n == 356) mc.gui.setScreen(new TitleScreen(false));
         if (n == 358) press(mc.gui.screen(),"menu.multiplayer");
         if (n == 380) shot(mc,"multiplayer");
-        if (n == 390) mc.gui.setScreen(new TitleScreen(false));
+        if (n == 382) mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(title));
+        if (n == 389) shot(mc,"servers");
+        if (n == 395) mc.gui.setScreen(new TitleScreen(false));
         if (n == 400) press(mc.gui.screen(),"myriad.ui.archive");
         if (n == 413) shot(mc,"archive");
         if (n == 420) press(mc.gui.screen(),"archive.myriad.skills");
         if (n == 435) shot(mc,"skills");
         if (n == 440) press(mc.gui.screen(),"archive.myriad.model");
         if (n == 460) shot(mc,"model");
-        if (n == 477) mc.stop();
+        if (n == 518) {
+            mc.gui.setScreen(new TitleScreen(false));
+            mc.getWindow().setWindowed(640,480);
+            mc.options.guiScale().set(4);
+            mc.resizeGui();
+        }
+        if (n == 535) shot(mc,"small");
+        if (n == 540) press(mc.gui.screen(),"menu.options");
+        if (n == 552) shot(mc,"small-settings");
+        if (n == 564) mc.stop();
     }
     private static void press(Screen screen,String key) {
         for (var child:screen.children()) {

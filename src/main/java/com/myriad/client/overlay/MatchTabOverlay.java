@@ -13,6 +13,9 @@ import java.util.List;
 public final class MatchTabOverlay {
     private static MatchTabPayload snapshot;
     private static net.minecraft.client.multiplayer.ClientLevel snapshotLevel;
+    public static long elapsedTicks() {
+        return snapshot != null && snapshotLevel == Minecraft.getInstance().level ? snapshot.elapsedTicks() : -1;
+    }
     public static List<MatchTabPayload.Entry> players(){return snapshot!=null && snapshotLevel==Minecraft.getInstance().level?snapshot.players():List.of();}
     public static void update(MatchTabPayload packet) { snapshot = packet; snapshotLevel = Minecraft.getInstance().level; }
     public static void clear() { snapshot = null; snapshotLevel = null; }

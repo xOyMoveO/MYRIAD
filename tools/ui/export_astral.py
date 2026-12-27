@@ -1,5 +1,6 @@
 """Export editable UI masters with librsvg. No network, screenshot crops or system fonts."""
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 import subprocess
@@ -38,14 +39,37 @@ def svg(source, name, width, height):
     return ET.tostring(root)
 
 
-def export(destination, data, check):
-    path = OUT / (destination + ".png")
+def write(path, data, check):
     if check:
         if not path.is_file() or path.read_bytes() != data:
             raise SystemExit(f"Stale texture: {path}")
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+
+
+def export(destination, data, check):
+    write(OUT / (destination + ".png"), data, check)
+
+
+def inventory(check):
+    for part in ("slot", "equipment", "hotbar", "craft", "portrait"):
+        w, h = (28, 40) if part == "portrait" else (18, 18)
+        render("inventory", "inventory/" + part, check, part, w, h, size=w * 4)
+    # 4x pixels over a 48x48 logical nine-slice. Keep the title rule in the top cap.
+    scaling = {"type": "nine_slice", "width": 48, "height": 48,
+               "border": {"left": 12, "top": 23, "right": 12, "bottom": 11}, "stretch_inner": True}
+    meta = (json.dumps({"gui": {"scaling": scaling}}, indent=2) + "\n").encode()
+    palette = {"common": "#bbcadf", "uncommon": "#62eabe", "rare": "#71c6ff",
+               "epic": "#c495ff", "myriad": "#ffd384"}
+    for rarity, color in palette.items():
+        for part in ("background", "frame"):
+            root = ET.fromstring(svg("inventory", part, 48, 48))
+            root.set("color", color)
+            data = subprocess.check_output(["rsvg-convert", "-w", "192"], input=ET.tostring(root))
+            path = OUT.parent / "sprites/tooltip/astral" / f"{rarity}_{part}.png"
+            write(path, data, check)
+            write(path.with_suffix(".png.mcmeta"), meta, check)
 
 
 def render(source, destination, check, layer=None, width=128, height=128, size=None):
@@ -68,6 +92,7 @@ def main():
             raise SystemExit(f"Unexpected handoff art: {source}")
         if args.art:
             export(scene, data, args.check)
+    inventory(args.check)
     render("brand", "logo", args.check)
     render("brand", "sigil", args.check, "sigil", size=512)
     render("mark", "mark", args.check)
