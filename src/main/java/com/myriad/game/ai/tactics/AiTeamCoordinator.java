@@ -359,7 +359,8 @@ public final class AiTeamCoordinator {
         // Only collapse when there is no uncollected wave and the opponent is exposed.
         if (hard && !covering && laneSquad.size() >= 2 && teamAvgHp >= 0.52 && !activeLaneWave && !outerPressure) {
             AiObservation.EnemyCue collapseTarget = findCollapseTarget(obs, laneSquad);
-            if (collapseTarget != null) {
+            if (collapseTarget != null && (collapseTarget.id().equals(focus.id) || atFight < 2
+                    || AiArrival.trading(obs, collapseTarget.pos()) >= 2)) {
                 boolean sameTarget = collapseTarget.id().equals(focus.id);
                 return new TeamPlan(now, PlayCall.SHUTDOWN_COLLAPSE, collapseTarget.pos(),
                         collapseTarget.id(), "pincer_shutdown", sameTarget ? flankerId : null, sameTarget ? flankWaypoint : null,
@@ -461,7 +462,13 @@ public final class AiTeamCoordinator {
                     }
                 }
             }
-            // Slight penalty if enemy is safely sitting deep under an unescorted enemy tower.
+            // A remote sliver of health must not pull a ready pair away from a fight.
+            // Apply arrival to competing targets before locking the shared focus.
+            if (obs.enemyCues().size() > 1 && !COVER_RETREAT.equals(reason) && !"peel_carry".equals(reason)
+                    && AiArrival.trading(obs, e.pos()) == 0) {
+                score -= hard ? 16 : 11;
+                commit = false;
+            }
             if (underDefense) {
                 score -= 12.0;
                 commit = false;

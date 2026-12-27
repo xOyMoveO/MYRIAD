@@ -49,6 +49,7 @@ public final class AiStrategyChecks {
             fogAndFocus(h);
             coverRetreat(h);
             rotations(h);
+            crabPace(h);
             bridgeRotation(h);
             openingCamp(h);
             laneAndCampTravel(h);
@@ -340,6 +341,31 @@ public final class AiStrategyChecks {
         var distant = withCues(scene(MID.add(-25, 0, 0), List.of(runner), List.of(), List.of(), List.of()), bait, close);
         plan = AiTeamCoordinator.planFor(distant, seat(AiDifficulty.HARD), NOW + 120);
         h.assertTrue(bait.id().equals(plan.focusEnemyId()), "do not call for an interception nobody can reach");
+        AiTeamCoordinator.clearGlobal();
+    }
+
+    private static void crabPace(GameTestHelper h) {
+        for (var tier : AiDifficulty.values()) {
+            for (int distance : new int[]{9, 29}) for (boolean burning : new boolean[]{true, false}) {
+                AiTeamCoordinator.clearGlobal();
+                var planner = new AiMacroPlanner(null);
+                var seat = seat(tier);
+                var location = ISLAND.add(-distance, 0, 0);
+                for (int i = 0; i <= 3; i++) {
+                    long tick = NOW + 12L * i;
+                    float hp = 1200 + (3 - i) * (burning ? 540 : 12);
+                    var crab = new AiObservation.CampView(new UUID(9, 2), "rift", "cherry_rift_crab", true,
+                            ISLAND, true, hp, 3000, -1);
+                    var local = scene(location, ALLIES, List.of(), List.of(crab), List.of());
+                    var frame = new AiObservation(tick, local.self(), local.allies(), List.of(), List.of(),
+                            local.camps(), List.of(), List.of(), List.of(), local.arena());
+                    var plan = planner.evaluate(frame, null, seat, tick + 4);
+                    boolean tooLate = burning && distance == 29 && tier != AiDifficulty.EASY && i >= 2;
+                    h.assertTrue((plan.directive() == Directive.CONTEST_CRAB) != tooLate,
+                            "crab arrival " + tier + " fast=" + burning + " distance=" + distance + " sample=" + i + " plan=" + plan);
+                }
+            }
+        }
         AiTeamCoordinator.clearGlobal();
     }
 
