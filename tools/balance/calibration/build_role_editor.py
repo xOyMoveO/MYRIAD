@@ -15,6 +15,7 @@ PAYLOAD = re.compile(r"^const DATA = (.+);$", re.MULTILINE)
 SLOTS = ("被动 A", "被动 B", "Q", "W", "E-A", "E-B", "R-A", "R-B")
 # Hover conditions read these fields via AbilitySkill.descriptionFields in-game.
 HOVER_FIELDS = {
+    "g2_hanze_ua": ("overlap_pct", "g2_hanze_ua.overlap_scale", 100),
     "g2_qingluo_ma": ("refresh_pct", "g2_qingluo_ma.refresh_ratio", 100),
     "g1_yingxiao_pa": ("icdSeconds", "g1_yingxiao_pa.internal_cooldown", 1 / 20),
     "g1_yingxiao_n1": ("cloneDamagePercent", "g1_yingxiao_n1.subsequent_ratio", 100),

@@ -224,6 +224,11 @@ public final class ModShieldSystem {
         LAYERS.clear();
     }
 
+    /** Fast path before entering a scoped damage callback. consume still prunes expired layers. */
+    public static boolean hasLayers(LivingEntity entity) {
+        return LAYERS.containsKey(entity.getUUID());
+    }
+
     public static float value(LivingEntity entity) {
         Map<String, ShieldLayer> layers = LAYERS.get(entity.getUUID());
         if (layers == null) return 0.0f;

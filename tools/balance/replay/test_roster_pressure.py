@@ -67,6 +67,60 @@ class PressureTests(unittest.TestCase):
         self.assertEqual(sum(key[4] == 8 for key in keys), 80 * heroes)
         self.assertEqual(rp.branch_id(6), "ABB")
 
+    @staticmethod
+    def capped_design():
+        experiments = [dict(role="qinuo", level=20, branch=b, specialization="flurry", points=8,
+                            distance=2.5, blockedPoint=8, reason="attack_speed_cap") for b in range(8)]
+        top = dict(header("full"), roles=["qinuo"], specializations=["flurry", "lightfoot"],
+                   exclusions=experiments, count=48)
+        rules = dict(roles=[dict(id="qinuo", attributes={"attackSpeed": {"value": [1.0] * 19 + [1.555]}})],
+                     attributePurchases=dict(
+                         permanentGain={"value": {"attackSpeedPerPoint": .06, "attackSpeedMax": 2}},
+                         specializations={"value": {"unlockRank": 4, "upgradeRank": 8, "options": {
+                             "flurry": {"attribute": "speed", "initial": .08, "improved": .12},
+                             "lightfoot": {"attribute": "speed", "initial": .003, "improved": .005}}}}))
+        return top, rules
+
+    def test_attack_speed_cap_filters_only_the_unbuyable_loadout(self):
+        top, rules = self.capped_design()
+        keys = rp.index_trials(top, rules)
+        self.assertEqual(len(keys), 48)
+        self.assertEqual({k[3] for k in keys if k[1] == 12}, {"none", "flurry", "lightfoot"})
+        self.assertEqual({k[3] for k in keys if k[1] == 20}, {"none", "lightfoot"})
+        # Lowering the innate speed lets the eighth point reach the cap with a positive gain.
+        rules["roles"][0]["attributes"]["attackSpeed"]["value"][-1] = 1.49
+        with self.assertRaisesRegex(ValueError, "differ from the snapshot"):
+            rp.index_trials(top, rules)
+        self.assertEqual(len(rp.index_trials(dict(top, count=56, exclusions=[]), rules)), 56)
+
+    def test_no_duplicate_wrong_or_partial_cap_exclusions(self):
+        top, rules = self.capped_design()
+        entries = top["exclusions"]
+        for bad in (dict(top, count=49), dict(top, exclusions=entries[1:], count=49),
+                    dict(top, exclusions=entries + entries[:1]), dict(top, exclusions=[], count=56),
+                    *(dict(top, exclusions=[dict(row, **edit) for row in entries]) for edit in
+                      ({"blockedPoint": 7}, {"reason": "unknown"}, {"specialization": "lightfoot"},
+                       {"level": 12, "points": 4, "blockedPoint": 4}, {"branch": 0}))):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                rp.index_trials(bad, rules)
+
+    def test_unbound_cap_is_not_verified_or_a_missing_choice(self):
+        top, rules = self.capped_design()
+        rows = []
+        for key in rp.index_trials(top, rules):
+            row = dict(trial(), **dict(zip(rp.KEY, key)))
+            row["skills"] = dict(zip(row["skills"], rp.STAGES[row["level"]]))
+            row["goldSpent"] = row["points"] * 360
+            rows.append(row)
+        report = rp.report(self.write(*rows, top=top), self.folder / "out")
+        self.assertFalse(report["complete"])
+        self.assertTrue(report["datasets"]["candidate"]["unverifiedExclusions"])
+        self.assertEqual(report["pairs"], {"specialization": 24, "choice": 8})
+        self.assertFalse(report["unpaired"])
+        self.assertEqual(report["datasets"]["candidate"]["acceptedRows"], 48)
+        _, result = rp.load_trials(self.write(*rows, dict(rows[0], **top["exclusions"][0]), top=top))
+        self.assertEqual(result["invalid"][0]["reason"], "unexpected case")
+
     def test_loss_control_and_absorbed_not_nominal_shield(self):
         sample = self.write(trial(), trial(7))
         result = rp.report(sample, self.folder / "result")

@@ -257,6 +257,7 @@ public final class HanzeBarrierZoneChecks {
                         checkShatterGroup(age, forward);
                         checkShatterGroup(age, reverse);
                         if (age == 1) {
+                            verifyExpanseOrder();
                             verifyWallReset(volley, volleyOrigin.add(8, 0, 6));
                             for (var target : volleyTargets) target.setHealth(1);
                             SkillSystem.cast(volley, FirstGroupSkills.node("hanze", 2).slot());
@@ -686,7 +687,9 @@ public final class HanzeBarrierZoneChecks {
                             near(d2, expectedOverlap, 0.5, "A8: uV2 receives exact 100%+3x45% multi-blast decay");
                             h.assertTrue(!IceBarriers.hasWall(uMulti) && !IceBarriers.hasBastion(uMulti),
                                     "A8: Both walls consumed by R-A detonation");
-                            // Note: old Brittle is consumed before re-stacking; 2 walls (+2 each) + existing 1 Frost + peer splash (+1) legitimately re-freezes targets into Brittle inside 100t immunity (10 total pillars).
+                            // Each target has two Frost after both walls. A peer splash re-freezes it after its primary.
+                            h.assertTrue(FrostShatter.isBrittle(uMulti, uV1) && FrostShatter.isBrittle(uMulti, uV2),
+                                    "A8: Both newly frozen targets retain Brittle after simultaneous shatters");
                             h.assertTrue(pillars >= 6,
                                     "A8: Independent epicenters preserved (1 wall + 3 bastion panels + 2 brittle = 6 pillars); got=" + pillars);
                             h.assertTrue(shatterSounds == 1 && burstPitch != null && Math.abs(burstPitch - 0.88f) < 0.02f,
@@ -806,6 +809,89 @@ public final class HanzeBarrierZoneChecks {
             cleanup();
             throw failure;
         }
+    }
+
+    private enum ExpanseCase { SINGLE, THRESHOLD, PAIR, TRIO, WALL, RESET }
+
+    private void verifyExpanseOrder() {
+        for (var scenario : ExpanseCase.values()) {
+            checkExpanse(scenario, false);
+            if (scenario != ExpanseCase.SINGLE && scenario != ExpanseCase.WALL) checkExpanse(scenario, true);
+        }
+    }
+
+    /** Arm just the recast to isolate the collapse from the pulses tested in arenas 7 and 8. */
+    private void checkExpanse(ExpanseCase scenario, boolean reverse) {
+        Vec3 origin = arena();
+        var caster = hero(origin, "hanze", Faction.GUARDIAN, true);
+        learn(caster, 3, 6);
+        var skill = FirstGroupSkills.node("hanze", 6);
+        var ctx = AbilityRuntime.context(caster, skill);
+        int forward = Math.floorMod(BlockPos.containing(origin).getZ(), 16) < 8 ? 1 : -1;
+        Vec3 center = origin.add(0, 0, 4 * forward);
+        ctx.memory().point = center;
+        ctx.memory().until = ctx.now() + 70;
+        int count = switch (scenario) {
+            case SINGLE, WALL -> 1;
+            case THRESHOLD, PAIR -> 2;
+            case TRIO, RESET -> 3;
+        };
+        // Keep the entire group in one entity section so generation order really reverses traversal.
+        int direction = Math.floorMod(BlockPos.containing(center).getX(), 16) < 12 ? 1 : -1;
+        var units = new ServerPlayer[count];
+        for (int i = 0; i < count; i++) {
+            int slot = reverse ? count - 1 - i : i;
+            units[slot] = hero(center.add(direction * 1.5 * slot, 0, 0), "shuo", Faction.DESTRUCTION, true);
+        }
+        var targets = ctx.enemies(center, 7);
+        h.assertTrue(targets.size() == count && targets.getFirst() == units[reverse ? count - 1 : 0],
+                "Field iteration must follow the requested insertion order");
+        for (int i = 0; i < count; i++) {
+            if (scenario == ExpanseCase.WALL) {
+                FrostShatter.addStacks(ctx, units[i], 1);
+                IceBarriers.spawnWall(AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 3)),
+                        center.add(0, 0, 2), new Vec3(0, 0, 1));
+            } else if (scenario == ExpanseCase.THRESHOLD && i == 1) {
+                FrostShatter.addStacks(ctx, units[i], 2);
+            } else if (scenario != ExpanseCase.RESET || i != 2) {
+                FrostShatter.directBrittleFreeze(ctx, units[i]);
+            }
+        }
+        if (scenario == ExpanseCase.RESET) {
+            units[0].setHealth(1);
+            units[2].setHealth(1);
+        }
+        skill.recast(ctx);
+        for (int i = 0; i < count; i++) {
+            var victim = units[i];
+            if (scenario == ExpanseCase.RESET && i != 1) {
+                verifyCleanReset(caster, victim, i == 0 ? "R-A primary" : "R-A splash");
+                log("UA_RESET reverse=%s slot=%d health=%.1f", reverse, i, victim.getHealth());
+                continue;
+            }
+            double damage = BASE_HP - victim.getHealth();
+            boolean brittle = FrostShatter.isBrittle(caster, victim);
+            int stacks = FrostShatter.stacks(caster, victim);
+            log("UA_ORDER case=%s reverse=%s slot=%d damage=%.3f frost=%d brittle=%b",
+                    scenario, reverse, i, damage, stacks, brittle);
+            boolean threshold = scenario == ExpanseCase.THRESHOLD && i == 1;
+            double expected = switch (scenario) {
+                case SINGLE -> 63.5;
+                case WALL -> 63.5 + 63.5 * .45;
+                case THRESHOLD -> threshold ? 38.1 : 63.5;
+                case PAIR, RESET -> 63.5 + 38.1 * .45;
+                case TRIO -> 63.5 + 2 * 38.1 * .45;
+            };
+            int expectedStacks = switch (scenario) {
+                case PAIR, RESET -> 1;
+                case TRIO -> 2;
+                default -> 0;
+            };
+            near(damage, expected, .01, "R-A " + scenario + " damage, slot " + i);
+            h.assertTrue(stacks == expectedStacks && brittle == threshold,
+                    "R-A only shatters statues present after wall collapse in " + scenario);
+        }
+        h.assertTrue(!IceBarriers.hasWall(caster), "R-A consumed the wall");
     }
 
     private void verifyCleanReset(ServerPlayer caster, ServerPlayer target, String hit) {

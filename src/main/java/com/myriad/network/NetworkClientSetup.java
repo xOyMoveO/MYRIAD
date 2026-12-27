@@ -32,6 +32,7 @@ import com.myriad.network.payload.TowerAlertPayload;
 import com.myriad.network.payload.TowerLockPayload;
 import com.myriad.network.payload.SupplyUsePayload;
 import com.myriad.network.payload.TutorialPromptPayload;
+import com.myriad.network.payload.HitFeedbackPayload;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.YikeStatePayload;
@@ -244,6 +245,8 @@ final class NetworkClientSetup {
             if (gate.receive(receipt.sequence()) && receipt.applied())
                 com.myriad.client.UiFeedback.receive(1);
         });
+        ClientPlayNetworking.registerGlobalReceiver(HitFeedbackPayload.TYPE,
+                (payload, context) -> com.myriad.client.HitFeedback.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(UiFeedbackPayload.TYPE,
                 (payload, context) -> com.myriad.client.UiFeedback.receive(payload.kind()));
         ClientPlayNetworking.registerGlobalReceiver(SupplyUsePayload.TYPE,

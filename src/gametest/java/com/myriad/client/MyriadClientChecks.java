@@ -19,6 +19,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
         var checks = new LinkedHashMap<String, java.util.function.Consumer<ClientAssertions>>();
         checks.put("kill_feed", KillFeedClientChecks::verify);
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);
+        checks.put("hit_feedback", HitFeedbackClientChecks::verify);
         if (!Boolean.getBoolean("myriad.fenjueClientTest")) {
             checks.put("cendu_grip", com.myriad.client.firstperson.dagger.CenduGripChecks::verify);
             checks.put("sulan_grip", com.myriad.client.firstperson.hand.SulanGripChecks::verify);
