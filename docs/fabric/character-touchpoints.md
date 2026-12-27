@@ -32,6 +32,7 @@
 
 - 角色修改涉及施法条件、资源、移动或技能选择时，同步核对 `game/ai/tactics/` 的出手与养成。原六人的策略在 `AiHeroCombatRouter` 内。其余角色从 `AiBrainFactory.policyFor` 定位到对应的 `AiHeroPolicy` 子类。
 - 新适配为两套构筑分别指定分支、学习次序和购点，按本人状态及已释放的可见观测决策。由 `AiPolicyExecutor` 提交动作，特殊输入复用玩家的服务端校验。动作被接受后才推进连招。核对 `AiHeroPool` 定位、自动选角及单人点名。
+- 适配可攻击的替身或装置时，按玩家可见范围采样，随延迟观测交给 `AiFarmTarget`。双生副身和纸人只传本席可见、视线畅通的位置，按坐标排序，不标真假。驻地炮还要求奇诺对本方可见、炮位已公开且本席能直视炮位。界和双生的普攻不选炮。用 `ai_perception` 分别检查遮挡、消失和真实命中。
 - 通过 `AiPolicyFixture` 为核心动作和取消条件构造受控场景。同步 `ai_matches.py` 的 `HERO_NAMES` 和 `run_ai_matches.py` 的 `ROSTER`，按[整局实验说明](../../tools/balance/replay/AI_MATCHES.md#按-id-选角与全角色回归)检查换边、分槽回执和自然拆晶。
 
 ### 武器与随身装置的模型精度
