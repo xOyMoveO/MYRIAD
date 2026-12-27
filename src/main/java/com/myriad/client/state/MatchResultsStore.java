@@ -48,7 +48,8 @@ public final class MatchResultsStore {
         Minecraft mc = Minecraft.getInstance();
         var detail = pending;
         pending = null;
-        if (mc.player == null || payload.entries().isEmpty()) return;
+        if (mc.player == null || payload.entries().isEmpty()
+                || !com.myriad.client.integration.RealmClientParticipation.showOptions()) return;
         if (detail != null && (!detail.matches(payload)
                 || !detail.seats().get(detail.self()).id().equals(mc.player.getUUID()))) return;
         if (detail == null && payload.equals(latest) || detail != null && report != null
@@ -88,11 +89,13 @@ public final class MatchResultsStore {
     }
 
     public static void open() {
+        if (!com.myriad.client.integration.RealmClientParticipation.showOptions()) return;
         if (latest == null) history();
         else Minecraft.getInstance().setScreenAndShow(new MatchResultsScreen(latest, report, recap, null, false));
     }
 
     public static void history() {
+        if (!com.myriad.client.integration.RealmClientParticipation.showOptions()) return;
         var mc = Minecraft.getInstance();
         var archive = archive(mc);
         if (archive == null) {

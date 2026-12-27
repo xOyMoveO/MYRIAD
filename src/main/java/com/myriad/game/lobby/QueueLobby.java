@@ -189,7 +189,7 @@ public final class QueueLobby {
     /** The selector has just validated this exact map. */
     public static void arenaSelected(MinecraftServer server) {
         selectMode(MatchArena.active());
-        recordReadiness(server, true);
+        recordReadiness(server, selected != MatchArena.Mode.RIFT || MatchArena.refreshReadiness(server));
         AiLobbyManager.onArenaModeOrReadinessChanged(server);
     }
 
@@ -216,7 +216,12 @@ public final class QueueLobby {
     }
 
     private static void checkMapChanges(MinecraftServer server, long now) {
-        if (selected != MatchArena.Mode.DUEL || line(selected).players.isEmpty()) return;
+        if (selected == MatchArena.Mode.RIFT) {
+            boolean available = MatchArena.refreshReadiness(server);
+            if (available != ready) recordReadiness(server,available);
+            return;
+        }
+        if (line(selected).players.isEmpty()) return;
         if (now >= lastMapPoll && now - lastMapPoll < MAP_POLL_TICKS) return;
         lastMapPoll = now;
         if (!mapStamp.equals(MatchArena.configurationStamp(server))) validateArena(server);

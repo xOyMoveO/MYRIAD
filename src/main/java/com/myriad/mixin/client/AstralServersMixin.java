@@ -42,7 +42,8 @@ abstract class AstralServersMixin extends Screen {
     @Unique private EditBox myriad$query;
     @Unique private AstralButton myriad$star,myriad$join,myriad$pin,myriad$category,myriad$next;
     @Unique private Button myriad$nativeAdd, myriad$nativeDirect;
-    @Unique private AstralButton myriad$add, myriad$direct;
+    @Unique private AstralButton myriad$add, myriad$direct, myriad$scanButton;
+    @Unique private ServerScan myriad$scan;
     @Unique private ServerPane myriad$pane;
     @Unique private int myriad$kind, myriad$refreshTicks;
     @Unique private boolean myriad$failed;
@@ -63,15 +64,42 @@ abstract class AstralServersMixin extends Screen {
         // Vanilla edits the existing data object. A later ping may omit the entire players section.
         if(saved && myriad$entry()!=null) ServerPresence.forget(myriad$entry().players);
     }
+    @Inject(method="removed",at=@At("HEAD"))
+    private void myriad$stopScan(CallbackInfo ci) {
+        myriad$scan=null;
+    }
+    @Unique private void myriad$filter() {
+        myriad$scan=null;
+        if(myriad$kind!=6) {
+            myriad$seek(false);
+            return;
+        }
+        // Do not move keyboard focus to the list or select a row as a side effect of discovery.
+        serverSelectionList.setFocused(null);
+        serverSelectionList.setSelected(null);
+        myriad$scan=new ServerScan(myriad$query.getValue(),serverSelectionList);
+        myriad$noMatch=myriad$scan.complete() && myriad$scan.found()==0;
+    }
+    @Unique private void myriad$scanAction() {
+        if(myriad$scan==null) return;
+        if(myriad$scan.complete()) myriad$seek(false);
+        else if(myriad$scan.running()) myriad$scan.pause();
+        else myriad$scan.resume();
+    }
     @Inject(method="tick",at=@At("TAIL"))
     private void myriad$pollResults(CallbackInfo ci) {
-        if(myriad$marks!=null && myriad$noMatch && (myriad$kind==5 || myriad$kind==6)
+        if(myriad$scan!=null) {
+            myriad$scan.tick(serverSelectionList);
+            myriad$noMatch=myriad$scan.complete() && myriad$scan.found()==0;
+        }
+        if(myriad$marks!=null && myriad$noMatch && myriad$kind==5
                 && serverSelectionList.getSelected()==null && ++myriad$refreshTicks>=10) {
             myriad$refreshTicks=0;
             myriad$seek(false);
         }
     }
     @Unique private void myriad$seek(boolean next) {
+        if(myriad$scan!=null) myriad$scan.pause();
         String filter=myriad$query.getValue().strip().toLowerCase(Locale.ROOT);
         var entries=serverSelectionList.children();
         var candidates=new ArrayList<ServerSelectionList.Entry>();
@@ -123,7 +151,12 @@ abstract class AstralServersMixin extends Screen {
         if(!serverSelectionList.isMouseOver(x,y)) return null;
         return serverSelectionList.getChildAt(x,y).orElse(null) instanceof OnlineServerEntry row?row:null;
     }
+    @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
+        if(myriad$scan!=null) myriad$scan.pause();
+        return super.mouseScrolled(x,y,dx,dy);
+    }
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean twice) {
+        if(myriad$scan!=null && serverSelectionList.isMouseOver(event.x(),event.y())) myriad$scan.pause();
         myriad$drag=null;
         if(myriad$marks!=null && event.button()==0 && !twice) {
             var row=myriad$at(event.x(),event.y());
@@ -174,6 +207,7 @@ abstract class AstralServersMixin extends Screen {
     @Inject(method="init",at=@At("TAIL"))
     private void myriad$tools(CallbackInfo ci) {
         myriad$marks=null;
+        myriad$scan=null;
         myriad$query=null;
         myriad$drag=null;
         if(!enabled() || !Option.UI_LISTS.on()) return;
@@ -187,13 +221,15 @@ abstract class AstralServersMixin extends Screen {
         myriad$last=ReturnTargets.server(minecraft);
         myriad$query=addRenderableWidget(new EditBox(font,7,7,Math.min(186,width/4),18,text("search_server")));
         myriad$query.setHint(text("search_server"));
-        myriad$query.setResponder(q->myriad$seek(false));
+        myriad$query.setResponder(q->myriad$filter());
         myriad$category=addRenderableWidget(new AstralButton(width-width/4-40,7,width/4,18,text("filter0"),false,()->{
             myriad$kind=(myriad$kind+1)%7;
             myriad$category.setMessage(text("filter"+myriad$kind));
-            myriad$seek(false);
+            myriad$filter();
         }));
         myriad$next=addRenderableWidget(new AstralButton(width-36,7,30,18,Component.literal("›"),false,()->myriad$seek(true)));
+        myriad$scanButton=addRenderableWidget(new AstralButton(0,0,120,18,text("server_probe_pause"),true,this::myriad$scanAction));
+        myriad$scanButton.visible=false;
         myriad$star=addRenderableWidget(new AstralButton(0,0,80,18,text("favorite"),false,()->myriad$failed=!myriad$marks.toggle(myriad$entry())));
         myriad$join=addRenderableWidget(new AstralButton(0,0,80,18,Component.translatable("selectServer.select"),true,()->{
             var d=myriad$entry();
@@ -223,12 +259,14 @@ abstract class AstralServersMixin extends Screen {
         int top=layout.getHeaderHeight(), h=layout.getContentHeight();
         serverSelectionList.updateSizeAndPosition(wide?listWidth:width,wide?h:h-24,0,top);
         if(!wide) {
+            myriad$scanButton.setRectangle(107,18,width-112,top+h-21);
             myriad$star.setRectangle(52,18,width-112,top+h-21);
             myriad$pin.setRectangle(52,18,width-57,top+h-21);
             return;
         }
         var p=myriad$pane=ServerPane.of(listWidth+4,top,width-listWidth-12,h-3);
         int left=p.left()+p.inset(), right=left+p.room()-p.half(), unit=p.unit(18);
+        myriad$scanButton.setRectangle(p.room(),unit,left,p.emptyY());
         myriad$star.setRectangle(p.half(),unit,left,p.actionsY());
         myriad$pin.setRectangle(p.half(),unit,right,p.actionsY());
         if(myriad$direct!=null) myriad$direct.setRectangle(p.half(),unit,left,p.emptyY());
@@ -242,6 +280,8 @@ abstract class AstralServersMixin extends Screen {
     }
     @Unique private Component myriad$empty() {
         if(serverSelectionList.getSelected() instanceof NetworkServerEntry lan) return lan.getServerNarration();
+        if(myriad$scan!=null && !myriad$noMatch)
+            return text("server_probe",myriad$scan.checked(),myriad$scan.total(),myriad$scan.found());
         if(myriad$noMatch) return text("server_none");
         return text(getServers().size()==0?"empty_server":"select_server");
     }
@@ -250,7 +290,7 @@ abstract class AstralServersMixin extends Screen {
         int size=p.emptyIcon();
         image(g,"sigil",cx-size/2,p.top()+p.height()*16/100,size,size);
         label(g,heading(myriad$empty()),cx,cy,p.room(),1.52f*p.scale(),GOLD);
-        String hint=lan || (getServers().size()>0 && !myriad$noMatch)?"server_choose_hint":
+        String hint=myriad$scanButton.visible?"server_probe_hint":lan || (getServers().size()>0 && !myriad$noMatch)?"server_choose_hint":
                 myriad$noMatch?"server_search_hint":"server_new_hint";
         label(g,body(text(hint)),cx,p.top()+p.height()*62/100,p.room(),p.scale(),MUTED);
     }
@@ -273,10 +313,15 @@ abstract class AstralServersMixin extends Screen {
         g.fill(0,0,width,height,0xce080f20);
         var p=myriad$pane;
         boolean lan=serverSelectionList.getSelected() instanceof NetworkServerEntry;
-        boolean empty=p!=null && d==null && !lan;
+        boolean scanning=myriad$scan!=null && d==null && !lan && !myriad$noMatch;
+        myriad$scanButton.visible=scanning;
+        if(scanning) myriad$scanButton.setMessage(text(myriad$scan.complete()?"server_probe_found":
+                myriad$scan.running()?"server_probe_pause":"server_probe_more"));
+        myriad$next.active=myriad$scan==null || myriad$scan.found()>0;
+        boolean empty=p!=null && d==null && !lan && !scanning;
         if(myriad$add!=null) myriad$add.visible=empty && myriad$nativeAdd.active && myriad$nativeAdd.visible;
         if(myriad$direct!=null) myriad$direct.visible=empty && myriad$nativeDirect.active && myriad$nativeDirect.visible;
-        myriad$star.visible=myriad$pin.visible=p==null || d!=null;
+        myriad$star.visible=myriad$pin.visible=!scanning && (p==null || d!=null);
         myriad$join.visible=p!=null && (d!=null || lan);
         myriad$star.active=d!=null;
         myriad$join.active=d!=null || lan;

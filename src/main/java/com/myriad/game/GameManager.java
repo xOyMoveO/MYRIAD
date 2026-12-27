@@ -2059,7 +2059,7 @@ public class GameManager {
         pendingResults = new com.myriad.network.NetworkSetup.MatchResultsPayload(
                 winner == null ? "" : winner.getName(), (int)seconds, List.copyOf(resultEntries),
                 hasAiMatch, hasAiMatch ? formatMatchAiBanner() : "", soloRematch);
-        report.freeze(server, roster, pendingResults);
+        report.freeze(tempo, MatchArena.active(), roster, pendingResults);
         sequence.clear();
         for (ServerPlayer p : matchPlayers()) {
             sequence.enter(p, factions.get(p.getUUID()), true);
@@ -2157,7 +2157,8 @@ public class GameManager {
         Set<UUID> humanSeatsToReset = new HashSet<>();
         for (UUID id : isQueuedMatch() ? queueRoster : factions.keySet()) {
             var seat = com.myriad.game.ai.AiMatchRuntime.seat(id);
-            if (seat == null || seat.isHuman()) {
+            // A frozen AI result can survive a server restart without any live AI seat objects.
+            if (seat != null ? seat.isHuman() : !aiMatch || lockedHumanIds.contains(id)) {
                 humanSeatsToReset.add(id);
             }
         }
@@ -2209,9 +2210,11 @@ public class GameManager {
         com.myriad.network.payload.MatchTabPayload.sync(server);
         MatchProgress.save(server);
         if (results != null && teleport && ModState.isEnabled()) {
-            for (UUID id : finishedRoster) {
-                ServerPlayer player = server.getPlayerList().getPlayer(id);
-                if (player == null) continue;
+            // Intersect the frozen roster with the actual returning players. A former realm member
+            // may still be online on the host server, and the UUID alone is not a delivery address.
+            for (ServerPlayer player : humanParticipants) {
+                if (!finishedRoster.contains(player.getUUID()) || !ModState.isActiveFor(player)
+                        || server.getPlayerList().getPlayer(player.getUUID()) != player) continue;
                 // Give the buttons the post-cleanup queue token even before the next lobby tick.
                 QueueLobby.sync(player);
                 report.send(player);

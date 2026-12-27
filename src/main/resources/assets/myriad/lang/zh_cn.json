@@ -3363,5 +3363,10 @@
   "myriad.ui.server_drag": "拖动服务器名称可调整顺序",
   "myriad.ui.server_new_hint": "有地址可以直接连接，添加后可在列表中再次加入。",
   "myriad.ui.server_choose_hint": "单击查看详情，双击加入服务器。",
-  "myriad.ui.server_search_hint": "尝试更换关键词或切换分类。"
+  "myriad.ui.server_search_hint": "尝试更换关键词或切换分类。",
+  "myriad.ui.server_probe": "已探测 %s/%s · 万象 %s",
+  "myriad.ui.server_probe_hint": "按 › 定位已探测到的万象服务器。",
+  "myriad.ui.server_probe_more": "继续探测",
+  "myriad.ui.server_probe_pause": "暂停探测",
+  "myriad.ui.server_probe_found": "查看匹配服务器"
 }

@@ -25,6 +25,7 @@ abstract class AstralTitleMixin extends Screen {
     @Unique private final Opening myriad$opening=new Opening();
     @Unique private TitleLayout myriad$layout;
     @Unique private int myriad$music=80;
+    @Unique private AstralButton myriad$default;
     protected AstralTitleMixin(Component title) { super(title); }
 
     @Unique private Button myriad$find(String id) {
@@ -48,6 +49,7 @@ abstract class AstralTitleMixin extends Screen {
     @Inject(method="init",at=@At("TAIL"))
     private void myriad$init(CallbackInfo ci) {
         myriad$layout=null;
+        myriad$default=null;
         if (!Astral.title() || width<300 || height<180) return;
         var multiplayer=myriad$find("menu.multiplayer");
         var single=myriad$find("menu.singleplayer");
@@ -110,8 +112,12 @@ abstract class AstralTitleMixin extends Screen {
         int tw=Math.min(width/4,s*5);
         addRenderableWidget(new AstralButton(replay-gap*2-tw+s,bottom,tw,s,text("theme"),false,
                 ()->minecraft.gui.setScreen(new ThemeScreen(this))));
-        setInitialFocus(multi.active?multi:solo);
+        myriad$default=multi.active?multi:solo;
         myriad$opening.enter();
+    }
+    @Override protected void setInitialFocus() {
+        if(myriad$default!=null) setInitialFocus(myriad$default);
+        else super.setInitialFocus();
     }
     @Inject(method="extractRenderState",at=@At("HEAD"),cancellable=true)
     private void myriad$render(GuiGraphicsExtractor g,int mx,int my,float dt,CallbackInfo ci) {

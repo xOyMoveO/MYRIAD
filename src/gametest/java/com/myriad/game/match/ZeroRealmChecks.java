@@ -16,6 +16,9 @@ import com.myriad.integration.RealmParticipation;
 import com.myriad.integration.RealmReconnect;
 import com.myriad.integration.RealmSession;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.network.NetworkSetup.MatchResultsPayload;
+import com.myriad.network.payload.MatchReportPayload;
+import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,7 +29,9 @@ import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -142,9 +147,10 @@ public final class ZeroRealmChecks {
         var players = new ArrayList<ServerPlayer>();
         var channels = new ArrayList<EmbeddedChannel>();
         try {
-            ServerPlayer playerA = createPlayer(server, channels, players, 101);
-            ServerPlayer playerB = createPlayer(server, channels, players, 102);
-            ServerPlayer playerC = createPlayer(server, channels, players, 103);
+            var deliveries = new ArrayList<Delivery>();
+            ServerPlayer playerA = createPlayer(server, channels, players, 101, deliveries);
+            ServerPlayer playerB = createPlayer(server, channels, players, 102, deliveries);
+            ServerPlayer playerC = createPlayer(server, channels, players, 103, deliveries);
 
             ItemStack aSword = new ItemStack(Items.DIAMOND_SWORD);
             ItemStack bBread = new ItemStack(Items.BREAD, 7);
@@ -295,10 +301,30 @@ public final class ZeroRealmChecks {
                             && playerA.isSpectator() && HeroRespawnSystem.isWaiting(playerA),
                     "Reconnecting during respawn wait returns true and keeps spectator wait in myriad:arena_3v3");
 
-            // Finish match & exit both -> core returns to 0.
-            gm.resetToLobby(server, true);
-            check.accept(LobbyMap.isLobby(playerA.level()) && LobbyMap.isLobby(playerB.level()),
-                    "Post-match reset returns participants to myriad:lobby");
+            // During the fixed ending only the roster is locked. A bystander may still leave.
+            connector.accept(playerC);
+            long end = overworld.getGameTime();
+            gm.endMatch(gm.factionOf(playerB));
+            gm.tick(server, end + 99);
+            check.accept(gm.getPhase() == GameManager.Phase.ENDED && deliveries.isEmpty()
+                            && server.getCommands().getDispatcher().execute("myriad exit", playerA.createCommandSourceStack()) == 0
+                            && active.test(playerA) && playerA.level() == arena3v3,
+                    "The exit command cannot bypass the last tick of the forced ending");
+            check.accept(HeroRespawnSystem.tick(playerA) && HeroRespawnSystem.isWaiting(playerA) && playerA.isSpectator(),
+                    "The ending preserves the defeated player's spectator state until cleanup");
+            check.accept(RealmSession.exitPlayer(playerC) && !active.test(playerC),
+                    "A non-participant can still return to the main hall during the ending");
+
+            // Simulate the host forcibly restoring one member while the immutable result still has their UUID.
+            RealmSession.completePendingExit(playerB);
+            gm.tick(server, end + 100);
+            check.accept(LobbyMap.isLobby(playerA.level()) && !HeroRespawnSystem.isWaiting(playerA)
+                            && !playerA.isSpectator() && !active.test(playerB) && playerB.level() == overworld,
+                    "Cleanup releases the dead participant without reclaiming an already restored hall member");
+            check.accept(deliveries.equals(List.of(new Delivery(101, MatchReportPayload.class),
+                            new Delivery(101, MatchResultsPayload.class))),
+                    "Only the remaining participant receives the report and result, once and in order");
+            connector.accept(playerB);
             check.accept(RealmSession.exitPlayer(playerA) && RealmSession.exitPlayer(playerB)
                             && !RealmSession.isManaged() && RealmSession.readCoreGameId(server, core) == 0,
                     "Both members exiting releases core back to you_xi=0");
@@ -335,14 +361,23 @@ public final class ZeroRealmChecks {
         }
     }
 
+    private record Delivery(int player, Class<?> type) {}
+
     private static ServerPlayer createPlayer(MinecraftServer server, List<EmbeddedChannel> channels,
-            List<ServerPlayer> players, int index) {
+            List<ServerPlayer> players, int index, List<Delivery> deliveries) {
         var channel = new EmbeddedChannel();
         channels.add(channel);
         var profile = new GameProfile(UUID.nameUUIDFromBytes(("zero-realm-" + index).getBytes()), "RealmBot" + index);
         var player = new ServerPlayer(server, server.overworld(), profile, ClientInformation.createDefault());
         var cookie = CommonListenerCookie.createInitial(profile, false);
-        var conn = new Connection(PacketFlow.SERVERBOUND);
+        var conn = new Connection(PacketFlow.SERVERBOUND) {
+            @Override public void send(Packet<?> packet, ChannelFutureListener listener, boolean flush) {
+                if (packet instanceof ClientboundCustomPayloadPacket custom
+                        && (custom.payload() instanceof MatchReportPayload || custom.payload() instanceof MatchResultsPayload))
+                    deliveries.add(new Delivery(index, custom.payload().getClass()));
+                super.send(packet, listener, flush);
+            }
+        };
         try {
             var f = Connection.class.getDeclaredField("channel");
             f.setAccessible(true);

@@ -2,6 +2,7 @@ package com.myriad.game;
 
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.MatchReportPayload;
@@ -22,7 +23,6 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
@@ -161,12 +161,13 @@ public final class MatchReport {
             add(victim, Kind.WIPE, killer, victim.getUUID(), helpers, "", -1);
     }
 
-    public void freeze(MinecraftServer server, List<UUID> roster, MatchResultsPayload results) {
+    // By now the phase is ENDED, so combatTempo() no longer describes this match.
+    public void freeze(MatchTempo lockedTempo, MatchArena.Mode mode, List<UUID> roster, MatchResultsPayload results) {
         if (arena != null || roster.isEmpty() || roster.size() > MatchReportPayload.MAX_SEATS
                 || roster.size() != results.entries().size()) return;
         boolean known = round != null;
         if (!known) round = UUID.randomUUID();
-        arena = GameManager.combatTempo().isCherry() ? "cherry" : MatchArena.active().id;
+        arena = mode == MatchArena.Mode.DUEL && lockedTempo.isCherry() ? "cherry" : mode.id;
         sheetHash = results.hashCode();
         var rows = roster.stream().map(id -> of(id).seat(id, known, List.of())).toList();
         var awards = MatchHonors.evaluate(results, rows);

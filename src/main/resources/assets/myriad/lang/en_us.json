@@ -3411,5 +3411,10 @@
   "myriad.ui.server_drag": "Drag a server name to reorder",
   "myriad.ui.server_new_hint": "Connect by address or save a server for later.",
   "myriad.ui.server_choose_hint": "Click to view details. Double-click to join.",
-  "myriad.ui.server_search_hint": "Try another search or category."
+  "myriad.ui.server_search_hint": "Try another search or category.",
+  "myriad.ui.server_probe": "Checked %s/%s · MYRIAD %s",
+  "myriad.ui.server_probe_hint": "Press › to select a discovered MYRIAD server.",
+  "myriad.ui.server_probe_more": "Continue checking",
+  "myriad.ui.server_probe_pause": "Pause checking",
+  "myriad.ui.server_probe_found": "View matches"
 }

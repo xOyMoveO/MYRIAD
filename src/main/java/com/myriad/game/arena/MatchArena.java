@@ -201,7 +201,10 @@ public final class MatchArena {
 
     /** Repaired configurations become live as a whole before allocating any player seat. */
     public static boolean refreshReadiness(MinecraftServer server) {
-        if (active != Mode.DUEL) return true;
+        // Launching without either faction's anchor would strand that team during preparation.
+        // A fountain alone is sufficient on a timed map without crystals.
+        if (active == Mode.RIFT) return LaneSystem.respawnPoint(Faction.GUARDIAN) != null
+                && LaneSystem.respawnPoint(Faction.DESTRUCTION) != null;
         GameManager manager = GameManager.get();
         try {
             Profile profile = Profile.read(server.getWorldPath(LevelResource.ROOT), active);

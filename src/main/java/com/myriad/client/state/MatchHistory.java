@@ -1,6 +1,8 @@
 package com.myriad.client.state;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.payload.DeathRecapPayload;
@@ -15,6 +17,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -71,7 +74,7 @@ public final class MatchHistory {
                     if (games.size() >= LIMIT) break;
                     try {
                         if (Files.size(path) > 1_048_576L) continue;
-                        Game game = JSON.fromJson(Files.readString(path), Game.class);
+                        Game game = decode(Files.readString(path));
                         if (game != null && belongs(game) && path.getFileName().toString().equals(game.report().round() + ".json"))
                             games.add(game);
                     } catch (IOException | RuntimeException ignored) { /* Isolate malformed records. */ }
@@ -81,6 +84,72 @@ public final class MatchHistory {
             return List.copyOf(games);
         }, IO);
     }
+
+    // Gson bypasses the wire codecs. Validate only on disk reads, never on receipt of a live result.
+    private static Game decode(String text) {
+        var root = JsonParser.parseString(text).getAsJsonObject();
+        var optional = root.remove("recap");
+        Game game = JSON.fromJson(root, Game.class);
+        var sheet = game.sheet();
+        var report = game.report();
+        int n = report.seats().size();
+        if (sheet.durationSeconds() < 0 || !List.of("", "guardian", "destruction").contains(sheet.winner())
+                || !bounded(sheet.aiSummary(), 160) || !List.of("3v3", "5v5", "cherry").contains(report.arena())
+                || !List.of("", "S+", "S", "A", "B", "C").contains(report.privateGrade())) return null;
+        var ids = new HashSet<UUID>();
+        for (int i = 0; i < n; i++) {
+            var row = sheet.entries().get(i);
+            var seat = report.seats().get(i);
+            if (row == null || !bounded(row.name(), 64) || !bounded(row.aiTag(), 64)
+                    || !bounded(row.character(), 32) || !List.of("guardian", "destruction").contains(row.faction())
+                    || row.level() < 0 || row.level() > 20 || row.kills() < 0 || row.assists() < 0 || row.deaths() < 0
+                    || row.gold() < 0 || row.heroDamage() < 0 || row.damageTaken() < 0 || row.healingReceived() < 0
+                    || seat.id() == null || !ids.add(seat.id()) || seat.healing() < -1 || seat.shielding() < -1
+                    || seat.control() < -1 || seat.building() < -1 || seat.camps() < -1 || seat.casts() < -1
+                    || seat.skillDamage() < -1 || seat.basicDamage() < -1
+                    || seat.honors().stream().anyMatch(h -> h.isBlank() || h.length() > 16)) return null;
+            int last = -1;
+            for (var sample : seat.samples()) {
+                if (sample.second() <= last || sample.second() > sheet.durationSeconds()
+                        || sample.gold() < 0 || sample.xp() < 0) return null;
+                last = sample.second();
+            }
+        }
+        for (var event : report.events()) {
+            if (event.kind() == null || event.second() < 0 || event.second() > sheet.durationSeconds()
+                    || event.actor() < -1 || event.actor() >= n || event.victim() < -1 || event.victim() >= n
+                    || event.helpers().size() > n || event.helpers().stream().anyMatch(i -> i < 0 || i >= n)
+                    || !bounded(event.source(), 80) || event.gold() < -1) return null;
+        }
+        var recap = readRecap(optional);
+        return recap == null ? game : new Game(game.received(), sheet, report, recap);
+    }
+
+    /** A damaged private recap should not cost the player the rest of the match. */
+    private static DeathRecapPayload readRecap(JsonElement value) {
+        if (value == null || value.isJsonNull()) return null;
+        try {
+            var recap = JSON.fromJson(value, DeathRecapPayload.class);
+            if (!recap.present() || recap.voidKiller() != null && !bounded(recap.voidKiller(), 96)) return null;
+            for (var hit : recap.hits()) {
+                if (!source(hit.source()) || hit.before() < 0 || hit.before() > DeathRecapPayload.WINDOW
+                        || hit.kind() < 0 || hit.kind() > 3 || !Float.isFinite(hit.health()) || hit.health() < 0
+                        || !Float.isFinite(hit.shield()) || hit.shield() < 0) return null;
+            }
+            for (var control : recap.controls()) {
+                if (!source(control.source()) || control.before() < 0 || control.before() > DeathRecapPayload.WINDOW
+                        || control.ticks() < 1 || control.ticks() > DeathRecapPayload.WINDOW + 1
+                        || control.kind() < 1 || control.kind() > 6) return null;
+            }
+            return recap;
+        } catch (RuntimeException malformed) { return null; }
+    }
+
+    private static boolean source(DeathRecapPayload.Source source) {
+        return source != null && source.id() != null && source.category() >= 0 && source.category() <= 5
+                && bounded(source.name(), 96) && bounded(source.role(), 64) && bounded(source.skill(), 128);
+    }
+    private static boolean bounded(String value, int limit) { return value != null && value.length() <= limit; }
 
     private boolean belongs(Game game) {
         return owner.equals(game.report().seats().get(game.report().self()).id());

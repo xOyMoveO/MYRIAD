@@ -859,7 +859,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             case "myriad lobby panel" -> (com.myriad.client.ClientDataHolder.modEnabled()
                     || com.myriad.client.LobbyClient.snapshot() != null) ? com.myriad.client.LobbyClient::open : null;
             case "myriad settings" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.SettingsScreen());
-            case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
+            case "myriad results" -> com.myriad.client.integration.RealmClientParticipation.showOptions()
+                    ? com.myriad.client.state.MatchResultsStore::open : null;
             case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
             case "myriad shop" -> com.myriad.client.ClientDataHolder.modEnabled()
                     && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())

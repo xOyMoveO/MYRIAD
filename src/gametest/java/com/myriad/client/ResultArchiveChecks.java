@@ -1,10 +1,12 @@
 package com.myriad.client;
 
+import com.google.gson.JsonParser;
 import com.myriad.client.gui.MatchResultsScreen;
 import com.myriad.client.state.MatchHistory;
 import com.myriad.client.state.MatchHistory.Game;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
+import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.MatchReportPayload;
 import com.myriad.network.payload.MatchReportPayload.Sample;
 import com.myriad.network.payload.MatchReportPayload.Seat;
@@ -54,7 +56,10 @@ public final class ResultArchiveChecks {
     public static void verify(ClientAssertions test) {
         try {
             Path dir = Files.createTempDirectory("myriad-results-");
-            try { check(dir, test); }
+            try {
+                check(dir, test);
+                damagedRecords(dir.resolve("damaged"), test);
+            }
             finally {
                 try (var files = Files.walk(dir)) {
                     for (Path f : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(f);
@@ -86,6 +91,39 @@ public final class ResultArchiveChecks {
                 && !csv.contains("S+") && !csv.contains(OWNER.toString()), "CSV export anonymizes all identifiers and grades");
         home.clear().join();
         test.assertTrue(home.read().join().isEmpty() && away.read().join().size() == 1, "Clear affects only current scope");
+    }
+
+    private static void damagedRecords(Path dir, ClientAssertions test) throws IOException {
+        var history = new MatchHistory(dir, "example", OWNER);
+        var neighbor = game(1);
+        var base = game(2);
+        var report = base.report();
+        var source = new DeathRecapPayload.Source(OWNER, "Hero", "tianxing", "", 0, true);
+        var recap = new DeathRecapPayload(true, false,
+                List.of(new DeathRecapPayload.Hit(0, source, 3, 20, 0, true)),
+                List.of(new DeathRecapPayload.Control(20, 12, source, 5)));
+        var event = new MatchReportPayload.Event(0, MatchReportPayload.Kind.START, -1, -1, List.of(), 0, 0, "", -1);
+        var sheet = new MatchReportPayload(report.round(), report.sheetHash(), report.arena(), report.self(),
+                report.privateGrade(), report.seats(), List.of(event), false);
+        var full = new Game(base.received(), base.sheet(), sheet, recap);
+        history.save(neighbor).join();
+        history.save(full).join();
+        test.assertTrue(history.read().join().equals(List.of(full, neighbor)), "Valid nested recap and timeline survive a disk round trip");
+        Path file;
+        try (var paths = Files.walk(dir)) {
+            file = paths.filter(f -> f.getFileName().toString().equals(report.round() + ".json")).findFirst().orElseThrow();
+        }
+        String original = Files.readString(file);
+        var badHit = JsonParser.parseString(original).getAsJsonObject();
+        badHit.getAsJsonObject("recap").getAsJsonArray("hits").get(0).getAsJsonObject().addProperty("kind", 4);
+        Files.writeString(file, badHit.toString());
+        test.assertTrue(history.read().join().equals(List.of(new Game(base.received(), base.sheet(), sheet, null), neighbor)),
+                "Out-of-range damage kinds discard the optional recap without losing the match");
+        var badEvent = JsonParser.parseString(original).getAsJsonObject();
+        badEvent.getAsJsonObject("report").getAsJsonArray("events").get(0).getAsJsonObject().addProperty("kind", "UNKNOWN");
+        Files.writeString(file, badEvent.toString());
+        test.assertTrue(history.read().join().equals(List.of(neighbor)) && Files.exists(file),
+                "Unknown timeline event is isolated, preserving neighboring history and the original file");
     }
 
     public static void main(String[] args) {

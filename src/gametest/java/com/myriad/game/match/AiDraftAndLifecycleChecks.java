@@ -5,6 +5,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.game.EarlyRemake;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiDraftSelector;
 import com.myriad.game.ai.AiHeroPool;
@@ -461,17 +462,44 @@ public final class AiDraftAndLifecycleChecks {
         suite.check(PlayerDataProvider.get(solo).getGold() == goldBeforeReconnect,
                 "reconnect does not grant duplicate 500 opening gold");
 
-        // Destroy enemy crystal -> normal settlement runs, results built for all 6 seats, the server cleans up after five seconds.
+        // A death whose deadline falls within the five-second result scene must not turn into a respawn.
+        HeroRespawnSystem.begin(solo, false);
+        suite.clock(HeroRespawnSystem.deadline(solo.getUUID()) - 20);
         Faction winner = gm.factionOf(solo);
         gm.crystalDestroyed(winner, server.overworld().getGameTime());
         suite.check(gm.getPhase() == GameManager.Phase.ENDED, "crystal destruction enters ENDED phase");
-        tick(suite, 99);
-        suite.check(gm.getPhase() == GameManager.Phase.ENDED && AiMatchRuntime.hasSeats(),
-                "AI seats remain through the last tick of the result scene");
+        tick(suite, 30);
+        suite.check(HeroRespawnSystem.tick(solo) && solo.isSpectator() && HeroRespawnSystem.isWaiting(solo)
+                        && AiMatchRuntime.hasSeats(), "the expired respawn remains frozen before restart");
+        var report = gm.report().forPlayer(solo.getUUID());
+        JsonObject frozen = MatchProgress.checkpoint();
+        HeroRespawnSystem.clear();
+        MatchProgress.restoreCheckpoint(server, frozen);
+        var restored = GameManager.get();
+        restored.onPlayerJoin(solo);
+        suite.check(restored.getPhase() == GameManager.Phase.ENDED && restored.getWinner() == winner
+                        && !AiMatchRuntime.hasSeats() && AiMatchRuntime.aiPlayers().isEmpty()
+                        && report != null && report.equals(restored.report().forPlayer(solo.getUUID()))
+                        && frozen.getAsJsonObject("match").get("pendingResults")
+                            .equals(GameManager.snapshot().getAsJsonObject().get("pendingResults")),
+                "a settled AI checkpoint retains the exact report and winner without restarting AI");
+        tick(suite, 69);
+        suite.check(restored.getPhase() == GameManager.Phase.ENDED && HeroRespawnSystem.tick(solo)
+                        && HeroRespawnSystem.isWaiting(solo) && solo.isSpectator()
+                        && PlayerDataProvider.get(solo).getGold() == goldBeforeReconnect,
+                "restoring the ending neither revives a defeated player nor repays the opening purse");
         tick(suite, 1);
-        suite.check(gm.getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats()
-                        && AiMatchRuntime.aiPlayers().isEmpty(),
-                "post-settlement cleanup releases arena and removes all AI seats/entities");
+        var reset = GameManager.snapshot().getAsJsonObject();
+        suite.check(restored.getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats()
+                        && AiMatchRuntime.aiPlayers().isEmpty() && !HeroRespawnSystem.isWaiting(solo) && !solo.isSpectator()
+                        && reset.getAsJsonArray("pendingRoundReset").isEmpty() && !reset.has("pendingResults"),
+                "the original 100th tick consumes the result and leaves no pending AI resets");
+
+        frozen.getAsJsonObject("match").remove("pendingResults");
+        MatchProgress.restoreCheckpoint(server, frozen);
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING
+                        && GameManager.snapshot().getAsJsonObject().getAsJsonArray("pendingAiRestartReturn").size() == 1,
+                "an ENDED marker without a frozen result still follows no-fault AI restart handling");
     }
 
     private static LobbyNetworking.Seat seatOf(LobbyNetworking.Snapshot snap, UUID id) {
