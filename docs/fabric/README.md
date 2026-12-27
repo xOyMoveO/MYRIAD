@@ -30,6 +30,12 @@ python tools/mcpfabric/dev-session.py smoke
 
 `build` 编译主源码和所有保留GameTest源。测试mod仅在 `-PmyriadGameTests` 启用，独立目录 `run-fabric-gametest`，XML报告为 `build/reports/fabric-gametest.xml`。筛选项来自 Fabric 的 `fabric-api.gametest.filter`；默认只运行隔离的`myriad:first_group`。旧专项会修改共同训练/对局状态，逐专项显式filter、在新进程运行，不能并发聚合后宣称等价覆盖。物理客户端`runGameTestClient`启动后运行原管线/模型客观断言，报告`build/reports/fabric-client-checks.json`，不产生视觉通过结论。`arena_switch` 保留历史人工fixture入口并标为manual_only；按用户补充，实际地图及原地图整局由人验收。技术侧使用仓库内 `arena_fixture`、`arena_tower_5v5`、`arena_tower_3v3` 合成专项与独立服务器重启入口验证两模式，不索取或加载原地图。详见[双模式复现说明](arena-fixture.md)。
 
+## 界面客观检查
+
+`python tools/mcpfabric/dev-session.py check` 覆盖界面布局边界、时间轴中断和本机偏好。附加环境变量 `MYRIAD_INTERFACE_CAPTURE=1` 时，会在隔离客户端切到标题、设置、单人、多人、离线图鉴和持械模型页。输出为 `run-fabric-gametest-client/screenshots/interface-*.png` 和日志中的 `[UI-PROBE]`。仅操作合成测试实例。单人页可能直接进入创建流程，多人页可能显示安全提示，实际页名以日志为准。
+
+同设备相同缩放下记录 120 次标题页 CPU 提取耗时，独立记录帧缓冲尺寸、逻辑 GUI 尺寸及采样帧率。该局部指标不覆盖 GPU 呈现、整帧增量、战斗 HUD、低帧或内存稳定性，不能替代人工体验。
+
 ## 已有资源与隔离运行
 
 Minecraft资源固定复用 `~/.local/share/minecraft/assets`，26.3索引为34，SHA1 `e99f9973047785b5a9d52eaf72020b97545053c9`。Loom使用索引别名`26.3-34`。先运行只读完整性检查；`--prepare-loom`仅在验证通过后补别名/兼容链接，不下载、不删除已有资源。

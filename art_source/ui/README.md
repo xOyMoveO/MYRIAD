@@ -1,0 +1,33 @@
+# 万象初启 · 原生界面素材
+
+运行纹理位于 `assets/myriad/textures/gui/astral/`。源件使用 SVG，透明区域采用普通 Alpha 混合。字号、文本、悬停、焦点和点击区域由原生控件管理。
+
+| 母版 | 导出内容 | 使用尺寸与定位 |
+| --- | --- | --- |
+| [brand.svg](brand.svg) | `logo.png` 1024 × 768、`sigil.png` 512 × 512 | 组合标在 1920 × 1080 参考画面占约 480 × 360。星轨、晶体和书法可独立修改。 |
+| [mark.svg](mark.svg) | `mark.png` 128 × 128 | 小尺寸仅保留方环与晶体负形。 |
+| [controls.svg](controls.svg) | `button_{normal,hover,pressed,disabled,selected,focus}.png` 256 × 96、`panel.png` 128 × 128 | 按钮左右各切 64，上下各切 36。目标边角宽不超过按钮宽的 1/4、高的 2/3，边角高取按钮高的 3/8。面板四边各切 48。 |
+| [icons.svg](icons.svg) | `icons/*.png` 15 张 128 × 128 图标 | 以图层 ID 命名，独立方形透明画布。 |
+| [starfield.svg](starfield.svg) | `starfield.png` 1920 × 1080 | 矢量母版 3840 × 2160。星空、轨道与陈列台分组，人物模型另绘，脚底建议位于宽 50%、高 75% 处。 |
+
+## 场景底画
+
+[美术交接原图](https://github.com/xOyMoveO/MYRIAD/tree/b8f1a2ef49dda7bc6c938c30376730807893569f/art_source/interface/art)中的 `title`、`lobby`、`lane`、`thunder` 各为 1672 × 941，原文件兼作运行资源。它们仅包含场景美术。主菜单与大厅的三人和环境已合成，独立角色与环境的 3840 × 2160 母版仍待制作。主菜单窄窗优先保留右缘，大厅锤头占至宽 74%，右侧菜单应尽量从 75% 开始。
+
+## 字体
+
+完整版权声明、来源版本及各家族 OFL 1.1 见[资源许可记录](../../src/main/resources/META-INF/licenses/astral-sources.txt)。字标中的「万象」采用 Ma Shan Zheng，英文采用 Cinzel 550，轮廓已保存在 SVG 中。制作字标的两个上游 TTF 文件 SHA-256 分别为 `6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb`、`f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34`。
+
+游戏内 `myriad:astral_heading`、`myriad:astral_body` 和 `myriad:astral_digits` 使用 Noto Serif SC、Noto Sans SC 和 Rajdhani 的静态子集。中文清单见 [characters.txt](characters.txt)，未收录的字形回落到 `minecraft:default`。原版像素字体可单独选用。
+
+## 复现
+
+仓库根目录执行。SVG 导出使用 librsvg 的 `rsvg-convert`，基于 2.63.4 生成。渲染库或编码版本不同可能改变 PNG 字节。可用 `--art <设计分支的 art_source/interface/art>` 从交接文件核对并还原底画，未指定时核对当前资源的固定摘要。
+
+```sh
+python tools/ui/export_astral.py
+python tools/ui/export_astral.py --check
+uv run tools/ui/prepare_astral_fonts.py --download
+```
+
+字体脚本只在传入 `--download` 且缺少对应文件时下载上游字体。也可按脚本列明的文件名自行放入本目录下的 `build/`，随后离线生成。新增文案后可用 `--refresh-characters` 从语言资源、角色定义和客户端源码刷新字表。生成后应复核新增的汉字、备用字体、浅色和深色背景以及缩放后的界面。
