@@ -42,6 +42,7 @@ public final class AiStrategyChecks {
             warnings(h);
             markedObjectives(h);
             fogAndFocus(h);
+            coverRetreat(h);
             rotations(h);
             bridgeRotation(h);
             openingCamp(h);
@@ -221,6 +222,40 @@ public final class AiStrategyChecks {
         h.assertTrue(right.id().equals(plan.focusEnemyId()), "kill opportunity interrupts previous focus");
         h.assertTrue(AiTeamCoordinator.planFor(visible, seat(AiDifficulty.EASY), NOW + 40).focusEnemyId() == null,
                 "easy seats do not share a focus call");
+    }
+
+    private static void coverRetreat(GameTestHelper h) {
+        var bait = cue(1, MID.add(-6, 0, 0), true, 95);
+        var close = new AiObservation.EnemyCue(new UUID(2, 2), AiHeroPool.Role.BRUISER, MID.add(4.5, 0, 0),
+                100, 100, 0, 6, true, true, false, false, false, false, false, false, false, 2.1f);
+        var behind = cue(3, MID.add(9, 0, 0), true, 98);
+        var homeward = new Vec3(-.2, 0, 0);
+        var runner = new AiObservation.AllyHeroView(ALLY, "fenjue", AiHeroPool.Role.BRUISER,
+                MID.add(1, 0, 0), homeward, 23, 100, 0, true, 0, false, false, 6);
+        var low = scene(MID, List.of(runner, ALLIES.getLast()), List.of(), List.of(), List.of());
+        AiTeamCoordinator.clearGlobal();
+        var contact = withCues(low, bait, close);
+        var early = withCues(low, bait, behind);
+        h.assertTrue(AiTeamCoordinator.planFor(contact, seat(AiDifficulty.EASY), NOW).focusEnemyId() == null,
+                "easy still relies on individual peel rather than a team call");
+        var plan = AiTeamCoordinator.planFor(contact, seat(AiDifficulty.NORMAL), NOW);
+        h.assertTrue(close.id().equals(plan.focusEnemyId()) && !plan.shouldCommitAllIn() && plan.flankerId() == null,
+                "cover a pressured bruiser instead of splitting to chase the exposed mage");
+        plan = AiTeamCoordinator.planFor(early, seat(AiDifficulty.NORMAL), NOW + 40);
+        h.assertTrue(bait.id().equals(plan.focusEnemyId()), "normal waits for close pressure");
+        plan = AiTeamCoordinator.planFor(early, seat(AiDifficulty.HARD), NOW + 40);
+        h.assertTrue(behind.id().equals(plan.focusEnemyId()) && !plan.shouldCommitAllIn(),
+                "hard recognises a pursuer behind a teammate running home");
+
+        var braced = new AiObservation.AllyHeroView(ALLY, "cendu", AiHeroPool.Role.VANGUARD,
+                runner.pos(), homeward, 23, 100, 55, true, 0, false, false, 6);
+        var stable = withCues(scene(MID, List.of(braced), List.of(), List.of(), List.of()), bait, close);
+        plan = AiTeamCoordinator.planFor(stable, seat(AiDifficulty.HARD), NOW + 80);
+        h.assertTrue(bait.id().equals(plan.focusEnemyId()), "a large shield removes emergency cover priority");
+        var distant = withCues(scene(MID.add(-25, 0, 0), List.of(runner), List.of(), List.of(), List.of()), bait, close);
+        plan = AiTeamCoordinator.planFor(distant, seat(AiDifficulty.HARD), NOW + 120);
+        h.assertTrue(bait.id().equals(plan.focusEnemyId()), "do not call for an interception nobody can reach");
+        AiTeamCoordinator.clearGlobal();
     }
 
     private static void rotations(GameTestHelper h) {

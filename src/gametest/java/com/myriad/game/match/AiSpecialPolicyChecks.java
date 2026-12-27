@@ -1,0 +1,154 @@
+package com.myriad.game.match;
+
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.qinuo.OrbitRules.Gun;
+import com.myriad.character.skills.qinuo.QinuoControls;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.engine.AiMicroEngine.Stance;
+import com.myriad.game.ai.engine.AiObservation.TwinQ;
+import com.myriad.player.ModShieldSystem;
+import com.myriad.player.PlayerDataProvider;
+
+/** No resource grants or alternate attack path. Only turn completion and the tactical stance are scripted. */
+final class AiSpecialPolicyChecks {
+    static void run(AiPolicyFixture f) {
+        orbit(f);
+        venom(f);
+        twins(f);
+    }
+
+    private static void play(AiPolicyFixture f, Stance stance) {
+        var order = f.think(stance);
+        if (order.aimPoint() != null) f.face(order.aimPoint());
+        f.act();
+    }
+
+    private static void orbit(AiPolicyFixture f) {
+        var p = f.setup("qinuo", false, 9);
+        // Isolate the 20-energy follow-up from the reserve normally kept for armor.
+        PlayerDataProvider.get(p).setCooldown(FirstGroupSkills.node("qinuo", 6).getId(), 90);
+        f.advance(1);
+        f.prime();
+        var guns = QinuoControls.read(p);
+        float hp = f.target().getHealth();
+        play(f, Stance.POKE);
+        f.check(guns.busy() && AbilityRuntime.castToken(p) > 0, "Qinuo begins authorization through orbit controls");
+        f.check(!AiActionGateway.INSTANCE.qinuoInput(p, 5), "Qinuo cannot fire during authorization windup");
+        f.advance(3);
+        play(f, Stance.POKE);
+        f.check(guns.rounds() == Gun.RAPID.capacity - 1, "Qinuo follows the marker with rifle fire");
+        f.check(!AiActionGateway.INSTANCE.qinuoInput(p, 5), "Qinuo duplicate fire does not count as a shot");
+        f.advance(5);
+        f.check(f.target().getHealth() < hp, "Qinuo projectiles reach a visible opponent");
+        int energy = guns.energy();
+        play(f, Stance.POKE);
+        f.check(guns.energy() == energy, "Qinuo does not react to a hit before its observation arrives");
+        f.advance(7);
+        energy = guns.energy();
+        play(f, Stance.POKE);
+        f.check(guns.energy() == energy - 20, "A delayed authorization follow-up consumes energy on a hit");
+
+        p = f.setup("qinuo", false, 9);
+        PlayerDataProvider.get(p).setCooldown(FirstGroupSkills.node("qinuo", 6).getId(), 90);
+        f.advance(1);
+        f.prime();
+        guns = QinuoControls.read(p);
+        var marker = f.think(Stance.POKE);
+        f.face(marker.aimPoint().add(0, 0, 1.5)); // legal turn tolerance, deliberately misses the body
+        f.act();
+        f.check(guns.busy(), "Off-axis marker starts its real windup");
+        f.advance(15);
+        energy = guns.energy();
+        f.check(f.think(Stance.POKE).aimPoint() == null, "An unconfirmed shot makes the same delayed volley attempt");
+        f.act();
+        f.check(guns.energy() == energy, "Server rejects the unmarked volley without spending energy");
+        f.advance(5);
+        f.check(f.think(Stance.POKE).aimPoint() != null, "A missed marker is never probed repeatedly");
+
+        p = f.setup("qinuo", true, 11);
+        f.advance(1);
+        f.prime();
+        guns = QinuoControls.read(p);
+        f.check(!guns.canFortify(), "No fortress without deployed anchors");
+        for (int i = 0; i < 85 && guns.core() == null; i++) {
+            play(f, Stance.ENGAGE);
+            f.advance(1);
+        }
+        f.check(guns.rifle() == Gun.RAIL && guns.placed(0) != null && guns.placed(1) != null,
+                "Qinuo deploys both anchors with short W presses");
+        f.check(guns.core() != null, "A legal triangle enables the actual fortress");
+    }
+
+    private static void venom(AiPolicyFixture f) {
+        var p = f.setup("yinzhe", false, 3.55);
+        var data = PlayerDataProvider.get(p);
+        f.prime();
+        play(f, Stance.POKE);
+        f.advance(9);
+        f.check(data.getBuff("yz_chain") > 0 && data.getBuff("yz_layers") == 3,
+                "Yinzhe lands the outer sweep and reads the reticle");
+        p.setHealth(p.getMaxHealth() * .30f);
+        data.setCooldown(FirstGroupSkills.node("yinzhe", 4).getId(), 90);
+        f.check(f.obs().ownerHints().venomLayers() == 3
+                        && f.memory().latestAvailable().withSelf(f.obs().self()).ownerHints().venomLayers() == 0,
+                "A fresh self frame cannot refresh a delayed venom prompt");
+        play(f, Stance.RETREAT);
+        f.check(data.getBuff("yz_hook") == 0, "W waits for the visible host prompt to reach the seat");
+        f.advance(7);
+        play(f, Stance.RETREAT);
+        f.check(data.getBuff("yz_hook") > 0, "W is held only on a valid host");
+        float hp = p.getHealth();
+        f.advance(1);
+        play(f, Stance.RETREAT);
+        f.advance(1);
+        f.check(data.getBuff("yz_hook") == 0 && p.getHealth() > hp,
+                "Short W heals instead of waiting for an invalid long pull");
+
+        p = f.setup("yinzhe", true, 3.4);
+        f.prime();
+        play(f, Stance.PEEL_ALLY);
+        f.check(ModShieldSystem.value(p) > 0, "Molt absorbs pressure when peeling");
+        f.advance(6);
+        play(f, Stance.RETREAT);
+        f.check(ModShieldSystem.value(p) > 0, "Without a slow, retreat preserves the shield");
+    }
+
+    private static void twins(AiPolicyFixture f) {
+        var p = f.setup("huzuo", false, 3.9);
+        f.advance(1);
+        f.prime();
+        var t = TwinControls.read(p);
+        play(f, Stance.PEEL_ALLY);
+        f.advance(9);
+        f.check(t.secondQ(), "Hu Zuo creates a live pull window");
+        f.check(f.memory().latestAvailable().ownerHints().twinQ() == TwinQ.NONE
+                        && f.think(Stance.PEEL_ALLY).aimPoint() != null,
+                "Hu Zuo cannot read the live pull window through the delayed frame");
+        f.advance(7);
+        play(f, Stance.PEEL_ALLY);
+        f.check(!t.secondQ(), "Hu Zuo spends the pull before relaying");
+        // Wait for the four-tick pull and this seat's delayed observation of its endpoint.
+        f.advance(14);
+        f.check(f.target().distanceTo(p) < 3 && t.canSwap(), "The pull closes the gap to a live partner");
+        play(f, Stance.ENGAGE);
+        f.advance(4);
+        f.check(t.wei() && t.arriving(), "Short F swaps control to nearby Hu Wei. Partner " + t.partner()
+                + ", focus " + f.memory().trackedEnemy(f.target().getUUID()).lastKnownPos
+                + ", casting " + AbilityRuntime.preparingSkill(p) + ", free " + t.free());
+        play(f, Stance.ENGAGE);
+        f.check(!t.canAttack() && !AiActionGateway.INSTANCE.twinInput(p, 5),
+                "Arrival strike consumes the correct body's attack clock exactly once");
+
+        p = f.setup("huzuo", true, 4.5);
+        f.advance(1);
+        f.prime();
+        t = TwinControls.read(p);
+        play(f, Stance.POKE);
+        f.advance(9);
+        play(f, Stance.POKE);
+        f.check(!t.wei() && PlayerDataProvider.get(p).getCooldown(FirstGroupSkills.node("huzuo", 5).getId()) > 0,
+                "A staged poke disguises the partners without committing Hu Wei");
+    }
+}

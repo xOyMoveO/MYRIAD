@@ -49,6 +49,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
@@ -197,20 +198,12 @@ public final class AiFoundationChecks {
         suite.check(gm.getPhase() == GameManager.Phase.PICKING, "entered PICKING phase");
         suite.check(gm.seats().size() == 6 && AiMatchRuntime.aiSeats().size() == 5, "6 seats with 5 AI registered");
 
-        // Complete draft in order: human picks CHIXIAO, AIs pick remaining 5 roles.
-        List<CharacterType> aiPool = List.of(
+        // Retain the original six for movement and action parity independently of the available pool.
+        var aiPool = List.of(
                 CharacterType.HANZE, CharacterType.QINGLUO, CharacterType.FENJUE,
-                CharacterType.LUOXIA, CharacterType.TIANXING);
-        int aiPickIdx = 0;
+                CharacterType.LUOXIA, CharacterType.TIANXING).iterator();
         long tick = server.overworld().getGameTime() + 1;
-        while (gm.queueCurrentPicker() != null) {
-            UUID cur = gm.queueCurrentPicker();
-            if (cur.equals(human.getUUID())) {
-                suite.check(gm.queueLock(human, CharacterType.CHIXIAO.getId()), "human locks Chixiao");
-            } else {
-                suite.check(gm.lockAiPick(cur, aiPool.get(aiPickIdx++)), "AI locks unique role");
-            }
-        }
+        lockDraft(suite, server, id -> id.equals(human.getUUID()) ? CharacterType.CHIXIAO : aiPool.next());
         suite.check(gm.queuePreparationDeadline() >= 0, "entered 10s fountain preparation");
         suite.check(AiMatchRuntime.aiPlayers().size() == 5, "all 5 clientless AI entities spawned on preparation");
         checkLanePreparation(suite, server);
@@ -370,18 +363,16 @@ public final class AiFoundationChecks {
         enemyData.setBuff("g1_stun", 0);
 
         // Action boundary parity: unlearned skill rejected, learning & casting succeeds, cooldown blocks recast.
-        AiHeroPlayer aiChixiao = AiMatchRuntime.aiPlayers().stream()
-                .filter(p -> "fenjue".equals(PlayerDataProvider.get(p).getCharacterId()))
-                .findFirst().orElseThrow();
-        var unlearned = AiActionGateway.INSTANCE.castSkill(aiChixiao, CharacterType.SLOT_Q);
+        AiHeroPlayer aiFenjue = findAiByRole("fenjue");
+        var unlearned = AiActionGateway.INSTANCE.castSkill(aiFenjue, CharacterType.SLOT_Q);
         suite.check(!unlearned.accepted() && "unlearned".equals(unlearned.reason()),
                 "unlearned AI skill cast rejected with UNLEARNED");
         String qSkillId = FirstGroupSkills.node("fenjue", 2).getId();
-        suite.check(AiActionGateway.INSTANCE.learnOrUpgradeSkill(aiChixiao, qSkillId).accepted(),
+        suite.check(AiActionGateway.INSTANCE.learnOrUpgradeSkill(aiFenjue, qSkillId).accepted(),
                 "AI learns Q skill through ProgressAction");
-        suite.check(AiActionGateway.INSTANCE.castSkill(aiChixiao, CharacterType.SLOT_Q).accepted(),
+        suite.check(AiActionGateway.INSTANCE.castSkill(aiFenjue, CharacterType.SLOT_Q).accepted(),
                 "AI casts learned Q skill through SkillSystem");
-        var onCd = AiActionGateway.INSTANCE.castSkill(aiChixiao, CharacterType.SLOT_Q);
+        var onCd = AiActionGateway.INSTANCE.castSkill(aiFenjue, CharacterType.SLOT_Q);
         suite.check(!onCd.accepted() && ("cooldown".equals(onCd.reason()) || "channel".equals(onCd.reason()) || "link".equals(onCd.reason())),
                 "AI second immediate Q cast rejected by cooldown/channel/link");
 
@@ -548,18 +539,11 @@ public final class AiFoundationChecks {
         // Assign roles explicitly by faction so aiFenjue/aiLuoxia are DESTRUCTION (hostile to human1 GUARDIAN).
         List<CharacterType> guardianAiRoles = new ArrayList<>(List.of(CharacterType.HANZE, CharacterType.QINGLUO));
         List<CharacterType> destructionAiRoles = new ArrayList<>(List.of(CharacterType.FENJUE, CharacterType.LUOXIA));
-        while (gm.queueCurrentPicker() != null) {
-            UUID cur = gm.queueCurrentPicker();
-            if (cur.equals(human1.getUUID())) {
-                gm.queueLock(human1, CharacterType.CHIXIAO.getId());
-            } else if (cur.equals(human2.getUUID())) {
-                gm.queueLock(human2, CharacterType.TIANXING.getId());
-            } else if (gm.queueFaction(cur) == Faction.GUARDIAN) {
-                gm.lockAiPick(cur, guardianAiRoles.removeFirst());
-            } else {
-                gm.lockAiPick(cur, destructionAiRoles.removeFirst());
-            }
-        }
+        lockDraft(suite, server, id -> {
+            if (id.equals(human1.getUUID())) return CharacterType.CHIXIAO;
+            if (id.equals(human2.getUUID())) return CharacterType.TIANXING;
+            return (gm.queueFaction(id) == Faction.GUARDIAN ? guardianAiRoles : destructionAiRoles).removeFirst();
+        });
         long tick = gm.queuePreparationDeadline();
         suite.clock(tick);
         suite.tick();
@@ -774,18 +758,10 @@ public final class AiFoundationChecks {
                 MatchSeat.Spec.ai(Faction.DESTRUCTION, AiDifficulty.NORMAL, new AiStatAssist(100, 50, 100)));
         suite.check(gm.startSeatedMatch(server, List.of(human), specs), "start assist test match");
 
-        List<CharacterType> roles = List.of(
+        var roles = List.of(
                 CharacterType.CHIXIAO, CharacterType.FENJUE, CharacterType.HANZE,
-                CharacterType.QINGLUO, CharacterType.LUOXIA, CharacterType.TIANXING);
-        int roleIdx = 0;
-        while (gm.queueCurrentPicker() != null) {
-            UUID cur = gm.queueCurrentPicker();
-            if (cur.equals(human.getUUID())) {
-                gm.queueLock(human, roles.get(roleIdx++).getId());
-            } else {
-                gm.lockAiPick(cur, roles.get(roleIdx++));
-            }
-        }
+                CharacterType.QINGLUO, CharacterType.LUOXIA, CharacterType.TIANXING).iterator();
+        lockDraft(suite, server, id -> roles.next());
         long startTick = gm.queuePreparationDeadline();
         suite.clock(startTick);
         suite.tick();
@@ -876,16 +852,7 @@ public final class AiFoundationChecks {
         List<CharacterType> others = new ArrayList<>(List.of(
                 CharacterType.CHIXIAO, CharacterType.QINGLUO, CharacterType.FENJUE,
                 CharacterType.LUOXIA, CharacterType.TIANXING));
-        while (gm.queueCurrentPicker() != null) {
-            UUID cur = gm.queueCurrentPicker();
-            if (cur.equals(humanAlly.getUUID())) {
-                gm.queueLock(humanAlly, others.removeFirst().getId());
-            } else if (cur.equals(hanzeSeatId)) {
-                gm.lockAiPick(cur, CharacterType.HANZE);
-            } else {
-                gm.lockAiPick(cur, others.removeFirst());
-            }
-        }
+        lockDraft(suite, server, id -> id.equals(hanzeSeatId) ? CharacterType.HANZE : others.removeFirst());
         long startTick = gm.queuePreparationDeadline();
         suite.clock(startTick);
         suite.tick();
@@ -952,19 +919,14 @@ public final class AiFoundationChecks {
         suite.check(QueueLobby.snapshot(externalQueued).position() == 1, "external player queued at position 1");
 
         suite.check(gm.startSeatedMatch(server, List.of(human), defaultSpecs(human)), "start fault-recovery match");
-        List<CharacterType> roles = new ArrayList<>(List.of(
-                CharacterType.CHIXIAO, CharacterType.FENJUE, CharacterType.HANZE,
-                CharacterType.QINGLUO, CharacterType.LUOXIA, CharacterType.TIANXING));
-        while (gm.queueCurrentPicker() != null) {
-            UUID cur = gm.queueCurrentPicker();
-            if (cur.equals(human.getUUID())) gm.queueLock(human, roles.removeFirst().getId());
-            else gm.lockAiPick(cur, roles.removeFirst());
-        }
+        var roles = List.of(CharacterType.YIKE, CharacterType.YINGXIAO, CharacterType.HANZE,
+                CharacterType.QINGLUO, CharacterType.LUOXIA).iterator();
+        lockDraft(suite, server, id -> id.equals(human.getUUID()) ? CharacterType.CHIXIAO : roles.next());
         long now = gm.queuePreparationDeadline();
         suite.clock(now);
         suite.tick();
 
-        AiHeroPlayer watchedAi = AiMatchRuntime.aiPlayers().getFirst();
+        AiHeroPlayer watchedAi = findAiByRole("yike");
         AtomicBoolean faulted = new AtomicBoolean(false);
         AtomicBoolean autoRecover = new AtomicBoolean(false);
         AtomicInteger recovers = new AtomicInteger(0);
@@ -1057,6 +1019,21 @@ public final class AiFoundationChecks {
         gm.resetToLobby(server, false);
         suite.lobby(externalQueued, "leave", "");
         suite.removePlayers();
+    }
+
+    /** Use a bounded pass over the actual draft. A failed pin must fail here rather than retrying a stale seat. */
+    private static void lockDraft(ArenaFixtureChecks.Suite suite, MinecraftServer server,
+            Function<UUID, CharacterType> next) {
+        var gm = GameManager.get();
+        for (var id : gm.queuePickOrder()) {
+            suite.check(id.equals(gm.queueCurrentPicker()), "fixture draft follows server pick order");
+            var role = next.apply(id);
+            boolean accepted = gm.seat(id).isHuman()
+                    ? gm.queueLock(server.getPlayerList().getPlayer(id), role.getId())
+                    : AiHeroPool.contains(role) && gm.lockAiPick(id, role);
+            suite.check(accepted && role.getId().equals(gm.queuePickedRole(id)), "fixture locks " + role.getId());
+        }
+        suite.check(gm.queueCurrentPicker() == null && gm.queuePreparationDeadline() >= 0, "fixture draft complete");
     }
 
     private static List<MatchSeat.Spec> defaultSpecs(ServerPlayer human) {

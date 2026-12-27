@@ -3,10 +3,15 @@ package com.myriad.game.match;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.chixiao.ChixiaoValor;
+import com.myriad.character.skills.chixiao.CrimsonParrySkill;
+import com.myriad.character.skills.chixiao.MountainCleaveSkill;
 import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.character.skills.tianxing.ThunderArcSkill;
 import com.myriad.character.skills.tianxing.ThunderResonanceSkill;
 import com.myriad.character.skills.tianxing.ThunderSlashSkill;
+import com.myriad.character.skills.xuanchen.PairedPortalSkill;
+import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.game.Faction;
@@ -79,6 +84,7 @@ public final class AiHeroDecisionsChecks {
             checkRecast(suite, healer, now + 10, "g2_qingluo_ua");
             checkRecast(suite, hero("hanze"), now + 50, "g2_hanze_ua");
             checkNativeReach(suite, now + 100);
+            checkParry(suite, now + 260);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -92,6 +98,54 @@ public final class AiHeroDecisionsChecks {
 
     private static MatchSeat.Spec ai(Faction side, String hero) {
         return MatchSeat.Spec.ai(side, AiDifficulty.NORMAL, AiStatAssist.NONE, hero);
+    }
+
+    private static void checkParry(ArenaFixtureChecks.Suite suite, long now) {
+        suite.clock(now);
+        var fighter = hero("chixiao");
+        var target = hero("tianxing");
+        var seat = AiMatchRuntime.seat(fighter.getUUID());
+        var progression = new AiProgressionManager(CharacterType.CHIXIAO, false);
+        var combat = new AiHeroCombatRouter(CharacterType.CHIXIAO, progression, null, null);
+        var data = PlayerDataProvider.get(fighter);
+        fighter.setPos(334.5, 64, 92.5);
+        fighter.setHealth(fighter.getMaxHealth() * .5f);
+        fighter.setDeltaMovement(Vec3.ZERO);
+        target.setPos(337.5, 64, 92.5);
+        data.setSkillPoints(0);
+        data.setMana(400);
+        data.setSkillLevel("g2_chixiao_mb", 0);
+        for (var skill : List.of(progression.build().normal1Id(), progression.build().majorId())) {
+            data.setSkillLevel(skill, 1);
+            data.setCooldown(skill, 0);
+        }
+        var engage = new AiMicroEngine.Decision(AiMicroEngine.Stance.ENGAGE, target.getUUID(), null,
+                target.position(), null, Vec3.ZERO, false, false);
+        reachAttempt(fighter, combat, engage, now);
+        suite.check(ChixiaoValor.isBracing(fighter), "Chixiao opens with parry under pressure");
+
+        long release = now + CrimsonParrySkill.BRACE_TICKS;
+        suite.clock(release - 1);
+        var obs = AiPerceptionBuilder.observe(fighter.level(), fighter, seat, release - 1);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 51L);
+        var unseen = new AiObservation(release - 1, obs.self(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), obs.arena());
+        suite.check(combat.prepareAimAndMove(fighter, seat, unseen, memory, engage, release + 18).aimPoint() == null,
+                "the parry cannot track a target without a released observation");
+        memory.ingest(obs, release - 1);
+        memory.flushAvailable(release + 19);
+        var aim = combat.prepareAimAndMove(fighter, seat, obs, memory, null, release + 19);
+        suite.check(target.getUUID().equals(aim.targetId()) && !combat.wantsJumpCrit(),
+                "parry keeps tracking the observed target without a new engagement order");
+        // Pressing Q just before release would impose a four-tick rejection backoff.
+        reachAttempt(fighter, combat, engage, release - 1);
+        suite.clock(release);
+        AbilityRuntime.tick(fighter);
+        reachAttempt(fighter, combat, engage, release);
+        var winding = AbilityRuntime.winding(fighter);
+        suite.check(winding != null && winding.skill instanceof MountainCleaveSkill,
+                "no invalid Q during parry delays the first legal cleave");
+        AbilityRuntime.cancel(fighter);
     }
 
     private static void checkNativeReach(ArenaFixtureChecks.Suite suite, long now) throws ReflectiveOperationException {
@@ -444,7 +498,9 @@ public final class AiHeroDecisionsChecks {
         for (var hero : AiHeroPool.POOL) {
             for (var skill : FirstGroupSkills.candidates(hero.getId())) {
                 if (!skill.needsPoint()) continue;
-                suite.check(AiHeroCombatRouter.placementMaxRange(hero, 100 + skill.index()) == skill.pointRange(null),
+                double maximum = skill instanceof PairedPortalSkill ? PairedPortalSkill.range(skill.maxRank())
+                        : skill instanceof CloudEscortSkill ? CloudEscortSkill.COVENANT_RANGE : skill.pointRange(null);
+                suite.check(maximum > 0 && AiHeroCombatRouter.placementMaxRange(hero, 100 + skill.index()) == maximum,
                         "authoritative placement reach " + skill.getId());
             }
         }

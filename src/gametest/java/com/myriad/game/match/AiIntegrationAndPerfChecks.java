@@ -2,6 +2,7 @@ package com.myriad.game.match;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.myriad.character.CharacterType;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
@@ -39,6 +40,8 @@ import net.minecraft.server.level.ServerPlayer;
  * - Budget overrun degradation, silent fault recovery within 12s, unrecoverable fault timeout abort & clean teardown
  */
 public final class AiIntegrationAndPerfChecks {
+    private static final List<String> BENCHMARK_AI = List.of("qingluo", "lingyuan", "luoxia", "jie", "xuanchen");
+
     private AiIntegrationAndPerfChecks() {}
 
     public static void run(GameTestHelper helper) {
@@ -134,9 +137,9 @@ public final class AiIntegrationAndPerfChecks {
 
         AiLobbyConfig cfg = AiLobbyConfig.defaults()
                 .setGlobalDifficulty(AiDifficulty.NORMAL)
-                .setSlotDifficulty(3, AiDifficulty.HARD)
-                .setSlotPinnedRole(1, "qingluo")
-                .setSlotPinnedRole(3, "luoxia");
+                .setSlotDifficulty(3, AiDifficulty.HARD);
+        // Keep both original combat paths alongside a sword user, the crescent weapon and a portal caster.
+        for (int i = 0; i < BENCHMARK_AI.size(); i++) cfg.setSlotPinnedRole(i + 1, BENCHMARK_AI.get(i));
         suite.check(AiLobbyManager.handle(solo, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString())),
                 "solo full-chain start accepted");
         GameManager gm = GameManager.get();
@@ -154,6 +157,11 @@ public final class AiIntegrationAndPerfChecks {
         }
         suite.check(gm.getPhase() == GameManager.Phase.PLAYING && AiMatchRuntime.aiPlayers().size() == 5,
                 "solo full-chain entered PLAYING with 5 live AI heroes");
+        for (var seat : AiMatchRuntime.aiSeats()) {
+            suite.check(BENCHMARK_AI.contains(seat.pinnedCharacterId())
+                            && seat.pinnedCharacterId().equals(seat.lockedCharacterId()),
+                    "benchmark lineup honored " + seat.pinnedCharacterId());
+        }
 
         // Grant mid-game XP & gold so all 5 AIs run full skill learning, attribute shopping, pathing, and combat!
         for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
@@ -227,8 +235,6 @@ public final class AiIntegrationAndPerfChecks {
 
         // Team-only highlight + complete draft -> PLAYING -> crystal settlement -> clean next-round rebuild!
         QueueLobby.handle(p1, new LobbyNetworking.Action("show_pick", "yike", QueueLobby.snapshot(p1).pickToken()));
-        List<String> humanRoles = List.of("yike", "yingxiao", "cendu");
-        int hIdx = 0;
         int guard = 0;
         while (gm.getPhase() != GameManager.Phase.PLAYING && guard++ < 750) {
             now++;
@@ -237,8 +243,7 @@ public final class AiIntegrationAndPerfChecks {
             MatchSeat seat = AiMatchRuntime.seat(cur);
             if (seat != null && seat.isHuman()) {
                 ServerPlayer sp = server.getPlayerList().getPlayer(cur);
-                QueueLobby.handle(sp, new LobbyNetworking.Action("lock", humanRoles.get(hIdx++ % humanRoles.size()),
-                        QueueLobby.snapshot(sp).pickToken()));
+                lockAvailable(suite, gm, sp, sp == p1 ? "yike" : sp == p2 ? "yingxiao" : "cendu");
             }
             QueueLobby.tick(server);
             gm.tick(server, now);
@@ -246,6 +251,8 @@ public final class AiIntegrationAndPerfChecks {
         }
         suite.check(gm.getPhase() == GameManager.Phase.PLAYING && AiMatchRuntime.aiPlayers().size() == 3,
                 "multiplayer 3-human + 3-AI entered PLAYING");
+        suite.check(gm.queuePickOrder().stream().map(gm::queuePickedRole).filter(id -> !id.isBlank())
+                .distinct().count() == 6, "all six seats have distinct picks after multiplayer draft");
         for (int i = 0; i < 40; i++) {
             now++;
             suite.clock(now);
@@ -260,6 +267,29 @@ public final class AiIntegrationAndPerfChecks {
                 "multiplayer full-chain settled and cleaned up cleanly");
     }
 
+    /** Team highlights cannot reserve a pick against the other team. Only consult public locks. */
+    private static void lockAvailable(ArenaFixtureChecks.Suite suite, GameManager gm, ServerPlayer human, String preferred) {
+        var taken = gm.queuePickOrder().stream().map(gm::queuePickedRole).toList();
+        String role = taken.contains(preferred) ? Arrays.stream(CharacterType.playableValues())
+                .map(CharacterType::getId).filter(id -> !taken.contains(id)).findFirst().orElseThrow() : preferred;
+        QueueLobby.handle(human, new LobbyNetworking.Action("lock", role, QueueLobby.snapshot(human).pickToken()));
+        suite.check(gm.queuePickedRole(human.getUUID()).equals(role), "human draft lock accepted for " + role);
+    }
+
+    private static long playDrillDraft(ArenaFixtureChecks.Suite suite, MinecraftServer server, ServerPlayer human) {
+        var gm = GameManager.get();
+        long now = server.overworld().getGameTime();
+        for (int i = 0; i < 750 && gm.getPhase() != GameManager.Phase.PLAYING; i++) {
+            suite.clock(++now);
+            if (human.getUUID().equals(gm.queueCurrentPicker())) lockAvailable(suite, gm, human, "yike");
+            gm.tick(server, now);
+            AiMatchRuntime.tickServer(server, now);
+        }
+        suite.check(gm.getPhase() == GameManager.Phase.PLAYING && AiMatchRuntime.aiPlayers().size() == 5,
+                "fault drill starts only after all five AIs have entered play");
+        return now;
+    }
+
     private static DrillReport runDegradationAndFaultDrills(ArenaFixtureChecks.Suite suite, MinecraftServer server) {
         // 1. Overrun degradation drill (1ns budget).
         AiSchedulerBudget.resetTelemetry();
@@ -269,17 +299,7 @@ public final class AiIntegrationAndPerfChecks {
         suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_start", 0L, "", "")),
                 "drill match started");
         GameManager gm = GameManager.get();
-        long now = server.overworld().getGameTime();
-        int guard = 0;
-        while (gm.getPhase() != GameManager.Phase.PLAYING && guard++ < 750) {
-            now++;
-            suite.clock(now);
-            if (p1.getUUID().equals(gm.queueCurrentPicker())) {
-                QueueLobby.handle(p1, new LobbyNetworking.Action("lock", "yike", QueueLobby.snapshot(p1).pickToken()));
-            }
-            gm.tick(server, now);
-            AiMatchRuntime.tickServer(server, now);
-        }
+        long now = playDrillDraft(suite, server, p1);
         for (int i = 0; i < 15; i++) {
             now++;
             suite.clock(now);
@@ -310,16 +330,7 @@ public final class AiIntegrationAndPerfChecks {
         });
         suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_start", 0L, "", "")),
                 "fault recovery drill match started");
-        guard = 0;
-        while (gm.getPhase() != GameManager.Phase.PLAYING && guard++ < 750) {
-            now++;
-            suite.clock(now);
-            if (p1.getUUID().equals(gm.queueCurrentPicker())) {
-                QueueLobby.handle(p1, new LobbyNetworking.Action("lock", "yike", QueueLobby.snapshot(p1).pickToken()));
-            }
-            gm.tick(server, now);
-            AiMatchRuntime.tickServer(server, now);
-        }
+        now = playDrillDraft(suite, server, p1);
         for (int i = 0; i < 60; i++) {
             now++;
             suite.clock(now);
@@ -339,16 +350,7 @@ public final class AiIntegrationAndPerfChecks {
         });
         suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_start", 0L, "", "")),
                 "unrecoverable abort drill match started");
-        guard = 0;
-        while (gm.getPhase() != GameManager.Phase.PLAYING && guard++ < 750) {
-            now++;
-            suite.clock(now);
-            if (p1.getUUID().equals(gm.queueCurrentPicker())) {
-                QueueLobby.handle(p1, new LobbyNetworking.Action("lock", "yike", QueueLobby.snapshot(p1).pickToken()));
-            }
-            gm.tick(server, now);
-            AiMatchRuntime.tickServer(server, now);
-        }
+        now = playDrillDraft(suite, server, p1);
         for (int i = 0; i < 210; i++) {
             now++;
             suite.clock(now);
@@ -374,6 +376,7 @@ public final class AiIntegrationAndPerfChecks {
             root.addProperty("baselineServerP95Ms", pctMs(baseNs, 0.95));
             root.addProperty("baselineServerP99Ms", pctMs(baseNs, 0.99));
             root.addProperty("loadedTicks", loaded.ticks());
+            root.addProperty("loadedHeroes", String.join(",", BENCHMARK_AI));
             root.addProperty("loadedDurationSeconds", loaded.ticks() / 20.0);
             root.addProperty("loadedServerP50Ms", pctMs(fullSorted, 0.50));
             root.addProperty("loadedServerP95Ms", pctMs(fullSorted, 0.95));

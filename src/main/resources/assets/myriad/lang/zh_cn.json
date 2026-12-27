@@ -2851,7 +2851,7 @@
   "lobby.myriad.ai.assist_summary_off": "数值辅助：关闭（100% / 100% / 100%）",
   "lobby.myriad.ai.assist_summary_custom": "数值辅助已开启：伤害 %s%% · 坦度 %s%% · 经济 %s%%（仅影响 AI）",
   "lobby.myriad.ai.assist_active_warning": "已开启非默认 AI 数值辅助（上方按席位高亮标明，不影响真人面板）",
-  "lobby.myriad.ai.solo_rule_hint": "默认普通难度、5 名 AI 全自动选角、辅助关闭；可展开点名 6 人池与分席调节",
+  "lobby.myriad.ai.solo_rule_hint": "默认普通难度、5 名 AI 全自动选角、辅助关闭；展开可指定角色和分席调节",
   "lobby.myriad.ai.multi_rule_hint": "15 秒自愿邀约，发起即锁定配置快照；1–5 真人可参与，专服不点名 AI 角色",
   "lobby.myriad.ai.banner_active": "进行中 AI 补位邀约（%s 发起，剩余 %s 秒）",
   "lobby.myriad.ai.match_occupied_human": "当前场地：纯真人 %s 人 · 阶段 %s",

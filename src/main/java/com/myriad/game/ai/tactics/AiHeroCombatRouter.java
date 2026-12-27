@@ -16,6 +16,7 @@ import com.myriad.character.skills.fenjue.LavaCageSkill;
 import com.myriad.character.skills.hanze.FrozenExpanseSkill;
 import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.character.skills.hanze.WinterBastionSkill;
+import com.myriad.character.skills.jie.JieState;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.character.skills.luoxia.LuoxiaRework;
 import com.myriad.character.skills.qingluo.SpiritBuds;
@@ -58,6 +59,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private final AiProgressionManager progression;
     private final AiMacroPlanner macro;
     private final AiTeamSignalCoordinator signals;
+    private final AiPolicyExecutor executor;
 
     private long luoxiaDrawStartedTick = -1L;
     private long luoxiaSweetEnteredTick = -1L;
@@ -105,6 +107,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         this.progression = progression;
         this.macro = macro;
         this.signals = signals;
+        executor = progression.policy == null ? null : new AiPolicyExecutor(this.hero, progression);
     }
 
     public String buildName() {
@@ -113,6 +116,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     @Override
     public void reset() {
+        if (executor != null) executor.reset();
         resetLuoxiaDraw();
         luoxiaNextDrawTick = brakingSince = placementSince = placementBackoffUntilTick = -1L;
         meleeRetryAfter = skillRetryAfter = blinkRetryAfter = dashRetryAfter = retryRecallAfter = holdAimThrough = 0;
@@ -135,6 +139,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     @Override
     public boolean wantsJumpCrit() {
+        if (executor != null) return brakingSince < 0 && executor.wantsJumpCrit();
         return !retreat && !holdAim && brakingSince < 0 && placementSince < 0 && blinkAim == null
                 && (hasSight || farm != null) && (farm == null || farm.kind() != AiFarmTarget.Kind.STRUCTURE);
     }
@@ -159,10 +164,13 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         // A staged melee seat may still poke, farm, or retreat. Keep offensive mobility in reserve.
         holdEntry = !obs.self().role().isRanged() && !dive && micro != null
                 && micro.stance() == AiMicroEngine.Stance.POKE && micro.focusEnemyId() != null;
-        holdAim = heldEnemy != null && (now <= holdAimThrough || AbilityRuntime.channeling(player)
+        // Crimson Parry locks attacks until its counter samples the final facing.
+        boolean bracing = hero == CharacterType.CHIXIAO && ChixiaoValor.isBracing(player);
+        holdAim = bracing || heldEnemy != null && (now <= holdAimThrough || AbilityRuntime.channeling(player)
                 || LuoxiaBow.sequence(player) || !AbilityRuntime.preparingSkill(player).isEmpty());
         if (!holdAim && type == 0) heldEnemy = null;
-        focus = memory.trackedEnemy(heldEnemy != null ? heldEnemy : micro == null ? null : micro.focusEnemyId());
+        UUID locked = executor == null ? heldEnemy : executor.lockedTarget(player);
+        focus = memory.trackedEnemy(locked != null ? locked : micro == null ? null : micro.focusEnemyId());
         if (retreat && type == 0 && !holdAim && !visible(focus)) {
             for (var e : memory.trackedEnemies()) {
                 if (visible(e) && e.hasLineOfSight && (!visible(focus)
@@ -172,7 +180,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
         }
         hasSight = visible(focus) && focus.hasLineOfSight && hasClearLos(player, focus.lastKnownPos);
-        if (type != 0) {
+        if (type != 0 && executor == null) {
             brakingSince = -1;
             if (placementSince < 0) placementSince = now;
             if (hero == CharacterType.QINGLUO) {
@@ -183,11 +191,17 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
         placementSince = -1;
         if (holdAim && hasSight) return aimAtEnemy(player, memory, null);
-        if (shouldBrakeForRecall(player, obs, now)) {
+        if (bracing) return AimAndMoveOverride.NONE;
+        if (type == 0 && !SkillChargeSystem.active(player) && shouldBrakeForRecall(player, obs, now)) {
             if (brakingSince < 0) brakingSince = now;
             return new AimAndMoveOverride(null, Vec3.ZERO, 1, false, AiMotionController.MoveInput.NONE);
         }
         brakingSince = -1;
+        if (executor != null) {
+            return executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
+                    retreat, !retreat && hasSight && canCommit(obs, focus),
+                    macro == null ? AiMacroPlanner.Directive.HOLD_MID_LANE : macro.lastPlan().directive());
+        }
         readyMask = readySkills(player, data, obs, now);
         // Slant Step follows the movement keys. Keep the camera on the escape route
         // instead of aiming at a pursuer or picking a minion to shoot under our tower.
@@ -239,7 +253,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             chargingArc = null;
         }
         double reach = basicRange(player);
-        farm = AiFarmTarget.choose(obs, hero, difficulty, macro == null ? AiMacroPlanner.Directive.HOLD_MID_LANE
+        farm = JieState.isolated(player) ? null : AiFarmTarget.choose(obs, hero, difficulty, macro == null ? AiMacroPlanner.Directive.HOLD_MID_LANE
                         : macro.lastPlan().directive(), distance, visible(focus) ? effectiveLife(focus) : 1,
                 protect, reach, clearRange(player, obs),
                 point -> AiPerceptionBuilder.clearRay(player.level(), player, point));
@@ -282,7 +296,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return e != null && e.isCurrentlyVisible();
     }
 
-    private static float effectiveLife(TrackedEnemy e) {
+    static float effectiveLife(TrackedEnemy e) {
         return (e.lastKnownHp + Math.max(0, e.lastKnownShield)) / Math.max(1, e.lastKnownMaxHp);
     }
 
@@ -380,6 +394,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
             return;
         }
+        if (executor != null) {
+            executor.act(player, actions, now);
+            return;
+        }
         if (holdAim || obs.self().stunned() || obs.self().casting() || SkillChargeSystem.active(player)
                 || !AbilityRuntime.preparingSkill(player).isEmpty() || LuoxiaBow.sequence(player)) return;
 
@@ -441,7 +459,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 || hero != CharacterType.QINGLUO && (!hasSight || retreat && !wall);
         if (!invalid) {
             if (obs.self().stunned() || obs.self().silenced() || !isAimAligned(player, placement, 13)) return;
-            Vec3 point = AbilityTargeting.ground(player, placementMaxRange(hero, type), leap);
+            Vec3 point = AbilityTargeting.ground(player, placementRange(player, type), leap);
             double tolerance = wall ? 1.45 : leap ? 1.8 : 2.5;
             if (point == null || point.distanceToSqr(placement) > tolerance * tolerance) {
                 if (pending < 6) return; // wait for the bounded turn, not just the submitted aim
@@ -896,7 +914,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return true;
     }
 
-    private static boolean isThreatIncomingAtSelf(AiObservation obs, long now) {
+    static boolean isThreatIncomingAtSelf(AiObservation obs, long now) {
         for (var h : obs.visibleHazards()) {
             if (h.threatEta(obs.self().pos(), 1.8, .45, now) <= 6.0) return true;
         }
@@ -1064,6 +1082,12 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return AiSkillPlacement.range(hero, placementType);
     }
 
+    /** Live placement range depends on the owner's rank and current covenant. */
+    public static double placementRange(AiHeroPlayer player, int placementType) {
+        var skill = FirstGroupSkills.node(PlayerDataProvider.get(player).getCharacterId(), placementType - 100);
+        return skill == null || !skill.needsPoint() ? 0 : skill.pointRange(AbilityRuntime.context(player, skill));
+    }
+
     private Vec3 chest() {
         return predictedChest == null ? focus.lastKnownPos.add(0, 1, 0) : predictedChest;
     }
@@ -1073,7 +1097,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return isAimAligned(p, chest(), distance < 4 ? 24 : tolerance);
     }
 
-    private static boolean isAimAligned(AiHeroPlayer p, Vec3 target, double angle) {
+    static boolean isAimAligned(AiHeroPlayer p, Vec3 target, double angle) {
         Vec3 to = target.subtract(p.getEyePosition());
         return p.getLookAngle().dot(to) >= Math.cos(Math.toRadians(angle)) * to.length();
     }
@@ -1089,13 +1113,15 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         int gap = switch (difficulty) { case HARD -> 3; case NORMAL -> 5; case EASY -> 8; };
         if (now - lastCastTick < gap) return 0;
         int mask = 0;
+        java.util.Map<String, Integer> ranks = null;
         for (int slot = 0; slot < 4; slot++) {
             if (slot == 1 && dashOnW() && now < dashRetryAfter) continue;
             boolean freeLeap = slot == 3 && hero == CharacterType.CHIXIAO && ChixiaoValor.hasUaRecast(p);
             if (!freeLeap && !self.skillReady(slot)) continue;
             if (hero == CharacterType.FENJUE && slot < 3 && FurnaceHeat.isOverheated(p)) continue;
             if ((self.rooted() || data.getBuff("g1_root") > 0) && mobility(slot)) continue;
-            if (!(FirstGroupSkills.resolve(hero, slot, data.getSkillLevels()) instanceof AbilitySkill skill)) continue;
+            if (ranks == null) ranks = data.getSkillLevels();
+            if (!(FirstGroupSkills.resolve(hero, slot, ranks) instanceof AbilitySkill skill)) continue;
             if (skill.needsPoint() && now < placementBackoffUntilTick || AbilityRuntime.inputRecoveryRemaining(p, skill) > 0) continue;
             if (!freeLeap && self.mana() < skill.manaCost(data.skillLevel(skill.getId()))) continue;
             mask |= 1 << slot;

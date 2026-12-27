@@ -2899,7 +2899,7 @@
   "lobby.myriad.ai.assist_summary_off": "Stat Assist: Off (100% / 100% / 100%)",
   "lobby.myriad.ai.assist_summary_custom": "Stat Assist Active: Dmg %s%% · Dur %s%% · Eco %s%% (AI only)",
   "lobby.myriad.ai.assist_active_warning": "Non-default AI Stat Assist active (highlighted per seat above; human stats unchanged)",
-  "lobby.myriad.ai.solo_rule_hint": "Default Normal, 5 auto AI seats, assist off; expand to pin 6-hero pool or tune per seat",
+  "lobby.myriad.ai.solo_rule_hint": "Default Normal, 5 auto AI seats, assist off; expand to pin heroes or tune each seat",
   "lobby.myriad.ai.multi_rule_hint": "15s voluntary invite locks config snapshot; 1-5 humans, no hero pinning on servers",
   "lobby.myriad.ai.banner_active": "Active AI-Fill Invite (by %s, %ss left)",
   "lobby.myriad.ai.match_occupied_human": "Arena: Pure Human (%s) · Phase %s",

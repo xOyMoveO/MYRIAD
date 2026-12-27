@@ -17,7 +17,7 @@ import com.myriad.player.PlayerDataProvider;
 import java.util.List;
 
 /**
- * Dynamic in-match progression for the 6 first-batch AI heroes:
+ * Dynamic in-match progression for AI heroes:
  * <ul>
  *   <li>Two complete, mutually-exclusive endgame skill builds per hero (zero cross-branch picks)</li>
  *   <li>High-tempo Rank-4 primary-stat specialization rush (never wastes 600g on low-value early
@@ -46,9 +46,16 @@ public final class AiProgressionManager {
         }
     }
 
+    final AiHeroPolicy policy;
+    final boolean alternate;
     private final HeroBuild selectedBuild;
     private final List<String> unlockOrder;
     private final List<String> upgradeOrder;
+    private static final int SUPPLY_BUDGET_PERCENT = 15;
+    private static final int SIGHT_RESTOCK_TICKS = 120 * 20;
+    private static final int SIGHT_CONTACT_TICKS = 90 * 20;
+    private long supplySpent;
+    private long lastSightBuyTick = -1;
     private long lastSeenStealthThreat = -1_000_000L;
     private long retryWardAt;
     private long lastProgressTick = -1_000_000L;
@@ -58,21 +65,36 @@ public final class AiProgressionManager {
     private long lastWardBuyTick = -1_000_000L;
 
     public AiProgressionManager(CharacterType hero, boolean alternateBuild) {
-        this.selectedBuild = buildFor(hero, alternateBuild);
-        var b = selectedBuild;
-        unlockOrder = hero == CharacterType.QINGLUO
-                ? List.of(b.normal1Id(), b.majorId(), b.normal2Id())
-                : List.of(b.normal1Id(), b.normal2Id(), b.majorId());
-        upgradeOrder = List.of(b.normal1Id(), b.majorId(), b.normal2Id());
+        if (hero == null) hero = CharacterType.CHIXIAO;
+        alternate = alternateBuild;
+        policy = AiBrainFactory.policyFor(hero);
+        selectedBuild = policy != null ? policy.build(alternate) : legacyBuild(hero, alternate);
+        String unlock = hero == CharacterType.QINGLUO ? "QEW" : "QWE";
+        unlockOrder = order(policy != null ? policy.unlockOrder(alternate) : unlock);
+        upgradeOrder = order(policy != null ? policy.upgradeOrder(alternate) : "QEW");
+    }
+
+    private List<String> order(String keys) {
+        if (keys.length() != 3 || keys.indexOf('Q') < 0 || keys.indexOf('W') < 0 || keys.indexOf('E') < 0) {
+            throw new IllegalArgumentException("Expected Q/W/E permutation: " + keys);
+        }
+        String[] ordered = new String[3];
+        ordered[keys.indexOf('Q')] = selectedBuild.normal1Id();
+        ordered[keys.indexOf('W')] = selectedBuild.normal2Id();
+        ordered[keys.indexOf('E')] = selectedBuild.majorId();
+        return List.of(ordered);
     }
 
     public HeroBuild build() {
         return selectedBuild;
     }
 
-    /** Returns the two complete, legally compatible endgame builds for each of the 6 first-batch AI heroes. */
+    /** Resolve one of this hero's two complete, branch-compatible builds. */
     public static HeroBuild buildFor(CharacterType hero, boolean buildB) {
-        if (hero == null) hero = CharacterType.CHIXIAO;
+        return new AiProgressionManager(hero, buildB).build();
+    }
+
+    private static HeroBuild legacyBuild(CharacterType hero, boolean buildB) {
         return switch (hero) {
             case CHIXIAO -> !buildB
                     ? new HeroBuild("chixiao_parry_tank",
@@ -152,7 +174,7 @@ public final class AiProgressionManager {
                             AttributeSpecializations.Option.PURSUIT, AttributeSpecializations.Option.MAGIC_PIERCE,
                             AttributeSpecializations.Option.FLURRY, AttributeSpecializations.Option.STEELBONE,
                             AttributeSpecializations.Option.COMBO);
-            default -> buildFor(CharacterType.CHIXIAO, false);
+            default -> throw new IllegalArgumentException("Missing AI policy for " + hero);
         };
     }
 
@@ -195,13 +217,14 @@ public final class AiProgressionManager {
             }
         }
 
-        // 3. Anti-stealth mandatory fountain supply FIRST when facing stealth enemies (e.g. Yingxiao).
+        // Only the designated opening charm can preempt permanent upgrades. Its cost still
+        // counts against this seat's supply budget across recalls and deaths.
         boolean antiStealthDuty = obs != null && obs.arena().enemyTeamHasStealthHero()
                 && isDesignatedAntiStealthSeat(seat);
-        if (antiStealthDuty && obs.self().alive() && obs.self().inOwnFountain()
-                && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight()
-                && data.getGold() >= TacticalSupplySystem.supplyPrice("true_sight_charm")) {
-            actions.buySupply(player, "true_sight_charm");
+        boolean needsCharm = antiStealthDuty && obs.self().alive() && obs.self().inOwnFountain()
+                && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight();
+        if (needsCharm && lastSightBuyTick < 0 && totalAttributePoints(data) == 0) {
+            buyCharm(player, actions, data.getGold(), now);
         }
 
         // 4. BUY PERMANENT ATTRIBUTES BEFORE OPTIONAL PILLS (prevents burning 1500g+ on pills/wards!).
@@ -215,16 +238,22 @@ public final class AiProgressionManager {
             if (!actions.buyAttribute(player, nextAttr).accepted()) break;
         }
 
-        // Price the intended upgrade even when the wallet cannot cover it yet. Budget at most
-        // one small opening purchase and avoid consuming most of the next rank after a recall.
+        // Respect the same cumulative allowance for all supplies. A missing trinket alone
+        // does not justify replacing it after every respawn.
         if (obs != null && obs.self().alive() && obs.self().inOwnFountain()) {
+            long allowance = (long) data.getMatchGoldEarned() * SUPPLY_BUDGET_PERCENT / 100 - supplySpent;
+            if (allowance <= 0) return;
             String upcomingAttr = nextAttribute(data, obs);
             long nextAttrPrice = upcomingAttr == null ? 0L
                     : FirstGroupGrowth.price(upcomingAttr, data.firstGroupAttribute(upcomingAttr));
             long gold = data.getGold();
-            int totalAttrs = totalAttributePoints(data);
-            long discretionary = nextAttrPrice > 0 && gold >= nextAttrPrice * 0.45
-                    ? Math.max(0, gold - nextAttrPrice) : gold;
+            if (nextAttrPrice > 0 && gold >= nextAttrPrice * .8) return;
+            long discretionary = Math.min(allowance, gold);
+            if (needsCharm && now - lastSightBuyTick >= SIGHT_RESTOCK_TICKS
+                    && lastSeenStealthThreat > lastSightBuyTick && now - lastSeenStealthThreat <= SIGHT_CONTACT_TICKS
+                    && data.firstGroupAttribute(selectedBuild.attributePriority().getFirst()) >= AttributeSpecializations.UNLOCK_RANK
+                    && buyCharm(player, actions, discretionary, now)) return;
+            if (nextAttrPrice > 0 && gold >= nextAttrPrice * .45) return;
             long bloodPrice = TacticalSupplySystem.supplyPrice("blood_pill");
             long manaPrice = TacticalSupplySystem.supplyPrice("mana_pill");
             long wardPrice = TacticalSupplySystem.supplyPrice("scout_totem");
@@ -233,36 +262,56 @@ public final class AiProgressionManager {
                     && now - lastBloodBuyTick >= 1200L
                     && discretionary >= bloodPrice) {
                 if (actions.buySupply(player, "blood_pill").accepted()) {
+                    supplySpent += bloodPrice;
                     lastBloodBuyTick = now;
                     return;
                 }
             }
-            boolean manaHungry = "hanze".equals(data.getCharacterId())
-                    || "qingluo".equals(data.getCharacterId())
-                    || "tianxing".equals(data.getCharacterId());
+            boolean manaHungry = selectedBuild.attributePriority().getFirst().equals("wisdom")
+                    || obs.self().manaRatio() < .35f && obs.self().maxMana() > 0;
             if (manaHungry && !obs.self().hasManaPill()
                     && now - lastManaBuyTick >= 1800L
                     && discretionary >= manaPrice) {
                 if (actions.buySupply(player, "mana_pill").accepted()) {
+                    supplySpent += manaPrice;
                     lastManaBuyTick = now;
                     return;
                 }
             }
             // Only buy 1 scout totem with genuine surplus gold (every >= 3 min) after unlocking >= 4 permanent attrs.
-            if (!antiStealthDuty && !obs.self().hasWardItem() && totalAttrs >= 4
+            if (!antiStealthDuty && !obs.self().hasWardItem() && totalAttributePoints(data) >= 4
                     && obs.arena().matchElapsedTicks() >= 3600L
                     && now - lastWardBuyTick >= 3600L
                     && discretionary >= wardPrice) {
                 if (actions.buySupply(player, "scout_totem").accepted()) {
+                    supplySpent += wardPrice;
                     lastWardBuyTick = now;
                 }
             }
         }
     }
 
+    private boolean buyCharm(AiHeroPlayer player, AiActionGateway actions, long budget, long now) {
+        int price = TacticalSupplySystem.supplyPrice("true_sight_charm");
+        if (budget < price || !actions.buySupply(player, "true_sight_charm").accepted()) return false;
+        supplySpent += price;
+        lastSightBuyTick = now;
+        return true;
+    }
+
     /** Uses tactical supplies cleanly without spamming while buff is already active or wasting wards/pills in base! */
     public void tickSupplies(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
-        if (obs == null || !obs.self().alive() || now - lastSupplyUseTick < 20L) return;
+        if (obs == null || !obs.self().alive()) return;
+        // Keep observing nearby threats even while the trinket slot is empty.
+        if (obs.arena().enemyTeamHasStealthHero()) {
+            for (var enemy : obs.visibleEnemies()) {
+                if (enemy.stealthCapable() && enemy.pos().distanceToSqr(obs.self().pos()) <= 196.0) {
+                    lastSeenStealthThreat = now;
+                    break;
+                }
+            }
+        }
+        if (now - lastSupplyUseTick < 20L) return;
         PlayerData data = PlayerDataProvider.get(player);
         boolean bloodActive = data != null && data.getBuff("blood_pill") > 0;
         boolean manaActive = data != null && data.getBuff("mana_pill") > 0;
@@ -304,13 +353,7 @@ public final class AiProgressionManager {
     }
 
     private boolean needsDetection(AiObservation obs, long now) {
-        if (!obs.arena().enemyTeamHasStealthHero()) return false;
-        for (var enemy : obs.visibleEnemies()) {
-            if (enemy.stealthCapable() && enemy.pos().distanceToSqr(obs.self().pos()) <= 196.0) {
-                lastSeenStealthThreat = now;
-                return false;
-            }
-        }
+        if (!obs.arena().enemyTeamHasStealthHero() || lastSeenStealthThreat == now) return false;
         boolean enteringBrush = obs.self().currentBrushId() != null && !obs.self().currentBrushId().isBlank();
         return now - lastSeenStealthThreat <= 32 || (enteringBrush && !noCloseEnemy(obs, 18));
     }

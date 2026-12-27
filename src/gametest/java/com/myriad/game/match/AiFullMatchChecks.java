@@ -7,6 +7,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.ai.AiSeatController;
@@ -57,18 +58,43 @@ public final class AiFullMatchChecks {
         String builds = System.getProperty("myriad.aiBuilds");
         if (builds != null && (!"myriad:ai_full_match".equals(System.getProperty("fabric-api.gametest.filter"))
                 || !builds.matches("[AB]{6}"))) {
-            throw new IllegalArgumentException("aiBuilds requires ai_full_match and six A/B letters in hero order 012345");
+            throw new IllegalArgumentException("aiBuilds requires ai_full_match and six A/B letters");
         }
         return builds;
     }
 
-    /** Keep the seed and optional build tied to the hero across seat and side permutations. */
-    private static AiSeatController controller(MatchSeat seat, long seed, String builds) {
-        int hero = HEROES.indexOf(seat.lockedCharacterId());
+    private static List<String> lineup(String raw) {
+        if (raw.matches("[0-5]{6}") && raw.chars().distinct().count() == 6) {
+            return raw.chars().mapToObj(digit -> HEROES.get(digit - '0')).toList();
+        }
+        var ids = List.of(raw.split(",", -1));
+        if (ids.size() != 6 || ids.stream().distinct().count() != 6
+                || !CharacterType.ids().containsAll(ids) || !ids.stream().allMatch(AiHeroPool::containsId)
+                || ids.stream().mapToInt(AiFullMatchChecks::heroKey).distinct().count() != 6) {
+            throw new IllegalArgumentException("aiLineup requires a permutation of 012345 or six unique AI hero IDs");
+        }
+        return ids;
+    }
+
+    /** Keep the original six seeds, and make the rest independent of draft order and future pool additions. */
+    private static int heroKey(String id) {
+        int legacy = HEROES.indexOf(id);
+        return legacy >= 0 ? legacy : HEROES.size() + (id.hashCode() & 0x3fffffff);
+    }
+
+    private static List<String> buildOptions(String id) {
+        var type = CharacterType.byId(id);
+        return List.of(id, AiProgressionManager.buildFor(type, false).buildName(),
+                AiProgressionManager.buildFor(type, true).buildName());
+    }
+
+    /** Only the constructor receives this seed surrogate. The running controller uses its real seat. */
+    private static AiSeatController controller(MatchSeat seat, long seed, String builds, List<String> order) {
+        int hero = heroKey(seat.lockedCharacterId());
         var paired = new MatchSeat(new UUID(0, seed), hero, seat.type(), seat.playerId(), seat.profileName(),
                 seat.displayName(), seat.faction(), seat.lockedCharacterId(), seat.difficulty(), seat.statAssist());
         return builds == null ? AiBrainFactory.create(paired)
-                : AiBrainFactory.createWithBuild(paired, builds.charAt(hero) == 'B');
+                : AiBrainFactory.createWithBuild(paired, builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
     }
 
     public static void run(GameTestHelper helper) {
@@ -79,9 +105,8 @@ public final class AiFullMatchChecks {
         boolean swap = Boolean.getBoolean("myriad.aiSwap");
         String builds = forcedBuilds();
         String lineup = System.getProperty("myriad.aiLineup", "012345");
-        if (lineup.length() != 6 || !lineup.matches("[0-5]+") || lineup.chars().distinct().count() != 6) {
-            throw new IllegalArgumentException("aiLineup must be a permutation of 012345");
-        }
+        List<String> draft = lineup(lineup);
+        List<String> buildOrder = lineup.contains(",") ? draft : HEROES;
         String scenario = System.getProperty("myriad.aiScenario", "mirrored-mid-v1");
         String mapRun = System.getProperty("myriad.aiMapRun");
         try {
@@ -104,17 +129,21 @@ public final class AiFullMatchChecks {
             } else observer.setPos(336.5, 78, 64.5);
 
             List<MatchSeat.Spec> specs = new ArrayList<>();
-            for (int i = 0; i < HEROES.size(); i++) {
+            for (int i = 0; i < draft.size(); i++) {
                 boolean blue = i < 3;
                 var side = blue ? Faction.GUARDIAN : Faction.DESTRUCTION;
                 var difficulty = AiDifficulty.byId(System.getProperty(blue ? "myriad.aiBlue" : "myriad.aiRed", "normal"));
                 suite.check(difficulty != null, "valid difficulty");
-                int hero = lineup.charAt(swap ? (i + 3) % 6 : i) - '0';
-                specs.add(new MatchSeat.Spec(ParticipantType.AI, new UUID(seed, hero + 1), "", side,
-                        difficulty, AiStatAssist.NONE, HEROES.get(hero)));
+                String hero = draft.get(swap ? (i + 3) % 6 : i);
+                specs.add(new MatchSeat.Spec(ParticipantType.AI, new UUID(seed, heroKey(hero) + 1L), "", side,
+                        difficulty, AiStatAssist.NONE, hero));
             }
             // The real round ID and world RNG remain independent.
-            AiMatchRuntime.setDefaultControllerFactory(s -> controller(s, seed, builds));
+            AiMatchRuntime.setDefaultControllerFactory(s -> controller(s, seed, builds, buildOrder));
+            if (lineup.contains(",")) {
+                var options = buildOrder.stream().map(AiFullMatchChecks::buildOptions).toList();
+                Myriad.LOGGER.info("[ai-full-roster] options={}", new GsonBuilder().create().toJson(options));
+            }
             if (builds != null) Myriad.LOGGER.info("[ai-full-builds] builds={}", builds);
             AiSchedulerBudget.resetTelemetry();
             AiMatchTelemetry.setFileExportEnabled(true);
@@ -168,13 +197,13 @@ public final class AiFullMatchChecks {
                     for (var elem : seats) {
                         var seat = elem.getAsJsonObject();
                         int index = seat.get("seatIndex").getAsInt();
-                        if (builds != null) {
-                            String hero = specs.get(index).pinnedCharacterId();
-                            boolean alternate = builds.charAt(HEROES.indexOf(hero)) == 'B';
-                            var expected = AiProgressionManager.buildFor(CharacterType.byId(hero), alternate);
-                            suite.check(expected.buildName().equals(seat.get("buildName").getAsString()),
-                                    "controlled build for " + hero);
-                        }
+                        String hero = specs.get(index).pinnedCharacterId();
+                        var options = buildOptions(hero);
+                        String actual = seat.get("buildName").getAsString();
+                        suite.check(!options.get(1).equals(options.get(2)) && (builds == null
+                                ? options.subList(1, 3).contains(actual)
+                                : options.get(builds.charAt(buildOrder.indexOf(hero)) == 'B' ? 2 : 1).equals(actual)),
+                                "selected build for " + hero);
                         suite.check(seat.get("lowMotionAliveTicks").getAsInt()
                                 == seat.get("lowMotionCombatTicks").getAsInt()
                                 + seat.get("lowMotionReturnTicks").getAsInt()

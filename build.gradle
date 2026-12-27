@@ -128,7 +128,7 @@ loom {
             vmArg '-Dfabric-api.gametest.filter=' + gameTestFilter
             def forcedBuilds = providers.gradleProperty('aiBuilds').orNull
             if (gameTestFilter == 'myriad:ai_full_match' && forcedBuilds != null) {
-                if (!(forcedBuilds ==~ /[AB]{6}/)) throw new GradleException('aiBuilds must be six A/B letters in hero order 012345')
+                if (!(forcedBuilds ==~ /[AB]{6}/)) throw new GradleException('aiBuilds must be six A/B letters in legacy 012345 or explicit pre-swap hero order')
                 vmArg '-Dmyriad.aiBuilds=' + forcedBuilds
             }
             vmArg '-Dfabric-api.gametest.report-file=' + project.file(providers.gradleProperty('gameTestReport')
