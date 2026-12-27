@@ -7,6 +7,7 @@ import com.myriad.client.hud.CombatHudState;
 import com.myriad.client.hud.TeamHudOverlay;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.state.MapKnowledge;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.network.NetworkSetup.MinimapMarker;
@@ -29,7 +30,19 @@ public final class MapDetails {
         for (int y = 0; y < size; y++) {
             int row = intel == null ? 0 : intel.row(y);
             for (int x = 0; x < size;) {
-                if ((row & 1 << x) != 0) { x++; continue; }
+                if ((row & 1 << x) != 0) {
+                    if (!Option.MAP_LOW.on()) {
+                        int a = v.left()+v.width()*x/size, b = v.left()+v.width()*(x+1)/size;
+                        int c = v.top()+v.height()*y/size, d = v.top()+v.height()*(y+1)/size;
+                        // Feather strictly inside a granted cell. Unknown cells never become transparent.
+                        if (x > 0 && (row & 1 << (x-1)) == 0) gui.fill(a,c,a+1,d,0x50030D1E);
+                        if (x < size-1 && (row & 1 << (x+1)) == 0) gui.fill(b-1,c,b,d,0x50030D1E);
+                        if (y > 0 && (intel.row(y-1) & 1 << x) == 0) gui.fill(a,c,b,c+1,0x50030D1E);
+                        if (y < size-1 && (intel.row(y+1) & 1 << x) == 0) gui.fill(a,d-1,b,d,0x50030D1E);
+                    }
+                    x++;
+                    continue;
+                }
                 int start = x++;
                 while (x < size && (row & 1 << x) == 0) x++;
                 gui.fill(v.left() + v.width()*start/size, v.top() + v.height()*y/size,
@@ -42,7 +55,7 @@ public final class MapDetails {
             MapLayout layout, MapKnowledge intel) {
         var view = area.view();
         long now = Minecraft.getInstance().level.getGameTime();
-        for (var m : data.markers()) {
+        if (Option.MAP_TIMERS.on()) for (var m : data.markers()) {
             if (m.kind() != MinimapMarker.CAMP && m.kind() != MinimapMarker.BOSS) continue;
             var p = view.project(area.projection(), m.x(), m.z());
             if (p == null) continue;
@@ -67,7 +80,7 @@ public final class MapDetails {
                 g.fill(x - 7, y + 5, x + 7, y + 9, 0xE0081520);
                 g.fill(x - 6, y + 6, x - 6 + Math.ceilDiv(12*b.percent(), 100), y + 8, color);
                 if (b.vulnerable()) g.fill(x - 2, y - 8, x + 3, y - 6, GOLD);
-                if (b.attacked() && (com.myriad.client.LobbyClient.reducedMotion() || now % 10 < 7))
+                if (b.attacked() && (Option.MAP_LOW.on() || !Option.ANIMATIONS.on() || com.myriad.client.LobbyClient.reducedMotion() || now % 10 < 7))
                     badge(g, font, "!", x - 1, y - 13, 0xFFFF8255);
             }
             for (var last : intel.memory(now)) {
@@ -97,10 +110,18 @@ public final class MapDetails {
             String role = m == null ? pin.enemy().role() : self ? ClientDataHolder.characterId()
                     : member == null ? "" : member.characterId();
             int side = m == null ? 3 - intel.frame().faction() : m.factionId();
-            int color = self ? GOLD : side == 1 ? 0xFF62C7FF : 0xFFFF7068;
-            int r = self ? 6 : 5;
+            int color = self ? GOLD : MapPalette.side(side);
+            int r = Math.round((self ? 6 : 5) * Option.MAP_PORTRAITS.value() / 100f);
             g.fill(x-r-1, y-r-1, x+r+1, y+r+1, 0xFF071421);
-            g.fill(x-r, y-r, x+r, y+r, color);
+            if (m == null) {
+                g.fill(x-r+2, y-r, x+r-2, y+r, color);
+                g.fill(x-r, y-r+2, x+r, y+r-2, color);
+            } else {
+                for (int i=-r; i<=r; i++) {
+                    int span=(int)Math.round(Math.sqrt(r*r-i*i));
+                    g.fill(x-span, y+i, x+span+1, y+i+1, color);
+                }
+            }
             if (!CharacterPortrait.draw(g, CharacterType.byId(role), x-r+1, y-r+1, 2*r-2, 1))
                 g.centeredText(font, "?", x, y-4, DIM);
             if (m == null) {
@@ -109,12 +130,12 @@ public final class MapDetails {
             }
             if (member != null && member.maxHealth() > 0 && member.health() > 0) {
                 double ratio = member.health() / member.maxHealth();
-                for (int i = 0; i < 24 * ratio; i++) {
+                if (Option.MAP_HEALTH.on()) for (int i = 0; i < 24 * ratio; i++) {
                     double theta = Math.PI * i / 12;
-                    int px = x + (int) Math.round(6*Math.sin(theta)), py = y - (int) Math.round(6*Math.cos(theta));
+                    int px = x + (int) Math.round((r+1)*Math.sin(theta)), py = y - (int) Math.round((r+1)*Math.cos(theta));
                     g.fill(px-1, py-1, px+1, py+1, ratio < .25 ? 0xFFFFAD54 : 0xFF80EBC2);
                 }
-                if (member.ultState() != UltState.LOCKED)
+                if (Option.MAP_ULT.on() && member.ultState() != UltState.LOCKED)
                     g.fill(x+4, y-7, x+7, y-4, member.ultState() == UltState.READY ? GOLD : DIM);
             }
             MinimapOverlay.renderHeading(g, area.projection(), m, x, y, r*2, view.width(), view.height(), color, layout.angle());
@@ -162,7 +183,7 @@ public final class MapDetails {
             if (m == null) return text("unknown");
             if (m.isDead(TeamHudOverlay.mapTime())) return name(m.characterId()) + " · " + m.respawnSeconds(TeamHudOverlay.mapTime()) + "s";
             int cd = m.ultCooldownTicks() - TeamHudOverlay.mapElapsed();
-            String ult = switch (m.ultState()) {
+            String ult = !Option.MAP_ULT.on() ? "" : switch (m.ultState()) {
                 case READY -> text("status.ready");
                 case COOLDOWN -> cd > 0 ? text("status.cooldown", Math.ceilDiv(cd, 20)) : text("unknown");
                 case NO_MANA -> text("status.low_mana");
@@ -171,7 +192,7 @@ public final class MapDetails {
             return name(m.characterId()) + (ult.isEmpty() ? "" : " · " + ult);
         }
         long now = Minecraft.getInstance().level.getGameTime();
-        for (var m : data.markers()) {
+        if (Option.MAP_TIMERS.on()) for (var m : data.markers()) {
             if (m.kind() != MinimapMarker.CAMP && m.kind() != MinimapMarker.BOSS) continue;
             var p = view.project(area.projection(), m.x(), m.z());
             if (p == null || Math.abs(p.x(view)-x) > 6 || Math.abs(p.y(view)-y) > 6) continue;

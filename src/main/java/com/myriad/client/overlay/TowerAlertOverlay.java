@@ -18,6 +18,7 @@ public final class TowerAlertOverlay {
     public static void show(String newLaneId, int newTier) {
         Minecraft minecraft = Minecraft.getInstance();
         KillAnnouncementOverlay.interrupt();
+        com.myriad.client.audio.SignalAudio.alarm();
         laneId = newLaneId == null || newLaneId.isBlank() ? "mid" : newLaneId;
         tier = Math.max(1, Math.min(3, newTier));
         startTick = minecraft.level == null ? 0 : minecraft.level.getGameTime();

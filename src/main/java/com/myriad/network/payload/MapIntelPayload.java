@@ -18,7 +18,7 @@ public record MapIntelPayload(long version, long session, String dimension, int 
             StreamCodec.ofMember(MapIntelPayload::write, MapIntelPayload::read);
 
     /** No health, heading, elevation, motion or hidden-hero placeholders. */
-    public record Contact(UUID id, String role, float x, float z) {
+    public record Contact(UUID id, String role, double x, double z) {
         public Contact {
             if (role.isBlank() || !TeamSignalsPayload.validPoint(x, z)) throw new IllegalArgumentException("Invalid contact");
         }
@@ -65,8 +65,8 @@ public record MapIntelPayload(long version, long session, String dimension, int 
         for (var enemy : enemies) {
             b.writeUUID(enemy.id);
             b.writeUtf(enemy.role, 64);
-            b.writeFloat(enemy.x);
-            b.writeFloat(enemy.z);
+            b.writeDouble(enemy.x);
+            b.writeDouble(enemy.z);
         }
         b.writeVarInt(buildings.size());
         for (var site : buildings) {
@@ -100,7 +100,7 @@ public record MapIntelPayload(long version, long session, String dimension, int 
         for (int n = Integer.bitCount(changed); n > 0; n--) rows.add(b.readInt());
         var enemies = new ArrayList<Contact>();
         for (int n = count(b, 5); n > 0; n--)
-            enemies.add(new Contact(b.readUUID(), b.readUtf(64), b.readFloat(), b.readFloat()));
+            enemies.add(new Contact(b.readUUID(), b.readUtf(64), b.readDouble(), b.readDouble()));
         var buildings = new ArrayList<Building>();
         for (int n = count(b, 128); n > 0; n--)
             buildings.add(new Building(b.readFloat(), b.readFloat(), b.readUnsignedByte(), b.readBoolean(), b.readBoolean()));

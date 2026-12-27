@@ -75,6 +75,17 @@ final class InterfaceChecks {
             h.assertTrue(saved.value(Option.UI_MODE)==2 && saved.value(Option.UI_PARTICLES)==0,"option bounds");
             h.assertTrue(saved.value(Option.ANIMATIONS)==0 && saved.value(Option.UI_QUALITY)==1,"preference migration");
             h.assertTrue(existing.snapshot().equals(saved.snapshot()),"HUD moved");
+            var id = new java.util.UUID(42, 1);
+            var mute = new ClientPreferences.Filter("Ally", true, false);
+            existing.applyMap(Map.of(Option.MAP_PALETTE,4,Option.MAP_ALLY,0xFF8B01,Option.MAP_LOW,1),
+                    Map.of(id,mute));
+            existing.resetHud();
+            var filters = new ClientPreferences(dir,640,360);
+            h.assertTrue(filters.filter(id).equals(mute) && filters.value(Option.MAP_ALLY)==0xFF8B01
+                    && filters.value(Option.MAP_PALETTE)==4 && filters.value(Option.MAP_LOW)==1,
+                    "E7 player filters, colors and low settings survive a layout reset");
+            filters.applyMap(Map.of(), Map.of(id,new ClientPreferences.Filter("Ally",false,false)));
+            h.assertTrue(new ClientPreferences(dir,480,270).filters().isEmpty(), "E7 remove player filter");
             Files.delete(dir.resolve("myriad-client.json"));
             var file=dir.resolve("myriad-client.json");
             Files.createDirectory(file);

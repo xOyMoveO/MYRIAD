@@ -3,6 +3,8 @@ package com.myriad.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
 import com.myriad.client.render.MapLayout;
+import com.myriad.client.render.MapPalette;
+import com.myriad.client.state.SignalFilter;
 import com.myriad.client.state.MapKnowledge;
 import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.client.TeamSignalClient.MapSignal;
@@ -76,6 +78,17 @@ final class TacticalMapChecks {
         gestures(a);
         expanded(a);
         sight(a);
+        var old = new MapSignal(31, SELF, "X", 0, 10, 20, 80, new Replies(1, 0, 0, null));
+        var fresh = new MapSignal(32, ALLY, "X", 0, 14, 20, 100, new Replies(0, 1, 0, null));
+        var far = new MapSignal(33, ALLY, "X", 0, 18.1, 20, 100, Replies.NONE);
+        var merged = SignalFilter.merge(List.of(old, fresh, far));
+        a.assertTrue(merged.equals(List.of(fresh, far)) && merged.getFirst().acknowledgements() == 1,
+                "E7 same-name contributors merge to one serial with its own counts");
+        for (int mode = 0; mode < 5; mode++) {
+            a.assertTrue(MapPalette.color(mode,true,0x123456,0x765432) != MapPalette.color(mode,false,0x123456,0x765432),
+                    "E7 distinct team color " + mode);
+        }
+        a.assertTrue(MapPalette.color(4,true,0x123456,0) == 0xFF123456, "E7 custom colors preserve RGB");
         a.assertTrue(com.myriad.client.audio.SignalAudio.priority(5) > com.myriad.client.audio.SignalAudio.priority(3)
                 && com.myriad.client.audio.SignalAudio.priority(3) > com.myriad.client.audio.SignalAudio.priority(0),
                 "E6 danger precedes support and ordinary orders");

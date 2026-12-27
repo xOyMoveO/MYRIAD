@@ -108,7 +108,9 @@ public final class MapSystem {
         var layers = new EnumMap<Faction, MapSight.Layer>(Faction.class);
         var crabsByTeam = new EnumMap<Faction, List<RiftCrabMarker>>(Faction.class);
         for (ServerPlayer viewer : level.players()) {
-            if (!ModState.isActiveFor(viewer) || manager.isQueuedMatch() && !manager.isParticipant(viewer.getUUID())) {
+            if (!ModState.isActiveFor(viewer) || manager.isQueuedMatch() && (!manager.isParticipant(viewer.getUUID())
+                    || manager.getPhase() == GameManager.Phase.PLAYING && (!manager.hasCurrentQueueSeat(viewer)
+                    || manager.factionOf(viewer) != com.myriad.player.PlayerDataProvider.get(viewer).getFaction()))) {
                 sendChanged(viewer, EMPTY, null);
                 continue;
             }

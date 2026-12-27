@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /** No world lookups. Only an accepted frame can advance knowledge or refresh a last-known point. */
 public final class MapKnowledge {
-    public record Last(float x, float z, long tick) {}
+    public record Last(double x, double z, long tick) {}
     public record Site(float x, float z) {}
     public record Known(Camp camp, long tick) {}
     private final int[] rows = new int[MapIntelPayload.SIZE];

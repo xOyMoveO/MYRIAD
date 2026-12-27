@@ -438,7 +438,12 @@ public final class TacticalMapServerChecks {
             var visible = blue.view();
             h.assertTrue(visible.enemies().size() == 1 && visible.enemies().getFirst().id().equals(enemy.getUUID())
                     && visible.eye() == blue.player.getId() && viewers.get(6).views.isEmpty(), "E2 eligible viewers only");
-            wire(visible, MapIntelPayload.CODEC);
+            int fullBytes = wire(visible, MapIntelPayload.CODEC);
+            // Float positions lose the half-block above 2^23. A signed click must survive the wire exactly.
+            var farContact = new MapIntelPayload.Contact(enemy.getUUID(), "shuo", -12792478.5, 11500000.5);
+            wire(new MapIntelPayload(visible.version(), visible.session(), visible.dimension(), visible.faction(),
+                    visible.eye(), visible.tick(), visible.previous(), visible.changedRows(), visible.rows(),
+                    List.of(farContact), List.of(), List.of()), MapIntelPayload.CODEC);
             var uv = MinimapProjection.of(blue.maps.getLast()).project(enemy.getX(), enemy.getZ());
             var request = new MapSignalRequest(blue.version(), uv[0], uv[1], 0, visible.session(), visible.tick());
             wire(request, MapSignalRequest.CODEC);
@@ -449,6 +454,8 @@ public final class TacticalMapServerChecks {
             at(1005);
             MapSystem.tick(level);
             var hidden = blue.view();
+            System.out.printf("[MYRIAD-MAP-INTEL] fullVisible=%d hiddenDelta=%d bytes%n",
+                    fullBytes, wire(hidden, MapIntelPayload.CODEC));
             enemy.setPos(Vec3.atBottomCenterOf(site.south()));
             at(1010);
             MapSystem.tick(level);
@@ -476,12 +483,29 @@ public final class TacticalMapServerChecks {
             MapSystem.tick(level);
             h.assertTrue(blue.maps.getLast().sightSession() == 0 && blue.maps.getLast().expanded()
                     && !TeamSignals.request(blue.player, request) && blue.mark(blue.version()), "E2 independent A1 fallback");
+            System.clearProperty("myriad.disableMapIntel");
+            // A small local arena for cost sampling. Never use the 4096-block unloaded projection as a load test.
+            var corner = origin.offset(-64,0,-64);
+            MapSystem.activate(new MapSystem.Layout(Map.of(1, corner, 2, corner.east(128),
+                    3, corner.east(128).south(128), 4, corner.south(128)), null));
+            long[] nanos = new long[24];
+            for (int i = -8; i < nanos.length; i++) {
+                clock.setGameTime(start + 1100 + (i+8)*5);
+                long before = System.nanoTime();
+                MapSystem.tick(level);
+                if (i >= 0) nanos[i] = System.nanoTime() - before;
+            }
+            Arrays.sort(nanos);
+            System.out.printf("[MYRIAD-MAP-INTEL] 128x128 six seats n=%d median_ns=%d p95_ns=%d%n",
+                    nanos.length, nanos[12], nanos[22]);
+            MapSystem.activate(layout);
+            MapSystem.tick(level);
         } finally {
             if (old == null) System.clearProperty("myriad.disableMapIntel");
             else System.setProperty("myriad.disableMapIntel", old);
             VisionSystem.activateBrushes(Map.of());
             enemy.setInvisible(false);
-            at(1160);
+            at(1300);
         }
     }
 

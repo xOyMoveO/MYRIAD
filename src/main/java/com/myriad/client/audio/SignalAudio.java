@@ -19,6 +19,7 @@ import net.minecraft.util.Util;
 public final class SignalAudio {
     private static MapSignal pending;
     private static SoundInstance playing;
+    private static java.util.UUID speaker;
     private static long last, expires, alarmUntil;
     private static int rank;
     private static String caption;
@@ -42,6 +43,7 @@ public final class SignalAudio {
     private static void stop() {
         if (playing != null) Minecraft.getInstance().getSoundManager().stop(playing);
         playing = null;
+        speaker = null;
         caption = null;
         pending = null;
         rank = 0;
@@ -57,9 +59,11 @@ public final class SignalAudio {
         var next = pending;
         pending = null;
         if (mc.level == null || !Option.TEAM_SIGNALS.on()) { stop(); return; }
+        if (speaker != null && com.myriad.client.state.SignalFilter.muted(speaker)) stop();
         if (now >= expires && caption != null) stop();
         if (next == null || now < alarmUntil || now - last < 400 || rank > priority(next.kind())) return;
         stop();
+        speaker = next.sender();
         rank = priority(next.kind());
         last = now;
         expires = now + 1300;

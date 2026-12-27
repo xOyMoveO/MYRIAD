@@ -33,7 +33,7 @@ public final class SignalGuidance {
         int y = height / 2 - 21, count = 0;
         for (var e : points.reversed()) {
             if (e.remaining() <= age) continue;
-            int color = SignalChoice.get(e.kind()).color();
+            int color = com.myriad.client.render.MapPalette.intent(e.kind(), SignalChoice.get(e.kind()).color());
             double dx = e.x() - camera.position().x, dz = e.z() - camera.position().z;
             int dir = direction(dx, dz, camera.yRot());
             double distance = Math.hypot(dx, dz);

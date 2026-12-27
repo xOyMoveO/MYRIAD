@@ -1,6 +1,7 @@
 package com.myriad.client.render;
 
 import com.myriad.client.TeamSignalClient;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.client.hud.CombatHudOverlay;
 import com.myriad.client.hud.HudLayoutConfig;
@@ -86,10 +87,8 @@ public final class MinimapOverlay {
     }
 
     public static void renderPreview(GuiGraphicsExtractor gui, Font font, int x, int y) {
-        NetworkSetup.MinimapSnapshotPayload data = MinimapClientState.snapshot();
-        Identifier backdrop = MinimapClientState.backdrop();
-        if (data == null || !data.configured()) {
-            data = new NetworkSetup.MinimapSnapshotPayload(true,
+        // Never borrow live map or contact data for the settings preview.
+        var data = new NetworkSetup.MinimapSnapshotPayload(true,
                     0, 0, 100, 0, 100, 100, 0, 100,
                     List.of(new NetworkSetup.MinimapPathPoint(0, 0, 5, 15),
                             new NetworkSetup.MinimapPathPoint(0, 1, 45, 22),
@@ -103,8 +102,7 @@ public final class MinimapOverlay {
                             new NetworkSetup.MinimapMarker(0, 1, 68, 32, new java.util.UUID(0, 2), 164),
                             new NetworkSetup.MinimapMarker(4, 1, 30, 66, new java.util.UUID(0, 0)),
                             new NetworkSetup.MinimapMarker(5, 2, 88, 50, new java.util.UUID(0, 0))), List.of());
-        }
-        renderAt(gui, font, x, y, data, backdrop);
+        renderAt(gui, font, x, y, data, null);
     }
 
     private static void renderAt(GuiGraphicsExtractor gui, Font font, int x, int y,
@@ -114,7 +112,10 @@ public final class MinimapOverlay {
 
     private static void renderAt(GuiGraphicsExtractor gui, Font font, int x, int y,
             NetworkSetup.MinimapSnapshotPayload data, Identifier backdrop, boolean enlarged) {
-        CombatHudOverlay.plate(gui, x, y, SIZE, SIZE);
+        if (Option.MAP_FRAME.on()) {
+            if (Option.MAP_OPACITY.value() == 100) CombatHudOverlay.plate(gui, x, y, SIZE, SIZE);
+            else gui.fill(x, y, x+SIZE, y+SIZE, opacity(0xEE0D1D2B));
+        }
 
         var area = area(data, backdrop, x + 5, y + 5, SIZE - 10, SIZE - (enlarged ? 21 : 10));
         if (area == null) {
@@ -149,12 +150,12 @@ public final class MinimapOverlay {
         var intel = data.sightSession() > 0 ? MinimapClientState.intel() : null;
         var eye = Minecraft.getInstance().getCameraEntity();
         var layout = compact && data.sightSession() > 0 && eye != null
-                && com.myriad.client.state.ClientPreferences.Option.MAP_ROTATE.on()
+                && Option.MAP_ROTATE.on()
                 ? MapLayout.facing(view, projection, eye.getYRot()) : MapLayout.fixed(view);
         gui.pose().pushMatrix();
         layout.terrain(gui);
         if (texture != null) {
-            gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, width, height, width, height);
+            gui.blit(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, width, height, width, height, opacity(0xFFFFFFFF));
         } else {
             renderSchematic(gui, left, top, width, height);
             renderPaths(gui, data.paths(), projection, left, top, width, height);
@@ -177,7 +178,7 @@ public final class MinimapOverlay {
             if (marker.kind() > 1) continue;
             renderMarker(gui, marker, projection, left, top, width, height);
         }
-        for (RiftCrabMarker crab : data.crabs()) {
+        if (Option.MAP_TIMERS.on()) for (RiftCrabMarker crab : data.crabs()) {
             renderCrabStatus(gui, font, crab, projection, left, top, width, height);
         }
         for (var signal : TeamSignalClient.mapSignals(data.mapVersion())) {
@@ -185,7 +186,13 @@ public final class MinimapOverlay {
             if (point == null) continue;
             var pos = layout.pixel(point);
             int px = pos.x(), py = pos.y();
-            TeamSignalClient.glyph(gui, px, py, com.myriad.game.signal.SignalChoice.get(signal.kind()).color(), 4, signal.kind());
+            int ticks = TeamSignalClient.remaining(signal);
+            int color = MapPalette.intent(signal.kind(), com.myriad.game.signal.SignalChoice.get(signal.kind()).color());
+            boolean motion = !Option.MAP_LOW.on() && Option.ANIMATIONS.on() && !com.myriad.client.LobbyClient.reducedMotion();
+            int radius = motion && ticks > 92 ? 4 + (ticks-92)/2 : 4;
+            if (motion && ticks < 20) color = (color & 0xFFFFFF) | (70 + ticks*9) << 24;
+            TeamSignalClient.glyph(gui, px, py, color, radius, signal.kind());
+            gui.fill(px-5, py+6, px-5+Math.ceilDiv(ticks,10), py+7, color);
             if (signal.acknowledgements() > 0) {
                 String label = "✓ " + signal.acknowledgements();
                 int span = font.width(label);
@@ -220,6 +227,10 @@ public final class MinimapOverlay {
         gui.disableScissor();
     }
 
+    static int opacity(int color) {
+        return (color & 0xFFFFFF) | ((color >>> 24) * Option.MAP_OPACITY.value() / 100 << 24);
+    }
+
     private static void mask(GuiGraphicsExtractor gui, MinimapViewport view, int y, int inset) {
         gui.fill(view.left(), y, view.left() + inset, y + 1, 0xFF101B24);
         gui.fill(view.right() + 1 - inset, y, view.right() + 1, y + 1, 0xFF101B24);
@@ -239,7 +250,7 @@ public final class MinimapOverlay {
             if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) return;
             int px = left + (int) Math.round(uv[0] * (width - 1));
             int py = top + (int) Math.round(uv[1] * (height - 1));
-            int color = marker.factionId() == 1 ? GUARDIAN : DESTRUCTION;
+            int color = MapPalette.side(marker.factionId());
             switch (marker.kind()) {
                 case 0, 1 -> {
                     boolean self = marker.kind() == 1;
@@ -402,7 +413,7 @@ public final class MinimapOverlay {
 
     /** 轻量战场示意底图：固定十余个矩形，不再逐像素绘制或扫描世界地形。 */
     private static void renderSchematic(GuiGraphicsExtractor gui, int left, int top, int width, int height) {
-        gui.fill(left, top, left + width, top + height, 0xE5222926);
+        gui.fill(left, top, left + width, top + height, opacity(0xE5222926));
         gui.fill(left, top, left + width, top + 1, 0xFFB99B5D);
         gui.fill(left, top + height - 1, left + width, top + height, 0xFFB99B5D);
         gui.fill(left, top, left + 1, top + height, 0xFFB99B5D);

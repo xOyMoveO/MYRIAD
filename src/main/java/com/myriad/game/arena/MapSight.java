@@ -119,7 +119,7 @@ public final class MapSight {
             if (enemies.size() == 5) break;
             if (inside(projection, target.getX(), target.getZ()) && visible(eye, target, faction))
                 enemies.add(new Contact(target.getUUID(), PlayerDataProvider.get(target).getCharacterId(),
-                        (float) target.getX(), (float) target.getZ()));
+                        target.getX(), target.getZ()));
         }
         boolean refresh = rows == null || now - full >= 40;
         var changed = new ArrayList<Integer>();

@@ -38,6 +38,8 @@ public final class TacticalMapInput {
     private final Key key;
     private final Set<Key> held = new HashSet<>();
     private final boolean toggle;
+    private final long opened = net.minecraft.util.Util.getMillis();
+    private boolean stable;
     private final Entity camera;
     private Share pressedShare;
     private Set<java.util.UUID> lowAllies = Set.of();
@@ -53,6 +55,7 @@ public final class TacticalMapInput {
         this.key = key;
         this.camera = mc.getCameraEntity();
         this.toggle = data.expanded() && Option.MAP_TOGGLE.on();
+        this.stable = !data.expanded() || Option.MAP_LOW.on() || !Option.ANIMATIONS.on() || LobbyClient.reducedMotion();
         this.version = data.mapVersion();
         this.layout = layout;
         this.gesture = new TacticalMapGesture(layout.area().view(), mc.player.getUUID(), data.expanded(), net.minecraft.util.Util::getMillis);
@@ -216,7 +219,7 @@ public final class TacticalMapInput {
         int code = input.getValue();
         if (input.getType() == InputConstants.Type.MOUSE) {
             if (code == InputConstants.MOUSE_BUTTON_RIGHT) cancel();
-            else if (code == InputConstants.MOUSE_BUTTON_LEFT) {
+            else if (code == InputConstants.MOUSE_BUTTON_LEFT && stable) {
                 pressedShare = hover();
                 if (pressedShare == null) gesture.press();
             }
@@ -242,6 +245,7 @@ public final class TacticalMapInput {
     }
 
     private void confirm(boolean mouseRelease) {
+        if (!stable) return;
         TacticalMapGesture.Command command;
         if (mouseRelease && pressedShare != null) {
             var current = hover();
@@ -275,6 +279,14 @@ public final class TacticalMapInput {
 
     public static void draw(GuiGraphicsExtractor gui) {
         tick(Minecraft.getInstance());
-        if (active != null) TacticalMapOverlay.render(gui, active.layout, active.gesture, active.snapshot);
+        if (active == null) return;
+        var map = active;
+        float t = map.stable ? 1 : Math.clamp((net.minecraft.util.Util.getMillis() - map.opened)/150f, 0f, 1f);
+        if (t < 1) {
+            TacticalMapOverlay.opening(gui, map.layout, map.snapshot, t);
+            return;
+        }
+        TacticalMapOverlay.render(gui, map.layout, map.gesture, map.snapshot);
+        map.stable = true;
     }
 }

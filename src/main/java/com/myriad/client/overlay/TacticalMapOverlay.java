@@ -5,6 +5,9 @@ import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.input.TacticalMapGesture;
 import com.myriad.client.render.MinimapOverlay;
 import com.myriad.client.render.MapDetails;
+import com.myriad.client.hud.HudGeometry;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.render.MapPalette;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.game.signal.SignalChoice;
 import com.myriad.client.input.TacticalStatus;
@@ -56,10 +59,30 @@ public final class TacticalMapOverlay {
         return area == null ? null : new Layout(width, height, x, y, w, h, legend, backdrop, area);
     }
 
+    public static void opening(GuiGraphicsExtractor gui, Layout layout, MinimapSnapshotPayload data, float progress) {
+        var element = HudLayoutConfig.Element.MINIMAP;
+        var state = HudLayoutConfig.state(element);
+        var box = HudGeometry.at(element, state, layout.width, layout.height);
+        float t = 1 - (float) Math.pow(1 - progress, 3);
+        int startX = state.visible() ? box.x() : layout.width/2;
+        int startY = state.visible() ? box.y() : layout.height/2;
+        int w = Math.round((state.visible() ? box.w() : 0) * (1-t) + layout.mapWidth*t);
+        int h = Math.round((state.visible() ? box.h() : 0) * (1-t) + layout.mapHeight*t);
+        if (w < 32 || h < 32) return;
+        int x = Math.round(startX*(1-t) + layout.x*t), y = Math.round(startY*(1-t) + layout.y*t);
+        var area = MinimapOverlay.area(data, layout.backdrop, x, y, w, h);
+        if (area != null) MinimapOverlay.renderMap(gui, Minecraft.getInstance().font, data, area);
+    }
+
     public static void render(GuiGraphicsExtractor gui, Layout layout, TacticalMapGesture cursor, MinimapSnapshotPayload data) {
         var font = Minecraft.getInstance().font;
         int x = layout.x, y = layout.y, h = layout.mapHeight, panel = x + layout.mapWidth + 10;
         int w = panel - x + layout.legend;
+        if (y >= 22) {
+            var key = com.myriad.MyriadClient.KEY_TACTICAL_MAP.getTranslatedKeyMessage();
+            gui.centeredText(font, Component.literal("[").append(key).append("]  ").append(text("title")),
+                    x + w/2, y-19, LobbyTheme.GOLD);
+        }
         gui.fill(x - 7, y - 7, x + w + 7, y + h + 7, 0xEE06131E);
         LobbyTheme.subpanel(gui, x - 6, y - 6, w + 12, h + 12, false);
         gui.fill(x - 1, y - 1, x + layout.mapWidth + 1, y + h + 1, 0xFF101B24);
@@ -80,7 +103,7 @@ public final class TacticalMapOverlay {
         var target = cursor.target();
         var command = cursor.preview();
         int selected = command == null ? -1 : command.kind();
-        int accent = selected < 0 ? LobbyTheme.MUTED : SignalChoice.get(selected).color();
+        int accent = selected < 0 ? LobbyTheme.MUTED : MapPalette.intent(selected, SignalChoice.get(selected).color());
         boolean replies = cursor.menu() && cursor.replies();
         var action = cursor.submitted() ? text("submitted") : cursor.expired() ? text("expired")
                 : cursor.share() != null ? Component.translatable("signal.myriad.map.confirm", TacticalStatus.label(cursor.share()))
@@ -116,7 +139,7 @@ public final class TacticalMapOverlay {
         for (int i = 0; i < cursor.choices(); i++) {
             int top = y + 37 + (i % 4) * row, left = panel + i / 4 * column;
             int kind = replies ? -1 : cursor.order(i);
-            int color = replies ? LobbyTheme.JADE : SignalChoice.get(kind).color();
+            int color = replies ? LobbyTheme.JADE : MapPalette.intent(kind, SignalChoice.get(kind).color());
             var name = replies ? reply(Reply.values()[i]) : shortName(kind);
             if (cursor.selection() == i || !cursor.menu() && command != null && command.acknowledge() == 0 && selected == i) {
                 gui.fill(left, top, left + column - 2, top + row, 0xB42B4658);
