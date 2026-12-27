@@ -139,13 +139,21 @@ public final class InterfaceAudio {
                 outcome == MatchBgm.Track.DEFEAT ? Cue.DEFEAT : Cue.DRAW);
     }
 
+    /** Only stop our previous kill. A tower, crystal or outcome keeps the channel. */
+    public static void stopKill() {
+        Cue active = POLICY.active(MenuMotion.nowMs());
+        if (active != null && active.killNotice()) clearVoice();
+    }
+
     public static void kill(int chain, boolean firstBlood) {
-        if (!Astral.enabled() || !ClientDataHolder.modEnabled() || !Option.KILLS.on()) return;
+        if (!Astral.enabled() || !ClientDataHolder.modEnabled() || !Option.KILL_SOUND.on()) return;
         announce(AudioPolicy.kill(chain, firstBlood));
     }
 
     private static void message(Component message, boolean overlay) {
-        if (!ClientDataHolder.modEnabled() || !Astral.enabled() || ClientDataHolder.isTraining()) return;
+        if (!ClientDataHolder.modEnabled() || ClientDataHolder.isTraining()) return;
+        com.myriad.client.overlay.KillAnnouncementOverlay.onMessage(message, overlay);
+        if (!Astral.enabled()) return;
         // MatchMessages.style wraps the translated message in an empty component.
         if (message.getSiblings().size() == 1) message = message.getSiblings().getFirst();
         if (!(message.getContents() instanceof TranslatableContents text)) return;

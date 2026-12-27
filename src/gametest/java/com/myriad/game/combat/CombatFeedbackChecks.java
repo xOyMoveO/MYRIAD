@@ -147,8 +147,8 @@ public final class CombatFeedbackChecks {
             helper.assertTrue(flags == (KillAnnouncementPayload.SHUTDOWN | KillAnnouncementPayload.WIPE)
                     && KillAnnouncementPayload.flags(true, 0, false) == KillAnnouncementPayload.FIRST,
                     "Server awards independent shutdown, wipe and first blood notices");
-            wire(helper, new KillAnnouncementPayload(sender.player.getUUID(), "a", rival.player.getUUID(), "b",
-                    2, flags), KillAnnouncementPayload.CODEC);
+            wire(helper, new KillAnnouncementPayload(java.util.UUID.randomUUID(), 2, flags,
+                    sender.player.getUUID(), "a", 1, rival.player.getUUID(), "b", 2), KillAnnouncementPayload.CODEC);
             helper.getLevel().getChunk(BlockPos.containing(point));
             helper.assertTrue(!TeamSignals.request(sender.player, new TeamSignalRequest(0, point.add(0, 0, .01))), "Reject beyond 18 blocks");
             var wall = BlockPos.containing(origin.add(0, 0, 3));

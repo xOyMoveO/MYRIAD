@@ -184,6 +184,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.TutorialClient.tick(client);
             com.myriad.client.MatchBgm.tick(client);
+            com.myriad.client.overlay.KillAnnouncementOverlay.tick(client);
             com.myriad.client.LobbyVisuals.tick(client);
             com.myriad.client.render.BuildingAnimations.tick(client);
             var screen=client.gui.screen();

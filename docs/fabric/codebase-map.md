@@ -36,14 +36,14 @@
 | `client/audio/` | 按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
 | `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
-| `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |
+| `client/overlay/` | 小地图、战斗聊天、飘字、击杀记录与音效播放（`KillAnnouncementOverlay`，声音抢占和小屏避让测试见 `client/KillFeedClientChecks`）、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、服务器管理、HUD 编辑器、结算、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动与重载时间轴（Opening）、主题设置（ThemeScreen）、原版连接与死亡页装饰（ScreenDecorations）、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
 | `client/gui/lobby/` | 大厅、选人、BP 禁选、队伍管理与角色图鉴界面 |
 | `client/gui/choice/` | 技能选择、提示卡与首组/分支界面布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器。技能按键草稿与冲突检查见 `SkillKeyDraft`，首次提示与施法确认见 `SkillKeyGuide`，对应界面与客户端测试为 `client/gui/SkillKeyScreen`、`client/SkillKeyGuideChecks` |
 | `client/render/` | [头顶血条](../design/overhead-health-bars.md)与动态预览、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |
-| `client/state/` | 本机偏好与迁移（`ClientPreferences`）、战术腰带与 `E` 键界枢接管策略（`TacticalBeltPolicy`、`TacticalBeltClient`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
+| `client/state/` | 本机偏好与迁移（`ClientPreferences`）、击杀去重、记录与播报优先级（`KillFeed`）、战术腰带与 `E` 键界枢接管策略（`TacticalBeltPolicy`、`TacticalBeltClient`）、客户端状态存储（死亡回放、结算、DPS、充能与角色态） |
 | `client/particle/` | 网格粒子、轨迹层、投射与各主题粒子。赤霄的刃弧、扇区和中轴见 `character/skills/chixiao/WarLayers`，冲撞、盾甲、刀罡和落区见同目录的 `WarVfxGeometry`。凌渊流光/碎光与寒泽极光/冰晶碎光的加色绘制见 `AbilityMeshState`，凌渊菱纹、光带与序列帧混合见 `character/skills/lingyuan/JadeInlay`、`SwordFlipbook`，寒泽序列帧混合、叠层与冰晶嵌边见 `character/skills/hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay`。定岳剑阵的圆形边界与脉冲共用实例，插剑连线独立更新 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | 纯无手第一人称公共框架（握点、姿态、刀光、轨迹、微动态与镜像），以及听虚·界长镰一三人称运动学与持握（`JieScythePrototype`、`JieContact`、`JieView`、`JieThirdPersonPose`、`JieHeldView`） |
@@ -60,7 +60,7 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
-| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，入场隔离见 `AiFoundationChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 检查进攻信号的到场时机，并调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。`AiPolicyFixture` 复用选角、感知与服务端动作入口，分组运行 `AiCasterPolicyChecks`、`AiBladePolicyChecks`、`AiFrontPolicyChecks`、`AiSpecialPolicyChecks`。五席负载与恢复检查见 `AiLoadPressureChecks`，六席指定构筑完整局和模拟负载对照见 `AiFullMatchChecks`。`AiTacticalBrain` 只在该专项用 `[ai-full-spike]` 标记当刻累计耗时首次超过 40 ms 的席位。`AiIntegrationAndPerfChecks` 分开统计[五席开局与后续诊断窗口](../verification/ai-match-v1.md#五席性能诊断)。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
+| `game/match/` | 对局流程、大厅、训练场、战区夹具、重开、助攻与命令检查。击杀归属、首杀、连杀和双端编解码专项为 `kill_announcements`（`KillAnnouncementChecks`）。AI 选角与点名替补见 `AiDraftAndLifecycleChecks`，入场隔离见 `AiFoundationChecks`，视野与反应见 `AiPerceptionChecks`、`AiFairVisionAndMicroChecks`，走位与导航见 `AiSkirmishChecks`、`AiMovementChecks`、`AiGridWarmupChecks`。`AiStrategyChecks` 检查进攻信号的到场时机，并调用 `AiTeamDecisionChecks` 检查共同观测、岗位接替与紧急回防。争蟹距离和角色操作见 `AiMacroAndHeroRosterChecks`、`AiHeroDecisionsChecks`。`AiPolicyFixture` 复用选角、感知与服务端动作入口，分组运行 `AiCasterPolicyChecks`、`AiBladePolicyChecks`、`AiFrontPolicyChecks`、`AiSpecialPolicyChecks`。五席负载与恢复检查见 `AiLoadPressureChecks`，六席指定构筑完整局和模拟负载对照见 `AiFullMatchChecks`。`AiTacticalBrain` 只在该专项用 `[ai-full-spike]` 标记当刻累计耗时首次超过 40 ms 的席位。`AiIntegrationAndPerfChecks` 分开统计[五席开局与后续诊断窗口](../verification/ai-match-v1.md#五席性能诊断)。导入地图时，`AiMapFixture` 在分配席位前核对独立实例、地图摘要、节奏和服务端地形采样 |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 数值平衡、伤害公式、成长与经济检查。全角色六秒受压对照见 `RosterPressureChecks`、`PressureTrial` 和 `PressureRotation`，青萝护心丹阵的单人及三人实际吸盾见 `QingluoShieldBudgetChecks` |

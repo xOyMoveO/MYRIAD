@@ -16,6 +16,13 @@ final class AudioPolicy {
             this.duration = duration;
         }
 
+        boolean killNotice() {
+            return switch (this) {
+                case FIRST, KILL, DOUBLE, TRIPLE, QUADRA, PENTA -> true;
+                default -> false;
+            };
+        }
+
         boolean hero() { return this == SELECT || this == LOCK || this == MVP; }
     }
 

@@ -17,6 +17,7 @@ public final class TowerAlertOverlay {
 
     public static void show(String newLaneId, int newTier) {
         Minecraft minecraft = Minecraft.getInstance();
+        KillAnnouncementOverlay.interrupt();
         laneId = newLaneId == null || newLaneId.isBlank() ? "mid" : newLaneId;
         tier = Math.max(1, Math.min(3, newTier));
         startTick = minecraft.level == null ? 0 : minecraft.level.getGameTime();
@@ -41,8 +42,7 @@ public final class TowerAlertOverlay {
         int screenWidth = minecraft.getWindow().getGuiScaledWidth();
         int screenHeight = minecraft.getWindow().getGuiScaledHeight();
         int centerX = screenWidth / 2;
-        int y = Math.max(20, Math.round(screenHeight * .12F) - 18)
-                + (KillAnnouncementOverlay.isActive() ? 62 : 0);
+        int y = Math.max(20, Math.round(screenHeight * .12F) - 18);
 
         Component lane = Component.translatable("lane.myriad." + laneId);
         Component title = Component.translatable("hud.myriad.ally_tower_destroyed", lane, tier)

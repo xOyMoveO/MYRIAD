@@ -30,7 +30,7 @@ public final class HudProfiles {
                 case CLASSIC -> 1f;
             };
             boolean visible = state.visible() && (preset != Preset.IMMERSIVE || switch (element) {
-                case INFO, TEAM, DPS, ANNOUNCEMENTS, FLOATERS -> false;
+                case INFO, TEAM, DPS, KILL_FEED, ANNOUNCEMENTS, FLOATERS -> false;
                 default -> true;
             });
             next.put(element, new State(state.x(), state.y(), scale, visible));
@@ -76,6 +76,8 @@ public final class HudProfiles {
                 next.put(element, HudLayoutConfig.stateFrom(hud, element));
             }
             if (next.isEmpty()) throw new IOException("No recognized HUD elements");
+            if (!next.containsKey(Element.KILL_FEED) && next.containsKey(Element.ANNOUNCEMENTS))
+                next.put(Element.KILL_FEED, HudLayoutConfig.inheritedKillFeed(next.get(Element.ANNOUNCEMENTS)));
             return Map.copyOf(next);
         } catch (RuntimeException ex) { throw new IOException("Malformed HUD layout", ex); }
     }

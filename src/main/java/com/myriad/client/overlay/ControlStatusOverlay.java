@@ -23,6 +23,7 @@ public final class ControlStatusOverlay {
         if (!lock.locked()) {
             towers.remove(lock.tower());
         } else if (towers.add(lock.tower()) && Minecraft.getInstance().player != null) {
+            KillAnnouncementOverlay.interrupt();
             Minecraft.getInstance().player.playSound(net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, .45F, 1.12F);
         }
     }
