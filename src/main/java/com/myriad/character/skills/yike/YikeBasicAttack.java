@@ -58,6 +58,7 @@ public final class YikeBasicAttack {
             YikeVfx.event(c,"dissipate",safeMuzzle,safeMuzzle,.16f,3);
             return;
         }
+        Vec3[] previous = {null};
         Vec3[] pos={muzzleTarget};double[] distance={0};long[] last={c.now()};UUID flight=UUID.randomUUID();int visual=c.newVisualInstance();
         Vec3 muzzleFlashEnd=YikeVfx.clipMuzzleAhead(p,pos[0],direction,.35);
         YikeVfx.event(c,"basic_muzzle",pos[0],muzzleFlashEnd,.2f,3);YikeAudio.play(p,"basic",pos[0],.35f,1.2f);
@@ -85,9 +86,18 @@ public final class YikeBasicAttack {
                 var assisted = ProjectileBasicAttack.firstAssistedHit(segment, candidates, HIT_RADIUS, remaining, distance[0]);
                 if (assisted != null) target = assisted.target();
             }
-            if(target!=null){DamageCalc.dealBasicDamage(p,target,damage,DamageCalc.Kind.PHYSICAL);YikeVfx.event(c,"basic_hit",target.getBoundingBox().getCenter(),target.getBoundingBox().getCenter(),.25f,4);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
+            if (target != null) {
+                var struck = target;
+                // The collision tick sends only a burst. Use the last actually displayed segment, if any.
+                if (previous[0] == null) DamageCalc.dealBasicDamage(p, target, damage, DamageCalc.Kind.PHYSICAL);
+                else com.myriad.combat.IncomingDamage.flight(p, struck, previous[0], from,
+                        () -> DamageCalc.dealBasicDamage(p, struck, damage, DamageCalc.Kind.PHYSICAL));
+                YikeVfx.event(c,"basic_hit",target.getBoundingBox().getCenter(),target.getBoundingBox().getCenter(),.25f,4);
+                ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;
+            }
             if(RefractionPrisms.onBasicSegment(p,from,to,HIT_RADIUS,flight)!=null
                     ||com.myriad.character.skills.rivet.RivetBarricades.onBasicSegment(p,from,to,HIT_RADIUS,flight)!=null){YikeVfx.basicFlight(c,from,to,visual);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
+            previous[0] = from;
             YikeVfx.basicFlight(c,from,to,visual);distance[0]+=from.distanceTo(to);pos[0]=to;
             if(segment.windBlocked()) segment.showWindIntercept();
             if(segment.blocked()||distance[0]>=RANGE-1E-5){ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}return true;

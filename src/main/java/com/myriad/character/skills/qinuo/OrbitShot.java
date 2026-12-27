@@ -90,7 +90,10 @@ final class OrbitShot {
             if (contact==null) break;
             var target=contact.target();
             contacts.add(target.getUUID());
-            impact(target,end);
+            com.myriad.combat.IncomingDamage.flight(s.p, target, pos, end, () -> {
+                impact(target, end);
+                return null;
+            });
             if (contacts.size()>=limit || LaneSystem.isBuilding(target)) { to=end; dead=true; break; }
             pos=end;
         }

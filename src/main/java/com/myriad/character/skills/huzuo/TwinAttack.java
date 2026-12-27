@@ -78,7 +78,8 @@ final class TwinAttack {
         if (hidden || back) scale+=.15+(s.solo()?.10:0);
         double bonus=hidden?TwinRules.first(s.rank(3)):0;
         if (s.rollUntil>s.now()) { bonus+=TwinRules.roll(s.rank(4)); s.rollUntil=0; }
-        if (basic(t,s.ad(true)*scale+bonus*s.bonusAd(),1,false)) {
+        double amount = s.ad(true) * scale + bonus * s.bonusAd();
+        if (com.myriad.combat.IncomingDamage.melee(s.p, t, () -> basic(t, amount, 1, false))) {
             advance(wei);
             s.chain.contact(s,t,true,third,false,back);
             hunt(t);
@@ -139,7 +140,8 @@ final class TwinAttack {
             for (var hit:hits) {
                 var t=hit.target();
                 seen.add(t.getUUID());
-                if (basic(t,s.ad(false)*(third?(back?.45:.65):.8),third?.5:1,true)) {
+                if (com.myriad.combat.IncomingDamage.flight(s.p, t, at, hit.point(),
+                        () -> basic(t,s.ad(false)*(third?(back?.45:.65):.8),third?.5:1,true))) {
                     if (!advanced) { advance(zuo); advanced=true; }
                     if (!marked && (s.context(2).hero(t) || TwinState.isPartner(t))) {
                         marked=true;

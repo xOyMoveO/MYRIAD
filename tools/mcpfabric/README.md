@@ -57,6 +57,10 @@ python tools/mcpfabric/dev-session.py down
 - 小窗用项目已有的 JDK 25，不需要额外安装 GUI 库。Windows 使用无控制台进程。远程无桌面、窗口启动失败或需要重试时，在同一检出目录执行 `python tools/mcpfabric/dev-session.py down`，再执行 `python tools/mcpfabric/dev-session.py status` 核对 `ownedPids` 为空。启动及停止异常查 `outputs/dev-session/watch.log` 和各端日志。
 - `status --passive` 只读启动阶段、运行时长、桥接与采集进度、剩余空闲秒数，不续期。普通 `status` 会读取完整游戏状态，计入 RPC 活动。小窗绑定本次检出和会话，旧窗口无法结束新会话。
 
+### 受击方向观测
+
+`myriad.presentation` 的 `hurt_feedback` 记录本端实际解码的 `healthDamage`、`maxHealth`、`playSound`、`flags`、`direction`、`source`、`weight` 和接收后的 `arcs`。`myriad.state.hurtArcs` 是当前可显示的弧，`angleDegrees` 以屏幕正上方为 0、顺时针为正，`x`、`y` 是 GUI 像素，`remainingMs` 是余时。适配器不查找攻击实体。未知来向没有方向字段以外的位置提示，检查时还需确认既有弧未被未知事件覆盖。
+
 ## 双端场景采集
 
 依赖真实测试客户端和独立服。需先接受测试服 EULA，使用 Python 3.11+、Pillow（拼图）与 PATH 上的 FFmpeg（H.264 视频）。从仓库根目录运行，Windows PowerShell 也可将 `python` 换为 `py -3.12`。使用空闲检出，无需事先 `up`。自动进入合成训练场，选角、调级、加点、开启切磋、站位并发送原生输入。训练菜单最小 GUI 为 380×240，界面布局有变动时先检查 `scene_setup.py`。

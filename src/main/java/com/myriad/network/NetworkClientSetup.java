@@ -157,8 +157,7 @@ final class NetworkClientSetup {
                 payload.dmgType(), payload.amount(), payload.crit(),
                 payload.x(), payload.y(), payload.z()));
         ClientPlayNetworking.registerGlobalReceiver(HurtFeedbackPayload.TYPE,
-                (payload, context) -> com.myriad.client.hud.HudOverlay.showHurtFeedback(
-                payload.healthDamage(), payload.maxHealth(), payload.playSound()));
+                (payload, context) -> com.myriad.client.hud.HudOverlay.showHurtFeedback(payload));
         ClientPlayNetworking.registerGlobalReceiver(TargetHealthPayload.TYPE,
                 (payload, context) -> com.myriad.client.hud.HudOverlay.setTarget(
                 payload.entityId(), payload.physicalDefense(), payload.magicDefense()));

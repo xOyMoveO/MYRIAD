@@ -1185,7 +1185,11 @@ public final class AbilityRuntime {
                         if(!pierce){
                             trace(pos,contact);
                         }
-                        impact.accept(target,back,contact);AbilityVisuals.burst(Cast.this,target.position().add(0,.5,0),.55);if(!pierce)return finish(false);}
+                        com.myriad.combat.IncomingDamage.flight(player, target, pos, contact, () -> {
+                            impact.accept(target, back, contact);
+                            return null;
+                        });
+                        AbilityVisuals.burst(Cast.this,target.position().add(0,.5,0),.55);if(!pierce)return finish(false);}
                     if(!back&&com.myriad.character.skills.yike.RefractionPrisms.onSkillSegment(Cast.this,pos,end,padding)!=null&&!pierce){
                         trace(pos,end);
                         return finish(false);
@@ -1689,7 +1693,11 @@ public final class AbilityRuntime {
                     if(local)owner.motionUntil=now+Math.max(2,(int)Math.ceil((ticks+4-age)/rate));
                     Vec3 pos=player.position();moved+=Math.max(0,pos.subtract(last).dot(direction));
                     stepSweep.accept(last,pos);
-                    for(var target:DashHitbox.targets(player,last,pos,radius,hits)){boolean first=hits.isEmpty();hits.add(target.getUUID());impact.accept(target,first);
+                    for(var target:DashHitbox.targets(player,last,pos,radius,hits)){boolean first=hits.isEmpty();hits.add(target.getUUID());
+                        com.myriad.combat.IncomingDamage.melee(player, target, () -> {
+                            impact.accept(target, first);
+                            return null;
+                        });
                         if(stopAtHero&&hero(target)){finish(AbilitySkill.DashPose.FINISH,DashOutcome.COMPLETED);return false;}}
                     AbilityVisuals.motionTrail(Cast.this,last,pos);last=pos;
                     age+=rate;

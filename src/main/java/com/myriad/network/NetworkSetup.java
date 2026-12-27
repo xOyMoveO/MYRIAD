@@ -41,6 +41,7 @@ import com.myriad.network.payload.SupplyUsePayload;
 import com.myriad.network.payload.TutorialActionPayload;
 import com.myriad.network.payload.TutorialPromptPayload;
 import com.myriad.network.payload.UseSupplyPayload;
+import com.myriad.combat.HurtDirection;
 import com.myriad.network.payload.HitFeedbackPayload;
 import com.myriad.network.payload.UiFeedbackPayload;
 import com.myriad.network.payload.WeaponPosePayload;
@@ -551,8 +552,21 @@ public final class NetworkSetup {
         }
     }
 
-    /** 玩家实际掉血反馈（服务端 -> 受伤玩家）：用于红屏强度和本地受击声。 */
-    public record HurtFeedbackPayload(float healthDamage, float maxHealth, boolean playSound) implements CustomPacketPayload {
+    /** Only for the struck player. Preserve the two floats and reuse the flag byte (9 bytes total). */
+    public record HurtFeedbackPayload(float healthDamage, float maxHealth, boolean playSound, HurtDirection direction)
+            implements CustomPacketPayload {
+        public HurtFeedbackPayload {
+            if (!Float.isFinite(healthDamage) || healthDamage < 0 || !Float.isFinite(maxHealth) || maxHealth <= 0
+                    || healthDamage == 0 && playSound || direction == null
+                    || direction.source() != HurtDirection.Source.UNKNOWN
+                    && direction.weight() != HurtDirection.weight(healthDamage, maxHealth))
+                throw new IllegalArgumentException("Inconsistent hurt feedback");
+        }
+
+        public HurtFeedbackPayload(float healthDamage, float maxHealth, boolean playSound) {
+            this(healthDamage, maxHealth, playSound, HurtDirection.UNKNOWN);
+        }
+
         public static final Type<HurtFeedbackPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "hurt_feedback"));
         public static final StreamCodec<FriendlyByteBuf, HurtFeedbackPayload> STREAM_CODEC =
@@ -561,11 +575,13 @@ public final class NetworkSetup {
         private static void write(HurtFeedbackPayload payload, FriendlyByteBuf buf) {
             buf.writeFloat(payload.healthDamage());
             buf.writeFloat(payload.maxHealth());
-            buf.writeBoolean(payload.playSound());
+            buf.writeByte(payload.direction().flags(payload.playSound()));
         }
 
         private static HurtFeedbackPayload decode(FriendlyByteBuf buf) {
-            return new HurtFeedbackPayload(buf.readFloat(), buf.readFloat(), buf.readBoolean());
+            float damage = buf.readFloat(), max = buf.readFloat();
+            int flags = buf.readUnsignedByte();
+            return new HurtFeedbackPayload(damage, max, (flags & 1) != 0, HurtDirection.decode(flags));
         }
 
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

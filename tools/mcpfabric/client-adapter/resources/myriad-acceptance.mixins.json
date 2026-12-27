@@ -17,6 +17,7 @@
     "DummyDamageMixin",
     "BufferedMeleeMixin",
     "AbilityPresentationMixin",
+    "HurtPresentationMixin",
     "RivetHammerContactMixin",
     "LuoxiaBowPoseMixin",
     "SoundPresentationMixin"

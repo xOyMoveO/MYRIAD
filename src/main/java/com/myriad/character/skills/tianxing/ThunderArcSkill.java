@@ -129,7 +129,10 @@ public final class ThunderArcSkill extends ThunderSkill {
 
             if (bestEnemy != null && bestEnemy.distSqr() <= wedgeDistSqr) {
                 AbilityVisuals.flight(c, pos[0], bestEnemy.point(), stepIndex[0], false, visual);
-                dischargeEnemy(c, bestEnemy.target());
+                com.myriad.combat.IncomingDamage.flight(c.player, bestEnemy.target(), pos[0], bestEnemy.point(), () -> {
+                    dischargeEnemy(c, bestEnemy.target());
+                    return null;
+                });
                 finish.run();
                 return false;
             }
