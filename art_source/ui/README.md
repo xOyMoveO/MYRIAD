@@ -33,3 +33,9 @@ uv run tools/ui/prepare_astral_fonts.py --download
 ```
 
 字体脚本只在传入 `--download` 且缺少对应文件时下载上游字体。也可按脚本列明的文件名自行放入本目录下的 `build/`，随后离线生成。新增文案后可用 `--refresh-characters` 从语言资源、角色定义和客户端源码刷新字表。生成后应复核新增的汉字、备用字体、浅色和深色背景以及缩放后的界面。
+
+## 动效和连接页核对
+
+[聚合](preview/motion/opening-51.jpg) · [标题过渡](preview/motion/opening-150.jpg) · [轻量设置](preview/motion/settings-lite.jpg) · [正在连接](preview/motion/connecting.jpg) · [连接被拒](preview/motion/failure.jpg) · [长文本布局](preview/motion/long-error.jpg)
+
+以上为原生客户端截图的缩小预览，不在运行包内。片头取自重播。连接页由本机回环端点保持握手，关闭端点后连接会被拒绝。最后一张用 35 行测试文字验证 320×240 逻辑尺寸下的滚动区域和返回、重试入口。真实拒绝信息与合成布局分别取证。

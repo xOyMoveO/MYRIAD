@@ -5,6 +5,7 @@ import com.myriad.MyriadClient;
 import com.myriad.client.TeamSignalClient.MapSignal;
 import com.myriad.client.input.TacticalMapGesture;
 import com.myriad.client.input.TacticalMapInput;
+import com.myriad.client.overlay.TacticalMapOverlay;
 import com.myriad.client.render.MinimapViewport;
 import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.network.MinimapProjection;
@@ -21,6 +22,13 @@ final class TacticalMapChecks {
     private static final UUID ALLY = new UUID(3, 2);
 
     static void verify(ClientAssertions a) {
+        for (int height : new int[]{168, 180, 200, 240, 320, 480, 1080}) {
+            int panel = TacticalMapOverlay.panelHeight(height);
+            a.assertTrue(panel >= 152 && panel <= height - 16 && panel <= 440,
+                    "E1 all seven rows and outer frame fit at GUI height " + height);
+        }
+        a.assertTrue(TacticalMapOverlay.panelHeight(320) == 224 && TacticalMapOverlay.panelHeight(160) < 148,
+                "E1 preserve normal projection and reject unusably small windows");
         var three = MinimapProjection.of(-145.5, -112.5, 146.5, -112.5, 146.5, 110.5, -145.5, 110.5);
         var five = MinimapProjection.of(4096, -256, 4608, -256, 4608, 256, 4096, 256);
         var mirror = MinimapProjection.of(80, 0, -80, 0, -80, 40, 80, 40);
