@@ -21,6 +21,13 @@ public record MinimapProjection(double originX, double originZ,
         return new double[] {(rx * vz - rz * vx) / determinant, (ux * rz - uz * rx) / determinant};
     }
 
+    /** Invert the same calibrated affine projection. No terrain or hidden-unit query. */
+    public net.minecraft.world.phys.Vec3 unproject(double u, double v, double eyeY) {
+        if (!Double.isFinite(u) || !Double.isFinite(v) || !Double.isFinite(eyeY)
+                || u < 0 || u > 1 || v < 0 || v > 1) return null;
+        return new net.minecraft.world.phys.Vec3(originX + u * ux + v * vx, eyeY, originZ + u * uz + v * vz);
+    }
+
     public double[] heading(double x, double z, float yaw, int width, int height) {
         double radians = Math.toRadians(yaw);
         double[] origin = project(x, z);

@@ -14,6 +14,8 @@ import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
 import com.myriad.game.signal.SignalWheelGeometry;
+import com.myriad.game.signal.SignalChoice;
+import com.myriad.network.payload.KillAnnouncementPayload;
 import com.myriad.game.signal.TeamSignalTargeting;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.game.training.TrainingMode;
@@ -124,10 +126,29 @@ public final class CombatFeedbackChecks {
             var origin = sender.player.getEyePosition();
             var point = TeamSignalTargeting.end(origin, new Vec3(0, 0, 1));
             helper.assertTrue(SignalWheelGeometry.sector(0,0) == -1, "Center cancels the signal wheel");
-            for (int sector = 0; sector < 7; sector++) {
-                double angle = sector * Math.PI * 2 / 7 - Math.PI / 2;
-                helper.assertTrue(SignalWheelGeometry.sector(60 * Math.cos(angle),60 * Math.sin(angle)) == sector, "All seven wheel sectors are selectable");
+            for (int sector = 0; sector < SignalChoice.COUNT; sector++) {
+                double angle = sector * Math.PI * 2 / SignalChoice.COUNT - Math.PI / 2;
+                helper.assertTrue(SignalWheelGeometry.sector(60 * Math.cos(angle),60 * Math.sin(angle)) == sector, "All signal wheel sectors are selectable");
             }
+            var projection = new com.myriad.network.MinimapProjection(90, -50, 0, 50, -75, 0, 3750);
+            var targetPoint = projection.unproject(.75, .2, origin.y);
+            double[] uv = projection.project(targetPoint.x, targetPoint.z);
+            helper.assertTrue(Math.abs(uv[0] - .75) < .0001 && Math.abs(uv[1] - .2) < .0001
+                    && projection.unproject(-.01, .3, origin.y) == null
+                    && projection.unproject(.4, Double.NaN, origin.y) == null,
+                    "Rotated map pointer projection round-trips and rejects out-of-bounds or non-finite points");
+            for (int i = 7; i < SignalChoice.COUNT; i++) {
+                var call = new TeamSignalRequest(i, point);
+                helper.assertTrue(call.valid(), "Extended map signal is accepted");
+                wire(helper, call, TeamSignalRequest.CODEC);
+            }
+            helper.assertTrue(!new TeamSignalRequest(SignalChoice.COUNT, point).valid(), "Unknown signal rejected");
+            int flags = KillAnnouncementPayload.flags(false, 2, true);
+            helper.assertTrue(flags == (KillAnnouncementPayload.SHUTDOWN | KillAnnouncementPayload.WIPE)
+                    && KillAnnouncementPayload.flags(true, 0, false) == KillAnnouncementPayload.FIRST,
+                    "Server awards independent shutdown, wipe and first blood notices");
+            wire(helper, new KillAnnouncementPayload(sender.player.getUUID(), "a", rival.player.getUUID(), "b",
+                    2, flags), KillAnnouncementPayload.CODEC);
             helper.getLevel().getChunk(BlockPos.containing(point));
             helper.assertTrue(!TeamSignals.request(sender.player, new TeamSignalRequest(0, point.add(0, 0, .01))), "Reject beyond 18 blocks");
             var wall = BlockPos.containing(origin.add(0, 0, 3));

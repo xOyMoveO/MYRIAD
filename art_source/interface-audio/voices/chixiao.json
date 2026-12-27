@@ -1,0 +1,30 @@
+{
+  "authoring": "OpenAI Sound",
+  "direction": "原创虚构游戏角色，标准中文普通话。壮年男性先锋，明朗浑厚的男低音，洪亮开阔，直率热情，富有感染力，带笑意。",
+  "lines": {
+    "select": "刀还锋利。",
+    "lock": "随我破阵！",
+    "mvp": "这声喝彩，归大家。"
+  },
+  "clips": {
+    "select": [
+      0.08,
+      1.75,
+      0.012,
+      0.035
+    ],
+    "lock": [
+      2.18,
+      4.0,
+      0.012,
+      0.045
+    ],
+    "mvp": [
+      4.55,
+      6.73,
+      0.012,
+      0.035
+    ]
+  },
+  "edit": "Combined two takes by the same character voice."
+}

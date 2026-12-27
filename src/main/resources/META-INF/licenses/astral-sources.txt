@@ -1,0 +1,31 @@
+MYRIAD interface asset sources
+
+assets/myriad/textures/gui/astral/
+assets/myriad/textures/gui/sprites/tooltip/astral/
+  title, lobby, lane and thunder are unmodified original background illustrations
+  from xOyMoveO/MYRIAD, commit b8f1a2ef49dda7bc6c938c30376730807893569f,
+  art_source/interface/art/. The design handoff records AI-assisted artwork.
+  Brand, icon, control and starfield artwork: art_source/ui/ in this repository.
+  See META-INF/LICENSE-SCOPE.txt for MYRIAD's original-art terms.
+
+Fonts and lettering
+  Source revision https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl
+  All fonts retain the SIL Open Font License 1.1. Complete copyright notices
+  and licenses are in this directory, one file per family.
+
+  logo.png  Ma Shan Zheng Regular (Chinese), Cinzel 550 (Latin)
+            mashanzheng/MaShanZheng-Regular.ttf and cinzel/Cinzel[wght].ttf
+            astral-mashanzheng.txt and astral-cinzel.txt
+
+  assets/myriad/font/astral_heading.ttf   Astral UI Heading
+            subset of notoserifsc/NotoSerifSC[wght].ttf at weight 700
+            astral-notoserifsc.txt
+  assets/myriad/font/astral_body.ttf      Astral UI Body
+            subset of notosanssc/NotoSansSC[wght].ttf at weight 500
+            astral-notosanssc.txt
+  assets/myriad/font/astral_digits.ttf    Astral UI Digits
+            subset of rajdhani/Rajdhani-SemiBold.ttf
+            astral-rajdhani.txt
+
+  Subsets are renamed and generated with tools/ui/prepare_astral_fonts.py.
+  The original fonts are available directly from the upstream project.

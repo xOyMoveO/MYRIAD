@@ -125,6 +125,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         com.myriad.client.LobbyClient.register();
         onRegisterGuiLayers();
         onRegisterKeyMappings();
+        com.myriad.client.input.BattleControls.register();
+        com.myriad.client.audio.InterfaceAudio.register();
+        com.myriad.client.gui.astral.ScreenDecorations.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
+                (handler, sender, client) -> com.myriad.client.gui.astral.ReturnTargets.remember(client));
         onRegisterParticleProviders();
         com.myriad.client.particle.AbilityMeshParticle.registerGroup();
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
@@ -156,6 +161,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 p -> p == Minecraft.getInstance().player && com.myriad.client.state.JieHearing.active()
                         && ClientDataHolder.buffTicks("jie_return") <= 0);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
+            com.myriad.client.state.MatchScene.tick(client);
+            com.myriad.client.input.BattleControls.tick(client);
             com.myriad.client.render.TowerRangeRings.tick(client);
             com.myriad.client.render.SulanWorldPreview.tick(client);
             com.myriad.client.render.HeroGarbMotion.tick(client);
@@ -801,11 +808,17 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     private static void onRegisterGuiLayers() {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementBefore(
                 net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.CROSSHAIR,
-                Identifier.fromNamespaceAndPath(Myriad.MODID, "low_health"), com.myriad.client.overlay.LowHealthVignette::render);
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "low_health"), (g,d) -> {
+                    if (!com.myriad.client.state.MatchScene.cinematic()) com.myriad.client.overlay.LowHealthVignette.render(g,d);
+                });
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), HudOverlay.INSTANCE);
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "hud"), (g,d) -> {
+                    if (!com.myriad.client.state.MatchScene.cinematic()) HudOverlay.INSTANCE.extractRenderState(g,d);
+                });
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), com.myriad.client.overlay.KeyHintOverlay::render);
+                Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), (g,d) -> {
+                    if (!com.myriad.client.state.MatchScene.cinematic()) com.myriad.client.overlay.KeyHintOverlay.render(g,d);
+                });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);
@@ -846,7 +859,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             case "myriad lobby panel" -> (com.myriad.client.ClientDataHolder.modEnabled()
                     || com.myriad.client.LobbyClient.snapshot() != null) ? com.myriad.client.LobbyClient::open : null;
             case "myriad settings" -> ()->mc.setScreenAndShow(new com.myriad.client.gui.SettingsScreen());
-            case "myriad results" -> com.myriad.client.state.MatchResultsStore::open;
+            case "myriad results" -> com.myriad.client.integration.RealmClientParticipation.showOptions()
+                    ? com.myriad.client.state.MatchResultsStore::open : null;
             case "myriad recap" -> com.myriad.client.state.DeathRecapStore::open;
             case "myriad shop" -> com.myriad.client.ClientDataHolder.modEnabled()
                     && com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())
@@ -901,6 +915,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     public static void onKeyInput(com.myriad.client.platform.KeyInput event) {
+        if (event.getAction()!=InputConstants.RELEASE && com.myriad.client.state.MatchScene.cinematic()) return;
         com.myriad.client.input.MeleeAttackBuffer.binding(Minecraft.getInstance(), event);
         com.myriad.client.input.LuoxiaInput.binding(Minecraft.getInstance(), event);
         if (event.getAction()==InputConstants.RELEASE && event.matches(KEY_SKILL_E))
@@ -1026,6 +1041,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             slot = CharacterType.SLOT_F;
         }
         if (slot >= 0) {
+            if (com.myriad.client.input.BattleControls.tryUpgrade(slot)) return;
             Minecraft mc = Minecraft.getInstance();
             if (com.myriad.client.state.TwinClient.press(slot) || com.myriad.client.state.QinuoClient.press(slot)) return;
             if (com.myriad.client.input.CrescentInput.press(mc, slot)) return;

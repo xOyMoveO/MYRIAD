@@ -6,6 +6,7 @@ import com.myriad.game.lobby.QueueLobby;
 import com.myriad.network.payload.AiLobbyActionPayload;
 import com.myriad.network.payload.AiLobbySnapshotPayload;
 import com.myriad.network.payload.RemadePayload;
+import com.myriad.network.payload.PartyStatePayload;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -129,6 +130,7 @@ public final class LobbyNetworking {
 
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE, Action.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PartyStatePayload.TYPE, PartyStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AiLobbyActionPayload.TYPE, AiLobbyActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AiLobbySnapshotPayload.TYPE, AiLobbySnapshotPayload.CODEC);
@@ -137,6 +139,13 @@ public final class LobbyNetworking {
         ServerPlayNetworking.registerGlobalReceiver(Action.TYPE,
                 (action, context) -> QueueLobby.handle(context.player(), action));
         ServerPlayNetworking.registerGlobalReceiver(AiLobbyActionPayload.TYPE,
-                (action, context) -> AiLobbyManager.handle(context.player(), action));
+                (action, context) -> {
+                    if (com.myriad.game.lobby.PartyLobby.grouped(context.player().getUUID())
+                            && !action.action().equals("refresh")) {
+                        context.player().sendSystemMessage(net.minecraft.network.chat.Component.translatable("archive.myriad.aiSolo"));
+                        return;
+                    }
+                    AiLobbyManager.handle(context.player(), action);
+                });
     }
 }

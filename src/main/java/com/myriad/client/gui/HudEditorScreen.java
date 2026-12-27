@@ -40,7 +40,9 @@ public final class HudEditorScreen extends Screen {
 
     @Override protected void init() {
         clearWidgets();
-        int panel=Math.min(136,width/3+10);
+        int panel=Math.min(136, Math.max(78, width - 231));
+        add(text("layouts.profiles"), panel + 8, 4, 62, 18,
+                () -> minecraft.gui.setScreen(new HudProfilesScreen(this)));
         rows=Math.min(EDITABLE.size(),Math.max(1,(height-85)/16));
         first=Math.clamp(first,0,EDITABLE.size()-rows);
         add(text(expanded?"collapse":"components"),5,4,panel,18,()->{ expanded=!expanded;init(); });
@@ -74,6 +76,9 @@ public final class HudEditorScreen extends Screen {
     }
 
     private Component label(Element e) { return Component.translatable("screen.myriad.hud_editor.element."+e.id()); }
+    void restoreLayout(Map<Element,State> layout) {
+        edit(() -> ClientPreferences.get().restore(layout));
+    }
     private void edit(Runnable change) {
         var prefs=ClientPreferences.get();
         var old=prefs.snapshot();
@@ -236,7 +241,8 @@ public final class HudEditorScreen extends Screen {
         var b=rect(selected);
         String status=label(selected).getString()+"  "+b.x()+", "+b.y()+"   "+Math.round(HudLayoutConfig.state(selected).scale()*100)+"%";
         g.centeredText(font,status,width/2,height-36,0xffffda87);
-        if (width>480) g.centeredText(font,text("gestures"),width/2,10,0xffdeefff);
+        if (width > 650) g.centeredText(font,font.plainSubstrByWidth(text("gestures").getString(),width-445),
+                width/2 + 25,10,0xffdeefff);
         super.extractRenderState(g,mx,my,dt);
     }
     private void draw(GuiGraphicsExtractor g,Element e,boolean active) {

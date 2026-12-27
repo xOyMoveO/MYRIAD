@@ -42,6 +42,7 @@ public final class SkillKeyGuide {
     public static boolean offer() {
         var lobby = LobbyClient.snapshot();
         return enabled() && ClientDataHolder.modEnabled() && lobby != null && !lobby.participant()
+                && lobby.voteSeconds() < 0 && LobbyClient.party().offer() == 0
                 && !locked() && !state().offered() && !KeyHintOverlay.unboundSkills().isEmpty();
     }
 

@@ -1,6 +1,10 @@
 package com.myriad.game.match;
 
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.game.BaseRules;
 import com.myriad.game.Faction;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.network.ProgressAction;
 import com.myriad.game.GameManager;
 import com.myriad.game.GlobalBalance;
 import com.myriad.game.HeroRespawnSystem;
@@ -10,6 +14,7 @@ import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchBalance;
 import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.MonsterType;
@@ -461,14 +466,18 @@ public final class ArenaFixtureChecks implements ModInitializer {
             var view = QueueLobby.snapshot(player);
             long token = switch (action) {
                 case "propose" -> view.proposalToken();
-                case "lock", "preselect" -> view.pickToken();
+                case "lock", "preselect", "show_pick" -> view.pickToken();
+                case "accept_match", "decline_match" -> QueueLobby.partyState(player).offer();
+                case "party_accept", "party_decline" -> QueueLobby.partyState(player).invitation();
                 default -> view.queueToken();
             };
             receive(player, new LobbyNetworking.Action(action, role, token));
         }
         public void clock(long tick) { ((ServerLevelData)server.overworld().getLevelData()).setGameTime(tick); }
         public void tick() { PlayerDataProvider.onServerTick(server); }
+        private boolean testPartyLifecycle;
         public void scenarios() throws Exception {
+            testPartyLifecycle = true;
             check(!Files.exists(world.resolve("myriad_fabric_match.json")), "fixture imports map configuration, no new match checkpoint");
             Files.writeString(world.resolve("myriad_match.json"), "{\"enabled\":true,\"match\":{\"phase\":\"PLAYING\"}}");
             MatchProgress.load(server);
@@ -530,8 +539,12 @@ public final class ArenaFixtureChecks implements ModInitializer {
             MatchArena.shutdown(); MatchArena.initialize(server);
             check(MatchArena.active().id.equals(mode), "selected mode survives configuration lifecycle reload");
             boolean fivePerTeam = MatchArena.active() == MatchArena.Mode.RIFT;
+            if (testPartyLifecycle) PartyLobbyChecks.beforeAdmission(this);
             for (ServerPlayer player : fivePerTeam ? players.reversed() : players) lobby(player, "join", "");
-            check(GameManager.get().getPhase()==GameManager.Phase.PICKING, "full queue enters exactly one draft via its registered C2S receiver");
+            check(GameManager.get().getPhase()==GameManager.Phase.WAITING
+                    && QueueLobby.partyState(players.getFirst()).seconds()==15, "full roster waits for server confirmation");
+            for (ServerPlayer player : players) lobby(player, "accept_match", "");
+            check(GameManager.get().getPhase()==GameManager.Phase.PICKING, "confirmed queue enters exactly one draft via its registered C2S receiver");
             check(players.stream().filter(p -> GameManager.get().factionOf(p)==Faction.GUARDIAN).count()==count/2, "queued teams are balanced at mode capacity");
             check(command("myriad team destruction ArenaFixture0")==0,"draft rejects administrator team-command changes");
             check(command("myriad arena " + other)==0 && !LaneSystem.setCrystalPoint(Faction.DESTRUCTION,crystal.offset(4,0,0)), "draft rejects mode switching and point edits");
@@ -630,12 +643,63 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         "late player queues for the next match");
                 lobby(late, "spectate", "");
                 check(!late.isSpectator(), "cannot watch during preparation");
+                var wallet = PlayerDataProvider.get(opening);
+                long price = FirstGroupGrowth.price("strength", 0);
+                long serial = 10L * size;
+                var attribute = new ProgressAction(serial, "tianxing", ProgressAction.ATTRIBUTE + "strength", 0, price);
+                Vec3 lock = opening.position();
+                float yaw = opening.getYRot();
+                opening.setPos(lock.add(2, 0, 1));
+                opening.setYRot(yaw + 67);
+                clock(deadline + 99); tick();
+                check(opening.position().distanceToSqr(lock) < .01 && Math.abs(opening.getYRot() - yaw) < .01,
+                        "first 99 ticks keep both position and facing locked");
+                check(!manager.canPrepare(opening) && !BaseRules.canBuyAttributes(opening)
+                                && !BaseRules.canBuySupplies(opening) && wallet.getGold() == 0,
+                        "shop and opening purse are unavailable during the camera");
+                receive(opening, attribute);
+                clock(deadline + 100); tick();
+                check(manager.canPrepare(opening) && BaseRules.canBuyAttributes(opening)
+                                && BaseRules.canBuySupplies(opening) && wallet.getGold() == 500
+                                && !manager.canPrepare(late), "only roster members can shop at the exact 5s boundary");
+                receive(opening, attribute);
+                check(wallet.getGold() == 500, "replaying a rejected request cannot spend after the phase opens");
+                var fresh = new ProgressAction(serial + 1, "tianxing", ProgressAction.ATTRIBUTE + "strength", 0, price);
+                receive(opening, fresh);
+                check(wallet.firstGroupAttribute("strength") == 1 && wallet.getGold() == 500 - price,
+                        "one authoritative attribute purchase uses the opening purse");
+                Vec3 legal = lock.add(2, 0, 0);
+                opening.setPos(legal);
+                opening.setYRot(yaw + 20);
+                clock(deadline + 101); tick();
+                check(opening.position().distanceToSqr(legal) < .01 && Math.abs(opening.getYRot() - yaw - 20) < .01,
+                        "the second half permits turning and local movement");
+                Vec3 forbidden = lock.add(7, 0, 0); // Outside the six-block fountain, still inside the larger shop radius.
+                opening.teleportTo(forbidden.x, forbidden.y, forbidden.z);
+                check(opening.position().distanceToSqr(legal) < .01,
+                        "teleports outside the fountain are intercepted before movement");
+                opening.setPos(forbidden);
+                check(!manager.canPrepare(opening) && !BaseRules.canBuyAttributes(opening)
+                                && !BaseRules.canBuySupplies(opening), "forced escape rejects transactions immediately");
+                clock(deadline + 102); tick();
+                check(opening.position().distanceToSqr(legal) < .01, "external displacement returns to the last legal point");
+                manager.onPlayerQuit(opening);
+                manager.onPlayerJoin(opening);
+                check(wallet == PlayerDataProvider.get(opening) && wallet.getGold() == 500 - price
+                                && manager.queuePreparationDeadline() == deadline + 200,
+                        "reconnect preserves spent purse, learned ranks and the original start tick");
                 clock(deadline + 199); tick();
-                check(manager.getPhase() == GameManager.Phase.PICKING && PlayerDataProvider.get(opening).getGold() == 0,
-                        "preparation pays nothing for its full ten seconds");
+                var supply = new ProgressAction(serial + 2, "tianxing", "blood_pill", 0,
+                        TacticalSupplySystem.supplyPrice("blood_pill"));
+                receive(opening, supply);
+                long balance = 500 - price - supply.quote();
+                check(manager.getPhase() == GameManager.Phase.PICKING && wallet.getGold() == balance,
+                        "supply purchase is available through the last preparation tick");
                 clock(deadline + 200); tick();
-                check(manager.getPhase() == GameManager.Phase.PLAYING && PlayerDataProvider.get(opening).getGold() == 500,
-                        "battle starts with 500 gold despite an offline seat");
+                receive(opening, supply);
+                check(manager.getPhase() == GameManager.Phase.PLAYING && !manager.canPrepare(opening)
+                                && wallet.getGold() == balance && !manager.rejectsMovement(opening, forbidden),
+                        "combat starts at tick 200 without replaying purchases or paying the purse twice");
                 check(manager.factionOf(late) == null && PlayerDataProvider.get(late).getGold() == 0, "waiting player gets no faction or purse");
                 lobby(opening, "spectate", "");
                 check(!opening.isSpectator(), "a participant cannot obtain a free camera");
@@ -658,7 +722,19 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 PlayerDataProvider.get(unpicked).setGold(380);
                 manager.onPlayerJoin(unpicked);
                 check(PlayerDataProvider.get(unpicked).getGold() == 380, "a subsequent return never repays the opening purse");
-                manager.resetToLobby(server, true);
+                if (size == 2) {
+                    var crystals = com.myriad.game.combat.CombatRegressionTests.laneFixtureLayout().crystals;
+                    var original = Map.copyOf(crystals);
+                    try {
+                        crystals.clear();
+                        manager.checkTimeout(manager.getMatchStartTime() + com.myriad.game.GameRules.matchDurationTicks());
+                        check(manager.getPhase() == GameManager.Phase.ENDED && manager.getWinner() == null,
+                                "a map without crystals uses the actual tied score at timeout");
+                        manager.tick(server, server.overworld().getGameTime() + 100);
+                    } finally {
+                        crystals.putAll(original);
+                    }
+                } else manager.resetToLobby(server, true);
                 check(QueueLobby.snapshot(late).position() == 1 && late.gameMode.getGameModeForPlayer() == modeBefore, "round cleanup restores viewers and preserves the waiting line");
                 lobby(late, "leave", "");
             }
@@ -838,6 +914,12 @@ public final class ArenaFixtureChecks implements ModInitializer {
             for(var state:lanes().values()) if(field(state,"kind").toString().equals(kind) && (faction==null || field(state,"faction")==faction)) result.add((Mob)field(state,"entity"));
             return result;
         }
+        private void checkMedium(long at) {
+            clock(at - 1); tick();
+            check(MonsterManager.snapshot().getAsJsonArray("alive").size() == 1, "medium camp is absent one tick before opening");
+            clock(at); tick();
+            check(MonsterManager.snapshot().getAsJsonArray("alive").size() == 2, "medium camp opens on schedule");
+        }
         public void facilities() throws Exception {
             int expected=MatchArena.active()==MatchArena.Mode.RIFT?18:4;
             check(units("TOWER",null).size()==expected && units("CRYSTAL",null).size()==2,"configured owned towers and crystals materialize in the world");
@@ -859,15 +941,26 @@ public final class ArenaFixtureChecks implements ModInitializer {
             float hp=ally.getHealth(); ally.damageCooldownTime=0;clock((start/20+2)*20);tick();
             check(ally.getHealth()<hp,"opponent fountain deals its baseline true damage");
             ally.setPos(Vec3.atBottomCenterOf(LaneSystem.fountainPoint(GameManager.get().factionOf(ally))));
-            clock(start+599);tick();check(MonsterManager.snapshot().getAsJsonArray("alive").isEmpty(),"small camps do not spawn before 30 seconds");
-            clock(start+600);tick();check(MonsterManager.snapshot().getAsJsonArray("alive").size()==1,"small camp spawns at 30 seconds");
-            clock(start+1200);tick();check(MonsterManager.snapshot().getAsJsonArray("alive").size()==2,"medium camp spawns at 60 seconds");
-            clock(start+1399);tick();check(units("MELEE",null).isEmpty(),"no minion wave before 70 seconds");
-            clock(start+1400);tick();
+            // The fixture deliberately omits a tempo file. Duel defaults to V4, Rift keeps its own schedule.
+            boolean duel = MatchArena.active() == MatchArena.Mode.DUEL;
+            check(GameManager.combatTempo() == (duel ? MatchTempo.CHERRY_V4 : MatchTempo.RIFT_V1),
+                    "the default match tempo is fixed at combat start");
+            long smallAt = start + (duel ? 400 : 600);
+            long mediumAt = start + (duel ? 700 : 1200);
+            long waveAt = start + (duel ? 500 : 1400);
+            clock(smallAt - 1); tick();
+            check(MonsterManager.snapshot().getAsJsonArray("alive").isEmpty(), "no small camp before its opening tick");
+            clock(smallAt); tick();
+            check(MonsterManager.snapshot().getAsJsonArray("alive").size() == 1, "small camp opens on schedule");
+            if (mediumAt < waveAt) checkMedium(mediumAt);
+            clock(waveAt - 1); tick();
+            check(units("MELEE", null).isEmpty(), "no minion before the mode's first wave");
+            clock(waveAt); tick();
             int lanes=LaneSystem.enabledLanes().size();check(units("MELEE",null).size()==lanes*4 && units("RANGED",null).size()==lanes*4,"first wave creates four minions per team and lane");
             var minion=units("MELEE",Faction.GUARDIAN).getFirst();Vec3 before=minion.position();
-            for(int i=1;i<=20;i++){clock(start+1400+i);tick();minion.move(MoverType.SELF,minion.getDeltaMovement());}
+            for(int i=1;i<=20;i++){clock(waveAt+i);tick();minion.move(MoverType.SELF,minion.getDeltaMovement());}
             check(minion.position().distanceTo(before)>.1,"spawned minion moves along its configured route with collision stepping");
+            if (mediumAt > waveAt) checkMedium(mediumAt);
             clock(start+9600);tick();check(MonsterManager.snapshot().getAsJsonArray("alive").size()==3,"random large boss spawns at its configured pit at eight minutes");
             if(ox==0) {
                 // The outer veins lie within the corresponding team's tower range. Use the
@@ -908,7 +1001,18 @@ public final class ArenaFixtureChecks implements ModInitializer {
             }
             crystal.damageCooldownTime=0;DamageCalc.dealBasicDamage(attacker,crystal,10_000_000,DamageCalc.Kind.TRUE);
             check(GameManager.get().getPhase()==GameManager.Phase.ENDED && GameManager.get().getWinner()==GameManager.get().factionOf(attacker),"destroying the unlocked enemy crystal declares the correct winner");
-            tick();check(GameManager.get().getPhase()==GameManager.Phase.WAITING && lanes().isEmpty(),"next server tick returns everyone to lobby and clears generated lane entities");
+            long end = server.overworld().getGameTime();
+            long elapsed = GameManager.get().getMatchElapsedTicks(end);
+            int gold = PlayerDataProvider.get(attacker).getGold();
+            GameManager.get().endMatch(defending);
+            clock(end + 99); tick();
+            check(GameManager.get().getPhase() == GameManager.Phase.ENDED
+                    && GameManager.get().getWinner() != defending && GameManager.get().getMatchElapsedTicks(end + 99) == elapsed
+                    && PlayerDataProvider.get(attacker).getGold() == gold && !BaseRules.canBuyAttributes(attacker),
+                    "99 ending ticks preserve frozen winner, duration and wallet");
+            clock(end + 100); tick();
+            check(GameManager.get().getPhase()==GameManager.Phase.WAITING && lanes().isEmpty(),
+                    "tick 100 returns everyone to the lobby and clears generated lane entities");
             check(players.stream().allMatch(p -> p.position().distanceTo(new Vec3(-32.5,64,64.5))<.01),"ending the match uses the shared lobby rather than either battlefield");
             lobby(attacker, "requeue", "");
             check(QueueLobby.snapshot(attacker).position()==1 && players.stream().filter(p -> QueueLobby.snapshot(p).position()>0).count()==1,

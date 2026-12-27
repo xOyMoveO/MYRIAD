@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 640 384" width="640" height="384" role="img" aria-labelledby="name"
+     fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+  <title id="name">万象 · 基础操作图标</title>
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="50" x2="64" y1="16" y2="118">
+      <stop stop-color="#fff6d9"/><stop offset=".55" stop-color="#f9d493"/>
+      <stop offset="1" stop-color="#d69b50"/>
+    </linearGradient>
+    <linearGradient id="jade" x2="0" y2="1">
+      <stop stop-color="#96fff0"/><stop offset="1" stop-color="#1e8aa3"/>
+    </linearGradient>
+    <path id="speaker" d="M14 50H32L58 29V99L32 78H14Z" fill="url(#gold)" stroke-width="5"/>
+    <path id="notch" d="M50 16 53 8H75L78 16L80 23 91 27 98 24 104 21 111 28 107 39
+                               104 45 111 57 120 58V73L110 75 104 85 110 98 99 109
+                               85 103 75 109 73 120H55L53 109 43 104 30 110 18 99
+                               24 86 18 75 8 73V57L18 54 23 43 18 30 30 18 43 24 50 22Z"/>
+  </defs>
+  <g id="play" stroke-width="4">
+    <path d="M37 18 105 64 37 110Z" fill="url(#gold)"/>
+    <path d="M38 20V65L102 64Z" fill="#fffde6" opacity=".68" stroke="none"/>
+  </g>
+  <g id="back" transform="translate(128 0)">
+    <path d="M59 25 20 64 59 103M24 64H109" stroke-width="13"/>
+    <path d="M97 64 106 54 115 64 106 74Z" stroke="none" fill="#8ffdef"/>
+  </g>
+  <g id="close" transform="translate(256 0)" stroke-width="14">
+    <path d="M28 28 100 100M100 28 28 100"/>
+  </g>
+  <g id="gem" transform="translate(384 0)" stroke-width="6">
+    <path d="M64 7 109 64 64 121 19 64Z" fill="#07182f"/>
+    <path d="M64 23 96 64 64 105 32 64Z" fill="url(#jade)" stroke="none"/>
+    <path d="M64 23V105L32 64Z" fill="#0a386b" opacity=".52" stroke="none"/>
+    <path d="M64 23 96 64H64Z" fill="#e0fff9" stroke="none"/>
+    <path d="M64 23 32 64H64Z" fill="#76f3ee" stroke="none"/>
+  </g>
+  <g id="check" transform="translate(512 0)" stroke="#70fff1" stroke-width="16">
+    <path d="M19 66 50 97 111 31"/>
+  </g>
+  <g id="lock" transform="translate(0 128)">
+    <path d="M37 55V39A27 27 0 0 1 91 39V55"/>
+    <path d="M29 51H99L107 59V104L99 112H29L21 104V59Z" fill="url(#gold)" stroke-width="4"/>
+    <path d="M64 78V93" stroke="#122741" stroke-width="9"/>
+    <circle cx="64" cy="76" r="10" fill="#122741" stroke="none"/>
+  </g>
+  <g id="search" transform="translate(128 128)">
+    <circle cx="53" cy="53" r="36"/>
+    <path d="M79 79 111 111" stroke-width="14"/>
+  </g>
+  <g id="music" transform="translate(256 128)">
+    <path d="M44 94V33L104 17V80" stroke-width="10"/>
+    <path d="M44 33 104 17V35L44 51Z" fill="url(#gold)" stroke="none"/>
+    <g fill="url(#gold)" stroke="none">
+      <ellipse transform="rotate(-20 29 95)" cx="29" cy="95" rx="21" ry="16"/>
+      <ellipse transform="rotate(-20 89 81)" cx="89" cy="81" rx="21" ry="16"/>
+    </g>
+  </g>
+  <g id="muted" transform="translate(384 128)">
+    <use xlink:href="#speaker"/><path d="M79 48 111 80M111 48 79 80"/>
+  </g>
+  <g id="fullscreen" transform="translate(512 128)">
+    <path d="M19 48V19H48M80 19H109V48M109 80V109H80M48 109H19V80"/>
+    <path d="M64 51 77 64 64 77 51 64Z" fill="#8ffdef" stroke="none"/>
+  </g>
+  <g id="language" transform="translate(0 256)" stroke-width="8">
+    <circle cx="64" cy="64" r="49"/>
+    <path d="M16 64H112M64 15C36 42 36 86 64 113C92 86 92 42 64 15Z"/>
+  </g>
+  <g id="accessibility" transform="translate(128 256)">
+    <circle cx="64" cy="24" r="13" fill="#8ffdef" stroke="none"/>
+    <path d="M20 46 64 53 108 46M64 55V76M39 111 64 74 89 111" stroke-width="13"/>
+  </g>
+  <g id="replay" transform="translate(256 256)">
+    <path d="M24 49A45 45 0 1 1 23 81M22 20V50H50"/>
+    <path d="M56 49 80 65 56 81Z" fill="#8ffdef" stroke="#8ffdef" stroke-width="5"/>
+  </g>
+  <g id="settings" transform="translate(384 256)">
+    <use xlink:href="#notch" stroke-width="8"/>
+    <circle cx="64" cy="64" r="19" stroke="#8ffdef" stroke-width="10"/>
+  </g>
+  <g id="drop" transform="translate(512 256)">
+    <path d="M20 43 64 87 108 43" stroke-width="13"/>
+  </g>
+</svg>

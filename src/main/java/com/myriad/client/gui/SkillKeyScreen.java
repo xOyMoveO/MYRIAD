@@ -24,6 +24,7 @@ public final class SkillKeyScreen extends Screen {
     private final Screen parent;
     private Runnable next;
     private final boolean settings;
+    private final long entryToken;
     private final long opened = MenuMotion.nowMs();
     private SkillKeyDraft draft;
     private final Button[] rows = new Button[KeyHintOverlay.skills().size()];
@@ -37,6 +38,8 @@ public final class SkillKeyScreen extends Screen {
         this.parent = parent;
         this.next = next;
         settings = parent instanceof ClientOptionsScreen;
+        var lobby = LobbyClient.snapshot();
+        entryToken = lobby == null ? 0 : lobby.queueToken();
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -147,11 +150,18 @@ public final class SkillKeyScreen extends Screen {
             minecraft.gui.setScreen(null);
             return false;
         }
-        if (next != null && lobby.position() > 0) {
+        if (next != null && (lobby == null || lobby.position() > 0 || lobby.queueToken() != entryToken
+                || LobbyClient.party().offer() != 0 || "disabled".equals(lobby.reason()))) {
             onClose();
             return false;
         }
         return true;
+    }
+
+    /** An offer takes priority. A retained screen may resume editing, never a stale join or a key capture. */
+    public void suspendForOffer() {
+        next = null;
+        listening = -1;
     }
 
     @Override public void tick() { activeSession(); }

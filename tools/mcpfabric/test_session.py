@@ -30,6 +30,22 @@ class LifecycleTests(unittest.TestCase):
                           checkout=str(session["ROOT"]), rconPassword="never print this")
         self.path.write_text(json.dumps(self.state))
 
+    def test_duo_requires_both_entrypoints_and_mixins(self):
+        root = self.path.parent
+        resources = root / "resources/main"
+        main = root / "classes/java/main/com/myriad"
+        resources.mkdir(parents=True)
+        main.mkdir(parents=True)
+        (resources / "fabric.mod.json").write_text("{}")
+        (resources / "myriad.mixins.json").write_text(json.dumps(dict(
+            package="com.myriad", mixins=["ServerTest"], client=["ClientTest"])))
+        for name in ("Myriad", "MyriadClient", "ServerTest"):
+            (main / (name + ".class")).write_bytes(b"class")
+        with self.assertRaisesRegex(RuntimeError, "ClientTest"):
+            session["duo_launch_flags"](root)
+        (main / "ClientTest.class").write_bytes(b"class")
+        self.assertEqual(session["duo_launch_flags"](root), ("-x", "compileJava", "-x", "processResources"))
+
     def test_stale_window_and_wrong_checkout(self):
         session["stop_session"]("b"*32)
         with patch.dict(globals_, ROOT=self.path.parent):

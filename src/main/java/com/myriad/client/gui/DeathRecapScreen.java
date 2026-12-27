@@ -13,12 +13,18 @@ import net.minecraft.network.chat.Component;
 /** Non-pausing, wrapped and scrollable. Opens on request so it never interrupts death spectating. */
 public final class DeathRecapScreen extends Screen {
     private final DeathRecapPayload recap;
+    private final Screen parent;
     private int scroll, maximum;
     private int panelX, panelY, panelW, panelH;
     private final long openedAtMs = MenuMotion.nowMs();
     private record Line(Component text, int color) {}
     private record Key(Source source, int kind) {}
-    public DeathRecapScreen(DeathRecapPayload recap) { super(Component.translatable("recap.myriad.title")); this.recap = recap; }
+    public DeathRecapScreen(DeathRecapPayload recap) { this(recap, null); }
+    public DeathRecapScreen(DeathRecapPayload recap, Screen parent) {
+        super(Component.translatable("recap.myriad.title"));
+        this.recap = recap;
+        this.parent = parent;
+    }
     @Override protected void init() {
         panelW = Math.max(180, Math.min(480, width - 24));
         panelH = Math.max(150, Math.min(308, height - 24));
@@ -28,7 +34,7 @@ public final class DeathRecapScreen extends Screen {
                 Component.translatable("gui.done"), b -> onClose()));
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void onClose() { Minecraft.getInstance().setScreenAndShow(null); }
+    @Override public void onClose() { Minecraft.getInstance().setScreenAndShow(parent); }
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
         scroll = Math.clamp(scroll - (int)(dy * 24), 0, maximum); return true;
     }

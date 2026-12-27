@@ -239,14 +239,7 @@ public final class AbilityRuntime {
     }
     public static boolean valid(ServerPlayer p){
         return ModState.isActiveFor(p)&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()
-                &&(TrainingGround.canFight(p)||GameManager.get()!=null&&GameManager.get().preservesPreparedState(p));
-    }
-    /** Preparation is a strict exception for the free tactical anchor, never a general cast bypass. */
-    public static boolean preparationFor(ServerPlayer p,AbilitySkill skill){
-        return skill.getId().equals("rivet_tactical_anchor")&&GameManager.get()!=null&&GameManager.get().preparationFor(p);
-    }
-    private static boolean castPhase(ServerPlayer p,AbilitySkill skill){
-        return TrainingGround.canFight(p)||preparationFor(p,skill);
+                && TrainingGround.canFight(p);
     }
     private static InputFailure controlFailure(ServerPlayer player, PlayerData data) {
         if (data.getBuff("g1_stun") > 0) return InputFailure.STUN;
@@ -261,7 +254,7 @@ public final class AbilityRuntime {
         boolean freeUaRecast = cast.skill.getId().equals("g2_chixiao_ua")
                 && com.myriad.character.skills.chixiao.ChixiaoValor.hasUaRecast(cast.player);
         if (!TrainingMode.isNoCooldown(cast.player) && !cast.skill.cooldownReady(cast)) return InputFailure.COOLDOWN;
-        if (!preparationFor(cast.player, cast.skill) && !freeUaRecast && !TrainingMode.isNoMana(cast.player)
+        if (!freeUaRecast && !TrainingMode.isNoMana(cast.player)
                 && cast.data.getMana() < cast.skill.manaCost(cast)) return InputFailure.MANA;
         return null;
     }
@@ -390,7 +383,7 @@ public final class AbilityRuntime {
      * No client packet supplies this duration; future skill modules may select it explicitly. */
     public static Cast request(ServerPlayer p,PlayerData d,AbilitySkill skill,int windupTicks){
         if(windupTicks<0)throw new IllegalArgumentException("Negative windup");
-        if(!valid(p)||!castPhase(p,skill)||!skill.role().equals(d.getCharacterId())||skill.isPassive())return null;
+        if(!valid(p)||!skill.role().equals(d.getCharacterId())||skill.isPassive())return null;
         var selected=FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()),skill.slot(),d.getSkillLevels());
         if(selected!=skill)return null;
         if(ChixiaoValor.isBracing(p)){InputFailure.CHANNEL.send(p);return null;}
@@ -436,7 +429,7 @@ public final class AbilityRuntime {
     }
     public static void confirm(ServerPlayer p){
         var o=owner(p);var skill=FirstGroupSkills.byId(o.pending);if(skill==null)return;
-        var d=PlayerDataProvider.get(p);if(!valid(p)||!castPhase(p,skill)||!skill.role().equals(d.getCharacterId())){cancel(p);return;}
+        var d=PlayerDataProvider.get(p);if(!valid(p)||!skill.role().equals(d.getCharacterId())){cancel(p);return;}
         if(FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()),skill.slot(),d.getSkillLevels())!=skill){cancel(p);return;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)){InputFailure.UNLEARNED.send(p);cancel(p);return;}
         Cast c=context(p,skill);
@@ -516,7 +509,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.hanze.FrostShatter.tick(p);
         com.myriad.character.skills.hanze.IceBarriers.tick(p);
         com.myriad.character.skills.qingluo.SpiritBuds.tick(p);
-        var passive=passive(p);if(passive!=null&&!inPreparation(p))passive.tickPassive(context(p,passive));
+        var passive=passive(p);if(passive!=null)passive.tickPassive(context(p,passive));
         if(!o.pending.isEmpty()&&now>o.pendingUntil){cancel(p);}
         if(!o.pending.isEmpty()&&now%4==0){var skill=FirstGroupSkills.byId(o.pending);if(skill!=null){Cast c=context(p,skill);Vec3 point=c.point(skill.pointRange(c));
             skill.selectionPose(c,d.getBuff("g1_stun")==0&&!com.myriad.combat.effect.SilenceSystem.isSilenced(p));
@@ -528,7 +521,6 @@ public final class AbilityRuntime {
         if(now%10==0){for(var debuff:new ArrayList<>(DEBUFFS))if(!debuff.target.isAlive()||debuff.target.level()!=p.level()&&debuff.target.isRemoved()||debuff.target.level().getGameTime()>=debuff.until){
             var a=debuff.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(debuff.id);DEBUFFS.remove(debuff);}}
     }
-    private static boolean inPreparation(ServerPlayer p){return !TrainingMode.isEnabled(p)&&GameManager.get()!=null&&GameManager.get().preservesPreparedState(p);}
     public static double ordinarySlowRate(LivingEntity t){
         var a=t.getAttribute(Attributes.MOVEMENT_SPEED);if(a==null)return 1;
         double rate=1;
@@ -593,7 +585,7 @@ public final class AbilityRuntime {
     public static boolean canStartManualCast(ServerPlayer p, AbilitySkill skill) {
         if (p == null || skill == null || skill.isPassive()) return false;
         PlayerData d = PlayerDataProvider.get(p);
-        if (!valid(p) || !castPhase(p, skill) || !skill.role().equals(d.getCharacterId())) return false;
+        if (!valid(p) || !skill.role().equals(d.getCharacterId())) return false;
         if (FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()), skill.slot(), d.getSkillLevels()) != skill) {
             return false;
         }
@@ -803,9 +795,9 @@ public final class AbilityRuntime {
             boolean noCd=TrainingMode.isNoCooldown(player);
             boolean freeUaRecast=skill.getId().equals("g2_chixiao_ua")
                     &&com.myriad.character.skills.chixiao.ChixiaoValor.hasUaRecast(player);
-            boolean noMana=preparationFor(player,skill)||freeUaRecast||TrainingMode.isNoMana(player);
+            boolean noMana=freeUaRecast||TrainingMode.isNoMana(player);
             if(OWNERS.get(player.getUUID())!=owner||(!parallel&&owner.preparing!=this)||owner.level!=player.level()
-                    ||!valid(player)||!castPhase(player,skill)||!skill.role().equals(data.getCharacterId())
+                    ||!valid(player)||!skill.role().equals(data.getCharacterId())
                     ||FirstGroupSkills.resolve(CharacterType.byId(data.getCharacterId()),skill.slot(),data.getSkillLevels())!=skill){cancelCast();return false;}
             InputFailure failure = !skill.canCastWhileControlled() ? controlFailure(player,data) : null;
             if(failure == null && !TrainingMode.isEnabled(player) && !learned(data,skill)) failure = InputFailure.UNLEARNED;

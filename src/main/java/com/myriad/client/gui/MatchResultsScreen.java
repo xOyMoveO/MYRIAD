@@ -1,182 +1,544 @@
 package com.myriad.client.gui;
 
-import com.myriad.client.gui.lobby.LobbyTheme;
-import com.myriad.client.gui.lobby.MenuMotion;
+import static com.myriad.client.gui.astral.Astral.*;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
-import com.myriad.game.Faction;
+import com.myriad.client.audio.InterfaceAudio;
+import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.gui.lobby.AiLobbyScreen;
+import com.myriad.client.gui.lobby.HeroStage;
+import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.overlay.CharacterPortrait;
+import com.myriad.client.state.MatchResultsStore;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
+import com.myriad.network.payload.DeathRecapPayload;
+import com.myriad.network.payload.MatchReportPayload;
+import com.myriad.network.payload.MatchReportPayload.Event;
+import com.myriad.network.payload.MatchReportPayload.Kind;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
+import net.minecraft.client.gui.components.Tooltip;
+import java.util.Locale;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 
-/** A read-only result sheet; only the team rows scroll. */
-public final class MatchResultsScreen extends Screen {
-    private record Row(List<FormattedCharSequence> heading, List<FormattedCharSequence> detail,
-            int textColor, int background) {
-        int height(int lineStep) { return 7 + (heading.size() + detail.size()) * lineStep; }
-    }
-
-    private final MatchResultsPayload results;
-    private List<Row> rows = List.of();
-    private List<FormattedCharSequence> summary = List.of();
-    private int panelX, panelY, outerW, panelH;
-    private final long openedAtMs = MenuMotion.nowMs();
-    private int left, panelWidth, top, bottom, lineStep, scroll, maximum;
+/** A read-only projection of a frozen match. Live intents still go through the lobby and server. */
+public final class MatchResultsScreen extends ResultView {
+    private enum Page { PHOTO, MVP, TABLE, COMPARE, PERSONAL, EVENTS, SHARE, PLAYER }
+    private static final String[] TABS = {"table", "compare", "personal", "events"};
+    private final MatchResultsPayload sheet;
+    private final MatchReportPayload report;
+    private final DeathRecapPayload recap;
+    private final Screen parent;
+    private final List<MatchResultEntry> entries;
+    private final List<Integer> order = new ArrayList<>(), winners = new ArrayList<>();
+    private final List<HeroStage> stages = new ArrayList<>();
+    private final int self, mvp;
+    private final String outcome, arena;
+    private Page page, previous = Page.TABLE;
+    private int x, w, split, top, bottom, unit, selected, offset, capacity, metric;
+    private long since = MenuMotion.nowMs();
+    private Button praise, requeue;
+    private String status = "";
+    private boolean exporting;
+    private int photoFrames = -1;
 
     public MatchResultsScreen(MatchResultsPayload results) {
-        super(Component.translatable("screen.myriad.match_results.title"));
-        this.results = results;
+        this(results, null, null, null, false);
+    }
+
+    public MatchResultsScreen(MatchResultsPayload sheet, MatchReportPayload report, DeathRecapPayload recap,
+                              Screen parent, boolean celebrate) {
+        super("table");
+        this.sheet = sheet;
+        this.report = report;
+        this.recap = recap;
+        this.parent = parent;
+        this.entries = sheet.entries();
+        int mine = -1, best = -1;
+        var player = Minecraft.getInstance().player;
+        for (int i = 0; i < entries.size(); i++) {
+            stages.add(new HeroStage());
+            var row = entries.get(i);
+            if (player != null && !row.ai() && row.name().equals(player.getGameProfile().name())) mine = i;
+            if (!sheet.winner().isBlank() && row.faction().equals(sheet.winner())) winners.add(i);
+            if (report != null && report.seats().get(i).honors().contains("mvp")) best = i;
+        }
+        self = report == null ? mine : report.self();
+        mvp = best;
+        if (mvp >= 0 && winners.contains(mvp)) Collections.swap(winners, winners.indexOf(mvp), winners.size()/2);
+        String side = self < 0 ? "guardian" : entries.get(self).faction();
+        for (boolean ally : new boolean[]{true, false}) for (int i = 0; i < entries.size(); i++)
+            if (entries.get(i).faction().equals(side) == ally) order.add(i);
+        outcome = sheet.winner().isBlank() ? "draw" : self < 0 ? "table" : side.equals(sheet.winner()) ? "win" : "loss";
+        arena = report == null ? "—" : map(report.arena());
+        selected = self < 0 ? 0 : self;
+        page = celebrate && report != null && !winners.isEmpty() && Astral.enabled() ? Page.PHOTO : Page.TABLE;
+        if (page == Page.TABLE && parent == null) InterfaceAudio.results();
+    }
+
+    private boolean live() { return parent == null && sheet == MatchResultsStore.latest(); }
+    private boolean show() { return page == Page.PHOTO || page == Page.MVP; }
+    private void open(Page next) {
+        if (parent == null && page != next) {
+            if (next == Page.MVP) InterfaceAudio.mvp(entries.get(mvp).character());
+            else if (show() && next == Page.TABLE) InterfaceAudio.results();
+        }
+        photoFrames = -1;
+        page = next;
+        since = MenuMotion.nowMs();
+        offset = 0;
+        status = "";
+        rebuildWidgets();
     }
 
     @Override protected void init() {
-        outerW = Math.max(200, Math.min(548, width - 24));
-        panelH = Math.max(160, Math.min(316, height - 24));
-        panelX = (width - outerW) / 2;
-        panelY = (height - panelH) / 2;
-        panelWidth = Math.max(20, outerW - 20);
-        left = panelX + 10;
-        int wrap = Math.max(1, panelWidth - 22);
-        lineStep = font.lineHeight + 3;
-        int minutes = results.durationSeconds() / 60;
-        int seconds = results.durationSeconds() % 60;
-        var winner = Faction.byId(results.winner());
-        Component summaryText = winner == null ? Component.translatable("screen.myriad.match_results.draw", minutes, seconds)
-                : Component.translatable("screen.myriad.match_results.summary", winner.displayName(), minutes, seconds);
-        if (results.hasAi() && results.aiSummary() != null && !results.aiSummary().isBlank()) {
-            summaryText = summaryText.copy().append(" · ").append(results.aiSummary());
+        requeue = praise = null;
+        unit = Math.clamp(height / 15, 16, 32);
+        bottom = height - unit - Math.max(7, height/22);
+        if (show()) {
+            int bw = Math.min(132, (width - 24)/3);
+            action(width-8-bw, bottom, bw, unit, tr("skip"), true, () -> open(Page.TABLE));
+            if (page == Page.PHOTO) {
+                action(8, bottom, bw, unit, tr("photo_save"), false, () -> photoFrames = 0);
+                if (mvp >= 0) action((width-bw)/2, bottom, bw, unit, tr("show_mvp"), false, () -> open(Page.MVP));
+            }
+            return;
         }
-        summary = font.split(summaryText, panelWidth - 4);
-        top = panelY + 30 + summary.size() * lineStep + 4;
-        bottom = Math.max(top + 16, panelY + panelH - 35);
-
-        rows = wrapRows(results.entries(), font, wrap);
-        int contentHeight = 6 + rows.stream().mapToInt(row -> row.height(lineStep)).sum();
-        maximum = Math.max(0, contentHeight - Math.max(1, bottom - top - 6));
-        scroll = Math.clamp(scroll, 0, maximum);
-
-        int w = Math.min(112, (panelWidth - 8) / 2);
-        int btnY = panelY + panelH - 27;
-        addRenderableWidget(LobbyTheme.button(width / 2 - w - 3, btnY, w, 19,
-                Component.translatable("lobby.myriad.results.lobby"), b -> LobbyClient.openLobby()));
-        addRenderableWidget(LobbyTheme.primaryButton(width / 2 + 3, btnY, w, 19,
-                Component.translatable(results.soloRematchAvailable() ? "lobby.myriad.results.solo_rematch" : "lobby.myriad.results.requeue"),
-                b -> {
-                    if (results.soloRematchAvailable()) {
-                        LobbyClient.sendAiAction("solo_rematch", 0L, "", "");
-                        LobbyClient.openLobby();
-                    } else if (results.hasAi()) {
-                        Minecraft.getInstance().setScreenAndShow(new com.myriad.client.gui.lobby.AiLobbyScreen(null));
-                    } else {
-                        LobbyClient.send("requeue", "");
-                        LobbyClient.openLobby();
-                    }
-                }));
+        split = width >= 490 && height >= 205 && Astral.enabled() ? Math.min((int)(width*.42), width-305) : 0;
+        int pad = Math.max(8, (width-split)/24);
+        x = split + pad;
+        w = width - x - pad;
+        int navY = Math.max(27, height/8);
+        top = navY + unit + 6 + (sheet.hasAi() ? 13 : 0);
+        for (int i = 0; i < 4; i++) {
+            Page target = Page.values()[i+2];
+            tab(x + w*i/4, navY, w/4-2, unit, tr(TABS[i]), page == target, () -> open(target));
+        }
+        int gap = Math.max(4, w/26), bw = (w-2*gap)/3;
+        action(x, bottom, bw, unit, tr("save"), false, () -> open(Page.SHARE));
+        if (parent == null) {
+            action(x+bw+gap, bottom, bw, unit, Component.translatable("lobby.myriad.results.lobby"), false, LobbyClient::openLobby);
+            requeue = action(x+2*(bw+gap), bottom, bw, unit, sheet.hasAi() && !sheet.soloRematchAvailable()
+                    ? tr("ai") : Component.translatable(sheet.soloRematchAvailable()
+                    ? "lobby.myriad.results.solo_rematch" : "lobby.myriad.results.requeue"), true, this::requeue);
+            requeue.active = canRequeue();
+            if (!LobbyClient.party().members().isEmpty()) requeue.setTooltip(
+                    Tooltip.create(Component.translatable("archive.myriad.notReady")));
+        } else {
+            action(x+bw+gap, bottom, bw, unit, tr("history"), true, this::onClose);
+            action(x+2*(bw+gap), bottom, bw, unit, tr("photo"), false, () -> open(Page.PHOTO)).active = !winners.isEmpty();
+        }
+        if (entries.isEmpty()) return;
+        switch (page) {
+            case TABLE, COMPARE -> table();
+            case PLAYER -> playerActions();
+            case SHARE -> shareActions();
+            case EVENTS -> events();
+            case PERSONAL -> {
+                if (recap != null) action(x+w-88, bottom-22, 88, 18, tr("recap"), false,
+                        () -> minecraft.setScreenAndShow(new DeathRecapScreen(recap, this)));
+            }
+            default -> {}
+        }
     }
 
-    private static List<Row> wrapRows(List<MatchResultEntry> entries, Font font, int wrap) {
-        var rows = new ArrayList<Row>();
-        String currentFaction = null;
-        for (var entry : entries.stream()
-                .sorted(Comparator.comparing(MatchResultEntry::faction).thenComparing(MatchResultEntry::name)).toList()) {
-            if (!entry.faction().equals(currentFaction)) {
-                currentFaction = entry.faction();
-                var team = Faction.byId(currentFaction);
-                var teamName = team == null ? Component.literal("—") : team.displayName();
-                rows.add(new Row(font.split(teamName, wrap), List.of(),
-                        team == null ? 0xFFAAAAAA : team.argb(), 0xCC152536));
+    private boolean canRequeue() {
+        var state = LobbyClient.snapshot();
+        if (!live() || state == null || state.participant() || state.position() > 0
+                || "disabled".equals(state.reason()) || minecraft.player == null) return false;
+        if (sheet.hasAi()) return true;
+        var party = LobbyClient.party().members();
+        return party.size() <= state.capacity()/2 && party.stream().allMatch(member ->
+                member.leader() ? member.id().equals(minecraft.player.getUUID()) : member.ready());
+    }
+
+    private void requeue() {
+        if (!canRequeue()) return;
+        if (sheet.soloRematchAvailable()) LobbyClient.sendAiAction("solo_rematch", 0L, "", "");
+        else if (sheet.hasAi()) { minecraft.setScreenAndShow(new AiLobbyScreen(null)); return; }
+        else LobbyClient.send("requeue", "");
+        LobbyClient.openLobby();
+    }
+
+    private void paginate(int count, int area, int minRow) {
+        boolean pages = count*minRow > area;
+        capacity = pages ? Math.max(1, (area-17)/minRow) : Math.max(1, count);
+        offset = Math.max(0, Math.min((count-1)/capacity*capacity, offset/capacity*capacity));
+        if (pages) {
+            tab(x, bottom-17, w/2-2, 15, tr("prev"), false, () -> turn(-1)).active = offset > 0;
+            tab(x+w/2, bottom-17, w/2, 15, tr("next"), false, () -> turn(1)).active = offset+capacity < count;
+        }
+    }
+
+    private void turn(int step) {
+        offset += step*capacity;
+        rebuildWidgets();
+    }
+
+    private void table() {
+        if (page == Page.COMPARE) {
+            tab(x, top, w, 16, tr("metric", tr("stat." + metric)), true, () -> {
+                metric = (metric+1) % 11; rebuildWidgets();
+            });
+            top += 18;
+        }
+        int header = Math.clamp(height/22, 12, 25);
+        int area = bottom-top-2*header-5;
+        paginate(entries.size(), area, 17);
+        int rowH = Math.clamp((area - (capacity < entries.size() ? 17 : 0))/capacity, 16, 46);
+        int y = top;
+        String team = "";
+        for (int n = offset; n < Math.min(order.size(), offset+capacity); n++) {
+            int index = order.get(n);
+            var row = entries.get(index);
+            if (!row.faction().equals(team)) {
+                team = row.faction();
+                String side = team;
+                var group = entries.stream().filter(r -> r.faction().equals(side)).toList();
+                int kills = group.stream().mapToInt(MatchResultEntry::kills).sum();
+                int gold = group.stream().mapToInt(MatchResultEntry::gold).sum();
+                boolean ours = self >= 0 && entries.get(self).faction().equals(team);
+                int color = ours ? 0xff70c5ff : 0xffff9494;
+                String title = tr(ours ? "ours" : "enemy").getString() + "  " + kills;
+                int cy = y + header/2;
+                addRenderableOnly((g, mx, my, tick) -> {
+                    label(g, title, x+4, cy, w*36/100, color);
+                    if (page == Page.TABLE) {
+                        center(g, "K / D / A", x+w*36/100, cy, w*25/100, MUTED);
+                        center(g, tr("gold").getString(), x+w*61/100, cy, w*17/100, MUTED);
+                        center(g, tr("honors").getString(), x+w*78/100, cy, w*22/100, MUTED);
+                    } else center(g, tr("total_gold", fmt(gold)).getString(), x+w/2, cy, w/2, GOLD);
+                    g.fill(x, cy+header/2-1, x+w, cy+header/2, 0x807e7059);
+                });
+                y += header;
             }
-            Component identity;
-            if (entry.ai()) {
-                // Avoid duplicating hero name since AI display name is already "[AI] <Hero>".
-                String tag = entry.aiTag() == null || entry.aiTag().isBlank() ? "" : " · " + entry.aiTag();
-                identity = Component.literal(entry.name() + tag)
-                        .append(Component.translatable("screen.myriad.match_results.identity",
-                                entry.level(), entry.kills(), entry.deaths(), entry.assists(), entry.gold()));
+            addRenderableWidget(new EntryButton(index, y, rowH));
+            y += rowH;
+        }
+    }
+
+    private class EntryButton extends Button {
+        private final int index;
+        private final MatchResultEntry row;
+        private final String title, stats, badge, identity;
+        private final CharacterType role;
+        private final int value, max;
+        private final Component tooltip;
+        EntryButton(int i, int y, int h) {
+            super(MatchResultsScreen.this.x, y, MatchResultsScreen.this.w, h, Component.literal(entries.get(i).name()
+                    + " " + kda(entries.get(i))), b -> select(i), DEFAULT_NARRATION);
+            index = i;
+            row = entries.get(i);
+            role = CharacterType.byId(row.character());
+            title = row.ai() && !row.name().contains("AI") ? "[AI] " + row.name() : row.name();
+            stats = kda(row);
+            badge = firstHonor(i);
+            identity = "Lv." + row.level() + "  " + hero(row.character());
+            value = value(i, metric);
+            max = order.stream().mapToInt(j -> value(j, metric)).max().orElse(1);
+            tooltip = Component.literal(title + " · " + identity + (row.ai() ? " · " + row.aiTag() : "")
+                    + "   " + stats + "   " + fmt(row.gold()) + "   " + honors(i))
+                    .append("\n").append(Component.translatable("screen.myriad.match_results.combat",
+                            row.heroDamage(), row.damageTaken(), row.healingReceived()));
+        }
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            boolean hot = isHoveredOrFocused();
+            if (hot || index == self) {
+                g.fill(x, y+1, x+w, y+h-1, hot ? 0xc4265269 : 0xd6123845);
+                g.outline(x, y+1, w, h-2, hot ? JADE : GOLD);
+            }
+            int size = h-5, cy = y+h/2, tx = x+size+7;
+            CharacterPortrait.draw(g, role, x+3, y+2, size, 1);
+            int nameW = w*36/100 - size - 9;
+            float scale = Math.clamp(h / 28f, .9f, 1.6f);
+            int dy = Math.round(5f * scale);
+            fit(g, Astral.body(Component.literal(title)), tx, h >= 21 ? cy-dy : cy, nameW, WHITE, scale, false);
+            if (h >= 21) fit(g, Astral.body(Component.literal(identity)), tx, cy+dy, nameW, MUTED, scale*.87f, false);
+            if (page == Page.TABLE) {
+                fit(g, Astral.digits(Component.literal(stats)), x+w*36/100, cy, w*25/100, WHITE, scale*1.1f, true);
+                fit(g, Astral.digits(Component.literal(fmt(row.gold()))), x+w*61/100, cy, w*17/100, WHITE, scale*1.1f, true);
+                fit(g, Astral.heading(Component.literal(badge)), x+w*78/100, cy, w*22/100, GOLD, scale, true);
             } else {
-                Component role = entry.character().isBlank() ? Component.literal("-")
-                        : Component.translatable("character.myriad." + entry.character());
-                identity = Component.literal(entry.name()).append(" · ").append(role)
-                        .append(Component.translatable("screen.myriad.match_results.identity",
-                                entry.level(), entry.kills(), entry.deaths(), entry.assists(), entry.gold()));
+                int bx = x+w*39/100, bw = w*38/100;
+                g.fill(bx, cy-2, bx+bw, cy+2, 0xff223451);
+                if (value > 0) g.fill(bx, cy-2, bx+(int)((long)bw*value/max), cy+2,
+                        self >= 0 && row.faction().equals(entries.get(self).faction()) ? 0xff70c5ff : 0xffff9494);
+                center(g, fmt(value), x+w*78/100, cy, w*22/100, GOLD);
             }
-            Component combat = Component.translatable("screen.myriad.match_results.combat",
-                    entry.heroDamage(), entry.damageTaken(), entry.healingReceived());
-            rows.add(new Row(font.split(identity, wrap), font.split(combat, wrap), 0xFFF2F4F7, 0xA8121B27));
+            if (hot && (isFocused() || mx <= tx + nameW)) {
+                int available = split > 0 ? split-18 : Math.min(width-24, 310);
+                g.setTooltipForNextFrame(font.split(tooltip, available), split > 0 ? 0 : mx, my);
+            }
         }
-        return rows;
     }
 
-    @Override public boolean isPauseScreen() { return false; }
+    private void select(int i) {
+        selected = i;
+        previous = page;
+        open(Page.PLAYER);
+    }
 
-    @Override public void onClose() { Minecraft.getInstance().setScreenAndShow(null); }
+    private int value(int i, int key) {
+        var r = entries.get(i);
+        var s = report == null ? null : report.seats().get(i);
+        return switch (key) {
+            case 0 -> r.heroDamage();
+            case 1 -> r.damageTaken();
+            case 2 -> s == null ? -1 : s.healing();
+            case 3 -> s == null ? -1 : s.shielding();
+            case 4 -> s == null ? -1 : s.control();
+            case 5 -> s == null ? -1 : s.building();
+            case 6 -> r.gold();
+            case 7 -> r.healingReceived();
+            case 8 -> s == null ? -1 : s.camps();
+            case 9 -> s == null ? -1 : s.casts();
+            default -> r.kills() + r.assists();
+        };
+    }
 
+    private String firstHonor(int i) {
+        if (report == null || report.seats().get(i).honors().isEmpty()) return "—";
+        return honor(report.seats().get(i).honors().getFirst());
+    }
+    private String honors(int i) {
+        if (report == null) return "—";
+        return report.seats().get(i).honors().stream().map(ResultView::honor).collect(Collectors.joining(" · "));
+    }
+
+    private void playerActions() {
+        int bw = (w-8)/3;
+        action(x, bottom-23, bw, 19, Component.translatable("gui.back"), false, () -> open(previous));
+        if (!live() || report == null || selected == self || entries.get(selected).ai()) return;
+        var id = report.seats().get(selected).id();
+        praise = action(x+bw+4, bottom-23, bw, 19, tr("praise"), true, () -> MatchResultsStore.praise(report, id));
+        var party = LobbyClient.party().members();
+        var state = LobbyClient.snapshot();
+        if (entries.get(selected).faction().equals(entries.get(self).faction()) && state != null
+                && state.position() <= 0 && party.size() < state.capacity()/2
+                && party.stream().noneMatch(m -> m.id().equals(id))
+                && (party.isEmpty() || party.stream().anyMatch(m -> m.leader() && m.id().equals(minecraft.player.getUUID()))))
+            action(x+2*bw+8, bottom-23, bw, 19, tr("invite"), false, () -> {
+                LobbyClient.invite(id); LobbyClient.openLobby();
+            });
+    }
+
+    private void events() {
+        if (report == null || report.events().isEmpty()) return;
+        var events = report.events();
+        int area = bottom-top-5;
+        if (report.truncated()) top += 11;
+        paginate(events.size(), area - (report.truncated() ? 11 : 0), 26);
+        int y = top;
+        for (int i = offset; i < Math.min(offset+capacity, events.size()); i++) {
+            var event = events.get(i);
+            String key = "event." + event.kind().name().toLowerCase(Locale.ROOT);
+            String heading = clock(event.second()) + "    " + tr(key).getString() + "   " + name(event.actor())
+                    + (event.victim() < 0 ? "" : "  ›  " + name(event.victim()));
+            var detail = detail(event);
+            int cy = y+7;
+            addRenderableOnly((g, mx, my, tick) -> {
+                g.fill(x+4, cy-6, x+5, cy+19, 0xff4f6478);
+                g.fill(x+3, cy-1, x+6, cy+2, JADE);
+                label(g, heading, x+12, cy, w-14, GOLD);
+                label(g, detail, x+12, cy+11, w-14, MUTED);
+                if (mx >= x && mx < x+w && my >= cy-6 && my < cy+19 && font.width(detail) > w-14)
+                    g.setTooltipForNextFrame(font.split(Component.literal(detail), Math.min(width-24, 290)), mx, my);
+            });
+            y += 26;
+        }
+    }
+    private String name(int i) { return i < 0 || i >= entries.size() ? "" : entries.get(i).name(); }
+    private String detail(Event e) {
+        if (e.kind() == Kind.START) return arena;
+        if (e.kind() == Kind.END) return tr(outcome).getString();
+        String source = e.source().isEmpty() ? "" : Component.translatable(
+                e.kind() == Kind.RESOURCE ? e.source() : "skill.myriad." + e.source()).getString() + "  ";
+        String helpers = e.helpers().isEmpty() ? "" : "   " + tr("assist", e.helpers().stream()
+                .map(this::name).collect(Collectors.joining(", "))).getString();
+        return source + "X " + e.x() + "  Z " + e.z() + (e.gold() >= 0 ? "   +" + e.gold() + " G" : "") + helpers;
+    }
+
+    private void shareActions() {
+        int bw = (w-6)/2;
+        action(x, bottom-25, bw, 20, tr("landscape"), false, () -> save(false)).active = self >= 0;
+        action(x+bw+6, bottom-25, bw, 20, tr("portrait"), true, () -> save(true)).active = self >= 0;
+    }
+    private void save(boolean portrait) {
+        if (exporting || self < 0) return;
+        exporting = true;
+        status = tr("saving").getString();
+        var r = entries.get(self);
+        var data = new ResultCard(r.character(), hero(r.character()), tr(outcome).getString(),
+                arena + (sheet.hasAi() ? "  AI" : ""), clock(sheet.durationSeconds()), kda(r), honors(self),
+                tr("contribution", fmt(r.heroDamage()), fmt(r.damageTaken()), fmt(r.gold())).getString());
+        data.save(minecraft.gameDirectory.toPath(), portrait).whenCompleteAsync((path, error) -> {
+            exporting = false;
+            status = error == null ? tr("exported", path.getFileName().toString()).getString() : tr("io_error").getString();
+        }, minecraft);
+    }
+    @Override public void tick() {
+        if (photoFrames >= 0) {
+            if (photoFrames >= 2) {
+                photoFrames = -1;
+                Screenshot.grab(minecraft, false);
+            }
+            return;
+        }
+        if (show() && parent == null && MenuMotion.nowMs() - since >= 5000) {
+            open(page == Page.PHOTO && mvp >= 0 ? Page.MVP : Page.TABLE);
+        }
+        if (requeue != null) requeue.active = canRequeue();
+        if (praise != null && MatchResultsStore.praised(report.seats().get(selected).id())) {
+            praise.active = false;
+            praise.setMessage(tr("sent"));
+        }
+    }
+    @Override public void removed() {
+        if (parent == null) InterfaceAudio.dismissResults();
+        super.removed();
+    }
+    @Override public void onClose() {
+        if (show() || page == Page.SHARE) open(Page.TABLE);
+        else if (page == Page.PLAYER) open(previous);
+        else minecraft.setScreenAndShow(parent);
+    }
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (dy == 0 || maximum == 0) return super.mouseScrolled(x, y, dx, dy);
-        scroll = Math.clamp(scroll - (int) Math.round(dy * 28), 0, maximum);
-        return true;
+        if (dy == 0 || page != Page.TABLE && page != Page.COMPARE && page != Page.EVENTS) return false;
+        turn(dy > 0 ? -1 : 1); return true;
+    }
+    @Override public boolean keyPressed(KeyEvent key) {
+        if (key.key() == InputConstants.KEY_PAGEUP || key.key() == InputConstants.KEY_PAGEDOWN)
+            return mouseScrolled(0, 0, 0, key.key() == InputConstants.KEY_PAGEUP ? 1 : -1);
+        return super.keyPressed(key);
     }
 
-    @Override public boolean keyPressed(KeyEvent event) {
-        if (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN) {
-            int page = Math.max(1, bottom - top - lineStep);
-            scroll = Math.clamp(scroll + (event.key() == InputConstants.KEY_PAGEUP ? -page : page), 0, maximum);
-            return true;
-        }
-        return super.keyPressed(event);
-    }
-
-    @Override public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
-        LobbyTheme.beginFloating(gui, openedAtMs, width, height);
-        LobbyTheme.panel(gui, false, panelX, panelY, outerW, panelH);
-        LobbyTheme.header(gui, font, panelX, panelY, outerW, title, null, LobbyTheme.GOLD);
-        var player=Minecraft.getInstance().player;
-        if (player!=null && outerW>font.width(title)+60 && results.entries().stream().anyMatch(e ->
-                e.character().equals("cendu") && e.faction().equals(results.winner())
-                && e.name().equals(player.getGameProfile().name())))
-            CenduEmblem.draw(gui,panelX+outerW-21,panelY+14,17,true);
-        if (player!=null && outerW>font.width(title)+60 && results.entries().stream().anyMatch(e ->
-                e.character().equals("sulan") && e.faction().equals(results.winner())
-                && e.name().equals(player.getGameProfile().name())))
-            SulanEmblem.draw(gui,panelX+outerW-21,panelY+14,17,true);
-        int y = panelY + 30;
-        for (var line : summary) {
-            gui.centeredText(font, line, width / 2, y, LobbyTheme.TEXT);
-            y += lineStep;
-        }
-        LobbyTheme.subpanel(gui, left, top, panelWidth, bottom - top, false);
-        gui.enableScissor(left + 3, top + 3, left + panelWidth - 7, bottom - 3);
-        y = top + 4 - scroll;
-        for (Row row : rows) {
-            int rowHeight = row.height(lineStep);
-            if (y >= bottom) break;
-            if (y + rowHeight > top) {
-                gui.fill(left + 4, y, left + panelWidth - 8, y + rowHeight - 2, row.background());
-                int lineY = y + 4;
-                for (var line : row.heading()) {
-                    gui.text(font, line, left + 9, lineY, row.textColor());
-                    lineY += lineStep;
-                }
-                for (var line : row.detail()) {
-                    gui.text(font, line, left + 9, lineY, LobbyTheme.MUTED);
-                    lineY += lineStep;
-                }
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float tick) {
+        if (show()) celebration(g);
+        else {
+            g.fillGradient(0, 0, width, height, INK, 0xff0d1d33);
+            int focus = page == Page.PLAYER ? selected : page == Page.PERSONAL || page == Page.SHARE
+                    ? self : mvp >= 0 ? mvp : self;
+            if (split > 0 && focus >= 0) portrait(g, focus);
+            String heading = split > 0 ? arena : tr(outcome).getString() + " · " + arena;
+            int cy = Math.max(13, height/15);
+            heading(g, heading, x, cy, w*65/100, GOLD, Math.clamp(height/220f, 1f, 2.1f));
+            long allies = entries.stream().filter(e -> e.faction().equals("guardian")).count();
+            String time = allies + "v" + (entries.size()-allies) + "     " + clock(sheet.durationSeconds());
+            center(g, time, x+w*67/100, cy, w*33/100, GOLD);
+            if (sheet.hasAi()) {
+                String ai = "AI  " + sheet.aiSummary();
+                center(g, ai, x, top - (page == Page.COMPARE ? 27 : 9), w, JADE);
+                if (font.width(ai) > w && my < top && my >= top - 30)
+                    g.setTooltipForNextFrame(font.split(Component.literal(ai), width-24), mx, my);
             }
-            y += rowHeight;
+            if (entries.isEmpty()) center(g, tr("missing").getString(), x, top+16, w, MUTED);
+            else switch (page) {
+                case PLAYER -> personal(g, selected);
+                case PERSONAL -> personal(g, self);
+                case SHARE -> {
+                    center(g, tr("private").getString(), x, top+14, w, JADE);
+                    center(g, status, x, top+31, w, GOLD);
+                }
+                case EVENTS -> {
+                    if (report == null) center(g, tr("missing").getString(), x, top+16, w, MUTED);
+                    else if (report.truncated()) center(g, tr("truncated").getString(), x, top-6, w, MUTED);
+                }
+                default -> {}
+            }
         }
-        gui.disableScissor();
-        LobbyTheme.scrollbar(gui, left + panelWidth - 5, top + 4, bottom - top - 8, scroll, maximum,
-                Math.max(1, bottom - top - 6));
-        LobbyTheme.divider(gui, panelX + 10, panelY + panelH - 31, outerW - 20);
-        super.extractRenderState(gui, mouseX, mouseY, partialTick);
-        LobbyTheme.endFloating(gui);
+        if (photoFrames >= 0) photoFrames++;
+        else super.extractRenderState(g, mx, my, tick);
+    }
+
+    private void portrait(GuiGraphicsExtractor g, int i) {
+        var row = entries.get(i);
+        g.enableScissor(0, 0, split, height);
+        if ("tianxing".equals(row.character())) {
+            int art = Math.round(height*16f/9);
+            Astral.image(g, "thunder", split/2 - Math.round(.459f*art), 0, art, height);
+        } else {
+            int size = Math.max(split, height);
+            CharacterPortrait.draw(g, CharacterType.byId(row.character()), (split-size)/2, (height-size)/3, size, 1);
+        }
+        g.fillGradient(0, 0, split, height/3, 0xd5040f24, 0x00040f24);
+        g.fillGradient(0, height/2, split, height, 0x00040f24, 0xfa040e20);
+        g.disableScissor();
+        int pad = Math.max(8, split/12), span = split-2*pad;
+        heading(g, tr(outcome).getString(), pad, height/11, span, outcome.equals("loss") ? MUTED : GOLD,
+                Math.clamp(height*.008f, 1.7f, 5f));
+        String title = firstHonor(i);
+        if (!title.equals("—")) {
+            int size = Math.max(17, height/10);
+            Astral.icon(g, "gem", pad, height*3/4-size/2, size);
+            heading(g, title, pad+size+4, height*3/4, span-size, GOLD, Math.clamp(height*.007f, 1.4f, 4f));
+        }
+        heading(g, hero(row.character()), pad, height*84/100, span, WHITE, Math.clamp(height*.005f, 1.3f, 3f));
+        label(g, row.name(), pad, height*90/100, span, WHITE);
+        label(g, "K / D / A     " + kda(row), pad, height*96/100, span, GOLD);
+        if (i == self && outcome.equals("win")) {
+            if ("cendu".equals(row.character())) CenduEmblem.draw(g, split-17, 17, 18, true);
+            if ("sulan".equals(row.character())) SulanEmblem.draw(g, split-17, 17, 18, true);
+        }
+    }
+
+    private void celebration(GuiGraphicsExtractor g) {
+        Astral.scene(g, "starfield", width, height);
+        g.fillGradient(0, 0, width, height, 0x22051225, 0x74051225);
+        g.fillGradient(0, height*3/5, width, height, 0x00051225, 0xe3051225);
+        String title = page == Page.PHOTO ? tr("photo").getString() : "M V P";
+        fit(g, Astral.heading(Component.literal(title)), 8, height/10, width-16, GOLD, Math.clamp(height/110f, 1.5f, 4f), true);
+        int count = page == Page.PHOTO ? winners.size() : 1;
+        int slot = Math.min(width / Math.max(1, count), height*2/3);
+        for (int j = 0; j < count; j++) {
+            int i = page == Page.PHOTO ? winners.get(j) : mvp;
+            var row = entries.get(i);
+            int left = (width-count*slot)/2+j*slot;
+            int y = height/6 + (i == mvp ? 0 : height/18);
+            int h = height*63/100 - y;
+            if (report != null) stages.get(i).drawWinner(g, CharacterType.byId(row.character()),
+                    report.seats().get(i).id(), left, y, slot, h);
+            center(g, (i == mvp ? "MVP  " : "") + hero(row.character()), left, height*65/100, slot-3, i == mvp ? GOLD : JADE);
+            if (photoFrames < 0) center(g, row.name(), left, height*65/100+12, slot-3, WHITE);
+            else Astral.icon(g, "gem", left+slot/2-6, height*65/100+6, 12);
+            if (page == Page.MVP) {
+                String text = "K / D / A    " + kda(row) + "     " + tr("contribution",
+                        fmt(row.heroDamage()), fmt(row.damageTaken()), fmt(row.gold())).getString();
+                center(g, text, 8, height*65/100+26, width-16, GOLD);
+            }
+        }
+    }
+
+    private void personal(GuiGraphicsExtractor g, int i) {
+        if (i < 0) { center(g, tr("missing").getString(), x, top+14, w, MUTED); return; }
+        var row = entries.get(i);
+        var seat = report == null ? null : report.seats().get(i);
+        String grade = i == self && report != null && !report.privateGrade().isBlank()
+                ? "   " + tr("grade", report.privateGrade()).getString() : "";
+        label(g, row.name() + "   " + hero(row.character()) + "   Lv." + row.level() + "   "
+                + kda(row) + grade, x, top + 6, w, GOLD);
+        label(g, (row.ai() ? "AI   " + row.aiTag() : honors(i)), x, top + 17, w, JADE);
+        int area = bottom - top - 50;
+        int step = Math.clamp(area/4, 10, 18);
+        String sources = seat == null ? "—" : fmt(seat.basicDamage()) + " / " + fmt(seat.skillDamage());
+        for (int j = 0; j < 12; j++) {
+            int cx = x+w*(j%3)/3, cy = top+30+(j/3)*step;
+            label(g, j == 11 ? tr("sources", sources).getString() : tr("stat." + j).getString() + "   " + fmt(value(i,j)),
+                    cx, cy, w/3-4, j%3 == 0 ? GOLD : WHITE);
+        }
+        int graphY = top+30+4*step, graphH = bottom-graphY-24;
+        if (graphH >= 43 && seat != null && !seat.samples().isEmpty()) {
+            new ResultCharts(g, font, sheet, report, i).draw(x, graphY, w, graphH);
+        }
     }
 }

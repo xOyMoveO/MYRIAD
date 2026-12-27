@@ -1,35 +1,45 @@
 package com.myriad.client;
 
+import com.myriad.client.audio.InterfaceAudio;
+import com.myriad.client.audio.MusicSequence.Review;
+import com.myriad.client.audio.MusicSequence;
+import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.integration.RealmClientParticipation;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.LobbyHudPolicy;
 import com.myriad.game.GameManager;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
+import com.myriad.network.payload.MatchScenePayload;
 import com.myriad.registry.ModSounds;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 
-/**
- * 客户端专属大厅与对局 BGM 控制器：
- * <ul>
- *   <li>万象大厅（{@code myriad:lobby}）：随机轮播三首大厅专属背景音乐并在大厅 HUD 显示当前曲名；</li>
- *   <li>选人阶段（队列 {@code DraftScreen} 与旧版 {@code PickScreen}）：循环播放英雄选择 BGM；</li>
- *   <li>全员锁角进入 10 秒泉水准备期并衔接正式开战：单次播放「开局等待 · 开战鸣鼓」，跨开战无缝延续；</li>
- *   <li>对局结算收到权威胜负结果：按本机玩家阵营播放「对战胜利 · 凯旋」或「对战失败 · 败阵」；</li>
- *   <li>重开、进入训练场、关闭模组或断线时平滑淡出/立即停止，播放期间压制原版随机音乐。</li>
- * </ul>
+/** One client music deck, shared by title, lobby, draft, server-timed scenes and post-match review.
+ * The lobby introduction leads into the existing shuffled playlist. One outgoing stream may fade.
  */
 public final class MatchBgm {
     public enum Track {
+        TITLE("title", true),
+        LOBBY("lobby", false),
+        MATCH("match", false),
+        DRAFT("draft", true),
+        OPENING("opening", false),
+        WON("victory", false),
+        LOST("defeat", false),
+        MVP("mvp", false),
+        RESULTS("results", false),
         HERO_SELECT(ModSounds.BGM_HERO_SELECT, true, 0.78f, null, false),
         MATCH_START(ModSounds.BGM_MATCH_START, false, 0.85f, null, false),
         VICTORY(ModSounds.BGM_MATCH_VICTORY, false, 0.85f, null, false),
@@ -50,6 +60,11 @@ public final class MatchBgm {
             this.baseGain = baseGain;
             this.titleKey = titleKey;
             this.lobby = lobby;
+        }
+
+        Track(String name, boolean looping) {
+            this(() -> SoundEvent.createVariableRangeEvent(Identifier.parse("myriad:bgm_astral_" + name)),
+                    looping, .75f, name.equals("lobby") ? "bgm.myriad.astral_lobby" : null, name.equals("lobby"));
         }
 
         public boolean isLobby() {
@@ -96,7 +111,49 @@ public final class MatchBgm {
     private static int lobbyGapTicks;
     private static boolean wasInLobby;
 
+    private static final MusicSequence SEQUENCE = new MusicSequence();
+    private static boolean lobbyIntro;
+
     private MatchBgm() {}
+
+    public static void matched() { SEQUENCE.matched(MenuMotion.nowMs()); }
+
+    public static boolean showMvp() { return SEQUENCE.open(Review.MVP); }
+
+    public static boolean showResults() { return SEQUENCE.open(Review.RESULTS); }
+
+    public static boolean dismissResults() {
+        if (!SEQUENCE.close()) return false;
+        if (currentTrack == Track.MVP || currentTrack == Track.RESULTS) fadeOutCurrent(5);
+        return true;
+    }
+
+    public static void onScene(MatchScenePayload payload) {
+        switch (payload.stage()) {
+            case OPENING -> {
+                SEQUENCE.begin();
+                matchStartPlayed = payload.remainingTicks() < 90;
+                pendingMatchStart = !matchStartPlayed;
+            }
+            case PREPARATION -> matchStartPlayed = true;
+            case VICTORY -> finish(Track.VICTORY);
+            case DEFEAT -> finish(Track.DEFEAT);
+            case DRAW -> finish(null);
+            case CLEAR -> {
+                if (!SEQUENCE.finished()) fadeOutAndClear();
+            }
+            case LIVE -> matchStartPlayed = true;
+        }
+    }
+
+    private static void finish(Track outcome) {
+        if (!SEQUENCE.finish()) return;
+        pendingMatchStart = false;
+        matchStartGraceTicks = 0;
+        pendingOutcome = outcome;
+        InterfaceAudio.outcome(outcome);
+        if (outcome == null) fadeOutCurrent(STOP_FADE_TICKS);
+    }
 
     public static List<Track> lobbyTracks() {
         return LOBBY_PLAYLIST;
@@ -134,8 +191,10 @@ public final class MatchBgm {
     }
 
     public static void onMatchStarted() {
+        SEQUENCE.begin();
+        InterfaceAudio.start();
         pendingOutcome = null;
-        pendingMatchStart = true;
+        pendingMatchStart = !matchStartPlayed;
         matchStartGraceTicks = START_GRACE_TICKS;
     }
 
@@ -143,17 +202,12 @@ public final class MatchBgm {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null) return;
         Track outcome = resolveOutcome(payload, mc.player.getGameProfile().name(), mc.player.getName().getString());
-        pendingMatchStart = false;
-        matchStartPlayed = false;
-        matchStartGraceTicks = 0;
-        if (outcome != null) {
-            pendingOutcome = outcome;
-        } else {
-            fadeOutCurrent(STOP_FADE_TICKS);
-        }
+        if (outcome != null) finish(outcome);
     }
 
     public static void fadeOutAndClear() {
+        InterfaceAudio.reset();
+        SEQUENCE.begin();
         pendingMatchStart = false;
         pendingOutcome = null;
         matchStartPlayed = false;
@@ -178,6 +232,10 @@ public final class MatchBgm {
 
     public static void reset() {
         Minecraft mc = Minecraft.getInstance();
+        InterfaceAudio.reset();
+        SEQUENCE.begin();
+        lobbyIntro = false;
+        lastConnection = mc == null ? null : mc.getConnection();
         if (current != null) {
             stopNow(mc, current);
             current = null;
@@ -199,33 +257,33 @@ public final class MatchBgm {
     }
 
     public static void tick(Minecraft mc) {
-        if (mc == null || mc.player == null || mc.level == null || mc.getConnection() != lastConnection) {
-            reset();
-            lastConnection = mc == null ? null : mc.getConnection();
-            return;
-        }
-        boolean inLobby = LobbyHudPolicy.isInLobby(mc.level);
-        boolean modEnabled = ClientDataHolder.modEnabled();
-        if (!modEnabled && !inLobby) {
-            reset();
-            return;
-        }
-        if (mc.isPaused()) {
-            return;
-        }
-
+        if (mc == null) return;
+        if (mc.getConnection() != lastConnection) reset();
+        InterfaceAudio.tick(mc);
         pruneFinished(mc);
-
-        boolean muted = Option.MATCH_BGM.value() <= 0;
-        if (muted) {
+        boolean title = mc.level == null && mc.gui.screen() instanceof TitleScreen && Astral.title();
+        boolean world = mc.player != null && mc.level != null && RealmClientParticipation.showOptions();
+        boolean inLobby = world && LobbyHudPolicy.isInLobby(mc.level);
+        boolean modEnabled = world && ClientDataHolder.modEnabled();
+        boolean muted = !Option.MATCH_BGM.on() || mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS) <= 0;
+        if (muted || !title && !modEnabled && !inLobby) {
+            if (muted && title) mc.getMusicManager().stopPlaying();
+            if (pendingMatchStart) matchStartPlayed = true;
             pendingMatchStart = false;
             pendingOutcome = null;
             lobbyGapTicks = 0;
+            SEQUENCE.poll();
             if (current != null) fadeOutCurrent(6);
             wasInLobby = inLobby;
             return;
         }
-
+        if (title) {
+            ensurePlaying(mc, Track.TITLE, CROSSFADE_OUT_TICKS);
+            return;
+        }
+        if (mc.isPaused()) return;
+        boolean themed = Astral.enabled();
+        if (!themed && SEQUENCE.reviewing()) dismissResults();
         var pick = modEnabled ? ClientDataHolder.pickState() : null;
         boolean drafting = modEnabled && (LobbyClient.drafting()
                 || (pick != null && pick.state() == 0 && pick.countdownTick() < 0));
@@ -241,59 +299,53 @@ public final class MatchBgm {
         }
 
         if (inLobby && !wasInLobby) {
+            lobbyIntro = themed;
             lobbyGapTicks = 0;
         }
         wasInLobby = inLobby;
 
-        if (drafting) {
+        if (training) {
+            fadeOutCurrent(STOP_FADE_TICKS);
+        } else if (themed && SEQUENCE.reviewing()) {
             pendingOutcome = null;
-            pendingMatchStart = false;
-            matchStartPlayed = false;
-            matchStartGraceTicks = 0;
-            lobbyGapTicks = 0;
-            ensurePlaying(mc, Track.HERO_SELECT, CROSSFADE_OUT_TICKS);
-        } else if (preparing || (modEnabled && pendingMatchStart)) {
+            Review page = SEQUENCE.poll();
+            if (page != null) crossfadeTo(mc, page == Review.MVP ? Track.MVP : Track.RESULTS, 7);
+        } else if (pendingOutcome != null) {
+            Track outcome = pendingOutcome;
             pendingOutcome = null;
+            Track cue = !themed ? outcome : outcome == Track.VICTORY ? Track.WON : Track.LOST;
+            crossfadeTo(mc, cue, 7);
+        } else if (preparing || pendingMatchStart) {
             pendingMatchStart = false;
             lobbyGapTicks = 0;
             if (!matchStartPlayed) {
                 matchStartPlayed = true;
-                crossfadeTo(mc, Track.MATCH_START, CROSSFADE_OUT_TICKS);
+                crossfadeTo(mc, themed ? Track.OPENING : Track.MATCH_START, CROSSFADE_OUT_TICKS);
             }
-        } else if (modEnabled && pendingOutcome != null) {
-            Track outcome = pendingOutcome;
-            pendingOutcome = null;
-            lobbyGapTicks = 0;
-            if (!training) {
-                crossfadeTo(mc, outcome, STOP_FADE_TICKS);
-            }
-        } else if (inMatch || matchStartGraceTicks > 0) {
-            // 正式开战后让「开局等待 · 开战鸣鼓」自然播完，不再重复触发，同时停止残留的选人/结算/大厅曲。
-            if (currentTrack != null && currentTrack != Track.MATCH_START) {
-                fadeOutCurrent(STOP_FADE_TICKS);
-            }
-        } else if (inLobby && !training) {
+        } else if (drafting) {
+            if (SEQUENCE.finished()) SEQUENCE.begin();
             matchStartPlayed = false;
-            if (currentTrack == Track.HERO_SELECT || currentTrack == Track.MATCH_START) {
-                playNextLobbyTrack(mc, CROSSFADE_OUT_TICKS);
-            } else if (currentTrack == Track.VICTORY || currentTrack == Track.DEFEAT) {
-                // 让胜负结算曲自然播完，随后在短暂静默后切入大厅轮播音乐。
-            } else if (current == null) {
-                if (lobbyGapTicks > 0) {
-                    lobbyGapTicks--;
-                } else {
-                    playNextLobbyTrack(mc, CROSSFADE_OUT_TICKS);
-                }
+            matchStartGraceTicks = lobbyGapTicks = 0;
+            boolean matched = themed && SEQUENCE.matching(MenuMotion.nowMs());
+            ensurePlaying(mc, matched ? Track.MATCH : themed ? Track.DRAFT : Track.HERO_SELECT, 8);
+        } else if (inMatch || matchStartGraceTicks > 0) {
+            if (!SEQUENCE.finished() && currentTrack != Track.MATCH_START && currentTrack != Track.OPENING)
+                fadeOutCurrent(STOP_FADE_TICKS);
+        } else if (inLobby) {
+            matchStartPlayed = false;
+            boolean fromMatch = currentTrack == Track.HERO_SELECT || currentTrack == Track.MATCH_START
+                    || currentTrack == Track.DRAFT || currentTrack == Track.OPENING || currentTrack == Track.MATCH;
+            if (fromMatch || current == null || !themed && currentTrack == Track.LOBBY) {
+                if (lobbyGapTicks > 0) lobbyGapTicks--;
+                else if (themed && lobbyIntro) {
+                    lobbyIntro = false;
+                    crossfadeTo(mc, Track.LOBBY, CROSSFADE_OUT_TICKS);
+                } else playNextLobbyTrack(mc, CROSSFADE_OUT_TICKS);
             }
         } else {
             matchStartPlayed = false;
             lobbyGapTicks = 0;
-            if (training) {
-                fadeOutCurrent(STOP_FADE_TICKS);
-            } else if (currentTrack == Track.HERO_SELECT || currentTrack == Track.MATCH_START
-                    || (currentTrack != null && currentTrack.isLobby())) {
-                fadeOutCurrent(STOP_FADE_TICKS);
-            }
+            if (!SEQUENCE.finished() || currentTrack != null && currentTrack.isLobby()) fadeOutCurrent(STOP_FADE_TICKS);
         }
 
         if (current != null && !current.isStopped()) {
@@ -319,6 +371,7 @@ public final class MatchBgm {
     private static void ensurePlaying(Minecraft mc, Track track, int fadeOutTicks) {
         if (currentTrack == track && current != null && !current.isStopped()
                 && (current.ageTicks <= ACTIVE_CHECK_WARMUP_TICKS || mc.getSoundManager().isActive(current))) {
+            mc.getMusicManager().stopPlaying();
             return;
         }
         crossfadeTo(mc, track, fadeOutTicks);
@@ -330,6 +383,10 @@ public final class MatchBgm {
     }
 
     private static void crossfadeTo(Minecraft mc, Track track, int fadeOutTicks) {
+        if (mc.getSoundManager().getSoundEvent(track.soundEvent().location()) == null) return;
+        // Rapid navigation must never accumulate several outgoing streams.
+        for (BgmInstance fading : FADING) stopNow(mc, fading);
+        FADING.clear();
         fadeOutCurrent(fadeOutTicks);
         BgmInstance next = new BgmInstance(track);
         current = next;
@@ -397,6 +454,7 @@ public final class MatchBgm {
         private int ageTicks;
         private int fadeOutTotal;
         private int fadeOutElapsed;
+        private float fadeFrom;
         private boolean fadingOut;
 
         BgmInstance(Track track) {
@@ -421,6 +479,7 @@ public final class MatchBgm {
 
         void beginFadeOut(int ticks) {
             if (!fadingOut) {
+                fadeFrom = volume;
                 fadingOut = true;
                 fadeOutTotal = Math.max(1, ticks);
                 fadeOutElapsed = 0;
@@ -443,7 +502,7 @@ public final class MatchBgm {
                     this.stop();
                     return;
                 }
-                this.volume = Math.max(0.001f, base * remain);
+                this.volume = Math.min(fadeFrom, base) * remain;
                 return;
             }
             if (base <= 0.0f) {

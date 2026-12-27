@@ -28,14 +28,14 @@ public final class LowHealthVignette {
                 || ClientDataHolder.phase() != GameManager.Phase.PLAYING
                 || !FirstGroupSkills.active(data.characterId()) || client.player.isSpectator()
                 || !client.player.isAlive() || data.buffs().getOrDefault("hero_respawn", 0) > 0
-                || !(data.maxHealth() > 0) || !(data.health() > 0 && data.health() < data.maxHealth() * .20F)) return -1;
+                || !(data.maxHealth() > 0) || !(data.health() > 0 && data.health() < data.maxHealth() * .30F)) return -1;
         return data.health() / (double) data.maxHealth();
     }
 
     public static void render(GuiGraphicsExtractor gui, DeltaTracker delta) {
         var client = Minecraft.getInstance();
         double ratio = currentRatio();
-        if (ratio < 0 || client.gui.screen() != null) {
+        if (ratio < 0 || client.gui.screen() != null || com.myriad.client.state.MatchScene.cinematic()) {
             reset();
             return;
         }
@@ -48,7 +48,7 @@ public final class LowHealthVignette {
         double period = Math.clamp(1.0 + 7.5 * ratio, 1.0, 2.5);
         phase = (phase + (now - lastFrame) * 1E-9 / period) % 1.0;
         lastFrame = now;
-        double amount = client.options.hideLightningFlash().get() ? .55 : .5 - .5 * Math.cos(Math.TAU * phase);
+        double amount = client.options.hideLightningFlash().get() || !com.myriad.client.gui.astral.Astral.motion() ? .55 : .5 - .5 * Math.cos(Math.TAU * phase);
         int alpha = (int) Math.round(122 * amount * com.myriad.client.state.ClientPreferences.Option.VIGNETTE.value() / 100.0);
         if (alpha == 0) return;
         int width = gui.guiWidth(), height = gui.guiHeight();

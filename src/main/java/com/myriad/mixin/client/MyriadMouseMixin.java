@@ -22,7 +22,8 @@ public abstract class MyriadMouseMixin {
 
     @Inject(method="turnPlayer",at=@At("HEAD"),cancellable=true)
     private void myriad$radialWheelCursor(double dt, CallbackInfo ci) {
-        if (com.myriad.client.gui.lobby.TacticalSupplyWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)
+        if (com.myriad.client.state.MatchScene.cinematic()
+                || com.myriad.client.gui.lobby.TacticalSupplyWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)
                 || com.myriad.client.gui.lobby.TeamSignalWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)) {
             accumulatedDX = 0.0;
             accumulatedDY = 0.0;

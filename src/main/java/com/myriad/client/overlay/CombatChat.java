@@ -23,6 +23,7 @@ public final class CombatChat {
     private CombatChat() {}
 
     public static CombatChatLayout current(Minecraft mc) {
+        if (!com.myriad.client.gui.astral.Astral.enabled() || !com.myriad.client.state.ClientPreferences.Option.UI_CHAT.on()) return null;
         int width = mc.getWindow().getGuiScaledWidth();
         int height = mc.getWindow().getGuiScaledHeight();
         Bounds hud = CombatHudOverlay.activeBounds(width, height);

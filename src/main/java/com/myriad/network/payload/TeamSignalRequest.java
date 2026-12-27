@@ -13,6 +13,6 @@ public record TeamSignalRequest(int kind, Vec3 position) implements CustomPacket
             b->new TeamSignalRequest(b.readVarInt(),new Vec3(b.readDouble(),b.readDouble(),b.readDouble())));
     public static boolean finite(Vec3 p) { return p!=null&&Double.isFinite(p.x)&&Double.isFinite(p.y)&&Double.isFinite(p.z)
             &&Math.abs(p.x)<=29999984&&Math.abs(p.z)<=29999984&&Math.abs(p.y)<2048; }
-    public boolean valid() { return com.myriad.game.signal.TeamSignalKind.valid(kind)&&finite(position); }
+    public boolean valid() { return com.myriad.game.signal.SignalChoice.valid(kind)&&finite(position); }
     @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
 }

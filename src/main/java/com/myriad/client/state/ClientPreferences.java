@@ -30,7 +30,13 @@ public final class ClientPreferences {
         YIKE_COSMETICS(2), LUOXIA_COSMETICS(2), KEHENG_COSMETICS(2), JIE_COSMETICS(2),
         QINUO_COSMETICS(2), QINUO_LESSONS(2), QINUO_PREVIEW(2),
         YINZHE_COSMETICS(2), TWIN_LESSONS(2), TWIN_RELAY(2), TWIN_ARROWS(2), TWIN_THREAD(2), TWIN_PATH(2),
-        TWIN_TRANSITION(2), TWIN_INHERIT(2,0,0,1);
+        TWIN_TRANSITION(2), TWIN_INHERIT(2,0,0,1),
+        HUD_DECOR(0), HUD_OPACITY(0,100,30,100), TEAM_SIGNALS(0), FLOAT_SELF(1,0,0,1), FLOAT_REWARDS(1), HEARTBEAT(2),
+        UI_MODE(3,0,0,2), UI_QUALITY(3,1,0,3), UI_MENU(3), UI_PAUSE(3), UI_INVENTORY(3),
+        UI_CHAT(3), UI_LOADING(3), UI_DEATH(3), UI_LISTS(3), UI_FONT(3), UI_BACKGROUND(3),
+        UI_PARTICLES(3,65,0,100), UI_BLUR(3,35,0,100), UI_SPEED(3,100,50,150),
+        UI_INTRO(3,0,0,2), UI_VOLUME(3,70,0,100), ANNOUNCER_VOLUME(3,80,0,100),
+        HERO_VOLUME(3,80,0,100), AUDIO_CAPTIONS(3), UI_SEEN(4,0,0,1);
         public final int page, initial, min, max;
         Option(int page) { this(page,1,0,1); }
         Option(int page,int initial,int min,int max) {
@@ -184,6 +190,10 @@ public final class ClientPreferences {
     }
 
     public int value(Option key) { return values.get(key); }
+    public void updateOptions(Map<Option,Integer> changes) {
+        changes.forEach((key,value)->values.put(key,Math.clamp(value,key.min,key.max)));
+        save();
+    }
     public void change(Option key,int value) {
         values.put(key,Math.clamp(value,key.min,key.max));
         save();

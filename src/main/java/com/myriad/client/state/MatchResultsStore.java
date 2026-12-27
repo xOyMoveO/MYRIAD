@@ -1,31 +1,107 @@
 package com.myriad.client.state;
 
+import com.myriad.client.MatchBgm;
+import com.myriad.client.gui.MatchHistoryScreen;
 import com.myriad.client.gui.MatchResultsScreen;
-import com.myriad.network.NetworkSetup;
+import com.myriad.network.NetworkSetup.MatchResultsPayload;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.DeathRecapPayload;
+import com.myriad.network.payload.MatchReportPayload;
+import com.myriad.network.payload.MatchReportPayload.Praise;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.storage.LevelResource;
 
-/** 客户端保存最近一局服务端权威结算；新局开始或断开连接时清除。 */
+/** Live actions are connection-scoped. The archive survives disconnects and is never used as authority. */
 public final class MatchResultsStore {
-    private static NetworkSetup.MatchResultsPayload latest;
+    private static MatchResultsPayload latest;
+    private static MatchReportPayload pending, report;
+    private static DeathRecapPayload recap;
+    private static final Set<UUID> praised = new HashSet<>();
+    private MatchResultsStore() {}
 
-    private MatchResultsStore() { }
-
-    public static void receive(NetworkSetup.MatchResultsPayload payload) {
-        latest = payload;
-        com.myriad.client.MatchBgm.onMatchResults(payload);
-        if (Minecraft.getInstance().player != null) open();
+    public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(MatchReportPayload.TYPE, (payload, context) -> pending = payload);
+        ClientPlayNetworking.registerGlobalReceiver(Praise.TYPE, (payload, context) -> {
+            if (report != null && report.round().equals(payload.round())) praised.add(payload.target());
+        });
     }
-    public static void clear() { latest = null; }
-    public static NetworkSetup.MatchResultsPayload latest() { return latest; }
+
+    public static void remember(DeathRecapPayload death) { recap = death; }
+
+    static MatchHistory archive(Minecraft mc) {
+        if (mc.player == null) return null;
+        String scope;
+        if (mc.getSingleplayerServer() != null)
+            scope = "local/" + mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+        else if (mc.getCurrentServer() != null && !mc.getCurrentServer().ip.isBlank())
+            scope = "remote/" + mc.getCurrentServer().ip.strip().toLowerCase(java.util.Locale.ROOT);
+        else return null;
+        return new MatchHistory(mc.gameDirectory.toPath(), scope, mc.player.getUUID());
+    }
+
+    public static void receive(MatchResultsPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        var detail = pending;
+        pending = null;
+        if (mc.player == null || payload.entries().isEmpty()
+                || !com.myriad.client.integration.RealmClientParticipation.showOptions()) return;
+        if (detail != null && (!detail.matches(payload)
+                || !detail.seats().get(detail.self()).id().equals(mc.player.getUUID()))) return;
+        if (detail == null && payload.equals(latest) || detail != null && report != null
+                && detail.round().equals(report.round())) return;
+        latest = payload;
+        report = detail;
+        praised.clear();
+        var archive = archive(mc);
+        if (detail != null && archive != null) {
+            var game = new MatchHistory.Game(System.currentTimeMillis(), payload, detail, recap);
+            archive.save(game).exceptionally(error -> {
+                com.myriad.Myriad.LOGGER.warn("Could not save local match result", error);
+                mc.execute(() -> {
+                    if (latest == payload && mc.player != null)
+                        mc.player.sendSystemMessage(Component.translatable("screen.myriad.report.io_error"));
+                });
+                return false;
+            });
+        }
+        MatchBgm.onMatchResults(payload);
+        mc.setScreenAndShow(new MatchResultsScreen(payload, detail, recap, null, true));
+    }
+
+    public static void clear() {
+        latest = null;
+        pending = report = null;
+        recap = null;
+        praised.clear();
+        var mc = Minecraft.getInstance();
+        if (mc.gui.screen() instanceof MatchResultsScreen || mc.gui.screen() instanceof MatchHistoryScreen)
+            mc.setScreenAndShow(null);
+    }
+    public static MatchResultsPayload latest() { return latest; }
+    public static boolean praised(UUID id) { return praised.contains(id); }
+    public static void praise(MatchReportPayload current, UUID id) {
+        if (current == report && current != null && !praised(id)) Packets.sendToServer(new Praise(current.round(), id));
+    }
 
     public static void open() {
-        Minecraft mc = Minecraft.getInstance();
-        if (latest == null) {
-            if (mc.player != null) mc.gui.chatListener().handleSystemMessage(
-                    Component.translatable("message.myriad.results_unavailable"), false);
+        if (!com.myriad.client.integration.RealmClientParticipation.showOptions()) return;
+        if (latest == null) history();
+        else Minecraft.getInstance().setScreenAndShow(new MatchResultsScreen(latest, report, recap, null, false));
+    }
+
+    public static void history() {
+        if (!com.myriad.client.integration.RealmClientParticipation.showOptions()) return;
+        var mc = Minecraft.getInstance();
+        var archive = archive(mc);
+        if (archive == null) {
+            if (mc.player != null) mc.player.sendSystemMessage(Component.translatable("message.myriad.results_unavailable"));
             return;
         }
-        mc.setScreenAndShow(new MatchResultsScreen(latest));
+        mc.setScreenAndShow(new MatchHistoryScreen(mc.gui.screen(), archive));
     }
 }

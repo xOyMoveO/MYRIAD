@@ -40,6 +40,7 @@ public final class SkillPresentation {
         };
     }
     public static void cast(ServerPlayer p, Skill skill) {
+        com.myriad.game.MatchReport.cast(p);
         if(skill instanceof com.myriad.character.ability.AbilitySkill ability && ability.hasOwnCastSound())return;
         var data = PlayerDataProvider.get(p);
         CharacterType type = data == null ? null : CharacterType.byId(data.getCharacterId());

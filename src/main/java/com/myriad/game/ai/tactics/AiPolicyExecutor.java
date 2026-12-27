@@ -233,8 +233,7 @@ final class AiPolicyExecutor {
             }
             if (now - lastCast < gap && !(skill.canCastWhileControlled() && obs.self().isCrowdControlled())) return false;
             if (!skill.cooldownReady(cast) && !TrainingMode.isNoCooldown(player)) return false;
-            if (data.getMana() < skill.manaCost(cast) && !TrainingMode.isNoMana(player)
-                    && !AbilityRuntime.preparationFor(player, skill)) return false;
+            if (data.getMana() < skill.manaCost(cast) && !TrainingMode.isNoMana(player)) return false;
             return AbilityRuntime.canStartManualCast(player, skill);
         }
     }

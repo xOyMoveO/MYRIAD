@@ -69,7 +69,7 @@ public final class RivetInput {
     private static boolean isRivet(Minecraft mc) {
         var data = ClientDataHolder.currentPlayerSnapshot(mc);
         return mc.player != null && data != null && "rivet".equals(data.characterId())
-                && data.modEnabled() && mc.gui.screen() == null;
+                && data.modEnabled() && data.combatActive() && mc.gui.screen() == null;
     }
 
     private static boolean aimingOwnDevice(Minecraft mc) {

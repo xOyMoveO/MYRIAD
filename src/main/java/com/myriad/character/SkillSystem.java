@@ -40,8 +40,7 @@ public final class SkillSystem {
 
         boolean training = TrainingMode.isEnabled(player);
         GameManager manager = GameManager.get();
-        if (!TrainingGround.canFight(player)
-                && !(slot == CharacterType.SLOT_W && manager != null && manager.preparationFor(player))) {
+        if (!TrainingGround.canFight(player)) {
             Myriad.LOGGER.info("[cast] {} rejected: phase={}", player.getName().getString(),
                     manager == null ? "no-manager" : manager.getPhase());
             player.sendSystemMessage(Component.translatable("message.myriad.match_not_playing"));

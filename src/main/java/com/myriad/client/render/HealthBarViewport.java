@@ -35,7 +35,7 @@ public record HealthBarViewport(float left, float top, float right, float bottom
         float vpScale = Math.clamp(HudGeometry.viewportScale(screenWidth, screenHeight) * 1.10F, 0.62F, 1.0F);
         float dist = Math.max(0.1F, distance);
         float distScale = switch (kind) {
-            case BOSS -> !focus && dist > kind.full ? Math.max(0.62F, kind.full / dist) : 1.0F;
+            case BOSS, TOWER, CRYSTAL -> !focus && dist > kind.full ? Math.max(0.62F, kind.full / dist) : 1.0F;
             case HERO, DUMMY -> focus
                     ? (dist > 10.0F ? Math.max(0.74F, (float) Math.pow(10.0F / dist, 0.45)) : 1.0F)
                     : (dist > 6.5F ? Math.max(0.54F, (float) Math.pow(6.5F / dist, 0.55)) : 1.0F);

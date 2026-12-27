@@ -186,6 +186,14 @@ public final class HeroRespawnSystem {
     public static boolean tick(ServerPlayer player) {
         Waiting waiting = WAITING.get(player.getUUID());
         if (waiting == null) return false;
+        var match = GameManager.get();
+        if (match != null && match.getPhase() == GameManager.Phase.ENDED && match.isParticipant(player.getUUID())
+                && ModState.isActiveFor(player) && !TrainingGround.isTraining(player)) {
+            // Preserve the death state even when the old respawn deadline falls inside the outro.
+            // The match reset releases this spectator and restores the lobby loadout.
+            player.setDeltaMovement(Vec3.ZERO);
+            return true;
+        }
         var data = PlayerDataProvider.get(player);
         long remaining = waiting.until - player.level().getServer().overworld().getGameTime();
         boolean active = ModState.isActiveFor(player) && (TrainingMode.isEnabled(player)

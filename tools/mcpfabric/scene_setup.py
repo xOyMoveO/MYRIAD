@@ -74,6 +74,20 @@ def close(client):
     wait_state(client, lambda s: s["screen"] == "none", "close UI")
 
 
+def button_center(state, *keys):
+    """Use actual laid-out native widget bounds, including the user's current GUI scale."""
+    for key in keys:
+        for button in state.get("uiButtons", ()):
+            if button["key"] == key and button["active"]:
+                return button["x"], button["y"]
+    return None
+
+
+def click_widget(client, *keys):
+    state = wait_state(client, lambda s: button_center(s, *keys), "enabled " + "/".join(keys))
+    click(client, *button_center(state, *keys))
+
+
 def train(client, lobby_action, level):
     lobby_action(client, 2)  # Training follows Join and AI Match in the isolated lobby.
     st = wait_state(client, lambda s: s["screen"] == "TrainScreen", "open training controls")
@@ -106,7 +120,16 @@ def learn(client, skills):
         return
     key(client, "myriad.info")
     st = wait_state(client, lambda s: s["screen"] == "FirstGroupScreen", "open skills")
-    # Aim inside the two cards, away from their tooltip and +/- boundaries.
+    if targets := st.get("nexus"):
+        click(client, *targets["skills"])
+        for skill in skills:
+            old_rank = client.state()["skills"].get(skill, 0)
+            click(client, *targets["skill" + str(definition(skill)["index"])])
+            click(client, *targets["confirm"])
+            wait_state(client, lambda s: s["skills"].get(skill, 0) > old_rank, f"learn {skill}")
+        close(client)
+        return
+    # Legacy/vanilla fallback. Aim inside the cards, away from their tooltip and +/- boundaries.
     width, height = st["guiWidth"], st["guiHeight"]
     w = min(640, width - 24, max(360, round(width * .86)))
     h = min(440, height - 12)

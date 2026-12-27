@@ -30,6 +30,7 @@ python tools/mcpfabric/dev-session.py shot --out outputs/dev-session/match.png
 python tools/mcpfabric/dev-session.py down
 ```
 
+- `MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 选择界面专项采集，单独运行普通 `smoke` 可核对全部维度。专项使用独立合成世界，依次记录暂停、生存背包、物品提示、箱子转移前后、普通 TAB、聊天输入、创造物品栏、训练返厅和 H 面板。箱子由测试服打开，Shift 单击后核验服务端背包与光标。普通 TAB 使用集成服临时生命值计分目标，聊天只输入命令前缀，不发送。截图位于 `run-fabric-client-render-smoke/screenshots/interface-world-*.png`，日志 `[MYRIAD-WORLD-UI]` 记录界面、维度、实际分辨率、GUI 缩放和客户端刻。多人战绩 TAB 和正式地图另验。
 - 设置 `MYRIAD_LINGYUAN_CAPTURE=1` 后运行 `python tools/mcpfabric/dev-session.py smoke`，由 `LingyuanCapture` 在隔离训练场自动施法，`LingyuanCameraMixin` 仅在采集时固定第三人称机位。每刻采集两帧，PNG 和声音事件 `events.csv` 写入 `build/lingyuan-film/final/`。同时设置 `MYRIAD_LINGYUAN_ULTIMATE_ONLY=1` 可单独采集一剑开天，输出到 `build/lingyuan-film/ultimate/`。采集帧率不代表实际游戏性能。
 - `MYRIAD_QINGLUO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在合成训练场设置青萝的多株灵苞、绽放、牵丝自救、借命庇护与透支状态。单客户端从正面、侧上方与背侧采集连续帧，输出到 `build/qingluo-frames/`。只用于检查渲染和 HUD，敌方可见性和多人配合另验。
 - `MYRIAD_KEHENG_CAPTURE=1` 后运行 `runClientRenderSmoke -PmyriadGameTests`（或 `dev-session.py smoke`）由 `KehengVfxCapture` 在合成训练场采集刻衡左右主手细剑四阶段、Q 起手针尖与 HUD 分列条、E-A 预警/激活、R-A 穹层、E-B 随行域及 R-B 截墙通道，输出到 `build/keheng-frames/`。只用于检查渲染与构图，不替代双端实录或主观手感验收。
@@ -41,7 +42,7 @@ python tools/mcpfabric/dev-session.py down
 - 听虚·界的一三人称全姿态与全技能采帧用 `MYRIAD_JIE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_JIE_CAPTURE_DIR` 指定输出目录，默认 `build/jie-film/`），在合成训练场依次采集右/左主手第一人称与第三人称静帧、疾跑、三段普攻、破界强化斩、Q/W/E1/E2/R1/R2 及武器检视，仅用于渲染与姿态对比，不代签主观手感验收。
 
 - 每个检出同时管理一个会话。验收命令使用 `--no-daemon`，Gradle 可能为每个启动任务创建一个一次性 JVM，任务结束后自行退出。双端运行期间最多可同时看到三组启动器、Gradle 和游戏 Java 进程。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
-- `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和各采集命令执行结束即回收。日志与证据保留，复用的合成存档不会随进程删除。
+- `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和自建会话的采集命令执行结束即回收。`capture-match` 使用已经运行的双端会话，保留结果页供复查。日志与证据保留，复用的合成存档不会随进程删除。
 - `up` 和 `launch-client.sh` 通过 `-PmyriadAcceptance` 启用验收配置。启动器检查原有模组的 ID 与 Mixin 名称，在 `build/mcpfabric-adapter/mods/` 只加载核验过的桥接与当前适配器，原 `mods/` 文件保留。游戏主模组来自当前检出源码。切换版本、预览选项或世界时用 `--restart`。
 - 验收默认保留系统鼠标位置，游戏内的逻辑点击和界面切换照常工作。手动试玩加 `--grab-mouse`。要检查按键指引与未绑定提示，加 `--show-hints`。两个开关可组合，普通 `runClient` 保留原行为。
 - 单人只对本次指定、已识别的合成存档自动继续实验性世界提示。旧夹具须与仓库战区配置匹配，其他存档请保留并改用新的 `--world` 名称。遇到升级、损坏或其他确认页时检查报错中的界面名称。
@@ -56,6 +57,21 @@ python tools/mcpfabric/dev-session.py down
 
 - 小窗用项目已有的 JDK 25，不需要额外安装 GUI 库。Windows 使用无控制台进程。远程无桌面、窗口启动失败或需要重试时，在同一检出目录执行 `python tools/mcpfabric/dev-session.py down`，再执行 `python tools/mcpfabric/dev-session.py status` 核对 `ownedPids` 为空。启动及停止异常查 `outputs/dev-session/watch.log` 和各端日志。
 - `status --passive` 只读启动阶段、运行时长、桥接与采集进度、剩余空闲秒数，不续期。普通 `status` 会读取完整游戏状态，计入 RPC 活动。小窗绑定本次检出和会话，旧窗口无法结束新会话。
+
+## 双端开场、备战和结局
+
+`up --mode duo` 先编译主代码与适配器，检查入口、资源和每个 Mixin，再由三个进程共用此次编译结果。加 `--skip-prepare` 仍会单独编译一次主代码。启动与采集期间请将其他 Gradle 编译安排在独立检出，避免覆盖本次正在加载的类。游戏代码变化后用 `up --restart` 重新编译。
+
+```sh
+python tools/mcpfabric/dev-session.py up --mode duo --arena 3v3
+python tools/mcpfabric/dev-session.py capture-match
+python tools/mcpfabric/dev-session.py down
+python tools/mcpfabric/dev-session.py status --passive
+```
+
+`capture-match` 只连接当前检出的回环合成服，验证场地清单和坐标后，通过 H 面板发起 1v1，走过少人提议、两次选角、五秒开场和五秒泉水备战。检查服务端阶段时间戳、快捷界枢自动打开和重开、学技能及购属性回执，尝试按键移动、施法和越界传送。传送前后均回读服务器坐标，核对己方泉水范围与位移，避免把解锁时客户端落地的高度差当作越界。重复使用合成场地时沿用场地清单中的端口。开战后通过服务端 `damage` 指令依次对合成地图的两座敌塔及水晶施加伤害，核对真实胜负判定、五秒冻结和返厅结果页。此触发方式只验证结局流程，完整对局和人机平衡另行验收。加 `--party` 可在结算后继续验证真实邀请、接受、成员准备、队长排队、同组不能互拆成 1v1 和单方离队后的顺位。若测试中断后双方仍在战斗，`capture-match --ending-only` 可单独重测结局。
+
+`outputs/matches/<运行目录>/` 保留双方原始 PNG、命令、采样、时间戳和 `evidence.json`。检测到 FFmpeg 时还会导出无声双视角 MP4，按两端首次观察到阶段的客户端刻对齐，帧间沿用上次截图。用 `--png-only` 跳过编码。画面和操作手感仍由人验收。
 
 ## 双端场景采集
 

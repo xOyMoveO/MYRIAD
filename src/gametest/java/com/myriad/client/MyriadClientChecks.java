@@ -12,13 +12,15 @@ public final class MyriadClientChecks implements ClientModInitializer {
     @Override public void onInitializeClient() {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             run();
-            if (Boolean.getBoolean("myriad.clientChecksOnly")) client.stop();
+            if (Boolean.getBoolean("myriad.clientChecksOnly") && !InterfaceCapture.start()) client.stop();
         });
     }
     private static void run() {
         var checks = new LinkedHashMap<String, java.util.function.Consumer<ClientAssertions>>();
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);
         checks.put("hit_feedback", HitFeedbackClientChecks::verify);
+        checks.put("interface", InterfaceChecks::verify);
+        checks.put("world_library", com.myriad.client.gui.astral.WorldLibraryChecks::verify);
         if (!Boolean.getBoolean("myriad.fenjueClientTest")) {
             checks.put("cendu_grip", com.myriad.client.firstperson.dagger.CenduGripChecks::verify);
             checks.put("sulan_grip", com.myriad.client.firstperson.hand.SulanGripChecks::verify);
@@ -28,6 +30,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
             checks.put("shuo_sheathed_grip", ShuoSheathedGripChecks::verify);
             checks.put("shuo_held_transform", ShuoHeldHookClientChecks::verify);
             checks.put("lobby_visuals", LobbyVisualsClientChecks::verify);
+            checks.put("match_history", ResultArchiveChecks::verify);
             checks.put("tutorial_onboarding", TutorialClientChecks::verify);
             checks.put("skill_key_guide", SkillKeyGuideChecks::verify);
         }

@@ -4,6 +4,7 @@ import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.game.training.TrainingMode;
+import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.player.PlayerDataProvider;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -56,6 +57,12 @@ public record ProgressAction(long sequence, String role, String id, int previous
     private boolean apply(ServerPlayer player) {
         var data = PlayerDataProvider.get(player);
         if (data == null || !role.equals(data.getCharacterId()) || !FirstGroupSkills.active(role)) return false;
+        if (TacticalSupplySystem.isSupply(id)) {
+            long price = TrainingMode.isEnabled(player) && TrainingMode.isNoGoldCost(player)
+                    ? 0 : TacticalSupplySystem.supplyPrice(id);
+            return previousRank == 0 && quote == price && com.myriad.game.ModState.isActiveFor(player)
+                    && TacticalSupplySystem.buy(player, id);
+        }
         var specialization = AttributeSpecializations.fromAction(id);
         if (specialization != null)
             return quote == 0 && AttributeSpecializations.choose(player, data, specialization, previousRank);

@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 public final class RewardFloater {
     private record Entry(RewardFloatPayload reward,long born,net.minecraft.client.multiplayer.ClientLevel level){}
     private static final java.util.List<Entry> ENTRIES=new java.util.ArrayList<>();
-    public static void add(RewardFloatPayload p){var level=Minecraft.getInstance().level;if(level!=null){ENTRIES.add(new Entry(p,level.getGameTime(),level));if(ENTRIES.size()>32)ENTRIES.removeFirst();}}
+    public static void add(RewardFloatPayload p){var level=Minecraft.getInstance().level;if(level!=null && com.myriad.client.state.ClientPreferences.Option.FLOAT_REWARDS.on()){ENTRIES.add(new Entry(p,level.getGameTime(),level));if(ENTRIES.size()>32)ENTRIES.removeFirst();}}
     public static void render(GuiGraphicsExtractor gui,Font font){
         var mc=Minecraft.getInstance(); if(mc.level==null)return;
         long now=mc.level.getGameTime(); ENTRIES.removeIf(e->e.level!=mc.level||now-e.born>=20);

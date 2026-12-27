@@ -11,7 +11,11 @@ final class ClientPackets {
     private ClientPackets() {}
 
     static void sendToServer(CustomPacketPayload payload, CustomPacketPayload... additionalPayloads) {
+        if (net.minecraft.client.Minecraft.getInstance().getConnection()==null
+                || !ClientPlayNetworking.canSend(payload.type().id())) return;
         ClientPlayNetworking.send(payload);
-        for (CustomPacketPayload additional : additionalPayloads) ClientPlayNetworking.send(additional);
+        for (CustomPacketPayload additional : additionalPayloads) {
+            if (ClientPlayNetworking.canSend(additional.type().id())) ClientPlayNetworking.send(additional);
+        }
     }
 }

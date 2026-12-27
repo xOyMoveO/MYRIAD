@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from scene_setup import button_center
 from session_panel import spawn_capture
 from session_control import adapter_command, gradle_command, process_options
 
@@ -405,7 +406,7 @@ class Client:
 
         # --- Check C: Join queue via LobbyScreen & verify top-center queue HUD banner ---
         coords = lobby_screen_coords(opened_lobby["guiWidth"], opened_lobby["guiHeight"])
-        mx, my = coords["main_action"]
+        mx, my = button_center(self.state(), "lobby.myriad.join") or coords["main_action"]
         self.action("myriad.input", kind="mouse", button=0, x=mx, y=my)
         queued_state = wait_for_state(
             self,
@@ -438,6 +439,7 @@ class Client:
         # Leave queue via LobbyScreen so state is clean before reduced-motion & portal tests
         self.action("myriad.input", kind="key", key="key.myriad.lobby")
         wait_for("LobbyScreen reopen to leave queue", lambda: self.state().get("screen") == "LobbyScreen", 10)
+        mx, my = button_center(self.state(), "lobby.myriad.leave") or (mx, my)
         self.action("myriad.input", kind="mouse", button=0, x=mx, y=my)
         wait_for(
             "queue left",
@@ -471,7 +473,8 @@ class Client:
             lambda st: st.get("screen") == "LobbyScreen",
             10,
         )
-        tx, ty = lobby_screen_coords(s_panel["guiWidth"], s_panel["guiHeight"])["motion_toggle"]
+        tx, ty = (button_center(s_panel, "lobby.myriad.motion")
+                  or lobby_screen_coords(s_panel["guiWidth"], s_panel["guiHeight"])["motion_toggle"])
         self.action("myriad.input", kind="mouse", button=0, x=tx, y=ty)
         wait_for("reducedMotion == True", lambda: self.state().get("reducedMotion") is True, 10)
         self.action("screen.close")
@@ -517,7 +520,7 @@ class Client:
             },
         }
 
-        # --- Check E: SE Character Compendium anchor right-click -> CharacterSelectScreen ---
+        # --- Check E: SE Character Compendium anchor right-click -> hero archive ---
         self.set_gamemode("adventure")
         cam_comp = (19.0, 65.0, 19.0)
         yaw_c, pitch_c = look_at((19.0, 65.0 + 1.62, 19.0), COMPENDIUM_HITBOX)
@@ -531,12 +534,12 @@ class Client:
         self.action("myriad.input", kind="mouse", button=1)
         opened_comp = wait_for_state(
             self,
-            "CharacterSelectScreen after right-clicking Compendium anchor",
-            lambda st: st.get("screen") == "CharacterSelectScreen",
+            "Hero archive after right-clicking Compendium anchor",
+            lambda st: st.get("screen") in {"HeroArchiveScreen", "CharacterSelectScreen"},
             10,
         )
         time.sleep(0.4)
-        self.capture_raw("12_compendium_browse_screen.png", "右键东南角角色图鉴入口打开浏览模式（CharacterSelectScreen）")
+        self.capture_raw("12_compendium_browse_screen.png", "右键东南角角色图鉴入口打开浏览模式")
         self.action("screen.close")
         wait_for("screen closed after compendium", lambda: self.state().get("screen") == "none", 10)
         checks["compendium_anchor"] = {
