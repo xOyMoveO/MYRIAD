@@ -212,7 +212,9 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 
 ### 战斗 HUD 取样
 
+`MYRIAD_HUD_LAYOUT_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在隔离单人世界运行 `BattleSevenClientChecks`。集成服配置方形小地图边界和一名离线队友，同步天刑技能、生命与法力。按 `layout-battle`、`layout-editor`、`layout-small`、`layout-heat` 采集 1920×1080（GUI 3）对局和编辑器、1280×960（GUI 4）对局及焚诀热量。使用相同的默认设置做前后对照。测试平台未配置塔和完整兵线，预期出现设施提示。旧版配置迁移可在同一隔离实例按顺序运行两个版本验证，勿覆盖个人配置。
+
 在隔离的客户端测试目录中运行 `MYRIAD_HUD_CAPTURE=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`。此选项仅用于本地 GameTest。开发机负载偏高时先等待资源空闲。测试会保留原配置并在采样结束后恢复界面模式、装饰和缩放值。
 
-- 使用既有 BattleSevenClientChecks 的合成战斗，焚诀站立、固定低血量。两种模式均使用同一地图和镜头。依次切至经典、完整、完整、经典。每段丢弃 16 帧，记录 60 帧，输出 `[MYRIAD-HUD]`。每种模式取一次截图。另检查战斗图鉴与坠入虚空后的阵亡等待。
+- 使用既有 BattleSevenClientChecks 的合成战斗，焚诀站立、固定低血量。两种模式均使用同一地图和镜头。依次切至原版、完整、完整、原版。日志的 `classic` 表示原版界面模式，现在两种模式均使用经典战斗布局。每段丢弃 16 帧，记录 60 帧，输出 `[MYRIAD-HUD]`。每种模式取一次截图。另检查战斗图鉴与坠入虚空后的阵亡等待。
 - 时间取自 `HudOverlay.extractRenderState` 的入口和返回，包含该层内部的同步处理。没有计入其他独立图层、GPU、呈现和输入延迟。此处比较同一提交中的两种显示模式。正式团战与改造前版本的热稳态对照、平均帧率和低帧仍需另测。

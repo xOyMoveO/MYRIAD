@@ -77,7 +77,7 @@ final class HealthPlate {
         int h = boss ? 11 : e.kind().building() ? 8 : hero || e.kind() == Kind.DUMMY ? 7 : e.kind() == Kind.MINION ? 4 : 5;
         int ink = tone(0x101720, alpha), metal = tone(immune || marked ? 0xffeb86 : 0xc39860, alpha);
         int fill = tone(marked ? 0xff962d : boss ? 0xffc139 : e.kind() == Kind.MONSTER ? 0xe9982d
-                : self ? 0x18BAA3 : e.ally() ? 0x65ADFA : 0xf3515b, alpha);
+                : self ? 0x94fa52 : e.ally() ? 0x45db91 : 0xf3515b, alpha);
         float unit = w / e.capacity();
         int hp = Math.clamp(Math.round(e.health() * unit), 1, w);
         int shield = shieldPixels(e.shield(), e.capacity(), w);
@@ -108,7 +108,7 @@ final class HealthPlate {
                 HealthBarFx.drawDamageTrail(g, l, 0, h, end, trail, flash, soft);
             }
         }
-        if (barSkin && !(com.myriad.client.gui.astral.Astral.enabled() && (self || e.ally()))) {
+        if (barSkin) {
             HealthBarSkin.Fill fillKind = marked ? HealthBarSkin.Fill.LAST_HIT
                     : boss ? HealthBarSkin.Fill.BOSS
                     : e.kind() == Kind.MONSTER ? HealthBarSkin.Fill.MONSTER

@@ -27,7 +27,8 @@ final class InterfaceChecks {
                 var l=TitleLayout.of(w,height);
                 var plate=HudGeometry.at(HudLayoutConfig.Element.INFO,HudLayoutConfig.defaults(HudLayoutConfig.Element.INFO),w,height);
                 int y=HudGeometry.noticeTop(plate,(w-150)/2,150);
-                h.assertTrue(y>=plate.y()+plate.h()+3 && y+14<height/2,"Reconnect overlaps clock or crosshair");
+                boolean clear = (w-150)/2 >= plate.x()+plate.w() || y >= plate.y()+plate.h()+3;
+                h.assertTrue(clear && y+14<height/2,"Reconnect overlaps faction or crosshair");
                 h.assertTrue(l.logoY()>=0 && l.logoY()+l.logoWidth()*3/4<l.top(),"logo/menu overlap");
                 h.assertTrue(l.left()+l.width()+l.height()+4<w,"resume actions clipped");
                 h.assertTrue(l.y(5)+l.height()<height-l.toolbar()-l.toolbar()/4,"footer overlap");

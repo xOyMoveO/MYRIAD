@@ -76,7 +76,7 @@ public final class EnemyHealthBars {
         HealthPlate.Motion m = motion.computeIfAbsent(e.playerId(), k -> new HealthPlate.Motion());
         m.update(e, now);
         gui.pose().pushMatrix();
-        gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,46);
+        gui.pose().translate(Minecraft.getInstance().getWindow().getGuiScaledWidth()/2,22);
         HealthPlate.draw(gui,font,e,name,HealthPlate.number(e,true),false,false,m,now);
         gui.pose().popMatrix();
     }

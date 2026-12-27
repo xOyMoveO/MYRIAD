@@ -49,7 +49,7 @@ public final class ClientPreferences {
         public void toggle() { set(on()?0:1); }
     }
 
-    private static final int HUD_VERSION = 2;
+    private static final int HUD_VERSION = 3;
     private static ClientPreferences instance;
     private final Path file;
     private final EnumMap<Option,Integer> values = new EnumMap<>(Option.class);
@@ -118,7 +118,14 @@ public final class ClientPreferences {
                 readKeyGuides(root.get("keyGuides"));
                 migrateAnnouncements(hud);
                 if (hudVersion < HUD_VERSION) {
-                    migrateSwapCombatAndBelt();
+                    if (hudVersion < 2) migrateSwapCombatAndBelt();
+                    // v2 also shipped before the themed HUD. Do not move that version's custom anchors.
+                    if (hudVersion == 2 && options.has(Option.HUD_DECOR.name())) {
+                        restoreAnchor(Element.INFO, .50f, 0);
+                        restoreAnchor(Element.TEAM, 1, .23f);
+                        restoreAnchor(Element.MINIMAP, 0, 0);
+                        restoreAnchor(Element.TARGET, .50f, .08f);
+                    }
                     save();
                 }
             } catch (IOException | RuntimeException error) {
@@ -183,6 +190,14 @@ public final class ClientPreferences {
         if (hud.has(Element.KILL_FEED.id())) return;
         layout.put(Element.KILL_FEED, HudLayoutConfig.inheritedKillFeed(layout.get(Element.ANNOUNCEMENTS)));
     }
+    /** Replace only an exact former default position. Preserve scale, visibility and all other groups. */
+    private void restoreAnchor(Element element, float oldX, float oldY) {
+        var state = layout.get(element);
+        if (state.x() == oldX && state.y() == oldY) {
+            layout.put(element, new State(element.defaultX(), element.defaultY(), state.scale(), state.visible()));
+        }
+    }
+
     private void migrateSwapCombatAndBelt() {
         var combat = layout.get(Element.COMBAT);
         if (combat != null && combat.x() == 0f && combat.y() == 1f) {

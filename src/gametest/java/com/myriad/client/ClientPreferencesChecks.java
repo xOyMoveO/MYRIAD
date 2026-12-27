@@ -46,7 +46,41 @@ final class ClientPreferencesChecks {
                 "A narrow notification avoids the badge without extending toward the minimap");
     }
 
+    private static void checkClassicAnchors(GameTestHelper h, Path dir) throws IOException {
+        Path file = dir.resolve("myriad-client.json");
+        String themed = """
+                {"hudVersion":2,"options":{"HUD_DECOR":1,"UI_MODE":1,"HURT_DIRECTION":0},
+                 "hud":{"info":{"x":0.5,"y":0,"scale":1.3,"visible":false},"team":{"x":1,"y":0.23},
+                        "target":{"x":0.5,"y":0.08},"minimap":{"x":0,"y":0},
+                        "combat":{"x":0,"y":1},"belt":{"x":0.5,"y":1},
+                        "kill_feed":{"x":0.1,"y":0.6,"scale":0.8,"visible":false}}}
+                """;
+        Files.writeString(file, themed);
+        var migrated = new ClientPreferences(dir, 640, 360);
+        h.assertTrue(migrated.state(Element.INFO).equals(new State(.02f,.04f,1.3f,false))
+                && migrated.state(Element.TEAM).equals(new State(.02f,.14f,1,true))
+                && migrated.state(Element.MINIMAP).equals(new State(1,0,1,true))
+                && migrated.state(Element.TARGET).equals(new State(.5f,.05f,1,true)), "Restore themed v2 defaults");
+        h.assertTrue(migrated.state(Element.KILL_FEED).equals(new State(.1f,.6f,.8f,false))
+                && migrated.state(Element.COMBAT).x()==0 && migrated.state(Element.BELT).x()==.5f
+                && migrated.value(Option.UI_MODE)==1 && migrated.value(Option.HURT_DIRECTION)==0,
+                "v2 never replays the old belt swap or resets user preferences");
+        var topLeft = new State(0,0,1,true);
+        migrated.put(Element.MINIMAP, topLeft);
+        migrated.save();
+        h.assertTrue(new ClientPreferences(dir,320,240).snapshot().equals(migrated.snapshot()),
+                "Manual top-left placement survives a second launch");
+        Files.writeString(file, themed.replace("\"HUD_DECOR\":1,", ""));
+        h.assertTrue(new ClientPreferences(dir,640,360).state(Element.MINIMAP).equals(topLeft),
+                "Preserve pre-theme v2 choices");
+        Files.writeString(file, themed.replace("\"x\":0,\"y\":0", "\"x\":0.36,\"y\":0.91"));
+        h.assertTrue(new ClientPreferences(dir,640,360).state(Element.MINIMAP).equals(new State(.36f,.91f,1,true)),
+                "Keep custom v2 coordinates");
+        Files.delete(file);
+    }
+
     private static void check(GameTestHelper h,Path dir) throws IOException {
+        checkClassicAnchors(h,dir);
         checkRealmCard(h);
         var export = dir.resolve("myriad-hud.json");
         for (var preset : HudProfiles.Preset.values()) {
