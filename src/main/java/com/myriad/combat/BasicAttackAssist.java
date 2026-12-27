@@ -51,6 +51,7 @@ public final class BasicAttackAssist {
     }
 
     public static boolean canAssist(ServerPlayer attacker, LivingEntity target) {
+        if (com.myriad.game.intro.Trial.owns(attacker) && "luoxia".equals(PlayerDataProvider.get(attacker).getCharacterId())) return false;
         return target != attacker && eligibleTarget(target) && SkillTargets.hostile(attacker, target)
                 && !target.isInvisible() && !target.isInvisibleTo(attacker) && VisionSystem.canSee(attacker, target)
                 && (target instanceof ServerPlayer hero && TrainingGround.canFight(hero)

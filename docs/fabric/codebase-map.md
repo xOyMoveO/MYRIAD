@@ -22,6 +22,7 @@
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线、樱谷野怪实体与灵流。`LaneSystem` 管理小兵、塔和兵线进度，与 `CombatChunks` 维护跨区块实体模拟。`NpcNavigation` 处理 NPC 移动，同高度手绘 3v3 兵线的局部绕障见 `FlatLaneNavigation`。个人与队友共享视野、草丛边界及侦灵图腾判定见 `VisionSystem` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
+| `game/intro/`、`client/intro/` | [万象初境](../verification/first-realm.md)的临时世界、课程、章节与专项判定、试炼档案和本地界面。内置数据位于 `data/myriad/intro/`，实机夹具见 `TrialSmoke` 与 `TrialPlay` |
 | `game/training/` | 训练场地图、模式、动作、假人与指南 |
 | `game/signal/` | 团队信号规则、目标、轮盘几何与回城。`SignalChoice` 维护九项近距轮盘与扩展地图意图，`SignalWheelGeometry` 解析扇区，`SignalStatus` 核对本人状态。`TacticalMap` 绑定本局标定和指挥权限，`TeamSignals` 处理近距与远程信号、共享限频及队内回应。专项测试见 `game/match/TacticalMapServerChecks` 和 `client/TacticalMapChecks` |
 | `integration/` | 次元之界（Zero Realm）的 Java 核心接口（`RealmGameCore`）、逐人接入、会话归属、重连与退出恢复（`RealmSession`） |

@@ -50,6 +50,7 @@ public final class DeathRecaps {
         }
     }
     private static boolean participant(ServerPlayer p) {
+        if (com.myriad.game.intro.Trial.owns(p)) return true;
         var m = GameManager.get();
         return ModState.isActiveFor(p) && !TrainingMode.isEnabled(p) && m != null && m.isParticipant(p.getUUID()) && m.getPhase() == GameManager.Phase.PLAYING
                 && m.factionOf(p) != null && FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId());

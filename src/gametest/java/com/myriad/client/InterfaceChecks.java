@@ -31,7 +31,7 @@ final class InterfaceChecks {
                 h.assertTrue(clear && y+14<height/2,"Reconnect overlaps faction or crosshair");
                 h.assertTrue(l.logoY()>=0 && l.logoY()+l.logoWidth()*3/4<l.top(),"logo/menu overlap");
                 h.assertTrue(l.left()+l.width()+l.height()+4<w,"resume actions clipped");
-                h.assertTrue(l.y(5)+l.height()<height-l.toolbar()-l.toolbar()/4,"footer overlap");
+                h.assertTrue(l.y(6)+l.height()<height-l.toolbar()-l.toolbar()/4,"footer overlap");
                 h.assertTrue(l.stride()>l.height(),"touch targets overlap");
             }
         }

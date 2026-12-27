@@ -54,6 +54,8 @@ public final class ClientOptionsScreen extends Screen {
     private List<Item> items() {
         var list = new ArrayList<Item>();
         if (page == 0) {
+            if (minecraft.level == null && com.myriad.client.intro.TrialClient.enabled())
+                list.add(new Item("intro", null, null));
             list.add(new Item("editor", null, null));
             list.add(new Item("theme", null, null));
             list.add(new Item("hud_reset", null, null));
@@ -110,6 +112,11 @@ public final class ClientOptionsScreen extends Screen {
             String key = item.key();
             var o = item.option();
             var hint = Tooltip.create(text(key + ".hint"));
+            if (key.equals("intro")) {
+                button(com.myriad.client.intro.TrialClient.entry(), left, y, half, true,
+                        () -> com.myriad.client.intro.TrialClient.open(this));
+                continue;
+            }
             if (key.equals("tactical_map")) {
                 var map = MyriadClient.KEY_TACTICAL_MAP;
                 var conflict = TacticalMapKeys.warning(minecraft.options);

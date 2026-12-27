@@ -30,6 +30,7 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
     private static final boolean CAPTURE_LAYOUT = "1".equals(System.getenv("MYRIAD_HUD_LAYOUT_CAPTURE"));
 
     @Override public void runTest(ClientGameTestContext client) {
+        if (System.getenv("MYRIAD_TRIAL_SMOKE") != null) return;
         if (Boolean.getBoolean("myriad.keyHintClientTest") || Boolean.getBoolean("myriad.minimapClientTest")
                 || Boolean.getBoolean("myriad.fenjueClientTest")
                 || Boolean.getBoolean("myriad.cenduClientTest")) return;
