@@ -75,6 +75,7 @@ final class HitFeedbackChecks {
                     "Only actual HP loss floats; the 28+17 contact has one private break sound");
 
             begin(sender);
+            DamageContext.playedShieldBreak(dummy); // Active shatter may run outside an incoming transaction.
             ModShieldSystem.grantMaxSource(dummy, "owned", 9, 60, source -> DamageContext.playedShieldBreak(dummy));
             cast.damage(dummy, 13, DamageCalc.Kind.TRUE);
             marker(h, sender, Target.HERO, Contact.BREAK, false);

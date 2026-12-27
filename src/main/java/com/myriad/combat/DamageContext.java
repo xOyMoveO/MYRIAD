@@ -41,8 +41,9 @@ public final class DamageContext {
 
     /** Shield callbacks can deal nested damage. A role cue belongs to the innermost consume only. */
     public static void playedShieldBreak(LivingEntity target) {
-        var current = ABSORBING.orElse(null);
-        if (current != null && current.entity == target) current.markShieldBreakSound();
+        if (!ABSORBING.isBound()) return;
+        var current = ABSORBING.get();
+        if (current.entity == target) current.markShieldBreakSound();
     }
 
     float consumeShield() {
