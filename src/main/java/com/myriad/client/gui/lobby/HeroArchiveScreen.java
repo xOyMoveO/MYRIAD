@@ -353,7 +353,7 @@ public final class HeroArchiveScreen extends Screen {
         }
         lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
         lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
-        for (var resource : costs(a, rank)) lines(resource, GOLD);
+        for (var resource : costs(a, rank)) lines(resource.text(), GOLD);
         field(a, "fields", current, JADE);
         if (current) {
             for (var line : SkillTooltipDescriptions.describeLines(a, rank)) lines(Component.literal(line), WHITE);
@@ -365,18 +365,22 @@ public final class HeroArchiveScreen extends Screen {
         field(a, "limit", current, GOLD);
     }
 
-    static List<Component> costs(AbilitySkill skill, int rank) {
+    record Cost(String bodyKey, float mana, int cooldownTicks) {
+        Component text() {
+            Component amounts = label("resource", amount(mana), amount(cooldownTicks / 20.0));
+            return bodyKey.isEmpty() ? amounts : label(bodyKey, amounts);
+        }
+    }
+
+    static List<Cost> costs(AbilitySkill skill, int rank) {
         if (skill.isPassive()) return List.of();
         if (CharacterType.HUZUO.getId().equals(skill.role()) && skill.index() >= 2 && skill.index() < 6) {
             // Both bodies share a skill id, but an archive preview cannot assume which body will cast.
             int slot = skill.index();
-            return List.of(
-                    label("zuoCost", label("resource", amount(TwinRules.cost(slot, false)),
-                            amount(skill.getCooldownTicks(rank) / 20.0))),
-                    label("weiCost", label("resource", amount(TwinRules.cost(slot, true)),
-                            amount(TwinRules.weiCooldown(slot, rank) / 20.0))));
+            return List.of(new Cost("zuoCost", TwinRules.cost(slot, false), skill.getCooldownTicks(rank)),
+                    new Cost("weiCost", TwinRules.cost(slot, true), TwinRules.weiCooldown(slot, rank)));
         }
-        return List.of(label("resource", amount(skill.manaCost(rank)), amount(skill.getCooldownTicks(rank) / 20.0)));
+        return List.of(new Cost("", skill.manaCost(rank), skill.getCooldownTicks(rank)));
     }
 
     private void field(AbilitySkill a, String suffix, boolean current, int color) {

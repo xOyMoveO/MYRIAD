@@ -263,7 +263,10 @@ final class InterfaceCapture {
             if(t==234) mc.gui.setScreen(new com.myriad.client.gui.lobby.HeroArchiveScreen(
                     title, com.myriad.character.CharacterType.HUZUO));
             if(t==238) mc.gui.screen().keyPressed(new KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_3,0,0));
-            if(t==247) shot(mc,"twin-cost");
+            if(t==247) {
+                com.myriad.client.gui.lobby.ArchiveDiagramChecks.verifyTwinText();
+                shot(mc,"twin-cost");
+            }
             if(t==251) mc.stop();
         } catch(IOException e) {
             throw new AssertionError("Loopback probe unavailable",e);

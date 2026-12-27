@@ -16,6 +16,15 @@ import static com.myriad.client.gui.lobby.HeroArchiveScreen.Status.*;
 
 /** Runs before joining a world. Never writes a plan or sends a learning request. */
 public final class ArchiveDiagramChecks {
+    /** This assertion needs actual translated resources. CLIENT_STARTED can precede language application. */
+    public static void verifyTwinText() {
+        var q = HeroArchiveScreen.costs(FirstGroupSkills.node("huzuo", 2), 1);
+        var zuo = q.getFirst().text().getString();
+        var wei = q.getLast().text().getString();
+        if (!zuo.contains("35") || !zuo.contains("8") || !wei.contains("40") || !wei.contains("9"))
+            throw new AssertionError("Translated Q costs: " + zuo + " / " + wei);
+    }
+
     public static void verify(ClientAssertions h) {
         var font = Minecraft.getInstance().font;
         h.assertTrue(SkillDiagram.layoutText(font, 160, "a||b") == null, "Incomplete route should be hidden");
@@ -53,8 +62,8 @@ public final class ArchiveDiagramChecks {
             }
         }
         var q = HeroArchiveScreen.costs(FirstGroupSkills.node("huzuo", 2), 1);
-        h.assertTrue(q.get(0).getString().contains("35") && q.get(0).getString().contains("8")
-                && q.get(1).getString().contains("40") && q.get(1).getString().contains("9"), "Body-dependent Q costs");
+        h.assertTrue(q.getFirst().mana()==35 && q.getFirst().cooldownTicks()==160
+                && q.getLast().mana()==40 && q.getLast().cooldownTicks()==180, "Body-dependent Q costs " + q);
         for (var role : CharacterType.playableValues()) {
             var list = FirstGroupSkills.candidates(role.getId());
             for (var a : list) {
