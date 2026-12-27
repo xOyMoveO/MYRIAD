@@ -358,7 +358,7 @@ public final class LobbyScreen extends Screen {
         private static final List<String> MODES = List.of("3v3", "5v5", "training");
         private final LobbyScreen parent;
         private final List<HallButton> cards = new ArrayList<>();
-        private String shown;
+        private String selectedMode;
         private int gap, left, span, top, cardY, cardW, cardH, unit;
         private float scale;
         private AstralButton enter;
@@ -367,7 +367,7 @@ public final class LobbyScreen extends Screen {
             super(label("modes"));
             this.parent = parent;
             var state = LobbyClient.snapshot();
-            shown = state == null || !MODES.contains(state.arena()) ? MODES.getFirst() : state.arena();
+            selectedMode = state == null || !MODES.contains(state.arena()) ? MODES.getFirst() : state.arena();
         }
         @Override public boolean isPauseScreen() { return false; }
         @Override public void onClose() { minecraft.setScreenAndShow(parent); }
@@ -391,9 +391,9 @@ public final class LobbyScreen extends Screen {
 
         private void open() {
             var s = LobbyClient.snapshot();
-            if (!allowed(s, shown)) return;
+            if (!allowed(s, selectedMode)) return;
             onClose();
-            if (shown.equals("training")) parent.training();
+            if (selectedMode.equals("training")) parent.training();
         }
 
         @Override protected void init() {
@@ -411,16 +411,16 @@ public final class LobbyScreen extends Screen {
             for (String mode : MODES) {
                 int x = left + cards.size() * (cardW + gap);
                 var card = new HallButton(x, cardY, cardW, cardH, label("previewMode", modeName(mode)),
-                        false, () -> shown = mode) {
+                        false, () -> { selectedMode = mode; updateActions(); }) {
                     @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
                         var state = LobbyClient.snapshot();
                         boolean canEnter = allowed(state, mode);
-                        boolean current = mode.equals(shown);
+                        boolean current = mode.equals(selectedMode);
                         int pad = Math.max(2, gap / 2);
                         int rim = current ? Astral.JADE : canEnter ? Astral.GOLD : 0xFF60728B;
                         g.fill(x, cardY, x + cardW, cardY + cardH, current ? 0xF0114958 : Astral.INK);
                         g.outline(x, cardY, cardW, cardH, rim);
-                        if (isFocused()) g.outline(x + 2, cardY + 2, cardW - 4, cardH - 4, Astral.GOLD);
+                        if (isHoveredOrFocused()) g.outline(x + 2, cardY + 2, cardW - 4, cardH - 4, Astral.GOLD);
                         landscape(g, mode, x + pad, cardY + pad, cardW - 2 * pad, cardH - unit - pad);
                         if (!canEnter) {
                             g.fill(x + pad, cardY + pad, x + cardW - pad, cardY + cardH - unit, 0x89041122);
@@ -443,13 +443,15 @@ public final class LobbyScreen extends Screen {
 
         private void updateActions() {
             var s = LobbyClient.snapshot();
-            enter.active = allowed(s, shown);
-            enter.setMessage(!enter.active ? label("inactive") : shown.equals("training")
+            enter.active = allowed(s, selectedMode);
+            enter.setMessage(!enter.active ? label("inactive") : selectedMode.equals("training")
                     ? lobby(s.training() ? "training_controls" : "train") : label("queuePanel"));
         }
         @Override public void tick() { updateActions(); }
 
         @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
+            // Passing over a card to reach the action must never change where that action takes the player.
+            String shown = selectedMode;
             boolean keyboard = minecraft.getLastInputType().isKeyboard();
             for (int i = 0; i < cards.size(); i++) {
                 var card = cards.get(i);

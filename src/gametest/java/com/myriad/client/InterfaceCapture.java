@@ -199,8 +199,33 @@ final class InterfaceCapture {
             }
             if(t==110) {
                 System.out.println("[UI-PROBE] loopback cancel, refusal, retry and second refusal passed");
-                mc.stop();
+                mc.getWindow().setWindowed(640,480);
+                mc.options.guiScale().set(4);
+                mc.resizeGui();
             }
+            if (t==118) {
+                StringBuilder reason=new StringBuilder();
+                for (int i=1;i<=35;i++) reason.append("Layout probe ").append(i).append('\n');
+                mc.gui.setScreen(new DisconnectedScreen(title,Component.translatable("connect.failed"),
+                        Component.literal(reason.toString())));
+            }
+            if (t==125) {
+                Screen screen=mc.gui.screen();
+                int buttons=0;
+                boolean scroll=false;
+                for (var child:screen.children()) {
+                    if (child instanceof Button button && button.visible) {
+                        if (button.getY()<0 || button.getBottom()>screen.height || button.getX()<0
+                                || button.getRight()>screen.width) throw new AssertionError("Recovery action clipped");
+                        buttons++;
+                    }
+                    if(child instanceof net.minecraft.client.gui.components.FittingMultiLineTextWidget reason)
+                        scroll=reason.showingScrollBar();
+                }
+                if(buttons!=2 || !scroll) throw new AssertionError("Long reason displaced recovery actions");
+                shot(mc,"long-error");
+            }
+            if(t==132) mc.stop();
         } catch(IOException e) {
             throw new AssertionError("Loopback probe unavailable",e);
         } catch(RuntimeException | Error e) {

@@ -164,7 +164,7 @@ abstract class AstralTitleMixin extends Screen {
     private void myriad$mouse(MouseButtonEvent e,boolean twice,CallbackInfoReturnable<Boolean> ci) {
         if(myriad$layout==null) return;
         boolean skipped=myriad$opening.skip();
-        boolean second=twice && myriad$skipClick;
+        boolean second=Opening.consumeLoadingClick(e.button()) || twice && myriad$skipClick;
         myriad$skipClick=skipped;
         ci.setReturnValue(skipped || second || super.mouseClicked(e,twice));
     }

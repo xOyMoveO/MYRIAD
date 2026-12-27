@@ -37,7 +37,7 @@ public abstract class MyriadMouseMixin {
         if(window!=Minecraft.getInstance().getWindow().handle()) return;
         if (action == com.mojang.blaze3d.platform.InputConstants.PRESS
                 && Minecraft.getInstance().gui.overlay() instanceof net.minecraft.client.gui.screens.LoadingOverlay) {
-            com.myriad.client.gui.astral.Opening.skipLoading();
+            com.myriad.client.gui.astral.Opening.skipLoading(button.button());
         }
         MouseInput event=new MouseInput(button.button(),action);
         MyriadClient.onMouseButton(event);

@@ -31,6 +31,13 @@ public final class ThemeScreen extends Screen {
     private final List<Option> filtered=new ArrayList<>();
     private EditBox search;
     private AstralButton retry;
+    private int headerRight;
+    /** The optional queue strip is registered by LobbyClient after the native screen has been built. */
+    public void reserveQueueStrip(int stripLeft) {
+        headerRight=Math.min(width-left,stripLeft-gap);
+        retry.setX(headerRight-retry.getWidth());
+    }
+
     private static Component restrictedReason() {
         if (UI_MODE.value()!=0) return text("motion_mode", valueOf(UI_MODE));
         if (UI_QUALITY.value()==0) return text("motion_quality");
@@ -78,7 +85,8 @@ public final class ThemeScreen extends Screen {
         control=col+(space-preview)*55/100;
         first=top+row+3*gap;
         count=Math.max(1,Math.min(7,(bottom-first-gap)/row));
-        int retryWidth=Math.clamp(side,46,120);
+        headerRight=width-left;
+        int retryWidth=Math.clamp(side*2/3,46,98);
         int retryHeight=Math.min(top-2*gap,row);
         retry=addRenderableWidget(new AstralButton(width-left-retryWidth,(top-retryHeight)/2,
                 retryWidth,retryHeight,text("retry"),false,()->{
@@ -169,7 +177,10 @@ public final class ThemeScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
         int right=width-left;
         image(g,"sigil",left,gap,top-2*gap,top-2*gap);
-        label(g,heading(title),left+top+side/2,top/2,side,top*.047f,WHITE);
+        var prefs=ClientPreferences.get();
+        boolean queued=headerRight<right;
+        boolean compact=prefs.failed() || queued && headerRight-left-top<side+146 && restrictedReason()!=null;
+        if(!compact) label(g,heading(title),left+top+side/2,top/2,side,top*.047f,WHITE);
         g.fill(left,top-gap,right,top-gap+1,0x99e8c17a);
         panel(g,left,top,side,bottom-top);
         panel(g,col,top,right-col,bottom-top);
@@ -205,10 +216,10 @@ public final class ThemeScreen extends Screen {
         }
         int page=filtered.isEmpty()?0:1+(offset+count-1)/count;
         int pages=(filtered.size()+count-1)/count;
-        var prefs=ClientPreferences.get();
-        int noticeLeft=left+top+side+gap;
-        int noticeRight=right-(retry.visible?retry.getWidth()+gap:prefs.failed()?0:side);
-        if (!prefs.failed() && pages>1) {
+        boolean paginate=!prefs.failed() && !queued && pages>1;
+        int noticeLeft=left+top+(compact?0:side+gap);
+        int noticeRight=headerRight-(retry.visible?retry.getWidth()+gap:paginate?side:0);
+        if (paginate) {
             label(g,digits(Component.literal(page+" / "+pages)),right-side/2,top/2,side,Math.max(1,row*.034f),MUTED);
         }
         if (prefs.failed() || reason!=null) {

@@ -21,6 +21,29 @@ public final class Opening {
     };
     private static Playback startup;
     private static boolean claimed;
+    private static final ClickGuard loadingClick = new ClickGuard();
+    /** A press intercepted by LoadingOverlay does not update the title's native double-click history. */
+    public static final class ClickGuard {
+        private int button = -1;
+        private long at;
+        public void remember(int key, long now) {
+            button = key;
+            at = now;
+        }
+        public boolean consume(int key, long now) {
+            boolean skip = button >= 0 && key == button && now - at >= 0 && now - at < 250_000_000L;
+            button = -1;
+            return skip;
+        }
+    }
+    public static boolean consumeLoadingClick(int button) {
+        return loadingClick.consume(button, System.nanoTime());
+    }
+    public static void skipLoading(int button) {
+        if (startup == null || !startup.running) return;
+        loadingClick.remember(button, System.nanoTime());
+        startup.stop();
+    }
     private Playback sequence;
 
     public static int durationMillis(int mode, boolean seen, boolean animate) {
@@ -69,7 +92,9 @@ public final class Opening {
     public float frame() {
         if (sequence == null) return 7;
         if (Minecraft.getInstance().gui.overlay() instanceof LoadingOverlay) {
-            if (!Option.UI_LOADING.on() || sequence != startup) return 7;
+            if (sequence != startup) return 7;
+            // Leave vanilla loading untouched. Its fade may already be drawing the title behind it.
+            if (!Option.UI_LOADING.on()) return sequence.running ? 0 : 7;
         } else if (startup == sequence) {
             startup = null;
         }

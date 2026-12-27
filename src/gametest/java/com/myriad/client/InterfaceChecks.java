@@ -33,6 +33,13 @@ final class InterfaceChecks {
         h.assertTrue(Opening.percent(.9999f)==99,"premature completion");
         for (float invalid:new float[]{Float.NaN, Float.POSITIVE_INFINITY, -.03f, 1.1f})
             h.assertTrue(Opening.percent(invalid)==-1,"untrusted reload fraction");
+        var clicks=new Opening.ClickGuard();
+        clicks.remember(0,1);
+        h.assertTrue(clicks.consume(0,250000000L) && !clicks.consume(0,250000000L),"guard consumes exactly once");
+        clicks.remember(0,1);
+        h.assertTrue(!clicks.consume(0,250000001L),"guard expires at 250 ms");
+        clicks.remember(0,1);
+        h.assertTrue(!clicks.consume(1,10L),"guard blocks a different button");
         int[] now={0}, calls={0};
         var t=new Timeline(100,()->now[0]).at(50,()->calls[0]++).at(99,()->calls[0]++);
         now[0]=49;
