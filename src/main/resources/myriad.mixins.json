@@ -28,6 +28,11 @@
   ],
   "client": [
     "client.AstralTitleMixin",
+    "client.AstralButtonMixin",
+    "client.AstralCheckboxMixin",
+    "client.AstralMessageMixin",
+    "client.AstralEditBoxMixin",
+    "client.AstralServerListMixin",
     "client.AstralServersMixin",
     "client.ServerIconAccessor",
     "client.AstralConnectionMixin",

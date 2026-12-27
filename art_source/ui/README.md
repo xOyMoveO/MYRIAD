@@ -7,7 +7,7 @@
 | [brand.svg](brand.svg) | `logo.png` 1024 × 768、`sigil.png` 512 × 512 | 组合标在 1920 × 1080 参考画面占约 480 × 360。星轨、晶体和书法可独立修改。 |
 | [mark.svg](mark.svg) | `mark.png` 128 × 128 | 小尺寸仅保留方环与晶体负形。 |
 | [controls.svg](controls.svg) | `button_{normal,hover,pressed,disabled,selected,focus}.png` 256 × 96、`panel.png` 128 × 128 | 按钮左右各切 64，上下各切 36。目标边角宽不超过按钮宽的 1/4、高的 2/3，边角高取按钮高的 3/8。面板四边各切 48。 |
-| [icons.svg](icons.svg) | `icons/*.png` 15 张 128 × 128 图标 | 以图层 ID 命名，独立方形透明画布。 |
+| [icons.svg](icons.svg) | `icons/*.png` 19 张 128 × 128 图标 | 以图层 ID 命名，独立方形透明画布。 |
 | [stats.svg](stats.svg) | `stats/*.png` 6 张 128 × 128 属性图标 | 力量红晶、智慧蓝紫、攻速金风、防御银盾、急速青钟、移速绿翼。 |
 | [inventory.svg](inventory.svg) | `inventory/*.png`、`../sprites/tooltip/astral/*` | 槽位 18 × 18、人物台 28 × 40，均以 4 倍导出。物品提示采用原版九宫格，逻辑宽高 48，左右切 12、上切 23、下切 11，保留文字四周原有 12 单位边距。 |
 | [starfield.svg](starfield.svg) | `starfield.png` 1920 × 1080 | 矢量母版 3840 × 2160。星空、轨道与陈列台分组，人物模型另绘，脚底建议位于宽 50%、高 75% 处。 |
@@ -39,3 +39,9 @@ uv run tools/ui/prepare_astral_fonts.py --download
 [聚合](preview/motion/opening-51.jpg) · [标题过渡](preview/motion/opening-150.jpg) · [轻量设置](preview/motion/settings-lite.jpg) · [正在连接](preview/motion/connecting.jpg) · [连接被拒](preview/motion/failure.jpg) · [长文本布局](preview/motion/long-error.jpg)
 
 以上为原生客户端截图的缩小预览，不在运行包内。片头取自重播。连接页由本机回环端点保持握手，关闭端点后连接会被拒绝。最后一张用 35 行测试文字验证 320×240 逻辑尺寸下的滚动区域和返回、重试入口。真实拒绝信息与合成布局分别取证。
+
+## 菜单控件核对
+
+[鼠标悬停单人](preview/menu/hover.jpg) · [键盘聚焦多人](preview/menu/focus.jpg) · [多人安全提示](preview/menu/multiplayer.jpg) · [服务器列表](preview/menu/servers.jpg) · [单人暂停](preview/menu/pause.jpg)
+
+主菜单的两个输入状态均在 1920 × 1080、GUI 3 下采集。多人页使用空服务器列表，暂停页使用合成单人世界，举报入口因没有其他玩家而禁用。

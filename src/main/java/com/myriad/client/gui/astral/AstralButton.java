@@ -4,9 +4,11 @@ import com.myriad.client.state.ClientPreferences.Option;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.FriendsButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.sounds.SoundManager;
 import static com.myriad.client.gui.astral.Astral.*;
 
@@ -27,6 +29,26 @@ public final class AstralButton extends Button {
         this.symbol=symbol;
         if(symbol!=null || Minecraft.getInstance().font.width(label)>w-10) setTooltip(Tooltip.create(label));
     }
+    public boolean isSelected() { return selected; }
+
+    /** Keep native layout, state, narration, icon badges and input handlers on the original widget. */
+    public interface NativeStyle {
+        void myriad$useAstralStyle(String icon);
+    }
+    public static void style(Button button) {
+        if (!(button instanceof NativeStyle widget)) return;
+        if (button instanceof Button.Plain) widget.myriad$useAstralStyle(null);
+        else if (button instanceof FriendsButton) widget.myriad$useAstralStyle("friends");
+        // Disabled actions have a separate tinted label. Its translation key stays the same.
+        else if (button.getMessage().getContents() instanceof TranslatableContents text) {
+            switch (text.getKey()) {
+                case "menu.reportBugs" -> widget.myriad$useAstralStyle("bug");
+                case "menu.sendFeedback" -> widget.myriad$useAstralStyle("feedback");
+                case "menu.playerReporting" -> widget.myriad$useAstralStyle("report");
+            }
+        }
+    }
+
     /** Only for static vanilla actions. Preserve the delegate and original mouse or keyboard event. */
     public static AstralButton wrap(Button button) {
         var themed=new AstralButton(button.getX(),button.getY(),button.getWidth(),button.getHeight(),
@@ -53,22 +75,38 @@ public final class AstralButton extends Button {
         int x=getX(), y=getY()+(pressed && animate?1:0), w=getWidth(), h=getHeight();
         boolean focused=isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
         if(symbol!=null) {
-            g.fill(x,y,x+w,y+h,pressed?0xf1073041:hot||focused?0xd6195d70:0xb0081427);
-            g.outline(x,y,w,h,focused?accent():hot?GOLD:0x99937851);
+            toolFrame(g,x,y,w,h,active,hot,pressed,focused);
             if(wave<1) ripple(g,x,y,w,h,wave);
-            int size=h*2/3;
-            icon(g,symbol,x+(w-size)/2,y+(h-size)/2,size);
+            toolIcon(g,symbol,x,y,w,h,active);
         } else {
-            button(g,x,y,w,h,active,hot,selected,pressed,focused);
-            int room=w-Math.min(w/3,h*4/3);
+            int room=drawAction(g,this,y,selected,pressed,focused);
             if(wave<1) {
                 // Both inlays respond equally to keyboard and pointer activation. Keep the label clear.
                 int edge=(w-room)/2;
                 ripple(g,x,y,edge,h,wave);
                 ripple(g,x+w-edge,y,edge,h,wave);
             }
-            label(g,heading(getMessage()),x+w/2,y+h/2,room,Math.max(1,h*.046f),active?WHITE:MUTED);
         }
+    }
+
+    public static int drawAction(GuiGraphicsExtractor g,Button action,int y,boolean selected,boolean pressed,boolean focused) {
+        int x=action.getX(),w=action.getWidth(),h=action.getHeight();
+        button(g,x,y,w,h,action.active,action.isHovered(),selected,pressed,focused);
+        int room=w-Math.min(w/3,h*4/3);
+        label(g,heading(action.getMessage()),x+w/2,y+h/2,room,Math.max(1,h*.046f),action.active?WHITE:MUTED);
+        return room;
+    }
+
+    public static void toolFrame(GuiGraphicsExtractor g,int x,int y,int w,int h,
+                                 boolean active,boolean hot,boolean pressed,boolean focused) {
+        g.fill(x,y,x+w,y+h,pressed?0xf1073041:active && (hot||focused)?0xd6195d70:0xb0081427);
+        g.outline(x,y,w,h,!active?0x88607891:focused?accent():hot?GOLD:0x99937851);
+    }
+
+    public static void toolIcon(GuiGraphicsExtractor g,String symbol,int x,int y,int w,int h,boolean active) {
+        int size=Math.min(w,h)*2/3;
+        icon(g,symbol,x+(w-size)/2,y+(h-size)/2,size);
+        if (!active) g.fill(x+1,y+1,x+w-1,y+h-1,0x88081427);
     }
 
     private static void ripple(GuiGraphicsExtractor g,int x,int y,int w,int h,float wave) {

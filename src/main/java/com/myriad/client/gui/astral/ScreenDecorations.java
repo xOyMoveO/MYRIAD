@@ -2,13 +2,19 @@ package com.myriad.client.gui.astral;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.RespawnSpectatorView;
+import com.myriad.client.gui.lobby.DraftScreen;
+import com.myriad.client.gui.lobby.HeroArchiveScreen;
+import com.myriad.client.gui.lobby.PartyScreen;
 import com.myriad.client.state.ClientPreferences.Option;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.FittingMultiLineTextWidget;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.*;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.SafetyScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.CommonComponents;
@@ -27,6 +33,8 @@ public final class ScreenDecorations {
                 decorateConnection(mc,connecting);
             } else if (page instanceof DisconnectedScreen || page instanceof LevelLoadingScreen
                     || page instanceof SafetyScreen || page instanceof CreateWorldScreen || page instanceof ConfirmScreen) {
+                if(enabled() && Option.UI_LOADING.on() && !(mc.level!=null && page instanceof ConfirmScreen))
+                    styleActions(page);
                 ScreenEvents.afterBackground(page).register((p,g,mx,my,dt)->{
                     if(!enabled() || !Option.UI_LOADING.on() || mc.level!=null && p instanceof ConfirmScreen) return;
                     if(p instanceof LevelLoadingScreen) {
@@ -44,6 +52,25 @@ public final class ScreenDecorations {
                 });
             }
         });
+    }
+
+    public static boolean themedFields(Screen page) {
+        return page instanceof ThemeScreen || page instanceof HeroArchiveScreen || page instanceof DraftScreen
+                || page instanceof PartyScreen || page instanceof WorldBrowser || page instanceof WorldPresets
+                || page instanceof JoinMultiplayerScreen && enabled() && Option.UI_LISTS.on()
+                || page instanceof CreateWorldScreen && enabled() && Option.UI_LOADING.on();
+    }
+
+    private static void styleActions(Screen page) {
+        for (var child : page.children()) {
+            if (child instanceof Button.Plain button) AstralButton.style(button);
+            if (page instanceof SafetyScreen) {
+                if (child instanceof StringWidget title)
+                    title.setMessage(heading(title.getMessage()).copy().withColor(GOLD));
+                if (child instanceof FittingMultiLineTextWidget message)
+                    message.setMessage(body(message.getMessage()));
+            }
+        }
     }
 
     private static boolean backgroundMotion() {
@@ -102,6 +129,7 @@ public final class ScreenDecorations {
 
     private static void decorateDeath(DeathScreen page) {
         if(!enabled() || !Option.UI_DEATH.on() || RespawnSpectatorView.isActive()) return;
+        styleActions(page);
         // The native screen creates its own localized title per death, including hardcore.
         if(page.getClass()==DeathScreen.class && page.getTitle() instanceof MutableComponent title
                 && title.getStyle().isEmpty() && Option.UI_FONT.on()) {
