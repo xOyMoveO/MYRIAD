@@ -16,12 +16,17 @@ public final class CombatImpactAudio {
         return ClientDataHolder.modEnabled()&&mc.player!=null&&mc.level!=null;
     }
     public static void receive(int kind){
-        if(!ready()||!CombatImpactProfile.isPayload(kind))return;
+        boolean broken = kind == com.myriad.network.payload.UiFeedbackPayload.SHIELD_BREAK;
+        if(!ready()||!broken&&!CombatImpactProfile.isPayload(kind))return;
         var mc=Minecraft.getInstance();long now=mc.level.getGameTime();
-        boolean critical=((kind-CombatImpactProfile.PAYLOAD_BASE)&1)!=0;
+        boolean critical=broken||((kind-CombatImpactProfile.PAYLOAD_BASE)&1)!=0;
         // Also cap bursts of queued network messages arriving in the same client tick.
         if(!CombatImpactProfile.allow(now,lastHit,lastCritical,critical,false))return;
         lastHit=now;lastCritical=critical;
+        if (broken) {
+            mc.player.playSound(net.minecraft.sounds.SoundEvents.SHIELD_BREAK.value(), .48f, 1.12f);
+            return;
+        }
         var profile=CombatImpactProfile.fromPayload(kind);
         float pitch=.97f+mc.player.getRandom().nextFloat()*.06f;
         mc.player.playSound(ModSounds.impact(profile),critical?.62f:profile==CombatImpactProfile.SHIELD?.44f:.48f,pitch);

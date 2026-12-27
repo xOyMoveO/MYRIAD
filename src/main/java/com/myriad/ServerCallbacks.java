@@ -46,6 +46,7 @@ public final class ServerCallbacks {
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.game.signal.TeamSignals::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.effect.ControlStatusSystem::tick);
         ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.effect.DeathRecaps::tick);
+        ServerTickEvents.END_SERVER_TICK.register(com.myriad.combat.CombatImpactFeedback::flush);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             com.myriad.game.signal.TeamSignals.clear();
             com.myriad.combat.effect.ControlStatusSystem.clearAll();
