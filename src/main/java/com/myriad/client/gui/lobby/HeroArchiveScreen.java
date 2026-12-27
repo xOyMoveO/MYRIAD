@@ -1,9 +1,11 @@
 package com.myriad.client.gui.lobby;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityFormulaText;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.astral.Astral;
@@ -12,12 +14,18 @@ import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.game.ai.AiHeroPool;
+import com.myriad.network.NetworkSetup.PlayerDataPayload;
+import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -30,19 +38,25 @@ public final class HeroArchiveScreen extends Screen {
     private static final String[] TABS = {"overview", "skills", "build", "story", "model"};
     private static final String[] CATEGORIES = {"passive_a", "passive_b", "regular_a", "regular_b",
             "main_a", "main_b", "ultimate_a", "ultimate_b"};
+    private static final String[] SLOTS = {"PA", "PB", "Q", "W", "EA", "EB", "RA", "RB"};
     private final HeroJournal journal = HeroJournal.get();
     private final HeroFilters filters = new HeroFilters();
     private final HeroStage stage = new HeroStage();
     private final Screen parent;
     private final boolean compact;
     private CharacterType hero;
-    private int tab, page, pages, skill, rank, slot, branches, attribute, scroll, maximum;
+    private int tab, page, pages, skill, rank, preview = -1, slot, branches, attribute, scroll, maximum;
     private int left, right, top, bottom, bodyY, grid, columns, rows, unit, lineHeight, inset;
     private float scale;
     private int u(int pixels) { return Math.round(scale * pixels); }
     private String planName, feedback = "";
     private boolean searchDirty, searchFocus;
+    private EditBox search;
     private List<CharacterType> roles;
+    private Loadout loadout;
+    private SkillDiagram diagram;
+    private int diagramAt, diagramHeight;
+    private Component rankLabel;
     private final List<Row> content = new ArrayList<>();
     private record Row(FormattedCharSequence text, int color) {}
 
@@ -50,10 +64,12 @@ public final class HeroArchiveScreen extends Screen {
     public HeroArchiveScreen(Screen parent, CharacterType selected) {
         super(Component.translatable("lobby.myriad.guide"));
         this.parent = parent;
-        compact = ClientDataHolder.canFight();
-        hero = selected != null ? selected : compact ? CharacterType.byId(ClientDataHolder.characterId()) : null;
+        var data = owner();
+        compact = data != null;
+        hero = selected != null ? selected : compact ? CharacterType.byId(data.characterId()) : null;
         if (hero == null) hero = journal.showcase();
         tab = selected != null || compact ? 1 : 0;
+        if (compact && selected == null) skill = firstCarried(hero, data.skillLevels());
         readPlan(journal.active(hero.getId()));
     }
 
@@ -76,7 +92,9 @@ public final class HeroArchiveScreen extends Screen {
     private void refresh() { scroll = 0; rebuildWidgets(); }
     private void select(CharacterType role) {
         hero = role;
-        skill = rank = 0;
+        var data = owner();
+        skill = data != null && role.getId().equals(data.characterId()) ? firstCarried(role, data.skillLevels()) : 0;
+        preview = -1;
         readPlan(journal.active(role.getId()));
         refresh();
     }
@@ -97,7 +115,7 @@ public final class HeroArchiveScreen extends Screen {
         left = Math.max(112, Math.min(Math.round(height * .47f), width / 3)) + 12;
         right = width - 12;
         int rail = left - 24;
-        var search = addRenderableWidget(new EditBox(font, 12, top + 6, rail, unit, label("search")));
+        search = addRenderableWidget(new EditBox(font, 12, top + 6, rail, unit, label("search")));
         search.setMaxLength(32);
         search.setHint(label("search"));
         search.setValue(filters.search);
@@ -137,12 +155,21 @@ public final class HeroArchiveScreen extends Screen {
         action(12, bottom - unit - 5, unit, Component.literal("‹"), false, () -> pageBy(-1)).active = page > 0;
         action(left - unit - 12, bottom - unit - 5, unit, Component.literal("›"), false, () -> pageBy(1)).active = page + 1 < pages;
         action(width - u(59), 7, u(49), Component.translatable("gui.back"), false, this::onClose);
-        action(width - u(84), 7, u(22), Component.literal(journal.favorite(hero.getId()) ? "★" : "☆"),
-                journal.favorite(hero.getId()), () -> {
-                    if (!journal.toggle(hero.getId())) feedback = "error";
-                    rebuildWidgets();
-                }).setTooltip(Tooltip.create(label("favorite")));
-        if (parent instanceof LobbyScreen && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
+        if (compact) {
+            action(width - u(130), 7, u(68), label("mine"), false, () -> {
+                var current = owner();
+                if (current == null) return;
+                tab = 1;
+                select(CharacterType.byId(current.characterId()));
+            }).active = owner() != null;
+        } else {
+            action(width - u(84), 7, u(22), Component.literal(journal.favorite(hero.getId()) ? "★" : "☆"),
+                    journal.favorite(hero.getId()), () -> {
+                        if (!journal.toggle(hero.getId())) feedback = "error";
+                        rebuildWidgets();
+                    }).setTooltip(Tooltip.create(label("favorite")));
+        }
+        if (!compact && parent instanceof LobbyScreen && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
             action(width - u(160), 7, u(73), Component.translatable("lobby.myriad.train"), false, () -> {
                 var current = LobbyClient.snapshot();
                 if (current == null || current.training()) { onClose(); return; }
@@ -160,6 +187,9 @@ public final class HeroArchiveScreen extends Screen {
         }
         bodyY = top + unit + inset;
         content.clear();
+        diagram = null;
+        diagramHeight = 0;
+        loadout = compact ? readLoadout() : null;
         switch (tab) {
             case 0 -> overview();
             case 1 -> skills();
@@ -171,7 +201,7 @@ public final class HeroArchiveScreen extends Screen {
                 action(left + unit + 21, bottom - unit - 6, right - left - 42 - 2 * unit, label("pose"), false, () -> stage.play(false));
             }
         }
-        maximum = Math.max(0, content.size() * lineHeight - (bottom - bodyY - 8));
+        maximum = Math.max(0, content.size() * lineHeight + diagramHeight - (bottom - bodyY - 8));
         scroll = Math.min(scroll, maximum);
     }
     private void lines(Component text, int color) {
@@ -196,50 +226,150 @@ public final class HeroArchiveScreen extends Screen {
         }
     }
 
+    private static PlayerDataPayload owner() {
+        var data = ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance());
+        return data != null && data.modEnabled() && (data.combatActive() || data.combatPreparing())
+                && FirstGroupSkills.active(data.characterId()) ? data : null;
+    }
+
+    // Only the inputs to static descriptions matter. Ignore health, cooldowns and other per-tick changes.
+    private record Loadout(String id, Map<String, Integer> levels, int level, double attack, double power,
+                           int wisdom, boolean drawn, boolean recast) {}
+
+    private Loadout readLoadout() {
+        var data = owner();
+        if (data == null) return null;
+        var buffs = data.buffs();
+        return new Loadout(data.characterId(), data.skillLevels(), data.level(),
+                data.attrs().getOrDefault(ModAttributes.PHYSICAL_ATTACK.value().getDescriptionId(), Double.NaN),
+                data.attrs().getOrDefault(ModAttributes.SPELL_POWER.value().getDescriptionId(), Double.NaN),
+                buffs.getOrDefault("g1_attribute_wisdom", 0), buffs.getOrDefault("g1_shuo_drawn", 0) > 0,
+                buffs.getOrDefault(FirstGroupSkills.node(hero.getId(), skill).getId() + "_recast", 0) > 0);
+    }
+
+    enum Status {
+        CANDIDATE, CARRIED, FREE, LOCKED;
+
+        boolean carried() { return this == CARRIED || this == FREE; }
+    }
+
+    static Status status(AbilitySkill a, Map<String, Integer> levels) {
+        if (levels == null) return Status.CANDIDATE;
+        if (levels.getOrDefault(a.getId(), 0) > 0) return Status.CARRIED;
+        if (a.baseAvailable()) return Status.FREE;
+        int other = FirstGroupSkills.opposite(a.index());
+        return other >= 0 && levels.getOrDefault(FirstGroupSkills.node(a.role(), other).getId(), 0) > 0
+                ? Status.LOCKED : Status.CANDIDATE;
+    }
+
+    static int firstCarried(CharacterType role, Map<String, Integer> levels) {
+        var skills = FirstGroupSkills.candidates(role.getId());
+        for (var a : skills) if (!a.isPassive() && status(a, levels) == Status.CARRIED) return a.index();
+        for (var a : skills) if (status(a, levels).carried()) return a.index();
+        return 2;
+    }
+
+    private void showSkill(int index) {
+        skill = index;
+        preview = -1;
+        refresh();
+    }
+
+    private Component statusLabel(AbilitySkill a, Status status, int paid) {
+        return switch (status) {
+            case CARRIED -> label("equipped", paid);
+            case FREE -> Component.translatable("screen.myriad.rivet.anchor_rank", paid, a.maxRank());
+            case LOCKED -> label("otherBranch", SkillTooltipDescriptions.abilityName(
+                    FirstGroupSkills.node(a.role(), FirstGroupSkills.opposite(a.index()))));
+            case CANDIDATE -> label("candidate");
+        };
+    }
+
     private void skills() {
         var candidates = FirstGroupSkills.candidates(hero.getId());
-        int w = Math.min(u(48), (right - left - 14) / 8);
-        int start = (right + left - 8 * w) / 2;
-        var data = ClientDataHolder.currentPlayerSnapshot(minecraft);
-        boolean equipped = data != null && data.modEnabled() && data.characterId().equals(hero.getId());
+        int gap = u(4);
+        int w = Math.min(u(compact ? 36 : 48), (right - left - 12 - gap * 3) / 8);
+        int start = (right + left - 8 * w - gap * 3) / 2;
+        var levels = loadout != null && loadout.id().equals(hero.getId()) ? loadout.levels() : null;
         for (var ability : candidates) {
-            int idx = ability.index(), x = start + idx * w, y = bodyY;
-            String category = Component.translatable("screen.myriad.choose." + CATEGORIES[idx]).getString();
-            int paid = equipped ? data.skillLevels().getOrDefault(ability.getId(), 0) : 0;
-            boolean learned = equipped && (paid > 0 || ability.baseAvailable());
-            var desc = Component.literal(category + " · " + SkillTooltipDescriptions.abilityName(ability));
-            addRenderableWidget(new HallButton(x, y, w - 1, w - 1, desc, idx == skill,
-                    () -> { skill = idx; rank = 0; refresh(); }) {
+            int idx = ability.index(), x = start + idx * w + (idx / 2) * gap, y = bodyY;
+            var state = status(ability, levels);
+            boolean carried = state.carried();
+            var desc = Component.translatable("screen.myriad.choose." + CATEGORIES[idx]).append(" · ")
+                    .append(SkillTooltipDescriptions.abilityName(ability));
+            if (levels != null) desc.append("\n").append(statusLabel(ability, state, levels.getOrDefault(ability.getId(), 0)));
+            desc.append("\n").append(label("browseKey", idx + 1));
+            var button = addRenderableWidget(new HallButton(x, y, w - 1, w + u(11), desc, idx == skill, () -> showSkill(idx)) {
                 @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
-                    g.fill(x, y, x + w - 1, y + w - 1, selected ? GOLD : isHoveredOrFocused() ? JADE : 0xFF506176);
+                    int edge = selected ? GOLD : isHoveredOrFocused() || carried ? JADE : 0xFF506176;
+                    g.fill(x, y, x + w - 1, y + w, edge);
                     SkillIcon.drawArtwork(g, font, x + 2, y + 2, w - 5, ability);
-                    if (learned) g.text(font, "✓", x + 1, y + 1, JADE);
+                    if (state == Status.LOCKED) g.fill(x + 1, y + 1, x + w - 2, y + w - 1, 0xA50A1221);
+                    if (carried || state == Status.LOCKED) {
+                        g.fill(x + 1, y + 1, x + u(11), y + u(11), INK);
+                        Astral.label(g, Component.literal(carried ? "✓" : "×"), x + u(6), y + u(6),
+                                u(9), scale, carried ? JADE : MUTED);
+                    }
+                    g.fill(x, y + w, x + w - 1, y + getHeight(), selected ? 0xFF59432D : 0xFF0A1930);
+                    Astral.label(g, Component.literal(SLOTS[idx]), x + w / 2, y + w + u(5), w - 3, scale,
+                            selected ? GOLD : carried ? JADE : WHITE);
+                    if (isHoveredOrFocused()) g.outline(x, y, w - 1, getHeight(), WHITE);
                 }
-            }).setTooltip(Tooltip.create(desc));
+            });
+            button.setTooltip(Tooltip.create(desc));
+            if (idx == skill && !search.isFocused() && minecraft.getLastInputType().isKeyboard())
+                setInitialFocus(button);
         }
-        bodyY += w + 4;
+        bodyY += w + u(14);
         var a = candidates.get(skill);
+        var state = status(a, levels);
+        boolean carried = state.carried();
         int min = a.baseAvailable() ? 0 : 1;
-        rank = Math.clamp(rank, min, a.maxRank());
-        int current = equipped ? data.skillLevels().getOrDefault(a.getId(), 0) : 0;
+        int paid = levels == null ? 0 : levels.getOrDefault(a.getId(), 0);
+        rank = Math.clamp(preview < 0 ? paid : preview, min, a.maxRank());
+        boolean current = carried && preview < 0 && Double.isFinite(loadout.attack()) && Double.isFinite(loadout.power());
+        int mid = (left + right) / 2;
+        action(mid - u(74), bodyY, unit, Component.literal("−"), false,
+                () -> { preview = rank - 1; refresh(); }).active = rank > min;
+        action(mid + u(56), bodyY, unit, Component.literal("+"), false,
+                () -> { preview = rank + 1; refresh(); }).active = rank < a.maxRank();
+        rankLabel = label(current ? "currentRank" : "rank", rank);
+        if (carried && preview >= 0) {
+            rankLabel = null;
+            action(mid - u(54), bodyY, u(108), label("resetRank", rank, paid), false, () -> showSkill(skill));
+        }
+        bodyY += unit + u(6);
         var category = Component.translatable("screen.myriad.choose." + CATEGORIES[skill]);
-        var name = Component.literal(SkillTooltipDescriptions.abilityName(a));
-        action((left + right) / 2 - u(74), bodyY, unit, Component.literal("−"), false, () -> { rank--; refresh(); }).active = rank > min;
-        action((left + right) / 2 + u(56), bodyY, unit, Component.literal("+"), false, () -> { rank++; refresh(); }).active = rank < a.maxRank();
-        bodyY += unit + inset;
-        lines(label("skill", category, name, rank, a.maxRank()), GOLD);
-        lines(label(skill / 2 == 1 ? "both" : "exclusive"), JADE);
-        if (equipped) lines(label(current > 0 || a.baseAvailable() ? "equipped" : "candidate", current), JADE);
-        lines(label("basis"), MUTED);
+        lines(label("skill", category, SkillTooltipDescriptions.abilityName(a), rank, a.maxRank()), GOLD);
+        if (levels != null) lines(statusLabel(a, state, paid), state == Status.LOCKED ? MUTED : JADE);
+        else if (compact && loadout == null) lines(Component.translatable("screen.myriad.choose.syncing"), MUTED);
+
+        diagram = SkillDiagram.layout(font, (int) ((right - left - inset * 2) / scale), a.getId());
+        if (diagram != null) {
+            diagramAt = content.size();
+            diagramHeight = u(diagram.height());
+        }
+        lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
+        lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
         if (!a.isPassive()) lines(label("resource", amount(a.manaCost(rank)), amount(a.getCooldownTicks(rank) / 20.0)), GOLD);
-        String key = "skill.myriad." + a.getId() + ".hover.fields";
-        if (Language.getInstance().has(key)) lines(Component.literal(AbilityFormulaText.evaluate(
-                SkillTooltipDescriptions.fieldText(a, key, rank), rank, 1, FirstGroupGrowth.baselineSpellPower(), 0)), JADE);
-        lines(Component.literal(SkillTooltipDescriptions.previewMechanicsText(a, rank)), WHITE);
-        for (var metric : SkillTooltipDescriptions.previewMetricLines(a, rank))
-            lines(Component.literal(metric.plainText()), JADE);
-        String limit = SkillTooltipDescriptions.previewLimit(a, Math.max(rank, 1));
-        if (!limit.isEmpty()) lines(Component.literal(limit), GOLD);
+        field(a, "fields", current, JADE);
+        if (current) {
+            for (var line : SkillTooltipDescriptions.describeLines(a, rank)) lines(Component.literal(line), WHITE);
+        } else {
+            lines(Component.literal(SkillTooltipDescriptions.previewMechanicsText(a, rank)), WHITE);
+            for (var metric : SkillTooltipDescriptions.previewMetricLines(a, rank))
+                lines(Component.literal(metric.plainText()), JADE);
+        }
+        field(a, "limit", current, GOLD);
+    }
+
+    private void field(AbilitySkill a, String suffix, boolean current, int color) {
+        String key = "skill.myriad." + a.getId() + ".hover." + suffix;
+        if (!Language.getInstance().has(key)) return;
+        String value = AbilityFormulaText.evaluate(SkillTooltipDescriptions.fieldText(a, key, rank), rank,
+                current ? loadout.level() : 1, current ? loadout.power() : FirstGroupGrowth.baselineSpellPower(),
+                current ? FirstGroupGrowth.bonusPhysicalAttack(hero, loadout.attack()) : 0);
+        if (!value.isBlank()) lines(Component.literal(value), color);
     }
 
     private void build() {
@@ -277,7 +407,26 @@ public final class HeroArchiveScreen extends Screen {
             searchFocus = true;
             page = 0;
             rebuildWidgets();
+        } else if (compact && !Objects.equals(loadout, readLoadout())) {
+            // Discard stale marks on a dimension change, reconnect or missing heartbeat.
+            searchFocus = search.isFocused();
+            rebuildWidgets();
         }
+    }
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (!search.isFocused() && tab != 2) {
+            int digit = event.key() - InputConstants.KEY_1;
+            if (tab == 1 && digit >= 0 && digit < CATEGORIES.length) {
+                showSkill(digit);
+                return true;
+            }
+            if (maximum > 0 && (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN)) {
+                int step = Math.max(lineHeight, bottom - bodyY - 8 - lineHeight);
+                scroll = Math.clamp(scroll + (event.key() == InputConstants.KEY_PAGEUP ? -step : step), 0, maximum);
+                return true;
+            }
+        }
+        return super.keyPressed(event);
     }
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (tab == 4 && event.x() >= left && event.y() > bodyY && event.y() < bottom - unit - 6) {
@@ -297,7 +446,7 @@ public final class HeroArchiveScreen extends Screen {
         g.fill(0, 0, width, height, 0x6010233A);
         icon(g, "gem", 8, 6, unit);
         var heading = Astral.heading(title.copy().append("   /   ").append(Component.translatable(hero.nameKey())));
-        int room = width - u(parent instanceof LobbyScreen ? 198 : 124);
+        int room = width - u(compact ? 166 : parent instanceof LobbyScreen ? 198 : 124);
         int headingW = Math.min(room, Math.round(font.width(heading) * scale * 1.15f));
         Astral.label(g, heading, u(32) + headingW / 2, 6 + unit / 2, headingW, 1.15f * scale, GOLD);
         panel(g, 6, top, left - 12, bottom - top);
@@ -318,10 +467,20 @@ public final class HeroArchiveScreen extends Screen {
             stage.draw(g, hero, rightX, bodyY, side, usable - lineHeight);
             Astral.label(g, label(minecraft.level == null ? "playerModel" : "playerWeapon"), rightX + side / 2, py + art + lineHeight / 2, side, scale, JADE);
         }
-        if (tab == 1) Astral.label(g, label("rank", rank), (left + right) / 2, bodyY - inset - unit / 2, u(108), scale, JADE);
+        if (tab == 1 && rankLabel != null)
+            Astral.label(g, rankLabel, (left + right) / 2, bodyY - u(6) - unit / 2, u(108), scale, JADE);
         g.enableScissor(left + 5, bodyY, right - 5, Math.max(bodyY + 1, bottom - 5));
         int y = bodyY - scroll;
-        for (var row : content) {
+        for (int i = 0; i < content.size(); i++) {
+            if (diagram != null && i == diagramAt) {
+                if (y + diagramHeight > bodyY && y < bottom) {
+                    g.pose().pushMatrix().translate(left + inset, y).scale(scale, scale);
+                    diagram.draw(g, font);
+                    g.pose().popMatrix();
+                }
+                y += diagramHeight;
+            }
+            var row = content.get(i);
             if (y > bottom) break;
             if (y > bodyY - lineHeight) {
                 if (row.color() == GOLD) {

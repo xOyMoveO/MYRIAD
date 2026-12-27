@@ -99,6 +99,7 @@ final class InterfaceCapture {
         if (n == 400) press(mc.gui.screen(),"myriad.ui.archive");
         if (n == 413) shot(mc,"archive");
         if (n == 420) press(mc.gui.screen(),"archive.myriad.skills");
+        if (n == 426) mc.mouseHandler.onMove(mc.getWindow().handle(),4,4,0,0);
         if (n == 435) shot(mc,"skills");
         if (n == 440) press(mc.gui.screen(),"archive.myriad.model");
         if (n == 460) shot(mc,"model");
@@ -225,7 +226,27 @@ final class InterfaceCapture {
                 if(buttons!=2 || !scroll) throw new AssertionError("Long reason displaced recovery actions");
                 shot(mc,"long-error");
             }
-            if(t==132) mc.stop();
+            if(t==132) mc.gui.setScreen(ResultArchiveChecks.celebration());
+            if(t==150) shot(mc,"small-photo");
+            if(t==155) press(mc.gui.screen(),"screen.myriad.report.show_mvp");
+            if(t==171) shot(mc,"small-mvp");
+            if(t==174) {
+                mc.getWindow().setWindowed(960,540);
+                mc.options.guiScale().set(3);
+                mc.resizeGui();
+            }
+            if(t==192) shot(mc,"mvp");
+            if(t==197) press(mc.gui.screen(),"screen.myriad.report.skip");
+            if(t==202) mc.gui.setScreen(new com.myriad.client.gui.lobby.HeroArchiveScreen(
+                    title, com.myriad.character.CharacterType.RIVET));
+            if(t>=205 && t<221 && (t-205)%2==0) {
+                int key=com.mojang.blaze3d.platform.InputConstants.KEY_1+(t-205)/2;
+                if(!mc.gui.screen().keyPressed(new KeyEvent(key,0,0))) throw new AssertionError("Archive digit ignored");
+            }
+            if(t==222) mc.gui.screen().keyPressed(new KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_4,0,0));
+            if(t==224) mc.mouseHandler.onMove(mc.getWindow().handle(),4,4,0,0);
+            if(t==230) shot(mc,"rivet-archive");
+            if(t==234) mc.stop();
         } catch(IOException e) {
             throw new AssertionError("Loopback probe unavailable",e);
         } catch(RuntimeException | Error e) {
@@ -237,7 +258,7 @@ final class InterfaceCapture {
         ConnectScreen.startConnecting(title,mc,ServerAddress.parseString(target.ip),target,false,null);
     }
 
-    private static void press(Screen screen,String key) {
+    static void press(Screen screen,String key) {
         for (var child:screen.children()) {
             if (child instanceof Button button && button.active && button.getMessage().getString().equals(Component.translatable(key).getString())) {
                 button.onPress(new KeyEvent(13,13,0));

@@ -1,6 +1,8 @@
 package com.myriad.client;
 
 import com.myriad.client.gui.astral.Opening;
+import com.myriad.client.hud.HudGeometry;
+import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.gui.astral.Timeline;
 import com.myriad.client.gui.astral.TitleLayout;
 import com.myriad.client.state.ClientPreferences;
@@ -18,12 +20,17 @@ final class InterfaceChecks {
                 int w=size[0]/scale,height=size[1]/scale;
                 if(w<300 || height<180) continue;
                 var l=TitleLayout.of(w,height);
+                var plate=HudGeometry.at(HudLayoutConfig.Element.INFO,HudLayoutConfig.defaults(HudLayoutConfig.Element.INFO),w,height);
+                int y=HudGeometry.noticeTop(plate,(w-150)/2,150);
+                h.assertTrue(y>=plate.y()+plate.h()+3 && y+14<height/2,"Reconnect overlaps clock or crosshair");
                 h.assertTrue(l.logoY()>=0 && l.logoY()+l.logoWidth()*3/4<l.top(),"logo/menu overlap");
                 h.assertTrue(l.left()+l.width()+l.height()+4<w,"resume actions clipped");
                 h.assertTrue(l.y(5)+l.height()<height-l.toolbar()-l.toolbar()/4,"footer overlap");
                 h.assertTrue(l.stride()>l.height(),"touch targets overlap");
             }
         }
+        h.assertTrue(HudGeometry.noticeTop(null,50,150)==18,"Hidden scoreboard should not offset notices");
+        h.assertTrue(HudGeometry.noticeTop(new HudGeometry.Box(0,6,40,18,1),50,150)==18,"Unrelated panel moved notice");
         h.assertTrue(Opening.durationMillis(0,false,true)==7000,"first visit must get the full sequence");
         h.assertTrue(Opening.durationMillis(0,true,true)==2000,"return visit must get a short sequence");
         h.assertTrue(Opening.durationMillis(1,false,true)==2000,"first visit must respect short mode");

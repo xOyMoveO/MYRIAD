@@ -49,6 +49,15 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
             server.runOnServer(mc -> setHealth(mc, 200));
             client.waitFor(mc -> ClientDataHolder.get() != null && ClientDataHolder.get().health() == 200);
             client.takeScreenshot("battle-seven-health-20");
+            HudCostCapture.record(client);
+            if (HudCostCapture.ENABLED) {
+                client.runOnClient(mc -> mc.gui.setScreen(new com.myriad.client.gui.lobby.HeroArchiveScreen(null)));
+                client.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+                client.waitTicks(5);
+                client.takeScreenshot("hud-battle-archive");
+                client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+                client.waitFor(mc -> mc.gui.screen()==null, 60);
+            }
             server.runOnServer(mc -> setHealth(mc, 50));
             client.waitFor(mc -> ClientDataHolder.get() != null && ClientDataHolder.get().health() == 50);
             client.takeScreenshot("battle-seven-health-5");
@@ -173,6 +182,10 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
             var recap = com.myriad.client.state.DeathRecapStore.latest();
             return recap != null && "".equals(recap.voidKiller());
         });
+        if (HudCostCapture.ENABLED) {
+            client.waitTicks(4);
+            client.takeScreenshot("hud-respawn");
+        }
         server.runOnServer(mc -> {
             var waiting = HeroRespawnSystem.snapshot().getAsJsonObject();
             waiting.getAsJsonObject(local.toString()).addProperty("until", mc.overworld().getGameTime());

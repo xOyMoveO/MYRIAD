@@ -25,7 +25,6 @@ import com.myriad.client.render.EnemyHealthBars;
 import com.myriad.client.render.HealthBarFx;
 import com.myriad.client.render.HealthBarMotion;
 import com.myriad.client.render.MinimapOverlay;
-import com.myriad.client.state.DeathRecapStore;
 import com.myriad.client.state.LobbyHudPolicy;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.client.state.MinimapConfig;
@@ -165,7 +164,15 @@ public class HudOverlay implements HudElement {
             seconds = (int)Math.max(0,(preparation.countdownTick()-Minecraft.getInstance().level.getGameTime()+19)/20);
         }
         Component notice = LobbyHudPolicy.resolveNotice(false, LobbyClient.snapshot(), seconds, data.characterId());
-        drawNoticeBanner(gui, font, notice);
+        if (notice != null && (data.combatActive() || data.combatPreparing())) {
+            var info = HudLayoutConfig.state(HudLayoutConfig.Element.INFO);
+            var plate = info.visible() ? HudGeometry.at(HudLayoutConfig.Element.INFO, info, gui.guiWidth(), gui.guiHeight()) : null;
+            int width = font.width(notice) + 10;
+            int y = HudGeometry.noticeTop(plate, (gui.guiWidth() - width) / 2, width);
+            gui.pose().pushMatrix().translate(0, y - 18);
+            drawNoticeBanner(gui, font, notice);
+            gui.pose().popMatrix();
+        } else drawNoticeBanner(gui, font, notice);
         if (data.combatActive() || data.combatPreparing()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.INFO, () -> {
             var base = HudGeometry.base(HudLayoutConfig.Element.INFO, gui.guiWidth(), gui.guiHeight());
             int x = (int) base.x(), y = (int) base.y(), w = (int) base.w();
@@ -188,7 +195,7 @@ public class HudOverlay implements HudElement {
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
         if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font));
+        HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font, !map));
         com.myriad.client.input.TideInput.drawAtmosphere(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FEEDBACK,
                 () -> com.myriad.client.input.TideInput.draw(gui, font));
@@ -197,7 +204,7 @@ public class HudOverlay implements HudElement {
             renderPlacementHint(gui, font);
             renderSulanCrosshairCue(gui, font);
             renderQingluoCrosshairCue(gui, font);
-            renderHeroRespawn(gui, font);
+            RespawnSpectatorView.render(gui, font);
             renderRecall(gui, font);
             SkillChargeClient.render(gui, font, delta.getGameTimeDeltaPartialTick(false),
                     combatLayout == null ? null : combatLayout.bounds());
@@ -381,27 +388,6 @@ public class HudOverlay implements HudElement {
         float right = left + (width + 1) * pose.m00();
         float bottom = top + (height + 1) * pose.m11();
         return left < panel.right() && right > panel.x() && top < panel.bottom() && bottom > panel.y();
-    }
-
-    /** 复活倒计时与观战目标提示。 */
-    private void renderHeroRespawn(GuiGraphicsExtractor gui, Font font) {
-        int ticks = ClientDataHolder.buffTicks("hero_respawn");
-        if (ticks <= 0) return;
-        String text = Component.translatable("hud.myriad.hero_respawn", (ticks + 19) / 20).getString();
-        int x = Minecraft.getInstance().getWindow().getGuiScaledWidth() / 2;
-        int y = Minecraft.getInstance().getWindow().getGuiScaledHeight() / 2 - 28;
-        gui.fill(x - font.width(text) / 2 - 8, y - 5, x + font.width(text) / 2 + 8, y + 15, 0xD0101722);
-        gui.text(font, text, x - font.width(text) / 2, y, 0xFFFFD782);
-        String target = RespawnSpectatorView.targetName();
-        String hint = target.isBlank()
-                ? Component.translatable("hud.myriad.spectating_none").getString()
-                : Component.translatable("hud.myriad.spectating", target).getString();
-        gui.fill(x - font.width(hint) / 2 - 8, y + 16, x + font.width(hint) / 2 + 8, y + 32, 0xB8101722);
-        gui.text(font, hint, x - font.width(hint) / 2, y + 19, 0xFFB9DFFF);
-        if (DeathRecapStore.latest() != null) {
-            var recap = Component.translatable("recap.myriad.hint", com.myriad.MyriadClient.KEY_DEATH_RECAP.getTranslatedKeyMessage());
-            gui.text(font, recap, x - font.width(recap) / 2, y + 35, 0xFFFFD48B);
-        }
     }
 
     private void renderRecall(GuiGraphicsExtractor gui, Font font) {
@@ -826,7 +812,7 @@ public class HudOverlay implements HudElement {
     }
 
     /** 屏幕右上角：技能附加效果以对应技能图标 + 剩余时间显示；非技能增益保留文字显示。 */
-    private void renderBuffs(GuiGraphicsExtractor gui, Font font) {
+    private void renderBuffs(GuiGraphicsExtractor gui, Font font, boolean stripDrawn) {
         java.util.Map<String, Integer> buffs = ClientDataHolder.buffs();
         if (buffs.isEmpty()) {
             return;
@@ -837,6 +823,8 @@ public class HudOverlay implements HudElement {
         int y = HudGeometry.buffsY(sw,sh);
         CharacterType type = CharacterType.byId(ClientDataHolder.get().characterId());
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
+            // The tactical map defers its warnings until after this pass. Never reuse last frame's badge list.
+            if (stripDrawn && ControlStatusOverlay.replacesBuff(entry.getKey())) continue;
             if ("chixiao_passive".equals(entry.getKey()) || "sulan_passive_ready".equals(entry.getKey())
                     || "g1_sulan_wind_eyes".equals(entry.getKey()) || "g1_sulan_pa_progress".equals(entry.getKey())
                     || "g1_sulan_pa_icd".equals(entry.getKey()) || "g1_sulan_pb_ready".equals(entry.getKey())

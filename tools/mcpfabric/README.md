@@ -206,3 +206,11 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 ### 奇诺双端练习
 
 使用已启动的隔离双端训练环境。执行 `python tools/mcpfabric/qinuo-combat-check.py`，依次采集伴飞集火、重明接管、合体与终焉、主炮齐射、屏障正背面与拆炮。可用 `--case armor`、`--case fort` 或 `--case counter` 单独重跑。工具通过训练界面选技能，按真实按键施放，输出到 `outputs/qinuo-383/`。每段保留双方帧、按键计数、视角序号、炮体与弹匣状态和静音合成片。结束后运行 `python tools/mcpfabric/dev-session.py down`，用 `status` 确认进程回收。
+
+
+### 战斗 HUD 取样
+
+在隔离的客户端测试目录中运行 `MYRIAD_HUD_CAPTURE=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`。此选项仅用于本地 GameTest。开发机负载偏高时先等待资源空闲。测试会保留原配置并在采样结束后恢复界面模式、装饰和缩放值。
+
+- 使用既有 BattleSevenClientChecks 的合成战斗，焚诀站立、固定低血量。两种模式均使用同一地图和镜头。依次切至经典、完整、完整、经典。每段丢弃 16 帧，记录 60 帧，输出 `[MYRIAD-HUD]`。每种模式取一次截图。另检查战斗图鉴与坠入虚空后的阵亡等待。
+- 时间取自 `HudOverlay.extractRenderState` 的入口和返回，包含该层内部的同步处理。没有计入其他独立图层、GPU、呈现和输入延迟。此处比较同一提交中的两种显示模式。正式团战与改造前版本的热稳态对照、平均帧率和低帧仍需另测。

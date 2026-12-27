@@ -48,6 +48,11 @@ public final class ResultArchiveChecks {
         return new Game(received, sheet, report, null);
     }
 
+    static MatchResultsScreen celebration() {
+        var game = game(System.currentTimeMillis());
+        return new MatchResultsScreen(game.sheet(), game.report(), null, new net.minecraft.client.gui.screens.TitleScreen(false), true);
+    }
+
     public static MatchResultsScreen preview() {
         var game = game(System.currentTimeMillis());
         return new MatchResultsScreen(game.sheet(), game.report(), null, null, false);

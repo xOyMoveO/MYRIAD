@@ -51,6 +51,7 @@ public final class MatchResultsScreen extends ResultView {
     private String status = "";
     private boolean exporting;
     private int photoFrames = -1;
+    private final List<ResultMetrics.Highlight> highlights;
 
     public MatchResultsScreen(MatchResultsPayload results) {
         this(results, null, null, null, false);
@@ -75,6 +76,7 @@ public final class MatchResultsScreen extends ResultView {
         }
         self = report == null ? mine : report.self();
         mvp = best;
+        highlights = report == null ? List.of() : ResultMetrics.top(entries, report.seats(), mvp);
         if (mvp >= 0 && winners.contains(mvp)) Collections.swap(winners, winners.indexOf(mvp), winners.size()/2);
         String side = self < 0 ? "guardian" : entries.get(self).faction();
         for (boolean ally : new boolean[]{true, false}) for (int i = 0; i < entries.size(); i++)
@@ -290,21 +292,7 @@ public final class MatchResultsScreen extends ResultView {
     }
 
     private int value(int i, int key) {
-        var r = entries.get(i);
-        var s = report == null ? null : report.seats().get(i);
-        return switch (key) {
-            case 0 -> r.heroDamage();
-            case 1 -> r.damageTaken();
-            case 2 -> s == null ? -1 : s.healing();
-            case 3 -> s == null ? -1 : s.shielding();
-            case 4 -> s == null ? -1 : s.control();
-            case 5 -> s == null ? -1 : s.building();
-            case 6 -> r.gold();
-            case 7 -> r.healingReceived();
-            case 8 -> s == null ? -1 : s.camps();
-            case 9 -> s == null ? -1 : s.casts();
-            default -> r.kills() + r.assists();
-        };
+        return ResultMetrics.value(entries.get(i), report == null ? null : report.seats().get(i), key);
     }
 
     private String firstHonor(int i) {
@@ -507,14 +495,42 @@ public final class MatchResultsScreen extends ResultView {
             int y = height/6 + (i == mvp ? 0 : height/18);
             int h = height*63/100 - y;
             if (report != null) stages.get(i).drawWinner(g, CharacterType.byId(row.character()),
-                    report.seats().get(i).id(), left, y, slot, h);
+                    report.seats().get(i).id(), left, y, slot, h, page == Page.MVP);
             center(g, (i == mvp ? "MVP  " : "") + hero(row.character()), left, height*65/100, slot-3, i == mvp ? GOLD : JADE);
-            if (photoFrames < 0) center(g, row.name(), left, height*65/100+12, slot-3, WHITE);
-            else Astral.icon(g, "gem", left+slot/2-6, height*65/100+6, 12);
             if (page == Page.MVP) {
-                String text = "K / D / A    " + kda(row) + "     " + tr("contribution",
-                        fmt(row.heroDamage()), fmt(row.damageTaken()), fmt(row.gold())).getString();
-                center(g, text, 8, height*65/100+26, width-16, GOLD);
+                int nameY = height * 65 / 100 + 12;
+                boolean compact = bottom - nameY < 36;
+                if (compact) center(g, row.name() + "   K / D / A   " + kda(row), 8, nameY, width-16, WHITE);
+                else {
+                    center(g, row.name(), left, nameY, slot-3, WHITE);
+                    center(g, "K / D / A    " + kda(row), 8, nameY+12, width-16, GOLD);
+                }
+                highlights(g, nameY + (compact ? 9 : 21));
+            } else if (photoFrames < 0) center(g, row.name(), left, height*65/100+12, slot-3, WHITE);
+            else Astral.icon(g, "gem", left+slot/2-6, height*65/100+6, 12);
+        }
+    }
+
+    private void highlights(GuiGraphicsExtractor g, int y) {
+        if (highlights.isEmpty()) return;
+        int remaining = bottom - y - 3;
+        int cell = Math.min(width / 3 - 6, Math.max(95, height / 2));
+        int left = (width - highlights.size() * cell) / 2;
+        for (int i = 0; i < highlights.size(); i++) {
+            int x = left + i * cell;
+            var stat = highlights.get(i);
+            var title = tr("stat." + stat.metric());
+            var number = Component.literal(fmt(stat.value()));
+            if (remaining < 22) {
+                int cy = y + Math.max(4, remaining / 2);
+                fit(g, title.copy().append(" ").append(number), x + 1, cy, cell - 2, JADE, 1, true);
+            } else {
+                int h = Math.min(remaining, 58);
+                g.fillGradient(x + 1, y, x + cell - 1, y + h, 0xd013314a, 0x900a1e32);
+                g.fill(x + 1, y, x + cell - 1, y + 1, 0x907bded9);
+                float size = Math.max(1, h / 28f);
+                fit(g, body(title), x + 3, y + h / 4, cell - 6, MUTED, size, true);
+                fit(g, digits(number), x + 3, y + h * 3 / 4, cell - 6, JADE, size * 1.12f, true);
             }
         }
     }

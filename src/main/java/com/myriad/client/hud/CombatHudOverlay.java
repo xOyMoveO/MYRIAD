@@ -1,8 +1,10 @@
 package com.myriad.client.hud;
 
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.astral.Astral;
-import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.render.HealthBarFx;
 import com.myriad.client.render.HealthBarMotion;
@@ -20,6 +22,7 @@ import com.myriad.client.hud.CombatHudSkin.Slice;
 import com.myriad.client.hud.CombatHudState.SkillStatus;
 import com.myriad.client.hud.CombatHudState.Slot;
 import com.myriad.client.hud.CombatHudState.Snapshot;
+import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.AttackIndicatorStatus;
@@ -28,6 +31,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 
@@ -44,9 +48,19 @@ public final class CombatHudOverlay {
     private static final int[] RING_X = new int[24];
     private static final int[] RING_Y = new int[24];
     private static final HealthBarMotion SELF_HEALTH_MOTION = new HealthBarMotion();
+    private static final Component PASSIVE_TAG = label("tag_passive");
+    private static final Component CAST_TAG = label("tag_cast");
+    private static final Component SILENCE_TAG = label("tag_silence");
+    private static final Component STUN_TAG = label("tag_stun");
+    private static final Component RECAST_TAG = label("recast");
+    private static final int PASSIVE_HINT = 1 << 4;
+    private static PlayerDataPayload learningSnapshot;
+    private static int learnable;
 
     public static void resetMotion() {
         SELF_HEALTH_MOTION.clear();
+        learningSnapshot = null;
+        learnable = 0;
         java.util.Arrays.fill(previousCooldown, 0);
         java.util.Arrays.fill(readyUntil, 0);
     }
@@ -296,10 +310,10 @@ public final class CombatHudOverlay {
         int skillY = bodyTop + (full ? 7 : 6);
         int pipY = skillY + skillSize + 2;
 
-        drawSkillSlot(gui, font, state.passive(), passiveX, passiveY, passiveSize, true, skin, 0);
+        drawSkillSlot(gui, font, state.passive(), passiveX, passiveY, passiveSize, skin, 0, null, false);
         for (int i = 0; i < 4; i++) {
             int sx = firstSkillX + i * skillStep;
-            drawSkillSlot(gui, font, state.activeSlots().get(i), sx, skillY, skillSize, false, skin, pipY);
+            drawSkillSlot(gui, font, state.activeSlots().get(i), sx, skillY, skillSize, skin, pipY, null, false);
         }
 
         // Right-side D/F style utility slots (Basic Attack + Gold)
@@ -331,6 +345,31 @@ public final class CombatHudOverlay {
     private static final int[] previousCooldown = new int[4];
     private static final long[] readyUntil = new long[4];
 
+    // The immutable incoming payload is replaced on sync. Avoid rechecking rank budgets on every frame.
+    private static int learningHints(PlayerDataPayload data, Snapshot state) {
+        if (data == null) return 0;
+        if (data == learningSnapshot) return learnable;
+        boolean automatic = !data.buffs().containsKey("g1_legacy_skill_budget");
+        int mask = 0;
+        if (state.passive() == null && FirstGroupSkills.learnError(data.characterId(), data.skillLevels(),
+                data.skillPoints(), data.level(), FirstGroupSkills.node(data.characterId(), 0).getId(), automatic) == null) {
+            mask |= PASSIVE_HINT;
+        }
+        if (data.skillPoints() > 0) {
+            for (int i = 0; i < 4; i++) {
+                if (FirstGroupSkills.learnError(data.characterId(), data.skillLevels(), data.skillPoints(),
+                        data.level(), state.activeSlots().get(i).skill().getId(), automatic) == null) mask |= 1 << i;
+            }
+        }
+        learnable = mask;
+        learningSnapshot = data;
+        return mask;
+    }
+
+    private static boolean detailedTrim() {
+        return Option.UI_MODE.value() == 0 && Option.UI_QUALITY.value() > 0;
+    }
+
     /** Shared with the layout editor. Text and critical marks always remain fully opaque. */
     public static void plate(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         int opacity = Option.HUD_OPACITY.value();
@@ -352,9 +391,7 @@ public final class CombatHudOverlay {
             int size = h - 13;
             CharacterPortrait.draw(g, state.character(), 6, y + 6, size, 1f);
             border(g, 5, y + 5, size + 2, size + 2, Astral.GOLD);
-            // The portrait and trim change per hero. Slot positions do not.
-            int accent = roles.isEmpty() ? Astral.JADE : roles.getFirst().color();
-            g.fill(9, y + 5, 4 + size, y + 6, accent);
+            CombatHudTrim.portrait(g, state.character(), 5, y + 5, size + 2, detailedTrim());
             String badge = "Lv." + state.level();
             int bw = font.width(badge) + 6, bx = 6 + (size - bw) / 2;
             g.fill(bx, y + h - 14, bx + bw, y + h - 3, 0xEF050F20);
@@ -370,28 +407,25 @@ public final class CombatHudOverlay {
         int xp = state.maxLevel() ? w - 6 - x : length(w - 6 - x, state.xp() / (float)Math.max(1, state.xpToNext()));
         g.fill(x, y + 24, x + xp, y + 26, Astral.GOLD);
         int size = full ? 25 : 21, sy = y + 29, gap = full ? 5 : 3;
-        drawSkillSlot(g, font, state.passive(), x, sy + 1, size - 2, true, skin, 0);
-        drawCornerKeyTag(g, font, x, sy + size - 1, label("passive").getString(), false);
-        var data = live ? ClientDataHolder.get() : null;
+        int hints = live ? learningHints(ClientDataHolder.get(), state) : 0;
+        drawSkillSlot(g, font, state.passive(), x, sy + 1, size - 2, skin, 0, state, false);
+        drawCornerKeyTag(g, font, x, sy + size - 1, PASSIVE_TAG.getString(), false);
+        if ((hints & PASSIVE_HINT) != 0) CombatHudTrim.learn(g, x, sy + 1, false);
         long now = net.minecraft.util.Util.getMillis();
+        boolean motion = live && Astral.motion() && !Option.FLASH_LIMIT.on();
         for (int i = 0; i < 4; i++) {
             Slot slot = state.activeSlots().get(i);
             int sx = x + (i + 1) * (size + gap) - 2;
             boolean ultimate = i == 3;
             int actual = ultimate ? size + 2 : size;
             int top = ultimate ? sy - 1 : sy;
-            drawSkillSlot(g, font, slot, sx, top, actual, false, skin, sy + size + 2);
-            if (!live) continue;
-            if (previousCooldown[i] > 0 && slot.status() == SkillStatus.READY) readyUntil[i] = now + 180;
-            previousCooldown[i] = slot.cooldownTicks();
-            if (ultimate && slot.status() == SkillStatus.READY || now < readyUntil[i] && Astral.motion())
-                border(g, sx - 1, top - 1, actual + 2, actual + 2, ultimate ? Astral.GOLD : Astral.JADE);
-            if (data != null && data.skillPoints() > 0 && FirstGroupSkills.learnError(data.characterId(),
-                    data.skillLevels(), data.skillPoints(), data.level(), slot.skill().getId(),
-                    !data.buffs().containsKey("g1_legacy_skill_budget")) == null) {
-                g.fill(sx, top, sx + 8, top + 8, 0xEC102B33);
-                g.text(font, "+", sx + 1, top, slot.rank() == 0 ? Astral.JADE : Astral.GOLD, false);
+            if (live) {
+                if (previousCooldown[i] > 0 && slot.status() == SkillStatus.READY) readyUntil[i] = now + 180;
+                previousCooldown[i] = slot.cooldownTicks();
             }
+            drawSkillSlot(g, font, slot, sx, top, actual, skin, sy + size + 2, state,
+                    motion && now < readyUntil[i]);
+            if ((hints & (1 << i)) != 0) CombatHudTrim.learn(g, sx, top, slot.status() != SkillStatus.LOCKED);
         }
         int side = x + 5 * (size + gap) - 1;
         drawAttackBox(g, font, state, side, sy, 21, skin);
@@ -724,7 +758,9 @@ public final class CombatHudOverlay {
         gui.pose().scale(ts);
         gui.text(font, trimmed, -font.width(trimmed) / 2, -4, value.ready() ? READY : WHITE);
         gui.pose().popMatrix();
-        drawCornerKeyTag(gui, font, x, y + size, "A", value.ready());
+        var attackKey = Minecraft.getInstance().options.keyAttack;
+        String key = attackKey.isUnbound() ? "—" : keyCap(font, attackKey.getTranslatedKeyMessage(), size);
+        drawCornerKeyTag(gui, font, x, y + size, key, value.ready());
     }
 
     private static void drawGoldBox(GuiGraphicsExtractor gui, Font font, Snapshot state,
@@ -756,17 +792,25 @@ public final class CombatHudOverlay {
         return Math.max(1, Math.max(effective, slot.cooldownTicks()));
     }
 
+    /** The classic panel passes no Astral snapshot, and only active slots have a rank row. */
     private static void drawSkillSlot(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y, int size,
-                                      boolean passive, boolean skin, int pipY) {
-        gui.fill(x, y, x + size, y + size, 0xFF142228);
+                                      boolean skin, int pipY, Snapshot astral, boolean flash) {
+        boolean passive = pipY == 0;
+        boolean casting = astral != null && !passive && slot != null && slot.status() != SkillStatus.LOCKED
+                && astral.control().charge() > 0 && slot.skill().getId().equals(astral.control().chargeSkill());
+        boolean ready = slot != null && slot.status() == SkillStatus.READY && !casting;
+        int inset = astral == null ? 0 : 1;
+        gui.fill(x + inset, y + inset, x + size - inset, y + size - inset, 0xFF142228);
         if (slot != null) SkillIcon.drawArtwork(gui, font, x + 2, y + 2, size - 4, slot.skill());
         boolean ultimate = slot != null && slot.skill().isUltimate();
-        if (skin) (ultimate ? CombatHudSkin.ULTIMATE : CombatHudSkin.SKILL).frame9(gui, x, y, size, size);
-        else border(gui, x, y, size, size, ultimate ? 0xFFD9B872 : (passive ? 0xFF9A8352 : 0xFF748A84));
+        if (astral == null) {
+            if (skin) (ultimate ? CombatHudSkin.ULTIMATE : CombatHudSkin.SKILL).frame9(gui, x, y, size, size);
+            else border(gui, x, y, size, size, ultimate ? 0xFFD9B872 : (passive ? 0xFF9A8352 : 0xFF748A84));
+        }
 
         if (slot == null || slot.status() == SkillStatus.LOCKED) {
             gui.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xA80D151B);
-            int lockSize = Math.min(12, size - 8);
+            int lockSize = Math.min(astral == null ? 12 : 8, size - 8);
             int lockOff = (size - lockSize) / 2;
             if (skin) CombatHudSkin.LOCK.draw(gui, x + lockOff, y + lockOff, lockSize, lockSize);
             else {
@@ -780,15 +824,17 @@ public final class CombatHudOverlay {
                 mask = Math.clamp((int) Math.ceil((size - 2.0) * slot.cooldownTicks() / total), 1, size - 2);
             }
             gui.fill(x + 1, y + 1, x + size - 1, y + 1 + mask, 0xB409141C);
-            centered(gui, font, seconds(slot.cooldownTicks()), x, y + (size - 8) / 2, size, AMBER);
+            if (astral == null) centered(gui, font, seconds(slot.cooldownTicks()), x, y + (size - 8) / 2, size, AMBER);
         } else if (slot.status() == SkillStatus.NO_MANA) {
             gui.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xC40A2438);
-            if (skin) CombatHudSkin.NO_MANA.draw(gui, x + (size - 8) / 2, y + (size - 8) / 2, 8, 8);
-            else centered(gui, font, "MP", x, y + (size - 8) / 2, size, 0xFFB8EBFA);
+            if (!casting) {
+                if (skin) CombatHudSkin.NO_MANA.draw(gui, x + (size - 8) / 2, y + (size - 8) / 2, 8, 8);
+                else centered(gui, font, "MP", x, y + (size - 8) / 2, size, 0xFFB8EBFA);
+            }
         } else if (slot.status() == SkillStatus.UNAVAILABLE) {
             gui.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xA810171C);
-            centered(gui, font, "—", x, y + (size - 8) / 2, size, TEXT_DIM);
-        } else if (slot.status() == SkillStatus.READY) {
+            if (astral == null) centered(gui, font, "—", x, y + (size - 8) / 2, size, TEXT_DIM);
+        } else if (astral == null && ready) {
             int borderInset = ultimate ? 1 : 0;
             if (skin) CombatHudSkin.READY.frame9(gui, x + borderInset, y + borderInset,
                     size - 2 * borderInset, size - 2 * borderInset);
@@ -796,8 +842,57 @@ public final class CombatHudOverlay {
                     size - 2 * borderInset, size - 2 * borderInset, READY);
         }
 
-        // Role-specific overlays (Shuo, Cendu, etc.)
-        if (slot != null && slot.skill().getId().startsWith("shuo_") && slot.status() != SkillStatus.LOCKED) {
+        if (astral != null) CombatHudTrim.frame(gui, x, y, size, ultimate, ready, ready && flash,
+                ultimate && detailedTrim());
+        if (slot == null) return;
+        drawRoleSlot(gui, slot, x, y, size);
+        if (passive) return;
+
+        if (astral != null) {
+            drawSlotBadge(gui, font, slot, astral, casting, x, y, size);
+        } else if (slot.recastTicks() > 0) {
+            String time = slot.skill() instanceof AbilitySkill a && "huzuo".equals(a.role())
+                    ? RECAST_TAG.getString() : seconds(slot.recastTicks());
+            int tw = font.width(time) + 4;
+            int rx = x + (size - tw) / 2;
+            gui.fill(rx, y - 4, rx + tw, y + 4, 0xE8141E24);
+            border(gui, rx, y - 4, tw, 8, AMBER);
+            gui.pose().pushMatrix();
+            gui.pose().translate(x + size * 0.5F, y);
+            gui.pose().scale(0.75F);
+            gui.text(font, time, -font.width(time) / 2, -4, AMBER, false);
+            gui.pose().popMatrix();
+        }
+
+        if (slot.charges() >= 0) drawCharges(gui, font, slot, x, y, size, astral != null);
+        drawCornerKeyTag(gui, font, x, y + size, keyCap(font, slot.binding(), size), ready);
+        int maxRank = slot.skill() instanceof AbilitySkill a ? a.maxRank() : (ultimate ? 3 : 5);
+        drawRankPips(gui, x, pipY, size, slot.rank(), Math.clamp(maxRank, 1, 7));
+    }
+
+    private static void drawSlotBadge(GuiGraphicsExtractor gui, Font font, Slot slot, Snapshot state,
+                                      boolean casting, int x, int y, int size) {
+        if (casting) {
+            CombatHudTrim.badge(gui, font, CAST_TAG.getString(), x, y, size, 0xFF9FDEFF);
+        } else if (slot.status() == SkillStatus.COOLDOWN) {
+            CombatHudTrim.badge(gui, font, seconds(slot.cooldownTicks()), x, y, size, WHITE);
+        } else if (slot.status() == SkillStatus.UNAVAILABLE) {
+            var control = state.control();
+            if (!state.preparing() && slot.skill() instanceof AbilitySkill skill && !skill.canCastWhileControlled()
+                    && (control.stun() > 0 || control.silence() > 0)) {
+                Component tag = control.stun() > 0 ? STUN_TAG : SILENCE_TAG;
+                CombatHudTrim.badge(gui, font, tag.getString(), x, y, size, 0xFFFFACAC);
+            } else centered(gui, font, "—", x, y + (size - 8) / 2, size, TEXT_DIM);
+        } else if (slot.status() == SkillStatus.READY && slot.recastTicks() > 0) {
+            // TwinClient carries a bit per skill, not a remaining duration.
+            String text = RECAST_TAG.getString();
+            if (state.character() != CharacterType.HUZUO) text += seconds(slot.recastTicks());
+            CombatHudTrim.badge(gui, font, text, x, y, size, AMBER);
+        }
+    }
+
+    private static void drawRoleSlot(GuiGraphicsExtractor gui, Slot slot, int x, int y, int size) {
+        if (slot.skill().getId().startsWith("shuo_") && slot.status() != SkillStatus.LOCKED) {
             if (slot.cooldownTicks() > 0) {
                 int fullCd = Math.max(1, slot.skill().getCooldownTicks(slot.rank()));
                 int covered = Math.clamp((int) Math.ceil((size - 2) * slot.cooldownTicks() / (double) fullCd), 1, size - 2);
@@ -810,7 +905,7 @@ public final class CombatHudOverlay {
                 gui.fill(spark, y, spark + 4, y + 2, 0xFFF4FAFF);
             }
         }
-        if (slot != null && "shuo_canyue".equals(slot.skill().getId())) {
+        if ("shuo_canyue".equals(slot.skill().getId())) {
             for (int stage = 0; stage <= 3; stage++) {
                 if (ClientDataHolder.buffTicks("g1_shuo_moon_" + stage) <= 0) continue;
                 for (int i = 0; i < 3; i++) {
@@ -823,45 +918,44 @@ public final class CombatHudOverlay {
                 break;
             }
         }
-        if (slot != null) CombatHudRoleStatus.drawSlotOverlay(gui, slot, x, y, size);
+        CombatHudRoleStatus.drawSlotOverlay(gui, slot, x, y, size);
+    }
 
-        // Recast countdown badge tucked cleanly at top edge of slot
-        if (slot != null && slot.recastTicks() > 0) {
-            String time = seconds(slot.recastTicks());
-            int tw = font.width(time) + 4;
-            int rx = x + (size - tw) / 2;
-            gui.fill(rx, y - 4, rx + tw, y + 4, 0xE8141E24);
-            border(gui, rx, y - 4, tw, 8, AMBER);
-            gui.pose().pushMatrix();
-            gui.pose().translate(x + size * 0.5F, y);
-            gui.pose().scale(0.75F);
-            gui.text(font, time, -font.width(time) / 2, -4, AMBER, false);
-            gui.pose().popMatrix();
+    private static void drawCharges(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y, int size, boolean astral) {
+        if (slot.chargeTotal() > 0 && slot.chargeRemaining() > 0) {
+            float frac = 1F - slot.chargeRemaining() / (float) slot.chargeTotal();
+            int bw = length(size - 4, frac);
+            gui.fill(x + 2, y + 1, x + size - 2, y + 3, 0xCC060D12);
+            gui.fill(x + 2, y + 1, x + 2 + bw, y + 3, 0xFFA2DCEF);
         }
+        String ch = Integer.toString(slot.charges());
+        int cw = font.width(ch);
+        float scale = astral ? Math.min(1F, (CombatHudTrim.badgeTop(size) - 1) / 8F) : 1F;
+        int right = x + size - 1;
+        gui.fill(right - Math.round(cw * scale) - 2, y + 1, right, y + 1 + Math.round(8 * scale), 0xEB081218);
+        gui.pose().pushMatrix().translate(right - 1, y + 1).scale(scale);
+        gui.text(font, ch, -cw, 0, slot.charges() > 0 ? WHITE : TEXT_DIM, false);
+        gui.pose().popMatrix();
+    }
 
-        // Charges indicator tucked at top-right corner of slot + micro recharge bar at top edge
-        if (slot != null && slot.charges() >= 0) {
-            if (slot.chargeTotal() > 0 && slot.chargeRemaining() > 0) {
-                float frac = 1F - slot.chargeRemaining() / (float) slot.chargeTotal();
-                int bw = length(size - 4, frac);
-                gui.fill(x + 2, y + 1, x + size - 2, y + 3, 0xCC060D12);
-                gui.fill(x + 2, y + 1, x + 2 + bw, y + 3, 0xFFA2DCEF);
+    private static String keyCap(Font font, Component binding, int size) {
+        if (binding.getContents() instanceof TranslatableContents key) {
+            switch (key.getKey()) {
+                case "key.mouse.left": return "M1";
+                case "key.mouse.right": return "M2";
+                case "key.mouse.middle": return "M3";
+                case "key.mouse":
+                    if (key.getArgs().length > 0 && key.getArgs()[0] instanceof Number button) return "M" + button;
+                    break;
+                case "key.keyboard.left.shift": return "LSft";
+                case "key.keyboard.right.shift": return "RSft";
+                case "key.keyboard.left.control": return "LCtl";
+                case "key.keyboard.right.control": return "RCtl";
+                case "key.keyboard.left.alt": return "LAlt";
+                case "key.keyboard.right.alt": return "RAlt";
             }
-            String ch = Integer.toString(slot.charges());
-            int cw = font.width(ch) + 2;
-            gui.fill(x + size - cw - 1, y + 1, x + size - 1, y + 9, 0xCC081218);
-            gui.text(font, ch, x + size - cw, y + 1, slot.charges() > 0 ? WHITE : TEXT_DIM, false);
         }
-
-        if (!passive && slot != null) {
-            // Classic MOBA corner keycap overlaid on bottom-left of active skill slot
-            String keyLabel = fit(font, slot.binding().getString(), 18);
-            drawCornerKeyTag(gui, font, x, y + size, keyLabel, slot.status() == SkillStatus.READY);
-            // Classic MOBA golden rank pips right below the skill icon
-            int maxRank = slot.skill() instanceof com.myriad.character.ability.AbilitySkill a
-                    ? a.maxRank() : (ultimate ? 3 : 5);
-            drawRankPips(gui, x, pipY, size, slot.rank(), Math.clamp(maxRank, 1, 6));
-        }
+        return fit(font, binding.getString(), Math.min(30, Math.round((size - 4) / .65F)));
     }
 
     private static void drawCornerKeyTag(GuiGraphicsExtractor gui, Font font, int slotLeft, int slotBottom,
@@ -883,9 +977,10 @@ public final class CombatHudOverlay {
     }
 
     private static void drawRankPips(GuiGraphicsExtractor gui, int slotX, int y, int slotSize, int rank, int maxRank) {
-        int pipW = slotSize >= 26 ? 3 : 2;
-        int pipH = slotSize >= 26 ? 3 : 2;
-        int gap = slotSize >= 26 ? 2 : 1;
+        boolean large = slotSize >= 26 && maxRank <= 5;
+        int pipW = large ? 3 : 2;
+        int pipH = large ? 3 : 2;
+        int gap = large ? 2 : 1;
         int totalW = maxRank * pipW + (maxRank - 1) * gap;
         int startX = slotX + (slotSize - totalW) / 2;
         for (int i = 0; i < maxRank; i++) {
