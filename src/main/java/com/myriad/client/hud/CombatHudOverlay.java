@@ -4,6 +4,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.RespawnSpectatorView;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.render.HealthBarFx;
@@ -76,6 +77,10 @@ public final class CombatHudOverlay {
     private CombatHudOverlay() {}
 
     public static Layout draw(GuiGraphicsExtractor gui, Font font) {
+        return RespawnSpectatorView.combatPanel(() -> drawCurrent(gui, font));
+    }
+
+    private static Layout drawCurrent(GuiGraphicsExtractor gui, Font font) {
         Panel panel = activePanel(gui.guiWidth(), gui.guiHeight());
         if (panel == null) {
             if (LuoxiaPoseClient.early() && !Minecraft.getInstance().gui.hud.isHidden())
@@ -91,7 +96,7 @@ public final class CombatHudOverlay {
         gui.pose().popMatrix();
         QinuoHud.draw(gui,font);
         TwinHud.draw(gui,font);
-        drawBlinkLanding(gui, panel.state());
+        if (!RespawnSpectatorView.isActive()) drawBlinkLanding(gui, panel.state());
         if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font,layout.bounds());
         return layout;
     }
@@ -194,7 +199,7 @@ public final class CombatHudOverlay {
     }
 
     public static Bounds activeBounds(int width, int height) {
-        Panel panel = activePanel(width, height);
+        Panel panel = RespawnSpectatorView.combatPanel(() -> activePanel(width, height));
         return panel == null ? null : panel.layout().bounds();
     }
 
@@ -407,7 +412,7 @@ public final class CombatHudOverlay {
         int xp = state.maxLevel() ? w - 6 - x : length(w - 6 - x, state.xp() / (float)Math.max(1, state.xpToNext()));
         g.fill(x, y + 24, x + xp, y + 26, Astral.GOLD);
         int size = full ? 25 : 21, sy = y + 29, gap = full ? 5 : 3;
-        int hints = live ? learningHints(ClientDataHolder.get(), state) : 0;
+        int hints = live && !RespawnSpectatorView.isActive() ? learningHints(ClientDataHolder.get(), state) : 0;
         drawSkillSlot(g, font, state.passive(), x, sy + 1, size - 2, skin, 0, state, false);
         drawCornerKeyTag(g, font, x, sy + size - 1, PASSIVE_TAG.getString(), false);
         if ((hints & PASSIVE_HINT) != 0) CombatHudTrim.learn(g, x, sy + 1, false);
@@ -718,7 +723,7 @@ public final class CombatHudOverlay {
         String centerText = value.ready() ? label("ready").getString()
                 : value.cooldownTicks() > 0 ? seconds(value.cooldownTicks()) : "—";
         if (state.character() == com.myriad.character.CharacterType.LUOXIA) {
-            var player = Minecraft.getInstance().player;
+            var player = CombatHudState.subject();
             var pose = player == null ? null : LuoxiaPoseClient.pose(player);
             boolean drawing = pose != null && pose.phase() == com.myriad.network.payload.LuoxiaBowPosePayload.Phase.DRAW;
             boolean sweet = drawing && pose.sweetSpot();

@@ -32,6 +32,8 @@ public final class TwinClient {
         age=0;
     }
     public static TwinViewPayload view() {
+        var panel = com.myriad.client.RespawnSpectatorView.panel();
+        if (panel != null) return panel.twin();
         return level==Minecraft.getInstance().level && ClientDataHolder.modEnabled()
                 && "huzuo".equals(ClientDataHolder.characterId())?state:null;
     }

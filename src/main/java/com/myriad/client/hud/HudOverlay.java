@@ -149,6 +149,7 @@ public class HudOverlay implements HudElement {
             return;
         }
         Font font = Minecraft.getInstance().font;
+        RespawnSpectatorView.renderCompact(gui, font);
         TeamSignalClient.render(gui,font);
         var combatLayout = CombatHudOverlay.draw(gui, font);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BELT, () -> TacticalBeltOverlay.render(gui, font));

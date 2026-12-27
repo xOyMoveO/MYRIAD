@@ -118,8 +118,7 @@ final class NetworkClientSetup {
         ClientPlayNetworking.registerGlobalReceiver(SkillChargePayload.TYPE,
                 (payload, context) -> com.myriad.client.state.SkillChargeClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(SpectatorTargetPayload.TYPE,
-                (payload, context) -> com.myriad.client.RespawnSpectatorView.update(
-                payload.active(), payload.targetName()));
+                (payload, context) -> com.myriad.client.RespawnSpectatorView.update(payload));
         ClientPlayNetworking.registerGlobalReceiver(KillAnnouncementPayload.TYPE,
                 (payload, context) -> com.myriad.client.overlay.KillAnnouncementOverlay.show(payload));
         ClientPlayNetworking.registerGlobalReceiver(MatchTabPayload.TYPE,

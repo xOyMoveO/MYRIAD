@@ -20,7 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Player;
+import com.myriad.client.RespawnSpectatorView;
 import net.minecraft.network.chat.Component;
 
 /** The personal panel's view of the latest combat state. Casting and attacks remain server-owned. */
@@ -64,17 +65,24 @@ public final class CombatHudState {
                 820,0,slots,passive,new Attack(.75f,false,5),false,ControlStatusPayload.empty());
     }
 
+    static Player subject() {
+        var mc = Minecraft.getInstance();
+        return RespawnSpectatorView.panel() == null ? mc.player : (Player) mc.getCameraEntity();
+    }
+
     public static Snapshot current() {
         Minecraft mc = Minecraft.getInstance();
-        LocalPlayer player = mc.player;
-        var data = ClientDataHolder.currentPlayerSnapshot(mc);
+        var panel = RespawnSpectatorView.panel();
+        Player player = subject();
+        var data = panel == null ? ClientDataHolder.currentPlayerSnapshot(mc) : panel.hud();
         if (!eligible(data) || !player.isAlive() || player.isSpectator() || data.health() <= 0
                 || data.maxHealth() <= 0 || data.buffs().getOrDefault("hero_respawn", 0) > 0) return null;
 
         double maxMana = data.attrs().getOrDefault(ModAttributes.MAX_MANA.value().getDescriptionId(), 0.0);
         var character = CharacterType.byId(data.characterId());
         if (maxMana <= 0 && character != CharacterType.FENJUE) return null;
-        var control = ControlStatusOverlay.current();
+        var control = panel == null ? ControlStatusOverlay.current()
+                : panel.control().elapsed(mc.player.tickCount - RespawnSpectatorView.snapshotTick(0));
         var yike = character == CharacterType.YIKE ? YikeClientState.get(player.getId()) : null;
         boolean unlimitedMana = data.training() && data.noMana();
 
@@ -164,12 +172,12 @@ public final class CombatHudState {
         return ticks;
     }
 
-    private static Attack attack(PlayerDataPayload data, CharacterType character, LocalPlayer player,
+    private static Attack attack(PlayerDataPayload data, CharacterType character, Player player,
             YikeStatePayload yike, ControlStatusPayload control) {
         boolean melee = VanillaMeleeAttack.usesVanilla(character);
         int remaining = ClientDataHolder.basicAttackCooldownNow();
         float progress = 1.0F - Math.clamp(remaining / (float) Math.max(1, data.basicAttackCooldownMax()), 0, 1);
-        if (melee) {
+        if (melee && RespawnSpectatorView.panel() == null) {
             progress = player.getAttackStrengthScale(.5f);
             remaining = (int) Math.ceil((1.0F - progress) * player.getCurrentItemAttackStrengthDelay());
         }

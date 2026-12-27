@@ -30,6 +30,8 @@ public final class QinuoClient {
         state=packet.mode()<0?null:packet;
     }
     public static QinuoViewPayload view() {
+        var panel = com.myriad.client.RespawnSpectatorView.panel();
+        if (panel != null) return panel.qinuo();
         var mc=Minecraft.getInstance();
         return level==mc.level && mc.player!=null && mc.player.isAlive() && !mc.player.isSpectator()
                 && ClientDataHolder.modEnabled() && "qinuo".equals(ClientDataHolder.characterId()) ? state:null;

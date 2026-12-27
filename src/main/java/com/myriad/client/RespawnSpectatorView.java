@@ -6,6 +6,8 @@ import com.myriad.client.hud.CombatHudOverlay;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.DeathRecapStore;
 import com.myriad.network.payload.DeathRecapPayload;
+import com.myriad.network.payload.SpectatorTargetPayload;
+import net.minecraft.util.Util;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -23,26 +25,71 @@ public final class RespawnSpectatorView {
 
     private RespawnSpectatorView() { }
 
-    public static void update(boolean newActive, String newTargetName) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (newActive) {
-            if (!active) {
-                previousCameraType = minecraft.options.getCameraType();
-                // The last recap survives revival. The new one arrives after this life's spectator target.
-                priorLife = DeathRecapStore.latest();
-            }
-            active = true;
-            targetName = newTargetName == null ? "" : newTargetName;
-            minecraft.options.setCameraType(CameraType.FIRST_PERSON);
-        } else {
+    private static long summaryUntil;
+    private static SpectatorTargetPayload target;
+    private static int receivedTick;
+    private static net.minecraft.client.multiplayer.ClientLevel world;
+    private static final ScopedValue<SpectatorTargetPayload> PANEL = ScopedValue.newInstance();
+
+    public static void update(SpectatorTargetPayload next) {
+        if (!next.active()) {
             reset();
+            return;
         }
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        if (active && world != mc.level) reset();
+        if (!active) {
+            previousCameraType = mc.options.getCameraType();
+            priorLife = DeathRecapStore.latest();
+            summaryUntil = Util.getMillis() + 5000L;
+        }
+        if (!active || !targetName.equals(next.targetName())) CombatHudOverlay.resetMotion();
+        active = true;
+        world = mc.level;
+        targetName = next.targetName();
+        target = next;
+        receivedTick = mc.player.tickCount;
+        enforceFirstPerson();
     }
 
-    /** 防止死亡观战时用切换视角键脱离“直接附体”。 */
+    // The vanilla camera packet can arrive before the tracked ally spawns on this client.
     public static void enforceFirstPerson() {
-        if (active) Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        if (!active) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level != world || mc.player == null) {
+            reset();
+            return;
+        }
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        var hud = target.hud();
+        if (hud == null) {
+            if (mc.getCameraEntity() != mc.player) mc.setCameraEntity(mc.player);
+            return;
+        }
+        if (!world.dimension().identifier().equals(hud.dimension())) return;
+        var entity = world.getEntity(hud.ownerEntityId());
+        if (entity instanceof net.minecraft.world.entity.player.Player ally && ally.isAlive()
+                && ally.getName().getString().equals(targetName) && mc.getCameraEntity() != ally)
+            mc.setCameraEntity(ally);
     }
+
+    /** Only the combat panel reads the ally. Input, menus and respawn timers always belong to the viewer. */
+    public static <T> T combatPanel(java.util.function.Supplier<T> draw) {
+        if (!active) return draw.get();
+        var mc = Minecraft.getInstance();
+        var hud = target.hud();
+        if (hud == null || mc.level != world || mc.player == null || mc.player.tickCount - receivedTick > 12
+                || !(mc.getCameraEntity() instanceof net.minecraft.world.entity.player.Player ally)
+                || ally == mc.player || !ally.isAlive() || ally.getId() != hud.ownerEntityId()
+                || !world.dimension().identifier().equals(hud.dimension())) return null;
+        return ScopedValue.where(PANEL, target).call(draw::get);
+    }
+
+    public static SpectatorTargetPayload panel() { return PANEL.isBound() ? PANEL.get() : null; }
+    public static int snapshotTick(int ownerTick) { return PANEL.isBound() ? receivedTick : ownerTick; }
+
+    static boolean summaryVisible(long now) { return active && now < summaryUntil; }
 
     public static boolean isActive() {
         return active;
@@ -54,18 +101,38 @@ public final class RespawnSpectatorView {
 
     public static void reset() {
         if (active && previousCameraType != null) {
-            Minecraft.getInstance().options.setCameraType(previousCameraType);
+            var mc = Minecraft.getInstance();
+            if (mc.level == world && mc.player != null && mc.getCameraEntity() != mc.player)
+                mc.setCameraEntity(mc.player);
+            mc.options.setCameraType(previousCameraType);
+            CombatHudOverlay.resetMotion();
         }
         previousCameraType = null;
         active = false;
+        target = null;
+        world = null;
+        summaryUntil = 0;
         targetName = "";
         priorLife = null;
         summary = null;
     }
 
+    public static void renderCompact(GuiGraphicsExtractor gui, Font font) {
+        if (!active || summaryVisible(Util.getMillis()) || ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()) == null) return;
+        int ticks = ClientDataHolder.buffTicks("hero_respawn");
+        if (ticks <= 0) return;
+        var line = Component.translatable("hud.myriad.hero_respawn", Math.ceilDiv(ticks, 20))
+                .append("  ·  ").append(targetName.isBlank() ? Component.translatable("hud.myriad.spectating_none")
+                        : Component.translatable("hud.myriad.respawn.follow", fitName(font, targetName, 90)));
+        int x = gui.guiWidth() / 2;
+        int w = Math.min(gui.guiWidth() - 8, font.width(line) + 16);
+        CombatHudOverlay.plate(gui, x - w / 2, 31, w, 16);
+        Astral.label(gui, line, x, 39, w - 8, 1, Astral.GOLD);
+    }
+
     /** Called inside the movable 174 × 97 PROMPTS group. Leave its centre open for the ally's view. */
     public static void render(GuiGraphicsExtractor gui, Font font) {
-        if (!active || ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()) == null) return;
+        if (!summaryVisible(Util.getMillis()) || ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()) == null) return;
         int ticks = ClientDataHolder.buffTicks("hero_respawn");
         if (ticks <= 0) return;
         int x = gui.guiWidth() / 2, y = gui.guiHeight() / 2;

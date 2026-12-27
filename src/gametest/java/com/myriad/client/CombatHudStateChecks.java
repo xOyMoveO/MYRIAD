@@ -8,6 +8,8 @@ import com.myriad.client.hud.CombatHudSkillRules;
 import com.myriad.client.hud.CombatHudState.SkillStatus;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import io.netty.buffer.Unpooled;
+import com.myriad.network.payload.ControlStatusPayload;
+import com.myriad.network.payload.SpectatorTargetPayload;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -101,6 +103,12 @@ public final class CombatHudStateChecks {
             PlayerDataPayload.STREAM_CODEC.encode(wire, payload);
             h.assertTrue(PlayerDataPayload.STREAM_CODEC.decode(wire).equals(payload) && !wire.isReadable(),
                     "Player-data wire codec preserves health, owner entity, dimension, cap and combat flags");
+            var followed = new SpectatorTargetPayload(true, "Ally", payload, ControlStatusPayload.empty(), null, null);
+            for (var frame : List.of(followed, new SpectatorTargetPayload(true, ""), new SpectatorTargetPayload(false, ""))) {
+                SpectatorTargetPayload.CODEC.encode(wire, frame);
+                h.assertTrue(frame.equals(SpectatorTargetPayload.CODEC.decode(wire)) && !wire.isReadable(),
+                        "Spectator frames preserve ally cooldowns and clear the HUD on detach or revival");
+            }
         } finally {
             wire.release();
         }
