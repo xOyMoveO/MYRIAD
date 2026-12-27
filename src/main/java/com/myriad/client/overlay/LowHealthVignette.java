@@ -32,15 +32,9 @@ public final class LowHealthVignette {
         return data.health() / (double) data.maxHealth();
     }
 
-    /** Heartbeat keeps its independent 30% threshold. Only the screen edge uses the classic 20%. */
-    public static double visualRatio() {
-        double ratio = currentRatio();
-        return ratio < .20 ? ratio : -1;
-    }
-
     public static void render(GuiGraphicsExtractor gui, DeltaTracker delta) {
         var client = Minecraft.getInstance();
-        double ratio = visualRatio();
+        double ratio = currentRatio();
         if (ratio < 0 || client.gui.screen() != null || com.myriad.client.state.MatchScene.cinematic()) {
             reset();
             return;
@@ -54,7 +48,8 @@ public final class LowHealthVignette {
         double period = Math.clamp(1.0 + 7.5 * ratio, 1.0, 2.5);
         phase = (phase + (now - lastFrame) * 1E-9 / period) % 1.0;
         lastFrame = now;
-        double amount = client.options.hideLightningFlash().get() || !com.myriad.client.gui.astral.Astral.motion() ? .55 : .5 - .5 * Math.cos(Math.TAU * phase);
+        double amount = client.options.hideLightningFlash().get() || com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on()
+                || !com.myriad.client.gui.astral.Astral.motion() ? .55 : .5 - .5 * Math.cos(Math.TAU * phase);
         int alpha = (int) Math.round(122 * amount * com.myriad.client.state.ClientPreferences.Option.VIGNETTE.value() / 100.0);
         if (alpha == 0) return;
         int width = gui.guiWidth(), height = gui.guiHeight();

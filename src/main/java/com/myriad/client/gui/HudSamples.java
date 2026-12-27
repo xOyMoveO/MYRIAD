@@ -1,6 +1,7 @@
 package com.myriad.client.gui;
 
-import com.myriad.client.ClientDataHolder;
+import com.myriad.client.hud.BattleScore;
+import com.myriad.client.hud.HudOverlay;
 import com.myriad.client.hud.CastProgressBar;
 import com.myriad.client.hud.CombatHudOverlay;
 import com.myriad.client.hud.HudGeometry.Box;
@@ -35,9 +36,10 @@ final class HudSamples {
                 int cx=w/2, cy=h/2;
                 switch (e) {
                     case INFO -> {
-                        String name=ClientDataHolder.inGame()?ClientDataHolder.factionName():Component.translatable("faction.myriad.guardian").getString();
-                        g.text(f,name,2,2,0xffffe89e);
-                        g.text(f,Component.translatable("hud.myriad.destroy_crystal"),2,13,0xfff6f6f6);
+                        var sample = new BattleScore(false, 372, 3, 2);
+                        String side = Component.translatable("faction.myriad.guardian").getString();
+                        HudOverlay.infoText(g, f, sample.title(side), 0, 0, 0xff55ffff);
+                        HudOverlay.infoText(g, f, sample.line(), 0, 12, 0xffffffff);
                     }
                     case DPS -> {
                         g.fill(0,0,w,h,0xb510131a);
