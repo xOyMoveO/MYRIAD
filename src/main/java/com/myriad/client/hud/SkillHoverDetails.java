@@ -206,7 +206,6 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         String cost = label("mana", AbilityFormulaText.amount(skill.manaCost(rank)));
         if (!preview && rank<skill.maxRank()) cost += " → " + AbilityFormulaText.amount(skill.manaCost(rank+1));
         if (data.training() && data.noMana()) return cost + " · " + label("train_mana");
-        if (CombatHudSkillRules.freePreparation(skill, data.combatPreparing())) return cost + " · " + label("prep_mana");
         return cost;
     }
 

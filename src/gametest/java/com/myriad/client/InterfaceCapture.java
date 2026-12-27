@@ -71,6 +71,10 @@ final class InterfaceCapture {
         if (n == 435) shot(mc,"skills");
         if (n == 440) press(mc.gui.screen(),"archive.myriad.model");
         if (n == 460) shot(mc,"model");
+        if (n == 470) mc.gui.setScreen(ResultArchiveChecks.preview());
+        if (n == 492) shot(mc, "results");
+        if (n == 498) press(mc.gui.screen(), "screen.myriad.report.personal");
+        if (n == 510) shot(mc, "results-personal");
         if (n == 518) {
             mc.gui.setScreen(new TitleScreen(false));
             mc.getWindow().setWindowed(640,480);

@@ -1,0 +1,216 @@
+package com.myriad.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.myriad.MyriadClient;
+import com.myriad.client.gui.astral.InventorySkin;
+import com.myriad.client.gui.lobby.LobbyScreen;
+import com.myriad.game.GameManager;
+import com.myriad.game.ModState;
+import com.myriad.game.lobby.LobbyMap;
+import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.TrainingGroundMap;
+import com.myriad.player.PlayerDataProvider;
+import java.util.stream.IntStream;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+
+/** Opt-in, disposable integrated world. Screens are driven by Fabric input, never by the desktop cursor. */
+@SuppressWarnings("UnstableApiUsage")
+final class WorldInterfaceCapture {
+    private WorldInterfaceCapture() {}
+
+    static void record(ClientGameTestContext context) {
+        try (var world = context.worldBuilder().setUseConsistentSettings(true).create()) {
+            var server = world.getServer();
+            var input = context.getInput();
+            input.resizeWindow(1920, 1080);
+            var reload = context.computeOnClient(mc -> {
+                mc.options.guiScale().set(3);
+                mc.resizeGui();
+                mc.getLanguageManager().setSelected("zh_cn");
+                return mc.reloadResourcePacks();
+            });
+            context.waitFor(mc -> reload.isDone() && mc.gui.overlay() == null && mc.gui.screen() == null
+                    && mc.level != null && mc.player != null, 400);
+            reload.join();
+            server.runOnServer(s -> {
+                var player = s.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SURVIVAL);
+                var sword = Items.DIAMOND_SWORD.getDefaultInstance();
+                sword.setDamageValue(73);
+                player.getInventory().setItem(0, sword);
+                player.getInventory().setItem(1, Items.GOLDEN_APPLE.getDefaultInstance());
+                player.getInventory().setItem(9, Items.ENCHANTED_GOLDEN_APPLE.getDefaultInstance());
+                player.inventoryMenu.broadcastChanges();
+                // Vanilla hides TAB for a lone local player unless the server supplies a list objective.
+                var score = s.getScoreboard();
+                var health = score.addObjective("capture_health", ObjectiveCriteria.DUMMY,
+                        Component.translatable("attribute.name.max_health"), ObjectiveCriteria.RenderType.INTEGER,
+                        false, null);
+                score.setDisplayObjective(DisplaySlot.LIST, health);
+                score.getOrCreatePlayerScore(player, health).set((int)player.getHealth());
+            });
+            context.waitFor(mc -> !mc.player.isCreative() && !ClientDataHolder.modEnabled()
+                    && mc.player.getInventory().getItem(0).is(Items.DIAMOND_SWORD)
+                    && mc.level.getScoreboard().getDisplayObjective(DisplaySlot.LIST) != null, 120);
+            input.pressKey(InputConstants.KEY_ESCAPE);
+            context.waitForScreen(PauseScreen.class);
+            shot(context, "pause");
+            close(context);
+
+            input.pressKey(o -> o.keyInventory);
+            context.waitForScreen(InventoryScreen.class);
+            context.runOnClient(mc -> {
+                if (!InventorySkin.applies(mc.gui.screen())) throw new AssertionError("The inventory skin is disabled");
+            });
+            shot(context, "inventory");
+            point(context, 176, 166, 16, 92);
+            shot(context, "tooltip");
+            close(context);
+
+            boolean transferred = chest(context, server);
+            input.holdKey(o -> o.keyPlayerList);
+            try {
+                context.waitFor(mc -> mc.options.keyPlayerList.isDown(), 40);
+                shot(context, "tab");
+            } finally {
+                input.releaseKey(o -> o.keyPlayerList);
+            }
+            input.pressKey(o -> o.keyCommand);
+            context.waitForScreen(ChatScreen.class);
+            input.typeChars("time ");
+            shot(context, "chat");
+            close(context); // No command is submitted.
+
+            server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setGameMode(GameType.CREATIVE));
+            context.waitFor(mc -> mc.player.isCreative(), 80);
+            input.pressKey(o -> o.keyInventory);
+            context.waitForScreen(CreativeModeInventoryScreen.class);
+            context.runOnClient(mc -> {
+                if (InventorySkin.applies(mc.gui.screen())) throw new AssertionError("Creative inventory must remain native");
+            });
+            shot(context, "creative");
+            close(context);
+            returnToLobby(context, server);
+            if (!transferred) throw new AssertionError("No server-confirmed chest quick transfer");
+        }
+        System.out.println("[MYRIAD-WORLD-UI] PASS: captured synthetic scenes. Visual approval remains manual.");
+    }
+
+    private static boolean chest(ClientGameTestContext context, TestServerContext server) {
+        server.runOnServer(s -> {
+            var player = s.getPlayerList().getPlayers().getFirst();
+            var chest = new SimpleContainer(27);
+            chest.setItem(0, Items.EMERALD.getDefaultInstance());
+            chest.setItem(4, Items.AMETHYST_SHARD.getDefaultInstance());
+            chest.setItem(11, Items.ENDER_PEARL.getDefaultInstance());
+            if (player.openMenu(new SimpleMenuProvider((id, inv, p) -> ChestMenu.threeRows(id, inv, chest),
+                    Component.translatable("container.chest"))).isEmpty()) throw new AssertionError("No chest menu");
+        });
+        context.waitForScreen(ContainerScreen.class);
+        context.waitFor(mc -> mc.player.containerMenu.getSlot(0).getItem().is(Items.EMERALD), 60);
+        point(context, 176, 168, 16, 26);
+        shot(context, "chest");
+        context.getInput().holdShift();
+        try {
+            // Fabric TestInput.pressMouse supplies modifiers=0 in 26.3. The container checks
+            // MouseButtonEvent.hasShiftDown(), so also carry the modifier on the native mouse event.
+            context.runOnClient(mc -> {
+                var button = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, InputConstants.MOD_SHIFT);
+                long handle = mc.getWindow().handle();
+                try {
+                    mc.mouseHandler.onButton(handle, button, InputConstants.PRESS);
+                } finally {
+                    mc.mouseHandler.onButton(handle, button, InputConstants.RELEASE);
+                }
+            });
+        } finally {
+            context.getInput().releaseShift();
+        }
+        context.waitTicks(8);
+        boolean ok = server.computeOnServer(s -> {
+            var p = s.getPlayerList().getPlayers().getFirst();
+            return p.containerMenu instanceof ChestMenu menu && menu.getSlot(0).getItem().isEmpty()
+                    && menu.getCarried().isEmpty()
+                    && IntStream.range(0, 36).anyMatch(i -> p.getInventory().getItem(i).is(Items.EMERALD));
+        });
+        System.out.println("[MYRIAD-WORLD-UI] serverConfirmedQuickMove=" + ok);
+        shot(context, "chest-after");
+        close(context);
+        return ok;
+    }
+
+    private static void returnToLobby(ClientGameTestContext context, TestServerContext server) {
+        server.runOnServer(s -> {
+            var player = s.getPlayerList().getPlayers().getFirst();
+            player.setGameMode(GameType.SURVIVAL);
+            ModState.setEnabled(true, s);
+            if (GameManager.get() == null) {
+                GameManager.create();
+                GameManager.get().setServer(s);
+            }
+            if (!TrainingGround.enter(player)) throw new AssertionError("Training ground unavailable");
+            PlayerDataProvider.syncToClient(player);
+        });
+        context.waitFor(mc -> mc.level != null && mc.level.dimension().equals(TrainingGroundMap.KEY)
+                && ClientDataHolder.modEnabled() && LobbyClient.snapshot() != null && LobbyClient.snapshot().training(), 300);
+        context.runOnClient(mc -> LobbyClient.send("return", ""));
+        context.waitFor(mc -> mc.level != null && mc.level.dimension().equals(LobbyMap.KEY)
+                && mc.gui.screen() == null && LobbyClient.snapshot() != null && !LobbyClient.snapshot().training(), 300);
+        context.waitTicks(16);
+        shot(context, "return");
+        context.getInput().pressKey(MyriadClient.KEY_LOBBY);
+        context.waitForScreen(LobbyScreen.class);
+        shot(context, "lobby");
+        close(context);
+    }
+
+    private static void close(ClientGameTestContext context) {
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitFor(mc -> mc.gui.screen() == null, 60);
+        context.waitTicks(2);
+    }
+
+    private static void point(ClientGameTestContext context, int w, int h, int x, int y) {
+        var point = context.computeOnClient(mc -> {
+            var screen = mc.gui.screen();
+            var window = mc.getWindow();
+            return new double[] {
+                    ((screen.width - w) / 2 + x) * window.getScreenWidth() / (double)screen.width,
+                    ((screen.height - h) / 2 + y) * window.getScreenHeight() / (double)screen.height
+            };
+        });
+        context.getInput().setCursorPos(point[0], point[1]);
+        context.waitTicks(3);
+    }
+
+    private static void shot(ClientGameTestContext context, String name) {
+        context.waitTicks(4);
+        String state = context.computeOnClient(mc -> {
+            var window = mc.getWindow();
+            if (org.lwjgl.sdl.SDLMouse.SDL_GetWindowRelativeMouseMode(window.handle()))
+                throw new AssertionError("Desktop mouse unexpectedly captured");
+            return "screen=" + (mc.gui.screen() == null ? "hud" : mc.gui.screen().getClass().getSimpleName())
+                    + " dimension=" + mc.level.dimension().identifier()
+                    + " framebuffer=" + window.getWidth() + "x" + window.getHeight()
+                    + " gui=" + window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight()
+                    + " scale=" + window.getGuiScale() + " tick=" + mc.player.tickCount;
+        });
+        var path = context.takeScreenshot("interface-world-" + name);
+        System.out.println("[MYRIAD-WORLD-UI] " + name + " " + state + " " + path);
+    }
+}

@@ -43,6 +43,23 @@ public record CombatChatLayout(int x, int width, int historyBottom, int inputTop
         free = subtract(free, hotbar);
         free = subtract(free, reticle);
         var space = new Space(focused, queued, restricted, vanillaWidth, vanillaLines, scale, lineHeight);
+        // With a centered lower panel, keep passive chat in the free left column. Dialogue,
+        // subtitles and countdowns may arrive in the same tick as the initial team list.
+        if (!focused && hud.x() >= MIN_WIDTH + 2 * HUD_GAP && hud.y() >= screenHeight / 2) {
+            int w = Math.min(hud.x() - 2 * HUD_GAP, screenWidth / 3);
+            int top = HUD_GAP;
+            int bottom = hud.y() - HUD_GAP;
+            if (hotbar.x() < w + HUD_GAP && hotbar.y() > screenHeight / 2)
+                bottom = Math.min(bottom, hotbar.y() - HUD_GAP);
+            if (minimap != null && minimap.x() < w + HUD_GAP && minimap.y() < bottom)
+                top = Math.max(top, minimap.bottom() + HUD_GAP);
+            if (team != null && team.x() < w + HUD_GAP && team.y() < bottom)
+                top = Math.max(top, team.bottom() + HUD_GAP);
+            if (bottom > top) {
+                var left = space.fit(new Bounds(HUD_GAP, top, w, bottom - top), HUD_GAP, bottom);
+                if (left != null && left.lines() >= 2) return left;
+            }
+        }
         if (minimap != null || team != null) {
             List<Bounds> cleared = free;
             if (minimap != null) cleared = subtract(cleared, minimap);

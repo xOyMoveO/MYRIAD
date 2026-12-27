@@ -45,7 +45,7 @@ public final class SkillChargeClient {
         return completed(0) < sample.ticks();
     }
     public static void input(ClientInput input){
-        if (ClientDataHolder.buffTicks("jie_fold_lock") > 0) {
+        if (MatchScene.cinematic() || ClientDataHolder.buffTicks("jie_fold_lock") > 0) {
             input.keyPresses = Input.EMPTY;
             ((ClientInputAccessor) input).myriad$setMoveVector(Vec2.ZERO);
             if (Minecraft.getInstance().player != null) Minecraft.getInstance().player.setSprinting(false);

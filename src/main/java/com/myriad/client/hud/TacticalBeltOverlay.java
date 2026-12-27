@@ -85,17 +85,21 @@ public final class TacticalBeltOverlay {
             String potionId, int potionCount, boolean dualPotions, float potionProgress, int potionBarColor,
             String visionId, int visionCount,
             String trapId, int trapCount) {
-        // Outer shadow & Xuan-stone bronze frame matching CombatHud & SkillChoiceTheme
-        gui.fill(x - 1, y - 1, x + WIDTH + 1, y + HEIGHT + 1, 0x8003080C);
-        gui.fill(x, y, x + WIDTH, y + HEIGHT, 0xFF5D7670);
-        gui.fill(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, 0xE60B1A21);
-        gui.fill(x + 2, y + 1, x + WIDTH - 2, y + 2, 0x70C6A268);
-        gui.fill(x + 2, y + HEIGHT - 2, x + WIDTH - 2, y + HEIGHT - 1, 0x88060D12);
-        // Corner jewel glints
-        gui.fill(x + 2, y + 2, x + 3, y + 3, 0xCCDEFFF4);
-        gui.fill(x + WIDTH - 3, y + 2, x + WIDTH - 2, y + 3, 0xCCDEFFF4);
-        gui.fill(x + 2, y + HEIGHT - 3, x + 3, y + HEIGHT - 2, 0x88C6A268);
-        gui.fill(x + WIDTH - 3, y + HEIGHT - 3, x + WIDTH - 2, y + HEIGHT - 2, 0x88C6A268);
+        if (com.myriad.client.gui.astral.Astral.enabled()) {
+            CombatHudOverlay.plate(gui, x, y, WIDTH, HEIGHT);
+        } else {
+            // Outer shadow & Xuan-stone bronze frame matching CombatHud & SkillChoiceTheme
+            gui.fill(x - 1, y - 1, x + WIDTH + 1, y + HEIGHT + 1, 0x8003080C);
+            gui.fill(x, y, x + WIDTH, y + HEIGHT, 0xFF5D7670);
+            gui.fill(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, 0xE60B1A21);
+            gui.fill(x + 2, y + 1, x + WIDTH - 2, y + 2, 0x70C6A268);
+            gui.fill(x + 2, y + HEIGHT - 2, x + WIDTH - 2, y + HEIGHT - 1, 0x88060D12);
+            // Corner jewel glints
+            gui.fill(x + 2, y + 2, x + 3, y + 3, 0xCCDEFFF4);
+            gui.fill(x + WIDTH - 3, y + 2, x + WIDTH - 2, y + 3, 0xCCDEFFF4);
+            gui.fill(x + 2, y + HEIGHT - 3, x + 3, y + HEIGHT - 2, 0x88C6A268);
+            gui.fill(x + WIDTH - 3, y + HEIGHT - 3, x + WIDTH - 2, y + HEIGHT - 2, 0x88C6A268);
+        }
 
         drawSlot(gui, font, x + FIRST_X, y + SLOT_Y,
                 potionId, potionCount, dualPotions, potionProgress, potionBarColor,

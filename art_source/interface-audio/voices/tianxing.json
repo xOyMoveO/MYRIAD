@@ -1,0 +1,30 @@
+{
+  "authoring": "OpenAI Sound",
+  "direction": "原创虚构游戏角色，标准中文普通话。威严从容的成年男性雷部使者，深沉开阔的男低音，胸声丰厚，抑扬清晰，字尾有力，声如远雷。",
+  "lines": {
+    "select": "雷令已至。",
+    "lock": "听雷！",
+    "mvp": "此雷，天地共闻。"
+  },
+  "clips": {
+    "select": [
+      0.91,
+      1.77,
+      0.012,
+      0.035
+    ],
+    "lock": [
+      2.35,
+      3.19,
+      0.012,
+      0.035
+    ],
+    "mvp": [
+      4.49,
+      6.77,
+      0.012,
+      0.035
+    ]
+  },
+  "edit": "Combined two takes by the same character voice."
+}

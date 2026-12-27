@@ -3,6 +3,9 @@ package com.myriad.game.arena;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.HeroRespawnSystem;
+import com.myriad.game.ModState;
 import com.myriad.game.training.TrainingMode;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -30,6 +33,8 @@ public final class MapSystem {
     private MapSystem() {}
 
     public static final int CORNER_COUNT = 4;
+    public static final int WARD = 11;
+    public static final int RESPAWNING = 12;
     private static final String FILE_NAME = "myriad_minimap.json";
     private static final Map<Integer, BlockPos> CORNERS = new LinkedHashMap<>();
     private static Identifier backdrop;
@@ -89,13 +94,8 @@ public final class MapSystem {
         }
         GameManager manager = GameManager.get();
         if (manager == null) return;
-        List<NetworkSetup.MinimapMarker> units = new ArrayList<>();
-        for (var unit : LaneSystem.minimapUnits(level)) {
-            if (geometry.contains(unit.x(), unit.z())) {
-                units.add(new NetworkSetup.MinimapMarker(unit.kind(), NetworkSetup.factionId(unit.faction()),
-                        (float) unit.x(), (float) unit.z(), NetworkSetup.MinimapMarker.NO_PLAYER));
-            }
-        }
+        var units = LaneSystem.minimapUnits(level);
+        var unitsByTeam = new EnumMap<Faction, List<NetworkSetup.MinimapMarker>>(Faction.class);
         List<NetworkSetup.MinimapMarker> camps = neutralCampMarkers();
         List<NetworkSetup.MinimapPathPoint> paths = LaneSystem.minimapPaths().stream()
                 .map(point -> new NetworkSetup.MinimapPathPoint(point.lane(), point.order(),
@@ -103,7 +103,7 @@ public final class MapSystem {
                 .toList();
         var crabsByTeam = new EnumMap<Faction, List<RiftCrabMarker>>(Faction.class);
         for (ServerPlayer viewer : level.players()) {
-            if (manager.isQueuedMatch() && !manager.isParticipant(viewer.getUUID())) {
+            if (!ModState.isActiveFor(viewer) || manager.isQueuedMatch() && !manager.isParticipant(viewer.getUUID())) {
                 sendChanged(viewer, EMPTY, null);
                 continue;
             }
@@ -112,7 +112,16 @@ public final class MapSystem {
             markers.addAll(camps);
             if (viewerFaction != null) {
                 for (ServerPlayer candidate : level.players()) {
-                    if (!candidate.isAlive() || manager.factionOf(candidate) != viewerFaction
+                    if (!ModState.isActiveFor(candidate) || manager.factionOf(candidate) != viewerFaction) continue;
+                    if (HeroRespawnSystem.isWaiting(candidate)) {
+                        // Never publish the free camera or a followed ally as the dead player's location.
+                        var fountain = LaneSystem.fountainPoint(viewerFaction);
+                        if (fountain != null && geometry.contains(fountain.getX()+.5, fountain.getZ()+.5))
+                            markers.add(new NetworkSetup.MinimapMarker(RESPAWNING, NetworkSetup.factionId(viewerFaction),
+                                    fountain.getX()+.5f, fountain.getZ()+.5f, candidate.getUUID()));
+                        continue;
+                    }
+                    if (!candidate.isAlive() || candidate.isSpectator()
                             || !geometry.contains(candidate.getX(), candidate.getZ())) continue;
                     markers.add(new NetworkSetup.MinimapMarker(candidate == viewer ? 1 : 0,
                             NetworkSetup.factionId(viewerFaction), (float) candidate.getX(),
@@ -121,12 +130,35 @@ public final class MapSystem {
                                     : NetworkSetup.MinimapMarker.encodeHeading(candidate.getYRot())));
                 }
             }
-            markers.addAll(units);
+            if (viewerFaction != null) {
+                markers.addAll(unitsByTeam.computeIfAbsent(viewerFaction,
+                        team -> teamMarkers(level, geometry, units, team)));
+            } else {
+                markers.addAll(teamMarkers(level, geometry, units, null));
+            }
             List<RiftCrabMarker> crabs = viewerFaction == null || !manager.isParticipant(viewer.getUUID())
                     || TrainingMode.isEnabled(viewer) ? List.of()
                     : crabsByTeam.computeIfAbsent(viewerFaction, team -> MonsterManager.crabMapMarkers(level, team));
             sendChanged(viewer, snapshot(paths, markers, crabs), backdrop);
         }
+    }
+
+    /** Public structures, friendly vision and only those enemy minions genuinely seen by a member or ward. */
+    private static List<NetworkSetup.MinimapMarker> teamMarkers(ServerLevel level, Geometry geometry,
+            List<LaneSystem.MinimapUnit> units, Faction side) {
+        var result = new ArrayList<NetworkSetup.MinimapMarker>();
+        for (var unit : units) {
+            if (!geometry.contains(unit.x(), unit.z())) continue;
+            if (unit.sightPoint() != null && (side == null || unit.faction() != side
+                    && !VisionSystem.seesObjective(level, side, unit.sightPoint()))) continue;
+            result.add(new NetworkSetup.MinimapMarker(unit.kind(), NetworkSetup.factionId(unit.faction()),
+                    (float)unit.x(), (float)unit.z(), NetworkSetup.MinimapMarker.NO_PLAYER));
+        }
+        for (var point : TacticalSupplySystem.wardPositions(level, side)) {
+            if (geometry.contains(point.x, point.z)) result.add(new NetworkSetup.MinimapMarker(WARD,
+                    NetworkSetup.factionId(side), (float)point.x, (float)point.z, NetworkSetup.MinimapMarker.NO_PLAYER));
+        }
+        return result;
     }
 
     private static void sendChanged(ServerPlayer viewer, NetworkSetup.MinimapSnapshotPayload snapshot, Identifier texture) {

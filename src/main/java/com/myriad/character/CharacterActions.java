@@ -118,7 +118,7 @@ public final class CharacterActions {
         }
         if (FirstGroupSkills.active(data.getCharacterId())) {
             if (!TrainingGround.canFight(player) && (GameManager.get() == null
-                    || !GameManager.get().preparationFor(player))) return;
+                    || !GameManager.get().canPrepare(player))) return;
             String error = FirstGroupSkills.learnError(
                     data.getCharacterId(), data.getSkillLevels(), data.getSkillPoints(), data.getLevel(), skillId, data.automaticPassives());
             if (error != null) { player.sendSystemMessage(Component.translatable(error)); return; }

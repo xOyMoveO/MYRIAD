@@ -29,24 +29,35 @@ public final class BaseRules {
                 && player.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base)) <= SHOP_RADIUS * SHOP_RADIUS;
     }
     public static boolean canBuyAttributes(ServerPlayer player) {
+        if (GameManager.get() != null && GameManager.get().canPrepare(player)) return true;
         return TrainingGround.canFight(player) && (TrainingMode.isEnabled(player)
                 || HeroRespawnSystem.isWaiting(player) || player.isAlive() && !player.isSpectator());
     }
 
     public static boolean canBuySupplies(ServerPlayer player) {
+        if (GameManager.get() != null && GameManager.get().canPrepare(player)) return true;
         return TrainingGround.canFight(player) && (TrainingMode.isEnabled(player)
                 || !HeroRespawnSystem.isWaiting(player) && player.isAlive() && !player.isSpectator() && inside(player, LaneSystem.fountainPoint(factionOf(player))));
+    }
+
+    static void syncShopAccess(ServerPlayer player) {
+        var s = STATES.computeIfAbsent(player.getUUID(), id -> new State());
+        syncShopAccess(player, s);
+    }
+
+    private static void syncShopAccess(ServerPlayer player, State s) {
+        var access = new UiFeedbackPayload.ShopAccess(canBuyAttributes(player), canBuySupplies(player));
+        if (!access.equals(s.shopAccess)) {
+            s.shopAccess = access;
+            UiFeedbackPayload.shopAccess(player, access);
+        }
     }
 
     public static void tick(ServerPlayer player){
         RecallSystem.tick(player);
         long now=player.level().getGameTime();var s=STATES.computeIfAbsent(player.getUUID(),id->new State());
         boolean inside = inside(player, LaneSystem.respawnPoint(factionOf(player)));
-        var access = new UiFeedbackPayload.ShopAccess(canBuyAttributes(player), canBuySupplies(player));
-        if (!access.equals(s.shopAccess)) {
-            s.shopAccess = access;
-            UiFeedbackPayload.shopAccess(player, access);
-        }
+        syncShopAccess(player, s);
         boolean active=ModState.isActiveFor(player) && !TrainingGround.isTraining(player) && TrainingGround.canFight(player);
         if(active&&s.inside&&!inside&&now>=s.combatUntil&&player.isAlive()&&!player.isSpectator())s.until=now+100;
         s.inside=inside;

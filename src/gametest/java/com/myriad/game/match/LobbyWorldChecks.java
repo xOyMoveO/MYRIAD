@@ -293,7 +293,10 @@ public final class LobbyWorldChecks {
 
             // Match end returns participants to myriad:lobby
             manager.endMatch(Faction.GUARDIAN);
-            manager.tick(server, server.overworld().getGameTime() + 1);
+            manager.tick(server, server.overworld().getGameTime() + 99);
+            check.accept(manager.getPhase() == GameManager.Phase.ENDED && !LobbySystem.isInBuiltinLobby(p1),
+                    "The result is fixed before cleanup and players stay in the arena throughout the ending");
+            manager.tick(server, server.overworld().getGameTime() + 100);
             check.accept(manager.getPhase() == GameManager.Phase.WAITING
                             && LobbySystem.isInBuiltinLobby(p1)
                             && LobbySystem.isInBuiltinLobby(p2),

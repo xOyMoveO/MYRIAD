@@ -1,0 +1,96 @@
+package com.myriad.client;
+
+import com.myriad.client.gui.MatchResultsScreen;
+import com.myriad.client.state.MatchHistory;
+import com.myriad.client.state.MatchHistory.Game;
+import com.myriad.network.NetworkSetup.MatchResultEntry;
+import com.myriad.network.NetworkSetup.MatchResultsPayload;
+import com.myriad.network.payload.MatchReportPayload;
+import com.myriad.network.payload.MatchReportPayload.Sample;
+import com.myriad.network.payload.MatchReportPayload.Seat;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+/** Synthetic data for an isolated archive and opt-in visual probe. Never touches a real save. */
+public final class ResultArchiveChecks {
+    private static final UUID OWNER = UUID.randomUUID();
+    private static Game game(long received) {
+        String[] roles = {"tianxing", "qingluo", "rivet", "hanze", "luoxia", "shuo"};
+        var rows = new ArrayList<MatchResultEntry>();
+        var seats = new ArrayList<Seat>();
+        for (int i = 0; i < roles.length; i++) {
+            String faction = i < 3 ? "guardian" : "destruction";
+            int gold = 7500 - i*300;
+            rows.add(new MatchResultEntry("Fixture_" + i, faction, roles[i], 15-i,
+                    9-i, 4+i, 10-i, gold, 9000-i*500, 4500+i*250, 340+i*10));
+            seats.add(new Seat(i == 0 ? OWNER : UUID.randomUUID(), i == 1 ? 2200 : 0,
+                    30*i, 4*i, 2000-i*150, i+1, i+18, 3000-i*300, 6000-i*200,
+                    List.of(new Sample(1, 500, 0), new Sample(180, 1800, 950),
+                            new Sample(360, 3400, 2800), new Sample(540, 4600, 4200),
+                            new Sample(720, 5200, 6100), new Sample(900, gold, 6500)),
+                    switch (i) {
+                        case 0 -> List.of("mvp", "damage");
+                        case 1 -> List.of("heal");
+                        case 3 -> List.of("svp");
+                        default -> List.of();
+                    }));
+        }
+        var sheet = new MatchResultsPayload("guardian", 940, rows);
+        var report = new MatchReportPayload(UUID.randomUUID(), sheet.hashCode(), "cherry", 0, "S+",
+                seats, List.of(), false);
+        return new Game(received, sheet, report, null);
+    }
+
+    public static MatchResultsScreen preview() {
+        var game = game(System.currentTimeMillis());
+        return new MatchResultsScreen(game.sheet(), game.report(), null, null, false);
+    }
+
+    public static void verify(ClientAssertions test) {
+        try {
+            Path dir = Files.createTempDirectory("myriad-results-");
+            try { check(dir, test); }
+            finally {
+                try (var files = Files.walk(dir)) {
+                    for (Path f : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(f);
+                }
+            }
+        } catch (IOException ex) { throw new IllegalStateException(ex); }
+    }
+
+    private static void check(Path dir, ClientAssertions test) throws IOException {
+        var home = new MatchHistory(dir, "one.example", OWNER);
+        var away = new MatchHistory(dir, "two.example", OWNER);
+        var other = new MatchHistory(dir, "one.example", UUID.randomUUID());
+        var first = game(1);
+        test.assertTrue(home.save(first).join() && !home.save(first).join(), "Duplicate round is saved only once");
+        test.assertTrue(away.read().join().isEmpty() && other.read().join().isEmpty() && !other.save(first).join(),
+                "Separate addresses and player IDs have separate histories");
+        test.assertTrue(new MatchHistory(dir, "one.example", OWNER).read().join().equals(List.of(first)),
+                "Reopening a connection preserves the frozen history");
+        test.assertTrue(first.matches("cherry", "tianxing", first.date()) && !first.matches("cherry_ai", null, null)
+                && !first.matches(null, "rivet", null) && !first.matches(null, null, first.date().plusDays(1)),
+                "Date, mode, AI and hero filters are conjunctive");
+        test.assertTrue(away.save(first).join(), "The other server may use the same round identifier");
+        for (int n = 2; n <= 101; n++) home.save(game(n)).join();
+        var recent = home.read().join();
+        test.assertTrue(recent.size() == 100 && recent.getFirst().received() == 101 && recent.getLast().received() == 2,
+                "Newest 100 results survive rotation");
+        String csv = Files.readString(home.export(recent).join());
+        test.assertTrue(csv.lines().count() == 101 && !csv.contains("Fixture_") && !csv.contains("one.example")
+                && !csv.contains("S+") && !csv.contains(OWNER.toString()), "CSV export anonymizes all identifiers and grades");
+        home.clear().join();
+        test.assertTrue(home.read().join().isEmpty() && away.read().join().size() == 1, "Clear affects only current scope");
+    }
+
+    public static void main(String[] args) {
+        var test = new ClientAssertions();
+        verify(test);
+        System.out.println("[MYRIAD-RESULT-HISTORY] passed=" + test.count());
+    }
+}

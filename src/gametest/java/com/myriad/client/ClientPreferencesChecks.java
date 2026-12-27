@@ -3,6 +3,7 @@ package com.myriad.client;
 import com.myriad.client.hud.HudGeometry;
 import com.myriad.client.hud.RealmLocationHud;
 import com.myriad.client.hud.HudHistory;
+import com.myriad.client.hud.HudProfiles;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.hud.HudLayoutConfig.State;
@@ -47,6 +48,19 @@ final class ClientPreferencesChecks {
 
     private static void check(GameTestHelper h,Path dir) throws IOException {
         checkRealmCard(h);
+        var export = dir.resolve("myriad-hud.json");
+        for (var preset : HudProfiles.Preset.values()) {
+            var original = HudProfiles.preset(preset);
+            HudProfiles.save(export, original);
+            h.assertTrue(original.equals(HudProfiles.load(export)), "HUD profile round trip " + preset);
+        }
+        Files.writeString(export, "{\"combat\":{\"x\":0.3,\"y\":0.8,\"scale\":1.1}}");
+        h.assertTrue(HudProfiles.load(export).get(Element.COMBAT).equals(new State(.3f,.8f,1.1f,true)),
+                "Old flat layout imports only the recognized positions");
+        Files.writeString(export, "{\"hud\":{\"team\":{\"x\":0.2,\"y\":\"NaN\"}}}");
+        boolean malformed = false;
+        try { HudProfiles.load(export); } catch (IOException expected) { malformed = true; }
+        h.assertTrue(malformed, "Invalid imported coordinates do not overwrite live preferences");
         var old=dir.resolve("myriad_fabric_hud_layout.json");
         String legacy="""
                 {"menuAnimations":false, "minimap":{"x":0.82,"y":0.22,"scale":1,"visible":false},

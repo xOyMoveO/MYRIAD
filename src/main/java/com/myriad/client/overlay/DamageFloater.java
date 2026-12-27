@@ -13,12 +13,15 @@ import net.minecraft.world.phys.Vec3;
  * 伤害飘字（仅对伤害来源玩家可见）：
  * 在生成时把命中实体的世界坐标投影到屏幕固定位置，之后只做向上飘动与淡出，
  * 不会因相机/实体移动而左右晃动。
- * 颜色按伤害类型区分：物理=红，法术=蓝，真实=白。
+ * 普通攻击米白，物理橙，法术蓝紫，特殊金白。自身护盾吸收单独标注。
  */
 public final class DamageFloater {
     public static final int TYPE_PHYSICAL = 0;
     public static final int TYPE_MAGIC = 1;
     public static final int TYPE_TRUE = 2;
+    public static final int TYPE_BASIC = 3;
+    public static final int TYPE_ABSORBED = 4;
+    public static final int TYPE_HIDDEN = 5;
 
     private static final int LIFETIME_TICKS = 20;
     private static final float CRIT_SCALE = 1.5f;
@@ -40,8 +43,10 @@ public final class DamageFloater {
         if (mc.player == null) {
             return;
         }
-        DpsTracker.record(amount);
-        if (!com.myriad.client.state.ClientPreferences.Option.DAMAGE.on()) return;
+        boolean absorbed = type == TYPE_ABSORBED;
+        if (!absorbed) DpsTracker.record(amount);
+        if (type == TYPE_HIDDEN || !com.myriad.client.state.ClientPreferences.Option.DAMAGE.on()
+                || !absorbed && com.myriad.client.state.ClientPreferences.Option.FLOAT_SELF.on()) return;
         int screenX = -1;
         int screenY = -1;
         try {
@@ -57,6 +62,10 @@ public final class DamageFloater {
             }
         } catch (Exception ignored) {
         }
+        if (absorbed) {
+            screenX = mc.getWindow().getGuiScaledWidth() / 2 + 68;
+            screenY = mc.getWindow().getGuiScaledHeight() - 65;
+        }
         int stack = 0;
         for (FloatEntry e : entries) {
             if (mc.player.tickCount - e.bornTick() >= LIFETIME_TICKS) {
@@ -64,6 +73,13 @@ public final class DamageFloater {
             }
             // 屏幕位置接近视为同一点，计入纵向错开（有上限）
             if (Math.abs(e.screenX() - screenX) < 18 && Math.abs(e.screenY() - screenY) < 18) {
+                if (!crit && !e.crit && type == e.type && mc.player.tickCount - e.bornTick <= 2
+                        && Math.abs(e.screenX - screenX) < 5 && Math.abs(e.screenY - screenY) < 5) {
+                    entries.set(entries.indexOf(e), new FloatEntry(type,
+                            (int)Math.min(Integer.MAX_VALUE, (long)amount + e.amount), false,
+                            e.bornTick, e.screenX, e.screenY, e.stackY));
+                    return;
+                }
                 stack++;
             }
         }
@@ -105,9 +121,11 @@ public final class DamageFloater {
             }
             int alpha = (int) (255 * (1.0f - age / LIFETIME_TICKS));
             int rgb = switch (e.type()) {
-                case TYPE_MAGIC -> 0x55AAFF;
-                case TYPE_TRUE -> 0xFFFFFF;
-                default -> 0xFF4444;
+                case TYPE_MAGIC -> 0xACA8FF;
+                case TYPE_TRUE -> 0xFFE7AB;
+                case TYPE_BASIC -> 0xFFF4D8;
+                case TYPE_ABSORBED -> 0x90E9FF;
+                default -> 0xFF9D4A;
             };
             int color = (alpha << 24) | rgb;
             int x = e.screenX();
@@ -115,13 +133,15 @@ public final class DamageFloater {
             // 限制在屏幕范围内，避免攻速过快时飘字飞离屏幕
             y = Math.max(6, y);
             y = Math.min(mc.getWindow().getGuiScaledHeight() - 8, y);
-            String text = String.valueOf(e.amount());
+            String text = e.type() == TYPE_ABSORBED
+                    ? net.minecraft.network.chat.Component.translatable("hud.myriad.absorbed", e.amount()).getString()
+                    : String.valueOf(e.amount());
             float baseScale = Math.max(0.68f, com.myriad.client.hud.HudGeometry.viewportScale(
                     mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()));
             if (e.crit()) {
-                // 暴击：按伤害类型着色（物理=红 / 法术=蓝 / 真实=白）+ 加粗 + 弹性放大，更醒目
+                // 暴击加粗，减动效时保留静态放大。
                 float t = age / LIFETIME_TICKS;
-                float bounce = 1.0f + 0.7f * (float) Math.exp(-t * 5.0f);
+                float bounce = com.myriad.client.gui.astral.Astral.motion() ? 1.0f + 0.7f * (float) Math.exp(-t * 5.0f) : 1f;
                 float scale = CRIT_SCALE * bounce * baseScale;
                 gui.pose().pushMatrix();
                 gui.pose().translate(x, y);

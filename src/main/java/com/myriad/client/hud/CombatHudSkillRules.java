@@ -24,17 +24,13 @@ public final class CombatHudSkillRules {
         return rank > 0 || skill.baseAvailable() || training && !(skill instanceof RainbowShell);
     }
 
-    public static boolean freePreparation(AbilitySkill skill, boolean preparing) {
-        return preparing && skill.getId().equals("rivet_tactical_anchor");
+    public static boolean enoughMana(Skill skill, int mana, boolean unlimited, int recastTicks) {
+        return enoughMana(skill,1,mana,unlimited,recastTicks);
     }
 
-    public static boolean enoughMana(Skill skill, int mana, boolean unlimited, boolean freePreparation, int recastTicks) {
-        return enoughMana(skill,1,mana,unlimited,freePreparation,recastTicks);
-    }
-
-    public static boolean enoughMana(Skill skill,int rank,float mana,boolean unlimited,boolean freePreparation,int recastTicks) {
+    public static boolean enoughMana(Skill skill,int rank,float mana,boolean unlimited,int recastTicks) {
         float cost=skill instanceof AbilitySkill ability?ability.manaCost(rank):skill.getManaCost();
-        return unlimited || freePreparation || recastTicks > 0 || mana >= cost;
+        return unlimited || recastTicks > 0 || mana >= cost;
     }
 
     public static int blockingCooldown(int baseCooldown, boolean noCooldown, int recastTicks,

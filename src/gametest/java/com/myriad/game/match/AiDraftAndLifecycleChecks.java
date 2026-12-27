@@ -461,11 +461,14 @@ public final class AiDraftAndLifecycleChecks {
         suite.check(PlayerDataProvider.get(solo).getGold() == goldBeforeReconnect,
                 "reconnect does not grant duplicate 500 opening gold");
 
-        // Destroy enemy crystal -> normal settlement runs, results built for all 6 seats, next tick cleans up to lobby!
+        // Destroy enemy crystal -> normal settlement runs, results built for all 6 seats, the server cleans up after five seconds.
         Faction winner = gm.factionOf(solo);
         gm.crystalDestroyed(winner, server.overworld().getGameTime());
         suite.check(gm.getPhase() == GameManager.Phase.ENDED, "crystal destruction enters ENDED phase");
-        tick(suite, 2);
+        tick(suite, 99);
+        suite.check(gm.getPhase() == GameManager.Phase.ENDED && AiMatchRuntime.hasSeats(),
+                "AI seats remain through the last tick of the result scene");
+        tick(suite, 1);
         suite.check(gm.getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats()
                         && AiMatchRuntime.aiPlayers().isEmpty(),
                 "post-settlement cleanup releases arena and removes all AI seats/entities");

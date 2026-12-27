@@ -124,7 +124,9 @@ public final class LaneSystem {
     public record LayoutLine(String text) {}
 
     /** 供小地图读取的兵线单位只读快照；kind 与网络小地图图标编号一致。 */
-    public record MinimapUnit(double x, double z, Faction faction, int kind) {}
+    public record MinimapUnit(double x, double z, Faction faction, int kind, Vec3 sightPoint) {
+        public MinimapUnit(double x, double z, Faction faction, int kind) { this(x, z, faction, kind, null); }
+    }
 
     /** 实际兵线路线点；客户端按 lane、order 顺序连接，不再绘制固定示意线。 */
     public record MinimapPathPoint(int lane, int order, double x, double z) {}
@@ -499,6 +501,8 @@ public final class LaneSystem {
             runtimeNeedsCleanup = false;
         }
         GameManager manager = GameManager.get();
+        // Preserve the last visible field until the server releases the result. No spawns or attacks.
+        if (manager != null && manager.getPhase() == GameManager.Phase.ENDED) return;
         if (level.getGameTime() % 20 == 0) syncBuildingLayout(level);
         long start = manager == null ? -1 : manager.getMatchStartTime();
         if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || start < 0) {
@@ -1416,6 +1420,8 @@ public final class LaneSystem {
         float before=state.health;
         state.health = Math.max(0.0F, state.health - amount);
         if (state.tower() && state.health < before) {
+            if (source.getEntity() instanceof ServerPlayer hero)
+                com.myriad.game.MatchReport.building(hero, before - state.health);
             if (state.kind == Kind.TOWER) towerHitFeedback(target, state);
             if (state.health > 0) warnDefenders(target, state);
         }
@@ -1568,6 +1574,7 @@ public final class LaneSystem {
         UnitState state = UNITS.remove(entity.getUUID());
         if (state == null) return;
         if (entity.level() instanceof ServerLevel level) removeVisual(level, state);
+        if (GameManager.get() != null && GameManager.get().getPhase() == GameManager.Phase.ENDED) return;
         Faction killerFaction = factionOf(killerEntity);
         if(state.kind==Kind.CRYSTAL){
             if(crystalVulnerable(state.faction)
@@ -1577,7 +1584,10 @@ public final class LaneSystem {
             return;
         }
         if (state.tower()) {
-            if (!administrativeRemoval && GameManager.get() != null) GameManager.get().recordTowerFall(entity.level().getGameTime());
+            if (!administrativeRemoval && GameManager.get() != null) {
+                GameManager.get().recordTowerFall(entity.level().getGameTime());
+                com.myriad.game.MatchReport.objective(killerEntity instanceof ServerPlayer p ? p : null, entity, "", -1);
+            }
             DESTROYED_TOWERS.add(towerId(state.faction,state.lane,state.towerTier));
             if (server != null) {
                 var arena = MatchArena.arenaLevel(server);
@@ -2036,7 +2046,7 @@ public final class LaneSystem {
                     case MAGIC -> 6;
                     case SIEGE -> 7;
                 };
-                result.add(new MinimapUnit(entity.getX(), entity.getZ(), state.faction, kind));
+                result.add(new MinimapUnit(entity.getX(), entity.getZ(), state.faction, kind, entity.getEyePosition()));
             }
         }
         return List.copyOf(result);

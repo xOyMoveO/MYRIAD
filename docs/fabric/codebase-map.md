@@ -33,6 +33,7 @@
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`） |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端 |
+| `client/audio/` | 按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
 | `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 小地图、战斗聊天、飘字、击杀播报、防御塔警戒、Tab 计分板与残血提示 |

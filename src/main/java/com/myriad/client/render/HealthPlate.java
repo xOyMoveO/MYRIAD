@@ -29,11 +29,13 @@ final class HealthPlate {
             case MINION -> 34;
             case MONSTER -> 50;
             case BOSS -> 112;
+            case TOWER -> 76;
+            case CRYSTAL -> 96;
         };
     }
 
     static String number(Entry e, boolean focus) {
-        if (!HealthOptions.enabled(Toggle.NUMBERS) || (e.kind() == Kind.HERO || e.kind() == Kind.MINION) && !focus) return "";
+        if (e.kind().building() || !HealthOptions.enabled(Toggle.NUMBERS) || (e.kind() == Kind.HERO || e.kind() == Kind.MINION) && !focus) return "";
         String hp = Integer.toString(Math.max(1, Math.round(e.health())));
         if (e.kind() == Kind.MINION) return hp;
         return hp + " / " + Math.round(e.maximum()) + (e.shield() > 0 ? " +" + Math.max(1, Math.round(e.shield())) : "");
@@ -66,10 +68,10 @@ final class HealthPlate {
         int shakeX = trailOn && Option.ANIMATIONS.on() && !compact
                 ? motion.anim.shakeOffsetPx(now, boss ? 2.0F : 1.5F) : 0;
         int w = width(e.kind()), l = -w/2 + shakeX, r = w/2 + shakeX;
-        int h = boss ? 11 : hero || e.kind() == Kind.DUMMY ? 7 : e.kind() == Kind.MINION ? 4 : 5;
+        int h = boss ? 11 : e.kind().building() ? 8 : hero || e.kind() == Kind.DUMMY ? 7 : e.kind() == Kind.MINION ? 4 : 5;
         int ink = tone(0x101720, alpha), metal = tone(immune || marked ? 0xffeb86 : 0xc39860, alpha);
         int fill = tone(marked ? 0xff962d : boss ? 0xffc139 : e.kind() == Kind.MONSTER ? 0xe9982d
-                : self ? 0x94fa52 : e.ally() ? 0x45db91 : 0xf3515b, alpha);
+                : self ? 0x18BAA3 : e.ally() ? 0x65ADFA : 0xf3515b, alpha);
         float unit = w / e.capacity();
         int hp = Math.clamp(Math.round(e.health() * unit), 1, w);
         int shield = shieldPixels(e.shield(), e.capacity(), w);
@@ -78,6 +80,8 @@ final class HealthPlate {
         int end = l + hp;
         if (barSkin) {
             HealthBarSkin.Frame frame = boss ? HealthBarSkin.Frame.BOSS
+                    : e.kind() == Kind.TOWER ? HealthBarSkin.Frame.HERO_STONE
+                    : e.kind() == Kind.CRYSTAL ? HealthBarSkin.Frame.HERO_GOLD
                     : hero ? (immune || marked ? HealthBarSkin.Frame.HERO_GOLD
                             : compact ? HealthBarSkin.Frame.HERO_STONE : HealthBarSkin.Frame.HERO)
                     : e.kind() == Kind.DUMMY ? (immune || marked ? HealthBarSkin.Frame.HERO_GOLD
@@ -98,7 +102,7 @@ final class HealthPlate {
                 HealthBarFx.drawDamageTrail(g, l, 0, h, end, trail, flash, soft);
             }
         }
-        if (barSkin) {
+        if (barSkin && !(com.myriad.client.gui.astral.Astral.enabled() && (self || e.ally()))) {
             HealthBarSkin.Fill fillKind = marked ? HealthBarSkin.Fill.LAST_HIT
                     : boss ? HealthBarSkin.Fill.BOSS
                     : e.kind() == Kind.MONSTER ? HealthBarSkin.Fill.MONSTER
@@ -112,6 +116,17 @@ final class HealthPlate {
             g.fill(l,0,end,h,fill);
             g.fill(l,0,end,1,scaleColorAlpha(0x55ffffff, alpha));
             g.fill(l,h-1,end,h,scaleColorAlpha(0x44000000, alpha));
+        }
+        if (!compact && e.kind().building()) {
+            if (e.kind() == Kind.TOWER) {
+                for (int x = l + 6; x < r - 3; x += 8) g.fill(x, -2, x + 3, 1, metal);
+            } else {
+                for (int k = -3; k <= 3; k++) {
+                    int d = 3 - Math.abs(k);
+                    g.fill(-d - 1, k + 4, d + 2, k + 5, ink);
+                    g.fill(-d, k + 4, d + 1, k + 5, metal);
+                }
+            }
         }
         float healAlpha = motion.anim.healAlpha(now);
         if (healAlpha > 0.0F && motion.anim.healedFrom() < e.health()) {

@@ -109,9 +109,7 @@ public final class RivetInputBuffer {
         boolean noCd = TrainingMode.isNoCooldown(player);
         if (!noCd && data.getCooldown(skill.getId()) > WINDOW_TICKS) return false;
         boolean noMana = TrainingMode.isNoMana(player);
-        boolean freePrep = skill.index() == 3 && com.myriad.game.GameManager.get() != null
-                && com.myriad.game.GameManager.get().preparationFor(player);
-        if (!noMana && !freePrep && data.getMana() < skill.manaCost(Math.max(1, rank))) return false;
+        if (!noMana && data.getMana() < skill.manaCost(Math.max(1, rank))) return false;
         return true;
     }
 
@@ -367,9 +365,7 @@ public final class RivetInputBuffer {
         boolean noCd = TrainingMode.isNoCooldown(player);
         if (!noCd && data.getCooldown(skill.getId()) > 0) return false;
         boolean noMana = TrainingMode.isNoMana(player);
-        boolean freePrep = skill.index() == 3 && com.myriad.game.GameManager.get() != null
-                && com.myriad.game.GameManager.get().preparationFor(player);
-        if (!noMana && !freePrep && data.getMana() < skill.manaCost(Math.max(1, rank))) return false;
+        if (!noMana && data.getMana() < skill.manaCost(Math.max(1, rank))) return false;
         if (!AbilityRuntime.preparingSkill(player).isEmpty()) return false;
         if (e.kind() != Kind.Q_TAP && ImpactHammer.isCharging(player)) return false;
         var ctx = AbilityRuntime.context(player, skill);

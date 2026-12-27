@@ -53,7 +53,18 @@ final class SkillHoverCard {
         var regions = SkillChoiceTooltipLayout.skillRegions(width, layout.footerDividerY(), anchor);
         Placement best = choose(font, layout, anchor, regions, info, false);
         if (best == null) best = choose(font, layout, anchor, regions, info, true);
-        if (best == null) return;
+        if (best != null) paint(g, font, skill, info, best);
+    }
+
+    /** A fixed preview never covers the active skill grid or changes the confirmation target. */
+    static void inside(GuiGraphicsExtractor g, Font font, Box region, AbilitySkill skill, SkillHoverDetails info) {
+        Face face = measure(font, info, Math.max(180, region.w()), true);
+        float scale = Math.min(1F, Math.min(region.w() / (float)face.width, region.h() / (float)face.height));
+        paint(g, font, skill, info, new Placement(region, face, scale, 0, 0));
+    }
+
+    private static void paint(GuiGraphicsExtractor g, Font font, AbilitySkill skill,
+            SkillHoverDetails info, Placement best) {
         var box = best.box;
         var face = best.face;
         g.nextStratum();

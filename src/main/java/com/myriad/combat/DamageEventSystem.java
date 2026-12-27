@@ -120,14 +120,24 @@ public final class DamageEventSystem {
                 pending.abilitySource(), pending.direct(), pending.type());
         com.myriad.character.SkillPresentation.hit(attacker, target, pending.crit());
         if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage);
+        com.myriad.game.MatchReport.damage(attacker, victim == null ? target : victim, actualDamage, pending.skill());
         long hitNow = level.getGameTime();
         if (hitNow - EntityState.data(attacker).getLongOr("myriad_hit_feedback", -10) >= 2) {
             EntityState.data(attacker).putLong("myriad_hit_feedback", hitNow);
             Packets.sendToPlayer(attacker, new UiFeedbackPayload(pending.crit() ? 6 : 5));
         }
+        // A confirmed blind hit does not grant a precise target location. Keep the real damage amount
+        // for personal DPS. Neither a target location nor a drawable marker is sent.
+        boolean visible = attacker.level() == target.level() && !attacker.isSpectator()
+                && com.myriad.game.lane.VisionSystem.canSee(attacker, target)
+                && com.myriad.game.lane.VisionSystem.canSeePosition(attacker, target.position())
+                && !target.isInvisibleTo(attacker);
+        var display = visible ? target.position().add(0, target.getBbHeight() * .8, 0) : net.minecraft.world.phys.Vec3.ZERO;
         Packets.sendToPlayer(attacker,
-                new NetworkSetup.DamageFloatPayload(pending.type(), Math.max(1, Math.round(actualDamage)), pending.crit(),
-                        target.getX(), target.getY() + target.getBbHeight() * .8, target.getZ()));
+                new NetworkSetup.DamageFloatPayload(!visible ? DamageFloater.TYPE_HIDDEN
+                        : !pending.skill() && pending.type() == DamageFloater.TYPE_PHYSICAL
+                        ? DamageFloater.TYPE_BASIC : pending.type(), Math.max(1, Math.round(actualDamage)), pending.crit(),
+                        display.x, display.y, display.z));
     }
 
     private static boolean isMyriadContext(LivingEntity subject, net.minecraft.world.entity.Entity source) {
@@ -361,7 +371,7 @@ public final class DamageEventSystem {
                 event.setAmount(event.getAmount()
                         + AttributeSpecializations.pursuitDamage(attacker, attackerData, entity) * DamageCalc.procWeight() * targetMitigationScale);
             }
-            // 伤害飘字（仅对攻击者可见）：物理=红 / 法术=蓝 / 真实=白
+            // 伤害飘字（仅对攻击者可见）：按实际伤害类别选择客户端配色
             int type = DamageFloater.TYPE_PHYSICAL;
             if (skillKind != null) {
                 // 技能伤害按实际伤害类型区分颜色

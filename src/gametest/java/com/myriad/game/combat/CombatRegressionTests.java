@@ -769,7 +769,7 @@ public final class CombatRegressionTests {
                     "Destroying the crystal must end the match for its enemy");
             BaseRules.logout(player);
             // Consume the normal deferred end-of-match cleanup before another test enables the mod.
-            GameManager.get().tick(level.getServer(),level.getGameTime());
+            GameManager.get().tick(level.getServer(),level.getGameTime() + 100);
             helper.assertTrue(GameManager.get().getPhase()==GameManager.Phase.WAITING && GameManager.get().getWinner()==null,
                     "Crystal completion cleanup must finish before the next check");
             LaneSystem.tick(level);

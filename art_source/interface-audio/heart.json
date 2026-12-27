@@ -1,0 +1,16 @@
+{
+  "authoring": "OpenAI Sound",
+  "seconds": 4,
+  "caption": {
+    "description": "A soft internal human heartbeat as if heard in the chest, four evenly spaced pairs of muffled low lub-dub thumps, quiet close focus, subdued organic bass, dry and clean, no other sounds or music. Each pair begins on its own second and falls away to silence before the next."
+  },
+  "seed": 39370,
+  "clips": {
+    "heartbeat": [
+      2.736,
+      3.734,
+      0.05,
+      0.145
+    ]
+  }
+}

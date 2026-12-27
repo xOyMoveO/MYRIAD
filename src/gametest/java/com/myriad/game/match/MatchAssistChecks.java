@@ -34,6 +34,7 @@ public final class MatchAssistChecks {
     public static void run(GameTestHelper test) {
         windows(test);
         packets(test);
+        MatchReportChecks.run(test);
         match(test);
         rewardShares(test);
         test.succeed();

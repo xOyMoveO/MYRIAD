@@ -8,6 +8,7 @@
 | [mark.svg](mark.svg) | `mark.png` 128 × 128 | 小尺寸仅保留方环与晶体负形。 |
 | [controls.svg](controls.svg) | `button_{normal,hover,pressed,disabled,selected,focus}.png` 256 × 96、`panel.png` 128 × 128 | 按钮左右各切 64，上下各切 36。目标边角宽不超过按钮宽的 1/4、高的 2/3，边角高取按钮高的 3/8。面板四边各切 48。 |
 | [icons.svg](icons.svg) | `icons/*.png` 15 张 128 × 128 图标 | 以图层 ID 命名，独立方形透明画布。 |
+| [stats.svg](stats.svg) | `stats/*.png` 6 张 128 × 128 属性图标 | 力量红晶、智慧蓝紫、攻速金风、防御银盾、急速青钟、移速绿翼。 |
 | [inventory.svg](inventory.svg) | `inventory/*.png`、`../sprites/tooltip/astral/*` | 槽位 18 × 18、人物台 28 × 40，均以 4 倍导出。物品提示采用原版九宫格，逻辑宽高 48，左右切 12、上切 23、下切 11，保留文字四周原有 12 单位边距。 |
 | [starfield.svg](starfield.svg) | `starfield.png` 1920 × 1080 | 矢量母版 3840 × 2160。星空、轨道与陈列台分组，人物模型另绘，脚底建议位于宽 50%、高 75% 处。 |
 

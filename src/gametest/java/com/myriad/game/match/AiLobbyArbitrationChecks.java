@@ -445,8 +445,12 @@ public final class AiLobbyArbitrationChecks {
         QueueLobby.handle(p6, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p6).queueToken()));
         // Pure 6-human match (p1..p6) MUST preempt AI invite on exact same tick!
         suite.check(!AiLobbyManager.isInviteActive(), "6th pure-queue arrival cancels unlocked AI invite");
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING
+                        && QueueLobby.partyState(p6).seconds() == 15 && QueueLobby.partyState(p7).offer() == 0,
+                "only the six humans in the pure queue get a confirmation offer");
+        for (var member : List.of(p1, p2, p3, p4, p5, p6)) suite.lobby(member, "accept_match", "");
         suite.check(GameManager.get().getPhase() == GameManager.Phase.PICKING,
-                "pure 6-human match locks immediately");
+                "pure 6-human match locks once confirmed");
         suite.check(!AiMatchRuntime.hasAiSeats() && AiMatchRuntime.humanSeats().size() == 6,
                 "pure 6-human match wins over AI invite on exact lock tick");
         suite.check(!GameManager.get().isParticipant(p7.getUUID()),

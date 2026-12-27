@@ -186,7 +186,7 @@ public final class AiIntegrationAndPerfChecks {
 
         // Finish match by destroying enemy crystal and confirm clean settlement + teardown!
         gm.crystalDestroyed(gm.factionOf(solo), now);
-        now++;
+        now += 100;
         suite.clock(now);
         gm.tick(server, now);
         suite.check(gm.getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats()
@@ -253,7 +253,7 @@ public final class AiIntegrationAndPerfChecks {
             AiMatchRuntime.tickServer(server, now);
         }
         gm.crystalDestroyed(Faction.GUARDIAN, now);
-        now++;
+        now += 100;
         suite.clock(now);
         gm.tick(server, now);
         suite.check(gm.getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats(),

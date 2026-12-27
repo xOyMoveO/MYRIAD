@@ -4,6 +4,10 @@
   "package": "com.myriad.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "common.MatchMoveMixin",
+    "common.ServerPresenceMixin",
+    "common.StatusResponseMixin",
+    "common.MatchTeleportMixin",
     "common.PlayerSweepAttackMixin",
     "common.ManagedMobDespawnMixin",
     "common.LivingEntityMaxHealthMixin",
@@ -25,6 +29,7 @@
   "client": [
     "client.AstralTitleMixin",
     "client.AstralServersMixin",
+    "client.ServerIconAccessor",
     "client.AstralConnectionMixin",
     "client.AstralRetryMixin",
     "client.AstralWorldListMixin",
@@ -34,6 +39,7 @@
     "client.AstralContainerMixin",
     "client.AstralInventoryMixin",
     "client.AstralLoadingMixin",
+    "client.MatchViewMixin",
     "client.MyriadOptionsMixin",
     "client.ClientInputAccessor",
     "client.GuiGraphicsExtractorAccessor",

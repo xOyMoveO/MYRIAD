@@ -112,7 +112,8 @@ public class HudOverlay implements HudElement {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
-        if (Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen) return;
+        if (Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen
+                || com.myriad.client.state.MatchScene.cinematic()) return;
         RealmLocationHud.draw(gui);
         boolean inLobby = LobbyHudPolicy.isInLobby();
         if (inLobby) {
@@ -154,31 +155,28 @@ public class HudOverlay implements HudElement {
         Component notice = LobbyHudPolicy.resolveNotice(false, LobbyClient.snapshot(), seconds, data.characterId());
         drawNoticeBanner(gui, font, notice);
         if (data.combatActive() || data.combatPreparing()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.INFO, () -> {
-            int x = 6;
-            int y = 6;
-            Component faction = Component.literal("阵营: " + ClientDataHolder.factionName())
-                    .withStyle(net.minecraft.ChatFormatting.BOLD);
-            Component objective = null;
-            if (data.combatActive() && !data.training()) {
-                if (data.remainTicks() < 0) {
-                    objective = Component.translatable("hud.myriad.destroy_crystal");
-                } else {
-                    int secondsLeft = (data.remainTicks() + 19) / 20;
-                    String clock = secondsLeft / 60 + ":" + (secondsLeft % 60 < 10 ? "0" : "") + secondsLeft % 60;
-                    objective = Component.translatable("hud.myriad.timed_score", clock,
-                            data.guardianScore(), data.destructionScore());
-                }
+            var base = HudGeometry.base(HudLayoutConfig.Element.INFO, gui.guiWidth(), gui.guiHeight());
+            int x = (int) base.x(), y = (int) base.y(), w = (int) base.w();
+            if (combatLayout != null && Minecraft.getInstance().gui.screen() instanceof ChatScreen
+                    && overlapsInfoRow(gui, combatLayout.bounds(), x, y, w, (int)base.h())) return;
+            CombatHudOverlay.plate(gui, x, y, w, (int)base.h());
+            if (data.training()) {
+                gui.centeredText(font, Component.translatable("training.myriad.map.ground"), x + w/2, y + 8, HIGHLIGHT_COLOR);
+                return;
             }
-            boolean occluded = combatLayout != null && Minecraft.getInstance().gui.screen() instanceof ChatScreen
-                    && (overlapsInfoRow(gui, combatLayout.bounds(), x, y, font.width(faction), font.lineHeight)
-                    || objective != null && overlapsInfoRow(gui, combatLayout.bounds(), x, y + LINE_HEIGHT, font.width(objective), font.lineHeight));
-            if (!occluded) {
-                gui.text(font, faction, x, y, HIGHLIGHT_COLOR);
-                if (objective != null) gui.text(font, objective, x, y + LINE_HEIGHT, TEXT_COLOR);
-            }
+            long elapsed = MatchTabOverlay.elapsedTicks();
+            String clock = data.combatPreparing() ? "—"
+                    : data.remainTicks() >= 0 ? MatchTabOverlay.formatTime((long)data.remainTicks() + 19)
+                    : elapsed < 0 ? "—" : MatchTabOverlay.formatTime(elapsed);
+            gui.centeredText(font, clock, x + w/2, y + 8, 0xFFFFEECB);
+            gui.centeredText(font, Integer.toString(data.guardianScore()), x + 24, y + 8, 0xFF83CBFF);
+            gui.centeredText(font, Integer.toString(data.destructionScore()), x + w - 24, y + 8, 0xFFFF9399);
+            int marker = data.factionId() == 1 ? x + 24 : x + w - 24;
+            if (data.factionId() != 0) gui.fill(marker - 8, y + 19, marker + 8, y + 20, 0xFF71EEE0);
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
+        if (!com.myriad.client.input.BattleControls.mapHeld())
+            HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font));
         com.myriad.client.input.TideInput.drawAtmosphere(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FEEDBACK,
@@ -195,6 +193,8 @@ public class HudOverlay implements HudElement {
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TARGET, () -> renderTargetHealth(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.OBJECTIVE, () -> renderVeinStatus(gui, font));
+        if (Option.KILLS.on() && HudLayoutConfig.state(HudLayoutConfig.Element.ANNOUNCEMENTS).visible())
+            KillAnnouncementOverlay.drawFeed(gui, font);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> {
             if (Option.KILLS.on()) KillAnnouncementOverlay.render(gui, font);
             TowerAlertOverlay.render(gui, font);
@@ -205,10 +205,12 @@ public class HudOverlay implements HudElement {
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FLOATERS, () -> {
             if (Option.HEAL.on()) HealFloater.render(gui, font);
             if (Option.DAMAGE.on()) DamageFloater.render(gui, font, delta.getGameTimeDeltaPartialTick(false));
-            RewardFloater.render(gui, font);
+            if (Option.FLOAT_REWARDS.on()) RewardFloater.render(gui, font);
         });
         EnemyHealthBars.render(gui,font,delta.getGameTimeDeltaPartialTick(false));
         renderYinzheLethalEdge(gui);
+        if (com.myriad.client.input.BattleControls.mapHeld() && HudLayoutConfig.state(HudLayoutConfig.Element.MINIMAP).visible())
+            MinimapOverlay.enlarged(gui, font);
         com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);
         com.myriad.client.gui.lobby.TeamSignalWheel.renderOverlay(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
@@ -404,7 +406,7 @@ public class HudOverlay implements HudElement {
         int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
         int cx = sw / 2;
         // 攻击目标血条存在时自动下移，避免与目标物防/法防文字重叠。
-        int y = targetEntityId >= 0 ? 43 : 10;
+        int y = targetEntityId >= 0 ? 69 : 36;
         Component title = status.large() ? Component.translatable("hud.myriad.vein_large")
                 : Component.translatable("hud.myriad.vein_" + switch (status.index()) {
                     case 1 -> "moon";
@@ -495,7 +497,7 @@ public class HudOverlay implements HudElement {
         }
         boolean compactTarget = targetDistance > 12;
         int cx = Minecraft.getInstance().getWindow().getGuiScaledWidth() / 2;
-        int y = 10;
+        int y = 36;
         String text = compactTarget ? entityName : entityName
                 + " 生命: " + String.format("%.0f", health) + "/" + String.format("%.0f", max);
         gui.text(font, text, cx - font.width(text) / 2, y, 0xFFFFFFFF);

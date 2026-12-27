@@ -23,8 +23,8 @@ import static com.myriad.client.state.ClientPreferences.Option.*;
 /** Settings stay operable even with the theme itself disabled. Vanilla pages own their side effects. */
 public final class ThemeScreen extends Screen {
     private static final List<Option> OPTIONS=List.of(UI_MODE,UI_QUALITY,UI_BACKGROUND,UI_PARTICLES,UI_BLUR,
-            ANIMATIONS,FLASH_LIMIT,UI_SPEED,UI_FONT,UI_INTRO,MATCH_BGM,
-            UI_MENU,UI_PAUSE,UI_INVENTORY,UI_CHAT,UI_LOADING,UI_DEATH,UI_LISTS);
+            ANIMATIONS,FLASH_LIMIT,UI_SPEED,UI_FONT,UI_INTRO,UI_VOLUME,MATCH_BGM,ANNOUNCER_VOLUME,HERO_VOLUME,
+            AUDIO_CAPTIONS,UI_MENU,UI_PAUSE,UI_INVENTORY,UI_CHAT,UI_LOADING,UI_DEATH,UI_LISTS);
     private final Screen parent;
     private final EnumMap<Option,Integer> original=new EnumMap<>(Option.class);
     private final List<Option> filtered=new ArrayList<>();

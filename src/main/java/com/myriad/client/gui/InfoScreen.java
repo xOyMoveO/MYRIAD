@@ -67,7 +67,8 @@ public class InfoScreen extends Screen {
     protected void init() {
         openedAtMs = MenuMotion.nowMs();
         if (com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId())) {
-            Minecraft.getInstance().setScreenAndShow(new FirstGroupScreen(false));
+            Minecraft.getInstance().setScreenAndShow(com.myriad.client.state.MatchScene.preparing()
+                    ? FirstGroupScreen.quick() : new FirstGroupScreen(false));
         }
     }
 

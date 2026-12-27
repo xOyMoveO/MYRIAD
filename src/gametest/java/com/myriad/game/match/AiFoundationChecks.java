@@ -514,8 +514,8 @@ public final class AiFoundationChecks {
                     "no vanilla advancements file created for AI");
         }
 
-        // Next tick resets to lobby and cleans up all AI entities and sends PlayerInfo remove packets.
-        suite.clock(expectedDeadline + 2);
+        // The frozen ending lasts 100 server ticks, including clientless seats.
+        suite.clock(expectedDeadline + 100);
         suite.tick();
         suite.check(gm.getPhase() == GameManager.Phase.WAITING && AiMatchRuntime.aiPlayers().isEmpty(),
                 "post-match reset clears all AI entities and seats");
