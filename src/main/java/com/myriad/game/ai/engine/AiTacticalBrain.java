@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.Myriad;
+import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
@@ -14,6 +16,10 @@ import net.minecraft.world.phys.Vec3;
 
 /** Runs one seat from delayed, team-visible observations to legal movement and combat inputs. */
 public final class AiTacticalBrain implements AiSeatController {
+    private static final boolean TRACE_MATCH_SPIKES = Boolean.getBoolean("fabric-api.gametest")
+            && "myriad:ai_full_match".equals(System.getProperty("fabric-api.gametest.filter"));
+    private static final long SPIKE_NS = 40_000_000L;
+
     @FunctionalInterface
     public interface MacroAdvisor {
         Vec3 planGoal(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime);
@@ -270,7 +276,19 @@ public final class AiTacticalBrain implements AiSeatController {
                 }
             }
         } finally {
-            AiSchedulerBudget.recordSpend(gameTime, System.nanoTime() - startNs);
+            long spent = System.nanoTime() - startNs;
+            AiSchedulerBudget.recordSpend(gameTime, spent);
+            if (TRACE_MATCH_SPIKES) {
+                // Log the first crossing only. Subsequent seats can still add to the final tick total.
+                long total = AiSchedulerBudget.currentTickSpentNanos();
+                if (total > SPIKE_NS && total - spent <= SPIKE_NS) {
+                    var gm = GameManager.get();
+                    Myriad.LOGGER.info("[ai-full-spike] tick={} playTick={} phase={} seat={} hero={} seatNs={} throughSeatNs={} stance={} pressure={}",
+                            gameTime, gm.getMatchElapsedTicks(gameTime), gm.getPhase(), seat.seatIndex(),
+                            seat.lockedCharacterId(), spent, total, cachedMicro == null ? null : cachedMicro.stance(),
+                            AiSchedulerBudget.pressureLevel());
+                }
+            }
         }
     }
 

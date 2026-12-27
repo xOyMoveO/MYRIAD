@@ -5,6 +5,7 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.huzuo.Solo;
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.character.skills.qinuo.OrbitRules.Gun;
 import com.myriad.character.skills.qinuo.QinuoControls;
@@ -16,6 +17,7 @@ import com.myriad.game.ai.engine.AiObservation.TwinQ;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.lobby.RecallSystem;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.BlockPos;
@@ -264,5 +266,22 @@ final class AiSpecialPolicyChecks {
         f.check(obs.self().hpRatio() > .85 && planner.isRecoveringToFountain()
                         && plan.directive() == AiMacroPlanner.Directive.RECALL_SAFETY && plan.goal().equals(home),
                 "A healthy survivor returns to the nearby fountain instead of chasing a distant mask");
+        p.setOnGround(true);
+        p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        combat.prepareAimAndMove(p, f.seat(), obs, f.memory(), null, f.now());
+        combat.onTickCombat(p, f.seat(), obs, f.memory(), null, p.motion(), AiActionGateway.INSTANCE, f.now());
+        f.check(RecallSystem.isChanneling(p), "The survivor starts a legal recall on the safe route");
+        for (int i = 0; i < RecallSystem.durationTicks(); i++) {
+            f.advance(1);
+            RecallSystem.tick(p);
+            TwinState.finishTick(p.level().getServer());
+        }
+        obs = f.obs();
+        f.check(obs.self().inOwnFountain() && !t.solo() && t.mask() == null && t.partner() != null
+                        && Math.abs(t.reserve() - TwinRules.Rescue.HOME.health) < .001,
+                "Recall beats the solo deadline and restores the other body at fountain health");
+        combat.prepareAimAndMove(p, f.seat(), obs, f.memory(), null, f.now());
+        planner.evaluate(obs, f.memory(), f.seat(), f.now());
+        f.check(!planner.isRecoveringToFountain(), "A recovered pair can leave the fountain");
     }
 }

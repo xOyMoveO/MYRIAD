@@ -50,6 +50,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
@@ -187,6 +188,29 @@ public final class AiFoundationChecks {
                 "the AI countdown requests the missing mid-lane crossing with a short-lived radius-one ticket");
     }
 
+    private static void checkAdvancementIsolation(ArenaFixtureChecks.Suite suite, MinecraftServer server,
+            ServerPlayer human) {
+        var definitions = server.getAdvancements();
+        var advancement = definitions.getAllAdvancements().stream()
+                .filter(holder -> !holder.value().criteria().isEmpty()).findFirst().orElseThrow();
+        var criterion = advancement.value().criteria().keySet().iterator().next();
+        var listeners = human.getAdvancements().getTriggerMapForType(CriteriaTriggers.INVENTORY_CHANGED);
+        suite.check(listeners != null && !listeners.isEmpty(), "human retains vanilla advancement listeners");
+        var progress = new java.util.HashSet<>(List.of(human.getAdvancements().getOrStartProgress(advancement)));
+        for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
+            var tracker = ai.getAdvancements();
+            tracker.reload(definitions);
+            CriteriaTriggers.TICK.trigger(ai);
+            var state = tracker.getOrStartProgress(advancement);
+            suite.check(progress.add(state) && state.getCriterion(criterion) != null
+                            && !tracker.award(advancement, criterion) && !state.hasProgress()
+                            && tracker.getTriggerMapForType(CriteriaTriggers.INVENTORY_CHANGED) == null,
+                    "each AI supports isolated vanilla progress queries without rewards or listeners");
+        }
+        suite.check(human.getAdvancements().getTriggerMapForType(CriteriaTriggers.INVENTORY_CHANGED) == listeners
+                        && !listeners.isEmpty(), "AI reload leaves human advancement listeners intact");
+    }
+
     private static void testFullLifecycleMovementActionsAndParity(ArenaFixtureChecks.Suite suite,
             MinecraftServer server) throws Exception {
         List<Packet<?>> observedPackets = new ArrayList<>();
@@ -207,6 +231,8 @@ public final class AiFoundationChecks {
         suite.check(gm.queuePreparationDeadline() >= 0, "entered 10s fountain preparation");
         suite.check(AiMatchRuntime.aiPlayers().size() == 5, "all 5 clientless AI entities spawned on preparation");
         checkLanePreparation(suite, server);
+
+        checkAdvancementIsolation(suite, server, human);
 
         // Verify vanilla PlayerList isolation and unlisted PlayerInfo (listed = false).
         suite.check(server.getPlayerList().getPlayers().size() == 1

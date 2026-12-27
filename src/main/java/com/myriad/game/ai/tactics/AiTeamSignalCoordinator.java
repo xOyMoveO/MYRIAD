@@ -88,9 +88,14 @@ public final class AiTeamSignalCoordinator {
         // suppress a human's ping on the same point. Break equal scores by recency.
         List<AiObservation.SignalView> incoming = new ArrayList<>(obs.teamSignals().size());
         for (var sig : obs.teamSignals()) {
-            if (sig.senderId().equals(obs.self().playerId()) || sig.remainingTicks() <= now - obs.tick()) continue;
+            long remaining = sig.remainingTicks() - Math.max(0L, now - obs.tick());
+            if (sig.senderId().equals(obs.self().playerId()) || remaining <= 0) continue;
             MatchSeat sender = AiMatchRuntime.seat(sig.senderId());
             if (sender != null && sender.isAi()) continue;
+            // An attack marks a short trade. Filter before merging so a newer call outside
+            // our arrival window neither displaces a reachable one nor draws a danger reply.
+            if (sig.kind() == TeamSignalKind.ATTACK
+                    && AiArrival.ticks(obs, obs.self().pos(), obs.self().role(), sig.position()) > remaining) continue;
             incoming.add(sig);
         }
         for (var sig : incoming.size() > 1 ? deduplicateSignals(incoming) : incoming) {

@@ -85,6 +85,7 @@ public final class AiHeroDecisionsChecks {
             checkRecast(suite, hero("hanze"), now + 50, "g2_hanze_ua");
             checkNativeReach(suite, now + 100);
             checkParry(suite, now + 260);
+            checkGrove(suite, healer, hero("chixiao"), hero("fenjue"), now + 400);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -340,10 +341,12 @@ public final class AiHeroDecisionsChecks {
         healer.setXRot(0);
         ally.setPos(332.5, 64, 92.5);
         ally.setDeltaMovement(Vec3.ZERO);
-        ally.setHealth(ally.getMaxHealth() * .45f);
+        ally.setHealth(ally.getMaxHealth() * .25f);
         float before = ally.getHealth();
         var data = PlayerDataProvider.get(healer);
         data.setSkillLevel("g2_qingluo_n1", 1);
+        data.setSkillLevel("g2_qingluo_ua", 1);
+        data.setMana(400);
         var seat = AiMatchRuntime.seat(healer.getUUID());
         var combat = new AiHeroCombatRouter(CharacterType.QINGLUO,
                 new AiProgressionManager(CharacterType.QINGLUO, false), null, null);
@@ -358,8 +361,9 @@ public final class AiHeroDecisionsChecks {
         face(healer, aim.aimPoint());
         combat.prepareAimAndMove(healer, seat, obs, memory, null, now + 1);
         combat.onTickCombat(healer, seat, obs, memory, null, healer.motion(), AiActionGateway.INSTANCE, now + 1);
-        suite.check(ally.getHealth() > before && data.getCooldown("g2_qingluo_n1") > 0,
-                "authoritative Q heals the intended teammate");
+        suite.check(ally.getHealth() > before && data.getCooldown("g2_qingluo_n1") > 0
+                        && data.getPlacementType() == 0 && data.getCooldown("g2_qingluo_ua") == 0,
+                "without pressure even a critical ally gets Q rather than the available grove");
         healer.setPos(403, 64, 92);
         ally.setPos(403, 64, 92);
     }
@@ -434,6 +438,61 @@ public final class AiHeroDecisionsChecks {
                         && home.add(0, .5, 0).equals(combat.prepareAimAndMove(fighter, seat, obs, memory, micro, now + 31).aimPoint()),
                 "a rejected W waits briefly for a new opening before aiming again");
         fighter.setPos(403, 64, 92);
+    }
+
+    private static void checkGrove(ArenaFixtureChecks.Suite suite, AiHeroPlayer healer, AiHeroPlayer ally,
+            AiHeroPlayer enemy, long now) {
+        suite.clock(now);
+        for (var bot : AiMatchRuntime.aiPlayers()) {
+            AbilityRuntime.clear(bot);
+            bot.setPos(403.5, 64, 92.5);
+            bot.setHealth(bot.getMaxHealth());
+            bot.setDeltaMovement(Vec3.ZERO);
+        }
+        healer.setPos(324.5, 64, 92.5);
+        ally.setPos(332.5, 64, 92.5);
+        enemy.setPos(335.5, 64, 92.5);
+        var seat = AiMatchRuntime.seat(healer.getUUID());
+        var data = PlayerDataProvider.get(healer);
+        var progress = new AiProgressionManager(CharacterType.QINGLUO, false);
+        var combat = new AiHeroCombatRouter(CharacterType.QINGLUO, progress, null, null);
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 379L);
+        var ult = progress.build().ultimateId();
+        data.setSkillLevel(progress.build().majorId(), 1);
+        data.setSkillLevel(ult, 1);
+        data.setSkillPoints(0);
+        data.clearSkillCooldowns();
+        data.setMana(400);
+        var full = AiPerceptionBuilder.observe(healer.level(), healer, seat, now);
+        suite.check(full.self().skillReady(3) && !full.visibleEnemies().isEmpty(),
+                "the grove is learned and the enemy pressing our ally is visible");
+        combat.prepareAimAndMove(healer, seat, full, memory, null, now);
+        combat.onTickCombat(healer, seat, full, memory, null, healer.motion(), AiActionGateway.INSTANCE, now);
+        suite.check(data.getPlacementType() == 0 && data.getCooldown(ult) == 0,
+                "pressure without a wounded recipient does not spend the grove");
+
+        ally.setHealth(ally.getMaxHealth() * .25f);
+        float before = ally.getHealth();
+        var danger = AiPerceptionBuilder.observe(healer.level(), healer, seat, now + 1);
+        memory.ingest(danger, now + 1);
+        memory.flushAvailable(now + 21);
+        var peel = new AiMicroEngine.Decision(AiMicroEngine.Stance.PEEL_ALLY, enemy.getUUID(), ally.getUUID(),
+                ally.position(), null, Vec3.ZERO, false, false);
+        var obs = memory.latestAvailable();
+        suite.clock(now + 21);
+        combat.prepareAimAndMove(healer, seat, obs, memory, peel, now + 21);
+        combat.onTickCombat(healer, seat, obs, memory, peel, healer.motion(), AiActionGateway.INSTANCE, now + 21);
+        suite.check(data.getPlacementType() == 106, "a threatened critical ally takes priority over Q and E");
+        suite.clock(now + 22);
+        var aim = combat.prepareAimAndMove(healer, seat, obs, memory, peel, now + 22);
+        face(healer, aim.aimPoint());
+        combat.onTickCombat(healer, seat, obs, memory, peel, healer.motion(), AiActionGateway.INSTANCE, now + 22);
+        suite.check(data.getPlacementType() == 0 && data.getCooldown(ult) > 0, "the router confirms R-A");
+        for (int i = 1; i <= 20; i++) {
+            suite.clock(now + 22 + i);
+            AbilityRuntime.tick(healer);
+        }
+        suite.check(ally.getHealth() > before, "the first grove pulse actually heals the threatened ally");
     }
 
     private static void checkActualWall(ArenaFixtureChecks.Suite suite, AiHeroPlayer frost, AiHeroPlayer enemy, long now) {

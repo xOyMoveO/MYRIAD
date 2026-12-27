@@ -176,6 +176,10 @@ public final class AiSchedulerBudget {
         return Math.floorMod(gameTime + seatIndex * 3L, 8L) == 0L;
     }
 
+    static long currentTickSpentNanos() {
+        return currentTickSpentNanos;
+    }
+
     public static int currentTickDegradations() {
         return currentTickDegradations;
     }

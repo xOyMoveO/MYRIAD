@@ -40,6 +40,7 @@ public final class AiStrategyChecks {
         AiTeamCoordinator.clearGlobal();
         try {
             warnings(h);
+            attackSignals(h);
             markedObjectives(h);
             fogAndFocus(h);
             coverRetreat(h);
@@ -169,6 +170,34 @@ public final class AiStrategyChecks {
                 BENT_LANE.stream().map(p -> p.multiply(sign, 1, sign)).toList(), false, false, false, 3, 0);
         return new AiObservation(frame.tick(), frame.self(), frame.allies(), frame.visibleEnemies(), frame.objectives(),
                 frame.camps(), frame.visibleBarriers(), frame.visibleHazards(), frame.teamSignals(), arena);
+    }
+
+    private static void attackSignals(GameTestHelper h) {
+        var near = new AiObservation.SignalView(31, ALLY, TeamSignalKind.ATTACK, MID.add(14, 0, 0), 70, NOW);
+        var later = new AiObservation.SignalView(32, ALLY, TeamSignalKind.ATTACK, MID.add(24, 0, 0), 70, NOW);
+        var far = new AiObservation.SignalView(33, ALLY, TeamSignalKind.ATTACK, MID.add(76, 0, 0), 100, NOW);
+        var distant = scene(MID, ALLIES, List.of(), List.of(), List.of(far));
+        var overlap = scene(MID, ALLIES, List.of(), List.of(), List.of(near, later));
+        var ranged = scene(MID, ALLIES, List.of(), List.of(), List.of(later), "hanze");
+        var inRange = scene(MID.add(16, 0, 0), ALLIES, List.of(), List.of(), List.of(later), "hanze");
+        for (AiDifficulty d : AiDifficulty.values()) {
+            var seat = seat(d);
+            var signals = new AiTeamSignalCoordinator();
+            var planner = new AiMacroPlanner(signals);
+            var ignored = signals.evaluateIncomingSignals(distant, seat, NOW);
+            h.assertTrue(!ignored.follow() && ignored.replyKind() == null
+                            && planner.evaluate(distant, null, seat, NOW).directive() != Directive.FOLLOW_SIGNAL,
+                    d + " ignores an attack too distant to join without warning the caller");
+            var plan = planner.evaluate(overlap, null, seat, NOW + 10);
+            h.assertTrue(plan.directive() == Directive.FOLLOW_SIGNAL && near.position().equals(plan.goal()),
+                    d + " a newer unreachable attack within the merge radius preserves the nearby call");
+            h.assertTrue(signals.evaluateIncomingSignals(ranged, seat, NOW + 10).follow()
+                            && !signals.evaluateIncomingSignals(ranged, seat, NOW + 30).follow(),
+                    d + " ranged contribution fits the early window but not the shortened delayed window");
+            h.assertTrue(signals.evaluateIncomingSignals(inRange, seat, NOW + 69).follow()
+                            && !signals.evaluateIncomingSignals(inRange, seat, NOW + 70).follow(),
+                    d + " already in range can answer until the attack expires");
+        }
     }
 
     private static void warnings(GameTestHelper h) {
@@ -437,7 +466,13 @@ public final class AiStrategyChecks {
     private static AiObservation scene(Vec3 pos, List<AiObservation.AllyHeroView> allies,
             List<AiObservation.ObjectiveView> objectives, List<AiObservation.CampView> camps,
             List<AiObservation.SignalView> signals) {
-        var self = new AiObservation.SelfState(SELF, Faction.GUARDIAN, "tianxing", AiHeroPool.Role.ASSASSIN,
+        return scene(pos, allies, objectives, camps, signals, "tianxing");
+    }
+
+    private static AiObservation scene(Vec3 pos, List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.ObjectiveView> objectives, List<AiObservation.CampView> camps,
+            List<AiObservation.SignalView> signals, String hero) {
+        var self = new AiObservation.SelfState(SELF, Faction.GUARDIAN, hero, AiHeroPool.roleOfId(hero),
                 pos, pos.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 6, 100, 0,
                 true, false, null, false, false, false, false, false, false, false, false, false, false, false,
                 new int[5], new int[]{1, 1, 1, 1, 1});
