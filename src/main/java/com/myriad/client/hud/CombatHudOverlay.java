@@ -93,6 +93,7 @@ public final class CombatHudOverlay {
         drawPanel(gui, font, layout, panel.state(), panel.roleRows(), panel.controls(), skin, true);
         gui.pose().popMatrix();
         QinuoHud.draw(gui,font);
+        TwinHud.drawSwap(gui, font, layout);
         TwinHud.draw(gui,font);
         if (!RespawnSpectatorView.isActive()) drawBlinkLanding(gui, panel.state());
         if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font,layout.bounds());
@@ -228,6 +229,7 @@ public final class CombatHudOverlay {
                 state==null?List.of():CombatHudRoleStatus.rows(state),state==null?List.of():controlRows(state),
                 SkillIcon.hasResource(CombatHudSkin.PATH),false);
         gui.pose().popMatrix();
+        TwinHud.drawSwap(gui, font, layout);
     }
 
     public static Layout preview(int width, int height) {
@@ -817,7 +819,7 @@ public final class CombatHudOverlay {
         gui.text(font, ch, x + size - cw - 2, y + 1, slot.charges() > 0 ? WHITE : TEXT_DIM, false);
     }
 
-    private static String keyCap(Font font, Component binding, int size) {
+    static String keyCap(Font font, Component binding, int size) {
         if (binding.getContents() instanceof TranslatableContents key) {
             switch (key.getKey()) {
                 case "key.mouse.left": return "M1";
