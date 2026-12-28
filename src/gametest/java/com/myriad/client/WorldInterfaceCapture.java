@@ -173,6 +173,10 @@ final class WorldInterfaceCapture {
                 && mc.gui.screen() == null && LobbyClient.snapshot() != null && !LobbyClient.snapshot().training(), 300);
         context.waitTicks(16);
         shot(context, "return");
+        if ("1".equals(System.getenv("MYRIAD_PANEL_BENCH"))) {
+            PanelBenchmark.run(context);
+            return;
+        }
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
         shot(context, "lobby");
