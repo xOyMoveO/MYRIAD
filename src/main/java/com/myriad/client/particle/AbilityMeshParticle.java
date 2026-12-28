@@ -1,5 +1,6 @@
 package com.myriad.client.particle;
 
+import com.myriad.character.ability.AbilityVisualLifetime;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.skills.qinuo.OrbitPose;
 import com.myriad.character.ability.FrostHerbLayers;
@@ -34,12 +35,8 @@ import net.fabricmc.fabric.api.client.particle.v1.ParticleGroupRegistry;
 public final class AbilityMeshParticle extends SingleQuadParticle {
     public static final ParticleRenderType GROUP=new ParticleRenderType("myriad:ability_mesh","XM");
     private static SpriteSet sprites;
-    private static int epoch;
-    private static final java.util.Map<Integer,Integer> OWNER_EPOCHS=new java.util.HashMap<>();
-    private static final java.util.Map<Long,Integer> SKILL_EPOCHS=new java.util.HashMap<>();
-    private static final com.myriad.character.ability.AbilityVisualLifetime FLIGHTS=new com.myriad.character.ability.AbilityVisualLifetime();
-    private final int bornEpoch,bornOwnerEpoch,bornSkillEpoch;
-    private static long skillKey(AbilityVfxPayload p){return ((long)p.owner()<<8)|((long)p.theme()<<3)|p.variant();}
+    private static final AbilityVisualLifetime LIFETIME = new AbilityVisualLifetime();
+    private final AbilityVisualLifetime.Generation generation;
     private static AABB visualBounds(AbilityVfxPayload p){
         if (OrbitPose.drone(p) && p.anchor()>=0) return new AABB(p.from(),p.to()).inflate(3.5);
         if(com.myriad.character.skills.hanze.IceVfxGeometry.usesSpikeModel(p))
@@ -66,7 +63,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     private final net.minecraft.world.phys.Vec3 anchorOrigin;
     private AbilityMeshParticle(ClientLevel level,AbilityVfxPayload recipe) {
         super(level,recipe.from().x,recipe.from().y,recipe.from().z,sprites.first());
-        this.recipe=recipe;var anchor=level.getEntity(recipe.anchor());anchorOrigin=com.myriad.character.skills.fenjue.vfx.FlameStepVfx.anchorOrigin(recipe,anchor==null?recipe.from():anchor.position());bornEpoch=epoch;bornOwnerEpoch=OWNER_EPOCHS.getOrDefault(recipe.owner(),0);bornSkillEpoch=SKILL_EPOCHS.getOrDefault(skillKey(recipe),0);lifetime=recipe.life();
+        this.recipe=recipe;var anchor=level.getEntity(recipe.anchor());anchorOrigin=com.myriad.character.skills.fenjue.vfx.FlameStepVfx.anchorOrigin(recipe,anchor==null?recipe.from():anchor.position());
+        generation = LIFETIME.begin(recipe);
+        lifetime=recipe.life();
         // One-tick volley and shadow-dagger bodies interpolate from receipt, so a delayed fresh
         // packet is not already in its trail-only phase. Absolute expiry still rejects old
         // packets and bounds its lifetime; an end signal still removes it immediately.
@@ -102,7 +101,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if (com.myriad.character.skills.rivet.RivetVfx.basicContact(p)) return;
         if (com.myriad.character.skills.sulan.WindCastAnimation.basicContact(p)) {
             if (mc.level != null && mc.player != null && p.owner() == mc.player.getId()
-                    && !com.myriad.character.ability.AbilityVisualLifetime.expired(p, mc.level.getGameTime()))
+                    && !AbilityVisualLifetime.expired(p, mc.level.getGameTime()))
                 com.myriad.client.firstperson.hand.WindBladeView.receive(p);
             return;
         }
@@ -122,9 +121,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 com.myriad.client.firstperson.hand.SulanMotion.receive(p);
             }
             if(p.angle()==1)WarSpiritHandView.cancelSkill(p);
-            if(p.angle()==2)FLIGHTS.end(p,mc.level==null?p.started():mc.level.getGameTime());
-            else if(p.angle()==1)SKILL_EPOCHS.merge(skillKey(p),1,Integer::sum);
-            else {OWNER_EPOCHS.merge(p.owner(),1,Integer::sum);SKILL_EPOCHS.keySet().removeIf(key->(key>>7)==p.owner());FLIGHTS.clearOwner(p.owner());}
+            LIFETIME.cancel(p, mc.level == null ? p.started() : mc.level.getGameTime());
             return;
         }
         if(mc.level==null||mc.player==null||!ClientDataHolder.modEnabled())return;
@@ -161,33 +158,33 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             mc.level.addParticle(material,p.to().x,p.to().y-.26,p.to().z,drift.x,.08,drift.z);
         }
         if(WarSpiritHandCues.owns(p)){
-            if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
+            if(!AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
                 WarSpiritHandView.receive(p);
             return;
         }
         if(LingyuanHandCues.owns(p)){
-            if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
+            if(!AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
                 LingyuanHandView.receive(p);
             return;
         }
         if(StaffHandCues.owns(p)){
-            if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
+            if(!AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
                 StaffHandView.receive(p);
             return;
         }
         if(com.myriad.character.skills.xuanchen.InkCastAnimation.cue(p)
                 ||com.myriad.character.skills.xuanchen.InkCastAnimation.firstPersonCue(p)){
-            if(p.owner()==mc.player.getId()&&!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
+            if(p.owner()==mc.player.getId()&&!AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
                 com.myriad.client.firstperson.hand.InkFlagView.receive(p);
                 com.myriad.client.firstperson.hand.InkHeldView.receive(p);
             }
             return;
         }
-        if (p.theme() == 3 && !com.myriad.character.ability.AbilityVisualLifetime.expired(p, mc.level.getGameTime())) {
+        if (p.theme() == 3 && !AbilityVisualLifetime.expired(p, mc.level.getGameTime())) {
             com.myriad.client.firstperson.hand.InkHeldView.receive(p);
         }
         if(com.myriad.character.skills.sulan.WindCastAnimation.cue(p)){
-            if(!com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
+            if(!AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
                 if(p.owner()==mc.player.getId()) {
                     com.myriad.client.firstperson.hand.SulanMotion.receive(p);
                     com.myriad.client.firstperson.hand.WindBladeView.receive(p);
@@ -215,8 +212,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(p.anchor()!=mc.player.getId()&&mc.level.getEntity(p.anchor()) instanceof net.minecraft.world.entity.player.Player
                 &&!FogOfWarClient.shouldRenderPlayer(p.anchor()))return;
         if(mc.player.position().distanceToSqr(p.from())>Math.pow(80+p.radius(),2))return;
-        FLIGHTS.prune(mc.level.getGameTime());
-        if(com.myriad.character.ability.AbilityVisualLifetime.expired(p,mc.level.getGameTime())||FLIGHTS.finished(p,mc.level.getGameTime()))return;
+        LIFETIME.prune(mc.level.getGameTime());
+        if(AbilityVisualLifetime.expired(p,mc.level.getGameTime())||LIFETIME.finished(p,mc.level.getGameTime()))return;
         if(p.personal() && p.anchor()==mc.player.getId()) {
             int ticks=com.myriad.character.skills.yingxiao.NightVfxGeometry.markTicks(p);
             if(ticks>0)com.myriad.client.hud.CombatHudOverlay.nightMark(p.started()+ticks,p.started()+p.life());
@@ -244,51 +241,51 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             // It is not a FLIGHT body: new samples/end signals still kill the model immediately,
             // while this absolute-TTL wake dissipates in 0.30/0.35s. Owner/skill epochs clear both.
             var wake=com.myriad.character.skills.tianxing.ThunderVfxGeometry.wakeForFlight(p);
-            if(wake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(wake,mc.level.getGameTime()))
+            if(wake!=null&&!AbilityVisualLifetime.expired(wake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,wake));
             var chronometricWake=com.myriad.character.skills.keheng.KehengVfx.wakeForFlight(p);
-            if(chronometricWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(chronometricWake,mc.level.getGameTime()))
+            if(chronometricWake!=null&&!AbilityVisualLifetime.expired(chronometricWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,chronometricWake));
             var rainbowWake=com.myriad.character.skills.yike.YikeVfxGeometry.wakeForFlight(p);
-            if(rainbowWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(rainbowWake,mc.level.getGameTime()))
+            if(rainbowWake!=null&&!AbilityVisualLifetime.expired(rainbowWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,rainbowWake));
             var warWake = WarVfxGeometry.wakeForFlight(p);
-            if (warWake != null && !com.myriad.character.ability.AbilityVisualLifetime.expired(warWake, mc.level.getGameTime()))
+            if (warWake != null && !AbilityVisualLifetime.expired(warWake, mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level, warWake));
             var frostHerbWake=FrostHerbLayers.wakeForFlight(p);
-            if(frostHerbWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(frostHerbWake,mc.level.getGameTime()))
+            if(frostHerbWake!=null&&!AbilityVisualLifetime.expired(frostHerbWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,frostHerbWake));
             var inkWake=com.myriad.character.skills.xuanchen.InkVfxGeometry.wakeForFlight(p);
-            if(inkWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(inkWake,mc.level.getGameTime()))
+            if(inkWake!=null&&!AbilityVisualLifetime.expired(inkWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,inkWake));
             var windWake=com.myriad.character.skills.sulan.WindVfxGeometry.wakeForFlight(p);
-            if(windWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(windWake,mc.level.getGameTime()))
+            if(windWake!=null&&!AbilityVisualLifetime.expired(windWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,windWake));
             var nightWake=com.myriad.character.skills.yingxiao.NightVfxGeometry.wakeForFlight(p);
-            if(nightWake!=null&&!com.myriad.character.ability.AbilityVisualLifetime.expired(nightWake,mc.level.getGameTime()))
+            if(nightWake!=null&&!AbilityVisualLifetime.expired(nightWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,nightWake));
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){jieGuide=null;com.myriad.client.hud.CombatHudOverlay.clearWounds();epoch++;OWNER_EPOCHS.clear();SKILL_EPOCHS.clear();FLIGHTS.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
+    public static void reset(){jieGuide=null;com.myriad.client.hud.CombatHudOverlay.clearWounds();LIFETIME.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}
     @Override public void tick() {
         xo=x;yo=y;zo=z;
         var owner=level.getEntity(recipe.owner());
-        if(com.myriad.character.ability.AbilityVisualLifetime.expired(recipe,level.getGameTime())||FLIGHTS.finished(recipe,level.getGameTime())){remove();return;}
-        FLIGHTS.prune(level.getGameTime());
+        if(!LIFETIME.alive(generation, recipe, level.getGameTime())){remove();return;}
+        LIFETIME.prune(level.getGameTime());
         var anchor=level.getEntity(recipe.anchor());
         if(recipe.anchor()>=0){if(anchor==null||!anchor.isAlive()){remove();return;}
             setBoundingBox(visualBounds(recipe)
                     .move(anchor.position().subtract(anchorOrigin)));}
-        if(age++>=lifetime||epoch!=bornEpoch||bornOwnerEpoch!=OWNER_EPOCHS.getOrDefault(recipe.owner(),0)||bornSkillEpoch!=SKILL_EPOCHS.getOrDefault(skillKey(recipe),0)||!ClientDataHolder.modEnabled()
+        if(age++>=lifetime||!ClientDataHolder.modEnabled()
                 ||!com.myriad.character.skills.rivet.RivetVfx.survivesOwner(recipe,owner!=null,owner!=null&&owner.isAlive()))remove();
     }
     @Override public void extract(QuadParticleRenderState state,Camera camera,float partial) {
-        if(!(state instanceof AbilityMeshState mesh)||bornEpoch!=epoch||bornOwnerEpoch!=OWNER_EPOCHS.getOrDefault(recipe.owner(),0)||bornSkillEpoch!=SKILL_EPOCHS.getOrDefault(skillKey(recipe),0)||!ClientDataHolder.modEnabled())return;
-        if(!isAlive()||com.myriad.character.ability.AbilityVisualLifetime.expired(recipe,level.getGameTime())||FLIGHTS.finished(recipe,level.getGameTime()))return;
+        if(!(state instanceof AbilityMeshState mesh)||!ClientDataHolder.modEnabled())return;
+        if(!isAlive()||!LIFETIME.alive(generation, recipe, level.getGameTime()))return;
         var mc=Minecraft.getInstance();if(mc.player==null)return;
         if(!recipe.personal()&&!FogOfWarClient.shouldRenderPlayer(recipe.owner())
                 &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe)&&recipe.owner()==mc.player.getId())
@@ -485,6 +482,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         @Override public boolean add(Particle particle) {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
+            if (!LIFETIME.alive(incoming.generation, incoming.recipe, incoming.level.getGameTime())) return false;
             // Admit just one visible model per owner and side, including transitions.
             if (OrbitPose.drone(incoming.recipe)) {
                 for (var old:particles) {
@@ -558,8 +556,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 particles.removeIf(old->{boolean same=com.myriad.player.LevelUpBeamGeometry.owns(old.recipe)&&old.recipe.owner()==incoming.recipe.owner();
                     if(same)old.remove();return same;});
             if (HerbVfxGeometry.refreshed(incoming.recipe)) {
-                if (FLIGHTS.finished(incoming.recipe, incoming.level.getGameTime())
-                        || particles.stream().anyMatch(old -> HerbVfxGeometry.replaces(incoming.recipe, old.recipe)
+                if (particles.stream().anyMatch(old -> HerbVfxGeometry.replaces(incoming.recipe, old.recipe)
                         && old.recipe.started() > incoming.recipe.started())) return false;
                 particles.removeIf(old -> {
                     if (!HerbVfxGeometry.replaces(incoming.recipe, old.recipe)) return false;
@@ -568,7 +565,6 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 });
             }
             if(incoming.recipe.kind()==AbilityVfxGeometry.FLIGHT&&incoming.recipe.instance()>0){
-                if(FLIGHTS.finished(incoming.recipe,incoming.level.getGameTime())||com.myriad.character.ability.AbilityVisualLifetime.expired(incoming.recipe,incoming.level.getGameTime()))return false;
                 particles.removeIf(old->{boolean same=old.recipe.kind()==AbilityVfxGeometry.FLIGHT&&old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.theme()==incoming.recipe.theme()&&old.recipe.variant()==incoming.recipe.variant()&&old.recipe.instance()==incoming.recipe.instance();
                     if(same)old.remove();return same;});
