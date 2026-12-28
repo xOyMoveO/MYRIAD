@@ -19,7 +19,7 @@ public record AiSupportPlan(UUID recipient, int slot, Vec3 aim, double urgency) 
                 self.hpRatio(), self.shield() / Math.max(1, self.maxHealth()), self.rooted(),
                 canHeal, canShield, canRescue, previous);
         for (var ally : obs.allies()) {
-            if (!ally.alive() || ally.hpRatio() >= .90f
+            if (!ally.alive() || ally.hpRatio() >= .90f && !ally.immobilized()
                     || ally.pos().distanceToSqr(self.pos()) > HeartPillArraySkill.RANGE * HeartPillArraySkill.RANGE) continue;
             var candidate = evaluate(obs, difficulty, groundBuild, ally.id(), ally.pos(), ally.velocity(),
                     ally.hpRatio(), ally.shield() / Math.max(1, ally.maxHealth()),
@@ -33,18 +33,19 @@ public record AiSupportPlan(UUID recipient, int slot, Vec3 aim, double urgency) 
     private static AiSupportPlan evaluate(AiObservation obs, AiDifficulty difficulty, boolean groundBuild,
             UUID id, Vec3 pos, Vec3 velocity, float life, float shield, boolean disabled,
             boolean canHeal, boolean canShield, boolean canRescue, UUID previous) {
-        if (life >= .90f) return null;
         boolean self = id.equals(obs.self().playerId());
         double d = pos.distanceTo(obs.self().pos());
         boolean direct = d <= VerdantDewSkill.ALLY_RANGE;
         if (!direct && !groundBuild) return null;
-        boolean pressured = disabled;
+        boolean attacker = false;
         for (var enemy : obs.visibleEnemies()) {
-            if (enemy.pos().distanceToSqr(pos) < 121) {
-                pressured = true;
+            if (enemy.lineOfSight() && enemy.pos().distanceToSqr(pos) < 121) {
+                attacker = true;
                 break;
             }
         }
+        boolean pressured = disabled || attacker;
+        boolean preempt = disabled && attacker && difficulty != AiDifficulty.EASY;
         float effective = life + shield;
         float emergency = switch (difficulty) {
             case EASY -> .29f;
@@ -54,9 +55,9 @@ public record AiSupportPlan(UUID recipient, int slot, Vec3 aim, double urgency) 
         int slot;
         if (canRescue && pressured && effective < emergency) {
             slot = 3;
-        } else if (canShield && pressured && shield < .10f && effective < (disabled ? .88f : .74f)) {
+        } else if (canShield && pressured && shield < .10f && (preempt || effective < (disabled ? .88f : .74f))) {
             slot = 2;
-        } else if (canHeal && direct && life < (pressured ? .85f : .76f)) {
+        } else if (canHeal && direct && life < (preempt ? .90f : pressured ? .85f : .76f)) {
             slot = 0;
         } else {
             return null;

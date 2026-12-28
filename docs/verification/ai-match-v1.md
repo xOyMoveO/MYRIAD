@@ -270,6 +270,22 @@ AI 只根据延迟送达的本方可见信息作战。自己的位置、血蓝�
 - `ai_fair_vision_micro` 还覆盖三档难度下射手面对近身追兵和远处残血目标的取舍，以及队友接应和优势单挑。`ai_foundation` 用已注册的落霞席位检查取消拉弓、转身、斜照撤步的实际位移、追兵仍在射程内时转身撤离和撤退期间放弃补刀。复验时需另在正式地图观察持续追击、回撤和重新接战的时机。
 - `AiHuzuoPolicy` 在安全转线时按移速放慢脚步。搭档落后且停滞时，即使受阻提示尚未出现，也可在两人血量和位置安全时用 `F` 接手。主动换身前要落地，脚下与惯性滑行后的预计位置都要有支撑。领先者留在原处，落后者追近后用 `Shift+F` 恢复跟随。`ai_special_policies` 在缺口两侧摆放角色，接力后再模拟会合，实际越障仍需整局观察。
 
+### 樱隙前线短场景
+
+`ai_frontline` 默认只用合成观测核对三档撤退、眩晕或定身与单纯沉默的区别、接应时限和落后时的兵线站位。实图复验需按[樱隙兵线回归](../fabric/mc26-3-gotchas.md#樱隙兵线回归)导入三成平地版 3v3，每次重新生成副本，把最后一行的过滤器换为 `-PgameTestFilter=myriad:ai_frontline`。确认日志含 `[ai-map]`、18 条 `[frontline]` 场景和唯一成功的同名 XML 用例。
+
+实图从单人开局请求与选角进入。一个服务端玩家夹具占用真人席，其余五席为已注册的 AI。每段只让受测席自主决策，固定构筑、等级与接敌站位。控制、靠近、轮盘和远程来伤按脚本触发，移动、转向、攻击、技能和目标扣血由服务端执行。每段观察 105 刻，受压拆塔延长至 135 刻。以下为同图同经济的短场景记录，地图指纹前缀 `0663aed148f3f65a`，节奏 `CHERRY_V3`，不能推算整局胜率或真人救援成功率。
+
+| 场景 | 修复前 | 修复后与对照 |
+| --- | --- | --- |
+| 守晶阶梯 | 水晶在 Y85、来敌在 Y81。近战技能冷却时停在前沿，受压后剩约 55% 生命 | 无法还手时退到水晶侧后方，剩约 75%。有兵可清时仍普攻 4 次 |
+| 撤退接应 | 撤退信号生效后径直远离，追兵未受伤 | 困难赤霄对真人席和 AI 席都掩护 34 刻，普通铆钉在较近距离也能出手，随后与队友一起撤离。队友可移动或有三名敌人时继续撤退 |
+| 裂隙蟹 | 单纯同侧、对侧靠近均未稳定触发停攻。蟹旁集合或已有队友照看的外塔兵线使 AI 在 2 次普攻后改换任务 | 两种干扰下均继续至 4 次普攻，蟹血量继续下降。无人守线或低血时中止 |
+| 近战拆塔 | 有兵掩护时固定在基座挨打，受压结束时剩约 42% 生命 | 首次受击后换位，连续掉血后脱离塔圈和射手，剩约 55%。安全时有 4 次普攻，无兵时不拆塔。护送小兵的攻击处于冷却，以隔离英雄对塔伤害 |
+| 补刀与共享 | 采用当前版本的可见普攻提示作基准 | 用 9.5% 生命的炮车检查奇诺实际出枪。日志 `[frontline-share]` 记录击杀刻与约 18 格外队友的经验和金币变化，`[frontline-spacing]` 记录安全和受压时的预定站距。比较 AI 前后须固定同一套奖励与技能规则 |
+
+`ai_hero_decisions`、`ai_caster_policies` 和 `ai_special_policies` 分别覆盖青萝按现有护盾选择治疗或保护、云笙在撤退时提前出纸鹤、奇诺机甲状态与护盾消失。清野判断采用当前节奏下的营地经验与普通一波兵的共享经验估计，结合往返耗时。裂隙蟹另看攻城增益、争夺风险和兵线压力。
+
 ### 技术检查入口
 
 在仓库根目录按 [Fabric 开发与复现](../fabric/README.md) 配置环境。下列命令列出本轮需要复跑的项目。每次发布按当前源码和实际 XML 单独记录结果。
@@ -278,7 +294,7 @@ AI 只根据延迟送达的本方可见信息作战。自己的位置、血蓝�
 bash ./gradlew build
 python tools/fabric/verify-fast.py --jar build/libs/6_myriad.jar
 python tools/fabric/run-ci-gametests.py --offline ai_foundation ai_lobby_arbitration ai_draft_lifecycle \
-  ai_perception ai_fair_vision_micro ai_grid_warmup ai_strategy ai_macro_and_heroes \
+  ai_perception ai_fair_vision_micro ai_grid_warmup ai_frontline ai_strategy ai_macro_and_heroes \
   ai_hero_decisions ai_integration_perf ai_load_pressure ai_caster_policies ai_blade_policies \
   ai_front_policies ai_special_policies
 python -m unittest tools.balance.replay.test_ai_matches tools.balance.replay.test_ai_coordination \

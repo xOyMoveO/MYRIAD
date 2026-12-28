@@ -661,6 +661,20 @@ public final class AiHeroDecisionsChecks {
                 "no misdirected heal through walls");
         suite.check(AiSupportPlan.choose(snapshot(List.of(ally(4, 1, true)), List.of()), AiDifficulty.HARD,
                 true, true, true, true, null, p -> true) == null, "full health never triggers a panic ult");
+        var pinned = ally(4, 1, true);
+        var shooter = new AiObservation.EnemyHeroView(UUID.randomUUID(), "hanze", AiHeroPool.Role.MAGE,
+                new Vec3(9, 64, 0), Vec3.ZERO, 0, 100, 100, 0, false, false, null, 300);
+        var exposed = snapshot(List.of(pinned), List.of());
+        var threatened = new AiObservation(300, exposed.self(), exposed.allies(), List.of(shooter),
+                List.of(), List.of(), List.of(), List.of(), List.of(), exposed.arena());
+        var shield = AiSupportPlan.choose(threatened, AiDifficulty.NORMAL, false, true, true, true, null, p -> true);
+        suite.check(shield != null && shield.slot() == 2 && shield.recipient().equals(pinned.id()),
+                "a pinned ally with an attacker can be shielded before the first hit");
+        var protectedAlly = new AiObservation.AllyHeroView(low.id(), low.characterId(), low.role(),
+                low.pos(), Vec3.ZERO, 40, 100, 46, true, 0, true, false);
+        var topUp = AiSupportPlan.choose(snapshot(List.of(protectedAlly), List.of()), AiDifficulty.HARD,
+                false, true, true, true, null, p -> true);
+        suite.check(topUp != null && topUp.slot() == 0, "remaining shield buys time to heal without an emergency ult");
 
         // The most recent released movement may be reversed. No live ally lookup.
         for (double speed : new double[] {0, .2, -.2, 1}) {
@@ -686,6 +700,13 @@ public final class AiHeroDecisionsChecks {
         var lane = snapshot(List.of(), List.of(back, front, minion, wave));
         suite.check(farm(lane, false).kind() == AiFarmTarget.Kind.MINION, "never attack a protected inner tower");
         suite.check(farm(lane, true) == null, "an emergency peel beats a last hit");
+        var executable = new AiObservation.ObjectiveView(minion.id(), "SIEGE", Faction.DESTRUCTION, 0, minion.pos(),
+                190, 2000, null, 16, true);
+        var small = new AiObservation.ObjectiveView(UUID.randomUUID(), "MELEE", Faction.DESTRUCTION, 0,
+                new Vec3(8, 64, 0), 60, 600, null, 16, true);
+        var shot = farm(snapshot(List.of(), List.of(small, executable)), false);
+        suite.check(shot.targetId().equals(executable.id()) && !shot.waveClear(),
+                "the observed secure cannon hit takes priority and saves the wave clear");
         var breach = snapshot(List.of(), List.of(back, minion, wave));
         suite.check(farm(breach, false).kind() == AiFarmTarget.Kind.STRUCTURE, "escort permits the exposed tower");
         var defended = snapshot(List.of(), List.of(front, wave));

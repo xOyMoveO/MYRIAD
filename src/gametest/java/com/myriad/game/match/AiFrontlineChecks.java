@@ -1,0 +1,433 @@
+package com.myriad.game.match;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.myriad.Myriad;
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.combat.DamageCalc;
+import com.myriad.combat.LastHitEstimate;
+import com.myriad.game.BaseRules;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiMatchTelemetry;
+import com.myriad.game.ai.AiSeatController;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiMicroEngine.Stance;
+import com.myriad.game.ai.engine.AiPerceptionBuilder;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.tactics.AiBrainFactory;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
+import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.MonsterType;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lobby.AiLobbyConfig;
+import com.myriad.game.lobby.AiLobbyManager;
+import com.myriad.game.signal.TeamSignalKind;
+import com.myriad.game.signal.TeamSignals;
+import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.network.payload.TeamSignalRequest;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Short controlled encounters on the imported Cherry 3v3 layout, through solo draft,
+ * production seat ticks, navigation, action gateway and server-authoritative damage. */
+public final class AiFrontlineChecks {
+    private enum Scene {
+        RESCUE, MOVING, RISKY, BOT, NORMAL,
+        CRAB, OPPOSITE, ALONE, RALLY, COVERED, UNGUARDED, WOUNDED,
+        DEFEND, POKE, SIEGE, LOCK, FARM, PRESSURE
+    }
+
+    private static final Scene[] SCENES = Scene.values();
+    private static final int LENGTH = 105;
+    private static final int TICKS = SCENES.length * LENGTH + 30; // Follow the final exit past the initial commitment.
+    private final GameTestHelper helper;
+    private final ArenaFixtureChecks.Suite suite;
+    private final ServerLevel level;
+    private final GameManager gm = GameManager.get();
+    private final ServerPlayer human;
+    private final List<Scene> failures = new ArrayList<>();
+    private JsonObject initial, monsters;
+    private Scene scene;
+    private AiHeroPlayer bot, buddy, enemy;
+    private ServerPlayer runner;
+    private AiTacticalBrain brain;
+    private AiMatchTelemetry.Actions actions;
+    private Mob target;
+    private Vec3 origin, exposedAt;
+    private float initialHp, contactHp;
+    private int tick, peel, retreat, firstRetreat, attacksAtContact, firstChange, startXp, startGold;
+    private String change;
+    private double shift;
+    private int finishingTick, shots, sharedGold, sharedXp;
+    private boolean executable;
+
+    private AiFrontlineChecks(GameTestHelper helper) {
+        this.helper = helper;
+        suite = new ArenaFixtureChecks.Suite(helper.getLevel().getServer());
+        level = suite.server.overworld();
+        human = suite.player(71);
+    }
+
+    public static void run(GameTestHelper helper) {
+        AiStrategyChecks.frontline(helper);
+        if (System.getProperty("myriad.aiMapRun") == null) {
+            Myriad.LOGGER.info("[frontline] synthetic decisions only, no imported map");
+            helper.succeed();
+            return;
+        }
+        var test = new AiFrontlineChecks(helper);
+        try {
+            test.start();
+        } catch (Exception | AssertionError ex) {
+            test.fail(ex);
+        }
+    }
+
+    // Keep build, reaction and movement rolls fixed without changing live match IDs.
+    private static AiTacticalBrain controller(MatchSeat seat) {
+        var seeded = new MatchSeat(new UUID(1, 71), seat.seatIndex(), seat.type(), seat.playerId(), seat.profileName(),
+                seat.displayName(), seat.faction(), seat.lockedCharacterId(), seat.difficulty(), seat.statAssist(),
+                seat.pinnedCharacterId());
+        return (AiTacticalBrain) AiBrainFactory.createWithBuild(seeded, false);
+    }
+
+    private void start() throws Exception {
+        suite.command("myriad mod on");
+        suite.command("myriad arena 3v3");
+        AiMapFixture.verify(suite, System.getProperty("myriad.aiMapRun", ""), System.getProperty("myriad.aiScenario"));
+        AiLobbyManager.setSoloModeOverrideForTest(true);
+        AiLobbyManager.setRngForTest(new Random(71));
+        AiMatchRuntime.setDefaultControllerFactory(AiFrontlineChecks::controller);
+        var cfg = AiLobbyConfig.defaults().setGlobalDifficulty(AiDifficulty.HARD)
+                .setSlotPinnedRole(1, "chixiao").setSlotPinnedRole(2, "rivet").setSlotDifficulty(2, AiDifficulty.NORMAL)
+                .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotPinnedRole(5, "qinuo");
+        suite.receive(human, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString()));
+        suite.check(gm.getPhase() == GameManager.Phase.PICKING && gm.factionOf(human) == Faction.GUARDIAN, "solo draft");
+        for (var point : List.of(new BlockPos(-114, 81, 35), new BlockPos(46, 83, -35), new BlockPos(0, 81, 79),
+                new BlockPos(0, 81, 0), new BlockPos(-123, 85, 35))) CombatChunks.prepare(level, point);
+        helper.startSequence().thenWaitUntil(() -> {
+            if (human.getUUID().equals(gm.queueCurrentPicker())) suite.lobby(human, "lock", "qingluo");
+            helper.assertTrue(gm.getPhase() == GameManager.Phase.PLAYING, "waiting for the draft");
+        }).thenExecuteFor(TICKS, () -> {
+            try {
+                if (tick == 0) initialize();
+                advance();
+            } catch (Exception | AssertionError ex) {
+                fail(ex);
+            }
+        }).thenExecute(() -> {
+            cleanup();
+            helper.assertTrue(failures.isEmpty(), "frontline scenarios failed " + failures);
+            helper.succeed();
+        });
+    }
+
+    private AiHeroPlayer hero(String role) {
+        return AiMatchRuntime.aiPlayers().stream().filter(p -> role.equals(
+                AiMatchRuntime.seat(p.getUUID()).lockedCharacterId())).findFirst().orElseThrow();
+    }
+
+    private void initialize() throws Exception {
+        enemy = hero("luoxia");
+        for (var p : AiMatchRuntime.aiPlayers()) AiMatchRuntime.setController(p.getUUID(), AiSeatController.IDLE);
+        suite.clock(gm.getMatchStartTime() + GameManager.combatTempo().firstWaveTicks());
+        LaneSystem.tick(level);
+        initial = LaneSystem.snapshot();
+        suite.clock(gm.getMatchStartTime() + GameManager.combatTempo().firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB) + 1);
+        MonsterManager.tick(level);
+        monsters = MonsterManager.snapshot();
+    }
+
+    private void place(ServerPlayer p, Vec3 pos) {
+        if (p instanceof AiHeroPlayer ai) ai.motion().clearLifeState();
+        p.snapTo(pos, -90, 0);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.setOnGround(true);
+    }
+
+    private JsonObject minion(Faction side, Vec3 pos, int index) {
+        var row = initial.getAsJsonArray("units").asList().stream().map(v -> v.getAsJsonObject())
+                .filter(r -> r.get("kind").getAsString().equals("MELEE") && r.get("faction").getAsString().equals(side.getName()))
+                .findFirst().orElseThrow().deepCopy();
+        row.addProperty("waypointIndex", index);
+        row.add("position", MatchProgress.JSON.toJsonTree(pos));
+        return row;
+    }
+
+    private void resetSeats() {
+        TeamSignals.clear();
+        AiTeamCoordinator.clearGlobal();
+        if (bot != null) AiMatchRuntime.setController(bot.getUUID(), AiSeatController.IDLE);
+        for (var seat : AiMatchRuntime.seats()) {
+            var p = AiMatchRuntime.resolveHero(suite.server, seat.playerId());
+            AbilityRuntime.clear(p);
+            BaseRules.logout(p);
+            var data = PlayerDataProvider.get(p);
+            data.clearSkillCooldowns();
+            data.setBuff("g1_stun", 0);
+            data.setLevel(6);
+            data.refundAllSkillPointsForTraining();
+            FirstGroupGrowth.initialize(p, data);
+            var build = AiProgressionManager.buildFor(CharacterType.byId(seat.lockedCharacterId()), false);
+            data.setSkillLevel(build.passiveId(), 2);
+            data.setSkillLevel(build.normal1Id(), 2);
+            data.setSkillLevel(build.normal2Id(), 2);
+            data.setSkillLevel(build.majorId(), 2);
+            data.setSkillPoints(0);
+            data.setMana((float) p.getAttributeValue(ModAttributes.MAX_MANA));
+            p.setHealth(p.getMaxHealth());
+            p.damageCooldownTime = 0;
+            if (isDefense() || isCrab() || scene == Scene.FARM) {
+                for (var skill : List.of(build.normal1Id(), build.normal2Id(), build.majorId())) data.setCooldown(skill, 145);
+            }
+            place(p, seat.faction() == Faction.GUARDIAN ? new Vec3(-75.5, 81, 41.5) : new Vec3(75.5, 81, -40.5));
+        }
+    }
+
+    private boolean isRescue() {
+        return switch (scene) {
+            case RESCUE, MOVING, RISKY, BOT, NORMAL -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isCrab() {
+        return switch (scene) {
+            case CRAB, OPPOSITE, ALONE, RALLY, COVERED, UNGUARDED, WOUNDED -> true;
+            default -> false;
+        };
+    }
+
+    private boolean isDefense() { return scene == Scene.DEFEND || scene == Scene.POKE; }
+
+    private void setup() throws Exception {
+        resetSeats();
+        bot = hero(scene == Scene.FARM ? "qinuo" : scene == Scene.NORMAL ? "rivet" : "chixiao");
+        buddy = hero(scene == Scene.NORMAL ? "chixiao" : "rivet");
+        var lane = initial.deepCopy();
+        lane.addProperty("active", false);
+        var units = new JsonArray();
+        for (var v : initial.getAsJsonArray("units")) {
+            var kind = v.getAsJsonObject().get("kind").getAsString();
+            if (kind.equals("CRYSTAL") || kind.equals("TOWER") && (!isDefense()
+                    || v.getAsJsonObject().get("faction").getAsString().equals(Faction.DESTRUCTION.getName()))) {
+                units.add(v.deepCopy());
+            }
+        }
+        lane.add("units", units);
+        target = null;
+        runner = scene == Scene.BOT ? buddy : human;
+        if (isRescue()) {
+            origin = scene == Scene.NORMAL ? new Vec3(-3.5, 81, 3.5) : new Vec3(-4.5, 81, 4.5);
+            place(runner, new Vec3(.5, 81, .5));
+            place(enemy, new Vec3(2.5, 81, -1.5));
+            if (scene == Scene.RISKY) {
+                place(hero("hanze"), new Vec3(4.5, 81, -4.5));
+                place(hero("qinuo"), new Vec3(1.5, 81, 2.5));
+            }
+            if (runner != human) place(human, new Vec3(-9.5, 81, 8.5));
+            suite.check(TeamSignals.request(human, new TeamSignalRequest(TeamSignalKind.RETREAT.ordinal(),
+                    runner.getEyePosition().add(0, 0, .2))), "retreat ping");
+            if (scene != Scene.MOVING) PlayerDataProvider.get(runner).setBuff("g1_stun", 40);
+        } else if (isCrab()) {
+            MonsterManager.restore(level, monsters.deepCopy());
+            origin = new Vec3(-3.5, 81, 78.5);
+            place(human, new Vec3(-16.5, 81, 79.5));
+            if (scene == Scene.COVERED) place(buddy, new Vec3(-52.5, 81, 41.5));
+            target = level.getEntitiesOfClass(Mob.class, new AABB(-7, 78, 72, 8, 90, 86),
+                    m -> MonsterManager.typeOf(m) == MonsterType.CHERRY_RIFT_CRAB).getFirst();
+        } else if (isDefense()) {
+            origin = new Vec3(-116.5, 84, 35.5);
+            place(enemy, new Vec3(-104.5, 81, 36.5));
+            if (scene == Scene.DEFEND) {
+                units.add(minion(Faction.DESTRUCTION, new Vec3(-113.5, 81, 38.5), 10));
+                units.add(minion(Faction.DESTRUCTION, new Vec3(-114.5, 81, 36.5), 10));
+            }
+        } else if (scene == Scene.FARM) {
+            origin = new Vec3(4.5, 81, .5);
+            var cannon = minion(Faction.GUARDIAN, new Vec3(-3.5, 81, .5), 6);
+            cannon.addProperty("kind", "SIEGE");
+            cannon.addProperty("maxHealth", 2000);
+            cannon.addProperty("health", 190);
+            units.add(cannon);
+            place(enemy, new Vec3(-3.5, 81, 18.5));
+            startXp = PlayerDataProvider.get(enemy).getXp();
+            startGold = PlayerDataProvider.get(enemy).getGold();
+        } else {
+            origin = new Vec3(41.5, 81, -34.5);
+            if (scene != Scene.LOCK) {
+                for (int i = 0; i < 3; i++) {
+                    var escort = minion(Faction.GUARDIAN, new Vec3(44.5 + i, 81, -40.5), 8);
+                    escort.addProperty("attackRecovery", -LENGTH * 2); // Isolate the hero's tower damage.
+                    units.add(escort);
+                }
+            }
+        }
+        LaneSystem.restore(level, lane);
+        if (scene == Scene.DEFEND) target = suite.units("MELEE", Faction.DESTRUCTION).getFirst();
+        if (scene == Scene.FARM) target = suite.units("SIEGE", Faction.GUARDIAN).getFirst();
+        if (!isRescue() && !isCrab() && !isDefense() && scene != Scene.FARM) {
+            target = suite.units("TOWER", Faction.DESTRUCTION).stream().filter(p -> p.getX() < 55).findFirst().orElseThrow();
+        }
+        place(bot, origin);
+        brain = controller(AiMatchRuntime.seat(bot.getUUID()));
+        if (scene == Scene.FARM) {
+            var frame = AiPerceptionBuilder.observe(level, bot, AiMatchRuntime.seat(bot.getUUID()), level.getGameTime());
+            executable = frame.objectives().stream().filter(obj -> target.getUUID().equals(obj.id())).findFirst()
+                    .orElseThrow().lastHit();
+            suite.check(executable == (hp() <= LastHitEstimate.damage(bot, target)), "local last-hit indicator");
+        }
+        AiMatchRuntime.setController(bot.getUUID(), brain);
+        actions = AiMatchTelemetry.actions(bot.getUUID());
+        initialHp = hp();
+        peel = retreat = attacksAtContact = 0;
+        firstRetreat = firstChange = -1;
+        change = "-";
+        shift = 0;
+        finishingTick = -1;
+    }
+
+    private float hp() {
+        return target == null ? enemy.getHealth() : isCrab() ? MonsterManager.modHealth(target) : LaneSystem.health(target);
+    }
+
+    private void advance() throws Exception {
+        int i = tick - Math.min(SCENES.length - 1, tick / LENGTH) * LENGTH;
+        if (i == 0) {
+            scene = SCENES[tick / LENGTH];
+            setup();
+        }
+        tick++;
+        if (isRescue() && (i >= 40 || scene == Scene.MOVING) && i < 78) {
+            if (i == 40) PlayerDataProvider.get(runner).setBuff("g1_stun", 0);
+            runner.setPos(runner.position().add(-.205, 0, .18));
+        }
+        if (isCrab()) approach(i);
+        if (i == 27) {
+            exposedAt = bot.position();
+            if (scene == Scene.PRESSURE) place(enemy, new Vec3(38.5, 81, -28.5));
+        }
+        // Controlled poke, only in range with sight. The tower keeps its own aggro and damage.
+        if ((scene == Scene.PRESSURE || scene == Scene.POKE) && i >= 27 && i % 12 == 3
+                && enemy.distanceTo(bot) < 16 && enemy.hasLineOfSight(bot)) {
+            DamageCalc.dealBasicDamage(enemy, bot, bot.getMaxHealth() * .065f, DamageCalc.Kind.TRUE);
+        }
+        var act = AiMatchTelemetry.actions(bot.getUUID());
+        var micro = brain.lastMicroDecision();
+        var macro = (AiMacroPlanner) brain.macroAdvisor();
+        int attacks = act.basics() - actions.basics();
+        if (micro != null) {
+            if (micro.stance() == Stance.PEEL_ALLY && runner.getUUID().equals(micro.protectAllyId())) peel++;
+            if (micro.stance() == Stance.RETREAT) {
+                if (firstRetreat == -1) firstRetreat = i;
+                retreat++;
+            }
+        }
+        if (i > 27 && i < 40) shift = Math.max(shift, bot.position().distanceTo(exposedAt));
+        if (scene == Scene.FARM && finishingTick == -1) {
+            var shared = PlayerDataProvider.get(enemy);
+            if (!target.isAlive()) {
+                finishingTick = i;
+                shots = attacks;
+                sharedXp = shared.getXp() - startXp;
+                sharedGold = shared.getGold() - startGold;
+            }
+            startGold = shared.getGold();
+            startXp = shared.getXp();
+        }
+        if (i == 48) {
+            attacksAtContact = attacks;
+            contactHp = hp();
+        }
+        if (isCrab() && i >= 25 && firstChange == -1 && macro.lastPlan().directive() != Directive.CONTEST_CRAB) {
+            firstChange = i;
+            change = macro.lastPlan().reason();
+        }
+        if (scene == Scene.PRESSURE ? tick == TICKS : i == LENGTH - 1) {
+            var plan = macro.lastPlan();
+            float life = bot.getHealth() / bot.getMaxHealth();
+            float damage = initialHp - hp();
+            int skills = act.skills() - actions.skills();
+            boolean together = bot.getX() < origin.x - 2 && runner.getX() < -6 && bot.distanceTo(runner) < 8;
+            boolean ok = switch (scene) {
+                case RESCUE, BOT, NORMAL -> peel > 0 && damage > 0 && firstRetreat > 0 && firstRetreat <= 55
+                        && retreat >= 30 && together;
+                case MOVING, RISKY -> peel == 0 && retreat > 40 && together;
+                case CRAB, OPPOSITE, ALONE, RALLY, COVERED -> attacksAtContact > 0 && attacks > attacksAtContact
+                        && damage > 0 && hp() < contactHp && firstChange == -1 && bot.distanceTo(target) < 6;
+                case WOUNDED -> firstChange >= 48 && retreat >= 20 && bot.distanceTo(target) > 9;
+                case UNGUARDED -> firstChange >= 48 && plan.directive() != Directive.CONTEST_CRAB && bot.getX() < -9;
+                case DEFEND -> attacks >= 2 && damage > 0 && life > .5;
+                case POKE -> firstRetreat >= 27 && bot.getY() >= 84 && bot.distanceTo(enemy) > 16 && life > .60;
+                case SIEGE -> attacks >= 2 && damage > 0 && life > .90;
+                case LOCK -> damage == 0 && retreat > 0 && bot.distanceTo(target) > 16;
+                case PRESSURE -> damage > 0 && attacks > 0 && shift > .45 && retreat >= 25 && bot.distanceTo(target) > 16
+                        && bot.distanceTo(enemy) > 16 && life > .50;
+                case FARM -> finishingTick > 0 && shots > 0 && (!executable || shots == 1);
+            };
+            if (!ok) failures.add(scene);
+            Myriad.LOGGER.info("[frontline] {} ok={} pos={} life={} damage={} basics={} skills={} peel={} retreat={}/{} "
+                            + "shift={} contact={}/{} break={}/{} final={}", scene, ok, bot.position(), life, damage,
+                    attacks, skills, peel, firstRetreat, retreat, shift, attacksAtContact, contactHp, firstChange,
+                    change, plan.reason());
+            if (scene == Scene.FARM) Myriad.LOGGER.info("[frontline-share] t={} shots={} xp={} gold={}",
+                    finishingTick, shots, sharedXp, sharedGold);
+        }
+    }
+
+    private void approach(int i) throws Exception {
+        if (scene != Scene.ALONE && i >= 25 && i <= 45) {
+            double x = scene == Scene.OPPOSITE ? 4.5 : -3.5;
+            place(human, new Vec3(-16.5 + (x + 16.5) * (i - 24) / 21.0, 81, 79.5));
+        }
+        if (i != 48) return;
+        if (scene == Scene.RALLY) {
+            suite.check(TeamSignals.request(human, new TeamSignalRequest(TeamSignalKind.GATHER.ordinal(),
+                    new Vec3(.5, 82, 79.5))), "gather");
+        }
+        if (scene == Scene.WOUNDED) bot.setHealth(.22f * bot.getMaxHealth());
+        if (scene == Scene.COVERED || scene == Scene.UNGUARDED) {
+            var lane = LaneSystem.snapshot();
+            for (int z = 0; z < 2; z++) {
+                lane.getAsJsonArray("units").add(minion(Faction.DESTRUCTION, new Vec3(-41.5 + z, 81, 41.5), 9));
+            }
+            LaneSystem.restore(level, lane);
+        }
+    }
+
+    private void cleanup() {
+        AiLobbyManager.setRngForTest(null);
+        AiLobbyManager.setSoloModeOverrideForTest(null);
+        AiMatchRuntime.setDefaultControllerFactory(null);
+        gm.resetToLobby(suite.server, false);
+        suite.removePlayers();
+    }
+
+    private void fail(Throwable error) {
+        Myriad.LOGGER.error("AI frontline test failed", error);
+        cleanup();
+        helper.fail(error.toString());
+    }
+}

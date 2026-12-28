@@ -45,8 +45,11 @@ final class AiYunshengPolicy extends AiHeroPolicy {
             Plan rescue = shelter(c, help, linked, pressed);
             if (rescue != null) return rescue;
         }
-        // Heal before the cast time of a field, even while disengaging.
-        if (help != null && c.ready(0) && (help.urgent() || help.ally().hpRatio() < .78f)) {
+        // Account for the crane's travel. A pinned ally cannot break contact
+        // while it flies. Use the released health and remaining shield, not a promised heal.
+        boolean pinned = help != null && help.ally().immobilized() && help.ally().shield() < .10f * help.ally().maxHealth()
+                && nearby(c, help.point(), 11) > 0 && c.difficulty() != AiDifficulty.EASY;
+        if (help != null && c.ready(0) && (help.urgent() || help.ally().hpRatio() < (pinned ? .90f : .78f))) {
             return aim(0, help.point().add(0, 1, 0));
         }
         if (c.retreat()) {

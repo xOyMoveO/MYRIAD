@@ -14,6 +14,7 @@ import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.RecallSystem;
+import com.myriad.game.signal.TeamSignalKind;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -270,6 +271,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 if (reachableDuringCamp) {
                     clearCommitment();
                     disengaging = sigResponse.disengage();
+                    if (sigResponse.followedKind() == TeamSignalKind.GATHER) {
+                        var joint = jointCrab(obs, seat, gameTime, sigResponse.targetPos());
+                        if (joint != null) return joint;
+                    }
                     if (sigResponse.objective()) {
                         Plan objective = signalledObjective(obs, seat, sigResponse.targetPos(), gameTime);
                         if (objective != null) return objective;
@@ -317,7 +322,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_TOWER;
         boolean window = (push || escorted) && nextEnemyStruct != null
                 && AiArrival.siege(obs, nextEnemyStruct, gameTime);
-        if (push && window) {
+        // A melee seat already chipping a covered objective should not leave for
+        // a distant scout rotation just because the second attacker is absent.
+        boolean localSiege = escorted && !self.role().isRanged() && self.hpRatio() >= .55
+                && !outerPressure && self.pos().distanceToSqr(nextEnemyStruct.pos()) <= 10 * 10;
+        if ((push || localSiege) && window) {
             // A brief local tower window can end before the island scout even crosses
             // the bridge back. Finish the approach if already much nearer to the crab.
             // A base alarm, a won fight and an opportunity to end always take priority.
@@ -347,6 +356,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
 
         // 4. Keep someone on a crashing wave. Pressure on high ground already took priority.
+        var joint = jointCrab(obs, seat, gameTime, null);
+        if (joint != null) return joint;
         if (outerPressure && (isLaneAnchor(obs) || !hasOtherAllyNearWave(obs))) {
             return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, laneFrontPosition(obs, nextEnemyStruct, seat)),
                     "catch_crashing_wave");
@@ -527,6 +538,30 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         crabSampleTick = obs.tick();
     }
 
+    /** A local rally on an ongoing attempt means help finish. Don't send a second
+     * defender back across the bridges for a wave a teammate is already clearing. */
+    private Plan jointCrab(AiObservation obs, MatchSeat seat, long now, Vec3 rally) {
+        if (lastPlan.directive() != Directive.CONTEST_CRAB || obs.self().hpRatio() < .50f
+                || obs.arena().hasRiftSiegeBuff() || lastSeenCrab == null) return null;
+        var crab = AiTeamCoordinator.findLiveRiftCrab(obs);
+        if (crab == null || crab.entityId() == null || !crab.entityId().equals(lastSeenCrab.entityId())
+                || crab.health() >= crab.maxHealth() || obs.self().pos().distanceToSqr(crab.pos()) > 15 * 15
+                || rally != null && rally.distanceToSqr(crab.pos()) > 8 * 8
+                || AiTeamCoordinator.countNearbyActiveEnemies(obs, crab.pos(), 22) != 0
+                || !hasNoCloseEnemy(obs, obs.self().pos(), 15)
+                || obs.nearDanger(obs.self().pos(), .75)) return null;
+        boolean joined = false, covered = false;
+        var wave = frontMinion(obs);
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.immobilized() || ally.hpRatio() < .35f) continue;
+            if (ally.pos().distanceToSqr(crab.pos()) <= 13 * 13) joined = true;
+            if (wave != null && ally.pos().distanceToSqr(wave.pos()) <= 14 * 14) covered = true;
+        }
+        if (!joined || AiTeamCoordinator.isOwnOuterPressured(obs, obs.self().faction()) && !covered) return null;
+        rememberCrab(crab, now);
+        return commitCrab(obs, seat, crab, now, "joint_crab");
+    }
+
     private Plan crabRotation(AiObservation obs, MatchSeat seat, AiTeamCoordinator.TeamPlan teamPlan,
             boolean uncollectedWave, boolean outerPressure, long now) {
         var self = obs.self();
@@ -598,6 +633,13 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if (!continuing || (distance > 24.0 && !scouting) || outerPressure) return null;
         }
 
+        return commitCrab(obs, seat, crab, now,
+                !crab.alive() ? "scout_crab" : steal ? "steal_crab" : "contest_crab");
+    }
+
+    private Plan commitCrab(AiObservation obs, MatchSeat seat, AiObservation.CampView crab, long now, String reason) {
+        boolean continuing = lastPlan.directive() == Directive.CONTEST_CRAB;
+        double distance = obs.self().pos().distanceTo(crab.pos());
         // When a fight on the bridge stalls, stop ordering an endless rotation. A
         // legitimate approach or a shrinking health bar keeps the commitment alive.
         if (!continuing || distance + 3.0 < bestCrabDistance) {
@@ -610,8 +652,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             crabProgressTick = now;
         }
         if (now - crabProgressTick >= 15 * 20L) return null;
-        return new Plan(Directive.CONTEST_CRAB, computeCrabContestSpot(obs, crab, seat),
-                !crab.alive() ? "scout_crab" : steal ? "steal_crab" : "contest_crab");
+        return new Plan(Directive.CONTEST_CRAB, computeCrabContestSpot(obs, crab, seat), reason);
     }
 
     /**
@@ -841,8 +882,13 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 : self.role().isRanged() ? (self.role() == AiHeroPool.Role.RANGED_DPS ? 12 : 10)
                 : clear ? 1.7 : backed ? 2.5 : 6.5;
         double cap = outnumbered ? 7.5 : backed ? 15 : 11;
-        double advance = target == null ? 4 : Math.clamp(Math.sqrt(clear ? waveD2 : heroD2) - range, 2.5, cap);
+        double advance = target == null ? 4 : Math.clamp(target.subtract(center).horizontalDistance() - range, 2.5, cap);
         Vec3 goal = center.add(dir.scale(advance));
+        if (target != null && !self.role().isRanged()) {
+            // The approach lane is below the crystal. Do not aim a ground
+            // interception at the height of the crystal's raised foundation.
+            goal = new Vec3(goal.x, target.y, goal.z);
+        }
         return new Plan(Directive.DEFEND_BASE, applyFormationSpread(obs, goal, seat, self.role().isRanged() ? 2.2 : 1.0),
                 clear ? "defend_wave" : backed ? "defend_counter" : "defend_cover");
     }
@@ -1058,11 +1104,13 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         var bestEnemyMinion = frontMinion(obs);
         if (bestEnemyMinion != null) {
-            // Share wave income from inside the real 12-block radius. An underlevelled
-            // melee player can wait behind the wave instead of walking into a firing line.
+            // An underlevelled player can share income behind a contested wave.
             boolean exposed = seat != null && seat.difficulty() != AiDifficulty.EASY
                     && behindInLevels(obs) && !hasNoCloseEnemy(obs, bestEnemyMinion.pos(), 15);
-            double standOff = ranged ? 8.5 : exposed ? 7.0 : 2.0;
+            // An executable minion does not grant a safe gap closer.
+            double reach = ranged ? 10 : 3;
+            boolean inReach = bestEnemyMinion.lastHit() && self.pos().distanceToSqr(bestEnemyMinion.pos()) <= reach * reach;
+            double standOff = AiLaneEconomy.spacing(obs, exposed && !inReach);
             Vec3 base = behindWave(obs, bestEnemyMinion.pos(), standOff);
             return applyFormationSpread(obs, base, seat, ranged ? 3.4 : exposed ? 2.2 : 1.1);
         }

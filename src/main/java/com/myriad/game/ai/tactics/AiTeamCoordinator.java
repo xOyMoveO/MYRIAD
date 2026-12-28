@@ -112,7 +112,7 @@ public final class AiTeamCoordinator {
     }
 
     static AiTeamOrders.Revision coordinate(AiObservation obs, MatchSeat seat, long now,
-            TeamPlan prior, Set<UUID> active) {
+            TeamPlan prior, Set<UUID> active, Set<UUID> pinned) {
         var self = obs.self();
         AiDifficulty diff = seat.difficulty();
 
@@ -120,12 +120,12 @@ public final class AiTeamCoordinator {
         List<TeamMember> aliveTeam = new ArrayList<>(3);
         if (self.alive()) {
             aliveTeam.add(new TeamMember(self.playerId(), self.role(), self.pos(), self.hpRatio(), self.level(),
-                    self.effectiveHp() < .35f * self.maxHealth(), self.velocity()));
+                    self.effectiveHp() < .35f * self.maxHealth(), self.velocity(), pinned.contains(self.playerId())));
         }
         for (var ally : obs.allies()) {
             if (ally.alive()) {
                 aliveTeam.add(new TeamMember(ally.id(), ally.role(), ally.pos(), ally.hpRatio(), ally.level(),
-                        ally.effectiveHp() < .35f * ally.maxHealth(), ally.velocity()));
+                        ally.effectiveHp() < .35f * ally.maxHealth(), ally.velocity(), pinned.contains(ally.id())));
             }
         }
         if (aliveTeam.isEmpty()) return AiTeamOrders.Revision.NONE;
@@ -328,13 +328,18 @@ public final class AiTeamCoordinator {
         AiObservation.CampView assignedCamp = null;
         boolean firstClear = elapsed <= obs.arena().tempo().firstWaveTicks();
         boolean safeToSplit = aliveTeam.size() == 3 && seen < 2 && teamAvgHp >= 0.62
-                && (!activeLaneWave || jungler != null && jungler.level >= teamAvgLevel
-                    && obs.arena().tempo().supply().campXpPercent() >= obs.arena().tempo().supply().laneXpPercent() * 0.75);
+                && (!activeLaneWave || jungler != null && jungler.level >= teamAvgLevel);
         if (!outerPressure && jungler != null && aliveTeam.size() >= 2 && jungler.hpRatio >= 0.52f
                 && (firstClear || safeToSplit)) {
             boolean junglerFreeFromDuel = countNearbyActiveEnemies(obs, jungler.pos, openingCampWindow ? 15.0 : 22.0) == 0;
             if (junglerFreeFromDuel && (openingCampWindow || jungler.level >= 3)) {
                 assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
+                if (!firstClear && activeLaneWave && assignedCamp != null) {
+                    var type = MonsterType.byId(assignedCamp.typeId());
+                    if (type != null && AiLaneEconomy.campXp(obs, type) < AiLaneEconomy.sharedWaveXp(obs)) {
+                        assignedCamp = null;
+                    }
+                }
             }
         }
         UUID activeJunglerId = assignedCamp != null ? junglerId : null;
@@ -395,7 +400,7 @@ public final class AiTeamCoordinator {
     }
 
     private record TeamMember(UUID id, AiHeroPool.Role role, Vec3 pos, float hpRatio, int level,
-            boolean critical, Vec3 velocity) {}
+            boolean critical, Vec3 velocity, boolean immobilized) {}
 
     private record FocusPick(UUID id, Vec3 pos, String reason, boolean commitAllIn) {}
 
@@ -508,14 +513,14 @@ public final class AiTeamCoordinator {
 
     private static boolean canCover(AiObservation obs, List<TeamMember> team, Vec3 enemy, boolean hard) {
         for (var m : team) {
-            if (!m.critical) continue;
+            if (!m.critical && !m.immobilized) continue;
             double distanceSq = enemy.distanceToSqr(m.pos);
             if (distanceSq > 4.5 * 4.5) {
                 if (!hard || distanceSq > 9 * 9) continue;
                 // Earlier warning needs evidence of withdrawal, with the opponent
                 // behind the runner rather than on the safe side of the formation.
                 Vec3 home = obs.arena().ownFountain().subtract(m.pos).multiply(1, 0, 1).normalize();
-                if (m.velocity.dot(home) < .08 || enemy.subtract(m.pos).dot(home) > -2) continue;
+                if ((!m.immobilized && m.velocity.dot(home) < .08) || enemy.subtract(m.pos).dot(home) > -2) continue;
             }
             return AiArrival.trading(obs, enemy) > 0;
         }
@@ -656,18 +661,18 @@ public final class AiTeamCoordinator {
         AiObservation.CampView best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         var tempo = obs.arena().tempo();
-        var supply = tempo.supply();
         boolean opening = obs.arena().matchElapsedTicks() <= tempo.firstWaveTicks();
         // Compare the opportunity cost with staying in the shared wave. A slower
         // wave and richer camps leave time to take a more distant medium camp.
-        double relativeXp = Math.min(1.0, supply.campXpPercent() * 100.0
-                / (supply.laneXpPercent() * tempo.nearbyLaneXpSharePercent()));
-        double travelBudget = tempo.waveIntervalTicks() * (.55 + .25 * relativeXp);
+        int sharedXp = Math.max(1, AiLaneEconomy.sharedWaveXp(obs));
 
         for (var c : obs.camps()) {
             if (c.riftCrab()) continue;
             boolean heavy = isHeavyCamp(c.typeId());
             if (heavy && level < 4) continue;
+            var type = MonsterType.byId(c.typeId());
+            double relativeXp = type == null ? .5 : Math.min(1, (double) AiLaneEconomy.campXp(obs, type) / sharedXp);
+            double travelBudget = tempo.waveIntervalTicks() * (.55 + .25 * relativeXp);
             // NEVER invade camps deep behind the enemy's surviving front tower or near enemy fountain!
             if (AiTerritorySafety.isInEnemyFountainZone(obs, c.pos(), 4.0)
                     || AiTerritorySafety.isBehindFrontEnemyTower(obs, c.pos(), 4.0)) {
@@ -720,9 +725,8 @@ public final class AiTeamCoordinator {
                 }
             }
 
-            var type = MonsterType.byId(c.typeId());
             double value = type == null ? (heavy ? 17 : 12)
-                    : 6 + relativeXp * type.getXp() / 20 + type.getGold() / 15.0;
+                    : 6 + relativeXp * 5 + type.getGold() / 15.0;
             if (hasNearbyPartner) value += 5.0;
             double score = value - walkDist * 0.16 - returnDistance * .10 - (waitTicks / 20.0) * 0.85
                     + (c.alive() ? 3.5 : c.unscouted() ? -6.0 : 0.0)

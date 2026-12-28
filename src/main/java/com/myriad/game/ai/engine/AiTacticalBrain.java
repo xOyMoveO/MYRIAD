@@ -104,6 +104,7 @@ public final class AiTacticalBrain implements AiSeatController {
     private final AiReactionBuffer reactionBuffer;
     private final AiNavigator navigator = new AiNavigator();
     private final AiMicroEngine microEngine = new AiMicroEngine();
+    private final AiStructureFootwork structures = new AiStructureFootwork();
 
     private MacroAdvisor macroAdvisor;
     private HeroCombatPlugin heroPlugin;
@@ -175,7 +176,7 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 2–3. Only repeated travel decisions may yield. Always prepare fresh combat inputs below.
             boolean allowExpensivePlan = AiSchedulerBudget.tryConsumePlanningBudget(seat.seatIndex(), gameTime);
-            refreshDecisions(effectiveObs, seat, gameTime, allowExpensivePlan);
+            refreshDecisions(player, effectiveObs, seat, gameTime, allowExpensivePlan);
 
             // Preserve the selected target between tactical evaluations. Only update from released clues.
             Vec3 aimPoint = cachedMicro.aimPoint();
@@ -301,7 +302,7 @@ public final class AiTacticalBrain implements AiSeatController {
         }
     }
 
-    private void refreshDecisions(AiObservation obs, MatchSeat seat, long now, boolean allowPlan) {
+    private void refreshDecisions(AiHeroPlayer player, AiObservation obs, MatchSeat seat, long now, boolean allowPlan) {
         int index = seat.seatIndex();
         AiDifficulty difficulty = reactionBuffer.difficulty();
         boolean tactical = cachedMicro == null || AiSchedulerBudget.shouldRunTactical(index, difficulty, now);
@@ -355,6 +356,8 @@ public final class AiTacticalBrain implements AiSeatController {
                 macroAdvisor != null && macroAdvisor.isDefendingBase(),
                 macroAdvisor != null && macroAdvisor.isDisengaging(),
                 macroAdvisor == null ? AiTeamCoordinator.TeamPlan.EMPTY : macroAdvisor.teamPlan(), now);
+        cachedMicro = structures.adjust(player, obs, cachedMicro, macroAdvisor != null && macroAdvisor.isDefendingBase(),
+                microEngine.recentHpLoss(), now);
         microNeedsGoal = false;
         lastMicroHealth = obs.self().health();
         microEvaluations++;
@@ -419,6 +422,7 @@ public final class AiTacticalBrain implements AiSeatController {
         areaAvoidance.reset();
         navigator.reset();
         microEngine.reset();
+        structures.reset();
         if (macroAdvisor != null) macroAdvisor.reset();
         if (heroPlugin != null) heroPlugin.reset();
         cachedMicro = null;
