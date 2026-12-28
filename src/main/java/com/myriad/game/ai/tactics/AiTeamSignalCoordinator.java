@@ -39,8 +39,9 @@ public final class AiTeamSignalCoordinator {
     private Vec3 withdrawalTarget;
 
     public record SignalResponse(boolean follow, boolean rejectedSuicidal, Vec3 targetPos,
-            TeamSignalKind replyKind, boolean disengage, boolean objective) {
-        public static final SignalResponse NONE = new SignalResponse(false, false, null, null, false, false);
+            TeamSignalKind replyKind, boolean disengage, TeamSignalKind followedKind) {
+        public boolean objective() { return followedKind == TeamSignalKind.OBJECTIVE; }
+        public static final SignalResponse NONE = new SignalResponse(false, false, null, null, false, null);
     }
 
     public static void clearGlobal() {
@@ -114,7 +115,7 @@ public final class AiTeamSignalCoordinator {
         // Universal rule: ALL 3 difficulties refuse suicidal low-HP / no-minion tower dives!
         if (chosenSuicidal) {
             TeamSignalKind reply = seat.difficulty() == AiDifficulty.EASY ? null : TeamSignalKind.RETREAT;
-            return new SignalResponse(false, true, null, reply, false, false);
+            return new SignalResponse(false, true, null, reply, false, null);
         }
 
         // Difficulty autonomy threshold: EASY follows most calls, NORMAL weighs risk/lane, HARD independent.
@@ -131,18 +132,18 @@ public final class AiTeamSignalCoordinator {
                     withdrawalSerial = chosen.serial();
                     withdrawalTarget = fallBackFrom(obs, chosen);
                 }
-                return new SignalResponse(true, false, withdrawalTarget, null, true, false);
+                return new SignalResponse(true, false, withdrawalTarget, null, true, chosen.kind());
             }
             return new SignalResponse(true, false,
                     AiTerritorySafety.clampGoalToSafeTerritory(obs, chosen.position(), false), null,
-                    false, chosen.kind() == TeamSignalKind.OBJECTIVE);
+                    false, chosen.kind());
         }
         // Normal/Hard refusing a bad trade may ping DANGER/RETREAT once without spamming.
         TeamSignalKind refuseReply = seat.difficulty() != AiDifficulty.EASY
                 && (chosen.kind() == TeamSignalKind.ATTACK || chosen.kind() == TeamSignalKind.GATHER)
                 ? TeamSignalKind.DANGER
                 : null;
-        return new SignalResponse(false, false, null, refuseReply, false, false);
+        return new SignalResponse(false, false, null, refuseReply, false, null);
     }
 
     private static boolean isWarning(TeamSignalKind kind) {

@@ -45,6 +45,9 @@ final class AiTeamDecisionChecks {
                     "publication order cannot change the shared call");
             check.accept(shared.equals(contactPlan(14, false, false)),
                     "private enemy health cannot affect a teammate without sight");
+            check.accept(!"cover_retreat".equals(pinPlan(false).focusReason())
+                            && "cover_retreat".equals(pinPlan(true).focusReason()),
+                    "a control icon must reach both contributors before changing shared focus");
             check.accept(contactPlan(14, true, false).equals(TeamPlan.EMPTY),
                     "a returning seat cannot accept a plan from before its first released frame");
             independentAdoption(check);
@@ -150,6 +153,24 @@ final class AiTeamDecisionChecks {
             goals[i] = move(planners[i], views[i], seat(i));
         }
         return goals;
+    }
+
+    private static TeamPlan pinPlan(boolean both) {
+        AiTeamCoordinator.clearGlobal();
+        for (int i = 0; i < 2; i++) {
+            var report = frame(i, NOW - 3, List.of(MID, point(-2), point(3)),
+                    List.of(enemy(3, 7, 100, true, NOW - 3)), List.of(TOWER), List.of(), 0);
+            if (i == 0 || both) {
+                var allies = new ArrayList<>(report.allies());
+                var pinned = allies.getLast();
+                allies.set(allies.size() - 1, new AllyHeroView(pinned.id(), pinned.characterId(), pinned.role(),
+                        pinned.pos(), Vec3.ZERO, 100, 100, 0, true, 0, true, false, pinned.level(), true));
+                report = new AiObservation(report.tick(), report.self(), allies, report.visibleEnemies(),
+                        report.objectives(), List.of(), List.of(), List.of(), List.of(), report.arena(), report.enemyCues());
+            }
+            new AiMacroPlanner(null).observe(report, seat(i), NOW);
+        }
+        return AiTeamCoordinator.planFor(contact(1, NOW - 2, 100), seat(1), NOW + 1);
     }
 
     private static TeamPlan contactPlan(int privateHp, boolean skew, boolean reverse) {

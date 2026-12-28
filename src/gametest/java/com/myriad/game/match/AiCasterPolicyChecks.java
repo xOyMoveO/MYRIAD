@@ -106,6 +106,15 @@ final class AiCasterPolicyChecks {
 
     private static void chimes(AiPolicyFixture f) {
         var bard = f.setup("yunsheng", false, 7);
+        f.ally().setPos(bard.position().add(0, 0, 4));
+        f.ally().setHealth(f.ally().getMaxHealth() * .85f);
+        PlayerDataProvider.get(f.ally()).setBuff("g1_stun", 35);
+        f.prime();
+        play(f, Stance.RETREAT, 1);
+        f.check(CovenantLink.activeAlly(bard) == f.ally(),
+                "a pinned ally in firing range receives a crane while the caster disengages");
+
+        bard = f.setup("yunsheng", false, 7);
         f.check(!f.obs().self().escapeReady(), "a static beacon cannot escort the caster out");
         f.ally().setPos(bard.position().add(0, 0, 4));
         float wounded = f.ally().getMaxHealth() * .30f;

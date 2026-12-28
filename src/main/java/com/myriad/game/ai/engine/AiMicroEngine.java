@@ -41,6 +41,7 @@ public final class AiMicroEngine {
     // Lost contact ends aim commitment. It does not buy a fresh chase against the same kiter.
     private UUID pursuitTargetId;
     private UUID protectedAllyId;
+    private long coverStarted = Long.MIN_VALUE;
     private long targetSince;
     private long lastProgress;
     private double bestDistance;
@@ -52,12 +53,14 @@ public final class AiMicroEngine {
     private long lastHealthTick = -1L;
     private float lastHp;
     private float recentHpLoss;
+    float recentHpLoss() { return recentHpLoss; }
 
     public void reset() {
         currentStance = Stance.POKE;
         stanceLockedUntilTick = -1L;
         currentTargetId = pursuitTargetId = null;
         protectedAllyId = null;
+        coverStarted = Long.MIN_VALUE;
         abandonedTarget = null;
         footwork.reset();
         escape.reset();
@@ -164,6 +167,14 @@ public final class AiMicroEngine {
         updateRecentBurstWindow(self.hpRatio(), now);
         var enemies = memory.trackedEnemies();
         AiTeamCoordinator.TeamPlan plan = teamPlan == null ? AiTeamCoordinator.TeamPlan.EMPTY : teamPlan;
+
+        // A withdrawal is still the destination. Buy time for a pinned teammate,
+        // then resume the same order as soon as the control or the opportunity ends.
+        if ((disengage || recoveringToFountain) && !(recoveringToFountain && "huzuo".equals(self.characterId()))
+                && !defendingBase && plan.call() != AiTeamCoordinator.PlayCall.DEFEND_BASE && diff != AiDifficulty.EASY) {
+            Decision cover = coverWithdrawal(obs, enemies, plan, diff, now);
+            if (cover != null) return cover;
+        }
 
         // Hard recovery latch: walk ALL THE WAY onto the 6-block fountain healing pad (dist <= 3.5b).
         if (recoveringToFountain) {
@@ -338,7 +349,7 @@ public final class AiMicroEngine {
         boolean selfCritical = disengage || territoryDanger || shouldRetreat(
                 obs, nearbyVisibleEnemies, enemyNearbyAvgHp, recentHpLoss,
                 currentStance == Stance.RETREAT, nearestEnemy, nearestEnemyDist, plan, diff);
-        boolean rescue = urgentAlly != null && bestVisible != null && urgentAlly.hpRatio() < 0.50f
+        boolean rescue = urgentAlly != null && bestVisible != null && (urgentAlly.hpRatio() < .50f || urgentAlly.immobilized())
                 && urgentAlly.pos().distanceToSqr(bestVisible.lastKnownPos) <= 6 * 6;
         Vec3 staging = null;
         if (bestVisible != null && !allowDive && !selfCritical && !dedicatedPveTask && !siege) {
@@ -353,7 +364,8 @@ public final class AiMicroEngine {
             }
         }
 
-        boolean urgentInterrupt = selfCritical || killConfirmWindow || staging != null && currentStance != Stance.RETREAT
+        boolean urgentInterrupt = selfCritical || killConfirmWindow || rescue && urgentAlly.immobilized()
+                || staging != null && currentStance != Stance.RETREAT
                 || (currentStance != Stance.RETREAT && urgentAlly != null && urgentAlly.hpRatio() < 0.35f)
                 || (currentStance == Stance.PURSUE_LAST_KNOWN && bestVisible != null)
                 || (bestVisible == null && bestLost != null && currentStance != Stance.RETREAT);
@@ -479,6 +491,48 @@ public final class AiMicroEngine {
                 obs, footwork.evade(obs, diff, destination, now), false);
         return new Decision(Stance.POKE, null, urgentAlly == null ? null : urgentAlly.id(),
                 safeMacro, null, Vec3.ZERO, siege && AiTerritorySafety.isEscortedSiegeGoal(obs, safeMacro), false);
+    }
+
+    private Decision coverWithdrawal(AiObservation obs, Collection<AiReactionBuffer.TrackedEnemy> enemies,
+            AiTeamCoordinator.TeamPlan plan, AiDifficulty diff, long now) {
+        var self = obs.self();
+        boolean hard = diff == AiDifficulty.HARD;
+        if (self.stunned() || self.rooted() || self.inOwnFountain() || self.hpRatio() < (hard ? .60 : .68)
+                || self.manaRatio() < .20 || recentHpLoss >= .12f || obs.nearDanger(self.pos(), .75)
+                || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, self.pos())
+                || AiTerritorySafety.isInsideEnemyDefenseRange(obs, self.pos(), 0)) return null;
+        // Never extend a turn indefinitely by refreshing the same control each frame.
+        if (coverStarted != Long.MIN_VALUE && now - coverStarted < 70
+                && (now - coverStarted >= (hard ? 34 : 26) || currentStance != Stance.PEEL_ALLY)) return null;
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || !ally.immobilized() || ally.underEnemyTower()
+                    || self.pos().distanceToSqr(ally.pos()) > (hard ? 12 * 12 : 9 * 9)) continue;
+            var threat = findNearestVisibleEnemy(ally.pos(), enemies, hard ? 7 : 5);
+            if (threat == null || !threat.hasLineOfSight || threat.crowdControlled
+                    || AiTerritorySafety.isInsideEnemyDefenseRange(obs, threat.lastKnownPos, 1)
+                    || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, threat.lastKnownPos)) continue;
+            double reach = self.role().isRanged() ? 16 : hard ? 10 : 8;
+            if (self.pos().distanceToSqr(threat.lastKnownPos) > reach * reach) continue;
+            int pressure = 0;
+            for (var enemy : enemies) {
+                if (enemy.isCurrentlyVisible() && (enemy.lastKnownPos.distanceToSqr(ally.pos()) <= 16 * 16
+                        || enemy.lastKnownPos.distanceToSqr(self.pos()) <= 12 * 12)) pressure++;
+            }
+            if (pressure > 1) continue;
+            Vec3 goal = self.role().isRanged()
+                    ? footwork.position(obs, diff, threat, ally, plan, now)
+                    : AiCombatFootwork.keepDistance(ally.pos(), threat.lastKnownPos, 1.7);
+            if (obs.nearDanger(goal, .75) || AiTerritorySafety.isInsideEnemyDefenseRange(obs, goal, 1)
+                    || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, goal)) continue;
+            if (coverStarted == Long.MIN_VALUE || now - coverStarted >= 70) coverStarted = now;
+            protectedAllyId = ally.id();
+            currentStance = Stance.PEEL_ALLY;
+            pursuitTargetId = currentTargetId = null;
+            escape.reset();
+            return new Decision(Stance.PEEL_ALLY, threat.id, ally.id(), goal, threat.lastKnownPos.add(0, 1, 0),
+                    threat.lastKnownVel, false, false);
+        }
+        return null;
     }
 
     private static float effectiveRatio(AiReactionBuffer.TrackedEnemy e) {

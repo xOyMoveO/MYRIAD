@@ -6,7 +6,9 @@ import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiMapOrders;
@@ -38,6 +40,54 @@ public final class AiStrategyChecks {
             ally(ALLY, "hanze", MID.add(-4, 0, 0)), ally(new UUID(1, 3), "fenjue", MID.add(-2, 0, 2)));
 
     private AiStrategyChecks() {}
+
+    /** Also runs without importing a world. Delayed contact, pressure and fallback distances. */
+    static void frontline(GameTestHelper h) {
+        try {
+            for (var difficulty : AiDifficulty.values()) {
+                for (boolean pinned : new boolean[] {false, true}) {
+                    var ally = new AiObservation.AllyHeroView(ALLY, "hanze", AiHeroPool.Role.MAGE,
+                            MID.add(4, 0, 0), Vec3.ZERO, 100, 100, 0, true, 0, true, false, 6, pinned);
+                    var frame = threatened(List.of(ally), List.of());
+                    var memory = new AiReactionBuffer(difficulty, 71);
+                    memory.ingest(frame, NOW);
+                    memory.flushAvailable(NOW + 15);
+                    var engine = new AiMicroEngine();
+                    var released = memory.latestAvailable();
+                    var home = frame.arena().ownFountain();
+                    var act = engine.evaluate(released, memory, home, false, false, false, true, null, NOW + 15);
+                    boolean cover = difficulty != AiDifficulty.EASY && pinned;
+                    h.assertTrue(act.stance() == (cover ? AiMicroEngine.Stance.PEEL_ALLY : AiMicroEngine.Stance.RETREAT),
+                            difficulty + " immobility can interrupt withdrawal, silence alone cannot");
+                    var end = engine.evaluate(released, memory, home, false, false, false, true, null, NOW + 51);
+                    h.assertTrue(end.stance() == AiMicroEngine.Stance.RETREAT, "a repeated contact cannot prolong cover");
+                }
+            }
+            var ahead = new AiObservation.AllyHeroView(ALLY, "hanze", AiHeroPool.Role.MAGE,
+                    MID.add(-44, 0, 0), Vec3.ZERO, 100, 100, 0, true, 0, false, false, 8);
+            var wave = List.of(objective(1, Faction.GUARDIAN, "TOWER", 1, MID.add(-12, 0, 0)),
+                    objective(2, Faction.DESTRUCTION, "MELEE", 0, MID),
+                    objective(3, Faction.DESTRUCTION, "RANGED", 0, MID.add(2, 0, 0)));
+            var safe = scene(MID, List.of(ahead), wave, List.of(), List.of());
+            var hard = seat(AiDifficulty.HARD);
+            double farm = new AiMacroPlanner(null).evaluate(safe, null, hard, NOW).goal().distanceTo(MID);
+            double soak = new AiMacroPlanner(null).evaluate(threatened(List.of(ahead), wave), null, hard, NOW + 40)
+                    .goal().distanceTo(MID);
+            h.assertTrue(farm <= 3 && soak > farm + 3, "a trailing melee seat shares a contested wave from farther back");
+            com.myriad.Myriad.LOGGER.info("[frontline-spacing] clear={} contested={}", farm, soak);
+        } finally {
+            AiTeamCoordinator.clearGlobal();
+        }
+    }
+
+    private static AiObservation threatened(List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.ObjectiveView> units) {
+        var obs = scene(MID, allies, units, List.of(), List.of());
+        var shooter = new AiObservation.EnemyHeroView(new UUID(2, 1), "luoxia", AiHeroPool.Role.RANGED_DPS,
+                MID.add(7, 0, 0), Vec3.ZERO, 0, 100, 100, 0, false, false, null, NOW);
+        return new AiObservation(NOW, obs.self(), allies, List.of(shooter), units, List.of(),
+                List.of(), List.of(), List.of(), obs.arena());
+    }
 
     public static void run(GameTestHelper h) {
         AiTeamCoordinator.clearGlobal();

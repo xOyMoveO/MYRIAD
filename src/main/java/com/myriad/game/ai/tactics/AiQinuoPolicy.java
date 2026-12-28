@@ -119,7 +119,10 @@ final class AiQinuoPolicy extends AiHeroPolicy {
     private Plan armor(Context c, QinuoControls q) {
         var self = c.obs().self();
         if (!self.silenced() && c.now() >= nextAbility) {
-            if ((c.retreat() || c.incoming() && self.hpRatio() < .45) && q.armorDash()
+            // A low reserve can end armor before the timer. Do not assume a
+            // particular rank or initial capacity, or queue a dash for after it breaks.
+            boolean fragile = self.shield() < self.maxHealth() * .15 && self.hpRatio() < .70;
+            if ((c.retreat() || c.incoming() && fragile) && q.armorDash()
                     && !self.rooted() && c.now() >= nextBoost) {
                 var boost = escape(c, 6);
                 if (boost != null) return boost;

@@ -59,7 +59,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             boolean finish = target.isCrystal() && target.hpRatio() < .12f;
             if ((finish || heroDistance > (pushing ? 8.0 : 12.0))
                     && (finish || escorted(obs, target) || !AiTerritorySafety.isInsideEnemyDefenseRange(obs, from, 0))) {
-                var shot = structureShot(self, target, basicRange, clearSight);
+                var shot = structureShot(self.eyePos(), ranged, target, basicRange, clearSight);
                 if (shot != null) return shot;
             }
         }
@@ -102,7 +102,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             if (!m.isMinion() || m.faction() == self.faction() || m.health() <= 0) continue;
             double d2 = from.distanceToSqr(m.pos());
             if (d2 > search * search || !defend && AiMacroPlanner.shouldYieldMinionLastHit(obs, m)) continue;
-            boolean lastHit = m.health() <= 115f || m.hpRatio() < .22f;
+            boolean lastHit = m.lastHit() || m.hpRatio() < .22f;
             if (!defend && heroDistance <= reach && (heroDistance < (ranged ? 9 : 6) || !lastHit && enemyLife < .65f)) continue;
             // Beginners hit what is close. Experienced players notice the executable backline.
             double score = switch (difficulty) {
@@ -111,6 +111,14 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
                 case HARD -> m.health() + d2 * .14 - (lastHit && "SIEGE".equals(m.kind()) ? 80 : 0);
             };
             if (d2 > basicRange * basicRange) score += 250;
+            else if (m.lastHit() && difficulty != AiDifficulty.EASY) {
+                // Prefer a secure cannon last hit to a lower-health but less
+                // valuable target. The estimate includes weapon-specific executes.
+                var kind = "SIEGE".equals(m.kind()) ? LaneSystem.Kind.SIEGE
+                        : "MAGIC".equals(m.kind()) ? LaneSystem.Kind.MAGIC
+                        : "RANGED".equals(m.kind()) ? LaneSystem.Kind.RANGED : LaneSystem.Kind.MELEE;
+                score -= 180 + LaneSystem.minionBaseGold(kind, obs.arena().tempo()) * 3;
+            }
             if (defend && obs.arena().ownCrystal() != null
                     && m.pos().distanceToSqr(obs.arena().ownCrystal()) <= 12 * 12) {
                 // Strip protection granted by the siege wave before a distant skirmish.
@@ -134,7 +142,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             }
         }
         return new AiFarmTarget(Kind.MINION, best.pos().add(0, aimHeight, 0), d,
-                waveClear || d > basicRange || directive == Directive.DEFEND_BASE && d <= clearRange, best.id());
+                d > basicRange || !best.lastHit() && (waveClear || defend && d <= clearRange), best.id());
     }
 
     private static AiFarmTarget closer(AiFarmTarget best, Kind kind, Vec3 point, Vec3 eye,
@@ -150,9 +158,8 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
      * Test the near face of the registered combat body, never the platform radius reserved
      * for minions. The input gateway still uses the actual look ray and server attack range.
      */
-    private static AiFarmTarget structureShot(AiObservation.SelfState self, AiObservation.ObjectiveView target,
+    public static AiFarmTarget structureShot(Vec3 eye, boolean ranged, AiObservation.ObjectiveView target,
             double reach, Predicate<Vec3> clearSight) {
-        Vec3 eye = self.eyePos();
         Vec3 base = target.pos();
         var type = target.isCrystal() ? ModEntities.BASE_CRYSTAL.get() : ModEntities.DEFENSE_TOWER.get();
         double half = type.getWidth() / 2.0;
@@ -160,7 +167,6 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         if (Math.abs(eye.x - base.x) > half + reach || Math.abs(eye.z - base.z) > half + reach) return null;
         var box = new AABB(base.x - half, base.y, base.z - half, base.x + half, base.y + height, base.z + half);
         if (box.distanceToSqr(eye) > reach * reach) return null;
-        boolean ranged = self.role().isRanged();
         for (int i = 0; i < 3; i++) {
             Vec3 aim;
             if (ranged) {

@@ -224,7 +224,15 @@ public record AiObservation(
             int respawnTicksRemaining,
             boolean crowdControlled,
             boolean underEnemyTower,
-            int level) {
+            int level,
+            boolean immobilized) {
+
+        public AllyHeroView(UUID id, String characterId, AiHeroPool.Role role, Vec3 pos, Vec3 velocity,
+                float health, float maxHealth, float shield, boolean alive, int respawnTicksRemaining,
+                boolean crowdControlled, boolean underEnemyTower, int level) {
+            this(id, characterId, role, pos, velocity, health, maxHealth, shield, alive, respawnTicksRemaining,
+                    crowdControlled, underEnemyTower, level, crowdControlled);
+        }
 
         public AllyHeroView(
                 UUID id, String characterId, AiHeroPool.Role role, Vec3 pos, Vec3 velocity,
@@ -314,7 +322,13 @@ public record AiObservation(
             float health,
             float maxHealth,
             UUID towerLockTarget,
-            double towerRange) {
+            double towerRange,
+            boolean lastHit) {
+
+        public ObjectiveView(UUID id, String kind, Faction faction, int tier, Vec3 pos, float health, float maxHealth,
+                UUID towerLockTarget, double towerRange) {
+            this(id, kind, faction, tier, pos, health, maxHealth, towerLockTarget, towerRange, false);
+        }
 
         public boolean isTower() { return "TOWER".equals(kind); }
         public boolean isCrystal() { return "CRYSTAL".equals(kind); }

@@ -93,6 +93,21 @@ final class AiSpecialPolicyChecks {
         f.advance(5);
         f.check(f.think(Stance.POKE).aimPoint() != null, "A missed marker is never probed repeatedly");
 
+        p = f.setup("qinuo", false, 8);
+        f.advance(1);
+        f.prime();
+        guns = QinuoControls.read(p);
+        f.check(AiActionGateway.INSTANCE.qinuoInput(p, 3), "armor accepted through the same input gate");
+        f.advance(20);
+        f.check(guns.mode() == 3 && f.obs().self().shield() > 0 && guns.armorDash(), "live suit and shield");
+        ModShieldSystem.clearFor(p);
+        f.advance(1);
+        f.check(f.obs().self().shield() == 0, "no stale shield after loss");
+        if (guns.mode() == 0) {
+            play(f, Stance.RETREAT);
+            f.check(!guns.armorDash() && guns.mode() == 0, "a broken suit cannot queue an armored dash");
+        }
+
         p = f.setup("qinuo", true, 11);
         f.advance(1);
         f.prime();

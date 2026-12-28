@@ -17,6 +17,7 @@ import com.myriad.character.skills.rivet.TacticalAnchor;
 import com.myriad.character.skills.rivet.TowCable;
 import com.myriad.character.skills.sulan.GaleThrustSkill;
 import com.myriad.character.skills.xuanchen.InkPortals;
+import com.myriad.combat.LastHitEstimate;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
@@ -29,6 +30,7 @@ import com.myriad.game.ai.engine.AiObservation.OwnerHints;
 import com.myriad.game.ai.engine.AiObservation.TwinQ;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.lane.LaneMinionEntity;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.RecallSystem;
@@ -117,14 +119,16 @@ public final class AiPerceptionBuilder {
                     && !other.isSpectator() && remaining == 0;
             if (friendly) {
                 Vec3 pos = other == null ? ownFountain : other.position();
-                boolean visibleControls = alive && EnemyHealthPayload.inRange(self.distanceToSqr(other))
-                        && ControlStatusSystem.controls(other).active() && self.hasLineOfSight(other);
+                var controls = alive && EnemyHealthPayload.inRange(self.distanceToSqr(other))
+                        ? ControlStatusSystem.controls(other) : EnemyHealthPayload.Controls.NONE;
+                boolean visibleControls = controls.active() && self.hasLineOfSight(other);
                 allies.add(new AiObservation.AllyHeroView(
                         otherSeat.playerId(), otherSeat.lockedCharacterId(), AiHeroPool.roleOf(otherType),
                         pos, other == null ? Vec3.ZERO : other.getDeltaMovement(),
                         other == null ? 0f : other.getHealth(), other == null ? 100f : other.getMaxHealth(),
                         other == null ? 0f : ModShieldSystem.displayValue(other), alive, remaining, visibleControls,
-                        alive && underEnemyTower(pos, myFaction, objectives), other == null ? 1 : PlayerDataProvider.get(other).getLevel()));
+                        alive && underEnemyTower(pos, myFaction, objectives), other == null ? 1 : PlayerDataProvider.get(other).getLevel(),
+                        visibleControls && (controls.stun() > 0 || controls.root() > 0)));
                 continue;
             }
 
@@ -380,11 +384,17 @@ public final class AiPerceptionBuilder {
             boolean canReadHealth = (building && unit.faction() == myFaction)
                     || (nearby && VisionSystem.canSeePosition(self, unit.pos())
                             && clearRay(level, self, unit.pos().add(0, 0.9, 0)));
+            // Sample the same last-hit indicator as the owner's health plate, then
+            // delay it with this frame. A minimap marker alone reveals no kill window.
+            boolean lastHit = !building && canReadHealth && unit.faction() != myFaction && unit.health() > 0
+                    && level.getEntity(unit.id()) instanceof LaneMinionEntity minion
+                    && !minion.isInvisibleTo(self) && self.hasLineOfSight(minion)
+                    && unit.health() <= LastHitEstimate.damage(self, minion);
             var view = new AiObservation.ObjectiveView(
                     unit.id(), unit.kind(), unit.faction(), unit.tier(), unit.pos(),
                     canReadHealth ? unit.health() : unit.maxHealth(), unit.maxHealth(),
                     self.getUUID().equals(unit.towerLockTarget()) ? unit.towerLockTarget() : null,
-                    unit.towerRange());
+                    unit.towerRange(), lastHit);
             objectives.add(view);
         }
         return List.copyOf(objectives);

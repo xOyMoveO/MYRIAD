@@ -133,10 +133,17 @@ final class AiTeamOrders {
         boolean due = latest == Revision.NONE || now < computed || now - computed >= cadence;
         if (due && (personal == null || !AiSchedulerBudget.isOverBudget(seat.seatIndex(), now))) {
             Set<UUID> active = personal == null ? null : new HashSet<>(3);
-            AiObservation frame = personal == null ? local : sharedFrame(now, active);
+            var pinned = new HashSet<UUID>(3);
+            AiObservation frame;
+            if (personal == null) {
+                frame = local;
+                collectPins(local, pinned);
+            } else {
+                frame = sharedFrame(now, active, pinned);
+            }
             if (frame != null) {
                 TeamPlan prior = now >= computed && now < latest.expiresAt() ? latest.plan() : TeamPlan.EMPTY;
-                latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active);
+                latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active, pinned);
             }
         }
         // Identity is by the current life's report buffer. A newly joined seat with no frame
@@ -146,7 +153,7 @@ final class AiTeamOrders {
         return latest.valid(local, now) ? latest : Revision.NONE;
     }
 
-    private AiObservation sharedFrame(long now, Set<UUID> active) {
+    private AiObservation sharedFrame(long now, Set<UUID> active, Set<UUID> pinned) {
         // Use last tick's reports so processing order cannot change the shared inputs. Each
         // publishing seat must already have released the common time through its reaction queue.
         long horizon = now - 1;
@@ -159,12 +166,27 @@ final class AiTeamOrders {
             var obs = member.releasedBefore(now, horizon);
             member.includedIn = Long.MIN_VALUE;
             if (obs != null) {
+                if (frames.isEmpty()) collectPins(obs, pinned);
+                else if (!pinned.isEmpty()) pinned.removeIf(id -> !sawPin(obs, id));
                 frames.add(obs);
                 active.add(obs.self().playerId());
                 member.includedIn = now;
             }
         }
         return frames.isEmpty() ? null : commonFrame(frames, horizon);
+    }
+
+    // Control icons require personal sight. A single seat can turn to help, but
+    // only a control known to all contributors can redirect the shared focus.
+    private static void collectPins(AiObservation frame, Set<UUID> pinned) {
+        if (frame.self().stunned() || frame.self().rooted()) pinned.add(frame.self().playerId());
+        for (var ally : frame.allies()) if (ally.immobilized()) pinned.add(ally.id());
+    }
+
+    private static boolean sawPin(AiObservation frame, UUID id) {
+        if (id.equals(frame.self().playerId())) return frame.self().stunned() || frame.self().rooted();
+        for (var ally : frame.allies()) if (ally.id().equals(id)) return ally.immobilized();
+        return false;
     }
 
     /** Stable seat order supplies the public map and roster. Each contributing seat must
@@ -193,7 +215,7 @@ final class AiTeamOrders {
         for (var obj : base.objectives()) {
             boolean publicHealth = !obj.isMinion() && obj.faction() == base.self().faction();
             float health = publicHealth ? obj.health() : obj.maxHealth();
-            objectives.add(health == obj.health() && obj.towerLockTarget() == null ? obj
+            objectives.add(health == obj.health() && obj.towerLockTarget() == null && !obj.lastHit() ? obj
                     : new AiObservation.ObjectiveView(obj.id(), obj.kind(), obj.faction(), obj.tier(), obj.pos(),
                             health, obj.maxHealth(), null, obj.towerRange()));
         }
