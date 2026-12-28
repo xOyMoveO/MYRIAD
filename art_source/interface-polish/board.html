@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>万象 · 可编辑画板</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071526;color:#fff8e6;font:22px/1.5 "Microsoft YaHei",sans-serif;--a:#76f9e2;--g:#f1d69e;--m:#a6c1d5;--r:#ffa595;--b:#7296a94f;--s:#111f35}#board{width:1600px;height:900px;position:relative;overflow:hidden;isolation:isolate}
+.scene{position:absolute;inset:0;z-index:-3;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0;z-index:-2;background:linear-gradient(#040e20bf,transparent 25%,transparent 55%,#020d1ff5),linear-gradient(90deg,#031126de,transparent 38%,transparent 60%,#030f23c9)}
+.dark{background:linear-gradient(110deg,#071629f9,#07172bbf 65%,#081524ee)}
+header,footer,.row,.btn,.tag{display:flex;align-items:center;gap:18px}
+header{height:97px;padding:0 54px;background:linear-gradient(#030c1df9,#031021b0);border-bottom:1px solid #af986b80;gap:36px}header .logo{width:42px;height:55px;object-fit:contain}header strong{letter-spacing:5px;font-size:32px}header .tab{line-height:94px}
+footer{position:absolute;bottom:0;left:0;width:100%;height:100px;padding:0 55px;justify-content:flex-end;background:linear-gradient(transparent,#030d1cdc 30%);gap:20px}
+.push{margin-left:auto}.grow{flex:1;min-width:0}.tab{position:relative;color:#b1c4d7;white-space:nowrap}.tab.on{color:var(--g);border-bottom:3px solid var(--g);text-shadow:0 0 15px #ebb97990}.tab.on:after{content:"";display:block;width:8px;height:8px;background:#ffefa9;transform:rotate(45deg);position:absolute;bottom:-5px;left:calc(50% - 4px)}
+.icon{width:28px;height:28px;object-fit:contain;vertical-align:middle}img{display:block;object-fit:cover}
+h1,h2,h3,p{margin:0}h1,h2,strong,.heroTitle{font-family:STSong,SimSun,serif;letter-spacing:2px}h1{font-size:66px}h2{font-size:37px}h3{font-size:25px;font-weight:500}p{line-height:1.65;color:#c0d6e5}small,.sm{font-size:18px;color:var(--m)}.gold{color:var(--g)}.jade{color:var(--a)}.red{color:var(--r)}.muted{color:var(--m)}.center{text-align:center}.eyebrow{font:600 15px/1.6 Arial,sans-serif;letter-spacing:4px;color:var(--g)}.number{font:normal 52px Georgia;color:var(--g);font-variant-numeric:tabular-nums}
+.pos{position:absolute}.panel{padding:26px;background:linear-gradient(135deg,#142e46ed,#08162af5 85%);border:1px solid #ae9667bb;box-shadow:inset 0 0 0 5px #06132280,inset 0 0 0 6px #6896b942,0 14px 32px #01081266}
+.panel:before,.panel:after{content:"";width:24px;height:24px;position:absolute;border:2px solid #e7c67d;pointer-events:none}.panel:before{top:-1px;left:-1px;border-right:0;border-bottom:0}.panel:after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.btn{height:56px;background:linear-gradient(#1d364c,#0d1f32);border:1px solid #a79168;box-shadow:inset 0 0 0 3px #05192caa;justify-content:center;text-align:center;padding:0 26px;min-width:136px;letter-spacing:2px;white-space:nowrap;color:#ecd9b8;font-size:21px}
+.btn.primary{border-color:#f1d186;color:#fffbdc;background:linear-gradient(#08737d,#084b5b 54%,#075760);box-shadow:inset 0 0 0 3px #062a36,inset 0 0 15px #72e5da6b,0 0 22px #17c9bd25;font-weight:bold}
+.primary:before,.primary:after{content:"";width:7px;height:7px;border:1px solid #edda9e;transform:rotate(45deg)}
+.tag{display:inline-flex;padding:4px 12px;font-size:17px;line-height:1.5;border:1px solid #7ac3bf66;color:var(--a);background:#0d454d9c;white-space:nowrap}
+.avatar{flex-shrink:0;border:1px solid #d4b67c;outline:1px solid #010b19;outline-offset:1px}
+.line{border-bottom:1px solid var(--b)}.item{padding:0 14px;height:70px;border-bottom:1px solid var(--b)}.selected{background:linear-gradient(90deg,#11767d84,#14435b44);box-shadow:inset 3px 0 var(--a);color:var(--a)}
+hr{margin:19px 0;border:none;border-top:1px solid #81b5bc4f}.value{color:#f7e8c5;font-family:Georgia,serif;font-variant-numeric:tabular-nums}.plate{padding:13px 18px;background:#061729c9;border:1px solid #5172878f}
+.ring{position:absolute;display:grid;place-content:center;border:1px solid #f3ce83af;border-radius:50%;box-shadow:0 0 35px #61fbe944,inset 0 0 36px #64e2e125}
+.ring:before{content:"";position:absolute;inset:9px;border:2px dashed #c3eff571;border-radius:50%}.ring:after{content:"";position:absolute;inset:19px;border:1px solid #efc87d99;border-radius:50%}
+.stat{height:6px;background:#45637a77;flex:1}.stat i{height:100%;display:block;background:linear-gradient(90deg,#129998,#9dfde2)}
+</style><body><div id="board"></div><script src="boards.js"></script></body></html>

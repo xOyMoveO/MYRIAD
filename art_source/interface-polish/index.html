@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>万象 · 界面精修 | 方向评审</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050b18;color:#f6eed8;font:16px 'Microsoft YaHei',sans-serif;min-height:100vh;display:grid;place-content:center}article{display:grid;gap:14px;width:min(98vw,calc((100vh - 100px)*1.77778));margin:auto}img{width:100%;display:block;box-shadow:0 0 36px #002e4850}nav{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}button,select,a{font:inherit;color:inherit;background:#102437;border:1px solid #9a8655;padding:8px 14px;text-decoration:none;cursor:pointer}button:hover,a:hover{color:#9ffbe9}small{color:#a0b4cf}select{margin-right:auto}
+</style><article>
+<img alt="当前页面设计稿" id="pic"><nav><button id="prev">‹</button><select id="menu" aria-label="设计稿"></select><button id="next">›</button><small>方向评审稿 · 示例数据　← → 翻页</small><a id="zoom" target="_blank">查看 4K 原图</a></nav></article>
+<script>
+const pages='大厅主页 多人组队大厅 模式选择 人机对战与快捷加入 匹配成功确认 角色档案馆 角色详情与技能展示 训练场控制中心 完整界枢 万象设置中心 MVP与荣誉展示 赛后战绩总览'.split(' ')
+const el=id=>document.getElementById(id), menu=el('menu')
+pages.forEach((title,i)=>menu.add(new Option(String(i+1).padStart(2,'0')+'　'+title,i+1)))
+function show(){const n=Math.min(12,Math.max(1,parseInt(location.hash.slice(1))||1));menu.value=n;el('pic').alt=pages[n-1];el('pic').src=el('zoom').href=String(n).padStart(2,'0')+'/reference.jpg'}
+function step(d){location.hash=(+menu.value+d+11)%12+1}
+menu.onchange=()=>location.hash=menu.value
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1)
+onhashchange=show;onkeydown=e=>{if(e.target===menu)return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)};show()
+</script></html>
