@@ -1,23 +1,378 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。成年男性听觉敏锐的行者，清冷空灵的男高音，音量轻，呼吸有细节，发音清晰，语速中等。",
-  "lines": {
-    "select": "听见脚步了。",
-    "lock": "循声而去。",
-    "mvp": "万籁俱寂。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "jie": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrjieb-3969e78caa5b4a1793466cd78de39797",
+      "voice_prompt": "青年男性，明净的抒情男高音，声线轻薄，音高明显偏高，远处传来般通透飘逸。善于倾听的行者，话语轻轻连在一起，带一丝人间烟火气。自然标准普通话，干净人声。",
+      "preview_text": "嘘。那边也有人间。听岔了。稻子该熟了。",
+      "prefix": "myrjieb"
+    }
   },
   "clips": {
-    "select": [
-      0.36,
-      1.43,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.42,
-      3.64,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_jie_select": {
+        "cuts": [
+          0.0,
+          1.51,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "听见脚步了。",
+            "instruction": "像在耳边说刚听到的动静，轻声警觉。",
+            "seed": 4255,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 0,
+            "end_sample": 72480
+          }
+        ]
+      },
+      "voice_jie_lock": {
+        "cuts": [
+          1.51,
+          2.92,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "循声而去。",
+            "instruction": "锁定脚步方向，平静果断，尾音轻落。",
+            "seed": 4256,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 72480,
+            "end_sample": 140160
+          }
+        ]
+      },
+      "voice_jie_mvp": {
+        "cuts": [
+          2.92,
+          5.125,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "万籁俱寂。",
+            "instruction": "四周安静下来，轻轻说完四个字，连贯自然。",
+            "seed": 4257,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 140160,
+            "end_sample": 246000
+          }
+        ]
+      },
+      "jie_select": {
+        "cuts": [
+          5.125,
+          7.56,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "嘘。那边也有人间。",
+            "instruction": "先示意噤声，再轻轻道出一个秘密。",
+            "seed": 4581,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 16,
+            "start_sample": 246000,
+            "end_sample": 362880
+          }
+        ]
+      },
+      "jie_pass": {
+        "cuts": [
+          7.56,
+          8.11,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "借道。",
+            "instruction": "擦身而过，轻而果断。",
+            "seed": 4582,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 5,
+            "start_sample": 362880,
+            "end_sample": 389280
+          }
+        ]
+      },
+      "jie_miss": {
+        "cuts": [
+          8.11,
+          10.24,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "听岔了。",
+            "instruction": "忍住笑意，轻快地承认听错了，直接起句。",
+            "seed": 4583,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 7,
+            "start_sample": 389280,
+            "end_sample": 491520
+          }
+        ]
+      },
+      "jie_harvest": {
+        "cuts": [
+          10.24,
+          11.795,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "稻子该熟了。",
+            "instruction": "想起家乡的稻田，轻声自语，平缓连贯。",
+            "seed": 11584,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "了": "le5"
+                }
+              ]
+            },
+            "characters": 11,
+            "start_sample": 491520,
+            "end_sample": 566160
+          }
+        ]
+      },
+      "jie_alone": {
+        "cuts": [
+          11.795,
+          14.67,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "此间，只有你我。",
+            "instruction": "封住退路，轻声对眼前的敌人说，压住尾音。",
+            "seed": 4585,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 566160,
+            "end_sample": 704160
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_jie_select": {
+        "cuts": [
+          14.67,
+          16.12,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "I hear footsteps.",
+            "instruction": "像在耳边说刚听到的动静，轻声警觉。",
+            "seed": 5255,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 704160,
+            "end_sample": 773760
+          }
+        ]
+      },
+      "voice_jie_lock": {
+        "cuts": [
+          16.12,
+          17.44,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "Follow the sound.",
+            "instruction": "锁定脚步方向，平静果断，尾音轻落。",
+            "seed": 5256,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 773760,
+            "end_sample": 837120
+          }
+        ]
+      },
+      "voice_jie_mvp": {
+        "cuts": [
+          17.44,
+          19.875,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "Silence at last.",
+            "instruction": "四周归静，缓慢吐气，余音清澈。",
+            "seed": 5257,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 16,
+            "start_sample": 837120,
+            "end_sample": 954000
+          }
+        ]
+      },
+      "jie_select": {
+        "cuts": [
+          19.875,
+          22.635,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "Hush. A whole world lives over there.",
+            "instruction": "先示意噤声，再轻轻道出一个秘密。",
+            "seed": 5581,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 37,
+            "start_sample": 954000,
+            "end_sample": 1086480
+          }
+        ]
+      },
+      "jie_pass": {
+        "cuts": [
+          22.635,
+          23.61,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "Make way.",
+            "instruction": "擦身而过，轻而果断。",
+            "seed": 5582,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 1086480,
+            "end_sample": 1133280
+          }
+        ]
+      },
+      "jie_miss": {
+        "cuts": [
+          23.61,
+          25.37,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "Heard wrong.",
+            "instruction": "失手后轻声自嘲，收得短。",
+            "seed": 5583,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 12,
+            "start_sample": 1133280,
+            "end_sample": 1217760
+          }
+        ]
+      },
+      "jie_harvest": {
+        "cuts": [
+          25.37,
+          27.585,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "The rice must be ripe.",
+            "instruction": "回城路上想念家里的稻田，悠远柔和。",
+            "seed": 5584,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 1217760,
+            "end_sample": 1324080
+          }
+        ]
+      },
+      "jie_alone": {
+        "cuts": [
+          27.585,
+          29.49,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "jie",
+            "text": "Here, just you and me.",
+            "instruction": "封住退路，轻声对眼前的敌人说，压住尾音。",
+            "seed": 5585,
+            "rate": 1.07,
+            "pitch": 1.035,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 1324080,
+            "end_sample": 1415520
+          }
+        ]
+      }
+    }
   }
 }

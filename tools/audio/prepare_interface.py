@@ -8,6 +8,8 @@ import argparse
 import array
 import json
 import math
+import re
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -27,11 +29,25 @@ def decode(path: Path, channels: int, filters: str = "anull") -> array.array:
     return values
 
 
-def export(source: str, cuts: list[float], path: Path, channels: int) -> None:
+def match_dialogue(samples: array.array, takes: list[dict]) -> None:
+    """Keep a quiet reply within 2 dB of the louder partner before the common peak cap."""
+    import numpy as np
+    pcm = np.frombuffer(samples, dtype="f4")
+    offset = takes[0]["start_sample"]
+    turns = [pcm[t["start_sample"] - offset:t["end_sample"] - offset] for t in takes]
+    levels = [np.sqrt(np.mean(turn ** 2)) for turn in turns]
+    floor = max(levels) * 10 ** (-2 / 20)
+    for turn, level in zip(turns, levels):
+        turn *= max(1, floor / level)
+
+
+def export(source: str, cuts: list[float], path: Path, channels: int, takes: list[dict] | None = None) -> None:
     start, end, attack, release = cuts
     filters = (f"atrim={start}:{end},asetpts=PTS-STARTPTS,afade=t=in:d={attack},"
                f"afade=t=out:st={end - start - release:.6f}:d={release}")
     samples = decode(SOURCE / (source + ".flac"), channels, filters)
+    if takes and len(takes) > 1:
+        match_dialogue(samples, takes)
     peak = max(map(abs, samples))
     rms = math.sqrt(sum(v * v for v in samples) / len(samples))
     target = -21 if channels == 2 else -18
@@ -55,32 +71,113 @@ def verify(path: Path, channels: int, duration: float) -> None:
     assert abs(len(samples) / channels - length * RATE) < 2048
     assert abs(length - duration) < 0.01 and 0.01 < rms and peak < 0.96, (path, length, rms, peak)
     assert max(abs(samples[0]), abs(samples[-1])) < 0.01, path
-    print(f"{path.stem:<28} {length:>6.3f}s  peak={peak:.3f}  RMS={20 * math.log10(rms):.1f} dBFS")
+    print(f"{path.relative_to(ASSETS / 'sounds').as_posix():<54} {length:>6.3f}s  peak={peak:.3f}  RMS={20 * math.log10(rms):.1f} dBFS")
+
+
+# Extra registered dialogue outside the Astral interface. Device chirps, tones and alarms are effects.
+EXTRA = {
+    "jie": "select pass miss harvest alone",
+    "qinuo": "angle zero expensive full air three",
+    "huzuo": "debut to_wei to_zuo double danger fallen_zuo fallen_wei reunion finale qinuo yinzhe",
+    "rivet": "callout_anchor_ready callout_crush_ready callout_fortified callout_protocol",
+}
+WINDOW = {"select": 2.6, "lock": 3.1, "mvp": 3.8}  # AudioPolicy.Cue
+ENGLISH = "dialogue_en/"
+
+
+def voice_edits(definitions: dict):
+    sys.path.insert(0, str(ROOT / "tools/fabric"))
+    from hero_index import roster
+
+    sheets = {p.stem: p for p in (SOURCE / "voices").glob("*.json")}
+    assert sheets.keys() == roster().keys(), "voice reels and roster differ"
+    translations = {lang: json.loads((ASSETS / "lang" / f"{lang}.json").read_text(encoding="utf-8"))
+                    for lang in ("zh_cn", "en_us")}
+    ids = set()
+    expected = set()
+    for role, sheet in sorted(sheets.items()):
+        doc = json.loads(sheet.read_text(encoding="utf-8"))
+        cast = doc["speakers"]
+        assert set(cast) == ({role, "huwei"} if role == "huzuo" else {role}), role
+        for speaker in cast.values():
+            voice = speaker["voice_id"]
+            assert voice and voice not in ids, role
+            ids.add(voice)
+        group = "opera" if role == "huzuo" else role
+        events = {f"voice_{role}_{action}": f"interface/voice_{role}_{action}" for action in WINDOW}
+        events.update({f"{group}_{cue}": f"{group}/{cue}" for cue in EXTRA.get(role, "").split()})
+        for lang, prefix in (("zh_cn", ""), ("en_us", ENGLISH)):
+            assert set(doc["clips"][lang]) == set(events), (role, lang)
+            for event, base in events.items():
+                key = prefix + event
+                expected.add(key)
+                entry = definitions[key]
+                if prefix:
+                    assert entry.get("subtitle") == definitions[event].get("subtitle"), key
+                sound, = entry["sounds"]
+                ref = sound if isinstance(sound, str) else sound["name"]
+                if isinstance(sound, dict):
+                    assert not sound.get("stream", False), key
+                assert ref == "myriad:" + prefix + base, key
+                clip = doc["clips"][lang][event]
+                cuts = clip["cuts"]
+                if event.startswith("voice_"):
+                    subtitle = translations[lang]["voice.myriad." + event[6:]].split(" · ")[1]
+                    assert cuts[1] - cuts[0] <= WINDOW[event.rsplit("_", 1)[1]], key
+                else:
+                    subtitle = translations[lang][entry["subtitle"]]
+                    if role == "rivet":
+                        subtitle = subtitle.split("：" if lang == "zh_cn" else ": ")[1].rstrip(".")
+                lines = []
+                cursor = round(cuts[0] * RATE)
+                for take in clip["takes"]:
+                    assert cursor <= take["start_sample"] < take["end_sample"], key
+                    cursor = take["end_sample"]
+                    assert take["speaker"] in cast and take["instruction"], key
+                    lines.append(re.sub(r"\[[a-z ]+\]", "", take["text"]))
+                assert cursor == round(cuts[1] * RATE), key
+                spoken = " ".join(lines).replace("’", "'")
+                if role == "rivet" and event.startswith("rivet_"):
+                    spoken = spoken.rstrip(".")
+                assert spoken == subtitle.replace("’", "'"), (key, spoken, subtitle)
+                yield f"voices/{role}", clip, ASSETS / "sounds" / (prefix + base + ".ogg")
+    assert {key for key in definitions if key.startswith(ENGLISH)} == {
+        key for key in expected if key.startswith(ENGLISH)}, "unexpected localized voice"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="read-only, verify manifest, event map and audio")
+    parser.add_argument("--voices-only", action="store_true", help="leave music and interface effects untouched")
     args = parser.parse_args()
     definitions = json.loads((ASSETS / "sounds.json").read_text(encoding="utf-8"))
     if not args.check:
         DEST.mkdir(parents=True, exist_ok=True)
     files = set()
     reels = [("music", "bgm_astral_", 2), ("sfx", "ui_astral_", 1), ("heart", "ui_astral_", 1)]
-    reels.extend((f"voices/{p.stem}", f"voice_{p.stem}_", 1)
-                 for p in sorted((SOURCE / "voices").glob("*.json")))
+    voices = list(voice_edits(definitions))
+    for source, clip, path in voices:
+        cuts = clip["cuts"]
+        if not args.check:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            export(source, cuts, path, 1, clip["takes"])
+        verify(path, 1, cuts[1] - cuts[0])
+        files.add(path)
     for source, prefix, channels in reels:
         edits = json.loads((SOURCE / (source + ".json")).read_text(encoding="utf-8"))["clips"]
         for name, cuts in edits.items():
             event = prefix + name
             path = DEST / (event + ".ogg")
             files.add(path)
-            if not args.check:
+            if not args.check and not args.voices_only:
                 export(source, cuts, path, channels)
             verify(path, channels, cuts[1] - cuts[0])
             sound = definitions[event]["sounds"][0]
             assert sound["name"] == "myriad:interface/" + event and sound.get("stream", False) == (channels == 2)
-    assert files == set(DEST.glob("*.ogg")), "unlisted interface audio"
+    assert {p for p in files if p.parent == DEST} == set(DEST.glob("*.ogg")), "unlisted interface audio"
+    localized = ASSETS / "sounds" / ENGLISH
+    assert {p for p in files if localized in p.parents} == set(localized.rglob("*.ogg"))
+    print(f"{len(voices)} localized voice files")
     print(f"{len(files)} Ogg files checked")
     if args.check:
         classes = ROOT / "src/main/java/com/myriad/client/audio"

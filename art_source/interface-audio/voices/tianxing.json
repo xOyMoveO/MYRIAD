@@ -1,30 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。威严从容的成年男性雷部使者，深沉开阔的男低音，胸声丰厚，抑扬清晰，字尾有力，声如远雷。",
-  "lines": {
-    "select": "雷令已至。",
-    "lock": "听雷！",
-    "mvp": "此雷，天地共闻。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "tianxing": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrtianxin-3c8711debc6d43a28d6021e97804c9fd",
+      "voice_prompt": "四十岁男声，浑厚的低音，宽阔胸声带细密震颤，字头沉实，吐字缓而有威。一位雨夜行军的雷部使者，声音越平静越有分量。自然标准普通话，干净人声。",
+      "preview_text": "雷令已至。听雷！此雷，天地共闻。",
+      "prefix": "myrtianxin"
+    }
   },
   "clips": {
-    "select": [
-      0.91,
-      1.77,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.35,
-      3.19,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.49,
-      6.77,
-      0.012,
-      0.035
-    ]
-  },
-  "edit": "Combined two takes by the same character voice."
+    "zh_cn": {
+      "voice_tianxing_select": {
+        "cuts": [
+          0.0,
+          1.285,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "tianxing",
+            "text": "[serious]雷令已至。",
+            "instruction": "雨夜传令，起音沉稳，重在令字。",
+            "seed": 204,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 18,
+            "start_sample": 0,
+            "end_sample": 61680
+          }
+        ]
+      },
+      "voice_tianxing_lock": {
+        "cuts": [
+          1.285,
+          2.315,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "tianxing",
+            "text": "[shouting]听雷！",
+            "instruction": "隔着阵线一声喝令，雷字放开，立刻收住。",
+            "seed": 205,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 61680,
+            "end_sample": 111120
+          }
+        ]
+      },
+      "voice_tianxing_mvp": {
+        "cuts": [
+          2.315,
+          5.135,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "tianxing",
+            "text": "此雷，天地共闻。",
+            "instruction": "让雷声传向天际，停一拍再庄重落在共闻。",
+            "seed": 206,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 111120,
+            "end_sample": 246480
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_tianxing_select": {
+        "cuts": [
+          5.135,
+          6.845,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "tianxing",
+            "text": "[serious]The thunder calls.",
+            "instruction": "雨夜传令，起音沉稳，重在令字。",
+            "seed": 1204,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 27,
+            "start_sample": 246480,
+            "end_sample": 328560
+          }
+        ]
+      },
+      "voice_tianxing_lock": {
+        "cuts": [
+          6.845,
+          7.935,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "tianxing",
+            "text": "Hear the thunder!",
+            "instruction": "A short, powerful command from across the field.",
+            "seed": 3205,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 43,
+            "characters": 17,
+            "start_sample": 328560,
+            "end_sample": 380880
+          }
+        ]
+      },
+      "voice_tianxing_mvp": {
+        "cuts": [
+          7.935,
+          10.635,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "tianxing",
+            "text": "Let all the skies hear it.",
+            "instruction": "让雷声传向天际，停一拍再庄重落在共闻。",
+            "seed": 1206,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 26,
+            "start_sample": 380880,
+            "end_sample": 510480
+          }
+        ]
+      }
+    }
+  }
 }

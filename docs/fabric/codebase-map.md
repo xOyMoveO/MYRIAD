@@ -34,7 +34,7 @@
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端专用 Mixin（对应 `myriad.mixins.json` 的 `client`）。主题页与设置页保留原生交互，按钮（含图标）、循环按钮、滑块、复选框、输入框和提示框外观分别见 `AstralButtonMixin`、`AstralCycleButtonMixin`、`AstralSliderMixin`、`AstralCheckboxMixin`、`AstralEditBoxMixin` 和 `AstralMessageMixin`。多人列表外观见 `AstralServerListMixin`，布局和操作见 `AstralServersMixin` |
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端。`HitFeedback.current` 提供当前准星标记，`HudOverlay` 在 HUD 编辑器的 `FEEDBACK` 布局内绘制 |
-| `client/audio/` | `SignalAudio` 负责团队信号优先级、静音和字幕。按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
+| `client/audio/` | `SignalAudio` 负责团队信号优先级、静音和字幕。按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度。角色台词在客户端由 `CharacterVoiceMixin` 解析中英文录音 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
 | `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD（`RespawnSpectatorView.combatPanel` 绑定角色、朝向和快照）、角色纹章与技能槽修饰（`CombatHudTrim`）、受击八向短弧与布局避让（`HudOverlay`、`HurtArcs`）、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 战术地图（`TacticalMapOverlay`）、信号方向与状态展示（`SignalGuidance`）、战斗聊天、飘字、击杀记录与音效播放（`KillAnnouncementOverlay`，声音抢占和小屏避让测试见 `client/KillFeedClientChecks`）、防御塔警戒、Tab 计分板与残血提示 |
@@ -93,7 +93,7 @@
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
 | `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览，`shuo/EclipsePreview.java` 使用无手矩阵投影朔月刀鞘，`shuo/assemble_capture.py` 合成训练场演示） |
 | `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。基础图集生成后运行 `java tools/vfx/textures/DrawCombatMaterials.java`，生成磁能、辉光、印记和七组四帧纹理。赤霄六组四帧图集用 `java tools/vfx/textures/DrawChixiao.java` 生成，分阶段投影见 `PreviewWarSpiritMeshes.java`。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |
-| `audio/` | 音效源拉取、分层合成与音频准备脚本 |
+| `audio/` | 音效源拉取、分层合成与音频准备脚本。`prepare_interface.py` 从双语台词母版导出角色语音并检查事件、字幕和时长，`voice_review.py` 生成离线试听页 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
 | `mcpfabric/` | 后台游戏统一入口 `dev-session.py`、进程归属校验 `session_control.py`、停止小窗 `session_panel.py` 与 `StopGame.java`、双端场景 `capture_scene.py`、训练场操作 `scene_setup.py`、视频合成 `scene_media.py`、MCPFabric 验收适配器与 RPC |
 

@@ -1,23 +1,165 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。成年男性时钟匠，文雅清晰，低沉微暖，理性严谨，措辞的节奏十分精准。",
-  "lines": {
-    "select": "分秒不差。",
-    "lock": "校准时序。",
-    "mvp": "恰逢其时。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "keheng": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrkeheng-40b711705c1d485e9a711b4b756873e3",
+      "voice_prompt": "三十五岁男钟表匠，偏低微暖，声音凝实细腻，口齿讲究，停连像钟摆一样匀准。理性，偶尔有一点自得。自然标准普通话，干净人声。",
+      "preview_text": "分秒不差。校准时序。恰逢其时。刚好赶上。",
+      "prefix": "myrkeheng"
+    }
   },
   "clips": {
-    "select": [
-      0.11,
-      1.8,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.25,
-      3.93,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_keheng_select": {
+        "cuts": [
+          0.0,
+          1.375,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "keheng",
+            "text": "分秒不差。",
+            "instruction": "对好怀表，口气笃定，略有自得。",
+            "seed": 240,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "分秒不差": "fen1 miao3 bu4 cha1"
+                }
+              ]
+            },
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 66000
+          }
+        ]
+      },
+      "voice_keheng_lock": {
+        "cuts": [
+          1.375,
+          2.265,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "keheng",
+            "text": "校准时序。",
+            "instruction": "对准刻度，快速确认，连贯利落。",
+            "seed": 2241,
+            "rate": 1.12,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "校准": "jiao4 zhun3"
+                }
+              ]
+            },
+            "characters": 9,
+            "start_sample": 66000,
+            "end_sample": 108720
+          }
+        ]
+      },
+      "voice_keheng_mvp": {
+        "cuts": [
+          2.265,
+          5.375,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "keheng",
+            "text": "恰逢其时。",
+            "instruction": "事情刚好如期发生，心满意足，含笑轻放。",
+            "seed": 242,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 108720,
+            "end_sample": 258000
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_keheng_select": {
+        "cuts": [
+          5.375,
+          6.9,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "keheng",
+            "text": "Right on time.",
+            "instruction": "对好怀表，口气笃定，略有自得。",
+            "seed": 1240,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 258000,
+            "end_sample": 331200
+          }
+        ]
+      },
+      "voice_keheng_lock": {
+        "cuts": [
+          6.9,
+          7.955,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "keheng",
+            "text": "Steady the clock.",
+            "instruction": "Calm and precise. Say it in a single brisk beat.",
+            "seed": 3241,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 331200,
+            "end_sample": 381840
+          }
+        ]
+      },
+      "voice_keheng_mvp": {
+        "cuts": [
+          7.955,
+          9.62,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "keheng",
+            "text": "Perfect timing.",
+            "instruction": "事情刚好如期发生，心满意足，含笑轻放。",
+            "seed": 1242,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 381840,
+            "end_sample": 461760
+          }
+        ]
+      }
+    }
   }
 }

@@ -1,29 +1,158 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。成年女性药师，温暖而有主见的女中音，音色圆润柔和，耐心亲切，咬字明净。",
-  "lines": {
-    "select": "药都带齐了。",
-    "lock": "跟紧我。",
-    "mvp": "一个都没落下。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "qingluo": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrqingluo-b7b666b0c2e94e75a37935d582ce9cfb",
+      "voice_prompt": "三十岁女药师，圆润温暖的女中音，软起音，元音饱满，语尾有主见。像边清点药篓边照看身边的伤员，说话亲近自然。自然标准普通话，干净人声。",
+      "preview_text": "药都带齐了。跟紧我。一个都没落下。",
+      "prefix": "myrqingluo"
+    }
   },
   "clips": {
-    "select": [
-      0.07,
-      1.99,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.17,
-      4.05,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.43,
-      6.84,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_qingluo_select": {
+        "cuts": [
+          0.0,
+          1.14,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qingluo",
+            "text": "药都带齐了。",
+            "instruction": "合上药篓，温声告诉同伴，起句干净。",
+            "seed": 2103,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 0,
+            "end_sample": 54720
+          }
+        ]
+      },
+      "voice_qingluo_lock": {
+        "cuts": [
+          1.14,
+          1.885,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qingluo",
+            "text": "跟紧我。",
+            "instruction": "穿过险地，回头叮嘱，短而坚定。",
+            "seed": 104,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 7,
+            "start_sample": 54720,
+            "end_sample": 90480
+          }
+        ]
+      },
+      "voice_qingluo_mvp": {
+        "cuts": [
+          1.885,
+          4.4,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qingluo",
+            "text": "[empathetic]一个都没落下。",
+            "instruction": "清点完伤员松了口气，轻轻强调一个。",
+            "seed": 105,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "落下": "la4 xia4"
+                }
+              ]
+            },
+            "characters": 25,
+            "start_sample": 90480,
+            "end_sample": 211200
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_qingluo_select": {
+        "cuts": [
+          4.4,
+          6.085,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qingluo",
+            "text": "My herbs are ready.",
+            "instruction": "Warm and reassuring. Speak in one short breath.",
+            "seed": 3103,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 19,
+            "start_sample": 211200,
+            "end_sample": 292080
+          }
+        ]
+      },
+      "voice_qingluo_lock": {
+        "cuts": [
+          6.085,
+          7.245,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qingluo",
+            "text": "Stay close.",
+            "instruction": "穿过险地，回头叮嘱，短而坚定。",
+            "seed": 1104,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 292080,
+            "end_sample": 347760
+          }
+        ]
+      },
+      "voice_qingluo_mvp": {
+        "cuts": [
+          7.245,
+          9.64,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qingluo",
+            "text": "[empathetic]No one left behind.",
+            "instruction": "清点完伤员松了口气，轻轻强调一个。",
+            "seed": 1105,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 31,
+            "start_sample": 347760,
+            "end_sample": 462720
+          }
+        ]
+      }
+    }
   }
 }

@@ -1,29 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。三十岁左右的男性炉火武者，明亮激昂，略沙的高男中音，重音短促，劲头十足。",
-  "lines": {
-    "select": "炉火正旺。",
-    "lock": "开炉，出刀！",
-    "mvp": "余烬尚热。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "fenjue": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrfenjue-6dd0454a5e474089b835475f0d3686a6",
+      "voice_prompt": "三十岁左右男武者，偏高男中音，亮、热、带点沙，咬字像打铁一样有弹性，爆发快，尾音也短。守城炉边长大的爽朗脾气。自然标准普通话，干净人声。",
+      "preview_text": "炉火正旺。开炉，出刀！余烬尚热。再添一把火。",
+      "prefix": "myrfenjue"
+    }
   },
   "clips": {
-    "select": [
-      0.78,
-      1.73,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.23,
-      3.83,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      5.66,
-      6.64,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_fenjue_select": {
+        "cuts": [
+          0.0,
+          1.13,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "fenjue",
+            "text": "炉火正旺。",
+            "instruction": "站在炉边招呼同伴，热气扑面，兴致正盛。",
+            "seed": 213,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 54240
+          }
+        ]
+      },
+      "voice_fenjue_lock": {
+        "cuts": [
+          1.13,
+          2.81,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "fenjue",
+            "text": "开炉，出刀！",
+            "instruction": "炉火猛地窜起，干脆发力，控制音量。",
+            "seed": 2214,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 43,
+            "characters": 10,
+            "start_sample": 54240,
+            "end_sample": 134880
+          }
+        ]
+      },
+      "voice_fenjue_mvp": {
+        "cuts": [
+          2.81,
+          5.09,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "fenjue",
+            "text": "余烬尚热。",
+            "instruction": "打完还嫌不够过瘾，喘匀气笑着落句。",
+            "seed": 215,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 134880,
+            "end_sample": 244320
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_fenjue_select": {
+        "cuts": [
+          5.09,
+          7.05,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "fenjue",
+            "text": "The forge runs hot.",
+            "instruction": "Sound eager and proud. Start right away, keep it short.",
+            "seed": 3213,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 19,
+            "start_sample": 244320,
+            "end_sample": 338400
+          }
+        ]
+      },
+      "voice_fenjue_lock": {
+        "cuts": [
+          7.05,
+          9.56,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "fenjue",
+            "text": "[excited]Forge alight. Blade drawn!",
+            "instruction": "先喊开炉，紧接着猛然出刀，短促有劲。",
+            "seed": 1214,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 35,
+            "start_sample": 338400,
+            "end_sample": 458880
+          }
+        ]
+      },
+      "voice_fenjue_mvp": {
+        "cuts": [
+          9.56,
+          12.05,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "fenjue",
+            "text": "The embers still burn.",
+            "instruction": "打完还嫌不够过瘾，喘匀气笑着落句。",
+            "seed": 1215,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 458880,
+            "end_sample": 578400
+          }
+        ]
+      }
+    }
   }
 }

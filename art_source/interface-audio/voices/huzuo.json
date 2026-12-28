@@ -1,0 +1,864 @@
+{
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "huzuo": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrhuzuo-019c25ce86a6499abae64b85f8d0ae43",
+      "voice_prompt": "二十出头的青年男声，明亮偏高，薄而有穿透力，带一点俏皮鼻音。戏班里挂笑面的逗哏，嘴皮子快，擅长扬尾和突然停顿，笑里藏着坏主意。自然标准普通话，干净人声。",
+      "preview_text": "各位看官，今儿个演什么？哎呀，好戏！再来一场！",
+      "prefix": "myrhuzuo"
+    },
+    "huwei": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrhuwei-2b8bcd95e53148609c0aa7b5c87599ed",
+      "voice_prompt": "年轻成年男声，声音低冷偏干，轻微的喉音颗粒，很少漏气。戏班挂哭面的刀客，话少，慢半拍接话，字短如刀，冷幽默藏在落音里。自然标准普通话，干净人声。",
+      "preview_text": "让开。你早就死了。谁准你先走的？下不为例。",
+      "prefix": "myrhuwei"
+    }
+  },
+  "clips": {
+    "zh_cn": {
+      "voice_huzuo_select": {
+        "cuts": [
+          0.0,
+          1.88,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[excited]好戏要开场啦！",
+            "instruction": "开场招徕台下客人，声调飞起来。",
+            "seed": 207,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 0,
+            "end_sample": 90240
+          }
+        ]
+      },
+      "voice_huzuo_lock": {
+        "cuts": [
+          1.88,
+          2.92,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "搭档，上台！",
+            "instruction": "朝侧幕喊搭档，催人上台，带笑。",
+            "seed": 208,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 90240,
+            "end_sample": 140160
+          }
+        ]
+      },
+      "voice_huzuo_mvp": {
+        "cuts": [
+          2.92,
+          4.15,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[mischievously]再来一场！",
+            "instruction": "台下在鼓掌，趁热起哄再演一出。",
+            "seed": 209,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "一场": "yi4 chang3"
+                }
+              ]
+            },
+            "characters": 24,
+            "start_sample": 140160,
+            "end_sample": 199200
+          }
+        ]
+      },
+      "opera_debut": {
+        "cuts": [
+          4.15,
+          9.96,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "各位看官，今儿个演什么？",
+            "instruction": "笑盈盈问满座看客，末尾挑高等人接话。",
+            "seed": 510,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 199200,
+            "end_sample": 316800
+          },
+          {
+            "speaker": "huwei",
+            "text": "送葬。",
+            "instruction": "冷不丁接茬，板着脸吐两个字。",
+            "seed": 511,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 5,
+            "start_sample": 319200,
+            "end_sample": 376560
+          },
+          {
+            "speaker": "huzuo",
+            "text": "哎呀，好戏！",
+            "instruction": "先愣一下，马上兴高采烈地捧场。",
+            "seed": 512,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 378960,
+            "end_sample": 478080
+          }
+        ]
+      },
+      "opera_to_wei": {
+        "cuts": [
+          9.96,
+          11.405,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "该你啦！",
+            "instruction": "兴冲冲催搭档来接戏，短快。",
+            "seed": 564,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 7,
+            "start_sample": 478080,
+            "end_sample": 509520
+          },
+          {
+            "speaker": "huwei",
+            "text": "让开。",
+            "instruction": "擦肩而过，冷淡催人，两个字咬紧。",
+            "seed": 565,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 5,
+            "start_sample": 511920,
+            "end_sample": 547440
+          }
+        ]
+      },
+      "opera_to_zuo": {
+        "cuts": [
+          11.405,
+          13.215,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huwei",
+            "text": "处理干净。",
+            "instruction": "不回头地吩咐，短促冷峻。",
+            "seed": 566,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 547440,
+            "end_sample": 590640
+          },
+          {
+            "speaker": "huzuo",
+            "text": "得嘞！",
+            "instruction": "爽快应声，尾音挑起，一气呵成。",
+            "seed": 567,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 5,
+            "start_sample": 593040,
+            "end_sample": 634320
+          }
+        ]
+      },
+      "opera_double": {
+        "cuts": [
+          13.215,
+          16.25,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "我这出戏演得如何？",
+            "instruction": "向搭档讨夸，轻快地直接发问。",
+            "seed": 2568,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 634320,
+            "end_sample": 726000
+          },
+          {
+            "speaker": "huwei",
+            "text": "[bored]吵。",
+            "instruction": "嫌搭档聒噪，干巴巴挤出一个字。",
+            "seed": 569,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 728400,
+            "end_sample": 780000
+          }
+        ]
+      },
+      "opera_danger": {
+        "cuts": [
+          16.25,
+          21.415,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[panicked]救命救命！要出人命啦！",
+            "instruction": "夸张地喊搭档救场，急得两声连在一起。",
+            "seed": 570,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 30,
+            "start_sample": 780000,
+            "end_sample": 900960
+          },
+          {
+            "speaker": "huwei",
+            "text": "你早就死了。",
+            "instruction": "慢半拍揭穿他，干冷平淡，强调早就。",
+            "seed": 571,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 903360,
+            "end_sample": 1027920
+          }
+        ]
+      },
+      "opera_fallen_zuo": {
+        "cuts": [
+          21.415,
+          24.185,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huwei",
+            "text": "谁准你先走的？",
+            "instruction": "压着怒气质问倒下的搭档，末尾露出痛意。",
+            "seed": 572,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 13,
+            "start_sample": 1027920,
+            "end_sample": 1160880
+          }
+        ]
+      },
+      "opera_fallen_wei": {
+        "cuts": [
+          24.185,
+          32.5,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "喂？喂……别闹了。这出戏，我一个人可演不下去啊。",
+            "instruction": "先试探着叫他，再慌了神，最后强忍哽咽。",
+            "seed": 573,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 42,
+            "start_sample": 1160880,
+            "end_sample": 1560000
+          }
+        ]
+      },
+      "opera_reunion": {
+        "cuts": [
+          32.5,
+          36.22,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "嘿嘿，没想到吧？",
+            "instruction": "劫后余生，笑着逗搭档，尾音轻挑。",
+            "seed": 574,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 1560000,
+            "end_sample": 1678560
+          },
+          {
+            "speaker": "huwei",
+            "text": "下不为例。",
+            "instruction": "嘴硬地训一句，暗自松了口气。",
+            "seed": 575,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 1680960,
+            "end_sample": 1738560
+          }
+        ]
+      },
+      "opera_finale": {
+        "cuts": [
+          36.22,
+          41.255,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "今儿个……就演到这儿？",
+            "instruction": "向搭档确认，轻轻地问一句，略有不舍。",
+            "seed": 10576,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 19,
+            "start_sample": 1738560,
+            "end_sample": 1875360
+          },
+          {
+            "speaker": "huwei",
+            "text": "嗯，谢幕。",
+            "instruction": "难得温和地回应，落音安静。",
+            "seed": 577,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 8,
+            "start_sample": 1877760,
+            "end_sample": 1980240
+          }
+        ]
+      },
+      "opera_qinuo": {
+        "cuts": [
+          41.255,
+          44.935,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "哟，碰见个懂行的！",
+            "instruction": "看到奇诺的机械装置，热络地套近乎。",
+            "seed": 578,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 16,
+            "start_sample": 1980240,
+            "end_sample": 2082240
+          },
+          {
+            "speaker": "huwei",
+            "text": "他没懂。",
+            "instruction": "轻声拆台，毫无波澜。",
+            "seed": 579,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 7,
+            "start_sample": 2084640,
+            "end_sample": 2156880
+          }
+        ]
+      },
+      "opera_yinzhe": {
+        "cuts": [
+          44.935,
+          49.19,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[mischievously]巧了，您身上倒是有好几千个！",
+            "instruction": "反过来打趣蛊师，夸张强调好几千个。",
+            "seed": 580,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 41,
+            "start_sample": 2156880,
+            "end_sample": 2361120
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_huzuo_select": {
+        "cuts": [
+          49.19,
+          50.835,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[excited]Time for the show!",
+            "instruction": "开场招徕台下客人，声调飞起来。",
+            "seed": 1207,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 27,
+            "start_sample": 2361120,
+            "end_sample": 2440080
+          }
+        ]
+      },
+      "voice_huzuo_lock": {
+        "cuts": [
+          50.835,
+          52.755,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "On stage, partner!",
+            "instruction": "朝侧幕喊搭档，催人上台，带笑。",
+            "seed": 1208,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 18,
+            "start_sample": 2440080,
+            "end_sample": 2532240
+          }
+        ]
+      },
+      "voice_huzuo_mvp": {
+        "cuts": [
+          52.755,
+          54.175,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[mischievously]Encore!",
+            "instruction": "台下在鼓掌，趁热起哄再演一出。",
+            "seed": 1209,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 2532240,
+            "end_sample": 2600400
+          }
+        ]
+      },
+      "opera_debut": {
+        "cuts": [
+          54.175,
+          60.3,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "What shall we perform?",
+            "instruction": "笑盈盈问满座看客，末尾挑高等人接话。",
+            "seed": 1561,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 2600400,
+            "end_sample": 2730960
+          },
+          {
+            "speaker": "huwei",
+            "text": "A funeral.",
+            "instruction": "冷不丁接茬，板着脸吐两个字。",
+            "seed": 1562,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 2733360,
+            "end_sample": 2797680
+          },
+          {
+            "speaker": "huzuo",
+            "text": "What a show!",
+            "instruction": "先愣一下，马上兴高采烈地捧场。",
+            "seed": 1563,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 12,
+            "start_sample": 2800080,
+            "end_sample": 2894400
+          }
+        ]
+      },
+      "opera_to_wei": {
+        "cuts": [
+          60.3,
+          62.77,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "Your turn!",
+            "instruction": "兴冲冲催搭档来接戏，短快。",
+            "seed": 1564,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 2894400,
+            "end_sample": 2934000
+          },
+          {
+            "speaker": "huwei",
+            "text": "Move.",
+            "instruction": "擦肩而过，冷淡催人，两个字咬紧。",
+            "seed": 1565,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 5,
+            "start_sample": 2936400,
+            "end_sample": 3012960
+          }
+        ]
+      },
+      "opera_to_zuo": {
+        "cuts": [
+          62.77,
+          65.02,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huwei",
+            "text": "Clean it up.",
+            "instruction": "不回头地吩咐，短促冷峻。",
+            "seed": 1566,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 12,
+            "start_sample": 3012960,
+            "end_sample": 3058320
+          },
+          {
+            "speaker": "huzuo",
+            "text": "You got it!",
+            "instruction": "爽快应声，尾音挑起，一气呵成。",
+            "seed": 1567,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 3060720,
+            "end_sample": 3120960
+          }
+        ]
+      },
+      "opera_double": {
+        "cuts": [
+          65.02,
+          67.98,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "How was my act?",
+            "instruction": "向搭档讨夸，拿腔问一句，尾巴扬高。",
+            "seed": 1568,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 3120960,
+            "end_sample": 3209760
+          },
+          {
+            "speaker": "huwei",
+            "text": "[bored]Loud.",
+            "instruction": "嫌搭档聒噪，干巴巴挤出一个字。",
+            "seed": 1569,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 12,
+            "start_sample": 3212160,
+            "end_sample": 3263040
+          }
+        ]
+      },
+      "opera_danger": {
+        "cuts": [
+          67.98,
+          73.345,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[panicked]Help! I'm dying!",
+            "instruction": "夸张地喊搭档救场，急得两声连在一起。",
+            "seed": 1570,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 26,
+            "start_sample": 3263040,
+            "end_sample": 3374400
+          },
+          {
+            "speaker": "huwei",
+            "text": "You're already dead.",
+            "instruction": "慢半拍揭穿他，干冷平淡，强调早就。",
+            "seed": 1571,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 20,
+            "start_sample": 3376800,
+            "end_sample": 3520560
+          }
+        ]
+      },
+      "opera_fallen_zuo": {
+        "cuts": [
+          73.345,
+          75.775,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huwei",
+            "text": "Who said you could leave first?",
+            "instruction": "压着怒气质问倒下的搭档，末尾露出痛意。",
+            "seed": 1572,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 31,
+            "start_sample": 3520560,
+            "end_sample": 3637200
+          }
+        ]
+      },
+      "opera_fallen_wei": {
+        "cuts": [
+          75.775,
+          81.09,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "Hey… stop fooling around. I can't do this show alone.",
+            "instruction": "先试探着叫他，再慌了神，最后强忍哽咽。",
+            "seed": 1573,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 53,
+            "start_sample": 3637200,
+            "end_sample": 3892320
+          }
+        ]
+      },
+      "opera_reunion": {
+        "cuts": [
+          81.09,
+          85.775,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "Surprised?",
+            "instruction": "劫后余生，笑着逗搭档，尾音轻挑。",
+            "seed": 1574,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 3892320,
+            "end_sample": 4006560
+          },
+          {
+            "speaker": "huwei",
+            "text": "Just this once.",
+            "instruction": "嘴硬地训一句，暗自松了口气。",
+            "seed": 1575,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 4008960,
+            "end_sample": 4117200
+          }
+        ]
+      },
+      "opera_finale": {
+        "cuts": [
+          85.775,
+          90.21,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "That's it for today?",
+            "instruction": "笑意淡去，舍不得离场，轻声问他。",
+            "seed": 1576,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 20,
+            "start_sample": 4117200,
+            "end_sample": 4214640
+          },
+          {
+            "speaker": "huwei",
+            "text": "Yes. Curtain call.",
+            "instruction": "难得温和地回应，落音安静。",
+            "seed": 1577,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 18,
+            "start_sample": 4217040,
+            "end_sample": 4330080
+          }
+        ]
+      },
+      "opera_qinuo": {
+        "cuts": [
+          90.21,
+          94.09,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "Someone who understands!",
+            "instruction": "看到奇诺的机械装置，热络地套近乎。",
+            "seed": 1578,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 24,
+            "start_sample": 4330080,
+            "end_sample": 4437120
+          },
+          {
+            "speaker": "huwei",
+            "text": "He doesn't.",
+            "instruction": "轻声拆台，毫无波澜。",
+            "seed": 1579,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 4439520,
+            "end_sample": 4516320
+          }
+        ]
+      },
+      "opera_yinzhe": {
+        "cuts": [
+          94.09,
+          96.62,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "huzuo",
+            "text": "[mischievously]Funny, you have thousands of them!",
+            "instruction": "反过来打趣蛊师，夸张强调好几千个。",
+            "seed": 1580,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 49,
+            "start_sample": 4516320,
+            "end_sample": 4637760
+          }
+        ]
+      }
+    }
+  }
+}

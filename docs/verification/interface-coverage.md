@@ -84,7 +84,7 @@
 | [#399](https://github.com/xOyMoveO/MYRIAD/issues/399) | 13 | 6 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮首领和建筑反馈。保留 [#413](https://github.com/xOyMoveO/MYRIAD/pull/413)、[#414](https://github.com/xOyMoveO/MYRIAD/pull/414)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#416](https://github.com/xOyMoveO/MYRIAD/pull/416)、[#418](https://github.com/xOyMoveO/MYRIAD/pull/418) 的键位、命中、击杀、地图和来袭方向。 | 协议 69 战斗夹具与本轮目标栏断言。早期[回应](../../art_source/experience/map/ack-pilot-00.png)和[三杀](../../art_source/experience/kills/triple-pilot.png)来自各自版本。 | 塔和水晶另有樱隙实测，首领遮挡与远距细节待验。全角色状态、雾罩与团战信息密度需复核。 |
 | [#400](https://github.com/xOyMoveO/MYRIAD/issues/400) | 4 | 3 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 两段各 100 刻，胜负冻结后 100 刻返厅。 | arena_fixture、match_assists、双端少人实机，含备战回执和离泉拦截。 | 正式地图镜头、实机重连、平局、无责重开和管理员终止的收益核对待补。 |
 | [#401](https://github.com/xOyMoveO/MYRIAD/issues/401) | 7 | 5 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮伤害来源对比、事件详情。提供荣誉、历史、导出、点赞、再排。 | match_assists、ResultArchiveChecks、ResultMetricsChecks。短局与六席合成战报分开。 | 缺按技能拆分的伤害。自然长局评级、点赞、再组队和导出隐私需人验。 |
-| [#402](https://github.com/xOyMoveO/MYRIAD/issues/402) | 0 | 4 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 原创音乐、音效、角色语音、抢占与字幕。 | [声音清单](../../art_source/interface-audio/README.md)含 9 段音乐、7 个音效、18 角 41 条中文录音，20 角均有字幕。 | 缺 19 条角色录音和中文战局播报，部分击杀保留英文。音色、混音、连续操作和静音需听审。 |
+| [#402](https://github.com/xOyMoveO/MYRIAD/issues/402) | 0 | 4 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 原创音乐、音效、角色语音、抢占与字幕。 | [声音清单](../../art_source/interface-audio/README.md)含 9 段音乐、7 个音效、20 席的 60 个界面事件均有中英文录音与字幕。 | 缺中文战局播报，部分击杀保留英文。音色、混音、连续操作和静音需听审。 |
 | [#403](https://github.com/xOyMoveO/MYRIAD/issues/403) | 2 | 6 | 1 | [#411](https://github.com/xOyMoveO/MYRIAD/pull/411)、[#412](https://github.com/xOyMoveO/MYRIAD/pull/412)、[#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 原生接入、协议协商、参与范围、旧偏好迁移与回退。 | 早期普通服与联动夹具、标题和设置多比例、协议 69 局部 CPU 采样。 | 正式团战 CPU/GPU、整帧对照、输入响应、长期资源稳定性、低配、真实次元之界和第三方组合待验。 |
 
 ### 协议 69 · #420 集成基线
@@ -170,7 +170,7 @@
 - **双端**指 `db0e8251` 的 `scene:match-clock`，采集编号 `20261227-125344-25b6c0af`，双客户端各 1708×960、GUI 3。使用合成地图完成 1v1 提议、轮选、准备和开战。主控端收到两次交易成功回执，尝试传送离泉后位置回到原范围。战斗约两秒，服务端用伤害命令摧毁两塔和水晶，双方分别收到胜、负演出并返厅。两端各写入一局、两席、四条事件的历史，短局没有评级。尚缺自然决胜、长局和断线完整验证。部分开场镜头只能看到天空，需在正式地图复测。
 - **双端·赛后**对应同轮的 `party/table-*`、`compare-pilot`、`personal-pilot`、`events-pilot` 与 `history-observer` 截图。旧版个人页将零经验图例显示为 1，已分离绘图除数与显示值。合影底图、遮挡、战绩布局和组队按钮后续已调整，需重采。**双端·组队**记录大厅邀请、接受、准备、整队报名及退出。两名测试玩家原为对手，未验证从结算直接邀请上局队友。
 - 自动列中的短测试名对应 `myriad:<测试名>`。可用 `python tools/fabric/run-ci-gametests.py --offline <测试名>` 独立复跑，以 XML 与执行日志核对用例数。早期 `arena_fixture` 的刷新时间断言和 `rivet`、`combat_feedback` 的编译中断在复跑通过。早期 `battle_tuning` 在本分支及基线均触发殷蛰技能消耗断言，按殷蛰技能真实逐阶消耗修订测试后，复跑 `battle_tuning`、`arena_fixture`、`combat_feedback`、`rift_crab_minimap` 四项全通过。
-- **声音检查**指 [音频母版与导出清单](../../art_source/interface-audio/README.md) 中的离线检查，本轮核对了 57 个 Ogg 文件及 17 项事件策略。语音字幕与实录分别核对，未录音条目见母版清单。声音尚待真人在游戏中审听。
+- **声音检查**指 [音频母版与导出清单](../../art_source/interface-audio/README.md) 中的离线检查，核对 188 个 Ogg 文件及 18 项事件策略。角色语音含双语界面 120 条、专属对白与短报 52 条。声音尚待真人在游戏中审听。
 
 - `ResultArchiveChecks` 用临时目录及合成记录独立验证重复包、服务器与账号隔离、重连后读取、筛选、101 场轮转、匿名 CSV 和清除。未连接真实服务器。
 - `ResultCard` 的离线导出检查使用两名角色的合成战绩，核对 900×1600、1600×900 PNG 可读及排版。导出只含本机角色、结果、地图、时长、荣誉及贡献字段，不含名称、地址或私人评级。
@@ -339,7 +339,7 @@
 | Q13 | #402 | 01、03、04、08 | 新增 | 部分 | `InterfaceAudio` 与 `AudioPolicy` 限制扫过叠音，部分控件仍沿用原声 | 声音母版与音量设置 | 连续横扫按钮、连点确认并切静音 | 部分（声音检查） | 待验 | 待验 |
 | Q85 | #402 | 06、08 | 新增 | 部分 | `InterfaceAudio` 与 `AudioPolicy` 处理字幕、过期和抢占。中文播报录音未齐，缺录音时按字幕规则处理 | 音源、音量与公开事件 | 首杀和水晶警报相继发生，静音后复核字幕 | 部分（声音检查） | 待验 | 待验 |
 | Q116 | #402 | 全流程 | 新增 | 部分 | `MatchBgm` 统一场景曲目与切场，主题变体和重复进入的听感待验 | 原创音频母版与分类音量 | 标题到赛后连续切场，检查主曲重复、淡入淡出和静音 | 部分（声音检查） | 待验 | 待验 |
-| Q117 | #402 | 05、08 | 新增 | 部分 | `InterfaceAudio` 支持选中、锁定和 MVP 语音与双语字幕，部分角色录音及其他动作语音待补 | 角色语音与本地语言 | 快速换人、跳过、断线再进，核对角色和字幕 | 部分（声音检查） | 待验 | 待验 |
+| Q117 | #402 | 05、08 | 新增 | 部分 | `InterfaceAudio` 支持选中、锁定和 MVP 语音与双语字幕，20 席三类事件均有双语录音，实际切场与连续操作待验 | 角色语音与本地语言 | 快速换人、跳过、断线再进，核对角色和字幕 | 部分（声音检查） | 待验 | 待验 |
 
 ## [#403 原生接入、兼容回退与性能验收](https://github.com/xOyMoveO/MYRIAD/issues/403)
 
