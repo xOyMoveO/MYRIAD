@@ -29,12 +29,15 @@ final class Formation extends QinuoRework.Art {
     @Override public void release(Cast c) {
         var s = QinuoState.of(c.player);
         if (s.recallAll) {
-            for (var gun : s.guns) gun.recall(s);
+            boolean any=false;
+            for (var gun : s.guns) if (gun.placed() || gun.phase==Drone.Phase.FLIGHT) { gun.recall(s); any=true; }
+            if (any) OrbitView.sound(s,"recall",.52f,.94f);
         } else if (s.p.isShiftKeyDown()) {
             s.selected ^= 1;
+            OrbitView.sound(s,"link",.24f,1.40f);
         } else {
             var aimed = s.aimed(28);
-            if (aimed != null) { aimed.recall(s); return; }
+            if (aimed != null) { OrbitView.sound(s,aimed.pos,"recall",.50f,1.04f); aimed.recall(s); return; }
             Vec3 at = c.point;
             if (at == null || !AbilityTargeting.legalGround(s.p,at,12,true)) return;
             Drone gun = s.guns[s.selected];

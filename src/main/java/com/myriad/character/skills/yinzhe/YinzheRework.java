@@ -103,7 +103,7 @@ public final class YinzheRework {
             x.qUntil = 0;
             c.buff("yz_chain", 0);
             boolean pierce = x.transformed();
-            GuVisuals.sound(c, "slash", 1.18f);
+            GuVisuals.sound(c, "thrust", .64f, pierce ? .95f : 1.04f);
             GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 9);
             c.buff("yz_motion_2", 9);
             AbilityVisuals.arc(c, c.player.position(), pierce ? 4.4 : 4.0, pierce ? 46 : 34);
@@ -160,6 +160,7 @@ public final class YinzheRework {
                     next.expires = Math.min(c.now() + 120, old.expires + 20);
                     GuVisuals.mark(c, e.getKey(), 8);
                     GuVisuals.mark(c, to, 15);
+                    GuVisuals.sound(c, "transfer", .62f, 1f);
                     GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.ECHO, 9);
                     c.trail(e.getKey().getEyePosition(), to.getEyePosition());
                     return;
@@ -223,7 +224,7 @@ public final class YinzheRework {
             return;
         }
         if (held) {
-            GuVisuals.sound(c, "chain", 1.15f);
+            GuVisuals.sound(c, "chain", .64f, 1.0f);
             GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 10);
             double speed = 1.0 / com.myriad.combat.HeroProjectileTuning.SPEED; // 20 blocks/s exact
             c.actionProjectileToFirst(7, speed, .35, (host, point) -> {
@@ -233,6 +234,7 @@ public final class YinzheRework {
                 v.layers = mature ? 10 : v.layers - 3;
                 v.refresh(c.now());
                 GuVisuals.mark(c, host, v.layers);
+                GuVisuals.sound(c, "chain", .55f, 1.22f);
                 GuVisuals.contact(c.player, 75);
                 c.trail(host.getEyePosition(), c.player.getEyePosition());
                 AbilityVisuals.burst(c, point, mature ? 1.35 : 0.95);
@@ -247,6 +249,7 @@ public final class YinzheRework {
         int n = Math.min(5, v.layers);
         v.layers = mature ? 0 : v.layers - n;
         GuVisuals.mark(c, t, v.layers);
+        GuVisuals.sound(c, "drain", mature ? .70f : .60f, mature ? .94f : 1.05f);
         GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.ECHO, 9);
         if (c.damage(t, 5 + 10 * c.rank + .10f * n * c.totalPhysicalAttack + .15f * c.totalSpellPower, Kind.MAGIC)) {
             GuVisuals.contact(c.player, mature ? 85 : 55);
@@ -277,6 +280,7 @@ public final class YinzheRework {
         @Override public void recast(Cast c) {
             GuState.of(c.player).leapUntil=0;
             c.buff("yz_jump",0);
+            GuVisuals.sound(c, "leap", .60f, 1.15f);
             leap(c,true);
         }
         private void leap(Cast c,boolean again) {
@@ -330,7 +334,7 @@ public final class YinzheRework {
             var x = GuState.of(c.player);
             x.shellUntil = 0;
             c.buff("yz_shell", 0);
-            GuVisuals.sound(c, "shell", 1.25f);
+            GuVisuals.sound(c, "shell", .58f, 1.24f);
             ModShieldSystem.removeSource(c.player, getId() + "/" + c.player.getUUID());
             AbilityRuntime.cleanseSlows(c.player);
             if (x.transformed()) x.shedUntil = c.now() + 20;
@@ -342,7 +346,7 @@ public final class YinzheRework {
         x.shellUntil = 0;
         c.buff("yz_shell", 0);
         if (x.transformed()) x.shedUntil = c.now() + 20;
-        GuVisuals.sound(c, "burst", expired ? 1.0f : 1.18f);
+        GuVisuals.sound(c, "shell_burst", .68f, expired ? 1.0f : 1.14f);
         AbilityVisuals.burst(c, c.player.position().add(0, .6, 0), expired ? 3 : 4);
         if (expired) {
             for (var t : c.enemies(c.player.position(), 3))
@@ -380,6 +384,7 @@ public final class YinzheRework {
             var host = GuState.target(c, 5);
             if (host == null) return;
             c.memory().target = host.getUUID();
+            GuVisuals.sound(c, "devour_lock", .66f, 1f);
             GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.LINE_READY, 9);
             AbilityVisuals.warning(c, host.position(), 1.35, 9);
         }
@@ -416,6 +421,7 @@ public final class YinzheRework {
         Hive(Definition d) { super(d); }
         @Override public int commitWindupTicks() { return 10; }
         @Override public void preparing(Cast c) {
+            GuVisuals.sound(c, "shell", .64f, .78f);
             GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.DOME, 10);
             AbilityVisuals.warning(c, c.player.position(), 6 + c.rank, 10);
         }

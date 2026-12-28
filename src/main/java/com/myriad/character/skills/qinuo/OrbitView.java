@@ -49,8 +49,22 @@ final class OrbitView {
                 (int)Math.max(0,4+s.lastShot-now),(int)(100*s.spread),s.aggressor!=null && s.lastHit+25>now?(int)s.incoming+181:0,
                 s.assembling?(int)Math.ceil(s.remaining()):0,(int)Math.max(0,q-now),(int)Math.max(0,w-now),s.alarm);
     }
+    static void sound(QinuoState s,String cue,float volume,float pitch) {
+        s.level.playSound(null,s.p,ModSounds.qinuo(cue),SoundSource.PLAYERS,volume,pitch);
+    }
+    static void sound(QinuoState s,Vec3 at,String cue,float volume,float pitch) {
+        s.level.playSound(null,at.x,at.y,at.z,ModSounds.qinuo(cue),SoundSource.PLAYERS,volume,pitch);
+    }
     static void sound(QinuoState s,String cue) {
-        s.level.playSound(null,s.p,ModSounds.qinuo(cue),SoundSource.PLAYERS,cue.equals("shot")?.20f:.56f,cue.equals("repair")?1.32f:cue.equals("fort")?.78f:1);
+        float volume = switch(cue) {
+            case "shot" -> .24f;
+            case "chirp" -> .42f;
+            case "reload" -> .46f;
+            case "assemble","fort" -> .76f;
+            case "salvo","finale" -> .82f;
+            default -> .56f;
+        };
+        sound(s,cue,volume,1f);
         switch(cue) {
             case "perfect" -> voice(s,"zero");
             case "deploy" -> {

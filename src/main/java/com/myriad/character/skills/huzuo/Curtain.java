@@ -17,10 +17,11 @@ final class Curtain extends HuzuoRework.Art {
     @Override void cast(TwinState s,Cast c) {
         var from=s.p.position();
         s.busy=Long.MAX_VALUE;
-        s.cue("paper",from);
+        s.cue("paper",from,.54f,.95f);
         c.actionLater(7,()->{
             s.busy=0;
             if (!s.partnerAlive() || s.controlled() || s.solo.pending()) return;
+            s.cue("curtain",from,.80f,1f);
             int count=TwinRules.actors(c.rank);
             var troupe=s.company;
             int ticks=80+20*c.rank;

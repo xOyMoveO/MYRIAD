@@ -52,6 +52,7 @@ final class Fortress extends QinuoRework.Art {
         var s=QinuoState.of(c.player);
         Vec3 at=s.p.position().add(0,1,0);
         AbilityVisuals.beam(c,s.guns[0].pos,s.guns[1].pos,.08);
+        OrbitView.sound(s,"charge",.52f,.90f);
         Runnable refund=()->c.data.setCooldown(getId(),0);
         s.windup(12,12,()->{
             if (!legal(s,at)) { refund.run(); return; }
@@ -64,6 +65,7 @@ final class Fortress extends QinuoRework.Art {
         s.switching=4;
         s.switchAt=s.now()+7;
         s.anchor=s.p.position();
+        OrbitView.sound(s,s.base.core,"link",.54f,.86f);
     }
     static void collapse(QinuoState s) {
         if (s.mode==4 || s.switching==4) s.leave();
@@ -73,13 +75,15 @@ final class Fortress extends QinuoRework.Art {
         var b=s.base;
         if ((!b.finishing && s.now()>=b.end) || b.hp<=0 || !s.guns[0].placed() || !s.guns[1].placed()) {
             if (b.hp>0 && s.now()>=b.end) s.lesson(6);
+            if (b.hp<=0) OrbitView.sound(s,b.core,"break",.62f,.84f);
+            else if (!b.finishing) OrbitView.sound(s,b.core,"recall",.48f,.82f);
             collapse(s);
         }
     }
     static void command(QinuoState s,int key) {
         var b=s.base;
         if (b==null) { s.leave(); return; }
-        if (key==2) { s.switching=-1; s.switchAt=s.now()+7; return; }
+        if (key==2) { OrbitView.sound(s,b.core,"link",.36f,.78f); s.switching=-1; s.switchAt=s.now()+7; return; }
         var c=s.context(7);
         if (key==1 && b.w<=s.now() && b.wall>0) {
             Vec3 mid=b.left.lerp(b.right,.5);
@@ -88,6 +92,7 @@ final class Fortress extends QinuoRework.Art {
             b.left=mid.subtract(half);
             b.right=mid.add(half);
             b.w=s.now()+60;
+            OrbitView.sound(s,b.core,"barrier",.58f,1f);
             return;
         }
         if (key!=3 && (key!=0 || b.q>s.now())) return;
@@ -98,6 +103,7 @@ final class Fortress extends QinuoRework.Art {
         if (!salvo) b.q=s.now()+80;
         else b.finishing=true;
         AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,at,at.add(0,1,0),3,359,ticks,false);
+        OrbitView.sound(s,b.core.lerp(at,.35),"charge",salvo?.60f:.52f,salvo?.82f:.96f);
         s.windup(ticks,ticks,()->{
             if (s.base!=b) return;
             for (var from:salvo?new Vec3[]{b.a,b.b,b.core}:new Vec3[]{b.core}) {
@@ -105,7 +111,7 @@ final class Fortress extends QinuoRework.Art {
                 AbilityVisuals.beam(c,from,at,.2);
                 OrbitShot.area(s,c,at,3,(salvo?.55:1.10)*k(b.rank));
             }
-            OrbitView.sound(s,"salvo");
+            OrbitView.sound(s,b.core.lerp(at,.35),salvo?"salvo":"blast",salvo?.86f:.74f,1f);
             if (salvo) { s.lesson(6); collapse(s); }
         },()->{ if (salvo) collapse(s); });
     }

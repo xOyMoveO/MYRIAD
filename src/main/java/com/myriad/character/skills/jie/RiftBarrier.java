@@ -82,7 +82,7 @@ final class RiftBarrier extends JieRework.Art {
         var s = JieState.of(c.player);
         s.casting = true;
         JieAudio.pose(c.player, Move.CLEAVE, 10);
-        JieAudio.play(c.player, "tear", .92f);
+        JieAudio.play(c.player, "tear", .56f, .96f);
         c.actionLater(4, () -> {
             s.casting = false;
             if (c.data.getBuff("g1_stun") == 0) activate(c);
@@ -104,7 +104,7 @@ final class RiftBarrier extends JieRework.Art {
         }
         JieBlade.refresh(p);
         JieAudio.pose(p, Move.BOUNDARY, 11);
-        JieAudio.play(p, "pulse", 1.05f);
+        JieAudio.play(p, "pulse", .64f, 1.04f);
         AbilityVisuals.arc(c, p.position(), 3.6, 130);
         AbilityVisuals.burst(c, p.position().add(c.forward(1.6)).add(0, .9, 0), 1.35);
         PlayerDataProvider.syncToClient(p);
@@ -132,8 +132,7 @@ final class RiftBarrier extends JieRework.Art {
 
         p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), true);
         JieAudio.pose(p, empowered ? Move.FINAL : step == 1 ? Move.IAI_SWEEP : step == 2 ? Move.IAI_BACK : Move.RECAST_LIFT, 13);
-        JieAudio.play(p, "tear", step == 3 ? .78f : empowered ? .88f : 1.04f);
-        JieAudio.play(p, "pulse", step == 3 ? .92f : 1.15f);
+        JieAudio.play(p, "wave", empowered ? .64f : step == 3 ? .58f : .50f, step == 3 ? .88f : empowered ? .94f : 1.04f);
         AbilityVisuals.emit(c, 8, start, visualEnd, halfWidth, encodedAngle, travelTicks + 3, false);
 
         var wave = new Wave(c, start, dir, right, up, effectiveReach, halfWidth, mult, step == 3, empowered, SolitarySky.layer(p));
@@ -208,7 +207,7 @@ final class RiftBarrier extends JieRework.Art {
                     if (!impacted) {
                         impacted = true;
                         JieAudio.contact(p, empowered ? 80 : 60);
-                        JieAudio.play(p, "hit", empowered ? 1.12f : 1.0f);
+                        JieAudio.play(p, targetCenter, "hit", empowered ? .62f : .52f, empowered ? 1.08f : 1.0f);
                     }
                 }
             }
@@ -249,7 +248,8 @@ final class RiftBarrier extends JieRework.Art {
             state.seam = null;
             Vec3 mid = from.lerp(to, .5);
             double halfLen = Math.max(1.0, from.distanceTo(to) * .5);
-            JieAudio.play(c.player, "tear", .82f);
+            JieAudio.play(c.player, mid, "tear", .72f, .86f);
+            JieAudio.play(c.player, mid, "pulse", .62f, 1.05f);
             AbilityVisuals.emit(c, 5, from, to, 1.35, 0, 12, false);
             AbilityVisuals.burst(c, mid, 1.9);
             for (var t : c.enemies(mid, halfLen + 2.2)) {

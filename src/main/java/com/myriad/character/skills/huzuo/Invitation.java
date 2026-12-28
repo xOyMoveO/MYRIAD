@@ -38,15 +38,17 @@ final class Invitation extends HuzuoRework.Art {
         s.reveal();
         if (!s.wei) {
             s.ropeUntil=0;
+            s.cue("rope_pull",s.p.position(),s.strongRope?.66f:.56f,s.strongRope?.96f:1.04f);
             pull(s,s.rope,s.strongRope?3:1.5);
         } else {
             s.leap=0;
+            s.cue("cross",s.p.position(),.64f,1.04f);
             c.actionDash(s.forward().scale(3),4,.45,(t,b)->c.damage(t,(float)(.5*TwinRules.q(true,c.rank,s.ad(true))),DamageCalc.Kind.PHYSICAL),()->{},false,false);
         }
     }
     @Override void cast(TwinState s,Cast c) {
         if (!s.wei) {
-            s.cue("dart",s.p.position());
+            s.cue("dart",s.p.position(),.56f,.96f);
             c.actionProjectile(11,1.2,.22,false,false,(t,b)->{
                 if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)) return;
                 var from=s.body(false);
@@ -58,7 +60,7 @@ final class Invitation extends HuzuoRework.Art {
                 AbilityVisuals.beam(c,from.getEyePosition(),t.getBoundingBox().getCenter(),.08);
             });
         } else {
-            s.cue("blade",s.p.position());
+            s.cue("blade",s.p.position(),.58f,.98f);
             c.actionDashFirst(s.forward().scale(4),4,.5,t->{
                 boolean back=c.behind(t);
                 if (c.damage(t,(float)(TwinRules.q(true,c.rank,s.ad(true))+(back?.25*s.bonusAd():0)),DamageCalc.Kind.PHYSICAL)) {

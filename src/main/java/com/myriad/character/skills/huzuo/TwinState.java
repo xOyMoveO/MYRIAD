@@ -196,7 +196,10 @@ public final class TwinState {
         data.setCooldown(key,(int)Math.ceil(.6*data.getCooldown(key)));
     }
     void cue(String name,Vec3 at) {
-        level.playSound(null,BlockPos.containing(at),ModSounds.opera(name),net.minecraft.sounds.SoundSource.PLAYERS,.62f,1);
+        cue(name,at,.62f,1f);
+    }
+    void cue(String name,Vec3 at,float volume,float pitch) {
+        level.playSound(null,BlockPos.containing(at),ModSounds.opera(name),net.minecraft.sounds.SoundSource.PLAYERS,volume,pitch);
     }
     void ring(Vec3 at,double r) { AbilityVisuals.burst(context(0),at,r); }
     void learn(int step) { if (step==lesson && TrainingGround.isTraining(p)) lesson++; }
@@ -242,6 +245,7 @@ public final class TwinState {
         if (!wei && arrival>now() && !solo()) {
             company.add(p.position(),false,Company.Kind.ENTRY,30,Vec3.ZERO);
             if (enhanced) company.add(p.position().add(forward().z,0,-forward().x),false,Company.Kind.ENTRY,30,Vec3.ZERO);
+            cue("paper",p.position(),.46f,1.08f);
             arrival=0;
         }
     }
@@ -281,7 +285,10 @@ public final class TwinState {
         work=transition.ticks();
         launch=now();
         buffer=false;
-        if (transition.lockUltimate()) AbilityVisuals.pillar(context(0),actor.position(),1.9);
+        if (transition.lockUltimate()) {
+            AbilityVisuals.pillar(context(0),actor.position(),1.9);
+            cue("mask_swap",actor.position(),.52f,.95f);
+        }
     }
     void swap(boolean forced) {
         var from=p.position();
@@ -321,7 +328,7 @@ public final class TwinState {
             if (close) chain.enhanced=false;
             if (rank(1)>0) company.add(from,!wei,Company.Kind.TRICK,30,Vec3.ZERO);
             learn(0);
-            cue(wei?"blade":"bell",to);
+            cue(wei?"swap_wei":"bell",to,wei?.70f:.62f,1f);
             lines.say(wei?"to_wei":"to_zuo",false);
         }
         transition=null;

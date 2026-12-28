@@ -16,6 +16,7 @@ final class Resonance extends QinuoRework.Art {
             s.stacks = 0;
             s.resonating = null;
             s.mag.credit(s.gun());
+            OrbitView.sound(s,"resonance",.56f,1f);
             for (var gun : s.guns) if (gun.escort()) gun.volley(s, target, false);
             return;
         } else if (s.lastRifle != rifle) s.stacks++;

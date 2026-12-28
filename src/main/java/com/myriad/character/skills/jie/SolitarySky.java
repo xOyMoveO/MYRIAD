@@ -54,6 +54,7 @@ final class SolitarySky extends JieRework.Art {
         var s=JieState.of(p);
         s.casting=true;
         JieAudio.pose(p,Move.DOME,14);
+        JieAudio.play(p,"enter",.48f,.88f);
         c.actionWhile(9,t->{
             JieState.preview(c, p.position(), p.position().add(c.forward(1)), 4, 360);
             if (target==null || c.data.getBuff("g1_stun")>0 || t>=9 && !legal(c,target)) {
@@ -100,7 +101,7 @@ final class SolitarySky extends JieRework.Art {
         }
 
         void open() {
-        JieAudio.play(owner,"duel",.68f);
+            JieAudio.play(owner,"duel",.80f,1f);
             JieAudio.voice(owner,"alone");
             int ticks=(int)(end-c.now());
         JieAudio.pose(owner,Move.FIELD_SHIELD,ticks);
@@ -171,6 +172,7 @@ final class SolitarySky extends JieRework.Art {
                 if (!p.isRemoved()) PlayerDataProvider.syncToClient(p);
             }
             if (inner && owner.isAlive() && !owner.hasDisconnected()) RiftWalk.reward(owner,state);
+            else if (owner.isAlive() && !owner.hasDisconnected()) JieAudio.play(owner,"emerge",.46f,.86f);
         }
     }
 }

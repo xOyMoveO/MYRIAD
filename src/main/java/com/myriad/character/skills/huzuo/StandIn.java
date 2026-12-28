@@ -13,11 +13,12 @@ final class StandIn extends HuzuoRework.Art {
         if (s.wei) {
             s.hide(35+5*c.rank);
             s.ambush=s.veilUntil;
+            s.cue("veil",s.p.position(),.58f,1f);
         } else {
             var v=s.forward().scale((2.5+.5*c.rank)/20);
             s.company.add(s.p.position(),false,Company.Kind.RUNNER,80,v);
             if (s.solo()) s.company.add(s.p.position(),false,Company.Kind.WHITE,80,v.yRot(.8f));
-            s.cue("paper",s.p.position());
+            s.cue("paper",s.p.position(),.58f,1f);
         }
     }
 }

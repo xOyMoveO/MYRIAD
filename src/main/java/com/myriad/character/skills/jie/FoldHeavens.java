@@ -29,6 +29,7 @@ final class FoldHeavens extends JieRework.Art {
     @Override public void release(Cast c) {
         var fold = new Fold(c);
         JieAudio.pose(c.player,Move.LINE_READY,16);
+        JieAudio.play(c.player,"enter",.52f,.84f);
         fold.lockMovement(32);
         if (RiftWalk.exitFor(c,fold::collapse)) {
             c.repeat(13,1,age->{ if (JieState.outside(c.player)) fold.warn(age); });
@@ -99,8 +100,8 @@ final class FoldHeavens extends JieRework.Art {
             }
         }
         void collapse() {
-        JieAudio.pose(c.player,Move.LINE,21);
-        JieAudio.play(c.player,"fold",1);
+            JieAudio.pose(c.player,Move.LINE,21);
+            JieAudio.play(c.player,"fold",.72f,1f);
             state.casting=true;
             lockMovement(18);
             c.actionWhile(16,t->{
@@ -123,6 +124,7 @@ final class FoldHeavens extends JieRework.Art {
                 if(t<16) return true;
                 state.casting=false;
                 unlockMovement();
+                JieAudio.play(c.player,"fold_slam",.88f,1f);
                 for(var target:c.enemies(from,10))
                     if(within(c,from,dir,target.position(),1.5) && JieCombat.hit(c,target,TOTAL.value(c)*.7f)) JieAudio.contact(c.player,120);
                 AbilityVisuals.emit(c,5,from.add(dir).add(0,.7,0),from.add(dir.scale(9)).add(0,.7,0),1.5,0,14,false);

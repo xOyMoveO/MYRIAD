@@ -2,13 +2,34 @@
   "yinzhe_bite": {
     "subtitle": "subtitles.myriad.yinzhe_bite",
     "sounds": [
-      "myriad:yinzhe/bite"
+      "myriad:yinzhe/bite_1",
+      "myriad:yinzhe/bite_2"
     ]
   },
   "yinzhe_slash": {
     "subtitle": "subtitles.myriad.yinzhe_slash",
     "sounds": [
-      "myriad:yinzhe/slash"
+      "myriad:yinzhe/slash_1",
+      "myriad:yinzhe/slash_2",
+      "myriad:yinzhe/slash_3"
+    ]
+  },
+  "yinzhe_sweep": {
+    "subtitle": "subtitles.myriad.yinzhe_sweep",
+    "sounds": [
+      "myriad:yinzhe/sweep"
+    ]
+  },
+  "yinzhe_thrust": {
+    "subtitle": "subtitles.myriad.yinzhe_thrust",
+    "sounds": [
+      "myriad:yinzhe/thrust"
+    ]
+  },
+  "yinzhe_drain": {
+    "subtitle": "subtitles.myriad.yinzhe_drain",
+    "sounds": [
+      "myriad:yinzhe/drain"
     ]
   },
   "yinzhe_chain": {
@@ -17,16 +38,35 @@
       "myriad:yinzhe/chain"
     ]
   },
+  "yinzhe_transfer": {
+    "subtitle": "subtitles.myriad.yinzhe_transfer",
+    "sounds": [
+      "myriad:yinzhe/transfer"
+    ]
+  },
   "yinzhe_leap": {
     "subtitle": "subtitles.myriad.yinzhe_leap",
     "sounds": [
-      "myriad:yinzhe/leap"
+      "myriad:yinzhe/leap_1",
+      "myriad:yinzhe/leap_2"
     ]
   },
   "yinzhe_shell": {
     "subtitle": "subtitles.myriad.yinzhe_shell",
     "sounds": [
       "myriad:yinzhe/shell"
+    ]
+  },
+  "yinzhe_shell_burst": {
+    "subtitle": "subtitles.myriad.yinzhe_shell_burst",
+    "sounds": [
+      "myriad:yinzhe/shell_burst"
+    ]
+  },
+  "yinzhe_devour_lock": {
+    "subtitle": "subtitles.myriad.yinzhe_devour_lock",
+    "sounds": [
+      "myriad:yinzhe/devour_lock"
     ]
   },
   "yinzhe_burst": {
@@ -122,25 +162,74 @@
   "opera_dart": {
     "subtitle": "subtitles.myriad.opera_dart",
     "sounds": [
-      "myriad:opera/dart"
+      "myriad:opera/dart_1",
+      "myriad:opera/dart_2",
+      "myriad:opera/dart_3"
     ]
   },
   "opera_blade": {
     "subtitle": "subtitles.myriad.opera_blade",
     "sounds": [
-      "myriad:opera/blade"
+      "myriad:opera/blade_1",
+      "myriad:opera/blade_2",
+      "myriad:opera/blade_3"
+    ]
+  },
+  "opera_cross": {
+    "subtitle": "subtitles.myriad.opera_cross",
+    "sounds": [
+      "myriad:opera/cross"
+    ]
+  },
+  "opera_rope_pull": {
+    "subtitle": "subtitles.myriad.opera_rope_pull",
+    "sounds": [
+      "myriad:opera/rope_pull"
     ]
   },
   "opera_bell": {
     "subtitle": "subtitles.myriad.opera_bell",
     "sounds": [
-      "myriad:opera/bell"
+      "myriad:opera/bell_1",
+      "myriad:opera/bell_2"
+    ]
+  },
+  "opera_swap_wei": {
+    "subtitle": "subtitles.myriad.opera_swap_wei",
+    "sounds": [
+      "myriad:opera/swap_wei"
     ]
   },
   "opera_paper": {
     "subtitle": "subtitles.myriad.opera_paper",
     "sounds": [
-      "myriad:opera/paper"
+      "myriad:opera/paper_1",
+      "myriad:opera/paper_2"
+    ]
+  },
+  "opera_swap_paper": {
+    "subtitle": "subtitles.myriad.opera_swap_paper",
+    "sounds": [
+      "myriad:opera/swap_paper"
+    ]
+  },
+  "opera_veil": {
+    "subtitle": "subtitles.myriad.opera_veil",
+    "sounds": [
+      "myriad:opera/veil"
+    ]
+  },
+  "opera_dash": {
+    "subtitle": "subtitles.myriad.opera_dash",
+    "sounds": [
+      "myriad:opera/dash_1",
+      "myriad:opera/dash_2"
+    ]
+  },
+  "opera_mask_swap": {
+    "subtitle": "subtitles.myriad.opera_mask_swap",
+    "sounds": [
+      "myriad:opera/mask_swap"
     ]
   },
   "opera_drum": {
@@ -152,19 +241,55 @@
   "opera_gong": {
     "subtitle": "subtitles.myriad.opera_gong",
     "sounds": [
-      "myriad:opera/gong"
+      "myriad:opera/gong_1",
+      "myriad:opera/gong_2",
+      "myriad:opera/gong_3"
+    ]
+  },
+  "opera_applause": {
+    "subtitle": "subtitles.myriad.opera_applause",
+    "sounds": [
+      "myriad:opera/applause"
+    ]
+  },
+  "opera_curtain": {
+    "subtitle": "subtitles.myriad.opera_curtain",
+    "sounds": [
+      "myriad:opera/curtain"
+    ]
+  },
+  "opera_solo_chase": {
+    "subtitle": "subtitles.myriad.opera_solo_chase",
+    "sounds": [
+      "myriad:opera/solo_chase"
+    ]
+  },
+  "opera_solo_curtain": {
+    "subtitle": "subtitles.myriad.opera_solo_curtain",
+    "sounds": [
+      "myriad:opera/solo_curtain"
     ]
   },
   "qinuo_shot": {
     "subtitle": "subtitles.myriad.qinuo_shot",
     "sounds": [
-      "myriad:qinuo/shot"
+      "myriad:qinuo/shot_1",
+      "myriad:qinuo/shot_2",
+      "myriad:qinuo/shot_3"
+    ]
+  },
+  "qinuo_pierce": {
+    "subtitle": "subtitles.myriad.qinuo_pierce",
+    "sounds": [
+      "myriad:qinuo/pierce_1",
+      "myriad:qinuo/pierce_2"
     ]
   },
   "qinuo_rail": {
     "subtitle": "subtitles.myriad.qinuo_rail",
     "sounds": [
-      "myriad:qinuo/rail"
+      "myriad:qinuo/rail_1",
+      "myriad:qinuo/rail_2"
     ]
   },
   "qinuo_reload": {
@@ -179,10 +304,35 @@
       "myriad:qinuo/perfect"
     ]
   },
+  "qinuo_resonance": {
+    "subtitle": "subtitles.myriad.qinuo_resonance",
+    "sounds": [
+      "myriad:qinuo/resonance"
+    ]
+  },
+  "qinuo_mark": {
+    "subtitle": "subtitles.myriad.qinuo_mark",
+    "sounds": [
+      "myriad:qinuo/mark"
+    ]
+  },
+  "qinuo_overclock": {
+    "subtitle": "subtitles.myriad.qinuo_overclock",
+    "sounds": [
+      "myriad:qinuo/overclock"
+    ]
+  },
   "qinuo_deploy": {
     "subtitle": "subtitles.myriad.qinuo_deploy",
     "sounds": [
-      "myriad:qinuo/deploy"
+      "myriad:qinuo/deploy_1",
+      "myriad:qinuo/deploy_2"
+    ]
+  },
+  "qinuo_recall": {
+    "subtitle": "subtitles.myriad.qinuo_recall",
+    "sounds": [
+      "myriad:qinuo/recall"
     ]
   },
   "qinuo_repair": {
@@ -203,10 +353,42 @@
       "myriad:qinuo/assemble"
     ]
   },
+  "qinuo_star": {
+    "subtitle": "subtitles.myriad.qinuo_star",
+    "sounds": [
+      "myriad:qinuo/star"
+    ]
+  },
+  "qinuo_blade": {
+    "subtitle": "subtitles.myriad.qinuo_blade",
+    "sounds": [
+      "myriad:qinuo/blade_1",
+      "myriad:qinuo/blade_2"
+    ]
+  },
+  "qinuo_finale": {
+    "subtitle": "subtitles.myriad.qinuo_finale",
+    "sounds": [
+      "myriad:qinuo/finale"
+    ]
+  },
   "qinuo_fort": {
     "subtitle": "subtitles.myriad.qinuo_fort",
     "sounds": [
       "myriad:qinuo/fort"
+    ]
+  },
+  "qinuo_barrier": {
+    "subtitle": "subtitles.myriad.qinuo_barrier",
+    "sounds": [
+      "myriad:qinuo/barrier"
+    ]
+  },
+  "qinuo_blast": {
+    "subtitle": "subtitles.myriad.qinuo_blast",
+    "sounds": [
+      "myriad:qinuo/blast_1",
+      "myriad:qinuo/blast_2"
     ]
   },
   "qinuo_salvo": {
@@ -218,7 +400,33 @@
   "qinuo_chirp": {
     "subtitle": "subtitles.myriad.qinuo_chirp",
     "sounds": [
-      "myriad:qinuo/chirp"
+      "myriad:qinuo/chirp_1",
+      "myriad:qinuo/chirp_2"
+    ]
+  },
+  "qinuo_boost": {
+    "subtitle": "subtitles.myriad.qinuo_boost",
+    "sounds": [
+      "myriad:qinuo/boost_1",
+      "myriad:qinuo/boost_2"
+    ]
+  },
+  "qinuo_link": {
+    "subtitle": "subtitles.myriad.qinuo_link",
+    "sounds": [
+      "myriad:qinuo/link"
+    ]
+  },
+  "qinuo_sweep": {
+    "subtitle": "subtitles.myriad.qinuo_sweep",
+    "sounds": [
+      "myriad:qinuo/sweep"
+    ]
+  },
+  "qinuo_charge": {
+    "subtitle": "subtitles.myriad.qinuo_charge",
+    "sounds": [
+      "myriad:qinuo/charge"
     ]
   },
   "qinuo_angle": {
@@ -269,16 +477,32 @@
       "myriad:jie/hook"
     ]
   },
+  "jie_backstab": {
+    "subtitle": "subtitles.myriad.jie_backstab",
+    "sounds": [
+      "myriad:jie/backstab"
+    ]
+  },
   "jie_hit": {
     "subtitle": "subtitles.myriad.jie_hit",
     "sounds": [
-      "myriad:jie/hit"
+      "myriad:jie/hit_1",
+      "myriad:jie/hit_2",
+      "myriad:jie/hit_3"
     ]
   },
   "jie_tear": {
     "subtitle": "subtitles.myriad.jie_tear",
     "sounds": [
-      "myriad:jie/tear"
+      "myriad:jie/tear_1",
+      "myriad:jie/tear_2"
+    ]
+  },
+  "jie_wave": {
+    "subtitle": "subtitles.myriad.jie_wave",
+    "sounds": [
+      "myriad:jie/wave_1",
+      "myriad:jie/wave_2"
     ]
   },
   "jie_reset": {
@@ -287,16 +511,25 @@
       "myriad:jie/reset"
     ]
   },
+  "jie_string": {
+    "subtitle": "subtitles.myriad.jie_string",
+    "sounds": [
+      "myriad:jie/string"
+    ]
+  },
   "jie_swing": {
     "subtitle": "subtitles.myriad.jie_swing",
     "sounds": [
-      "myriad:jie/swing"
+      "myriad:jie/swing_1",
+      "myriad:jie/swing_2",
+      "myriad:jie/swing_3"
     ]
   },
   "jie_rise": {
     "subtitle": "subtitles.myriad.jie_rise",
     "sounds": [
-      "myriad:jie/rise"
+      "myriad:jie/rise_1",
+      "myriad:jie/rise_2"
     ]
   },
   "jie_enter": {
@@ -311,16 +544,34 @@
       "myriad:jie/return"
     ]
   },
+  "jie_emerge": {
+    "subtitle": "subtitles.myriad.jie_emerge",
+    "sounds": [
+      "myriad:jie/emerge"
+    ]
+  },
   "jie_fold": {
     "subtitle": "subtitles.myriad.jie_fold",
     "sounds": [
       "myriad:jie/fold"
     ]
   },
+  "jie_fold_slam": {
+    "subtitle": "subtitles.myriad.jie_fold_slam",
+    "sounds": [
+      "myriad:jie/fold_slam"
+    ]
+  },
   "jie_duel": {
     "subtitle": "subtitles.myriad.jie_duel",
     "sounds": [
       "myriad:jie/duel"
+    ]
+  },
+  "jie_execute": {
+    "subtitle": "subtitles.myriad.jie_execute",
+    "sounds": [
+      "myriad:jie/execute"
     ]
   },
   "jie_pulse": {

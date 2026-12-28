@@ -23,6 +23,8 @@ public final class QinuoRework {
     abstract static class Art extends AbilitySkill {
         Art(Definition def) { super(def); }
 
+        @Override public boolean hasOwnCastSound() { return true; }
+
         @Override public boolean canRelease(Cast c) {
             return c.data.skillLevel(getId())>0 && QinuoState.of(c.player).free();
         }

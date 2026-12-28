@@ -63,7 +63,7 @@ public final class BoneEcho extends JieRework.Art {
             double maximum = killer.getAttributeValue(ModAttributes.MAX_MANA);
             data.setMana((float)Math.min(maximum,data.getMana()+.10*maximum));
             data.setBuff("jie_reset",10);
-        JieAudio.play(killer,"reset",1);
+            JieAudio.play(killer,"reset",.68f,1f);
         }
         PlayerDataProvider.syncToClient(killer);
     }

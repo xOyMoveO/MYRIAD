@@ -17,12 +17,13 @@ final class NeuralLink extends QinuoRework.Art {
         Drone gun=s.aimed(18);
         if (gun==null) return;
         s.expires=c.now()+120;
+        OrbitView.sound(s,gun.pos,"link",.58f,1f);
         s.camera(gun.id+1);
     }
     static void command(QinuoState s,int key) {
         var g=s.guns[s.mode-1];
         long now=s.now();
-        if (key==2 || key==3 && s.base!=null) { s.leave(); return; }
+        if (key==2 || key==3 && s.base!=null) { OrbitView.sound(s,"link",.36f,.80f); s.leave(); return; }
         if (s.remaining()>0) return;
         if (key==3) {
             int r=s.rank(7)>0?7:6;
@@ -39,10 +40,15 @@ final class NeuralLink extends QinuoRework.Art {
         if (key==0 && g.qReady<=now && g.available(s)) {
             g.qReady=now+(g.id==0?60:80);
             if (g.id==0) {
+                OrbitView.sound(s,g.pos,"sweep",.58f,1f);
                 for (int i=-2;i<=2;i++) OrbitShot.fire(s,c,g.pos,dir.yRot((float)Math.toRadians(i*15)),g.range(s),.07,1,0,null,null);
             } else {
                 AbilityVisuals.beam(c,g.pos,AbilityGeometry.clip(s.p,g.pos,g.pos.add(dir.scale(25))),.055);
-                s.windup(12,12,()->OrbitShot.fire(s,c,g.pos,dir,25,.80,100,0,null,null),()->{});
+                OrbitView.sound(s,g.pos,"charge",.56f,1f);
+                s.windup(12,12,()->{
+                    OrbitView.sound(s,g.pos,"rail",.70f,.88f);
+                    OrbitShot.fire(s,c,g.pos,dir,25,.80,100,0,null,null);
+                },()->{});
             }
         } else if (key==1 && g.wReady<=now) {
             if (g.id==0) {
@@ -50,7 +56,10 @@ final class NeuralLink extends QinuoRework.Art {
                 if (!OrbitShot.clear(s,g.pos,at) || !AbilityTargeting.canStand(s.p,at.add(0,-1,0))) return;
                 if (s.base!=null) s.p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("qinuo.collapse"));
                 g.move(s,at);
-            } else g.brace=now+40;
+            } else {
+                g.brace=now+40;
+                OrbitView.sound(s,g.pos,"deploy",.52f,.78f);
+            }
             g.wReady=now+80;
         }
     }

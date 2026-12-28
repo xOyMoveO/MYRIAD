@@ -17,19 +17,21 @@ final class GuVisuals {
         WeaponPosePayload.play(p, Move.MARK_TICK, ms);
     }
     static void sound(Cast c, String name, float pitch) {
+        sound(c, name, .58f, pitch);
+    }
+    static void sound(Cast c, String name, float volume, float pitch) {
         c.player.level().playSound(null, c.player, com.myriad.registry.ModSounds.yinzhe(name),
-                net.minecraft.sounds.SoundSource.PLAYERS, .55f, pitch);
+                net.minecraft.sounds.SoundSource.PLAYERS, volume, pitch);
     }
     static void cast(Cast c) {
-        String cue = switch (c.skill.index()) {
-            case 2 -> "slash";
-            case 3 -> "chain";
-            case 4 -> "leap";
-            case 5 -> "shell";
-            case 6 -> "burst";
-            default -> "hive";
-        };
-        sound(c, cue, 1);
+        switch (c.skill.index()) {
+            case 2 -> sound(c, "sweep", .64f, 1f);
+            case 3 -> {} // W plays drain / chain / transfer at resolution
+            case 4 -> sound(c, "leap", .62f, 1f);
+            case 5 -> sound(c, "shell", .62f, 1f);
+            case 6 -> sound(c, "burst", .76f, 1f);
+            default -> sound(c, "hive", .78f, 1f);
+        }
         c.buff("yz_motion_" + c.skill.index(), 10);
         if (c.skill.index() == 2) pose(c.player, Move.CLEAVE, 11);
         else if (c.skill.index() == 4) pose(c.player, Move.STEP, 10);

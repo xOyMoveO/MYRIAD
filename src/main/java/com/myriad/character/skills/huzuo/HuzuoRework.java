@@ -20,6 +20,7 @@ public final class HuzuoRework {
     }
     abstract static class Art extends AbilitySkill {
         Art(Definition def) { super(def); }
+        @Override public boolean hasOwnCastSound() { return true; }
         @Override public float manaCost(int rank) { return getManaCost(); }
         @Override public float manaCost(Cast c) { return TwinRules.cost(index(),TwinState.of(c.player).wei); }
         @Override public int cooldownTicks(Cast c) {
