@@ -38,6 +38,9 @@ public final class IncomingDamage {
         }
     }
 
+    /** Only the damage source of the direct player hit can opt out of vanilla motion sync. */
+    public enum Impact { DEFAULT, KEEP_PLAYER_MOTION }
+
     // Custom flights use the same playerAttack source as melee. Only the directly struck body
     // may consume the segment, once. Neither a nested passive nor a later mark can inherit it.
     private static final ScopedValue<Contact> CONTACT = ScopedValue.newInstance();
@@ -45,28 +48,42 @@ public final class IncomingDamage {
         final ServerPlayer owner;
         final LivingEntity target;
         final Vec3 from, to;
+        final Impact impact;
         boolean used;
 
-        Contact(ServerPlayer owner, LivingEntity target, Vec3 from, Vec3 to) {
+        Contact(ServerPlayer owner, LivingEntity target, Vec3 from, Vec3 to, Impact impact) {
             this.owner = owner;
             this.target = target;
             this.from = from;
             this.to = to;
+            this.impact = impact;
         }
     }
 
     /** Bind only at a visible flight's authoritative collision, never at launch or at a ground blast. */
     public static <T> T flight(ServerPlayer owner, LivingEntity target, Vec3 from, Vec3 to, Supplier<T> action) {
+        return flight(owner, target, from, to, Impact.DEFAULT, action);
+    }
+
+    public static <T> T flight(ServerPlayer owner, LivingEntity target, Vec3 from, Vec3 to, Impact impact, Supplier<T> action) {
         if (!(target instanceof ServerPlayer) || target instanceof AiHeroPlayer) return action.get();
-        var segment = from == null || to == null ? new Contact(owner, target, Vec3.ZERO, Vec3.ZERO)
-                : new Contact(owner, target, from, to);
+        var segment = from == null || to == null ? new Contact(owner, target, Vec3.ZERO, Vec3.ZERO, impact)
+                : new Contact(owner, target, from, to, impact);
         return ScopedValue.where(CONTACT, segment).call(action::get);
+    }
+
+    // Read at source creation, before capture claims the contact and any nested on-hit damage runs.
+    static boolean preservesPlayerMotion(LivingEntity attacker, LivingEntity target) {
+        if (!CONTACT.isBound()) return false;
+        Contact hit = CONTACT.get();
+        return !hit.used && hit.owner == attacker && hit.target == target
+                && hit.impact == Impact.KEEP_PLAYER_MOTION;
     }
 
     /** Explicit melee skill contact. Other typed damage defaults to unknown (area, echo, delayed mark). */
     public static <T> T melee(ServerPlayer owner, LivingEntity target, Supplier<T> action) {
         if (!(target instanceof ServerPlayer) || target instanceof AiHeroPlayer) return action.get();
-        return ScopedValue.where(CONTACT, new Contact(owner, target, null, null)).call(action::get);
+        return ScopedValue.where(CONTACT, new Contact(owner, target, null, null, Impact.DEFAULT)).call(action::get);
     }
 
     static boolean recipient(ServerPlayer victim) {

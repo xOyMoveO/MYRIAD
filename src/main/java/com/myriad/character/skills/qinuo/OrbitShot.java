@@ -27,9 +27,11 @@ final class OrbitShot {
     private double left;
     private boolean dead, earned, marker;
     private final int visual;
+    private final IncomingDamage.Impact motion;
 
     private OrbitShot(QinuoState s,Cast c,Vec3 pos,Vec3 aim,double range,double scale,int limit,
-                      double weight,Drone drone,Consumer<LivingEntity> receipt) {
+                      double weight,Drone drone,Consumer<LivingEntity> receipt,IncomingDamage.Impact motion) {
+        this.motion=motion;
         this.s=s; this.c=c; this.pos=pos; direction=aim.normalize(); left=range;
         this.scale=scale; this.limit=limit; this.weight=weight; this.drone=drone; this.receipt=receipt;
         visual=c.newVisualInstance();
@@ -38,10 +40,14 @@ final class OrbitShot {
     }
     static void fire(QinuoState s,Cast c,Vec3 pos,Vec3 aim,double range,double scale,int limit,
                      double weight,Drone drone,Consumer<LivingEntity> receipt) {
-        if (aim.lengthSqr()>.0001) new OrbitShot(s,c,pos,aim,range,scale,limit,weight,drone,receipt);
+        fire(s,c,pos,aim,range,scale,limit,weight,drone,receipt,IncomingDamage.Impact.DEFAULT);
+    }
+    static void fire(QinuoState s,Cast c,Vec3 pos,Vec3 aim,double range,double scale,int limit,
+                     double weight,Drone drone,Consumer<LivingEntity> receipt,IncomingDamage.Impact motion) {
+        if (aim.lengthSqr()>.0001) new OrbitShot(s,c,pos,aim,range,scale,limit,weight,drone,receipt,motion);
     }
     static void marker(QinuoState s,Cast c,Vec3 dir,Consumer<LivingEntity> hit) {
-        new OrbitShot(s,c,s.p.getEyePosition(),dir,22,.60,1,0,null,hit).marker=true;
+        new OrbitShot(s,c,s.p.getEyePosition(),dir,22,.60,1,0,null,hit,IncomingDamage.Impact.DEFAULT).marker=true;
     }
     static boolean clear(QinuoState s,Vec3 from,Vec3 to) {
         return AbilityGeometry.clip(s.p,from,to).distanceToSqr(to)<1e-6;
@@ -90,7 +96,7 @@ final class OrbitShot {
             if (contact==null) break;
             var target=contact.target();
             contacts.add(target.getUUID());
-            com.myriad.combat.IncomingDamage.flight(s.p, target, pos, end, () -> {
+            IncomingDamage.flight(s.p, target, pos, end, motion, () -> {
                 impact(target, end);
                 return null;
             });

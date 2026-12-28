@@ -273,7 +273,8 @@ public final class QinuoState {
             spread = Math.min(.07,spread+.012);
         }
         OrbitShot.fire(this,c,mode==4?base.core:p.getEyePosition(),aim,rifle?gun.range:mode==3?12:20,
-                scale,rifle && gun==Gun.PIERCE?2:1,rifle?gun.weight():mode==3?1.0/6:0,null,null);
+                scale,rifle && gun==Gun.PIERCE?2:1,rifle?gun.weight():mode==3?1.0/6:0,null,null,
+                IncomingDamage.Impact.KEEP_PLAYER_MOTION);
         OrbitView.sound(this,rifle && gun==Gun.RAIL?"rail":"shot");
     }
     private static void modify(AttributeInstance attr,String suffix,double bonus) {

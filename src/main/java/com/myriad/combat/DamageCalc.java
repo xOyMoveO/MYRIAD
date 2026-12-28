@@ -1,6 +1,7 @@
 package com.myriad.combat;
 
 import com.myriad.combat.effect.DeathRecaps;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -190,9 +191,13 @@ public final class DamageCalc {
         // Continuous beams have their own five-tick cadence, not vanilla's hurt cooldown.
         // Other invulnerability checks and the normal damage event pipeline remain intact.
         if (NO_CRIT.get()) {
+            // markHurt requests a velocity packet even when vanilla knockback is cancelled.
+            // Skip only that request. An explicit skill impulse may already be pending this tick.
+            boolean keepMotion = IncomingDamage.preservesPlayerMotion(attacker, target);
             source = new DamageSource(source.typeHolder(), attacker) {
                 @Override public boolean is(net.minecraft.tags.TagKey<net.minecraft.world.damagesource.DamageType> tag) {
-                    return tag == net.minecraft.tags.DamageTypeTags.BYPASSES_COOLDOWN || super.is(tag);
+                    return tag == DamageTypeTags.BYPASSES_COOLDOWN
+                            || (keepMotion && tag == DamageTypeTags.NO_IMPACT) || super.is(tag);
                 }
             };
         }
