@@ -10,15 +10,15 @@
 | --- | --- |
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
-| `character/ability/` | 通用施法运行时、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
+| `character/ability/` | 通用施法运行时、特效撤销与到期（`AbilityVisualLifetime`）、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
 | `character/skills/<id>/` | 20 名现役角色独立技能实现。殷蛰的施术者状态、毒层时钟和技能分派分别见 `yinzhe/GuState`、`Venom` 和 `YinzheRework`。诡戏双生的操控、在途攻击和救援见 `huzuo/TwinState`、`huzuo/TwinAttack` 和 `huzuo/Solo`。奇诺的比例弹匣、双炮与接管见 `qinuo/OrbitRules`、`qinuo/Drone` 和 `qinuo/QinuoState`。随身炮逐帧肩位与飞行插值见 `qinuo/OrbitPose`。界的隙天、孤天与跨层判定见 `jie/JieState`、`jie/RiftWalk` 和 `jie/SolitarySky`。各角色源码组织（每角色一层平铺；`fenjue/vfx/` 为焚诀独立特效子包，像素火焰图集由 `tools/vfx/textures/FenjuePixels.java` 生成，地火分块和火舌分别见 `FlameGroundFlipbook`、`FlameMajorVfx`。客户端由 `FlameSurfaceProjection` 贴地，`AbilityMeshState` 传递地表坐标，着色器在 `assets/myriad/shaders/core/fenjue_*`）。云笙的双源起手与合击音效见 `yunsheng/SpiritCues`，纸鹤、索节和领域分层见 `yunsheng/SpiritVfxGeometry`，契约与铃台状态见 `yunsheng/CovenantLink`。夜影的影分身、死影倒计时和受击侧表现见 `yingxiao/ShadowClones`、`DeathMark`、`NightVisuals` 和 `NightVfxGeometry`（[验收与回放](../verification/yingxiao.md)）。天刑的观察者视野过滤见 `tianxing/ThunderSkill`，双端剑尖姿态见 `ThunderSwordKinematics`，雷楔和传导顺序见 `tianxing/ThunderCircuit`，虚线、逐跳电弧、护体脉冲、斩雷引爆、九天神雷圈缘与裁决扇面见 `ThunderVfxGeometry`，绕身电弧、沿路径展开的动画贴图和命中闪光由 `ThunderLayers` 分层绘制，雷楔雷芯与共鸣月牙分别见 `ThunderVfxGeometry.wedgeSpark`、`resonance`。伊珂的独立弹体和棱镜模型、弹体光带、棱镜扫描、预警和贯虹双螺旋见 `yike/YikeVfxGeometry`（[分层与采帧验收](../verification/yike.md)）。寒泽的墙体碰撞和普通崩裂范围由 `hanze/IceBarriers` 判定，`IceBarrierVfxGeometry` 复用该判定绘制地面外沿，`FrostShatter` 分别跟踪施法者的禁锢和脆化；寒泽 7 套 4×2 高清序列帧采样、三维空间叠层与冰晶嵌边分别见 `hanze/FrostFlipbook`、`FrostLayers`、`FrostInlay` |
-| `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测。`DamageContext.Settlement` 由 `DamageEventSystem.settle` 一次性归集真实盾血损失。`CombatImpactFeedback.flush` 在服务端刻末选出攻击者主标记，分别控制准星与共享接触音频率。受击者本人视野、投射物入向和八向量化见 `IncomingDamage`、`HurtDirection`。奇诺连射命中玩家时的速度同步规则见 `IncomingDamage.Impact` 与 `DamageCalc`。副身与纸人的近战直接命中判定见 `MeleeAssistTargeting.buffered` |
+| `combat/` | 伤害计算与事件、普攻、弹体、目标判定、死亡归因、命中反馈与遥测。`DamageContext.Settlement` 由 `DamageEventSystem.settle` 一次性归集真实盾血损失，并据此记录借命参与。补刀估算见 `LastHitEstimate`，奇诺步枪倍率读取 `QinuoState.previewBasicDamage`。`CombatImpactFeedback.flush` 在服务端刻末选出攻击者主标记，分别控制准星与共享接触音频率。受击者本人视野、投射物入向和八向量化见 `IncomingDamage`、`HurtDirection`。奇诺连射命中玩家时的速度同步规则见 `IncomingDamage.Impact` 与 `DamageCalc`。副身与纸人的近战直接命中判定见 `MeleeAssistTargeting.buffered` |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | 玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
-| `game/` | 对局总控、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
+| `game/` | 对局总控、活局与冻结席位同步（`GameManager.rosterView`）、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/ai/` | 无客户端 AI 参赛席位与二十人角色池（`AiHeroPool`）、选角（`AiDraftSelector`）、玩家实体、原版进度隔离与连接（`AiHeroPlayer`、`AiPacketListener`）、随转向修正的移动输入与物品使用速度（`AiMotionController`）、备战与等待复活时的独立养成入口（`AiSeatController.tickProgressionOnly`）、战斗与养成请求校验（`AiActionGateway`）、独立数值辅助（`AiStatAssist`）、中路预载、对局生命周期与服务端工作计时（`AiMatchRuntime`、`ServerCallbacks`），逐席行为与 `aiBudget` 记录（`AiMatchTelemetry`） |
 | `game/ai/engine/` | 三档共用的可见信息和本人视线（`AiObservation`、`AiPerceptionBuilder`）、本席可见预警与[技能规避](../verification/ai-skill-avoidance.md)（`AiSkillWarnings`、`AiDangerZone`、`AiAreaAvoidance`）、反应延迟、预判与失联记忆（`AiReactionBuffer`）、目标选择、追击进展、射手脱离劣势交战、撤退绕人和弹道躲避（`AiMicroEngine`、`AiRetreatStep`、`AiCombatFootwork`）、塔区和泉水安全（`AiTerritorySafety`）、近战守晶与拆塔换位（`AiStructureFootwork`）、分刻建图与静态地形流场的有界异步计算（`AiArenaNavGrid`）、主线程复核路段、避塔绕障、脱困及按移速切换疾跑与连跳（`AiNavigator`）、[按负载调节规划预算](../verification/ai-match-v1.md#按服务器负载调节规划)、错峰调度和耗时统计（`AiSchedulerBudget`），宏观与微操的计划交接和安全赶路时的决策频率（`AiTacticalBrain`） |
-| `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMapOrders` 按延迟观察决定一名地图指令回应者。`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理队令采纳、紧急中断和队友信号。进攻信号先按剩余时间筛掉来不及参战的地点，再合并邻近标记，见[团队决策与执行](../research/ai-team-decision.md)。`AiLaneEconomy` 比较兵线共享和清野收益，`AiFarmTarget` 按本人已见的补刀提示和建筑碰撞箱选取目标。`AiProgressionManager` 负责两套构筑及补给。`AiCombatTiming` 负责出手偏角、连招时机与清线留蓝。`AiHeroCombatRouter` 保留原六名角色的专属出手逻辑。另十四名角色由 `AiBrainFactory.policyFor` 创建逐席 `AiHeroPolicy`，`AiPolicyExecutor` 统一处理瞄准、蓄力、选点与动作回执。`AiFarmTarget` 选择建筑、兵线和野怪，也可就近攻击 `TwinState.visibleActors` 与 `OrbitDevices.visibleEmplacements` 提供的可见目标。`AiSupportPlan` 和 `AiSkillPlacement` 处理支援预判与技能选点 |
+| `game/ai/tactics/` | `AiBrainFactory` 组装控制器。`AiTeamOrders` 汇合同档已释放的观测，核对其他难度席位在相应时点的参与资格及本席队令时效。`AiTeamCoordinator` 选定职责和接替人，`AiRouteEstimate`、`AiArrival` 估计绕行与到场时机，`AiMapOrders` 按延迟观察决定一名地图指令回应者。`AiMacroPlanner`、`AiTeamSignalCoordinator` 处理队令采纳、紧急中断和队友信号，`Plan.origin` 保留指令来源。进攻信号先按剩余时间筛掉来不及参战的地点，再合并邻近标记，见[团队决策与执行](../research/ai-team-decision.md)。`AiLaneEconomy` 比较兵线共享和清野收益，`AiFarmTarget` 按本人已见的补刀提示和建筑碰撞箱选取目标。`AiProgressionManager` 负责两套构筑及补给。`AiCombatTiming` 负责出手偏角、连招时机与清线留蓝。`AiHeroCombatRouter` 保留原六名角色的专属出手逻辑。另十四名角色由 `AiBrainFactory.policyFor` 创建逐席 `AiHeroPolicy`，`AiPolicyExecutor` 统一处理瞄准、蓄力、选点与动作回执。`AiFarmTarget` 选择建筑、兵线和野怪，也可就近攻击 `TwinState.visibleActors` 与 `OrbitDevices.visibleEmplacements` 提供的可见目标。`AiSupportPlan` 和 `AiSkillPlacement` 处理支援预判与技能选点，两条出手路径共用 `AiSkillPlacement.Selection` 确认落点 |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线、樱谷野怪实体与灵流。`LaneSystem` 管理小兵、塔和兵线进度，与 `CombatChunks` 维护跨区块实体模拟。`NpcNavigation` 处理 NPC 移动，同高度手绘 3v3 兵线的局部绕障见 `FlatLaneNavigation`。个人与队友共享视野、草丛边界及侦灵图腾判定见 `VisionSystem` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
@@ -36,7 +36,7 @@
 | `client/` | 客户端全局状态入口、音频/命中/UI 反馈、皮肤、战雾与信号客户端。`HitFeedback.current` 提供当前准星标记，`HudOverlay` 在 HUD 编辑器的 `FEEDBACK` 布局内绘制 |
 | `client/audio/` | `SignalAudio` 负责团队信号优先级、静音和字幕。按事件分类的界面音效、字幕、语音优先级与停止策略，场景主曲由 MatchBgm 调度 |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
-| `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD、角色纹章与技能槽修饰（`CombatHudTrim`）、受击八向短弧与布局避让（`HudOverlay`、`HurtArcs`）、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
+| `client/hud/` | 次元之界位置牌与避让（`RealmLocationHud`）、主战斗 HUD（`RespawnSpectatorView.combatPanel` 绑定角色、朝向和快照）、角色纹章与技能槽修饰（`CombatHudTrim`）、受击八向短弧与布局避让（`HudOverlay`、`HurtArcs`）、3 格战术腰带（`TacticalBeltOverlay`）、布局边界与编辑历史、角色副资源栏、技能图标/冷却/悬停说明、施法条与控制状态条 |
 | `client/overlay/` | 战术地图（`TacticalMapOverlay`）、信号方向与状态展示（`SignalGuidance`）、战斗聊天、飘字、击杀记录与音效播放（`KillAnnouncementOverlay`，声音抢占和小屏避让测试见 `client/KillFeedClientChecks`）、防御塔警戒、Tab 计分板与残血提示 |
 | `client/gui/` | 属性/补给规则、信息、训练、万象设置、图层配色与个人屏蔽（`MapOptionsScreen`）、服务器管理、HUD 编辑器、结算事件详情（`MatchResultsScreen`）、伤害来源和队内贡献展示（`ResultMetrics`）、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动与重载时间轴（Opening）、主题设置和 HUD 缩略预览（ThemeScreen，复用 HudEditorScreen 的布局）、原版连接与死亡页装饰（ScreenDecorations）、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
@@ -80,7 +80,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、Issue/PR 进度同步 `sync_progress.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
+| `fabric/` | 核心快检与 CI 工具（`verify-fast.py`、Play 注册与编解码比对 `play_protocol.py`、`code-nav.py`、角色与测试索引 `hero_index.py`、版本与验收证据比对 `evidence.py`、Issue/PR 进度同步 `sync_progress.py`、`audit-resources.py`、`check_namespace.py`、`run-ci-gametests.py` 等） |
 | `balance/` | `evaluate.py` 读取快照与可选的受压记录、AI 对局摘要，生成本地评估首页、来源清单与分项报告 |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |

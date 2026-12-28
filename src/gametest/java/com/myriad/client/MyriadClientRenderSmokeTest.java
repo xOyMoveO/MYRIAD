@@ -459,6 +459,21 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                 if (RespawnSpectatorView.combatPanel(() -> hud) != null) throw new AssertionError("Stale camera HUD");
                 mc.level.addEntity(ally);
                 RespawnSpectatorView.enforceFirstPerson();
+                int received = mc.player.tickCount;
+                try {
+                    for (int yaw : List.of(0, 90)) {
+                        ally.setYRot(yaw);
+                        mc.player.tickCount = received + 12;
+                        var valid = RespawnSpectatorView.combatPanel(() ->
+                                RespawnSpectatorView.subject() == ally && RespawnSpectatorView.panelYaw() == yaw
+                                && RespawnSpectatorView.hoverChoice(() -> { throw new AssertionError("Private input read"); }) == -1);
+                        if (!Boolean.TRUE.equals(valid)) throw new AssertionError("Ally bearing at tick 12");
+                    }
+                    mc.player.tickCount++;
+                    if (RespawnSpectatorView.combatPanel(() -> hud) != null) throw new AssertionError("Expired at tick 13");
+                } finally {
+                    mc.player.tickCount = received;
+                }
                 var panel = RespawnSpectatorView.combatPanel(CombatHudState::current);
                 if (mc.getCameraEntity() != ally || !mc.options.getCameraType().isFirstPerson()
                         || panel == null || panel.activeSlots().getFirst().cooldownTicks() != cooldown

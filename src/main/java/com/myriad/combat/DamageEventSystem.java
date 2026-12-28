@@ -90,6 +90,14 @@ public final class DamageEventSystem {
         if (result == null) return;
         var target = result.target();
         var source = result.source().getEntity();
+        if (target instanceof ServerPlayer victim) {
+            // Only a completed transaction with positive shield or health loss qualifies.
+            com.myriad.character.skills.qingluo.BorrowedLife.onHeroDamaged(victim, source);
+            if (result.healthLoss() > 0) {
+                CombatTelemetry.recordDamage(victim, result.healthLoss(), source);
+                AbilityRuntime.onDamageTaken(victim, source, result.healthLoss(), false);
+            }
+        }
         if (target instanceof ServerPlayer victim && IncomingDamage.recipient(victim)) {
             float health = result.healthLoss();
             float maxHealth = victim.getMaxHealth();
@@ -104,15 +112,25 @@ public final class DamageEventSystem {
         }
         if (event.attack != null && source instanceof ServerPlayer attacker) {
             CombatImpactFeedback.confirmed(attacker, result, event.attack.type(), event.visibleTarget);
-            if (result.healthLoss() > 0 && target.level() instanceof ServerLevel level) {
+            if (result.healthLoss() == 0) {
+                // Shield-only contact has no HP-based leech, damage statistic or floater.
+                notifyHit(attacker, result, event.attack);
+            } else if (target.level() instanceof ServerLevel level) {
                 // Preserve the original online/registered-AI gate for stats, leech and recursive procs.
                 var owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), attacker.getUUID());
-                if (owner != null) sendActualDamageFloat(owner, event, result.healthLoss());
+                if (owner == attacker) applyHealthLoss(owner, event, result);
             }
         }
     }
 
-    private static void sendActualDamageFloat(ServerPlayer attacker, DamageContext event, float actualDamage) {
+    private static void notifyHit(ServerPlayer attacker, DamageContext.Settlement result, Attack attack) {
+        float amount = result.healthLoss() > 0 ? result.healthLoss() : result.absorbed();
+        AbilityRuntime.hit(attacker, result.target(), amount, !attack.skill(),
+                attack.abilitySource(), attack.direct(), attack.type());
+    }
+
+    private static void applyHealthLoss(ServerPlayer attacker, DamageContext event, DamageContext.Settlement result) {
+        float actualDamage = result.healthLoss();
         LivingEntity target = event.getEntity();
         Attack pending = event.attack;
         if (!(target.level() instanceof ServerLevel level)) return;
@@ -129,12 +147,14 @@ public final class DamageEventSystem {
             LaneSystem.onHeroAttacked(target, attacker);
         }
         LifestealSystem.onActualDamage(attacker, target, actualDamage, pending.type(), pending.skill());
-        AbilityRuntime.hit(attacker, target, actualDamage, !pending.skill(),
-                pending.abilitySource(), pending.direct(), pending.type());
+        notifyHit(attacker, result, pending);
         com.myriad.character.SkillPresentation.hit(attacker, target, pending.crit());
         if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage);
         com.myriad.game.MatchReport.damage(attacker, victim == null ? target : victim, actualDamage, pending.skill());
-        if (event.visibleTarget == null) return;
+        if (event.visibleTarget != null) sendActualDamageFloat(attacker, target, pending, actualDamage);
+    }
+
+    private static void sendActualDamageFloat(ServerPlayer attacker, LivingEntity target, Attack pending, float actualDamage) {
         Packets.sendToPlayer(attacker,
                 new NetworkSetup.DamageFloatPayload(!pending.skill() && pending.type() == DamageFloater.TYPE_PHYSICAL
                         ? DamageFloater.TYPE_BASIC : pending.type(), Math.max(1, Math.round(actualDamage)), pending.crit(),
@@ -420,13 +440,6 @@ public final class DamageEventSystem {
                         com.myriad.character.skills.shuo.ShuoVisuals.impact(shieldAttacker,entity,
                                 com.myriad.character.skills.shuo.ShuoSkillVfx.SHIELD_HIT);
                     if (event.attack.directBasic()) RivetVfx.basicContact(shieldAttacker,entity,RivetVfx.ARMOR);
-                    // A fully absorbed hit still counts; partial absorption already notifies through the HP-loss path.
-                    if (event.getAmount() - absorbed <= .0001f) {
-                        AbilityRuntime.hit(shieldAttacker, entity, absorbed, !event.attack.skill(),
-                                event.attack.abilitySource(), event.attack.direct(),
-                                event.attack.type() == DamageFloater.TYPE_MAGIC ? 1
-                                        : event.attack.type() == DamageFloater.TYPE_TRUE ? 2 : 0);
-                    }
                 }
                 if (entity instanceof ServerPlayer shieldedPlayer) {
                     DeathRecaps.shield(event, absorbed);
@@ -518,8 +531,6 @@ public final class DamageEventSystem {
         if (entity instanceof ServerPlayer victimPlayer) {
             if (damage > 0 && !TrainingGround.isTraining(victimPlayer) && source.getEntity() instanceof ServerPlayer attacker)
                 LaneSystem.defendPlayer(victimPlayer, attacker);
-            CombatTelemetry.recordDamage(victimPlayer, damage, source.getEntity());
-            AbilityRuntime.onDamageTaken(victimPlayer, source.getEntity(), damage, false);
         }
         settle(transaction, damage);
         if (transaction.attack == null && damage > 0 && !MonsterManager.isMonster(entity)

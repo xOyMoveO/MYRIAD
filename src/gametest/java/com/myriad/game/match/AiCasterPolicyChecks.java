@@ -10,7 +10,7 @@ import com.myriad.character.skills.yike.YikeStance;
 import com.myriad.character.skills.yunsheng.CovenantLink;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
-import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiSkillPlacement;
 import com.myriad.player.PlayerDataProvider;
 
 /** Controlled aim only. The policy still selects each input and the real skills resolve the outcome. */
@@ -73,7 +73,7 @@ final class AiCasterPolicyChecks {
     private static void portals(AiPolicyFixture f) {
         var mage = f.setup("xuanchen", false, 10);
         f.check(f.obs().self().escapeReady(), "an unused portal can place an escape route");
-        f.check(AiHeroCombatRouter.placementRange(mage, 103) == 16, "rank-three portal has sixteen blocks of reach");
+        f.check(AiSkillPlacement.placementRange(mage, 103) == 16, "rank-three portal has sixteen blocks of reach");
         f.prime();
         play(f, Stance.POKE, 2);
         var ends = InkPortals.activeEndpoints(mage);
@@ -128,7 +128,7 @@ final class AiCasterPolicyChecks {
 
         bard = f.setup("yunsheng", true, 8);
         f.check(f.obs().self().escapeReady(), "Cloud Escort is a ready escape on the mobile build");
-        f.check(AiHeroCombatRouter.placementRange(bard, 105) == 8, "solo escort cannot use linked range");
+        f.check(AiSkillPlacement.placementRange(bard, 105) == 8, "solo escort cannot use linked range");
         f.prime();
         play(f, Stance.POKE, 1);
         f.check(cooldown(bard, 3) > 0 && cooldown(bard, 7) == 0 && cooldown(bard, 5) == 0,
@@ -141,7 +141,7 @@ final class AiCasterPolicyChecks {
         play(f, Stance.PEEL_ALLY, 3);
         f.check(CovenantLink.canRecastRescue(bard) && CovenantLink.activeAlly(bard) == f.ally(),
                 "shelter shields a nearby ally without immediately forcing a pull");
-        f.check(AiHeroCombatRouter.placementRange(bard, 105) == 12, "a nearby linked ally extends escort reach");
+        f.check(AiSkillPlacement.placementRange(bard, 105) == 12, "a nearby linked ally extends escort reach");
     }
 
     private static void timeFields(AiPolicyFixture f) {

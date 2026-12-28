@@ -9,7 +9,7 @@ import sys
 import time
 from uuid import uuid4
 
-from hero_index import ALIASES, RELATED, ROOT, instances, roster, test_reasons
+from hero_index import ROOT, check_sources, roster, test_heroes
 
 SCHEMA = "myriad.evidence.v1"
 KINDS = ("automated", "offline", "live", "skipped", "manual")
@@ -94,6 +94,8 @@ def _parse_porcelain(porcelain):
             entry = entry[1:-1]
         files.append(entry)
     return files
+
+
 def collect_provenance(root=ROOT):
     commit = _git(["rev-parse", "HEAD"], root)
     short = commit[:8]
@@ -123,13 +125,42 @@ def new_run_id():
 
 
 def infer_heroes_for_test(test_name):
-    bare = test_name.removeprefix("myriad:")
-    heroes = []
-    known = sorted(roster())
-    for hero in known:
-        if hero in bare.split("_") or bare in ALIASES.get(hero, ()) or hero in RELATED.get(bare, ()):
-            heroes.append(hero)
-    return heroes
+    return test_heroes(test_name)
+
+
+def completed_rounds(records, repeat):
+    return ({r.get("extra", {}).get("iteration", 1) for r in records} == set(range(1, repeat + 1))
+            and all(r.get("result") == "passed" for r in records))
+
+
+def latest_batches(records):
+    """Manifest order selects the newest independent run. A run can span input files."""
+    batches = {}
+    latest = {}
+    for rec in records:
+        key = (rec.get("kind"), rec.get("test_id") or rec.get("scene"))
+        if key[0] != "automated":
+            latest[key] = [rec]
+            continue
+        run = rec.get("run_id")
+        group = batches.setdefault((key, run), [])
+        group.append(rec)
+        latest[key] = group
+    for group in latest.values():
+        rec = group[-1]
+        if rec["kind"] != "automated":
+            yield rec
+            continue
+        repeat = max(max(r.get("extra", {}).get("repeat", 1), r.get("extra", {}).get("iteration", 1))
+                     for r in group)
+        rounds = [r for r in group if r.get("result") != "missing"]
+        result = next((status for status in ("failed", "pending_manual", "skipped")
+                       if any(r["result"] == status for r in rounds)), None)
+        if not result:
+            complete = (completed_rounds(rounds, repeat) and rec.get("run_id")
+                        and all(r.get("provenance") == rec.get("provenance") for r in rounds))
+            result = "passed" if complete else "missing"
+        yield dict(rec, result=result, rounds=rounds, repeat=repeat)
 
 
 def make_record(*, kind, run_id, provenance, hero, build, scene, views, test_id,
@@ -166,7 +197,16 @@ def load_records(paths):
         path = Path(raw)
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, dict) and data.get("schema") == SCHEMA and "records" in data:
-            records.extend(data["records"])
+            for rec in data["records"]:
+                if rec.get("kind") == "automated" and "repeat" in data:
+                    rec.setdefault("extra", {}).setdefault("repeat", data["repeat"])
+                records.append(rec)
+            seen = {r.get("test_id") for r in data["records"] if r.get("kind") == "automated"}
+            for tid in data.get("planned_tests", []):
+                if tid not in seen:
+                    records.append(dict(kind="automated", run_id=data["run_id"], test_id=tid,
+                                        provenance=data["provenance"], result="missing",
+                                        extra={"repeat": data["repeat"]}))
         elif isinstance(data, dict) and data.get("schema") == SCHEMA:
             records.append(data)
         elif isinstance(data, dict) and isinstance(data.get("evidence"), dict):
@@ -184,7 +224,7 @@ def changed_files_between(base_commit, target_rev="HEAD", include_worktree=True,
     files = set()
     target_commit = _git(["rev-parse", target_rev], root)
     if base_commit and base_commit != target_commit:
-        out = _git(["diff", "--name-only", f"{base_commit}..{target_commit}"], root)
+        out = _git(["diff", "--name-only", "--no-renames", f"{base_commit}..{target_commit}"], root)
         files.update(line.strip() for line in out.splitlines() if line.strip())
     if include_worktree and target_rev == "HEAD":
         files.update(_parse_porcelain(_git(["status", "--porcelain"], root)))
@@ -192,12 +232,16 @@ def changed_files_between(base_commit, target_rev="HEAD", include_worktree=True,
 
 
 def _matches_record(record, changed_files):
-    hero = record.get("hero") or ""
     test_id = (record.get("test_id") or "").removeprefix("myriad:")
     kind = record.get("kind")
-    known_roster = roster()
-    hero_group = known_roster[hero][0] if hero in known_roster else None
-    fp_tokens = HERO_FIRSTPERSON_HINTS.get(hero, (hero,) if hero else ())
+    known = roster()
+    heroes = {h.strip() for h in (record.get("hero") or "").split(",") if h.strip() in known}
+    sources = ()
+    if kind == "automated":
+        heroes.update(test_heroes(test_id))
+        sources = set(check_sources(test_id))
+        sources.update(record.get("extra", {}).get("check_sources", ()))
+    groups = {f"src/main/resources/data/myriad/role_rework/{known[h][0]}.json" for h in heroes}
 
     hits = []
     for path in changed_files:
@@ -205,22 +249,13 @@ def _matches_record(record, changed_files):
         if any(norm.startswith(prefix) for prefix in SHARED_RUNTIME_PREFIXES):
             hits.append(norm)
             continue
-        if hero:
-            if f"character/skills/{hero}/" in norm:
-                hits.append(norm)
-                continue
-            if hero_group and norm == f"src/main/resources/data/myriad/role_rework/{hero_group}.json":
-                hits.append(norm)
-                continue
-            if "assets/myriad/" in norm and hero in norm.lower():
-                hits.append(norm)
-                continue
-            if "client/firstperson/" in norm and any(tok in norm for tok in fp_tokens):
-                hits.append(norm)
-                continue
-            if "src/gametest/" in norm and (hero in norm.lower() or (test_id and test_id.replace("_", "") in norm.lower())):
-                hits.append(norm)
-                continue
+        if norm in sources or norm in groups or any(
+                f"character/skills/{h}/" in norm
+                or ("assets/myriad/" in norm and h in norm.lower())
+                or ("client/firstperson/" in norm and any(t in norm for t in HERO_FIRSTPERSON_HINTS.get(h, (h,))))
+                for h in heroes):
+            hits.append(norm)
+            continue
         if test_id and norm == f"src/gametest/resources/data/myriad/test_instance/{test_id}.json":
             hits.append(norm)
             continue
@@ -260,11 +295,7 @@ def rerun_command(record):
 def compare_evidence(records, *, target_rev="HEAD", expected=None, include_worktree=True,
                      changed_override=None, root=ROOT):
     target_commit = _git(["rev-parse", target_rev], root)
-    by_key = {}
-    for rec in records:
-        key = (rec.get("kind"), rec.get("test_id") or rec.get("scene"))
-        # Keep the latest record per key while history remains untouched on disk.
-        by_key[key] = rec
+    by_key = {(r["kind"], r.get("test_id") or r.get("scene")): r for r in latest_batches(records)}
 
     sections = {k: [] for k in KINDS}
     rerun_tests = []
@@ -297,12 +328,18 @@ def compare_evidence(records, *, target_rev="HEAD", expected=None, include_workt
                 advice = "源码或采样已更新，请先刷新实机材料再人工确认"
             else:
                 advice = rec.get("reason") or "待人工确认"
+        elif result == "missing":
+            status = "missing"
+            advice = rerun_command(rec) or "缺少轮次或批次标识，请补测"
         elif result != "passed":
             status = "failed"
             advice = rerun_command(rec) or "检查失败原因并复测"
         elif affected:
             status = "stale"
             advice = rerun_command(rec) or "受源码变更影响，建议复测"
+        elif kind == "automated" and key[1].startswith("myriad:") and not check_sources(key[1].removeprefix("myriad:")):
+            status = "unmapped"
+            advice = "待核对测试注册和检查来源"
         elif ev_dirty:
             status = "dirty_evidence"
             advice = rerun_command(rec) or "原证据采自未提交工作区，建议在干净提交复核"
@@ -326,8 +363,12 @@ def compare_evidence(records, *, target_rev="HEAD", expected=None, include_workt
             "advice": advice,
             "run_id": rec.get("run_id", ""),
         }
+        if kind == "automated":
+            item["rounds"] = rec["rounds"]
+            item["repeat"] = rec["repeat"]
+            item["repeat_known"] = all("repeat" in r.get("extra", {}) for r in rec["rounds"])
         sections[kind].append(item)
-        if status in ("stale", "failed", "dirty_evidence"):
+        if status in ("stale", "failed", "dirty_evidence", "missing"):
             if kind == "automated" and (rec.get("test_id") or "").startswith("myriad:"):
                 rerun_tests.append(rec["test_id"].removeprefix("myriad:"))
             elif kind == "live" and (rec.get("test_id") or "").startswith("scene:"):
@@ -391,6 +432,11 @@ def render_markdown(diff_report):
             role_build = f"{item['hero'] or '-'} / {item['build'] or '-'}"
             views = ",".join(item["views"]) or "-"
             detail = []
+            if "rounds" in item:
+                outcome = ", ".join(f"{r.get('extra', {}).get('iteration', i)}={r['result']}"
+                                    for i, r in enumerate(item["rounds"], 1))
+                planned = item["repeat"] if item["repeat_known"] else "旧清单未记录计划轮数"
+                detail.append(f"批次 {item['run_id']}（计划 {planned}）{outcome}")
             if item["affected_files"]:
                 sample = ", ".join(item["affected_files"][:3])
                 if len(item["affected_files"]) > 3:

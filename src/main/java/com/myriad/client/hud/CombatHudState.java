@@ -66,8 +66,7 @@ public final class CombatHudState {
     }
 
     static Player subject() {
-        var mc = Minecraft.getInstance();
-        return RespawnSpectatorView.panel() == null ? mc.player : (Player) mc.getCameraEntity();
+        return RespawnSpectatorView.subject();
     }
 
     public static Snapshot current() {

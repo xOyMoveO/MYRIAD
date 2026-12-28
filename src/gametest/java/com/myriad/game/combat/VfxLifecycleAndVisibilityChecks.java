@@ -96,35 +96,17 @@ public final class VfxLifecycleAndVisibilityChecks {
         new VfxLifecycleAndVisibilityChecks(h).start();
     }
 
-    /**
-     * Client-independent packet-order mirror of AbilityMeshParticle receive/retire semantics:
-     * owner/skill epochs, AbilityVisualLifetime instance cancellation, indicator/wall/shield merges.
-     */
+    /** Replay actual lifetime rules without loading client rendering classes on a server. */
     static final class ClientVfxReplay {
-        record Active(AbilityVfxPayload payload, int ownerEpoch, int skillEpoch) {}
+        record Active(AbilityVfxPayload payload, AbilityVisualLifetime.Generation generation) {}
 
-        private final Map<Integer, Integer> ownerEpochs = new HashMap<>();
-        private final Map<Long, Integer> skillEpochs = new HashMap<>();
         private final AbilityVisualLifetime instances = new AbilityVisualLifetime();
         private final List<Active> active = new ArrayList<>();
-
-        private static long skillKey(AbilityVfxPayload p) {
-            return ((long) p.owner() << 7) | ((long) p.theme() << 3) | p.variant();
-        }
 
         void accept(AbilityVfxPayload p, long now) {
             if (!p.valid()) return;
             if (p.kind() == AbilityVfxGeometry.CANCEL) {
-                if (p.angle() == 2) {
-                    instances.end(p, now);
-                } else if (p.angle() == 1) {
-                    skillEpochs.merge(skillKey(p), 1, Integer::sum);
-                } else {
-                    int owner = p.owner();
-                    ownerEpochs.merge(owner, 1, Integer::sum);
-                    skillEpochs.keySet().removeIf(k -> (k >> 7) == owner);
-                    instances.clearOwner(owner);
-                }
+                instances.cancel(p, now);
                 prune(now);
                 return;
             }
@@ -165,18 +147,13 @@ public final class VfxLifecycleAndVisibilityChecks {
                         && old.payload.variant() == incoming.variant()
                         && !HerbVfxGeometry.persistent(old.payload) && old.payload.kind() == AbilityVfxGeometry.SHIELD);
             }
-            int oe = ownerEpochs.getOrDefault(p.owner(), 0);
-            int se = skillEpochs.getOrDefault(skillKey(p), 0);
-            active.add(new Active(p, oe, se));
+            active.add(new Active(p, instances.begin(p)));
             prune(now);
         }
 
         void prune(long now) {
             instances.prune(now);
-            active.removeIf(a -> a.ownerEpoch != ownerEpochs.getOrDefault(a.payload.owner(), 0)
-                    || a.skillEpoch != skillEpochs.getOrDefault(skillKey(a.payload), 0)
-                    || AbilityVisualLifetime.expired(a.payload, now)
-                    || instances.finished(a.payload, now));
+            active.removeIf(a -> !instances.alive(a.generation, a.payload, now));
         }
 
         List<AbilityVfxPayload> live(long now) {
@@ -185,7 +162,36 @@ public final class VfxLifecycleAndVisibilityChecks {
         }
     }
 
+    private static AbilityVfxPayload frame(int owner, int theme, int kind, int angle, int instance) {
+        return new AbilityVfxPayload(owner, -1, theme, 7, kind, Vec3.ZERO, Vec3.ZERO, 1, angle, 12, 50, false, instance);
+    }
+
+    private void cancellationScope() {
+        var replay = new ClientVfxReplay();
+        var arc = frame(10, 1, AbilityVfxGeometry.ARC, 0, 0);
+        replay.accept(arc, 50);
+        replay.accept(frame(10, 1, AbilityVfxGeometry.CANCEL, 1, 0), 50);
+        h.assertTrue(replay.live(50).isEmpty(), "Old arc must retire immediately");
+        replay.accept(arc, 50);
+        replay.accept(frame(20, 0, AbilityVfxGeometry.CANCEL, 0, 0), 50);
+        h.assertTrue(replay.live(61).equals(List.of(arc)) && replay.live(62).isEmpty(), "Owner 20 cannot retire owner 10");
+        var other = frame(3, 0, AbilityVfxGeometry.ARC, 0, 0);
+        replay.accept(other, 50);
+        replay.accept(frame(2, 16, AbilityVfxGeometry.CANCEL, 1, 0), 50);
+        h.assertTrue(replay.live(50).equals(List.of(other)), "Distinct owners and themes cannot alias");
+        replay.instances.clear();
+        h.assertTrue(replay.live(50).isEmpty(), "World reset invalidates all generations");
+        var first = frame(10, 1, AbilityVfxGeometry.FLIGHT, 0, 3);
+        var second = frame(10, 1, AbilityVfxGeometry.FLIGHT, 0, 4);
+        replay.accept(first, 50);
+        replay.accept(second, 50);
+        replay.accept(frame(10, 1, AbilityVfxGeometry.CANCEL, 2, 3), 51);
+        replay.accept(first, 52);
+        h.assertTrue(replay.live(52).equals(List.of(second)), "Late instance cannot replace a live sibling");
+    }
+
     private void start() {
+        cancellationScope();
         ModState.setEnabled(true);
         TrainingMode.setEnabled(true);
         TrainingMode.setNoMana(false);

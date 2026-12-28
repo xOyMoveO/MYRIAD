@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import play_protocol
+
 ROOT = Path(__file__).resolve().parents[2]
 
 # Unambiguous mechanical _Avoid_ phrases from GLOSSARY.md that should never appear in
@@ -37,9 +39,6 @@ HARDCODED_PERSONAL_PATH_RE = re.compile(
 )
 CHAR_ENUM_RE = re.compile(r'^\s+[A-Z][A-Z0-9_]*\("([a-z0-9_]+)"\s*,', re.MULTILINE)
 PROTOCOL_VERSION_RE = re.compile(r"\bstatic\s+final\s+int\s+VERSION\s*=\s*(\d+)\s*;")
-PAYLOAD_WIRE_RE = re.compile(
-    r"\b(?:record|StreamCodec|CODEC|TYPE|Identifier\.parse|write[A-Z]\w*|read[A-Z]\w*|ByteBuf|FriendlyByteBuf)\b"
-)
 ROLE_COVERAGE_ENTRY_RE = re.compile(
     r'new\s+RoleCoverageEntry\(\s*"([a-z0-9_]+)"\s*,\s*RoleCoverage\.(DEDICATED|STANDARD|PENDING)\s*\)'
 )
@@ -190,48 +189,23 @@ def check_protocol_bump(explicit_base: str | None) -> dict:
             "errors": [],
         }
 
-    # Include committed changes since base_ref plus staged/unstaged working-tree edits and untracked Payload files.
-    diff_all = _git_stdout(["diff", "-M", "-U0", base_ref, "--", "src/main/java/com/myriad/network"]) or ""
-    untracked_raw = _git_stdout([
-        "ls-files", "--others", "--exclude-standard", "--", "src/main/java/com/myriad/network/**/*Payload.java", "src/main/java/com/myriad/network/*Payload.java"
-    ]) or ""
+    try:
+        changed_codecs = play_protocol.changes(
+            play_protocol.sources(ROOT, base_ref), play_protocol.sources(ROOT))
+    except (ValueError, subprocess.CalledProcessError) as error:
+        changed_codecs = {}
+        errors.append(f"Cannot verify registered Play codecs: {error}")
 
-    wire_changed_payloads: list[str] = sorted(
-        line.strip() for line in untracked_raw.splitlines() if line.strip().endswith("Payload.java")
-    )
-    current_rel: str | None = None
-    per_file_lines: dict[str, list[str]] = {}
-    for line in diff_all.splitlines():
-        if line.startswith("diff --git "):
-            parts = line.split(" ")
-            b_path = parts[-1][2:] if parts[-1].startswith("b/") else parts[-1]
-            current_rel = b_path if b_path.endswith("Payload.java") else None
-            if current_rel:
-                per_file_lines.setdefault(current_rel, [])
-        elif current_rel is not None:
-            if (
-                (line.startswith("+") or line.startswith("-"))
-                and not line.startswith("+++")
-                and not line.startswith("---")
-            ):
-                code = line[1:].strip()
-                if code and not code.startswith(("//", "/*", "*")):
-                    per_file_lines[current_rel].append(code)
-
-    for rel in sorted(per_file_lines):
-        if any(PAYLOAD_WIRE_RE.search(line) for line in per_file_lines[rel]):
-            if rel not in wire_changed_payloads:
-                wire_changed_payloads.append(rel)
-
+    wire_changed_payloads = sorted({path for paths in changed_codecs.values() for path in paths})
     if wire_changed_payloads:
         proto_rel = "src/main/java/com/myriad/network/NetworkProtocol.java"
         base_proto = _git_stdout(["show", f"{base_ref}:{proto_rel}"])
         current_proto = (ROOT / proto_rel).read_text(encoding="utf-8")
         base_ver = _extract_protocol_version(base_proto)
         current_ver = _extract_protocol_version(current_proto)
-        if base_ver is not None and current_ver is not None and current_ver <= base_ver:
+        if base_ver is None or current_ver is None or current_ver <= base_ver:
             errors.append(
-                f"Wire-format change detected in {', '.join(wire_changed_payloads)} (vs {base_ref[:8]}), "
+                f"Wire-format change detected in {', '.join(changed_codecs)} (vs {base_ref[:8]}), "
                 f"but NetworkProtocol.VERSION is still {current_ver} (base={base_ver}). "
                 f"Increment NetworkProtocol.VERSION and update README.md protocol version."
             )
@@ -241,6 +215,7 @@ def check_protocol_bump(explicit_base: str | None) -> dict:
         "passed": not errors,
         "base": base_ref[:12],
         "wire_changed_payloads": wire_changed_payloads,
+        "changed_codecs": changed_codecs,
         "errors": errors,
     }
 

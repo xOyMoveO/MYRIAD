@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** A human pin can nominate a public anchor. It can never create a target or initiate a terrain query. */
 public final class AiMapOrders {
-    public record Decision(Reply reply, Vec3 goal, String reason) {}
+    public record Decision(Reply reply, Vec3 goal, String reason, boolean retreat) {}
     private record Claim(UUID match, long serial, UUID seat, long until) {}
     private static final EnumMap<Faction, Claim> CLAIMS = new EnumMap<>(Faction.class);
     private MapOrder current;
@@ -106,8 +106,8 @@ public final class AiMapOrders {
         return decision == null;
     }
 
-    private static Decision refuse(String reason) { return new Decision(Reply.UNAVAILABLE, null, reason); }
-    private static Decision seen(String reason) { return new Decision(Reply.SEEN, null, reason); }
+    private static Decision refuse(String reason) { return new Decision(Reply.UNAVAILABLE, null, reason, false); }
+    private static Decision seen(String reason) { return new Decision(Reply.SEEN, null, reason, false); }
 
     public static Decision evaluate(AiObservation obs, MapOrder order, long now, boolean urgent, boolean localOrder) {
         var self = obs.self();
@@ -155,7 +155,7 @@ public final class AiMapOrders {
             return refuse("no_route");
         int eta = AiArrival.ticks(obs, self.pos(), self.role(), anchor);
         if (eta > order.until() - now) return seen("too_far");
-        return new Decision(retreat ? Reply.SEEN : Reply.COMING, anchor, retreat ? "map_warning" : "map_order");
+        return new Decision(retreat ? Reply.SEEN : Reply.COMING, anchor, retreat ? "map_warning" : "map_order", retreat);
     }
 
     Decision plan(AiObservation obs, long now, boolean urgent, boolean local) {

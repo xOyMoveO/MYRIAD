@@ -26,26 +26,42 @@ public final class MatchSpectators {
 
     public static boolean enter(ServerPlayer player) {
         var manager = GameManager.get();
-        if (!ModState.isActiveFor(player) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
+        return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && enter(player, manager, false);
+    }
+
+    /** The exhibition command admits viewers during the all-AI draft, before crystals may be loaded. */
+    public static boolean enterExhibition(ServerPlayer player) {
+        var manager = GameManager.get();
+        return manager != null && manager.getPhase() == GameManager.Phase.PICKING && manager.isAiMatch()
+                && AiMatchRuntime.humanSeats().isEmpty() && enter(player, manager, true);
+    }
+
+    private static boolean enter(ServerPlayer player, GameManager manager, boolean exhibition) {
+        if (!ModState.isActiveFor(player) || player instanceof com.myriad.game.ai.AiHeroPlayer
                 || manager.isParticipant(player.getUUID()) || TrainingGround.isTraining(player)
                 || !player.isAlive() || watching(player)) return false;
         var arena = MatchArena.arenaLevel(player.level().getServer());
         var blue = LaneSystem.crystalPoint(Faction.GUARDIAN);
         var red = LaneSystem.crystalPoint(Faction.DESTRUCTION);
-        if (arena == null || blue == null || red == null) return false;
+        if (arena == null || (!exhibition && (blue == null || red == null))) return false;
+        var destination = blue == null || red == null ? new Vec3(0, 76, 0) : new Vec3(
+                (blue.getX() + red.getX()) * .5, Math.max(blue.getY(), red.getY()) + 12,
+                (blue.getZ() + red.getZ()) * .5);
 
         player.closeContainer();
         player.setCamera(player);
         EntityState.data(player).putInt(PREVIOUS_MODE, player.gameMode.getGameModeForPlayer().getId());
-        player.setGameMode(GameType.SPECTATOR);
+        boolean moved = false;
+        try {
+            player.setGameMode(GameType.SPECTATOR);
+            moved = player.isSpectator() && player.teleportTo(arena, destination.x, destination.y, destination.z,
+                    Set.of(), 0, 35, false);
+            if (!moved) return false;
+        } finally {
+            if (!moved) restoreMode(player);
+        }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
-        if (!player.isSpectator() || !player.teleportTo(arena,
-                (blue.getX() + red.getX()) * .5, Math.max(blue.getY(), red.getY()) + 12,
-                (blue.getZ() + red.getZ()) * .5, Set.of(), 0, 35, false)) {
-            restoreMode(player);
-            return false;
-        }
         AiMatchRuntime.syncProfilesToViewer(player);
         return true;
     }

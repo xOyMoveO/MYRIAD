@@ -1,6 +1,7 @@
 package com.myriad.client.hud;
 
 import com.myriad.client.state.TwinClient;
+import com.myriad.client.RespawnSpectatorView;
 import static com.myriad.client.state.ClientPreferences.Option.*;
 import com.myriad.client.hud.CombatHudRoleStatus.Row;
 import java.util.List;
@@ -23,13 +24,14 @@ final class TwinHud {
         var v=TwinClient.view();
         if (v==null) return;
         int x=g.guiWidth()/2,y=g.guiHeight()/2;
-        float angle=net.minecraft.util.Mth.wrapDegrees(v.bearing()-net.minecraft.client.Minecraft.getInstance().player.getYRot());
+        float angle=net.minecraft.util.Mth.wrapDegrees(v.bearing()-RespawnSpectatorView.panelYaw());
         String arrow="↑↗→↘↓↙←↖".substring(Math.floorMod(Math.round(angle/45),8),Math.floorMod(Math.round(angle/45),8)+1);
         if (!TWIN_ARROWS.on() && v.solo()==0) arrow="";
         int gold=0xFFFFD884;
         if (v.command()>=6) {
+            int choice = RespawnSpectatorView.hoverChoice(TwinClient::choice);
             for(int i=0;i<5;i++) g.centeredText(font,text("cmd"+i),x+(i==1?-55:i==2?55:0),
-                    y+(i==0?-34:i==3?34:i==4?13:0),TwinClient.choice()==6+i?gold:-1);
+                    y+(i==0?-34:i==3?34:i==4?13:0),choice==6+i?gold:-1);
             return;
         }
         Component msg=v.solo()>0?text("solo",sec(v.solo()),arrow,v.distance(),v.channel()*100/40):

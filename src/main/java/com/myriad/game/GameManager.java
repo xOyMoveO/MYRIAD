@@ -230,6 +230,33 @@ public class GameManager {
     private final Map<UUID, Double> damageTaken = new HashMap<>();
     private final Map<UUID, Double> healingReceived = new HashMap<>();
     private com.myriad.network.NetworkSetup.MatchResultsPayload pendingResults;
+    // Keep the machine-readable difficulty separately from the localized Tab banner.
+    private String endingAiSummary;
+
+    public record RosterView(int humans, int ais, String lobbySummary, String banner,
+            Map<UUID, com.myriad.network.NetworkSetup.MatchResultEntry> frozen) {}
+
+    /** Result rows follow the original seat order. The alternating draft order is unrelated. */
+    public RosterView rosterView() {
+        if (phase == Phase.ENDED && pendingResults != null && !queueRoster.isEmpty()
+                && queueRoster.size() == pendingResults.entries().size()) {
+            var rows = new HashMap<UUID, com.myriad.network.NetworkSetup.MatchResultEntry>();
+            int ais = 0;
+            for (int i = 0; i < queueRoster.size(); i++) {
+                var row = pendingResults.entries().get(i);
+                rows.put(queueRoster.get(i), row);
+                if (row.ai()) ais++;
+            }
+            String summary = ais == 0 ? "" : endingAiSummary == null ? "custom" : endingAiSummary;
+            return new RosterView(rows.size() - ais, ais, summary, pendingResults.aiSummary(), Map.copyOf(rows));
+        }
+        if (phase != Phase.WAITING && com.myriad.game.ai.AiMatchRuntime.hasSeats()) {
+            return new RosterView(com.myriad.game.ai.AiMatchRuntime.humanSeats().size(),
+                    com.myriad.game.ai.AiMatchRuntime.aiSeats().size(),
+                    com.myriad.game.lobby.AiLobbyManager.activeMatchAiSummary(), formatMatchAiBanner(), Map.of());
+        }
+        return new RosterView(participantCount(), 0, "", "", Map.of());
+    }
     private boolean aiMatch = false;
     private final List<UUID> lockedHumanIds = new ArrayList<>();
     private final Set<UUID> pendingAiRestartReturn = new HashSet<>();
@@ -462,7 +489,7 @@ public class GameManager {
         var humanSeats = com.myriad.game.ai.AiMatchRuntime.humanSeats();
         if (humanSeats.isEmpty()) {
             // 6-AI spectator/exhibition match: keep running while any viewer is online.
-            if (!server.getPlayerList().getPlayers().isEmpty()) {
+            if (!com.myriad.integration.RealmSession.onlineParticipants(server).isEmpty()) {
                 allHumansOfflineSinceTick = -1L;
                 return false;
             }
@@ -2077,6 +2104,7 @@ public class GameManager {
         pendingResults = new com.myriad.network.NetworkSetup.MatchResultsPayload(
                 winner == null ? "" : winner.getName(), (int)seconds, List.copyOf(resultEntries),
                 hasAiMatch, hasAiMatch ? formatMatchAiBanner() : "", soloRematch);
+        endingAiSummary = com.myriad.game.lobby.AiLobbyManager.activeMatchAiSummary();
         report.freeze(tempo, MatchArena.active(), roster, pendingResults);
         sequence.clear();
         for (ServerPlayer p : matchPlayers()) {
@@ -2139,9 +2167,7 @@ public class GameManager {
     /** Administrative reset includes online visitors and waiting players, even during a locked round. */
     void resetAllToLobby(MinecraftServer server) {
         pendingResults = null;
-        List<ServerPlayer> targets = com.myriad.integration.RealmSession.isManaged()
-                ? com.myriad.integration.RealmSession.onlineMembers(server)
-                : List.copyOf(server.getPlayerList().getPlayers());
+        var targets = com.myriad.integration.RealmSession.onlineParticipants(server);
         resetToLobby(server, true, targets);
     }
 
@@ -2156,11 +2182,12 @@ public class GameManager {
         sequence.clear();
         shopOpened = false;
         var results = pendingResults;
+        endingAiSummary = null;
         Set<UUID> finishedRoster = results == null ? Set.of() : Set.copyOf(factions.keySet());
         pendingResults = null;
         resetMatchObjectives();
         phase = Phase.WAITING;
-        server.getPlayerList().getPlayers().forEach(com.myriad.game.lobby.MatchSpectators::leave);
+        com.myriad.integration.RealmSession.onlineParticipants(server).forEach(com.myriad.game.lobby.MatchSpectators::leave);
         loadSpiritVeinSpawns();
         winner = null;
         List<ServerPlayer> humanParticipants = participants.stream()

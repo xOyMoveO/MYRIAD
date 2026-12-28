@@ -13,7 +13,7 @@
 | 3 | HUD 副资源状态栏 | `src/main/java/com/myriad/client/hud/CombatHudRoleStatus.java` | 通过注册表按角色 ID 接入，仅展示本角色相关实时状态，避免在无关状态外溢 |
 | 4 | 技能文案与介绍卡 | `src/main/resources/assets/myriad/lang/zh_cn.json`、`en_us.json`、`SkillTooltipDescriptions.java`、`assets/myriad/skill_choice/metrics.json` | 数值、冷却与条件与服务端结算公式同源，清干净旧技能文案与 `GLOSSARY.md` 禁用旧术语 |
 | 5 | 视觉与减动效兼容 | `src/main/java/com/myriad/client/particle/AbilityMeshParticle.java`、`AbilityVfxGeometry.java` | 所有角色粒子主题默认响应 `LobbyClient.reducedMotion()`；自定义渲染与几何路径须覆盖 `reduced=true` 简化分支 |
-| 6 | 网络包与协议版本 | `src/main/java/com/myriad/network/payload/*Payload.java`、`NetworkProtocol.java` | 凡新增或修改 `*Payload.java` 字段/`TYPE`/`CODEC`，必须同步递增 `NetworkProtocol.VERSION` 并更新 `README.md` 协议版本号 |
+| 6 | 网络包与协议版本 | `PayloadTypeRegistry` 双向 Play 注册、消息定义与 `NetworkProtocol.java` | 新增、删除或改变通道、方向、字段或编解码时递增 `NetworkProtocol.VERSION`，同步 `README.md` 和双端回归。快检覆盖内嵌消息、请求和回执 |
 | 7 | 数值平衡快照导出 | `tools/balance/java/com/myriad/game/SkillEffects.java`、`*SkillEffects.java`、`RosterSnapshot.java` | 角色技能或核心机制变更后同步平衡导出实现，并跑 `bash ./gradlew --offline exportBalanceSnapshot` 核对输出 |
 | 8 | 专项与汇总 GameTest | `src/gametest/java/com/myriad/game/`、`src/gametest/resources/data/myriad/test_instance/*.json` | 补齐角色机制专项（覆盖正反例 + 风墙/刻衡缓时/墙体/死亡换角重开断线清理），行为断言复用 `BehaviorAssertions`，长场景/跨区块多场地复用 `GameTestArena`（自动区块续期与逐跳诊断），再按第 3 节按需同步受影响的汇总回归测试 |
 
@@ -31,7 +31,7 @@
 ### AI 补位适配
 
 - 角色修改涉及施法条件、资源、移动或技能选择时，同步核对 `game/ai/tactics/` 的出手与养成。原六人的策略在 `AiHeroCombatRouter` 内。其余角色从 `AiBrainFactory.policyFor` 定位到对应的 `AiHeroPolicy` 子类。
-- 新适配为两套构筑分别指定分支、学习次序和购点，按本人状态及已释放的可见观测决策。由 `AiPolicyExecutor` 提交动作，特殊输入复用玩家的服务端校验。动作被接受后才推进连招。核对 `AiHeroPool` 定位、自动选角及单人点名。
+- 新适配为两套构筑分别指定分支、学习次序和购点，按本人状态及已释放的可见观测决策。由 `AiPolicyExecutor` 提交动作，特殊输入复用玩家的服务端校验。选点在服务端接受预览时开始计时。两条路径共用 13° 转向要求、6 刻落点宽限、15 刻超时和取消后 14 刻退避。冰墙仍单独检查队友安全，青萝可重选受援人。动作被接受后才推进连招。核对 `AiHeroPool` 定位、自动选角及单人点名。
 - 适配可攻击的替身或装置时，按玩家可见范围采样，随延迟观测交给 `AiFarmTarget`。双生副身和纸人只传本席可见、视线畅通的位置，按坐标排序，不标真假。驻地炮还要求奇诺对本方可见、炮位已公开且本席能直视炮位。界和双生的普攻不选炮。用 `ai_perception` 分别检查遮挡、消失和真实命中。
 - 通过 `AiPolicyFixture` 为核心动作和取消条件构造受控场景。同步 `ai_matches.py` 的 `HERO_NAMES` 和 `run_ai_matches.py` 的 `ROSTER`，按[整局实验说明](../../tools/balance/replay/AI_MATCHES.md#按-id-选角与全角色回归)检查换边、分槽回执和自然拆晶。
 
@@ -49,6 +49,8 @@
 - **可选的技能联动**。装饰可随蓄力、技能释放或资源变化展开、变形或收束。联动时以可见的同步状态为准，打断或结束后回到对应常态。用第三人称和其他玩家视角检查待机、跑动、转身及施法，确认装饰不穿身、不遮挡预警，换角后无残留。
 
 ### 战斗特效规范
+
+撤销包由 `AbilityVisualLifetime` 按施法者、主题和技能分组。单实例结束保留迟到帧保护，清除角色时不影响其他角色。粒子入队、更新、提交绘制和测试回放共用存活条件。角色自行决定预警、弹道、护盾和场地的几何替换规则。
 
 所有角色新增或重制普攻、技能特效时，**将多个高清、华丽的 2D 特效叠加在三维空间中，让各层随同一动作、轨迹或命中事件联动，形成连贯的动态效果**。
 

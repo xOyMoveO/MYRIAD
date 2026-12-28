@@ -61,7 +61,29 @@ final class AiBladePolicyChecks {
         p = f.setup("lingyuan", true, 7);
         f.prime();
         play(f, Stance.ENGAGE);
+        f.check(PlayerDataProvider.get(p).getPlacementType() == 105, "An array preview starts the deadline");
+        f.advance(14);
+        f.think(Stance.ENGAGE);
+        f.face(p.getEyePosition().add(-5, 0, 0));
+        f.act();
+        f.check(PlayerDataProvider.get(p).getPlacementType() == 105, "A delayed turn may wait through tick 14");
+        f.advance(1);
+        play(f, Stance.ENGAGE);
+        f.check(PlayerDataProvider.get(p).getPlacementType() == 0 && EmbeddedSwords.count(p) == 0,
+                "Even an aligned reticle expires on tick 15");
+        f.advance(1);
+        play(f, Stance.ENGAGE);
+        f.check(PlayerDataProvider.get(p).getPlacementType() != 105, "The cancelled slot backs off");
+
+        p = f.setup("lingyuan", true, 7);
+        f.prime();
+        play(f, Stance.ENGAGE);
         f.check(PlayerDataProvider.get(p).getPlacementType() == 105, "Lingyuan selects the four-blade array");
+        f.advance(1);
+        f.think(Stance.ENGAGE);
+        f.face(p.getEyePosition().add(-5, 0, 0));
+        f.act();
+        f.check(PlayerDataProvider.get(p).getPlacementType() == 105, "Array waits for the actual turn");
         f.advance(1);
         play(f, Stance.ENGAGE);
         f.advance(22);
