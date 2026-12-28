@@ -3,6 +3,7 @@ package com.myriad.character.skills.qinuo;
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.game.training.TrainingMode;
+import com.myriad.network.payload.WeaponPosePayload;
 import net.minecraft.world.phys.Vec3;
 
 final class Formation extends QinuoRework.Art {
@@ -32,16 +33,24 @@ final class Formation extends QinuoRework.Art {
             boolean any=false;
             for (var gun : s.guns) if (gun.placed() || gun.phase==Drone.Phase.FLIGHT) { gun.recall(s); any=true; }
             if (any) OrbitView.sound(s,"recall",.52f,.94f);
+            WeaponPosePayload.play(s.p, WeaponPosePayload.Move.ECHO, 7);
         } else if (s.p.isShiftKeyDown()) {
             s.selected ^= 1;
             OrbitView.sound(s,"link",.24f,1.40f);
+            WeaponPosePayload.play(s.p, WeaponPosePayload.Move.ECHO, 5);
         } else {
             var aimed = s.aimed(28);
-            if (aimed != null) { OrbitView.sound(s,aimed.pos,"recall",.50f,1.04f); aimed.recall(s); return; }
+            if (aimed != null) {
+                OrbitView.sound(s,aimed.pos,"recall",.50f,1.04f);
+                aimed.recall(s);
+                WeaponPosePayload.play(s.p, WeaponPosePayload.Move.ECHO, 7);
+                return;
+            }
             Vec3 at = c.point;
             if (at == null || !AbilityTargeting.legalGround(s.p,at,12,true)) return;
             Drone gun = s.guns[s.selected];
             gun.move(s, at.add(0,1,0));
+            WeaponPosePayload.play(s.p, WeaponPosePayload.Move.ECHO, 7);
             if (!TrainingMode.isNoCooldown(c.player) && s.charges-- == 2) s.nextCharge = c.now() + s.recharge();
             if (s.guns[1-s.selected].escort()) s.selected ^= 1;
         }

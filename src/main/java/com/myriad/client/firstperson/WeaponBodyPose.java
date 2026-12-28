@@ -59,6 +59,7 @@ public final class WeaponBodyPose {
     public static void tick(){
         tracks.values().removeIf(t->!valid(t));
         com.myriad.client.firstperson.hand.InkHeldView.tick();
+        com.myriad.client.firstperson.ranged.OrbitPoseTracker.prune(Minecraft.getInstance());
     }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
@@ -66,6 +67,7 @@ public final class WeaponBodyPose {
                 || !ClientDataHolder.modEnabled() || level.getGameTime()-p.started()>p.duration()/Math.max(.1f,p.rate()))return;
         if(actor.getMainHandItem().is(ModItems.QUEYUE.get())) JieView.receive(p,actor);
         if(actor.getMainHandItem().is(ModItems.QIANYA.get())) QianyaView.receivePose(p,actor);
+        if(actor.getMainHandItem().is(ModItems.ORBIT.get())) com.myriad.client.firstperson.ranged.OrbitPoseTracker.receive(p,actor);
         var t=tracks.get(p.owner());
         if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
@@ -302,34 +304,14 @@ public final class WeaponBodyPose {
             JieHeldView.pose(model, state, actor);
             return;
         }
-        if(!(warBlade||held.is(ModItems.ORBIT.get())||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
+        if (held.is(ModItems.ORBIT.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.ranged.OrbitHeldView.pose(model, state, actor);
+            return;
+        }
+        if(!(warBlade||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;
         var main=left?model.leftArm:model.rightArm;var other=left?model.rightArm:model.leftArm;int sign=left?-1:1;
-        if (held.is(ModItems.ORBIT.get()) && !actor.isSwimming() && !actor.isFallFlying()) {
-            main.xRot=-1.31f+model.head.xRot-p.lift()*.42f;
-            main.yRot=model.head.yRot-sign*.18f;
-            other.xRot=-1.44f+model.head.xRot-p.lift()*.22f;
-            other.yRot=model.head.yRot+sign*.52f;
-            float lock = actor instanceof net.minecraft.client.player.AbstractClientPlayer player
-                    && ClientPreferences.Option.QINUO_COSMETICS.on() ? QinuoClient.armor(player,state.ageInTicks%1) : 0;
-            float brace = QinuoClient.phase(lock, .1f, .54f);
-            model.body.yRot+=sign*.12f*(1-brace);
-            if (brace>0) {
-                // Unshoulder the rifle and open both arms clear of the incoming chest plate.
-                float guard = -.34f + .22f*model.head.xRot - .5f*p.lift();
-                main.xRot = Mth.lerp(brace,main.xRot,guard);
-                other.xRot = Mth.lerp(brace,other.xRot,guard);
-                main.yRot *= 1-brace;
-                other.yRot *= 1-brace;
-                float spread = .23f + .29f*(1-QinuoClient.phase(lock,.57f,.93f));
-                model.leftArm.zRot = Mth.lerp(brace,model.leftArm.zRot,-spread);
-                model.rightArm.zRot = Mth.lerp(brace,model.rightArm.zRot,spread);
-                model.leftLeg.zRot -= .105f*brace;
-                model.rightLeg.zRot += .105f*brace;
-            }
-            return;
-        }
         if(held.is(ModItems.SHUO_SWORD.get()) && !actor.isSwimming() && !actor.isFallFlying()){
             boolean closed=!com.myriad.character.skills.shuo.ShuoWeaponState.drawn(held);
             float run=actor.isSprinting()?1:0;

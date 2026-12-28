@@ -200,9 +200,12 @@ public final class HeroGarbRenderer {
         }
         if (item.is(ModItems.ORBIT.get())) {
             if (!ClientPreferences.Option.QINUO_COSMETICS.on()) return false;
-            var kit=new GarbKit(actor,ModItems.ORBIT.get(),"qinuo_garb_",stack,out,light);
-            float lock = QinuoClient.armor(actor, partial);
-            renderQinuo(kit, model, actor, partial, reduced, lock);
+            var kit = new GarbKit(actor, ModItems.ORBIT.get(), "qinuo_garb_", stack, out, light);
+            var weaponKit = new GarbKit(actor, ModItems.ORBIT.get(), "", stack, out, light);
+            float liveLock = QinuoClient.armor(actor, partial);
+            var track = com.myriad.client.firstperson.ranged.OrbitPoseTracker.get(actor);
+            float lock = (float) track.armorDisengageLock(actor.tickCount + partial, liveLock);
+            renderQinuo(kit, weaponKit, model, actor, HeroGarbMotion.frame(actor, partial), partial, reduced, distance, lock, stack, out);
             return lock >= .28f;
         }
         if (item.is(ModItems.QIANYA.get())) {
@@ -1052,61 +1055,155 @@ public final class HeroGarbRenderer {
     }
 
     // =========================================================================
-    // Qinuo — Sky Armor
+    // Qinuo — Sky Armor & Tactical Exoskeleton
     // =========================================================================
-    /** 18 ticks. Feet brace, chest and arms clamp in, then the visor drops and engines fan out. */
-    private static void renderQinuo(GarbKit kit, PlayerModel model, AbstractClientPlayer actor, float partial, boolean reduced, float lock) {
-        float idle = reduced ? 0 : (float)Math.sin((actor.tickCount+partial)*.12)*.07f;
-        float travel = reduced ? 0 : 1;
+    /** 18 ticks. Feet brace, chest and arms clamp in, visor drops, engines fan out, arm cannons & blades mount. */
+    private static void renderQinuo(GarbKit kit, GarbKit weaponKit, PlayerModel model, AbstractClientPlayer actor,
+                                    HeroGarbMotion.Frame f, float partial, boolean reduced, double distance,
+                                    float lock, PoseStack stack, SubmitNodeCollector out) {
+        double now = actor.tickCount + partial;
+        float motion = reduced ? 0f : 1f;
+        float idle = motion * (float) Math.sin(now * .12) * .07f;
+        float travel = reduced ? 0f : 1f;
         float legs = phase(lock, 0, .35f);
         float hull = phase(lock, .13f, .55f);
         float fists = phase(lock, .22f, .62f);
         float racks = phase(lock, .34f, .74f);
         float visor = phase(lock, .53f, .88f);
         float wings = phase(lock, .57f, 1);
-        float recoil = travel * (float)Math.sin(Math.PI*phase(lock, .74f, 1));
-        if (hull < 1) kit.part(model.body,"jacket",0,6,0,0,0,0,1,1);
-        kit.part(model.body,"spine",0,6,3+lock,0,0,0,1,1);
-        if (fists < 1) kit.part(model.leftArm,"terminal",1,8,0,0,0,0,1,1);
+        float barrels = phase(lock, .54f, .92f);
+        float recoil = travel * (float) Math.sin(Math.PI * phase(lock, .74f, 1));
+
+        var track = com.myriad.client.firstperson.ranged.OrbitPoseTracker.peek(actor);
+        float dashPulse = 0f, qCharge = 0f, rCharge = 0f, w1 = 0f, w2 = 0f, leftShot = 0f, rightShot = 0f;
+        if (track != null) {
+            double da = track.dashAge(now);
+            if (Double.isFinite(da) && da < 9.0) dashPulse = (float) com.myriad.client.firstperson.ranged.OrbitRifleKinematics.pulse(da, 0.8, 2.8);
+            qCharge = (float) track.qChargeProgress(now);
+            rCharge = (float) track.rChargeProgress(now);
+            w1 = (float) track.wFirstProgress(now);
+            w2 = (float) track.wSecondProgress(now);
+            double ls = track.leftArmorShotAge(now);
+            double rs = track.rightArmorShotAge(now);
+            if (Double.isFinite(ls) && ls < 6.0) leftShot = (float) com.myriad.client.firstperson.ranged.OrbitRifleKinematics.pulse(ls, 0.3, 1.3);
+            if (Double.isFinite(rs) && rs < 6.0) rightShot = (float) com.myriad.client.firstperson.ranged.OrbitRifleKinematics.pulse(rs, 0.3, 1.3);
+        }
+        float hoverAir = (!actor.onGround() && lock > 0.5f) ? 1f : 0f;
+        float speedSweep = f.speed() * (1f - lock * 0.5f);
+        float powerFlare = Math.max(rCharge, Math.max(dashPulse, hoverAir * 0.7f));
+
+        if (hull < 1) kit.part(model.body, "jacket", 0, 6, 0, 0, 0, 0, 1, 1);
+        kit.part(model.body, "spine", 0, 6, 3 + lock, 0, 0, 0, 1, 1);
+        if (fists < 1) kit.part(model.leftArm, "terminal", 1, 8, 0, 0, 0, 0, 1, 1);
         if (visor < 1) {
-            kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
-            kit.part(model.head,"visor",2,-4,-4.65f,idle,0,0,1,1);
+            kit.part(model.head, "hair", 0, -4, 0, 0, 0, 0, 1, 1);
+            kit.part(model.head, "visor", 2, -4, -4.65f, idle + motion * f.turn() * .06f, 0, 0, 1, 1);
         }
         if (hull > 0) {
-            float gap = travel*(1-hull);
-            kit.part(model.body,"chest",0,6-5*gap,-11*gap,-.45f*gap,0,0,hull,hull);
+            float gap = travel * (1 - hull);
+            kit.part(model.body, "chest", 0, 6 - 5 * gap, -11 * gap, -.45f * gap, 0, 0, hull, hull);
         }
-        for (int s : new int[]{-1,1}) {
-            var leg = s>0 ? model.leftLeg : model.rightLeg;
-            var arm = s>0 ? model.leftArm : model.rightArm;
+
+        for (int s : new int[]{-1, 1}) {
+            var leg = s > 0 ? model.leftLeg : model.rightLeg;
+            var arm = s > 0 ? model.leftArm : model.rightArm;
             if (legs < 1) {
-                kit.part(leg,"trouser",s*.16f,4,0,0,0,0,1,1);
-                kit.part(leg,"boot",s*.16f,9.9f,0,0,0,0,1,1);
+                kit.part(leg, "trouser", s * .16f, 4, 0, 0, 0, 0, 1, 1);
+                kit.part(leg, "boot", s * .16f, 9.9f, 0, 0, 0, 0, 1, 1);
             }
             if (legs > 0) {
-                float gap = travel*(1-legs);
-                kit.part(leg,"greave",s*(.94f+8*gap),6+3*gap,4*gap,0,0,-s*.7f*gap,legs,legs);
+                float gap = travel * (1 - legs);
+                kit.part(leg, "greave", s * (.94f + 8 * gap), 6 + 3 * gap, 4 * gap, 0, 0, -s * .7f * gap, legs, legs);
             }
-            if (fists < 1) kit.part(arm,"sleeve",s,2.3f,0,0,0,0,1,1);
+            if (fists < 1) kit.part(arm, "sleeve", s, 2.3f, 0, 0, 0, 0, 1, 1);
             if (fists > 0) {
-                float gap = travel*(1-fists);
-                kit.part(arm,"arm",s*(1.36f+10*gap),6.65f+4*gap,-5*gap,-.58f*gap,s*gap,0,fists,fists);
+                float gap = travel * (1 - fists);
+                kit.part(arm, "arm", s * (1.36f + 10 * gap), 6.65f + 4 * gap, -5 * gap, -.58f * gap, s * gap, 0, fists, fists);
+            }
+            // Forearm-mounted heavy cannons matching first-person Sky Armor (left: suppress, right: rail)
+            if (barrels > 0.02f) {
+                float armRecoil = (s > 0 ? leftShot : rightShot) * 2.4f * motion;
+                float bScale = 0.56f * barrels;
+                weaponKit.part(arm, s > 0 ? "orbit_suppress" : "orbit_rail",
+                        s * 4.35f, 6.2f + 2.8f * barrels - armRecoil, -0.6f,
+                        -1.5708f, 3.1416f, 0f, bScale, bScale);
+            }
+            // Third-person dual plasma blades during Sky Armor W two-stage combo!
+            if (lock > 0.5f && (w1 > 0f || w2 > 0f)) {
+                float bladeExt = 0f;
+                if (w2 > 0f) {
+                    bladeExt = (float) (com.myriad.client.firstperson.ranged.OrbitRifleKinematics.smooth(w2 / 0.16)
+                            * (1.0 - com.myriad.client.firstperson.ranged.OrbitRifleKinematics.smooth((w2 - 0.72) / 0.28)));
+                } else if (w1 > 0f) {
+                    float raw = (float) (com.myriad.client.firstperson.ranged.OrbitRifleKinematics.smooth(w1 / 0.16)
+                            * (1.0 - com.myriad.client.firstperson.ranged.OrbitRifleKinematics.smooth((w1 - 0.76) / 0.24)));
+                    bladeExt = s < 0 ? raw : raw * 0.75f;
+                }
+                if (bladeExt > 0.03f) {
+                    kit.part(arm, "blade", s * 1.4f, 11.2f + 4.8f * bladeExt, -1.0f,
+                            -1.5708f, 3.1416f, 0f, 1.15f * bladeExt, 1.55f * bladeExt);
+                }
             }
             if (racks > 0) {
-                float gap = travel*(1-racks);
-                kit.part(model.body,"pod",s*(9.1f+10*gap),.3f-10*gap+recoil*.8f,7*gap,
-                        -gap*.72f,s*.17f,s*(gap*.9f+.12f),racks,racks);
+                float gap = travel * (1 - racks);
+                float podFlare = (rCharge * 1.6f + qCharge * 0.7f) * motion;
+                float podVib = reduced ? 0f : (float) Math.sin(now * 2.6 + s) * 0.25f * Math.max(rCharge, qCharge);
+                kit.part(model.body, "pod", s * (9.1f + 10 * gap + podFlare), .3f - 10 * gap + recoil * .8f + podVib, 7 * gap,
+                        -gap * .72f - rCharge * .18f, s * (.17f + podFlare * .05f), s * (gap * .9f + .12f + podFlare * .12f), racks, racks);
             }
-            kit.part(model.body,"wing",s*(3.65f+3*lock),3,4+2*lock,.22f+idle,0,s*(.25f+idle+lock*1.75f),1,1+lock*.38f);
+            // Dynamic exo-wings: breathe in idle, sweep back while running, flare wide on dash / Sky Armor!
+            float wingPitch = .22f + idle + motion * (0.28f * speedSweep + 0.16f * dashPulse - 0.12f * hoverAir);
+            float wingRoll = s * (.28f + idle + lock * 1.75f + motion * (-0.18f * speedSweep + 0.42f * dashPulse + 0.22f * f.ribbonLag() * s));
+            kit.part(model.body, "wing", s * (3.65f + 3 * lock + 0.9f * dashPulse), 3, 4 + 2 * lock + 1.2f * speedSweep,
+                    wingPitch, motion * (-0.12f * s * speedSweep), wingRoll, 1, 1 + lock * .38f + 0.12f * dashPulse);
             if (hull > 0) {
-                float roll = s*(.12f+wings*.68f+recoil*.15f+idle*.45f);
-                kit.part(model.body,"booster",s*(4+6.8f*wings),5-8*wings,6.7f+2*(1-wings),-.32f,0,roll,hull,hull);
+                float boostPitch = -.32f - motion * (0.24f * powerFlare + 0.15f * f.speed());
+                float roll = s * (.12f + wings * .68f + recoil * .15f + idle * .45f + motion * (0.24f * powerFlare));
+                kit.part(model.body, "booster", s * (4 + 6.8f * wings + 1.2f * rCharge), 5 - 8 * wings, 6.7f + 2 * (1 - wings),
+                        boostPitch, 0, roll, hull, hull);
             }
         }
         if (visor > 0) {
-            float gap = travel*(1-visor);
-            kit.part(model.head,"mask",0,-4-10*gap,-3*gap,-gap*.53f,0,0,visor,visor);
+            float gap = travel * (1 - visor);
+            kit.part(model.head, "mask", 0, -4 - 10 * gap, -3 * gap, -gap * .53f, 0, 0, visor, visor);
         }
+
+        if (distance <= 28.0) {
+            var quads = qinuoDynamicQuads(f, lock, dashPulse, powerFlare, reduced);
+            if (!quads.isEmpty()) submitBoneQuads(model.body, quads, stack, out);
+        }
+    }
+
+    public static List<Quad> qinuoDynamicQuads(HeroGarbMotion.Frame f, float lock, float dashPulse,
+                                               float powerFlare, boolean reduced) {
+        var quads = new ArrayList<Quad>(12);
+        float t = reduced ? 0f : f.clock();
+        float thrust = Math.clamp(0.18f + 0.55f * f.speed() + 0.85f * dashPulse + 0.70f * powerFlare, 0f, 1.5f);
+        if (lock > 0.45f) {
+            // Sky Armor twin thruster plumes aligned to the dorsal booster nozzles
+            float plumeLen = (reduced ? 0.18f : (0.28f + 0.30f * thrust + 0.05f * (float) Math.sin(t * 1.4f))) * lock;
+            float width = 0.048f + 0.022f * powerFlare;
+            int outerCol = powerFlare > 0.35f ? 0xFFB84D : 0x4ED8FF;
+            for (int s : new int[]{-1, 1}) {
+                Vec3 root = new Vec3(s * 0.43, 0.06, 0.46);
+                Vec3 tip = root.add(-s * (0.14 + 0.05 * powerFlare), 0.24 + plumeLen * 0.72, 0.16 + plumeLen * 0.55);
+                addDoubleStrip(quads, root, tip, new Vec3(width, 0, 0), outerCol, 0.58f * lock);
+                addDoubleStrip(quads, root, root.lerp(tip, 0.52), new Vec3(width * 0.46, 0, 0), 0xE8FBFF, 0.80f * lock);
+            }
+        } else if (f.speed() > 0.25f || dashPulse > 0.05f) {
+            // Subtle exo-wing contrail ribbons during tactical sprint or Pulse Boost
+            float len = reduced ? 0.18f : (0.22f + 0.38f * f.speed() + 0.48f * dashPulse);
+            float alpha = Math.clamp((0.28f * f.speed() + 0.65f * dashPulse) * (1f - lock * 2f), 0f, 0.78f);
+            if (alpha > 0.04f) {
+                int col = dashPulse > 0.15f ? 0xFFB84D : 0x5CE1FF;
+                for (int s : new int[]{-1, 1}) {
+                    Vec3 root = new Vec3(s * (0.28 + 0.08 * dashPulse), 0.22, 0.30);
+                    Vec3 tip = root.add(s * (0.10 + 0.06 * dashPulse) + f.ribbonLag() * 0.08, 0.12, 0.20 + len);
+                    addDoubleStrip(quads, root, tip, new Vec3(0.026, 0, 0), col, alpha);
+                }
+            }
+        }
+        return quads;
     }
 
     private static void renderYinzhe(PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
