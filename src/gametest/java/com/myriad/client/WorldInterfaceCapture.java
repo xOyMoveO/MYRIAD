@@ -180,6 +180,7 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
         if ("1".equals(System.getenv("MYRIAD_SHOWCASE_MATRIX"))) showcase(context);
+        if ("1".equals(System.getenv("MYRIAD_ARCHIVE_MATRIX"))) archive(context);
         shot(context, "lobby");
         context.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"archive.myriad.modes"));
         context.waitTicks(4);
@@ -205,6 +206,27 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(LobbyScreen.class);
         close(context);
+    }
+
+    private static void archive(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.guide"));
+        ctx.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+        ctx.waitTicks(12);
+        shot(ctx,"archive-wall");
+        ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"character.myriad.tianxing"));
+        for(var tab:java.util.List.of("overview","skills","build","combos","story","model","personal")){
+            ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"archive.myriad."+tab));
+            shot(ctx,"archive-"+tab);
+        }
+        ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitTicks(4);
+        ctx.getInput().resizeWindow(1280,960);
+        ctx.waitTicks(5);
+        shot(ctx,"archive-wall-4x3");
+        ctx.getInput().resizeWindow(1920,1080);
+        ctx.waitTicks(4);
+        ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitForScreen(LobbyScreen.class);
     }
 
     private static void showcase(ClientGameTestContext ctx) {

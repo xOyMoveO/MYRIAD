@@ -35,6 +35,13 @@ public final class ArchiveDiagramChecks {
                     ArchiveDiagramChecks.class.getResourceAsStream(file)), StandardCharsets.UTF_8)) {
                 var entries = JsonParser.parseReader(reader).getAsJsonObject();
                 for (var role : CharacterType.playableValues()) {
+                    var info=HeroCatalog.of(role);
+                    h.assertTrue(info!=null && info.aliases().contains(HeroCatalog.normalize(entries.get(role.nameKey()).getAsString()))
+                            && info.aliases().contains(role.getId()),"Cross-language hero aliases "+role);
+                    h.assertTrue(entries.has("myriad.archive.entry."+role.getId()) && entries.has("myriad.archive.timing."+role.getId())
+                            && entries.has("hero.guide."+role.getId()),"All three guide layers "+role);
+                    for(int axis=0;axis<6;axis++)h.assertTrue(info.band(axis)>=1 && info.band(axis)<=3
+                            && FirstGroupSkills.node(role.getId(),info.source(axis))!=null,"Six sourced axes "+role);
                     for (var a : FirstGroupSkills.candidates(role.getId())) {
                         var key = SkillDiagram.key(a.getId());
                         h.assertTrue(entries.has(key), locale + " missing " + key);
