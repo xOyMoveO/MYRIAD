@@ -67,6 +67,16 @@ public final class LobbyNotices extends PanelScreen {
 
     public static PartyStatePayload filter(PartyStatePayload old, PartyStatePayload next) {
         if(!next.members().equals(old.members())) record(Level.PARTY,"party",t("changed",next.members().size()));
+        if (next.endedOffer()!=0 && next.endedOffer()!=old.endedOffer()) {
+            var s=LobbyClient.snapshot();
+            var cause=Component.translatable("myriad.queue."+next.endReason());
+            var result=s!=null && s.position()>0
+                    ? Component.translatable("myriad.queue.retained",cause,s.position())
+                    : Component.translatable("myriad.queue.withdrawn",cause);
+            record(Level.URGENT,"match:"+next.endedOffer(),result);
+            var player=Minecraft.getInstance().player;
+            if (player!=null && s!=null && !s.participant()) player.sendOverlayMessage(result);
+        }
         if(next.offer()!=0 && next.offer()!=old.offer())
             record(Level.URGENT,"match:"+next.offer(),HeroArchiveScreen.label("match"));
         if(next.invitation()==0){

@@ -33,6 +33,8 @@ public final class QueueLobby {
     private static final Map<UUID, Ticket> lockedTickets = new HashMap<>();
     private static final Map<UUID, Long> actionTokens = new HashMap<>();
     private static final Map<UUID, LobbyNetworking.Snapshot> lastSent = new HashMap<>();
+    private record Ended(long token, String reason) {}
+    private static final Map<UUID, Ended> ended = new HashMap<>();
     private static final Map<UUID, PartyStatePayload> lastParty = new HashMap<>();
     private static MatchArena.Mode selected;
     private static boolean ready;
@@ -100,6 +102,7 @@ public final class QueueLobby {
         actionTokens.clear();
         lastSent.clear();
         lastParty.clear();
+        ended.clear();
         PartyLobby.clear();
         lockedTickets.clear();
         selected = null;
@@ -140,6 +143,7 @@ public final class QueueLobby {
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
+        ended.remove(id);
         AiLobbyManager.removeMember(null, id);
     }
 
@@ -149,6 +153,7 @@ public final class QueueLobby {
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
+        ended.remove(id);
         Packets.sendToPlayer(player, new LobbyNetworking.Snapshot(
                 "", "", 0, 0, 0, 0, -1, "realm_clear",
                 false, false, false, 0, 0, "", false, false, 0,
@@ -162,13 +167,21 @@ public final class QueueLobby {
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
+        ended.remove(id);
         AiLobbyManager.onDisconnect(player.level().getServer(), id);
+    }
+
+    private static void interrupted(MatchOffer offer, UUID leaving, String reason) {
+        if (offer == null || leaving != null && !offer.roster.contains(leaving)) return;
+        for (var member : offer.roster) ended.put(member, new Ended(offer.token, reason));
     }
 
     private static void leave(UUID id) {
         Ticket previous = ticket(id);
         if (previous == null) return;
         Line queue = line(previous.arena);
+        if (queue.offer != null && queue.offer.roster.contains(id) && !ended.containsKey(id))
+            interrupted(queue.offer, id, "changed");
         queue.players.remove(id);
         queue.invalidateProposal();
         actionTokens.remove(id);
@@ -364,12 +377,16 @@ public final class QueueLobby {
                 queue.checkedRoster = queue.proposalToken;
                 var ids = PartyLobby.matching(queue.players.keySet().stream().limit(capacity).toList(), selected.teamSize);
                 queue.waitingForFit = ids.isEmpty();
-                if (!ids.isEmpty()) queue.offer = new MatchOffer(++nextToken, now, ids);
+                if (!ids.isEmpty()) {
+                    ids.forEach(ended::remove);
+                    queue.offer = new MatchOffer(++nextToken, now, ids);
+                }
                 lobbyChanged = true;
             }
             var offer = queue.offer;
             if (offer == null) return;
             if (now >= offer.deadline) {
+                interrupted(offer, null, "timeout");
                 for (var id : offer.roster) {
                     if (!offer.accepted(id)) withdraw(id);
                 }
@@ -441,6 +458,7 @@ public final class QueueLobby {
         UUID id = player.getUUID();
         if (ticket(id) != null) return;
         Line queue = line(selected);
+        ended.remove(id);
         PartyLobby.enrolled(id);
         queue.players.put(id, new Ticket(id, selected, now, ++nextToken));
         queue.invalidateProposal();
@@ -487,7 +505,10 @@ public final class QueueLobby {
             case "accept_match", "decline_match" -> {
                 var offer = line(selected).offer;
                 if (before.participant() || offer == null || !offer.pending(player.getUUID(), request.token(), now)) break;
-                if ("decline_match".equals(request.action())) withdraw(player.getUUID());
+                if ("decline_match".equals(request.action())) {
+                    interrupted(offer, player.getUUID(), "declined");
+                    withdraw(player.getUUID());
+                }
                 else offer.accept(player.getUUID(), request.token(), now);
                 lobbyChanged = true;
             }
@@ -617,7 +638,7 @@ public final class QueueLobby {
                 reason, canPropose, participant, TrainingGround.isTraining(player),
                 actionTokens.computeIfAbsent(id, key -> ++nextToken), queuedMatch ? manager.queuePickToken() : 0,
                 preselected == null ? "" : preselected, queuedMatch, TrainingGround.isSparring(player),
-                canPropose ? queue.proposalToken : 0, seats, picker == null ? "" : picker.toString(),
+                canPropose || proposal ? queue.proposalToken : 0, seats, picker == null ? "" : picker.toString(),
                 draft ? secondsRemaining(manager.queueDeadline(), now) : -1,
                 draft ? secondsRemaining(manager.queuePreparationDeadline(), now) : -1,
                 Math.min(20, secondsRemaining(remake.readyAt(), now)), secondsRemaining(remake.offerUntil(), now),
@@ -669,12 +690,15 @@ public final class QueueLobby {
         var offer = queue.offer;
         boolean included = offer != null && offer.roster.contains(id);
         boolean waiting = queue.players.containsKey(id) && queue.waitingForFit;
-        if (!included && !waiting && !PartyLobby.grouped(id) && PartyLobby.invitation(id) == 0)
+        var failure = ended.get(id);
+        if (failure == null && !included && !waiting && !PartyLobby.grouped(id) && PartyLobby.invitation(id) == 0)
             return PartyStatePayload.EMPTY;
         return new PartyStatePayload(PartyLobby.view(server, id), PartyLobby.inviter(server, id), PartyLobby.invitation(id),
                 included ? offer.token : 0, included ? secondsRemaining(offer.deadline, server.overworld().getGameTime()) : -1,
                 included ? offer.count() : 0, included && offer.accepted(id), waiting,
-                PartyLobby.inviterId(id),PartyLobby.remaining(id,server.overworld().getGameTime()),PartyLobby.inviteSize(id));
+                PartyLobby.inviterId(id),PartyLobby.remaining(id,server.overworld().getGameTime()),PartyLobby.inviteSize(id),
+                included ? offer.acceptedMask() : 0, failure == null ? 0 : failure.token(),
+                failure == null ? "" : failure.reason());
     }
 
     private static void syncParty(ServerPlayer player, boolean force) {

@@ -3153,8 +3153,8 @@
   "myriad.ui.hud_opacity": "HUD panel opacity",
   "myriad.ui.hud_preview": "HUD layout preview",
   "myriad.ui.hud_edit": "Layout",
-  "lobby.myriad.queue_strip": "%s  #%s  %s  ·  Leave queue",
-  "lobby.myriad.queue_strip_short": "%s  %s  Leave",
+  "lobby.myriad.queue_strip": "%s  #%s  %s  ·  Details",
+  "lobby.myriad.queue_strip_short": "%s  %s  View",
   "myriad.options.unsaved": "Changes not saved",
   "myriad.ui.pause.remaining": "%s left",
   "myriad.ui.pause.training": "Training",
@@ -3958,5 +3958,15 @@
   "myriad.party.disband": "Disband",
   "myriad.party.warning": "Press again to disband the whole party",
   "myriad.party.online": "Online",
-  "myriad.party.hint": "Party %s / %s · %s"
+  "myriad.party.hint": "Party %s / %s · %s",
+  "myriad.queue.timeout": "Confirmation timed out",
+  "myriad.queue.declined": "Match declined",
+  "myriad.queue.changed": "Roster changed",
+  "myriad.queue.retained": "%s · Still queued at #%s",
+  "myriad.queue.withdrawn": "%s · Left queue. Rejoin in lobby",
+  "myriad.queue.small": "%s · No bots. Leaving cancels this proposal",
+  "myriad.queue.collapse": "Collapse",
+  "myriad.queue.status": "%s  ·  %s / %s players  ·  #%s  ·  %ss elapsed",
+  "myriad.queue.fit": "Front parties cannot split evenly. Your place is held.",
+  "myriad.queue.waiting": "Waiting for players in queue order."
 }

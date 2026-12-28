@@ -149,6 +149,7 @@ public final class LobbyScreen extends PanelScreen {
         if (s!=null && !queued) for(int slot=Math.max(1,party.members().size());slot<s.capacity()/2;slot++)
             place("slot"+slot,ui.button(x+7,y+mapH+30+slot*row,bw,row-1,label("emptySlot"),Kind.ROW,
                     ()->minecraft.gui.setScreen(new PartyScreen(this)))).active=!s.participant() && !"disabled".equals(s.reason());
+        long ticket=s==null ? 0 : s.queueToken();
         main = action(x + 7, y + h - nav - 10, bw, nav, lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"),
                 !queued, () -> {
                     if (LobbyClient.snapshot() == null) {
@@ -160,7 +161,11 @@ public final class LobbyScreen extends PanelScreen {
                         }
                         return;
                     }
-                    if (queued) { LobbyClient.send("leave", ""); return; }
+                    if (LobbyClient.snapshot().queueToken()!=ticket) return;
+                    if (queued) {
+                        if (QueueStrip.canLeave(LobbyClient.snapshot(),ticket)) LobbyClient.send("leave", "");
+                        return;
+                    }
                     var members = party.members();
                     if (!members.equals(LobbyClient.party().members())) return;
                     var self = member();
@@ -171,7 +176,7 @@ public final class LobbyScreen extends PanelScreen {
                     SkillKeyGuide.before(this, () -> {
                         var current = LobbyClient.snapshot();
                         // A leader or ready-state change needs a new explicit join, never an automatic solo fallback.
-                        if (current != null && current.position() == 0 && !current.participant()
+                        if (current != null && current.queueToken()==ticket && current.position() == 0 && !current.participant()
                                 && members.equals(LobbyClient.party().members())) LobbyClient.send("join", "");
                     });
                 });

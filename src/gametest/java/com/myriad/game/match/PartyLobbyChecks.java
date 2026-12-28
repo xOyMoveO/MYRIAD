@@ -87,7 +87,14 @@ final class PartyLobbyChecks {
         suite.lobby(first, "accept_match", "");
         suite.lobby(first, "accept_match", "");
         suite.check(QueueLobby.partyState(last).accepted() == 1, "repeated confirmation counts once");
+        var anonymous=QueueLobby.partyState(first);
+        suite.check(Integer.bitCount(anonymous.acceptedMask())==1
+                && anonymous.acceptedMask()==QueueLobby.partyState(last).acceptedMask(),
+                "One anonymous confirmation stays in the same seat for all recipients");
         suite.lobby(last, "decline_match", first.getUUID().toString());
+        var ended=QueueLobby.partyState(first);
+        suite.check(ended.endedOffer()==oldOffer && "declined".equals(ended.endReason())
+                && ended.acceptedMask()==0, "Failure feedback has a reason without identifying a player");
         suite.check(QueueLobby.snapshot(first).position() == 1 && QueueLobby.snapshot(last).position() == 0
                 && QueueLobby.partyState(second).offer() == 0, "declining removes only the declining ticket");
         suite.lobby(last, "join", "");
@@ -100,6 +107,7 @@ final class PartyLobbyChecks {
         suite.check(QueueLobby.partyState(first).seconds() == 1, "confirmation valid until the final tick");
         suite.clock(now + 300);
         QueueLobby.tick(server);
+        suite.check(QueueLobby.partyState(first).endReason().equals("timeout"),"Timeout and rejection have different notices");
         suite.check(QueueLobby.snapshot(first).position() == 1 && QueueLobby.snapshot(first).count() == 1
                 && QueueLobby.snapshot(first).waitedSeconds() >= 15 && !PartyLobby.grouped(first.getUUID()),
                 "timeout removes only absent responders, leaving confirmed FIFO time intact");

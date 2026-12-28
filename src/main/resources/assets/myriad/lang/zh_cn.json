@@ -3105,8 +3105,8 @@
   "myriad.ui.hud_opacity": "战斗底板不透明度",
   "myriad.ui.hud_preview": "HUD 布局预览",
   "myriad.ui.hud_edit": "布局",
-  "lobby.myriad.queue_strip": "%s  第 %s 位  %s  ·  退排",
-  "lobby.myriad.queue_strip_short": "%s  %s  退排",
+  "lobby.myriad.queue_strip": "%s  第 %s 位  %s  ·  详情",
+  "lobby.myriad.queue_strip_short": "%s  %s  详情",
   "myriad.options.unsaved": "设置尚未保存",
   "myriad.ui.pause.remaining": "剩余 %s",
   "myriad.ui.pause.training": "训练模式",
@@ -3910,5 +3910,15 @@
   "myriad.party.disband": "解散队伍",
   "myriad.party.warning": "全队将解散，再按一次确认",
   "myriad.party.online": "在线玩家",
-  "myriad.party.hint": "当前队伍 %s / %s · %s"
+  "myriad.party.hint": "当前队伍 %s / %s · %s",
+  "myriad.queue.timeout": "确认超时",
+  "myriad.queue.declined": "本轮有人拒绝",
+  "myriad.queue.changed": "本轮名单变化",
+  "myriad.queue.retained": "%s · 保留第 %s 位，继续等待",
+  "myriad.queue.withdrawn": "%s · 已退排，可回大厅报名",
+  "myriad.queue.small": "%s · 纯真人，无 AI，退出将取消本次提议",
+  "myriad.queue.collapse": "收起",
+  "myriad.queue.status": "%s  ·  %s / %s 人  ·  第 %s 位  ·  已等 %s 秒",
+  "myriad.queue.fit": "队首整队暂时无法均分，保留原顺位等待。",
+  "myriad.queue.waiting": "等待其他真人加入，按队首顺序匹配。"
 }
