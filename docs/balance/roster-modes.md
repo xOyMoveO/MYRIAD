@@ -36,6 +36,8 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 
 ### 购点、专精与收入
 
+兵线与营地先取基础经验，再按地图节奏和追赶规则结算。近战兵基础经验为 19，远程兵和法师兵为 25，攻城兵为 53。野怪基础经验见 [MonsterType](../../src/main/java/com/myriad/game/arena/MonsterType.java)，例如樱隙霜兔为 60、翡翠兽为 109、裂隙蟹为 189。
+
 统一报告的 `economy/economics.md` 给出报价与达成人数，`economy/economics.json` 保留逐席轨迹和收入来源。也可单独运行 `python tools/balance/replay/economy_audit.py --snapshot build/balance/balance-snapshot.json --out build/balance/economy-audit`，可选 `--baseline` 传基线快照文件。按[指定地图的点位与节奏](ai-and-roster-evaluation.md#按地图配置复算-3v3-收入)复算时，两个入口都支持 `--arena-3v3`。
 
 - L1 将每个角色在 4、12、20 级单项投入 4 或 8 点，比较 10 项专精的对应面板。穿透以同级零购落霞为参照，追击只计一次生效，祝福按队友名义额外盾疗估算。低级高投入只作压力输入。实际轮转和吸收量另查引擎数据。

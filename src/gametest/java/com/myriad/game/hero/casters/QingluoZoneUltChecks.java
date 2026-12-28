@@ -234,10 +234,10 @@ public final class QingluoZoneUltChecks {
                                 && BorrowedLife.lastSurviveReason(z2KillAlly.getUUID()) == BorrowedLife.SurviveReason.KILL,
                                 "Kill during overdraft survives with SurviveReason.KILL");
 
-                        h.assertTrue(Math.abs(z2KillAlly.getHealth() - (1 + .15f * z2KillAlly.getMaxHealth())) < .01f
+                        h.assertTrue(Math.abs(z2KillAlly.getHealth() - (1 + .1125f * z2KillAlly.getMaxHealth())) < .01f
                                 && Math.abs(z2KillAlly.getAttributeValue(Attributes.MOVEMENT_SPEED) - baseSpeed) < 1e-5
                                 && Math.abs(z2KillAlly.getAttributeValue(ModAttributes.ATTACK_SPEED) - baseAttack) < 1e-5,
-                                "Kill grants 15% bonus and removes both modifiers");
+                                "Kill grants 11.25% bonus and removes both modifiers");
                         // 2. Assist survival
                         BorrowedLife.onHeroDamaged(z2AssistVictim, z2AssistAlly);
                         BorrowedLife.onHeroKilled(z2Killer, z2AssistVictim);
@@ -267,8 +267,8 @@ public final class QingluoZoneUltChecks {
                         float exactHp = exactMax * 0.25f;
                         z2HealExact.setHealth(exactHp);
                         BorrowedLife.tick(z2HealExact);
-                        h.assertTrue(Math.abs(z2HealExact.getHealth() - .40f * exactMax) < .01f,
-                                "Threshold survival includes the extra 15% heal");
+                        h.assertTrue(Math.abs(z2HealExact.getHealth() - .3625f * exactMax) < .01f,
+                                "Threshold survival includes the extra 11.25% heal");
                         float dmgMax = z2HealDmg.getMaxHealth();
                         float step1 = dmgMax * 0.20f;
                         float step2 = dmgMax * 0.10f;
@@ -314,7 +314,7 @@ public final class QingluoZoneUltChecks {
                     if (age >= 21 && age <= 101 && age % 20 == 1) {
                         if (age <= 81) h.assertTrue(Math.abs(ModShieldSystem.value(z0Ally) - .60 * saved[0]) < .01,
                                 "E-A refresh at tick " + age);
-                        h.assertTrue(z1Auto.getHealth() > saved[1] + 40, "R-A periodic heal at tick " + age);
+                        h.assertTrue(z1Auto.getHealth() > saved[1] + 30, "R-A periodic heal at tick " + age);
                         saved[1] = z1Auto.getHealth();
                     }
                     if (age == 52) arrayBud[1] = SpiritBuds.spawn(z0, o0.add(0, 0, 3), 0);
@@ -540,7 +540,7 @@ public final class QingluoZoneUltChecks {
 
     /** Training permits a second placement before the first field expires. */
     private void checkArrayReplacement(long age, ServerPlayer owner, ServerPlayer previous, ServerPlayer current) {
-        float opening = 80 + .35f * 30; // Rank one, no purchases.
+        float opening = 60 + .2625f * 30; // Rank one, no purchases.
         if (age == 1 || age == 8) {
             ServerPlayer recipient = age == 1 ? previous : current;
             boolean noCooldown = TrainingMode.isNoCooldown();

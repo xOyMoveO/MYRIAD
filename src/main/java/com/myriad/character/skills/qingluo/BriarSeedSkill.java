@@ -17,7 +17,7 @@ import static com.myriad.combat.DamageCalc.Kind.*;
  * - 未命中敌人且未被风墙阻挡：在满距或撞墙落点种下普通初生灵苞。
  */
 public final class BriarSeedSkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 35, 14f, .25f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 26.25f, 10.5f, 0.1875f);
     private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.spellPower(MAGIC, 50, 20, .45f);
     public static final double RANGE = 15.0;
     public static final double SPEED = 1.2;

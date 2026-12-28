@@ -31,7 +31,7 @@ public final class PaperCraneSkill extends AbilitySkill {
     public static final int SLOW_TICKS = 24;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 45, 18, 0.32f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 33.75f, 13.5f, 0.24f);
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.spellPower(MAGIC, 52, 22, 0.42f);

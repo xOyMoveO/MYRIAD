@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
  *    同时使受疗目标 3.5 格内所有己方初生灵苞获得 +50% 成长进度。
  */
 public final class VerdantDewSkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 70, 26f, .48f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 52.5f, 19.5f, 0.36f);
     public static final double BUD_AIM_RANGE = 14.0;
     public static final double ALLY_RANGE = 12.0;
     public static final int BUD_COOLDOWN_REFUND_TICKS = 40;

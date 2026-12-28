@@ -82,7 +82,7 @@ public final class ModeSupplyChecks {
             var hare = findCamp(suite, campPos, MonsterType.FROST_HARE).getFirst();
             var beforeCamp = Income.read(actor);
             kill(suite, actor, hare);
-            award(suite, events, "small_camp", actor, beforeCamp, rift ? 88 : 98, rift ? 38 : 26);
+            award(suite, events, "small_camp", actor, beforeCamp, rift ? 88 : 98, rift ? 27 : 19);
 
             int firstWave = rift ? 1400 : 500;
             advance(suite, start + firstWave - 1);
@@ -92,7 +92,7 @@ public final class ModeSupplyChecks {
             suite.check(minions.size() == (rift ? 6 : 2), "first wave materializes on every configured lane");
             var beforeMinion = Income.read(actor);
             kill(suite, actor, minions.getFirst());
-            award(suite, events, "melee_last_hit", actor, beforeMinion, rift ? 11 : 17, rift ? 38 : 48);
+            award(suite, events, "melee_last_hit", actor, beforeMinion, rift ? 11 : 17, rift ? 40 : 50);
             if (!rift) {
                 var ally = team.stream().filter(p -> p != actor).findFirst().orElseThrow();
                 Vec3 allyHome = ally.position();
@@ -100,7 +100,7 @@ public final class ModeSupplyChecks {
                 ally.setPos(minions.get(1).position());
                 kill(suite, actor, minions.get(1));
                 ally.setPos(allyHome);
-                award(suite, events, "melee_teammate_share", ally, beforeAlly, 4, 36);
+                award(suite, events, "melee_teammate_share", ally, beforeAlly, 4, 38);
             }
 
             var firstTower = LaneSystem.towerPoint(enemySide, LaneSystem.Lane.MID, 1);
@@ -155,7 +155,7 @@ public final class ModeSupplyChecks {
                 var beforePig = readAll(team);
                 var beforeRival = readAll(opponents);
                 kill(suite, actor, pig);
-                award(suite, events, "gold_pig_last_hitter", actor, beforePig.getFirst(), 360, 270);
+                award(suite, events, "gold_pig_last_hitter", actor, beforePig.getFirst(), 360, 189);
                 for (int i = 1; i < team.size(); i++) award(suite, events, "gold_pig_ally", team.get(i), beforePig.get(i), 360, 0);
                 suite.check(team.size() == 5 && readAll(opponents).equals(beforeRival), "five locked installments total 1800 for the correct faction");
                 legacyCheckpoint(suite, actor);

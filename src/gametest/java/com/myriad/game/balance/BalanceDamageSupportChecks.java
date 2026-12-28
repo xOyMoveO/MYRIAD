@@ -70,12 +70,12 @@ public final class BalanceDamageSupportChecks {
             shield(h, 1, WHIFF, 0);
             shield(h, 20, ZERO, 16 * 19);
             shield(h, 20, STRENGTH_AZURE, (65 + 16 * 19 + 15) * 1.15 - 65);
-            heal(h, 1, ZERO, 84.4, 84.4);
-            heal(h, 1, STRENGTH, 84.4, 84.4);
-            heal(h, 1, WISDOM, 94.0, 94.0);
-            heal(h, 1, OVERFLOW, 94.0, 12);
-            heal(h, 20, ZERO, 221.2, 221.2);
-            heal(h, 20, WISDOM_BUFF, 238.48, 238.48);
+            heal(h, 1, ZERO, 63.3, 63.3);
+            heal(h, 1, STRENGTH, 63.3, 63.3);
+            heal(h, 1, WISDOM, 70.5, 70.5);
+            heal(h, 1, OVERFLOW, 70.5, 12);
+            heal(h, 20, ZERO, 165.9, 165.9);
+            heal(h, 20, WISDOM_BUFF, 178.86, 178.86);
             prepareSweep(h, sweeps, ZERO, 65, 92);
             prepareSweep(h, sweeps, STRENGTH, 80, 102.5);
             prepareSweep(h, sweeps, AZURE, 74.75, 98.825);

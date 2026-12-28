@@ -27,7 +27,7 @@ public final class EchoBeaconSkill extends AbilitySkill {
     public static final float ALLY_SHIELD_BONUS = 0.25f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 68, 20, 0.30f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 51f, 15f, 0.225f);
 
     private static final AbilityDamageFormula DAMAGE =
             AbilityDamageFormula.spellPower(MAGIC, 65, 24, 0.45f).segment("skill.myriad.damage.segment.entry", 1);

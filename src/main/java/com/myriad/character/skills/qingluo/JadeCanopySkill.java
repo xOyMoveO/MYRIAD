@@ -14,8 +14,8 @@ import java.util.List;
  * 同时为准星指向 12 格内 1 名友方英雄（未指向则自动选取 8 格内生命比例最低的友方英雄，单人选自身）施加 4 秒「悬壶借命」。
  */
 public final class JadeCanopySkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 95, 40f, .38f);
-    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 190, 75f, .60f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 71.25f, 30f, 0.285f);
+    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 142.5f, 56.25f, 0.45f);
     public static final double AOE_RADIUS = 8.0;
     public static final double WARD_AIM_RANGE = 12.0;
     public static final int SHIELD_TICKS = 100; // 5s

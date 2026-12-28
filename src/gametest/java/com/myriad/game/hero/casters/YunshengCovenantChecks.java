@@ -175,9 +175,9 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(CovenantLink.hudState(yunsheng) == CovenantLink.STATE_LINKED, "HUD state is STATE_LINKED");
             }
             if (t == 15) {
-                h.assertTrue(ally1.getHealth() > ally1HpBefore + 40, "Outgoing crane heals linked ally");
+                h.assertTrue(ally1.getHealth() > ally1HpBefore + 30, "Outgoing crane heals linked ally");
                 h.assertTrue(PlayerDataProvider.get(ally1).getMana() >= ally1ManaBefore + 24.5f, "Outgoing crane restores 25 mana");
-                h.assertTrue(yunsheng.getHealth() > casterHpBefore + 20, "Returning crane heals Yunsheng for 60%");
+                h.assertTrue(yunsheng.getHealth() > casterHpBefore + 15, "Returning crane heals Yunsheng for 60%");
             }
             if (t == 18) {
                 resetCd(yunsheng, "g2_yunsheng_n1");
@@ -297,9 +297,9 @@ public final class YunshengCovenantChecks {
             if (t == 5) {
                 cast(yunsheng, 3, enemy.getBoundingBox().getCenter());
                 h.assertTrue(SilenceSystem.isSilenced(enemy), "Dual W tether lock immediately triggers Dual Resonance silence");
-                h.assertTrue(ModShieldSystem.sourceValue(yunsheng, "g2_yunsheng_pa/" + yunsheng.getUUID()) > 50,
+                h.assertTrue(ModShieldSystem.sourceValue(yunsheng, "g2_yunsheng_pa/" + yunsheng.getUUID()) >= 41.25f,
                         "P-A grants paired shield to Yunsheng on Dual Resonance");
-                h.assertTrue(ModShieldSystem.sourceValue(ally, "g2_yunsheng_pa/" + yunsheng.getUUID()) > 50,
+                h.assertTrue(ModShieldSystem.sourceValue(ally, "g2_yunsheng_pa/" + yunsheng.getUUID()) >= 41.25f,
                         "P-A grants paired shield to covenant ally on Dual Resonance");
             }
             if (t == 46) {
@@ -421,7 +421,7 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(yunsheng.position().distanceTo(origin.add(0, 0, 10)) < 1.0,
                         "E-B extends dash range up to 12 blocks toward covenant ally");
                 float shield = ModShieldSystem.sourceValue(ally, "g2_yunsheng_mb/" + yunsheng.getUUID());
-                float expectedBase = 110 + 0.48f * (float) yunsheng.getAttributeValue(ModAttributes.SPELL_POWER);
+                float expectedBase = 82.5f + 0.36f * (float) yunsheng.getAttributeValue(ModAttributes.SPELL_POWER);
                 h.assertTrue(shield >= expectedBase * 1.35f,
                         "Overlapping E-B rings grant +40% shield; actual=" + shield + " base=" + expectedBase);
                 h.assertTrue(!ally.hasEffect(MobEffects.SLOWNESS) && !yunsheng.hasEffect(MobEffects.SLOWNESS),
@@ -487,7 +487,7 @@ public final class YunshengCovenantChecks {
                 ally.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 1));
                 PlayerDataProvider.get(ally).setBuff("g1_root", 60);
                 cast(yunsheng, 7, null);
-                h.assertTrue(ModShieldSystem.value(ally) > 200, "U-B shields covenant ally 12 blocks away via dual source");
+                h.assertTrue(ModShieldSystem.value(ally) >= 157.5f, "U-B shields covenant ally 12 blocks away via dual source");
                 h.assertTrue(CovenantLink.canRecastRescue(yunsheng), "U-B opens 4s rescue recast window");
                 // 扣空蓝验证二段免蓝
                 PlayerDataProvider.get(yunsheng).setMana(0);

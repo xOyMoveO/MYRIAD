@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
  * 展开 1.5 秒后可二段主动引爆（或 5 秒结束自动触发）——同时引爆 24 格内全部己方灵苞（同目标后续株按 50% 衰减）。
  */
 public final class SpringGroveSkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 45, 22f, .22f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 33.75f, 16.5f, 0.165f);
     public static final double RANGE = 14.0;
     public static final double RADIUS = 7.0;
     public static final int DURATION_TICKS = 100; // 5s (5 pulses)

@@ -282,7 +282,7 @@ public final class QingluoBudChecks {
                         h.assertTrue(stacksAfterTick1 == 1,
                                 "P-B 4t ICD prevents same-tick double stack: stacks=" + stacksAfterTick1);
 
-                        // A5 P-A: <60% threshold extra heal (22+10(r-1)+20%S) & haste (15%) + 4s ICD
+                        // A5 P-A: <60% threshold extra heal (16.5+7.5(r-1)+15%S) & haste (15%) + 4s ICD
                         var paCtx = AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2));
                         double paBaseMs = a5PaAlly.getAttributeValue(Attributes.MOVEMENT_SPEED);
                         float paMax = a5PaAlly.getMaxHealth();
@@ -555,7 +555,7 @@ public final class QingluoBudChecks {
                         a0Enemy.setPos(naturalBud.pos.add(0.5, 0, 0));
                     }
                     if (age == 103) {
-                        h.assertTrue(a0Ally.getHealth() > saved[4] + 60f
+                        h.assertTrue(a0Ally.getHealth() > saved[4] + 45f
                                 && !AbilityRuntime.isSlowed(a0Ally)
                                 && PlayerDataProvider.get(a0Ally).getBuff("g1_root") == 0
                                 && a0Enemy.getHealth() < saved[5] - 30f

@@ -31,16 +31,16 @@ public final class SupportGrowthChecks {
             new Expected("keheng_cuopaibu", "shield", 39.5, 89.5, 3),
             new Expected("g2_lingyuan_pb", "shield", 64, 152, 6),
             new Expected("g2_lingyuan_n2", "shield", 93.5, 213.5, 9),
-            new Expected("g2_qingluo_pa", "heal", 28, 68, 4),
-            new Expected("g2_qingluo_pb", "heal", 18.6, 42.6, 2.4),
-            new Expected("g2_qingluo_n1", "heal", 84.4, 188.4, 9.6),
-            new Expected("g2_qingluo_n2", "heal", 42.5, 98.5, 5),
-            new Expected("g2_qingluo_ma", "shield", 90.5, 240.5, 7),
-            new Expected("g2_qingluo_mb", "shield", 169.5, 421.5, 13),
-            new Expected("g2_qingluo_mb", "heal", 26.8, 80.8, 3.2),
-            new Expected("g2_qingluo_ua", "heal", 51.6, 95.6, 4.4),
-            new Expected("g2_qingluo_ub", "heal", 106.4, 186.4, 7.6),
-            new Expected("g2_qingluo_ub", "shield", 208, 358, 12),
+            new Expected("g2_qingluo_pa", "heal", 21, 51, 3),
+            new Expected("g2_qingluo_pb", "heal", 13.95, 31.95, 1.8),
+            new Expected("g2_qingluo_n1", "heal", 63.3, 141.3, 7.2),
+            new Expected("g2_qingluo_n2", "heal", 31.875, 73.875, 3.75),
+            new Expected("g2_qingluo_ma", "shield", 67.875, 180.375, 5.25),
+            new Expected("g2_qingluo_mb", "shield", 127.125, 316.125, 9.75),
+            new Expected("g2_qingluo_mb", "heal", 20.1, 60.6, 2.4),
+            new Expected("g2_qingluo_ua", "heal", 38.7, 71.7, 3.3),
+            new Expected("g2_qingluo_ub", "heal", 79.8, 139.8, 5.7),
+            new Expected("g2_qingluo_ub", "shield", 156, 268.5, 9),
             new Expected("rivet_station_armor", "shield", 80, 166.4, 8),
             new Expected("rivet_emergency_strut", "shield", 110, 275, 10),
             new Expected("rivet_hold_protocol", "shield", 160, 285, 12),
@@ -49,13 +49,13 @@ public final class SupportGrowthChecks {
             new Expected("g1_xuanchen_n2", "shield", 88.5, 184.5, 9),
             new Expected("g1_xuanchen_mb", "shield", 70.5, 194.7, 7),
             new Expected("yike_steady_barrier", "shield", 72.5, 144.5, 5),
-            new Expected("g2_yunsheng_pa", "shield", 63.4, 143.4, 5.6),
-            new Expected("g2_yunsheng_pb", "heal", 27.4, 63.4, 3.6),
-            new Expected("g2_yunsheng_n1", "heal", 54.6, 126.6, 6.4),
-            new Expected("g2_yunsheng_ma", "shield", 77, 197, 6),
-            new Expected("g2_yunsheng_mb", "shield", 124.4, 304.4, 9.6),
-            new Expected("g2_yunsheng_ua", "heal", 55.5, 95.5, 5),
-            new Expected("g2_yunsheng_ub", "shield", 229.5, 385.5, 13));
+            new Expected("g2_yunsheng_pa", "shield", 47.55, 107.55, 4.2),
+            new Expected("g2_yunsheng_pb", "heal", 20.55, 47.55, 2.7),
+            new Expected("g2_yunsheng_n1", "heal", 40.95, 94.95, 4.8),
+            new Expected("g2_yunsheng_ma", "shield", 57.75, 147.75, 4.5),
+            new Expected("g2_yunsheng_mb", "shield", 93.3, 228.3, 7.2),
+            new Expected("g2_yunsheng_ua", "heal", 41.625, 71.625, 3.75),
+            new Expected("g2_yunsheng_ub", "shield", 172.125, 289.125, 9.75));
 
     public static void verify(GameTestHelper h, ServerPlayer player) {
         int count = FirstGroupSkills.ROLES.stream().flatMap(role -> FirstGroupSkills.candidates(role).stream())
@@ -88,7 +88,7 @@ public final class SupportGrowthChecks {
         data.setSkillLevel(heal.getId(), 5);
         player.setHealth(100);
         heal.release(AbilityRuntime.context(player, heal));
-        h.assertTrue(Math.abs(player.getHealth() - 288.4) < .01, "Verdant Dew healed 188.4 actual HP at rank five");
+        h.assertTrue(Math.abs(player.getHealth() - 241.3) < .01, "Verdant Dew healed 141.3 actual HP at rank five");
         data.setCharacterId("xuanchen");
         var portal = FirstGroupSkills.node("xuanchen", 3);
         data.setSkillLevel(portal.getId(), 5);
