@@ -27,7 +27,7 @@ final class QinuoSkillEffects {
                 case 4 -> Map.of("range",5,"duration",5,"repeatWindow",30,"repeatCost",20);
                 case 5 -> Map.of("range",18,"duration",120,"sweep",.07,"pierce",.80,"windup",12);
                 case 6 -> Map.of("k",k(rank),"tiers",List.of(0,40,80),"duration",List.of(armorTicks(0),armorTicks(1),armorTicks(2)),
-                        "twoGunShield",List.of(shield(0,2),shield(1,2),shield(2,2)),"oneGunMultiplier",.5,
+                        "maxHealthShield",shield(rank),"exitOnShieldLoss",true,
                         "pierce",1.30*k(rank),"slash",.65*k(rank),"finish",1.50*k(rank),"interruptible",12);
                 case 7 -> Map.of("k",k(rank),"core",coreHealth(rank),"barrier",wallHealth(rank),"duration",fortTicks(rank),
                         "bonus",fortBonus(rank),"shell",.24*k(rank),"blast",1.1*k(rank),"salvo",.55*k(rank));

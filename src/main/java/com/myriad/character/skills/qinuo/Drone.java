@@ -1,6 +1,7 @@
 package com.myriad.character.skills.qinuo;
 
 import com.myriad.character.ability.*;
+import com.myriad.combat.IncomingDamage;
 import com.myriad.combat.SkillTargets;
 import com.myriad.game.arena.*;
 import com.myriad.game.lane.*;
@@ -106,7 +107,7 @@ final class Drone {
             AbilityVisuals.beam(s.context(2),pos,at,.045);
         } else shoot(s,at,damage(),true,true);
     }
-    void shoot(QinuoState s,Vec3 at,double scale,boolean energy,boolean stack) {
+    void shoot(QinuoState s,Vec3 at,double scale,boolean energy,boolean regularFire) {
         var c = s.context(2);
         OrbitShot.fire(s,c,pos,at.subtract(pos),range(s),scale,1,0,this,t -> {
             if (c.hero(t)) {
@@ -114,9 +115,9 @@ final class Drone {
                     s.gain(id==0?1:4);
                     Matrix.hit(s,this,t,true);
                 }
-                if (stack && escort()) Resonance.hit(s,t,false);
+                if (regularFire && escort()) Resonance.hit(s,t,false);
             }
-        });
+        },regularFire ? IncomingDamage.Impact.KEEP_PLAYER_MOTION : IncomingDamage.Impact.DEFAULT);
     }
     void volley(QinuoState s,LivingEntity t,boolean reward) {
         if (available(s) && canAim(s,t)) {

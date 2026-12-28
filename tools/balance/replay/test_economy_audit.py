@@ -113,7 +113,7 @@ class EconomyChecks(unittest.TestCase):
             self.assertEqual(ledger.value(rules.map["camps"]["west_industry_walker"], "position")["x"], -100)
             self.assertEqual(len(arena["configSha256"]), 6)
             self.assertEqual(arena["xpPercent"], {"lane": 360, "camp": 320})
-            self.assertFalse(arena["sharesNearbyTeammateGold"])
+            self.assertTrue(arena["sharesNearbyTeammateGold"])
             self.assertEqual(arena["campTypes"]["cherry_rift_crab"]["firstTicks"], 4800)
             self.assertEqual(arena["campTypes"]["cherry_heavy_walker"]["respawnTicks"], 2000)
             self.assertEqual(sum(t["count"] for t in arena["campTypes"].values()), 13)

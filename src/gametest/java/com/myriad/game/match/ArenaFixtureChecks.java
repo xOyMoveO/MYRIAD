@@ -258,7 +258,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 for (String kind : List.of("MELEE", "RANGED")) {
                     for (var minion : suite.units(kind, enemyTeam)) {
                         minion.setPos(center);
-                        ally.setPos(center.add(12, 0, 0));
+                        ally.setPos(center.add(24, 0, 0));
                         int goldBefore = own.getGold();
                         int expectedGold = GlobalBalance.goldIncome(MatchBalance.farmReward(finisher,
                                 LaneSystem.minionReward(kind.equals("MELEE") ? 12 : 18, true), false));
@@ -266,7 +266,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         suite.check(!minion.isAlive() && own.getGold() == goldBefore + expectedGold,
                                 "distant finisher collected full gold from the real player last hit");
                     }
-                    ally.setPos(center.add(13, 0, 0));
+                    ally.setPos(center.add(25, 0, 0));
                     for (var minion : suite.units(kind, match.factionOf(finisher))) {
                         minion.setPos(center);
                         DamageCalc.dealBasicDamage(solo, minion, 10_000_000, DamageCalc.Kind.TRUE);
@@ -275,9 +275,9 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 suite.check(own.getLevel() == wave && alone.getLevel() == wave && shared.getLevel() == wave,
                         "solo last hitter, duo last hitter and nearby teammate reach level 2 on wave two");
                 if (wave == 1) {
-                    suite.check(own.getXp() == 84 && alone.getXp() == 84 && shared.getXp() == 66,
-                            "first wave gives 84 last-hit XP and 66 shared XP");
-                    suite.check(shared.getGold() == startingGold, "teammate gains no gold from shared player kills");
+                    suite.check(own.getXp() == 234 && alone.getXp() == 234 && shared.getXp() == 174,
+                            "first wave gives 234 last-hit XP and 174 shared XP, got " + own.getXp() + "/" + alone.getXp() + "/" + shared.getXp());
+                    suite.check(shared.getGold() > startingGold, "teammate gains gold from shared player kills");
                 }
             }
             suite.check(excluded.getXp() == excludedXp, "unrostered bystander receives no experience");
@@ -287,7 +287,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
             var tower = suite.units("TOWER", match.factionOf(finisher)).getFirst();
             var corpse = minions.getFirst();
             corpse.setPos(center);
-            ally.setPos(center.add(12, 0, 0));
+            ally.setPos(center.add(24, 0, 0));
             int nearXp = shared.getXp(), nearGold = shared.getGold(), farXp = own.getXp();
             com.myriad.combat.NpcCombat.towerHit(corpse, tower, 10_000_000, 0, DamageCalc.Kind.TRUE);
             int share = MatchBalance.farmReward(ally, LaneSystem.minionReward(18, false, true), true);
@@ -295,10 +295,16 @@ public final class ArenaFixtureChecks implements ModInitializer {
                     && own.getXp() == farXp, "tower last hit rewards only the nearby participant with gold and XP");
             var second = minions.get(1);
             second.setPos(center);
-            ally.setPos(center.add(12.01, 0, 0));
+            ally.setPos(center.add(24.01, 0, 0));
             int outside = shared.getXp();
-            DamageCalc.dealBasicDamage(finisher, second, 10_000_000, DamageCalc.Kind.TRUE);
-            suite.check(shared.getXp() == outside, "12.01 blocks is outside shared experience");
+            String previousHero = own.getCharacterId();
+            own.setCharacterId("qinuo");
+            com.myriad.combat.NpcCombat.towerHit(second, tower, LaneSystem.health(second) - 30, 0, DamageCalc.Kind.TRUE);
+            suite.check(LaneSystem.canExecuteMinion(finisher, second), "low-health minion is marked for execution");
+            DamageCalc.dealRapidBasic(finisher, second, 1, .1);
+            suite.check(!second.isAlive(), "Qinuo rapid basic executes a low-health minion");
+            own.setCharacterId(previousHero);
+            suite.check(shared.getXp() == outside, "24.01 blocks is outside shared experience");
             suite.clock(start + 3800);
             suite.tick();
             var edgeCases = new ArrayList<>(suite.units("RANGED", enemyTeam));

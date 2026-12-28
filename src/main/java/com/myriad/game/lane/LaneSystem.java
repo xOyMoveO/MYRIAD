@@ -1432,7 +1432,7 @@ public final class LaneSystem {
     /** 由伤害事件在最终伤害计算后调用；返回 true 表示目标属于兵线系统。 */
     public static boolean absorbIncomingDamage(LivingEntity target,
             net.minecraft.world.damagesource.DamageSource source,
-            com.myriad.combat.DamageContext event) {
+            com.myriad.combat.DamageContext event, boolean basic) {
         UnitState state = UNITS.get(target.getUUID());
         if (state == null) return false;
         Faction attacker = factionOf(source.getEntity());
@@ -1475,6 +1475,8 @@ public final class LaneSystem {
         if (trial && state.tower() && (!(source.getEntity() instanceof ServerPlayer hero)
                 || !com.myriad.game.intro.Trial.canBreak(hero,state.kind==Kind.CRYSTAL)))
             amount=Math.min(amount,Math.max(0,state.health-1));
+        if (basic && amount > 0 && source.getEntity() instanceof ServerPlayer player
+                && canExecuteMinion(player, target)) amount = state.health;
         float before=state.health;
         state.health = Math.max(0.0F, state.health - amount);
         if (state.tower() && state.health < before) {
@@ -1568,6 +1570,13 @@ public final class LaneSystem {
                     && living.distanceToSqr(tower) <= rangeSqr) return true;
         }
         return false;
+    }
+
+    public static boolean canExecuteMinion(ServerPlayer player, LivingEntity target) {
+        UnitState state = UNITS.get(target.getUUID());
+        return state != null && !isBuilding(target) && state.health > 0
+                && state.health <= state.maxHealth * com.myriad.character.skills.qinuo.OrbitRules.EXECUTE_RATIO
+                && "qinuo".equals(PlayerDataProvider.get(player).getCharacterId());
     }
 
     public static boolean isManaged(LivingEntity entity) {
@@ -1685,6 +1694,8 @@ public final class LaneSystem {
         }
     }
 
+    public static final int MINION_REWARD_RADIUS = 24;
+
     private enum MinionCredit { LAST_HIT, TEAMMATE, NON_PLAYER }
 
     private static void distributeMinionReward(ServerLevel level, LivingEntity minion, UnitState state, Entity source) {
@@ -1702,12 +1713,11 @@ public final class LaneSystem {
                 finisher = null;
             } else {
                 rewardMinion(finisher, minion, state, MinionCredit.LAST_HIT);
-                if (!queuedBattle) return;
             }
         }
         for (ServerPlayer player : level.players()) {
             if (player == finisher || !player.isAlive() || player.isSpectator()
-                    || player.distanceToSqr(minion) > 144 || factionOf(player) == null || factionOf(player) == state.faction
+                    || player.distanceToSqr(minion) > MINION_REWARD_RADIUS * MINION_REWARD_RADIUS || factionOf(player) == null || factionOf(player) == state.faction
                     || queuedBattle && (!match.isParticipant(player.getUUID()) || TrainingMode.isEnabled(player)
                         || HeroRespawnSystem.isWaiting(player)
                         || !com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(level.getServer(), player))) continue;

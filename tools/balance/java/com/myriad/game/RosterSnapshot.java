@@ -135,6 +135,8 @@ final class RosterSnapshot {
             var rule=source(com.myriad.character.skills.qinuo.OrbitRules.Gun.class,"RAPID");
             var gun=com.myriad.character.skills.qinuo.OrbitRules.Gun.RAPID;
             result.addProperty("id","orbit_rifle");
+            result.add("minionExecuteRatio",field(com.myriad.character.skills.qinuo.OrbitRules.EXECUTE_RATIO,
+                    "ratio",source(com.myriad.character.skills.qinuo.OrbitRules.class,"EXECUTE_RATIO"),"敌方小兵剩余生命比例不高于阈值","命中",NO_CLOCK));
             result.add("rawDamage",field(physical*gun.scale,"hp",rule,"双炮随身，单发物理","命中",NO_CLOCK));
             result.add("range",field(gun.range,"blocks",rule,"双炮随身","开火",NO_CLOCK));
             result.add("recovery",field(20/(attackSpeed*gun.shots),"ticks",rule,"连续开火保留余量","开火",ACTION));

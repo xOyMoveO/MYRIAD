@@ -2,6 +2,8 @@ package com.myriad.character.skills.qinuo;
 
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
+import com.myriad.combat.DamageCalc;
+import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
 import com.myriad.game.training.TrainingMode;
@@ -53,6 +55,49 @@ public final class QinuoChecks {
         }
     }
 
+    private static void verifyHitMotion(GameTestHelper h, QinuoState s) {
+        var target=ShuoChecks.player(h,s.p.position().add(0,0,2),new ArrayList<>());
+        var players=s.level.getServer().getPlayerList().getPlayersByUUID();
+        players.put(s.p.getUUID(),s.p);
+        s.level.addNewPlayer(target);
+        try {
+            target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            target.setHealth(1000);
+            target.syncVelocity=false;
+            QinuoState.input(s.p,new QinuoInputPayload(s.sequence,5));
+            var gun=s.guns[0];
+            gun.pos=s.p.getEyePosition();
+            gun.fire(s,target.getBoundingBox().getCenter(),false);
+            h.assertTrue(s.shots.size()==2,"Rifle and escort each launch a shot");
+            for (var shot:s.shots) {
+                target.hurtTime=0;
+                float before=target.getHealth();
+                h.assertTrue(!shot.step() && target.getHealth()<before && target.hurtTime>0,
+                        "Each rapid hit damages the player and retains hurt feedback");
+                h.assertTrue(!target.syncVelocity,"Rapid shots must not reset client movement");
+            }
+            Vec3 push=new Vec3(.4,.2,0);
+            h.assertTrue(KnockbackBuffer.apply(target,push),"Explicit skill knockback remains available");
+            float before=target.getHealth();
+            gun.fire(s,target.getBoundingBox().getCenter(),false);
+            h.assertTrue(!s.shots.getLast().step() && target.getHealth()<before
+                            && target.syncVelocity && target.getDeltaMovement().equals(push),
+                    "A simultaneous hit preserves the pending skill impulse");
+            target.syncVelocity=false;
+            gun.shoot(s,target.getBoundingBox().getCenter(),gun.damage(),true,false);
+            h.assertTrue(!s.shots.getLast().step() && target.syncVelocity,
+                    "A skill-ordered volley still requests velocity sync");
+            target.syncVelocity=false;
+            DamageCalc.dealRapidBasic(s.p,target,5,.5);
+            h.assertTrue(target.syncVelocity,"Other rapid basic callers keep vanilla impact");
+        } finally {
+            KnockbackBuffer.clear(target.getUUID());
+            players.remove(s.p.getUUID(),s.p);
+            s.level.removePlayerImmediately(target,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            QinuoState.clear(s.p);
+        }
+    }
+
     public static void run(GameTestHelper h) {
         verifyDronePose(h);
         for (var gun:Gun.values()) {
@@ -91,7 +136,7 @@ public final class QinuoChecks {
         int[] energies={25,39,40,79,80,100}, tiers={0,0,1,1,2,2};
         for (int i=0;i<energies.length;i++) {
             int t=tier(energies[i]);
-            h.assertTrue(t==tiers[i] && shield(t,1)*2==shield(t,2) && shield(t,0)==0,"Tier at "+energies[i]);
+            h.assertTrue(t==tiers[i],"Tier at "+energies[i]);
         }
         boolean mod=ModState.isEnabled(), training=TrainingMode.isEnabled();
         ModState.setEnabled(true);
@@ -104,6 +149,7 @@ public final class QinuoChecks {
             p.setItemInHand(InteractionHand.MAIN_HAND,ModItems.ORBIT.get().getDefaultInstance());
             for (var node:FirstGroupSkills.candidates("qinuo")) if (node.index()!=0 && node.index()!=4 && node.index()!=6)
                 data.setSkillLevel(node.getId(),node.maxRank());
+            verifyHitMotion(h,QinuoState.of(p));
             var s=QinuoState.of(p);
             for (var gun:Gun.values()) {
                 OrbitView.rifle(p,gun);
@@ -162,6 +208,21 @@ public final class QinuoChecks {
             h.assertTrue(s.usable()==0 && !armor.skill.canRelease(armor) && !Fortress.legal(s),"Both ultimates blocked");
             s.guns[0].repair();
             h.assertTrue(s.usable()==1 && armor.skill.canRelease(armor),"Single gun can assemble");
+            h.assertTrue(shield(1)==1.25 && shield(2)==1.75 && shield(3)==2.25,"Shield by rank");
+            var clock=(net.minecraft.world.level.storage.ServerLevelData)s.level.getLevelData();
+            long start=s.now();
+            try {
+                armor.skill.release(armor);
+                for (int i=1;i<=18;i++) {
+                    clock.setGameTime(start+i);
+                    QinuoState.tick(p);
+                }
+                h.assertTrue(s.mode==3 && com.myriad.player.ModShieldSystem.sourceValue(p,SkyArmor.SHIELD)==p.getMaxHealth()*2.25F,"Single gun grants full shield");
+                com.myriad.player.ModShieldSystem.removeSource(p,SkyArmor.SHIELD);
+                clock.setGameTime(start+19);
+                QinuoState.tick(p);
+                h.assertTrue(s.mode==0 && s.suit==null,"Shield loss ends armor");
+            } finally { clock.setGameTime(start); }
             AbilityRuntime.clear(p);
             h.assertTrue(!QinuoState.ACTIVE.containsKey(p.getUUID()),"Lifecycle cleanup");
             h.succeed();

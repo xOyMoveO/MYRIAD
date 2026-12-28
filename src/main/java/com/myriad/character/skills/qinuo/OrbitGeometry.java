@@ -37,7 +37,7 @@ public final class OrbitGeometry {
                 if (!reduced) g.plane(tip,side,up,.18,.18,YIKE_HD_SPARK,id==1?ORANGE:CYAN,.6+.18*phase);
             }
             case FLIGHT -> {
-                MODELS.append(parts,"slug",b,dir,.46,QINUO_METAL,1);
+                MODELS.append(parts,"slug",b,dir,.92,QINUO_METAL,1);
                 g.trail(a,b,.09,YIKE_HD_STREAM,CYAN,.87);
                 g.line(a.lerp(b,.15),b,UP,.035,0xEFFFFF,.95);
                 if (!reduced) g.plane(b,side,up,.17,.17,YIKE_HD_SPARK,ORANGE,.8);

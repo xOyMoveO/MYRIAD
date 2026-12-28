@@ -89,7 +89,7 @@ public enum MatchTempo {
 
     public int nearbyLaneXpSharePercent() { return this == CHERRY_V4 ? 75 : 80; }
 
-    public boolean sharesNearbyTeammateGold() { return this == CHERRY_V4; }
+    public boolean sharesNearbyTeammateGold() { return true; }
 
     public boolean usesTimeFloorRespawn() { return this == CHERRY_V4; }
 

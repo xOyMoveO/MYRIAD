@@ -189,6 +189,7 @@ public final class DamageEventSystem {
             }
         }
         float amountBeforeTargetMitigation = event.getAmount();
+        boolean basic = false;
         // Snapshot permissions before this same hit grants combat vision.
         if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getAmount() > 0) {
             event.visibleTarget = CombatImpactFeedback.visibleTarget(attacker, entity);
@@ -368,7 +369,7 @@ public final class DamageEventSystem {
             if (event.getAmount() > 0 && LingFengBiaoJiSkill.isMarked(entity)) {
                 event.setAmount(event.getAmount() * 1.1f);
             }
-            boolean basic = customBasicAttack || !skillHit && event.getSource().is(DamageTypes.PLAYER_ATTACK);
+            basic = customBasicAttack || !skillHit && event.getSource().is(DamageTypes.PLAYER_ATTACK);
             if (basic && event.getAmount() > 0 && attackerData != null) {
                 event.setAmount(event.getAmount()
                         + AttributeSpecializations.pursuitDamage(attacker, attackerData, entity) * DamageCalc.procWeight() * targetMitigationScale);
@@ -475,7 +476,7 @@ public final class DamageEventSystem {
         // 防御塔与兵线单位：最终伤害进入独立生命池，友军和环境伤害无效。
         boolean laneManaged = LaneSystem.isManaged(entity);
         float laneHealthBefore = laneManaged ? LaneSystem.health(entity) : 0.0F;
-        LaneSystem.absorbIncomingDamage(entity, event.getSource(), event);
+        LaneSystem.absorbIncomingDamage(entity, event.getSource(), event, basic);
         if (laneManaged) {
             float actual = Math.max(0.0F, laneHealthBefore - LaneSystem.health(entity));
             if (actual > 0) entity.damageCooldownTime = 3;
