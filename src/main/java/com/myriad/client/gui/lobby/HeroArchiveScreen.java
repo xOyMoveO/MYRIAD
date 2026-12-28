@@ -129,7 +129,7 @@ public final class HeroArchiveScreen extends PanelScreen {
     private final com.myriad.client.gui.polish.PanelPage<List<com.myriad.client.state.MatchHistory.Game>> history =
             new com.myriad.client.gui.polish.PanelPage<>();
     private List<com.myriad.client.state.MatchHistory.Game> games;
-    private boolean unavailable;
+    private boolean unavailable, historyDirty;
     private static Component t(String key,Object... args) { return HeroCatalog.t(key,args); }
     private void loadHistory() {
         if(compact || games!=null || history.loading() || unavailable) return;
@@ -137,8 +137,8 @@ public final class HeroArchiveScreen extends PanelScreen {
         if(archive==null) { games=List.of();return; }
         history.load(archive.read(),minecraft,loaded->{
             games=loaded;
-            if(wall || tab==6)rebuildWidgets();
-        },ex->{unavailable=true;rebuildWidgets();});
+            historyDirty=true;
+        },ex->{unavailable=true;historyDirty=true;});
     }
     @Override public void removed() { history.close(); super.removed(); }
     private Component sample(CharacterType role) {
@@ -567,6 +567,11 @@ public final class HeroArchiveScreen extends PanelScreen {
     }
     @Override public void tick() {
         queueStrip.refresh();
+        // The history future may already be complete inside init. Never rebuild recursively.
+        if(historyDirty){
+            historyDirty=false;
+            if(wall || tab==6)rebuildWidgets();
+        }
         if (searchDirty) {
             searchDirty = false;
             searchFocus = true;
