@@ -95,6 +95,7 @@ public final class AiStrategyChecks {
             warnings(h);
             attackSignals(h);
             mapOrders(h);
+            jointOrders(h);
             markedObjectives(h);
             fogAndFocus(h);
             coverRetreat(h);
@@ -162,6 +163,34 @@ public final class AiStrategyChecks {
         planner.reset();
         AiTeamSignalCoordinator.clearGlobal();
         AiTeamCoordinator.clearGlobal();
+    }
+
+    private static void jointOrders(GameTestHelper h) {
+        for (boolean signal : new boolean[]{true, false}) {
+            AiTeamCoordinator.clearGlobal();
+            AiTeamSignalCoordinator.clearGlobal();
+            var hard = seat(AiDifficulty.HARD);
+            var planner = new AiMacroPlanner(new AiTeamSignalCoordinator());
+            var pos = ISLAND.add(-9, 0, 0);
+            var crab = new AiObservation.CampView(new UUID(9, 2), "rift", "cherry_rift_crab", true,
+                    ISLAND, true, 2000, 3000, -1);
+            var approach = scene(pos, ALLIES, List.of(), List.of(crab), List.of());
+            h.assertTrue(planner.evaluate(approach, null, hard, NOW).directive() == Directive.CONTEST_CRAB,
+                    "Scout begins a crab contest");
+            var rally = new AiObservation.SignalView(52, ALLY, TeamSignalKind.GATHER, ISLAND, 90, NOW);
+            var order = new MapOrder(1, 53, ALLY, 3, 0, 52, NOW + 100);
+            var frame = new AiObservation(NOW + 1, approach.self(), List.of(ally(ALLY, "shuo", ISLAND)),
+                    List.of(), List.of(), List.of(crab), List.of(), List.of(), signal ? List.of(rally) : List.of(),
+                    approach.arena(), List.of(), approach.ownerHints(), List.of(), List.of(), List.of(order));
+            planner.observe(frame, hard, NOW + 1);
+            var plan = planner.evaluate(frame, null, hard, NOW + 1);
+            h.assertTrue(signal ? plan.origin() == AiMacroPlanner.Origin.NEAR_SIGNAL
+                            && plan.directive() == Directive.CONTEST_CRAB && plan.reason().equals("joint_crab")
+                            : plan.origin() == AiMacroPlanner.Origin.MAP_ORDER && plan.directive() == Directive.FOLLOW_SIGNAL,
+                    "Only a local rally protects a joint contest from a reachable pin: " + plan);
+        }
+        AiTeamCoordinator.clearGlobal();
+        AiTeamSignalCoordinator.clearGlobal();
     }
 
     private static void markedObjectives(GameTestHelper h) {

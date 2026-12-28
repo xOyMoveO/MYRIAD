@@ -602,11 +602,15 @@ public final class AiHeroDecisionsChecks {
         var aim = combat.prepareAimAndMove(frost, seat, obs, memory, micro, now + 21);
         suite.check(aim.aimPoint() != null && aim.aimPoint().x > frost.getX() && aim.aimPoint().x < enemy.getX() - 1,
                 "peeling wall falls between caster and pursuer");
-        face(frost, aim.aimPoint());
+        face(frost, frost.getEyePosition().add(-5, 0, 0));
         combat.onTickCombat(frost, seat, obs, memory, micro, frost.motion(), AiActionGateway.INSTANCE, now + 21);
+        suite.check(data.getPlacementType() == 103 && !IceBarriers.hasWall(frost), "Wait for the actual turn");
+        aim = combat.prepareAimAndMove(frost, seat, obs, memory, micro, now + 22);
+        face(frost, aim.aimPoint());
+        combat.onTickCombat(frost, seat, obs, memory, micro, frost.motion(), AiActionGateway.INSTANCE, now + 22);
         suite.check(data.getPlacementType() == 0 && IceBarriers.hasWall(frost)
                 && data.getCooldown("g2_hanze_n2") > 0, "authoritative W confirms the chosen peel point");
-        var afterWall = AiPerceptionBuilder.observe(enemy.level(), enemy, opponent, now + 21);
+        var afterWall = AiPerceptionBuilder.observe(enemy.level(), enemy, opponent, now + 22);
         suite.check(IceBarriers.blocksDash(enemy, enemy.position(), frost.position())
                         && AiHeroCombatRouter.isDashPathOpen(enemy, beforeWall, frost.position())
                         && !AiHeroCombatRouter.isDashPathOpen(enemy, afterWall, frost.position()),

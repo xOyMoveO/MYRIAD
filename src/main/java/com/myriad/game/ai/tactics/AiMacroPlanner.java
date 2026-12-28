@@ -38,7 +38,17 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         FOLLOW_SIGNAL
     }
 
-    public record Plan(Directive directive, Vec3 goal, String reason) {}
+    public enum Origin { AUTONOMOUS, NEAR_SIGNAL, MAP_ORDER }
+
+    public record Plan(Directive directive, Vec3 goal, String reason, Origin origin) {
+        public Plan(Directive directive, Vec3 goal, String reason) {
+            this(directive, goal, reason, Origin.AUTONOMOUS);
+        }
+
+        private Plan fromSignal() {
+            return new Plan(directive, goal, reason, Origin.NEAR_SIGNAL);
+        }
+    }
 
     /** 10 minutes stalemate threshold (12,000 ticks at 20 TPS). */
     public static final long STALEMATE_TICKS = 10L * 60L * 20L;
@@ -122,7 +132,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
      * long-horizon planning was deferred. A newer team proposal alone is never an interrupt. */
     @Override
     public boolean interrupt(AiObservation obs, long now) {
-        if (mapOrders.changed(lastPlan.reason().startsWith("map_"), now)) return true;
+        if (mapOrders.changed(lastPlan.origin() == Origin.MAP_ORDER, now)) return true;
         if (rescue && !recoveringToFountain) return true;
         if (!adopted.valid(obs, now)) return true;
         if (isDefendingBase()) return threatenedBase(obs, now) == null;
@@ -210,13 +220,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         Plan next = choosePlan(obs, seat, gameTime);
         boolean urgent = next.directive() == Directive.DEFEND_BASE || next.directive() == Directive.RECALL_SAFETY
                 || rescue || recoveringToFountain;
-        var order = mapOrders.plan(obs, gameTime, urgent, next.directive() == Directive.FOLLOW_SIGNAL
-                || next.reason().startsWith("signal") || next.reason().startsWith("ally_"));
+        var order = mapOrders.plan(obs, gameTime, urgent, next.origin() == Origin.NEAR_SIGNAL);
         if (order != null && order.goal() != null) {
             clearCommitment();
             adopted = AiTeamOrders.Revision.NONE;
-            disengaging = order.reason().equals("map_warning");
-            next = new Plan(Directive.FOLLOW_SIGNAL, order.goal(), order.reason());
+            disengaging = order.retreat();
+            next = new Plan(Directive.FOLLOW_SIGNAL, order.goal(), order.reason(), Origin.MAP_ORDER);
         }
         if (next.directive() != Directive.DEFEND_BASE && next.directive() != Directive.RECALL_SAFETY
                 && next.goal() != null && AiRouteEstimate.disconnected(obs.self().pos(), next.goal())) {
@@ -273,14 +282,14 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                     disengaging = sigResponse.disengage();
                     if (sigResponse.followedKind() == TeamSignalKind.GATHER) {
                         var joint = jointCrab(obs, seat, gameTime, sigResponse.targetPos());
-                        if (joint != null) return joint;
+                        if (joint != null) return joint.fromSignal();
                     }
                     if (sigResponse.objective()) {
                         Plan objective = signalledObjective(obs, seat, sigResponse.targetPos(), gameTime);
-                        if (objective != null) return objective;
+                        if (objective != null) return objective.fromSignal();
                     }
                     return new Plan(Directive.FOLLOW_SIGNAL, sigResponse.targetPos(),
-                            disengaging ? "ally_warning" : "ally_signal");
+                            disengaging ? "ally_warning" : "ally_signal", Origin.NEAR_SIGNAL);
                 }
             }
         }

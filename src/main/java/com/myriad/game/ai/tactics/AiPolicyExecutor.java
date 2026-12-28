@@ -4,7 +4,6 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.character.skills.jie.JieState;
 import com.myriad.combat.BasicAttackSystem;
@@ -49,8 +48,7 @@ final class AiPolicyExecutor {
     private Plan held;
     private UUID heldTarget;
     private AiFarmTarget heldFarm;
-    private long selectingSince;
-    private boolean selecting;
+    private final AiSkillPlacement.Selection selection = new AiSkillPlacement.Selection();
     private boolean defensive;
     private Vec3 intendedPoint;
 
@@ -75,7 +73,7 @@ final class AiPolicyExecutor {
         heldTarget = null;
         heldFarm = null;
         intendedPoint = null;
-        selecting = false;
+        selection.reset();
     }
 
     private static boolean busy(AiHeroPlayer player) {
@@ -84,7 +82,7 @@ final class AiPolicyExecutor {
     }
 
     UUID lockedTarget(AiHeroPlayer player) {
-        if (held != null && !selecting && !busy(player)) clearHold();
+        if (held != null && !selection.active() && !busy(player)) clearHold();
         return heldTarget;
     }
 
@@ -98,7 +96,7 @@ final class AiPolicyExecutor {
             AiMicroEngine.Decision micro, long now, TrackedEnemy focus, boolean retreat,
             boolean commit, AiMacroPlanner.Directive directive) {
         int type = data.getPlacementType();
-        if (selecting && type == 0) clearHold();
+        if (selection.active() && type == 0) clearHold();
         var ready = new Readiness(player, data, obs, now,
                 AiCombatTiming.spellGap(memory.difficulty(), obs, focus, retreat));
         var c = new Context(player, obs, micro, now, memory.difficulty(), progression.alternate,
@@ -148,7 +146,7 @@ final class AiPolicyExecutor {
                 if (c.enemy() && !retreat) {
                     feet = AiSkillPlacement.coverGroup(hero, 100 + skill.index(), obs, c.difficulty(), focus, feet);
                 }
-                double range = AiHeroCombatRouter.placementRange(player, 100 + skill.index());
+                double range = AiSkillPlacement.placementRange(player, 100 + skill.index());
                 aim = AiSkillPlacement.groundAim(player.position(), feet, range);
             }
         }
@@ -266,7 +264,7 @@ final class AiPolicyExecutor {
             if (plan.targeted() && c.enemy() && plan.speed() > 0) {
                 tolerance = AiCombatTiming.releaseAngle(c.difficulty(), c.distance(), tolerance);
             }
-            if (!AiHeroCombatRouter.isAimAligned(player, aim, tolerance)) return;
+            if (!AiSkillPlacement.isAimAligned(player, aim, tolerance)) return;
         }
         if (slot == AiHeroPolicy.CUSTOM) {
             int mapped = policy.customSlot(plan.code());
@@ -286,8 +284,7 @@ final class AiPolicyExecutor {
             }
             if (PlayerDataProvider.get(player).getPlacementType() != 0) {
                 hold(c);
-                selecting = true;
-                selectingSince = now;
+                selection.begin(now);
                 intendedPoint = aim;
                 defensive = c.retreat();
             } else accepted(c);
@@ -343,23 +340,19 @@ final class AiPolicyExecutor {
         var player = c.player();
         var data = PlayerDataProvider.get(player);
         var skill = FirstGroupSkills.node(hero.getId(), data.getPlacementType() - 100);
-        long elapsed = c.now() - selectingSince;
-        if (selecting && skill != null && plan.slot() == skill.slot() && aim != null && elapsed < 15
+        boolean valid = skill != null && plan.slot() == skill.slot()
                 && (!c.retreat() || defensive) && (heldTarget == null || c.enemy())
-                && (heldFarm == null || c.farm() != null)) {
-            if (c.obs().self().stunned() || c.obs().self().silenced()
-                    || !AiHeroCombatRouter.isAimAligned(player, aim, 13)) return;
-            boolean landing = skill.requiresStandingPoint();
-            var point = AbilityTargeting.ground(player, AiHeroCombatRouter.placementRange(player, data.getPlacementType()), landing);
-            if (point == null || point.distanceToSqr(aim) > (landing ? 3.24 : 6.25)) {
-                if (elapsed < 6) return;
-            } else if ((!landing || c.safe(point)) && actions.confirmPlacement(player).accepted()) {
-                accepted(c);
-                return;
+                && (heldFarm == null || c.farm() != null);
+        boolean landing = skill != null && skill.requiresStandingPoint();
+        var result = selection.step(player, c.obs(), actions, c.now(), valid ? aim : null, landing, false,
+                point -> !landing || c.safe(point));
+        switch (result.status()) {
+            case WAITING -> { }
+            case CONFIRMED -> accepted(c);
+            case CANCELLED -> {
+                if (skill != null) retryAt[skill.slot()] = result.retryAt();
+                clearHold();
             }
         }
-        if (data.getPlacementType() != 0) actions.cancelPlacement(player);
-        if (skill != null) retryAt[skill.slot()] = c.now() + 14;
-        clearHold();
     }
 }
