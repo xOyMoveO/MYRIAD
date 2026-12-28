@@ -41,7 +41,7 @@
 | `client/gui/` | 属性/补给规则、训练、万象设置、图层配色与个人屏蔽（`MapOptionsScreen`）、服务器管理、HUD 编辑器、结算事件详情（`MatchResultsScreen`）、伤害来源和队内贡献展示（`ResultMetrics`）、死亡回放、设施编辑与信号轮盘界面 |
 | `client/gui/astral/` | 客户端界面接管条件与九宫格（Astral）、启动、重载与地形进度（Opening、AstralLoadingMixin、AstralTerrainMixin），四项以上选项的下拉选择与输入（Dropdown、AstralCycleButtonMixin）、主题设置和 HUD 缩略预览（ThemeScreen，复用 HudEditorScreen 的布局）、原版连接与死亡页装饰（ScreenDecorations）、标题布局和继续游玩目标。离线图鉴及角色规划在相邻的 lobby 包。 |
 | `client/gui/polish/` | 显式启用的万象面板。PanelScreen 按操作标识恢复焦点，PolishControls、PolishButton、PolishDraw 负责控件与状态，PageArt 管理背景，PanelRequest 和 PanelPage 限制重复提交与过期读取 |
-| `client/gui/lobby/` | 大厅、选人、BP 禁选、阵容提示（DraftComposition）、队伍管理、图鉴与设置共用的排队条（QueueStrip）、技能静态图解（SkillDiagram）与三维展示（HeroStage） |
+| `client/gui/lobby/` | 大厅、AI 邀约和三维大厅操作卡（`AiInvitation`、`InvitationState`）、人机方案（`AiPlans`）、选人、BP 禁选、阵容提示（DraftComposition）、队伍管理、图鉴与设置共用的排队条（QueueStrip）、技能静态图解（SkillDiagram）与三维展示（HeroStage） |
 | `client/gui/choice/` | 界枢入口（FirstGroupScreen）、技能选择、提示卡、内嵌结构化详情（`StructuredDetailView`）与首组/分支界面（`BattleHub`）布局与主题 |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、近战辅助及角色专属输入控制器。`TacticalMapKeys` 负责地图键位迁移和冲突提示，`TacticalMapInput` 处理输入归属，`TacticalMapGesture` 解析点选、长按、拖动与回应，`TacticalStatus` 预览本人状态。技能按键草稿与冲突检查见 `SkillKeyDraft`，首次提示与施法确认见 `SkillKeyGuide`，对应界面与客户端测试为 `client/gui/SkillKeyScreen`、`client/SkillKeyGuideChecks` |
 | `client/render/` | `MapPalette` 提供阵营与指令配色，`MapDetails` 绘制授权情报，`MapFogLayer` 缓存雾层行，`MapLayout` 负责旋转与图标避让。实机对照入口见 `client/MapMotionCapture`。阵营小地图与战术地图共用 `MinimapOverlay`、`MinimapViewport` 的底图、裁切和点击范围。角色全身服饰与舞台预览见 `HeroGarbRenderer`、`HeroStageGarb`。[头顶血条](../design/overhead-health-bars.md)与动态预览（EnemyHealthBars、HealthPlate、HealthBarViewport，首领准星预览和建筑徽记校验见 client/ObjectivePlateChecks）、大厅星盘/星云、小兵、经典野怪（`ClassicMonsterVisual`，按实体类型和翻译键识别）与樱谷野怪渲染器及角色专属客户端视图 |

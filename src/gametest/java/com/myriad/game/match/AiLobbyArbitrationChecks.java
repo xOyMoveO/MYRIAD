@@ -51,6 +51,7 @@ public final class AiLobbyArbitrationChecks {
             testExternalQueueFairnessAndShortHandedPriority(suite, server);
             testPartyQueueIsolation(suite, server);
             testSixthPlayerPreemptionAndTrainingRollback(suite, server);
+            testDeadlineInput(suite, server);
 
             helper.succeed();
         } catch (Exception e) {
@@ -67,6 +68,21 @@ public final class AiLobbyArbitrationChecks {
             QueueLobby.reset(server);
             suite.removePlayers();
         }
+    }
+
+    private static void testDeadlineInput(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
+        resetArena(suite, server);
+        AiLobbyManager.setSoloModeOverrideForTest(false);
+        var host = suite.player(1);
+        var guest = suite.player(2);
+        suite.receive(host, new AiLobbyActionPayload("invite_create", 0, "manual", ""));
+        long token = AiLobbyManager.activeInviteToken();
+        suite.check(token > 0 && AiLobbyManager.snapshot(guest).canJoinInvite(), "live deadline fixture");
+        suite.clock(server.overworld().getGameTime() + AiLobbyManager.INVITE_INITIAL_TICKS);
+        suite.check(!AiLobbyManager.snapshot(guest).canJoinInvite(), "no zero-second join");
+        suite.receive(guest, new AiLobbyActionPayload("invite_join", token, "", ""));
+        suite.check(!AiLobbyManager.isInActiveInvite(guest.getUUID())
+                && !GameManager.get().isParticipant(guest.getUUID()), "deadline packet cannot revive expired invite");
     }
 
     private static void tick(ArenaFixtureChecks.Suite suite, int n) {
@@ -272,7 +288,10 @@ public final class AiLobbyArbitrationChecks {
         suite.check(AiLobbyManager.handle(p5, new AiLobbyActionPayload("invite_join", token, "", "")), "p5 joins (5 total)");
         suite.check(!AiLobbyManager.handle(p6, new AiLobbyActionPayload("invite_join", token, "", "")),
                 "6th human rejected from AI invite");
-        suite.check(AiLobbyManager.snapshot(p6).queueFullRedirect(),
+        var full = AiLobbyManager.snapshot(p6);
+        suite.check(full.slots().isEmpty() && full.hostName().isEmpty() && full.configJson().isEmpty()
+                && !full.canJoinInvite() && full.inviteToken() == 0, "full invitation exposes no private fields");
+        suite.check(full.queueFullRedirect(),
                 "6th human shown pure-queue redirect");
 
         // Now inside last 5s of 30s hard cap (60t remaining <= 100t) -> switch locked, withdraw still allowed!
@@ -435,6 +454,11 @@ public final class AiLobbyArbitrationChecks {
                 suite.check(token != 0 && AiLobbyManager.isInActiveInvite(host.getUUID()), "solo host may still invite");
                 suite.lobby(host, "party_accept", "");
                 suite.check(QueueLobby.partyState(host).members().isEmpty(), "AI host cannot accept an earlier party invite");
+                var denied = AiLobbyManager.snapshot(partner);
+                suite.check(!denied.canJoinInvite() && !denied.inviteActive() && denied.inviteToken() == 0
+                        && denied.hostName().isBlank() && denied.hostId().isBlank() && denied.slots().isEmpty()
+                        && denied.configJson().isBlank(), "grouped outsider receives no roster or invitation");
+                suite.check(AiLobbyManager.snapshot(other).canJoinInvite(), "ungrouped lobby guest receives invitation");
                 suite.receive(partner, new AiLobbyActionPayload("invite_join", token, "", ""));
                 suite.check(!AiLobbyManager.isInActiveInvite(partner.getUUID())
                         && QueueLobby.snapshot(partner).position() == 2, "AI join cannot detach a queued party member");

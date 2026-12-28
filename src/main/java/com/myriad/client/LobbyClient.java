@@ -1,5 +1,6 @@
 package com.myriad.client;
 
+import com.myriad.client.gui.lobby.AiInvitation;
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
 import com.myriad.client.gui.lobby.HeroJournal;
 import com.myriad.client.gui.lobby.MatchOfferScreen;
@@ -38,6 +39,9 @@ public final class LobbyClient {
     public static void invite(java.util.UUID id) { if (id != null) send("party_invite", id.toString()); }
 
     public static void register() {
+        AiInvitation.register();
+        ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.JoinResult.TYPE,
+                (reply, context) -> AiInvitation.receive(reply));
         ClientPlayNetworking.registerGlobalReceiver(PartyStatePayload.TYPE, (state, context) -> {
             boolean joined = party.members().isEmpty() && !state.members().isEmpty();
             party = state;
@@ -58,6 +62,7 @@ public final class LobbyClient {
         });
         ClientPlayNetworking.registerGlobalReceiver(AiLobbySnapshotPayload.TYPE, (snapshot, context) -> {
             currentAi = snapshot;
+            AiInvitation.update(snapshot);
             var screen = context.client().gui.screen();
             if (screen instanceof AiLobbyScreen aiScreen) {
                 aiScreen.update();
@@ -139,6 +144,7 @@ public final class LobbyClient {
 
     public static void tick(Minecraft mc) {
         openDraftIfReady(mc);
+        AiInvitation.tick(mc);
         if (mc.player == null) return;
         if (current != null && current.position() > 0 && !current.participant()
                 && !(mc.gui.screen() instanceof MatchOfferScreen)) {
@@ -158,6 +164,7 @@ public final class LobbyClient {
     }
 
     public static void clear() {
+        AiInvitation.clear();
         party = PartyStatePayload.EMPTY;
         displayedOffer = 0;
         proposalShown = false;

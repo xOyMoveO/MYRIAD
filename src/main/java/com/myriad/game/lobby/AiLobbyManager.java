@@ -5,6 +5,8 @@ import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.training.TrainingGround;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.arena.MatchArena;
@@ -279,7 +281,20 @@ public final class AiLobbyManager {
      * short-handed proposal checks.
      */
     public static void tick(MinecraftServer server, boolean arenaReady) {
-        if (server == null || activeInvite == null) return;
+        if (server == null) return;
+        if (!HOST_CANCEL_COOLDOWN_UNTIL.isEmpty()) {
+            long tick = server.overworld().getGameTime();
+            var entries = HOST_CANCEL_COOLDOWN_UNTIL.entrySet().iterator();
+            while (entries.hasNext()) {
+                var entry = entries.next();
+                long remaining = entry.getValue() - tick;
+                if (remaining > 0 && remaining % 20 != 0) continue;
+                var player = server.getPlayerList().getPlayer(entry.getKey());
+                if (remaining <= 0) entries.remove();
+                if (player != null && ModState.isActiveFor(player)) sendChanged(player);
+            }
+        }
+        if (activeInvite == null) return;
         GameManager gm = GameManager.get();
         if (!ModState.isEnabled() || MatchArena.active() != MatchArena.Mode.DUEL
                 || gm == null || gm.getPhase() != GameManager.Phase.WAITING
@@ -309,6 +324,11 @@ public final class AiLobbyManager {
             sync(player);
             return false;
         }
+        if (PartyLobby.grouped(player.getUUID()) && !"refresh".equals(payload.action())) {
+            setFeedback(player.getUUID(), "grouped");
+            sync(player);
+            return false;
+        }
         boolean arenaReady = MatchArena.refreshReadiness(server);
         // Always let full 6-human queue preempt before processing AI lobby actions.
         if (QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) >= MatchArena.Mode.DUEL.teamSize * 2) {
@@ -318,6 +338,15 @@ public final class AiLobbyManager {
                 sync(player);
                 return false;
             }
+        }
+        // An input can arrive after the clock advances but before the next QueueLobby tick.
+        // Never extend a completed invitation, or apply an old intent to the next invitation.
+        if (activeInvite != null && payload.action().startsWith("invite_")
+                && server.overworld().getGameTime() >= activeInvite.deadlineTick) {
+            QueueLobby.tick(server);
+            setFeedback(player.getUUID(), "stale_invite");
+            sync(player);
+            return false;
         }
         boolean ok = switch (payload.action()) {
             case "refresh" -> {
@@ -538,9 +567,24 @@ public final class AiLobbyManager {
         activeInvite = session;
         MULTIPLAYER_PREFS.put(host.getUUID(), new MultiplayerPref(splitMode, parsed.copy()));
         setFeedback(host.getUUID(), "");
-        notifyAllOnline(server, Component.translatable("message.myriad.ai_invite.created",
-                host.getName().getString()));
+        // The eligible player's snapshot is the notification. A global message leaks the host name
+        // to people who are not eligible and cannot honor a client's muted invitation preference.
+        if (System.getProperty("myriad.sessionId") != null)
+            com.myriad.Myriad.LOGGER.info("[ai-invite] created token={} humans={} deadline={}",
+                    session.token, session.humanCount(), session.deadlineTick);
         return true;
+    }
+
+    /** Shared by notification and join. A waiting ticket is not a party or an admission. */
+    private static boolean eligibleGuest(MinecraftServer server, ServerPlayer player) {
+        if (player instanceof AiHeroPlayer || !ModState.isActiveFor(player)
+                || server.getPlayerList().getPlayer(player.getUUID()) != player
+                || PartyLobby.grouped(player.getUUID()) || GameManager.get() == null
+                || GameManager.get().getPhase() != GameManager.Phase.WAITING
+                || GameManager.get().isParticipant(player.getUUID()) || isSoloMode(server)
+                || MatchSpectators.watching(player) || com.myriad.game.intro.Trial.owns(player)) return false;
+        return LobbySystem.isInBuiltinLobby(player) || TrainingGround.isTraining(player)
+                || (player.level() == server.overworld() && LobbySystem.hasCustomLobbyOverride(server));
     }
 
     private static boolean handleInviteJoin(MinecraftServer server, ServerPlayer player, long token) {
@@ -548,9 +592,8 @@ public final class AiLobbyManager {
             setFeedback(player.getUUID(), "stale_invite");
             return false;
         }
-        GameManager gm = GameManager.get();
-        if (gm == null || gm.getPhase() != GameManager.Phase.WAITING || gm.isParticipant(player.getUUID())) {
-            setFeedback(player.getUUID(), "occupied");
+        if (!eligibleGuest(server, player)) {
+            setFeedback(player.getUUID(), "ineligible");
             return false;
         }
         if (activeInvite.contains(player.getUUID())) {
@@ -575,6 +618,9 @@ public final class AiLobbyManager {
         activeInvite.names.put(player.getUUID(), player.getName().getString());
         long now = server.overworld().getGameTime();
         applyDeadlineExtension(server, now, !hadOpposingBefore && activeInvite.hasOpposingHumans());
+        if (System.getProperty("myriad.sessionId") != null)
+            com.myriad.Myriad.LOGGER.info("[ai-invite] accepted token={} humans={} deadline={}",
+                    token, activeInvite.humanCount(), activeInvite.deadlineTick);
         setFeedback(player.getUUID(), "");
         return true;
     }
@@ -792,9 +838,15 @@ public final class AiLobbyManager {
             boolean isHost = viewerId.equals(s.hostId);
             boolean capLock = s.hardCapTick - now <= INVITE_SWITCH_LOCK_WINDOW_TICKS;
             boolean switchLocked = s.splitMode == AiLobbyConfig.TeamSplitMode.RANDOM_BALANCED || capLock || swCd > 0;
-            boolean participant = gm != null && gm.isParticipant(viewerId) && phase != GameManager.Phase.WAITING;
-            boolean fullRedirect = !inInvite && s.humanCount() >= MAX_INVITE_HUMANS;
-            boolean canJoin = !inInvite && !participant && s.humanCount() < MAX_INVITE_HUMANS && !solo;
+            boolean guest = !inInvite && remSec > 0 && eligibleGuest(server, player);
+            boolean fullRedirect = guest && s.humanCount() >= MAX_INVITE_HUMANS;
+            boolean canJoin = guest && !fullRedirect;
+            if (!inInvite && !canJoin) {
+                // A full/void invitation has no public identity, deadline, roster or configuration.
+                return new AiLobbySnapshotPayload(solo, false, fullRedirect ? "full" : "ineligible", cancelSec,
+                        false, 0L, "", "", "", -1, -1, true, 0, false, false, false, false,
+                        fullRedirect, "", List.of(), matchHumans, matchAis, phase.name(), matchAiSummary, feedback);
+            }
             List<AiLobbySnapshotPayload.SlotView> slotViews = buildSlotViews(s.config, s.slots, s.names, false);
             return new AiLobbySnapshotPayload(
                     solo, available, reason, cancelSec,
@@ -912,14 +964,6 @@ public final class AiLobbyManager {
         for (UUID id : ids) {
             ServerPlayer sp = server.getPlayerList().getPlayer(id);
             if (sp != null) sp.sendSystemMessage(message);
-        }
-    }
-
-    private static void notifyAllOnline(MinecraftServer server, Component message) {
-        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
-            if (!RealmSession.isManaged() || RealmSession.isMember(sp.getUUID())) {
-                sp.sendSystemMessage(message);
-            }
         }
     }
 }

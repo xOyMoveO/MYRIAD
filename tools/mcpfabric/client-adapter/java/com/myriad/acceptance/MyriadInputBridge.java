@@ -310,6 +310,9 @@ public final class MyriadInputBridge implements ClientModInitializer {
         var json = new com.google.gson.Gson();
         MatchObservation.append(mc, o);
         o.add("lobby", json.toJsonTree(com.myriad.client.LobbyClient.snapshot()));
+        o.add("aiLobby", json.toJsonTree(com.myriad.client.LobbyClient.aiSnapshot()));
+        o.addProperty("aiInviteShown", com.myriad.client.gui.lobby.AiInvitation.shown());
+        o.addProperty("aiJoinRequests", com.myriad.client.gui.lobby.AiInvitation.submittedCount());
         o.add("draft", json.toJsonTree(ClientDataHolder.pickState()));
         o.addProperty("phase", ClientDataHolder.phase().name());
         var map = MinimapClientState.snapshot();
