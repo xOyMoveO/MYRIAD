@@ -428,7 +428,6 @@ public final class RealmSession {
 
         // Each host-selected player has already been initialized for this reset generation.
         FullGameReset.markSynced(player);
-        GuideBook.give(player);
         MatchTeams.sync(server);
         QueueLobby.sync(player);
         BattleSnapshots.syncPlayerHud(player, true);
@@ -449,10 +448,11 @@ public final class RealmSession {
                 LaneSystem.teleportPlayersToBases(arena, List.of(player));
             }
             player.setGameMode(GameType.ADVENTURE);
-        } else if (!LobbyMap.isLobby(player.level()) && !TrainingGround.isTraining(player)) {
+        } else if (LobbyMap.isLobby(player.level())) {
+            GuideBook.removeLegacy(player);
+        } else if (!TrainingGround.isTraining(player)) {
             LobbySystem.teleportToLobby(player);
         }
-        GuideBook.give(player);
         MatchTeams.sync(server);
         QueueLobby.sync(player);
         BattleSnapshots.syncPlayerHud(player, true);

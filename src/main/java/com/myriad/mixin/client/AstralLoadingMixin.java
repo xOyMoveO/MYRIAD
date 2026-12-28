@@ -16,6 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LoadingOverlay.class)
 abstract class AstralLoadingMixin {
+    @Inject(method = "registerTextures", at = @At("TAIL"))
+    private static void myriad$preload(net.minecraft.client.renderer.texture.TextureManager manager, CallbackInfo ci) {
+        Opening.registerTextures(manager);
+    }
+
     @Shadow private long fadeOutStart;
     @Unique private Opening.Loading myriad$loading;
     @Unique private float myriad$actual = Float.NaN;

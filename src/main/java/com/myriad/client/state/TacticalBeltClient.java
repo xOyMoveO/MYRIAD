@@ -4,7 +4,6 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.UiFeedback;
-import com.myriad.client.gui.InfoScreen;
 import com.myriad.client.gui.choice.FirstGroupScreen;
 import com.myriad.client.gui.lobby.TrainScreen;
 import com.myriad.client.hud.CombatHudState;
@@ -81,8 +80,6 @@ public final class TacticalBeltClient {
             case SMART_HUB -> {
                 if (FirstGroupSkills.active(ClientDataHolder.characterId())) {
                     mc.setScreenAndShow(FirstGroupScreen.openSmart());
-                } else {
-                    mc.setScreenAndShow(new InfoScreen());
                 }
             }
             case NONE -> {}

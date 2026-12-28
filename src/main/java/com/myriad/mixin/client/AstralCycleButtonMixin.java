@@ -1,7 +1,16 @@
 package com.myriad.mixin.client;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.gui.astral.ScreenDecorations;
+import java.util.function.Function;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.network.chat.Component;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import net.minecraft.client.Minecraft;
@@ -13,7 +22,37 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /** Skins vanilla CycleButton surfaces inside settings screens to match LobbyTheme craft. */
 @Mixin(CycleButton.class)
-abstract class AstralCycleButtonMixin {
+abstract class AstralCycleButtonMixin<T> {
+    @Shadow @Final private CycleButton.ValueListSupplier<T> values;
+    @Shadow @Final private Function<T, Component> valueStringifier;
+    @Shadow @Final private CycleButton.OnValueChange<T> onValueChange;
+
+    @Unique private boolean myriad$dropdown() {
+        return ScreenDecorations.isSettingsScreen(Minecraft.getInstance().gui.screen())
+                && values.getSelectedList().size() >= 4;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
+    private void myriad$choose(InputWithModifiers input, CallbackInfo ci) {
+        if (!myriad$dropdown()) return;
+        ci.cancel();
+        var button = (CycleButton<T>) (Object) this;
+        var options = java.util.List.copyOf(values.getSelectedList());
+        Dropdown.open(button, options.size(), options.indexOf(button.getValue()),
+                i -> valueStringifier.apply(options.get(i)), i -> {
+                    T value = options.get(i);
+                    if (!values.getSelectedList().contains(value)) return;
+                    button.setValue(value);
+                    onValueChange.onValueChange(button, value);
+                });
+    }
+
+    @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
+    private void myriad$scroll(double x, double y, double dx, double dy, CallbackInfoReturnable<Boolean> ci) {
+        if (myriad$dropdown()) ci.setReturnValue(false);
+    }
+
     @Unique private float myriad$hover;
     @Unique private long myriad$lastMs;
 

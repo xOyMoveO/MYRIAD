@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
@@ -20,7 +19,6 @@ public final class Astral {
     private static final boolean REALM=FabricLoader.getInstance().isModLoaded("zero_realm");
     private static final Map<String,Identifier> textures=new HashMap<>();
     private static ResourceManager owner;
-    private static final FontDescription.Resource HEADING=font("heading"), BODY=font("body"), DIGITS=font("digits");
     private Astral() {}
     public static boolean enabled() {
         return (!REALM || RealmClientParticipation.inRealmGame()) && Option.UI_MODE.value()!=2;
@@ -43,15 +41,10 @@ public final class Astral {
     public static Component text(String key,Object... args) {
         return Component.translatable("myriad.ui."+key,args);
     }
-    private static FontDescription.Resource font(String name) {
-        return new FontDescription.Resource(Identifier.fromNamespaceAndPath("myriad","astral_"+name));
-    }
-    private static Component type(Component label,FontDescription.Resource font) {
-        return Option.UI_FONT.on() ? label.copy().withStyle(s->s.withFont(font)) : label;
-    }
-    public static Component heading(Component label) { return type(label,HEADING); }
-    public static Component body(Component label) { return type(label,BODY); }
-    public static Component digits(Component label) { return type(label,DIGITS); }
+    // Keep semantic roles for layout and color. All three inherit the game's current font.
+    public static Component heading(Component label) { return label; }
+    public static Component body(Component label) { return label; }
+    public static Component digits(Component label) { return label; }
 
     public static void invalidate() { textures.clear(); owner=null; }
     private static Identifier texture(String name) {
@@ -59,7 +52,8 @@ public final class Astral {
         if (owner!=resources) { textures.clear(); owner=resources; }
         if (!textures.containsKey(name)) {
             var id=Identifier.fromNamespaceAndPath("myriad","textures/gui/astral/"+name+".png");
-            textures.put(name,resources.getResource(id).isPresent()?id:null);
+            boolean preloaded = name.equals("starfield") || name.equals("loading_crystal");
+            textures.put(name,preloaded || resources.getResource(id).isPresent()?id:null);
         }
         return textures.get(name);
     }
@@ -148,7 +142,15 @@ public final class Astral {
         var f=Minecraft.getInstance().font;
         if(maxWidth<1) return;
         int width=f.width(text);
-        float k=Math.min(scale,maxWidth/(float)Math.max(1,width));
+        float limit=maxWidth/(float)Math.max(1,width);
+        // Snap to physical pixels including the parent card's GUI transform. A tight fit should
+        // use the available width, not lose half the glyph height at a two-pixel GUI scale.
+        float pixels=Minecraft.getInstance().getWindow().getGuiScale() * Math.abs(g.pose().m00());
+        float k=Math.min(scale, limit);
+        if (pixels>0) {
+            float snapped=Math.round(k*pixels)/pixels;
+            if (snapped<=limit && Math.abs(k-snapped)<=k*.12f) k=snapped;
+        }
         var pose=g.pose();
         pose.pushMatrix().translate(cx,cy).scale(k,k);
         g.text(f,text,-width/2,-4,color,false);

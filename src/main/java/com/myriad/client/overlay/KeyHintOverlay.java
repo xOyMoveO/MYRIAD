@@ -42,7 +42,7 @@ public final class KeyHintOverlay {
     private KeyHintOverlay() {}
 
     public enum Hint {
-        INFO("screen.myriad.info.title", MyriadClient.KEY_INFO),
+        INFO("key.myriad.info", MyriadClient.KEY_INFO),
         LOBBY("hud.myriad.key_hints.menu", MyriadClient.KEY_LOBBY);
 
         public final String label;

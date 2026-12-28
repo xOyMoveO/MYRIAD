@@ -26,13 +26,13 @@ import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import static com.myriad.client.gui.astral.Astral.*;
 
 /** Screen-local decoration. The game owns countdowns, cancellation and transitions. */
 public final class ScreenDecorations {
     private ScreenDecorations() {}
     public static void register() {
+        Dropdown.register();
         ScreenEvents.AFTER_INIT.register((mc,page,w,h)->{
             if (page instanceof TitleScreen) invalidate();
             if (page instanceof DeathScreen death) {
@@ -62,9 +62,7 @@ public final class ScreenDecorations {
                         g.pose().popMatrix();
                         if(animate) Opening.stars(g,w,h,(System.nanoTime()%60000000000L)/1e9f,Option.UI_PARTICLES.value());
                         vignette(g,w,h,0.85f);
-                        int sigilSize = h * 2 / 9;
-                        int sx = w / 2 - sigilSize / 2, sy = h / 9;
-                        image(g,"sigil",sx,sy,sigilSize,sigilSize);
+                        g.fillGradient(0, h / 2, w, h, 0x00050c1b, 0xf5050c1b);
                     } else {
                         scene(g,"title",w,h);
                         vignette(g,w,h,1.05f);
@@ -204,11 +202,6 @@ public final class ScreenDecorations {
     private static void decorateDeath(DeathScreen page) {
         if(!enabled() || !Option.UI_DEATH.on() || RespawnSpectatorView.isActive()) return;
         styleActions(page);
-        // The native screen creates its own localized title per death, including hardcore.
-        if(page.getClass()==DeathScreen.class && page.getTitle() instanceof MutableComponent title
-                && title.getStyle().isEmpty() && Option.UI_FONT.on()) {
-            title.setStyle(heading(title).getStyle());
-        }
         var fade=new Timeline(580);
         ScreenEvents.afterBackground(page).register((p,g,mx,my,dt)->{
             if(!enabled() || !Option.UI_DEATH.on() || RespawnSpectatorView.isActive()) return;

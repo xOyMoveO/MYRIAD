@@ -147,8 +147,17 @@ public final class HeroStage {
         float scale = pose(state, p);
         drawPedestalGlow(g, x, y, w, h);
         if (p < 1) art.draw(g, x, y, w, h, p, cue == Cue.PHOTO, cue == Cue.MVP);
-        g.entity(state, Math.min(w * .52f, h * .42f) * scale, new Vector3f(0, .96f, 0),
-                new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), x, y, x + w, y + h);
+        // 26.3 transforms the scissor, but GuiEntityRenderState takes absolute GUI coordinates.
+        // Transform the full viewport once, independently of any clipping from a scrolling parent.
+        var bounds = new net.minecraft.client.gui.navigation.ScreenRectangle(x, y, w, h)
+                .transformAxisAligned(g.pose());
+        float size = Math.min(bounds.width() * .46f, bounds.height() * .39f) * scale;
+        if (size <= 0) return;
+        g.enableScissor(x, y, x + w, y + h);
+        g.entity(state, size, new Vector3f(0, .96f, 0),
+                new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(),
+                bounds.left(), bounds.top(), bounds.right(), bounds.bottom());
+        g.disableScissor();
     }
 
     private static ItemStack safeItem(java.util.function.Supplier<ItemStack> supplier) {

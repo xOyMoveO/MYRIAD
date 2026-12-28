@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.ClientOptionsScreen;
@@ -53,9 +54,8 @@ public final class LobbyScreen extends Screen {
     private Button action(int x, int y, int w, int h, Component name, boolean main, Runnable click) {
         return addRenderableWidget(new AstralButton(x, y, w, h, name, main, click));
     }
-    private void switchHero(int direction) {
-        var list = List.of(CharacterType.playableValues());
-        journal.showcase(list.get(Math.floorMod(list.indexOf(journal.showcase()) + direction, list.size())));
+    private void showHero(CharacterType hero) {
+        journal.showcase(hero);
         model = true;
         LobbyClient.send("showcase", journal.showcase().getId());
         rebuildWidgets();
@@ -130,20 +130,23 @@ public final class LobbyScreen extends Screen {
 
         int control = Math.min(90, (x - 74) / 3);
         int cy = height - nav - 8;
-        action(8, cy, 22, nav, Component.literal("‹"), false, () -> switchHero(-1));
-        action(32, cy, control, nav, Component.translatable(journal.showcase().nameKey()), false, () -> {
+        var heroes = List.of(CharacterType.playableValues());
+        addRenderableWidget(Dropdown.button(8, cy, control + 22, nav, Component.translatable(journal.showcase().nameKey()),
+                heroes.size(), heroes.indexOf(journal.showcase()), i -> Component.translatable(heroes.get(i).nameKey()),
+                i -> showHero(heroes.get(i))));
+        action(32 + control, cy, 22, nav, Component.literal("3D"), false, () -> {
             model = !model;
             if (!model && journal.showcase() != CharacterType.TIANXING) model = true;
             stage.play(false);
             LobbyClient.send("showcase", journal.showcase().getId());
             rebuildWidgets();
         }).setTooltip(Tooltip.create(label("toggleModel")));
-        action(34 + control, cy, 22, nav, Component.literal("›"), false, () -> switchHero(1));
-        action(58 + control, cy, control, nav, label("sky" + journal.sky), false, () -> {
-            journal.sky = (journal.sky + 1) % 5;
-            journal.save();
-            rebuildWidgets();
-        });
+        addRenderableWidget(Dropdown.button(58 + control, cy, control, nav, label("sky" + journal.sky), 5,
+                journal.sky, i -> label("sky" + i), i -> {
+                    journal.sky = i;
+                    journal.save();
+                    rebuildWidgets();
+                }));
         action(60 + control * 2, cy, control, nav, lobby("motion", Component.translatable(
                 LobbyClient.reducedMotion() ? "options.off" : "options.on")), false, () -> {
             com.myriad.client.hud.HudLayoutConfig.toggleMenuAnimations();

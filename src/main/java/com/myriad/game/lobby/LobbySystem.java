@@ -36,7 +36,7 @@ public final class LobbySystem {
     public static boolean teleportToLobby(ServerPlayer p) {
         var server = p.level().getServer();
         boolean watching = MatchSpectators.watching(p);
-        GuideBook.give(p);
+        GuideBook.removeLegacy(p);
         OverridePos override = com.myriad.integration.RealmSession.isManaged() ? null : readCustomOverride(server);
         if (override != null) {
             p.setCamera(p);

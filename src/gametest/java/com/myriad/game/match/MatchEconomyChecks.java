@@ -170,7 +170,7 @@ public final class MatchEconomyChecks {
             } finally {
                 if (previous == null) fountains.remove(Faction.GUARDIAN); else fountains.put(Faction.GUARDIAN, previous);
             }
-            System.out.println("[MYRIAD-ECONOMY] PASS: shop wire codec and screen decisions, actual purchases, training ledger isolation, catch-up, and guide refresh");
+            System.out.println("[MYRIAD-ECONOMY] PASS: shop wire codec and screen decisions, actual purchases, training ledger isolation, catch-up, and legacy guide removal");
             helper.succeed();
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException(failure);
@@ -338,18 +338,18 @@ public final class MatchEconomyChecks {
         book.set(DataComponents.CUSTOM_NAME, Component.translatable("guide.myriad.title"));
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("MYRIAD Guide"),
                 "MYRIAD", 0, List.of(Filterable.passThrough(Component.literal("Old guide"))), true));
-        int slot = 12;
-        player.getInventory().setItem(slot, book);
-        GuideBook.give(player);
-        GuideBook.give(player);
-        var refreshed = player.getInventory().getItem(slot);
-        var content = refreshed.get(DataComponents.WRITTEN_BOOK_CONTENT);
-        helper.assertTrue(refreshed == book && content != null && content.pages().size() == 10
-                && content.getPages(false).get(9).equals(Component.translatable("guide.myriad.page10")),
-                "The existing guide is refreshed in place with all ten translated pages");
-        int copies = 0;
-        for (int index = 0; index < player.getInventory().getContainerSize(); index++)
-            if (player.getInventory().getItem(index).is(Items.WRITTEN_BOOK)) copies++;
-        helper.assertTrue(copies == 1, "Repeated guide grants do not duplicate the manual");
+        var legacy = book.copy();
+        var pages = java.util.stream.IntStream.rangeClosed(1, 10)
+                .mapToObj(i -> Filterable.<Component>passThrough(Component.translatable("guide.myriad.page" + i))).toList();
+        legacy.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("MYRIAD Guide"),
+                "MYRIAD", 0, pages, true));
+        var inventory = player.getInventory();
+        inventory.setItem(12, book);
+        inventory.setItem(13, legacy);
+        inventory.setItem(14, legacy.copy());
+        GuideBook.removeLegacy(player);
+        GuideBook.removeLegacy(player);
+        helper.assertTrue(inventory.getItem(12) == book && inventory.getItem(13).isEmpty()
+                && inventory.getItem(14).isEmpty(), "Retire generated manuals only, preserving a lookalike player book");
     }
 }

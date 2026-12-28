@@ -102,9 +102,8 @@ public final class DraftScreen extends Screen {
             }
         });
         int filterW = Math.min(Math.round(98 * scale), width / 5);
-        action(margin, bar, filterW, label(filters.key()), false, () -> {
-            filters.next(); page = 0; rebuildWidgets();
-        });
+        addRenderableWidget(filters.button(margin, bar, filterW, unit,
+                () -> { page = 0; rebuildWidgets(); }));
         action(margin + filterW + 2, bar, unit, Component.literal("×"), false, () -> {
             filters.clear(); page = 0; rebuildWidgets();
         }).setTooltip(Tooltip.create(label("reset")));

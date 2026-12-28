@@ -18,7 +18,7 @@ python art_source/menu_ui/generate_info_sprites.py
 
 ## Player Info & Hero Cultivation Suite (`generate_info_sprites.py`)
 
-Generates 18 additional 2:1 pixel-art sprites + `.png.mcmeta` (`"blur": false`) for `FirstGroupScreen` (`角色修行`) and `InfoScreen` (`个人信息`):
+Generates 18 additional 2:1 pixel-art sprites + `.png.mcmeta` (`"blur": false`) for `FirstGroupScreen` (`角色修行`) and the former `InfoScreen` (retired):
 
 - **512×256 Cloud-Fret Cultivation Frame** (`skill_choice/panel/myriad_default`, nine-slice `256×128`, border `20/20/17/17`): transparent chamfered cut corners, antique-bronze cloud-fret corner clasps with faceted emerald cabochons, inlaid jade-gold dual rail, opaque carved Xuan-stone center (passes `SkillChoiceUiChecks`).
 - **32×32 Navigation Emblems** (`cultivation/navigation/{skills,attributes,supplies}`): Jade Spirit-Sword star, Five-Meridian ascending pillars, and Celadon Elixir Gourd (auto-discovered by `CultivationIcons.navigation`).

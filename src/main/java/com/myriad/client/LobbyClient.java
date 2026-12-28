@@ -10,7 +10,6 @@ import com.myriad.MyriadClient;
 import com.myriad.client.gui.lobby.AiLobbyScreen;
 import com.myriad.client.gui.lobby.DraftScreen;
 import com.myriad.client.gui.choice.CharacterGuideScreen;
-import com.myriad.client.gui.InfoScreen;
 import com.myriad.client.gui.lobby.LobbyScreen;
 import com.myriad.client.gui.lobby.PickScreen;
 import com.myriad.network.LobbyNetworking;
@@ -200,7 +199,8 @@ public final class LobbyClient {
             return;
         }
         if (preparationSeconds() >= 0 || hasLegacySeat && pick.countdownTick() >= 0) {
-            mc.setScreenAndShow(new InfoScreen());
+            if (com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId()))
+                mc.setScreenAndShow(com.myriad.client.gui.choice.FirstGroupScreen.openSmart());
             return;
         }
         openLobby();

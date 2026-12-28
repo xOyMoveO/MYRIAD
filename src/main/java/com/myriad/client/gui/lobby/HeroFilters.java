@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.DamageCalc;
@@ -19,7 +20,10 @@ final class HeroFilters {
     String search = "";
 
     String key() { return MODES.get(mode); }
-    void next() { mode = (mode + 1) % MODES.size(); }
+    net.minecraft.client.gui.components.Button button(int x, int y, int w, int h, Runnable refresh) {
+        return Dropdown.button(x, y, w, h, HeroArchiveScreen.label(key()), MODES.size(), mode,
+                i -> HeroArchiveScreen.label(MODES.get(i)), i -> { mode = i; refresh.run(); });
+    }
     void clear() { mode = 0; search = ""; }
     static String difficulty(CharacterType role) {
         return switch (role) {

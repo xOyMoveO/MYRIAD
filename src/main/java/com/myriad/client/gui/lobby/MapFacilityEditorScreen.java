@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.astral.Dropdown;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -118,12 +120,9 @@ public final class MapFacilityEditorScreen extends Screen {
                     Component.translatable("screen.myriad.map_editor.corner2"),
                     button -> sendNew("brush", "", "corner2")));
         } else {
-            Button typeButton = LobbyTheme.button(x + inputW + 6, y, Math.min(170, panelW - inputW - 114), 18,
-                    monsterTypeLabel(), button -> {
-                        monsterTypeIndex = (monsterTypeIndex + 1) % MONSTER_TYPES.size();
-                        button.setMessage(monsterTypeLabel());
-                    });
-            addRenderableWidget(typeButton);
+            addRenderableWidget(Dropdown.button(x + inputW + 6, y, Math.min(170, panelW - inputW - 114), 18,
+                    monsterTypeLabel(), MONSTER_TYPES.size(), monsterTypeIndex, i -> typeLabel(MONSTER_TYPES.get(i)),
+                    i -> { monsterTypeIndex = i; rebuild(); }));
             addRenderableWidget(LobbyTheme.primaryButton(panelX + panelW - 92, y, 82, 18,
                     Component.translatable("screen.myriad.map_editor.add_here"),
                     button -> sendNew("monster", MONSTER_TYPES.get(monsterTypeIndex), "set")));

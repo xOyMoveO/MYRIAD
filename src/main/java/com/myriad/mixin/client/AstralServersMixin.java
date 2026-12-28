@@ -228,11 +228,13 @@ abstract class AstralServersMixin extends Screen {
         myriad$query=addRenderableWidget(new EditBox(font,7,7,Math.min(186,width/4),18,text("search_server")));
         myriad$query.setHint(text("search_server"));
         myriad$query.setResponder(q->myriad$filter());
-        myriad$category=addRenderableWidget(new AstralButton(width-width/4-40,7,width/4,18,text("filter0"),false,()->{
-            myriad$kind=(myriad$kind+1)%7;
-            myriad$category.setMessage(text("filter"+myriad$kind));
-            myriad$filter();
-        }));
+        myriad$category=addRenderableWidget(new AstralButton(width-width/4-40,7,width/4,18,
+                text("filter0").copy().append(" ▾"),false,()-> Dropdown.open(myriad$category,7,myriad$kind,
+                i -> text("filter" + i), i -> {
+                    myriad$kind = i;
+                    myriad$category.setMessage(text("filter" + i).copy().append(" ▾"));
+                    myriad$filter();
+                })));
         myriad$next=addRenderableWidget(new AstralButton(width-36,7,30,18,Component.literal("›"),false,()->myriad$seek(true)));
         myriad$scanButton=addRenderableWidget(new AstralButton(0,0,120,18,text("server_probe_pause"),false,this::myriad$scanAction));
         myriad$scanButton.visible=false;
