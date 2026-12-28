@@ -3886,5 +3886,16 @@
   "lobby.myriad.ai.edit_help": "Edit AI seats. Percentages are damage, durability and income, for AI only.",
   "lobby.myriad.ai.seat": "Team %s · Seat %s",
   "lobby.myriad.ai.invitation": "Invitation",
-  "lobby.myriad.ai.config": "Configuration"
+  "lobby.myriad.ai.config": "Configuration",
+  "myriad.watch.none": "No eligible live match. Leave training before spectating.",
+  "myriad.watch.live": "Live  ·  %s:%s",
+  "myriad.watch.unknown": "No public roster is available.",
+  "myriad.watch.rule": "Spectating keeps your queue position. The server checks eligibility again on entry.",
+  "lobby.myriad.configure": "Configure AI",
+  "lobby.myriad.available": "Host selection",
+  "lobby.myriad.preview_only": "Preview only",
+  "lobby.myriad.missing_map": "Preview unavailable",
+  "lobby.myriad.rules.3v3": "Six confirmations. One lane, two towers per side, jungle camps and a crystal. Two or four may propose a smaller match.",
+  "lobby.myriad.rules.5v5": "Ten confirmations. Push three lanes, take towers and camps, then destroy the crystal or win on the timed objective.",
+  "lobby.myriad.rules.ai": "Voluntary Cherry Rift 3v3 with AI fill. Real lanes, tower order and crystal objectives apply."
 }

@@ -40,6 +40,10 @@ public final class LobbyClient {
 
     public static void register() {
         AiInvitation.register();
+        ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.WatchInfo.TYPE, (payload, context) -> {
+            if (context.client().gui.screen() instanceof com.myriad.client.gui.lobby.WatchScreen page)
+                page.receive(payload);
+        });
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.JoinResult.TYPE,
                 (reply, context) -> AiInvitation.receive(reply));
         ClientPlayNetworking.registerGlobalReceiver(PartyStatePayload.TYPE, (state, context) -> {

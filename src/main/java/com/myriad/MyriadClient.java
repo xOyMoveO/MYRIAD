@@ -106,7 +106,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static final KeyMapping KEY_AI_JOIN = new KeyMapping("key.myriad.ai_join", InputConstants.KEY_Y, KEY_CATEGORY);
     public static final KeyMapping KEY_AI_DETAIL = new KeyMapping("key.myriad.ai_detail", InputConstants.KEY_U, KEY_CATEGORY);
     public static final KeyMapping KEY_AI_IGNORE = new KeyMapping("key.myriad.ai_ignore", InputConstants.KEY_I, KEY_CATEGORY);
-    public static final KeyMapping KEY_AI_FOCUS = new KeyMapping("key.myriad.ai_focus", InputConstants.KEY_LALT, KEY_CATEGORY);
+    public static final KeyMapping KEY_AI_FOCUS = new KeyMapping("key.myriad.ai_focus", InputConstants.KEY_N, KEY_CATEGORY);
     public static final KeyMapping KEY_LOBBY =
             new KeyMapping("key.myriad.lobby", InputConstants.KEY_H, KEY_CATEGORY);
     public static final KeyMapping KEY_INFO =

@@ -3838,5 +3838,16 @@
   "lobby.myriad.ai.edit_help": "点选 AI 席位编辑。三个百分比依次为伤害、坦度、经济，仅影响 AI。",
   "lobby.myriad.ai.seat": "%s 队 · 席位 %s",
   "lobby.myriad.ai.invitation": "本轮邀约",
-  "lobby.myriad.ai.config": "我的配置"
+  "lobby.myriad.ai.config": "我的配置",
+  "myriad.watch.none": "暂无可观战的正式对局，训练中请先退出训练。",
+  "myriad.watch.live": "对局中  ·  %s:%s",
+  "myriad.watch.unknown": "服务器未提供公开阵容。",
+  "myriad.watch.rule": "观战保留排队顺位。服务器将在入场时再次检查资格。",
+  "lobby.myriad.configure": "配置人机",
+  "lobby.myriad.available": "服主当前指定",
+  "lobby.myriad.preview_only": "仅可预览",
+  "lobby.myriad.missing_map": "无地图预览",
+  "lobby.myriad.rules.3v3": "六人确认后开局。单路推进、每方两塔，争夺野区并摧毁水晶。两人或四人可提议少人局。",
+  "lobby.myriad.rules.5v5": "十人全员确认。沿三路拆塔，争夺野区资源，摧毁敌方水晶或按地图限时目标取胜。",
+  "lobby.myriad.rules.ai": "樱隙前线 3v3，真人自愿加入，AI 补足六席。共用正式路线、塔序和水晶规则。"
 }

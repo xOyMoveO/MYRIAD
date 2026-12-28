@@ -67,7 +67,7 @@ public final class AiInvitation {
                 var rect = new Card(s.width);
                 if (!rect.contains(event.x(),event.y())) return true;
                 int index = rect.hit(event.x(),event.y());
-                if (event.button() == 0 && index >= 0) activate(mc,index);
+                if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && index >= 0) activate(mc,index);
                 return false;
             });
             ScreenMouseEvents.allowMouseScroll(screen).register((s,mx,my,dx,dy) ->

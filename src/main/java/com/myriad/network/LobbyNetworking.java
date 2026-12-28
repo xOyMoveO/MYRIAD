@@ -132,6 +132,25 @@ public final class LobbyNetworking {
         @Override public Type<Snapshot> type() { return TYPE; }
     }
 
+    /** No positions, player identities, private choices or status effects. Only locked roles. */
+    public record WatchInfo(long request, int seconds, List<String> roles) implements CustomPacketPayload {
+        public static final Type<WatchInfo> TYPE = new Type<>(Identifier.parse("myriad:watch_info"));
+        public static final StreamCodec<FriendlyByteBuf, WatchInfo> CODEC = StreamCodec.ofMember(
+                (p,b) -> {
+                    b.writeLong(p.request);
+                    b.writeVarInt(p.seconds);
+                    PayloadBuffers.writeCollection(b,p.roles,(out,role) -> out.writeUtf(role,64));
+                }, b -> {
+                    long request=b.readLong();
+                    int seconds=b.readVarInt(), size=b.readVarInt();
+                    if (size<0 || size>10) throw new IllegalArgumentException("Spectator roster");
+                    List<String> roles=new ArrayList<>(size);
+                    for(int i=0;i<size;i++) roles.add(b.readUtf(64));
+                    return new WatchInfo(request,seconds,List.copyOf(roles));
+                });
+        @Override public Type<WatchInfo> type() { return TYPE; }
+    }
+
     public record OpenUiPayload(int mode) implements CustomPacketPayload {
         public static final int MODE_LOBBY_PANEL = 0;
         public static final int MODE_COMPENDIUM = 1;
@@ -147,6 +166,7 @@ public final class LobbyNetworking {
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE, Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PartyStatePayload.TYPE, PartyStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(WatchInfo.TYPE, WatchInfo.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(JoinResult.TYPE, JoinResult.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AiLobbyActionPayload.TYPE, AiLobbyActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AiLobbySnapshotPayload.TYPE, AiLobbySnapshotPayload.CODEC);

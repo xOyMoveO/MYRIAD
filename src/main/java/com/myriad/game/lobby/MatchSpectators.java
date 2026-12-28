@@ -36,10 +36,21 @@ public final class MatchSpectators {
                 && AiMatchRuntime.humanSeats().isEmpty() && enter(player, manager, true);
     }
 
+    private static boolean eligible(ServerPlayer player, GameManager manager) {
+        return ModState.isActiveFor(player) && !(player instanceof com.myriad.game.ai.AiHeroPlayer)
+                && !manager.isParticipant(player.getUUID()) && !TrainingGround.isTraining(player)
+                && player.isAlive() && !watching(player);
+    }
+
+    public static boolean canObserve(ServerPlayer player) {
+        var manager = GameManager.get();
+        return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && eligible(player, manager)
+                && MatchArena.arenaLevel(player.level().getServer()) != null
+                && LaneSystem.crystalPoint(Faction.GUARDIAN) != null && LaneSystem.crystalPoint(Faction.DESTRUCTION) != null;
+    }
+
     private static boolean enter(ServerPlayer player, GameManager manager, boolean exhibition) {
-        if (!ModState.isActiveFor(player) || player instanceof com.myriad.game.ai.AiHeroPlayer
-                || manager.isParticipant(player.getUUID()) || TrainingGround.isTraining(player)
-                || !player.isAlive() || watching(player)) return false;
+        if (!eligible(player, manager)) return false;
         var arena = MatchArena.arenaLevel(player.level().getServer());
         var blue = LaneSystem.crystalPoint(Faction.GUARDIAN);
         var red = LaneSystem.crystalPoint(Faction.DESTRUCTION);

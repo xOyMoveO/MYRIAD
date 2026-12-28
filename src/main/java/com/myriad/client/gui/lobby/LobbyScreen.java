@@ -136,9 +136,11 @@ public final class LobbyScreen extends PanelScreen {
         context.clear();
         addContext("tutorial", () -> minecraft.setScreenAndShow(new TutorialScreen(this, false)));
         ai = addContext("ai_fill", () -> minecraft.setScreenAndShow(new AiLobbyScreen(this)));
-        if (spectate) addContext(watching ? "stop_spectating" : "spectate", () -> {
-            LobbyClient.send(watching ? "stop_spectating" : "spectate", "");
-            onClose();
+        addContext(watching ? "stop_spectating" : "spectate", () -> {
+            if (watching) {
+                LobbyClient.send("stop_spectating", "");
+                onClose();
+            } else minecraft.gui.setScreen(new WatchScreen(this));
         });
         if (realm) addContext("exit_realm", () -> LobbyClient.send("exit_realm", ""));
         if (!offer.isEmpty()) addContext("remake.action", () -> LobbyClient.send("remake", offer));
@@ -410,133 +412,116 @@ public final class LobbyScreen extends PanelScreen {
         Astral.label(g, modeName(mode), x + w / 2, y + h - Math.min(10, h / 2), w - 6, 1.05f, Astral.WHITE);
     }
 
-    /** All three previews are focusable. Only the separate action can enter training or return to the host queue. */
+    /** The preview never mutates the host's arena or the retained queue ticket. */
     private static final class Modes extends PanelScreen {
-        private static final List<String> MODES = List.of("3v3", "5v5", "training");
+        private static final List<String> MODES = List.of("3v3", "5v5", "ai");
+        private static final Identifier CHERRY = Identifier.parse("myriad:textures/gui/lobby/map_3v3.png");
+        private static final Identifier THUNDER = Identifier.parse("myriad:textures/gui/astral/thunder.png");
         private final LobbyScreen parent;
-        private final List<HallButton> cards = new ArrayList<>();
-        private String selectedMode;
-        private int gap, left, span, top, cardY, cardW, cardH, unit;
-        private float scale;
+        private String selected;
+        private int left, span, top, cardW, cardH, bar;
         private PolishButton enter;
 
         Modes(LobbyScreen parent) {
             super(label("modes"), PanelAudio.Scene.LOBBY);
             this.parent = parent;
-            var state = LobbyClient.snapshot();
-            selectedMode = state == null || !MODES.contains(state.arena()) ? MODES.getFirst() : state.arena();
+            var s=LobbyClient.snapshot();
+            selected=s!=null && MODES.contains(s.arena())?s.arena():"3v3";
         }
-        @Override public boolean isPauseScreen() { return false; }
-        @Override public void onClose() { minecraft.setScreenAndShow(parent); }
-
-        private static boolean allowed(LobbyNetworking.Snapshot s, String mode) {
-            if (s == null || s.participant() || "disabled".equals(s.reason())) return false;
-            if (mode.equals("training")) return !"watching".equals(s.reason());
-            return mode.equals(s.arena()) && (s.position() == 0 || mode.equals(s.queuedArena()));
+        private static Component name(String mode) {
+            return "ai".equals(mode)?lobby("ai.title"):modeName(mode);
         }
-
-        private Component status(LobbyNetworking.Snapshot s, String mode) {
-            if (s == null) return lobby("sync");
-            if (s.participant()) return lobby("reason.participant");
-            if ("disabled".equals(s.reason())) return lobby("reason.disabled");
-            if (mode.equals("training"))
-                return "watching".equals(s.reason()) ? label("leaveSpectate") : label("separate");
-            if (!mode.equals(s.arena())) return label("hostOnly", s.arena());
-            if (!s.reason().isEmpty()) return lobby("reason." + s.reason());
-            return label("host");
+        @Override public void onClose() { minecraft.gui.setScreen(parent); }
+        private boolean allowed() {
+            var s=LobbyClient.snapshot();
+            if(s==null || s.participant() || "disabled".equals(s.reason())) return false;
+            if(selected.equals("ai")) return LobbyClient.party().members().isEmpty();
+            return selected.equals(s.arena()) && (s.position()==0 || selected.equals(s.queuedArena()));
         }
-
         private void open() {
-            var s = LobbyClient.snapshot();
-            if (!allowed(s, selectedMode)) return;
-            onClose();
-            if (selectedMode.equals("training")) parent.training();
+            if(!allowed()) return;
+            if(selected.equals("ai")) minecraft.gui.setScreen(new AiLobbyScreen(this));
+            else onClose();
         }
-
         @Override protected void buildPanel() {
-            scale = Math.clamp(Math.min(width / 640f, height / 360f), 1f, 2.4f);
-            gap = Math.round(scale * 6);
-            unit = Math.round(scale * 19);
-            cardW = (Math.min(width, height * 2) - gap * 4) / 3;
-            span = cardW * 3 + gap * 2;
-            left = (width - span) / 2;
-            top = gap * 2 + unit;
-            cardH = Math.min(height * 28 / 100, cardW * 9 / 16 + unit);
-            cardY = height - unit - 2 * gap - cardH;
-
-            cards.clear();
-            for (String mode : MODES) {
-                int x = left + cards.size() * (cardW + gap);
-                var card = new HallButton(x, cardY, cardW, cardH, label("previewMode", modeName(mode)),
-                        false, () -> { selectedMode = mode; updateActions(); }) {
-                    @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
-                        var state = LobbyClient.snapshot();
-                        boolean canEnter = allowed(state, mode);
-                        boolean current = mode.equals(selectedMode);
-                        int pad = Math.max(2, gap / 2);
-                        int rim = current ? Astral.JADE : canEnter ? Astral.GOLD : 0xFF60728B;
-                        g.fill(x, cardY, x + cardW, cardY + cardH, current ? 0xF0114958 : Astral.INK);
-                        g.outline(x, cardY, cardW, cardH, rim);
-                        if (isHoveredOrFocused()) g.outline(x + 2, cardY + 2, cardW - 4, cardH - 4, Astral.GOLD);
-                        landscape(g, mode, x + pad, cardY + pad, cardW - 2 * pad, cardH - unit - pad);
-                        if (!canEnter) {
-                            g.fill(x + pad, cardY + pad, x + cardW - pad, cardY + cardH - unit, 0x89041122);
-                            Astral.icon(g, "lock", x + (cardW - unit) / 2, cardY + cardH / 2 - unit, unit);
-                        }
-                        Astral.label(g, Astral.body(modeName(mode)), x + cardW / 2, cardY + cardH - unit / 2,
-                                cardW - 2 * pad, scale, current ? Astral.WHITE : rim);
+            span=Math.min(width-24, Math.min(780,height*2));
+            left=(width-span)/2;
+            top=Math.max(34,(height-288)/2+32);
+            cardW=(span-12)/3;
+            cardH=Math.min(164,height-top-110);
+            bar=top+cardH+6;
+            for(int i=0;i<MODES.size();i++) {
+                String mode=MODES.get(i);
+                int bx=left+i*(cardW+6);
+                var image=mode.equals("ai")?THUNDER:mode.equals("3v3")?CHERRY:RIFT;
+                boolean present=minecraft.getResourceManager().getResource(image).isPresent();
+                place(mode,new HallButton(bx,top,cardW,cardH,label("previewMode",name(mode)),false,()->{
+                    Modes.this.selected=mode;
+                    updateActions();
+                }) {
+                    @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
+                        int x=bx;
+                        boolean current=mode.equals(Modes.this.selected);
+                        int h=cardH-38;
+                        PolishDraw.panel(g,x,top,cardW,cardH);
+                        if(present) {
+                            int size=Math.min(h,cardW-6);
+                            if(mode.equals("ai")) {
+                                float v=Math.min(1,(h*16f/9)/(cardW-6));
+                                float u=Math.min(1,(cardW-6)/(h*16f/9));
+                                g.blit(image,x+3,top+3,x+cardW-3,top+h+3,(1-u)/2,(1+u)/2,(1-v)/2,(1+v)/2);
+                            } else {
+                                int w=Math.min(3*size,cardW-6);
+                                int hh=w/3;
+                                int xx=x+(cardW-w)/2, yy=top+3+(h-hh)/2;
+                                g.blit(image,xx,yy,xx+w,yy+hh,0,1,0,1);
+                            }
+                        } else Astral.label(g,lobby("missing_map"),x+cardW/2,top+h/2,cardW-12,1,Astral.MUTED);
+                        int color=current?Astral.JADE:Astral.GOLD;
+                        if(current || isHoveredOrFocused()) g.outline(x+1,top+1,cardW-2,cardH-2,color);
+                        if(current) g.fill(x+4,top+cardH-4,x+cardW-4,top+cardH-2,color);
+                        Astral.label(g,name(mode),x+cardW/2,top+h+13,cardW-8,1,color);
+                        var state=LobbyClient.snapshot();
+                        boolean host=state!=null && mode.equals(state.arena());
+                        Astral.label(g,lobby(mode.equals("ai")?"configure":host?"available":"preview_only"),
+                                x+cardW/2,top+h+26,cardW-8,1,Astral.WHITE);
                     }
-                };
-                card.setTooltip(null);
-                cards.add(place(mode, card));
+                });
             }
-            int buttonW = Math.min(span / 3, unit * 7);
-            place("back", ui.button(left, height - gap - unit, buttonW, unit,
-                    label("back"), PolishButton.Kind.SECONDARY, this::onClose));
-            enter = place("enter", ui.button(left + span - buttonW, height - gap - unit, buttonW, unit,
-                    lobby("title"), PolishButton.Kind.PRIMARY, this::open));
-            primary(selectedMode);
+            var train=modeName("training");
+            place("training",ui.button(left,bar,span/2-3,20,label("previewMode",train),PolishButton.Kind.SECONDARY,()->{
+                selected="training"; updateActions();
+            }));
+            place("watch",ui.button(left+span/2+3,bar,span/2-3,20,lobby("spectate"),PolishButton.Kind.SECONDARY,
+                    ()->minecraft.gui.setScreen(new WatchScreen(this))));
+            place("back",ui.button(left,bar+68,span/3,20,label("back"),PolishButton.Kind.SECONDARY,this::onClose));
+            enter=place("enter",ui.button(left+span/2,bar+68,span/2,20,label("queuePanel"),PolishButton.Kind.PRIMARY,()->{
+                if(selected.equals("training")) {onClose();parent.training();} else open();
+            }));
+            primary(selected);
             updateActions();
         }
-
         private void updateActions() {
-            var s = LobbyClient.snapshot();
-            enter.active = allowed(s, selectedMode);
-            enter.setMessage(!enter.active ? label("inactive") : selectedMode.equals("training")
-                    ? lobby(s.training() ? "training_controls" : "train") : label("queuePanel"));
+            var s=LobbyClient.snapshot();
+            boolean train=selected.equals("training");
+            enter.active=train?s!=null&&!s.participant()&&!"disabled".equals(s.reason())&&!"watching".equals(s.reason()):allowed();
+            enter.setMessage(!enter.active?label("inactive"):train?lobby(s.training()?"training_controls":"train"):
+                    selected.equals("ai")?lobby("ai_fill"):label("queuePanel"));
         }
         @Override public void tick() { updateActions(); }
-
-        @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
-            // Passing over a card to reach the action must never change where that action takes the player.
-            String shown = selectedMode;
-            boolean keyboard = minecraft.getLastInputType().isKeyboard();
-            for (int i = 0; i < cards.size(); i++) {
-                var card = cards.get(i);
-                if (keyboard ? card.isFocused() : card.isMouseOver(mx, my)) shown = MODES.get(i);
-            }
-            updateActions();
-            var s = LobbyClient.snapshot();
-            int end = cardY - gap;
-            Astral.scene(g, "starfield", width, height);
-            g.fill(0, 0, width, height, 0x91071325);
-            Astral.label(g, Astral.heading(title), width / 2, gap + unit / 2, span, scale * 1.25f, Astral.GOLD);
-            landscape(g, shown, left, top, span, end - top);
-            g.fillGradient(left, top, left + span, end, 0x22081628, 0xF3091528);
-            g.outline(left, top, span, end - top, Astral.GOLD);
-            Astral.label(g, Astral.heading(modeName(shown)), width / 2, end - 5 * unit / 2,
-                    span - 2 * gap, scale * 1.45f, Astral.WHITE);
-            Astral.label(g, Astral.body(label("detail." + shown)), width / 2, end - 3 * unit / 2,
-                    span - 2 * gap, scale, Astral.WHITE);
-            Astral.label(g, Astral.body(status(s, shown)), width / 2, end - unit / 2, span - 2 * gap,
-                    scale, allowed(s, shown) ? Astral.JADE : Astral.GOLD);
-            // The snapshot's count belongs to the retained ticket's mode, even after a host switch.
-            if (s != null && shown.equals(s.position() > 0 ? s.queuedArena() : s.arena()) && s.capacity() > 0) {
-                int available = span - enter.getWidth() * 2 - 2 * gap;
-                Astral.label(g, lobby("count", s.count(), s.capacity()), width / 2,
-                        height - gap - unit / 2, available, scale, Astral.WHITE);
-            }
-            super.extractRenderState(g, mx, my, partial);
+        @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
+            art.draw(g,width,height,PageArt.Theme.LOBBY);
+            Astral.icon(g,"gem",left,top-25,16);
+            PolishDraw.text(g,title,left+22,top-21,span-24,Astral.GOLD);
+            var s=LobbyClient.snapshot();
+            Component info=selected.equals("training")?label("detail.training"):lobby("rules."+selected);
+            PolishDraw.wrapped(g,info,left+2,bar+26,span-4,22,Astral.WHITE);
+            Component status=s==null?lobby("sync"):selected.equals("training")?label("separate"):
+                    selected.equals("ai")?LobbyClient.party().members().isEmpty()?lobby("ai.multi_rule_hint"):label("aiSolo"):
+                    !s.arena().equals(selected)?label("hostOnly",s.arena()):!s.reason().isBlank()?lobby("reason."+s.reason()):
+                    lobby("count",s.count(),s.capacity());
+            Astral.label(g,status,width/2,bar+56,span-4,1,enter.active?Astral.JADE:Astral.GOLD);
+            super.extractRenderState(g,mx,my,dt);
         }
     }
 }

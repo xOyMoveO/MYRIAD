@@ -457,6 +457,15 @@ public final class QueueLobby {
         ensureMode(server);
         GameManager manager = GameManager.get();
         long now = server.overworld().getGameTime();
+        if ("watch_info".equals(request.action())) {
+            boolean permitted = MatchSpectators.canObserve(player);
+            var roles = permitted ? manager.queuePickOrder().stream().limit(10)
+                    .map(manager::queuePickedRole).filter(id -> id != null && !id.isBlank()).toList() : List.<String>of();
+            long ticks = permitted ? manager.getMatchElapsedTicks(now) : -1;
+            Packets.sendToPlayer(player, new LobbyNetworking.WatchInfo(request.token(),
+                    ticks < 0 ? -1 : (int)(ticks / 20), roles));
+            return;
+        }
         long deadline = line(selected).deadline;
         if (deadline >= 0 && now >= deadline) tick(server);
         var before = snapshot(player);
