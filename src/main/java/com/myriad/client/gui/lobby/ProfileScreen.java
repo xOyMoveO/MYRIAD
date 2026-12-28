@@ -94,8 +94,8 @@ public final class ProfileScreen extends PanelScreen {
         w=width-2*left;
         top=Math.max(32,(height-316)/2+28);
         foot=Math.min(height-29,top+266);
-        int bw=(w-28)/4;
-        String[] tabs={"profile","recent","online","stars"};
+        int bw=(w-28)/5;
+        String[] tabs={"profile","recent","online","stars","blocked"};
         for(int i=0;i<tabs.length;i++){
             int index=i;
             place(tabs[i],ui.button(left+bw*i,top-25,bw,20,t(tabs[i]),Kind.TAB,()->{
@@ -152,6 +152,7 @@ public final class ProfileScreen extends PanelScreen {
         place("search",ui.search(x,top+7,w-18,19,t("find"),query,value->{query=value;dirty=true;}));
         var source=switch(tab) {
             case 1->recent;
+            case 4->contacts.blocked();
             case 2->online.values().stream().map(row->new Player(row.id(),row.name(),"",false)).toList();
             default->contacts.favorites();
         };
@@ -170,10 +171,18 @@ public final class ProfileScreen extends PanelScreen {
             String status=live==null?loaded?"offline":"sync":live.grouped()?"grouped":live.available()?"online":"busy";
             var who=Component.literal(name(p)+"  ·  "+p.id().toString().substring(0,8));
             if(!p.role().isEmpty()) who.append("  ").append(hero(p.role())).append("  ").append(t(p.ally()?"ally":"enemy"));
-            var row=place("player"+p.id(),ui.button(x,y,w-119,26,who,Kind.ROW,()->{
+            var row=place("player"+p.id(),ui.button(x,y,w-150,26,who,Kind.ROW,()->{
                 query=p.id().toString();dirty=true;
             }));
             row.setTooltip(net.minecraft.client.gui.components.Tooltip.create(who.copy().append("\n"+p.id()).append("  ").append(t(status))));
+            place("block"+p.id(),ui.button(left+w-138,y,29,26,t(contacts.blocked(p.id())?"unblock":"block"),Kind.DANGER,()->{
+                if(contacts.block(p.id(),name(p))) {
+                    var current=LobbyClient.party();
+                    if(current.inviterId().equals(p.id())) LobbyNotices.ignore(current.invitation());
+                    LobbyNotices.record(LobbyNotices.Level.INFO,"privacy",LobbyNotices.t("saved"));
+                } else message="error";
+                rebuildWidgets();
+            })).active=!contacts.readOnly();
             place("star"+p.id(),ui.button(left+w-106,y,30,26,Component.literal(contacts.favorite(p.id())?"★":"☆"),
                     Kind.SECONDARY,()->{
                 message=contacts.toggle(p.id(),name(p))?"":"error";

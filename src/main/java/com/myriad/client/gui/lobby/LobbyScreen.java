@@ -124,13 +124,15 @@ public final class LobbyScreen extends PanelScreen {
         y=Math.max(nav+12,(height-h)/2+6);
         foot=height-nav-6;
         int start=left+(safe>=475?75:24);
-        int each=Math.min(87,(left+safe-start-2*nav-16)/4);
+        int each=Math.min(87,(left+safe-start-3*nav-24)/4);
         place("home",ui.button(start,5,each,nav,label("current"),Kind.TAB,()->setInitialFocus(main)).selected(true));
         place("archive",ui.button(start+each,5,each,nav,lobby("guide"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new HeroArchiveScreen(this))));
         place("history",ui.button(start+each*2,5,each,nav,label("history"),Kind.TAB,MatchResultsStore::history));
         place("tutorial",ui.button(start+each*3,5,each,nav,lobby("tutorial"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new TutorialScreen(this,false))));
+        place("notices",ui.icon(x+w-3*nav-12,5,nav,LobbyNotices.t("notices"),"report",
+                ()->minecraft.gui.setScreen(new LobbyNotices(this))));
         place("options",ui.icon(x+w-2*nav-6,5,nav,label("settings"),"settings",
                 ()->minecraft.gui.setScreen(new ClientOptionsScreen(this))));
         place("close",ui.icon(x+w-nav,5,nav,label("close"),"close",this::onClose));
@@ -160,6 +162,12 @@ public final class LobbyScreen extends PanelScreen {
                     }
                     if (queued) { LobbyClient.send("leave", ""); return; }
                     var members = party.members();
+                    if (!members.equals(LobbyClient.party().members())) return;
+                    var self = member();
+                    if (self != null) {
+                        LobbyClient.send("party_ready", self.ready() ? "off" : "on");
+                        return;
+                    }
                     SkillKeyGuide.before(this, () -> {
                         var current = LobbyClient.snapshot();
                         // A leader or ready-state change needs a new explicit join, never an automatic solo fallback.
@@ -225,6 +233,12 @@ public final class LobbyScreen extends PanelScreen {
                 && ("watching".equals(s.reason()) || match != null && "PLAYING".equals(match.activeMatchPhase()));
     }
 
+    private PartyStatePayload.Member member() {
+        if (minecraft.player == null) return null;
+        return party.members().stream().filter(m -> !m.leader() && m.id().equals(minecraft.player.getUUID()))
+                .findFirst().orElse(null);
+    }
+
     public void update() {
         if (main == null) return;
         var s = LobbyClient.snapshot();
@@ -261,7 +275,9 @@ public final class LobbyScreen extends PanelScreen {
                 main.setMessage(lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"));
                 main.state(PolishButton.State.READY, null);
             }
-            main.active = queued || enabled && allReady && party.members().size() <= s.capacity() / 2;
+            var self = member();
+            if (!queued && self != null) main.setMessage(label(self.ready() ? "unready" : "ready"));
+            main.active = queued || enabled && (self != null || allReady) && party.members().size() <= s.capacity() / 2;
         }
         if (!main.active && !party.members().isEmpty()) main.setTooltip(Tooltip.create(label("notReady")));
         propose.visible = propose.active = queued && s.canPropose();

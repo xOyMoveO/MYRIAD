@@ -270,6 +270,10 @@ public final class QueueLobby {
                 for (Line queue : lines.values()) {
                     for (UUID id : queue.players.keySet()) sendOnline(server, id);
                 }
+                for(UUID id:PartyLobby.recipients()) {
+                    var recipient=server.getPlayerList().getPlayer(id);
+                    if(recipient!=null && ModState.isActiveFor(recipient)) syncParty(recipient,false);
+                }
                 if (AiLobbyManager.isInviteActive()) {
                     AiLobbyManager.broadcastSnapshots(server);
                 }
@@ -488,7 +492,7 @@ public final class QueueLobby {
                 lobbyChanged = true;
             }
             case "party_invite", "party_accept", "party_decline", "party_leave", "party_ready",
-                    "party_kick", "party_promote", "party_chat", "showcase" -> {
+                    "party_kick", "party_promote", "party_disband", "party_chat", "showcase" -> {
                 boolean invitation = request.action().equals("party_accept") || request.action().equals("party_decline");
                 if (!before.participant() && (invitation || request.token() == before.queueToken())
                         && !PartyLobby.handle(player, request, now))
@@ -669,7 +673,8 @@ public final class QueueLobby {
             return PartyStatePayload.EMPTY;
         return new PartyStatePayload(PartyLobby.view(server, id), PartyLobby.inviter(server, id), PartyLobby.invitation(id),
                 included ? offer.token : 0, included ? secondsRemaining(offer.deadline, server.overworld().getGameTime()) : -1,
-                included ? offer.count() : 0, included && offer.accepted(id), waiting);
+                included ? offer.count() : 0, included && offer.accepted(id), waiting,
+                PartyLobby.inviterId(id),PartyLobby.remaining(id,server.overworld().getGameTime()),PartyLobby.inviteSize(id));
     }
 
     private static void syncParty(ServerPlayer player, boolean force) {

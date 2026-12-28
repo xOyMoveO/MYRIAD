@@ -16,45 +16,60 @@ import java.util.UUID;
 /** Account and server scope come exclusively from the owning MatchHistory. */
 public final class PlayerContacts {
     public record Player(UUID id,String name,String role,boolean ally) {}
-    private record Book(int version,Map<UUID,String> names) {}
+    private record Book(int version,Map<UUID,String> names,Map<UUID,String> blocked) {
+        Book { if (blocked==null) blocked=Map.of(); }
+    }
     private static final Gson JSON=new Gson();
     private final Map<UUID,String> favorites=new LinkedHashMap<>();
+    private final Map<UUID,String> blocked=new LinkedHashMap<>();
     private final Path file;
     private boolean readOnly;
 
     public PlayerContacts(MatchHistory archive) {
         file=archive.contactFile();
         try {
-            if (Files.exists(file)) favorites.putAll(read(file));
+            if (Files.exists(file)) {
+                var book=read(file);
+                favorites.putAll(book.names());
+                blocked.putAll(book.blocked());
+            }
         } catch (RuntimeException | IOException invalid) { readOnly=true; }
     }
 
-    private static Map<UUID,String> read(Path path) throws IOException {
+    private static Book read(Path path) throws IOException {
         if (Files.size(path)>1048576) throw new IOException("Oversized contacts");
         var book=JSON.fromJson(Files.readString(path),Book.class);
-        if (book.version()!=1 || book.names().entrySet().stream().anyMatch(e->e.getKey()==null || e.getValue()==null
+        if (book.version()!=1 || java.util.stream.Stream.concat(book.names().entrySet().stream(),book.blocked().entrySet().stream()).anyMatch(e->e.getKey()==null || e.getValue()==null
                 || e.getValue().isBlank() || e.getValue().length()>64)) throw new IOException("Unsupported contacts");
-        return book.names();
+        return book;
     }
     public boolean readOnly() {return readOnly;}
     public boolean favorite(UUID id) {return favorites.containsKey(id);}
     public List<Player> favorites() {
         return favorites.entrySet().stream().map(e->new Player(e.getKey(),e.getValue(),"",false)).toList();
     }
-    public boolean toggle(UUID id,String name) {
+    public boolean blocked(UUID id) {return blocked.containsKey(id);}
+    public List<Player> blocked() {
+        return blocked.entrySet().stream().map(e->new Player(e.getKey(),e.getValue(),"",false)).toList();
+    }
+    public boolean block(UUID id,String name) {return change(id,name,true);}
+    public boolean toggle(UUID id,String name) {return change(id,name,false);}
+    private boolean change(UUID id,String name,boolean block) {
         if (readOnly || id==null || name==null || name.isBlank() || name.length()>64) return false;
-        var next = new LinkedHashMap<>(favorites);
+        var target=block?blocked:favorites;
+        var next = new LinkedHashMap<>(target);
         if (next.remove(id)==null) next.put(id,name);
+        var replacement=new Book(1,block?favorites:next,block?next:blocked);
         try {
             Files.createDirectories(file.getParent());
-            if (Files.exists(file) && !read(file).equals(favorites)) return false;
+            if (Files.exists(file) && !read(file).equals(new Book(1,favorites,blocked))) return false;
             Path temp=Files.createTempFile(file.getParent(),"people-",".tmp");
             try {
-                Files.writeString(temp,JSON.toJson(new Book(1,next)));
-                if (!read(temp).equals(next)) return false;
+                Files.writeString(temp,JSON.toJson(replacement));
+                if (!read(temp).equals(replacement)) return false;
                 Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-                favorites.clear();
-                favorites.putAll(next);
+                target.clear();
+                target.putAll(next);
                 return true;
             } finally { Files.deleteIfExists(temp); }
         } catch (IOException | RuntimeException ex) { return false; }

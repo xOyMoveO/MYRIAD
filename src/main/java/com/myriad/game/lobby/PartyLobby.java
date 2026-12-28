@@ -34,16 +34,46 @@ public final class PartyLobby {
     private static final Map<UUID, Invitation> invitations = new HashMap<>();
     private static final Map<UUID, String> displays = new HashMap<>();
     private static final Map<UUID, Long> lastMessage = new HashMap<>();
+    private record Pair(UUID sender,UUID recipient) {}
+    private static final Map<Pair,Long> cooldowns = new HashMap<>();
+    private static final Map<UUID,List<Long>> sends = new HashMap<>();
     private static long sequence;
 
     private PartyLobby() {}
 
     public static boolean grouped(UUID id) { return parties.containsKey(id); }
-    static void clear() { parties.clear(); invitations.clear(); displays.clear(); lastMessage.clear(); }
+    static void clear() { parties.clear(); invitations.clear(); displays.clear(); lastMessage.clear(); cooldowns.clear(); sends.clear(); }
     static void expire(long now) {
+        cooldowns.values().removeIf(until->until<=now);
+        sends.values().removeIf(list->{list.removeIf(until->until<=now);return list.isEmpty();});
         if (invitations.values().removeIf(i -> i.expiry <= now)) QueueLobby.notifyLobbyChanged();
     }
     static long invitation(UUID id) { var i = invitations.get(id); return i == null ? 0 : i.token; }
+    static UUID inviterId(UUID id) {
+        var invite=invitations.get(id);
+        return invite==null?new UUID(0,0):invite.leader;
+    }
+    static int remaining(UUID id,long now) {
+        var invite=invitations.get(id);
+        return invite==null?0:(int)Math.max(0,Math.ceilDiv(invite.expiry-now,20));
+    }
+    static int inviteSize(UUID id) {
+        var invite=invitations.get(id);
+        if(invite==null) return 0;
+        var party=parties.get(invite.leader);
+        return party==null?1:party.members.size();
+    }
+    static Set<UUID> recipients() { return Set.copyOf(invitations.keySet()); }
+
+    private static boolean limit(UUID from,UUID to,long now) {
+        var pair=new Pair(from,to);
+        var recent=sends.computeIfAbsent(from,key->new ArrayList<>());
+        recent.removeIf(until->until<=now);
+        if(recent.size()>=5 || cooldowns.getOrDefault(pair,0L)>now) return false;
+        recent.add(now+100);
+        cooldowns.put(pair,now+60);
+        return true;
+    }
     static String inviter(MinecraftServer server, UUID id) {
         var invite = invitations.get(id);
         var leader = invite == null ? null : server.getPlayerList().getPlayer(invite.leader);
@@ -138,9 +168,9 @@ public final class PartyLobby {
                 UUID to = target(value);
                 var other = to == null ? null : server.getPlayerList().getPlayer(to);
                 if (!leader || to == null || to.equals(id) || !eligible(other) || grouped(to)
-                        || group != null && group.members.size() >= capacity || invitations.containsKey(to)) return false;
+                        || group != null && group.members.size() >= capacity || invitations.containsKey(to) || !limit(id,to,now)) return false;
                 invitations.put(to, new Invitation(id, ++sequence, now + 600));
-                message(other, "invited", player.getGameProfile().name());
+                // The recipient filters the private snapshot locally. No parallel chat disclosure.
                 message(player, "sent", other.getGameProfile().name());
             }
             case "party_accept", "party_decline" -> {
@@ -157,7 +187,9 @@ public final class PartyLobby {
                 if (!from.equals(joined.leader) || joined.members.size() >= capacity) return false;
                 invitations.remove(from);
                 invitations.values().removeIf(i -> i.leader.equals(id));
+                cooldowns.remove(new Pair(from,id));
                 joined.members.add(id);
+                if (joined.members.size()>=capacity) invitations.values().removeIf(i->i.leader.equals(from));
                 joined.ready.clear();
                 parties.put(from, joined);
                 parties.put(id, joined);
@@ -167,6 +199,10 @@ public final class PartyLobby {
                 if (group == null || leader) return false;
                 if ("on".equals(value)) group.ready.add(id); else group.ready.remove(id);
                 changed(group);
+            }
+            case "party_disband" -> {
+                if (group==null || !leader) return false;
+                for (var member : List.copyOf(group.members)) leave(member);
             }
             case "party_leave" -> {
                 if (group == null) return false;

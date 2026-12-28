@@ -18,6 +18,20 @@ final class PartyLobbyChecks {
         var third = players.get(2);
         var last = players.getLast();
         var server = suite.server;
+        suite.lobby(third, "party_invite", last.getUUID().toString());
+        var card=QueueLobby.partyState(last);
+        suite.check(card.inviterId().equals(third.getUUID()) && card.inviteSize()==1 && card.inviteSeconds()==30
+                && card.withoutInvitation().invitation()==0 && card.withoutInvitation().inviter().isEmpty(),
+                "Private invite identifies current inviter, party and expiry");
+        suite.lobby(last,"party_decline","");
+        suite.lobby(third,"party_invite",last.getUUID().toString());
+        suite.check(QueueLobby.partyState(last).invitation()==0,"Immediate repeat after decline is rate limited");
+        suite.lobby(last,"party_invite",third.getUUID().toString());
+        suite.lobby(third,"party_accept","");
+        suite.lobby(third,"party_disband","");
+        suite.check(PartyLobby.grouped(last.getUUID()),"Only the leader can disband");
+        suite.lobby(last,"party_disband","");
+        suite.check(!PartyLobby.grouped(last.getUUID()) && !PartyLobby.grouped(third.getUUID()),"Disband releases every member");
         suite.lobby(first, "party_invite", second.getUUID().toString());
         long invitation = QueueLobby.partyState(second).invitation();
         suite.check(invitation != 0 && QueueLobby.partyState(third).invitation() == 0, "invite is recipient-only");

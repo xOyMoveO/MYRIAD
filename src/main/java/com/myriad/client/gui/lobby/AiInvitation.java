@@ -209,7 +209,10 @@ public final class AiInvitation {
         long token = snap.inviteToken();
         if (screen instanceof Focus focus && !focus.valid()) return;
         paintedOn = screen;
-        if (state.paint(now())) PanelAudio.play(PanelAudio.Cue.AI_INVITE, "ai-invite:" + token);
+        if (state.paint(now())) {
+            PanelAudio.play(PanelAudio.Cue.AI_INVITE, "ai-invite:" + token);
+            LobbyNotices.record(LobbyNotices.Level.INVITATION,"ai:"+token,text("host",snap.hostName()));
+        }
         var rect = new Card(g.guiWidth());
         int x=rect.x(), y=rect.y(), w=rect.width(), count=0;
         boolean assist=false;

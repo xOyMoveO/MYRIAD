@@ -96,6 +96,10 @@ public final class ResultArchiveChecks {
                 "Favorites use a stable ID after a name change");
         test.assertTrue(!new com.myriad.client.state.PlayerContacts(away).favorite(player)
                 && !new com.myriad.client.state.PlayerContacts(other).favorite(player), "Contact scope follows server and profile");
+        test.assertTrue(people.block(player,"NewName") && new com.myriad.client.state.PlayerContacts(home).blocked(player)
+                && !new com.myriad.client.state.PlayerContacts(away).blocked(player)
+                && !new com.myriad.client.state.PlayerContacts(other).blocked(player)
+                && people.favorite(player) && people.block(player,"NewName"),"Local blocks never modify favorites or other scopes");
         var second=game(2);
         var list=com.myriad.client.state.PlayerContacts.recent(List.of(first,second,first,game(3)));
         test.assertTrue(list.size()==10 && list.stream().map(com.myriad.client.state.PlayerContacts.Player::id).distinct().count()==10
