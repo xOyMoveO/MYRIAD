@@ -207,7 +207,8 @@ public final class AiPerceptionBuilder {
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 objectives, List.copyOf(camps), List.copyOf(barriers),
                 List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues), ownerHints(self, selfData),
-                actors, emplacements, TeamSignals.ordersFor(self), self.aiConnection().warnings().observe(self, visibleEnemies, now));
+                actors, emplacements, TeamSignals.ordersFor(self), self.aiConnection().warnings().observe(self, visibleEnemies, now),
+                self.aiConnection().benefits().observe(self, now));
     }
 
     private static OwnerHints ownerHints(AiHeroPlayer p, PlayerData data) {

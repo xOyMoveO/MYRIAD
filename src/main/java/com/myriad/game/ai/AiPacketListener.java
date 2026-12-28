@@ -1,6 +1,7 @@
 package com.myriad.game.ai;
 
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.game.ai.engine.AiAllyEffects;
 import com.myriad.game.ai.engine.AiSkillWarnings;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.payload.AbilityMotionPayload;
@@ -33,6 +34,7 @@ public final class AiPacketListener extends ServerGamePacketListenerImpl {
     private final AiHeroPlayer aiPlayer;
     private final MemoryConnection memoryConnection;
     private final AiSkillWarnings warnings = new AiSkillWarnings();
+    private final AiAllyEffects benefits = new AiAllyEffects();
     private boolean closed;
 
     public AiPacketListener(MinecraftServer server, AiHeroPlayer player) {
@@ -50,11 +52,17 @@ public final class AiPacketListener extends ServerGamePacketListenerImpl {
 
     public void closeAdapter() {
         closed = true;
-        warnings.clear();
+        clearWorldEffects();
         memoryConnection.markClosed();
     }
 
     public AiSkillWarnings warnings() { return warnings; }
+    public AiAllyEffects benefits() { return benefits; }
+
+    public void clearWorldEffects() {
+        warnings.clear();
+        benefits.clear();
+    }
 
     public boolean isClosed() {
         return closed;
@@ -65,6 +73,7 @@ public final class AiPacketListener extends ServerGamePacketListenerImpl {
         if (closed || payload == null) return;
         if (payload instanceof AbilityVfxPayload cue) {
             warnings.accept(aiPlayer, cue);
+            benefits.accept(aiPlayer, cue);
         } else if (payload instanceof AbilityMotionPayload motion) {
             aiPlayer.motion().acceptBoundedMotion(motion);
         } else if (payload instanceof NetworkSetup.DashPayload dash) {

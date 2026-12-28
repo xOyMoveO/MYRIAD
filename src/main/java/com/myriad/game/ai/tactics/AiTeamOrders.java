@@ -6,6 +6,7 @@ import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,6 +16,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Server thread only. Pool released reports, never observations of the ongoing server tick. */
 final class AiTeamOrders {
+    // Only timers actually seen in released team observations survive loss of sight.
+    private final HashMap<String, Long> campTimers = new HashMap<>();
     record Revision(TeamPlan plan, long sourceTick, long expiresAt, UUID scout, UUID laneAnchor) {
         static final Revision NONE = new Revision(TeamPlan.EMPTY, -1, Long.MAX_VALUE, null, null);
 
@@ -143,7 +146,12 @@ final class AiTeamOrders {
             }
             if (frame != null) {
                 TeamPlan prior = now >= computed && now < latest.expiresAt() ? latest.plan() : TeamPlan.EMPTY;
-                latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active, pinned);
+                for (var camp : frame.camps()) {
+                    if (camp.riftCrab() || camp.spawnPointId() == null) continue;
+                    if (camp.respawnAtTick() > now) campTimers.put(camp.spawnPointId(), camp.respawnAtTick());
+                    else if (camp.alive()) campTimers.remove(camp.spawnPointId());
+                }
+                latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active, pinned, campTimers);
             }
         }
         // Identity is by the current life's report buffer. A newly joined seat with no frame
