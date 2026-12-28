@@ -10,7 +10,7 @@ import time
 import xml.etree.ElementTree as ET
 
 import evidence
-from hero_index import ROOT, test_reasons, instances, roster
+from hero_index import ROOT, check_sources, test_reasons, instances, roster
 
 
 CORE_TESTS = (
@@ -125,8 +125,11 @@ def main():
         expected = json.loads(evidence.Path(args.expected).read_text(encoding="utf-8")) if args.expected else None
         diff = evidence.compare_evidence(recs, expected=expected)
         stale_tests = diff["rerun"]["gametests"]
-        if not stale_tests:
-            print("All recorded GameTests are up to date; nothing to rerun.")
+        unresolved = [item["test_id"] for item in diff["sections"]["automated"] if item["status"] == "unmapped"]
+        if unresolved:
+            print("Check unmapped GameTest registrations: " + ", ".join(unresolved))
+        if not stale_tests and not selected:
+            print("No stale, failed or missing GameTests selected.")
             return 0
         selected.extend(stale_tests)
     if not selected and args.list:
@@ -152,6 +155,15 @@ def main():
     records = []
     summary = output / "results.json"
     summary.write_text("[]\n", encoding="utf-8")
+    manifest = {"schema": evidence.SCHEMA, "run_id": run_id, "provenance": prov, "records": records,
+                "planned_tests": ["myriad:" + test for test in selected], "repeat": args.repeat}
+
+    def save_manifest():
+        text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+        (run_dir / "evidence.json").write_text(text, encoding="utf-8")
+        (output / "evidence-latest.json").write_text(text, encoding="utf-8")
+
+    save_manifest()
     for i in range(1, args.repeat + 1):
         for name in selected:
             target = output / name
@@ -185,12 +197,11 @@ def main():
                 result="passed" if result["passed"] else "failed",
                 artifacts=artifacts,
                 reason="; ".join(result["problems"][:3]) if result["problems"] else "",
-                extra={"seconds": result["seconds"], "xml_testcases": result["xml_testcases"], "iteration": i},
+                extra={"seconds": result["seconds"], "xml_testcases": result["xml_testcases"], "iteration": i,
+                       "repeat": args.repeat, "check_sources": check_sources(name)},
             ))
             summary.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-            manifest = {"schema": evidence.SCHEMA, "run_id": run_id, "provenance": prov, "records": records}
-            (run_dir / "evidence.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            (output / "evidence-latest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            save_manifest()
             status = "PASS" if result["passed"] else "FAIL"
             print(f"  {status} {result['seconds']}s  {result['log']}", flush=True)
             for problem in result["problems"]:
@@ -209,7 +220,8 @@ def main():
             print(message, "\n\n| Filter | Run | Result | XML cases |\n| --- | --- | --- | --- |", file=out)
             for r in results:
                 print(f"| {r['filter']} | {r['iteration']} | {'PASS' if r['passed'] else 'FAIL'} | {r['xml_testcases']} |", file=out)
-    return 0 if passed == total else 1
+    return 0 if all(evidence.completed_rounds([r for r in records if r["test_id"] == f"myriad:{name}"],
+                                              args.repeat) for name in selected) else 1
 
 
 if __name__ == "__main__":

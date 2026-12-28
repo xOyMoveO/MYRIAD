@@ -1,6 +1,8 @@
 """Shared roster and Fabric test discovery for navigation and execution."""
 import json
 import re
+from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +19,7 @@ ALIASES = {
 }
 
 
+@cache
 def roster():
     text = (JAVA / "character/CharacterType.java").read_text(encoding="utf-8")
     return {m[1]: (m[2], text.count("\n", 0, m.start()) + 1) for m in re.finditer(
@@ -49,13 +52,66 @@ def test_reasons(hero, available):
             reasons[name] = "历史别名"
         elif name == group:
             reasons[name] = "技能定义组"
-        elif hero in RELATED.get(name, ()):
+        elif hero in RELATED.get(name, ()) or hero in checks().get(name, EMPTY).actors:
             reasons[name] = "跨角色回归"
     return reasons
 
 
 def hero_tests(hero, available):
     return list(test_reasons(hero, available))
+
+
+def test_heroes(name):
+    name = name.removeprefix("myriad:")
+    return sorted(hero for hero in roster() if test_reasons(hero, [name]))
+
+
+@dataclass(frozen=True)
+class Check:
+    sources: tuple[str, ...] = ()
+    actors: tuple[str, ...] = ()
+
+
+EMPTY = Check()
+
+
+@cache
+def checks():
+    """Resolve both the combat registry and standalone Fabric test registrations."""
+    files = {p.stem: p for p in (ROOT / "src/gametest/java/com/myriad").rglob("*.java")}
+    sources = {}
+    for registry in ("CombatRegressionTests", "MyriadGameTests", "ArenaFixtureChecks"):
+        text = files[registry].read_text(encoding="utf-8")
+        for name, owner, method in re.findall(
+                r'(?:register\("|Identifier.parse\("myriad:)(\w+)"\)?,\s*(?:(?:[\w.]+\.)?(\w+)::(\w+)|helper ->)', text):
+            sources[name] = (owner or registry, method)
+        for prefix in re.findall(r'registerBattlefieldRoster\("(\w+)"', text):
+            for suffix, owner in re.findall(r'register\(name \+ "(_\w+)", helper -> (\w+)\.', text):
+                sources[prefix + suffix] = (owner, "")
+    for mode in ("3v3", "5v5"):
+        sources["arena_tower_" + mode] = ("ArenaFixtureChecks", "towerProbe")
+
+    result = {}
+    for name, (owner, method) in sources.items():
+        if owner not in files:
+            continue
+        path = files[owner]
+        dependencies = [path]
+        actors = ()
+        if owner not in ("CombatRegressionTests", "ArenaFixtureChecks"):
+            body = path.read_text(encoding="utf-8").split("class " + owner, 1)[-1]
+            if owner == "AiPolicyFixture":
+                body = body.split("void " + method + "(", 1)[-1].split("}", 1)[0]
+                actors = tuple(h for h in re.findall(r'"(\w+)"', body) if h in roster())
+            for delegated in sorted(set(re.findall(r'\b(\w+Checks)\s*(?:\.|::)', body))):
+                if delegated in files and delegated != owner:
+                    dependencies.append(files[delegated])
+        result[name] = Check(tuple(p.relative_to(ROOT).as_posix() for p in dependencies), actors)
+    return result
+
+
+def check_sources(name):
+    return checks().get(name, EMPTY).sources
 
 
 def describe(hero):
@@ -85,17 +141,8 @@ def describe(hero):
                 if p.stem in references or p.stem.lower().startswith(hero)]
     print("网络 network/payload/（直接引用或同名前缀）", ", ".join(payloads) or "检查共享同步入口")
     print("专项与关联检查")
-    tests = ROOT / "src/gametest/java/com/myriad"
-    registry = tests / "game/combat/CombatRegressionTests.java"
-    registrations = registry.read_text(encoding="utf-8").splitlines()
-    files = {p.stem: p.relative_to(tests) for p in tests.rglob("*.java")}
     for name, reason in test_reasons(hero, instances()).items():
-        for n, entry in enumerate(registrations, 1):
-            match = re.search(r'register\("' + re.escape(name) + r'",\s*(?:[\w.]+\.)?(\w+)::', entry)
-            if match:
-                print(f"  {name} [{reason}] -> {files.get(match[1], match[1])} (CombatRegressionTests:{n})")
-                break
-        else:
-            print(f"  {name} [{reason}] -> {INSTANCES.relative_to(ROOT)}/{name}.json")
+        locations = check_sources(name) or ("待核对注册入口",)
+        print(f"  {name} [{reason}] -> {', '.join(locations)}")
     print(f"python tools/fabric/run-ci-gametests.py --hero {hero}")
     return 0

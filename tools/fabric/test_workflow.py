@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import evidence
+import play_protocol
 import hero_index as index
 
 ROOT = index.ROOT
@@ -71,6 +72,109 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue(errors)
             path.write_text(f"<testsuite>{case}</testsuite>")
             self.assertEqual(check(path, "rivet"), (1, []))
+
+
+class EvidenceBatchTests(unittest.TestCase):
+    @staticmethod
+    def record(name, result="passed", run="a", iteration=1, repeat=1, commit="HEAD"):
+        return evidence.make_record(kind="automated", run_id=run, provenance={"commit": commit}, hero="shared",
+                                    build="gametest", scene=name, views=["server"], test_id="myriad:" + name,
+                                    audio_source="n/a", result=result, extra={"iteration": iteration, "repeat": repeat})
+
+    def test_iterations_and_retest(self):
+        for order in (("failed", "passed"), ("passed", "failed"), ("passed", "passed"), ("passed",)):
+            batch = [self.record("rivet", result, iteration=i, repeat=2) for i, result in enumerate(order, 1)]
+            diff = evidence.compare_evidence(batch, changed_override=[])
+            row = diff["sections"]["automated"][0]
+            self.assertEqual(len(row["rounds"]), len(order))
+            self.assertEqual(row["status"], "failed" if "failed" in order else "current" if len(order) == 2 else "missing")
+            self.assertEqual(bool(diff["rerun"]["gametests"]), row["status"] != "current")
+            import sync_progress
+            preview = sync_progress._evaluate_checkbox_updates(
+                {"number": 1, "body": "- [ ] 回归通过"},
+                diff, [{"match": "回归通过", "evidence_ids": ["myriad:rivet"]}])
+            self.assertEqual(preview["changed"], order == ("passed", "passed"))
+            self.assertEqual(evidence.completed_rounds(batch, 2), preview["changed"])
+            diff = evidence.compare_evidence(batch + [self.record("rivet", run="b")], changed_override=[])
+            self.assertFalse(diff["rerun"]["gametests"])
+
+    def test_interrupted_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "evidence.json"
+            data = dict(schema=evidence.SCHEMA, run_id="a", provenance={"commit": "HEAD"}, repeat=2,
+                        planned_tests=["myriad:rivet", "myriad:keheng"], records=[self.record("rivet", "failed", repeat=2)])
+            path.write_text(json.dumps(data))
+            diff = evidence.compare_evidence(evidence.load_records([path]), changed_override=[])
+            self.assertEqual(diff["rerun"]["gametests"], ["rivet", "keheng"])
+
+    def test_invert_discovery_and_real_changes(self):
+        available = index.instances()
+        self.assertFalse(set(available) - index.checks().keys())
+        self.assertIn("yinzhe", index.test_heroes("ai_special_policies"))
+        self.assertEqual(len(index.test_heroes("first_group")), 6)
+        for hero in index.roster():
+            self.assertEqual(set(index.hero_tests(hero, available)), {t for t in available if hero in index.test_heroes(t)})
+        for base, tip, tests in (("4795efc4", "8758db3b", ["balance_roster_sword_frost"]),
+                                 ("cc2992c9", "22acd880", ["ai_caster_policies", "ai_special_policies"])):
+            records = [self.record(name, commit=base) for name in tests]
+            diff = evidence.compare_evidence(records, target_rev=tip, include_worktree=False)
+            self.assertEqual(diff["rerun"]["gametests"], tests)
+        record = dict(self.record("balance_roster_sword_frost"), hero="lingyuan,hanze")
+        for hero in ("hanze", "rivet"):
+            diff = evidence.compare_evidence([record], changed_override=[f"src/main/java/com/myriad/character/skills/{hero}/Change.java"])
+            self.assertEqual(bool(diff["rerun"]["gametests"]), hero == "hanze")
+
+
+class ProtocolTests(unittest.TestCase):
+    def test_registered_codecs(self):
+        files = [(p, s) for p, s in play_protocol.sources(ROOT)
+                 if "CustomPacketPayload" in s or "PayloadTypeRegistry" in s]
+        registered = play_protocol.inventory(files)
+        self.assertIn(("clientbound", "Praise"), registered)
+        self.assertIn(("serverbound", "Praise"), registered)
+        for name in ("MapSignalRequest", "HurtFeedbackPayload", "Receipt", "Praise", "HitFeedbackPayload"):
+            path = next(v[name][0] for k, v in registered.items() if k[1] == name)
+            def mutate(p, s):
+                if p != path:
+                    return s
+                i = s.index("record " + name)
+                return s[:i] + s[i:].replace(".write", ".writeNew", 1)
+            changed = play_protocol.changes(files, [(p, mutate(p, s)) for p, s in files])
+            self.assertEqual(changed, {f"{d}:{n}": [path] for d, n in registered if n == name})
+        markers = [(p, s.replace("buf.writeByte(marker.heading())", "buf.writeInt(marker.heading())")) for p, s in files]
+        self.assertIn("clientbound:MinimapSnapshotPayload", play_protocol.changes(files, markers))
+        moved = [("New.java" if p.endswith("ProgressAction.java") else p,
+                  s.replace("handleAndReport(player);", "other(player);")) for p, s in files]
+        self.assertFalse(play_protocol.changes(files, moved))
+
+    def test_protocol_guard(self):
+        guard = runpy.run_path(str(ROOT / "tools/fabric/verify-fast.py"))["check_protocol_bump"]
+        version = "static final int VERSION = 73;"
+        original = [("Send.java", """
+            record Send(long id) implements CustomPacketPayload {
+                static final Type<Send> TYPE = type("send");
+                static final StreamCodec<FriendlyByteBuf,Send> CODEC = StreamCodec.ofMember(
+                    (p,b) -> b.writeVarLong(p.id), b -> new Send(b.readVarLong()));
+            }
+            PayloadTypeRegistry.serverboundPlay().register(Send.TYPE, Send.CODEC);""")]
+        changed = [("New.java", original[0][1].replace("writeVarLong", "writeLong"))]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            proto = root / play_protocol.JAVA / "network/NetworkProtocol.java"
+            proto.parent.mkdir(parents=True)
+            with patch.dict(guard.__globals__, ROOT=root, _resolve_protocol_base=lambda _: "base",
+                            _git_stdout=lambda _: version):
+                for value, passed in ((73, False), (74, True)):
+                    proto.write_text(version.replace("73", str(value)))
+                    with patch.object(play_protocol, "sources", side_effect=[original, changed]):
+                        report = guard(None)
+                        self.assertEqual(report["passed"], passed)
+                        self.assertEqual(report["changed_codecs"], {"serverbound:Send": ["New.java"]})
+
+    def test_historical_protocol_changes(self):
+        for commit, expected in (("38306f6f", "NetworkSetup.java"), ("29d18f2c", "ShadowClonesPayload.java")):
+            changed = play_protocol.changes(play_protocol.sources(ROOT, commit + "^1"), play_protocol.sources(ROOT, commit))
+            self.assertTrue(any(path.endswith(expected) for paths in changed.values() for path in paths), changed)
 
 
 class WorkflowTests(unittest.TestCase):

@@ -419,7 +419,7 @@ def _collect_unaccepted(diff_report: dict[str, Any] | None) -> dict[str, list[di
                 failed.append(entry)
             elif st in ("stale", "dirty_evidence"):
                 stale.append(entry)
-            elif st == "missing":
+            elif st in ("missing", "unmapped"):
                 missing.append(entry)
     return {
         "stale": stale,
