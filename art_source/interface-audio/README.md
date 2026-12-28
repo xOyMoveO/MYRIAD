@@ -67,4 +67,4 @@ MYRIAD_VOICE_CHECKS=1 python tools/mcpfabric/dev-session.py smoke
 
 音乐来自本目录 `music.flac` 和[项目原有曲目](../../src/main/resources/META-INF/licenses/bgm-sources.txt)。本次直接引用已发行事件，不复制文件或添加录音。试听用 `PanelAudio.preview(Cue)`，离开页面或下一次试听时停止。同页退出试听页签需调用 `stopPreview()`，跳过荣誉或匹配演出需调用 `skip()` 并切换页面场景。
 
-在 `python tools/mcpfabric/dev-session.py check` 的 `panel_audio` 项核对事件解析、交互互斥、去重、释放与一次性场景。人工试听还需核对大厅和档案馆快速往返、主音量与分类静音、语言切换、资源重载、跳过演出、低配和减动下的听感。
+在 `python tools/mcpfabric/dev-session.py check` 的 `panel_audio` 项核对事件与文件、交互互斥、去重、释放与一次性场景。在客户端资源重载完成后用 `PanelAudioChecks.verifyLoaded` 复核声音引擎的事件解析与音量。人工试听还需核对大厅和档案馆快速往返、主音量与分类静音、语言切换、资源重载、跳过演出、低配和减动下的听感。
