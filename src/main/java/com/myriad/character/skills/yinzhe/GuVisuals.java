@@ -37,7 +37,7 @@ final class GuVisuals {
         else if (c.skill.index() == 4) pose(c.player, Move.STEP, 10);
         else if (c.skill.index() == 5) pose(c.player, Move.DOME, 10);
         else if (c.skill.index() == 6) pose(c.player, Move.LINE, 12);
-        else if (c.skill.index() == 7) pose(c.player, Move.FINAL, 14);
+        else if (c.skill.index() == 7) pose(c.player, Move.BOUNDARY, 15);
     }
     static void mark(Cast c, LivingEntity t, int n) {
         AbilityVisuals.following(c, AbilityVfxGeometry.CHARGE, t, .5, Math.max(0, n), 14);

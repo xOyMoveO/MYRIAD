@@ -1140,42 +1140,51 @@ public final class HeroGarbRenderer {
         kit.part(model.rightArm, "sleeve", -1f, 1.65f, 0f, 0f, 0f, 0f, 1f, 1f);
 
         // Dorsal Mother-Gu nest emblem escalating into the towering hovering Royal Gu King above crown during R-II Hive.
+        var qTrack = com.myriad.client.firstperson.QianyaPoseTracker.track(p);
+        float actionPulse = qTrack != null ? qTrack.actionIntensity(time) : 0f;
+        float legDir = qTrack != null ? qTrack.legDirective(time) : 0f;
+        float sprintW = qTrack != null ? (float) qTrack.sprintWeight : (p.isSprinting() ? 1f : 0f);
         if (hive) {
-            float hover = motion * (float) Math.sin(time * .14f) * .85f;
-            kit.part(model.body, "king", 0f, -14.2f + hover, 3.8f, .12f, 0f, drift * .5f, 1.32f, 1.32f);
+            float hover = motion * ((float) Math.sin(time * .14f) * .85f - actionPulse * 1.1f);
+            kit.part(model.body, "king", 0f, -14.2f + hover, 3.8f - actionPulse * 0.8f,
+                    .12f + actionPulse * 0.14f, 0f, drift * .5f, 1.32f + actionPulse * 0.12f, 1.32f + actionPulse * 0.12f);
         } else {
-            kit.part(model.body, "mother", 0f, 3.6f + drift * 4f, 3.55f, .06f, 0f, drift * .5f,
-                    form ? 1.08f : .88f, form ? 1.08f : .88f);
+            kit.part(model.body, "mother", 0f, 3.6f + drift * 4f - actionPulse * 0.9f, 3.55f,
+                    .06f + actionPulse * 0.12f, 0f, drift * .5f,
+                    (form ? 1.08f : .92f) + actionPulse * 0.10f, (form ? 1.08f : .92f) + actionPulse * 0.10f);
         }
 
-        // Orbiting active gu beetles (clear silhouette outside shoulders even in idle).
-        float orbitSpeed = hive ? .15f : form ? .11f : .075f;
-        float orbitRad = hive ? 9.2f : form ? 8.2f : 7.4f;
+        // Orbiting active gu beetles (clearly readable outside shoulders and surging forward on casts).
+        float orbitSpeed = (hive ? .16f : form ? .12f : .08f) + actionPulse * 0.08f;
+        float orbitRad = (hive ? 9.8f : form ? 8.8f : 8.1f) + actionPulse * 1.4f;
         for (int side : new int[]{-1, 1}) {
             float phase = side * time * orbitSpeed + (side > 0 ? 0f : (float) Math.PI);
-            float bx = side * (orbitRad * .85f) + (float) Math.sin(phase) * 1.8f;
-            float by = -0.8f + (float) Math.cos(phase * 1.4f) * 1.8f + drift * 8f;
-            float bz = 1.6f + (float) Math.cos(phase) * 2.2f;
-            kit.part(model.body, "child", bx, by, bz, .20f, 0f, side * .25f + drift, .72f, .72f);
+            float bx = side * (orbitRad * .92f) + (float) Math.sin(phase) * 2.1f;
+            float by = -1.6f + (float) Math.cos(phase * 1.35f) * 2.1f + drift * 8f - actionPulse * 1.6f;
+            float bz = 0.8f + (float) Math.cos(phase) * 2.5f - actionPulse * 3.0f;
+            float bScale = (hive ? 0.92f : form ? 0.86f : 0.82f) + actionPulse * 0.10f;
+            kit.part(model.body, "child", bx, by, bz, .24f + actionPulse * 0.22f, 0f, side * .30f + drift, bScale, bScale);
         }
 
-        // Four strictly mirror-symmetrical arching chitin spider back-legs (yaw=0 so left & right profiles match 100%!).
+        // Four mirror-symmetrical arching chitin spider back-legs reacting dynamically to sprint, attacks, and Molt guard.
         if (stage >= 2) {
-            float reach = hive ? 1.15f : form ? 1.02f : 0.62f;
+            float reach = (hive ? 1.15f : form ? 1.02f : 0.66f) * (1.0f + actionPulse * 0.08f);
+            float legPitchBase = -0.14f - sprintW * 0.32f + Math.max(0f, legDir) * 0.30f + Math.min(0f, legDir) * 0.42f;
             for (int side : new int[]{-1, 1}) {
                 for (int row = 0; row < 2; row++) {
-                    float legWave = motion * (float) Math.sin(time * (hive ? .16f : .11f) + row * 1.4f) * .09f;
-                    float roll = side * (0.68f + row * 0.48f + legWave);
+                    float legWave = motion * (float) Math.sin(time * (hive ? .16f : .11f) + row * 1.4f) * (.09f + actionPulse * 0.06f);
+                    float flare = Math.max(0f, legDir) * 0.24f - Math.min(0f, legDir) * 0.34f - sprintW * 0.16f;
+                    float roll = side * (0.68f + row * 0.48f + legWave - flare);
                     float x = side * 3.8f;
                     float y = 1.8f + row * 3.2f;
                     float z = 4.5f;
-                    kit.part(model.body, "leg", x, y, z, -0.14f, 0f, roll, reach, reach);
+                    kit.part(model.body, "leg", x, y, z, legPitchBase, 0f, roll, reach, reach);
                     float femurLen = 11.4f * reach;
                     float elbowX = x + femurLen * (float) Math.sin(roll);
                     float elbowY = y - femurLen * (float) Math.cos(roll);
-                    float elbowZ = z + 1.4f * reach;
-                    float tipRoll = side * (2.28f + row * 0.14f - legWave * 0.8f);
-                    kit.part(model.body, "tip", elbowX, elbowY, elbowZ, 0.12f, 0f, tipRoll, reach, reach);
+                    float elbowZ = z + (1.4f - legPitchBase * 3.0f) * reach;
+                    float tipRoll = side * (2.28f + row * 0.14f - legWave * 0.8f - Math.max(0f, legDir) * 0.28f + Math.min(0f, legDir) * 0.36f);
+                    kit.part(model.body, "tip", elbowX, elbowY, elbowZ, 0.12f + legDir * 0.28f, 0f, tipRoll, reach, reach);
                 }
             }
         }

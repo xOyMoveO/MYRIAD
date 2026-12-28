@@ -302,6 +302,10 @@ public final class WeaponBodyPose {
             JieHeldView.pose(model, state, actor);
             return;
         }
+        if (held.is(ModItems.QIANYA.get()) && ClientDataHolder.modEnabled()) {
+            QianyaHeldView.pose(model, state, actor);
+            return;
+        }
         if(!(warBlade||held.is(ModItems.ORBIT.get())||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;

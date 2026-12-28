@@ -40,6 +40,7 @@ python tools/mcpfabric/dev-session.py down
 - 默认在创建 SDL 窗口时即隐藏，禁用置顶和系统鼠标抓取，仍可从游戏帧缓冲截图。`up --visible` 显示窗口并保留自由鼠标，`up --grab-mouse` 显示窗口并恢复手动视角控制。调整现有窗口模式时加 `--restart`。
 - 赤霄的动态取景用 `MYRIAD_CHIXIAO_VFX=1 python tools/mcpfabric/dev-session.py smoke`。在合成训练场依次采集普攻、半势与满势 Q、W、E-A、E-B、R-A 和 R-B，服务端设置构筑、假人和势值。每刻渲染两个子帧，按 40 fps 播放，输出到 `build/chixiao-film/`。例如 `ffmpeg -framerate 40 -i build/chixiao-film/q-full-%03d.png -pix_fmt yuv420p build/q-full.mp4`。这一组使用测试相机和服务端触发，不含音轨，原生输入和双端同步另用下方场景核对。
 - 听虚·界的一三人称全姿态与全技能采帧用 `MYRIAD_JIE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_JIE_CAPTURE_DIR` 指定输出目录，默认 `build/jie-film/`），在合成训练场依次采集右/左主手第一人称与第三人称静帧、疾跑、三段普攻、破界强化斩、Q/W/E1/E2/R1/R2 及武器检视，仅用于渲染与姿态对比，不代签主观手感验收。
+- 殷蛰的一三人称全姿态与全技能采帧用 `MYRIAD_YINZHE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_YINZHE_CAPTURE_DIR` 指定输出目录，默认 `build/yinzhe-film/`），在合成训练场依次采集右/左主手第一人称与第三人称待机、冲刺、四段普攻、Q 蚀髓横扫/突刺、W 驭蛊长按拉回/抽取、E1 蛊行、E2 蜕壳、R1 万蛊噬心、R2 万蛊朝宗蛊化及四拍武器检视，仅用于渲染与姿态对比，不代签主观手感验收。
 
 - 每个检出同时管理一个会话。验收命令使用 `--no-daemon`，Gradle 可能为每个启动任务创建一个一次性 JVM，任务结束后自行退出。双端运行期间最多可同时看到三组启动器、Gradle 和游戏 Java 进程。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
 - `up` 返回后游戏仍在运行，结束工作立即执行 `down`。隐藏会话默认在 30 分钟没有编排命令或适配器 RPC 活动后自动回收，长时间无人操作时用 `--idle-seconds <秒>` 设置时限。显式显示的窗口不做空闲回收。`check`、`smoke` 和自建会话的采集命令执行结束即回收。`capture-match` 使用已经运行的双端会话，保留结果页供复查。日志与证据保留，复用的合成存档不会随进程删除。
