@@ -182,20 +182,31 @@ public final class HeroGarbRenderer {
             if (look==null) return false;
             boolean wei=look.wei();
             var kit=new GarbKit(actor,ModItems.RED_THREAD.get(),wei?"opera_wei_":"opera_zuo_",stack,out,light);
-            float idle=reduced?0:(float)Math.sin((actor.tickCount+partial)*.15)*.13f;
+            var dir=com.myriad.client.firstperson.dagger.OperaPoseTracker.ribbonDirective(actor,partial);
+            float age=actor.tickCount+partial;
+            float wave=reduced?0:(float)Math.sin(age*dir.flutterSpeed())*dir.flutterAmp();
+            float wave2=reduced?0:(float)Math.cos(age*dir.flutterSpeed()*0.82f)*dir.flutterAmp()*0.7f;
             kit.part(model.body,"coat",0,6,0,0,0,0,1,1);
             kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
-            kit.part(model.head,"mask",0,-4,-4.92f,0,0,wei || look.solo()?0:.15f,1,1);
-            var weapon=new GarbKit(actor,ModItems.RED_THREAD.get(),"",stack,out,light);
+            float maskTilt=wei || look.solo()?0f:(.13f + wave*0.18f);
+            kit.part(model.head,"mask",0,-4,-4.92f,0,0,maskTilt,1,1);
             for (int sign:new int[]{-1,1}) {
                 var bone=sign>0?model.leftArm:model.rightArm;
                 kit.part(bone,"arm",sign,4,0,0,0,0,1,1);
                 kit.part(sign>0?model.leftLeg:model.rightLeg,"leg",0,6,0,0,0,0,1,1);
-                kit.part(model.body,"ribbon",sign*5.2f,1,3.8f,-.33f-idle,0,-sign*(.93f+idle),1,1);
-                boolean main=(sign>0)==(state.mainArm==HumanoidArm.LEFT);
-                if (main || wei) weapon.part(bone,wei?(main?"opera_long":"opera_short"):"red_thread",sign,9,-2.4f,.34f,0,(wei?2.05f:.83f)*sign,.87f,.87f);
+                // Dynamic silk shoulder ribbons: flow back on sprint, flare out on strikes, tuck softly in stealth.
+                float sideWave = sign > 0 ? wave : wave2;
+                float rPitch = -dir.sweepBack() - sideWave * 0.95f;
+                float rYaw = sign * (0.14f + dir.veilTuck() * 0.25f) + sideWave * 0.28f;
+                float rRoll = -sign * (dir.flareOut() + sideWave * 0.65f);
+                kit.part(model.body,"ribbon",sign*5.0f,1.2f,3.6f,rPitch,rYaw,rRoll,1,1);
             }
-            if (look.solo()) weapon.part(model.body,wei?"opera_zuo_mask":"opera_wei_mask",10,3+idle*5,-1,0,-.2f,idle,.68f,.68f);
+            if (look.solo()) {
+                var partnerMask=new GarbKit(actor,ModItems.RED_THREAD.get(),"",stack,out,light);
+                float bob = reduced ? 0f : (float) Math.sin(age * 0.14f) * 1.1f;
+                partnerMask.part(model.body,wei?"opera_zuo_mask":"opera_wei_mask",
+                        9.4f,2.6f+bob,-1.2f,0.06f,-0.28f,wave*0.45f,.68f,.68f);
+            }
             return false;
         }
         if (item.is(ModItems.ORBIT.get())) {

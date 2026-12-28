@@ -17,79 +17,166 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 
-/** Paper actors and the reserve share the same articulated wardrobe as the controlled body. */
-public final class OperaRenderer extends EntityRenderer<ActorEntity,OperaRenderer.State> {
+/**
+ * Paper actors and the reserve twin share the same articulated opera wardrobe and stage stance as the
+ * controlled body. Preserves strict enemy visual symmetry (uses only public {@code TwinPosePayload} +
+ * public {@code ActorEntity.look()} flags; never leaks identity or health).
+ */
+public final class OperaRenderer extends EntityRenderer<ActorEntity, OperaRenderer.State> {
     private final ItemModelResolver resolver;
+
     public OperaRenderer(EntityRendererProvider.Context context) {
         super(context);
-        resolver=context.getItemModelResolver();
+        resolver = context.getItemModelResolver();
     }
+
     public static final class State extends EntityRenderState {
-        final ItemStackRenderState[] pieces=new ItemStackRenderState[8];
-        float yaw,step,flutter,strike;
-        boolean visible,wei,friendly;
-        State() { java.util.Arrays.setAll(pieces,i->new ItemStackRenderState()); }
-    }
-    @Override public State createRenderState() { return new State(); }
-    @Override public void extractRenderState(ActorEntity entity,State s,float partial) {
-        super.extractRenderState(entity,s,partial);
-        var costume=TwinClient.pose(entity.getId());
-        s.visible=costume!=null && !s.isInvisible;
-        var mc=net.minecraft.client.Minecraft.getInstance();
-        if (mc.player!=null && entity.ownerId()==mc.player.getId() && mc.options.getCameraType().isFirstPerson()
-                && mc.getCameraEntity()==mc.player && entity.distanceToSqr(mc.player)<1.44) s.visible=false;
-        if (!s.visible) return;
-        s.wei=costume.wei();
-        s.friendly=costume.friendlyPaper();
-        s.yaw=entity.getYRot(partial);
-        float age=entity.tickCount+partial;
-        s.step=(entity.look()&8)==0?0:(float)Math.sin(age*.57)*.58f;
-        s.flutter=LobbyClient.reducedMotion()?0:(float)Math.sin(age*.15)*.13f;
-        s.strike=(entity.look()&16)==0?0:1.4f;
-        String root=s.wei?"opera_wei_":"opera_zuo_";
-        String[] parts={"hair","mask","coat","arm","leg","ribbon",s.wei?"opera_long":"red_thread","opera_short"};
-        for (int i=0;i<parts.length;i++) {
-            var item=ModItems.RED_THREAD.get().getDefaultInstance();
-            item.set(DataComponents.ITEM_MODEL,Identifier.parse("myriad:"+(i<6?root:"")+parts[i]));
-            resolver.updateForLiving(s.pieces[i],item,ItemDisplayContext.NONE,entity);
+        final ItemStackRenderState[] pieces = new ItemStackRenderState[8];
+        float yaw, age, step, flutter, strike, walkBlend;
+        boolean visible, wei, friendly;
+
+        State() {
+            java.util.Arrays.setAll(pieces, i -> new ItemStackRenderState());
         }
     }
-    private static void draw(State s,PoseStack pose,SubmitNodeCollector out,int index,float x,float y,float z,float pitch,float roll) {
+
+    @Override
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(ActorEntity entity, State s, float partial) {
+        super.extractRenderState(entity, s, partial);
+        var costume = TwinClient.pose(entity.getId());
+        s.visible = costume != null && !s.isInvisible;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player != null && entity.ownerId() == mc.player.getId() && mc.options.getCameraType().isFirstPerson()
+                && mc.getCameraEntity() == mc.player && entity.distanceToSqr(mc.player) < 1.44) {
+            s.visible = false;
+        }
+        if (!s.visible) return;
+
+        s.wei = costume.wei();
+        s.friendly = costume.friendlyPaper();
+        s.yaw = entity.getYRot(partial);
+        float age = entity.tickCount + partial;
+        s.age = age;
+        boolean walking = (entity.look() & 8) != 0;
+        boolean striking = (entity.look() & 16) != 0;
+        boolean reduced = LobbyClient.reducedMotion();
+
+        s.walkBlend = walking ? 1.0f : 0.0f;
+        s.step = walking ? (float) Math.sin(age * 0.56f) * 0.54f : 0.0f;
+        s.flutter = reduced ? 0.0f : (float) Math.sin(age * 0.16f) * (walking ? 0.22f : 0.13f);
+        // Smooth rhythmic strike curve during duet/curtain swings instead of a binary snap.
+        s.strike = striking ? (0.55f + 0.45f * (float) Math.sin(age * 0.65f)) : 0.0f;
+
+        String root = s.wei ? "opera_wei_" : "opera_zuo_";
+        String[] parts = {"hair", "mask", "coat", "arm", "leg", "ribbon", s.wei ? "opera_long" : "red_thread", "opera_short"};
+        for (int i = 0; i < parts.length; i++) {
+            var item = ModItems.RED_THREAD.get().getDefaultInstance();
+            item.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath("myriad", (i < 6 ? root : "") + parts[i]));
+            resolver.updateForLiving(s.pieces[i], item, ItemDisplayContext.NONE, entity);
+        }
+    }
+
+    private static void draw(State s, PoseStack pose, SubmitNodeCollector out, int index,
+                             float x, float y, float z, float pitch, float yaw, float roll, float scale) {
         pose.pushPose();
-        pose.translate(x/16,y/16,z/16);
-        pose.rotate(Axis.XP,pitch);
-        pose.rotate(Axis.ZP,roll);
-        s.pieces[index].submit(pose,out,s.lightCoords,OverlayTexture.NO_OVERLAY,s.outlineColor);
+        pose.translate(x / 16f, y / 16f, z / 16f);
+        if (yaw != 0f) pose.rotate(Axis.YP, yaw);
+        if (roll != 0f) pose.rotate(Axis.ZP, roll);
+        if (pitch != 0f) pose.rotate(Axis.XP, pitch);
+        if (scale != 1f) pose.scale(scale, scale, scale);
+        s.pieces[index].submit(pose, out, s.lightCoords, OverlayTexture.NO_OVERLAY, s.outlineColor);
         pose.popPose();
     }
-    @Override public void submit(State s,PoseStack pose,SubmitNodeCollector out,CameraRenderState camera) {
+
+    @Override
+    public void submit(State s, PoseStack pose, SubmitNodeCollector out, CameraRenderState camera) {
         if (!s.visible) return;
+        float breath = LobbyClient.reducedMotion() ? 0f : (float) Math.sin(s.age * 0.095f);
+        float torsoYaw = (s.wei ? 0.20f : 0.15f) - s.strike * 0.48f;
+        float torsoPitch = (s.wei ? 0.08f : 0.04f) + s.walkBlend * 0.14f + s.strike * 0.12f;
+
         pose.pushPose();
-        pose.rotate(Axis.YP,(float)Math.toRadians(-s.yaw));
-        draw(s,pose,out,2,0,18,0,0,0);
-        draw(s,pose,out,0,0,28,0,.06f,0);
-        draw(s,pose,out,1,0,27.4f,4.85f,.16f,s.wei?0:.13f);
+        pose.rotate(Axis.YP, (float) Math.toRadians(-s.yaw));
+
+        // Subtle waist-pivoted stage stance for legs + upper body.
+        for (int sign : new int[]{-1, 1}) {
+            float legIdle = (1f - s.walkBlend) * sign * (s.wei ? 0.16f : 0.10f);
+            pose.pushPose();
+            pose.translate(sign * 0.131f, 0.75f, 0f);
+            pose.rotate(Axis.XP, sign * s.step + legIdle);
+            draw(s, pose, out, 4, 0, -6, 0, 0, 0, 0, 1f);
+            pose.popPose();
+        }
+
+        // Upper torso pivot around hips (y = 0.75 blocks = 12 px).
+        pose.pushPose();
+        pose.translate(0f, 0.75f, 0f);
+        pose.rotate(Axis.YP, torsoYaw);
+        pose.rotate(Axis.XP, torsoPitch + breath * 0.015f);
+        pose.translate(0f, -0.75f, 0f);
+
+        // Coat, hair, and opera mask (head counter-rotates gently to keep gaze forward).
+        draw(s, pose, out, 2, 0, 18, 0, 0, 0, 0, 1f);
+        draw(s, pose, out, 0, 0, 28, 0, 0.05f, -torsoYaw * 0.55f, 0, 1f);
+        draw(s, pose, out, 1, 0, 27.4f, 4.85f, 0.14f, -torsoYaw * 0.55f, s.wei ? 0f : 0.13f, 1f);
+
         if (s.friendly) {
             pose.pushPose();
-            pose.translate(0,2.36,0);
-            pose.scale(.42f,.42f,.42f);
-            draw(s,pose,out,1,0,0,0,0,.36f);
+            pose.translate(0, 2.36 + breath * 0.04f, 0);
+            pose.scale(0.42f, 0.42f, 0.42f);
+            draw(s, pose, out, 1, 0, 0, 0, 0, 0, 0.28f + breath * 0.08f, 1f);
             pose.popPose();
         }
-        for (int sign:new int[]{-1,1}) {
-            draw(s,pose,out,5,sign*5.2f,23,-3.8f,.3f+s.flutter,sign*(.93f+s.flutter));
+
+        // Flowing back shoulder ribbons (sweep back on walk/strike, gentle drift at idle).
+        float ribBack = 0.24f + s.walkBlend * 0.42f + s.strike * 0.36f;
+        float ribOut = (s.wei ? 0.44f : 0.54f) + s.strike * 0.30f;
+        for (int sign : new int[]{-1, 1}) {
+            float wave = sign > 0 ? s.flutter : -s.flutter * 0.78f;
+            draw(s, pose, out, 5, sign * 5.0f, 22.8f, -3.6f,
+                    ribBack + wave, sign * 0.14f, sign * (ribOut + wave * 0.65f), 1f);
+        }
+
+        // Articulated arms & wrist-mounted weapons mirroring OperaHeldView's aesthetic.
+        for (int sign : new int[]{-1, 1}) {
+            boolean isMain = sign < 0; // Right arm in actor local coords (-X)
             pose.pushPose();
-            pose.translate(sign*.131, .75,0);
-            pose.rotate(Axis.XP,sign*s.step);
-            draw(s,pose,out,4,0,-6,0,0,0);
-            pose.popPose();
-            pose.pushPose();
-            pose.translate(sign*.393,1.38,0);
-            pose.rotate(Axis.XP,-sign*s.step-.19f-s.strike);
-            draw(s,pose,out,3,0,-4,0,0,0);
-            if (sign<0 || s.wei) draw(s,pose,out,sign<0?6:7,0,-9,2.4f,s.wei?-.59f:.33f,-sign*(s.wei?2.02f:.84f));
+            pose.translate(sign * 0.393f, 1.38f, 0f);
+
+            float armPitch;
+            float armYaw;
+            float armRoll;
+            if (isMain) {
+                armPitch = (s.wei ? 0.30f : 0.34f) + s.strike * 1.08f - sign * s.step * 0.65f + breath * 0.03f;
+                armYaw = (s.wei ? -0.22f : -0.20f) + s.strike * 0.58f;
+                armRoll = -(s.wei ? 0.24f : 0.20f) - s.strike * 0.16f;
+            } else {
+                armPitch = (s.wei ? 0.54f : 0.42f) + (s.wei ? s.strike * 0.92f : s.strike * 0.35f) - sign * s.step * 0.65f - breath * 0.025f;
+                armYaw = s.wei ? -0.20f + s.strike * 0.48f : -0.14f;
+                armRoll = s.wei ? 0.24f : 0.20f;
+            }
+
+            pose.rotate(Axis.YP, armYaw);
+            pose.rotate(Axis.ZP, armRoll);
+            pose.rotate(Axis.XP, -armPitch);
+            draw(s, pose, out, 3, 0, -4, 0, 0, 0, 0, 1f);
+
+            if (isMain || s.wei) {
+                float wPitch = isMain
+                        ? (s.wei ? (-0.98f - s.strike * 0.46f) : (-0.82f - s.strike * 0.55f))
+                        : (-1.92f + s.strike * 0.88f);
+                float wRoll = sign * (s.wei ? 0.24f : 0.26f);
+                draw(s, pose, out, isMain ? 6 : 7, 0, -9.2f, 2.0f, wPitch, 0f, wRoll, 0.86f);
+            }
             pose.popPose();
         }
-        pose.popPose();
+
+        pose.popPose(); // upper torso
+        pose.popPose(); // root yaw
     }
 }

@@ -1,6 +1,8 @@
 package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 
 final class StandIn extends HuzuoRework.Art {
     StandIn(Definition d) { super(d); }
@@ -10,6 +12,7 @@ final class StandIn extends HuzuoRework.Art {
     }
     @Override public void recast(Cast c) { TwinState.of(c.player).company.exchange(false); }
     @Override void cast(TwinState s,Cast c) {
+        WeaponPosePayload.play(s.p, Move.IAI_SPAWN, 11);
         if (s.wei) {
             s.hide(35+5*c.rank);
             s.ambush=s.veilUntil;

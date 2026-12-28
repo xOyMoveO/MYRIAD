@@ -66,6 +66,7 @@ public final class WeaponBodyPose {
                 || !ClientDataHolder.modEnabled() || level.getGameTime()-p.started()>p.duration()/Math.max(.1f,p.rate()))return;
         if(actor.getMainHandItem().is(ModItems.QUEYUE.get())) JieView.receive(p,actor);
         if(actor.getMainHandItem().is(ModItems.QIANYA.get())) QianyaView.receivePose(p,actor);
+        if(actor.getMainHandItem().is(ModItems.RED_THREAD.get())) com.myriad.client.firstperson.dagger.OperaView.receivePose(p,actor);
         var t=tracks.get(p.owner());
         if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
@@ -300,6 +301,10 @@ public final class WeaponBodyPose {
         }
         if (held.is(ModItems.QUEYUE.get()) && ClientDataHolder.modEnabled()) {
             JieHeldView.pose(model, state, actor);
+            return;
+        }
+        if (held.is(ModItems.RED_THREAD.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.dagger.OperaHeldView.pose(model, state, actor);
             return;
         }
         if(!(warBlade||held.is(ModItems.ORBIT.get())||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;

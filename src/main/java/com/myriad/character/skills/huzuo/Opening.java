@@ -3,6 +3,8 @@ package com.myriad.character.skills.huzuo;
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.combat.DamageCalc;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
@@ -43,6 +45,7 @@ final class Opening extends HuzuoRework.Art {
             back=Vec3.directionFromRotation(0,t.getYRot()).scale(-1);
             amount=(float)TwinRules.ultimate(c.rank,s.bonusAd());
             s.cue("drum",origin,.76f,1f);
+            WeaponPosePayload.play(s.p, Move.LINE_READY, 12);
             AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,origin,origin.add(back),3,360,30,false);
         }
         void tick() {
@@ -64,9 +67,9 @@ final class Opening extends HuzuoRework.Art {
                 s.actor.setPos(to);
             }
             boolean hit=c.damageRapid(target,amount*(phase==2?.4f:.3f),DamageCalc.Kind.PHYSICAL);
-            if (phase==0) s.cue(s.wei?"cross":"rope_pull",target.position(),.64f,1f);
-            else if (phase==1) s.cue(s.wei?"blade":"dart",target.position(),.62f,1.05f);
-            else s.cue("applause",target.position(),.84f,.98f);
+            if (phase==0) { s.cue(s.wei?"cross":"rope_pull",target.position(),.64f,1f); WeaponPosePayload.play(s.p, Move.THIRD, 11); }
+            else if (phase==1) { s.cue(s.wei?"blade":"dart",target.position(),.62f,1.05f); WeaponPosePayload.play(s.p, Move.CLEAVE, 11); }
+            else { s.cue("applause",target.position(),.84f,.98f); WeaponPosePayload.play(s.p, Move.IAI_WIN, 14); }
             if (phase==0 && hit && !s.wei) c.root(target,12,false);
             if (phase==0 && s.wei) {
                 var mid=origin.add(back);

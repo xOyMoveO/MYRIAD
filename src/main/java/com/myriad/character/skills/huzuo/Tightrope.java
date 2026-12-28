@@ -2,6 +2,8 @@ package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import net.minecraft.world.phys.*;
 
 final class Tightrope extends HuzuoRework.Art {
@@ -23,6 +25,7 @@ final class Tightrope extends HuzuoRework.Art {
             boolean partner=s.partnerAlive() && end.equals(s.actor.position());
             var delta=end.subtract(from);
             s.cue("rope_pull",from,partner?.64f:.58f,partner?1.04f:.98f);
+            WeaponPosePayload.play(s.p, Move.PURSUE, 12);
             AbilityVisuals.beam(c,from.add(0,1,0),end.add(0,1,0),.1);
             c.actionDash(delta.normalize().scale(Math.max(0,delta.length()-1)),8,.1,(t,b)->{},(a,b)->{},result->{
                 if (result==AbilityRuntime.DashOutcome.INTERRUPTED) return;
@@ -47,6 +50,7 @@ final class Tightrope extends HuzuoRework.Art {
                 s.rollUntil=s.now()+40;
             }
             s.cue("dash",from,destination!=null?.66f:.58f,destination!=null?1.08f:1f);
+            WeaponPosePayload.play(s.p, Move.PURSUE, 12);
             c.actionDash(delta,6,.1,(t,b)->{},()->{},false,false);
         }
     }

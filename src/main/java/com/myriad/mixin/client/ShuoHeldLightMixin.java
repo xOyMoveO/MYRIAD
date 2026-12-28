@@ -23,8 +23,7 @@ public abstract class ShuoHeldLightMixin {
             ci.cancel();
             return;
         }
-        if (item.is(com.myriad.registry.ModItems.RED_THREAD.get()) && state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar
-                && com.myriad.client.state.TwinClient.pose(avatar.id)!=null) { ci.cancel(); return; }
+        if (com.myriad.client.firstperson.dagger.OperaHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)) { ci.cancel(); return; }
         if(com.myriad.client.firstperson.heavy.FlameHeldView.submit(layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.dagger.CenduHeldView.submit(layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.hand.SulanHeldView.submit(layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}

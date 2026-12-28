@@ -4,6 +4,8 @@ import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.effect.KnockbackBuffer;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import net.minecraft.world.entity.LivingEntity;
 
 final class Invitation extends HuzuoRework.Art {
@@ -36,6 +38,7 @@ final class Invitation extends HuzuoRework.Art {
     @Override public void recast(Cast c) {
         var s=TwinState.of(c.player);
         s.reveal();
+        WeaponPosePayload.play(s.p, Move.CLOSE_FIELD, 11);
         if (!s.wei) {
             s.ropeUntil=0;
             s.cue("rope_pull",s.p.position(),s.strongRope?.66f:.56f,s.strongRope?.96f:1.04f);
@@ -47,6 +50,7 @@ final class Invitation extends HuzuoRework.Art {
         }
     }
     @Override void cast(TwinState s,Cast c) {
+        WeaponPosePayload.play(s.p, Move.NEEDLE, 12);
         if (!s.wei) {
             s.cue("dart",s.p.position(),.56f,.96f);
             c.actionProjectile(11,1.2,.22,false,false,(t,b)->{

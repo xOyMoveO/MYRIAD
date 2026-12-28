@@ -329,6 +329,7 @@ public final class TwinState {
             if (rank(1)>0) company.add(from,!wei,Company.Kind.TRICK,30,Vec3.ZERO);
             learn(0);
             cue(wei?"swap_wei":"bell",to,wei?.70f:.62f,1f);
+            WeaponPosePayload.play(p, WeaponPosePayload.Move.IAI_PICK, 10);
             lines.say(wei?"to_wei":"to_zuo",false);
         }
         transition=null;
