@@ -43,6 +43,17 @@ public final class ArchiveDiagramChecks {
                     for(int axis=0;axis<6;axis++)h.assertTrue(info.band(axis)>=1 && info.band(axis)<=3
                             && FirstGroupSkills.node(role.getId(),info.source(axis))!=null,"Six sourced axes "+role);
                     for (var a : FirstGroupSkills.candidates(role.getId())) {
+                        if(locale.equals("zh_cn"))for(int level=1;level<=20;level++){
+                            int ceiling=SkillComparison.ceiling(a,level);
+                            h.assertTrue(ceiling==(a.isPassive()?FirstGroupSkills.passiveRank(level)
+                                    :Math.min(a.maxRank(),a.isUltimate()?level/4:level)),"Preview gate "+a.getId());
+                            for(int r=1;r<=ceiling;r++) {
+                                var rows=SkillComparison.values(a,r,level);
+                                h.assertTrue(rows.size()==a.damageFormulas().size()+a.supportAmounts().size()
+                                        +HeroArchiveScreen.costs(a,r).size()*2 && rows.stream().allMatch(v->Double.isFinite(v.value())),
+                                        "All legal rank components "+a.getId());
+                            }
+                        }
                         var key = SkillDiagram.key(a.getId());
                         h.assertTrue(entries.has(key), locale + " missing " + key);
                         for (int width : new int[]{140, 160, 360, 1280}) {

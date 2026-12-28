@@ -67,6 +67,8 @@ public final class HeroArchiveScreen extends PanelScreen {
     private List<CharacterType> roles;
     private Loadout loadout;
     private SkillDiagram diagram;
+    private boolean paused, still;
+    private long diagramStart=MenuMotion.nowMs(), pauseAt;
     private int diagramAt, diagramHeight;
     private Component rankLabel;
     private final List<Row> content = new ArrayList<>();
@@ -402,6 +404,8 @@ public final class HeroArchiveScreen extends PanelScreen {
 
     private void showSkill(int index) {
         skill = index;
+        paused=false;
+        diagramStart=MenuMotion.nowMs();
         preview = -1;
         refresh();
     }
@@ -471,6 +475,24 @@ public final class HeroArchiveScreen extends PanelScreen {
             action(mid - u(54), bodyY, u(108), label("resetRank", rank, paid), false, () -> showSkill(skill));
         }
         bodyY += unit + u(6);
+        if(!compact){
+            int gapX=(right-left-12)/4;
+            boolean motion=!MenuMotion.reducedMotion() && !PageArt.lightweight();
+            place("compare",ui.button(left+6,bodyY,gapX-2,unit,SkillComparison.t("compare"),Kind.PRIMARY,
+                    ()->minecraft.gui.setScreen(new SkillComparison(this,hero,skill,rank))));
+            place("pause",ui.button(left+6+gapX,bodyY,gapX-2,unit,SkillComparison.t(paused?"resume":"pause"),Kind.SECONDARY,()->{
+                long now=MenuMotion.nowMs();
+                if(paused)diagramStart+=now-pauseAt;else pauseAt=now;
+                paused=!paused;rebuildWidgets();
+            })).active=motion && !still;
+            place("replay",ui.button(left+6+gapX*2,bodyY,gapX-2,unit,SkillComparison.t("replay"),Kind.SECONDARY,()->{
+                diagramStart=MenuMotion.nowMs();paused=false;still=false;refresh();
+            })).active=motion;
+            place("static",ui.button(left+6+gapX*3,bodyY,gapX-2,unit,SkillComparison.t("still"),Kind.SECONDARY,()->{
+                still=!still;rebuildWidgets();
+            }).selected(still || !motion)).active=motion;
+            bodyY+=unit+u(4);
+        }
         var category = Component.translatable("screen.myriad.choose." + CATEGORIES[skill]);
         lines(label("skill", category, SkillTooltipDescriptions.abilityName(a), rank, a.maxRank()), GOLD);
         if (levels != null) lines(statusLabel(a, state, paid), state == Status.LOCKED ? MUTED : JADE);
@@ -482,7 +504,9 @@ public final class HeroArchiveScreen extends PanelScreen {
             diagramHeight = u(diagram.height());
         }
         lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
+        if(a.isPassive())lines(SkillComparison.t("passive",1+3*(rank-1)),JADE);
         lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
+        lines(SkillComparison.t("use",SkillTooltipDescriptions.previewSummary(a)),GOLD);
         for (var resource : costs(a, rank)) {
             var formatted = SkillTextFormatter.formatCostLine(resource.text().getString());
             for (var row : font.split(formatted, Math.max(32, (int) ((right - left - inset * 3) / scale) - 8)))
@@ -501,6 +525,10 @@ public final class HeroArchiveScreen extends PanelScreen {
                 for (var row : font.split(comp, Math.max(32, (int) ((right - left - inset * 3) / scale) - 8)))
                     content.add(new Row(row, 0xFFFFFFFF, accent, 0xAA0D1E2B));
             }
+        }
+        if(!compact){
+            lines(SkillComparison.t("timing",t("timing."+hero.getId())),JADE);
+            if(!SkillTooltipDescriptions.previewLimit(a,rank).isBlank())lines(SkillComparison.t("limits"),0xffffa595);
         }
         fieldRich(a, "limit", current, SkillTextFormatter.CAUTION_TEXT, SkillTextFormatter.CAUTION, 0x522E1E0F);
     }
@@ -681,7 +709,9 @@ public final class HeroArchiveScreen extends PanelScreen {
             if (diagram != null && i == diagramAt) {
                 if (y + diagramHeight > bodyY && y < bottom) {
                     g.pose().pushMatrix().translate(left + inset, y).scale(scale, scale);
-                    diagram.draw(g, font);
+                    boolean motion=!compact && !still && !MenuMotion.reducedMotion() && !PageArt.lightweight();
+                    double phase=motion?Math.clamp(((paused?pauseAt:nowMs)-diagramStart)/2500d,0,1):-1;
+                    diagram.draw(g, font, phase);
                     g.pose().popMatrix();
                 }
                 y += diagramHeight;

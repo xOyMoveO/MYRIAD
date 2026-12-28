@@ -33,9 +33,17 @@ record SkillDiagram(List<List<FormattedCharSequence>> steps, int cell, int heigh
     }
 
     void draw(GuiGraphicsExtractor g, Font font) {
+        draw(g,font,-1);
+    }
+    void draw(GuiGraphicsExtractor g, Font font, double phase) {
         int end = cell * 3;
         g.fillGradient(0, 1, end, height - 3, 0x5B123F54, 0x37153856);
         g.fill(cell / 2, 6, end - cell / 2, 7, 0xFF6498AA);
+        if (phase>=0) {
+            int cx=cell/2+(int)Math.round(phase*2*cell);
+            g.fill(cell/2,5,cx+1,8,0xc67bfadf);
+            g.outline(cx-5,1,11,11,Astral.GOLD);
+        }
         for (int i = 0; i < steps.size(); i++) {
             int cx = i * cell + cell / 2;
             int color = i == 2 ? Astral.GOLD : Astral.JADE;
