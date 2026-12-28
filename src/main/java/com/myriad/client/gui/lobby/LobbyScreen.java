@@ -50,6 +50,7 @@ public final class LobbyScreen extends PanelScreen {
     private boolean training, queued, watching, spectate, realm, model, offerKeys;
     private String offer;
     private PartyStatePayload party;
+    private long displayedTicket;
     private PolishButton main;
     private Button train, ai, propose, group;
     private final PanelRequest sync = new PanelRequest();
@@ -150,6 +151,7 @@ public final class LobbyScreen extends PanelScreen {
             place("slot"+slot,ui.button(x+7,y+mapH+30+slot*row,bw,row-1,label("emptySlot"),Kind.ROW,
                     ()->minecraft.gui.setScreen(new PartyScreen(this)))).active=!s.participant() && !"disabled".equals(s.reason());
         long ticket=s==null ? 0 : s.queueToken();
+        displayedTicket=ticket;
         main = action(x + 7, y + h - nav - 10, bw, nav, lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"),
                 !queued, () -> {
                     if (LobbyClient.snapshot() == null) {
@@ -185,7 +187,7 @@ public final class LobbyScreen extends PanelScreen {
 
         context.clear();
         var name=minecraft.player==null?label("solo"):Component.literal(minecraft.player.getGameProfile().name());
-        place("profile",ui.card(left,y,rail,32,name,label("profile"),Identifier.parse("myriad:textures/gui/sprites/portraits/"
+        place("profile",ui.card(left,y,rail,32,name,label("profile"),rail<85 ? null : Identifier.parse("myriad:textures/gui/sprites/portraits/"
                 +journal.showcase().getId()+".png"),()->minecraft.gui.setScreen(new ProfileScreen(this,0))));
         ai=addContext("ai_fill",()->minecraft.gui.setScreen(new AiLobbyScreen(this)));
         train=addContext(training?"training_controls":"train",this::training);
@@ -247,7 +249,7 @@ public final class LobbyScreen extends PanelScreen {
     public void update() {
         if (main == null) return;
         var s = LobbyClient.snapshot();
-        if (seats != memberRows(s) || offerKeys != SkillKeyGuide.offer() || ((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
+        if (displayedTicket != (s==null ? 0 : s.queueToken()) || seats != memberRows(s) || offerKeys != SkillKeyGuide.offer() || ((s != null && s.position() > 0) != queued) || ((s != null && s.training()) != training)
                 || ((s != null && s.realmManaged()) != realm)
                 || spectate != canSpectate(s) || watching != (s != null && "watching".equals(s.reason()))
                 || !offer.equals(s == null ? "" : s.remakeOfferId())
@@ -331,21 +333,23 @@ public final class LobbyScreen extends PanelScreen {
             var others=team.stream().filter(m->!m.id().equals(me)).toList();
             companions.keySet().removeIf(id->others.stream().noneMatch(m->m.id().equals(id)));
             int count=others.size()+1;
-            int spacing=area/Math.max(2,count);
+            int spacing=area/Math.max(2,count+(count==4?1:0));
             for(int i=others.size()-1;i>=0;i--) {
                 var member=others.get(i);
                 int offset=count==2?spacing/2:(i%2==0?-1:1)*(i/2+1)*spacing;
                 var companion=CharacterType.byId(member.showcase());
+                int midX=center+offset;
+                Astral.label(g,Component.literal(member.name()),midX,nav+12,spacing-4,1,Astral.GOLD);
                 int cw=Math.min(area*2/3,spacing*3/2);
                 if(companion!=null && !PageArt.lightweight() && spacing>=40) {
                     var friend=companions.computeIfAbsent(member.id(),id->new HeroStage());
-                    friend.draw(g,companion,center+offset-cw/2,nav+14,cw,high-12);
+                    friend.drawMember(g,companion,member.id(),center+offset-cw/2,nav+14,cw,high-12);
                 } else {
                     int size=Math.min(56,spacing-2);
                     int yy=nav+high/2-size/2;
                     if(!CharacterPortrait.draw(g,companion,center+offset-size/2,yy,size,1))
                         Astral.icon(g,"friends",center+offset-size/2,yy,size);
-                    Astral.label(g,Component.literal(member.name()),center+offset,yy+size+6,spacing-2,1,Astral.WHITE);
+
                 }
             }
             int mid=center-(count==2?spacing/2:0);

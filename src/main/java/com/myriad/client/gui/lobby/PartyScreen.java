@@ -139,7 +139,12 @@ public final class PartyScreen extends PanelScreen {
             Astral.label(g, line, x + row + 10 + (w - 130 - row) / 2, cy + 9, w - 130 - row, 1, Astral.WHITE);
             cy += row;
         }
-        if (state.members().isEmpty()) Astral.label(g, label("soloHint"), width / 2, cy + 20, w - 16, 1, Astral.MUTED);
+        if (state.members().isEmpty()) {
+            var s=LobbyClient.snapshot();
+            var hint=state.invitation()==0 || s==null ? label("soloHint")
+                    : t("hint",state.inviteSize(),s.capacity()/2,label(s.arena()));
+            Astral.label(g,hint,width/2,cy+20,w-16,1,Astral.MUTED);
+        }
         String hint = !message.isEmpty() ? message : queued ? "queuedHint" : "groupHint";
         Astral.label(g, confirmUntil>0?t("warning"):label(hint), width / 2, y + h - 15, w - 18, 1f, Astral.MUTED);
         super.extractRenderState(g, mx, my, partial);

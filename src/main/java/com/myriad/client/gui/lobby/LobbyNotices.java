@@ -66,7 +66,8 @@ public final class LobbyNotices extends PanelScreen {
     }
 
     public static PartyStatePayload filter(PartyStatePayload old, PartyStatePayload next) {
-        if(!next.members().equals(old.members())) record(Level.PARTY,"party",t("changed",next.members().size()));
+        if(!next.members().equals(old.members())) record(Level.PARTY,"party",
+                next.members().isEmpty()?t("left"):t("changed",next.members().size()));
         if (next.endedOffer()!=0 && next.endedOffer()!=old.endedOffer()) {
             var s=LobbyClient.snapshot();
             var cause=Component.translatable("myriad.queue."+next.endReason());

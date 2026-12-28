@@ -3968,5 +3968,6 @@
   "myriad.queue.collapse": "Collapse",
   "myriad.queue.status": "%s  ·  %s / %s players  ·  #%s  ·  %ss elapsed",
   "myriad.queue.fit": "Front parties cannot split evenly. Your place is held.",
-  "myriad.queue.waiting": "Waiting for players in queue order."
+  "myriad.queue.waiting": "Waiting for players in queue order.",
+  "myriad.party.left": "Left the party"
 }

@@ -109,7 +109,7 @@ public final class MatchOfferScreen extends PanelScreen {
         }
         Astral.label(g,Component.literal(Integer.toString(Math.max(0,seconds))),mid,cy,u(40),scale*2.25f,color);
         if(full) PolishDraw.progress(g,x+u(18),y+u(104),w-u(36),u(2),seconds/15d,color);
-        else Astral.label(g,Component.translatable("myriad.queue.small",s.queuedArena()),mid,y+u(109),w-u(16),scale,Astral.GOLD);
+        else Astral.label(g,Component.translatable("myriad.queue.small",HeroArchiveScreen.label(s.queuedArena())),mid,y+u(109),w-u(16),scale,Astral.GOLD);
         seats(g, n, full ? p.acceptedMask() : 0);
         g.pose().pushMatrix().translate(width / 2, y + u(139)).scale(scale, scale);
         for (int i = 0; i < hint.size(); i++) {

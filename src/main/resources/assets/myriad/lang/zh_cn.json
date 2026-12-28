@@ -3920,5 +3920,6 @@
   "myriad.queue.collapse": "收起",
   "myriad.queue.status": "%s  ·  %s / %s 人  ·  第 %s 位  ·  已等 %s 秒",
   "myriad.queue.fit": "队首整队暂时无法均分，保留原顺位等待。",
-  "myriad.queue.waiting": "等待其他真人加入，按队首顺序匹配。"
+  "myriad.queue.waiting": "等待其他真人加入，按队首顺序匹配。",
+  "myriad.party.left": "已离开队伍"
 }
