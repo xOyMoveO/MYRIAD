@@ -1,29 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。年轻成年女性灵契师，轻柔明亮的女高音，带少许鼻腔共鸣，轻快细腻，语气像对着小动物说话。",
-  "lines": {
-    "select": "你也听见了？",
-    "lock": "与我同行。",
-    "mvp": "是我们两个的功劳。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "yunsheng": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myryunshen-67b9049ae42d4cae9c8c7c1ccc4e67a5",
+      "voice_prompt": "年轻成年女声，高音柔细，带轻微鼻腔共鸣，语气亲昵，问句尾巴会悄悄翘起来。灵契师在和自己的纸鹤说悄悄话。自然标准普通话，干净人声。",
+      "preview_text": "你也听见了？与我同行。是我们两个的功劳。",
+      "prefix": "myryunshen"
+    }
   },
   "clips": {
-    "select": [
-      0.38,
-      1.46,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.2,
-      3.4,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.39,
-      5.86,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_yunsheng_select": {
+        "cuts": [
+          0.0,
+          1.28,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yunsheng",
+            "text": "[curious]你也听见了？",
+            "instruction": "轻声向对方确认，普通话，咬字准确，语气好奇。",
+            "seed": 9233,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 20,
+            "start_sample": 0,
+            "end_sample": 61440
+          }
+        ]
+      },
+      "voice_yunsheng_lock": {
+        "cuts": [
+          1.28,
+          2.405,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yunsheng",
+            "text": "与我同行。",
+            "instruction": "邀请远处的伙伴回到身边，亲切又坚定。",
+            "seed": 232,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 61440,
+            "end_sample": 115440
+          }
+        ]
+      },
+      "voice_yunsheng_mvp": {
+        "cuts": [
+          2.405,
+          3.97,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yunsheng",
+            "text": "是我们两个的功劳。",
+            "instruction": "把功劳分给小伙伴，带点小小的骄傲。",
+            "seed": 233,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 115440,
+            "end_sample": 190560
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_yunsheng_select": {
+        "cuts": [
+          3.97,
+          5.435,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yunsheng",
+            "text": "[curious]You heard it too?",
+            "instruction": "凑近纸鹤，轻轻问它，尾音微扬。",
+            "seed": 1231,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 26,
+            "start_sample": 190560,
+            "end_sample": 260880
+          }
+        ]
+      },
+      "voice_yunsheng_lock": {
+        "cuts": [
+          5.435,
+          6.4,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yunsheng",
+            "text": "Walk with me.",
+            "instruction": "邀请远处的伙伴回到身边，亲切又坚定。",
+            "seed": 1232,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 13,
+            "start_sample": 260880,
+            "end_sample": 307200
+          }
+        ]
+      },
+      "voice_yunsheng_mvp": {
+        "cuts": [
+          6.4,
+          8.045,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yunsheng",
+            "text": "We did it together.",
+            "instruction": "把功劳分给小伙伴，带点小小的骄傲。",
+            "seed": 1233,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 19,
+            "start_sample": 307200,
+            "end_sample": 386160
+          }
+        ]
+      }
+    }
   }
 }

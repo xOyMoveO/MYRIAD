@@ -1,29 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。成熟男性阵法师，醇厚书卷气，中音清润，收字舒缓，平静而机敏。",
-  "lines": {
-    "select": "借墨一滴。",
-    "lock": "落笔成阵！",
-    "mvp": "胜负，已在纸上。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "xuanchen": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrxuanche-4155a82925544927aa62e7cc6d52e4ee",
+      "voice_prompt": "四十来岁的男阵法师，清润的中音，唇齿灵活，句子起得轻，拖一点圆而松的尾韵。教人画画的先生，儒雅里有一丝促狭。自然标准普通话，干净人声。",
+      "preview_text": "借墨一滴。落笔成阵！胜负，已在纸上。",
+      "prefix": "myrxuanche"
+    }
   },
   "clips": {
-    "select": [
-      0.18,
-      1.78,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.31,
-      3.94,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.52,
-      6.68,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_xuanchen_select": {
+        "cuts": [
+          0.0,
+          1.76,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "xuanchen",
+            "text": "借墨一滴。",
+            "instruction": "向身旁书童讨一点墨，随和风趣。",
+            "seed": 216,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 84480
+          }
+        ]
+      },
+      "voice_xuanchen_lock": {
+        "cuts": [
+          1.76,
+          4.395,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "xuanchen",
+            "text": "落笔成阵！",
+            "instruction": "腕力落在纸上，起得轻，收得有力。",
+            "seed": 217,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 84480,
+            "end_sample": 210960
+          }
+        ]
+      },
+      "voice_xuanchen_mvp": {
+        "cuts": [
+          4.395,
+          7.06,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "xuanchen",
+            "text": "胜负，已在纸上。",
+            "instruction": "将纸推给对手，平静里带一点机锋。",
+            "seed": 218,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 210960,
+            "end_sample": 338880
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_xuanchen_select": {
+        "cuts": [
+          7.06,
+          9.025,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "xuanchen",
+            "text": "A drop of ink, please.",
+            "instruction": "向身旁书童讨一点墨，随和风趣。",
+            "seed": 1216,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 338880,
+            "end_sample": 433200
+          }
+        ]
+      },
+      "voice_xuanchen_lock": {
+        "cuts": [
+          9.025,
+          11.76,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "xuanchen",
+            "text": "One stroke seals the ward!",
+            "instruction": "腕力落在纸上，起得轻，收得有力。",
+            "seed": 1217,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 26,
+            "start_sample": 433200,
+            "end_sample": 564480
+          }
+        ]
+      },
+      "voice_xuanchen_mvp": {
+        "cuts": [
+          11.76,
+          13.74,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "xuanchen",
+            "text": "The page tells our fate.",
+            "instruction": "将纸推给对手，平静里带一点机锋。",
+            "seed": 1218,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 24,
+            "start_sample": 564480,
+            "end_sample": 659520
+          }
+        ]
+      }
+    }
   }
 }

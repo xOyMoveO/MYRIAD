@@ -1,17 +1,158 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。二十五岁左右的男性蛊师，略带危险的低哑声线，贴耳，冷静自信，缓慢的字尾带一点笑意。",
-  "lines": {
-    "select": "虫群醒了。",
-    "lock": "放它们出去。",
-    "mvp": "归巢吧。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "yinzhe": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myryinzhe-b276ed17a2d946bbbf81b19f527af6cf",
+      "voice_prompt": "二十五岁男蛊师，低沉微哑，松弛缓慢，贴近说话，气流擦过喉咙。像在温柔地哄一群危险的小虫，笑意来得很慢。自然标准普通话，干净人声。",
+      "preview_text": "虫群醒了。放它们出去。归巢吧，孩子们。",
+      "prefix": "myryinzhe"
+    }
   },
   "clips": {
-    "mvp": [
-      4.66,
-      6.53,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_yinzhe_select": {
+        "cuts": [
+          0.0,
+          2.395,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yinzhe",
+            "text": "虫群醒了。",
+            "instruction": "低声告诉同伴，略带欣喜，语流自然连贯。",
+            "seed": 9262,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 114960
+          }
+        ]
+      },
+      "voice_yinzhe_lock": {
+        "cuts": [
+          2.395,
+          4.025,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yinzhe",
+            "text": "放它们出去。",
+            "instruction": "近乎温柔地下令，慢慢松开末尾。",
+            "seed": 259,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 114960,
+            "end_sample": 193200
+          }
+        ]
+      },
+      "voice_yinzhe_mvp": {
+        "cuts": [
+          4.025,
+          5.39,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yinzhe",
+            "text": "归巢吧。",
+            "instruction": "低声召唤小虫回来，亲近，轻柔连贯。",
+            "seed": 7260,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "归巢": "gui1 chao2"
+                }
+              ]
+            },
+            "characters": 7,
+            "start_sample": 193200,
+            "end_sample": 258720
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_yinzhe_select": {
+        "cuts": [
+          5.39,
+          7.24,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yinzhe",
+            "text": "The swarm wakes.",
+            "instruction": "发现竹筒里有动静，贴近说话，隐隐欣喜。",
+            "seed": 1258,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 16,
+            "start_sample": 258720,
+            "end_sample": 347520
+          }
+        ]
+      },
+      "voice_yinzhe_lock": {
+        "cuts": [
+          7.24,
+          8.945,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yinzhe",
+            "text": "Set them free.",
+            "instruction": "近乎温柔地下令，慢慢松开末尾。",
+            "seed": 1259,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 347520,
+            "end_sample": 429360
+          }
+        ]
+      },
+      "voice_yinzhe_mvp": {
+        "cuts": [
+          8.945,
+          10.695,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yinzhe",
+            "text": "Back to the hive.",
+            "instruction": "对回来的蛊虫低声安抚，亲昵而危险。",
+            "seed": 1260,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 429360,
+            "end_sample": 513360
+          }
+        ]
+      }
+    }
   }
 }

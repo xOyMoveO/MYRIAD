@@ -1,23 +1,334 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构角色「铆钉」的中文普通话。三十多岁的男性工匠，男中低音，略带磨砂感的胸腔共鸣，质朴爽快，收音干净，咬字扎实，短句说得有干劲。",
-  "lines": {
-    "select": "锤子拿好了。",
-    "lock": "这儿交给我！",
-    "mvp": "瞧，纹丝不动。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "rivet": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrrivet-2c0b16a56d34472e95e974cbf71490ce",
+      "voice_prompt": "三十多岁的男工匠，中低音，磨砂质地，胸声带一点鼻腔振动，咬字扎实，口语节奏干脆粗放。修好一道护栏就很得意。自然标准普通话，干净人声。",
+      "preview_text": "锤子拿好了。这儿交给我！瞧，纹丝不动。",
+      "prefix": "myrrivet"
+    }
   },
   "clips": {
-    "lock": [
-      2.32,
-      3.81,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.54,
-      6.67,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_rivet_select": {
+        "cuts": [
+          0.0,
+          1.27,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "锤子拿好了。",
+            "instruction": "扛起锤子催同伴出发，粗中带笑。",
+            "seed": 246,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 0,
+            "end_sample": 60960
+          }
+        ]
+      },
+      "voice_rivet_lock": {
+        "cuts": [
+          1.27,
+          2.36,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "这儿交给我！",
+            "instruction": "主动揽下最重的活，爽快，声音向前送。",
+            "seed": 247,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 60960,
+            "end_sample": 113280
+          }
+        ]
+      },
+      "voice_rivet_mvp": {
+        "cuts": [
+          2.36,
+          4.555,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "瞧，纹丝不动。",
+            "instruction": "拍拍修好的护栏，先招人看，再得意一笑。",
+            "seed": 248,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 12,
+            "start_sample": 113280,
+            "end_sample": 218640
+          }
+        ]
+      },
+      "rivet_callout_anchor_ready": {
+        "cuts": [
+          4.555,
+          5.725,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "锚击就绪",
+            "instruction": "确认锚点，向队友迅速短报，发音清楚。",
+            "seed": 592,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 8,
+            "start_sample": 218640,
+            "end_sample": 274800
+          }
+        ]
+      },
+      "rivet_callout_crush_ready": {
+        "cuts": [
+          5.725,
+          6.535,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "重压就绪",
+            "instruction": "干脆快速地汇报，连贯清楚。",
+            "seed": 2593,
+            "rate": 1.15,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "重压": "zhong4 ya1"
+                }
+              ]
+            },
+            "characters": 8,
+            "start_sample": 274800,
+            "end_sample": 313680
+          }
+        ]
+      },
+      "rivet_callout_fortified": {
+        "cuts": [
+          6.535,
+          7.775,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "完全驻防",
+            "instruction": "工事已经稳固，简短报平安。",
+            "seed": 594,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 8,
+            "start_sample": 313680,
+            "end_sample": 373200
+          }
+        ]
+      },
+      "rivet_callout_protocol": {
+        "cuts": [
+          7.775,
+          8.92,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "固守展开",
+            "instruction": "扛起前线，洪亮有力地下令，简短。",
+            "seed": 595,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 8,
+            "start_sample": 373200,
+            "end_sample": 428160
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_rivet_select": {
+        "cuts": [
+          8.92,
+          10.505,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "Hammer in hand.",
+            "instruction": "扛起锤子催同伴出发，粗中带笑。",
+            "seed": 1246,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 428160,
+            "end_sample": 504240
+          }
+        ]
+      },
+      "voice_rivet_lock": {
+        "cuts": [
+          10.505,
+          11.64,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "Leave this to me!",
+            "instruction": "主动揽下最重的活，爽快，声音向前送。",
+            "seed": 1247,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 504240,
+            "end_sample": 558720
+          }
+        ]
+      },
+      "voice_rivet_mvp": {
+        "cuts": [
+          11.64,
+          14.1,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "See? Solid as a rock.",
+            "instruction": "拍拍修好的护栏，先招人看，再得意一笑。",
+            "seed": 1248,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 21,
+            "start_sample": 558720,
+            "end_sample": 676800
+          }
+        ]
+      },
+      "rivet_callout_anchor_ready": {
+        "cuts": [
+          14.1,
+          14.98,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "Anchor ready.",
+            "instruction": "确认锚点，向队友迅速短报，发音清楚。",
+            "seed": 1592,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 13,
+            "start_sample": 676800,
+            "end_sample": 719040
+          }
+        ]
+      },
+      "rivet_callout_crush_ready": {
+        "cuts": [
+          14.98,
+          16.13,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "Shield Crush ready.",
+            "instruction": "Brisk field report, clipped and clear.",
+            "seed": 3593,
+            "rate": 1.12,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 19,
+            "start_sample": 719040,
+            "end_sample": 774240
+          }
+        ]
+      },
+      "rivet_callout_fortified": {
+        "cuts": [
+          16.13,
+          16.995,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "Fortified.",
+            "instruction": "工事已经稳固，简短报平安。",
+            "seed": 1594,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 774240,
+            "end_sample": 815760
+          }
+        ]
+      },
+      "rivet_callout_protocol": {
+        "cuts": [
+          16.995,
+          18.52,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "rivet",
+            "text": "Hold Protocol active.",
+            "instruction": "扛起前线，洪亮有力地下令，简短。",
+            "seed": 1595,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 21,
+            "start_sample": 815760,
+            "end_sample": 888960
+          }
+        ]
+      }
+    }
   }
 }

@@ -1,30 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。壮年男性先锋，明朗浑厚的男低音，洪亮开阔，直率热情，富有感染力，带笑意。",
-  "lines": {
-    "select": "刀还锋利。",
-    "lock": "随我破阵！",
-    "mvp": "这声喝彩，归大家。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "chixiao": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrchixiao-941f6e022653407d849486c3de615c72",
+      "voice_prompt": "壮年男先锋，洪亮开阔的男低音，厚实胸腔，咬字大方，笑声爽朗。率众冲锋时有号召力，平常像个热心的老大哥。自然标准普通话，干净人声。",
+      "preview_text": "刀还锋利。随我破阵！这声喝彩，归大家。",
+      "prefix": "myrchixiao"
+    }
   },
   "clips": {
-    "select": [
-      0.08,
-      1.75,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.18,
-      4.0,
-      0.012,
-      0.045
-    ],
-    "mvp": [
-      4.55,
-      6.73,
-      0.012,
-      0.035
-    ]
-  },
-  "edit": "Combined two takes by the same character voice."
+    "zh_cn": {
+      "voice_chixiao_select": {
+        "cuts": [
+          0.0,
+          2.345,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "chixiao",
+            "text": "刀还锋利。",
+            "instruction": "抹过刀背，带着笃定的笑招呼战友。",
+            "seed": 228,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 112560
+          }
+        ]
+      },
+      "voice_chixiao_lock": {
+        "cuts": [
+          2.345,
+          3.865,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "chixiao",
+            "text": "[shouting]随我破阵！",
+            "instruction": "领着身后的队伍冲锋，一口气喊出去！",
+            "seed": 229,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 19,
+            "start_sample": 112560,
+            "end_sample": 185520
+          }
+        ]
+      },
+      "voice_chixiao_mvp": {
+        "cuts": [
+          3.865,
+          6.2,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "chixiao",
+            "text": "这声喝彩，归大家。",
+            "instruction": "把喝彩让给身后战友，开怀而真诚。",
+            "seed": 230,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 16,
+            "start_sample": 185520,
+            "end_sample": 297600
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_chixiao_select": {
+        "cuts": [
+          6.2,
+          8.15,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "chixiao",
+            "text": "Still sharp.",
+            "instruction": "抹过刀背，带着笃定的笑招呼战友。",
+            "seed": 1228,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 12,
+            "start_sample": 297600,
+            "end_sample": 391200
+          }
+        ]
+      },
+      "voice_chixiao_lock": {
+        "cuts": [
+          8.15,
+          9.945,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "chixiao",
+            "text": "[shouting]Break their line with me!",
+            "instruction": "领着身后的队伍冲锋，一口气喊出去！",
+            "seed": 1229,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 35,
+            "start_sample": 391200,
+            "end_sample": 477360
+          }
+        ]
+      },
+      "voice_chixiao_mvp": {
+        "cuts": [
+          9.945,
+          12.6,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "chixiao",
+            "text": "These cheers are for us all.",
+            "instruction": "把喝彩让给身后战友，开怀而真诚。",
+            "seed": 1230,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 28,
+            "start_sample": 477360,
+            "end_sample": 604800
+          }
+        ]
+      }
+    }
+  }
 }

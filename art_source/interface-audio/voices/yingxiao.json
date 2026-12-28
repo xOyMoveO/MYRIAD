@@ -1,29 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。年轻成年男性刺客，温冷内敛，有细微气声的男中音，轻收尾，似在月色下与一人悄声交谈。",
-  "lines": {
-    "select": "影子听见了。",
-    "lock": "刀藏在月背。",
-    "mvp": "他们只看见月光。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "yingxiao": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myryingxia-a8235c4e39e84c49b373bc7e6540a51d",
+      "voice_prompt": "年轻男刺客，中音偏暗，声带轻合，字缝露出细微气声，口型小，声线贴近，带从容的笑。像在暗处向一个人透露秘密。自然标准普通话，干净人声。",
+      "preview_text": "影子听见了。刀藏在月背。他们只看见月光。",
+      "prefix": "myryingxia"
+    }
   },
   "clips": {
-    "select": [
-      0.07,
-      1.86,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.24,
-      3.96,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.56,
-      6.81,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_yingxiao_select": {
+        "cuts": [
+          0.0,
+          2.335,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yingxiao",
+            "text": "影子听见了。",
+            "instruction": "贴耳低语，警觉而自然，一口气说完。",
+            "seed": 2210,
+            "rate": 1.11,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 0,
+            "end_sample": 112080
+          }
+        ]
+      },
+      "voice_yingxiao_lock": {
+        "cuts": [
+          2.335,
+          3.65,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yingxiao",
+            "text": "刀藏在月背。",
+            "instruction": "低声快速交代暗器的位置，连贯利落。",
+            "seed": 2211,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 112080,
+            "end_sample": 175200
+          }
+        ]
+      },
+      "voice_yingxiao_mvp": {
+        "cuts": [
+          3.65,
+          6.335,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yingxiao",
+            "text": "他们只看见月光。",
+            "instruction": "已经脱身，向一人说起追兵，带一点得意。",
+            "seed": 212,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 175200,
+            "end_sample": 304080
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_yingxiao_select": {
+        "cuts": [
+          6.335,
+          8.135,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yingxiao",
+            "text": "Your shadow heard you.",
+            "instruction": "走廊灯灭了，贴近低声回答，像藏着笑。",
+            "seed": 1210,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 304080,
+            "end_sample": 390480
+          }
+        ]
+      },
+      "voice_yingxiao_lock": {
+        "cuts": [
+          8.135,
+          10.245,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yingxiao",
+            "text": "My blade hides behind the moon.",
+            "instruction": "A quick confidential aside in a low voice.",
+            "seed": 3211,
+            "rate": 1.12,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 31,
+            "start_sample": 390480,
+            "end_sample": 491760
+          }
+        ]
+      },
+      "voice_yingxiao_mvp": {
+        "cuts": [
+          10.245,
+          12.62,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yingxiao",
+            "text": "All they saw was moonlight.",
+            "instruction": "已经脱身，向一人说起追兵，带一点得意。",
+            "seed": 1212,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 27,
+            "start_sample": 491760,
+            "end_sample": 605760
+          }
+        ]
+      }
+    }
   }
 }

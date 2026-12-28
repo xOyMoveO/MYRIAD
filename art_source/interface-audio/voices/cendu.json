@@ -1,23 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。壮年男性渡船人，略粗而宽厚的低音，温和可靠，呼吸平缓，话里带着笑意和安定感。",
-  "lines": {
-    "select": "渡口有人。",
-    "lock": "我来断后！",
-    "mvp": "都过岸了。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "cendu": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrcendu-1aaad6aa566e448c8d7bf25bd4b46896",
+      "voice_prompt": "四十五岁男渡工，宽厚的低音，略粗糙，圆口慢声，长年在河边招呼过客。说话温厚，有让人安心的笑意，遇险时很可靠。自然标准普通话，干净人声。",
+      "preview_text": "渡口有人。我来断后！都过岸了。你放心吧。",
+      "prefix": "myrcendu"
+    }
   },
   "clips": {
-    "lock": [
-      2.29,
-      3.4,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.47,
-      5.96,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_cendu_select": {
+        "cuts": [
+          0.0,
+          1.35,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "cendu",
+            "text": "渡口有人。",
+            "instruction": "看见对岸有人等，隔水招呼，声宽气稳。",
+            "seed": 252,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 64800
+          }
+        ]
+      },
+      "voice_cendu_lock": {
+        "cuts": [
+          1.35,
+          2.265,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "cendu",
+            "text": "我来断后！",
+            "instruction": "沉着稳重地接过队尾的任务，语气肯定。",
+            "seed": 2253,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 42,
+            "characters": 9,
+            "start_sample": 64800,
+            "end_sample": 108720
+          }
+        ]
+      },
+      "voice_cendu_mvp": {
+        "cuts": [
+          2.265,
+          4.19,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "cendu",
+            "text": "都过岸了。",
+            "instruction": "最后一个人也到了，宽慰地放松下来。",
+            "seed": 254,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 108720,
+            "end_sample": 201120
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_cendu_select": {
+        "cuts": [
+          4.19,
+          5.965,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "cendu",
+            "text": "Someone at the crossing.",
+            "instruction": "看见对岸有人等，隔水招呼，声宽气稳。",
+            "seed": 1252,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 24,
+            "start_sample": 201120,
+            "end_sample": 286320
+          }
+        ]
+      },
+      "voice_cendu_lock": {
+        "cuts": [
+          5.965,
+          7.45,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "cendu",
+            "text": "I'll guard the rear!",
+            "instruction": "向队尾喊话，稳住人心，最后两字加力。",
+            "seed": 1253,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 20,
+            "start_sample": 286320,
+            "end_sample": 357600
+          }
+        ]
+      },
+      "voice_cendu_mvp": {
+        "cuts": [
+          7.45,
+          9.315,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "cendu",
+            "text": "Everyone made it across.",
+            "instruction": "最后一个人也到了，宽慰地放松下来。",
+            "seed": 1254,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 24,
+            "start_sample": 357600,
+            "end_sample": 447120
+          }
+        ]
+      }
+    }
   }
 }
