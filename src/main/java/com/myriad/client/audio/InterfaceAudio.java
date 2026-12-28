@@ -64,6 +64,7 @@ public final class InterfaceAudio {
     public static void open() { if (Astral.enabled()) OUTPUT.effect(Effect.OPEN); }
 
     public static void tick(Minecraft client) {
+        PanelAudio.tick(client);
         if (!Astral.enabled()) {
             if (enabled) reset();
             return;
@@ -193,6 +194,7 @@ public final class InterfaceAudio {
     }
 
     public static void reset() {
+        PanelAudio.reset();
         pulse = 0;
         enabled = false;
         caption = null;
