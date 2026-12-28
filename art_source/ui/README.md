@@ -41,19 +41,19 @@ uv run tools/ui/prepare_astral_fonts.py --download
 
 | 入口 | 简体中文 | English |
 | --- | --- | --- |
-| 启动与地形 | [启动](preview/interface/startup.jpg) · [区块加载](preview/interface/terrain.jpg)（1708 × 960，GUI 3） | — |
-| 训练场选择朔，按 C 后悬停肖像 | 1708 × 960，[GUI 2](preview/interface/zh-shuo-2.jpg) · [GUI 3](preview/interface/zh-shuo-3.jpg) | [1920 × 1080，GUI 2](preview/interface/en-shuo-2.jpg) |
-| 暂停菜单 | [1708 × 960，GUI 2](preview/interface/zh-pause.jpg) | [1920 × 1080，GUI 2](preview/interface/en-pause.jpg) |
-| 直接选择 | [界面画质，GUI 3](preview/interface/theme-zh.jpg) | [图鉴筛选，GUI 2](preview/interface/archive-en.jpg) |
+| 启动与地形 | [启动](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/startup.jpg) · [区块加载](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/terrain.jpg)（1708 × 960，GUI 3） | — |
+| 训练场选择朔，按 C 后悬停肖像 | 1708 × 960，[GUI 2](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/zh-shuo-2.jpg) · [GUI 3](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/zh-shuo-3.jpg) | [1920 × 1080，GUI 2](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/en-shuo-2.jpg) |
+| 暂停菜单 | [1708 × 960，GUI 2](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/zh-pause.jpg) | [1920 × 1080，GUI 2](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/en-pause.jpg) |
+| 直接选择 | [界面画质，GUI 3](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/theme-zh.jpg) | [图鉴筛选，GUI 2](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/interface/archive-en.jpg) |
 
 ## 动效和连接页核对
 
-[聚合](preview/motion/opening-51.jpg) · [标题过渡](preview/motion/opening-150.jpg) · [轻量设置](preview/motion/settings-lite.jpg) · [正在连接](preview/motion/connecting.jpg) · [连接被拒](preview/motion/failure.jpg) · [长文本布局](preview/motion/long-error.jpg)
+[聚合](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/motion/opening-51.jpg) · [标题过渡](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/motion/opening-150.jpg) · [轻量设置](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/motion/settings-lite.jpg) · [正在连接](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/motion/connecting.jpg) · [连接被拒](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/motion/failure.jpg) · [长文本布局](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/motion/long-error.jpg)
 
 以上为原生客户端截图的缩小预览，不在运行包内。片头取自重播。连接页由本机回环端点保持握手，关闭端点后连接会被拒绝。最后一张用 35 行测试文字验证 320×240 逻辑尺寸下的滚动区域和返回、重试入口。真实拒绝信息与合成布局分别取证。
 
 ## 菜单控件核对
 
-[鼠标悬停单人](preview/menu/hover.jpg) · [键盘聚焦多人](preview/menu/focus.jpg) · [多人安全提示](preview/menu/multiplayer.jpg) · [服务器列表](preview/menu/servers.jpg) · [单人暂停](preview/menu/pause.jpg)
+[鼠标悬停单人](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/menu/hover.jpg) · [键盘聚焦多人](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/menu/focus.jpg) · [多人安全提示](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/menu/multiplayer.jpg) · [服务器列表](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/menu/servers.jpg) · [单人暂停](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/ui/preview/menu/pause.jpg)
 
 主菜单的两个输入状态均在 1920 × 1080、GUI 3 下采集。多人页使用空服务器列表，暂停页使用合成单人世界，举报入口因没有其他玩家而禁用。

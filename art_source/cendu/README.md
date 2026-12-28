@@ -15,9 +15,9 @@
 
 ## 实机抓拍
 
-[左主手](client/0001_cendu-rest-LEFT.png) · [右主手](client/0002_cendu-rest-RIGHT.png) · [第三人称正面](client/0003_cendu-THIRD_PERSON_FRONT.png) · [背面](client/0004_cendu-THIRD_PERSON_BACK.png) · [满峰观潮](client/0010_cendu-watch-water.png) · [四刺空挥循环](client/cendu-cycle.mp4)
+[左主手](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/0001_cendu-rest-LEFT.png) · [右主手](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/0002_cendu-rest-RIGHT.png) · [第三人称正面](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/0003_cendu-THIRD_PERSON_FRONT.png) · [背面](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/0004_cendu-THIRD_PERSON_BACK.png) · [满峰观潮](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/0010_cendu-watch-water.png) · [四刺空挥循环](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/cendu-cycle.mp4)
 
-[其余客户端截图](client/)包含四刺与技能节点。视频将隔离世界的 28 张无声截图以每秒 10 帧播放三遍，供对比动作阶段。截图可能跨越多个游戏刻。
+[其余客户端截图](https://github.com/xOyMoveO/MYRIAD/tree/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client)包含四刺与技能节点。视频将隔离世界的 28 张无声截图以每秒 10 帧播放三遍，供对比动作阶段。截图可能跨越多个游戏刻。
 
 ## 实机复验
 
@@ -48,7 +48,7 @@
 
 | 退潮定距 | 架渡生效 |
 | --- | --- |
-| ![预计量潮分区](client/retreat-preview.png) | ![双侧水纹与中线](client/bridge-guard.png) |
+| ![预计量潮分区](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/retreat-preview.png) | ![双侧水纹与中线](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/bridge-guard.png) |
 
 服务端专项 `./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu_motion` 覆盖二按制动、预输入迟包、侧移反刺、半速架渡、并发冲锋、追斩中断及携带释放。客户端用 `./gradlew runGameTestClient -PmyriadGameTests -PmyriadCenduClientTest` 在隔离世界复验。
 
@@ -56,10 +56,10 @@
 
 | 满峰招式 | 预警 | 释放 |
 | --- | --- | --- |
-| 闭渡 | ![140 度扇区与定距线](client/sweep-telegraph.png) | ![白沫与铜金浪脊](client/full-sweep.png) |
-| 破潮 | ![收束水环与冲锋方向](client/rush-telegraph.png) | ![夜间贯穿波](client/full-rush.png) |
+| 闭渡 | ![140 度扇区与定距线](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/sweep-telegraph.png) | ![白沫与铜金浪脊](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/full-sweep.png) |
+| 破潮 | ![收束水环与冲锋方向](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/rush-telegraph.png) | ![夜间贯穿波](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/full-rush.png) |
 
-两招均在最后 5 行动刻锁方向。闭渡以各目标碰撞箱表面校准下一次量潮的接触距离，4 格为无阻挡时的目标值。破潮沿[冲锋尾迹](client/rush-wake.png)前进，在首名英雄或障碍物处提前停步。贯穿波从实际停点发出，风墙只拦水波。
+两招均在最后 5 行动刻锁方向。闭渡以各目标碰撞箱表面校准下一次量潮的接触距离，4 格为无阻挡时的目标值。破潮沿[冲锋尾迹](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/rush-wake.png)前进，在首名英雄或障碍物处提前停步。贯穿波从实际停点发出，风墙只拦水波。
 
 运行 `./gradlew runGameTestServer -PmyriadGameTests -PgameTestFilter=myriad:cendu_ultimate`，检查日志中的 `[CENDU-R]`。一级量潮完整冷却 110 刻，剩余 90 刻时，满峰闭渡多目标命中后剩余 45 刻。满峰破潮按直刺与波命中的不同英雄数计算，命中一、二、三名英雄时分别剩余 35、18、2 刻。测试使用零购点角色与训练假人。真人联机需要另验延迟、双方视角和障碍边缘。
 
@@ -79,7 +79,7 @@
 
 | 短握近距刺与杆击提示 | 满峰、反刺、预输入与八槽位状态 |
 | --- | --- |
-| ![短握刺与近距铜色箭头](client/short-jab.png) | ![满峰三潮峰、退潮条与技能状态描边](client/hud-states.png) |
+| ![短握刺与近距铜色箭头](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/short-jab.png) | ![满峰三潮峰、退潮条与技能状态描边](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/hud-states.png) |
 
 ![八候选技能图标](skills.png)
 

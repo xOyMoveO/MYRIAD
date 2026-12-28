@@ -13,7 +13,7 @@
 ## 离线多角度与实机预览
 
 - 离线模型预览：[背面（炉匣）](garb_front.png) · [正面（胸甲/额冠）](garb_rear.png) · [斜视](garb_isometric.png)
-- 实机客户端对照：[过热正面](client/garb-molten-front.png) · [过热背面（炉芯与排气焰）](client/garb-molten-back.png) · [隐藏开关关闭](client/garb-hidden.png)
+- 实机客户端对照：[过热正面](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/fenjue/client/garb-molten-front.png) · [过热背面（炉芯与排气焰）](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/fenjue/client/garb-molten-back.png) · [隐藏开关关闭](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/fenjue/client/garb-hidden.png)
 - 复现命令：`python tools/assets/models/render_bbmodel.py art_source/fenjue/fenjue_garb.bbmodel art_source/fenjue/garb_isometric.png --view isometric`
 
 ## 像素火焰图集

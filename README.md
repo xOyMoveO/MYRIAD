@@ -39,8 +39,8 @@
 | 时律·刻衡 | 用缓时影响敌人的行动和独立弹体，通过窃时回转自己的技能冷却 |
 | 虹轨·伊珂 | 手动瞄准逐次开火，以折光棱镜改变虹轨弹的飞行方向，或让贯虹光束在棱镜处分光 |
 | 铆钉·战场筑垒师 | 挂锚或立墙，驻防保护队友，靠牵引和撞墙打出控制与护盾重压 |
-| 诡戏双生·胡作、胡为 | 短按专属键换身。头像左侧的[面具](art_source/huzuo-huwei/client/swap-ready.png)显示要接管的搭档，[倒计时](art_source/huzuo-huwei/client/swap-cooldown.png)显示换身还需等待的秒数。长按配合移动键调度搭档，潜行加专属键切换跟随与留守。胡作用绳镖牵引，胡为从背后接印。一人倒下后，另一人须在 15 秒内参与击杀、在面具旁引导或回泉救援。 |
-| 天穹武装·奇诺 | 左侧猎隼、右侧重明随身移动，驻地组合改变步枪形态。按住普攻连射，专属键换弹，在蓝色窗口再按可完美换弹。潜行加专属键维修。Q 标记集火，W 点地部署、点炮召回，潜行加 W 切炮，长按 W 全收。E 选择推进或接管，R 选择天穹武装或空域主宰。[天穹武装组装](art_source/qinuo-orbit/client/sky-armor/assembly.mp4)完成后，奇诺的模型放大至两倍，碰撞箱和攻击距离不变。 |
+| 诡戏双生·胡作、胡为 | 短按专属键换身。头像左侧的[面具](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/huzuo-huwei/client/swap-ready.png)显示要接管的搭档，[倒计时](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/huzuo-huwei/client/swap-cooldown.png)显示换身还需等待的秒数。长按配合移动键调度搭档，潜行加专属键切换跟随与留守。胡作用绳镖牵引，胡为从背后接印。一人倒下后，另一人须在 15 秒内参与击杀、在面具旁引导或回泉救援。 |
+| 天穹武装·奇诺 | 左侧猎隼、右侧重明随身移动，驻地组合改变步枪形态。按住普攻连射，专属键换弹，在蓝色窗口再按可完美换弹。潜行加专属键维修。Q 标记集火，W 点地部署、点炮召回，潜行加 W 切炮，长按 W 全收。E 选择推进或接管，R 选择天穹武装或空域主宰。[天穹武装组装](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/qinuo-orbit/client/sky-armor/assembly.mp4)完成后，奇诺的模型放大至两倍，碰撞箱和攻击距离不变。 |
 | 听虚·界 | 长镰外刃在 2～3.5 格最强。W 入隙穿墙，听声归界接强化横斩。听骨击杀后削减非大招剩余冷却，留白可用 Q 拉人越环。探月三段收割，横关将普攻化作远程撕空弯刃镰气并与天地合缝共振。孤天可用一次独立的隙中隙。[角色与机制](art_source/jie-rift/design.md) |
 | 万蛊之主·殷蛰 | 千牙四击叠六层，十层毒可致死，十五层孕育母蛊。轻按 W 抽取，长按牵引，潜行转移。选择噬心收割或朝宗群战。[角色设计](docs/design/殷蛰.md) |
 | 渡卫·岑渡 | 用矛尖积攒潮峰。让岸可二按制动，退步或错身刺末段可预输入量潮。架渡截停突进，接瞬发量潮或强化普攻。满峰可选量潮贯穿、闭渡定距接快刺或破潮破甲接连刺。[距离训练与操作说明](art_source/cendu/README.md) |
@@ -71,11 +71,11 @@ R「九天神雷」先以虚线预警，实线主圈内连续落雷六次，主�
 
 R「雷霆裁决」前摇时，8 格、120° 的扇面随瞄准转动。出手时，雷电沿地面向扇面边缘散开。只有扇内命中会眩晕。16 格内的雷楔引爆后波及周围 4.5 格，未被扇面或楔爆命中的感电敌人单独受击。打断前摇可保住雷楔和感电层数。
 
-凌渊的剑气、护剑与剑阵沿用青白菱纹和流光。定岳剑阵的圆形外沿标示作用范围，阵内连线随插剑变化。[查看训练场实机画面](art_source/vfx/lingyuan-jade/training.png)
+凌渊的剑气、护剑与剑阵沿用青白菱纹和流光。定岳剑阵的圆形外沿标示作用范围，阵内连线随插剑变化。[查看训练场实机画面](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/vfx/lingyuan-jade/training.png)
 
-赤霄的战刃以朱漆纹和金色刃线标出挥砍方向。断岳斩起手锁定 100° 扇区，削盾时出现裂纹，全破时飞出碎片。赤霄反锋的两道金线标出 2.2 格中轴，反击附带眩晕时中线亮白。破军无回的外圈标出落区，内圈随跳跃进度扩张。获准再跃时，刀环才会升起。[训练场实机画面](art_source/vfx/chixiao/training.png) · [断岳斩双视角对照](art_source/vfx/chixiao/q-comparison.png)
+赤霄的战刃以朱漆纹和金色刃线标出挥砍方向。断岳斩起手锁定 100° 扇区，削盾时出现裂纹，全破时飞出碎片。赤霄反锋的两道金线标出 2.2 格中轴，反击附带眩晕时中线亮白。破军无回的外圈标出落区，内圈随跳跃进度扩张。获准再跃时，刀环才会升起。[训练场实机画面](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/vfx/chixiao/training.png) · [断岳斩双视角对照](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/vfx/chixiao/q-comparison.png)
 
-寒泽的冰锥、霜盾、冰墙、裂冰与极域沿用玄霜冰晶与极光流纹。千里冰封外圈、绝对零度预警与冰墙边界贴合实际作用范围。[查看训练场实机画面](art_source/vfx/hanze-animated/training.png)
+寒泽的冰锥、霜盾、冰墙、裂冰与极域沿用玄霜冰晶与极光流纹。千里冰封外圈、绝对零度预警与冰墙边界贴合实际作用范围。[查看训练场实机画面](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/vfx/hanze-animated/training.png)
 
 铆钉持锤时按 `V` 检视冲击锤，可在按键设置中改绑。攻击会立即打断检视。侧表显示蓄压、牵引、惯性和护盾状态。铆钉重砸命中时有轻微镜头滚转，落霞的满弓提示位于弦扣旁。客户端启动参数 `-Dmyriad.rivetCameraStrength=0` 可关闭重砸的镜头滚转，锤身仍保留命中顿挫。
 

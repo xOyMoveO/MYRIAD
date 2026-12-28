@@ -18,4 +18,4 @@
 
 运行时短刷新包只延续有限寿命，循环动画取连续世界时间；领域实例、警示已完成时间、针体端点、命中和结束均由相应生产事件提供。预览用于检查这些网格的形状和阶段，不替代客户端视角、多人延迟或真实场景可读性验收。
 
-训练场实机截图 · [一秒之外](tp-ra-open.png) · [随行秒域](tp-eb-follow.png) · [终刻贯穿蓄力](tp-rb-corridor.png) · [出剑](tp-rb-slash.png)
+训练场实机截图 · [一秒之外](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-ra-open.png) · [随行秒域](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-eb-follow.png) · [终刻贯穿蓄力](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-rb-corridor.png) · [出剑](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-rb-slash.png)

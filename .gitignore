@@ -65,3 +65,23 @@ __pycache__/
 *.pem
 *.key
 *.p12
+
+### Local client captures and acceptance recordings ###
+/art_source/*/client/**/*.mp4
+/art_source/ui/preview/**/*.jpg
+/art_source/experience/**/*.png
+/art_source/rivet-magnetic/acceptance/**/*.jpg
+/art_source/rivet-magnetic/acceptance/**/*.png
+/art_source/cendu/client/*.png
+/art_source/fenjue/client/*.png
+/art_source/yinzhe-gu/client/*.png
+/art_source/huzuo-huwei/client/*.jpg
+/art_source/huzuo-huwei/client/swap-*.png
+/art_source/qinuo-orbit/client/**/*.jpg
+/art_source/qinuo-orbit/client/sky-armor/*.png
+/art_source/keheng/vfx/tp-*.png
+/art_source/vfx/*/training.png
+/art_source/vfx/chixiao/q-comparison.png
+/art_source/yike/vfx/prism-training.png
+/art_source/classic/client.png
+/art_source/weapon-finishes/client-weapons.png

@@ -37,7 +37,7 @@ A1 验证使用协议 70，Minecraft 26.3。使用自动化输入与合成场地
 | E4 | 同刻多人回应、同选幂等、改选、旧序号、跨局、过期及回退沿用服务端专项。状态测试覆盖未学大招、真实冷却、到零消失、法力恢复、错误类别、共享预算及身份过滤 |
 | E5 | 使用 `dev-session.py up --mode duo --arena 3v3`，H 邀约同队，四名 AI 补位。侧键 5 开图，单击 (336.5, 112.5) 的固定首领营地。队友 M 切换开图，长按选择赶来，重新指向同一标记后用 8、3、回车改选无法支援，再单击改为收到。序号 6 的三次回读均为 1 人，余时依次为 71、61、41 tick，随后过期。状态区第一次点按未发送，第二次分享回城意向。反向纯键盘用 Tab 选首领、回车发送，另一端用临时键绑定开图、Tab 和回车回应序号 9。退出后两端持键、会话进程均为零 |
 
-[三态回应画面](../../art_source/experience/map/tactical-reply.png) · [常驻图人数、方向和状态提示](../../art_source/experience/map/tactical-guidance.png)
+[三态回应画面](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/tactical-reply.png) · [常驻图人数、方向和状态提示](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/tactical-guidance.png)
 
 ### 回退与后续依赖
 
@@ -56,7 +56,7 @@ A2 验证使用协议 71。服务器以对局标定版本、玩家席位、阵�
 点击敌方时只提交原位置、视角会话与观察刻。服务器先匹配该接收者的历史授权，再检查当前可见性。历史中断、切换跟随、失效会话或失去视野均不得自动改为集合。服务端 `-Dmyriad.disableMapIntel=true` 退回 A1，并继续使用原裂隙蟹提示。客户端与服务端须同时更新。
 
 - 构建、`tactical_map`、`rift_crab_minimap` 与客户端 56,433 条断言通过。专项覆盖无权限收件、越权会话、伪造坐标、入草松键、隐身、重新出现、点击后移动、丢帧、重复帧、过期、旋转与重叠位置。首轮把隔离适配器当成普通构建任务，Gradle 未找到任务。改用独立构建和标准会话入口后通过。
-- 合成 3v3 双人提前开局，固定观察者 (320.5, 51.5)。敌方 (336.5, 46.5) 可见，点选形成同坐标进攻，另一阵营没有收到该信号。敌人进入草丛并移到 (339.5, 53.5)，观察者两次收到的敌方列表都为空，问号仍在 (336.5, 46.5)，随后消失。另一次从 (336.5, 44.5) 进草，记录[可见](../../art_source/experience/map/sight-visible.png)、[最后位置](../../art_source/experience/map/sight-memory.png)、[草内隐藏](../../art_source/experience/map/sight-hidden.png)三态，移到远处的对照同样没有敌方字段。
+- 合成 3v3 双人提前开局，固定观察者 (320.5, 51.5)。敌方 (336.5, 46.5) 可见，点选形成同坐标进攻，另一阵营没有收到该信号。敌人进入草丛并移到 (339.5, 53.5)，观察者两次收到的敌方列表都为空，问号仍在 (336.5, 46.5)，随后消失。另一次从 (336.5, 44.5) 进草，记录[可见](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/sight-visible.png)、[最后位置](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/sight-memory.png)、[草内隐藏](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/sight-hidden.png)三态，移到远处的对照同样没有敌方字段。
 - 维持个人 HUD 的已有布局，避免覆盖团队栏。可选旋转只作用于常驻图。正式底图、头像拥挤、复杂高差、完整图腾切换、真实跟随跨维度仍需专项或人工验收。A3 只能采用 AI 自身可用观测和公开导航节点，不读取任何个人地图记忆。
 
 ## A3 远程协作与听觉提示
@@ -73,7 +73,7 @@ A2 验证使用协议 71。服务器以对局标定版本、玩家席位、阵�
 **当前协议为 73。** 战术信号使用的协议 72 及更早版本均需双端同步升级，以支持死亡观战的队友战斗数据。客户端不会自行补齐缺失的敌人、营地、计时或雾层数据。显示偏好不改变服务端视野、AI 行为或系统警报。
 
 - E1–E5 沿用前述专项和合成场地。完整构建、客户端 56,443 条断言（地图 947 条）、`tactical_map`、`rift_crab_minimap`、`team_hud`、`ai_strategy`、`ai_perception` 均通过。首次编译发现当前 EditBox 没有 setFilter，改为应用前校验 RGB。首次服务端回归中，超出单精度半格精度范围的坐标使授权位置与落点失配。将敌方接触点和记忆位置改为双精度，增加绝对坐标超过 1,100 万格的编解码断言，复跑构建、地图专项和客户端检查通过。其余四项使用同阶段修正前的独立 XML。
-- E6–E7 双端同队。低配一端启用旋转、红绿色觉辅助、静音与切换开图。收到撤退信号时未提交音频，键盘仍可回应。真人席位与 AI 各回应一次，合计 2，塔警报仍显示。另一端开图过渡内点击未产生信号。设置中修改低配和配色后取消，原选项保持。隐藏队友后，该端未显示队友序号 2，仍能发出序号 3。解除后重新显示尚未过期的 2。独立断言覆盖同类合并、同名身份、单人过滤保存、布局重置和解除。[低配地图与警报](../../art_source/experience/map/low-effects.png) · [信号过滤入口](../../art_source/experience/map/player-filters.png)
+- E6–E7 双端同队。低配一端启用旋转、红绿色觉辅助、静音与切换开图。收到撤退信号时未提交音频，键盘仍可回应。真人席位与 AI 各回应一次，合计 2，塔警报仍显示。另一端开图过渡内点击未产生信号。设置中修改低配和配色后取消，原选项保持。隐藏队友后，该端未显示队友序号 2，仍能发出序号 3。解除后重新显示尚未过期的 2。独立断言覆盖同类合并、同名身份、单人过滤保存、布局重置和解除。[低配地图与警报](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/low-effects.png) · [信号过滤入口](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/player-filters.png)
 - E8 服务端专项按 128×128 合成标定、六席、8 次预热和 24 次采样，地图更新耗时中位数 1.846 ms，P95 为 2.297 ms。一名可见敌人的完整情报载荷 199 字节，隐藏后的无变更雾层增量 35 字节。独立的信号快照 12 条共 622 字节。以上均不含传输帧头和压缩，不能当作整局平均流量。
 
 ### 客户端采样
@@ -95,10 +95,10 @@ A2 验证使用协议 71。服务器以对局标定版本、玩家席位、阵�
 
 | 场景 | 修复前 | 修复后 |
 | --- | --- | --- |
-| 右上常驻，中央六人，目标信号与营地相邻 | [原图](../../art_source/experience/map/compact-before.png) | [原图](../../art_source/experience/map/compact-after.png) |
-| 位置自定，缩放 125%，低配、旋转、红绿色觉辅助 | [世界血条盖住头像](../../art_source/experience/map/compact-rotated-before.png) | [血条位于底图下层](../../art_source/experience/map/compact-rotated-after.png) |
+| 右上常驻，中央六人，目标信号与营地相邻 | [原图](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/compact-before.png) | [原图](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/compact-after.png) |
+| 位置自定，缩放 125%，低配、旋转、红绿色觉辅助 | [世界血条盖住头像](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/compact-rotated-before.png) | [血条位于底图下层](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/compact-rotated-after.png) |
 
-客户端接入本地集成服务器，在 160×122 格合成平地上加载樱隙底图、单路兵线、塔、泉水、营地和两个阵营。一个真实客户端和五个受控服务器席位。落霞与朔沿 X 轴反向往返，每刻移动 0.4 格。等待 42 刻后，连续采三组，每组 80 刻。按键[展开地图](../../art_source/experience/map/expanded-classic.png)后松开，客户端已退出展开状态。
+客户端接入本地集成服务器，在 160×122 格合成平地上加载樱隙底图、单路兵线、塔、泉水、营地和两个阵营。一个真实客户端和五个受控服务器席位。落霞与朔沿 X 轴反向往返，每刻移动 0.4 格。等待 42 刻后，连续采三组，每组 80 刻。按键[展开地图](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/expanded-classic.png)后松开，客户端已退出展开状态。
 
 | 指标 | 修复前 1 / 2 / 3 | 修复后 1 / 2 / 3 |
 | --- | --- | --- |
