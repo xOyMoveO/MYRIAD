@@ -3897,5 +3897,15 @@
   "lobby.myriad.missing_map": "Preview unavailable",
   "lobby.myriad.rules.3v3": "Six confirmations. One lane, two towers per side, jungle camps and a crystal. Two or four may propose a smaller match.",
   "lobby.myriad.rules.5v5": "Ten confirmations. Push three lanes, take towers and camps, then destroy the crystal or win on the timed objective.",
-  "lobby.myriad.rules.ai": "Voluntary Cherry Rift 3v3 with AI fill. Real lanes, tower order and crystal objectives apply."
+  "lobby.myriad.rules.ai": "Voluntary Cherry Rift 3v3 with AI fill. Real lanes, tower order and crystal objectives apply.",
+  "archive.myriad.showcase": "Showcase",
+  "archive.myriad.random": "Random",
+  "archive.myriad.setDefault": "Set default",
+  "archive.myriad.current": "Lobby",
+  "archive.myriad.profile": "Profile",
+  "archive.myriad.recentPlayers": "Recent players",
+  "archive.myriad.teamSize": "Party  %s / %s",
+  "archive.myriad.emptySlot": "+ Invite",
+  "archive.myriad.viewHero": "Profile",
+  "archive.myriad.showcaseSaveFailed": "Could not save this hero. Showcase unchanged."
 }

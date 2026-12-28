@@ -107,6 +107,12 @@ public final class InterfaceAudio {
         }
     }
 
+    /** Only the local presentation stage opts in, without changing a draft or triggering gameplay. */
+    public static void showcase(String role) {
+        skipHero();
+        if (Astral.enabled() && Option.HERO_VOLUME.on()) hero(Cue.SELECT, role);
+    }
+
     public static void skipHero() {
         Cue cue = POLICY.active(MenuMotion.nowMs());
         if (cue != null && cue.hero()) clearVoice();

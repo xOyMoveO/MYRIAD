@@ -3849,5 +3849,15 @@
   "lobby.myriad.missing_map": "无地图预览",
   "lobby.myriad.rules.3v3": "六人确认后开局。单路推进、每方两塔，争夺野区并摧毁水晶。两人或四人可提议少人局。",
   "lobby.myriad.rules.5v5": "十人全员确认。沿三路拆塔，争夺野区资源，摧毁敌方水晶或按地图限时目标取胜。",
-  "lobby.myriad.rules.ai": "樱隙前线 3v3，真人自愿加入，AI 补足六席。共用正式路线、塔序和水晶规则。"
+  "lobby.myriad.rules.ai": "樱隙前线 3v3，真人自愿加入，AI 补足六席。共用正式路线、塔序和水晶规则。",
+  "archive.myriad.showcase": "更换展示角色",
+  "archive.myriad.random": "随机展示",
+  "archive.myriad.setDefault": "设为默认",
+  "archive.myriad.current": "大厅",
+  "archive.myriad.profile": "个人资料",
+  "archive.myriad.recentPlayers": "最近队友",
+  "archive.myriad.teamSize": "我的队伍  %s / %s",
+  "archive.myriad.emptySlot": "＋  邀请队友",
+  "archive.myriad.viewHero": "查看档案",
+  "archive.myriad.showcaseSaveFailed": "偏好保存失败，未更改展示角色。"
 }

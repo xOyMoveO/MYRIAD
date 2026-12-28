@@ -94,7 +94,13 @@ public final class HeroJournal {
     }
 
     public CharacterType showcase() { return CharacterType.byId(showcase); }
-    void showcase(CharacterType role) { showcase = role.getId(); save(); }
+    boolean showcase(CharacterType role) {
+        String old = showcase;
+        showcase = role.getId();
+        if (save()) return true;
+        showcase = old;
+        return false;
+    }
     public void remember(String role) {
         if (CharacterType.byId(role) == null || !recent.isEmpty() && role.equals(recent.getFirst())) return;
         recent.remove(role);

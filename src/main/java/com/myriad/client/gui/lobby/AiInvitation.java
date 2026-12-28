@@ -52,7 +52,7 @@ public final class AiInvitation {
 
     private static boolean page(Screen s) {
         return s instanceof LobbyScreen || s instanceof PartyScreen || s instanceof HeroArchiveScreen
-                || s instanceof TrainScreen || s instanceof ClientOptionsScreen || s instanceof Focus;
+                || s instanceof TrainScreen || s instanceof ShowcaseDrawer || s instanceof ClientOptionsScreen || s instanceof Focus;
     }
 
     public static void register() {
