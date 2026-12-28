@@ -5,6 +5,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
+/** duration is the total length of the active timer (transition first, then swap cooldown). */
 public record TwinViewPayload(long sequence,int body,int hp,int max,int reserve,int distance,int bearing,int yaw,int q1,int w1,int e1,int q2,int w2,int e2,int r,int swap,int progress,int duration,int mode,int alert,int solo,int channel,int fatigue,int lesson,int mark,int finish,int recast,int uses,int attack,int command) implements CustomPacketPayload {
     public static final Type<TwinViewPayload> TYPE=new Type<>(Identifier.parse("myriad:twin_view"));
     public static final StreamCodec<FriendlyByteBuf,TwinViewPayload> CODEC=StreamCodec.of(

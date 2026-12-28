@@ -17,6 +17,7 @@ final class Partner {
     final TwinState s;
     int mode,priorLevel,stalled;
     long recall;
+    private double fallSpeed;
     Vec3 destination,last,waypoint;
     boolean walking,blocked;
     Partner(TwinState state) { s=state; }
@@ -98,6 +99,15 @@ final class Partner {
             }
             recall=0;
         }
+        // NoAI actors do not travel under vanilla gravity. A jump during possession
+        // can otherwise strand the old body in mid-air, even on a hold order.
+        if (fallSpeed>0 || !AbilityTargeting.supported(p,a.position())) {
+            if (!s.level.hasChunkAt(a.blockPosition())) return;
+            fallSpeed=Math.min(3.92,(fallSpeed+.08)*.98);
+            a.move(MoverType.SELF,new Vec3(0,-fallSpeed,0));
+            if (!a.onGround()) return;
+        }
+        fallSpeed=0;
         if (mode==1 || a.controlled() || s.show!=null || recall>0) return;
         var goal=mode==0?p.position().subtract(s.forward().scale(2)):destination;
         if (goal==null || goal.distanceToSqr(a.position())<.36) {

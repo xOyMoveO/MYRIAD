@@ -117,10 +117,10 @@ public final class HeroStageGarb {
                 kit.part(model.head, "visor", 2f, -4f, -4.35f, sway * 0.5f, 0f, 0f, 1f, 1f);
                 for (int side : new int[]{-1, 1}) {
                     ModelPart armBone = side > 0 ? model.leftArm : model.rightArm;
-                    kit.part(side > 0 ? model.leftLeg : model.rightLeg, "boot", 0f, 10f, 0f, 0f, 0f, 0f, 1f, 1f);
+                    kit.part(side > 0 ? model.leftLeg : model.rightLeg, "trouser", side*.16f, 4f, 0f, 0f, 0f, 0f, 1f, 1f);
+                    kit.part(armBone, "sleeve", side, 2.3f, 0f, 0f, 0f, 0f, 1f, 1f);
+                    kit.part(side > 0 ? model.leftLeg : model.rightLeg, "boot", side*.16f, 9.9f, 0f, 0f, 0f, 0f, 1f, 1f);
                     kit.part(model.body, "wing", side * 4.2f, 3f, 4f, 0.22f + sway * 0.5f, 0f, side * (0.38f + sway * 0.5f), 1f, 1.12f);
-                    kit.part(armBone, "arm", side * 0.75f, 7f, 0f, 0f, 0f, 0f, 1f, 1f);
-                    kit.part(armBone, "pod", side * 1.25f, 1f, 0f, sway * 0.5f, 0f, 0f, 1f, 1f);
                 }
             }
             case YINZHE -> {
@@ -130,8 +130,8 @@ public final class HeroStageGarb {
                 kit.part(model.head, "hair", 0f, 0.2f, 4.7f, 0.08f + sway, 0f, sway * 0.5f, 1.02f, 1.06f);
                 kit.part(model.leftLeg, "skirt", 0.10f, 4.1f, 0f, 0.04f, 0f, -sway * 0.45f, 1.01f, 1.02f);
                 kit.part(model.rightLeg, "skirt", -0.10f, 4.1f, 0f, 0.04f, 0f, sway * 0.45f, 1.01f, 1.02f);
-                kit.part(model.leftArm, "sleeve", 0.6f, 1.5f, 0f, 0f, 0f, 0f, 0.88f, 0.94f);
-                kit.part(model.rightArm, "sleeve", -0.6f, 1.4f, 0f, 0f, 0f, 0f, 1.03f, 1.03f);
+                kit.part(model.leftArm, "sleeve", 1f, 1.65f, 0f, 0f, 0f, 0f, 1f, 1f);
+                kit.part(model.rightArm, "sleeve", -1f, 1.65f, 0f, 0f, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "mother", 0f, 3.6f + bob, 3.55f, 0.06f, 0f, sway * 0.5f, 0.95f, 0.95f);
             }
             case JIE -> {

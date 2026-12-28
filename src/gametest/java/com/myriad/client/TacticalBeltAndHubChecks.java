@@ -137,6 +137,8 @@ public final class TacticalBeltAndHubChecks {
         }
         var beltDefaults = HudLayoutConfig.defaults(Element.BELT);
         var combatDefaults = HudLayoutConfig.defaults(Element.COMBAT);
+        h.assertTrue(TacticalBeltAndHubChecks.class.getResource("/assets/myriad/textures/gui/twin_swap.png") != null,
+                "Dedicated twin swap atlas is packaged");
         h.assertTrue(beltDefaults.x() == 0F && beltDefaults.y() == 1F,
                 "Tactical belt defaults to lower-left corner");
         h.assertTrue(combatDefaults.x() == .50F && combatDefaults.y() == 1F,
@@ -163,6 +165,24 @@ public final class TacticalBeltAndHubChecks {
                     || cb.bottom() <= beltBounds.y() - CombatHudLayout.GAP
                     || cb.y() >= beltBounds.bottom() + CombatHudLayout.GAP;
             h.assertTrue(disjoint, "Combat panel and lower-left tactical belt never overlap at " + size[0] + "x" + size[1]);
+            for (float anchor : new float[]{0, .5f, 1}) {
+                for (float scale : new float[]{.75f, 1, 1.5f}) {
+                    var panel = CombatHudLayout.atCentered(size[0],size[1],anchor,1,scale,3,0,false,beltBounds);
+                    Bounds swap = CombatHudLayout.twinSwap(panel,size[0],size[1],beltBounds);
+                    h.assertTrue(swap != null && swap.x() >= 0 && swap.y() >= 0
+                                    && swap.right() <= size[0] && swap.bottom() <= size[1],
+                            "Twin swap stays in view at "+size[0]+"x"+size[1]+" scale "+scale);
+                    for (Bounds obstacle : new Bounds[]{panel.bounds(),beltBounds}) {
+                        h.assertTrue(swap.right() <= obstacle.x() || swap.x() >= obstacle.right()
+                                        || swap.bottom() <= obstacle.y() || swap.y() >= obstacle.bottom(),
+                                "Twin swap clears skill panel and belt");
+                    }
+                    if (anchor == .5f && scale == 1 && size[0] >= 427) {
+                        h.assertTrue(swap.right() < cb.x() && cb.x()-swap.right() <= 4 && swap.bottom() == cb.bottom(),
+                                "Twin swap sits immediately left of the portrait");
+                    }
+                }
+            }
             if (size[0] >= 427) {
                 h.assertTrue(Math.abs((cb.x() + cb.right()) - size[0]) <= 1
                                 && cb.bottom() == size[1] - CombatHudLayout.GAP,

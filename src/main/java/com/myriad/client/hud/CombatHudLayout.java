@@ -139,6 +139,30 @@ public final class CombatHudLayout {
                 fittedScale, rawWidth, rawHeight, compact, attackRow, roleTop, controlTop, bodyTop, xpTop);
     }
 
+    /** Screen-space slot beside the portrait. Keep the main panel centered as the twins change state. */
+    public static Bounds twinSwap(Layout panel, int width, int height, Bounds belt) {
+        Bounds b = panel.bounds();
+        int size = Math.max(16, Math.round(50 * panel.scale()));
+        int gap = Math.max(2, Math.round(3 * panel.scale()));
+        int y = b.bottom() - size;
+        Bounds left = new Bounds(b.x() - gap - size, y, size, size);
+        if (fits(left, width, height, belt)) return left;
+        Bounds right = new Bounds(b.right() + gap, y, size, size);
+        if (fits(right, width, height, belt)) return right;
+        // The editor can stretch the panel all the way across the viewport.
+        Bounds above = new Bounds(b.x(), b.y() - size - gap, size, size);
+        if (fits(above, width, height, belt)) return above;
+        Bounds below = new Bounds(b.x(), b.bottom() + gap, size, size);
+        return fits(below, width, height, belt) ? below : null;
+    }
+
+    private static boolean fits(Bounds slot, int width, int height, Bounds belt) {
+        if (slot.x() < 0 || slot.right() > width || slot.y() < 0 || slot.bottom() > height) return false;
+        return belt == null || belt.width() == 0 || belt.height() == 0
+                || slot.x() >= belt.right() + 2 || slot.right() <= belt.x() - 2
+                || slot.y() >= belt.bottom() + 2 || slot.bottom() <= belt.y() - 2;
+    }
+
     private static int clampedCenteredX(int width, float xAnchor, int drawnWidth) {
         int wantedX = Math.round(width * xAnchor - drawnWidth * 0.5F);
         return Math.clamp(wantedX, GAP, Math.max(GAP, width - GAP - drawnWidth));

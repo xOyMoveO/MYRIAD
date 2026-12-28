@@ -42,7 +42,7 @@ public final class TwinState {
     long sequence=++epoch, ready, ban, arrival, trickReady, hasteUntil, bridgeHaste, rollUntil,
             veilUntil, disguise, ambush, leap, ropeUntil, lineUntil, alarm, warning, busy, last=-1;
     long pressed=-1, toggle, lastInput, launch;
-    int lesson;
+    int lesson, swapDuration;
     double work;
     TwinRules.Switch transition;
     LivingEntity rope;
@@ -312,7 +312,8 @@ public final class TwinState {
         sequence=++epoch;
         pressed=-1;
         if (!forced) {
-            ready=now()+transition.cooldown();
+            swapDuration=transition.cooldown();
+            ready=now()+swapDuration;
             close=transition.close();
             if (transition.lockUltimate()) ban=now()+40;
             arrival=close?now()+40:0;
@@ -412,7 +413,7 @@ public final class TwinState {
         return new TwinViewPayload(sequence,wei?1:0,Math.round(p.getHealth()),Math.round(p.getMaxHealth()),Math.round(reserve),
                 (int)Math.round(vec.length()),(int)Math.toDegrees(Math.atan2(-vec.x,vec.z)),actor==null?0:(int)actor.getYRot(),
                 cd(2,false),cd(3,false),cd(e,false),cd(2,true),cd(3,true),cd(e,true),cd(r,wei),left(ready),
-                transition==null?0:(int)Math.ceil(work),transition==null?0:transition.ticks(),partner.mode,flags,
+                transition==null?0:(int)Math.ceil(work),transition==null?(ready>now()?swapDuration:0):transition.ticks(),partner.mode,flags,
                 left(solo.deadline),solo.channel,left(solo.fatigue),TrainingGround.isTraining(p)?lesson+1:0,
                 marked==null?0:left(marked.until),marked==null?0:left(marked.applause),recast,company.swaps,
                 (wei?attack.wei:attack.zuo).count,pressed<0?0:(int)(now()-pressed));

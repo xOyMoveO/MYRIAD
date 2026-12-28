@@ -36,6 +36,16 @@ public abstract class MyriadCameraMixin {
         if (eye!=null) setPosition(eye);
     }
 
+    // Pull back before the vanilla terrain clip, so a wall still stops the camera.
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method="alignWithEntity", at=@At(value="INVOKE",
+            target="Lnet/minecraft/client/Camera;getMaxZoom(F)F"), index=0)
+    private float myriad$armorDistance(float distance) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (MatchScene.cinematic() || mc.player == null || mc.getCameraEntity() != mc.player) return distance;
+        float scale = com.myriad.client.state.QinuoClient.scale(mc.player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        return distance * (1 + .58f * (scale-1));
+    }
+
     @ModifyArgs(method="alignWithEntity",at=@At(value="INVOKE",target="Lnet/minecraft/client/Camera;setRotation(FF)V"))
     private void myriad$channelCamera(Args args) {
         CameraAngles event=new CameraAngles(args.get(0),args.get(1));

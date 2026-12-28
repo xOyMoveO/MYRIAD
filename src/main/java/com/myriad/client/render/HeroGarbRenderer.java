@@ -21,6 +21,8 @@ import com.myriad.client.LobbyClient;
 import com.myriad.client.firstperson.AttackTrailRenderer;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.state.ClientPreferences;
+import com.myriad.client.state.QinuoClient;
+import static com.myriad.client.state.QinuoClient.phase;
 import com.myriad.client.state.LuoxiaPoseClient;
 import com.myriad.client.state.YikeClientState;
 import com.myriad.registry.ModItems;
@@ -110,7 +112,8 @@ public final class HeroGarbRenderer {
                     "opera_wei_arm","opera_wei_leg","opera_wei_ribbon")),
             Map.entry("qinuo",List.of("qinuo_garb_hair","qinuo_garb_visor","qinuo_garb_terminal",
                     "qinuo_garb_jacket","qinuo_garb_boot","qinuo_garb_wing","qinuo_garb_spine",
-                    "qinuo_garb_pod","qinuo_garb_mask","qinuo_garb_arm","qinuo_garb_blade")),
+                    "qinuo_garb_pod","qinuo_garb_mask","qinuo_garb_arm","qinuo_garb_blade",
+                    "qinuo_garb_sleeve","qinuo_garb_trouser","qinuo_garb_greave","qinuo_garb_chest","qinuo_garb_booster")),
             Map.entry("yinzhe", YINZHE_PARTS),
             Map.entry("jie", JIE_PARTS),
             Map.entry("shuo", SHUO_PARTS),
@@ -124,25 +127,23 @@ public final class HeroGarbRenderer {
 
     private HeroGarbRenderer() {}
 
-    /**
-     * Hooked at HEAD of ItemInHandLayer.submitArmWithItem. Never cancels vanilla held-weapon submission.
-     */
-    public static void submit(
+    /** Returns true when the costume replaces the vanilla held item. */
+    public static boolean submit(
             Object parent, ArmedEntityRenderState state, ItemStack item, HumanoidArm arm,
             PoseStack stack, SubmitNodeCollector out, int light) {
         if (!(parent instanceof PlayerModel model) || arm != state.mainArm
                 || !(state instanceof AvatarRenderState avatar)
                 || avatar.isInvisible || avatar.isSpectator || !ClientDataHolder.modEnabled()) {
-            return;
+            return false;
         }
         var mc = Minecraft.getInstance();
         if (mc.level == null || !(mc.level.getEntity(avatar.id) instanceof AbstractClientPlayer actor)
                 || !actor.isAlive()) {
-            return;
+            return false;
         }
-        if (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return;
+        if (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return false;
         double distance = mc.player == null ? 0.0 : mc.player.distanceTo(actor);
-        if (distance > 32.0) return;
+        if (distance > 32.0 && QinuoClient.armor(actor, state.ageInTicks % 1) == 0) return false;
 
         float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);
         boolean local = actor == mc.player;
@@ -178,7 +179,7 @@ public final class HeroGarbRenderer {
         }
         if (item.is(ModItems.RED_THREAD.get())) {
             var look=com.myriad.client.state.TwinClient.pose(actor.getId());
-            if (look==null) return;
+            if (look==null) return false;
             boolean wei=look.wei();
             var kit=new GarbKit(actor,ModItems.RED_THREAD.get(),wei?"opera_wei_":"opera_zuo_",stack,out,light);
             float idle=reduced?0:(float)Math.sin((actor.tickCount+partial)*.15)*.13f;
@@ -195,27 +196,14 @@ public final class HeroGarbRenderer {
                 if (main || wei) weapon.part(bone,wei?(main?"opera_long":"opera_short"):"red_thread",sign,9,-2.4f,.34f,0,(wei?2.05f:.83f)*sign,.87f,.87f);
             }
             if (look.solo()) weapon.part(model.body,wei?"opera_zuo_mask":"opera_wei_mask",10,3+idle*5,-1,0,-.2f,idle,.68f,.68f);
-            return;
+            return false;
         }
         if (item.is(ModItems.ORBIT.get())) {
-            if (!ClientPreferences.Option.QINUO_COSMETICS.on()) return;
+            if (!ClientPreferences.Option.QINUO_COSMETICS.on()) return false;
             var kit=new GarbKit(actor,ModItems.ORBIT.get(),"qinuo_garb_",stack,out,light);
-            float lock=com.myriad.client.state.QinuoClient.armor(actor.getId(),actor.level().getGameTime());
-            float idle=reduced?0:(float)Math.sin((actor.tickCount+partial)*.12)*.095f;
-            kit.part(model.body,"jacket",0,6,0,0,0,0,1,1);
-            kit.part(model.body,"spine",0,6,3,0,0,0,1,1);
-            kit.part(model.leftArm,"terminal",.8f,8,0,0,0,0,1,1);
-            kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
-            kit.part(model.head,"visor",2,-4,-4.35f,idle,0,0,1,1);
-            for (int side:new int[]{-1,1}) {
-                var armBone=side>0?model.leftArm:model.rightArm;
-                kit.part(side>0?model.leftLeg:model.rightLeg,"boot",0,10,0,0,0,0,1,1);
-                kit.part(model.body,"wing",side*(3.4f+2*lock),3,4,.22f+idle,0,side*(.25f+idle+lock*.68f),1,1+lock*.38f);
-                if (lock>.3f) kit.part(armBone,"arm",side*.75f,7,0,0,0,0,1,1);
-                if (lock>.48f) kit.part(armBone,"pod",side*1.25f,1,0,idle,0,0,1,1);
-            }
-            if (lock>.70f) kit.part(model.head,"mask",0,-4,0,0,0,0,1,1);
-            return;
+            float lock = QinuoClient.armor(actor, partial);
+            renderQinuo(kit, model, actor, partial, reduced, lock);
+            return lock >= .28f;
         }
         if (item.is(ModItems.QIANYA.get())) {
             if (ClientPreferences.Option.YINZHE_COSMETICS.on()) {
@@ -278,6 +266,7 @@ public final class HeroGarbRenderer {
                 renderKeheng(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
             }
         }
+        return false;
     }
 
     // =========================================================================
@@ -1063,8 +1052,63 @@ public final class HeroGarbRenderer {
     }
 
     // =========================================================================
-    // 6. SHUO (居合·朔) — Tied Topknot, Inky-Navy Wrap Collar, Floating Crescent Crest, Split Haori
+    // Qinuo — Sky Armor
     // =========================================================================
+    /** 18 ticks. Feet brace, chest and arms clamp in, then the visor drops and engines fan out. */
+    private static void renderQinuo(GarbKit kit, PlayerModel model, AbstractClientPlayer actor, float partial, boolean reduced, float lock) {
+        float idle = reduced ? 0 : (float)Math.sin((actor.tickCount+partial)*.12)*.07f;
+        float travel = reduced ? 0 : 1;
+        float legs = phase(lock, 0, .35f);
+        float hull = phase(lock, .13f, .55f);
+        float fists = phase(lock, .22f, .62f);
+        float racks = phase(lock, .34f, .74f);
+        float visor = phase(lock, .53f, .88f);
+        float wings = phase(lock, .57f, 1);
+        float recoil = travel * (float)Math.sin(Math.PI*phase(lock, .74f, 1));
+        if (hull < 1) kit.part(model.body,"jacket",0,6,0,0,0,0,1,1);
+        kit.part(model.body,"spine",0,6,3+lock,0,0,0,1,1);
+        if (fists < 1) kit.part(model.leftArm,"terminal",1,8,0,0,0,0,1,1);
+        if (visor < 1) {
+            kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
+            kit.part(model.head,"visor",2,-4,-4.65f,idle,0,0,1,1);
+        }
+        if (hull > 0) {
+            float gap = travel*(1-hull);
+            kit.part(model.body,"chest",0,6-5*gap,-11*gap,-.45f*gap,0,0,hull,hull);
+        }
+        for (int s : new int[]{-1,1}) {
+            var leg = s>0 ? model.leftLeg : model.rightLeg;
+            var arm = s>0 ? model.leftArm : model.rightArm;
+            if (legs < 1) {
+                kit.part(leg,"trouser",s*.16f,4,0,0,0,0,1,1);
+                kit.part(leg,"boot",s*.16f,9.9f,0,0,0,0,1,1);
+            }
+            if (legs > 0) {
+                float gap = travel*(1-legs);
+                kit.part(leg,"greave",s*(.94f+8*gap),6+3*gap,4*gap,0,0,-s*.7f*gap,legs,legs);
+            }
+            if (fists < 1) kit.part(arm,"sleeve",s,2.3f,0,0,0,0,1,1);
+            if (fists > 0) {
+                float gap = travel*(1-fists);
+                kit.part(arm,"arm",s*(1.36f+10*gap),6.65f+4*gap,-5*gap,-.58f*gap,s*gap,0,fists,fists);
+            }
+            if (racks > 0) {
+                float gap = travel*(1-racks);
+                kit.part(model.body,"pod",s*(9.1f+10*gap),.3f-10*gap+recoil*.8f,7*gap,
+                        -gap*.72f,s*.17f,s*(gap*.9f+.12f),racks,racks);
+            }
+            kit.part(model.body,"wing",s*(3.65f+3*lock),3,4+2*lock,.22f+idle,0,s*(.25f+idle+lock*1.75f),1,1+lock*.38f);
+            if (hull > 0) {
+                float roll = s*(.12f+wings*.68f+recoil*.15f+idle*.45f);
+                kit.part(model.body,"booster",s*(4+6.8f*wings),5-8*wings,6.7f+2*(1-wings),-.32f,0,roll,hull,hull);
+            }
+        }
+        if (visor > 0) {
+            float gap = travel*(1-visor);
+            kit.part(model.head,"mask",0,-4-10*gap,-3*gap,-gap*.53f,0,0,visor,visor);
+        }
+    }
+
     private static void renderYinzhe(PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
                                      float partial, boolean local, boolean reduced, double distance,
                                      PoseStack stack, SubmitNodeCollector out, int light) {
@@ -1092,8 +1136,8 @@ public final class HeroGarbRenderer {
         }
         kit.part(model.leftLeg, "skirt", .10f, 4.1f, 0f, 0.04f * f.speed(), 0f, -drift * .45f, 1.01f, 1.02f);
         kit.part(model.rightLeg, "skirt", -.10f, 4.1f, 0f, 0.04f * f.speed(), 0f, drift * .45f, 1.01f, 1.02f);
-        kit.part(model.leftArm, "sleeve", .6f, 1.5f, 0f, 0f, 0f, 0f, .88f, .94f);
-        kit.part(model.rightArm, "sleeve", -.6f, 1.4f, 0f, 0f, 0f, 0f, 1.03f, 1.03f);
+        kit.part(model.leftArm, "sleeve", 1f, 1.65f, 0f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.rightArm, "sleeve", -1f, 1.65f, 0f, 0f, 0f, 0f, 1f, 1f);
 
         // Dorsal Mother-Gu nest emblem escalating into the towering hovering Royal Gu King above crown during R-II Hive.
         if (hive) {

@@ -50,15 +50,20 @@ public final class OrbitRifleView {
         stack.pushPose();
         WeaponMicroMotion.apply(e,reduced?.08:.35,raise>0 || kick>0 || load>0);
         if (v.mode()==3 || v.assembly()>0) {
-            double close=v.mode()==3?1:Math.clamp((18-v.assembly())/12.0,0,1);
+            float lock=QinuoClient.armor(p,e.getPartialTick());
+            float close=QinuoClient.phase(lock,.16f,.62f);
+            float rack=QinuoClient.phase(lock,.32f,.74f);
+            float barrel=QinuoClient.phase(lock,.58f,.92f);
             for (int sign:new int[]{-1,1}) {
                 stack.pushPose();
-                stack.translate(sign*(.88-.32*close),-.69+.31*close,-.87+.042*kick);
+                double gap=reduced?0:1-close;
+                stack.translate(sign*(.58+.44*gap),-.38-.37*gap,-.87+.042*kick);
+                stack.rotate(Axis.ZP.rotation((float)(sign*.53*gap)));
                 stack.rotate(Axis.YP.rotation((float)(sign*.29)));
                 stack.rotate(Axis.XP.rotation(.16f));
-                part(e,"qinuo_garb_arm",0,0,0,.69f);
-                if (close>.48) part(e,"qinuo_garb_pod",0,.06,-.22,(float)(close*.68));
-                if (close>.66) part(e,sign<0?"orbit_suppress":"orbit_rail",0,.08,-.48,.56f);
+                if (close>0) part(e,"qinuo_garb_arm",0,0,0,.69f*close);
+                if (rack>0) part(e,"qinuo_garb_pod",sign*(1-rack)*.22,.06,-.22,rack*.59f);
+                if (barrel>0) part(e,sign<0?"orbit_suppress":"orbit_rail",0,.08,-.17-.31*barrel,.56f*barrel);
                 if (v.mode()==3 && v.w()>68) {
                     stack.rotate(Axis.YP.rotation((float)(sign*Math.sin((80-v.w())*.28))));
                     part(e,"qinuo_garb_blade",0,.12,-.81,1.42f);
@@ -67,6 +72,10 @@ public final class OrbitRifleView {
             }
         }
         if (v.mode()!=3) {
+            if (v.assembly()>0) {
+                float lower=QinuoClient.phase(QinuoClient.armor(p,e.getPartialTick()),0,.45f);
+                stack.translate(side*.25*lower,-.9*lower,.16*lower);
+            }
             if (raise>.08) for (int sign:new int[]{-1,1}) {
                 stack.pushPose();
                 stack.translate(sign*(1.13-.53*raise),.31+.07*raise,-1.46);

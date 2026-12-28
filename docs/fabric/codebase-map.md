@@ -56,6 +56,10 @@
 
 ---
 
+双生换身由 `character/skills/huzuo/TwinState` 结算转场和共享冷却，`Partner` 负责副身落地。`client/hud/TwinHud` 根据 `TwinViewPayload` 显示目标面具和倒计时，`CombatHudLayout.twinSwap` 负责头像旁的定位及腰带避让。
+
+奇诺的组装进度和模型比例见 `client/state/QinuoClient`。第三人称衣装、机甲分件和收枪姿势分别见 `client/render/HeroGarbRenderer`、`tools/assets/models/qinuo_armor.py` 和 `client/firstperson/WeaponBodyPose`。第一人称双炮见 `client/firstperson/ranged/OrbitRifleView`。
+
 战斗读数从 `client/hud/BattleScore` 追溯。摧晶局汇总 `client/overlay/MatchTabOverlay` 当前世界的席位击杀与对局时间，计时局直接读取个人快照的剩余刻数和胜负积分。
 
 ## 2. GameTest 目录（`src/gametest/java/com/myriad/`）

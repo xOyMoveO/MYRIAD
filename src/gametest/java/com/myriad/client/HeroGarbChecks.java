@@ -4,6 +4,7 @@ import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.client.render.HeroGarbMotion;
 import com.myriad.client.render.HeroGarbRenderer;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.QinuoClient;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.world.phys.Vec3;
@@ -21,7 +22,7 @@ public final class HeroGarbChecks {
         for (var entry : HeroGarbRenderer.ALL_GARB_PARTS.entrySet()) {
             String hero = entry.getKey();
             h.assertTrue(!entry.getValue().isEmpty(), "Registered garb parts for " + hero);
-            h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/textures/item/" + ("huzuo".equals(hero)?"opera_silk":"qinuo".equals(hero)?"qinuo_metal":hero+"_garb") + ".png") != null,
+            h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/textures/item/" + ("huzuo".equals(hero)?"opera_silk":hero+"_garb") + ".png") != null,
                     "Packaged garb texture for " + hero);
             for (String part : entry.getValue()) {
                 h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/models/item/" + part + ".json") != null,
@@ -29,6 +30,13 @@ public final class HeroGarbChecks {
                 h.assertTrue(HeroGarbChecks.class.getResource("/assets/myriad/items/" + part + ".json") != null,
                         "Packaged garb item definition: " + part);
             }
+        }
+
+        h.assertTrue(QinuoClient.armorScale(0)==1 && QinuoClient.armorScale(1)==2, "Sky Armor visual scale endpoints");
+        for (int i=1; i<=72; i++) {
+            float current=QinuoClient.armorScale(i/72f);
+            float previous=QinuoClient.armorScale((i-1)/72f);
+            h.assertTrue(current>=previous && current-previous<.03f, "Continuous Sky Armor scale "+i);
         }
 
         // 2. Toggle options default ON on visual settings page (page 2).

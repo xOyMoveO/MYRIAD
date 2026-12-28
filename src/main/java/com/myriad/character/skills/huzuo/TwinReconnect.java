@@ -15,7 +15,7 @@ public final class TwinReconnect {
     private record Body(Vec3 at,float yaw,float pitch,float hp,long root,long stun,long silence,
                         long burning,List<MobEffectInstance> effects) {}
     private record Seat(Object dimension,long time,boolean wei,Body current,Body other,Map<String,Long> cooldowns,
-                        long ready,long ban,boolean close,long fatigue,long deadline,Vec3 mask,
+                        long ready,int swapDuration,long ban,boolean close,long fatigue,long deadline,Vec3 mask,
                         boolean paid,UUID killer,int mode,Vec3 destination,int zuo,int weiHits,long zuoLast,long weiLast,
                         double zuoRecovery,double weiRecovery,float mana) {}
     public static void logout(ServerPlayer p) {
@@ -45,7 +45,7 @@ public final class TwinReconnect {
         }
         var a=s.attack;
         OFFLINE.put(s.p.getUUID(),new Seat(s.level.dimension(),s.now(),s.wei,save(s,true),save(s,false),cd,
-                s.ready,s.ban,s.close,s.solo.fatigue,s.solo.deadline,s.solo.mask,s.solo.paid,
+                s.ready,s.swapDuration,s.ban,s.close,s.solo.fatigue,s.solo.deadline,s.solo.mask,s.solo.paid,
                 s.solo.killer==null?null:s.solo.killer.getUUID(),s.partner.mode,s.partner.destination,
                 a.zuo.count,a.wei.count,a.zuo.last,a.wei.last,a.zuo.remaining,a.wei.remaining,s.data.getMana()));
     }
@@ -65,6 +65,7 @@ public final class TwinReconnect {
         long elapsed=Math.max(0,s.now()-seat.time);
         s.wei=seat.wei;
         s.ready=seat.ready;
+        s.swapDuration=seat.swapDuration;
         s.close=seat.close;
         s.ban=seat.ban;
         s.solo.paid=seat.paid;
