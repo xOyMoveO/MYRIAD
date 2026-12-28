@@ -746,7 +746,7 @@ public class GameManager {
                 PlayerDataProvider.set(player, new PlayerData());
             }
         }
-        if (ModState.isActiveFor(player) && phase == Phase.WAITING) GuideBook.give(player);
+        if (ModState.isActiveFor(player) && phase == Phase.WAITING) GuideBook.removeLegacy(player);
         Faction faction = factions.get(player.getUUID());
         if (TrainingGround.isTraining(player)
                 || (com.myriad.integration.RealmSession.isManaged()

@@ -1,7 +1,16 @@
 package com.myriad.client.gui.astral;
 
 import com.myriad.client.state.ClientPreferences.Option;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.IOException;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.LevelLoadTracker;
+import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.texture.TextureContents;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.font.FontManager;
 import net.minecraft.client.gui.screens.LoadingOverlay;
@@ -107,7 +116,6 @@ public final class Opening {
         private final double rate;
         private final Timeline timeline;
         private boolean running, ready;
-        private float firstTitleFrame = -1;
         private long last;
         private double elapsed;
 
@@ -128,7 +136,6 @@ public final class Opening {
             if (!ready || !title) elapsed = Math.min(4000, elapsed);
             ready = title;
             float t = timeline.advance(motion(), 1) * 7;
-            if (title && firstTitleFrame < 0) firstTitleFrame = t;
             if (t >= 7) stop();
             return t;
         }
@@ -139,6 +146,59 @@ public final class Opening {
             timeline.close();
             if (ready) UiSounds.skip.run();
         }
+    }
+
+    // Like the vanilla logo, these two textures must be available before the first pack reload.
+    public static void registerTextures(TextureManager manager) {
+        for (String name : new String[]{"starfield", "loading_crystal"}) {
+            var id = Identifier.fromNamespaceAndPath("myriad", "textures/gui/astral/" + name + ".png");
+            manager.registerAndLoad(id, new SimpleTexture(id) {
+                @Override public TextureContents loadContents(ResourceManager resources) throws IOException {
+                    if (resources.getResource(id).isPresent()) return super.loadContents(resources);
+                    try (var stream = Opening.class.getResourceAsStream("/assets/myriad/" + id.getPath())) {
+                        if (stream == null) throw new IOException("Missing loading texture " + id);
+                        return new TextureContents(NativeImage.read(stream), null);
+                    }
+                }
+            });
+        }
+    }
+
+    public static void terrain(GuiGraphicsExtractor g, LevelLoadTracker tracker) {
+        int w = g.guiWidth(), h = g.guiHeight();
+        float progress = tracker.hasProgress() ? tracker.serverProgress() : -1;
+        int value = percent(progress);
+        int y = h * 73 / 100;
+        emblem(g, w, h, .35f, 1);
+        var chunks = tracker.statusView();
+        if (chunks != null) {
+            // Keep the real chunk map, inset as a diamond mosaic above the status line.
+            int side = 2 * chunks.radius() + 1;
+            float cell = Math.min(w, h) * .088f / side;
+            g.pose().pushMatrix().translate(w * .5f, h * .577f).rotate(DIAGONAL)
+                    .scale(cell, cell).translate(-side * .5f, -side * .5f);
+            g.fill(0, 0, side, side, 0x66225370);
+            g.outline(0, 0, side, side, 0xb0e8c17a);
+            for (int x = 0; x < side; x++) for (int z = 0; z < side; z++) {
+                var status = chunks.get(x, z);
+                if (status == null) continue;
+                int color = status == ChunkStatus.FULL ? GOLD :
+                        net.minecraft.util.ARGB.srgbLerp(status.getIndex() / (float) ChunkStatus.FULL.getIndex(), 0xff194359, JADE);
+                g.fill(x, z, x + 1, z + 1, color);
+            }
+            g.pose().popMatrix();
+        }
+        var status = Component.translatable("multiplayer.downloadingTerrain");
+        if (value >= 0) status.append("  " + value + "%");
+        label(g, status, w / 2, y - Math.max(10, h / 19), w - 16, Math.max(1, h / 320f), WHITE);
+        progressBar(g, w, h, y, value < 0 ? -1 : progress);
+    }
+
+    private static void emblem(GuiGraphicsExtractor g, int w, int h, float center, float growth) {
+        int size = Math.round(Math.min(w * .54f, h * .34f) * growth);
+        int bob = motion() && Option.UI_BACKGROUND.on() && !Option.FLASH_LIMIT.on()
+                ? Math.round(size * .018f * (float) Math.sin(System.nanoTime() / 750000000.0)) : 0;
+        image(g, "loading_crystal", (w - size) / 2, Math.round(h * center) - size / 2 + bob, size, size);
     }
 
     /** One instance per vanilla reload. F3+T neither restarts nor acquires the first title's clock. */
@@ -168,17 +228,16 @@ public final class Opening {
             float t = intro == null ? 7 : intro.advance(false);
             int value = percent(progress);
             boolean ready = textReady();
-            float sky = (ready || Minecraft.getInstance().isGameLoadFinished()) && hasTexture("starfield")
-                    ? 0.78f * ease(ms / 650f) : 0f;
             g.nextStratum();
-            backdrop(g, w, h, Math.min(4, t), sky);
-            crystal(g, w, h, Math.min(4, t), finished ? 1 : value < 0 ? -1 : progress);
+            backdrop(g, w, h, Math.min(4, t), .84f);
+            emblem(g, w, h, .41f, .9f + .1f * ease(t / 4));
             int y = h * 81 / 100;
             if (!finished) progressBar(g, w, h, y, value < 0 ? -1 : progress);
             if (!ready) return;
             float scale = Math.max(1, h / 440f);
             if (!finished) {
-                var status = value < 0 ? text("opening.loading") : Component.literal(value + "%");
+                var status = text("opening.loading").copy();
+                if (value >= 0) status.append("  " + value + "%");
                 label(g, body(status), w / 2, y + Math.max(10, h / 22), w - 16, scale, WHITE);
                 if (ms >= 3500) {
                     String line = LINES[(int) ((ms - 3500) / 4500 % LINES.length)];
@@ -205,6 +264,10 @@ public final class Opening {
             if (tip > x) {
                 g.fillGradient(x, y, tip, y + thickness, 0xff8dfaf0, 0xff29a8a6);
                 g.fill(x, y, tip, y + 1, 0xdddcfffb);
+            }
+            if (motion() && !Option.FLASH_LIMIT.on() && tip > x + 10) {
+                int shine = x + (int) ((tip - x - 6) * ((System.nanoTime() / 1800000000.0) % 1));
+                g.fill(shine, y, shine + 6, y + thickness, 0x99fafffe);
             }
             diamond(g, tip, y + thickness * 0.5f, Math.max(4, h * .011f), 0x4451e6da);
             diamond(g, tip, y + thickness * 0.5f, Math.max(2, h * .0065f), WHITE);
@@ -308,41 +371,10 @@ public final class Opening {
         }
     }
 
-    private static void crystal(GuiGraphicsExtractor g, int w, int h, float t, float progress) {
+    private static void crystal(GuiGraphicsExtractor g, int w, int h, float t) {
         if (t > 1 && t < 2.84f) cubes(g, w, h, t);
-        float size = ease((t - 2.5f) / 1.5f);
-        if (size <= 0) return;
         float gather = ease(t - 4);
-        float bob = motion() && Option.UI_BACKGROUND.on() ?
-                (float) Math.sin(System.nanoTime() / 700_000_000.0) * (1 - gather) : 0;
-        float radius = h * (.182f - gather * .082f) * size;
-        float y = h * (.44f - .134f * gather + .009f * bob);
-        var pose = g.pose();
-        pose.pushMatrix().translate(w * .5f, y);
-        for (int i = 6; i > 0; i--) diamond(g, 0, 0, radius * (.8f + i * .17f), 0x080deaea);
-        orbit(g, radius, progress, false);
-        // The outer diamond's half-diagonal is 64 * sqrt(2). No atlas lookup during cold load.
-        pose.pushMatrix().scale(radius * .4f / 90.51f, radius / 90.51f).rotate(DIAGONAL);
-        g.fillGradient(-64, -64, 64, 64, 0xffacfff9, 0xff14678b);
-        g.fillGradient(-64, -64, 0, 0, 0xffaefff8, 0xff41e6da);
-        g.fillGradient(0, -64, 64, 0, 0xff1cb2b8, 0xff0b5572);
-        g.fillGradient(0, 0, 64, 64, 0xff1b7d8b, 0xff083856);
-        g.outline(-64, -64, 128, 128, 0xffffe8a2);
-        pose.popMatrix();
-        orbit(g, radius, progress, true);
-        pose.popMatrix();
-    }
-
-    private static void orbit(GuiGraphicsExtractor g, float radius, float progress, boolean front) {
-        int count = 56;
-        int first = front ? 0 : count / 2;
-        for (int i = first; i < first + count / 2; i++) {
-            double a = 2 * Math.PI * i / count;
-            float x = (float) Math.cos(a) * radius * 1.12f;
-            float y = (float) Math.sin(a) * radius * .32f - x * .42f;
-            int color = i < progress * count ? GOLD : 0x885b8a96;
-            diamond(g, x, y, radius * (i % 14 == 0 ? .057f : .019f), color);
-        }
+        emblem(g, w, h, .41f - .104f * gather, ease((t - 2.5f) / 1.5f) * (1 - .45f * gather));
     }
 
     private static void hint(GuiGraphicsExtractor g, int w, int h) {
@@ -352,12 +384,11 @@ public final class Opening {
     public void draw(GuiGraphicsExtractor g, int w, int h, TitleLayout layout, float t) {
         if (t >= 7) return;
         g.nextStratum();
-        // The registered sky is available for replays and fast boots. Its fade starts on the first
-        // visible title frame, so a slow boot can continue straight from the geometric crystal.
-        float sky = .62f * ease(t - sequence.firstTitleFrame) * (1 - ease(t - 3.5f));
+        // Match the final reload frame before resolving into the title artwork.
+        float sky = .84f * (1 - ease(t - 4));
         backdrop(g, w, h, t, sky);
         if (t < 5) {
-            crystal(g, w, h, t, 1);
+            crystal(g, w, h, t);
         } else {
             float pull = ease((t - 6) / .9f);
             int start = Math.min(w, Math.round(h * .8f));

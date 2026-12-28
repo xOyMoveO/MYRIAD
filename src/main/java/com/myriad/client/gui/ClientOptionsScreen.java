@@ -1,16 +1,17 @@
 package com.myriad.client.gui;
 
-import com.myriad.client.input.SkillKeyGuide;
-import com.myriad.client.gui.lobby.LobbyTheme;
-import com.myriad.client.gui.lobby.QueueStrip;
-import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.MyriadClient;
+import com.myriad.client.gui.astral.Dropdown;
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.gui.lobby.QueueStrip;
+import com.myriad.client.hud.HudLayoutConfig.Element;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.input.TacticalMapInput;
 import com.myriad.client.input.TacticalMapKeys;
-import com.myriad.client.hud.HudLayoutConfig;
-import com.myriad.client.hud.HudLayoutConfig.Element;
-import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.ClientPreferences;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -163,9 +164,12 @@ public final class ClientOptionsScreen extends Screen {
                 addRenderableWidget(toggleBtn);
                 continue;
             }
-            Component label = o == Option.EFFECTS || o == Option.TIDE_QUALITY || o == Option.SULAN_QUALITY ? text(key, text("quality" + o.value()))
-                    : text(key);
-            button(label, left, y, half, key.equals("editor"), () -> {
+            if (o != null && o.max == 3) {
+                addRenderableWidget(Dropdown.button(left, y, half, 20, text(key, text("quality" + o.value())),
+                        4, o.value(), n -> text("quality" + n), n -> { o.set(n); init(); })).setTooltip(hint);
+                continue;
+            }
+            button(text(key), left, y, half, key.equals("editor"), () -> {
                 if (key.equals("theme")) { minecraft.gui.setScreen(parent instanceof com.myriad.client.gui.astral.ThemeScreen ? parent : new com.myriad.client.gui.astral.ThemeScreen(this)); return; }
                 if (key.equals("map_options")) { minecraft.gui.setScreen(new MapOptionsScreen(this)); return; }
                 if (key.equals("editor")) { minecraft.gui.setScreen(new HudEditorScreen(this)); return; }

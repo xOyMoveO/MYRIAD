@@ -1,13 +1,14 @@
 package com.myriad.client.gui;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.render.MapPalette;
-import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.state.ClientPreferences.Filter;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.ClientPreferences;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -79,15 +80,22 @@ public final class MapOptionsScreen extends Screen {
                 var title = option == Option.MAP_AI ? label("ai" + value)
                         : label(option.name().toLowerCase(Locale.ROOT), option.max == 1
                             ? Component.translatable(value == 1 ? "options.on" : "options.off") : value);
+                if (option == Option.MAP_OPACITY) {
+                    addRenderableWidget(Dropdown.button(x + i % 2 * (half + 4), y + i / 2 * gap, half, 18,
+                            title, 4, (value - option.min) / 20, n -> label("map_opacity", option.min + n * 20),
+                            n -> { draft.put(option, option.min + n * 20); init(); }));
+                    continue;
+                }
                 button(title, x + i % 2 * (half + 4), y + i / 2 * gap, half, () -> {
-                    int step = option == Option.MAP_PORTRAITS ? 25 : option == Option.MAP_OPACITY ? 20 : 1;
+                    int step = option == Option.MAP_PORTRAITS ? 25 : 1;
                     draft.put(option, value + step > option.max ? option.min : value + step);
                     init();
                 });
             }
         } else if (page == 1) {
             int mode = draft.get(Option.MAP_PALETTE);
-            button(label("palette" + mode), x, y + 4, inner, () -> { draft.put(Option.MAP_PALETTE, (mode + 1) % 5); init(); });
+            addRenderableWidget(Dropdown.button(x, y + 4, inner, 18, label("palette" + mode), 5, mode,
+                    i -> label("palette" + i), i -> { draft.put(Option.MAP_PALETTE, i); init(); }));
             for (int i = 0; i < 2; i++) {
                 int index = i;
                 var field = addRenderableWidget(new EditBox(font, x + i * (half + 4), y + 44, half, 18, label("color" + i)));

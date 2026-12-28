@@ -22,7 +22,7 @@ import net.minecraft.util.FormattedCharSequence;
 /** Derives visible runs for the vanilla display queue. The original message remains on each line. */
 public final class CombatChatLines {
     private static final int MIN_CONTENT_WIDTH = 20;
-    private static final Style CHAT_FONT = Style.EMPTY.withFont(
+    private static final Style INDENT_FONT = Style.EMPTY.withFont(
             new FontDescription.Resource(Identifier.fromNamespaceAndPath("myriad", "combat_chat")));
 
     private CombatChatLines() {}
@@ -77,7 +77,7 @@ public final class CombatChatLines {
 
     private static FormattedCharSequence timePrefix(CombatChatTime time, ZoneId zone, boolean compact, boolean colors) {
         String tooltip = time.sent() ? "chat.myriad.time.sent" : "chat.myriad.time.received";
-        Style style = CHAT_FONT.withHoverEvent(new HoverEvent.ShowText(Component.translatable(tooltip, time.fullTime(zone))));
+        Style style = Style.EMPTY.withHoverEvent(new HoverEvent.ShowText(Component.translatable(tooltip, time.fullTime(zone))));
         if (colors) style = style.withColor(0x82ACA7);
         return FormattedCharSequence.forward("[" + time.clock(zone, compact) + "] ", style);
     }
@@ -89,6 +89,6 @@ public final class CombatChatLines {
             spaces.append((char)(0xE000 + bit));
             pixels &= pixels - 1;
         }
-        return FormattedCharSequence.forward(spaces.toString(), CHAT_FONT);
+        return FormattedCharSequence.forward(spaces.toString(), INDENT_FONT);
     }
 }

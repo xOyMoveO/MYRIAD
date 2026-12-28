@@ -41,10 +41,10 @@ public final class ResultMetricsChecks {
         h.assertTrue(ResultMetrics.top(rows,List.of(healer,guard,guard),-1).isEmpty(),"No highlights without MVP");
         var source = new Seat(id,0,0,0,0,0,1,75,175,List.of(),List.of());
         var unknown = new Seat(id,-1,-1,-1,-1,-1,-1,-1,-1,List.of(),List.of());
-        int basic = ResultMetrics.nextMetric(0);
-        int skill = ResultMetrics.nextMetric(basic);
+        int basic = ResultMetrics.COMPARISONS.get(1);
+        int skill = ResultMetrics.COMPARISONS.get(2);
         h.assertTrue(ResultMetrics.value(ally, source, basic) == 175 && ResultMetrics.value(ally, source, skill) == 75
-                && ResultMetrics.nextMetric(skill) == 1, "Hero damage leads to basic and skill damage before damage taken");
+                && ResultMetrics.COMPARISONS.get(3) == 1, "Hero damage leads to basic and skill damage before damage taken");
         h.assertTrue(ResultMetrics.value(ally, unknown, basic) == -1 && ResultMetrics.value(ally, null, skill) == -1
                 && ResultMetrics.value(ally, healer, basic) == 0, "Missing sources and recorded zero remain distinct");
         timeline(h, ally, foe);

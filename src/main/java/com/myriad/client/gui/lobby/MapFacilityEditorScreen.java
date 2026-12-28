@@ -1,11 +1,11 @@
 package com.myriad.client.gui.lobby;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.game.arena.MonsterType;
 import com.myriad.network.NetworkSetup;
-
+import com.myriad.network.Packets;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -13,7 +13,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import com.myriad.network.Packets;
 
 /** 可视化地图设施编辑器：以玩家当前脚下方块为服务端落点。 */
 public final class MapFacilityEditorScreen extends Screen {
@@ -118,12 +117,9 @@ public final class MapFacilityEditorScreen extends Screen {
                     Component.translatable("screen.myriad.map_editor.corner2"),
                     button -> sendNew("brush", "", "corner2")));
         } else {
-            Button typeButton = LobbyTheme.button(x + inputW + 6, y, Math.min(170, panelW - inputW - 114), 18,
-                    monsterTypeLabel(), button -> {
-                        monsterTypeIndex = (monsterTypeIndex + 1) % MONSTER_TYPES.size();
-                        button.setMessage(monsterTypeLabel());
-                    });
-            addRenderableWidget(typeButton);
+            addRenderableWidget(Dropdown.button(x + inputW + 6, y, Math.min(170, panelW - inputW - 114), 18,
+                    monsterTypeLabel(), MONSTER_TYPES.size(), monsterTypeIndex, i -> typeLabel(MONSTER_TYPES.get(i)),
+                    i -> { monsterTypeIndex = i; rebuild(); }));
             addRenderableWidget(LobbyTheme.primaryButton(panelX + panelW - 92, y, 82, 18,
                     Component.translatable("screen.myriad.map_editor.add_here"),
                     button -> sendNew("monster", MONSTER_TYPES.get(monsterTypeIndex), "set")));

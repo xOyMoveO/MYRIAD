@@ -48,6 +48,7 @@
     "client.AstralContainerMixin",
     "client.AstralInventoryMixin",
     "client.AstralLoadingMixin",
+    "client.AstralTerrainMixin",
     "client.MatchViewMixin",
     "client.MyriadOptionsMixin",
     "client.ClientInputAccessor",

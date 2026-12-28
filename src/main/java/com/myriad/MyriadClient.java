@@ -74,7 +74,6 @@ import com.myriad.client.particle.RainbowMoteParticle;
 import com.myriad.client.particle.Wind1Particle;
 import com.myriad.client.particle.BloodDropParticle;
 import com.myriad.client.particle.BloodMistParticle;
-import com.myriad.client.gui.InfoScreen;
 import com.myriad.network.NetworkSetup;
 import com.myriad.registry.ModParticles;
 
@@ -984,13 +983,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             }
         }
         if (KEY_INFO.consumeClick()) {
-            if (Minecraft.getInstance().gui.screen() == null && Minecraft.getInstance().player != null) {
-                Myriad.LOGGER.info("[key] C pressed, opening InfoScreen");
-                Minecraft.getInstance().setScreenAndShow(new InfoScreen());
-            } else {
-                Myriad.LOGGER.info("[key] C pressed but screen={} player={}",
-                        Minecraft.getInstance().gui.screen() != null,
-                        Minecraft.getInstance().player != null);
+            var mc = Minecraft.getInstance();
+            if (mc.gui.screen() == null && mc.player != null
+                    && com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId())) {
+                mc.setScreenAndShow(com.myriad.client.gui.choice.FirstGroupScreen.openSmart());
             }
             return;
         }

@@ -11,11 +11,7 @@ final class ResultMetrics {
     private ResultMetrics() {}
 
     // Keep the two reported sources next to total hero damage, outside the MVP selection.
-    private static final List<Integer> COMPARISONS = List.of(0, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
-
-    static int nextMetric(int current) {
-        return COMPARISONS.get((COMPARISONS.indexOf(current) + 1) % COMPARISONS.size());
-    }
+    static final List<Integer> COMPARISONS = List.of(0, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
     static int value(MatchResultEntry r, Seat s, int key) {
         return switch (key) {

@@ -10,10 +10,11 @@ import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillTextFormatter;
-import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.hud.SkillTooltipDescriptions;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
@@ -129,9 +130,8 @@ public final class HeroArchiveScreen extends Screen {
         search.setValue(filters.search);
         search.setResponder(value -> { filters.search = value; searchDirty = true; });
         if (searchFocus) { setFocused(search); searchFocus = false; }
-        action(12, top + unit + 9, rail - unit - 4, label(filters.key()), false, () -> {
-            filters.next(); page = 0; rebuildWidgets();
-        });
+        addRenderableWidget(filters.button(12, top + unit + 9, rail - unit - 4, unit,
+                () -> { page = 0; rebuildWidgets(); }));
         action(left - 12 - unit, top + unit + 9, unit, Component.literal("×"), false, () -> {
             filters.clear(); page = 0; rebuildWidgets();
         }).setTooltip(Tooltip.create(label("reset")));
@@ -427,8 +427,11 @@ public final class HeroArchiveScreen extends Screen {
         name.setMaxLength(24);
         name.setValue(planName);
         name.setResponder(v -> planName = v);
-        action(x, y, u(45), Component.literal((slot + 1) + "/" + HeroJournal.SLOTS + " ›"), false,
-                () -> { readPlan((slot + 1) % HeroJournal.SLOTS); refresh(); }).setTooltip(Tooltip.create(label("switch")));
+        addRenderableWidget(Dropdown.button(x, y, u(45), unit, Component.literal((slot + 1) + "/" + HeroJournal.SLOTS),
+                HeroJournal.SLOTS, slot, i -> {
+                    var plan = journal.plan(hero.getId(), i);
+                    return plan == null ? label("default", i + 1) : Component.literal((i + 1) + " · " + plan.name());
+                }, i -> { readPlan(i); refresh(); })).setTooltip(Tooltip.create(label("switch")));
         int step = Math.clamp((bottom - y - u(41)) / 5, unit + 1, u(29));
         for (int i = 0; i < 3; i++) {
             int bit = i;
@@ -438,10 +441,11 @@ public final class HeroArchiveScreen extends Screen {
             action(x, y + step * (i + 1), w, Component.literal(category + "  ·  " + SkillTooltipDescriptions.abilityName(a) + "  ›"),
                     false, () -> { branches ^= 1 << bit; feedback = ""; refresh(); });
         }
-        action(x, y + step * 4, w, label("attr", Component.translatable("screen.myriad.g1.attribute."
-                + HeroJournal.ATTRIBUTES.get(attribute))), false, () -> {
-            attribute = (attribute + 1) % HeroJournal.ATTRIBUTES.size(); feedback = ""; refresh();
-        });
+        String prefix = "screen.myriad.g1.attribute.";
+        addRenderableWidget(Dropdown.button(x, y + step * 4, w, unit,
+                label("attr", Component.translatable(prefix + HeroJournal.ATTRIBUTES.get(attribute))),
+                HeroJournal.ATTRIBUTES.size(), attribute, i -> Component.translatable(prefix + HeroJournal.ATTRIBUTES.get(i)),
+                i -> { attribute = i; feedback = ""; refresh(); }));
         action(x, y + step * 5, w, label("save"), true, () -> {
             if (planName.isBlank()) { feedback = "blank"; return; }
             journal.select(hero.getId(), slot, new HeroJournal.Plan(planName.strip(), branches, attribute));

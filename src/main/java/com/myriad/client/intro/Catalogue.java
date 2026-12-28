@@ -2,6 +2,7 @@ package com.myriad.client.intro;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.game.intro.Exercise;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -39,10 +40,11 @@ final class Catalogue extends Screen {
             add(1,4,"返回",this::onClose);
         } else {
             var role=heroes[hero];
-            add(0,2,(selection.fixedHero()?"指定 · ":"切换 · ")+Component.translatable(role.nameKey()).getString(),()->{
-                if (!selection.fixedHero()) hero=(hero+1)%heroes.length;
-                rebuildWidgets();
-            });
+            var choose = addRenderableWidget(Dropdown.button(left, top + 82, (w - 6) / 2, 20,
+                    Component.literal(selection.fixedHero() ? "指定 · " : "切换 · ").append(Component.translatable(role.nameKey())),
+                    heroes.length, hero, i -> Component.translatable(heroes[i].nameKey()),
+                    i -> { hero = i; rebuildWidgets(); }));
+            choose.active = !selection.fixedHero();
             add(1,2,"模式 · "+List.of("引导","标准","挑战").get(mode.ordinal()),()->{
                 mode=Exercise.Mode.values()[(mode.ordinal()+1)%3]; rebuildWidgets();
             });

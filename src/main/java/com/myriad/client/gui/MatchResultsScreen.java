@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.astral.Dropdown;
 import static com.myriad.client.gui.astral.Astral.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.CharacterType;
@@ -215,9 +216,10 @@ public final class MatchResultsScreen extends ResultView {
 
     private void table() {
         if (page == Page.COMPARE) {
-            var choose = tab(x, top, w, 16, tr("metric", tr("stat." + metric)), true, () -> {
-                metric = ResultMetrics.nextMetric(metric); rebuildWidgets();
-            });
+            var metrics = ResultMetrics.COMPARISONS;
+            var choose = addRenderableWidget(Dropdown.button(x, top, w, 16, tr("metric", tr("stat." + metric)),
+                    metrics.size(), metrics.indexOf(metric), i -> tr("stat." + metrics.get(i)),
+                    i -> { metric = metrics.get(i); rebuildWidgets(); }));
             if (minecraft.getLastInputType().isKeyboard()) setInitialFocus(choose);
             top += 18;
         }

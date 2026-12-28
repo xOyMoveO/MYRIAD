@@ -7,6 +7,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 @Mixin(GuiGraphicsExtractor.class)
 public interface GuiGraphicsExtractorAccessor {
+    @Accessor("deferredTooltip")
+    void myriad$setDeferredTooltip(Runnable tooltip);
+
     @Accessor("guiRenderState")
     GuiRenderState myriad$renderState();
 }

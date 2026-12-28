@@ -30,7 +30,7 @@ import static com.myriad.client.state.ClientPreferences.Option.*;
 /** Settings stay operable even with the theme itself disabled. Vanilla pages own their side effects. */
 public final class ThemeScreen extends Screen {
     private static final List<Option> OPTIONS=List.of(UI_MODE,UI_QUALITY,UI_ACCENT,HUD_OPACITY,UI_BACKGROUND,UI_PARTICLES,UI_BLUR,
-            ANIMATIONS,FLASH_LIMIT,UI_SPEED,UI_FONT,UI_INTRO,UI_VOLUME,MATCH_BGM,ANNOUNCER_VOLUME,HERO_VOLUME,
+            ANIMATIONS,FLASH_LIMIT,UI_SPEED,UI_INTRO,UI_VOLUME,MATCH_BGM,ANNOUNCER_VOLUME,HERO_VOLUME,
             AUDIO_CAPTIONS,UI_MENU,UI_PAUSE,UI_INVENTORY,UI_CHAT,UI_LOADING,UI_DEATH,UI_LISTS);
     private final Screen parent;
     private final EnumMap<Option,Integer> original=new EnumMap<>(Option.class);
@@ -343,7 +343,12 @@ public final class ThemeScreen extends Screen {
             setTooltip(Tooltip.create(text(key(item)).copy().append("  ").append(valueOf(item))));
         }
         private void change() {
-            option.set((option.value()+1)%(option.max+1));
+            if (option.max >= 3) {
+                Dropdown.open(this, option.max + 1, option.value(), i -> text(key(option) + "." + i), this::apply);
+            } else apply((option.value()+1)%(option.max+1));
+        }
+        private void apply(int value) {
+            option.set(value);
             clickMs=MenuMotion.nowMs();
             setTooltip(Tooltip.create(createNarrationMessage()));
         }

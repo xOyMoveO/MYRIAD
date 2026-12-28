@@ -1,8 +1,9 @@
 package com.myriad.client.gui.lobby;
 
-import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
+import com.myriad.client.gui.astral.Dropdown;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiStatAssist;
@@ -133,21 +134,7 @@ public final class AiLobbyScreen extends Screen {
         if (expandedSolo) {
             // Individual stat assist row (Dmg / Dur / Eco)
             int y3 = y2 + 22;
-            addRenderableWidget(LobbyTheme.button(x, y3, thirdW, 18,
-                    label("assist_dmg", draftConfig.globalAssist().damagePercent()), b -> {
-                        adjustSingleAssist(0);
-                        pushSoloConfig();
-                    }));
-            addRenderableWidget(LobbyTheme.button(x + thirdW + 6, y3, thirdW, 18,
-                    label("assist_dur", draftConfig.globalAssist().tankinessPercent()), b -> {
-                        adjustSingleAssist(1);
-                        pushSoloConfig();
-                    }));
-            addRenderableWidget(LobbyTheme.button(x + (thirdW + 6) * 2, y3, thirdW, 18,
-                    label("assist_eco", draftConfig.globalAssist().incomePercent()), b -> {
-                        adjustSingleAssist(2);
-                        pushSoloConfig();
-                    }));
+            assistChoices(x, y3, thirdW, this::pushSoloConfig);
 
             // 5 AI slots (slots 1..5): Pin role + per-slot difficulty
             int slotY = y3 + 22;
@@ -161,16 +148,17 @@ public final class AiLobbyScreen extends Screen {
 
                 int pinW = (w - 6) * 58 / 100;
                 int diffW = w - 6 - pinW;
-                addRenderableWidget(LobbyTheme.button(x, slotY, pinW, 18,
-                        Component.literal(sideTag + " #" + idx + " · " + pinText), b -> {
-                            cycleSlotPin(idx);
-                            pushSoloConfig();
-                        }));
-                addRenderableWidget(LobbyTheme.button(x + pinW + 6, slotY, diffW, 18,
-                        Component.literal((overridden ? "*" : "") + diffLabel(eff).getString()), b -> {
-                            draftConfig.setSlotDifficulty(idx, nextSlotDifficulty(draftConfig.slotDifficulty(idx)));
-                            pushSoloConfig();
-                        }));
+                var roles = availableRoles(idx);
+                addRenderableWidget(Dropdown.button(x, slotY, pinW, 18,
+                        Component.literal(sideTag + " #" + idx + " · " + pinText), roles.size(), roles.indexOf(pin),
+                        i -> i == 0 ? label("auto_role") : Component.translatable(CharacterType.byId(roles.get(i)).nameKey()),
+                        i -> { draftConfig.setSlotPinnedRole(idx, roles.get(i)); pushSoloConfig(); }));
+                var tiers = AiDifficulty.values();
+                addRenderableWidget(Dropdown.button(x + pinW + 6, slotY, diffW, 18,
+                        Component.literal((overridden ? "*" : "") + diffLabel(eff).getString()),
+                        tiers.length + 1, overridden ? eff.ordinal() + 1 : 0,
+                        i -> i == 0 ? label("inherit", diffLabel(draftConfig.globalDifficulty())) : diffLabel(tiers[i - 1]),
+                        i -> { draftConfig.setSlotDifficulty(idx, i == 0 ? null : tiers[i - 1]); pushSoloConfig(); }));
                 slotY += 20;
             }
         }
@@ -200,21 +188,7 @@ public final class AiLobbyScreen extends Screen {
 
         int y2 = y + 24;
         int thirdW = (w - 12) / 3;
-        addRenderableWidget(LobbyTheme.button(x, y2, thirdW, 18,
-                label("assist_dmg", draftConfig.globalAssist().damagePercent()), b -> {
-                    adjustSingleAssist(0);
-                    rebuildWidgets();
-                }));
-        addRenderableWidget(LobbyTheme.button(x + thirdW + 6, y2, thirdW, 18,
-                label("assist_dur", draftConfig.globalAssist().tankinessPercent()), b -> {
-                    adjustSingleAssist(1);
-                    rebuildWidgets();
-                }));
-        addRenderableWidget(LobbyTheme.button(x + (thirdW + 6) * 2, y2, thirdW, 18,
-                label("assist_eco", draftConfig.globalAssist().incomePercent()), b -> {
-                    adjustSingleAssist(2);
-                    rebuildWidgets();
-                }));
+        assistChoices(x, y2, thirdW, this::rebuildWidgets);
 
         Button create = addRenderableWidget(LobbyTheme.primaryButton(x, top + panelHeight - 26, Math.min(200, w - 92), 20,
                 label("invite_create"), b -> {
@@ -268,17 +242,25 @@ public final class AiLobbyScreen extends Screen {
         draftConfig.setGlobalAssist(AiStatAssist.uniform(next));
     }
 
-    private void adjustSingleAssist(int axis) {
-        AiStatAssist cur = draftConfig.globalAssist();
-        int d = cur.damagePercent(), t = cur.tankinessPercent(), e = cur.incomePercent();
-        int step = AiStatAssist.STEP_PERCENT * 2; // +10% cycle for crisp button stepping, resets from 200 -> 50
-        if (axis == 0) d = d + step > AiStatAssist.MAX_PERCENT ? AiStatAssist.MIN_PERCENT : d + step;
-        if (axis == 1) t = t + step > AiStatAssist.MAX_PERCENT ? AiStatAssist.MIN_PERCENT : t + step;
-        if (axis == 2) e = e + step > AiStatAssist.MAX_PERCENT ? AiStatAssist.MIN_PERCENT : e + step;
-        draftConfig.setGlobalAssist(new AiStatAssist(d, t, e));
+    private void assistChoices(int x, int y, int width, Runnable changed) {
+        var cur = draftConfig.globalAssist();
+        int[] values = {cur.damagePercent(), cur.tankinessPercent(), cur.incomePercent()};
+        String[] keys = {"assist_dmg", "assist_dur", "assist_eco"};
+        int min = AiStatAssist.MIN_PERCENT, step = AiStatAssist.STEP_PERCENT;
+        int count = (AiStatAssist.MAX_PERCENT - min) / step + 1;
+        for (int axis = 0; axis < values.length; axis++) {
+            int a = axis;
+            addRenderableWidget(Dropdown.button(x + axis * (width + 6), y, width, 18,
+                    label(keys[a], values[a]), count, (values[a] - min) / step, i -> label(keys[a], min + step * i),
+                    i -> {
+                        values[a] = min + step * i;
+                        draftConfig.setGlobalAssist(new AiStatAssist(values[0], values[1], values[2]));
+                        changed.run();
+                    }));
+        }
     }
 
-    private void cycleSlotPin(int slot) {
+    private List<String> availableRoles(int slot) {
         Set<String> usedByOthers = new HashSet<>();
         for (int i = 1; i < AiLobbyConfig.TOTAL_SLOTS; i++) {
             if (i == slot) continue;
@@ -290,10 +272,7 @@ public final class AiLobbyScreen extends Screen {
         for (CharacterType hero : AiHeroPool.POOL) {
             if (!usedByOthers.contains(hero.getId())) options.add(hero.getId());
         }
-        String cur = draftConfig.slotPinnedRole(slot);
-        int idx = options.indexOf(cur);
-        String next = options.get((idx + 1) % options.size());
-        draftConfig.setSlotPinnedRole(slot, next);
+        return options;
     }
 
     private static AiDifficulty nextDifficulty(AiDifficulty current) {
@@ -301,15 +280,6 @@ public final class AiLobbyScreen extends Screen {
             case EASY -> AiDifficulty.NORMAL;
             case NORMAL -> AiDifficulty.HARD;
             case HARD -> AiDifficulty.EASY;
-        };
-    }
-
-    private static AiDifficulty nextSlotDifficulty(AiDifficulty current) {
-        if (current == null) return AiDifficulty.EASY;
-        return switch (current) {
-            case EASY -> AiDifficulty.NORMAL;
-            case NORMAL -> AiDifficulty.HARD;
-            case HARD -> null;
         };
     }
 

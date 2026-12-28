@@ -1,10 +1,11 @@
 # 万象初启 · 原生界面素材
 
-运行纹理位于 `assets/myriad/textures/gui/astral/`。源件使用 SVG，透明区域采用普通 Alpha 混合。字号、文本、悬停、焦点和点击区域由原生控件管理。
+运行纹理位于 `assets/myriad/textures/gui/astral/`。源件使用 SVG 或透明 PNG，透明区域采用普通 Alpha 混合。字号、文本、悬停、焦点和点击区域由原生控件管理。
 
 | 母版 | 导出内容 | 使用尺寸与定位 |
 | --- | --- | --- |
 | [brand.svg](brand.svg) | `logo.png` 1024 × 768、`sigil.png` 512 × 512 | 组合标在 1920 × 1080 参考画面占约 480 × 360。星轨、晶体和书法可独立修改。 |
+| [加载晶徽](../../src/main/resources/assets/myriad/textures/gui/astral/loading_crystal.png) | `loading_crystal.png` 1408 × 1408 | 内置图像生成工具制作的青晶与金色星轨，透明画布含安全边距。启动和加载地形共用，文字与进度由客户端绘制。 |
 | [mark.svg](mark.svg) | `mark.png` 128 × 128 | 小尺寸仅保留方环与晶体负形。 |
 | [controls.svg](controls.svg) | `button_{normal,hover,pressed,disabled,selected,focus}.png` 256 × 96、`panel.png` 128 × 128 | 按钮左右各切 64，上下各切 36。目标边角宽不超过按钮宽的 1/4、高的 2/3，边角高取按钮高的 3/8。面板四边各切 48。 |
 | [icons.svg](icons.svg) | `icons/*.png` 19 张 128 × 128 图标 | 以图层 ID 命名，独立方形透明画布。 |
@@ -20,7 +21,7 @@
 
 完整版权声明、来源版本及各家族 OFL 1.1 见[资源许可记录](../../src/main/resources/META-INF/licenses/astral-sources.txt)。字标中的「万象」采用 Ma Shan Zheng，英文采用 Cinzel 550，轮廓已保存在 SVG 中。制作字标的两个上游 TTF 文件 SHA-256 分别为 `6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb`、`f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34`。
 
-游戏内 `myriad:astral_heading`、`myriad:astral_body` 和 `myriad:astral_digits` 使用 Noto Serif SC、Noto Sans SC 和 Rajdhani 的静态子集。中文清单见 [characters.txt](characters.txt)，未收录的字形回落到 `minecraft:default`。原版像素字体可单独选用。
+界面标题、正文、数字与提示沿用当前游戏语言默认字体。静态字体子集仅供离线素材和结算卡图片导出，中文清单见 [characters.txt](characters.txt)。
 
 ## 复现
 
@@ -33,6 +34,17 @@ uv run tools/ui/prepare_astral_fonts.py --download
 ```
 
 字体脚本只在传入 `--download` 且缺少对应文件时下载上游字体。也可按脚本列明的文件名自行放入本目录下的 `build/`，随后离线生成。新增文案后可用 `--refresh-characters` 从语言资源、角色定义和客户端源码刷新字表。生成后应复核新增的汉字、备用字体、浅色和深色背景以及缩放后的界面。
+
+## 界面实机对照
+
+以下为合成世界中的开发客户端画面。尺寸以帧缓冲像素计，GUI 数字为游戏内界面缩放。
+
+| 入口 | 简体中文 | English |
+| --- | --- | --- |
+| 启动与地形 | [启动](preview/interface/startup.jpg) · [区块加载](preview/interface/terrain.jpg)（1708 × 960，GUI 3） | — |
+| 训练场选择朔，按 C 后悬停肖像 | 1708 × 960，[GUI 2](preview/interface/zh-shuo-2.jpg) · [GUI 3](preview/interface/zh-shuo-3.jpg) | [1920 × 1080，GUI 2](preview/interface/en-shuo-2.jpg) |
+| 暂停菜单 | [1708 × 960，GUI 2](preview/interface/zh-pause.jpg) | [1920 × 1080，GUI 2](preview/interface/en-pause.jpg) |
+| 直接选择 | [界面画质，GUI 3](preview/interface/theme-zh.jpg) | [图鉴筛选，GUI 2](preview/interface/archive-en.jpg) |
 
 ## 动效和连接页核对
 

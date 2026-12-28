@@ -205,7 +205,9 @@ final class BattleHub {
         return font.plainSubstrByWidth(value, Math.max(0, width - font.width("…"))) + "…";
     }
     private void line(GuiGraphicsExtractor g, String value, int x, int y, int width, int color) {
-        if (width > 0) g.text(font, fit(value, width), x, y, color);
+        if (width <= 0) return;
+        if (font.width(value) <= width) g.text(font, value, x, y, color);
+        else Astral.label(g, Component.literal(value), x + width / 2, y + 4, width, 1, color);
     }
     private void center(GuiGraphicsExtractor g, String value, int x, int y, int width, int color) {
         String shown = fit(value, width);
@@ -248,7 +250,9 @@ final class BattleHub {
     }
     private void action(GuiGraphicsExtractor g, String id, Box box, String title, boolean active, boolean main) {
         frame(g, id, box, active, main);
-        center(g, title, box.x() + 3, box.y() + (box.h() - 8) / 2, box.w() - 6, active ? WHITE : MUTED);
+        int room = box.w() - Math.min(box.w() / 3, box.h() * 4 / 3);
+        Astral.label(g, Component.literal(title), box.x() + box.w() / 2, box.y() + box.h() / 2,
+                room, 1, active ? WHITE : MUTED);
     }
 
     private void quick(GuiGraphicsExtractor g) {
@@ -419,17 +423,18 @@ final class BattleHub {
         if (hoverPortrait && heroType != null) {
             float targetYaw = Math.clamp((mx - (px + innerW * 0.5f)) * 0.85f, -45f, 45f);
             heroStage.setYaw(targetYaw);
-            heroStage.drawStill(g, heroType, px + 2, py + 2, innerW - 4, portraitH - 14);
+            heroStage.drawStill(g, heroType, px + 2, py + 2, innerW - 4, portraitH - 20);
         } else {
             int artSize = Math.min(innerW, portraitH);
             CharacterPortrait.draw(g, heroType, px + (innerW - artSize) / 2, py + (portraitH - artSize) / 2, artSize, 1f);
         }
-        g.fillGradient(px, py + portraitH * 45 / 100, px + innerW, py + portraitH, 0x00071525, 0xF2051222);
+        if (!hoverPortrait) g.fillGradient(px, py + portraitH * 45 / 100, px + innerW, py + portraitH, 0x00071525, 0xF2051222);
         g.outline(px, py, innerW, portraitH, hoverPortrait ? JADE : 0xAA9E865B);
-        String heroName = fit(text("character.myriad." + role), innerW - 36);
-        g.text(font, Astral.heading(Component.literal(heroName)), px + 5, py + portraitH - 14, GOLD);
         String lv = "Lv." + data.level();
         int lvW = font.width(lv) + 6;
+        int nameWidth = innerW - lvW - 11;
+        Astral.label(g, Component.translatable("character.myriad." + role), px + 5 + nameWidth / 2,
+                py + portraitH - 10, nameWidth, 1, GOLD);
         g.fill(px + innerW - lvW - 3, py + portraitH - 15, px + innerW - 3, py + portraitH - 5, 0xCC0C2634);
         g.outline(px + innerW - lvW - 3, py + portraitH - 15, lvW, 10, 0xAA51E6DA);
         g.text(font, digits(Component.literal(lv)), px + innerW - lvW, py + portraitH - 14, JADE);
@@ -455,17 +460,17 @@ final class BattleHub {
         int cellGap = 4;
         int cellW = (innerW - cellGap) / 2;
         int cellH = Math.max(22, (box.bottom() - pad - y - 28) / 3);
-        drawStatCell(g, px, y, cellW, cellH, "物攻",
+        drawStatCell(g, px, y, cellW, cellH, label("attack"),
                 Long.toString(Math.round(stat(ModAttributes.PHYSICAL_ATTACK))), SkillTextFormatter.PHYSICAL);
-        drawStatCell(g, px + cellW + cellGap, y, cellW, cellH, "法强",
+        drawStatCell(g, px + cellW + cellGap, y, cellW, cellH, label("power"),
                 Long.toString(Math.round(stat(ModAttributes.SPELL_POWER))), SkillTextFormatter.MAGIC);
         y += cellH + 3;
-        drawStatCell(g, px, y, cellW, cellH, "物防",
+        drawStatCell(g, px, y, cellW, cellH, label("armor"),
                 Long.toString(Math.round(stat(ModAttributes.PHYSICAL_DEFENSE))), 0xFFAEC7E0);
-        drawStatCell(g, px + cellW + cellGap, y, cellW, cellH, "魔抗",
+        drawStatCell(g, px + cellW + cellGap, y, cellW, cellH, label("resist"),
                 Long.toString(Math.round(stat(ModAttributes.MAGIC_RESISTANCE))), 0xFFB0B8FF);
         y += cellH + 3;
-        drawStatCell(g, px, y, cellW, cellH, text("screen.myriad.g1.attribute.speed"),
+        drawStatCell(g, px, y, cellW, cellH, label("speed"),
                 number(stat(ModAttributes.ATTACK_SPEED)), 0xFFF2C879);
         int haste = Math.round((float) AttributeSpecializations.skillHaste(
                 data.buffs().getOrDefault(ATTR + "cooldown", 0),
@@ -478,7 +483,7 @@ final class BattleHub {
         g.fillGradient(px, goldY, px + innerW, goldY + 20, 0xD8202634, 0xE60B1522);
         g.fill(px, goldY, px + innerW, goldY + 1, 0xAAE8C17A);
         g.fill(px, goldY, px + 2, goldY + 20, GOLD);
-        g.text(font, Component.literal("金币").withStyle(Style.EMPTY.withColor(MUTED)), px + 7, goldY + 6, MUTED);
+        g.text(font, Component.literal(label("gold")).withStyle(Style.EMPTY.withColor(MUTED)), px + 7, goldY + 6, MUTED);
         String goldText = Long.toString(data.gold());
         g.text(font, digits(Component.literal(goldText)), px + innerW - font.width(goldText) - 6, goldY + 6, GOLD);
     }
@@ -599,9 +604,9 @@ final class BattleHub {
             String priceBadge = data.training() && data.noGoldCost()
                     ? text("screen.myriad.g1.attribute_free")
                     : text("screen.myriad.g1.attribute_next_price", cost(counter));
-            doc.gainStrip("当前", preview(key, rank), preview(key, rank + 1), priceBadge, attributeAccent(key));
+            doc.gainStrip(label("current"), preview(key, rank), preview(key, rank + 1), priceBadge, attributeAccent(key));
 
-            doc.sectionTitle("核心效果", attributeAccent(key));
+            doc.sectionTitle(label("effect"), attributeAccent(key));
             String effectText = key.equals("cooldown")
                     ? text("screen.myriad.g1.attribute_effect.cooldown",
                             AbilityFormulaText.amount(FirstGroupGrowth.HASTE_PER_POINT),
@@ -616,7 +621,7 @@ final class BattleHub {
             var options = AttributeSpecializations.choices(key);
             int selected = data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + key, 0);
             if (!options.isEmpty()) {
-                doc.sectionTitle("属性专精", GOLD);
+                doc.sectionTitle(label("specialize"), GOLD);
                 doc.formattedParagraph(text("screen.myriad.specialization.rules",
                         AttributeSpecializations.UNLOCK_RANK, AttributeSpecializations.UPGRADE_RANK),
                         SkillTextFormatter.MUTED, false);
@@ -643,13 +648,13 @@ final class BattleHub {
             g.outline(inner.x() - 1, inner.y() - 1, 34, 34, 0xAAC6A268);
             CultivationIcons.supply(g, id, new Box(inner.x(), inner.y(), 32, 32));
 
-            var statusComp = Component.literal("单价 ").withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED))
-                    .append(Component.literal(cost(id) + " 金币").withStyle(Style.EMPTY.withColor(GOLD).withBold(true)))
+            var statusComp = Component.literal(label("unit_cost") + " ").withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED))
+                    .append(Component.literal(cost(id) + " " + label("gold")).withStyle(Style.EMPTY.withColor(GOLD).withBold(true)))
                     .append(Component.literal("  ·  ").withStyle(Style.EMPTY.withColor(0xFF5D7688)))
                     .append(Component.literal(subtitle).withStyle(Style.EMPTY.withColor(owned > 0 ? JADE : MUTED)));
             doc.banner(statusComp, GOLD, 0xAA0D222E);
 
-            doc.sectionTitle("补给效果", JADE);
+            doc.sectionTitle(label("supply_effect"), JADE);
             String desc = TacticalSupplySystem.supplyDescription(id).getString();
             var mainParts = new ArrayList<String>();
             var cautionParts = new ArrayList<String>();
@@ -663,7 +668,7 @@ final class BattleHub {
                 doc.formattedParagraph(String.join("；", mainParts), SkillTextFormatter.BASE_TEXT, true);
             }
             if (!cautionParts.isEmpty()) {
-                doc.cautionBox("使用限制", String.join("；", cautionParts));
+                doc.cautionBox(label("limits"), String.join("；", cautionParts));
             }
             String keyCap = TacticalBeltOverlay.keyCap(FirstGroupScreen.supplyKey(id));
             if (!keyCap.isEmpty()) {
@@ -672,8 +677,7 @@ final class BattleHub {
             }
             button = text("screen.myriad.g1.buy", cost(id));
         }
-        String headline = fit(name, inner.w() - 39);
-        g.text(font, Astral.heading(Component.literal(headline)), inner.x() + 39, inner.y() + 5, GOLD);
+        line(g, name, inner.x() + 39, inner.y() + 5, inner.w() - 39, GOLD);
         if (!subtitle.isBlank()) {
             line(g, subtitle, inner.x() + 39, inner.y() + 18, inner.w() - 39, JADE);
         }
