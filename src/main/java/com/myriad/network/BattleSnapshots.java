@@ -282,6 +282,7 @@ public final class BattleSnapshots {
     public boolean sendTab(MatchTabPayload next) {
         // Tab renders elapsed time in whole seconds. Entry changes, including K/D/A, are immediate.
         if (tab != null && displaySecond(next.elapsedTicks()) == displaySecond(tab.elapsedTicks())
+                && java.util.Objects.equals(next.aiBanner(), tab.aiBanner())
                 && next.players().equals(tab.players())
                 && next.players().stream().noneMatch(row ->
                         row.respawnSeconds(next.serverTick()) != row.respawnSeconds(tab.serverTick()))) return false;

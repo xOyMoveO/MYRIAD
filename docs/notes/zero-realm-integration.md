@@ -34,6 +34,8 @@
   - `MatchArena.initialize` 读取 `myriad_arena_selection.json` 的 `dimension` 字段时按上表转换并写回新值；`VanillaSession.isSpecialDimension` 与 `TrainingGround.restore` 同步兼容历史维度 ID。
   - 修改维度、地图选择、进出场、重连、复活、队伍、区块加载、客户端维度判断或大厅联动时，需核对全部旧 ID、拆分命名空间/路径写法及 `withDefaultNamespace("myriad")` 仅用于大厅 `SavedData` 键。
 
+`RealmSession.onlineParticipants` 统一限定开关玩法、属性同步和管理员观战的在线对象。托管会话仅包含接入成员，普通服沿用全服名单。控制台发起六 AI 对局时仅让符合条件的成员观战，玩家发起时仅处理本人。命令可在六 AI 选角期进入，大厅观战仍要求已开战。两者由 `MatchSpectators` 保存游戏模式、处理传送失败并在离开时恢复。
+
 ## 3. 注册入口（`fabric.mod.json`）
 
 - `zero_realm:connect/myriad` → `com.myriad.integration.RealmConnector` (`Consumer<ServerPlayer>`)

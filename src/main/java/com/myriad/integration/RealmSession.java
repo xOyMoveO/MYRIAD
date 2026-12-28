@@ -98,6 +98,11 @@ public final class RealmSession {
         return Set.copyOf(MEMBERS);
     }
 
+    /** Scope administrative operations even while the global switch is being changed. */
+    public static List<ServerPlayer> onlineParticipants(MinecraftServer server) {
+        return managed ? onlineMembers(server) : List.copyOf(server.getPlayerList().getPlayers());
+    }
+
     public static List<ServerPlayer> onlineMembers(MinecraftServer server) {
         if (server == null) return List.of();
         List<ServerPlayer> result = new ArrayList<>();

@@ -363,14 +363,14 @@ public final class PlayerDataProvider {
         com.myriad.game.training.TrainingActions.apply(player,type,value);
     }
 
-    /** 模组开关广播：通知全体并同步客户端状态；关闭时重置全体为原版属性，开启时恢复模组初始属性 */
+    /** 模组开关只影响本次会话的在线玩家。 */
     public static void broadcastModState(MinecraftServer server) {
         Component message = Component.translatable(
                 com.myriad.game.ModState.isEnabled()
                         ? "message.myriad.mod_enabled_broadcast"
                         : "message.myriad.mod_disabled_broadcast");
-        server.getPlayerList().broadcastSystemMessage(message, false);
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        for (ServerPlayer player : com.myriad.integration.RealmSession.onlineParticipants(server)) {
+            player.sendSystemMessage(message);
             // 先彻底重置（清除全部 modifier + 恢复注册默认值），再应用目标属性集
             CharacterType.applyVanillaAttributes(player);
             if (com.myriad.game.ModState.isEnabled()) {

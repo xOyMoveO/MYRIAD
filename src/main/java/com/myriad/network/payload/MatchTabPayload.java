@@ -49,9 +49,14 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
     public static void sync(MinecraftServer server) {
         GameManager gm = GameManager.get();
         long now = server.overworld().getGameTime();
+        var roster = gm == null ? null : gm.rosterView();
         List<Entry> entries;
         if (gm != null && gm.isQueuedMatch()) {
             entries = gm.queuePickOrder().stream().map(id -> {
+                var row = roster.frozen().get(id);
+                if (row != null) return new Entry(id, row.name(), row.character(),
+                        NetworkSetup.factionId(com.myriad.game.Faction.byId(row.faction())), row.level(),
+                        row.kills(), row.deaths(), row.assists(), row.gold(), -1, row.ai(), row.aiTag());
                 var online = com.myriad.game.ai.AiMatchRuntime.resolveHero(server, id);
                 if (online != null) return entry(online, gm);
                 var seat = com.myriad.game.ai.AiMatchRuntime.seat(id);
@@ -65,7 +70,7 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
                     .filter(com.myriad.game.ModState::isActiveFor)
                     .map(p -> entry(p, gm)).toList();
         }
-        String banner = com.myriad.game.ai.AiMatchRuntime.hasAiSeats() ? GameManager.formatMatchAiBanner() : "";
+        String banner = roster == null ? "" : roster.banner();
         var packet = new MatchTabPayload(gm == null ? -1 : gm.getMatchElapsedTicks(now), now, entries, banner);
         for (var player : server.getPlayerList().getPlayers()) {
             if (com.myriad.integration.RealmSession.isManaged()

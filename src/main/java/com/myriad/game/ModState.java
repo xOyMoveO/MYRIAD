@@ -53,7 +53,7 @@ public final class ModState {
         boolean opening = value && !enabled;
         setEnabled(value);
         if (opening) {
-            for (var p : server.getPlayerList().getPlayers()) VanillaSession.capture(p);
+            for (var p : RealmSession.onlineParticipants(server)) VanillaSession.capture(p);
             com.myriad.player.PlayerLifecycleSystem.clearModGeneratedState(server);
             ModEntityTracker.clearGenerated(server);
         }

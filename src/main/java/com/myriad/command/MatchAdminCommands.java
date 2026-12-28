@@ -14,7 +14,9 @@ import com.myriad.game.lobby.LobbySystem;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.ModState;
+import com.myriad.game.lobby.MatchSpectators;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.integration.RealmSession;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.game.VanillaSession;
@@ -88,7 +90,7 @@ public final class MatchAdminCommands {
                     var server = ctx.getSource().getServer();
                     ModState.setEnabled(true, server);
                     PlayerLifecycleSystem.enforceDedicatedServerDistanceCap(server);
-                    for (ServerPlayer participant : server.getPlayerList().getPlayers()) {
+                    for (ServerPlayer participant : RealmSession.onlineParticipants(server)) {
                         if (!TrainingGround.isTraining(participant)
                                 && !participant.isCreative()
                                 && !participant.isSpectator()
@@ -107,10 +109,10 @@ public final class MatchAdminCommands {
                         return 1;
                     }
                     var server = ctx.getSource().getServer();
-                    if (com.myriad.integration.RealmSession.isManaged()) {
-                        com.myriad.integration.RealmSession.closeAllByAdmin(server);
-                        server.getPlayerList().broadcastSystemMessage(
-                                Component.translatable("message.myriad.mod_disabled_broadcast"), false);
+                    if (RealmSession.isManaged()) {
+                        var members = RealmSession.onlineMembers(server);
+                        RealmSession.closeAllByAdmin(server);
+                        members.forEach(p -> p.sendSystemMessage(Component.translatable("message.myriad.mod_disabled_broadcast")));
                         return 1;
                     }
                     TrainingGround.closeAll(server);
@@ -335,30 +337,9 @@ public final class MatchAdminCommands {
             return 0;
         }
 
-        // Place human spectator(s) into myriad:arena_3v3 overlooking mid lane without interfering with the match.
-        ServerLevel arena = MatchArena.arenaLevel(server);
-        if (arena != null) {
-            var gCrystal = LaneSystem.crystalPoint(Faction.GUARDIAN);
-            var dCrystal = LaneSystem.crystalPoint(Faction.DESTRUCTION);
-            double cx = 0.0, cy = 76.0, cz = 0.0;
-            if (gCrystal != null && dCrystal != null) {
-                cx = (gCrystal.getX() + dCrystal.getX()) * 0.5;
-                cy = Math.max(gCrystal.getY(), dCrystal.getY()) + 12.0;
-                cz = (gCrystal.getZ() + dCrystal.getZ()) * 0.5;
-            }
-            List<ServerPlayer> spectators = new java.util.ArrayList<>();
-            if (source.getEntity() instanceof ServerPlayer sp && !(sp instanceof com.myriad.game.ai.AiHeroPlayer)) {
-                spectators.add(sp);
-            } else {
-                for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
-                    if (!(sp instanceof com.myriad.game.ai.AiHeroPlayer)) spectators.add(sp);
-                }
-            }
-            for (ServerPlayer viewer : spectators) {
-                viewer.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
-                viewer.teleportTo(arena, cx, cy, cz, java.util.Set.of(), 0.0f, 35.0f, false);
-                com.myriad.game.ai.AiMatchRuntime.syncProfilesToViewer(viewer);
-            }
+        for (ServerPlayer viewer : RealmSession.onlineParticipants(server)) {
+            if (source.getEntity() instanceof ServerPlayer requester && requester != viewer) continue;
+            MatchSpectators.enterExhibition(viewer);
         }
 
         Path dir = com.myriad.game.ai.AiMatchTelemetry.resolveTelemetryDir(server);
