@@ -47,7 +47,10 @@ public final class QinuoClient {
     private static long formation;
     private static int age;
     private static Object level;
-    public static void reset() { state=null; generation=formation=0; level=null; armor.clear(); }
+    public static void reset() {
+        state=null; generation=formation=0; level=null; armor.clear();
+        com.myriad.client.firstperson.ranged.OrbitPoseTracker.resetAll();
+    }
     public static void receive(QinuoViewPayload packet) {
         if (!packet.valid() || packet.sequence()<generation) return;
         if (generation!=packet.sequence()) formation=0;

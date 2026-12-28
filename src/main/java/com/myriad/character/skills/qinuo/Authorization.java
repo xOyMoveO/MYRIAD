@@ -3,6 +3,7 @@ package com.myriad.character.skills.qinuo;
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.combat.DamageCalc;
+import com.myriad.network.payload.WeaponPosePayload;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 
@@ -21,11 +22,13 @@ final class Authorization extends QinuoRework.Art {
         if (s.p.isShiftKeyDown()) {
             if (s.overclockReady>c.now() || !s.pay(40)) return;
             s.overclockReady = c.now()+320;
+            WeaponPosePayload.play(s.p, WeaponPosePayload.Move.MARK_TICK, 7);
             for (var g:s.guns) if (g.available(s)) { g.over=c.now()+60; g.cool=g.over+40; }
             OrbitView.sound(s,"overclock",.66f,1f);
         } else if (s.pay(20)) {
             s.enhanceUntil=0;
             OrbitView.sound(s,"mark",.56f,1.14f);
+            WeaponPosePayload.play(s.p, WeaponPosePayload.Move.MARK_TICK, 7);
             order(s,c,false);
         }
     }
@@ -33,6 +36,7 @@ final class Authorization extends QinuoRework.Art {
         var s=QinuoState.of(c.player);
         Vec3 aim=s.p.getLookAngle();
         OrbitView.sound(s,"mark",.52f,.96f);
+        WeaponPosePayload.play(s.p, WeaponPosePayload.Move.MARK_TICK, 7);
         s.windup(3,3,()->OrbitShot.marker(s,c,aim,t->{
             s.mark=t;
             s.markedAt=t.getBoundingBox().getCenter();
