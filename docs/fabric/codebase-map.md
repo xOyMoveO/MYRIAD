@@ -58,7 +58,7 @@
 
 双生换身由 `character/skills/huzuo/TwinState` 结算转场和共享冷却，`Partner` 负责副身落地。`client/hud/TwinHud` 根据 `TwinViewPayload` 显示目标面具和倒计时，`CombatHudLayout.twinSwap` 负责头像旁的定位及腰带避让。
 
-奇诺的组装进度和模型比例见 `client/state/QinuoClient`。第三人称衣装、机甲分件和收枪姿势分别见 `client/render/HeroGarbRenderer`、`tools/assets/models/qinuo_armor.py` 和 `client/firstperson/WeaponBodyPose`。第一人称双炮见 `client/firstperson/ranged/OrbitRifleView`。
+奇诺的组装进度和模型比例见 `client/state/QinuoClient`。第三人称衣装、机甲分件、动态推进翼与尾流见 `client/render/HeroGarbRenderer`、`tools/assets/models/qinuo_armor.py`；一三人称动作追踪、纯数学运动学、第一人称步枪/机甲双臂与第三人称全身骨骼/持握见 `client/firstperson/ranged/OrbitPoseTracker`、`OrbitRifleKinematics`、`OrbitRifleView`、`OrbitHeldView` 及 `client/firstperson/WeaponBodyPose`。
 
 战斗读数从 `client/hud/BattleScore` 追溯。摧晶局汇总 `client/overlay/MatchTabOverlay` 当前世界的席位击杀与对局时间，计时局直接读取个人快照的剩余刻数和胜负积分。
 
@@ -73,7 +73,7 @@
 | `game/balance/` | 数值平衡、伤害公式、成长与经济检查。全角色六秒受压对照见 `RosterPressureChecks`、`PressureTrial` 和 `PressureRotation`，青萝护心丹阵的单人及三人实际吸盾见 `QingluoShieldBudgetChecks` |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 其余角色按定位/批次归组的专项与阵容回归。墨尘的墨门与联动见 `casters/XuanchenInkPortalChecks`（`xuanchen_ink_portals`），三段音画/边界/八构筑验收见 `casters/XuanchenAcceptanceChecks`（`xuanchen_acceptance`，[双向墨门与镜像阵验收](../verification/xuanchen.md)）；云笙见 `casters/YunshengCovenantChecks`（[双源施法验收](../verification/yunsheng.md)）；刻衡见 `ranged/KehengChecks`、`ranged/KehengTimeTheftChecks`、`ranged/KehengVisualChecks` 与 `ranged/KehengAcceptanceChecks`（[缓时与擦弹验收](../verification/keheng.md)）；寒泽的状态与弹道见 `casters/HanzeShatterChecks`（`hanze_shatter`），墙体、范围技能与千里冰封收阵顺序见 `casters/HanzeBarrierZoneChecks`（`hanze_barriers`）；青萝的灵苞与 Q/W/E-B 见 `casters/QingluoBudChecks`（`qingluo_buds`），E-A/R-A/R-B 与八套构筑逐刻回归见 `casters/QingluoZoneUltChecks`（`qingluo_zone_ult`），事件核验与异常回归见 `casters/QingluoAcceptanceChecks`（`qingluo_acceptance`）；伊珂的棱镜定向、二折炮路、实时分光与八套构筑回归见 `ranged/YikeAcceptanceChecks`（`yike_acceptance`，[验收记录](../verification/yike.md)）；落霞的弓姿原型、甜区机制与三段全项验收见 `ranged/LuoxiaBowPrototypeChecks`、`ranged/LuoxiaChecks`（`luoxia`）、`ranged/LuoxiaSweetSpotChecks`（`luoxia_sweet_spot`）与 `ranged/LuoxiaAcceptanceChecks`（`luoxia_acceptance`，[满弓甜区与撤步瞬弦验收](../verification/luoxia.md)） |
-| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口。`BattleSevenClientChecks` 可在相同场地取样经典 HUD 的天刑、焚诀和编辑器布局。`TowerHudCapture` 使用仓库 3v3 发行地图的独立副本对照塔血、预警和遮挡。HudCostCapture 和测试专用的 HudCostMixin 只在开启采集时记录战斗层 CPU 时间。赤霄连续施法见 `ChixiaoVfxCapture`，青萝灵苞、急救和借命采集见 `QingluoVfxCapture`，墨尘阵旗与墨门双阵采集见 `XuanchenVfxCapture`，伊珂双姿态、转角双镜、重轰与多视角分光逐刻采集见 `YikeVfxCapture`，落霞第一/第三人称拉弓、霞痕、穿透与双终极采帧见 `LuoxiaVfxCapture`，刻衡细剑与八技能采帧见 `KehengVfxCapture`，听虚·界一三人称全姿态与全技能采帧见 `JiePoseCapture`，与凌渊共用测试相机 `TrainingCamera` |
+| `client/` | 客户端 UI、HUD、小地图、按键提示、渲染烟测与客户端入口。`BattleSevenClientChecks` 可在相同场地取样经典 HUD 的天刑、焚诀和编辑器布局。`TowerHudCapture` 使用仓库 3v3 发行地图的独立副本对照塔血、预警和遮挡。HudCostCapture 和测试专用的 HudCostMixin 只在开启采集时记录战斗层 CPU 时间。赤霄连续施法见 `ChixiaoVfxCapture`，青萝灵苞、急救和借命采集见 `QingluoVfxCapture`，墨尘阵旗与墨门双阵采集见 `XuanchenVfxCapture`，伊珂双姿态、转角双镜、重轰与多视角分光逐刻采集见 `YikeVfxCapture`，落霞第一/第三人称拉弓、霞痕、穿透与双终极采帧见 `LuoxiaVfxCapture`，刻衡细剑与八技能采帧见 `KehengVfxCapture`，听虚·界一三人称全姿态与全技能采帧见 `JiePoseCapture`，天穹武装·奇诺一三人称全姿态与机甲战斗采帧见 `QinuoPoseCapture`，与凌渊共用测试相机 `TrainingCamera` |
 | `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（WorldLibraryChecks） |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查（听虚·界一三人称 30/60/120 fps 运动学、连续性、镜像与顿挫围栏见 `JieMotionChecks`） |
 | `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |

@@ -2,6 +2,7 @@ package com.myriad.character.skills.qinuo;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.network.payload.WeaponPosePayload;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.character.skills.qinuo.OrbitRules.*;
 
@@ -51,6 +52,7 @@ final class Fortress extends QinuoRework.Art {
     @Override public void release(Cast c) {
         var s=QinuoState.of(c.player);
         Vec3 at=s.p.position().add(0,1,0);
+        WeaponPosePayload.play(s.p, WeaponPosePayload.Move.FOLLOW_READY, 12);
         AbilityVisuals.beam(c,s.guns[0].pos,s.guns[1].pos,.08);
         OrbitView.sound(s,"charge",.52f,.90f);
         Runnable refund=()->c.data.setCooldown(getId(),0);

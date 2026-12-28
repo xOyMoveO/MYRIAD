@@ -30,6 +30,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
         if (!Boolean.getBoolean("myriad.fenjueClientTest")) {
             checks.put("cendu_grip", com.myriad.client.firstperson.dagger.CenduGripChecks::verify);
             checks.put("sulan_grip", com.myriad.client.firstperson.hand.SulanGripChecks::verify);
+            checks.put("orbit_motion", com.myriad.client.firstperson.OrbitMotionChecks::verify);
             checks.put("hero_garbs", HeroGarbChecks::verify);
             checks.put("qianya_motion", com.myriad.client.firstperson.QianyaMotionChecks::verify);
             checks.put("hurt_arcs", HurtArcClientChecks::verify);
