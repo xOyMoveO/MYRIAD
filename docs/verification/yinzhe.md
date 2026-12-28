@@ -12,6 +12,7 @@
   - **E₂ 蜕壳与全技能动作同步**：破盾散蛊补齐 `hasLineOfSight` 与子蛊轨迹线及爆裂音效；普攻四连与全技能接入 `WeaponPosePayload` 动作关键帧与命中 `MARK_TICK` 顿挫回执，同步驱动第一与第三人称挥击姿态。
 - **零共面模型、服饰外观开关与头像精修（`build_yinzhe.py`、`HeroGarbRenderer`、`ClientPreferences`）**：
   - 修复此前 10 个模型合计 145 处共面重叠，全套 15 个模型（`qianya`、`qianya_open` 及 13 个 `yinzhe_garb_*`）全部通过 `check_coplanar.py --strict`（**0 共面重叠**）；武器 `qianya` / `qianya_open` 独立迁移至 `512×512` 专属各面绘制贴图 `textures/item/qianya.png`（[paint_qianya.py](../../tools/assets/weapons/paint_qianya.py)），13 个服饰部件继续共用 `textures/item/yinzhe_garb.png` 并移除旧 `yinzhe_chitin.png`。
+  - 衣装图集改为 256 × 256，同一材料的六个面采样同色区域，按面宽高分配 UV。袖口、裙摆和鞋面补齐覆盖，见[训练场正面截图](../../art_source/yinzhe-gu/client/robe.png)。
   - 重做头冠发壳、前额发带、两侧垂发与右眼半面具/弯曲头角；四条虫肢模型居中对称重建并移除偏航不对称，蛊化期王蛊悬升至头顶上方，母蛊寄生宿主改附于右肩上方增强正面与背面辨识度。
   - 接入 `ClientPreferences.Option.YINZHE_COSMETICS`（视觉设置第 2 页开关与中英文词条）、`HeroGarbMotion` 移动惯性联动及 `HeroGarbRenderer.yinzheDynamicQuads(...)` 动态光效层。
   - 清理 `textures/gui/sprites/portraits/yinzhe.png` 羊皮纸底色与参考圆线，替换为暗夜南疆青靛渐晕背景以融入圆形金框头像。
