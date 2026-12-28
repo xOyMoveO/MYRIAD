@@ -1,6 +1,6 @@
 [
   {
-    "image": "left-miss0-3.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/left-miss0-3.jpg",
     "mainArm": "LEFT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 701,
@@ -16,7 +16,7 @@
     ]
   },
   {
-    "image": "left-miss1-3.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/left-miss1-3.jpg",
     "mainArm": "LEFT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 740,
@@ -33,7 +33,7 @@
     ]
   },
   {
-    "image": "left-miss2-3.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/left-miss2-3.jpg",
     "mainArm": "LEFT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 777,
@@ -50,7 +50,7 @@
     ]
   },
   {
-    "image": "left-hit0-2.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/left-hit0-2.jpg",
     "mainArm": "LEFT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 858,
@@ -92,7 +92,7 @@
     ]
   },
   {
-    "image": "left-hit1-3.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/left-hit1-3.jpg",
     "mainArm": "LEFT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 896,
@@ -134,7 +134,7 @@
     ]
   },
   {
-    "image": "left-hit2-4.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/left-hit2-4.jpg",
     "mainArm": "LEFT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 936,
@@ -176,7 +176,7 @@
     ]
   },
   {
-    "image": "right-miss0-3.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/right-miss0-3.jpg",
     "mainArm": "RIGHT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 700,
@@ -192,7 +192,7 @@
     ]
   },
   {
-    "image": "right-miss1-3.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/right-miss1-3.jpg",
     "mainArm": "RIGHT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 739,
@@ -209,7 +209,7 @@
     ]
   },
   {
-    "image": "right-miss2-2.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/right-miss2-2.jpg",
     "mainArm": "RIGHT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 775,
@@ -226,7 +226,7 @@
     ]
   },
   {
-    "image": "right-hit0-1.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/right-hit0-1.jpg",
     "mainArm": "RIGHT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 854,
@@ -268,7 +268,7 @@
     ]
   },
   {
-    "image": "right-hit1-2.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/right-hit1-2.jpg",
     "mainArm": "RIGHT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 894,
@@ -310,7 +310,7 @@
     ]
   },
   {
-    "image": "right-hit2-4.jpg",
+    "image": "https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/rivet-magnetic/acceptance/right-hit2-4.jpg",
     "mainArm": "RIGHT",
     "skin": "minecraft:textures/entity/player/wide/kai.png",
     "frameTick": 935,

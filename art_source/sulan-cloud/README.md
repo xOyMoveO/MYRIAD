@@ -18,7 +18,7 @@
 
 ## 技能与状态图标
 
-- 源图：[基础 8 枚技能图标](skills_base.png)（4×2）与 [普攻/强化/二段状态图标](skills_states.png)（1×5），经紧边裁切与居中缩放导出 13 张不透明 64×64 PNG 至 `src/main/resources/assets/myriad/textures/gui/sprites/skill_icons/generated/sulan/`，并在 `SkillIcon.java` 接入强化普攻、Q 续突、E-B 借风、R-B 收阵四组动态图标切换。
+- 13 枚[技能图标](../../src/main/resources/assets/myriad/textures/gui/sprites/skill_icons/generated/sulan/)包括八个候选技能及五个普攻、强化和二段状态图标，由 `SkillIcon.java` 切换。
 
 ## 分层音效
 

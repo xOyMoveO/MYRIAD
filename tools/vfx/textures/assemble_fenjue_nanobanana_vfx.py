@@ -517,6 +517,8 @@ def main() -> None:
     parser.add_argument("--dual-review", type=Path, default=None, help="Optional Day/Night halo audit PNG path")
     args = parser.parse_args()
 
+    if not RAW_DIR.is_dir():
+        parser.error("Historical fire sheets are archived in Git. For current fire textures run java tools/vfx/textures/FenjuePixels.java")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     built: list[tuple[str, Image.Image]] = []
 

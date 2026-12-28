@@ -8,7 +8,7 @@
 
 帧源为 `KehengVfx.build`，经生产 `AbilityVfxGeometry.build` 调用；共用预览器实际采样生产 PNG、每面的 UV、乘色与 alpha。预览以可复现的示例场景参数驱动实际网格，不是手绘示意或游戏截图。客户端训练场采帧由 `MYRIAD_KEHENG_CAPTURE=1` 配合 `python tools/mcpfabric/dev-session.py smoke` 生成，见 `build/keheng-frames/`。
 
-在仓库根目录运行 `java tools/vfx/textures/DrawKeheng.java` 可重新生成八张运行时贴图。`hd/` 仅保存旧版素材，旧导出器会覆盖运行时文件。
+在仓库根目录运行 `java tools/vfx/textures/DrawKeheng.java` 可重新生成八张运行时贴图。
 
 地印采用十二主刻、六十分刻的青金表盘。外缘按可见像素限定在判定半径内，内圈反转，秒针每五刻跳一次。迟界升起三枚针标，随行秒域沿两条倾斜轨道运行，一秒之外从边缘向穹顶合拢。终刻贯穿蓄力时刻度和开口弧倒流，释放后沿针轴正向消散。曲面分段共用连续 UV，降低动效时减少分段和装饰。
 
@@ -18,4 +18,4 @@
 
 运行时短刷新包只延续有限寿命，循环动画取连续世界时间；领域实例、警示已完成时间、针体端点、命中和结束均由相应生产事件提供。预览用于检查这些网格的形状和阶段，不替代客户端视角、多人延迟或真实场景可读性验收。
 
-训练场实机截图 · [一秒之外](tp-ra-open.png) · [随行秒域](tp-eb-follow.png) · [终刻贯穿蓄力](tp-rb-corridor.png) · [出剑](tp-rb-slash.png)
+训练场实机截图 · [一秒之外](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-ra-open.png) · [随行秒域](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-eb-follow.png) · [终刻贯穿蓄力](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-rb-corridor.png) · [出剑](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/keheng/vfx/tp-rb-slash.png)

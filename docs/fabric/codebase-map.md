@@ -93,7 +93,7 @@
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
 | `arena-check/` | 战区、大厅、训练场的结构构建、打包与小地图导出。`prepare_ai_map.py` 从[获授权的樱隙地图](../../tools/balance/replay/AI_MATCHES.md#使用指定地图)只读提取六份 3v3 配置及主世界地形，供 `run_ai_matches.py --world` 建立独立测试实例。导入隔离检查见 `test_prepare_ai_map.py` |
 | `assets/models/` | 角色/小兵/特效资产与模型构建脚本。诡戏双生用 `build_twins.py` 重建戏服、武器和飞行网格，`opera_weapons.py` 负责分层开刃和材质。奇诺的四态步枪、弹匣和双炮由 `build_qinuo.py --arsenal-only` 调用 `qinuo_arsenal.py` 重建，近远景共用装置源模型。经典野怪由 `build_classic_monsters.py` 输出规格、可编辑模型、纹理和物品定义。 |
-| `assets/weapons/` | 角色武器与弹体模型生成脚本。重建基础模型后运行 `python tools/assets/weapons/finish_weapons.py`，按实际 UV 烘焙材质并恢复 GUI 专用物品定义。更新底色时先同步 `art_source/weapon-finishes/base/`。 |
+| `assets/weapons/` | 角色武器与弹体模型生成脚本。重建基础模型后运行 `python tools/assets/weapons/finish_weapons.py`，按实际 UV 烘焙材质并恢复 GUI 专用物品定义。刻衡、铆钉、凌渊和伊珂的生成器直接将底图写到 `art_source/weapon-finishes/base/`。其余底图在烘焙前同步到同一目录。 |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
 | `firstperson/` | 离线第一人称预览公共框架（`heroes/`、`shuo/` 为分角色预览，`shuo/EclipsePreview.java` 使用无手矩阵投影朔月刀鞘，`shuo/assemble_capture.py` 合成训练场演示） |
 | `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览器与像素贴图/序列帧生成工具。基础图集生成后运行 `java tools/vfx/textures/DrawCombatMaterials.java`，生成磁能、辉光、印记和七组四帧纹理。赤霄六组四帧图集用 `java tools/vfx/textures/DrawChixiao.java` 生成，分阶段投影见 `PreviewWarSpiritMeshes.java`。天刑的六组八帧贴图由 `tools/vfx/textures/` 中的 `draw_thunder_pixel_frames.py` 和 `prepare_thunder_pixel_flipbooks.py` 依次生成、打包；`PreviewThunderPixelVfx.java` 可离线预览 |

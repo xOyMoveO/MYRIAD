@@ -30,7 +30,7 @@
 
 - 声音入口按步骤查找 `myriad:intro/xingli/<小写步骤名>`。缺少录音时沿用界面反馈和中文台词，角色与界面音量分别生效。关闭声音仍保留任务文字。
 - G01–G10 设计评审、星璃正式模型、动作表情、配音、原创主题分轨、独立星空和最终场景均未签收。代理截图只用于检查界面与流程。
-- 真实客户端开启代理后跑通首课，捕获[任务与代理](../../art_source/experience/intro/guide.png)和[已保存结业页](../../art_source/experience/intro/result.png)。测试检查开场后的相机、结业、暂停和回收。一次提前越过兵线的测试触发阵亡并退回集合，此后夹具等待兵线再推进。链接已更新至集成复测帧。
+- 真实客户端开启代理后跑通首课，捕获[任务与代理](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/guide.png)和[已保存结业页](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/result.png)。测试检查开场后的相机、结业、暂停和回收。一次提前越过兵线的测试触发阵亡并退回集合，此后夹具等待兵线再推进。链接已更新至集成复测帧。
 
 ## B5 · 重练与帮助
 
@@ -64,7 +64,7 @@
 
 - 启动状态跟随实际本地服和场景进度。加载时 Esc 发出取消请求，等连接可安全断开后再回收。角色初始化成功后写入开始状态，三条基础路线分别保留断点。暂停中可重练、慢放示范或切入独立辅助场次。退回标题后才开放档案替换。主菜单和本地设置提供入口，临时世界不进入万象最近列表、封面或原版快速启动日志。
 - 本地音乐通道预留 `myriad:bgm_astral_intro_welcome`、`_explore`、`_battle`、`_end` 四种切换事件。录音播放时压低该通道。没有可用资源时保留文字提示与界面提示音。尚未交付同步分轨或正式录音。
-- [首课](../../art_source/experience/intro/guide.png) · [结业页](../../art_source/experience/intro/result.png) · [试炼档案](../../art_source/experience/intro/journal.png) · [课程目录](../../art_source/experience/intro/catalogue.png) 均为隔离实例实机帧。保留原始分辨率。星璃与浮台均为代理。
+- [首课](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/guide.png) · [结业页](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/result.png) · [试炼档案](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/journal.png) · [课程目录](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/catalogue.png) 均为隔离实例实机帧。保留原始分辨率。星璃与浮台均为代理。
 
 ### 实机与性能
 
@@ -110,10 +110,10 @@ MYRIAD_P06_ASSIST=1 MYRIAD_TRIAL_COURSE=p06 MYRIAD_TRIAL_PLAY=1 MYRIAD_P06_CAPTU
 
 | 1280 × 800 客户端实机 | 结果 |
 | --- | --- |
-| [防区拒绝](../../art_source/experience/intro/p06-declined.png) → [改点](../../art_source/experience/intro/p06-gather.png) → [队友出发](../../art_source/experience/intro/p06-coming.png) | 先核对客户端收到一项无法支援，改点后收到一项正在赶来。两次回执都没有直接给分 |
-| [回应求援](../../art_source/experience/intro/p06-reply.png) → [再发撤退](../../art_source/experience/intro/p06-retreat.png) | 标准模式指令序号 6、7、8。第 279、297、374 教学刻分别确认到场、回应和双方会合 |
-| [标准结算](../../art_source/experience/intro/p06-result.png) · [成绩](../../art_source/experience/intro/p06-journal.png) · [称号](../../art_source/experience/intro/p06-title.png) | 标准 100 分 SSS，仅新增一次成绩，退出后回读含「星途行者」 |
-| [辅助结算](../../art_source/experience/intro/p06-assist-result.png) · [辅助档案](../../art_source/experience/intro/p06-assist-title.png) | 独立辅助场次 100 分，辅助记录单列，称号仍待达成 |
+| [防区拒绝](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-declined.png) → [改点](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-gather.png) → [队友出发](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-coming.png) | 先核对客户端收到一项无法支援，改点后收到一项正在赶来。两次回执都没有直接给分 |
+| [回应求援](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-reply.png) → [再发撤退](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-retreat.png) | 标准模式指令序号 6、7、8。第 279、297、374 教学刻分别确认到场、回应和双方会合 |
+| [标准结算](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-result.png) · [成绩](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-journal.png) · [称号](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-title.png) | 标准 100 分 SSS，仅新增一次成绩，退出后回读含「星途行者」 |
+| [辅助结算](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-assist-result.png) · [辅助档案](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/intro/p06-assist-title.png) | 独立辅助场次 100 分，辅助记录单列，称号仍待达成 |
 
 - 两次均先跳步并检查未记分、未授予称号、撤销地图与团队状态，再从头重练。旧地图版本、伪造观察信息、无效回应均被拒绝，重复回应不增加进度。双方会合前没有通过。未创建正式匹配名单、对局检查点或上一局记录。标准场另测取消加载、暂停、退出后清空会话与回收目录，再开同名普通集成世界，未继承初境和战斗开关。
 - 客户端 56,850 项断言通过，其中教学组 393 项。覆盖版本 1 的未计分练习、旧版和未来版本记录、缺失会合、重复序号、无依据称号、引导与辅助隔离、缺一章、成绩回读、导入和备份。独立服务端 `tactical_map`、`team_hud`、`ai_strategy`、`ai_perception`、`training_ui` 各一份 XML 通过。构建产物包含课程配置和运行时代码，未打入实机测试脚本。

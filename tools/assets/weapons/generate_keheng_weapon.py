@@ -93,7 +93,7 @@ def generate():
         raise ValueError("Duplicate cube UUID")
     if base64.b64decode(model["textures"][0]["source"].split(",", 1)[1]) != texture:
         raise ValueError("Embedded texture differs from delivered PNG")
-    (SOURCE / "hengke_texture.png").write_bytes(texture)
+    (ROOT / "art_source/weapon-finishes/base/hengke.png").write_bytes(texture)
     (ASSET / "textures/item/hengke.png").write_bytes(texture)
     write_json(SOURCE / "hengke.bbmodel", model)
     write_json(ASSET / "models/item/hengke.json", runtime)

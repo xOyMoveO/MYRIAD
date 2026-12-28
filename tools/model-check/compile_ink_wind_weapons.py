@@ -2,6 +2,8 @@
 
 import base64
 import json
+import subprocess
+import sys
 from itertools import product
 from pathlib import Path
 
@@ -121,4 +123,4 @@ def compile_item(name, item, scale, sword, *, source=SOURCE, stored_y_scale=None
 
 if __name__ == "__main__":
     compile_item("xuanchen_ink_standard", "zhenqi", .79, False)
-    compile_item("sulan_celadon_blade", "fengren", .66, True)
+    subprocess.run([sys.executable, ROOT / "tools/assets/weapons/generate_sulan_blade.py"], check=True)

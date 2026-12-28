@@ -311,7 +311,7 @@ def main():
     author_group_pivots(model["outliner"])
     write(ART/"lingyuan_returning_jian.spec.json", source)
     write(ART/"lingyuan_returning_jian.bbmodel", model)
-    (ART/"lingyuan_returning_jian.png").write_bytes(atlas)
+    (ROOT / "art_source/weapon-finishes/base/lingyuan_jade_sword.png").write_bytes(atlas)
 
     output = ASSETS/"models/item/lingyuan_sword.json"
     display = json.loads(output.read_text(encoding="utf-8"))["display"]
