@@ -457,6 +457,16 @@ public final class QueueLobby {
         ensureMode(server);
         GameManager manager = GameManager.get();
         long now = server.overworld().getGameTime();
+        if ("party_people".equals(request.action())) {
+            if (!manager.isParticipant(player.getUUID())) {
+                int page;
+                try { page=Integer.parseInt(request.value()); }
+                catch (NumberFormatException badPage) { return; }
+                if(page>=0 && page<=server.getPlayerList().getMaxPlayers())
+                    Packets.sendToPlayer(player,PartyLobby.page(player,request.token(),page));
+            }
+            return;
+        }
         if ("watch_info".equals(request.action())) {
             boolean permitted = MatchSpectators.canObserve(player);
             var roles = permitted ? manager.queuePickOrder().stream().limit(10)

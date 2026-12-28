@@ -7,6 +7,7 @@ import com.myriad.network.payload.AiLobbyActionPayload;
 import com.myriad.network.payload.AiLobbySnapshotPayload;
 import com.myriad.network.payload.RemadePayload;
 import com.myriad.network.payload.PartyStatePayload;
+import com.myriad.network.payload.LobbyPeople;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -164,6 +165,7 @@ public final class LobbyNetworking {
 
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE, Action.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LobbyPeople.TYPE, LobbyPeople.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PartyStatePayload.TYPE, PartyStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(WatchInfo.TYPE, WatchInfo.CODEC);

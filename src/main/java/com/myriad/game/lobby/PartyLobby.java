@@ -5,6 +5,7 @@ import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.network.LobbyNetworking;
+import com.myriad.network.payload.LobbyPeople;
 import com.myriad.network.payload.PartyStatePayload.Member;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -85,6 +86,19 @@ public final class PartyLobby {
                 && !GameManager.get().isParticipant(p.getUUID()) && !QueueLobby.queued(p.getUUID())
                 && !AiLobbyManager.isInActiveInvite(p.getUUID());
     }
+    static LobbyPeople page(ServerPlayer viewer, long request, int page) {
+        var id=viewer.getUUID();
+        var mine=parties.get(id);
+        boolean invite=eligible(viewer) && (mine==null || id.equals(mine.leader) && mine.members.size()<MatchArena.active().teamSize);
+        var online=viewer.level().getServer().getPlayerList().getPlayers().stream()
+                .filter(p->p!=viewer && ModState.isActiveFor(p) && !(p instanceof com.myriad.game.ai.AiHeroPlayer))
+                .sorted(java.util.Comparator.comparing(ServerPlayer::getUUID)).toList();
+        var rows=online.stream().skip((long)page*LobbyPeople.SIZE).limit(LobbyPeople.SIZE)
+                .map(p->new LobbyPeople.Row(p.getUUID(),p.getGameProfile().name(),grouped(p.getUUID()),
+                        invite && eligible(p) && !grouped(p.getUUID()) && !invitations.containsKey(p.getUUID()))).toList();
+        return new LobbyPeople(request,page,online.size(),rows);
+    }
+
     private static UUID target(String raw) {
         try { return UUID.fromString(raw); }
         catch (IllegalArgumentException ex) { return null; }

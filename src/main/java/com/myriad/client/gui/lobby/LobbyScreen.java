@@ -173,13 +173,14 @@ public final class LobbyScreen extends PanelScreen {
         context.clear();
         var name=minecraft.player==null?label("solo"):Component.literal(minecraft.player.getGameProfile().name());
         place("profile",ui.card(left,y,rail,32,name,label("profile"),Identifier.parse("myriad:textures/gui/sprites/portraits/"
-                +journal.showcase().getId()+".png"),MatchResultsStore::history));
+                +journal.showcase().getId()+".png"),()->minecraft.gui.setScreen(new ProfileScreen(this,0))));
         ai=addContext("ai_fill",()->minecraft.gui.setScreen(new AiLobbyScreen(this)));
         train=addContext(training?"training_controls":"train",this::training);
         addContext(watching?"stop_spectating":"spectate",()->{
             if(watching) { LobbyClient.send("stop_spectating","");onClose(); }
             else minecraft.gui.setScreen(new WatchScreen(this));
         });
+        context.add(action(left,contextY(),rail,18,label("recentPlayers"),false,()->minecraft.gui.setScreen(new ProfileScreen(this,1))));
         if(realm) addContext("exit_realm",()->LobbyClient.send("exit_realm",""));
         if(!offer.isEmpty()) addContext("remake.action",()->LobbyClient.send("remake",offer));
         offerKeys=SkillKeyGuide.offer();
@@ -207,9 +208,9 @@ public final class LobbyScreen extends PanelScreen {
                     ()->{model=!model;stage.skip();InterfaceAudio.skipHero();rebuildWidgets();})).setTooltip(Tooltip.create(label("toggleModel")));
         update();
     }
-    private int contextY() {return y+38+context.size()*Math.clamp((foot-y-40)/6,18,27);}
+    private int contextY() {return y+38+context.size()*Math.clamp((foot-y-40)/7,17,27);}
     private Button addContext(String key, Runnable click) {
-        var b=action(left,contextY(),rail,Math.clamp((foot-y-40)/6-2,16,23),lobby(key),false,click);
+        var b=action(left,contextY(),rail,Math.clamp((foot-y-40)/7-2,15,23),lobby(key),false,click);
         context.add(b);
         return b;
     }

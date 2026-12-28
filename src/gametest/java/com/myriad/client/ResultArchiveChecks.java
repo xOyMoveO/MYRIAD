@@ -90,6 +90,22 @@ public final class ResultArchiveChecks {
         var away = new MatchHistory(dir, "two.example", OWNER);
         var other = new MatchHistory(dir, "one.example", UUID.randomUUID());
         var first = game(1);
+        var player=first.report().seats().get(1).id();
+        var people=new com.myriad.client.state.PlayerContacts(home);
+        test.assertTrue(people.toggle(player,"Original") && new com.myriad.client.state.PlayerContacts(home).favorite(player),
+                "Favorites use a stable ID after a name change");
+        test.assertTrue(!new com.myriad.client.state.PlayerContacts(away).favorite(player)
+                && !new com.myriad.client.state.PlayerContacts(other).favorite(player), "Contact scope follows server and profile");
+        var second=game(2);
+        var list=com.myriad.client.state.PlayerContacts.recent(List.of(first,second,first,game(3)));
+        test.assertTrue(list.size()==10 && list.stream().map(com.myriad.client.state.PlayerContacts.Player::id).distinct().count()==10
+                && list.stream().noneMatch(p->p.id().equals(OWNER)),"Ten unique humans, identical names do not collide");
+        test.assertTrue(com.myriad.client.state.PlayerContacts.recent(List.of(first,first)).size()==5,"Duplicate match ignored");
+        test.assertTrue(people.toggle(player,"Renamed") && !people.favorite(player),"Removing a renamed favorite");
+        Files.writeString(home.contactFile(),"{\"version\":7}");
+        var locked=new com.myriad.client.state.PlayerContacts(home);
+        test.assertTrue(locked.readOnly() && !locked.toggle(player,"Preserve")
+                && Files.readString(home.contactFile()).equals("{\"version\":7}"),"Newer contact format preserved");
         test.assertTrue(home.save(first).join() && !home.save(first).join(), "Duplicate round is saved only once");
         test.assertTrue(away.read().join().isEmpty() && other.read().join().isEmpty() && !other.save(first).join(),
                 "Separate addresses and player IDs have separate histories");
