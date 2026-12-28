@@ -4,6 +4,8 @@ import com.myriad.client.firstperson.ranged.KehengView;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.render.FogOfWarClient;
 import com.myriad.client.state.YikeClientState;
+import com.myriad.client.state.QinuoClient;
+import com.myriad.client.state.ClientPreferences;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 import com.myriad.registry.ModItems;
@@ -309,7 +311,23 @@ public final class WeaponBodyPose {
             main.yRot=model.head.yRot-sign*.18f;
             other.xRot=-1.44f+model.head.xRot-p.lift()*.22f;
             other.yRot=model.head.yRot+sign*.52f;
-            model.body.yRot+=sign*.12f;
+            float lock = actor instanceof net.minecraft.client.player.AbstractClientPlayer player
+                    && ClientPreferences.Option.QINUO_COSMETICS.on() ? QinuoClient.armor(player,state.ageInTicks%1) : 0;
+            float brace = QinuoClient.phase(lock, .1f, .54f);
+            model.body.yRot+=sign*.12f*(1-brace);
+            if (brace>0) {
+                // Unshoulder the rifle and open both arms clear of the incoming chest plate.
+                float guard = -.34f + .22f*model.head.xRot - .5f*p.lift();
+                main.xRot = Mth.lerp(brace,main.xRot,guard);
+                other.xRot = Mth.lerp(brace,other.xRot,guard);
+                main.yRot *= 1-brace;
+                other.yRot *= 1-brace;
+                float spread = .23f + .29f*(1-QinuoClient.phase(lock,.57f,.93f));
+                model.leftArm.zRot = Mth.lerp(brace,model.leftArm.zRot,-spread);
+                model.rightArm.zRot = Mth.lerp(brace,model.rightArm.zRot,spread);
+                model.leftLeg.zRot -= .105f*brace;
+                model.rightLeg.zRot += .105f*brace;
+            }
             return;
         }
         if(held.is(ModItems.SHUO_SWORD.get()) && !actor.isSwimming() && !actor.isFallFlying()){

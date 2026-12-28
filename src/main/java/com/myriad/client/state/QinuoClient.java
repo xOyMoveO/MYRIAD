@@ -4,6 +4,8 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import com.myriad.registry.ModItems;
 import net.minecraft.world.phys.Vec3;
 
 public final class QinuoClient {
@@ -11,9 +13,34 @@ public final class QinuoClient {
     private record Armor(float progress,long tick) {}
     private static final java.util.Map<Integer,Armor> armor=new java.util.HashMap<>();
     public static void armor(int id,float progress,long tick) { armor.put(id,new Armor(progress,tick)); }
-    public static float armor(int id,long tick) {
-        var a=armor.get(id);
-        return a!=null && tick>=a.tick && tick-a.tick<=5?a.progress:0;
+    // The owner receives the remaining windup every two ticks. Observers see
+    // the shield pulse every three. Interpolate only between those updates.
+    public static float armor(AbstractClientPlayer actor, float partial) {
+        if (!actor.isAlive() || actor.isSpectator() || !ClientDataHolder.modEnabled()
+                || !actor.getMainHandItem().is(ModItems.ORBIT.get())) return 0;
+        if (actor==Minecraft.getInstance().player && state!=null && actor.level()==level) {
+            if (state.mode()==3) return 1;
+            if (state.assembly()<=0) return 0;
+            return Math.clamp((18-state.assembly()+Math.min(2, Math.max(0,age-1)+partial))/18f,0f,1f);
+        }
+        var a=armor.get(actor.getId());
+        if (a==null) return 0;
+        long elapsed=actor.level().getGameTime()-a.tick;
+        if (elapsed>5 || elapsed < -3) return 0;
+        return Math.clamp(a.progress+Math.clamp(elapsed+partial,0f,3f)/18f,0f,1f);
+    }
+
+    public static float phase(float progress, float start, float end) {
+        float f=Math.clamp((progress-start)/(end-start),0f,1f);
+        return f*f*(3-2*f);
+    }
+
+    public static float armorScale(float progress) {
+        return 1+phase(progress,.04f,.88f);
+    }
+
+    public static float scale(AbstractClientPlayer actor,float partial) {
+        return armorScale(armor(actor,partial));
     }
     private static QinuoViewPayload state;
     private static long generation;
@@ -54,6 +81,8 @@ public final class QinuoClient {
         return true;
     }
     public static void tick(Minecraft mc) {
+        if (mc.level==null) armor.clear();
+        else armor.values().removeIf(a->mc.level.getGameTime()-a.tick>5);
         if (++age>15 || level!=mc.level) state=null;
         // A rebound key can lose its native release when the binding is restored or focus changes.
         if (formation!=0 && !com.myriad.MyriadClient.KEY_SKILL_W.isDown()) press(6);

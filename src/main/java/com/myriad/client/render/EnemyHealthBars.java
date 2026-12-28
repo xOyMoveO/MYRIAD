@@ -211,7 +211,9 @@ public final class EnemyHealthBars {
             if (target == null || visible(target) == null) continue;
             if (e.kind() == Kind.CRYSTAL && !Astral.enabled()) continue;
             double headLift = e.kind() == Kind.HERO ? .42 : .30;
-            Vec3 head = target.getPosition(partialTick).add(0, target.getBbHeight() + headLift, 0);
+            float scale = target instanceof net.minecraft.client.player.AbstractClientPlayer player
+                    ? com.myriad.client.state.QinuoClient.scale(player, partialTick) : 1;
+            Vec3 head = target.getPosition(partialTick).add(0, target.getBbHeight()*scale + headLift + .75*(scale-1), 0);
             Vec3 offset = head.subtract(camera.position());
             if (offset.dot(new Vec3(camera.forwardVector())) <= 0) continue;
             var pt = mc.gameRenderer.projectPointToScreen(head);

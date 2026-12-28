@@ -23,7 +23,7 @@ ASSETS = ROOT / "src/main/resources/assets/myriad"
 GEN = ROOT / ".agents/skills/minecraft-ai-generate-bbmodel/scripts/generate_bbmodel.py"
 COPLANAR = ROOT / "tools/model-check/check_coplanar.py"
 
-# 16 swatches in a 256x16 strip for the 13 yinzhe_garb_* models:
+# 16 padded 64x64 swatches for the 13 yinzhe_garb_* models:
 # 0 obsidian hair/shadow, 1 dark purple chitin, 2 amethyst plate, 3 violet sheen/sash,
 # 4 aged bronze, 5 burnished gold, 6 bright gold highlight, 7 deep teal lining,
 # 8 luminous emerald venom, 9 bright emerald glint, 10 royal purple glow, 11 magenta core,
@@ -32,8 +32,10 @@ COLORS = (
     "14101f 281f39 463661 704e91 "
     "6f4620 bd853c f6da7e 134d42 "
     "32cc8e affad2 ab42de f49aff "
-    "111e27 1c3c40 e6dfd4 8c1d40"
+    "16243a 145052 e6dfd4 8c1d40"
 ).split()
+HIGHLIGHTS = ("241b36 372b52 60417e 875daf 926237 d9a656 ffe5a8 24796b "
+              "4befad d9ffef c565ff ffd1ff 233857 207271 ffffef b63056").split()
 GLOW_SWATCHES = {8, 9, 10, 11}
 WEAPON_EMISSION = {
     "iris": 14,
@@ -53,9 +55,13 @@ def box(label, x, y, z, w, h, d, ink, glow=False):
     pos = [round(8.0 + v - span * 0.5, 5) for v, span in zip((x, y, z), (w, h, d))]
     size = [round(float(s), 5) for s in (w, h, d)]
     faces = {}
-    for face in ("north", "south", "west", "east", "up", "down"):
-        swatch = ink - 1 if face in ("down", "west") and ink > 0 and not glow else ink
-        faces[face] = dict(uv=[16 * swatch + 1, 1, 16 * swatch + 15, 15])
+    # All six sides use the same dye. The previous "shade" of the navy coat was pink.
+    u, v = 64 * (ink % 4) + 32, 64 * (ink // 4) + 32
+    for face, (width, height) in (("north",(w,h)), ("south",(w,h)), ("west",(d,h)),
+                                  ("east",(d,h)), ("up",(w,d)), ("down",(w,d))):
+        dx, dy = max(.5, width*2), max(.5, height*2)
+        assert max(dx, dy) <= 30, label
+        faces[face] = dict(uv=[u-dx, v-dy, u+dx, v+dy])
     part_id = f"{label}_{'glow_' if glow or ink in GLOW_SWATCHES else ''}{len(PARTS)}"
     PARTS.append(dict(id=part_id, pos=pos, size=size, uv_mode="per_face", faces=faces))
 
@@ -140,14 +146,14 @@ def export_weapon(name, png_bytes):
 def export(name, weapon=False):
     atlas = dict(
         width=256,
-        height=16,
+        height=256,
         regions=[
             dict(
                 id=f"tone_{i}",
-                rect=[i * 16, 0, 16, 16],
+                rect=[64 * (i % 4), 64 * (i // 4), 64, 64],
                 fill="#" + color,
-                palette=["#" + color, "#" + COLORS[max(i - 1, 0)]],
-                noise=0.14,
+                palette=["#" + color, "#" + HIGHLIGHTS[i]],
+                noise=0.085,
             )
             for i, color in enumerate(COLORS)
         ],
@@ -182,7 +188,7 @@ def export(name, weapon=False):
         for face, f in e["faces"].items():
             face_obj = dict(
                 texture="#0",
-                uv=[round(v / 16 if i % 2 == 0 else v, 5) for i, v in enumerate(f["uv"])],
+                uv=[round(v / 16, 6) for v in f["uv"]],
             )
             if emissive:
                 face_obj["light_emission"] = 12
@@ -332,7 +338,7 @@ def build_insects():
 # ---------------------------------------------------------------------------
 def build_garments():
     # Layered dark-indigo Daoist tunic, crossed teal-gold collar lapels, chest medallion, waist belt + hanging bronze censer & bone charms.
-    box("coat", 0, 0, 0, 8.48, 12.16, 4.46, 12)
+    box("coat", 0, 0, 0, 8.62, 12.16, 4.55, 12)
     # Inner teal collar backing & diagonal gold-trimmed lapels on front (+Z)
     box("inner_collar", 0, 4.65, 2.30, 3.6, 2.5, 0.24, 13)
     for i in range(8):
@@ -366,11 +372,15 @@ def build_garments():
     export("yinzhe_garb_robe")
 
     # Sleeves / Right chitin vambrace pauldron: overlapping segmented purple-gold chitin plates.
+    box("lining", 0, -1.06, 0, 4.68, 9.88, 4.72, 12)
+    box("cuff", 0, -5.12, 0, 4.94, 1.68, 4.96, 13)
+    box("cuff_rim", 0, -5.94, 0, 5.02, .29, 5.04, 5)
+    box("cuff_jade", 0, -5.04, 2.57, .88, .84, .23, 8)
     box("pauldron_cap", 0, 3.25, 0, 5.62, 1.28, 5.42, 1)
     box("pauldron_spur", -2.96, 3.65, 0, 0.56, 1.42, 1.85, 5)
     for i in range(6):
-        w = 5.25 - i * 0.22
-        d = 5.10 - i * 0.18
+        w = 5.46 - i * 0.12
+        d = 5.38 - i * 0.11
         y = 2.05 - i * 1.04
         box("shell", 0, y, 0, w, 0.90, d, 1 + (i % 3))
         box("edge", 0, y - 0.50, 0, w + 0.18, 0.16, d + 0.18, 5)
@@ -449,11 +459,15 @@ def build_garments():
     export("yinzhe_garb_mask")
 
     # Flowing split Xianxia robe skirt panels (attached to legs) with teal inner hem, gold trim & trailing violet ribbon.
+    box("silk", 0, .2, 0, 4.55, 8.18, 4.63, 12)
+    box("gaiter", 0, -5.43, 0, 4.71, 4.66, 4.73, 1)
+    box("shoe", 0, -6.85, .45, 4.86, 1.93, 5.82, 0)
+    box("shoe_trim", 0, -6.13, .5, 4.92, .27, 5.89, 5)
     for i in range(8):
         w = 4.65 + i * 0.10
         d = 4.78 + i * 0.08
         y = 3.85 - i * 0.98
-        box("hem", 0, y, 0, w, 0.90, d, 12 if i < 6 else 13)
+        box("hem", 0, y, 0, w, 1.02, d, 12 if i < 6 else 13)
         box("trim_front", 1.38, y - 0.02, d * 0.5 + 0.12, 0.28, 0.82, 0.22, 5)
         box("ribbon_side", -w * 0.5 - 0.14, y + 0.02, -0.35, 0.24, 0.84, 1.32, 3)
     box("border", 0, -3.72, 0, 5.56, 0.30, 5.52, 4)

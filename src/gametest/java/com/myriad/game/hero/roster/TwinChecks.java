@@ -54,7 +54,6 @@ public final class TwinChecks {
             var actor=state.actor;
             AbilityRuntime.clear(p);
             h.assertTrue(!TwinState.ACTIVE.containsKey(p.getUUID()) && (actor==null || actor.isRemoved()),"No lingering actor");
-            h.succeed();
         } finally {
             AbilityRuntime.clear(p);
             p.discard();
@@ -83,6 +82,28 @@ public final class TwinChecks {
             }
             h.assertTrue(FirstGroupSkills.spentPoints(ranks,true)==20,"Build "+mask);
         }
+        run(h,s->{
+            var p=s.p;
+            var start=p.position();
+            var end=s.actor.position();
+            // The unattended NoAI body must land even though possession orders it to hold.
+            p.setPos(start.add(0,1.18,0));
+            for (int i=0;i<3;i++) {
+                long serial=s.lastInput;
+                TwinState.input(p,new TwinInputPayload(s.sequence,serial+1,4,false));
+                TwinState.input(p,new TwinInputPayload(s.sequence,serial+2,10,false));
+                h.assertTrue(s.snapshot().progress()==3 && s.snapshot().duration()==3,"Transition "+i);
+                s.launch--;
+                for (int tick=0;tick<3;tick++) s.update();
+                h.assertTrue(s.wei==(i%2==0) && s.snapshot().swap()==40 && s.snapshot().duration()==40,"Cooldown "+i);
+                for (int tick=0;tick<10;tick++) s.partner.tick();
+                h.assertTrue(s.actor.position().distanceTo(i%2==0?start:end)<.01,"Reserve lands on floor "+i);
+                s.ready=s.now()+1;
+                s.begin();
+                h.assertTrue(s.transition==null && s.snapshot().swap()==1,"Last cooldown tick");
+                s.ready=s.now();
+            }
+        });
         run(h,s->{
             var p=s.p;
             var start=p.position();
@@ -131,6 +152,7 @@ public final class TwinChecks {
             TwinReconnect.restore(p);
             var restored=TwinState.of(p);
             h.assertTrue(restored.wei && restored.solo.paid && restored.sequence!=s.sequence
+                    && restored.snapshot().duration()==40 && restored.snapshot().swap()==40
                     && restored.cd(2,false)==76 && restored.cd(2,true)==0 && restored.reserve==oldBody
                     && restored.actor.position().distanceTo(start)<.01,"Reconnect restores body, clocks and receipt");
             var vfx=new AbilityVfxPayload(p.getId(),-1,AbilityVfxPayload.HUZUO_THEME,2,9,start,end,.1f,0,4,s.now(),false);
@@ -138,6 +160,7 @@ public final class TwinChecks {
             var mesh=com.myriad.character.ability.AbilityVfxGeometry.build(vfx,.5f,false);
             h.assertTrue(mesh.size()>100 && mesh.size()<1024,"Dart geometry and flight budget");
         });
+        h.succeed();
     }
     public static void solo(GameTestHelper h) {
         h.assertTrue(TwinRules.rescue(true,40,true)==TwinRules.Rescue.HOME
@@ -176,5 +199,6 @@ public final class TwinChecks {
             next.solo.resolve();
             h.assertTrue(next.solo.finalizing && !next.solo() && !next.solo.paid,"Same-tick deaths bypass advance");
         });
+        h.succeed();
     }
 }

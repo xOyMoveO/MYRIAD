@@ -62,8 +62,18 @@ public final class OrbitGeometry {
                 if (!reduced) g.plane(a.add(dir.scale(r*.54)),side,dir,r*.78,r*.5,YIKE_HD_ARC,CYAN,.8);
             }
             case SHIELD -> {
-                g.ring(a,r,.055,CYAN,.92);
-                if (!reduced) g.plane(a.add(0,1,0),X,UP,r*1.6,1,YIKE_HD_SHIELD,CYAN,.3);
+                double lock=Math.clamp(p.angle()/100.0,0,1);
+                g.ring(a,r*(1+.42*lock),.055,CYAN,.92);
+                if (!reduced && lock<1) {
+                    double y=.16+3.72*lock;
+                    g.ring(a.add(0,y,0),r*(1.6-.38*lock),.04,ORANGE,.84);
+                    for (int i=0;i<4;i++) {
+                        Vec3 axis=X.yRot((float)(i*Math.PI/2+lock*2.4));
+                        Vec3 point=a.add(axis.scale(r*1.45)).add(0,y,0);
+                        g.plane(point,axis,UP,.19,.34,YIKE_HD_SPARK,CYAN,.88);
+                        g.line(point.add(0,-.52,0),point,axis,.042,CYAN,.72);
+                    }
+                }
             }
             case SEAL,BURST -> {
                 boolean warning=p.kind()==SEAL;
