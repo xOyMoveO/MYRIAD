@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>万象 · 页面底图合成稿</title>
+<style>
+  :root { color-scheme:dark; background:#030c1c; color:#fff8e6; font:15px/1.6 system-ui,sans-serif }
+  body { margin:2vh auto; width:min(94vw,154vh); }
+  nav { display:flex; flex-wrap:wrap; gap:.5em 1.5em; align-items:center; margin:1em 0 }
+  strong { color:#f1d69e; letter-spacing:.12em; margin-right:auto }
+  select { background:#142e46; color:inherit; font:inherit; padding:.3em .7em; border:1px solid #ae9667 }
+  input { accent-color:#76f9e2 }
+  svg { display:block; width:100%; height:auto; outline:1px solid #506778 }
+  p { color:#a6c1d5; text-wrap:pretty }
+</style>
+<nav>
+  <strong>万象　/　底图合成稿</strong>
+  <select id="theme" aria-label="页面主题"></select>
+  <label><input type="checkbox" id="solo"> 单人天刑</label>
+  <label><input type="checkbox" id="lite"> 轻量</label>
+  <label><input type="checkbox" id="missing"> 缺图</label>
+</nav>
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160"
+     role="img" aria-label="4K 图层合成画板">
+  <defs>
+    <linearGradient id="base" x2="0%" y2="100%">
+      <stop stop-color="#071526"/><stop offset="1" id="horizon"/>
+    </linearGradient>
+    <linearGradient id="header" x2="0%" y2="100%">
+      <stop stop-color="#040e20" stop-opacity=".875"/><stop offset=".25" stop-color="#040e20" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#020d1f" stop-opacity="0"/><stop offset="1" stop-color="#020d1f" stop-opacity=".96"/>
+    </linearGradient>
+    <linearGradient id="rail">
+      <stop stop-color="#031126" stop-opacity=".87"/><stop offset=".38" stop-color="#031126" stop-opacity="0"/>
+      <stop offset=".62" stop-color="#030f23" stop-opacity="0"/><stop offset="1" stop-color="#030f23" stop-opacity=".79"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0%" y2="100%">
+      <stop offset=".3333" stop-color="#f5b454" stop-opacity="0"/><stop offset=".72" stop-color="#f5b454"/>
+      <stop offset="1" stop-color="#f5b454" stop-opacity="0"/>
+    </linearGradient>
+    <path id="binding" d="M80 360V1800 M75 360h12 M75 720h12 M75 1080h12 M75 1440h12 M75 1800h12"/>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#base)"/>
+  <image id="scene" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"/>
+  <rect id="veil" width="100%" height="100%"/>
+  <g id="guides" transform="translate(1920 1123) scale(1 .42) rotate(45)" stroke="#76f9e2" stroke-opacity=".035" stroke-width="3"/>
+  <g id="spine" fill="none" stroke-width="2">
+    <use href="#binding"/><use href="#binding" transform="translate(3840 0) scale(-1 1)"/>
+  </g>
+  <image id="crystal" x="948" y="108" width="1944" height="1944"/>
+  <rect id="glow" width="100%" height="100%" fill="url(#gold)"/>
+  <rect width="100%" height="100%" fill="url(#rail)"/>
+  <rect width="100%" height="100%" fill="url(#header)"/>
+</svg>
+<p>3840 × 2160　·　仅预览底图与保护遮罩，源画按原始分辨率引用。未绘制玩家、队伍、控件或战绩。</p>
+<script>
+// 同步 PageArt.Theme。底层地平线与遮罩均采用 ARGB。
+const themes = [
+  ['LOBBY',   '大厅 · 云海浮城',   'ff31537f', '28051732'],
+  ['ARCHIVE', '档案 · 星辰藏书阁', 'ff403c62', 'ce0c172c'],
+  ['HERO',    '角色 · 专属场景',   'ff342f5b', '300e1432'],
+  ['AI',      '人机 · 战术沙盘',   'ff16485d', 'd1061a2c'],
+  ['TRAINING','训练 · 演武阵纹',   'ff174441', 'db061b29', 'astral/lane'],
+  ['HUB',     '界枢 · 灵能星盘',   'ff1b4a61', 'd2081429'],
+  ['SETTINGS','设置 · 深色玻璃',   'ff1b344b', 'e3091729'],
+  ['REPORT',  '战绩 · 战争卷宗',   'ff493933', 'd0091628', 'lobby/background'],
+  ['VICTORY', '胜利 · 金色星河',   'ff9e632e', '47412b18'],
+  ['DEFEAT',  '失败 · 深蓝暮色',   'ff1e345a', '9b06193e', 'lobby/background'],
+  ['HONORS',  '最佳 · 荣誉舞台',   'ff65503b', '3216142b']
+]
+const $ = id => document.getElementById(id)
+const image = name => '../../../src/main/resources/assets/myriad/textures/gui/'+name+'.png'
+const rgba = argb => '#'+argb.slice(2)+argb.slice(0,2)
+for (const [id,title] of themes) $('theme').add(new Option(title,id))
+for (let i=-7;i<=7;i++) {
+  const line=document.createElementNS('http://www.w3.org/2000/svg','path')
+  line.setAttribute('d', 'M'+(216*i)+' -1512v3024 M-1512 '+(216*i)+'h3024')
+  $('guides').append(line)
+}
+function draw() {
+  const [id,,base,veil,alt]=themes[$('theme').selectedIndex]
+  const lite=$('lite').checked, missing=$('missing').checked
+  const portrait=['LOBBY','HERO','HONORS'].includes(id) && !lite && !missing
+  $('solo').disabled=!portrait
+  $('horizon').setAttribute('stop-color',rgba(base))
+  $('veil').setAttribute('fill',rgba(veil))
+  $('scene').style.display=missing?'none':''
+  $('scene').setAttribute('href',image(portrait && $('solo').checked?'astral/thunder':!lite && alt || 'astral/starfield'))
+  $('guides').style.display=!lite && id==='AI'?'':'none'
+  $('spine').setAttribute('stroke',lite?'none':id==='ARCHIVE'?'#76f9e239':id==='REPORT'?'#f1d69e45':'none')
+  $('crystal').setAttribute('opacity',lite||missing?0:id==='HUB'?.078:id==='TRAINING'?.059:0)
+  $('crystal').setAttribute('href',image('astral/loading_crystal'))
+  $('glow').setAttribute('opacity',lite?0:id==='VICTORY'?.459:id==='HONORS'?.22:0)
+}
+document.addEventListener('change',draw)
+draw()
+</script>
+</html>
