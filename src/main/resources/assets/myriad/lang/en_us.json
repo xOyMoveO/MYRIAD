@@ -2261,6 +2261,8 @@
   "lobby.myriad.guide_details": "Character and skill preview",
   "lobby.myriad.propose": "Propose early start",
   "lobby.myriad.motion": "Animations · %s",
+  "lobby.myriad.retry": "Refresh status",
+  "lobby.myriad.sync_timeout": "No reply from the server. Refresh or close the lobby panel.",
   "lobby.myriad.sync": "Waiting for server status…",
   "lobby.myriad.count": "In queue   %s / %s",
   "lobby.myriad.position": "Position %s · Waiting %s:%s",

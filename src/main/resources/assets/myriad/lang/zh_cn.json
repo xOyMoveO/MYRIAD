@@ -2213,6 +2213,8 @@
   "lobby.myriad.guide_details": "角色及技能预览",
   "lobby.myriad.propose": "提议提前开局",
   "lobby.myriad.motion": "界面动效 · %s",
+  "lobby.myriad.retry": "刷新状态",
+  "lobby.myriad.sync_timeout": "服务器未响应，请刷新或关闭大厅面板。",
   "lobby.myriad.sync": "正在获取服务器状态…",
   "lobby.myriad.count": "排队人数  %s / %s",
   "lobby.myriad.position": "排在第 %s 位 · 已等候 %s:%s",

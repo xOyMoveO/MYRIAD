@@ -4,7 +4,12 @@ import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.ClientOptionsScreen;
 import com.myriad.client.gui.astral.Astral;
-import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.audio.PanelAudio;
+import com.myriad.client.gui.polish.PanelScreen;
+import com.myriad.client.gui.polish.PanelRequest;
+import com.myriad.client.gui.polish.PageArt;
+import com.myriad.client.gui.polish.PolishButton;
+import com.myriad.client.gui.polish.PolishDraw;
 import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.overlay.CharacterPortrait;
@@ -17,14 +22,13 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import static com.myriad.client.gui.lobby.HeroArchiveScreen.label;
 
 /** Panel and world entrances share QueueLobby snapshots and the same action tokens. */
-public final class LobbyScreen extends Screen {
+public final class LobbyScreen extends PanelScreen {
     private static final Identifier LANE = Identifier.fromNamespaceAndPath("myriad", "textures/gui/astral/lane.png");
     private static final Identifier RIFT = Identifier.fromNamespaceAndPath("myriad", "textures/gui/lobby/map_5v5.png");
     private static final Identifier TRAINING = Identifier.fromNamespaceAndPath("myriad", "textures/gui/tutorial/page_training.png");
@@ -38,12 +42,15 @@ public final class LobbyScreen extends Screen {
     private boolean training, queued, watching, spectate, realm, model, offerKeys;
     private String offer;
     private PartyStatePayload party;
-    private Button main, train, ai, propose, group;
+    private PolishButton main;
+    private Button train, ai, propose, group;
+    private final PanelRequest sync = new PanelRequest();
+    private boolean retry;
     private Component keyConflict;
 
     public LobbyScreen() { this(false); }
     public LobbyScreen(boolean afterRemake) {
-        super(lobby(afterRemake ? "remake.result" : "title"));
+        super(lobby(afterRemake ? "remake.result" : "title"), PanelAudio.Scene.LOBBY);
         this.afterRemake = afterRemake;
         model = journal.showcase() != CharacterType.TIANXING;
     }
@@ -51,8 +58,11 @@ public final class LobbyScreen extends Screen {
         return Component.translatable("lobby.myriad." + key, args);
     }
     @Override public boolean isPauseScreen() { return false; }
-    private Button action(int x, int y, int w, int h, Component name, boolean main, Runnable click) {
-        return addRenderableWidget(new AstralButton(x, y, w, h, name, main, click));
+    private PolishButton action(int x, int y, int w, int h, Component name, boolean main, Runnable click) {
+        String id = name.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents key
+                ? key.getKey() : name.getString();
+        return place(id, ui.button(x, y, w, h, name,
+                main ? PolishButton.Kind.PRIMARY : PolishButton.Kind.SECONDARY, click));
     }
     private void showHero(CharacterType hero) {
         journal.showcase(hero);
@@ -65,7 +75,7 @@ public final class LobbyScreen extends Screen {
         else SkillKeyGuide.before(this, () -> LobbyClient.send("train", ""));
     }
 
-    @Override protected void init() {
+    @Override protected void buildPanel() {
         var s = LobbyClient.snapshot();
         keyConflict = LobbyClient.conflict();
         queued = s != null && s.position() > 0;
@@ -102,6 +112,15 @@ public final class LobbyScreen extends Screen {
                 party.invitation() != 0, () -> minecraft.setScreenAndShow(new PartyScreen(this)));
         main = action(x + 7, y + h - nav - 10, bw, nav, lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"),
                 !queued, () -> {
+                    if (LobbyClient.snapshot() == null) {
+                        if (retry) {
+                            sync.clear();
+                            retry = false;
+                            LobbyClient.send("refresh", "");
+                            update();
+                        }
+                        return;
+                    }
                     if (queued) { LobbyClient.send("leave", ""); return; }
                     var members = party.members();
                     SkillKeyGuide.before(this, () -> {
@@ -111,6 +130,7 @@ public final class LobbyScreen extends Screen {
                                 && members.equals(LobbyClient.party().members())) LobbyClient.send("join", "");
                     });
                 });
+        primary("lobby.myriad." + (queued ? "leave" : afterRemake ? "results.requeue" : "join"));
         propose = action(x + 7, y + h - nav - 31, bw, 18, lobby("propose"), false, () -> LobbyClient.send("propose", ""));
 
         context.clear();
@@ -131,7 +151,7 @@ public final class LobbyScreen extends Screen {
         int control = Math.min(90, (x - 74) / 3);
         int cy = height - nav - 8;
         var heroes = List.of(CharacterType.playableValues());
-        addRenderableWidget(Dropdown.button(8, cy, control + 22, nav, Component.translatable(journal.showcase().nameKey()),
+        place("hero", Dropdown.button(8, cy, control + 22, nav, Component.translatable(journal.showcase().nameKey()),
                 heroes.size(), heroes.indexOf(journal.showcase()), i -> Component.translatable(heroes.get(i).nameKey()),
                 i -> showHero(heroes.get(i))));
         action(32 + control, cy, 22, nav, Component.literal("3D"), false, () -> {
@@ -141,7 +161,7 @@ public final class LobbyScreen extends Screen {
             LobbyClient.send("showcase", journal.showcase().getId());
             rebuildWidgets();
         }).setTooltip(Tooltip.create(label("toggleModel")));
-        addRenderableWidget(Dropdown.button(58 + control, cy, control, nav, label("sky" + journal.sky), 5,
+        place("sky", Dropdown.button(58 + control, cy, control, nav, label("sky" + journal.sky), 5,
                 journal.sky, i -> label("sky" + i), i -> {
                     journal.sky = i;
                     journal.save();
@@ -194,7 +214,22 @@ public final class LobbyScreen extends Screen {
         group.active = enabled;
         boolean allReady = party.members().stream().allMatch(m -> m.leader() ? minecraft.player != null
                 && minecraft.player.getUUID().equals(m.id()) : m.ready());
-        main.active = queued || enabled && allReady && party.members().size() <= s.capacity() / 2;
+        if (s == null) {
+            long now = MenuMotion.nowMs();
+            sync.begin(minecraft.getConnection(), "lobby", now, 5000);
+            retry |= sync.needsRefresh(now);
+            main.setMessage(lobby(retry ? "retry" : "sync"));
+            main.state(retry ? PolishButton.State.FAILED : PolishButton.State.LOADING,
+                    lobby(retry ? "retry" : "sync"));
+        } else {
+            if (sync.pending() || retry || main.state() != PolishButton.State.READY) {
+                sync.clear();
+                retry = false;
+                main.setMessage(lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"));
+                main.state(PolishButton.State.READY, null);
+            }
+            main.active = queued || enabled && allReady && party.members().size() <= s.capacity() / 2;
+        }
         if (!main.active && !party.members().isEmpty()) main.setTooltip(Tooltip.create(label("notReady")));
         propose.visible = propose.active = queued && s.canPropose();
     }
@@ -212,19 +247,19 @@ public final class LobbyScreen extends Screen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
-        int artWidth = Math.min(width, x * 4 / 3);
-        if (model) Astral.scene(g, "starfield", width, height);
-        else {
-            g.fill(0, 0, width, height, Astral.INK);
-            Astral.scene(g, "lobby", artWidth, height);
-        }
+        var hero = journal.showcase();
+        boolean painted = art.drawHero(g, width, height, PageArt.Theme.LOBBY,
+                model ? null : hero.getId());
         atmosphere(g);
-        if (model) stage.draw(g, journal.showcase(), x / 4, nav + 10, x * 3 / 4, height - nav * 2 - 23);
+        if (!painted) {
+            if (PageArt.lightweight()) stage.drawStill(g, hero, x / 4, nav + 10, x * 3 / 4, height - nav * 2 - 23);
+            else stage.draw(g, hero, x / 4, nav + 10, x * 3 / 4, height - nav * 2 - 23);
+        }
         g.fillGradient(0, 0, width, nav + 22, 0xF8071327, 0x00071327);
         g.fillGradient(0, height - nav - 36, width, height, 0x00071327, 0xF8071327);
         Astral.icon(g, "gem", 4, 5, nav);
         if (width >= 540) Astral.label(g, Astral.heading(title), 54, nav / 2 + 5, 50, 1.24f, Astral.GOLD);
-        Astral.panel(g, x, y, w, h);
+        PolishDraw.panel(g, x, y, w, h);
         var state = LobbyClient.snapshot();
         int ty = y + mapH + 31;
         var members = LobbyClient.party().members();
@@ -244,7 +279,7 @@ public final class LobbyScreen extends Screen {
             ty += row;
         }
         var lines = new ArrayList<Component>();
-        if (state == null) lines.add(lobby("sync"));
+        if (state == null) lines.add(lobby(retry ? "sync_timeout" : "sync"));
         else {
             if (queued) lines.add(lobby("position", state.position(), state.waitedSeconds() / 60,
                     String.format(java.util.Locale.ROOT, "%02d", state.waitedSeconds() % 60)));
@@ -376,17 +411,17 @@ public final class LobbyScreen extends Screen {
     }
 
     /** All three previews are focusable. Only the separate action can enter training or return to the host queue. */
-    private static final class Modes extends Screen {
+    private static final class Modes extends PanelScreen {
         private static final List<String> MODES = List.of("3v3", "5v5", "training");
         private final LobbyScreen parent;
         private final List<HallButton> cards = new ArrayList<>();
         private String selectedMode;
         private int gap, left, span, top, cardY, cardW, cardH, unit;
         private float scale;
-        private AstralButton enter;
+        private PolishButton enter;
 
         Modes(LobbyScreen parent) {
-            super(label("modes"));
+            super(label("modes"), PanelAudio.Scene.LOBBY);
             this.parent = parent;
             var state = LobbyClient.snapshot();
             selectedMode = state == null || !MODES.contains(state.arena()) ? MODES.getFirst() : state.arena();
@@ -418,7 +453,7 @@ public final class LobbyScreen extends Screen {
             if (selectedMode.equals("training")) parent.training();
         }
 
-        @Override protected void init() {
+        @Override protected void buildPanel() {
             scale = Math.clamp(Math.min(width / 640f, height / 360f), 1f, 2.4f);
             gap = Math.round(scale * 6);
             unit = Math.round(scale * 19);
@@ -453,13 +488,14 @@ public final class LobbyScreen extends Screen {
                     }
                 };
                 card.setTooltip(null);
-                cards.add(addRenderableWidget(card));
+                cards.add(place(mode, card));
             }
             int buttonW = Math.min(span / 3, unit * 7);
-            addRenderableWidget(new AstralButton(left, height - gap - unit, buttonW, unit,
-                    label("back"), false, this::onClose));
-            enter = addRenderableWidget(new AstralButton(left + span - buttonW, height - gap - unit, buttonW, unit,
-                    lobby("title"), true, this::open));
+            place("back", ui.button(left, height - gap - unit, buttonW, unit,
+                    label("back"), PolishButton.Kind.SECONDARY, this::onClose));
+            enter = place("enter", ui.button(left + span - buttonW, height - gap - unit, buttonW, unit,
+                    lobby("title"), PolishButton.Kind.PRIMARY, this::open));
+            primary(selectedMode);
             updateActions();
         }
 
