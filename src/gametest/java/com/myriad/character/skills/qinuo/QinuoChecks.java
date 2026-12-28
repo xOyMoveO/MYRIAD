@@ -55,6 +55,52 @@ public final class QinuoChecks {
         }
     }
 
+    private static void verifyLastHit(GameTestHelper h, net.minecraft.server.level.ServerPlayer shooter) {
+        var target = ShuoChecks.player(h, shooter.position().add(0, 0, 2), new ArrayList<>());
+        var players = shooter.level().getServer().getPlayerList().getPlayersByUUID();
+        players.put(shooter.getUUID(), shooter);
+        shooter.level().addNewPlayer(target);
+        var crit = shooter.getAttribute(com.myriad.registry.ModAttributes.CRIT_CHANCE);
+        double original = crit.getBaseValue();
+        try {
+            crit.setBaseValue(0);
+            target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+            for (var gun : Gun.values()) {
+                var s = QinuoState.of(shooter);
+                for (int side = 0; side < 2; side++) {
+                    if ((gun.ordinal() & (1 << side)) != 0) s.guns[side].phase = Drone.Phase.PLACED;
+                }
+                for (boolean perfect : new boolean[]{false, true}) {
+                    if (perfect) {
+                        s.mag.begin(gun);
+                        s.mag.advance(gun.perfect - 1);
+                        h.assertTrue(s.mag.attempt(), "Perfect reload window");
+                        s.mag.advance(1);
+                    }
+                    target.setHealth(1000);
+                    int units = s.mag.units();
+                    float predicted = com.myriad.combat.LastHitEstimate.damage(shooter, target);
+                    h.assertTrue(predicted > 0 && predicted == com.myriad.combat.LastHitEstimate.damage(shooter, target)
+                                    && s.mag.units() == units, "Preview cannot spend ammunition or the reload bonus");
+                    s.lastAttack = -1;
+                    s.recovery = 0;
+                    QinuoState.input(shooter, new QinuoInputPayload(s.sequence, 5));
+                    var shot = s.shots.getLast();
+                    shot.step();
+                    float loss = 1000 - target.getHealth();
+                    h.assertTrue(Math.abs(loss - predicted) < .001 && s.mag.units() == units - gun.cost(),
+                            gun + " perfect=" + perfect + " predicted " + predicted + " actual " + loss);
+                }
+                QinuoState.clear(shooter);
+            }
+        } finally {
+            crit.setBaseValue(original);
+            QinuoState.clear(shooter);
+            players.remove(shooter.getUUID(), shooter);
+            shooter.level().removePlayerImmediately(target, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
+    }
+
     private static void verifyHitMotion(GameTestHelper h, QinuoState s) {
         var target=ShuoChecks.player(h,s.p.position().add(0,0,2),new ArrayList<>());
         var players=s.level.getServer().getPlayerList().getPlayersByUUID();
@@ -149,6 +195,7 @@ public final class QinuoChecks {
             p.setItemInHand(InteractionHand.MAIN_HAND,ModItems.ORBIT.get().getDefaultInstance());
             for (var node:FirstGroupSkills.candidates("qinuo")) if (node.index()!=0 && node.index()!=4 && node.index()!=6)
                 data.setSkillLevel(node.getId(),node.maxRank());
+            verifyLastHit(h, p);
             verifyHitMotion(h,QinuoState.of(p));
             var s=QinuoState.of(p);
             for (var gun:Gun.values()) {
