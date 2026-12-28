@@ -304,6 +304,10 @@ public final class WeaponBodyPose {
             JieHeldView.pose(model, state, actor);
             return;
         }
+        if (held.is(ModItems.QIANYA.get()) && ClientDataHolder.modEnabled()) {
+            QianyaHeldView.pose(model, state, actor);
+            return;
+        }
         if (held.is(ModItems.ORBIT.get()) && ClientDataHolder.modEnabled()) {
             com.myriad.client.firstperson.ranged.OrbitHeldView.pose(model, state, actor);
             return;
