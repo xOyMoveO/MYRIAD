@@ -225,7 +225,7 @@ public final class YinzheRework {
         }
         if (held) {
             GuVisuals.sound(c, "chain", .64f, 1.0f);
-            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 10);
+            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.PURSUE, 12);
             double speed = 1.0 / com.myriad.combat.HeroProjectileTuning.SPEED; // 20 blocks/s exact
             c.actionProjectileToFirst(7, speed, .35, (host, point) -> {
                 var v = x.hosts.get(host);
@@ -281,6 +281,7 @@ public final class YinzheRework {
             GuState.of(c.player).leapUntil=0;
             c.buff("yz_jump",0);
             GuVisuals.sound(c, "leap", .60f, 1.15f);
+            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.STEP, 9);
             leap(c,true);
         }
         private void leap(Cast c,boolean again) {
@@ -335,6 +336,7 @@ public final class YinzheRework {
             x.shellUntil = 0;
             c.buff("yz_shell", 0);
             GuVisuals.sound(c, "shell", .58f, 1.24f);
+            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.CLOSE_FIELD, 7);
             ModShieldSystem.removeSource(c.player, getId() + "/" + c.player.getUUID());
             AbilityRuntime.cleanseSlows(c.player);
             if (x.transformed()) x.shedUntil = c.now() + 20;
@@ -422,7 +424,7 @@ public final class YinzheRework {
         @Override public int commitWindupTicks() { return 10; }
         @Override public void preparing(Cast c) {
             GuVisuals.sound(c, "shell", .64f, .78f);
-            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.DOME, 10);
+            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.RECAST_LIFT, 10);
             AbilityVisuals.warning(c, c.player.position(), 6 + c.rank, 10);
         }
         @Override public void release(Cast c) {

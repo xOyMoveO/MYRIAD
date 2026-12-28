@@ -2,6 +2,7 @@ package com.myriad.character.skills.qinuo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.network.payload.WeaponPosePayload;
 import net.minecraft.world.phys.Vec3;
 
 final class PulseBoost extends QinuoRework.Art {
@@ -33,6 +34,7 @@ final class PulseBoost extends QinuoRework.Art {
             for (var gun : s.guns) gun.volley(s,s.mark,true);
         OrbitView.sound(s,"boost",armor?.64f:.58f,armor?.86f:again?1.12f:1f);
         AbilityVisuals.motionTrail(c,s.p.position(),s.p.position().add(delta));
+        WeaponPosePayload.aimed(s.p, WeaponPosePayload.Move.STEP, armor ? 8 : 7, delta);
         c.actionDash(delta,armor?6:5,.25,(t,first)->{},()->{
             if (armor) c.slow(s.p,15,4);
             else {

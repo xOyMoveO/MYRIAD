@@ -211,8 +211,11 @@ public final class QinuoState {
             repairReady = now()+400;
             OrbitView.sound(this,"repair");
         } else if (mag.loading()) {
-            mag.attempt();
-        } else if (mag.begin(gun())) OrbitView.sound(this,"reload");
+            if (mag.attempt()) WeaponPosePayload.play(p, WeaponPosePayload.Move.MARK_TICK, 5);
+        } else if (mag.begin(gun())) {
+            OrbitView.sound(this,"reload");
+            WeaponPosePayload.play(p, WeaponPosePayload.Move.CALIBRATE, gun().reload);
+        }
     }
     public static void input(ServerPlayer p,QinuoInputPayload input) {
         var s = ACTIVE.get(p.getUUID());
@@ -270,12 +273,21 @@ public final class QinuoState {
         var gun = gun();
         boolean rifle = mode == 0;
         double multiplier = rifle ? mag.fire(gun) : 1;
-        if (multiplier == 0) { if (mag.begin(gun)) OrbitView.sound(this,"reload",.44f,1f); return; }
+        if (multiplier == 0) {
+            if (mag.begin(gun)) {
+                OrbitView.sound(this,"reload",.44f,1f);
+                WeaponPosePayload.play(p, WeaponPosePayload.Move.CALIBRATE, gun.reload);
+            }
+            return;
+        }
         var c = context(rifle?2:mode==3?6:7);
         double scale = rifle ? gun.scale*multiplier : mode==3 ? ARMOR_SHOT_SCALE : .24*k(base.rank);
         double rate = rifle ? speed()*gun.shots : mode==3 ? speed()*6 : 4;
         recovery = Math.max(-.99,recovery)+20/Math.max(.1,rate);
-        WeaponPosePayload.play(p, WeaponPosePayload.Move.CANNON_BASIC, 4);
+        var shotMove = mode == 3 ? WeaponPosePayload.Move.MOBILE_SHOT
+                : rifle && gun == Gun.RAIL ? WeaponPosePayload.Move.CANNON_SHOT
+                : WeaponPosePayload.Move.CANNON_BASIC;
+        WeaponPosePayload.play(p, shotMove, shotMove == WeaponPosePayload.Move.CANNON_SHOT ? 6 : 4);
         lastShot = now();
         Vec3 aim = p.getLookAngle();
         if (rifle) {
@@ -338,7 +350,10 @@ public final class QinuoState {
                     if (reward>0) { gain(reward); lesson(0); }
                     OrbitView.sound(this,"perfect");
                 }
-            } else if (mag.rounds(gun())==0 && mag.begin(gun())) OrbitView.sound(this,"reload",.44f,1f);
+            } else if (mag.rounds(gun())==0 && mag.begin(gun())) {
+                OrbitView.sound(this,"reload",.44f,1f);
+                WeaponPosePayload.play(p, WeaponPosePayload.Move.CALIBRATE, gun().reload);
+            }
             energy = Math.min(energy,capacity());
             if (t-combat>120 && energy>floor()) energy = Math.max(floor(),energy-.25);
         }

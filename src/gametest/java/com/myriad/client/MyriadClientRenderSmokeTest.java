@@ -158,6 +158,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                     if ("1".equals(System.getenv("MYRIAD_CHIXIAO_VFX"))) {
                         ChixiaoVfxCapture.record(context, singleplayer);
                     }
+                    if ("1".equals(System.getenv("MYRIAD_YINZHE_CAPTURE"))) {
+                        YinzhePoseCapture.record(context, singleplayer);
+                    }
                     if ("1".equals(System.getenv("MYRIAD_YIKE_CAPTURE"))) {
                         YikeVfxCapture.record(context, singleplayer);
                     }
@@ -166,6 +169,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                     }
                     if ("1".equals(System.getenv("MYRIAD_HUZUO_CAPTURE"))) {
                         HuzuoPoseCapture.record(context, singleplayer);
+                    }
+                    if ("1".equals(System.getenv("MYRIAD_QINUO_CAPTURE"))) {
+                        QinuoPoseCapture.record(context, singleplayer);
                     }
                 }
             }
