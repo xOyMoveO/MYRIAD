@@ -29,6 +29,7 @@ final class AiSpecialPolicyChecks {
         orbit(f);
         venom(f);
         twins(f);
+        residualVenom(f);
     }
 
     private static void play(AiPolicyFixture f, Stance stance) {
@@ -120,6 +121,33 @@ final class AiSpecialPolicyChecks {
         f.check(guns.rifle() == Gun.RAIL && guns.placed(0) != null && guns.placed(1) != null,
                 "Qinuo deploys both anchors with short W presses");
         f.check(guns.core() != null, "A legal triangle enables the actual fortress");
+    }
+
+    private static void residualVenom(AiPolicyFixture f) {
+        var caster = f.setup("yinzhe", false, 3.55);
+        var victim = f.target();
+        f.prime();
+        play(f, Stance.POKE);
+        f.advance(9);
+        f.check(PlayerDataProvider.get(caster).getBuff("yz_layers") == 3, "Residual host has venom");
+        victim.damageCooldownTime = 0;
+        caster.damageCooldownTime = 0;
+        com.myriad.combat.DamageCalc.dealBasicDamage(victim, caster, 100000, com.myriad.combat.DamageCalc.Kind.TRUE);
+        f.check(com.myriad.game.HeroRespawnSystem.isWaiting(caster), "AI caster officially died");
+        float deadHp = caster.getHealth();
+        for (int pulse = 0; pulse < 2; pulse++) {
+            f.advanceClock(20);
+            victim.damageCooldownTime = 0;
+            float before = victim.getHealth();
+            com.myriad.character.skills.yinzhe.GuState.residualTick(caster.level().getServer());
+            if (pulse == 0) {
+                f.check(victim.getHealth() < before && caster.getHealth() == deadHp,
+                        "Registered dead AI retains poison without leech");
+                com.myriad.character.ability.AbilityRuntime.clear(caster);
+            } else {
+                f.check(victim.getHealth() == before, "Full cleanup also removes residual poison");
+            }
+        }
     }
 
     private static void venom(AiPolicyFixture f) {

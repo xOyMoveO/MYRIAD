@@ -303,6 +303,11 @@ public final class AiPolicyFixture {
         step(ticks, true);
     }
 
+    void advanceClock(int ticks) {
+        now += ticks;
+        suite.clock(now);
+    }
+
     private void step(int ticks, boolean physics) {
         for (int i = 0; i < ticks; i++) {
             suite.clock(++now);

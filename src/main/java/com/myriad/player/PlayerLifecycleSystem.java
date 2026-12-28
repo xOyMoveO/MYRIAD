@@ -335,7 +335,6 @@ public final class PlayerLifecycleSystem {
 
     public static void onPlayerLoggedOut(Player subject) {
         if (!(subject instanceof ServerPlayer player)) return;
-        com.myriad.character.skills.yinzhe.GuState.forget(player);
         com.myriad.character.skills.huzuo.TwinReconnect.logout(player);
         TrainingGround.onLogout(player);
         AbilityRuntime.clear(player);
@@ -370,7 +369,6 @@ public final class PlayerLifecycleSystem {
 
     /** Clear one participant without touching other matches or training players. */
     public static void clearMatchPlayerState(ServerPlayer player) {
-        com.myriad.character.skills.yinzhe.GuState.forget(player);
         AbilityRuntime.clear(player);
         RecallSystem.cancel(player);
         DamageEventSystem.clearFor(player.getUUID());

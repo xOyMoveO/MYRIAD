@@ -69,7 +69,6 @@ public final class CharacterActions {
                 && !type.getId().equalsIgnoreCase(data.getCharacterId() == null ? "" : data.getCharacterId())) {
             data.refundAllSkillPointsForTraining();
         }
-        com.myriad.character.skills.yinzhe.GuState.forget(player);
         AbilityRuntime.clear(player);
         data.clearPursuit();
         data.setCharacterId(type.getId());

@@ -172,13 +172,22 @@ public final class AbilityRuntime {
         if(o==null){o=new Owner(p);OWNERS.put(p.getUUID(),o);}
         else if(o.player!=p||o.level!=p.level()||!Objects.equals(o.role,role)){clear(p);o=new Owner(p);OWNERS.put(p.getUUID(),o);}return o;
     }
-    public static void clear(ServerPlayer p){
+    public static void clearAfterDeath(ServerPlayer player) {
+        clear(player, true);
+    }
+
+    public static void clear(ServerPlayer player) {
+        clear(player, false);
+    }
+
+    private static void clear(ServerPlayer p, boolean died) {
+        // A death snapshot still needs the current cast before the owner's tasks are released.
+        GuState.clear(p, died);
         Owner old=OWNERS.remove(p.getUUID());
         AbilityVisuals.cancel(p);
         com.myriad.combat.VanillaMeleeAttack.cancelBuffered(p);
         com.myriad.combat.MagicBullet.clearFor(p.getUUID());
         if(p.connection!=null)Packets.sendToPlayer(p,new NetworkSetup.MagicBulletCooldownPayload(0,1));
-        GuState.clear(p);
         com.myriad.character.skills.qinuo.QinuoState.clear(p);
         com.myriad.character.skills.huzuo.TwinState.clear(p);
         com.myriad.character.skills.jie.JieState.clear(p);
@@ -752,7 +761,6 @@ public final class AbilityRuntime {
         com.myriad.character.skills.chixiao.ChixiaoValor.onDamageTaken(victim,attacker,amount,fromShield);
         com.myriad.character.skills.hanze.RimeSkinSkill.onDamageTaken(victim,attacker,amount,fromShield);
         com.myriad.character.skills.qingluo.SpiritBuds.onCombatDamage(victim,attacker,amount);
-        com.myriad.character.skills.qingluo.BorrowedLife.onHeroDamaged(victim,attacker);
     }
     public static void onHeroKilled(ServerPlayer killer,ServerPlayer victim){
         GuState.takedown(killer);

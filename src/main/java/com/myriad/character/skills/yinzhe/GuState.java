@@ -12,6 +12,9 @@ import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.*;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import com.myriad.game.ModState;
+import com.myriad.game.ai.AiMatchRuntime;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -26,26 +29,26 @@ public final class GuState {
     private static final ThreadLocal<LivingEntity> NONLETHAL = new ThreadLocal<>();
     private static final ThreadLocal<ServerPlayer> TICKING = new ThreadLocal<>();
     private static final Map<UUID,Residual> RESIDUAL = new HashMap<>();
-    private record Residual(Cast cast,Map<LivingEntity,Venom> hosts,boolean swarm) {}
+    private record Residual(Cast cast, ServerLevel level, Map<LivingEntity, Venom> hosts, boolean swarm) {}
 
     /** Snapshot at death before AbilityRuntime tears down the caster. Never restart hive, spread or rewards. */
-    public static void died(ServerPlayer p) {
+    private static void retainVenom(ServerPlayer p) {
         var state=ALL.get(p.getUUID());
-        for (var tail:RESIDUAL.values()) tail.hosts.remove(p);
-        if (state==null) return;
+        if (state == null || state.player != p) return;
         state.nextLine=0;
         state.line("death");
         AbilityVisuals.burst(state.cast(0),p.position(),1.4);
         if (!state.hosts.isEmpty()) RESIDUAL.put(p.getUUID(),
-                new Residual(state.cast(0),new LinkedHashMap<>(state.hosts),state.swarm()));
+                new Residual(state.cast(0),p.level(),new LinkedHashMap<>(state.hosts),state.swarm()));
     }
     public static void residualTick(net.minecraft.server.MinecraftServer server) {
         for (var tail:List.copyOf(RESIDUAL.values())) {
             var c=tail.cast;
             var p=c.player;
             var current=ALL.get(p.getUUID());
-            if (p.isRemoved() || !active(p) || server.getPlayerList().getPlayer(p.getUUID())!=p) {
-                RESIDUAL.remove(p.getUUID());
+            if (p.isRemoved() || !AiMatchRuntime.isAuthoritativeInstance(server, p)
+                    || !ModState.isActiveFor(p) || !active(p) || p.level() != tail.level) {
+                RESIDUAL.remove(p.getUUID(), tail);
                 continue;
             }
             for (var t:List.copyOf(tail.hosts.keySet())) {
@@ -60,7 +63,6 @@ public final class GuState {
     }
     public static boolean poisonTick(ServerPlayer p) { return TICKING.get()==p; }
     public static boolean residualDamage(ServerPlayer p) { return poisonTick(p) && RESIDUAL.containsKey(p.getUUID()); }
-    public static void forget(ServerPlayer p) { RESIDUAL.remove(p.getUUID()); }
     final Map<LivingEntity, Venom> hosts = new LinkedHashMap<>();
     final ServerPlayer player;
     long qUntil, leapUntil, shellUntil, shedUntil, formUntil, hiveNext, readyUntil, combat, nextDecay;
@@ -99,7 +101,11 @@ public final class GuState {
     int layers(LivingEntity t) { var v = hosts.get(t); return v == null ? 0 : v.layers; }
     static boolean alive(LivingEntity t) { return t != null && !t.isRemoved() && t.isAlive() && Venom.hp(t,false) > 0; }
 
-    public static void clear(ServerPlayer p) {
+    public static void clear(ServerPlayer p, boolean died) {
+        if (died) retainVenom(p);
+        else RESIDUAL.remove(p.getUUID());
+        // Every departure also ends poison on this host, regardless of the host's character.
+        for (var tail : RESIDUAL.values()) tail.hosts.remove(p);
         var x = ALL.remove(p.getUUID());
         if (x != null) {
             x.attributes(0);
@@ -114,7 +120,7 @@ public final class GuState {
     }
     public static void clearAll() {
         RESIDUAL.clear();
-        for (var x : List.copyOf(ALL.values())) clear(x.player);
+        for (var x : List.copyOf(ALL.values())) clear(x.player, false);
     }
     public static void takedown(ServerPlayer p) {
         if (p!=null && active(p) && !residualDamage(p) && AbilityRuntime.valid(p)) of(p).gain(15);

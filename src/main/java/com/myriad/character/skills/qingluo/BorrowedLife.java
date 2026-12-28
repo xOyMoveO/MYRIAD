@@ -187,7 +187,8 @@ public final class BorrowedLife {
             if (e.phase != Phase.OVERDRAFT || e.level != level || now >= e.expiresAt) continue;
             ServerPlayer target = resolvePlayer(level, e.targetId, e.target);
             if (target == null || !target.isAlive() || target.level() != level) continue;
-            if (!SkillTargets.enemy(target, victim)) continue;
+            // The death callback runs after HP reached zero. Keep hostility and world checks.
+            if (!SkillTargets.hostile(target, victim)) continue;
             boolean participated = (killer != null && killer.getUUID().equals(e.targetId));
             if (!participated && damagers != null) {
                 Long lastHit = damagers.get(e.targetId);

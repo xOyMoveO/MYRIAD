@@ -329,8 +329,23 @@ public final class QingluoAcceptanceChecks {
 
                     // Tick 5: trigger BorrowedLife KILL (recovery=5t), ASSIST (recovery=5t), HEAL (recovery=8t)
                     if (age == 5) {
-                        BorrowedLife.onHeroDamaged(blEnemy, blAssist);
-                        BorrowedLife.onHeroKilled(blKill, blEnemy);
+                        float untouched = blEnemy.getHealth();
+                        blEnemy.setYRot(180);
+                        blEnemy.setXRot(0);
+                        com.myriad.character.skills.shuo.ShuoCombat.guard(
+                                AbilityRuntime.context(blEnemy, FirstGroupSkills.byId("shuo_qiaofan")));
+                        DamageCalc.dealBasicDamage(blTimeout, blEnemy, 40f, DamageCalc.Kind.PHYSICAL);
+                        h.assertTrue(blEnemy.getHealth() == untouched
+                                && PlayerDataProvider.get(blEnemy).getBuff("shuo_qiaofan_recast") > 0,
+                                "Shuo parried the entire attack");
+                        blEnemy.damageCooldownTime = 0;
+                        ModShieldSystem.grant(blEnemy, "test_assist", 100f, 30);
+                        DamageCalc.dealBasicDamage(blAssist, blEnemy, 40f, DamageCalc.Kind.TRUE);
+                        h.assertTrue(blEnemy.getHealth() == untouched && ModShieldSystem.value(blEnemy) < 100f,
+                                "Shield-only attack absorbs damage without health loss");
+                        blEnemy.damageCooldownTime = 0;
+                        DamageCalc.dealBasicDamage(blKill, blEnemy, 100000f, DamageCalc.Kind.TRUE);
+                        h.assertTrue(BorrowedLife.isOverdraft(blTimeout), "A completely parried attack grants no assist");
                         h.assertTrue(!BorrowedLife.isOverdraft(blKill)
                                 && BorrowedLife.lastSurviveReason(blKill.getUUID()) == BorrowedLife.SurviveReason.KILL,
                                 "BorrowedLife KILL recovery at t=5");
