@@ -112,7 +112,7 @@ public final class AiTeamCoordinator {
     }
 
     static AiTeamOrders.Revision coordinate(AiObservation obs, MatchSeat seat, long now,
-            TeamPlan prior, Set<UUID> active, Set<UUID> pinned) {
+            TeamPlan prior, Set<UUID> active, Set<UUID> pinned, Map<String, Long> campTimers) {
         var self = obs.self();
         AiDifficulty diff = seat.difficulty();
 
@@ -139,7 +139,8 @@ public final class AiTeamCoordinator {
         List<TeamMember> eligible = active == null ? aliveTeam
                 : aliveTeam.stream().filter(m -> active.contains(m.id)).toList();
         TeamMember jungler = pickBestRoamer(eligible, mixed ? null : prior.junglerId());
-        TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, jungler);
+        TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, jungler, eligible,
+                mixed ? null : prior.junglerId(), campTimers);
         var wave = AiMacroPlanner.frontMinion(obs);
         UUID anchor = chooseDuty(obs, eligible, wave == null ? null : wave.pos(), 0);
         UUID scout = null;
@@ -188,7 +189,8 @@ public final class AiTeamCoordinator {
     }
 
     private static TeamPlan computePlan(AiObservation obs, Faction myFaction, AiDifficulty diff, long now,
-            TeamPlan prior, List<TeamMember> aliveTeam, TeamMember jungler) {
+            TeamPlan prior, List<TeamMember> aliveTeam, TeamMember jungler,
+            List<TeamMember> eligible, UUID priorRoamer, Map<String, Long> campTimers) {
         var self = obs.self();
         boolean hard = diff == AiDifficulty.HARD;
         Vec3 teamCentroid = Vec3.ZERO;
@@ -321,25 +323,21 @@ public final class AiTeamCoordinator {
             }
         }
 
-        // A full nearby wave pays every teammate in range. Don't send the lowest-level
-        // teammate away from it for a solo camp once the first rotation is over.
+        // The first clear uses public spawn times. Later rotations require
+        // actual lane cover, including when a harmless wave approaches a tower.
         long elapsed = obs.arena().matchElapsedTicks();
         boolean openingCampWindow = elapsed <= 75 * 20L;
         AiObservation.CampView assignedCamp = null;
-        boolean firstClear = elapsed <= obs.arena().tempo().firstWaveTicks();
-        boolean safeToSplit = aliveTeam.size() == 3 && seen < 2 && teamAvgHp >= 0.62
-                && (!activeLaneWave || jungler != null && jungler.level >= teamAvgLevel);
-        if (!outerPressure && jungler != null && aliveTeam.size() >= 2 && jungler.hpRatio >= 0.52f
-                && (firstClear || safeToSplit)) {
-            boolean junglerFreeFromDuel = countNearbyActiveEnemies(obs, jungler.pos, openingCampWindow ? 15.0 : 22.0) == 0;
-            if (junglerFreeFromDuel && (openingCampWindow || jungler.level >= 3)) {
+        if (elapsed <= obs.arena().tempo().firstWaveTicks()) {
+            if (!outerPressure && jungler != null && aliveTeam.size() >= 2
+                    && countNearbyActiveEnemies(obs, jungler.pos, 15) == 0) {
                 assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
-                if (!firstClear && activeLaneWave && assignedCamp != null) {
-                    var type = MonsterType.byId(assignedCamp.typeId());
-                    if (type != null && AiLaneEconomy.campXp(obs, type) < AiLaneEconomy.sharedWaveXp(obs)) {
-                        assignedCamp = null;
-                    }
-                }
+            }
+        } else if (!covering && !commitAllIn) {
+            var trip = AiWingRotation.choose(obs, aliveTeam, eligible, priorRoamer, campTimers, now);
+            if (trip != null) {
+                junglerId = trip.member().id();
+                assignedCamp = trip.camp();
             }
         }
         UUID activeJunglerId = assignedCamp != null ? junglerId : null;
@@ -399,7 +397,7 @@ public final class AiTeamCoordinator {
                 powerRatio, commitAllIn, playSafeBehind);
     }
 
-    private record TeamMember(UUID id, AiHeroPool.Role role, Vec3 pos, float hpRatio, int level,
+    record TeamMember(UUID id, AiHeroPool.Role role, Vec3 pos, float hpRatio, int level,
             boolean critical, Vec3 velocity, boolean immobilized) {}
 
     private record FocusPick(UUID id, Vec3 pos, String reason, boolean commitAllIn) {}
@@ -595,7 +593,7 @@ public final class AiTeamCoordinator {
         return best;
     }
 
-    private static int roamRank(AiHeroPool.Role role) {
+    static int roamRank(AiHeroPool.Role role) {
         return switch (role) {
             case ASSASSIN -> 0;
             case BRUISER -> 1;

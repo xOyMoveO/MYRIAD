@@ -367,7 +367,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 4. Keep someone on a crashing wave. Pressure on high ground already took priority.
         var joint = jointCrab(obs, seat, gameTime, null);
         if (joint != null) return joint;
-        if (outerPressure && (isLaneAnchor(obs) || !hasOtherAllyNearWave(obs))) {
+        boolean rotation = self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
+                && obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks();
+        if (outerPressure && !rotation && (isLaneAnchor(obs) || !hasOtherAllyNearWave(obs))) {
             return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, laneFrontPosition(obs, nextEnemyStruct, seat)),
                     "catch_crashing_wave");
         }
@@ -376,9 +378,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // Usually finish a camp pair. Return sooner when a teammate actually needs help
         // or staying away from the wave would deepen an existing level deficit.
-        // A second tier can join the election just after the opening order. Yield only
-        // the very same camp that has since been assigned to the other participant.
-        if (committedCampId != null && committedCampId.equals(teamPlan.junglerCampId())
+        // A second tier can join after the opening order. Yield a reassigned
+        // site, or a superseded rotation that has not left the lane yet.
+        if (committedCampId != null && (committedCampId.equals(teamPlan.junglerCampId())
+                || distanceToLane(obs, self.pos()) < 12)
                 && teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId())) {
             clearCommitment();
         }
@@ -407,13 +410,14 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // 7. Opening Pre-Spawn & Mid-Game Wing Camp Farming (roamer commits cleanly to own-side camps!).
         boolean openingTempo = obs.arena().matchElapsedTicks() <= 75 * 20L && self.level() < 3;
-        boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), openingTempo ? 15.0 : 24.0);
+        boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), openingTempo || rotation ? 15.0 : 24.0);
         boolean allyHoldingMid = hasOtherAllyNearWave(obs);
-        boolean canRotate = gameTime >= campRetryTick && !outerPressure && noCloseFight
+        boolean canRotate = gameTime >= campRetryTick && (!outerPressure || rotation) && noCloseFight
                 && lastPlan.directive() != Directive.CLEAR_WING_CAMP;
         if (canRotate && self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
                 && self.hpRatio() >= 0.52f
-                && (openingTempo || !uncollectedWave || allyHoldingMid
+                && (!rotation || !AiWingRotation.mustReturn(obs, teamPlan.junglerCampPos()))
+                && (openingTempo || rotation || !uncollectedWave || allyHoldingMid
                         || self.pos().distanceToSqr(teamPlan.junglerCampPos()) <= 400.0)) {
             return commitCamp(teamPlan.junglerCampId(), teamPlan.junglerCampPos(),
                     teamPlan.junglerCampSpawnTick(), gameTime,
@@ -678,6 +682,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
         var self = obs.self();
         if (self.hpRatio() < 0.40f || now - committedSinceTick > MAX_CAMP_COMMIT_TICKS) {
+            clearCommitment();
+            return null;
+        }
+        if (obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks()
+                && AiWingRotation.mustReturn(obs, committedGoal)) {
             clearCommitment();
             return null;
         }

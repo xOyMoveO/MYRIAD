@@ -119,6 +119,7 @@ public final class AiTacticalBrain implements AiSeatController {
     private long macroEvaluations, microEvaluations, deferredMacros, deferredMicros;
     private long nextJumpDecision;
     private final AiAreaAvoidance areaAvoidance = new AiAreaAvoidance();
+    private final AiBenefitMovement benefits = new AiBenefitMovement();
 
     public AiTacticalBrain(MatchSeat seat, long seed) {
         this.reactionBuffer = new AiReactionBuffer(seat.difficulty(), seed);
@@ -219,10 +220,17 @@ public final class AiTacticalBrain implements AiSeatController {
             // A cover shot or a skill can turn the camera away from the escape route.
             boolean navigatingRetreat = retreating && combatOverride.aimPoint() == null
                     && combatOverride.moveOverride() == null;
+            boolean useRoute = combatOverride.moveOverride() == null;
+            if (useRoute) {
+                boolean urgent = macroAdvisor != null && (macroAdvisor.isDefendingBase()
+                        || macroAdvisor.isDedicatedPveTask() || macroAdvisor.isRecoveringToFountain());
+                moveGoal = benefits.steer(player, effectiveObs, cachedMicro, moveGoal, navigator, seat.difficulty(),
+                        urgent, gameTime);
+            }
             AiNavigator.NavCommand nav = navigator.step(
                     level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime, navigatingRetreat);
             AiMotionController.MoveInput finalMove =
-                    combatOverride.moveOverride() != null ? combatOverride.moveOverride() : nav.move();
+                    useRoute ? benefits.input(nav.move(), effectiveObs, gameTime) : combatOverride.moveOverride();
             var dodge = areaAvoidance.steer(player, effectiveObs, finalMove, navigator, seat.difficulty(), gameTime);
             if (dodge != null) {
                 nav = dodge;
@@ -231,7 +239,7 @@ public final class AiTacticalBrain implements AiSeatController {
             // Melee Jump-Crit ("跳劈 +10% 伤害"): initiate a timed jump right around 48% attack recharge
             // so attackStrengthScale peaks at 1.0 during the falling half (fallDistance > 0 -> +10% damage!).
             Vec3 activeCombatAim = combatOverride.aimPoint() != null ? combatOverride.aimPoint() : aimPoint;
-            if (dodge == null && !finalMove.jump() && (heroPlugin == null || heroPlugin.wantsJumpCrit())
+            if (dodge == null && !finalMove.jump() && !finalMove.sneak() && (heroPlugin == null || heroPlugin.wantsJumpCrit())
                     && gameTime >= nextJumpDecision
                     && shouldInitiateMeleeJumpCrit(level, player, effectiveObs, cachedMicro, activeCombatAim)
                     && commitJumpAttack(effectiveObs, gameTime)) {
@@ -420,6 +428,7 @@ public final class AiTacticalBrain implements AiSeatController {
     private void resetLife(boolean waiting) {
         reactionBuffer.resetForNewLife();
         areaAvoidance.reset();
+        benefits.reset();
         navigator.reset();
         microEngine.reset();
         structures.reset();

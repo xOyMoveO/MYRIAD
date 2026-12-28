@@ -69,7 +69,7 @@ public final class AiSkillWarnings {
         cues.add(new Cue(p, zone, layer, follows));
     }
 
-    private static boolean canceled(AbilityVfxPayload active, AbilityVfxPayload end) {
+    static boolean canceled(AbilityVfxPayload active, AbilityVfxPayload end) {
         return active.owner() == end.owner() && (end.angle() == 0
                 || active.theme() == end.theme() && active.variant() == end.variant()
                 && (end.angle() == 1 || active.instance() == end.instance()));

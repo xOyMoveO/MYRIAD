@@ -122,6 +122,7 @@ public final class CombatRegressionTests {
         register("ai_grid_warmup", com.myriad.game.match.AiGridWarmupChecks::run);
         register("roster_pressure", com.myriad.game.balance.RosterPressureChecks::run);
         register("ai_perception", com.myriad.game.match.AiPerceptionChecks::run);
+        register("ai_ally_benefits", com.myriad.game.match.AiAllyBenefitChecks::run);
         register("ai_hero_decisions", com.myriad.game.match.AiHeroDecisionsChecks::run);
         register("ai_caster_policies", com.myriad.game.match.AiPolicyFixture::casters);
         register("ai_blade_policies", com.myriad.game.match.AiPolicyFixture::blades);
