@@ -1,13 +1,11 @@
 package com.myriad.client.gui.lobby;
 
 import com.myriad.client.gui.astral.Dropdown;
-
-import java.util.ArrayList;
-import java.util.List;
-
 import com.myriad.game.arena.MonsterType;
 import com.myriad.network.NetworkSetup;
-
+import com.myriad.network.Packets;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -15,7 +13,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import com.myriad.network.Packets;
 
 /** 可视化地图设施编辑器：以玩家当前脚下方块为服务端落点。 */
 public final class MapFacilityEditorScreen extends Screen {

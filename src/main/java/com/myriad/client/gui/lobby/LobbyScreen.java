@@ -1,12 +1,12 @@
 package com.myriad.client.gui.lobby;
 
-import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.ClientOptionsScreen;
-import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.gui.astral.Dropdown;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.MatchResultsStore;

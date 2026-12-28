@@ -1,8 +1,8 @@
 package com.myriad.client.intro;
 
-import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.character.CharacterType;
 import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.game.intro.Exercise;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

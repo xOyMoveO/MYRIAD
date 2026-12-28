@@ -1,9 +1,9 @@
 package com.myriad.client.gui.lobby;
 
-import com.myriad.client.gui.astral.Dropdown;
-import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
+import com.myriad.client.gui.astral.Dropdown;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiStatAssist;

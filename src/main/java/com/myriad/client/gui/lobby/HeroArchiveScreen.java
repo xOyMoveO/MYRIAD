@@ -1,6 +1,5 @@
 package com.myriad.client.gui.lobby;
 
-import com.myriad.client.gui.astral.Dropdown;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
@@ -11,10 +10,11 @@ import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillTextFormatter;
-import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.hud.SkillTooltipDescriptions;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;

@@ -205,7 +205,9 @@ final class BattleHub {
         return font.plainSubstrByWidth(value, Math.max(0, width - font.width("…"))) + "…";
     }
     private void line(GuiGraphicsExtractor g, String value, int x, int y, int width, int color) {
-        if (width > 0) g.text(font, fit(value, width), x, y, color);
+        if (width <= 0) return;
+        if (font.width(value) <= width) g.text(font, value, x, y, color);
+        else Astral.label(g, Component.literal(value), x + width / 2, y + 4, width, 1, color);
     }
     private void center(GuiGraphicsExtractor g, String value, int x, int y, int width, int color) {
         String shown = fit(value, width);
@@ -332,8 +334,7 @@ final class BattleHub {
             center(g, name, box.x() + 2, box.bottom() - 13, box.w() - 4, color);
         } else {
             int textY = box.y() + (box.h() - 20) / 2;
-            if (font.width(name) <= available) line(g, name, tx, textY, available, color);
-            else Astral.label(g, Component.literal(name), tx + available / 2, textY + 4, available, 1, color);
+            line(g, name, tx, textY, available, color);
             String status = rank > 0 ? rank + " / " + skill.maxRank()
                     : "message.myriad.g1.branch_locked".equals(reason) ? text("screen.myriad.g1.locked")
                     : skill.baseAvailable() ? text("screen.myriad.hover.reinforce") : text("screen.myriad.g1.learn");
@@ -676,8 +677,7 @@ final class BattleHub {
             }
             button = text("screen.myriad.g1.buy", cost(id));
         }
-        String headline = fit(name, inner.w() - 39);
-        g.text(font, Astral.heading(Component.literal(headline)), inner.x() + 39, inner.y() + 5, GOLD);
+        line(g, name, inner.x() + 39, inner.y() + 5, inner.w() - 39, GOLD);
         if (!subtitle.isBlank()) {
             line(g, subtitle, inner.x() + 39, inner.y() + 18, inner.w() - 39, JADE);
         }

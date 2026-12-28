@@ -3406,7 +3406,7 @@
   "screen.myriad.report.recap": "死亡回顾",
   "screen.myriad.report.next": "下一页 ›",
   "screen.myriad.report.prev": "‹ 上一页",
-  "screen.myriad.report.metric": "对比指标 · %s　›",
+  "screen.myriad.report.metric": "对比指标 · %s",
   "screen.myriad.report.ours": "我方",
   "screen.myriad.report.enemy": "敌方",
   "screen.myriad.report.gold": "经济",

@@ -35,6 +35,17 @@ uv run tools/ui/prepare_astral_fonts.py --download
 
 字体脚本只在传入 `--download` 且缺少对应文件时下载上游字体。也可按脚本列明的文件名自行放入本目录下的 `build/`，随后离线生成。新增文案后可用 `--refresh-characters` 从语言资源、角色定义和客户端源码刷新字表。生成后应复核新增的汉字、备用字体、浅色和深色背景以及缩放后的界面。
 
+## 界面实机对照
+
+以下为合成世界中的开发客户端画面。尺寸以帧缓冲像素计，GUI 数字为游戏内界面缩放。
+
+| 入口 | 简体中文 | English |
+| --- | --- | --- |
+| 启动与地形 | [启动](preview/interface/startup.jpg) · [区块加载](preview/interface/terrain.jpg)（1708 × 960，GUI 3） | — |
+| 训练场选择朔，按 C 后悬停肖像 | 1708 × 960，[GUI 2](preview/interface/zh-shuo-2.jpg) · [GUI 3](preview/interface/zh-shuo-3.jpg) | [1920 × 1080，GUI 2](preview/interface/en-shuo-2.jpg) |
+| 暂停菜单 | [1708 × 960，GUI 2](preview/interface/zh-pause.jpg) | [1920 × 1080，GUI 2](preview/interface/en-pause.jpg) |
+| 直接选择 | [界面画质，GUI 3](preview/interface/theme-zh.jpg) | [图鉴筛选，GUI 2](preview/interface/archive-en.jpg) |
+
 ## 动效和连接页核对
 
 [聚合](preview/motion/opening-51.jpg) · [标题过渡](preview/motion/opening-150.jpg) · [轻量设置](preview/motion/settings-lite.jpg) · [正在连接](preview/motion/connecting.jpg) · [连接被拒](preview/motion/failure.jpg) · [长文本布局](preview/motion/long-error.jpg)

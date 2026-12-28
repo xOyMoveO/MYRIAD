@@ -1,14 +1,14 @@
 package com.myriad.client.gui;
 
-import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.render.MapPalette;
-import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.state.ClientPreferences.Filter;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.ClientPreferences;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;

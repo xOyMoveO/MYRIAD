@@ -1,17 +1,17 @@
 package com.myriad.client.gui;
 
-import com.myriad.client.gui.astral.Dropdown;
-import com.myriad.client.input.SkillKeyGuide;
-import com.myriad.client.gui.lobby.LobbyTheme;
-import com.myriad.client.gui.lobby.QueueStrip;
-import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.MyriadClient;
+import com.myriad.client.gui.astral.Dropdown;
+import com.myriad.client.gui.lobby.LobbyTheme;
+import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.gui.lobby.QueueStrip;
+import com.myriad.client.hud.HudLayoutConfig.Element;
+import com.myriad.client.hud.HudLayoutConfig;
+import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.input.TacticalMapInput;
 import com.myriad.client.input.TacticalMapKeys;
-import com.myriad.client.hud.HudLayoutConfig;
-import com.myriad.client.hud.HudLayoutConfig.Element;
-import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.ClientPreferences;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

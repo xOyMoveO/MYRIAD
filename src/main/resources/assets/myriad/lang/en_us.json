@@ -3454,7 +3454,7 @@
   "screen.myriad.report.recap": "Death recap",
   "screen.myriad.report.next": "Next ›",
   "screen.myriad.report.prev": "‹ Previous",
-  "screen.myriad.report.metric": "Compare · %s    ›",
+  "screen.myriad.report.metric": "Compare · %s",
   "screen.myriad.report.ours": "Allies",
   "screen.myriad.report.enemy": "Opponents",
   "screen.myriad.report.gold": "Gold",

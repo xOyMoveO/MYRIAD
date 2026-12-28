@@ -1,14 +1,15 @@
 package com.myriad.client.gui.lobby;
 
-import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.combat.DamageCalc;
 import com.myriad.game.ai.AiHeroPool;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /** Shared archive/draft search. Editorial difficulty is separate from AI and combat settings. */
@@ -20,7 +21,7 @@ final class HeroFilters {
     String search = "";
 
     String key() { return MODES.get(mode); }
-    net.minecraft.client.gui.components.Button button(int x, int y, int w, int h, Runnable refresh) {
+    Button button(int x, int y, int w, int h, Runnable refresh) {
         return Dropdown.button(x, y, w, h, HeroArchiveScreen.label(key()), MODES.size(), mode,
                 i -> HeroArchiveScreen.label(MODES.get(i)), i -> { mode = i; refresh.run(); });
     }
