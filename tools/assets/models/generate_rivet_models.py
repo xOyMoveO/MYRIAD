@@ -262,7 +262,7 @@ def main():
             write(ASSET/f"items/{key}_hot.json", {"model":{"type":"minecraft:model","model":"myriad:item/"+key+"_hot"}})
     write(ASSET/"models/item/rivet_hammer.json",runtime)
     write(ASSET/"items/rivet_hammer.json",{"model":{"type":"minecraft:model","model":"myriad:item/rivet_hammer"}})
-    for path in(SOURCE/"rivet_metal.png",ASSET/"textures/item/rivet_metal.png",ASSET/"textures/particle/vfx/rivet_metal.png"):
+    for path in(ROOT / "art_source/weapon-finishes/base/rivet_metal.png",ASSET/"textures/item/rivet_metal.png",ASSET/"textures/particle/vfx/rivet_metal.png"):
         path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(atlas)
     with tempfile.TemporaryDirectory(prefix="rivet-mesh-")as directory:
         paths={}

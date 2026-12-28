@@ -11,7 +11,7 @@
 | `hammer_lod.spec.json` / `hammer_lod.bbmodel` | 22 | 110 | 27.5 |
 | `anchor_lod.spec.json` / `anchor_lod.bbmodel` | 13 | 68 | 8.5 |
 
-四套模型共享原创 256×256 不透明材质 `rivet_metal.png`，区分石墨机壳、钢结构、银色活塞、黄铜安全端帽、橡胶握柄与少量冷青指示。锤面三槽、通风口、螺栓、握柄横纹和局部划痕使用绑定到实际表面的 UV 细节，不以随机色点代替材质。BBModel 均内嵌相同 PNG，可独立移动和编辑；发行纹理分别位于 `textures/item/rivet_metal.png` 和 `textures/particle/vfx/rivet_metal.png`。
+四套模型共享原创 256×256 不透明[基础材质](../weapon-finishes/base/rivet_metal.png)，区分石墨机壳、钢结构、银色活塞、黄铜安全端帽、橡胶握柄与少量冷青指示。锤面三槽、通风口、螺栓、握柄横纹和局部划痕使用绑定到实际表面的 UV 细节，不以随机色点代替材质。BBModel 均内嵌相同 PNG，可独立移动和编辑；发行纹理分别位于 `textures/item/rivet_metal.png` 和 `textures/particle/vfx/rivet_metal.png`。
 
 `tools/assets/models/generate_rivet_models.py` 调用项目 BBModel 技能的结构化规格生成器，导出普通物品模型 `models/item/rivet_hammer.json`、既有物品入口 `items/rivet_hammer.json` 和 `vfx/rivet_models_mesh.json`。源码模型保留完整可编辑面；运行缓存仅剔除完全被其他不透明立方体覆盖的轴对齐内面，不裁掉孔洞或猜测部分遮挡。远景模型保留相同端点、锤面、活塞笼和牵引孔；省略细管、活塞环、锁钉及前缘的小层次。世界表现根据距离／细节等级选用两级模型，第一人称使用完整物品模型。
 
@@ -38,8 +38,7 @@ python tools/assets/models/render_rivet_models.py --before /path/to/original/riv
 
 ## 图标、特效与声音来源
 
-- `icon_source.png` 由内置图像生成工具生成，4列×2行；行优先为驻地装甲、破阵节拍、冲击锤、战术锚点、应急撑架、牵引索、固守协议、破城冲击。`icon_export.py` 逐格使用独立测量的完整边框裁切，输出不透明64×64 RGB PNG。原图、原尺寸及放大预览均已查看，八个图标的尺寸／RGB检查通过。
-- `tow_release_source.png` 使用内置图像编辑工具保留原牵引索的材质与边框，制作松索时独立的开钩／分离钢索图标，输出 `rivet_tow_cable_2.png`，在真实牵引可取消窗口切换。
+- 九枚[技能图标](../../src/main/resources/assets/myriad/textures/gui/sprites/skill_icons/generated/rivet/)包括八个候选技能和松索状态。可取消牵引时切换到 `rivet_tow_cable_2.png`。
 - 专属几何入口 `RivetVfx` 使用13号主题，组合实体锚、抬锤与挥锤、双色锚击状态、钢索、撑架、固守边界及冲锋提示。原创高清中性白 alpha 纹理 `vfx/rivet_hd_compression.{svg,png}` 与 `vfx/rivet_hd_friction.{svg,png}` 分别提供冲压破片与摩擦流，生成源为 `tools/vfx/textures/GenerateRivetTextures.java`，运行时按黄铜／冷青色调制；少量火星作为像素修饰。
 - 声音使用项目既有 Foley 的钢刃和石质撞击素材，按动作阶段调整音高与音量；没有新增外部录音、配音或生成波形，许可沿用原资源记录。
 

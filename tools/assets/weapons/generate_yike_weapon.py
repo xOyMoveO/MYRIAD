@@ -141,7 +141,7 @@ def generate():
         (SOURCE / f"{name}.bbmodel").write_text(json.dumps(model, indent=2)+"\n")
         path.write_text(json.dumps(runtime, indent=2)+"\n")
         print(f"OK {name}: {len(model['elements'])} cuboids, {len(model['elements'])*6} UV faces, embedded atlas")
-    (SOURCE / "hong_lie_atlas.png").write_bytes(atlas)
+    (ROOT / "art_source/weapon-finishes/base/hong_lie.png").write_bytes(atlas)
     (ASSET / "textures/item/hong_lie.png").write_bytes(atlas)
 
 

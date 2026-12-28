@@ -81,6 +81,6 @@
 | --- | --- |
 | ![短握刺与近距铜色箭头](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/short-jab.png) | ![满峰三潮峰、退潮条与技能状态描边](https://raw.githubusercontent.com/xOyMoveO/MYRIAD/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/cendu/client/hud-states.png) |
 
-![八候选技能图标](skills.png)
+八枚[技能图标](../../src/main/resources/assets/myriad/textures/gui/sprites/skill_icons/generated/cendu/)分别对应留距、撑岸、量潮、让岸、架渡、错身刺、闭渡和破潮。
 
-图集从左到右为留距、撑岸、量潮、让岸、架渡、错身刺、闭渡、破潮。原图按四列两行切分并以 Lanczos 缩至 64 像素，使用现有技能 ID。运行 `python tools/audio/prepare_cendu.py` 用 NumPy 与 FFmpeg 重建 24 组、每组两个变体的非循环单声道音效。脚本中的 BANK 记录秒数、音高、滑音与噪声参数，输出前逐个解码检查峰值、能量、长度和尾声。音效为程序合成。潮峰和退潮提示仅本人听到，公共动作对可见的旁观者随距离衰减。
+运行 `python tools/audio/prepare_cendu.py` 用 NumPy 与 FFmpeg 重建 24 组、每组两个变体的非循环单声道音效。脚本中的 BANK 记录秒数、音高、滑音与噪声参数，输出前逐个解码检查峰值、能量、长度和尾声。音效为程序合成。潮峰和退潮提示仅本人听到，公共动作对可见的旁观者随距离衰减。

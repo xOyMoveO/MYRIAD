@@ -18,7 +18,7 @@
 
 ## 像素火焰图集
 
-在仓库根目录运行 `java tools/vfx/textures/FenjuePixels.java` 可从零生成 11 张运行时图集与 `build/fenjue-pixels.png` 预览。原有高清素材和生成脚本保留作历史参考，重新导入旧图集会覆盖当前像素画。
+在仓库根目录运行 `java tools/vfx/textures/FenjuePixels.java` 可从零生成 11 张运行时图集与 `build/fenjue-pixels.png` 预览。旧高清底稿可从 Git 历史查阅。
 
 [逐帧预览](pixels.png) 从上到下依次是主火焰、小火苗、流焰、短刀光、双斩刀弧、余烬、命中、爆发、火圈、地面边界和熔裂纹。每行 8 帧，运行时按 4 列 2 行打包。颜色共用 8 个色阶，另有完全透明的留白。主火焰每 2 tick 切换一帧，单次冲击沿用各自的技能时长。
 

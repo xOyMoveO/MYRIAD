@@ -6,16 +6,6 @@
 
 查看[训练场六帧采集](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/yike/vfx/prism-training.png)、[独立模型](../projectiles/README.md)和[实机验收说明](../../../docs/verification/yike.md)。
 
-## 历史网格预览
+## 离线预览
 
-以下文件记录早期版本的网格结构，当前样式请以新素材和客户端采集为准。
-
-- `yike_vfx_meshes_dark.png`、`yike_vfx_meshes_grass.png`：普攻、八候选及准备／出膛／结束阶段的生产网格总览。
-- `yike_vfx_stages.png`：光子冲击、重轰切面展开与光束收束的逐阶段图。
-- `yike_vfx_size_hierarchy.png`：同视角、同缩放和同采样线段下的普攻、Q、重轰体量对比；总览中的各格另有各自的放大比例。
-- `yike_vfx_preview.gif`：84 帧、每帧 50ms，固定视角和比例。
-- `yike_vfx_frame_*.png`：GIF 关键帧，方便单独检查。
-
-轮廓采用短鼻棱柱光子弹、固定三翼准直片、直角测距标记、分段电子环及透明钴蓝盾板。真实相邻端点尾流、已截断光束长度、原阶段时序和实例生命周期由原生产链继续提供。
-
-预览入口为 `tools/vfx/preview/PreviewYikeVfx.java`，调用生产 `YikeVfxGeometry.build`，通过 `PreviewRoleMeshes` 离线投影。它使用可复现的示例参数展示实际网格，不是游戏截图。以项目 `sourceSets.main.runtimeClasspath` 编译两个预览入口，再运行 `com.myriad.tools.PreviewYikeVfx art_source/yike/vfx` 即可重新生成。
+用项目的 `sourceSets.main.runtimeClasspath` 编译 `tools/vfx/preview/PreviewYikeVfx.java` 和同目录的 `PreviewRoleMeshes.java`，运行 `com.myriad.tools.PreviewYikeVfx outputs/yike-vfx`。预览器调用 `YikeVfxGeometry.build`，将当前网格投影到示例场景。
