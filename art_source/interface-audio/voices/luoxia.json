@@ -1,17 +1,158 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。年轻成年女性弓手，嗓音明净有韧劲，开阔的中音，语速沉着，信心十足。",
-  "lines": {
-    "select": "弦已绷紧。",
-    "lock": "一箭穿云。",
-    "mvp": "晚霞正好。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "luoxia": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrluoxia-b3a54ebb423f4ef2bb0b4592bd55fe5d",
+      "voice_prompt": "年轻成年女弓手，中音明净开阔，长气息，发声有韧度，字头稳，吐字舒展，尾音笔直。远眺靶心时胸有成竹。自然标准普通话，干净人声。",
+      "preview_text": "弦已绷紧。一箭穿云。晚霞正好。再射一箭。",
+      "prefix": "myrluoxia"
+    }
   },
   "clips": {
-    "select": [
-      0.23,
-      1.43,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_luoxia_select": {
+        "cuts": [
+          0.0,
+          2.185,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "luoxia",
+            "text": "弦已绷紧。",
+            "instruction": "缓缓拉满弓，自信，气息收稳。",
+            "seed": 249,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "弦": "xian2"
+                }
+              ]
+            },
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 104880
+          }
+        ]
+      },
+      "voice_luoxia_lock": {
+        "cuts": [
+          2.185,
+          3.495,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "luoxia",
+            "text": "一箭穿云。",
+            "instruction": "放箭时气流打开，干净有力。",
+            "seed": 250,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 104880,
+            "end_sample": 167760
+          }
+        ]
+      },
+      "voice_luoxia_mvp": {
+        "cuts": [
+          3.495,
+          6.21,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "luoxia",
+            "text": "晚霞正好。",
+            "instruction": "放下弓看夕阳，欣赏地轻叹一句。",
+            "seed": 251,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 167760,
+            "end_sample": 298080
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_luoxia_select": {
+        "cuts": [
+          6.21,
+          7.95,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "luoxia",
+            "text": "Bowstring taut.",
+            "instruction": "缓缓拉满弓，自信，气息收稳。",
+            "seed": 1249,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 298080,
+            "end_sample": 381600
+          }
+        ]
+      },
+      "voice_luoxia_lock": {
+        "cuts": [
+          7.95,
+          10.6,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "luoxia",
+            "text": "An arrow through the clouds.",
+            "instruction": "放箭时气流打开，干净有力。",
+            "seed": 1250,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 28,
+            "start_sample": 381600,
+            "end_sample": 508800
+          }
+        ]
+      },
+      "voice_luoxia_mvp": {
+        "cuts": [
+          10.6,
+          12.87,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "luoxia",
+            "text": "What a sunset.",
+            "instruction": "放下弓看夕阳，欣赏地轻叹一句。",
+            "seed": 1251,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 508800,
+            "end_sample": 617760
+          }
+        ]
+      }
+    }
   }
 }

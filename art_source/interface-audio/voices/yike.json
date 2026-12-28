@@ -1,23 +1,158 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。活泼年轻的成年女性棱镜工程师，清亮弹跳的偏高声线，语速稍快，语气充满好奇和惊喜。",
-  "lines": {
-    "select": "看，光的轨迹！",
-    "lock": "棱镜就位。",
-    "mvp": "这一束，送给你。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "yike": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myryike-927b40de61194afe845ef636084af6f6",
+      "voice_prompt": "二十岁出头女工程师，明亮靠前的高音，字头弹跳，语速偏快，笑意明显，看到棱镜分光就忍不住拉人来看。自然标准普通话，干净人声。",
+      "preview_text": "看，光的轨迹！棱镜就位。这一束，送给你。",
+      "prefix": "myryike"
+    }
   },
   "clips": {
-    "select": [
-      0.21,
-      1.47,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.31,
-      3.54,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_yike_select": {
+        "cuts": [
+          0.0,
+          2.25,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yike",
+            "text": "[amazed]看，光的轨迹！",
+            "instruction": "急着让伙伴看棱镜折光，惊喜上扬。",
+            "seed": 243,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 20,
+            "start_sample": 0,
+            "end_sample": 108000
+          }
+        ]
+      },
+      "voice_yike_lock": {
+        "cuts": [
+          2.25,
+          3.5,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yike",
+            "text": "棱镜就位。",
+            "instruction": "清晰报出设备就绪，棱读二声，干脆。",
+            "seed": 2244,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "棱": "leng2"
+                }
+              ]
+            },
+            "characters": 9,
+            "start_sample": 108000,
+            "end_sample": 168000
+          }
+        ]
+      },
+      "voice_yike_mvp": {
+        "cuts": [
+          3.5,
+          5.83,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yike",
+            "text": "这一束，送给你。",
+            "instruction": "把最后一束虹光送人，温柔里带着俏皮。",
+            "seed": 245,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 168000,
+            "end_sample": 279840
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_yike_select": {
+        "cuts": [
+          5.83,
+          7.935,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yike",
+            "text": "[amazed]Look at that trail of light!",
+            "instruction": "急着让伙伴看棱镜折光，惊喜上扬。",
+            "seed": 1243,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 36,
+            "start_sample": 279840,
+            "end_sample": 380880
+          }
+        ]
+      },
+      "voice_yike_lock": {
+        "cuts": [
+          7.935,
+          8.965,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yike",
+            "text": "Prisms aligned.",
+            "instruction": "快速报出设备就绪，干脆明快。",
+            "seed": 1244,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 380880,
+            "end_sample": 430320
+          }
+        ]
+      },
+      "voice_yike_mvp": {
+        "cuts": [
+          8.965,
+          11.275,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "yike",
+            "text": "This beam is for you.",
+            "instruction": "把最后一束虹光送人，温柔里带着俏皮。",
+            "seed": 1245,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 21,
+            "start_sample": 430320,
+            "end_sample": 541200
+          }
+        ]
+      }
+    }
   }
 }

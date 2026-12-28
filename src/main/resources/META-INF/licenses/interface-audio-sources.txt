@@ -1,15 +1,24 @@
-MYRIAD • Astral interface audio
-Scope: assets/myriad/sounds/interface/*.ogg
+MYRIAD / Interface audio and character dialogue
 
-Original music, effects and fictional Chinese character dialogue were created
-for MYRIAD using OpenAI Sound from project descriptions and scripts. No external
-song, stock recording, real-person voice sample or reference audio was supplied.
-Lossless edit masters and cue sheets are kept in art_source/interface-audio/.
-They follow the non-code asset terms in META-INF/LICENSE-SCOPE.txt.
+Original music and interface effects were created for MYRIAD using OpenAI
+Sound. The suite and seven effects are edited from music.flac, sfx.flac
+and heart.flac. No external music or stock recordings were supplied.
 
-The interface suite and seven effects are edited from music.flac, sfx.flac
-and heart.flac. Filenames beginning voice_ use the corresponding character's
-voice reel. tools/audio/prepare_interface.py applies the cue boundaries, fades,
-channel conversion and gain before encoding 48 kHz Vorbis. The music is streamed
-in stereo. Short effects and spoken cues are mono. No voice IDs, private workspace
-data or continuation files are needed to build or play the mod.
+Mandarin and English character dialogue, 2026-12-28
+Alibaba Cloud Model Studio, Beijing, qwen-audio-3.1-tts-plus. The 21 fictional
+voices were designed from original descriptions for MYRIAD. No cloning,
+real-person references or third-party voice samples were used. The two
+performers in the opera dialogue have separate voice designs.
+
+Scope under assets/myriad/sounds/ (and the matching dialogue_en/ paths):
+  interface/voice_*
+  jie/{select,pass,miss,harvest,alone}
+  qinuo/{angle,zero,expensive,full,air,three}
+  opera/{debut,to_wei,to_zuo,double,danger,fallen_zuo,fallen_wei,reunion,
+         finale,qinuo,yinzhe}
+  rivet/callout_*
+
+The lossless edit masters and cue sheets in art_source/interface-audio/
+are exported by tools/audio/prepare_interface.py to 48 kHz Vorbis.
+Music streams in stereo. Effects and dialogue are mono. No cloud service
+or credentials are needed to build or play the mod. See META-INF/LICENSE-SCOPE.txt.

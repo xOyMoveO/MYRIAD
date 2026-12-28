@@ -38,7 +38,17 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         FOLLOW_SIGNAL
     }
 
-    public record Plan(Directive directive, Vec3 goal, String reason) {}
+    public enum Origin { AUTONOMOUS, NEAR_SIGNAL, MAP_ORDER }
+
+    public record Plan(Directive directive, Vec3 goal, String reason, Origin origin) {
+        public Plan(Directive directive, Vec3 goal, String reason) {
+            this(directive, goal, reason, Origin.AUTONOMOUS);
+        }
+
+        private Plan fromSignal() {
+            return new Plan(directive, goal, reason, Origin.NEAR_SIGNAL);
+        }
+    }
 
     /** 10 minutes stalemate threshold (12,000 ticks at 20 TPS). */
     public static final long STALEMATE_TICKS = 10L * 60L * 20L;
@@ -122,7 +132,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
      * long-horizon planning was deferred. A newer team proposal alone is never an interrupt. */
     @Override
     public boolean interrupt(AiObservation obs, long now) {
-        if (mapOrders.changed(lastPlan.reason().startsWith("map_"), now)) return true;
+        if (mapOrders.changed(lastPlan.origin() == Origin.MAP_ORDER, now)) return true;
         if (rescue && !recoveringToFountain) return true;
         if (!adopted.valid(obs, now)) return true;
         if (isDefendingBase()) return threatenedBase(obs, now) == null;
@@ -210,13 +220,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         Plan next = choosePlan(obs, seat, gameTime);
         boolean urgent = next.directive() == Directive.DEFEND_BASE || next.directive() == Directive.RECALL_SAFETY
                 || rescue || recoveringToFountain;
-        var order = mapOrders.plan(obs, gameTime, urgent, next.directive() == Directive.FOLLOW_SIGNAL
-                || next.reason().startsWith("signal") || next.reason().startsWith("ally_"));
+        var order = mapOrders.plan(obs, gameTime, urgent, next.origin() == Origin.NEAR_SIGNAL);
         if (order != null && order.goal() != null) {
             clearCommitment();
             adopted = AiTeamOrders.Revision.NONE;
-            disengaging = order.reason().equals("map_warning");
-            next = new Plan(Directive.FOLLOW_SIGNAL, order.goal(), order.reason());
+            disengaging = order.retreat();
+            next = new Plan(Directive.FOLLOW_SIGNAL, order.goal(), order.reason(), Origin.MAP_ORDER);
         }
         if (next.directive() != Directive.DEFEND_BASE && next.directive() != Directive.RECALL_SAFETY
                 && next.goal() != null && AiRouteEstimate.disconnected(obs.self().pos(), next.goal())) {
@@ -273,14 +282,14 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                     disengaging = sigResponse.disengage();
                     if (sigResponse.followedKind() == TeamSignalKind.GATHER) {
                         var joint = jointCrab(obs, seat, gameTime, sigResponse.targetPos());
-                        if (joint != null) return joint;
+                        if (joint != null) return joint.fromSignal();
                     }
                     if (sigResponse.objective()) {
                         Plan objective = signalledObjective(obs, seat, sigResponse.targetPos(), gameTime);
-                        if (objective != null) return objective;
+                        if (objective != null) return objective.fromSignal();
                     }
                     return new Plan(Directive.FOLLOW_SIGNAL, sigResponse.targetPos(),
-                            disengaging ? "ally_warning" : "ally_signal");
+                            disengaging ? "ally_warning" : "ally_signal", Origin.NEAR_SIGNAL);
                 }
             }
         }
@@ -358,7 +367,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 4. Keep someone on a crashing wave. Pressure on high ground already took priority.
         var joint = jointCrab(obs, seat, gameTime, null);
         if (joint != null) return joint;
-        if (outerPressure && (isLaneAnchor(obs) || !hasOtherAllyNearWave(obs))) {
+        boolean rotation = self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
+                && obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks();
+        if (outerPressure && !rotation && (isLaneAnchor(obs) || !hasOtherAllyNearWave(obs))) {
             return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, laneFrontPosition(obs, nextEnemyStruct, seat)),
                     "catch_crashing_wave");
         }
@@ -367,9 +378,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // Usually finish a camp pair. Return sooner when a teammate actually needs help
         // or staying away from the wave would deepen an existing level deficit.
-        // A second tier can join the election just after the opening order. Yield only
-        // the very same camp that has since been assigned to the other participant.
-        if (committedCampId != null && committedCampId.equals(teamPlan.junglerCampId())
+        // A second tier can join after the opening order. Yield a reassigned
+        // site, or a superseded rotation that has not left the lane yet.
+        if (committedCampId != null && (committedCampId.equals(teamPlan.junglerCampId())
+                || distanceToLane(obs, self.pos()) < 12)
                 && teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId())) {
             clearCommitment();
         }
@@ -398,13 +410,14 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // 7. Opening Pre-Spawn & Mid-Game Wing Camp Farming (roamer commits cleanly to own-side camps!).
         boolean openingTempo = obs.arena().matchElapsedTicks() <= 75 * 20L && self.level() < 3;
-        boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), openingTempo ? 15.0 : 24.0);
+        boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), openingTempo || rotation ? 15.0 : 24.0);
         boolean allyHoldingMid = hasOtherAllyNearWave(obs);
-        boolean canRotate = gameTime >= campRetryTick && !outerPressure && noCloseFight
+        boolean canRotate = gameTime >= campRetryTick && (!outerPressure || rotation) && noCloseFight
                 && lastPlan.directive() != Directive.CLEAR_WING_CAMP;
         if (canRotate && self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
                 && self.hpRatio() >= 0.52f
-                && (openingTempo || !uncollectedWave || allyHoldingMid
+                && (!rotation || !AiWingRotation.mustReturn(obs, teamPlan.junglerCampPos()))
+                && (openingTempo || rotation || !uncollectedWave || allyHoldingMid
                         || self.pos().distanceToSqr(teamPlan.junglerCampPos()) <= 400.0)) {
             return commitCamp(teamPlan.junglerCampId(), teamPlan.junglerCampPos(),
                     teamPlan.junglerCampSpawnTick(), gameTime,
@@ -669,6 +682,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
         var self = obs.self();
         if (self.hpRatio() < 0.40f || now - committedSinceTick > MAX_CAMP_COMMIT_TICKS) {
+            clearCommitment();
+            return null;
+        }
+        if (obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks()
+                && AiWingRotation.mustReturn(obs, committedGoal)) {
             clearCommitment();
             return null;
         }

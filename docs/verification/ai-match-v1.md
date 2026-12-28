@@ -272,6 +272,8 @@ AI 只根据延迟送达的本方可见信息作战。自己的位置、血蓝�
 
 ### 樱隙前线短场景
 
+[队友增益与侧翼野区](ai-ally-benefits.md)另列受益者复验和清野回线。`ai_frontline` 导入地图后会在下列 18 段之前再跑两条路线。第一条确认有人守外塔时进野区实际击杀小野怪、取得经验并回线，第二条在途中触发高地警报并检查回防。
+
 `ai_frontline` 默认只用合成观测核对三档撤退、眩晕或定身与单纯沉默的区别、接应时限和落后时的兵线站位。实图复验需按[樱隙兵线回归](../fabric/mc26-3-gotchas.md#樱隙兵线回归)导入三成平地版 3v3，每次重新生成副本，把最后一行的过滤器换为 `-PgameTestFilter=myriad:ai_frontline`。确认日志含 `[ai-map]`、18 条 `[frontline]` 场景和唯一成功的同名 XML 用例。
 
 实图从单人开局请求与选角进入。一个服务端玩家夹具占用真人席，其余五席为已注册的 AI。每段只让受测席自主决策，固定构筑、等级与接敌站位。控制、靠近、轮盘和远程来伤按脚本触发，移动、转向、攻击、技能和目标扣血由服务端执行。每段观察 105 刻，受压拆塔延长至 135 刻。以下为同图同经济的短场景记录，地图指纹前缀 `0663aed148f3f65a`，节奏 `CHERRY_V3`，不能推算整局胜率或真人救援成功率。
@@ -294,7 +296,7 @@ AI 只根据延迟送达的本方可见信息作战。自己的位置、血蓝�
 bash ./gradlew build
 python tools/fabric/verify-fast.py --jar build/libs/6_myriad.jar
 python tools/fabric/run-ci-gametests.py --offline ai_foundation ai_lobby_arbitration ai_draft_lifecycle \
-  ai_perception ai_fair_vision_micro ai_grid_warmup ai_frontline ai_strategy ai_macro_and_heroes \
+  ai_perception ai_fair_vision_micro ai_grid_warmup ai_frontline ai_ally_benefits ai_strategy ai_macro_and_heroes \
   ai_hero_decisions ai_integration_perf ai_load_pressure ai_caster_policies ai_blade_policies \
   ai_front_policies ai_special_policies
 python -m unittest tools.balance.replay.test_ai_matches tools.balance.replay.test_ai_coordination \

@@ -9,26 +9,12 @@ import com.myriad.game.lane.LaneSystem;
 final class AiLaneEconomy {
     private AiLaneEconomy() {}
 
-    // Older lane implementations expose no radius. On those builds keep the
-    // close formation rather than promising an unverified long-range share.
-    private static final double REWARD_RADIUS = publishedRadius();
-
-    private static double publishedRadius() {
-        try {
-            return LaneSystem.class.getField("MINION_REWARD_RADIUS").getDouble(null);
-        } catch (NoSuchFieldException unavailable) {
-            return 0;
-        } catch (IllegalAccessException invalid) {
-            throw new IllegalStateException(invalid);
-        }
-    }
-
     static double spacing(AiObservation obs, boolean exposed) {
         double close = obs.self().role().isRanged() ? 8.5 : exposed ? 7 : 2;
-        if (!exposed || REWARD_RADIUS <= close) return close;
+        if (!exposed || LaneSystem.MINION_REWARD_RADIUS <= close) return close;
         // Leave space for formation spread and a moving wave. A healthy carry
         // still needs to be close enough to secure the basic.
-        return Math.max(close, Math.min(REWARD_RADIUS - 4, obs.self().role().isRanged() ? 14 : 17));
+        return Math.max(close, Math.min(LaneSystem.MINION_REWARD_RADIUS - 4, obs.self().role().isRanged() ? 14 : 17));
     }
 
     static int sharedWaveXp(AiObservation obs) {

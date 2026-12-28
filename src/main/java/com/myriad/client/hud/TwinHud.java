@@ -1,9 +1,10 @@
 package com.myriad.client.hud;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.RespawnSpectatorView;
+import com.myriad.client.hud.CombatHudRoleStatus.Row;
 import com.myriad.client.state.TwinClient;
 import com.myriad.network.payload.TwinViewPayload;
-import com.myriad.client.hud.CombatHudRoleStatus.Row;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,9 +32,11 @@ final class TwinHud {
     }
 
     private static String arrow(TwinViewPayload v) {
-        var player = net.minecraft.client.Minecraft.getInstance().player;
+        var player = RespawnSpectatorView.subject();
         if (player==null || (!TWIN_ARROWS.on() && v.solo()==0)) return "";
-        float angle = net.minecraft.util.Mth.wrapDegrees(v.bearing()-player.getYRot());
+        // The HUD editor also builds rows outside the scoped combat panel.
+        float yaw = RespawnSpectatorView.panel() == null ? player.getYRot() : RespawnSpectatorView.panelYaw();
+        float angle = net.minecraft.util.Mth.wrapDegrees(v.bearing()-yaw);
         int direction = Math.floorMod(Math.round(angle/45),8);
         return "↑↗→↘↓↙←↖".substring(direction,direction+1);
     }
@@ -94,8 +97,9 @@ final class TwinHud {
         int x=g.guiWidth()/2,y=g.guiHeight()/2;
         int gold=0xFFFFD884;
         if (v.command()>=6) {
+            int choice = RespawnSpectatorView.hoverChoice(TwinClient::choice);
             for(int i=0;i<5;i++) g.centeredText(font,text("cmd"+i),x+(i==1?-55:i==2?55:0),
-                    y+(i==0?-34:i==3?34:0),TwinClient.choice()==6+i?gold:-1);
+                    y+(i==0?-34:i==3?34:i==4?13:0),choice==6+i?gold:-1);
             return;
         }
         if (v.solo()>0) {

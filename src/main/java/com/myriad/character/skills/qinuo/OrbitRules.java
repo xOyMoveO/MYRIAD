@@ -67,10 +67,14 @@ public final class OrbitRules {
             progress = 0;
             return reward;
         }
-        public double fire(Gun gun) {
+        public double nextMultiplier(Gun gun) {
             if (loading() || rounds(gun) == 0) return 0;
+            return bonus ? 1.2 : 1;
+        }
+        public double fire(Gun gun) {
+            double result = nextMultiplier(gun);
+            if (result == 0) return 0;
             units -= gun.cost();
-            double result = bonus ? 1.2 : 1;
             bonus = false;
             if (rounds(gun) == 0) begin(gun);
             return result;

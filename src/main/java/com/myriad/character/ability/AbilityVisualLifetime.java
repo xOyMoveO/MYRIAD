@@ -6,6 +6,37 @@ import com.myriad.character.skills.lingyuan.SwordVfxGeometry;
 
 /** Client-independent rules for ended flight/field instances and queued-frame expiry. */
 public final class AbilityVisualLifetime {
+    private record Skill(int owner, int theme, int variant) {
+        Skill(AbilityVfxPayload p) { this(p.owner(), p.theme(), p.variant()); }
+    }
+
+    /** A generation is shared by particles born between two cancellations. */
+    public static final class Generation {
+        private boolean cancelled;
+        private Generation() {}
+    }
+
+    private final Map<Skill, Generation> active = new HashMap<>();
+
+    public Generation begin(AbilityVfxPayload p) {
+        return active.computeIfAbsent(new Skill(p), ignored -> new Generation());
+    }
+
+    public boolean alive(Generation generation, AbilityVfxPayload p, long now) {
+        return !generation.cancelled && !expired(p, now) && !finished(p, now);
+    }
+
+    public void cancel(AbilityVfxPayload p, long now) {
+        if (p.angle() == 2) {
+            end(p, now);
+        } else if (p.angle() == 1) {
+            Generation old = active.remove(new Skill(p));
+            if (old != null) old.cancelled = true;
+        } else {
+            clearOwner(p.owner());
+        }
+    }
+
     private record Key(int owner,int theme,int variant,int instance){}
     private final Map<Key,Long> ended=new HashMap<>();
     private static Key key(AbilityVfxPayload p){return new Key(p.owner(),p.theme(),p.variant(),p.instance());}
@@ -26,7 +57,19 @@ public final class AbilityVisualLifetime {
     }
     public static boolean expired(AbilityVfxPayload p,long now){return now-p.started()>=p.life();}
     public void prune(long now){ended.entrySet().removeIf(e->e.getValue()<=now);}
-    public void clearOwner(int owner){ended.keySet().removeIf(k->k.owner==owner);}
-    public void clear(){ended.clear();}
+    public void clearOwner(int owner) {
+        active.entrySet().removeIf(entry -> {
+            if (entry.getKey().owner != owner) return false;
+            entry.getValue().cancelled = true;
+            return true;
+        });
+        ended.keySet().removeIf(k -> k.owner == owner);
+    }
+
+    public void clear() {
+        active.values().forEach(generation -> generation.cancelled = true);
+        active.clear();
+        ended.clear();
+    }
     public int retained(){return ended.size();}
 }

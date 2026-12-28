@@ -2,6 +2,8 @@ package com.myriad.game.ai.tactics;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.skills.fenjue.LavaCageSkill;
 import com.myriad.character.skills.hanze.AbsoluteZeroSkill;
 import com.myriad.character.skills.hanze.FrozenExpanseSkill;
@@ -13,10 +15,14 @@ import com.myriad.character.skills.xuanchen.SealedBoundarySkill;
 import com.myriad.character.skills.yike.DistantBombardment;
 import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.character.skills.yunsheng.ConvergingChorusSkill;
+import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTerritorySafety;
+import com.myriad.player.PlayerDataProvider;
+import java.util.function.Predicate;
 import net.minecraft.world.phys.Vec3;
 
 /** Placement codes are 100 + candidate index, including the two passive candidates. */
@@ -27,6 +33,53 @@ public final class AiSkillPlacement {
     static final int E_A = 104;
     static final int R_A = 106;
     static final int R_B = 107;
+
+    /** Live placement range depends on the owner's rank and current covenant. */
+    public static double placementRange(AiHeroPlayer player, int placementType) {
+        var skill = FirstGroupSkills.node(PlayerDataProvider.get(player).getCharacterId(), placementType - 100);
+        return skill == null || !skill.needsPoint() ? 0 : skill.pointRange(AbilityRuntime.context(player, skill));
+    }
+
+    static boolean isAimAligned(AiHeroPlayer p, Vec3 target, double angle) {
+        Vec3 to = target.subtract(p.getEyePosition());
+        return p.getLookAngle().dot(to) >= Math.cos(Math.toRadians(angle)) * to.length();
+    }
+
+    enum Status { WAITING, CONFIRMED, CANCELLED }
+    record Resolution(Status status, Vec3 point, long retryAt) {
+        static final Resolution WAIT = new Resolution(Status.WAITING, null, 0);
+    }
+
+    /** Real ticks start when the gateway opens a preview. Policy owns target choice and safety. */
+    static final class Selection {
+        private long started = -1;
+
+        void begin(long now) { if (!active()) started = now; }
+        boolean active() { return started >= 0; }
+        void reset() { started = -1; }
+
+        Resolution step(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now,
+                Vec3 aim, boolean landing, boolean wall, Predicate<Vec3> safe) {
+            long age = now - started;
+            var data = PlayerDataProvider.get(player);
+            int type = data.getPlacementType();
+            if (active() && type != 0 && aim != null && age >= 0 && age < 15) {
+                if (obs.self().stunned() || obs.self().silenced()
+                        || !isAimAligned(player, aim, 13)) return Resolution.WAIT;
+                var point = AbilityTargeting.ground(player, placementRange(player, type), landing);
+                double tolerance = wall ? 1.45 : landing ? 1.8 : 2.5;
+                if (point == null || point.distanceToSqr(aim) > tolerance * tolerance) {
+                    if (age < 6) return Resolution.WAIT;
+                } else if (safe.test(point) && actions.confirmPlacement(player).accepted()) {
+                    reset();
+                    return new Resolution(Status.CONFIRMED, point, 0);
+                }
+            }
+            if (data.getPlacementType() != 0) actions.cancelPlacement(player);
+            reset();
+            return new Resolution(Status.CANCELLED, null, now + 14);
+        }
+    }
 
     static double range(CharacterType hero, int type) {
         var skill = FirstGroupSkills.node(hero.getId(), type - 100);

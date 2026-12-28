@@ -776,18 +776,10 @@ public final class AiLobbyManager {
 
         GameManager gm = GameManager.get();
         GameManager.Phase phase = gm == null ? GameManager.Phase.WAITING : gm.getPhase();
-        int matchHumans = 0;
-        int matchAis = 0;
-        String matchAiSummary = "";
-        if (phase != GameManager.Phase.WAITING) {
-            if (AiMatchRuntime.hasSeats()) {
-                matchHumans = AiMatchRuntime.humanSeats().size();
-                matchAis = AiMatchRuntime.aiSeats().size();
-                matchAiSummary = activeMatchAiSummary();
-            } else if (gm != null) {
-                matchHumans = gm.participantCount();
-            }
-        }
+        var roster = gm == null ? null : gm.rosterView();
+        int matchHumans = roster == null ? 0 : roster.humans();
+        int matchAis = roster == null ? 0 : roster.ais();
+        String matchAiSummary = roster == null ? "" : roster.lobbySummary();
 
         String feedback = LAST_FEEDBACK.getOrDefault(viewerId, "");
         if (activeInvite != null) {

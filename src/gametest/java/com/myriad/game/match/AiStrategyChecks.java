@@ -95,6 +95,7 @@ public final class AiStrategyChecks {
             warnings(h);
             attackSignals(h);
             mapOrders(h);
+            jointOrders(h);
             markedObjectives(h);
             fogAndFocus(h);
             coverRetreat(h);
@@ -102,6 +103,7 @@ public final class AiStrategyChecks {
             crabPace(h);
             bridgeRotation(h);
             openingCamp(h);
+            coveredRotation(h);
             laneAndCampTravel(h);
             siege(h);
             defending(h);
@@ -162,6 +164,34 @@ public final class AiStrategyChecks {
         planner.reset();
         AiTeamSignalCoordinator.clearGlobal();
         AiTeamCoordinator.clearGlobal();
+    }
+
+    private static void jointOrders(GameTestHelper h) {
+        for (boolean signal : new boolean[]{true, false}) {
+            AiTeamCoordinator.clearGlobal();
+            AiTeamSignalCoordinator.clearGlobal();
+            var hard = seat(AiDifficulty.HARD);
+            var planner = new AiMacroPlanner(new AiTeamSignalCoordinator());
+            var pos = ISLAND.add(-9, 0, 0);
+            var crab = new AiObservation.CampView(new UUID(9, 2), "rift", "cherry_rift_crab", true,
+                    ISLAND, true, 2000, 3000, -1);
+            var approach = scene(pos, ALLIES, List.of(), List.of(crab), List.of());
+            h.assertTrue(planner.evaluate(approach, null, hard, NOW).directive() == Directive.CONTEST_CRAB,
+                    "Scout begins a crab contest");
+            var rally = new AiObservation.SignalView(52, ALLY, TeamSignalKind.GATHER, ISLAND, 90, NOW);
+            var order = new MapOrder(1, 53, ALLY, 3, 0, 52, NOW + 100);
+            var frame = new AiObservation(NOW + 1, approach.self(), List.of(ally(ALLY, "shuo", ISLAND)),
+                    List.of(), List.of(), List.of(crab), List.of(), List.of(), signal ? List.of(rally) : List.of(),
+                    approach.arena(), List.of(), approach.ownerHints(), List.of(), List.of(), List.of(order));
+            planner.observe(frame, hard, NOW + 1);
+            var plan = planner.evaluate(frame, null, hard, NOW + 1);
+            h.assertTrue(signal ? plan.origin() == AiMacroPlanner.Origin.NEAR_SIGNAL
+                            && plan.directive() == Directive.CONTEST_CRAB && plan.reason().equals("joint_crab")
+                            : plan.origin() == AiMacroPlanner.Origin.MAP_ORDER && plan.directive() == Directive.FOLLOW_SIGNAL,
+                    "Only a local rally protects a joint contest from a reachable pin: " + plan);
+        }
+        AiTeamCoordinator.clearGlobal();
+        AiTeamSignalCoordinator.clearGlobal();
     }
 
     private static void markedObjectives(GameTestHelper h) {
@@ -458,6 +488,59 @@ public final class AiStrategyChecks {
         h.assertTrue(planner.evaluate(obs, null, hard, NOW + 1500).directive() != Directive.CLEAR_WING_CAMP
                 && planner.evaluate(obs, null, hard, NOW + 1510).directive() != Directive.CLEAR_WING_CAMP,
                 "timed-out camp is not reissued in the same or following decision");
+    }
+
+    private static void coveredRotation(GameTestHelper h) {
+        var from = MID.add(-60, 0, 41);
+        var front = MID.add(-43, 0, 41);
+        var site = MID.add(-71, 0, 76);
+        var team = List.of(ally(ALLY, "hanze", front), ally(new UUID(1, 3), "qingluo", front.add(-4, 0, 0)));
+        var wave = List.of(objective(12, Faction.GUARDIAN, "TOWER", 1, MID.add(-46, 2, 35)),
+                objective(13, Faction.DESTRUCTION, "MELEE", 0, front),
+                objective(14, Faction.DESTRUCTION, "RANGED", 0, front.add(3, 0, 0)));
+        var scout = new AiObservation.CampView(new UUID(4, 15), "near", "cherry_scout_bot", false,
+                site, true, 450, 450, -1);
+        var pair = new AiObservation.CampView(new UUID(4, 16), "pair", "cherry_scout_bot", false,
+                site.add(-7, 0, 3), true, 450, 450, -1);
+        var camps = List.of(scout, pair);
+        var quiet = onLane(scene(from, team, wave, camps, List.of()), MatchTempo.CHERRY_V3, NOW, 1);
+        var back = List.of(ally(ALLY, "hanze", MID.add(-115, 0, 38)),
+                ally(new UUID(1, 3), "qingluo", MID.add(-110, 0, 40)));
+        var empty = onLane(scene(from, back, wave, camps, List.of()), MatchTempo.CHERRY_V3, NOW, 1);
+        for (AiDifficulty tier : List.of(AiDifficulty.NORMAL, AiDifficulty.HARD)) {
+            AiTeamCoordinator.clearGlobal();
+            var planner = new AiMacroPlanner(null);
+            var seat = seat(tier);
+            h.assertTrue(planner.evaluate(quiet, null, seat, NOW).directive() == Directive.CLEAR_WING_CAMP,
+                    tier + " can rotate for paired scouts when teammates cover a light wave");
+            var fight = withCues(quiet, cue(3, front, true, 100), cue(4, front.add(2, 0, 2), true, 100));
+            h.assertTrue(planner.evaluate(fight, null, seat, NOW + 20).directive() != Directive.CLEAR_WING_CAMP,
+                    tier + " cancels the trip when both defenders come under pressure");
+            AiTeamCoordinator.clearGlobal();
+            var solo = new AiMacroPlanner(null);
+            solo.observe(empty, seat, NOW); // Other two seats are human and out of reach.
+            h.assertTrue(solo.evaluate(empty, null, seat, NOW + 1).directive() == Directive.HOLD_MID_LANE
+                    && solo.teamPlan().junglerId() == null, tier + " lone defender stays when no teammate covers the tower");
+            AiTeamCoordinator.clearGlobal();
+            var travelling = List.of(team.getFirst(), ally(new UUID(1, 3), "qingluo", MID.add(-57, 0, 60)));
+            var reserved = onLane(scene(from, travelling, wave, camps, List.of()), MatchTempo.CHERRY_V3, NOW, 1);
+            var second = new AiMacroPlanner(null);
+            second.observe(reserved, seat, NOW);
+            h.assertTrue(second.evaluate(reserved, null, seat, NOW + 1).directive() != Directive.CLEAR_WING_CAMP,
+                    tier + " do not send a second player after an ally approaching the same side camps");
+            AiTeamCoordinator.clearGlobal();
+            var danger = withCues(quiet, cue(3, site, true, 100));
+            h.assertTrue(AiTeamCoordinator.planFor(danger, seat, NOW + 20).junglerId() == null,
+                    tier + " visible contest at the camp is not free income");
+            var waiting = new AiObservation.CampView(null, "near", "cherry_scout_bot", false, site, false, 0, 0, NOW + 900);
+            var hidden = new AiObservation.CampView(null, "near", "cherry_scout_bot", false, site, false, 0, 0, -1);
+            var timer = onLane(scene(from, team, wave, List.of(waiting), List.of()), MatchTempo.CHERRY_V3, NOW, 1);
+            var fog = onLane(scene(from, team, wave, List.of(hidden), List.of()), MatchTempo.CHERRY_V3, NOW, 1);
+            h.assertTrue(AiTeamCoordinator.planFor(timer, seat, NOW + 40).junglerId() == null
+                    && AiTeamCoordinator.planFor(fog, seat, NOW + 80).junglerId() == null,
+                    tier + " remember the observed respawn even after the countdown goes out of sight");
+        }
+        AiTeamCoordinator.clearGlobal();
     }
 
     private static void openingCamp(GameTestHelper h) {

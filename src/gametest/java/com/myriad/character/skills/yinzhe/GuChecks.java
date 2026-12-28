@@ -31,7 +31,6 @@ public final class GuChecks {
         var dummy = ShuoChecks.target(h, pos.add(0, 0, 3));
         var summon = h.spawn(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(31, 80, 18));
         Runnable cleanup = () -> {
-            GuState.forget(p);
             AbilityRuntime.clear(p);
             AbilityRuntime.clear(t);
             AbilityRuntime.clear(t2);
@@ -179,11 +178,39 @@ public final class GuChecks {
             // Rank 3 hive DR = 20% > 18% shed DR -> incoming = 0.80
             h.assertTrue(Math.abs(GuState.incoming(p) - 0.80) < 1e-4, "R2 rank-3 DR = 20%");
 
-            // 11. Death residual poison snapshot & forget cleanup (§13).
-            GuState.died(p);
-            GuState.clear(p);
-            h.assertTrue(GuState.healing(t, 100) == 100, "caster clear removes active anti-heal");
-            GuState.forget(p);
+            // 11. Only actual loss advances a basic, even when shield and HP are both consumed.
+            var server = h.getLevel().getServer();
+            var players = server.getPlayerList().getPlayersByUUID();
+            players.put(p.getUUID(), p);
+            try {
+                x.hosts.clear();
+                x.stage = 0;
+                x.formUntil = 0;
+                x.power = 0;
+                t.setHealth(t.getMaxHealth());
+                t.damageCooldownTime = 0;
+                ModShieldSystem.grant(t, "mixed", 2, 20);
+                float before = t.getHealth();
+                com.myriad.combat.DamageCalc.dealBasicDamage(p, t, 5, com.myriad.combat.DamageCalc.Kind.TRUE);
+                h.assertTrue(t.getHealth() < before && ModShieldSystem.value(t) == 0 && x.stage == 1,
+                        "A mixed shield and HP hit spends exactly one combo step");
+                var host = x.hosts.get(t);
+                h.assertTrue(host != null, "Mixed hit leaves venom on the host");
+                host.pulse = x.now();
+                t.damageCooldownTime = 0;
+                AbilityRuntime.clearAfterDeath(p);
+                h.assertTrue(GuState.healing(t, 100) == 100, "caster clear removes active anti-heal");
+                before = t.getHealth();
+                GuState.residualTick(server);
+                h.assertTrue(t.getHealth() < before, "The connected caster retains the next venom pulse");
+                host.pulse = p.level().getGameTime();
+                players.remove(p.getUUID(), p);
+                before = t.getHealth();
+                GuState.residualTick(server);
+                h.assertTrue(t.getHealth() == before, "Disconnection cancels a due pulse");
+            } finally {
+                players.remove(p.getUUID(), p);
+            }
 
             // 12. Combat beetle spawns on R1 hatch and removes cleanly on AbilityRuntime.clear(p).
             GuBeetle.hatch(AbilityRuntime.context(p, FirstGroupSkills.node("yinzhe", 6)), dummy);

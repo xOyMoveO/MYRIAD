@@ -8,6 +8,7 @@ import com.myriad.client.state.DeathRecapStore;
 import com.myriad.network.payload.DeathRecapPayload;
 import com.myriad.network.payload.SpectatorTargetPayload;
 import net.minecraft.util.Util;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -29,7 +30,8 @@ public final class RespawnSpectatorView {
     private static SpectatorTargetPayload target;
     private static int receivedTick;
     private static net.minecraft.client.multiplayer.ClientLevel world;
-    private static final ScopedValue<SpectatorTargetPayload> PANEL = ScopedValue.newInstance();
+    private record Panel(Player subject, float yaw, SpectatorTargetPayload snapshot, int received) {}
+    private static final ScopedValue<Panel> PANEL = ScopedValue.newInstance();
 
     public static void update(SpectatorTargetPayload next) {
         if (!next.active()) {
@@ -76,18 +78,32 @@ public final class RespawnSpectatorView {
 
     /** Only the combat panel reads the ally. Input, menus and respawn timers always belong to the viewer. */
     public static <T> T combatPanel(java.util.function.Supplier<T> draw) {
-        if (!active) return draw.get();
+        if (PANEL.isBound()) return draw.get();
         var mc = Minecraft.getInstance();
+        if (!active) {
+            if (mc.player == null) return draw.get();
+            var local = new Panel(mc.player, mc.player.getYRot(), null, 0);
+            return ScopedValue.where(PANEL, local).call(draw::get);
+        }
         var hud = target.hud();
-        if (hud == null || mc.level != world || mc.player == null || mc.player.tickCount - receivedTick > 12
+        if (hud == null || mc.level != world || mc.player == null || mc.player.tickCount < receivedTick || mc.player.tickCount - receivedTick > 12
                 || !(mc.getCameraEntity() instanceof net.minecraft.world.entity.player.Player ally)
                 || ally == mc.player || !ally.isAlive() || ally.getId() != hud.ownerEntityId()
+                || world.getEntity(hud.ownerEntityId()) != ally || !ally.getName().getString().equals(targetName)
                 || !world.dimension().identifier().equals(hud.dimension())) return null;
-        return ScopedValue.where(PANEL, target).call(draw::get);
+        var selected = new Panel(ally, ally.getYRot(), target, receivedTick);
+        return ScopedValue.where(PANEL, selected).call(draw::get);
     }
 
-    public static SpectatorTargetPayload panel() { return PANEL.isBound() ? PANEL.get() : null; }
-    public static int snapshotTick(int ownerTick) { return PANEL.isBound() ? receivedTick : ownerTick; }
+    public static SpectatorTargetPayload panel() { return PANEL.isBound() ? PANEL.get().snapshot() : null; }
+    public static int snapshotTick(int ownerTick) { return panel() == null ? ownerTick : PANEL.get().received(); }
+    public static Player subject() { return PANEL.isBound() ? PANEL.get().subject() : Minecraft.getInstance().player; }
+    public static float panelYaw() { return PANEL.get().yaw(); }
+
+    /** Teammate packets contain no private directional input. */
+    public static int hoverChoice(java.util.function.IntSupplier localInput) {
+        return panel() == null ? localInput.getAsInt() : -1;
+    }
 
     static boolean summaryVisible(long now) { return active && now < summaryUntil; }
 

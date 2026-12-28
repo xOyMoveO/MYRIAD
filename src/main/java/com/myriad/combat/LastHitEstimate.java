@@ -4,6 +4,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.qinuo.QinuoState;
 import com.myriad.character.skills.chixiao.ChixiaoValor;
 import com.myriad.character.skills.chixiao.WarBladeSkill;
 import com.myriad.character.skills.sulan.WindWalkingBladeSkill;
@@ -36,8 +37,12 @@ public final class LastHitEstimate {
                 : (float)player.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
         if ("luoxia".equals(id)) raw = LuoxiaBow.previewBasicDamage(player, target, raw);
         else if (!magic && !"yike".equals(id) && !"keheng".equals(id)) {
-            raw *= .95f; // minimum melee roll
-            if (player.fallDistance > 0) raw *= 1.1f;
+            if ("qinuo".equals(id)) {
+                raw = QinuoState.previewBasicDamage(player, player.getAttributeValue(ModAttributes.PHYSICAL_ATTACK));
+            } else {
+                raw *= .95f; // minimum melee roll
+                if (player.fallDistance > 0) raw *= 1.1f;
+            }
             if (player.getAttributeValue(ModAttributes.CRIT_CHANCE) >= 100)
                 raw *= (float)(DamageCalc.effectiveCritDamage(player) / 100);
         }

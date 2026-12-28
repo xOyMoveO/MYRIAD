@@ -1,23 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。年轻成年女性风行者，轻盈柔亮的中高音，有气息和微笑，起伏灵动清爽。",
-  "lines": {
-    "select": "风向正好。",
-    "lock": "随风而行！",
-    "mvp": "风停，羽落。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "sulan": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrsulan-1c3eb027514041f29207c59b2b41fe60",
+      "voice_prompt": "年轻成年女子，中高音，透亮柔滑，气流轻快，连音流畅，音高弧线随呼吸起伏。惯于辨风的行者，说话带笑，洒脱自在。自然标准普通话，干净人声。",
+      "preview_text": "风向正好。随风而行！风停，羽落。你听见了吗？",
+      "prefix": "myrsulan"
+    }
   },
   "clips": {
-    "select": [
-      0.84,
-      1.81,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.26,
-      3.93,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_sulan_select": {
+        "cuts": [
+          0.0,
+          1.33,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "sulan",
+            "text": "风向正好。",
+            "instruction": "侧耳辨风后欣喜地告诉同伴，轻快连贯。",
+            "seed": 219,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 63840
+          }
+        ]
+      },
+      "voice_sulan_lock": {
+        "cuts": [
+          1.33,
+          3.045,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "sulan",
+            "text": "随风而行！",
+            "instruction": "向后招手邀人同行，尾音随风扬起。",
+            "seed": 220,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 63840,
+            "end_sample": 146160
+          }
+        ]
+      },
+      "voice_sulan_mvp": {
+        "cuts": [
+          3.045,
+          5.655,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "sulan",
+            "text": "风停，羽落。",
+            "instruction": "看最后一片羽落下，放缓，轻轻落音。",
+            "seed": 221,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 10,
+            "start_sample": 146160,
+            "end_sample": 271440
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_sulan_select": {
+        "cuts": [
+          5.655,
+          7.335,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "sulan",
+            "text": "A fair wind.",
+            "instruction": "侧耳辨风后欣喜地告诉同伴，轻快连贯。",
+            "seed": 1219,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 12,
+            "start_sample": 271440,
+            "end_sample": 352080
+          }
+        ]
+      },
+      "voice_sulan_lock": {
+        "cuts": [
+          7.335,
+          9.12,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "sulan",
+            "text": "Ride the wind!",
+            "instruction": "向后招手邀人同行，尾音随风扬起。",
+            "seed": 1220,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 352080,
+            "end_sample": 437760
+          }
+        ]
+      },
+      "voice_sulan_mvp": {
+        "cuts": [
+          9.12,
+          12.51,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "sulan",
+            "text": "Wind still, feathers fall.",
+            "instruction": "看最后一片羽落下，放缓，轻轻落音。",
+            "seed": 1221,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 26,
+            "start_sample": 437760,
+            "end_sample": 600480
+          }
+        ]
+      }
+    }
   }
 }

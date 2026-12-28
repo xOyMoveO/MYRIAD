@@ -4,7 +4,7 @@ import com.myriad.character.skills.qinuo.OrbitRules;
 import com.myriad.client.hud.CombatHudRoleStatus.Row;
 import com.myriad.client.state.QinuoClient;
 import java.util.*;
-import net.minecraft.client.Minecraft;
+import com.myriad.client.RespawnSpectatorView;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -54,7 +54,7 @@ final class QinuoHud {
                 && OrbitRules.tier(v.energy())>OrbitRules.tier(v.energy()-30)) gui.centeredText(font,text("repair"),x,y+13,ORANGE);
         if (v.alarm()!=0) gui.centeredText(font,text("alert"),x+Integer.signum(v.alarm())*58,y-8,ORANGE);
         if (v.damage()>0) {
-            double bearing=Math.toRadians(v.damage()-181-Minecraft.getInstance().player.getYRot());
+            double bearing=Math.toRadians(v.damage()-181-RespawnSpectatorView.panelYaw());
             int dx=x-(int)(Math.sin(bearing)*33),dy=y-(int)(Math.cos(bearing)*33);
             gui.fill(dx-3,dy-2,dx+3,dy+2,0xFFFF674E);
         }

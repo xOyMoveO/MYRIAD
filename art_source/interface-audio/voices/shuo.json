@@ -1,23 +1,165 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。年轻成年男性居合剑士，沉静利落，音高适中，极轻的砂砾感，语速偏慢，字尾收得果断。",
-  "lines": {
-    "select": "鞘中有月。",
-    "lock": "只此一刀。",
-    "mvp": "月已归鞘。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "shuo": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrshuob-15f9ecf3ecdc40a3be80dba2af7d07d6",
+      "voice_prompt": "二十岁青年男剑客，清瘦的中高音，字锋微沙，沉静少言。说话自然连贯，蓄而不露，干净利落地收住最后一字。自然标准普通话，干净人声。",
+      "preview_text": "鞘中有月。只此一刀。月已归鞘。竹叶落了。",
+      "prefix": "myrshuob"
+    }
   },
   "clips": {
-    "select": [
-      0.12,
-      1.33,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.19,
-      3.33,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_shuo_select": {
+        "cuts": [
+          0.0,
+          1.9,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "shuo",
+            "text": "鞘中有月。",
+            "instruction": "手握刀鞘，低声自语，收音干净。",
+            "seed": 4234,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "鞘": "qiao4"
+                }
+              ]
+            },
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 91200
+          }
+        ]
+      },
+      "voice_shuo_lock": {
+        "cuts": [
+          1.9,
+          3.445,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "shuo",
+            "text": "只此一刀。",
+            "instruction": "像出刀一样，短促决绝，一气说完。",
+            "seed": 4235,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 91200,
+            "end_sample": 165360
+          }
+        ]
+      },
+      "voice_shuo_mvp": {
+        "cuts": [
+          3.445,
+          5.39,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "shuo",
+            "text": "月已归鞘。",
+            "instruction": "刀已收好，平静地说完，最后一字轻落。",
+            "seed": 4236,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "鞘": "qiao4"
+                }
+              ]
+            },
+            "characters": 9,
+            "start_sample": 165360,
+            "end_sample": 258720
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_shuo_select": {
+        "cuts": [
+          5.39,
+          7.37,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "shuo",
+            "text": "Moonlight in my sheath.",
+            "instruction": "手握刀鞘，低声自语，收音干净。",
+            "seed": 5234,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 23,
+            "start_sample": 258720,
+            "end_sample": 353760
+          }
+        ]
+      },
+      "voice_shuo_lock": {
+        "cuts": [
+          7.37,
+          8.215,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "shuo",
+            "text": "One cut.",
+            "instruction": "Short, cold and decisive. In one breath.",
+            "seed": 12235,
+            "rate": 1.1,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 8,
+            "start_sample": 353760,
+            "end_sample": 394320
+          }
+        ]
+      },
+      "voice_shuo_mvp": {
+        "cuts": [
+          8.215,
+          9.855,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "shuo",
+            "text": "The moon returns.",
+            "instruction": "Quiet relief. One smooth phrase, no pauses.",
+            "seed": 12236,
+            "rate": 1.08,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 394320,
+            "end_sample": 473040
+          }
+        ]
+      }
+    }
   }
 }

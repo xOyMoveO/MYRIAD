@@ -19,6 +19,8 @@ import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.network.payload.AiLobbySnapshotPayload;
+import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.player.PlayerDataProvider;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -499,7 +501,18 @@ public final class AiDraftAndLifecycleChecks {
         suite.check(HeroRespawnSystem.tick(solo) && solo.isSpectator() && HeroRespawnSystem.isWaiting(solo)
                         && AiMatchRuntime.hasSeats(), "the expired respawn remains frozen before restart");
         var report = gm.report().forPlayer(solo.getUUID());
+        var before = new HashMap<UUID, Integer>();
+        for (var ai : AiMatchRuntime.aiPlayers()) before.put(ai.getUUID(), PlayerDataProvider.get(ai).getMatchGoldEarned());
+        var banner = GameManager.formatMatchAiBanner();
+        var summary = AiLobbyManager.activeMatchAiSummary();
         JsonObject frozen = MatchProgress.checkpoint();
+        // This in-process restart reuses the player instance. A reconnecting client has no cached rows.
+        com.myriad.network.BattleSnapshots.of(solo).sendTab(new MatchTabPayload(-1, 0, List.of()));
+        var sent = new java.util.ArrayList<Object>();
+        suite.onSend = (viewer, packet) -> {
+            if (viewer == solo && packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket delivery)
+                sent.add(delivery.payload());
+        };
         HeroRespawnSystem.clear();
         MatchProgress.restoreCheckpoint(server, frozen);
         var restored = GameManager.get();
@@ -511,6 +524,19 @@ public final class AiDraftAndLifecycleChecks {
                             .equals(GameManager.snapshot().getAsJsonObject().get("pendingResults")),
                 "a settled AI checkpoint retains the exact report and winner without restarting AI");
         tick(suite, 69);
+        MatchTabPayload.sync(server);
+        AiLobbyManager.sync(solo);
+        suite.onSend = (viewer, packet) -> {};
+        var tab = sent.stream().filter(MatchTabPayload.class::isInstance).map(MatchTabPayload.class::cast)
+                .reduce((a, b) -> b).orElseThrow(() -> new AssertionError("Missing restored packet, received: " + sent.stream().map(o -> o.getClass().getSimpleName()).toList()));
+        var lobby = sent.stream().filter(AiLobbySnapshotPayload.class::isInstance).map(AiLobbySnapshotPayload.class::cast)
+                .reduce((a, b) -> b).orElseThrow(() -> new AssertionError("Missing restored packet, received: " + sent.stream().map(o -> o.getClass().getSimpleName()).toList()));
+        suite.check(tab.players().size() == 6 && tab.aiBanner().equals(banner)
+                        && tab.players().stream().allMatch(row -> row.id().equals(solo.getUUID())
+                                ? !row.ai() : row.ai() && !row.aiTag().isEmpty() && before.get(row.id()) == row.gold())
+                        && lobby.activeMatchHumans() == 1 && lobby.activeMatchAis() == 5
+                        && lobby.activeMatchAiSummary().equals(summary),
+                "Restored ending sends the frozen identities, earned gold, AI banner and lobby counts");
         suite.check(restored.getPhase() == GameManager.Phase.ENDED && HeroRespawnSystem.tick(solo)
                         && HeroRespawnSystem.isWaiting(solo) && solo.isSpectator()
                         && PlayerDataProvider.get(solo).getGold() == goldBeforeReconnect,

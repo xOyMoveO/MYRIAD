@@ -156,7 +156,7 @@ final class AiRivetPolicy extends AiHeroPolicy {
         if (sightingSince < 0) sightingSince = c.now();
         if (c.now() - sightingSince < 6) {
             // A broad attack cone often points over the floor. Wait for the real downward ray.
-            if (!AiHeroCombatRouter.isAimAligned(p, feet, 5)) return watch(feet);
+            if (!AiSkillPlacement.isAimAligned(p, feet, 5)) return watch(feet);
             Vec3 eye = p.getEyePosition(), end = eye.add(p.getLookAngle().scale(TacticalAnchor.PLACEMENT_RANGE));
             var block = BlockPos.containing(end);
             if (p.level().getChunkSource().getChunkNow(block.getX() >> 4, block.getZ() >> 4) != null) {

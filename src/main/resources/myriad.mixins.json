@@ -55,6 +55,7 @@
     "client.PlayerTabOverlayMixin",
     "client.JieBlockOverlayMixin",
     "client.JieSoundMixin",
+    "client.CharacterVoiceMixin",
     "client.JieEntityVisibilityMixin",
     "client.ShuoSoundMixin",
     "client.ShuoAmbienceMixin",

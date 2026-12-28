@@ -251,6 +251,19 @@ public final class QinuoState {
         else if (release == null && mode == 3) SkyArmor.command(this,key);
         else if (release == null && mode == 4) Fortress.command(this,key);
     }
+    private static final double ARMOR_SHOT_SCALE = .18;
+
+    /** One projectile hitting its first target. Never instantiate state, roll spread or spend ammunition. */
+    public static float previewBasicDamage(ServerPlayer player, double attack) {
+        var state = ACTIVE.get(player.getUUID());
+        if (state == null) return (float) (attack * Gun.RAPID.scale);
+        if (state.p != player || state.level != player.level()) return 0;
+        if (state.mode == 3) return (float) (attack * ARMOR_SHOT_SCALE);
+        if (state.mode != 0) return 0; // Remote and fortress shots are skills.
+        var gun = state.gun();
+        return (float) (attack * (gun.scale * state.mag.nextMultiplier(gun)));
+    }
+
     private void attack() {
         if (release != null || switching != 0 || regroup > 0 || recovery > 0 || AbilityRuntime.channeling(p)) return;
         if (piloting()) { guns[mode-1].manual(this); return; }
@@ -259,7 +272,7 @@ public final class QinuoState {
         double multiplier = rifle ? mag.fire(gun) : 1;
         if (multiplier == 0) { mag.begin(gun); return; }
         var c = context(rifle?2:mode==3?6:7);
-        double scale = rifle ? gun.scale*multiplier : mode==3 ? .18 : .24*k(base.rank);
+        double scale = rifle ? gun.scale*multiplier : mode==3 ? ARMOR_SHOT_SCALE : .24*k(base.rank);
         double rate = rifle ? speed()*gun.shots : mode==3 ? speed()*6 : 4;
         recovery = Math.max(-.99,recovery)+20/Math.max(.1,rate);
         WeaponPosePayload.play(p, WeaponPosePayload.Move.CANNON_BASIC, 4);

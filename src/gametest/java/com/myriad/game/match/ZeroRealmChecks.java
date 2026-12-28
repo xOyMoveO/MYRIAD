@@ -131,14 +131,12 @@ public final class ZeroRealmChecks {
         // Prepare 3v3 arena configs + solid fountain terrain in myriad:arena_3v3.
         Path arenaDir = world.resolve("myriad_arenas/3v3");
         Files.createDirectories(arenaDir);
-        Path fixture3v3 = Path.of("src/gametest/resources/arena-fixture/myriad_arenas/3v3");
-        if (!Files.isDirectory(fixture3v3)) {
-            fixture3v3 = Path.of("../src/gametest/resources/arena-fixture/myriad_arenas/3v3");
-        }
         for (String name : List.of("myriad_lane_layout.json", "myriad_brush_zones.json",
                 "myriad_monster_spawns.json", "myriad_vein_spawns.json", "myriad_minimap.json")) {
-            Files.copy(fixture3v3.resolve(name), arenaDir.resolve(name),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            try (var fixture = ZeroRealmChecks.class.getResourceAsStream("/arena-fixture/myriad_arenas/3v3/" + name)) {
+                if (fixture == null) throw new IllegalStateException("Missing arena fixture " + name);
+                Files.copy(fixture, arenaDir.resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
         }
 
         var connector = new RealmConnector();
@@ -148,7 +146,7 @@ public final class ZeroRealmChecks {
         var channels = new ArrayList<EmbeddedChannel>();
         try {
             var deliveries = new ArrayList<Delivery>();
-            ServerPlayer playerA = createPlayer(server, channels, players, 101, deliveries);
+            var playerA = createPlayer(server, channels, players, 101, deliveries);
             ServerPlayer playerB = createPlayer(server, channels, players, 102, deliveries);
             ServerPlayer playerC = createPlayer(server, channels, players, 103, deliveries);
 
@@ -185,6 +183,42 @@ public final class ZeroRealmChecks {
                             && active.test(playerA) && !active.test(playerB)
                             && LobbyMap.isLobby(playerA.level()) && playerB.level() == overworld,
                     "Player A enters myriad:lobby (you_xi=6) while Player B stays isolated in overworld");
+            var outside = playerB.position();
+            var speed = playerB.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            double original = speed.getBaseValue();
+            speed.setBaseValue(.123);
+            var dispatcher = server.getCommands().getDispatcher();
+            var console = server.createCommandSourceStack();
+            check.accept(dispatcher.execute("myriad mod on", console) == 1 && playerB.level() == overworld
+                            && outside.equals(playerB.position()) && speed.getBaseValue() == .123,
+                    "Repeated activation leaves unjoined players at their location with their attributes");
+            var before = playerA.gameMode.getGameModeForPlayer();
+            playerA.rejectSpectatorTravel = true;
+            check.accept(dispatcher.execute("myriad ai spectate", console) == 1
+                            && playerA.gameMode.getGameModeForPlayer() == before && LobbyMap.isLobby(playerA.level())
+                            && !com.myriad.game.lobby.MatchSpectators.watching(playerA),
+                    "Rejected spectator teleport rolls back mode and watcher marker");
+            playerA.rejectSpectatorTravel = false;
+            GameManager.get().resetToLobby(server, true);
+            for (var source : List.of(console, console.withEntity(playerA))) {
+                check.accept(dispatcher.execute("myriad ai spectate", source) == 1
+                                && playerA.isSpectator() && com.myriad.game.lobby.MatchSpectators.watching(playerA)
+                                && playerA.level() == arena3v3 && playerB.level() == overworld
+                                && outside.equals(playerB.position()) && speed.getBaseValue() == .123,
+                        "Exhibition admits members only and saves the previous mode");
+                if (source.getEntity() == playerA) {
+                    disconnectPlayer(server, playerA);
+                    reconnectPlayer(server, playerA);
+                    check.accept(reconnect.test(playerA) && !playerA.isSpectator()
+                                    && !com.myriad.game.lobby.MatchSpectators.watching(playerA),
+                            "A reconnecting viewer leaves spectating without losing membership");
+                }
+                GameManager.get().resetToLobby(server, true);
+                check.accept(playerA.gameMode.getGameModeForPlayer() == before && LobbyMap.isLobby(playerA.level())
+                                && !com.myriad.game.lobby.MatchSpectators.watching(playerA),
+                        "Exhibition viewer returns to the lobby and original game mode");
+            }
+            speed.setBaseValue(original);
             check.accept(playerB.getInventory().getItem(2).getCount() == 7
                             && playerB.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
                             && !VanillaSession.hasSnapshot(playerB),
@@ -363,12 +397,26 @@ public final class ZeroRealmChecks {
 
     private record Delivery(int player, Class<?> type) {}
 
-    private static ServerPlayer createPlayer(MinecraftServer server, List<EmbeddedChannel> channels,
+    private static final class RealmPlayer extends ServerPlayer {
+        boolean rejectSpectatorTravel;
+
+        RealmPlayer(MinecraftServer server, GameProfile profile) {
+            super(server, server.overworld(), profile, ClientInformation.createDefault());
+        }
+
+        @Override public boolean teleportTo(ServerLevel level, double x, double y, double z,
+                java.util.Set<net.minecraft.world.entity.Relative> relatives, float yaw, float pitch, boolean resetCamera) {
+            if (rejectSpectatorTravel && isSpectator()) return false;
+            return super.teleportTo(level, x, y, z, relatives, yaw, pitch, resetCamera);
+        }
+    }
+
+    private static RealmPlayer createPlayer(MinecraftServer server, List<EmbeddedChannel> channels,
             List<ServerPlayer> players, int index, List<Delivery> deliveries) {
         var channel = new EmbeddedChannel();
         channels.add(channel);
         var profile = new GameProfile(UUID.nameUUIDFromBytes(("zero-realm-" + index).getBytes()), "RealmBot" + index);
-        var player = new ServerPlayer(server, server.overworld(), profile, ClientInformation.createDefault());
+        var player = new RealmPlayer(server, profile);
         var cookie = CommonListenerCookie.createInitial(profile, false);
         var conn = new Connection(PacketFlow.SERVERBOUND) {
             @Override public void send(Packet<?> packet, ChannelFutureListener listener, boolean flush) {

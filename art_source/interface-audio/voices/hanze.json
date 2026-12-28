@@ -1,23 +1,151 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。成年男性冰霜术士，清冽偏低，音头很轻，气息平稳，语调起伏小，发音清透有距离。",
-  "lines": {
-    "select": "霜降了。",
-    "lock": "封住去路。",
-    "mvp": "冰面，映着归途。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "hanze": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrhanze-421f390a3168464088cec32e35be1d4d",
+      "voice_prompt": "三十岁男术士，偏低的清冷直声，音头极轻，字腹像薄冰一样透明，气流均匀，语调窄，尾音淡出，疏离中有淡淡思念。自然标准普通话，干净人声。",
+      "preview_text": "霜降了。封住去路。冰面，映着归途。",
+      "prefix": "myrhanze"
+    }
   },
   "clips": {
-    "lock": [
-      2.48,
-      3.7,
-      0.012,
-      0.035
-    ],
-    "mvp": [
-      4.81,
-      6.79,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_hanze_select": {
+        "cuts": [
+          0.0,
+          1.37,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "hanze",
+            "text": "霜降了。",
+            "instruction": "望着水面结霜，轻声告知，波澜很小。",
+            "seed": 225,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 7,
+            "start_sample": 0,
+            "end_sample": 65760
+          }
+        ]
+      },
+      "voice_hanze_lock": {
+        "cuts": [
+          1.37,
+          3.125,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "hanze",
+            "text": "封住去路。",
+            "instruction": "看准退路，低声下令，断句干净。",
+            "seed": 226,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 65760,
+            "end_sample": 150000
+          }
+        ]
+      },
+      "voice_hanze_mvp": {
+        "cuts": [
+          3.125,
+          5.84,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "hanze",
+            "text": "冰面，映着归途。",
+            "instruction": "望着冰面轻声想起家乡，连贯说完。",
+            "seed": 2227,
+            "rate": 1.12,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 150000,
+            "end_sample": 280320
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_hanze_select": {
+        "cuts": [
+          5.84,
+          7.845,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "hanze",
+            "text": "Frost has fallen.",
+            "instruction": "望着水面结霜，轻声告知，波澜很小。",
+            "seed": 1225,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 17,
+            "start_sample": 280320,
+            "end_sample": 376560
+          }
+        ]
+      },
+      "voice_hanze_lock": {
+        "cuts": [
+          7.845,
+          9.465,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "hanze",
+            "text": "Seal their escape.",
+            "instruction": "看准退路，低声下令，断句干净。",
+            "seed": 1226,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 18,
+            "start_sample": 376560,
+            "end_sample": 454320
+          }
+        ]
+      },
+      "voice_hanze_mvp": {
+        "cuts": [
+          9.465,
+          12.19,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "hanze",
+            "text": "The ice shows us home.",
+            "instruction": "冰墙融化，想起故乡，放柔后半句。",
+            "seed": 1227,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 22,
+            "start_sample": 454320,
+            "end_sample": 585120
+          }
+        ]
+      }
+    }
   }
 }

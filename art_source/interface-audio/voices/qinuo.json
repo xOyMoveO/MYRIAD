@@ -1,0 +1,415 @@
+{
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "qinuo": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrqinuo-174058f9392f4b8fbdb5971f777e5fc0",
+      "voice_prompt": "年轻成年女工程师，偏低女中音，明快结实，略带金属亮边，辅音短脆，反应快。指挥机群时专业果断，聊起宝贝零件时会突然急眼。自然标准普通话，干净人声。",
+      "preview_text": "误差为零。喂！那个零件很贵的！航道清空。",
+      "prefix": "myrqinuo"
+    }
+  },
+  "clips": {
+    "zh_cn": {
+      "voice_qinuo_select": {
+        "cuts": [
+          0.0,
+          1.095,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "目标已捕获。",
+            "instruction": "捕捉航迹后快速汇报，清楚利落。",
+            "seed": 237,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 0,
+            "end_sample": 52560
+          }
+        ]
+      },
+      "voice_qinuo_lock": {
+        "cuts": [
+          1.095,
+          2.305,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "全舰就绪！",
+            "instruction": "向机群发布出击确认，迅速，精神饱满。",
+            "seed": 238,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 52560,
+            "end_sample": 110640
+          }
+        ]
+      },
+      "voice_qinuo_mvp": {
+        "cuts": [
+          2.305,
+          4.305,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "航道清空。",
+            "instruction": "扫过空域后轻松报平安，流露一点得意。",
+            "seed": 239,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 110640,
+            "end_sample": 206640
+          }
+        ]
+      },
+      "qinuo_angle": {
+        "cuts": [
+          4.305,
+          6.235,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "这个角度刚刚好。",
+            "instruction": "刚调好炮位，轻快地自我肯定。",
+            "seed": 586,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 15,
+            "start_sample": 206640,
+            "end_sample": 299280
+          }
+        ]
+      },
+      "qinuo_zero": {
+        "cuts": [
+          6.235,
+          7.6,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "误差为零。",
+            "instruction": "完美换弹，迅速确认，略有得意。",
+            "seed": 587,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 299280,
+            "end_sample": 364800
+          }
+        ]
+      },
+      "qinuo_expensive": {
+        "cuts": [
+          7.6,
+          10.03,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "[angry]喂！那个零件很贵的！",
+            "instruction": "心疼被打坏的零件，急得突然拔高。",
+            "seed": 588,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 25,
+            "start_sample": 364800,
+            "end_sample": 481440
+          }
+        ]
+      },
+      "qinuo_full": {
+        "cuts": [
+          10.03,
+          13.34,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "[excited]让你见识一下，什么叫超规格设计！",
+            "instruction": "亮出自己的杰作，一口气自豪地炫耀。",
+            "seed": 589,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 39,
+            "start_sample": 481440,
+            "end_sample": 640320
+          }
+        ]
+      },
+      "qinuo_air": {
+        "cuts": [
+          13.34,
+          16.27,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "从现在开始，这片空域归我。",
+            "instruction": "接管领空，压低一点，斩钉截铁。",
+            "seed": 590,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 24,
+            "start_sample": 640320,
+            "end_sample": 780960
+          }
+        ]
+      },
+      "qinuo_three": {
+        "cuts": [
+          16.27,
+          18.59,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "剩下的百分之三交给我。",
+            "instruction": "给队友打包票，轻快笃定，突出数字。",
+            "seed": 591,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 21,
+            "start_sample": 780960,
+            "end_sample": 892320
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_qinuo_select": {
+        "cuts": [
+          18.59,
+          19.675,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "Target acquired.",
+            "instruction": "捕捉航迹后快速汇报，清楚利落。",
+            "seed": 1237,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 16,
+            "start_sample": 892320,
+            "end_sample": 944400
+          }
+        ]
+      },
+      "voice_qinuo_lock": {
+        "cuts": [
+          19.675,
+          20.92,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "All systems ready!",
+            "instruction": "向机群发布出击确认，迅速，精神饱满。",
+            "seed": 1238,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 18,
+            "start_sample": 944400,
+            "end_sample": 1004160
+          }
+        ]
+      },
+      "voice_qinuo_mvp": {
+        "cuts": [
+          20.92,
+          23.535,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "The lane is clear.",
+            "instruction": "扫过空域后轻松报平安，流露一点得意。",
+            "seed": 1239,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 18,
+            "start_sample": 1004160,
+            "end_sample": 1129680
+          }
+        ]
+      },
+      "qinuo_angle": {
+        "cuts": [
+          23.535,
+          25.575,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "Just the right angle.",
+            "instruction": "刚调好炮位，轻快地自我肯定。",
+            "seed": 1586,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 21,
+            "start_sample": 1129680,
+            "end_sample": 1227600
+          }
+        ]
+      },
+      "qinuo_zero": {
+        "cuts": [
+          25.575,
+          26.945,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "Zero error.",
+            "instruction": "完美换弹，迅速确认，略有得意。",
+            "seed": 1587,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 11,
+            "start_sample": 1227600,
+            "end_sample": 1293360
+          }
+        ]
+      },
+      "qinuo_expensive": {
+        "cuts": [
+          26.945,
+          30.06,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "[angry]Hey! That part was expensive!",
+            "instruction": "心疼被打坏的零件，急得突然拔高。",
+            "seed": 1588,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 36,
+            "start_sample": 1293360,
+            "end_sample": 1442880
+          }
+        ]
+      },
+      "qinuo_full": {
+        "cuts": [
+          30.06,
+          33.3,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "[excited]Let me show you what overengineering means!",
+            "instruction": "亮出自己的杰作，一口气自豪地炫耀。",
+            "seed": 1589,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 52,
+            "start_sample": 1442880,
+            "end_sample": 1598400
+          }
+        ]
+      },
+      "qinuo_air": {
+        "cuts": [
+          33.3,
+          35.92,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "This airspace is mine now.",
+            "instruction": "接管领空，压低一点，斩钉截铁。",
+            "seed": 1590,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 26,
+            "start_sample": 1598400,
+            "end_sample": 1724160
+          }
+        ]
+      },
+      "qinuo_three": {
+        "cuts": [
+          35.92,
+          38.15,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "qinuo",
+            "text": "Leave the other three percent to me.",
+            "instruction": "给队友打包票，轻快笃定，突出数字。",
+            "seed": 1591,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 36,
+            "start_sample": 1724160,
+            "end_sample": 1831200
+          }
+        ]
+      }
+    }
+  }
+}

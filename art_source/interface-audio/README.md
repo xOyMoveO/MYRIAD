@@ -1,25 +1,42 @@
-# 万象界面音乐与语音
+# 万象界面音乐与角色语音
 
-原始创作使用 OpenAI Sound，未提供外部曲目、人声样本或真人模仿目标。工程内非代码素材的许可范围见 [LICENSE-SCOPE.txt](../../src/main/resources/META-INF/LICENSE-SCOPE.txt) 和[声音来源](../../src/main/resources/META-INF/licenses/interface-audio-sources.txt)。
+## 试听与覆盖
 
-## 编辑与导出
+运行 `python tools/audio/voice_review.py` 后，用支持 Ogg Vorbis 的浏览器打开 `outputs/voice-review.html`。页面内嵌游戏使用的录音和头像，可按角色跳转、对照同一句的两种演绎。此页仅供本地试听，不随模组发行。
 
-- `music.flac` 保存 146 秒组曲，按标题、万象大厅、选角、匹配、开场、胜利、失败、MVP、结算划分九段。大厅首曲《玉阙星河》结束后接入原三曲轮播。
-- `sfx.flac` 保存晶体聚合、悬停、确认、展开、匹配、结局的原始声音。独立的心跳取自 `heart.flac`，生命值低于 15% 时跟随屏幕边缘脉冲的周期。
-- `voices/` 保存角色录音的无损编辑母版和台词。天刑、赤霄分别从同一角色的两次录制中剪出三句。每份 JSON 的 `clips` 只列出实际导出段，按秒记录入点、出点、淡入和淡出。未选中的录音不随模组加载。
-- 从仓库根目录运行 `uv run tools/audio/prepare_interface.py`，使用 FFmpeg、FFprobe、NumPy 和 SoundFile。导出时下混声道，按有效值调节增益并限制峰值，音乐使用 48 kHz 立体声流式 Vorbis，其他声音使用 48 kHz 单声道 Vorbis。新增事件需同步维护 `assets/myriad/sounds.json`。
-- 运行 `python tools/audio/prepare_interface.py --check` 只读检查导出和音乐、语音状态切换，依赖 JDK 25、FFmpeg 和 FFprobe。还需在真实客户端分别用耳机、扬声器测试切换、静音、连续操作和界面遮挡。
+20 个角色席位、21 位说话者。每种语言 86 个事件，共 172 个单声道文件。英文客户端（`en_*`）解析 `dialogue_en/` 下的同名资源，其他语言沿用中文。英文事件缺失或无有效权重时保留原事件。语言选择只发生在客户端声音实例解析时，原始事件键、字幕键、音量、停止和抢占规则不变。
 
-## 当前可播放台词
+| 场景 | 每种语言 | 事件和播放范围 |
+| --- | ---: | --- |
+| 选中、锁定、MVP | 60 | 每席 `voice_<id>_select`、`_lock`、`_mvp`，双生的三句均由胡作说 |
+| 界 | 5 | `jie_` 的 select、pass、miss、harvest、alone。选人耳语与界面选中句为不同事件 |
+| 奇诺 | 6 | `qinuo_` 的 angle、zero、expensive、full、air、three。three 已注册，未发现生产触发调用；猎隼 chirp 为电子提示音 |
+| 诡戏双生 | 11 | `opera_` 的 debut、to_wei、to_zuo、double、danger、fallen_zuo、fallen_wei、reunion、finale、qinuo、yinzhe。胡作倒下时由胡为说，胡为倒下时由胡作说 |
+| 铆钉 | 4 | `rivet_callout_` 的 anchor_ready、crush_ready、fortified、protocol。受个人短报开关控制，独立于电子提示音 |
 
-选中、锁定、MVP 三种事件使用角色内部 ID 和 `select`、`lock`、`mvp` 后缀。20 位角色均有中英字幕，18 位角色有合计 41 条中文录音。下列 19 条仅有字幕，仍需补录。录音中的口音、个别字音与角色音色一致性还需人工审听。
+战局播报、战术信号和仅见于设计稿的未来对白不计入角色录音。中文战局播报仍待补，击杀类保留原英文声音。缺录音的信号沿用提示音回退。
 
-| 缺少录音的角色 | 待补事件 |
-| --- | --- |
-| 奇诺、诡戏双生 | 选中、锁定、MVP |
-| 殷蛰 | 选中、锁定 |
-| 寒泽、铆钉、岑渡 | 选中 |
-| 落霞 | 锁定、MVP |
-| 素岚、凌渊、朔、刻衡、伊珂、界 | MVP |
+## 母版和来源
 
-战局播报使用 `voice.myriad.<事件>` 的字幕。中文播报录音待补，击杀类事件保留原英文声音。声音资源使用 `voice_<事件>` 名称，缺少录音时仍由同一优先级规则显示字幕。字幕开关和两类语音音量相互独立。
+- 角色语音于 2026-12-28 使用阿里云百炼华北 2（北京）`qwen-audio-3.1-tts-plus` 离线合成。基于角色档案、原有导演描述和字幕设计原创音色，没有上传参考录音、复刻声线或指定真人模仿对象。角色和音色的对应关系见 [voices](voices/)。
+- 每席一个 48 kHz、16 位单声道 FLAC 编辑母版。配套 JSON 在 `speakers` 记录音色 ID、设计描述、注册前缀和预览文本。注册使用 `voice-enrollment` 的 `create_voice`、中文预览及 48 kHz WAV。中英文共享每位说话者的固定 ID，双生分开合成，按对话顺序剪入同一事件。
+- `clips` 按语言和原事件键组织。合成使用 WAV、48 kHz，语言提示为 `zh` 或 `en`。`takes` 保存说话者、原请求文本、单句指令、种子、速度、音高、音量、按需发音修正和服务返回的计费字符数。字符数只覆盖入选片段，不能据此还原账单。采样位置为母版内左闭右开区间。`cuts` 依次为入点、出点、淡入和淡出秒数。重新导出只依赖母版，无需密钥或在线服务。
+- `music.flac` 保存 146 秒组曲，分标题、大厅、选角、匹配、开场、胜利、失败、MVP、结算九段。大厅首曲《玉阙星河》结束后接入原三曲轮播。`sfx.flac` 保存晶体聚合、悬停、确认、展开、匹配和结局声音。`heart.flac` 的心跳在生命值低于 15% 时跟随屏幕边缘脉冲。音乐和界面效果沿用 OpenAI Sound 原作。
+- 工程内非代码素材的范围见[许可说明](../../src/main/resources/META-INF/LICENSE-SCOPE.txt)和[声音来源](../../src/main/resources/META-INF/licenses/interface-audio-sources.txt)。
+
+## 导出与验证
+
+从仓库根目录运行。使用 FFmpeg、FFprobe、NumPy 和 SoundFile，策略检查另需 JDK 25。
+
+```sh
+uv run tools/audio/prepare_interface.py --voices-only
+python tools/audio/prepare_interface.py --check
+python tools/fabric/audit-resources.py
+MYRIAD_VOICE_CHECKS=1 python tools/mcpfabric/dev-session.py smoke
+```
+
+不带参数的导出同时处理音乐及界面音效。语音按 -18 dBFS RMS 目标和 0.72 峰值上限取较小增益，动态较大的句子会低于目标。双生同场对话在整体增益前将较轻的应答补到距最响分句 2 dB 内。最终以 48 kHz Vorbis 编码，音乐为立体声流式，其余单声道。
+
+离线检查覆盖双语台词、分角、事件映射、时长、声道、编码和音频边界。界面选中、锁定、MVP 分别不得超过 2.6、3.1、3.8 秒。客户端专项切换简中、美式英语、英式英语再返回简中，逐项解析两种资源，并向声音引擎提交两次青萝锁定句后立即停止。它不模拟整局触发，不能证明扬声器听感。
+
+人工验收时，请对比快速切人、锁定、跳过 MVP、字幕与静音开关、紧急播报抢占，特别关注双生接话、短报与战斗声叠加时的可懂度、术语字音和跨语言声线一致性。

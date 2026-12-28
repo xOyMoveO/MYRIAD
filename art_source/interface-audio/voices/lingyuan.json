@@ -1,23 +1,158 @@
 {
-  "authoring": "OpenAI Sound",
-  "direction": "原创虚构游戏角色，标准中文普通话。沉稳的中年男性剑术宗师，干净挺拔的男中音，克制，节拍匀称，字间有留白。",
-  "lines": {
-    "select": "剑意已明。",
-    "lock": "剑来！",
-    "mvp": "万剑归鞘。"
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "lingyuan": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrlingyua-0969a91f6fac461cb6f8f5ab318159d3",
+      "voice_prompt": "五十岁男剑师，挺拔干净的男中音，声芯结实，音量适中，行腔舒展，字间有留白。像在院中点拨弟子，平和而笃定。自然标准普通话，干净人声。",
+      "preview_text": "剑意已明。剑来！万剑归鞘。你再数一遍。",
+      "prefix": "myrlingyua"
+    }
   },
   "clips": {
-    "select": [
-      0.37,
-      1.44,
-      0.012,
-      0.035
-    ],
-    "lock": [
-      2.65,
-      3.26,
-      0.012,
-      0.035
-    ]
+    "zh_cn": {
+      "voice_lingyuan_select": {
+        "cuts": [
+          0.0,
+          1.505,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "lingyuan",
+            "text": "剑意已明。",
+            "instruction": "从容点头，语流自然紧凑，平和地说。",
+            "seed": 2222,
+            "rate": 1.1,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 9,
+            "start_sample": 0,
+            "end_sample": 72240
+          }
+        ]
+      },
+      "voice_lingyuan_lock": {
+        "cuts": [
+          1.505,
+          2.36,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "lingyuan",
+            "text": "剑来！",
+            "instruction": "凝气唤剑，短促有力，声音送到远处。",
+            "seed": 223,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 5,
+            "start_sample": 72240,
+            "end_sample": 113280
+          }
+        ]
+      },
+      "voice_lingyuan_mvp": {
+        "cuts": [
+          2.36,
+          5.19,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "lingyuan",
+            "text": "万剑归鞘。",
+            "instruction": "剑阵收尽，缓缓吐气，末尾沉稳。",
+            "seed": 224,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "hot_fix": {
+              "pronunciation": [
+                {
+                  "鞘": "qiao4"
+                }
+              ]
+            },
+            "characters": 9,
+            "start_sample": 113280,
+            "end_sample": 249120
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_lingyuan_select": {
+        "cuts": [
+          5.19,
+          7.195,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "lingyuan",
+            "text": "My sword knows the way.",
+            "instruction": "Calm authority. One smooth, flowing sentence.",
+            "seed": 3222,
+            "rate": 1.12,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 23,
+            "start_sample": 249120,
+            "end_sample": 345360
+          }
+        ]
+      },
+      "voice_lingyuan_lock": {
+        "cuts": [
+          7.195,
+          10.09,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "lingyuan",
+            "text": "To me, blades!",
+            "instruction": "凝气唤剑，短促有力，声音送到远处。",
+            "seed": 1223,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 14,
+            "start_sample": 345360,
+            "end_sample": 484320
+          }
+        ]
+      },
+      "voice_lingyuan_mvp": {
+        "cuts": [
+          10.09,
+          13.03,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "lingyuan",
+            "text": "All blades return.",
+            "instruction": "剑阵收尽，缓缓吐气，末尾沉稳。",
+            "seed": 1224,
+            "rate": 1.0,
+            "pitch": 1.0,
+            "volume": 50,
+            "characters": 18,
+            "start_sample": 484320,
+            "end_sample": 625440
+          }
+        ]
+      }
+    }
   }
 }

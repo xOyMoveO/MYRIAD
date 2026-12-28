@@ -27,6 +27,7 @@ import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.tactics.AiFarmTarget;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
@@ -87,6 +88,7 @@ public final class AiHeroDecisionsChecks {
             checkParry(suite, now + 260);
             checkGrove(suite, healer, hero("chixiao"), hero("fenjue"), now + 400);
             checkMarkerTurn(suite, now + 600);
+            checkIceCover(suite, healer, hero("hanze"), hero("fenjue"), now + 1000);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -580,6 +582,40 @@ public final class AiHeroDecisionsChecks {
         suite.check(ally.getHealth() > before, "the first grove pulse actually heals the threatened ally");
     }
 
+    private static void checkIceCover(ArenaFixtureChecks.Suite suite, AiHeroPlayer ally, AiHeroPlayer frost,
+                                      AiHeroPlayer enemy, long now) {
+        suite.clock(now);
+        for (var p : AiMatchRuntime.aiPlayers()) {
+            AbilityRuntime.clear(p);
+            p.motion().clearLifeState();
+            p.aiConnection().clearWorldEffects();
+            p.setHealth(p.getMaxHealth());
+            p.setPos(403.5, 64, 92.5);
+        }
+        var start = new Vec3(332.5, 64, 92.5);
+        ally.setPos(start);
+        ally.setDeltaMovement(Vec3.ZERO);
+        ally.setOnGround(true);
+        frost.setPos(start.add(-3, 0, 5));
+        enemy.setPos(start.add(11, 0, 4));
+        var cast = AbilityRuntime.context(frost, FirstGroupSkills.node("hanze", 3));
+        IceBarriers.spawnWall(cast, start.add(1.6, 0, 4), new Vec3(1, 0, 0));
+        var seat = AiMatchRuntime.seat(ally.getUUID());
+        var brain = new AiTacticalBrain(seat, 71).withMacroAdvisor((o, m, s, t) -> start);
+        suite.check(!IceBarriers.blocksDash(enemy, enemy.position(), start), "initially outside the ice wall's cover");
+        int screened = 0;
+        for (int i = 0; i < 32; i++) {
+            suite.clock(++now);
+            AbilityRuntime.tick(frost);
+            brain.tick(ally, seat, ally.motion(), AiActionGateway.INSTANCE, now);
+            ally.tickCount++;
+            ally.tickAuthoritative(now);
+            if (IceBarriers.blocksDash(enemy, enemy.position(), ally.position())) screened++;
+        }
+        suite.check(screened >= 6 && ally.getZ() > start.z + 1,
+                "ally moves behind the ice wall against a melee approach " + screened + " " + ally.position());
+    }
+
     private static void checkActualWall(ArenaFixtureChecks.Suite suite, AiHeroPlayer frost, AiHeroPlayer enemy, long now) {
         frost.setPos(324.5, 64, 92.5);
         enemy.setPos(329.5, 64, 92.5);
@@ -602,11 +638,15 @@ public final class AiHeroDecisionsChecks {
         var aim = combat.prepareAimAndMove(frost, seat, obs, memory, micro, now + 21);
         suite.check(aim.aimPoint() != null && aim.aimPoint().x > frost.getX() && aim.aimPoint().x < enemy.getX() - 1,
                 "peeling wall falls between caster and pursuer");
-        face(frost, aim.aimPoint());
+        face(frost, frost.getEyePosition().add(-5, 0, 0));
         combat.onTickCombat(frost, seat, obs, memory, micro, frost.motion(), AiActionGateway.INSTANCE, now + 21);
+        suite.check(data.getPlacementType() == 103 && !IceBarriers.hasWall(frost), "Wait for the actual turn");
+        aim = combat.prepareAimAndMove(frost, seat, obs, memory, micro, now + 22);
+        face(frost, aim.aimPoint());
+        combat.onTickCombat(frost, seat, obs, memory, micro, frost.motion(), AiActionGateway.INSTANCE, now + 22);
         suite.check(data.getPlacementType() == 0 && IceBarriers.hasWall(frost)
                 && data.getCooldown("g2_hanze_n2") > 0, "authoritative W confirms the chosen peel point");
-        var afterWall = AiPerceptionBuilder.observe(enemy.level(), enemy, opponent, now + 21);
+        var afterWall = AiPerceptionBuilder.observe(enemy.level(), enemy, opponent, now + 22);
         suite.check(IceBarriers.blocksDash(enemy, enemy.position(), frost.position())
                         && AiHeroCombatRouter.isDashPathOpen(enemy, beforeWall, frost.position())
                         && !AiHeroCombatRouter.isDashPathOpen(enemy, afterWall, frost.position()),
