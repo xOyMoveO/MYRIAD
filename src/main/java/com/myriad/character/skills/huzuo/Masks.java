@@ -1,6 +1,8 @@
 package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import net.minecraft.world.phys.Vec3;
 
 final class Masks extends HuzuoRework.Art {
@@ -9,6 +11,7 @@ final class Masks extends HuzuoRework.Art {
         return s.wei?!s.controlled():s.partnerAlive() && s.p.distanceToSqr(s.actor)<=625;
     }
     @Override void cast(TwinState s,Cast c) {
+        WeaponPosePayload.play(s.p, Move.IAI_WATCH, 13);
         if (!s.wei) {
             s.disguise=s.now()+30+10*c.rank;
             s.cue("mask_swap",s.p.position(),.62f,1f);

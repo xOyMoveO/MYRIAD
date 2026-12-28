@@ -2,6 +2,8 @@ package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import net.minecraft.world.phys.Vec3;
 
 final class Curtain extends HuzuoRework.Art {
@@ -18,10 +20,12 @@ final class Curtain extends HuzuoRework.Art {
         var from=s.p.position();
         s.busy=Long.MAX_VALUE;
         s.cue("paper",from,.54f,.95f);
+        WeaponPosePayload.play(s.p, Move.RECAST_LIFT, 9);
         c.actionLater(7,()->{
             s.busy=0;
             if (!s.partnerAlive() || s.controlled() || s.solo.pending()) return;
             s.cue("curtain",from,.80f,1f);
+            WeaponPosePayload.play(s.p, Move.DOME, 13);
             int count=TwinRules.actors(c.rank);
             var troupe=s.company;
             int ticks=80+20*c.rank;

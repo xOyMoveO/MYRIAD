@@ -1,6 +1,8 @@
 package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.*;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import java.util.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
@@ -55,6 +57,7 @@ final class Company {
         s.reveal();
         s.move(p.actor.position(),s.p.getYRot(),s.p.getXRot());
         p.actor.setPos(at);
+        WeaponPosePayload.play(s.p, Move.STEP, 10);
         if (ult) swaps--;
         else { papers.remove(p); p.actor.discard(); }
         s.cue("swap_paper",at,ult?.66f:.60f,ult?1.04f:1f);

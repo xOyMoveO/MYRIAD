@@ -2,6 +2,8 @@ package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.*;
 import com.myriad.combat.*;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.player.ModShieldSystem;
@@ -45,6 +47,8 @@ final class TwinAttack {
         boolean hidden=s.ambush>s.now();
         s.reveal();
         s.p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,s.p.getMainHandItem().getAttackAnimation(),false);
+        Move basicMove = third ? Move.FINAL : (r.count == 1 ? Move.SECOND : Move.FIRST);
+        WeaponPosePayload.play(s.p, basicMove, third ? 13 : 10);
         s.cue(s.wei?(third?"cross":"blade"):"dart",s.p.position(),s.wei?(third?.58f:.46f):(third?.52f:.44f),third?.96f:1f);
         if (!s.wei) {
             darts.add(new Dart(third));
@@ -80,6 +84,7 @@ final class TwinAttack {
         if (s.rollUntil>s.now()) { bonus+=TwinRules.roll(s.rank(4)); s.rollUntil=0; }
         double amount = s.ad(true) * scale + bonus * s.bonusAd();
         if (com.myriad.combat.IncomingDamage.melee(s.p, t, () -> basic(t, amount, 1, false))) {
+            WeaponPosePayload.play(s.p, Move.MARK_TICK, 4);
             advance(wei);
             s.chain.contact(s,t,true,third,false,back);
             hunt(t);

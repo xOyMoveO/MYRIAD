@@ -4,6 +4,8 @@ import com.myriad.character.ability.*;
 import com.myriad.combat.DeathEventSystem;
 import com.myriad.game.GameManager;
 import com.myriad.player.ModShieldSystem;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import java.util.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -127,6 +129,7 @@ public final class Solo {
         if (s.wei) {
             var toward=killer.position().subtract(s.p.position());
             s.cue("solo_chase",s.p.position(),.78f,1f);
+            WeaponPosePayload.play(s.p, Move.IAI_DASH, 12);
             c.actionDash(toward.normalize().scale(Math.min(6,toward.length())),5,.4,(t,b)->{},()->{},false,true);
             huntUntil=s.now()+80;
         } else {
@@ -134,6 +137,7 @@ public final class Solo {
             escape=s.now()+40;
             s.hide(40);
             s.cue("solo_curtain",s.p.position(),.76f,1f);
+            WeaponPosePayload.play(s.p, Move.SHEATHE, 13);
         }
     }
 }
