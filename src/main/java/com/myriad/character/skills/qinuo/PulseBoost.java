@@ -31,6 +31,7 @@ final class PulseBoost extends QinuoRework.Art {
         Vec3 delta = move.normalize().scale(Math.sqrt(distance*distance-rise*rise)).add(0,rise,0);
         if (!armor && s.guns[0].escort() && s.guns[1].escort() && s.marked())
             for (var gun : s.guns) gun.volley(s,s.mark,true);
+        OrbitView.sound(s,"boost",armor?.64f:.58f,armor?.86f:again?1.12f:1f);
         AbilityVisuals.motionTrail(c,s.p.position(),s.p.position().add(delta));
         c.actionDash(delta,armor?6:5,.25,(t,first)->{},()->{
             if (armor) c.slow(s.p,15,4);

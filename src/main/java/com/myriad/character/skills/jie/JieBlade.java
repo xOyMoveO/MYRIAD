@@ -88,7 +88,7 @@ public final class JieBlade {
             AbilityVisuals.emit(c, 5, origin.add(0, .95, 0), origin.add(facing.scale(reach)).add(0, .95, 0), .75, 0, 8, false);
         }
         JieAudio.pose(p,empowered ? Move.FINAL : step==1 ? Move.FIRST : step==2 ? Move.SECOND : Move.THIRD,12);
-        JieAudio.play(p, empowered?"tear":step==2?"rise":"swing",step==3?.83f:1f);
+        JieAudio.play(p, empowered?"tear":step==2?"rise":"swing",empowered?.68f:step==3?.58f:.48f,step==3?.86f:1f);
         boolean impact=false;
         for (var t : candidates) {
             double distance = t.position().subtract(origin).horizontalDistance();
@@ -98,7 +98,7 @@ public final class JieBlade {
             if (!impact && (t.getHealth()<health || com.myriad.player.ModShieldSystem.value(t)<shield)) {
                 impact=true;
                 JieAudio.contact(p,empowered?85:distance<2?45:65);
-                JieAudio.play(p,"hit",empowered?1.12f:step==3?.94f:1.04f);
+                JieAudio.play(p,"hit",empowered?.66f:step==3?.56f:.48f,empowered?1.06f:step==3?.94f:1.02f);
                 AbilityVisuals.burst(c,t.position().add(0,.88,0),empowered?1.45:step==3?1.0:.78);
             }
             if (!empowered) break;

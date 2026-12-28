@@ -17,17 +17,29 @@ final class Matrix extends QinuoRework.Art {
         gun.lastTarget = enemy;
         Drone other = s.guns[1-gun.id];
         if (other.lastTarget != enemy || now - other.lastHit > 20) return;
+        boolean ping = false;
         if (reward && now >= s.pairReady) {
             s.gain(6);
             s.pairReady = now + 40;
             s.lesson(2);
+            ping = true;
         }
-        if (!(gun.calibrated(s) || other.calibrated(s))) return;
+        if (!(gun.calibrated(s) || other.calibrated(s))) {
+            if (ping) OrbitView.sound(s, enemy.position(), "resonance", .42f, 1.18f);
+            return;
+        }
         var armor = enemy.getAttribute(ModAttributes.PHYSICAL_DEFENSE);
-        if (armor == null) return;
+        if (armor == null) {
+            if (ping) OrbitView.sound(s, enemy.position(), "resonance", .42f, 1.18f);
+            return;
+        }
         var id = Identifier.parse(PREFIX + s.p.getUUID());
-        if (!armor.hasModifier(id)) armor.addTransientModifier(new AttributeModifier(id, -.08,
-                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        if (!armor.hasModifier(id)) {
+            armor.addTransientModifier(new AttributeModifier(id, -.08,
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            ping = true;
+        }
+        if (ping) OrbitView.sound(s, enemy.position(), "resonance", .44f, 1.18f);
         s.shredded.put(enemy, now + 40);
     }
 

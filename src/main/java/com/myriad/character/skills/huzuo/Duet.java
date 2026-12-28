@@ -45,7 +45,7 @@ final class Duet extends AbilitySkill {
                 mark.applause=0;
                 mark.lock=now+400;
                 s.bonus(t,40+4*s.data.getLevel()+.5*s.bonusAd(wei)+.08*(TwinState.max(t)-TwinState.hp(t)));
-                s.cue("gong",t.position());
+                s.cue("applause",t.position(),.82f,1f);
                 s.ring(t.position(),2);
                 s.learn(4);
                 return false;
@@ -63,7 +63,7 @@ final class Duet extends AbilitySkill {
             if (!wei && !q && s.body(false).distanceToSqr(t)>=16) Invitation.pull(s,t,1.5);
             s.bonus(t,amount);
             if (repeat && now>=mark.lock && applause(s,t)) mark.applause=now+40;
-            s.cue("gong",t.position());
+            s.cue("gong",t.position(),repeat?.72f:.64f,repeat?1.04f:1f);
             s.ring(t.position(),1);
             s.learn(2);
             if (s.wei!=wei) s.learn(3);

@@ -45,7 +45,7 @@ final class TwinAttack {
         boolean hidden=s.ambush>s.now();
         s.reveal();
         s.p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,s.p.getMainHandItem().getAttackAnimation(),false);
-        s.cue(s.wei?"blade":"dart",s.p.position());
+        s.cue(s.wei?(third?"cross":"blade"):"dart",s.p.position(),s.wei?(third?.58f:.46f):(third?.52f:.44f),third?.96f:1f);
         if (!s.wei) {
             darts.add(new Dart(third));
             return;

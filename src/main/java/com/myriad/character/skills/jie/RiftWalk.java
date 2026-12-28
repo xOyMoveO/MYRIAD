@@ -31,7 +31,7 @@ final class RiftWalk extends JieRework.Art {
         state.casting = true;
         com.myriad.character.ability.AbilityVisuals.emit(c,6,c.player.position(),c.player.position().add(c.forward(1)),1.35,11,9,false);
         JieAudio.pose(c.player,Move.STEP,9);
-        JieAudio.play(c.player,"enter",1);
+        JieAudio.play(c.player,"enter",.62f,1f);
         JieAudio.voice(c.player,"pass");
         c.actionWhile(6, progress -> {
             if (c.data.getBuff("g1_root") > 0 || c.data.getBuff("g1_stun") > 0
@@ -47,7 +47,7 @@ final class RiftWalk extends JieRework.Art {
             if (c.now() >= state.comboUntil) state.step = 0;
             JieState.changeLayer(c.player);
             emitLayerVfx(c,6,c.player.position(),c.player.position().add(c.forward(1)),1.35,12,8);
-            JieAudio.play(c.player,"tear",1.25f);
+            JieAudio.play(c.player,"tear",.50f,1.18f);
             emitRiftSparks(c.player,c.player.position(),false);
             state.trip = new Trip(c,false);
             return false;
@@ -96,8 +96,7 @@ final class RiftWalk extends JieRework.Art {
         s.comboUntil=s.crescentUntil;
         d.setBuff("jie_crescent",60);
         JieAudio.pose(p,Move.ECHO,11);
-        JieAudio.play(p,"tear",1.12f);
-        JieAudio.play(p,"rise",1.22f);
+        JieAudio.play(p,"emerge",.68f,1f);
         if(s.step==2)d.setBuff("jie_third",60);
         SilverWake.leave(p);
         var exitCast = com.myriad.character.ability.AbilityRuntime.context(p, com.myriad.character.FirstGroupSkills.node("jie", 3));
@@ -189,7 +188,7 @@ final class RiftWalk extends JieRework.Art {
             if (inner) {
                 emitLayerVfx(c, 6, p.position(), p.position().add(c.forward(1)), 1.25, 11, 7);
                 emitLayerVfx(c, 6, p.position(), p.position().add(c.forward(1)), 1.25, 12, 8);
-                JieAudio.play(p, "tear", 1.25f);
+                JieAudio.play(p, "tear", .50f, 1.18f);
                 emitRiftSparks(p, p.position(), false);
             }
             PlayerDataProvider.syncToClient(p);
@@ -203,7 +202,7 @@ final class RiftWalk extends JieRework.Art {
         }
 
         void beginExit() {
-            JieAudio.play(p,"return",.92f);
+            JieAudio.play(p,"return",.64f,1f);
             exit = legal(p, p.position()) ? p.position() : fallback();
             velocity = p.getDeltaMovement();
             fall = (float)p.fallDistance;

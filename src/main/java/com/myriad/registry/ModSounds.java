@@ -117,23 +117,23 @@ public final class ModSounds {
     }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> QINUO=new java.util.HashMap<>();
     static {
-        for (String cue : "shot rail reload perfect deploy repair break assemble fort salvo chirp angle zero expensive full air three".split(" "))
+        for (String cue : "shot pierce rail reload perfect resonance mark overclock deploy recall repair break chirp boost link sweep charge assemble star blade finale fort barrier blast salvo angle zero expensive full air three".split(" "))
             QINUO.put(cue,register("qinuo_"+cue));
     }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> OPERA=new java.util.HashMap<>();
     static {
-        for (String cue : "dart blade bell paper drum gong debut to_wei to_zuo double danger fallen_zuo fallen_wei reunion finale qinuo yinzhe".split(" ")) OPERA.put(cue,register("opera_"+cue));
+        for (String cue : "dart blade cross rope_pull bell swap_wei paper swap_paper veil dash mask_swap drum gong applause curtain solo_chase solo_curtain debut to_wei to_zuo double danger fallen_zuo fallen_wei reunion finale qinuo yinzhe".split(" ")) OPERA.put(cue,register("opera_"+cue));
     }
     public static SoundEvent opera(String cue) { return OPERA.get(cue).get(); }
     public static SoundEvent qinuo(String cue) { return QINUO.get(cue).get(); }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> JIE = new java.util.HashMap<>();
     static {
-        for (String cue : "draw hook hit tear reset swing rise enter return fold duel pulse select pass miss harvest alone".split(" "))
+        for (String cue : "draw hook backstab hit tear wave reset string swing rise enter return emerge fold fold_slam duel execute pulse select pass miss harvest alone".split(" "))
             JIE.put(cue,register("jie_"+cue));
     }
     private static final java.util.Map<String,java.util.function.Supplier<SoundEvent>> YINZHE = new java.util.HashMap<>();
     static {
-        for (String cue : "bite slash chain leap shell burst hive mother molt".split(" "))
+        for (String cue : "bite slash sweep thrust drain chain transfer leap shell shell_burst devour_lock burst hive mother molt".split(" "))
             YINZHE.put(cue,register("yinzhe_"+cue));
     }
     public static SoundEvent yinzhe(String cue) { return YINZHE.get(cue).get(); }

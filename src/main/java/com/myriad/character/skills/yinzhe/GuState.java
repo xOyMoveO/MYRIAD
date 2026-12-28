@@ -169,7 +169,7 @@ public final class GuState {
         int step = x.stage;
         x.lastBasic = x.now();
         x.stage = (step+1)%4;
-        GuVisuals.sound(c, step == 3 ? "bite" : "slash", .94f + .08f * step);
+        GuVisuals.sound(c, step == 3 ? "bite" : "slash", step == 3 ? .60f : .50f, .94f + .08f * step);
         var move = switch (step) {
             case 0 -> com.myriad.network.payload.WeaponPosePayload.Move.FIRST;
             case 1 -> com.myriad.network.payload.WeaponPosePayload.Move.SECOND;
@@ -264,7 +264,7 @@ public final class GuState {
         float reward = 2 * (v.layers - before);
         if (before < 15 && v.mature()) {
             reward += 15;
-            GuVisuals.sound(c, "mother", 1);
+            GuVisuals.sound(c, "mother", .72f, 1);
             line("mother");
             if (hero) lesson(2);
             AbilityVisuals.burst(c, t.position().add(0, .75, 0), 1.45);
@@ -283,7 +283,7 @@ public final class GuState {
     void transform(int tier,int ticks) {
         lesson(5);
         line(tier==0?"molt":"hive");
-        if (tier==0) GuVisuals.sound(cast(0),"molt",1);
+        if (tier==0) GuVisuals.sound(cast(0),"molt",.74f,1);
         hiveRank=tier;
         formUntil=now()+ticks;
         formLength=ticks;

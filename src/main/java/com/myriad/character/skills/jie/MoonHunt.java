@@ -61,7 +61,8 @@ final class MoonHunt extends JieRework.Art {
             dashFrom = c.player.position();
             facing = c.forward(1);
             JieAudio.play(c.player, step == 1 ? "draw" : step == 2 ? "rise" : "tear",
-                    step == 1 ? 1.24f : step == 2 ? 1.14f : .84f);
+                    step == 1 ? .56f : step == 2 ? .60f : .60f,
+                    step == 1 ? 1.04f : step == 2 ? 1.08f : 1.0f);
             JieAudio.pose(c.player, step == 1 ? Move.IAI_LOW : step == 2 ? Move.IAI_DASH : Move.IAI_FINISH,
                     step == 3 ? 14 : 10);
             until = Long.MAX_VALUE;
@@ -142,7 +143,7 @@ final class MoonHunt extends JieRework.Art {
                     Vec3 sweepFrom = dashFrom != null ? dashFrom : origin;
                     AbilityVisuals.emit(c, 8, sweepFrom.add(0, 1.0, 0), origin.add(facing.scale(2.6)).add(0, 1.0, 0), 1.35, 202.0, 7, false);
                 } else {
-                    JieAudio.play(c.player, "tear", .76f);
+                    JieAudio.play(c.player, "tear", .68f, .88f);
                     AbilityVisuals.emit(c, 8, origin.add(0, 1.05, 0), origin.add(facing.scale(4.2)).add(0, 1.05, 0), 1.65, 330.0, 9, false);
                 }
                 Vec3 searchCenter = step == 2 && dashFrom != null ? dashFrom.lerp(origin, .5) : origin;
@@ -162,13 +163,14 @@ final class MoonHunt extends JieRework.Art {
                     if (!impact) {
                         impact = true;
                         JieAudio.contact(c.player, step == 3 ? (marked ? 115 : 85) : step == 2 ? 60 : (tip ? 65 : 45));
-                        JieAudio.play(c.player, "hit", step == 3 ? (marked ? .92f : 1.0f) : step == 2 ? 1.14f : (tip ? 1.18f : 1.05f));
+                        JieAudio.play(c.player, "hit", step == 3 ? (marked ? .66f : .60f) : .54f,
+                                step == 3 ? (marked ? .92f : 1.0f) : step == 2 ? 1.10f : (tip ? 1.14f : 1.02f));
                     }
                     AbilityVisuals.burst(c, t.position().add(0, .92, 0),
                             step == 3 ? (marked ? 1.65 : 1.2) : step == 2 ? 1.05 : (tip ? 1.15 : .85));
                     if (marked) {
                         AbilityVisuals.emit(c, 6, t.position(), t.position().add(facing), 1.25, 0, 10, false);
-                        JieAudio.play(c.player, "pulse", .85f);
+                        JieAudio.play(c.player, "pulse", .64f, .95f);
                     }
                     if (step == 1) first.add(id);
                     if (step == 2 && first.contains(id)) {
@@ -179,7 +181,7 @@ final class MoonHunt extends JieRework.Art {
                             && v.getHealth() * 200 < v.getMaxHealth() * (9+c.rank)
                             && !BorrowedLife.isOverdraft(v) && !v.isInvulnerable()) {
                         JieAudio.contact(c.player,130);
-                        JieAudio.play(c.player, "fold", 1.15f);
+                        JieAudio.play(c.player, "execute", .84f, 1f);
                         AbilityVisuals.burst(c, v.position().add(0, 1.0, 0), 2.35);
                         AbilityVisuals.emit(c, 2, v.position().add(0, .06, 0), v.position().add(facing), 2.2, 360, 14, false);
                         c.damageRapid(v, v.getMaxHealth() * 2 + com.myriad.player.ModShieldSystem.value(v), DamageCalc.Kind.TRUE);

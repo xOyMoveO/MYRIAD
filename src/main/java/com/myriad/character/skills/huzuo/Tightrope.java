@@ -22,6 +22,7 @@ final class Tightrope extends HuzuoRework.Art {
             if (end==null) return;
             boolean partner=s.partnerAlive() && end.equals(s.actor.position());
             var delta=end.subtract(from);
+            s.cue("rope_pull",from,partner?.64f:.58f,partner?1.04f:.98f);
             AbilityVisuals.beam(c,from.add(0,1,0),end.add(0,1,0),.1);
             c.actionDash(delta.normalize().scale(Math.max(0,delta.length()-1)),8,.1,(t,b)->{},(a,b)->{},result->{
                 if (result==AbilityRuntime.DashOutcome.INTERRUPTED) return;
@@ -45,6 +46,7 @@ final class Tightrope extends HuzuoRework.Art {
                 s.lineUntil=0;
                 s.rollUntil=s.now()+40;
             }
+            s.cue("dash",from,destination!=null?.66f:.58f,destination!=null?1.08f:1f);
             c.actionDash(delta,6,.1,(t,b)->{},()->{},false,false);
         }
     }

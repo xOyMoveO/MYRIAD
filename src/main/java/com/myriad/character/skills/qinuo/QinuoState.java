@@ -270,7 +270,7 @@ public final class QinuoState {
         var gun = gun();
         boolean rifle = mode == 0;
         double multiplier = rifle ? mag.fire(gun) : 1;
-        if (multiplier == 0) { mag.begin(gun); return; }
+        if (multiplier == 0) { if (mag.begin(gun)) OrbitView.sound(this,"reload",.44f,1f); return; }
         var c = context(rifle?2:mode==3?6:7);
         double scale = rifle ? gun.scale*multiplier : mode==3 ? ARMOR_SHOT_SCALE : .24*k(base.rank);
         double rate = rifle ? speed()*gun.shots : mode==3 ? speed()*6 : 4;
@@ -288,7 +288,13 @@ public final class QinuoState {
         OrbitShot.fire(this,c,mode==4?base.core:p.getEyePosition(),aim,rifle?gun.range:mode==3?12:20,
                 scale,rifle && gun==Gun.PIERCE?2:1,rifle?gun.weight():mode==3?1.0/6:0,null,null,
                 IncomingDamage.Impact.KEEP_PLAYER_MOTION);
-        OrbitView.sound(this,rifle && gun==Gun.RAIL?"rail":"shot");
+        if (rifle) switch (gun) {
+            case RAIL -> OrbitView.sound(this,"rail",.62f,1f);
+            case PIERCE -> OrbitView.sound(this,"pierce",.46f,1.04f);
+            case SUPPRESS -> OrbitView.sound(this,"shot",.20f,1.14f);
+            default -> OrbitView.sound(this,"shot",.25f,1f);
+        } else if (mode == 3) OrbitView.sound(this,"shot",.28f,.88f);
+        else OrbitView.sound(this,base.core,"pierce",.42f,.86f);
     }
     private static void modify(AttributeInstance attr,String suffix,double bonus) {
         if (attr == null) return;
@@ -332,7 +338,7 @@ public final class QinuoState {
                     if (reward>0) { gain(reward); lesson(0); }
                     OrbitView.sound(this,"perfect");
                 }
-            } else if (mag.rounds(gun())==0) mag.begin(gun());
+            } else if (mag.rounds(gun())==0 && mag.begin(gun())) OrbitView.sound(this,"reload",.44f,1f);
             energy = Math.min(energy,capacity());
             if (t-combat>120 && energy>floor()) energy = Math.max(floor(),energy-.25);
         }

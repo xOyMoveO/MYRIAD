@@ -70,7 +70,7 @@ public final class Solo {
             ModShieldSystem.grant(s.p,"opera_solo",s.p.getMaxHealth()*.12f,60);
             speedUntil=now+80;
             s.lines.say(s.wei?"fallen_zuo":"fallen_wei",true);
-            s.cue("drum",point);
+            s.cue("drum",point,.74f,.86f);
             s.ring(point,1.3);
             return;
         }
@@ -96,7 +96,7 @@ public final class Solo {
                 s.reveal();
                 s.ring(spawn,1.5);
                 s.lines.say("reunion",true);
-                s.cue("bell",spawn);
+                s.cue("bell",spawn,.68f,1.02f);
                 s.learn(6);
                 return;
             }
@@ -106,7 +106,7 @@ public final class Solo {
     void die(Entity source) {
         finalizing=true;
         s.lines.say("finale",true);
-        s.cue("drum",s.p.position());
+        s.cue("drum",s.p.position(),.78f,.78f);
         DeathEventSystem.onLivingDeath(s.p,source instanceof ServerPlayer hero?
                 s.p.damageSources().playerAttack(hero):s.p.damageSources().generic());
     }
@@ -126,12 +126,14 @@ public final class Solo {
     void cast(AbilityRuntime.Cast c) {
         if (s.wei) {
             var toward=killer.position().subtract(s.p.position());
+            s.cue("solo_chase",s.p.position(),.78f,1f);
             c.actionDash(toward.normalize().scale(Math.min(6,toward.length())),5,.4,(t,b)->{},()->{},false,true);
             huntUntil=s.now()+80;
         } else {
             for (int i=0;i<3;i++) s.company.add(s.p.position(),false,Company.Kind.WHITE,60,s.forward().yRot((float)(2*Math.PI*i/3)).scale(.18));
             escape=s.now()+40;
             s.hide(40);
+            s.cue("solo_curtain",s.p.position(),.76f,1f);
         }
     }
 }

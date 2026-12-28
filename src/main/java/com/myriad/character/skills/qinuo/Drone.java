@@ -105,10 +105,12 @@ final class Drone {
         if (id==1) {
             warning = 7;
             AbilityVisuals.beam(s.context(2),pos,at,.045);
+            OrbitView.sound(s,pos,"charge",.36f,1.28f);
         } else shoot(s,at,damage(),true,true);
     }
     void shoot(QinuoState s,Vec3 at,double scale,boolean energy,boolean regularFire) {
         var c = s.context(2);
+        OrbitView.sound(s,pos,id==0?"shot":"rail",id==0?.16f:.44f,id==0?1.32f:1.12f);
         OrbitShot.fire(s,c,pos,at.subtract(pos),range(s),scale,1,0,this,t -> {
             if (c.hero(t)) {
                 if (energy) {
@@ -129,7 +131,7 @@ final class Drone {
     void tick(QinuoState s,double rate) {
         long now = s.now();
         if (broken()) {
-            if (now>=fix && s.suit==null) repair();
+            if (now>=fix && s.suit==null) { repair(); OrbitView.sound(s,"repair",.38f,1.12f); }
             else return;
         }
         if (escort()) pos=shoulder(s);

@@ -16,7 +16,10 @@ public final class OrbitDevices {
             if (!s.seen.get(id).add(source)) return;
             if (id<2) s.guns[id].hit(s,amount);
             else if (s.base!=null && id==2 && (s.base.hp-=amount)<1e-6) Fortress.collapse(s);
-            else if (s.base!=null && id==3) s.base.wall=Math.max(0,s.base.wall-amount);
+            else if (s.base!=null && id==3) {
+                s.base.wall=Math.max(0,s.base.wall-amount);
+                OrbitView.sound(s,center,s.base.wall<=0?"break":"barrier",s.base.wall<=0?.56f:.42f,s.base.wall<=0?1.08f:1.24f);
+            }
         }
     }
     private static boolean enemy(ServerPlayer p,QinuoState s) {

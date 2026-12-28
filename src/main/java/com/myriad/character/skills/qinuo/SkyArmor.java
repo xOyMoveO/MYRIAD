@@ -71,11 +71,16 @@ final class SkyArmor extends QinuoRework.Art {
         if (key==0 && s.now()>=a.q) {
             a.q=s.now()+60;
             AbilityVisuals.emit(c,AbilityVfxGeometry.CHARGE,from,AbilityGeometry.clip(s.p,from,from.add(dir.scale(15))),.2,0,8,false);
-            s.windup(8,8,()->OrbitShot.fire(s,c,s.p.getEyePosition(),dir,15,1.3*k,100,0,null,null),()->{});
+            OrbitView.sound(s,"charge",.56f,1.18f);
+            s.windup(8,8,()->{
+                OrbitView.sound(s,"star",.74f,1f);
+                OrbitShot.fire(s,c,s.p.getEyePosition(),dir,15,1.3*k,100,0,null,null);
+            },()->{});
         } else if (key==1 && s.now()>=a.w) {
             a.w=s.now()+80;
             Runnable cut=()->{
                 if (s.suit!=a || s.stunned()) return;
+                OrbitView.sound(s,"blade",.62f,1f);
                 AbilityVisuals.arc(c,s.p.position(),3,110);
                 for (var t:s.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,s.p.getBoundingBox().inflate(3),c::enemy)) {
                     Vec3 center=t.getBoundingBox().getCenter();
@@ -90,10 +95,11 @@ final class SkyArmor extends QinuoRework.Art {
         } else if (key==3) {
             double power=k*(1+.15*a.tier)*(1+Math.min(.2,.03*((s.expires-s.now())/20)));
             AbilityVisuals.emit(c,AbilityVfxGeometry.CHARGE,from,AbilityGeometry.clip(s.p,from,from.add(dir.scale(18))),.35,0,10,false);
+            OrbitView.sound(s,"charge",.64f,.84f);
             s.windup(10,10,()->{
                 for (int i=0;i<4;i++) OrbitShot.fire(s,c,from,dir,18,.15*power,1,0,null,null);
                 OrbitShot.fire(s,c,from,dir,18,.90*power,100,0,null,null);
-                OrbitView.sound(s,"salvo");
+                OrbitView.sound(s,"finale");
                 exit(s);
             },()->exit(s));
         }

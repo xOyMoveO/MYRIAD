@@ -65,7 +65,7 @@ final class MoonHook extends JieRework.Art {
         var state = JieState.of(p);
         state.casting = true;
         JieAudio.pose(p, Move.NEEDLE, 11);
-        JieAudio.play(p, "hook", .95f);
+        JieAudio.play(p, "hook", .58f, 1f);
         Vec3 rawLook = p.getLookAngle();
         Vec3 dir = rawLook.lengthSqr() > 1e-6 ? rawLook.normalize() : c.forward(1);
         Vec3 right = dir.cross(new Vec3(0, 1, 0));
@@ -120,7 +120,7 @@ final class MoonHook extends JieRework.Art {
             return;
         }
         JieAudio.contact(p, distance >= 3.5 ? 75 : 55);
-        JieAudio.play(p, "hit", distance >= 3.5 ? 1.16f : 1.04f);
+        JieAudio.play(p, "hit", distance >= 3.5 ? .64f : .54f, distance >= 3.5 ? 1.12f : 1.02f);
         AbilityVisuals.emit(c, 5, p.position().add(0, .85, 0), t.position().add(0, .85, 0), .68, 0, 10, false);
         AbilityVisuals.burst(c, t.position().add(0, .9, 0), distance >= 3.5 ? 1.45 : 1.05);
 
@@ -239,13 +239,12 @@ final class MoonHook extends JieRework.Art {
                     1.45, 330.0, 8, false);
 
             JieAudio.pose(p, Move.IAI_RISE, 11);
-            JieAudio.play(p, "tear", .86f);
-            JieAudio.play(p, "rise", 1.18f);
+            JieAudio.play(p, "backstab", .72f, 1f);
 
             if (JieCombat.hit(c, target, BACKSTAB.value(c))) {
                 if (!JieCombat.immune(target)) JieState.slow(c, target, .30f, 20);
                 JieAudio.contact(p, 95);
-                JieAudio.play(p, "hit", 1.14f);
+                JieAudio.play(p, "hit", .66f, 1.08f);
                 AbilityVisuals.burst(c, target.position().add(0, .95, 0), 1.6);
             }
             JieBlade.refresh(p);

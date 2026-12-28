@@ -54,7 +54,7 @@ final class SilverWake extends JieRework.Art {
                         || last.distanceToSqr(pos)>6.25 || !JieCombat.sight(p,origin.add(0,.6,0),pos.add(0,.6,0))) continue;
                 if (!crossed(last.subtract(origin),pos.subtract(origin))) continue;
                 affected.add(id);
-                JieAudio.play(p,"reset",1.35f);
+                JieAudio.play(p,pos,"string",.66f,1f);
                 com.myriad.character.ability.AbilityVisuals.burst(c,pos.add(0,.65,0),1.05);
                 if (!JieCombat.immune(t)) JieState.slow(c,t,.45f+.09f*(c.rank-1),20+2*(c.rank-1));
                 float amount = t.getMaxHealth()*.01f;

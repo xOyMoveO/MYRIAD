@@ -22,19 +22,23 @@ final class Authorization extends QinuoRework.Art {
             if (s.overclockReady>c.now() || !s.pay(40)) return;
             s.overclockReady = c.now()+320;
             for (var g:s.guns) if (g.available(s)) { g.over=c.now()+60; g.cool=g.over+40; }
+            OrbitView.sound(s,"overclock",.66f,1f);
         } else if (s.pay(20)) {
             s.enhanceUntil=0;
+            OrbitView.sound(s,"mark",.56f,1.14f);
             order(s,c,false);
         }
     }
     @Override public void release(Cast c) {
         var s=QinuoState.of(c.player);
         Vec3 aim=s.p.getLookAngle();
+        OrbitView.sound(s,"mark",.52f,.96f);
         s.windup(3,3,()->OrbitShot.marker(s,c,aim,t->{
             s.mark=t;
             s.markedAt=t.getBoundingBox().getCenter();
             s.markUntil=s.now()+60;
             s.enhanceUntil=s.now()+20;
+            OrbitView.sound(s,s.markedAt,"mark",.50f,1.20f);
             order(s,c,true);
         }),()->{});
     }
@@ -42,6 +46,7 @@ final class Authorization extends QinuoRework.Art {
         Vec3 old=s.markedAt;
         var target=s.mark;
         boolean cross=s.gun()==OrbitRules.Gun.RAIL;
+        boolean charged=false;
         for (var g:s.guns) {
             if (!g.available(s) || !g.canAim(s,target)) continue;
             g.warning=0;
@@ -49,6 +54,7 @@ final class Authorization extends QinuoRework.Art {
             if (cross) {
                 AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,old,old.add(0,1,0),2,359,8,false);
                 AbilityVisuals.beam(c,g.pos,old,.05);
+                if (!charged) { OrbitView.sound(s,old,"charge",.50f,1.18f); charged=true; }
             }
             int count=!cross && g.id==0?3:1;
             for (int i=0;i<count;i++) {
@@ -62,6 +68,8 @@ final class Authorization extends QinuoRework.Art {
                     else {
                         AbilityVisuals.beam(c,g.pos,at,.10);
                         var enemy=OrbitShot.area(s,c,at,2,g.damage()*(cross?2:1));
+                        OrbitView.sound(s,at,cross||g.id==1?"blast":"shot",
+                                cross?.62f:g.id==1?.52f:.28f,cross?1f:g.id==1?1.08f:1.18f);
                         if (reward && shot==0 && enemy!=null) {
                             s.gain(g.id==0?1:4);
                             Matrix.hit(s,g,enemy,true);

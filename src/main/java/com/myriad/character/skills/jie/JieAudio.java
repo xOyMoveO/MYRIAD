@@ -3,6 +3,7 @@ package com.myriad.character.skills.jie;
 import com.myriad.registry.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 
 public final class JieAudio {
     private JieAudio() {}
@@ -16,7 +17,15 @@ public final class JieAudio {
     }
 
     static void play(ServerPlayer p, String cue, float pitch) {
-        p.level().playSound(null,p,ModSounds.jie(cue),SoundSource.PLAYERS,.58f,pitch);
+        play(p, cue, .58f, pitch);
+    }
+
+    static void play(ServerPlayer p, String cue, float volume, float pitch) {
+        p.level().playSound(null,p,ModSounds.jie(cue),SoundSource.PLAYERS,volume,pitch);
+    }
+
+    static void play(ServerPlayer p, Vec3 at, String cue, float volume, float pitch) {
+        p.level().playSound(null,at.x,at.y,at.z,ModSounds.jie(cue),SoundSource.PLAYERS,volume,pitch);
     }
 
     public static void voice(ServerPlayer p, String cue) {
