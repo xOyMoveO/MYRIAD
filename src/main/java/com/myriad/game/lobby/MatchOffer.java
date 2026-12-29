@@ -10,12 +10,16 @@ final class MatchOffer {
     final long token;
     final long deadline;
     final List<UUID> roster;
+    // The order is private and independent of the FIFO prefix, party order and eventual factions.
+    private final List<UUID> anonymous;
     private final Set<UUID> accepted = new HashSet<>();
 
     MatchOffer(long token, long now, List<UUID> roster) {
         this.token = token;
         this.deadline = now + 15 * 20;
         this.roster = List.copyOf(roster);
+        anonymous = new java.util.ArrayList<>(roster);
+        java.util.Collections.shuffle(anonymous);
     }
 
     boolean pending(UUID id, long token, long now) {
@@ -24,5 +28,11 @@ final class MatchOffer {
     boolean accept(UUID id, long token, long now) { return pending(id, token, now) && accepted.add(id); }
     boolean accepted(UUID id) { return accepted.contains(id); }
     boolean complete() { return count() == roster.size(); }
+    int acceptedMask() {
+        int mask = 0;
+        for (int i = 0; i < anonymous.size(); i++)
+            if (accepted.contains(anonymous.get(i))) mask |= 1 << i;
+        return mask;
+    }
     int count() { return accepted.size(); }
 }

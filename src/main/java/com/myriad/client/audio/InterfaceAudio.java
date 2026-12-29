@@ -27,7 +27,7 @@ public final class InterfaceAudio {
     private static final AudioPolicy POLICY = new AudioPolicy();
     private static final AudioOutput OUTPUT = new AudioOutput();
     private static LobbyNetworking.Snapshot previous;
-    private static String caption;
+    private static String caption, mvpRole;
     private static boolean enabled;
     private static long pulse;
 
@@ -64,6 +64,7 @@ public final class InterfaceAudio {
     public static void open() { if (Astral.enabled()) OUTPUT.effect(Effect.OPEN); }
 
     public static void tick(Minecraft client) {
+        PanelAudio.tick(client);
         if (!Astral.enabled()) {
             if (enabled) reset();
             return;
@@ -106,13 +107,20 @@ public final class InterfaceAudio {
         }
     }
 
+    /** Only the local presentation stage opts in, without changing a draft or triggering gameplay. */
+    public static void showcase(String role) {
+        skipHero();
+        if (Astral.enabled() && Option.HERO_VOLUME.on()) hero(Cue.SELECT, role);
+    }
+
     public static void skipHero() {
         Cue cue = POLICY.active(MenuMotion.nowMs());
         if (cue != null && cue.hero()) clearVoice();
     }
 
     public static void mvp(String role) {
-        if (Astral.enabled() && MatchBgm.showMvp()) {
+        if (Astral.enabled() && (MatchBgm.showMvp() || !java.util.Objects.equals(role, mvpRole))) {
+            mvpRole = role;
             clearVoice();
             hero(Cue.MVP, role);
         }
@@ -193,6 +201,8 @@ public final class InterfaceAudio {
     }
 
     public static void reset() {
+        mvpRole = null;
+        PanelAudio.reset();
         pulse = 0;
         enabled = false;
         caption = null;

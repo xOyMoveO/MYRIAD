@@ -41,6 +41,27 @@ public abstract class ServerDamageMixin {
     private void myriad$knockback(double strength,double x,double z,DamageSource source,float amount,boolean impulse,CallbackInfo ci) {
         if(DamageEventSystem.blockVanillaKnockback((LivingEntity)(Object)this))ci.cancel();
     }
+    // Measure the settled pool after max-health clamping and healing modifiers. Direct health
+    // assignments (including a pool swap) must not be attributed to healing.
+    @org.spongepowered.asm.mixin.Unique private boolean myriad$healing;
+
+    @WrapMethod(method = "heal")
+    private void myriad$healingScope(float amount, Operation<Void> original) {
+        boolean previous = myriad$healing;
+        myriad$healing = true;
+        try { original.call(amount); }
+        finally { myriad$healing = previous; }
+    }
+
+    @WrapMethod(method = "setHealth")
+    private void myriad$observeHealth(float amount, Operation<Void> original) {
+        if ((Object)this instanceof ServerPlayer player && player.connection != null) {
+            float before = player.getHealth();
+            original.call(amount);
+            com.myriad.combat.effect.DeathRecaps.healthChanged(player, before, player.getHealth(), myriad$healing);
+        } else original.call(amount);
+    }
+
     @org.spongepowered.asm.mixin.injection.ModifyVariable(method="heal",at=@At("HEAD"),argsOnly=true)
     private float myriad$venomHealing(float amount) {
         return com.myriad.character.skills.yinzhe.GuState.healing((LivingEntity)(Object)this,amount);

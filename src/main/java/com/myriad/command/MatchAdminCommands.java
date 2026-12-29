@@ -71,6 +71,10 @@ public final class MatchAdminCommands {
                         ctx.getSource().sendFailure(Component.translatable("message.myriad.reset_requires_mod"));
                         return 0;
                     }
+                    var active=GameManager.get();
+                    var interrupted=ctx.getSource().getServer().getPlayerList().getPlayers().stream()
+                            .filter(player->active.isParticipant(player.getUUID()) && active.getPhase()!=GameManager.Phase.ENDED)
+                            .toList();
                     try {
                         FullGameReset.execute(ctx.getSource().getServer());
                     } catch (IOException error) {
@@ -78,6 +82,7 @@ public final class MatchAdminCommands {
                         ctx.getSource().sendFailure(Component.translatable("message.myriad.reset_failed"));
                         return 0;
                     }
+                    for(var player:interrupted)player.sendSystemMessage(Component.translatable("message.myriad.admin_interrupted"));
                     ctx.getSource().sendSuccess(() -> Component.translatable("message.myriad.reset_complete"), true);
                     return 1;
                 });

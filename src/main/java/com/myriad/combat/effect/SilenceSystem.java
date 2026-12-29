@@ -28,6 +28,7 @@ public final class SilenceSystem {
     }
     /** A targeted cleanse never clears the target's own fields, contracts or allied bonuses. */
     public static void cleanse(ServerPlayer player) {
+        DeathRecaps.endControls(player, player.level().getGameTime(), 6);
         clearFor(player.getUUID());
         PlayerDataProvider.get(player).setBuff("zhongshengguizong", 0);
     }

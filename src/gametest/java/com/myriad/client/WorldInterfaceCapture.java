@@ -8,6 +8,8 @@ import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.lobby.LobbyMap;
 import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.PracticeLab;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.player.PlayerDataProvider;
 import java.util.stream.IntStream;
@@ -173,8 +175,82 @@ final class WorldInterfaceCapture {
                 && mc.gui.screen() == null && LobbyClient.snapshot() != null && !LobbyClient.snapshot().training(), 300);
         context.waitTicks(16);
         shot(context, "return");
+        if ("1".equals(System.getenv("MYRIAD_PANEL_BENCH"))) {
+            PanelBenchmark.run(context);
+            return;
+        }
+        if("1".equals(System.getenv("MYRIAD_SETTINGS_MATRIX"))){SettingsMatrix.capture(context);return;}
+        if("1".equals(System.getenv("MYRIAD_RESULTS_MATRIX"))){ResultsMatrix.capture(context);return;}
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
+        if ("1".equals(System.getenv("MYRIAD_LAB_MATRIX"))||"1".equals(System.getenv("MYRIAD_HUB_MATRIX"))) {
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.guide"));
+            context.waitTicks(6);
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"character.myriad.tianxing"));
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.train"));
+            context.runOnClient(mc->{
+                if(mc.gui.screen() instanceof com.myriad.client.gui.SkillKeyScreen)
+                    InterfaceCapture.press(mc.gui.screen(),"myriad.skill_keys.later");
+            });
+            context.waitTicks(20);
+            shot(context,"lab-admission");
+            context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
+            context.waitFor(mc->"tianxing".equals(ClientDataHolder.characterId()),160);
+            if("1".equals(System.getenv("MYRIAD_HUB_MATRIX"))){FullHubCapture.check(context,server);return;}
+            for(int i=0;i<7;i++){
+                int index=i;
+                context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.tab"+index));
+                shot(context,"lab-"+i);
+                if(i==5){
+                    context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.samples"));
+                    context.waitTicks(10);
+                    shot(context,"practice-data");
+                    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                    context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
+                    context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.study.course"));
+                    context.waitTicks(3);
+                    shot(context,"practice-onboarding");
+                    context.runOnClient(mc->{
+                        var screen=mc.gui.screen();
+                        if(screen.children().stream().anyMatch(c->c instanceof net.minecraft.client.gui.components.Button b
+                                && b.getMessage().getString().equals(Component.translatable("myriad.study.experience0").getString())))
+                            InterfaceCapture.press(screen,"myriad.study.experience0");
+                    });
+                    context.waitTicks(8);
+                    shot(context,"practice-lessons");
+                    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                    context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
+                }
+            }
+            server.runOnServer(s->{
+                var p=s.getPlayerList().getPlayers().getFirst();
+                if(!TrainingGround.isTraining(p)||PracticeLab.action(p,"dummy,500,0,0,0,11,1,0,0,0")
+                        ||!PracticeLab.action(p,"dummy,1200,20,20,0,2,1,0,1,0")||JiarenManager.remaining(p)!=8)
+                    throw new AssertionError("Practice dimension or owner cap failed");
+                JiarenManager.clearOwned(p);
+            });
+            context.waitTicks(14);
+            for(int mode=0;mode<7;mode++){
+                int behavior=mode;
+                server.runOnServer(s->{
+                    var p=s.getPlayerList().getPlayers().getFirst();
+                    if(!PracticeLab.action(p,"bot,"+behavior+",0")||p.level().players().stream().noneMatch(PracticeLab::partner))
+                        throw new AssertionError("Partner mode "+behavior);
+                    System.out.println("[lab] partner mode "+behavior);
+                });
+                context.waitTicks(14);
+            }
+            server.runOnServer(s->{
+                var p=s.getPlayerList().getPlayers().getFirst();
+                if(!PracticeLab.action(p,"stop")||p.level().players().stream().anyMatch(PracticeLab::partner))
+                    throw new AssertionError("Partner not removed");
+            });
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.exit"));
+            context.waitFor(mc->mc.level.dimension().equals(LobbyMap.KEY),160);
+            return;
+        }
+        if ("1".equals(System.getenv("MYRIAD_SHOWCASE_MATRIX"))) showcase(context);
+        if ("1".equals(System.getenv("MYRIAD_ARCHIVE_MATRIX"))) archive(context);
         shot(context, "lobby");
         context.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"archive.myriad.modes"));
         context.waitTicks(4);
@@ -200,6 +276,67 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(LobbyScreen.class);
         close(context);
+    }
+
+    private static void archive(ClientGameTestContext ctx) {
+        ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.guide"));
+        ctx.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+        ctx.waitTicks(12);
+        shot(ctx,"archive-wall");
+        ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"character.myriad.tianxing"));
+        for(var tab:java.util.List.of("overview","skills","build","combos","story","model","personal")){
+            ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"archive.myriad."+tab));
+            shot(ctx,"archive-"+tab);
+            if(tab.equals("build")){
+                ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.plan.style1"));
+                ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.plan.editor"));
+                shot(ctx,"archive-plan-editor");
+                ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                ctx.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+            }
+            if(tab.equals("skills")){
+                for(String action:java.util.List.of("pause","resume","replay","compare"))
+                    ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.skill."+action));
+                shot(ctx,"archive-compare");
+                ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                ctx.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+            }
+        }
+        ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitTicks(4);
+        ctx.getInput().resizeWindow(1280,960);
+        ctx.waitTicks(5);
+        shot(ctx,"archive-wall-4x3");
+        ctx.getInput().resizeWindow(1920,1080);
+        ctx.waitTicks(4);
+        ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitForScreen(LobbyScreen.class);
+    }
+
+    private static void showcase(ClientGameTestContext ctx) {
+        var input = ctx.getInput();
+        var previous = ctx.computeOnClient(mc -> com.myriad.client.gui.lobby.HeroJournal.get().showcase());
+        for (int i=0; i<20; i++) {
+            ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"›"));
+            var hero = ctx.computeOnClient(mc -> com.myriad.client.gui.lobby.HeroJournal.get().showcase());
+            ctx.waitTicks(8);
+            shot(ctx, "showcase-" + hero.getId());
+        }
+        if (!ctx.computeOnClient(mc -> com.myriad.client.gui.lobby.HeroJournal.get().showcase()==previous))
+            throw new AssertionError("Display cycle changed the default");
+        ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"archive.myriad.showcase"));
+        ctx.waitTicks(4);
+        shot(ctx,"showcase-drawer");
+        input.pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitForScreen(LobbyScreen.class);
+        input.resizeWindow(1280,960);
+        ctx.waitTicks(6);
+        shot(ctx,"lobby-4x3");
+        input.resizeWindow(2560,720);
+        ctx.waitTicks(6);
+        shot(ctx,"lobby-32x9");
+        input.resizeWindow(1920,1080);
+        ctx.waitTicks(4);
     }
 
     private static void close(ClientGameTestContext context) {

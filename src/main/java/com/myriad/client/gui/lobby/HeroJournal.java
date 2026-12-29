@@ -19,7 +19,7 @@ import net.minecraft.client.Minecraft;
 /** Installation-local recommendations. No network, purchase, selection or learn actions. */
 public final class HeroJournal {
     static final List<String> ATTRIBUTES = List.of("strength", "wisdom", "speed", "defense", "cooldown", "movement_speed");
-    static final int SLOTS = 4;
+    static final int SLOTS = 10;
     private static final Gson JSON = new Gson();
     private static HeroJournal current;
     private Set<String> favorites = new HashSet<>();
@@ -31,7 +31,13 @@ public final class HeroJournal {
     int sky;
     private transient boolean damaged;
 
-    record Plan(String name, int branches, int attribute) {
+    record Plan(String name, int branches, int attribute, int secondary, int spec, int supply, int order,
+                String memo, boolean starred) {
+        Plan {
+            // Gson supplies null for the absent memo in the original four-slot format.
+            if(memo==null){memo="";secondary=attribute==3?0:3;}
+        }
+        Plan(String name,int branches,int attribute){this(name,branches,attribute,attribute==3?0:3,0,0,0,"",false);}
         int index(int slot) {
             return switch (slot) {
                 case -1 -> branches & 1;
@@ -43,7 +49,10 @@ public final class HeroJournal {
         }
         boolean valid() {
             return name != null && !name.isBlank() && name.length() <= 24 && branches >= 0 && branches < 8
-                    && attribute >= 0 && attribute < ATTRIBUTES.size();
+                    && attribute >= 0 && attribute < ATTRIBUTES.size() && secondary>=0 && secondary<ATTRIBUTES.size()
+                    && secondary!=attribute && spec>=0 && spec<=(attribute==5?0:2) && supply>=0 && supply<5
+                    && order>=0 && order<HeroPlans.ORDERS.size() && memo.length()<=96
+                    && (name+memo).chars().noneMatch(c->c<32||c==127||c==167);
         }
     }
 
@@ -94,7 +103,13 @@ public final class HeroJournal {
     }
 
     public CharacterType showcase() { return CharacterType.byId(showcase); }
-    void showcase(CharacterType role) { showcase = role.getId(); save(); }
+    boolean showcase(CharacterType role) {
+        String old = showcase;
+        showcase = role.getId();
+        if (save()) return true;
+        showcase = old;
+        return false;
+    }
     public void remember(String role) {
         if (CharacterType.byId(role) == null || !recent.isEmpty() && role.equals(recent.getFirst())) return;
         recent.remove(role);
@@ -116,6 +131,18 @@ public final class HeroJournal {
         plans.put(role + "/" + slot, plan);
         active.put(role, slot);
     }
+    boolean store(String role,int slot,Plan plan,boolean makeDefault){
+        if(slot<0||slot>=SLOTS||HeroPlans.route(role,plan).size()!=21)return false;
+        String id=role+"/"+slot;
+        var old=plans.put(id,plan);
+        var previous=active.get(role);
+        if(makeDefault)active.put(role,slot);
+        if(save())return true;
+        if(old==null)plans.remove(id);else plans.put(id,old);
+        if(previous==null)active.remove(role);else active.put(role,previous);
+        return false;
+    }
+
     public static String recommended(String role, int slot) {
         var plan = get().plan(role, get().active(role));
         if (plan == null) return "";

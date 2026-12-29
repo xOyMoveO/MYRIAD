@@ -91,6 +91,7 @@ public final class FirstGroupScreen extends Screen {
         return screen;
     }
 
+    boolean isFullView(){return hub!=null&&hub.fullMode();}
     public boolean isQuick() { return hub != null && hub.preparing(); }
 
     /** Branch selection is explicit even if a saved recommendation exists. */
@@ -124,8 +125,13 @@ public final class FirstGroupScreen extends Screen {
         return PROGRESS;
     }
 
+    private boolean seenAlive;
     @Override public void tick() {
         super.tick();
+        if(isFullView() && minecraft.player!=null){
+            if(seenAlive&&!minecraft.player.isAlive()||com.myriad.client.state.MatchScene.cinematic()){onClose();return;}
+            seenAlive=minecraft.player.isAlive();
+        }
         if (!minecraft.isWindowActive()) {
             selection.clearPair();
             if (hub != null) hub.resetInput();
@@ -155,7 +161,7 @@ public final class FirstGroupScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     @Override protected void init() {
-        if (hub == null && com.myriad.client.gui.astral.Astral.enabled())
+        if (hub == null)
             hub = new BattleHub(this, page, BattleHub.FULL);
         if (hub != null) hub.resetInput();
         openedAtMs = MenuMotion.nowMs();
@@ -242,6 +248,7 @@ public final class FirstGroupScreen extends Screen {
         long quote = data.training() && data.noGoldCost() ? 0
                 : attribute ? FirstGroupGrowth.price(id.substring(ATTRIBUTE_PREFIX.length()), previous)
                 : TacticalSupplySystem.supplyPrice(id);
+        HubOrder.submitted(sequence,data,id,previous,quote);
         Packets.sendToServer(new com.myriad.network.ProgressAction(sequence, data.characterId(), id, previous, quote));
     }
 
@@ -286,7 +293,7 @@ public final class FirstGroupScreen extends Screen {
         if (MyriadClient.KEY_INFO.matchesMouse(event)
                 || (minecraft != null && minecraft.options.keyInventory.matchesMouse(event))) return closeFromBinding();
         if (event.buttonInfo().button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, twice);
-        if (hub != null) return hub.click(event.x(), event.y(), twice);
+        if (hub != null) return hub.click(event.x(), event.y(), twice,event.hasShiftDown());
         keyboardTooltip = "";
         var layout = layout();
         double x = event.x(), y = event.y();
@@ -815,7 +822,7 @@ public final class FirstGroupScreen extends Screen {
                 : text("screen.myriad.g1.attribute_next_price", price);
     }
 
-    private static double movementSpeedPerPoint(NetworkSetup.PlayerDataPayload data) {
+    static double movementSpeedPerPoint(NetworkSetup.PlayerDataPayload data) {
         return data.attrs().getOrDefault(FirstGroupGrowth.MOVEMENT_SPEED_RATE_KEY, FirstGroupGrowth.OPENING_MOVEMENT_SPEED_GAIN);
     }
 

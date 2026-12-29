@@ -1,8 +1,11 @@
 package com.myriad.client;
 
 import com.myriad.client.audio.InterfaceAudio;
+import com.myriad.client.audio.SettingsAudio;
 import com.myriad.client.audio.MusicSequence.Review;
 import com.myriad.client.audio.MusicSequence;
+import com.myriad.client.audio.PanelAudio;
+import com.myriad.client.audio.PanelAudio.Scene;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.integration.RealmClientParticipation;
@@ -117,6 +120,7 @@ public final class MatchBgm {
 
     private static final MusicSequence SEQUENCE = new MusicSequence();
     private static boolean lobbyIntro;
+    private static Scene panelScene;
 
     private MatchBgm() {}
 
@@ -240,18 +244,10 @@ public final class MatchBgm {
         SEQUENCE.begin();
         lobbyIntro = false;
         lastConnection = mc == null ? null : mc.getConnection();
-        if (current != null) {
-            stopNow(mc, current);
-            current = null;
-            currentTrack = null;
-        }
-        for (BgmInstance inst : FADING) {
-            stopNow(mc, inst);
-        }
-        FADING.clear();
+        panelScene = null;
+        stopStreams(mc);
         LOBBY_QUEUE.clear();
         lastLobbyTrack = null;
-        currentTrackStartedAtMs = 0L;
         pendingMatchStart = false;
         pendingOutcome = null;
         matchStartPlayed = false;
@@ -287,8 +283,15 @@ public final class MatchBgm {
         boolean world = mc.player != null && mc.level != null && RealmClientParticipation.showOptions();
         boolean inLobby = world && LobbyHudPolicy.isInLobby(mc.level);
         boolean modEnabled = world && ClientDataHolder.modEnabled();
-        boolean muted = !Option.MATCH_BGM.on() || mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS) <= 0;
+        Scene panel = (modEnabled || inLobby) && mc.gui.screen() instanceof PanelAudio.Page page
+                ? page.audioScene() : null;
+        boolean muted = (!Option.MATCH_BGM.on() && !Option.LOBBY_BGM.on())
+                || mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS) <= 0;
         if (muted || !title && !modEnabled && !inLobby) {
+            if (panel != null || panelScene != null) {
+                panelScene = panel; // consume one-shots while muted, including silent entry
+                stopStreams(mc);
+            }
             if (muted && title) mc.getMusicManager().stopPlaying();
             if (pendingMatchStart) matchStartPlayed = true;
             pendingMatchStart = false;
@@ -325,6 +328,11 @@ public final class MatchBgm {
             lobbyGapTicks = 0;
         }
         wasInLobby = inLobby;
+
+        // Server-timed scenes and the existing MVP voice/score sequence always own the deck.
+        boolean reserved = preparing || pendingMatchStart || drafting || inMatch || matchStartGraceTicks > 0
+                || pendingOutcome != null || SEQUENCE.reviewing();
+        if (panelMusic(mc, reserved ? null : panel, inLobby && !reserved)) return;
 
         if (training) {
             fadeOutCurrent(STOP_FADE_TICKS);
@@ -375,6 +383,35 @@ public final class MatchBgm {
         }
     }
 
+    private static boolean panelMusic(Minecraft mc, Scene next, boolean resumeLobby) {
+        Scene previous = panelScene;
+        if (previous == next && (next == null || next == Scene.LOBBY)) return false;
+        panelScene = next;
+        int fade = MenuMotion.reducedMotion() ? 3 : FADE_IN_TICKS;
+        if (next == null || next == Scene.LOBBY) {
+            if (previous != null && previous != Scene.LOBBY && currentTrack == previous.track) {
+                if (!resumeLobby) retireCurrent(mc, fade);
+                else if (!currentTrack.isLobby()) playNextLobbyTrack(mc, fade);
+            }
+            return false; // the lobby keeps its existing introduction and shuffled playlist
+        }
+        if (next.start(previous, currentTrack)) {
+            crossfadeTo(mc, next.track, fade);
+            if (currentTrack != null && currentTrack != next.track) retireCurrent(mc, fade); // missing optional sound
+        }
+        if (current != null) mc.getMusicManager().stopPlaying();
+        return true;
+    }
+
+    private static void stopStreams(Minecraft mc) {
+        if (current != null) stopNow(mc, current);
+        current = null;
+        currentTrack = null;
+        currentTrackStartedAtMs = 0L;
+        for (BgmInstance stream : FADING) stopNow(mc, stream);
+        FADING.clear();
+    }
+
     static Track resolveOutcome(MatchResultsPayload payload, String profileName, String displayName) {
         if (payload == null) return null;
         String winner = payload.winner();
@@ -404,12 +441,22 @@ public final class MatchBgm {
         crossfadeTo(mc, next, fadeOutTicks);
     }
 
-    private static void crossfadeTo(Minecraft mc, Track track, int fadeOutTicks) {
-        if (mc.getSoundManager().getSoundEvent(track.soundEvent().location()) == null) return;
+    private static void retireCurrent(Minecraft mc, int fadeOutTicks) {
         // Rapid navigation must never accumulate several outgoing streams.
         for (BgmInstance fading : FADING) stopNow(mc, fading);
         FADING.clear();
         fadeOutCurrent(fadeOutTicks);
+    }
+
+    private static void crossfadeTo(Minecraft mc, Track track, int fadeOutTicks) {
+        if (!volume(track).on()) {
+            if (current != null) retireCurrent(mc, fadeOutTicks);
+            if (track.isLobby()) lobbyGapTicks = LOBBY_GAP_TICKS;
+            return;
+        }
+        var event = mc.getSoundManager().getSoundEvent(track.soundEvent().location());
+        if (event == null || panelScene != null && event.getWeight() == 0) return;
+        retireCurrent(mc, fadeOutTicks);
         BgmInstance next = new BgmInstance(track);
         current = next;
         currentTrack = track;
@@ -432,6 +479,10 @@ public final class MatchBgm {
     }
 
     private static void pruneFinished(Minecraft mc) {
+        if (panelScene != null && current != null && current.stale(mc)) {
+            // Resource/language reload can discard a stream before its first warm-up tick.
+            stopStreams(mc);
+        }
         if (current != null) {
             boolean done = current.isStopped()
                     || (current.ageTicks > ACTIVE_CHECK_WARMUP_TICKS && !mc.getSoundManager().isActive(current));
@@ -452,7 +503,7 @@ public final class MatchBgm {
         Iterator<BgmInstance> it = FADING.iterator();
         while (it.hasNext()) {
             BgmInstance inst = it.next();
-            if (inst.isStopped()
+            if (inst.isStopped() || panelScene != null && inst.stale(mc)
                     || (inst.ageTicks > ACTIVE_CHECK_WARMUP_TICKS && !mc.getSoundManager().isActive(inst))) {
                 it.remove();
             }
@@ -466,9 +517,13 @@ public final class MatchBgm {
         }
     }
 
+    private static Option volume(Track track) {
+        return track.isLobby() ? Option.LOBBY_BGM : Option.MATCH_BGM;
+    }
+
     private static float targetGain(Track track) {
         float speech=com.myriad.game.intro.Trial.view()!=null && com.myriad.client.intro.TrialClient.speaking() ? .5f : 1f;
-        return speech * track.baseGain * (Math.clamp(Option.MATCH_BGM.value(), 0, 100) / 100.0f);
+        return speech * track.baseGain * (Math.clamp(volume(track).value(), 0, 100) / 100.0f);
     }
 
     private static final class BgmInstance extends AbstractTickableSoundInstance {
@@ -478,12 +533,15 @@ public final class MatchBgm {
         private int fadeOutTotal;
         private int fadeOutElapsed;
         private float fadeFrom;
+        private float mix;
         private boolean fadingOut;
 
         BgmInstance(Track track) {
             super(track.sound.get(), SoundSource.RECORDS, RandomSource.create());
             this.track = track;
-            this.fadeInTicks = track.isLobby() ? LOBBY_FADE_IN_TICKS : FADE_IN_TICKS;
+            this.fadeInTicks = panelScene != null && panelScene != Scene.LOBBY
+                    ? (MenuMotion.reducedMotion() ? 3 : FADE_IN_TICKS)
+                    : (track.isLobby() ? LOBBY_FADE_IN_TICKS : FADE_IN_TICKS);
             this.looping = track.looping;
             this.delay = 0;
             this.attenuation = SoundInstance.Attenuation.NONE;
@@ -492,7 +550,16 @@ public final class MatchBgm {
             this.y = 0.0;
             this.z = 0.0;
             this.pitch = 1.0f;
-            this.volume = Math.max(0.001f, targetGain(track) / fadeInTicks);
+            this.mix = sceneGain();
+            this.volume = Math.max(0.001f, mix * targetGain(track) / fadeInTicks);
+        }
+
+        private float sceneGain() {
+            return panelScene != null && panelScene.track == track ? panelScene.gain : 1f;
+        }
+
+        private boolean stale(Minecraft mc) {
+            return getSoundEvent() != null && getSoundEvent() != mc.getSoundManager().getSoundEvent(getIdentifier());
         }
 
         @Override
@@ -516,7 +583,13 @@ public final class MatchBgm {
         @Override
         public void tick() {
             ageTicks++;
-            float base = targetGain(track);
+            if (SettingsAudio.playing() != null) {
+                volume = 0;
+                return;
+            }
+            // A playlist track can also be a panel ambience. Ease its level without restarting it.
+            mix = Math.clamp(sceneGain(), mix - .125f, mix + .125f);
+            float base = mix * targetGain(track);
             if (fadingOut) {
                 fadeOutElapsed++;
                 float remain = 1.0f - (float) fadeOutElapsed / fadeOutTotal;

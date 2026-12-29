@@ -33,6 +33,8 @@ public final class QueueLobby {
     private static final Map<UUID, Ticket> lockedTickets = new HashMap<>();
     private static final Map<UUID, Long> actionTokens = new HashMap<>();
     private static final Map<UUID, LobbyNetworking.Snapshot> lastSent = new HashMap<>();
+    private record Ended(long token, String reason) {}
+    private static final Map<UUID, Ended> ended = new HashMap<>();
     private static final Map<UUID, PartyStatePayload> lastParty = new HashMap<>();
     private static MatchArena.Mode selected;
     private static boolean ready;
@@ -100,6 +102,7 @@ public final class QueueLobby {
         actionTokens.clear();
         lastSent.clear();
         lastParty.clear();
+        ended.clear();
         PartyLobby.clear();
         lockedTickets.clear();
         selected = null;
@@ -140,6 +143,7 @@ public final class QueueLobby {
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
+        ended.remove(id);
         AiLobbyManager.removeMember(null, id);
     }
 
@@ -149,6 +153,7 @@ public final class QueueLobby {
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
+        ended.remove(id);
         Packets.sendToPlayer(player, new LobbyNetworking.Snapshot(
                 "", "", 0, 0, 0, 0, -1, "realm_clear",
                 false, false, false, 0, 0, "", false, false, 0,
@@ -162,13 +167,21 @@ public final class QueueLobby {
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
+        ended.remove(id);
         AiLobbyManager.onDisconnect(player.level().getServer(), id);
+    }
+
+    private static void interrupted(MatchOffer offer, UUID leaving, String reason) {
+        if (offer == null || leaving != null && !offer.roster.contains(leaving)) return;
+        for (var member : offer.roster) ended.put(member, new Ended(offer.token, reason));
     }
 
     private static void leave(UUID id) {
         Ticket previous = ticket(id);
         if (previous == null) return;
         Line queue = line(previous.arena);
+        if (queue.offer != null && queue.offer.roster.contains(id) && !ended.containsKey(id))
+            interrupted(queue.offer, id, "changed");
         queue.players.remove(id);
         queue.invalidateProposal();
         actionTokens.remove(id);
@@ -270,6 +283,10 @@ public final class QueueLobby {
                 for (Line queue : lines.values()) {
                     for (UUID id : queue.players.keySet()) sendOnline(server, id);
                 }
+                for(UUID id:PartyLobby.recipients()) {
+                    var recipient=server.getPlayerList().getPlayer(id);
+                    if(recipient!=null && ModState.isActiveFor(recipient)) syncParty(recipient,false);
+                }
                 if (AiLobbyManager.isInviteActive()) {
                     AiLobbyManager.broadcastSnapshots(server);
                 }
@@ -360,12 +377,16 @@ public final class QueueLobby {
                 queue.checkedRoster = queue.proposalToken;
                 var ids = PartyLobby.matching(queue.players.keySet().stream().limit(capacity).toList(), selected.teamSize);
                 queue.waitingForFit = ids.isEmpty();
-                if (!ids.isEmpty()) queue.offer = new MatchOffer(++nextToken, now, ids);
+                if (!ids.isEmpty()) {
+                    ids.forEach(ended::remove);
+                    queue.offer = new MatchOffer(++nextToken, now, ids);
+                }
                 lobbyChanged = true;
             }
             var offer = queue.offer;
             if (offer == null) return;
             if (now >= offer.deadline) {
+                interrupted(offer, null, "timeout");
                 for (var id : offer.roster) {
                     if (!offer.accepted(id)) withdraw(id);
                 }
@@ -437,6 +458,7 @@ public final class QueueLobby {
         UUID id = player.getUUID();
         if (ticket(id) != null) return;
         Line queue = line(selected);
+        ended.remove(id);
         PartyLobby.enrolled(id);
         queue.players.put(id, new Ticket(id, selected, now, ++nextToken));
         queue.invalidateProposal();
@@ -457,6 +479,29 @@ public final class QueueLobby {
         ensureMode(server);
         GameManager manager = GameManager.get();
         long now = server.overworld().getGameTime();
+        if ("practice_stats".equals(request.action())) {
+            com.myriad.game.training.PracticeStats.handle(player,request.value(),request.token());
+            return;
+        }
+        if ("party_people".equals(request.action())) {
+            if (!manager.isParticipant(player.getUUID())) {
+                int page;
+                try { page=Integer.parseInt(request.value()); }
+                catch (NumberFormatException badPage) { return; }
+                if(page>=0 && page<=server.getPlayerList().getMaxPlayers())
+                    Packets.sendToPlayer(player,PartyLobby.page(player,request.token(),page));
+            }
+            return;
+        }
+        if ("watch_info".equals(request.action())) {
+            boolean permitted = MatchSpectators.canObserve(player);
+            var roles = permitted ? manager.queuePickOrder().stream().limit(10)
+                    .map(manager::queuePickedRole).filter(id -> id != null && !id.isBlank()).toList() : List.<String>of();
+            long ticks = permitted ? manager.getMatchElapsedTicks(now) : -1;
+            Packets.sendToPlayer(player, new LobbyNetworking.WatchInfo(request.token(),
+                    ticks < 0 ? -1 : (int)(ticks / 20), roles));
+            return;
+        }
         long deadline = line(selected).deadline;
         if (deadline >= 0 && now >= deadline) tick(server);
         var before = snapshot(player);
@@ -464,12 +509,15 @@ public final class QueueLobby {
             case "accept_match", "decline_match" -> {
                 var offer = line(selected).offer;
                 if (before.participant() || offer == null || !offer.pending(player.getUUID(), request.token(), now)) break;
-                if ("decline_match".equals(request.action())) withdraw(player.getUUID());
+                if ("decline_match".equals(request.action())) {
+                    interrupted(offer, player.getUUID(), "declined");
+                    withdraw(player.getUUID());
+                }
                 else offer.accept(player.getUUID(), request.token(), now);
                 lobbyChanged = true;
             }
             case "party_invite", "party_accept", "party_decline", "party_leave", "party_ready",
-                    "party_kick", "party_promote", "party_chat", "showcase" -> {
+                    "party_kick", "party_promote", "party_disband", "party_chat", "showcase" -> {
                 boolean invitation = request.action().equals("party_accept") || request.action().equals("party_decline");
                 if (!before.participant() && (invitation || request.token() == before.queueToken())
                         && !PartyLobby.handle(player, request, now))
@@ -502,7 +550,7 @@ public final class QueueLobby {
                     queue.deadline = now + PROPOSAL_TICKS;
                 }
             }
-            case "join", "requeue", "leave", "train", "return", "spectate", "stop_spectating" -> {
+            case "join", "requeue", "leave", "train", "practice", "return", "spectate", "stop_spectating" -> {
                 if (before.participant() || request.token() != before.queueToken()) break;
                 switch (request.action()) {
                     case "join", "requeue" -> {
@@ -519,7 +567,20 @@ public final class QueueLobby {
                         actionTokens.remove(player.getUUID());
                     }
                     case "train" -> {
-                        if (!before.training() && TrainingGround.enter(player)) actionTokens.remove(player.getUUID());
+                        var intent=com.myriad.character.CharacterType.byId(request.value());
+                        if(!request.value().isEmpty()&&intent==null)break;
+                        if(!before.training()){
+                            if(!TrainingGround.enter(player))break;
+                            actionTokens.remove(player.getUUID());
+                        }
+                        if(!request.value().isEmpty()&&TrainingGround.isTraining(player))
+                            com.myriad.character.CharacterActions.chooseCharacter(player,intent);
+                    }
+                    case "practice" -> {
+                        if(before.training()){
+                            boolean ok=com.myriad.game.training.PracticeLab.action(player,request.value());
+                            player.sendSystemMessage(Component.translatable(ok?"myriad.lab.applied":"myriad.lab.rejected"));
+                        }
                     }
                     case "return" -> {
                         if (before.training()) TrainingGround.leave(player);
@@ -594,7 +655,7 @@ public final class QueueLobby {
                 reason, canPropose, participant, TrainingGround.isTraining(player),
                 actionTokens.computeIfAbsent(id, key -> ++nextToken), queuedMatch ? manager.queuePickToken() : 0,
                 preselected == null ? "" : preselected, queuedMatch, TrainingGround.isSparring(player),
-                canPropose ? queue.proposalToken : 0, seats, picker == null ? "" : picker.toString(),
+                canPropose || proposal ? queue.proposalToken : 0, seats, picker == null ? "" : picker.toString(),
                 draft ? secondsRemaining(manager.queueDeadline(), now) : -1,
                 draft ? secondsRemaining(manager.queuePreparationDeadline(), now) : -1,
                 Math.min(20, secondsRemaining(remake.readyAt(), now)), secondsRemaining(remake.offerUntil(), now),
@@ -646,11 +707,15 @@ public final class QueueLobby {
         var offer = queue.offer;
         boolean included = offer != null && offer.roster.contains(id);
         boolean waiting = queue.players.containsKey(id) && queue.waitingForFit;
-        if (!included && !waiting && !PartyLobby.grouped(id) && PartyLobby.invitation(id) == 0)
+        var failure = ended.get(id);
+        if (failure == null && !included && !waiting && !PartyLobby.grouped(id) && PartyLobby.invitation(id) == 0)
             return PartyStatePayload.EMPTY;
         return new PartyStatePayload(PartyLobby.view(server, id), PartyLobby.inviter(server, id), PartyLobby.invitation(id),
                 included ? offer.token : 0, included ? secondsRemaining(offer.deadline, server.overworld().getGameTime()) : -1,
-                included ? offer.count() : 0, included && offer.accepted(id), waiting);
+                included ? offer.count() : 0, included && offer.accepted(id), waiting,
+                PartyLobby.inviterId(id),PartyLobby.remaining(id,server.overworld().getGameTime()),PartyLobby.inviteSize(id),
+                included ? offer.acceptedMask() : 0, failure == null ? 0 : failure.token(),
+                failure == null ? "" : failure.reason());
     }
 
     private static void syncParty(ServerPlayer player, boolean force) {

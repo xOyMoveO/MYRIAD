@@ -9,6 +9,11 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
+import com.myriad.client.audio.PanelAudio;
+import com.myriad.client.gui.polish.PanelScreen;
+import com.myriad.client.gui.polish.PolishButton.Kind;
+import com.myriad.client.gui.polish.PageArt;
+import com.myriad.client.gui.polish.PolishDraw;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.client.hud.SkillIcon;
@@ -37,8 +42,8 @@ import static com.myriad.client.gui.astral.Astral.*;
 import static com.myriad.character.ability.AbilityFormulaText.amount;
 
 /** Read-only hero archive. The same catalog is available before joining a world. */
-public final class HeroArchiveScreen extends Screen {
-    private static final String[] TABS = {"overview", "skills", "build", "story", "model"};
+public final class HeroArchiveScreen extends PanelScreen {
+    private static final String[] TABS = {"overview", "skills", "build", "combos", "story", "model", "personal"};
     private static final String[] CATEGORIES = {"passive_a", "passive_b", "regular_a", "regular_b",
             "main_a", "main_b", "ultimate_a", "ultimate_b"};
     private static final String[] SLOTS = {"PA", "PB", "Q", "W", "EA", "EB", "RA", "RB"};
@@ -53,7 +58,7 @@ public final class HeroArchiveScreen extends Screen {
     private final boolean compact;
     private CharacterType hero;
     private int tab, page, pages, skill, rank, preview = -1, slot, branches, attribute, scroll, maximum;
-    private int left, right, top, bottom, bodyY, grid, columns, rows, unit, lineHeight, inset;
+    private int left, right, top, bottom, bodyY, columns, rows, unit, lineHeight, inset;
     private float scale;
     private int u(int pixels) { return Math.round(scale * pixels); }
     private String planName, feedback = "";
@@ -62,6 +67,8 @@ public final class HeroArchiveScreen extends Screen {
     private List<CharacterType> roles;
     private Loadout loadout;
     private SkillDiagram diagram;
+    private boolean paused, still;
+    private long diagramStart=MenuMotion.nowMs(), pauseAt;
     private int diagramAt, diagramHeight;
     private Component rankLabel;
     private final List<Row> content = new ArrayList<>();
@@ -71,14 +78,15 @@ public final class HeroArchiveScreen extends Screen {
 
     public HeroArchiveScreen(Screen parent) { this(parent, null); }
     public HeroArchiveScreen(Screen parent, CharacterType selected) {
-        super(Component.translatable("lobby.myriad.guide"));
+        super(Component.translatable("lobby.myriad.guide"), PanelAudio.Scene.ARCHIVE);
         this.parent = parent;
         var data = owner();
-        compact = data != null;
-        hero = selected != null ? selected : compact ? CharacterType.byId(data.characterId()) : null;
+        compact = data != null || parent instanceof DraftScreen;
+        wall = !compact && selected == null;
+        hero = selected != null ? selected : data != null ? CharacterType.byId(data.characterId()) : null;
         if (hero == null) hero = journal.showcase();
         tab = selected != null || compact ? 1 : 0;
-        if (compact && selected == null) skill = firstCarried(hero, data.skillLevels());
+        if (data != null && selected == null) skill = firstCarried(hero, data.skillLevels());
         readPlan(journal.active(hero.getId()));
     }
 
@@ -87,10 +95,14 @@ public final class HeroArchiveScreen extends Screen {
     }
     public boolean inDraft() { return parent instanceof DraftScreen; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void onClose() { minecraft.setScreenAndShow(parent); }
+    @Override public void onClose() {
+        if (!compact && !wall) { wall=true;refresh(); }
+        else minecraft.setScreenAndShow(parent);
+    }
 
-    private void readPlan(int index) {
+    void readPlan(int index) {
         slot = index;
+        template=-1;
         var plan = journal.plan(hero.getId(), slot);
         planName = plan == null ? label("default", slot + 1).getString() : plan.name();
         branches = plan == null ? 0 : plan.branches();
@@ -101,6 +113,7 @@ public final class HeroArchiveScreen extends Screen {
     private void refresh() { scroll = 0; smoothScroll = 0f; rebuildWidgets(); }
     private void select(CharacterType role) {
         hero = role;
+        tier=0;
         var data = owner();
         skill = data != null && role.getId().equals(data.characterId()) ? firstCarried(role, data.skillLevels()) : 0;
         preview = -1;
@@ -108,60 +121,142 @@ public final class HeroArchiveScreen extends Screen {
         refresh();
     }
     private void pageBy(int delta) {
-        int next = Math.clamp(page + delta, 0, pages - 1);
-        if (next != page) { page = next; rebuildWidgets(); }
+        if (!compact && !roles.isEmpty()) select(roles.get(Math.floorMod(page+delta,roles.size())));
     }
     private HallButton action(int x, int y, int w, Component text, boolean primary, Runnable press) {
         return addRenderableWidget(new HallButton(x, y, w, unit, text, primary, press));
     }
-    @Override protected void init() {
+    private boolean wall,stars,used;
+    private int tier,wallPage,wallPages;
+    private final int[] filtersByGroup=new int[3];
+    private final com.myriad.client.gui.polish.PanelPage<List<com.myriad.client.state.MatchHistory.Game>> history =
+            new com.myriad.client.gui.polish.PanelPage<>();
+    private List<com.myriad.client.state.MatchHistory.Game> games;
+    private boolean unavailable, historyDirty;
+    private static Component t(String key,Object... args) { return HeroCatalog.t(key,args); }
+    private void loadHistory() {
+        if(compact || games!=null || history.loading() || unavailable) return;
+        var archive=com.myriad.client.state.MatchResultsStore.archive(minecraft);
+        if(archive==null) { games=List.of();return; }
+        history.load(archive.read(),minecraft,loaded->{
+            games=loaded;
+            historyDirty=true;
+        },ex->{unavailable=true;historyDirty=true;});
+    }
+    @Override public void removed() { history.close(); super.removed(); }
+    private Component sample(CharacterType role) {
+        if(unavailable)return t("fail");
+        if(games==null)return t("load");
+        long n=games.stream().filter(g->g.self().character().equals(role.getId())).count();
+        return n==0?t("none"):t("games",n);
+    }
+    private List<CharacterType> filtered() {
+        return java.util.Arrays.stream(CharacterType.playableValues()).filter(r->HeroCatalog.of(r)
+                .matches(r,filters.search,filtersByGroup,stars,used,journal)).toList();
+    }
+    private void refilter() {wallPage=0;page=0;rebuildWidgets();}
+    private void buildWall(){
+        int span=Math.min(width-20,Math.round(height*2.1f));
+        left=(width-span)/2;right=left+span;
+        top=8;
+        bottom=height-unit-7;
+        int searchW=Math.max(72,span/3), step=(span-searchW-3)/3;
+        int controls=top+unit+5;
+        search=place("search",ui.search(left,controls,searchW-3,unit,label("search"),filters.search,
+                v->{filters.search=v;searchDirty=true;}));
+        if(searchFocus){setFocused(search);searchFocus=false;}
+        for(int i=0;i<3;i++){
+            int group=i;
+            var choices=HeroCatalog.GROUPS.get(i).stream().map(key->key.equals("all")
+                    ?t(switch(group){case 0->"role";case 1->"tier";default->"type";}):label(key)).toList();
+            place("filter"+i,ui.dropdown(left+searchW+i*step,controls,step-2,unit,choices,filtersByGroup[i],
+                    v->{filtersByGroup[group]=v;refilter();}));
+        }
+        var toggles=controls+unit+3;
+        int tw=Math.min(span/3,u(120));
+        place("stars",ui.toggle(left,toggles,tw-2,unit,label("favorites"),stars,v->{stars=v;refilter();}));
+        place("recency",ui.toggle(left+tw,toggles,tw-2,unit,t("used"),used,v->{used=v;refilter();}));
+        place("clear",ui.button(right-tw,toggles,tw,unit,label("reset"),Kind.SECONDARY,()->{
+            stars=used=false;java.util.Arrays.fill(filtersByGroup,0);filters.clear();refilter();
+        }));
+        queueStrip=place("queue",new QueueStrip(right-unit-5,top,Math.min(span/2,u(176)),unit));
+        place("close",ui.icon(right-unit,top,unit,Component.translatable("gui.back"),"close",this::onClose));
+        bodyY=toggles+unit+6;
+        roles=filtered();
+        columns=Math.clamp(span/u(96),2,7);
+        rows=Math.max(1,(bottom-bodyY-2)/u(76));
+        int cell=span/columns, high=(bottom-bodyY-2)/rows;
+        int per=columns*rows;
+        wallPages=Math.max(1,Math.ceilDiv(roles.size(),per));
+        wallPage=Math.clamp(wallPage,0,wallPages-1);
+        for(int i=0;i<per && wallPage*per+i<roles.size();i++){
+            var role=roles.get(wallPage*per+i);
+            int x=left+(i%columns)*cell,y=bodyY+(i/columns)*high;
+            int w=cell-3,h=high-4;
+            var name=Component.translatable(role.nameKey());
+            var note=label(AiHeroPool.roleOf(role).name()).copy().append(" · ").append(label(HeroFilters.difficulty(role)));
+            boolean favorite=journal.favorite(role.getId());
+            var tip=name.copy().append(favorite?" ★":"").append("\n").append(note).append("\n")
+                    .append(HeroCatalog.damage(role)).append("\n").append(sample(role)).append("\n").append(t("entry."+role.getId()));
+            var card=place("role."+role.getId(),new HallButton(x,y,w,h,name,role==hero,()->{
+                wall=false;tab=0;tier=0;select(role);
+            }) {
+                @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt){
+                    boolean focus=isHoveredOrFocused();
+                    int tint=focus?JADE:selected||favorite?GOLD:0xff527390;
+                    g.fillGradient(x,y,x+w,y+h,focus?0xff285467:0xde1c364f,0xf2071427);
+                    g.outline(x,y,w,h,tint);
+                    int side=Math.min(w-6,h-u(28));
+                    CharacterPortrait.draw(g,role,x+(w-side)/2,y+3,side,1);
+                    if(favorite)g.text(font,"★",x+4,y+5,GOLD);
+                    Astral.label(g,name,x+w/2,y+h-u(19),w-6,scale,focus?JADE:WHITE);
+                    Astral.label(g,note,x+w/2,y+h-u(7),w-4,scale*.9f,GOLD);
+                }
+            });
+            card.setTooltip(Tooltip.create(tip));
+        }
+        place("prev",ui.button(left,bottom,unit*2,unit,Component.literal("‹"),Kind.SECONDARY,()->wallBy(-1))).active=wallPage>0;
+        place("next",ui.button(right-unit*2,bottom,unit*2,unit,Component.literal("›"),Kind.SECONDARY,()->wallBy(1))).active=wallPage+1<wallPages;
+        primary("role."+hero.getId());
+    }
+    private void wallBy(int by){
+        int next=Math.clamp(wallPage+by,0,wallPages-1);
+        if(next!=wallPage){wallPage=next;rebuildWidgets();}
+    }
+    private void personal(){
+        lines(sample(hero),GOLD);
+        if(games==null)return;
+        for(var g:games) if (g.self().character().equals(hero.getId())) {
+            var r=g.self();
+            lines(Component.literal(g.date()+" · "+g.report().arena()+" · ")
+                    .append(Component.translatable("myriad.profile."+(g.sheet().hasAi()?"ai":"human")))
+                    .append(" · "+r.kills()+" / "+r.deaths()+" / "+r.assists()),WHITE);
+        }
+    }
+
+    @Override protected void buildPanel() {
         scale = Math.clamp(Math.min(width / 658f, height / 380f), 1f, 2.5f);
         unit = u(18);
         lineHeight = u(14);
         inset = u(12);
+        loadHistory();
+        if (wall) {buildWall();return;}
         top = u(32);
         bottom = height - 10;
         left = Math.max(112, Math.min(Math.round(height * .47f), width / 3)) + 12;
         right = width - 12;
         int rail = left - 24;
-        search = addRenderableWidget(new EditBox(font, 12, top + 6, rail, unit, label("search")));
-        search.setMaxLength(32);
-        search.setHint(label("search"));
-        search.setValue(filters.search);
-        search.setResponder(value -> { filters.search = value; searchDirty = true; });
-        if (searchFocus) { setFocused(search); searchFocus = false; }
-        addRenderableWidget(filters.button(12, top + unit + 9, rail - unit - 4, unit,
-                () -> { page = 0; rebuildWidgets(); }));
-        action(left - 12 - unit, top + unit + 9, unit, Component.literal("×"), false, () -> {
-            filters.clear(); page = 0; rebuildWidgets();
-        }).setTooltip(Tooltip.create(label("reset")));
-        roles = filters.matches();
-        int available = bottom - top - unit * 3 - 23;
-        columns = Math.clamp(rail / 40, 2, 4);
-        grid = Math.max(20, rail / columns);
-        rows = Math.max(1, available / grid);
-        if (columns == 4 && available >= 160) {
-            grid = Math.min(grid, available / 5);
-            rows = 5;
+        search=null;
+        roles=compact?List.of(hero):filtered();
+        page=Math.max(0,roles.indexOf(hero));pages=Math.max(1,roles.size());
+        if(!compact){
+            place("wall",ui.button(12,top+6,rail,unit,t("wall"),Kind.TAB,this::onClose));
+            for(int step:new int[]{-1,1}){
+                boolean prev=step<0;
+                place(prev?"previous":"next",ui.button(prev?12:left-12-unit,bottom-unit-5,unit,unit,
+                        Component.literal(prev?"‹":"›"),Kind.SECONDARY,()->pageBy(step))).active=roles.size()>1;
+            }
         }
-        pages = Math.max(1, Math.ceilDiv(roles.size(), columns * rows));
-        page = Math.min(page, pages - 1);
-        for (int n = 0; n < columns * rows && page * columns * rows + n < roles.size(); n++) {
-            var role = roles.get(page * columns * rows + n);
-            int x = 12 + (rail - grid * columns) / 2 + n % columns * grid;
-            int y = top + unit * 2 + 14 + n / columns * grid;
-            addRenderableWidget(new HallButton(x, y, grid - 2, grid - 2, Component.translatable(role.nameKey()),
-                    role == hero, () -> select(role)) {
-                @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
-                    g.fill(x, y, x + grid - 2, y + grid - 2, selected ? GOLD : isHoveredOrFocused() ? JADE : 0xFF506176);
-                    CharacterPortrait.draw(g, role, x + 2, y + 2, grid - 6, 1);
-                    if (selected || isHoveredOrFocused()) g.outline(x, y, grid - 2, grid - 2, selected ? GOLD : JADE);
-                    if (journal.favorite(role.getId())) g.text(font, "★", x + 2, y + 2, GOLD);
-                }
-            }).setTooltip(Tooltip.create(Component.translatable(role.nameKey())));
-        }
-        action(12, bottom - unit - 5, unit, Component.literal("‹"), false, () -> pageBy(-1)).active = page > 0;
-        action(left - unit - 12, bottom - unit - 5, unit, Component.literal("›"), false, () -> pageBy(1)).active = page + 1 < pages;
         action(width - u(59), 7, u(49), Component.translatable("gui.back"), false, this::onClose);
         if (compact) {
             action(width - u(130), 7, u(68), label("mine"), false, () -> {
@@ -177,13 +272,14 @@ public final class HeroArchiveScreen extends Screen {
                         rebuildWidgets();
                     }).setTooltip(Tooltip.create(label("favorite")));
         }
-        if (!compact && parent instanceof LobbyScreen && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
+        if (!compact && (parent instanceof LobbyScreen || parent instanceof TrainingConsole) && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
             action(width - u(160), 7, u(73), Component.translatable("lobby.myriad.train"), false, () -> {
                 var current = LobbyClient.snapshot();
-                if (current == null || current.training()) { onClose(); return; }
+                if (current == null || current.participant()) return;
                 SkillKeyGuide.before(this, () -> {
-                    LobbyClient.send("train", "");
-                    onClose();
+                    if (LobbyClient.snapshot()==null||LobbyClient.snapshot().queueToken()!=current.queueToken())return;
+                    LobbyClient.send("train",hero.getId());
+                    minecraft.gui.setScreen(parent);
                 });
             });
         }
@@ -191,7 +287,8 @@ public final class HeroArchiveScreen extends Screen {
         int w = (right - left - 6) / count;
         for (int i = 0; i < count; i++) {
             int t = i;
-            action(left + 5 + i * w, top + 5, w - 2, label(TABS[i]), tab == i, () -> { tab = t; refresh(); });
+            place("tab"+i,ui.button(left+4+i*w,top+5,w-2,unit,label(TABS[i]),Kind.TAB,
+                    ()->{tab=t;refresh();})).selected(tab==i);
         }
         bodyY = top + unit + inset;
         content.clear();
@@ -202,14 +299,16 @@ public final class HeroArchiveScreen extends Screen {
             case 0 -> overview();
             case 1 -> skills();
             case 2 -> build();
-            case 3 -> lines(label("story." + hero.getId()), WHITE);
-            case 4 -> {
+            case 3 -> combos();
+            case 4 -> lines(label("story." + hero.getId()), WHITE);
+            case 6 -> personal();
+            case 5 -> {
                 action(left + 7, bottom - unit - 6, unit + 10, Component.literal("‹"), false, () -> stage.yaw -= 30);
                 action(right - unit - 17, bottom - unit - 6, unit + 10, Component.literal("›"), false, () -> stage.yaw += 30);
                 action(left + unit + 21, bottom - unit - 6, right - left - 42 - 2 * unit, label("pose"), false, () -> stage.play(false));
             }
         }
-        int queueRight = width - u(compact ? 134 : parent instanceof LobbyScreen ? 164 : 88);
+        int queueRight = width - u(compact ? 134 : parent instanceof LobbyScreen || parent instanceof TrainingConsole ? 164 : 88);
         queueStrip = addRenderableWidget(new QueueStrip(queueRight, 7, Math.min(u(176), Math.max(72, queueRight / 2)), unit));
         maximum = Math.max(0, content.size() * lineHeight + diagramHeight - (bottom - bodyY - 8));
         scroll = Math.min(scroll, maximum);
@@ -232,7 +331,20 @@ public final class HeroArchiveScreen extends Screen {
     private void overview() {
         lines(Component.translatable(hero.nameKey()), GOLD);
         lines(label("role", label(AiHeroPool.roleOf(hero).name()), label(HeroFilters.difficulty(hero))), JADE);
-        lines(Component.translatable("hero.guide." + hero.getId()), WHITE);
+        int step=(right-left-16)/3;
+        for(int i=0;i<3;i++) {
+            int target=i;
+            place("level"+i,ui.button(left+8+i*step,bodyY,step-2,unit,
+                    t(i==0?"welcome":i==1?"mechanics":"advanced"),Kind.SECONDARY,()->{tier=target;refresh();})).selected(tier==i);
+        }
+        bodyY+=unit+u(6);
+        lines(switch(tier) {
+            case 0 -> t("entry."+hero.getId());
+            case 1 -> Component.translatable("hero.guide."+hero.getId());
+            default -> t("timing."+hero.getId());
+        },WHITE);
+        lines(t("axes"),GOLD);
+        for(int i=0;i<6;i++)lines(HeroCatalog.of(hero).evidence(hero,i),i%2==0?JADE:WHITE);
         lines(Component.translatable("hero.guide.reworked_controls"), MUTED);
         for (int level : new int[]{1, 20}) {
             var stats = FirstGroupGrowth.innateStats(hero, level);
@@ -248,7 +360,7 @@ public final class HeroArchiveScreen extends Screen {
 
     private static PlayerDataPayload owner() {
         var data = ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance());
-        return data != null && data.modEnabled() && (data.combatActive() || data.combatPreparing())
+        return data != null && (LobbyClient.snapshot()==null || !LobbyClient.snapshot().training()) && data.modEnabled() && (data.combatActive() || data.combatPreparing())
                 && FirstGroupSkills.active(data.characterId()) ? data : null;
     }
 
@@ -291,6 +403,8 @@ public final class HeroArchiveScreen extends Screen {
 
     private void showSkill(int index) {
         skill = index;
+        paused=false;
+        diagramStart=MenuMotion.nowMs();
         preview = -1;
         refresh();
     }
@@ -338,7 +452,7 @@ public final class HeroArchiveScreen extends Screen {
             });
             button.setTooltip(Tooltip.create(desc));
             button.setTooltipDelay(java.time.Duration.ofMillis(480));
-            if (idx == skill && !search.isFocused() && minecraft.getLastInputType().isKeyboard())
+            if (idx == skill && minecraft.getLastInputType().isKeyboard())
                 setInitialFocus(button);
         }
         bodyY += w + u(14);
@@ -360,6 +474,24 @@ public final class HeroArchiveScreen extends Screen {
             action(mid - u(54), bodyY, u(108), label("resetRank", rank, paid), false, () -> showSkill(skill));
         }
         bodyY += unit + u(6);
+        if(!compact){
+            int gapX=(right-left-12)/4;
+            boolean motion=!MenuMotion.reducedMotion() && !PageArt.lightweight();
+            place("compare",ui.button(left+6,bodyY,gapX-2,unit,SkillComparison.t("compare"),Kind.PRIMARY,
+                    ()->minecraft.gui.setScreen(new SkillComparison(this,hero,skill,rank))));
+            place("pause",ui.button(left+6+gapX,bodyY,gapX-2,unit,SkillComparison.t(paused?"resume":"pause"),Kind.SECONDARY,()->{
+                long now=MenuMotion.nowMs();
+                if(paused)diagramStart+=now-pauseAt;else pauseAt=now;
+                paused=!paused;rebuildWidgets();
+            })).active=motion && !still;
+            place("replay",ui.button(left+6+gapX*2,bodyY,gapX-2,unit,SkillComparison.t("replay"),Kind.SECONDARY,()->{
+                diagramStart=MenuMotion.nowMs();paused=false;still=false;refresh();
+            })).active=motion;
+            place("static",ui.button(left+6+gapX*3,bodyY,gapX-2,unit,SkillComparison.t("still"),Kind.SECONDARY,()->{
+                still=!still;rebuildWidgets();
+            }).selected(still || !motion)).active=motion;
+            bodyY+=unit+u(4);
+        }
         var category = Component.translatable("screen.myriad.choose." + CATEGORIES[skill]);
         lines(label("skill", category, SkillTooltipDescriptions.abilityName(a), rank, a.maxRank()), GOLD);
         if (levels != null) lines(statusLabel(a, state, paid), state == Status.LOCKED ? MUTED : JADE);
@@ -371,7 +503,9 @@ public final class HeroArchiveScreen extends Screen {
             diagramHeight = u(diagram.height());
         }
         lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
+        if(a.isPassive())lines(SkillComparison.t("passive",1+3*(rank-1)),JADE);
         lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
+        lines(SkillComparison.t("use",SkillTooltipDescriptions.previewSummary(a)),GOLD);
         for (var resource : costs(a, rank)) {
             var formatted = SkillTextFormatter.formatCostLine(resource.text().getString());
             for (var row : font.split(formatted, Math.max(32, (int) ((right - left - inset * 3) / scale) - 8)))
@@ -390,6 +524,10 @@ public final class HeroArchiveScreen extends Screen {
                 for (var row : font.split(comp, Math.max(32, (int) ((right - left - inset * 3) / scale) - 8)))
                     content.add(new Row(row, 0xFFFFFFFF, accent, 0xAA0D1E2B));
             }
+        }
+        if(!compact){
+            lines(SkillComparison.t("timing",t("timing."+hero.getId())),JADE);
+            if(!SkillTooltipDescriptions.previewLimit(a,rank).isBlank())lines(SkillComparison.t("limits"),0xffffa595);
         }
         fieldRich(a, "limit", current, SkillTextFormatter.CAUTION_TEXT, SkillTextFormatter.CAUTION, 0x522E1E0F);
     }
@@ -421,54 +559,88 @@ public final class HeroArchiveScreen extends Screen {
         if (!value.isBlank()) richLines(value, baseColor, accent, bg, suffix.equals("limit"));
     }
 
-    private void build() {
-        int x = left + 7, w = right - left - 14, y = bodyY;
-        var name = addRenderableWidget(new EditBox(font, x + u(48), y, w - u(48), unit, label("name")));
-        name.setMaxLength(24);
-        name.setValue(planName);
-        name.setResponder(v -> planName = v);
-        addRenderableWidget(Dropdown.button(x, y, u(45), unit, Component.literal((slot + 1) + "/" + HeroJournal.SLOTS),
-                HeroJournal.SLOTS, slot, i -> {
-                    var plan = journal.plan(hero.getId(), i);
-                    return plan == null ? label("default", i + 1) : Component.literal((i + 1) + " · " + plan.name());
-                }, i -> { readPlan(i); refresh(); })).setTooltip(Tooltip.create(label("switch")));
-        int step = Math.clamp((bottom - y - u(41)) / 5, unit + 1, u(29));
-        for (int i = 0; i < 3; i++) {
-            int bit = i;
-            int idx = new int[]{0, 4, 6}[i] + ((branches >> bit) & 1);
-            var a = FirstGroupSkills.node(hero.getId(), idx);
-            var category = Component.translatable("screen.myriad.choose." + CATEGORIES[idx]).getString();
-            action(x, y + step * (i + 1), w, Component.literal(category + "  ·  " + SkillTooltipDescriptions.abilityName(a) + "  ›"),
-                    false, () -> { branches ^= 1 << bit; feedback = ""; refresh(); });
+    private int template=-1;
+    private void combos(){
+        String id=hero.getId();
+        lines(t("entry."+id),GOLD);
+        int n=0;
+        for(String sequence:HeroPlans.guide(id).routes().split(" ")){
+            var steps=new ArrayList<String>();
+            int gate=1;
+            for(char c:sequence.toCharArray()){
+                int i=c-'0';
+                steps.add(HeroPlans.skill(id,i));
+                if(i>=6)gate=4;
+            }
+            lines(HeroPlans.t("combo",++n,Math.max(gate,steps.size()),String.join(" → ",steps)),JADE);
+            for(char c:sequence.toCharArray()){
+                var a=FirstGroupSkills.node(id,c-'0');
+                var flow=Component.translatable(SkillDiagram.key(a.getId())).getString().replace("|"," → ");
+                lines(Component.literal(SkillTooltipDescriptions.abilityName(a)+" · "+flow),MUTED);
+            }
         }
-        String prefix = "screen.myriad.g1.attribute.";
-        addRenderableWidget(Dropdown.button(x, y + step * 4, w, unit,
-                label("attr", Component.translatable(prefix + HeroJournal.ATTRIBUTES.get(attribute))),
-                HeroJournal.ATTRIBUTES.size(), attribute, i -> Component.translatable(prefix + HeroJournal.ATTRIBUTES.get(i)),
-                i -> { attribute = i; feedback = ""; refresh(); }));
-        action(x, y + step * 5, w, label("save"), true, () -> {
-            if (planName.isBlank()) { feedback = "blank"; return; }
-            journal.select(hero.getId(), slot, new HeroJournal.Plan(planName.strip(), branches, attribute));
-            feedback = journal.save() ? "saved" : "error";
-        });
-        bodyY = y + step * 5 + unit + 5;
-        lines(label("plan"), MUTED);
+        lines(t("timing."+id),GOLD);
+        lines(HeroPlans.t("counter",HeroPlans.t("counter."+id)),WHITE);
+        lines(HeroPlans.t("team",HeroPlans.t("team."+id)),JADE);
+        lines(HeroPlans.t("retry"),MUTED);
+    }
+    private void build() {
+        String id=hero.getId();
+        int x=left+7,w=right-left-14,third=w/3;
+        for(int i=0;i<3;i++){
+            int style=i;
+            place("style"+i,ui.button(x+third*i,bodyY,third-2,unit,HeroPlans.t("style"+i),Kind.TAB,()->{
+                template=style;refresh();
+            }).selected(template==i));
+        }
+        bodyY+=unit+3;
+        var saved=journal.plan(id,slot);
+        var plan=template>=0?HeroPlans.official(id,template):saved==null?new HeroJournal.Plan(planName,branches,attribute):saved;
+        place("slots",ui.dropdown(x,bodyY,w/2-2,unit,java.util.stream.IntStream.range(0,HeroJournal.SLOTS).mapToObj(i->{
+            var p=journal.plan(id,i);
+            return Component.literal((journal.active(id)==i?"◆ ":"")+(p!=null&&p.starred()?"★ ":"")+(i+1)+"  "+(p==null?"—":p.name()));
+        }).toList(),slot,i->{template=-1;readPlan(i);refresh();}));
+        place("editor",ui.button(x+w/2+2,bodyY,w/2-2,unit,HeroPlans.t("editor"),Kind.PRIMARY,
+                ()->minecraft.gui.setScreen(new PlanEditor(this,id,slot,plan))));
+        bodyY+=unit+5;
+        lines(Component.literal(plan.name()),GOLD);
+        if(template>=0)lines(HeroPlans.t("why"+template,t("entry."+id)),WHITE);
+        for(int category:new int[]{-1,2,3})lines(Component.literal(HeroPlans.skill(id,plan.index(category))),JADE);
+        lines(HeroPlans.t("priority",HeroPlans.attr(plan.attribute()),HeroPlans.attr(plan.secondary()),
+                HeroPlans.spec(plan.attribute(),plan.spec()),HeroPlans.supply(plan.supply())),WHITE);
+        var route=HeroPlans.route(id,plan);
+        for(int start=1;start<route.size();start+=5){
+            var names=new ArrayList<String>();
+            for(int k=start;k<start+5;k++)names.add(SLOTS[FirstGroupSkills.byId(route.get(k)).index()]);
+            lines(Component.literal("Lv." +start+"–"+(start+4)+"   "+String.join(" → ",names)),JADE);
+        }
+        if(!plan.memo().isBlank())lines(Component.literal(plan.memo()),WHITE);
+        lines(label("plan"),MUTED);
     }
     @Override public void tick() {
         queueStrip.refresh();
+        // The history future may already be complete inside init. Never rebuild recursively.
+        if(historyDirty){
+            historyDirty=false;
+            if(wall || tab==6)rebuildWidgets();
+        }
         if (searchDirty) {
             searchDirty = false;
             searchFocus = true;
-            page = 0;
-            rebuildWidgets();
+            refilter();
         } else if (compact && !Objects.equals(loadout, readLoadout())) {
             // Discard stale marks on a dimension change, reconnect or missing heartbeat.
-            searchFocus = search.isFocused();
+            searchFocus = false;
             rebuildWidgets();
         }
     }
     @Override public boolean keyPressed(KeyEvent event) {
-        if (!search.isFocused() && tab != 2) {
+        if (wall) return super.keyPressed(event);
+        if (tab != 2 || !compact) {
+            if (!compact && (event.key()==InputConstants.KEY_LEFT || event.key()==InputConstants.KEY_RIGHT)) {
+                pageBy(event.key()==InputConstants.KEY_LEFT?-1:1);
+                return true;
+            }
             int digit = event.key() - InputConstants.KEY_1;
             if (tab == 1 && digit >= 0 && digit < CATEGORIES.length) {
                 showSkill(digit);
@@ -483,7 +655,7 @@ public final class HeroArchiveScreen extends Screen {
         return super.keyPressed(event);
     }
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (tab == 4 && event.x() >= left && event.y() > bodyY && event.y() < bottom - unit - 6) {
+        if (!wall && tab == 5 && event.x() >= left && event.y() > bodyY && event.y() < bottom - unit - 6) {
             stage.yaw += dx * 2;
             return true;
         }
@@ -491,7 +663,8 @@ public final class HeroArchiveScreen extends Screen {
     }
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
         if (dy == 0) return super.mouseScrolled(x, y, dx, dy);
-        if (x < left) pageBy(dy > 0 ? -1 : 1);
+        if(wall)wallBy(dy>0?-1:1);
+        else if (x < left) pageBy(dy > 0 ? -1 : 1);
         else scroll = Math.clamp(scroll - (int) Math.round(dy * lineHeight * 2), 0, maximum);
         return true;
     }
@@ -504,14 +677,22 @@ public final class HeroArchiveScreen extends Screen {
             smoothScroll += (scroll - smoothScroll) * Math.min(1f, dt * 16f);
             if (Math.abs(smoothScroll - scroll) < 0.35f) smoothScroll = scroll;
         }
-        HeroStage.background(g, "starfield", width, height);
+        art.draw(g,width,height,PageArt.Theme.ARCHIVE);
+        if(wall){
+            PolishDraw.text(g,title.copy().append("  /  ").append(t("count",roles.size())),left,top+4,
+                    (queueStrip.visible?queueStrip.getX():right-unit)-left-6,GOLD);
+            if(roles.isEmpty()) Astral.label(g,label("empty"),width/2,(bodyY+bottom)/2,width-32,scale,MUTED);
+            Astral.label(g,Component.literal((wallPage+1)+" / "+wallPages),width/2,bottom+unit/2,100,scale,GOLD);
+            super.extractRenderState(g,mx,my,partial);
+            return;
+        }
         Astral.vignette(g, width, height, 0.72f);
         g.pose().pushMatrix();
         float openDy = MenuMotion.openOffsetY(openedAtMs);
         if (openDy > 0.05f) g.pose().translate(0f, openDy);
         icon(g, "gem", 8, 6, unit);
         var heading = Astral.heading(title.copy().append("   /   ").append(Component.translatable(hero.nameKey())));
-        int room = width - u(compact ? 166 : parent instanceof LobbyScreen ? 198 : 124);
+        int room = width - u(compact ? 166 : parent instanceof LobbyScreen || parent instanceof TrainingConsole ? 198 : 124);
         if (queueStrip.visible) {
             room = Math.max(0, queueStrip.getX() - u(36));
             if (room < font.width(heading) * scale) heading = Astral.heading(Component.translatable(hero.nameKey()));
@@ -520,9 +701,16 @@ public final class HeroArchiveScreen extends Screen {
         if (headingW >= u(40)) Astral.label(g, heading, u(32) + headingW / 2, 6 + unit / 2, headingW, 1.15f * scale, GOLD);
         panel(g, 6, top, left - 12, bottom - top);
         panel(g, left, top, right - left, bottom - top);
-        if (roles.isEmpty()) g.centeredText(font, label("empty"), (left + 1) / 2, top + unit * 2 + 22, MUTED);
-        Astral.label(g, Component.literal((page + 1) + " / " + pages), left / 2, bottom - unit / 2 - 5, left - unit * 2 - 24, scale, MUTED);
-        if (tab == 4) {
+        int cxRole=(left+6)/2;
+        int yRole=top+(compact?6:unit+12);
+        int usableRole=bottom-yRole-unit-12;
+        int portrait=Math.min(left-32,usableRole/2);
+        CharacterPortrait.draw(g,hero,cxRole-portrait/2,yRole,portrait,1);
+        int r=Math.min((left-40)/2,(usableRole-portrait-25)/2);
+        if(r>=14) HeroCatalog.of(hero).radar(g,cxRole,yRole+portrait+r+13,r);
+        if(!compact) Astral.label(g,Component.literal((page+1)+" / "+pages),cxRole,bottom-unit/2-5,
+                left-unit*2-24,scale,MUTED);
+        if(tab==5){
             int usable = bottom - bodyY - unit - 12;
             int side = (right - left - inset * 2) / 2;
             int art = Math.min(side - 6, usable - lineHeight * 2);
@@ -533,7 +721,8 @@ public final class HeroArchiveScreen extends Screen {
             Astral.label(g, Astral.heading(Component.translatable(hero.nameKey())), px + art / 2,
                     py + art + lineHeight / 2, side, scale, GOLD);
             int rightX = left + inset + side;
-            stage.draw(g, hero, rightX, bodyY, side, usable - lineHeight);
+            if (PageArt.lightweight()) CharacterPortrait.draw(g,hero,rightX+(side-art)/2,py,art,1);
+            else stage.draw(g, hero, rightX, bodyY, side, usable - lineHeight);
             Astral.label(g, label("playerWeapon"), rightX + side / 2, py + art + lineHeight / 2, side, scale, JADE);
         }
         if (tab == 1 && rankLabel != null)
@@ -544,7 +733,9 @@ public final class HeroArchiveScreen extends Screen {
             if (diagram != null && i == diagramAt) {
                 if (y + diagramHeight > bodyY && y < bottom) {
                     g.pose().pushMatrix().translate(left + inset, y).scale(scale, scale);
-                    diagram.draw(g, font);
+                    boolean motion=!compact && !still && !MenuMotion.reducedMotion() && !PageArt.lightweight();
+                    double phase=motion?Math.clamp(((paused?pauseAt:nowMs)-diagramStart)/2500d,0,1):-1;
+                    diagram.draw(g, font, phase);
                     g.pose().popMatrix();
                 }
                 y += diagramHeight;

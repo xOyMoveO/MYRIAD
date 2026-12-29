@@ -88,6 +88,10 @@ public final class HeroStage {
         render(g, hero, null, x, y, w, h, Cue.SELECT);
     }
 
+    void drawMember(GuiGraphicsExtractor g, CharacterType hero, UUID member, int x, int y, int w, int h) {
+        render(g, hero, member, x, y, w, h, Cue.SELECT);
+    }
+
     public void drawStill(GuiGraphicsExtractor g, CharacterType hero, int x, int y, int w, int h) {
         render(g, hero, null, x, y, w, h, Cue.STILL);
     }

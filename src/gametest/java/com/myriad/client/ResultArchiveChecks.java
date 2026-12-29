@@ -23,7 +23,9 @@ import java.util.UUID;
 /** Synthetic data for an isolated archive and opt-in visual probe. Never touches a real save. */
 public final class ResultArchiveChecks {
     private static final UUID OWNER = UUID.randomUUID();
-    private static Game game(long received) {
+    private static Game game(long received) { return game(received, 4); }
+
+    private static Game game(long received, int deaths) {
         String[] roles = {"tianxing", "qingluo", "rivet", "hanze", "luoxia", "shuo"};
         var rows = new ArrayList<MatchResultEntry>();
         var seats = new ArrayList<Seat>();
@@ -31,7 +33,7 @@ public final class ResultArchiveChecks {
             String faction = i < 3 ? "guardian" : "destruction";
             int gold = 7500 - i*300;
             rows.add(new MatchResultEntry("Fixture_" + i, faction, roles[i], 15-i,
-                    9-i, 4+i, 10-i, gold, 9000-i*500, 4500+i*250, 340+i*10));
+                    9-i, i == 0 ? deaths : 4+i, 10-i, gold, 9000-i*500, 4500+i*250, 340+i*10));
             seats.add(new Seat(i == 0 ? OWNER : UUID.randomUUID(), i == 1 ? 2200 : 0,
                     30*i, 4*i, 2000-i*150, i+1, i+18, 3000-i*300, 6000-i*200,
                     List.of(new Sample(1, 500, 0), new Sample(180, 1800, 950),
@@ -48,6 +50,12 @@ public final class ResultArchiveChecks {
         var report = new MatchReportPayload(UUID.randomUUID(), sheet.hashCode(), "cherry", 0, "S+",
                 seats, List.of(), false);
         return new Game(received, sheet, report, null);
+    }
+
+    static MatchHistory sampleArchive(Path dir){
+        var h=new MatchHistory(dir,"isolated.example",OWNER);
+        for(int n=0;n<4;n++)h.save(game(1700000000000L+n*86400000L)).join();
+        return h;
     }
 
     static MatchResultsScreen celebration() {
@@ -76,6 +84,7 @@ public final class ResultArchiveChecks {
             try {
                 check(dir, test);
                 damagedRecords(dir.resolve("damaged"), test);
+                privateRounds(dir.resolve("private"), test);
             }
             finally {
                 try (var files = Files.walk(dir)) {
@@ -90,6 +99,26 @@ public final class ResultArchiveChecks {
         var away = new MatchHistory(dir, "two.example", OWNER);
         var other = new MatchHistory(dir, "one.example", UUID.randomUUID());
         var first = game(1);
+        var player=first.report().seats().get(1).id();
+        var people=new com.myriad.client.state.PlayerContacts(home);
+        test.assertTrue(people.toggle(player,"Original") && new com.myriad.client.state.PlayerContacts(home).favorite(player),
+                "Favorites use a stable ID after a name change");
+        test.assertTrue(!new com.myriad.client.state.PlayerContacts(away).favorite(player)
+                && !new com.myriad.client.state.PlayerContacts(other).favorite(player), "Contact scope follows server and profile");
+        test.assertTrue(people.block(player,"NewName") && new com.myriad.client.state.PlayerContacts(home).blocked(player)
+                && !new com.myriad.client.state.PlayerContacts(away).blocked(player)
+                && !new com.myriad.client.state.PlayerContacts(other).blocked(player)
+                && people.favorite(player) && people.block(player,"NewName"),"Local blocks never modify favorites or other scopes");
+        var second=game(2);
+        var list=com.myriad.client.state.PlayerContacts.recent(List.of(first,second,first,game(3)));
+        test.assertTrue(list.size()==10 && list.stream().map(com.myriad.client.state.PlayerContacts.Player::id).distinct().count()==10
+                && list.stream().noneMatch(p->p.id().equals(OWNER)),"Ten unique humans, identical names do not collide");
+        test.assertTrue(com.myriad.client.state.PlayerContacts.recent(List.of(first,first)).size()==5,"Duplicate match ignored");
+        test.assertTrue(people.toggle(player,"Renamed") && !people.favorite(player),"Removing a renamed favorite");
+        Files.writeString(home.contactFile(),"{\"version\":7}");
+        var locked=new com.myriad.client.state.PlayerContacts(home);
+        test.assertTrue(locked.readOnly() && !locked.toggle(player,"Preserve")
+                && Files.readString(home.contactFile()).equals("{\"version\":7}"),"Newer contact format preserved");
         test.assertTrue(home.save(first).join() && !home.save(first).join(), "Duplicate round is saved only once");
         test.assertTrue(away.read().join().isEmpty() && other.read().join().isEmpty() && !other.save(first).join(),
                 "Separate addresses and player IDs have separate histories");
@@ -100,6 +129,11 @@ public final class ResultArchiveChecks {
                 "Date, mode, AI and hero filters are conjunctive");
         test.assertTrue(away.save(first).join(), "The other server may use the same round identifier");
         for (int n = 2; n <= 101; n++) home.save(game(n)).join();
+        var original=home.library().join();
+        test.assertTrue(original.limit()==500&&original.games().size()==101,"Default migration to 500");
+        test.assertTrue(home.star(first,true,"private").join()&&home.library().join().games().size()==101,
+                "Starred and ordinary records deduplicate");
+        test.assertTrue(home.retain(original,100).join()&&!home.retain(original,500).join(),"Capacity requires fresh preview");
         var recent = home.read().join();
         test.assertTrue(recent.size() == 100 && recent.getFirst().received() == 101 && recent.getLast().received() == 2,
                 "Newest 100 results survive rotation");
@@ -107,7 +141,39 @@ public final class ResultArchiveChecks {
         test.assertTrue(csv.lines().count() == 101 && !csv.contains("Fixture_") && !csv.contains("one.example")
                 && !csv.contains("S+") && !csv.contains(OWNER.toString()), "CSV export anonymizes all identifiers and grades");
         home.clear().join();
+        test.assertTrue(home.library().join().games().equals(List.of(first))&&home.library().join().stars().contains(first.report().round())
+                &&home.star(first,false,"").join()&&home.library().join().games().isEmpty(),"Favorites outlive normal rotation and clearing");
         test.assertTrue(home.read().join().isEmpty() && away.read().join().size() == 1, "Clear affects only current scope");
+    }
+
+    private static void privateRounds(Path dir, ClientAssertions test) throws IOException {
+        var history = new MatchHistory(dir, "example", OWNER);
+        var base = game(1, 32);
+        var enemy = base.report().seats().get(3).id();
+        var source = new DeathRecapPayload.Source(enemy, "Fixture_3", "hanze", "g1_hanze_q", 0, false);
+        var hits = new ArrayList<DeathRecapPayload.Hit>();
+        for (int i = 1; i <= 160; i++)
+            hits.add(new DeathRecapPayload.Hit(160-i, source, 1, 5, 0, i == 160, i, 5*(160-i)));
+        var lives = new ArrayList<DeathRecapPayload>();
+        for (int i = 1; i <= 32; i++)
+            lives.add(new DeathRecapPayload(true, false, hits, List.of(), null,
+                    new DeathRecapPayload.Life(OWNER, i*500L, List.of())));
+        var longGame = new Game(1, base.sheet(), base.report(), lives.getLast(), "Q5 W5", lives);
+        var foreign = new DeathRecapPayload(true, false, hits, List.of(), null,
+                new DeathRecapPayload.Life(enemy, 500, List.of()));
+        test.assertTrue(!history.save(new Game(1, base.sheet(), base.report(), lives.getLast(), "",
+                        List.of(foreign))).join(), "Another player's life cannot enter this player's archive");
+        test.assertTrue(history.save(longGame).join(), "A full set of private lives is accepted");
+        Path file = history.contactFile().resolveSibling(base.report().round() + ".json");
+        test.assertTrue(Files.size(file) > 1_048_576 && history.read().join().equals(List.of(longGame)),
+                "A game larger than the old single-recap cap keeps all 32 deaths in order");
+        var next = game(2, 0);
+        test.assertTrue(history.save(next).join() && history.read().join().equals(List.of(next, longGame)),
+                "A subsequent deathless game with the same character has its own empty loadout and recap");
+        test.assertTrue(history.star(longGame, true, "kept").join(), "The full round can be starred");
+        history.clear().join();
+        test.assertTrue(history.library().join().games().equals(List.of(longGame)),
+                "After ordinary rotation the independent favorite still has all private receipts");
     }
 
     private static void damagedRecords(Path dir, ClientAssertions test) throws IOException {
