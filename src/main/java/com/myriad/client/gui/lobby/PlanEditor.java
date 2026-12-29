@@ -87,7 +87,7 @@ final class PlanEditor extends PanelScreen {
             load(parsed);message="preview";rebuildWidgets();
         }));
         place("cancel",ui.button(a,top+8*row,b,row-3,Component.translatable("gui.cancel"),Kind.SECONDARY,this::onClose));
-        place("save",ui.button(c,top+8*row,b,row-3,HeroArchiveScreen.label("save"),Kind.PRIMARY,this::save));
+        place("save",ui.button(c,top+8*row,b,row-3,t("save"),Kind.PRIMARY,this::save));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
         art.draw(g,width,height,PageArt.Theme.ARCHIVE);panel(g,x,y,w,h);

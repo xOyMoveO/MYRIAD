@@ -179,6 +179,22 @@ final class WorldInterfaceCapture {
         }
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
+        if ("1".equals(System.getenv("MYRIAD_LAB_MATRIX"))) {
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.guide"));
+            context.waitTicks(6);
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"character.myriad.tianxing"));
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.train"));
+            context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
+            context.waitFor(mc->"tianxing".equals(ClientDataHolder.characterId()),160);
+            for(int i=0;i<7;i++){
+                int index=i;
+                context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.tab"+index));
+                shot(context,"lab-"+i);
+            }
+            context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.exit"));
+            context.waitFor(mc->mc.level.dimension().equals(LobbyMap.KEY),160);
+            return;
+        }
         if ("1".equals(System.getenv("MYRIAD_SHOWCASE_MATRIX"))) showcase(context);
         if ("1".equals(System.getenv("MYRIAD_ARCHIVE_MATRIX"))) archive(context);
         shot(context, "lobby");

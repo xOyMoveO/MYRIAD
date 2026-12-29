@@ -510,7 +510,7 @@ public final class DamageEventSystem {
                 Packets.sendToPlayer(ap,
                         new NetworkSetup.JiarenHpPayload(entity.getId(),
                                 JiarenManager.hp(entity.getUUID()),
-                                JiarenManager.MAX_HP));
+                                JiarenManager.maximum(entity.getUUID())));
             }
         }
         if (event.getAmount() <= 0) settle(event, 0);

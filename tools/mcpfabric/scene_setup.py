@@ -90,6 +90,9 @@ def click_widget(client, *keys):
 
 def train(client, lobby_action, level):
     lobby_action(client, 2)  # Training follows Join and AI Match in the isolated lobby.
+    current = wait_state(client, lambda s: s["screen"] in ("TrainingConsole", "TrainScreen"), "admitted to training")
+    if current["screen"] == "TrainingConsole":
+        click_widget(client, "myriad.lab.more")
     st = wait_state(client, lambda s: s["screen"] == "TrainScreen", "open training controls")
     # TrainLayout: 24px rows at 28px intervals, independent of GUI scale.
     w, h = st["guiWidth"], st["guiHeight"]

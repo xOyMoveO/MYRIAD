@@ -272,13 +272,14 @@ public final class HeroArchiveScreen extends PanelScreen {
                         rebuildWidgets();
                     }).setTooltip(Tooltip.create(label("favorite")));
         }
-        if (!compact && parent instanceof LobbyScreen && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
+        if (!compact && (parent instanceof LobbyScreen || parent instanceof TrainingConsole) && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
             action(width - u(160), 7, u(73), Component.translatable("lobby.myriad.train"), false, () -> {
                 var current = LobbyClient.snapshot();
-                if (current == null || current.training()) { onClose(); return; }
+                if (current == null || current.participant()) return;
                 SkillKeyGuide.before(this, () -> {
-                    LobbyClient.send("train", "");
-                    onClose();
+                    if (LobbyClient.snapshot()==null||LobbyClient.snapshot().queueToken()!=current.queueToken())return;
+                    LobbyClient.send("train",hero.getId());
+                    minecraft.gui.setScreen(parent);
                 });
             });
         }
@@ -307,7 +308,7 @@ public final class HeroArchiveScreen extends PanelScreen {
                 action(left + unit + 21, bottom - unit - 6, right - left - 42 - 2 * unit, label("pose"), false, () -> stage.play(false));
             }
         }
-        int queueRight = width - u(compact ? 134 : parent instanceof LobbyScreen ? 164 : 88);
+        int queueRight = width - u(compact ? 134 : parent instanceof LobbyScreen || parent instanceof TrainingConsole ? 164 : 88);
         queueStrip = addRenderableWidget(new QueueStrip(queueRight, 7, Math.min(u(176), Math.max(72, queueRight / 2)), unit));
         maximum = Math.max(0, content.size() * lineHeight + diagramHeight - (bottom - bodyY - 8));
         scroll = Math.min(scroll, maximum);
@@ -691,7 +692,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         if (openDy > 0.05f) g.pose().translate(0f, openDy);
         icon(g, "gem", 8, 6, unit);
         var heading = Astral.heading(title.copy().append("   /   ").append(Component.translatable(hero.nameKey())));
-        int room = width - u(compact ? 166 : parent instanceof LobbyScreen ? 198 : 124);
+        int room = width - u(compact ? 166 : parent instanceof LobbyScreen || parent instanceof TrainingConsole ? 198 : 124);
         if (queueStrip.visible) {
             room = Math.max(0, queueStrip.getX() - u(36));
             if (room < font.width(heading) * scale) heading = Astral.heading(Component.translatable(hero.nameKey()));

@@ -371,3 +371,7 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 ## 许可
 
 万象自有代码采用 [MIT 许可证](LICENSE)。原创模型、贴图和音频保留所有权利，具体范围见[许可范围说明](src/main/resources/META-INF/LICENSE-SCOPE.txt)。第三方代码和素材分别遵循其原许可证，详见[第三方许可与素材来源](src/main/resources/META-INF/licenses/)。
+
+### 个人训练控制台
+
+从大厅进入训练，或从完整图鉴选择试用。服务器允许入场后才切换角色。控制台提供角色、资源、技能、假人、陪练、统计和场景页，可从全部工具返回传统操作。训练快捷操作默认未绑定。默认构筑需再次确认才会重置本次训练技能。本人假人上限 10 个，陪练同时限一人，退出时清理。陪练为训练专用天刑，综合模式组合走位、近战和施法，不占对局名额。

@@ -12,6 +12,8 @@ import com.myriad.game.lobby.AiLobbyConfig;
 import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.PracticeLab;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.payload.AiLobbyActionPayload;
@@ -495,6 +497,7 @@ public final class AiLobbyArbitrationChecks {
         ServerPlayer p7 = suite.player(7);
 
         boolean hasTrainingDim = server.getLevel(TrainingGroundMap.KEY) != null;
+        suite.check(hasTrainingDim,"Personal practice dimension is installed");
         // p1..p5 join pure 3v3 queue (5 players); p1 & p2 enter training ground when dimension is loaded.
         for (ServerPlayer sp : List.of(p1, p2, p3, p4, p5)) {
             QueueLobby.handle(sp, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(sp).queueToken()));
@@ -503,6 +506,23 @@ public final class AiLobbyArbitrationChecks {
             TrainingGround.enter(p1);
             TrainingGround.enter(p2);
             suite.check(TrainingGround.isTraining(p1) && TrainingGround.isTraining(p2), "p1 & p2 in training");
+            suite.check(!PracticeLab.action(p3,"preset,1") && !PracticeLab.action(p1,"dummy,500,5,5,0,11,1,0,0,0"),
+                    "Training tools reject visitors outside the ground and excessive counts");
+            suite.check(PracticeLab.action(p1,"dummy,1200,20,20,0,2,1,0,1,0")
+                    && PracticeLab.action(p2,"dummy,2000,60,60,1,1,1,1,0,2"),"Two owner-scoped formations");
+            JiarenManager.clearOwned(p1);
+            suite.check(JiarenManager.remaining(p1)==10 && JiarenManager.remaining(p2)==9,
+                    "Clearing the first formation preserves the second");
+            JiarenManager.clearOwned(p2);
+            suite.check(PracticeLab.action(p1,"preset,1") && !com.myriad.game.training.TrainingMode.isNoMana(p2)
+                    && PracticeLab.action(p1,"preset,6"), "Personal presets are independent");
+            tick(suite,12);
+            for(int mode=0;mode<7;mode++){
+                suite.check(PracticeLab.action(p1,"bot,"+mode+",0"),"Practice behavior "+mode);
+                TrainingGround.tick(server);
+            }
+            suite.check(PracticeLab.action(p1,"stop") && p1.level().players().stream().noneMatch(PracticeLab::partner),
+                    "Training bot removed without a queue seat");
         }
 
         // p1, p2, p3, p4 co-start invite while p5 is 1 external waiter (4 vs 1 allowed).

@@ -99,7 +99,7 @@ public final class LobbyScreen extends PanelScreen {
         super.removed();
     }
     private void training() {
-        if (training) minecraft.setScreenAndShow(new TrainScreen(this));
+        if (training) minecraft.setScreenAndShow(new TrainingConsole(this,false));
         else SkillKeyGuide.before(this, () -> LobbyClient.send("train", ""));
     }
 
@@ -254,7 +254,7 @@ public final class LobbyScreen extends PanelScreen {
                 || spectate != canSpectate(s) || watching != (s != null && "watching".equals(s.reason()))
                 || !offer.equals(s == null ? "" : s.remakeOfferId())
                 || !party.members().equals(LobbyClient.party().members()) || party.invitation() != LobbyClient.party().invitation()) {
-            if (s != null && s.training() && !training) minecraft.setScreenAndShow(new TrainScreen(this));
+            if (s != null && s.training() && !training) minecraft.setScreenAndShow(new TrainingConsole(this,false));
             else rebuildWidgets();
             return;
         }
