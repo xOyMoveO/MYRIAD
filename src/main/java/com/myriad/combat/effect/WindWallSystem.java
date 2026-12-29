@@ -1,5 +1,6 @@
 package com.myriad.combat.effect;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityVfxGeometry;
@@ -73,7 +74,7 @@ public final class WindWallSystem {
         wall.flat = flat;
         wall.right = new Vec3(-flat.z, 0, flat.x); // 切线方向（垂直于视线）
         wall.baseY = player.getY();
-        wall.until = player.level().getGameTime() + duration;
+        wall.until = DuelClock.now(player) + duration;
         wall.slowEnemies = slowEnemies;
         wall.animTicks = ANIM_TICKS;
         boolean sulanWall = "sulan".equals(data.getCharacterId());
@@ -107,7 +108,7 @@ public final class WindWallSystem {
             return;
         }
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         if (now >= wall.until) {
             retireWall(player.getUUID(), wall);
             return;
@@ -218,7 +219,7 @@ public final class WindWallSystem {
         Wall hitWall = null;
         for (var entry : WALLS.entrySet()) {
             Wall wall = entry.getValue();
-            if (wall.level != caster.level() || wall.until <= caster.level().getGameTime() || entry.getKey().equals(caster.getUUID())) continue;
+            if (wall.level != caster.level() || wall.until <= DuelClock.now(caster) || entry.getKey().equals(caster.getUUID())) continue;
             if (!wallUsable(wall)) continue;
             ServerPlayer owner = wall.owner != null && !wall.owner.isRemoved()
                     ? wall.owner
@@ -288,10 +289,14 @@ public final class WindWallSystem {
         if (presentation != null) AbilityVisuals.emit(presentation, AbilityVfxGeometry.BURST,
                 at, at.add(normal), .55, angle, 8, false);
     }
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        for (var wall : WALLS.values()) if (wall.owner == previous) wall.owner = player;
+    }
+
     public static boolean blocksProjectile(ServerLevel level, Vec3 from, Vec3 to) {
-        long now = level.getGameTime();
         for (Wall wall : WALLS.values()) {
-            if (wall.level != level || now >= wall.until || !wallUsable(wall)) continue;
+            if (wall.level != level || !wallUsable(wall)
+                    || (wall.owner == null ? level.getGameTime() : DuelClock.now(wall.owner)) >= wall.until) continue;
             Vec3 hit = segmentHit(wall, from, to);
             if (hit == null) continue;
             level.sendParticles(ParticleTypes.CLOUD, hit.x, hit.y, hit.z,

@@ -9,5 +9,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(net.minecraft.world.entity.player.Player.class)
 public abstract class ServerPlayerTickMixin {
-    @Inject(method="tick",at=@At("HEAD")) private void myriad$before(CallbackInfo ci){if((Object)this instanceof ServerPlayer player)ServerCallbacks.beforePlayer(player);}
+    @Inject(method="tick", at=@At("HEAD"), cancellable=true)
+    private void myriad$before(CallbackInfo ci) {
+        if ((Object)this instanceof ServerPlayer player) {
+            if (com.myriad.game.duel.DuelCombat.frozen(player)) ci.cancel();
+            else ServerCallbacks.beforePlayer(player);
+        }
+    }
 }

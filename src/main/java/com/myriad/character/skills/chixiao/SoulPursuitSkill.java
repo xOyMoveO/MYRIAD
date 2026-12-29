@@ -75,7 +75,7 @@ public final class SoulPursuitSkill extends AbilitySkill {
         c.actionDash(c.forward(DASH_RANGE), DASH_TICKS, HIT_RADIUS, (target, first) -> {
             Vec3 contact = target.position().add(0, target.getBbHeight() * .48, 0);
             AbilityVisuals.targeted(c.player, new AbilityVfxPayload(c.player.getId(), -1, 8, c.skill.index(),
-                    AbilityVfxGeometry.BURST, contact, contact.add(c.forward(1)), .52f, 360, 5, c.now(), false), target);
+                    AbilityVfxGeometry.BURST, contact, contact.add(c.forward(1)), .52f, 360, 5, c.wallTime(), false), target);
             c.damage(target, DAMAGE.value(c), DAMAGE.kind());
             c.slow(target, SLOW, SLOW_TICKS);
             if (!heroHit[0] && c.hero(target)) {

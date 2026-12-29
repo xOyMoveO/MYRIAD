@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.Skill;
@@ -92,7 +93,7 @@ public final class RivetInputBuffer {
     public static Entry peek(ServerPlayer player) {
         if (player == null) return null;
         Window w = WINDOWS.get(player.getUUID());
-        return w == null ? null : w.peek(player.level().getGameTime());
+        return w == null ? null : w.peek(DuelClock.now(player));
     }
 
     private static boolean controlled(ServerPlayer player, PlayerData data) {
@@ -128,7 +129,7 @@ public final class RivetInputBuffer {
         PlayerData data = PlayerDataProvider.get(player);
         AbilitySkill w = resolveRivetSkill(data, CharacterType.SLOT_W);
         if (canBufferSkill(player, data, w) && isShortTransition(player, w)) {
-            window(player).offer(player.level().getGameTime(), Kind.DEPLOY_W, yawOffsetDeg);
+            window(player).offer(DuelClock.now(player), Kind.DEPLOY_W, yawOffsetDeg);
         }
         return false;
     }
@@ -143,7 +144,7 @@ public final class RivetInputBuffer {
         PlayerData data = PlayerDataProvider.get(player);
         if ("rivet".equals(data.getCharacterId()) && AbilityRuntime.valid(player)
                 && !controlled(player, data) && TacticalAnchor.anchor(player) != null) {
-            window(player).offer(player.level().getGameTime(), Kind.RECLAIM_W, 0f);
+            window(player).offer(DuelClock.now(player), Kind.RECLAIM_W, 0f);
         }
         return false;
     }
@@ -161,7 +162,7 @@ public final class RivetInputBuffer {
                 PlayerData data = PlayerDataProvider.get(player);
                 AbilitySkill q = resolveRivetSkill(data, CharacterType.SLOT_Q);
                 if (canBufferSkill(player, data, q) && isShortTransition(player, q)) {
-                    window(player).offer(player.level().getGameTime(), Kind.Q_TAP, 0f);
+                    window(player).offer(DuelClock.now(player), Kind.Q_TAP, 0f);
                 }
             }
             return false;
@@ -174,7 +175,7 @@ public final class RivetInputBuffer {
         PlayerData data = PlayerDataProvider.get(player);
         AbilitySkill q = resolveRivetSkill(data, CharacterType.SLOT_Q);
         if (canBufferSkill(player, data, q) && isShortTransition(player, q)) {
-            window(player).offer(player.level().getGameTime(), Kind.Q_CHARGE, 0f);
+            window(player).offer(DuelClock.now(player), Kind.Q_CHARGE, 0f);
         }
         return false;
     }
@@ -186,7 +187,7 @@ public final class RivetInputBuffer {
         }
         Window w = WINDOWS.get(player.getUUID());
         if (w != null) {
-            return w.upgradeQChargeToTap(player.level().getGameTime());
+            return w.upgradeQChargeToTap(DuelClock.now(player));
         }
         return false;
     }
@@ -215,7 +216,7 @@ public final class RivetInputBuffer {
             default -> null;
         };
         if (kind != null) {
-            window(player).offer(player.level().getGameTime(), kind, 0f);
+            window(player).offer(DuelClock.now(player), kind, 0f);
         }
     }
 
@@ -224,14 +225,14 @@ public final class RivetInputBuffer {
         if (player == null) return;
         PlayerData data = PlayerDataProvider.get(player);
         if (!"rivet".equals(data.getCharacterId()) || !AbilityRuntime.valid(player) || controlled(player, data)) return;
-        window(player).offer(player.level().getGameTime(), Kind.BASIC_FOLLOWUP, 0f);
+        window(player).offer(DuelClock.now(player), Kind.BASIC_FOLLOWUP, 0f);
     }
 
     public static boolean consumeBasicFollowupIfReady(ServerPlayer player) {
         if (player == null) return false;
         Window w = WINDOWS.get(player.getUUID());
         if (w == null) return false;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         Entry e = w.peek(now);
         if (e == null || e.kind() != Kind.BASIC_FOLLOWUP) return false;
         PlayerData data = PlayerDataProvider.get(player);
@@ -266,7 +267,7 @@ public final class RivetInputBuffer {
         if (player == null) return;
         Window w = WINDOWS.get(player.getUUID());
         if (w == null) return;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         Entry e = w.peek(now);
         if (e == null) return;
         PlayerData data = PlayerDataProvider.get(player);
@@ -343,7 +344,7 @@ public final class RivetInputBuffer {
             if (anchor == null) return false;
             var b = anchor.barricade() ? RivetBarricades.active(player) : null;
             if (anchor.barricade() && (b == null
-                    || player.level().getGameTime() - b.createdAt < TacticalAnchor.BARRICADE_RECLAIM_LOCK_TICKS)) {
+                    || DuelClock.now(player) - b.createdAt < TacticalAnchor.BARRICADE_RECLAIM_LOCK_TICKS)) {
                 return false;
             }
             return !TacticalAnchor.isReclaiming(player) && TacticalAnchor.canSeeOwnDevice(player, anchor, b);

@@ -104,7 +104,7 @@ public final class TrainingGround {
         if (target instanceof ServerPlayer other && !ModState.isActiveFor(other)) return false;
         if (!isTraining(actor.level())) {
             var match = GameManager.get();
-            if (target instanceof ServerPlayer other && match != null && match.isQueuedMatch())
+            if (target instanceof ServerPlayer other && match != null && (match.isQueuedMatch() || com.myriad.game.duel.Duels.active()))
                 return match.isParticipant(actor.getUUID()) == match.isParticipant(other.getUUID());
             return true;
         }

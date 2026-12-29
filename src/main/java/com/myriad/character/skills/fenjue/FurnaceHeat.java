@@ -1,5 +1,6 @@
 package com.myriad.character.skills.fenjue;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
@@ -97,7 +98,7 @@ public final class FurnaceHeat {
         if (!isFenjue(player)) return 0;
         State s = STATES.get(player.getUUID());
         if (s == null) return 0;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (s.lockUntil > now) return LOCKED_RED_HEAT;
         if (s.overheatUntil > now) return MAX_HEAT;
         return Math.clamp(s.heat, 0, MAX_HEAT);
@@ -107,7 +108,7 @@ public final class FurnaceHeat {
         if (!isFenjue(player)) return STATE_NORMAL;
         State s = STATES.get(player.getUUID());
         if (s == null) return STATE_NORMAL;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (s.lockUntil > now) return STATE_LOCKED_RED;
         if (s.overheatUntil > now) return STATE_OVERHEAT;
         return s.heat >= RED_BLADE_THRESHOLD ? STATE_RED_BLADE : STATE_NORMAL;
@@ -134,14 +135,14 @@ public final class FurnaceHeat {
         if (!isFenjue(player)) return 0;
         State s = STATES.get(player.getUUID());
         if (s == null) return 0;
-        return (int) Math.max(0, s.overheatUntil - player.level().getGameTime());
+        return (int) Math.max(0, s.overheatUntil - DuelClock.now(player));
     }
 
     public static int lockRemaining(ServerPlayer player) {
         if (!isFenjue(player)) return 0;
         State s = STATES.get(player.getUUID());
         if (s == null) return 0;
-        return (int) Math.max(0, s.lockUntil - player.level().getGameTime());
+        return (int) Math.max(0, s.lockUntil - DuelClock.now(player));
     }
 
     /** Marks a cast token as having executed in Red Blade / Overheat so post-vent hits still trigger Ember Burn. */
@@ -162,7 +163,7 @@ public final class FurnaceHeat {
     public static void touch(ServerPlayer player) {
         if (!isFenjue(player)) return;
         State s = stateOf(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         s.lastGainTick = now;
         s.nextDecayTick = now + DECAY_DELAY_TICKS + DECAY_INTERVAL_TICKS;
     }
@@ -185,7 +186,7 @@ public final class FurnaceHeat {
     public static void addHeat(ServerPlayer player, int amount) {
         if (!isFenjue(player) || amount <= 0) return;
         State s = stateOf(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (s.lockUntil > now) {
             s.heat = LOCKED_RED_HEAT;
             sync(player);
@@ -207,7 +208,7 @@ public final class FurnaceHeat {
     public static void setHeat(ServerPlayer player, int value) {
         if (!isFenjue(player)) return;
         State s = stateOf(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         int clamped = Math.clamp(value, 0, MAX_HEAT);
         if (s.lockUntil > now) {
             s.lockUntil = 0;
@@ -238,7 +239,7 @@ public final class FurnaceHeat {
     public static int ventHeat(ServerPlayer player, boolean respectLock) {
         if (!isFenjue(player)) return 0;
         State s = stateOf(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         int vented = heat(player);
         if (respectLock && s.lockUntil > now) {
             EmberBurnSkill.onVent(player);
@@ -264,7 +265,7 @@ public final class FurnaceHeat {
     public static void lockRedBlade(ServerPlayer player, int ticks) {
         if (!isFenjue(player)) return;
         State s = stateOf(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (s.overheatUntil > now) {
             s.overheatUntil = 0;
             removeOverheatModifiers(player);
@@ -342,7 +343,7 @@ public final class FurnaceHeat {
             return;
         }
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
 
         if (s.overheatUntil > 0 && now >= s.overheatUntil) {
             s.overheatUntil = 0;

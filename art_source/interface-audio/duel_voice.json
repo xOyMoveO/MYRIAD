@@ -1,0 +1,726 @@
+{
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "duel_announcer": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrxingyi-f28fb4709cee47d585357ff472efc772",
+      "voice_prompt": "三十五岁左右的女性斗场司仪，醇厚明亮的中低女声，胸腔共鸣扎实，声音上沿带清澈的金石亮度。久主持东方星穹仪典，威仪沉静，抬声能穿透远处看台。标准普通话，发音饱满清楚，短句落字干脆，宣布胜负时昂扬有力，赛前庄重从容。英文咬字自然准确。近麦干声，无混响。",
+      "preview_text": "星轨归位，四方肃静。诸位，请看斗场中央。胜负在此一决！",
+      "prefix": "myrxingyi",
+      "display_name": {
+        "zh_cn": "星穹斗场司仪",
+        "en_us": "Star Arena Announcer"
+      }
+    }
+  },
+  "sample_rate": 48000,
+  "clips": {
+    "zh_cn": {
+      "duel_zh_intro": {
+        "cuts": [
+          0.0,
+          2.5635,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "星穹斗场，第一回合！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。隆重宣布比赛开场，场地名后略顿，重读回合数，语气上扬。",
+            "seed": 4870,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 18,
+            "start_sample": 0,
+            "end_sample": 123048,
+            "trim_samples": [
+              8043,
+              136685
+            ],
+            "tempo": 1.051
+          }
+        ]
+      },
+      "duel_zh_fight": {
+        "cuts": [
+          2.5635,
+          3.84216667,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "开战！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。爆发力强，一声清晰有力的短促开战号令，收尾坚决。",
+            "seed": 4871,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 5,
+            "start_sample": 123048,
+            "end_sample": 184424,
+            "trim_samples": [
+              12707,
+              74083
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_warning": {
+        "cuts": [
+          3.84216667,
+          5.98020833,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "星环即将收缩！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。发出迫近的危险预警，语气紧迫，吐字清晰，不拖长音。",
+            "seed": 4872,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 13,
+            "start_sample": 184424,
+            "end_sample": 287050,
+            "trim_samples": [
+              13424,
+              116050
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_last": {
+        "cuts": [
+          5.98020833,
+          7.60045833,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "决战时刻！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。气势推向巅峰，声音开阔有力，重音落在决战上。",
+            "seed": 4873,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 9,
+            "start_sample": 287050,
+            "end_sample": 364822,
+            "trim_samples": [
+              11958,
+              89730
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_won": {
+        "cuts": [
+          7.60045833,
+          8.8026875,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "拿下一局！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。短促有力地宣布回合获胜，振奋而克制。",
+            "seed": 4874,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 9,
+            "start_sample": 364822,
+            "end_sample": 422529,
+            "trim_samples": [
+              9002,
+              66709
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_lost": {
+        "cuts": [
+          8.8026875,
+          10.18847917,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "对手拿下一局。",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。沉着平稳地宣布对方获胜，语尾坚定。",
+            "seed": 4875,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 13,
+            "start_sample": 422529,
+            "end_sample": 489047,
+            "trim_samples": [
+              4480,
+              70998
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_decider": {
+        "cuts": [
+          10.18847917,
+          11.41720833,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "最终回合！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。激昂宣告决胜回合，起音浑厚，重读最终回合。",
+            "seed": 4876,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 9,
+            "start_sample": 489047,
+            "end_sample": 548026,
+            "trim_samples": [
+              10399,
+              69378
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_replay": {
+        "cuts": [
+          11.41720833,
+          13.96883333,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "不分胜负，重新交锋！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。先果断宣告平局，略停，再提气宣布重新开战。",
+            "seed": 4877,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 18,
+            "start_sample": 548026,
+            "end_sample": 670504,
+            "trim_samples": [
+              4577,
+              139509
+            ],
+            "tempo": 1.10239
+          }
+        ]
+      },
+      "duel_zh_victory": {
+        "cuts": [
+          13.96883333,
+          15.48322917,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "胜利属于你！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。昂扬而庄重地向获胜者祝贺，声音响亮有穿透力。",
+            "seed": 4878,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 11,
+            "start_sample": 670504,
+            "end_sample": 743195,
+            "trim_samples": [
+              5430,
+              78121
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_defeat": {
+        "cuts": [
+          15.48322917,
+          17.82572917,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "惜败，来日再战。",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。平静宣布败局，略作停顿，后半句给出勉励。",
+            "seed": 4879,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 14,
+            "start_sample": 743195,
+            "end_sample": 855635,
+            "trim_samples": [
+              5102,
+              117542
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_draw": {
+        "cuts": [
+          17.82572917,
+          20.22385417,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "旗鼓相当，本场平局！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。郑重宣布两位选手打平，吐字清晰，稳稳落下。",
+            "seed": 4880,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 18,
+            "start_sample": 855635,
+            "end_sample": 970745,
+            "trim_samples": [
+              7714,
+              122824
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_round_over": {
+        "cuts": [
+          20.22385417,
+          21.4611875,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "本回合结束！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。向观众利落宣布本回合结束，清楚响亮。",
+            "seed": 4881,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 11,
+            "start_sample": 970745,
+            "end_sample": 1030137,
+            "trim_samples": [
+              2349,
+              61741
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_zh_over": {
+        "cuts": [
+          21.4611875,
+          22.78279167,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "胜负已分！",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。向看台宣告全场比赛结束，语势庄重有力。",
+            "seed": 4882,
+            "rate": 1.05,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 9,
+            "start_sample": 1030137,
+            "end_sample": 1093574,
+            "trim_samples": [
+              5431,
+              68868
+            ],
+            "tempo": 1.0
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "duel_en_intro": {
+        "cuts": [
+          22.78279167,
+          25.3475,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Star Arena. Round one!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。隆重宣布比赛开场，场地名后略顿，重读回合数，语气上扬。",
+            "seed": 5870,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 22,
+            "start_sample": 1093574,
+            "end_sample": 1216680,
+            "trim_samples": [
+              8277,
+              162766
+            ],
+            "tempo": 1.26217
+          }
+        ]
+      },
+      "duel_en_fight": {
+        "cuts": [
+          25.3475,
+          26.11697917,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Fight!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。爆发力强，一声清晰有力的短促开战号令，收尾坚决。",
+            "seed": 5871,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 6,
+            "start_sample": 1216680,
+            "end_sample": 1253615,
+            "trim_samples": [
+              33422,
+              70357
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_warning": {
+        "cuts": [
+          26.11697917,
+          27.80958333,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "The ring will close!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。发出迫近的危险预警，语气紧迫，吐字清晰，不拖长音。",
+            "seed": 5872,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 20,
+            "start_sample": 1253615,
+            "end_sample": 1334860,
+            "trim_samples": [
+              10303,
+              91548
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_last": {
+        "cuts": [
+          27.80958333,
+          29.2096875,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Final stand!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。气势推向巅峰，声音开阔有力，重音落在决战上。",
+            "seed": 5873,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 12,
+            "start_sample": 1334860,
+            "end_sample": 1402065,
+            "trim_samples": [
+              11366,
+              78571
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_won": {
+        "cuts": [
+          29.2096875,
+          30.31572917,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Round won!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。短促有力地宣布回合获胜，振奋而克制。",
+            "seed": 5874,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 10,
+            "start_sample": 1402065,
+            "end_sample": 1455155,
+            "trim_samples": [
+              11420,
+              64510
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_lost": {
+        "cuts": [
+          30.31572917,
+          31.82604167,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Round lost.",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。沉着平稳地宣布对方获胜，语尾坚定。",
+            "seed": 5875,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 11,
+            "start_sample": 1455155,
+            "end_sample": 1527650,
+            "trim_samples": [
+              8800,
+              81295
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_decider": {
+        "cuts": [
+          31.82604167,
+          33.16704167,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Final round!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。激昂宣告决胜回合，起音浑厚，重读最终回合。",
+            "seed": 5876,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 12,
+            "start_sample": 1527650,
+            "end_sample": 1592018,
+            "trim_samples": [
+              3453,
+              67821
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_replay": {
+        "cuts": [
+          33.16704167,
+          35.32354167,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "A tie. Fight again!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。先果断宣告平局，略停，再提气宣布重新开战。",
+            "seed": 5877,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 19,
+            "start_sample": 1592018,
+            "end_sample": 1695530,
+            "trim_samples": [
+              4797,
+              108309
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_victory": {
+        "cuts": [
+          35.32354167,
+          37.38822917,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Victory is yours!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。昂扬而庄重地向获胜者祝贺，声音响亮有穿透力。",
+            "seed": 5878,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 17,
+            "start_sample": 1695530,
+            "end_sample": 1794635,
+            "trim_samples": [
+              11502,
+              110607
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_defeat": {
+        "cuts": [
+          37.38822917,
+          39.89777083,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Defeat. Rise again.",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。平静宣布败局，略作停顿，后半句给出勉励。",
+            "seed": 5879,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 19,
+            "start_sample": 1794635,
+            "end_sample": 1915093,
+            "trim_samples": [
+              5020,
+              125478
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_draw": {
+        "cuts": [
+          39.89777083,
+          41.57045833,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "The match is a draw!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。郑重宣布两位选手打平，吐字清晰，稳稳落下。",
+            "seed": 5880,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 20,
+            "start_sample": 1915093,
+            "end_sample": 1995382,
+            "trim_samples": [
+              4352,
+              84641
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_round_over": {
+        "cuts": [
+          41.57045833,
+          42.94422917,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "Round over!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。向观众利落宣布本回合结束，清楚响亮。",
+            "seed": 5881,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 11,
+            "start_sample": 1995382,
+            "end_sample": 2061323,
+            "trim_samples": [
+              13134,
+              79075
+            ],
+            "tempo": 1.0
+          }
+        ]
+      },
+      "duel_en_over": {
+        "cuts": [
+          42.94422917,
+          44.83279167,
+          0.008,
+          0.024
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "text": "The match is over!",
+            "instruction": "以星穹斗场司仪的庄重口吻播报，声音凝练，咬字清晰。向看台宣告全场比赛结束，语势庄重有力。",
+            "seed": 5882,
+            "rate": 1.06,
+            "pitch": 1.0,
+            "volume": 44,
+            "characters": 18,
+            "start_sample": 2061323,
+            "end_sample": 2151974,
+            "trim_samples": [
+              10325,
+              100976
+            ],
+            "tempo": 1.0
+          }
+        ]
+      }
+    }
+  }
+}

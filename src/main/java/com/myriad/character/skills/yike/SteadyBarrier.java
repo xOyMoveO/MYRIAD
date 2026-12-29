@@ -1,4 +1,5 @@
 package com.myriad.character.skills.yike;
+import com.myriad.game.duel.DuelClock;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 
@@ -46,12 +47,12 @@ public final class SteadyBarrier extends AbilitySkill {
     }
     @Override public void release(AbilityRuntime.Cast c){}
     private static State sample(ServerPlayer p){
-        long now=p.level().getGameTime();var s=STATES.computeIfAbsent(p.getUUID(),u->{var n=new State();n.started=now;n.position=p.position();return n;});
+        long now=DuelClock.now(p);var s=STATES.computeIfAbsent(p.getUUID(),u->{var n=new State();n.started=now;n.position=p.position();return n;});
         if(now!=s.last){double distance=p.position().subtract(s.position).multiply(1,0,1).length();s.path.addLast(new Step(now,distance));s.position=p.position();s.last=now;}
         while(!s.path.isEmpty()&&s.path.peekFirst().time<=now-PATH_WINDOW_TICKS)s.path.removeFirst();return s;
     }
-    public static boolean ready(ServerPlayer p){var s=sample(p);return p.level().getGameTime()-s.started>=PATH_WINDOW_TICKS&&p.level().getGameTime()>=s.ready&&s.path.stream().mapToDouble(Step::distance).sum()<=MAX_PATH_BLOCKS + 1E-6;}
-    public static int cooldown(ServerPlayer p){var s=STATES.get(p.getUUID());return s==null?0:(int)Math.max(0,s.ready-p.level().getGameTime());}
+    public static boolean ready(ServerPlayer p){var s=sample(p);return DuelClock.now(p)-s.started>=PATH_WINDOW_TICKS&&DuelClock.now(p)>=s.ready&&s.path.stream().mapToDouble(Step::distance).sum()<=MAX_PATH_BLOCKS + 1E-6;}
+    public static int cooldown(ServerPlayer p){var s=STATES.get(p.getUUID());return s==null?0:(int)Math.max(0,s.ready-DuelClock.now(p));}
     private static boolean nearFriendlyPrism(ServerPlayer p){
         double maxSqr = PRISM_RESONANCE_RADIUS * PRISM_RESONANCE_RADIUS;
         for(var prism : RefractionPrisms.active(p)){

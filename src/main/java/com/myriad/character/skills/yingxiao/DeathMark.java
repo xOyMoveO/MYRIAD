@@ -1,5 +1,6 @@
 package com.myriad.character.skills.yingxiao;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
@@ -84,7 +85,7 @@ public final class DeathMark {
         if (owner == null || target == null || !target.isAlive() || owner.level() != target.level()) return;
         if (!AbilityRuntime.valid(owner) || !"yingxiao".equals(PlayerDataProvider.get(owner).getCharacterId())) return;
         ServerLevel level = owner.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(owner);
         Mark mark = new Mark(owner.getUUID(), target.getUUID(), level, rank, now);
         MARKS.put(owner.getUUID(), mark);
         syncHud(owner, PlayerDataProvider.get(owner), mark, now);
@@ -97,14 +98,14 @@ public final class DeathMark {
         Mark mark = MARKS.get(owner.getUUID());
         return mark != null && mark.targetId.equals(target.getUUID())
                 && mark.level == owner.level() && target.isAlive()
-                && owner.level().getGameTime() < mark.expiresAt;
+                && DuelClock.now(owner) < mark.expiresAt;
     }
 
     public static void recordDirectPhysicalHit(ServerPlayer owner, LivingEntity target, float actualDamage, boolean backstab) {
         if (owner == null || target == null || actualDamage <= 0) return;
         Mark mark = MARKS.get(owner.getUUID());
         if (mark == null || !mark.targetId.equals(target.getUUID()) || mark.level != owner.level()) return;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         if (now >= mark.expiresAt) return;
 
         float mitigation = Math.max(0.05f, DamageCalc.applyMitigation(owner, target, 1.0f, DamageCalc.Kind.PHYSICAL));
@@ -127,7 +128,7 @@ public final class DeathMark {
             clear(owner);
             return;
         }
-        long now = mark.level.getGameTime();
+        long now = DuelClock.now(owner);
         if (now >= mark.expiresAt) {
             MARKS.remove(owner.getUUID());
             clearHud(owner, data);
@@ -155,13 +156,13 @@ public final class DeathMark {
         var feet = target.position();
         int life = Math.min(5, remaining);
         var packet = new AbilityVfxPayload(c.player.getId(), target.getId(), 0, 6, SEAL,
-                feet, feet.add(0, 0, 1), .78f, signal, life, now, false);
+                feet, feet.add(0, 0, 1), .78f, signal, life, c.wallTime(), false);
         AbilityVisuals.broadcast(c.player, packet, viewer -> viewer != target
                 && VisionSystem.canSee(viewer, target) && viewer.hasLineOfSight(target));
         if (target instanceof ServerPlayer victim) {
             // Remain readable after a return or concealment without sending the attacker's position or heading.
             Packets.sendToPlayer(victim, new AbilityVfxPayload(victim.getId(), victim.getId(), 0, 6, SEAL,
-                    feet, feet.add(0, 0, 1), .78f, signal, life, now, true));
+                    feet, feet.add(0, 0, 1), .78f, signal, life, c.wallTime(), true));
         }
     }
 

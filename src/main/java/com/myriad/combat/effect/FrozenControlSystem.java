@@ -1,5 +1,6 @@
 package com.myriad.combat.effect;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.combat.SkillTargets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,7 +43,7 @@ public final class FrozenControlSystem {
     /** 施加定时冻结并绑定浮冰展示；使用真实游戏时间到期。 */
     public static void apply(ServerLevel level, ServerPlayer owner, LivingEntity target, int duration) {
         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, 255, false, false, false));
-        FROZEN_TARGETS.put(target.getUUID(), new FrozenState(owner.getUUID(), level.getGameTime() + duration));
+        FROZEN_TARGETS.put(target.getUUID(), new FrozenState(owner.getUUID(), DuelClock.now(target) + duration));
         spawnFrozenVisual(level, owner.getUUID(), target);
     }
 
@@ -62,7 +63,7 @@ public final class FrozenControlSystem {
                         new Vector3f(.48F, .48F, .48F), new Quaternionf()));
                 display.setGlowColorOverride(-16736001);
                 display.setPos(target.getX(), target.getY(), target.getZ());
-                level.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(display));
+                level.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(display, owner));
                 blocks.add(display);
             }
         }
@@ -71,7 +72,7 @@ public final class FrozenControlSystem {
 
     /** 每刻将冰块展示实体贴合目标；冰冻消失时立即回收，避免残留实体。 */
     public static void tick(ServerPlayer player, ServerLevel level) {
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         java.util.Iterator<Map.Entry<UUID, FrozenVisual>> iterator = FROZEN_VISUALS.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<UUID, FrozenVisual> entry = iterator.next();

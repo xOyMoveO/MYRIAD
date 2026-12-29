@@ -35,7 +35,7 @@ public final class SwordVisuals {
         if (player.connection == null) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
                 net.minecraft.core.Holder.direct(sound), SoundSource.PLAYERS, player.getX(), player.getEyeY(),
-                player.getZ(), .42f, pitch, c.now()));
+                player.getZ(), .42f, pitch, c.wallTime()));
     }
 
     static void embeddedSpawn(Cast c, EmbeddedSwords.Sword sword) {

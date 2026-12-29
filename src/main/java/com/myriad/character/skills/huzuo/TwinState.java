@@ -1,5 +1,6 @@
 package com.myriad.character.skills.huzuo;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -28,7 +29,7 @@ public final class TwinState {
     static final Map<UUID,TwinState> ACTIVE=new HashMap<>();
     private static long epoch;
     static long newEpoch() { return ++epoch; }
-    final ServerPlayer p;
+    ServerPlayer p;
     final PlayerData data;
     final ServerLevel level;
     final Duet.Chain chain=new Duet.Chain();
@@ -175,9 +176,33 @@ public final class TwinState {
         s.update();
     }
     public static void finishTick(net.minecraft.server.MinecraftServer server) {
-        for (var s:List.copyOf(ACTIVE.values())) if (s.level.getServer()==server) s.solo.resolve();
+        for (var s : List.copyOf(ACTIVE.values())) {
+            if (s.level.getServer() == server && !com.myriad.game.duel.Duels.participant(s.p.getUUID())) s.solo.resolve();
+        }
     }
-    long now() { return level.getGameTime(); }
+
+    public static void finishDuelTick(ServerPlayer player) {
+        var s = ACTIVE.get(player.getUUID());
+        if (s != null && s.p == player) s.solo.resolve();
+    }
+
+    public static void reconnect(ServerPlayer oldPlayer, ServerPlayer player) {
+        for (var s : ACTIVE.values()) {
+            if (s.p == oldPlayer) {
+                s.p = player;
+                s.sequence = newEpoch();
+                s.lastInput = 0;
+                s.stats();
+            }
+            if (s.solo.killer == oldPlayer) s.solo.killer = player;
+            if (s.solo.last == oldPlayer) s.solo.last = player;
+            if (s.show != null && s.show.target == oldPlayer) s.show.target = player;
+            if (s.rope == oldPlayer) s.rope = player;
+            var mark = s.chain.marks.remove(oldPlayer);
+            if (mark != null) s.chain.marks.put(player, mark);
+        }
+    }
+    long now() { return DuelClock.now(p); }
     int rank(int index) { return data.skillLevel(node(index).getId()); }
     static AbilitySkill node(int i) { return FirstGroupSkills.node("huzuo",i); }
     Cast context(int i) { return AbilityRuntime.context(p,node(i)); }
@@ -220,6 +245,7 @@ public final class TwinState {
     void learn(int step) { if (step==lesson && TrainingGround.isTraining(p)) lesson++; }
     Vec3 forward() { return Vec3.directionFromRotation(0,p.getYRot()); }
     Vec3 home() {
+        if (com.myriad.game.duel.Duels.participant(p.getUUID())) return null;
         var pos=TrainingGround.isTraining(p)?TrainingGroundMap.SPAWN:LaneSystem.fountainPoint(data.getFaction());
         return pos==null?null:Vec3.atBottomCenterOf(pos);
     }
@@ -228,6 +254,9 @@ public final class TwinState {
         return base!=null && base.distanceToSqr(at)<=Math.pow(TrainingGround.isTraining(p)?2:LaneSystem.FOUNTAIN_RADIUS,2);
     }
     boolean legal(Vec3 at) {
+        if (com.myriad.game.duel.Duels.participant(p.getUUID())) {
+            return at != null && com.myriad.game.duel.DuelArena.allowed(at) && AbilityTargeting.canStand(p, at);
+        }
         return at!=null && (TrainingMode.isEnabled(p) || !MatchArena.isArenaLevel(level) || MapSystem.contains(at.x,at.z))
                 && AbilityTargeting.canStand(p,at);
     }

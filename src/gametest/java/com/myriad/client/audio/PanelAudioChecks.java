@@ -27,8 +27,9 @@ public final class PanelAudioChecks {
         } catch (IOException ex) {
             throw new AssertionError("Reading interface audio definitions", ex);
         }
-        a.assertTrue(SettingsAudio.CHANNELS.size() == 10 && new HashSet<>(SettingsAudio.CHANNELS).size() == 10,
-                "Ten independent MYRIAD mix controls");
+        a.assertTrue(SettingsAudio.CHANNELS.size() == 11 && new HashSet<>(SettingsAudio.CHANNELS).size() == 11
+                && SettingsAudio.CHANNELS.contains(Option.DUEL_VOLUME),
+                "Eleven independent MYRIAD mix controls");
         for (var key : SettingsAudio.CHANNELS) {
             var id = SettingsAudio.event(key, "tianxing").location();
             a.assertTrue(SettingsCatalog.get(key.name()).group() == SettingsCatalog.Group.SOUND
@@ -36,6 +37,17 @@ public final class PanelAudioChecks {
             a.assertTrue(!"myriad".equals(id.getNamespace()) || definitions.has(id.getPath()),
                     "Audition uses an existing event " + id);
         }
+        for (var cue : java.util.List.of("intro", "fight", "warning", "last", "won", "lost",
+                "decider", "replay", "victory", "defeat", "draw", "round_over", "over")) {
+            for (var language : java.util.List.of("zh", "en")) {
+                var event = Identifier.parse("myriad:duel_" + language + "_" + cue);
+                checkFiles(a, definitions, event, false);
+                a.assertTrue(definitions.getAsJsonObject(event.getPath()).get("subtitle").getAsString()
+                        .equals("myriad.duel.voice." + cue), "Duel caption follows the original event " + event);
+            }
+        }
+        for (var cue : java.util.List.of("cheer", "ring", "stands"))
+            checkFiles(a, definitions, Identifier.parse("myriad:duel_" + cue), false);
         a.assertTrue(SettingsAudio.source(Option.LOBBY_BGM) == SoundSource.RECORDS
                 && SettingsAudio.source(Option.MATCH_BGM) == SoundSource.RECORDS
                 && SettingsAudio.source(Option.SELF_VOLUME) == SoundSource.PLAYERS

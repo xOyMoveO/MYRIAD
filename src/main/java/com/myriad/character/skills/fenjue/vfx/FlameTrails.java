@@ -1,5 +1,6 @@
 package com.myriad.character.skills.fenjue.vfx;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.skills.fenjue.FlameSlashAim;
 import com.myriad.character.skills.fenjue.FurnaceFeedback;
 import com.myriad.character.ability.AbilityRuntime;
@@ -96,7 +97,7 @@ public final class FlameTrails {
     public static Trail spawn(Cast cast, Vec3 start, Vec3 end, boolean magma, float baseTickDamage) {
         if (cast == null || start == null || end == null || !AbilityRuntime.valid(cast.player)) return null;
         ServerLevel level = (ServerLevel) cast.player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(cast.player);
         float damage = baseTickDamage * (magma ? MAGMA_DAMAGE_MULTIPLIER : 1.0f);
         Trail trail = new Trail(nextVisualId(), cast.player, level,
                 start, end, magma, damage, now, now + DURATION_TICKS);
@@ -111,7 +112,7 @@ public final class FlameTrails {
         List<Trail> list = TRAILS.get(player.getUUID());
         if (list == null || list.isEmpty()) return List.of();
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         list.removeIf(t -> {
             if (t.level == level && now < t.expiresAt) return false;
             end(t, t.level == level ? FlameRouteVfx.COOL : 0);
@@ -137,7 +138,7 @@ public final class FlameTrails {
         List<Trail> list = TRAILS.get(cast.player.getUUID());
         if (list == null || list.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(cast.player);
         AABB expanded = sweep.bounds().inflate(HALF_WIDTH, 1.5, HALF_WIDTH);
         List<Trail> matched = new ArrayList<>();
         Iterator<Trail> it = list.iterator();
@@ -166,7 +167,7 @@ public final class FlameTrails {
         List<Trail> list = TRAILS.get(cast.player.getUUID());
         if (list == null || list.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(cast.player);
         double maxDist = halfWidth + HALF_WIDTH;
         List<Trail> matched = new ArrayList<>();
         Iterator<Trail> it = list.iterator();
@@ -195,7 +196,7 @@ public final class FlameTrails {
         List<Trail> list = TRAILS.get(cast.player.getUUID());
         if (list == null || list.isEmpty()) return 0;
         ServerLevel level = (ServerLevel) cast.player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(cast.player);
         double limit = radius + HALF_WIDTH;
         List<Trail> matched = new ArrayList<>();
         Iterator<Trail> it = list.iterator();
@@ -224,7 +225,7 @@ public final class FlameTrails {
         List<Trail> list = TRAILS.get(player.getUUID());
         if (list == null || list.isEmpty()) return;
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         AbilitySkill wSkill = FirstGroupSkills.node("fenjue", 3);
         Cast wCast = wSkill == null ? null : AbilityRuntime.context(player, wSkill);
 

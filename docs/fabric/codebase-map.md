@@ -15,6 +15,7 @@
 | `combat/` | 普攻、弹体、命中与结算。查 `DamageCalc`、`DamageEventSystem`、`IncomingDamage`、`CombatImpactFeedback` |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | `PlayerCues` 按观察权限分发用药与回城声画。玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
+| `game/duel/` | 星穹斗场。开局仲裁 `DuelLobby`，整场与回合 `Duels`、`DuelSeries`，场地、构筑、局部时钟、战斗、AI、战报与离线补发 |
 | `game/` | 对局总控、活局与冻结席位同步（`GameManager.rosterView`）、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/ai/` | AI 席位、选角、请求、生命周期与遥测。查 `AiHeroPool`、`AiActionGateway`、`AiMatchRuntime` 和 [AI 整局记录](../../tools/balance/replay/AI_MATCHES.md#小野和中野) `AiMatchTelemetry` |
 | `game/ai/engine/` | 感知、导航与微操。查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine` 和 `AiSchedulerBudget` |
@@ -33,6 +34,7 @@
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。原生控件外观查 `Astral*Mixin` |
+| `client/duel/` | 1v1 入口、盲选、观战、HUD、看台、司仪和战报。备战页见 `client/gui/lobby/DuelBuildScreen` |
 | `client/` | 客户端全局状态、准星反馈 `HitFeedback`、对局音乐 `MatchBgm`、皮肤与信号 |
 | `client/audio/` | 界面与场景声音 `PanelAudio`、信号音与字幕 `SignalAudio`。[音频制作与验收](../../art_source/interface-audio/README.md) |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
@@ -63,6 +65,7 @@
 | --- | --- |
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
 | `game/ai/tactics/` | `AiLaneEconomyChecks` 核对 AI 对兵线和营地收入的估算，与 `ai_strategy` 同跑 |
+| `game/duel/` | 1v1 赛制、匹配、局部暂停与整场集成测试。场地、构筑、AI 和战报的专项检查见 `game/match/Duel*Checks` |
 | `game/match/` | 对局、大厅、训练与 AI 回归。查 `AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks`、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
@@ -96,7 +99,7 @@
 | `balance/calibration/` | 连招、阵容评估与角色编辑器。查 `replay_registry.py`、`evaluate_roster.py` 和 `build_role_editor.py` |
 | `balance/replay/` | [六席 AI 对局](../../tools/balance/replay/AI_MATCHES.md)、[匿名真人样本](../../tools/balance/replay/HUMAN_REFERENCE.md)、阵容与受压复测 |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
-| `arena-check/` | [樱隙前线](../verification/cherry-frontline.md)、大厅与训练场。建图 `build_cherry_frontline.py`、打包 `package_cherry_scaled.py`、[实图准备](../../tools/balance/replay/AI_MATCHES.md#使用指定地图) |
+| `arena-check/` | [星穹斗场双地图](../../maps/duel-arena/README.md)建图 `duel_terrain.py`、合包与复核 `package_duel.py`。[樱隙前线](../verification/cherry-frontline.md)、大厅与训练场。建图 `build_cherry_frontline.py`、打包 `package_cherry_scaled.py`、[实图准备](../../tools/balance/replay/AI_MATCHES.md#使用指定地图) |
 | `assets/models/` | 角色、小兵、特效资产。查 `render_bbmodel.py`、`build_classic_monsters.py` 与各角色 `build_*.py` |
 | `assets/weapons/` | 武器与弹体模型生成、材质烘焙和 GUI 物品定义。查 `finish_weapons.py` |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |

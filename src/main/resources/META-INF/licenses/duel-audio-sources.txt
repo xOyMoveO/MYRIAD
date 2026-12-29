@@ -1,0 +1,17 @@
+MYRIAD / Star Arena
+
+The effects in sounds/duel/stands.ogg, cheer.ogg and ring.ogg are original
+OpenAI Sound effects created for this arena. They contain distant crowd
+ambience, a single audience cheer and a metallic warning. The ambient
+loop uses a half-second equal-power crossfade. No music is included.
+
+The thirteen pairs of zh_*.ogg and en_*.ogg clips are original arena
+announcements synthesized with Alibaba Cloud Model Studio in Beijing,
+using qwen-audio-3.1-tts-plus. Star Arena Announcer is an original,
+dedicated voice designed from a text description (prefix myrxingyi).
+No reference recordings or real-person voice imitations were used.
+The same low female voice performs both languages. The edited master
+and cue sheet are in art_source/interface-audio/duel_voice.{flac,json}.
+Each clip is trimmed and levelled. The longer calls were adjusted to fit
+their caption windows while retaining pitch. All 29 game assets are mono
+48 kHz Vorbis. No runtime cloud service is required.

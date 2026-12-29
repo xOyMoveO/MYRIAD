@@ -388,6 +388,12 @@ public final class AiArenaNavGrid {
         List<Vec3> anchors = new ArrayList<>();
         // Seats and combatants do not exist yet at the start of a draft. The layout and the
         // configured camp sites are already fixed. Never inspect hidden live occupants here.
+        if (com.myriad.game.duel.Duels.active()) {
+            var center = com.myriad.game.duel.DuelArena.center();
+            int edge = com.myriad.game.duel.DuelArena.RADIUS + 2;
+            return new AiArenaNavGrid(level.dimension(), Mth.floor(center.x) - edge,
+                    Mth.floor(center.z) - edge, 2 * edge + 1, 2 * edge + 1, Mth.floor(center.y));
+        }
         if (obs == null) {
             for (Faction side : List.of(Faction.GUARDIAN, Faction.DESTRUCTION)) {
                 BlockPos base = LaneSystem.respawnPoint(side);

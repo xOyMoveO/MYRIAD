@@ -50,13 +50,13 @@ public final class BattleControls {
 
     public static boolean mapHeld() {
         var mc = Minecraft.getInstance();
-        if (!MAP.isDown() || TacticalMapInput.isOpen() || MatchScene.cinematic() || mc.gui.screen() != null) return false;
+        if (com.myriad.client.duel.DuelClient.active() || !MAP.isDown() || TacticalMapInput.isOpen() || MatchScene.cinematic() || mc.gui.screen() != null) return false;
         var key = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(MAP);
         return !key.equals(InputConstants.UNKNOWN) && TacticalMapKeys.conflict(mc.options, key, true) == null;
     }
 
     public static boolean tryUpgrade(int slot) {
-        if (slot < 0 || slot > 3 || !UPGRADE.isDown() || MatchScene.cinematic()
+        if (com.myriad.client.duel.DuelClient.active() || slot < 0 || slot > 3 || !UPGRADE.isDown() || MatchScene.cinematic()
                 || Minecraft.getInstance().gui.screen() != null
                 || !FirstGroupSkills.active(ClientDataHolder.characterId())) return false;
         FirstGroupScreen.upgrade(slot);

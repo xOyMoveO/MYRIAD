@@ -3732,5 +3732,176 @@
         "name": "myriad:dialogue_en/interface/voice_yinzhe_mvp"
       }
     ]
+  },
+  "duel_zh_intro": {
+    "subtitle": "myriad.duel.voice.intro",
+    "sounds": [
+      "myriad:duel/zh_intro"
+    ]
+  },
+  "duel_zh_fight": {
+    "subtitle": "myriad.duel.voice.fight",
+    "sounds": [
+      "myriad:duel/zh_fight"
+    ]
+  },
+  "duel_zh_warning": {
+    "subtitle": "myriad.duel.voice.warning",
+    "sounds": [
+      "myriad:duel/zh_warning"
+    ]
+  },
+  "duel_zh_last": {
+    "subtitle": "myriad.duel.voice.last",
+    "sounds": [
+      "myriad:duel/zh_last"
+    ]
+  },
+  "duel_zh_won": {
+    "subtitle": "myriad.duel.voice.won",
+    "sounds": [
+      "myriad:duel/zh_won"
+    ]
+  },
+  "duel_zh_lost": {
+    "subtitle": "myriad.duel.voice.lost",
+    "sounds": [
+      "myriad:duel/zh_lost"
+    ]
+  },
+  "duel_zh_decider": {
+    "subtitle": "myriad.duel.voice.decider",
+    "sounds": [
+      "myriad:duel/zh_decider"
+    ]
+  },
+  "duel_zh_replay": {
+    "subtitle": "myriad.duel.voice.replay",
+    "sounds": [
+      "myriad:duel/zh_replay"
+    ]
+  },
+  "duel_zh_victory": {
+    "subtitle": "myriad.duel.voice.victory",
+    "sounds": [
+      "myriad:duel/zh_victory"
+    ]
+  },
+  "duel_zh_defeat": {
+    "subtitle": "myriad.duel.voice.defeat",
+    "sounds": [
+      "myriad:duel/zh_defeat"
+    ]
+  },
+  "duel_zh_draw": {
+    "subtitle": "myriad.duel.voice.draw",
+    "sounds": [
+      "myriad:duel/zh_draw"
+    ]
+  },
+  "duel_zh_round_over": {
+    "subtitle": "myriad.duel.voice.round_over",
+    "sounds": [
+      "myriad:duel/zh_round_over"
+    ]
+  },
+  "duel_zh_over": {
+    "subtitle": "myriad.duel.voice.over",
+    "sounds": [
+      "myriad:duel/zh_over"
+    ]
+  },
+  "duel_en_intro": {
+    "subtitle": "myriad.duel.voice.intro",
+    "sounds": [
+      "myriad:duel/en_intro"
+    ]
+  },
+  "duel_en_fight": {
+    "subtitle": "myriad.duel.voice.fight",
+    "sounds": [
+      "myriad:duel/en_fight"
+    ]
+  },
+  "duel_en_warning": {
+    "subtitle": "myriad.duel.voice.warning",
+    "sounds": [
+      "myriad:duel/en_warning"
+    ]
+  },
+  "duel_en_last": {
+    "subtitle": "myriad.duel.voice.last",
+    "sounds": [
+      "myriad:duel/en_last"
+    ]
+  },
+  "duel_en_won": {
+    "subtitle": "myriad.duel.voice.won",
+    "sounds": [
+      "myriad:duel/en_won"
+    ]
+  },
+  "duel_en_lost": {
+    "subtitle": "myriad.duel.voice.lost",
+    "sounds": [
+      "myriad:duel/en_lost"
+    ]
+  },
+  "duel_en_decider": {
+    "subtitle": "myriad.duel.voice.decider",
+    "sounds": [
+      "myriad:duel/en_decider"
+    ]
+  },
+  "duel_en_replay": {
+    "subtitle": "myriad.duel.voice.replay",
+    "sounds": [
+      "myriad:duel/en_replay"
+    ]
+  },
+  "duel_en_victory": {
+    "subtitle": "myriad.duel.voice.victory",
+    "sounds": [
+      "myriad:duel/en_victory"
+    ]
+  },
+  "duel_en_defeat": {
+    "subtitle": "myriad.duel.voice.defeat",
+    "sounds": [
+      "myriad:duel/en_defeat"
+    ]
+  },
+  "duel_en_draw": {
+    "subtitle": "myriad.duel.voice.draw",
+    "sounds": [
+      "myriad:duel/en_draw"
+    ]
+  },
+  "duel_en_round_over": {
+    "subtitle": "myriad.duel.voice.round_over",
+    "sounds": [
+      "myriad:duel/en_round_over"
+    ]
+  },
+  "duel_en_over": {
+    "subtitle": "myriad.duel.voice.over",
+    "sounds": [
+      "myriad:duel/en_over"
+    ]
+  },
+  "duel_cheer": {
+    "sounds": [
+      "myriad:duel/cheer"
+    ]
+  },
+  "duel_stands": {
+    "sounds": [
+      "myriad:duel/stands"
+    ]
+  },
+  "duel_ring": {
+    "sounds": [
+      "myriad:duel/ring"
+    ]
   }
 }

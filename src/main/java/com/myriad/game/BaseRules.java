@@ -1,5 +1,6 @@
 package com.myriad.game;
 import com.myriad.game.arena.MatchArena;
+import com.myriad.game.duel.Duels;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.game.training.TrainingGround;
@@ -29,12 +30,14 @@ public final class BaseRules {
                 && player.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(base)) <= SHOP_RADIUS * SHOP_RADIUS;
     }
     public static boolean canBuyAttributes(ServerPlayer player) {
+        if (Duels.participant(player.getUUID())) return false;
         if (GameManager.get() != null && GameManager.get().canPrepare(player)) return true;
         return TrainingGround.canFight(player) && (TrainingMode.isEnabled(player)
                 || HeroRespawnSystem.isWaiting(player) || player.isAlive() && !player.isSpectator());
     }
 
     public static boolean canBuySupplies(ServerPlayer player) {
+        if (Duels.participant(player.getUUID())) return false;
         if (com.myriad.game.intro.Trial.owns(player)) return player.isAlive() && player.getZ() < 26;
         if (GameManager.get() != null && GameManager.get().canPrepare(player)) return true;
         return TrainingGround.canFight(player) && (TrainingMode.isEnabled(player)
@@ -55,6 +58,13 @@ public final class BaseRules {
     }
 
     public static void tick(ServerPlayer player){
+        if (Duels.participant(player.getUUID())) {
+            var s = STATES.computeIfAbsent(player.getUUID(), id -> new State());
+            if (s.inside || s.until != 0) stop(player, s);
+            s.inside = false;
+            syncShopAccess(player, s);
+            return;
+        }
         RecallSystem.tick(player);
         long now=player.level().getGameTime();var s=STATES.computeIfAbsent(player.getUUID(),id->new State());
         boolean inside = inside(player, LaneSystem.respawnPoint(factionOf(player)));

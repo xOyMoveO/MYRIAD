@@ -68,6 +68,7 @@ public final class LobbyClient {
         AiInvitation.register();
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.LobbyPeople.TYPE, (payload,context)->{
             if(context.client().gui.screen() instanceof com.myriad.client.gui.lobby.ProfileScreen page) page.receive(payload);
+            else if(context.client().gui.screen() instanceof com.myriad.client.duel.DuelLobby page) page.receive(payload);
         });
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.WatchInfo.TYPE, (payload, context) -> {
             if (context.client().gui.screen() instanceof com.myriad.client.gui.lobby.WatchScreen page)
@@ -107,10 +108,11 @@ public final class LobbyClient {
             var mc = context.client();
             var screen = mc.gui.screen();
             if ("realm_clear".equals(snapshot.reason())) {
+                com.myriad.client.duel.DuelClient.reset();
                 MatchBgm.reset();
                 com.myriad.client.state.MatchResultsStore.clear();
                 clear();
-                if (screen instanceof LobbyScreen || screen instanceof AiLobbyScreen
+                if (com.myriad.client.duel.DuelClient.owns(screen) || screen instanceof LobbyScreen || screen instanceof AiLobbyScreen
                         || screen instanceof HeroArchiveScreen || screen instanceof PartyScreen
                         || screen instanceof DraftScreen || screen instanceof MatchOfferScreen
                         || screen instanceof com.myriad.client.gui.lobby.TrainScreen) {
@@ -163,7 +165,7 @@ public final class LobbyClient {
         Packets.sendToServer(new AiLobbyActionPayload(action, token, splitMode, configJson));
     }
     public static boolean drafting() {
-        return current != null && current.participant() && !current.picker().isEmpty();
+        return !com.myriad.client.duel.DuelClient.active() && current != null && current.participant() && !current.picker().isEmpty();
     }
 
     public static int preparationSeconds() {

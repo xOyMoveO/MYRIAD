@@ -1,5 +1,6 @@
 package com.myriad.character.skills.chixiao;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
@@ -157,7 +158,7 @@ public final class ChixiaoValor {
         State s = state(player);
         s.valor = Math.clamp(amount, 0.0, MAX_VALOR);
         if (s.valor > 0) {
-            long now = player.level().getGameTime();
+            long now = DuelClock.now(player);
             s.lastCombatTick = now;
             s.lastDecayTick = now;
         }
@@ -169,7 +170,7 @@ public final class ChixiaoValor {
         State s = state(player);
         s.valor = Math.clamp(s.valor + delta, 0.0, MAX_VALOR);
         if (markCombat) {
-            long now = player.level().getGameTime();
+            long now = DuelClock.now(player);
             s.lastCombatTick = now;
             s.lastDecayTick = now;
         }
@@ -180,7 +181,7 @@ public final class ChixiaoValor {
     public static void markCombat(ServerPlayer player) {
         if (!isChixiao(player)) return;
         State s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         s.lastCombatTick = now;
         s.lastDecayTick = now;
     }
@@ -192,7 +193,7 @@ public final class ChixiaoValor {
         if (s.valor < target) {
             s.valor = target;
         }
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         s.lastCombatTick = now;
         s.lastDecayTick = now;
         sync(player, s);
@@ -201,13 +202,13 @@ public final class ChixiaoValor {
     public static int lastVentAmount(ServerPlayer player) {
         if (!isChixiao(player)) return 0;
         State s = STATES.get(player.getUUID());
-        return s == null || s.lastVentUntil <= player.level().getGameTime() ? 0 : s.lastVentAmount;
+        return s == null || s.lastVentUntil <= DuelClock.now(player) ? 0 : s.lastVentAmount;
     }
 
     public static int lastVentRetained(ServerPlayer player) {
         if (!isChixiao(player)) return 0;
         State s = STATES.get(player.getUUID());
-        return s == null || s.lastVentUntil <= player.level().getGameTime() ? 0 : s.lastVentRetained;
+        return s == null || s.lastVentUntil <= DuelClock.now(player) ? 0 : s.lastVentRetained;
     }
 
     public static String pbShieldSource(ServerPlayer player) {
@@ -238,7 +239,7 @@ public final class ChixiaoValor {
         if (!isChixiao(player)) return;
         State s = state(player);
         s.lastVentRetained = Math.clamp(retained, 0, MAX_VALOR);
-        s.lastVentUntil = player.level().getGameTime() + Math.max(0, ticks);
+        s.lastVentUntil = DuelClock.now(player) + Math.max(0, ticks);
         sync(player, s);
     }
 
@@ -251,7 +252,7 @@ public final class ChixiaoValor {
         State s = state(player);
         int vented = toInt(s.valor);
         s.valor = 0.0;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         s.lastCombatTick = now;
         s.lastDecayTick = now;
         s.lastVentAmount = vented;
@@ -289,7 +290,7 @@ public final class ChixiaoValor {
     public static void startBrace(ServerPlayer player, int ticks) {
         if (!isChixiao(player)) return;
         State s = state(player);
-        s.braceUntil = player.level().getGameTime() + ticks;
+        s.braceUntil = DuelClock.now(player) + ticks;
         s.tookBraceHit = false;
     }
 
@@ -304,13 +305,13 @@ public final class ChixiaoValor {
     public static boolean isBracing(ServerPlayer player) {
         if (!isChixiao(player)) return false;
         State s = STATES.get(player.getUUID());
-        return s != null && s.braceUntil > player.level().getGameTime();
+        return s != null && s.braceUntil > DuelClock.now(player);
     }
 
     public static void markBraceHit(ServerPlayer player) {
         if (!isChixiao(player)) return;
         State s = STATES.get(player.getUUID());
-        if (s != null && s.braceUntil > player.level().getGameTime()) {
+        if (s != null && s.braceUntil > DuelClock.now(player)) {
             s.tookBraceHit = true;
         }
     }
@@ -323,7 +324,7 @@ public final class ChixiaoValor {
     public static void applySunder(ServerPlayer chixiao, LivingEntity target, int ticks) {
         if (!isChixiao(chixiao) || target == null || ticks <= 0) return;
         State s = state(chixiao);
-        s.sunderTargets.put(target.getUUID(), chixiao.level().getGameTime() + ticks);
+        s.sunderTargets.put(target.getUUID(), DuelClock.now(chixiao) + ticks);
     }
 
     public static boolean isSunderedBy(ServerPlayer chixiao, LivingEntity target) {
@@ -332,7 +333,7 @@ public final class ChixiaoValor {
         if (s == null) return false;
         Long until = s.sunderTargets.get(target.getUUID());
         if (until == null) return false;
-        if (chixiao.level().getGameTime() >= until) {
+        if (DuelClock.now(chixiao) >= until) {
             s.sunderTargets.remove(target.getUUID());
             return false;
         }
@@ -360,13 +361,13 @@ public final class ChixiaoValor {
     public static void markUaTarget(ServerPlayer player, LivingEntity target) {
         if (!isChixiao(player) || target == null) return;
         State s = state(player);
-        s.uaMarkedHeroes.put(target.getUUID(), player.level().getGameTime() + UA_KILL_WINDOW_TICKS);
+        s.uaMarkedHeroes.put(target.getUUID(), DuelClock.now(player) + UA_KILL_WINDOW_TICKS);
     }
 
     public static boolean hasUaRecast(ServerPlayer player) {
         if (!isChixiao(player)) return false;
         State s = STATES.get(player.getUUID());
-        return s != null && s.uaRecastUntil > player.level().getGameTime();
+        return s != null && s.uaRecastUntil > DuelClock.now(player);
     }
 
     public static int uaRefreshesUsed(ServerPlayer player) {
@@ -379,7 +380,7 @@ public final class ChixiaoValor {
         State s = STATES.get(killer.getUUID());
         if (s == null || s.uaRefreshesUsed >= UA_MAX_REFRESHES) return;
         Long until = s.uaMarkedHeroes.get(victim.getUUID());
-        long now = killer.level().getGameTime();
+        long now = DuelClock.now(killer);
         if (until == null || now > until) return;
 
         s.uaMarkedHeroes.remove(victim.getUUID());
@@ -393,7 +394,7 @@ public final class ChixiaoValor {
         WeaponPosePayload.play(killer, WeaponPosePayload.Move.RECAST_LIFT, 16);
         var origin = killer.position();
         var ring = new AbilityVfxPayload(killer.getId(), killer.getId(), 8, 6, AbilityVfxGeometry.SEAL,
-                origin, origin.add(killer.getLookAngle()), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, now, false);
+                origin, origin.add(killer.getLookAngle()), 1.2f, UnreturningLeapSkill.RECAST_READY_ANGLE, 16, killer.level().getGameTime(), false);
         Packets.sendToPlayer(killer, ring);
         for (var viewer : killer.level().players()) {
             if (viewer != killer && viewer.distanceToSqr(killer) <= 64 * 64
@@ -407,7 +408,7 @@ public final class ChixiaoValor {
     public static void enterWarGodForm(ServerPlayer player, int ticks, int cleaves) {
         if (!isChixiao(player) || ticks <= 0) return;
         State s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         s.warGodUntil = now + ticks;
         s.ubCleaves = Math.max(0, cleaves);
         PlayerData data = PlayerDataProvider.get(player);
@@ -420,7 +421,7 @@ public final class ChixiaoValor {
     public static boolean isWarGodActive(ServerPlayer player) {
         if (!isChixiao(player)) return false;
         State s = STATES.get(player.getUUID());
-        return s != null && s.warGodUntil > player.level().getGameTime();
+        return s != null && s.warGodUntil > DuelClock.now(player);
     }
 
     public static boolean isSlowImmune(ServerPlayer player) {
@@ -438,7 +439,7 @@ public final class ChixiaoValor {
         State s = STATES.get(player.getUUID());
         if (s == null || s.ubCleaves <= 0) return false;
         s.ubCleaves--;
-        s.lastUbCleaveTick = player.level().getGameTime();
+        s.lastUbCleaveTick = DuelClock.now(player);
         sync(player, s, true);
         return true;
     }
@@ -446,7 +447,7 @@ public final class ChixiaoValor {
     public static void grantPaAttackSpeed(ServerPlayer player, int ticks) {
         if (!isChixiao(player) || ticks <= 0) return;
         State s = state(player);
-        s.paAsUntil = player.level().getGameTime() + ticks;
+        s.paAsUntil = DuelClock.now(player) + ticks;
         PlayerDataProvider.get(player).setBuff(BUFF_PA_BURST, ticks);
         applyPaAttackSpeed(player);
         sync(player, s, true);
@@ -535,7 +536,7 @@ public final class ChixiaoValor {
                                      boolean basic, String skillId, boolean direct) {
         if (!direct || damage <= 0.0f || !isChixiao(attacker) || !isEnemyHero(attacker, target)) return;
         State s = state(attacker);
-        long now = attacker.level().getGameTime();
+        long now = DuelClock.now(attacker);
         markCombat(attacker);
         if (basic) {
             if (s.lastUbCleaveTick == now) return;
@@ -568,7 +569,7 @@ public final class ChixiaoValor {
             return;
         }
         State s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         PlayerData data = PlayerDataProvider.get(player);
 
         // Out-of-combat decay: after 80 ticks (4s) without hero combat, -1.5 every 2 ticks (-15/s).
@@ -634,7 +635,7 @@ public final class ChixiaoValor {
 
     private static void sync(ServerPlayer player, State s, boolean force) {
         PlayerData data = PlayerDataProvider.get(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         int v = toInt(s.valor);
         int st = stateOf(v);
         int cleaves = s.warGodUntil > now ? Math.max(0, s.ubCleaves) : 0;

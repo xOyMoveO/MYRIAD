@@ -21,7 +21,7 @@ public final class AbilityVisuals {
     }
     /** Cancel this skill's visuals only; do not erase other active fields or passive blades. */
     public static void cancelSkill(Cast c){
-        var packet=new AbilityVfxPayload(c.player.getId(),-1,theme(c),c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,c.now(),false);
+        var packet=new AbilityVfxPayload(c.player.getId(),-1,theme(c),c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,c.wallTime(),false);
         for(var viewer:c.player.level().players())Packets.sendToPlayer(viewer,packet);
     }
     /** End just this flight or field instance, including already queued visual frames. No hidden coordinates. */
@@ -50,7 +50,7 @@ public final class AbilityVisuals {
     public static void flightVisibleAtEndpoints(Cast c, Vec3 from, Vec3 to, double radius, int life, int instance) {
         if (instance > 0) AbilityRuntime.bindFlightVisual(c, instance);
         var packet = new AbilityVfxPayload(c.player.getId(), -1, theme(c), c.skill.index(), FLIGHT,
-                from, to, (float) radius, 0, life, c.now(), false, instance);
+                from, to, (float) radius, 0, life, c.wallTime(), false, instance);
         if (!packet.valid()) return;
         double limit = 64.0 * 64.0;
         for (var viewer : c.player.level().players()) {
@@ -86,7 +86,7 @@ public final class AbilityVisuals {
     private static void send(Cast c,int kind,Vec3 from,Vec3 to,double radius,double angle,int life,boolean personal,int anchor,int instance) {
         if(theme(c)==10&&!com.myriad.character.skills.shuo.ShuoVisuals.allowsSkill(kind))return;
         var packet=new AbilityVfxPayload(c.player.getId(),anchor,theme(c),c.skill.index(),kind,from,to,
-                (float)radius,(float)angle,life,c.now(),personal,instance);
+                (float)radius,(float)angle,life,c.wallTime(),personal,instance);
         var attached=anchor<0?null:c.player.level().getEntity(anchor);
         broadcast(c.player, packet, viewer -> (attached == null || VisionSystem.canSee(viewer, attached))
                 && c.skill.visibleEffect(viewer, packet));
@@ -96,7 +96,7 @@ public final class AbilityVisuals {
     public static void device(Cast c, Vec3 pos, Vec3 facing, double radius, int id, int life,
                               Predicate<ServerPlayer> visible) {
         var packet = new AbilityVfxPayload(c.player.getId(), -1, theme(c), c.skill.index(), PILLAR,
-                pos, facing, (float) radius, id, life, c.now(), false);
+                pos, facing, (float) radius, id, life, c.wallTime(), false);
         if (!packet.valid()) return;
         for (var viewer : c.player.level().players()) {
             if (viewer.distanceToSqr(pos) <= 65 * 65 && visible.test(viewer)) Packets.sendToPlayer(viewer, packet);

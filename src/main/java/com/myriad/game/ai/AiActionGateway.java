@@ -24,6 +24,7 @@ import com.myriad.combat.MagicBullet;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.GameManager;
 import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.duel.Duels;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.game.signal.TeamSignals;
 import com.myriad.game.training.TrainingMode;
@@ -344,7 +345,7 @@ public final class AiActionGateway {
     }
 
     public ActionResult requestRecall(AiHeroPlayer player) {
-        if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
+        if (Duels.active() || !eligibleActor(player)) return ActionResult.rejected("ineligible");
         boolean wasChanneling = RecallSystem.isChanneling(player);
         RecallSystem.request(player);
         boolean nowChanneling = RecallSystem.isChanneling(player);
@@ -362,7 +363,7 @@ public final class AiActionGateway {
 
     // P06 authorizes only the local escort's two signal actions, never a match combat or shop action.
     private static boolean signalActor(AiHeroPlayer player) {
-        return eligibleActor(player) || com.myriad.game.intro.Trial.mapMember(player);
+        return !Duels.active() && (eligibleActor(player) || com.myriad.game.intro.Trial.mapMember(player));
     }
 
     public ActionResult answerMapOrder(AiHeroPlayer player, com.myriad.network.payload.SignalAckRequest reply) {
@@ -378,12 +379,13 @@ public final class AiActionGateway {
     }
 
     private static boolean eligibleActor(AiHeroPlayer player) {
-        return registered(player) && GameManager.get().getPhase() == GameManager.Phase.PLAYING;
+        return registered(player) && GameManager.get().getPhase() == GameManager.Phase.PLAYING
+                && (!Duels.active() || Duels.fighting() && Duels.participant(player.getUUID()));
     }
 
     /** ProgressAction and the shop still validate the individual action, price and position. */
     private static boolean eligibleForProgress(AiHeroPlayer player) {
-        return registered(player) && (GameManager.get().getPhase() == GameManager.Phase.PLAYING
+        return !Duels.active() && registered(player) && (GameManager.get().getPhase() == GameManager.Phase.PLAYING
                 || GameManager.get().canPrepare(player));
     }
 

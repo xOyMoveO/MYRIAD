@@ -1,5 +1,6 @@
 package com.myriad.character.skills.huzuo;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.network.syncher.*;
 import net.minecraft.world.entity.*;
@@ -45,10 +46,10 @@ public final class ActorEntity extends PathfinderMob {
         super.tick();
     }
     public void control(int ticks,boolean hard) {
-        long until=level().getGameTime()+ticks;
+        long until=DuelClock.now(this)+ticks;
         if (hard) stun=Math.max(stun,until); else root=Math.max(root,until);
     }
-    boolean controlled() { return Math.max(stun,root)>level().getGameTime(); }
+    boolean controlled() { return Math.max(stun,root)>DuelClock.now(this); }
     @Override public boolean isPushable() { return false; }
     @Override public void push(Entity e) {}
     @Override public boolean removeWhenFarAway(double distance) { return false; }

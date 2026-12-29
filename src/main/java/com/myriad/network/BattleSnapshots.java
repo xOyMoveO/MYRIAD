@@ -107,7 +107,7 @@ public final class BattleSnapshots {
 
     /** 判定当前玩家是否可见活跃对局进度：训练场玩家与排队对局非参赛者不展示对局比分与倒计时。 */
     public static boolean shouldShowMatch(GameManager manager, boolean inTraining, boolean isParticipant) {
-        return manager != null && !inTraining && (!manager.isQueuedMatch() || isParticipant);
+        return manager != null && !inTraining && (!(manager.isQueuedMatch() || com.myriad.game.duel.Duels.active()) || isParticipant);
     }
 
     /** 构建玩家 HUD 快照并按强制标记与去重策略决定是否下发。 */
@@ -221,6 +221,7 @@ public final class BattleSnapshots {
     }
 
     public static Map<String, Boolean> takenByOthers(ServerPlayer self, boolean refresh) {
+        if (com.myriad.game.duel.Duels.active()) return Map.of();
         MinecraftServer server = self.level().getServer();
         if (server == null || !ModState.isActiveFor(self) || TrainingGround.isTraining(self)) return Map.of();
         GameManager match = GameManager.get();

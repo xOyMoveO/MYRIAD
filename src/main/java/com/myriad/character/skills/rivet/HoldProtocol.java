@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.combat.SkillTargets;
 import com.myriad.player.ModShieldSystem;
@@ -41,30 +42,30 @@ public final class HoldProtocol extends RivetSkill {
     }
     static Vec3 center(ServerPlayer owner) {
         Zone zone = ZONES.get(owner.getUUID());
-        return zone != null && owner.level().getGameTime() < zone.until ? zone.center : null;
+        return zone != null && DuelClock.now(owner) < zone.until ? zone.center : null;
     }
     private static boolean contains(Zone zone, LivingEntity target) {
         return target.level() == zone.cast.player.level() && target.position().distanceToSqr(zone.center) <= ZONE_RADIUS * ZONE_RADIUS + .0001;
     }
     public static double incoming(LivingEntity target) {
-        long now = target.level().getGameTime();
+        long now = DuelClock.now(target);
         for (var zone : ZONES.values()) if (now < zone.until && contains(zone, target)
                 && SkillTargets.ally(zone.cast.player, target)) return INCOMING_DAMAGE_FACTOR;
         return 1;
     }
     public static boolean extendsHammer(ServerPlayer owner, LivingEntity enemy) {
         var zone = ZONES.get(owner.getUUID());
-        return zone != null && owner.level().getGameTime() < zone.until && contains(zone, enemy);
+        return zone != null && DuelClock.now(owner) < zone.until && contains(zone, enemy);
     }
     public static boolean contains(ServerPlayer owner, Vec3 point) {
         var zone = ZONES.get(owner.getUUID());
-        return zone != null && owner.level().getGameTime() < zone.until
+        return zone != null && DuelClock.now(owner) < zone.until
                 && point.distanceToSqr(zone.center) <= ZONE_RADIUS * ZONE_RADIUS + .0001;
     }
     /** Reinforced perimeter guardrail: blocks pushed enemies exiting from inside an active Hold Protocol zone. */
     public static Vec3 guardrailSweep(ServerPlayer owner, LivingEntity target, Vec3 desired) {
         var zone = ZONES.get(owner.getUUID());
-        if (zone == null || owner.level().getGameTime() >= zone.until || target.level() != zone.cast.player.level()) {
+        if (zone == null || DuelClock.now(owner) >= zone.until || target.level() != zone.cast.player.level()) {
             return null;
         }
         if (!contains(zone, target) || !SkillTargets.enemy(owner, target)) {
@@ -95,7 +96,7 @@ public final class HoldProtocol extends RivetSkill {
             data.setBuff("g1_rivet_hold_in_zone", 0);
             return;
         }
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (now >= zone.until) { clear(player); return; }
         data.setBuff("g1_rivet_hold_ticks", (int) Math.max(0, zone.until - now));
         data.setBuff("g1_rivet_hold_in_zone", contains(zone, player) ? 1 : 0);
@@ -107,7 +108,7 @@ public final class HoldProtocol extends RivetSkill {
                     || !SkillTargets.ally(player, hero) || zone.entered.putIfAbsent(hero.getUUID(), hero) != null) continue;
             ModShieldSystem.grantMaxGroup(hero, "rivet_hold_protocol/" + player.getUUID(), "rivet_hold_protocol",
                     SHIELD.value(zone.cast) * (hero == player ? 1f : ALLY_RATIO),
-                    (int) (zone.until - player.level().getGameTime()), player.getUUID());
+                    (int) (zone.until - DuelClock.now(player)), player.getUUID());
             RivetVfx.shield(zone.cast, hero, .9);
         }
     }

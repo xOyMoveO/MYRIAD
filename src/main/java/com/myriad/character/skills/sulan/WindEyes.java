@@ -1,5 +1,6 @@
 package com.myriad.character.skills.sulan;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.FirstGroupSkills;
@@ -101,7 +102,7 @@ public final class WindEyes {
         Vec3 pos = resolveSafePosition(player, level, desired, fallback);
         if (pos == null) return null;
 
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         List<Eye> list = EYES.computeIfAbsent(player.getUUID(), ignored -> new ArrayList<>());
         Set<ServerLevel> oldLevels = new HashSet<>();
         pruneEyes(player, list, level, now, true, oldLevels);
@@ -132,7 +133,7 @@ public final class WindEyes {
         List<Eye> list = EYES.get(player.getUUID());
         if (list == null || list.isEmpty()) return List.of();
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         Set<ServerLevel> oldLevels = new HashSet<>();
         boolean changed = pruneEyes(player, list, level, now, true, oldLevels);
         if (changed) {
@@ -197,7 +198,7 @@ public final class WindEyes {
     public static Eye findFirstOnSegment(ServerPlayer player, Vec3 from, Vec3 to, double radius, int excludeId) {
         List<Eye> eyes = active(player);
         if (eyes.isEmpty() || from == null || to == null) return null;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         List<EyeRef> refs = new ArrayList<>(eyes.size());
         for (Eye eye : eyes) refs.add(eye.ref());
         EyeRef selected = selectFirstOnSegment(refs, from, to, radius, now, excludeId);
@@ -245,7 +246,7 @@ public final class WindEyes {
         List<Eye> list = EYES.get(player.getUUID());
         if (list == null || list.isEmpty()) return false;
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         Set<ServerLevel> oldLevels = new HashSet<>();
         boolean pruned = pruneEyes(player, list, level, now, true, oldLevels);
         Eye target = null;
@@ -301,7 +302,7 @@ public final class WindEyes {
             return;
         }
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         Set<ServerLevel> oldLevels = new HashSet<>();
         boolean changed = pruneEyes(player, list, level, now, true, oldLevels);
         if (list.isEmpty()) {
@@ -386,7 +387,7 @@ public final class WindEyes {
         int stage = Math.clamp(qStage, 0, SulanEyesPayload.Q_STAGE_MAX);
         int lock = 0;
         if (lockedFirstEyeId > 0) {
-            long now = player.level().getGameTime();
+            long now = DuelClock.now(player);
             List<Eye> live = liveEyes(player.getUUID(), (ServerLevel) player.level(), now);
             for (Eye eye : live) {
                 if (eye.id() == lockedFirstEyeId) {
@@ -405,7 +406,7 @@ public final class WindEyes {
 
     public static boolean lockFirstEye(ServerPlayer player, int eyeId) {
         if (player == null || eyeId <= 0) return false;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         boolean live = false;
         for (Eye eye : liveEyes(player.getUUID(), (ServerLevel) player.level(), now)) {
             if (eye.id() == eyeId) {
@@ -444,7 +445,7 @@ public final class WindEyes {
         if (player == null) return 0;
         OwnerState st = OWNER_STATES.get(player.getUUID());
         if (st == null || st.lockedFirstEyeId <= 0) return 0;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         for (Eye eye : liveEyes(player.getUUID(), (ServerLevel) player.level(), now)) {
             if (eye.id() == st.lockedFirstEyeId) return st.lockedFirstEyeId;
         }
@@ -468,7 +469,7 @@ public final class WindEyes {
     public static SulanEyesPayload snapshotFor(ServerPlayer owner, ServerPlayer viewer, long seq) {
         if (owner == null) return new SulanEyesPayload(0, seq, false, List.of(), 0, 0, 0, 0, 0);
         ServerLevel level = (ServerLevel) owner.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(owner);
         boolean ownerView = viewer != null && viewer.getUUID().equals(owner.getUUID());
         List<Eye> live = liveEyes(owner.getUUID(), level, now);
         OwnerState st = OWNER_STATES.get(owner.getUUID());

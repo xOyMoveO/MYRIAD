@@ -81,7 +81,7 @@ final class WindCastCues {
         Vec3 dir=direction==null||direction.lengthSqr()<1E-8?cast.forward(1):direction.normalize();
         Vec3 to=from.add(dir);
         AbilityVisuals.emit(cast,CHARGE,from,to,progress,signal,life,true);
-        emitToObservers(cast.player,cast.skill.index(),signal,progress,life,from,to,cast.now());
+        emitToObservers(cast.player,cast.skill.index(),signal,progress,life,from,to,cast.wallTime());
     }
 
     private static void emitToObservers(ServerPlayer owner,int variant,int signal,double progress,int life,

@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
@@ -69,7 +70,7 @@ public final class TacticalAnchor extends RivetSkill {
         Anchor a = anchor(player);
         if (a == null) return false;
         RivetBarricades.Barricade b = a.barricade() ? RivetBarricades.active(player) : null;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (a.barricade()) {
             if (b == null || now - b.createdAt < BARRICADE_RECLAIM_LOCK_TICKS) return false;
         }
@@ -180,14 +181,14 @@ public final class TacticalAnchor extends RivetSkill {
             Vec3 anchorPoint = ground.add(0, 1.15, 0).add(facingNormal.scale(RivetBarricades.HALF_DEPTH + .035));
             Direction approx = Direction.getApproximateNearest(facingNormal.x, 0, facingNormal.z);
             return new Anchor(player.level(), hit.getBlockPos().immutable(), block,
-                    anchorPoint, approx, facingNormal, player.level().getGameTime() + BARRICADE_LIFETIME_TICKS, true);
+                    anchorPoint, approx, facingNormal, DuelClock.now(player) + BARRICADE_LIFETIME_TICKS, true);
         }
         BlockPos frontPos = hit.getBlockPos().relative(hit.getDirection());
         if (player.level().getChunkSource().getChunkNow(frontPos.getX() >> 4, frontPos.getZ() >> 4) == null
                 || !player.level().getWorldBorder().isWithinBounds(frontPos)) return null;
         Vec3 outward = Vec3.atLowerCornerOf(hit.getDirection().getUnitVec3i()).scale(.035);
         return new Anchor(player.level(), hit.getBlockPos().immutable(), block,
-                hit.getLocation().add(outward), hit.getDirection(), player.level().getGameTime() + LIFETIME_TICKS);
+                hit.getLocation().add(outward), hit.getDirection(), DuelClock.now(player) + LIFETIME_TICKS);
     }
     @Override public boolean canRelease(AbilityRuntime.Cast c) { return aimed(c.player) != null; }
     @Override public void release(AbilityRuntime.Cast c) {
@@ -210,7 +211,7 @@ public final class TacticalAnchor extends RivetSkill {
     public static Anchor anchor(ServerPlayer player) {
         Anchor anchor = ANCHORS.get(player.getUUID());
         if (anchor == null) return null;
-        if (anchor.level() != player.level() || player.level().getGameTime() >= anchor.until()) {
+        if (anchor.level() != player.level() || DuelClock.now(player) >= anchor.until()) {
             ANCHORS.remove(player.getUUID()); return null;
         }
         if (anchor.barricade()) {
@@ -251,10 +252,10 @@ public final class TacticalAnchor extends RivetSkill {
     }
     public static int remaining(ServerPlayer player) {
         var anchor = ANCHORS.get(player.getUUID());
-        return anchor == null ? 0 : (int) Math.max(0, anchor.until() - player.level().getGameTime());
+        return anchor == null ? 0 : (int) Math.max(0, anchor.until() - DuelClock.now(player));
     }
     public static int recovery(ServerPlayer player) {
-        return (int) Math.max(0, RECOVERY.getOrDefault(player.getUUID(), 0L) - player.level().getGameTime());
+        return (int) Math.max(0, RECOVERY.getOrDefault(player.getUUID(), 0L) - DuelClock.now(player));
     }
     public static boolean anchorReady(ServerPlayer player) {
         return anchor(player) != null && recovery(player) == 0 && TrainingGround.canFight(player);
@@ -265,11 +266,11 @@ public final class TacticalAnchor extends RivetSkill {
         var anchor = anchor(player);
         if (anchor != null && wallContact != null
                 && anchor.point().distanceToSqr(wallContact) <= PERFECT_STRIKE_RADIUS * PERFECT_STRIKE_RADIUS + 1e-6) {
-            RECOVERY.put(player.getUUID(), player.level().getGameTime() + PERFECT_STRIKE_RECOVERY_TICKS);
+            RECOVERY.put(player.getUUID(), DuelClock.now(player) + PERFECT_STRIKE_RECOVERY_TICKS);
             return StrikeResult.PERFECT;
         }
         if (guardrail) {
-            RECOVERY.put(player.getUUID(), player.level().getGameTime() + STRIKE_RECOVERY_TICKS);
+            RECOVERY.put(player.getUUID(), DuelClock.now(player) + STRIKE_RECOVERY_TICKS);
             return StrikeResult.ANCHOR;
         }
         if (anchor == null) return StrikeResult.NONE;
@@ -278,7 +279,7 @@ public final class TacticalAnchor extends RivetSkill {
                 || anchor.point().distanceToSqr(wallContact) > STRIKE_RADIUS * STRIKE_RADIUS + .000001)) {
             return StrikeResult.NONE;
         }
-        RECOVERY.put(player.getUUID(), player.level().getGameTime() + STRIKE_RECOVERY_TICKS);
+        RECOVERY.put(player.getUUID(), DuelClock.now(player) + STRIKE_RECOVERY_TICKS);
         return StrikeResult.ANCHOR;
     }
     public static boolean consumeStrike(ServerPlayer player, Vec3 wallContact) {
@@ -298,7 +299,7 @@ public final class TacticalAnchor extends RivetSkill {
         Reclaim rec = RECLAIMS.get(player.getUUID());
         if (rec == null) return;
         var data = PlayerDataProvider.get(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         Anchor a = anchor(player);
         RivetBarricades.Barricade b = a != null && a.barricade() ? RivetBarricades.active(player) : null;
         boolean invalid = !AbilityRuntime.valid(player)
@@ -356,7 +357,7 @@ public final class TacticalAnchor extends RivetSkill {
         data.setBuff("g1_rivet_anchor_dist", distTenths);
         if (anchor == null) { RivetVfx.anchorInactive(player); return; }
         if (anchor.barricade()) return;
-        if (player.level().getGameTime() % 4 != 0) return;
+        if (DuelClock.now(player) % 4 != 0) return;
         var skill = FirstGroupSkills.node("rivet", 3);
         int state = anchorState(player);
         if (skill != null) RivetVfx.anchor(AbilityRuntime.context(player, skill), anchor.point(),

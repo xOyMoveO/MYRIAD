@@ -1,5 +1,6 @@
 package com.myriad.character.skills.keheng;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.character.FirstGroupSkills;
@@ -86,7 +87,7 @@ public final class TimeTheft {
         if (!hit.direct() || !isHero(target) || !SkillTargets.enemy(keheng, target)) return;
         if (!hit.basic() && (hit.skillId().isEmpty() || AbilityRuntime.sourceCast() == 0)) return;
 
-        long now = keheng.level().getGameTime();
+        long now = DuelClock.now(keheng);
         PlayerState st = state(keheng);
         int marksToAdd = 0;
         boolean triggeredTheft = false;

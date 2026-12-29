@@ -86,7 +86,7 @@ final class SolitarySky extends JieRework.Art {
 
     static final class Duel {
         final Cast c;
-        final ServerPlayer owner, enemy;
+        ServerPlayer owner, enemy;
         final long end;
         final Vec3 center;
         Vec3 a,b;

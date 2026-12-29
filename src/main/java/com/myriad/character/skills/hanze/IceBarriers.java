@@ -1,5 +1,6 @@
 package com.myriad.character.skills.hanze;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVfxGeometry;
@@ -229,7 +230,7 @@ public final class IceBarriers {
     private static Barrier registerBarrier(Cast c, KindType kind, Vec3 center, Vec3 flat, Vec3 right,
             double baseY, double height, int lifetimeTicks, List<Segment> segments) {
         ServerLevel level = c.player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(c.player);
         List<Barrier> list = BARRIERS.computeIfAbsent(c.player.getUUID(), ignored -> new ArrayList<>());
         pruneExpired(c.player, list, level, now);
 
@@ -297,7 +298,7 @@ public final class IceBarriers {
             var owner=com.myriad.game.ai.AiMatchRuntime.resolveHero(level.getServer(), entry.getKey());
             if (entry.getKey().equals(mover.getUUID()) || isFriendlyBarrier(entry.getKey(), owner, mover)) continue;
             for (var b:entry.getValue()) {
-                if (b.level!=level || level.getGameTime()>=b.expiresAt) continue;
+                if (b.level!=level || DuelClock.now(mover)>=b.expiresAt) continue;
                 for (var segment:b.segments) {
                     Vec3 hit=segment.segmentHit(from,to,pad);
                     if (hit!=null && (nearest==null || hit.distanceToSqr(from)<nearest.distanceToSqr(from))) nearest=hit;
@@ -310,7 +311,7 @@ public final class IceBarriers {
     public static boolean blocksDash(ServerPlayer mover, Vec3 from, Vec3 to) {
         if (mover == null || BARRIERS.isEmpty()) return false;
         ServerLevel level = mover.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(mover);
         double pad = mover.getBbWidth() * 0.5 + 0.05;
         for (var entry : BARRIERS.entrySet()) {
             List<Barrier> list = entry.getValue();
@@ -353,7 +354,7 @@ public final class IceBarriers {
         if (owner == null) return null;
         List<Barrier> list = BARRIERS.get(owner.getUUID());
         if (list == null || list.isEmpty()) return null;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         BarrierHit best = null;
         double bestDist = Double.POSITIVE_INFINITY;
         for (Barrier b : list) {
@@ -377,7 +378,7 @@ public final class IceBarriers {
         if (owner == null) return List.of();
         List<Barrier> list = BARRIERS.get(owner.getUUID());
         if (list == null || list.isEmpty()) return List.of();
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         List<Barrier> result = new ArrayList<>();
         for (Barrier b : list) {
             if (b.level != owner.level() || now >= b.expiresAt) continue;
@@ -495,7 +496,7 @@ public final class IceBarriers {
         if (owner == null) return List.of();
         List<Barrier> list = BARRIERS.get(owner.getUUID());
         if (list == null || list.isEmpty()) return List.of();
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         List<Barrier> out = new ArrayList<>();
         for (Barrier b : list) {
             if (b.level == owner.level() && now < b.expiresAt) out.add(b);
@@ -507,7 +508,7 @@ public final class IceBarriers {
         if (owner == null) return 0;
         List<Barrier> list = BARRIERS.get(owner.getUUID());
         if (list == null) return 0;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         int count = 0;
         for (Barrier b : list) {
             if (b.level == owner.level() && now < b.expiresAt) count++;
@@ -527,7 +528,7 @@ public final class IceBarriers {
         if (owner == null) return false;
         List<Barrier> list = BARRIERS.get(owner.getUUID());
         if (list == null) return false;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         for (Barrier b : list) {
             if (b.kind == kind && b.level == owner.level() && now < b.expiresAt) return true;
         }
@@ -544,13 +545,13 @@ public final class IceBarriers {
         if (list == null || list.isEmpty()) {
             PlayerData data = PlayerDataProvider.get(owner);
             if (data.getDirectBuff(BUFF_WALL) > 0 || data.getDirectBuff(BUFF_BASTION) > 0) {
-                syncBarrierBuffs(owner, null, owner.level().getGameTime(), true);
+                syncBarrierBuffs(owner, null, DuelClock.now(owner), true);
             }
             return;
         }
 
         ServerLevel level = owner.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(owner);
         boolean removed = pruneExpired(owner, list, level, now);
         syncBarrierBuffs(owner, list, now, removed);
 

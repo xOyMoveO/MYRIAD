@@ -45,7 +45,7 @@ public final class MatchProgress {
         root.addProperty("noCooldown", TrainingMode.isNoCooldown());
         root.addProperty("noGoldCost", TrainingMode.isNoGoldCost());
         root.addProperty("noMana", TrainingMode.isNoMana());
-        boolean aiMatchActive = GameManager.get() != null
+        boolean aiMatchActive = !com.myriad.game.duel.Duels.active() && GameManager.get() != null
                 && GameManager.get().isAiMatch()
                 && GameManager.get().getPhase() != GameManager.Phase.WAITING;
         if (aiMatchActive) {

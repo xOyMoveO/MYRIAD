@@ -1,5 +1,6 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.character.FirstGroupSkills;
@@ -49,7 +50,7 @@ public final class JieBlade {
         if (!p.getMainHandItem().is(ModItems.QUEYUE.get()) || !AbilityRuntime.valid(p)
                 || JieState.busy(p)) return;
         var state = JieState.of(p);
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         if (state.recovery > 0) return;
         var c = AbilityRuntime.context(p, FirstGroupSkills.node("jie", 2));
         int step = now < state.comboUntil ? state.step + 1 : 1;

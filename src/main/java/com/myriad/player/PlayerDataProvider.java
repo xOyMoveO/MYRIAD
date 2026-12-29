@@ -60,6 +60,7 @@ public final class PlayerDataProvider {
     /** Single-application match gold grant honoring per-seat AI income assist; opening 500 gold bypasses this method. */
     public static int grantMatchGold(ServerPlayer player, PlayerData data, int amount) {
         if (player == null || data == null || amount <= 0) return 0;
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())) return 0;
         int scaled = com.myriad.game.ai.AiMatchRuntime.scaleIncome(player, amount);
         if (scaled > 0) {
             data.addGold(scaled);

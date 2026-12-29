@@ -1,5 +1,6 @@
 package com.myriad.character.skills.cendu;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
@@ -60,14 +61,14 @@ public final class SidestepThrust extends CenduSkill {
         if (player == null) return 0;
         if (TrainingMode.isNoCooldown(player)) return MAX_CHARGES;
         ChargeState s = state(player);
-        advance(player, s, player.level().getGameTime());
+        advance(player, s, DuelClock.now(player));
         return s.charges;
     }
 
     public static int remainingTicks(ServerPlayer player) {
         if (player == null || TrainingMode.isNoCooldown(player)) return 0;
         ChargeState s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         advance(player, s, now);
         return s.charges < MAX_CHARGES && s.nextChargeAt > now ? (int) (s.nextChargeAt - now) : 0;
     }
@@ -128,7 +129,7 @@ public final class SidestepThrust extends CenduSkill {
     public static void tickCharges(ServerPlayer player) {
         if (!CenduTideCrests.isCendu(player)) return;
         ChargeState s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         boolean changed = advance(player, s, now);
         sync(player, s, now, changed || s.syncedCharges < 0);
     }
@@ -139,13 +140,13 @@ public final class SidestepThrust extends CenduSkill {
         s.charges = MAX_CHARGES;
         s.nextChargeAt = 0;
         s.totalTicks = 0;
-        sync(player, s, player.level().getGameTime(), true);
+        sync(player, s, DuelClock.now(player), true);
     }
 
     public static void restoreCharge(ServerPlayer player) {
         if (!CenduTideCrests.isCendu(player)) return;
         ChargeState s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         advance(player, s, now);
         if (s.charges >= MAX_CHARGES) return;
         s.charges = Math.min(MAX_CHARGES, s.charges + 1);
@@ -163,7 +164,7 @@ public final class SidestepThrust extends CenduSkill {
     public static boolean refundCharge(ServerPlayer player, float fullRatio) {
         if (!CenduTideCrests.isCendu(player) || fullRatio <= 0) return false;
         ChargeState s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         advance(player, s, now);
         if (s.charges >= MAX_CHARGES || s.nextChargeAt <= now) return false;
         int total = s.totalTicks > 0 ? s.totalTicks : rechargeDuration(player);
@@ -177,7 +178,7 @@ public final class SidestepThrust extends CenduSkill {
     public static boolean refundRemainingCharge(ServerPlayer player, float remainingRatio) {
         if (!CenduTideCrests.isCendu(player) || remainingRatio <= 0) return false;
         ChargeState s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         advance(player, s, now);
         if (s.charges >= MAX_CHARGES || s.nextChargeAt <= now) return false;
         long remaining = s.nextChargeAt - now;

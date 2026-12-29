@@ -30,6 +30,8 @@ import com.myriad.game.ai.engine.AiObservation.OwnerHints;
 import com.myriad.game.ai.engine.AiObservation.TwinQ;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.duel.DuelArena;
+import com.myriad.game.duel.Duels;
 import com.myriad.game.lane.LaneMinionEntity;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
@@ -73,24 +75,28 @@ public final class AiPerceptionBuilder {
         Faction myFaction = seat.faction();
         boolean tactical = VisionSystem.tactical(self);
         PlayerData selfData = PlayerDataProvider.get(self);
-        BlockPos ownFountainPos = LaneSystem.fountainPoint(myFaction);
-        BlockPos enemyFountainPos = LaneSystem.fountainPoint(opposite(myFaction));
-        BlockPos ownCrystalPos = LaneSystem.crystalPoint(myFaction);
-        BlockPos enemyCrystalPos = LaneSystem.crystalPoint(opposite(myFaction));
-        Vec3 ownFountain = ownFountainPos == null ? self.position() : Vec3.atBottomCenterOf(ownFountainPos);
-        var selfState = selfState(self, seat, selfData, ownFountain, now);
-        Vec3 enemyFountain = enemyFountainPos == null ? self.position() : Vec3.atBottomCenterOf(enemyFountainPos);
-        Vec3 ownCrystal = ownCrystalPos == null ? ownFountain : Vec3.atBottomCenterOf(ownCrystalPos);
-        Vec3 enemyCrystal = enemyCrystalPos == null ? enemyFountain : Vec3.atBottomCenterOf(enemyCrystalPos);
+        boolean duel = Duels.participant(self.getUUID());
+        Vec3 ownFountain = null, enemyFountain = null, ownCrystal = null, enemyCrystal = null;
+        if (!duel) {
+            BlockPos ownFountainPos = LaneSystem.fountainPoint(myFaction);
+            BlockPos enemyFountainPos = LaneSystem.fountainPoint(opposite(myFaction));
+            BlockPos ownCrystalPos = LaneSystem.crystalPoint(myFaction);
+            BlockPos enemyCrystalPos = LaneSystem.crystalPoint(opposite(myFaction));
+            ownFountain = ownFountainPos == null ? self.position() : Vec3.atBottomCenterOf(ownFountainPos);
+            enemyFountain = enemyFountainPos == null ? self.position() : Vec3.atBottomCenterOf(enemyFountainPos);
+            ownCrystal = ownCrystalPos == null ? ownFountain : Vec3.atBottomCenterOf(ownCrystalPos);
+            enemyCrystal = enemyCrystalPos == null ? enemyFountain : Vec3.atBottomCenterOf(enemyCrystalPos);
+        }
+        var selfState = selfState(self, seat, selfData, duel ? DuelArena.center() : ownFountain, now);
 
         List<AiObservation.CampView> camps = new ArrayList<>();
-        for (var c : MonsterManager.campSnapshotsFor(level, myFaction)) {
+        if (!duel) for (var c : MonsterManager.campSnapshotsFor(level, myFaction)) {
             camps.add(new AiObservation.CampView(
                     c.entityId(), c.spawnPointId(), c.typeId(), c.riftCrab(),
                     c.pos(), c.alive(), c.health(), c.maxHealth(), c.respawnAtTick()));
         }
 
-        var objectives = objectives(level, self, myFaction);
+        List<AiObservation.ObjectiveView> objectives = duel ? List.of() : objectives(level, self, myFaction);
         List<AiObservation.AllyHeroView> allies = new ArrayList<>(2);
         List<AiObservation.EnemyHeroView> visibleEnemies = new ArrayList<>(3);
         List<AiObservation.EnemyCue> cues = new ArrayList<>(3);
@@ -155,6 +161,9 @@ public final class AiPerceptionBuilder {
             if (!tactical && !direct && !VisionSystem.seesObjective(level, myFaction, other.getEyePosition())) continue;
             boolean identified = direct && (tactical ? VisionSystem.canLock(self, other)
                     : !other.isInvisibleTo(self) && !other.hasEffect(MobEffects.INVISIBILITY));
+            // A totem can expose a location in the opposite patch. It does not expose
+            // HP, control icons, aim or velocity that the duel HUD suppresses.
+            if (duel) identified &= VisionSystem.personallySeesHero(self, other);
             boolean controlled = false;
             if (identified && EnemyHealthPayload.inRange(self.distanceToSqr(other))) {
                 var controls = ControlStatusSystem.controls(other);
@@ -182,7 +191,7 @@ public final class AiPerceptionBuilder {
 
         // Same-faction active team signals.
         List<AiObservation.SignalView> signals = new ArrayList<>();
-        for (var sig : TeamSignals.activeSignalsFor(myFaction, level)) {
+        if (!duel) for (var sig : TeamSignals.activeSignalsFor(myFaction, level)) {
             if (!TeamSignalKind.valid(sig.kind())) continue;
             signals.add(new AiObservation.SignalView(
                     sig.serial(), sig.sender(), TeamSignalKind.values()[sig.kind()],
@@ -190,10 +199,10 @@ public final class AiPerceptionBuilder {
         }
 
         // Dynamic real-map lane waypoints & Rift Siege buff status.
-        List<Vec3> waypoints = LaneSystem.orderedPath(LaneSystem.Lane.MID, myFaction).stream()
+        List<Vec3> waypoints = duel ? List.of() : LaneSystem.orderedPath(LaneSystem.Lane.MID, myFaction).stream()
                 .map(Vec3::atBottomCenterOf)
                 .toList();
-        long elapsed = gm == null ? 0L : Math.max(0L, gm.getMatchElapsedTicks(now));
+        long elapsed = duel ? Duels.elapsed() : gm == null ? 0L : Math.max(0L, gm.getMatchElapsedTicks(now));
         boolean hasRiftSiege = selfData != null && selfData.getRiftSiegeUntil() > now;
         var arena = new AiObservation.ArenaContext(
                 elapsed,
@@ -212,12 +221,17 @@ public final class AiPerceptionBuilder {
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 objectives, List.copyOf(camps), List.copyOf(barriers),
                 List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues), ownerHints(self, selfData),
-                actors, emplacements, TeamSignals.ordersFor(self), self.aiConnection().warnings().observe(self, visibleEnemies, now),
+                actors, emplacements, duel ? List.of() : TeamSignals.ordersFor(self), self.aiConnection().warnings().observe(self, visibleEnemies, now),
                 self.aiConnection().benefits().observe(self, now), tactical
-                        ? new AiObservation.Scouting(VisionSystem.brushInfos(),
+                        ? new AiObservation.Scouting(duel ? duelBrushes() : VisionSystem.brushInfos(),
                                 TacticalSupplySystem.wardPositions(level, myFaction), TacticalSupplySystem.detectedDevices(self),
                                 VisionSystem.exposedInBrush(self))
                         : AiObservation.Scouting.NONE);
+    }
+
+    private static List<VisionSystem.BrushInfo> duelBrushes() {
+        return DuelArena.brushes().stream().map(area -> new VisionSystem.BrushInfo(
+                VisionSystem.brushAt(Vec3.atBottomCenterOf(area.min())), area.min(), area.max())).toList();
     }
 
     private static OwnerHints ownerHints(AiHeroPlayer p, PlayerData data) {
@@ -254,7 +268,7 @@ public final class AiPerceptionBuilder {
             }
         }
 
-        boolean inOwnFountain = com.myriad.game.BaseRules.canBuySupplies(self);
+        boolean inOwnFountain = !Duels.participant(self.getUUID()) && com.myriad.game.BaseRules.canBuySupplies(self);
         var selfCtrl = ControlStatusSystem.controls(self);
         boolean blood = false, mana = false, ward = false, trueSight = false, trap = false;
         var inventory = self.getInventory();

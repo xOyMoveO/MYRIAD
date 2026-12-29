@@ -99,6 +99,7 @@ public final class AiFoundationChecks {
             suite.command("myriad mod on");
             suite.command("myriad arena 3v3");
 
+            DuelBotChecks.run(suite);
             testValidationAndBounds(suite, server);
             testFullLifecycleMovementActionsAndParity(suite, server);
             testHumanVsAiIdenticalInitialStateParity(suite, server);

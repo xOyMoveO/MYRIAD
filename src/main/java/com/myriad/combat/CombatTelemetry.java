@@ -59,6 +59,7 @@ public final class CombatTelemetry {
 
     /** 护盾在 Incoming 阶段消费，不会进入 Post 生命伤害事件，因此单独计入有效承伤。 */
     public static void recordShieldDamage(ServerPlayer victim, float absorbedDamage, Entity source) {
+        com.myriad.game.duel.DuelReport.absorbed(victim, absorbedDamage);
         recordDamage(victim, absorbedDamage, source);
     }
 

@@ -10,7 +10,7 @@ import com.myriad.network.Packets;
 public final class NightSkillPresentation {
     private NightSkillPresentation(){}
     public static void play(Cast c,int action,int ticks){
-        Packets.sendToPlayer(c.player,new NightSkillViewPayload(action,ticks,c.now(),c.castId()));
+        Packets.sendToPlayer(c.player,new NightSkillViewPayload(action,ticks,c.wallTime(),c.castId()));
         Move move = mapMove(action);
         if (move != null) {
             WeaponPosePayload.play(c.player, move, action == NightSkillViewPayload.CANCEL ? 3 : Math.max(4, ticks));
@@ -18,7 +18,7 @@ public final class NightSkillPresentation {
     }
     /** Recast shadow-return cue: keeps NightSkillViewPayload compat and broadcasts RECAST_LIFT. */
     public static void playRecast(Cast c, int ticks) {
-        Packets.sendToPlayer(c.player, new NightSkillViewPayload(NightSkillViewPayload.RETURN, ticks, c.now(), c.castId()));
+        Packets.sendToPlayer(c.player, new NightSkillViewPayload(NightSkillViewPayload.RETURN, ticks, c.wallTime(), c.castId()));
         WeaponPosePayload.play(c.player, Move.RECAST_LIFT, Math.max(4, ticks));
     }
     public static void cancel(Cast c){play(c,NightSkillViewPayload.CANCEL,0);}

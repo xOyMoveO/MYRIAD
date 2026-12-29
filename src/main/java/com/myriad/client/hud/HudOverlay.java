@@ -123,7 +123,9 @@ public class HudOverlay implements HudElement {
     public void extractRenderState(GuiGraphicsExtractor gui, DeltaTracker delta) {
         if (Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.HudEditorScreen
                 || com.myriad.client.state.MatchScene.cinematic()) return;
-        RealmLocationHud.draw(gui);
+        boolean duel = com.myriad.client.duel.DuelClient.active();
+        if (duel && com.myriad.client.duel.DuelClient.view().spectating()) return;
+        if (!duel) RealmLocationHud.draw(gui);
         boolean inLobby = LobbyHudPolicy.isInLobby();
         if (inLobby) {
             renderLobbyHud(gui);
@@ -150,7 +152,7 @@ public class HudOverlay implements HudElement {
         }
         Font font = Minecraft.getInstance().font;
         RespawnSpectatorView.renderCompact(gui, font);
-        TeamSignalClient.render(gui,font);
+        if (!duel) TeamSignalClient.render(gui,font);
         var combatLayout = CombatHudOverlay.draw(gui, font);
         com.myriad.client.input.InputFeedback.drawReminder(gui, font, combatLayout);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BELT, () -> TacticalBeltOverlay.render(gui, font));
@@ -165,7 +167,7 @@ public class HudOverlay implements HudElement {
                 && Minecraft.getInstance().level != null) {
             seconds = (int)Math.max(0,(preparation.countdownTick()-Minecraft.getInstance().level.getGameTime()+19)/20);
         }
-        Component notice = LobbyHudPolicy.resolveNotice(false, LobbyClient.snapshot(), seconds, data.characterId());
+        Component notice = duel ? null : LobbyHudPolicy.resolveNotice(false, LobbyClient.snapshot(), seconds, data.characterId());
         if (notice != null && (data.combatActive() || data.combatPreparing())) {
             var info = HudLayoutConfig.state(HudLayoutConfig.Element.INFO);
             var plate = info.visible() ? HudGeometry.at(HudLayoutConfig.Element.INFO, info, gui.guiWidth(), gui.guiHeight()) : null;
@@ -178,7 +180,7 @@ public class HudOverlay implements HudElement {
         // The match phase belongs to this viewer. A respawning participant still receives the scoreboard.
         boolean playing = ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.PLAYING
                 && !data.training() && !data.combatPreparing();
-        if (playing || data.combatActive() || data.combatPreparing()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.INFO, () -> {
+        if (!duel && (playing || data.combatActive() || data.combatPreparing())) HudLayoutConfig.render(gui, HudLayoutConfig.Element.INFO, () -> {
             int x = 6;
             int y = 6;
             BattleScore score = !playing ? null : data.remainTicks() >= 0
@@ -197,7 +199,7 @@ public class HudOverlay implements HudElement {
                 if (objective != null) infoText(gui, font, objective, x, y + LINE_HEIGHT, TEXT_COLOR);
             }
         });
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
+        if (!duel) HudLayoutConfig.render(gui, HudLayoutConfig.Element.TEAM, () -> TeamHudOverlay.render(gui, font));
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.BUFFS, () -> renderBuffs(gui, font, !map));
         com.myriad.client.input.TideInput.drawAtmosphere(gui);
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.FEEDBACK,
@@ -213,7 +215,7 @@ public class HudOverlay implements HudElement {
                     combatLayout == null ? null : combatLayout.bounds());
         });
         HudLayoutConfig.render(gui, HudLayoutConfig.Element.TARGET, () -> renderTargetHealth(gui, font));
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.OBJECTIVE, () -> renderVeinStatus(gui, font));
+        if (!duel) HudLayoutConfig.render(gui, HudLayoutConfig.Element.OBJECTIVE, () -> renderVeinStatus(gui, font));
         if (KillAnnouncementOverlay.isActive()) HudLayoutConfig.render(gui, HudLayoutConfig.Element.KILL_FEED,
                 () -> KillAnnouncementOverlay.render(gui, font));
         DpsTracker.render(gui, font, combatLayout);
@@ -231,13 +233,13 @@ public class HudOverlay implements HudElement {
                 && !com.myriad.client.gui.lobby.TeamSignalWheel.isOpen();
         EnemyHealthBars.render(gui, font, delta.getGameTimeDeltaPartialTick(false), previewBoss);
         // World-space health bars must not cover the map when the camera turns.
-        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
-        if (!map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
+        if (!duel && !map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.MINIMAP, () -> MinimapOverlay.render(gui, font));
+        if (!duel && !map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         renderYinzheLethalEdge(gui);
         if (zoom) MinimapOverlay.enlarged(gui, font);
         com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);
         com.myriad.client.gui.lobby.TeamSignalWheel.renderOverlay(gui);
-        HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
+        if (!duel) HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));
         if (map) {
             if (!zoom) TacticalMapInput.draw(gui);
             ControlStatusOverlay.render(gui, font, combatLayout != null);

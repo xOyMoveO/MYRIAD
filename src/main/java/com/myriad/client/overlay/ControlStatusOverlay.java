@@ -67,7 +67,7 @@ public final class ControlStatusOverlay {
         if (!ClientDataHolder.modEnabled() || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()
                 || mc.level == null || mc.level != world || !latest.role().equals(ClientDataHolder.characterId())
                 || !latest.dimension().equals(mc.level.dimension().identifier().toString())) return EMPTY;
-        long age = mc.level.getGameTime() - received;
+        long age = com.myriad.client.duel.DuelClient.holdingHud() ? 0 : mc.level.getGameTime() - received;
         if (age < 0 || age > ControlStatusPayload.STALE_TICKS) return EMPTY;
         return age == 0 || !latest.active() ? latest : latest.elapsed((int) age);
     }
@@ -139,6 +139,7 @@ public final class ControlStatusOverlay {
         int height = wrapped.stream().mapToInt(p -> p.size() * 11 + 9).sum() + 5;
         float scale = Math.min(hudScale, sh * .32f / Math.max(1, height));
         float x = sw * .5f, top = sh * .14f;
+        if (com.myriad.client.duel.DuelClient.active()) top = Math.max(top, com.myriad.client.duel.DuelHud.reserve(sw,sh));
         gui.pose().pushMatrix(); gui.pose().translate(x, top); gui.pose().scale(scale);
         int left = -width / 2; gui.fill(left, 0, left + width, height, 0xE5101926);
         int y = 5;

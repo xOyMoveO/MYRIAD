@@ -1,5 +1,6 @@
 package com.myriad.combat.effect;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.*;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.ModState;
@@ -36,7 +37,7 @@ public final class ControlStatusSystem {
         var charge = SkillChargeSystem.view(p);
         var controls = controls(p);
         return new ControlStatusPayload(d.getCharacterId(), p.level().dimension().identifier().toString(),
-                controls.stun(), controls.root(), controls.silence(), (float)ActionTime.multiplier(p.getUUID(), p.level().getGameTime()),
+                controls.stun(), controls.root(), controls.silence(), (float)ActionTime.multiplier(p.getUUID(), DuelClock.now(p)),
                 charge == null ? "" : charge.skill(), charge == null ? 0 : ControlStatusPayload.ticks(charge.ticks()),
                 charge == null ? 1 : charge.walkFactor(), ControlStatusPayload.ticks(AbilityRuntime.motionRemaining(p)));
     }

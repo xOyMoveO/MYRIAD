@@ -1,0 +1,105 @@
+package com.myriad.game.match;
+
+import com.myriad.character.CharacterType;
+import com.myriad.game.Faction;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.engine.AiDuelTactics;
+import com.myriad.game.ai.engine.AiMicroEngine.Stance;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.duel.DuelArena;
+import com.myriad.game.duel.DuelBots;
+import com.myriad.game.duel.DuelBuild;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.world.phys.Vec3;
+
+/** Server-only checks. No map installation or lane objectives are involved. */
+final class DuelBotChecks {
+    private DuelBotChecks() {}
+
+    static void run(ArenaFixtureChecks.Suite suite) {
+        var core = DuelArena.center();
+        suite.check(AiDuelTactics.improvesSafety(core.add(12, 4, 0), core.add(9, 0, 0), 6)
+                        && !AiDuelTactics.improvesSafety(core.add(12, 4, 0), core.add(13, 0, 0), 6)
+                        && !AiDuelTactics.improvesSafety(core, core.add(7, 20, 0), 6)
+                        && AiDuelTactics.improvesSafety(core, core.add(4, 20, 0), 6),
+                "dash and dodge gates permit partial re-entry and use horizontal distance");
+        for (AiDifficulty tier : AiDifficulty.values()) {
+            var first = new AiDuelTactics(tier, null);
+            if (tier != AiDifficulty.EASY) {
+                var spell = DuelBots.loadout(CharacterType.HANZE, CharacterType.TIANXING, first);
+                var physical = DuelBots.loadout(CharacterType.HANZE, CharacterType.RIVET, first);
+                suite.check(spell.specialization(3) == 2 && physical.specialization(3) == 1
+                                && spell.attribute(3) > physical.attribute(3),
+                        tier + " adapts spending and armor to the revealed opposing hero");
+            }
+            var memory = new AiReactionBuffer(tier, 701);
+            var center = DuelArena.center();
+            var enemy = new AiObservation.EnemyHeroView(new UUID(0, 2), "yingxiao", AiHeroPool.Role.ASSASSIN,
+                    center.add(4, 0, 0), Vec3.ZERO, 0, 50, 100, 100, false, true, null, 10);
+            var opening = frame(10, center, 100, List.of(enemy));
+            memory.ingest(opening, 10);
+            suite.check(memory.latestAvailable() == null, tier + " does not read an unreleased enemy");
+            memory.flushAvailable(23);
+            var seen = memory.latestAvailable();
+            suite.check(first.decide(seen, memory, 23, 23, 24).focusEnemyId().equals(enemy.id()),
+                    tier + " acquires a visible enemy with no lane, crystal, team or fountain");
+            var hidden = frame(24, center, 100, List.of());
+            memory.ingest(hidden, 24);
+            memory.flushAvailable(37);
+            var pursuit = first.decide(memory.latestAvailable(), memory, 37, 37, 24);
+            suite.check(pursuit.stance() == Stance.PURSUE_LAST_KNOWN && pursuit.moveGoal().equals(enemy.pos()),
+                    tier + " searches only the last released location");
+            var outer = frame(50, center.add(20, 0, 0), 72, List.of(enemy));
+            suite.check(first.decide(outer, memory, 50, 1300, 18).moveGoal().equals(center),
+                    tier + " returns inside the shrinking ring even with a target");
+            first.decide(frame(70, center.add(20, 0, 0), 34, List.of(enemy)), memory, 70, 1310, 18);
+            var next = new AiDuelTactics(tier, first);
+            suite.check(next.holdCenter() == (tier == AiDifficulty.HARD)
+                            && next.alternate() == (tier == AiDifficulty.HARD),
+                    tier + " only hard adapts after repeated damage at the edge");
+            var finish = frame(1750, center, 35, List.of(enemy));
+            suite.check(next.decide(finish, memory, 1750, 1750, 6).stance() == Stance.ENGAGE,
+                    tier + " behind in the final circle commits even against shields");
+            suite.check(next.decide(opening, memory, 1751, 1751, 6).stance() == Stance.RETREAT,
+                    tier + " ahead in actual HP protects the lead");
+            for (var hero : CharacterType.playableValues()) {
+                var firstBuild = DuelBots.loadout(hero, CharacterType.YINGXIAO, first);
+                var secondBuild = DuelBots.loadout(hero, CharacterType.YINGXIAO, next);
+                for (var build : List.of(firstBuild, secondBuild)) {
+                    var policy = AiProgressionManager.buildFor(hero, build == secondBuild && next.alternate());
+                    suite.check(build.pointsLeft() == 0 && build.spent() <= DuelBuild.BUDGET
+                                    && DuelBuild.decode(build.encode()) != null
+                                    && build.node(-1).getId().equals(policy.passiveId())
+                                    && build.node(2).getId().equals(policy.majorId())
+                                    && build.node(3).getId().equals(policy.ultimateId()),
+                            tier + " legal 15-point policy " + hero);
+                    suite.check(build.supply(0) + build.supply(1) == 2 && build.supply(2) == 1
+                                    && build.supply(3) + build.supply(4) == 1
+                                    && build.supply(4) == (tier == AiDifficulty.EASY ? 0 : 1),
+                            tier + " counter-buy and inventory limits " + hero);
+                }
+                if (tier == AiDifficulty.EASY) {
+                    suite.check(firstBuild.encode().equals(DuelBots.loadout(hero, hero, next).encode()),
+                            "Easy keeps its initial plan against any opponent " + hero);
+                }
+            }
+        }
+    }
+
+    private static AiObservation frame(long tick, Vec3 pos, float hp, List<AiObservation.EnemyHeroView> enemies) {
+        var self = new AiObservation.SelfState(new UUID(0, 1), Faction.DESTRUCTION, "luoxia",
+                AiHeroPool.Role.RANGED_DPS, pos, pos.add(0, 1.6, 0), Vec3.ZERO, 0, 0,
+                hp, 100, 0, 100, 100, 15, 0, 0, true, false, null,
+                false, false, false, false, false, false, false, false, false, false, false,
+                new int[4], new int[]{5, 3, 4, 3});
+        var arena = new AiObservation.ArenaContext(tick, MatchTempo.STANDARD,
+                null, null, null, null, List.of(), true, false, false, 1, 0);
+        return new AiObservation(tick, self, List.of(), enemies, List.of(), List.of(), List.of(), List.of(),
+                List.of(), arena);
+    }
+}

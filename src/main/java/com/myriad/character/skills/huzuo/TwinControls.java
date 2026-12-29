@@ -22,6 +22,15 @@ public final class TwinControls {
     public Vec3 mask() { return s.solo.mask; }
     public Vec3 partner() { return s.partnerAlive() ? s.actor.position() : null; }
     public double reserve() { return s.reserve / s.p.getMaxHealth(); }
+    /** The actor entity displays a normalized health bar. Use the unrounded reserve for adjudication. */
+    public double partnerHealth() { return s.partnerAlive() ? s.reserve : 0; }
+
+    public void loseHealth(float amount) {
+        if (s.partnerAlive() && amount > 0) {
+            TwinState.hurtActor(s.actor, null, amount);
+            s.stats();
+        }
+    }
     public boolean canSwap() {
         return s.partnerAlive() && s.now() >= s.ready && !s.controlled() && !s.actor.controlled()
                 && s.transition == null && !s.solo() && s.pressed < 0;

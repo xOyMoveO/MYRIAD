@@ -24,6 +24,12 @@ public final class ModEntityTracker {
         return entity;
     }
 
+    /** Transient combat objects have a caster even if their native entity type has no owner. */
+    public static <T extends Entity> T markGenerated(T entity, java.util.UUID owner) {
+        com.myriad.game.duel.DuelCombat.trackOwned(entity, owner);
+        return markGenerated(entity);
+    }
+
     /** 清除所有维度中由仙凡劫生成的实体；玩家及未标记的原版实体不会受影响。 */
     public static int clearGenerated(MinecraftServer server) {
         if (com.myriad.integration.RealmSession.isManaged()) {

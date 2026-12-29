@@ -139,7 +139,11 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         // A swap, reunion or blocked path leaves the other body on hold. Resume even while
         // returning safely, before another farm shot can take the second half of Shift+F.
         boolean follow = t.canFollow() && c.now() >= nextFollow && !self.rooted();
-        if (follow && !c.enemy() && !c.incoming()) return follow(c);
+        boolean exposedPartner = follow && com.myriad.game.duel.Duels.fighting()
+                && com.myriad.game.duel.Duels.elapsed() >= 1000
+                && t.partner().subtract(com.myriad.game.duel.DuelArena.center()).horizontalDistance()
+                        > com.myriad.game.duel.Duels.radius() - 2;
+        if (exposedPartner || follow && !c.enemy() && !c.incoming()) return follow(c);
         boolean skill = c.now() >= nextSkill && !self.silenced();
         boolean swap = t.canSwap() && c.now() >= nextSwap && !c.player().isShiftKeyDown()
                 && self.pos().distanceToSqr(t.partner()) < 100 && grounded(c);

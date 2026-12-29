@@ -1,4 +1,5 @@
 package com.myriad.character.skills.yike;
+import com.myriad.game.duel.DuelClock;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 
@@ -25,7 +26,7 @@ public final class YikeBasicAttack {
     private static final Map<UUID,Recovery> RECOVERY=new HashMap<>();
     private YikeBasicAttack(){}
     public static void tick(ServerPlayer p){var s=RECOVERY.get(p.getUUID());if(s==null)return;
-        if(s.progress.advance(p.level().getGameTime(),ActionTime.multiplier(p.getUUID(),p.level().getGameTime()),s.total))RECOVERY.remove(p.getUUID());}
+        if(s.progress.advance(DuelClock.now(p),ActionTime.multiplier(p.getUUID(),DuelClock.now(p)),s.total))RECOVERY.remove(p.getUUID());}
     public static int remaining(ServerPlayer p){var s=RECOVERY.get(p.getUUID());return s==null?0:(int)Math.ceil(s.total-s.progress.completed());}
     public static int recoveryTicks(double attackSpeed) { return (int) Math.ceil(20 / Math.max(.1, attackSpeed)); }
     public static int total(ServerPlayer p){var s=RECOVERY.get(p.getUUID());return s==null?recoveryTicks(p.getAttributeValue(ModAttributes.ATTACK_SPEED)):s.total;}
@@ -38,7 +39,7 @@ public final class YikeBasicAttack {
         if(YikeStance.active(p)){InputFailure.LINK.send(p);return;}
         if(remaining(p)>0){InputFailure.RECOVERING.send(p);return;}
         com.myriad.combat.BasicAttackSystem.released(p);
-        var s=new Recovery();s.total=total(p);s.progress=new ActionTime.Progress(p.level().getGameTime());RECOVERY.put(p.getUUID(),s);
+        var s=new Recovery();s.total=total(p);s.progress=new ActionTime.Progress(DuelClock.now(p));RECOVERY.put(p.getUUID(),s);
         var c=AbilityRuntime.context(p,YikeRework.q(p));
         Vec3 origin=p.getEyePosition();
         Vec3 direction=BasicAttackAssist.magnetizedAim(p, origin, p.getLookAngle(), RANGE, 4.5, HIT_RADIUS);
@@ -66,14 +67,14 @@ public final class YikeBasicAttack {
         c.whileActive(MAX_FLIGHT_TICKS,age->{
             if(c.now()<=last[0])return true;last[0]=c.now();
             Vec3 from = pos[0];
-            if (distance[0] == 0 && ProjectileBasicAttack.clip(p, origin, from).blocked()) {
+            if (distance[0] == 0 && ProjectileBasicAttack.clip(c.player, origin, from).blocked()) {
                 ActionTime.clearTarget(flight);
                 YikeVfx.finish(c, visual);
                 return false;
             }
             double remaining = RANGE - distance[0];
-            double step = Math.min(remaining, FLIGHT_SPEED * AbilityRuntime.projectileRate(p, flight, from, c.now()));
-            var segment = ProjectileBasicAttack.clip(p, from, from.add(direction.scale(step)));
+            double step = Math.min(remaining, FLIGHT_SPEED * AbilityRuntime.projectileRate(c.player, flight, from, c.now()));
+            var segment = ProjectileBasicAttack.clip(c.player, from, from.add(direction.scale(step)));
             Vec3 to = segment.end();
             var candidates = segment.candidates(HIT_RADIUS, t -> !(t instanceof ArmorStand) && !(t instanceof Mannequin));
             var baselineQuery = new AABB(from, to).inflate(HIT_RADIUS);
@@ -90,14 +91,14 @@ public final class YikeBasicAttack {
             if (target != null) {
                 var struck = target;
                 // The collision tick sends only a burst. Use the last actually displayed segment, if any.
-                if (previous[0] == null) DamageCalc.dealBasicDamage(p, target, damage, DamageCalc.Kind.PHYSICAL);
-                else com.myriad.combat.IncomingDamage.flight(p, struck, previous[0], from,
-                        () -> DamageCalc.dealBasicDamage(p, struck, damage, DamageCalc.Kind.PHYSICAL));
+                if (previous[0] == null) DamageCalc.dealBasicDamage(c.player, target, damage, DamageCalc.Kind.PHYSICAL);
+                else com.myriad.combat.IncomingDamage.flight(c.player, struck, previous[0], from,
+                        () -> DamageCalc.dealBasicDamage(c.player, struck, damage, DamageCalc.Kind.PHYSICAL));
                 YikeVfx.event(c,"basic_hit",target.getBoundingBox().getCenter(),target.getBoundingBox().getCenter(),.25f,4);
                 ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;
             }
-            if(RefractionPrisms.onBasicSegment(p,from,to,HIT_RADIUS,flight)!=null
-                    ||com.myriad.character.skills.rivet.RivetBarricades.onBasicSegment(p,from,to,HIT_RADIUS,flight)!=null){YikeVfx.basicFlight(c,from,to,visual);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
+            if(RefractionPrisms.onBasicSegment(c.player,from,to,HIT_RADIUS,flight)!=null
+                    ||com.myriad.character.skills.rivet.RivetBarricades.onBasicSegment(c.player,from,to,HIT_RADIUS,flight)!=null){YikeVfx.basicFlight(c,from,to,visual);ActionTime.clearTarget(flight);YikeVfx.finish(c,visual);return false;}
             previous[0] = from;
             YikeVfx.basicFlight(c,from,to,visual);distance[0]+=from.distanceTo(to);pos[0]=to;
             if(segment.windBlocked()) segment.showWindIntercept();

@@ -44,7 +44,7 @@ public final class GuBeetle {
         bug.setSilent(true);
         var world = c.player.level();
         var display = EntityTypes.ITEM_DISPLAY.create(world, EntitySpawnReason.MOB_SUMMONED);
-        if (display == null || !world.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(bug))) return;
+        if (display == null || !world.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(bug, c.player.getUUID()))) return;
         var shell = com.myriad.registry.ModItems.QIANYA.get().getDefaultInstance();
         shell.set(net.minecraft.core.component.DataComponents.ITEM_MODEL,
                 net.minecraft.resources.Identifier.parse("myriad:yinzhe_garb_mother"));
@@ -55,7 +55,7 @@ public final class GuBeetle {
                 new Quaternionf().rotateX((float) (Math.PI * 0.45)),
                 new Vector3f(1.55f, 1.55f, 1.55f), new Quaternionf()));
         display.setPos(bug.position().add(0, .35, 0));
-        if (!world.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(display))) {
+        if (!world.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(display, c.player.getUUID()))) {
             bug.discard();
             return;
         }

@@ -72,6 +72,14 @@ public final class AiPacketListener extends ServerGamePacketListenerImpl {
     public void consumeCustomPayload(CustomPacketPayload payload) {
         if (closed || payload == null) return;
         if (payload instanceof AbilityVfxPayload cue) {
+            // Shared visuals carry a world timestamp. Keep this seat's private cue lifetime
+            // on the same paused clock as its reaction queue, including packets after resume.
+            long local = com.myriad.game.duel.DuelClock.at(aiPlayer.getUUID(), cue.started());
+            if (local != cue.started()) {
+                cue = new AbilityVfxPayload(cue.owner(), cue.anchor(), cue.theme(), cue.variant(),
+                        cue.kind(), cue.from(), cue.to(), cue.radius(), cue.angle(), cue.life(),
+                        local, cue.personal(), cue.instance());
+            }
             warnings.accept(aiPlayer, cue);
             benefits.accept(aiPlayer, cue);
         } else if (payload instanceof AbilityMotionPayload motion) {

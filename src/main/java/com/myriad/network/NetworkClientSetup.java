@@ -1,5 +1,8 @@
 package com.myriad.network;
 
+import com.myriad.game.duel.DuelView;
+import com.myriad.network.payload.DuelActionPayload;
+import com.myriad.network.payload.DuelReportPayload;
 import com.myriad.network.payload.AbilityMotionPayload;
 import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.network.payload.ControlStatusPayload;
@@ -58,6 +61,10 @@ final class NetworkClientSetup {
 
     static void register() {
         com.myriad.client.state.MatchResultsStore.register();
+        ClientPlayNetworking.registerGlobalReceiver(DuelView.TYPE, (view, context) ->
+                com.myriad.client.duel.DuelClient.accept(view));
+        ClientPlayNetworking.registerGlobalReceiver(DuelReportPayload.TYPE, (payload, context) ->
+                com.myriad.client.duel.DuelResults.receive(payload.report()));
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.MatchScenePayload.TYPE,
                 (payload, context) -> com.myriad.client.state.MatchScene.receive(payload));
         ClientConfigurationNetworking.registerGlobalReceiver(NetworkProtocol.VersionPayload.TYPE, (payload, context) -> {

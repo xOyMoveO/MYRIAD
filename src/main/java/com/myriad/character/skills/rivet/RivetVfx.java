@@ -59,7 +59,7 @@ public final class RivetVfx {
         world(c,BARRICADE_VARIANT,WALL,groundCenter,groundCenter.add(normal),RivetBarricades.HALF_WIDTH,encoded,6);
     }
     public static void barricadeClear(Cast c){
-        var p=new AbilityVfxPayload(c.player.getId(),-1,THEME,BARRICADE_VARIANT,CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,c.now(),false);
+        var p=new AbilityVfxPayload(c.player.getId(),-1,THEME,BARRICADE_VARIANT,CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,c.wallTime(),false);
         for(var viewer:c.player.level().players())Packets.sendToPlayer(viewer,p);
     }
     public static void barricadeRemoved(Cast c,Vec3 center,Vec3 normal,RivetBarricades.RemovalReason reason){
@@ -92,7 +92,7 @@ public final class RivetVfx {
         world(c,c.skill.index(),kind,from,to,radius,stage,life);
     }
     private static void world(Cast c,int variant,int kind,Vec3 from,Vec3 to,double radius,double stage,int life){
-        var p=new AbilityVfxPayload(c.player.getId(),-1,THEME,variant,kind,from,to,(float)radius,(float)stage,life,c.now(),false);
+        var p=new AbilityVfxPayload(c.player.getId(),-1,THEME,variant,kind,from,to,(float)radius,(float)stage,life,c.wallTime(),false);
         if(!p.valid())return;
         for(var viewer:c.player.level().players())if(viewer.position().distanceToSqr(from)<=Math.pow(64+radius,2)
                 &&(viewer==c.player||VisionSystem.canSeePosition(viewer,from)))Packets.sendToPlayer(viewer,p);

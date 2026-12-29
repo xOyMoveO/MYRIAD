@@ -1,5 +1,6 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.character.ability.AbilityRuntime;
@@ -46,7 +47,7 @@ public final class BoneEcho extends JieRework.Art {
         var data = PlayerDataProvider.get(killer);
         if (!"jie".equals(data.getCharacterId()) || killer == victim) return;
         var state = JieState.of(killer);
-        long now = killer.level().getGameTime();
+        long now = DuelClock.now(killer);
         state.kills.add(now);
         JieAudio.pose(killer,Move.BARRIER,Math.min(5,state.kills.size()));
         state.refreshKills(killer, now);

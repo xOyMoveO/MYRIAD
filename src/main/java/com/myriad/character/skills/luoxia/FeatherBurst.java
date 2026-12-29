@@ -44,6 +44,10 @@ final class FeatherBurst extends LuoxiaSkill {
 
     FeatherBurst(Definition definition) { super(definition); }
 
+    static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        LuoxiaBow.moveState(ACTIVE, previous, player);
+    }
+
     static void clear(ServerPlayer player) {
         if (player != null) ACTIVE.remove(player);
     }

@@ -1,4 +1,5 @@
 package com.myriad.character.skills.yike;
+import com.myriad.game.duel.DuelClock;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 
@@ -106,7 +107,7 @@ public final class RainbowCalibration extends AbilitySkill {
         d.setBuff(MARK_WINDOW_COUNTER,maxWindow);
         if(changed)PlayerDataProvider.syncToClient(p);
     }
-    public static int count(ServerPlayer p,UUID target){var m=MARKS.getOrDefault(p.getUUID(),Map.of()).get(target);return m==null||p.level().getGameTime()>=m.until?0:m.count;}
+    public static int count(ServerPlayer p,UUID target){var m=MARKS.getOrDefault(p.getUUID(),Map.of()).get(target);return m==null||DuelClock.now(p)>=m.until?0:m.count;}
     public static void clear(ServerPlayer p){
         MARKS.remove(p.getUUID());
         var d=PlayerDataProvider.get(p);

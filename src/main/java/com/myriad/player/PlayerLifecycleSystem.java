@@ -36,6 +36,7 @@ import com.myriad.game.BaseRules;
 import com.myriad.game.Faction;
 import com.myriad.game.FullGameReset;
 import com.myriad.game.GameManager;
+import com.myriad.game.duel.Duels;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.lane.LaneSystem;
@@ -139,11 +140,13 @@ public final class PlayerLifecycleSystem {
 
     public static void onServerStopping(MinecraftServer server) {
         if (com.myriad.game.intro.Trial.active(server)) { com.myriad.game.intro.Trial.close(); return; }
+        Duels.abort(server);
         TrainingGround.closeAll(server);
         MatchProgress.onServerStopping(server);
     }
 
     public static void onServerStopped(MinecraftServer server) {
+        com.myriad.game.duel.DuelLobby.clear();
         BattleSnapshots.clearRosterCache();
         com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         AbilityRuntime.clearAll();
@@ -195,7 +198,10 @@ public final class PlayerLifecycleSystem {
         }
         GameManager manager = GameManager.get();
         ServerLevel arena = MatchArena.arenaLevel(server);
-        if (manager != null && ModState.isEnabled() && arena != null) {
+        if (Duels.active()) {
+            arena = com.myriad.game.duel.DuelArena.level(server);
+            if (arena != null && !Duels.paused()) TacticalSupplySystem.tick(arena);
+        } else if (manager != null && ModState.isEnabled() && arena != null) {
             MatchTabPayload.sync(server);
             TeamStatusPayload.sync(server);
             manager.tick(server, server.overworld().getGameTime());
@@ -270,6 +276,7 @@ public final class PlayerLifecycleSystem {
             }
         }
 
+        if (ModState.isActiveFor(player) && Duels.reconnect(player)) return;
         MatchSpectators.leave(player);
         TrainingGround.onLogin(player);
         if (!ModState.isEnabled()) {
@@ -281,6 +288,7 @@ public final class PlayerLifecycleSystem {
         }
         VanillaSession.capture(player);
         FullGameReset.onLogin(player);
+        Duels.deliver(player,false);
         if (!RealmSession.isManaged() && !server.isDedicatedServer() && SESSION_PLAYERS.add(player.getUUID())
                 && (GameManager.get() == null || GameManager.get().getPhase() == GameManager.Phase.WAITING)) {
             resetForHostSession(player);
@@ -335,6 +343,7 @@ public final class PlayerLifecycleSystem {
 
     public static void onPlayerLoggedOut(Player subject) {
         if (!(subject instanceof ServerPlayer player)) return;
+        if (Duels.disconnect(player)) return;
         com.myriad.character.skills.huzuo.TwinReconnect.logout(player);
         TrainingGround.onLogout(player);
         AbilityRuntime.clear(player);

@@ -119,6 +119,7 @@ public final class AiTacticalBrain implements AiSeatController {
 
     private MacroAdvisor macroAdvisor;
     private HeroCombatPlugin heroPlugin;
+    private AiDuelTactics duel;
 
     private Vec3 cachedMacroGoal;
     private AiMicroEngine.Decision cachedMicro;
@@ -146,6 +147,13 @@ public final class AiTacticalBrain implements AiSeatController {
         this.heroPlugin = plugin;
         return this;
     }
+
+    public AiTacticalBrain withDuelTactics(AiDuelTactics tactics) {
+        this.duel = tactics;
+        return this;
+    }
+
+    public AiDuelTactics duelTactics() { return duel; }
 
     public AiReactionBuffer reactionBuffer() { return reactionBuffer; }
     public AiNavigator navigator() { return navigator; }
@@ -189,7 +197,14 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 2–3. Only repeated travel decisions may yield. Always prepare fresh combat inputs below.
             boolean allowExpensivePlan = AiSchedulerBudget.tryConsumePlanningBudget(seat.seatIndex(), gameTime);
-            refreshDecisions(player, effectiveObs, seat, gameTime, allowExpensivePlan);
+            if (duel != null) {
+                cachedMicro = duel.decide(effectiveObs, reactionBuffer, gameTime,
+                        com.myriad.game.duel.Duels.elapsed(), com.myriad.game.duel.Duels.radius(),
+                        com.myriad.game.duel.DuelCombat.healthRatio(player));
+                microEvaluations++;
+            } else {
+                refreshDecisions(player, effectiveObs, seat, gameTime, allowExpensivePlan);
+            }
 
             // Preserve the selected target between tactical evaluations. Only update from released clues.
             Vec3 aimPoint = cachedMicro.aimPoint();
@@ -227,7 +242,7 @@ public final class AiTacticalBrain implements AiSeatController {
                     && cachedMicro.stance() != AiMicroEngine.Stance.RETREAT
                     && cachedMicro.stance() != AiMicroEngine.Stance.PEEL_ALLY;
             boolean conceal = approach || cachedMicro.protectConcealment();
-            boolean mustMove = macroAdvisor != null && (macroAdvisor.isDefendingBase()
+            boolean mustMove = duel != null && duel.returning() || macroAdvisor != null && (macroAdvisor.isDefendingBase()
                     || macroAdvisor.isDisengaging() || macroAdvisor.isRecoveringToFountain()
                     || macroAdvisor.isDedicatedPveTask() && nearOccupiedCamp(effectiveObs));
             if (!conceal && scouting.tick(player, effectiveObs, reactionBuffer, cachedMicro, navigator, motion,
@@ -248,8 +263,9 @@ public final class AiTacticalBrain implements AiSeatController {
             // A cover shot or a skill can turn the camera away from the escape route.
             boolean navigatingRetreat = retreating && combatOverride.aimPoint() == null
                     && combatOverride.moveOverride() == null;
-            boolean useRoute = combatOverride.moveOverride() == null;
-            if (useRoute && !conceal) {
+            boolean useRoute = combatOverride.moveOverride() == null
+                    || duel != null && duel.returning() && !combatOverride.moveOverride().sneak();
+            if (useRoute && !conceal && (duel == null || !duel.returning())) {
                 boolean urgent = macroAdvisor != null && (macroAdvisor.isDefendingBase()
                         || macroAdvisor.isDedicatedPveTask() || macroAdvisor.isRecoveringToFountain());
                 moveGoal = benefits.steer(player, effectiveObs, cachedMicro, moveGoal, navigator, seat.difficulty(),
@@ -288,7 +304,7 @@ public final class AiTacticalBrain implements AiSeatController {
                 finalMove = new AiMotionController.MoveInput(
                         finalMove.forward(), finalMove.strafe(), true, finalMove.sprint(), false);
             }
-            if (dodge != null || combatOverride.moveOverride() == null) {
+            if (dodge != null || useRoute) {
                 if (dodge == null && heroPlugin != null) finalMove = heroPlugin.travel(finalMove, gameTime);
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
             } else {

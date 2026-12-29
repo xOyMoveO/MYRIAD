@@ -148,6 +148,7 @@ public final class FirstGroupGrowth {
     }
 
     public static double movementSpeedPerPoint(ServerPlayer player) {
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())) return OPENING_MOVEMENT_SPEED_GAIN;
         var match = GameManager.get();
         if (match == null || match.getPhase() != GameManager.Phase.PLAYING || TrainingGround.isTraining(player)
                 || !match.isParticipant(player.getUUID())) return OPENING_MOVEMENT_SPEED_GAIN;

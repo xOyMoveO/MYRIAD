@@ -318,6 +318,7 @@ public final class AiReactionBuffer {
 
         Vec3 ownBase = selfObs.arena().ownCrystal();
         Vec3 enemyBase = selfObs.arena().enemyCrystal();
+        if (ownBase == null || enemyBase == null) return false;
         boolean inEnemyHalf = selfObs.self().pos().distanceToSqr(enemyBase)
                 < selfObs.self().pos().distanceToSqr(ownBase);
         if (inEnemyHalf) {

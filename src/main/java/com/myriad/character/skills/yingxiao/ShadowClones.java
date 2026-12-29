@@ -1,5 +1,6 @@
 package com.myriad.character.skills.yingxiao;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
@@ -107,7 +108,7 @@ public final class ShadowClones {
         Vec3 safePos = resolveGroundPosition(player, level, desiredPos, player.position());
         if (safePos == null) return null;
 
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         OwnerState state = STATES.computeIfAbsent(player.getUUID(), ignored -> new OwnerState());
         pruneExpired(player, state, level, now, false);
 
@@ -141,7 +142,7 @@ public final class ShadowClones {
         OwnerState state = STATES.get(player.getUUID());
         if (state == null) return List.of();
         ServerLevel level = player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         boolean changed = pruneExpired(player, state, level, now, true);
         if (changed) {
             syncHud(player, PlayerDataProvider.get(player), state, now);
@@ -191,7 +192,7 @@ public final class ShadowClones {
         OwnerState state = STATES.get(player.getUUID());
         if (state == null) return null;
         ServerLevel level = player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         pruneExpired(player, state, level, now, true);
         Clone removed = null;
         if (state.regular != null && state.regular.id() == cloneId) {
@@ -216,7 +217,7 @@ public final class ShadowClones {
         OwnerState state = STATES.get(player.getUUID());
         if (state == null) return null;
         ServerLevel level = player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         if (pruneExpired(player, state, level, now, true)) {
             syncHud(player, PlayerDataProvider.get(player), state, now);
             syncSnapshots(player);
@@ -347,7 +348,7 @@ public final class ShadowClones {
             state.vanishStealthActive = false;
         }
         ServerLevel level = player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         boolean pruned = pruneExpired(player, state, level, now, true);
         int e = syncRecastWindow(player, "g1_yingxiao_mb", true);
         int r = syncRecastWindow(player, "g1_yingxiao_ua", false);
@@ -422,7 +423,7 @@ public final class ShadowClones {
         OwnerState state = STATES.get(owner.getUUID());
         List<ShadowClonesPayload.CloneEntry> entries = new ArrayList<>(2);
         if (state != null && owner.level() instanceof ServerLevel level) {
-            long now = level.getGameTime();
+            long now = DuelClock.now(owner);
             boolean ownerView = viewer == owner || (viewer != null && viewer.getUUID().equals(owner.getUUID()));
             for (Clone clone : new Clone[]{state.regular, state.ultimate}) {
                 if (clone == null || clone.level() != level || now >= clone.expiresAt()) continue;

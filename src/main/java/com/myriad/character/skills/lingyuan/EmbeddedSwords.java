@@ -1,5 +1,6 @@
 package com.myriad.character.skills.lingyuan;
 
+import com.myriad.game.duel.DuelClock;
 import static com.myriad.character.ability.AbilityVfxGeometry.BURST;
 
 import com.myriad.character.ability.AbilityRuntime;
@@ -131,7 +132,7 @@ public final class EmbeddedSwords {
         Vec3 pos = resolveSafePosition(player, level, desired, fallback);
         if (pos == null) return null;
 
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         List<Sword> list = SWORDS.computeIfAbsent(player.getUUID(), ignored -> new ArrayList<>());
         pruneExpired(player, list, level, now, false);
 
@@ -159,7 +160,7 @@ public final class EmbeddedSwords {
         List<Sword> list = SWORDS.get(player.getUUID());
         if (list == null || list.isEmpty()) return List.of();
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         boolean changed = pruneExpired(player, list, level, now, true);
         if (changed) {
             if (list.isEmpty()) SWORDS.remove(player.getUUID());
@@ -359,7 +360,7 @@ public final class EmbeddedSwords {
         List<Sword> list = SWORDS.get(player.getUUID());
         if (list == null || list.isEmpty()) return List.of();
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         pruneExpired(player, list, level, now, true);
 
         double maxSqr = range * range + 1.0E-4;
@@ -409,7 +410,7 @@ public final class EmbeddedSwords {
         }
         List<Sword> list = SWORDS.get(player.getUUID());
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         if (list != null && !list.isEmpty()) {
             pruneExpired(player, list, level, now, true);
             if (list.isEmpty()) SWORDS.remove(player.getUUID());

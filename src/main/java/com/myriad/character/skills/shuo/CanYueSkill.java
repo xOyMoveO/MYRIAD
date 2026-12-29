@@ -82,7 +82,7 @@ public final class CanYueSkill extends AbilitySkill {
                         var at=t.getBoundingBox().getCenter();
                         com.myriad.network.Packets.sendToPlayer(c.player,new com.myriad.network.payload.AbilityVfxPayload(
                                 c.player.getId(),t.getId(),10,step,AbilityVfxGeometry.SHIELD,at,at,0,
-                                ShuoSkillVfx.CHAIN,step==2?6:40,c.now(),true));
+                                ShuoSkillVfx.CHAIN,step==2?6:40,c.wallTime(),true));
                     }
                     if(step==2&&prior==3){c.root(t,FINAL_ROOT_TICKS,false);fullMoon|=c.hero(t);}
                     if(step==2&&empoweredCombo)ShuoBladeMarks.apply(c,t,baseDamage*EMPOWERED_THIRD_MARK_RATIO,0,0);

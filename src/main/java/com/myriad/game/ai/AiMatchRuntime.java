@@ -227,6 +227,15 @@ public final class AiMatchRuntime {
         AiMatchTelemetry.beginMatch(matchId, seats);
     }
 
+    /** Change only the physical sides. Identity, role, profile, and assists belong to the seat. */
+    public static void swapDuelSides(AiHeroPlayer ai) {
+        if (!isRegisteredAi(ai) || SEATS.size() != 2) throw new IllegalStateException("Invalid duel seats");
+        SEATS.replaceAll((id, s) -> new MatchSeat(s.matchId(), s.seatIndex(), s.type(), id,
+                s.profileName(), s.displayName(), s.faction() == Faction.GUARDIAN
+                        ? Faction.DESTRUCTION : Faction.GUARDIAN,
+                s.lockedCharacterId(), s.difficulty(), s.statAssist(), s.pinnedCharacterId()));
+    }
+
     public static void onSeatLocked(UUID playerId, CharacterType type) {
         MatchSeat seat = SEATS.get(playerId);
         if (seat == null || type == null) return;
@@ -299,6 +308,12 @@ public final class AiMatchRuntime {
      */
     public static List<AiHeroPlayer> spawnAiHeroes(MinecraftServer server, ServerLevel arena,
             Map<String, UUID> charPicks) {
+        return spawnAiHeroes(server, arena, charPicks, null);
+    }
+
+    /** A remote duel must enter entity tracking at the actual gate, never at world spawn. */
+    public static List<AiHeroPlayer> spawnAiHeroes(MinecraftServer server, ServerLevel arena,
+            Map<String, UUID> charPicks, net.minecraft.world.phys.Vec3 spawn) {
         if (server == null || arena == null || activeMatchId == null) return List.of();
         List<AiHeroPlayer> spawned = new ArrayList<>();
         for (MatchSeat seat : List.copyOf(SEATS.values())) {
@@ -359,6 +374,7 @@ public final class AiMatchRuntime {
 
         // 2. Register entities into the arena ServerLevel (adds to level.players() and ChunkMap tracking).
         for (AiHeroPlayer ai : spawned) {
+            if (spawn != null) ai.setPos(spawn);
             arena.addNewPlayer(ai);
             ai.aiConnection().resetPosition();
             ai.setGameMode(GameType.ADVENTURE);
@@ -455,6 +471,11 @@ public final class AiMatchRuntime {
             if (seat != null && seat.isAi()) {
                 adjusted = seat.statAssist().scaleOutgoingDamage(adjusted);
             }
+        }
+        // A surviving twin's real second body has the same duel seat. Paper actors
+        // and the direct ring health loss have no combat mitigation transaction.
+        if (com.myriad.game.duel.Duels.active() && com.myriad.character.skills.huzuo.TwinState.isPartner(victim)) {
+            victim = com.myriad.character.skills.huzuo.TwinState.owner(victim);
         }
         if (victim instanceof AiHeroPlayer aiVictim
                 && isRegisteredAiForCurrentMatch(aiVictim)

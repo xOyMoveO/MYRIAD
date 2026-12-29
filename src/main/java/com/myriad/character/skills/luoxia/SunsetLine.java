@@ -1,5 +1,6 @@
 package com.myriad.character.skills.luoxia;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -56,7 +57,7 @@ public final class SunsetLine extends LuoxiaSkill {
     }
 
     private static void grantKillReward(ServerPlayer killer, LivingEntity victim) {
-        long now = killer.level().getGameTime();
+        long now = DuelClock.now(killer);
         if (victim != null && victim.getUUID().equals(LAST_REWARDED_VICTIM.get(killer))
                 && Long.valueOf(now).equals(LAST_REWARDED_TICK.get(killer))) {
             return;

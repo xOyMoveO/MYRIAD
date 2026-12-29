@@ -1,5 +1,6 @@
 package com.myriad.character.skills.qinuo;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -22,7 +23,7 @@ import static com.myriad.character.skills.qinuo.OrbitRules.*;
 public final class QinuoState {
     static final Map<UUID,QinuoState> ACTIVE = new HashMap<>();
     private static long generation;
-    final ServerPlayer p;
+    ServerPlayer p;
     final PlayerData data;
     final ServerLevel level;
     final Magazine mag = new Magazine();
@@ -82,6 +83,21 @@ public final class QinuoState {
     static QinuoState of(ServerPlayer p) {
         return ACTIVE.computeIfAbsent(p.getUUID(), id -> new QinuoState(p));
     }
+    public static void reconnect(ServerPlayer oldPlayer, ServerPlayer player) {
+        for (var state : ACTIVE.values()) {
+            if (state.p == oldPlayer) {
+                state.p = player;
+                state.sequence = ++generation;
+            }
+            if (state.resonating == oldPlayer) state.resonating = player;
+            if (state.mark == oldPlayer) state.mark = player;
+            if (state.tracked == oldPlayer) state.tracked = player;
+            if (state.aggressor == oldPlayer) state.aggressor = player;
+            var until = state.shredded.remove(oldPlayer);
+            if (until != null) state.shredded.put(player, until);
+        }
+    }
+
     public static void clear(ServerPlayer p) {
         var s = ACTIVE.remove(p.getUUID());
         if (s == null) return;
@@ -97,7 +113,7 @@ public final class QinuoState {
     public static void clearAll() {
         for (var s : List.copyOf(ACTIVE.values())) clear(s.p);
     }
-    long now() { return level.getGameTime(); }
+    long now() { return DuelClock.now(p); }
     int rank(int index) { return data.skillLevel(FirstGroupSkills.node("qinuo",index).getId()); }
     Cast context(int index) { return AbilityRuntime.context(p,FirstGroupSkills.node("qinuo",index)); }
     boolean free() { return mode == 0 && release == null && switching == 0; }

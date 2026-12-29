@@ -1,0 +1,146 @@
+package com.myriad.game.duel;
+
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.game.Faction;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiSeatController;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
+import com.myriad.game.ai.engine.AiDuelTactics;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.player.PlayerDataProvider;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+/** The arena owns the only match slot. Keep one real AI identity across side changes. */
+public final class DuelBots {
+    private DuelBots() {}
+
+    public static ServerPlayer create(MinecraftServer server, int difficulty, int damage, int durability) {
+        var level = DuelArena.level(server);
+        var match = Duels.matchId();
+        if (level == null || match == null || AiMatchRuntime.hasSeats()) {
+            throw new IllegalStateException("Duel requires an available arena and AI runtime");
+        }
+        var player = Duels.players().getFirst();
+        var user = new MatchSeat(match, 0, ParticipantType.HUMAN, player.getUUID(),
+                player.getGameProfile().name(), player.getName().getString(), Faction.GUARDIAN,
+                "", null, AiStatAssist.NONE);
+        var id = AiMatchRuntime.generateUniqueAiUuid(server, Set.of(player.getUUID()));
+        var seat = new MatchSeat(match, 1, ParticipantType.AI, id,
+                AiMatchRuntime.uniqueAiProfileName(match, 1), AiMatchRuntime.unlockedAiDisplayName(1),
+                Faction.DESTRUCTION, "", AiDifficulty.values()[difficulty],
+                new AiStatAssist(damage, durability, 100));
+        AiMatchRuntime.registerSeats(match, List.of(user, seat));
+        try {
+            // No role, controller, or opponent information is published before both locks.
+            AiMatchRuntime.setController(id, AiSeatController.IDLE);
+            return AiMatchRuntime.spawnAiHeroes(server, level, null, DuelArena.spawn(false)).getFirst();
+        } catch (RuntimeException failure) {
+            AiMatchRuntime.cleanup(server);
+            throw failure;
+        }
+    }
+
+    /** Called once after reveal and once for each subsequent preparation, including a replay. */
+    public static DuelBuild prepare(ServerPlayer bot, CharacterType hero, CharacterType opponent) {
+        var ai = (AiHeroPlayer) bot;
+        var id = ai.getUUID();
+        var previous = AiMatchRuntime.controller(id);
+        var user = AiMatchRuntime.humanSeats().getFirst();
+        AiMatchRuntime.onSeatLocked(user.playerId(), opponent);
+        AiMatchRuntime.onSeatLocked(id, hero);
+        var seat = currentSide(ai);
+        var last = previous instanceof AiTacticalBrain brain ? brain.duelTactics() : null;
+        var tactics = new AiDuelTactics(seat.difficulty(), last);
+        previous.onCleanup(ai, seat);
+        ai.motion().clearLifeState();
+        ai.aiConnection().clearWorldEffects();
+        AiArenaNavGrid.clear();
+        // Use the same policy instance and branch choices for both the loadout and combat.
+        var route = new AiProgressionManager(hero, tactics.alternate());
+        var combat = new AiHeroCombatRouter(hero, route, null, null);
+        var controller = new AiTacticalBrain(seat, seat.matchId().getLeastSignificantBits() ^ tactics.round())
+                .withHeroPlugin(combat).withDuelTactics(tactics);
+        AiMatchRuntime.setController(id, controller);
+        controller.onSpawn(ai, seat);
+        return loadout(hero, opponent, tactics, route.build());
+    }
+
+    public static DuelBuild loadout(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
+        return loadout(hero, opponent, tactics, AiProgressionManager.buildFor(hero, tactics.alternate()));
+    }
+
+    private static DuelBuild loadout(CharacterType hero, CharacterType opponent, AiDuelTactics tactics,
+                                     AiProgressionManager.HeroBuild policy) {
+        int branches = (FirstGroupSkills.byId(policy.passiveId()).index() == 1 ? 1 : 0)
+                | (FirstGroupSkills.byId(policy.majorId()).index() == 5 ? 2 : 0)
+                | (FirstGroupSkills.byId(policy.ultimateId()).index() == 7 ? 4 : 0);
+        int[] skills = tactics.alternate() ? new int[]{3, 4, 5, 3} : new int[]{5, 3, 4, 3};
+        boolean adapt = tactics.difficulty() != AiDifficulty.EASY;
+        boolean detector = adapt && AiHeroPool.isStealthHero(opponent);
+        boolean magic = adapt && AiProgressionManager.expectsMagicDamage(opponent);
+        // Reserve the belt before buying attributes. Pricing, upper bounds and rank gates
+        // are enforced by exactly the same draft operations as for the human seat.
+        int mana = AiHeroPool.roleOf(hero).isRanged() && hero != CharacterType.QINUO ? 1 : 0;
+        int[] belt = {2 - mana, mana, 1, detector ? 0 : 1, detector ? 1 : 0};
+        var build = DuelBuild.of(hero, branches, skills, new int[6], new int[5], belt);
+        if (build == null) throw new IllegalStateException("Illegal duel route for " + hero.getId());
+        var priorities = policy.attributePriority();
+        int damage = priorities.contains("wisdom") ? 1 : 0;
+        int flex = priorities.contains("speed") ? 2 : 4;
+        boolean defensive = tactics.holdCenter() || adapt && AiHeroPool.roleOf(opponent).isDamageCarry();
+        int primary = defensive ? 3 : damage;
+        int secondary = defensive ? damage : 3;
+        // Secure two specializations, then vary the fifth/sixth purchases by matchup.
+        for (int index : new int[]{primary, secondary, flex}) {
+            int count = index == flex ? 2 : 4;
+            for (int i = 0; i < count; ++i) build = build.edit("attr+" + index);
+        }
+        for (int index : new int[]{primary, primary, secondary, flex, 5, 4, 2}) {
+            build = build.edit("attr+" + index);
+        }
+        int[] choices = {policy.strengthSpec().choice, policy.wisdomSpec().choice, policy.speedSpec().choice,
+                adapt ? (magic ? 2 : 1) : policy.defenseSpec().choice, policy.cooldownSpec().choice};
+        for (int i = 0; i < choices.length; ++i) {
+            if (build.attribute(i) >= 4) build = build.edit("spec" + i + ":" + choices[i]);
+        }
+        return build.completed();
+    }
+
+    public static void tick(ServerPlayer bot) {
+        if (!(bot instanceof AiHeroPlayer ai) || !AiMatchRuntime.isRegisteredAi(ai)
+                || !Duels.fighting() || Duels.frozen(ai.getUUID()) || !ai.isAlive() || ai.isSpectator()) return;
+        var seat = currentSide(ai);
+        long now = DuelClock.now(ai);
+        AiArenaNavGrid.prewarm(ai.level(), now);
+        var controller = AiMatchRuntime.controller(ai.getUUID());
+        controller.tick(ai, seat, ai.motion(), AiActionGateway.INSTANCE, now);
+        ai.tickAuthoritative(now);
+    }
+
+    private static MatchSeat currentSide(AiHeroPlayer ai) {
+        var seat = AiMatchRuntime.seat(ai.getUUID());
+        var faction = PlayerDataProvider.get(ai).getFaction();
+        if (faction == null || faction == seat.faction()) return seat;
+        AiMatchRuntime.swapDuelSides(ai);
+        return AiMatchRuntime.seat(ai.getUUID());
+    }
+
+    public static void remove(ServerPlayer bot) {
+        if (bot instanceof AiHeroPlayer ai && AiMatchRuntime.isRegisteredAi(ai)) {
+            AiMatchRuntime.cleanup(ai.level().getServer());
+        }
+    }
+}

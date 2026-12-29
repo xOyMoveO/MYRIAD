@@ -1,0 +1,38 @@
+package com.myriad.client.gui.lobby;
+
+import com.myriad.character.CharacterType;
+import com.myriad.client.ClientAssertions;
+import com.myriad.game.duel.DuelBuild;
+
+/** Pure preview checks with an isolated journal. Does not select a hero or send an action. */
+public final class DuelBuildClientChecks {
+    private DuelBuildClientChecks() {}
+
+    public static void verify(ClientAssertions h) {
+        var journal = new HeroJournal();
+        for (var hero : CharacterType.playableValues()) {
+            var role = hero.getId();
+            for (int i = 0; i < 3; i++) {
+                var plan = HeroPlans.official(role, i);
+                var route = HeroPlans.route(role, plan);
+                var draft = DuelBuildScreen.fromPlan(role, plan);
+                h.assertTrue(draft != null && draft.hero() == hero && draft.branches() == plan.branches()
+                        && draft.pointsLeft() == 0 && draft.remaining() >= 0 && draft.supply(plan.supply()) == 1,
+                        "Legal arena preset " + role + " / " + i);
+                for (int slot = 0; slot < 4; slot++) {
+                    String skill = draft.node(slot).getId();
+                    long rank = route.subList(1, DuelBuild.LEVEL + 1).stream().filter(skill::equals).count();
+                    h.assertTrue(draft.rank(slot) == rank, "Exactly the first fifteen active skills " + role);
+                }
+            }
+        }
+        for (int i = 0; i < HeroJournal.SLOTS; i++) {
+            var plan = new HeroJournal.Plan("Slot " + i, i % 8, 0, 3, 2, i % 5, i % 6, "personal", false);
+            journal.select("shuo", i, plan);
+            DuelBuild draft = DuelBuildScreen.fromPlan("shuo", journal.plan("shuo", i));
+            h.assertTrue(draft.edit("clear").spent() == 0 && draft.specialization(0) == 2
+                    && plan.equals(journal.plan("shuo", i)), "Preview must not replace saved slot " + i);
+        }
+        h.assertTrue(DuelBuildScreen.fromPlan("shuo", null) == null, "Empty slot has no preview");
+    }
+}

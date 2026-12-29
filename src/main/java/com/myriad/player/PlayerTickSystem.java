@@ -1,5 +1,6 @@
 package com.myriad.player;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.Myriad;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.FirstGroupGrowth;
@@ -48,6 +49,7 @@ public final class PlayerTickSystem {
         if (!(subject instanceof ServerPlayer player)) {
             return;
         }
+        if (com.myriad.game.duel.Duels.frozen(player.getUUID())) return;
         if (!ModState.isActiveFor(player)) {
             return;
         }
@@ -256,7 +258,7 @@ public final class PlayerTickSystem {
     }
 
     private static boolean isInCombat(ServerPlayer player, PlayerData data) {
-        return PlayerDataProvider.isInCombat(player.level().getGameTime(), data.getLastCombatGameTime());
+        return PlayerDataProvider.isInCombat(DuelClock.now(player), data.getLastCombatGameTime());
     }
 
     /** 玩家脚下生成一圈粒子光环（buff 显示用） */

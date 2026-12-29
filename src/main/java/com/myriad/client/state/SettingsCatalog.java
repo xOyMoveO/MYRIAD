@@ -89,6 +89,7 @@ public final class SettingsCatalog {
         row(SOUND, Option.MATCH_BGM, "myriad.settings461.match_bgm", "myriad.settings461.match_bgm.hint", "", "战斗音乐 Match music zhandouyinyue zdyy  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.HERO_VOLUME, "myriad.settings461.hero_volume", "myriad.settings461.hero_volume.hint", "", "角色语音 Hero voices jueseyuyin jsyy  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.ANNOUNCER_VOLUME, "myriad.settings461.announcer_volume", "myriad.settings461.announcer_volume.hint", "", "战斗播报 Announcer zhandoubobao zdbb  音量 静音 试听 yinliang jingyin shiting volume mute sample");
+        row(SOUND, Option.DUEL_VOLUME, "myriad.duel.voice.name", "myriad.duel.voice.hint", "", "竞技场司仪 Duel announcer jingjichangsiyi 音量 静音 试听 volume mute sample");
         row(SOUND, Option.SELF_VOLUME, "myriad.settings461.self_volume", "myriad.settings461.self_volume.hint", "", "自身技能 My skills zishenjineng zsjn  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.ALLY_VOLUME, "myriad.settings461.ally_volume", "myriad.settings461.ally_volume.hint", "", "队友技能 Ally skills duiyoujineng dyjn  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.ENEMY_VOLUME, "myriad.settings461.enemy_volume", "myriad.settings461.enemy_volume.hint", "", "敌人技能 Enemy skills direnjineng drjn  音量 静音 试听 yinliang jingyin shiting volume mute sample");

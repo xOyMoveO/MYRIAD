@@ -1,5 +1,6 @@
 package com.myriad.character.skills.qingluo;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -54,8 +55,8 @@ public final class BorrowedLife {
         final UUID targetId;
         final UUID casterId;
         final ServerLevel level;
-        final ServerPlayer target;
-        final ServerPlayer caster;
+        ServerPlayer target;
+        ServerPlayer caster;
         Phase phase = Phase.WARDED;
         long expiresAt;
         int ringInstance;
@@ -80,10 +81,18 @@ public final class BorrowedLife {
 
     private BorrowedLife() {}
 
+    public static void reconnect(ServerPlayer oldPlayer, ServerPlayer player) {
+        for (var entry : ENTRIES.values()) {
+            if (entry.target == oldPlayer) entry.target = player;
+            if (entry.caster == oldPlayer) entry.caster = player;
+            if (entry.originalKiller == oldPlayer) entry.originalKiller = player;
+        }
+    }
+
     public static void apply(ServerPlayer caster, ServerPlayer target) {
         if (caster == null || target == null || !target.isAlive()) return;
         ServerLevel level = target.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(target);
         LAST_SURVIVE_REASONS.remove(target.getUUID());
         LAST_OVERDRAFT_DEATHS.remove(target.getUUID());
         Entry prev = ENTRIES.get(target.getUUID());
@@ -108,13 +117,13 @@ public final class BorrowedLife {
     public static boolean isWarded(ServerPlayer target) {
         Entry e = ENTRIES.get(target.getUUID());
         return e != null && e.phase == Phase.WARDED && e.level == target.level()
-                && target.level().getGameTime() < e.expiresAt;
+                && DuelClock.now(target) < e.expiresAt;
     }
 
     public static boolean isOverdraft(ServerPlayer target) {
         Entry e = ENTRIES.get(target.getUUID());
         return e != null && e.phase == Phase.OVERDRAFT && e.level == target.level()
-                && target.level().getGameTime() < e.expiresAt;
+                && DuelClock.now(target) < e.expiresAt;
     }
 
     public static int overdraftProgress(ServerPlayer target) {
@@ -134,7 +143,7 @@ public final class BorrowedLife {
     public static void onHeroDamaged(ServerPlayer victim, Entity attacker) {
         if (victim == null || !(attacker instanceof ServerPlayer hero) || hero == victim) return;
         RECENT_DAMAGERS.computeIfAbsent(victim.getUUID(), id -> new HashMap<>())
-                .put(hero.getUUID(), victim.level().getGameTime());
+                .put(hero.getUUID(), DuelClock.now(victim));
     }
 
     /**
@@ -146,7 +155,7 @@ public final class BorrowedLife {
         if (target == null) return false;
         Entry e = ENTRIES.get(target.getUUID());
         if (e == null || e.level != target.level()) return false;
-        long now = target.level().getGameTime();
+        long now = DuelClock.now(target);
         if (now >= e.expiresAt) return false;
 
         target.setHealth(1.0F);
@@ -181,7 +190,7 @@ public final class BorrowedLife {
     public static void onHeroKilled(ServerPlayer killer, ServerPlayer victim) {
         if (victim == null) return;
         ServerLevel level = victim.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(victim);
         Map<UUID, Long> damagers = RECENT_DAMAGERS.remove(victim.getUUID());
         for (Entry e : new ArrayList<>(ENTRIES.values())) {
             if (e.phase != Phase.OVERDRAFT || e.level != level || now >= e.expiresAt) continue;
@@ -209,7 +218,7 @@ public final class BorrowedLife {
         Entry e = ENTRIES.get(player.getUUID());
         if (e == null) return;
         ServerLevel level = player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         if (e.level != level || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
             cleanupEntry(player, e);
             return;

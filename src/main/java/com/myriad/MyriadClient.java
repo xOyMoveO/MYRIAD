@@ -162,6 +162,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 com.myriad.client.render.TacticalPlacementPreview::collectSubmits);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.TacticalBrushRenderer::collectSubmits);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
+                com.myriad.client.duel.DuelStage::collectSubmits);
         com.myriad.game.lane.VisionSystem.bindClientFoliage(com.myriad.client.render.FogOfWarClient::foliage);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.ShadowCloneRenderer::collectSubmits);
@@ -199,6 +201,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.dagger.ShadowDaggerView.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
+            com.myriad.client.duel.DuelClient.tick(client);
             com.myriad.client.intro.TrialClient.tick(client);
             com.myriad.client.TutorialClient.tick(client);
             com.myriad.client.MatchBgm.tick(client);
@@ -210,9 +213,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             SCREEN_REQUEST.tick(client.player==null?null:client.getConnection(),client.level,chat,screen!=null&&!chat);
         });
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
-                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.state.ShadowClonesClientState.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();com.myriad.client.state.TwinClient.reset();com.myriad.client.state.QinuoClient.reset();});
+                (handler, sender, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.duel.DuelClient.reset();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.state.ShadowClonesClientState.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();com.myriad.client.state.TwinClient.reset();com.myriad.client.state.QinuoClient.reset();});
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.state.ShadowClonesClientState.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();com.myriad.client.state.TwinClient.reset();com.myriad.client.state.QinuoClient.reset();});
+                (handler, client) -> {SCREEN_REQUEST.clear();com.myriad.client.LobbyClient.clear();com.myriad.client.duel.DuelClient.reset();com.myriad.client.TutorialClient.clear();com.myriad.client.LobbyVisuals.reset();com.myriad.client.render.BuildingAnimations.reset();com.myriad.client.render.SulanWorldPreview.reset();com.myriad.client.state.ShadowClonesClientState.reset();com.myriad.client.input.TacticalBeltInput.reset();com.myriad.client.gui.lobby.TeamSignalWheel.cancel();com.myriad.client.ClientDataHolder.resetConnection();com.myriad.client.state.TwinClient.reset();com.myriad.client.state.QinuoClient.reset();});
     }
 
     private static int lastHoldRangedTick = Integer.MIN_VALUE;
@@ -855,7 +858,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath(Myriad.MODID, "key_hints"), (g,d) -> {
                     if (com.myriad.game.intro.Trial.view() != null) com.myriad.client.intro.TrialClient.draw(g);
-                    else if (!com.myriad.client.state.MatchScene.cinematic()) com.myriad.client.overlay.KeyHintOverlay.render(g,d);
+                    else if (!com.myriad.client.state.MatchScene.cinematic() && !com.myriad.client.duel.DuelClient.active())
+                        com.myriad.client.overlay.KeyHintOverlay.render(g,d);
+                    com.myriad.client.duel.DuelHud.draw(g);
                 });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);
@@ -980,6 +985,15 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (event.getAction() != InputConstants.PRESS) {
             return;
         }
+        if (com.myriad.client.duel.DuelClient.active() && Minecraft.getInstance().gui.screen() == null) {
+            if (event.matches(KEY_LOBBY) || com.myriad.client.duel.DuelClient.phase("PREPARE")
+                    && (event.matches(KEY_INFO) || event.matches(KEY_SHOP))) {
+                KEY_INFO.consumeClick();
+                KEY_SHOP.consumeClick();
+                com.myriad.client.duel.DuelClient.open();
+                return;
+            }
+        }
         if (event.matches(KEY_LOBBY) && Minecraft.getInstance().gui.screen() == null) {
             if (com.myriad.game.intro.Trial.active(Minecraft.getInstance().getSingleplayerServer())) return;
             if (com.myriad.client.ClientDataHolder.modEnabled()
@@ -1061,6 +1075,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (KEY_RECALL.consumeClick()) {
+            if (com.myriad.client.duel.DuelClient.active()) return;
             Packets.sendToServer(new NetworkSetup.RecallPayload());
             return;
         }

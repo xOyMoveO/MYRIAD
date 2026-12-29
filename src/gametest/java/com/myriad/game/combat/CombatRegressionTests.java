@@ -132,6 +132,27 @@ public final class CombatRegressionTests {
         register("ai_full_match", com.myriad.game.match.AiFullMatchChecks::run);
         register("ai_frontline", com.myriad.game.match.AiFrontlineChecks::run);
         register("ai_jungle_tactics", com.myriad.game.match.AiJungleTacticsChecks::run);
+        register("duel_arena", helper -> {
+            com.myriad.game.match.DuelArenaChecks.run(helper);
+            helper.succeed();
+        });
+        register("duel_combat", helper -> {
+            com.myriad.game.duel.DuelCombatChecks.run(helper);
+            helper.succeed();
+        });
+        register("duel_series", helper -> {
+            com.myriad.game.duel.DuelSeriesChecks.run();
+            helper.succeed();
+        });
+        register("duel_journey", helper -> {
+            com.myriad.game.duel.DuelJourneyChecks.run(helper);
+            helper.succeed();
+        });
+        register("duel_pursuit", com.myriad.game.duel.DuelPursuitChecks::run);
+        register("duel_lobby", helper -> {
+            com.myriad.game.duel.DuelLobbyChecks.run(helper);
+            helper.succeed();
+        });
         register("ai_foundation", com.myriad.game.match.AiFoundationChecks::run);
         register("ai_lobby_arbitration", com.myriad.game.match.AiLobbyArbitrationChecks::run);
         register("ai_draft_lifecycle", com.myriad.game.match.AiDraftAndLifecycleChecks::run);

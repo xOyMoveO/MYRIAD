@@ -280,6 +280,7 @@ final class AiBenefitMovement {
     }
 
     private static boolean safe(AiObservation obs, Vec3 point, long now) {
+        if (point != null && !AiDuelTactics.permitsTravel(obs, point)) return false;
         if (AiTerritorySafety.isInsideEnemyDefenseRange(obs, point, .7)
                 || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, point)
                 || AiArenaNavGrid.isBlockedByHostileBarrier(point, obs, .4) || obs.nearDanger(point, .65)) return false;

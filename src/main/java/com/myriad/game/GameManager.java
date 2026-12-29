@@ -1,5 +1,6 @@
 package com.myriad.game;
 
+import com.myriad.game.duel.Duels;
 import com.myriad.game.arena.ArenaConfigFile;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.arena.MatchArena;
@@ -307,6 +308,14 @@ public class GameManager {
     }
 
     public static com.google.gson.JsonElement snapshot() {
+        // A process restart aborts an unfinished duel. Persist the return obligation, never a fake lane game.
+        if (Duels.active()) {
+            var idle = new GameManager();
+            idle.pendingRoundReset.addAll(instance.pendingRoundReset);
+            for (var p : Duels.players()) if (!(p instanceof com.myriad.game.ai.AiHeroPlayer))
+                idle.pendingRoundReset.add(p.getUUID());
+            return MatchProgress.JSON.toJsonTree(idle);
+        }
         if (instance != null && instance.server != null
                 && (instance.phase == Phase.PLAYING || instance.phase == Phase.ENDED)) {
             for (ServerPlayer player : instance.matchPlayers()) {
@@ -418,6 +427,7 @@ public class GameManager {
 
     /** True iff locked humans are all on one side and opponents are 100% AI (temporary DC never converts PvP to coop). */
     public boolean isCoopAiMatch() {
+        if (Duels.active()) return false;
         if (!isAiMatch() || (phase != Phase.PICKING && phase != Phase.PLAYING)) return false;
         var humans = com.myriad.game.ai.AiMatchRuntime.humanSeats();
         if (humans.isEmpty()) return false;
@@ -638,6 +648,7 @@ public class GameManager {
 
     private boolean countsForMatch(ServerPlayer player) {
         if (player == null) return false;
+        if (Duels.active()) return Duels.fighting() && Duels.participant(player.getUUID());
         if (player instanceof com.myriad.game.ai.AiHeroPlayer ai) {
             // The outro still owns the actor's pose, but no longer accepts its actions.
             return factions.containsKey(ai.getUUID()) && (phase == Phase.ENDED
@@ -721,6 +732,33 @@ public class GameManager {
         loadSpiritVeinSpawns();
     }
 
+    /** The duel owns all transitions and deadlines, but uses the normal team and combat lookups. */
+    public void beginDuel(MinecraftServer server) {
+        if (phase != Phase.WAITING || !Duels.active()) throw new IllegalStateException("Match slot occupied");
+        this.server = server;
+        factions.clear();
+        heroDamage.clear(); damageTaken.clear(); healingReceived.clear();
+        phase = Phase.PLAYING;
+        matchStartTime = server.overworld().getGameTime();
+    }
+
+    public void duelFaction(ServerPlayer player, Faction faction) {
+        if (!Duels.participant(player.getUUID())) throw new IllegalStateException("No duel seat");
+        factions.put(player.getUUID(), faction);
+        pendingRoundReset.remove(player.getUUID());
+        PlayerDataProvider.get(player).setFaction(faction);
+        com.myriad.player.PlayerNames.refresh(player);
+    }
+
+    public void deferDuelReset(UUID id) { pendingRoundReset.add(id); }
+
+    public void finishDuel() {
+        factions.clear();
+        heroDamage.clear(); damageTaken.clear(); healingReceived.clear();
+        matchStartTime = -1;
+        phase = Phase.WAITING;
+    }
+
     public void onPlayerJoin(ServerPlayer player) {
         if (phase == Phase.PLAYING && isQueuedMatch() && isParticipant(player.getUUID()))
             earlyRemake.reconnect(player.getUUID());
@@ -746,6 +784,7 @@ public class GameManager {
                 PlayerDataProvider.set(player, new PlayerData());
             }
         }
+        if (Duels.active()) return;
         if (ModState.isActiveFor(player) && phase == Phase.WAITING) GuideBook.removeLegacy(player);
         Faction faction = factions.get(player.getUUID());
         if (TrainingGround.isTraining(player)
@@ -1239,6 +1278,7 @@ public class GameManager {
 
     /** Keep these gates scoped to roster members, including on a shared Zero Realm server. */
     public static boolean restrictsCombat(net.minecraft.world.entity.Entity entity) {
+        if (entity instanceof ServerPlayer p && (Duels.frozen(p.getUUID()) || Duels.spectator(p.getUUID()))) return true;
         GameManager gm = instance;
         return gm != null && (gm.phase == Phase.ENDED || gm.phase == Phase.PICKING && gm.pickCountdownEndTick >= 0)
                 && entity instanceof ServerPlayer player && gm.isParticipant(player.getUUID())
@@ -1246,12 +1286,17 @@ public class GameManager {
     }
 
     public boolean rejectsMovement(ServerPlayer player, net.minecraft.world.phys.Vec3 target) {
+        if (Duels.spectator(player.getUUID())) return false;
+        if (Duels.participant(player.getUUID())) return Duels.frozen(player.getUUID()) && !Duels.transferring();
         if (!restrictsCombat(player)) return false;
         return !shopOpened || sequence.reject(player, target, true);
     }
 
     public boolean rejectsTeleport(ServerPlayer player, net.minecraft.server.level.ServerLevel destination,
                                    net.minecraft.world.phys.Vec3 target) {
+        if (Duels.spectator(player.getUUID())) return false;
+        if (Duels.participant(player.getUUID())) return Duels.frozen(player.getUUID()) && !Duels.transferring()
+                && (player.level() != destination || target.distanceToSqr(player.position()) > 1.0e-6);
         return restrictsCombat(player) && (destination != MatchArena.arenaLevel(server)
                 || sequence.reject(player, target, shopOpened));
     }
@@ -1288,6 +1333,7 @@ public class GameManager {
 
     /** 选人阶段每 tick：全部选完后的倒计时结束即开局；否则处理超时自动选 / 掉线跳过 / 无可用角色跳过 */
     public void tick(MinecraftServer server, long gameTime) {
+        if (Duels.active()) return;
         if (phase == Phase.ENDED) {
             if (matchEndTime < 0 || gameTime >= matchEndTime + SCENE_TICKS) {
                 resetToLobby(server, true);
@@ -2047,6 +2093,7 @@ public class GameManager {
 
     /** 到时按双方灵脉积分结算；同分则平局。 */
     public void checkTimeout(long gameTime) {
+        if (Duels.active()) return;
         if (getRemainingTicks(gameTime) == 0) {
             endMatch(guardianScore == destructionScore ? null
                     : guardianScore > destructionScore ? Faction.GUARDIAN : Faction.DESTRUCTION);
@@ -2062,6 +2109,7 @@ public class GameManager {
     }
 
     public void endMatch(Faction winner) {
+        if (Duels.active()) { Duels.abort(server); return; }
         if (phase != Phase.PLAYING) return;
         this.winner = winner;
         this.phase = Phase.ENDED;
@@ -2166,6 +2214,8 @@ public class GameManager {
 
     /** Administrative reset includes online visitors and waiting players, even during a locked round. */
     void resetAllToLobby(MinecraftServer server) {
+        // Administrative reset also covers unrelated lobby and training players.
+        if (Duels.active()) Duels.abort(server);
         pendingResults = null;
         var targets = com.myriad.integration.RealmSession.onlineParticipants(server);
         resetToLobby(server, true, targets);
@@ -2178,6 +2228,7 @@ public class GameManager {
     }
 
     private void resetToLobby(MinecraftServer server, boolean teleport, List<ServerPlayer> participants) {
+        if (Duels.active()) { Duels.abort(server); return; }
         this.server = server;
         sequence.clear();
         shopOpened = false;

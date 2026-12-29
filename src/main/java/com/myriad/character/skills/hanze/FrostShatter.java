@@ -1,5 +1,6 @@
 package com.myriad.character.skills.hanze;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
@@ -138,7 +139,7 @@ public final class FrostShatter {
         if (map == null) return 0;
         Entry entry = map.get(target.getUUID());
         if (entry == null) return 0;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         if (now >= entry.stackExpiresAt) {
             entry.stacks = 0;
             entry.stackExpiresAt = 0;
@@ -152,7 +153,7 @@ public final class FrostShatter {
         Map<UUID, Entry> map = TARGETS.get(owner.getUUID());
         if (map == null) return false;
         Entry entry = map.get(target.getUUID());
-        return entry != null && owner.level().getGameTime() < entry.brittleUntil;
+        return entry != null && DuelClock.now(owner) < entry.brittleUntil;
     }
 
     public static boolean hasFrostOrBrittle(ServerPlayer owner, LivingEntity target) {
@@ -164,7 +165,7 @@ public final class FrostShatter {
         Map<UUID, Entry> map = TARGETS.get(owner.getUUID());
         if (map == null) return false;
         Entry entry = map.get(target.getUUID());
-        return entry != null && owner.level().getGameTime() < entry.rootImmunityUntil;
+        return entry != null && DuelClock.now(owner) < entry.rootImmunityUntil;
     }
 
     private static Entry entry(ServerPlayer owner, LivingEntity target) {
@@ -454,7 +455,7 @@ public final class FrostShatter {
         Map<UUID, Entry> map = TARGETS.get(owner.getUUID());
         if (map == null || map.isEmpty()) return;
 
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         Cast visualCast = null;
         if (now % 2 == 0) {
             var refSkill = FirstGroupSkills.node("hanze", 0);
@@ -494,6 +495,13 @@ public final class FrostShatter {
         }
         if (map.isEmpty()) {
             TARGETS.remove(owner.getUUID());
+        }
+    }
+
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        for (var targets : TARGETS.values()) {
+            var mark = targets.get(player.getUUID());
+            if (mark != null && mark.entity == previous) mark.entity = player;
         }
     }
 

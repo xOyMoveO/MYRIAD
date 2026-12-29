@@ -1,6 +1,7 @@
 package com.myriad.client.hud;
 
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.duel.DuelClient;
 import com.myriad.client.overlay.ControlStatusOverlay;
 import com.myriad.client.state.LobbyHudPolicy;
 import com.myriad.client.state.YikeClientState;
@@ -44,12 +45,21 @@ public final class CombatHudState {
     private CombatHudState() {}
 
     public static boolean suppressesVanillaStatus() {
-        return eligible(ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()));
+        // A pre-fight or paused duel still owns the HUD even while attack inputs are locked.
+        return inDuel() || eligible(ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()));
+    }
+
+    private static boolean inDuel() {
+        var player = Minecraft.getInstance().player;
+        var duel = DuelClient.view();
+        return player != null && DuelClient.active() && !duel.spectating() && ClientDataHolder.modEnabled()
+                && player.getUUID().equals(duel.self().id());
     }
 
     private static boolean eligible(PlayerDataPayload data) {
         return !LobbyHudPolicy.hidesCombatHud()
-                && data != null && data.modEnabled() && (data.combatActive() || data.combatPreparing())
+                && data != null && data.modEnabled() && (data.combatActive() || data.combatPreparing()
+                        || inDuel() && DuelClient.view().self().hero().equals(data.characterId()))
                 && FirstGroupSkills.active(data.characterId());
     }
 
@@ -74,7 +84,10 @@ public final class CombatHudState {
         var panel = RespawnSpectatorView.panel();
         Player player = subject();
         var data = panel == null ? ClientDataHolder.currentPlayerSnapshot(mc) : panel.hud();
-        if (!eligible(data) || !player.isAlive() || player.isSpectator() || data.health() <= 0
+        // Frozen seats may stop their combat heartbeat. Only the renderer can reuse that seat's
+        // last same-world snapshot while fresh server phase packets explicitly keep it on hold.
+        if (panel == null && data == null && DuelClient.holdingHud()) data = ClientDataHolder.appearanceSnapshot(mc);
+        if (!eligible(data) || player == null || !player.isAlive() || player.isSpectator() || data.health() <= 0
                 || data.maxHealth() <= 0 || data.buffs().getOrDefault("hero_respawn", 0) > 0) return null;
 
         double maxMana = data.attrs().getOrDefault(ModAttributes.MAX_MANA.value().getDescriptionId(), 0.0);
@@ -98,7 +111,7 @@ public final class CombatHudState {
         return new Snapshot(character, data.health(), data.maxHealth(), data.shield(), data.mana(), maxMana,
                 unlimitedMana, data.level(), data.xp(), data.xpToNext(), data.level() >= data.levelCap(), data.gold(), data.skillPoints(),
                 List.copyOf(activeSlots), passiveSlot, attack(data, character, player, yike, control),
-                data.combatPreparing(), control);
+                data.combatPreparing() || DuelClient.phase("COUNTDOWN"), control);
     }
 
     private static Slot activeSlot(PlayerDataPayload data, AbilitySkill skill, YikeStatePayload yike,
@@ -127,7 +140,7 @@ public final class CombatHudState {
                 recastTicks=0;
             } else if (view!=null && slot==1) charges=view.charges();
         }
-        boolean inPhase = data.combatActive()
+        boolean inPhase = data.combatActive() && !DuelClient.paused()
                 && (yike == null || yike.mode() != 3 || recastTicks > 0);
         boolean controlled = !skill.canCastWhileControlled() && (control.stun() > 0 || control.silence() > 0);
         controlled |= CombatHudSkillRules.furnaceBlocked(skill, data.buffs());

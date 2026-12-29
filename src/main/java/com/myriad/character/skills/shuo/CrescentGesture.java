@@ -1,5 +1,6 @@
 package com.myriad.character.skills.shuo;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.CharacterType;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
@@ -27,7 +28,7 @@ public final class CrescentGesture {
     }
     public static void input(ServerPlayer player, int sequence, Edge edge) {
         var prior = latest.get(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (edge != Edge.PRESS) {
             var active=prepared.get(player);
             var match=active!=null && active.sequence==sequence?active:prior;
@@ -80,5 +81,12 @@ public final class CrescentGesture {
             return false;
         });
     }
+    static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        for (var gestures : java.util.List.of(latest, prepared, waiting)) {
+            var gesture = gestures.remove(previous);
+            if (gesture != null) gestures.put(player, gesture);
+        }
+    }
+
     static void clear(ServerPlayer player) { latest.remove(player); cancel(player); }
 }

@@ -1,5 +1,6 @@
 package com.myriad.combat;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.combat.DamageContext.Attack;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.KnockbackBuffer;
@@ -252,7 +253,7 @@ public final class DamageEventSystem {
             return;
         }
         // 记录双方战斗时间（暗影猎手脱战判定）
-        long gameTime = entity.level().getGameTime();
+        long gameTime = DuelClock.now(entity);
         PlayerData victim = PlayerDataProvider.get(entity);
         if (victim != null && victim.getCharacterId() != null) {
             victim.setLastCombatGameTime(gameTime);

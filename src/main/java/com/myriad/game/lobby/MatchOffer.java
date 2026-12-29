@@ -9,6 +9,7 @@ import java.util.UUID;
 final class MatchOffer {
     final long token;
     final long deadline;
+    long confirmedAt = -1;
     final List<UUID> roster;
     // The order is private and independent of the FIFO prefix, party order and eventual factions.
     private final List<UUID> anonymous;
@@ -25,7 +26,11 @@ final class MatchOffer {
     boolean pending(UUID id, long token, long now) {
         return this.token == token && now < deadline && roster.contains(id) && !accepted.contains(id);
     }
-    boolean accept(UUID id, long token, long now) { return pending(id, token, now) && accepted.add(id); }
+    boolean accept(UUID id, long token, long now) {
+        if (!pending(id, token, now) || !accepted.add(id)) return false;
+        if (complete()) confirmedAt = now;
+        return true;
+    }
     boolean accepted(UUID id) { return accepted.contains(id); }
     boolean complete() { return count() == roster.size(); }
     int acceptedMask() {

@@ -42,7 +42,7 @@ public final class QiaoFanSkill extends AbilitySkill {
                 ShuoAudio.play(c.player,"break_arrow");
                 var at=flight.position();
                 ShuoVisuals.send(c.player,ShuoVisuals.recipe(c.player.getId(),-1,index(),ShuoSkillVfx.SHATTER,
-                        at,at.add(c.forward(1)),.5f,5,c.now()));
+                        at,at.add(c.forward(1)),.5f,5,c.wallTime()));
             }
         }
     }

@@ -50,6 +50,9 @@ public final class AiHeroSkins {
         var owner = ClientDataHolder.appearanceSnapshot(mc);
         if (owner == null || !owner.modEnabled() || owner.training() || actor.level() != mc.level
                 || mc.level.getEntity(actor.getId()) != actor) return null;
+        var duel = com.myriad.client.duel.DuelClient.view();
+        if (com.myriad.client.duel.DuelClient.active() && duel.ai() && duel.rival().id().equals(actor.getUUID()))
+            return skin(duel.rival().hero(), actor.getId(), TwinClient.pose(actor.getId()));
         // Non-roster viewers normally receive WAITING, never a scoreboard. A respawning
         // participant in spectator mode still follows the normal match roster.
         if (mc.player.isSpectator()) {

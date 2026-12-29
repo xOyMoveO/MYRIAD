@@ -13,7 +13,7 @@ import static com.myriad.character.skills.keheng.KehengVfx.*;
 public final class KehengVisuals {
     private KehengVisuals(){}
     public static AbilityVfxPayload recipe(AbilityRuntime.Cast c,int kind,Vec3 at,Vec3 end,double radius,double stage,int life,int anchor,int instance){
-        return new AbilityVfxPayload(c.player.getId(),anchor,THEME,c.skill.index(),kind,at,end,(float)radius,(float)stage,life,c.now(),false,instance);
+        return new AbilityVfxPayload(c.player.getId(),anchor,THEME,c.skill.index(),kind,at,end,(float)radius,(float)stage,life,c.wallTime(),false,instance);
     }
     public static void send(AbilityRuntime.Cast c,AbilityVfxPayload packet){
         if(!packet.valid())return;

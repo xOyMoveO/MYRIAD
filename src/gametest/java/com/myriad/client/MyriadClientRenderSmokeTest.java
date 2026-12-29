@@ -40,6 +40,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if ("1".equals(System.getenv("MYRIAD_DUEL_CAPTURE")) || "1".equals(System.getenv("MYRIAD_DUEL_PHASES"))) {
+            DuelCapture.record(context);
+            return;
+        }
         if ("1".equals(System.getenv("MYRIAD_AI_SKIN_CAPTURE"))) {
             AiSkinCapture.record(context);
             return;

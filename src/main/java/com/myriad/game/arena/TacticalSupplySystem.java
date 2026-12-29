@@ -1,5 +1,6 @@
 package com.myriad.game.arena;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.skills.jie.JieState;
 import com.myriad.game.BaseRules;
 import com.myriad.game.lane.VisionSystem;
@@ -187,6 +188,11 @@ public final class TacticalSupplySystem {
         data.setBuff("mana_pill", 0);
     }
 
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        DISMANTLING.computeIfPresent(player.getUUID(), (id, action) -> new Dismantle(player, action.device, action.start));
+        for (var device : DEPLOYABLES) if (device.observers != null) device.observers.remove(previous);
+    }
+
     public static void clearPlayer(ServerPlayer player) {
         clearFor(List.of(player.getUUID()));
         clearRegenerationBuffs(player);
@@ -274,6 +280,8 @@ public final class TacticalSupplySystem {
         if (!stack.is(ModItems.BLOOD_PILL.get()) && !stack.is(ModItems.MANA_PILL.get())
                 && !stack.is(ModItems.SPIRIT_SNARE.get()) && !stack.is(ModItems.SCOUT_TOTEM.get())
                 && !stack.is(ModItems.TRUE_SIGHT_CHARM.get())) return false;
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())
+                && (!com.myriad.game.duel.Duels.fighting() || com.myriad.game.duel.Duels.frozen(player.getUUID()))) return true;
         if (!TrainingGround.canFight(player)) {
             player.sendSystemMessage(Component.translatable("message.myriad.supply_match_only"));
             return true;
@@ -286,7 +294,7 @@ public final class TacticalSupplySystem {
                 player.sendSystemMessage(Component.translatable("message.myriad.supply_cannot_use"));
                 return true;
             }
-            BLOOD_REMAINING.put(player.getUUID(), Regeneration.start(player.level().getGameTime(),BLOOD_DURATION));
+            BLOOD_REMAINING.put(player.getUUID(), Regeneration.start(DuelClock.now(player),BLOOD_DURATION));
             data.setBuff("blood_pill", BLOOD_DURATION);
             consume(player, stack);
             notifyUsed(player, hand, SupplyUsePayload.BLOOD_PILL);
@@ -301,7 +309,7 @@ public final class TacticalSupplySystem {
                 return true;
             }
             com.myriad.character.skills.qinuo.QinuoState.supply(player,0,true);
-            MANA_REMAINING.put(player.getUUID(), Regeneration.start(player.level().getGameTime(),MANA_DURATION));
+            MANA_REMAINING.put(player.getUUID(), Regeneration.start(DuelClock.now(player),MANA_DURATION));
             data.setBuff("mana_pill", MANA_DURATION);
             consume(player, stack);
             com.myriad.game.intro.Trial.pill(player,true);
@@ -311,7 +319,7 @@ public final class TacticalSupplySystem {
             return true;
         }
         if (stack.is(ModItems.TRUE_SIGHT_CHARM.get())) {
-            TRUE_SIGHT_UNTIL.put(player.getUUID(), player.level().getGameTime() + TRUE_SIGHT_DURATION);
+            TRUE_SIGHT_UNTIL.put(player.getUUID(), DuelClock.now(player) + TRUE_SIGHT_DURATION);
             consume(player, stack);
             notifyUsed(player, hand, SupplyUsePayload.TRUE_SIGHT_CHARM);
             player.sendSystemMessage(Component.translatable("message.myriad.true_sight_active"));
@@ -358,15 +366,16 @@ public final class TacticalSupplySystem {
             tickTactical(level, now);
             return;
         }
-        if (now % 10 != 0) return;
+        if (now % 10 != 0 && (!com.myriad.game.duel.Duels.active() || level != com.myriad.game.duel.DuelArena.level(level.getServer()))) return;
         for (Deployable deployable : DEPLOYABLES) {
             if (deployable.level == level && deployable.visual != null) deployable.visual.setGlowingTag(false);
         }
         Iterator<Deployable> iterator = DEPLOYABLES.iterator();
         while (iterator.hasNext()) {
             Deployable deployable = iterator.next();
-            if (deployable.level != level) continue;
-            if (deployable.expireTick <= now || deployable.visual == null || !deployable.visual.isAlive()) {
+            long tick = DuelClock.at(deployable.owner, now);
+            if (deployable.level != level || tick % 10 != 0 || com.myriad.game.duel.Duels.frozen(deployable.owner)) continue;
+            if (deployable.expireTick <= tick || deployable.visual == null || !deployable.visual.isAlive()) {
                 discard(deployable);
                 iterator.remove();
                 continue;
@@ -397,6 +406,8 @@ public final class TacticalSupplySystem {
 
     public static void tickRegeneration(ServerPlayer player, long now) {
         UUID id = player.getUUID();
+        if (com.myriad.game.duel.Duels.frozen(id)) return;
+        now = DuelClock.at(id, now);
         Regeneration health = BLOOD_REMAINING.get(id);
         Regeneration mana = MANA_REMAINING.get(id);
         if (health == null && mana == null) return;
@@ -444,9 +455,10 @@ public final class TacticalSupplySystem {
     private static void tickTactical(ServerLevel level, long now) {
         for (var it = DEPLOYABLES.iterator(); it.hasNext();) {
             var device = it.next();
-            if (device.level != level || device.observers == null) continue;
-            if (device.expireTick <= now || device.visual == null
-                    || device.kind == Kind.TRAP && now % 10 == 0 && triggerTrap(level, device)) {
+            if (device.level != level || device.observers == null || com.myriad.game.duel.Duels.frozen(device.owner)) continue;
+            long tick = DuelClock.at(device.owner, now);
+            if (device.expireTick <= tick || device.visual == null
+                    || device.kind == Kind.TRAP && tick % 10 == 0 && triggerTrap(level, device)) {
                 discard(device);
                 it.remove();
                 continue;
@@ -464,8 +476,10 @@ public final class TacticalSupplySystem {
             }
         }
         for (var player : level.players()) {
-            if (TRUE_SIGHT_UNTIL.getOrDefault(player.getUUID(), 0L) <= now) TRUE_SIGHT_UNTIL.remove(player.getUUID());
-            tickDismantle(player, now);
+            if (com.myriad.game.duel.Duels.frozen(player.getUUID())) continue;
+            long tick = DuelClock.at(player.getUUID(), now);
+            if (TRUE_SIGHT_UNTIL.getOrDefault(player.getUUID(), 0L) <= tick) TRUE_SIGHT_UNTIL.remove(player.getUUID());
+            tickDismantle(player, tick);
         }
     }
 
@@ -510,7 +524,7 @@ public final class TacticalSupplySystem {
     public static List<DeviceView> detectedDevices(ServerPlayer viewer) {
         if (!VisionSystem.tactical(viewer)) return List.of();
         return DEPLOYABLES.stream().filter(d -> d.level == viewer.level() && d.observers != null && d.visual != null
-                        && d.expireTick > viewer.level().getGameTime() && enemyOf(d, viewer) && seesDevice(viewer, d))
+                        && d.expireTick > DuelClock.now(viewer) && enemyOf(d, viewer) && seesDevice(viewer, d))
                 .map(d -> new DeviceView(d.visual.position(), d.kind == Kind.TRAP)).toList();
     }
 
@@ -603,7 +617,8 @@ public final class TacticalSupplySystem {
     private static void tickTrueSight(ServerLevel level) {
         for (ServerPlayer player : level.players()) {
             long until = TRUE_SIGHT_UNTIL.getOrDefault(player.getUUID(), 0L);
-            if (until <= level.getGameTime()) {
+            if (com.myriad.game.duel.Duels.frozen(player.getUUID())) continue;
+            if (until <= DuelClock.now(player)) {
                 TRUE_SIGHT_UNTIL.remove(player.getUUID());
                 continue;
             }
@@ -638,9 +653,9 @@ public final class TacticalSupplySystem {
             display.setYRot(owner.getYRot());
             display.setPos(pos.x, pos.y + (kind == Kind.WARD ? 0.50 : 0.505), pos.z);
             // Tactical devices are static, per-observer displays, never auto-tracked by the world.
-            if (!tactical) level.addFreshEntity(ModEntityTracker.markGenerated(display));
+            if (!tactical) level.addFreshEntity(ModEntityTracker.markGenerated(display, owner.getUUID()));
         }
-        return new Deployable(level, owner.getUUID(), faction, pos, level.getGameTime() + duration,
+        return new Deployable(level, owner.getUUID(), faction, pos, DuelClock.now(owner) + duration,
                 kind, display, tactical ? new HashSet<>() : null);
     }
 
@@ -806,7 +821,7 @@ public final class TacticalSupplySystem {
     }
 
     private static void consume(ServerPlayer player, ItemStack stack) {
-        if (!player.hasInfiniteMaterials()) stack.shrink(1);
+        if (!player.hasInfiniteMaterials() || com.myriad.game.duel.Duels.participant(player.getUUID())) stack.shrink(1);
     }
 
     private static void discard(Deployable deployable) {
@@ -848,7 +863,7 @@ public final class TacticalSupplySystem {
 
     public static boolean hasActiveTrueSight(ServerPlayer player) {
         return player != null && TRUE_SIGHT_UNTIL.getOrDefault(player.getUUID(), 0L)
-                > player.level().getGameTime();
+                > DuelClock.now(player);
     }
 
     public static void clearFor(java.util.Collection<UUID> players) {

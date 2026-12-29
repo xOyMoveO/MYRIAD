@@ -1,5 +1,6 @@
 package com.myriad.character.skills.yinzhe;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -64,7 +65,7 @@ public final class GuState {
     public static boolean poisonTick(ServerPlayer p) { return TICKING.get()==p; }
     public static boolean residualDamage(ServerPlayer p) { return poisonTick(p) && RESIDUAL.containsKey(p.getUUID()); }
     final Map<LivingEntity, Venom> hosts = new LinkedHashMap<>();
-    final ServerPlayer player;
+    ServerPlayer player;
     long qUntil, leapUntil, shellUntil, shedUntil, formUntil, hiveNext, readyUntil, combat, nextDecay;
     long nextLine;
     int milestones, formLength;
@@ -93,13 +94,27 @@ public final class GuState {
     }
     static GuState of(ServerPlayer p) { return ALL.computeIfAbsent(p.getUUID(), id -> new GuState(p)); }
     static boolean active(ServerPlayer p) { return "yinzhe".equals(PlayerDataProvider.get(p).getCharacterId()); }
-    long now() { return player.level().getGameTime(); }
+    long now() { return DuelClock.now(player); }
     int rank(String id) { return PlayerDataProvider.get(player).skillLevel("yinzhe_" + id); }
     boolean swarm() { return rank("zimu") > 0; }
     boolean transformed() { return now() < formUntil; }
     Cast cast(int slot) { return AbilityRuntime.context(player, FirstGroupSkills.node("yinzhe",slot)); }
     int layers(LivingEntity t) { var v = hosts.get(t); return v == null ? 0 : v.layers; }
     static boolean alive(LivingEntity t) { return t != null && !t.isRemoved() && t.isAlive() && Venom.hp(t,false) > 0; }
+
+    public static void reconnect(ServerPlayer oldPlayer, ServerPlayer player) {
+        for (var state : ALL.values()) {
+            if (state.player == oldPlayer) state.player = player;
+            if (state.focus == oldPlayer) state.focus = player;
+            if (state.wTarget == oldPlayer) state.wTarget = player;
+            var venom = state.hosts.remove(oldPlayer);
+            if (venom != null) state.hosts.put(player, venom);
+            var until = state.poisoned.remove(oldPlayer);
+            if (until != null) state.poisoned.put(player, until);
+            var earned = state.toxinEarners.remove(oldPlayer);
+            if (earned != null) state.toxinEarners.put(player, earned);
+        }
+    }
 
     public static void clear(ServerPlayer p, boolean died) {
         if (died) retainVenom(p);
