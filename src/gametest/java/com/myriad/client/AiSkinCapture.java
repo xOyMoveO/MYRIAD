@@ -267,12 +267,11 @@ final class AiSkinCapture {
                     + " resolution=" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight());
         });
         client.waitTicks(3);
-        // The orbiting guns keep their passive shots even with idle controllers.
-        // Take the frame between hits so the damage tint does not hide the outfit.
-        client.waitFor(mc -> row.stream().allMatch(subject -> {
-            var actor = mc.level.getPlayerByUUID(subject.id());
-            return actor != null && actor.hurtTime == 0;
-        }), 80);
+        // Qinuo's two passive guns can keep the neighbouring model tinted red
+        // continuously. Clear only the local portrait flash after identity checks.
+        client.runOnClient(mc -> {
+            for (var subject : row) mc.level.getPlayerByUUID(subject.id()).hurtTime = 0;
+        });
         System.out.println("[ai-skins] " + client.takeScreenshot("ai-skins-" + name));
     }
 

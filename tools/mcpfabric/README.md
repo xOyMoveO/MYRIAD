@@ -71,7 +71,7 @@ python tools/mcpfabric/dev-session.py down
 
 ### AI 专用皮肤
 
-用 `MYRIAD_AI_SKIN_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在合成场地采集四组角色正背面、同角色非 AI 远端对照和本机玩家。检查日志 `[ai-skins]` 与 `run-fabric-client-render-smoke/screenshots/*ai-skins-*.png`。各角色由对局席位锁定，测试控制器只负责站位。身份、换身与贴图检查见[AI 补位对局验收](../../docs/verification/ai-match-v1.md#ai-席位外观与行动验收)。
+用 `MYRIAD_AI_SKIN_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在合成场地采集四组角色正背面、同角色非 AI 远端对照和本机玩家。检查日志 `[ai-skins]` 与 `run-fabric-client-render-smoke/screenshots/*ai-skins-*.png`。各角色由对局席位锁定。测试固定站位与展示朝向，拍照时清除本地受击红闪，避免奇诺的浮游炮持续遮住服装。服务端照常结算伤害。身份、换身与贴图检查见[AI 补位对局验收](../../docs/verification/ai-match-v1.md#ai-席位外观与行动验收)。
 
 ## 一键停止与被动查询
 
