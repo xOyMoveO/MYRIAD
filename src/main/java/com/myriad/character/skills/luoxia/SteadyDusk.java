@@ -23,8 +23,8 @@ final class SteadyDusk extends LuoxiaSkill {
     static final double RANGE = 26;
     static final float SWEET_SPOT_MISSING_HP_PCT = 0.02f;
     static final float MONSTER_EXECUTE_CAP = 150.0f;
-    private static final float INITIAL_MULTIPLIER = 1.21f;
-    private static final float MULTIPLIER_PER_RANK = .05f;
+    private static final float INITIAL_MULTIPLIER = .50f;
+    private static final float MULTIPLIER_PER_RANK = .03f;
     private static final AbilityDamageFormula FULL_DRAW =
             AbilityDamageFormula.physicalAttack(DamageCalc.Kind.PHYSICAL, 0, 0, INITIAL_MULTIPLIER)
                     .withScaleGrowth(MULTIPLIER_PER_RANK);

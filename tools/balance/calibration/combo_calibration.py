@@ -715,7 +715,7 @@ class Replay:
                     prev["nextReleaseIntervalTicks"] = interval
                     break
         self.last_basic_release_tick = self.tick
-        mult = self.luoxia_rule(passive, "full_draw_damage_multiplier") if full else 1.0
+        mult = self.luoxia_rule(passive, "full_draw_damage_multiplier") if full else row.get("physicalScaling", {}).get("value", 1.0)
         if sweet:
             mult *= rules["damage_multiplier"]
         raw = self.stats["total_physical"] * mult

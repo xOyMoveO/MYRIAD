@@ -77,7 +77,7 @@ public final class LastFiveDamageFormulaChecks {
                 skill("rivet_breach_charge", 3, physical(200, 340, 9), physical(60, 100, 3)));
         verifyRole(helper, CharacterType.LUOXIA, 100,
                 skill("luoxia_chase_dusk", 5),
-                skill("luoxia_steady_dusk", 5, physical(121, 141, 18.15)),
+                skill("luoxia_steady_dusk", 5, physical(50, 62, 7.5)),
                 skill("luoxia_dusk_mark", 5, physical(52, 119, 4.5), physical(25, 58, 10.5)),
                 skill("luoxia_slant_step", 5),
                 // On the third hit against one target, halve both base and growth: 25 + 9 × 6.
@@ -111,7 +111,7 @@ public final class LastFiveDamageFormulaChecks {
                     double baseline = segment.first() + (segment.last() - segment.first()) * (rank - 1)
                             / (candidate.maxRank() - 1);
                     double strength = segment.strength();
-                    if (candidate.id().equals("luoxia_steady_dusk")) strength += .75 * (rank - 1);
+                    if (candidate.id().equals("luoxia_steady_dusk")) strength += .45 * (rank - 1);
                     near(h, formula.value(rank, attack, 30, 0, 0), baseline, detail + " zero purchases");
                     near(h, formula.value(rank, attack + 15, 30, 15, 0), baseline + strength, detail + " first strength");
                     near(h, formula.value(rank, attack, 50, 0, 1), baseline + segment.wisdom(), detail + " first wisdom");

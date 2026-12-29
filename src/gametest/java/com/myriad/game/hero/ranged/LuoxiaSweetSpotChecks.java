@@ -257,7 +257,7 @@ public final class LuoxiaSweetSpotChecks {
                 sweetDamage = hpBeforeSweet - target.getHealth();
                 wCdAfterHit = PlayerDataProvider.get(luoxia).getCooldown("luoxia_slant_step");
                 asAfterSweet = luoxia.getAttributeValue(ModAttributes.ATTACK_SPEED);
-                // 第二箭：错过甜区（等超过 7 行动刻 + 6 真实刻后再松手）应无扣伤（100% 基础物攻）
+                // 第二箭：错过甜区（等超过 7 行动刻 + 6 真实刻后再松手）应无扣伤（30% 物攻）
                 target.setHealth(target.getMaxHealth());
                 luoxia.getAttribute(ModAttributes.ATTACK_SPEED).setBaseValue(0.7);
                 LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 2);
@@ -306,8 +306,8 @@ public final class LuoxiaSweetSpotChecks {
 
         @Override
         public void verify() {
-            h.assertTrue(Math.abs(sweetDamage - 118f) < 0.2f, "Sweet-spot arrow deals +18% damage (118): " + sweetDamage);
-            h.assertTrue(Math.abs(lateDamage - 100f) < 0.2f, "Missing sweet spot has zero damage penalty (100): " + lateDamage);
+            h.assertTrue(Math.abs(sweetDamage - 35.4f) < 0.2f, "Sweet-spot arrow deals +18% damage (35.4): " + sweetDamage);
+            h.assertTrue(Math.abs(lateDamage - 30f) < 0.2f, "Missing sweet spot has zero damage penalty (30): " + lateDamage);
             h.assertTrue(sweetTravelTicks > 0 && normalTravelTicks > sweetTravelTicks,
                     "Sweet-spot arrow (+20% velocity) arrives earlier over 16 blocks: sweet=" + sweetTravelTicks + " normal=" + normalTravelTicks);
             h.assertTrue(wCdAfterHit <= wCdBeforeHit - 40 && wCdAfterHit >= wCdBeforeHit - 52,
@@ -331,7 +331,7 @@ public final class LuoxiaSweetSpotChecks {
             target = spawnHero("shuo", Faction.DESTRUCTION, origin.add(0, 0, 10), null);
             zeroArmor(target);
             luoxia.getAttribute(ModAttributes.ATTACK_SPEED).setBaseValue(0.7);
-            PlayerDataProvider.get(luoxia).setSkillLevel(FirstGroupSkills.node("luoxia", 1).getId(), 1); // P-B 121%
+            PlayerDataProvider.get(luoxia).setSkillLevel(FirstGroupSkills.node("luoxia", 1).getId(), 1); // P-B 50%
         }
 
         @Override
@@ -340,7 +340,7 @@ public final class LuoxiaSweetSpotChecks {
                 float maxHp = target.getMaxHealth();
                 float startHp = maxHp * 0.5f;
                 target.setHealth(startHp);
-                expectedSweet = 100f * 1.21f * 1.18f + (maxHp - startHp) * 0.02f;
+                expectedSweet = 100f * .50f * 1.18f + (maxHp - startHp) * 0.02f;
                 LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 1);
             }
             if (age == 16) {
@@ -370,9 +370,9 @@ public final class LuoxiaSweetSpotChecks {
         @Override
         public void verify() {
             h.assertTrue(Math.abs(steadySweetDamage - expectedSweet) < 0.5f,
-                    "P-B full sweet-spot arrow deals 121% * 1.18 + 2% missing HP (" + expectedSweet + "): " + steadySweetDamage);
-            h.assertTrue(Math.abs(steadyLateDamage - 121f) < 0.5f,
-                    "P-B missed sweet-spot full arrow deals 121% with no penalty: " + steadyLateDamage);
+                    "P-B full sweet-spot arrow deals 50% * 1.18 + 2% missing HP (" + expectedSweet + "): " + steadySweetDamage);
+            h.assertTrue(Math.abs(steadyLateDamage - 50f) < 0.5f,
+                    "P-B missed sweet-spot full arrow deals 50% with no penalty: " + steadyLateDamage);
         }
     }
 
@@ -412,9 +412,9 @@ public final class LuoxiaSweetSpotChecks {
 
         @Override
         public void verify() {
-            // P-B 满弓流霞箭在 target 满血时造成 100 * 1.21 * 1.18 = 142.78
-            h.assertTrue(Math.abs(instantDamage - 142.78f) < 0.5f,
-                    "Instant release fires full sweet-spot arrow immediately (142.78): " + instantDamage);
+            // P-B 满弓流霞箭在 target 满血时造成 100 * .50 * 1.18 = 59
+            h.assertTrue(Math.abs(instantDamage - 59f) < 0.5f,
+                    "Instant release fires full sweet-spot arrow immediately (59): " + instantDamage);
         }
     }
 
@@ -477,7 +477,7 @@ public final class LuoxiaSweetSpotChecks {
                 SkillSystem.cast(luoxia, CharacterType.SLOT_Q);
             }
             if (age == 20) {
-                // 射普通箭打 targetA，若旧标记已被替换则 targetA 只吃 100 无 25 爆伤
+                // 射普通箭打 targetA，若旧标记已被替换则 targetA 只吃流霞箭伤害，无 25 爆伤
                 aimAt(luoxia, targetA);
                 hpBeforeA = targetA.getHealth();
                 LuoxiaBow.input(luoxia, LuoxiaBow.PRESS, 1);
@@ -535,10 +535,10 @@ public final class LuoxiaSweetSpotChecks {
 
         @Override
         public void verify() {
-            // A 未被爆标记：只吃流霞箭 118（无 +25 霞痕爆伤）
-            h.assertTrue(Math.abs(dmgA - 118f) < 0.5f, "Replaced old Dusk Mark does not detonate on targetA: " + dmgA);
-            // B 被流霞箭引爆：118 + 25 = 143，且 Q 返还 30 刻（1.5s）
-            h.assertTrue(Math.abs(dmgB - 143f) < 0.5f, "Sweet-spot arrow detonates Dusk Mark for +25 (143): " + dmgB);
+            // A 未被爆标记：只吃流霞箭 35.4（无 +25 霞痕爆伤）
+            h.assertTrue(Math.abs(dmgA - 35.4f) < 0.5f, "Replaced old Dusk Mark does not detonate on targetA: " + dmgA);
+            // B 被流霞箭引爆：35.4 + 25 = 60.4，且 Q 返还 30 刻（1.5s）
+            h.assertTrue(Math.abs(dmgB - 60.4f) < 0.5f, "Sweet-spot arrow detonates Dusk Mark for +25 (60.4): " + dmgB);
             h.assertTrue(qCdAfter <= qCdBefore - 30 && qCdAfter >= qCdBefore - 55,
                     "Sweet-spot mark pop refunds Q cooldown by 1.5s (30 ticks): before=" + qCdBefore + " after=" + qCdAfter);
             // E-A 引爆弹射：周围 5 格内至多 2 名（near1, near2），each 50*0.6 + 25*0.5 = 42.5；第 3 个与 6.5 格外的 far 不受弹射

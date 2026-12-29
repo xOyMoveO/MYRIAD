@@ -163,8 +163,10 @@ final class RosterSnapshot {
                     "无购买或临时增益", "出膛后", ACTION));
         } else if (role == CharacterType.LUOXIA) {
             result.addProperty("id", "bow");
-            result.add("rawDamage", field(physical, "hp", source(LuoxiaBow.class, "input"),
+            result.add("rawDamage", field(physical * LuoxiaBow.NORMAL_DAMAGE_MULTIPLIER, "hp", source(LuoxiaBow.class, "input"),
                     "普通弓、无购买或临时增益，物理，满弓按被动修饰", "放弓", NO_CLOCK));
+            result.add("physicalScaling", field(LuoxiaBow.NORMAL_DAMAGE_MULTIPLIER, "ratio",
+                    source(LuoxiaBow.class, "NORMAL_DAMAGE_MULTIPLIER"), "普通箭总物攻倍率，满弓改用对应阶倍率", "放弓", NO_CLOCK));
             result.add("drawWork", field(LuoxiaBow.NORMAL_WORK, "ticks", source(LuoxiaBow.class, "NORMAL_WORK"),
                     "无满弓与攻速增益", "开始拉弓后", ACTION));
             result.add("drawRange", field(LuoxiaBow.NORMAL_RANGE, "blocks", source(LuoxiaBow.class, "NORMAL_RANGE"),
