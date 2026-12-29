@@ -25,7 +25,13 @@ public final class SpringGroveSkill extends AbilitySkill {
     @Override public boolean needsPoint() { return true; }
     @Override public double pointRange(Cast c) { return RANGE; }
     @Override public double previewRadius(Cast c) { return RADIUS; }
-    @Override public void selectionPose(Cast c, boolean active) { StaffHandCues.select(c, active); }
+    @Override public void selectionPose(Cast c, boolean active) {
+        StaffHandCues.select(c, active);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                active ? com.myriad.network.payload.WeaponPosePayload.Move.MOON_READY
+                        : com.myriad.network.payload.WeaponPosePayload.Move.RELAX,
+                active ? 8 : 3);
+    }
 
     @Override public boolean recastAvailable(Cast c) { return SpiritBuds.canDetonateGrove(c.player); }
     @Override public boolean recastWhileMoving() { return true; }
@@ -34,12 +40,20 @@ public final class SpringGroveSkill extends AbilitySkill {
     @Override
     public void recast(Cast c) {
         StaffHandCues.release(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.RECAST_LIFT, 13);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 4);
         SpiritBuds.detonateGrove(c);
     }
 
     @Override
     public void release(Cast c) {
         StaffHandCues.release(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.FINAL, 16);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 4);
         Vec3 at = c.point;
         SpiritBuds.registerGrove(c.player, at, DURATION_TICKS);
         for (int i = 0; i < SPAWN_COUNT; i++) {

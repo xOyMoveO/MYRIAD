@@ -1896,38 +1896,43 @@ public final class HeroGarbRenderer {
         float t = reduced ? 0f : f.clock();
         float motion = reduced ? 0f : 1f;
         float breath = reduced ? 0f : (float) Math.sin(t * 0.14);
+        var garb = com.myriad.client.firstperson.hand.HerbStaffPoseTracker.garbFor(p, 0.5f);
 
         if (!hasHelmet) {
-            float hairPitch = 0.03f + motion * (0.14f * f.runBlend() - 0.06f * f.land() + 0.02f * breath);
+            float hairPitch = 0.03f + motion * (0.14f * f.runBlend() - 0.06f * f.land() + 0.02f * breath - 0.04f * garb.bloomLift());
             float hairRoll = motion * (-f.ribbonLag() * 0.16f);
             kit.part(model.head, "hair", 0f, -7.75f, 0.5f, hairPitch, 0f, hairRoll, 1f, 1f);
         }
 
         kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
 
-        // Orbiting 3D Spirit Dew-Buds (2 idle flanking upper back -> 3-4 active buds -> 5 on Spring Grove / Borrowed Life).
-        boolean canopy = warded || overdraft || f.guardWeight() > 0.25f;
-        int budCount = (uaRecast || warded || overdraft) ? 5 : Math.clamp(2 + fieldBuds, 2, 4);
-        float orbitSpeed = reduced ? 0f : ((uaRecast || overdraft) ? 0.125f : canopy ? 0.095f : 0.062f) + 0.03f * f.speed();
-        float orbitR = (canopy || uaRecast ? 12.2f : 10.6f) + 0.9f * f.burstWeight();
+        // Orbiting 3D Spirit Dew-Buds (2 idle flanking upper back -> 3-4 active buds -> 5 on Spring Grove / Borrowed Life / active bursts).
+        boolean canopy = warded || overdraft || f.guardWeight() > 0.25f || garb.canopyAura() > 0.35f;
+        int budCount = (uaRecast || warded || overdraft || garb.goldenAura() > 0.70f || garb.canopyAura() > 0.70f)
+                ? 5 : Math.clamp(2 + fieldBuds + (garb.activeGlow() > 0.45f ? 1 : 0), 2, 4);
+        float orbitSpeed = reduced ? 0f : ((uaRecast || overdraft) ? 0.125f : canopy ? 0.095f : 0.062f)
+                + 0.03f * f.speed() + 0.055f * garb.orbitSpeedBoost();
+        float orbitR = (canopy || uaRecast ? 12.2f : 10.6f) + 0.9f * f.burstWeight() + 2.4f * garb.orbitExpand();
         for (int i = 0; i < budCount; i++) {
             float slotU = budCount == 1 ? 0.5f : (float) i / (budCount - 1);
             float baseAng = -0.32f + slotU * ((float) Math.PI + 0.64f);
-            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.75f) * 0.22f;
+            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.75f) * (0.22f + 0.12f * garb.orbitSpeedBoost());
             float ang = baseAng + sway;
             float bx = (float) Math.cos(ang) * orbitR;
-            float bz = 4.6f + Math.abs((float) Math.sin(ang)) * 3.6f;
+            float bz = 4.6f + Math.abs((float) Math.sin(ang)) * (3.6f + 0.8f * garb.orbitExpand());
             float by = (canopy ? -1.4f : 0.6f) - (i % 2 == 0 ? 1.0f : -0.8f)
-                    + (float) Math.sin(t * 0.16 + i * 2.1) * (reduced ? 0.2f : 1.05f) - 1.1f * f.ultWeight();
+                    + (float) Math.sin(t * 0.16 + i * 2.1) * (reduced ? 0.2f : 1.05f)
+                    - 1.1f * f.ultWeight() - 2.6f * garb.bloomLift();
             if (budCount == 5 && i == 2) {
-                by -= 2.2f;
+                by -= 2.2f + 1.0f * garb.canopyAura();
                 bz += 1.0f;
             }
-            float bloomTilt = (ripeBuds > 0 || uaRecast || overdraft ? 0.34f : 0.16f) + 0.20f * f.burstWeight();
-            float yaw = reduced ? i * 0.7f : t * 0.09f + i * 1.3f;
+            float bloomTilt = (ripeBuds > 0 || uaRecast || overdraft ? 0.34f : 0.16f)
+                    + 0.20f * f.burstWeight() + 0.24f * garb.activeGlow();
+            float yaw = reduced ? i * 0.7f : t * (0.09f + 0.08f * garb.orbitSpeedBoost()) + i * 1.3f;
             float pitch = -bloomTilt + motion * 0.18f * f.runBlend();
             float roll = (bx >= 0 ? 0.26f : -0.26f) + motion * f.ribbonLag() * 0.20f;
-            float sc = (ripeBuds > 0 || uaRecast || overdraft) ? 0.94f : 0.80f;
+            float sc = ((ripeBuds > 0 || uaRecast || overdraft) ? 0.94f : 0.80f) + 0.14f * garb.activeGlow();
             kit.part(model.body, "bud", bx, by, bz, pitch, yaw, roll, sc, sc);
         }
 
@@ -1937,13 +1942,14 @@ public final class HeroGarbRenderer {
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
         float skirtPitch = 0.08f + motion * (0.48f * f.runBlend() + 0.22f * f.stop()
-                + 0.18f * f.dashWeight() + 0.14f * f.land() + 0.04f * (float) Math.sin(t * 0.17));
+                + 0.18f * f.dashWeight() + 0.14f * f.land() + 0.16f * garb.ribbonFlutter()
+                + 0.04f * (float) Math.sin(t * 0.17));
         float skirtRoll = motion * (-f.capeLag() * 0.30f);
         kit.part(model.body, "skirt", 0f, 9.5f, 2.25f, skirtPitch, 0f, skirtRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
-                    qingluoDynamicQuads(f, fieldBuds, ripeBuds, pbStacks, uaRecast, warded, overdraft, reduced),
+                    qingluoDynamicQuads(f, fieldBuds, ripeBuds, pbStacks, uaRecast, warded, overdraft, reduced, garb),
                     stack, out);
         }
     }
@@ -1952,65 +1958,78 @@ public final class HeroGarbRenderer {
     public static List<Quad> qingluoDynamicQuads(
             HeroGarbMotion.Frame f, int fieldBuds, int ripeBuds, int pbStacks,
             boolean uaRecast, boolean warded, boolean overdraft, boolean reduced) {
-        var quads = new ArrayList<Quad>(52);
+        return qingluoDynamicQuads(f, fieldBuds, ripeBuds, pbStacks, uaRecast, warded, overdraft, reduced,
+                com.myriad.client.firstperson.hand.HerbStaffPoseTracker.GarbDirective.NEUTRAL);
+    }
+
+    public static List<Quad> qingluoDynamicQuads(
+            HeroGarbMotion.Frame f, int fieldBuds, int ripeBuds, int pbStacks,
+            boolean uaRecast, boolean warded, boolean overdraft, boolean reduced,
+            com.myriad.client.firstperson.hand.HerbStaffPoseTracker.GarbDirective garb) {
+        var g = garb == null ? com.myriad.client.firstperson.hand.HerbStaffPoseTracker.GarbDirective.NEUTRAL : garb;
+        var quads = new ArrayList<Quad>(56);
         float t = reduced ? 0f : f.clock();
         float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(),
-                (uaRecast || overdraft) ? 0.70f : 0f)));
+                Math.max(g.ribbonFlutter(), (uaRecast || overdraft) ? 0.70f : 0f))));
 
         // 1. Twin botanical celadon-and-cream silk ribbons draping gracefully behind shawl.
         int segs = reduced ? 3 : 6;
         for (int side : new int[]{-1, 1}) {
             Vec3 node = new Vec3(side * 0.22, 0.04, 0.25);
-            double totalLen = 0.82;
+            double totalLen = 0.82 + 0.10 * g.ribbonFlutter();
             for (int i = 1; i <= segs; i++) {
                 double u = (double) i / segs;
-                double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * 0.20 - i * 0.58 + side * 1.4);
+                double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * (0.20 + 0.08 * g.orbitSpeedBoost()) - i * 0.58 + side * 1.4);
                 Vec3 dir = new Vec3(
                         side * (0.36 - 0.46 * u) + f.ribbonLag() * 0.54 + wave * 0.36,
-                        0.76 - 0.38 * vigor - 0.14 * f.land(),
+                        0.76 - 0.38 * vigor - 0.14 * f.land() - 0.12 * g.bloomLift(),
                         0.30 + 0.64 * vigor + 0.22 * f.stop()
                 ).normalize();
                 Vec3 next = node.add(dir.scale(totalLen / segs));
                 Vec3 across = new Vec3(0.044 - 0.015 * u, 0.010 * side, 0.008);
                 int col = overdraft ? (u < 0.5 ? 0xFFB05C : 0xFF7B42)
-                        : ((ripeBuds > 0 || uaRecast || pbStacks >= 3) && u > 0.55 ? 0xFFF4B0
+                        : ((ripeBuds > 0 || uaRecast || pbStacks >= 3 || g.goldenAura() > 0.45f) && u > 0.55 ? 0xFFF4B0
                         : (u < 0.35 ? 0xE5DEC7 : (u < 0.72 ? 0x86B853 : 0xA8E89E)));
                 addDoubleStrip(quads, node, next, across, col, (float) (0.88 - 0.16 * u));
                 node = next;
             }
         }
 
-        // 2. Botanical vine-and-dew halo behind upper back brightening with buds / Heart Pill Array / Spring Grove.
+        // 2. Botanical vine-and-dew halo behind upper back brightening with buds / Heart Pill Array / Spring Grove / active casts.
         if (fieldBuds > 0 || ripeBuds > 0 || pbStacks > 0 || uaRecast || warded || overdraft
-                || f.guardWeight() > 0.08f || f.burstWeight() > 0.08f) {
+                || f.guardWeight() > 0.08f || f.burstWeight() > 0.08f || g.activeGlow() > 0.18f) {
             float power = Math.clamp(
                     (uaRecast || overdraft || warded ? 0.96f : 0f) + 0.16f * fieldBuds
                             + 0.22f * ripeBuds + 0.14f * pbStacks
-                            + Math.max(f.guardWeight(), f.burstWeight()) * 0.60f,
+                            + Math.max(f.guardWeight(), f.burstWeight()) * 0.60f
+                            + g.activeGlow() * 0.72f,
                     0.46f, 1.0f);
-            double r = (uaRecast || warded || overdraft) ? 0.45 : 0.36;
+            double r = ((uaRecast || warded || overdraft) ? 0.45 : 0.36) + 0.08 * g.orbitExpand();
             int ringSegs = reduced ? 8 : 16;
             for (int i = 0; i < ringSegs; i++) {
-                double a0 = (reduced ? 0.0 : t * (overdraft ? 0.14 : 0.06)) + i * (Math.PI * 2.0 / ringSegs);
-                double a1 = (reduced ? 0.0 : t * (overdraft ? 0.14 : 0.06)) + (i + 1) * (Math.PI * 2.0 / ringSegs);
+                double spinRate = (overdraft ? 0.14 : 0.06) + 0.06 * g.orbitSpeedBoost();
+                double a0 = (reduced ? 0.0 : t * spinRate) + i * (Math.PI * 2.0 / ringSegs);
+                double a1 = (reduced ? 0.0 : t * spinRate) + (i + 1) * (Math.PI * 2.0 / ringSegs);
                 double am = 0.5 * (a0 + a1);
-                Vec3 p0 = new Vec3(Math.cos(a0) * r, 0.12 + Math.sin(a0) * r, 0.37);
-                Vec3 p1 = new Vec3(Math.cos(a1) * r, 0.12 + Math.sin(a1) * r, 0.37);
+                Vec3 p0 = new Vec3(Math.cos(a0) * r, 0.12 - 0.08 * g.bloomLift() + Math.sin(a0) * r, 0.37);
+                Vec3 p1 = new Vec3(Math.cos(a1) * r, 0.12 - 0.08 * g.bloomLift() + Math.sin(a1) * r, 0.37);
                 int col = overdraft ? (i % 2 == 0 ? 0xFFB05C : 0xFF7B42)
-                        : (warded ? (i % 2 == 0 ? 0xA8F5C8 : 0xD8FFF0)
-                        : ((ripeBuds > 0 || uaRecast) && i % 3 == 0 ? 0xFFF4B0 : 0x86B853));
+                        : ((warded || g.canopyAura() > 0.55f) ? (i % 2 == 0 ? 0xA8F5C8 : 0xD8FFF0)
+                        : ((ripeBuds > 0 || uaRecast || g.goldenAura() > 0.45f) && i % 3 == 0 ? 0xFFF4B0 : 0x86B853));
                 Vec3 rad = new Vec3(Math.cos(am), Math.sin(am), 0.0).scale(0.030 * power);
                 addDoubleStrip(quads, p0, p1, rad, col, 0.86f * power);
             }
         }
 
         // 3. Ripe nectar & Verdant Dew floating bloom diamonds orbiting outside the halo.
-        int glints = Math.clamp(Math.max(ripeBuds, pbStacks) + (uaRecast ? 3 : 0) + (warded || overdraft ? 2 : 0), 0, 6);
+        int glints = Math.clamp(Math.max(ripeBuds, pbStacks) + (uaRecast ? 3 : 0) + (warded || overdraft ? 2 : 0)
+                + (g.goldenAura() > 0.50f ? 2 : g.activeGlow() > 0.40f ? 1 : 0), 0, 6);
         for (int i = 0; i < glints; i++) {
-            double a = (reduced ? 0.3 : -t * 0.085) + i * (Math.PI * 2.0 / Math.max(1, glints));
-            Vec3 pt = new Vec3(Math.cos(a) * 0.58, 0.04 + Math.sin(a) * 0.58, 0.41);
-            int col = overdraft ? 0xFFE394 : (warded ? 0xD8FFF0 : 0xFFF4B0);
-            addDiamond(quads, pt, 0.068 + (uaRecast || overdraft ? 0.018 : 0.0), col, 0.92f);
+            double a = (reduced ? 0.3 : -t * (0.085 + 0.05 * g.orbitSpeedBoost())) + i * (Math.PI * 2.0 / Math.max(1, glints));
+            double gr = 0.58 + 0.08 * g.orbitExpand();
+            Vec3 pt = new Vec3(Math.cos(a) * gr, 0.04 - 0.08 * g.bloomLift() + Math.sin(a) * gr, 0.41);
+            int col = overdraft ? 0xFFE394 : ((warded || g.canopyAura() > 0.55f) ? 0xD8FFF0 : 0xFFF4B0);
+            addDiamond(quads, pt, 0.068 + ((uaRecast || overdraft || g.goldenAura() > 0.60f) ? 0.020 : 0.0), col, 0.92f);
         }
         return quads;
     }

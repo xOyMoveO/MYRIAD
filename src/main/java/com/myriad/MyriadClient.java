@@ -581,6 +581,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (com.myriad.client.firstperson.heavy.FlameDaoView.render(event)) return;
         if (com.myriad.client.firstperson.hand.WindBladeView.render(event)) return;
         if (com.myriad.client.firstperson.hand.InkFlagView.render(event)) return;
+        if (com.myriad.client.firstperson.hand.HerbStaffView.render(event)) return;
         if (com.myriad.client.firstperson.hand.StaffHandView.render(event)) return;
         if (com.myriad.client.firstperson.blade.LingyuanHandView.render(event)) return;
         if (com.myriad.client.firstperson.hand.WarSpiritHandView.render(event)) return;
@@ -669,6 +670,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.ranged.LuoxiaBowView.tick();
             com.myriad.client.firstperson.hand.WindBladeView.tick();
             com.myriad.client.firstperson.hand.InkFlagView.tick();
+            com.myriad.client.firstperson.hand.HerbStaffView.tick();
             com.myriad.client.firstperson.hand.StaffHandView.tick();
             com.myriad.client.firstperson.blade.LingyuanHandView.tick();
             com.myriad.client.firstperson.hand.WarSpiritHandView.tick();
@@ -1013,7 +1015,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "tianxing" -> com.myriad.client.firstperson.ranged.ThunderSwordView.inspect();
                 case "lingyuan" -> com.myriad.client.firstperson.blade.LingyuanHandView.inspect();
                 case "hanze" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
-                case "qingluo" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
+                case "qingluo" -> com.myriad.client.firstperson.hand.HerbStaffView.inspect();
                 case "xuanchen" -> com.myriad.client.firstperson.hand.InkFlagView.inspect();
                 case "yike" -> com.myriad.client.firstperson.ranged.YikeWeaponView.inspect();
                 case "luoxia" -> com.myriad.client.firstperson.ranged.LuoxiaBowView.inspect();

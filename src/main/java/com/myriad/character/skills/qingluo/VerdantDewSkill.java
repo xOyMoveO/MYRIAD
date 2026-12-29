@@ -29,6 +29,11 @@ public final class VerdantDewSkill extends AbilitySkill {
         SpiritBuds.Bud aimed = SpiritBuds.findAimedBud(c.player, BUD_AIM_RANGE);
         if (aimed != null) {
             StaffHandCues.release(c, false);
+            com.myriad.network.payload.WeaponPosePayload.aimed(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 10,
+                    aimed.pos.subtract(c.player.position()));
+            com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 4);
             HerbVisuals.beam(c, c.player.position().add(0, 1.0, 0), aimed.pos.add(0, 0.55, 0), .14, 0, 8);
             SpiritBuds.forceBloom(c, aimed);
             int remaining = c.data.getCooldown(getId());
@@ -40,6 +45,11 @@ public final class VerdantDewSkill extends AbilitySkill {
         LivingEntity ally = c.target(ALLY_RANGE, true);
         if (ally == null) ally = c.player;
         StaffHandCues.release(c, ally == c.player);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                ally == c.player
+                        ? com.myriad.network.payload.WeaponPosePayload.Move.BOUNDARY
+                        : com.myriad.network.payload.WeaponPosePayload.Move.CLEAVE,
+                11);
         float before = ally.getHealth();
         c.heal(ally, HEAL.value(c));
         if (ally.getHealth()>before) com.myriad.game.intro.Trial.healed(c.player,ally,false);

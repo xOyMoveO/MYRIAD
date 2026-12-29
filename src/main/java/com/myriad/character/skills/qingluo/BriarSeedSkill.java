@@ -35,12 +35,16 @@ public final class BriarSeedSkill extends AbilitySkill {
     @Override
     public void release(Cast c) {
         StaffHandCues.release(c);
+        com.myriad.network.payload.WeaponPosePayload.aimed(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.PURSUE, 12, c.forward(1));
         final boolean[] hitEnemy = {false};
         final boolean[] windBlocked = {false};
         var mem = c.memory("wind_blocked_flag");
         mem.last = -1;
         c.actionProjectileAtEnd(RANGE, SPEED, RADIUS, false, false, (t, back) -> {
             hitEnemy[0] = true;
+            com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 4);
             c.damage(t, DAMAGE.value(c), DAMAGE.kind());
             c.root(t, ROOT_TICKS, false);
             for (var ally : c.allies(t.position(), SPLASH_HEAL_RADIUS)) {

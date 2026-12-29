@@ -112,6 +112,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 com.myriad.client.firstperson.hand.WindBladeView.clearOwner(p.owner());
                 com.myriad.client.firstperson.hand.SulanMotion.clearOwner(p.owner());
                 StaffHandView.clearOwner(p.owner());
+                com.myriad.client.firstperson.hand.HerbStaffView.clearOwner(p.owner());
                 LingyuanHandView.clearOwner(p.owner());
                 WarSpiritHandView.clearOwner(p.owner());
                 com.myriad.client.firstperson.ranged.YikeWeaponView.clearOwner(p.owner());
@@ -168,8 +169,13 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             return;
         }
         if(StaffHandCues.owns(p)){
-            if(!AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
-                StaffHandView.receive(p);
+            if(!AbilityVisualLifetime.expired(p,mc.level.getGameTime())) {
+                if (p.theme() == StaffHandCues.HERB) {
+                    com.myriad.client.firstperson.hand.HerbStaffView.receiveCue(p);
+                } else {
+                    StaffHandView.receive(p);
+                }
+            }
             return;
         }
         if(com.myriad.character.skills.xuanchen.InkCastAnimation.cue(p)
@@ -267,7 +273,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){jieGuide=null;com.myriad.client.hud.CombatHudOverlay.clearWounds();LIFETIME.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
+    public static void reset(){jieGuide=null;com.myriad.client.hud.CombatHudOverlay.clearWounds();LIFETIME.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();com.myriad.client.firstperson.hand.HerbStaffView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}
