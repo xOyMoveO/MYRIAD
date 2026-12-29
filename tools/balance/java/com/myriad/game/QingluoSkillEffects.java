@@ -30,7 +30,9 @@ final class QingluoSkillEffects {
             case VerdantDewSkill ignored -> "指向14格内灵苞瞬间催熟绽放并返2s冷却；否则治疗12格内友军（无则自身）并使3.5格内初生灵苞+50%进度";
             case BriarSeedSkill ignored -> "花种命中敌方单位时，治疗命中点3格内可见友军并在目标脚下种下40%初始进度灵苞";
             case HeartPillArraySkill ignored -> "护心丹阵开阵全额护盾，后续各跳按刷新比例与同源余盾取高。落地种2株灵苞，阵内成长翻倍且免踩";
-            case LifeThreadSkill ignored -> "为12格内友军加盾4s并维系渡厄灵丝（超15格/隔墙断丝），灵苞绽放传导60%群奶净化，血量<30%自动抽苞按80%急救";
+            case LifeThreadSkill thread -> thread.resolveDescriptionFields(
+                    "为12格内友军加盾4秒，连线期间每秒治疗。超过15格、隔墙或阵亡断丝。绽放传导{relayPercent}%治疗并净化，"
+                            + "生命低于{rescueThreshold}%时自动消耗最近的灵苞，按盛开治疗的{rescuePercent}%急救，每次连线限一次。", 1);
             case SpringGroveSkill ignored -> "14格内选点唤出7格春林持续5s（5跳），补种3株灵苞（上限扩至5）并催熟24格全部灵苞，1.5s后可二段连爆（重叠50%衰减）";
             case JadeCanopySkill ignored -> "为自身及8格内友军群奶、加盾5s与20%加速3s，并为12格内指向友军（未指则8格内血量比例最低友军）施加4s悬壶借命";
             default -> throw new IllegalArgumentException(skill.getId());

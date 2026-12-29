@@ -10,6 +10,7 @@ import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
 import com.myriad.game.ai.tactics.AiMacroPlanner.Plan;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan;
+import com.myriad.game.arena.MonsterType;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.LaneSystem;
 import java.util.UUID;
@@ -19,12 +20,13 @@ import net.minecraft.world.phys.Vec3;
 /** One seat, one fixed cut-off. A sighting suggests a route, never grants a target lock. */
 public final class AiBrushAmbush {
     private record Watch(String brush, Vec3 at, Vec3 look, UUID enemy, String reason, double score, boolean passing) {
-        boolean support() { return enemy == null; }
+        boolean support() { return enemy == null && !passing; }
+        boolean regroup() { return enemy == null && passing; }
     }
 
     private Watch watch;
     private boolean hard, holding;
-    private long deadline, retry, lastSighting, confirmBy;
+    private long deadline, retry, lastSighting, confirmBy, entered;
     private float health;
 
     public boolean active() { return watch != null; }
@@ -41,6 +43,43 @@ public final class AiBrushAmbush {
         watch = null;
         holding = false;
         retry = 0;
+    }
+
+    /** Use an unguarded junction to check the camp entrance without stopping.
+     * A waypoint is not evidence that an enemy or a monster is present. */
+    public static Vec3 campApproach(AiObservation obs, Vec3 camp) {
+        var from = obs.self().pos();
+        if (obs.scouting().brushes().isEmpty() || obs.self().currentBrushId() != null
+                || obs.scouting().exposed() || from.distanceToSqr(camp) < 18 * 18
+                || obs.visibleEnemies().size() >= obs.arena().aliveEnemyHeroCount()
+                || AiTeamCoordinator.countNearbyActiveEnemies(obs, from, 15) > 0) return null;
+        double best = from.distanceTo(camp) + 3;
+        Vec3 choice = null;
+        for (var patch : obs.scouting().brushes()) {
+            var at = AiObservation.Scouting.ground(patch);
+            double toBrush = from.distanceTo(at), remaining = at.distanceTo(camp);
+            if (toBrush < 1.5 || toBrush > 22 || remaining < 8 || remaining > 32
+                    || toBrush + remaining > best || remaining + 3 > from.distanceTo(camp)
+                    || AiInvasion.enemySide(obs, at) || !safeGround(obs, at)
+                    || occupied(obs, patch.id()) || compromised(obs, patch.id(), at)
+                    || AiTeamCoordinator.countNearbyActiveEnemies(obs, at, 15) > 0
+                    || obs.scouting().wards().stream().anyMatch(w -> patch.id().equals(obs.scouting().brushAt(w)))
+                    || AiArenaNavGrid.segmentHitsHostileBarrier(from, at, obs, .5)
+                    || AiArenaNavGrid.segmentHitsHostileBarrier(at, camp, obs, .5)) continue;
+            double route = AiRouteEstimate.distance(obs, from, at, 1)
+                    + AiRouteEstimate.distance(obs, at, camp, 3);
+            if (route <= best) {
+                best = route;
+                choice = at;
+            }
+        }
+        return choice;
+    }
+
+    static boolean localSupport(AiObservation obs, Vec3 from, Vec3 at) {
+        return obs.arena().aliveEnemyHeroCount() == 2 && from.distanceToSqr(at) <= 16 * 16
+                && AiMacroPlanner.distanceToLane(obs, from) >= 12
+                && AiRouteEstimate.distance(obs, from, at, 1) <= 16;
     }
 
     /** The team's proposal uses public terrain and released contacts only. Devices and
@@ -79,7 +118,8 @@ public final class AiBrushAmbush {
         hard = seat.difficulty() == AiDifficulty.HARD;
         var self = obs.self();
         boolean invasion = team.call() == PlayCall.INVADE_CAMP;
-        boolean support = invasion && hard && self.playerId().equals(team.flankerId()) && team.flankWaypoint() != null;
+        boolean support = invasion && self.playerId().equals(team.flankerId()) && team.flankWaypoint() != null
+                && (hard || localSupport(obs, self.pos(), team.flankWaypoint()));
         if (invasion && !support || team.shouldPlaySafeBehind()
                 || active() && (support != watch.support() || support && !watch.at.equals(team.flankWaypoint())
                     || finished(obs, now) || vanished(memory))) {
@@ -87,7 +127,9 @@ public final class AiBrushAmbush {
             return null;
         }
         if (!active()) {
-            if (!support && !hasLead(obs, memory, now) || !ready(obs, now, support) || !support && !covered(obs))
+            if (!ready(obs, now, support)) return null;
+            boolean leaving = !support && recentlyCleared(obs, now);
+            if (!support && (!leaving && !hasLead(obs, memory, now) || !covered(obs, leaving)))
                 return null;
             if (support) {
                 Vec3 at = team.flankWaypoint();
@@ -97,16 +139,17 @@ public final class AiBrushAmbush {
                 watch = new Watch(id, at, team.junglerCampPos(), null, "brush_support", 0, false);
                 confirmBy = 0;
             } else {
-                watch = choose(obs, memory, team, now);
+                watch = choose(obs, memory, team, now, leaving);
                 if (watch == null) return null;
             }
             // The guard inherits the raid's outer limit. Solo travel gets only the
             // walk to a nearby patch and one short watch, including any detour.
-            deadline = now + (support ? 14 * 20 : watch.passing ? 70 : hard ? 120 : 76);
+            deadline = now + (support ? 14 * 20 : hard ? 120 : 96);
             health = self.effectiveHp();
         }
         if (!holding && inside(obs, watch.brush)) {
             holding = true;
+            entered = now;
             if (!support) deadline = Math.min(deadline, now + (watch.passing ? 8 : holdTicks()));
         }
         return new Plan(Directive.BRUSH_AMBUSH, watch.at, watch.reason);
@@ -122,7 +165,7 @@ public final class AiBrushAmbush {
     }
 
     private boolean vanished(AiReactionBuffer memory) {
-        if (memory == null || watch.support()) return false;
+        if (memory == null || watch.enemy == null) return false;
         var enemy = memory.trackedEnemy(watch.enemy);
         return enemy != null && (enemy.vanishReason == AiReactionBuffer.VanishReason.PORTAL
                 || enemy.vanishReason == AiReactionBuffer.VanishReason.STEALTH);
@@ -152,7 +195,11 @@ public final class AiBrushAmbush {
                 || obs.nearDanger(watch.at, 1)
                 || AiArenaNavGrid.segmentHitsHostileBarrier(obs.self().pos(), watch.at, obs, .5)) return true;
         if (watch.support()) return false;
-        if (!covered(obs) || occupied(obs, watch.brush)) return true;
+        if (!covered(obs, watch.passing) || occupied(obs, watch.brush)) return true;
+        // Once the first post-entry report confirms the junction, resume the
+        // return. Do not wait through a reveal or turn a sight check into a camp.
+        if (watch.regroup()) return holding && obs.tick() >= entered
+                || AiTeamCoordinator.countNearbyActiveEnemies(obs, watch.at, 15) > 0;
         for (var e : obs.visibleEnemies()) {
             if (!watch.enemy.equals(e.id())) continue;
             lastSighting = e.observedTick();
@@ -160,7 +207,8 @@ public final class AiBrushAmbush {
             if (watch.passing && !nearAlly(obs, e.pos(), 18)) return true;
             if (confirmBy > 0 && watch.look.distanceTo(watch.at) - delta.length() >= .22) confirmBy = 0;
             if (confirmBy > 0 && now >= confirmBy) return true;
-            return now - lastSighting > memoryWindow() || delta.horizontalDistanceSqr() > 26 * 26 || movingAway(e.velocity(), delta)
+            double limit = watch.passing ? 40 : 26;
+            return now - lastSighting > memoryWindow() || delta.horizontalDistanceSqr() > limit * limit || movingAway(e.velocity(), delta)
                     || confirmBy == 0 && e.lineOfSight() && holding && e.pos().distanceToSqr(obs.self().pos()) <= 8 * 8
                         && e.velocity().horizontalDistanceSqr() < .0025;
         }
@@ -178,7 +226,24 @@ public final class AiBrushAmbush {
         return id.equals(obs.self().currentBrushId());
     }
 
-    private static boolean covered(AiObservation obs) {
+    /** Only a timer the team actually sees can confirm a recent clear. A
+     * public pre-spawn marker or an unseen monster cannot authorize the route. */
+    private static boolean recentlyCleared(AiObservation obs, long now) {
+        var self = obs.self();
+        if (AiMacroPlanner.distanceToLane(obs, self.pos()) < 18) return false;
+        for (var camp : obs.camps()) {
+            if (camp.riftCrab() || camp.alive() || camp.respawnAtTick() <= now
+                    || self.pos().distanceToSqr(camp.pos()) > 24 * 24
+                    || AiInvasion.enemySide(obs, camp.pos())) continue;
+            var type = MonsterType.byId(camp.typeId());
+            if (type == null) continue;
+            long age = now - (camp.respawnAtTick() - obs.arena().tempo().respawnSeconds(type) * 20L);
+            if (age >= 0 && age <= 6 * 20) return true;
+        }
+        return false;
+    }
+
+    private static boolean covered(AiObservation obs, boolean passing) {
         var self = obs.self();
         var wave = AiMacroPlanner.frontMinion(obs);
         double reward2 = LaneSystem.MINION_REWARD_RADIUS * LaneSystem.MINION_REWARD_RADIUS;
@@ -190,7 +255,9 @@ public final class AiBrushAmbush {
                 continue;
             }
             if (wave == null ? AiMacroPlanner.distanceToLane(obs, ally.pos()) <= 15
-                    : ally.pos().distanceToSqr(wave.pos()) <= reward2)
+                    : ally.pos().distanceToSqr(wave.pos()) <= reward2
+                    || passing && AiMacroPlanner.distanceToLane(obs, ally.pos()) <= 15
+                        && AiTeamCoordinator.countNearbyActiveEnemies(obs, wave.pos(), 22) == 0)
                 ready++;
         }
         if (wave == null) return ready >= 1;
@@ -202,7 +269,7 @@ public final class AiBrushAmbush {
         return true;
     }
 
-    private Watch choose(AiObservation obs, AiReactionBuffer memory, TeamPlan team, long now) {
+    private Watch choose(AiObservation obs, AiReactionBuffer memory, TeamPlan team, long now, boolean leaving) {
         var self = obs.self();
         boolean returning = AiMacroPlanner.distanceToLane(obs, self.pos()) >= 12;
         if (!returning && (team.junglerId() != null && !self.playerId().equals(team.junglerId())
@@ -211,16 +278,17 @@ public final class AiBrushAmbush {
         for (var b : obs.scouting().brushes()) {
             Vec3 at = AiObservation.Scouting.ground(b);
             boolean inside = inside(obs, b.id());
-            int radius = hard ? 24 : 14;
+            int radius = hard ? 26 : 21;
             if (!inside && self.pos().distanceToSqr(at) > radius * radius
                     || !safeGround(obs, at) || compromised(obs, b.id(), at) || occupied(obs, b.id())
                     || AiArenaNavGrid.segmentHitsHostileBarrier(self.pos(), at, obs, .5)) continue;
             double walk = inside ? 0 : AiRouteEstimate.distance(obs, self.pos(), at, 1);
             if (walk > radius) continue;
+            if (leaving && !inside && best == null) best = regroup(obs, b.id(), at, walk);
             for (var enemy : obs.visibleEnemies()) {
                 // A fight on the lane need not cross the brush. A roamer returning
                 // from the wing can still approach that fight from a covered angle.
-                if (returning && walk <= (hard ? 14 : 9) && (best == null || best.passing))
+                if (returning && (best == null || best.passing))
                     best = screen(obs, b.id(), at, walk, enemy, now, best);
                 var track = memory == null ? null : memory.trackedEnemy(enemy.id());
                 Vec3 velocity = track != null && track.isCurrentlyVisible() && track.lastObservedTick == enemy.observedTick()
@@ -244,6 +312,31 @@ public final class AiBrushAmbush {
         return best;
     }
 
+    /** Check an unobserved side entrance on the way back to a lane holder.
+     * Both ends of the detour are priced. A distant patch never warrants a
+     * special trip, and a ward already covering the junction makes it redundant. */
+    private Watch regroup(AiObservation obs, String id, Vec3 at, double walk) {
+        var from = obs.self().pos();
+        if (walk < 2 || AiInvasion.enemySide(obs, at)
+                || obs.visibleEnemies().size() >= obs.arena().aliveEnemyHeroCount()
+                || AiTeamCoordinator.countNearbyActiveEnemies(obs, at, 15) > 0
+                || AiMacroPlanner.distanceToLane(obs, at) + 2 > AiMacroPlanner.distanceToLane(obs, from)) return null;
+        for (var ward : obs.scouting().wards()) if (id.equals(obs.scouting().brushAt(ward))) return null;
+        Vec3 lane = null;
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.immobilized() || ally.hpRatio() < .48 || ally.underEnemyTower()
+                    || AiMacroPlanner.distanceToLane(obs, ally.pos()) > 15
+                    || ally.pos().distanceToSqr(obs.arena().ownFountain()) <= 18 * 18) continue;
+            if (lane == null || from.distanceToSqr(ally.pos()) < from.distanceToSqr(lane)) lane = ally.pos();
+        }
+        if (lane == null || at.distanceToSqr(lane) >= from.distanceToSqr(lane)
+                || AiArenaNavGrid.segmentHitsHostileBarrier(at, lane, obs, .5)) return null;
+        double direct = AiRouteEstimate.distance(obs, from, lane, 2);
+        double via = walk + AiRouteEstimate.distance(obs, at, lane, 2);
+        if (!Double.isFinite(direct) || via > direct + (hard ? 5 : 3)) return null;
+        return new Watch(id, at, lane, null, "brush_regroup", -100, true);
+    }
+
     private static boolean nearAlly(AiObservation obs, Vec3 enemy, double radius) {
         for (var ally : obs.allies())
             if (ally.alive() && ally.pos().distanceToSqr(enemy) <= radius * radius) return true;
@@ -257,8 +350,8 @@ public final class AiBrushAmbush {
         Vec3 pos = enemy.pos();
         double gap = at.distanceTo(pos);
         double direct = obs.self().pos().distanceTo(pos);
-        if (gap > (hard ? 26 : 21) || direct < 13 || gap > direct + 1 || movingAway(enemy.velocity(), at.subtract(pos))
-                || walk + gap > direct + (hard ? 6 : 3) || now - enemy.observedTick() > 8
+        if (gap > (hard ? 40 : 36) || direct < 13 || gap > direct + 1 || movingAway(enemy.velocity(), at.subtract(pos))
+                || walk + gap > direct + (hard ? 6 : 3) || now - enemy.observedTick() > memoryWindow()
                 || !nearAlly(obs, pos, 16) || AiTerritorySafety.isInsideEnemyDefenseRange(obs, pos, 1)
                 || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, pos)
                 || AiArenaNavGrid.segmentHitsHostileBarrier(at, pos, obs, .5)
@@ -276,7 +369,7 @@ public final class AiBrushAmbush {
                            Vec3 pos, Vec3 velocity, long now, long observed, boolean tentative, Watch best) {
         Vec3 toBrush = at.subtract(pos).multiply(1, 0, 1);
         double distance = toBrush.length();
-        if (distance < 4 || distance > (hard ? 26 : 18) || observed > now || now - observed > memoryWindow()
+        if (distance < 4 || distance > (hard ? 26 : 23) || observed > now || now - observed > memoryWindow()
                 || Math.abs(pos.y - at.y) > 4 || movingAway(velocity, toBrush)) return best;
         boolean counter = false, engaged = false;
         for (var ally : obs.allies()) {

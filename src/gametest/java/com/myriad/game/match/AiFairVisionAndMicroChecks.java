@@ -539,6 +539,28 @@ public final class AiFairVisionAndMicroChecks {
                         && (!deliberate || dec.focusEnemyId() == null && dec.aimPoint() == null && !dec.blindCastOpportunity()),
                         tier + " chooses a bounded brush detour and withholds attacks during the approach");
             }
+            // The industrial scout is thirteen blocks from cover. Verify the
+            // longer retreat on actual walkable tiles, including the edge case.
+            var normalMemory = new AiReactionBuffer(AiDifficulty.NORMAL, 71L);
+            Vec3 distant = center.add(13, 0, 0);
+            var behind = enemyView(enemy, distant.add(8, 0, 0), new Vec3(-.24, 0, 0), 95, 100, false, 100);
+            var fleeing = withGarden(syntheticObs(100, self, distant, AiHeroPool.Role.MAGE, 33,
+                    List.of(), List.of(behind), List.of()), center, scouting, List.of());
+            normalMemory.ingest(fleeing, 115);
+            var cross = new AiMicroEngine().evaluate(fleeing, normalMemory, home, true, 115);
+            suite.check(cross.protectConcealment() && center.equals(cross.moveGoal()),
+                    "normal ranged retreat uses an open, homeward grass junction from a scout's distance");
+            var inFog = withGarden(syntheticObs(100, self, distant, AiHeroPool.Role.MAGE, 33,
+                    List.of(), List.of(), List.of()), center, scouting, List.of());
+            var fogMemory = new AiReactionBuffer(AiDifficulty.NORMAL, 73L);
+            fogMemory.ingest(inFog, 115);
+            var retreating = new AiMicroEngine();
+            suite.check(retreating.evaluate(inFog, fogMemory, home, true, 115).protectConcealment(),
+                    "wounded recovery crosses grass on its existing route without inventing an enemy");
+            var outside = withGarden(syntheticObs(100, self, center.add(-6, 0, 0), AiHeroPool.Role.MAGE, 33,
+                    List.of(), List.of(), List.of()), center, scouting, List.of());
+            suite.check(!retreating.evaluate(outside, fogMemory, home, true, 121).protectConcealment(),
+                    "never backtrack into grass behind the retreat");
             var memory = new AiReactionBuffer(AiDifficulty.HARD, 71L);
             memory.ingest(retreat, 115);
             var engine = new AiMicroEngine();

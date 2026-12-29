@@ -4,6 +4,7 @@ import com.myriad.game.GlobalBalance;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.player.LevelSystem;
 
 /** Read-only opportunity costs. Never award income or infer a hidden last-hit window. */
 final class AiLaneEconomy {
@@ -20,10 +21,13 @@ final class AiLaneEconomy {
     record Wave(int sharedXp, int sharedGold, int lastHitGold) {
         // A full wave of extra gold can offset at most 30% of a wave of XP.
         // Ignore seat-specific catch-up and assistance on both sides of the estimate.
-        double score(double xp, double gold, double missed) {
+        double score(double xp, double gold, double missed, int level) {
             double extraGold = gold - missed * sharedGold;
-            return xp / Math.max(1, sharedXp) - missed
-                    + .30 * Math.clamp(extraGold / Math.max(1, lastHitGold), -1, 1);
+            double goldWaves = extraGold / Math.max(1, lastHitGold);
+            // At cap neither option can buy another level. Compare the net
+            // gold in units of a last-hit wave, keeping travel and safety costs.
+            if (level >= LevelSystem.ACTIVE_HERO_MAX_LEVEL) return goldWaves;
+            return xp / Math.max(1, sharedXp) - missed + .30 * Math.clamp(goldWaves, -1, 1);
         }
     }
 
