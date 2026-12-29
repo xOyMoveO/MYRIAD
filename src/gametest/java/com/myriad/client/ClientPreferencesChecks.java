@@ -112,10 +112,12 @@ final class ClientPreferencesChecks {
         h.assertTrue(a.value(Option.ANIMATIONS)==0 && a.value(Option.LAST_HIT)==0
                 && a.value(Option.HEALTH_SCALE)==132 && a.state(Element.WORLD_BARS).x()==.5f,
                 "Preserve old options and scale but keep world bars anchored");
+        h.assertTrue(a.value(Option.HERO_SKIN) == 1, "Existing installations default to the hero body");
+        a.change(Option.HERO_SKIN, 0);
         a.change(Option.CAMERA,30);
         a.change(Option.DAMAGE,0);
         var b=new ClientPreferences(dir,320,240);
-        h.assertTrue(a.snapshot().equals(b.snapshot()) && b.value(Option.CAMERA)==30 && b.value(Option.DAMAGE)==0,
+        h.assertTrue(a.snapshot().equals(b.snapshot()) && b.value(Option.CAMERA)==30 && b.value(Option.DAMAGE)==0 && b.value(Option.HERO_SKIN)==0,
                 "Restart restores normalized positions and choices at another resolution");
         b.resetHud();
         var hud=new ClientPreferences(dir,320,240);

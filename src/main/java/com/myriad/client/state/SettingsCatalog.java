@@ -66,6 +66,7 @@ public final class SettingsCatalog {
         row(BATTLE, Option.VIGNETTE, "myriad.options.vignette", "myriad.options.vignette.hint", "", "残血红晕 Low health canxuehongyun cxhy");
         row(BATTLE, Option.FLOAT_SELF, "myriad.options.float_self", "myriad.options.float_self.hint", "", "只看自身受益 Only self benefits zhikanzishenshouyi zkzssy");
         row(BATTLE, Option.FLOAT_REWARDS, "myriad.options.float_rewards", "myriad.options.float_rewards.hint", "", "金币与经验飘字 Gold and XP numbers jinbiyujingyanpiaozi jbyjypz");
+        row(GRAPHICS, Option.HERO_SKIN, "myriad.skin.title", "myriad.skin.hint", "", "外观 角色皮肤 个人皮肤 skin appearance hero personal pifu waiguan");
         row(GRAPHICS, "preset", "myriad.settings461.preset", "myriad.settings461.preset.hint", "", "表现预设 Visual preset biaoxianyushe bxys 极致 均衡 竞技 低配 性能 画质 jizhi junheng jingji dipei dp fps performance ultra balanced competitive low");
         row(GRAPHICS, Option.UI_QUALITY, "myriad.ui.ui_quality", "myriad.settings461.ui_quality.hint", "", "界面画质 Quality jiemianhuazhi jmhz");
         row(GRAPHICS, Option.UI_BACKGROUND, "myriad.ui.ui_background", "myriad.settings461.ui_background.hint", "", "动态背景 Animated background dongtaibeijing dtbj");

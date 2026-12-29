@@ -1,6 +1,7 @@
 package com.myriad.network;
 
 import com.myriad.game.duel.DuelView;
+import com.myriad.network.payload.HeroSkinPayload;
 import com.myriad.network.payload.DuelActionPayload;
 import com.myriad.network.payload.DuelReportPayload;
 import com.myriad.network.payload.AbilityMotionPayload;
@@ -1390,6 +1391,11 @@ public final class NetworkSetup {
     public static void register() {
         BattleSnapshots.initialize();
         NetworkProtocol.register();
+        PayloadTypeRegistry.serverboundPlay().register(HeroSkinPayload.Choice.TYPE, HeroSkinPayload.Choice.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(HeroSkinPayload.TYPE, HeroSkinPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(HeroSkinPayload.Choice.TYPE, (choice, context) ->
+                HeroSkinSync.choose(context.player(), choice.hero()));
+        HeroSkinSync.register();
         PayloadTypeRegistry.serverboundPlay().register(DuelActionPayload.TYPE, DuelActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(DuelView.TYPE, DuelView.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(DuelReportPayload.TYPE, DuelReportPayload.CODEC);

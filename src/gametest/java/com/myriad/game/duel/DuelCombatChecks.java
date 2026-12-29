@@ -6,6 +6,9 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.huzuo.TwinControls;
 import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.character.skills.qingluo.BorrowedLife;
+import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.registry.ModAttributes;
+import com.myriad.combat.DamageCalc;
 import com.myriad.combat.DeathEventSystem;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
@@ -63,6 +66,10 @@ public final class DuelCombatChecks {
             TrainingMode.setEnabled(false);
             fixture.exposure(test);
             fixture.fight(test, server, clock);
+            ModState.setEnabled(false);
+            Duels.abort(server);
+            ModState.setEnabled(true);
+            fixture.bow(test, server, clock);
         } finally {
             // Vanilla GameTest does not load the custom lobby. Release these test-only seats in place.
             ModState.setEnabled(false);
@@ -264,6 +271,45 @@ public final class DuelCombatChecks {
         test.assertTrue(!Duels.fighting() && result.status().equals("draw") && result.self().score() == 1
                 && !HeroRespawnSystem.isWaiting(twins) && !HeroRespawnSystem.isWaiting(replacement),
                 "Expired overdraft and expired solo on one tick draw without a respawn or added score");
+    }
+
+    private void bow(GameTestHelper test, MinecraftServer server, ServerLevelData clock) {
+        var archer = player(server, UUID.randomUUID(), "DuskSeat");
+        var enemy = player(server, UUID.randomUUID(), "TargetSeat");
+        var ticket = new DuelLobby.Ticket(archer.getUUID(), enemy.getUUID(), null, 0, DuelSeries.token());
+        test.assertTrue(Duels.start(server, ticket, false), "Bow duel starts");
+        action(archer, "pick:luoxia");
+        action(enemy, "pick:shuo");
+        action(archer, "lock");
+        action(enemy, "lock");
+        Duels.tick(server);
+        action(archer, "ready");
+        action(enemy, "ready");
+        for (int i = 0; i < 61; i++) Duels.tick(server);
+        test.assertTrue(Duels.fighting(), "Duel reaches combat");
+        archer.setPos(DuelArena.center());
+        enemy.setPos(DuelArena.center().add(0, 0, 5));
+        archer.setYRot(0);
+        archer.setXRot(0);
+        archer.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
+        double attack = archer.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
+        double coefficient = PlayerDataProvider.get(archer).skillLevel("luoxia_steady_dusk") > 0 ? .62 : .30;
+        float hp = enemy.getHealth();
+        LuoxiaBow.input(archer, LuoxiaBow.PRESS);
+        boolean fired = false;
+        for (int i = 0; i < 40 && enemy.getHealth() == hp; i++) {
+            clock.setGameTime(clock.getGameTime() + 1);
+            LuoxiaBow.tick(archer);
+            if (!fired && LuoxiaBow.inSweetSpot(archer)) {
+                LuoxiaBow.input(archer, LuoxiaBow.RELEASE);
+                fired = true;
+            }
+            AbilityRuntime.tick(archer);
+        }
+        double loss = hp - enemy.getHealth();
+        float expected = DamageCalc.applyMitigation(archer, enemy, (float)(attack * coefficient * 1.18), DamageCalc.Kind.PHYSICAL);
+        test.assertTrue(fired && Math.abs(loss - expected) < .1,
+                "Level 15 duel sweet-spot damage " + loss + " for attack " + attack);
     }
 
     private void action(ServerPlayer player, String action) {

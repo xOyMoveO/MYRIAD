@@ -953,7 +953,7 @@ function computeBasicAttack(role, useNew) {
     const baseDmg = st.adLv1 * (ratio / 0.5);
     return baseDmg + ratio * (st.spNow - spBase);
   }
-  return st.adNow;
+  return st.adNow * (role.basicAttack.physicalScaling ?? 1);
 }
 
 function computeFormulaValue(role, skill, f, useNew) {
