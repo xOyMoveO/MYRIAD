@@ -234,15 +234,17 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 - 使用既有 BattleSevenClientChecks 的合成战斗，焚诀站立、固定低血量。两种模式均使用同一地图和镜头。依次切至原版、完整、完整、原版。日志的 `classic` 表示原版界面模式，现在两种模式均使用经典战斗布局。每段丢弃 16 帧，记录 60 帧，输出 `[MYRIAD-HUD]`。每种模式取一次截图。另检查战斗图鉴与坠入虚空后的阵亡等待。
 - 时间取自 `HudOverlay.extractRenderState` 的入口和返回，包含该层内部的同步处理。没有计入其他独立图层、GPU、呈现和输入延迟。此处比较同一提交中的两种显示模式。正式团战与改造前版本的热稳态对照、平均帧率和低帧仍需另测。
 
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_INTERACTION_MATRIX=1` 运行 `dev-session.py smoke`，在合成大厅通过真实键鼠事件验证预览退出、直接查看档案、筛选、焦点与返回路径，检查浏览不会改变默认角色或报名状态。
+
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_ARCHIVE_MATRIX=1` 运行 `dev-session.py smoke`，将依次检查从大厅进入图鉴、七页导航、返回收藏墙和 4:3 缩放。
 
-设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页与退出恢复。
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页、降级与清除操作的确认和取消、服务端结果及退出恢复。
 
-设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览与两笔回执，并采集英文小窗和宽屏。
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览、报价失效重取、待回执时返回与单笔及批量回执，并采集英文小窗和宽屏。
 
-设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1` 运行 smoke，可在合成场景检查双方最佳、荣誉与赛后导航。Fixture_ 数据只用于渲染测试，不写玩家战绩。
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1` 运行 smoke，可在合成场景检查双方最佳、荣誉与赛后导航，并以临时归档验证筛选、收藏草稿、清除范围与读写失败恢复。Fixture_ 数据只用于渲染测试，不写玩家战绩。
 
-设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_SETTINGS_MATRIX=1` 运行 smoke，按中英文、4:3、16:9 和 32:9 核对设置、试听入口、绑定预设和模拟 HUD。日志记录页面初始化及检索调用耗时，不包含等待实际呈现的帧。
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_SETTINGS_MATRIX=1` 运行 smoke，按中英文、4:3、16:9 和 32:9 核对设置搜索跳转、单项撤销、草稿放弃与继续、试听入口、绑定预设和模拟 HUD。日志记录页面初始化及检索调用耗时，不包含等待实际呈现的帧。
 
 赛后矩阵还会在隔离客户端目录的 `myriad/exports` 写入三张合成 PNG，检查最长边 3840、姓名和贡献开关、切换格式与 4:3 英文小窗。不会打开系统文件管理器或发送图片。战斗采样日志 `[combat-sample]` 用首尾时钟差计算合成场景的帧率，保留帧率限制，不能代签满员战斗体验。
 

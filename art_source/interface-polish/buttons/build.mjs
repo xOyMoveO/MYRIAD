@@ -73,7 +73,7 @@ function panel(name,state) {
      for(let i=0;i<(name==='card'||name==='slot'?0:5);i++) art+=symmetric(stroke('M-10 '+(63+i*7)+'Q24 '+(26+i*5)+' 55 '+(48+i*5)+'T137 '+(74+i*4),glint,1.65,active?.17:.05));
      art+=path(face,paint('ink'),main?.34:.49);
    }
-   if(hot)art+=path(face,danger?'#ff8c70':'#57f4de',danger?.17:.18);
+   if(hot)art+=path(face,danger?'#ff8c70':'#57f4de',danger?.075:main?.085:.18);
    if(down)art+=path(face,'#030d20',.56)+stroke(face,glint,17,.22);
  }
  if (!row&&!tab) {
@@ -133,7 +133,7 @@ function panel(name,state) {
  }
  if(row) {
    art+=path('M12 88H392V92H12Z',pewter,active?.48:.28);
-   if(selected||hot)art+=path('M2 9H15L10 28V67L15 86H2Z',glint);
+   if(selected)art+=path('M2 9H15L10 28V67L15 86H2Z',glint);
  }
  if(!active&&!tab&&!row&&!icon)art+=symmetric(stroke('M9 77 29 54M19 77 39 54','#879aa7',3,.54));
  if(down)art+=stroke('M24 10H376','#051122',10,.9);

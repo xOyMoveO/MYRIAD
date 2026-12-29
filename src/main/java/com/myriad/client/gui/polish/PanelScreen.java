@@ -5,6 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.Component;
 
 /** Explicit opt-in. Widget instances belong to a single layout; focus belongs to the logical action. */
@@ -13,7 +17,9 @@ public abstract class PanelScreen extends Screen implements PanelAudio.Page {
     protected final PageArt art = new PageArt();
     private final Map<String, AbstractWidget> controls = new LinkedHashMap<>();
     private final PanelAudio.Scene scene;
-    private String remembered, primary;
+    private String remembered, primary, activating;
+    private String editing;
+    private int caret;
 
     protected PanelScreen(Component title, PanelAudio.Scene scene) {
         super(title);
@@ -41,16 +47,54 @@ public abstract class PanelScreen extends Screen implements PanelAudio.Page {
 
     protected final void primary(String id) { primary = id; }
 
-    private void remember() {
-        var current = getFocused();
-        if (current == null) return;
-        for (var entry : controls.entrySet())
-            if (entry.getValue() == current) remembered = entry.getKey();
+    private String idOf(GuiEventListener child) {
+        if (child != null) for (var entry : controls.entrySet())
+            if (entry.getValue() == child) return entry.getKey();
+        return null;
     }
 
-    @Override protected void rebuildWidgets() {
+    protected final String focusedAction() { return idOf(getFocused()); }
+
+    protected final boolean focusAction(String id) {
+        var target = controls.get(id);
+        if (target == null || !target.active || !target.visible) return false;
+        setInitialFocus(target);
+        return true;
+    }
+
+    private void remember() {
+        var id = activating != null ? activating : focusedAction();
+        if (id == null) return;
+        remembered = id;
+        editing = null;
+        if (controls.get(id) instanceof EditBox field && field.isFocused()) {
+            editing = field.getValue();
+            caret = field.getCursorPosition();
+        }
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, twice);
+        var target = getChildAt(event.x(), event.y()).orElse(null);
+        activating = idOf(target);
+        try {
+            return super.mouseClicked(event, twice);
+        } finally {
+            activating = null;
+        }
+    }
+
+    // Native dispatch focuses the clicked instance AFTER its callback. The callback may have
+    // opened another screen or replaced the widget tree, which already restored a live focus.
+    @Override public void setFocused(GuiEventListener child) {
+        if (activating != null && child != null && !children().contains(child)) return;
+        super.setFocused(child);
+    }
+
+    @Override public void clearFocus() {
+        // Gui.setScreen clears focus before calling removed(), including on keyboard activation.
         remember();
-        super.rebuildWidgets();
+        super.clearFocus();
     }
 
     @Override protected final void init() {
@@ -67,6 +111,8 @@ public abstract class PanelScreen extends Screen implements PanelAudio.Page {
         if (target != null && target.active && target.visible
                 && (remembered != null || minecraft.getLastInputType().isKeyboard())) {
             setInitialFocus(target);
+            if (target == controls.get(remembered) && target instanceof EditBox field
+                    && field.getValue().equals(editing)) field.moveCursorTo(caret, false);
         } else {
             super.setInitialFocus();
         }

@@ -25,6 +25,10 @@ final class HeroFilters {
         return Dropdown.button(x, y, w, h, HeroArchiveScreen.label(key()), MODES.size(), mode,
                 i -> HeroArchiveScreen.label(MODES.get(i)), i -> { mode = i; refresh.run(); });
     }
+    Button panelButton(int x, int y, int w, int h, Runnable refresh) {
+        return Dropdown.panelButton(x, y, w, h, HeroArchiveScreen.label(key()), MODES.size(), mode,
+                i -> HeroArchiveScreen.label(MODES.get(i)), i -> { mode = i; refresh.run(); });
+    }
     void clear() { mode = 0; search = ""; }
     static String difficulty(CharacterType role) {
         return switch (role) {

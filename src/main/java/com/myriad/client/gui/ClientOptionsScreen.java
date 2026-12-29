@@ -16,6 +16,7 @@ import com.myriad.client.gui.lobby.LobbyNotices;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.ProfileScreen;
 import com.myriad.client.gui.lobby.QueueStrip;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.gui.polish.PageArt;
 import com.myriad.client.gui.polish.PanelScreen;
 import com.myriad.client.gui.polish.PolishButton;
@@ -47,6 +48,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -55,8 +57,8 @@ public final class ClientOptionsScreen extends PanelScreen {
     private enum Dialog { RESET, RESET_ALL, LEAVE, PRESET, EFFECT, HERO, ERROR }
     private record Resume(String query, int first, Row row, Group group, CharacterType hero) {}
     private final Screen parent;
-    private final ClientPreferences prefs = ClientPreferences.get();
-    private final SettingsDraft draft = new SettingsDraft(prefs);
+    private final ClientPreferences prefs;
+    private final SettingsDraft draft;
     private final Object world = minecraft.level, connection = minecraft.getConnection();
     private final UUID profile = minecraft.getUser().getProfileId();
     private final Map<Row, PolishButton> titles = new LinkedHashMap<>();
@@ -69,10 +71,12 @@ public final class ClientOptionsScreen extends PanelScreen {
     private CharacterType activeHero, hero;
     private Preset proposal;
     private Dialog dialog;
-    private Resume resume;
+    private Resume resume, beforeSearch;
     private QueueStrip queue;
     private PolishSearch search;
-    private PolishButton apply, muteButton, listenButton, defaultButton;
+    private PolishButton apply, cancel, clear, muteButton, listenButton, defaultButton, revertButton;
+    private boolean focusSearch;
+    private int lastMouseX = -1, lastMouseY = -1;
     private String query = "", status = "";
     private int left, top, total, content, middle, body, foot, preview, rowHeight, count, first, max;
     private int dx, dy, dw, dh, detailScroll, detailLimit;
@@ -80,14 +84,21 @@ public final class ClientOptionsScreen extends PanelScreen {
     private long transition, opened, messageTime;
 
     public ClientOptionsScreen(Screen parent) {
+        this(parent, ClientPreferences.get());
+    }
+
+    ClientOptionsScreen(Screen parent, ClientPreferences preferences) {
         super(text("title"), null);
         this.parent = parent;
+        prefs = preferences;
+        draft = new SettingsDraft(prefs);
         hero = activeHero = currentHero();
         opened = MenuMotion.nowMs();
     }
 
     static Component text(String key, Object... args) { return Component.translatable("myriad.options." + key, args); }
     private static Component t(String key, Object... args) { return Component.translatable("myriad.settings461." + key, args); }
+    private static Component ux(String key) { return Component.translatable("myriad.settingsUx." + key); }
     private static Component name(Group group) { return t(group == CONTROL ? "controls" : group.name().toLowerCase(Locale.ROOT)); }
     private static Component heroName(CharacterType role) { return role == null ? t("choose") : Component.translatable(role.nameKey()); }
     private static Component presetName(Preset preset) { return t(preset == null ? "custom" : preset.name().toLowerCase(Locale.ROOT)); }
@@ -100,6 +111,21 @@ public final class ClientOptionsScreen extends PanelScreen {
             return Component.literal(value);
         }
         return base;
+    }
+
+    private Component groupLabel(Group category, int room) {
+        var full = name(category);
+        return font.width(full) <= room ? full : ux("category." + category.name().toLowerCase(Locale.ROOT));
+    }
+
+    private Component rowLabel(Row row, int room) {
+        var full = label(row);
+        // Action names live in the right-hand control. The left column identifies what the action affects.
+        return switch (row.id()) {
+            case "skill_keys", "editor", "map_options", "blocked", "tactical_map" -> ux("label." + row.id());
+            default -> font.width(full) > room && (row.id().equals("hero") || row.id().equals("preset"))
+                    ? ux("label." + row.id()) : full;
+        };
     }
 
     private CharacterType currentHero() {
@@ -142,7 +168,7 @@ public final class ClientOptionsScreen extends PanelScreen {
         if (searching()) return SettingsCatalog.search(query).stream().filter(this::available).toList();
         if (group == HOME) {
             home("preset", "quick");
-            home("hero", "hero");
+            home("hero", "quick");
             for (String pin : draft.pins()) home(pin, "pinned");
             for (String id : prefs.recent()) home(id, "recent");
             for (String id : List.of("skill_keys", "editor", "CAMERA", "UI_VOLUME", "map_options", "intro")) home(id, "quick");
@@ -165,7 +191,7 @@ public final class ClientOptionsScreen extends PanelScreen {
     }
     private void navigate(Group next) {
         group = next;
-        resume = null;
+        beforeSearch = resume = null;
         query = "";
         selected = jump = null;
         first = detailScroll = 0;
@@ -175,13 +201,35 @@ public final class ClientOptionsScreen extends PanelScreen {
         if (next == HEROES && hero == null) show(Dialog.HERO);
     }
     private void refreshSearch(String value) {
+        if (query.isEmpty() && !value.isEmpty()) beforeSearch = new Resume("", first, selected, group, hero);
         query = value;
         refreshing = true;
         first = detailScroll = 0;
         selected = jump = null;
         resume = null;
+        if (value.isEmpty() && beforeSearch != null) {
+            first = beforeSearch.first();
+            selected = beforeSearch.row();
+            group = beforeSearch.group();
+            hero = beforeSearch.hero();
+            beforeSearch = null;
+        }
         SettingsAudio.stop();
     }
+
+    private void clearSearch() {
+        focusSearch = true;
+        focusJump = false;
+        refreshSearch("");
+        rebuildWidgets();
+    }
+
+    private void focusResult() {
+        if (selected == null) return;
+        var target = !searching() && selected.option() != null ? values.get(selected) : titles.get(selected);
+        if (target != null && target.active && target.visible) setFocused(target);
+    }
+
     private void select(Row row) {
         if (row == selected) return;
         if (SettingsAudio.playing() != row.option()) SettingsAudio.stop();
@@ -229,7 +277,7 @@ public final class ClientOptionsScreen extends PanelScreen {
             case "hero" -> heroName(hero);
             case "preset" -> presetName(draft.preset());
             case "tactical_map" -> MyriadClient.KEY_TACTICAL_MAP.getTranslatedKeyMessage();
-            default -> Component.literal("›");
+            default -> ux("action." + row.id());
         };
     }
     private static Component toggle(boolean active) { return Component.translatable(active ? "options.on" : "options.off"); }
@@ -257,6 +305,7 @@ public final class ClientOptionsScreen extends PanelScreen {
         else draft.visible(row.element(), value == 1);
         if (row.option() != null && SettingsAudio.playing() == row.option()) SettingsAudio.tick(draft);
         syncPreview();
+        syncActions();
         if (row.option() == PARTY_PRIVACY || row.option() == UI_MODE || row.option() == MAP_PALETTE
                 || row.option() == UI_QUALITY || row.option() == ANIMATIONS || row.option() == FLASH_LIMIT) rebuildWidgets();
     }
@@ -265,12 +314,11 @@ public final class ClientOptionsScreen extends PanelScreen {
         SettingsAudio.stop();
         int oldPrivacy = PARTY_PRIVACY.value();
         if (prefs.protectedFile()) { show(Dialog.ERROR); return; }
-        if (draft.dirty() || prefs.canRetrySave()) {
-            if (!draft.apply()) {
-                PanelAudio.play(PanelAudio.Cue.ERROR);
-                show(Dialog.ERROR);
-                return;
-            }
+        if (!draft.dirty() && !prefs.canRetrySave()) return;
+        if (!draft.apply()) {
+            PanelAudio.play(PanelAudio.Cue.ERROR);
+            show(Dialog.ERROR);
+            return;
         }
         if (PARTY_PRIVACY.value() != oldPrivacy) LobbyNotices.reviewPrivacy();
         PanelAudio.play(PanelAudio.Cue.SAVE);
@@ -306,6 +354,11 @@ public final class ClientOptionsScreen extends PanelScreen {
         rebuildWidgets();
     }
     private void message(String key) { status = key; messageTime = MenuMotion.nowMs(); }
+    private void requestExit() {
+        if (draft.dirty()) show(Dialog.LEAVE);
+        else minecraft.gui.setScreen(parent);
+    }
+
     @Override public void onClose() {
         if (dialog != null) { closeDialog(); return; }
         if (resume != null) {
@@ -317,9 +370,8 @@ public final class ClientOptionsScreen extends PanelScreen {
             resume = null;
             focusJump = true;
             rebuildWidgets();
-        } else if (searching()) navigate(group);
-        else if (draft.dirty()) show(Dialog.LEAVE);
-        else minecraft.gui.setScreen(parent);
+        } else if (!query.isEmpty()) clearSearch();
+        else requestExit();
     }
     @Override public void removed() {
         SettingsAudio.stop();
@@ -339,18 +391,20 @@ public final class ClientOptionsScreen extends PanelScreen {
         }
         if (refreshing) rebuildWidgets();
         syncPreview();
+        syncActions();
     }
 
     @Override protected void buildPanel() {
+        boolean reuseSearch = refreshing && search != null && search.getValue().equals(query);
         refreshing = false;
-        muteButton = listenButton = defaultButton = null;
+        apply = cancel = clear = muteButton = listenButton = defaultButton = revertButton = null;
         titles.clear();
         values.clear();
         total = Math.min(width - 12, Math.min(960, height * 2));
         left = (width - total) / 2;
         top = Math.clamp(height / 9, 31, 56);
         foot = height - Math.clamp(height / 12, 27, 40);
-        int side = Math.clamp(total / 5, 75, 160);
+        int side = Math.clamp(total / 5, 80, 160);
         content = left + side + 5;
         preview = total >= 515 && height >= 258 ? Math.clamp(total * 30 / 100, 156, 272) : 0;
         middle = left + total - content - (preview == 0 ? 0 : preview + 5);
@@ -370,21 +424,28 @@ public final class ClientOptionsScreen extends PanelScreen {
         int headY = (top - 20) / 2;
         int right = left + total;
         int sw = Math.clamp(total / 3, 92, 216);
-        place("back", ui.icon(right - 20, headY, 20, t("close"), "close", this::onClose));
-        place("clear", ui.icon(right - 43, headY, 20, t("clear"), "replay", () -> {
-            refreshSearch("");
-            rebuildWidgets();
-            setFocused(search);
-        })).active = !query.isEmpty();
-        search = place("query", ui.search(right - sw - 46, headY, sw, 20, t("search"), query, this::refreshSearch));
+        int clearWidth = Math.max(36, font.width(ux("clear")) + 12);
+        int searchX = right - sw - clearWidth - 28;
+        // Reuse native caret, selection and IME state while filtering. Never replace the field mid-keystroke.
+        if (!reuseSearch || search.getWidth() != sw || search.getX() != searchX || search.getY() != headY)
+            search = ui.search(searchX, headY, sw, 20, t("search"), query, this::refreshSearch);
+        place("query", search);
+        if (draft.on(KEY_HINTS)) search.setTooltip(Tooltip.create(ux("searchHint")));
+        clear = place("clear", ui.button(right - 24 - clearWidth, headY, clearWidth, 20, ux("clear"),
+                Kind.SECONDARY, this::clearSearch).material(Face.COMPACT));
+        clear.active = !query.isEmpty();
+        clear.setTooltip(Tooltip.create(t("clear")));
+        if (resume == null) place("back", ui.icon(right - 20, headY, 20, ux("close"), "close", this::requestExit));
+        else place("back", ui.icon(right - 20, headY, 20, ux("results"), "back", this::onClose));
         queue = place("queue", new QueueStrip(search.getX() - 4, headY, Math.clamp(total / 3, 75, 160), 20));
         queued = queue.visible;
         int space = foot - top - 18;
         for (var g : Group.values()) {
             int y = top + 7 + space * g.ordinal() / 9;
             int bottom = top + 7 + space * (g.ordinal() + 1) / 9;
-            place("group." + g, ui.button(left + 5, y, side - 10, bottom - y, name(g),
-                    Kind.ROW, () -> navigate(g)).selected(!searching() && g == group));
+            var tab = place("group." + g, ui.button(left + 5, y, side - 10, bottom - y,
+                    groupLabel(g, side - 30), Kind.ROW, () -> navigate(g)).selected(!searching() && g == group));
+            if (!tab.getMessage().equals(name(g))) tab.setTooltip(Tooltip.create(name(g)));
         }
         int headerX = content + middle - 6;
         if (max > 0) {
@@ -404,9 +465,12 @@ public final class ClientOptionsScreen extends PanelScreen {
     }
 
     @Override protected void setInitialFocus() {
-        if (focusJump && dialog == null && titles.containsKey(selected)) {
+        if (focusSearch && dialog == null) {
+            focusSearch = false;
+            setFocused(search);
+        } else if (focusJump && dialog == null && titles.containsKey(selected)) {
             focusJump = false;
-            setInitialFocus(titles.get(selected));
+            focusResult();
         } else super.setInitialFocus();
     }
     private void scrollButton(int x, int direction) {
@@ -415,6 +479,16 @@ public final class ClientOptionsScreen extends PanelScreen {
         button.setTooltip(Tooltip.create(t(direction > 0 ? "next" : "previous")));
         button.active = direction > 0 ? first < max : first > 0;
     }
+    private Component caption(Row row) {
+        if (searching()) return name(row.group());
+        if (group != HOME) return null;
+        String section = sections.get(row.id());
+        if ("quick".equals(section)) return null;
+        int index = rows.indexOf(row);
+        if (index > first && section.equals(sections.get(rows.get(index - 1).id()))) return null;
+        return t(section);
+    }
+
     private void buildRow(Row row, int y) {
         int x = content + 6;
         int w = middle - 12;
@@ -436,22 +510,22 @@ public final class ClientOptionsScreen extends PanelScreen {
             place("play." + row.id(), ui.icon(x + w - side, y + (h - 18) / 2, 18, t("listen"), "music",
                     () -> listen(row)));
         }
+        boolean link = row.option() == null && row.element() == null && !row.id().equals("preset");
         int widgetW = Math.min(188, Math.max(69, (w - side) * 48 / 100));
+        if (link) widgetW = Math.clamp(widgetW, 72, 123);
         int titleW = w - widgetW - side;
         int widgetX = x + titleW;
-        var title = place("name." + row.id(), ui.button(x, y, titleW, h, label(row), Kind.ROW,
+        int offset = caption(row) == null ? 0 : 10;
+        var shown = rowLabel(row, titleW - 20);
+        var title = place("name." + row.id(), ui.button(x, y + offset, titleW, h - offset, shown, Kind.ROW,
                 () -> activate(row)).selected(row == selected));
         titles.put(row, title);
-        title.setTooltip(Tooltip.create(label(row).copy().append(" · ").append(value(row)).append("\n")
-                .append(Component.translatable(row.hint()))));
+        if (preview == 0 || font.width(shown) > titleW - 20)
+            title.setTooltip(Tooltip.create(label(row).copy().append("\n").append(Component.translatable(row.hint()))));
         var key = row.option();
         AbstractWidget control;
-        if (searching() || group == HOME) {
-            title.setHeight(h - 10);
-            title.setY(y + 10);
-        }
         if (searching()) {
-            control = ui.button(widgetX, y, widgetW, h, value(row), Kind.TAB, () -> activate(row));
+            control = ui.button(widgetX, y, widgetW, h, link ? ux("locate") : value(row), Kind.TAB, () -> activate(row));
         } else if (row.id().equals("preset")) {
             var preset = draft.preset();
             var options = new java.util.ArrayList<>(java.util.Arrays.stream(Preset.values()).map(ClientOptionsScreen::presetName).toList());
@@ -471,7 +545,9 @@ public final class ClientOptionsScreen extends PanelScreen {
             control = ui.button(widgetX, y + 1, widgetW, h - 2, value(row), Kind.SECONDARY,
                     () -> minecraft.gui.setScreen(new MapOptionsScreen(this, draft, 1)));
         } else if (key == null) {
-            var action = ui.button(widgetX, y + 1, widgetW, h - 2, value(row), Kind.SECONDARY, () -> activate(row));
+            int actionH = Math.min(24, h - 2);
+            var action = ui.button(widgetX, y + (h - actionH) / 2, widgetW, actionH, value(row), Kind.SECONDARY,
+                    () -> activate(row)).material(Face.COMPACT);
             if (row.id().equals("blocked") && !online()) {
                 action.active = false;
                 action.setTooltip(Tooltip.create(t("offline")));
@@ -491,14 +567,30 @@ public final class ClientOptionsScreen extends PanelScreen {
     private void footer() {
         int x = left, y = foot + 1, h = Math.min(26, height - foot - 5);
         int step = Math.min(110, (total - 4) / 4);
-        var reset = place("reset", ui.button(x, y, step - 3, h, t("resetPage"), Kind.SECONDARY, () -> show(Dialog.RESET)));
-        reset.active = !searching() && (group != HEROES || hero != null);
+        var reset = place("reset", ui.button(x, y, step - 3, h, group == HOME ? ux("clearPins") : t("resetPage"),
+                Kind.SECONDARY, () -> show(Dialog.RESET)));
+        reset.active = !searching() && (group != HEROES || hero != null) && (group != HOME || !draft.pins().isEmpty());
+        if (group == HOME) reset.setTooltip(Tooltip.create(t("resetHome")));
         place("all", ui.button(x + step, y, step - 3, h, t("resetAll"), Kind.SECONDARY, () -> show(Dialog.RESET_ALL)));
-        place("cancel", ui.button(x + total - 2 * step + 3, y, step - 3, h, t("undo"), Kind.SECONDARY,
-                () -> minecraft.gui.setScreen(parent)));
-        apply = place("apply", ui.button(x + total - step + 3, y, step - 3, h,
-                t(prefs.canRetrySave() ? "retry" : "apply"), Kind.PRIMARY, () -> apply(false)));
+        cancel = place("cancel", ui.button(x + total - 2 * step + 3, y, step - 3, h, t("undo"), Kind.SECONDARY,
+                this::requestExit).material(Face.BACK));
+        apply = place("apply", ui.button(x + total - step + 3, y, step - 3, h, t("apply"), Kind.PRIMARY,
+                () -> apply(false)));
+        syncActions();
+    }
+
+    private void syncActions() {
+        if (apply == null) return;
+        boolean dirty = draft.dirty();
+        if (dirty && status.equals("saved")) status = "";
+        boolean justSaved = status.equals("saved") && MenuMotion.nowMs() - messageTime < 3000;
+        apply.active = !prefs.protectedFile() && (dirty || prefs.canRetrySave());
+        Component next = prefs.protectedFile() ? ux("readOnly") : prefs.canRetrySave() ? t("retry")
+                : dirty ? ux("applyDraft") : justSaved ? t("saved") : t("apply");
+        if (!apply.getMessage().equals(next)) apply.setMessage(next);
         if (prefs.protectedFile()) apply.setTooltip(Tooltip.create(t("readonly")));
+        Component exit = dirty ? t("undo") : t("close");
+        if (!cancel.getMessage().equals(exit)) cancel.setMessage(exit);
     }
 
     private void listen(Row row) {
@@ -517,24 +609,45 @@ public final class ClientOptionsScreen extends PanelScreen {
             SettingsAudio.stop();
             rebuildWidgets();
         }));
-        defaultButton = place("default", ui.button(x + w - half - 8, bottom, half, 19, t("resetOne"), Kind.SECONDARY, () -> {
-            var key = selected.option();
-            if (key != null) draft.set(key, key.initial);
-            else draft.visible(selected.element(), HudLayoutConfig.defaults(selected.element()).visible());
-            rebuildWidgets();
-        }));
+        defaultButton = place("default", ui.button(x + w - half - 8, bottom, half, 19, t("resetOne"), Kind.SECONDARY,
+                () -> restore(true)));
+        revertButton = place("revert", ui.button(x + 8, bottom, half, 19, ux("revert"), Kind.SECONDARY,
+                () -> restore(false)).material(Face.COMPACT));
+        revertButton.setTooltip(Tooltip.create(ux("revertHint")));
         syncPreview();
+    }
+
+    private void restore(boolean defaults) {
+        var key = selected.option();
+        if (key != null) draft.set(key, defaults ? key.initial : prefs.value(key));
+        else {
+            var element = selected.element();
+            draft.visible(element, (defaults ? HudLayoutConfig.defaults(element) : prefs.state(element)).visible());
+        }
+        SettingsAudio.stop();
+        rebuildWidgets();
     }
 
     private void syncPreview() {
         if (defaultButton == null || selected == null) return;
         var key = selected.option();
         boolean audio = key != null && SettingsAudio.CHANNELS.contains(key);
-        defaultButton.visible = defaultButton.active = !searching() && (key != null || selected.element() != null);
-        muteButton.visible = muteButton.active = listenButton.visible = listenButton.active = audio && !searching();
+        boolean editable = !searching() && (key != null || selected.element() != null);
+        defaultButton.visible = editable;
+        defaultButton.active = editable && (key != null ? draft.value(key) != key.initial
+                : draft.visible(selected.element()) != HudLayoutConfig.defaults(selected.element()).visible());
+        muteButton.visible = muteButton.active = listenButton.visible = listenButton.active = audio && editable;
+        boolean revert = editable && changed(selected);
+        revertButton.visible = revertButton.active = revert;
+        int bottom = defaultButton.getY(), x = muteButton.getX(), half = muteButton.getWidth();
+        revertButton.setX(audio ? defaultButton.getX() : x);
+        revertButton.setY(audio ? bottom - 23 : bottom);
         if (audio) {
-            muteButton.setMessage(t(draft.on(key) ? "mute" : "unmute"));
-            listenButton.setMessage(t(SettingsAudio.playing() == key ? "stop" : "listen"));
+            listenButton.setWidth(revert ? half : defaultButton.getX() + half - x);
+            Component mute = t(draft.on(key) ? "mute" : "unmute");
+            Component play = t(SettingsAudio.playing() == key ? "stop" : "listen");
+            if (!muteButton.getMessage().equals(mute)) muteButton.setMessage(mute);
+            if (!listenButton.getMessage().equals(play)) listenButton.setMessage(play);
         }
     }
 
@@ -554,11 +667,37 @@ public final class ClientOptionsScreen extends PanelScreen {
         else if (dialog == null) scroll(dir);
         return true;
     }
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        boolean clearHit = clear != null && clear.active && clear.isMouseOver(event.x(), event.y())
+                && event.button() == InputConstants.MOUSE_BUTTON_LEFT;
+        boolean wasSearching = searching();
+        boolean handled = super.mouseClicked(event, twice);
+        if (clearHit && handled && query.isEmpty()) setFocused(search);
+        else if (handled && wasSearching && resume != null && !searching()) focusResult();
+        else if (handled && getFocused() != null && !children().contains(getFocused())) setInitialFocus();
+        return handled;
+    }
+
     @Override public boolean keyPressed(KeyEvent event) {
+        if (dialog == null && event.key() == InputConstants.KEY_F
+                && (event.hasControlDownWithQuirk() || event.hasControlDown())) {
+            setFocused(search);
+            search.moveCursorTo(query.length(), false);
+            search.setHighlightPos(0);
+            return true;
+        }
         if (dialog == null && search != null && search.isFocused()) {
-            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER) {
+            if (event.key() == InputConstants.KEY_ESCAPE && !query.isEmpty()) {
+                clearSearch();
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER
+                    || event.key() == InputConstants.KEY_DOWN) {
                 if (refreshing) rebuildWidgets();
-                if (searching() && !rows.isEmpty()) activate(rows.get(first));
+                if (!rows.isEmpty()) {
+                    if (event.key() == InputConstants.KEY_DOWN) setFocused(titles.get(rows.get(first)));
+                    else if (searching()) activate(rows.get(first));
+                }
                 return true;
             }
             return super.keyPressed(event);
@@ -570,7 +709,17 @@ public final class ClientOptionsScreen extends PanelScreen {
             else if (dialog == null) scroll(by * count);
             return true;
         }
-        return super.keyPressed(event);
+        boolean handled = super.keyPressed(event);
+        if (dialog == null && getFocused() != null && (event.key() == InputConstants.KEY_TAB
+                || event.key() == InputConstants.KEY_UP || event.key() == InputConstants.KEY_DOWN)) {
+            for (var row : titles.keySet()) {
+                if (titles.get(row) == getFocused() || values.get(row) == getFocused()) {
+                    select(row);
+                    break;
+                }
+            }
+        }
+        return handled;
     }
 
     private void modalControls() {
@@ -614,7 +763,10 @@ public final class ClientOptionsScreen extends PanelScreen {
         if (dialog == Dialog.LEAVE) {
             place("discard", ui.button(dx + 8 + span, y, span - 4, 20, t("discard"), Kind.DANGER,
                     () -> minecraft.gui.setScreen(parent)));
-            place("leave", ui.button(dx + 8 + 2 * span, y, span - 4, 20, t("leave"), Kind.PRIMARY, () -> apply(true)));
+            var leave = place("leave", ui.button(dx + 8 + 2 * span, y, span - 4, 20,
+                    prefs.protectedFile() ? ux("readOnly") : t("leave"), Kind.PRIMARY, () -> apply(true)));
+            leave.active = !prefs.protectedFile();
+            if (!leave.active) leave.setTooltip(Tooltip.create(t("readonly")));
         } else if (dialog == Dialog.PRESET) {
             place("stage", ui.button(dx + 8 + span, y, span - 4, 20, t("stage"), Kind.PRIMARY, () -> {
                 draft.preview(proposal);
@@ -635,7 +787,7 @@ public final class ClientOptionsScreen extends PanelScreen {
         var title = switch (dialog) {
             case LEAVE -> t("dirty");
             case HERO -> t("choose");
-            case RESET -> t("resetPage");
+            case RESET -> group == HOME ? ux("clearPins") : t("resetPage");
             case RESET_ALL -> t("resetAll");
             case PRESET -> t("diff", presetName(proposal));
             default -> text("unsaved");
@@ -728,15 +880,17 @@ public final class ClientOptionsScreen extends PanelScreen {
             }
             line += 20;
         }
-        if (key != null) {
+        if (key != null || row.element() != null) {
             line = previewLine(g, t(changed(row) ? "draft" : "current").copy().append("  ").append(value(row)),
                     tx, line, tw, JADE);
-            if (key.max > 4 && key.max <= 150) {
+            if (key != null && key.max > 4 && key.max <= 150) {
                 progress(g, tx, line, tw, 3, (draft.value(key) - key.min) / (double) (key.max - key.min), JADE);
                 line += 10;
             }
-            if (changed(row)) line = previewLine(g, t("current").copy().append("  ").append(format(key, prefs.value(key))),
-                    tx, line, tw, muted);
+            if (changed(row)) {
+                var saved = key != null ? format(key, prefs.value(key)) : toggle(prefs.state(row.element()).visible());
+                line = previewLine(g, t("current").copy().append("  ").append(saved), tx, line, tw, muted);
+            }
         }
         line = previewLine(g, Component.translatable(row.hint()), tx, line, tw, muted);
         if (audio) line = previewLine(g, t("master"), tx, line, tw, GOLD);
@@ -774,18 +928,24 @@ public final class ClientOptionsScreen extends PanelScreen {
         }
         int reserve = (max == 0 ? 0 : 43) + (preview == 0 ? Math.min(68, middle / 3) : 0);
         int available = middle - reserve - 18;
-        var heading = searching() ? t("results") : name(group);
-        if (max > 0) heading = heading.copy().append("  " + (first + 1) + "–" + Math.min(first + count, rows.size()) + "/" + rows.size());
-        PolishDraw.text(g, heading, content + 10, top + 12, available, GOLD);
+        String pages = max > 0 ? (first + 1) + "–" + Math.min(first + count, rows.size()) + "/" + rows.size() : "";
+        int headingRoom = available - (pages.isEmpty() ? 0 : font.width(pages) + 6);
+        var heading = searching() ? t("results") : groupLabel(group, headingRoom);
+        boolean split = !pages.isEmpty() && font.width(heading) > headingRoom;
+        if (split) {
+            PolishDraw.text(g, heading, content + 10, top + 6, available, GOLD);
+            PolishDraw.text(g, Component.literal(pages), content + 10, top + 17, available, MUTED);
+        } else {
+            PolishDraw.text(g, heading, content + 10, top + 12, available, GOLD);
+            if (!pages.isEmpty()) g.text(font, pages, content + 16 + font.width(heading), top + 12, MUTED, false);
+        }
         int segment = Math.round((middle - 16) * (reduceEffects() ? 1 : PolishMotion.TAB.progress(transition)));
         g.fill(content + 8, body - 3, content + 8 + segment, body - 2, RULE);
         if (rows.isEmpty()) wrapped(g, t("noHits"), content + 10, body + 10, middle - 20, h - 55, MUTED);
         titles.forEach((row, button) -> {
             int y = button.getY();
-            if (searching() || group == HOME) {
-                Component caption = searching() ? name(row.group()) : t(sections.get(row.id()));
-                PolishDraw.text(g, caption, button.getX() + 5, y - 10, button.getWidth() - 5, GOLD);
-            }
+            Component caption = caption(row);
+            if (caption != null) PolishDraw.text(g, caption, button.getX() + 5, y - 10, button.getWidth() - 5, GOLD);
             if (changed(row) || draft.pinned(row.id()) != prefs.pinned().contains(row.id()))
                 g.text(font, "*", content + 2, y + 2, GOLD, false);
         });
@@ -797,7 +957,8 @@ public final class ClientOptionsScreen extends PanelScreen {
         }
         int room = total - Math.min(110, (total - 4) / 4) * 4;
         String badge = prefs.protectedFile() ? "readonly" : prefs.failed() ? "failed"
-                : MenuMotion.nowMs() - messageTime < 3000 && !status.isEmpty() ? status : draft.dirty() ? "pending" : "";
+                : MenuMotion.nowMs() - messageTime < 3000 && !status.isEmpty() && !status.equals("saved") ? status
+                : draft.dirty() ? "pending" : "";
         if (!badge.isEmpty()) {
             int color = prefs.failed() || badge.equals("muted") || badge.equals("missing") ? DANGER : JADE;
             if (room >= font.width(t(badge)) + 6) PolishDraw.text(g, t(badge), width / 2 - font.width(t(badge)) / 2, foot + 7, room, color);
@@ -815,8 +976,17 @@ public final class ClientOptionsScreen extends PanelScreen {
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
         if (refreshing) rebuildWidgets();
         art.draw(g, width, height, PageArt.Theme.SETTINGS, reduceEffects());
-        if (dialog == null) drawPage(g);
-        else drawDialog(g);
+        if (dialog == null) {
+            if (lastMouseX >= 0 && preview > 0 && SettingsAudio.playing() == null && !search.isFocused()
+                    && (mx != lastMouseX || my != lastMouseY) && !minecraft.mouseHandler.isLeftPressed()) {
+                for (var entry : titles.entrySet()) {
+                    if (entry.getValue().isMouseOver(mx, my)) { select(entry.getKey()); break; }
+                }
+            }
+            lastMouseX = mx;
+            lastMouseY = my;
+            drawPage(g);
+        } else drawDialog(g);
         super.extractRenderState(g, mx, my, dt);
     }
 }

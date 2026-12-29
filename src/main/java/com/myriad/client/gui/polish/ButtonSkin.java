@@ -70,6 +70,7 @@ public final class ButtonSkin {
             g.fill(x, y, x+w, y+h, !enabled ? PANEL : down ? INK : selected || level > .4f ? 0xff135963 : RAISED);
             if (w > 2 && h > 2) g.outline(x, y, w, h, focused ? TEXT : !enabled ? MUTED
                     : face == Face.DANGER ? DANGER : selected ? GOLD : JADE);
+            ButtonAccent.draw(g, face, x, y, w, h, enabled, level, selected, down, focused);
             return;
         }
         if (!down && !selected && level >= .995f) state = 1;
@@ -77,29 +78,7 @@ public final class ButtonSkin {
         if (level > .015f && !down && state != 1) {
             surface(g, face, x, y, w, h, 1, Math.round((selected ? 95 : 255)*level));
         }
-        // Visual selection survives hover/press. The keyboard cursor has its own paired brackets.
-        if (selected && w >= 12) {
-            int center = x + w/2, length = Math.clamp(w/6, 3, 24), bottom = y+h-2;
-            if (face == Face.ROW || face == Face.TOGGLE) {
-                g.fill(x+1,y+3,x+3,y+h-3,JADE);
-            } else {
-                g.fill(center-length,bottom,center+length,bottom+1,GOLD);
-                if (face == Face.TAB && h >= 14) diamond(g,center,bottom-1,GOLD,true);
-            }
-        }
-        if (focused && w >= 10 && h >= 8) {
-            int dx = Math.min(w/5, Math.max(3,face==Face.PRIMARY ? h*3/4 : h/2)), dy = Math.clamp(h/5,2,5);
-            int l = x+dx, r = x+w-dx, top = y+1, bottom=y+h-1;
-            int len = Math.min(Math.max(2,w/7),11);
-            for (int i=0;i<2;i++) {
-                int a = i==0 ? l : r-1;
-                g.fill(a,top,a+1,top+dy,TEXT);
-                g.fill(a,bottom-dy,a+1,bottom,TEXT);
-                int b = i==0 ? l : r-len;
-                g.fill(b,top,b+len,top+1,TEXT);
-                g.fill(b,bottom-1,b+len,bottom,TEXT);
-            }
-        }
+        ButtonAccent.draw(g, face, x, y, w, h, enabled, level, selected, down, focused);
     }
 
     private static void surface(GuiGraphicsExtractor g, Face face, int x, int y, int w, int h, int state, int opacity) {

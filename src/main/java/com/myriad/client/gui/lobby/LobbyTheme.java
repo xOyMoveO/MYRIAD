@@ -55,14 +55,10 @@ public final class LobbyTheme {
         g.fill(0, 0, width, height, SCRIM);
     }
 
-    /** 悬浮窗入场动效开启：柔暗遮罩淡入 + 轻微上浮入场（210ms 缓出，不拦截任何点击）。 */
+    /** 遮罩淡入时，控件与点击区域始终对齐。 */
     public static void beginFloating(GuiGraphicsExtractor g, long openedAtMs, int width, int height) {
         g.fill(0, 0, width, height, MenuMotion.scrimColor(openedAtMs));
         g.pose().pushMatrix();
-        float dy = MenuMotion.openOffsetY(openedAtMs);
-        if (dy > 0.05f) {
-            g.pose().translate(0f, dy);
-        }
     }
 
     public static void endFloating(GuiGraphicsExtractor g) {

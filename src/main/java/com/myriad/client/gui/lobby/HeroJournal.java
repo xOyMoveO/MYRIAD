@@ -119,9 +119,14 @@ public final class HeroJournal {
     }
     int recency(String id) { return recent.indexOf(id); }
     boolean favorite(String id) { return favorites.contains(id); }
-    boolean toggle(String id) {
-        if (!favorites.add(id)) favorites.remove(id);
-        return save();
+    boolean toggle(String id) { return toggle(id, file()); }
+    boolean toggle(String id, Path target) {
+        boolean added = favorites.add(id);
+        if (!added) favorites.remove(id);
+        if (save(target)) return true;
+        if (added) favorites.remove(id);
+        else favorites.add(id);
+        return false;
     }
     int active(String role) { return active.getOrDefault(role, 0); }
     Plan plan(String role, int slot) { return plans.get(role + "/" + slot); }

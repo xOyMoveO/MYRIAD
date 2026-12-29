@@ -144,7 +144,7 @@ public final class PolishButton extends Button {
         var text = super.createNarrationMessage();
         if (kind == Kind.TOGGLE) text.append(" ").append(selected ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF);
         if (kind == Kind.CARD) text.append(" ").append(subtitle);
-        if (visual.hasDetail()) text.append(" ").append(detail());
+        if (visual.hasDetail() && !getMessage().equals(detail())) text.append(" ").append(detail());
         return text;
     }
 

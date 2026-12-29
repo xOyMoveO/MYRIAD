@@ -175,6 +175,10 @@ final class WorldInterfaceCapture {
                 && mc.gui.screen() == null && LobbyClient.snapshot() != null && !LobbyClient.snapshot().training(), 300);
         context.waitTicks(16);
         shot(context, "return");
+        if ("1".equals(System.getenv("MYRIAD_INTERACTION_MATRIX"))) {
+            InteractionCapture.capture(context);
+            return;
+        }
         if ("1".equals(System.getenv("MYRIAD_PANEL_BENCH"))) {
             PanelBenchmark.run(context);
             return;
@@ -222,6 +226,7 @@ final class WorldInterfaceCapture {
                     context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
                 }
             }
+            TrainingConsoleChecks.check(context, server);
             server.runOnServer(s->{
                 var p=s.getPlayerList().getPlayers().getFirst();
                 if(!TrainingGround.isTraining(p)||PracticeLab.action(p,"dummy,500,0,0,0,11,1,0,0,0")

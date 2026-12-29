@@ -509,7 +509,8 @@ public final class SkillKeyScreen extends PanelScreen {
         super.extractRenderState(g, mx, my, delta);
         for (var cap : caps) {
             int x = cap.button.getX(), y = cap.button.getY(), w = cap.button.getWidth();
-            g.fill(x + 1, y + 1, x + w - 1, y + 2, cap.color);
+            int inset = cap.button.isFocused() ? w / 3 : 2;
+            g.fill(x + inset, y + 1, x + w - inset, y + 2, cap.color);
             if (w >= 25) g.text(font, cap.marker, x + 2, y + 3, cap.color, false);
             else {
                 int bars = switch (cap.marker) { case "S" -> 3; case "F" -> 2; default -> 1; };

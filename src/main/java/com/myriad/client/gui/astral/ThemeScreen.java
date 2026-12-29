@@ -301,8 +301,8 @@ public final class ThemeScreen extends Screen {
             label(g,body(notice),(noticeLeft+noticeRight)/2,top/2,noticeRight-noticeLeft,
                     Math.max(1,row*.034f),prefs.failed()?RED:GOLD);
         }
-        super.extractRenderState(g,mx,my,dt);
         g.pose().popMatrix();
+        super.extractRenderState(g,mx,my,dt);
     }
     /** Secondary navigation stays quiet until it is current, hovered or focused. */
     private static final class Navigation extends Button {
@@ -330,7 +330,7 @@ public final class ThemeScreen extends Screen {
     }
 
     /** Native buttons preserve Tab order and narration when a value changes. */
-    private static final class Setting extends Button {
+    private static final class Setting extends Button implements Dropdown.PanelAnchor {
         private final Option option;
         private float hoverLevel;
         private long lastMs;

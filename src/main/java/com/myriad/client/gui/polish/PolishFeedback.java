@@ -35,7 +35,7 @@ final class PolishFeedback {
         hasDetail = !detail.getString().isBlank();
         widget.active = next.enabled;
         widget.setTooltip(!hasDetail ? null : Tooltip.create(
-                widget.getMessage().copy().append("\n").append(detail)));
+                widget.getMessage().equals(detail) ? detail : widget.getMessage().copy().append("\n").append(detail)));
         if (changed) {
             confirmedAt = announce && next == State.SUCCESS ? MenuMotion.nowMs() : 0;
             if (announce && next == State.SUCCESS) sound.accept(Cue.SUCCESS);

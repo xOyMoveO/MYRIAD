@@ -53,7 +53,7 @@ public final class LobbyScreen extends PanelScreen {
     private boolean training, queued, watching, spectate, realm, model, offerKeys;
     private String offer;
     private PartyStatePayload party;
-    private long displayedTicket;
+    private long displayedTicket, savedUntil;
     private PolishButton main;
     private Button train, ai, propose, group;
     private final PanelRequest sync = new PanelRequest();
@@ -79,6 +79,7 @@ public final class LobbyScreen extends PanelScreen {
     boolean saveHero(CharacterType hero) {
         if (!journal.showcase(hero)) { failed=true; return false; }
         failed=false;
+        savedUntil=MenuMotion.nowMs()+2200;
         model=true;
         zoom=1;
         stage.play(false);
@@ -147,7 +148,27 @@ public final class LobbyScreen extends PanelScreen {
         mapH = Math.clamp(room/3,21,Math.max(30,w*9/16));
         row = Math.clamp((room-mapH)/seats,14,38);
         int bw = w-14;
-        action(x+7,y+7,bw,mapH,label("modes"),false,()->minecraft.gui.setScreen(new Modes(this)));
+        place("modes",new HallButton(x+7,y+7,bw,mapH,label("modes"),false,
+                ()->minecraft.gui.setScreen(new Modes(this))) {
+            @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial) {
+                var state = LobbyClient.snapshot();
+                String mode = state == null ? "" : queued ? state.queuedArena() : state.arena();
+                if (mode.isEmpty()) { super.extractContents(g,mx,my,partial); return; }
+                backdrop(g, Face.CARD, false);
+                int edge = 3;
+                int x=getX()+edge, y=getY()+edge, w=getWidth()-2*edge, h=getHeight()-2*edge;
+                map(g, mode, x, y, w, h);
+                var hint = label("modeDetails");
+                int tag = Math.min(w, font.width(hint)+14);
+                int color = isHoveredOrFocused() ? Astral.JADE : Astral.GOLD;
+                if (h >= 29) {
+                    g.fill(x+w-tag,y,x+w,y+14,0xee071a2e);
+                    g.fill(x+w-tag,y,x+w-tag+2,y+14,color);
+                    Astral.label(g,hint,x+w-tag/2,y+7,tag-6,1,color);
+                }
+                if (isHoveredOrFocused()) g.outline(x,y,w,h,color);
+            }
+        }).setTooltip(Tooltip.create(label("modes")));
         group=place("group",ui.button(x+7,y+mapH+10,bw,18,
                 party.invitation()!=0?label("pendingInvite"):label("teamSize",Math.max(1,party.members().size()),s==null?"–":s.capacity()/2),
                 Kind.TAB,()->minecraft.gui.setScreen(new PartyScreen(this))));
@@ -220,9 +241,24 @@ public final class LobbyScreen extends PanelScreen {
         place("pose",ui.button(first+unit+4,foot,unit,nav,label("poseShort"),Kind.SECONDARY,this::perform).emblem(Mark.POSE));
         place("detail",ui.button(first+unit*2+8,foot,unit,nav,label("viewHero"),Kind.SECONDARY,
                 ()->minecraft.gui.setScreen(new HeroArchiveScreen(this,journal.showcase()))).emblem(Mark.ARCHIVE));
+        var heroTitle=Component.translatable(journal.showcase().nameKey());
+        int nameW=Math.min(usable,Math.max(72,Math.round(font.width(heroTitle)*Math.clamp(height/190f,1.1f,2.1f))+26));
+        place("heroName",new HallButton(center-nameW/2,foot-23,nameW,22,heroTitle,false,
+                ()->minecraft.gui.setScreen(new ShowcaseDrawer(this))) {
+            @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
+                boolean hot=isHoveredOrFocused();
+                if (hot) backdrop(g,Face.TAB,false);
+                int color=hot?Astral.JADE:Astral.GOLD;
+                Astral.label(g,heroTitle,center,foot-12,nameW-22,Math.clamp(height/190f,1.1f,2.1f),hot?color:Astral.WHITE);
+                for(int i=0;i<3;i++) {
+                    int half=3-i;
+                    g.fill(getX()+nameW-7-half,foot-13+i,getX()+nameW-7+half,foot-12+i,color);
+                }
+            }
+        }).setTooltip(Tooltip.create(label("showcase")));
         int mid=height/2;
-        place("prev",ui.button(left+rail+2,mid,19,22,Component.literal("‹"),Kind.SECONDARY,()->cycle(-1)));
-        place("next",ui.button(x-21,mid,19,22,Component.literal("›"),Kind.SECONDARY,()->cycle(1)));
+        place("prev",ui.button(left+rail+2,mid,19,22,Component.literal("‹"),Kind.SECONDARY,()->cycle(-1))).setTooltip(Tooltip.create(label("cyclePrev")));
+        place("next",ui.button(x-21,mid,19,22,Component.literal("›"),Kind.SECONDARY,()->cycle(1))).setTooltip(Tooltip.create(label("cycleNext")));
         if (journal.showcase()==CharacterType.TIANXING)
             place("model",ui.button(x-36,nav+11,32,17,Component.literal(model?"2D":"3D"),Kind.SECONDARY,
                     ()->{model=!model;stage.skip();InterfaceAudio.skipHero();rebuildWidgets();})).setTooltip(Tooltip.create(label("toggleModel")));
@@ -366,7 +402,6 @@ public final class LobbyScreen extends PanelScreen {
         g.fillGradient(0,foot-64,width,height,0x00051427,0xf8051427);
         var role=label(AiHeroPool.roleOf(hero).name()).copy().append("  ·  ").append(label(HeroFilters.difficulty(hero)));
         Astral.label(g,role,center,foot-27,area,1f,Astral.JADE);
-        Astral.label(g,Component.translatable(hero.nameKey()),center,foot-12,area,Math.clamp(height/190f,1.1f,2.4f),Astral.WHITE);
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float partial) {
@@ -408,6 +443,10 @@ public final class LobbyScreen extends PanelScreen {
         }
         if (keyConflict != null) lines.add(keyConflict);
         if(failed) lines.add(label("showcaseSaveFailed"));
+        else if (MenuMotion.nowMs() < savedUntil)
+            lines.add(label("showcaseUpdated",Component.translatable(journal.showcase().nameKey())));
+        else if (lines.isEmpty() && stageHit(mx,my) && !turning && x-left-rail-50 >= font.width(label("heroGesture")))
+            lines.add(label("heroGesture"));
         int py=nav+12;
         for(var line:lines) {
             int from=left+rail+5,to=x-40;
@@ -416,8 +455,6 @@ public final class LobbyScreen extends PanelScreen {
             py+=13;
         }
         super.extractRenderState(g, mx, my, partial);
-        String mode = state == null ? "" : queued ? state.queuedArena() : state.arena();
-        map(g, mode, x + 8, y + 8, w - 16, mapH - 2);
         if (state != null && !propose.visible)
             Astral.label(g, lobby("count", state.count(), state.capacity()), x + w / 2, y + h - nav - 21, w - 20, 1f, Astral.MUTED);
     }

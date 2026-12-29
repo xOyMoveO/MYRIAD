@@ -23,6 +23,8 @@ import net.minecraft.network.chat.Component;
 public final class Dropdown {
     private static Dropdown current;
     private final Screen owner;
+    /** Only custom panel anchors request the panel palette. */
+    interface PanelAnchor {}
     private final AbstractWidget anchor;
     private final List<Component> labels;
     private final IntConsumer select;
@@ -156,7 +158,7 @@ public final class Dropdown {
         g.outline(x - 2, y - 2, width + 4, bottom - y + 4, Astral.GOLD);
         for (int i = first; i < first + visible; i++) {
             int top = y + (i - first) * row;
-            if (anchor instanceof com.myriad.client.gui.polish.PolishButton ||
+            if (anchor instanceof PanelAnchor || anchor instanceof com.myriad.client.gui.polish.PolishButton ||
                     anchor instanceof AstralButton b && b.usesMaterial()) {
                 ButtonSkin.draw(g, Face.ROW,x,top,width,row,true,i == hot,i == selected,false,
                         i == cursor && Minecraft.getInstance().getLastInputType().isKeyboard());

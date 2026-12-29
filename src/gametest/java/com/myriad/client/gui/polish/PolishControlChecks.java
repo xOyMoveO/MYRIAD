@@ -22,6 +22,7 @@ public final class PolishControlChecks {
     public static void run() { verify(new ClientAssertions()); }
 
     public static void verify(ClientAssertions h) {
+        ButtonAccentChecks.verify(h);
         materials(h);
         geometry(h);
         actions(h);
