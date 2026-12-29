@@ -105,7 +105,7 @@ public final class MatchHistoryScreen extends ResultView {
                     .append(tr(game.sheet().winner().isEmpty()?"draw":game.victory()?"win":"loss"))
                     .append("  "+hero(game.self().character())+"  "+kda(game.self())+"  "+clock(game.sheet().durationSeconds()));
             tab(x,y,w-33,20,line,false,()->minecraft.gui.setScreen(
-                    new MatchResultsScreen(game.sheet(),game.report(),game.recap(),this,false).build(game.loadout())))
+                    new MatchResultsScreen(game.sheet(),game.report(),game.recap(),this,false).withLives(game.lives()).build(game.loadout())))
                     .setTooltip(Tooltip.create(line.copy().append("\n"+library.notes().getOrDefault(key,""))));
             action(x+w-30,y,30,20,Component.literal(library.stars().contains(key)?"★":"☆"),false,()->{
                 editing=game;removing=false;rebuildWidgets();

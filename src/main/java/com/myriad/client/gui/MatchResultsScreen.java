@@ -44,6 +44,14 @@ public final class MatchResultsScreen extends ResultView {
     private final MatchResultsPayload sheet;
     private final MatchReportPayload report;
     private final DeathRecapPayload recap;
+    private List<DeathRecapPayload> lives=List.of();
+    public MatchResultsScreen withLives(List<DeathRecapPayload> items){
+        if(report!=null&&self>=0){
+            var owner=report.seats().get(self).id();
+            lives=items.stream().filter(d->d.belongsTo(owner)).limit(32).toList();
+        }
+        return this;
+    }
     private final Screen parent;
     private final List<MatchResultEntry> entries;
     private final List<Integer> order = new ArrayList<>(), winners = new ArrayList<>();
@@ -215,8 +223,8 @@ public final class MatchResultsScreen extends ResultView {
                     addRenderableWidget(Dropdown.button(x,bottom-22,w-94,18,sampleLabel(samples.get(sampleIndex)),
                             samples.size(),sampleIndex,i->sampleLabel(samples.get(i)),i->{sampleIndex=i;rebuildWidgets();}));
                 }
-                if (recap != null) action(x+w-88, bottom-22, 88, 18, tr("recap"), false,
-                        () -> minecraft.setScreenAndShow(new DeathRecapScreen(recap, this)));
+                if (recap != null||!lives.isEmpty()) action(x+w-88, bottom-22, 88, 18, tr("recap"), false,
+                        () -> minecraft.setScreenAndShow(new DeathRecapScreen(lives.isEmpty()?List.of(recap):lives,this)));
             }
             default -> {}
         }

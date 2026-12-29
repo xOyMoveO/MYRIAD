@@ -143,7 +143,7 @@ public final class ProfileScreen extends PanelScreen {
             var title=Component.literal(game.date()+"    ").append(hero(r.character())).append("    ").append(result)
                     .append("     "+r.kills()+" / "+r.deaths()+" / "+r.assists());
             place("match"+i,ui.button(bx,y+row*i,w-20,row,title,Kind.ROW,()->minecraft.gui.setScreen(
-                    new MatchResultsScreen(game.sheet(),game.report(),game.recap(),this,false))));
+                    new MatchResultsScreen(game.sheet(),game.report(),game.recap(),this,false).withLives(game.lives()))));
         }
     }
 

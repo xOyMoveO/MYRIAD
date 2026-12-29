@@ -21,6 +21,7 @@ public final class MatchResultsStore {
     private static MatchResultsPayload latest;
     private static MatchReportPayload pending, report;
     private static DeathRecapPayload recap;
+    private static java.util.List<DeathRecapPayload> lives=java.util.List.of();
     private static String lastBuild="",lastRole="";
     public static void rememberBuild(com.myriad.network.NetworkSetup.PlayerDataPayload data){
         if(!data.modEnabled()||data.training()||!data.combatActive()||data.characterId()==null||data.characterId().isBlank())return;
@@ -45,7 +46,10 @@ public final class MatchResultsStore {
         });
     }
 
-    public static void remember(DeathRecapPayload death) { recap = death; }
+    public static void remember(DeathRecapPayload death) {
+        recap=death;
+        lives=DeathRecapStore.lives();
+    }
 
     public static MatchHistory archive(Minecraft mc) {
         if (mc.player == null) return null;
@@ -74,7 +78,7 @@ public final class MatchResultsStore {
         var archive = archive(mc);
         if (detail != null && archive != null) {
             var game = new MatchHistory.Game(System.currentTimeMillis(), payload, detail, recap,
-                    payload.entries().get(detail.self()).character().equals(lastRole)?lastBuild:"");
+                    payload.entries().get(detail.self()).character().equals(lastRole)?lastBuild:"",lives);
             archive.save(game).exceptionally(error -> {
                 com.myriad.Myriad.LOGGER.warn("Could not save local match result", error);
                 mc.execute(() -> {
@@ -85,7 +89,7 @@ public final class MatchResultsStore {
             });
         }
         MatchBgm.onMatchResults(payload);
-        mc.setScreenAndShow(new MatchResultsScreen(payload, detail, recap, null, true));
+        mc.setScreenAndShow(new MatchResultsScreen(payload, detail, recap, null, true).withLives(lives));
     }
 
     public static void clear() {
@@ -93,6 +97,7 @@ public final class MatchResultsStore {
         latest = null;
         pending = report = null;
         recap = null;
+        lives=java.util.List.of();
         praised.clear();
         var mc = Minecraft.getInstance();
         if (mc.gui.screen() instanceof MatchResultsScreen || mc.gui.screen() instanceof MatchHistoryScreen)
@@ -107,7 +112,7 @@ public final class MatchResultsStore {
     public static void open() {
         if (!com.myriad.client.integration.RealmClientParticipation.showOptions()) return;
         if (latest == null) history();
-        else Minecraft.getInstance().setScreenAndShow(new MatchResultsScreen(latest, report, recap, null, false));
+        else Minecraft.getInstance().setScreenAndShow(new MatchResultsScreen(latest, report, recap, null, false).withLives(lives));
     }
 
     public static void history() {

@@ -36,11 +36,14 @@ public final class MatchHistory {
     private static final Executor IO = Executors.newSingleThreadExecutor(Thread.ofPlatform()
             .daemon().name("myriad-result-io").factory());
 
-    public record Game(long received, MatchResultsPayload sheet, MatchReportPayload report, DeathRecapPayload recap, String loadout) {
+    public record Game(long received, MatchResultsPayload sheet, MatchReportPayload report, DeathRecapPayload recap, String loadout,
+                       List<DeathRecapPayload> lives) {
         public Game(long received,MatchResultsPayload sheet,MatchReportPayload report,DeathRecapPayload recap){
-            this(received,sheet,report,recap,"");
+            this(received,sheet,report,recap,"",List.of());
         }
         public Game {
+            lives=lives==null?List.of():List.copyOf(lives);
+            if(lives.size()>32)throw new IllegalArgumentException("Too many private lives");
             if(loadout==null||loadout.length()>512||loadout.chars().anyMatch(c->c<32||c==167))loadout="";
             if (received <= 0 || report == null || report.round() == null || !report.matches(sheet))
                 throw new IllegalArgumentException("Invalid local result");
@@ -163,6 +166,7 @@ public final class MatchHistory {
     private static Game decode(String text) {
         var root = JsonParser.parseString(text).getAsJsonObject();
         var optional = root.remove("recap");
+        var multiple=root.remove("lives");
         Game game = JSON.fromJson(root, Game.class);
         var sheet = game.sheet();
         var report = game.report();
@@ -196,7 +200,15 @@ public final class MatchHistory {
                     || !bounded(event.source(), 80) || event.gold() < -1) return null;
         }
         var recap = readRecap(optional);
-        return recap == null ? game : new Game(game.received(), sheet, report, recap,game.loadout());
+        var self=report.seats().get(report.self()).id();
+        if(recap!=null&&!recap.belongsTo(self))recap=null;
+        var lives=new ArrayList<DeathRecapPayload>();
+        if(multiple!=null&&multiple.isJsonArray()&&multiple.getAsJsonArray().size()<=32)
+            for(var item:multiple.getAsJsonArray()){
+                var life=readRecap(item);
+                if(life!=null&&life.life()!=null&&life.belongsTo(self))lives.add(life);
+            }
+        return new Game(game.received(),sheet,report,recap,game.loadout(),lives);
     }
 
     /** A damaged private recap should not cost the player the rest of the match. */
@@ -226,7 +238,9 @@ public final class MatchHistory {
     private static boolean bounded(String value, int limit) { return value != null && value.length() <= limit; }
 
     private boolean belongs(Game game) {
-        return owner.equals(game.report().seats().get(game.report().self()).id());
+        return owner.equals(game.report().seats().get(game.report().self()).id())
+                &&(game.recap()==null||game.recap().belongsTo(owner))
+                &&game.lives().stream().allMatch(r->r.belongsTo(owner));
     }
 
     public CompletableFuture<Boolean> save(Game game) {
