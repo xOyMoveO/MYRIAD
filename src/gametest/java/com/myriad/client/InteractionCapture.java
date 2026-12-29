@@ -44,6 +44,10 @@ final class InteractionCapture {
         ctx.waitForScreen(LobbyScreen.class);
         test.input.setCursorPos(1, 1);
         test.drawer(test.original == CharacterType.TIANXING ? CharacterType.CHIXIAO : CharacterType.TIANXING);
+        test.click(test.original.nameKey());
+        ctx.waitFor(mc -> find(mc.gui.screen(), SEARCH) != null && find(mc.gui.screen(), SAVE) != null, 60);
+        test.input.setCursorPos(1, 1);
+        test.backToLobby(test.original.nameKey());
         test.direct();
         test.gallery();
         test.input.pressKey(InputConstants.KEY_ESCAPE);

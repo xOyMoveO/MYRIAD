@@ -242,14 +242,15 @@ public final class LobbyScreen extends PanelScreen {
         place("detail",ui.button(first+unit*2+8,foot,unit,nav,label("viewHero"),Kind.SECONDARY,
                 ()->minecraft.gui.setScreen(new HeroArchiveScreen(this,journal.showcase()))).emblem(Mark.ARCHIVE));
         var heroTitle=Component.translatable(journal.showcase().nameKey());
-        int nameW=Math.min(usable,Math.max(72,Math.round(font.width(heroTitle)*Math.clamp(height/190f,1.1f,2.1f))+26));
+        float titleScale=Math.clamp(height/190f,1.1f,1.85f);
+        int nameW=Math.min(usable,Math.max(72,Math.round(font.width(heroTitle)*titleScale)+26));
         place("heroName",new HallButton(center-nameW/2,foot-23,nameW,22,heroTitle,false,
                 ()->minecraft.gui.setScreen(new ShowcaseDrawer(this))) {
             @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
                 boolean hot=isHoveredOrFocused();
                 if (hot) backdrop(g,Face.TAB,false);
                 int color=hot?Astral.JADE:Astral.GOLD;
-                Astral.label(g,heroTitle,center,foot-12,nameW-22,Math.clamp(height/190f,1.1f,2.1f),hot?color:Astral.WHITE);
+                Astral.label(g,heroTitle,center,foot-12,nameW-22,titleScale,hot?color:Astral.WHITE);
                 for(int i=0;i<3;i++) {
                     int half=3-i;
                     g.fill(getX()+nameW-7-half,foot-13+i,getX()+nameW-7+half,foot-12+i,color);
