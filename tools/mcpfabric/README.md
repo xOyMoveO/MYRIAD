@@ -262,9 +262,9 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页、降级与清除操作的确认和取消、服务端结果及退出恢复。
 
-用 `MYRIAD_BUILD_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 检查合成 3v3 的泉水备战和开战后一键应用。核对推荐方案首笔消费、重复点击、补给去重、切换本机槽、分支保留及客户端和服务端余额，查看 `[build-match]` 和 `build-*.png`。
+用 `MYRIAD_BUILD_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 检查合成 3v3 的泉水备战和开战后一键应用。核对两种入口保持原页面、推荐方案首笔消费、重复点击、手动购买补给、切换本机槽、分支保留及客户端和服务端余额，查看 `[build-match]` 和 `build-*.png`。
 
-设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览、报价失效重取、待回执时返回与单笔及批量回执，并采集英文小窗和宽屏。
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览、报价失效重取、待回执时返回与单笔及批量回执。用 `[training-build]` 核对无限金币下只学习技能、已有属性不变，关闭后恢复逐档计价和指定专精。另采集英文小窗和宽屏。
 
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1` 运行 smoke，可在合成场景检查双方最佳、荣誉与赛后导航，并以临时归档验证筛选、收藏草稿、清除范围与读写失败恢复。Fixture_ 数据只用于渲染测试，不写玩家战绩。
 

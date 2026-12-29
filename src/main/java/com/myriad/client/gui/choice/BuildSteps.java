@@ -5,14 +5,12 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.gui.lobby.HeroJournal.BattlePlan;
-import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.network.ProgressAction;
 import com.myriad.network.payload.UiFeedbackPayload.ShopAccess;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /** A finite quote for the resources seen on click. No income or points earned later can extend it. */
 record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shortGold) {
@@ -20,7 +18,7 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
     long cost() { return actions.stream().mapToLong(Step::price).sum(); }
 
     static BuildSteps quote(BattlePlan plan, int level, int points, int gold, Map<String,Integer> skills,
-                            Map<String,Integer> buffs, ShopAccess access, Set<String> supplies, double moveGain) {
+                            Map<String,Integer> buffs, ShopAccess access, boolean skillsOnly, double moveGain) {
         var result = new ArrayList<Step>();
         var ranks = new HashMap<>(skills);
         var wanted = new HashMap<String, Integer>();
@@ -41,20 +39,8 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
             else { points--; ranks.put(id, rank + 1); }
         }
 
-        String supply = plan.supply();
-        boolean vision = supply.equals("scout_totem") || supply.equals("true_sight_charm");
-        boolean conflict = vision && supplies.contains(supply.equals("scout_totem") ? "true_sight_charm" : "scout_totem");
-        boolean missing = !supplies.contains(supply) && !conflict;
-        boolean away = !access.attributes() || missing && !access.supplies();
+        if (skillsOnly) return new BuildSteps(List.copyOf(result), locked, false, false);
         boolean shortGold = false;
-        if (missing && access.supplies()) {
-            int price = TacticalSupplySystem.supplyPrice(supply);
-            if (gold >= price) {
-                result.add(new Step(supply, 0, price));
-                gold -= price;
-            } else shortGold = true;
-        }
-
         // Follow the journal priorities to the two specialization milestones, then resume primary first.
         // A permanent cap permits the other planned stat. A higher price is never a reason to switch.
         var state = new HashMap<>(buffs);
@@ -89,6 +75,6 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
                 }
             }
         }
-        return new BuildSteps(List.copyOf(result), locked || conflict, away, shortGold);
+        return new BuildSteps(List.copyOf(result), locked, !access.attributes(), shortGold);
     }
 }

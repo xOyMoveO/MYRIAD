@@ -63,6 +63,7 @@ public final class FirstGroupScreen extends Screen {
     private static final SkillChoiceInteraction.SubmissionGate PROGRESS = new SkillChoiceInteraction.SubmissionGate();
     private NetworkSetup.PlayerDataPayload displayedSnapshot;
     private BattleHub hub;
+    final BuildApplication application = new BuildApplication();
     private static long feedbackUntil;
     private static String feedbackKey;
     private static String submittedId;
@@ -126,6 +127,11 @@ public final class FirstGroupScreen extends Screen {
         return PROGRESS;
     }
 
+    @Override public void removed() {
+        application.leave();
+        super.removed();
+    }
+
     private boolean seenAlive;
     @Override public void tick() {
         super.tick();
@@ -133,6 +139,7 @@ public final class FirstGroupScreen extends Screen {
             if(seenAlive&&!minecraft.player.isAlive()||com.myriad.client.state.MatchScene.cinematic()){onClose();return;}
             seenAlive=minecraft.player.isAlive();
         }
+        application.tick();
         if (!minecraft.isWindowActive()) {
             selection.clearPair();
             if (hub != null) hub.resetInput();
