@@ -205,6 +205,38 @@ public final class HeroGarbChecks {
         }
         var yzIdlePose = com.myriad.client.firstperson.QianyaView.samplePose(null, 0, false);
         h.assertTrue(Math.abs(yzIdlePose.grip().x) >= 0.30f && yzIdlePose.grip().y <= -0.30f, "Qianya idle crosshair clearance");
+
+        // 5. PhaseIntegrator & large-uptime dynamic ribbon continuity (no phase-multiplication twitching at t=50,000).
+        var integrator = new HeroGarbMotion.PhaseIntegrator();
+        float p0 = integrator.advance(50000.0, 0.06f);
+        float pSame = integrator.advance(50000.0, 0.25f);
+        h.assertTrue(Math.abs(pSame - p0) < 1e-6f, "PhaseIntegrator is frame-idempotent on duplicate timestamp");
+        float pNext = integrator.advance(50000.25, 0.24f);
+        h.assertTrue(Math.abs((pNext - p0) - 0.06f) < 1e-4f,
+                "PhaseIntegrator advances strictly by dt*rate without t*deltaRate explosion: delta=" + (pNext - p0));
+
+        // Ribbon quads at large uptime (t = 50,000) must transition smoothly when speed rises 0.0 -> 0.25 in 0.25t.
+        var fStill = HeroGarbMotion.Frame.sample(50000.0f, 0.0f, 0.0f, 0f, 0f, 0f, 0f, 0f, 0f);
+        var fMove = HeroGarbMotion.Frame.sample(50000.25f, 0.25f, 0.0f, 0f, 0f, 0f, 0f, 0f, 0f);
+        var ysA = HeroGarbRenderer.yunshengDynamicQuads(fStill, false, false, false, false, false, false);
+        var ysB = HeroGarbRenderer.yunshengDynamicQuads(fMove, false, false, false, false, false, false);
+        var qlA = HeroGarbRenderer.qingluoDynamicQuads(fStill, 0, 0, 0, false, false, false, false);
+        var qlB = HeroGarbRenderer.qingluoDynamicQuads(fMove, 0, 0, 0, false, false, false, false);
+        var cxA = HeroGarbRenderer.chixiaoDynamicQuads(fStill, 0, false, 0, false, false, 0.05f, 0f, false);
+        var cxB = HeroGarbRenderer.chixiaoDynamicQuads(fMove, 0, false, 0, false, false, 0.05f, 0f, false);
+        assertRibbonSmooth(h, "yunsheng_ribbon_t50000", ysA, ysB, 0.22);
+        assertRibbonSmooth(h, "qingluo_ribbon_t50000", qlA, qlB, 0.22);
+        assertRibbonSmooth(h, "chixiao_ribbon_t50000", cxA, cxB, 0.22);
+    }
+
+    private static void assertRibbonSmooth(ClientAssertions h, String label, List<Quad> a, List<Quad> b, double maxDelta) {
+        h.assertTrue(a.size() == b.size() && !a.isEmpty(), label + " matching quad count");
+        double worst = 0.0;
+        for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
+            worst = Math.max(worst, a.get(i).a().distanceTo(b.get(i).a()));
+            worst = Math.max(worst, a.get(i).b().distanceTo(b.get(i).b()));
+        }
+        h.assertTrue(worst <= maxDelta, label + " smooth vertex delta at t=50000 (worst=" + worst + ")");
     }
 
     private static void assertFinite(ClientAssertions h, String label, List<Quad> quads) {
