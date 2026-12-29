@@ -92,6 +92,17 @@ public final class AbilityVisuals {
                 && c.skill.visibleEffect(viewer, packet));
     }
 
+    /** A deployed weapon is a separate visibility subject. Never attach its recipe to its owner's body. */
+    public static void device(Cast c, Vec3 pos, Vec3 facing, double radius, int id, int life,
+                              Predicate<ServerPlayer> visible) {
+        var packet = new AbilityVfxPayload(c.player.getId(), -1, theme(c), c.skill.index(), PILLAR,
+                pos, facing, (float) radius, id, life, c.now(), false);
+        if (!packet.valid()) return;
+        for (var viewer : c.player.level().players()) {
+            if (viewer.distanceToSqr(pos) <= 65 * 65 && visible.test(viewer)) Packets.sendToPlayer(viewer, packet);
+        }
+    }
+
     /** World-space target cue. The endpoint stays fixed even if its visibility subject moves. */
     public static void targeted(ServerPlayer owner, AbilityVfxPayload packet, Entity target) {
         if (!packet.valid() || packet.personal() || target == null || target.level() != owner.level()) return;
@@ -108,7 +119,8 @@ public final class AbilityVisuals {
         double limit = Math.pow(64 + packet.radius(), 2);
         for (var viewer : owner.level().players()) {
             if (viewer.distanceToSqr(packet.from()) > limit && viewer.distanceToSqr(packet.to()) > limit) continue;
-            if ((viewer == owner || VisionSystem.canSee(viewer, owner)) && visible.test(viewer))
+            if ((viewer == owner || VisionSystem.canSee(viewer, owner)) && visible.test(viewer)
+                    && VisionSystem.prepareVisibleEffect(viewer, owner))
                 Packets.sendToPlayer(viewer, packet);
         }
     }

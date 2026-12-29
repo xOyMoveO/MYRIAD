@@ -344,7 +344,7 @@ public final class ThunderCircuit {
             List<LivingEntity> chargedNeighbors = level.getEntitiesOfClass(LivingEntity.class,
                     new AABB(current.center, current.center).inflate(CIRCUIT_RANGE),
                     e -> !visitedEnemies.contains(e.getUUID()) && SkillTargets.enemy(player, e)
-                            && charged(player, e) > 0
+                            && cast.canAcquire(e) && charged(player, e) > 0
                             && e.position().distanceToSqr(current.center) <= CIRCUIT_RANGE * CIRCUIT_RANGE + 1.0E-4
                             && clearBlockLine(player, current.center, e.getBoundingBox().getCenter()));
             chargedNeighbors.sort(Comparator.comparingDouble(e -> e.position().distanceToSqr(current.center)));
@@ -391,7 +391,7 @@ public final class ThunderCircuit {
             Vec3 wCenter = w.pos().add(0, 0.9, 0);
             List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class,
                     new AABB(w.pos(), w.pos()).inflate(CIRCUIT_RANGE),
-                    e -> SkillTargets.enemy(player, e)
+                    e -> SkillTargets.enemy(player, e) && cast.canAcquire(e)
                             && e.position().distanceToSqr(w.pos()) <= CIRCUIT_RANGE * CIRCUIT_RANGE + 1.0E-4
                             && clearBlockLine(player, wCenter, e.getBoundingBox().getCenter()));
             if (candidates.isEmpty()) continue;

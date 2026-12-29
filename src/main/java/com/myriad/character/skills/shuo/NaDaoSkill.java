@@ -22,6 +22,7 @@ public final class NaDaoSkill extends AbilitySkill {
         boolean exposed=ShuoCombat.drawn(c.player);
         ShuoCombat.motion(c.player,RECOVERY_TICKS);
         if(exposed){
+            c.offensiveAction();
             var origin=c.player.position();var facing=c.forward(1);
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,6);
             ShuoVisuals.slash(c,CUT_RANGE,90,1);

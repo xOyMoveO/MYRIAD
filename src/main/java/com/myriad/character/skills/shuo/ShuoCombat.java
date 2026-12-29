@@ -252,7 +252,7 @@ public final class ShuoCombat {
         PlayerDataProvider.get(p).setBuff("g1_shuo_gauge",s.gauge);
     }
     public static void windup(AbilityRuntime.Cast c,int ticks,Runnable fire){
-        if(ticks<=0){fire.run();return;}
+        if(ticks<=0){c.offensiveAction();fire.run();return;}
         var s=state(c.player);s.charging=true;s.windupTicks=ticks;
         s.chargeSkill=c.skill.index();
         ShuoVisuals.charge(c,Math.min(120,(int)Math.ceil(ticks/ActionTime.multiplier(c.player.getUUID(),c.now()))));
@@ -265,7 +265,7 @@ public final class ShuoCombat {
             return true;
         });
         cue(c.player,CHARGE,ticks);ShuoAudio.play(c.player,c.skill.index()==6?"silent":"charge");
-        c.windup(ticks,0,()->{s.charging=false;s.chargeSkill=-1;ShuoVisuals.cancel(c.player,c.skill.index());fire.run();});
+        c.windup(ticks,0,()->{s.charging=false;s.chargeSkill=-1;ShuoVisuals.cancel(c.player,c.skill.index());c.offensiveAction();fire.run();});
     }
     public static float draw(ServerPlayer p,int action,int ticks){return drawEx(p,action,ticks).bonus();}
     public static float previewDrawBonus(ServerPlayer p) { return pendingDraw(p).bonus(); }

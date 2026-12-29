@@ -48,6 +48,7 @@ public final class FlameArmorSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         boolean hot = FurnaceHeat.isRedBlade(c.player) || FurnaceHeat.isOverheated(c.player);
         if (hot) {
             FurnaceHeat.markHotCast(c.player, c.castId());

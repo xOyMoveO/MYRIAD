@@ -11,6 +11,7 @@ import com.myriad.game.arena.MonsterType;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.VisionSystem;
 import static com.myriad.game.SnapshotJson.field;
 import static com.myriad.game.SnapshotJson.gap;
 import static com.myriad.game.SnapshotJson.source;
@@ -39,14 +40,20 @@ final class BattlefieldSnapshot {
     private static final String REAL = "real_tick";
     private static final String ACTION = "action_tick";
     private static final String NONE = "not_timed";
-    private static final String CHERRY = "maps/cherry-rift-frontline/3v3-flat/";
+    private static final String CHERRY_RELEASE = System.getProperty("myriad.balanceMap", "3v3-flat");
+    private static final MatchTempo CHERRY_TEMPO = switch (CHERRY_RELEASE) {
+        case "3v3-flat" -> MatchTempo.CHERRY_V4;
+        case "3v3-frontline" -> MatchTempo.CHERRY_V3;
+        default -> throw new IllegalArgumentException("Unknown balanceMap: " + CHERRY_RELEASE);
+    };
     private static final String ATTACK_TIMINGS = "src/main/resources/data/myriad/cherry_rift/attack_timings.json";
 
     private BattlefieldSnapshot() {}
 
     static JsonObject export(Path root) {
         var rules = new JsonObject();
-        rules.add("maps", maps(root));
+        var maps = maps(root);
+        rules.add("maps", maps);
         rules.add("minions", minions());
         rules.add("towerTiers", towers());
         rules.add("fountain", fountain());
@@ -54,7 +61,8 @@ final class BattlefieldSnapshot {
         rules.add("monsters", monsters());
         rules.add("rotatingBosses", rotatingBosses());
         rules.add("controls", controls());
-        rules.add("supplies", supplies());
+        var brushes = maps.getAsJsonObject("3v3").getAsJsonObject("completeBrushZones").get("value");
+        rules.add("supplies", supplies(!brushes.isJsonNull() && brushes.getAsInt() > 0));
         rules.add("economy", economy());
         return rules;
     }
@@ -101,7 +109,7 @@ final class BattlefieldSnapshot {
         wage.add("baseGold", supplyValue(supply.wage(GameManager.PASSIVE_GOLD_BASE), "gold_per_seat_before_global"));
         rift.add("wage", wage);
 
-        MatchTempo cherry = MatchTempo.CHERRY_V4;
+        MatchTempo cherry = CHERRY_TEMPO;
         var cherryProfile = new JsonObject();
         cherryProfile.add("profile", cherryModeValue(cherry.name(), "profile_id"));
         cherryProfile.add("baseline", cherryModeValue(cherry.laneRewardBaseline().name(), "profile_id"));
@@ -121,7 +129,7 @@ final class BattlefieldSnapshot {
     }
 
     private static JsonObject cherryModeValue(Object value, String unit) {
-        return at(value, unit, MatchTempo.class, "CHERRY_V4", "樱隙前线选定 CHERRY_V4", "match_start", NONE);
+        return at(value, unit, MatchTempo.class, CHERRY_TEMPO.name(), "樱隙前线选定 " + CHERRY_TEMPO, "match_start", NONE);
     }
 
     private static JsonObject supplyValue(Object value, String unit) {
@@ -146,11 +154,16 @@ final class BattlefieldSnapshot {
                             "5v5", "arena_selection", NONE, "需要部署世界根目录的设施、营地及灵脉配置。"));
                 }
             } else {
-                Path world = root.resolve(CHERRY);
+                Path world = root.resolve("maps/cherry-rift-frontline").resolve(CHERRY_RELEASE);
                 Path tempoPath = MatchArena.configuration(world, mode, "myriad_match_tempo.json");
                 Path lanePath = MatchArena.configuration(world, mode, "myriad_lane_layout.json");
                 Path campPath = MatchArena.configuration(world, mode, "myriad_monster_spawns.json");
                 Path veinPath = MatchArena.configuration(world, mode, "myriad_vein_spawns.json");
+                Path brushPath = MatchArena.configuration(world, mode, "myriad_brush_zones.json");
+                readMap(arena, "completeBrushZones", root, brushPath, true,
+                        document -> mapValue(arena, "completeBrushZones", VisionSystem.decodeBrushes(document)
+                                .values().stream().filter(VisionSystem.BrushDraft::complete).count(), "zones",
+                                relative(root, brushPath)));
                 readMap(arena, "tempoProfile", root, tempoPath, false, document -> {
                     MatchTempo tempo = MatchTempo.decode(document);
                     String provenance = Files.isRegularFile(tempoPath) ? relative(root, tempoPath)
@@ -160,6 +173,12 @@ final class BattlefieldSnapshot {
                     arena.add("firstWave", at(tempo.firstWaveTicks(), "ticks", MatchTempo.class,
                             "firstWaveTicks", "樱隙前线 3v3 已配置中路，使用 " + tempo.name(), "match_start", REAL));
                 });
+                if ("3v3-frontline".equals(CHERRY_RELEASE)) {
+                    var selected = arena.getAsJsonObject("tempoProfile").get("value");
+                    if (selected.isJsonNull() || !CHERRY_TEMPO.name().equals(selected.getAsString())) {
+                        throw new IllegalArgumentException("3v3-frontline requires an explicit cherry_v3 profile");
+                    }
+                }
                 readMap(arena, "facilities", root, lanePath, true,
                         document -> addLayout(arena, LaneSystem.decodeLayout(document, true), relative(root, lanePath)));
                 readMap(arena, "camps", root, campPath, true,
@@ -540,7 +559,7 @@ final class BattlefieldSnapshot {
         return result;
     }
 
-    private static JsonObject supplies() {
+    private static JsonObject supplies(boolean tactical) {
         var result = new JsonObject();
         result.add("pillCarryLimit", at(TacticalSupplySystem.PILL_LIMIT, "items", TacticalSupplySystem.class,
                 "PILL_LIMIT", "回春丹与回灵丹合计", "purchase_and_inventory_check", NONE));
@@ -581,15 +600,27 @@ final class BattlefieldSnapshot {
         ward.add("duration", supplyTime(TacticalSupplySystem.WARD_DURATION, "WARD_DURATION", "totem_placed"));
         ward.add("detectionRadius", constant(TacticalSupplySystem.WARD_RADIUS, "blocks", TacticalSupplySystem.class, "WARD_RADIUS"));
         ward.add("castRange", constant(TacticalSupplySystem.WARD_CAST_RADIUS, "blocks", TacticalSupplySystem.class, "WARD_CAST_RADIUS"));
+        ward.add("closeDiscoveryRange", at(TacticalSupplySystem.WARD_DISCOVERY_RANGE, "blocks", TacticalSupplySystem.class,
+                "WARD_DISCOVERY_RANGE", "战术草区规则下，近身且视线无遮挡，可发现敌方普通图腾", "detection", NONE));
         var trueSight = offers.getAsJsonObject("true_sight_charm");
         trueSight.add("duration", supplyTime(TacticalSupplySystem.TRUE_SIGHT_DURATION, "TRUE_SIGHT_DURATION", "charm_used"));
-        trueSight.add("detectionRadius", constant(TacticalSupplySystem.TRUE_SIGHT_RADIUS, "blocks", TacticalSupplySystem.class, "TRUE_SIGHT_RADIUS"));
+        var ordinaryRadius = at(TacticalSupplySystem.TRUE_SIGHT_RADIUS, "blocks", TacticalSupplySystem.class,
+                "TRUE_SIGHT_RADIUS", "无完整草区的地图、非 3v3 或非正式对局", "detection", NONE);
+        var tacticalRadius = at(TacticalSupplySystem.TACTICAL_TRUE_SIGHT_RADIUS, "blocks", TacticalSupplySystem.class,
+                "TACTICAL_TRUE_SIGHT_RADIUS", "含完整草区的正式 3v3 对局，探测者需有视线", "detection", NONE);
+        trueSight.add("detectionRadius", tactical ? tacticalRadius : ordinaryRadius);
+        trueSight.add("ordinaryDetectionRadius", ordinaryRadius);
+        trueSight.add("tacticalDetectionRadius", tacticalRadius);
         var trap = offers.getAsJsonObject("spirit_snare");
         trap.add("duration", supplyTime(TacticalSupplySystem.TRAP_DURATION, "TRAP_DURATION", "trap_placed"));
         trap.add("triggerBoxInflation", constant(TacticalSupplySystem.TRAP_RADIUS, "blocks", TacticalSupplySystem.class, "TRAP_RADIUS"));
         trap.add("slowDuration", supplyTime(TacticalSupplySystem.TRAP_SLOW_TICKS, "TRAP_SLOW_TICKS", "trap_triggered"));
         trap.add("slowAmplifier", constant(TacticalSupplySystem.TRAP_SLOW_AMPLIFIER, "effect_amplifier", TacticalSupplySystem.class, "TRAP_SLOW_AMPLIFIER"));
         trap.add("revealDuration", supplyTime(TacticalSupplySystem.TRAP_REVEAL_TICKS, "TRAP_REVEAL_TICKS", "trap_triggered"));
+        result.add("dismantleRange", at(TacticalSupplySystem.DISMANTLE_RANGE, "blocks", TacticalSupplySystem.class,
+                "DISMANTLE_RANGE", "战术草区规则下，已发现的敌方图腾或陷阱", "dismantle", NONE));
+        result.add("dismantleTicks", at(TacticalSupplySystem.DISMANTLE_TICKS, "ticks", TacticalSupplySystem.class,
+                "DISMANTLE_TICKS", "战术草区规则下，拆除未中断", "dismantle", REAL));
         result.add("offers", offers);
         return result;
     }

@@ -133,6 +133,7 @@ final class MoonHunt extends JieRework.Art {
         void resolve(JieState state, boolean strike) {
             state.casting = false;
             if (strike) {
+                c.offensiveAction();
                 int angle = step == 1 ? 85 : step == 2 ? 165 : 180;
                 double radius = step == 2 ? 3.2 : step == 3 ? 3.8 : 3.5;
                 var origin = c.player.position();

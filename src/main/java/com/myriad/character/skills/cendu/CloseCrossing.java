@@ -36,6 +36,7 @@ public final class CloseCrossing extends CrossingUltimate {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         AbilityVisuals.cancelSkill(c);
         boolean empowered = CenduTideCrests.consumeFull(c);
         double reach = empowered ? EMPOWERED_REACH : REACH;

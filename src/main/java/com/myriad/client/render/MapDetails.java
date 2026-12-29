@@ -15,6 +15,7 @@ import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;
 import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.network.payload.TeamStatusPayload.Member;
 import com.myriad.network.payload.TeamStatusPayload.UltState;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -26,15 +27,23 @@ public final class MapDetails {
     private MapDetails() {}
 
     static void layers(GuiGraphicsExtractor g, Font font, MinimapSnapshotPayload data, MinimapOverlay.Area area,
-            MapLayout layout, MapKnowledge intel, MapLayout.Labels labels) {
+            MapLayout layout, MapKnowledge intel, MapLayout.Labels labels, Map<MinimapMarker, MapLayout.CampPin> camps) {
         boolean compact = labels != null;
         var view = area.view();
         long now = Minecraft.getInstance().level.getGameTime();
+        float scale = Option.MAP_PORTRAITS.value() / 100f;
+        double time = now + (double) Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        var pins = compact
+                ? layout.compactPins(area.projection(), data.markers(), intel, time, 2 * Math.round(7 * scale) + 4)
+                : layout.pins(area.projection(), data.markers(), intel == null ? null : intel.frame());
+        if (compact) for (var pin : pins) labels.reserve(pin.center(), Math.round(7*scale)+3);
         if (Option.MAP_TIMERS.on()) for (var m : data.markers()) {
             if (m.kind() != MinimapMarker.CAMP && m.kind() != MinimapMarker.BOSS) continue;
             var p = view.project(area.projection(), m.x(), m.z());
             if (p == null) continue;
-            var pos = layout.pixel(p);
+            var camp = camps.get(m);
+            var pos = camp == null ? layout.pixel(p) : camp.pixel();
+            boolean badgeLeft = camp != null && camp.badgeLeft();
             var site = intel == null ? null : intel.site(m.x(), m.z(), now);
             boolean live = site != null && site.tick() == intel.frame().tick();
             long left = site == null ? 0 : site.camp().spawnAt() - intel.time(now);
@@ -42,7 +51,7 @@ public final class MapDetails {
                     : site.camp().alive() ? live ? "•" : "◦" : Math.ceilDiv(left, 20) + "s";
             if (compact && (site == null || site.camp().alive())) {
                 if (site != null) {
-                    int x = pos.x()+4, y = pos.y()-5;
+                    int x = pos.x() + (badgeLeft ? -4 : 4), y = pos.y()-5;
                     g.fill(x-2, y-2, x+3, y+3, 0xFF071421);
                     g.fill(x-1, y-1, x+2, y+2, live ? GOLD : DIM);
                     if (!live) g.fill(x, y, x+1, y+1, 0xFF071421);
@@ -50,8 +59,11 @@ public final class MapDetails {
                 continue;
             }
             int width = font.width(text);
-            int x = pos.x() + width + 7 > layout.bounds().right() ? pos.x() - width - 6 : pos.x() + 6;
-            badge(g, font, text, x, pos.y() - 4, live ? GOLD : DIM);
+            int x = (badgeLeft && pos.x() - width - 7 >= layout.bounds().left() || pos.x() + width + 7 > layout.bounds().right())
+                    ? pos.x() - width - 6 : pos.x() + 6;
+            var timer = compact ? labels.timer(pos, width, badgeLeft) : null;
+            badge(g, font, text, timer == null ? x : timer.x(), timer == null ? pos.y()-4 : timer.y(),
+                    live ? GOLD : DIM);
         }
         if (intel != null) {
             for (var b : intel.frame().buildings()) {
@@ -77,13 +89,7 @@ public final class MapDetails {
                 g.text(font, "?", pos.x() - 2, pos.y() - 4, alpha << 24 | 0xBBC9D0);
             }
         }
-        float scale = Option.MAP_PORTRAITS.value() / 100f;
-        double time = now + (double) Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        var pins = compact
-                ? layout.compactPins(area.projection(), data.markers(), intel, time, 2 * Math.round(7 * scale) + 4)
-                : layout.pins(area.projection(), data.markers(), intel == null ? null : intel.frame());
         for (var pin : pins) {
-            if (compact) labels.reserve(pin.center(), Math.round(7*scale)+3);
             var p = layout.pixel(pin.anchor());
             if (!p.equals(pin.pixel())) MinimapOverlay.drawLine(g, p.x(), p.y(), pin.pixel().x(), pin.pixel().y(), 1, 0xBFD5DFE4);
         }
@@ -193,16 +199,27 @@ public final class MapDetails {
             return name(m.characterId()) + (ult.isEmpty() ? "" : " · " + ult);
         }
         long now = Minecraft.getInstance().level.getGameTime();
-        if (Option.MAP_TIMERS.on()) for (var m : data.markers()) {
+        if (!Option.MAP_TIMERS.on()) return null;
+        var camps = layout.campPins(area.projection(), data.markers());
+        MinimapMarker closest = null;
+        int distance = 50; // Same seven-pixel pick radius as TacticalMapGesture.
+        for (var m : data.markers()) {
             if (m.kind() != MinimapMarker.CAMP && m.kind() != MinimapMarker.BOSS) continue;
             var p = view.project(area.projection(), m.x(), m.z());
-            if (p == null || Math.abs(p.x(view)-x) > 6 || Math.abs(p.y(view)-y) > 6) continue;
-            var known = intel.site(m.x(), m.z(), now);
-            if (known == null || !known.camp().alive() && known.camp().spawnAt() <= intel.time(now)) return text("unknown");
-            String state = known.camp().alive() ? text("alive") : Math.ceilDiv(known.camp().spawnAt() - intel.time(now), 20) + "s";
-            return known.tick() == intel.frame().tick() ? state : text("last", state, Math.ceilDiv(intel.time(now)-known.tick(), 20));
+            if (p == null) continue;
+            var pos = camps.containsKey(m) ? camps.get(m).pixel() : layout.pixel(p);
+            int dx = pos.x()-x, dy = pos.y()-y;
+            int squared = dx*dx + dy*dy;
+            if (squared < distance) {
+                distance = squared;
+                closest = m;
+            }
         }
-        return null;
+        if (closest == null) return null;
+        var known = intel.site(closest.x(), closest.z(), now);
+        if (known == null || !known.camp().alive() && known.camp().spawnAt() <= intel.time(now)) return text("unknown");
+        String state = known.camp().alive() ? text("alive") : Math.ceilDiv(known.camp().spawnAt() - intel.time(now), 20) + "s";
+        return known.tick() == intel.frame().tick() ? state : text("last", state, Math.ceilDiv(intel.time(now)-known.tick(), 20));
     }
 
     private static String name(String role) {

@@ -145,6 +145,11 @@ public final class AiArenaNavGrid {
     };
 
     private long builtAtTick;
+    private static final int LANE_RETURN = -2;
+    private int nextSite;
+    private long warmAfter;
+    private boolean laneQueued;
+    private List<MonsterManager.SpawnPointInfo> sites;
 
     private static final class FlowField {
         final int targetIdx;
@@ -283,6 +288,8 @@ public final class AiArenaNavGrid {
         long start = System.nanoTime();
         if (active != null) {
             active.collectFlowFields(now);
+            if (pending == null && obs != null && !obs.scouting().brushes().isEmpty())
+                active.warmObjectives(obs.arena().laneWaypoints(), now);
             // Keep the full slice for spawn, the initial bake and any seat lacking terrain,
             // even if that seat comes last and another player advances the next shared slice.
             if (obs != null && active.lastMissingTick < now - 1L) {
@@ -1221,10 +1228,15 @@ public final class AiArenaNavGrid {
             if (step < 14 && ((hasTempBlocked && isTempBlocked(next, tempBlocked, now))
                     || (hasBarriers && (isBlockedByHostileBarrier(fineCenter(next), obs, 0.55)
                         || segmentHitsHostileBarrier(fineCenter(cur), fineCenter(next), obs, 0.50))))) {
-                // Local dynamic obstruction (Ice Wall or recent physical collision) -> splice exact Fine A* detour!
+                // A new wall may seal this entire bridge. A partial repair that only
+                // reaches its near face must not outrank a route over the other bridge.
                 int detourTarget = advanceFlow(ff, next, 10);
-                return planFinePathInternal(startIdx, detourTarget, fineCenter(detourTarget),
+                Vec3 end = fineCenter(detourTarget);
+                var repair = planFinePathInternal(startIdx, detourTarget, end,
                         obs, rejectEnemyTowers, tempBlocked, now, 500);
+                if (hasBarriers && (repair.isEmpty() || repair.getLast().distanceToSqr(end) > 2.25))
+                    return List.of();
+                return repair;
             }
             if (obs != null && step < 64 && (step < 16 || (step & 1) == 0)) {
                 Vec3 nextPt = fineCenter(next);
@@ -1312,12 +1324,60 @@ public final class AiArenaNavGrid {
         if (ready != null || flowJobs.containsKey(targetIdx) || flowJobs.size() >= MAX_PENDING_FIELDS) return ready;
         // The sole producer caps running + queued jobs at the queue capacity. A saturated
         // planner keeps its normal local fallback and may retry on the next route request.
+        queueField(targetIdx, new int[] {targetIdx}, now);
+        return null;
+    }
+
+    // Warm public, fixed terrain only. Give ordinary navigation priority over estimates.
+    // A reverse field from the lane accounts for winding exits and one-way drops:
+    // the cheapest walk OUT of a camp need not match the way into it.
+    private void warmObjectives(List<Vec3> lane, long now) {
+        if (now < warmAfter || !flowJobs.isEmpty() || AiSchedulerBudget.pressureLevel() != 0) return;
+        if (sites == null) {
+            var fixed = new ArrayList<>(MonsterManager.spawnPointInfos());
+            fixed.removeIf(MonsterManager.SpawnPointInfo::largeRandom);
+            fixed.sort(java.util.Comparator.comparing(MonsterManager.SpawnPointInfo::boss).reversed());
+            sites = fixed;
+        }
+        if (!laneQueued && lane.size() >= 2) {
+            laneQueued = true;
+            warmAfter = now + 10;
+            int[] sources = new int[192];
+            int n = 0;
+            for (int i = 1; i < lane.size() && n < sources.length; i++) {
+                Vec3 a = lane.get(i - 1), b = lane.get(i);
+                int steps = Math.clamp((int) Math.ceil(a.distanceTo(b) / 3), 1, 128);
+                for (int j = 0; j <= steps && n < sources.length; j++) {
+                    int idx = findNearestWalkableFine(a.lerp(b, (double) j / steps), 1, (short) 0);
+                    if (idx >= 0 && (n == 0 || idx != sources[n - 1])) sources[n++] = idx;
+                }
+            }
+            if (n != 0) queueField(LANE_RETURN, Arrays.copyOf(sources, n), now);
+            return;
+        }
+        if (nextSite < sites.size() && nextSite < MAX_CACHED_FLOW_FIELDS - 1) {
+            warmAfter = now + 10;
+            var point = Vec3.atBottomCenterOf(sites.get(nextSite++).pos());
+            int idx = findNearestWalkableFine(point, 2, (short) 0);
+            if (idx >= 0) requestFlowField(idx, now);
+        }
+    }
+
+    public double returnDistance(Vec3 from, double projection) {
+        FlowField lane = flowFields.get(LANE_RETURN);
+        if (lane == null) return projection;
+        int idx = findNearestWalkableFine(from, 2, (short) 0);
+        if (idx < 0) return projection;
+        return lane.distSteps[idx] == Short.MAX_VALUE ? Double.POSITIVE_INFINITY
+                : Math.max(projection, lane.distSteps[idx]);
+    }
+
+    private void queueField(int targetIdx, int[] sources, long now) {
         FlowSearch search = flowSearch;
-        var task = new FutureTask<>(() -> search.compute(targetIdx));
+        var task = new FutureTask<>(() -> search.compute(targetIdx, sources));
         flowJobs.put(targetIdx, task);
         waitingFields.addLast(task);
         dispatchFields(now);
-        return null;
     }
 
     private void dispatchFields(long now) {
@@ -1352,7 +1412,7 @@ public final class AiArenaNavGrid {
             this.clearance = clearance;
         }
 
-        FlowField compute(int targetIdx) {
+        FlowField compute(int targetIdx, int[] sources) {
             if (best == null) {
                 best = new float[surface.length];
                 nodes = new int[Math.min(512, surface.length)];
@@ -1360,9 +1420,13 @@ public final class AiArenaNavGrid {
             }
             Arrays.fill(best, Float.POSITIVE_INFINITY);
             FlowField field = new FlowField(targetIdx, surface.length);
-            field.distSteps[targetIdx] = 0;
-            best[targetIdx] = 0f;
-            int size = heapPush(nodes, costs, 0, targetIdx, 0f);
+            int size = 0;
+            for (int index : sources) {
+                if (best[index] == 0f) continue;
+                field.distSteps[index] = 0;
+                best[index] = 0f;
+                size = heapPush(nodes, costs, size, index, 0f);
+            }
             int popped = 0;
             while (size > 0) {
                 if ((popped++ & 255) == 0 && Thread.currentThread().isInterrupted()) return null;
@@ -1409,6 +1473,7 @@ public final class AiArenaNavGrid {
         }
 
         boolean checkTerritory = obs != null && obs.arena() != null;
+        boolean walls = obs != null && !obs.visibleBarriers().isEmpty();
 
         int gen = ++coarseSearchGen;
         if (gen == Integer.MAX_VALUE - 1) {
@@ -1463,6 +1528,8 @@ public final class AiArenaNavGrid {
                 int curAnchor = coarseAnchorFine[cur];
                 int nextAnchor = coarseAnchorFine[next];
                 if (curAnchor >= 0 && nextAnchor >= 0) {
+                    if (walls && segmentHitsHostileBarrier(fineCenter(curAnchor), fineCenter(nextAnchor), obs, .5))
+                        continue;
                     int rise16 = fineSurf16[nextAnchor] - fineSurf16[curAnchor];
                     if (rise16 > 9) cost += (rise16 / 16.0f) * JUMP_COST;
                 }

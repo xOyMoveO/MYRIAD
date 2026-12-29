@@ -89,12 +89,13 @@ public final class AiFairVisionAndMicroChecks {
         // Branch 2: enemy sprints straight toward tower exit
         // Because hidden movement generates NO visibleEnemy entry, all 3 branches MUST produce
         // bit-for-bit identical AI aim, movement goal, and blind-cast target for ticks 11..45!
-        List<String> traceA = runHiddenBranchTrace(selfId, enemyId, 9001L, 0);
-        List<String> traceB = runHiddenBranchTrace(selfId, enemyId, 9001L, 1);
-        List<String> traceC = runHiddenBranchTrace(selfId, enemyId, 9001L, 2);
-
-        suite.check(traceA.equals(traceB) && traceA.equals(traceC),
-                "hidden enemy branches (crouch vs reverse-recall vs tower-run) yield tick-for-tick identical AI decisions");
+        for (var tier : AiDifficulty.values()) {
+            List<String> traceA = runHiddenBranchTrace(selfId, enemyId, tier, 9001L, 0);
+            List<String> traceB = runHiddenBranchTrace(selfId, enemyId, tier, 9001L, 1);
+            List<String> traceC = runHiddenBranchTrace(selfId, enemyId, tier, 9001L, 2);
+            suite.check(traceA.equals(traceB) && traceA.equals(traceC),
+                    tier + " hidden enemy branches yield tick-for-tick identical AI decisions");
+        }
 
         // Verify the blind-cast extrapolated point genuinely whiffs against the reversed enemy in Branch 1!
         AiReactionBuffer buf = new AiReactionBuffer(AiDifficulty.NORMAL, 9001L);
@@ -122,8 +123,8 @@ public final class AiFairVisionAndMicroChecks {
         suite.check(buf.shouldStopLossPursuit(delayed, te), "invisible ink portal exit stops pursuit immediately");
     }
 
-    private static List<String> runHiddenBranchTrace(UUID selfId, UUID enemyId, long seed, int branch) {
-        AiReactionBuffer buf = new AiReactionBuffer(AiDifficulty.HARD, seed);
+    private static List<String> runHiddenBranchTrace(UUID selfId, UUID enemyId, AiDifficulty tier, long seed, int branch) {
+        AiReactionBuffer buf = new AiReactionBuffer(tier, seed);
         AiMicroEngine micro = new AiMicroEngine();
         List<String> trace = new ArrayList<>();
         Vec3 selfPos = new Vec3(0, 64, 10);
@@ -686,6 +687,30 @@ public final class AiFairVisionAndMicroChecks {
         suite.check(!bridgePath.isEmpty() && crossedEastBridge && bridgePath.getLast().distanceTo(southCrab) <= 3.0,
                 "AiArenaNavGrid routes around open chasm across side bridge to Boss Island: waypoints=" + bridgePath.size());
         com.myriad.game.ai.engine.AiArenaNavGrid.clear();
+
+        // A second crossing opens beside us. Reuse one mesh and change only the
+        // released wall observation, so a cached blocked approach cannot pass.
+        for (int x = -2; x <= 2; x++) for (int z = 5; z < 14; z++) {
+            level.setBlockAndUpdate(chasmOrigin.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+        }
+        var twinGrid = AiArenaNavGrid.ensureReady(level, chasmObs, 17);
+        var closure = new AiObservation.BarrierView(78, false, Vec3.atBottomCenterOf(chasmOrigin.offset(0, 0, 9)),
+                new Vec3(0, 0, 1), 2.6, .65, 80);
+        var closed = new AiObservation(17, chasmObs.self(), List.of(), List.of(), List.of(), List.of(),
+                List.of(closure), List.of(), List.of(), chasmObs.arena());
+        for (var scene : List.of(chasmObs, closed, chasmObs)) {
+            var pathToIsland = twinGrid.planMacroPath(northStart, southCrab, scene, false);
+            var from = northStart;
+            for (var point : pathToIsland) {
+                suite.check(!AiArenaNavGrid.segmentHitsHostileBarrier(from, point, scene, .45),
+                        "no step through the closed bridge");
+                from = point;
+            }
+            boolean usedFar = pathToIsland.stream().anyMatch(p -> p.x >= chasmOrigin.getX() + 12);
+            suite.check(usedFar == (scene == closed) && from.distanceTo(southCrab) < 2,
+                    "use the far crossing only while the near one is closed");
+        }
+        AiArenaNavGrid.clear();
 
         // 2e. 1.5-block-tall TUFF_BRICK_WALL stone railing with a side opening (exact Cherry Front z=25/z=45 geometry!):
         // Neither AiArenaNavGrid nor local A* may ever step onto or through the railing; both must route via the opening!

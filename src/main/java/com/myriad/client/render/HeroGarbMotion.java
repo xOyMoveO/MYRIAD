@@ -178,12 +178,11 @@ public final class HeroGarbMotion {
             return;
         }
         if (mc.isPaused()) return;
-        TRACKS.keySet().removeIf(p -> p.level() != mc.level || p.isRemoved() || !supportedWeapon(p));
+        TRACKS.keySet().removeIf(p -> p.level() != mc.level || p.isRemoved() || !supportedWeapon(p)
+                || !FogOfWarClient.canTrack(p, mc.player));
         for (var p : mc.level.players()) {
             if (!supportedWeapon(p)) continue;
-            if (p != mc.player && (p.isInvisibleTo(mc.player) || !FogOfWarClient.shouldRenderPlayer(p.getId()))) {
-                continue;
-            }
+            if (!FogOfWarClient.canTrack(p, mc.player)) continue;
             TRACKS.computeIfAbsent(p, ignored -> new Track()).advance(p);
         }
     }
@@ -206,7 +205,7 @@ public final class HeroGarbMotion {
             if (existing != null && p.angle() == 0) existing.clearSkills();
             return;
         }
-        if (p.kind() == AbilityVfxGeometry.RETICLE || p.kind() == AbilityVfxGeometry.INVALID) return;
+        if (FogOfWarClient.hiddenActor(actor) || p.kind() == AbilityVfxGeometry.RETICLE || p.kind() == AbilityVfxGeometry.INVALID) return;
         if (AbilityVisualLifetime.expired(p, mc.level.getGameTime())) return;
 
         var t = TRACKS.computeIfAbsent(actor, ignored -> new Track());

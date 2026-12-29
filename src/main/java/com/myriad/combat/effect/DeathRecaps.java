@@ -72,7 +72,7 @@ public final class DeathRecaps {
     // Sample the victim's own sight before the incoming hit reveals either participant.
     private static boolean seen(ServerPlayer victim, net.minecraft.world.entity.Entity actor) {
         if (actor == victim) return true;
-        if (actor.level() != victim.level() || actor.isRemoved() || actor.isInvisible() || actor.isInvisibleTo(victim))
+        if (actor.level() != victim.level() || actor.isRemoved() || (actor.isInvisible() || actor.isInvisibleTo(victim)) && !VisionSystem.teamTrueSight(victim, actor))
             return false;
         boolean visible = actor instanceof ServerPlayer hero ? VisionSystem.personallySeesHero(victim, hero)
                 : VisionSystem.canSee(victim, actor) && VisionSystem.personallySeesPoint(victim, actor.position());

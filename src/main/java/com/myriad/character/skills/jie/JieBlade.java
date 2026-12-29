@@ -58,6 +58,7 @@ public final class JieBlade {
         state.step = step % 3;
         state.comboUntil = now + 40;
         int interval = Math.max(1, (int) Math.ceil(20 / Math.max(.1, p.getAttributeValue(ModAttributes.ATTACK_SPEED))));
+        com.myriad.combat.BasicAttackSystem.released(p);
         state.recovery = interval;
         state.recoveryTotal = interval;
         p.resetAttackStrengthTicker();
@@ -75,7 +76,7 @@ public final class JieBlade {
         double limit = Math.cos(Math.toRadians(angle / 2));
         var candidates = p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(reach, 1, reach),
                 t -> t != p && t.isAlive() && !t.isSpectator() && !JieState.hiddenFromLock(t) && SkillTargets.hostile(p, t)
-                        && p.hasLineOfSight(t) && VisionSystem.canSee(p, t) && !t.isInvisibleTo(p));
+                        && p.hasLineOfSight(t) && (VisionSystem.tactical(p) && empowered || VisionSystem.canLock(p, t)));
         candidates.removeIf(t -> {
             var delta = t.position().subtract(origin).multiply(1, 0, 1);
             return delta.lengthSqr() > reach * reach || delta.lengthSqr() > .001 && delta.normalize().dot(facing) < limit;

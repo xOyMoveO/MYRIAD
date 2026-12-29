@@ -1737,9 +1737,14 @@
   "skill.myriad.mana_pill": "回灵丹",
   "item.myriad.blood_pill.desc": "持续 %1$s 秒，每秒回复 %2$s 点 + %3$s%% 最大生命。若回复时距上次交战未满 %4$s 秒，该次回复降至 %5$s%%。生效期间不可重复服用，生命回满或阵亡即止。",
   "item.myriad.mana_pill.desc": "持续 %1$s 秒，每秒回复 %2$s 点 + %3$s%% 最大法力。生效期间不可重复服用，法力回满或阵亡即止。",
-  "item.myriad.spirit_snare.desc": "布置后存续 90 秒，敌人触发时受到缓慢 III 并显形；场上最多同时布置 3 个。",
-  "item.myriad.scout_totem.desc": "一次性视野装置。右键落地放置，存续 120 秒，照亮周围 20 格内的敌人。",
-  "item.myriad.true_sight_charm.desc": "一次性消耗品。使用后揭示周围 15 格内隐身与隐藏目标，持续 10 秒。",
+  "message.myriad.dismantle.done": "已拆除敌方装置",
+  "message.myriad.dismantle.interrupted": "受击中断拆除",
+  "message.myriad.dismantle.cancelled": "已停止拆除",
+  "message.myriad.dismantle.progress": "拆除中  %s%%",
+  "message.myriad.dismantle.aim": "潜行瞄准装置 1 秒拆除",
+  "item.myriad.spirit_snare.desc": "存续 90 秒，最多布置 3 个。首个触发的敌人受到缓慢 III 3 秒并显形 5 秒。樱隙战术草地图可用真视发现并拆除。",
+  "item.myriad.scout_totem.desc": "6 格内落地放置，提供 20 格视野，持续 120 秒，每人最多布置 2 个。樱隙战术草中须同草且无遮挡才能探人。",
+  "item.myriad.true_sight_charm.desc": "15 格反隐，持续 10 秒。在樱隙战术草地图与全队共享探测，潜行瞄准 4 格内敌方装置 1 秒可拆除，受击中断。",
   "message.myriad.supply_match_only": "战术补给只能在正式对局或训练模式中使用",
   "message.myriad.supply_cannot_use": "当前状态无法使用该丹药",
   "message.myriad.blood_pill_used": "服用回春丹：%1$s 秒内每秒回复 %2$s 点加 %3$s%% 最大生命；交战后 %4$s 秒内的回复量降为 %5$s%%。",
@@ -4743,5 +4748,8 @@
   "myriad.lab.waiting": "等待服务器同步至 %s 级",
   "myriad.lab.wallet": "当前金币 %s   法力 %s",
   "myriad.lab.warn": "降级会重置技能加点，保留已购属性。",
-  "myriad.lab.xpHint": "将清空升至下一级的经验进度，保留当前等级、技能加点和已购属性。"
+  "myriad.lab.xpHint": "将清空升至下一级的经验进度，保留当前等级、技能加点和已购属性。",
+  "hud.myriad.brush.concealed": "草丛隐蔽",
+  "hud.myriad.brush.revealed": "已显形",
+  "hud.myriad.brush.stealth": "技能隐身"
 }

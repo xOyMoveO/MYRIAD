@@ -64,6 +64,7 @@ public final class WindDomainSkill extends AbilitySkill {
     }
 
     @Override public void recast(Cast c) {
+        c.offensiveAction();
         converge(c, c.memory().count);
     }
 
@@ -72,6 +73,7 @@ public final class WindDomainSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         WindCastCues.release(c, c.forward(1), 0);
         SulanAudio.play(c.player, "domain_open", 0.78f, 1.0f, false);
         Vec3 origin = c.player.position();

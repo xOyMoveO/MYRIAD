@@ -58,6 +58,7 @@ public final class PrismaticBeam extends AbilitySkill {
         YikeVfx.event(c,"beam_charge",c.player.getEyePosition(),c.player.getEyePosition().add(c.player.getLookAngle().scale(2)),(float) HALF_WIDTH,WINDUP_TICKS);
         YikeAudio.play(c.player,"beam_charge",c.player.position(),.5f,1);
         c.windup(WINDUP_TICKS,0,()->{
+            c.offensiveAction();
             YikeState.chargingBeam(c.player,false);var b=new Beam();b.cast=c;b.direction=c.player.getLookAngle().normalize();b.start=c.now();b.last=b.start;b.origin=c.player.position();b.impulse=KnockbackBuffer.impulseToken(c.player);
             BEAMS.put(c.player.getUUID(),b);SkillChargeSystem.start(c.player,getId(),DURATION_TICKS+1,0);
             YikeAudio.loop(c.player,true);

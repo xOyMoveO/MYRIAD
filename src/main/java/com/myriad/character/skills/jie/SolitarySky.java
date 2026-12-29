@@ -35,7 +35,9 @@ final class SolitarySky extends JieRework.Art {
 
     static void spark(ServerPlayer p, Vec3 pos, SimpleParticleType type) {
         for(var who:p.level().players()) {
-            if(JieState.together(p,who) && who.position().distanceToSqr(pos)<48*48)
+            if(JieState.together(p,who) && who.position().distanceToSqr(pos)<48*48
+                    && (p == who || !com.myriad.game.lane.VisionSystem.tactical(p)
+                        || com.myriad.game.lane.VisionSystem.canSeePosition(who,pos)))
                 p.level().sendParticles(who,type,false,false,pos.x,pos.y,pos.z,1,0,0,0,0);
         }
     }
@@ -44,7 +46,7 @@ final class SolitarySky extends JieRework.Art {
         return super.canRelease(c) && c.target(4,false) instanceof ServerPlayer t && legal(c,t);
     }
     private static boolean legal(Cast c,ServerPlayer target) {
-        return target.isAlive() && c.enemy(target) && !JieCombat.immune(target)
+        return target.isAlive() && c.enemy(target) && c.canAcquire(target) && !JieCombat.immune(target)
                 && layer(c.player)==null && layer(target)==null && c.player.distanceToSqr(target)<=16;
     }
 
@@ -57,7 +59,7 @@ final class SolitarySky extends JieRework.Art {
         JieAudio.play(p,"enter",.48f,.88f);
         c.actionWhile(9,t->{
             JieState.preview(c, p.position(), p.position().add(c.forward(1)), 4, 360);
-            if (target==null || c.data.getBuff("g1_stun")>0 || t>=9 && !legal(c,target)) {
+            if (target==null || !c.canAcquire(target) || c.data.getBuff("g1_stun")>0 || t>=9 && !legal(c,target)) {
                 s.casting=false;
                 if (!TrainingMode.isNoMana(p)) c.data.setMana(Math.min((float)p.getAttributeValue(
                         com.myriad.registry.ModAttributes.MAX_MANA),c.data.getMana()+70));
@@ -76,6 +78,7 @@ final class SolitarySky extends JieRework.Art {
             }
             if(t<9)return true;
             s.casting=false;
+            c.offensiveAction();
             new Duel(c,target).open();
             return false;
         });

@@ -67,6 +67,7 @@ public final class InkBoltVolleySkill extends AbilitySkill {
     public void release(Cast c) {
         float baseDamage = DAMAGE.value(c);
         c.windup(WINDUP_TICKS, 0, () -> {
+            c.offensiveAction();
             Map<UUID, Integer> hitCounts = new HashMap<>();
             Map<UUID, Integer> portaledCounts = new HashMap<>();
             BurstAudio burstAudio = new BurstAudio();

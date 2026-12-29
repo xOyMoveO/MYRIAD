@@ -69,6 +69,7 @@ public final class SoulPursuitSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         c.memory("dashCanceled").count = 0;
         boolean[] heroHit = {false};
         c.actionDash(c.forward(DASH_RANGE), DASH_TICKS, HIT_RADIUS, (target, first) -> {

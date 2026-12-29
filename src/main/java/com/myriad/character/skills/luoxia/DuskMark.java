@@ -76,7 +76,7 @@ final class DuskMark extends LuoxiaSkill {
         List<LivingEntity> candidates = c.player.level().getEntitiesOfClass(LivingEntity.class,
                         new AABB(center, center).inflate(RICOCHET_RADIUS),
                         other -> other != originTarget && other.isAlive()
-                                && SkillTargets.enemy(c.player, other)
+                                && SkillTargets.enemy(c.player, other) && c.canAcquire(other)
                                 && !LaneSystem.isBuilding(other)
                                 && originTarget.position().distanceToSqr(other.position()) <= RICOCHET_RADIUS * RICOCHET_RADIUS + 1E-4)
                 .stream()
@@ -94,6 +94,7 @@ final class DuskMark extends LuoxiaSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, 1, c.player.getLookAngle());
         LuoxiaVfx.shot(c, false, 1.18f);
         LuoxiaArrow.launch(c, c.player.getLookAngle(), 20, 1.6, LuoxiaArrow.Shape.MARK, false,

@@ -88,6 +88,11 @@ public final class VanillaMeleeAttack {
                 yRot, xRot, onGround, horizontalCollision);
     }
 
+    static void whiff(ServerPlayer player) {
+        if (VisionSystem.tactical(player) && !PENDING.containsKey(player)
+                && canSubmitIntent(player) && fullyRecovered(player)) BasicAttackSystem.released(player);
+    }
+
     /** Intent only: recompute the selection from authoritative player state. */
     public static void tryAssist(ServerPlayer player) {
         if (!BasicAttackAssist.enabled() || !canSubmitIntent(player) || !fullyRecovered(player)) return;
@@ -182,7 +187,7 @@ public final class VanillaMeleeAttack {
         return target.isAlive() && !com.myriad.character.skills.jie.JieState.hiddenFromLock(target) && target != player && SkillTargets.hostile(player, target)
                 && !(target instanceof net.minecraft.world.entity.player.Player victim && (victim.isCreative() || victim.isSpectator()))
                 && player.isWithinEntityInteractionRange(target, MELEE_LATENCY_BUFFER) && player.hasLineOfSight(target)
-                && VisionSystem.canSee(player, target) && !target.isInvisibleTo(player);
+                && VisionSystem.canLock(player, target);
     }
 
     public static boolean canStrike(ServerPlayer player) {
@@ -201,6 +206,7 @@ public final class VanillaMeleeAttack {
         var data=PlayerDataProvider.get(player);
         // Player.onAttack() resets strength BEFORE hurtOrSimulate in Minecraft 26.2.
         STRENGTH.put(player,new Snapshot(target.getUUID(),player.level().getGameTime(),player.getAttackStrengthScale(.5f)));
+        BasicAttackSystem.released(player);
         com.myriad.character.skills.shuo.ShuoCombat.basic(player);
         com.myriad.character.skills.cendu.CenduAudio.swing(player);
         com.myriad.character.skills.sulan.SulanAudio.swing(player);

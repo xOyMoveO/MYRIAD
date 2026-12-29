@@ -36,6 +36,7 @@ public final class BreakTide extends CrossingUltimate {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         AbilityVisuals.cancelSkill(c);
         Vec3 heading = heading(c);
         boolean empowered = CenduTideCrests.consumeFull(c);

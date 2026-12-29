@@ -56,6 +56,7 @@ public final class SwordMantleSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         LingyuanHandCues.release(c);
         int recalled = EmbeddedSwords.recallToCaster(c, DAMAGE.value(c));
         float mult = 1.0f + SHIELD_BONUS_PER_SWORD * Math.min(MAX_SHIELD_SWORDS, recalled);

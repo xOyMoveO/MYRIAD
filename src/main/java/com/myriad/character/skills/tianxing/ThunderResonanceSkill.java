@@ -101,7 +101,7 @@ public final class ThunderResonanceSkill extends ThunderSkill {
 
         int splashed = 0;
         var chargedEnemies = c.enemies(h.target().position(), SPLASH_RADIUS).stream()
-                .filter(t -> t != h.target() && ThunderCircuit.charged(c.player, t) > 0)
+                .filter(t -> t != h.target() && c.canAcquire(t) && ThunderCircuit.charged(c.player, t) > 0)
                 .sorted(Comparator.comparingDouble(t -> t.distanceToSqr(h.target())))
                 .limit(SPLASH_LIMIT)
                 .toList();

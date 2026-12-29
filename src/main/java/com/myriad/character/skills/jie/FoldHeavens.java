@@ -100,6 +100,7 @@ final class FoldHeavens extends JieRework.Art {
             }
         }
         void collapse() {
+            c.offensiveAction();
             JieAudio.pose(c.player,Move.LINE,21);
             JieAudio.play(c.player,"fold",.72f,1f);
             state.casting=true;

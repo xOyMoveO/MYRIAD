@@ -161,6 +161,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.TacticalPlacementPreview::collectSubmits);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
+                com.myriad.client.render.TacticalBrushRenderer::collectSubmits);
+        com.myriad.game.lane.VisionSystem.bindClientFoliage(com.myriad.client.render.FogOfWarClient::foliage);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.ShadowCloneRenderer::collectSubmits);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.SulanWorldPreview::collectSubmits);
@@ -547,7 +550,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return true;
         }
         if (state.isInvisible && state.entityType == net.minecraft.world.entity.EntityTypes.PLAYER) {
-            return true;
+            // Keep the legacy ward outline. The vanilla renderer still owns invisibility and the body remains hidden.
+            return !(state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar
+                    && viewer != null && viewer.getId() != avatar.id
+                    && com.myriad.client.render.FogOfWarClient.view().legacyOutline(avatar.id, state.appearsGlowing()));
         }
         return false;
     }
@@ -611,6 +617,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return false;
         if (!com.myriad.client.ClientDataHolder.modEnabled()) return false;
+        if (com.myriad.client.render.FogOfWarClient.hiddenActor(target)) return true;
         if (com.myriad.client.render.EnemyHealthBars.managed(target)
                 || target instanceof net.minecraft.world.entity.player.Player
                 && com.myriad.client.render.EnemyHealthBars.visible(target) != null) return true;

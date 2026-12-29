@@ -3,6 +3,7 @@ package com.myriad.character.skills.yinzhe;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -44,7 +45,15 @@ final class GuVisuals {
         if (n <= 0) return;
         int color = n == 15 ? 0xFFC451 : n >= 10 ? 0xBE58F5 : 0x3AF7A1;
         var at = t.position().add(0, t.getBbHeight() * .72, 0);
-        c.player.level().sendParticles(new DustParticleOptions(color, .82f), at.x, at.y, at.z,
-                Math.min(4, 1 + n / 5), .28, .22, .28, .01);
+        var dust = new DustParticleOptions(color, .82f);
+        int count = Math.min(4, 1 + n / 5);
+        if (!VisionSystem.tactical(c.player)) {
+            c.player.level().sendParticles(dust, at.x, at.y, at.z, count, .28, .22, .28, .01);
+            return;
+        }
+        for (var viewer : c.player.level().players()) {
+            if (VisionSystem.canSee(viewer, t)) c.player.level().sendParticles(viewer, dust, false, false,
+                    at.x, at.y, at.z, count, .28, .22, .28, .01);
+        }
     }
 }

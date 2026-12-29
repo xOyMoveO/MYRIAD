@@ -280,7 +280,8 @@ public final class InkPortals {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(exitCenter, exitCenter).inflate(REFRACT_SNAP_RANGE),
                 t -> SkillTargets.enemy(c.player, t) && c.hero(t)
-                        && VisionSystem.canSee(c.player, t) && !t.isInvisibleTo(c.player))) {
+                        && (VisionSystem.tactical(c.player) ? VisionSystem.canLock(c.player, t)
+                            : VisionSystem.canSee(c.player, t) && !t.isInvisibleTo(c.player)))) {
             Vec3 center = target.getBoundingBox().getCenter();
             Vec3 delta = center.subtract(exitCenter);
             double distSqr = delta.lengthSqr();

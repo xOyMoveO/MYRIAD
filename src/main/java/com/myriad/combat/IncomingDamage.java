@@ -106,7 +106,7 @@ public final class IncomingDamage {
         var owner = damage.getEntity();
         if (!(owner instanceof LivingEntity actor) || actor == victim || actor.level() != victim.level()
                 || !actor.isAlive() || actor.isRemoved() || actor.isSpectator()
-                || actor.isInvisible() || actor.isInvisibleTo(victim)
+                || (actor.isInvisible() || actor.isInvisibleTo(victim)) && !VisionSystem.teamTrueSight(victim, actor)
                 || !SkillTargets.hostile(victim, actor)) return Bearing.UNKNOWN;
         if (actor instanceof DefenseTowerEntity tower) {
             if (tower.getType() != ModEntities.DEFENSE_TOWER.get() || tower.towerFaction() == 0

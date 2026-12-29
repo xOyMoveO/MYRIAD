@@ -89,7 +89,7 @@ final class Partner {
             s.reserve=(float)Math.min(p.getMaxHealth(),s.reserve+heal);
         }
         if (s.now()%5==0 && !s.level.getEntitiesOfClass(ServerPlayer.class,a.getBoundingBox().inflate(3),
-                e->!e.isInvisible() && !e.isSpectator() && e.distanceToSqr(s.actor)<=9 && com.myriad.combat.SkillTargets.enemy(p,e)).isEmpty())
+                e->(com.myriad.game.lane.VisionSystem.tactical(p) ? com.myriad.game.lane.VisionSystem.canLock(p,e) : !e.isInvisible()) && !e.isSpectator() && e.distanceToSqr(s.actor)<=9 && com.myriad.combat.SkillTargets.enemy(p,e)).isEmpty())
             s.alarm=s.now()+10;
         if (recall>0 && s.now()>=recall) {
             var base=LaneSystem.respawnPoint(s.data.getFaction());

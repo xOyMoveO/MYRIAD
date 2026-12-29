@@ -80,6 +80,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
     private static boolean zeroRealmForcedChunks;
     @Override public void onInitialize() {
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:arena_fixture"), ArenaFixtureChecks::run);
+        Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:brush_sight"), BrushSightChecks::run);
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:match_spectators"), helper -> {
             var suite = new Suite(helper.getLevel().getServer());
             try {

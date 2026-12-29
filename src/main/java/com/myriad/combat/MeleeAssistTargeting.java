@@ -28,7 +28,7 @@ public final class MeleeAssistTargeting {
                         && player.level().getWorldBorder().isWithinBounds(target.blockPosition())
                         && (target instanceof com.myriad.game.lane.DefenseTowerEntity
                         // Costumed bodies permit a direct hit, never assisted grazing.
-                        || target instanceof ActorEntity && VisionSystem.canSeePosition(player, target.position())
+                        || target instanceof ActorEntity && (VisionSystem.tactical(player) || VisionSystem.canSeePosition(player, target.position()))
                         || BasicAttackAssist.canAssist(player, target)),
                 target -> BasicAttackAssist.canAssist(player, target), BasicAttackAssist.enabled());
     }

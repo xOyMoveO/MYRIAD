@@ -74,6 +74,7 @@ public final class CrimsonParrySkill extends AbilitySkill {
         });
 
         c.later(BRACE_TICKS, false, () -> {
+            c.offensiveAction();
             m.until = 0;
             boolean tookHit = m.count > 0 || ChixiaoValor.tookBraceHit(c.player);
             ChixiaoValor.endBrace(c.player);

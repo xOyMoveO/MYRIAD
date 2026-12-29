@@ -51,6 +51,7 @@ public final class NineThunderSkill extends ThunderSkill {
     @Override public double pointRange(Cast c) { return RANGE; }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         ThunderAudio.play(c, ThunderAudio.Cue.CHARGE);
         ThunderSkillPresentation.play(c, ThunderSkillViewPayload.NINE_FIRE, 10);
         Vec3 at = c.point;
@@ -111,7 +112,7 @@ public final class NineThunderSkill extends ThunderSkill {
         AABB globalBox = new AABB(center, center).inflate(RESONANCE_RANGE, 8, RESONANCE_RANGE);
         for (LivingEntity enemy : c.player.level().getEntitiesOfClass(LivingEntity.class, globalBox,
                 e -> !alreadyStruck.contains(e.getUUID()) && SkillTargets.enemy(c.player, e)
-                        && c.hero(e) && ThunderCircuit.charged(c.player, e) > 0
+                        && c.hero(e) && c.canAcquire(e) && ThunderCircuit.charged(c.player, e) > 0
                         && e.position().distanceToSqr(center) <= RESONANCE_RANGE * RESONANCE_RANGE + 1.0E-4)) {
             alreadyStruck.add(enemy.getUUID());
             resonantNodes++;

@@ -97,16 +97,17 @@ public final class MapSight {
     private static boolean visible(ServerPlayer eye, ServerPlayer target, Faction team) {
         var manager = GameManager.get();
         return target != null && target.level() == eye.level() && target.isAlive() && !target.isSpectator()
-                && !target.isInvisible() && !target.isInvisibleTo(eye) && !target.hasEffect(MobEffects.INVISIBILITY)
                 && !JieState.isolated(target) && !HeroRespawnSystem.isWaiting(target)
                 && manager.hasCurrentQueueSeat(target) && ModState.isActiveFor(target)
                 && manager.factionOf(target) != null && manager.factionOf(target) != team
                 && manager.factionOf(target) == PlayerDataProvider.get(target).getFaction()
                 && FirstGroupSkills.active(PlayerDataProvider.get(target).getCharacterId())
                 && VisionSystem.canSee(eye, target)
-                && (VisionSystem.brushAt(target.position()) == null
+                && (VisionSystem.tactical(eye) || !target.isInvisible() && !target.isInvisibleTo(eye)
+                    && !target.hasEffect(MobEffects.INVISIBILITY)
+                    && (VisionSystem.brushAt(target.position()) == null
                         || VisionSystem.seesObjective(eye.level(), team, target.position().add(0, .1, 0)))
-                && VisionSystem.seesObjective(eye.level(), team, target.getEyePosition());
+                    && VisionSystem.seesObjective(eye.level(), team, target.getEyePosition()));
     }
 
     void publish(ServerPlayer viewer, Layer layer, MinimapProjection projection) {

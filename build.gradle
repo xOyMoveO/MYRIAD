@@ -37,7 +37,7 @@ if (aiMapRun != null) {
     if (!(aiMapRun ==~ /[0-9a-f]{12}/) || !(aiScenario ==~ /imported-3v3-[0-9a-f]{16}/) ||
             !providers.gradleProperty('myriadGameTests').isPresent() ||
             !(providers.gradleProperty('gameTestFilter').orNull in ['myriad:ai_full_match', 'myriad:cherry_minion_route', 'myriad:ai_frontline',
-                    'myriad:ai_ally_benefits'])) {
+                    'myriad:ai_ally_benefits', 'myriad:cherry_small_teams'])) {
         throw new GradleException('Use a prepared aiMapRun only with its scenario and one isolated map test')
     }
     gameTestDir += '/map-' + aiMapRun
@@ -272,6 +272,45 @@ def snapshotDirty = hasRepositoryMetadata ? providers.exec {
     commandLine 'git', 'status', '--porcelain', '--untracked-files=normal'
 }.standardOutput.asText.map { (!it.isBlank()).toString() } : providers.provider { 'unknown' }
 
+// The importer normalizes JSON, so compare the six parsed definitions, not the source bytes.
+// Resolve only the isolated run. A path to the user's original save never reaches Gradle.
+def pairSnapshot = providers.gradleProperty('pairBalanceSnapshot').getOrElse('false').toBoolean()
+def requestedBalanceMap = providers.gradleProperty('balanceMap').orNull
+def balanceMap = requestedBalanceMap ?: '3v3-flat'
+def pairedTerrain = 'none'
+if (pairSnapshot && aiMapRun != null) {
+    def run = projectDir.toPath().resolve(gameTestDir)
+    def readRunJson = { String relative ->
+        def path = run.resolve(relative)
+        if (!Files.isRegularFile(path) || path.toRealPath() != path) {
+            throw new GradleException('Expected an isolated AI arena input: ' + relative)
+        }
+        new groovy.json.JsonSlurper().parse(path.toFile(), 'UTF-8')
+    }
+    def meta = readRunJson('arena-map.json')
+    if (meta.runId != aiMapRun || meta.scenarioId != aiScenario || !(meta.mapSha256 ==~ /[0-9a-f]{64}/)) {
+        throw new GradleException('Incorrect arena identity for paired balance snapshot')
+    }
+    pairedTerrain = meta.mapSha256
+    def published = file('maps/cherry-rift-frontline/3v3-frontline')
+    def release = new groovy.json.JsonSlurper().parse(new File(published, 'release.json'), 'UTF-8')
+    def sameConfig = ['match_tempo', 'minimap', 'lane_layout', 'brush_zones', 'vein_spawns', 'monster_spawns'].every { stem ->
+        def relative = "myriad_arenas/3v3/myriad_${stem}.json".toString()
+        readRunJson('world/' + relative) == new groovy.json.JsonSlurper().parse(new File(published, relative), 'UTF-8')
+    }
+    if (sameConfig) {
+        if (meta.tempo != 'CHERRY_V3' || (requestedBalanceMap && requestedBalanceMap != '3v3-frontline')) {
+            throw new GradleException('Frontline imports require the 3v3-frontline balance map and CHERRY_V3')
+        }
+        balanceMap = '3v3-frontline'
+    } else if (pairedTerrain == release.mapSha256 || requestedBalanceMap == '3v3-frontline') {
+        throw new GradleException('Imported configurations do not match the Frontline balance map')
+    } else {
+        logger.lifecycle('[balance-map] Using reference snapshot for a non-Frontline import')
+    }
+    logger.lifecycle("[balance-map] profile=${balanceMap} mapSha256=${pairedTerrain}")
+}
+
 def exportBalanceSnapshot = tasks.register('exportBalanceSnapshot', JavaExec) {
     group = 'build'
     description = 'Export the current gameplay rules and coverage report.'
@@ -279,7 +318,10 @@ def exportBalanceSnapshot = tasks.register('exportBalanceSnapshot', JavaExec) {
     mainClass = 'com.myriad.game.BalanceSnapshot'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     classpath = sourceSets.balanceSnapshot.runtimeClasspath
-    inputs.files(fileTree('maps') { include '**/myriad_monster_spawns.json', '**/myriad_lane_layout.json', '**/myriad_match_tempo.json', '**/myriad_vein_spawns.json' })
+    inputs.property 'pairedTerrain', pairedTerrain
+    inputs.property 'balanceMap', balanceMap
+    systemProperty 'myriad.balanceMap', balanceMap
+    inputs.files(fileTree('maps') { include '**/myriad_monster_spawns.json', '**/myriad_lane_layout.json', '**/myriad_match_tempo.json', '**/myriad_vein_spawns.json', '**/myriad_brush_zones.json' })
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files('tools/balance/archived/zh_cn.json').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property 'sourceRevision', snapshotRevision
@@ -293,12 +335,20 @@ def exportBalanceSnapshot = tasks.register('exportBalanceSnapshot', JavaExec) {
 
 // Opt-in measurement runs use the rules exported from the very same compiled gameplay classes.
 // Unrelated GameTests and the game do not depend on any report or advisory threshold.
-if (providers.gradleProperty('pairBalanceSnapshot').getOrElse('false').toBoolean()) {
+if (pairSnapshot) {
     tasks.named('runGameTestServer') {
         dependsOn exportBalanceSnapshot
         def snapshot = balanceDirectory.map { it.file('balance-snapshot.json') }
         jvmArgumentProviders.add({
-            def rulesHash = new groovy.json.JsonSlurper().parse(snapshot.get().asFile, 'UTF-8').rulesSha256
+            def exported = new groovy.json.JsonSlurper().parse(snapshot.get().asFile, 'UTF-8')
+            if (balanceMap == '3v3-frontline') {
+                def arena = exported.rules.battlefield.maps['3v3']
+                if (arena.tempoProfile.value != 'CHERRY_V3' || arena.completeBrushZones.value != 6 ||
+                        exported.rules.modeProfiles.cherry_3v3.profile.value != 'CHERRY_V3') {
+                    throw new GradleException('Frontline snapshot does not match the selected map')
+                }
+            }
+            def rulesHash = exported.rulesSha256
             if (!(rulesHash ==~ /[0-9a-f]{64}/)) throw new GradleException('Missing balance rules digest')
             ["-Dmyriad.rulesSha256=${rulesHash}".toString()]
         } as CommandLineArgumentProvider)

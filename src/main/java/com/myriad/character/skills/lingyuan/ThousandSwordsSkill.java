@@ -62,6 +62,7 @@ public final class ThousandSwordsSkill extends AbilitySkill {
     }
 
     @Override public void recast(Cast c) {
+        c.offensiveAction();
         converge(c, c.memory().count);
     }
 
@@ -70,6 +71,7 @@ public final class ThousandSwordsSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         LingyuanHandCues.release(c);
         Vec3 at = c.point;
         var m = c.memory();

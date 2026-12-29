@@ -56,6 +56,7 @@ public final class GlacierLanceSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         StaffHandCues.release(c);
         WeaponPosePayload.aimed(c.player, Move.PURSUE, 12, c.forward(1));
         launchLance(c);

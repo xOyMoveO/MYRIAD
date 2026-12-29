@@ -13,7 +13,7 @@ final class Fortress extends QinuoRework.Art {
         final long end;
         Vec3 left,right;
         double hp,wall;
-        long q,w;
+        long q,w,revealedUntil;
         boolean finishing;
         Base(QinuoState s,int rank,Vec3 origin) {
             this.rank=rank;
@@ -110,6 +110,8 @@ final class Fortress extends QinuoRework.Art {
             if (s.base!=b) return;
             for (var from:salvo?new Vec3[]{b.a,b.b,b.core}:new Vec3[]{b.core}) {
                 if (!OrbitShot.clear(s,from,at)) continue;
+                if (from == b.core) b.revealedUntil = s.now() + com.myriad.game.lane.VisionSystem.COMBAT_REVEAL_TICKS;
+                else s.guns[from == b.a ? 0 : 1].disclose(s);
                 AbilityVisuals.beam(c,from,at,.2);
                 OrbitShot.area(s,c,at,3,(salvo?.55:1.10)*k(b.rank));
             }

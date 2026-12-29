@@ -152,8 +152,11 @@ public final class QinuoState {
         var s = ACTIVE.get(p.getUUID());
         if (s == null || !(source instanceof ServerPlayer enemy) || !SkillTargets.hostile(p,enemy) || amount <= 0) return;
         s.lastHit = s.combat = s.now();
-        s.aggressor = enemy;
-        s.incoming = Math.toDegrees(Math.atan2(p.getX()-enemy.getX(),enemy.getZ()-p.getZ()));
+        if (!com.myriad.game.lane.VisionSystem.tactical(p)
+                || com.myriad.game.lane.VisionSystem.personallySeesHero(p,enemy)) {
+            s.aggressor = enemy;
+            s.incoming = Math.toDegrees(Math.atan2(p.getX()-enemy.getX(),enemy.getZ()-p.getZ()));
+        } else s.aggressor = null;
         if (s.piloting()) s.leave();
     }
     void lesson(int step) {
@@ -280,6 +283,8 @@ public final class QinuoState {
             }
             return;
         }
+        if (rifle || mode == 3) com.myriad.combat.BasicAttackSystem.released(p);
+        else if (mode == 4) base.revealedUntil = now() + com.myriad.game.lane.VisionSystem.COMBAT_REVEAL_TICKS;
         var c = context(rifle?2:mode==3?6:7);
         double scale = rifle ? gun.scale*multiplier : mode==3 ? ARMOR_SHOT_SCALE : .24*k(base.rank);
         double rate = rifle ? speed()*gun.shots : mode==3 ? speed()*6 : 4;

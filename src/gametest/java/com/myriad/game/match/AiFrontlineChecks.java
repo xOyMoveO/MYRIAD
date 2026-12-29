@@ -75,6 +75,7 @@ public final class AiFrontlineChecks {
     private List<Mob> scouts;
     private boolean failedWing, wingReward;
     private int wingTick, firstHit, firstKill, returned, alarm, startLevel;
+    private Directive lastWingOrder;
     private double furthest;
     private AiHeroPlayer bot, buddy, enemy;
     private ServerPlayer runner;
@@ -82,6 +83,10 @@ public final class AiFrontlineChecks {
     private AiMatchTelemetry.Actions actions;
     private Mob target;
     private Vec3 origin, exposedAt;
+    private Vec3 crab;
+    private List<BlockPos> westScouts;
+    private int passageTick;
+    private BridgePassage passage;
     private float initialHp, contactHp;
     private int tick, peel, retreat, firstRetreat, attacksAtContact, firstChange, startXp, startGold;
     private String change;
@@ -131,7 +136,14 @@ public final class AiFrontlineChecks {
                 .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotPinnedRole(5, "qinuo");
         suite.receive(human, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString()));
         suite.check(gm.getPhase() == GameManager.Phase.PICKING && gm.factionOf(human) == Faction.GUARDIAN, "solo draft");
-        for (var point : List.of(new BlockPos(-114, 81, 35), new BlockPos(46, 83, -35), new BlockPos(0, 81, 79),
+        var points = MonsterManager.spawnPointInfos();
+        var island = points.stream().filter(p -> p.typeId().equals(MonsterType.CHERRY_RIFT_CRAB.getId()))
+                .findFirst().orElseThrow().pos();
+        crab = Vec3.atBottomCenterOf(island);
+        westScouts = points.stream().filter(p -> p.typeId().equals(MonsterType.CHERRY_SCOUT_BOT.getId()))
+                .map(MonsterManager.SpawnPointInfo::pos).filter(p -> p.getX() < 0).toList();
+        suite.check(westScouts.size() == 2, "western scouting camp");
+        for (var point : List.of(new BlockPos(-114, 81, 35), new BlockPos(46, 83, -35), island,
                 new BlockPos(0, 81, 0), new BlockPos(-123, 85, 35))) CombatChunks.prepare(level, point);
         helper.startSequence().thenWaitUntil(() -> {
             if (human.getUUID().equals(gm.queueCurrentPicker())) suite.lobby(human, "lock", "qingluo");
@@ -151,6 +163,12 @@ public final class AiFrontlineChecks {
                     monsters = MonsterManager.snapshot();
                 }
                 advance();
+            } catch (Exception | AssertionError ex) {
+                fail(ex);
+            }
+        }).thenExecuteFor(BridgePassage.DURATION * (island.getX() == 29 && island.getZ() == 46 ? BridgePassage.TRIPS : 0), () -> {
+            try {
+                passage();
             } catch (Exception | AssertionError ex) {
                 fail(ex);
             }
@@ -272,10 +290,10 @@ public final class AiFrontlineChecks {
             if (scene != Scene.MOVING) PlayerDataProvider.get(runner).setBuff("g1_stun", 40);
         } else if (isCrab()) {
             MonsterManager.restore(level, monsters.deepCopy());
-            origin = new Vec3(-3.5, 81, 78.5);
-            place(human, new Vec3(-16.5, 81, 79.5));
+            origin = crab.add(-4, 0, -1);
+            place(human, crab.add(-17, 0, 0));
             if (scene == Scene.COVERED) place(buddy, new Vec3(-52.5, 81, 41.5));
-            target = level.getEntitiesOfClass(Mob.class, new AABB(-7, 78, 72, 8, 90, 86),
+            target = level.getEntitiesOfClass(Mob.class, AABB.ofSize(crab, 15, 15, 15),
                     m -> MonsterManager.typeOf(m) == MonsterType.CHERRY_RIFT_CRAB).getFirst();
         } else if (isDefense()) {
             origin = new Vec3(-116.5, 84, 35.5);
@@ -397,7 +415,8 @@ public final class AiFrontlineChecks {
                 case CRAB, OPPOSITE, ALONE, RALLY, COVERED -> attacksAtContact > 0 && attacks > attacksAtContact
                         && damage > 0 && hp() < contactHp && firstChange == -1 && bot.distanceTo(target) < 6;
                 case WOUNDED -> firstChange >= 48 && retreat >= 20 && bot.distanceTo(target) > 9;
-                case UNGUARDED -> firstChange >= 48 && plan.directive() != Directive.CONTEST_CRAB && bot.getX() < -9;
+                case UNGUARDED -> firstChange >= 48 && plan.directive() != Directive.CONTEST_CRAB
+                        && bot.distanceToSqr(crab) > 9.5 * 9.5;
                 case DEFEND -> attacks >= 2 && damage > 0 && life > .5;
                 case POKE -> firstRetreat >= 27 && bot.getY() >= 84 && bot.distanceTo(enemy) > 16 && life > .60;
                 case SIEGE -> attacks >= 2 && damage > 0 && life > .90;
@@ -418,13 +437,13 @@ public final class AiFrontlineChecks {
 
     private void approach(int i) throws Exception {
         if (scene != Scene.ALONE && i >= 25 && i <= 45) {
-            double x = scene == Scene.OPPOSITE ? 4.5 : -3.5;
-            place(human, new Vec3(-16.5 + (x + 16.5) * (i - 24) / 21.0, 81, 79.5));
+            double x = scene == Scene.OPPOSITE ? 4 : -4;
+            place(human, crab.add(-17 + (x + 17) * (i - 24) / 21.0, 0, 0));
         }
         if (i != 48) return;
         if (scene == Scene.RALLY) {
             suite.check(TeamSignals.request(human, new TeamSignalRequest(TeamSignalKind.GATHER.ordinal(),
-                    new Vec3(.5, 82, 79.5))), "gather");
+                    crab.add(0, 1, 0))), "gather");
         }
         if (scene == Scene.WOUNDED) bot.setHealth(.22f * bot.getMaxHealth());
         if (scene == Scene.COVERED || scene == Scene.UNGUARDED) {
@@ -455,9 +474,10 @@ public final class AiFrontlineChecks {
             for (int n = 0; n < 2; n++) units.add(minion(Faction.DESTRUCTION, new Vec3(-36.5 + n, 81, 41.5), 9));
             lane.add("units", units);
             LaneSystem.restore(level, lane);
-            for (var pos : List.of(new BlockPos(-78, 81, 79), new BlockPos(-71, 81, 76))) CombatChunks.prepare(level, pos);
+            for (var pos : westScouts) CombatChunks.prepare(level, pos);
             MonsterManager.restore(level, monsters.deepCopy());
-            scouts = level.getEntitiesOfClass(Mob.class, new AABB(-86, 78, 69, -65, 86, 86),
+            scouts = level.getEntitiesOfClass(Mob.class, new AABB(westScouts.getFirst()).minmax(
+                    new AABB(westScouts.getLast())).inflate(4),
                     p -> MonsterManager.typeOf(p) == MonsterType.CHERRY_SCOUT_BOT);
             suite.check(scouts.size() == 2, "both west scouts present");
             place(human, new Vec3(-44.5, 81, 41.5));
@@ -478,6 +498,11 @@ public final class AiFrontlineChecks {
             LaneSystem.restore(level, lane);
         }
         var plan = ((AiMacroPlanner) brain.macroAdvisor()).lastPlan();
+        if (lastWingOrder != plan.directive() || (i < 240 && i % 30 == 0)) {
+            Myriad.LOGGER.info("[wing-step] tick={} pos={} order={} goal={} reason={}",
+                    i, bot.position(), plan.directive(), plan.goal(), plan.reason());
+            lastWingOrder = plan.directive();
+        }
         if (plan.directive() == Directive.DEFEND_BASE && alarm < 0) alarm = i;
         furthest = Math.max(furthest, bot.getZ());
         for (var mob : scouts) {
@@ -490,7 +515,8 @@ public final class AiFrontlineChecks {
         }
         startLevel = PlayerDataProvider.get(bot).getLevel();
         startXp = PlayerDataProvider.get(bot).getXp();
-        if (firstKill >= 0 && returned < 0 && bot.getZ() <= 53 && plan.directive() != Directive.CLEAR_WING_CAMP) returned = i;
+        if (firstKill >= 0 && returned < 0 && plan.directive() != Directive.CLEAR_WING_CAMP
+                && Math.abs(bot.getZ() - 41.5) <= 7 && bot.getX() >= -94 && bot.getX() <= -41) returned = i;
         if (i == (emergency ? 159 : TRIP - 1)) {
             int basics = AiMatchTelemetry.actions(bot.getUUID()).basics() - actions.basics();
             boolean ok = emergency ? furthest > 50 && alarm >= 65 && alarm <= 95 && firstKill < 0 && bot.getZ() < 49
@@ -501,7 +527,33 @@ public final class AiFrontlineChecks {
         }
     }
 
+    private void passage() {
+        int i = passageTick++ % BridgePassage.DURATION;
+        if (i == 0) {
+            resetSeats(false);
+            int trip = (passageTick - 1) / BridgePassage.DURATION;
+            boolean west = trip % 2 == 0;
+            bot = hero(west ? "chixiao" : "hanze");
+            var lane = initial.deepCopy();
+            lane.addProperty("active", false);
+            lane.getAsJsonArray("units").asList().removeIf(v -> v.getAsJsonObject().get("kind").getAsString().equals("MELEE"));
+            LaneSystem.restore(level, lane);
+            MonsterManager.restore(level, monsters.deepCopy());
+            var start = Vec3.atBottomCenterOf(LaneSystem.orderedPath(LaneSystem.Lane.MID,
+                    west ? Faction.GUARDIAN : Faction.DESTRUCTION).get(4));
+            place(bot, start);
+            passage = new BridgePassage(start, crab, trip >= 2);
+            AiMatchRuntime.setController(bot.getUUID(), passage);
+        }
+        if (i == BridgePassage.DURATION - 1) {
+            passage.reopen(level);
+            Myriad.LOGGER.info("[bridge-passage] start={} end={} {}", passage.start, bot.position(), passage);
+            suite.check(passage.success(), "bridge approach, attack and retreat " + passage);
+        }
+    }
+
     private void cleanup() {
+        if (passage != null) passage.reopen(level);
         AiLobbyManager.setRngForTest(null);
         AiLobbyManager.setSoloModeOverrideForTest(null);
         AiMatchRuntime.setDefaultControllerFactory(null);

@@ -49,7 +49,8 @@ public final class OperaRenderer extends EntityRenderer<ActorEntity, OperaRender
     public void extractRenderState(ActorEntity entity, State s, float partial) {
         super.extractRenderState(entity, s, partial);
         var costume = TwinClient.pose(entity.getId());
-        s.visible = costume != null && !s.isInvisible;
+        s.visible = costume != null && !FogOfWarClient.hiddenActor(entity)
+                && (!s.isInvisible || FogOfWarClient.view().detected(entity.getId()));
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player != null && entity.ownerId() == mc.player.getId() && mc.options.getCameraType().isFirstPerson()
                 && mc.getCameraEntity() == mc.player && entity.distanceToSqr(mc.player) < 1.44) {

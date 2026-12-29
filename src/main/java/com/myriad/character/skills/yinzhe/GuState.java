@@ -220,8 +220,7 @@ public final class GuState {
         return c.enemies(c.player.position(),1.3).stream()
                 .filter(t->t.getBoundingBox().inflate(.65).contains(c.player.getEyePosition()))
                 .filter(t->t.position().subtract(c.player.position()).dot(c.forward(1))>0)
-                .filter(t->!t.isInvisibleTo(c.player) && com.myriad.game.lane.VisionSystem.canSee(c.player,t)
-                        && !com.myriad.character.skills.jie.JieState.hiddenFromLock(t))
+                .filter(t->com.myriad.game.lane.VisionSystem.canLock(c.player,t))
                 .min(Comparator.comparingDouble(t->t.distanceToSqr(c.player))).orElse(null);
     }
 
@@ -315,7 +314,7 @@ public final class GuState {
         var nearby=c.enemies(host.position(),radius);
         nearby.sort(Comparator.comparingDouble(host::distanceToSqr));
         for (var t:nearby) {
-            if (t==host || !c.hero(t) || !host.hasLineOfSight(t)) continue;
+            if (t==host || !c.hero(t) || !c.canAcquire(t) || !host.hasLineOfSight(t)) continue;
             var v=hosts.get(t);
             if (v!=null && v.received>now()) continue;
             apply(c,t,count,false);
@@ -373,7 +372,7 @@ public final class GuState {
         if (now() < hiveNext) return;
         hiveNext = now() + 22 - 2 * hiveRank;
         var targets = c.enemies(player.position(), 6 + hiveRank);
-        targets.removeIf(t -> !c.hero(t));
+        targets.removeIf(t -> !c.hero(t) || !c.canAcquire(t));
         targets.sort(Comparator.comparingInt(this::layers));
         var chosen = targets.stream().limit(3).toList();
         // Snapshot pre-round poison status so newly infected heroes cannot propagate in the same round.
@@ -390,7 +389,7 @@ public final class GuState {
                     var nearby = c.enemies(t.position(), 4);
                     nearby.sort(Comparator.comparingDouble(t::distanceToSqr));
                     for (var other : nearby) {
-                        if (other == t || !c.hero(other) || !t.hasLineOfSight(other)
+                        if (other == t || !c.hero(other) || !c.canAcquire(other) || !t.hasLineOfSight(other)
                                 || roundSpreadReceivers.contains(other)) continue;
                         roundSpreadReceivers.add(other);
                         hostVenom.hiveSpread = now() + 40;

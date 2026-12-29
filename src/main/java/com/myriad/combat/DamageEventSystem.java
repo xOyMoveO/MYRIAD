@@ -29,6 +29,7 @@ import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.arena.JiarenManager;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.LobbySafety;
 import com.myriad.game.ModState;
@@ -84,6 +85,17 @@ public final class DamageEventSystem {
         HitBloodVisuals.clearFor(playerId);
     }
 
+    /** Used by settled hits and by explicit shield shatter, which bypasses vanilla damage. */
+    public static void receivedAttack(LivingEntity target) {
+        if (target instanceof ServerPlayer hero && VisionSystem.tactical(hero)) {
+            VisionSystem.revealCombatant(hero);
+            com.myriad.game.arena.TacticalSupplySystem.interruptDismantle(hero);
+        } else if (target instanceof com.myriad.character.skills.huzuo.ActorEntity actor
+                && VisionSystem.tactical(com.myriad.character.skills.huzuo.TwinState.owner(actor))) {
+            VisionSystem.revealCombatant(actor);
+        }
+    }
+
     /** One server-side result for attacker and victim, before recursive on-hit callbacks. */
     private static void settle(DamageContext event, float actualDamage) {
         var result = event.finish(actualDamage);
@@ -91,6 +103,7 @@ public final class DamageEventSystem {
         com.myriad.game.training.PracticeStats.settled(result,event.attack==null?-1:event.attack.type(),event.postDefense);
         var target = result.target();
         var source = result.source().getEntity();
+        receivedAttack(target);
         if (target instanceof ServerPlayer victim) {
             // Only a completed transaction with positive shield or health loss qualifies.
             com.myriad.character.skills.qingluo.BorrowedLife.onHeroDamaged(victim, source);
@@ -218,8 +231,12 @@ public final class DamageEventSystem {
         if (event.getAmount() > 0) {
             if (entity instanceof ServerPlayer victimPlayer)
                 event.incoming = IncomingDamage.capture(victimPlayer, event);
-            com.myriad.game.lane.VisionSystem.revealCombatant(entity);
-            com.myriad.game.lane.VisionSystem.revealCombatant(event.getSource().getEntity());
+            // Preserve legacy fog outside tactical matches. Tactical attacks reveal at release,
+            // and the victim only after the shield/health transaction actually settles.
+            if (entity instanceof ServerPlayer hero && !VisionSystem.tactical(hero))
+                VisionSystem.revealCombatant(hero);
+            if (event.getSource().getEntity() instanceof ServerPlayer attacker && !VisionSystem.tactical(attacker))
+                VisionSystem.revealCombatant(attacker);
         }
         // Second-batch legacy resonance is retired; new protection uses source-isolated mod shields.
         // 溺尸与幻翼仅作为野怪载体，不继承原版日照燃烧及其持续火焰伤害。

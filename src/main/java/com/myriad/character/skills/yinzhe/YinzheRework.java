@@ -84,6 +84,7 @@ public final class YinzheRework {
         }
         @Override public void release(Cast c) {
             var x = GuState.of(c.player);
+            c.offensiveAction();
             x.qUntil = c.now() + 60;
             c.buff("yz_chain", 60);
             AbilityVisuals.arc(c, c.player.position(), 4, 126);
@@ -100,6 +101,7 @@ public final class YinzheRework {
         @Override public boolean recastAvailable(Cast c) { return GuState.of(c.player).qUntil > c.now(); }
         @Override public void recast(Cast c) {
             var x = GuState.of(c.player);
+            c.offensiveAction();
             x.qUntil = 0;
             c.buff("yz_chain", 0);
             boolean pierce = x.transformed();
@@ -153,6 +155,7 @@ public final class YinzheRework {
                     return;
                 }
                 for (var e : x.hosts.entrySet()) if (e.getValue().mature() && c.hero(e.getKey())) {
+                    c.offensiveAction();
                     var old = e.getValue();
                     old.layers = 8;
                     old.refresh(c.now());
@@ -216,7 +219,7 @@ public final class YinzheRework {
         }
         var aimed = GuState.target(c, held ? 7 : 4);
         var t = (aimed != null && x.layers(aimed) >= (held ? 10 : 1)) ? aimed : initial;
-        if (!GuState.alive(t) || !c.enemy(t) || x.layers(t) < (held ? 10 : 1)
+        if (!GuState.alive(t) || !c.enemy(t) || !c.canAcquire(t) || x.layers(t) < (held ? 10 : 1)
                 || t.distanceToSqr(c.player) > (held ? 49 : 16)) {
             if (!TrainingMode.isNoMana(c.player)) c.data.setMana(c.data.getMana() + c.skill.manaCost(c.rank));
             c.data.setCooldown(c.skill.getId(), 0);
@@ -224,6 +227,7 @@ public final class YinzheRework {
             return;
         }
         if (held) {
+            c.offensiveAction();
             GuVisuals.sound(c, "chain", .64f, 1.0f);
             GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.PURSUE, 12);
             double speed = 1.0 / com.myriad.combat.HeroProjectileTuning.SPEED; // 20 blocks/s exact
@@ -243,6 +247,7 @@ public final class YinzheRework {
             });
             return;
         }
+        c.offensiveAction();
         boolean enterTransform = x.consumeReadyTransform(c.hero(t));
         var v = x.hosts.get(t);
         boolean mature = v.mature();
@@ -286,6 +291,7 @@ public final class YinzheRework {
         }
         private void leap(Cast c,boolean again) {
             var x=GuState.of(c.player);
+            c.offensiveAction();
             var aim=GuState.target(c,7);
             double distance=again?3:aim!=null && c.hero(aim) && x.layers(aim)>=10?7:5;
             var origin=c.player.position();
@@ -356,7 +362,7 @@ public final class YinzheRework {
                     x.apply(c, t, 2, false, false);
         } else {
             c.enemies(c.player.position(), 4).stream()
-                    .filter(t -> c.player.hasLineOfSight(t))
+                    .filter(t -> c.player.hasLineOfSight(t) && c.canAcquire(t))
                     .limit(3)
                     .forEach(t -> {
                         c.trail(c.player.getEyePosition(), t.getEyePosition());
@@ -373,9 +379,7 @@ public final class YinzheRework {
                 var e = c.player.level().getEntity(c.memory().target);
                 if (e instanceof LivingEntity t && GuState.alive(t) && c.hero(t) && c.enemy(t)
                         && t.distanceToSqr(c.player) <= 25
-                        && com.myriad.game.lane.VisionSystem.canSee(c.player, t)
-                        && !t.isInvisibleTo(c.player)
-                        && !com.myriad.character.skills.jie.JieState.hiddenFromLock(t)) {
+                        && com.myriad.game.lane.VisionSystem.canLock(c.player, t)) {
                     return t;
                 }
                 return null;
@@ -398,6 +402,7 @@ public final class YinzheRework {
             var x = GuState.of(c.player);
             var t = lockedTarget(c);
             if (t == null) return;
+            c.offensiveAction();
             boolean enterTransform = x.consumeReadyTransform(true);
             x.line("burst");
             int n = x.layers(t);
@@ -429,6 +434,7 @@ public final class YinzheRework {
         }
         @Override public void release(Cast c) {
             var x = GuState.of(c.player);
+            c.offensiveAction();
             double fraction = x.transformed() ? Math.clamp((x.formUntil - c.now()) / 120.0, 0.0, 1.0)
                     : Math.clamp(x.power / 100.0, 0.0, 1.0);
             x.transform(c.rank, 100 + 20 * c.rank + (int) Math.round(60 * fraction));

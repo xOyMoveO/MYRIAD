@@ -869,6 +869,10 @@ public final class AbilityRuntime {
         }
         public boolean behind(LivingEntity t){Vec3 to=player.position().subtract(t.position()).multiply(1,0,1).normalize();Vec3 look=t.getLookAngle().multiply(1,0,1).normalize();return to.dot(look)<-.5;}
         public boolean hero(LivingEntity t){return t instanceof ServerPlayer||JiarenManager.isJiaren(t.getUUID());}
+        /** Signal a new hostile action only at release, never on a later impact, aura pulse or poison tick. */
+        public void offensiveAction() { com.myriad.combat.BasicAttackSystem.released(player); }
+        /** For new automatic picks only. Directional and area contacts use enemy() instead. */
+        public boolean canAcquire(LivingEntity target) { return SkillTargets.canAcquire(player, target); }
         public boolean enemy(LivingEntity t){return SkillTargets.enemy(player,t)&&player.hasLineOfSight(t);}
         public List<LivingEntity> enemies(Vec3 center,double radius){return player.level().getEntitiesOfClass(LivingEntity.class,
             new AABB(center,center).inflate(radius,2,radius),t->enemy(t)&&t.position().distanceToSqr(center)<=radius*radius);}
@@ -879,7 +883,8 @@ public final class AbilityRuntime {
             var block=player.level().clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,player));if(block.getType()!=HitResult.Type.MISS)to=block.getLocation();
             final Vec3 end=to;
             return player.level().getEntitiesOfClass(LivingEntity.class,new AABB(from,end).inflate(1.2),t->t!=player&&t.isAlive()&&!t.isSpectator()&&!(t instanceof DefenseTowerEntity)
-                &&(friendly?SkillTargets.ally(player,t)&&t instanceof ServerPlayer:!(t instanceof com.myriad.character.skills.huzuo.ActorEntity)&&enemy(t)&&!com.myriad.character.skills.jie.JieState.hiddenFromLock(t)&&VisionSystem.canSee(player,t))&&!t.isInvisibleTo(player))
+                &&(friendly ? SkillTargets.ally(player,t) && t instanceof ServerPlayer && !t.isInvisibleTo(player)
+                        : !(t instanceof com.myriad.character.skills.huzuo.ActorEntity) && enemy(t) && VisionSystem.canLock(player,t)))
                 .stream().filter(t->t.getBoundingBox().inflate(.65).clip(from,end).isPresent())
                 .min(Comparator.comparingDouble(t->t.distanceToSqr(player))).orElse(null);
         }

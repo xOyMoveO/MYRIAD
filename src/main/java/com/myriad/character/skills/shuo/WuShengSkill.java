@@ -19,6 +19,7 @@ public final class WuShengSkill extends AbilitySkill {
     @Override public boolean canRelease(AbilityRuntime.Cast c){return c.data.getBuff("g1_root")==0;}
     @Override public void release(AbilityRuntime.Cast c){
         if(ShuoCombat.drawn(c.player)){
+            c.offensiveAction();
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.FLASH,8);
             c.actionDash(c.forward(DRAWN_DASH_RANGE),DRAWN_DASH_TICKS,1.0,(t,first)->{},()->{
                 if(ShuoCombat.interrupted(c.player))return;

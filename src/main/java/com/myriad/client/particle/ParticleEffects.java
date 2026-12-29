@@ -1,8 +1,10 @@
 package com.myriad.client.particle;
 
 import com.myriad.registry.ModParticles;
+import java.util.List;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -36,11 +38,20 @@ public final class ParticleEffects {
     /** 在水平面绘制一圈灵光，适用于护盾、领域和蓄力范围。 */
     public static void ring(ServerLevel level, Vec3 center, double radius, int count,
             float red, float green, float blue) {
+        ring(level, center, radius, count, red, green, blue, null);
+    }
+
+    /** A supplied audience, including an empty list, replaces vanilla's proximity broadcast. */
+    public static void ring(ServerLevel level, Vec3 center, double radius, int count,
+            float red, float green, float blue, List<ServerPlayer> viewers) {
         int safeCount = Math.max(3, Math.min(count, 96));
         for (int i = 0; i < safeCount; i++) {
             double angle = Math.PI * 2.0 * i / safeCount;
-            mote(level, center.add(Math.cos(angle) * radius, 0.04, Math.sin(angle) * radius),
-                    red, green, blue);
+            Vec3 at = center.add(Math.cos(angle) * radius, 0.04, Math.sin(angle) * radius);
+            if (viewers == null) mote(level, at, red, green, blue);
+            else for (var viewer : viewers)
+                level.sendParticles(viewer, ModParticles.SPIRIT_MOTE.get(), false, false,
+                        at.x, at.y, at.z, 0, clamp(red), clamp(green), clamp(blue), 1.0);
         }
     }
 

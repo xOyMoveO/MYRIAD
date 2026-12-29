@@ -66,10 +66,12 @@ final class Authorization extends QinuoRework.Art {
                 boolean area=g.placed();
                 c.actionLater(cross?8:1+i*2,()->{
                     if (!g.available(s) || s.mode==g.id+1) return;
+                    if (!area && com.myriad.game.lane.VisionSystem.tactical(s.p) && !g.canAim(s,target)) return;
                     Vec3 at=area?old:target.getBoundingBox().getCenter();
                     if (!OrbitShot.clear(s,g.pos,at) || g.pos.distanceTo(at)>g.range(s)) return;
                     if (!area) g.shoot(s,at,g.damage(),reward && shot==0,false);
                     else {
+                        g.disclose(s);
                         AbilityVisuals.beam(c,g.pos,at,.10);
                         var enemy=OrbitShot.area(s,c,at,2,g.damage()*(cross?2:1));
                         OrbitView.sound(s,at,cross||g.id==1?"blast":"shot",

@@ -80,6 +80,7 @@ final class TacticalMapChecks {
         expanded(a);
         sight(a);
         motion(a);
+        frontline(a, three);
         var old = new MapSignal(31, SELF, "X", 0, 10, 20, 80, new Replies(1, 0, 0, null));
         var fresh = new MapSignal(32, ALLY, "X", 0, 14, 20, 100, new Replies(0, 1, 0, null));
         var far = new MapSignal(33, ALLY, "X", 0, 18.1, 20, 100, Replies.NONE);
@@ -258,6 +259,59 @@ final class TacticalMapChecks {
             var rotated = MapLayout.facing(view, map, yaw);
             var center = rotated.pixel(new MinimapViewport.Point(.5, .5));
             a.assertTrue(center.x() == 110 && center.y() == 120 && rotated.scale() <= 1, "E1 stable rotation center");
+        }
+    }
+
+    private static void frontline(ClientAssertions a, MinimapProjection map) {
+        var view = MinimapViewport.fit(5, 5, 144, 144, map, true);
+        var layout = MapLayout.fixed(view);
+        var moving = new UUID(7, 3);
+        for (int gap : new int[]{14, 16, 18, 20, 22}) {
+            var state = new MapKnowledge();
+            MapLayout.Center prior = null;
+            // Reproduce the six-seat crossing at every portrait scale. A lost portrait may not
+            // occupy space (or bias a neighbour's placement) in the following frame.
+            for (int i = 0; i <= 60; i++) {
+                float dx = .4f * i - 12;
+                var allies = List.of(new MinimapMarker(1, 1, .5f, .5f, SELF),
+                        new MinimapMarker(0, 1, dx-59.5f, -17.5f, ALLY),
+                        new MinimapMarker(0, 1, -4.5f, 2.5f, new UUID(7, 2)));
+                state.accept(frame(100+i, 5, new MapIntelPayload.Contact(moving, "shuo", .5-dx, 27.5),
+                        new MapIntelPayload.Contact(new UUID(7, 4), "hanze", 22.5, 3.5),
+                        new MapIntelPayload.Contact(new UUID(7, 5), "yingxiao", 24.5, 6.5)), 100+i);
+                var pins = layout.compactPins(map, allies, state, 100+i, gap);
+                var enemy = pins.get(3);
+                a.assertTrue(pins.size() == 6 && enemy.id().equals(moving)
+                        && enemy.anchor().equals(view.project(map, .5-dx, 27.5))
+                        && (prior == null || Math.hypot(enemy.center().x()-prior.x(), enemy.center().y()-prior.y()) < 2),
+                        "Frontline moving portrait must not jump across the crowd at gap " + gap);
+                prior = enemy.center();
+                if (i == 60) {
+                    state.accept(frame(161, 5), 161);
+                    a.assertTrue(layout.compactPins(map, allies, state, 161, gap)
+                            .equals(layout.compactPins(map, allies, null, 161, gap)), "Lost enemies cannot move current labels");
+                }
+            }
+        }
+        var pair = List.of(new MinimapMarker(MinimapMarker.CAMP, 0, -45.5f, -22.5f, MinimapMarker.NO_PLAYER),
+                new MinimapMarker(MinimapMarker.CAMP, 0, -50.5f, -16.5f, MinimapMarker.NO_PLAYER));
+        for (int width : new int[]{144, 220, 298, 480}) {
+            var panel = MinimapViewport.fit(5, 5, width, width, map, true);
+            var paired = MapLayout.fixed(panel).campPins(map, pair);
+            var first = paired.get(pair.getFirst()).pixel();
+            var second = paired.get(pair.getLast()).pixel();
+            a.assertTrue(Math.max(Math.abs(first.x()-second.x()), Math.abs(first.y()-second.y())) >= 9,
+                    "Separate both camp paws at width " + width);
+            for (var m : pair) {
+                var gesture = new TacticalMapGesture(panel, SELF);
+                gesture.targets(map, pair, List.of());
+                var pos = paired.get(m).pixel();
+                gesture.move(pos.x()-gesture.x(), pos.y()-gesture.y(), width+10, width+10);
+                gesture.press();
+                var command = gesture.confirm(true);
+                a.assertTrue(command != null && command.point().equals(panel.project(map, m.x(), m.z())),
+                        "Camp click resolves to the real block centre");
+            }
         }
     }
 

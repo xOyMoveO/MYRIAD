@@ -37,6 +37,7 @@ public final class YikeBasicAttack {
         if(AbilityRuntime.channeling(p)||SkillChargeSystem.active(p)||PrismaticBeam.active(p)){InputFailure.CHANNEL.send(p);return;}
         if(YikeStance.active(p)){InputFailure.LINK.send(p);return;}
         if(remaining(p)>0){InputFailure.RECOVERING.send(p);return;}
+        com.myriad.combat.BasicAttackSystem.released(p);
         var s=new Recovery();s.total=total(p);s.progress=new ActionTime.Progress(p.level().getGameTime());RECOVERY.put(p.getUUID(),s);
         var c=AbilityRuntime.context(p,YikeRework.q(p));
         Vec3 origin=p.getEyePosition();

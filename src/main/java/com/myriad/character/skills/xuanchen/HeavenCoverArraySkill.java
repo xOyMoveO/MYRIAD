@@ -58,6 +58,7 @@ public final class HeavenCoverArraySkill extends AbilitySkill {
     @Override
     public void release(Cast c) {
         c.windup(WINDUP_TICKS, 0, () -> {
+            c.offensiveAction();
             InkCastCues.release(c);
             Vec3 at = c.player.position();
             // +1 tick so the 5th pulse at exactly c.now() + FIELD_TICKS still reads active portals before expiry.

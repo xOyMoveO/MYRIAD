@@ -19,6 +19,6 @@ public final class DelayedBoundarySkill extends KehengSkill {
     @Override public boolean needsPoint(){return true;}
     @Override public double pointRange(AbilityRuntime.Cast c){return RANGE;}
     @Override public double previewRadius(AbilityRuntime.Cast c){return RADIUS;}
-    @Override public void release(AbilityRuntime.Cast c){WeaponPosePayload.play(c.player, Move.BOUNDARY, 8);
+    @Override public void release(AbilityRuntime.Cast c){c.offensiveAction();WeaponPosePayload.play(c.player, Move.BOUNDARY, 8);
         KehengTimeFields.ground(c,c.point,RADIUS,WARNING_TICKS,durationTicks(c.rank),actionRate(c.rank),DAMAGE.value(c),0);}
 }

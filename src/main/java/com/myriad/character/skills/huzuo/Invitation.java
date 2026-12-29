@@ -16,7 +16,8 @@ final class Invitation extends HuzuoRework.Art {
     static boolean linked(TwinState s) {
         var t=s.rope;
         var source=s.body(false);
-        return source!=null && t!=null && t.isAlive() && source.distanceToSqr(t)<=144 && source.hasLineOfSight(t);
+        return source!=null && t!=null && t.isAlive() && source.distanceToSqr(t)<=144 && source.hasLineOfSight(t)
+                && com.myriad.combat.SkillTargets.canAcquire(s.p,t);
     }
     static void pull(TwinState s,LivingEntity t,double distance) {
         var source=s.body(false);
@@ -37,6 +38,7 @@ final class Invitation extends HuzuoRework.Art {
     }
     @Override public void recast(Cast c) {
         var s=TwinState.of(c.player);
+        c.offensiveAction();
         s.reveal();
         WeaponPosePayload.play(s.p, Move.CLOSE_FIELD, 11);
         if (!s.wei) {
@@ -50,6 +52,7 @@ final class Invitation extends HuzuoRework.Art {
         }
     }
     @Override void cast(TwinState s,Cast c) {
+        c.offensiveAction();
         WeaponPosePayload.play(s.p, Move.NEEDLE, 12);
         if (!s.wei) {
             s.cue("dart",s.p.position(),.56f,.96f);

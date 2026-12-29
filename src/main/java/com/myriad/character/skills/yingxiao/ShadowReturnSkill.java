@@ -49,6 +49,7 @@ public final class ShadowReturnSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         ShadowClones.Clone anchor = ShadowClones.spawnRegular(c.player, c.player.position());
         var m = c.memory();
         m.count = anchor.id();
@@ -77,6 +78,7 @@ public final class ShadowReturnSkill extends AbilitySkill {
         Vec3 dest = clone.pos();
         Vec3 from = c.player.position();
         var departing = NightAudio.listeners(c, from);
+        c.offensiveAction();
         c.player.teleportTo(dest.x, dest.y, dest.z);
         if (c.player.position().distanceToSqr(dest) < 1.0e-6) {
             NightVisuals.returned(c, from, dest, .6);

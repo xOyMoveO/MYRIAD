@@ -204,6 +204,7 @@ public final class ImpactHammer extends RivetSkill {
     @Override public boolean canCastDuringMotion(AbilityRuntime.Cast c) { return TowCable.canChain(c); }
     @Override public void preparing(AbilityRuntime.Cast c) { RivetVfx.hammerWindup(c); }
     @Override public void release(AbilityRuntime.Cast c) {
+        c.offensiveAction();
         int tier = RivetInertia.tier(c.player);
         boolean inertia = tier > 0;
         boolean plunge = inertia && !c.player.onGround() && c.player.getXRot() >= 35;

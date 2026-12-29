@@ -314,7 +314,8 @@ public final class RefractionPrisms {
         LivingEntity bestTarget = level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(origin, origin).inflate(refractedRange),
                 t -> SkillTargets.enemy(c.player, t)
-                        && VisionSystem.canSee(c.player, t) && !t.isInvisibleTo(c.player))
+                        && (VisionSystem.tactical(c.player) ? VisionSystem.canLock(c.player, t)
+                            : VisionSystem.canSee(c.player, t) && !t.isInvisibleTo(c.player)))
                 .stream()
                 .filter(t -> {
                     Vec3 center = t.getBoundingBox().getCenter();
@@ -372,6 +373,7 @@ public final class RefractionPrisms {
                 || !attacker.hasLineOfSight(interaction)) {
             return true;
         }
+        com.myriad.combat.BasicAttackSystem.released(attacker);
         attacker.resetAttackStrengthTicker();
         attacker.swing(InteractionHand.MAIN_HAND, attacker.getMainHandItem().getAttackAnimation(), false);
         registerHit(matched, attacker, "melee:" + attacker.getUUID() + ":" + attacker.level().getGameTime());
@@ -408,6 +410,7 @@ public final class RefractionPrisms {
             }
         }
         if (best == null) return false;
+        com.myriad.combat.BasicAttackSystem.released(attacker);
         attacker.resetAttackStrengthTicker();
         attacker.swing(InteractionHand.MAIN_HAND, attacker.getMainHandItem().getAttackAnimation(), false);
         registerHit(best, attacker, "melee:" + attacker.getUUID() + ":" + attacker.level().getGameTime());

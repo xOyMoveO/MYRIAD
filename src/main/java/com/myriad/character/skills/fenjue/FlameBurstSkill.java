@@ -64,6 +64,7 @@ public final class FlameBurstSkill extends AbilitySkill {
         FurnaceHeat.touch(c.player);
         FlameMajorAudio.burstCharge(c);
         FlameSkillPresentation.mobileBurst(c, () -> {
+            c.offensiveAction();
             FlameMajorAudio.burstRelease(c);
             Vec3 center = c.player.position();
             if (FurnaceHeat.isRedBlade(c.player)) {

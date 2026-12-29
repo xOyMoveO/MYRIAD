@@ -63,6 +63,7 @@ public final class WarBladeSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         boolean empoweredShield = ChixiaoValor.valor(c.player) >= ChixiaoValor.EMPOWERED_THRESHOLD;
         ChixiaoValor.ensureAtLeast(c.player, VALOR_FLOOR);
 

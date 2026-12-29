@@ -3,6 +3,8 @@ package com.myriad.game.ai.engine;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.TacticalSupplySystem.DeviceView;
+import com.myriad.game.lane.VisionSystem.BrushInfo;
 import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.game.signal.TeamSignals.MapOrder;
 import java.util.List;
@@ -36,7 +38,42 @@ public record AiObservation(
         List<Vec3> visibleEmplacements,
         List<MapOrder> mapOrders,
         List<AiDangerZone> dangerZones,
-        List<AiAllyEffects.View> benefits) {
+        List<AiAllyEffects.View> benefits,
+        Scouting scouting) {
+
+    /** Enemy devices are seat-local observations. Do not publish them with team plans. */
+    public record Scouting(List<BrushInfo> brushes, List<Vec3> wards, List<DeviceView> devices) {
+        public static final Scouting NONE = new Scouting(List.of(), List.of(), List.of());
+        public Scouting {
+            brushes = List.copyOf(brushes);
+            wards = List.copyOf(wards);
+            devices = List.copyOf(devices);
+        }
+
+        public static Vec3 center(BrushInfo brush) {
+            return Vec3.atBottomCenterOf(brush.min()).lerp(Vec3.atBottomCenterOf(brush.max()), .5);
+        }
+
+        public String brushAt(Vec3 point) {
+            for (var brush : brushes) {
+                var lo = brush.min();
+                var hi = brush.max();
+                if (point.x >= lo.getX() && point.x < hi.getX() + 1
+                        && point.y >= lo.getY() && point.y < hi.getY() + 1
+                        && point.z >= lo.getZ() && point.z < hi.getZ() + 1) return brush.id();
+            }
+            return null;
+        }
+    }
+
+    public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
+            List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
+            List<HazardView> visibleHazards, List<SignalView> teamSignals, ArenaContext arena, List<EnemyCue> enemyCues,
+            OwnerHints hints, List<Vec3> actors, List<Vec3> emplacements, List<MapOrder> mapOrders,
+            List<AiDangerZone> dangerZones, List<AiAllyEffects.View> benefits) {
+        this(tick, self, allies, visibleEnemies, objectives, camps, visibleBarriers, visibleHazards, teamSignals,
+                arena, enemyCues, hints, actors, emplacements, mapOrders, dangerZones, benefits, Scouting.NONE);
+    }
 
     public AiObservation(long tick, SelfState self, List<AllyHeroView> allies, List<EnemyHeroView> visibleEnemies,
             List<ObjectiveView> objectives, List<CampView> camps, List<BarrierView> visibleBarriers,
@@ -96,7 +133,7 @@ public record AiObservation(
     public AiObservation withSelf(SelfState liveSelf) {
         return new AiObservation(tick, liveSelf, allies, visibleEnemies, objectives, camps, visibleBarriers,
                 visibleHazards, teamSignals, arena, enemyCues, ownerHints, visibleActors, visibleEmplacements, mapOrders,
-                dangerZones, benefits);
+                dangerZones, benefits, scouting);
     }
 
     public boolean nearDanger(Vec3 point, double margin) {

@@ -30,6 +30,13 @@ final class AiRouteEstimate {
         return bound(grid, from, target, range, estimate);
     }
 
+    static double returnToLane(AiObservation obs, Vec3 camp) {
+        double projection = AiMacroPlanner.distanceToLane(obs, camp);
+        var grid = AiArenaNavGrid.active();
+        if (grid == null || obs.scouting().brushes().isEmpty()) return projection;
+        return grid.returnDistance(camp, projection);
+    }
+
     private static double bound(AiArenaNavGrid grid, Vec3 start, Vec3 target, double range, double estimate) {
         double dx = target.x - start.x, dz = target.z - start.z;
         boolean acrossX = Math.abs(dx) > Math.abs(dz);

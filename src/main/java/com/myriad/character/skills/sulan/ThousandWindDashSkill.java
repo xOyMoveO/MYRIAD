@@ -401,6 +401,7 @@ public final class ThousandWindDashSkill extends AbilitySkill {
             return;
         }
         run.lastTick = c.now();
+        c.offensiveAction();
         beginLeg(run, 0, ActionTime.multiplier(player.getUUID(), c.now()));
         if (!run.ended) {
             c.whileActive(CHAIN_TIMEOUT_REAL_TICKS, age -> tickChain(run), () -> onChainCancelled(run));

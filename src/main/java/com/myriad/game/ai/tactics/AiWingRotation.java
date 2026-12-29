@@ -2,6 +2,8 @@ package com.myriad.game.ai.tactics;
 
 import static com.myriad.game.ai.tactics.AiTeamCoordinator.countNearbyActiveEnemies;
 
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiObservation.CampView;
 import com.myriad.game.ai.engine.AiTerritorySafety;
@@ -65,7 +67,7 @@ final class AiWingRotation {
 
                 // On return we share income before reaching the lane centre. Only
                 // budget a fraction of a neighbouring camp until we can see it.
-                double back = Math.max(0, AiMacroPlanner.distanceToLane(obs, at) - (LaneSystem.MINION_REWARD_RADIUS - 6));
+                double back = Math.max(0, AiRouteEstimate.returnToLane(obs, at) - (LaneSystem.MINION_REWARD_RADIUS - 6));
                 double clear = type.isMediumMonster() ? 170 : 100;
                 double cost = eta + wait + clear + back * 20 / 5.4;
                 double value = AiLaneEconomy.campXp(obs, type);
@@ -97,14 +99,31 @@ final class AiWingRotation {
         return best;
     }
 
+    static CampView simpleTrip(AiObservation obs, long now) {
+        if (!canSpareSeat(obs)) return null;
+        var self = obs.self();
+        for (var ally : obs.allies()) {
+            var seat = AiMatchRuntime.seat(ally.id());
+            if (seat == null || !seat.isAi()) continue;
+            if (seat.difficulty() != AiDifficulty.EASY) return null;
+            int other = AiTeamCoordinator.roamRank(ally.role()), own = AiTeamCoordinator.roamRank(self.role());
+            if (other < own || other == own && ally.id().compareTo(self.playerId()) < 0) return null;
+        }
+        var site = AiTeamCoordinator.findBestOwnSideCamp(obs, self.faction(), self.pos(), self.level(), now, true);
+        if (site == null || AiTeamCoordinator.isHeavyCamp(site.typeId())
+                || mustReturn(obs, site.pos()) || AiRouteEstimate.distance(obs, self.pos(), site.pos(), 3) > 55)
+            return null;
+        return site;
+    }
+
     private static boolean available(CampView c, Map<String, Long> timers, long now) {
         return c.alive() || timers.getOrDefault(c.spawnPointId(), c.respawnAtTick()) <= now + 240;
     }
 
-    private static boolean onWing(AiObservation obs, Vec3 pos) {
+    static boolean onWing(AiObservation obs, Vec3 pos) {
         if (AiMacroPlanner.distanceToLane(obs, pos) < 12) return false;
         for (var camp : obs.camps()) {
-            if (!camp.riftCrab() && pos.distanceToSqr(camp.pos()) < 32 * 32) return true;
+            if (pos.distanceToSqr(camp.pos()) < 32 * 32) return true;
         }
         return false;
     }
@@ -118,6 +137,12 @@ final class AiWingRotation {
      * player out while another teammate is already working a different camp. */
     static boolean mustReturn(AiObservation obs, Vec3 target) {
         if (obs.nearDanger(target, .6) || countNearbyActiveEnemies(obs, target, 16) > 0) return true;
+        if (!obs.scouting().brushes().isEmpty()) {
+            if (!canSpareSeat(obs)) return true;
+            var outer = pressuredTower(obs);
+            if (outer != null && (outer.hpRatio() < .5 || countNearbyActiveEnemies(obs, outer.pos(), 21) >= 2))
+                return true;
+        }
         for (var ally : obs.allies()) {
             if (!ally.alive()) continue;
             if (ally.pos().distanceToSqr(obs.self().pos()) <= 52 * 52
@@ -128,6 +153,17 @@ final class AiWingRotation {
             }
         }
         return false;
+    }
+
+    /** No assumptions about a human player's next input. A teammate in the jungle
+     * or on the island is not a second lane defender even if standing near a wall. */
+    static boolean canSpareSeat(AiObservation obs) {
+        int ready = 0;
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.immobilized() || ally.hpRatio() < .48 || onWing(obs, ally.pos())) continue;
+            if (AiMacroPlanner.distanceToLane(obs, ally.pos()) <= 15) ready++;
+        }
+        return ready >= 2;
     }
 
     private static boolean needsHelp(AiObservation obs, Vec3 point, float hp, boolean pinned) {
@@ -150,7 +186,8 @@ final class AiWingRotation {
             if (point == null ? AiMacroPlanner.distanceToLane(obs, ally.pos()) <= 15
                     : ally.pos().distanceToSqr(point) <= 27 * 27) defenders++;
         }
-        return defenders > 0 && (point == null || defenders > countNearbyActiveEnemies(obs, point, 18));
+        int required = obs.scouting().brushes().isEmpty() ? 1 : 2;
+        return defenders >= required && (point == null || defenders > countNearbyActiveEnemies(obs, point, 18));
     }
 
     private static AiObservation.ObjectiveView pressuredTower(AiObservation obs) {

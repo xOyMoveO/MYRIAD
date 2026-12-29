@@ -64,6 +64,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
         CovenantLink.casting(c);
         LivingEntity primary = c.target(RANGE, false);
         if (primary == null) return;
+        c.offensiveAction();
         WarSpiritHandCues.cast(c);
         com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.PURSUE, 10);
 
@@ -170,7 +171,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 && hasClearSight(c, origin.add(0, 1.0, 0), primary)) {
             return primary;
         }
-        return c.enemies(origin, MIRROR_RANGE).stream()
+        return c.enemies(origin, MIRROR_RANGE).stream().filter(c::canAcquire)
                 .filter(c::hero)
                 .filter(e -> hasClearSight(c, origin.add(0, 1.0, 0), e))
                 .min(Comparator.comparingDouble(e -> e.position().distanceToSqr(origin)))

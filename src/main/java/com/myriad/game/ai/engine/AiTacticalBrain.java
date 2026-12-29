@@ -119,6 +119,7 @@ public final class AiTacticalBrain implements AiSeatController {
     private long macroEvaluations, microEvaluations, deferredMacros, deferredMicros;
     private long nextJumpDecision;
     private final AiAreaAvoidance areaAvoidance = new AiAreaAvoidance();
+    private final AiScouting scouting = new AiScouting();
     private final AiBenefitMovement benefits = new AiBenefitMovement();
 
     public AiTacticalBrain(MatchSeat seat, long seed) {
@@ -207,6 +208,14 @@ public final class AiTacticalBrain implements AiSeatController {
                     return;
                 }
             }
+            boolean mustMove = macroAdvisor != null && (macroAdvisor.isDefendingBase()
+                    || macroAdvisor.isDisengaging() || macroAdvisor.isRecoveringToFountain()
+                    || macroAdvisor.isDedicatedPveTask() && nearOccupiedCamp(effectiveObs));
+            if (scouting.tick(player, effectiveObs, reactionBuffer, cachedMicro, navigator, motion,
+                    actions, mustMove, gameTime)) {
+                legitimatelyWaiting = true;
+                return;
+            }
             HeroCombatPlugin.AimAndMoveOverride combatOverride = heroPlugin != null
                     ? heroPlugin.prepareAimAndMove(player, seat, effectiveObs, reactionBuffer, cachedMicro, gameTime)
                     : HeroCombatPlugin.AimAndMoveOverride.NONE;
@@ -290,7 +299,8 @@ public final class AiTacticalBrain implements AiSeatController {
                     && cachedMicro.stance() != AiMicroEngine.Stance.RETREAT) {
                 double dist = player.position().distanceTo(aimPoint);
                 if (dist <= (effectiveObs.self().role().isRanged() ? 14.5 : 3.4)) {
-                    actions.basicAttack(player);
+                    if (tracked != null && tracked.isCurrentlyVisible() && tracked.hasLineOfSight
+                            && AiPerceptionBuilder.mayCommitTarget(player, tracked.id)) actions.basicAttack(player);
                 }
             }
         } finally {
@@ -308,6 +318,13 @@ public final class AiTacticalBrain implements AiSeatController {
                 }
             }
         }
+    }
+
+    private static boolean nearOccupiedCamp(AiObservation obs) {
+        for (var camp : obs.camps()) {
+            if (camp.alive() && camp.pos().distanceToSqr(obs.self().pos()) < 14 * 14) return true;
+        }
+        return false;
     }
 
     private void refreshDecisions(AiHeroPlayer player, AiObservation obs, MatchSeat seat, long now, boolean allowPlan) {
@@ -428,6 +445,7 @@ public final class AiTacticalBrain implements AiSeatController {
     private void resetLife(boolean waiting) {
         reactionBuffer.resetForNewLife();
         areaAvoidance.reset();
+        scouting.reset();
         benefits.reset();
         navigator.reset();
         microEngine.reset();
@@ -462,7 +480,7 @@ public final class AiTacticalBrain implements AiSeatController {
         return legitimatelyWaiting || !player.isAlive() || player.isSpectator();
     }
 
-    private static AiReactionBuffer.AimAngles directAimAngles(Vec3 eyePos, Vec3 targetPoint) {
+    static AiReactionBuffer.AimAngles directAimAngles(Vec3 eyePos, Vec3 targetPoint) {
         Vec3 d = targetPoint.subtract(eyePos);
         double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
         float yaw = (float) (net.minecraft.util.Mth.atan2(d.z, d.x) * (180.0 / Math.PI)) - 90.0f;

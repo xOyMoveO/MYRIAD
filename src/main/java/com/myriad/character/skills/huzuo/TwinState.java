@@ -85,6 +85,16 @@ public final class TwinState {
         if (e instanceof ActorEntity a && a.state!=null) return a.state.p;
         return e instanceof ServerPlayer hero?hero:null;
     }
+    /** Server-side visibility subjects only. Never publish the ownership or reserves to an opponent. */
+    public static List<ActorEntity> actors(ServerPlayer owner) {
+        var state = ACTIVE.get(owner.getUUID());
+        if (state == null || state.p != owner || state.level != owner.level()) return List.of();
+        var result = new ArrayList<ActorEntity>();
+        if (state.actor != null && state.actor.isAlive()) result.add(state.actor);
+        for (var paper : state.company.papers) if (paper.actor().isAlive()) result.add(paper.actor());
+        return List.copyOf(result);
+    }
+
     /** Opponents see the same costumes on the reserve and the paper actors. Do not expose
      * identity, owner-side flags, health or even a preferred ordering to the observer. */
     public static List<Vec3> visibleActors(ServerPlayer viewer, ServerPlayer owner) {
@@ -99,10 +109,15 @@ public final class TwinState {
         return List.copyOf(points);
     }
 
+    private static boolean visibleBody(ServerPlayer viewer, ActorEntity body) {
+        return VisionSystem.tactical(viewer) ? VisionSystem.canSee(viewer, body)
+                : VisionSystem.canSeePosition(viewer, body.position());
+    }
+
     private static void addVisibleActor(ServerPlayer viewer, ActorEntity body, List<Vec3> points) {
-        if (body != null && SkillTargets.enemy(viewer, body) && !body.isInvisibleTo(viewer)
+        if (body != null && SkillTargets.enemy(viewer, body) && !VisionSystem.invisibleTo(viewer,body)
                 && viewer.distanceToSqr(body) <= VisionSystem.PLAYER_VISION_RADIUS * VisionSystem.PLAYER_VISION_RADIUS
-                && VisionSystem.canSeePosition(viewer, body.position()) && viewer.hasLineOfSight(body)) {
+                && visibleBody(viewer, body) && viewer.hasLineOfSight(body)) {
             points.add(body.getBoundingBox().getCenter());
         }
     }
@@ -404,7 +419,7 @@ public final class TwinState {
         }
     }
     private void costume(ServerPlayer viewer,ActorEntity body,boolean form,boolean ally) {
-        if (viewer.distanceToSqr(body)<=96*96 && (ally || VisionSystem.canSeePosition(viewer,body.position())))
+        if (viewer.distanceToSqr(body)<=96*96 && (ally || visibleBody(viewer, body)))
             Packets.sendToPlayer(viewer,new TwinPosePayload(body.getId(),form,ally && body.paper(),false));
     }
     int cd(int i,boolean forWei) { return data.getCooldown(node(i).getId()+(wei==forWei?"":"_reserve")); }

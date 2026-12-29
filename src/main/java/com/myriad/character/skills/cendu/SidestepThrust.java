@@ -219,6 +219,7 @@ public final class SidestepThrust extends CenduSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         consumeCharge(c);
         Vec3 forward = SpearCombat.aimFlat(c);
         CenduAudio.play(c.player, "silk", .62f, false);
@@ -242,8 +243,8 @@ public final class SidestepThrust extends CenduSkill {
                 c.player.getBoundingBox().inflate(STRIKE_RANGE + 1.0),
                 target -> SkillTargets.enemy(c.player, target)
                         && !(target instanceof DefenseTowerEntity)
-                        && !target.isInvisibleTo(c.player)
-                        && VisionSystem.canSee(c.player, target));
+                        && (VisionSystem.tactical(c.player) ? VisionSystem.canLock(c.player, target)
+                            : !target.isInvisibleTo(c.player) && VisionSystem.canSee(c.player, target)));
         for (var target : candidates) {
             var box = target.getBoundingBox();
             Vec3 point = new Vec3(

@@ -58,8 +58,12 @@ final class OverheadSamples {
                     : unit instanceof LaneMinionEntity ? Kind.MINION : type == null ? Kind.DUMMY
                     : type.isLargeBoss() ? Kind.BOSS : Kind.MONSTER;
             if (kind == Kind.DUMMY && !JiarenManager.mayEdit(eye, unit)) continue;
+            // Towers and crystals sit on raised plinths. Test the exposed structure,
+            // not a second ray through the plinth to its foot. Keep personal LOS mandatory.
+            var sample = unit instanceof DefenseTowerEntity && VisionSystem.tactical(eye)
+                    ? unit.getEyePosition() : unit.position();
             if (!kind.visible(eye.distanceToSqr(unit)) || unit.isInvisibleTo(eye)
-                    || !eye.hasLineOfSight(unit) || !VisionSystem.canSeePosition(eye, unit.position())) continue;
+                    || !eye.hasLineOfSight(unit) || !VisionSystem.canSeePosition(eye, sample)) continue;
             boolean ally = false;
             float hp, max;
             int flags = 0;

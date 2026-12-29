@@ -47,6 +47,7 @@ public final class RainbowShell extends AbilitySkill {
     }
     @Override public boolean hasOwnCastSound(){return true;}
     @Override public void release(AbilityRuntime.Cast c){
+        c.offensiveAction();
         var p=c.player;var direction=YikeStance.active(p)?YikeStance.aim(p):p.getLookAngle();
         double range=YikeStance.shotRange(p),speed=YikeStance.shotSpeed(p),radius=YikeStance.shotRadius(p);
         float damage=DAMAGE.value(c)*YikeStance.multiplier(p);

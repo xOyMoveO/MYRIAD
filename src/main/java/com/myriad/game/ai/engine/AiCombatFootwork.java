@@ -23,6 +23,33 @@ final class AiCombatFootwork {
         nextFeint = 0;
     }
 
+    /** The last observed heading can suggest an exit, never an occupant. Screen
+     * the entrance if alone. A healthy second melee seat can cover the far side. */
+    static Vec3 checkBrushExit(AiObservation obs, AiDifficulty tier, AiReactionBuffer.TrackedEnemy lost, Vec3 fallback) {
+        if (tier == AiDifficulty.EASY || !lost.hasLineOfSight || obs.self().role().isRanged()
+                || lost.vanishReason != AiReactionBuffer.VanishReason.BRUSH_OR_CORNER) return fallback;
+        Vec3 heading = lost.lastKnownVel.multiply(1, 0, 1);
+        if (heading.horizontalDistanceSqr() < .0025) return fallback;
+        var here = obs.self().pos();
+        for (var brush : obs.scouting().brushes()) {
+            var center = AiObservation.Scouting.center(brush);
+            var toward = center.subtract(lost.lastKnownPos);
+            if (toward.lengthSqr() > 25 || toward.dot(heading) <= 0) continue;
+            var entry = lost.lastKnownPos.add(heading.normalize().scale(Math.min(3, toward.horizontalDistance())));
+            if (!brush.id().equals(obs.scouting().brushAt(entry))) continue;
+            boolean covered = tier == AiDifficulty.HARD && obs.self().hpRatio() >= .65 && obs.allies().stream()
+                    .anyMatch(a -> a.alive() && !a.immobilized() && a.hpRatio() >= .45
+                            && a.pos().distanceToSqr(center) <= 12 * 12);
+            Vec3 edge = covered ? center.add(heading.normalize().scale(3)) : keepDistance(here, center, 3.5);
+            var grid = AiArenaNavGrid.active();
+            if (grid == null || !grid.isPointFineConnected(here, edge) || obs.nearDanger(edge, 1)
+                    || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, edge)
+                    || AiTerritorySafety.isInEnemyDefenseDanger(obs, edge)) return fallback;
+            return edge;
+        }
+        return fallback;
+    }
+
     Vec3 position(AiObservation obs, AiDifficulty diff, AiReactionBuffer.TrackedEnemy target,
             AiObservation.AllyHeroView protectedAlly, AiTeamCoordinator.TeamPlan plan, long now) {
         var self = obs.self();

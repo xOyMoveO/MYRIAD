@@ -34,6 +34,7 @@ public final class BriarSeedSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         StaffHandCues.release(c);
         com.myriad.network.payload.WeaponPosePayload.aimed(c.player,
                 com.myriad.network.payload.WeaponPosePayload.Move.PURSUE, 12, c.forward(1));

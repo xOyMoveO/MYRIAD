@@ -46,6 +46,12 @@ public final class SkillTargets {
                 && !com.myriad.character.skills.yinzhe.GuBeetle.allied(caster,target);
     }
 
+    /** Extra fog gate for automatic picks. Retain each attack's existing team, geometry and range rules. */
+    public static boolean canAcquire(ServerPlayer caster, Entity target) {
+        return !com.myriad.game.lane.VisionSystem.tactical(caster)
+                || com.myriad.game.lane.VisionSystem.canLock(caster, target);
+    }
+
     public static boolean enemy(ServerPlayer caster, Entity target) {
         return alive(target) && hostile(caster, target);
     }

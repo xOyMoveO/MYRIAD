@@ -182,6 +182,7 @@ public final class MinimapOverlay {
         if (data.sightSession() > 0) FOG.draw(gui, view, intel, Option.MAP_LOW.on());
         gui.pose().popMatrix();
         var labels = compact ? layout.new Labels() : null;
+        var camps = layout.campPins(projection, data.markers());
         // Anonymous minions never borrow another unit’s history. Facilities and portraits stay above the wave.
         for (int layer = 0; layer < 3; layer++) for (var marker : data.markers()) {
             int kind = marker.kind();
@@ -191,7 +192,8 @@ public final class MinimapOverlay {
             if (layer != (wave ? 0 : fountain ? 2 : 1)) continue;
             var anchor = view.project(projection, marker.x(), marker.z());
             if (anchor == null) continue;
-            var pos = layout.center(anchor);
+            var camp = kind == NetworkSetup.MinimapMarker.CAMP ? camps.get(marker) : null;
+            var pos = camp == null ? layout.center(anchor) : camp.center();
             if (compact && !wave) {
                 if (fountain) pos = label(gui, labels, pos, 5, MapPalette.side(marker.factionId()));
                 else labels.reserve(pos, kind == 5 ? 7 : 6);
@@ -202,7 +204,7 @@ public final class MinimapOverlay {
             else renderMarker(gui, marker, projection, 0, 0, width, height);
             gui.pose().popMatrix();
         }
-        if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel, labels);
+        if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel, labels, camps);
         else for (var marker : data.markers()) {
             if (marker.kind() > 1) continue;
             var anchor = view.project(projection, marker.x(), marker.z());

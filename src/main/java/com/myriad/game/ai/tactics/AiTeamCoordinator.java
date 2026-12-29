@@ -243,7 +243,7 @@ public final class AiTeamCoordinator {
                 && !AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, focus.pos, 0.5)
                 && (hard || focus.commitAllIn || "exposed_support".equals(focus.reason));
         if (pincerWindow && !outerPressure && powerRatio >= (hard ? 0.80f : 0.95f)) {
-            TeamMember flanker = pickBestFlanker(aliveTeam, focus.pos);
+            TeamMember flanker = pickBestFlanker(eligible, focus.pos);
             if (flanker != null) {
                 AiArenaNavGrid grid = AiArenaNavGrid.active();
                 if (grid != null) {
@@ -330,6 +330,8 @@ public final class AiTeamCoordinator {
         AiObservation.CampView assignedCamp = null;
         if (elapsed <= obs.arena().tempo().firstWaveTicks()) {
             if (!outerPressure && jungler != null && aliveTeam.size() >= 2
+                    && (obs.scouting().brushes().isEmpty() || aliveTeam.size() == 3
+                        && aliveTeam.stream().noneMatch(m -> m != jungler && AiWingRotation.onWing(obs, m.pos())))
                     && countNearbyActiveEnemies(obs, jungler.pos, 15) == 0) {
                 assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
             }
@@ -707,14 +709,15 @@ public final class AiTeamCoordinator {
 
             // Arriving before the next wave is insufficient. Include the shortest
             // walk back to the actual lane, spawn wait, and a basic clear allowance.
-            double returnDistance = AiMacroPlanner.distanceToLane(obs, c.pos());
+            double returnDistance = AiRouteEstimate.returnToLane(obs, c.pos());
+            if (!Double.isFinite(returnDistance)) continue;
             double tripTicks = (walkDist + returnDistance) * (20.0 / 5.4) + waitTicks + (heavy ? 10 : 7) * 20;
             if (!opening && tripTicks > travelBudget) continue;
 
             // Bonus for paired camps (e.g. two small monsters ~7-10b apart) so the jungler sweeps both in one trip!
             boolean hasNearbyPartner = false;
             for (var other : obs.camps()) {
-                if (other == c || other.riftCrab() || isHeavyCamp(other.typeId()) && level < 4) continue;
+                if (other == c || other.riftCrab() || heavy || isHeavyCamp(other.typeId())) continue;
                 if (other.pos().distanceToSqr(c.pos()) <= 256.0
                         && (other.alive() || (allowPreSpawn && other.respawnAtTick() > 0L
                                 && other.respawnAtTick() - now <= 24 * 20L))) {

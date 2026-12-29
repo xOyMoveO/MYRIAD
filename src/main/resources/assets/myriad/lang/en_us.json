@@ -1758,9 +1758,14 @@
   "skill.myriad.mana_pill": "Spiritflow Pill",
   "item.myriad.blood_pill.desc": "Restores %2$s + %3$s%% max health each second for %1$s seconds. Each pulse restores %5$s%% of that amount if you were in combat no more than %4$s seconds ago. Ends at full health or on death. You can take another when the effect ends.",
   "item.myriad.mana_pill.desc": "Restores %2$s + %3$s%% max mana each second for %1$s seconds. Ends at full mana or on death. You can take another when the effect ends.",
-  "item.myriad.spirit_snare.desc": "Lasts 90 seconds. Triggering enemies are slowed and revealed; maximum three active.",
-  "item.myriad.scout_totem.desc": "Single-use consumable. Right-click to place a scout totem; lasts 120 seconds and reveals enemies within 20 blocks.",
-  "item.myriad.true_sight_charm.desc": "Single-use active consumable. Reveals targets within 15 blocks for 10 seconds.",
+  "message.myriad.dismantle.done": "Enemy device dismantled",
+  "message.myriad.dismantle.interrupted": "Damage interrupted dismantling",
+  "message.myriad.dismantle.cancelled": "Dismantling stopped",
+  "message.myriad.dismantle.progress": "Dismantling  %s%%",
+  "message.myriad.dismantle.aim": "Sneak and aim at the device for 1 second to dismantle it",
+  "item.myriad.spirit_snare.desc": "Lasts 90 seconds, up to three active. Slows the first enemy with Slowness III for 3 seconds and reveals them for 5 seconds. True Sight allows detection and removal on tactical brush maps.",
+  "item.myriad.scout_totem.desc": "Place within 6 blocks for 20 blocks of vision over 120 seconds. Two per player. On tactical brush maps, scout enemies inside brush from the same patch with clear sight.",
+  "item.myriad.true_sight_charm.desc": "Detect stealth within 15 blocks for 10 seconds. On tactical brush maps, share detection with your team. Sneak and aim at an enemy device within 4 blocks for 1 second to dismantle it. Damage interrupts.",
   "message.myriad.supply_match_only": "Tactical supplies can only be used in a match or training mode.",
   "message.myriad.supply_cannot_use": "You cannot use that pill right now.",
   "message.myriad.blood_pill_used": "Rejuvenation Pill: restores %2$s + %3$s%% max health each second for %1$s seconds. Each pulse restores %5$s%% of that amount if you were in combat no more than %4$s seconds ago.",
@@ -4791,5 +4796,8 @@
   "myriad.lab.waiting": "Waiting for level %s from server",
   "myriad.lab.wallet": "Gold %s   Mana %s",
   "myriad.lab.warn": "Reset skills. Keep purchases.",
-  "myriad.lab.xpHint": "Clear progress towards your next level. Keep your current level, skill choices and purchases."
+  "myriad.lab.xpHint": "Clear progress towards your next level. Keep your current level, skill choices and purchases.",
+  "hud.myriad.brush.concealed": "Concealed in brush",
+  "hud.myriad.brush.revealed": "Revealed",
+  "hud.myriad.brush.stealth": "Stealthed"
 }

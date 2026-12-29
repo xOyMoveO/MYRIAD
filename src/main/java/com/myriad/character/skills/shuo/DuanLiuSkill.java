@@ -22,6 +22,7 @@ public final class DuanLiuSkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound(){return true;}
     @Override public void release(AbilityRuntime.Cast c){
         if(ShuoCombat.drawn(c.player)){
+            c.offensiveAction();
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,5);
             ShuoVisuals.slash(c,DRAWN_RANGE,100,0);
             var first=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),DRAWN_RANGE,100,DOUBLE_SLASH.value(c),0,0,0);

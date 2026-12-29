@@ -62,6 +62,7 @@ public final class ShadowShieldSkill extends AbilitySkill {
     @Override public void present(Cast c){NightVisuals.shield(c);
         NightSkillPresentation.play(c, NightSkillViewPayload.SHIELD, 14);}
     @Override public void release(Cast c){
+        c.offensiveAction();
         AbilityRuntime.cleanseControls(c.player, false);
         c.haste(HASTE_RATE, HASTE_TICKS);
         c.player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, INVIS_TICKS, 0, false, false, true));

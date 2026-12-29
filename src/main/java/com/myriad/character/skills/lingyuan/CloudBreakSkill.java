@@ -59,6 +59,7 @@ public final class CloudBreakSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         Vec3 startPos = c.player.position();
         Vec3 dir = c.forward(1);
         SwordVisuals.placement(c, EmbeddedSwords.embed(c.player, startPos, startPos), SwordVisuals.DASH_START);

@@ -54,6 +54,7 @@ public final class SpiritBindSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         InkCastCues.release(c);
         InkVisuals.soundAt(c, c.player.getEyePosition(), SoundEvents.BOOK_PAGE_TURN, 0.58f, 1.08f);
         float baseDamage = DAMAGE.value(c);

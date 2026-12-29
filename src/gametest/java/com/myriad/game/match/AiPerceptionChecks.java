@@ -22,7 +22,10 @@ import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
+import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.MonsterType;
@@ -32,6 +35,7 @@ import com.myriad.game.lobby.QueueLobby;
 import com.myriad.player.ModShieldSystem;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModItems;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -88,6 +92,7 @@ public final class AiPerceptionChecks {
             target.setPos(336.5, 64, 92.5);
             checkVisibleCues(suite, viewers, target);
             checkPhysicalCover(suite, viewers, target);
+            checkDeviceResponse(suite, viewers, target);
             checkCampKnowledge(suite, viewers, target, crab);
             for (var viewer : viewers) {
                 if (AiMatchRuntime.seat(viewer.getUUID()).difficulty() == AiDifficulty.EASY) continue;
@@ -224,7 +229,10 @@ public final class AiPerceptionChecks {
         suite.check(point != null && observe(viewer).visibleEmplacements().equals(List.of(point)), "deployed cannon");
         viewer.setPos(point.x - 2.3, 64, point.z);
         owner.setPos(336.5, 64, 52.5);
-        suite.check(observe(viewer).visibleEmplacements().isEmpty(), "hidden caster withholds OrbitView");
+        var isolatedGun = observe(viewer);
+        suite.check(isolatedGun.visibleEmplacements().equals(List.of(point))
+                        && isolatedGun.cueFor(owner.getUUID()) == null,
+                "exposed emplacement never identifies a hidden operator");
         owner.setPos(338.5, 64, 92.5);
         wall(viewer.level(), true);
         suite.check(observe(viewer).visibleEmplacements().isEmpty(), "wall hides the gun");
@@ -273,16 +281,70 @@ public final class AiPerceptionChecks {
         target.setInvisible(true);
         checkHidden(suite, viewers, "during stealth");
         target.setGlowingTag(true);
-        suite.check(observe(viewers.getFirst()).cueFor(id) != null, "public reveal restores silhouette");
-        checkLocationOnly(suite, viewers.getFirst(), target, "glowing silhouette");
+        checkHidden(suite, viewers, "glow cannot override skill stealth");
         target.setGlowingTag(false);
         target.setInvisible(false);
         target.setPos(336.5, 64, 52.5);
         for (var viewer : viewers) viewer.setPos(324.5, 64, 52.5);
         suite.check(VisionSystem.brushAt(target.position()) != null, "fixture brush exists");
         checkHidden(suite, viewers, "inside another brush");
+        var stop = hiddenTrace(suite, viewers, target, Vec3.ZERO);
+        var reverse = hiddenTrace(suite, viewers, target, new Vec3(-.12, 0, 0));
+        var turn = hiddenTrace(suite, viewers, target, new Vec3(0, 0, .12));
+        suite.check(stop.equals(reverse) && stop.equals(turn),
+                "mixed-tier team calls, aim, blind casts and movement ignore hidden changes inside a real brush");
+        target.setPos(336.5, 64, 52.5);
+        target.setDeltaMovement(Vec3.ZERO);
         checkBrushVision(suite, viewers, target);
         for (var viewer : viewers) viewer.setPos(324.5, 64, 92.5);
+    }
+
+    private record Sample(AiTeamCoordinator.TeamPlan team, AiMacroPlanner.Plan route,
+                          AiMicroEngine.Decision action, AiReactionBuffer.AimAngles aim) {}
+
+    /** Rebuild the mixed team from a common seed. The target really moves in
+     * the fixture; only the AI inputs are replayed against a fixed world clock. */
+    private static List<Sample> hiddenTrace(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers,
+                                             AiHeroPlayer target, Vec3 hiddenVelocity) {
+        AiTeamCoordinator.clearGlobal();
+        var seats = viewers.stream().map(p -> AiMatchRuntime.seat(p.getUUID())).toList();
+        var memories = seats.stream().map(s -> new AiReactionBuffer(s.difficulty(), 304)).toList();
+        var planners = seats.stream().map(s -> new AiMacroPlanner(null)).toList();
+        var controls = seats.stream().map(s -> new AiMicroEngine()).toList();
+        List<Sample> trace = new ArrayList<>();
+        try {
+            for (int i = 0; i < 47; i++) {
+                long now = target.level().getGameTime() + i;
+                Vec3 velocity = i < 19 ? new Vec3(.25, 0, 0) : hiddenVelocity;
+                target.setPos(i < 19 ? new Vec3(329.5 + i * .25, 64, 52.5)
+                        : new Vec3(334.25, 64, 52.5).add(velocity.scale(Math.min(16, i - 19))));
+                target.setDeltaMovement(velocity);
+                for (int j = 0; j < seats.size(); j++) {
+                    var viewer = viewers.get(j);
+                    var seat = seats.get(j);
+                    var memory = memories.get(j);
+                    var planner = planners.get(j);
+                    var raw = AiPerceptionBuilder.observe(target.level(), viewer, seat, now);
+                    suite.check((raw.cueFor(target.getUUID()) != null) == (i < 10),
+                            seat.difficulty() + " contact changes exactly at the brush edge " + i);
+                    memory.ingest(raw, now);
+                    var delayed = memory.latestAvailable();
+                    if (delayed == null) continue;
+                    planner.observe(delayed, seat, now);
+                    var frame = delayed.withSelf(raw.self());
+                    var plan = planner.evaluate(frame, memory, seat, now);
+                    var action = controls.get(j).evaluate(frame, memory, plan.goal(), false, false, planner.teamPlan(), now);
+                    var aim = action.aimPoint() == null ? null : memory.computeAim(action.focusEnemyId(),
+                            viewer.getEyePosition(), action.aimPoint(), action.aimVelocity(), 1.4);
+                    trace.add(new Sample(planner.teamPlan(), plan, action, aim));
+                }
+            }
+            suite.check(trace.stream().anyMatch(s -> s.action().blindCastOpportunity()),
+                    "hidden trace must actually exercise a blind cast window");
+            return trace;
+        } finally {
+            AiTeamCoordinator.clearGlobal();
+        }
     }
 
     private static void checkBrushVision(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers, AiHeroPlayer target) {
@@ -294,9 +356,22 @@ public final class AiPerceptionChecks {
                         && VisionSystem.brushAt(new Vec3(341, 64, 52)) == null,
                 "brush contains both corner blocks and excludes the next block");
         try {
+            scout.setPos(321.5, 64, 52.5);
             TacticalSupplySystem.tryUse(scout, new ItemStack(ModItems.TRUE_SIGHT_CHARM.get()), InteractionHand.OFF_HAND);
             checkTeamVision(suite, viewer, target, true, "true sight at its exact radius");
-            scout.setPos(324.49, 64, 52.5);
+            target.setInvisible(true);
+            for (var seat : viewers) {
+                var body = observe(seat).visibleEnemies().getFirst();
+                suite.check(body.id().equals(target.getUUID()) && body.lineOfSight()
+                                && AiPerceptionBuilder.mayCommitTarget(seat, body.id()),
+                        "team true sight and a personal clear shot authorize the same contact on each difficulty");
+            }
+            var released = observe(viewer);
+            scout.setPos(321.49, 64, 52.5);
+            suite.check(!AiPerceptionBuilder.mayCommitTarget(viewer, released.visibleEnemies().getFirst().id()),
+                    "final action cannot renew a stale lock after the only source leaves");
+            checkHidden(suite, viewers, "team sight revoked");
+            target.setInvisible(false);
             checkTeamVision(suite, viewer, target, false, "just beyond true sight");
             scout.setXRot(86);
             for (int x : new int[]{330, 334}) {
@@ -307,6 +382,12 @@ public final class AiPerceptionChecks {
                 suite.check(wards.size() == 1 && wards.getFirst().x == x + 0.5, "ward planted at " + x);
                 scout.setPos(viewer.position());
                 checkTeamVision(suite, viewer, target, x == 334, "ward must occupy the target brush");
+                suite.clock(level.getGameTime() + 10);
+                TacticalSupplySystem.tick(level);
+                checkTeamVision(suite, viewer, target, x == 334, "ward pulse cannot bypass the brush");
+                target.setInvisible(true);
+                checkHidden(suite, viewers, "ordinary totems never pierce skill stealth");
+                target.setInvisible(false);
             }
             for (var ally : viewers) ally.setPos(270.5, 64, 52.5);
             checkTeamVision(suite, viewer, target, true, "ward beyond player vision");
@@ -340,6 +421,8 @@ public final class AiPerceptionChecks {
             suite.check(shared.size() == 1 && shared.getFirst().id().equals(target.getUUID())
                     && !shared.getFirst().lineOfSight(), "scout reports opponent without opening a firing lane");
             suite.check(observe(scout).visibleEnemies().getFirst().lineOfSight(), "direct sight for the scout");
+            suite.check(!AiPerceptionBuilder.mayCommitTarget(viewers.getLast(), target.getUUID()),
+                    "team contact cannot authorize a new lock through a wall");
             checkLocationOnly(suite, viewers.getLast(), target, "teammate behind cover");
             scout.setXRot(86);
             TacticalSupplySystem.tryUse(scout, new ItemStack(ModItems.SCOUT_TOTEM.get()), InteractionHand.OFF_HAND);
@@ -355,6 +438,52 @@ public final class AiPerceptionChecks {
         } finally {
             wall(level, false);
             AbilityRuntime.untrackProjectile(flight);
+        }
+    }
+
+    /** Put the owner out of sight. Only the released display point may trigger
+     * the real bounded turn, crouch and server-side dismantle channel. */
+    private static void checkDeviceResponse(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers,
+            AiHeroPlayer owner) {
+        var level = owner.level();
+        var scout = viewers.stream().filter(p -> AiMatchRuntime.seat(p.getUUID()).difficulty() == AiDifficulty.HARD)
+                .findFirst().orElseThrow();
+        var seat = AiMatchRuntime.seat(scout.getUUID());
+        for (var ally : viewers) ally.setPos(310.5, 64, 92.5);
+        owner.setPos(336.5, 64, 92.5);
+        owner.setXRot(86);
+        scout.setPos(333.5, 64, 92.5);
+        scout.setDeltaMovement(Vec3.ZERO);
+        scout.motion().clearLifeState();
+        try {
+            TacticalSupplySystem.tryUse(owner, new ItemStack(ModItems.SCOUT_TOTEM.get()), InteractionHand.OFF_HAND);
+            owner.setPos(403.5, 64, 92.5);
+            var frame = observe(scout);
+            suite.check(frame.visibleEnemies().isEmpty() && frame.scouting().devices().size() == 1
+                    && observe(viewers.stream().filter(p -> p != scout).findFirst().orElseThrow())
+                            .scouting().devices().isEmpty(), "personal device discovery cannot reveal owner or inform distant ally");
+            var brain = new AiTacticalBrain(seat, 223).withMacroAdvisor((obs, memory, s, t) -> obs.self().pos());
+            int first = -1;
+            long start = level.getGameTime();
+            for (int i = 1; i < 50; i++) {
+                long t = start + i;
+                suite.clock(t);
+                brain.tick(scout, seat, scout.motion(), AiActionGateway.INSTANCE, t);
+                scout.tickAuthoritative(t);
+                if (scout.isShiftKeyDown() && first < 0) first = i;
+                TacticalSupplySystem.tick(level);
+                if (TacticalSupplySystem.wardPositions(level, Faction.DESTRUCTION).isEmpty()) {
+                    suite.check(first > brain.reactionBuffer().profile().minDelayTicks()
+                                    && i - first >= TacticalSupplySystem.DISMANTLE_TICKS,
+                            "no early reaction or shortened channel");
+                    return;
+                }
+            }
+            suite.check(false, "hard scout must dismantle a nearby exposed ward");
+        } finally {
+            scout.setShiftKeyDown(false);
+            scout.motion().clearLifeState();
+            TacticalSupplySystem.clearFor(List.of(owner.getUUID()));
         }
     }
 

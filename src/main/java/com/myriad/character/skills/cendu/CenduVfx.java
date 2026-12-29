@@ -51,7 +51,7 @@ public final class CenduVfx {
         Vec3 end = SpearCombat.limit(c, start, start.add(p.getLookAngle().scale(MeasureTide.RANGE)), .4, false);
         double nearest = Double.POSITIVE_INFINITY;
         for (var target : p.level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(start,end).inflate(.4),
-                t -> c.hero(t) && c.enemy(t) && !t.isInvisibleTo(p) && p.hasLineOfSight(t)
+                t -> c.hero(t) && c.enemy(t) && !com.myriad.game.lane.VisionSystem.invisibleTo(p,t) && p.hasLineOfSight(t)
                         && com.myriad.game.lane.VisionSystem.canSee(p,t))) {
             var hit = TideRange.surface(p,target.getBoundingBox(),start,end,.4);
             if (hit != null) nearest = Math.min(nearest, start.distanceTo(hit));
@@ -105,7 +105,7 @@ public final class CenduVfx {
         boolean tipWindow=CenduTideCrests.hasTipWindow(p);
         for (var target:p.level().getEntitiesOfClass(LivingEntity.class,
                 new net.minecraft.world.phys.AABB(start,end).inflate(Math.max(.45,pad)),
-                t -> t!=p && t.isAlive() && !t.isSpectator() && !t.isInvisibleTo(p)
+                t -> t!=p && t.isAlive() && !t.isSpectator() && !com.myriad.game.lane.VisionSystem.invisibleTo(p,t)
                         && com.myriad.game.lane.VisionSystem.canSee(p,t) && com.myriad.combat.SkillTargets.enemy(p,t))) {
             if (rush && target instanceof com.myriad.game.lane.LaneMinionEntity) continue;
             if (target instanceof net.minecraft.world.entity.player.Player hero && hero.isCreative()) continue;

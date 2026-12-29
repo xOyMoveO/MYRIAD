@@ -46,6 +46,7 @@ public final class SwordArraySkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         LingyuanHandCues.release(c);
         Vec3 at = c.point;
         Vec3 forward = c.forward(1);

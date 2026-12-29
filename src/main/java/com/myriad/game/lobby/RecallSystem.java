@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 import com.myriad.player.PlayerDataProvider;
+import com.myriad.player.PlayerCues;
 
 /** Server-authoritative recall; no teleport destination is accepted from clients. */
 public final class RecallSystem {
@@ -62,12 +63,12 @@ public final class RecallSystem {
             if ("jie".equals(PlayerDataProvider.get(p).getCharacterId())) com.myriad.character.skills.jie.JieAudio.voice(p,"harvest");
             p.teleportTo(destination.x,destination.y,destination.z);
             p.setDeltaMovement(Vec3.ZERO);p.resetFallDistance();
-            p.level().playSound(null,p.blockPosition(),com.myriad.registry.ModSounds.foley("wind"),net.minecraft.sounds.SoundSource.PLAYERS,.5F,1F);
+            PlayerCues.arrival(p);
             return;
         }
         PlayerDataProvider.get(p).setBuff("recall",(int)remaining);
         if(remaining%5==0){
-            com.myriad.client.particle.ParticleEffects.ring(p.level(),p.position(),.7,12,.35F,.8F,.9F);
+            PlayerCues.recallRing(p);
             PlayerDataProvider.syncToClient(p);
         }
     }

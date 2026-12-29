@@ -39,6 +39,7 @@ public final class SpringGroveSkill extends AbilitySkill {
 
     @Override
     public void recast(Cast c) {
+        c.offensiveAction();
         StaffHandCues.release(c);
         com.myriad.network.payload.WeaponPosePayload.play(c.player,
                 com.myriad.network.payload.WeaponPosePayload.Move.RECAST_LIFT, 13);

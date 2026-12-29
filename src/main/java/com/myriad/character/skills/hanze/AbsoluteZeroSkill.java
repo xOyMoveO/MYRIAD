@@ -103,6 +103,7 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
         Vec3 at = c.point;
         if (at == null) return;
         c.windup(WINDUP_TICKS, 0, () -> FrostShatter.resolveBlast(() -> {
+            c.offensiveAction();
             endWarning(c);
             StaffHandCues.release(c);
             WeaponPosePayload.play(c.player, Move.FINAL, 13);

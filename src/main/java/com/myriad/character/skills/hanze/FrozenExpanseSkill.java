@@ -68,6 +68,7 @@ public final class FrozenExpanseSkill extends AbilitySkill {
     }
 
     @Override public void recast(Cast c) {
+        c.offensiveAction();
         WeaponPosePayload.play(c.player, Move.RECAST_LIFT, 12);
         FrostShatter.resolveBlast(() -> shatterExpanse(c, c.memory().count));
     }
@@ -78,6 +79,7 @@ public final class FrozenExpanseSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         StaffHandCues.release(c);
         WeaponPosePayload.play(c.player, Move.IAI_SWEEP, 14);
         Vec3 at = c.point;

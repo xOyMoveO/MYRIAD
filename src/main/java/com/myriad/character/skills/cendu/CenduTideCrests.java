@@ -352,7 +352,8 @@ public final class CenduTideCrests {
         var others = player.level().getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(eye, end).inflate(BASIC_PIERCE_RADIUS),
                 other -> other != target && SkillTargets.enemy(player, other)
                         && !(other instanceof com.myriad.game.lane.DefenseTowerEntity)
-                        && !other.isInvisibleTo(player) && com.myriad.game.lane.VisionSystem.canSee(player, other)).stream()
+                        && (com.myriad.game.lane.VisionSystem.tactical(player) || !other.isInvisibleTo(player)
+                            && com.myriad.game.lane.VisionSystem.canSee(player, other))).stream()
                 .map(other -> {
                     var hitAt = TideRange.surface(player, other.getBoundingBox(), eye, end, BASIC_PIERCE_RADIUS);
                     if (hitAt == null || SpearCombat.blocker(player, eye, hitAt, BASIC_PIERCE_RADIUS) != null) return null;

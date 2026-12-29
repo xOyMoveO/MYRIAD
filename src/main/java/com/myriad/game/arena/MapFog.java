@@ -70,7 +70,7 @@ final class MapFog {
                 double distance = eye.distanceToSqr(point);
                 String at = VisionSystem.brushAt(point);
                 if (distance > radius * radius || at != null && !at.equals(brush)
-                        && !(trueSight && distance <= TacticalSupplySystem.trueSightRadiusSqr())
+                        && !(trueSight && distance <= TacticalSupplySystem.trueSightRadiusSqr(level))
                         || !VisionSystem.clearSight(level, eye, point)) {
                     clear = false;
                     break;

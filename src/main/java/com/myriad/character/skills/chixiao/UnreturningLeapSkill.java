@@ -82,6 +82,7 @@ public final class UnreturningLeapSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         boolean freeRecast = ChixiaoValor.hasUaRecast(c.player);
         ChixiaoValor.beginUaCast(c.player, freeRecast);
         Vec3 at = c.point;

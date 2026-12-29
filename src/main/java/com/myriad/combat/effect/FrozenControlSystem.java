@@ -9,6 +9,8 @@ import java.util.UUID;
 import com.mojang.math.Transformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -25,6 +27,7 @@ import org.joml.Vector3f;
 /** Shared freeze ownership and shell lifecycle; cleansing one target does not clear its skills. */
 public final class FrozenControlSystem {
     private FrozenControlSystem() {}
+    public static final String FROZEN_HERO = "myriad_frozen_hero";
     private static final Map<UUID, FrozenState> FROZEN_TARGETS = new HashMap<>();
     private static final Map<UUID, FrozenVisual> FROZEN_VISUALS = new HashMap<>();
     public static boolean isFrozenBy(ServerPlayer attacker, LivingEntity target, long now) {
@@ -49,7 +52,11 @@ public final class FrozenControlSystem {
         List<ItemDisplay> blocks = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             if (EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.MOB_SUMMONED) instanceof ItemDisplay display) {
-                display.getSlot(0).set(new ItemStack(Blocks.PACKED_ICE));
+                var ice = new ItemStack(Blocks.PACKED_ICE);
+                if (target instanceof ServerPlayer || target instanceof com.myriad.character.skills.huzuo.ActorEntity) {
+                    CustomData.update(DataComponents.CUSTOM_DATA, ice, tag -> tag.putInt(FROZEN_HERO, target.getId()));
+                }
+                display.getSlot(0).set(ice);
                 display.setItemTransform(ItemDisplayContext.FIXED);
                 display.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
                         new Vector3f(.48F, .48F, .48F), new Quaternionf()));

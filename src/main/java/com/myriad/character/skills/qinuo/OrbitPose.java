@@ -20,6 +20,14 @@ public final class OrbitPose {
                 && (p.angle()==0 || p.angle()==1);
     }
 
+    /** Server-authorized detached gun, fortress core or fired projectile. Never follow a hidden shoulder. */
+    public static boolean independent(AbilityVfxPayload p) {
+        return p.theme() == 17 && p.anchor() < 0 && !p.personal()
+                && (drone(p) && (p.radius() == .72f || p.radius() == .52f)
+                || p.variant() == 7 && p.kind() == AbilityVfxGeometry.PILLAR && p.radius() == .85f
+                || p.kind() == AbilityVfxGeometry.FLIGHT);
+    }
+
     public static boolean same(AbilityVfxPayload a,AbilityVfxPayload b) {
         return drone(a) && drone(b) && a.owner()==b.owner() && a.angle()==b.angle();
     }

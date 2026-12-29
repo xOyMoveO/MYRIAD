@@ -278,9 +278,28 @@ public final class NetworkSetup {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
-    /** 当前观察者可见的玩家实体 ID（服务端 -> 客户端战争迷雾）。 */
-    public record FogVisibilityPayload(boolean enabled, java.util.List<Integer> visiblePlayerIds)
+    /** Complete observer snapshot. Detection only overrides skill stealth for an already visible player. */
+    public record FogVisibilityPayload(boolean enabled, java.util.List<Integer> visiblePlayerIds,
+            java.util.List<Integer> detectedPlayerIds, int brushState, java.util.List<Brush> brushes)
             implements CustomPacketPayload {
+        /** Inclusive block corners, matching the server's feet-position test. */
+        public record Brush(net.minecraft.core.BlockPos min, net.minecraft.core.BlockPos max) {
+            public boolean baseContains(net.minecraft.core.BlockPos pos) {
+                return pos.getY() == min.getY() && pos.getX() >= min.getX() && pos.getX() <= max.getX()
+                        && pos.getZ() >= min.getZ() && pos.getZ() <= max.getZ();
+            }
+        }
+
+        public FogVisibilityPayload(boolean enabled, java.util.List<Integer> visiblePlayerIds) {
+            this(enabled, visiblePlayerIds, java.util.List.of(), 0, java.util.List.of());
+        }
+
+        public FogVisibilityPayload {
+            visiblePlayerIds = java.util.List.copyOf(visiblePlayerIds);
+            detectedPlayerIds = java.util.List.copyOf(detectedPlayerIds);
+            brushes = java.util.List.copyOf(brushes);
+        }
+
         public static final Type<FogVisibilityPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "fog_visibility"));
         public static final StreamCodec<FriendlyByteBuf, FogVisibilityPayload> STREAM_CODEC =
@@ -289,10 +308,18 @@ public final class NetworkSetup {
         private static void write(FogVisibilityPayload payload, FriendlyByteBuf buf) {
             buf.writeBoolean(payload.enabled());
             PayloadBuffers.writeCollection(buf, payload.visiblePlayerIds(), FriendlyByteBuf::writeInt);
+            PayloadBuffers.writeCollection(buf, payload.detectedPlayerIds(), FriendlyByteBuf::writeInt);
+            buf.writeByte(payload.brushState());
+            PayloadBuffers.writeCollection(buf, payload.brushes(), (out, brush) -> {
+                out.writeBlockPos(brush.min());
+                out.writeBlockPos(brush.max());
+            });
         }
 
         private static FogVisibilityPayload decode(FriendlyByteBuf buf) {
-            return new FogVisibilityPayload(buf.readBoolean(), PayloadBuffers.readList(buf, FriendlyByteBuf::readInt));
+            return new FogVisibilityPayload(buf.readBoolean(), PayloadBuffers.readList(buf, FriendlyByteBuf::readInt),
+                    PayloadBuffers.readList(buf, FriendlyByteBuf::readInt), buf.readUnsignedByte(),
+                    PayloadBuffers.readList(buf, in -> new Brush(in.readBlockPos(), in.readBlockPos())));
         }
 
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

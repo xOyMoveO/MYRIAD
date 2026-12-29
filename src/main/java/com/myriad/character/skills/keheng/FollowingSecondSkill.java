@@ -18,7 +18,10 @@ public final class FollowingSecondSkill extends KehengSkill {
     @Override public void windupPose(AbilityRuntime.Cast c, boolean active) {
         WeaponPosePayload.windup(c, Move.FOLLOW_READY, 5, active);
     }
-    @Override public void release(AbilityRuntime.Cast c){c.windup(WINDUP_TICKS,1,()->KehengTimeFields.follow(c,durationTicks(c.rank),actionRate(c.rank),DAMAGE.value(c)));}
+    @Override public void release(AbilityRuntime.Cast c){c.windup(WINDUP_TICKS,1,()->{
+        c.offensiveAction();
+        KehengTimeFields.follow(c,durationTicks(c.rank),actionRate(c.rank),DAMAGE.value(c));
+    });}
     @Override public boolean recastAvailable(AbilityRuntime.Cast c){return KehengTimeFields.following(c.player);}
     @Override public void recast(AbilityRuntime.Cast c){KehengTimeFields.cancelFollowing(c.player);}
 }

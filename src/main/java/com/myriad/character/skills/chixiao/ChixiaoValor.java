@@ -273,6 +273,7 @@ public final class ChixiaoValor {
         float amount = (float) (ModShieldSystem.value(target) * Math.min(1, ratio));
         if (amount <= 0.001f) return 0;
         float shattered = ModShieldSystem.consume(target, amount);
+        if (shattered > 0) com.myriad.combat.DamageEventSystem.receivedAttack(target);
         if (shattered <= 0.001f) return shattered;
 
         boolean full = ModShieldSystem.value(target) <= 0.001f;

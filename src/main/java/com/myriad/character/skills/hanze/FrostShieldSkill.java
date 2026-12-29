@@ -52,6 +52,7 @@ public final class FrostShieldSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         StaffHandCues.release(c);
         WeaponPosePayload.play(c.player, Move.IAI_RISE, 12);
         Vec3 at = c.point != null ? c.point : c.player.position().add(c.forward(3.5));

@@ -64,6 +64,7 @@ final class FeatherBurst extends LuoxiaSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         var contacts = new HashMap<UUID, Integer>();
         var state = new CastState(c);
         ACTIVE.put(c.player, state);

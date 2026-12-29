@@ -49,6 +49,7 @@ public final class WinterBastionSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         StaffHandCues.release(c);
         WeaponPosePayload.play(c.player, Move.DOME, 15);
         float shield = SHIELD.value(c);

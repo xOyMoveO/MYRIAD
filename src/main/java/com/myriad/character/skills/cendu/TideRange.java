@@ -85,7 +85,7 @@ public final class TideRange {
         Vec3 at=basicPoint(p,target), eye=p.getEyePosition();
         if (at==null || SpearCombat.blocker(p,eye,at,0)!=null) return false;
         for (var other:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(eye,at).inflate(.32),
-                e -> e!=p && e!=target && e.isPickable() && !e.isSpectator() && e.isAlive() && !e.isInvisibleTo(p))) {
+                e -> e!=p && e!=target && e.isPickable() && !e.isSpectator() && e.isAlive() && (!com.myriad.game.lane.VisionSystem.invisibleTo(p,e) && com.myriad.combat.SkillTargets.canAcquire(p,e)))) {
             Vec3 hit=surface(p,other.getBoundingBox(),eye,eye.add(p.getLookAngle().scale(REACH)),other.getPickRadius());
             if (hit!=null && eye.distanceToSqr(hit)<eye.distanceToSqr(at)-EPS) return false;
         }
