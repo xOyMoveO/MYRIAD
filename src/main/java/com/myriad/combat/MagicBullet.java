@@ -68,6 +68,8 @@ public final class MagicBullet {
     private static final Map<UUID, List<Bullet>> BULLETS = new HashMap<>();
     /** 发射恢复（玩家 UUID -> 已完成的行动量与本轮所需总量）。 */
     private static final Map<UUID, FireCooldown> FIRE_CD = new HashMap<>();
+    /** 青萝普攻视觉连段计数（仅用于动作广播，不影响任何玩法数值）。 */
+    private static final Map<UUID, long[]> QINGLUO_COMBO = new HashMap<>();
     /** 寒泽普攻三段可视连段计数（仅用于只读姿态广播，不参与任何伤害/冷却判定）。 */
     private static final Map<UUID, long[]> HANZE_POSE_COMBO = new HashMap<>();
 
@@ -139,6 +141,19 @@ public final class MagicBullet {
         com.myriad.network.Packets.sendToPlayer(player,
                 new com.myriad.network.NetworkSetup.MagicBulletCooldownPayload(remaining(player), total(player)));
         com.myriad.character.ability.StaffHandCues.basic(player, held, b.characterId, pos, dir);
+        if ("qingluo".equals(b.characterId) && held.is(com.myriad.registry.ModItems.QINGLUO_STAFF.get())) {
+            long[] st = QINGLUO_COMBO.computeIfAbsent(player.getUUID(), k -> new long[]{-1L, Long.MIN_VALUE});
+            long resetGap = Math.max(22L, Math.round(cd * 1.6));
+            int step = (now - st[1] > resetGap) ? 0 : (int) ((st[0] + 1L) % 3L);
+            st[0] = step;
+            st[1] = now;
+            var move = switch (step) {
+                case 0 -> com.myriad.network.payload.WeaponPosePayload.Move.FIRST;
+                case 1 -> com.myriad.network.payload.WeaponPosePayload.Move.SECOND;
+                default -> com.myriad.network.payload.WeaponPosePayload.Move.THIRD;
+            };
+            com.myriad.network.payload.WeaponPosePayload.aimed(player, move, step == 2 ? 11 : 9, dir);
+        }
         if ("hanze".equals(b.characterId) && held.is(com.myriad.registry.ModItems.SHUANGBING.get())) {
             long[] st = HANZE_POSE_COMBO.computeIfAbsent(player.getUUID(), ignored -> new long[]{Long.MIN_VALUE, -1L});
             int step = (st[0] == Long.MIN_VALUE || now - st[0] > Math.max(24L, cd * 2L)) ? 0 : (int) ((st[1] + 1L) % 3L);
@@ -353,6 +368,7 @@ public final class MagicBullet {
     public static void clearFor(UUID playerId) {
         var bullets=BULLETS.remove(playerId);if(bullets!=null)bullets.forEach(b->ActionTime.clearTarget(b.flight));
         FIRE_CD.remove(playerId);
+        QINGLUO_COMBO.remove(playerId);
     }
 
     private static final class FireCooldown {final ActionTime.Progress progress;final int totalTicks;

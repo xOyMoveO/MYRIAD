@@ -47,7 +47,6 @@ public final class StaffHandView {
                 || mc.gui.screen() != null || mc.player.isUsingItem()) return 0;
         int value = switch (ClientDataHolder.characterId()) {
             case "hanze" -> FROST;
-            case "qingluo" -> HERB;
             case null, default -> 0;
         };
         return matches(mc.player.getMainHandItem(), value) ? value : 0;
@@ -96,6 +95,10 @@ public final class StaffHandView {
 
     public static void inspect() {
         var mc = Minecraft.getInstance();
+        if ("qingluo".equals(ClientDataHolder.characterId())) {
+            HerbStaffView.inspect();
+            return;
+        }
         int value = available(mc);
         if ((value != FROST && value != HERB) || mc.player.isSprinting()
                 || mc.gameMode != null && mc.gameMode.isDestroying()

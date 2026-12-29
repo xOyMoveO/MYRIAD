@@ -29,6 +29,10 @@ public final class JadeCanopySkill extends AbilitySkill {
     @Override
     public void release(Cast c) {
         StaffHandCues.release(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.DOME, 16);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 4);
         // 先选定借命目标（在群奶抬血前按当前生命比例判断）
         ServerPlayer wardTarget = selectWardTarget(c);
 

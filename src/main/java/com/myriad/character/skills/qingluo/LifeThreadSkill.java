@@ -29,6 +29,11 @@ public final class LifeThreadSkill extends AbilitySkill {
         LivingEntity picked = c.target(CAST_RANGE, true);
         final LivingEntity ally = picked == null ? c.player : picked;
         StaffHandCues.release(c, ally == c.player);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                ally == c.player
+                        ? com.myriad.network.payload.WeaponPosePayload.Move.IAI_SWEEP
+                        : com.myriad.network.payload.WeaponPosePayload.Move.IAI_GUARD,
+                12);
         c.shield(ally, SHIELD.value(c), DURATION_TICKS);
         SpiritBuds.registerThread(c.player, ally, DURATION_TICKS);
         double breakSq = BREAK_RANGE * BREAK_RANGE;
@@ -36,6 +41,8 @@ public final class LifeThreadSkill extends AbilitySkill {
         Runnable stop = () -> {
             SpiritBuds.clearThread(c.player);
             StaffHandCues.select(c, false);
+            com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.RELAX, 3);
             AbilityVisuals.finishFlight(c, visual);
         };
         c.whileActive(DURATION_TICKS, a -> {
@@ -53,6 +60,8 @@ public final class LifeThreadSkill extends AbilitySkill {
             }
             if (a >= 8 && a % 4 == 0) {
                 StaffHandCues.select(c, true);
+                com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                        com.myriad.network.payload.WeaponPosePayload.Move.FOLLOW_READY, 8);
             }
             if (a % 4 == 0) {
                 HerbVisuals.targetBeam(c, ally, c.player.position().add(0, .85, 0), ally.position().add(0, .85, 0),

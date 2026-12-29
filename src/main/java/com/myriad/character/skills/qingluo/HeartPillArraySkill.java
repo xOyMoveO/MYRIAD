@@ -29,7 +29,13 @@ public final class HeartPillArraySkill extends AbilitySkill {
     @Override public boolean needsPoint() { return true; }
     @Override public double pointRange(Cast c) { return RANGE; }
     @Override public double previewRadius(Cast c) { return RADIUS; }
-    @Override public void selectionPose(Cast c, boolean active) { StaffHandCues.select(c, active); }
+    @Override public void selectionPose(Cast c, boolean active) {
+        StaffHandCues.select(c, active);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                active ? com.myriad.network.payload.WeaponPosePayload.Move.LINE_READY
+                        : com.myriad.network.payload.WeaponPosePayload.Move.RELAX,
+                active ? 8 : 3);
+    }
 
     @Override
     public void release(Cast c) {
@@ -39,6 +45,10 @@ public final class HeartPillArraySkill extends AbilitySkill {
         array.count = instance;
         array.until = c.now() + DURATION_TICKS;
         StaffHandCues.release(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.IAI_RISE, 13);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 4);
         Vec3 at = c.point;
         SpiritBuds.registerArray(c.player, at, RADIUS, DURATION_TICKS);
         Vec3 fwd = c.forward(1);
