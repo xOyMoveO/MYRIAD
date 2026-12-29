@@ -1,6 +1,10 @@
 package com.myriad.client.render;
 
 import com.myriad.Myriad;
+import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.network.payload.HeroSkinPayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.player.AbstractClientPlayer;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.overlay.MatchTabOverlay;
@@ -22,9 +26,50 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
 
-/** AI appearance belongs to a synchronized match seat, never to a name, weapon or player preference. */
+/** AI appearance belongs to a synchronized match seat. Human skin choices are per body. */
 public final class AiHeroSkins {
     private AiHeroSkins() {}
+
+    private static final Map<RemotePlayer, String> HUMAN = new java.util.WeakHashMap<>();
+    private static Boolean sent;
+
+    public static void sync(Minecraft mc) {
+        if (mc.getConnection() == null || mc.player == null) return;
+        boolean hero = Option.HERO_SKIN.on();
+        if (sent != null && sent == hero || !ClientPlayNetworking.canSend(HeroSkinPayload.Choice.TYPE)) return;
+        ClientPlayNetworking.send(new HeroSkinPayload.Choice(hero));
+        sent = hero;
+    }
+
+    public static void reset() {
+        HUMAN.clear();
+        sent = null;
+    }
+
+    public static void receive(HeroSkinPayload payload) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !(level.getEntity(payload.entity()) instanceof RemotePlayer actor)
+                || !actor.getUUID().equals(payload.player())) return;
+        if (payload.role().isEmpty()) HUMAN.remove(actor);
+        else HUMAN.put(actor, payload.role());
+    }
+
+    public static PlayerSkin body(AbstractClientPlayer actor) {
+        var mc = Minecraft.getInstance();
+        var owner = ClientDataHolder.appearanceSnapshot(mc);
+        if (owner == null || !owner.modEnabled() || actor.level() != mc.level) return null;
+        if (actor == mc.player)
+            return Option.HERO_SKIN.on() ? skin(owner.characterId(), actor.getId(), TwinClient.pose(actor.getId())) : null;
+        if (!(actor instanceof RemotePlayer remote) || mc.level.getEntity(actor.getId()) != actor) return null;
+        String role = HUMAN.get(remote);
+        return role == null ? resolve(remote) : skin(role, remote.getId(), TwinClient.pose(remote.getId()));
+    }
+
+    public static PlayerSkin withBody(PlayerSkin profile, PlayerSkin body) {
+        if (body == null) return profile;
+        if (profile.cape() == null && profile.elytra() == null) return body;
+        return new PlayerSkin(body.body(), profile.cape(), profile.elytra(), body.model(), profile.secure());
+    }
 
     private static final class Catalog {
         static final Map<String, PlayerSkin> SKINS = load();
@@ -101,7 +146,7 @@ public final class AiHeroSkins {
     }
 
     public static void showLayers(AvatarRenderState state, PlayerSkin resolved) {
-        if (resolved == null || state.skin != resolved) return;
+        if (resolved == null || state.skin == null || state.skin.body() != resolved.body()) return;
         state.showHat = state.showJacket = state.showLeftSleeve = state.showRightSleeve = true;
         state.showLeftPants = state.showRightPants = true;
     }
