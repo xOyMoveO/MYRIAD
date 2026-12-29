@@ -46,6 +46,34 @@ public final class HeroGarbMotion {
         }
     }
 
+    /**
+     * Frame-idempotent monotonic phase accumulator ({@code phase += rate * dt}).
+     * Prevents phase-multiplication twitching ({@code sin(t * variableRate)}) at large tick counts
+     * whenever movement speed or skill energy changes.
+     */
+    public static final class PhaseIntegrator {
+        private double phase;
+        private double lastClock = Double.NaN;
+
+        public float advance(double now, float ratePerTick) {
+            if (!Double.isFinite(now)) return (float) phase;
+            if (!Double.isFinite(lastClock) || now < lastClock - 4.0) {
+                lastClock = now;
+                return (float) phase;
+            }
+            double dt = now - lastClock;
+            if (dt > 1e-6) {
+                double clampedDt = Math.min(2.0, dt);
+                phase += clampedDt * ratePerTick;
+                if (phase > 10000.0 || phase < -10000.0) {
+                    phase %= (Math.PI * 2.0);
+                }
+                lastClock = now;
+            }
+            return (float) phase;
+        }
+    }
+
     private static final WeakHashMap<Player, Track> TRACKS = new WeakHashMap<>();
 
     private static final class Track {
@@ -53,6 +81,8 @@ public final class HeroGarbMotion {
         boolean grounded = true;
         boolean swinging;
         float speed, runBlend, lateral, stop, land, vertical, turn, ribbonLag, capeLag, swingPulse;
+        float prevSpeed, prevRunBlend, prevLateral, prevStop, prevLand, prevVertical, prevTurn, prevRibbonLag, prevCapeLag, prevSwingPulse;
+        final PhaseIntegrator[] phases = {new PhaseIntegrator(), new PhaseIntegrator()};
 
         int skillVariant = -1;
         int skillKind = -1;
@@ -111,31 +141,64 @@ public final class HeroGarbMotion {
             boolean first = lastTick < 0;
             lastTick = n;
 
+            if (!first) {
+                prevSpeed = speed;
+                prevRunBlend = runBlend;
+                prevLateral = lateral;
+                prevStop = stop;
+                prevLand = land;
+                prevVertical = vertical;
+                prevTurn = turn;
+                prevRibbonLag = ribbonLag;
+                prevCapeLag = capeLag;
+                prevSwingPulse = swingPulse;
+            }
+
             var vel = p.position().subtract(p.xo, p.yo, p.zo);
             double yaw = Math.toRadians(p.getYRot());
             float walkSpeed = Math.clamp(p.walkAnimation.speed(1.0f), 0f, 1f);
-            float rate = Math.max((float) Math.min(1.0, vel.horizontalDistance() * 4.2), walkSpeed);
-            if (p.isSprinting() && rate > 0.20f) rate = 1.0f;
+            float rawRate = Math.max((float) Math.min(1.0, vel.horizontalDistance() * 4.2), walkSpeed);
+            if (p.isSprinting() && rawRate > 0.20f) rawRate = Math.max(rawRate, 0.92f);
 
-            stop = Math.max(stop * 0.68f, Math.max(0f, (speed - rate) * 1.15f));
-            speed = rate;
-            float targetRun = rate > 0.12f ? Math.clamp((rate - 0.12f) / 0.68f, 0f, 1f) : 0f;
-            runBlend += (targetRun - runBlend) * (targetRun > runBlend ? 0.38f : 0.24f);
-            lateral = (float) Math.clamp((vel.x * Math.cos(yaw) + vel.z * Math.sin(yaw)) * 4.2, -1.0, 1.0);
-            vertical = (float) Math.clamp(vel.y * 2.4, -1.0, 1.0);
+            stop = Math.max(stop * 0.68f, Math.max(0f, (speed - rawRate) * 0.85f));
+            float speedAlpha = rawRate > speed ? 0.36f : 0.24f;
+            speed += (rawRate - speed) * speedAlpha;
+            if (speed < 1e-3f && rawRate < 1e-3f) speed = 0f;
+
+            float targetRun = rawRate > 0.12f ? Math.clamp((rawRate - 0.12f) / 0.68f, 0f, 1f) : 0f;
+            runBlend += (targetRun - runBlend) * (targetRun > runBlend ? 0.34f : 0.22f);
+            if (runBlend < 1e-3f && targetRun < 1e-3f) runBlend = 0f;
+
+            float rawLateral = (float) Math.clamp((vel.x * Math.cos(yaw) + vel.z * Math.sin(yaw)) * 4.2, -1.0, 1.0);
+            lateral += (rawLateral - lateral) * 0.40f;
+            float rawVertical = (float) Math.clamp(vel.y * 2.4, -1.0, 1.0);
+            vertical += (rawVertical - vertical) * 0.45f;
             land = !first && !grounded && p.onGround() ? 1.0f : land * 0.64f;
             grounded = p.onGround();
 
             float deltaYaw = Mth.wrapDegrees(p.getYRot() - p.yRotO) / 20.0f;
-            turn = 0.50f * turn + 0.50f * Math.clamp(deltaYaw, -1.0f, 1.0f);
+            turn = 0.55f * turn + 0.45f * Math.clamp(deltaYaw, -1.0f, 1.0f);
 
-            ribbonLag = ribbonLag * 0.78f + (turn * 0.90f + lateral * 0.55f) * 0.22f;
-            capeLag = capeLag * 0.66f + (turn * 0.55f + lateral * 0.35f) * 0.34f;
+            ribbonLag = ribbonLag * 0.78f + (turn * 0.85f + lateral * 0.50f) * 0.22f;
+            capeLag = capeLag * 0.68f + (turn * 0.55f + lateral * 0.35f) * 0.32f;
 
             boolean sw = p.isSwinging();
             if (sw && !swinging) swingPulse = 1.0f;
             else swingPulse *= 0.76f;
             swinging = sw;
+
+            if (first) {
+                prevSpeed = speed;
+                prevRunBlend = runBlend;
+                prevLateral = lateral;
+                prevStop = stop;
+                prevLand = land;
+                prevVertical = vertical;
+                prevTurn = turn;
+                prevRibbonLag = ribbonLag;
+                prevCapeLag = capeLag;
+                prevSwingPulse = swingPulse;
+            }
         }
     }
 
@@ -157,7 +220,10 @@ public final class HeroGarbMotion {
                 || item.is(ModItems.HONG_LIE.get())
                 || item.is(ModItems.GUIXIA_BOW.get())
                 || item.is(ModItems.HENGKE.get())
-                || item.is(ModItems.QUEYUE.get());
+                || item.is(ModItems.QUEYUE.get())
+                || item.is(ModItems.RED_THREAD.get())
+                || item.is(ModItems.QIANYA.get())
+                || item.is(ModItems.ORBIT.get());
     }
 
     public static void reset() {
@@ -533,9 +599,17 @@ public final class HeroGarbMotion {
         }
     }
 
+    /** Advance a smooth, frame-idempotent phase accumulator for variable-speed orbits/ribbons. */
+    public static float advancePhase(Player p, int slot, float partial, float ratePerTick) {
+        var t = TRACKS.computeIfAbsent(p, ignored -> new Track());
+        double now = p.tickCount + Math.clamp(partial, 0f, 1f);
+        return t.phases[Math.clamp(slot, 0, t.phases.length - 1)].advance(now, ratePerTick);
+    }
+
     public static Frame frame(Player p, float partial) {
         var t = TRACKS.computeIfAbsent(p, ignored -> new Track());
-        float clock = p.tickCount + partial;
+        float pt = Math.clamp(partial, 0f, 1f);
+        float clock = p.tickCount + pt;
         float skillPulse = windowEnvelope(clock, t.skillStart, t.skillStart + t.skillDuration, 2.5f, 6.0f);
         float guardW = windowEnvelope(clock, t.guardStart, t.guardUntil, 3.0f, 8.0f);
         float ultW = windowEnvelope(clock, t.ultStart, t.ultUntil, 3.5f, 10.0f);
@@ -543,8 +617,17 @@ public final class HeroGarbMotion {
         float burstW = windowEnvelope(clock, t.burstStart, t.burstUntil, 1.8f, 7.0f);
         float dashW = windowEnvelope(clock, t.dashStart, t.dashUntil, 1.6f, 6.0f);
         return new Frame(
-                t.speed, t.runBlend, t.lateral, t.stop, t.land, t.vertical,
-                t.turn, t.ribbonLag, t.capeLag, t.swingPulse, clock,
+                Mth.lerp(pt, t.prevSpeed, t.speed),
+                Mth.lerp(pt, t.prevRunBlend, t.runBlend),
+                Mth.lerp(pt, t.prevLateral, t.lateral),
+                Mth.lerp(pt, t.prevStop, t.stop),
+                Mth.lerp(pt, t.prevLand, t.land),
+                Mth.lerp(pt, t.prevVertical, t.vertical),
+                Mth.lerp(pt, t.prevTurn, t.turn),
+                Mth.lerp(pt, t.prevRibbonLag, t.ribbonLag),
+                Mth.lerp(pt, t.prevCapeLag, t.capeLag),
+                Mth.lerp(pt, t.prevSwingPulse, t.swingPulse),
+                clock,
                 t.skillVariant, t.skillKind, skillPulse,
                 guardW, ultW, chargeW, burstW, dashW);
     }

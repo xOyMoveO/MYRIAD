@@ -32,7 +32,13 @@ public final class PolishButton extends Button {
     private final Kind kind;
     private ButtonSkin.Face face;
     private ButtonSkin.Mark mark;
-    private boolean customFace;
+    private boolean customFace, fitLabel;
+
+    /** Opt in for short captions whose full wording is required for navigation. */
+    public PolishButton fitLabel() {
+        fitLabel = true;
+        return this;
+    }
     public PolishButton material(ButtonSkin.Face style) {
         face = style;
         customFace = true;
@@ -184,6 +190,10 @@ public final class PolishButton extends Button {
             visual.mark(g, x+inset, y, w-inset, h, now, reduced);
             var status = visual.hasDetail() ? detail() : message;
             if (w >= 28) centered(g, status, x + 13 + inset, cy, w - 18 - inset, color);
+            return;
+        }
+        if (fitLabel) {
+            Astral.label(g, message, cx, cy - (kind == Kind.TAB ? 1 : 0), w - 5, 1, color);
             return;
         }
         switch (kind) {
