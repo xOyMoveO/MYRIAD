@@ -40,3 +40,31 @@ MYRIAD_VOICE_CHECKS=1 python tools/mcpfabric/dev-session.py smoke
 离线检查覆盖双语台词、分角、事件映射、时长、声道、编码和音频边界。界面选中、锁定、MVP 分别不得超过 2.6、3.1、3.8 秒。客户端专项切换简中、美式英语、英式英语再返回简中，逐项解析两种资源，并向声音引擎提交两次青萝锁定句后立即停止。它不模拟整局触发，不能证明扬声器听感。
 
 人工验收时，请对比快速切人、锁定、跳过 MVP、字幕与静音开关、紧急播报抢占，特别关注双生接话、短报与战斗声叠加时的可懂度、术语字音和跨语言声线一致性。
+
+## 大厅面板与扩展页面的复用清单
+
+页面显式实现 `PanelAudio.Page`，相邻页返回同一个 `audioScene()`。离线页不强制启动背景音乐。场景沿用 `MatchBgm` 的唱片分类与 `MATCH_BGM` 音量，常规过渡为 8 刻，减动为 3 刻。大厅沿用原有前奏、轮播与淡入时长。进入正式选角、开局和结局后，原对局时钟与播报优先。MVP 角色短句仍由 `InterfaceAudio.mvp(role)` 按语言播放，跳过时沿用原结算退出流程。
+
+| 场景 | 复用音乐事件 | 处理 |
+| --- | --- | --- |
+| 大厅 | `bgm_astral_lobby` 和原轮播 | 保留已在播放的大厅曲目 |
+| 档案馆 | `bgm_lobby_cloud_flute` | 轻声持续 |
+| 人机配置 | `bgm_lobby_starlight_pulse` | 低音量律动 |
+| 匹配 | `bgm_astral_match` | 单次短句 |
+| 训练 | `bgm_lobby_myriad_horizon` | 仅面板内低音量 |
+| 胜利、失败 | `bgm_astral_victory`、`bgm_astral_defeat` | 各播一次 |
+| MVP | `bgm_astral_mvp` | 单次，保留角色语音通道 |
+| 历史战绩 | `bgm_astral_results` | 轻声短句后静默 |
+
+控件调用 `PanelAudio.play(Cue)`，通知和回执调用 `play(Cue, eventId)`。同一操作只在确定结果后传一次唯一键，如 `ai:<本轮标识>`。最近 256 个键按连接去重，静音或被抢占的事件也会消耗键。悬停间隔至少 140 毫秒，拒绝可打断确认。避免同时触发旧按钮声、原匹配回执声或购买回执声。所有新交互均使用原版 UI 分类和万象 `UI_VOLUME`，主音量与分类系数由游戏应用。
+
+| 用途 | 复用事件 | 工程来源 |
+| --- | --- | --- |
+| 悬停、确认、匹配成功、荣誉 | `ui_astral_hover`、`ui_astral_confirm`、`ui_astral_match`、`ui_astral_crystal` | 本目录 `sfx.flac` 和 `sfx.json` |
+| 点击、组队邀请、AI 邀约、专精 | `cendu_wood`、`cendu_ring`、`cendu_crest3`、`cendu_perfect` | [岑渡原创合成脚本](../../tools/audio/prepare_cendu.py) |
+| 返回、标签、弹窗、切换角色 | `sulan_cloth`、`sulan_porcelain_peel`、`sulan_eye_form`、`sulan_return_throw` | [素岚原创合成脚本](../../tools/audio/prepare_sulan.py) |
+| 购买、保存、错误 | `sulan_porcelain_snap`、`sulan_return_catch`、`sulan_reject` | 同上 |
+
+音乐来自本目录 `music.flac` 和[项目原有曲目](../../src/main/resources/META-INF/licenses/bgm-sources.txt)。本次直接引用已发行事件，不复制文件或添加录音。试听用 `PanelAudio.preview(Cue)`，离开页面或下一次试听时停止。同页退出试听页签需调用 `stopPreview()`，跳过荣誉或匹配演出需调用 `skip()` 并切换页面场景。
+
+在 `python tools/mcpfabric/dev-session.py check` 的 `panel_audio` 项核对事件与文件、交互互斥、去重、释放与一次性场景。在客户端资源重载完成后用 `PanelAudioChecks.verifyLoaded` 复核声音引擎的事件解析与音量。人工试听还需核对大厅和档案馆快速往返、主音量与分类静音、语言切换、资源重载、跳过演出、低配和减动下的听感。

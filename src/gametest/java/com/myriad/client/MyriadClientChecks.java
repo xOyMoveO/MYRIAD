@@ -20,7 +20,12 @@ public final class MyriadClientChecks implements ClientModInitializer {
         checks.put("kill_feed", KillFeedClientChecks::verify);
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);
         checks.put("hit_feedback", HitFeedbackClientChecks::verify);
+        checks.put("panel_controls", com.myriad.client.gui.polish.PolishControlChecks::verify);
+        checks.put("panel_art", com.myriad.client.gui.polish.PageArtChecks::verify);
+        checks.put("panel_audio", com.myriad.client.audio.PanelAudioChecks::verify);
+        checks.put("panel_requests", com.myriad.client.gui.polish.PanelRequestChecks::verify);
         checks.put("interface", InterfaceChecks::verify);
+        checks.put("ai_invitation", com.myriad.client.gui.lobby.InvitationChecks::verify);
         checks.put("queue_strip", com.myriad.client.gui.lobby.QueueStripChecks::verify);
         checks.put("objective_plates", ObjectivePlateChecks::verify);
         checks.put("draft_composition", com.myriad.client.gui.lobby.DraftCompositionChecks::verify);

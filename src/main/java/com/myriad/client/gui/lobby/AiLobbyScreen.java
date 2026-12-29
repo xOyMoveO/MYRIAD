@@ -2,411 +2,348 @@ package com.myriad.client.gui.lobby;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
-import com.myriad.client.gui.astral.Dropdown;
+import com.myriad.client.audio.PanelAudio;
+import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.gui.polish.PageArt;
+import com.myriad.client.gui.polish.PanelScreen;
+import com.myriad.client.gui.polish.PolishButton;
+import com.myriad.client.gui.polish.PolishButton.Kind;
 import com.myriad.client.input.SkillKeyGuide;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.lobby.AiLobbyConfig;
+import com.myriad.game.lobby.AiLobbyConfig.TeamSplitMode;
 import com.myriad.network.payload.AiLobbySnapshotPayload;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import net.minecraft.client.Minecraft;
+import java.util.stream.IntStream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import static com.myriad.client.gui.polish.PolishDraw.*;
 
-/**
- * Floating UI for Cherry Front 3v3 AI-fill matches:
- * - Singleplayer (not published to LAN): 1-click default start + expandable per-seat role pin / difficulty / assist.
- * - Dedicated/Multiplayer: 15s voluntary AI-fill invite with full pre-join disclosure, side switching, and alerts.
- */
-public final class AiLobbyScreen extends Screen {
-    private static final int ASSIST_HIGHLIGHT = 0xFFF2B649;
-    private static final int ALERT_BANNER = 0xFFE6674F;
-
+/** Invitations show a locked server roster. A personal draft is never overwritten by a visitor's invitation. */
+public final class AiLobbyScreen extends PanelScreen {
     private final Screen parent;
-    private final long openedAtMs = MenuMotion.nowMs();
-    private AiLobbyConfig draftConfig = AiLobbyConfig.defaults();
-    private AiLobbyConfig.TeamSplitMode draftSplitMode = AiLobbyConfig.TeamSplitMode.MANUAL_SIDES;
-    private boolean expandedSolo;
-    private boolean initializedFromServer;
-    private int left, top, panelWidth, panelHeight;
+    private final long expected;
+    private final Object session;
+    private AiLobbyConfig draft = AiLobbyConfig.defaults();
+    private TeamSplitMode split = TeamSplitMode.MANUAL_SIDES;
+    private AiLobbySnapshotPayload view;
+    private boolean initialized, custom, confirmLeave, compact;
+    private int x, span, col, top, row, bottom, edit = -1;
+    private long waiting;
+    private PolishButton submit;
 
-    public AiLobbyScreen(Screen parent) {
-        super(label("title"));
-        this.parent = parent;
-        LobbyClient.sendAiAction("refresh", 0L, "", "");
+    public AiLobbyScreen(Screen parent) { this(parent,0); }
+    public AiLobbyScreen(Screen parent,long expected) {
+        super(ai("title"),PanelAudio.Scene.AI);
+        this.parent=parent;
+        this.expected=expected;
+        session=minecraft.getConnection();
+        LobbyClient.sendAiAction("refresh",0,"","");
     }
 
-    private static Component label(String key, Object... args) {
-        return Component.translatable("lobby.myriad.ai." + key, args);
-    }
-
-    @Override public boolean isPauseScreen() { return false; }
-
-    @Override public void onClose() {
-        Minecraft.getInstance().setScreenAndShow(parent);
-    }
+    static Component ai(String key,Object... args) { return Component.translatable("lobby.myriad.ai."+key,args); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
     public void update() {
-        syncDraftFromSnapshot();
+        var next=LobbyClient.aiSnapshot();
+        if (expected != 0 && (next == null || next.inviteToken() != expected)) { onClose(); return; }
+        if (view == next) return;
+        if (next == null || view == null || view.inviteToken() != next.inviteToken()) {
+            confirmLeave=false;
+            edit=-1;
+        }
+        if (next != null && (next.inviteActive() || !next.lastFeedback().isBlank())) waiting=0;
         rebuildWidgets();
     }
 
-    private void syncDraftFromSnapshot() {
-        AiLobbySnapshotPayload snap = LobbyClient.aiSnapshot();
-        if (snap == null) return;
-        if (!initializedFromServer || snap.inviteActive()) {
-            AiLobbyConfig parsed = AiLobbyConfig.parseStrict(snap.configJson());
-            if (parsed != null) draftConfig = parsed;
-            draftSplitMode = AiLobbyConfig.TeamSplitMode.byId(snap.splitMode());
-            initializedFromServer = true;
+    @Override public void tick() {
+        if (session != minecraft.getConnection() || LobbyClient.drafting()) {
+            if (minecraft.gui.screen()==this) minecraft.gui.setScreen(null);
+            return;
         }
+        if (expected!=0 && (view==null || expected!=view.inviteToken())) { onClose(); return; }
+        if (waiting!=0 && MenuMotion.nowMs()-waiting>3500) {
+            waiting=0;
+            LobbyClient.sendAiAction("refresh",0,"","");
+            rebuildWidgets();
+        }
+        if (submit!=null && view!=null && view.canJoinInvite()) submit.active=!AiInvitation.pending();
     }
 
-    @Override protected void init() {
-        syncDraftFromSnapshot();
-        AiLobbySnapshotPayload snap = LobbyClient.aiSnapshot();
-        boolean solo = snap != null && snap.soloMode();
-        boolean inviteActive = snap != null && snap.inviteActive();
-
-        panelWidth = Math.min(460, Math.max(260, width - 28));
-        panelHeight = Math.min(expandedSolo && solo ? 290 : 254, Math.max(180, height - 22));
-        left = (width - panelWidth) / 2;
-        top = (height - panelHeight) / 2;
-
-        int x = left + 12;
-        int w = panelWidth - 24;
-        int footerY = top + panelHeight - 25;
-
-        if (solo) {
-            buildSoloWidgets(snap, x, top + 34, w);
-        } else if (inviteActive) {
-            buildActiveInviteWidgets(snap, x, top + 34, w);
-        } else {
-            buildCreateInviteWidgets(snap, x, top + 34, w);
-        }
-
-        addRenderableWidget(LobbyTheme.button(left + panelWidth - 90, footerY, 78, 18,
-                Component.translatable("gui.back"), b -> onClose()));
+    private boolean solo() { return view!=null && view.soloMode(); }
+    private boolean active() { return view!=null && view.inviteActive(); }
+    private AiLobbyConfig config() {
+        return custom ? draft : AiLobbyConfig.defaults().setGlobalDifficulty(draft.globalDifficulty());
     }
 
-    private void buildSoloWidgets(AiLobbySnapshotPayload snap, int x, int y, int w) {
-        boolean avail = snap != null && snap.aiAvailable();
-        int halfW = (w - 6) / 2;
+    AiPlans.Plan plan(String name) { return new AiPlans.Plan(name,split.id,config().toJsonString()); }
+    boolean load(AiPlans.Plan plan) {
+        var next=plan.validated(solo());
+        var current=LobbyClient.aiSnapshot();
+        if (next==null || current==null || current.inviteActive() || current.soloMode()!=solo()
+                || session!=minecraft.getConnection()) return false;
+        draft=next;
+        split=TeamSplitMode.byId(plan.split());
+        custom=true;
+        return true;
+    }
 
-        // Row 1: Unified difficulty + Expand custom toggle
-        addRenderableWidget(LobbyTheme.button(x, y, halfW, 20,
-                label("difficulty_btn", diffLabel(draftConfig.globalDifficulty())), b -> {
-                    draftConfig.setGlobalDifficulty(nextDifficulty(draftConfig.globalDifficulty()));
-                    pushSoloConfig();
-                }));
-        addRenderableWidget(LobbyTheme.button(x + halfW + 6, y, halfW, 20,
-                label(expandedSolo ? "collapse_custom" : "expand_custom"), b -> {
-                    expandedSolo = !expandedSolo;
-                    rebuildWidgets();
-                }));
+    private PolishButton button(String key, int bx,int by,int w,Component label,Kind kind,Runnable action) {
+        return place(key,ui.button(bx,by,w,20,label,kind,action));
+    }
+    private void change(Runnable action) { action.run(); rebuildWidgets(); }
 
-        // Row 2: Unified stat assist ("综合强弱") + Reset all auto
-        int y2 = y + 24;
-        int thirdW = (w - 12) / 3;
-        addRenderableWidget(LobbyTheme.button(x, y2, thirdW, 18,
-                label("assist_minus"), b -> {
-                    adjustUnifiedAssist(-AiStatAssist.STEP_PERCENT);
-                    pushSoloConfig();
-                }));
-        addRenderableWidget(LobbyTheme.button(x + thirdW + 6, y2, thirdW, 18,
-                label("assist_plus"), b -> {
-                    adjustUnifiedAssist(AiStatAssist.STEP_PERCENT);
-                    pushSoloConfig();
-                }));
-        addRenderableWidget(LobbyTheme.button(x + (thirdW + 6) * 2, y2, thirdW, 18,
-                label("reset_auto"), b -> {
-                    draftConfig.resetAllAuto();
-                    LobbyClient.sendAiAction("solo_reset_auto", 0L, "", "");
-                    rebuildWidgets();
-                }));
-
-        if (expandedSolo) {
-            // Individual stat assist row (Dmg / Dur / Eco)
-            int y3 = y2 + 22;
-            assistChoices(x, y3, thirdW, this::pushSoloConfig);
-
-            // 5 AI slots (slots 1..5): Pin role + per-slot difficulty
-            int slotY = y3 + 22;
-            for (int slot = 1; slot < AiLobbyConfig.TOTAL_SLOTS; slot++) {
-                final int idx = slot;
-                String sideTag = AiLobbyConfig.isAlpha(idx) ? label("ally_short").getString() : label("enemy_short").getString();
-                String pin = draftConfig.slotPinnedRole(idx);
-                String pinText = pin.isEmpty() ? label("auto_role").getString() : shortHeroName(pin);
-                AiDifficulty eff = draftConfig.effectiveDifficulty(idx);
-                boolean overridden = draftConfig.slotDifficulty(idx) != null;
-
-                int pinW = (w - 6) * 58 / 100;
-                int diffW = w - 6 - pinW;
-                var roles = availableRoles(idx);
-                addRenderableWidget(Dropdown.button(x, slotY, pinW, 18,
-                        Component.literal(sideTag + " #" + idx + " · " + pinText), roles.size(), roles.indexOf(pin),
-                        i -> i == 0 ? label("auto_role") : Component.translatable(CharacterType.byId(roles.get(i)).nameKey()),
-                        i -> { draftConfig.setSlotPinnedRole(idx, roles.get(i)); pushSoloConfig(); }));
-                var tiers = AiDifficulty.values();
-                addRenderableWidget(Dropdown.button(x + pinW + 6, slotY, diffW, 18,
-                        Component.literal((overridden ? "*" : "") + diffLabel(eff).getString()),
-                        tiers.length + 1, overridden ? eff.ordinal() + 1 : 0,
-                        i -> i == 0 ? label("inherit", diffLabel(draftConfig.globalDifficulty())) : diffLabel(tiers[i - 1]),
-                        i -> { draftConfig.setSlotDifficulty(idx, i == 0 ? null : tiers[i - 1]); pushSoloConfig(); }));
-                slotY += 20;
+    @Override protected void buildPanel() {
+        view=LobbyClient.aiSnapshot();
+        submit=null;
+        if (view!=null && !active() && !initialized && !view.configJson().isBlank()) {
+            var initial=AiLobbyConfig.parseStrict(view.configJson());
+            if (initial!=null && initial.validate(solo()).valid()) {
+                draft=initial;
+                split=TeamSplitMode.byId(view.splitMode());
+                custom=!draft.equals(AiLobbyConfig.defaults());
             }
+            initialized=true;
         }
-
-        // Primary 1-click start button in footer left
-        Button start = addRenderableWidget(LobbyTheme.primaryButton(x, top + panelHeight - 26, Math.min(180, w - 92), 20,
-                label("solo_start"), b -> SkillKeyGuide.before(this,
-                        () -> LobbyClient.sendAiAction("solo_start", 0L, "", draftConfig.toJsonString()))));
-        start.active = avail;
-    }
-
-    private void buildCreateInviteWidgets(AiLobbySnapshotPayload snap, int x, int y, int w) {
-        boolean avail = snap != null && snap.aiAvailable();
-        int halfW = (w - 6) / 2;
-        addRenderableWidget(LobbyTheme.button(x, y, halfW, 20,
-                label("split_mode_btn", label("split." + draftSplitMode.id)), b -> {
-                    draftSplitMode = draftSplitMode == AiLobbyConfig.TeamSplitMode.MANUAL_SIDES
-                            ? AiLobbyConfig.TeamSplitMode.RANDOM_BALANCED
-                            : AiLobbyConfig.TeamSplitMode.MANUAL_SIDES;
-                    rebuildWidgets();
-                }));
-        addRenderableWidget(LobbyTheme.button(x + halfW + 6, y, halfW, 20,
-                label("difficulty_btn", diffLabel(draftConfig.globalDifficulty())), b -> {
-                    draftConfig.setGlobalDifficulty(nextDifficulty(draftConfig.globalDifficulty()));
-                    rebuildWidgets();
-                }));
-
-        int y2 = y + 24;
-        int thirdW = (w - 12) / 3;
-        assistChoices(x, y2, thirdW, this::rebuildWidgets);
-
-        Button create = addRenderableWidget(LobbyTheme.primaryButton(x, top + panelHeight - 26, Math.min(200, w - 92), 20,
-                label("invite_create"), b -> {
-                    // Multiplayer strictly disallows pinned roles.
-                    AiLobbyConfig clean = draftConfig.copy();
-                    for (int i = 0; i < AiLobbyConfig.TOTAL_SLOTS; i++) clean.setSlotPinnedRole(i, "");
-                    SkillKeyGuide.before(this, () -> LobbyClient.sendAiAction("invite_create", 0L, draftSplitMode.id, clean.toJsonString()));
-                }));
-        create.active = avail;
-    }
-
-    private void buildActiveInviteWidgets(AiLobbySnapshotPayload snap, int x, int y, int w) {
-        int footerY = top + panelHeight - 26;
-        int btnX = x;
-        if (snap.inInvite()) {
-            if (!"random".equals(snap.splitMode())) {
-                Button sw = addRenderableWidget(LobbyTheme.button(btnX, footerY, 100, 20,
-                        snap.switchCooldownSeconds() > 0
-                                ? label("switch_cd", snap.switchCooldownSeconds())
-                                : label("switch_side"),
-                        b -> LobbyClient.sendAiAction("invite_switch", snap.inviteToken(), "", "")));
-                sw.active = !snap.switchLocked();
-                btnX += 106;
-            }
-            addRenderableWidget(LobbyTheme.button(btnX, footerY, 100, 20,
-                    label(snap.isHost() ? "cancel_invite" : "withdraw_invite"),
-                    b -> LobbyClient.sendAiAction("invite_leave", snap.inviteToken(), "", "")));
-        } else if (snap.queueFullRedirect()) {
-            addRenderableWidget(LobbyTheme.primaryButton(btnX, footerY, 170, 20,
-                    label("goto_pure_queue"), b -> SkillKeyGuide.before(this, () -> {
-                        LobbyClient.send("join", "");
-                        onClose();
-                    })));
-        } else {
-            Button join = addRenderableWidget(LobbyTheme.primaryButton(btnX, footerY, 140, 20,
-                    label("join_invite"),
-                    b -> SkillKeyGuide.before(this, () -> LobbyClient.sendAiAction("invite_join", snap.inviteToken(), "", ""))));
-            join.active = snap.canJoinInvite();
+        span=Math.min(width-20,Math.min(840,Math.round(height*1.95f)));
+        x=(width-span)/2;
+        compact=span<462 || height<286;
+        col=(span-(compact?6:16))/(compact?2:3);
+        top=Math.max(39,(height-306)/2+36);
+        bottom=Math.min(height-27,top+241);
+        row=Math.clamp((bottom-top-(compact?83:50))/3,30,61);
+        if (edit>=0 && !active()) { editor(); return; }
+        button("back",x,bottom,Math.min(76,span/5),Component.translatable("gui.back"),Kind.SECONDARY,this::onClose);
+        if(view==null || expected!=0 && expected!=view.inviteToken()) return;
+        if(!active()) {
+            button("quick",x+span-158,top-29,74,ai("quick"),Kind.TAB,()->change(()->custom=false)).selected(!custom);
+            button("custom",x+span-80,top-29,80,ai("custom"),Kind.TAB,()->change(()->custom=true)).selected(custom);
+            options();
         }
-    }
-
-    private void pushSoloConfig() {
-        LobbyClient.sendAiAction("solo_update", 0L, "", draftConfig.toJsonString());
-        rebuildWidgets();
-    }
-
-    private void adjustUnifiedAssist(int delta) {
-        AiStatAssist cur = draftConfig.globalAssist();
-        int next = Math.clamp(cur.damagePercent() + delta, AiStatAssist.MIN_PERCENT, AiStatAssist.MAX_PERCENT);
-        next = (next / AiStatAssist.STEP_PERCENT) * AiStatAssist.STEP_PERCENT;
-        draftConfig.setGlobalAssist(AiStatAssist.uniform(next));
-    }
-
-    private void assistChoices(int x, int y, int width, Runnable changed) {
-        var cur = draftConfig.globalAssist();
-        int[] values = {cur.damagePercent(), cur.tankinessPercent(), cur.incomePercent()};
-        String[] keys = {"assist_dmg", "assist_dur", "assist_eco"};
-        int min = AiStatAssist.MIN_PERCENT, step = AiStatAssist.STEP_PERCENT;
-        int count = (AiStatAssist.MAX_PERCENT - min) / step + 1;
-        for (int axis = 0; axis < values.length; axis++) {
-            int a = axis;
-            addRenderableWidget(Dropdown.button(x + axis * (width + 6), y, width, 18,
-                    label(keys[a], values[a]), count, (values[a] - min) / step, i -> label(keys[a], min + step * i),
-                    i -> {
-                        values[a] = min + step * i;
-                        draftConfig.setGlobalAssist(new AiStatAssist(values[0], values[1], values[2]));
-                        changed.run();
-                    }));
+        if(custom && !active()) for(int i=0;i<2;i++) {
+            int side=i;
+            button("team"+i, x+i*(col+6)+4,top+1,col-8,ai(i==0?"team_alpha":"team_beta").copy().append("  ›"),
+                    Kind.TAB,()->change(()->edit=6+side));
         }
+        var config=config();
+        for(int i=0;i<6;i++) seat(i,config);
+        actions();
     }
 
-    private List<String> availableRoles(int slot) {
-        Set<String> usedByOthers = new HashSet<>();
-        for (int i = 1; i < AiLobbyConfig.TOTAL_SLOTS; i++) {
-            if (i == slot) continue;
-            String role = draftConfig.slotPinnedRole(i);
-            if (!role.isEmpty()) usedByOthers.add(role);
-        }
-        List<String> options = new ArrayList<>();
-        options.add("");
-        for (CharacterType hero : AiHeroPool.POOL) {
-            if (!usedByOthers.contains(hero.getId())) options.add(hero.getId());
-        }
-        return options;
-    }
-
-    private static AiDifficulty nextDifficulty(AiDifficulty current) {
-        return switch (current) {
-            case EASY -> AiDifficulty.NORMAL;
-            case NORMAL -> AiDifficulty.HARD;
-            case HARD -> AiDifficulty.EASY;
-        };
-    }
-
-    private static Component diffLabel(AiDifficulty diff) {
-        return Component.translatable("lobby.myriad.ai.diff." + (diff == null ? "normal" : diff.id()));
-    }
-
-    private static String shortHeroName(String id) {
-        CharacterType type = CharacterType.byId(id);
-        if (type == null) return id;
-        String full = Component.translatable(type.nameKey()).getString();
-        int sep = full.indexOf('·');
-        return sep >= 0 && sep + 1 < full.length() ? full.substring(sep + 1) : full;
-    }
-
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partial) {
-        LobbyTheme.beginFloating(g, openedAtMs, width, height);
-        LobbyTheme.panel(g, false, left, top, panelWidth, panelHeight);
-
-        AiLobbySnapshotPayload snap = LobbyClient.aiSnapshot();
-        boolean solo = snap != null && snap.soloMode();
-        Component badge = snap == null ? null
-                : snap.inviteActive()
-                        ? label("countdown_badge", snap.remainingSeconds())
-                        : label(solo ? "badge_solo" : "badge_multi");
-        LobbyTheme.header(g, font, left, top, panelWidth, title, badge,
-                snap != null && snap.inviteActive() ? LobbyTheme.GOLD : LobbyTheme.JADE);
-
-        int x = left + 14;
-        int w = panelWidth - 28;
-        int infoY = top + (solo ? (expandedSolo ? 204 : 84) : (snap != null && snap.inviteActive() ? 38 : 84));
-
-        if (snap == null) {
-            g.text(font, label("syncing"), x, infoY, LobbyTheme.MUTED);
-        } else if (snap.inviteActive()) {
-            drawActiveInviteBody(g, snap, x, infoY, w);
-        } else {
-            drawIdleSummary(g, snap, x, infoY, w);
-        }
-
-        LobbyTheme.divider(g, left + 10, top + panelHeight - 31, panelWidth - 20);
-        super.extractRenderState(g, mx, my, partial);
-        LobbyTheme.endFloating(g);
-    }
-
-    private void drawIdleSummary(GuiGraphicsExtractor g, AiLobbySnapshotPayload snap, int x, int y, int w) {
-        if (!snap.aiUnavailableReason().isEmpty()) {
-            Component msg = "cancel_cooldown".equals(snap.aiUnavailableReason())
-                    ? label("reason.cancel_cooldown", snap.cancelCooldownSeconds())
-                    : label("reason." + snap.aiUnavailableReason());
-            g.text(font, font.plainSubstrByWidth(msg.getString(), w), x, y, LobbyTheme.CRIMSON);
-            y += 14;
-        }
-        if (snap.activeMatchHumans() + snap.activeMatchAis() > 0 && !"WAITING".equals(snap.activeMatchPhase())) {
-            Component occ = snap.activeMatchAis() > 0
-                    ? label("match_occupied_ai", snap.activeMatchHumans(), snap.activeMatchAis(), snap.activeMatchPhase())
-                    : label("match_occupied_human", snap.activeMatchHumans(), snap.activeMatchPhase());
-            g.text(font, font.plainSubstrByWidth(occ.getString(), w), x, y, LobbyTheme.GOLD);
-            y += 14;
-        }
-        AiStatAssist a = draftConfig.globalAssist();
-        boolean nonDefaultAssist = !a.isDefault();
-        Component assistText = nonDefaultAssist
-                ? label("assist_summary_custom", a.damagePercent(), a.tankinessPercent(), a.incomePercent())
-                : label("assist_summary_off");
-        g.text(font, font.plainSubstrByWidth(assistText.getString(), w), x, y,
-                nonDefaultAssist ? ASSIST_HIGHLIGHT : LobbyTheme.TEXT);
-        y += 14;
-        if (!snap.soloMode()) {
-            g.text(font, font.plainSubstrByWidth(label("multi_rule_hint").getString(), w), x, y, LobbyTheme.MUTED);
-        } else if (!expandedSolo) {
-            g.text(font, font.plainSubstrByWidth(label("solo_rule_hint").getString(), w), x, y, LobbyTheme.MUTED);
-        }
-    }
-
-    private void drawActiveInviteBody(GuiGraphicsExtractor g, AiLobbySnapshotPayload snap, int x, int y, int w) {
-        if (snap.opposingHumansAlert()) {
-            g.fill(x - 2, y - 2, x + w + 2, y + 13, 0xCC4A1914);
-            g.text(font, font.plainSubstrByWidth(label("opposing_alert").getString(), w), x + 2, y + 1, ALERT_BANNER);
-            y += 17;
-        }
-        g.text(font, font.plainSubstrByWidth(
-                label("invite_header", snap.hostName(), label("split." + snap.splitMode()), snap.remainingSeconds()).getString(),
-                w), x, y, LobbyTheme.GOLD);
-        y += 13;
-        g.text(font, font.plainSubstrByWidth(label("faction_random_notice").getString(), w), x, y, LobbyTheme.MUTED);
-        y += 14;
-
-        // Alpha & Beta side-by-side slot disclosure
-        int colW = (w - 8) / 2;
-        drawTeamColumn(g, snap, "alpha", label("team_alpha"), x, y, colW);
-        drawTeamColumn(g, snap, "beta", label("team_beta"), x + colW + 8, y, colW);
-        y += 66;
-
-        // Explicit assist transparency banner
-        boolean anyAssist = snap.slots().stream().anyMatch(AiLobbySnapshotPayload.SlotView::hasNonDefaultAssist);
-        Component assistNotice = anyAssist ? label("assist_active_warning") : label("assist_summary_off");
-        g.text(font, font.plainSubstrByWidth(assistNotice.getString(), w), x, y,
-                anyAssist ? ASSIST_HIGHLIGHT : LobbyTheme.JADE);
-        y += 13;
-        g.text(font, font.plainSubstrByWidth(label("lock_occupy_notice").getString(), w), x, y, LobbyTheme.MUTED);
-    }
-
-    private void drawTeamColumn(GuiGraphicsExtractor g, AiLobbySnapshotPayload snap,
-            String team, Component title, int x, int y, int w) {
-        LobbyTheme.subpanel(g, x, y, w, 60, false);
-        g.text(font, title, x + 5, y + 4, "alpha".equals(team) ? 0xFF85C8E1 : 0xFFE18E74);
-        int rowY = y + 17;
-        for (var slot : snap.slots()) {
-            if (!team.equals(slot.team())) continue;
-            String line;
-            int color;
-            if (slot.human()) {
-                line = "• " + slot.playerName();
-                color = LobbyTheme.TEXT;
+    private void seat(int slot,AiLobbyConfig cfg) {
+        int side=slot/3;
+        int sx=x+side*(col+6)+5, y=top+22+slot%3*row;
+        boolean human=slot==0;
+        Component name=Component.literal(minecraft.player==null?"":minecraft.player.getGameProfile().name());
+        Component detail=ai("you");
+        Identifier portrait=null;
+        if(active()) {
+            if (slot>=view.slots().size()) return;
+            var entry=view.slots().get(slot);
+            human=entry.human();
+            if (human) {
+                name=Component.literal(entry.playerName());
+                detail=ai(entry.playerId().equals(view.hostId())?"host":"human");
             } else {
-                String diff = Component.translatable("lobby.myriad.ai.diff." + slot.effectiveDifficulty()).getString();
-                if (slot.hasNonDefaultAssist()) {
-                    line = "[AI] " + diff + " " + slot.damagePercent() + "/" + slot.durabilityPercent() + "/" + slot.economyPercent();
-                    color = ASSIST_HIGHLIGHT;
-                } else {
-                    line = "[AI] " + diff;
-                    color = LobbyTheme.MUTED;
+                name=ai("bot",ai("diff."+entry.effectiveDifficulty()));
+                detail=stats(entry.damagePercent(),entry.durabilityPercent(),entry.economyPercent());
+            }
+        } else if (!human) {
+            var hero=CharacterType.byId(cfg.slotPinnedRole(slot));
+            var difficulty=ai("diff."+cfg.effectiveDifficulty(slot).id());
+            if (hero!=null) {
+                portrait=Identifier.parse("myriad:textures/gui/sprites/portraits/"+hero.getId()+".png");
+                name=Component.translatable(hero.nameKey()).append(" · ").append(difficulty);
+            } else name=ai("bot",difficulty);
+            var assist=cfg.effectiveAssist(slot);
+            detail=stats(assist.damagePercent(),assist.tankinessPercent(),assist.incomePercent());
+        }
+        final boolean editable=!active() && !human && custom;
+        var card=place("seat"+slot,ui.card(sx,y,col-10,row-2,name,detail,portrait,
+                ()->{if(editable) change(()->edit=slot);}));
+        card.active=editable;
+    }
+
+    private Component stats(int a,int b,int c) {
+        return a==100 && b==100 && c==100 ? ai("base") : Component.literal(a+"% / "+b+"% / "+c+"%");
+    }
+
+    private void options() {
+        int sx=compact?x:x+2*col+20, y=compact?top+3*row+27:top+26;
+        int w=compact?(span-12)/3:span-2*col-26;
+        var levels=java.util.Arrays.stream(AiDifficulty.values()).map(d->ai("difficulty_btn",ai("diff."+d.id()))).toList();
+        place("difficulty",ui.dropdown(sx,y,w,20,levels,draft.globalDifficulty().ordinal(),
+                i->change(()->draft.setGlobalDifficulty(AiDifficulty.values()[i]))));
+        int second=compact?sx+w+6:sx, third=compact?second+w+6:sx;
+        int gap=compact?0:25;
+        if (!solo()) {
+            place("split",ui.dropdown(second,y+gap,w,20,List.of(ai("manual"),ai("random")),split.ordinal(),
+                    i->split=TeamSplitMode.values()[i]));
+        } else {
+            button("auto",second,y+gap,w,ai("reset_auto"),Kind.SECONDARY,()->change(draft::resetAllAuto));
+        }
+        button("plans",third,y+gap*2,w,ai("plans"),Kind.SECONDARY,()->minecraft.gui.setScreen(new AiPlanScreen(this)));
+        if(!compact) {
+            button("reset",sx,y+gap*3,w,ai("restore"),Kind.SECONDARY,this::reset);
+            place("alerts",ui.toggle(sx,y+gap*4,w,20,AiInvitation.text("alerts"),Option.AI_INVITES.on(),
+                    v->Option.AI_INVITES.set(v?1:0)));
+            if (custom) button("global",sx,y+gap*5,w,ai("global"),Kind.SECONDARY,()->change(()->edit=0));
+        } else {
+            button("reset",x+span/5+4,bottom,span/5,ai("restore"),Kind.SECONDARY,this::reset);
+            if (custom) button("global",x+2*(span/5+4),bottom,span/6,ai("global"),Kind.SECONDARY,()->change(()->edit=0));
+        }
+    }
+
+    private void reset() {
+        draft=AiLobbyConfig.defaults();
+        split=TeamSplitMode.MANUAL_SIDES;
+        rebuildWidgets();
+    }
+
+    private void actions() {
+        int w=Math.min(164,span*37/100);
+        int right=x+span-w;
+        if(view.queueFullRedirect()) {
+            submit=button("queue",right,bottom,w,ai("goto_pure_queue"),Kind.PRIMARY,()-> {
+                onClose();
+                if (!(parent instanceof LobbyScreen)) LobbyClient.openLobby();
+            });
+        } else if (!active()) {
+            submit=button("start",right,bottom,w,ai(solo()?"solo_start":"invite_create"),Kind.PRIMARY,this::start);
+            submit.active=view.aiAvailable() && config().validate(solo()).valid() && LobbyClient.party().members().isEmpty();
+            if (waiting!=0) submit.state(PolishButton.State.WAITING,AiInvitation.text("pending"));
+        } else if (!view.inInvite()) {
+            long token=view.inviteToken();
+            submit=button("join",right,bottom,w,ai("join_invite"),Kind.PRIMARY,
+                    ()->AiInvitation.join(this,token,false));
+            submit.active=view.canJoinInvite() && !AiInvitation.pending();
+        } else {
+            long token=view.inviteToken();
+            if (!"random".equals(view.splitMode())) {
+                var sw=button("switch",right-w+10,bottom,w-15,view.switchCooldownSeconds()>0
+                        ?ai("switch_cd",view.switchCooldownSeconds()):ai("switch_side"),Kind.SECONDARY,
+                        ()->LobbyClient.sendAiAction("invite_switch",token,"",""));
+                sw.active=!view.switchLocked();
+            }
+            button("withdraw",right,bottom,w,ai(confirmLeave?"confirm_leave":view.isHost()?"cancel_invite":"withdraw_invite"),
+                    Kind.DANGER,()->{
+                        if (!confirmLeave) change(()->confirmLeave=true);
+                        else LobbyClient.sendAiAction("invite_leave",token,"","");
+                    });
+        }
+        primary("back");
+    }
+
+    private void start() {
+        var target=view;
+        var draftCopy=config().copy();
+        String splitId=split.id;
+        if(waiting!=0 || !draftCopy.validate(solo()).valid()) return;
+        SkillKeyGuide.before(this,()->{
+            var latest=LobbyClient.aiSnapshot();
+            if (minecraft.gui.screen()!=this || minecraft.getConnection()!=session || latest==null
+                    || latest.inviteActive() || !latest.aiAvailable() || latest.soloMode()!=target.soloMode()
+                    || !LobbyClient.party().members().isEmpty()) return;
+            waiting=MenuMotion.nowMs();
+            submit.state(PolishButton.State.WAITING,AiInvitation.text("pending"));
+            LobbyClient.sendAiAction(solo()?"solo_start":"invite_create",0,splitId,draftCopy.toJsonString());
+        });
+    }
+
+    private void editor() {
+        int w=Math.min(span-24,300), left=(width-w)/2, y=(height-214)/2+29;
+        if(edit>0 && edit<6 && solo()) {
+            var roles=new ArrayList<String>();
+            roles.add("");
+            outer: for(var hero:AiHeroPool.POOL) {
+                for(int i=1;i<6;i++) if(i!=edit && hero.getId().equals(draft.slotPinnedRole(i))) continue outer;
+                roles.add(hero.getId());
+            }
+            place("hero",ui.dropdown(left,y,w,20,roles.stream().map(id->id.isEmpty()?ai("auto_role"):
+                    Component.translatable(CharacterType.byId(id).nameKey())).toList(),roles.indexOf(draft.slotPinnedRole(edit)),
+                    i->draft.setSlotPinnedRole(edit,roles.get(i))));
+        } else {
+            place("alerts",ui.toggle(left,y,w,20,AiInvitation.text("alerts"),Option.AI_INVITES.on(),
+                    v->Option.AI_INVITES.set(v?1:0)));
+        }
+        var difficulties=java.util.Arrays.stream(AiDifficulty.values()).map(d->ai("difficulty_btn",ai("diff."+d.id()))).toList();
+        var difficulty=edit==0?draft.globalDifficulty():edit>=6?draft.effectiveTeamDifficulty(edit==6):draft.effectiveDifficulty(edit);
+        place("level",ui.dropdown(left,y+25,w,20,difficulties,difficulty.ordinal(), i->{
+            if(edit==0) draft.setGlobalDifficulty(AiDifficulty.values()[i]);
+            else if(edit>=6) draft.setTeamDifficulty(edit==6,AiDifficulty.values()[i]);
+            else draft.setSlotDifficulty(edit,AiDifficulty.values()[i]);
+        }));
+        var a=edit==0?draft.globalAssist():edit>=6?draft.effectiveTeamAssist(edit==6):draft.effectiveAssist(edit);
+        int[] values={a.damagePercent(),a.tankinessPercent(),a.incomePercent()};
+        String[] names={"assist_dmg","assist_dur","assist_eco"};
+        for(int i=0;i<3;i++) {
+            int axis=i;
+            var choices=IntStream.rangeClosed(10,40).mapToObj(n->ai(names[axis],n*5)).toList();
+            place(names[i],ui.dropdown(left,y+50+i*25,w,20,choices,values[i]/5-10,j->{
+                values[axis]=50+j*5;
+                var assist=new AiStatAssist(values[0],values[1],values[2]);
+                if(edit==0) draft.setGlobalAssist(assist);
+                else if(edit>=6) draft.setTeamAssist(edit==6,assist);
+                else draft.setSlotAssist(edit,assist);
+            }));
+        }
+        button("inherit",left,y+128,w,ai("restore"),Kind.SECONDARY,()->change(()->{
+            if(edit==0) draft.setGlobalAssist(AiStatAssist.NONE).setGlobalDifficulty(AiDifficulty.DEFAULT);
+            else if(edit>=6) draft.setTeamAssist(edit==6,null).setTeamDifficulty(edit==6,null);
+            else { draft.clearSlotOverrides(edit); draft.setSlotPinnedRole(edit,""); }
+        }));
+        button("done",left,y+154,w,Component.translatable("gui.done"),Kind.PRIMARY,this::onClose);
+    }
+
+    private Component information() {
+        if(view==null) return ai("syncing");
+        if(view.queueFullRedirect()) return AiInvitation.text("full");
+        if(confirmLeave) return ai("leave_warning");
+        if(!view.aiUnavailableReason().isBlank() && !active()) return ai("reason."+view.aiUnavailableReason(),view.cancelCooldownSeconds());
+        if(active()) {
+            if(view.opposingHumansAlert()) return ai("opposing_alert");
+            return ai("invite_header",view.hostName(),ai("split."+view.splitMode()),view.remainingSeconds());
+        }
+        return custom?ai("edit_help"):ai(solo()?"solo_rule_hint":"multi_rule_hint");
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
+        art.draw(g,width,height,PageArt.Theme.AI);
+        if(edit>=0 && !active()) {
+            int w=Math.min(span-24,300), left=(width-w)/2, y=(height-214)/2;
+            panel(g,left-10,y,w+20,214);
+            text(g,edit==0?ai("global"):edit>=6?ai(edit==6?"team_alpha":"team_beta"):ai("seat",edit/3==0?"A":"B",edit%3+1),left,y+10,w,GOLD);
+        } else {
+            int y=top-23;
+            Astral.icon(g,"gem",x,y-3,16);
+            text(g,title,x+22,y,span-(active()?100:186),GOLD);
+            if(active()) text(g,ai("countdown_badge",view.remainingSeconds()),x+span-80,y,80,JADE);
+            for(int i=0;i<2;i++) {
+                int left=x+i*(col+6);
+                panel(g,left,top,col,row*3+25);
+                if(!custom || active()) text(g,ai(i==0?"team_alpha":"team_beta"),left+8,top+8,col-16,i==0?JADE:DANGER);
+            }
+            if(!compact) {
+                int right=x+2*col+12, w=span-2*col-12;
+                panel(g,right,top,w,Math.max(row*3+25,custom&&!active()?176:150));
+                text(g,ai(active()?"invitation":"config"),right+8,top+8,w-16,GOLD);
+                if(active()) {
+                    long humans=view.slots().stream().filter(AiLobbySnapshotPayload.SlotView::human).count();
+                    text(g,Component.literal(view.hostName()),right+8,top+30,w-16,TEXT);
+                    text(g,AiInvitation.text("seats",humans,5,5-humans),right+8,top+47,w-16,JADE);
+                    wrapped(g,ai("split."+view.splitMode()),right+8,top+66,w-16,28,MUTED);
+                    wrapped(g,ai("faction_random_notice"),right+8,top+96,w-16,45,TEXT);
                 }
             }
-            g.text(font, font.plainSubstrByWidth(line, w - 10), x + 5, rowY, color);
-            rowY += 13;
+            int info=bottom-23;
+            wrapped(g,information(),x,info,span,22,confirmLeave || view!=null&&!view.aiAvailable()?DANGER:MUTED);
         }
+        super.extractRenderState(g,mx,my,dt);
     }
 }

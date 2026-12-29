@@ -58,6 +58,8 @@ public final class MatchHistory {
         exports = root.resolve("myriad/exports");
     }
 
+    public Path contactFile() { return folder.resolve("people.json"); }
+
     private List<Path> files() throws IOException {
         if (!Files.isDirectory(folder)) return List.of();
         try (var stream = Files.list(folder)) {

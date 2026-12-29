@@ -33,7 +33,7 @@ public final class MatchResultsStore {
 
     public static void remember(DeathRecapPayload death) { recap = death; }
 
-    static MatchHistory archive(Minecraft mc) {
+    public static MatchHistory archive(Minecraft mc) {
         if (mc.player == null) return null;
         String scope;
         if (mc.getSingleplayerServer() != null)

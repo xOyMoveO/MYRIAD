@@ -173,8 +173,13 @@ final class WorldInterfaceCapture {
                 && mc.gui.screen() == null && LobbyClient.snapshot() != null && !LobbyClient.snapshot().training(), 300);
         context.waitTicks(16);
         shot(context, "return");
+        if ("1".equals(System.getenv("MYRIAD_PANEL_BENCH"))) {
+            PanelBenchmark.run(context);
+            return;
+        }
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
+        if ("1".equals(System.getenv("MYRIAD_SHOWCASE_MATRIX"))) showcase(context);
         shot(context, "lobby");
         context.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"archive.myriad.modes"));
         context.waitTicks(4);
@@ -200,6 +205,32 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(LobbyScreen.class);
         close(context);
+    }
+
+    private static void showcase(ClientGameTestContext ctx) {
+        var input = ctx.getInput();
+        var previous = ctx.computeOnClient(mc -> com.myriad.client.gui.lobby.HeroJournal.get().showcase());
+        for (int i=0; i<20; i++) {
+            ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"›"));
+            var hero = ctx.computeOnClient(mc -> com.myriad.client.gui.lobby.HeroJournal.get().showcase());
+            ctx.waitTicks(8);
+            shot(ctx, "showcase-" + hero.getId());
+        }
+        if (!ctx.computeOnClient(mc -> com.myriad.client.gui.lobby.HeroJournal.get().showcase()==previous))
+            throw new AssertionError("Display cycle changed the default");
+        ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(),"archive.myriad.showcase"));
+        ctx.waitTicks(4);
+        shot(ctx,"showcase-drawer");
+        input.pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitForScreen(LobbyScreen.class);
+        input.resizeWindow(1280,960);
+        ctx.waitTicks(6);
+        shot(ctx,"lobby-4x3");
+        input.resizeWindow(2560,720);
+        ctx.waitTicks(6);
+        shot(ctx,"lobby-32x9");
+        input.resizeWindow(1920,1080);
+        ctx.waitTicks(4);
     }
 
     private static void close(ClientGameTestContext context) {

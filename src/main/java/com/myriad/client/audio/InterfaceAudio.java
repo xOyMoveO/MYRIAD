@@ -64,6 +64,7 @@ public final class InterfaceAudio {
     public static void open() { if (Astral.enabled()) OUTPUT.effect(Effect.OPEN); }
 
     public static void tick(Minecraft client) {
+        PanelAudio.tick(client);
         if (!Astral.enabled()) {
             if (enabled) reset();
             return;
@@ -104,6 +105,12 @@ public final class InterfaceAudio {
             if (state.preselected().isEmpty()) skipHero();
             else hero(Cue.SELECT, state.preselected());
         }
+    }
+
+    /** Only the local presentation stage opts in, without changing a draft or triggering gameplay. */
+    public static void showcase(String role) {
+        skipHero();
+        if (Astral.enabled() && Option.HERO_VOLUME.on()) hero(Cue.SELECT, role);
     }
 
     public static void skipHero() {
@@ -193,6 +200,7 @@ public final class InterfaceAudio {
     }
 
     public static void reset() {
+        PanelAudio.reset();
         pulse = 0;
         enabled = false;
         caption = null;
