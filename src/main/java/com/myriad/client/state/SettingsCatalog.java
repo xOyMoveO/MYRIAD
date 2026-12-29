@@ -87,6 +87,7 @@ public final class SettingsCatalog {
         row(SOUND, Option.UI_VOLUME, "myriad.settings461.ui_volume", "myriad.settings461.ui_volume.hint", "", "界面交互 Interface jiemianjiaohu jmjh  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.LOBBY_BGM, "myriad.settings461.lobby_bgm", "myriad.settings461.lobby_bgm.hint", "", "大厅音乐 Lobby music datingyinyue dtyy  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.MATCH_BGM, "myriad.settings461.match_bgm", "myriad.settings461.match_bgm.hint", "", "战斗音乐 Match music zhandouyinyue zdyy  音量 静音 试听 yinliang jingyin shiting volume mute sample");
+        row(SOUND, Option.VOICE_LANGUAGE, "myriad.ui.voice_language", "myriad.ui.voice_language.hint", "", "语音语言 中文 英文 配音 司仪 voice language Chinese English yuyinyuyan yyyy");
         row(SOUND, Option.HERO_VOLUME, "myriad.settings461.hero_volume", "myriad.settings461.hero_volume.hint", "", "角色语音 Hero voices jueseyuyin jsyy  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.ANNOUNCER_VOLUME, "myriad.settings461.announcer_volume", "myriad.settings461.announcer_volume.hint", "", "战斗播报 Announcer zhandoubobao zdbb  音量 静音 试听 yinliang jingyin shiting volume mute sample");
         row(SOUND, Option.DUEL_VOLUME, "myriad.duel.voice.name", "myriad.duel.voice.hint", "", "竞技场司仪 Duel announcer jingjichangsiyi 音量 静音 试听 volume mute sample");

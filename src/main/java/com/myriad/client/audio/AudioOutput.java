@@ -26,7 +26,7 @@ final class AudioOutput {
 
     private SoundInstance voice;
     private Option channel;
-    private String language;
+    private boolean english;
     private final SoundInstance[] effects = new SoundInstance[Effect.values().length];
 
     void effect(Effect effect) {
@@ -48,7 +48,7 @@ final class AudioOutput {
         var sounds = client.getSoundManager();
         if (sounds.getSoundEvent(sound.location()) == null) return;
         SettingsAudio.stop();
-        language = client.getLanguageManager().getSelected();
+        english = SettingsAudio.englishVoice();
         voice = SimpleSoundInstance.forUI(sound, 1, (cue.hero() ? .9f : .68f) * gain);
         sounds.play(voice);
     }
@@ -56,7 +56,7 @@ final class AudioOutput {
     boolean speaking() { return voice != null; }
 
     void tick() {
-        if (voice != null && (!channel.on() || !language.equals(Minecraft.getInstance().getLanguageManager().getSelected())))
+        if (voice != null && (!channel.on() || english != SettingsAudio.englishVoice()))
             stopVoice();
         if (!Option.INVITE_VOLUME.on()) stop(Effect.MATCH);
         if (!Option.UI_VOLUME.on()) for (var effect : Effect.values()) if (effect != Effect.MATCH) stop(effect);

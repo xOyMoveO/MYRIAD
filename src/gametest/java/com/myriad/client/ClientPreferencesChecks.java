@@ -213,6 +213,9 @@ final class ClientPreferencesChecks {
                 "Muting a match does not affect the lobby");
         draft.mute(Option.MATCH_BGM);
         h.assertTrue(draft.value(Option.MATCH_BGM) == 35 && !draft.dirty(), "Restore previous gain");
+        draft.set(Option.VOICE_LANGUAGE, 2);
+        h.assertTrue(prefs.value(Option.VOICE_LANGUAGE) == 0 && draft.value(Option.VOICE_LANGUAGE) == 2,
+                "Voice language follows UI until the English draft is applied");
         draft.set(Option.CAMERA, -5);
         draft.pin("CAMERA");
         draft.visible(Element.MINIMAP, true);
@@ -230,7 +233,7 @@ final class ClientPreferencesChecks {
         h.assertTrue(draft.apply() && !draft.dirty(), "Retry succeeds after restoring the original");
         var reopened = new ClientPreferences(dir, 320, 180);
         var saved = com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonObject();
-        h.assertTrue(reopened.value(Option.CAMERA) == 0 && reopened.pinned().contains("CAMERA")
+        h.assertTrue(reopened.value(Option.VOICE_LANGUAGE) == 2 && reopened.value(Option.CAMERA) == 0 && reopened.pinned().contains("CAMERA")
                 && reopened.recent().contains("CAMERA") && reopened.filter(player).mute()
                 && reopened.state(Element.MINIMAP).equals(new State(.2f,.3f,1,true))
                 && saved.get("unrelated").getAsString().equals("keep")

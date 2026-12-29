@@ -35,7 +35,9 @@ public final class DuelAudio {
         return SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("myriad", "duel_" + path));
     }
     public static SoundEvent announcement(String key) {
-        boolean english = Minecraft.getInstance().getLanguageManager().getSelected().startsWith("en_");
+        return announcement(key, com.myriad.client.audio.SettingsAudio.englishVoice());
+    }
+    public static SoundEvent announcement(String key, boolean english) {
         return event((english ? "en_" : "zh_") + key);
     }
     private static SoundInstance play(SoundInstance last, SoundEvent event, float gain) {
