@@ -33,7 +33,7 @@ final class AiBenefitMovement {
         enter = false;
     }
 
-    Vec3 steer(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision action, Vec3 goal,
+    Vec3 steer(AiHeroPlayer player, AiObservation obs, Vec3 observedFrom, AiMicroEngine.Decision action, Vec3 goal,
                AiNavigator navigator, AiDifficulty tier, boolean urgent, long now) {
         enter = false;
         var self = obs.self();
@@ -42,7 +42,7 @@ final class AiBenefitMovement {
             tryAgainAt = now + InkPortals.PORTAL_REUSE_TICKS;
             expectedExit = null;
         }
-        if (tier == AiDifficulty.EASY || goal == null || obs.benefits().isEmpty() || self.stunned() || self.rooted()
+        if (goal == null || obs.benefits().isEmpty() || self.stunned() || self.rooted()
                 || self.dashing() || self.casting() || self.inOwnFountain() || action.allowTowerDive()
                 || action.stance() == Stance.PEEL_ALLY || obs.nearDanger(here, .65)
                 || AiTerritorySafety.isInEnemyDefenseDanger(obs, here)) {
@@ -62,7 +62,7 @@ final class AiBenefitMovement {
             }
         }
         boolean hard = tier == AiDifficulty.HARD;
-        if (active != null && now - started >= (hard ? 54 : 40)) {
+        if (active != null && now - started >= (isBud(active) ? 60 : hard ? 54 : 40)) {
             // Avoid camping for a second cast or repeatedly re-entering an expiring circle.
             visited = active;
             active = null;
@@ -70,18 +70,20 @@ final class AiBenefitMovement {
         }
         Choice best = null;
         for (View v : obs.benefits()) {
-            if (v.until() <= now + 1) continue;
+            if (v.until() <= now + 1 || tier == AiDifficulty.EASY && !isBud(v)) continue;
             Choice next;
             if (v.kind() == Kind.GATE) {
                 if (!retreat && action.focusEnemyId() != null) continue;
                 next = gate(player, obs, goal, v, hard, retreat, now);
             } else {
-                if (urgent || now < resumeRouteUntil && same(visited, v) || action.stance() == Stance.ENGAGE
-                        || action.stance() == Stance.PURSUE_LAST_KNOWN) continue;
+                if (urgent || now < resumeRouteUntil && same(visited, v)) continue;
+                if (!isBud(v) && (action.stance() == Stance.ENGAGE || action.stance() == Stance.PURSUE_LAST_KNOWN))
+                    continue;
                 next = switch (v.kind()) {
+                    case BUD, RIPE_BUD -> bud(player, obs, observedFrom, goal, v, tier, retreat, now);
                     case WIND_WALL, ICE, BARRICADE -> cover(obs, goal, v, hard, retreat, now);
                     case THREAD -> keepThread(obs, goal, v, retreat, now);
-                    default -> field(player, obs, goal, v, hard, retreat, now);
+                    default -> field(obs, goal, v, hard, retreat, now);
                 };
             }
             if (next == null || best != null && next.score <= best.score) continue;
@@ -142,22 +144,56 @@ final class AiBenefitMovement {
         return new Choice(gate, entry, 25 + saved);
     }
 
-    private Choice field(AiHeroPlayer player, AiObservation obs, Vec3 goal, View v,
+    private static boolean isBud(View v) {
+        return v.kind() == Kind.BUD || v.kind() == Kind.RIPE_BUD;
+    }
+
+    /** A pickup is consumed once. Allow a short reversal even if this costs forward progress. */
+    private Choice bud(AiHeroPlayer player, AiObservation obs, Vec3 observedFrom, Vec3 goal,
+                       View v, AiDifficulty tier, boolean retreat, long now) {
+        var here = obs.self().pos();
+        var center = v.center();
+        double hp = obs.self().hpRatio();
+        boolean ripe = v.kind() == Kind.RIPE_BUD;
+        boolean following = same(active, v);
+        // The runner may have taken several more steps before this cue is released.
+        boolean near = observedFrom.distanceToSqr(center) <= 4 * 4 || here.distanceToSqr(center) <= 4 * 4;
+        if (ripe) {
+            if (hp > .92 && !AbilityRuntime.isSlowed(player)) return null;
+        } else if (hp > .80 || hp > .32 && !near && !following) return null;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.hpRatio() + .08 < hp && ally.pos().distanceToSqr(center) < 36) return null;
+        }
+        double reach = switch (tier) {
+            case EASY -> 7;
+            case NORMAL -> 9;
+            case HARD -> 11;
+        };
+        double distance = here.distanceTo(center);
+        // Sprint jumps carry the player past the initial limit before the turn takes effect.
+        if (distance > reach + (following ? 2 : 0) || Math.abs(center.y - here.y) >= v.radius()) return null;
+        double walk = Math.max(0, distance - v.radius());
+        if (Math.max(v.start(), now + (long) Math.ceil(walk * 4.5)) >= v.until()) return null;
+        Vec3 point = distance <= v.radius() - .15 ? here : center;
+        double progress = here.distanceTo(goal) - point.distanceTo(goal);
+        double extra = here.distanceTo(point) - progress;
+        if (retreat && (progress < .5 || extra > 2) || underPressure(obs) && walk > 5
+                || crowded(obs, point) || unsafeTrade(obs, point, retreat)) return null;
+        double value = (ripe ? 7 : 5) + 9 * (1 - hp) + (following ? 2 : 0);
+        double score = value - .36 * extra;
+        return score > 0 ? new Choice(v, point, score) : null;
+    }
+
+    private Choice field(AiObservation obs, Vec3 goal, View v,
                          boolean hard, boolean retreat, long now) {
         var self = obs.self();
         Vec3 here = self.pos();
         double hp = self.hpRatio(), shield = self.shield() / Math.max(1, self.maxHealth());
-        boolean bud = v.kind() == Kind.BUD || v.kind() == Kind.RIPE_BUD;
         boolean healing = v.kind() == Kind.GROVE || v.kind() == Kind.CHORUS || v.kind() == Kind.ECHO;
         boolean speed = v.kind() == Kind.WIND || v.linked() && hp >= .70;
         boolean pressure = underPressure(obs);
-        if (v.kind() == Kind.BUD && hp > .32 || bud && hp > .82 && !AbilityRuntime.isSlowed(player)) return null;
         if (healing && hp > (hard ? .84 : .75) || speed && goal.distanceToSqr(here) < 9) return null;
-        if (!healing && !bud && !speed && (!pressure && hp > .67 || shield > .18 && !pressure)) return null;
-        // A scarce pickup is more useful to a nearby, more injured teammate.
-        if (bud) for (var ally : obs.allies()) {
-            if (ally.alive() && ally.hpRatio() + .08 < hp && ally.pos().distanceToSqr(v.center()) < 36) return null;
-        }
+        if (!healing && !speed && (!pressure && hp > .67 || shield > .18 && !pressure)) return null;
         Vec3 center = v.center();
         double height = center.y - here.y;
         if (Math.abs(height) >= v.radius()) return null;
@@ -184,7 +220,7 @@ final class AiBenefitMovement {
         Vec3 point = here;
         if (!inside) {
             Vec3 reference = here;
-            if ((speed || retreat) && !bud) {
+            if (speed || retreat) {
                 Vec3 route = goal.subtract(here).multiply(1, 0, 1).normalize();
                 double along = center.subtract(here).dot(route);
                 if (along < 1) return null;
@@ -194,7 +230,7 @@ final class AiBenefitMovement {
             point = new Vec3(center.x, here.y, center.z).add(edge.normalize().scale(
                     Math.min(edge.length(), Math.max(0, radius - 1.35))));
         } else if (retreat || goal.distanceToSqr(center) <= (radius - .4) * (radius - .4)
-                || !healing && !bud && !pressure && (shield > 0 && period > 1 || period == 1 && same(active, v)
+                || !healing && !pressure && (shield > 0 && period > 1 || period == 1 && same(active, v)
                     && enteredAt != 0 && now >= Math.max(enteredAt, v.start()) + 5)) {
             return null;
         }
@@ -204,9 +240,9 @@ final class AiBenefitMovement {
         if (retreat && (progress < .5 || extra > (hard ? 2.4 : 1.5))
                 || speed && (progress < 1 || extra > 1.7)) return null;
         if (walk > (hard ? 8 : 5.5) || extra > (hard ? 13 : 8.5)) return null;
-        if (inside && pressure && !bud && (period == 1 || shield > .08 || pulse - now > 5)) return null;
+        if (inside && pressure && (period == 1 || shield > .08 || pulse - now > 5)) return null;
         if (crowded(obs, point) || unsafeTrade(obs, point, retreat)) return null;
-        double value = speed ? 6 : healing ? 8 + 12 * (1 - hp) : bud ? 7 + 9 * (1 - hp) : pressure ? 11 : 7;
+        double value = speed ? 6 : healing ? 8 + 12 * (1 - hp) : pressure ? 11 : 7;
         if (v.kind() == Kind.INK && v.start() >= arrival) value += 4;
         if (same(active, v)) value += 2;
         double score = value - .55 * extra - .08 * (pulse - arrival);

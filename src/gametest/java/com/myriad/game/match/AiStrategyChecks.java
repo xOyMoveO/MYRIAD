@@ -107,6 +107,7 @@ public final class AiStrategyChecks {
             crabPace(h);
             bridgeRotation(h);
             openingCamp(h);
+            openingSupport(h);
             coveredRotation(h);
             normalWingTrips(h);
             mixedWingCover(h);
@@ -913,6 +914,76 @@ public final class AiStrategyChecks {
         return new AiObservation(NOW, frame.self(), team, List.of(), units, frame.camps(), List.of(),
                 List.of(), List.of(), arena, defenders, AiObservation.OwnerHints.NONE, List.of(), List.of(),
                 List.of(), List.of(), List.of(), new AiObservation.Scouting(List.of(brush), List.of(), List.of()));
+    }
+
+    private static void openingSupport(GameTestHelper h) {
+        var base = MID.add(-138, 0, 35);
+        var camp = MID.add(-90, 0, 4);
+        var mid = MID.add(-70, 0, 41);
+        for (var hero : List.of("qingluo", "yunsheng")) {
+            for (var tier : List.of(AiDifficulty.NORMAL, AiDifficulty.HARD, AiDifficulty.EASY)) {
+                AiTeamCoordinator.clearGlobal();
+                var seat = new MatchSeat(new UUID(0, 1), 1, ParticipantType.AI, SELF, hero, hero,
+                        Faction.GUARDIAN, hero, tier, AiStatAssist.NONE);
+                var planner = new AiMacroPlanner(null);
+                // Only this AI publishes. Neither human can be elected to clear the opening camp.
+                var spawn = supportFrame(hero, base, base, base, camp, 0);
+                planner.observe(spawn, seat, NOW);
+                var first = planner.evaluate(spawn, null, seat, NOW + 1);
+                var issued = planner.teamPlan().junglerId();
+                var joined = supportFrame(hero, camp, camp.add(2, 0, 0), mid, camp, 410);
+                planner.observe(joined, seat, NOW + 410);
+                var leave = planner.evaluate(joined, null, seat, NOW + 411);
+                String tag = hero + " " + tier + " opening=" + first + " teammate arrives=" + leave;
+                com.myriad.Myriad.LOGGER.info("[support-opening] {}", tag);
+                h.assertTrue(issued == null && first.directive() == Directive.HOLD_MID_LANE
+                        && AiMacroPlanner.distanceToLane(BENT_LANE, first.goal()) < 12
+                        && !planner.isDedicatedPveTask() && leave.goal().distanceTo(mid) < 10, tag);
+
+                AiTeamCoordinator.clearGlobal();
+                var escort = new AiMacroPlanner(null);
+                var alone = supportFrame(hero, mid, camp, base, camp, 225);
+                var plan = escort.evaluate(alone, null, seat, NOW + 225);
+                h.assertTrue(plan.directive() == Directive.HOLD_MID_LANE
+                                && AiMacroPlanner.distanceToLane(BENT_LANE, plan.goal()) < 12,
+                        "Don't shadow a lone healthy jungler even with no other anchor: " + plan);
+                var enemy = new AiObservation.EnemyHeroView(new UUID(2, 6), "fenjue", AiHeroPool.Role.BRUISER,
+                        camp.add(2, 0, 0), Vec3.ZERO, 0, 100, 100, 0, false, false, null, NOW + 240);
+                var fight = new AiObservation(NOW + 240, alone.self(), alone.allies(), List.of(enemy),
+                        List.of(), alone.camps(), List.of(), List.of(), List.of(), alone.arena());
+                var aid = escort.evaluate(fight, null, seat, NOW + 240);
+                h.assertTrue(aid.directive() == Directive.SCREEN_ALLY && aid.goal().distanceTo(camp) < 10,
+                        "An actual skirmish can still pull support off mid: " + aid);
+
+                AiTeamCoordinator.clearGlobal();
+                var marked = new AiMacroPlanner(new AiTeamSignalCoordinator());
+                var ping = new AiObservation.SignalView(91, ALLY, TeamSignalKind.OBJECTIVE, camp, 10, joined.tick());
+                var order = new AiObservation(joined.tick(), joined.self(), joined.allies(), List.of(), List.of(),
+                        joined.camps(), List.of(), List.of(), List.of(ping), joined.arena());
+                var help = marked.evaluate(order, null, seat, joined.tick());
+                var back = marked.evaluate(order, null, seat, joined.tick() + 12);
+                h.assertTrue(help.directive() == Directive.CLEAR_WING_CAMP && help.origin() == AiMacroPlanner.Origin.NEAR_SIGNAL
+                                && !marked.isDedicatedPveTask() && back.goal().distanceTo(mid) < 10,
+                        "A player's explicit call lasts only for that call: " + help + " then " + back);
+            }
+        }
+        AiTeamCoordinator.clearGlobal();
+    }
+
+    private static AiObservation.AllyHeroView starter(UUID id, String hero, Vec3 pos) {
+        return new AiObservation.AllyHeroView(id, hero, AiHeroPool.roleOfId(hero), pos,
+                Vec3.ZERO, 100, 100, 0, true, 0, false, false, 1);
+    }
+
+    private static AiObservation supportFrame(String hero, Vec3 pos, Vec3 near, Vec3 laner, Vec3 camp, int age) {
+        var actor = starter(SELF, hero, pos);
+        var allies = List.of(starter(ALLY, "chixiao", near), starter(new UUID(1, 3), "luoxia", laner));
+        var site = age < 400 ? new AiObservation.CampView(null, "wing", "cherry_dusk_fox", false,
+                camp, false, 0, 0, NOW + 400) : new AiObservation.CampView(new UUID(3, 1), "wing",
+                "cherry_dusk_fox", false, camp, true, 400, 400, -1);
+        var map = onLane(scene(pos, allies, List.of(), List.of(site), List.of(), hero), MatchTempo.CHERRY_V4, age, 1);
+        return new AiObservation(NOW + age, reportingSelf(actor, Faction.GUARDIAN), allies, List.of(), List.of(),
+                map.camps(), List.of(), List.of(), List.of(), map.arena());
     }
 
     private static void openingCamp(GameTestHelper h) {

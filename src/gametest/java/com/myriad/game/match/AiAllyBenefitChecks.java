@@ -73,6 +73,7 @@ public final class AiAllyBenefitChecks {
             } else {
                 checks.doors();
                 checks.fields();
+                checks.buds();
                 checks.restraint();
                 checks.protection();
                 checks.links();
@@ -253,6 +254,29 @@ public final class AiAllyBenefitChecks {
         play(herb, 55);
         result("map-grove", sourceHealing > 24 && maxSide > 3);
         brain.onCleanup(bot, seat);
+
+        // The lone active support starts at the western scout. The other AI holds mid.
+        reset(herb, AiDifficulty.NORMAL, 1, START, false);
+        var camp = new Vec3(-66.5, 81, 75.5);
+        for (int z = 40; z <= 80; z += 8)
+            CombatChunks.prepare(herb.level(), BlockPos.containing(camp.x, 81, z));
+        place(herb, camp);
+        brain = (AiTacticalBrain) AiBrainFactory.createWithBuild(seat, false);
+        // Build the graph after loading the camp corridor, before timing the return.
+        AiArenaNavGrid.clear();
+        AiArenaNavGrid.ensureReady(herb.level(), AiPerceptionBuilder.observe(herb.level(), herb, seat, now), now);
+        play(herb, 10);
+        place(ink, camp.add(2, 0, 0));
+        play(herb, 175);
+        var observation = brain.reactionBuffer().latestAvailable();
+        double distance = com.myriad.game.ai.tactics.AiMacroPlanner.distanceToLane(
+                observation.arena().laneWaypoints(), herb.position());
+        result("map-back-to-lane", distance < 12 && observation.allies().stream().anyMatch(a ->
+                a.id().equals(ink.getUUID()) && a.pos().distanceToSqr(camp) < 9));
+        brain.onCleanup(bot, seat);
+
+        backtrack(AiDifficulty.NORMAL, 3, false, 6);
+        backtrack(AiDifficulty.NORMAL, 3, true, 6);
     }
 
     private void doors() {
@@ -333,6 +357,8 @@ public final class AiAllyBenefitChecks {
 
         reset(archer, AiDifficulty.HARD, .50f, START, false);
         place(herb, START.add(3, 0, 5));
+        // Keep both fresh edge buds away from the bot to isolate the expiring shield.
+        herb.setYRot(0);
         cast(herb, 4, START.add(0, 0, 7));
         suite.clock(now += 74);
         play(herb, 22);
@@ -433,6 +459,83 @@ public final class AiAllyBenefitChecks {
         play(tank, 32);
         result("barricade", maxSide > 2 && RivetBarricades.firstEnemyHit(archer,
                 archer.getEyePosition(), bot.getEyePosition()) != null);
+    }
+
+    private void backtrack(AiDifficulty tier, int blocks, boolean ripe, int seed) {
+        var goal = START.add(19, 0, 0);
+        reset(archer, tier, .60f, goal, false);
+        // Repeat the same reaction delays and jump phases independently of the real match UUID.
+        var seeded = new MatchSeat(new java.util.UUID(1, seed), seat.seatIndex(), seat.type(), seat.playerId(),
+                seat.profileName(), seat.displayName(), seat.faction(), seat.lockedCharacterId(), tier, seat.statAssist());
+        brain = (AiTacticalBrain) AiBrainFactory.createWithBuild(seeded, false);
+        route(goal, false, false);
+        // Already running forward when the bud appears. Only a real reversal can reach it.
+        play(herb, 18);
+        Vec3 moving = new Vec3(bot.getX(), START.y, bot.getZ());
+        place(herb, moving.add(-4, 0, 6));
+        SpiritBuds.spawn(herb, moving.add(-blocks, 0, 0), ripe ? 100 : 0);
+        double minX = moving.x;
+        for (int i = 0; i < 75; i++) {
+            play(herb, 1);
+            minX = Math.min(minX, bot.getX());
+        }
+        result("bud-behind-" + seed + "-" + tier + "-" + blocks + "-" + (ripe ? "ripe" : "fresh"),
+                moving.x > START.x + .5 && moving.x - minX >= blocks - SpiritBuds.ALLY_PICKUP_RADIUS
+                && SpiritBuds.count(herb) == 0 && sourceHealing > 20 && haste && bot.getX() > moving.x + 2);
+        brain.onCleanup(bot, seat);
+    }
+
+    private void buds() {
+        for (var tier : AiDifficulty.values()) {
+            for (int seed = 1; seed <= 20; seed++) {
+                backtrack(tier, 2, false, seed);
+                backtrack(tier, 3, false, seed);
+                backtrack(tier, 3, true, seed);
+            }
+            double offset = switch (tier) {
+                case EASY -> 5;
+                case NORMAL -> 8;
+                case HARD -> 10;
+            };
+            var goal = START.add(16, 0, 0);
+            reset(archer, tier, .55f, goal, false);
+            place(herb, START.add(-4, 0, 6));
+            brain = (AiTacticalBrain) AiBrainFactory.createWithBuild(seat, false);
+            route(goal, false, false);
+            SpiritBuds.spawn(herb, START.add(0, 0, offset), 100);
+            play(herb, 90);
+            result("bud-" + tier, maxSide > offset - 2 && sourceHealing > 20 && haste
+                    && SpiritBuds.count(herb) == 0 && bot.getX() > START.x + 6);
+            brain.onCleanup(bot, seat);
+        }
+
+        reset(archer, AiDifficulty.NORMAL, .60f, START.add(14, 0, 0), false);
+        place(herb, START.add(-4, 0, 6));
+        SpiritBuds.spawn(herb, START.add(6, 0, 0), 100);
+        play(herb, 55);
+        result("bud-ahead", sourceHealing > 20 && haste && bot.getX() > START.x + 7);
+
+        reset(archer, AiDifficulty.NORMAL, .65f, START.add(12, 0, 0), false);
+        place(herb, START.add(-4, 0, 6));
+        place(wind, START.add(12, 0, 0));
+        SpiritBuds.spawn(herb, START.add(-3, 0, 0), 100);
+        play(herb, 45);
+        result("bud-behind-in-lane", sourceHealing > 20 && haste && SpiritBuds.count(herb) == 0);
+
+        reset(archer, AiDifficulty.NORMAL, .56f, START, false);
+        place(herb, START.add(-4, 0, 6));
+        SpiritBuds.spawn(herb, START.add(0, 0, 7), 85);
+        play(herb, 8);
+        result("bud-growing", maxSide < .5 && sourceHealing == 0);
+        play(herb, 46);
+        result("bud-ripened", maxSide > 5 && sourceHealing > 20 && haste && SpiritBuds.count(herb) == 0);
+
+        reset(archer, AiDifficulty.HARD, .53f, START, false);
+        place(herb, START.add(-4, 0, 6));
+        SpiritBuds.spawn(herb, START.add(0, 0, 8), 100);
+        place(wind, START.add(0, 0, 9.8));
+        play(herb, 30);
+        result("bud-guarded", maxSide < 2 && sourceHealing == 0 && SpiritBuds.count(herb) == 1);
     }
 
     private void fields() {

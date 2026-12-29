@@ -365,10 +365,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         var revision = AiTeamCoordinator.decision(obs, seat, gameTime);
         if (revision.plan().call() != AiTeamCoordinator.PlayCall.DEFEND_BASE) adopted = revision;
         var teamPlan = adopted.plan();
-        // A replacement may be assigned a different camp while we are in
-        // transit. Relinquish the old route before claiming any extra time.
-        if (committedCampId != null && teamPlan.junglerId() != null
-                && !self.playerId().equals(teamPlan.junglerId())) clearCommitment();
+        boolean opening = AiTeamCoordinator.openingCampWindow(obs);
+        boolean laneSupport = opening && self.role() == AiHeroPool.Role.SUPPORT;
+        // An explicit signal can still send a support to help. Once it expires, return
+        // before the usual near-kill, pre-spawn and adjacent-camp commitments take over.
+        boolean reassigned = teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId());
+        if (committedGoal != null && (laneSupport || reassigned)) clearCommitment();
 
         // 3. Won teamfight / respawn-window evaluation!
         int aliveEnemies = obs.arena().aliveEnemyHeroCount();
@@ -510,7 +512,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             // If we are the designated opening jungler and the collapse is far away (>30b), finish opening camp first!
             boolean openingJungler = self.playerId().equals(teamPlan.junglerId())
                     && teamPlan.junglerCampPos() != null
-                    && obs.arena().matchElapsedTicks() <= 75 * 20L
+                    && opening
                     && self.level() < 3
                     && self.pos().distanceToSqr(teamPlan.primaryObjective()) > CAMP_INTERRUPT_SUPPORT_RANGE * CAMP_INTERRUPT_SUPPORT_RANGE;
             if (!openingJungler) {
@@ -523,10 +525,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         }
 
         // 7. Opening Pre-Spawn & Mid-Game Wing Camp Farming (roamer commits cleanly to own-side camps!).
-        boolean openingTempo = obs.arena().matchElapsedTicks() <= 75 * 20L && self.level() < 3;
+        boolean openingTempo = opening && self.level() < 3;
         boolean noCloseFight = hasNoCloseEnemy(obs, self.pos(), openingTempo || rotation ? 15.0 : 24.0);
         boolean allyHoldingMid = hasOtherAllyNearWave(obs);
-        boolean canRotate = gameTime >= campRetryTick && (!outerPressure || rotation) && noCloseFight
+        boolean canRotate = !laneSupport && gameTime >= campRetryTick && (!outerPressure || rotation) && noCloseFight
                 && lastPlan.directive() != Directive.CLEAR_WING_CAMP;
         if (canRotate && self.playerId().equals(teamPlan.junglerId()) && teamPlan.junglerCampPos() != null
                 && self.hpRatio() >= 0.52f
@@ -596,7 +598,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 if (anchor != null) {
                     Vec3 supportPos = computeSupportTriangulatedSpot(obs, anchor, seat);
                     if (supportPos != null && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, supportPos)) {
-                        return new Plan(Directive.SCREEN_ALLY, supportPos, "dynamic_support_anchor");
+                        return new Plan(Directive.SCREEN_ALLY, opening ? approachAlongLane(obs, supportPos) : supportPos,
+                                "dynamic_support_anchor");
                     }
                 }
             }
@@ -1390,6 +1393,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 double d = e.pos().distanceTo(ally.pos());
                 if (d < nearestEnemyToAlly) nearestEnemyToAlly = d;
             }
+            // A penalty still wins when the other teammate is in base. Do not follow
+            // a routine jungle trip or stay at camp just because a teammate arrived.
+            if (AiTeamCoordinator.openingCampWindow(obs) && nearestEnemyToAlly > 16
+                    && !ally.crowdControlled() && ally.hpRatio() >= .40f
+                    && (ally.id().equals(teamPlan.junglerId()) || distanceToLane(obs, ally.pos()) > 12)) continue;
             if (nearestEnemyToAlly <= 16.0) score += 9.5;
             else if (nearestEnemyToAlly <= 26.0) score += 4.5;
             if (ally.id().equals(teamPlan.junglerId()) && nearestEnemyToAlly > 16.0

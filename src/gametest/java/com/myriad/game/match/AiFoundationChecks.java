@@ -593,6 +593,9 @@ public final class AiFoundationChecks {
         AiHeroPlayer aiLuoxia = findAiByRole("luoxia");
         AiHeroPlayer aiFenjue = findAiByRole("fenjue");
 
+        AiMovementChecks.leaveOpeningCamp(suite, findAiByRole("qingluo"), human1, tick);
+        tick += 48;
+
         // 1. Melee attack parity: no target rejected with ATTACK_TARGET; valid enemy in sight hits and resets recovery.
         aiFenjue.teleportTo(55.5, 64.0, 55.5);
         aiFenjue.setYRot(0.0F);

@@ -260,7 +260,7 @@ public final class AiTacticalBrain implements AiSeatController {
             if (useRoute && !conceal && (duel == null || !duel.returning())) {
                 boolean urgent = macroAdvisor != null && (macroAdvisor.isDefendingBase()
                         || macroAdvisor.isDedicatedPveTask() || macroAdvisor.isRecoveringToFountain());
-                moveGoal = benefits.steer(player, effectiveObs, cachedMicro, moveGoal, navigator, seat.difficulty(),
+                moveGoal = benefits.steer(player, effectiveObs, delayed.self().pos(), cachedMicro, moveGoal, navigator, seat.difficulty(),
                         urgent, gameTime);
             }
             AiNavigator.NavCommand nav = navigator.step(
