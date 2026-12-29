@@ -297,8 +297,8 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.hand.SulanHeldView.pose(model,state);
             return;
         }
-        if (held.is(ModItems.ZHENQI.get())) {
-            com.myriad.client.firstperson.hand.InkHeldView.pose(model,state);
+        if (held.is(ModItems.ZHENQI.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.hand.InkHeldView.pose(model, state, actor);
             return;
         }
         if (held.is(ModItems.RIVET_HAMMER.get()) && ClientDataHolder.modEnabled()) {

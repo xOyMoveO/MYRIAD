@@ -2145,59 +2145,68 @@ public final class HeroGarbRenderer {
         boolean portalActive;
         boolean refractReady;
         boolean arrayActive;
+        var dir = com.myriad.client.firstperson.hand.InkBannerPoseTracker.sampleGarb(p, 0f);
         if (local) {
             portalActive = ClientDataHolder.buffTicks(InkPortals.BUFF_PORTAL) > 0;
-            refractReady = ClientDataHolder.syncedCounter(InkPortals.BUFF_REFRACT_READY) > 0;
-            arrayActive = f.guardWeight() > 0.08f || f.ultWeight() > 0.08f;
+            refractReady = ClientDataHolder.syncedCounter(InkPortals.BUFF_REFRACT_READY) > 0
+                    || ClientDataHolder.buffTicks(InkPortals.BUFF_REFRACT_READY) > 0;
+            arrayActive = f.guardWeight() > 0.08f || f.ultWeight() > 0.08f
+                    || dir.arrayIntensity() > 0.10f || dir.ultIntensity() > 0.10f;
         } else {
-            portalActive = f.dashWeight() > 0.12f || f.guardWeight() > 0.12f;
-            refractReady = f.burstWeight() > 0.18f;
-            arrayActive = f.guardWeight() > 0.08f || f.ultWeight() > 0.08f;
+            portalActive = f.dashWeight() > 0.12f || f.guardWeight() > 0.12f || dir.arrayIntensity() > 0.25f;
+            refractReady = f.burstWeight() > 0.18f || dir.activatePulse() > 0.15f;
+            arrayActive = f.guardWeight() > 0.08f || f.ultWeight() > 0.08f
+                    || dir.arrayIntensity() > 0.10f || dir.ultIntensity() > 0.10f;
         }
+        float castLift = Math.max(f.burstWeight(), dir.castIntensity());
+        float ultLive = Math.max(f.ultWeight(), dir.ultIntensity());
+        float sprintLive = Math.max(f.runBlend(), dir.sprintWeight());
+        float inspectLive = dir.inspectIntensity();
+        float actPulse = dir.activatePulse();
 
         float t = reduced ? 0f : f.clock();
         float motion = reduced ? 0f : 1f;
         float breath = reduced ? 0f : (float) Math.sin(t * 0.13);
 
         if (!hasHelmet) {
-            float crownPitch = 0.02f + motion * (0.08f * f.runBlend() - 0.04f * f.land());
+            float crownPitch = 0.02f + motion * (0.08f * sprintLive - 0.04f * f.land() - 0.03f * ultLive);
             kit.part(model.head, "crown", 0f, -7.75f, 0.5f, crownPitch, 0f, motion * (-f.ribbonLag() * 0.08f), 1f, 1f);
         }
 
         kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
 
         // Orbiting 3D Folded Paper Talismans (3 idle semicircle -> 4 paired gate pillars on Ink Portals -> 5 radial wheel on Ult!).
-        boolean ultWheel = f.ultWeight() > 0.15f;
+        boolean ultWheel = ultLive > 0.15f;
         int slipCount = ultWheel ? 5 : (portalActive || arrayActive ? 4 : 3);
         for (int i = 0; i < slipCount; i++) {
             float phase = i * 1.35f;
-            float bob = reduced ? 0f : 0.65f * (float) Math.sin(t * 0.14f + phase);
+            float bob = reduced ? 0f : (0.65f + 0.35f * inspectLive) * (float) Math.sin(t * 0.14f + phase);
             float px, py, pz, pitch, yaw, roll;
             if (ultWheel) {
                 // R-A 周天覆阵 / R-B 墨境封界: majestic slow-rotating 5-talisman radial array wheel cleanly inside portal pillars!
-                double ang = (reduced ? 0.0 : t * 0.075) + i * (Math.PI * 2.0 / slipCount);
-                float r = 8.0f + 0.6f * f.burstWeight();
+                double ang = (reduced ? 0.0 : t * (0.075 + 0.05 * ultLive)) + i * (Math.PI * 2.0 / slipCount);
+                float r = 8.0f + 0.8f * castLift + 0.6f * actPulse;
                 px = (float) Math.cos(ang) * r;
                 py = 2.4f + (float) Math.sin(ang) * r;
                 pz = 5.4f;
-                pitch = motion * 0.10f * f.runBlend();
+                pitch = motion * 0.10f * sprintLive;
                 yaw = motion * (-f.ribbonLag() * 0.20f);
                 roll = (float) (ang + Math.PI * 0.5);
-            } else if (portalActive && f.burstWeight() < 0.25f) {
+            } else if (portalActive && castLift < 0.25f) {
                 // W 双向墨门: four talismans pair into twin vertical gate-pillars framing left & right shoulders!
                 float side = (i % 2 == 0) ? -1f : 1f;
                 int tier = i / 2; // 0 = upper gate pair, 1 = lower gate pair
-                px = side * (10.4f + (refractReady ? 0.8f : 0f)) + motion * f.ribbonLag() * 0.8f;
+                px = side * (10.4f + (refractReady ? 0.8f : 0f) + 0.5f * inspectLive) + motion * f.ribbonLag() * 0.8f;
                 py = (tier == 0 ? -1.4f : 5.2f) + bob;
                 pz = 5.2f + (tier == 0 ? 0f : 0.5f);
-                pitch = motion * 0.14f * f.speed();
+                pitch = motion * 0.14f * Math.max(f.speed(), sprintLive);
                 yaw = side * 0.28f + (reduced ? 0f : 0.12f * (float) Math.sin(t * 0.16f + phase));
                 roll = side * (refractReady ? 0.18f : 0.08f);
             } else {
-                // Default scholarly rear semicircle (center talisman raised cleanly above collar; snaps forward on volley!)
+                // Default scholarly rear semicircle (center talisman raised cleanly above collar; snaps forward on casts!)
                 float frac = slipCount == 1 ? 0f : (i / (float) (slipCount - 1)) * 2f - 1f;
-                float fanAng = frac * 0.95f;
-                float r = 10.6f + 0.8f * f.burstWeight();
+                float fanAng = frac * (0.95f + 0.12f * inspectLive);
+                float r = 10.6f + 0.9f * castLift + 0.5f * inspectLive;
                 px = (float) Math.sin(fanAng) * r + motion * f.ribbonLag() * 1.1f;
                 py = 2.8f - (float) Math.cos(fanAng) * 2.6f + bob;
                 pz = 5.2f + Math.abs(frac) * 0.9f;
@@ -2205,11 +2214,11 @@ public final class HeroGarbRenderer {
                     py -= 2.6f;
                     pz += 0.9f;
                 }
-                pitch = -1.18f * f.burstWeight() + motion * 0.18f * f.runBlend();
+                pitch = -0.95f * castLift + motion * 0.18f * sprintLive;
                 yaw = -fanAng * 0.45f + (reduced ? 0f : 0.14f * (float) Math.sin(t * 0.15f + phase));
                 roll = fanAng * 0.32f;
             }
-            float sc = ultWheel ? 0.92f : (refractReady ? 0.88f : 0.80f);
+            float sc = ultWheel ? 0.92f : (refractReady || actPulse > 0.15f ? 0.88f : 0.80f);
             kit.part(model.body, "talisman", px, py, pz, pitch, yaw, roll, sc, sc);
         }
 
@@ -2218,8 +2227,8 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        float robePitch = 0.07f + motion * (0.46f * f.runBlend() + 0.24f * f.stop()
-                + 0.22f * f.dashWeight() + 0.14f * f.land() + 0.03f * (float) Math.sin(t * 0.15));
+        // Strictly >= 0.08 rad rearward so the rear robe hem never clips forward into thighs/legs.
+        float robePitch = computeXuanchenRobePitch(sprintLive, f.stop(), f.dashWeight(), f.land(), castLift, t, reduced);
         float robeRoll = motion * (-f.capeLag() * 0.28f);
         kit.part(model.body, "robe", 0f, 9.5f, 2.25f, robePitch, 0f, robeRoll, 1f, 1f);
 
@@ -2228,6 +2237,17 @@ public final class HeroGarbRenderer {
                     xuanchenDynamicQuads(f, portalActive, refractReady, arrayActive, reduced),
                     stack, out);
         }
+    }
+
+    /** Pure-math rear robe pitch for Xuanchen: strictly rearward ({@code >= 0.08 rad}) so hem clears legs. */
+    public static float computeXuanchenRobePitch(
+            float sprintWeight, float stopWeight, float dashWeight,
+            float landWeight, float castWeight, float clock, boolean reduced) {
+        float motion = reduced ? 0f : 1f;
+        float raw = 0.11f + motion * (0.46f * sprintWeight + 0.24f * stopWeight
+                + 0.22f * dashWeight + 0.14f * landWeight + 0.10f * castWeight
+                + 0.03f * (float) Math.sin(clock * 0.15f));
+        return Math.max(0.08f, Math.min(0.95f, raw));
     }
 
     /** Pure-math parchment crown ribbons, ink-and-brass array circles, and twin portal brackets for Xuanchen. */

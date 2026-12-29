@@ -19,6 +19,8 @@ public final class InkHandMotion {
     private static final Vec3 HIDDEN = new Vec3(-.67, -1.31, -.89);
     private static final double SETTLE = 3.6;
     public static final Pose IDLE = new Pose(new Vec3(.56, -.58, -1.11), new Vec3(.29, .78, -.55), HIDDEN, -.28, 0);
+    /** Scholarly brisk sprint low-carry: angled cleanly outward-right so the crosshair & lane sightlines stay wide open. */
+    public static final Pose SPRINT_POSE = new Pose(new Vec3(.69, -.72, -1.00), new Vec3(.48, .66, -.58), HIDDEN, -.50, 0);
 
     private static Pose p(double x, double y, double z, double sx, double sy, double sz,
                           double lx, double ly, double lz, double turn, double palm) {
@@ -249,6 +251,34 @@ public final class InkHandMotion {
     private static Pose ease(Pose from, Pose to, double amount) {
         double t = Math.clamp(amount, 0, 1);
         return from.mix(to, t * t * (3 - 2 * t));
+    }
+
+    /**
+     * Pure-math sprint low-carry & sprint-to-action smooth blend overlay for live first-person rendering.
+     * Preserves exact {@link #pose(double)} behavior when {@code sprintWeight == 0} and {@code sprintEntryResidual == 0}.
+     */
+    public static Pose applySprintOverlay(
+            Pose basePose, double sprintWeight, double sprintEntryResidual,
+            double walkPhase, double walkSpeed, boolean reduced) {
+        double w = Math.clamp(Math.max(sprintWeight, sprintEntryResidual), 0.0, 1.0);
+        if (w <= 1e-4) return basePose;
+        double sw = w * w * (3.0 - 2.0 * w);
+        double cadence = reduced ? 0.0 : Math.min(1.0, Math.max(0.0, walkSpeed));
+        double bobX = Math.sin(walkPhase) * 0.022 * cadence * sw;
+        double bobY = -Math.abs(Math.cos(walkPhase)) * 0.026 * cadence * sw;
+        double tiltRoll = Math.sin(walkPhase) * 0.055 * cadence * sw;
+        Pose sprintFrame = new Pose(
+                SPRINT_POSE.grip().add(bobX, bobY, 0.0),
+                SPRINT_POSE.axis().add(bobX * 0.6, 0.0, 0.0),
+                HIDDEN,
+                SPRINT_POSE.twist() + tiltRoll,
+                0.0);
+        // Blend only when non-active (sprintWeight) or decaying out of sprint into an immediate cast (residual).
+        Pose mixed = basePose.mix(sprintFrame, sw);
+        // Never allow sprint overlay to hide an actively raised offhand seal palm during a cast.
+        return basePose.palm().y > -1.14
+                ? new Pose(mixed.grip(), mixed.axis(), basePose.palm(), mixed.twist(), basePose.palmRoll())
+                : mixed;
     }
 
     private static Action action(int ability, int phase) {

@@ -55,7 +55,7 @@
 | `client/firstperson/dagger/` | 夜影一三人称共享姿态与持握查 `ShadowDaggerPoseTracker`、`ShadowDaggerKinematics`、`ShadowDaggerView`、`ShadowDaggerHeldView`（`ShadowDaggerMotionChecks`）；双生 `OperaView` 与岑渡 `CenduSpearView` |
 | `client/firstperson/heavy/` | 重武与长兵。铆钉查 `RivetWeaponView`；焚诀一三人称重刀奔跑低持、实时镜头反馈、12 px 腰部骨骼持刀与炉铠装饰联动查 `FlameDaoCamera`、`FlameDaoPoseTracker`、`FlameDaoView`、`FlameHeldView`（`FlameDaoMotionChecks`，旧 `FlameDaoMotion`/`FlameDaoRig`/`FlameDaoContact`/`FlameSlashMotion`/`FlameStepMotion`/`FlameSkillMotion` 保留兼容） |
 | `client/firstperson/ranged/` | 落霞弓、伊珂、刻衡、天刑雷剑和奇诺步枪。落霞一三人称运动学、世界镜头反馈与 12 px 骨骼持弓查 `LuoxiaBowPrototype`、`LuoxiaBowCamera`、`LuoxiaBowPoseTracker`、`LuoxiaBowHeldView`、`LuoxiaBowView`（`LuoxiaBowMotionChecks`）；伊珂一三人称光轨炮运动学、世界镜头反馈与 12 px 骨骼端炮查 `YikeCannonCamera`、`YikeCannonPoseTracker`、`YikeCannonHeldView`、`YikeWeaponView`（`YikeCannonMotionChecks`）；另查 `ThunderSwordView`、`OrbitRifleView` |
-| `client/firstperson/hand/` | 法器、阵旗、手势与补给。查 `FrostStaffView`、`HerbStaffView`、`InkFlagView`、`SpiritBellView`、`WarSpiritHandView` |
+| `client/firstperson/hand/` | 法器、阵旗、手势与补给。查 `FrostStaffView`、`HerbStaffView`、`SpiritBellView`、`WarSpiritHandView`；玄阵·墨尘阵旗一三人称奔跑低持、实时镜头反馈、12 px 腰部立幡骨骼握持、F5 检视与符幡服饰联动查 `InkBannerCamera`、`InkBannerPoseTracker`、`InkFlagView`、`InkHeldView`（`InkBannerMotionChecks`，旧 `InkHandMotion`/`InkHandRig`/`InkHeldPose`/`InkHandEffects` 保留兼容） |
 
 ---
 
