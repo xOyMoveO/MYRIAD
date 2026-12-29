@@ -89,6 +89,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
     public void recast(Cast c) {
         if (CovenantLink.tryStartAllyRescue(c)) {
             WarSpiritHandCues.follow(c);
+            com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.RECAST_LIFT, 10);
             return;
         }
         // 单人或无可用契约队友：向面朝方向 6 格云光滑撤并刷新 3 秒护盾
@@ -97,6 +98,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
         c.shield(c.player, amount, RECAST_SHIELD_TICKS);
         AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, .75, SpiritCues.REFRESH, 10);
         WarSpiritHandCues.follow(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.RECAST_LIFT, 10);
         if (c.data.getBuff("g1_root") == 0 && c.data.getBuff("g1_stun") == 0) {
             c.actionDash(c.forward(SELF_RETREAT_RANGE), SELF_RETREAT_TICKS, 0, (t, first) -> {}, () -> {}, false, false);
         }
@@ -105,6 +107,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
     @Override
     public void present(Cast c) {
         WarSpiritHandCues.cast(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.DOME, 12);
         AbilityVisuals.field(c, c.player.position(), ALLY_RANGE, 24);
     }
 }

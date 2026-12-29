@@ -152,6 +152,7 @@ public final class ClientDataHolder {
         com.myriad.client.firstperson.dagger.OperaView.reset();
         com.myriad.client.firstperson.hand.HerbStaffView.reset();
         com.myriad.client.firstperson.hand.FrostStaffView.reset();
+        com.myriad.client.firstperson.hand.SpiritBellView.reset();
         SkillChargeClient.reset();
         com.myriad.client.state.SulanClientState.reset();
         com.myriad.client.render.HeroGarbMotion.reset();

@@ -101,22 +101,24 @@ public final class FrostStaffHeldView {
                 -0.06f,
                 0.04f);
 
-        // 2. Brisk mage sprint: lean forward, arm trails back (+0.48), staff sweeps backward-upward (-1.42 ~ 81 deg to fist).
+        // 2. Brisk mage sprint: lean forward, arm drops & abducts cleanly outward (-0.26) while keeping
+        //    wristPitch positive (+1.44 ~ 82 deg to forearm, worldTilt = +1.18 rad) so idle <-> sprint
+        //    and sprint <-> cast transitions never cross wristPitch = 0 (which would pierce the forearm/shoulder).
         float runWave = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
-                0.28f - runWave * 0.08f,
-                0.30f,
-                -0.03f,
-                0.48f + runWave * 0.16f,
-                0.28f,
-                0.32f,
-                -0.84f - runWave * 0.36f,
+                0.24f - runWave * 0.08f,
+                0.24f,
+                -0.02f,
+                -0.26f + runWave * 0.14f,
+                0.26f,
+                0.36f,
+                -0.76f - runWave * 0.34f,
                 -0.12f,
-                -0.18f,
-                0.32f,
-                -1.42f + runWave * 0.08f,
-                0.18f,
-                -0.24f);
+                -0.20f,
+                0.30f,
+                1.44f + runWave * 0.06f,
+                0.22f,
+                -0.20f);
 
         RigPose base = ready.lerp(sprint, s);
 
@@ -347,14 +349,38 @@ public final class FrostStaffHeldView {
         ModelPart mainArm = left ? model.leftArm : model.rightArm;
         ModelPart offArm = left ? model.rightArm : model.leftArm;
 
+        float leanScale = state.isCrouching ? 0.45f : (state.isPassenger ? 0.35f : 1.0f);
         float bodyYaw = rig.bodyYaw() * mirror;
-        float bodyPitch = rig.bodyPitch();
+        float bodyPitch = rig.bodyPitch() * leanScale;
         float bodyRoll = rig.bodyRoll() * mirror;
 
-        model.body.yRot += bodyYaw;
-        model.body.xRot += bodyPitch;
-        model.body.zRot += bodyRoll;
+        model.body.yRot = bodyYaw;
+        model.body.xRot = (state.isCrouching ? 0.5f : 0f) + bodyPitch;
+        model.body.zRot = bodyRoll;
+
+        // Waist-pivoted torso (12 px height) & shoulder welding so the torso never detaches from
+        // the legs or shoulders during sprint lean or combat twists.
+        float ageScale = state.ageScale > 0f ? state.ageScale : 1.0f;
+        float waistDz = -12.0f * (float) Math.sin(bodyPitch) * ageScale;
+        float waistDy = 12.0f * (1.0f - (float) Math.cos(bodyPitch)) * ageScale;
+        float waistDx = 12.0f * (float) Math.sin(bodyRoll) * ageScale;
+
+        model.body.x = waistDx;
+        model.body.y = (state.isCrouching ? 3.2f : 0f) + waistDy;
+        model.body.z = waistDz;
+
+        model.head.x = waistDx;
+        model.head.y = (state.isCrouching ? 4.2f : 0f) + waistDy;
+        model.head.z = waistDz;
         model.head.yRot -= bodyYaw * 0.42f;
+
+        float baseArmY = 2.0f + (state.isCrouching ? 3.2f : 0f);
+        model.rightArm.x = waistDx - (float) Math.cos(bodyYaw) * 5.0f * ageScale;
+        model.rightArm.z = waistDz + (float) Math.sin(bodyYaw) * 5.0f * ageScale;
+        model.rightArm.y = baseArmY + waistDy + (float) Math.sin(bodyRoll) * 5.0f * ageScale;
+        model.leftArm.x = waistDx + (float) Math.cos(bodyYaw) * 5.0f * ageScale;
+        model.leftArm.z = waistDz - (float) Math.sin(bodyYaw) * 5.0f * ageScale;
+        model.leftArm.y = baseArmY + waistDy - (float) Math.sin(bodyRoll) * 5.0f * ageScale;
 
         // Waist-pivoted main arm holding the frost staff.
         mainArm.xRot = rig.mainX();
@@ -369,12 +395,14 @@ public final class FrostStaffHeldView {
         }
 
         // Planted mage stance stride when standing or executing strong combat moves.
-        float combatBlend = snap.active() ? 1.0f : Math.clamp(1.0f - snap.walkSpeed() * 1.4f, 0f, 1f);
-        if (combatBlend > 0.01f) {
-            model.rightLeg.xRot += combatBlend * (rig.stride() * 0.36f * mirror + bodyPitch * 0.14f);
-            model.leftLeg.xRot += combatBlend * (-rig.stride() * 0.36f * mirror + bodyPitch * 0.14f);
-            model.rightLeg.yRot += combatBlend * bodyYaw * 0.28f;
-            model.leftLeg.yRot += combatBlend * bodyYaw * 0.28f;
+        if (!state.isPassenger) {
+            float combatBlend = snap.active() ? 1.0f : Math.clamp(1.0f - snap.walkSpeed() * 1.4f, 0f, 1f);
+            if (combatBlend > 0.01f) {
+                model.rightLeg.xRot += combatBlend * (rig.stride() * 0.36f * mirror + bodyPitch * 0.14f);
+                model.leftLeg.xRot += combatBlend * (-rig.stride() * 0.36f * mirror + bodyPitch * 0.14f);
+                model.rightLeg.yRot += combatBlend * bodyYaw * 0.28f;
+                model.leftLeg.yRot += combatBlend * bodyYaw * 0.28f;
+            }
         }
     }
 

@@ -72,15 +72,18 @@ public final class WarSpiritHandView {
 
     public static void reset() {
         DAO.reset();BELL.reset();owner=null;world=null;theme=0;newest=Long.MIN_VALUE;inspectLockSound=0;spiritInspectSound=0;
+        SpiritBellView.reset();
     }
-    public static void clearOwner(int id) {if(owner!=null && owner.getId()==id)reset();}
+    public static void clearOwner(int id) {if(owner!=null && owner.getId()==id)reset(); SpiritBellView.clearOwner(id);}
     public static void cancelSkill(AbilityVfxPayload p) {
+        if(p.theme()==SPIRIT){SpiritBellView.cancelSkill(p);return;}
         if(owner!=null && p.owner()==owner.getId() && p.theme()==theme)motion().cancel(p.variant(),owner.tickCount);
     }
 
     public static void tick() {
+        SpiritBellView.tick();
         var mc=Minecraft.getInstance();int id=available(mc);
-        if(id==0){if(owner!=null)reset();return;}
+        if(id==0 || id==SPIRIT){if(owner!=null)reset();return;}
         attach(mc,id);
         if(mc.player.isSprinting())motion().cancelInspect(owner.tickCount);
         if(ClientDataHolder.buffTicks("g1_stun")>0)motion().abort(owner.tickCount);
@@ -88,6 +91,10 @@ public final class WarSpiritHandView {
 
     public static void inspect() {
         var mc=Minecraft.getInstance();
+        if (SpiritBellView.isYunshengLocal(mc)) {
+            SpiritBellView.inspect();
+            return;
+        }
         int id=available(mc);
         if((id!=WAR && id!=SPIRIT) || mc.player.isSprinting() || ClientDataHolder.isChanneling()
                 || ClientDataHolder.placementType()!=0 || ClientDataHolder.buffTicks("g1_stun")>0) return;
@@ -115,6 +122,10 @@ public final class WarSpiritHandView {
     }
 
     public static void receive(AbilityVfxPayload cue) {
+        if (cue.theme() == SPIRIT) {
+            SpiritBellView.receiveLegacyCue(cue);
+            return;
+        }
         var mc=Minecraft.getInstance();int id=available(mc);
         if(id==0 || cue.theme()!=id || cue.owner()!=mc.player.getId())return;
         attach(mc,id);
@@ -125,8 +136,9 @@ public final class WarSpiritHandView {
     }
 
     public static boolean render(HandRenderContext event) {
+        if (SpiritBellView.render(event)) return true;
         var mc=Minecraft.getInstance();int id=available(mc);
-        if(id==0 || event.isCanceled())return false;
+        if(id==0 || id==SPIRIT || event.isCanceled())return false;
         attach(mc,id);
         if(event.getHand()!=InteractionHand.MAIN_HAND || !correct(event.getItemStack(),id))return false;
         double now=owner.tickCount+event.getPartialTick();

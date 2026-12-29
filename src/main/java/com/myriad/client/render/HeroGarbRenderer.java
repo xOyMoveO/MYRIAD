@@ -241,7 +241,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.YUNSHENG_BELL.get())) {
             if (ClientPreferences.Option.YUNSHENG_COSMETICS.on()) {
-                renderYunsheng(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderYunsheng(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.QUEYUE.get())) {
             if (ClientPreferences.Option.JIE_COSMETICS.on()) {
@@ -931,12 +931,13 @@ public final class HeroGarbRenderer {
     // 5. YUNSHENG (灵契·云笙) — Indigo Ceramic Bun, Orbiting Origami Cranes, Covenant Ribbons
     // =========================================================================
     private static void renderYunsheng(
-            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f, float partial,
             boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.YUNSHENG_BELL.get(), "yunsheng_garb_", stack, out, light);
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+        var garb = com.myriad.client.firstperson.hand.SpiritBellPoseTracker.garbFor(p, partial);
 
         boolean linked;
         boolean beaconActive;
@@ -970,25 +971,30 @@ public final class HeroGarbRenderer {
 
         kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.02f * breath, 0f, 0f, 1f, 1f);
 
-        // Orbiting 3D origami paper cranes (2 idle flanking upper back -> 3 linked -> 4 ultimate fan), always clear of torso.
-        int craneCount = ultActive ? 4 : (linked || beaconActive || tempBell || f.burstWeight() > 0.15f ? 3 : 2);
-        float orbitSpeed = reduced ? 0f : (ultActive ? 0.115f : linked ? 0.085f : 0.060f) + 0.03f * f.speed();
-        float orbitR = (ultActive ? 12.6f : linked ? 11.4f : 10.6f) + 1.0f * f.burstWeight();
+        // Orbiting 3D origami paper cranes (2 idle flanking upper back -> 3 linked/casting -> 4 ultimate fan), linked to bell pose.
+        int craneCount = (ultActive || garb.haloScale() > 0.72f) ? 4
+                : (linked || beaconActive || tempBell || f.burstWeight() > 0.15f || garb.craneSpread() > 0.25f ? 3 : 2);
+        float orbitSpeed = reduced ? 0f : (ultActive ? 0.115f : linked ? 0.085f : 0.060f)
+                + 0.03f * f.speed() + 0.065f * garb.chimeEnergy();
+        float orbitR = (ultActive ? 12.6f : linked ? 11.4f : 10.6f) + 1.0f * f.burstWeight()
+                + 2.2f * garb.craneSpread() - 1.4f * garb.inspectBlend();
         for (int i = 0; i < craneCount; i++) {
             // Distribute evenly across a wide rear-flanking arc so every crane remains visible from both rear and front views.
             float slotU = craneCount == 1 ? 0.5f : (float) i / (craneCount - 1);
             float baseAng = -0.35f + slotU * ((float) Math.PI + 0.70f);
-            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.9f) * 0.24f;
+            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.9f) * (0.24f + 0.14f * garb.chimeEnergy());
             float ang = baseAng + sway;
             float cx = (float) Math.cos(ang) * orbitR;
-            float cz = 4.6f + Math.abs((float) Math.sin(ang)) * 3.8f;
+            float cz = 4.6f + Math.abs((float) Math.sin(ang)) * (3.8f + 1.2f * garb.craneSpread()) - 1.8f * garb.inspectBlend();
             float cy = (ultActive ? -0.8f : 0.4f) - (i % 2 == 0 ? 0.8f : -0.6f)
-                    + (float) Math.sin(t * 0.18 + i * 2.05) * (reduced ? 0.25f : 1.15f) - 1.0f * f.ultWeight();
+                    + (float) Math.sin(t * 0.18 + i * 2.05) * (reduced ? 0.25f : 1.15f)
+                    - 1.0f * f.ultWeight() - 1.35f * garb.haloScale();
             // Crane local nose points -Z; orient gently gliding around the player.
             float yaw = (cx >= 0 ? -0.55f : 0.55f) + sway * 1.4f;
-            float pitch = (float) Math.cos(t * 0.18 + i * 2.05) * (reduced ? 0.05f : 0.22f) - 0.18f * f.dashWeight();
+            float pitch = (float) Math.cos(t * 0.18 + i * 2.05) * (reduced ? 0.05f : 0.22f)
+                    - 0.18f * f.dashWeight() - 0.24f * garb.craneSpread();
             float roll = (cx >= 0 ? 0.24f : -0.24f) + 0.12f * (float) Math.sin(t * 0.22 + i * 1.4) + f.turn() * 0.18f;
-            float scale = ultActive ? 0.92f : 0.80f;
+            float scale = (ultActive ? 0.92f : 0.80f) + 0.10f * garb.haloScale();
             kit.part(model.body, "crane", cx, cy, cz, pitch, yaw, roll, scale, scale);
         }
 
@@ -998,13 +1004,13 @@ public final class HeroGarbRenderer {
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
         float sashPitch = 0.10f + 0.52f * f.runBlend() + 0.24f * f.stop() + 0.20f * f.dashWeight()
-                + 0.04f * (float) Math.sin(t * 0.18);
+                + 0.28f * garb.sashFlare() + 0.04f * (float) Math.sin(t * 0.18);
         float sashRoll = -f.capeLag() * 0.34f;
         kit.part(model.body, "sash", 0f, 9.5f, 2.25f, sashPitch, 0f, sashRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
-                    yunshengDynamicQuads(f, linked, beaconActive, tempBell, ultActive, shielded, reduced),
+                    yunshengDynamicQuads(f, linked, beaconActive, tempBell, ultActive, shielded, reduced, garb),
                     stack, out);
         }
     }
@@ -1012,9 +1018,21 @@ public final class HeroGarbRenderer {
     public static List<Quad> yunshengDynamicQuads(
             HeroGarbMotion.Frame f, boolean linked, boolean beaconActive, boolean tempBell,
             boolean ultActive, boolean shielded, boolean reduced) {
+        return yunshengDynamicQuads(f, linked, beaconActive, tempBell, ultActive, shielded, reduced,
+                com.myriad.client.firstperson.hand.SpiritBellPoseTracker.GarbDirective.NEUTRAL);
+    }
+
+    public static List<Quad> yunshengDynamicQuads(
+            HeroGarbMotion.Frame f, boolean linked, boolean beaconActive, boolean tempBell,
+            boolean ultActive, boolean shielded, boolean reduced,
+            com.myriad.client.firstperson.hand.SpiritBellPoseTracker.GarbDirective garb) {
         var quads = new ArrayList<Quad>(48);
         float t = reduced ? 0f : f.clock();
-        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), ultActive ? 0.65f : 0f)));
+        float gFlare = garb == null ? 0f : garb.sashFlare();
+        float gHalo = garb == null ? 0f : garb.haloScale();
+        float gChime = garb == null ? 0f : garb.chimeEnergy();
+        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(),
+                Math.max(ultActive ? 0.65f : 0f, Math.max(gFlare, gChime * 0.7f)))));
 
         // 1. Twin airy cloud-blue & ivory spirit silk ribbons in soft S-drape behind collar with Z-depth wave.
         int segs = reduced ? 3 : 6;
@@ -1039,12 +1057,12 @@ public final class HeroGarbRenderer {
         }
 
         // 2. Crisp celadon-gold covenant halo behind upper back clearly readable from third-person rear.
-        if (linked || beaconActive || tempBell || ultActive || shielded || f.burstWeight() > 0.08f) {
+        if (linked || beaconActive || tempBell || ultActive || shielded || f.burstWeight() > 0.08f || gHalo > 0.12f) {
             float power = Math.clamp(
                     (ultActive ? 0.96f : 0f) + (linked ? 0.62f : 0f)
-                            + (beaconActive || tempBell ? 0.45f : 0f) + f.burstWeight() * 0.55f,
+                            + (beaconActive || tempBell ? 0.45f : 0f) + f.burstWeight() * 0.55f + gHalo * 0.65f,
                     0.50f, 1.0f);
-            double r = ultActive ? 0.48 : 0.36;
+            double r = (ultActive ? 0.48 : 0.36) + 0.09 * gHalo;
             int ringSegs = reduced ? 10 : 18;
             for (int i = 0; i < ringSegs; i++) {
                 double a0 = (reduced ? 0.0 : t * 0.06) + i * (Math.PI * 2.0 / ringSegs);

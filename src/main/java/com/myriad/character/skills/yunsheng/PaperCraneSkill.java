@@ -77,6 +77,7 @@ public final class PaperCraneSkill extends AbilitySkill {
         boolean chooseEnemy = enemy != null
                 && (friend == null || enemy.distanceToSqr(c.player) <= friend.distanceToSqr(c.player));
         if (chooseEnemy) {
+            com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 10);
             launchEnemyCrane(c, c.player.getEyePosition(), enemy, -1.0, 1.0f, true, SpiritCues.MAIN, c.player);
 
             CovenantLink.SecondarySource secondary = CovenantLink.secondarySource(c.player);
@@ -96,6 +97,7 @@ public final class PaperCraneSkill extends AbilitySkill {
         }
 
         if (friend instanceof ServerPlayer ally) {
+            com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.BOUNDARY, 10);
             CovenantLink.bind(c.player, ally);
             launchAllyCrane(c, c.player.getEyePosition(), ally, -1.0, 1.0f, true);
             launchAllyCrane(c, ally.getEyePosition(), c.player, 1.0, RETURN_HEAL_RATIO, false);
@@ -103,6 +105,7 @@ public final class PaperCraneSkill extends AbilitySkill {
         }
 
         // 无目标时纸鹤绕回云笙自身
+        com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.BOUNDARY, 10);
         launchAllyCrane(c, c.player.getEyePosition(), c.player, 1.0, 1.0f, true);
     }
 

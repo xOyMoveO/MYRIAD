@@ -65,6 +65,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
         LivingEntity primary = c.target(RANGE, false);
         if (primary == null) return;
         WarSpiritHandCues.cast(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.PURSUE, 10);
 
         // 先读取当前第二源（在留临时小铃之前，避免单人首次 W 立刻自我触发共振）
         CovenantLink.SecondarySource secondary = CovenantLink.secondarySource(c.player);
@@ -157,6 +158,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 c.slow(primary, SLOW, SLOW_TICKS);
             }
             WarSpiritHandCues.follow(c);
+            com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.IAI_BACK, 9);
             thread(c, c.player.position().add(0, 0.8, 0), primary, TETHER_TICKS);
             if (!dualLocked) AbilityVisuals.burst(c, primary.position(), 1.0);
             return false;
