@@ -73,17 +73,24 @@ public final class WarSpiritHandView {
     public static void reset() {
         DAO.reset();BELL.reset();owner=null;world=null;theme=0;newest=Long.MIN_VALUE;inspectLockSound=0;spiritInspectSound=0;
         SpiritBellView.reset();
+        com.myriad.client.firstperson.blade.WarBladeView.reset();
     }
-    public static void clearOwner(int id) {if(owner!=null && owner.getId()==id)reset(); SpiritBellView.clearOwner(id);}
+    public static void clearOwner(int id) {
+        if(owner!=null && owner.getId()==id)reset();
+        SpiritBellView.clearOwner(id);
+        com.myriad.client.firstperson.blade.WarBladeView.clearOwner(id);
+    }
     public static void cancelSkill(AbilityVfxPayload p) {
         if(p.theme()==SPIRIT){SpiritBellView.cancelSkill(p);return;}
+        if(p.theme()==WAR){com.myriad.client.firstperson.blade.WarBladeView.cancelSkill(p);return;}
         if(owner!=null && p.owner()==owner.getId() && p.theme()==theme)motion().cancel(p.variant(),owner.tickCount);
     }
 
     public static void tick() {
         SpiritBellView.tick();
+        com.myriad.client.firstperson.blade.WarBladeView.tick();
         var mc=Minecraft.getInstance();int id=available(mc);
-        if(id==0 || id==SPIRIT){if(owner!=null)reset();return;}
+        if(id==0 || id==SPIRIT || id==WAR){if(owner!=null)reset();return;}
         attach(mc,id);
         if(mc.player.isSprinting())motion().cancelInspect(owner.tickCount);
         if(ClientDataHolder.buffTicks("g1_stun")>0)motion().abort(owner.tickCount);
@@ -93,6 +100,10 @@ public final class WarSpiritHandView {
         var mc=Minecraft.getInstance();
         if (SpiritBellView.isYunshengLocal(mc)) {
             SpiritBellView.inspect();
+            return;
+        }
+        if (com.myriad.client.firstperson.blade.WarBladeView.isChixiaoActor(mc)) {
+            com.myriad.client.firstperson.blade.WarBladeView.inspect();
             return;
         }
         int id=available(mc);
@@ -114,6 +125,10 @@ public final class WarSpiritHandView {
     }
 
     public static void attack(Minecraft mc) {
+        if (com.myriad.client.firstperson.blade.WarBladeView.isChixiaoActor(mc)) {
+            com.myriad.client.firstperson.blade.WarBladeView.onAttack(mc);
+            return;
+        }
         if (!(available(mc) == WAR)) return;
         attach(mc, WAR);
         DAO.cue(0, com.myriad.character.ability.WarSpiritHandCues.BASIC, mc.player.tickCount, 9,
@@ -124,6 +139,10 @@ public final class WarSpiritHandView {
     public static void receive(AbilityVfxPayload cue) {
         if (cue.theme() == SPIRIT) {
             SpiritBellView.receiveLegacyCue(cue);
+            return;
+        }
+        if (cue.theme() == WAR) {
+            com.myriad.client.firstperson.blade.WarBladeView.receiveLegacyCue(cue);
             return;
         }
         var mc=Minecraft.getInstance();int id=available(mc);
@@ -137,8 +156,9 @@ public final class WarSpiritHandView {
 
     public static boolean render(HandRenderContext event) {
         if (SpiritBellView.render(event)) return true;
+        if (com.myriad.client.firstperson.blade.WarBladeView.render(event)) return true;
         var mc=Minecraft.getInstance();int id=available(mc);
-        if(id==0 || id==SPIRIT || event.isCanceled())return false;
+        if(id==0 || id==SPIRIT || id==WAR || event.isCanceled())return false;
         attach(mc,id);
         if(event.getHand()!=InteractionHand.MAIN_HAND || !correct(event.getItemStack(),id))return false;
         double now=owner.tickCount+event.getPartialTick();

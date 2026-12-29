@@ -198,6 +198,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 WarSpiritHandView.receive(p);
             return;
         }
+        if (p.theme() == WarSpiritHandCues.WAR && !p.personal()
+                && !AbilityVisualLifetime.expired(p, mc.level.getGameTime())
+                && mc.level.getEntity(p.owner()) instanceof net.minecraft.world.entity.LivingEntity actor) {
+            com.myriad.client.firstperson.blade.WarBladeView.observeWorldVfx(p, actor);
+        }
         if(LingyuanHandCues.owns(p)){
             if(!AbilityVisualLifetime.expired(p,mc.level.getGameTime()))
                 com.myriad.client.firstperson.blade.JadeSwordView.receiveLegacyCue(p);

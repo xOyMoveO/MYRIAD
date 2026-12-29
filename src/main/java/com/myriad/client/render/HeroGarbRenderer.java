@@ -228,7 +228,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.CHIXIAO_BLADE.get())) {
             if (ClientPreferences.Option.CHIXIAO_COSMETICS.on()) {
-                renderChixiao(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderChixiao(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.LEITINGJIAN.get())) {
             if (ClientPreferences.Option.TIANXING_COSMETICS.on()) {
@@ -291,11 +291,12 @@ public final class HeroGarbRenderer {
     // =========================================================================
     private static void renderChixiao(
             PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
-            boolean local, boolean reduced, double distance,
+            float partial, boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.CHIXIAO_BLADE.get(), "chixiao_garb_", stack, out, light);
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+        var dir = com.myriad.client.firstperson.blade.WarBladePoseTracker.garbDirective(p, partial);
 
         int inlays;
         boolean warGod;
@@ -331,22 +332,25 @@ public final class HeroGarbRenderer {
         float bannerPitch = 0.05f
                 + motion * (0.28f * f.speed() + 0.16f * f.dashWeight() + 0.12f * f.stop()
                 + 0.10f * f.land() - 0.14f * f.chargeWeight() - warLift - 0.10f * f.burstWeight()
+                + dir.bannerPitchBoost()
                 + 0.025f * (float) Math.sin(f.clock() * 0.15f));
-        float bannerRoll = motion * (f.capeLag() * 0.24f + f.swingPulse() * 0.10f);
+        float bannerRoll = motion * (f.capeLag() * 0.24f + f.swingPulse() * 0.10f + dir.bannerRollKick());
         kit.part(model.body, "banner", 0f, 2.5f, 2.5f, bannerPitch, 0f, bannerRoll, 1f, 1f);
 
-        float tassetPitch = 0.03f + motion * (0.22f * f.speed() + 0.12f * f.land() + 0.08f * f.stop());
-        float tassetRoll = motion * (f.capeLag() * 0.14f);
+        float tassetPitch = 0.03f + motion * (0.22f * f.speed() + 0.12f * f.land() + 0.08f * f.stop() + dir.tassetFlare());
+        float tassetRoll = motion * (f.capeLag() * 0.14f + dir.bannerRollKick() * 0.35f);
         kit.part(model.body, "tassets", 0f, 9.75f, 0f, tassetPitch, 0f, tassetRoll, 1f, 1f);
 
         float armOffset = slim ? 0.5f : 1.0f;
         float armWidth = slim ? 0.80f : 1.0f;
-        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
-        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
+        float pauldronLift = motion * dir.pauldronLift();
+        kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f - pauldronLift * 1.4f, 0f, 0f, 0f, -pauldronLift * 0.45f, armWidth, 1f);
+        kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f - pauldronLift * 1.4f, 0f, 0f, 0f, pauldronLift * 0.45f, armWidth, 1f);
 
         if (distance <= 26.0) {
-            var quads = chixiaoDynamicQuads(f, inlays, warGod, cleaves, shielded || f.guardWeight() > 0.05f,
-                    recastReady, bannerPitch, bannerRoll, reduced);
+            var quads = chixiaoDynamicQuads(f, inlays, warGod || dir.wingSpread() > 0.35f, cleaves,
+                    shielded || f.guardWeight() > 0.05f || dir.inspectGlow() > 0.25f,
+                    recastReady || dir.inspectGlow() > 0.40f, bannerPitch, bannerRoll, reduced);
             submitBoneQuads(model.body, quads, stack, out);
         }
     }

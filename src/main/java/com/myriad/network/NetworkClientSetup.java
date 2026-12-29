@@ -271,7 +271,10 @@ final class NetworkClientSetup {
             if (receipt.applied()) com.myriad.client.UiFeedback.receive(1);
         });
         ClientPlayNetworking.registerGlobalReceiver(HitFeedbackPayload.TYPE,
-                (payload, context) -> com.myriad.client.HitFeedback.receive(payload));
+                (payload, context) -> {
+                    com.myriad.client.HitFeedback.receive(payload);
+                    com.myriad.client.firstperson.blade.WarBladeView.onHitFeedback(payload);
+                });
         ClientPlayNetworking.registerGlobalReceiver(UiFeedbackPayload.TYPE,
                 (payload, context) -> com.myriad.client.UiFeedback.receive(payload.kind()));
         ClientPlayNetworking.registerGlobalReceiver(SupplyUsePayload.TYPE,
