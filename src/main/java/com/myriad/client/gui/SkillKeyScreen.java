@@ -343,14 +343,18 @@ public final class SkillKeyScreen extends PanelScreen {
     }
 
     private void advanced() {
+        boolean pending = draft.changed();
+        if (pending) report(t("finish_keys"), false);
         for (int i = 0; i < ADVANCED.length; i++) {
             Option option = ADVANCED[i];
-            button(option.name(), t(option.name().toLowerCase(Locale.ROOT),
+            var jump = button(option.name(), t(option.name().toLowerCase(Locale.ROOT),
                     Component.translatable(option.on() ? "options.on" : "options.off")), left, body + step * i, span / 2 - 3,
                     step - 2, Kind.ROW, () -> {
-                        if (parent instanceof ClientOptionsScreen options && !draft.changed()) options.openOption(option);
+                        if (parent instanceof ClientOptionsScreen options) options.openOption(option);
                         else new ClientOptionsScreen(this).openOption(option);
-                    }).setTooltip(Tooltip.create(t("jump")));
+                    });
+            jump.active = !pending;
+            jump.setTooltip(Tooltip.create(t(pending ? "finish_keys" : "jump")));
         }
         guideButtons(body + step * 6, span);
     }

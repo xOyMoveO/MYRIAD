@@ -145,8 +145,11 @@ public final class SkillKeyDraft {
         for (int i = 0; i < draft.length; i++) {
             if (except != i && key.equals(draft[i])) owners.add(name(i));
         }
+        // Only the second keys of vanilla debug chords are conditional. The modifier and overlay still own F3.
+        var chords = Arrays.asList(options.debugKeys);
         for (var mapping : options.keyMappings) {
-            if (!bindings.contains(mapping) && mapping.matches(key)) owners.add(Component.translatable(mapping.getName()));
+            if (mapping.matches(key) && !bindings.contains(mapping) && !chords.contains(mapping))
+                owners.add(Component.translatable(mapping.getName()));
         }
         return owners;
     }
