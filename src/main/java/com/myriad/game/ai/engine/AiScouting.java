@@ -82,8 +82,14 @@ final class AiScouting {
             return true;
         }
 
-        if (!self.hasWardItem() || !player.onGround() || obs.arena().matchElapsedTicks() < 3000
-                || !AiProgressionManager.isStrategicWardLocation(obs)) return false;
+        boolean duel = com.myriad.game.duel.Duels.participant(player.getUUID());
+        if (!self.hasWardItem() || !player.onGround()) return false;
+        if (duel) {
+            if (obs.arena().matchElapsedTicks() >= 1000 || obs.scouting().brushes().stream()
+                    .noneMatch(b -> AiObservation.Scouting.ground(b).distanceToSqr(self.pos()) < 64)) return false;
+        } else if (obs.arena().matchElapsedTicks() < 3000 || !AiProgressionManager.isStrategicWardLocation(obs)) {
+            return false;
+        }
         Vec3 point = wardPoint(player, obs, counter ? lost.lastKnownPos : null);
         if (point == null || !begin(now, 18)) return false;
         face(player, motion, point.add(0, -.08, 0), memory, now);

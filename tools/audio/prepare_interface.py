@@ -145,6 +145,40 @@ def voice_edits(definitions: dict):
         key for key in expected if key.startswith(ENGLISH)}, "unexpected localized voice"
 
 
+def duel_voice_edits(definitions: dict):
+    """Check a single dedicated arena voice for both languages, distinct from the playable cast."""
+    manifest = json.loads((SOURCE / "duel_voice.json").read_text(encoding="utf-8"))
+    assert manifest["model"] == "qwen-audio-3.1-tts-plus" and manifest["sample_rate"] == RATE
+    assert set(manifest["speakers"]) == {"duel_announcer"}
+    voice = manifest["speakers"]["duel_announcer"]
+    assert voice["prefix"] == "myrxingyi" and voice["voice_id"].startswith(manifest["model"] + "-vd-myrxingyi-")
+    for sheet in (SOURCE / "voices").glob("*.json"):
+        cast = json.loads(sheet.read_text(encoding="utf-8"))["speakers"]
+        assert all(c["voice_id"] != voice["voice_id"] for c in cast.values()), "Arena voice must be distinct"
+    expected = set()
+    cursor = 0
+    for lang, prefix in (("zh_cn", "zh"), ("en_us", "en")):
+        labels = json.loads((ASSETS / "lang" / (lang + ".json")).read_text(encoding="utf-8"))
+        clips = manifest["clips"][lang]
+        assert len(clips) == 13
+        for event, clip in clips.items():
+            assert event.startswith("duel_" + prefix + "_"), event
+            name = event.removeprefix("duel_")
+            cue = name.removeprefix(prefix + "_")
+            key = "myriad.duel.voice." + cue
+            assert definitions[event]["sounds"] == ["myriad:duel/" + name]
+            assert definitions[event]["subtitle"] == key, event
+            take, = clip["takes"]
+            assert take["speaker"] == "duel_announcer" and take["text"] == labels[key], event
+            start, end, _, _ = clip["cuts"]
+            assert 0 < end - start <= 53 / 20, event
+            assert round(start * RATE) == cursor == take["start_sample"] and round(end * RATE) == take["end_sample"]
+            cursor = take["end_sample"]
+            expected.add(cue)
+            yield "duel_voice", clip, ASSETS / "sounds" / "duel" / (name + ".ogg")
+    assert len(expected) == 13, "Duel annunciations differ between languages"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="read-only, verify manifest, event map and audio")
@@ -155,7 +189,7 @@ def main() -> None:
         DEST.mkdir(parents=True, exist_ok=True)
     files = set()
     reels = [("music", "bgm_astral_", 2), ("sfx", "ui_astral_", 1), ("heart", "ui_astral_", 1)]
-    voices = list(voice_edits(definitions))
+    voices = [*voice_edits(definitions), *duel_voice_edits(definitions)]
     for source, clip, path in voices:
         cuts = clip["cuts"]
         if not args.check:

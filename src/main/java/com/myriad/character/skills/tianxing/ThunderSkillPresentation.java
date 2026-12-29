@@ -41,7 +41,7 @@ public final class ThunderSkillPresentation {
         int token=SEQUENCE.updateAndGet(n->n==Integer.MAX_VALUE?1:n+1);play(c,action,ticks,token);return token;
     }
     public static void play(Cast c,int action,int ticks,int token){
-        Packets.sendToPlayer(c.player,new ThunderSkillViewPayload(action,ticks,c.now(),token));
+        Packets.sendToPlayer(c.player,new ThunderSkillViewPayload(action,ticks,c.wallTime(),token));
         broadcastObserverPose(c, action, ticks);
     }
 

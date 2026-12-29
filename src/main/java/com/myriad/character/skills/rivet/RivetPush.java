@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.combat.effect.ControlStatusSystem;
@@ -72,7 +73,16 @@ public final class RivetPush {
     }
     private record Root(AbilityRuntime.Cast cast, LivingEntity target, long until, String key) { }
     private static final List<Root> ROOTS = new ArrayList<>();
-    private record Push(AbilityRuntime.Cast cast, LivingEntity target, long token) { }
+    private static final class Push {
+        final AbilityRuntime.Cast cast;
+        final long token;
+        LivingEntity target;
+        Push(AbilityRuntime.Cast cast, LivingEntity target, long token) {
+            this.cast = cast;
+            this.target = target;
+            this.token = token;
+        }
+    }
     private record LastWall(net.minecraft.world.level.Level level, long time) { }
     private record Step(Vec3 velocity, boolean wall, boolean valid, RivetBarricades.Barricade barricade, boolean guardrail) { }
     private static final Map<UUID, Push> PUSHES = new HashMap<>();
@@ -102,30 +112,31 @@ public final class RivetPush {
         start(c, target, direction, distance, wallDamage, 0f, rootTicks, anchorRootTicks, hammer, inertia, new HashSet<>());
     }
 
-    static void start(AbilityRuntime.Cast c, LivingEntity target, Vec3 direction, double distance,
+    static void start(AbilityRuntime.Cast c, LivingEntity initialTarget, Vec3 direction, double distance,
                       float baseWallDamage, float chargeWallBonus,
                       int rootTicks, int anchorRootTicks, boolean hammer, boolean inertia, Set<UUID> waveHits) {
-        if (!SkillTargets.enemy(c.player, target) || target.level() != c.player.level()) return;
+        if (!SkillTargets.enemy(c.player, initialTarget) || initialTarget.level() != c.player.level()) return;
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
         if (flat.lengthSqr() < .01) return;
-        double reduction = EmergencyStrut.knockbackMultiplier(target);
+        double reduction = EmergencyStrut.knockbackMultiplier(initialTarget);
         double budget = hammer ? Math.min(4.5, distance * reduction) : distance * reduction;
         if (budget <= .01) return;
         // Rivet pushes intentionally replace another Rivet push, bypassing the ordinary 20-tick immunity.
         // The independent impulse token still interrupts channels and locally owned movement.
-        long token = KnockbackBuffer.beginIndependent(target);
-        var push = new Push(c, target, token);
-        PUSHES.put(target.getUUID(), push);
-        Vec3 origin = target.position();
+        long token = KnockbackBuffer.beginIndependent(initialTarget);
+        var push = new Push(c, initialTarget, token);
+        PUSHES.put(initialTarget.getUUID(), push);
+        Vec3 origin = initialTarget.position();
         long start = c.now();
         var progress = new ActionTime.Progress(start);
         final boolean[] finished = {false};
         Runnable finish = () -> {
             if (finished[0]) return;
             finished[0] = true;
-            if (PUSHES.remove(target.getUUID(), push)) stop(target);
+            if (PUSHES.remove(push.target.getUUID(), push)) stop(push.target);
         };
         java.util.function.Predicate<Integer> update = age -> {
+            var target = push.target;
             if (finished[0] || PUSHES.get(target.getUUID()) != push) return false;
             if (!target.isAlive() || target.isRemoved() || target.level() != c.player.level()
                     || !SkillTargets.enemy(c.player, target) || KnockbackBuffer.impulseToken(target) != token) {
@@ -137,9 +148,9 @@ public final class RivetPush {
             if (age >= 2400) { finish.run(); return false; }
             var monster = com.myriad.game.arena.MonsterManager.typeOf(target);
             double rate = monster != null && monster.isLargeBoss() ? 1
-                    : Math.min(ActionTime.multiplier(target.getUUID(), target.level().getGameTime()),
+                    : Math.min(ActionTime.multiplier(target.getUUID(), DuelClock.now(target)),
                             target instanceof ServerPlayer ? 1 : com.myriad.character.skills.keheng.KehengTimeFields
-                                    .managedNpcRate(target, target.level().getGameTime()));
+                                    .managedNpcRate(target, DuelClock.now(target)));
             if (progress.advance(c.now(), rate, 10)) { finish.run(); return false; }
             boolean completed = left <= .015;
             // A final contact probe awards a wall reached on the exact distance boundary,
@@ -213,45 +224,45 @@ public final class RivetPush {
             boolean finished, obstructed;
             boolean valid() {
                 return !finished && !obstructed && (passenger == null || passenger.valid())
-                        && PUSHES.get(target.getUUID()) == lease && target.isAlive() && !target.isRemoved()
-                        && target.level() == c.player.level() && SkillTargets.enemy(c.player, target)
-                        && KnockbackBuffer.impulseToken(target) == lease.token()
-                        && target.position().subtract(c.player.position()).subtract(separation).lengthSqr() < 4;
+                        && PUSHES.get(lease.target.getUUID()) == lease && lease.target.isAlive() && !lease.target.isRemoved()
+                        && lease.target.level() == c.player.level() && SkillTargets.enemy(c.player, lease.target)
+                        && KnockbackBuffer.impulseToken(lease.target) == lease.token
+                        && lease.target.position().subtract(c.player.position()).subtract(separation).lengthSqr() < 4;
             }
             @Override public Vec3 limit(Vec3 requested) {
                 if (!valid()) return null;
                 flat = requested.normalize();
-                Step step = sweep(c, target, requested);
+                Step step = sweep(c, lease.target, requested);
                 if (!step.valid()) return null;
                 double fraction = 1;
                 if (Math.abs(requested.x) > 1E-7) fraction = Math.min(fraction, Math.abs(step.velocity().x / requested.x));
                 if (Math.abs(requested.z) > 1E-7) fraction = Math.min(fraction, Math.abs(step.velocity().z / requested.z));
-                return requested.scale(Math.clamp(fraction, 0, 1) * EmergencyStrut.knockbackMultiplier(target));
+                return requested.scale(Math.clamp(fraction, 0, 1) * EmergencyStrut.knockbackMultiplier(lease.target));
             }
             @Override public void move(Vec3 movement) {
-                Step step = sweep(c, target, movement);
+                Step step = sweep(c, lease.target, movement);
                 Vec3 v = step.velocity();
-                if (Math.abs(v.y) < .00001) v = new Vec3(v.x, target.getDeltaMovement().y, v.z);
-                if (v.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, target);
-                RivetVfx.clamp(c,target,flat);
+                if (Math.abs(v.y) < .00001) v = new Vec3(v.x, lease.target.getDeltaMovement().y, v.z);
+                if (v.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, lease.target);
+                RivetVfx.clamp(c,lease.target,flat);
                 if (passenger != null) obstructed = !passenger.step(step.velocity());
-                else send(target, v, target.position().add(v));
+                else send(lease.target, v, lease.target.position().add(v));
             }
             @Override public void finish(boolean contactAllowed) {
                 if (finished) return;
                 boolean live = valid();
                 finished = true;
                 if (passenger != null) passenger.finish(Vec3.ZERO);
-                if (!PUSHES.remove(target.getUUID(), lease)) return;
+                if (!PUSHES.remove(lease.target.getUUID(), lease)) return;
                 // A final probe catches a wall at the exact distance boundary, never a floor/landing.
-                Step probe = live && contactAllowed ? sweep(c, target, flat.scale(.02)) : null;
+                Step probe = live && contactAllowed ? sweep(c, lease.target, flat.scale(.02)) : null;
                 if (probe != null && probe.valid() && probe.wall()
                         && (probe.barricade() != null || probe.guardrail()
                         || Math.abs(flat.x) > .01 && Math.abs(probe.velocity().x) < .005
                         || Math.abs(flat.z) > .01 && Math.abs(probe.velocity().z) < .005))
-                    wallHit(c, target, flat, wallDamage, 0f, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
+                    wallHit(c, lease.target, flat, wallDamage, 0f, rootTicks, anchorRootTicks, barricadeRootTicks, false, false,
                             probe.barricade(), probe.guardrail(), new HashSet<>());
-                if (passenger == null && KnockbackBuffer.impulseToken(target) == lease.token()) stop(target);
+                if (passenger == null && KnockbackBuffer.impulseToken(lease.target) == lease.token) stop(lease.target);
             }
         };
     }
@@ -404,8 +415,9 @@ public final class RivetPush {
     }
     private static void pruneExpiredRoots() {
         for (var root : new ArrayList<>(ROOTS)) {
+            if (com.myriad.game.duel.DuelCombat.frozen(root.target())) continue;
             if (!root.target().isAlive() || root.target().isRemoved()
-                    || root.target().level().getGameTime() >= root.until()) {
+                    || DuelClock.now(root.target()) >= root.until()) {
                 removeRoot(root);
             }
         }
@@ -414,7 +426,7 @@ public final class RivetPush {
     public static int rootRemaining(LivingEntity target) {
         pruneExpiredRoots();
         return ROOTS.stream().filter(root -> root.target() == target)
-                .mapToInt(root -> (int) Math.max(0, root.until() - target.level().getGameTime())).max().orElse(0);
+                .mapToInt(root -> (int) Math.max(0, root.until() - DuelClock.now(target))).max().orElse(0);
     }
     /** Managed NoAI navigation respects forced motion and roots while attacks keep their own clock. */
     public static boolean autonomousMovementBlocked(LivingEntity target) {
@@ -436,22 +448,29 @@ public final class RivetPush {
         if (push != null) stop(target);
         for (var root : new ArrayList<>(ROOTS)) if (root.target() == target) removeRoot(root);
     }
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        var push = PUSHES.get(player.getUUID());
+        if (push != null && push.target == previous) push.target = player;
+        ROOTS.replaceAll(root -> root.target() == previous
+                ? new Root(root.cast(), player, root.until(), root.key()) : root);
+    }
+
     public static void clearAll() {
-        for (var push : new ArrayList<>(PUSHES.values())) stop(push.target());
+        for (var push : new ArrayList<>(PUSHES.values())) stop(push.target);
         PUSHES.clear();
         for (var root : new ArrayList<>(ROOTS)) removeRoot(root);
         LAST_WALL.clear();
         LAST_LEDGER.clear();
     }
     static void clear(ServerPlayer owner) {
-        for (var push : new ArrayList<>(PUSHES.values())) if (push.cast().player == owner || push.target() == owner) {
-            if (PUSHES.remove(push.target().getUUID(), push)) stop(push.target());
+        for (var push : new ArrayList<>(PUSHES.values())) if (push.cast.player == owner || push.target == owner) {
+            if (PUSHES.remove(push.target.getUUID(), push)) stop(push.target);
         }
         for (var root : new ArrayList<>(ROOTS)) if (root.cast().player == owner || root.target() == owner) {
             removeRoot(root);
         }
         LAST_WALL.entrySet().removeIf(entry -> entry.getKey().equals(owner.getUUID())
-                || owner.level().getGameTime() - entry.getValue().time() >= 60);
+                || DuelClock.now(owner) - entry.getValue().time() >= 60);
         LAST_LEDGER.remove(owner.getUUID());
     }
 }

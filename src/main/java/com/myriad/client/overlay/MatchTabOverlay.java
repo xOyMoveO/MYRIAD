@@ -36,7 +36,7 @@ public final class MatchTabOverlay {
         // 对局开始前保留原版 Tab：只显示当前在线玩家，不显示阵营、角色、经济和战绩。
         // 本方法同时被 PlayerTabOverlayMixin 用来决定是否隐藏原版列表。
         var phase = ClientDataHolder.phase();
-        boolean matchTab = phase == com.myriad.game.GameManager.Phase.PLAYING
+        boolean matchTab = com.myriad.client.duel.DuelClient.active() || phase == com.myriad.game.GameManager.Phase.PLAYING
                 || phase == com.myriad.game.GameManager.Phase.ENDED;
         return ClientDataHolder.modEnabled() && matchTab && mc.player != null
                 && mc.gui.screen() == null && mc.options.keyPlayerList.isDown();

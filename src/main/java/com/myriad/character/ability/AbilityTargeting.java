@@ -1,5 +1,6 @@
 package com.myriad.character.ability;
 
+import com.myriad.game.duel.DuelArena;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,6 +53,7 @@ public final class AbilityTargeting {
         return !landing||canStand(p,at);
     }
     public static boolean supported(net.minecraft.world.entity.player.Player p,Vec3 at){
+        if (p instanceof ServerPlayer sp && DuelArena.bound(sp) && !DuelArena.allowed(at)) return false;
         if(!finite(at)||!p.level().hasChunkAt(BlockPos.containing(at))||!p.level().getWorldBorder().isWithinBounds(BlockPos.containing(at)))return false;
         var below=BlockPos.containing(at.add(0,-.08,0));var state=p.level().getBlockState(below);
         return state.getFluidState().isEmpty()&&!state.getCollisionShape(p.level(),below).isEmpty();
@@ -59,6 +61,7 @@ public final class AbilityTargeting {
     public static boolean canStand(net.minecraft.world.entity.player.Player p,Vec3 at){return supported(p,at)
             &&p.level().noCollision(p,p.getBoundingBox().move(at.subtract(p.position())));}
     public static boolean clearSweep(ServerPlayer p,Vec3 step){return finite(step)
+            &&(!DuelArena.bound(p)||DuelArena.inside(p.position().add(step)))
             &&p.level().hasChunkAt(BlockPos.containing(p.position().add(step)))
             &&p.level().getWorldBorder().isWithinBounds(BlockPos.containing(p.position().add(step)))
             &&p.level().noCollision(p,p.getBoundingBox().expandTowards(step))

@@ -1,5 +1,6 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVisuals;
@@ -74,7 +75,7 @@ final class RiftBarrier extends JieRework.Art {
 
     static boolean active(ServerPlayer p) {
         var s = JieState.find(p);
-        return s != null && s.barrierCast != null && p.level().getGameTime() < s.barrierUntil;
+        return s != null && s.barrierCast != null && DuelClock.now(p) < s.barrierUntil;
     }
 
     @Override public void release(Cast c) {
@@ -92,7 +93,7 @@ final class RiftBarrier extends JieRework.Art {
     private static void activate(Cast c) {
         var p = c.player;
         var s = JieState.of(p);
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         s.barrierCast = c;
         s.barrierUntil = now + BUFF_TICKS;
         c.data.setBuff("jie_barrier_wave", BUFF_TICKS);
@@ -115,7 +116,7 @@ final class RiftBarrier extends JieRework.Art {
         var s = JieState.find(p);
         if (s == null || s.barrierCast == null) return;
         Cast c = s.barrierCast;
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         Vec3 rawLook = p.getLookAngle();
         Vec3 dir = rawLook.lengthSqr() > 1e-6 ? rawLook.normalize() : c.forward(1);
         Vec3 right = dir.cross(new Vec3(0, 1, 0));

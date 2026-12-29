@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
+import com.myriad.game.duel.DuelReport;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.payload.DeathRecapPayload;
@@ -133,6 +134,32 @@ public final class MatchHistory {
             try{return work.run();}catch(IOException ex){throw new java.io.UncheckedIOException(ex);}
         },IO);
     }
+    /** Duels share account/server isolation and the history worker, never the MOBA file list or quota. */
+    public CompletableFuture<Boolean> saveDuel(DuelReport result) {
+        return async(() -> {
+            if (result.seat(owner) < 0) throw new IllegalArgumentException("Wrong duel recipient");
+            var dir = folder.resolve("duels");
+            var file = dir.resolve(result.id() + ".json");
+            if (Files.exists(file) && readDuel(file) != null) return false;
+            write(file, result);
+            return true;
+        });
+    }
+
+    private DuelReport readDuel(Path file) {
+        try {
+            if (Files.size(file) > 65536) return null;
+            var result = JSON.fromJson(Files.readString(file), DuelReport.class);
+            if (result.seat(owner) >= 0 && file.getFileName().toString().equals(result.id() + ".json")) return result;
+        } catch (IOException | RuntimeException ignored) { /* Each match stands alone. */ }
+        return null;
+    }
+
+    public CompletableFuture<List<DuelReport>> duels() {
+        return async(() -> files(folder.resolve("duels")).stream().map(this::readDuel)
+                .filter(java.util.Objects::nonNull).sorted(Comparator.comparingLong(DuelReport::endedAt).reversed()).toList());
+    }
+
     public CompletableFuture<List<Game>> read(){return async(()->load(folder,preferences().limit));}
     public CompletableFuture<Library> library(){
         return async(()->{

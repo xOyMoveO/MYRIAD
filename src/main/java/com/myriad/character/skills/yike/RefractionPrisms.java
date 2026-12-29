@@ -1,5 +1,6 @@
 package com.myriad.character.skills.yike;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.FirstGroupSkills;
@@ -120,7 +121,7 @@ public final class RefractionPrisms {
         ServerLevel level = owner.level();
         if (!level.hasChunkAt(BlockPos.containing(groundPos))) return null;
 
-        long now = level.getGameTime();
+        long now = DuelClock.now(c.player);
         List<Prism> list = PRISMS.computeIfAbsent(owner.getUUID(), ignored -> new ArrayList<>());
         pruneExpired(owner, list, level, now, false);
 
@@ -130,7 +131,7 @@ public final class RefractionPrisms {
         }
 
         Vec3 forward = horizontalDirection(owner, look);
-        Interaction hitbox = spawnHitbox(level, groundPos);
+        Interaction hitbox = spawnHitbox(level, groundPos, owner.getUUID());
         Prism prism = new Prism(NEXT_ID.incrementAndGet(), owner.getUUID(), level, groundPos, forward,
                 now, now + LIFETIME_TICKS, hitbox);
         list.add(prism);
@@ -139,14 +140,14 @@ public final class RefractionPrisms {
         return prism;
     }
 
-    private static Interaction spawnHitbox(ServerLevel level, Vec3 pos) {
+    private static Interaction spawnHitbox(ServerLevel level, Vec3 pos, UUID owner) {
         Interaction entity = EntityTypes.INTERACTION.create(level, EntitySpawnReason.MOB_SUMMONED);
         if (entity == null) return null;
         entity.setWidth(1.2f);
         entity.setHeight((float) PRISM_HEIGHT);
         entity.setResponse(true);
         entity.setPos(pos.x, pos.y, pos.z);
-        ModEntityTracker.markGenerated(entity);
+        ModEntityTracker.markGenerated(entity, owner);
         level.addFreshEntity(entity);
         return entity;
     }
@@ -156,7 +157,7 @@ public final class RefractionPrisms {
         List<Prism> list = PRISMS.get(owner.getUUID());
         if (list == null || list.isEmpty()) return List.of();
         ServerLevel level = owner.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(owner);
         boolean changed = pruneExpired(owner, list, level, now, true);
         if (changed) {
             if (list.isEmpty()) PRISMS.remove(owner.getUUID());
@@ -178,7 +179,7 @@ public final class RefractionPrisms {
         }
         ServerLevel level = owner.level();
         if (level.players().isEmpty()) return;
-        long now = level.getGameTime();
+        long now = DuelClock.now(owner);
         boolean changed = pruneExpired(owner, list, level, now, true);
         if (list.isEmpty()) {
             PRISMS.remove(owner.getUUID());
@@ -354,7 +355,7 @@ public final class RefractionPrisms {
             if (prism.hitsTaken >= MAX_HITS) {
                 removePrism(owner, prism, true);
             } else {
-                emitPrismVfx(visualCast(owner), prism, prism.level.getGameTime());
+                emitPrismVfx(visualCast(owner), prism, DuelClock.now(owner));
             }
         }
         Packets.sendToPlayer(attacker, new UiFeedbackPayload(CombatImpactProfile.ARCANE.payload(false)));

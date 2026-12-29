@@ -186,7 +186,8 @@ public final class AiSkillPlacement {
 
     /** Evaluate the actual full path. Dashes continue past a nearby target. */
     public static boolean safeEngage(AiObservation obs, Vec3 end, boolean allowDive) {
-        if (end == null || obs.nearDanger(end, .35) || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, end)) return false;
+        if (end == null || !com.myriad.game.ai.engine.AiDuelTactics.permitsTravel(obs, end)
+                || obs.nearDanger(end, .35) || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, end)) return false;
         if (AiTerritorySafety.isBehindFrontEnemyTower(obs, end, AiTerritorySafety.BEHIND_FRONT_TOWER_STRICT_MARGIN)) {
             return false;
         }

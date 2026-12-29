@@ -46,7 +46,7 @@ public final class YikeVfx {
         int anchor=-1;
         if(signal==FIXED||signal==MOBILE){Vec3 direction=to.subtract(from);from=c.player.position().add(0,.055,0);to=from.add(direction);anchor=c.player.getId();}
         int instance=preparing||signal==MUZZLE||signal==LAST_MUZZLE||signal==BEAM||signal==BEAM_END||signal==HEAVY_WARNING?Math.max(1,c.castId()):0;
-        send(c.player,new AbilityVfxPayload(c.player.getId(),anchor,THEME,c.skill.index(),kind,from,to,radius,signal,preparing?3:Math.clamp(life,1,120),c.now(),false,instance));
+        send(c.player,new AbilityVfxPayload(c.player.getId(),anchor,THEME,c.skill.index(),kind,from,to,radius,signal,preparing?3:Math.clamp(life,1,120),c.wallTime(),false,instance));
         if(signal==FIXED||signal==MOBILE)YikeAudio.play(c.player,"deploy",from,.5f,signal==MOBILE?1.1f:1);
     }
     /** Called by the existing state sync: the server's local-action progress owns every preparation frame. */
@@ -60,30 +60,30 @@ public final class YikeVfx {
         Vec3 to=clipMuzzleAhead(c.player,from,direction,.45);
         float phase=signal+.4f*Math.clamp(c.windupProgress(),0,1);
         float radius=signal==BEAM_CHARGE?.625f:c.skill.index()==6?.46f:.35f;
-        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),CHARGE,from,to,radius,phase,3,c.now(),false,Math.max(1,c.castId())));
+        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),CHARGE,from,to,radius,phase,3,c.wallTime(),false,Math.max(1,c.castId())));
     }
     public static void prism(AbilityRuntime.Cast c,int instance,Vec3 pos,Vec3 forward,int hitsTaken){
         Vec3 from=pos.add(0,.05,0),to=from.add(forward.scale(2.0));
         float integrity=hitsTaken>0?.85f:1.15f;
-        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,3,BURST,from,to,integrity,PRISM,6,c.now(),false,instance));
+        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,3,BURST,from,to,integrity,PRISM,6,c.wallTime(),false,instance));
     }
     public static void splitBeam(AbilityRuntime.Cast c,int instance,Vec3 from,Vec3 to){
-        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,7,AbilityVfxGeometry.BEAM,from,to,.625f,SPLIT_BEAM,2,c.now(),false,instance));
+        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,7,AbilityVfxGeometry.BEAM,from,to,.625f,SPLIT_BEAM,2,c.wallTime(),false,instance));
     }
     /** A visual-only four-tick contraction follows the cancellation; it never emits a hit accent. */
     public static void beamEnd(AbilityRuntime.Cast c,Vec3 from,Vec3 to){event(c,"beam_end",from,to,.625f,4);}
     public static void target(AbilityRuntime.Cast c,String name,LivingEntity target,float radius,int life){
         var from=target.position().add(0,target.getBbHeight()*.55,0);
-        send(c.player,new AbilityVfxPayload(c.player.getId(),target.getId(),THEME,c.skill.index(),SHIELD,from,from.add(c.player.getLookAngle()),radius,signal(name),life,c.now(),false));
+        send(c.player,new AbilityVfxPayload(c.player.getId(),target.getId(),THEME,c.skill.index(),SHIELD,from,from.add(c.player.getLookAngle()),radius,signal(name),life,c.wallTime(),false));
     }
     public static void flight(AbilityRuntime.Cast c,Vec3 from,Vec3 to,boolean heavy,int instance){
         flight(c,from,to,heavy?HEAVY:0,heavy?.36f:.14f,instance);
     }
     public static void flight(AbilityRuntime.Cast c,Vec3 from,Vec3 to,int flightSignal,float radius,int instance){
-        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),FLIGHT,from,to,radius,flightSignal,3,c.now(),false,instance));
+        send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),FLIGHT,from,to,radius,flightSignal,3,c.wallTime(),false,instance));
     }
-    public static void basicFlight(AbilityRuntime.Cast c,Vec3 from,Vec3 to,int instance){send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,2,FLIGHT,from,to,.10f,BASIC,2,c.now(),false,instance));}
-    public static void finish(AbilityRuntime.Cast c,int instance){sendAll(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,c.now(),false,instance));}
+    public static void basicFlight(AbilityRuntime.Cast c,Vec3 from,Vec3 to,int instance){send(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,2,FLIGHT,from,to,.10f,BASIC,2,c.wallTime(),false,instance));}
+    public static void finish(AbilityRuntime.Cast c,int instance){sendAll(c.player,new AbilityVfxPayload(c.player.getId(),-1,THEME,c.skill.index(),CANCEL,Vec3.ZERO,Vec3.ZERO,0,2,1,c.wallTime(),false,instance));}
     public static void cancel(ServerPlayer p,int index){sendAll(p,new AbilityVfxPayload(p.getId(),-1,THEME,index,CANCEL,Vec3.ZERO,Vec3.ZERO,0,1,1,p.level().getGameTime(),false));}
     private static void sendAll(ServerPlayer p,AbilityVfxPayload packet){for(var viewer:p.level().players())Packets.sendToPlayer(viewer,packet);}
     private static void send(ServerPlayer p,AbilityVfxPayload packet){

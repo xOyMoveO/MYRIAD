@@ -52,6 +52,8 @@
 
 ## 4. 两类存档兼容与迁移规范
 
+安装[星穹斗场与樱隙前线双地图包](../../maps/duel-arena/README.md)时，两图共用 `myriad:arena_3v3`。星穹斗场以世界根目录的 `myriad_arenas/duel/arena.json` 和对应维度中的地形为准。缺维度或场地时，竞技场入口显示不可用。不会回退到主大厅所在的主世界建图。
+
 - **已迁移的次元之界正式存档**：直接对接 `dimensions/myriad/lobby/`、`dimensions/myriad/arena_3v3/`、`dimensions/myriad/training_ground/`。不要重新搬迁，也不要用空白地图或 `world_overlay` 覆盖已有地图；如提供安装脚本，默认保留用户存档。
 - **仍持有旧目录结构的历史存档**：先关闭游戏和服务端，在存档外完整备份，先在副本上操作：
   1. 将 `dimensions/minecraft/myriad/`、`dimensions/six_myriad/arena_3v3/`（或 `dimensions/minecraft/arena_3v3/`）、`dimensions/six_myriad/training_ground/`（或 `dimensions/minecraft/training_ground/`）分别完整复制到 `dimensions/myriad/lobby/`、`dimensions/myriad/arena_3v3/`、`dimensions/myriad/training_ground/`，保留 `region/`、`entities/`、`poi/`、`data/` 及其他文件；目标已有数据时先比较并报告冲突，禁止直接覆盖。

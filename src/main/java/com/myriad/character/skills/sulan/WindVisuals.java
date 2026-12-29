@@ -172,7 +172,7 @@ final class WindVisuals {
         ServerLevel level = (ServerLevel) cast.player.level();
         int ownerId = cast.player.getId();
         int variant = cast.skill.index();
-        long started = cast.now();
+        long started = cast.wallTime();
         if (cast.player.connection != null) {
             sendConvergeTrail(cast.player, ownerId, variant, a, b, started);
         }
@@ -233,7 +233,7 @@ final class WindVisuals {
         Vec3 from = pos.add(0, .06, 0);
         Vec3 to = from.add(dir);
         AbilityVfxPayload payload = new AbilityVfxPayload(cast.player.getId(), -1, 4, cast.skill.index(),
-                SEAL, from, to, (float) radius, 360f, life, cast.now(), false);
+                SEAL, from, to, (float) radius, 360f, life, cast.wallTime(), false);
         if (!payload.valid()) return;
         for (ServerPlayer viewer : level.players()) {
             if (viewer == null || viewer == cast.player || viewer.connection == null) continue;

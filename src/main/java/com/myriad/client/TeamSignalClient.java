@@ -49,7 +49,7 @@ public final class TeamSignalClient {
         updated = 0;
         SignalAudio.reset();
     }
-    public static boolean available(){var mc=Minecraft.getInstance();return ClientDataHolder.modEnabled()&&mc.player!=null&&mc.level!=null
+    public static boolean available(){var mc=Minecraft.getInstance();return !com.myriad.client.duel.DuelClient.active()&&ClientDataHolder.modEnabled()&&mc.player!=null&&mc.level!=null
             &&ClientDataHolder.get()!=null&&ClientDataHolder.get().factionId()>0
             &&net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(TeamSignalRequest.TYPE)
             &&(com.myriad.game.intro.Trial.active(mc.getSingleplayerServer()) || com.myriad.game.signal.TeamSignalRules.allowed(ClientDataHolder.modEnabled(),ClientDataHolder.isTraining(),ClientDataHolder.phase()))

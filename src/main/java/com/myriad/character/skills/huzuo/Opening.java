@@ -33,7 +33,7 @@ final class Opening extends HuzuoRework.Art {
     static final class Show {
         final TwinState s;
         final Cast c;
-        final LivingEntity target;
+        LivingEntity target;
         final Vec3 origin,back;
         final float amount;
         double progress;

@@ -31,6 +31,7 @@ python tools/mcpfabric/dev-session.py down
 ```
 
 - `MYRIAD_SHOWCASE_MATRIX=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 用隔离客户端循环切换二十位展示角色，逐人采图并检查默认角色复原，另采集抽屉、4:3 与 32:9 大厅。
+- `MYRIAD_DUEL_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 验证星穹斗场。使用隔离空白世界，放置同版结构。经过 H 面板、约战、挑战 AI、盲选、重配与撤销、视野、认输和结算。换成 `MYRIAD_DUEL_PHASES=1` 走镜像约战，完整观察 90 秒交锋、星环扣血、换边与场景全景。约战对手为合成席位。默认简体中文，可追加 `MYRIAD_DUEL_LANG=en_us`。画面在 `run-fabric-client-render-smoke/screenshots/*_duel-*.png`，核对日志 `[MYRIAD-DUEL] PASS`。
 - `MYRIAD_PANEL_GALLERY=1 python tools/mcpfabric/dev-session.py smoke` 采集控件样张，覆盖中文 4:3、英文低配减动 32:9、资源重载、焦点返回、键鼠切换。仅 GameTest 包含样张。
 - `MYRIAD_PANEL_BENCH=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在统一合成大厅内测主页面打开、预热 30 帧后的 120 帧 CPU 提取与引擎帧时。日志筛选 `[panel-bench]`。打开计时到控件注册完成，不含首帧呈现；切换观测为 GC 前的堆占用，需另测长期增长。
 - `MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 选择界面专项采集，单独运行普通 `smoke` 可核对全部维度。专项使用独立合成世界，依次记录暂停、生存背包、物品提示、箱子转移前后、普通 TAB、聊天输入、创造物品栏、训练返厅和 H 面板。箱子由测试服打开，Shift 单击后核验服务端背包与光标。普通 TAB 使用集成服临时生命值计分目标，聊天只输入命令前缀，不发送。截图位于 `run-fabric-client-render-smoke/screenshots/interface-world-*.png`，日志 `[MYRIAD-WORLD-UI]` 记录界面、维度、实际分辨率、GUI 缩放和客户端刻。多人战绩 TAB 和正式地图另验。

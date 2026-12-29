@@ -15,7 +15,7 @@ public final class FlameSkillPresentation {
     private static final AtomicInteger SEQUENCE=new AtomicInteger();
     private FlameSkillPresentation(){}
     public static int play(Cast c,int action,int ticks){int token=SEQUENCE.updateAndGet(n->n==Integer.MAX_VALUE?1:n+1);play(c,action,ticks,token);return token;}
-    public static void play(Cast c,int action,int ticks,int token){Packets.sendToPlayer(c.player,new FlameSkillViewPayload(action,ticks,c.now(),token));}
+    public static void play(Cast c,int action,int ticks,int token){Packets.sendToPlayer(c.player,new FlameSkillViewPayload(action,ticks,c.wallTime(),token));}
     public static void mobileBurst(Cast c,Runnable release){
         int token=play(c,BURST_READY,FlameBurstSkill.WINDUP_TICKS);boolean[] resolved={false};
         Runnable abort=()->{

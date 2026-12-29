@@ -35,7 +35,7 @@ final class HerbVisuals {
 
     static void targetBeam(Cast cast, LivingEntity target, Vec3 from, Vec3 to, double width, int angle, int life, int instance) {
         var packet = new AbilityVfxPayload(cast.player.getId(), -1, HerbVfxGeometry.THEME, cast.skill.index(),
-                BEAM, from, to, (float) width, angle, life, cast.now(), false, instance);
+                BEAM, from, to, (float) width, angle, life, cast.wallTime(), false, instance);
         // The owner and recipient already know the link. Third parties must see both endpoints,
         // including the remote bud for relay/rescue, even when training disables team fog.
         AbilityVisuals.broadcast(cast.player, packet, viewer -> viewer == cast.player || viewer == target
@@ -51,7 +51,7 @@ final class HerbVisuals {
 
     static void followingRing(Cast cast, LivingEntity target, double radius, int angle, int life, int instance) {
         var packet = new AbilityVfxPayload(cast.player.getId(), target.getId(), HerbVfxGeometry.THEME, cast.skill.index(),
-                SHIELD, target.position(), target.position().add(0, 1, 0), (float) radius, angle, life, cast.now(), false, instance);
+                SHIELD, target.position(), target.position().add(0, 1, 0), (float) radius, angle, life, cast.wallTime(), false, instance);
         AbilityVisuals.broadcast(cast.player, packet, viewer -> viewer == cast.player || viewer == target
                 || (VisionSystem.canSee(viewer, target) && viewer.hasLineOfSight(target)));
     }

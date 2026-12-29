@@ -38,6 +38,7 @@ import net.minecraft.client.player.LocalPlayer;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
+import com.myriad.client.duel.DuelClient;
 
 /**
  * 客户端持有的最新同步数据（由网络包更新，HUD 读取）。
@@ -88,6 +89,11 @@ public final class ClientDataHolder {
         com.myriad.client.state.MatchResultsStore.rememberBuild(payload);
         data = payload;
         if (!payload.modEnabled()) {
+            if (DuelClient.view()!=null) {
+                DuelClient.reset();
+                var client=Minecraft.getInstance();
+                if (DuelClient.owns(client.gui.screen())) client.setScreenAndShow(null);
+            }
             com.myriad.client.state.MatchScene.clear();
             com.myriad.client.state.SulanClientState.reset();
             MatchBgm.onModDisabled();
@@ -215,7 +221,8 @@ public final class ClientDataHolder {
 
     public static boolean canFight() {
         PlayerDataPayload snapshot = currentPlayerSnapshot(Minecraft.getInstance());
-        return snapshot != null && snapshot.modEnabled() && snapshot.combatActive();
+        return snapshot != null && snapshot.modEnabled() && snapshot.combatActive()
+                && (!DuelClient.active() || DuelClient.phase("FIGHT") && !DuelClient.view().spectating());
     }
 
     public static boolean inGame() {
@@ -283,7 +290,7 @@ public final class ClientDataHolder {
             default -> data.cdF();
         };
         net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
-        int elapsed = p == null ? 0 : Math.max(0, p.tickCount - RespawnSpectatorView.snapshotTick(skillCdSnapshotTick));
+        int elapsed = p == null || DuelClient.paused() ? 0 : Math.max(0, p.tickCount - RespawnSpectatorView.snapshotTick(skillCdSnapshotTick));
         return Math.max(0, snapshot - elapsed);
     }
 
@@ -314,7 +321,7 @@ public final class ClientDataHolder {
             return java.util.Map.of();
         }
         net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
-        int elapsed = p == null ? 0 : p.tickCount - RespawnSpectatorView.snapshotTick(buffSnapshotTick);
+        int elapsed = p == null || DuelClient.paused() ? 0 : p.tickCount - RespawnSpectatorView.snapshotTick(buffSnapshotTick);
         java.util.Map<String, Integer> result = new java.util.LinkedHashMap<>();
         for (java.util.Map.Entry<String, Integer> e : data.buffs().entrySet()) {
             // 多充能同步计数只供技能栏使用，不属于右上角的持续 Buff。
@@ -346,7 +353,7 @@ public final class ClientDataHolder {
 
     public static int syncedRemainingTicks(int ticks) {
         LocalPlayer player = Minecraft.getInstance().player;
-        int elapsed = player == null ? 0 : Math.max(0, player.tickCount - RespawnSpectatorView.snapshotTick(buffSnapshotTick));
+        int elapsed = player == null || DuelClient.paused() ? 0 : Math.max(0, player.tickCount - RespawnSpectatorView.snapshotTick(buffSnapshotTick));
         return Math.max(0, ticks - elapsed);
     }
 
@@ -406,6 +413,7 @@ public final class ClientDataHolder {
             return 0;
         }
         net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+        if (DuelClient.paused()) return data.basicAttackCooldown();
         if(RespawnSpectatorView.panel()==null&&p!=null&&modEnabled()&&com.myriad.combat.VanillaMeleeAttack.usesVanilla(
                 com.myriad.character.CharacterType.byId(data.characterId())))
             return Math.max(0,(int)Math.ceil((1-p.getAttackStrengthScale(0))*p.getCurrentItemAttackStrengthDelay()));

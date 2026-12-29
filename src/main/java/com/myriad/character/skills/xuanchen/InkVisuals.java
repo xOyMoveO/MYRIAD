@@ -39,14 +39,14 @@ final class InkVisuals {
                 ? portalOrigin.add(0, .95, 0)
                 : cast.player.position().add(0, .85, 0).add(cast.forward(.35));
         var packet = new AbilityVfxPayload(cast.player.getId(), -1, THEME, cast.skill.index(), BEAM,
-                start, end, (float) size, 0, 7, cast.now(), false);
+                start, end, (float) size, 0, 7, cast.wallTime(), false);
         AbilityVisuals.targeted(cast.player, packet, target);
     }
 
     static void halfSeal(Cast cast, LivingEntity target, boolean empowered, int instance) {
         var packet = new AbilityVfxPayload(cast.player.getId(), target.getId(), THEME, cast.skill.index(), SEAL,
                 target.position(), target.position().add(cast.forward(1)),
-                .43f, empowered ? SEAL_EMPOWERED : SEAL_ORDINARY, 6, cast.now(), false, instance);
+                .43f, empowered ? SEAL_EMPOWERED : SEAL_ORDINARY, 6, cast.wallTime(), false, instance);
         AbilityVisuals.targeted(cast.player, packet, target);
     }
 
@@ -77,7 +77,7 @@ final class InkVisuals {
     private static void emitBindFrame(Cast cast, LivingEntity target, int instance) {
         var packet = new AbilityVfxPayload(cast.player.getId(), target.getId(), THEME, cast.skill.index(), PILLAR,
                 target.position(), target.position().add(cast.forward(1)),
-                .64f, 0, 6, cast.now(), false, instance);
+                .64f, 0, 6, cast.wallTime(), false, instance);
         AbilityVisuals.targeted(cast.player, packet, target);
     }
 
@@ -113,7 +113,7 @@ final class InkVisuals {
         Vec3 a = entry.add(0, .5, 0), b = exit.add(0, .5, 0);
         if (!InkPortals.clearSight(level, a, b)) return;
         var packet = new AbilityVfxPayload(cast.player.getId(), -1, THEME, cast.skill.index(), TRAIL,
-                entry.add(0, .18, 0), exit.add(0, .18, 0), .14f, 43, life, cast.now(), false);
+                entry.add(0, .18, 0), exit.add(0, .18, 0), .14f, 43, life, cast.wallTime(), false);
         if (!packet.valid()) return;
         double limit = 64.0 * 64.0;
         for (var viewer : level.players()) {
@@ -176,7 +176,7 @@ final class InkVisuals {
 
     static void emitAtPosition(Cast cast, int kind, Vec3 from, Vec3 to, double radius, double angle, int life, int instance) {
         var packet = new AbilityVfxPayload(cast.player.getId(), -1, THEME, cast.skill.index(), kind,
-                from, to, (float) radius, (float) angle, life, cast.now(), false, instance);
+                from, to, (float) radius, (float) angle, life, cast.wallTime(), false, instance);
         if (!packet.valid()) return;
         double limit = Math.pow(64 + radius, 2);
         for (var viewer : cast.player.level().players()) {

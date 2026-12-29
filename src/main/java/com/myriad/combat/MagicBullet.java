@@ -1,5 +1,6 @@
 package com.myriad.combat;
 
+import com.myriad.game.duel.DuelClock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -105,7 +106,7 @@ public final class MagicBullet {
         if (PlayerDataProvider.get(player).getBuff("g1_stun") > 0) { InputFailure.STUN.send(player); return; }
         if (com.myriad.character.ability.AbilityRuntime.channeling(player)) { InputFailure.CHANNEL.send(player); return; }
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         int cd = recoveryTicks(player.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED));
         FireCooldown previous = FIRE_CD.get(player.getUUID());
         if (previous != null && !previous.progress.advance(now,ActionTime.multiplier(player.getUUID(),now),previous.totalTicks)) {
@@ -199,7 +200,7 @@ public final class MagicBullet {
     /** 每 tick 推进魔法弹（PlayerDataProvider 调用） */
     public static void tickBullets(ServerPlayer player, PlayerData data) {
         var recovery=FIRE_CD.get(player.getUUID());
-        if(recovery!=null){boolean ready=recovery.progress.advance(player.level().getGameTime(),ActionTime.multiplier(player.getUUID(),player.level().getGameTime()),recovery.totalTicks);
+        if(recovery!=null){boolean ready=recovery.progress.advance(DuelClock.now(player),ActionTime.multiplier(player.getUUID(),DuelClock.now(player)),recovery.totalTicks);
             com.myriad.network.Packets.sendToPlayer(player,new com.myriad.network.NetworkSetup.MagicBulletCooldownPayload(remaining(player),total(player)));
             if(ready)FIRE_CD.remove(player.getUUID());}
         List<Bullet> list = BULLETS.get(player.getUUID());
@@ -218,7 +219,7 @@ public final class MagicBullet {
 
     /** 推进单颗魔法弹；返回 true 表示已消耗（命中、撞墙或射程耗尽） */
     private static boolean tickOne(ServerLevel level, ServerPlayer caster, Bullet b) {
-        long now=level.getGameTime();if(b.lastTick==now)return false;b.lastTick=now;
+        long now=DuelClock.now(caster);if(b.lastTick==now)return false;b.lastTick=now;
         if(++b.age>4*Math.ceil(maxRange(b.characterId)/SPEED))return true;
         if (b.age == 1) {
             var muzzle = ProjectileBasicAttack.clip(caster, b.launchEye, b.pos);
@@ -389,8 +390,8 @@ public final class MagicBullet {
 
     private static final class FireCooldown {final ActionTime.Progress progress;final int totalTicks;
         FireCooldown(long now,int total){progress=new ActionTime.Progress(now);totalTicks=total;}}
-    public static int remaining(ServerPlayer p){var s=FIRE_CD.get(p.getUUID());if(s==null)return 0;double rate=ActionTime.multiplier(p.getUUID(),p.level().getGameTime());return Math.max(0,(int)Math.ceil((s.totalTicks-s.progress.completed())/rate));}
-    public static int total(ServerPlayer p){var s=FIRE_CD.get(p.getUUID());double base=s==null?Math.ceil(20/Math.max(.05,p.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED))):s.totalTicks;return Math.max(1,(int)Math.ceil(base/ActionTime.multiplier(p.getUUID(),p.level().getGameTime())));}
+    public static int remaining(ServerPlayer p){var s=FIRE_CD.get(p.getUUID());if(s==null)return 0;double rate=ActionTime.multiplier(p.getUUID(),DuelClock.now(p));return Math.max(0,(int)Math.ceil((s.totalTicks-s.progress.completed())/rate));}
+    public static int total(ServerPlayer p){var s=FIRE_CD.get(p.getUUID());double base=s==null?Math.ceil(20/Math.max(.05,p.getAttributeValue(com.myriad.registry.ModAttributes.ATTACK_SPEED))):s.totalTicks;return Math.max(1,(int)Math.ceil(base/ActionTime.multiplier(p.getUUID(),DuelClock.now(p))));}
 
     /** 风墙：清除位置满足条件的飞行中魔法弹（阻挡投射物） */
     public static void blockIn(ServerLevel level, java.util.function.Predicate<Vec3> inside) {

@@ -26,6 +26,17 @@ public final class MyriadCommands {
         dispatcher.register(Commands.literal("myriad").requires(source -> !com.myriad.game.intro.Trial.active(source.getServer()))
                 // The local GUI intercepts this exact alias. The server tree provides completion.
                 .then(Commands.literal("settings").executes(ctx -> 1))
+                .then(Commands.literal("duel").requires(src -> src.permissions().hasPermission(
+                        net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR))
+                    .then(Commands.literal("create").executes(ctx -> {
+                        var server = ctx.getSource().getServer();
+                        boolean placed = com.myriad.game.duel.DuelArena.create(server);
+                        if (placed) ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component
+                                .translatable("message.myriad.duel.created"), true);
+                        else ctx.getSource().sendFailure(net.minecraft.network.chat.Component
+                                .translatable("message.myriad.duel.cannot_create"));
+                        return placed ? 1 : 0;
+                    })))
                 // 配置类
                 .then(MapConfigCommands.buildMobCommand())
                 .then(MapConfigCommands.buildObjectiveCommand())

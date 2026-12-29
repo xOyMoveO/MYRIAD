@@ -105,7 +105,7 @@ final class LuoxiaVfx {
 
     private static void send(Cast c, int anchor, int kind, Vec3 from, Vec3 to, float radius, int detail, int life, int id) {
         var packet = new AbilityVfxPayload(c.player.getId(), anchor, THEME, c.skill.index(), kind,
-                from, to, radius, detail, life, c.now(), false, id);
+                from, to, radius, detail, life, c.wallTime(), false, id);
         if (!packet.valid()) return;
         for (var viewer : c.player.level().players()) {
             if (viewer.distanceToSqr(from) > 64*64 && viewer.distanceToSqr(to) > 64*64) continue;

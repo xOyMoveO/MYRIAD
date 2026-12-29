@@ -14,7 +14,7 @@ final class Trick extends AbilitySkill {
         var at=attacker.position();
         s.cue("bell",at,.54f,1.15f);
         var packet=new com.myriad.network.payload.AbilityVfxPayload(s.p.getId(),-1,com.myriad.network.payload.AbilityVfxPayload.HUZUO_THEME,1,
-                com.myriad.character.ability.AbilityVfxGeometry.PILLAR,at,at.add(0,1.6,0),.55f,1,20,s.now(),true);
+                com.myriad.character.ability.AbilityVfxGeometry.PILLAR,at,at.add(0,1.6,0),.55f,1,20,s.p.level().getGameTime(),true);
         for (var viewer:s.level.players()) if (com.myriad.combat.SkillTargets.sameTeam(s.p,viewer))
             com.myriad.network.Packets.sendToPlayer(viewer,packet);
     }

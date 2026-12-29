@@ -1,5 +1,6 @@
 package com.myriad.character.ability;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.skills.yinzhe.GuState;
 import com.myriad.character.skills.shuo.ShuoCombat;
 import com.myriad.combat.effect.ControlStatusSystem;
@@ -55,7 +56,7 @@ public final class AbilityRuntime {
 
     private static final class ActiveFlight {
         final UUID flightId;
-        final net.minecraft.world.entity.Entity entityOwner;
+        net.minecraft.world.entity.Entity entityOwner;
         final ServerLevel level;
         final Owner ownerObj;
         final Task task;
@@ -142,7 +143,11 @@ public final class AbilityRuntime {
         void finish(boolean contactAllowed);
     }
     private static final class Owner {
-        final ServerPlayer player;final String role;final ServerLevel level;
+        ServerPlayer player;
+        final String role;
+        final ServerLevel level;
+        // Only when reconnect is supported. Ephemeral previews must not accumulate through a round.
+        final Set<Cast> liveCasts;
         final List<Task> tasks=new ArrayList<>();final Map<String,Memory> memory=new HashMap<>();
         Cast preparing,winding;
         Cast groundMotion;
@@ -156,7 +161,13 @@ public final class AbilityRuntime {
         long leapInputUntil;
         Vec3 leapStop;
         int pendingWindup;String pending="";long pendingUntil,channelUntil,motionUntil,lastCast=-100,channelImpulse;int channelToken,motionToken,castToken;Vec3 channelOrigin;
-        Owner(ServerPlayer p){player=p;role=PlayerDataProvider.get(p).getCharacterId();level=p.level();}
+        Owner(ServerPlayer p) {
+            player = p;
+            role = PlayerDataProvider.get(p).getCharacterId();
+            level = p.level();
+            liveCasts = com.myriad.game.duel.Duels.participant(p.getUUID())
+                    ? Collections.newSetFromMap(new WeakHashMap<>()) : null;
+        }
     }
     /** Skill-private scratch space. Removing one skill never removes another skill's state. */
     public static final class Memory {
@@ -172,6 +183,21 @@ public final class AbilityRuntime {
         if(o==null){o=new Owner(p);OWNERS.put(p.getUUID(),o);}
         else if(o.player!=p||o.level!=p.level()||!Objects.equals(o.role,role)){clear(p);o=new Owner(p);OWNERS.put(p.getUUID(),o);}return o;
     }
+    /** Keep the same tasks, cast IDs, action progress and hit receipts across a duel reconnect. */
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        var owner = OWNERS.get(player.getUUID());
+        if (owner != null && owner.player == previous && owner.liveCasts != null) {
+            owner.player = player;
+            for (var cast : owner.liveCasts) cast.player = player;
+        }
+        for (var flight : ACTIVE_FLIGHTS.values()) {
+            if (flight.entityOwner == previous) flight.entityOwner = player;
+        }
+        DEBUFFS.replaceAll(d -> d.target == previous ? new Debuff(player, d.id, d.until) : d);
+        com.myriad.character.skills.keheng.KehengTimeFields.reconnect(previous, player);
+        com.myriad.combat.effect.WindWallSystem.reconnect(previous, player);
+    }
+
     public static void clearAfterDeath(ServerPlayer player) {
         clear(player, true);
     }
@@ -226,7 +252,7 @@ public final class AbilityRuntime {
                     .anyMatch(skill->debuff.id.getPath().equals("ability_slow_"+skill.getId()+"_"+p.getUUID()))){
                 var attr=debuff.target.getAttribute(Attributes.MOVEMENT_SPEED);if(attr!=null)attr.removeModifier(debuff.id);DEBUFFS.remove(debuff);
             }
-            if(old.motionUntil>p.level().getGameTime())p.setDeltaMovement(Vec3.ZERO);
+            if(old.motionUntil>DuelClock.now(p))p.setDeltaMovement(Vec3.ZERO);
             com.myriad.combat.effect.WindWallSystem.clearFor(p.getUUID());
             Packets.sendToPlayer(p,new NetworkSetup.DashPayload(0,0,0,-1));}
         var d=PlayerDataProvider.get(p);
@@ -240,11 +266,19 @@ public final class AbilityRuntime {
     public static void cleanup(){
         ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
                 && (flight.arrow.isRemoved() || !flight.arrow.isAlive() || flight.arrow.level() != flight.level));
-        for(var debuff:new ArrayList<>(DEBUFFS))if(!ModState.isEnabled()||!debuff.target.isAlive()||debuff.target.isRemoved()
-                ||debuff.target.level().getGameTime()>=debuff.until){
+        for(var debuff:new ArrayList<>(DEBUFFS))if(expired(debuff)){
             var a=debuff.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(debuff.id);DEBUFFS.remove(debuff);
         }
-        for(var owner:new ArrayList<>(OWNERS.values()))if(!valid(owner.player)||owner.level!=owner.player.level()||!Objects.equals(PlayerDataProvider.get(owner.player).getCharacterId(),owner.role))clear(owner.player);
+        for (var owner : new ArrayList<>(OWNERS.values())) {
+            if (com.myriad.game.duel.DuelCombat.frozen(owner.player)) continue;
+            if (!valid(owner.player) || owner.level != owner.player.level()
+                    || !Objects.equals(PlayerDataProvider.get(owner.player).getCharacterId(), owner.role)) clear(owner.player);
+        }
+    }
+    private static boolean expired(Debuff debuff) {
+        if (com.myriad.game.duel.DuelCombat.frozen(debuff.target)) return false;
+        return !ModState.isEnabled() || !debuff.target.isAlive() || debuff.target.isRemoved()
+                || DuelClock.now(debuff.target) >= debuff.until;
     }
     public static boolean valid(ServerPlayer p){
         return ModState.isActiveFor(p)&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()
@@ -476,8 +510,8 @@ public final class AbilityRuntime {
         if(!valid(p)||!FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId())){if(OWNERS.containsKey(p.getUUID()))clear(p);else{com.myriad.character.skills.yingxiao.ShadowClones.clear(p);com.myriad.character.skills.yingxiao.DeathMark.clear(p);com.myriad.character.skills.sulan.WindEyes.clear(p);com.myriad.character.skills.fenjue.FurnaceHeat.clear(p);com.myriad.character.skills.fenjue.vfx.FlameTrails.clear(p);com.myriad.character.skills.lingyuan.EmbeddedSwords.clear(p);com.myriad.character.skills.tianxing.ThunderCircuit.clear(p);com.myriad.character.skills.chixiao.ChixiaoValor.clear(p);com.myriad.character.skills.hanze.FrostShatter.clear(p);com.myriad.character.skills.hanze.IceBarriers.clear(p);com.myriad.character.skills.qingluo.SpiritBuds.clear(p);com.myriad.character.skills.qingluo.BorrowedLife.clear(p);com.myriad.character.skills.xuanchen.InkPortals.clear(p);}return;}
         com.myriad.character.skills.qingluo.BorrowedLife.tick(p);
         com.myriad.character.skills.keheng.KehengTimeFields.refreshActor(p);
-        com.myriad.character.skills.keheng.TimeTheft.tick(p, p.level().getGameTime());
-        Owner o=owner(p);long now=p.level().getGameTime();var d=PlayerDataProvider.get(p);
+        com.myriad.character.skills.keheng.TimeTheft.tick(p, DuelClock.now(p));
+        Owner o=owner(p);long now=DuelClock.now(p);var d=PlayerDataProvider.get(p);
         if(o.channelUntil>=now&&o.channelUntil>0&&(d.getBuff("g1_stun")>0
                 ||com.myriad.combat.effect.SilenceSystem.isSilenced(p)
                 ||o.channelOrigin!=null&&p.position().subtract(o.channelOrigin).multiply(1,0,1).lengthSqr()>.64
@@ -527,7 +561,7 @@ public final class AbilityRuntime {
             if(point!=null){c.ring(point,skill.previewRadius(c),true);AbilityVisuals.reticle(c,point,skill.previewRadius(c));}
             else {Vec3 candidate=AbilityTargeting.ground(p,skill.pointRange(c),false);
                 if(candidate!=null)AbilityVisuals.invalidReticle(c,candidate);}}}
-        if(now%10==0){for(var debuff:new ArrayList<>(DEBUFFS))if(!debuff.target.isAlive()||debuff.target.level()!=p.level()&&debuff.target.isRemoved()||debuff.target.level().getGameTime()>=debuff.until){
+        if(now%10==0){for(var debuff:new ArrayList<>(DEBUFFS))if(expired(debuff)){
             var a=debuff.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(debuff.id);DEBUFFS.remove(debuff);}}
     }
     public static double ordinarySlowRate(LivingEntity t){
@@ -569,11 +603,11 @@ public final class AbilityRuntime {
         var owner = OWNERS.get(p.getUUID());
         if (owner == null || owner.player != p) return 0;
         var memory = owner.memory.get(skillId + "/" + key);
-        return memory == null ? 0 : Math.clamp(memory.cooldown - p.level().getGameTime(), 0, Integer.MAX_VALUE);
+        return memory == null ? 0 : Math.clamp(memory.cooldown - DuelClock.now(p), 0, Integer.MAX_VALUE);
     }
 
     public static int castToken(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?0:o.castToken;}
-    public static boolean channeling(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.channelUntil>p.level().getGameTime();}
+    public static boolean channeling(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.channelUntil>DuelClock.now(p);}
     /** Remaining global input-recovery (GCD) ticks before {@code skill} may start a fresh cast. */
     public static int inputRecoveryRemaining(ServerPlayer p, AbilitySkill skill) {
         if (p == null || skill == null) return 0;
@@ -582,12 +616,12 @@ public final class AbilityRuntime {
         Owner o = OWNERS.get(p.getUUID());
         if (o == null || o.player != p || o.level != p.level()
                 || !Objects.equals(o.role, PlayerDataProvider.get(p).getCharacterId())) return 0;
-        return (int) Math.max(0L, (o.lastCast + ticks) - p.level().getGameTime());
+        return (int) Math.max(0L, (o.lastCast + ticks) - DuelClock.now(p));
     }
     /** Stamps the unified input-recovery (GCD) timestamp for manual/charged skill entrypoints. */
     public static void recordInputRecovery(ServerPlayer p) {
         if (p == null || !valid(p)) return;
-        owner(p).lastCast = p.level().getGameTime();
+        owner(p).lastCast = DuelClock.now(p);
     }
     /**
      * Unified pre-cast gate for manual/charged skill entrypoints that bypass {@link #request}.
@@ -616,14 +650,14 @@ public final class AbilityRuntime {
         Owner owner = OWNERS.get(player.getUUID());
         return owner != null && owner.player == player && owner.level == player.level()
                 && (owner.activeLeap == owner.motionToken && owner.activeLeap != 0
-                    || owner.leapStop != null && player.level().getGameTime() < owner.leapInputUntil);
+                    || owner.leapStop != null && DuelClock.now(player) < owner.leapInputUntil);
     }
 
     public static void acknowledgeLeapStop(ServerPlayer player, int token, boolean reached) {
         Owner owner = OWNERS.get(player.getUUID());
         if (owner == null || owner.player != player || owner.level != player.level()
                 || owner.motionToken != token || owner.leapStop == null) return;
-        boolean waiting = player.level().getGameTime() < owner.leapInputUntil;
+        boolean waiting = DuelClock.now(player) < owner.leapInputUntil;
         owner.leapStop = null;
         if (waiting && !reached) {
             Vec3 at = player.position();
@@ -631,8 +665,8 @@ public final class AbilityRuntime {
         }
     }
 
-    public static int motionRemaining(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?0:(int)Math.clamp(o.motionUntil-p.level().getGameTime(),0,Integer.MAX_VALUE);}
-    public static boolean moving(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.motionUntil>p.level().getGameTime();}
+    public static int motionRemaining(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o==null?0:(int)Math.clamp(o.motionUntil-DuelClock.now(p),0,Integer.MAX_VALUE);}
+    public static boolean moving(ServerPlayer p){var o=OWNERS.get(p.getUUID());return o!=null&&o.motionUntil>DuelClock.now(p);}
     /** Only clipped, hostile attack segments can establish an evasion. */
     public static void attackTrace(ServerPlayer attacker, Vec3 start, Vec3 end, double padding) {
         for (var o : OWNERS.values()) {
@@ -655,7 +689,7 @@ public final class AbilityRuntime {
         if(target.hasEffect(MobEffects.SLOWNESS))return true;
         var speed=target.getAttribute(Attributes.MOVEMENT_SPEED);
         if(speed==null)return false;
-        long now=target.level().getGameTime();
+        long now=DuelClock.now(target);
         return DEBUFFS.stream().anyMatch(down->down.target==target&&down.until>now
                 &&speed.getModifier(down.id)!=null&&speed.getModifier(down.id).amount()<0);
     }
@@ -791,7 +825,7 @@ public final class AbilityRuntime {
         return Math.clamp(scale,MIN_INCOMING_DAMAGE_MULTIPLIER,1);
     }
     public static final class Cast {
-        public final ServerPlayer player;public final PlayerData data;public final AbilitySkill skill;public final int rank;
+        public ServerPlayer player;public final PlayerData data;public final AbilitySkill skill;public final int rank;
         public final float totalPhysicalAttack, totalSpellPower, bonusPhysicalAttack, purchasedSpellPower;
         private final Owner owner;private int castToken;public Vec3 point;
         private float windupProgress;
@@ -850,13 +884,16 @@ public final class AbilityRuntime {
                 data.setBuff("g1_channel",0);SkillChargeSystem.clear(player);}
         }
         private Cast(ServerPlayer p,PlayerData data,AbilitySkill skill,Owner owner){this.player=p;this.data=data;this.skill=skill;this.owner=owner;
+            if (owner.liveCasts != null) owner.liveCasts.add(this);
             rank=Math.clamp(Math.max(1,data.skillLevel(skill.getId())),1,skill.maxRank());
             totalPhysicalAttack=(float)p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
             totalSpellPower=(float)p.getAttributeValue(ModAttributes.SPELL_POWER);
             bonusPhysicalAttack=(float)FirstGroupGrowth.bonusPhysicalAttack(CharacterType.byId(data.getCharacterId()),totalPhysicalAttack);
             purchasedSpellPower=(float)FirstGroupGrowth.purchasedSpellPower(data.firstGroupAttribute("wisdom"));
             castToken=owner.castToken;}
-        public long now(){return player.level().getGameTime();}
+        /** The client ages effects against world time even after the duel clock has paused. */
+        public long wallTime() { return player.level().getGameTime(); }
+        public long now(){return DuelClock.now(player);}
         public int castId(){return castToken;}
         public Vec3 forward(double distance){Vec3 flat=player.getLookAngle().multiply(1,0,1).normalize();
             return (flat.lengthSqr()<.01?Vec3.directionFromRotation(0,player.getYRot()):flat).scale(distance);}
@@ -989,7 +1026,7 @@ public final class AbilityRuntime {
                 com.myriad.game.arena.MatchAssists.controlled(player, t);
                 if (t instanceof ServerPlayer hero) DeathRecaps.control(player, hero, skill.getId(), 1, now(), duration);
             }
-            DEBUFFS.removeIf(d->d.target==t&&d.id.equals(id));DEBUFFS.add(new Debuff(t,id,t.level().getGameTime()+duration));
+            DEBUFFS.removeIf(d->d.target==t&&d.id.equals(id));DEBUFFS.add(new Debuff(t,id,DuelClock.now(t)+duration));
         }
         public void root(LivingEntity t,int ticks,boolean stun){
             applyControl(t, ticks, stun, stun ? "g1_stun" : "g1_root");
@@ -1414,7 +1451,6 @@ public final class AbilityRuntime {
         /** Server-stepped paths use the leap input fence and the same authoritative client correction. */
         public static final class GuidedMotion {
             private final Owner owner;
-            private final ServerPlayer player;
             private final boolean forced;
             private final int token;
             private final long impulse;
@@ -1422,7 +1458,7 @@ public final class AbilityRuntime {
 
             private GuidedMotion(Owner owner, boolean forced) {
                 this.owner = owner;
-                this.player = owner.player;
+                var player = owner.player;
                 this.forced = forced;
                 token = ++owner.motionToken;
                 impulse = KnockbackBuffer.impulseToken(player);
@@ -1430,6 +1466,7 @@ public final class AbilityRuntime {
             }
 
             public boolean valid() {
+                var player = owner.player;
                 if (done || owner.motionToken != token || OWNERS.get(player.getUUID()) != owner
                         || KnockbackBuffer.impulseToken(player) != impulse) return false;
                 var data = PlayerDataProvider.get(player);
@@ -1437,9 +1474,10 @@ public final class AbilityRuntime {
             }
 
             public boolean step(Vec3 delta) {
+                var player = owner.player;
                 if (!valid() || !AbilityTargeting.finite(delta)
                         || !forced && (!AbilityTargeting.clearSweep(player, delta) || intercepted(player, delta))) return false;
-                owner.motionUntil = player.level().getGameTime() + 4;
+                owner.motionUntil = DuelClock.now(player) + 4;
                 Vec3 next = player.position().add(delta);
                 moveOwnedMotion(player, delta);
                 Packets.sendToPlayer(player, new com.myriad.network.payload.LeapStepPayload(token, player.position(), false, Vec3.ZERO));
@@ -1447,6 +1485,7 @@ public final class AbilityRuntime {
             }
 
             public void finish(Vec3 velocity) {
+                var player = owner.player;
                 if (done || token != owner.motionToken) return;
                 done = true;
                 finishOwnedMotion(owner, token, KnockbackBuffer.impulseToken(player) == impulse ? velocity : player.getDeltaMovement());
@@ -1460,7 +1499,7 @@ public final class AbilityRuntime {
             owner.activeLeap = token;
             owner.leapStop = null;
             owner.leapInputUntil = 0;
-            owner.motionUntil = player.level().getGameTime() + ticks + 8;
+            owner.motionUntil = DuelClock.now(player) + ticks + 8;
         }
 
         private static void moveOwnedMotion(ServerPlayer player, Vec3 step) {
@@ -1477,7 +1516,7 @@ public final class AbilityRuntime {
             var player = owner.player;
             owner.activeLeap = 0;
             owner.leapStop = player.position();
-            owner.leapInputUntil = player.level().getGameTime() + 40;
+            owner.leapInputUntil = DuelClock.now(player) + 40;
             owner.motionUntil = 0;
             player.setDeltaMovement(velocity);
             player.resetFallDistance();

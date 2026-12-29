@@ -1,5 +1,6 @@
 package com.myriad.character.skills.tianxing;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
@@ -102,7 +103,7 @@ public final class ThunderCircuit {
         if (map == null) return 0;
         ChargeRecord rec = map.get(target.getUUID());
         if (rec == null) return 0;
-        long now = caster.level().getGameTime();
+        long now = DuelClock.now(caster);
         if (now >= rec.expiresAt) {
             rec.stacks = 0;
             rec.expiresAt = 0;
@@ -116,7 +117,7 @@ public final class ThunderCircuit {
         Map<UUID, ChargeRecord> map = CHARGES.get(caster.getUUID());
         if (map == null) return false;
         ChargeRecord rec = map.get(target.getUUID());
-        return rec != null && caster.level().getGameTime() < rec.immuneUntil;
+        return rec != null && DuelClock.now(caster) < rec.immuneUntil;
     }
 
     public static int consumeCharged(ServerPlayer caster, LivingEntity target) {
@@ -125,7 +126,7 @@ public final class ThunderCircuit {
         if (map == null) return 0;
         ChargeRecord rec = map.get(target.getUUID());
         if (rec == null) return 0;
-        long now = caster.level().getGameTime();
+        long now = DuelClock.now(caster);
         int current = now < rec.expiresAt ? rec.stacks : 0;
         rec.stacks = 0;
         rec.expiresAt = 0;
@@ -194,7 +195,7 @@ public final class ThunderCircuit {
 
     public static void grantPaAttackSpeed(ServerPlayer player, int ticks) {
         if (!isTianxing(player)) return;
-        PA_AS_UNTIL.put(player.getUUID(), player.level().getGameTime() + ticks);
+        PA_AS_UNTIL.put(player.getUUID(), DuelClock.now(player) + ticks);
         applyPaAttackSpeed(player);
     }
 
@@ -220,7 +221,7 @@ public final class ThunderCircuit {
         Vec3 pos = resolveSafePosition(player, level, desired, fallback);
         if (pos == null) return null;
 
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         List<Wedge> list = WEDGES.computeIfAbsent(player.getUUID(), ignored -> new ArrayList<>());
         pruneExpiredWedges(player, list, level, now, false);
 
@@ -252,7 +253,7 @@ public final class ThunderCircuit {
         List<Wedge> list = WEDGES.get(player.getUUID());
         if (list == null || list.isEmpty()) return List.of();
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
         boolean changed = pruneExpiredWedges(player, list, level, now, true);
         if (changed) {
             if (list.isEmpty()) WEDGES.remove(player.getUUID());
@@ -436,7 +437,7 @@ public final class ThunderCircuit {
             return;
         }
         ServerLevel level = (ServerLevel) player.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(player);
 
         ThunderAudio.observeSwing(visualCast(player));
         Long asUntil = PA_AS_UNTIL.get(player.getUUID());

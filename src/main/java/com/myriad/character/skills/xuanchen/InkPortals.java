@@ -1,5 +1,6 @@
 package com.myriad.character.skills.xuanchen;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityTargeting;
@@ -54,7 +55,7 @@ public final class InkPortals {
     public static final String BUFF_PB_CD = "g1_xuanchen_pb_cd";
 
     private static final class PortalPair {
-        final ServerPlayer owner;
+        ServerPlayer owner;
         final ServerLevel level;
         final Vec3 entry;
         final Vec3 exit;
@@ -133,6 +134,11 @@ public final class InkPortals {
         PlayerDataProvider.syncToClient(c.player);
     }
 
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        var pair = PORTALS.get(player.getUUID());
+        if (pair != null && pair.owner == previous) pair.owner = player;
+    }
+
     public static void tick(ServerPlayer owner) {
         if (owner == null) return;
         PlayerData data = PlayerDataProvider.get(owner);
@@ -141,7 +147,7 @@ public final class InkPortals {
             return;
         }
         PortalPair pair = PORTALS.get(owner.getUUID());
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         if (pair != null && (pair.owner != owner || pair.level != owner.level() || now >= pair.expiresAt)) {
             PORTALS.remove(owner.getUUID());
             var wNode = FirstGroupSkills.node("xuanchen", 3);
@@ -552,7 +558,7 @@ public final class InkPortals {
     public static boolean hasActivePortal(ServerPlayer owner) {
         if (owner == null) return false;
         PortalPair pair = PORTALS.get(owner.getUUID());
-        return pair != null && pair.level == owner.level() && owner.level().getGameTime() < pair.expiresAt;
+        return pair != null && pair.level == owner.level() && DuelClock.now(owner) < pair.expiresAt;
     }
 
     public static List<Vec3> activeEndpoints(ServerPlayer owner) {
@@ -576,7 +582,7 @@ public final class InkPortals {
         PortalPair pair = PORTALS.get(owner.getUUID());
         if (newExpiresAt > pair.expiresAt) {
             pair.expiresAt = newExpiresAt;
-            int remaining = (int) Math.max(0, newExpiresAt - owner.level().getGameTime());
+            int remaining = (int) Math.max(0, newExpiresAt - DuelClock.now(owner));
             PlayerDataProvider.get(owner).setBuff(BUFF_PORTAL, remaining);
             PlayerDataProvider.syncToClient(owner);
         }

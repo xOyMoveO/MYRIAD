@@ -111,6 +111,8 @@ public final class ProfileScreen extends PanelScreen {
     }
 
     private void stats(){
+        place("duels", ui.button(left, foot, 96, 20, Component.translatable("myriad.duel.report.history"),
+                Kind.SECONDARY, () -> com.myriad.client.duel.DuelResults.openHistory(this)));
         int bx=left+10;
         place("type",ui.button(left+w-109,top+7,99,20,t(ai?"ai":"human"),Kind.SECONDARY,()->{
             ai=!ai;rebuildWidgets();
@@ -214,7 +216,7 @@ public final class ProfileScreen extends PanelScreen {
         }
         for(int i=0;i<lines.size();i++) text(g,lines.get(i),left+12,top+35+13*i,w-24,i==1?JADE:TEXT);
         String tip=failed?"error":read.loading() || tab!=0&&!loaded?"sync":message;
-        if(!tip.isEmpty()) text(g,t(tip),left+72,foot+6,w-166,failed?DANGER:MUTED);
+        if(!tip.isEmpty()) text(g,t(tip),left+102,foot+6,w-196,failed?DANGER:MUTED);
         super.extractRenderState(g,mx,my,dt);
     }
 }

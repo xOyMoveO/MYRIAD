@@ -51,6 +51,10 @@ final class DuskMark extends LuoxiaSkill {
         }
     }
 
+    static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        LuoxiaBow.moveState(ACTIVE_VISUALS, previous, player);
+    }
+
     static void clearFor(ServerPlayer player) {
         if (player == null) return;
         endMarkVisual(player);
@@ -119,7 +123,9 @@ final class DuskMark extends LuoxiaSkill {
                 LuoxiaVfx.mark(c, target, visualId);
             }
             c.whileActive(MARK_TICKS, age -> {
-                if (version != mark.count || c.now() >= mark.until || !target.isAlive() || target.level() != c.player.level()) {
+                var marked = target.isRemoved() && mark.target != null
+                        ? c.player.level().getEntity(mark.target) : target;
+                if (version != mark.count || c.now() >= mark.until || !(marked instanceof LivingEntity live) || !live.isAlive()) {
                     if (version == mark.count) {
                         mark.until = 0;
                         mark.target = null;
@@ -129,8 +135,8 @@ final class DuskMark extends LuoxiaSkill {
                     }
                     return false;
                 }
-                if (age > 0 && age % 4 == 0 && c.player.hasLineOfSight(target) && VisionSystem.canSee(c.player, target))
-                    LuoxiaVfx.mark(c, target, visualId);
+                if (age > 0 && age % 4 == 0 && c.player.hasLineOfSight(live) && VisionSystem.canSee(c.player, live))
+                    LuoxiaVfx.mark(c, live, visualId);
                 return true;
             }, () -> {
                 if (version == mark.count) {

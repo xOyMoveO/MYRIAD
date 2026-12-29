@@ -5,6 +5,9 @@ import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.character.skills.jie.JieState;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.duel.DuelArena;
+import com.myriad.game.duel.DuelClock;
+import com.myriad.game.duel.Duels;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.ArenaConfigFile;
@@ -69,7 +72,11 @@ public final class VisionSystem {
     }
 
     private static final Map<String, BrushDraft> BRUSHES = new LinkedHashMap<>();
-    private static final Map<UUID, Long> REVEALED_UNTIL = new HashMap<>();
+    /** Bodies reveal independently, but the owner's duel clock pauses for all of them. */
+    private record Reveal(UUID seat, long until) {
+        boolean live(long time) { return until > DuelClock.at(seat, time); }
+    }
+    private static final Map<UUID, Reveal> REVEALED_UNTIL = new HashMap<>();
     private record Frame(int observer, ServerLevel level, Set<Integer> visible, Set<Integer> detected, int brushState,
                          List<NetworkSetup.FogVisibilityPayload.Brush> zones) {}
     private static final Map<UUID, Frame> LAST_VISIBLE = new HashMap<>();
@@ -101,6 +108,17 @@ public final class VisionSystem {
         HEALTH_VIEWERS.clear();
     }
 
+    public static void clearDuelSight(ServerPlayer player) {
+        var seat = player.getUUID();
+        REVEALED_UNTIL.values().removeIf(reveal -> reveal.seat().equals(seat));
+        if (player.connection != null && !player.hasDisconnected()) clearPlayer(player);
+        else {
+            LAST_VISIBLE.remove(seat);
+            HEALTH_VIEWERS.remove(seat);
+        }
+        LAST_VISIBLE.keySet().removeIf(Duels::spectator);
+    }
+
     public static void clearPlayer(ServerPlayer player) {
         if (player == null) return;
         REVEALED_UNTIL.remove(player.getUUID());
@@ -124,7 +142,7 @@ public final class VisionSystem {
         GameManager manager = GameManager.get();
         boolean match = manager != null && manager.getPhase() == GameManager.Phase.PLAYING && ModState.isEnabled();
         long now = level.getGameTime();
-        REVEALED_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now);
+        REVEALED_UNTIL.values().removeIf(reveal -> !reveal.live(now));
         boolean shifted = level.players().stream().anyMatch(com.myriad.character.skills.jie.JieState::isolated);
         boolean previewBrushes = !bounds.isEmpty() && ModState.isEnabled() && manager != null
                 && manager.getPhase() == GameManager.Phase.WAITING && MatchArena.active() == MatchArena.Mode.DUEL
@@ -132,7 +150,8 @@ public final class VisionSystem {
         for (ServerPlayer viewer : level.players()) {
             if (viewer instanceof com.myriad.game.ai.AiHeroPlayer) continue;
             boolean active = ModState.isActiveFor(viewer);
-            boolean participant = active && (com.myriad.game.intro.Trial.owns(viewer)
+            boolean duel = duelViewer(viewer);
+            boolean participant = active && (duel || com.myriad.game.intro.Trial.owns(viewer)
                     || match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer));
             if (active && (participant || TrainingMode.isEnabled(viewer))) {
                 Packets.sendToPlayer(viewer, healthSnapshot(viewer));
@@ -166,7 +185,10 @@ public final class VisionSystem {
 
     /** Called after the current line-of-sight and skill-specific filters, before their first visual packet. */
     public static boolean prepareVisibleEffect(ServerPlayer viewer, ServerPlayer owner) {
-        if (viewer == owner || bounds.isEmpty() || viewer instanceof com.myriad.game.ai.AiHeroPlayer) return true;
+        if (viewer == owner || viewer instanceof com.myriad.game.ai.AiHeroPlayer) return true;
+        if (duelViewer(viewer)) {
+            if (!canSee(viewer, owner)) return false;
+        } else if (bounds.isEmpty()) return true;
         if (HeroRespawnSystem.isWaiting(viewer) && tactical(viewer)) {
             var eye = HeroRespawnSystem.followedAlly(viewer);
             if (eye == null ? !SkillTargets.sameTeam(viewer, owner) : !canSee(eye, owner)) return false;
@@ -199,7 +221,7 @@ public final class VisionSystem {
         }
         int state = tactical && eye == viewer ? brushState(viewer) : 0;
         Frame next = new Frame(viewer.getId(), level, visible, detected, state,
-                tactical || preview ? bounds : List.of());
+                duelViewer(viewer) ? DuelArena.brushes() : tactical || preview ? bounds : List.of());
         if (!next.equals(LAST_VISIBLE.get(viewer.getUUID()))) {
             Packets.sendToPlayer(viewer, new NetworkSetup.FogVisibilityPayload(true, List.copyOf(visible),
                     List.copyOf(detected), state, next.zones()));
@@ -264,8 +286,30 @@ public final class VisionSystem {
         Packets.sendToPlayer(viewer, new NetworkSetup.FogVisibilityPayload(false, List.of()));
     }
 
-    /** Only single-lane matches with complete brush volumes opt in. */
+    private static boolean duelViewer(ServerPlayer player) {
+        return Duels.active() && (Duels.participant(player.getUUID()) || Duels.spectator(player.getUUID()))
+                && player.level() == DuelArena.level(player.level().getServer());
+    }
+
+    /** Minimal bridge to the package-private vanilla tracker. */
+    public interface DuelTracker {
+        void myriad$refresh(ServerPlayer viewer);
+    }
+
+    /** A spectator has no sight source. A body is public only where the opposing seat can see it. */
+    private static boolean duelPublic(ServerPlayer viewer, Entity target) {
+        ServerPlayer owner = target instanceof ServerPlayer p ? p : TwinState.owner(target);
+        if (owner == null || !Duels.participant(owner.getUUID()) || viewer.level() != target.level()) return false;
+        for (var opponent : Duels.players()) {
+            if (opponent != owner && activeObserver(opponent) && BrushSight.shared(opponent, target)
+                    && BrushSight.personal(opponent, target) && opponent.hasLineOfSight(target)) return true;
+        }
+        return false;
+    }
+
+    /** The duel overlay does not replace the selected 3v3 map's brush configuration. */
     public static boolean tactical(ServerLevel level) {
+        if (Duels.active()) return level != null && level == DuelArena.level(level.getServer());
         var manager = GameManager.get();
         if (bounds.isEmpty() || MatchArena.active() != MatchArena.Mode.DUEL || level == null
                 || manager == null || manager.getPhase() != GameManager.Phase.PLAYING || !ModState.isEnabled())
@@ -279,6 +323,7 @@ public final class VisionSystem {
     }
 
     public static boolean tactical(ServerPlayer viewer) {
+        if (Duels.active()) return viewer != null && duelViewer(viewer) && ModState.isActiveFor(viewer);
         return viewer != null && tactical(viewer.level()) && ModState.isActiveFor(viewer)
                 && !TrainingMode.isEnabled(viewer) && GameManager.get().isParticipant(viewer.getUUID());
     }
@@ -286,6 +331,7 @@ public final class VisionSystem {
     public static boolean activeObserver(ServerPlayer viewer) {
         if (!tactical(viewer) || !viewer.isAlive() || viewer.isSpectator() || viewer.isRemoved()
                 || HeroRespawnSystem.isWaiting(viewer)) return false;
+        if (Duels.active()) return Duels.participant(viewer.getUUID());
         var manager = GameManager.get();
         return manager.isQueuedMatch() ? manager.hasCurrentQueueSeat(viewer)
                 : com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(viewer.level().getServer(), viewer);
@@ -293,6 +339,8 @@ public final class VisionSystem {
 
     /** Detection is a temporary observation permission. It never strips skill invisibility. */
     public static boolean teamTrueSight(ServerPlayer viewer, Entity target) {
+        if (viewer != null && Duels.spectator(viewer.getUUID()))
+            return target != null && BrushSight.hidden(target) && duelPublic(viewer, target);
         return tactical(viewer) && target != null && BrushSight.trueSight(viewer, target);
     }
 
@@ -330,6 +378,8 @@ public final class VisionSystem {
     /** 直接目标类攻击的服务端可见性校验。盲放范围技能仍可命中迷雾中的单位。 */
     public static boolean canSee(ServerPlayer viewer, Entity target) {
         if (!com.myriad.character.skills.jie.JieState.together(viewer, target)) return false;
+        if (viewer != target && Duels.spectator(viewer.getUUID())
+                && (target instanceof ServerPlayer || target instanceof ActorEntity)) return duelPublic(viewer, target);
         if (viewer != target && tactical(viewer) && (target instanceof ServerPlayer || target instanceof ActorEntity))
             return BrushSight.shared(viewer, target);
         if (!(target instanceof ServerPlayer targetPlayer) || viewer == targetPlayer) return true;
@@ -392,6 +442,15 @@ public final class VisionSystem {
 
     private static boolean canSeePoint(ServerPlayer viewer, Vec3 position, boolean revealed) {
         if (viewer == null || position == null || JieState.isolated(viewer)) return false;
+        if (Duels.spectator(viewer.getUUID())) {
+            int count = 0;
+            for (var hero : Duels.players()) {
+                if (hero.level() != viewer.level() || !activeObserver(hero)
+                        || !BrushSight.point(hero, position, position.add(0, .01, 0), revealed, null)) return false;
+                count++;
+            }
+            return count == 2;
+        }
         if (tactical(viewer)) return BrushSight.point(viewer, position, position.add(0, .01, 0), revealed, null);
         GameManager manager = GameManager.get();
         if (TrainingMode.isEnabled(viewer) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
@@ -422,8 +481,7 @@ public final class VisionSystem {
         }
         String brush = brushAt(position);
         if (brush == null) return true;
-        if (combatant != null && REVEALED_UNTIL.getOrDefault(combatant.getUUID(), 0L)
-                > combatant.level().getGameTime()) return true;
+        if (combatant != null && revealed(combatant)) return true;
         if (brush.equals(brushAt(viewer.position()))) return true;
         if (distanceSquared <= TacticalSupplySystem.trueSightRadiusSqr()
                 && TacticalSupplySystem.hasActiveTrueSight(viewer)) return true;
@@ -481,11 +539,15 @@ public final class VisionSystem {
 
     public static void revealCombatant(Entity entity, int ticks) {
         if (!(entity instanceof ServerPlayer || entity instanceof ActorEntity) || entity.level().isClientSide()) return;
-        REVEALED_UNTIL.merge(entity.getUUID(), entity.level().getGameTime() + ticks, Math::max);
+        var owner = TwinState.owner(entity);
+        UUID seat = owner == null ? entity.getUUID() : owner.getUUID();
+        var next = new Reveal(seat, DuelClock.now(entity) + ticks);
+        REVEALED_UNTIL.merge(entity.getUUID(), next, (a, b) -> a.until() >= b.until() ? a : b);
     }
 
     public static boolean revealed(Entity entity) {
-        return REVEALED_UNTIL.getOrDefault(entity.getUUID(), 0L) > entity.level().getGameTime();
+        var reveal = REVEALED_UNTIL.get(entity.getUUID());
+        return reveal != null && reveal.live(entity.level().getGameTime());
     }
 
     /** 小兵没有队友共享视野：隐身或进入另一片草丛就会立即失去其仇恨。 */
@@ -520,6 +582,10 @@ public final class VisionSystem {
     }
 
     public static String brushAt(Vec3 position) {
+        if (Duels.active()) {
+            int id = DuelArena.brushId(position);
+            if (id != 0) return id == 1 ? "duel_north" : "duel_south";
+        }
         for (Map.Entry<String, BrushDraft> entry : BRUSHES.entrySet()) {
             BrushDraft brush = entry.getValue();
             if (!brush.complete()) continue;
@@ -574,7 +640,7 @@ public final class VisionSystem {
     public static boolean tacticalFoliage(net.minecraft.world.level.Level level, BlockPos pos) {
         if (level.isClientSide()) return clientFoliage.test(level, pos);
         if (!(level instanceof ServerLevel serverLevel) || !tactical(serverLevel)) return false;
-        for (var zone : bounds) if (zone.baseContains(pos)) return true;
+        for (var zone : Duels.active() ? DuelArena.brushes() : bounds) if (zone.baseContains(pos)) return true;
         return false;
     }
 

@@ -68,6 +68,10 @@ public final class TacticalBeltClient {
     /** Opens the context-appropriate panel when E is intercepted (Lobby / Training / Smart Hub). */
     public static void openSmartHub(Minecraft mc) {
         if (mc == null || mc.player == null) return;
+        if (com.myriad.client.duel.DuelClient.phase("PREPARE")) {
+            com.myriad.client.duel.DuelClient.open();
+            return;
+        }
         TacticalBeltPolicy.EKeyDestination dest = TacticalBeltPolicy.resolveEKeyDestination(
                 ClientDataHolder.modEnabled(),
                 LobbyHudPolicy.isInLobby(),

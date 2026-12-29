@@ -1,5 +1,6 @@
 package com.myriad.character.skills.shuo;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.player.PlayerDataProvider;
@@ -79,7 +80,7 @@ public final class ShuoBladeMarks {
     static void extend(ServerPlayer owner, UUID target, boolean tailwind) {
         var marks = BY_OWNER.get(owner.getUUID());
         if (marks == null) return;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         for (var mark : marks) {
             if (!mark.targetId.equals(target) || mark.expiresAt <= now || tailwind && mark.tailwind) continue;
             mark.expiresAt = Math.min(mark.limit,mark.expiresAt + (tailwind ? TAILWIND_EXTENSION : SWEEP_EXTENSION));
@@ -97,7 +98,7 @@ public final class ShuoBladeMarks {
         var heroes = new java.util.HashSet<UUID>();
         float multiplier = sheatheLock ? (1.0f + SHEATHE_LOCK_BONUS) : 1.0f;
         for (Mark mark : list) {
-            boolean active = mark.expiresAt > owner.level().getGameTime();
+            boolean active = mark.expiresAt > DuelClock.now(owner);
             var target = resolveTarget(owner,mark);
             if (resolve(owner, mark, active ? multiplier : 1, active && sheatheLock)) {
                 if(active && target != null && AbilityRuntime.context(owner,FirstGroupSkills.node("shuo",mark.skillIndex)).hero(target))
@@ -120,7 +121,7 @@ public final class ShuoBladeMarks {
             syncHud(owner, 0);
             return;
         }
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         Iterator<Mark> it = list.iterator();
         while (it.hasNext()) {
             Mark mark = it.next();

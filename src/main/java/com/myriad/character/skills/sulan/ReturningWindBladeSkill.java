@@ -1,5 +1,6 @@
 package com.myriad.character.skills.sulan;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -325,7 +326,7 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
         }
         if (reachable.isEmpty()) return null;
         WindEyes.EyeRef selected = WindEyes.selectFirstOnSegment(
-                reachable, from, to, WindEyes.TRIGGER_RADIUS, owner.level().getGameTime(), excludeId);
+                reachable, from, to, WindEyes.TRIGGER_RADIUS, DuelClock.now(owner), excludeId);
         if (selected == null) return null;
         for (WindEyes.Eye eye : eyes) {
             if (eye.id() == selected.id()) return eye;

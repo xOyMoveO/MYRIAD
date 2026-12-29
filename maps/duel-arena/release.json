@@ -1,0 +1,42 @@
+{
+  "world": "MYRIAD_Star_Dome",
+  "zipSha256": "5b66692d666e65aea2aa0f4fec3a183abacb8c30bb8029c69c9460e887c72695",
+  "baseZipSha256": "b7c2cfa7179c84a64a2d59bdbafda3a5c77e44bc2767167a53c7e08e07e43e3f",
+  "resourcePackSha256": "adf2cda622b0fa8035b7a0ae2a4c8999432592d862f750d0268fd6cf712be29e",
+  "frontline": {
+    "scenarioId": "imported-3v3-ee45d17bac3a921d",
+    "mapSha256": "ee45d17bac3a921dabc687b378c0859d84dca739b0d2169c5fe87ba229e2f07c",
+    "tempo": "CHERRY_V3",
+    "chunkCount": 374,
+    "laneSamples": 1064,
+    "regions": [
+      "dimensions/minecraft/overworld/region/r.-1.-1.mca",
+      "dimensions/minecraft/overworld/region/r.-1.0.mca",
+      "dimensions/minecraft/overworld/region/r.-2.-1.mca",
+      "dimensions/minecraft/overworld/region/r.-2.0.mca",
+      "dimensions/minecraft/overworld/region/r.0.-1.mca",
+      "dimensions/minecraft/overworld/region/r.0.0.mca",
+      "dimensions/minecraft/overworld/region/r.1.-1.mca",
+      "dimensions/minecraft/overworld/region/r.1.0.mca"
+    ]
+  },
+  "duel": {
+    "version": "star_dome_v1",
+    "center": [
+      0.5,
+      81,
+      1024.5
+    ],
+    "chunkCount": 77,
+    "blockCount": 53682,
+    "walkingCells": 1763,
+    "configSha256": "5a53e0da7e5ab231a9e6699cb089035c15a5857865a06027fa01c2e6f4fdab0d",
+    "structureSha256": "5b305802c40d612908a6b856d3418b4c51a49f2f296fa98a0b98b7790b1e22e1",
+    "regions": {
+      "dimensions/minecraft/overworld/region/r.-1.1.mca": "8db6bb1e61e9b90b3923da5aa8b027bc3095a6518d8b99eb460f59aa2dd9ca2c",
+      "dimensions/minecraft/overworld/region/r.-1.2.mca": "7e1614f7cfd52b92493d6d2231a67a87efb22235698ae8bb975b70ab2b563bcc",
+      "dimensions/minecraft/overworld/region/r.0.1.mca": "602004dcce96b529dd8a23cbe861ce13b118241f90bbf13af2b27e8c2ccf40a4",
+      "dimensions/minecraft/overworld/region/r.0.2.mca": "8e6ec0613d18e95aafd4825809c57a2764e0e0b20fd6d82cbc86ec987d0bf212"
+    }
+  }
+}

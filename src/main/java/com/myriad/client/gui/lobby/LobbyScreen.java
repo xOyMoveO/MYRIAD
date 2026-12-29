@@ -130,13 +130,16 @@ public final class LobbyScreen extends PanelScreen {
         foot=height-nav-6;
         int start=left+(safe>=475?75:24);
         int desired = Math.max(87,font.width(lobby("guide")) + 14);
-        int each=Math.min(desired,(left+safe-start-3*nav-24)/4);
+        int each=Math.min(desired,(left+safe-start-3*nav-24)/5);
         place("home",ui.button(start,5,each,nav,label("current"),Kind.TAB,()->setInitialFocus(main)).selected(true));
         place("archive",ui.button(start+each,5,each,nav,lobby("guide"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new HeroArchiveScreen(this))));
         place("history",ui.button(start+each*2,5,each,nav,label("history"),Kind.TAB,MatchResultsStore::history));
         place("tutorial",ui.button(start+each*3,5,each,nav,lobby("tutorial"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new TutorialScreen(this,false))));
+        place("duel",ui.button(start+each*4,5,each,nav,com.myriad.client.duel.DuelClient.text("entry"),Kind.TAB,
+                ()->com.myriad.client.duel.DuelClient.open(this)).fitLabel())
+                .setTooltip(Tooltip.create(com.myriad.client.duel.DuelClient.text("title")));
         place("notices",ui.icon(x+w-3*nav-12,5,nav,LobbyNotices.t("notices"),"report",
                 ()->minecraft.gui.setScreen(new LobbyNotices(this))));
         place("options",ui.icon(x+w-2*nav-6,5,nav,label("settings"),"settings",
@@ -329,6 +332,11 @@ public final class LobbyScreen extends PanelScreen {
         }
         if (!main.active && !party.members().isEmpty()) main.setTooltip(Tooltip.create(label("notReady")));
         propose.visible = propose.active = queued && s.canPropose();
+        if (propose.visible) {
+            boolean duel = s.count()==2 && "3v3".equals(s.queuedArena());
+            propose.setMessage(duel ? com.myriad.client.duel.DuelClient.text("lane") : lobby("propose"));
+            propose.setTooltip(duel ? Tooltip.create(lobby("propose")) : null);
+        }
     }
     @Override public void tick() {
         update();

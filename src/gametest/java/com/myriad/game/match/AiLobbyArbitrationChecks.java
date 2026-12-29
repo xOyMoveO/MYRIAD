@@ -31,8 +31,8 @@ import net.minecraft.server.level.ServerPlayer;
  * - Free side switch 2s CD, RANDOM_BALANCED hiding/blocking switch & balanced split at lock
  * - 5s extension, 10s first-opposing-humans alert, 30s hard cap, last-5s switch lock with withdraw
  * - Stale invite token rejection, host 15s cancel cooldown vs non-host withdraw/disconnect
- * - Single-arena arbitration: 1v2 blocked, 1v1 & 2v2 allowed, short-handed proposal first-come
- * - 6th pure-queue arrival on exact lock tick vs after lock, dual-registered counted once
+ * - Ready rosters compete by human count, readiness time and stable sequence (Q21).
+ * - Only a confirmed roster may preempt a concurrent invite, and only overlap cancels it.
  * - Side-switch AI slot override preservation & team inheritance, human slot zero assist
  * - Training ground invite join/switch/withdraw and lock-failure rollback preserving queue & training
  */
@@ -51,6 +51,8 @@ public final class AiLobbyArbitrationChecks {
             testEligibilityAndSoloFlow(suite, server);
             testMultiplayerInviteSplitsTimersAndOverrides(suite, server);
             testExternalQueueFairnessAndShortHandedPriority(suite, server);
+            testReadyRosterPriority(suite, server);
+            testPendingConfirmation(suite, server);
             testPartyQueueIsolation(suite, server);
             testSixthPlayerPreemptionAndTrainingRollback(suite, server);
             testDeadlineInput(suite, server);
@@ -375,38 +377,37 @@ public final class AiLobbyArbitrationChecks {
                         && AiMatchRuntime.aiSeats().size() == 1,
                 "5-human queued AI-fill invite locks cleanly into 5 humans + 1 AI");
 
-        // Now verify external fairness at lock time: 1 vs 2 external pure queue -> REJECTED at lock!
+        // Raw queue size gives no priority without a proposal or a confirmed offer.
+        resetArena(suite, server);
+        AiLobbyManager.setSoloModeOverrideForTest(false);
+        p1 = suite.player(1);
+        p3 = suite.player(3);
+        p4 = suite.player(4);
+        suite.lobby(p3, "join", "");
+        suite.lobby(p4, "join", "");
+        suite.check(QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) == 2, "2 external players queued");
+        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
+                "solo host may open 15s invite window to gather participants");
+        suite.check(QueueLobby.snapshot(p3).canPropose(), "AI invitation leaves the proposal available");
+        tick(suite, AiLobbyManager.INVITE_INITIAL_TICKS);
+        suite.check(!AiLobbyManager.isInviteActive() && GameManager.get().getPhase() == GameManager.Phase.PICKING
+                        && GameManager.get().isParticipant(p1.getUUID()) && AiMatchRuntime.aiSeats().size() == 5,
+                "an unproposed two-person queue cannot displace one ready human plus five AI");
+        suite.check(AiLobbyManager.snapshot(p1).cancelCooldownSeconds() == 0,
+                "successful admission never charges the host cancellation cooldown");
+        suite.check(QueueLobby.snapshot(p3).position() == 1 && QueueLobby.snapshot(p4).position() == 2,
+                "unrelated queue positions survive AI admission");
+
         resetArena(suite, server);
         AiLobbyManager.setSoloModeOverrideForTest(false);
         p1 = suite.player(1);
         p2 = suite.player(2);
         p3 = suite.player(3);
         p4 = suite.player(4);
-        QueueLobby.handle(p3, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p3).queueToken()));
-        QueueLobby.handle(p4, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p4).queueToken()));
-        suite.check(QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) == 2, "2 external players queued");
-        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
-                "solo host may open 15s invite window to gather participants");
-        // While AI invite is active, short-handed proposal is blocked!
-        suite.check(!QueueLobby.snapshot(p3).canPropose(),
-                "short-handed proposal blocked while AI invite is active");
-        // Nobody joins -> at lock deadline, 1 vs 2 external pure queue rejects lock & cools down host.
-        tick(suite, 305);
-        suite.check(!AiLobbyManager.isInviteActive() && GameManager.get().getPhase() == GameManager.Phase.WAITING,
-                "1 vs 2 external pure queue rejected at lock without occupying arena");
-        suite.check(AiLobbyManager.snapshot(p1).cancelCooldownSeconds() > 0,
-                "host enters 15s cooldown after external-queue rejection to prevent proposal griefing");
-        suite.check(QueueLobby.snapshot(p3).position() == 1 && QueueLobby.snapshot(p4).position() == 2,
-                "external pure queue order preserved after rejected AI invite");
-
-        // Short-handed proposal started first protects itself against AI invite!
-        var p3Snap = QueueLobby.snapshot(p3);
-        suite.check(p3Snap.canPropose(), "2-player pure queue can propose once AI invite ended");
-        QueueLobby.handle(p3, new LobbyNetworking.Action("propose", "", p3Snap.proposalToken()));
+        suite.lobby(p3, "join", "");
+        suite.lobby(p4, "join", "");
+        suite.lobby(p3, "propose", "");
         suite.check(QueueLobby.isProposalActive(MatchArena.Mode.DUEL), "short-handed proposal active");
-        suite.check(!AiLobbyManager.handle(p2, new AiLobbyActionPayload("invite_create", 0L, "manual", "")),
-                "AI invite rejected while short-handed proposal is active");
-
         // Cancel proposal by removing p4 -> now only 1 external (p3), so 1 vs 1 is ALLOWED!
         QueueLobby.handle(p4, new LobbyNetworking.Action("leave", "", QueueLobby.snapshot(p4).queueToken()));
         suite.check(QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) == 1, "1 external waiter remains");
@@ -426,6 +427,139 @@ public final class AiLobbyArbitrationChecks {
                         && AiMatchRuntime.humanSeats().size() == 2
                         && AiMatchRuntime.aiSeats().size() == 4,
                 "2 vs 2 external pure queue allowed at lock via real create+join flow");
+    }
+
+    /** Advance the authoritative clock without polling in between to compare two ready lists at once. */
+    private static void testReadyRosterPriority(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
+        record Race(String name, int invited, boolean invitationFirst, int gap, boolean aiWins) {}
+        for (var race : List.of(
+                new Race("two humans outrank one earlier host", 1, true, 5, false),
+                new Race("late withdrawal", 1, true, 8, false),
+                new Race("three invitees outrank two earlier waiters", 3, false, 5, true),
+                new Race("two humans, invitation ready first", 2, true, 5, true),
+                new Race("two humans, proposal ready first", 2, false, 5, false),
+                new Race("identical deadline, invitation issued first", 2, true, 0, true),
+                new Race("identical deadline, proposal issued first", 2, false, 0, false))) {
+            resetArena(suite, server);
+            AiLobbyManager.setSoloModeOverrideForTest(false);
+            var host = suite.player(1);
+            var guests = List.of(suite.player(2), suite.player(3)).subList(0, race.invited() - 1);
+            var first = suite.player(4);
+            var second = suite.player(5);
+            suite.lobby(first, "join", "");
+            suite.lobby(second, "join", "");
+            for (int event = 0; event < 2; ++event) {
+                if (event == 1) tick(suite, race.gap());
+                if ((event == 0) == race.invitationFirst()) {
+                    suite.check(AiLobbyManager.createInviteWithCoMembers(server, host, guests,
+                            AiLobbyConfig.TeamSplitMode.MANUAL_SIDES, AiLobbyConfig.defaults()), race.name());
+                } else {
+                    suite.lobby(first, "propose", "");
+                }
+            }
+            long token = AiLobbyManager.activeInviteToken();
+            suite.check(token > 0 && QueueLobby.isProposalActive(MatchArena.Mode.DUEL),
+                    "both windows can coexist: " + race.name());
+            suite.clock(server.overworld().getGameTime() + AiLobbyManager.INVITE_INITIAL_TICKS);
+            QueueLobby.tick(server);
+            var match = GameManager.get();
+            suite.check(match.getPhase() == GameManager.Phase.PICKING && match.isParticipant(host.getUUID()) == race.aiWins()
+                            && match.isParticipant(first.getUUID()) != race.aiWins()
+                            && match.isParticipant(second.getUUID()) != race.aiWins()
+                            && AiMatchRuntime.aiSeats().size() == (race.aiWins() ? 6 - race.invited() : 0),
+                    "ready priority: " + race.name());
+            tick(suite, 2);
+            if (race.aiWins()) {
+                suite.check(QueueLobby.isProposalActive(MatchArena.Mode.DUEL) && !AiLobbyManager.isInviteActive(),
+                        "ready proposal retained while host plays");
+            } else {
+                suite.check(AiLobbyManager.activeInviteToken() == token && !QueueLobby.isProposalActive(MatchArena.Mode.DUEL),
+                        "disjoint invitation retains the exact token while the proposal plays");
+                if (race.name().equals("late withdrawal")) {
+                    suite.check(AiLobbyManager.handle(host, new AiLobbyActionPayload("invite_leave",token,"",""))
+                            && !AiLobbyManager.isInviteActive(), "ready players may withdraw while another match runs");
+                    match.resetToLobby(server, false);
+                    tick(suite, 1);
+                    suite.check(match.getPhase() == GameManager.Phase.WAITING, "withdrawn roster cannot auto-start");
+                    continue;
+                }
+            }
+            match.resetToLobby(server, false);
+            tick(suite, 1);
+            suite.check(match.getPhase() == GameManager.Phase.PICKING
+                            && match.isParticipant(first.getUUID()) == race.aiWins()
+                            && match.isParticipant(host.getUUID()) != race.aiWins()
+                            && !AiLobbyManager.isInviteActive(),
+                    "waiting list starts without resubmission after release: " + race.name());
+        }
+    }
+
+    private static void testPendingConfirmation(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
+        // A later proposal can coexist with an invitation, but has not yet survived its exit window.
+        resetArena(suite, server);
+        AiLobbyManager.setSoloModeOverrideForTest(false);
+        var host = suite.player(1);
+        var first = suite.player(2);
+        var second = suite.player(3);
+        suite.lobby(first, "join", "");
+        suite.lobby(second, "join", "");
+        suite.receive(host, new AiLobbyActionPayload("invite_create", 0, "manual", ""));
+        tick(suite, 1);
+        suite.lobby(first, "propose", "");
+        suite.check(QueueLobby.isProposalActive(MatchArena.Mode.DUEL), "proposal accepted inside invitation window");
+        tick(suite, AiLobbyManager.INVITE_INITIAL_TICKS - 1);
+        suite.check(GameManager.get().isParticipant(host.getUUID()) && !GameManager.get().isParticipant(first.getUUID())
+                        && QueueLobby.snapshot(first).position() == 1 && QueueLobby.snapshot(second).position() == 2,
+                "a proposal with one tick remaining cannot displace a ready invitation");
+
+        for (boolean complete : new boolean[]{false, true}) {
+            resetArena(suite, server);
+            AiLobbyManager.setSoloModeOverrideForTest(false);
+            host = suite.player(1);
+            var six = List.of(suite.player(2), suite.player(3), suite.player(4),
+                    suite.player(5), suite.player(6), suite.player(7));
+            suite.receive(host, new AiLobbyActionPayload("invite_create", 0, "manual", ""));
+            long token = AiLobbyManager.activeInviteToken();
+            tick(suite, 20);
+            for (var player : six) suite.lobby(player, "join", "");
+            for (var player : six.subList(0, 5)) suite.lobby(player, "accept_match", "");
+            var last = six.getLast();
+            var offer = QueueLobby.partyState(last);
+            suite.check(offer.offer() != 0 && offer.accepted() == 5 && !offer.confirmed()
+                            && token != 0 && AiLobbyManager.activeInviteToken() == token,
+                    "five confirmations leave the invitation intact");
+            // The sixth answer is processed exactly when the unrelated invitation becomes ready.
+            suite.clock(server.overworld().getGameTime() + AiLobbyManager.INVITE_INITIAL_TICKS - 20);
+            if (complete) suite.lobby(last, "accept_match", "");
+            else QueueLobby.tick(server);
+            var match = GameManager.get();
+            suite.check(match.getPhase() == GameManager.Phase.PICKING
+                            && match.isParticipant(host.getUUID()) != complete
+                            && AiMatchRuntime.aiSeats().size() == (complete ? 0 : 5),
+                    "only fully confirmed teams have priority, confirmed=" + complete);
+            if (complete) {
+                tick(suite, 2);
+                suite.check(AiLobbyManager.activeInviteToken() == token && !match.isParticipant(host.getUUID()),
+                        "six confirmed humans leave a disjoint invitation waiting");
+                match.resetToLobby(server, false);
+                tick(suite, 1);
+                suite.check(match.isParticipant(host.getUUID()) && AiMatchRuntime.aiSeats().size() == 5,
+                        "disjoint invitation launches without a fresh countdown");
+            } else {
+                suite.check(QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) == 6
+                                && QueueLobby.partyState(last).offer() == offer.offer(),
+                        "incomplete offer keeps all tickets and its original deadline");
+                suite.lobby(last, "accept_match", "");
+                tick(suite, 21);
+                suite.check(match.isParticipant(host.getUUID()) && QueueLobby.partyState(last).accepted() == 6,
+                        "late completion cannot steal a running match or expire after confirmation");
+                match.resetToLobby(server, false);
+                tick(suite, 1);
+                suite.check(match.isParticipant(last.getUUID()) && AiMatchRuntime.humanSeats().size() == 6
+                                && !AiMatchRuntime.hasAiSeats(),
+                        "confirmed waiting team launches without another vote");
+            }
+        }
     }
 
     /** Exercise the registered C2S receivers, including the boundary between party and AI actions. */
@@ -538,19 +672,24 @@ public final class AiLobbyArbitrationChecks {
         suite.check(QueueLobby.snapshot(p1).position() == 1 && (!hasTrainingDim || TrainingGround.isTraining(p1)),
                 "before lock, queue FIFO position and training state are preserved");
 
-        // Advance to 1 tick before invite lock (deadline), then p6 joins pure queue ON EXACT LOCK TICK!
+        // The join creates a confirmation window. Four of its players also hold AI tickets.
         tick(suite, 299);
         suite.check(AiLobbyManager.isInviteActive() && GameManager.get().getPhase() == GameManager.Phase.WAITING,
                 "still waiting 1 tick before invite lock");
         QueueLobby.handle(p6, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(p6).queueToken()));
-        // Pure 6-human match (p1..p6) MUST preempt AI invite on exact same tick!
-        suite.check(!AiLobbyManager.isInviteActive(), "6th pure-queue arrival cancels unlocked AI invite");
+        suite.check(AiLobbyManager.activeInviteToken() == token,
+                "sixth arrival does not displace an invitation until the roster confirms");
         suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING
                         && QueueLobby.partyState(p6).seconds() == 15 && QueueLobby.partyState(p7).offer() == 0,
                 "only the six humans in the pure queue get a confirmation offer");
-        for (var member : List.of(p1, p2, p3, p4, p5, p6)) suite.lobby(member, "accept_match", "");
-        suite.check(GameManager.get().getPhase() == GameManager.Phase.PICKING,
-                "pure 6-human match locks once confirmed");
+        for (var member : List.of(p1, p2, p3, p4, p5)) suite.lobby(member, "accept_match", "");
+        suite.check(AiLobbyManager.activeInviteToken() == token && QueueLobby.partyState(p6).accepted() == 5,
+                "overlap alone does not cancel either pending list");
+        suite.clock(server.overworld().getGameTime() + 1);
+        suite.lobby(p6, "accept_match", "");
+        suite.check(GameManager.get().getPhase() == GameManager.Phase.PICKING && !AiLobbyManager.isInviteActive()
+                        && AiLobbyManager.snapshot(p1).cancelCooldownSeconds() == 0,
+                "six confirmations cancel the overlapping invitation without host penalty");
         suite.check(!AiMatchRuntime.hasAiSeats() && AiMatchRuntime.humanSeats().size() == 6,
                 "pure 6-human match wins over AI invite on exact lock tick");
         suite.check(!GameManager.get().isParticipant(p7.getUUID()),

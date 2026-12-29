@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.FirstGroupSkills;
@@ -63,10 +64,10 @@ public final class EmergencyStrut extends RivetSkill {
     }
     static void tick(ServerPlayer owner) {
         var targets = TARGETS.get(owner.getUUID());
-        if (targets != null) targets.values().removeIf(end -> end <= owner.level().getGameTime());
+        if (targets != null) targets.values().removeIf(end -> end <= DuelClock.now(owner));
     }
     public static double knockbackMultiplier(LivingEntity target) {
-        long now = target.level().getGameTime();
+        long now = DuelClock.now(target);
         double station = StationArmor.fortified(target) ? StationArmor.DEFENSE_FACTOR : 1;
         if (now < BRACING.getOrDefault(target.getUUID(), 0L)) return station * KNOCKBACK_FACTOR;
         for (var targets : TARGETS.values()) if (now < targets.getOrDefault(target, 0L)) return station * ALLY_FACTOR;

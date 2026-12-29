@@ -36,7 +36,7 @@ public final class ThunderAudio {
         if (player.connection == null || !AbilityRuntime.valid(player)) return;
         player.connection.send(new ClientboundSoundPacket(
                 Holder.direct(cue.event.get()), SoundSource.PLAYERS,
-                player.getX(), player.getEyeY(), player.getZ(), .30f, pitch, c.now()));
+                player.getX(), player.getEyeY(), player.getZ(), .30f, pitch, c.wallTime()));
     }
 
     static void observeSwing(Cast c) {

@@ -1,5 +1,6 @@
 package com.myriad.player;
 
+import com.myriad.game.duel.DuelClock;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -25,7 +26,7 @@ public final class ModShieldSystem {
         Map<String, ShieldLayer> layers = LAYERS.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
         pruneExpired(player, layers);
         float before = player instanceof ServerPlayer ? total(layers) : 0;
-        layers.put(source, new ShieldLayer(amount, player.level().getGameTime() + durationTicks));
+        layers.put(source, new ShieldLayer(amount, DuelClock.now(player) + durationTicks));
         grantValue(player, layers, before);
     }
 
@@ -42,7 +43,7 @@ public final class ModShieldSystem {
         float other = total(otherLayers);
         float contribution = Math.max(0.0f, amount - other);
         if (contribution > 0.0f) {
-            layers.put(source, new ShieldLayer(contribution, player.level().getGameTime() + durationTicks));
+            layers.put(source, new ShieldLayer(contribution, DuelClock.now(player) + durationTicks));
         } else {
             layers.remove(source);
         }
@@ -136,7 +137,7 @@ public final class ModShieldSystem {
         float before = player instanceof ServerPlayer ? total(layers) : 0;
         var existing = layers.get(source);
         layers.put(source, new ShieldLayer(existing == null ? amount : Math.max(amount, existing.remaining),
-                player.level().getGameTime() + durationTicks, "", onAbsorb, owner));
+                DuelClock.now(player) + durationTicks, "", onAbsorb, owner));
         grantValue(player, layers, before);
     }
 
@@ -152,7 +153,7 @@ public final class ModShieldSystem {
         float before = entity instanceof ServerPlayer ? total(layers) : 0;
         var existing = layers.get(source);
         layers.put(source, new ShieldLayer(existing == null ? amount : Math.max(amount, existing.remaining),
-                entity.level().getGameTime() + durationTicks, group, null, owner));
+                DuelClock.now(entity) + durationTicks, group, null, owner));
         grantValue(entity, layers, before);
     }
 
@@ -169,7 +170,7 @@ public final class ModShieldSystem {
     public static void startLinearDecay(ServerPlayer player, String source) {
         var layers = LAYERS.get(player.getUUID());
         var layer = layers == null ? null : layers.get(source);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (layer == null || layer.expiresAt <= now) return;
         layer.decayPerTick = layer.remaining / (layer.expiresAt - now);
         layer.lastDecayTick = now;
@@ -187,7 +188,7 @@ public final class ModShieldSystem {
             }
             return;
         }
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         boolean changed = false;
         Iterator<ShieldLayer> it = layers.values().iterator();
         while (it.hasNext()) {
@@ -244,7 +245,7 @@ public final class ModShieldSystem {
     public static float value(LivingEntity entity) {
         Map<String, ShieldLayer> layers = LAYERS.get(entity.getUUID());
         if (layers == null) return 0.0f;
-        long now = entity.level().getGameTime();
+        long now = DuelClock.now(entity);
         layers.values().removeIf(layer -> now >= layer.expiresAt);
         float total = total(layers);
         if (layers.isEmpty()) LAYERS.remove(entity.getUUID());
@@ -259,7 +260,7 @@ public final class ModShieldSystem {
         var layers = LAYERS.get(entity.getUUID());
         if (layers == null) return 0;
         var live = new HashMap<String, ShieldLayer>();
-        long now = entity.level().getGameTime();
+        long now = DuelClock.now(entity);
         for (var entry : layers.entrySet()) if (entry.getValue().expiresAt > now) live.put(entry.getKey(), entry.getValue());
         float value = total(live);
         return Float.isFinite(value) ? Math.max(0, value) : Float.MAX_VALUE;
@@ -313,7 +314,7 @@ public final class ModShieldSystem {
     }
 
     private static void pruneExpired(LivingEntity entity, Map<String, ShieldLayer> layers) {
-        long now = entity.level().getGameTime();
+        long now = DuelClock.now(entity);
         layers.values().removeIf(layer -> now >= layer.expiresAt);
     }
 

@@ -1,5 +1,6 @@
 package com.myriad.character.ability;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.Myriad;
 import com.myriad.game.ModState;
 import com.myriad.network.payload.SkillChargePayload;
@@ -26,8 +27,8 @@ public final class SkillChargeSystem {
     public static void start(ServerPlayer p,String skill,int ticks,float walkFactor){
         walkFactor=Float.isFinite(walkFactor)?Math.clamp(walkFactor,0,1):0;
         clear(p);if(ticks<=0||!ModState.isActiveFor(p))return;
-        long now=p.level().getGameTime();
-        var sample = new SkillChargePayload(skill, ticks, now, walkFactor);
+        long now=DuelClock.now(p);
+        var sample = new SkillChargePayload(skill, ticks, p.level().getGameTime(), walkFactor);
         ACTIVE.put(p.getUUID(), new Charge(p, PlayerDataProvider.get(p).getCharacterId(), p.level(), skill, ticks, now+ticks, walkFactor, sample));
         var speed=p.getAttribute(Attributes.MOVEMENT_SPEED);
         if(speed!=null)speed.addTransientModifier(new AttributeModifier(LOCK,walkFactor-1,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
@@ -38,18 +39,19 @@ public final class SkillChargeSystem {
     public static void extend(ServerPlayer player, int remainingTicks, double completed, double rate) {
         Charge c = ACTIVE.get(player.getUUID());
         if (c == null) return;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         var sample = c.sample;
-        double expected = sample.completed() + (now - sample.started()) * sample.rate();
+        long wallTime = player.level().getGameTime();
+        double expected = sample.completed() + (wallTime - sample.started()) * sample.rate();
         if (Math.abs(completed - expected) > .05 || Math.abs(rate - sample.rate()) > .0001) {
-            sample = new SkillChargePayload(c.skill, c.total, now, c.walkFactor, (float)completed, (float)rate);
+            sample = new SkillChargePayload(c.skill, c.total, wallTime, c.walkFactor, (float)completed, (float)rate);
             Packets.sendToPlayer(player, sample);
         }
         ACTIVE.put(player.getUUID(), new Charge(player, c.role, c.level, c.skill, c.total,
                 now + remainingTicks, c.walkFactor, sample));
     }
     public static boolean active(ServerPlayer p){
-        Charge c=ACTIVE.get(p.getUUID());return c!=null&&c.player==p&&c.level==p.level()&&c.until>p.level().getGameTime()
+        Charge c=ACTIVE.get(p.getUUID());return c!=null&&c.player==p&&c.level==p.level()&&c.until>DuelClock.now(p)
                 &&p.isAlive()&&!p.isSpectator()&&ModState.isActiveFor(p)
                 &&java.util.Objects.equals(c.role,PlayerDataProvider.get(p).getCharacterId());
     }
@@ -57,7 +59,7 @@ public final class SkillChargeSystem {
     public static View view(ServerPlayer player) {
         if (!active(player)) return null;
         var charge = ACTIVE.get(player.getUUID());
-        return new View(charge.skill, (int)Math.min(Integer.MAX_VALUE, charge.until - player.level().getGameTime()), charge.walkFactor);
+        return new View(charge.skill, (int)Math.min(Integer.MAX_VALUE, charge.until - DuelClock.now(player)), charge.walkFactor);
     }
     private static void freeze(ServerPlayer p){
         // Stationary casting is not knockback immunity; explicit skill impulses keep ownership.
@@ -75,6 +77,10 @@ public final class SkillChargeSystem {
         if(subject instanceof ServerPlayer p&&ACTIVE.containsKey(p.getUUID())){
             if(!active(p))clear(p);else if(ACTIVE.get(p.getUUID()).walkFactor==0)freeze(p);else p.setSprinting(false);
         }
+    }
+    public static void reconnect(ServerPlayer player) {
+        ACTIVE.computeIfPresent(player.getUUID(), (id, c) -> new Charge(player, c.role, c.level,
+                c.skill, c.total, c.until, c.walkFactor, c.sample));
     }
     public static void logout(net.minecraft.world.entity.player.Player subject){if(subject instanceof ServerPlayer p)clear(p);}
 }

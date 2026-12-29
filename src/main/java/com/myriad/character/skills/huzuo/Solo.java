@@ -52,7 +52,8 @@ public final class Solo {
             var point=playerDown?s.p.position():s.actor.position();
             mask=s.nearest(point,4);
             if (mask==null) mask=point;
-            if (!paid && killer instanceof ServerPlayer hero && GameManager.get()!=null)
+            if (!paid && !com.myriad.game.duel.Duels.participant(s.p.getUUID())
+                    && killer instanceof ServerPlayer hero && GameManager.get()!=null)
                 paid=GameManager.get().advanceTwinReward(s.p,hero);
             if (playerDown) {
                 s.context(2).stopMotion();

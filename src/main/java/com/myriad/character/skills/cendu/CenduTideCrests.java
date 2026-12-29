@@ -1,5 +1,6 @@
 package com.myriad.character.skills.cendu;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -119,7 +120,7 @@ public final class CenduTideCrests {
         if (!isCendu(player)) return 0;
         var s=STATES.get(player.getUUID());
         if (s==null) return 0;
-        decay(s,player.level().getGameTime());
+        decay(s,DuelClock.now(player));
         return s.crests;
     }
 
@@ -130,13 +131,13 @@ public final class CenduTideCrests {
     public static boolean hasTipWindow(ServerPlayer player) {
         if (!isCendu(player)) return false;
         State s = STATES.get(player.getUUID());
-        return s != null && player.level().getGameTime() < s.tipWindowUntil;
+        return s != null && DuelClock.now(player) < s.tipWindowUntil;
     }
 
     public static void add(ServerPlayer player, int amount) {
         if (!isCendu(player) || amount <= 0) return;
         State s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         decay(s,now);
         s.crests = Math.clamp(s.crests + amount, 0, MAX_CRESTS);
         s.crestUntil = now + CREST_DURATION_TICKS;
@@ -147,7 +148,7 @@ public final class CenduTideCrests {
         if (!isCendu(player)) return;
         State s = STATES.get(player.getUUID());
         if (s == null || s.crests <= 0) return;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         decay(s,now);
         if (s.crests>0) s.crestUntil=now+CREST_DURATION_TICKS;
         sync(player, s, now);
@@ -178,7 +179,7 @@ public final class CenduTideCrests {
     public static void openTipWindow(ServerPlayer player, int ticks) {
         if (!isCendu(player) || ticks <= 0) return;
         State s = state(player);
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         s.tipWindowUntil = Math.max(s.tipWindowUntil, now + ticks);
         sync(player, s, now);
     }
@@ -187,7 +188,7 @@ public final class CenduTideCrests {
         if (!isCendu(player)) return false;
         State s = STATES.get(player.getUUID());
         if (s == null) return false;
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (now >= s.tipWindowUntil) return false;
         s.tipWindowUntil = 0;
         sync(player, s, now);
@@ -416,7 +417,7 @@ public final class CenduTideCrests {
 
     public static void physicalImpact(LivingEntity target) {
         var entry = SHREDS.get(target.getUUID());
-        if (entry == null || entry.target() != target || target.level().getGameTime() >= entry.until()) return;
+        if (entry == null || entry.target() != target || DuelClock.now(target) >= entry.until()) return;
         var owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(entry.level().getServer(), entry.ownerId());
         if (owner != null && owner.level() == target.level()) CenduVfx.fracture(owner,target,true);
     }
@@ -448,7 +449,7 @@ public final class CenduTideCrests {
         attr.removeModifier(SHRED_MODIFIER_ID);
         attr.addTransientModifier(new AttributeModifier(SHRED_MODIFIER_ID, -SHRED_PERCENT,
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        long now = target.level().getGameTime();
+        long now = DuelClock.now(target);
         CenduVfx.fracture(owner,target,false);
         SHREDS.put(target.getUUID(), new ShredEntry(owner.getUUID(), target, owner.level(), now + SHRED_TICKS));
         if (target instanceof ServerPlayer victim) {
@@ -459,8 +460,8 @@ public final class CenduTideCrests {
 
     public static void tick(ServerPlayer player) {
         if (player == null) return;
-        long now = player.level().getGameTime();
-        pruneShreds(now);
+        long now = DuelClock.now(player);
+        pruneShreds();
         if (!isCendu(player) || !AbilityRuntime.valid(player)) {
             if (STATES.containsKey(player.getUUID())) clear(player);
             else SidestepThrust.clear(player);
@@ -526,11 +527,13 @@ public final class CenduTideCrests {
         }
     }
 
-    private static void pruneShreds(long now) {
+    private static void pruneShreds() {
         if (SHREDS.isEmpty()) return;
         Iterator<Map.Entry<UUID, ShredEntry>> it = SHREDS.entrySet().iterator();
         while (it.hasNext()) {
             ShredEntry entry = it.next().getValue();
+            if (com.myriad.game.duel.DuelCombat.frozen(entry.target())) continue;
+            long now = DuelClock.now(entry.target());
             if (!entry.target().isAlive() || entry.target().isRemoved()
                     || entry.target().level() != entry.level() || now >= entry.until()) {
                 removeShredModifier(entry);
@@ -546,6 +549,13 @@ public final class CenduTideCrests {
             PlayerDataProvider.get(victim).setBuff(BUFF_SHRED, 0);
             PlayerDataProvider.syncToClient(victim);
         }
+    }
+
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        var active = STATES.get(player.getUUID());
+        if (active != null && active.flurryOwner == previous) active.flurryOwner = player;
+        SHREDS.computeIfPresent(player.getUUID(), (id, entry) ->
+                new ShredEntry(entry.ownerId(), player, entry.level(), entry.until()));
     }
 
     public static void clear(ServerPlayer player) {

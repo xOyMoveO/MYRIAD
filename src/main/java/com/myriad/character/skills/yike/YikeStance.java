@@ -1,5 +1,6 @@
 package com.myriad.character.skills.yike;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.Myriad;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -66,12 +67,12 @@ public final class YikeStance {
     public static String exitReason(ServerPlayer p) { return EXIT_REASONS.getOrDefault(p.getUUID(), ""); }
     public static int remaining(ServerPlayer p) {
         var s = STATES.get(p.getUUID());
-        return s == null ? 0 : (int) Math.max(0, s.until - p.level().getGameTime());
+        return s == null ? 0 : (int) Math.max(0, s.until - DuelClock.now(p));
     }
     public static int nextShotTicks(ServerPlayer p) {
         var s = STATES.get(p.getUUID());
         if (s == null) return 0;
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         long ready = s.nextShot;
         if (!s.fired) {
             var q = YikeRework.q(p);
@@ -179,7 +180,7 @@ public final class YikeStance {
     public static void tick(ServerPlayer p) {
         var s = STATES.get(p.getUUID());
         if (s == null || !usable(p, s)) return;
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         if (now > s.lastAimTick) {
             s.aim = turnToward(s.aim, p.getLookAngle().normalize());
             s.lastAimTick = now;
@@ -193,7 +194,7 @@ public final class YikeStance {
             clear(p);
             return false;
         }
-        if (p.level().getGameTime() >= s.until) { exit(p, "expired"); return false; }
+        if (DuelClock.now(p) >= s.until) { exit(p, "expired"); return false; }
         if (PlayerDataProvider.get(p).getBuff("g1_stun") > 0 || SilenceSystem.isSilenced(p)
                 || KnockbackBuffer.impulseToken(p) != s.impulse && KnockbackBuffer.recentlyForced(p)) {
             exit(p, "control");
@@ -215,7 +216,7 @@ public final class YikeStance {
     public static void onRefractedHit(ServerPlayer p) {
         var s = STATES.get(p.getUUID());
         if (s == null || !s.mobile) return;
-        s.refractionHasteUntil = Math.max(s.refractionHasteUntil, p.level().getGameTime() + REFRACTED_HASTE_TICKS);
+        s.refractionHasteUntil = Math.max(s.refractionHasteUntil, DuelClock.now(p) + REFRACTED_HASTE_TICKS);
         refreshMovement(p);
         YikeVfx.target(s.deployment, "mobile_haste", p, .55f, REFRACTED_HASTE_TICKS);
         YikeAudio.play(p, "warning", p.position(), .3f, 1.45f);
@@ -228,7 +229,7 @@ public final class YikeStance {
         if (speed == null) return;
         if (s == null) { speed.removeModifier(MOVEMENT); return; }
         double factor = s.mobile
-                ? (p.level().getGameTime() < s.refractionHasteUntil ? MOBILE_MOVEMENT + REFRACTED_HASTE_BONUS : MOBILE_MOVEMENT)
+                ? (DuelClock.now(p) < s.refractionHasteUntil ? MOBILE_MOVEMENT + REFRACTED_HASTE_BONUS : MOBILE_MOVEMENT)
                 : 0;
         var charge = speed.getModifier(CHARGE);
         if (charge != null) {

@@ -1,5 +1,6 @@
 package com.myriad.combat.effect;
 
+import com.myriad.game.duel.DuelClock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +19,7 @@ public final class KnockbackBuffer {
     /** 供当前原版击退 Mixin 使用；返回 false 时应取消本次击退。 */
     public static boolean allow(LivingEntity target) {
         if (target instanceof com.myriad.game.lane.DefenseTowerEntity) return false;
-        long now = target.level().getGameTime();
+        long now = DuelClock.now(target);
         long next = NEXT_ALLOWED.getOrDefault(target.getUUID(), Long.MIN_VALUE);
         if (now < next) return false;
         NEXT_ALLOWED.put(target.getUUID(), now + BUFFER_TICKS);
@@ -37,7 +38,7 @@ public final class KnockbackBuffer {
 
     /** Skill-owned pushes can explicitly replace a prior impulse while preserving interruption identity. */
     public static long beginIndependent(LivingEntity target) {
-        NEXT_ALLOWED.put(target.getUUID(), target.level().getGameTime() + BUFFER_TICKS);
+        NEXT_ALLOWED.put(target.getUUID(), DuelClock.now(target) + BUFFER_TICKS);
         return IMPULSES.merge(target.getUUID(), 1L, Long::sum);
     }
 
@@ -52,7 +53,7 @@ public final class KnockbackBuffer {
     }
 
     public static boolean recentlyForced(LivingEntity target) {
-        return target.level().getGameTime() < NEXT_ALLOWED.getOrDefault(target.getUUID(), Long.MIN_VALUE);
+        return DuelClock.now(target) < NEXT_ALLOWED.getOrDefault(target.getUUID(), Long.MIN_VALUE);
     }
     /** Identifies a newly accepted explicit impulse, independently of ordinary gravity/landing. */
     public static long impulseToken(LivingEntity target) {

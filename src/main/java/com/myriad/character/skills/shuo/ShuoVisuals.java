@@ -61,7 +61,7 @@ public final class ShuoVisuals {
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,c.player));
         var end=clipped.getLocation().add(0,-.9,0);
         float width=switch(c.skill.index()){case 4->1.1f;case 5->1.2f;case 6->1.3f;default->1;};
-        send(c.player,recipe(c.player.getId(),c.player.getId(),c.skill.index(),ShuoSkillVfx.CHARGING,at,end,width,ticks,c.now()));
+        send(c.player,recipe(c.player.getId(),c.player.getId(),c.skill.index(),ShuoSkillVfx.CHARGING,at,end,width,ticks,c.wallTime()));
     }
     public static void guard(ServerPlayer p){
         var at=p.position().add(0,1.05,0);var f=p.getLookAngle().multiply(1,0,1).normalize();
@@ -73,11 +73,11 @@ public final class ShuoVisuals {
     }
     public static void slashAt(AbilityRuntime.Cast c,Vec3 origin,Vec3 forward,double range,double degrees,int style){
         var at=origin.add(0,.9,0);
-        send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.LEFT+Math.clamp(style,0,2),at,at.add(forward.normalize().scale(degrees/30)),(float)range,7,c.now()));
+        send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.LEFT+Math.clamp(style,0,2),at,at.add(forward.normalize().scale(degrees/30)),(float)range,7,c.wallTime()));
     }
     public static void rift(AbilityRuntime.Cast c,Vec3 origin,Vec3 forward,double length,double width){
         var at=origin.add(0,.9,0);
-        send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.RIFT,at,at.add(forward.normalize().scale(length)),(float)width,6,c.now()));
+        send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.RIFT,at,at.add(forward.normalize().scale(length)),(float)width,6,c.wallTime()));
     }
     public static void hit(AbilityRuntime.Cast c,LivingEntity t){contact(c.player,c.skill.index(),t,.60f);}
     public static void impact(ServerPlayer p,LivingEntity target,int signal){
@@ -99,7 +99,7 @@ public final class ShuoVisuals {
     }
     public static void mark(AbilityRuntime.Cast c,LivingEntity target){
         var at=target.position().add(0,target.getBbHeight()*.55,0);
-        send(c.player,recipe(c.player.getId(),target.getId(),c.skill.index(),ShuoSkillVfx.MARK,at,at.add(c.forward(1)),.8f,20,c.now()));
+        send(c.player,recipe(c.player.getId(),target.getId(),c.skill.index(),ShuoSkillVfx.MARK,at,at.add(c.forward(1)),.8f,20,c.wallTime()));
     }
     public static void body(ServerPlayer p,int index,int signal,int life){
         var f=p.getLookAngle().multiply(1,0,1).normalize();if(f.lengthSqr()<.01)f=new Vec3(0,0,1);
@@ -122,23 +122,23 @@ public final class ShuoVisuals {
                 direction[0]=to.subtract(from).normalize();
                 float width=c.skill.index()==2?.55f:c.skill.index()==6?1.05f:.85f;
                 if(!started[0]){
-                    send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoDashVfx.DEPART,from,from.add(direction[0]),width,7,c.now()));started[0]=true;
+                    send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoDashVfx.DEPART,from,from.add(direction[0]),width,7,c.wallTime()));started[0]=true;
                 }
                 boolean enhanced=gold&&c.skill.index()==4;
                 if(gold)width+=.15f;
                 int count=enhanced?3:2;
                 if(c.skill.index()!=6 && c.skill.index()!=2 && echoes[0]<count && age>=1+echoes[0]*(enhanced?1:2)){
                     send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoSkillVfx.ECHO,from,
-                            from.add(direction[0]),echoes[0]++/(float)(count-1),6,c.now()));
+                            from.add(direction[0]),echoes[0]++/(float)(count-1),6,c.wallTime()));
                 }
                 // Only measured movement is drawn; a blocked dash never paints a path through the wall.
                 send(c.player,recipe(c.player.getId(),-1,c.skill.index(),exposed?ShuoSkillVfx.CHASE:ShuoSkillVfx.TRACE,
-                    from,to,width,c.skill.index()==4?6:7,c.now()));previous[0]=now;
+                    from,to,width,c.skill.index()==4?6:7,c.wallTime()));previous[0]=now;
             }
             boolean moving=AbilityRuntime.moving(c.player);
             if(!moving&&started[0]){
                 var at=now.add(0,.75,0);
-                send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoDashVfx.ARRIVE,at,at.add(direction[0]),c.skill.index()==6?1.05f:.65f,8,c.now()));
+                send(c.player,recipe(c.player.getId(),-1,c.skill.index(),ShuoDashVfx.ARRIVE,at,at.add(direction[0]),c.skill.index()==6?1.05f:.65f,8,c.wallTime()));
             }
             return moving;
         });

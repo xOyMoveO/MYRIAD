@@ -163,7 +163,7 @@ final class MoonHook extends JieRework.Art {
 
     static final class Mark {
         final Cast c;
-        final LivingEntity target;
+        LivingEntity target;
         final SolitarySky.Duel layer;
         final long ready, until;
         int discounts;

@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.myriad.client.gui.MatchResultsScreen;
 import com.myriad.client.state.MatchHistory;
 import com.myriad.client.state.MatchHistory.Game;
+import com.myriad.game.duel.DuelReport;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.payload.DeathRecapPayload;
@@ -120,6 +121,13 @@ public final class ResultArchiveChecks {
         test.assertTrue(locked.readOnly() && !locked.toggle(player,"Preserve")
                 && Files.readString(home.contactFile()).equals("{\"version\":7}"),"Newer contact format preserved");
         test.assertTrue(home.save(first).join() && !home.save(first).join(), "Duplicate round is saved only once");
+        var duel = new DuelReport(first.report().round(), 1000L, 500,
+                List.of(new DuelReport.Seat(OWNER, "A", "", 0, "", 100, 100),
+                        new DuelReport.Seat(player, "B", "", 0, "", 100, 100)), 0, "disconnect", List.of());
+        test.assertTrue(home.saveDuel(duel).join() && !home.saveDuel(duel).join()
+                        && home.duels().join().equals(List.of(duel)) && home.read().join().equals(List.of(first))
+                        && other.duels().join().isEmpty() && away.duels().join().isEmpty(),
+                "A repeated duel delivery cannot overwrite a lane match, cross accounts or change server scope");
         test.assertTrue(away.read().join().isEmpty() && other.read().join().isEmpty() && !other.save(first).join(),
                 "Separate addresses and player IDs have separate histories");
         test.assertTrue(new MatchHistory(dir, "one.example", OWNER).read().join().equals(List.of(first)),

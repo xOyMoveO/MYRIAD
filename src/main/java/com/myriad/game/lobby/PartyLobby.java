@@ -2,6 +2,7 @@ package com.myriad.game.lobby;
 
 import com.myriad.character.CharacterType;
 import com.myriad.game.GameManager;
+import com.myriad.game.duel.DuelLobby;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.network.LobbyNetworking;
@@ -114,6 +115,7 @@ public final class PartyLobby {
     private static boolean eligible(ServerPlayer p) {
         return p != null && ModState.isActiveFor(p) && !(p instanceof com.myriad.game.ai.AiHeroPlayer)
                 && !GameManager.get().isParticipant(p.getUUID()) && !QueueLobby.queued(p.getUUID())
+                && !DuelLobby.reserved(p.getUUID())
                 && !AiLobbyManager.isInActiveInvite(p.getUUID());
     }
     static LobbyPeople page(ServerPlayer viewer, long request, int page) {

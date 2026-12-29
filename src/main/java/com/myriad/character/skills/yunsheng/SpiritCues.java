@@ -34,7 +34,7 @@ final class SpiritCues {
         boolean main = source == MAIN;
         Vec3 dir = target.subtract(at).normalize();
         var cue = new AbilityVfxPayload(c.player.getId(), -1, 9, c.skill.index(), AbilityVfxGeometry.ARC,
-                at, at.add(dir), main ? .44f : .27f, source, 6, c.now(), false);
+                at, at.add(dir), main ? .44f : .27f, source, 6, c.wallTime(), false);
         AbilityVisuals.broadcast(c.player, cue, viewer -> clear(viewer, at)
                 && (anchor == null || VisionSystem.canSee(viewer, anchor)));
         if (main || at.distanceToSqr(c.player.getEyePosition()) > 4) {

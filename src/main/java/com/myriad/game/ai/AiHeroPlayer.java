@@ -184,6 +184,12 @@ public final class AiHeroPlayer extends ServerPlayer {
             motionController.clearLifeState();
         }
         VanillaMeleeAttack.cancelBuffered(this);
+        if (com.myriad.game.duel.Duels.participant(getUUID())) {
+            if (!com.myriad.combat.DeathEventSystem.onLivingDeath(this, source)) {
+                com.myriad.game.duel.DuelCombat.died(this, source.getEntity());
+            }
+            return;
+        }
         if (!HeroRespawnSystem.isWaiting(this)) {
             setHealth(1.0F);
             HeroRespawnSystem.begin(this, false);

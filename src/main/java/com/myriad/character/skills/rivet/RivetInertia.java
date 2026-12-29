@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.server.level.ServerPlayer;
@@ -76,7 +77,7 @@ public final class RivetInertia {
         State s = STATES.get(player.getUUID());
         if (s == null || !s.towing) return;
         s.towing = false;
-        s.inertiaUntil = grantAfterWindow ? player.level().getGameTime() + INERTIA_TICKS : 0;
+        s.inertiaUntil = grantAfterWindow ? DuelClock.now(player) + INERTIA_TICKS : 0;
         sync(player, s);
     }
 
@@ -89,7 +90,7 @@ public final class RivetInertia {
     public static boolean hasInertia(ServerPlayer player) {
         if (player == null) return false;
         State s = STATES.get(player.getUUID());
-        return s != null && (s.towing || player.level().getGameTime() < s.inertiaUntil);
+        return s != null && (s.towing || DuelClock.now(player) < s.inertiaUntil);
     }
 
     public static void grantShieldCrush(ServerPlayer player) {
@@ -97,13 +98,13 @@ public final class RivetInertia {
         State s = state(player);
         s.crushDamage = Math.min(player.getMaxHealth() * CRUSH_CAP,
                 com.myriad.player.ModShieldSystem.value(player) * SHIELD_CRUSH_RATIO);
-        s.shieldCrushUntil = player.level().getGameTime() + SHIELD_CRUSH_TICKS;
+        s.shieldCrushUntil = DuelClock.now(player) + SHIELD_CRUSH_TICKS;
         sync(player, s);
     }
 
     public static float consumeShieldCrush(ServerPlayer player) {
         State s = STATES.get(player.getUUID());
-        if (s == null || player.level().getGameTime() >= s.shieldCrushUntil) return 0;
+        if (s == null || DuelClock.now(player) >= s.shieldCrushUntil) return 0;
         float damage = s.crushDamage;
         s.shieldCrushUntil = 0;
         sync(player, s);
@@ -118,7 +119,7 @@ public final class RivetInertia {
     }
 
     private static void sync(ServerPlayer player, State s) {
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         int inertia = s.towing ? INERTIA_TICKS : (int) Math.max(0, s.inertiaUntil - now);
         int crush = (int) Math.max(0, s.shieldCrushUntil - now);
         if (crush == 0) s.crushDamage = 0;

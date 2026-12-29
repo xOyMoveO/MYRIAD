@@ -1,5 +1,6 @@
 package com.myriad.character.skills.yike;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.combat.effect.SilenceSystem;
 import com.myriad.combat.effect.WindWallSystem;
@@ -66,10 +67,10 @@ public final class PrismaticBeam extends AbilitySkill {
     }
     public static boolean active(ServerPlayer p){return BEAMS.containsKey(p.getUUID());}
     public static Vec3 aim(ServerPlayer p){var b=BEAMS.get(p.getUUID());return b==null?p.getLookAngle():b.direction;}
-    public static int remaining(ServerPlayer p){var b=BEAMS.get(p.getUUID());return b==null?0:(int)Math.max(0,DURATION_TICKS-(p.level().getGameTime()-b.start));}
+    public static int remaining(ServerPlayer p){var b=BEAMS.get(p.getUUID());return b==null?0:(int)Math.max(0,DURATION_TICKS-(DuelClock.now(p)-b.start));}
     public static int jumps(ServerPlayer p){var b=BEAMS.get(p.getUUID());return b==null?0:b.jumps;}
     public static void tick(ServerPlayer p){
-        var b=BEAMS.get(p.getUUID());if(b==null)return;long now=p.level().getGameTime();var c=b.cast;
+        var b=BEAMS.get(p.getUUID());if(b==null)return;long now=DuelClock.now(p);var c=b.cast;
         if(!AbilityRuntime.valid(p)||c.data.getBuff("g1_stun")>0||SilenceSystem.isSilenced(p)
                 ||KnockbackBuffer.impulseToken(p)!=b.impulse||p.position().subtract(b.origin).lengthSqr()>.64){clear(p);return;}
         if(now<=b.last)return;b.last=now;b.direction=YikeGeometry.rotate(b.direction,p.getLookAngle(),Math.toRadians(TURN_DEGREES_PER_SECOND/20));

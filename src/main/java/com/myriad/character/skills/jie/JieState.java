@@ -1,5 +1,6 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.game.duel.DuelClock;
 import net.minecraft.world.phys.Vec3;
 
 import com.myriad.character.ability.ActionTime;
@@ -81,7 +82,7 @@ public final class JieState {
     public static boolean isolated(Entity p) { return outside(p) || SolitarySky.layer(p)!=null; }
     public static boolean hiddenFromLock(Entity p) {
         var state=p instanceof ServerPlayer actor ? find(actor):null;
-        return state!=null && state.untargetableUntil > p.level().getGameTime();
+        return state!=null && state.untargetableUntil > DuelClock.now(p);
     }
 
     public static double duelBonus(ServerPlayer p, Entity target, boolean basic, String source) {
@@ -122,20 +123,20 @@ public final class JieState {
                         double radius, double angle) {
         var packet = new com.myriad.network.payload.AbilityVfxPayload(c.player.getId(), -1, 16, c.skill.index(),
                 com.myriad.character.ability.AbilityVfxGeometry.RETICLE, from, to, (float) radius, (float) angle,
-                4, c.now(), true);
+                4, c.wallTime(), true);
         com.myriad.network.Packets.sendToPlayer(c.player, packet);
     }
 
     public static void tick(ServerPlayer p) {
         var room=SolitarySky.layer(p);
-        if(room!=null)room.update(p.level().getGameTime());
+        if(room!=null)room.update(DuelClock.now(p));
         var s = STATES.get(p.getUUID());
         if (s == null) return;
         if (!"jie".equals(PlayerDataProvider.get(p).getCharacterId())) {
             clear(p);
             return;
         }
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         s.recovery = Math.max(0, s.recovery - ActionTime.multiplier(p.getUUID(), now));
         s.slows.values().removeIf(v->v.end<=now);
         s.refreshKills(p,now);
@@ -154,6 +155,19 @@ public final class JieState {
         }
         if (s.seam != null && now >= s.seam.until) s.seam = null;
         if (!s.waves.isEmpty()) s.waves.removeIf(w -> !w.tick(now));
+    }
+
+    public static void reconnect(ServerPlayer oldPlayer, ServerPlayer player) {
+        var room = SolitarySky.layer(player);
+        if (room != null) {
+            if (room.owner == oldPlayer) room.owner = player;
+            if (room.enemy == oldPlayer) room.enemy = player;
+        }
+        var s = find(player);
+        for (var state : STATES.values()) {
+            if (state.hook != null && state.hook.target == oldPlayer) state.hook.target = player;
+        }
+        if (s != null && s.trip != null) s.trip.p = player;
     }
 
     public static void clear(ServerPlayer p) {

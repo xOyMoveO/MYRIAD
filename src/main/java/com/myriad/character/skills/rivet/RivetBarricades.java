@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -246,7 +247,7 @@ public final class RivetBarricades {
             flat = flat.normalize();
         }
         Vec3 right = new Vec3(-flat.z, 0, flat.x);
-        long now = level.getGameTime();
+        long now = DuelClock.now(owner);
         Barricade b = new Barricade(NEXT_ID.incrementAndGet(), owner.getUUID(), level,
                 groundCenter, flat, right, groundCenter.y, now, expiresAt);
         spawnHitboxes(b);
@@ -270,7 +271,7 @@ public final class RivetBarricades {
             box.setResponse(true);
             Vec3 at = b.center.add(b.right.scale(offset));
             box.setPos(at.x, b.baseY, at.z);
-            ModEntityTracker.markGenerated(box);
+            ModEntityTracker.markGenerated(box, b.ownerId);
             b.level.addFreshEntity(box);
             b.hitboxes.add(box);
         }
@@ -280,7 +281,7 @@ public final class RivetBarricades {
         if (owner == null) return null;
         Barricade b = BARRICADES.get(owner.getUUID());
         if (b == null) return null;
-        if (b.level != owner.level() || owner.level().getGameTime() >= b.expiresAt) {
+        if (b.level != owner.level() || DuelClock.now(owner) >= b.expiresAt) {
             remove(owner, RemovalReason.EXPIRED);
             return null;
         }
@@ -382,7 +383,7 @@ public final class RivetBarricades {
     public static boolean blocksDash(ServerPlayer mover, Vec3 from, Vec3 to) {
         if (mover == null || BARRICADES.isEmpty()) return false;
         ServerLevel level = mover.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(mover);
         double pad = mover.getBbWidth() * 0.5 + 0.05;
         for (Barricade b : BARRICADES.values()) {
             if (b.level != level || now >= b.expiresAt) continue;
@@ -398,7 +399,7 @@ public final class RivetBarricades {
         if (target == null || BARRICADES.isEmpty() || desired.horizontalDistanceSqr() < 1e-10) return null;
         ServerLevel level = target.level() instanceof ServerLevel sl ? sl : null;
         if (level == null) return null;
-        long now = level.getGameTime();
+        long now = DuelClock.now(target);
         double pad = target.getBbWidth() * 0.5 + 0.02;
         Vec3 from = target.position();
         Vec3 to = from.add(desired);

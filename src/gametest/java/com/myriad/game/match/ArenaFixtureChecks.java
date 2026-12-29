@@ -478,7 +478,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 for (int x=0; x<=160; x++)
                     server.overworld().setBlockAndUpdate(new BlockPos(ox+x,63,z), Blocks.STONE.defaultBlockState());
         }
-        java.util.function.BiConsumer<ServerPlayer, Packet<?>> onSend = (player, packet) -> {};
+        public java.util.function.BiConsumer<ServerPlayer, Packet<?>> onSend = (player, packet) -> {};
 
         public ServerPlayer player(int index) {
             return player(index, false);

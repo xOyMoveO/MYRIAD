@@ -1,5 +1,6 @@
 package com.myriad.character.skills.keheng;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.*;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.FirstGroupSkills;
@@ -53,7 +54,7 @@ public final class ConstantStepSkill extends KehengSkill {
         var skill = FirstGroupSkills.node("keheng", 1);
         var data = PlayerDataProvider.get(p);
         if (skill == null || data.skillLevel(skill.getId()) <= 0) return;
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         if (!KehengTimeFields.insideOwnField(p, now)) return;
         var c = AbilityRuntime.context(p, skill);
         var sustainMem = c.memory("sustain");

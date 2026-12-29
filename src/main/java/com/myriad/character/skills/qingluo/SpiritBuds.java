@@ -1,5 +1,6 @@
 package com.myriad.character.skills.qingluo;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
@@ -167,7 +168,7 @@ public final class SpiritBuds {
     public static int cap(ServerPlayer owner) {
         OwnerState st = STATES.get(owner.getUUID());
         if (st != null && st.groveZone != null && !st.groveZone.detonated
-                && st.groveZone.level == owner.level() && owner.level().getGameTime() < st.groveZone.expiresAt) {
+                && st.groveZone.level == owner.level() && DuelClock.now(owner) < st.groveZone.expiresAt) {
             return GROVE_CAP;
         }
         return BASE_CAP;
@@ -197,7 +198,7 @@ public final class SpiritBuds {
         if (owner == null || bud == null || owner.level() != bud.level) return false;
         OwnerState st = STATES.get(owner.getUUID());
         if (st == null) return false;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         return st.buds.contains(bud) && !bud.isRipe() && (now - bud.spawnedAt < ENEMY_STOMP_GRACE_TICKS
                 || inArray(st, bud) || inGroveProtection(st, bud, now));
     }
@@ -205,7 +206,7 @@ public final class SpiritBuds {
     public static Bud spawn(ServerPlayer owner, Vec3 pos, float initialGrowth) {
         if (owner == null || !owner.isAlive()) return null;
         ServerLevel level = owner.level();
-        long now = level.getGameTime();
+        long now = DuelClock.now(owner);
         OwnerState st = state(owner);
         int max = cap(owner);
         while (st.buds.size() >= max) {
@@ -227,14 +228,14 @@ public final class SpiritBuds {
 
     public static void registerArray(ServerPlayer owner, Vec3 center, double radius, int durationTicks) {
         OwnerState st = state(owner);
-        st.arrayZone = new ArrayZone(owner.level(), center, radius, owner.level().getGameTime() + durationTicks);
+        st.arrayZone = new ArrayZone(owner.level(), center, radius, DuelClock.now(owner) + durationTicks);
         Cast cast = AbilityRuntime.context(owner, FirstGroupSkills.byId("g2_qingluo_n2"));
         for (Bud bud : st.buds) if (bud.level == owner.level()) renderBud(cast, bud);
     }
 
     public static void registerThread(ServerPlayer owner, LivingEntity ally, int durationTicks) {
         OwnerState st = state(owner);
-        st.threadLink = new ThreadLink(owner.level(), ally.getUUID(), owner.level().getGameTime() + durationTicks);
+        st.threadLink = new ThreadLink(owner.level(), ally.getUUID(), DuelClock.now(owner) + durationTicks);
     }
 
     public static void clearThread(ServerPlayer owner) {
@@ -243,7 +244,7 @@ public final class SpiritBuds {
     }
 
     public static void registerGrove(ServerPlayer owner, Vec3 center, int durationTicks) {
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         OwnerState st = state(owner);
         st.groveZone = new GroveZone(owner.level(), center, now, now + durationTicks);
         // 开启瞬间将 24 格内所有己方初生灵苞瞬间催熟为盛开灵苞，并立即发出催熟脉动与保护边视觉
@@ -266,7 +267,7 @@ public final class SpiritBuds {
     public static boolean canDetonateGrove(ServerPlayer owner) {
         OwnerState st = STATES.get(owner.getUUID());
         if (st == null || st.groveZone == null || st.groveZone.detonated) return false;
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         return st.groveZone.level == owner.level()
                 && now >= st.groveZone.startedAt + GROVE_RECAST_DELAY_TICKS
                 && now <= st.groveZone.expiresAt;
@@ -310,7 +311,7 @@ public final class SpiritBuds {
                 renderBud(budCast, remaining);
             }
         }
-        syncHud(owner, st, owner.level().getGameTime());
+        syncHud(owner, st, DuelClock.now(owner));
         return toDetonate.size();
     }
 
@@ -374,7 +375,7 @@ public final class SpiritBuds {
             }
         }
         if (affected > 0) {
-            syncHud(owner, st, owner.level().getGameTime());
+            syncHud(owner, st, DuelClock.now(owner));
         }
         return affected;
     }
@@ -407,7 +408,7 @@ public final class SpiritBuds {
                 }
             }
             if (changed) {
-                syncHud(owner, st, level.getGameTime());
+                syncHud(owner, st, DuelClock.now(owner));
             }
         }
     }
@@ -417,7 +418,7 @@ public final class SpiritBuds {
         PlayerData data = PlayerDataProvider.get(owner);
         if (!"qingluo".equals(data.getCharacterId())) return;
         OwnerState st = STATES.get(owner.getUUID());
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         if (st == null) {
             syncEmptyHud(data);
             data.setBuff("g2_qingluo_q_aim", computeQAim(owner));
@@ -647,7 +648,7 @@ public final class SpiritBuds {
                 SoundEvents.FLOWERING_AZALEA_BREAK, SoundSource.PLAYERS, 1.0f, 1.25f);
         owner.level().playSound(null, ally.getX(), ally.getY(), ally.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7f, 1.45f);
-        syncHud(owner, st, owner.level().getGameTime());
+        syncHud(owner, st, DuelClock.now(owner));
     }
 
     private static void checkRipened(ServerPlayer owner, Bud bud) {

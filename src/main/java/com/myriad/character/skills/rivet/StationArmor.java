@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.player.ModShieldSystem;
 import net.minecraft.server.level.ServerPlayer;
@@ -140,7 +141,7 @@ public final class StationArmor extends RivetSkill {
         if (!(target instanceof ServerPlayer player) || !source.equals(source(player))) return;
         var state = STATES.get(player.getUUID());
         if (state == null) return;
-        state.brokenUntil = player.level().getGameTime() + BREAK_RECOVERY_TICKS;
+        state.brokenUntil = DuelClock.now(player) + BREAK_RECOVERY_TICKS;
         state.anchorTicks = state.coreTicks = 0;
         state.fullRecovery = true;
         RivetAudio.play(player, "armor_break");

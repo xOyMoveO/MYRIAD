@@ -1,0 +1,220 @@
+package com.myriad.game.duel;
+
+import com.myriad.Myriad;
+import com.myriad.combat.CombatImpactFeedback;
+import com.myriad.combat.effect.ControlStatusSystem;
+import com.myriad.game.GameManager;
+import com.myriad.game.ModState;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.match.ArenaFixtureChecks;
+import com.myriad.game.match.DuelArenaChecks;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.network.payload.DuelActionPayload;
+import com.myriad.network.payload.DuelReportPayload;
+import com.myriad.player.PlayerLifecycleSystem;
+import com.myriad.player.PlayerTickSystem;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A complete match on the packaged court. The only human commands are in the lobby, draft
+ * and preparation. All movement, contact, score changes and the end come from live rules.
+ */
+public final class DuelPursuitChecks {
+    private final ArenaFixtureChecks.Suite suite;
+    private final ServerPlayer human;
+    private final List<Trace> fights = new ArrayList<>();
+    private DuelView view;
+    private UUID match;
+    private DuelReport report;
+
+    private DuelPursuitChecks(ArenaFixtureChecks.Suite suite) {
+        this.suite = suite;
+        human = suite.player(4871);
+        human.setNoGravity(false);
+        suite.onSend = (viewer, packet) -> {
+            if (viewer != human || !(packet instanceof ClientboundCustomPayloadPacket custom)) return;
+            if (custom.payload() instanceof DuelView state) view = state;
+            if (custom.payload() instanceof DuelReportPayload result) {
+                var delivery = DuelOutbox.Delivery.decode(result.report());
+                suite.check(delivery != null && report == null, "exactly one readable duel report");
+                report = delivery.report();
+            }
+        };
+    }
+
+    public static void run(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var fixture = new ArenaFixtureChecks.Suite(server);
+        var before = GameManager.snapshot();
+        boolean enabled = ModState.isEnabled(), training = TrainingMode.isEnabled();
+        long time = server.overworld().getGameTime();
+        fixture.check(!Duels.active() && !AiMatchRuntime.hasSeats(), "pursuit needs an empty match slot");
+        try {
+            fixture.install();
+            fixture.command("myriad mod on");
+            TrainingMode.setEnabled(false);
+            DuelArenaChecks.withCourt(helper, () -> {
+                var exercise = new DuelPursuitChecks(fixture);
+                try {
+                    exercise.play();
+                } finally {
+                    Duels.abort(server);
+                    if (exercise.match != null) DuelReport.ack(exercise.human, exercise.match.toString());
+                }
+            });
+        } catch (Exception error) {
+            throw new IllegalStateException("Duel pursuit setup or simulation failed", error);
+        } finally {
+            DuelLobby.clear();
+            QueueLobby.reset(server);
+            AiMatchRuntime.cleanup(server);
+            fixture.removePlayers();
+            fixture.clock(time);
+            GameManager.restore(before, server);
+            TrainingMode.setEnabled(training);
+            ModState.setEnabled(enabled);
+        }
+        helper.succeed();
+    }
+
+    private void send(String command) {
+        suite.receive(human, new DuelActionPayload(view == null ? 0 : view.revision(), command));
+    }
+
+    private void play() {
+        send("refresh");
+        suite.check(view != null && view.phase().equals("LOBBY"), "duel entry available");
+        send("ai:fenjue:1:100:100");
+        QueueLobby.tick(suite.server);
+        match = Duels.matchId();
+        suite.check(match != null && view.phase().equals("PICK") && view.rival().hero().isEmpty(),
+                "named challenge starts only after arbitration with private locks");
+        var ai = AiMatchRuntime.aiPlayers().getFirst();
+        send("pick:luoxia");
+        send("lock");
+        step(ai);
+        suite.check(view.phase().equals("PREPARE") && view.rival().hero().equals("fenjue")
+                        && view.self().hero().equals("luoxia") && view.damage() == 100 && view.durability() == 100,
+                "melee attacker versus stationary archer, no stat assist");
+
+        // Four possible bouts, including a replay. The limit only fails a hung session.
+        for (int tick = 0; Duels.active() && tick < 4 * (DuelSeries.FIGHT_TICKS + 140); tick++) {
+            if (view.phase().equals("PREPARE") && !view.self().ready()) send("ready");
+            if (!Duels.fighting()) {
+                step(ai);
+                continue;
+            }
+            int elapsed = Duels.elapsed();
+            if (elapsed == 0) {
+                boolean blue = fights.size() % 2 != 0;
+                suite.check(ai.position().distanceToSqr(DuelArena.spawn(blue)) < .01
+                                && human.position().distanceToSqr(DuelArena.spawn(!blue)) < .01
+                                && !VisionSystem.canLock(ai, human)
+                                && !VisionSystem.clearSight(ai.level(), ai.getEyePosition(), human.getEyePosition()),
+                        "start at opposite gates with real opaque cover on bout " + (fights.size() + 1));
+                fights.add(new Trace(blue, GameManager.get().heroDamageOf(ai.getUUID())));
+            }
+            var trace = fights.getLast();
+            step(ai);
+            trace.sample(ai, human, elapsed + 1);
+            if (!Duels.fighting()) Myriad.LOGGER.info("[duel-pursuit] bout={} {}", fights.size(), trace);
+        }
+        suite.check(!Duels.active() && report != null && match.equals(report.id())
+                        && !AiMatchRuntime.hasSeats() && GameManager.get().getPhase() == GameManager.Phase.WAITING,
+                "natural finish, report and seat release: " + fights);
+        suite.check(fights.size() >= 2 && fights.size() == report.bouts().size()
+                        && report.seats().getLast().ai() && report.seats().getLast().id().equals(ai.getUUID()),
+                "each recorded bout belongs to the same AI seat through side changes");
+        for (int i = 0; i < fights.size(); ++i) {
+            var trace = fights.get(i);
+            var bout = report.bouts().get(i);
+            suite.check(trace.flank && trace.crossed && trace.maxStepBeforeSight < 2.5,
+                    "continuous unassisted movement around opening cover: " + trace);
+            suite.check(trace.sight > 0 && trace.contact >= trace.sight && trace.nearest < 10,
+                    "real controller acquires the stationary opponent and closes range: " + trace);
+            suite.check(trace.hit > 0 && trace.hit < 1200 && bout.stats().getLast().dealt() > 0
+                            && bout.stats().getFirst().taken() > 0,
+                    "a real hit must remove HP before ring damage is possible: " + trace);
+        }
+        Myriad.LOGGER.info("[duel-pursuit] result={} winner={} score={}:{} bouts={}", report.reason(),
+                report.winner(), report.seats().getFirst().wins(), report.seats().getLast().wins(), fights);
+    }
+
+    private void step(AiHeroPlayer ai) {
+        var server = suite.server;
+        suite.clock(server.overworld().getGameTime() + 1);
+        DuelClock.startTick(server);
+        if (Duels.fighting()) {
+            // No client submits inputs. Let native gravity and knockback move the idle seat.
+            // The AI receives its single authoritative motion and skill step inside Duels.tick.
+            human.level().tickNonPassenger(human);
+            ai.level().tickNonPassenger(ai);
+            human.doTick();
+            PlayerTickSystem.tick(human);
+            PlayerLifecycleSystem.onServerTick(server);
+        }
+        Duels.tick(server);
+        ControlStatusSystem.tick(server);
+        CombatImpactFeedback.flush(server);
+    }
+
+    private static final class Trace {
+        final boolean blue;
+        final int baseline;
+        boolean flank, crossed;
+        int sight = -1, contact = -1, hit = -1;
+        double nearest = Double.POSITIVE_INFINITY, maxStepBeforeSight;
+        Vec3 last, goal;
+        int stuck;
+        long evaluations;
+
+        Trace(boolean blue, int baseline) {
+            this.blue = blue;
+            this.baseline = baseline;
+            last = DuelArena.spawn(blue);
+        }
+
+        void sample(AiHeroPlayer ai, ServerPlayer human, int tick) {
+            var feet = ai.position();
+            Vec3 relative = feet.subtract(DuelArena.center());
+            if (sight < 0) {
+                maxStepBeforeSight = Math.max(maxStepBeforeSight, feet.distanceTo(last));
+                if (VisionSystem.canLock(ai, human)) sight = tick;
+            }
+            if (!crossed && Math.abs(relative.z) >= 2.5) flank = true;
+            if (relative.x * (blue ? -1 : 1) < 10) crossed = true;
+            nearest = Math.min(nearest, feet.distanceTo(human.position()));
+            if (AiMatchRuntime.controller(ai.getUUID()) instanceof AiTacticalBrain brain) {
+                stuck = Math.max(stuck, brain.navigator().stuckStage());
+                evaluations = brain.microEvaluations();
+                var action = brain.lastMicroDecision();
+                if (action != null) {
+                    goal = action.moveGoal();
+                    if (contact < 0 && human.getUUID().equals(action.focusEnemyId())) contact = tick;
+                }
+            }
+            if (hit < 0 && human.getHealth() < human.getMaxHealth()
+                    && GameManager.get().heroDamageOf(ai.getUUID()) > baseline) hit = tick;
+            last = feet;
+        }
+
+        @Override public String toString() {
+            return String.format(Locale.ROOT,
+                    "gate=%s flank=%s crossed=%s firstSight=%d focus=%d hit=%d nearest=%.2f maxStep=%.2f "
+                            + "stuckStage=%d decisions=%d last=%s goal=%s",
+                    blue ? "blue" : "red", flank, crossed, sight, contact, hit, nearest,
+                    maxStepBeforeSight, stuck, evaluations, last, goal);
+        }
+    }
+}

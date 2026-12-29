@@ -5,6 +5,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.duel.DuelClient;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.ClientOptionsScreen;
 import com.myriad.client.gui.astral.*;
@@ -46,14 +47,25 @@ abstract class AstralPauseMixin extends Screen {
     private void myriad$menu(CallbackInfo ci) {
         myriad$openedAt=com.myriad.client.gui.lobby.MenuMotion.nowMs();
         myriad$themed=showsPauseMenu() && enabled() && Option.UI_PAUSE.on() && height>=215 && width>=310;
-        if(!myriad$themed) return;
+        var duel=DuelClient.view();
+        boolean duelMenu=showsPauseMenu() && DuelClient.active() && (duel.canSurrender() || duel.spectating());
         var nodes=List.copyOf(children());
-        int count=2;
+        int count=duelMenu?3:2;
         for(var child:nodes) if (child instanceof Button && !(child instanceof SpriteIconButton)
                 && !(child instanceof FriendsButton)) count++;
         int stride=(height*73/100)/count;
-        if(stride<13) { myriad$themed=false; return; }
+        if(stride<13) myriad$themed=false;
+        if(!myriad$themed) {
+            if(duelMenu) addRenderableWidget(new AstralButton(width-99,5,94,18,
+                    DuelClient.text(duel.spectating()?"camera":"surrender"),false,()->DuelClient.pause(this)));
+            return;
+        }
         int x=width/16,y=height/5,w=Math.min(width/3,Math.max(108,stride*5)),h=stride-2,icons=0;
+        if(duelMenu) {
+            addRenderableWidget(new AstralButton(x,y,w,h,
+                    DuelClient.text(duel.spectating()?"camera":"surrender"),false,()->DuelClient.pause(this)));
+            y+=stride;
+        }
         for(var child:nodes) {
             if(child instanceof StringWidget title) { removeWidget(title); continue; }
             if(!(child instanceof Button b)) continue;
@@ -114,16 +126,20 @@ abstract class AstralPauseMixin extends Screen {
                 if(entry.id().equals(minecraft.player.getUUID()) && entry.character().equals(p.characterId())
                         && entry.faction()==p.factionId()) self=entry;
             }
-            if(match) status.append("    ").append(p.remainTicks()>=0
+            if(match && !DuelClient.active()) status.append("    ").append(p.remainTicks()>=0
                     ? text("pause.remaining",MatchTabOverlay.formatTime((long)p.remainTicks()+19))
                     : Component.literal(self==null?"—":MatchTabOverlay.formatTime(elapsed)));
-            var arena=myriad$arena(p).copy();
-            if(self!=null && blue>0 && red>0) arena.append("   "+blue+"v"+red+(ai?"   AI":""));
+            var arena=(DuelClient.active()?DuelClient.text("title"):myriad$arena(p)).copy();
+            if(!DuelClient.active() && self!=null && blue>0 && red>0) arena.append("   "+blue+"v"+red+(ai?"   AI":""));
             var score=match?text("level_score",p.level(),p.guardianScore(),p.destructionScore())
                     :Component.translatable("hud.myriad.combat.level",p.level());
             // Tab gold counts all income this match. Use the same spendable balance as the HUD.
+            if(DuelClient.active()) {
+                var duel = DuelClient.view();
+                score=DuelClient.text("round",duel.round()).copy().append("   "+duel.self().score()+" : "+duel.rival().score());
+            }
             var stats=Component.translatable("hud.myriad.combat.gold",p.gold());
-            if(match) {
+            if(match && !DuelClient.active()) {
                 String kda=self==null?"—":self.kills()+"/"+self.deaths()+"/"+self.assists();
                 stats=Component.literal("K/D/A  "+kda+"    ").append(stats);
             }

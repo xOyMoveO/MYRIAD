@@ -20,6 +20,14 @@ public abstract class ServerConnectionTickMixin {
     private void myriad$keepLeapPosition(double x, double y, double z, float yaw, float pitch,
                                          boolean onGround, boolean horizontalCollision,
                                          CallbackInfo ci) {
+        if (com.myriad.game.duel.DuelCombat.frozen(player)) {
+            clientIsFloating = false;
+            if (player.position().distanceToSqr(x, y, z) > 1e-6) {
+                player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+            }
+            ci.cancel();
+            return;
+        }
         if (AbilityRuntime.ownsLeapPosition(player)) {
             player.absSnapRotationTo(net.minecraft.util.Mth.wrapDegrees(yaw), net.minecraft.util.Mth.wrapDegrees(pitch));
             clientIsFloating = false;
@@ -28,6 +36,10 @@ public abstract class ServerConnectionTickMixin {
     }
     @Inject(method="tickPlayer",at=@At(value="INVOKE",target="Lnet/minecraft/server/level/ServerPlayer;absSnapTo(DDDFF)V",shift=At.Shift.AFTER))
     private void myriad$acceptedPlayerTick(CallbackInfoReturnable<Boolean> cir) {
+        if (com.myriad.game.duel.Duels.frozen(player.getUUID())) {
+            clientIsFloating = false;
+            return;
+        }
         com.myriad.player.PlayerTickSystem.tick(player);
         com.myriad.combat.VanillaMeleeAttack.tickBuffered(player);
     }

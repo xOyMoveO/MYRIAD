@@ -1,5 +1,6 @@
 package com.myriad.character.skills.rivet;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityDamageFormula;
@@ -92,7 +93,7 @@ public final class ImpactHammer extends RivetSkill {
         if (AbilityRuntime.inputRecoveryRemaining(player, skill) > 0) return false;
         if (CHARGES.containsKey(player.getUUID())) return false;
 
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         CHARGES.put(player.getUUID(), new Charge(now, now + MAX_CHARGE_TICKS, KnockbackBuffer.impulseToken(player)));
         applyChargeSlow(player, true);
         data.setBuff(BUFF_Q_CHARGE, 1);
@@ -108,7 +109,7 @@ public final class ImpactHammer extends RivetSkill {
         applyChargeSlow(player, false);
         var data = PlayerDataProvider.get(player);
         data.setBuff(BUFF_Q_CHARGE, 0);
-        long held = Math.clamp(player.level().getGameTime() - ch.startedAt(), 0, MAX_CHARGE_TICKS);
+        long held = Math.clamp(DuelClock.now(player) - ch.startedAt(), 0, MAX_CHARGE_TICKS);
         float ratio = held <= WINDUP_TICKS ? 0f
                 : Math.clamp((held - WINDUP_TICKS) / (float) (MAX_CHARGE_TICKS - WINDUP_TICKS), 0f, 1f);
         int remainingWindup = held < WINDUP_TICKS ? (int) (WINDUP_TICKS - held) : 0;
@@ -144,7 +145,7 @@ public final class ImpactHammer extends RivetSkill {
             cancelCharge(player);
             return;
         }
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         long elapsed = Math.max(0, now - ch.startedAt());
         int pct = (int) Math.clamp(Math.round(elapsed * 100.0 / MAX_CHARGE_TICKS), 1, 100);
         data.setBuff(BUFF_Q_CHARGE, pct);

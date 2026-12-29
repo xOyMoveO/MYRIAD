@@ -2,6 +2,7 @@ package com.myriad.game.lobby;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.duel.DuelLobby;
 import com.myriad.game.ModState;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiMatchRuntime;
@@ -70,6 +71,7 @@ public final class AiLobbyManager {
         final Map<UUID, String> names = new HashMap<>();
         final Map<UUID, Long> switchCooldownUntil = new HashMap<>();
         final long createdTick;
+        final long sequence = DuelLobby.sequence();
         final long hardCapTick;
         long deadlineTick;
         boolean opposingHumansAlerted;
@@ -196,9 +198,10 @@ public final class AiLobbyManager {
         return activeInvite != null && activeInvite.contains(id);
     }
 
-    /** External queue fairness rule: blocked iff external >= 2 and external > inviteHumans (1v2 blocked, 1v1 & 2v2 ok). */
-    public static boolean blockedByExternalQueue(int inviteHumanCount, int externalPureQueueCount) {
-        return externalPureQueueCount >= 2 && externalPureQueueCount > inviteHumanCount;
+    static DuelLobby.Priority priority(long now) {
+        var invite = activeInvite;
+        if (invite == null || now < invite.deadlineTick) return null;
+        return new DuelLobby.Priority(invite.humanCount(), invite.deadlineTick, invite.sequence);
     }
 
     /** AI-specific route readiness check (independent of pure human arena readiness). */
@@ -225,8 +228,7 @@ public final class AiLobbyManager {
         if (gm == null || gm.getPhase() != GameManager.Phase.WAITING) return "occupied";
         if (!arenaReady) return "unready";
         if (!isAiRouteReady(server)) return "ai_route_missing";
-        if (QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) >= MatchArena.Mode.DUEL.teamSize * 2) return "queue_full";
-        if (QueueLobby.isProposalActive(MatchArena.Mode.DUEL)) return "proposal_active";
+        if (viewerId != null && DuelLobby.reserved(viewerId)) return "occupied";
         if (viewerId != null && activeInvite == null) {
             long now = server.overworld().getGameTime();
             long until = HOST_CANCEL_COOLDOWN_UNTIL.getOrDefault(viewerId, -1L);
@@ -235,8 +237,8 @@ public final class AiLobbyManager {
         return "";
     }
 
-    /** Called by QueueLobby BEFORE invite deadline lock whenever the pure 3v3 queue reaches 6 players. */
-    public static void cancelInviteForFullPureQueue(MinecraftServer server) {
+    /** Another roster actually locked one of our members. Unrelated waiters retain their place. */
+    static void cancelOverlappingInvite(MinecraftServer server) {
         if (activeInvite == null) return;
         cancelInvite(server, "message.myriad.ai_invite.cancelled_full_queue", false);
     }
@@ -276,10 +278,7 @@ public final class AiLobbyManager {
         return MULTIPLAYER_PREFS.get(playerId);
     }
 
-    /**
-     * Ticks invite lifecycle after QueueLobby has already prioritized any full 6-human queue and
-     * short-handed proposal checks.
-     */
+    /** Prune invalid invitations before QueueLobby compares eligible rosters. */
     public static void tick(MinecraftServer server, boolean arenaReady) {
         if (server == null) return;
         if (!HOST_CANCEL_COOLDOWN_UNTIL.isEmpty()) {
@@ -310,10 +309,6 @@ public final class AiLobbyManager {
                 return;
             }
         }
-        long now = server.overworld().getGameTime();
-        if (now >= activeInvite.deadlineTick) {
-            tryLockInvite(server);
-        }
     }
 
     /** Entry point for client C2S AiLobbyActionPayload packets (also callable from automated tests). */
@@ -324,24 +319,16 @@ public final class AiLobbyManager {
             sync(player);
             return false;
         }
-        if (PartyLobby.grouped(player.getUUID()) && !"refresh".equals(payload.action())) {
+        if ((PartyLobby.grouped(player.getUUID()) || DuelLobby.reserved(player.getUUID())) && !"refresh".equals(payload.action())) {
             setFeedback(player.getUUID(), "grouped");
             sync(player);
             return false;
         }
         boolean arenaReady = MatchArena.refreshReadiness(server);
-        // Always let full 6-human queue preempt before processing AI lobby actions.
-        if (QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) >= MatchArena.Mode.DUEL.teamSize * 2) {
-            QueueLobby.tick(server);
-            if (GameManager.get().getPhase() != GameManager.Phase.WAITING) {
-                setFeedback(player.getUUID(), "queue_full");
-                sync(player);
-                return false;
-            }
-        }
         // An input can arrive after the clock advances but before the next QueueLobby tick.
         // Never extend a completed invitation, or apply an old intent to the next invitation.
         if (activeInvite != null && payload.action().startsWith("invite_")
+                && !payload.action().equals("invite_leave")
                 && server.overworld().getGameTime() >= activeInvite.deadlineTick) {
             QueueLobby.tick(server);
             setFeedback(player.getUUID(), "stale_invite");
@@ -539,7 +526,7 @@ public final class AiLobbyManager {
         initialIds.add(host.getUUID());
         for (ServerPlayer co : coMembers) {
             if (co == null || server.getPlayerList().getPlayer(co.getUUID()) != co
-                    || gm.isParticipant(co.getUUID())
+                    || gm.isParticipant(co.getUUID()) || DuelLobby.reserved(co.getUUID())
                     || (RealmSession.isManaged() && !RealmSession.isMember(co.getUUID()))) {
                 continue;
             }
@@ -548,9 +535,7 @@ public final class AiLobbyManager {
             }
         }
 
-        // Note: external pure-queue fairness is adjudicated at lock time (tryLockInvite) rather than
-        // at creation time, because multiplayer clients always initiate solo (1 human) and allow other
-        // queued players (e.g. a 5-human pure queue) to join during the 15s voluntary invite window.
+        // Keep regular queue tickets until a confirmed roster actually acquires the slot.
         long now = server.overworld().getGameTime();
         InviteSession session = new InviteSession(
                 ++nextToken, host.getUUID(), host.getName().getString(), splitMode, parsed, now);
@@ -579,7 +564,7 @@ public final class AiLobbyManager {
     private static boolean eligibleGuest(MinecraftServer server, ServerPlayer player) {
         if (player instanceof AiHeroPlayer || !ModState.isActiveFor(player)
                 || server.getPlayerList().getPlayer(player.getUUID()) != player
-                || PartyLobby.grouped(player.getUUID()) || GameManager.get() == null
+                || PartyLobby.grouped(player.getUUID()) || DuelLobby.reserved(player.getUUID()) || GameManager.get() == null
                 || GameManager.get().getPhase() != GameManager.Phase.WAITING
                 || GameManager.get().isParticipant(player.getUUID()) || isSoloMode(server)
                 || MatchSpectators.watching(player) || com.myriad.game.intro.Trial.owns(player)) return false;
@@ -717,14 +702,9 @@ public final class AiLobbyManager {
         QueueLobby.notifyLobbyChanged();
     }
 
-    private static boolean tryLockInvite(MinecraftServer server) {
+    static boolean tryLockInvite(MinecraftServer server) {
         InviteSession session = activeInvite;
         if (session == null) return false;
-        // Pure 6-human queue always preempts unlocked AI invite (including exact same tick).
-        if (QueueLobby.pureQueueCount(MatchArena.Mode.DUEL) >= MatchArena.Mode.DUEL.teamSize * 2) {
-            cancelInviteForFullPureQueue(server);
-            return false;
-        }
         if (!ModState.isEnabled() || MatchArena.active() != MatchArena.Mode.DUEL
                 || !MatchArena.refreshReadiness(server) || !isAiRouteReady(server)) {
             cancelInvite(server, "message.myriad.ai_invite.cancelled_arena_invalid", false);
@@ -745,21 +725,6 @@ public final class AiLobbyManager {
             }
             online.put(id, sp);
             humans.add(sp);
-        }
-
-        // External pure queue fairness check at lock time: only count pure-queue players NOT in this invite.
-        Set<UUID> memberIdSet = new HashSet<>(memberIds);
-        int externalCount = 0;
-        for (UUID qid : QueueLobby.pureQueueMembers(MatchArena.Mode.DUEL)) {
-            if (!memberIdSet.contains(qid)) externalCount++;
-        }
-        if (blockedByExternalQueue(memberIds.size(), externalCount)) {
-            long now = server.overworld().getGameTime();
-            HOST_CANCEL_COOLDOWN_UNTIL.put(session.hostId, now + HOST_CANCEL_COOLDOWN_TICKS);
-            setFeedback(session.hostId, "external_queue_priority");
-            cancelInvite(server, Component.translatable("message.myriad.ai_invite.blocked_external_queue",
-                    memberIds.size(), externalCount));
-            return false;
         }
 
         UUID[] finalSlots = new UUID[AiLobbyConfig.TOTAL_SLOTS];

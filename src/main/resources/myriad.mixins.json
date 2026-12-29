@@ -5,6 +5,9 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "common.MatchMoveMixin",
+    "common.DuelTrackingMixin",
+    "common.DuelTrackingTickMixin",
+    "common.DuelEntityTickMixin",
     "common.ServerPresenceMixin",
     "common.StatusResponseMixin",
     "common.MatchTeleportMixin",

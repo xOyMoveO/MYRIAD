@@ -250,7 +250,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 if (escapeAim != null) return direct(escapeAim);
             }
             if (hero == CharacterType.TIANXING && ready(0) && now >= blinkRetryAfter) {
-                blinkAim = blinkPoint(player.position(), obs.arena().ownFountain());
+                Vec3 escape = obs.arena().ownFountain() != null ? obs.arena().ownFountain() : micro.moveGoal();
+                blinkAim = blinkPoint(player.position(), escape);
                 return direct(blinkAim);
             }
             if (obs.self().role().isRanged()) return aimAtEnemy(player, memory, null);
@@ -953,7 +954,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     // An escape is still useful outnumbered or at low HP. Try the retreat route if the
     // direct path home is blocked, without applying the offensive commitment checks.
     private Vec3 escapeDirection(AiHeroPlayer p, AiObservation obs, Vec3 route) {
-        Vec3 home = obs.arena().ownFountain();
+        Vec3 home = obs.arena().ownFountain() != null ? obs.arena().ownFountain() : route;
+        if (home == null) return null;
         Vec3 back = home.subtract(p.position()).multiply(1, 0, 1);
         if (escapePathOpen(p, obs, back)) return home.add(0, .5, 0);
         if (route == null || route.equals(home)) return null;
@@ -971,7 +973,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     /** Preflight may read static terrain and released barrier clues only. Actual dash collision
      * is still checked by the skill against current walls, barricades and bodies on every step. */
     public static boolean isDashPathOpen(AiHeroPlayer player, AiObservation obs, Vec3 landing) {
-        if (obs.unsafeDash(landing)) return false;
+        if (landing == null || !com.myriad.game.ai.engine.AiDuelTactics.permitsTravel(obs, landing)
+                || obs.unsafeDash(landing)) return false;
         Vec3 firstStep = landing.subtract(player.position()).scale(1.0 / 6.0);
         var area = player.getBoundingBox().expandTowards(firstStep);
         var level = player.level();
@@ -984,6 +987,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     /** True iff placing a wall between self/target does not cut off a low-HP retreating ally behind enemy lines. */
     public static boolean isWallPlacementAllySafe(AiObservation obs, Vec3 wallCenter) {
         Vec3 ownBase = obs.arena().ownFountain();
+        if (ownBase == null) return true;
         double wallToBase = wallCenter.distanceToSqr(ownBase);
         for (var ally : obs.allies()) {
             if (!ally.alive()) continue;

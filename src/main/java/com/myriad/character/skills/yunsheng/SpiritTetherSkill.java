@@ -193,7 +193,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
         boolean close = elapsed == TETHER_TICKS;
         var line = new AbilityVfxPayload(c.player.getId(), -1, 9, c.skill.index(),
                 AbilityVfxGeometry.BEAM, from, t.position().add(0, .8, 0), .09f, elapsed / (float) TETHER_TICKS,
-                close ? 8 : 5, c.now(), false);
+                close ? 8 : 5, c.wallTime(), false);
         AbilityVisuals.broadcast(c.player, line, viewer -> SpiritCues.clear(viewer, from)
                 && (viewer == t || viewer.hasLineOfSight(t) && VisionSystem.canSee(viewer, t)));
     }

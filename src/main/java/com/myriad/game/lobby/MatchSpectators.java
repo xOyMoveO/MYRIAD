@@ -2,6 +2,7 @@ package com.myriad.game.lobby;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.duel.Duels;
 import com.myriad.game.ModState;
 import com.myriad.game.VanillaSession;
 import com.myriad.game.ai.AiMatchRuntime;
@@ -25,6 +26,7 @@ public final class MatchSpectators {
     }
 
     public static boolean enter(ServerPlayer player) {
+        if (Duels.active()) return false;
         var manager = GameManager.get();
         return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && enter(player, manager, false);
     }
@@ -43,10 +45,17 @@ public final class MatchSpectators {
     }
 
     public static boolean canObserve(ServerPlayer player) {
+        if (Duels.active()) return false;
         var manager = GameManager.get();
         return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && eligible(player, manager)
                 && MatchArena.arenaLevel(player.level().getServer()) != null
                 && LaneSystem.crystalPoint(Faction.GUARDIAN) != null && LaneSystem.crystalPoint(Faction.DESTRUCTION) != null;
+    }
+
+    public static boolean enterDuel(ServerPlayer player) {
+        if (!Duels.open() || !eligible(player, GameManager.get())) return false;
+        return enterAt(player, com.myriad.game.duel.DuelArena.level(player.level().getServer()),
+                com.myriad.game.duel.DuelArena.stands(), 180);
     }
 
     private static boolean enter(ServerPlayer player, GameManager manager, boolean exhibition) {
@@ -59,6 +68,12 @@ public final class MatchSpectators {
                 (blue.getX() + red.getX()) * .5, Math.max(blue.getY(), red.getY()) + 12,
                 (blue.getZ() + red.getZ()) * .5);
 
+        return enterAt(player, arena, destination, 0);
+    }
+
+    private static boolean enterAt(ServerPlayer player, net.minecraft.server.level.ServerLevel arena,
+                                   Vec3 destination, float yaw) {
+        if (arena == null) return false;
         player.closeContainer();
         player.setCamera(player);
         EntityState.data(player).putInt(PREVIOUS_MODE, player.gameMode.getGameModeForPlayer().getId());
@@ -66,7 +81,7 @@ public final class MatchSpectators {
         try {
             player.setGameMode(GameType.SPECTATOR);
             moved = player.isSpectator() && player.teleportTo(arena, destination.x, destination.y, destination.z,
-                    Set.of(), 0, 35, false);
+                    Set.of(), yaw, 35, false);
             if (!moved) return false;
         } finally {
             if (!moved) restoreMode(player);

@@ -85,6 +85,10 @@ public final class DeathEventSystem {
                 return true;
             }
             if (!matchVoid && com.myriad.character.skills.huzuo.Solo.intercept(player, creditedKiller(player,source.getEntity()))) return true;
+            if (com.myriad.game.duel.Duels.participant(player.getUUID())) {
+                com.myriad.game.duel.DuelCombat.died(player, source.getEntity());
+                return true;
+            }
             long deathTick = player.level().getGameTime();
             Long previousDeath = LAST_PLAYER_DEATH_EVENT.put(player.getUUID(), deathTick);
             if (previousDeath != null && deathTick - previousDeath <= 10L) {

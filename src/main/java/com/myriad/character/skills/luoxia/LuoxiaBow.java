@@ -1,5 +1,6 @@
 package com.myriad.character.skills.luoxia;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.ActionTime;
@@ -90,19 +91,19 @@ public final class LuoxiaBow {
     public static boolean inSweetSpot(ServerPlayer p) {
         State state = STATES.get(p);
         if (state == null || state.draw == null || state.level != p.level()) return false;
-        return isSweetSpotActive(state, p.level().getGameTime());
+        return isSweetSpotActive(state, DuelClock.now(p));
     }
 
     public static boolean hasInstantSweetSpot(ServerPlayer p) {
         State state = STATES.get(p);
-        return state != null && state.instantSweetUntil > p.level().getGameTime();
+        return state != null && state.instantSweetUntil > DuelClock.now(p);
     }
 
     static void grantInstantSweetSpot(ServerPlayer p, int ticks) {
         if (p == null || ticks <= 0 || !AbilityRuntime.valid(p)
                 || !LuoxiaRework.ID.equals(PlayerDataProvider.get(p).getCharacterId())) return;
         State state = STATES.computeIfAbsent(p, ignored -> new State());
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         boolean wasActive = state.instantSweetUntil > now;
         long until = now + ticks;
         if (until > state.instantSweetUntil) state.instantSweetUntil = until;
@@ -117,7 +118,7 @@ public final class LuoxiaBow {
     static void grantTempAttackSpeed(ServerPlayer p, double bonus, int ticks) {
         if (p == null || ticks <= 0 || bonus <= 0) return;
         State state = STATES.computeIfAbsent(p, ignored -> new State());
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         state.tempAsUntil = Math.max(state.tempAsUntil, now + ticks);
         var attr = p.getAttribute(ModAttributes.ATTACK_SPEED);
         if (attr != null) {
@@ -172,7 +173,7 @@ public final class LuoxiaBow {
     }
 
     private static void drawPose(ServerPlayer p, State state) {
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         double work = Math.min(state.draw.completed(), state.maximum);
         int flags = poseFlags(state, now);
         LuoxiaBowPose.send(p, state.gesture, passive(state), Phase.DRAW, work,
@@ -202,7 +203,7 @@ public final class LuoxiaBow {
         if (token <= 0 || (action != PRESS && action != RELEASE && action != CANCEL)) return;
         if (!LuoxiaRework.ID.equals(PlayerDataProvider.get(p).getCharacterId())) return;
         State state = STATES.computeIfAbsent(p, ignored -> new State());
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         if (action == PRESS) {
             if (token <= state.gesture || state.draw != null) return;
             state.gesture = token;
@@ -272,7 +273,7 @@ public final class LuoxiaBow {
             ShotContext previous = ACTIVE_SHOT.get();
             ACTIVE_SHOT.set(shot);
             try {
-                DamageCalc.dealBasicDamage(p, target, damage, DamageCalc.Kind.PHYSICAL);
+                DamageCalc.dealBasicDamage(c.player, target, damage, DamageCalc.Kind.PHYSICAL);
             } finally {
                 if (previous == null || previous == ShotContext.NONE) ACTIVE_SHOT.remove();
                 else ACTIVE_SHOT.set(previous);
@@ -310,7 +311,7 @@ public final class LuoxiaBow {
     public static void tick(ServerPlayer p) {
         State state = STATES.get(p);
         if (state == null) return;
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         if (state.tempAsUntil > 0 && now >= state.tempAsUntil) {
             state.tempAsUntil = 0;
             var attr = p.getAttribute(ModAttributes.ATTACK_SPEED);
@@ -411,6 +412,18 @@ public final class LuoxiaBow {
         var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(FULL_WALK);
         if (p.isUsingItem() && p.getUseItem().is(com.myriad.registry.ModItems.GUIXIA_BOW.get())) p.stopUsingItem();
+    }
+
+    static <T> void moveState(Map<ServerPlayer,T> map, ServerPlayer previous, ServerPlayer player) {
+        T state = map.remove(previous);
+        if (state != null) map.put(player, state);
+    }
+
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        moveState(STATES, previous, player);
+        DuskMark.reconnect(previous, player);
+        FeatherBurst.reconnect(previous, player);
+        ThousandFeathers.reconnect(previous, player);
     }
 
     public static void clear(ServerPlayer p) {

@@ -687,6 +687,7 @@ public final class AiNavigator {
     }
 
     boolean canEvade(AiHeroPlayer player, AiObservation obs, Vec3 from, Vec3 to, long now) {
+        if (!AiDuelTactics.permitsTravel(obs, to)) return false;
         var level = player.level();
         var grid = AiArenaNavGrid.active();
         boolean avoidTowers = !insideEnemyTowerRing(from, obs);

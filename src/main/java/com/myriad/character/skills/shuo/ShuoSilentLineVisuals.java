@@ -64,7 +64,7 @@ public final class ShuoSilentLineVisuals {
                 var at=part.from.lerp(part.to,distance/span);
                 var dir=part.to.subtract(part.from).normalize();
                 ShuoVisuals.send(cast.player,ShuoVisuals.recipe(cast.player.getId(),-1,6,ShuoSkillVfx.ECHO,
-                        at,at.add(dir),i/(float)(count-1),9,cast.now()));
+                        at,at.add(dir),i/(float)(count-1),9,cast.wallTime()));
                 break;
             }
         }
@@ -79,10 +79,10 @@ public final class ShuoSilentLineVisuals {
     }
     private void moon(int signal,int life){
         var first=segments.getFirst();
-        ShuoVisuals.send(cast.player,ShuoVisuals.recipe(cast.player.getId(),-1,6,signal,first.from,first.to,1,life,cast.now()));
+        ShuoVisuals.send(cast.player,ShuoVisuals.recipe(cast.player.getId(),-1,6,signal,first.from,first.to,1,life,cast.wallTime()));
     }
     private void send(Segment segment,int signal,int life){
         ShuoVisuals.send(cast.player,new AbilityVfxPayload(cast.player.getId(),-1,10,6,
-                com.myriad.character.ability.AbilityVfxGeometry.BEAM,segment.from,segment.to,.9f,signal,life,cast.now(),false,segment.instance));
+                com.myriad.character.ability.AbilityVfxGeometry.BEAM,segment.from,segment.to,.9f,signal,life,cast.wallTime(),false,segment.instance));
     }
 }

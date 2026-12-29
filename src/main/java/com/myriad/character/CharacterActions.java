@@ -33,6 +33,7 @@ public final class CharacterActions {
 
     /** 选择角色（UI 与 /myriad char 命令共用）：每个角色仅一人可选，校验后设置并同步 */
     public static void chooseCharacter(ServerPlayer player, CharacterType type) {
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())) return;
         if (com.myriad.game.intro.Trial.owns(player)) return;
         if (!ModState.isActiveFor(player)) {
             player.sendSystemMessage(Component.translatable("message.myriad.mod_off"));
@@ -106,6 +107,7 @@ public final class CharacterActions {
      * 小技能最高 4 级；大招在角色 4/8/12 级解锁升级，最高 3 级；
      * 单个技能等级不能超过其他技能等级之和（防止只加一个技能）。 */
     public static void upgradeSkill(ServerPlayer player, String skillId) {
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())) return;
         if (!ModState.isActiveFor(player)) {
             return;
         }

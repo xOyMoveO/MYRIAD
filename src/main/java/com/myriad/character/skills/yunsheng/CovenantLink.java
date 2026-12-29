@@ -1,5 +1,6 @@
 package com.myriad.character.skills.yunsheng;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -132,7 +133,7 @@ public final class CovenantLink {
         }
         State s = state(owner);
         s.allyId = ally.getUUID();
-        syncHud(owner, s, owner.level().getGameTime());
+        syncHud(owner, s, DuelClock.now(owner));
         return true;
     }
 
@@ -175,7 +176,7 @@ public final class CovenantLink {
     /** 注册 E-A 回音界标（8 秒空中铃台）。 */
     public static void placeBeacon(ServerPlayer owner, Vec3 center, int durationTicks) {
         State s = state(owner);
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         s.beaconPos = center;
         s.beaconUntil = now + durationTicks;
         s.syncedBeacon = -1;
@@ -186,7 +187,7 @@ public final class CovenantLink {
     public static Vec3 activeBeacon(ServerPlayer owner) {
         State s = STATES.get(owner.getUUID());
         if (s == null || s.beaconPos == null) return null;
-        if (owner.level().getGameTime() >= s.beaconUntil) {
+        if (DuelClock.now(owner) >= s.beaconUntil) {
             s.beaconPos = null;
             s.beaconUntil = 0;
             return null;
@@ -207,7 +208,7 @@ public final class CovenantLink {
             pos = origin.add(delta.normalize().scale(dist));
         }
         State s = state(owner);
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         s.tempBellPos = pos;
         s.tempBellUntil = now + TEMP_BELL_TICKS;
         PlayerDataProvider.get(owner).setBuff(BUFF_TEMP, TEMP_BELL_TICKS);
@@ -220,7 +221,7 @@ public final class CovenantLink {
     public static Vec3 activeTempBell(ServerPlayer owner) {
         State s = STATES.get(owner.getUUID());
         if (s == null || s.tempBellPos == null) return null;
-        if (owner.level().getGameTime() >= s.tempBellUntil) {
+        if (DuelClock.now(owner) >= s.tempBellUntil) {
             s.tempBellPos = null;
             s.tempBellUntil = 0;
             return null;
@@ -336,7 +337,7 @@ public final class CovenantLink {
     /** 开启 U-B 二段「同舟牵引」4 秒窗口。 */
     public static void openRescueWindow(ServerPlayer owner, int windowTicks, float shieldAmount, int shieldTicks) {
         State s = state(owner);
-        long now = owner.level().getGameTime();
+        long now = DuelClock.now(owner);
         s.rescueUntil = now + windowTicks;
         s.rescueShieldAmount = shieldAmount;
         s.rescueShieldTicks = shieldTicks;
@@ -346,7 +347,7 @@ public final class CovenantLink {
 
     public static boolean canRecastRescue(ServerPlayer owner) {
         State s = STATES.get(owner.getUUID());
-        return s != null && s.rescueUntil > owner.level().getGameTime() && s.activePull == null;
+        return s != null && s.rescueUntil > DuelClock.now(owner) && s.activePull == null;
     }
 
     /** 执行 U-B 二段：优先 0.4s 云光牵引 18 格内契约队友至身旁 1.5 格；否则返回 false 走单人 6 格撤步兜底。 */
@@ -364,7 +365,7 @@ public final class CovenantLink {
         s.activePull = new PullTask(ally.getUUID(), ally.position(), dest,
                 s.rescueShieldAmount, s.rescueShieldTicks, cast.skill);
         var pullCue = new AbilityVfxPayload(cast.player.getId(), -1, 9, cast.skill.index(), AbilityVfxGeometry.BEAM,
-                ally.position().add(0, .9, 0), dest.add(0, .9, 0), .14f, 1, PULL_TICKS, cast.now(), false);
+                ally.position().add(0, .9, 0), dest.add(0, .9, 0), .14f, 1, PULL_TICKS, cast.wallTime(), false);
         AbilityVisuals.broadcast(cast.player, pullCue, viewer -> sees(viewer, ally) && SpiritCues.clear(viewer, pullCue.to()));
         cast.player.level().playSound(null, cast.player.getX(), cast.player.getY(), cast.player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.85F, 1.4F);
@@ -377,7 +378,7 @@ public final class CovenantLink {
         State s = STATES.get(owner.getUUID());
         if (s != null) {
             s.rescueUntil = 0;
-            syncHud(owner, s, owner.level().getGameTime());
+            syncHud(owner, s, DuelClock.now(owner));
         }
         PlayerDataProvider.get(owner).setBuff(BUFF_UB_RECAST, 0);
     }
@@ -431,7 +432,7 @@ public final class CovenantLink {
             return;
         }
         State s = STATES.get(player.getUUID());
-        long now = player.level().getGameTime();
+        long now = DuelClock.now(player);
         if (s == null) {
             if (data.getBuff(BUFF_TEMP) != 0 || data.getBuff(BUFF_STATE) != 0 || data.getBuff(BUFF_BEACON) != 0 || data.getBuff(BUFF_UB_RECAST) != 0) {
                 data.setBuff(BUFF_STATE, 0);
@@ -535,7 +536,7 @@ public final class CovenantLink {
 
     private static void clasp(ServerPlayer owner, ServerPlayer end, int signal, long now) {
         var packet = new AbilityVfxPayload(owner.getId(), end.getId(), 9, 2, AbilityVfxGeometry.SEAL,
-                end.position(), end.position().add(0, 0, 1), .48f, signal, 4, now, false);
+                end.position(), end.position().add(0, 0, 1), .48f, signal, 4, owner.level().getGameTime(), false);
         AbilityVisuals.broadcast(owner, packet, viewer -> sees(viewer, end));
     }
 
@@ -553,7 +554,7 @@ public final class CovenantLink {
                 if (active && owner.hasLineOfSight(ally)) {
                     var line = new AbilityVfxPayload(owner.getId(), -1, 9, q.index(), AbilityVfxGeometry.BEAM,
                             owner.position().add(0, .85, 0), ally.position().add(0, .85, 0),
-                            .04f, now < s.castingUntil ? 2 : 0, 4, now, false);
+                            .04f, now < s.castingUntil ? 2 : 0, 4, owner.level().getGameTime(), false);
                     AbilityVisuals.broadcast(owner, line, viewer -> sees(viewer, owner) && sees(viewer, ally));
                 }
             }

@@ -1,5 +1,6 @@
 package com.myriad.character.skills.sulan;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.character.ability.AbilityDamageFormula;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
@@ -293,7 +294,7 @@ public final class GaleThrustSkill extends AbilitySkill {
         }
         if (locked == null) return null;
         WindEyes.EyeRef selected = WindEyes.selectFirstOnSegment(refs, from, to,
-                WindEyes.TRIGGER_RADIUS, p.level().getGameTime(), 0);
+                WindEyes.TRIGGER_RADIUS, DuelClock.now(p), 0);
         return selected == null ? null : locked;
     }
 
@@ -317,7 +318,7 @@ public final class GaleThrustSkill extends AbilitySkill {
 
     private static void openWindow(Cast c, Chain ch, int nextStage) {
         ServerPlayer p = c.player;
-        long now = p.level().getGameTime();
+        long now = DuelClock.now(p);
         ch.windowEnd = now + RECAST_WINDOW_TICKS;
         ch.nextStage = nextStage;
         ch.pending = false;
@@ -332,8 +333,8 @@ public final class GaleThrustSkill extends AbilitySkill {
     }
 
     private static void startTicker(Cast c, long tickerId) {
-        final ServerPlayer p = c.player;
         c.whileActive(RECAST_WINDOW_TICKS + 64, age -> {
+            final ServerPlayer p = c.player;
             Chain ch = CHAINS.get(p.getUUID());
             if (ch == null || ch.tickerSeq != tickerId) return false;
             if (!AbilityRuntime.valid(p) || !"sulan".equals(PlayerDataProvider.get(p).getCharacterId())) {
@@ -341,7 +342,7 @@ public final class GaleThrustSkill extends AbilitySkill {
                 return false;
             }
             PlayerData d = PlayerDataProvider.get(p);
-            long now = p.level().getGameTime();
+            long now = DuelClock.now(p);
             boolean controlled = d.getBuff("g1_stun") > 0 || d.getBuff("g1_root") > 0
                     || SilenceSystem.isSilenced(p)
                     || KnockbackBuffer.impulseToken(p) != ch.impulse;
@@ -429,7 +430,7 @@ public final class GaleThrustSkill extends AbilitySkill {
         Chain ch = CHAINS.get(p.getUUID());
         if (ch == null) return false;
         if (ch.pending) return true;
-        return ch.windowEnd > 0 && p.level().getGameTime() < ch.windowEnd;
+        return ch.windowEnd > 0 && DuelClock.now(p) < ch.windowEnd;
     }
 
     /** Live input-window remaining ticks for HUD/preview; 0 when closed. */
@@ -437,7 +438,7 @@ public final class GaleThrustSkill extends AbilitySkill {
         if (p == null) return 0;
         Chain ch = CHAINS.get(p.getUUID());
         if (ch == null || ch.pending || ch.windowEnd <= 0) return 0;
-        long remaining = ch.windowEnd - p.level().getGameTime();
+        long remaining = ch.windowEnd - DuelClock.now(p);
         return (int) Math.clamp(remaining, 0, RECAST_WINDOW_TICKS);
     }
 
@@ -542,7 +543,7 @@ public final class GaleThrustSkill extends AbilitySkill {
         List<WindEyes.EyeRef> refs = new ArrayList<>(active.size());
         for (WindEyes.Eye eye : active) refs.add(eye.ref());
         WindEyes.EyeRef selected = findReachableEyeOnClippedSegment(
-                player.level(), player, refs, from, to, RANGE, player.level().getGameTime());
+                player.level(), player, refs, from, to, RANGE, DuelClock.now(player));
         if (selected == null) return null;
         for (WindEyes.Eye eye : active) {
             if (eye.id() == selected.id()) return eye;

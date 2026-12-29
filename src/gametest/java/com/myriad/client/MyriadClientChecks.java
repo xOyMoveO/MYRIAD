@@ -31,6 +31,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
         checks.put("objective_plates", ObjectivePlateChecks::verify);
         checks.put("draft_composition", com.myriad.client.gui.lobby.DraftCompositionChecks::verify);
         checks.put("archive_diagrams", com.myriad.client.gui.lobby.ArchiveDiagramChecks::verify);
+        checks.put("duel_build", com.myriad.client.gui.lobby.DuelBuildClientChecks::verify);
         checks.put("mvp_contributions", com.myriad.client.gui.ResultMetricsChecks::verify);
         checks.put("world_library", com.myriad.client.gui.astral.WorldLibraryChecks::verify);
         if (!Boolean.getBoolean("myriad.fenjueClientTest")) {

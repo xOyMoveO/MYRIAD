@@ -1,4 +1,5 @@
 package com.myriad.character.skills.keheng;
+import com.myriad.game.duel.DuelClock;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.combat.effect.SilenceSystem;
@@ -209,9 +210,10 @@ public final class KehengTimeFields {
         }
         KehengAudio.playAt(f.cast.player.level(),f.center(),"echo",0.65f,0.85f);
     }
-    public static void tick(ServerLevel level){long now=level.getGameTime();
+    public static void tick(ServerLevel level){
         for(var f:new ArrayList<>(FIELDS)){
-            if(f.cast.player.level()!=level)continue;
+            if(f.cast.player.level()!=level || com.myriad.game.duel.DuelCombat.frozen(f.cast.player))continue;
+            long now = f.cast.now();
             if(f.lastTick==now)continue;f.lastTick=now;
             if(!AbilityRuntime.valid(f.cast.player)||!"keheng".equals(PlayerDataProvider.get(f.cast.player).getCharacterId())){remove(f);continue;}
             if(f.follows&&f.interrupted()||f.corridor&&(!AbilityRuntime.channeling(f.cast.player)||f.interrupted())){remove(f);continue;}
@@ -240,8 +242,10 @@ public final class KehengTimeFields {
             if(now==f.begins||now%3==0){if(f.corridor)KehengVisuals.corridor(f.cast,f.origin,f.origin.add(f.direction.scale(f.length())),f.radius,f.visual);else KehengVisuals.field(f.cast,f.center(),f.radius,f.follows,now-f.begins,f.visual);}
             boolean inside=!f.corridor&&f.contains(f.cast.player.position());if(inside&&!f.inside)ConstantStepSkill.entered(f.cast.player);f.inside=inside;
         }
-        NEEDLES.removeIf(n->n.cast.player.level()!=n.target.level()||!n.target.isAlive()||now>=n.until||!AbilityRuntime.valid(n.cast.player));
-        CLEANSED.entrySet().removeIf(e->e.getValue()<=now);
+        NEEDLES.removeIf(n -> !com.myriad.game.duel.DuelCombat.frozen(n.cast.player)
+                && (n.cast.player.level() != n.target.level() || !n.target.isAlive()
+                || n.cast.now() >= n.until || !AbilityRuntime.valid(n.cast.player)));
+        CLEANSED.entrySet().removeIf(e -> e.getValue() <= DuelClock.at(e.getKey(), level.getGameTime()));
     }
     public static void needle(AbilityRuntime.Cast c,LivingEntity t,double rate){
         needle(c, t, rate, 0);
@@ -258,7 +262,7 @@ public final class KehengTimeFields {
     }
     public static void cleanse(ServerPlayer p, boolean grace){
         NEEDLES.removeIf(n -> n.target == p);
-        if (grace) CLEANSED.put(p.getUUID(), p.level().getGameTime() + 15);
+        if (grace) CLEANSED.put(p.getUUID(), DuelClock.now(p) + 15);
         refreshActor(p, false);
     }
     private static boolean susceptible(ServerPlayer p,long now){
@@ -270,9 +274,10 @@ public final class KehengTimeFields {
         refreshActor(p, true);
     }
     private static void refreshActor(ServerPlayer p, boolean applyFields){
+        if (com.myriad.game.duel.DuelCombat.frozen(p)) return;
         ACTORS.put(p.getUUID(),p);var previous=PUBLISHED.remove(p.getUUID());
         if(previous!=null)for(var source:previous)ActionTime.remove(p.getUUID(),source.owner,source.key);
-        long now=p.level().getGameTime();var sources=new ArrayList<Published>();
+        long now=DuelClock.now(p);var sources=new ArrayList<Published>();
         if(susceptible(p,now)){
             for(var n:NEEDLES)if(n.target==p&&now<n.until&&SkillTargets.enemy(n.cast.player,p)){
                 ActionTime.apply(p.getUUID(),n.cast.player.getUUID(),n.key,n.rate,n.until);sources.add(new Published(n.cast.player.getUUID(),n.key,n.rate));
@@ -441,6 +446,10 @@ public final class KehengTimeFields {
             if (n.cast.player == keheng && n.target == target && now < n.until) return true;
         }
         return isTargetInOwnField(keheng, target, now);
+    }
+    public static void reconnect(ServerPlayer previous, ServerPlayer player) {
+        ACTORS.replace(player.getUUID(), previous, player);
+        NEEDLES.replaceAll(n -> n.target == previous ? new Needle(n.cast,player,n.rate,n.until,n.key) : n);
     }
     public static void clear(ServerPlayer p){
         for(var f:new ArrayList<>(FIELDS))if(f.cast.player==p)remove(f,false,true);

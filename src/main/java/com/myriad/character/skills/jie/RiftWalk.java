@@ -1,5 +1,6 @@
 package com.myriad.character.skills.jie;
 
+import com.myriad.game.duel.DuelClock;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.character.ability.AbilityRuntime;
@@ -95,7 +96,7 @@ final class RiftWalk extends JieRework.Art {
 
     static void reward(ServerPlayer p, JieState s) {
         var d=PlayerDataProvider.get(p);
-        s.crescentUntil=p.level().getGameTime()+60;
+        s.crescentUntil=DuelClock.now(p)+60;
         s.comboUntil=s.crescentUntil;
         d.setBuff("jie_crescent",60);
         JieAudio.pose(p,Move.ECHO,11);
@@ -134,7 +135,7 @@ final class RiftWalk extends JieRework.Art {
     /** Send a world-anchored Jie VFX packet to viewers on the same layer even while Jie is hidden in the rift. */
     static void emitLayerVfx(Cast c, int kind, Vec3 from, Vec3 to, double radius, double angle, int life) {
         var packet = new com.myriad.network.payload.AbilityVfxPayload(c.player.getId(), -1, 16, c.skill.index(),
-                kind, from, to, (float) radius, (float) angle, life, c.now(), false, 0);
+                kind, from, to, (float) radius, (float) angle, life, c.wallTime(), false, 0);
         if (!packet.valid()) return;
         double limit = Math.pow(48 + radius, 2);
         var layer = SolitarySky.layer(c.player);
@@ -166,7 +167,7 @@ final class RiftWalk extends JieRework.Art {
 
     static final class Trip {
         final Cast c;
-        final ServerPlayer p;
+        ServerPlayer p;
         final long expires;
         final ArrayDeque<Vec3> trail = new ArrayDeque<>();
         Vec3 exit, velocity;

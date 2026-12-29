@@ -199,6 +199,7 @@ public final class AiProgressionManager {
             AiObservation obs,
             AiActionGateway actions,
             long now) {
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())) return;
         int seatSlot = seat == null ? 0 : Math.floorMod(seat.seatIndex(), 10);
         if (Math.floorMod(now, 10L) != seatSlot || now - lastProgressTick < 10L) return;
         PlayerData data = PlayerDataProvider.get(player);
@@ -388,6 +389,21 @@ public final class AiProgressionManager {
             actions.useSupplyBelt(player, UseSupplyPayload.ITEM_TRUE_SIGHT_CHARM);
             return;
         }
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())) {
+            // Reserve the one snare for a visible approach, or our last contact while withdrawing.
+            // The actual placement must still be legal from the current body and viewing direction.
+            if (obs.self().hasTrapItem() && !obs.self().stunned() && !obs.self().casting()
+                    && !obs.self().dashing() && lastContact != null && now - contactTick <= 24
+                    && obs.self().pos().distanceToSqr(lastContact) <= 81) {
+                var point = TacticalSupplySystem.resolveTrapPlacement(player.level(), player);
+                if (point != null && com.myriad.game.duel.DuelArena.inside(point)
+                        && point.distanceToSqr(lastContact) <= 25
+                        && actions.useSupplyBelt(player, UseSupplyPayload.ITEM_SPIRIT_SNARE).accepted()) {
+                    lastSupplyUseTick = now;
+                }
+            }
+            return;
+        }
         // Only place scout_totem in real contested/fog-of-war locations (Rift Crab, jungle chokepoints, mid river),
         // NEVER beside own fountain, own crystal, or under own towers (which already grant permanent vision!).
         if (obs.scouting().brushes().isEmpty() && now >= retryWardAt
@@ -406,6 +422,12 @@ public final class AiProgressionManager {
         boolean antiStealth = obs.arena().enemyTeamHasStealthHero() && lastSeenStealthThreat != now
                 && (now - lastSeenStealthThreat <= 32
                         || self.currentBrushId() != null && !self.currentBrushId().isBlank() && !noCloseEnemy(obs, 18));
+        if (com.myriad.game.duel.Duels.participant(player.getUUID())) {
+            // Only the revealed role, last contact and public ring can justify a detector.
+            return !self.stunned() && !self.casting() && !self.dashing() && !player.isUsingItem()
+                    && (antiStealth || obs.arena().enemyTeamHasStealthHero() && obs.visibleEnemies().isEmpty()
+                            && (self.currentBrushId() != null || obs.arena().matchElapsedTicks() >= 1540));
+        }
         if (obs.scouting().brushes().isEmpty()) return antiStealth;
         if (self.stunned() || self.dashing() || self.casting() || player.isUsingItem()
                 || RecallSystem.isChanneling(player) || intent != null && intent.protectConcealment()) return false;
@@ -588,6 +610,12 @@ public final class AiProgressionManager {
                 FirstGroupGrowth.movementSpeedPerPoint(elapsed)) == null;
     }
 
+    /** Public matchup knowledge shared by lobby bots and the arena, independent of private builds. */
+    public static boolean expectsMagicDamage(CharacterType hero) {
+        var role = AiHeroPool.roleOf(hero);
+        return role == AiHeroPool.Role.MAGE || role == AiHeroPool.Role.SUPPORT || hero == CharacterType.TIANXING;
+    }
+
     private AttributeSpecializations.Option specializationFor(String attr, MatchSeat seat) {
         if ("defense".equals(attr) && seat != null) {
             // Adapt armor (STEELBONE) vs magic resist (SPIRIT_ARMOR) to actual enemy damage composition!
@@ -597,8 +625,7 @@ public final class AiProgressionManager {
                 if (s.faction() == seat.faction()) continue;
                 CharacterType t = CharacterType.byId(s.lockedCharacterId());
                 if (t == null) continue;
-                AiHeroPool.Role r = AiHeroPool.roleOf(t);
-                if (r == AiHeroPool.Role.MAGE || r == AiHeroPool.Role.SUPPORT || t == CharacterType.TIANXING) {
+                if (expectsMagicDamage(t)) {
                     magicCount++;
                 } else {
                     physCount++;
