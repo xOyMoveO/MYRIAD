@@ -2,6 +2,7 @@ package com.myriad.client;
 
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.character.ability.AbilityFormulaText;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.gui.choice.SkillChoiceInteraction;
@@ -260,6 +261,33 @@ public final class SkillChoiceUiChecks {
         }
     }
 
+    private static void verifyTemplate(GameTestHelper h, AbilitySkill skill, String source, String template,
+                                       boolean description) {
+        if (!template.contains("{") && !template.contains("}")) return;
+        for (int rank = skill.baseAvailable() ? 0 : 1; rank <= skill.maxRank(); rank++) {
+            String resolved = skill.resolveDescriptionFields(template, rank);
+            if (description)
+                resolved = skill.resolveSupportText(resolved, rank, FirstGroupGrowth.baselineSpellPower(), 0);
+            h.assertTrue(!resolved.contains("{") && !resolved.contains("}"),
+                    "Unresolved skill field in " + source + " for " + skill.getId() + " rank " + rank + ": " + resolved);
+        }
+    }
+
+    private static void verifyLocalizedFields(GameTestHelper h, AbilitySkill skill, JsonObject language, String locale) {
+        for (String suffix : List.of(".desc", ".description", ".hover.fields", ".hover.limit", ".guide_cooldown")) {
+            String key = skill.nameKey() + suffix;
+            if (language.has(key))
+                verifyTemplate(h, skill, locale + "/" + key, language.get(key).getAsString(),
+                        suffix.equals(".desc") || suffix.equals(".description"));
+        }
+        // rainbowArtilleryLine uses the selected stance as the field provider, not the Q skill.
+        if (skill.getId().equals("yike_fixed_artillery") || skill.getId().equals("yike_mobile_array")) {
+            String key = "skill.myriad.yike_rainbow_shell.hover.artillery";
+            h.assertTrue(language.has(key), "Missing " + locale + "/" + key);
+            verifyTemplate(h, skill, locale + "/" + key, language.get(key).getAsString(), false);
+        }
+    }
+
     private static void verifyHoverResources(GameTestHelper h) {
         var stats = jsonResource("skill_choice/metrics");
         var english = jsonResource("lang/en_us");
@@ -280,6 +308,9 @@ public final class SkillChoiceUiChecks {
             for (var skill : FirstGroupSkills.candidates(role)) {
                 String id = skill.getId();
                 String prefix = "skill.myriad." + id + ".hover.";
+                verifyTemplate(h, skill, "role_rework", skill.definition().description(), true);
+                verifyLocalizedFields(h, skill, chinese, "zh_cn");
+                verifyLocalizedFields(h, skill, english, "en_us");
                 if (!skill.singleTargetTotalKey().isEmpty()) {
                     String key = skill.singleTargetTotalKey();
                     h.assertTrue(chinese.has(key) && english.has(key), "Both languages label the same-target total: " + id);
@@ -299,8 +330,7 @@ public final class SkillChoiceUiChecks {
                                     && english.has(prefix + "fields"), "Named mechanic fields replace metrics for " + id);
                     for (var language : List.of(chinese, english)) {
                         String template = language.get(prefix + "fields").getAsString();
-                        h.assertTrue(template.contains("{") && !skill.resolveDescriptionFields(template, 1).contains("{"),
-                                "All named fields resolve to live values: " + id);
+                        h.assertTrue(template.contains("{"), "Named mechanic template uses live fields: " + id);
                     }
                     continue;
                 }

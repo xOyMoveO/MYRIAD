@@ -7,6 +7,8 @@ import com.myriad.character.skills.chixiao.ChixiaoValor;
 import com.myriad.character.skills.chixiao.CrimsonParrySkill;
 import com.myriad.character.skills.chixiao.MountainCleaveSkill;
 import com.myriad.character.skills.hanze.IceBarriers;
+import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.luoxia.LuoxiaRework;
 import com.myriad.character.skills.tianxing.ThunderArcSkill;
 import com.myriad.character.skills.tianxing.ThunderResonanceSkill;
 import com.myriad.character.skills.tianxing.ThunderSlashSkill;
@@ -14,6 +16,7 @@ import com.myriad.character.skills.xuanchen.PairedPortalSkill;
 import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.HeroProjectileTuning;
+import com.myriad.combat.MagicBullet;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
@@ -71,7 +74,7 @@ public final class AiHeroDecisionsChecks {
             suite.check(gm.getPhase() == GameManager.Phase.PLAYING, "playing");
             for (var ai : AiMatchRuntime.aiPlayers()) ai.setPos(403.5, 64, 92.5);
             var healer = hero("qingluo");
-            for (int x = 322; x <= 340; x++) {
+            for (int x = 322; x <= 350; x++) {
                 healer.level().setBlockAndUpdate(new BlockPos(x, 63, 92), Blocks.STONE.defaultBlockState());
                 for (int y = 64; y <= 66; y++) {
                     healer.level().setBlockAndUpdate(new BlockPos(x, y, 92), Blocks.AIR.defaultBlockState());
@@ -89,6 +92,7 @@ public final class AiHeroDecisionsChecks {
             checkGrove(suite, healer, hero("chixiao"), hero("fenjue"), now + 400);
             checkMarkerTurn(suite, now + 600);
             checkIceCover(suite, healer, hero("hanze"), hero("fenjue"), now + 1000);
+            checkPressure(suite, now + 1200);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -102,6 +106,89 @@ public final class AiHeroDecisionsChecks {
 
     private static MatchSeat.Spec ai(Faction side, String hero) {
         return MatchSeat.Spec.ai(side, AiDifficulty.NORMAL, AiStatAssist.NONE, hero);
+    }
+
+    private static void checkPressure(ArenaFixtureChecks.Suite suite, long now) {
+        suite.clock(now);
+        for (var p : AiMatchRuntime.aiPlayers()) {
+            AbilityRuntime.clear(p);
+            p.motion().clearLifeState();
+            p.setPos(403.5, 64, 92.5);
+            p.setDeltaMovement(Vec3.ZERO);
+            p.setHealth(p.getMaxHealth());
+            var data = PlayerDataProvider.get(p);
+            data.setSkillPoints(0);
+            data.getSkillLevels().keySet().forEach(skill -> data.setCooldown(skill, 180));
+        }
+        var victim = hero("fenjue");
+        var poke = new AiMicroEngine.Decision(AiMicroEngine.Stance.POKE, victim.getUUID(), null,
+                null, null, Vec3.ZERO, false, false);
+        for (var type : List.of(CharacterType.HANZE, CharacterType.QINGLUO)) {
+            var actor = hero(type.getId());
+            actor.setPos(322.5, 64, 92.5);
+            var combat = new AiHeroCombatRouter(type, new AiProgressionManager(type, false), null, null);
+            MagicBullet.clearFor(actor.getUUID());
+            victim.setPos(actor.position().add(MagicBullet.MAX_RANGE + 1.5, 0, 0));
+            reachAttempt(actor, combat, poke, now);
+            suite.check(MagicBullet.remaining(actor) == 0, type + " holds outside the edge");
+            victim.setPos(actor.position().add(MagicBullet.MAX_RANGE + 1, 0, 0));
+            var escape = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, victim.getUUID(), null,
+                    actor.position().add(-8, 0, 0), null, Vec3.ZERO, false, false);
+            reachAttempt(actor, combat, escape, ++now);
+            var cover = new AiMicroEngine.Decision(AiMicroEngine.Stance.POKE, victim.getUUID(),
+                    hero("chixiao").getUUID(), null, null, Vec3.ZERO, false, false);
+            reachAttempt(actor, combat, cover, ++now);
+            var hiding = new AiMicroEngine.Decision(AiMicroEngine.Stance.POKE, victim.getUUID(), null,
+                    null, null, Vec3.ZERO, false, false, true);
+            reachAttempt(actor, combat, hiding, ++now);
+            suite.check(MagicBullet.remaining(actor) == 0, type + " skips pressure while escaping, covering or hiding");
+            reachAttempt(actor, combat, poke, ++now);
+            suite.check(MagicBullet.remaining(actor) > 0, type + " fires a real basic just past reach");
+            // Clear the weapon only, to test the separate per-seat pressure timer.
+            MagicBullet.clearFor(actor.getUUID());
+            reachAttempt(actor, combat, poke, now + 58);
+            suite.check(MagicBullet.remaining(actor) == 0, type + " does not spam the edge");
+            victim.setPos(actor.position().add(MagicBullet.MAX_RANGE, 0, 0));
+            reachAttempt(actor, combat, poke, now + 59);
+            suite.check(MagicBullet.remaining(actor) > 0, type + " still fires at normal maximum range");
+            MagicBullet.clearFor(actor.getUUID());
+            victim.setPos(actor.position().add(MagicBullet.MAX_RANGE + 1, 0, 0));
+            now += 60;
+            suite.clock(now);
+            reachAttempt(actor, combat, poke, now);
+            suite.check(MagicBullet.remaining(actor) > 0, type + " can pressure again after 60 ticks");
+            MagicBullet.clearFor(actor.getUUID());
+            actor.setPos(403.5, 64, 92.5);
+        }
+
+        var bow = hero("luoxia");
+        var target = hero("chixiao");
+        var track = new AiMicroEngine.Decision(AiMicroEngine.Stance.POKE, target.getUUID(), null,
+                null, null, Vec3.ZERO, false, false);
+        bow.setPos(322.5, 64, 92.5);
+        for (boolean steady : new boolean[]{false, true}) {
+            LuoxiaBow.clear(bow);
+            var build = new AiProgressionManager(CharacterType.LUOXIA, steady);
+            var combat = new AiHeroCombatRouter(CharacterType.LUOXIA, build, null, null);
+            PlayerDataProvider.get(bow).setSkillLevel("luoxia_steady_dusk", steady ? 1 : 0);
+            double reach = steady ? LuoxiaRework.STEADY_RANGE : LuoxiaBow.NORMAL_RANGE;
+            target.setPos(bow.position().add(reach + 1.5, 0, 0));
+            reachAttempt(bow, combat, track, ++now);
+            suite.check(!LuoxiaBow.drawing(bow), "holds beyond the bow edge at " + reach);
+            target.setPos(bow.position().add(reach + 1, 0, 0));
+            reachAttempt(bow, combat, track, ++now);
+            suite.check(LuoxiaBow.drawing(bow), "draws just past bow reach " + reach);
+            target.setInvisible(true);
+            try {
+                reachAttempt(bow, combat, track, ++now);
+                suite.check(!LuoxiaBow.drawing(bow), "cancels the pressure draw when sight is lost");
+            } finally {
+                target.setInvisible(false);
+            }
+            target.setPos(bow.position().add(reach - .1, 0, 0));
+            reachAttempt(bow, combat, track, ++now);
+            suite.check(LuoxiaBow.drawing(bow), "no gap just inside normal bow reach " + reach);
+        }
     }
 
     private static void checkMarkerTurn(ArenaFixtureChecks.Suite suite, long now) {
@@ -247,7 +334,13 @@ public final class AiHeroDecisionsChecks {
         var escape = combat.prepareAimAndMove(actor, seat, ready, memory, retreat, now + 23);
         suite.check(escape.aimPoint() != null && escape.aimPoint().y < actor.getY(),
                 "a primed basic cannot displace a defensive blink");
-        reachAttempt(actor, combat, engage, now + 4);
+        // At 5.25 blocks a ten-degree yaw error clears both the body and the .28-block
+        // assisted margin. An attempted whiff would arm the NORMAL five-tick retry.
+        reachAttempt(actor, combat, engage, now + 4, 10);
+        suite.check(target.getHealth() == before && data.getBuff(build.passiveId()) > 0
+                        && data.getCooldown(build.normal1Id()) == 0,
+                "pending turn preserves the extended attack and blink");
+        reachAttempt(actor, combat, engage, now + 5);
         suite.check(target.getHealth() < before && data.getBuff(build.passiveId()) == 0
                         && data.getCooldown(build.normal1Id()) == 0
                         && Math.abs(actor.entityInteractionRange() - BasicAttackSystem.MELEE_REACH) < .001,
@@ -258,7 +351,7 @@ public final class AiHeroDecisionsChecks {
         data.setCooldown(build.normal1Id(), 40);
         ticker.setInt(actor, 200);
         before = target.getHealth();
-        reachAttempt(actor, combat, engage, now + 5);
+        reachAttempt(actor, combat, engage, now + 6);
         suite.check(target.getHealth() < before, "the normal native reach also permits a 3.5-block strike");
 
         // The same slash build can still fire W while E is on cooldown.
@@ -366,13 +459,21 @@ public final class AiHeroDecisionsChecks {
     }
 
     private static void reachAttempt(AiHeroPlayer actor, AiHeroCombatRouter combat, AiMicroEngine.Decision decision, long now) {
+        reachAttempt(actor, combat, decision, now, 0);
+    }
+
+    private static void reachAttempt(AiHeroPlayer actor, AiHeroCombatRouter combat, AiMicroEngine.Decision decision,
+            long now, float yawOffset) {
         var seat = AiMatchRuntime.seat(actor.getUUID());
         var obs = AiPerceptionBuilder.observe(actor.level(), actor, seat, now);
         var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 50L);
         memory.ingest(obs, now);
         memory.flushAvailable(now + 20);
         var aim = combat.prepareAimAndMove(actor, seat, obs, memory, decision, now + 20);
-        if (aim.aimPoint() != null) face(actor, aim.aimPoint());
+        if (aim.aimPoint() != null) {
+            face(actor, aim.aimPoint());
+            actor.setYRot(actor.getYRot() + yawOffset);
+        }
         combat.onTickCombat(actor, seat, obs, memory, decision, actor.motion(), AiActionGateway.INSTANCE, now + 20);
     }
 

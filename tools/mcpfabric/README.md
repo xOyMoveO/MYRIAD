@@ -62,6 +62,18 @@ python tools/mcpfabric/dev-session.py down
 - `dev-session.py` 进程状态与回环 RCON 凭据仅保存在被忽略的 `outputs/dev-session/state.json`（`0600`），不会输出到日志或跟踪文件；`down` 先释放持有输入，再仅停止本脚本启动的进程。
 - 独立服首次创建仍要求已明确接受的 `run-fabric-server/eula.txt`（或显式传入 `--accept-eula`），不会静默代签。
 
+## 跨工作树调度与回环端口
+
+同机同用户的工作树共用一个重任务名额。`dev-session.py up`、`check`、`smoke`、自建会话的采集命令、`tools/fabric/run-ci-gametests.py` 和 `tools/balance/replay/run_ai_matches.py` 自动等待前一轮结束。整局与性能对照按批次独占，防止两次采样之间插入另一轮游戏。`--list`、`--dry-run`、普通静态检查以及已启动会话的 `capture-match`、`status`、`down` 不重复申请。直接调用 Gradle 和手工启动的游戏未接入此调度。
+
+- 默认最多等 120 秒。用环境变量 `MYRIAD_CAPACITY_WAIT` 设置秒数，设为 0 可立即返回占用信息。等待超时不会停止原任务。`python tools/mcpfabric/dev-session.py status --passive` 的 `validation` 列出正在使用名额的会话 ID、工作树、进程、启动时间和端口。当前工作树为空时仍能看到其他工作树的占用。
+- 登记文件位于用户主目录的 `.cache/myriad/validation/`，只有任务元数据，不含桥接或 RCON 凭据。受限环境可将 `MYRIAD_CAPACITY_DIR` 设为所有检出都能写入的同一绝对路径。长驻会话由守护进程接管名额。进程异常退出后，下一轮先检查带本次标记的 JVM 和启动器，确认无残留才复用名额。
+- 双端默认从 25643 起选取连续两个空闲端口，依次给服务器与 RCON。`up --mode duo --port 25749` 或 `capture-scene chixiao-q --port 25749` 明确指定时要求 25749 与 25750 同时空闲。pilot、observer 优先用现有桥接配置，默认 25599、25600。占用时尝试其他回环端口，停止会话后恢复本轮改动的端口。托管任务之间通过登记互斥，外部程序仍可能在 JVM 绑定前抢占端口。
+
+### AI 专用皮肤
+
+用 `MYRIAD_AI_SKIN_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在合成场地采集四组角色正背面、同角色非 AI 远端对照和本机玩家。检查日志 `[ai-skins]` 与 `run-fabric-client-render-smoke/screenshots/*ai-skins-*.png`。各角色由对局席位锁定。测试固定站位与展示朝向，拍照时清除本地受击红闪，避免奇诺的浮游炮持续遮住服装。服务端照常结算伤害。身份、换身与贴图检查见[AI 补位对局验收](../../docs/verification/ai-match-v1.md#ai-席位外观与行动验收)。
+
 ## 一键停止与被动查询
 
 隐藏的 `up` 在有桌面的 macOS 和 Windows 上默认只显示一个“停止游戏”小窗。点击按钮或关闭小窗都会结束本轮会话。正常退出、启动失败、会话替换或空闲回收时小窗自动消失。窗口不显示日志或结果。用 `up --no-panel` 关闭此功能。有限任务默认不开窗，可加 `--panel`。小窗随监护程序启动，首次显示需要等待 JDK 初始化。

@@ -48,6 +48,11 @@ public final class AiTacticalBrain implements AiSeatController {
 
         default boolean isDisengaging() { return false; }
 
+        default boolean isAmbushing() { return false; }
+        default boolean scoutingCamp() { return false; }
+        default boolean holdingBrush() { return false; }
+        default Vec3 brushWatchPoint() { return null; }
+
         default void reset() {}
     }
 
@@ -99,6 +104,12 @@ public final class AiTacticalBrain implements AiSeatController {
                 MatchSeat seat,
                 AiActionGateway actions,
                 long gameTime) {}
+
+        /** Keep progression and recovery available without acquiring a new offensive target. */
+        default void onConcealmentTick(AiHeroPlayer player, MatchSeat seat, AiObservation obs,
+                AiMicroEngine.Decision micro, AiActionGateway actions, long gameTime) {
+            onProgressionTick(player, seat, actions, gameTime);
+        }
     }
 
     private final AiReactionBuffer reactionBuffer;
@@ -208,29 +219,37 @@ public final class AiTacticalBrain implements AiSeatController {
                     return;
                 }
             }
+            // Safety and urgent peel still win. Do not let routine farm attacks, a ward
+            // or a delayed blind cast break a deliberately concealed approach or escape.
+            // An unknown camp grants movement to its lookout only. Keep a remote
+            // target from diverting this scout back into the lane on the way there.
+            boolean approach = macroAdvisor != null && (macroAdvisor.isAmbushing() || macroAdvisor.scoutingCamp())
+                    && cachedMicro.stance() != AiMicroEngine.Stance.RETREAT
+                    && cachedMicro.stance() != AiMicroEngine.Stance.PEEL_ALLY;
+            boolean conceal = approach || cachedMicro.protectConcealment();
             boolean mustMove = macroAdvisor != null && (macroAdvisor.isDefendingBase()
                     || macroAdvisor.isDisengaging() || macroAdvisor.isRecoveringToFountain()
                     || macroAdvisor.isDedicatedPveTask() && nearOccupiedCamp(effectiveObs));
-            if (scouting.tick(player, effectiveObs, reactionBuffer, cachedMicro, navigator, motion,
+            if (!conceal && scouting.tick(player, effectiveObs, reactionBuffer, cachedMicro, navigator, motion,
                     actions, mustMove, gameTime)) {
                 legitimatelyWaiting = true;
                 return;
             }
-            HeroCombatPlugin.AimAndMoveOverride combatOverride = heroPlugin != null
+            HeroCombatPlugin.AimAndMoveOverride combatOverride = !conceal && heroPlugin != null
                     ? heroPlugin.prepareAimAndMove(player, seat, effectiveObs, reactionBuffer, cachedMicro, gameTime)
                     : HeroCombatPlugin.AimAndMoveOverride.NONE;
             if (combatOverride == null) combatOverride = HeroCombatPlugin.AimAndMoveOverride.NONE;
 
-            boolean avoidTowers = cachedMicro == null || !cachedMicro.allowTowerDive();
-            Vec3 moveGoal = cachedMicro != null && cachedMicro.moveGoal() != null
-                    ? cachedMicro.moveGoal()
-                    : cachedMacroGoal;
-            boolean retreating = cachedMicro != null && cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
+            boolean avoidTowers = conceal || !cachedMicro.allowTowerDive();
+            boolean holding = approach && macroAdvisor.holdingBrush();
+            Vec3 moveGoal = approach || cachedMicro.moveGoal() == null ? cachedMacroGoal : cachedMicro.moveGoal();
+            if (holding) moveGoal = player.position();
+            boolean retreating = cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
             // A cover shot or a skill can turn the camera away from the escape route.
             boolean navigatingRetreat = retreating && combatOverride.aimPoint() == null
                     && combatOverride.moveOverride() == null;
             boolean useRoute = combatOverride.moveOverride() == null;
-            if (useRoute) {
+            if (useRoute && !conceal) {
                 boolean urgent = macroAdvisor != null && (macroAdvisor.isDefendingBase()
                         || macroAdvisor.isDedicatedPveTask() || macroAdvisor.isRecoveringToFountain());
                 moveGoal = benefits.steer(player, effectiveObs, cachedMicro, moveGoal, navigator, seat.difficulty(),
@@ -238,12 +257,26 @@ public final class AiTacticalBrain implements AiSeatController {
             }
             AiNavigator.NavCommand nav = navigator.step(
                     level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime, navigatingRetreat);
-            AiMotionController.MoveInput finalMove =
-                    useRoute ? benefits.input(nav.move(), effectiveObs, gameTime) : combatOverride.moveOverride();
+            AiMotionController.MoveInput finalMove = conceal ? nav.move()
+                    : useRoute ? benefits.input(nav.move(), effectiveObs, gameTime) : combatOverride.moveOverride();
             var dodge = areaAvoidance.steer(player, effectiveObs, finalMove, navigator, seat.difficulty(), gameTime);
             if (dodge != null) {
                 nav = dodge;
                 finalMove = dodge.move();
+            }
+            if (conceal) {
+                motion.submitNavigation(finalMove, player.getYRot(), gameTime);
+                Vec3 watch = holding && dodge == null ? macroAdvisor.brushWatchPoint() : null;
+                if (watch != null) {
+                    var look = directAimAngles(player.getEyePosition(), watch.add(0, 1, 0));
+                    motion.submitAim(look.yaw(), look.pitch(), reactionBuffer.profile().maxTurnDegPerTick(), gameTime);
+                } else {
+                    motion.submitAim(nav.desiredYaw(), 0, reactionBuffer.profile().maxTurnDegPerTick(), gameTime);
+                }
+                legitimatelyWaiting = holding && dodge == null;
+                if (heroPlugin != null)
+                    heroPlugin.onConcealmentTick(player, seat, effectiveObs, cachedMicro, actions, gameTime);
+                return;
             }
             // Melee Jump-Crit ("跳劈 +10% 伤害"): initiate a timed jump right around 48% attack recharge
             // so attackStrengthScale peaks at 1.0 during the falling half (fallDistance > 0 -> +10% damage!).

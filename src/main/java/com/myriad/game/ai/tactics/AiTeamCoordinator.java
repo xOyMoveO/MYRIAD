@@ -11,6 +11,7 @@ import com.myriad.game.arena.MonsterType;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,7 @@ public final class AiTeamCoordinator {
         SHUTDOWN_COLLAPSE,
         REGROUP_STAGING,
         EARLY_TEMPO_SPLIT,
+        INVADE_CAMP,
         STANDARD_LANE
     }
 
@@ -112,35 +114,44 @@ public final class AiTeamCoordinator {
     }
 
     static AiTeamOrders.Revision coordinate(AiObservation obs, MatchSeat seat, long now,
-            TeamPlan prior, Set<UUID> active, Set<UUID> pinned, Map<String, Long> campTimers) {
+            TeamPlan prior, Set<UUID> active, Set<UUID> pinned, Map<String, Long> campTimers,
+            AiInvasion invasion) {
         var self = obs.self();
         AiDifficulty diff = seat.difficulty();
+        List<TeamMember> aliveTeam = aliveTeam(obs, pinned);
 
-        // Collect all alive allied units (self + allies) for team centroid, roles & power math.
-        List<TeamMember> aliveTeam = new ArrayList<>(3);
-        if (self.alive()) {
-            aliveTeam.add(new TeamMember(self.playerId(), self.role(), self.pos(), self.hpRatio(), self.level(),
-                    self.effectiveHp() < .35f * self.maxHealth(), self.velocity(), pinned.contains(self.playerId())));
-        }
-        for (var ally : obs.allies()) {
-            if (ally.alive()) {
-                aliveTeam.add(new TeamMember(ally.id(), ally.role(), ally.pos(), ally.hpRatio(), ally.level(),
-                        ally.effectiveHp() < .35f * ally.maxHealth(), ally.velocity(), pinned.contains(ally.id())));
-            }
-        }
         if (aliveTeam.isEmpty()) return AiTeamOrders.Revision.NONE;
 
         // Independently elect the same open duties across NORMAL and HARD using this
         // tier's released facts. EASY and human allies remain free to act independently.
         var other = diff == AiDifficulty.HARD ? AiDifficulty.NORMAL : AiDifficulty.HARD;
         var peers = GROUPS.get(new CacheKey(seat.faction(), other));
-        boolean mixed = active != null && peers != null && peers.match.equals(seat.matchId())
-                && peers.addMembers(active, obs.tick(), now);
-        List<TeamMember> eligible = active == null ? aliveTeam
-                : aliveTeam.stream().filter(m -> active.contains(m.id)).toList();
+        Set<UUID> pooled = active != null && peers != null && peers.match.equals(seat.matchId())
+                ? new HashSet<>(active) : active;
+        boolean mixed = pooled != active && peers.addMembers(pooled, obs.tick(), now);
+        List<TeamMember> eligible = pooled == null ? aliveTeam
+                : aliveTeam.stream().filter(m -> pooled.contains(m.id)).toList();
         TeamMember jungler = pickBestRoamer(eligible, mixed ? null : prior.junglerId());
         TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, jungler, eligible,
                 mixed ? null : prior.junglerId(), campTimers);
+        // Both tiers can elect the same roamer using public health and levels.
+        // Only the elected seat's own tier may issue a raid, never a peer order
+        // based on a faster report or a different minimum level.
+        List<TeamMember> raiders = eligible;
+        if (mixed) {
+            var qualified = eligible.stream()
+                    .filter(m -> AiInvasion.ready(m, active.contains(m.id) ? diff : other)).toList();
+            var lead = pickBestRoamer(qualified, null);
+            raiders = lead != null && active.contains(lead.id) ? List.of(lead) : List.of();
+        }
+        var raid = invasion.select(obs, diff, now, call, prior, aliveTeam, raiders, campTimers);
+        if (raid != null) {
+            var holders = eligible.stream().filter(m -> !m.id.equals(raid.junglerId())
+                    && !m.id.equals(raid.flankerId())).toList();
+            UUID anchor = chooseDuty(obs, holders, raid.primaryObjective(), 0);
+            return new AiTeamOrders.Revision(raid, obs.tick(),
+                    Math.min(invasion.deadline(), now + (diff == AiDifficulty.HARD ? 24 : 32)), null, anchor);
+        }
         var wave = AiMacroPlanner.frontMinion(obs);
         UUID anchor = chooseDuty(obs, eligible, wave == null ? null : wave.pos(), 0);
         UUID scout = null;
@@ -155,6 +166,26 @@ public final class AiTeamCoordinator {
         }
         return new AiTeamOrders.Revision(call, obs.tick(), now + (diff == AiDifficulty.HARD ? 24 : 32),
                 scout, anchor);
+    }
+
+    // The shared decision uses controls confirmed by all reporters. An individual
+    // seat can also withdraw on seeing a control in its own delayed frame.
+    static List<TeamMember> aliveTeam(AiObservation obs, Set<UUID> pinned) {
+        var self = obs.self();
+        List<TeamMember> aliveTeam = new ArrayList<>(3);
+        if (self.alive()) {
+            aliveTeam.add(new TeamMember(self.playerId(), self.role(), self.pos(), self.hpRatio(), self.level(),
+                    self.effectiveHp() < .35f * self.maxHealth(), self.velocity(), pinned == null
+                            ? self.stunned() || self.rooted() : pinned.contains(self.playerId())));
+        }
+        for (var ally : obs.allies()) {
+            if (ally.alive()) {
+                aliveTeam.add(new TeamMember(ally.id(), ally.role(), ally.pos(), ally.hpRatio(), ally.level(),
+                        ally.effectiveHp() < .35f * ally.maxHealth(), ally.velocity(), pinned == null
+                                ? ally.immobilized() : pinned.contains(ally.id())));
+            }
+        }
+        return aliveTeam;
     }
 
     /** Prefer the familiar role among members within one trade of the earliest arrival. */
@@ -680,6 +711,9 @@ public final class AiTeamCoordinator {
             }
             double ownDistanceSq = c.pos().distanceToSqr(ownBase);
             double enemyDistanceSq = c.pos().distanceToSqr(enemyBase);
+            // On a tactical map, only the team invasion order can send a seat
+            // across mid. Keep the legacy selector on maps without brush.
+            if (!obs.scouting().brushes().isEmpty() && ownDistanceSq > enemyDistanceSq) continue;
             boolean ownHalf = ownDistanceSq <= enemyDistanceSq * 1.15;
             boolean sheltered = ownDistanceSq < enemyDistanceSq * 0.55;
             if (!ownHalf) {
@@ -753,7 +787,7 @@ public final class AiTeamCoordinator {
             if (!highPriority) continue;
             if (!obj.isCrystal()) {
                 if (countNearbyActiveEnemies(obs, obj.pos(), 19) > 0
-                        || incomingMinions(obs, obj.pos(), 16 * 16) > 0) threatenedTower = obj;
+                        || waveAtTower(obs, obj)) threatenedTower = obj;
                 continue;
             }
             // A single escort inside the 12-block ring removes protection. Beyond the
@@ -764,6 +798,10 @@ public final class AiTeamCoordinator {
                     || incomingMinions(obs, obj.pos(), 22 * 22) >= (critical ? 1 : 2)) crystal = obj;
         }
         return threatenedTower != null ? threatenedTower : crystal;
+    }
+
+    static boolean waveAtTower(AiObservation obs, AiObservation.ObjectiveView tower) {
+        return incomingMinions(obs, tower.pos(), 16 * 16) > 0;
     }
 
     private static int incomingMinions(AiObservation obs, Vec3 point, double radiusSq) {

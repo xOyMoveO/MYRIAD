@@ -9,7 +9,7 @@ import sys
 import time
 from uuid import uuid4
 
-from hero_index import ROOT, check_sources, roster, test_heroes
+from hero_index import ROOT, check_sources, roster, runtime_prefixes, test_heroes
 
 SCHEMA = "myriad.evidence.v1"
 KINDS = ("automated", "offline", "live", "skipped", "manual")
@@ -237,7 +237,9 @@ def _matches_record(record, changed_files):
     known = roster()
     heroes = {h.strip() for h in (record.get("hero") or "").split(",") if h.strip() in known}
     sources = ()
+    prefixes = SHARED_RUNTIME_PREFIXES
     if kind == "automated":
+        prefixes += runtime_prefixes(test_id)
         heroes.update(test_heroes(test_id))
         sources = set(check_sources(test_id))
         sources.update(record.get("extra", {}).get("check_sources", ()))
@@ -246,7 +248,7 @@ def _matches_record(record, changed_files):
     hits = []
     for path in changed_files:
         norm = path.replace("\\", "/")
-        if any(norm.startswith(prefix) for prefix in SHARED_RUNTIME_PREFIXES):
+        if norm.startswith(prefixes):
             hits.append(norm)
             continue
         if norm in sources or norm in groups or any(

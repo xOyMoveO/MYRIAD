@@ -107,22 +107,44 @@ class EvidenceBatchTests(unittest.TestCase):
             diff = evidence.compare_evidence(evidence.load_records([path]), changed_override=[])
             self.assertEqual(diff["rerun"]["gametests"], ["rivet", "keheng"])
 
-    def test_invert_discovery_and_real_changes(self):
+    def test_invert_discovery(self):
         available = index.instances()
         self.assertFalse(set(available) - index.checks().keys())
         self.assertIn("yinzhe", index.test_heroes("ai_special_policies"))
         self.assertEqual(len(index.test_heroes("first_group")), 6)
         for hero in index.roster():
             self.assertEqual(set(index.hero_tests(hero, available)), {t for t in available if hero in index.test_heroes(t)})
-        for base, tip, tests in (("4795efc4", "8758db3b", ["balance_roster_sword_frost"]),
-                                 ("cc2992c9", "22acd880", ["ai_caster_policies", "ai_special_policies"])):
-            records = [self.record(name, commit=base) for name in tests]
-            diff = evidence.compare_evidence(records, target_rev=tip, include_worktree=False)
-            self.assertEqual(diff["rerun"]["gametests"], tests)
         record = dict(self.record("balance_roster_sword_frost"), hero="lingyuan,hanze")
         for hero in ("hanze", "rivet"):
             diff = evidence.compare_evidence([record], changed_override=[f"src/main/java/com/myriad/character/skills/{hero}/Change.java"])
             self.assertEqual(bool(diff["rerun"]["gametests"]), hero == "hanze")
+
+    def test_ai_runtime_changes_invalidate_old_passes_and_block_progress(self):
+        import sync_progress
+        names = ["ai_perception", "ai_full_match", "ai_strategy"]
+        records = [self.record(name) for name in names + ["rivet"]]
+        for path in ("game/ai/engine/AiPerceptionBuilder.java", "game/ai/tactics/NewPolicy.java",
+                     "game/ai/AiMatchRuntime.java", "game/lobby/AiLobbyManager.java"):
+            changed = "src/main/java/com/myriad/" + path
+            report = evidence.compare_evidence(records, changed_override=[changed, "README.md"])
+            self.assertEqual(report["rerun"]["gametests"], names)
+            for row in report["sections"]["automated"][:-1]:
+                self.assertEqual(row["status"], "stale")
+                self.assertEqual(row["affected_files"], [changed])
+            self.assertEqual(report["sections"]["automated"][-1]["status"], "current")
+            preview = sync_progress._evaluate_checkbox_updates(
+                {"number": 1, "body": "- [ ] AI 回归"},
+                report, [{"match": "AI 回归", "evidence_ids": ["myriad:ai_perception"]}])
+            self.assertFalse(preview["changed"])
+            self.assertIn("stale", preview["held_back"][0]["reason"])
+        report = evidence.compare_evidence(records, changed_override=["tools/arena-check/prepare_ai_map.py"])
+        self.assertEqual(report["rerun"]["gametests"], ["ai_full_match"])
+        report = evidence.compare_evidence(records, changed_override=["docs/fabric/README.md"])
+        self.assertFalse(report["rerun"]["gametests"])
+        pressure = self.record("roster_pressure")
+        motion = "src/main/java/com/myriad/game/ai/AiMotionController.java"
+        self.assertEqual(evidence._matches_record(pressure, [motion]), [motion])
+        self.assertFalse(evidence._matches_record(pressure, ["src/main/java/com/myriad/game/ai/tactics/NewPolicy.java"]))
 
 
 class ProtocolTests(unittest.TestCase):
@@ -171,10 +193,54 @@ class ProtocolTests(unittest.TestCase):
                         self.assertEqual(report["passed"], passed)
                         self.assertEqual(report["changed_codecs"], {"serverbound:Send": ["New.java"]})
 
+    def test_exact_candidate_and_missing_base(self):
+        # Reproduce #380 in a shallow checkout. A new registration at the same
+        # version must fail even if the local working tree has a higher version.
+        guard = runpy.run_path(str(ROOT / "tools/fabric/verify-fast.py"))["check_protocol_bump"]
+        payload = """
+            record Snapshot(int id) implements CustomPacketPayload {
+                static final StreamCodec<FriendlyByteBuf,Snapshot> CODEC = makeCodec();
+            }
+            PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);"""
+        before = [("Snapshot.java", payload)]
+        after = before + [("ShadowClonesPayload.java", payload.replace("Snapshot", "ShadowClonesPayload"))]
+        sources = {"base": before, "merge": after}
+        versions = {"base": 55, "merge": 55}
+
+        def git(args):
+            if args[0] == "rev-parse":
+                return {"target": "base", "HEAD": "merge"}.get(args[-1].split("^")[0])
+            self.assertEqual(args[0], "show")
+            return f"static final int VERSION = {versions[args[1].split(':')[0]]};"
+
+        with patch.dict(guard.__globals__, _git_stdout=git), \
+                patch.object(play_protocol, "sources", side_effect=lambda root, ref: sources[ref]):
+            self.assertFalse(guard("missing", "HEAD")["passed"])
+            self.assertFalse(guard("target", "missing")["passed"])
+            report = guard("target", "HEAD")
+            self.assertFalse(report["passed"])
+            self.assertEqual(report["changed_codecs"], {"clientbound:ShadowClonesPayload": ["ShadowClonesPayload.java"]})
+            versions["merge"] = 56
+            self.assertTrue(guard("target", "HEAD")["passed"])
+
+
+class HistoryTests(unittest.TestCase):
+    """Run with full local history. CI exercises equivalent changes without fetching old media."""
     def test_historical_protocol_changes(self):
-        for commit, expected in (("38306f6f", "NetworkSetup.java"), ("29d18f2c", "ShadowClonesPayload.java")):
-            changed = play_protocol.changes(play_protocol.sources(ROOT, commit + "^1"), play_protocol.sources(ROOT, commit))
-            self.assertTrue(any(path.endswith(expected) for paths in changed.values() for path in paths), changed)
+        guard = runpy.run_path(str(ROOT / "tools/fabric/verify-fast.py"))["check_protocol_bump"]
+        for commit, expected, passed in (("38306f6f", "NetworkSetup.java", True),
+                                         ("29d18f2c", "ShadowClonesPayload.java", False)):
+            report = guard(commit + "^1", commit)
+            self.assertEqual(report["passed"], passed, report)
+            self.assertTrue(any(path.endswith(expected) for path in report["wire_changed_payloads"]), report)
+
+    def test_historical_evidence(self):
+        for base, tip, tests in (("4795efc4", "8758db3b", ["balance_roster_sword_frost"]),
+                                 ("cc2992c9", "22acd880", ["ai_caster_policies", "ai_special_policies"]),
+                                 ("b502eb4e^", "b502eb4e", ["ai_perception", "ai_full_match", "ai_strategy"])):
+            records = [EvidenceBatchTests.record(name, commit=base) for name in tests]
+            diff = evidence.compare_evidence(records, target_rev=tip, include_worktree=False)
+            self.assertEqual(diff["rerun"]["gametests"], tests)
 
 
 class WorkflowTests(unittest.TestCase):

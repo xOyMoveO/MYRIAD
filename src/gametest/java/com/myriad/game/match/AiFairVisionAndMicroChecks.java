@@ -17,6 +17,8 @@ import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.TacticalSupplySystem.DeviceView;
+import com.myriad.game.lane.VisionSystem.BrushInfo;
 import com.myriad.game.lobby.QueueLobby;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +62,7 @@ public final class AiFairVisionAndMicroChecks {
             AiSkirmishChecks.run(suite);
             testSprintCadence(suite, server);
             testMarksmanDisengage(suite);
+            brushEscapesAndCutoffs(suite, server.overworld());
             testRealMapNavigationObstacleAvoidanceAndBudgetDegradation(suite, server);
 
             helper.succeed();
@@ -504,6 +507,112 @@ public final class AiFairVisionAndMicroChecks {
             suite.check(finish.stance() == AiMicroEngine.Stance.POKE && bait.equals(finish.focusEnemyId()),
                     difficulty + " keeps shooting a lone finishable target");
         }
+    }
+
+    /** Local geometry with a genuine navigation grid. Every player and device is a released observation. */
+    private static void brushEscapesAndCutoffs(ArenaFixtureChecks.Suite suite, ServerLevel level) {
+        var center = new Vec3(836.5, 64, 240.5);
+        var base = BlockPos.containing(center);
+        var patch = new BrushInfo("garden", base.offset(-2, 0, -1), base.offset(2, 2, 1));
+        var scouting = new AiObservation.Scouting(List.of(patch), List.of(), List.of());
+        var home = center.add(-24, 0, 0);
+        for (int x = -13; x <= 14; x++) for (int z = -5; z <= 7; z++) {
+            level.setBlockAndUpdate(base.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+            for (int y = 0; y <= 3; y++) level.setBlockAndUpdate(base.offset(x, y, z), Blocks.AIR.defaultBlockState());
+        }
+        var self = new UUID(0, 41);
+        var other = new UUID(0, 42);
+        var enemy = new UUID(0, 43);
+        var from = center.add(6, 0, 0);
+        var chaser = enemyView(enemy, from.add(7, 0, 0), new Vec3(-.24, 0, 0), 95, 100, false, 100);
+        var low = syntheticObs(100, self, from, AiHeroPool.Role.BRUISER, 17, List.of(), List.of(chaser), List.of());
+        var retreat = withGarden(low, center, scouting, List.of());
+        AiArenaNavGrid.clear();
+        try {
+            AiArenaNavGrid.ensureReady(level, retreat, 100);
+            for (var tier : AiDifficulty.values()) {
+                var buffer = new AiReactionBuffer(tier, 71L);
+                buffer.ingest(retreat, 115);
+                var dec = new AiMicroEngine().evaluate(buffer.latestAvailable(), buffer, home, true, 115);
+                boolean deliberate = tier != AiDifficulty.EASY;
+                suite.check(dec.protectConcealment() == deliberate && dec.moveGoal().equals(deliberate ? center : home)
+                        && (!deliberate || dec.focusEnemyId() == null && dec.aimPoint() == null && !dec.blindCastOpportunity()),
+                        tier + " chooses a bounded brush detour and withholds attacks during the approach");
+            }
+            var memory = new AiReactionBuffer(AiDifficulty.HARD, 71L);
+            memory.ingest(retreat, 115);
+            var engine = new AiMicroEngine();
+            var auto = engine.evaluate(retreat, memory, home, 115);
+            suite.check(auto.stance() == AiMicroEngine.Stance.RETREAT && auto.protectConcealment(),
+                    "critical health selects cover even before a fountain order");
+            var pressured = withGarden(syntheticObs(100, self, from, AiHeroPool.Role.BRUISER, 43,
+                    List.of(), List.of(chaser), List.of()), center, scouting, List.of());
+            var proactive = new AiMicroEngine().evaluate(pressured, memory, home, 115);
+            suite.check(proactive.protectConcealment() && proactive.moveGoal().equals(center),
+                    "a wounded isolated seat seeing a healthier pursuer close the gap breaks off before critical HP");
+            var inside = syntheticObs(118, self, center, AiHeroPool.Role.BRUISER, 17, List.of(), List.of(chaser), List.of());
+            var covered = withGarden(inside, center, scouting, List.of());
+            var tagged = withGarden(inside, center, new AiObservation.Scouting(List.of(patch), List.of(), List.of(), true), List.of());
+            suite.check(engine.evaluate(covered, memory, home, true, 118).moveGoal().equals(center),
+                    "safe concealment buys a brief break in pursuit");
+            var exposed = engine.evaluate(tagged, memory, home, true, 122);
+            suite.check(exposed.protectConcealment() && exposed.moveGoal().equals(home),
+                    "exposed inside brush keeps moving and does not attack to renew the reveal");
+            suite.check(engine.evaluate(covered, memory, home, true, 140).moveGoal().equals(home),
+                    "a retreat never parks in the brush indefinitely");
+
+            var trapped = new AiObservation.Scouting(List.of(patch), List.of(), List.of(new DeviceView(center, true)));
+            var warded = new AiObservation.Scouting(List.of(patch), List.of(), List.of(new DeviceView(center, false)));
+            var ice = new AiObservation.BarrierView(1, false, center.add(3, 0, 0), new Vec3(1, 0, 0), 4, .4, 40);
+            var tower = new AiObservation.ObjectiveView(new UUID(0, 47), "TOWER", Faction.DESTRUCTION,
+                    1, center, 800, 800, null, 4);
+            var unsafe = withGarden(syntheticObs(100, self, from, AiHeroPool.Role.BRUISER, 17,
+                    List.of(), List.of(chaser), List.of(tower)), center, scouting, List.of());
+            for (var blocked : List.of(withGarden(low, center, trapped, List.of()), withGarden(low, center, warded, List.of()),
+                    withGarden(low, center, scouting, List.of(ice)), unsafe,
+                    withGarden(low, center, AiObservation.Scouting.NONE, List.of()))) {
+                var fallback = new AiMicroEngine().evaluate(blocked, memory, home, true, 115);
+                suite.check(!fallback.protectConcealment() && fallback.moveGoal().equals(home),
+                        "known devices, an ice wall, a tower or a map with no tactical grass preserve the recovery route");
+            }
+
+            Vec3 back = center.add(-9, 0, 0), wing = center.add(-6, 0, 5);
+            var first = brushChase(center, scouting, self, back, other, wing, enemy, AiDifficulty.HARD, true);
+            var second = brushChase(center, scouting, other, wing, self, back, enemy, AiDifficulty.HARD, true);
+            var normal = brushChase(center, scouting, other, wing, self, back, enemy, AiDifficulty.NORMAL, true);
+            var visible = brushChase(center, scouting, other, wing, self, back, enemy, AiDifficulty.HARD, false);
+            suite.check(first.stance() == AiMicroEngine.Stance.PURSUE_LAST_KNOWN && first.moveGoal().x < center.x - 2.5
+                    && second.stance() == first.stance() && second.moveGoal().x > center.x + 2.5
+                    && second.moveGoal().z > center.z + 1.5 && first.aimPoint().equals(second.aimPoint()),
+                    "two hard seats split the near and far edges but extrapolate from the same last sighting");
+            suite.check(normal.moveGoal().x < center.x && visible.moveGoal().x > center.x,
+                    "normal screens the entrance, hard can cut off a visible fleeing opponent");
+        } finally {
+            AiArenaNavGrid.clear();
+        }
+    }
+
+    private static AiMicroEngine.Decision brushChase(Vec3 center, AiObservation.Scouting scouting,
+            UUID me, Vec3 here, UUID other, Vec3 there, UUID enemy, AiDifficulty tier, boolean lost) {
+        var friend = new AiObservation.AllyHeroView(other, "chixiao", AiHeroPool.Role.BRUISER, there,
+                Vec3.ZERO, 100, 100, 0, true, 0, false, false, 5);
+        var runner = enemyView(enemy, center.add(-3.3, 0, 0), new Vec3(.21, 0, 0), 24, 100, false, 200);
+        var memory = new AiReactionBuffer(tier, 171L);
+        memory.ingest(withGarden(syntheticObs(200, me, here, AiHeroPool.Role.BRUISER, 95,
+                List.of(friend), List.of(runner), List.of()), center, scouting, List.of()), 210);
+        if (lost) memory.ingest(withGarden(syntheticObs(201, me, here, AiHeroPool.Role.BRUISER, 95,
+                List.of(friend), List.of(), List.of()), center, scouting, List.of()), 211);
+        return new AiMicroEngine().evaluate(memory.latestAvailable(), memory, center, lost ? 211 : 210);
+    }
+
+    private static AiObservation withGarden(AiObservation sample, Vec3 center, AiObservation.Scouting scouting,
+            List<AiObservation.BarrierView> walls) {
+        var arena = new AiObservation.ArenaContext(sample.tick(), MatchTempo.CHERRY_V3,
+                center.add(-24, 0, 0), center.add(24, 0, 0), center.add(-20, 0, 0), center.add(20, 0, 0),
+                List.of(center), false, false, false, 1, 0);
+        return new AiObservation(sample.tick(), sample.self(), sample.allies(), sample.visibleEnemies(), sample.objectives(),
+                List.of(), walls, sample.visibleHazards(), List.of(), arena, List.of(), AiObservation.OwnerHints.NONE,
+                List.of(), List.of(), List.of(), List.of(), List.of(), scouting);
     }
 
     private static void testSprintCadence(ArenaFixtureChecks.Suite suite, MinecraftServer server) {

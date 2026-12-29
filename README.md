@@ -229,6 +229,12 @@ R「雷霆裁决」前摇时，8 格、120° 的扇面随瞄准转动。出手�
 
 普通和困难 AI 会留意队友放下的墨门、灵苞、治疗阵、护盾和掩体。它们能用真人队友开的门，穿门前会先看出口和退路。附近有人守线、没有紧急团战时，队伍还会比较侧翼小野的收益和往返时间，派合适的队员清野再回线。详见[友方技能与侧翼野区](docs/verification/ai-ally-benefits.md)。
 
+在樱隙前线 3v3，普通和困难 AI 会在有人守线、退路安全时尝试[反野和草丛伏击](docs/research/ai-team-decision.md#反野和草丛伏击)。困难队伍可以一人清营、一人进草接应、一人守中。被追时 AI 会尝试借草脱身。追兵看到敌人跑进草后，可能会分头堵住两侧出口。
+
+AI 的外观随锁定角色变化，保留原有武器和动态装饰。胡作和胡为换身时也会切换戏服。真人玩家沿用自己的皮肤。
+
+目标刚退出普攻范围时，远程 AI 有时会往你面前补一发。只有刚越界 1.25 格以内才会触发，同一个 AI 至少间隔 3 秒才能再次尝试，弹体仍按原有射程飞行。
+
 **怎样选难度**
 
 三档遵循相同的视野与战斗规则。躲进草丛或绕过掩体后，AI 可能按最后一次看到的位置预判出手。难度只影响判断和操作。想比较三档表现，保持伤害、坦度和获取倍率均为 100%。
@@ -368,7 +374,9 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 
 按角色定位实现与回归入口可用 `uv run tools/fabric/code-nav.py hero sulan`。用 `python tools/fabric/run-ci-gametests.py --list --hero sulan` 预览专项和关联回归的入选原因，去掉 `--list` 即逐项运行。用 `python tools/mcpfabric/dev-session.py capture-scene chixiao-q` 在合成训练场生成双视角样片。客户端自动检查和实机预览见 [Fabric 开发与复现](docs/fabric/README.md) 和 [验收工具](tools/mcpfabric/README.md)。
 
-[GitHub Build](.github/workflows/build.yml) 在 PR 和推送到 `main` 时并行执行 JDK 25 构建与资源快检，文档问题仅告警。CI 不自动运行游戏内测试、上传 JAR 附件或创建 Release。
+[GitHub Build](.github/workflows/build.yml) 并行执行 JDK 25 构建、资源和双语字段检查、开发工具离线测试。PR 另核对候选合入版本和目标分支的联机协议差异。文档问题仅告警。CI 不启动游戏、上传 JAR 或创建 Release。
+
+开发时可用 [临时工作树与交付工具](docs/notes/task-worktrees.md) 隔离改动、保留交付文件并回收临时目录。按[实际操作路径](docs/verification/journeys.md)选择回归，堆叠 PR 按[合入核对](docs/agents/issue-tracker.md#堆叠-pr-合入核对)确认最终主线。
 
 ## 参与项目
 

@@ -9,6 +9,8 @@ import re
 import shutil
 import subprocess
 
+from skill_text import audit_skill_text
+
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output", type=Path, help="Write the actual audit result as JSON")
@@ -81,6 +83,7 @@ for path in items:
 
 languages = {path.stem: read(path) for path in (assets / "lang").glob("*.json")}
 primary = languages["zh_cn"]
+skill_text = audit_skill_text(root, languages, read, errors)
 missing_keys = {name: sorted(primary.keys() - values.keys()) for name, values in languages.items()}
 for name, missing in missing_keys.items():
     if missing:
@@ -154,6 +157,7 @@ result = {
     "decoded_audio": decoded, "audio_bytes_unchanged_from_fixed_baseline": unchanged_audio,
     "language_keys": {name: len(values) for name, values in languages.items()},
     "literal_language_keys_checked": len(literal_keys), "missing_language_keys": missing_keys,
+    "skill_text": skill_text,
     "placeholder_fields": {name: sum(bool(signature(value)) for value in values.values()) for name, values in languages.items()},
     "license_files": len(list((root / "src/main/resources/META-INF/licenses").glob("*"))),
     "errors": errors, "passed": not errors,

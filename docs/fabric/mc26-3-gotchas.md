@@ -59,39 +59,48 @@ bash ./gradlew --offline --max-workers=1 --no-parallel runGameTestServer -Pmyria
 
 ## 7. 本地快速确定性检查
 
-提交或送审前**统一优先运行总入口 `verify-fast.py`**（一次性覆盖资源审计、命名空间、文档校验、模型共面、术语、脚本路径、角色覆盖与协议号递增，无需手工分头调用各子脚本。CI 的 Quick Checks 只运行轻量资源检查和文档校验）：
+提交或送审前运行 `verify-fast.py`。本地检查包含资源、命名空间、文档、模型共面、术语、脚本路径、角色覆盖与协议变化。远端检查范围见 [CI 工作流](../../.github/workflows/build.yml)。
 
 ```sh
-uv run python tools/fabric/verify-fast.py
+python tools/fabric/verify-fast.py
 # 附带发行 JAR 审计时（产物名以 gradle.properties 中的 mod_name 为准）：
-uv run python tools/fabric/verify-fast.py --jar build/libs/<mod_name>.jar
+python tools/fabric/verify-fast.py --jar build/libs/<mod_name>.jar
 # 启用本地提交前自动快检护栏（每次 commit 自动运行 verify-fast.py）：
 git config core.hooksPath .githooks
 ```
 
 ## 8. Java 大文件 AST 导航与 MC 26.3 类/源码速查
 
-跨类调查先取签名与行号，再对目标方法去掉 `--sig-only`。同名类有多个候选时改用文件路径，任一符号未命中会返回非零状态。
+已知文件可给出相对当前目录的路径或绝对路径。`outline`、`symbol` 和 `batch` 也接受类名，按 `src/` 下同名 Java 文件定位。重名会列出候选路径。查询中有文件或符号未命中时返回非零，其他命中结果仍可用。
 
 ```sh
-uv run tools/fabric/code-nav.py hero sulan
+# 查看多个类的骨架与行号。加 --fields 同时列出字段。
+uv run tools/fabric/code-nav.py outline GameManager AiMacroPlanner
+# 先比较签名，再去掉 --sig-only 看完整实现。
 uv run tools/fabric/code-nav.py batch 'WindEyes#snapshotFor' 'RivetRework#bind,handleInput' --sig-only
 uv run tools/fabric/code-nav.py symbol RivetRework bind handleInput
-```
-
-基于 `tree-sitter-java`（PEP 723 内联依赖，零仓库 venv 污染、Swarm 多 worktree 无状态可用）与 Fabric Loom 缓存，减少大文件反复通读与临时手写 `javap`：
-
-```sh
-# 1) 查看类/方法骨架与精确行号（加 --fields 可包含字段）
-uv run tools/fabric/code-nav.py outline src/main/java/com/myriad/character/ability/AbilityRuntime.java
-
-# 2) 按方法名/内部类名精确提取带行号的实现（支持 Outer.method 与 --sig-only）
-uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/lane/LaneSystem.java tick
-
-# 3) 跨目录仅搜索 AST 定义（排除注释、字符串与调用噪声）
+# 按定义查找，跳过注释、字符串和调用。
 uv run tools/fabric/code-nav.py find tick src/main/java/com/myriad/game --kind method
-
-# 4) 查询 MC 26.3 原版类（若已运行 `./gradlew genSources` 优先输出 Java 源码，否则自动回退 javap）
+# 在 Loom 缓存中查找原版类，优先读取已有源码，否则调用 javap。
 uv run tools/fabric/code-nav.py mc MouseHandler --find
 uv run tools/fabric/code-nav.py mc MouseHandler --member turnPlayer --code
 ```
+
+### 缓存只读或未安装 uv
+
+遇到 `Could not acquire lock` 时先看下一行的路径和原因。若 uv 无法写缓存，`--offline` 仍会尝试创建锁。下面三个入口只需 Python 3.10+，`-B` 禁止生成字节码缓存。`text` 按字面查找，结果包含调用与注释。
+
+```sh
+python -B tools/fabric/code-nav.py locate GameManager HeroArchiveScreen
+python -B tools/fabric/code-nav.py text GameManager rosterView --limit 5
+python -B tools/fabric/code-nav.py hero sulan
+```
+
+若受限任务需要精确的语法树查询，可以在任务开始前给独立 Python 环境装好脚本声明的两项依赖。将 `NAV_PYTHON` 指向该环境的解释器。第一条命令在可写环境运行，`--offline` 要求本机已缓存依赖。第二条命令可在只读环境运行，跳过 uv 初始化。
+
+```sh
+uv pip install --offline --python "$NAV_PYTHON" 'tree-sitter>=0.23.0' 'tree-sitter-java>=0.23.0'
+"$NAV_PYTHON" -B tools/fabric/code-nav.py outline GameManager
+```
+
+也可将 `UV_CACHE_DIR` 指向当前任务可写且已有依赖的缓存，继续使用 `uv run --offline`。

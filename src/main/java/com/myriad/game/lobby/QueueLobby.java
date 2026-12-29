@@ -4,6 +4,7 @@ import com.myriad.game.EarlyRemake;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
+import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.integration.RealmSession;
@@ -644,7 +645,8 @@ public final class QueueLobby {
         boolean queuedMatch = participant && manager.isQueuedMatch();
         String preselected = queuedMatch ? manager.queuePreselected(id) : "";
         boolean draft = queuedMatch && manager.getPhase() == GameManager.Phase.PICKING;
-        List<LobbyNetworking.Seat> seats = draft ? draftSeatsForViewer(manager, id) : List.of();
+        List<LobbyNetworking.Seat> seats = draft ? draftSeatsForViewer(manager, id)
+                : "watching".equals(reason) ? spectatorSkins(player, manager) : List.of();
         UUID picker = draft ? manager.queueCurrentPicker() : null;
         var remake = queuedMatch ? manager.remakeView() : EarlyRemake.View.NONE;
         boolean canRemake = remake.side() != null && remake.side() == manager.queueFaction(id);
@@ -660,6 +662,22 @@ public final class QueueLobby {
                 draft ? secondsRemaining(manager.queuePreparationDeadline(), now) : -1,
                 Math.min(20, secondsRemaining(remake.readyAt(), now)), secondsRemaining(remake.offerUntil(), now),
                 canRemake ? remake.offerId() : "", RealmSession.isManaged() && RealmSession.isMember(id));
+    }
+
+    /** Only identify the already public AI profiles for an admitted observer. Never send draft or score data. */
+    private static List<LobbyNetworking.Seat> spectatorSkins(ServerPlayer viewer, GameManager manager) {
+        if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || !manager.isAiMatch()
+                || !viewer.isSpectator() || TrainingGround.isTraining(viewer)
+                || !MatchArena.isArenaLevel(viewer.level())) return List.of();
+        var appearances = new ArrayList<LobbyNetworking.Seat>();
+        for (var ai : AiMatchRuntime.aiPlayers()) {
+            if (ai.level() != viewer.level() || ai.isRemoved() || ai.hasDisconnected()
+                    || !AiMatchRuntime.isRegisteredAiForCurrentMatch(ai) || !manager.isParticipant(ai.getUUID())) continue;
+            var seat = AiMatchRuntime.seat(ai.getUUID());
+            if (seat != null && seat.isAi() && !seat.lockedCharacterId().isBlank())
+                appearances.add(new LobbyNetworking.Seat(ai.getUUID(), "", "", seat.lockedCharacterId(), "", true, ""));
+        }
+        return List.copyOf(appearances);
     }
 
     private static List<LobbyNetworking.Seat> draftSeatsForViewer(GameManager manager, UUID viewerId) {

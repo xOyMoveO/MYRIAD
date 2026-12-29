@@ -42,6 +42,7 @@ STATE_FILE = STATE_DIR / "state.json"
 sys.path.insert(0, str(TOOLS_DIR))
 import importlib.util
 import session_panel
+import session_capacity
 from session_control import (adapter_command, gradle_command, launch_env, owned_processes,
                              pid_alive, process_options, reserve, stop_owned)
 
@@ -596,7 +597,7 @@ def cmd_up(args: argparse.Namespace) -> int:
     launched_procs: dict[str, tuple[int, Path]] = {}
 
     if args.mode == "single":
-        prepare_client("pilot", bridge_jar, server_port=args.port)
+        prepare_client("pilot", bridge_jar, server_port=args.port, bridge_port=state.get("ports", {}).get("pilot"))
         prepare_singleplayer_world(ROOT / "run-fabric-client", args.world, args.fresh)
         flags.append(f"-PmyriadFixture={args.world}")
         pilot = BridgeClient("pilot")
@@ -683,8 +684,8 @@ def cmd_up(args: argparse.Namespace) -> int:
                   launch_env(args.sid, args.hidden), check=True)
     shared = duo_launch_flags(ROOT / "build")
     rcon_port, rcon_password = prepare_dedicated_server(args.port, args.fresh, args.accept_eula)
-    prepare_client("pilot", bridge_jar, server_port=args.port)
-    prepare_client("observer", bridge_jar, server_port=args.port)
+    prepare_client("pilot", bridge_jar, server_port=args.port, bridge_port=state.get("ports", {}).get("pilot"))
+    prepare_client("observer", bridge_jar, server_port=args.port, bridge_port=state.get("ports", {}).get("observer"))
 
     rcon = RconClient("127.0.0.1", rcon_port, rcon_password)
     pilot = BridgeClient("pilot")
@@ -903,10 +904,12 @@ def cmd_shot(args: argparse.Namespace) -> int:
 def cmd_status(_args: argparse.Namespace) -> int:
     state = load_state()
     if _args.passive:
-        print(json.dumps(session_panel.snapshot(state, STATE_FILE, BridgeClient), ensure_ascii=False, indent=2))
+        report = session_panel.snapshot(state, STATE_FILE, BridgeClient)
+        report["validation"] = session_capacity.status()
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
     report = {key: state.get(key) for key in ("hidden", "idleSeconds", "revision")}
-    report.update(mode=state.get("mode", "none"), pids=state.get("pids", {}),
+    report.update(mode=state.get("mode", "none"), pids=state.get("pids", {}), validation=session_capacity.status(),
                   ownedPids=sorted(owned_processes(state.get("sessionId"))))
     if state.get("mode") == "duo" and state.get("rconPort"):
         rcon = RconClient("127.0.0.1", int(state["rconPort"]), str(state["rconPassword"]))
@@ -984,6 +987,13 @@ def shutdown(state):
             pass
     stop_owned(sid)
     if load_state().get("sessionId") == sid:
+        for role, port in state.get("previousBridgePorts", {}).items():
+            run = ROOT / ("run-fabric-client" if role == "pilot" else "run-fabric-observer")
+            try:
+                _prep_mod.set_bridge_port(run, port, expected=state["ports"][role])
+            except (OSError, ValueError, RuntimeError) as exc:
+                print(f"Could not restore the {role} bridge port: {exc}", file=sys.stderr)
+        session_capacity.release(ROOT, sid)
         STATE_FILE.unlink(missing_ok=True)
     print("Dev session stopped. No tagged processes remain.", flush=True)
     return 0
@@ -1059,6 +1069,31 @@ def run_bound(sid, cmd, env, check=False):
     return code
 
 
+def reserve_job(args, state):
+    """Do not hold the checkout lock while waiting for another tree to finish."""
+    mode = state["mode"]
+    bridges = {}
+    roles = {"single": ("pilot",), "duo": ("pilot", "observer")}
+    for role in roles.get(mode, ()):
+        default = _prep_mod.BRIDGE_PORTS[role]
+        run = ROOT / ("run-fabric-client" if role == "pilot" else "run-fabric-observer")
+        bridges[role] = BridgeClient(role).port if (run / "config/mcpfabric.config.json").exists() else default
+    explicit = getattr(args, "port", None) is not None
+    server = (args.port if explicit else DEFAULT_SERVER_PORT) if mode == "duo" else None
+    task = f"up-{mode}" if args.subcommand == "up" else args.subcommand
+    ports = session_capacity.acquire(ROOT, task, state["sessionId"], bridges=bridges, server=server, explicit=explicit)
+    try:
+        if bridges:
+            args.port = ports.get("server", args.port if explicit else DEFAULT_SERVER_PORT)
+            state.update(arena=args.arena, world=args.world, port=args.port, ports=ports,
+                         previousBridgePorts={k: v for k, v in bridges.items() if ports[k] != v})
+        with session_panel.lifecycle_lock(STATE_DIR):
+            reserve(STATE_FILE, json.dumps(state))
+    except BaseException:
+        session_capacity.release(ROOT, state["sessionId"])
+        raise
+
+
 def run_managed(args):
     """One owner for interactive sessions and finite, hidden client checks."""
     existing = load_state()
@@ -1073,6 +1108,8 @@ def run_managed(args):
         if existing.get("hidden") != args.hidden:
             raise SystemExit("Window mode changed. Use up --restart.")
         args.sid = existing["sessionId"]
+        if args.port is None:
+            args.port = existing.get("port", DEFAULT_SERVER_PORT)
         result = cmd_up(args)
         stage(args.sid, "ready")
         return result
@@ -1083,15 +1120,13 @@ def run_managed(args):
              "mode": args.mode if persistent or scene else args.subcommand, "revision": checkout_id(),
              "idleSeconds": args.idle_seconds if persistent and args.hidden else 0}
     state["panel"] = args.panel if args.panel is not None else persistent and args.hidden
-    if persistent or scene:
-        state.update(arena=args.arena, world=args.world, port=args.port)
-    with session_panel.lifecycle_lock(STATE_DIR):
-        reserve(STATE_FILE, json.dumps(state))
+    reserve_job(args, state)
     keep = False
     try:
         with (STATE_DIR / "watch.log").open("w", encoding="utf-8") as log:
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_watch", sid],
-                             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **process_options(detach=True))
+            watcher = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "_watch", sid],
+                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                       **process_options(detach=True))
         if scene:
             import capture_scene
             cmd_up(args)
@@ -1108,8 +1143,12 @@ def run_managed(args):
             state.pop("starting", None)
             state["startedAt"] = time.time()
             state["stage"] = "ready"
-            save_state(state)
-            keep = True
+            with session_panel.lifecycle_lock(STATE_DIR):
+                write_current(state)
+                if watcher.poll() is not None:
+                    raise RuntimeError("Dev session watcher exited before handoff")
+                session_capacity.handoff(ROOT, sid, watcher.pid)
+                keep = True
             return result
         env = launch_env(sid, args.hidden)
         if args.subcommand in ("check", "smoke"):
@@ -1135,7 +1174,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_up = sub.add_parser("up", help="Prepare, launch, wait for readiness, and join test world/server")
     p_up.add_argument("--mode", choices=("single", "duo"), default="single")
     p_up.add_argument("--arena", choices=("3v3", "5v5"), default="3v3")
-    p_up.add_argument("--port", type=int, default=DEFAULT_SERVER_PORT, help=f"Dedicated server port (default {DEFAULT_SERVER_PORT})")
+    p_up.add_argument("--port", type=int, help=f"Require a server/RCON port pair (automatic from {DEFAULT_SERVER_PORT})")
     p_up.add_argument("--world", default="dev-sandbox", help="Singleplayer save name under run-fabric-client/saves/")
     p_up.add_argument("--bridge-jar", help="Path to verified mcpfabric-0.10.0+26.3.jar")
     p_up.add_argument("--fresh", action="store_true", help="Recreate clean synthetic world/server fixture")
@@ -1169,7 +1208,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_scene.add_argument("--case", help="Run one case only, e.g. blocked")
     p_scene.add_argument("--performance", action="store_true", help="Separate frame time sampling, no PNG/MP4")
     p_scene.add_argument("--accept-eula", action="store_true")
-    p_scene.set_defaults(func=run_managed, mode="duo", arena="3v3", world=None, port=DEFAULT_SERVER_PORT,
+    p_scene.add_argument("--port", type=int, help="Require a server/RCON port pair")
+    p_scene.set_defaults(func=run_managed, mode="duo", arena="3v3", world=None,
                          bridge_jar=None, fresh=False, skip_prepare=False, show_hints=False, grab_mouse=False)
     for entry in (p_up, p_scene, *(sub.choices[name] for name in ("check", "smoke", "capture-firstperson", "capture-lobby"))):
         entry.add_argument("--panel", action=argparse.BooleanOptionalAction, help="One-click stop window (default: hidden up only)")

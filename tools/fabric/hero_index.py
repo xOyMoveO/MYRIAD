@@ -20,8 +20,8 @@ ALIASES = {
 
 
 @cache
-def roster():
-    text = (JAVA / "character/CharacterType.java").read_text(encoding="utf-8")
+def roster(root=ROOT):
+    text = (root / "src/main/java/com/myriad/character/CharacterType.java").read_text(encoding="utf-8")
     return {m[1]: (m[2], text.count("\n", 0, m.start()) + 1) for m in re.finditer(
         r'^[ \t]+[A-Z][A-Z0-9_]*\("([a-z0-9_]+)",\s*Faction\.\w+,\s*"([a-z0-9_]+)"', text, re.M)}
 
@@ -114,23 +114,46 @@ def check_sources(name):
     return checks().get(name, EMPTY).sources
 
 
-def describe(hero):
-    group, line = roster()[hero]
-    directory = JAVA / "character/skills" / hero
+def runtime_prefixes(name):
+    """Include indirect AI behaviour even when only the production code changed."""
+    name = name.removeprefix("myriad:")
+    prefixes = ()
+    if name.startswith("ai_"):
+        # Controllers select engines and policies at runtime. A new policy is relevant
+        # even when neither the test nor its directly imported classes changed.
+        prefixes = ("src/main/java/com/myriad/game/ai/", "src/main/java/com/myriad/game/lobby/AiLobby")
+    elif name == "roster_pressure":
+        prefixes = ("src/main/java/com/myriad/game/ai/AiHeroPlayer.java",
+                    "src/main/java/com/myriad/game/ai/AiMotionController.java")
+    if name in {"ai_full_match", "ai_frontline", "ai_ally_benefits", "cherry_minion_route", "cherry_small_teams"}:
+        prefixes += ("src/gametest/java/com/myriad/game/match/AiMapFixture.java",
+                     "tools/arena-check/prepare_ai_map.py")
+    return prefixes
+
+
+def skill_bindings(directory, hero):
+    """Resolve the candidate index used by both navigation and the text audit."""
     binding = directory / f"{hero.capitalize()}Rework.java"
-    data = ROOT / f"src/main/resources/data/myriad/role_rework/{group}.json"
-    skills = [s for s in json.loads(data.read_text(encoding="utf-8"))["skills"] if s["role"] == hero]
     source = binding.read_text(encoding="utf-8")
     targets = dict(re.findall(r"case\s+(\d+)\s*->\s*new\s+(\w+)\s*\(", source))
     local_classes = set(re.findall(r"\bclass\s+(\w+)", source))
+    return binding, {int(i): (binding if name in local_classes else directory / f"{name}.java", name)
+                     for i, name in targets.items()}
+
+
+def describe(hero):
+    group, line = roster()[hero]
+    directory = JAVA / "character/skills" / hero
+    binding, targets = skill_bindings(directory, hero)
+    data = ROOT / f"src/main/resources/data/myriad/role_rework/{group}.json"
+    skills = [s for s in json.loads(data.read_text(encoding="utf-8"))["skills"] if s["role"] == hero]
     print(f"{hero} | {JAVA.relative_to(ROOT)}/character/CharacterType.java:{line}")
     print(f"定义 {data.relative_to(ROOT)}\n绑定 {binding.relative_to(ROOT)}")
     for skill in sorted(skills, key=lambda item: item["index"]):
         index = skill["index"]
-        target = targets.get(str(index))
-        path = directory / f"{target}.java"
-        location = path.name if path.is_file() else "查 bind()"
-        if target in local_classes:
+        path, target = targets.get(index, (None, None))
+        location = path.name if path and path.is_file() else "查 bind()"
+        if path == binding:
             location = f"{binding.name}#{target}"
         print(f"  {index} {skill['name']} {skill['id']} -> {location}")
 

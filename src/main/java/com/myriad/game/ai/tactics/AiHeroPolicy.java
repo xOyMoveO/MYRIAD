@@ -32,6 +32,9 @@ abstract class AiHeroPolicy {
     boolean needsFountain(AiHeroPlayer player, AiObservation obs) { return false; }
     void accepted(Context c, Plan p) {}
 
+    /** Optional real basic input when this policy would only track an out-of-range enemy. */
+    Plan pressureBasic(Context c, double speed) { return null; }
+
     /** Special input edges go through the corresponding real action gateway. */
     boolean custom(Context c, AiActionGateway actions, int code) { return false; }
     /** Report only the committing edge, never a preview, hold tick or cancellation. */

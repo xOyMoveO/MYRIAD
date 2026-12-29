@@ -6,8 +6,10 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.character.skills.jie.JieState;
+import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.HeroProjectileTuning;
+import com.myriad.combat.MagicBullet;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
@@ -42,6 +44,8 @@ final class AiPolicyExecutor {
     private final long[] retryAt = new long[4];
     private long lastCast = -1_000_000L;
     private long basicRetry;
+    private final AiPressureShot pressure = new AiPressureShot();
+    private boolean pressuring;
     private Context current;
     private Plan plan;
     private Vec3 aim;
@@ -60,6 +64,8 @@ final class AiPolicyExecutor {
 
     void reset() {
         policy.reset();
+        pressure.reset();
+        pressuring = false;
         Arrays.fill(retryAt, 0);
         lastCast = -1_000_000L;
         basicRetry = 0;
@@ -94,7 +100,8 @@ final class AiPolicyExecutor {
 
     AimAndMoveOverride prepare(AiHeroPlayer player, PlayerData data, AiObservation obs, AiReactionBuffer memory,
             AiMicroEngine.Decision micro, long now, TrackedEnemy focus, boolean retreat,
-            boolean commit, AiMacroPlanner.Directive directive) {
+            boolean commit, AiMacroPlanner.Directive directive, boolean allowPressure) {
+        pressuring = false;
         int type = data.getPlacementType();
         if (selection.active() && type == 0) clearHold();
         var ready = new Readiness(player, data, obs, now,
@@ -122,6 +129,20 @@ final class AiPolicyExecutor {
         if (held != null && held.targeted() && (plan.slot() == AiHeroPolicy.BASIC
                 || plan.slot() == AiHeroPolicy.IDLE && plan.point() == null && !plan.targeted())) {
             plan = AiHeroPolicy.track(held.speed()).move(plan.moveOverride());
+        }
+        if (allowPressure && c.enemy() && !retreat && held == null && plan.targeted()
+                && (plan.slot() == AiHeroPolicy.BASIC || plan.slot() == AiHeroPolicy.IDLE)
+                && now >= basicRetry && !player.isUsingItem() && !busy(player)) {
+            // A chosen spell, rescue or chain always wins. The conservative
+            // farming distances remain unchanged; use the actual weapon here.
+            double reach = rangedReach(c);
+            if (reach > 0 && pressure.ready(obs, focus, micro, directive, reach, now)) {
+                Plan shot = plan.slot() == AiHeroPolicy.BASIC ? plan : policy.pressureBasic(c, plan.speed());
+                if (shot != null) {
+                    plan = shot;
+                    pressuring = true;
+                }
+            }
         }
         double flight = plan.speed() > 0 ? plan.speed() * HeroProjectileTuning.SPEED : 100;
         aim = plan.point();
@@ -258,13 +279,16 @@ final class AiPolicyExecutor {
         // Motion consumes the submitted keys after combat. On a conflict let that step run,
         // then decide afresh next tick so a retreat or loss of sight can cancel the dash.
         if (plan.alignKeys() && !directionReady(player, plan)) return;
-        if (plan.targeted() && c.enemy() && !AiPerceptionBuilder.mayCommitTarget(player, c.focus().id)) return;
+        if (pressuring) {
+            if (!AiPressureShot.canRelease(player, c.focus().id)) return;
+        } else if (plan.targeted() && c.enemy() && !AiPerceptionBuilder.mayCommitTarget(player, c.focus().id)) return;
         if (aim != null) {
             double tolerance = c.distance() <= 4 ? 22 : c.farm() != null ? 9
                     : switch (c.difficulty()) { case EASY -> 21; case NORMAL -> 16; case HARD -> 13; };
             if (plan.targeted() && c.enemy() && plan.speed() > 0) {
                 tolerance = AiCombatTiming.releaseAngle(c.difficulty(), c.distance(), tolerance);
             }
+            if (pressuring) tolerance = Math.min(5, tolerance);
             if (!AiSkillPlacement.isAimAligned(player, aim, tolerance)) return;
         }
         if (slot == AiHeroPolicy.CUSTOM) {
@@ -275,7 +299,10 @@ final class AiPolicyExecutor {
                         mapped, accepted, accepted ? "" : "gesture_rejected");
                 if (accepted && mapped >= 0) lastCast = now;
             }
-            if (accepted) policy.accepted(c, plan);
+            if (accepted) {
+                if (pressuring) pressure.fired(player, now);
+                policy.accepted(c, plan);
+            } else if (pressuring) basicRetry = now + retryDelay(c);
         } else if (slot == AiHeroPolicy.BASIC) {
             basic(c, actions);
         } else if (c.ready(slot)) {
@@ -313,6 +340,15 @@ final class AiPolicyExecutor {
         policy.accepted(c, plan);
     }
 
+    private double rangedReach(Context c) {
+        return switch (hero) {
+            case XUANCHEN, YUNSHENG -> MagicBullet.MAX_RANGE;
+            case YIKE -> YikeBasicAttack.RANGE;
+            case QINUO, HUZUO -> policy.basicRange(c);
+            default -> 0;
+        };
+    }
+
     private void basic(Context c, AiActionGateway actions) {
         AiHeroPlayer p = c.player();
         if (c.now() < basicRetry || !c.target() || c.obs().self().stunned() || busy(p)
@@ -320,7 +356,9 @@ final class AiPolicyExecutor {
         double margin = c.farm() == null || hero == CharacterType.JIE ? 0 : switch (c.farm().kind()) {
             case CRAB -> 1.85; case CAMP -> .6; default -> 0;
         };
-        if (c.distance() > policy.basicRange(c) + margin) return;
+        double range = c.enemy() ? rangedReach(c) : 0;
+        if (range <= 0) range = policy.basicRange(c);
+        if (!pressuring && c.distance() > range + margin) return;
         boolean melee = VanillaMeleeAttack.usesVanilla(hero);
         if (melee) {
             if (p.getAttackStrengthScale(.5f) < 1 || !p.onGround() && p.fallDistance <= 0
@@ -329,8 +367,10 @@ final class AiPolicyExecutor {
                     && AiTerritorySafety.meleeScreened(c.obs(), aim, policy.basicRange(c))) return;
         } else if (BasicAttackSystem.cooldownRemaining(p) > 0) return;
         var result = melee ? actions.meleeAttackBuffered(p) : actions.basicAttack(p);
-        if (result.accepted()) policy.accepted(c, plan);
-        else basicRetry = c.now() + retryDelay(c);
+        if (result.accepted()) {
+            if (pressuring) pressure.fired(p, c.now());
+            policy.accepted(c, plan);
+        } else basicRetry = c.now() + retryDelay(c);
     }
 
     private static int retryDelay(Context c) {

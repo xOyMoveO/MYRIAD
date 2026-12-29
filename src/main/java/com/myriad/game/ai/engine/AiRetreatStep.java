@@ -1,5 +1,6 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.game.ai.AiDifficulty;
 import net.minecraft.world.phys.Vec3;
 
 /** A short detour only when the first strides of a retreat would cross a visible pursuer.
@@ -14,18 +15,59 @@ final class AiRetreatStep {
     private Vec3 lastDirection;
     private double clearance;
     private long expires;
+    private boolean quiet;
+    private String shelter;
+    private long entered;
 
     void reset() {
         waypoint = null;
         lastDirection = null;
+        quiet = false;
+        shelter = null;
     }
 
     private Vec3 straight(Vec3 goal) {
-        reset();
+        waypoint = lastDirection = null;
         return goal;
     }
 
-    Vec3 choose(AiObservation obs, Vec3 goal, long now) {
+    boolean quiet() { return quiet; }
+
+    Vec3 choose(AiObservation obs, Vec3 goal, AiDifficulty tier, long now, boolean useBrush, boolean sidestep) {
+        var self = obs.self();
+        if (useBrush && !obs.scouting().brushes().isEmpty() && goal != null && !self.inOwnFountain()
+                && !self.dashing() && !self.casting() && !self.stunned() && !self.rooted()
+                && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, self.pos())
+                && !AiTerritorySafety.isInsideEnemyDefenseRange(obs, self.pos(), .5)) {
+            String inside = obs.scouting().brushAt(self.pos());
+            if (inside != null && (quiet || self.hpRatio() < .45 || !obs.visibleEnemies().isEmpty())) {
+                if (!inside.equals(shelter)) {
+                    shelter = inside;
+                    entered = now;
+                }
+                quiet = true;
+                // Continue across the patch until a post-entry observation actually reports concealment.
+                // Never wait out a reveal, a pursuer in contact, a trap, or a live skill warning.
+                if (tier != AiDifficulty.EASY && obs.tick() >= entered && !obs.scouting().exposed()
+                        && now - entered < (tier == AiDifficulty.HARD ? 14 : 10)
+                        && AiBrushRoutes.canPause(obs, inside)) return self.pos();
+                return sidestep ? detour(obs, goal, now) : straight(goal);
+            }
+            if (inside == null && shelter == null) {
+                var cover = AiBrushRoutes.escape(obs, tier, goal, now);
+                if (cover != null) {
+                    quiet = true;
+                    waypoint = lastDirection = null;
+                    return cover;
+                }
+            }
+        }
+        quiet = false;
+        shelter = null;
+        return sidestep ? detour(obs, goal, now) : straight(goal);
+    }
+
+    private Vec3 detour(AiObservation obs, Vec3 goal, long now) {
         var self = obs.self();
         var grid = AiArenaNavGrid.active();
         if (grid == null || goal == null || obs.visibleEnemies().isEmpty()

@@ -19,9 +19,11 @@ import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall;
 import com.myriad.game.ai.tactics.AiTeamSignalCoordinator;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.lane.VisionSystem.BrushInfo;
 import com.myriad.game.signal.TeamSignalKind;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 
@@ -104,6 +106,7 @@ public final class AiStrategyChecks {
             bridgeRotation(h);
             openingCamp(h);
             coveredRotation(h);
+            invasion(h);
             laneAndCampTravel(h);
             siege(h);
             defending(h);
@@ -543,6 +546,188 @@ public final class AiStrategyChecks {
         AiTeamCoordinator.clearGlobal();
     }
 
+    /** Decision coverage without importing a map or reading any live unit. */
+    static void invasion(GameTestHelper h) {
+        Vec3 start = MID.add(21, 0, 9);
+        Vec3 camp = MID.add(46, 0, 23);
+        Vec3 lane = MID.add(11, 0, -10);
+        var team = List.of(ally(ALLY, "hanze", lane), ally(new UUID(1, 3), "qingluo", lane.add(-2, 0, -1)));
+        var tower = objective(22, Faction.DESTRUCTION, "TOWER", 1, MID.add(46, 0, -35));
+        var wave = List.of(tower, objective(23, Faction.GUARDIAN, "MELEE", 0, lane),
+                objective(24, Faction.GUARDIAN, "RANGED", 0, lane.add(2, 0, 0)));
+        var seen = new AiObservation.CampView(new UUID(4, 25), "garden", "cherry_frost_hare", false,
+                camp, true, 950, 950, -1);
+        var marker = new AiObservation.CampView(null, "garden", "cherry_frost_hare", false, camp, false, 0, 0, -1);
+        var underTower = new AiObservation.CampView(seen.entityId(), "garden", seen.typeId(), false,
+                tower.pos().add(-10, 0, 0), true, 950, 950, -1);
+        var defenders = List.of(cue(8, MID.add(30, 0, -24), true, 100), cue(9, MID.add(32, 0, -26), true, 100));
+        var clear = raidFrame(start, team, wave, seen, defenders, 460);
+        var lost = raidFrame(start, team, wave, marker, defenders, 460);
+        var barrier = new AiObservation.BarrierView(4, false, camp.lerp(lane, .5), new Vec3(1, 0, 1), 6, 1, 40);
+        var blocked = new AiObservation(NOW, clear.self(), team, List.of(), wave, clear.camps(), List.of(barrier),
+                List.of(), List.of(), clear.arena(), defenders, clear.ownerHints(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), clear.scouting());
+        var interrupted = raidFrame(start, team, wave, seen,
+                List.of(defenders.getFirst(), cue(9, camp.add(7, 0, 0), true, 100)), 460);
+        try {
+            for (var tier : AiDifficulty.values()) {
+                var seat = seat(tier);
+                AiTeamCoordinator.clearGlobal();
+                var planner = new AiMacroPlanner(null);
+                var order = planner.evaluate(clear, null, seat, NOW);
+                if (tier == AiDifficulty.EASY) {
+                    h.assertTrue(order.directive() != Directive.CLEAR_WING_CAMP,
+                            "easy seats keep their basic rotations");
+                    continue;
+                }
+                var plan = planner.teamPlan();
+                h.assertTrue(plan.call() == PlayCall.INVADE_CAMP && SELF.equals(plan.junglerId())
+                        && "garden".equals(plan.junglerCampId()) && order.directive() == Directive.CLEAR_WING_CAMP
+                        && camp.equals(order.goal()), tier + " takes an observed enemy camp behind a pushed wave");
+                h.assertTrue(tier == AiDifficulty.HARD
+                        ? team.getLast().id().equals(plan.flankerId()) && clear.scouting().brushAt(plan.flankWaypoint()) != null
+                        : plan.flankerId() == null, tier + " keeps distinct raider, lookout and lane duties");
+                h.assertTrue(planner.interrupt(lost, NOW + 1) && planner.interrupt(interrupted, NOW + 1)
+                        && planner.interrupt(blocked, NOW + 1),
+                        tier + " lost sight, a contest or a barrier across the exit revokes even a fresh order");
+                var pushed = List.of(tower, objective(23, Faction.GUARDIAN, "MELEE", 0, MID.add(31, 0, -27)),
+                        objective(24, Faction.GUARDIAN, "RANGED", 0, MID.add(30, 0, -26)));
+                var arriving = raidFrame(camp.add(-3, 0, 0), team, pushed, seen, defenders, 440);
+                h.assertTrue(planner.evaluate(arriving, null, seat, NOW + 20).directive() == Directive.CLEAR_WING_CAMP,
+                        tier + " the retreat leads to stable defenders even when the wave runs into enemies");
+                h.assertTrue(planner.evaluate(interrupted, null, seat, NOW + 40).directive() != Directive.CLEAR_WING_CAMP
+                        && planner.evaluate(clear, null, seat, NOW + 60).directive() != Directive.CLEAR_WING_CAMP,
+                        tier + " a contested trip ends without immediately reissuing it");
+                AiTeamCoordinator.clearGlobal();
+                var unknown = raidFrame(MID.add(16, 0, -14), team, wave, marker, defenders, 460);
+                var scout = new AiMacroPlanner(null);
+                var inspect = scout.evaluate(unknown, null, seat, NOW);
+                var probe = scout.teamPlan();
+                h.assertTrue(probe.call() == PlayCall.INVADE_CAMP && "scout_invade".equals(inspect.reason())
+                        && inspect.directive() == Directive.HOLD_MID_LANE && !scout.isDedicatedPveTask()
+                        && inspect.goal().distanceTo(camp) >= 29 && probe.flankerId() == null,
+                        tier + " only approaches an unscouted marker to observe it");
+                var glimpse = raidFrame(unknown.self().pos(), team, wave, seen, defenders, 444);
+                h.assertTrue(scout.evaluate(glimpse, null, seat, NOW + 16).goal().equals(inspect.goal())
+                        && !scout.isDedicatedPveTask(), tier + " keep the observation angle through an early glimpse");
+                var arrived = raidFrame(inspect.goal(), team, wave, seen, defenders, 428);
+                var confirmed = scout.evaluate(arrived, null, seat, NOW + 32);
+                h.assertTrue(confirmed.directive() == Directive.CLEAR_WING_CAMP && scout.isDedicatedPveTask()
+                        && camp.equals(confirmed.goal()), tier + " only live evidence converts a scout into a clear");
+                AiTeamCoordinator.clearGlobal();
+                for (int elapsed = 0; elapsed <= 140; elapsed += 20) {
+                    var offer = AiTeamCoordinator.planFor(unknown, seat, NOW + elapsed);
+                    h.assertTrue((offer.call() == PlayCall.INVADE_CAMP) == (elapsed < 120),
+                            tier + " renewed reports do not reset the six-second scouting limit");
+                }
+                AiTeamCoordinator.clearGlobal();
+                var interval = raidFrame(MID.add(12, 0, -10), team, List.of(tower), marker, List.of(), 380, 0);
+                var window = new AiMacroPlanner(null);
+                window.evaluate(interval, null, seat, NOW);
+                h.assertTrue(window.scoutingCamp() && window.teamPlan().flankerId() == null,
+                        tier + " two lane holders can spare one scout while waiting for an escort after a wipe");
+                var escort = raidFrame(interval.self().pos(), team, pushed, marker, List.of(), 355, 0);
+                h.assertTrue(window.interrupt(escort, NOW + 24), tier + " approaching escort takes priority over scouting");
+                AiTeamCoordinator.clearGlobal();
+                var far = List.of(weak(8, 31), weak(9, 33), weak(10, 35));
+                var allAlive = raidFrame(start, team, wave, seen, far, 0, 3);
+                var solo = AiTeamCoordinator.planFor(allAlive, seat, NOW);
+                h.assertTrue(solo.call() == PlayCall.INVADE_CAMP && solo.flankerId() == null,
+                        tier + " fully observed distant opponents permit a short trip with two defenders");
+                h.assertTrue(AiTeamCoordinator.planFor(raidFrame(start, team, wave, seen, far.subList(0, 2), 0, 3),
+                        seat, NOW + 1).call() != PlayCall.INVADE_CAMP,
+                        tier + " losing one living opponent revokes a full-strength incursion");
+                AiTeamCoordinator.clearGlobal();
+                var fromLane = raidFrame(MID.add(12, 0, -10), team, wave, marker, far, 0, 3);
+                var advance = new AiMacroPlanner(null);
+                advance.evaluate(fromLane, null, seat, NOW);
+                h.assertTrue(advance.scoutingCamp() && advance.teamPlan().flankerId() == null
+                        && !advance.isDedicatedPveTask(), tier + " a covered lane may send a lone observer before a full-team raid");
+                h.assertTrue(advance.interrupt(raidFrame(fromLane.self().pos(), team, wave, marker,
+                                far.subList(0, 2), 0, 3), NOW + 1), tier + " scout also turns back on lost contact");
+                for (var unsafe : List.of(lost, interrupted, blocked, raidFrame(start, team, wave, underTower, defenders, 460),
+                        raidFrame(start, team, List.of(tower), seen, defenders, 460),
+                        raidFrame(start, team, wave, seen, defenders, 0),
+                        raidFrame(start, team, wave, seen, defenders.subList(0, 1), 460),
+                        raidFrame(start, team.subList(0, 1), wave, seen, defenders, 460),
+                        raidFrame(start, team, wave, seen, defenders, 35))) {
+                    AiTeamCoordinator.clearGlobal();
+                    h.assertTrue(AiTeamCoordinator.planFor(unsafe, seat, NOW).call() != PlayCall.INVADE_CAMP,
+                            tier + " needs sight, an exit, mid cover and a real respawn window");
+                }
+            }
+            AiTeamCoordinator.clearGlobal();
+            var hard = seat(AiDifficulty.HARD);
+            var alone = new AiMacroPlanner(null);
+            alone.observe(clear, hard, NOW);
+            alone.evaluate(clear, null, hard, NOW + 1);
+            h.assertTrue(alone.teamPlan().call() == PlayCall.INVADE_CAMP && alone.teamPlan().flankerId() == null,
+                    "humans can cover mid but receive no movement order");
+            mixedInvasion(h, clear);
+        } finally {
+            AiTeamCoordinator.clearGlobal();
+        }
+    }
+
+    private static void mixedInvasion(GameTestHelper h, AiObservation clear) {
+        var normal = seat(AiDifficulty.NORMAL);
+        var hard = new MatchSeat(normal.matchId(), 2, ParticipantType.AI, ALLY, "mage", "mage",
+                Faction.GUARDIAN, "hanze", AiDifficulty.HARD, AiStatAssist.NONE);
+        for (int level : List.of(4, 5)) {
+            AiTeamCoordinator.clearGlobal();
+            var assassin = new AiObservation.AllyHeroView(SELF, "tianxing", AiHeroPool.Role.ASSASSIN,
+                    MID.add(15, 0, -2), Vec3.ZERO, 100, 100, 0, true, 0, false, false, level);
+            var mage = clear.allies().getFirst();
+            var normalFrame = raidReporter(clear, assassin, mage);
+            var hardFrame = raidReporter(clear, mage, assassin);
+            new AiMacroPlanner(null).observe(normalFrame, normal, NOW);
+            new AiMacroPlanner(null).observe(hardFrame, hard, NOW);
+            var slower = AiTeamCoordinator.planFor(normalFrame, normal, NOW + 1);
+            var faster = AiTeamCoordinator.planFor(hardFrame, hard, NOW + 1);
+            var chosen = level == 4 ? faster : slower;
+            var other = level == 4 ? slower : faster;
+            h.assertTrue(chosen.call() == PlayCall.INVADE_CAMP && chosen.flankerId() == null
+                            && (level == 4 ? ALLY : SELF).equals(chosen.junglerId())
+                            && other.call() != PlayCall.INVADE_CAMP,
+                    "only the qualifying seat's own tier can order the mixed raid at level " + level);
+        }
+    }
+
+    private static AiObservation raidReporter(AiObservation map, AiObservation.AllyHeroView actor,
+                                              AiObservation.AllyHeroView peer) {
+        var self = new AiObservation.SelfState(actor.id(), Faction.GUARDIAN, actor.characterId(), actor.role(),
+                actor.pos(), actor.pos().add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, actor.level(), 100, 0,
+                true, false, null, false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 1});
+        return new AiObservation(NOW, self, List.of(peer, map.allies().getLast()), List.of(), map.objectives(),
+                map.camps(), List.of(), List.of(), List.of(), map.arena(), map.enemyCues(), map.ownerHints(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), map.scouting());
+    }
+
+    private static AiObservation.EnemyCue weak(int id, int x) {
+        return new AiObservation.EnemyCue(new UUID(2, id), AiHeroPool.Role.MAGE, MID.add(x, 0, -26),
+                50, 100, 0, 5, true, true, false, false, false, false, false, false, false, 1.35f);
+    }
+
+    private static AiObservation raidFrame(Vec3 pos, List<AiObservation.AllyHeroView> team,
+            List<AiObservation.ObjectiveView> units, AiObservation.CampView site,
+            List<AiObservation.EnemyCue> defenders, int remaining) {
+        return raidFrame(pos, team, units, site, defenders, remaining, 2);
+    }
+
+    private static AiObservation raidFrame(Vec3 pos, List<AiObservation.AllyHeroView> team,
+            List<AiObservation.ObjectiveView> units, AiObservation.CampView site,
+            List<AiObservation.EnemyCue> defenders, int remaining, int living) {
+        var frame = onLane(scene(pos, team, units, List.of(site), List.of()), MatchTempo.CHERRY_V4, NOW, 1);
+        var map = frame.arena();
+        var arena = new AiObservation.ArenaContext(NOW, map.tempo(), map.ownFountain(), map.enemyFountain(),
+                map.ownCrystal(), map.enemyCrystal(), BENT_LANE, false, false, false, living, remaining);
+        var brush = new BrushInfo("approach", new BlockPos(50, 64, -8), new BlockPos(54, 66, -4));
+        return new AiObservation(NOW, frame.self(), team, List.of(), units, frame.camps(), List.of(),
+                List.of(), List.of(), arena, defenders, AiObservation.OwnerHints.NONE, List.of(), List.of(),
+                List.of(), List.of(), List.of(), new AiObservation.Scouting(List.of(brush), List.of(), List.of()));
+    }
+
     private static void openingCamp(GameTestHelper h) {
         var seat = seat(AiDifficulty.HARD);
         Vec3 camp = MID.add(-24, 0, 20);
@@ -648,6 +833,19 @@ public final class AiStrategyChecks {
                 "even one escorted siege unit inside the crystal ring triggers melee clearing");
         var distant = planner.evaluate(withCues(obs, cue(6, base.add(30, 0, 0), true, 100)), null, seat, NOW + 42);
         h.assertTrue(distant.directive() != Directive.DEFEND_BASE, "release the defense after the assault backs away");
+
+        var tower = objective(14, Faction.GUARDIAN, "TOWER", 3, base);
+        var alert = scene(MID, team, List.of(tower, minion), List.of(), List.of());
+        var fog = scene(MID, team, List.of(tower), List.of(), List.of());
+        planner.evaluate(alert, null, seat, NOW + 50);
+        var response = planner.evaluate(fog, null, seat, NOW + 70);
+        h.assertTrue(response.directive() == Directive.DEFEND_BASE && response.goal().equals(tower.pos()),
+                "during a brief interruption of sight return to the tower, not the last seen minion");
+        h.assertTrue(planner.evaluate(fog, null, seat, NOW + 80).directive() != Directive.DEFEND_BASE,
+                "a tower alarm expires without fresh sightings or damage");
+        planner.evaluate(alert, null, seat, NOW + 90);
+        h.assertTrue(planner.evaluate(scene(base, team, List.of(tower), List.of(), List.of()), null, seat, NOW + 94)
+                .directive() != Directive.DEFEND_BASE, "no stale alarm after the defender reaches an empty tower");
     }
 
     private static MatchSeat seat(AiDifficulty difficulty) {

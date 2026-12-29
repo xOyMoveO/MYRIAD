@@ -82,6 +82,8 @@
     "client.RivetWorldRollMixin",
     "client.MyriadLivingRendererMixin",
     "client.MyriadNameTagMixin",
+    "client.AiHeroSkinMixin",
+    "client.AiSkinLayersMixin",
     "client.LobbySkyRendererMixin",
     "client.LobbyAstrolabeRenderStateMixin",
     "client.LobbyAstrolabeRendererMixin",

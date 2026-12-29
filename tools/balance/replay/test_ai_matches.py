@@ -70,6 +70,9 @@ class Reports(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.temp = Path(tmp.name)
+        # Fake launchers have no JVMs. Do not inspect live sessions or reserve their slot.
+        self.enterContext(patch.object(runner.session_capacity, "owned_processes", return_value=set()))
+        self.enterContext(patch.object(runner.session_capacity, "_record", return_value=self.temp / "slot.json"))
 
     def store(self, name, data):
         path = self.temp / (name + ".json")

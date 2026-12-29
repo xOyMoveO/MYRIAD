@@ -261,6 +261,7 @@ final class WorldInterfaceCapture {
         }
         if ("1".equals(System.getenv("MYRIAD_ARCHIVE_LABELS"))) {
             archiveLabels(context);
+            System.out.println("[archive-labels] PASS zh_cn/en_us overview, pause, replay, static, tier and return");
             return;
         }
         if ("1".equals(System.getenv("MYRIAD_SHOWCASE_MATRIX"))) showcase(context);

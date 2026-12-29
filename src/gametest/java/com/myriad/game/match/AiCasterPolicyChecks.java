@@ -8,6 +8,8 @@ import com.myriad.character.skills.yike.RefractionPrisms;
 import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.character.skills.yike.YikeStance;
 import com.myriad.character.skills.yunsheng.CovenantLink;
+import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.MagicBullet;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.game.ai.tactics.AiSkillPlacement;
@@ -22,6 +24,41 @@ final class AiCasterPolicyChecks {
         portals(f);
         chimes(f);
         timeFields(f);
+        for (String id : new String[] {"yike", "xuanchen", "yunsheng"}) pressure(f, id);
+    }
+
+    private static void pressure(AiPolicyFixture f, String id) {
+        double reach = id.equals("yike") ? YikeBasicAttack.RANGE : MagicBullet.MAX_RANGE;
+        var actor = f.setup(id, false, reach + 2);
+        var data = PlayerDataProvider.get(actor);
+        data.getSkillLevels().keySet().forEach(skill -> data.setCooldown(skill, 180));
+        f.prime();
+        play(f, Stance.POKE, 1);
+        f.check(BasicAttackSystem.cooldownRemaining(actor) == 0, id + " holds outside pressure range");
+
+        var victim = f.target();
+        victim.setPos(actor.position().add(reach + 1, 0, 0));
+        f.prime();
+        var command = f.think(Stance.POKE);
+        f.face(command.aimPoint());
+        victim.setInvisible(true);
+        try {
+            f.act();
+            f.check(BasicAttackSystem.cooldownRemaining(actor) == 0, id + " respects loss of sight before release");
+        } finally {
+            victim.setInvisible(false);
+        }
+        f.advance(1);
+        f.prime();
+        play(f, Stance.POKE, 1);
+        f.check(BasicAttackSystem.cooldownRemaining(actor) > 0, id + " fires a real basic just past reach");
+        f.drive(40);
+        play(f, Stance.POKE, 1);
+        f.check(BasicAttackSystem.cooldownRemaining(actor) == 0, id + " holds the second pressure shot");
+        victim.setPos(actor.position().add(reach - .1, 0, 0));
+        f.prime();
+        play(f, Stance.POKE, 1);
+        f.check(BasicAttackSystem.cooldownRemaining(actor) > 0, id + " can fire in range before the pressure timer expires");
     }
 
     private static void play(AiPolicyFixture f, Stance stance, int ticks) {

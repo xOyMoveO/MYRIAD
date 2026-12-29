@@ -18,11 +18,14 @@ import net.minecraft.world.phys.Vec3;
 final class AiTeamOrders {
     // Only timers actually seen in released team observations survive loss of sight.
     private final HashMap<String, Long> campTimers = new HashMap<>();
+    private final AiInvasion invasion = new AiInvasion();
+
     record Revision(TeamPlan plan, long sourceTick, long expiresAt, UUID scout, UUID laneAnchor) {
         static final Revision NONE = new Revision(TeamPlan.EMPTY, -1, Long.MAX_VALUE, null, null);
 
         boolean valid(AiObservation local, long now) {
             if (plan.computedTick() > now || now >= expiresAt || sourceTick > local.tick()) return false;
+            if (plan.call() == AiTeamCoordinator.PlayCall.INVADE_CAMP) return AiInvasion.valid(local, plan, now);
             if (plan.focusEnemyId() == null) return true;
             var cue = local.cueFor(plan.focusEnemyId());
             return cue != null && cue.visibleToTeam() && cue.alive();
@@ -151,7 +154,7 @@ final class AiTeamOrders {
                     if (camp.respawnAtTick() > now) campTimers.put(camp.spawnPointId(), camp.respawnAtTick());
                     else if (camp.alive()) campTimers.remove(camp.spawnPointId());
                 }
-                latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active, pinned, campTimers);
+                latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active, pinned, campTimers, invasion);
             }
         }
         // Identity is by the current life's report buffer. A newly joined seat with no frame

@@ -15,11 +15,14 @@ import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lobby.RecallSystem;
 import com.myriad.network.payload.MatchScenePayload;
 import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.util.List;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Dynamic in-match progression for AI heroes:
@@ -62,6 +65,9 @@ public final class AiProgressionManager {
     private long supplySpent;
     private long lastSightBuyTick = -1;
     private long lastSeenStealthThreat = -1_000_000L;
+    private Vec3 lastContact;
+    private java.util.UUID lastContactId;
+    private long contactTick;
     private long retryWardAt;
     private long lastProgressTick = -1_000_000L;
     private long lastSupplyUseTick = -1_000_000L;
@@ -246,7 +252,7 @@ public final class AiProgressionManager {
         boolean antiStealthDuty = obs != null && obs.arena().enemyTeamHasStealthHero()
                 && isDesignatedAntiStealthSeat(seat);
         boolean needsCharm = antiStealthDuty && obs.self().alive() && obs.self().inOwnFountain()
-                && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight();
+                && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight() && !obs.self().hasWardItem();
         if (lastSightBuyTick < 0 && (needsCharm || preparing && openingCharmDuty(seat))
                 && totalAttributePoints(data) == 0) {
             buyCharm(player, actions, data.getGold(), now);
@@ -278,10 +284,19 @@ public final class AiProgressionManager {
                     && lastSeenStealthThreat > lastSightBuyTick && now - lastSeenStealthThreat <= SIGHT_CONTACT_TICKS
                     && data.firstGroupAttribute(selectedBuild.attributePriority().getFirst()) >= AttributeSpecializations.UNLOCK_RANK
                     && buyCharm(player, actions, discretionary, now)) return;
+            // On brush maps a 300g sweep cannot fit below the pill cutoff for a
+            // 360–600g upgrade. Give vision its turn after the permanent purchases
+            // and 80% saving rule, still inside the same cumulative allowance.
+            if (!obs.scouting().brushes().isEmpty() && !antiStealthDuty && !obs.self().hasTrueSight()
+                    && !obs.self().hasTrueSightItem() && !obs.self().hasWardItem()
+                    && totalAttributePoints(data) >= 4 && obs.arena().matchElapsedTicks() >= 3600L) {
+                if (scoutDuty && now - lastSightBuyTick >= SIGHT_RESTOCK_TICKS
+                        && buyCharm(player, actions, discretionary, now)) return;
+                if (buyWard(player, actions, discretionary, now)) return;
+            }
             if (nextAttrPrice > 0 && gold >= nextAttrPrice * .45) return;
             long bloodPrice = TacticalSupplySystem.supplyPrice("blood_pill");
             long manaPrice = TacticalSupplySystem.supplyPrice("mana_pill");
-            long wardPrice = TacticalSupplySystem.supplyPrice("scout_totem");
 
             if (!obs.self().hasHealingPill()
                     && now - lastBloodBuyTick >= 1200L
@@ -303,23 +318,20 @@ public final class AiProgressionManager {
                     return;
                 }
             }
-            // In a brush match the scout can sweep for devices even without an assassin.
-            // Never replace an unused trinket or preempt the usual attribute and pill budget.
-            if (scoutDuty && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight()
-                    && !obs.self().hasWardItem() && totalAttributePoints(data) >= 4
-                    && obs.arena().matchElapsedTicks() >= 3600L && now - lastSightBuyTick >= SIGHT_RESTOCK_TICKS
-                    && buyCharm(player, actions, discretionary, now)) return;
-            if (!antiStealthDuty && !obs.self().hasWardItem() && !obs.self().hasTrueSightItem()
-                    && totalAttributePoints(data) >= 4
-                    && obs.arena().matchElapsedTicks() >= 3600L
-                    && now - lastWardBuyTick >= 3600L
-                    && discretionary >= wardPrice) {
-                if (actions.buySupply(player, "scout_totem").accepted()) {
-                    supplySpent += wardPrice;
-                    lastWardBuyTick = now;
-                }
-            }
+            if (obs.scouting().brushes().isEmpty() && !antiStealthDuty && !obs.self().hasWardItem()
+                    && !obs.self().hasTrueSightItem() && totalAttributePoints(data) >= 4
+                    && obs.arena().matchElapsedTicks() >= 3600L) buyWard(player, actions, discretionary, now);
         }
+    }
+
+    private boolean buyWard(AiHeroPlayer player, AiActionGateway actions, long budget, long now) {
+        int price = TacticalSupplySystem.supplyPrice("scout_totem");
+        if (now - lastWardBuyTick < 3600L || budget < price || !actions.buySupply(player, "scout_totem").accepted()) {
+            return false;
+        }
+        supplySpent += price;
+        lastWardBuyTick = now;
+        return true;
     }
 
     private boolean buyCharm(AiHeroPlayer player, AiActionGateway actions, long budget, long now) {
@@ -339,12 +351,13 @@ public final class AiProgressionManager {
             AiMicroEngine.Decision intent) {
         if (obs == null || !obs.self().alive()) return;
         // Keep observing nearby threats even while the trinket slot is empty.
-        if (obs.arena().enemyTeamHasStealthHero()) {
-            for (var enemy : obs.visibleEnemies()) {
-                if (enemy.stealthCapable() && enemy.pos().distanceToSqr(obs.self().pos()) <= 196.0) {
-                    lastSeenStealthThreat = now;
-                    break;
-                }
+        for (var enemy : obs.visibleEnemies()) {
+            if (enemy.pos().distanceToSqr(obs.self().pos()) > 14 * 14) continue;
+            if (enemy.stealthCapable()) lastSeenStealthThreat = now;
+            if (enemy.lineOfSight()) {
+                lastContact = enemy.pos();
+                lastContactId = enemy.id();
+                contactTick = now;
             }
         }
         if (now - lastSupplyUseTick < 20L) return;
@@ -370,11 +383,10 @@ public final class AiProgressionManager {
             }
         }
         if (!safeAtOwnFountain && obs.self().hasTrueSightItem() && !obs.self().hasTrueSight()
-                && needsDetection(obs, now)) {
-            if (actions.useSupplyBelt(player, UseSupplyPayload.ITEM_TRUE_SIGHT_CHARM).accepted()) {
-                lastSupplyUseTick = now;
-                return;
-            }
+                && needsDetection(player, obs, intent, now)) {
+            lastSupplyUseTick = now;
+            actions.useSupplyBelt(player, UseSupplyPayload.ITEM_TRUE_SIGHT_CHARM);
+            return;
         }
         // Only place scout_totem in real contested/fog-of-war locations (Rift Crab, jungle chokepoints, mid river),
         // NEVER beside own fountain, own crystal, or under own towers (which already grant permanent vision!).
@@ -389,17 +401,61 @@ public final class AiProgressionManager {
         }
     }
 
-    private boolean needsDetection(AiObservation obs, long now) {
-        if (!obs.scouting().brushes().isEmpty() && obs.self().hpRatio() >= .55
-                && !obs.nearDanger(obs.self().pos(), 1)) {
-            for (var brush : obs.scouting().brushes()) {
-                var center = AiObservation.Scouting.center(brush);
-                if (obs.self().pos().distanceToSqr(center) <= 9 * 9) return true;
+    private boolean needsDetection(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision intent, long now) {
+        var self = obs.self();
+        boolean antiStealth = obs.arena().enemyTeamHasStealthHero() && lastSeenStealthThreat != now
+                && (now - lastSeenStealthThreat <= 32
+                        || self.currentBrushId() != null && !self.currentBrushId().isBlank() && !noCloseEnemy(obs, 18));
+        if (obs.scouting().brushes().isEmpty()) return antiStealth;
+        if (self.stunned() || self.dashing() || self.casting() || player.isUsingItem()
+                || RecallSystem.isChanneling(player) || intent != null && intent.protectConcealment()) return false;
+        if (antiStealth) return true; // a ward does not break skill stealth
+        if (self.hpRatio() < .55 || self.rooted() || obs.nearDanger(self.pos(), 2)
+                || !obs.visibleHazards().isEmpty() || AiTerritorySafety.isInEnemyDefenseDanger(obs, self.pos())
+                || !obs.scouting().devices().isEmpty() || intent != null && intent.stance() == AiMicroEngine.Stance.RETREAT) {
+            return false;
+        }
+        for (var brush : obs.scouting().brushes()) {
+            Vec3 center = AiObservation.Scouting.ground(brush);
+            if (self.pos().distanceToSqr(center) > 9 * 9
+                    || obs.scouting().wards().stream().anyMatch(w -> brush.id().equals(obs.scouting().brushAt(w)))
+                    || obs.allies().stream().anyMatch(a -> a.alive() && brush.id().equals(obs.scouting().brushAt(a.pos())))
+                    || !VisionSystem.clearSight(player.level(), self.eyePos(), center.add(0, 1, 0))) continue;
+            // Look for a recent disappearance at the entrance, never for the
+            // occupant. Retain the anti-stealth seat's opening charm otherwise.
+            if (lastContact != null && now > contactTick && now - contactTick <= 40
+                    && lastContact.distanceToSqr(center) <= 7 * 7
+                    && obs.visibleEnemies().stream().noneMatch(e -> lastContactId.equals(e.id()))) return true;
+            if (obs.arena().enemyTeamHasStealthHero()) continue;
+            if (contestedEntrance(obs, center)) return true;
+        }
+        return false;
+    }
+
+    private static boolean contestedEntrance(AiObservation obs, Vec3 center) {
+        // A visible approach to the flank, an allied push or pressure on the
+        // adjacent friendly tower gives a sweep value before entering the grass.
+        for (var enemy : obs.visibleEnemies()) {
+            var toward = center.subtract(enemy.pos());
+            if (toward.lengthSqr() <= 22 * 22 && toward.dot(enemy.velocity()) > .05 * toward.length()) return true;
+        }
+        for (var tower : obs.objectives()) {
+            if (!tower.isTower() || tower.faction() != obs.self().faction()
+                    || tower.pos().distanceToSqr(center) > 38 * 38) continue;
+            // Tower target IDs other than our own are private. Use a visible
+            // hostile wave at the defense line as the indication of pressure.
+            double area = AiTerritorySafety.effectiveDefenseRange(tower) + 3;
+            for (var wave : obs.objectives()) {
+                if (wave.isMinion() && wave.faction() != tower.faction()
+                        && wave.pos().distanceToSqr(tower.pos()) <= area * area) return true;
             }
         }
-        if (!obs.arena().enemyTeamHasStealthHero() || lastSeenStealthThreat == now) return false;
-        boolean enteringBrush = obs.self().currentBrushId() != null && !obs.self().currentBrushId().isBlank();
-        return now - lastSeenStealthThreat <= 32 || (enteringBrush && !noCloseEnemy(obs, 18));
+        for (var camp : obs.camps()) {
+            if (camp.pos().distanceToSqr(center) > 25 * 25
+                    || !camp.alive() && !camp.unscouted() && camp.respawnAtTick() > obs.tick() + TacticalSupplySystem.TRUE_SIGHT_DURATION) continue;
+            if (obs.allies().stream().anyMatch(a -> a.alive() && a.pos().distanceToSqr(camp.pos()) <= 18 * 18)) return true;
+        }
+        return false;
     }
 
     private String nextSkill(PlayerData data) {
@@ -461,7 +517,7 @@ public final class AiProgressionManager {
         // Good ward spots: near Rift Crab, near a wing camp / jungle choke, inside/beside brush, or mid frontline!
         if (obs.self().currentBrushId() != null && !obs.self().currentBrushId().isEmpty()) return true;
         for (var brush : obs.scouting().brushes()) {
-            if (pos.distanceToSqr(AiObservation.Scouting.center(brush)) <= 5 * 5) return true;
+            if (pos.distanceToSqr(AiObservation.Scouting.ground(brush)) <= 9 * 9) return true;
         }
         for (var camp : obs.camps()) {
             double triggerR = camp.riftCrab() ? 28.0 : 20.0;

@@ -35,6 +35,8 @@ final class RiftWalk extends JieRework.Art {
         JieAudio.play(c.player,"enter",.62f,1f);
         JieAudio.voice(c.player,"pass");
         c.actionWhile(6, progress -> {
+            // A stale entry must never replace the current trip or its exit.
+            if (JieState.find(c.player) != state || state.trip != null) return false;
             if (c.data.getBuff("g1_root") > 0 || c.data.getBuff("g1_stun") > 0
                     || SilenceSystem.isSilenced(c.player) || !legal(c.player, c.player.position())) {
                 state.casting = false;
@@ -184,7 +186,7 @@ final class RiftWalk extends JieRework.Art {
             trail.push(p.position());
             double speed = inner && c.data.skillLevel(c.skill.getId())==0 ? 0 : .05 * (1 + c.rank);
             if (inner) speed /= 1 + .05 * (1 + SolitarySky.layer(p).c.rank);
-            p.getAttribute(Attributes.MOVEMENT_SPEED).addTransientModifier(new AttributeModifier(
+            p.getAttribute(Attributes.MOVEMENT_SPEED).addOrUpdateTransientModifier(new AttributeModifier(
                     SPEED, speed, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             c.data.setBuff("jie_rift", (int)(expires - c.now()) + (inner ? 4 : 8));
             if (inner) {
