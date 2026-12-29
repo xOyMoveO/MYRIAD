@@ -58,6 +58,12 @@ final class AiHeroSkinChecks {
         h.assertTrue(AiHeroSkins.active(true, false, Phase.WAITING, true)
                 && AiHeroSkins.active(true, false, Phase.PLAYING, false),
                 "Locked AI heroes use the same skins from preparation through battle");
+        var body = lookup(blade, null);
+        var slim = new PlayerSkin(body.body(), body.body(), body.body(), PlayerModelType.SLIM, false);
+        var dressed = AiHeroSkins.withBody(slim, lookup(twins, wei));
+        h.assertTrue(AiHeroSkins.withBody(slim, null) == slim && dressed.model() == PlayerModelType.WIDE
+                && dressed.body() == lookup(twins, wei).body() && dressed.cape() == slim.cape()
+                && dressed.elytra() == slim.elytra(), "Preserve slim profiles, cape and elytra across switches");
         var state = new AvatarRenderState();
         state.skin = lookup(blade, null);
         state.showHat = state.showJacket = state.showLeftSleeve = state.showRightSleeve = false;

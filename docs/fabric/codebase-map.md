@@ -30,7 +30,7 @@
 | `command/` | `/myriad` 命令树（地图配置、对局管理、玩家动作） |
 | `item/` | 自定义武器物品类（`GuixiaBowItem`、`ShuoSwordItem` 等） |
 | `registry/` | 物品、方块、实体、属性、粒子、音效与创造标签注册 |
-| `network/` | 联机协议版本、编解码、收发通道与战斗快照构造，`MinimapProjection` 负责四角标定的正反投影 |
+| `network/` | 联机协议版本、编解码、收发通道与战斗快照构造，`HeroSkinSync` 同步真人角色皮肤，`MinimapProjection` 负责四角标定的正反投影 |
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin（对应 `myriad.mixins.json` 的 `mixins`） |
 | `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。原生控件外观查 `Astral*Mixin` |
@@ -46,7 +46,7 @@
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub` |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
-| `client/render/` | 地图渲染与战雾 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer` 和 AI 专用皮肤 `AiHeroSkins` |
+| `client/render/` | 地图渲染与战雾 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer` 和玩家及 AI 皮肤 `AiHeroSkins` |
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
 | `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |

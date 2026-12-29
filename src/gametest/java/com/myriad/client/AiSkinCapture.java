@@ -3,6 +3,8 @@ package com.myriad.client;
 import com.myriad.character.CharacterType;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.render.AiHeroSkins;
+import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.network.HeroSkinSync;
 import com.myriad.client.render.FogOfWarClient;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
@@ -49,11 +51,13 @@ final class AiSkinCapture {
 
     static void record(ClientGameTestContext client) {
         require(AiHeroPool.POOL.size() == 20, "expected four groups of five heroes");
+        int saved = client.computeOnClient(mc -> Option.HERO_SKIN.value());
         var previous = client.computeOnClient(mc -> new Camera(mc.options.getCameraType(), mc.options.fov().get(),
                 mc.gui.hud.isHidden(), mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight()));
         try (var world = client.worldBuilder().setUseConsistentSettings(true).create()) {
             var server = world.getServer();
             client.getInput().resizeWindow(WIDTH, HEIGHT);
+            client.runOnClient(mc -> Option.HERO_SKIN.set(1));
             server.runOnServer(AiSkinCapture::setup);
             var host = client.computeOnClient(mc -> mc.player.getUUID());
             var fixture = server.computeOnServer(ArenaFixtureChecks.Suite::new);
@@ -81,6 +85,7 @@ final class AiSkinCapture {
             System.out.println("[ai-skins] PASS 20 roles, local player and unlisted remote human control");
         } finally {
             client.runOnClient(mc -> {
+                Option.HERO_SKIN.set(saved);
                 mc.options.setCameraType(previous.view());
                 mc.options.fov().set(previous.fov());
                 if (mc.gui.hud.isHidden() != previous.hidden()) mc.gui.hud.toggle();
@@ -161,7 +166,16 @@ final class AiSkinCapture {
         client.waitTicks(16);
         shot(client, row, name + "-back");
         if (peer != null) {
-            // Photograph the real local account as well as checking it against PlayerInfo.
+            // A real remote player entity backed by a synthetic server seat. Its preference
+            // must round-trip independently of the host and four AI seats.
+            server.runOnServer(s -> HeroSkinSync.choose(s.getPlayerList().getPlayer(peer), false));
+            client.waitFor(mc -> mc.level.getPlayerByUUID(peer) instanceof RemotePlayer p
+                    && AiHeroSkins.body(p) == null, 100);
+            shot(client, row, "personal-front");
+            server.runOnServer(s -> HeroSkinSync.choose(s.getPlayerList().getPlayer(peer), true));
+            client.waitFor(mc -> mc.level.getPlayerByUUID(peer) instanceof RemotePlayer p
+                    && AiHeroSkins.body(p) != null, 100);
+            client.runOnClient(mc -> Option.HERO_SKIN.set(0));
             server.runOnServer(s -> {
                 var player = s.getPlayerList().getPlayer(host);
                 player.teleportTo(s.overworld(), X, Y, Z - 2, Set.of(), 180, 0, true);
@@ -177,6 +191,12 @@ final class AiSkinCapture {
             client.waitTicks(16);
             client.runOnClient(AiSkinCapture::checkHost);
             System.out.println("[ai-skins] local " + client.takeScreenshot("ai-skins-local-profile"));
+            client.runOnClient(mc -> {
+                Option.HERO_SKIN.set(1);
+                checkHost(mc);
+            });
+            client.waitTicks(5);
+            System.out.println("[ai-skins] local " + client.takeScreenshot("ai-skins-local-hero"));
         }
         server.runOnServer(s -> GameManager.get().resetToLobby(s, false));
         client.waitFor(mc -> ClientDataHolder.phase() == GameManager.Phase.WAITING
@@ -258,8 +278,9 @@ final class AiSkinCapture {
                             && expected.equals(skin.body().texturePath()), "incorrect AI texture " + subject + " " + skin);
                 } else {
                     var profile = mc.getConnection().getPlayerInfo(subject.id());
-                    require(profile != null && AiHeroSkins.resolve(actor) == null && profile.getSkin().equals(skin),
-                            "remote human appearance was overridden");
+                    var expected = Identifier.parse("myriad:textures/entity/ai/" + subject.role() + ".png");
+                    require(profile != null && (name.startsWith("personal") ? profile.getSkin().equals(skin)
+                            : expected.equals(skin.body().texturePath())), "wrong human body " + name + " " + skin);
                 }
             }
             System.out.println("[ai-skins] " + name + " left-to-right=" + row.stream()
@@ -277,9 +298,10 @@ final class AiSkinCapture {
 
     private static void checkHost(Minecraft mc) {
         var profile = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-        require(profile != null && profile.getSkin().equals(mc.player.getSkin())
-                && MatchTabOverlay.players().stream().anyMatch(p -> !p.ai() && p.id().equals(mc.player.getUUID())),
-                "local human appearance was overridden");
+        var skin = mc.player.getSkin();
+        var expected = Identifier.parse("myriad:textures/entity/ai/" + ClientDataHolder.characterId() + ".png");
+        require(profile != null && (Option.HERO_SKIN.on() ? expected.equals(skin.body().texturePath())
+                : profile.getSkin().equals(skin)), "wrong local player body " + skin);
     }
 
     private static void require(boolean ok, String message) {

@@ -1,6 +1,8 @@
 package com.myriad.network;
 
 import com.myriad.game.duel.DuelView;
+import com.myriad.client.render.AiHeroSkins;
+import com.myriad.network.payload.HeroSkinPayload;
 import com.myriad.network.payload.DuelActionPayload;
 import com.myriad.network.payload.DuelReportPayload;
 import com.myriad.network.payload.AbilityMotionPayload;
@@ -82,6 +84,8 @@ final class NetworkClientSetup {
         });
         ClientConfigurationConnectionEvents.DISCONNECT.register((listener, client) -> MATCHED.remove(listener));
 
+        ClientPlayNetworking.registerGlobalReceiver(HeroSkinPayload.TYPE, (packet, context) -> AiHeroSkins.receive(packet));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(AiHeroSkins::sync);
         ClientPlayNetworking.registerGlobalReceiver(WeaponPosePayload.TYPE,
                 (p,ctx) -> com.myriad.client.firstperson.WeaponBodyPose.receive(p));
         ClientPlayNetworking.registerGlobalReceiver(YikeStatePayload.TYPE,
@@ -116,6 +120,7 @@ final class NetworkClientSetup {
                 (payload, context) -> com.myriad.client.NightWindupSound.receive(payload));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
                 (handler, client) -> {
+                    AiHeroSkins.reset();
                     com.myriad.client.NightWindupSound.reset();
                     com.myriad.client.state.SulanClientState.reset();
                     com.myriad.client.state.ShadowClonesClientState.reset();

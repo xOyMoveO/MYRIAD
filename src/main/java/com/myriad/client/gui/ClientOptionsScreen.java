@@ -282,6 +282,7 @@ public final class ClientOptionsScreen extends PanelScreen {
     }
     private static Component toggle(boolean active) { return Component.translatable(active ? "options.on" : "options.off"); }
     private static Component format(Option key, int v) {
+        if (key == HERO_SKIN) return Component.translatable(v == 1 ? "myriad.skin.hero" : "myriad.skin.profile");
         if (key.max == 1) return toggle(v == 1);
         return switch (key) {
             case PARTY_PRIVACY -> Component.translatable("myriad.party." + List.of("all", "favorites", "deny").get(v));
@@ -533,7 +534,7 @@ public final class ClientOptionsScreen extends PanelScreen {
             control = ui.dropdown(widgetX, y + 1, widgetW, h - 2, options, preset == null ? 4 : preset.ordinal(), i -> {
                 if (i < Preset.values().length) { proposal = Preset.values()[i]; show(Dialog.PRESET); }
             });
-        } else if (row.element() != null || key != null && key.max == 1) {
+        } else if (row.element() != null || key != null && key != HERO_SKIN && key.max == 1) {
             boolean on = row.element() != null ? draft.visible(row.element()) : draft.on(key);
             var toggle = ui.toggle(widgetX, y, widgetW, h, toggle(on), on, v -> {
                 var current = values.get(row);
