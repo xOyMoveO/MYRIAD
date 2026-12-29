@@ -45,5 +45,5 @@ python tools/fabric/task_tree.py list
 暂停时只预览并记录仍需使用的路径。完成后执行 `finish`，必须明确指定本次结束的目录，可一次列出多棵树。核对每个结果，回收后再从交付目录检查文件与链接。未完成、仍需本地验收或有改动的树保留，交接时写清原因。异常中断后可用同一身份继续；不同任务不能根据时间接管旧树。
 
 - 共同 Git 目录下保存任务记录和排他锁。回收前核对工作树标记、当前分支、借用、进程、未提交或未跟踪文件、Git 操作和 detached 提交可达性。成功后回读 Git 清单和交付摘要。工具不会强制删除、清理全仓登记、暂存文件或删除分支。
-- 已知的项目 Gradle 缓存和 Python 字节码默认随本任务的临时树回收。其他被忽略文件默认保留。已导出且摘要一致的副本可以回收。确认可丢弃的本轮编译中间目录或合成采集轮次可在单树收尾时逐个指定，如 `finish ../menu --discard build/tmp --discard outputs/scenes/unused-run`。先给同一命令加 `--dry-run`。此选项不单独删文件。`--test-runs` 预留且目录身份未变时，显式选择对应测试目录也可回收自动生成的测试配置和渲染烟测的 New World。普通游戏实例、共享资源、链接和凭据继续保留。独立日志只接受 `logs/latest.log`、`outputs/dev-session/lifecycle.lock` 和 `outputs/dev-session/watch.log`。
+- 已知的项目 Gradle 缓存和 Python 字节码默认随本任务的临时树回收。其他被忽略文件默认保留。已导出且摘要一致的副本可以回收。确认可丢弃的本轮编译中间目录或合成采集轮次可在单树收尾时逐个指定，如 `finish ../menu --discard build/tmp --discard outputs/scenes/unused-run`。先给同一命令加 `--dry-run`。此选项不单独删文件。`--test-runs` 预留且目录身份未变时，显式选择对应测试目录也可回收自动生成的测试配置、测试账号缓存和渲染烟测的 New World。普通游戏实例、共享资源、链接和凭据继续保留。独立日志只接受逐文件指定的 `logs/latest.log`、`logs/YYYY-MM-DD-N.log.gz`、`outputs/dev-session/lifecycle.lock` 和 `outputs/dev-session/watch.log`。
 - 进程检查随平台而异，无法识别正在等待输入且没有打开文件的会话。必须先登记借用。macOS 使用 lsof，Linux 优先检查同用户的 /proc，Windows 通过进程命令行和 Git 移除结果检查。无法确认时不回收。

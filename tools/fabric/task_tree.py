@@ -102,7 +102,8 @@ def discardable(path):
     return (path.parts[0] == "build" or
             (len(path.parts) >= 3 and path.parts[:2] in {
                 ("outputs", "scenes"), ("outputs", "matches"), ("outputs", "captures")}) or
-            path.parts[0] in TEST_ROOTS or path.as_posix() in LOGS)
+            path.parts[0] in TEST_ROOTS or path.as_posix() in LOGS
+            or bool(re.fullmatch(r"logs/\d{4}-\d{2}-\d{2}-\d+\.log\.gz", path.as_posix())))
 
 
 def cache_file(item):
@@ -127,7 +128,7 @@ def synthetic_setting(root, record, item):
     expected = record.get("test_roots", {}).get(folder)
     if not expected or identity(root / folder) != expected:
         return False
-    if item.parts[1:] in {("options.txt",), ("server.properties",)}:
+    if item.parts[1:] in {("options.txt",), ("server.properties",), ("usercache.json",)}:
         return True
     if (folder == "run-fabric-client-render-smoke" and len(item.parts) > 3
             and item.parts[1] == "saves" and re.fullmatch(r"New World(?: \(\d+\))?", item.parts[2])):

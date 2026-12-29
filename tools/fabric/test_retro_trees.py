@@ -25,7 +25,7 @@ class TemporaryTrees(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.email", "test@example.org")
         self.git("config", "user.name", "Demo")
-        (self.main / ".gitignore").write_text("build/\noutputs/\n.env\n.gradle/\nrun-fabric-*/\n")
+        (self.main / ".gitignore").write_text("build/\noutputs/\n.env\n.gradle/\nrun-fabric-*/\nlogs/\n")
         self.git("add", ".gitignore")
         self.git("commit", "-qm", "fixture")
 
@@ -154,7 +154,12 @@ class TemporaryTrees(unittest.TestCase):
             world.mkdir(parents=True)
             (world / "level.dat").write_text("synthetic")
             (world.parent.parent / "options.txt").write_text("test")
-            self.invoke("finish", self.tree, "--discard", tree, ok=opt_in)
+            (world.parent.parent / "usercache.json").write_text("[]")
+            (self.tree / "logs").mkdir()
+            rotated = "logs/2026-11-12-2.log.gz"
+            (self.tree / rotated).touch()
+            self.invoke("finish", self.tree, "--discard", tree, "--discard", "logs", ok=False)
+            self.invoke("finish", self.tree, "--discard", tree, "--discard", rotated, ok=opt_in)
             if not opt_in:
                 self.assertTrue(world.exists())
                 self.git("worktree", "remove", str(self.tree))
