@@ -56,7 +56,8 @@ public final class MatchScene {
         return sample != null && sample.crystal() != null && sample.opposite() != null;
     }
     public static int remainingTicks() {
-        return sample == null ? 0 : Math.max(0, sample.remainingTicks() - age);
+        // Only LIVE confirms the end of shopping, even if a server tick arrives late.
+        return sample == null ? 0 : Math.max(preparing() ? 1 : 0, sample.remainingTicks() - age);
     }
     public static float elapsed(float partial) {
         if (stage() == Stage.LIVE) return age + partial;

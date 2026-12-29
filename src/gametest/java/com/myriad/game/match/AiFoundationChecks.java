@@ -231,7 +231,7 @@ public final class AiFoundationChecks {
                 CharacterType.LUOXIA, CharacterType.TIANXING).iterator();
         long tick = server.overworld().getGameTime() + 1;
         lockDraft(suite, server, id -> id.equals(human.getUUID()) ? CharacterType.CHIXIAO : aiPool.next());
-        suite.check(gm.queuePreparationDeadline() >= 0, "entered 10s fountain preparation");
+        suite.check(gm.queuePreparationDeadline() >= 0, "entered 15s opening sequence");
         suite.check(AiMatchRuntime.aiPlayers().size() == 5, "all 5 clientless AI entities spawned on preparation");
         checkLanePreparation(suite, server);
 
@@ -273,7 +273,7 @@ public final class AiFoundationChecks {
                 && info.entries().size() == 5),
                 "late-joining human receives all 5 unlisted AI profiles");
 
-        // Advance past 10s preparation into PLAYING.
+        // Advance past 15s preparation into PLAYING.
         tick = gm.queuePreparationDeadline();
         suite.clock(tick);
         suite.tick();

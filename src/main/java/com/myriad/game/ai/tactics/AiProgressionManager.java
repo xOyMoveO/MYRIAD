@@ -17,7 +17,6 @@ import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.RecallSystem;
-import com.myriad.network.payload.MatchScenePayload;
 import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -209,7 +208,7 @@ public final class AiProgressionManager {
         if (preparing) {
             // Wait for the server's grant. Slower seats take one or two more planning slots.
             if (seat == null || !data.openingPurseClaimed()) return;
-            long opened = match.queuePreparationDeadline() - MatchScenePayload.SCENE_TICKS;
+            long opened = match.preparationOpensAt();
             int delay = switch (seat.difficulty()) {
                 case HARD -> 5;
                 case NORMAL -> 15;

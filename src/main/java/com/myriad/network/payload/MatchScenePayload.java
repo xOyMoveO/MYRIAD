@@ -11,6 +11,11 @@ public record MatchScenePayload(Stage stage, long serverTick, int remainingTicks
         BlockPos fountain, BlockPos tower, BlockPos crystal, BlockPos opposite) implements CustomPacketPayload {
     public enum Stage { CLEAR, OPENING, PREPARATION, LIVE, VICTORY, DEFEAT, DRAW }
     public static final int SCENE_TICKS = 100;
+    /** Regular queue only. The separate duel series owns its round clock. */
+    public static int shopTicks(int lockedSeats) {
+        return lockedSeats == 6 ? 200 : 100;
+    }
+
     public static final Type<MatchScenePayload> TYPE = new Type<>(Identifier.parse("myriad:match_scene"));
     public static final StreamCodec<FriendlyByteBuf, MatchScenePayload> STREAM_CODEC =
             StreamCodec.ofMember(MatchScenePayload::write, MatchScenePayload::read);

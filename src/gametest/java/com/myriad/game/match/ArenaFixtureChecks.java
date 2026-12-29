@@ -639,9 +639,34 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 check(roles.get(i).getId().equals(PlayerDataProvider.get(p).getCharacterId()),"current participant can pick a unique character");
             }
             check(GameManager.get().getPhase()==GameManager.Phase.PICKING && players.stream().allMatch(p -> p.distanceToSqr(Vec3.atBottomCenterOf(LaneSystem.fountainPoint(GameManager.get().factionOf(p))))<20), "complete draft enters the configured fountains while phase remains PICKING");
-            long now=server.overworld().getGameTime(); clock(now+199);tick();
-            check(GameManager.get().getPhase()==GameManager.Phase.PICKING,"preparation lasts the original 200 ticks");
-            clock(now+200);tick();
+            long now = server.overworld().getGameTime();
+            int duration = fivePerTeam ? 200 : 300;
+            var manager = GameManager.get();
+            var buyer = players.getFirst();
+            check(manager.queuePreparationDeadline() == now + duration
+                    && QueueLobby.snapshot(buyer).preparationSeconds() == duration / 20, "queue and start use the same deadline");
+            clock(now + 99); tick();
+            check(!manager.canPrepare(buyer), "camera locks purchases");
+            clock(now + 100); tick();
+            check(manager.canPrepare(buyer) && PlayerDataProvider.get(buyer).getGold() == 500, "fountain opens after five seconds");
+            if (!fivePerTeam) {
+                clock(now + 201); tick();
+                var data = PlayerDataProvider.get(buyer);
+                String role = data.getCharacterId();
+                String passive = com.myriad.character.FirstGroupSkills.node(role, 0).getId();
+                String active = com.myriad.character.FirstGroupSkills.node(role, 2).getId();
+                receive(buyer, new ProgressAction(1, role, passive, 0, 0));
+                receive(buyer, new ProgressAction(2, role, active, 0, 0));
+                receive(buyer, new ProgressAction(3, role, ProgressAction.ATTRIBUTE + "strength", 0,
+                        FirstGroupGrowth.price("strength", 0)));
+                check(data.skillLevel(passive) == 1 && data.skillLevel(active) == 1 && data.getSkillPoints() == 0
+                        && data.firstGroupAttribute("strength") == 1, "player can learn and buy after old deadline");
+            }
+            clock(now + duration - 1); tick();
+            check(manager.canPrepare(buyer) && QueueLobby.snapshot(buyer).preparationSeconds() == 1,
+                    "last preparation tick still allows progress");
+            check(GameManager.get().getPhase()==GameManager.Phase.PICKING,"preparation lasts until the server deadline");
+            clock(now + duration); tick();
             check(GameManager.get().getPhase()==GameManager.Phase.PLAYING,"normal match tick starts combat at the preparation deadline");
             check(command("myriad arena " + other)==0,"playing rejects mode selection");
         }
