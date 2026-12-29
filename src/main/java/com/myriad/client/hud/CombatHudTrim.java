@@ -64,7 +64,7 @@ final class CombatHudTrim {
         }
     }
 
-    private static void drawXpArc(GuiGraphicsExtractor gui, float cx, float cy, float radius, float fraction, boolean maxLevel) {
+    static void drawXpArc(GuiGraphicsExtractor gui, float cx, float cy, float radius, float fraction, boolean maxLevel) {
         if (fraction <= 0.005F) return;
         double startDeg = 50.0;   // bottom-right, just above the level badge
         double sweepDeg = -114.0 * fraction; // sweeps upward along right curve toward top clasp

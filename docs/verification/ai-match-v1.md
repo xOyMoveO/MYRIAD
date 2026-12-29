@@ -337,7 +337,7 @@ python -m unittest tools.balance.replay.test_ai_matches tools.balance.replay.tes
 
 ### 五席性能诊断
 
-单独运行 `ai_integration_perf`，逐次保存日志、XML 和 `build/reports/ai-perf-benchmark.json`。合成场地先测无 AI 的 120 刻基线。模拟玩家锁定伊珂，五席 AI 固定为青萝、凌渊、落霞、界、墨尘，落霞设为困难，其余为普通。开战后给每席 AI 补 2,200 经验和 1,800 金币。核对 `loadedBuilds` 中的实际构筑。 配对比较可在运行这一项 GameTest 时指定相同的 `-PaiSeed=366`，查看输出中的 `controllerSeed`。只固定五席控制器的构筑和决策种子，场上随机结果仍可能变化。见[战斗帧时间和网络复测](battle-performance.md)。
+单独运行 `ai_integration_perf`，逐次保存日志、XML 和 `build/reports/ai-perf-benchmark.json`。合成场地先测无 AI 的 120 刻基线。模拟玩家锁定伊珂，五席 AI 固定为青萝、凌渊、落霞、界、墨尘，落霞设为困难，其余为普通。开战后给每席 AI 补 2,200 经验和 1,800 金币。核对 `loadedBuilds` 中的实际构筑。配对比较可在运行这一项 GameTest 时指定相同的 `-PaiSeed=366`，查看输出中的 `controllerSeed`。只固定五席控制器的构筑和决策种子，场上随机结果仍可能变化。见[战斗帧时间和网络复测](battle-performance.md)。
 
 | 窗口 | 读数与用途 |
 | --- | --- |

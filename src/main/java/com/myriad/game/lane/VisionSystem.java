@@ -509,11 +509,11 @@ public final class VisionSystem {
         String brush = brushAt(position);
         boolean tactical = tactical(level);
         for (ServerPlayer source : level.players()) {
-            if (tactical && !activeObserver(source)) continue;
-            if (com.myriad.character.skills.jie.JieState.isolated(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
-                    || !manager.isParticipant(source.getUUID()) || manager.factionOf(source) != team) continue;
             double distance = source.distanceToSqr(position);
             if (distance > PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS) continue;
+            if (manager.factionOf(source) != team || tactical && !activeObserver(source)) continue;
+            if (com.myriad.character.skills.jie.JieState.isolated(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
+                    || !manager.isParticipant(source.getUUID())) continue;
             if (brush != null && !brush.equals(brushAt(source.position()))
                     && !(TacticalSupplySystem.hasActiveTrueSight(source)
                     && distance <= TacticalSupplySystem.trueSightRadiusSqr(level))) continue;

@@ -154,13 +154,14 @@ public final class AiPerceptionBuilder {
 
             // Fog and brush visibility can come from a teammate or ward. Only a personal
             // sightline permits reading the body, health bar and control icons.
-            boolean direct = EnemyHealthPayload.Kind.HERO.visible(self.distanceToSqr(other))
-                    && self.hasLineOfSight(other);
+            // Tactical canLock below already checks personal line of sight. Never raycast twice.
+            boolean nearby = EnemyHealthPayload.Kind.HERO.visible(self.distanceToSqr(other));
+            boolean direct = !tactical && nearby && self.hasLineOfSight(other);
             // Tactical canSee already verifies a source ray and the correct brush, including
             // combat reveal and team detection. A position check would erase those exceptions.
             if (!tactical && !direct && !VisionSystem.seesObjective(level, myFaction, other.getEyePosition())) continue;
-            boolean identified = direct && (tactical ? VisionSystem.canLock(self, other)
-                    : !other.isInvisibleTo(self) && !other.hasEffect(MobEffects.INVISIBILITY));
+            boolean identified = tactical ? nearby && VisionSystem.canLock(self, other)
+                    : direct && !other.isInvisibleTo(self) && !other.hasEffect(MobEffects.INVISIBILITY);
             // A totem can expose a location in the opposite patch. It does not expose
             // HP, control icons, aim or velocity that the duel HUD suppresses.
             if (duel) identified &= VisionSystem.personallySeesHero(self, other);

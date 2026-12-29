@@ -64,9 +64,11 @@ final class BrushSight {
         if (team == null) return false;
         String brush = revealed ? null : VisionSystem.brushAt(position);
         for (ServerPlayer source : viewer.level().players()) {
+            double distance = source.distanceToSqr(position);
+            if (distance > VisionSystem.PLAYER_VISION_RADIUS * VisionSystem.PLAYER_VISION_RADIUS) continue;
             if (manager.factionOf(source) == team && VisionSystem.activeObserver(source)
                     && (target == null ? !JieState.isolated(source) : JieState.together(source, target))
-                    && sees(source, position, end, brush)) return true;
+                    && clearFrom(source, distance, end, brush)) return true;
         }
         if (target != null && JieState.isolated(target)) return false;
         for (Vec3 ward : TacticalSupplySystem.wardPositions(viewer.level(), team)) {
@@ -86,6 +88,10 @@ final class BrushSight {
     static boolean sees(ServerPlayer source, Vec3 feet, Vec3 end, String brush) {
         double distance = source.distanceToSqr(feet);
         if (distance > VisionSystem.PLAYER_VISION_RADIUS * VisionSystem.PLAYER_VISION_RADIUS) return false;
+        return clearFrom(source, distance, end, brush);
+    }
+
+    private static boolean clearFrom(ServerPlayer source, double distance, Vec3 end, String brush) {
         if (brush != null && !brush.equals(VisionSystem.brushAt(source.position()))
                 && !(distance <= TacticalSupplySystem.tacticalTrueSightRadiusSqr()
                 && TacticalSupplySystem.hasActiveTrueSight(source))) return false;
