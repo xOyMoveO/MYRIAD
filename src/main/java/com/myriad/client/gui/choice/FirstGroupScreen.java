@@ -21,6 +21,7 @@ import com.myriad.client.UiFeedback;
 import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.TrainScreen;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.state.TacticalBeltClient;
 import com.myriad.game.arena.TacticalSupplySystem;
@@ -469,7 +470,13 @@ public final class FirstGroupScreen extends Screen {
         var b = action.box;
         boolean hover = action.content ? layout.canHit(b, mx, my) : b.contains(mx, my);
         long flash = action.id.equals(lastActionFlashId) ? lastActionFlashMs : 0L;
-        SkillChoiceTheme.panelButton(g, font, b, label, enabled, hover || focused.equals(action.id), selected, flash);
+        Face face = switch (action.kind) {
+            case CLOSE -> Face.ICON;
+            case CONFIRM, SUPPLY -> Face.PRIMARY;
+            case SPECIALIZATION -> Face.TOGGLE;
+            default -> Face.SECONDARY;
+        };
+        SkillChoiceTheme.panelButton(g, font, b, label, enabled, hover, selected, flash, face, focused.equals(action.id));
         actions.add(action);
     }
 
@@ -636,8 +643,10 @@ public final class FirstGroupScreen extends Screen {
             String label = text(TAB_LABELS[i]);
             String actionId = "page:" + i;
             boolean active = page == i;
-            boolean hover = b.contains(mx, my) || focused.equals(actionId);
-            SkillChoiceTheme.tab(g, b, active, hover);
+            boolean hot = b.contains(mx, my);
+            boolean focus = focused.equals(actionId);
+            boolean hover = hot || focus;
+            tile(g, Face.TAB, b, active, false, false, hot, focus);
             actions.add(new Action(b, actionId, ActionKind.PAGE, false));
             if (b.h() >= 30) {
                 int size = Math.min(16, b.h() - 20);
@@ -756,7 +765,7 @@ public final class FirstGroupScreen extends Screen {
                 boolean selected = selection.selected().equals(skill.getId());
                 boolean hovered = layout.canHit(b, mx, my);
                 boolean upgradeable = !locked && error(skill.getId()) == null;
-                card(g, b, selected, rank > 0, locked, hovered || focused.equals(skill.getId()));
+                tile(g, Face.CARD, b, selected, rank > 0, locked, hovered, focused.equals(skill.getId()));
                 Box icon = layout.skillIcon(index);
                 int size = icon.w(), iconX = icon.x(), iconY = icon.y();
                 SkillChoiceTheme.iconFrame(g, icon, rank > 0 || selected, locked);
@@ -902,7 +911,7 @@ public final class FirstGroupScreen extends Screen {
             int rank = ClientDataHolder.syncedCounter(id);
             boolean selected = selection.selected().equals(id);
             boolean hovered = layout.canHit(icon, mx, my) || layout.canHit(row, mx, my);
-            card(g, row, selected, rank > 0, false, hovered || focused.equals(id));
+            tile(g, Face.ROW, row, selected, rank > 0, false, hovered, focused.equals(id));
             SkillChoiceTheme.iconFrame(g, icon, rank > 0 || selected, false);
             CultivationIcons.attribute(g, key, icon.inset(icon.w() >= 18 ? 2 : 1));
             var details = layout.attributeDetails(i, scroll);
@@ -966,7 +975,7 @@ public final class FirstGroupScreen extends Screen {
             }
             boolean affordable = error(id) == null;
             boolean rowHover = layout.canHit(row, mx, my);
-            card(g, row, false, false, !affordable, rowHover);
+            tile(g, Face.ROW, row, false, false, !affordable, rowHover, focused.equals(id));
             Box iconBox = new Box(row.x() + 5, row.y() + 4, 22, 22);
             SkillChoiceTheme.iconFrame(g, iconBox, affordable, !affordable);
             CultivationIcons.supply(g, id, iconBox.inset(2));

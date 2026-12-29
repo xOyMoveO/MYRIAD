@@ -117,7 +117,7 @@ public final class MapFacilityEditorScreen extends Screen {
                     Component.translatable("screen.myriad.map_editor.corner2"),
                     button -> sendNew("brush", "", "corner2")));
         } else {
-            addRenderableWidget(Dropdown.button(x + inputW + 6, y, Math.min(170, panelW - inputW - 114), 18,
+            addRenderableWidget(Dropdown.panelButton(x + inputW + 6, y, Math.min(170, panelW - inputW - 114), 18,
                     monsterTypeLabel(), MONSTER_TYPES.size(), monsterTypeIndex, i -> typeLabel(MONSTER_TYPES.get(i)),
                     i -> { monsterTypeIndex = i; rebuild(); }));
             addRenderableWidget(LobbyTheme.primaryButton(panelX + panelW - 92, y, 82, 18,

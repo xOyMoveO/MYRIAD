@@ -1,8 +1,11 @@
 package com.myriad.client.gui.choice;
 
 import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
-import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
+import com.myriad.client.gui.polish.PolishMotion;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -14,16 +17,6 @@ public final class SkillChoiceTheme {
     private static final Identifier CREST = id("textures/gui/skill_choice/meridian_crest.png");
     private static final Identifier PANEL_FINIAL = id("match/panel_finial");
     private static final Identifier DIVIDER_ORNAMENT = id("match/divider_ornament");
-
-    private static final Identifier CARD_IDLE = id("cultivation/card_idle");
-    private static final Identifier CARD_HOVER = id("cultivation/card_hover");
-    private static final Identifier CARD_LEARNED = id("cultivation/card_learned");
-    private static final Identifier CARD_SELECTED = id("cultivation/card_selected");
-    private static final Identifier CARD_LOCKED = id("cultivation/card_locked");
-
-    private static final Identifier TAB_IDLE = id("cultivation/tab_idle");
-    private static final Identifier TAB_HOVER = id("cultivation/tab_hover");
-    private static final Identifier TAB_SELECTED = id("cultivation/tab_selected");
 
     private static final Identifier ICON_FRAME = id("cultivation/icon_frame_idle");
     private static final Identifier ICON_FRAME_GOLD = id("cultivation/icon_frame_gold");
@@ -125,23 +118,15 @@ public final class SkillChoiceTheme {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, b.x(), b.y(), b.w(), b.h());
     }
 
+    static void tile(GuiGraphicsExtractor g, Face face, Box b, boolean selected, boolean learned,
+                     boolean locked, boolean hover, boolean focused) {
+        float light = hover ? 1f : learned && !selected && !locked ? .22f : 0f;
+        boolean down = hover && Minecraft.getInstance().mouseHandler.isLeftPressed();
+        ButtonSkin.draw(g, face, b.x(), b.y(), b.w(), b.h(), !locked, light, selected, down, focused);
+    }
+
     public static void card(GuiGraphicsExtractor g, Box b, boolean selected, boolean learned, boolean locked, boolean hover) {
-        Identifier sprite = selected ? CARD_SELECTED
-                : locked ? CARD_LOCKED
-                : hover ? CARD_HOVER
-                : learned ? CARD_LEARNED
-                : CARD_IDLE;
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, b.x(), b.y(), b.w(), b.h());
-        if (selected && !locked) {
-            MenuMotion.drawRowHoverGlow(g, b.x(), b.y(), b.w(), b.h(), GOLD);
-            float pulse = MenuMotion.breath(b.y() * 0.04);
-            int rimA = Math.round(0x34 + pulse * 0x42);
-            int rimCol = (rimA << 24) | 0x00FFF2BC;
-            g.fill(b.x() + 5, b.y() + 1, b.right() - 5, b.y() + 2, rimCol);
-            g.fill(b.x() + 5, b.bottom() - 2, b.right() - 5, b.bottom() - 1, rimCol);
-        } else if (hover && !locked) {
-            MenuMotion.drawRowHoverGlow(g, b.x(), b.y(), b.w(), b.h(), JADE);
-        }
+        tile(g, Face.CARD, b, selected, learned, locked, hover, false);
     }
 
     public static void card(GuiGraphicsExtractor g, Box b, boolean learned, boolean locked, boolean hover) {
@@ -149,16 +134,7 @@ public final class SkillChoiceTheme {
     }
 
     public static void tab(GuiGraphicsExtractor g, Box b, boolean selected, boolean hover) {
-        Identifier sprite = selected ? TAB_SELECTED : hover ? TAB_HOVER : TAB_IDLE;
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, b.x(), b.y(), b.w(), b.h());
-        if (selected) {
-            MenuMotion.drawRowHoverGlow(g, b.x(), b.y(), b.w(), b.h(), GOLD);
-            float pulse = MenuMotion.breath(0.8);
-            int a = Math.round(0x48 + pulse * 0x58);
-            g.fill(b.x() + 2, b.y() + 4, b.x() + 3, b.bottom() - 4, (a << 24) | 0x00FFF4C0);
-        } else if (hover) {
-            MenuMotion.drawRowHoverGlow(g, b.x(), b.y(), b.w(), b.h(), JADE);
-        }
+        tile(g, Face.TAB, b, selected, false, false, hover, false);
     }
 
     public static void panelButton(GuiGraphicsExtractor g, Font font, Box b, String text, boolean enabled, boolean hover, boolean selected) {
@@ -167,23 +143,26 @@ public final class SkillChoiceTheme {
 
     public static void panelButton(GuiGraphicsExtractor g, Font font, Box b, String text, boolean enabled, boolean hover,
                                    boolean selected, long clickAtMs) {
+        panelButton(g, font, b, text, enabled, hover, selected, clickAtMs, selected ? Face.PRIMARY : Face.SECONDARY, false);
+    }
+
+    static void panelButton(GuiGraphicsExtractor g, Font font, Box b, String text, boolean enabled, boolean hover,
+                            boolean selected, long clickAtMs, Face face, boolean focused) {
         boolean compactClose = b.w() <= 18 && b.h() <= 18 && ("×".equals(text) || "X".equals(text));
+        boolean pressed = hover && Minecraft.getInstance().mouseHandler.isLeftPressed()
+                || clickAtMs > 0 && PolishMotion.PRESS.progress(clickAtMs) < 1;
+        ButtonSkin.draw(g, compactClose ? Face.ICON : ButtonSkin.fitFace(face,b.w(),b.h(),font.width(text)), b.x(), b.y(), b.w(), b.h(), enabled, hover,
+                selected && face != Face.PRIMARY, pressed, focused);
         if (compactClose) {
-            iconFrame(g, b, hover, !enabled);
-            if (hover && enabled) {
-                g.fill(b.x() + 2, b.y() + 2, b.right() - 2, b.bottom() - 2, 0x26FF9898);
-            }
-            int col = !enabled ? MUTED : hover ? 0xFFFFB4B4 : GOLD;
+            int col = !enabled ? MUTED : hover || focused ? 0xFFFFB4B4 : GOLD;
             g.text(font, text, b.x() + (b.w() - font.width(text)) / 2, b.y() + (b.h() - font.lineHeight) / 2, col);
             return;
         }
-        LobbyTheme.drawButtonSurface(g, b.x(), b.y(), b.w(), b.h(), enabled, hover, selected);
-        MenuMotion.drawButtonFx(g, b.x(), b.y(), b.w(), b.h(), enabled, selected, hover ? 1f : (selected ? 0.3f : 0f), clickAtMs);
         if (!text.isEmpty()) {
             String label = font.plainSubstrByWidth(text, Math.max(1, b.w() - 8));
             int tx = b.x() + (b.w() - font.width(label)) / 2;
             int ty = b.y() + (b.h() - font.lineHeight) / 2;
-            int color = !enabled ? MUTED : selected ? GOLD_BRIGHT : hover ? GOLD_BRIGHT : TEXT;
+            int color = !enabled ? MUTED : selected || hover || focused ? GOLD_BRIGHT : TEXT;
             g.text(font, label, tx, ty, color);
         }
     }

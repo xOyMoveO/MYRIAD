@@ -88,7 +88,7 @@ public final class MapOptionsScreen extends Screen {
                         : label(option.name().toLowerCase(Locale.ROOT), option.max == 1
                             ? Component.translatable(value == 1 ? "options.on" : "options.off") : value);
                 if (option == Option.MAP_OPACITY) {
-                    addRenderableWidget(Dropdown.button(x + i % 2 * (half + 4), y + i / 2 * gap, half, 18,
+                    addRenderableWidget(Dropdown.panelButton(x + i % 2 * (half + 4), y + i / 2 * gap, half, 18,
                             title, 4, (value - option.min) / 20, n -> label("map_opacity", option.min + n * 20),
                             n -> { draft.put(option, option.min + n * 20); init(); }));
                     continue;
@@ -101,7 +101,7 @@ public final class MapOptionsScreen extends Screen {
             }
         } else if (page == 1) {
             int mode = draft.get(Option.MAP_PALETTE);
-            addRenderableWidget(Dropdown.button(x, y + 4, inner, 18, label("palette" + mode), 5, mode,
+            addRenderableWidget(Dropdown.panelButton(x, y + 4, inner, 18, label("palette" + mode), 5, mode,
                     i -> label("palette" + i), i -> { draft.put(Option.MAP_PALETTE, i); init(); }));
             for (int i = 0; i < 2; i++) {
                 int index = i;

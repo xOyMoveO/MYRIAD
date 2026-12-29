@@ -197,7 +197,7 @@ public final class SkillKeyScreen extends PanelScreen {
             inspected = key;
             feedback = null;
             rebuildWidgets();
-        }).selected(selected);
+        }).material(com.myriad.client.gui.polish.ButtonSkin.Face.COMPACT).selected(selected);
         var hint = keyName(key).copy().append("  ·  ").append(t("legend" + status));
         for (var owner : owners) hint.append("\n").append(owner);
         button.setTooltip(Tooltip.create(hint));

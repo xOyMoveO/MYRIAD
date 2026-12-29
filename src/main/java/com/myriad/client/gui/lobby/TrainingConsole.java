@@ -173,7 +173,7 @@ public final class TrainingConsole extends PanelScreen {
         int cell=(w-16)/4;
         for(int i=0;i<4;i++){
             String k=List.of("restore","refresh","reset_skills","exit").get(i);
-            place("fixed"+k,ui.button(x+8+cell*i,y+h-27,cell-2,20,t(k),i==3?Kind.DANGER:Kind.PRIMARY,()->{
+            place("fixed"+k,ui.button(x+8+cell*i,y+h-27,cell-2,20,t(k),i==3?Kind.DANGER:i==0?Kind.PRIMARY:Kind.SECONDARY,()->{
                 if(k.equals("exit")){if(valid())LobbyClient.send("return","");}
                 else send(k,true);
             }));

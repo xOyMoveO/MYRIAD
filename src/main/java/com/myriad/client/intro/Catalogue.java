@@ -2,6 +2,7 @@ package com.myriad.client.intro;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.gui.astral.Dropdown;
 import com.myriad.game.intro.Exercise;
 import java.util.List;
@@ -21,7 +22,7 @@ final class Catalogue extends Screen {
     Catalogue(Screen parent) { super(Component.literal("万象初境 · 课程选择")); this.parent=parent; }
     private void add(int column,int row,String name,Runnable action) {
         int size=(w-6)/2;
-        addRenderableWidget(new AstralButton(left+column*(size+6),top+36+row*23,size,20,Component.literal(name),false,action));
+        addRenderableWidget(new AstralButton(left+column*(size+6),top+36+row*23,size,20,Component.literal(name),false,action).material(Face.SECONDARY));
     }
     @Override protected void init() {
         w=Math.min(width-42,350);
@@ -40,7 +41,7 @@ final class Catalogue extends Screen {
             add(1,4,"返回",this::onClose);
         } else {
             var role=heroes[hero];
-            var choose = addRenderableWidget(Dropdown.button(left, top + 82, (w - 6) / 2, 20,
+            var choose = addRenderableWidget(Dropdown.panelButton(left, top + 82, (w - 6) / 2, 20,
                     Component.literal(selection.fixedHero() ? "指定 · " : "切换 · ").append(Component.translatable(role.nameKey())),
                     heroes.length, hero, i -> Component.translatable(heroes[i].nameKey()),
                     i -> { hero = i; rebuildWidgets(); }));

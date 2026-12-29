@@ -4,6 +4,7 @@ import com.myriad.client.gui.choice.CharacterChoiceLayout;
 import com.myriad.client.gui.choice.CharacterGuideScreen;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.gui.choice.SkillChoiceLayout;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillTextFormatter;
 import com.myriad.client.hud.SkillTooltipDescriptions;
@@ -415,9 +416,16 @@ public final class CharacterSelectScreen extends Screen {
         g.text(font, Component.literal(guideTip).withStyle(Style.EMPTY.withColor(0xFFAEC8C4)), ix, cy, 0xFFAEC8C4);
     }
     private class PanelButton extends Button {
-        PanelButton(SkillChoiceLayout.Box b,Component label,OnPress press){super(b.x(),b.y(),b.w(),b.h(),label,press,DEFAULT_NARRATION);}
+        private final Face face;
+        PanelButton(SkillChoiceLayout.Box b, Component label, OnPress press) {
+            super(b.x(), b.y(), b.w(), b.h(), label, press, DEFAULT_NARRATION);
+            face = b.equals(layout.confirm()) ? Face.PRIMARY : b.equals(layout.close()) ? Face.ICON
+                    : b.equals(layout.previous()) || b.equals(layout.next()) ? Face.COMPACT : Face.SECONDARY;
+        }
         @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial){
-            SkillChoiceTheme.button(g,font,new SkillChoiceLayout.Box(getX(),getY(),getWidth(),getHeight()),getMessage().getString(),active,isHoveredOrFocused(),false);
+            var b = new SkillChoiceLayout.Box(getX(), getY(), getWidth(), getHeight());
+            SkillChoiceTheme.panelButton(g, font, b, getMessage().getString(), active, isHovered(), false,
+                    0L, face, isFocused());
         }
     }
     private final class RoleCard extends Button {
@@ -428,7 +436,8 @@ public final class CharacterSelectScreen extends Screen {
         }
         @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial){
             var b=new SkillChoiceLayout.Box(getX(),getY(),getWidth(),getHeight());
-            boolean selected=role.getId().equals(selectedId),free=browseOnly||available(role.getId());card(g,b,selected,!free,isHoveredOrFocused());
+            boolean selected=role.getId().equals(selectedId),free=browseOnly||available(role.getId());
+            tile(g, Face.CARD, b, selected, false, !free, isHovered(), isFocused());
             int size=Math.min(46,b.h()-23),x=b.x()+(b.w()-size)/2,y=b.y()+4;
             if(!CharacterPortrait.draw(g,role,x,y,size,free?1:.38f)){
                 plate(g,new SkillChoiceLayout.Box(x,y,size,size),0xFF476773,0xD0152935);

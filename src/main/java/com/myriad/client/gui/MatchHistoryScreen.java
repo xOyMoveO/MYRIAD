@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.gui.polish.PageArt;
 import com.myriad.client.gui.polish.PolishDraw;
 import com.myriad.client.state.MatchHistory;
@@ -62,35 +63,36 @@ public final class MatchHistoryScreen extends ResultView {
     @Override protected void init(){
         x=Math.max(10,(width-620)/2);w=width-x*2;
         rows=Math.max(1,(height-167)/22);
-        action(x+w-68,8,68,18,Component.translatable("gui.back"),false,this::onClose);
+        action(x+w-68,8,68,18,Component.translatable("gui.back"), Face.BACK, this::onClose);
         if(library==null){if(!busy&&message.isBlank())read();return;}
         if(editing!=null){
             var key=editing.report().round();
             note=addRenderableWidget(new EditBox(font,x+8,78,w-16,20,tr("note")));
             note.setHint(tr("note"));note.setMaxLength(96);note.setValue(library.notes().getOrDefault(key,""));
-            action(x+8,108,w/2-12,20,tr("keep"),true,()->{if(!busy)run(history.star(editing,true,note.getValue()));}).active=!busy;
-            action(x+w/2+4,108,w/2-12,20,tr(removing?"remove_yes":"unstar"),false,()->{
+            action(x+8,108,w/2-12,20,tr("keep"), Face.PRIMARY, ()->{if(!busy)run(history.star(editing,true,note.getValue()));}).active=!busy;
+            action(x+w/2+4,108,w/2-12,20,tr(removing?"remove_yes":"unstar"), Face.DANGER, ()->{
                 if(removing){if(!busy)run(history.star(editing,false,""));}
                 else{removing=true;rebuildWidgets();}
             }).active=!busy&&library.stars().contains(key);
             return;
         }
         if(proposed>0||confirmClear){
-            action(x+8,114,w/2-12,20,Component.translatable("gui.cancel"),false,this::onClose).active=!busy;
-            action(x+w/2+4,114,w/2-12,20,tr("confirm_clear"),true,()->{
+            action(x+8,114,w/2-12,20,Component.translatable("gui.cancel"), Face.BACK, this::onClose).active=!busy;
+            boolean discards = confirmClear || proposed < library.ordinary().size();
+            action(x+w/2+4,114,w/2-12,20,tr("confirm_clear"), discards ? Face.DANGER : Face.PRIMARY, ()->{
                 if(!busy)run(confirmClear?history.clear():history.retain(library,proposed));
             }).active=!busy;
             return;
         }
         int col=w/3;
-        action(x,32,col-2,18,tr("mode",mode==null?tr("all"):map(mode)),mode!=null,
+        action(x,32,col-2,18,tr("mode",mode==null?tr("all"):map(mode)), Face.FIELD, mode!=null,
                 ()->{mode=next(mode,g->g.report().arena());filter();});
-        action(x+col,32,col-2,18,tr("hero",role==null?tr("all"):hero(role)),role!=null,
+        action(x+col,32,col-2,18,tr("hero",role==null?tr("all"):hero(role)), Face.FIELD, role!=null,
                 ()->{role=next(role,g->g.self().character());filter();});
-        action(x+2*col,32,col,18,tr("type"+type),type!=0,()->{type=(type+1)%3;filter();});
-        action(x,53,col-2,18,tr("fromDay",start==null?"—":start),start!=null,()->{start=next(start,Game::date);filter();});
-        action(x+col,53,col-2,18,tr("toDay",end==null?"—":end),end!=null,()->{end=next(end,Game::date);filter();});
-        action(x+2*col,53,col,18,tr("stars",library.stars().size()),stars,()->{stars=!stars;filter();});
+        action(x+2*col,32,col,18,tr("type"+type), Face.FIELD, type!=0,()->{type=(type+1)%3;filter();});
+        action(x,53,col-2,18,tr("fromDay",start==null?"—":start), Face.FIELD, start!=null,()->{start=next(start,Game::date);filter();});
+        action(x+col,53,col-2,18,tr("toDay",end==null?"—":end), Face.FIELD, end!=null,()->{end=next(end,Game::date);filter();});
+        action(x+2*col,53,col,18,tr("stars",library.stars().size()), Face.TOGGLE, stars,()->{stars=!stars;filter();});
         visible=library.games().stream().filter(g->(!stars||library.stars().contains(g.report().round()))
                 &&(mode==null||g.report().arena().equals(mode)) && (role==null||role.equals(g.self().character()))
                 &&(type==0||g.sheet().hasAi()==(type==2))&&(start==null||!g.date().isBefore(start))
@@ -104,27 +106,28 @@ public final class MatchHistoryScreen extends ResultView {
             var line=Component.literal(game.date()+"  "+map(game.report().arena())+(game.sheet().hasAi()?" AI":"")+"  ")
                     .append(tr(game.sheet().winner().isEmpty()?"draw":game.victory()?"win":"loss"))
                     .append("  "+hero(game.self().character())+"  "+kda(game.self())+"  "+clock(game.sheet().durationSeconds()));
-            tab(x,y,w-33,20,line,false,()->minecraft.gui.setScreen(
+            textButton(x,y,w-33,20,line, Face.ROW, false,()->minecraft.gui.setScreen(
                     new MatchResultsScreen(game.sheet(),game.report(),game.recap(),this,false).withLives(game.lives()).build(game.loadout())))
                     .setTooltip(Tooltip.create(line.copy().append("\n"+library.notes().getOrDefault(key,""))));
-            action(x+w-30,y,30,20,Component.literal(library.stars().contains(key)?"★":"☆"),false,()->{
+            boolean starred = library.stars().contains(key);
+            action(x+w-30,y,30,20,Component.literal(starred?"★":"☆"), Face.ICON, starred, ()->{
                 editing=game;removing=false;rebuildWidgets();
             }).setTooltip(Tooltip.create(tr("keep")));
         }
-        action(x,height-27,21,19,Component.literal("‹"),false,()->turn(-1)).active=page>0;
-        action(x+61,height-27,21,19,Component.literal("›"),false,()->turn(1)).active=(page+1)*rows<visible.size();
+        action(x,height-27,21,19,Component.literal("‹"), Face.COMPACT, ()->turn(-1)).active=page>0;
+        action(x+61,height-27,21,19,Component.literal("›"), Face.COMPACT, ()->turn(1)).active=(page+1)*rows<visible.size();
         int bw=(w-85)/3;
-        action(x+85,height-27,bw-2,19,tr("cap",library.limit()),false,()->{
+        action(x+85,height-27,bw-2,19,tr("cap",library.limit()), Face.SECONDARY, ()->{
             proposed=switch(library.limit()){case 100->500;case 500->1000;default->100;};rebuildWidgets();
         }).active=!busy;
-        action(x+85+bw,height-27,bw-2,19,tr("export"),false,()->{
+        action(x+85+bw,height-27,bw-2,19,tr("export"), Face.SECONDARY, ()->{
             busy=true;rebuildWidgets();
             history.export(visible).whenCompleteAsync((path,ex)->{
                 message=ex==null?tr("exported",path.getFileName().toString()).getString():tr("io_error").getString();
                 busy=false;dirty=true;
             },minecraft);
         }).active=!busy&&!visible.isEmpty();
-        action(x+85+2*bw,height-27,bw,19,tr("clear"),false,()->{confirmClear=true;rebuildWidgets();})
+        action(x+85+2*bw,height-27,bw,19,tr("clear"), Face.DANGER, ()->{confirmClear=true;rebuildWidgets();})
                 .active=!busy&&!library.ordinary().isEmpty();
     }
     private String average(java.util.function.ToIntFunction<Game> value){

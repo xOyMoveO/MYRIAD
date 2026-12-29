@@ -17,6 +17,8 @@ import com.myriad.client.gui.lobby.HeroStage;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.TrainScreen;
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.hud.SkillHoverDetails;
 import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillTextFormatter;
@@ -242,6 +244,24 @@ final class BattleHub {
         if (hot) hovered = id;
         boolean focus = focused.equals(id);
         boolean down = hot && Minecraft.getInstance().mouseHandler.isLeftPressed();
+        // The quick preparation and in-combat branch picker keep their original surfaces.
+        if (mode == FULL) {
+            Face face = switch (id) {
+                case "confirm", "quick" -> Face.PRIMARY;
+                case "close" -> Face.BACK;
+                case "more" -> Face.COMPACT;
+                default -> {
+                    if (id.startsWith("tab.")) yield Face.TAB;
+                    if (id.startsWith(AttributeSpecializations.ACTION_PREFIX)) yield Face.COMPACT;
+                    if (id.startsWith(ATTR) || FirstGroupSkills.byId(id) != null) yield Face.CARD;
+                    if (TacticalSupplySystem.isSupply(id)) yield Face.CARD;
+                    yield Face.SECONDARY;
+                }
+            };
+            ButtonSkin.draw(g, face, box.x(), box.y(), box.w(), box.h(), active, hot,
+                    selected && face != Face.PRIMARY, down, focus);
+            return;
+        }
         // Card content needs the full width. Reserve the ornamental side jewels for command buttons.
         if (id.startsWith(ATTR) || FirstGroupSkills.byId(id) != null || TacticalSupplySystem.isSupply(id)) {
             int x = box.x(), y = box.y(), right = box.right(), bottom = box.bottom();

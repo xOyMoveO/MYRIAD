@@ -1,5 +1,7 @@
 package com.myriad.client.gui.astral;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.state.ClientPreferences.Option;
 import net.minecraft.client.Minecraft;
@@ -19,6 +21,13 @@ public final class AstralButton extends Button {
     private final boolean selected;
     private final String symbol;
     private Button original;
+    // Never inferred from the current screen: vanilla wrappers share this class.
+    private Face material;
+    public AstralButton material(Face face) {
+        material = face;
+        return this;
+    }
+    boolean usesMaterial() { return material != null; }
     private boolean inside;
     private long down;
     private float hoverLevel;
@@ -70,7 +79,8 @@ public final class AstralButton extends Button {
     @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial) {
         float elapsed=active && down!=0?(System.nanoTime()-down)/1_000_000f:Float.POSITIVE_INFINITY;
         boolean hot=isHovered(), pressed=elapsed<PRESS_MS;
-        boolean animate=active && enabled() && motion() && !Option.FLASH_LIMIT.on();
+        boolean animate=material == null ? active && enabled() && motion() && !Option.FLASH_LIMIT.on()
+                : active && !com.myriad.client.gui.polish.PolishMotion.reduced();
         long nowMs=MenuMotion.nowMs();
         float dt=lastFrameMs==0L?0.016f:Math.clamp((nowMs-lastFrameMs)/1000f,0.001f,0.1f);
         lastFrameMs=nowMs;
@@ -83,6 +93,14 @@ public final class AstralButton extends Button {
         inside=hot;
         int x=getX(), y=getY()+(pressed && animate?1:0), w=getWidth(), h=getHeight();
         boolean focused=isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
+        if (material != null) {
+            h -= y-getY();
+            Face fit = ButtonSkin.fitFace(material,w,h,Minecraft.getInstance().font.width(getMessage()));
+            ButtonSkin.draw(g,fit,x,y,w,h,active,hoverLevel,selected && material!=Face.PRIMARY,pressed,focused);
+            if (symbol != null) toolIcon(g,symbol,x,y,w,h,active);
+            else label(g,getMessage(),x+w/2,y+h/2,w-Math.min(w/5,12),Math.max(1,h*.046f),active?WHITE:MUTED);
+            return;
+        }
         if(symbol!=null) {
             toolFrame(g,x,y,w,h,active,hot,pressed,focused);
             if(hoverLevel>0.03f && active) {

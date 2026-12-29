@@ -22,9 +22,48 @@ public final class PolishControlChecks {
     public static void run() { verify(new ClientAssertions()); }
 
     public static void verify(ClientAssertions h) {
+        materials(h);
         geometry(h);
         actions(h);
         fields(h);
+    }
+
+    private static void materials(ClientAssertions h) {
+        String root = "/assets/myriad/textures/gui/polish/";
+        for (String file : List.of("buttons.png","emblems.png")) {
+            try (var in = ButtonSkin.class.getResourceAsStream(root+file)) {
+                h.assertTrue(in!=null,"Missing button art "+file);
+                try (var pixels = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+                    if (file.equals("buttons.png")) {
+                        h.assertTrue(pixels.getWidth()==2000 && pixels.getHeight()==96*ButtonSkin.Face.values().length,
+                                "Button material atlas dimensions");
+                        for (var face : ButtonSkin.Face.values()) for (int state=0;state<5;state++) {
+                            int u=state*400,v=face.ordinal()*96;
+                            h.assertTrue(pixels.getPixel(u,v)>>>24==0,"Clipped corners are transparent "+face);
+                            int middle=face==ButtonSkin.Face.ICON ? 48 : 200;
+                            boolean ink=false;
+                            for (int y=0;y<96;y++) ink |= pixels.getPixel(u+middle,v+y)>>>24!=0;
+                            h.assertTrue(ink,"Empty surface "+face+" "+state);
+                        }
+                    } else {
+                        h.assertTrue(pixels.getWidth()==ButtonSkin.Mark.values().length*64 && pixels.getHeight()==64,
+                                "Emblem atlas dimensions");
+                        for (var mark : ButtonSkin.Mark.values()) {
+                            int count=0;
+                            for(int y=0;y<64;y++) for(int x=0;x<64;x++)
+                                if(pixels.getPixel(mark.ordinal()*64+x,y)>>>24>80) count++;
+                            h.assertTrue(count>160 && count<3000,"Distinct emblem foreground "+mark);
+                        }
+                    }
+                }
+            } catch(java.io.IOException ex) { throw new AssertionError(file,ex); }
+        }
+        var primary=ButtonSkin.Face.PRIMARY;
+        h.assertTrue(ButtonSkin.fitFace(primary,68,20,56)==ButtonSkin.Face.PRIMARY_SMALL,
+                "Short button sheds side gems before clipping text");
+        h.assertTrue(ButtonSkin.fitFace(primary,112,20,56)==primary,"Large button retains the inlay");
+        h.assertTrue(ButtonSkin.action(Component.translatable("gui.back"),false)==ButtonSkin.Face.BACK,
+                "Back is recognized by key, independent of language");
     }
 
     static void geometry(ClientAssertions h) {

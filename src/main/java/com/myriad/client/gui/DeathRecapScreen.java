@@ -6,6 +6,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.audio.PanelAudio;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.gui.polish.PanelScreen;
 import com.myriad.client.gui.polish.PolishButton.Kind;
 import com.myriad.client.gui.polish.PolishControls.Page;
@@ -21,7 +23,6 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -180,10 +181,10 @@ public final class DeathRecapScreen extends PanelScreen {
             place("row." + by + "." + i, new ReceiptButton(y, row, group));
         }
         place("back", ui.button(left, foot, Math.min(94, span / 3), 19,
-                filter != null ? t("all") : Component.translatable("gui.back"), Kind.SECONDARY, this::onClose));
-        place("prev", ui.button(right - 95, foot, 26, 19, Component.literal("<"), Kind.SECONDARY, () -> move(-1)))
+                filter != null ? t("all") : Component.translatable("gui.back"), Kind.SECONDARY, this::onClose).material(Face.BACK));
+        place("prev", ui.button(right - 95, foot, 26, 19, Component.literal("<"), Kind.SECONDARY, () -> move(-1)).material(Face.COMPACT))
                 .active = page.hasPrevious();
-        place("next", ui.button(right - 26, foot, 26, 19, Component.literal(">"), Kind.SECONDARY, () -> move(1)))
+        place("next", ui.button(right - 26, foot, 26, 19, Component.literal(">"), Kind.SECONDARY, () -> move(1)).material(Face.COMPACT))
                 .active = page.hasNext();
     }
 
@@ -271,13 +272,13 @@ public final class DeathRecapScreen extends PanelScreen {
         refresh(0);
     }
 
-    private final class ReceiptButton extends Button {
+    private final class ReceiptButton extends ResultView.ReportButton {
         private final Row row;
         private final boolean chart;
         private boolean hovered;
         ReceiptButton(int y, Row row, Group group) {
             super(left, y, span, rowHeight - 1, row.heading().copy().append("  ").append(row.value()).append("\n").append(row.body()),
-                    button -> drill(group), DEFAULT_NARRATION);
+                    button -> drill(group));
             this.row = row;
             chart = group != null;
             var detail = getMessage().copy();
@@ -298,17 +299,14 @@ public final class DeathRecapScreen extends PanelScreen {
             boolean focus = isHoveredOrFocused();
             if (chart && focus && !hovered) PanelAudio.play(PanelAudio.Cue.HOVER);
             hovered = focus;
-            float level = MenuMotion.toggleProgress(PolishMotion.reduced() ? null : this, focus);
-            g.fill(x, y, right, y + h, 0xad0c2033);
-            if (level > 0) g.fill(x, y, right, y + h, (Math.round(level * 93) << 24) | 0x156066);
-            g.fill(x, y + 2, x + 2, y + h - 2, row.color());
-            if (isFocused()) g.outline(x, y, getWidth(), h, GOLD);
+            ButtonSkin.draw(g, Face.ROW, x, y, getWidth(), h, active, hoverStrength(focus), false,
+                    chart && showingPress(), isFocused());
             int room = Math.min(font.width(row.value()), span / 2);
             text(g, row.heading(), x + 8, y + 3, span - room - 22, TEXT);
             text(g, row.value(), right - room - 7, y + 3, room, row.color());
             text(g, row.body(), x + 8, y + h - 11, span - 22, MUTED);
             if (chart) {
-                progress(g, x + 6, y + h - 2, span - 12, 2, row.fraction(), row.color());
+                progress(g, x + 6, y + h - 2, span - 12, 1, row.fraction(), row.color());
                 text(g, Component.literal(">"), right - 10, y + h - 12, 8, GOLD);
             }
         }

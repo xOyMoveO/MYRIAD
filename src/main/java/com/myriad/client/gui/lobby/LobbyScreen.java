@@ -1,5 +1,8 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Mark;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.gui.ClientOptionsScreen;
@@ -125,7 +128,8 @@ public final class LobbyScreen extends PanelScreen {
         y=Math.max(nav+12,(height-h)/2+6);
         foot=height-nav-6;
         int start=left+(safe>=475?75:24);
-        int each=Math.min(87,(left+safe-start-3*nav-24)/4);
+        int desired = Math.max(87,font.width(lobby("guide")) + 14);
+        int each=Math.min(desired,(left+safe-start-3*nav-24)/4);
         place("home",ui.button(start,5,each,nav,label("current"),Kind.TAB,()->setInitialFocus(main)).selected(true));
         place("archive",ui.button(start+each,5,each,nav,lobby("guide"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new HeroArchiveScreen(this))));
@@ -189,19 +193,19 @@ public final class LobbyScreen extends PanelScreen {
         var name=minecraft.player==null?label("solo"):Component.literal(minecraft.player.getGameProfile().name());
         place("profile",ui.card(left,y,rail,32,name,label("profile"),rail<85 ? null : Identifier.parse("myriad:textures/gui/sprites/portraits/"
                 +journal.showcase().getId()+".png"),()->minecraft.gui.setScreen(new ProfileScreen(this,0))));
-        ai=addContext("ai_fill",()->minecraft.gui.setScreen(new AiLobbyScreen(this)));
-        train=addContext(training?"training_controls":"train",this::training);
+        ai=addContext("ai_fill",()->minecraft.gui.setScreen(new AiLobbyScreen(this))).emblem(Mark.MACHINE);
+        train=addContext(training?"training_controls":"train",this::training).emblem(Mark.PRACTICE);
         addContext(watching?"stop_spectating":"spectate",()->{
             if(watching) { LobbyClient.send("stop_spectating","");onClose(); }
             else minecraft.gui.setScreen(new WatchScreen(this));
-        });
-        context.add(action(left,contextY(),rail,18,label("recentPlayers"),false,()->minecraft.gui.setScreen(new ProfileScreen(this,1))));
-        context.add(action(left,contextY(),rail,18,StudyScreen.t("course"),false,()->minecraft.gui.setScreen(new StudyScreen(this,false))));
+        }).emblem(Mark.WATCH);
+        context.add(action(left,contextY(),rail,18,label("recentPlayers"),false,()->minecraft.gui.setScreen(new ProfileScreen(this,1))).material(Face.RAIL).emblem(Mark.PEOPLE));
+        context.add(action(left,contextY(),rail,18,StudyScreen.t("course"),false,()->minecraft.gui.setScreen(new StudyScreen(this,false))).material(Face.RAIL).emblem(Mark.LESSON));
         if(realm) addContext("exit_realm",()->LobbyClient.send("exit_realm",""));
         if(!offer.isEmpty()) addContext("remake.action",()->LobbyClient.send("remake",offer));
         offerKeys=SkillKeyGuide.offer();
         if(offerKeys) context.add(action(left,contextY(),rail,17,SkillKeyGuide.entry(),false,
-                ()->SkillKeyGuide.open(this,null)));
+                ()->SkillKeyGuide.open(this,null)).material(Face.RAIL));
 
         int usable=x-left-rail-10;
         int unit=Math.min(91,(usable-8)/3);
@@ -212,10 +216,10 @@ public final class LobbyScreen extends PanelScreen {
         }));
         int first=center-(unit*3+8)/2;
         place("drawer",ui.button(first,foot,unit,nav,label("showcase"),Kind.SECONDARY,
-                ()->minecraft.gui.setScreen(new ShowcaseDrawer(this))));
-        place("pose",ui.button(first+unit+4,foot,unit,nav,label("poseShort"),Kind.SECONDARY,this::perform));
+                ()->minecraft.gui.setScreen(new ShowcaseDrawer(this))).emblem(Mark.ROSTER));
+        place("pose",ui.button(first+unit+4,foot,unit,nav,label("poseShort"),Kind.SECONDARY,this::perform).emblem(Mark.POSE));
         place("detail",ui.button(first+unit*2+8,foot,unit,nav,label("viewHero"),Kind.SECONDARY,
-                ()->minecraft.gui.setScreen(new HeroArchiveScreen(this,journal.showcase()))));
+                ()->minecraft.gui.setScreen(new HeroArchiveScreen(this,journal.showcase()))).emblem(Mark.ARCHIVE));
         int mid=height/2;
         place("prev",ui.button(left+rail+2,mid,19,22,Component.literal("‹"),Kind.SECONDARY,()->cycle(-1)));
         place("next",ui.button(x-21,mid,19,22,Component.literal("›"),Kind.SECONDARY,()->cycle(1)));
@@ -225,8 +229,8 @@ public final class LobbyScreen extends PanelScreen {
         update();
     }
     private int contextY() {return y+38+context.size()*Math.clamp((foot-y-40)/7,17,27);}
-    private Button addContext(String key, Runnable click) {
-        var b=action(left,contextY(),rail,Math.clamp((foot-y-40)/7-2,15,23),lobby(key),false,click);
+    private PolishButton addContext(String key, Runnable click) {
+        var b=action(left,contextY(),rail,Math.clamp((foot-y-40)/7-2,15,23),lobby(key),false,click).material(Face.RAIL);
         context.add(b);
         return b;
     }
@@ -575,7 +579,7 @@ public final class LobbyScreen extends PanelScreen {
                         int x=bx;
                         boolean current=mode.equals(Modes.this.selected);
                         int h=cardH-38;
-                        PolishDraw.panel(g,x,top,cardW,cardH);
+                        backdrop(g,Face.CARD,current);
                         if(present) {
                             int size=Math.min(h,cardW-6);
                             if(mode.equals("ai")) {
@@ -590,8 +594,6 @@ public final class LobbyScreen extends PanelScreen {
                             }
                         } else Astral.label(g,lobby("missing_map"),x+cardW/2,top+h/2,cardW-12,1,Astral.MUTED);
                         int color=current?Astral.JADE:Astral.GOLD;
-                        if(current || isHoveredOrFocused()) g.outline(x+1,top+1,cardW-2,cardH-2,color);
-                        if(current) g.fill(x+4,top+cardH-4,x+cardW-4,top+cardH-2,color);
                         Astral.label(g,name(mode),x+cardW/2,top+h+13,cardW-8,1,color);
                         var state=LobbyClient.snapshot();
                         boolean host=state!=null && mode.equals(state.arena());

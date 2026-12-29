@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
 import com.myriad.client.ClientDataHolder;
@@ -250,8 +252,9 @@ public final class AiInvitation {
         for (int i=0;i<3;i++) {
             int bx=rect.edge(i), bw=rect.edge(i+1)-bx-4;
             boolean hot=hovered==i && !state.pending();
-            g.fillGradient(bx,y+76,bx+bw,y+97,i==2 ? 0xff118184 : RAISED,i==2 ? 0xff08474e : PANEL);
-            g.outline(bx,y+76,bw,21,hot?JADE:i==2?GOLD:EDGE);
+            ButtonSkin.draw(g,i==2 ? Face.PRIMARY : i==1 ? Face.SECONDARY : Face.BACK,
+                    bx,y+76,bw,21,!state.pending(),hot,false,
+                    hot && screen instanceof Focus && mc.mouseHandler.isLeftPressed(),false);
             Component action = state.pending() && i==2 ? text("pending") : text(labels[i]);
             if (!state.pending() && usable(actions[i])) action=Component.literal("[").append(actions[i].getTranslatedKeyMessage())
                     .append("] ").append(action);

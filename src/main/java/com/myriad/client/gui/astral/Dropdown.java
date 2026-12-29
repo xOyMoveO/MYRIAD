@@ -1,5 +1,7 @@
 package com.myriad.client.gui.astral;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.mixin.client.GuiGraphicsExtractorAccessor;
 import java.util.List;
@@ -29,6 +31,16 @@ public final class Dropdown {
 
     public static Button button(int x, int y, int w, int h, Component title, int count, int selected,
                                 IntFunction<Component> label, IntConsumer select) {
+        return trigger(x,y,w,h,title,count,selected,label,select);
+    }
+
+    public static Button panelButton(int x, int y, int w, int h, Component title, int count, int selected,
+                                     IntFunction<Component> label, IntConsumer select) {
+        return trigger(x,y,w,h,title,count,selected,label,select).material(Face.FIELD);
+    }
+
+    private static AstralButton trigger(int x, int y, int w, int h, Component title, int count, int selected,
+                                        IntFunction<Component> label, IntConsumer select) {
         return new AstralButton(x, y, w, h, title.copy().append(" ▾"), false, null,
                 b -> open(b, count, selected, label, select));
     }
@@ -144,9 +156,15 @@ public final class Dropdown {
         g.outline(x - 2, y - 2, width + 4, bottom - y + 4, Astral.GOLD);
         for (int i = first; i < first + visible; i++) {
             int top = y + (i - first) * row;
-            if (i == hot || i == cursor) g.fill(x, top, x + width, top + row,
-                    i == hot ? 0xff265668 : 0xff18344c);
-            if (i == selected) g.fill(x + 2, top + 3, x + 5, top + row - 3, Astral.JADE);
+            if (anchor instanceof com.myriad.client.gui.polish.PolishButton ||
+                    anchor instanceof AstralButton b && b.usesMaterial()) {
+                ButtonSkin.draw(g, Face.ROW,x,top,width,row,true,i == hot,i == selected,false,
+                        i == cursor && Minecraft.getInstance().getLastInputType().isKeyboard());
+            } else {
+                if (i == hot || i == cursor) g.fill(x, top, x + width, top + row,
+                        i == hot ? 0xff265668 : 0xff18344c);
+                if (i == selected) g.fill(x + 2, top + 3, x + 5, top + row - 3, Astral.JADE);
+            }
             Astral.label(g, labels.get(i), x + width / 2, top + row / 2, width - 16, 1,
                     i == selected ? Astral.JADE : i == hot ? Astral.GOLD : Astral.WHITE);
         }

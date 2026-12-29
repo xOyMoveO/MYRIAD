@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.audio.PanelAudio;
 import com.myriad.client.gui.polish.PageArt;
@@ -104,8 +106,8 @@ public final class QueueStrip extends Button {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         boolean focus = isHoveredOrFocused();
         int tint = focus ? Astral.GOLD : Astral.accent();
-        g.fill(x, y, x + w, y + h, focus ? 0xf0323451 : 0xef09243a);
-        g.outline(x, y, w, h, tint);
+        ButtonSkin.draw(g,Face.FIELD,x,y,w,h,active,focus,false,
+                isHovered() && Minecraft.getInstance().mouseHandler.isLeftPressed(),isFocused());
         var full = Astral.body(getMessage());
         var shown = Minecraft.getInstance().font.width(full) <= w - 8 ? full : Astral.body(shortText);
         Astral.label(g, shown, x + w/2, y + h/2, w - 8, Math.max(1, h/18f), focus ? Astral.WHITE : tint);

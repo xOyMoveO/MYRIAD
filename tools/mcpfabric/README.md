@@ -247,3 +247,5 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 赛后矩阵还会在隔离客户端目录的 `myriad/exports` 写入三张合成 PNG，检查最长边 3840、姓名和贡献开关、切换格式与 4:3 英文小窗。不会打开系统文件管理器或发送图片。战斗采样日志 `[combat-sample]` 用首尾时钟差计算合成场景的帧率，保留帧率限制，不能代签满员战斗体验。
 
 设置矩阵另外以中文、低配、减动和限闪检查 854×480、16:10、21:9、1440p 和 2160p，结束时还原相关选项。面板基准的 `[panel-retained]` 按每批 50 次开关记录请求回收后堆占用，仅在测试中使用。
+
+按钮外观复测用 `MYRIAD_PANEL_GALLERY=1 python tools/mcpfabric/dev-session.py smoke`。button-surfaces 两页固定显示常态、悬停、键盘焦点、按下、选中、禁用六种绘制输入。controls 和 controls-hover 另走实际键鼠与重载。中文 1280×960 和英文低配 2560×720 默认 GUI 3。可用世界矩阵比较不同缩放下的大厅、档案、训练台、完整界枢、设置与赛后。

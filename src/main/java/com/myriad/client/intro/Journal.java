@@ -2,6 +2,7 @@ package com.myriad.client.intro;
 
 import com.myriad.game.intro.*;
 import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,7 +20,7 @@ final class Journal extends Screen {
 
     Journal(Screen parent) { super(Component.literal("试炼档案")); this.parent=parent; }
     private void button(int x,int y,int width,String name,Runnable action) {
-        addRenderableWidget(new AstralButton(x,y,width,18,Component.literal(name),false,action));
+        addRenderableWidget(new AstralButton(x,y,width,18,Component.literal(name),false,action).material(Face.SECONDARY));
     }
 
     @Override protected void init() {

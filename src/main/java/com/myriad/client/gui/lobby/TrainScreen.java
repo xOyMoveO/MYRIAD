@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
 import com.myriad.client.ClientDataHolder;
@@ -274,19 +276,19 @@ public final class TrainScreen extends Screen {
             long now = MenuMotion.nowMs();
             float dt = lastFrameMs == 0L ? 0.016f : Math.clamp((now - lastFrameMs) / 1000f, 0.001f, 0.1f);
             lastFrameMs = now;
-            hoverLevel = MenuMotion.reducedMotion() ? (hot ? 1f : 0f)
+            hoverLevel = com.myriad.client.gui.polish.PolishMotion.reduced() ? (hot ? 1f : 0f)
                     : hoverLevel + ((hot ? 1f : 0f) - hoverLevel) * Math.min(1f, dt * 14f);
 
             if (state != null) {
                 boolean on = state.getAsBoolean();
-                LobbyTheme.subpanel(g, bx, by, bw, bh, hot);
+                ButtonSkin.draw(g,Face.TOGGLE,bx,by,bw,bh,active,hoverLevel,on,clickFlashMs!=0 && now-clickFlashMs<95,isFocused());
                 LobbyTheme.toggleAnimated(g, bx + bw - 29, by + (bh - 13) / 2, on, active, this);
                 Component stateText = Component.translatable(on ? "options.on" : "options.off");
                 int color = !active ? TrainingGlass.MUTED : on ? LobbyTheme.JADE : TrainingGlass.MUTED;
                 g.text(font, stateText, bx + 6, by + (bh - 8) / 2, color);
             } else {
-                LobbyTheme.drawButtonSurface(g, bx, by, bw, bh, active, hot, primary);
-                MenuMotion.drawButtonFx(g, bx, by, bw, bh, active, primary, hoverLevel, clickFlashMs);
+                ButtonSkin.draw(g,ButtonSkin.fitFace(ButtonSkin.action(getMessage(),primary),bw,bh,font.width(getMessage())),bx,by,bw,bh,active,
+                        hoverLevel,false,clickFlashMs!=0 && now-clickFlashMs<95,isFocused());
                 String text = font.plainSubstrByWidth(getMessage().getString(), Math.max(1, bw - 8));
                 int color = !active ? TrainingGlass.MUTED
                         : hot ? LobbyTheme.GOLD

@@ -128,7 +128,7 @@ public final class PolishSlider extends AbstractWidget {
         long now = MenuMotion.nowMs();
         boolean reduced = PolishMotion.reduced();
         float hot = visual.highlight(this, now, reduced);
-        visual.frame(g, this, y, height, hot);
+        ButtonSkin.draw(g, ButtonSkin.Face.ROW,x,y,width,height,active,hot,false,dragging || visual.pressed(now),isFocused());
         double fraction = ((long) value - min) / (double) ((long) max - min);
         int track = trackWidth();
         if (width >= valueWidth + 20) {

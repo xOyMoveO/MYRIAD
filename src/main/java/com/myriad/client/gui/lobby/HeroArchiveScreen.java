@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
@@ -203,9 +205,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             }) {
                 @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt){
                     boolean focus=isHoveredOrFocused();
-                    int tint=focus?JADE:selected||favorite?GOLD:0xff527390;
-                    g.fillGradient(x,y,x+w,y+h,focus?0xff285467:0xde1c364f,0xf2071427);
-                    g.outline(x,y,w,h,tint);
+                    backdrop(g,Face.CARD,selected);
                     int side=Math.min(w-6,h-u(28));
                     CharacterPortrait.draw(g,role,x+(w-side)/2,y+3,side,1);
                     if(favorite)g.text(font,"★",x+4,y+5,GOLD);
@@ -435,8 +435,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             desc.append("\n").append(label("browseKey", idx + 1));
             var button = addRenderableWidget(new HallButton(x, y, w - 1, w + u(11), desc, idx == skill, () -> showSkill(idx)) {
                 @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
-                    int edge = selected ? GOLD : isHoveredOrFocused() || carried ? JADE : 0xFF506176;
-                    g.fill(x, y, x + w - 1, y + w, edge);
+                    backdrop(g,Face.SLOT,selected);
                     SkillIcon.drawArtwork(g, font, x + 2, y + 2, w - 5, ability);
                     if (state == Status.LOCKED) g.fill(x + 1, y + 1, x + w - 2, y + w - 1, 0xA50A1221);
                     if (carried || state == Status.LOCKED) {
@@ -444,10 +443,8 @@ public final class HeroArchiveScreen extends PanelScreen {
                         Astral.label(g, Component.literal(carried ? "✓" : "×"), x + u(6), y + u(6),
                                 u(9), scale, carried ? JADE : MUTED);
                     }
-                    g.fill(x, y + w, x + w - 1, y + getHeight(), selected ? 0xFF59432D : 0xFF0A1930);
                     Astral.label(g, Component.literal(SLOTS[idx]), x + w / 2, y + w + u(5), w - 3, scale,
                             selected ? GOLD : carried ? JADE : WHITE);
-                    if (isHoveredOrFocused()) g.outline(x, y, w - 1, getHeight(), WHITE);
                 }
             });
             button.setTooltip(Tooltip.create(desc));

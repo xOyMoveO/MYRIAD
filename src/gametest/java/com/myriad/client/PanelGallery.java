@@ -130,6 +130,13 @@ final class PanelGallery extends PanelScreen {
             com.myriad.client.audio.PanelAudioChecks.verifyLoaded(checks);
             System.out.println("[panel-gallery] loaded audio assertions=" + checks.count());
         });
+        for (int i=0;i<2;i++) {
+            int page=i;
+            ctx.runOnClient(mc -> mc.gui.setScreen(new ButtonExamples(en,page)));
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("button-surfaces-"+page+"-"+w+"x"+h);
+            ctx.runOnClient(mc -> mc.gui.setScreen(null));
+        }
         input.setCursorPos(1,1);
         var root = ctx.computeOnClient(mc -> {
             mc.setLastInputType(InputType.KEYBOARD_TAB);
