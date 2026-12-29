@@ -37,12 +37,16 @@ public final class MatchResultsStore {
     }
     public static void resetBuild(){lastBuild=lastRole="";}
     private static final Set<UUID> praised = new HashSet<>();
+    private static final java.util.Map<UUID,Long> voting = new java.util.HashMap<>();
     private MatchResultsStore() {}
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(MatchReportPayload.TYPE, (payload, context) -> pending = payload);
         ClientPlayNetworking.registerGlobalReceiver(Praise.TYPE, (payload, context) -> {
-            if (report != null && report.round().equals(payload.round())) praised.add(payload.target());
+            if (report != null && payload.validKind() && report.round().equals(payload.round())) {
+                voting.remove(payload.target());
+                praised.add(payload.target());
+            }
         });
     }
 
@@ -75,6 +79,7 @@ public final class MatchResultsStore {
         latest = payload;
         report = detail;
         praised.clear();
+        voting.clear();
         var archive = archive(mc);
         if (detail != null && archive != null) {
             var game = new MatchHistory.Game(System.currentTimeMillis(), payload, detail, recap,
@@ -99,14 +104,23 @@ public final class MatchResultsStore {
         recap = null;
         lives=java.util.List.of();
         praised.clear();
+        voting.clear();
         var mc = Minecraft.getInstance();
-        if (mc.gui.screen() instanceof MatchResultsScreen || mc.gui.screen() instanceof MatchHistoryScreen)
+        if (mc.gui.screen() instanceof MatchResultsScreen || mc.gui.screen() instanceof MatchHistoryScreen
+                || mc.gui.screen() instanceof com.myriad.client.gui.ShareStudio)
             mc.setScreenAndShow(null);
     }
     public static MatchResultsPayload latest() { return latest; }
     public static boolean praised(UUID id) { return praised.contains(id); }
-    public static void praise(MatchReportPayload current, UUID id) {
-        if (current == report && current != null && !praised(id)) Packets.sendToServer(new Praise(current.round(), id));
+    public static boolean voting(UUID id) {
+        return voting.getOrDefault(id, 0L) > net.minecraft.util.Util.getMillis();
+    }
+    public static void praise(MatchReportPayload current, UUID id, int kind) {
+        if (current != report || current == null || praised(id) || voting(id)) return;
+        var intent = new Praise(current.round(), id, kind);
+        if (!intent.validKind()) return;
+        voting.put(id, net.minecraft.util.Util.getMillis() + 4000);
+        Packets.sendToServer(intent);
     }
 
     public static void open() {

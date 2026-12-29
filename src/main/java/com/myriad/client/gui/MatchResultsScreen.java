@@ -90,8 +90,7 @@ public final class MatchResultsScreen extends ResultView {
     private long since = MenuMotion.nowMs();
     private Button praise, requeue;
     private String partyHint = "";
-    private String status = "";
-    private boolean exporting;
+
     private int photoFrames = -1;
     private final PageArt art=new PageArt();
     private final List<Integer> stars=new ArrayList<>();
@@ -168,7 +167,6 @@ public final class MatchResultsScreen extends ResultView {
         since = MenuMotion.nowMs();
         expandedEvent = -1;
         offset = 0;
-        status = "";
         rebuildWidgets();
     }
 
@@ -439,7 +437,13 @@ public final class MatchResultsScreen extends ResultView {
         action(x, bottom-23, bw, 19, Component.translatable("gui.back"), false, () -> open(previous));
         if (!live() || report == null || selected == self || entries.get(selected).ai()) return;
         var id = report.seats().get(selected).id();
-        praise = action(x+bw+4, bottom-23, bw, 19, tr("praise"), true, () -> MatchResultsStore.praise(report, id));
+        praise = action(x+bw+4, bottom-23, bw, 19, tr("praise"), true, () -> {
+            if (!live() || MatchResultsStore.praised(id) || MatchResultsStore.voting(id)) return;
+            Dropdown.open(praise, MatchReportPayload.Praise.KINDS, -1, kind -> tr("vote"+kind), kind -> {
+                if (live()) MatchResultsStore.praise(report, id, kind);
+            });
+        });
+        updateVote(id);
         var party = LobbyClient.party().members();
         var state = LobbyClient.snapshot();
         if (entries.get(selected).faction().equals(entries.get(self).faction()) && state != null
@@ -603,24 +607,38 @@ public final class MatchResultsScreen extends ResultView {
         return source + "X " + e.x() + "  Z " + e.z() + (e.gold() >= 0 ? "   +" + e.gold() + " G" : "") + helpers;
     }
 
+    private void updateVote(java.util.UUID id) {
+        boolean done = MatchResultsStore.praised(id), pending = MatchResultsStore.voting(id);
+        praise.active = live() && !done && !pending;
+        var message = tr(done ? "sent" : pending ? "sending" : "praise");
+        if (!praise.getMessage().equals(message)) praise.setMessage(message);
+    }
+
     private void shareActions() {
-        int bw = (w-6)/2;
-        action(x, bottom-25, bw, 20, tr("landscape"), false, () -> save(false)).active = self >= 0;
-        action(x+bw+6, bottom-25, bw, 20, tr("portrait"), true, () -> save(true)).active = self >= 0;
+        int h = Math.clamp((bottom-top-46)/3,18,32);
+        int y = top+36;
+        for (var format : ResultCard.Format.values()) {
+            action(x, y, w, h-2, tr(format.label), format == ResultCard.Format.PLAYER,
+                    () -> minecraft.setScreenAndShow(new ShareStudio(this, format))).active = self >= 0;
+            y += h;
+        }
     }
-    private void save(boolean portrait) {
-        if (exporting || self < 0) return;
-        exporting = true;
-        status = tr("saving").getString();
-        var r = entries.get(self);
-        var data = new ResultCard(r.character(), hero(r.character()), tr(outcome).getString(),
-                arena + (sheet.hasAi() ? "  AI" : ""), clock(sheet.durationSeconds()), kda(r), honors(self),
-                tr("contribution", fmt(r.heroDamage()), fmt(r.damageTaken()), fmt(r.gold())).getString());
-        data.save(minecraft.gameDirectory.toPath(), portrait).whenCompleteAsync((path, error) -> {
-            exporting = false;
-            status = error == null ? tr("exported", path.getFileName().toString()).getString() : tr("io_error").getString();
-        }, minecraft);
+
+    ResultCard card(ResultCard.Format format, boolean names, boolean scores, boolean numbers, boolean badges, int edge) {
+        var rows = new ArrayList<ResultCard.Row>();
+        var me = entries.get(self);
+        for (int i=0; i<entries.size(); i++) {
+            if (format != ResultCard.Format.TEAM && i != self) continue;
+            var r = entries.get(i);
+            String stats = numbers ? tr("contribution",fmt(r.heroDamage()),fmt(r.damageTaken()),fmt(r.gold())).getString() : "";
+            rows.add(new ResultCard.Row(r.character(), hero(r.character()),
+                    r.ai() ? "AI  " + r.aiTag() : names ? r.name() : "",
+                    scores ? kda(r) : "", badges ? honors(i) : "", stats, r.faction().equals(me.faction())));
+        }
+        return new ResultCard(format, edge, tr(outcome).getString(),
+                arena + (sheet.hasAi() ? "  AI" : "") + "  " + clock(sheet.durationSeconds()), rows);
     }
+
     @Override public void tick() {
         if (photoFrames >= 0) {
             if (photoFrames >= 2) {
@@ -633,10 +651,7 @@ public final class MatchResultsScreen extends ResultView {
             nextShow();
         }
         if (requeue != null) syncRequeue();
-        if (praise != null && MatchResultsStore.praised(report.seats().get(selected).id())) {
-            praise.active = false;
-            praise.setMessage(tr("sent"));
-        }
+        if (praise != null) updateVote(report.seats().get(selected).id());
     }
     @Override public void removed() {
         art.close();
@@ -683,8 +698,7 @@ public final class MatchResultsScreen extends ResultView {
                 case PLAYER -> personal(g, selected);
                 case PERSONAL -> personal(g, self);
                 case SHARE -> {
-                    center(g, tr("private").getString(), x, top+14, w, JADE);
-                    center(g, status, x, top+31, w, GOLD);
+                    PolishDraw.wrapped(g,tr("private"),x+2,top+2,w-4,33,JADE);
                 }
                 case EVENTS -> {
                     if (report == null || report.events().isEmpty()) center(g, tr("missing").getString(), x, top+16, w, MUTED);

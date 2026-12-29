@@ -13,6 +13,17 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 
 public final class ResultMetricsChecks {
     public static void verify(ClientAssertions h) {
+        var screen = com.myriad.client.ResultArchiveChecks.preview();
+        for (var format : ResultCard.Format.values()) {
+            var card = screen.card(format,false,true,true,true,1920);
+            h.assertTrue(card.rows().size() == (format==ResultCard.Format.TEAM?6:1), "Exact card population");
+            h.assertTrue(!card.toString().contains("Fixture_") && !card.toString().contains("S+")
+                    && card.rows().stream().allMatch(r -> r.name().isEmpty()), "Default export has no identity or grade");
+            var named = screen.card(format,true,false,false,false,3840);
+            h.assertTrue(!named.toString().contains("S+") && named.rows().stream().allMatch(r ->
+                    r.name().startsWith("Fixture_") && r.awards().isEmpty() && r.kda().isEmpty() && r.stats().isEmpty()),
+                    "Including names never opts into other fields");
+        }
         var id = UUID.randomUUID();
         var captain = new Member(id,"A","",true,false);
         var ready = new Member(UUID.randomUUID(),"B","",false,true);

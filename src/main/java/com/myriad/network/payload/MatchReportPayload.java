@@ -118,11 +118,14 @@ public record MatchReportPayload(UUID round, int sheetHash, String arena, int se
     @Override public Type<MatchReportPayload> type() { return TYPE; }
 
     /** Sent C2S as an intent. S2C echoes only an accepted or already credited vote. */
-    public record Praise(UUID round, UUID target) implements CustomPacketPayload {
+    public record Praise(UUID round, UUID target, int kind) implements CustomPacketPayload {
+        public static final int KINDS = 6;
+        public Praise(UUID round, UUID target) { this(round, target, 0); }
+        public boolean validKind() { return kind >= 0 && kind < KINDS; }
         public static final Type<Praise> TYPE = new Type<>(Identifier.parse("myriad:result_praise"));
         public static final StreamCodec<FriendlyByteBuf, Praise> CODEC = StreamCodec.ofMember(
-                (p, b) -> { b.writeUUID(p.round); b.writeUUID(p.target); },
-                b -> new Praise(b.readUUID(), b.readUUID()));
+                (p, b) -> { b.writeUUID(p.round); b.writeUUID(p.target); b.writeByte(p.kind); },
+                b -> new Praise(b.readUUID(), b.readUUID(), b.readUnsignedByte()));
         @Override public Type<Praise> type() { return TYPE; }
     }
 }

@@ -1,7 +1,6 @@
 package com.myriad.client.gui;
 
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -9,82 +8,127 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.CompletableFuture;
+import java.util.List;
 import javax.imageio.ImageIO;
+import net.minecraft.server.packs.resources.ResourceProvider;
 
-/** Strict allow-list: this renderer never receives an account, roster, server, chat or grade. */
-record ResultCard(String role, String hero, String result, String map, String time,
-                  String kda, String honor, String contribution) {
-    private static final Color GOLD = new Color(0xf2d39c);
-    private static final Color JADE = new Color(0x82eee0);
-    private static final Color WHITE = new Color(0xf5f1e5);
+/** Only the selected public fields reach the worker. Never pass it the original report or a screenshot. */
+record ResultCard(Format format, int edge, String result, String match, List<Row> rows) {
+    enum Format {
+        TEAM("landscape"), PLAYER("portrait"), HONORS("square");
+        final String label;
+        Format(String key) { label = key; }
+    }
+    record Row(String role, String hero, String name, String kda, String awards, String stats, boolean ally) {}
 
-    CompletableFuture<Path> save(Path game, boolean portrait) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                var root = Files.createDirectories(game.resolve("myriad/exports"));
-                var image = render(portrait);
-                var path = Files.createTempFile(root, "myriad-", ".png");
-                try {
-                    if (!ImageIO.write(image, "png", path.toFile())) throw new IOException("PNG unsupported");
-                } catch (IOException failure) { Files.deleteIfExists(path); throw failure; }
-                return path;
-            } catch (Exception ex) { throw new IllegalStateException("Could not export result image", ex); }
-        });
+    ResultCard {
+        rows = List.copyOf(rows);
+        if (rows.isEmpty() || rows.size()>10 || edge!=1920 && edge!=3840) throw new IllegalArgumentException();
     }
 
-    BufferedImage render(boolean portrait) throws Exception {
-        int width = portrait ? 900 : 1600, height = portrait ? 1600 : 900;
-        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+    private static final Color GOLD = new Color(0xf2d39c), JADE = new Color(0x82eee0);
+    private static final Color WHITE = new Color(0xf5f1e5), ROSE = new Color(0xffae9f);
+    private static final Color INK = new Color(0x061227), CLEAR = new Color(0x00061227, true);
+
+    static Path save(Path game, BufferedImage preview) throws IOException {
+        var root = Files.createDirectories(game.resolve("myriad/exports"));
+        var path = Files.createTempFile(root, "myriad-", ".png");
+        try {
+            if (!ImageIO.write(preview, "png", path.toFile())) throw new IOException("PNG unsupported");
+        } catch (IOException | RuntimeException failure) {
+            Files.deleteIfExists(path);
+            throw failure;
+        }
+        return path;
+    }
+
+    BufferedImage render(ResourceProvider resources, boolean uniform) throws IOException {
+        int w = format == Format.TEAM ? 1600 : 900;
+        int h = format == Format.PLAYER ? 1600 : 900;
+        var image = new BufferedImage(w*edge/Math.max(w,h), h*edge/Math.max(w,h), BufferedImage.TYPE_INT_RGB);
+        var font = new CardGlyphs(resources, uniform, "MYRIAD  · / KDA " + result + match + rows);
         var g = image.createGraphics();
         try {
+            double scale = (double)edge/Math.max(w,h);
+            g.scale(scale, scale);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g.setPaint(new GradientPaint(0, 0, new Color(0x163957), width, height, new Color(0x040c1f)));
-            g.fillRect(0,0,width,height);
-            int art = portrait ? 900 : 790;
-            if (role.matches("[a-z0-9_]+")) {
-                String resource = "tianxing".equals(role) ? "astral/thunder" : "sprites/portraits/" + role;
-                try (var stream = ResultCard.class.getResourceAsStream("/assets/myriad/textures/gui/" + resource + ".png")) {
-                    if (stream != null) {
-                        var texture = ImageIO.read(stream);
-                        int sourceHeight = texture.getHeight();
-                        int sourceWidth = Math.min(texture.getWidth(), sourceHeight * art / 900);
-                        int from = Math.clamp(Math.round(texture.getWidth()*.46f)-sourceWidth/2,
-                                0, texture.getWidth()-sourceWidth);
-                        g.drawImage(texture, 0, 0, art, 900, from, 0, from+sourceWidth, sourceHeight, null);
-                    }
-                }
-            }
-            Color ink = new Color(0x061227), clear = new Color(0x00061227, true);
-            if (portrait) g.setPaint(new GradientPaint(0, 500, clear, 0, 900, ink));
-            else g.setPaint(new GradientPaint(500, 0, clear, 790, 0, ink));
-            g.fillRect(0, 0, width, height);
+            g.setPaint(new GradientPaint(0, 0, new Color(0x163957), w, h, INK));
+            g.fillRect(0,0,w,h);
+            if (format == Format.TEAM) team(g, font);
+            else individual(g, font, rows.getFirst(), h);
             g.setColor(GOLD);
-            g.drawRect(25, 25, width-50, height-50);
-            g.drawRect(32, 32, width-64, height-64);
-            Font body, heading;
-            try (var a = ResultCard.class.getResourceAsStream("/assets/myriad/font/astral_body.ttf");
-                 var b = ResultCard.class.getResourceAsStream("/assets/myriad/font/astral_heading.ttf")) {
-                body = a == null ? new Font("SansSerif", 0, 1) : Font.createFont(Font.TRUETYPE_FONT, a);
-                heading = b == null ? body : Font.createFont(Font.TRUETYPE_FONT, b);
+            g.drawRect(25, 25, w-50, h-50);
+            g.drawRect(32, 32, w-64, h-64);
+            for (int x : new int[]{29,w-29}) for (int y : new int[]{29,h-29}) {
+                g.fillPolygon(new int[]{x-9,x,x+9,x},new int[]{y,y-9,y,y+9},4);
             }
-            int x = portrait ? 75 : 820, y = portrait ? 850 : 150, w = width-x-70;
-            draw(g, body, "M Y R I A D    /    " + map + "     " + time, x, y, w, 32, JADE);
-            draw(g, heading, result + "   " + hero, x, y+157, w, 108, GOLD);
-            g.setColor(GOLD); g.drawLine(x, y+214, width-75, y+214);
-            draw(g, body, "K / D / A", x, y+284, w, 28, JADE);
-            draw(g, body, kda, x, y+390, w, 86, WHITE);
-            draw(g, body, honor, x, y+500, w, 45, GOLD);
-            draw(g, body, contribution, x, y+605, w, 34, WHITE);
             return image;
         } finally { g.dispose(); }
     }
-    private static void draw(Graphics2D g, Font font, String text, int x, int y, int w, int size, Color color) {
-        Font base = font.canDisplayUpTo(text) < 0 ? font : new Font("SansSerif", 0, 1);
-        int needed = g.getFontMetrics(base.deriveFont((float)size)).stringWidth(text);
-        g.setFont(base.deriveFont(size * Math.min(1f, w/(float)Math.max(1, needed))));
-        g.setColor(color);
-        g.drawString(text, x, y);
+
+    private void team(Graphics2D g, CardGlyphs f) {
+        f.line(g, "M Y R I A D", 72, 70, 470, 38, GOLD);
+        f.line(g, result, 555, 60, 460, 60, JADE);
+        f.line(g, match, 1040, 79, 475, 28, WHITE);
+        for (boolean ally : new boolean[]{true,false}) {
+            int x = ally ? 68 : 822, y = 168;
+            var color = ally ? JADE : ROSE;
+            for (var row : rows) if (row.ally == ally) {
+                g.setColor(new Color(0xaf061327,true));
+                g.fillRect(x,y,710,117);
+                portrait(g,row.role,x+4,y,117);
+                g.setColor(color);
+                g.fillRect(x,y,4,117);
+                f.line(g, row.hero, x+145,y+12,332,26,color);
+                f.line(g, row.kda, x+497,y+13,206,23,WHITE);
+                f.line(g, row.name, x+145,y+51,295,21,WHITE);
+                f.line(g, row.awards, x+454,y+51,247,20,GOLD);
+                f.line(g, row.stats,x+145,y+86,552,19,WHITE);
+                y+=133;
+            }
+        }
+    }
+
+    private void individual(Graphics2D g, CardGlyphs f, Row row, int h) {
+        portrait(g,row.role,0,0,900);
+        int end = h==900 ? 720 : 900;
+        g.setPaint(new GradientPaint(0,end-470,CLEAR,0,end,INK));
+        g.fillRect(0,0,900,h);
+        g.setPaint(new GradientPaint(0,0,INK,0,235,CLEAR));
+        g.fillRect(0,0,900,235);
+        f.line(g,"M Y R I A D",67,70,405,30,GOLD);
+        f.line(g,match,493,73,341,23,WHITE);
+        int y = h == 900 ? 484 : 825;
+        f.line(g,result+"  ·  "+row.hero,68,y,762,h==900?46:74,JADE);
+        f.line(g,row.name,70,y+(h==900?70:116),760,32,WHITE);
+        if (h==900) {
+            f.line(g,row.awards,66,634,769,62,GOLD);
+            f.line(g,row.kda,70,732,756,34,WHITE);
+            f.line(g,row.stats,70,800,758,25,JADE);
+        } else {
+            g.setColor(GOLD);
+            g.drawLine(70,1025,830,1025);
+            if (!row.kda.isBlank()) {
+                f.line(g,"K / D / A",70,1080,756,30,JADE);
+                f.line(g,row.kda,70,1156,756,82,WHITE);
+            }
+            f.line(g,row.awards,70,1330,756,46,GOLD);
+            f.line(g,row.stats,70,1455,756,30,WHITE);
+        }
+    }
+
+    private static void portrait(Graphics2D g, String role, int x, int y, int size) {
+        if (!role.matches("[a-z0-9_]+")) return;
+        String file = "tianxing".equals(role) ? "astral/thunder" : "sprites/portraits/" + role;
+        try (var in = ResultCard.class.getResourceAsStream("/assets/myriad/textures/gui/"+file+".png")) {
+            if (in == null) return;
+            BufferedImage art = ImageIO.read(in);
+            if (art == null) return;
+            int n = Math.min(art.getWidth(), art.getHeight()), left = (art.getWidth()-n)/2;
+            g.drawImage(art,x,y,x+size,y+size,left,0,left+n,n,null);
+        } catch (IOException ignored) {
+            // The underlying gradient keeps the card readable without a portrait.
+        }
     }
 }

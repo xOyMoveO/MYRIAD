@@ -205,7 +205,7 @@ public final class MatchReport {
 
     /** Repeated votes never produce a second notification. */
     public boolean accept(UUID voter, Praise vote) {
-        return vote.round().equals(round) && !vote.target().equals(voter)
+        return vote.validKind() && vote.round().equals(round) && !vote.target().equals(voter)
                 && humans.contains(voter) && humans.contains(vote.target())
                 && likes.computeIfAbsent(voter, ignored -> new HashSet<>()).add(vote.target());
     }
@@ -215,6 +215,7 @@ public final class MatchReport {
         Packets.sendToPlayer(voter, vote);
         var target = voter.level().getServer().getPlayerList().getPlayer(vote.target());
         if (target != null && ModState.isActiveFor(target)) target.sendSystemMessage(
-                Component.translatable("screen.myriad.report.praised", voter.getName()));
+                Component.translatable("screen.myriad.report.commended", voter.getName(),
+                        Component.translatable("screen.myriad.report.vote" + vote.kind())));
     }
 }
