@@ -217,16 +217,8 @@ public final class AiTacticalBrain implements AiSeatController {
 
             // 4. Every-tick real-map navigation + single authoritative move & aim submission.
             if (RecallSystem.isChanneling(player)) {
-                boolean defendingBase = macroAdvisor != null && macroAdvisor.isDefendingBase();
-                double cancelThreatR2 = defendingBase ? 81.0 : 196.0;
-                boolean closeThreat = false;
-                for (var e : effectiveObs.visibleEnemies()) {
-                    if (e.lineOfSight() && e.pos().distanceToSqr(player.position()) <= cancelThreatR2) {
-                        closeThreat = true;
-                        break;
-                    }
-                }
-                if (closeThreat || effectiveObs.nearDanger(player.position(), .5)) {
+                int remaining = Math.max(1, com.myriad.player.PlayerDataProvider.get(player).getDirectBuff("recall"));
+                if (AiDefense.unsafeRecall(effectiveObs, remaining)) {
                     actions.cancelRecall(player);
                 } else {
                     motion.submitMove(AiMotionController.MoveInput.NONE, gameTime);

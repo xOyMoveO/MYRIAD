@@ -62,9 +62,9 @@ final class AiXuanchenPolicy extends AiHeroPolicy {
             if (help != null && help.pressured() && (help.urgent() || help.ally().hpRatio() < .78f
                     || help.ally().crowdControlled())) {
                 // The far portal mirrors this field, so the primary goes to the injured teammate.
-                return aim(2, within(c, help.point(), InkProtectionArraySkill.RANGE - .4));
+                return aim(2, within(c, help.point(), InkProtectionArraySkill.RANGE - .4)).protect(help.ally().id());
             }
-            if (danger && self.hpRatio() < .65f) return aim(2, self.pos());
+            if (danger && self.hpRatio() < .65f) return aim(2, self.pos()).protect(self.playerId());
         }
         if (!c.target()) return idle();
         if (c.enemy()) {
@@ -161,7 +161,7 @@ final class AiXuanchenPolicy extends AiHeroPolicy {
             }
         }
         if (c.alternate() && c.ready(2) && (c.incoming() || c.enemy() && c.distance() < 7)) {
-            return aim(2, self.pos().add(escape.scale(1.5)));
+            return aim(2, self.pos().add(escape.scale(1.5))).protect(self.playerId());
         }
         return c.enemy() && c.distance() <= 8 && c.ready(0) && line(c) != Line.OFF_AXIS
                 ? shot(0, SpiritBindSkill.SPEED) : idle();

@@ -15,6 +15,7 @@ import com.myriad.game.arena.MonsterType;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.RecallSystem;
+import com.myriad.game.ai.engine.AiDefense;
 import com.myriad.game.signal.TeamSignalKind;
 import java.util.Comparator;
 import java.util.List;
@@ -1011,6 +1012,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (self.pos().distanceToSqr(home) > 36 * 36 && self.pos().distanceToSqr(center) > 36 * 36) {
             return new Plan(Directive.DEFEND_BASE, center, "return_to_base");
         }
+        Vec3 cover = AiDefense.towerCover(obs, structure);
+        if (cover != null) return new Plan(Directive.DEFEND_BASE, cover, "defend_tower_cover");
         Vec3 wave = null, attacker = null;
         double waveD2 = 24 * 24, heroD2 = 27 * 27;
         for (var unit : obs.objectives()) {
@@ -1157,21 +1160,15 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             Vec3 goal = plan.goal() == null ? obs.arena().ownCrystal() : plan.goal();
             if (goal == null || obs.self().pos().distanceTo(goal)
                     <= obs.arena().ownFountain().distanceTo(goal) + RecallSystem.durationTicks() * 0.28) return false;
-            for (var e : obs.visibleEnemies()) {
-                if (e.pos().distanceToSqr(obs.self().pos()) <= 100.0) return false;
-            }
-            return true;
         }
-        for (var e : obs.visibleEnemies()) {
-            if (e.pos().distanceToSqr(obs.self().pos()) <= 400.0) return false;
-        }
-        if (plan.directive() == Directive.RECALL_SAFETY) return true;
         float hpCut = obs.self().role().isFrontline() ? 0.26f : 0.30f;
-        if (obs.self().hpRatio() < hpCut && !obs.self().hasHealingPill() && !healingSafely(obs)) return true;
+        boolean wounded = obs.self().hpRatio() < hpCut && !obs.self().hasHealingPill() && !healingSafely(obs);
         boolean manaHero = "hanze".equals(obs.self().characterId())
                 || "qingluo".equals(obs.self().characterId())
                 || "tianxing".equals(obs.self().characterId());
-        return manaHero && !obs.self().hasManaPill() && obs.self().manaRatio() < 0.10f && obs.self().hpRatio() < 0.65f;
+        boolean depleted = manaHero && !obs.self().hasManaPill() && obs.self().manaRatio() < .10f && obs.self().hpRatio() < .65f;
+        return (plan.directive() == Directive.DEFEND_BASE || plan.directive() == Directive.RECALL_SAFETY
+                || wounded || depleted) && !AiDefense.unsafeRecall(obs, RecallSystem.durationTicks());
     }
 
     private static boolean anyAllyInjuredInLane(AiObservation obs) {

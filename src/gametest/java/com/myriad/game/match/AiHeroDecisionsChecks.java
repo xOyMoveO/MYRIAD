@@ -93,6 +93,9 @@ public final class AiHeroDecisionsChecks {
             checkMarkerTurn(suite, now + 600);
             checkIceCover(suite, healer, hero("hanze"), hero("fenjue"), now + 1000);
             checkPressure(suite, now + 1200);
+            checkBowTiming(suite, now + 1800);
+            checkCounterRange(suite, now + 2300);
+            checkInterruptedRecall(suite, now + 2400);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -106,6 +109,105 @@ public final class AiHeroDecisionsChecks {
 
     private static MatchSeat.Spec ai(Faction side, String hero) {
         return MatchSeat.Spec.ai(side, AiDifficulty.NORMAL, AiStatAssist.NONE, hero);
+    }
+
+    private static void checkBowTiming(ArenaFixtureChecks.Suite suite, long now) {
+        var bow = hero("luoxia");
+        var victim = hero("chixiao");
+        var seat = AiMatchRuntime.seat(bow.getUUID());
+        int previous = Integer.MAX_VALUE;
+        for (var tier : AiDifficulty.values()) {
+            now += 50;
+            suite.clock(now);
+            AbilityRuntime.clear(bow);
+            LuoxiaBow.clear(bow);
+            bow.setPos(324.5, 64, 92.5);
+            victim.setPos(336.5, 64, 92.5);
+            victim.setHealth(victim.getMaxHealth());
+            victim.damageCooldownTime = 0;
+            var data = PlayerDataProvider.get(bow);
+            data.setSkillLevel("luoxia_steady_dusk", 0);
+            data.setSkillLevel("luoxia_chase_dusk", 1);
+            data.setSkillPoints(0);
+            data.setMana(0);
+            data.getSkillLevels().keySet().forEach(k -> data.setCooldown(k, 200));
+            var router = new AiHeroCombatRouter(CharacterType.LUOXIA,
+                    new AiProgressionManager(CharacterType.LUOXIA, false), null, null);
+            var memory = new AiReactionBuffer(tier, 284L);
+            var decision = new AiMicroEngine.Decision(AiMicroEngine.Stance.POKE, victim.getUUID(), null,
+                    bow.position(), null, Vec3.ZERO, false, false);
+            int open = -1, release = -1, second = -1;
+            for (int i = 0; i < 44; i++) {
+                suite.clock(++now);
+                LuoxiaBow.tick(bow);
+                AbilityRuntime.tick(bow);
+                var frame = AiPerceptionBuilder.observe(bow.level(), bow, seat, now);
+                memory.ingest(frame, now);
+                if (memory.latestAvailable() == null) continue;
+                var obs = memory.latestAvailable().withSelf(frame.self());
+                var command = router.prepareAimAndMove(bow, seat, obs, memory, decision, now);
+                if (command.aimPoint() != null) face(bow, command.aimPoint());
+                boolean sweet = LuoxiaBow.inSweetSpot(bow);
+                if (open < 0 && sweet) open = i;
+                router.onTickCombat(bow, seat, obs, memory, decision, bow.motion(), AiActionGateway.INSTANCE, now);
+                if (release < 0 && sweet && !LuoxiaBow.drawing(bow)) release = i;
+                if (release >= 0 && second < 0 && LuoxiaBow.drawing(bow)) second = i;
+            }
+            float loss = victim.getMaxHealth() - victim.getHealth();
+            System.out.println("[ai-bow] " + tier + " opened=" + open + " release=" + release
+                    + " next=" + second + " damage=" + loss);
+            suite.check(open >= 0 && release > open && second > release && second - open < previous && loss > 0,
+                    tier + " releases in the real sweet spot, hits and renocks faster than the previous tier");
+            previous = second - open;
+        }
+    }
+
+    private static void checkCounterRange(ArenaFixtureChecks.Suite suite, long now) {
+        var actor = hero("tianxing");
+        var seat = AiMatchRuntime.seat(actor.getUUID());
+        var data = PlayerDataProvider.get(actor);
+        suite.clock(now);
+        AbilityRuntime.clear(actor);
+        data.getSkillLevels().keySet().forEach(k -> data.setCooldown(k, 100));
+        String arc = FirstGroupSkills.node("tianxing", 3).getId();
+        data.setSkillLevel(arc, 1);
+        data.setMana(200);
+        data.setCooldown(arc, 0);
+        var armed = AiPerceptionBuilder.observe(actor.level(), actor, seat, now);
+        data.setCooldown(arc, 60);
+        var cooling = AiPerceptionBuilder.observe(actor.level(), actor, seat, now);
+        data.setCooldown(arc, 0);
+        data.setMana(0);
+        var dry = AiPerceptionBuilder.observe(actor.level(), actor, seat, now);
+        suite.check(armed.self().counterReach() >= 17 && cooling.self().counterReach() < 5
+                && dry.self().counterReach() < 5, "A ready arc can answer tower pressure only with mana and cooldown");
+    }
+
+    private static void checkInterruptedRecall(ArenaFixtureChecks.Suite suite, long now) {
+        var actor = hero("chixiao");
+        var seat = AiMatchRuntime.seat(actor.getUUID());
+        var brain = new com.myriad.game.ai.engine.AiTacticalBrain(seat, 271);
+        for (var bot : AiMatchRuntime.aiPlayers()) bot.setPos(405, 64, 92.5);
+        actor.setPos(324.5, 64, 92.5);
+        actor.setDeltaMovement(Vec3.ZERO);
+        actor.setOnGround(true);
+        suite.clock(now);
+        var gateway = AiActionGateway.INSTANCE;
+        suite.check(gateway.requestRecall(actor).accepted(), "Begin a real recall before anyone appears");
+        for (int i = 1; i <= 32; i++) {
+            suite.clock(++now);
+            if (i == 14) hero("luoxia").setPos(349.5, 64, 92.5);
+            com.myriad.game.lobby.RecallSystem.tick(actor);
+            brain.tick(actor, seat, actor.motion(), gateway, now);
+            if (i == 14) suite.check(com.myriad.game.lobby.RecallSystem.isChanneling(actor),
+                    "Unreleased sight cannot cancel a channel early");
+            if (!com.myriad.game.lobby.RecallSystem.isChanneling(actor)) {
+                suite.check(i > 14 && brain.reactionBuffer().latestAvailable().visibleEnemies().stream()
+                        .anyMatch(e -> e.characterId().equals("luoxia")), "Respond to the released threat");
+                return;
+            }
+        }
+        throw new AssertionError("Channel survived a newly visible archer within pursuit reach");
     }
 
     private static void checkPressure(ArenaFixtureChecks.Suite suite, long now) {

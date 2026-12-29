@@ -58,7 +58,7 @@ final class AiYunshengPolicy extends AiHeroPolicy {
                 if (back.distanceToSqr(self.pos()) > 9 && c.safe(back)) return aim(2, back);
             }
             if (c.ready(1) && c.enemy() && c.distance() < 7) return shot(1, 0);
-            if (!c.alternate() && c.ready(2) && pressed) return aim(2, self.pos().add(c.escape().scale(2)));
+            if (!c.alternate() && c.ready(2) && pressed) return aim(2, self.pos().add(c.escape().scale(2))).protect(self.playerId());
             return self.hpRatio() < .72f && c.ready(0) ? aim(0, self.pos()) : idle();
         }
 
@@ -76,21 +76,29 @@ final class AiYunshengPolicy extends AiHeroPolicy {
                 Plan dash = escort(c, help, linked);
                 if (dash != null) return dash;
             } else if (help != null && help.pressured()) {
-                return aim(2, within(c, help.point(), EchoBeaconSkill.RANGE - .4));
-            } else if (c.enemy() && c.distance() < SpiritTetherSkill.RANGE
-                    && (pressed || self.manaRatio() > .45f)) {
-                // The beacon is a second source when solo. Put it in tether range before W.
-                return aim(2, within(c, impact(c, 3), Math.max(2, c.distance() - 2)));
+                return aim(2, within(c, help.point(), EchoBeaconSkill.RANGE - .4)).protect(help.ally().id());
+            } else if (pressed || c.enemy() && c.distance() < SpiritTetherSkill.RANGE && self.hpRatio() < .80f) {
+                // Put the next shield pulse on our route. At close range share the field
+                // with the attacker for the entry slow, without giving up the shield.
+                Vec3 point = self.pos().add(self.velocity().multiply(1, 0, 1).scale(4));
+                if (c.enemy() && c.distance() <= EchoBeaconSkill.RADIUS * 1.6)
+                    point = self.pos().lerp(impact(c, 3), .5);
+                point = within(c, point, EchoBeaconSkill.RADIUS - .8);
+                if (!c.clear(point)) point = self.pos();
+                return aim(2, point).protect(self.playerId());
             }
         }
         if (c.enemy()) {
             if (c.ready(1) && c.distance() <= SpiritTetherSkill.RANGE - .2) return shot(1, 0);
             if (!c.alternate() && c.ready(3) && c.distance() <= ConvergingChorusSkill.RANGE + 1) {
-                Vec3 center = impact(c, 8);
+                Vec3 center = impact(c, ConvergingChorusSkill.WINDUP_TICKS);
                 boolean collapse = nearby(c, center, ConvergingChorusSkill.RADIUS) > 1;
                 boolean rescue = help != null && help.pressured() && help.point().distanceToSqr(center) < 36;
                 if (collapse || rescue || c.focus().crowdControlled && (linked || pressed)) {
-                    if (rescue) center = center.lerp(help.point(), .4);
+                    if (rescue) {
+                        center = center.lerp(help.point(), .55);
+                        return aim(3, within(c, center, ConvergingChorusSkill.RANGE - .5)).protect(help.ally().id());
+                    }
                     return aim(3, within(c, center, ConvergingChorusSkill.RANGE - .5));
                 }
             }
@@ -114,7 +122,7 @@ final class AiYunshengPolicy extends AiHeroPolicy {
         Vec3 landing = within(c, help.point(), Math.min(distance - 2, range - .45));
         // Land on the near side, inside both shield rings and out of a multi-hero dive.
         return landing.distanceToSqr(help.point()) <= 9 && nearby(c, landing, 4) < 2 && c.safe(landing)
-                ? aim(2, landing) : null;
+                ? aim(2, landing).protect(help.ally().id()) : null;
     }
 
     private static Plan shelter(Context c, Recipient help, boolean linked, boolean pressed) {

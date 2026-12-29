@@ -12,6 +12,7 @@ import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer.TrackedEnemy;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.IntPredicate;
 import net.minecraft.world.phys.Vec3;
 
@@ -74,10 +75,11 @@ abstract class AiHeroPolicy {
 
     static final int BASIC = -1, CUSTOM = -2, IDLE = -3;
     record Plan(int slot, int code, Vec3 point, boolean targeted, double speed, Vec3 origin,
-            MoveInput moveOverride, boolean alignKeys) {
-        Plan move(MoveInput move) { return new Plan(slot, code, point, targeted, speed, origin, move, false); }
+            MoveInput moveOverride, boolean alignKeys, UUID beneficiary) {
+        Plan protect(UUID id) { return new Plan(slot, code, point, targeted, speed, origin, moveOverride, alignKeys, id); }
+        Plan move(MoveInput move) { return new Plan(slot, code, point, targeted, speed, origin, move, false, beneficiary); }
         /** For instant dashes whose default (no directional key) also follows the intended direction. */
-        Plan afterMove(MoveInput move) { return new Plan(slot, code, point, targeted, speed, origin, move, true); }
+        Plan afterMove(MoveInput move) { return new Plan(slot, code, point, targeted, speed, origin, move, true, beneficiary); }
     }
 
     private static final Plan NONE = watch(null);
@@ -86,12 +88,12 @@ abstract class AiHeroPolicy {
     static Plan track(double speed) { return shot(IDLE, speed); }
     static Plan basic(double speed) { return shot(BASIC, speed); }
     static Plan cast(int slot) { return aim(slot, null); }
-    static Plan aim(int slot, Vec3 point) { return new Plan(slot, 0, point, false, 0, null, null, false); }
-    static Plan shot(int slot, double speed) { return new Plan(slot, 0, null, true, speed, null, null, false); }
-    static Plan custom(int code, Vec3 point) { return new Plan(CUSTOM, code, point, false, 0, null, null, false); }
+    static Plan aim(int slot, Vec3 point) { return new Plan(slot, 0, point, false, 0, null, null, false, null); }
+    static Plan shot(int slot, double speed) { return new Plan(slot, 0, null, true, speed, null, null, false, null); }
+    static Plan custom(int code, Vec3 point) { return new Plan(CUSTOM, code, point, false, 0, null, null, false, null); }
     static Plan customShot(int code, double speed) { return customShot(code, speed, null); }
     static Plan customShot(int code, double speed, Vec3 origin) {
-        return new Plan(CUSTOM, code, null, true, speed, origin, null, false);
+        return new Plan(CUSTOM, code, null, true, speed, origin, null, false, null);
     }
 
     /** The three letters select passive, E and R branches from the authoritative skill book. */

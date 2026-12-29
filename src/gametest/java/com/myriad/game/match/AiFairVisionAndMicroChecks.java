@@ -1591,8 +1591,12 @@ public final class AiFairVisionAndMicroChecks {
             var defPlan = defMacro.evaluate(defObs, new AiReactionBuffer(AiDifficulty.HARD, 77L), defSeat, 12500L);
             suite.check(defPlan.directive() == com.myriad.game.ai.tactics.AiMacroPlanner.Directive.DEFEND_BASE,
                     "dying own crystal under siege triggers DEFEND_BASE via allied sight even from 200b away");
-            suite.check(com.myriad.game.ai.tactics.AiMacroPlanner.shouldRecallNow(defObs, defPlan),
-                    "AI >55b away during DEFEND_BASE recalls home immediately instead of walking 35s across map");
+            suite.check(!com.myriad.game.ai.tactics.AiMacroPlanner.shouldRecallNow(defObs, defPlan),
+                    "Do not channel in reach of a nearby mage even in a base emergency");
+            var clearRoute = new AiObservation(12500L, defSelf, List.of(), List.of(),
+                    List.of(dyingCrystal), List.of(), List.of(), List.of(), List.of(), arena, List.of(siegeIntel));
+            suite.check(com.myriad.game.ai.tactics.AiMacroPlanner.shouldRecallNow(clearRoute, defPlan),
+                    "Once clear, recall across the map to save the crystal");
             var defMem = new AiReactionBuffer(AiDifficulty.HARD, 77L);
             defMem.ingest(defObs, 12500L);
             var defMicro = new AiMicroEngine().evaluate(

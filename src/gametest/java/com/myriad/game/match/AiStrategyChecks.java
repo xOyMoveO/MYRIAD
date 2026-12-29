@@ -6,6 +6,7 @@ import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
+import com.myriad.game.ai.engine.AiDefense;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
@@ -113,6 +114,7 @@ public final class AiStrategyChecks {
             laneAndCampTravel(h);
             siege(h);
             defending(h);
+            pursuitAndCover(h);
             AiTeamDecisionChecks.run(h::assertTrue);
             h.succeed();
         } finally {
@@ -992,6 +994,50 @@ public final class AiStrategyChecks {
         plan = planner.evaluate(obs, null, hard, NOW + 24);
         h.assertTrue(plan.directive() == Directive.HOLD_MID_LANE && plan.goal().distanceTo(hostile.pos()) <= 4,
                 "unattended outer tower catches a crashing wave even with no enemy hero visible");
+    }
+
+    private static AiObservation sight(AiObservation frame, String id, double distance, double closing, boolean los) {
+        var actor = frame.self();
+        var enemy = new AiObservation.EnemyHeroView(new UUID(2, 42), id, AiHeroPool.roleOfId(id),
+                actor.pos().add(distance, 0, 0), new Vec3(-closing, 0, 0), 90, 100, 100, 0, false,
+                false, null, NOW, los);
+        return new AiObservation(NOW, actor, frame.allies(), List.of(enemy), frame.objectives(),
+                List.of(), List.of(), List.of(), List.of(), frame.arena());
+    }
+
+    private static void pursuitAndCover(GameTestHelper h) {
+        var alone = scene(MID, List.of(), List.of(), List.of(), List.of(), "shuo");
+        var home = new AiMacroPlanner.Plan(Directive.RECALL_SAFETY, alone.arena().ownFountain(), "low_health");
+        var chase = sight(alone, "hanze", 25, .30, true);
+        h.assertTrue(!AiMacroPlanner.shouldRecallNow(chase, home)
+                && AiDefense.unsafeRecall(chase, 60) && !AiDefense.unsafeRecall(chase, 20),
+                "Outside current range, but a 10-block pursuit fits only the longer channel");
+        h.assertTrue(AiDefense.unsafeRecall(sight(alone, "hanze", 30, .38, true), 50)
+                && !AiDefense.unsafeRecall(sight(alone, "hanze", 30, -.28, true), 50),
+                "Observed sprint and turn away change the intercept deadline");
+        h.assertTrue(AiMacroPlanner.shouldRecallNow(sight(alone, "hanze", 72, .28, true), home)
+                && AiMacroPlanner.shouldRecallNow(alone, home)
+                && !AiDefense.unsafeRecall(sight(alone, "hanze", 24, .25, false), 18),
+                "Far, lost and obstructed threats do not permanently pin a retreating seat");
+        h.assertTrue(AiDefense.unsafeRecall(sight(alone, "luoxia", 23, 0, true), 24)
+                && !AiDefense.unsafeRecall(sight(alone, "shuo", 23, 0, true), 24),
+                "Public weapon and skill reach matters");
+        var tower = objective(55, Faction.GUARDIAN, "TOWER", 2, MID);
+        var front = MID.add(3, 0, 0);
+        var guard = scene(front, List.of(), List.of(tower), List.of(), List.of(), "shuo");
+        var danger = sight(guard, "hanze", 11, 0, true);
+        var cover = AiDefense.towerCover(danger, tower);
+        h.assertTrue(cover != null && cover.x < MID.x, "Unsupported melee guards behind the tower");
+        var memory = new AiReactionBuffer(AiDifficulty.NORMAL, 77);
+        memory.ingest(danger, NOW);
+        memory.flushAvailable(NOW + 20);
+        var move = new AiMicroEngine().evaluate(danger, memory, MID.add(6, 0, 0), false, false, false,
+                AiTeamCoordinator.TeamPlan.EMPTY, NOW + 20);
+        h.assertTrue(move.moveGoal().x < MID.x, "Micro movement cannot overwrite the tower cover goal");
+        var paired = scene(front, List.of(ally(ALLY, "chixiao", front.add(9,0,0))), List.of(tower), List.of(), List.of(), "shuo");
+        h.assertTrue(AiDefense.towerCover(sight(paired, "hanze", 11, 0, true), tower) == null
+                && AiDefense.towerCover(sight(guard, "hanze", 3, 0, true), tower) == null,
+                "A teammate in contact or a diving enemy reopens the counterattack");
     }
 
     private static void defending(GameTestHelper h) {

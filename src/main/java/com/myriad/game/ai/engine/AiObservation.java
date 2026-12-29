@@ -211,7 +211,22 @@ public record AiObservation(
             int[] skillCooldowns,
             int[] skillLevels,
             boolean escapeReady,
-            int outOfCombatBloodTicks) {
+            int outOfCombatBloodTicks,
+            double counterReach) {
+
+        public SelfState(UUID playerId, Faction faction, String characterId, AiHeroPool.Role role,
+                Vec3 pos, Vec3 eyePos, Vec3 velocity, float yaw, float pitch, float health, float maxHealth,
+                float shield, float mana, float maxMana, int level, int gold, int unspentSkillPoints,
+                boolean alive, boolean inOwnFountain, String currentBrushId, boolean stunned, boolean silenced,
+                boolean rooted, boolean dashing, boolean casting, boolean hasTrueSight, boolean hasHealingPill,
+                boolean hasManaPill, boolean hasWardItem, boolean hasTrueSightItem, boolean hasTrapItem,
+                int[] skillCooldowns, int[] skillLevels, boolean escapeReady, int outOfCombatBloodTicks) {
+            this(playerId, faction, characterId, role, pos, eyePos, velocity, yaw, pitch, health, maxHealth,
+                    shield, mana, maxMana, level, gold, unspentSkillPoints, alive, inOwnFountain, currentBrushId,
+                    stunned, silenced, rooted, dashing, casting, hasTrueSight, hasHealingPill, hasManaPill,
+                    hasWardItem, hasTrueSightItem, hasTrapItem, skillCooldowns, skillLevels, escapeReady,
+                    outOfCombatBloodTicks, role.isRanged() ? 15 : 3.3);
+        }
 
         public SelfState(UUID playerId, Faction faction, String characterId, AiHeroPool.Role role,
                 Vec3 pos, Vec3 eyePos, Vec3 velocity, float yaw, float pitch, float health, float maxHealth,
