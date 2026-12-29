@@ -42,6 +42,12 @@ public final class NightBasicVisuals {
         int stage=old==null||now-old.tick>window?0:old.next;
         CHAINS.put(p,new Chain((stage+1)%3,now));
         send(p,swingRecipe(p.getId(),p.getEyePosition(),p.getLookAngle(),stage,now),null);
+        com.myriad.network.payload.WeaponPosePayload.Move poseMove = switch (stage) {
+            case 0 -> com.myriad.network.payload.WeaponPosePayload.Move.FIRST;
+            case 1 -> com.myriad.network.payload.WeaponPosePayload.Move.SECOND;
+            default -> com.myriad.network.payload.WeaponPosePayload.Move.THIRD;
+        };
+        com.myriad.network.payload.WeaponPosePayload.play(p, poseMove, stage == 2 ? 11 : 9);
     }
     /** Post-mitigation life/shield loss, not an incoming roll or a passive proc. */
     public static void confirmed(ServerPlayer p,LivingEntity target){

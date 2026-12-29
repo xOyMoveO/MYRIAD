@@ -50,7 +50,7 @@
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | [第一人称公共运动学](../adr/0009-first-person-weapon-kinematics.md)、握点与镜像。听虚·界查 `JieView`，殷蛰查 `QianyaView` |
 | `client/firstperson/blade/` | 刀剑动作。凌渊查 `JadeSwordView`，朔查 `ShuoMotion`，天刑查 `TianxingSwordPrototype` |
-| `client/firstperson/dagger/` | 夜影 `NightDaggerView`、双生 `OperaView` 和岑渡 `CenduSpearView` |
+| `client/firstperson/dagger/` | 夜影一三人称共享姿态与持握查 `ShadowDaggerPoseTracker`、`ShadowDaggerKinematics`、`ShadowDaggerView`、`ShadowDaggerHeldView`（`ShadowDaggerMotionChecks`）；双生 `OperaView` 与岑渡 `CenduSpearView` |
 | `client/firstperson/heavy/` | 重武与长兵。铆钉查 `RivetWeaponView`，焚诀查 `FlameDaoView` |
 | `client/firstperson/ranged/` | 落霞弓、伊珂、刻衡、天刑雷剑和奇诺步枪。查 `LuoxiaBowView`、`ThunderSwordView`、`OrbitRifleView` |
 | `client/firstperson/hand/` | 法器、阵旗、手势与补给。查 `FrostStaffView`、`HerbStaffView`、`InkFlagView`、`SpiritBellView`、`WarSpiritHandView` |

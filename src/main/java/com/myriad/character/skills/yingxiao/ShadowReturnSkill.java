@@ -97,6 +97,6 @@ public final class ShadowReturnSkill extends AbilitySkill {
         m.point = null;
         m.count = 0;
         c.buff(getId() + "_recast", 0);
-        NightSkillPresentation.play(c, NightSkillViewPayload.RETURN, 8);
+        NightSkillPresentation.playRecast(c, 8);
     }
 }
