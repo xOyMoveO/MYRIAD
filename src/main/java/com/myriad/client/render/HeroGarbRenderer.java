@@ -2458,10 +2458,11 @@ public final class HeroGarbRenderer {
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
 
+        var dir = com.myriad.client.firstperson.ranged.LuoxiaBowPoseTracker.garbDirective(p, partial);
         boolean sweetSpot = LuoxiaPoseClient.inSweetSpot(p);
         boolean stepping = LuoxiaPoseClient.stepping(p);
         boolean chained = LuoxiaPoseClient.chained(p);
-        float recoil = LuoxiaPoseClient.recoil(p, partial);
+        float recoil = Math.max(LuoxiaPoseClient.recoil(p, partial), dir.recoilWeight());
         boolean instantSweet;
         int chaseStacks;
         boolean duskMark;
@@ -2477,41 +2478,49 @@ public final class HeroGarbRenderer {
 
         float t = reduced ? 0f : f.clock();
         float motion = reduced ? 0f : 1f;
+        float sprintW = Math.max(f.runBlend(), dir.sprintWeight());
+        float stepW = dir.stepWeight();
+        float drawW = dir.drawWeight();
+        float ultW = Math.max(f.ultWeight(), dir.ultWeight());
+        float inspectW = dir.inspectWeight();
+        float featherPhase = reduced ? 0f : HeroGarbMotion.advancePhase(
+                p, 0, partial, 0.18f + 0.08f * drawW + 0.14f * ultW + 0.10f * inspectW);
 
         if (!hasHelmet) {
-            float hairPitch = 0.04f + motion * (0.20f * f.runBlend() + 0.14f * f.dashWeight() + (stepping ? 0.16f : 0f));
-            float hairRoll = motion * (-f.ribbonLag() * 0.20f);
+            float hairPitch = 0.04f + motion * (0.20f * sprintW + 0.14f * f.dashWeight() + 0.16f * stepW);
+            float hairRoll = motion * (-f.ribbonLag() * 0.20f - 0.10f * dir.stepSide());
             kit.part(model.head, "hair", 0f, -7.25f, 0.5f, hairPitch, 0f, hairRoll, 1f, 1f);
         }
 
         kit.part(model.body, "cowl", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
 
-        // Articulated back-mounted Sunset-Feather Quiver — kicks on recoil & pitches cleanly clear of travel cloak!
-        float cloakPitch = 0.06f + motion * (0.28f * f.runBlend() + (stepping ? 0.22f : 0f)
+        // Articulated back-mounted Sunset-Feather Quiver & cloak — smoothly driven by PoseTracker
+        // weights so sprint lean, archery draw, recoil kick, and Slant Step stay clear of legs/back.
+        float cloakPitch = 0.08f + motion * (0.32f * sprintW + 0.22f * stepW
                 + 0.18f * f.dashWeight() + 0.14f * f.stop() + 0.10f * f.land()
-                + 0.03f * (float) Math.sin(t * 0.19));
-        float cloakRoll = motion * (f.capeLag() * 0.24f);
-        float quiverPitch = 0.03f + cloakPitch * 0.55f + motion * (0.12f * f.land() - 0.14f * recoil + (stepping ? 0.14f : 0f));
-        float quiverRoll = motion * (f.capeLag() * 0.18f + (stepping ? 0.14f : 0f));
-        kit.part(model.body, "quiver", 0f, 2.5f + 0.3f * f.land(), 3.0f, quiverPitch, 0f, quiverRoll, 1f, 1f);
+                + 0.06f * drawW + 0.03f * (float) Math.sin(t * 0.19));
+        float cloakRoll = motion * (f.capeLag() * 0.22f - 0.14f * dir.stepSide());
+        float quiverPitch = 0.04f + cloakPitch * 0.52f + motion * (0.10f * f.land() - 0.14f * recoil + 0.12f * stepW);
+        float quiverRoll = motion * (f.capeLag() * 0.16f + 0.14f * dir.stepSide());
+        kit.part(model.body, "quiver", 0f, 2.5f + 0.3f * f.land(), 3.2f, quiverPitch, 0f, quiverRoll, 1f, 1f);
 
         // Orbiting/Fanning 3D Sunset Feather Plumes (2 idle dusk feathers -> 3-4 on sweet-spot/chase -> 5 radial sunrise fan on Ult!).
-        boolean empowered = sweetSpot || instantSweet || chained || duskMark;
-        boolean ultFan = f.ultWeight() > 0.12f;
+        boolean empowered = sweetSpot || instantSweet || chained || duskMark || dir.sweetWeight() > 0.25f;
+        boolean ultFan = ultW > 0.12f;
         int featherCount = ultFan ? 5 : Math.clamp(2 + (empowered ? 1 : 0) + (chaseStacks >= 3 ? 1 : 0), 2, 4);
         for (int i = 0; i < featherCount; i++) {
             float frac = featherCount == 1 ? 0f : (i / (float) (featherCount - 1)) * 2f - 1f;
-            float bob = reduced ? 0f : 0.55f * (float) Math.sin(t * 0.18f + i * 1.45f);
-            float spread = ultFan ? 1.15f : (empowered ? 0.96f : 0.78f);
+            float bob = reduced ? 0f : 0.55f * (float) Math.sin(featherPhase + i * 1.45f);
+            float spread = (ultFan ? 1.15f : (empowered ? 0.96f : 0.78f)) + 0.10f * drawW + 0.08f * inspectW;
             float ang = frac * spread;
-            float r = (ultFan ? 12.2f : empowered ? 10.6f : 9.4f) + 1.0f * f.burstWeight();
-            float fx = (float) Math.sin(ang) * r + motion * f.ribbonLag() * 1.3f;
+            float r = (ultFan ? 12.2f : empowered ? 10.6f : 9.4f) + 1.0f * f.burstWeight() + 0.9f * drawW;
+            float fx = (float) Math.sin(ang) * r + motion * (f.ribbonLag() * 1.2f - 0.9f * dir.stepSide());
             float fy = (ultFan ? 2.6f : 4.2f) - (float) Math.cos(ang) * (ultFan ? 4.8f : 2.8f) + bob;
-            float fz = 5.4f + Math.abs(frac) * 0.9f + (stepping ? 1.2f : 0f);
-            float fPitch = -0.85f * recoil + motion * (0.24f * f.runBlend() + 0.34f * f.dashWeight());
-            float fYaw = motion * (-f.ribbonLag() * 0.24f);
-            float fRoll = ang * 0.92f + (reduced ? 0f : 0.08f * (float) Math.sin(t * 0.24f + i));
-            float sc = ultFan ? 0.96f : (empowered ? 0.88f : 0.76f);
+            float fz = 5.6f + Math.abs(frac) * 0.9f + 1.2f * stepW + 0.6f * sprintW;
+            float fPitch = -0.68f * recoil + motion * (0.26f * sprintW + 0.32f * f.dashWeight() + 0.10f * drawW);
+            float fYaw = motion * (-f.ribbonLag() * 0.22f);
+            float fRoll = ang * 0.92f + (reduced ? 0f : 0.08f * (float) Math.sin(featherPhase * 1.3f + i));
+            float sc = (ultFan ? 0.96f : (empowered ? 0.88f : 0.76f)) * (1f + 0.08f * inspectW);
             kit.part(model.body, "feather", fx, fy, fz, fPitch, fYaw, fRoll, sc, sc);
         }
 
@@ -2520,11 +2529,11 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);
+        kit.part(model.body, "cloak", 0f, 2.0f, 2.7f, cloakPitch, 0f, cloakRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
-                    luoxiaDynamicQuads(f, sweetSpot, instantSweet, stepping, chained, chaseStacks, duskMark, reduced),
+                    luoxiaDynamicQuads(f, sweetSpot, instantSweet, stepping || stepW > 0.2f, chained, chaseStacks, duskMark, reduced),
                     stack, out);
         }
     }
