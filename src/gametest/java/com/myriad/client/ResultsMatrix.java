@@ -27,6 +27,9 @@ final class ResultsMatrix {
                 press(ctx,"stats");
                 ready(ctx);
                 shot(ctx,"card-fields");
+                press(ctx,"names");
+                press(ctx,"stats");
+                ready(ctx);
             }
             press(ctx,"highres");
             ready(ctx);

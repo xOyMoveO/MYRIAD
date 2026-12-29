@@ -40,6 +40,32 @@ final class SettingsMatrix {
             shot(ctx,"hud",pass);
             ctx.runOnClient(mc->mc.gui.setScreen(null));
         }
+        var options=java.util.List.of(Option.UI_QUALITY,Option.ANIMATIONS,Option.FLASH_LIMIT);
+        var original=ctx.computeOnClient(mc->options.stream().collect(java.util.stream.Collectors.toMap(o->o,Option::value)));
+        try {
+            ctx.runOnClient(mc -> com.myriad.client.state.ClientPreferences.get().updateOptions(
+                    java.util.Map.of(Option.UI_QUALITY,0,Option.ANIMATIONS,0,Option.FLASH_LIMIT,1)));
+            var language=ctx.computeOnClient(mc->{
+                mc.getLanguageManager().setSelected("zh_cn");
+                return mc.reloadResourcePacks();
+            });
+            ctx.waitFor(mc->language.isDone()&&mc.gui.overlay()==null,400);
+            language.join();
+            for (int[] spec : new int[][]{{854,480,2},{1440,900,3},{2520,1080,3},{2560,1440,4},{3840,2160,5}}) {
+                ctx.getInput().resizeWindow(spec[0],spec[1]);
+                ctx.runOnClient(mc->{
+                    mc.options.guiScale().set(spec[2]);mc.resizeGui();
+                    if (!com.myriad.client.gui.polish.PolishMotion.reduced()) throw new AssertionError("No motion fallback");
+                    mc.gui.setScreen(new com.myriad.client.gui.lobby.LobbyScreen());
+                });
+                shot(ctx,"reduced-lobby",spec[0]);
+                ctx.runOnClient(mc->mc.gui.setScreen(new ClientOptionsScreen(null)));
+                shot(ctx,"reduced-options",spec[0]);
+                ctx.runOnClient(mc->mc.gui.setScreen(null));
+            }
+        } finally {
+            ctx.runOnClient(mc -> com.myriad.client.state.ClientPreferences.get().updateOptions(original));
+        }
     }
     private static void shot(ClientGameTestContext ctx,String name,int pass){
         ctx.waitTicks(7);

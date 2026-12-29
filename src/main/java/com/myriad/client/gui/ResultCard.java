@@ -13,7 +13,7 @@ import javax.imageio.ImageIO;
 import net.minecraft.server.packs.resources.ResourceProvider;
 
 /** Only the selected public fields reach the worker. Never pass it the original report or a screenshot. */
-record ResultCard(Format format, int edge, String result, String match, List<Row> rows) {
+record ResultCard(Format format, int edge, String result, String match, String allies, String opponents, List<Row> rows) {
     enum Format {
         TEAM("landscape"), PLAYER("portrait"), HONORS("square");
         final String label;
@@ -46,7 +46,7 @@ record ResultCard(Format format, int edge, String result, String match, List<Row
         int w = format == Format.TEAM ? 1600 : 900;
         int h = format == Format.PLAYER ? 1600 : 900;
         var image = new BufferedImage(w*edge/Math.max(w,h), h*edge/Math.max(w,h), BufferedImage.TYPE_INT_RGB);
-        var font = new CardGlyphs(resources, uniform, "MYRIAD  · / KDA " + result + match + rows);
+        var font = new CardGlyphs(resources, uniform, "MYRIAD  · / KDA " + result + match + allies + opponents + rows);
         var g = image.createGraphics();
         try {
             double scale = (double)edge/Math.max(w,h);
@@ -71,21 +71,31 @@ record ResultCard(Format format, int edge, String result, String match, List<Row
         f.line(g, "M Y R I A D", 72, 70, 470, 38, GOLD);
         f.line(g, result, 555, 60, 460, 60, JADE);
         f.line(g, match, 1040, 79, 475, 28, WHITE);
+        int friends = (int)rows.stream().filter(Row::ally).count();
+        int count = Math.max(3, Math.max(friends, rows.size()-friends));
+        int stride = 636/count, height = stride-12;
         for (boolean ally : new boolean[]{true,false}) {
-            int x = ally ? 68 : 822, y = 168;
+            int x = ally ? 68 : 822;
+            int size = ally ? friends : rows.size()-friends;
             var color = ally ? JADE : ROSE;
+            f.line(g,ally ? allies : opponents,x,145,430,28,color);
+            if (!rows.getFirst().kda.isEmpty()) f.line(g,"K / D / A",x+497,147,206,22,GOLD);
+            g.setColor(color);
+            g.fillRect(x,187,710,2);
+            int y = 207+(count-size)*stride/2;
             for (var row : rows) if (row.ally == ally) {
                 g.setColor(new Color(0xaf061327,true));
-                g.fillRect(x,y,710,117);
-                portrait(g,row.role,x+4,y,117);
+                g.fillRect(x,y,710,height);
+                portrait(g,row.role,x+4,y,height);
                 g.setColor(color);
-                g.fillRect(x,y,4,117);
-                f.line(g, row.hero, x+145,y+12,332,26,color);
-                f.line(g, row.kda, x+497,y+13,206,23,WHITE);
-                f.line(g, row.name, x+145,y+51,295,21,WHITE);
-                f.line(g, row.awards, x+454,y+51,247,20,GOLD);
-                f.line(g, row.stats,x+145,y+86,552,19,WHITE);
-                y+=133;
+                g.fillRect(x,y,4,height);
+                int tx = x+height+23, label = Math.min(31, height/5+2);
+                f.line(g, row.hero, tx,y+height/8,x+485-tx,label,color);
+                f.line(g, row.kda, x+497,y+height/8,206,label,WHITE);
+                f.line(g, row.name, tx,y+height*43/100,x+440-tx,label-3,WHITE);
+                f.line(g, row.awards, x+454,y+height*43/100,247,label-4,GOLD);
+                f.line(g, row.stats,tx,y+height*73/100,x+690-tx,label-5,WHITE);
+                y+=stride;
             }
         }
     }

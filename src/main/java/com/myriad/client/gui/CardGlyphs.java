@@ -76,13 +76,14 @@ final class CardGlyphs {
     void line(Graphics2D g, String text, int x, int top, int width, int size, Color color) {
         if (text.isBlank()) return;
         var run = text.codePoints().mapToObj(cp -> glyphs.getOrDefault(cp, MISSING)).toList();
-        double scale = Math.max(size / 15.0, Math.min(size / 8.0,
-                (double) width / run.stream().mapToInt(Glyph::advance).sum()));
+        int total = run.stream().mapToInt(Glyph::advance).sum();
+        double scale = Math.max(size / 18.0, Math.min(size / 8.0, (width-1.0)/total));
+        boolean overflow = total * scale > width;
         g.setColor(color);
         double pen = x;
         for (int i = 0; i < run.size(); ++i) {
             var glyph = run.get(i);
-            boolean truncate = pen + (glyph.advance + (i+1 < run.size() ? 9 : 0)) * scale > x + width;
+            boolean truncate = overflow && pen + (glyph.advance + (i+1 < run.size() ? 9 : 0)) * scale > x + width;
             if (truncate) glyph = glyphs.getOrDefault(0x2026, MISSING);
             double step = scale * 8 / glyph.rows.length;
             for (int y = 0; y < glyph.rows.length; y++) {

@@ -50,13 +50,16 @@ abstract class ResultView extends Screen {
     }
     Button tab(int x, int y, int w, int h, Component label, boolean selected, Runnable callback) {
         class ResultTab extends Button {
+            private final long placed = com.myriad.client.gui.lobby.MenuMotion.nowMs();
             ResultTab() { super(x, y, w, h, label, button -> callback.run(), DEFAULT_NARRATION); }
             @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float tick) {
                 boolean hot = active && isHoveredOrFocused();
                 if (hot || selected) g.fill(x, y, x + w, y + h, selected ? 0x8c134553 : 0x60134759);
                 if (isFocused()) g.outline(x, y, w, h, Astral.JADE);
                 if (selected) {
-                    g.fill(x, y + h - 1, x + w, y + h, Astral.GOLD);
+                    float phase = com.myriad.client.gui.polish.PolishMotion.TAB.progress(placed);
+                    int inset = Math.round((1-phase)*w*.40f);
+                    g.fill(x+inset, y + h - 1, x + w-inset, y + h, Astral.GOLD);
                     g.fill(x + w/2 - 1, y + h - 2, x + w/2 + 2, y + h + 1, Astral.JADE);
                 }
                 fit(g, selected ? Astral.heading(getMessage()) : Astral.body(getMessage()),

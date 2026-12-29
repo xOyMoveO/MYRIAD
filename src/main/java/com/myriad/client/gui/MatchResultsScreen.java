@@ -364,6 +364,8 @@ public final class MatchResultsScreen extends ResultView {
         private final CharacterType role;
         private final int value, max;
         private final Component tooltip;
+        private boolean wasHot;
+        private long hoverTime;
         EntryButton(int i, int y, int h) {
             super(MatchResultsScreen.this.x, y, MatchResultsScreen.this.w, h, Component.literal(entries.get(i).name()
                     + " " + kda(entries.get(i))), b -> select(i), DEFAULT_NARRATION);
@@ -384,9 +386,17 @@ public final class MatchResultsScreen extends ResultView {
         @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             boolean hot = isHoveredOrFocused();
-            if (hot || index == self) {
-                g.fill(x, y+1, x+w, y+h-1, hot ? 0xc4265269 : 0xd6123845);
-                g.outline(x, y+1, w, h-2, hot ? JADE : GOLD);
+            if (hot != wasHot) {
+                wasHot = hot;
+                hoverTime = MenuMotion.nowMs();
+            }
+            float transition = PolishMotion.HOVER.progress(hoverTime);
+            float strength = hot ? transition : 1-transition;
+            if (strength > 0 || index == self) {
+                if (index == self) g.fill(x,y+1,x+w,y+h-1,0xd6123845);
+                if (strength > 0) g.fill(x,y+1,x+w,y+h-1,Math.round(196*strength)<<24 | 0x265269);
+                if (hot || index == self) g.outline(x, y+1, w, h-2, hot ? JADE : GOLD);
+                if (index == self) g.fill(x+1,y+3,x+3,y+h-3,GOLD);
             }
             int size = h-5, cy = y+h/2, tx = x+size+7;
             CharacterPortrait.draw(g, role, x+3, y+2, size, 1);
@@ -407,7 +417,7 @@ public final class MatchResultsScreen extends ResultView {
                 center(g, fmt(value), x+w*78/100, cy, w*22/100, GOLD);
             }
             if (hot && (isFocused() || mx <= tx + nameW)) {
-                int available = split > 0 ? split-18 : Math.min(width-24, 310);
+                int available = split > 0 ? split-24 : Math.min(width/2-24, 260);
                 g.setTooltipForNextFrame(font.split(tooltip, available), split > 0 ? 0 : mx, my);
             }
         }
@@ -636,7 +646,8 @@ public final class MatchResultsScreen extends ResultView {
                     scores ? kda(r) : "", badges ? honors(i) : "", stats, r.faction().equals(me.faction())));
         }
         return new ResultCard(format, edge, tr(outcome).getString(),
-                arena + (sheet.hasAi() ? "  AI" : "") + "  " + clock(sheet.durationSeconds()), rows);
+                arena + (sheet.hasAi() ? "  AI" : "") + "  " + clock(sheet.durationSeconds()),
+                tr("ours").getString(),tr("enemy").getString(), rows);
     }
 
     @Override public void tick() {
