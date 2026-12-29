@@ -191,11 +191,20 @@ public final class HudEditSession {
         finishDrag();
         if (!original.equals(prefs.snapshot())) return false;
         if (!changed()) return true;
-        try { HudProfiles.save(rollback, original); }
-        catch (IOException error) { return false; }
+        byte[] previous;
+        var backup = HudProfiles.encode(original);
+        try {
+            previous = HudProfiles.previous(rollback);
+            HudProfiles.replaceBackup(rollback, previous, backup);
+        } catch (IOException error) { return false; }
         prefs.restore(snapshot());
         if (!prefs.failed()) return true;
+        // The preferences writer may have rejected a stale file. Restore memory only, never rewrite it.
         original.forEach(prefs::put);
+        try { HudProfiles.replaceBackup(rollback, backup, previous); }
+        catch (IOException error) {
+            com.mojang.logging.LogUtils.getLogger().warn("Could not restore the previous HUD backup", error);
+        }
         return false;
     }
 }

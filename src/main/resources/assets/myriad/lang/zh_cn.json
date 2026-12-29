@@ -4280,6 +4280,7 @@
   "myriad.bindings.hub_auto_close": "受击关闭界枢 · %s",
   "myriad.bindings.key_guide": "绑键提示 · %s",
   "myriad.bindings.jump": "前往万象设置调整此选项。",
+  "myriad.bindings.finish_keys": "请先应用或还原按键草稿，再调整偏好。",
   "myriad.bindings.hold": "长按与确认",
   "myriad.bindings.gestures": "长按信号键打开轮盘。按住地图键指挥，开启地图切换后再按一次收起。选点时左键确认、右键取消。",
   "myriad.bindings.help_keyboard": "先选操作，再点按键查看占用。用此键写入草稿，录入按键支持侧键。",

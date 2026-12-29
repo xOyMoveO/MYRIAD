@@ -4328,6 +4328,7 @@
   "myriad.bindings.hub_auto_close": "Close on hit · %s",
   "myriad.bindings.key_guide": "Key guide · %s",
   "myriad.bindings.jump": "Open this option in MYRIAD settings.",
+  "myriad.bindings.finish_keys": "Apply or revert your key changes before opening preferences.",
   "myriad.bindings.hold": "Hold and confirm",
   "myriad.bindings.gestures": "Hold Ping for the wheel. Hold Map for orders, or tap twice to open and close in toggle mode. Aim with left click and cancel with right click.",
   "myriad.bindings.help_keyboard": "Pick an action, inspect a key, then assign it. Capture also supports side buttons.",

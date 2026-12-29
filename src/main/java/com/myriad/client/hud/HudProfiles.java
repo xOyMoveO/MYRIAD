@@ -6,9 +6,12 @@ import com.google.gson.JsonParser;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.hud.HudLayoutConfig.State;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -46,6 +49,10 @@ public final class HudProfiles {
     }
 
     public static void save(Path file, Map<Element, State> layout) throws IOException {
+        write(file, encode(layout), null, false);
+    }
+
+    static byte[] encode(Map<Element, State> layout) {
         var root = new JsonObject();
         var hud = new JsonObject();
         layout.forEach((element, state) -> {
@@ -53,10 +60,29 @@ public final class HudProfiles {
         });
         root.addProperty("hudVersion", 2);
         root.add("hud", hud);
+        return JSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** Keep the exact previous bytes, including unknown fields, while preferences are being committed. */
+    static byte[] previous(Path file) throws IOException {
+        if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) return null;
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) > 65536)
+            throw new IOException("Invalid HUD backup");
+        return Files.readAllBytes(file);
+    }
+
+    static void replaceBackup(Path file, byte[] expected, byte[] replacement) throws IOException {
+        if (replacement == null) {
+            if (Arrays.equals(previous(file), expected)) Files.deleteIfExists(file);
+        } else write(file, replacement, expected, true);
+    }
+
+    private static void write(Path file, byte[] bytes, byte[] expected, boolean check) throws IOException {
         Files.createDirectories(file.getParent());
         Path tmp = Files.createTempFile(file.getParent(), "myriad-layout-", ".tmp");
         try {
-            Files.writeString(tmp, JSON.toJson(root));
+            Files.write(tmp, bytes);
+            if (check && !Arrays.equals(previous(file), expected)) throw new IOException("HUD backup changed externally");
             try { Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
             catch (java.nio.file.AtomicMoveNotSupportedException ex) {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);

@@ -1,6 +1,9 @@
 package com.myriad.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.myriad.MyriadClient;
+import com.myriad.client.gui.ClientOptionsScreen;
+import com.myriad.client.gui.SkillKeyScreen;
 import com.myriad.client.hud.HudEditSession;
 import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.hud.HudPreview;
@@ -17,6 +20,9 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 /** Physical client only. All test layouts and slots live in a throwaway directory. */
 public final class ControlEditorChecks {
@@ -27,6 +33,7 @@ public final class ControlEditorChecks {
             var dir = Files.createTempDirectory("myriad-editor-checks-");
             try {
                 keys(check, dir);
+                preferences(check);
                 hud(check, dir);
             } finally {
                 try (var entries = Files.walk(dir)) {
@@ -48,7 +55,7 @@ public final class ControlEditorChecks {
         try {
             var draft = SkillKeyDraft.editor(options);
             var before = draft.snapshot();
-            for (var busy : List.of(options.keyHotbarSlots[0], options.keyAttack, options.keyUp)) {
+            for (var busy : List.of(options.keyHotbarSlots[0], options.keyAttack, options.keyUp, options.keyDebugModifier)) {
                 var key = KeyMappingHelper.getBoundKeyOf(busy);
                 draft.choose(0, key);
                 check.assertTrue(!draft.valid() && draft.conflict(0) != null && !draft.applyEditor(slots),
@@ -100,6 +107,21 @@ public final class ControlEditorChecks {
                             "No other mapping was replaced: " + mappings.get(i).getName());
                 }
             }
+            var lobbyKey = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_H);
+            MyriadClient.KEY_LOBBY.setKey(lobbyKey);
+            KeyMapping.resetMapping();
+            var change = SkillKeyDraft.editor(options);
+            int lobby = change.ownerSlot(lobbyKey);
+            check.assertTrue(lobby >= 0 && change.owners(lobbyKey).size() == 1 && change.conflict(lobby) == null,
+                    "F3 + H does not occupy the lobby shortcut H");
+            var alternate = change.recommend(lobby);
+            check.assertTrue(alternate != null, "Available alternate for lobby shortcut");
+            change.choose(lobby, alternate);
+            check.assertTrue(change.applyEditor(slots), "Rebind lobby to a free key");
+            var restore = SkillKeyDraft.editor(options);
+            restore.preview(slots.load(0, restore.actions()));
+            check.assertTrue(restore.valid() && restore.applyEditor(slots) && MyriadClient.KEY_LOBBY.matches(lobbyKey),
+                    "Restore the prior lobby shortcut even when F3 + H is registered");
         } finally {
             for (int i = 0; i < mappings.size(); i++) {
                 var key = original.get(i);
@@ -109,6 +131,28 @@ public final class ControlEditorChecks {
             if (backup == null) Files.deleteIfExists(file);
             else Files.write(file, backup);
         }
+    }
+
+    private static Button button(SkillKeyScreen screen, String id) {
+        for (var child : screen.children()) {
+            if (child instanceof Button b && b.getMessage().getContents() instanceof TranslatableContents text
+                    && text.getKey().equals("myriad.bindings." + id)) return b;
+        }
+        throw new AssertionError("Missing binding control " + id);
+    }
+
+    private static void preferences(ClientAssertions check) {
+        var screen = new SkillKeyScreen(new ClientOptionsScreen(null), null);
+        var enter = new KeyEvent(InputConstants.KEY_RETURN, 0, 0);
+        screen.init(320, 240);
+        try {
+            button(screen, "suggest").onPress(enter);
+            button(screen, "advanced").onPress(enter);
+            check.assertTrue(!button(screen, "map_toggle").active, "A pending rebind cannot open a second settings draft");
+            button(screen, "revert").onPress(enter);
+            button(screen, "advanced").onPress(enter);
+            check.assertTrue(button(screen, "map_toggle").active, "Settings shortcuts return after reverting keys");
+        } finally { screen.removed(); }
     }
 
     private static void hud(ClientAssertions check, Path dir) throws IOException {
@@ -176,5 +220,15 @@ public final class ControlEditorChecks {
         retry.restore(HudProfiles.preset(HudProfiles.Preset.MINIMAL));
         check.assertTrue(!retry.apply(prefs, blocked.resolve("previous.json")) && retry.changed()
                 && prefs.snapshot().equals(session.snapshot()), "Backup failure keeps both the draft and live preferences");
+        var file = dir.resolve("myriad-client.json");
+        var external = Files.readString(file) + "\n";
+        Files.writeString(file, external);
+        var previous = Files.readAllBytes(rollback);
+        check.assertTrue(!retry.apply(prefs, rollback) && retry.changed() && prefs.snapshot().equals(session.snapshot())
+                && Files.readString(file).equals(external) && Arrays.equals(Files.readAllBytes(rollback), previous),
+                "External preferences change preserves the main file and the exact prior rollback bytes");
+        var empty = dir.resolve("first-rollback.json");
+        check.assertTrue(!retry.apply(prefs, empty) && Files.notExists(empty),
+                "A failed initial apply cannot leave a new rollback file");
     }
 }
