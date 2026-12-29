@@ -225,6 +225,13 @@ public final class DeathRecaps {
                     .findFirst().filter(d -> d.source.category() == 0 && d.source.name().equals(creditedName))
                     .map(d -> d.source.name()).orElse("");
     }
+    /** Publish after selecting the initial camera, before an end-of-tick timeout can end the round. */
+    public static void publish(ServerPlayer owner) {
+        var tape = TAPES.get(owner.getUUID());
+        if (tape != null && tape.died != Long.MIN_VALUE && !tape.frozen && participant(owner) && tape.same(owner))
+            freeze(owner, tape);
+    }
+
     private static void freeze(ServerPlayer p, Tape t) {
         if (t.frozen) return;
         t.frozen = true; prune(t, t.died);

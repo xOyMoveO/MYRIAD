@@ -2,7 +2,10 @@ package com.myriad.client.state;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.payload.DeathRecapPayload;
@@ -27,11 +30,15 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-/** Local results only. One immutable file per round so a damaged file cannot erase the other 99.
+/** Local results only. One immutable file per round so a damaged file cannot erase its neighbors.
  * The server address and local world path are never included in a result or export. */
 public final class MatchHistory {
     public static final int LIMIT = 500;
     public static final int STAR_LIMIT=100;
+    private static final int MAX_LIVES = 32;
+    // Each bounded life fits in 1 MiB even with six-byte JSON escapes in all source strings.
+    // Include the legacy last-recap copy and the frozen gameplay report in the same envelope.
+    private static final long MAX_GAME_BYTES = (MAX_LIVES + 2L) * 1_048_576L;
     private static final Gson JSON = new Gson();
     private static final Executor IO = Executors.newSingleThreadExecutor(Thread.ofPlatform()
             .daemon().name("myriad-result-io").factory());
@@ -43,7 +50,7 @@ public final class MatchHistory {
         }
         public Game {
             lives=lives==null?List.of():List.copyOf(lives);
-            if(lives.size()>32)throw new IllegalArgumentException("Too many private lives");
+            if(lives.size()>MAX_LIVES)throw new IllegalArgumentException("Too many private lives");
             if(loadout==null||loadout.length()>512||loadout.chars().anyMatch(c->c<32||c==167))loadout="";
             if (received <= 0 || report == null || report.round() == null || !report.matches(sheet))
                 throw new IllegalArgumentException("Invalid local result");
@@ -91,11 +98,19 @@ public final class MatchHistory {
         if(p==null||p.version!=1||!legal(p.limit)||p.notes==null)throw new IOException("Unsupported library");
         return p;
     }
+    private static void encode(Path temporary, Object value) throws IOException {
+        try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
+            JSON.toJson(value, writer);
+        }
+        if (value instanceof Game && Files.size(temporary) > MAX_GAME_BYTES)
+            throw new IOException("Oversized private match archive");
+    }
+
     private static void write(Path path,Object value)throws IOException{
         Files.createDirectories(path.getParent());
         Path tmp=Files.createTempFile(path.getParent(),"archive-",".tmp");
         try{
-            Files.writeString(tmp,JSON.toJson(value));
+            encode(tmp, value);
             Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         }finally{Files.deleteIfExists(tmp);}
     }
@@ -104,8 +119,8 @@ public final class MatchHistory {
         for(Path path:files(dir)){
             if(games.size()>=limit)break;
             try{
-                if(Files.size(path)>1_048_576L)continue;
-                Game g=decode(Files.readString(path));
+                if (Files.size(path) > MAX_GAME_BYTES) continue;
+                Game g = decode(path);
                 if(g!=null&&belongs(g)&&path.getFileName().toString().equals(g.report().round()+".json"))games.add(g);
             }catch(IOException|RuntimeException ignored){/* One malformed round does not hide other games. */}
         }
@@ -163,10 +178,44 @@ public final class MatchHistory {
     }
 
     // Gson bypasses the wire codecs. Validate only on disk reads, never on receipt of a live result.
-    private static Game decode(String text) {
-        var root = JsonParser.parseString(text).getAsJsonObject();
-        var optional = root.remove("recap");
-        var multiple=root.remove("lives");
+    private static Game decode(Path path) throws IOException {
+        var root = new JsonObject();
+        DeathRecapPayload recap = null;
+        var lives = new ArrayList<DeathRecapPayload>();
+        // Parse a life at a time. A long match need not materialize a second tree for all its
+        // private events, and a damaged optional receipt must not hide the public score sheet.
+        try (var input = new JsonReader(Files.newBufferedReader(path, StandardCharsets.UTF_8))) {
+            input.beginObject();
+            while (input.hasNext()) {
+                String key = input.nextName();
+                switch (key) {
+                    case "recap" -> recap = readRecap(JsonParser.parseReader(input));
+                    case "lives" -> {
+                        lives.clear();
+                        if (input.peek() != JsonToken.BEGIN_ARRAY) {
+                            input.skipValue();
+                            continue;
+                        }
+                        int count = 0;
+                        input.beginArray();
+                        while (input.hasNext()) {
+                            if (++count > MAX_LIVES) {
+                                input.skipValue();
+                                continue;
+                            }
+                            var life = readRecap(JsonParser.parseReader(input));
+                            if (life != null && life.life() != null) lives.add(life);
+                        }
+                        input.endArray();
+                        if (count > MAX_LIVES) lives.clear();
+                    }
+                    case "received", "sheet", "report", "loadout" -> root.add(key, JsonParser.parseReader(input));
+                    default -> input.skipValue();
+                }
+            }
+            input.endObject();
+            if (input.peek() != JsonToken.END_DOCUMENT) return null;
+        }
         Game game = JSON.fromJson(root, Game.class);
         var sheet = game.sheet();
         var report = game.report();
@@ -199,16 +248,10 @@ public final class MatchHistory {
                     || event.helpers().size() > n || event.helpers().stream().anyMatch(i -> i < 0 || i >= n)
                     || !bounded(event.source(), 80) || event.gold() < -1) return null;
         }
-        var recap = readRecap(optional);
-        var self=report.seats().get(report.self()).id();
-        if(recap!=null&&!recap.belongsTo(self))recap=null;
-        var lives=new ArrayList<DeathRecapPayload>();
-        if(multiple!=null&&multiple.isJsonArray()&&multiple.getAsJsonArray().size()<=32)
-            for(var item:multiple.getAsJsonArray()){
-                var life=readRecap(item);
-                if(life!=null&&life.life()!=null&&life.belongsTo(self))lives.add(life);
-            }
-        return new Game(game.received(),sheet,report,recap,game.loadout(),lives);
+        var self = report.seats().get(report.self()).id();
+        if (recap != null && !recap.belongsTo(self)) recap = null;
+        lives.removeIf(life -> !life.belongsTo(self));
+        return new Game(game.received(), sheet, report, recap, game.loadout(), lives);
     }
 
     /** A damaged private recap should not cost the player the rest of the match. */
@@ -252,7 +295,7 @@ public final class MatchHistory {
                 if (Files.exists(target)) return false;
                 var temp = Files.createTempFile(folder, "result-", ".tmp");
                 try {
-                    Files.writeString(temp, JSON.toJson(game));
+                    encode(temp, game);
                     try { Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE); }
                     catch (java.nio.file.AtomicMoveNotSupportedException ex) { Files.move(temp, target); }
                 } finally { Files.deleteIfExists(temp); }

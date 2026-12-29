@@ -102,9 +102,9 @@ public final class DeathEventSystem {
             ModShieldSystem.clearFor(player);
             GameManager manager = GameManager.get();
             if (com.myriad.game.intro.Trial.fighter(player)) {
+                DeathRecaps.died(player, source);
                 PlayerHealthSystem.fill(player);
                 player.damageCooldownTime = 20;
-                com.myriad.combat.effect.DeathRecaps.died(player,source);
                 com.myriad.game.intro.Trial.defeated(player,deathKiller);
                 return true;
             }
@@ -149,6 +149,7 @@ public final class DeathEventSystem {
                 cancelled = true;
                 HeroRespawnSystem.begin(player, matchVoid);
             }
+            DeathRecaps.publish(player);
             return cancelled;
         }
         // 野怪死亡：先发放击杀奖励（依赖存活标记），再清理标记 + 安排重生

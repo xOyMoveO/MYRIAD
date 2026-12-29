@@ -23,7 +23,9 @@ import java.util.UUID;
 /** Synthetic data for an isolated archive and opt-in visual probe. Never touches a real save. */
 public final class ResultArchiveChecks {
     private static final UUID OWNER = UUID.randomUUID();
-    private static Game game(long received) {
+    private static Game game(long received) { return game(received, 4); }
+
+    private static Game game(long received, int deaths) {
         String[] roles = {"tianxing", "qingluo", "rivet", "hanze", "luoxia", "shuo"};
         var rows = new ArrayList<MatchResultEntry>();
         var seats = new ArrayList<Seat>();
@@ -31,7 +33,7 @@ public final class ResultArchiveChecks {
             String faction = i < 3 ? "guardian" : "destruction";
             int gold = 7500 - i*300;
             rows.add(new MatchResultEntry("Fixture_" + i, faction, roles[i], 15-i,
-                    9-i, 4+i, 10-i, gold, 9000-i*500, 4500+i*250, 340+i*10));
+                    9-i, i == 0 ? deaths : 4+i, 10-i, gold, 9000-i*500, 4500+i*250, 340+i*10));
             seats.add(new Seat(i == 0 ? OWNER : UUID.randomUUID(), i == 1 ? 2200 : 0,
                     30*i, 4*i, 2000-i*150, i+1, i+18, 3000-i*300, 6000-i*200,
                     List.of(new Sample(1, 500, 0), new Sample(180, 1800, 950),
@@ -82,6 +84,7 @@ public final class ResultArchiveChecks {
             try {
                 check(dir, test);
                 damagedRecords(dir.resolve("damaged"), test);
+                privateRounds(dir.resolve("private"), test);
             }
             finally {
                 try (var files = Files.walk(dir)) {
@@ -141,6 +144,36 @@ public final class ResultArchiveChecks {
         test.assertTrue(home.library().join().games().equals(List.of(first))&&home.library().join().stars().contains(first.report().round())
                 &&home.star(first,false,"").join()&&home.library().join().games().isEmpty(),"Favorites outlive normal rotation and clearing");
         test.assertTrue(home.read().join().isEmpty() && away.read().join().size() == 1, "Clear affects only current scope");
+    }
+
+    private static void privateRounds(Path dir, ClientAssertions test) throws IOException {
+        var history = new MatchHistory(dir, "example", OWNER);
+        var base = game(1, 32);
+        var enemy = base.report().seats().get(3).id();
+        var source = new DeathRecapPayload.Source(enemy, "Fixture_3", "hanze", "g1_hanze_q", 0, false);
+        var hits = new ArrayList<DeathRecapPayload.Hit>();
+        for (int i = 1; i <= 160; i++)
+            hits.add(new DeathRecapPayload.Hit(160-i, source, 1, 5, 0, i == 160, i, 5*(160-i)));
+        var lives = new ArrayList<DeathRecapPayload>();
+        for (int i = 1; i <= 32; i++)
+            lives.add(new DeathRecapPayload(true, false, hits, List.of(), null,
+                    new DeathRecapPayload.Life(OWNER, i*500L, List.of())));
+        var longGame = new Game(1, base.sheet(), base.report(), lives.getLast(), "Q5 W5", lives);
+        var foreign = new DeathRecapPayload(true, false, hits, List.of(), null,
+                new DeathRecapPayload.Life(enemy, 500, List.of()));
+        test.assertTrue(!history.save(new Game(1, base.sheet(), base.report(), lives.getLast(), "",
+                        List.of(foreign))).join(), "Another player's life cannot enter this player's archive");
+        test.assertTrue(history.save(longGame).join(), "A full set of private lives is accepted");
+        Path file = history.contactFile().resolveSibling(base.report().round() + ".json");
+        test.assertTrue(Files.size(file) > 1_048_576 && history.read().join().equals(List.of(longGame)),
+                "A game larger than the old single-recap cap keeps all 32 deaths in order");
+        var next = game(2, 0);
+        test.assertTrue(history.save(next).join() && history.read().join().equals(List.of(next, longGame)),
+                "A subsequent deathless game with the same character has its own empty loadout and recap");
+        test.assertTrue(history.star(longGame, true, "kept").join(), "The full round can be starred");
+        history.clear().join();
+        test.assertTrue(history.library().join().games().equals(List.of(longGame)),
+                "After ordinary rotation the independent favorite still has all private receipts");
     }
 
     private static void damagedRecords(Path dir, ClientAssertions test) throws IOException {
