@@ -33,12 +33,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Keep the pull_request merge commit and both of its parents.
+          fetch-depth: 2
+
+      - name: Compare Play codecs against the pull request base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+          test "$(git rev-parse HEAD^2)" = "$HEAD_SHA"
+          python3 tools/fabric/verify-fast.py --protocol-only --base "$BASE_SHA"
 
       - name: Check resource references and translations
         run: python3 tools/fabric/audit-resources.py --quick
 
-      - name: Check hero filters and GameTest XML offline
-        run: time python3 tools/fabric/test_workflow.py DiscoveryTests
+      - name: Check hero filters, evidence, GameTest XML and Play codecs offline
+        run: time python3 tools/fabric/test_workflow.py DiscoveryTests EvidenceBatchTests ProtocolTests
+
+      - name: Check agent workflow tools offline
+        run: |
+          python3 -m unittest discover -s tools/fabric -p 'test_retro_*.py'
+          python3 -m unittest discover -s tools/mcpfabric -p 'test_capacity.py'
 
       - name: Check documentation
         id: docs

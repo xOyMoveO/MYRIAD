@@ -368,7 +368,9 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 
 按角色定位实现与回归入口可用 `uv run tools/fabric/code-nav.py hero sulan`。用 `python tools/fabric/run-ci-gametests.py --list --hero sulan` 预览专项和关联回归的入选原因，去掉 `--list` 即逐项运行。用 `python tools/mcpfabric/dev-session.py capture-scene chixiao-q` 在合成训练场生成双视角样片。客户端自动检查和实机预览见 [Fabric 开发与复现](docs/fabric/README.md) 和 [验收工具](tools/mcpfabric/README.md)。
 
-[GitHub Build](.github/workflows/build.yml) 在 PR 和推送到 `main` 时并行执行 JDK 25 构建与资源快检，文档问题仅告警。CI 不自动运行游戏内测试、上传 JAR 附件或创建 Release。
+[GitHub Build](.github/workflows/build.yml) 并行执行 JDK 25 构建、资源和双语字段检查、开发工具离线测试。PR 另核对候选合入版本和目标分支的联机协议差异。文档问题仅告警。CI 不启动游戏、上传 JAR 或创建 Release。
+
+开发时可用 [临时工作树与交付工具](docs/notes/task-worktrees.md) 隔离改动、保留交付文件并回收临时目录。按[实际操作路径](docs/verification/journeys.md)选择回归，堆叠 PR 按[合入核对](docs/agents/issue-tracker.md#堆叠-pr-合入核对)确认最终主线。
 
 ## 参与项目
 

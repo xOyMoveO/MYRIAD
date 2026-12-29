@@ -180,9 +180,14 @@ tasks.named('sourcesJar') { from('LICENSE') }
 
 // dev-session owns the lifetime of detached JVMs. Propagate its ID through the Gradle daemon.
 def sessionId = providers.environmentVariable('MYRIAD_SESSION_ID').orNull
+def capacityId = providers.environmentVariable('MYRIAD_CAPACITY_ID').orNull
 def hiddenSession = sessionId && providers.environmentVariable('MYRIAD_BACKGROUND').getOrElse('0') == '1'
 tasks.withType(JavaExec).configureEach {
     standardInput = System.in
+    // The batch manager and Gradle wrapper may exit before a detached test JVM.
+    if (name == 'runGameTestServer' && capacityId && capacityId ==~ /[0-9a-f]{32}/) {
+        jvmArgs "-Dmyriad.sessionId=${capacityId}"
+    }
     if (sessionId && name in ['runClient', 'runObserver', 'runServer', 'runGameTestClient', 'runClientRenderSmoke']) {
         jvmArgs "-Dmyriad.sessionId=${sessionId}"
         if (hiddenSession && name != 'runServer') {

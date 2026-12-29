@@ -76,6 +76,7 @@ public final class AiFrontlineChecks {
     private boolean failedWing, wingReward;
     private int wingTick, firstHit, firstKill, returned, alarm, startLevel;
     private Directive lastWingOrder;
+    private WingTrace wingTrace;
     private double furthest;
     private AiHeroPlayer bot, buddy, enemy;
     private ServerPlayer runner;
@@ -455,6 +456,36 @@ public final class AiFrontlineChecks {
         }
     }
 
+    /** Observe each run independently. A closed path can be deliberate kiting, so log it without grading it. */
+    private static final class WingTrace {
+        private Vec3 first, previous;
+        private double distance;
+        private UUID focusId;
+        private int focusTick, switches, stuckTicks, loops;
+
+        void sample(int tick, Vec3 pos, AiTacticalBrain brain) {
+            var micro = brain.lastMicroDecision();
+            var focus = micro == null ? null : brain.reactionBuffer().trackedEnemy(micro.focusEnemyId());
+            if (focus != null && focus.isCurrentlyVisible() && focus.hasLineOfSight) {
+                if (focusId != null && tick - focusTick <= 20 && !focusId.equals(focus.id)) switches++;
+                focusId = focus.id;
+                focusTick = tick;
+            }
+            if (brain.navigator().stuckStage() >= 2) stuckTicks++;
+            if (previous != null) distance += Math.hypot(pos.x - previous.x, pos.z - previous.z);
+            previous = pos;
+            if (tick % 40 == 0) {
+                if (first != null && distance >= 4 && Math.hypot(pos.x - first.x, pos.z - first.z) <= 1) {
+                    loops++;
+                    Myriad.LOGGER.info("[wing-loop] ticks={}..{} from={} to={} distance={}",
+                            tick - 40, tick, first, pos, distance);
+                }
+                first = pos;
+                distance = 0;
+            }
+        }
+    }
+
     /** Two healthy teammates cover the outer tower. In the second run, break
      * the trip partway with a real attack on the approach to high ground. */
     private void wing() throws Exception {
@@ -489,6 +520,15 @@ public final class AiFrontlineChecks {
             wingReward = false;
             firstHit = firstKill = returned = alarm = -1;
             furthest = bot.getZ();
+            wingTrace = new WingTrace();
+            lastWingOrder = null;
+            var roster = AiMatchRuntime.seats().stream().map(seat -> seat.faction() + "/" +
+                    seat.lockedCharacterId() + "/" + seat.difficulty()).toList();
+            Myriad.LOGGER.info("[wing-start] scenario={} run={} seed=71 roster={} emergency={} ticks=0..{} "
+                            + "start={} hp={} level={} xp={} camps={}",
+                    System.getProperty("myriad.aiScenario"), System.getProperty("myriad.aiMapRun"), roster,
+                    emergency, emergency ? 159 : TRIP - 1, bot.position(), bot.getHealth(),
+                    PlayerDataProvider.get(bot).getLevel(), PlayerDataProvider.get(bot).getXp(), westScouts);
         }
         if (emergency && i == 65) {
             var lane = LaneSystem.snapshot();
@@ -498,9 +538,10 @@ public final class AiFrontlineChecks {
             LaneSystem.restore(level, lane);
         }
         var plan = ((AiMacroPlanner) brain.macroAdvisor()).lastPlan();
-        if (lastWingOrder != plan.directive() || (i < 240 && i % 30 == 0)) {
-            Myriad.LOGGER.info("[wing-step] tick={} pos={} order={} goal={} reason={}",
-                    i, bot.position(), plan.directive(), plan.goal(), plan.reason());
+        wingTrace.sample(i, bot.position(), brain);
+        if (lastWingOrder != plan.directive() || i % 30 == 0) {
+            Myriad.LOGGER.info("[wing-step] tick={} pos={} order={} goal={} reason={} stuckStage={}",
+                    i, bot.position(), plan.directive(), plan.goal(), plan.reason(), brain.navigator().stuckStage());
             lastWingOrder = plan.directive();
         }
         if (plan.directive() == Directive.DEFEND_BASE && alarm < 0) alarm = i;
@@ -521,8 +562,10 @@ public final class AiFrontlineChecks {
             int basics = AiMatchTelemetry.actions(bot.getUUID()).basics() - actions.basics();
             boolean ok = emergency ? furthest > 50 && alarm >= 65 && alarm <= 95 && firstKill < 0 && bot.getZ() < 49
                     : furthest >= 68 && firstHit > 0 && firstKill > firstHit && basics > 0 && wingReward && returned > firstKill;
-            Myriad.LOGGER.info("[wing-route] emergency={} ok={} furthest={} hit={} kill={} return={} alarm={} basics={} reward={} end={}",
-                    emergency, ok, furthest, firstHit, firstKill, returned, alarm, basics, wingReward, bot.position());
+            Myriad.LOGGER.info("[wing-route] emergency={} ok={} furthest={} hit={} kill={} return={} alarm={} basics={} "
+                            + "reward={} end={} stuckTicks={} closedPaths={} visibleSwitches={}",
+                    emergency, ok, furthest, firstHit, firstKill, returned, alarm, basics, wingReward, bot.position(),
+                    wingTrace.stuckTicks, wingTrace.loops, wingTrace.switches);
             if (!ok) failedWing = true;
         }
     }

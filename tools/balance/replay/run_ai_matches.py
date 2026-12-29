@@ -10,6 +10,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -19,6 +20,9 @@ else:
     import ai_matches as stats
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/mcpfabric"))
+import session_capacity
+
 TELEMETRY = ROOT / "outputs" / "ai-telemetry"
 SNAPSHOT = ROOT / "build" / "balance" / "balance-snapshot.json"
 HEROES = tuple(stats.HERO_BUILDS)
@@ -155,6 +159,8 @@ def command(case, scenario, source_id, xml, run_id=None, *, builds=None):
 
 
 def launch(cmd, log, timeout):
+    if sid := os.environ.get("MYRIAD_CAPACITY_ID"):
+        cmd = [*cmd, f"-PmyriadRun={sid}"]
     with log.open("x", encoding="utf-8") as stream, subprocess.Popen(
             cmd, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, start_new_session=os.name != "nt") as proc:
         try:
@@ -435,7 +441,8 @@ def main(argv=None):
             metadata["forcedBuilds"] = args.builds
         print(json.dumps({**metadata, "cases": [case.record() for case in cases]}, indent=2))
         return 0
-    return run(args, cases)
+    with session_capacity.batch(ROOT, f"ai-{args.panel}"):
+        return run(args, cases)
 
 
 if __name__ == "__main__":

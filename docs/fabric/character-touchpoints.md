@@ -24,9 +24,15 @@
 | 9 | 角色枚举与选角入口 | `src/main/java/com/myriad/character/CharacterType.java`、`CharacterActions.java` | 注册唯一内部 ID、显示名、成长配置与技能槽绑定；确认选角、训练场、图鉴、界枢均可见且离场清理完整 |
 | 10 | 模型、贴图、图标与音效 | `src/main/resources/assets/myriad/`（`models/`、`items/`、`textures/`、`sounds.json`） | 参考 `.agents/skills/myriad-character/SKILL.md` 及建模、图标、音效、纯无手第一人称专项技能；交付前过 `audit-resources.py` |
 | 11 | 平衡注册覆盖 | `tools/balance/java/com/myriad/game/SkillEffects.java` | 新增角色必须有显式效果导出覆盖（由 `verify-fast.py` 校验） |
-| 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md` | 同步 16+ 角色表与简要特性，跑 `validate_docs.py` 确保代码与文档角色清单零漂移 |
+| 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md`、`RosterRetirementChecks.java` | 同步现役名单、简要特性和独立的保留角色测试样本。运行 `validate_docs.py` 和 `python tools/fabric/check_retired_roster.py`，同时检查发行包时追加 `--jar <jar>` |
 
 每个候选技能用自身 ID 作为 `iconAlias`，在 `SkillIcon` 直接映射至独立的 256×256 PNG。二段与拔刀状态保留独立路径。运行 `python tools/ui/check_skill_icons.py` 核对。
+
+### 双语技能审阅
+
+从服务端结算找出受影响的目标、触发条件、失败与反制路径、特殊豁免和结束状态。对照技能定义里的默认说明、简体中文与英文的实际显示文案，核对各项信息。以青萝借命为例，治疗量和护盾量相同，仍需说明谁能得到致命伤保护、保护怎样消耗、透支结束时会发生什么。
+
+`python tools/fabric/audit-resources.py --quick` 按技能绑定检查说明中的命名字段和治疗、护盾序号。完整说明可用 `{support0}` 等序号，悬停参数和限制行仅展开 `descriptionFields`，摘要直接显示。报告的 `skill_text.review_differences` 只列出各语言独有的字段，供审查固定数字或不同表述。未知字段和残缺花括号会导致参数检查失败。改动动态字段来源后同步检查 `tools/fabric/skill_text.py` 的识别规则，并用 `python tools/fabric/run-ci-gametests.py --offline training_ui` 逐阶运行实际解析器，确认没有残留模板。
 
 ### AI 补位适配
 

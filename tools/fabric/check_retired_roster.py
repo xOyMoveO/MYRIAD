@@ -12,6 +12,8 @@ import re
 import subprocess
 import zipfile
 
+from hero_index import roster
+
 
 RETIRED_IDS = (
     "lige", "guanlan", "wuxiang", "feiyu", "wanyue", "xuanjia",
@@ -27,16 +29,14 @@ TEXT_SUFFIXES = {
     ".sh", ".bat", ".gradle", ".properties", ".csv", ".md", ".svg", ".bbmodel",
 }
 SOURCE_ROOTS = {"src", "tools", "scripts", "art", "art_source"}
-EXPECTED_ROLES = {
-    "yingxiao", "tianxing", "fenjue", "xuanchen", "sulan", "lingyuan", "hanze",
-    "qingluo", "chixiao", "yunsheng", "shuo", "keheng", "yike", "rivet", "luoxia",
-}
 SKILLS_PER_ROLE = 8
 GRAPH_PREFIX = "data/myriad/role_rework/"
+ROSTER_CHECKS = "src/gametest/java/com/myriad/game/hero/roster/RosterRetirementChecks.java"
+EMBEDDED_PNG = re.compile(r'"source"\s*:\s*"data:image/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*"')
 # The assertions exercise rejection of every retired ID; they provide no skills.
 ALLOWED_SOURCE_CONTENT = {
     "tools/fabric/check_retired_roster.py": "audit vocabulary",
-    "src/gametest/java/com/myriad/game/hero/roster/RosterRetirementChecks.java": "retired-ID rejection assertions",
+    ROSTER_CHECKS: "retired-ID rejection assertions",
 }
 
 
@@ -44,16 +44,28 @@ def retired_tokens(text):
     return {match.group().lower() for match in RETIRED.finditer(SHARED_NAMES.sub("", text))}
 
 
-def audit_graphs(origin, graphs):
+def check_registration(roles, fixture):
+    """The existing GameTest fixture protects against deleting a hero and its graph together."""
+    match = re.search(r"\bFINAL_ROSTER\s*=\s*Set\.of\((.*?)\)", fixture, re.S)
+    retained = set(re.findall(r'"(\w+)"', match[1])) if match else set()
+    failures = [] if retained else ["Missing FINAL_ROSTER in " + ROSTER_CHECKS]
+    for role in sorted(retained - roles):
+        failures.append(f"Missing retained registration: {role}")
+    for role in sorted(roles.intersection(RETIRED_IDS)):
+        failures.append(f"Retired registration: {role}")
+    return failures
+
+
+def audit_graphs(origin, graphs, roles):
     nodes = [skill for graph in graphs for skill in graph["skills"]]
     counts = collections.Counter(skill["role"] for skill in nodes)
     ids = collections.Counter(skill["id"] for skill in nodes)
     failures = []
-    for role in sorted(EXPECTED_ROLES - counts.keys()):
+    for role in sorted(roles - counts.keys()):
         failures.append(f"{origin} missing playable role: {role}")
-    for role in sorted(counts.keys() - EXPECTED_ROLES):
+    for role in sorted(counts.keys() - roles):
         failures.append(f"{origin} unexpected playable role: {role}")
-    for role in sorted(EXPECTED_ROLES & counts.keys()):
+    for role in sorted(roles & counts.keys()):
         if counts[role] != SKILLS_PER_ROLE:
             failures.append(f"{origin} {role} has {counts[role]} candidates; expected {SKILLS_PER_ROLE}")
     for skill_id in sorted(key for key, count in ids.items() if count > 1):
@@ -108,7 +120,8 @@ def main():
     parser.add_argument("--jar", type=pathlib.Path)
     args = parser.parse_args()
     root = args.root.resolve()
-    failures = []
+    roles = set(roster(root))
+    failures = check_registration(roles, (root / ROSTER_CHECKS).read_text(encoding="utf-8"))
     allowed = collections.Counter()
     source_count = 0
     source_resources = {}
@@ -138,8 +151,11 @@ def main():
         allowance = "preserved license records" if license_record else None
         check("source path " + name, name, allowance)
         if path.suffix.lower() in TEXT_SUFFIXES:
-            check("source content " + name, path.read_text(encoding="utf-8-sig"),
-                  allowance or ALLOWED_SOURCE_CONTENT.get(name))
+            text = path.read_text(encoding="utf-8-sig")
+            if path.suffix.lower() == ".bbmodel":
+                # A base64 texture may coincidentally spell an ID. Keep all editable names and paths.
+                text = EMBEDDED_PNG.sub("", text)
+            check("source content " + name, text, allowance or ALLOWED_SOURCE_CONTENT.get(name))
         for resource_prefix in ("src/main/resources/", "src/generated/resources/"):
             if name.startswith(resource_prefix):
                 resource = name[len(resource_prefix):]
@@ -148,7 +164,7 @@ def main():
                     source_edges.update(asset_references(resource, json.loads(path.read_text(encoding="utf-8-sig"))))
     graphs = (json.loads(path.read_bytes()) for key, path in source_resources.items()
               if key.startswith(GRAPH_PREFIX) and key.endswith(".json"))
-    failures.extend(audit_graphs("source", graphs))
+    failures.extend(audit_graphs("source", graphs, roles))
     for origin, target in sorted(source_edges):
         if target not in source_resources:
             failures.append(f"source resource reference {origin} -> missing {target}")
@@ -175,14 +191,14 @@ def main():
                     jar_edges.update(asset_references(name, json.loads(jar.read(entry).decode("utf-8-sig"))))
                 if name.startswith(GRAPH_PREFIX) and name.endswith(".json"):
                     graphs.append(json.loads(jar.read(entry)))
-            failures.extend(audit_graphs("JAR", graphs))
+            failures.extend(audit_graphs("JAR", graphs, roles))
             for origin, target in sorted(jar_edges):
                 if target not in jar_names:
                     failures.append(f"JAR resource reference {origin} -> missing {target}")
 
     if failures:
         raise SystemExit("FAIL: roster and resource audit\n" + "\n".join(failures))
-    print(f"PASS: {len(EXPECTED_ROLES)} formal roles / {len(EXPECTED_ROLES) * SKILLS_PER_ROLE} unique candidates"
+    print(f"PASS: {len(roles)} formal roles / {len(roles) * SKILLS_PER_ROLE} unique candidates"
           f", {SKILLS_PER_ROLE} per role" + (" in source and release JAR" if args.jar else " in source"))
     print(f"PASS: retired-character source/tool/asset scan ({source_count} files)"
           + (f" and release JAR scan ({jar_count} entries)" if args.jar else ""))
