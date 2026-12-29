@@ -37,10 +37,10 @@ public final class QianyaHeldView {
             float wristPitch, float wristYaw, float wristRoll) {
         public static final RigPose IDLE = new RigPose(
                 0.16f, 0.05f, -0.02f,
-                -0.44f, 0.18f, 0.26f,
+                -0.68f, 0.14f, 0.28f,
                 -0.46f, 0.18f, -0.18f,
                 0.14f,
-                0.34f, 0.12f, 0.14f);
+                0.12f, 0.06f, 0.08f);
 
         public RigPose lerp(RigPose o, float k) {
             return new RigPose(
@@ -72,39 +72,39 @@ public final class QianyaHeldView {
         float f = (float) Math.clamp(formWeight, 0.0, 1.0);
         float s = (float) Math.clamp(sprintWeight, 0.0, 1.0);
 
-        // Predator ready baseline: relaxed outer-right diagonal carry keeping face & chest ornament clear;
+        // Predator ready baseline: chitin claw-arm poised forward-outward (clears ground & chest cleanly);
         // deepens into hunched prowler stance during full metamorphosis.
         RigPose ready = new RigPose(
                 0.16f + 0.06f * f,
                 0.05f + 0.10f * f + breath * 0.014f,
                 -0.02f,
-                -0.44f - 0.12f * f + breath * 0.03f,
-                0.18f + 0.12f * f,
-                0.26f + 0.14f * f,
+                -0.68f - 0.14f * f + breath * 0.03f,
+                0.14f + 0.10f * f,
+                0.28f + 0.14f * f,
                 -0.46f - 0.22f * f - breath * 0.025f,
                 0.18f - 0.16f * f,
                 -0.18f - 0.16f * f,
                 0.14f + 0.08f * f,
-                0.34f + 0.08f * f,
                 0.12f + 0.06f * f,
-                0.14f + 0.10f * f);
+                0.06f + 0.04f * f,
+                0.08f + 0.06f * f);
 
-        // Aerodynamic hunter sprint: torso pitched forward, Qianya swept cleanly backward outside thigh.
+        // Aerodynamic hunter sprint: torso pitched forward, chitin claw-arm swept cleanly back outside hip.
         float runWave = (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 0.10f - runWave * 0.08f,
                 0.30f + 0.06f * f,
                 -0.03f,
-                0.44f + runWave * 0.20f,
-                0.22f,
-                0.38f,
+                0.58f + runWave * 0.18f,
+                0.20f,
+                0.44f,
                 -0.68f - runWave * 0.42f,
                 -0.14f,
                 -0.22f,
                 0.20f,
-                -0.52f,
-                0.16f,
-                -0.22f);
+                -0.12f,
+                0.06f,
+                -0.08f);
 
         RigPose base = ready.lerp(sprint, s);
 
@@ -460,11 +460,11 @@ public final class QianyaHeldView {
         model.body.xRot = crouchXRot + bodyPitch;
         model.body.zRot = bodyRoll;
 
-        // Waist-pivoted torso shift keeping hip seam closed and shoulders welded to torso.
-        float waistDz = -10.0f * Mth.sin(bodyPitch);
-        float waistDy = 10.0f * (1.0f - Mth.cos(bodyPitch));
-        float waistDx = 10.0f * Mth.sin(bodyRoll);
+        // Waist-pivoted torso shift (exact 12 px height) keeping hip seam closed and shoulders welded to torso.
         float ageScale = state.ageScale > 0f ? state.ageScale : 1.0f;
+        float waistDz = -12.0f * Mth.sin(bodyPitch) * ageScale;
+        float waistDy = 12.0f * (1.0f - Mth.cos(bodyPitch)) * ageScale;
+        float waistDx = 12.0f * Mth.sin(bodyRoll) * ageScale;
 
         model.body.x = waistDx;
         model.body.y = (state.isCrouching ? 3.2f : 0f) + waistDy;
@@ -553,38 +553,46 @@ public final class QianyaHeldView {
         boolean left = arm == HumanoidArm.LEFT;
         float sign = left ? -1f : 1f;
         boolean jawsOpen = track.jawsOpen(now, transformed);
+        boolean slim = actor instanceof net.minecraft.client.player.AbstractClientPlayer ap
+                && ap.getSkin().model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
 
         stack.pushPose();
         try {
             model.translateToHand(state, arm, stack);
-            // Match vanilla ItemInHandLayer hand palm frame, then apply dynamic wrist pose.
-            stack.rotate(Axis.XP.rotationDegrees(-90.0f));
-            stack.rotate(Axis.YP.rotationDegrees(180.0f));
-            stack.translate(sign / 16.0f, 0.125f, -0.625f);
-            stack.rotate(Axis.YP.rotation(rig.wristYaw * sign));
-            stack.rotate(Axis.ZP.rotation(rig.wristRoll * sign));
-            stack.rotate(Axis.XP.rotation(rig.wristPitch));
+            // Qianya IS Yinzhe's transformed chitin forearm & living claw-hand (not a gripped weapon):
+            // center directly on the lower forearm axis (+Y down the arm), seamlessly emerging from the
+            // upper sleeve (y = 4.2 px), encasing the entire wrist/hand (y = 10.4 px), and extending the
+            // twin mandibles straight forward along +Y_bone with only subtle organic carpal flex.
+            float armCenterX = (left ? 1f : -1f) * (slim ? 0.5f : 1.0f) / 16.0f;
+            stack.translate(armCenterX, 8.15f / 16.0f, 0.0f);
+
+            // Subtle organic carpal flex (strictly bounded so the claw stays unified with the forearm).
+            float flexPitch = Math.clamp(rig.wristPitch * 0.16f, -0.18f, 0.18f);
+            float flexYaw = Math.clamp(rig.wristYaw * 0.18f, -0.20f, 0.20f);
+            float flexRoll = Math.clamp(rig.wristRoll * 0.20f, -0.22f, 0.22f);
+            stack.rotate(Axis.XP.rotation(flexPitch));
+            stack.rotate(Axis.YP.rotation(sign * (Mth.HALF_PI + flexYaw)));
+            stack.rotate(Axis.ZP.rotation(sign * flexRoll));
+
+            // Positive-determinant forearm-collinear scale: model +Y extends along bone +Y (down arm);
+            // Z scale sheaths the full 4 px wide (or 3 px slim) hand cleanly with zero skin z-fighting.
+            float sx = 0.92f;
+            float sy = 0.86f;
+            float sz = slim ? 0.98f : 1.14f;
+            stack.scale(sx, sy, sz);
 
             ItemStack mesh = item.copy();
             if (jawsOpen) {
                 mesh.set(DataComponents.ITEM_MODEL, Identifier.parse("myriad:qianya_open"));
             }
-            ItemDisplayContext ctx = left
-                    ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND
-                    : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
-            ClientItemRenderer.submit(actor, mesh, ctx, stack, collector, light);
+            ClientItemRenderer.submit(actor, mesh, ItemDisplayContext.NONE, stack, collector, light);
 
-            // Render crawling baby Gu beetle on third-person Qianya during inspect!
+            // Render crawling baby Gu beetle directly inside Qianya's open jaw channel during inspect.
             if (inspectU > 0.22 && inspectU < 0.82 && mc.player.distanceToSqr(actor) <= 24.0 * 24.0) {
                 var bug = QianyaKinematics.sampleInspectBug(inspectU, reduced);
                 if (bug.visible()) {
                     stack.pushPose();
                     try {
-                        // Item thirdperson display rotates ~82 deg around Y and scales 0.87; place bug cleanly in front of open jaws.
-                        stack.translate(0.0f, -0.06f, 0.06f);
-                        stack.rotate(Axis.XP.rotationDegrees(12.0f));
-                        stack.rotate(Axis.YP.rotationDegrees(left ? 82.0f : -82.0f));
-                        stack.scale(0.87f, 0.87f, 0.87f);
                         stack.translate(bug.localOffset().x * sign, bug.localOffset().y, bug.localOffset().z);
                         stack.rotate(Axis.YP.rotation(bug.yawRad() * sign));
                         stack.rotate(Axis.XP.rotation(bug.pitchRad()));

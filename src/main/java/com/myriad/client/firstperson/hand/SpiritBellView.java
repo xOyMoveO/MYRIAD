@@ -52,27 +52,37 @@ public final class SpiritBellView {
 
     private SpiritBellView() {}
 
-    public static boolean isYunshengLocal(Minecraft mc) {
+    public static boolean isYunshengActor(Minecraft mc) {
         if (mc == null || mc.level == null || mc.player == null || !ClientDataHolder.modEnabled()
                 || !mc.player.isAlive() || mc.player.isSpectator()
-                || mc.getCameraEntity() != mc.player
-                || !mc.options.getCameraType().isFirstPerson()
                 || RespawnSpectatorView.isActive()
-                || ClientDataHolder.syncedCounter("hero_respawn") > 0
-                || mc.gui.screen() != null
-                || mc.player.isUsingItem()
-                || (mc.gameMode != null && mc.gameMode.isDestroying())) {
+                || ClientDataHolder.syncedCounter("hero_respawn") > 0) {
             return false;
         }
         return "yunsheng".equalsIgnoreCase(ClientDataHolder.characterId())
                 && mc.player.getMainHandItem().is(ModItems.YUNSHENG_BELL.get());
     }
 
+    public static boolean isYunshengLocal(Minecraft mc) {
+        return isYunshengActor(mc)
+                && mc.getCameraEntity() == mc.player
+                && mc.options.getCameraType().isFirstPerson()
+                && mc.gui.screen() == null
+                && !mc.player.isUsingItem()
+                && (mc.gameMode == null || !mc.gameMode.isDestroying());
+    }
+
     private static void attach(Minecraft mc) {
         if (owner == mc.player && world == mc.level) return;
-        reset();
+        if (owner != null && (world != mc.level || owner != mc.player)) {
+            SpiritBellPoseTracker.clearOwner(owner.getId());
+        }
         owner = mc.player;
         world = mc.level;
+        inspectSoundStage = 0;
+        chorusChimeBeat = 0;
+        camPitch = camYaw = camRoll = 0f;
+        lastCamNanos = 0L;
     }
 
     public static void reset() {
@@ -110,13 +120,12 @@ public final class SpiritBellView {
         var mc = Minecraft.getInstance();
         if (mc.player == null || cue.owner() != mc.player.getId()) return;
         if (!mc.player.getMainHandItem().is(ModItems.YUNSHENG_BELL.get())) return;
-        attach(mc);
         SpiritBellPoseTracker.receiveLegacyCue(cue, mc.player);
     }
 
     public static void tick() {
         var mc = Minecraft.getInstance();
-        if (!isYunshengLocal(mc)) {
+        if (!isYunshengActor(mc)) {
             if (owner != null) {
                 clearOwner(owner.getId());
             }

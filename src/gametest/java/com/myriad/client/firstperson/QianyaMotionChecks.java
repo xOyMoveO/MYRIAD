@@ -96,6 +96,18 @@ public final class QianyaMotionChecks {
         a.assertTrue(Math.abs(tp1.bodyYaw() - tp2.bodyYaw()) > 0.50f, "TP 1st vs 2nd hit twist opposite directions");
         a.assertTrue(tp3.bodyPitch() > tp1.bodyPitch() + 0.05f, "TP 3rd hit lunges forward");
         a.assertTrue(tp4.mainX() < -1.80f, "TP 4th hit raises jaws high before slam");
+
+        // 4. FP sprint -> attack smooth blend continuity (no 1-frame snap when attacking out of sprint).
+        var tr = new QianyaPoseTracker.Track();
+        tr.stepWeights(10.0, true, false);
+        var beforeAttack = QianyaKinematics.compose(QianyaKinematics.Pose.ZERO, tr.sprintWeight, 0.0,
+                0.0, -1.0, 0.0, 0.0, 0.0, 1.0f, false);
+        tr.stepWeights(10.25, false, false);
+        var onAttack0 = QianyaKinematics.compose(QianyaKinematics.sampleMove(Move.FIRST, 0.02), tr.sprintWeight, 0.0,
+                0.0, -1.0, 0.0, 0.0, 0.0, 1.0f, false);
+        a.assertTrue(tr.sprintWeight > 0.70, "Qianya sprint weight decays smoothly on attack entry: " + tr.sprintWeight);
+        a.assertTrue(beforeAttack.grip().distance(onAttack0.grip()) < 0.08f,
+                "Qianya FP sprint -> attack has no frame-0 position snap: dist=" + beforeAttack.grip().distance(onAttack0.grip()));
     }
 
     private static void assertMirrored(ClientAssertions a, String label,

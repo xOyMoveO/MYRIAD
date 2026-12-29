@@ -288,6 +288,11 @@ public final class QinuoState {
                 : rifle && gun == Gun.RAIL ? WeaponPosePayload.Move.CANNON_SHOT
                 : WeaponPosePayload.Move.CANNON_BASIC;
         WeaponPosePayload.play(p, shotMove, shotMove == WeaponPosePayload.Move.CANNON_SHOT ? 6 : 4);
+        if (rifle && mag.loading()) {
+            // Last round emptied the magazine and mag.fire() silently began reloading: broadcast reload cue & audio.
+            OrbitView.sound(this, "reload", .44f, 1f);
+            WeaponPosePayload.play(p, WeaponPosePayload.Move.CALIBRATE, gun.reload);
+        }
         lastShot = now();
         Vec3 aim = p.getLookAngle();
         if (rifle) {

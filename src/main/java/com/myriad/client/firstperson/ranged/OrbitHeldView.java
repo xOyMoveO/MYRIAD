@@ -106,8 +106,12 @@ public final class OrbitHeldView {
             bodyY -= sign * 0.055f * kick;
         }
 
-        // Reload animation (distinct side-cant rifle + offhand mag drop/draw/slap)
-        double reloadProg = track.progress(track.reloadStartTime, track.reloadDuration, now);
+        // Reload animation (distinct side-cant rifle + offhand mag drop/draw/slap),
+        // sharing unified tracker progress so empty-mag auto-reload and smooth early-reload finish stay synced.
+        var localView = actor == Minecraft.getInstance().player ? QinuoClient.view() : null;
+        double reloadProg = track.sampleReloadProgress(now,
+                localView != null ? localView.reload() : 0,
+                localView != null ? localView.source() : 0, partial);
         if (armorLock < 0.25f && reloadProg > 0.0) {
             float env = (float) (OrbitRifleKinematics.smooth(reloadProg / 0.15)
                     * (1.0 - OrbitRifleKinematics.smooth((reloadProg - 0.84) / 0.16)));
@@ -433,7 +437,10 @@ public final class OrbitHeldView {
         if (track == null) return false;
         float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);
         double now = actor.tickCount + partial;
-        double reloadProg = track.progress(track.reloadStartTime, track.reloadDuration, now);
+        var localView = actor == mc.player ? QinuoClient.view() : null;
+        double reloadProg = track.sampleReloadProgress(now,
+                localView != null ? localView.reload() : 0,
+                localView != null ? localView.source() : 0, partial);
         double inspProg = track.inspectProgress(now);
         if (reloadProg <= 0.0 && inspProg <= 0.0) return false;
 

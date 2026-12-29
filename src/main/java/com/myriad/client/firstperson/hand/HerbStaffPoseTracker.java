@@ -259,6 +259,12 @@ public final class HerbStaffPoseTracker {
                 prevProgress = cur.progress();
                 blendStart = now;
                 blendSpan = span;
+            } else if (sprintBlend > 0.01) {
+                // Capture entry blend window from sprint pose so sprinting into attacks never snaps.
+                prevAction = null;
+                prevProgress = 0.0;
+                blendStart = now;
+                blendSpan = Math.max(span, 2.4);
             } else {
                 prevAction = null;
                 prevProgress = 0.0;
@@ -331,13 +337,14 @@ public final class HerbStaffPoseTracker {
             double dt = Math.clamp(now - lastUpdate, 0.0, 2.5);
             if (dt > 1e-6) {
                 lastUpdate = now;
-                double sprintTarget = sprinting ? 1.0 : 0.0;
-                double sAlpha = 1.0 - Math.exp(-dt * (sprinting ? 0.42 : 0.34));
-                sprintBlend += (sprintTarget - sprintBlend) * sAlpha;
-                if (sprintBlend < 1e-4) sprintBlend = 0.0;
-                if (sprintBlend > 0.9999) sprintBlend = 1.0;
-
                 boolean currentlyActive = isActiveAt(now);
+                double sprintTarget = (sprinting && !currentlyActive) ? 1.0 : 0.0;
+                double sRate = sprintTarget > sprintBlend ? 0.42 : (currentlyActive ? 0.85 : 0.34);
+                double sAlpha = 1.0 - Math.exp(-dt * sRate);
+                sprintBlend += (sprintTarget - sprintBlend) * sAlpha;
+                if (sprintBlend < 1e-4 && sprintTarget == 0.0) sprintBlend = 0.0;
+                if (sprintBlend > 0.9999 && sprintTarget == 1.0) sprintBlend = 1.0;
+
                 double microTarget = currentlyActive ? MICRO_ACTIVE_FLOOR : 1.0;
                 double mAlpha = 1.0 - Math.exp(-dt * (currentlyActive ? 0.55 : 0.28));
                 microWeight += (microTarget - microWeight) * mAlpha;
@@ -399,7 +406,7 @@ public final class HerbStaffPoseTracker {
             double blend = 1.0;
             Action pAct = prevAction;
             double pProg = prevProgress;
-            if (pAct != null && Double.isFinite(blendStart)) {
+            if (Double.isFinite(blendStart)) {
                 double u = (now - blendStart) / Math.max(0.5, blendSpan);
                 if (u >= 1.0) {
                     pAct = null;
@@ -412,8 +419,7 @@ public final class HerbStaffPoseTracker {
                 pAct = null;
             }
 
-            double effSprint = (activeAct != null || inspProg > 0.0) ? sprintBlend * 0.15 : sprintBlend;
-            return new Snapshot(activeAct, prog, pAct, pProg, blend, inspProg, effSprint, microWeight, hitPulse, releaseAge, now);
+            return new Snapshot(activeAct, prog, pAct, pProg, blend, inspProg, sprintBlend, microWeight, hitPulse, releaseAge, now);
         }
 
         private boolean isActiveAt(double now) {

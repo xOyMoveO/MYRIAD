@@ -233,8 +233,12 @@ public final class OperaPoseTracker {
                     accumulatedFreeze += hitStopDuration * 0.88;
                     hitStopDuration = 0.0;
                 }
-                double kSprint = 1.0 - Math.exp(-dt * 0.34);
-                sprintWeight += ((sprinting ? 1.0 : 0.0) - sprintWeight) * kSprint;
+                boolean combatOrInspect = isActionLive(now) || (inspectStart > -500.0 && now >= inspectStart && now < inspectStart + INSPECT_TICKS);
+                double targetSprint = (sprinting && !combatOrInspect) ? 1.0 : 0.0;
+                double sprintRate = targetSprint > sprintWeight ? 0.34 : (combatOrInspect ? 0.85 : 0.38);
+                double kSprint = 1.0 - Math.exp(-dt * sprintRate);
+                sprintWeight += (targetSprint - sprintWeight) * kSprint;
+                if (sprintWeight < 1e-4 && targetSprint == 0.0) sprintWeight = 0.0;
                 double kVeil = 1.0 - Math.exp(-dt * 0.38);
                 veilWeight += ((veiled ? 1.0 : 0.0) - veilWeight) * kVeil;
                 double kSwap = 1.0 - Math.exp(-dt * 0.55);
@@ -242,7 +246,8 @@ public final class OperaPoseTracker {
                 lastWei = wei;
                 lastSampleTime = now;
             } else if (!Double.isFinite(lastSampleTime)) {
-                sprintWeight = sprinting ? 1.0 : 0.0;
+                boolean combatOrInspect = isActionLive(now) || (inspectStart > -500.0 && now >= inspectStart && now < inspectStart + INSPECT_TICKS);
+                sprintWeight = (sprinting && !combatOrInspect) ? 1.0 : 0.0;
                 veilWeight = veiled ? 1.0 : 0.0;
                 swapWeight = Math.clamp(swapPulse, 0.0, 1.0);
                 lastWei = wei;

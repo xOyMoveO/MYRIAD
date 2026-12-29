@@ -88,24 +88,16 @@ public final class OrbitRifleView {
         boolean armorVisible = v.mode() == 3 || v.assembly() > 0 || armorLock > 0.02;
         boolean rifleVisible = v.mode() != 3;
 
-        double sprintBlend = track.sampleSprint(time, p.isSprinting());
         double shotAge = track.age(track.shotStartTime, time);
         // Fallback if server recoil arrived before payload
         if (!Double.isFinite(shotAge) && v.recoil() > 0) {
             shotAge = Math.max(0.0, (4.0 - v.recoil()) + partial);
         }
 
-        // Continuous reload progress combining tracker start time with authoritative reload state.
-        boolean reloading = v.reload() > 0;
-        double reloadProg = 0.0;
-        if (reloading) {
-            double totalReload = OrbitRules.Gun.values()[v.source()].reload;
-            if (Double.isFinite(track.reloadStartTime) && time >= track.reloadStartTime) {
-                reloadProg = Math.clamp((time - track.reloadStartTime) / Math.max(1.0, track.reloadDuration), 0.0, 0.999);
-            } else {
-                reloadProg = Math.clamp((v.reload() - 1.0 + partial) / Math.max(1.0, totalReload), 0.0, 0.999);
-            }
-        }
+        // Continuous reload progress combining tracker start time, authoritative reload state,
+        // and smooth fast-forward completion when active/perfect reload ends early.
+        double reloadProg = track.sampleReloadProgress(time, v.reload(), v.source(), partial);
+        boolean reloading = reloadProg > 0.0;
 
         double inspectProg = (v.mode() == 0 && v.assembly() == 0 && !reloading) ? track.inspectProgress(time) : 0.0;
         double wFirstProg = track.progress(track.wFirstStart, track.wFirstDuration, time);
@@ -114,6 +106,12 @@ public final class OrbitRifleView {
         if (v.mode() == 3 && wFirstProg <= 0.0 && wSecondProg <= 0.0 && v.w() > 68) {
             wSecondProg = Math.clamp((80.0 - v.w() + partial) / 12.0, 0.0, 0.999);
         }
+
+        boolean wantSprint = p.isSprinting() && !reloading && inspectProg <= 0.0 && shotAge >= 4.5
+                && v.assembly() == 0 && wFirstProg <= 0.0 && wSecondProg <= 0.0
+                && track.progress(track.qChargeStart, track.qChargeDuration, time) <= 0.0
+                && track.progress(track.rChargeStart, track.rChargeDuration, time) <= 0.0;
+        double sprintBlend = track.sampleSprint(time, wantSprint);
 
         boolean active = inspectProg > 0.0 || reloading || shotAge < 5.0 || v.assembly() > 0
                 || track.progress(track.qChargeStart, track.qChargeDuration, time) > 0.0

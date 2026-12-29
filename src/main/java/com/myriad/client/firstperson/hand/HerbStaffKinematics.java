@@ -218,8 +218,10 @@ public final class HerbStaffKinematics {
             }
         }
 
-        if (snap.prevAction() != null && snap.blend() < 0.999) {
-            Pose prev = evalAction(snap.prevAction(), snap.prevProgress(), snap.time());
+        if (snap.blend() < 0.999) {
+            Pose prev = snap.prevAction() != null
+                    ? evalAction(snap.prevAction(), snap.prevProgress(), snap.time())
+                    : base;
             current = prev.toward(current, snap.blend());
         }
         return current;

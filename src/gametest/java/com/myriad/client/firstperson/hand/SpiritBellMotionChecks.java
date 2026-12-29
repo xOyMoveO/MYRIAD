@@ -171,6 +171,17 @@ public final class SpiritBellMotionChecks {
         Snapshot stunned = tr.sample(15.0, false, true);
         a.assertTrue(stunned.action() == Action.NONE && stunned.inspectProgress() < 0.0,
                 "g1_stun immediately clears active skill and inspect");
+
+        // FP sprint -> attack smooth blend continuity: attacking directly out of sprint blends from sprint base.
+        Track sp = new Track();
+        for (int i = 0; i <= 16; i++) sp.sample(30.0 + i * 0.5, true, false);
+        Snapshot spSnap = sp.sample(38.0, true, false);
+        Pose spPose = SpiritBellKinematics.samplePose(spSnap, 38.0, true);
+        sp.beginAction(Action.BASIC_1, 38.0, 8.2, 46.2, 0.0);
+        Snapshot atkSnap = sp.sample(38.1, true, false);
+        Pose atkPose = SpiritBellKinematics.samplePose(atkSnap, 38.1, true);
+        a.assertTrue(atkSnap.blendAlpha() < 0.25 && spPose.grip().distanceTo(atkPose.grip()) < 0.05,
+                "Yunsheng FP sprint -> attack smoothly blends from sprint pose: dist=" + spPose.grip().distanceTo(atkPose.grip()));
     }
 
     private static void verifyThirdPersonRigAndSeparation(ClientAssertions a) {

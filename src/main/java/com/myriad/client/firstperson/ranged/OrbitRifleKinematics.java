@@ -138,9 +138,9 @@ public final class OrbitRifleKinematics {
         double x = baseX, y = baseY, z = baseZ;
         double pitch = basePitch, yaw = baseYaw, roll = baseRoll;
 
-        // Tactical low-ready sprint carry (suppressed during shooting, reload, inspect, or armor).
-        double combatSuppress = (in.reloading() || in.inspectProgress() > 0.0 || in.shotAge() < 4.5) ? 0.0 : 1.0;
-        double sp = smoother(in.sprintBlend()) * combatSuppress;
+        // Tactical low-ready sprint carry (smoothly decayed by tracker on combat/reload/inspect entry
+        // so sprinting directly into shooting never snaps abruptly).
+        double sp = smoother(in.sprintBlend());
         if (sp > 1e-4) {
             double strideX = Math.sin(in.walkPos()) * in.walkSpeed() * motion;
             double strideY = Math.abs(Math.cos(in.walkPos())) * in.walkSpeed() * motion;

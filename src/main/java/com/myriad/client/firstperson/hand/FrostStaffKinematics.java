@@ -207,12 +207,13 @@ public final class FrostStaffKinematics {
 
             // E-A Absolute Zero 17t windup hold: progressive inward compression + crystalline tremor.
             case IAI_GUARD -> {
+                double enter = smooth(p / 0.22);
                 double c = smooth(chargeProg);
                 double tremor = reduced ? 0.0 : Math.sin(clock * 2.4) * (0.005 + 0.013 * c);
                 StaffPose start = pose(0.52, -0.56, -1.12, 0.06, 0.80, -0.60, -0.04, 0.68f, 0.24f, COL_DEEP);
                 StaffPose peak = pose(0.36 + tremor, -0.66 - 0.03 * c, -1.22,
                         -0.24 + tremor * 2.0, 0.58, -0.78, 0.42, 1.00f, 0.72f, COL_LANCE);
-                yield start.lerp(peak, c);
+                yield base.lerp(start.lerp(peak, c), enter);
             }
 
             // E-A Absolute Zero release: instant sovereign drop -> heavy vertical ground-slam plant!

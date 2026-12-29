@@ -20,8 +20,60 @@ public final class OrbitMotionChecks {
     public static void verify(ClientAssertions a) {
         verifyRifleIdleSprintAndMirror(a);
         verifyReloadRecoilAndInspect(a);
+        verifyEarlyReloadAndSprintToAttackContinuity(a);
         verifyArmorFramingAndMoves(a);
         verifyDynamicQuads(a);
+    }
+
+    private static void verifyEarlyReloadAndSprintToAttackContinuity(ClientAssertions a) {
+        // 1. Active/perfect early reload (MARK_TICK / v.reload -> 0 at ~60%) must smoothly fast-forward
+        //    to 1.0 instead of hard-cutting back to 0.0 mid-cant!
+        var track = new com.myriad.client.firstperson.ranged.OrbitPoseTracker.Track();
+        double pBefore = track.sampleReloadProgress(19.0, 20, 0, 0f);
+        a.assertTrue(pBefore > 0.50 && pBefore < 0.72,
+                "Authoritative local reload initializes smoothly without CALIBRATE: p=" + pBefore);
+        track.beginReloadFinish(19.0, pBefore, 5.5);
+        double prevP = pBefore;
+        double maxStepJump = 0.0;
+        var prevPose = OrbitRifleKinematics.sampleRifle(new RifleInput(0, false, false, 0, 0, 0, 0,
+                Double.POSITIVE_INFINITY, 0, 0, Double.POSITIVE_INFINITY,
+                pBefore, true, 0.0, Double.POSITIVE_INFINITY, false,
+                Double.POSITIVE_INFINITY, 0, 0, 0, 0));
+        for (int i = 1; i <= 24; i++) {
+            double t = 19.0 + i * 0.25;
+            double p = track.sampleReloadProgress(t, 0, 0, 0f);
+            if (p > 0.0) {
+                a.assertTrue(p >= prevP - 1e-6, "Early reload fast-forward stays monotonic: " + prevP + " -> " + p);
+                prevP = p;
+            }
+            var curPose = OrbitRifleKinematics.sampleRifle(new RifleInput(0, false, false, 0, 0, 0, 0,
+                    Double.POSITIVE_INFINITY, 0, 0, Double.POSITIVE_INFINITY,
+                    p, p > 0.0, t - 19.0, Double.POSITIVE_INFINITY, false,
+                    Double.POSITIVE_INFINITY, 0, 0, 0, 0));
+            double jump = Math.abs(curPose.x() - prevPose.x()) + Math.abs(curPose.y() - prevPose.y())
+                    + Math.abs(curPose.roll() - prevPose.roll());
+            maxStepJump = Math.max(maxStepJump, jump);
+            prevPose = curPose;
+        }
+        a.assertTrue(prevP > 0.92 && track.sampleReloadProgress(26.0, 0, 0, 0f) == 0.0,
+                "Early reload finishes smoothly to upright idle without teleporting (peak=" + prevP + ")");
+        a.assertTrue(maxStepJump < 0.25, "Early reload transition has no abrupt jump (maxJump=" + maxStepJump + ")");
+
+        // 2. Sprint-to-attack transition: shooting directly out of sprint must not snap sprint pose in 1 frame.
+        var spTrack = new com.myriad.client.firstperson.ranged.OrbitPoseTracker.Track();
+        double sp0 = spTrack.sampleSprint(10.0, true);
+        double sp1 = spTrack.sampleSprint(10.25, false); // first frame entering shot
+        var poseSprint = OrbitRifleKinematics.sampleRifle(new RifleInput(0, false, false, sp0, 0, 0, 0,
+                Double.POSITIVE_INFINITY, 0, 0, Double.POSITIVE_INFINITY,
+                0, false, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, false,
+                Double.POSITIVE_INFINITY, 0, 0, 0, 0));
+        var poseShot0 = OrbitRifleKinematics.sampleRifle(new RifleInput(0, false, false, sp1, 0, 0, 0,
+                0.25, 0, 0, Double.POSITIVE_INFINITY,
+                0, false, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, false,
+                Double.POSITIVE_INFINITY, 0, 0, 0, 0));
+        double sprintJump = Math.abs(poseShot0.yaw() - poseSprint.yaw()) + Math.abs(poseShot0.roll() - poseSprint.roll());
+        a.assertTrue(sp1 > 0.70 && sprintJump < 0.25,
+                "Qinuo FP sprint -> shot decays smoothly instead of snapping (sp1=" + sp1 + ", jump=" + sprintJump + ")");
     }
 
     private static void verifyRifleIdleSprintAndMirror(ClientAssertions a) {
