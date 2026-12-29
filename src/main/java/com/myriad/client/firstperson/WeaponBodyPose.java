@@ -64,6 +64,7 @@ public final class WeaponBodyPose {
         com.myriad.client.firstperson.hand.SpiritBellPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.blade.JadeSwordPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.dagger.ShadowDaggerPoseTracker.prune(Minecraft.getInstance());
+        com.myriad.client.firstperson.blade.ThunderBladePoseTracker.prune(Minecraft.getInstance());
     }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
@@ -78,6 +79,7 @@ public final class WeaponBodyPose {
         if(actor.getMainHandItem().is(ModItems.YUNSHENG_BELL.get())) com.myriad.client.firstperson.hand.SpiritBellView.receivePose(p,actor);
         if(actor.getMainHandItem().is(ModItems.LINGYUAN_SWORD.get())) com.myriad.client.firstperson.blade.JadeSwordView.receivePose(p,actor);
         if(actor.getMainHandItem().is(ModItems.YINGCI.get())) com.myriad.client.firstperson.dagger.ShadowDaggerView.receivePose(p,actor);
+        if(actor.getMainHandItem().is(ModItems.LEITINGJIAN.get())) com.myriad.client.firstperson.blade.ThunderBladeView.receivePose(p,actor);
         var t=tracks.get(p.owner());
         if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
@@ -269,17 +271,8 @@ public final class WeaponBodyPose {
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
                 || !(level.getEntity(avatar.id) instanceof LivingEntity actor) || !visible(actor))return;
         var held=actor.getMainHandItem();
-        if (held.is(ModItems.LEITINGJIAN.get()) && ClientDataHolder.modEnabled()
-                && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
-            var cut = com.myriad.client.firstperson.ranged.ThunderSwordMotion.shoulder(
-                    state.swingAnimation, com.myriad.client.LobbyClient.reducedMotion());
-            boolean left = state.mainArm == HumanoidArm.LEFT;
-            var arm = left ? model.leftArm : model.rightArm;
-            float sweep = left ? -cut.sweep() : cut.sweep();
-            model.body.yRot += sweep * .48f;
-            arm.yRot += sweep;
-            arm.zRot -= sweep * .45f;
-            arm.xRot -= cut.lift();
+        if (held.is(ModItems.LEITINGJIAN.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.blade.ThunderBladeHeldView.pose(model, state, actor);
             return;
         }
         boolean warBlade = held.is(ModItems.CHIXIAO_BLADE.get());

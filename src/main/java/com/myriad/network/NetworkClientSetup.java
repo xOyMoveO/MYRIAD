@@ -104,7 +104,7 @@ final class NetworkClientSetup {
         ClientPlayNetworking.registerGlobalReceiver(FlameSkillViewPayload.TYPE,
                 (payload,context)->com.myriad.client.firstperson.heavy.FlameDaoView.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(ThunderSkillViewPayload.TYPE,
-                (payload,context)->com.myriad.client.firstperson.ranged.ThunderSwordView.receive(payload));
+                (payload,context)->com.myriad.client.firstperson.blade.ThunderBladeView.receiveSkillCue(payload));
         ClientPlayNetworking.registerGlobalReceiver(NightWindupPayload.TYPE,
                 (payload, context) -> com.myriad.client.NightWindupSound.receive(payload));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(

@@ -19,14 +19,14 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 
 /** Existing authored textures in a bounded local view layer. Never world-space floating particles. */
-final class ThunderSkillHandRenderer {
+public final class ThunderSkillHandRenderer {
     private static final String[] TEXTURES={"thunder_pixel_slash","thunder_pixel_bolt","thunder_pixel_impact","thunder_pixel_seal","thunder_pixel_corona","thunder_pixel_pillar"};
     private static final Identifier[] IDS=Arrays.stream(TEXTURES).map(n->Identifier.fromNamespaceAndPath("myriad","textures/particle/vfx/"+n+".png")).toArray(Identifier[]::new);
     private ThunderSkillHandRenderer(){}
     private static final Identifier SWORD = Identifier.fromNamespaceAndPath("myriad", "item/tianxing_thunder_longsword");
 
     /** Use the same item pass and depth as the sword, even when hand-pass effects are culled. */
-    static void inlay(HandRenderContext event, PoseStack stack, List<Quad> marks) {
+    public static void inlay(HandRenderContext event, PoseStack stack, List<Quad> marks) {
         if (marks.isEmpty()) return;
         var sprite = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.ITEMS).getSprite(SWORD);
         var emissive = RenderTypes.entityTranslucentEmissive(sprite.atlasLocation());
@@ -44,7 +44,7 @@ final class ThunderSkillHandRenderer {
                 ItemStackRenderState.FoilType.NONE);
     }
 
-    static void submit(HandRenderContext event,PoseStack stack,List<Quad> quads){
+    public static void submit(HandRenderContext event,PoseStack stack,List<Quad> quads){
         if(quads.isEmpty())return;
         var groups=new LinkedHashMap<Integer,List<Quad>>();
         for(var q:quads)groups.computeIfAbsent(q.material(),k->new ArrayList<>()).add(q);

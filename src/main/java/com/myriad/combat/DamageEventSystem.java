@@ -150,7 +150,10 @@ public final class DamageEventSystem {
         if (!(target.level() instanceof ServerLevel level)) return;
         if (pending.directBasic() && event.result().absorbed() == 0) RivetVfx.basicContact(attacker,target,RivetVfx.HERO);
         emitHitBlood(attacker, target, actualDamage, pending.crit(), pending.skill() && !pending.direct());
-        if (!pending.skill()) NightBasicVisuals.confirmed(attacker, target);
+        if (!pending.skill()) {
+            NightBasicVisuals.confirmed(attacker, target);
+            com.myriad.character.skills.tianxing.ThunderBasicVisuals.confirmed(attacker, target);
+        }
         var victim=com.myriad.character.skills.huzuo.TwinState.owner(target);
         if (victim!=null && attacker != victim && !TrainingGround.isTraining(attacker)
                 && GameManager.get() != null
