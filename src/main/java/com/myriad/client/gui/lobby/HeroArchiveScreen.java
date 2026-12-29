@@ -100,8 +100,9 @@ public final class HeroArchiveScreen extends PanelScreen {
         else minecraft.setScreenAndShow(parent);
     }
 
-    private void readPlan(int index) {
+    void readPlan(int index) {
         slot = index;
+        template=-1;
         var plan = journal.plan(hero.getId(), slot);
         planName = plan == null ? label("default", slot + 1).getString() : plan.name();
         branches = plan == null ? 0 : plan.branches();
@@ -297,10 +298,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             case 0 -> overview();
             case 1 -> skills();
             case 2 -> build();
-            case 3 -> {
-                lines(t("timing."+hero.getId()),GOLD);
-                lines(Component.translatable("hero.guide."+hero.getId()),WHITE);
-            }
+            case 3 -> combos();
             case 4 -> lines(label("story." + hero.getId()), WHITE);
             case 6 -> personal();
             case 5 -> {
@@ -560,38 +558,63 @@ public final class HeroArchiveScreen extends PanelScreen {
         if (!value.isBlank()) richLines(value, baseColor, accent, bg, suffix.equals("limit"));
     }
 
-    private void build() {
-        int x = left + 7, w = right - left - 14, y = bodyY;
-        var name = addRenderableWidget(new EditBox(font, x + u(48), y, w - u(48), unit, label("name")));
-        name.setMaxLength(24);
-        name.setValue(planName);
-        name.setResponder(v -> planName = v);
-        addRenderableWidget(Dropdown.button(x, y, u(45), unit, Component.literal((slot + 1) + "/" + HeroJournal.SLOTS),
-                HeroJournal.SLOTS, slot, i -> {
-                    var plan = journal.plan(hero.getId(), i);
-                    return plan == null ? label("default", i + 1) : Component.literal((i + 1) + " · " + plan.name());
-                }, i -> { readPlan(i); refresh(); })).setTooltip(Tooltip.create(label("switch")));
-        int step = Math.clamp((bottom - y - u(41)) / 5, unit + 1, u(29));
-        for (int i = 0; i < 3; i++) {
-            int bit = i;
-            int idx = new int[]{0, 4, 6}[i] + ((branches >> bit) & 1);
-            var a = FirstGroupSkills.node(hero.getId(), idx);
-            var category = Component.translatable("screen.myriad.choose." + CATEGORIES[idx]).getString();
-            action(x, y + step * (i + 1), w, Component.literal(category + "  ·  " + SkillTooltipDescriptions.abilityName(a) + "  ›"),
-                    false, () -> { branches ^= 1 << bit; feedback = ""; refresh(); });
+    private int template=-1;
+    private void combos(){
+        String id=hero.getId();
+        lines(t("entry."+id),GOLD);
+        int n=0;
+        for(String sequence:HeroPlans.guide(id).routes().split(" ")){
+            var steps=new ArrayList<String>();
+            int gate=1;
+            for(char c:sequence.toCharArray()){
+                int i=c-'0';
+                steps.add(HeroPlans.skill(id,i));
+                if(i>=6)gate=4;
+            }
+            lines(HeroPlans.t("combo",++n,Math.max(gate,steps.size()),String.join(" → ",steps)),JADE);
+            for(char c:sequence.toCharArray()){
+                var a=FirstGroupSkills.node(id,c-'0');
+                var flow=Component.translatable(SkillDiagram.key(a.getId())).getString().replace("|"," → ");
+                lines(Component.literal(SkillTooltipDescriptions.abilityName(a)+" · "+flow),MUTED);
+            }
         }
-        String prefix = "screen.myriad.g1.attribute.";
-        addRenderableWidget(Dropdown.button(x, y + step * 4, w, unit,
-                label("attr", Component.translatable(prefix + HeroJournal.ATTRIBUTES.get(attribute))),
-                HeroJournal.ATTRIBUTES.size(), attribute, i -> Component.translatable(prefix + HeroJournal.ATTRIBUTES.get(i)),
-                i -> { attribute = i; feedback = ""; refresh(); }));
-        action(x, y + step * 5, w, label("save"), true, () -> {
-            if (planName.isBlank()) { feedback = "blank"; return; }
-            journal.select(hero.getId(), slot, new HeroJournal.Plan(planName.strip(), branches, attribute));
-            feedback = journal.save() ? "saved" : "error";
-        });
-        bodyY = y + step * 5 + unit + 5;
-        lines(label("plan"), MUTED);
+        lines(t("timing."+id),GOLD);
+        lines(HeroPlans.t("counter",HeroPlans.t("counter."+id)),WHITE);
+        lines(HeroPlans.t("team",HeroPlans.t("team."+id)),JADE);
+        lines(HeroPlans.t("retry"),MUTED);
+    }
+    private void build() {
+        String id=hero.getId();
+        int x=left+7,w=right-left-14,third=w/3;
+        for(int i=0;i<3;i++){
+            int style=i;
+            place("style"+i,ui.button(x+third*i,bodyY,third-2,unit,HeroPlans.t("style"+i),Kind.TAB,()->{
+                template=style;refresh();
+            }).selected(template==i));
+        }
+        bodyY+=unit+3;
+        var saved=journal.plan(id,slot);
+        var plan=template>=0?HeroPlans.official(id,template):saved==null?new HeroJournal.Plan(planName,branches,attribute):saved;
+        place("slots",ui.dropdown(x,bodyY,w/2-2,unit,java.util.stream.IntStream.range(0,HeroJournal.SLOTS).mapToObj(i->{
+            var p=journal.plan(id,i);
+            return Component.literal((journal.active(id)==i?"◆ ":"")+(p!=null&&p.starred()?"★ ":"")+(i+1)+"  "+(p==null?"—":p.name()));
+        }).toList(),slot,i->{template=-1;readPlan(i);refresh();}));
+        place("editor",ui.button(x+w/2+2,bodyY,w/2-2,unit,HeroPlans.t("editor"),Kind.PRIMARY,
+                ()->minecraft.gui.setScreen(new PlanEditor(this,id,slot,plan))));
+        bodyY+=unit+5;
+        lines(Component.literal(plan.name()),GOLD);
+        if(template>=0)lines(HeroPlans.t("why"+template,t("entry."+id)),WHITE);
+        for(int category:new int[]{-1,2,3})lines(Component.literal(HeroPlans.skill(id,plan.index(category))),JADE);
+        lines(HeroPlans.t("priority",HeroPlans.attr(plan.attribute()),HeroPlans.attr(plan.secondary()),
+                HeroPlans.spec(plan.attribute(),plan.spec()),HeroPlans.supply(plan.supply())),WHITE);
+        var route=HeroPlans.route(id,plan);
+        for(int start=1;start<route.size();start+=5){
+            var names=new ArrayList<String>();
+            for(int k=start;k<start+5;k++)names.add(SLOTS[FirstGroupSkills.byId(route.get(k)).index()]);
+            lines(Component.literal("Lv." +start+"–"+(start+4)+"   "+String.join(" → ",names)),JADE);
+        }
+        if(!plan.memo().isBlank())lines(Component.literal(plan.memo()),WHITE);
+        lines(label("plan"),MUTED);
     }
     @Override public void tick() {
         queueStrip.refresh();
@@ -612,7 +635,7 @@ public final class HeroArchiveScreen extends PanelScreen {
     }
     @Override public boolean keyPressed(KeyEvent event) {
         if (wall) return super.keyPressed(event);
-        if (tab != 2) {
+        if (tab != 2 || !compact) {
             if (!compact && (event.key()==InputConstants.KEY_LEFT || event.key()==InputConstants.KEY_RIGHT)) {
                 pageBy(event.key()==InputConstants.KEY_LEFT?-1:1);
                 return true;

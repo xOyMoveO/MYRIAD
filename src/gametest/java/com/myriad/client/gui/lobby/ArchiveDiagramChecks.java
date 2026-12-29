@@ -27,6 +27,32 @@ public final class ArchiveDiagramChecks {
 
     public static void verify(ClientAssertions h) {
         var font = Minecraft.getInstance().font;
+        for(var hero:CharacterType.playableValues()){
+            String role=hero.getId();
+            var routes=HeroPlans.guide(role).routes().split(" ");
+            h.assertTrue(routes.length==3,"Three practice routes per hero");
+            for(int style=0;style<3;style++){
+                var plan=HeroPlans.official(role,style);
+                var path=HeroPlans.route(role,plan);
+                h.assertTrue(path.size()==21,"Twenty legal levels and a passive "+role+" "+style);
+                String code=HeroPlans.encode(role,plan);
+                h.assertTrue(plan.equals(HeroPlans.decode(role,code)) && HeroPlans.decode(role,code+"!") == null
+                        && HeroPlans.decode(role.equals("shuo")?"hanze":"shuo",code)==null,"Code safety "+role);
+                for(char step:routes[style].toCharArray())h.assertTrue(path.contains(
+                        FirstGroupSkills.node(role,step-'0').getId()),"Combo uses only available skills");
+            }
+        }
+        try{
+            var path=java.nio.file.Files.createTempFile("archive-v1",".json");
+            var legacy=new com.google.gson.JsonObject();var plans=new com.google.gson.JsonObject();
+            for(int i=0;i<4;i++)plans.add("shuo/"+i,JsonParser.parseString("{\"name\":\"legacy\",\"branches\":"+i+",\"attribute\":1}"));
+            legacy.add("plans",plans);legacy.add("active",JsonParser.parseString("{\"shuo\":3}"));
+            java.nio.file.Files.writeString(path,legacy.toString());
+            var migrated=HeroJournal.load(path);
+            h.assertTrue(migrated.active("shuo")==3 && HeroJournal.SLOTS==10,"Active slot kept");
+            for(int i=0;i<4;i++)h.assertTrue(migrated.plan("shuo",i).branches()==i,"Legacy slots preserved");
+            java.nio.file.Files.delete(path);
+        }catch(IOException e){throw new AssertionError(e);}
         h.assertTrue(SkillDiagram.layoutText(font, 160, "a||b") == null, "Incomplete route should be hidden");
         h.assertTrue(SkillDiagram.layoutText(font, 160, "") == null, "Missing route should be hidden");
         for (String locale : List.of("zh_cn", "en_us")) {

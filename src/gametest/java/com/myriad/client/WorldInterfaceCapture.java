@@ -217,6 +217,13 @@ final class WorldInterfaceCapture {
         for(var tab:java.util.List.of("overview","skills","build","combos","story","model","personal")){
             ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"archive.myriad."+tab));
             shot(ctx,"archive-"+tab);
+            if(tab.equals("build")){
+                ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.plan.style1"));
+                ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.plan.editor"));
+                shot(ctx,"archive-plan-editor");
+                ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                ctx.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+            }
             if(tab.equals("skills")){
                 for(String action:java.util.List.of("pause","resume","replay","compare"))
                     ctx.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.skill."+action));
