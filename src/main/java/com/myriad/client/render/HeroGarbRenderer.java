@@ -232,7 +232,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.LEITINGJIAN.get())) {
             if (ClientPreferences.Option.TIANXING_COSMETICS.on()) {
-                renderTianxing(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderTianxing(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.LINGYUAN_SWORD.get())) {
             if (ClientPreferences.Option.LINGYUAN_COSMETICS.on()) {
@@ -451,11 +451,12 @@ public final class HeroGarbRenderer {
     // =========================================================================
     private static void renderTianxing(
             PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
-            boolean local, boolean reduced, double distance,
+            float partial, boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.LEITINGJIAN.get(), "tianxing_garb_", stack, out, light);
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+        var dir = com.myriad.client.firstperson.blade.ThunderBladePoseTracker.garbDirective(p, partial);
 
         int wedges = local ? Math.clamp(ClientDataHolder.syncedCounter(ThunderCircuit.WEDGE_COUNTER_KEY), 0, 2) : 0;
         int paStacks = local ? Math.clamp(ClientDataHolder.syncedCounter(ThunderCircuit.PA_STACKS_KEY), 0, 2) : 0;
@@ -464,7 +465,8 @@ public final class HeroGarbRenderer {
         float motion = reduced ? 0f : 1f;
         if (!hasHelmet) {
             float hairPitch = 0.14f + motion * (0.58f * f.speed() + 0.32f * f.dashWeight()
-                    + 0.22f * f.land() + 0.18f * f.stop() + 0.05f * (float) Math.sin(f.clock() * 0.24f));
+                    + 0.22f * f.land() + 0.18f * f.stop() + dir.hairKick()
+                    + 0.05f * (float) Math.sin(f.clock() * 0.24f));
             float hairRoll = motion * (f.ribbonLag() * 0.44f);
             kit.part(model.head, "clasp", 0f, -6.75f, 4.25f, 0f, 0f, 0f, 1f, 1f);
             kit.part(model.head, "ponytail", 0f, -6.75f, 4.25f, hairPitch, 0f, hairRoll, 1f, 1f);
@@ -474,21 +476,25 @@ public final class HeroGarbRenderer {
         }
 
         // Dynamic spinning & floating Thunder Conductor Wheel behind back.
+        // Uses monotonic PhaseIntegrator to prevent phase-multiplication twitching on energy/speed changes.
         float energy = Math.clamp(
                 paStacks * 0.25f + (pbReady ? 0.55f : 0f) + f.guardWeight() * 0.85f
                         + f.chargeWeight() * 0.90f + f.ultWeight() * 1.0f + f.burstWeight() * 0.70f,
                 0f, 1.4f);
-        float spinRate = 0.045f + 0.095f * energy + 0.04f * f.swingPulse();
-        float wheelSpin = reduced ? (pbReady || f.ultWeight() > 0.05f ? 0.785f : 0f) : f.clock() * spinRate;
+        float spinRate = 0.045f + 0.095f * energy + 0.04f * f.swingPulse() + dir.wheelSpinBoost();
+        float wheelSpin = reduced ? (pbReady || f.ultWeight() > 0.05f ? 0.785f : 0f)
+                : HeroGarbMotion.advancePhase(p, 0, partial, spinRate);
         float bob = reduced ? 0f : 0.45f * (float) Math.sin(f.clock() * 0.16f);
-        float wheelScale = 0.92f + 0.16f * Math.max(f.guardWeight(), f.ultWeight()) + 0.08f * f.burstWeight();
+        float wheelScale = 0.92f + 0.16f * Math.max(f.guardWeight(), f.ultWeight())
+                + 0.08f * f.burstWeight() + dir.wheelScaleBoost();
         float wheelPitch = motion * (0.12f * f.speed() + 0.10f * f.dashWeight());
         float wheelYaw = motion * (-f.capeLag() * 0.22f);
         kit.part(model.body, "ring", 0f, 3.0f + bob, 4.5f + 0.6f * f.guardWeight(),
                 wheelPitch, wheelYaw, wheelSpin, wheelScale, wheelScale);
 
         float coatPitch = 0.08f + motion * (0.50f * f.speed() + 0.35f * f.dashWeight()
-                + 0.22f * f.stop() + 0.15f * f.land() + 0.04f * (float) Math.sin(f.clock() * 0.20f));
+                + 0.22f * f.stop() + 0.15f * f.land() + dir.coatFlare()
+                + 0.04f * (float) Math.sin(f.clock() * 0.20f));
         float coatRoll = motion * (f.capeLag() * 0.30f);
         kit.part(model.body, "coat", 0f, 5.5f, 2.5f, coatPitch, 0f, coatRoll, 1f, 1f);
 
@@ -498,7 +504,7 @@ public final class HeroGarbRenderer {
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
         if (distance <= 26.0) {
-            var quads = tianxingDynamicQuads(f, wedges, paStacks, pbReady, wheelSpin, bob, wheelScale, reduced);
+            var quads = tianxingDynamicQuads(f, wedges, paStacks, pbReady, wheelSpin, bob, wheelScale, reduced, dir.arcIntensity());
             submitBoneQuads(model.body, quads, stack, out);
         }
     }
@@ -533,6 +539,12 @@ public final class HeroGarbRenderer {
     public static List<Quad> tianxingDynamicQuads(
             HeroGarbMotion.Frame f, int wedges, int paStacks, boolean pbReady,
             float wheelSpin, float bob, float wheelScale, boolean reduced) {
+        return tianxingDynamicQuads(f, wedges, paStacks, pbReady, wheelSpin, bob, wheelScale, reduced, 0f);
+    }
+
+    public static List<Quad> tianxingDynamicQuads(
+            HeroGarbMotion.Frame f, int wedges, int paStacks, boolean pbReady,
+            float wheelSpin, float bob, float wheelScale, boolean reduced, float extraArcIntensity) {
         var quads = new ArrayList<Quad>(48);
         float t = reduced ? 0f : f.clock();
         float cx = 0f;
@@ -543,7 +555,7 @@ public final class HeroGarbRenderer {
         // 1. Live jagged crackling lightning arcs cleanly behind the 4 rotating wheel pylons.
         float intensity = Math.clamp(0.55f + 0.18f * paStacks + (pbReady ? 0.35f : 0f)
                 + 0.45f * Math.max(f.guardWeight(), Math.max(f.ultWeight(), f.chargeWeight()))
-                + 0.30f * f.burstWeight() + 0.20f * f.swingPulse(), 0.5f, 1.0f);
+                + 0.30f * f.burstWeight() + 0.20f * f.swingPulse() + extraArcIntensity * 0.45f, 0.5f, 1.0f);
         int seed = reduced ? 0 : (int) Math.floor(t * 0.5f);
         int arcs = reduced ? 2 : 4;
         for (int i = 0; i < arcs; i++) {

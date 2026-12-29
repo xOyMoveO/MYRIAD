@@ -293,6 +293,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     private static void predictAttack(AttackInput event) {
         com.myriad.client.firstperson.dagger.ShadowDaggerView.onAttack(event);
         com.myriad.client.firstperson.dagger.NightDaggerView.onAttack(event);
+        com.myriad.client.firstperson.blade.ThunderBladeView.onAttack(event);
         com.myriad.client.firstperson.ranged.ThunderSwordView.onAttack(event);
         com.myriad.client.firstperson.heavy.FlameDaoView.onAttack(event);
         com.myriad.client.firstperson.blade.ShuoView.onAttack(event);
@@ -593,6 +594,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (com.myriad.client.firstperson.dagger.ShadowDaggerView.render(event)) return;
         if (com.myriad.client.firstperson.dagger.NightDaggerView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.KehengView.render(event)) return;
+        if (com.myriad.client.firstperson.blade.ThunderBladeView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.ThunderSwordView.render(event)) return;
         if (com.myriad.client.firstperson.heavy.FlameDaoView.render(event)) return;
         if (com.myriad.client.firstperson.hand.WindBladeView.render(event)) return;
@@ -682,6 +684,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.WeaponMicroMotion.tick(local);
             com.myriad.client.firstperson.dagger.ShadowDaggerView.tick();
             com.myriad.client.firstperson.dagger.NightDaggerView.tick();
+            com.myriad.client.firstperson.blade.ThunderBladeView.tick();
             com.myriad.client.firstperson.ranged.ThunderSwordView.tick();
             com.myriad.client.firstperson.heavy.FlameDaoView.tick();
             com.myriad.client.firstperson.blade.ShuoView.tick();
@@ -1038,7 +1041,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "sulan" -> com.myriad.client.firstperson.hand.WindBladeView.inspect();
                 case "fenjue" -> com.myriad.client.firstperson.heavy.FlameDaoView.inspect();
                 case "chixiao" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
-                case "tianxing" -> com.myriad.client.firstperson.ranged.ThunderSwordView.inspect();
+                case "tianxing" -> com.myriad.client.firstperson.blade.ThunderBladeView.inspect();
                 case "lingyuan" -> com.myriad.client.firstperson.blade.JadeSwordView.inspect();
                 case "hanze" -> com.myriad.client.firstperson.hand.FrostStaffView.inspect();
                 case "qingluo" -> com.myriad.client.firstperson.hand.HerbStaffView.inspect();

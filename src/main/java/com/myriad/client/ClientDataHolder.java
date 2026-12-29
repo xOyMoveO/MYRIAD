@@ -145,6 +145,7 @@ public final class ClientDataHolder {
         TeamSignalClient.reset(); ControlStatusOverlay.reset(); EnemyHealthBars.resetConnection(); DeathRecapStore.clear();
         com.myriad.client.firstperson.dagger.NightDaggerView.reset();
         com.myriad.client.firstperson.dagger.ShadowDaggerView.reset();
+        com.myriad.client.firstperson.blade.ThunderBladeView.reset();
         com.myriad.client.firstperson.ranged.KehengView.reset();
         com.myriad.client.firstperson.ranged.YikeWeaponView.reset();
         com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();

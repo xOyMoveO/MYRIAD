@@ -212,6 +212,7 @@ public final class VanillaMeleeAttack {
         com.myriad.character.skills.sulan.SulanAudio.swing(player);
         com.myriad.character.skills.keheng.KehengBasic.swing(player);
         com.myriad.character.skills.yingxiao.NightBasicVisuals.swing(player);
+        com.myriad.character.skills.tianxing.ThunderBasicVisuals.swing(player);
         com.myriad.character.skills.lingyuan.LingyuanHandCues.basic(player,data.getCharacterId(),target);
         com.myriad.character.ability.WarSpiritHandCues.basic(player,data.getCharacterId(),
                 (int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));
@@ -228,7 +229,8 @@ public final class VanillaMeleeAttack {
     }
     public static void clear(UUID player){STRENGTH.keySet().removeIf(p->p.getUUID().equals(player));
         PENDING.keySet().removeIf(p -> p.getUUID().equals(player));
-        com.myriad.character.skills.yingxiao.NightBasicVisuals.clear(player);}
+        com.myriad.character.skills.yingxiao.NightBasicVisuals.clear(player);
+        com.myriad.character.skills.tianxing.ThunderBasicVisuals.clear(player);}
 
     public static void cancelBuffered(ServerPlayer player) { PENDING.remove(player); }
 }

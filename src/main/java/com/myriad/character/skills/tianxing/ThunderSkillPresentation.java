@@ -42,6 +42,27 @@ public final class ThunderSkillPresentation {
     }
     public static void play(Cast c,int action,int ticks,int token){
         Packets.sendToPlayer(c.player,new ThunderSkillViewPayload(action,ticks,c.now(),token));
+        broadcastObserverPose(c, action, ticks);
+    }
+
+    private static void broadcastObserverPose(Cast c, int action, int ticks) {
+        var move = switch (action) {
+            case ThunderSkillViewPayload.GROUND -> com.myriad.network.payload.WeaponPosePayload.Move.IAI_DASH;
+            case ThunderSkillViewPayload.ARC_READY -> com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE_READY;
+            case ThunderSkillViewPayload.ARC_FIRE -> com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE;
+            case ThunderSkillViewPayload.GUARD -> com.myriad.network.payload.WeaponPosePayload.Move.DOME;
+            case ThunderSkillViewPayload.SLASH_READY -> com.myriad.network.payload.WeaponPosePayload.Move.CLEAVE_READY;
+            case ThunderSkillViewPayload.SLASH_FIRE -> com.myriad.network.payload.WeaponPosePayload.Move.CLEAVE;
+            case ThunderSkillViewPayload.NINE_FIRE -> com.myriad.network.payload.WeaponPosePayload.Move.RECAST_LIFT;
+            case ThunderSkillViewPayload.JUDGMENT_READY -> com.myriad.network.payload.WeaponPosePayload.Move.LINE_READY;
+            case ThunderSkillViewPayload.JUDGMENT_FIRE -> com.myriad.network.payload.WeaponPosePayload.Move.LINE;
+            case ThunderSkillViewPayload.CANCEL -> com.myriad.network.payload.WeaponPosePayload.Move.RELAX;
+            default -> null;
+        };
+        if (move != null) {
+            int dur = move == com.myriad.network.payload.WeaponPosePayload.Move.RELAX ? 1 : Math.max(8, ticks);
+            com.myriad.network.payload.WeaponPosePayload.play(c.player, move, dur);
+        }
     }
     /** Same interruptible charge/lock as existing skills; the completion cue is never predicted. */
     public static void charged(Cast c,int ticks,int ready,int fire,Runnable release){
