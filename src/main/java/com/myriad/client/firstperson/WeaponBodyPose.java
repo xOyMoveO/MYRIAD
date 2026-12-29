@@ -61,6 +61,7 @@ public final class WeaponBodyPose {
         com.myriad.client.firstperson.hand.InkHeldView.tick();
         com.myriad.client.firstperson.hand.HerbStaffPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.ranged.OrbitPoseTracker.prune(Minecraft.getInstance());
+        com.myriad.client.firstperson.hand.SpiritBellPoseTracker.prune(Minecraft.getInstance());
     }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
@@ -72,6 +73,7 @@ public final class WeaponBodyPose {
         if(actor.getMainHandItem().is(ModItems.ORBIT.get())) com.myriad.client.firstperson.ranged.OrbitPoseTracker.receive(p,actor);
         if(actor.getMainHandItem().is(ModItems.QINGLUO_STAFF.get())) com.myriad.client.firstperson.hand.HerbStaffView.receivePose(p,actor);
         if(actor.getMainHandItem().is(ModItems.SHUANGBING.get())) com.myriad.client.firstperson.hand.FrostStaffView.receivePose(p,actor);
+        if(actor.getMainHandItem().is(ModItems.YUNSHENG_BELL.get())) com.myriad.client.firstperson.hand.SpiritBellView.receivePose(p,actor);
         var t=tracks.get(p.owner());
         if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
@@ -326,6 +328,10 @@ public final class WeaponBodyPose {
         }
         if (held.is(ModItems.SHUANGBING.get()) && ClientDataHolder.modEnabled()) {
             com.myriad.client.firstperson.hand.FrostStaffHeldView.pose(model, state, actor);
+            return;
+        }
+        if (held.is(ModItems.YUNSHENG_BELL.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.hand.SpiritBellHeldView.pose(model, state, actor);
             return;
         }
         if(!(warBlade||held.is(ModItems.HONG_LIE.get())||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;

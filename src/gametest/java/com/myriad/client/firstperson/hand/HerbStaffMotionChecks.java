@@ -201,6 +201,19 @@ public final class HerbStaffMotionChecks {
                 && Math.abs(readyR.wristPitch() - readyL.wristPitch()) < 1e-4f,
                 "Third-person rig mirrors cleanly between right and left main hand");
 
+        // Full idle <-> sprint transition sweep must stay strictly on the positive wristPitch side
+        // so the long staff never crosses wristPitch=0 to pierce the forearm or shoulder.
+        for (int i = 0; i <= 20; i++) {
+            double sb = i / 20.0;
+            Snapshot spSnap = new Snapshot(null, 0.0, null, 0.0, 1.0, sb, -1.0, 1.0, 0.0, 0.0, 20.0 + i * 0.4);
+            var rR = HerbStaffHeldView.sampleRig(spSnap, false, 20f + i * 0.4f);
+            var rL = HerbStaffHeldView.sampleRig(spSnap, true, 20f + i * 0.4f);
+            a.assertTrue(rR.wristPitch() >= 0.95f && rR.wristPitch() <= 2.55f
+                            && rL.wristPitch() >= 0.95f && rL.wristPitch() <= 2.55f,
+                    "Qingluo sprint transition never crosses wristPitch=0 (sb=" + sb + "): R="
+                            + rR.wristPitch() + " L=" + rL.wristPitch());
+        }
+
         // All 16 actions produce distinct third-person silhouettes
         var signatures = new HashSet<String>();
         for (Action act : Action.values()) {
@@ -209,6 +222,8 @@ public final class HerbStaffMotionChecks {
             var rig = HerbStaffHeldView.sampleRig(snap, false, 30f);
             a.assertTrue(Float.isFinite(rig.mainX()) && Float.isFinite(rig.wristPitch())
                     && Float.isFinite(rig.bodyYaw()), "Finite TP rig for " + act);
+            a.assertTrue(rig.wristPitch() >= 0.90f && rig.wristPitch() <= 2.55f,
+                    "Qingluo action " + act + " keeps safe positive wristPitch: " + rig.wristPitch());
             String sig = String.format("%.2f|%.2f|%.2f|%.2f", rig.mainX(), rig.wristPitch(), rig.bodyYaw(), rig.offX());
             signatures.add(sig);
         }

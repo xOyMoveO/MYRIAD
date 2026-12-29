@@ -315,6 +315,8 @@ public final class CovenantLink {
         SpiritCues.tone(cast, enemy.getBoundingBox().getCenter(), enemy,
                 silence ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.AMETHYST_CLUSTER_HIT,
                 .9f, silence ? 1.35f : .68f);
+        com.myriad.network.payload.WeaponPosePayload.play(cast.player,
+                com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 5);
 
         dispatchPassiveResonance(cast.player, enemy);
     }

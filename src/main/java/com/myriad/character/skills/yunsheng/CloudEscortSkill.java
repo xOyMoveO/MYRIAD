@@ -137,10 +137,28 @@ public final class CloudEscortSkill extends AbilitySkill {
     @Override
     public void selectionPose(Cast c, boolean selecting) {
         WarSpiritHandCues.aim(c, selecting);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                selecting ? com.myriad.network.payload.WeaponPosePayload.Move.FOLLOW_READY
+                        : com.myriad.network.payload.WeaponPosePayload.Move.RELAX,
+                selecting ? 12 : 3);
     }
 
     @Override
     public void dashPose(Cast c, DashPose phase, Vec3 direction) {
         WarSpiritHandCues.dash(c, phase, false);
+        switch (phase) {
+            case START -> com.myriad.network.payload.WeaponPosePayload.aimed(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.IAI_DASH, DASH_TICKS + 2, direction);
+            case MOVING -> {
+                if (c.now() % 2 == 0) {
+                    com.myriad.network.payload.WeaponPosePayload.aimed(c.player,
+                            com.myriad.network.payload.WeaponPosePayload.Move.IAI_DASH, 6, direction);
+                }
+            }
+            case FINISH -> com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.IAI_FINISH, 9);
+            case CANCEL -> com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.RELAX, 3);
+        }
     }
 }

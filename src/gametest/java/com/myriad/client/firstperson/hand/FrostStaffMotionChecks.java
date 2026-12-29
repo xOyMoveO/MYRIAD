@@ -171,10 +171,24 @@ public final class FrostStaffMotionChecks {
         Snapshot sprintSnap = idleSnap;
         for (int i = 1; i <= 20; i++) {
             sprintSnap = t.sample(10.0 + i * 0.5, true, i * 0.7f, 0.9f, 0f);
+            RigPose stepRig = FrostStaffHeldView.sampleRig(sprintSnap, false);
+            checkRigFinite(a, stepRig, "tp-sprint-step-" + i);
+            a.assertTrue(stepRig.wristPitch() >= 0.95f && stepRig.wristPitch() <= 2.55f,
+                    "Hanze sprint transition never crosses wristPitch=0 (no forearm/shoulder pierce): "
+                            + stepRig.wristPitch());
         }
         RigPose rSprint = FrostStaffHeldView.sampleRig(sprintSnap, false);
         checkRigFinite(a, rSprint, "tp-sprint");
         a.assertTrue(rigDist(rIdle, rSprint) > 1.2f, "TP sprint rig clearly distinct from TP idle");
+
+        // Verify reverse sprint -> idle transition also keeps wristPitch strictly positive.
+        Snapshot stopSnap = sprintSnap;
+        for (int i = 1; i <= 20; i++) {
+            stopSnap = t.sample(20.0 + i * 0.5, false, 0f, 0f, 0f);
+            RigPose stepRig = FrostStaffHeldView.sampleRig(stopSnap, false);
+            a.assertTrue(stepRig.wristPitch() >= 0.95f && stepRig.wristPitch() <= 2.55f,
+                    "Hanze sprint-to-idle transition keeps safe positive wristPitch: " + stepRig.wristPitch());
+        }
 
         Set<String> signatures = new HashSet<>();
         for (Move m : ALL_MOVES) {

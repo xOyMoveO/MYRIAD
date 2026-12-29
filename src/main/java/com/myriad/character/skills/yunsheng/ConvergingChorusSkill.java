@@ -77,6 +77,7 @@ public final class ConvergingChorusSkill extends AbilitySkill {
         Vec3 mainCenter = c.point;
         c.windup(WINDUP_TICKS, 0, () -> {
             WarSpiritHandCues.cast(c);
+            com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.FINAL, 12);
             AbilityVisuals.field(c, mainCenter, RADIUS, FIELD_TICKS);
             Set<UUID> overlapSilenced = new HashSet<>();
             checkOverlapSilence(c, mainCenter, resolveMirrorCenter(c), overlapSilenced);
@@ -165,10 +166,21 @@ public final class ConvergingChorusSkill extends AbilitySkill {
     @Override
     public void selectionPose(Cast c, boolean selecting) {
         WarSpiritHandCues.aim(c, selecting);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                selecting ? com.myriad.network.payload.WeaponPosePayload.Move.MOON_READY
+                        : com.myriad.network.payload.WeaponPosePayload.Move.RELAX,
+                selecting ? 12 : 3);
     }
 
     @Override
     public void windupPose(Cast c, boolean winding) {
         WarSpiritHandCues.chorus(c, winding);
+        if (!winding) {
+            com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                    com.myriad.network.payload.WeaponPosePayload.Move.RELAX, 3);
+        } else if (c.windupProgress() == 0 || c.now() % 2 == 0) {
+            com.myriad.network.payload.WeaponPosePayload.windup(c,
+                    com.myriad.network.payload.WeaponPosePayload.Move.IAI_READY, WINDUP_TICKS, true);
+        }
     }
 }

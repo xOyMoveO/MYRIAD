@@ -101,21 +101,23 @@ public final class HerbStaffHeldView {
                 0.08f
         );
 
-        // Breezy sprint: staff carried swept back at ~80 deg reverse fist angle, torso leaning gracefully forward.
+        // Breezy sprint: arm drops & abducts cleanly outward (-0.34) while keeping wristPitch positive
+        // (+1.50 ~ 86 deg to forearm, worldTilt = +1.16 rad) so idle <-> sprint and sprint <-> cast
+        // transitions never cross wristPitch = 0 and never pierce the forearm or shoulder.
         Rig sprint = new Rig(
-                0.22f * s,
+                0.20f * s,
                 0.18f,
-                -0.16f * s,
-                -0.10f,
-                0.46f,
-                0.08f * s,
-                0.26f * s,
-                -0.54f,
+                -0.14f * s,
+                -0.08f,
+                -0.34f,
+                0.18f * s,
+                0.36f * s,
+                -0.56f,
                 0.10f * s,
+                -0.22f * s,
+                1.50f,
+                0.20f * s,
                 -0.18f * s,
-                -1.40f,
-                0.12f * s,
-                -0.12f * s,
                 0.22f
         );
 
@@ -354,10 +356,10 @@ public final class HerbStaffHeldView {
         model.body.yRot = bodyYaw;
         model.body.xRot = (state.isCrouching ? 0.48f : 0f) + bodyPitch;
 
-        // Waist-pivoted torso & shoulder welding so sleeves never detach during casts/twists.
-        float waistDz = -10.0f * Mth.sin(bodyPitch);
-        float waistDy = 10.0f * (1.0f - Mth.cos(bodyPitch));
+        // Waist-pivoted torso (12 px height) & shoulder welding so torso/sleeves never detach during sprints/casts.
         float ageScale = state.ageScale > 0f ? state.ageScale : 1.0f;
+        float waistDz = -12.0f * Mth.sin(bodyPitch) * ageScale;
+        float waistDy = 12.0f * (1.0f - Mth.cos(bodyPitch)) * ageScale;
         model.body.y = (state.isCrouching ? 3.2f : 0f) + waistDy;
         model.body.z = waistDz;
         model.head.y = (state.isCrouching ? 4.2f : 0f) + waistDy;

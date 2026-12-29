@@ -113,12 +113,17 @@ public final class EchoBeaconSkill extends AbilitySkill {
     @Override
     public void present(Cast c) {
         WarSpiritHandCues.cast(c);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.IAI_RISE, 10);
         AbilityVisuals.field(c, c.point, RADIUS, 80);
     }
 
     @Override
     public void selectionPose(Cast c, boolean selecting) {
         WarSpiritHandCues.aim(c, selecting);
+        com.myriad.network.payload.WeaponPosePayload.play(c.player,
+                selecting ? com.myriad.network.payload.WeaponPosePayload.Move.LINE_READY
+                        : com.myriad.network.payload.WeaponPosePayload.Move.RELAX,
+                selecting ? 12 : 3);
     }
 
     private static void beacon(Cast c, Vec3 at, Vec3 forward) {

@@ -72,6 +72,8 @@ public final class MagicBullet {
     private static final Map<UUID, long[]> QINGLUO_COMBO = new HashMap<>();
     /** 寒泽普攻三段可视连段计数（仅用于只读姿态广播，不参与任何伤害/冷却判定）。 */
     private static final Map<UUID, long[]> HANZE_POSE_COMBO = new HashMap<>();
+    /** 云笙普攻三段节拍（纯视觉动作计数，不影响伤害/冷却）。 */
+    private static final Map<UUID, int[]> YUNSHENG_COMBO = new HashMap<>();
 
     private MagicBullet() {
     }
@@ -169,6 +171,17 @@ public final class MagicBullet {
         // 起手：枪口迸发 + 音效
         if ("yunsheng".equalsIgnoreCase(b.characterId)) {
             com.myriad.character.ability.WarSpiritHandCues.basic(player,b.characterId,total(player));
+            int[] combo = YUNSHENG_COMBO.computeIfAbsent(player.getUUID(), k -> new int[]{-1, Integer.MIN_VALUE / 4});
+            int tickNow = (int) now;
+            int step = (tickNow - combo[1] > 32) ? 0 : (combo[0] + 1) % 3;
+            combo[0] = step;
+            combo[1] = tickNow;
+            var move = switch (step) {
+                case 0 -> com.myriad.network.payload.WeaponPosePayload.Move.FIRST;
+                case 1 -> com.myriad.network.payload.WeaponPosePayload.Move.SECOND;
+                default -> com.myriad.network.payload.WeaponPosePayload.Move.THIRD;
+            };
+            com.myriad.network.payload.WeaponPosePayload.play(player, move, Math.clamp(total(player), 8, 12));
             level.sendParticles(YUNSHENG_ORB, pos.x, pos.y, pos.z, 16, .13, .13, .13, .022);
             level.sendParticles(YUNSHENG_GLOW, pos.x, pos.y, pos.z, 9, .08, .08, .08, .015);
         } else if (b.visualId == 0) {
@@ -238,6 +251,7 @@ public final class MagicBullet {
             }
             // 命中爆散特效
             if ("yunsheng".equalsIgnoreCase(b.characterId)) {
+                com.myriad.network.payload.WeaponPosePayload.play(caster, com.myriad.network.payload.WeaponPosePayload.Move.ECHO, 4);
                 level.sendParticles(YUNSHENG_ORB, target.getX(), target.getY() + target.getBbHeight() * .6, target.getZ(),
                         22, .3, .3, .3, .04);
                 level.sendParticles(YUNSHENG_GLOW, target.getX(), target.getY() + target.getBbHeight() * .6, target.getZ(),
@@ -369,6 +383,7 @@ public final class MagicBullet {
         var bullets=BULLETS.remove(playerId);if(bullets!=null)bullets.forEach(b->ActionTime.clearTarget(b.flight));
         FIRE_CD.remove(playerId);
         QINGLUO_COMBO.remove(playerId);
+        YUNSHENG_COMBO.remove(playerId);
     }
 
     private static final class FireCooldown {final ActionTime.Progress progress;final int totalTicks;
