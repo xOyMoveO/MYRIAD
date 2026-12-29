@@ -146,7 +146,7 @@ public final class WarBladeKinematics {
                 Pose contact = p(0.42, -0.49, -1.07, -0.38, 0.50, -0.78, -0.68, 1.0, 1.0);
                 Pose follow = p(-0.32 * wg, -0.79, -1.09, -0.88, 0.00, -0.48, -0.80, 0.80, 0.85);
                 Pose low = p(-0.18, -0.87, -1.26, -0.64, -0.20, -0.74, -0.64, 0.0, 0.0);
-                yield heavySlash(base, wind, contact, follow, low, u, 0.14, 0.32, 0.56);
+                yield heavySlash(base, wind, contact, follow, low, u, 0.18, 0.40, 0.64);
             }
             case BASIC_2 -> {
                 // Coiled low-left backhand draw -> rising diagonal counter-cleave -> outward high-right settle
@@ -154,7 +154,7 @@ public final class WarBladeKinematics {
                 Pose contact = p(0.08, -0.66, -1.12, -0.30, 0.16, -0.94, -0.66, 1.0, 1.0);
                 Pose follow = p(0.68 * wg, -0.41, -1.07, 0.52, 0.72, -0.46, -0.74, 0.78, 0.85);
                 Pose low = p(0.72, -0.74, -1.24, 0.54, 0.26, -0.80, -0.54, 0.0, 0.0);
-                yield heavySlash(base, wind, contact, follow, low, u, 0.14, 0.32, 0.56);
+                yield heavySlash(base, wind, contact, follow, low, u, 0.18, 0.40, 0.64);
             }
             case BASIC_3 -> {
                 // Broad war-dao horizontal sweep across full arc (extra authority in War God form)
@@ -162,7 +162,7 @@ public final class WarBladeKinematics {
                 Pose contact = p(0.34, -0.63, -1.17, -0.48, 0.08, -0.87, -0.62, 1.0, 1.0);
                 Pose follow = p(-0.40 * wg, -0.68, -1.07, -0.91, 0.06, -0.41, -0.76, 0.82, 0.92);
                 Pose low = p(-0.16, -0.86, -1.28, -0.60, -0.18, -0.78, -0.62, 0.0, 0.0);
-                yield heavySlash(base, wind, contact, follow, low, u, 0.16, 0.34, 0.58);
+                yield heavySlash(base, wind, contact, follow, low, u, 0.20, 0.42, 0.66);
             }
             case Q_WINDUP -> {
                 // Mountain Cleave windup: lift blade high right-overhead with taut martial tremor

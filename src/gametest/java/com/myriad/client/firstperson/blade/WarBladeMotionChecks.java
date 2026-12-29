@@ -95,6 +95,21 @@ public final class WarBladeMotionChecks {
         Vector3f idleTip = WarBladeKinematics.tipPosition(idleM);
         a.assertTrue(idleGrip.x > 0.35f && idleTip.x > 0.20f,
                 "Idle blade clears central crosshair: gripX=" + idleGrip.x + " tipX=" + idleTip.x);
+
+        // Draw-equip suppression: never drops after an attack ends, only eases smoothly on real slot switch
+        a.assertTrue(WarBladeView.computeDrawEquip(20.0, Double.NEGATIVE_INFINITY, 0f, false) == 0f,
+                "Post-attack idle stays at equip=0 without sinking");
+        float drawMid = WarBladeView.computeDrawEquip(12.0, 10.0, 1.0f, false);
+        float drawEnd = WarBladeView.computeDrawEquip(16.0, 10.0, 1.0f, false);
+        a.assertTrue(drawMid > 0.1f && drawMid < 0.7f && drawEnd == 0f,
+                "Real draw switch eases smoothly to zero: mid=" + drawMid + " end=" + drawEnd);
+
+        // Third-person F5 / observer swing triggers full basic combo & sustains grounded heavy duration
+        Track swingTrack = new Track();
+        swingTrack.observeRemoteSwing(true, 10.0);
+        Snapshot swingSnap = swingTrack.sample(16.0, false, false);
+        a.assertTrue(swingSnap.action() == Action.BASIC_1 && swingSnap.active(),
+                "Third-person basic swing stays active past 6t for weighty war-dao cadence");
     }
 
     private static void verifySprintAndTransition(ClientAssertions a) {
