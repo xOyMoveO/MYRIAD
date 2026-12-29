@@ -11,6 +11,8 @@ import com.myriad.character.ability.StaffHandCues;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.combat.ProjectileBasicAttack;
 import com.myriad.combat.SkillTargets;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import com.myriad.registry.ModSounds;
 import java.util.Comparator;
 import java.util.List;
@@ -62,6 +64,8 @@ public final class IceVolleySkill extends AbilitySkill {
                     launchHeavyThirdIcicle(c, dmg);
                 }
                 StaffHandCues.volley(c, shot);
+                Move poseMove = shot == 0 ? Move.NEEDLE : (shot == 1 ? Move.BOUNDARY : Move.CLEAVE);
+                WeaponPosePayload.aimed(c.player, poseMove, shot == 2 ? 11 : 6, c.forward(1));
             });
         }
     }
@@ -71,8 +75,10 @@ public final class IceVolleySkill extends AbilitySkill {
             c.slow(target, SLOW, SLOW_TICKS);
             if (heavy && FrostShatter.isBrittle(c.player, target)) {
                 FrostShatter.shatterBrittle(c, target);
+                WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
             } else {
                 FrostShatter.addStacks(c, target, 1);
+                if (heavy) WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
             }
         });
     }
@@ -120,6 +126,7 @@ public final class IceVolleySkill extends AbilitySkill {
                     emitHeavyFlight(c, launchEye, barrierMuzzle.point(), visual);
                     finish.run();
                     IceBarriers.shatter(c, barrierMuzzle.barrier(), direction, false, 0f, null);
+                    WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
                     return false;
                 }
                 if (muzzle.blocked()) {
@@ -166,6 +173,7 @@ public final class IceVolleySkill extends AbilitySkill {
                 emitHeavyFlight(c, pos[0], hitBarrier.point(), visual);
                 finish.run();
                 IceBarriers.shatter(c, hitBarrier.barrier(), direction, false, 0f, null);
+                WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
                 return false;
             }
 

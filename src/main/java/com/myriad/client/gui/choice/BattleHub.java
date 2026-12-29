@@ -78,11 +78,18 @@ final class BattleHub {
         lastClick = "";
     }
 
-    boolean click(double x, double y, boolean twice) {
+    boolean fullMode(){return mode==FULL;}
+    boolean click(double x, double y, boolean twice,boolean shift) {
         if (layout == null) return false;
         for (var target : targets) {
             if (target.box.contains(layout.localX(x), layout.localY(y))) {
                 focused = "";
+                if(shift && mode==FULL && target.id.startsWith(ATTR)){
+                    interaction.reset();
+                    interaction.select(target.id,false,false);
+                    Minecraft.getInstance().gui.setScreen(new HubOrder(screen,data,target.id,true));
+                    return true;
+                }
                 boolean duplicate = SkillChoiceInteraction.sameActionTwice(lastClick, target.id, twice);
                 lastClick = target.id;
                 perform(target.id, duplicate, false);
@@ -126,6 +133,8 @@ final class BattleHub {
             return;
         }
         switch (id) {
+            case "orders" -> mc.gui.setScreen(new HubOrder(screen,data,"",false));
+            case "more" -> mc.gui.setScreen(new HubOrder(screen,data,interaction.selected(),true));
             case "close" -> screen.onClose();
             case "full" -> mc.setScreenAndShow(new FirstGroupScreen(false));
             case "quick" -> { if (MatchScene.preparing()) mc.setScreenAndShow(FirstGroupScreen.quick()); }
@@ -144,6 +153,11 @@ final class BattleHub {
                         return;
                     }
                 } else if (!available || twice) return;
+                if(mode==FULL && HubOrder.exclusive(data,action)){
+                    interaction.clearPair();
+                    mc.gui.setScreen(new HubOrder(screen,data,action,false));
+                    return;
+                }
                 FirstGroupScreen.send(data, action);
                 interaction.clearPair();
                 if (mode >= 0) screen.onClose();
@@ -174,7 +188,7 @@ final class BattleHub {
         long nowMs = MenuMotion.nowMs();
         float dt = lastFrameMs == 0L ? 0.016f : Math.clamp((nowMs - lastFrameMs) / 1000f, 0.001f, 0.1f);
         lastFrameMs = nowMs;
-        if (MenuMotion.reducedMotion()) {
+        if (MenuMotion.reducedMotion() || mode==FULL && com.myriad.client.gui.polish.PageArt.lightweight()) {
             smoothOffset = offset;
             smoothTab = page;
         } else {
@@ -316,7 +330,7 @@ final class BattleHub {
         int rank = data.skillLevels().getOrDefault(id, 0);
         String reason = FirstGroupScreen.error(id);
         boolean active = reason == null;
-        boolean suggested = active && HeroJournal.recommends(role, id);
+        boolean suggested = active && (mode!=FULL || com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()) && HeroJournal.recommends(role, id);
         boolean selected = direct ? rank > 0 : interaction.selected().equals(id);
         frame(g, id, box, !direct || active, selected);
         boolean compact = box.w() < 86;
@@ -366,6 +380,8 @@ final class BattleHub {
 
     private void full(GuiGraphicsExtractor g) {
         int w = layout.w();
+        HubOrder.observe(data);
+        action(g,"orders",new Box(w-272,4,62,21),text("myriad.order.ledger"),true,false);
         heading(g, label("title"), 4, 1);
         action(g, "close", new Box(w - 68, 4, 68, 21), label("back"), true, false);
         action(g, "archive", new Box(w - 126, 4, 54, 21), label("archive"), true, false);
@@ -377,7 +393,8 @@ final class BattleHub {
         String status = response != null ? text(response)
                 : layout.hero().w() == 0 ? text("screen.myriad.g1.status_compact", data.level(),
                         data.skillPoints(), data.gold()) : label("instructions");
-        line(g, status, 8, 30, w - 16, response == null ? MUTED : JADE);
+        if(HubOrder.warning())status=text("myriad.order.hit");
+        line(g, status, 8, 30, w - 16, HubOrder.warning()?0xffff958b:response == null ? MUTED : JADE);
         g.fill(4, 40, w - 4, 41, 0x8CC6A968);
         if (layout.hero().w() > 0) hero(g, layout.hero());
         Box list = layout.list();
@@ -522,7 +539,7 @@ final class BattleHub {
             int tx = box.x() + size + 9;
             int y = box.y() + (box.h() - 21) / 2;
             line(g, text("screen.myriad.g1.attribute." + key) + " ×" + data.buffs().getOrDefault(id, 0),
-                    tx, y, box.right() - tx - 3, HeroJournal.recommends(role, key) ? JADE : WHITE);
+                    tx, y, box.right() - tx - 3, com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()&&HeroJournal.recommends(role, key) ? JADE : WHITE);
             line(g, text("hud.myriad.combat.gold", cost(id)), tx, y + 12, box.right() - tx - 3,
                     FirstGroupScreen.error(id) == null ? GOLD : MUTED);
         }
@@ -585,7 +602,8 @@ final class BattleHub {
             if (rank < skill.maxRank() && !info.locked() && !(passive && rank > 0)) {
                 int next = passive ? FirstGroupSkills.passiveRank(data.level()) : rank + 1;
                 nextHead = label("rank", rank, next);
-                nextLines = SkillTooltipDescriptions.describeLines(skill, next);
+                var current=rank==0?List.<String>of():SkillTooltipDescriptions.describeLines(skill,rank);
+                nextLines = SkillTooltipDescriptions.describeLines(skill, next).stream().filter(line->!current.contains(line)).toList();
             }
             doc.addSkillDetails(info, nextHead, nextLines);
             button = text(passive ? "screen.myriad.hover.choose_passive"
@@ -606,6 +624,16 @@ final class BattleHub {
                     : text("screen.myriad.g1.attribute_next_price", cost(counter));
             doc.gainStrip(label("current"), preview(key, rank), preview(key, rank + 1), priceBadge, attributeAccent(key));
 
+            if(rank<Integer.MAX_VALUE){
+                long next=data.training()&&data.noGoldCost()?0:FirstGroupGrowth.price(key,rank+1);
+                if(next>=0)doc.formattedParagraph(text("myriad.order.next",next,data.gold()),JADE,false);
+            }
+            if(key.equals("wisdom")||key.equals("strength")){
+                var related=FirstGroupSkills.candidates(role).stream().filter(a->a.damageFormulas().stream().anyMatch(f->
+                        f.scaling().name().endsWith(key.equals("wisdom")?"SPELL":"PHYSICAL")))
+                        .map(SkillTooltipDescriptions::abilityName).toList();
+                if(!related.isEmpty())doc.formattedParagraph(text("myriad.order.related",String.join(" · ",related)),MUTED,false);
+            }
             doc.sectionTitle(label("effect"), attributeAccent(key));
             String effectText = key.equals("cooldown")
                     ? text("screen.myriad.g1.attribute_effect.cooldown",
@@ -654,6 +682,11 @@ final class BattleHub {
                     .append(Component.literal(subtitle).withStyle(Style.EMPTY.withColor(owned > 0 ? JADE : MUTED)));
             doc.banner(statusComp, GOLD, 0xAA0D222E);
 
+            if(id.equals("blood_pill")||id.equals("mana_pill")){
+                int held=screen.supplyOwnedCount("blood_pill")+screen.supplyOwnedCount("mana_pill");
+                doc.formattedParagraph(text("myriad.order.capacity",held,TacticalSupplySystem.PILL_LIMIT),GOLD,false);
+                if(held>=TacticalSupplySystem.PILL_LIMIT)reason="message.myriad.pill_limit";
+            }
             doc.sectionTitle(label("supply_effect"), JADE);
             String desc = TacticalSupplySystem.supplyDescription(id).getString();
             var mainParts = new ArrayList<String>();
@@ -690,7 +723,12 @@ final class BattleHub {
             for (int i = 0; i < Math.min(2, rows.size()); i++)
                 g.text(font, rows.get(i), inner.x(), inner.bottom() - 47 + 10 * i, SkillTextFormatter.CAUTION);
         }
-        action(g, "confirm", new Box(inner.x(), inner.bottom() - 25, inner.w(), 25), button, reason == null, true);
+        int extra=id.startsWith(ATTR)?50:0;
+        if(extra>0)action(g,"more",new Box(inner.right()-47,inner.bottom()-25,47,25),text("myriad.order.batch"),reason==null,false);
+        if(reason==null&&com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()
+                && HeroJournal.recommends(role,id.startsWith(ATTR)?id.substring(ATTR.length()):id))
+            line(g,text("myriad.order.reason"),inner.x(),inner.bottom()-40,inner.w(),JADE);
+        action(g, "confirm", new Box(inner.x(), inner.bottom() - 25, inner.w()-extra, 25), button, reason == null, true);
     }
 
     private static int attributeAccent(String key) {

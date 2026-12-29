@@ -41,6 +41,7 @@ public final class CombatTelemetry {
         if (!ModState.isActiveFor(player) || player.level().isClientSide() || requestedAmount <= 0) return;
         float actual = Math.min(requestedAmount, Math.max(0, player.getMaxHealth() - player.getHealth()));
         if (actual <= 0) return;
+        com.myriad.game.training.PracticeStats.heal(player,actual);
         if (com.myriad.game.GameManager.get() != null)
             com.myriad.game.GameManager.get().recordHealingReceived(player, actual);
         Packets.sendToPlayer(player, new NetworkSetup.CombatTelemetryPayload(

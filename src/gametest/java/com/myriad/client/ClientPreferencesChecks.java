@@ -9,6 +9,8 @@ import com.myriad.client.hud.HudLayoutConfig.Element;
 import com.myriad.client.hud.HudLayoutConfig.State;
 import com.myriad.client.state.ClientPreferences;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.SettingsCatalog;
+import com.myriad.client.state.SettingsDraft;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -152,12 +154,15 @@ final class ClientPreferencesChecks {
         var audioOnly = new ClientPreferences(dir, 800, 500);
         h.assertTrue(audioOnly.value(Option.KILLS) == 0 && audioOnly.value(Option.KILL_SOUND) == 1,
                 "An explicit independent sound choice survives another restart");
+        checkSettings(h, dir);
         Files.writeString(dir.resolve("myriad-client.json"),"{broken");
         var recovered=new ClientPreferences(dir,800,500);
         try (var files=Files.list(dir)) {
             var backup=files.filter(p->p.getFileName().toString().startsWith("myriad-client.broken-")).findFirst().orElseThrow();
-            h.assertTrue(Files.readString(backup).equals("{broken") && !recovered.failed()
-                    && recovered.value(Option.ANIMATIONS)==1,"Damaged file is retained and defaults replace it");
+            recovered.change(Option.CAMERA, 15);
+            h.assertTrue(Files.readString(backup).equals("{broken") && recovered.protectedFile()
+                    && Files.readString(config).equals("{broken") && recovered.value(Option.ANIMATIONS)==1,
+                    "Damaged file stays untouched and defaults are temporary");
         }
         for (var e : new Element[]{Element.MINIMAP,Element.TEAM,Element.TARGET,Element.ANNOUNCEMENTS,Element.PROMPTS,Element.FLOATERS})
             for (float pos:new float[]{0,1}) for (float scale:new float[]{.5f,1,2}) {
@@ -178,5 +183,73 @@ final class ClientPreferencesChecks {
         h.assertTrue(redone.get(Element.INFO).x()==.125f,"Redo one action");
         history.record(redone,Map.of());
         h.assertTrue(!history.available(true),"New edits clear redo");
+    }
+
+    private static void checkSettings(GameTestHelper h, Path dir) throws IOException {
+        var file = dir.resolve("myriad-client.json");
+        var legacy = """
+                {"hudVersion":3,"options":{"MATCH_BGM":35,"UI_VOLUME":14,"FLASH_LIMIT":1,"ANIMATIONS":0,
+                "KEEP":77},"hud":{"minimap":{"x":0.2,"y":0.3,"visible":false}},"unrelated":"keep"}
+                """;
+        Files.writeString(file, legacy);
+        var prefs = new ClientPreferences(dir, 480, 270);
+        h.assertTrue(prefs.value(Option.LOBBY_BGM) == 35 && prefs.value(Option.INVITE_VOLUME) == 14,
+                "Split music and invites inherit the prior mix");
+        var before = prefs.snapshot();
+        for (var level : SettingsDraft.Preset.values()) {
+            var preview = new SettingsDraft(prefs);
+            preview.preview(level);
+            h.assertTrue(preview.preset() == level && preview.value(Option.MATCH_BGM) == 35
+                    && !preview.on(Option.ANIMATIONS) && preview.on(Option.FLASH_LIMIT)
+                    && !preview.visible(Element.MINIMAP) && prefs.snapshot().equals(before),
+                    "Presentation profiles leave volumes, motion, flashing and HUD placement intact " + level);
+            preview.set(Option.UI_PARTICLES, 47);
+            h.assertTrue(preview.preset() == null && Files.readString(file).equals(legacy),
+                    "A hand-edited preview is custom and cancel requires no file writes");
+        }
+        var draft = new SettingsDraft(prefs);
+        draft.mute(Option.MATCH_BGM);
+        h.assertTrue(draft.value(Option.MATCH_BGM) == 0 && draft.value(Option.LOBBY_BGM) == 35,
+                "Muting a match does not affect the lobby");
+        draft.mute(Option.MATCH_BGM);
+        h.assertTrue(draft.value(Option.MATCH_BGM) == 35 && !draft.dirty(), "Restore previous gain");
+        draft.set(Option.CAMERA, -5);
+        draft.pin("CAMERA");
+        draft.visible(Element.MINIMAP, true);
+        var player = new java.util.UUID(4, 7);
+        draft.map(Map.of(Option.MAP_PALETTE, 2), Map.of(player, new ClientPreferences.Filter("Ally", true, false)));
+        String other = "{\"version\":999,\"options\":{}}";
+        Files.writeString(file, other);
+        h.assertTrue(!draft.apply() && draft.dirty() && prefs.value(Option.CAMERA) == Option.CAMERA.initial
+                && prefs.filters().isEmpty() && prefs.snapshot().equals(before) && Files.readString(file).equals(other),
+                "Refuse changed files, roll back live values, keep a retryable draft");
+        var unknown = new ClientPreferences(dir, 480, 270);
+        unknown.resetAll();
+        h.assertTrue(unknown.protectedFile() && Files.readString(file).equals(other), "Unknown formats are read-only");
+        Files.writeString(file, legacy);
+        h.assertTrue(draft.apply() && !draft.dirty(), "Retry succeeds after restoring the original");
+        var reopened = new ClientPreferences(dir, 320, 180);
+        var saved = com.google.gson.JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+        h.assertTrue(reopened.value(Option.CAMERA) == 0 && reopened.pinned().contains("CAMERA")
+                && reopened.recent().contains("CAMERA") && reopened.filter(player).mute()
+                && reopened.state(Element.MINIMAP).equals(new State(.2f,.3f,1,true))
+                && saved.get("unrelated").getAsString().equals("keep")
+                && saved.getAsJsonObject("options").get("KEEP").getAsInt() == 77,
+                "Pins, recent changes and filters persist without wiping unrelated data or positions");
+        try (var files = Files.newDirectoryStream(dir, "myriad-client.before-settings-*.json")) {
+            boolean retained = false;
+            for (var backup : files) retained |= Files.readString(backup).equals(legacy);
+            h.assertTrue(retained, "Migration retains a byte-for-byte rollback copy");
+        }
+        for (var term : java.util.List.of("震动", "晕", "镜头", "camera", "Camera Shake", "jing tou zhen dong", "jtzd"))
+            h.assertTrue(SettingsCatalog.search(term).getFirst().option() == Option.CAMERA, "Find camera " + term);
+        for (var term : java.util.List.of("奇诺", "Qinuo", "qn", "天穹武装"))
+            h.assertTrue(SettingsCatalog.search(term).stream().anyMatch(row -> row.option() == Option.QINUO_PREVIEW),
+                    "Find Qinuo " + term);
+        var catalog = SettingsCatalog.all();
+        h.assertTrue(SettingsCatalog.Group.values().length == 9 && catalog.stream().map(SettingsCatalog.Row::hero)
+                .filter(s -> !s.isEmpty()).distinct().count() == 20, "Nine categories and twenty actual heroes");
+        for (var key : Option.values()) if (key != Option.MAP_OFFERED && key != Option.UI_SEEN)
+            h.assertTrue(SettingsCatalog.get(key.name()).option() == key, "Stable option route " + key);
     }
 }

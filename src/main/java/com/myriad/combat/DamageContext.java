@@ -20,6 +20,7 @@ public final class DamageContext {
     private final LivingEntity entity;
     private final DamageSource source;
     private float amount;
+    float postDefense;
     private boolean cancelled;
     private boolean shieldBreakSound;
     private boolean shieldBroken;

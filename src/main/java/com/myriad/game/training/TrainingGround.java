@@ -87,6 +87,7 @@ public final class TrainingGround {
 
     public static boolean canFight(ServerPlayer player) {
         if (!ModState.isActiveFor(player) || LobbySafety.isLobby(player) || GameManager.restrictsCombat(player)) return false;
+        if (isTraining(player.level()) && PracticeLab.partner(player))return true;
         if (com.myriad.game.intro.Trial.fighter(player) || TrainingMode.isEnabled(player)) return true;
         var match = GameManager.get();
         return match != null && match.getPhase() == GameManager.Phase.PLAYING
@@ -107,6 +108,9 @@ public final class TrainingGround {
                 return match.isParticipant(actor.getUUID()) == match.isParticipant(other.getUUID());
             return true;
         }
+        if (PracticeLab.partner(actor) || target instanceof ServerPlayer other && PracticeLab.partner(other))
+            return target instanceof ServerPlayer opponent && PracticeLab.pair(actor,opponent)
+                    && (isTraining(actor)||isTraining(opponent));
         if (!isTraining(actor)) return false;
         if (actor == target) return true;
         if (target instanceof ServerPlayer opponent) return isSparring(actor) && isSparring(opponent);
@@ -169,6 +173,7 @@ public final class TrainingGround {
 
     public static void discardSnapshot(ServerPlayer player) {
         if (player == null) return;
+        PracticeLab.close(player);
         visitors.remove(player.getUUID());
         ((AttachmentTarget) player).removeAttached(SPARRING);
         JiarenManager.clearOwned(player);
@@ -182,6 +187,7 @@ public final class TrainingGround {
 
     public static void onLogout(ServerPlayer player) {
         // Keep the persistent snapshot until login. The disconnect event can fire after playerdata is saved.
+        PracticeLab.close(player);
         if (visitors.remove(player.getUUID()) != null) {
             ((AttachmentTarget) player).removeAttached(SPARRING);
             JiarenManager.clearOwned(player);
@@ -202,6 +208,7 @@ public final class TrainingGround {
         for (UUID id : Set.copyOf(visitors.keySet())) {
             var player = server.getPlayerList().getPlayer(id);
             if (player != null && !isTraining(player.level())) leave(player);
+            else if (player!=null) PracticeLab.tickVisitor(player);
         }
         TacticalSupplySystem.tick(level);
         VisionSystem.tick(level);
@@ -247,6 +254,7 @@ public final class TrainingGround {
         var previous = tag.getCompound(BEFORE_TRAINING);
         if (previous.isEmpty() && !isTraining(player.level())) return false;
         ((AttachmentTarget) player).removeAttached(SPARRING);
+        PracticeLab.close(player);
         visitors.remove(player.getUUID());
         JiarenManager.clearOwned(player);
         TacticalSupplySystem.clearPlayer(player);

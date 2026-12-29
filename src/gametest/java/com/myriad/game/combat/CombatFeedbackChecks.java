@@ -91,6 +91,7 @@ public final class CombatFeedbackChecks {
     }
     @SuppressWarnings("unchecked")
     public static void run(GameTestHelper helper) {
+        RecapAnalysisChecks.run(helper);
         var bowPose = new LuoxiaBowPosePayload(new UUID(0, 1), 128, -1, LuoxiaBowPosePayload.Phase.DRAW,
                 11, 11, 11, 25, -10, 42, LuoxiaBowPosePayload.FLAG_SWEET_SPOT | LuoxiaBowPosePayload.FLAG_INSTANT);
         helper.assertTrue(bowPose.type().id().toString().equals("myriad:luoxia_bow_pose_v2"),
@@ -195,6 +196,7 @@ public final class CombatFeedbackChecks {
             helper.assertTrue(!rival.latest(ControlStatusPayload.class).active(), "Cleanse and resolved casting clear the owner HUD");
 
             ModShieldSystem.grant(victim, "feedback-test", 50, 200);
+            ModShieldSystem.grantMaxSource(victim, "feedback-test", 25, 200);
             helper.assertTrue(ModShieldSystem.displayValue(victim) == 50 && EnemyHealthPayload.shieldPixels(.1F, 2000, 60) == 1
                     && EnemyHealthPayload.shieldPixels(5000, 2000, 60) == 60, "Remaining shield is readable and sized safely");
             var overflow = new EnemyHealthPayload.Entry(victim.getId(), victim.getUUID(), 900, 1000, false, 400,
@@ -216,7 +218,9 @@ public final class CombatFeedbackChecks {
             HitFeedbackChecks.begin(sender);
             rival.packets.clear();
             float start = victim.getHealth();
-            cast.damage(victim, 20, DamageCalc.Kind.TRUE);
+            sender.player.setInvisible(true);
+            try { cast.damage(victim, 20, DamageCalc.Kind.TRUE); }
+            finally { sender.player.setInvisible(false); }
             helper.assertTrue(victim.getHealth() == start && ModShieldSystem.displayValue(victim) == 30
                     && sender.latest(NetworkSetup.DamageFloatPayload.class) == null,
                     "Fully absorbed hit consumes only shield and emits no HP damage float");
@@ -231,21 +235,42 @@ public final class CombatFeedbackChecks {
             HitFeedbackChecks.marker(helper, sender, com.myriad.network.payload.HitFeedbackPayload.Target.HERO,
                     com.myriad.network.payload.HitFeedbackPayload.Contact.BREAK, false);
             nestedNonPlayerDamageFeedback(helper, sender);
+            victim.heal(5);
+            helper.assertTrue(Math.abs(victim.getHealth() - (start - 10)) < .01F, "Settled heal before final blow");
             HitFeedbackChecks.begin(sender);
             victim.damageCooldownTime = 0;
             cast.damage(victim, 100000, DamageCalc.Kind.TRUE);
             HitFeedbackChecks.marker(helper, sender, com.myriad.network.payload.HitFeedbackPayload.Target.HERO,
                     com.myriad.network.payload.HitFeedbackPayload.Contact.HIT, false);
-            DeathRecaps.tick(server);
+            // A timeout or crystal can end the match before DeathRecaps.tick runs this very tick.
             var recap = rival.latest(DeathRecapPayload.class);
             helper.assertTrue(recap != null && recap.present() && HeroRespawnSystem.isWaiting(victim), "Real lethal Fabric hit emits a formal recap");
-            helper.assertTrue(Math.abs(recap.hits().stream().mapToDouble(DeathRecapPayload.Hit::health).sum()-start) < .01
+            helper.assertTrue(Math.abs(recap.hits().stream().mapToDouble(DeathRecapPayload.Hit::health).sum()-start-5) < .01
                     && Math.abs(recap.hits().stream().mapToDouble(DeathRecapPayload.Hit::shield).sum()-50) < .01,
                     "Final HP loss is capped at pre-hit HP and all shield absorption is counted once: " + recap);
             helper.assertTrue(recap.hits().stream().filter(DeathRecapPayload.Hit::fatal).count() == 1
                     && sender.latest(DeathRecapPayload.class) == null && ally.latest(DeathRecapPayload.class) == null,
                     "Final blow is unique and the recap is private");
+            var summary = com.myriad.client.state.RecapAnalysis.of(recap, DeathRecapPayload.WINDOW);
+            var hidden = recap.hits().getFirst().source();
+            helper.assertTrue(recap.belongsTo(victim.getUUID()) && !recap.belongsTo(sender.player.getUUID())
+                    && summary.measured() && summary.healing() == 5 && summary.granted() == 50
+                    && recap.hits().getLast().fatal() && recap.hits().getLast().healthAfter() == 0
+                    && summary.events().getLast().equals(recap.hits().getLast()),
+                    "The same-tick heal, effective-only shield increase and fatal hit are ordered and privately owned");
+            helper.assertTrue(hidden.id().equals(DeathRecapPayload.ENVIRONMENT) && hidden.role().isBlank()
+                    && hidden.skill().isBlank() && hidden.name().equals("recap.myriad.unknown"),
+                    "A hidden attacker stays anonymous after combat reveal");
             wire(helper, recap, DeathRecapPayload.CODEC);
+            DeathRecaps.publish(victim);
+            helper.assertTrue(rival.packets.stream().filter(DeathRecapPayload.class::isInstance).count() == 1,
+                    "The already delivered death cannot be published twice");
+            phase.set(GameManager.get(), GameManager.Phase.ENDED);
+            DeathRecaps.tick(server);
+            var recaps = rival.packets.stream().filter(DeathRecapPayload.class::isInstance)
+                    .map(DeathRecapPayload.class::cast).toList();
+            helper.assertTrue(recaps.equals(List.of(recap, DeathRecapPayload.empty())),
+                    "Phase cleanup follows the final private snapshot, even on the lethal tick");
             System.out.println("[MYRIAD-COMBAT-FEEDBACK] PASS: vanilla/match particle visibility, training signals, shield/health receipts, final blow, and control packets");
             helper.succeed();
         } catch (ReflectiveOperationException failure) {

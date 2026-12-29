@@ -49,6 +49,26 @@ public final class JiarenManager {
     private static final Map<UUID, Float> HP = new HashMap<>();
     private static final Map<UUID, UUID> FRIENDLY_OWNER = new HashMap<>();
 
+    private record Pool(int maximum,boolean locked){}
+    private static final Map<UUID,Pool> POOLS=new HashMap<>();
+    public static int remaining(ServerPlayer player){
+        return TrainingGround.isTraining(player)?MAX_PRACTICE_DUMMIES-countOwnedIn(player,player.level()):0;
+    }
+    public static Villager practice(ServerPlayer p, Vec3 pos,int hp,int armor,int mr,boolean friendly,boolean lock){
+        if(!TrainingGround.isTraining(p)||hp<100||hp>MAX_HP||armor<0||armor>1000||mr<0||mr>1000)return null;
+        var dummy=createInternal(p,friendly,true);
+        if(dummy==null)return null;
+        dummy.setPos(pos.x,pos.y,pos.z);
+        setDefenses(dummy,armor,mr);
+        POOLS.put(dummy.getUUID(),new Pool(hp,lock));
+        HP.put(dummy.getUUID(),(float)hp);
+        return dummy;
+    }
+    public static float maximum(UUID id){return POOLS.containsKey(id)?POOLS.get(id).maximum:MAX_HP;}
+    public static void regenerate(LivingEntity d){
+        var id=d.getUUID();
+        if(POOLS.containsKey(id))HP.computeIfPresent(id,(k,v)->Math.min(maximum(id),v+maximum(id)*.1f));
+    }
     private static final Map<UUID, UUID> OWNER = new HashMap<>();
     private static final Map<UUID, ResourceKey<Level>> DUMMY_DIMENSION = new HashMap<>();
     private static final AttachmentType<UUID> PRACTICE_ATTACK_OWNER = AttachmentRegistry.create(
@@ -108,6 +128,7 @@ public final class JiarenManager {
     private static void forget(UUID id) {
         JIAREN.remove(id);
         HP.remove(id);
+        POOLS.remove(id);
         FRIENDLY_OWNER.remove(id);
         OWNER.remove(id);
         DUMMY_DIMENSION.remove(id);
@@ -203,10 +224,11 @@ public final class JiarenManager {
     /** 假人受击：只减少 mod 血量（打空后重置满血，训练目标常驻） */
     public static void damage(LivingEntity jiaren, float amount) {
         UUID id = jiaren.getUUID();
+        if(POOLS.containsKey(id)&&POOLS.get(id).locked)return;
         float hp = Math.max(0.0f, HP.getOrDefault(id, MAX_HP) - amount);
         HP.put(id, hp);
         if (hp <= 0.0f) {
-            HP.put(id, MAX_HP);
+            HP.put(id, maximum(id));
         }
     }
 
@@ -249,6 +271,7 @@ public final class JiarenManager {
         DUMMY_DIMENSION.clear();
         JIAREN.clear();
         HP.clear();
+        POOLS.clear();
         FRIENDLY_OWNER.clear();
     }
     public static void clearGenerated(ServerLevel level) {

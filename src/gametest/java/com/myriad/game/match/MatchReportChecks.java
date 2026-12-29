@@ -61,8 +61,11 @@ final class MatchReportChecks {
         test.assertTrue(report != null && report.matches(sheet) && report.self() == 0 && report.seats().get(1).healing() == 1200
                 && ledger.forPlayer(bot) == null && ledger.forPlayer(UUID.randomUUID()) == null,
                 "Frozen report survives reload, ignores outro gains and is only addressed to human seats");
-        var intent = new Praise(report.round(), enemy);
-        test.assertTrue(ledger.accept(me, intent) && !ledger.accept(me, intent) && ledger.accept(enemy, new Praise(report.round(), me))
+        var intent = new Praise(report.round(), enemy, 5);
+        test.assertTrue(!ledger.accept(me, new Praise(report.round(), enemy, -1))
+                && !ledger.accept(me, new Praise(report.round(), enemy, Praise.KINDS)), "Reject unknown commendations");
+        test.assertTrue(ledger.accept(me, intent) && !ledger.accept(me, intent)
+                        && !ledger.accept(me, new Praise(report.round(), enemy, 2)) && ledger.accept(enemy, new Praise(report.round(), me))
                         && !ledger.accept(bot, intent) && !ledger.accept(enemy, intent)
                         && !ledger.accept(me, new Praise(UUID.randomUUID(), enemy))
                         && !ledger.accept(me, new Praise(report.round(), bot)),
@@ -71,6 +74,11 @@ final class MatchReportChecks {
         try {
             MatchReportPayload.CODEC.encode(buf, report);
             test.assertTrue(MatchReportPayload.CODEC.decode(buf).equals(report) && !buf.isReadable(), "Report codec round trip");
+            for (int i = 0; i < Praise.KINDS; i++) {
+                var kind = new Praise(report.round(), enemy, i);
+                Praise.CODEC.encode(buf, kind);
+                test.assertTrue(Praise.CODEC.decode(buf).equals(kind), "Commendation " + i);
+            }
             Praise.CODEC.encode(buf, intent);
             test.assertTrue(Praise.CODEC.decode(buf).equals(intent) && !buf.isReadable(), "Praise codec round trip");
         } finally { buf.release(); }

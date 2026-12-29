@@ -12,6 +12,8 @@ import com.myriad.game.lobby.AiLobbyConfig;
 import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.PracticeLab;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.payload.AiLobbyActionPayload;
@@ -51,6 +53,7 @@ public final class AiLobbyArbitrationChecks {
             testExternalQueueFairnessAndShortHandedPriority(suite, server);
             testPartyQueueIsolation(suite, server);
             testSixthPlayerPreemptionAndTrainingRollback(suite, server);
+            testDeadlineInput(suite, server);
 
             helper.succeed();
         } catch (Exception e) {
@@ -67,6 +70,21 @@ public final class AiLobbyArbitrationChecks {
             QueueLobby.reset(server);
             suite.removePlayers();
         }
+    }
+
+    private static void testDeadlineInput(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
+        resetArena(suite, server);
+        AiLobbyManager.setSoloModeOverrideForTest(false);
+        var host = suite.player(1);
+        var guest = suite.player(2);
+        suite.receive(host, new AiLobbyActionPayload("invite_create", 0, "manual", ""));
+        long token = AiLobbyManager.activeInviteToken();
+        suite.check(token > 0 && AiLobbyManager.snapshot(guest).canJoinInvite(), "live deadline fixture");
+        suite.clock(server.overworld().getGameTime() + AiLobbyManager.INVITE_INITIAL_TICKS);
+        suite.check(!AiLobbyManager.snapshot(guest).canJoinInvite(), "no zero-second join");
+        suite.receive(guest, new AiLobbyActionPayload("invite_join", token, "", ""));
+        suite.check(!AiLobbyManager.isInActiveInvite(guest.getUUID())
+                && !GameManager.get().isParticipant(guest.getUUID()), "deadline packet cannot revive expired invite");
     }
 
     private static void tick(ArenaFixtureChecks.Suite suite, int n) {
@@ -272,7 +290,10 @@ public final class AiLobbyArbitrationChecks {
         suite.check(AiLobbyManager.handle(p5, new AiLobbyActionPayload("invite_join", token, "", "")), "p5 joins (5 total)");
         suite.check(!AiLobbyManager.handle(p6, new AiLobbyActionPayload("invite_join", token, "", "")),
                 "6th human rejected from AI invite");
-        suite.check(AiLobbyManager.snapshot(p6).queueFullRedirect(),
+        var full = AiLobbyManager.snapshot(p6);
+        suite.check(full.slots().isEmpty() && full.hostName().isEmpty() && full.configJson().isEmpty()
+                && !full.canJoinInvite() && full.inviteToken() == 0, "full invitation exposes no private fields");
+        suite.check(full.queueFullRedirect(),
                 "6th human shown pure-queue redirect");
 
         // Now inside last 5s of 30s hard cap (60t remaining <= 100t) -> switch locked, withdraw still allowed!
@@ -435,6 +456,11 @@ public final class AiLobbyArbitrationChecks {
                 suite.check(token != 0 && AiLobbyManager.isInActiveInvite(host.getUUID()), "solo host may still invite");
                 suite.lobby(host, "party_accept", "");
                 suite.check(QueueLobby.partyState(host).members().isEmpty(), "AI host cannot accept an earlier party invite");
+                var denied = AiLobbyManager.snapshot(partner);
+                suite.check(!denied.canJoinInvite() && !denied.inviteActive() && denied.inviteToken() == 0
+                        && denied.hostName().isBlank() && denied.hostId().isBlank() && denied.slots().isEmpty()
+                        && denied.configJson().isBlank(), "grouped outsider receives no roster or invitation");
+                suite.check(AiLobbyManager.snapshot(other).canJoinInvite(), "ungrouped lobby guest receives invitation");
                 suite.receive(partner, new AiLobbyActionPayload("invite_join", token, "", ""));
                 suite.check(!AiLobbyManager.isInActiveInvite(partner.getUUID())
                         && QueueLobby.snapshot(partner).position() == 2, "AI join cannot detach a queued party member");
@@ -471,6 +497,7 @@ public final class AiLobbyArbitrationChecks {
         ServerPlayer p7 = suite.player(7);
 
         boolean hasTrainingDim = server.getLevel(TrainingGroundMap.KEY) != null;
+        if (!hasTrainingDim) System.out.println("[lab] dimension unavailable here, use MYRIAD_LAB_MATRIX");
         // p1..p5 join pure 3v3 queue (5 players); p1 & p2 enter training ground when dimension is loaded.
         for (ServerPlayer sp : List.of(p1, p2, p3, p4, p5)) {
             QueueLobby.handle(sp, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(sp).queueToken()));
@@ -479,6 +506,23 @@ public final class AiLobbyArbitrationChecks {
             TrainingGround.enter(p1);
             TrainingGround.enter(p2);
             suite.check(TrainingGround.isTraining(p1) && TrainingGround.isTraining(p2), "p1 & p2 in training");
+            suite.check(!PracticeLab.action(p3,"preset,1") && !PracticeLab.action(p1,"dummy,500,5,5,0,11,1,0,0,0"),
+                    "Training tools reject visitors outside the ground and excessive counts");
+            suite.check(PracticeLab.action(p1,"dummy,1200,20,20,0,2,1,0,1,0")
+                    && PracticeLab.action(p2,"dummy,2000,60,60,1,1,1,1,0,2"),"Two owner-scoped formations");
+            JiarenManager.clearOwned(p1);
+            suite.check(JiarenManager.remaining(p1)==10 && JiarenManager.remaining(p2)==9,
+                    "Clearing the first formation preserves the second");
+            JiarenManager.clearOwned(p2);
+            suite.check(PracticeLab.action(p1,"preset,1") && !com.myriad.game.training.TrainingMode.isNoMana(p2)
+                    && PracticeLab.action(p1,"preset,6"), "Personal presets are independent");
+            tick(suite,12);
+            for(int mode=0;mode<7;mode++){
+                suite.check(PracticeLab.action(p1,"bot,"+mode+",0"),"Practice behavior "+mode);
+                TrainingGround.tick(server);
+            }
+            suite.check(PracticeLab.action(p1,"stop") && p1.level().players().stream().noneMatch(PracticeLab::partner),
+                    "Training bot removed without a queue seat");
         }
 
         // p1, p2, p3, p4 co-start invite while p5 is 1 external waiter (4 vs 1 allowed).

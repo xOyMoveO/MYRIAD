@@ -540,6 +540,7 @@ public final class AbilityRuntime {
     /** 净化目标身上所有技能减速与原版缓慢效果（保留加速效果）。 */
     public static void cleanseSlows(LivingEntity target) {
         if (target == null) return;
+        if (target instanceof ServerPlayer hero) DeathRecaps.endControls(hero, hero.level().getGameTime(), 1);
         target.removeEffect(MobEffects.SLOWNESS);
         var attr = target.getAttribute(Attributes.MOVEMENT_SPEED);
         if (attr != null) {
@@ -557,6 +558,7 @@ public final class AbilityRuntime {
         if (target == null) return;
         target.removeEffect(MobEffects.SLOWNESS);
         if (target instanceof ServerPlayer hero) {
+            DeathRecaps.endControls(hero, hero.level().getGameTime(), 4);
             PlayerDataProvider.get(hero).setBuff("g1_root", 0);
         }
     }
@@ -818,7 +820,9 @@ public final class AbilityRuntime {
             committed=true;phase=Phase.COMMITTED;if(!parallel)owner.preparing=null;
             if(!(skill instanceof com.myriad.character.skills.sulan.GaleThrustSkill))
                 com.myriad.character.skills.sulan.GaleThrustSkill.onOtherActiveSkillCommitted(player);
+            float manaBefore=data.getMana();
             if(!noMana)data.spendMana(skill.manaCost(this));
+            if(TrainingGround.isTraining(player))com.myriad.game.training.PracticeStats.cast(player,manaBefore-data.getMana());
             if (!noCd && !freeUaRecast) {
                 int ticks = effectiveCooldownTicks(player, data, skill.cooldownTicks(this));
                 if (ticks > 0) data.setCooldown(skill.getId(), ticks);
@@ -976,7 +980,10 @@ public final class AbilityRuntime {
             attr.removeModifier(id);
             double unmodifiedSpeed = attr.getValue();
             attr.addTransientModifier(new AttributeModifier(id,-percent,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-            if (percent > 0 && attr.getValue() < unmodifiedSpeed) com.myriad.game.arena.MatchAssists.controlled(player, t);
+            if (percent > 0 && attr.getValue() < unmodifiedSpeed) {
+                com.myriad.game.arena.MatchAssists.controlled(player, t);
+                if (t instanceof ServerPlayer hero) DeathRecaps.control(player, hero, skill.getId(), 1, now(), duration);
+            }
             DEBUFFS.removeIf(d->d.target==t&&d.id.equals(id));DEBUFFS.add(new Debuff(t,id,t.level().getGameTime()+duration));
         }
         public void root(LivingEntity t,int ticks,boolean stun){

@@ -89,7 +89,7 @@ public final class Dropdown {
         });
     }
 
-    private static boolean active(Screen screen) {
+    public static boolean active(Screen screen) {
         return current != null && current.owner == screen;
     }
 

@@ -83,6 +83,8 @@ public final class ClientDataHolder {
         }
         if (phase() == GameManager.Phase.PLAYING && (payload.phaseId() != 1 || payload.training()
                 || payload.factionId() != data.factionId())) KillAnnouncementOverlay.clear();
+        if(payload.combatActive()&&(data==null||!data.combatActive()))com.myriad.client.state.MatchResultsStore.resetBuild();
+        com.myriad.client.state.MatchResultsStore.rememberBuild(payload);
         data = payload;
         if (!payload.modEnabled()) {
             com.myriad.client.state.MatchScene.clear();
@@ -149,6 +151,7 @@ public final class ClientDataHolder {
         com.myriad.client.firstperson.QianyaView.reset();
         com.myriad.client.firstperson.dagger.OperaView.reset();
         com.myriad.client.firstperson.hand.HerbStaffView.reset();
+        com.myriad.client.firstperson.hand.FrostStaffView.reset();
         SkillChargeClient.reset();
         com.myriad.client.state.SulanClientState.reset();
         com.myriad.client.render.HeroGarbMotion.reset();

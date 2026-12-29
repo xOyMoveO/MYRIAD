@@ -6,6 +6,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.StaffHandCues;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,6 +50,7 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
 
     @Override public void selectionPose(Cast c, boolean active) {
         StaffHandCues.select(c, active);
+        WeaponPosePayload.play(c.player, active ? Move.MOON_READY : Move.RELAX, 12);
     }
 
     /** Returns the active windup blast radius (4.5 base, 6.0 when overlapping own barrier), or 0 if not winding up. */
@@ -65,6 +68,7 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
 
     @Override public void windupPose(Cast c, boolean active) {
         StaffHandCues.charge(c, active);
+        WeaponPosePayload.windup(c, Move.IAI_GUARD, WINDUP_TICKS, active);
         if (!active) {
             endWarning(c);
             return;
@@ -101,6 +105,7 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
         c.windup(WINDUP_TICKS, 0, () -> FrostShatter.resolveBlast(() -> {
             endWarning(c);
             StaffHandCues.release(c);
+            WeaponPosePayload.play(c.player, Move.FINAL, 13);
             List<IceBarriers.Barrier> barriers = IceBarriers.overlapping(c.player, at, RADIUS);
             double blastRadius = blastRadius(barriers);
             for (var b : barriers) {
@@ -115,6 +120,9 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
                 if (!FrostShatter.currentTarget(c, t)) continue;
                 c.damage(t, dmg, DAMAGE.kind());
                 FrostShatter.directBrittleFreeze(c, t);
+            }
+            if (!targets.isEmpty() || !barriers.isEmpty()) {
+                WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
             }
             AbilityVisuals.burst(c, at, blastRadius);
             AbilityVisuals.seal(c, at, blastRadius, false);

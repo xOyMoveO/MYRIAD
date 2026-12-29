@@ -233,6 +233,11 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
     private static void fallAndRespawn(ClientGameTestContext client, TestServerContext server) {
         UUID local = server.computeOnServer(mc -> {
             var p = mc.getPlayerList().getPlayers().getFirst();
+            p.setHealth(100);
+            p.heal(30);
+            com.myriad.player.ModShieldSystem.grant(p, "recap", 12, 30);
+            p.damageCooldownTime = 0;
+            com.myriad.combat.NpcCombat.environmentHit(p, 27, com.myriad.combat.DamageCalc.Kind.TRUE);
             p.setPos(p.getX(), p.level().getMinY() - 65, p.getZ());
             p.checkBelowWorld();
             return p.getUUID();
@@ -247,12 +252,16 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
             client.waitTicks(4);
             client.takeScreenshot("hud-respawn");
         }
+        client.runOnClient(mc -> DeathRecapStore.open());
+        client.waitForScreen(com.myriad.client.gui.DeathRecapScreen.class);
+        client.waitTicks(3);
+        client.takeScreenshot("battle-seven-private-recap");
         server.runOnServer(mc -> {
             var waiting = HeroRespawnSystem.snapshot().getAsJsonObject();
             waiting.getAsJsonObject(local.toString()).addProperty("until", mc.overworld().getGameTime());
             HeroRespawnSystem.restore(waiting);
         });
-        client.waitFor(mc -> !mc.player.isSpectator() && MatchTabOverlay.players().stream()
+        client.waitFor(mc -> mc.gui.screen() == null && !mc.player.isSpectator() && MatchTabOverlay.players().stream()
                 .anyMatch(row -> row.id().equals(local) && row.respawnTick() < 0));
     }
 }

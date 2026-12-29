@@ -27,6 +27,46 @@ public final class ArchiveDiagramChecks {
 
     public static void verify(ClientAssertions h) {
         var font = Minecraft.getInstance().font;
+        var stat=new com.myriad.game.training.PracticeStats();
+        stat.add(1,"one",1,40,20,10,false);
+        stat.add(20,"two",0,60,0,0,true);
+        stat.add(21,"one",1,15,2,3,false);
+        var result=stat.report(2);
+        h.assertTrue(result.health()==115&&result.shield()==22&&result.overflow()==13&&result.peak()==100
+                &&result.largest()==60&&result.critical()==1&&result.sources().size()==2,"Separated pools and rolling 20 ticks");
+        h.assertTrue(StudyScreen.ratio(8,0).equals("—"),"No made-up zero denominator");
+        var packet=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try{
+            var codec=com.myriad.network.payload.PracticeReport.CODEC;
+            codec.encode(packet,result);
+            h.assertTrue(codec.decode(packet).equals(result)&&!packet.isReadable(),"Private practice report round trip");
+        }finally{packet.release();}
+        for(var hero:CharacterType.playableValues()){
+            String role=hero.getId();
+            var routes=HeroPlans.guide(role).routes().split(" ");
+            h.assertTrue(routes.length==3,"Three practice routes per hero");
+            for(int style=0;style<3;style++){
+                var plan=HeroPlans.official(role,style);
+                var path=HeroPlans.route(role,plan);
+                h.assertTrue(path.size()==21,"Twenty legal levels and a passive "+role+" "+style);
+                String code=HeroPlans.encode(role,plan);
+                h.assertTrue(plan.equals(HeroPlans.decode(role,code)) && HeroPlans.decode(role,code+"!") == null
+                        && HeroPlans.decode(role.equals("shuo")?"hanze":"shuo",code)==null,"Code safety "+role);
+                for(char step:routes[style].toCharArray())h.assertTrue(path.contains(
+                        FirstGroupSkills.node(role,step-'0').getId()),"Combo uses only available skills");
+            }
+        }
+        try{
+            var path=java.nio.file.Files.createTempFile("archive-v1",".json");
+            var legacy=new com.google.gson.JsonObject();var plans=new com.google.gson.JsonObject();
+            for(int i=0;i<4;i++)plans.add("shuo/"+i,JsonParser.parseString("{\"name\":\"legacy\",\"branches\":"+i+",\"attribute\":1}"));
+            legacy.add("plans",plans);legacy.add("active",JsonParser.parseString("{\"shuo\":3}"));
+            java.nio.file.Files.writeString(path,legacy.toString());
+            var migrated=HeroJournal.load(path);
+            h.assertTrue(migrated.active("shuo")==3 && HeroJournal.SLOTS==10,"Active slot kept");
+            for(int i=0;i<4;i++)h.assertTrue(migrated.plan("shuo",i).branches()==i,"Legacy slots preserved");
+            java.nio.file.Files.delete(path);
+        }catch(IOException e){throw new AssertionError(e);}
         h.assertTrue(SkillDiagram.layoutText(font, 160, "a||b") == null, "Incomplete route should be hidden");
         h.assertTrue(SkillDiagram.layoutText(font, 160, "") == null, "Missing route should be hidden");
         for (String locale : List.of("zh_cn", "en_us")) {
@@ -35,7 +75,25 @@ public final class ArchiveDiagramChecks {
                     ArchiveDiagramChecks.class.getResourceAsStream(file)), StandardCharsets.UTF_8)) {
                 var entries = JsonParser.parseReader(reader).getAsJsonObject();
                 for (var role : CharacterType.playableValues()) {
+                    var info=HeroCatalog.of(role);
+                    h.assertTrue(info!=null && info.aliases().contains(HeroCatalog.normalize(entries.get(role.nameKey()).getAsString()))
+                            && info.aliases().contains(role.getId()),"Cross-language hero aliases "+role);
+                    h.assertTrue(entries.has("myriad.archive.entry."+role.getId()) && entries.has("myriad.archive.timing."+role.getId())
+                            && entries.has("hero.guide."+role.getId()),"All three guide layers "+role);
+                    for(int axis=0;axis<6;axis++)h.assertTrue(info.band(axis)>=1 && info.band(axis)<=3
+                            && FirstGroupSkills.node(role.getId(),info.source(axis))!=null,"Six sourced axes "+role);
                     for (var a : FirstGroupSkills.candidates(role.getId())) {
+                        if(locale.equals("zh_cn"))for(int level=1;level<=20;level++){
+                            int ceiling=SkillComparison.ceiling(a,level);
+                            h.assertTrue(ceiling==(a.isPassive()?FirstGroupSkills.passiveRank(level)
+                                    :Math.min(a.maxRank(),a.isUltimate()?level/4:level)),"Preview gate "+a.getId());
+                            for(int r=1;r<=ceiling;r++) {
+                                var rows=SkillComparison.values(a,r,level);
+                                h.assertTrue(rows.size()==a.damageFormulas().size()+a.supportAmounts().size()
+                                        +HeroArchiveScreen.costs(a,r).size()*2 && rows.stream().allMatch(v->Double.isFinite(v.value())),
+                                        "All legal rank components "+a.getId());
+                            }
+                        }
                         var key = SkillDiagram.key(a.getId());
                         h.assertTrue(entries.has(key), locale + " missing " + key);
                         for (int width : new int[]{140, 160, 360, 1280}) {

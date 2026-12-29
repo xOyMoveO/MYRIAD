@@ -103,6 +103,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static final KeyMapping KEY_SKILL_F =
             new KeyMapping("key.myriad.skill_f", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
     /** 个人信息界面 */
+    public static final KeyMapping KEY_PRACTICE=new KeyMapping("key.myriad.practice", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
+    public static final KeyMapping KEY_AI_JOIN = new KeyMapping("key.myriad.ai_join", InputConstants.KEY_Y, KEY_CATEGORY);
+    public static final KeyMapping KEY_AI_DETAIL = new KeyMapping("key.myriad.ai_detail", InputConstants.KEY_U, KEY_CATEGORY);
+    public static final KeyMapping KEY_AI_IGNORE = new KeyMapping("key.myriad.ai_ignore", InputConstants.KEY_I, KEY_CATEGORY);
+    public static final KeyMapping KEY_AI_FOCUS = new KeyMapping("key.myriad.ai_focus", InputConstants.KEY_N, KEY_CATEGORY);
     public static final KeyMapping KEY_LOBBY =
             new KeyMapping("key.myriad.lobby", InputConstants.KEY_H, KEY_CATEGORY);
     public static final KeyMapping KEY_INFO =
@@ -186,6 +191,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.JieView.tick();
             com.myriad.client.firstperson.QianyaView.tick();
             com.myriad.client.firstperson.dagger.OperaView.tick();
+            com.myriad.client.firstperson.hand.FrostStaffView.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.intro.TrialClient.tick(client);
@@ -582,6 +588,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (com.myriad.client.firstperson.hand.WindBladeView.render(event)) return;
         if (com.myriad.client.firstperson.hand.InkFlagView.render(event)) return;
         if (com.myriad.client.firstperson.hand.HerbStaffView.render(event)) return;
+        if (com.myriad.client.firstperson.hand.FrostStaffView.render(event)) return;
         if (com.myriad.client.firstperson.hand.StaffHandView.render(event)) return;
         if (com.myriad.client.firstperson.blade.LingyuanHandView.render(event)) return;
         if (com.myriad.client.firstperson.hand.WarSpiritHandView.render(event)) return;
@@ -857,7 +864,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_INSPECT, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_TACTICAL_MAP, KEY_DEATH_RECAP,
+                KEY_SKILL_F, KEY_INSPECT, KEY_PRACTICE, KEY_AI_JOIN, KEY_AI_DETAIL, KEY_AI_IGNORE, KEY_AI_FOCUS, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_TACTICAL_MAP, KEY_DEATH_RECAP,
                 KEY_SUPPLY_POTION, KEY_SUPPLY_VISION, KEY_SUPPLY_TRAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }
@@ -976,6 +983,10 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             return;
         }
         if (Minecraft.getInstance().gui.screen() == null) {
+            if (event.matches(KEY_PRACTICE) && com.myriad.client.gui.lobby.TrainingConsole.available()) {
+                Minecraft.getInstance().gui.setScreen(new com.myriad.client.gui.lobby.TrainingConsole(null,true));
+                return;
+            }
             if (event.matches(KEY_SIGNAL) && com.myriad.client.TeamSignalClient.available()) {
                 com.myriad.client.gui.lobby.TeamSignalWheel.open();
                 return;
@@ -1014,7 +1025,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "chixiao" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
                 case "tianxing" -> com.myriad.client.firstperson.ranged.ThunderSwordView.inspect();
                 case "lingyuan" -> com.myriad.client.firstperson.blade.LingyuanHandView.inspect();
-                case "hanze" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
+                case "hanze" -> com.myriad.client.firstperson.hand.FrostStaffView.inspect();
                 case "qingluo" -> com.myriad.client.firstperson.hand.HerbStaffView.inspect();
                 case "xuanchen" -> com.myriad.client.firstperson.hand.InkFlagView.inspect();
                 case "yike" -> com.myriad.client.firstperson.ranged.YikeWeaponView.inspect();
