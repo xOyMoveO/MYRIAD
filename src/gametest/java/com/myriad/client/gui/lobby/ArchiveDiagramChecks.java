@@ -65,6 +65,10 @@ public final class ArchiveDiagramChecks {
             var migrated=HeroJournal.load(path);
             h.assertTrue(migrated.active("shuo")==3 && HeroJournal.SLOTS==10,"Active slot kept");
             for(int i=0;i<4;i++)h.assertTrue(migrated.plan("shuo",i).branches()==i,"Legacy slots preserved");
+            var invalid = path.resolve("cannot-write-under-a-file");
+            h.assertTrue(!migrated.toggle("shuo", invalid) && !migrated.favorite("shuo"), "Failed add rolled back");
+            h.assertTrue(migrated.toggle("shuo", path) && HeroJournal.load(path).favorite("shuo"), "Favorite persists");
+            h.assertTrue(!migrated.toggle("shuo", invalid) && migrated.favorite("shuo"), "Failed removal rolled back");
             java.nio.file.Files.delete(path);
         }catch(IOException e){throw new AssertionError(e);}
         h.assertTrue(SkillDiagram.layoutText(font, 160, "a||b") == null, "Incomplete route should be hidden");

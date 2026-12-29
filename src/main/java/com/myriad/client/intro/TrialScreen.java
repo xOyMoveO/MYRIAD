@@ -3,6 +3,7 @@ package com.myriad.client.intro;
 import com.myriad.MyriadClient;
 import com.myriad.client.gui.SkillKeyScreen;
 import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -32,13 +33,13 @@ public final class TrialScreen extends Screen {
 
     private void option(int row, String label, Runnable action) {
         addRenderableWidget(new AstralButton((width-span)/2, top+82+22*row, span, 20,
-                Component.literal(label), row == 0, action));
+                Component.literal(label), row == 0, action).material(row==0 ? Face.PRIMARY : Face.SECONDARY));
     }
 
     private void pair(int row, int side,String label,Runnable action) {
         int w=(span-4)/2;
         addRenderableWidget(new AstralButton((width-span)/2+side*(w+4),top+82+22*row,w,20,
-                Component.literal(label),false,action));
+                Component.literal(label),false,action).material(Face.SECONDARY));
     }
 
     private void keys(String choice) {

@@ -70,7 +70,7 @@ public final class PolishDraw {
         g.text(font, fit(font, message, maxWidth), x, y, color == MUTED && contrast() ? TEXT : color, false);
     }
 
-    static Component fit(Font font, Component message, int width) {
+    public static Component fit(Font font, Component message, int width) {
         if (width < 1) return Component.empty();
         if (font.width(message) <= width) return message;
         int room = width - font.width("…");

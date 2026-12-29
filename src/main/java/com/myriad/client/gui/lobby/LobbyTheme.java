@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -53,14 +55,10 @@ public final class LobbyTheme {
         g.fill(0, 0, width, height, SCRIM);
     }
 
-    /** 悬浮窗入场动效开启：柔暗遮罩淡入 + 轻微上浮入场（210ms 缓出，不拦截任何点击）。 */
+    /** 遮罩淡入时，控件与点击区域始终对齐。 */
     public static void beginFloating(GuiGraphicsExtractor g, long openedAtMs, int width, int height) {
         g.fill(0, 0, width, height, MenuMotion.scrimColor(openedAtMs));
         g.pose().pushMatrix();
-        float dy = MenuMotion.openOffsetY(openedAtMs);
-        if (dy > 0.05f) {
-            g.pose().translate(0f, dy);
-        }
     }
 
     public static void endFloating(GuiGraphicsExtractor g) {
@@ -194,23 +192,23 @@ public final class LobbyTheme {
     }
 
     public static Button button(int x, int y, int w, int h, Component label, Button.OnPress press) {
-        return styledButton(x, y, w, h, label, false, false, press);
+        return styledButton(x, y, w, h, label, false, false, false, press);
     }
 
     public static Button primaryButton(int x, int y, int w, int h, Component label, Button.OnPress press) {
-        return styledButton(x, y, w, h, label, true, false, press);
+        return styledButton(x, y, w, h, label, true, false, false, press);
     }
 
     /** 选中态页签/当前地图按钮：保持禁用不可重复点击，同时视觉高亮为当前选中态而非灰置。 */
     public static Button tabButton(int x, int y, int w, int h, Component label, boolean selected,
                                    Button.OnPress press) {
-        Button b = styledButton(x, y, w, h, label, selected, selected, press);
+        Button b = styledButton(x, y, w, h, label, selected, selected, true, press);
         if (selected) b.active = false;
         return b;
     }
 
     private static Button styledButton(int x, int y, int w, int h, Component label, boolean primary,
-                                       boolean keepSelectedLook, Button.OnPress press) {
+                                       boolean keepSelectedLook, boolean tab, Button.OnPress press) {
         class MenuButton extends Button {
             private float hoverLevel;
             private long lastFrameMs;
@@ -228,7 +226,7 @@ public final class LobbyTheme {
                 long now = MenuMotion.nowMs();
                 float dt = lastFrameMs == 0L ? 0.016f : Math.clamp((now - lastFrameMs) / 1000f, 0.001f, 0.1f);
                 lastFrameMs = now;
-                if (MenuMotion.reducedMotion()) {
+                if (com.myriad.client.gui.polish.PolishMotion.reduced()) {
                     hoverLevel = hot ? 1f : 0f;
                 } else {
                     float target = hot ? 1f : 0f;
@@ -236,12 +234,12 @@ public final class LobbyTheme {
                 }
 
                 boolean visualActive = active || keepSelectedLook;
-                drawButtonSurface(g, getX(), getY(), getWidth(), getHeight(), visualActive, hot, primary);
-                MenuMotion.drawButtonFx(g, getX(), getY(), getWidth(), getHeight(),
-                        visualActive, primary || keepSelectedLook,
-                        keepSelectedLook ? 0.35f : hoverLevel, clickFlashMs);
-
                 var font = Minecraft.getInstance().font;
+                Face face = tab ? Face.TAB : ButtonSkin.action(getMessage(),primary);
+                ButtonSkin.draw(g,ButtonSkin.fitFace(face,getWidth(),getHeight(),font.width(getMessage())),
+                        getX(),getY(),getWidth(),getHeight(),visualActive,hoverLevel,
+                        keepSelectedLook,clickFlashMs!=0 && now-clickFlashMs<95,isFocused());
+
                 String line = font.plainSubstrByWidth(getMessage().getString(), Math.max(1, getWidth() - 12));
                 int color = keepSelectedLook ? GOLD : !active ? MUTED : hot ? GOLD : (primary ? 0xFFFAFAD2 : TEXT);
                 g.text(font, line, getX() + (getWidth() - font.width(line)) / 2,

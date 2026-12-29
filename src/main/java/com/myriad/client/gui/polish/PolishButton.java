@@ -30,6 +30,33 @@ public final class PolishButton extends Button {
     }
 
     private final Kind kind;
+    private ButtonSkin.Face face;
+    private ButtonSkin.Mark mark;
+    private boolean customFace;
+    public PolishButton material(ButtonSkin.Face style) {
+        face = style;
+        customFace = true;
+        return this;
+    }
+
+    public PolishButton emblem(ButtonSkin.Mark badge) {
+        mark = badge;
+        return this;
+    }
+
+    private void updateFace() {
+        if (customFace) return;
+        face = switch (kind) {
+            case PRIMARY, SECONDARY -> ButtonSkin.action(getMessage(),kind == Kind.PRIMARY);
+            case DANGER -> ButtonSkin.Face.DANGER;
+            case TAB -> ButtonSkin.Face.TAB;
+            case ROW -> ButtonSkin.Face.ROW;
+            case CARD -> ButtonSkin.Face.CARD;
+            case ICON -> ButtonSkin.Face.ICON;
+            case DROPDOWN -> ButtonSkin.Face.FIELD;
+            case TOGGLE -> ButtonSkin.Face.TOGGLE;
+        };
+    }
     private final PolishFeedback visual;
     private final PolishMotion.Transition selection;
     private boolean selected, painted;
@@ -44,6 +71,7 @@ public final class PolishButton extends Button {
                  Consumer<PolishButton> action) {
         super(x, y, w, h, label, b -> action.accept((PolishButton) b), DEFAULT_NARRATION);
         this.kind = kind;
+        updateFace();
         this.visual = new PolishFeedback(sound);
         selection = new PolishMotion.Transition(kind == Kind.CARD ? PolishMotion.CARD : PolishMotion.TAB);
         updateHint();
@@ -93,6 +121,7 @@ public final class PolishButton extends Button {
 
     @Override public void setMessage(Component message) {
         super.setMessage(message);
+        if (kind != null) updateFace();
         updateHint();
     }
 
@@ -115,7 +144,7 @@ public final class PolishButton extends Button {
         var text = super.createNarrationMessage();
         if (kind == Kind.TOGGLE) text.append(" ").append(selected ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF);
         if (kind == Kind.CARD) text.append(" ").append(subtitle);
-        if (visual.hasDetail()) text.append(" ").append(detail());
+        if (visual.hasDetail() && !getMessage().equals(detail())) text.append(" ").append(detail());
         return text;
     }
 
@@ -146,17 +175,20 @@ public final class PolishButton extends Button {
         int color = visual.color(!active ? MUTED : kind == Kind.DANGER ? DANGER : selected ? GOLD :
                 kind == Kind.SECONDARY ? 0xffecd9b8 : TEXT);
 
-        surface(g, x, y, w, h, selectedLevel);
-        visual.frame(g, this, y, h, hover);
+        var surface = state()==State.FAILED ? ButtonSkin.Face.DANGER :
+                ButtonSkin.fitFace(face,w,h,Minecraft.getInstance().font.width(message));
+        ButtonSkin.draw(g, surface,
+                x,y,w,h,active,hover,selected,visual.pressed(now),isFocused());
         if (state() != State.READY) {
-            visual.mark(g, x, y, w, h, now, reduced);
+            int inset = Math.min(7, w / 12);
+            visual.mark(g, x+inset, y, w-inset, h, now, reduced);
             var status = visual.hasDetail() ? detail() : message;
-            if (w >= 28) centered(g, status, x + 13, cy, w - 18, color);
+            if (w >= 28) centered(g, status, x + 13 + inset, cy, w - 18 - inset, color);
             return;
         }
         switch (kind) {
             case ICON -> {
-                int size = Math.min(w, h) * 2 / 3;
+                int size = Math.min(w, h) * 3 / 5;
                 if (icon != null && Astral.hasTexture("icons/" + icon)) {
                     Astral.icon(g, icon, cx - size / 2, cy - size / 2, size);
                     if (!active) g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0x9907162a);
@@ -166,11 +198,6 @@ public final class PolishButton extends Button {
             }
             case TAB -> {
                 centered(g, message, x + 5, cy - 1, w - 10, color);
-                if (selected && w >= 12) {
-                    int half = Math.max(3, Math.round((w - 8) * (.25f + selectedLevel * .25f)));
-                    g.fill(cx - half, y + h - 3, cx + half, y + h - 2, GOLD);
-                    diamond(g, cx, y + h - 3, GOLD, true);
-                }
             }
             case ROW -> {
                 if (w > 16) diamond(g, x + 8, cy, selected ? JADE : MUTED, selected);
@@ -180,10 +207,10 @@ public final class PolishButton extends Button {
                 text(g, message, x + 6, cy - 4, w - 36, color);
                 if (w >= 32 && h >= 14) {
                     int left = x + w - 26;
-                    g.fill(left, cy - 4, left + 20, cy + 4, selected ? 0xff126267 : 0xff30475b);
-                    g.outline(left, cy - 4, 20, 8, selected ? JADE : MUTED);
+                    ButtonSkin.draw(g, ButtonSkin.Face.COMPACT,left,cy-5,20,10,active,hover,false,false,false);
+                    g.fill(left+3,cy-1,left+17,cy+1,selected ? JADE : MUTED);
                     int thumb = left + 4 + Math.round(12 * selectedLevel);
-                    diamond(g, thumb, cy, color, true);
+                    diamond(g, thumb, cy, active && selected ? GOLD : color, true);
                 }
             }
             case DROPDOWN -> {
@@ -193,45 +220,7 @@ public final class PolishButton extends Button {
                 }
             }
             case CARD -> drawCard(g, x, y, w, h, color);
-            default -> {
-                centered(g, message, x + 6, cy, w - 12, color);
-                if (kind == Kind.PRIMARY) {
-                    int inset = Minecraft.getInstance().font.width(message) / 2 + 9;
-                    if (inset + 6 <= w / 2) {
-                        diamond(g, cx - inset, cy, GOLD, false);
-                        diamond(g, cx + inset, cy, GOLD, false);
-                    }
-                }
-            }
-        }
-    }
-
-    private void surface(GuiGraphicsExtractor g, int x, int y, int w, int h, float selectedLevel) {
-        if (kind == Kind.TAB || kind == Kind.ICON) {
-            if (isHoveredOrFocused()) g.fill(x, y, x + w, y + h, 0x90142e46);
-        } else if (kind == Kind.ROW || kind == Kind.TOGGLE) {
-            if (selected || selectedLevel > 0) {
-                int alpha = Math.round(0x84 * selectedLevel);
-                horizontal(g, x, y, w, h, alpha << 24 | 0x11767d, (alpha / 3) << 24 | 0x14435b);
-                if (selected) g.fill(x, y, x + 2, y + h, JADE);
-            }
-            g.fill(x, y + h - 1, x + w, y + h, RULE);
-        } else if (kind == Kind.CARD) {
-            panel(g, x, y, w, h);
-            if (selected) {
-                int length = Math.round((w - 6) * selectedLevel);
-                g.fill(x + 3, y + h - 4, x + 3 + length, y + h - 3, JADE);
-            }
-        } else {
-            boolean primary = kind == Kind.PRIMARY && active;
-            boolean danger = kind == Kind.DANGER && active;
-            int top = !active ? RAISED : primary ? 0xff08737d : danger ? 0xff653339 : 0xff1d364c;
-            int base = !active ? PANEL : primary ? 0xff084b5b : danger ? 0xff332232 : 0xff0d1f32;
-            g.fill(x, y, x + w, y + h, INK);
-            g.fillGradient(x + 2, y + 2, x + w - 2, y + h - 2, top, base);
-            if (primary) g.fillGradient(x + 2, y + h / 2, x + w - 2, y + h - 2, 0x00129998, 0x80129998);
-            g.outline(x, y, w, h, !active ? RULE : danger ? DANGER : primary || selected ? GOLD : EDGE);
-            if (selected) g.outline(x + 2, y + 2, w - 4, h - 4, GOLD);
+            default -> ButtonSkin.caption(g, surface, mark, message,x,y,w,h,color);
         }
     }
 

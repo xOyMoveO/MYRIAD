@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 final class ResultsMatrix {
     private ResultsMatrix(){}
     static void capture(ClientGameTestContext ctx){
+        HistoryInteractionChecks.exercise(ctx);
         ctx.runOnClient(mc->mc.gui.setScreen(ResultArchiveChecks.celebration()));
         shot(ctx,"photo");
         for(var action:java.util.List.of("show_mvp","show_svp","honors","skip")){

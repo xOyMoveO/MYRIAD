@@ -17,6 +17,9 @@ import com.myriad.client.gui.lobby.HeroStage;
 import com.myriad.client.gui.lobby.LobbyTheme;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.gui.lobby.TrainScreen;
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
+import com.myriad.client.gui.polish.PolishMotion;
 import com.myriad.client.hud.SkillHoverDetails;
 import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillTextFormatter;
@@ -84,10 +87,11 @@ final class BattleHub {
         for (var target : targets) {
             if (target.box.contains(layout.localX(x), layout.localY(y))) {
                 focused = "";
-                if(shift && mode==FULL && target.id.startsWith(ATTR)){
+                if (shift && mode == FULL && target.id.startsWith(ATTR)) {
                     interaction.reset();
-                    interaction.select(target.id,false,false);
-                    Minecraft.getInstance().gui.setScreen(new HubOrder(screen,data,target.id,true));
+                    interaction.select(target.id, false, false);
+                    if (FirstGroupScreen.error(target.id) == null)
+                        Minecraft.getInstance().gui.setScreen(new HubOrder(screen, data, target.id, true));
                     return true;
                 }
                 boolean duplicate = SkillChoiceInteraction.sameActionTwice(lastClick, target.id, twice);
@@ -102,6 +106,20 @@ final class BattleHub {
     }
 
     boolean key(KeyEvent event) {
+        if (mode == FULL && !targets.isEmpty() && (event.isLeft() || event.isRight() || event.isUp() || event.isDown())) {
+            var cards = targets.stream().map(Target::id).filter(id -> id.startsWith(ATTR)
+                    || FirstGroupSkills.byId(id) != null || TacticalSupplySystem.isSupply(id)).toList();
+            if (cards.isEmpty()) return false;
+            int index = cards.indexOf(focused);
+            if (index < 0) index = Math.max(0, cards.indexOf(interaction.selected()));
+            int columns = page == 2 ? 1 : 2;
+            int delta = event.isLeft() ? -1 : event.isRight() ? 1 : event.isDown() ? columns : -columns;
+            focused = cards.get(Math.clamp(index + delta, 0, cards.size() - 1));
+            interaction.clearPair();
+            interaction.select(focused, false, false);
+            lastClick = "";
+            return true;
+        }
         if (event.key() == InputConstants.KEY_TAB && !targets.isEmpty()) {
             var ids = targets.stream().map(Target::id).toList();
             focused = ids.get(SkillChoiceInteraction.stepFocus(ids, focused, event.hasShiftDown()));
@@ -124,6 +142,9 @@ final class BattleHub {
 
     private void perform(String id, boolean twice, boolean keyboard) {
         var mc = Minecraft.getInstance();
+        // Commands belong to the object actually painted on the right. A new selection needs a new frame.
+        if (mode == FULL && (id.equals("confirm") || id.equals("more")) &&
+                (interaction.selected().isEmpty() || !interaction.selected().equals(detailId))) return;
         if (id.startsWith("tab.")) {
             UiSounds.confirm.run();
             page = Integer.parseInt(id.substring(4));
@@ -134,7 +155,14 @@ final class BattleHub {
         }
         switch (id) {
             case "orders" -> mc.gui.setScreen(new HubOrder(screen,data,"",false));
-            case "more" -> mc.gui.setScreen(new HubOrder(screen,data,interaction.selected(),true));
+            case "more" -> {
+                String selection = interaction.selected();
+                if (selection.startsWith(ATTR) && FirstGroupScreen.error(selection) == null) {
+                    interaction.clearPair();
+                    if (keyboard) focused = selection;
+                    mc.gui.setScreen(new HubOrder(screen, data, selection, true));
+                }
+            }
             case "close" -> screen.onClose();
             case "full" -> mc.setScreenAndShow(new FirstGroupScreen(false));
             case "quick" -> { if (MatchScene.preparing()) mc.setScreenAndShow(FirstGroupScreen.quick()); }
@@ -149,12 +177,14 @@ final class BattleHub {
                 if (mode == FULL && !confirm) {
                     boolean pair = !keyboard && interaction.pair(id, System.nanoTime());
                     if (!interaction.select(id, pair, available)) {
+                        if (keyboard && available) focused = "confirm";
                         UiSounds.confirm.run();
                         return;
                     }
                 } else if (!available || twice) return;
                 if(mode==FULL && HubOrder.exclusive(data,action)){
                     interaction.clearPair();
+                    if (keyboard) focused = action;
                     mc.gui.setScreen(new HubOrder(screen,data,action,false));
                     return;
                 }
@@ -188,7 +218,7 @@ final class BattleHub {
         long nowMs = MenuMotion.nowMs();
         float dt = lastFrameMs == 0L ? 0.016f : Math.clamp((nowMs - lastFrameMs) / 1000f, 0.001f, 0.1f);
         lastFrameMs = nowMs;
-        if (MenuMotion.reducedMotion() || mode==FULL && com.myriad.client.gui.polish.PageArt.lightweight()) {
+        if (MenuMotion.reducedMotion() || mode == FULL && PolishMotion.reduced()) {
             smoothOffset = offset;
             smoothTab = page;
         } else {
@@ -197,11 +227,12 @@ final class BattleHub {
             if (smoothTab < 0f) smoothTab = page;
             else smoothTab += (page - smoothTab) * Math.min(1f, dt * 15f);
         }
-        float openP = MenuMotion.openProgress(openedAtMs);
+        float openP = mode == FULL && PolishMotion.reduced() ? 1 : MenuMotion.openProgress(openedAtMs);
         int scrimAlpha = Math.round((mode == FULL ? 0x99 : 0x56) * openP);
         g.fill(0, 0, screen.width, screen.height, (scrimAlpha << 24) | 0x051020);
         g.pose().pushMatrix();
-        float dy = MenuMotion.openOffsetY(openedAtMs);
+        // Full-view confirmation hit targets stay aligned from the first frame.
+        float dy = mode == FULL ? 0 : MenuMotion.openOffsetY(openedAtMs);
         g.pose().translate(layout.x(), layout.y() + dy);
         g.pose().scale(layout.scale());
         if (data == null || !FirstGroupSkills.active(role)) {
@@ -237,11 +268,29 @@ final class BattleHub {
     }
 
     private void frame(GuiGraphicsExtractor g, String id, Box box, boolean active, boolean selected) {
-        targets.add(new Target(id, box));
+        if (mode != FULL || active) targets.add(new Target(id, box));
         boolean hot = box.contains(mx, my);
         if (hot) hovered = id;
         boolean focus = focused.equals(id);
         boolean down = hot && Minecraft.getInstance().mouseHandler.isLeftPressed();
+        // The quick preparation and in-combat branch picker keep their original surfaces.
+        if (mode == FULL) {
+            Face face = switch (id) {
+                case "confirm", "quick" -> Face.PRIMARY;
+                case "close" -> Face.BACK;
+                case "more" -> Face.COMPACT;
+                default -> {
+                    if (id.startsWith("tab.")) yield Face.TAB;
+                    if (id.startsWith(AttributeSpecializations.ACTION_PREFIX)) yield Face.COMPACT;
+                    if (id.startsWith(ATTR) || FirstGroupSkills.byId(id) != null) yield Face.CARD;
+                    if (TacticalSupplySystem.isSupply(id)) yield Face.CARD;
+                    yield Face.SECONDARY;
+                }
+            };
+            ButtonSkin.draw(g, face, box.x(), box.y(), box.w(), box.h(), active, hot,
+                    selected && face != Face.PRIMARY, down, focus);
+            return;
+        }
         // Card content needs the full width. Reserve the ornamental side jewels for command buttons.
         if (id.startsWith(ATTR) || FirstGroupSkills.byId(id) != null || TacticalSupplySystem.isSupply(id)) {
             int x = box.x(), y = box.y(), right = box.right(), bottom = box.bottom();
@@ -381,6 +430,7 @@ final class BattleHub {
     private void full(GuiGraphicsExtractor g) {
         int w = layout.w();
         HubOrder.observe(data);
+        selectDefault();
         action(g,"orders",new Box(w-272,4,62,21),text("myriad.order.ledger"),true,false);
         heading(g, label("title"), 4, 1);
         action(g, "close", new Box(w - 68, 4, 68, 21), label("back"), true, false);
@@ -390,11 +440,15 @@ final class BattleHub {
         if (MatchScene.preparing()) action(g, "quick", new Box(w - 206, 4, 76, 21),
                 label("quick", (MatchScene.remainingTicks() + 19) / 20), true, true);
         String response = FirstGroupScreen.feedback();
-        String status = response != null ? text(response)
-                : layout.hero().w() == 0 ? text("screen.myriad.g1.status_compact", data.level(),
-                        data.skillPoints(), data.gold()) : label("instructions");
-        if(HubOrder.warning())status=text("myriad.order.hit");
-        line(g, status, 8, 30, w - 16, HubOrder.warning()?0xffff958b:response == null ? MUTED : JADE);
+        var receipt = HubOrder.status();
+        boolean compact = layout.hero().w() == 0;
+        String prefix = compact ? text("screen.myriad.g1.status_compact", data.level(),
+                data.skillPoints(), data.gold()) + "   " : "";
+        String tips = text("myriad.order." + (compact ? "short_" : "") + (page == 1 ? "bulk_help" : "help"));
+        String status = receipt != null ? receipt.getString() : response != null ? text(response) : prefix + tips;
+        int color = receipt != null ? HubOrder.statusColor() : response == null ? MUTED : JADE;
+        if (HubOrder.warning()) { status = text("myriad.order.hit") + "   " + status; color = 0xffff958b; }
+        line(g, status, 8, 30, w - 16, color);
         g.fill(4, 40, w - 4, 41, 0x8CC6A968);
         if (layout.hero().w() > 0) hero(g, layout.hero());
         Box list = layout.list();
@@ -562,9 +616,7 @@ final class BattleHub {
         }
     }
 
-    private void details(GuiGraphicsExtractor g, Box box) {
-        panel(g, box.x(), box.y(), box.w(), box.h());
-        Box inner = box.inset(10);
+    private void selectDefault() {
         String id = interaction.selected();
         if (id.isEmpty()) {
             id = switch (page) {
@@ -576,6 +628,12 @@ final class BattleHub {
             };
             interaction.select(id, false, false);
         }
+    }
+
+    private void details(GuiGraphicsExtractor g, Box box) {
+        panel(g, box.x(), box.y(), box.w(), box.h());
+        Box inner = box.inset(10);
+        String id = interaction.selected();
         // The right column always describes the confirmation target, never a different hovered tile.
         if (!detailId.equals(id)) {
             detailId = id;
@@ -667,7 +725,7 @@ final class BattleHub {
                             text(branch.nameKey()), true, isFocusedBranch || isActive);
                 }
             }
-            button = option == null ? text("screen.myriad.g1.buy", cost(id)) : text("screen.myriad.g1.choose");
+            button = option == null ? text("myriad.order.buy", cost(id)) : text("screen.myriad.g1.choose");
         } else {
             name = text("item.myriad." + id);
             int owned = screen.supplyOwnedCount(id);
@@ -708,7 +766,7 @@ final class BattleHub {
                 doc.banner(SkillTextFormatter.format(text("screen.myriad.g1.supply_belt_tip", keyCap), JADE),
                         JADE, 0xAA0D222E);
             }
-            button = text("screen.myriad.g1.buy", cost(id));
+            button = text("myriad.order.buy", cost(id));
         }
         line(g, name, inner.x() + 39, inner.y() + 5, inner.w() - 39, GOLD);
         if (!subtitle.isBlank()) {
@@ -728,6 +786,7 @@ final class BattleHub {
         if(reason==null&&com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()
                 && HeroJournal.recommends(role,id.startsWith(ATTR)?id.substring(ATTR.length()):id))
             line(g,text("myriad.order.reason"),inner.x(),inner.bottom()-40,inner.w(),JADE);
+        if (FirstGroupScreen.progressGate().pending()) button = text("screen.myriad.g1.wait_server");
         action(g, "confirm", new Box(inner.x(), inner.bottom() - 25, inner.w()-extra, 25), button, reason == null, true);
     }
 

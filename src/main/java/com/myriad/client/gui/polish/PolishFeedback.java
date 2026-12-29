@@ -35,7 +35,7 @@ final class PolishFeedback {
         hasDetail = !detail.getString().isBlank();
         widget.active = next.enabled;
         widget.setTooltip(!hasDetail ? null : Tooltip.create(
-                widget.getMessage().copy().append("\n").append(detail)));
+                widget.getMessage().equals(detail) ? detail : widget.getMessage().copy().append("\n").append(detail)));
         if (changed) {
             confirmedAt = announce && next == State.SUCCESS ? MenuMotion.nowMs() : 0;
             if (announce && next == State.SUCCESS) sound.accept(Cue.SUCCESS);
@@ -46,6 +46,10 @@ final class PolishFeedback {
     void press(Cue cue) {
         pressedAt = MenuMotion.nowMs();
         sound.accept(cue);
+    }
+
+    boolean pressed(long now) {
+        return pressedAt != 0 && now >= pressedAt && now - pressedAt < PolishMotion.PRESS.durationMs;
     }
 
     int sink(long now, boolean reduced) {
@@ -105,20 +109,6 @@ final class PolishFeedback {
                 g.pose().popMatrix();
             }
             default -> {}
-        }
-    }
-
-    void frame(GuiGraphicsExtractor g, AbstractWidget widget, int y, int h, float level) {
-        int x = widget.getX(), w = widget.getWidth();
-        if (w < 6 || h < 6) return;
-        if (level > 0) {
-            int a = Math.round(0x28 * level);
-            g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, a << 24 | 0x76f9e2, 0x0076f9e2);
-        }
-        if (state == State.FAILED) g.outline(x, y, w, h, DANGER);
-        if (widget.isFocused()) {
-            g.outline(x + 1, y + 1, w - 2, h - 2, INK);
-            g.outline(x + 2, y + 2, w - 4, h - 4, TEXT);
         }
     }
 }

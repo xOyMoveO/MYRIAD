@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.PolishDraw;
 import com.myriad.client.input.SkillKeyGuide;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.Myriad;
@@ -376,7 +378,7 @@ public final class TutorialScreen extends Screen {
             if (i == 0) {
                 g.fill(sx + 2, beltY + 1, sx + 16, beltY + 3, SkillChoiceTheme.HP_HI);
             }
-            drawKeyCap(g, sx + slotSize + 3, beltY + 2, keys[i], accents[i]);
+            drawKeyCap(g, sx + slotSize + 3, beltY + 2, keys[i], accents[i], step-slotSize-4);
             g.text(font, font.plainSubstrByWidth(tags[i], Math.max(16, step - slotSize - 4)),
                     sx + slotSize + 3, beltY + 14, LobbyTheme.TEXT);
         }
@@ -446,16 +448,15 @@ public final class TutorialScreen extends Screen {
     }
 
     private void drawKeyRow(GuiGraphicsExtractor g, int x, int y, int w, String key, Component desc, int accent) {
-        int capW = drawKeyCap(g, x, y, key, accent);
+        int capW = drawKeyCap(g, x, y, key, accent, w / 2);
         String text = font.plainSubstrByWidth(desc.getString(), Math.max(20, w - capW - 6));
         g.text(font, text, x + capW + 6, y + 2, LobbyTheme.TEXT);
     }
 
-    private int drawKeyCap(GuiGraphicsExtractor g, int x, int y, String key, int accent) {
-        String shortKey = key.length() > 5 ? key.substring(0, 5) : key;
-        int kw = Math.max(18, font.width(shortKey) + 8);
-        g.fill(x, y, x + kw, y + 11, 0xEC10222A);
-        g.outline(x, y, kw, 11, (0xCC << 24) | (accent & 0x00FFFFFF));
+    private int drawKeyCap(GuiGraphicsExtractor g, int x, int y, String key, int accent, int room) {
+        int kw = Math.clamp(font.width(key) + 8, 18, Math.max(18,room));
+        var shortKey = PolishDraw.fit(font, Component.literal(key), kw - 6);
+        ButtonSkin.draw(g, ButtonSkin.Face.COMPACT, x, y, kw, 11, true, false, false, false, false);
         g.centeredText(font, shortKey, x + kw / 2, y + 2, accent);
         return kw;
     }

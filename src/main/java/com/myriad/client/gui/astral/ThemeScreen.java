@@ -1,5 +1,8 @@
 package com.myriad.client.gui.astral;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import net.minecraft.client.Minecraft;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.gui.ClientOptionsScreen;
 import com.myriad.client.gui.HudEditorScreen;
 import com.myriad.client.gui.lobby.LobbyTheme;
@@ -103,7 +106,7 @@ public final class ThemeScreen extends Screen {
                 retryWidth,retryHeight,text("retry"),false,()->{
             ClientPreferences.get().save();
             syncRetry();
-        }));
+        }).material(Face.SECONDARY));
         retry.setTooltip(Tooltip.create(Component.translatable("myriad.options.failed")));
         syncRetry();
         var o=minecraft.options;
@@ -298,8 +301,8 @@ public final class ThemeScreen extends Screen {
             label(g,body(notice),(noticeLeft+noticeRight)/2,top/2,noticeRight-noticeLeft,
                     Math.max(1,row*.034f),prefs.failed()?RED:GOLD);
         }
-        super.extractRenderState(g,mx,my,dt);
         g.pose().popMatrix();
+        super.extractRenderState(g,mx,my,dt);
     }
     /** Secondary navigation stays quiet until it is current, hovered or focused. */
     private static final class Navigation extends Button {
@@ -317,22 +320,17 @@ public final class ThemeScreen extends Screen {
             long now=MenuMotion.nowMs();
             float dt=lastMs==0L?0.016f:Math.clamp((now-lastMs)/1000f,0.001f,0.1f);
             lastMs=now;
-            if (MenuMotion.reducedMotion()) hoverLevel=hot?1f:0f;
+            if (com.myriad.client.gui.polish.PolishMotion.reduced()) hoverLevel=hot?1f:0f;
             else hoverLevel+=((hot?1f:0f)-hoverLevel)*Math.min(1f,dt*14f);
-            if(current || hoverLevel>0.03f) {
-                LobbyTheme.subpanel(g,x,y,w,h,current || hot);
-                int barA=Math.round((current?1f:hoverLevel)*255);
-                g.fill(x+1,y+3,x+3,y+h-3,(barA<<24)|((current?accent():LobbyTheme.GOLD)&0x00FFFFFF));
-                if (current) MenuMotion.drawButtonFx(g,x,y,w,h,true,true,0.35f,0L);
-                else MenuMotion.drawButtonFx(g,x,y,w,h,true,false,hoverLevel,0L);
-            }
+            ButtonSkin.draw(g,Face.ROW,x,y,w,h,active,hoverLevel,current,
+                    isHovered() && Minecraft.getInstance().mouseHandler.isLeftPressed(),isFocused());
             icon(g,"gem",x+Math.max(5,h/4),y+(h-size)/2,size);
             label(g,body(getMessage()),x+w/2+size/4,y+h/2,w-h-4,Math.max(1,h*.0375f),current?LobbyTheme.GOLD:hot?WHITE:MUTED);
         }
     }
 
     /** Native buttons preserve Tab order and narration when a value changes. */
-    private static final class Setting extends Button {
+    private static final class Setting extends Button implements Dropdown.PanelAnchor {
         private final Option option;
         private float hoverLevel;
         private long lastMs;
@@ -362,13 +360,12 @@ public final class ThemeScreen extends Screen {
             long now=MenuMotion.nowMs();
             float step=lastMs==0L?0.016f:Math.clamp((now-lastMs)/1000f,0.001f,0.1f);
             lastMs=now;
-            if (MenuMotion.reducedMotion()) hoverLevel=hot?1f:0f;
+            if (com.myriad.client.gui.polish.PolishMotion.reduced()) hoverLevel=hot?1f:0f;
             else hoverLevel+=((hot?1f:0f)-hoverLevel)*Math.min(1f,step*14f);
             int cy=y+h/2;
             float scale=Math.max(1,h*.041f);
             if(option.max==1) {
-                LobbyTheme.subpanel(g,x,y,w,h,hot);
-                MenuMotion.drawButtonFx(g,x,y,w,h,active,false,hoverLevel,clickMs);
+                ButtonSkin.draw(g,Face.TOGGLE,x,y,w,h,active,hoverLevel,option.on(),clickMs!=0 && now-clickMs<95,isFocused());
                 int tx=x+w-30, ty=cy-6;
                 if (w >= 46) {
                     LobbyTheme.toggleAnimated(g,tx,ty,option.on(),active,option);
@@ -377,12 +374,10 @@ public final class ThemeScreen extends Screen {
                     LobbyTheme.toggleAnimated(g,x+(w-26)/2,ty,option.on(),active,option);
                 }
             } else {
-                LobbyTheme.drawButtonSurface(g,x,y,w,h,active,hot,false);
-                MenuMotion.drawButtonFx(g,x,y,w,h,active,false,hoverLevel,clickMs);
+                ButtonSkin.draw(g,Face.FIELD,x,y,w,h,active,hoverLevel,false,clickMs!=0 && now-clickMs<95,isFocused());
                 label(g,body(valueOf(option)),x+w/2-h/5,cy,w-h,scale,hot?LobbyTheme.GOLD:WHITE);
                 icon(g,"drop",x+w-h*3/4,y+h/4,h/2);
             }
-            if(isFocused()) g.outline(x-1,y-1,w+2,h+2,accent());
         }
     }
 
@@ -413,16 +408,15 @@ public final class ThemeScreen extends Screen {
             long now=MenuMotion.nowMs();
             float step=lastMs==0L?0.016f:Math.clamp((now-lastMs)/1000f,0.001f,0.1f);
             lastMs=now;
-            if (MenuMotion.reducedMotion()) hoverLevel=hot?1f:0f;
+            if (com.myriad.client.gui.polish.PolishMotion.reduced()) hoverLevel=hot?1f:0f;
             else hoverLevel+=((hot?1f:0f)-hoverLevel)*Math.min(1f,step*14f);
-            LobbyTheme.subpanel(g,x,y,w,h,hot);
+            ButtonSkin.draw(g,Face.ROW,x,y,w,h,active,hoverLevel,false,
+                    isHovered() && Minecraft.getInstance().mouseHandler.isLeftPressed(),isFocused());
             int trackH=Math.min(10,Math.max(6,h-8));
             LobbyTheme.sliderTrack(g,x+3,cy-trackH/2,Math.max(4,w-6),trackH,value);
             int thumbX=x+3+(int)Math.round(value*Math.max(0,w-14));
             LobbyTheme.sliderThumb(g,thumbX,cy-8,hot);
-            MenuMotion.drawButtonFx(g,x,y,w,h,active,false,hoverLevel,0L);
             label(g,digits(valueOf(option)),x+w+valueWidth/2,cy,valueWidth-2,Math.max(1,h*.04f),hot?LobbyTheme.GOLD:WHITE);
-            if (isFocused()) g.outline(x-1,y-1,w+2,h+2,accent());
         }
     }
 }

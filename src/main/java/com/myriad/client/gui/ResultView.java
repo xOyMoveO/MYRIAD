@@ -2,10 +2,15 @@ package com.myriad.client.gui;
 
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.AstralButton;
+import com.myriad.client.gui.lobby.MenuMotion;
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
+import com.myriad.client.gui.polish.PolishMotion;
 import com.myriad.network.NetworkSetup.MatchResultEntry;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
@@ -45,28 +50,46 @@ abstract class ResultView extends Screen {
         g.text(font, text, 0, 0, color, false);
         g.pose().popMatrix();
     }
-    Button action(int x, int y, int w, int h, Component label, boolean primary, Runnable callback) {
-        return addRenderableWidget(new AstralButton(x, y, w, h, label, primary, callback));
+    Button action(int x, int y, int w, int h, Component label, Face face, Runnable callback) {
+        return action(x, y, w, h, label, face, face == Face.PRIMARY, callback);
     }
-    Button tab(int x, int y, int w, int h, Component label, boolean selected, Runnable callback) {
-        class ResultTab extends Button {
-            private final long placed = com.myriad.client.gui.lobby.MenuMotion.nowMs();
-            ResultTab() { super(x, y, w, h, label, button -> callback.run(), DEFAULT_NARRATION); }
+
+    Button action(int x, int y, int w, int h, Component label, Face face, boolean selected, Runnable callback) {
+        return addRenderableWidget(new AstralButton(x, y, w, h, label, selected, callback).material(face));
+    }
+
+    /** Custom result rows retain native narration and dispatch, including their original sounds. */
+    abstract static class ReportButton extends Button {
+        private long pressedAt;
+
+        ReportButton(int x, int y, int w, int h, Component label, OnPress callback) {
+            super(x, y, w, h, label, callback, DEFAULT_NARRATION);
+        }
+
+        @Override public void onPress(InputWithModifiers input) {
+            pressedAt = MenuMotion.nowMs();
+            super.onPress(input);
+        }
+
+        final boolean showingPress() { return active && pressedAt != 0 && PolishMotion.PRESS.progress(pressedAt) < 1; }
+
+        final float hoverStrength(boolean hot) {
+            return Math.clamp(MenuMotion.toggleProgress(PolishMotion.reduced() ? null : this, active && hot), 0f, 1f);
+        }
+    }
+
+    Button textButton(int x, int y, int w, int h, Component label, Face face, boolean selected, Runnable callback) {
+        class TextButton extends ReportButton {
+            TextButton() { super(x, y, w, h, label, button -> callback.run()); }
+
             @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float tick) {
                 boolean hot = active && isHoveredOrFocused();
-                if (hot || selected) g.fill(x, y, x + w, y + h, selected ? 0x8c134553 : 0x60134759);
-                if (isFocused()) g.outline(x, y, w, h, Astral.JADE);
-                if (selected) {
-                    float phase = com.myriad.client.gui.polish.PolishMotion.TAB.progress(placed);
-                    int inset = Math.round((1-phase)*w*.40f);
-                    g.fill(x+inset, y + h - 1, x + w-inset, y + h, Astral.GOLD);
-                    g.fill(x + w/2 - 1, y + h - 2, x + w/2 + 2, y + h + 1, Astral.JADE);
-                }
+                ButtonSkin.draw(g, face, x, y, w, h, active, hoverStrength(hot), selected, showingPress(), isFocused());
                 fit(g, selected ? Astral.heading(getMessage()) : Astral.body(getMessage()),
                         x + 4, y + h/2, w - 8, !active ? Astral.MUTED : hot || selected ? Astral.GOLD : Astral.WHITE,
                         Math.clamp(h / 19f, .85f, 1.4f), true);
             }
         }
-        return addRenderableWidget(new ResultTab());
+        return addRenderableWidget(new TextButton());
     }
 }

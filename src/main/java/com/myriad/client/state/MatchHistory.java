@@ -307,6 +307,18 @@ public final class MatchHistory {
         }, IO);
     }
 
+    /** Compare and delete on the same serial history worker. A new round requires a fresh preview. */
+    public CompletableFuture<Boolean> clear(Library preview) {
+        return async(() -> {
+            var pref = preferences();
+            if (preview.limit() != pref.limit()) return false;
+            var current = load(folder, pref.limit()).stream().map(game -> game.report().round()).toList();
+            if (!current.equals(preview.ordinary())) return false;
+            for (var round : current) Files.deleteIfExists(folder.resolve(round + ".json"));
+            return true;
+        });
+    }
+
     public CompletableFuture<Void> clear() {
         return CompletableFuture.runAsync(() -> {
             try { for (var path : files()) Files.deleteIfExists(path); }

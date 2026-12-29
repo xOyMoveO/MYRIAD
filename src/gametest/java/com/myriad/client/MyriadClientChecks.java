@@ -51,6 +51,8 @@ public final class MyriadClientChecks implements ClientModInitializer {
             checks.put("lobby_visuals", LobbyVisualsClientChecks::verify);
             checks.put("tactical_map", TacticalMapChecks::verify);
             checks.put("match_history", ResultArchiveChecks::verify);
+            checks.put("history_interactions", HistoryInteractionChecks::verify);
+            checks.put("settings_interactions", com.myriad.client.gui.SettingsInteractionChecks::verify);
             checks.put("tutorial_onboarding", TutorialClientChecks::verify);
             checks.put("skill_key_guide", SkillKeyGuideChecks::verify);
         }

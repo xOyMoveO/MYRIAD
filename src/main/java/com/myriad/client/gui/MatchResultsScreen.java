@@ -5,6 +5,8 @@ import static com.myriad.client.gui.astral.Astral.*;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.gui.polish.PageArt;
 import com.myriad.client.gui.polish.PolishMotion;
 import com.myriad.client.gui.polish.PolishDraw;
@@ -176,13 +178,13 @@ public final class MatchResultsScreen extends ResultView {
         bottom = height - unit - Math.max(7, height/22);
         if (show()) {
             int bw = Math.min(132, (width - 24)/3);
-            action(width-8-bw, bottom, bw, unit, tr("skip"), true, () -> open(Page.TABLE));
-            action(8,bottom,bw,unit,tr(page==Page.PHOTO?"photo_save":"save_view"),false,()->photoFrames=0);
+            action(width-8-bw, bottom, bw, unit, tr("skip"), Face.PRIMARY, () -> open(Page.TABLE));
+            action(8,bottom,bw,unit,tr(page==Page.PHOTO?"photo_save":"save_view"), Face.SECONDARY, ()->photoFrames=0);
             if(page==Page.PHOTO&&!stars.isEmpty()||page==Page.MVP&&star+1<stars.size()){
                 int i=stars.get(page==Page.PHOTO?0:star+1);
-                action((width-bw)/2,bottom,bw,unit,tr(i==mvp?"show_mvp":"show_svp"),false,this::nextShow);
+                action((width-bw)/2,bottom,bw,unit,tr(i==mvp?"show_mvp":"show_svp"), Face.SECONDARY, this::nextShow);
             }else if(!badges.isEmpty()&&page!=Page.HONORS)
-                action((width-bw)/2,bottom,bw,unit,tr("honors"),false,this::nextShow);
+                action((width-bw)/2,bottom,bw,unit,tr("honors"), Face.SECONDARY, this::nextShow);
             return;
         }
         split = width >= 490 && height >= 205 && Astral.enabled() ? Math.min((int)(width*.42), width-305) : 0;
@@ -193,20 +195,20 @@ public final class MatchResultsScreen extends ResultView {
         top = navY + unit + 6 + (sheet.hasAi() ? 13 : 0);
         for (int i = 0; i < TABS.length; i++) {
             Page target = Page.values()[i+2];
-            tab(x + w*i/TABS.length, navY, w/TABS.length-2, unit, tr(TABS[i]), page == target, () -> open(target));
+            textButton(x + w*i/TABS.length, navY, w/TABS.length-2, unit, tr(TABS[i]), Face.TAB, page == target, () -> open(target));
         }
         int gap = Math.max(4, w/26), bw = (w-2*gap)/3;
-        action(x, bottom, bw, unit, tr("save"), false, () -> open(Page.SHARE));
+        action(x, bottom, bw, unit, tr("save"), Face.SECONDARY, () -> open(Page.SHARE));
         if (parent == null) {
-            action(x+bw+gap, bottom, bw, unit, Component.translatable("lobby.myriad.results.lobby"), false, LobbyClient::openLobby);
+            action(x+bw+gap, bottom, bw, unit, Component.translatable("lobby.myriad.results.lobby"), Face.BACK, LobbyClient::openLobby);
             requeue = action(x+2*(bw+gap), bottom, bw, unit, sheet.hasAi() && !sheet.soloRematchAvailable()
                     ? tr("ai") : Component.translatable(sheet.soloRematchAvailable()
-                    ? "lobby.myriad.results.solo_rematch" : "lobby.myriad.results.requeue"), true, this::requeue);
+                    ? "lobby.myriad.results.solo_rematch" : "lobby.myriad.results.requeue"), Face.PRIMARY, this::requeue);
             partyHint = "";
             syncRequeue();
         } else {
-            action(x+bw+gap, bottom, bw, unit, tr("history"), true, this::onClose);
-            action(x+2*(bw+gap), bottom, bw, unit, tr("photo"), false, () -> open(Page.PHOTO)).active = !winners.isEmpty();
+            action(x+bw+gap, bottom, bw, unit, tr("history"), Face.BACK, this::onClose);
+            action(x+2*(bw+gap), bottom, bw, unit, tr("photo"), Face.SECONDARY, () -> open(Page.PHOTO)).active = !winners.isEmpty();
         }
         if (entries.isEmpty()) return;
         switch (page) {
@@ -218,10 +220,10 @@ public final class MatchResultsScreen extends ResultView {
                 if(report!=null&&self>=0&&!report.seats().get(self).samples().isEmpty()){
                     var samples=report.seats().get(self).samples();
                     if(sampleIndex<0)sampleIndex=samples.size()-1;
-                    addRenderableWidget(Dropdown.button(x,bottom-22,w-94,18,sampleLabel(samples.get(sampleIndex)),
+                    addRenderableWidget(Dropdown.panelButton(x,bottom-22,w-94,18,sampleLabel(samples.get(sampleIndex)),
                             samples.size(),sampleIndex,i->sampleLabel(samples.get(i)),i->{sampleIndex=i;rebuildWidgets();}));
                 }
-                if (recap != null||!lives.isEmpty()) action(x+w-88, bottom-22, 88, 18, tr("recap"), false,
+                if (recap != null||!lives.isEmpty()) action(x+w-88, bottom-22, 88, 18, tr("recap"), Face.SECONDARY,
                         () -> minecraft.setScreenAndShow(new DeathRecapScreen(lives.isEmpty()?List.of(recap):lives,this)));
             }
             default -> {}
@@ -276,8 +278,8 @@ public final class MatchResultsScreen extends ResultView {
         capacity = pages ? Math.max(1, (area-17)/minRow) : Math.max(1, count);
         offset = Math.max(0, Math.min((count-1)/capacity*capacity, offset/capacity*capacity));
         if (pages) {
-            tab(x, bottom-17, w/2-2, 15, tr("prev"), false, () -> turn(-1)).active = offset > 0;
-            tab(x+w/2, bottom-17, w/2, 15, tr("next"), false, () -> turn(1)).active = offset+capacity < count;
+            textButton(x, bottom-17, w/2-2, 15, tr("prev"), Face.COMPACT, false, () -> turn(-1)).active = offset > 0;
+            textButton(x+w/2, bottom-17, w/2, 15, tr("next"), Face.COMPACT, false, () -> turn(1)).active = offset+capacity < count;
         }
     }
 
@@ -289,7 +291,7 @@ public final class MatchResultsScreen extends ResultView {
     private void table() {
         if (page == Page.COMPARE) {
             var metrics = ResultMetrics.COMPARISONS;
-            var choose = addRenderableWidget(Dropdown.button(x, top, w, 16, tr("metric", tr("stat." + metric)),
+            var choose = addRenderableWidget(Dropdown.panelButton(x, top, w, 16, tr("metric", tr("stat." + metric)),
                     metrics.size(), metrics.indexOf(metric), i -> tr("stat." + metrics.get(i)),
                     i -> { metric = metrics.get(i); rebuildWidgets(); }));
             if (minecraft.getLastInputType().isKeyboard()) setInitialFocus(choose);
@@ -297,14 +299,14 @@ public final class MatchResultsScreen extends ResultView {
         }
         var roles=com.myriad.game.ai.AiHeroPool.Role.values();
         int col=w/3;
-        addRenderableWidget(Dropdown.button(x,top,col-2,17,roleFilter==0?tr("roles"):
+        addRenderableWidget(Dropdown.panelButton(x,top,col-2,17,roleFilter==0?tr("roles"):
                 Component.translatable("archive.myriad."+roles[roleFilter-1].name()),roles.length+1,roleFilter,
                 n->n==0?tr("roles"):Component.translatable("archive.myriad."+roles[n-1].name()),
                 n->{roleFilter=n;offset=0;rebuildWidgets();}));
         var columns=List.of("order","kills","deaths","assists","gold","damage");
-        addRenderableWidget(Dropdown.button(x+col,top,col-2,17,tr("sort."+columns.get(sortBy)),columns.size(),sortBy,
+        addRenderableWidget(Dropdown.panelButton(x+col,top,col-2,17,tr("sort."+columns.get(sortBy)),columns.size(),sortBy,
                 n->tr("sort."+columns.get(n)),n->{sortBy=n;offset=0;rebuildWidgets();}));
-        tab(x+col*2,top,col,17,tr(descending?"descending":"ascending"),true,()->{descending=!descending;rebuildWidgets();});
+        textButton(x+col*2,top,col,17,tr(descending?"descending":"ascending"), Face.TOGGLE, descending, ()->{descending=!descending;rebuildWidgets();});
         top+=20;
         order.clear();
         for(int i=0;i<entries.size();i++)if(roleFilter==0||com.myriad.game.ai.AiHeroPool.roleOfId(entries.get(i).character())==roles[roleFilter-1])order.add(i);
@@ -357,7 +359,7 @@ public final class MatchResultsScreen extends ResultView {
         }
     }
 
-    private class EntryButton extends Button {
+    private class EntryButton extends ReportButton {
         private final int index;
         private final MatchResultEntry row;
         private final String title, stats, badge, identity;
@@ -368,7 +370,7 @@ public final class MatchResultsScreen extends ResultView {
         private long hoverTime;
         EntryButton(int i, int y, int h) {
             super(MatchResultsScreen.this.x, y, MatchResultsScreen.this.w, h, Component.literal(entries.get(i).name()
-                    + " " + kda(entries.get(i))), b -> select(i), DEFAULT_NARRATION);
+                    + " " + kda(entries.get(i))), b -> select(i));
             index = i;
             row = entries.get(i);
             role = CharacterType.byId(row.character());
@@ -392,12 +394,7 @@ public final class MatchResultsScreen extends ResultView {
             }
             float transition = PolishMotion.HOVER.progress(hoverTime);
             float strength = hot ? transition : 1-transition;
-            if (strength > 0 || index == self) {
-                if (index == self) g.fill(x,y+1,x+w,y+h-1,0xd6123845);
-                if (strength > 0) g.fill(x,y+1,x+w,y+h-1,Math.round(196*strength)<<24 | 0x265269);
-                if (hot || index == self) g.outline(x, y+1, w, h-2, hot ? JADE : GOLD);
-                if (index == self) g.fill(x+1,y+3,x+3,y+h-3,GOLD);
-            }
+            ButtonSkin.draw(g, Face.ROW, x, y, w, h, active, strength, index == self, showingPress(), isFocused());
             int size = h-5, cy = y+h/2, tx = x+size+7;
             CharacterPortrait.draw(g, role, x+3, y+2, size, 1);
             int nameW = w*36/100 - size - 9;
@@ -444,10 +441,10 @@ public final class MatchResultsScreen extends ResultView {
 
     private void playerActions() {
         int bw = (w-8)/3;
-        action(x, bottom-23, bw, 19, Component.translatable("gui.back"), false, () -> open(previous));
+        action(x, bottom-23, bw, 19, Component.translatable("gui.back"), Face.BACK, () -> open(previous));
         if (!live() || report == null || selected == self || entries.get(selected).ai()) return;
         var id = report.seats().get(selected).id();
-        praise = action(x+bw+4, bottom-23, bw, 19, tr("praise"), true, () -> {
+        praise = action(x+bw+4, bottom-23, bw, 19, tr("praise"), Face.PRIMARY, () -> {
             if (!live() || MatchResultsStore.praised(id) || MatchResultsStore.voting(id)) return;
             Dropdown.open(praise, MatchReportPayload.Praise.KINDS, -1, kind -> tr("vote"+kind), kind -> {
                 if (live()) MatchResultsStore.praise(report, id, kind);
@@ -460,7 +457,7 @@ public final class MatchResultsScreen extends ResultView {
                 && state.position() <= 0 && party.size() < state.capacity()/2
                 && party.stream().noneMatch(m -> m.id().equals(id))
                 && (party.isEmpty() || party.stream().anyMatch(m -> m.leader() && m.id().equals(minecraft.player.getUUID()))))
-            action(x+2*bw+8, bottom-23, bw, 19, tr("invite"), false, () -> {
+            action(x+2*bw+8, bottom-23, bw, 19, tr("invite"), Face.SECONDARY, () -> {
                 LobbyClient.invite(id); LobbyClient.openLobby();
             });
     }
@@ -474,7 +471,7 @@ public final class MatchResultsScreen extends ResultView {
             return;
         }
         if(!swings.isEmpty()){
-            tab(x,y,w,17,tr("swings",swings.size()),false,()->{}).setTooltip(
+            textButton(x,y,w,17,tr("swings",swings.size()), Face.ROW, false, ()->{}).setTooltip(
                     Tooltip.create(Component.literal(String.join("\n",swings))));
             y+=20;
         }
@@ -492,16 +489,19 @@ public final class MatchResultsScreen extends ResultView {
                 String heading = title + "   " + name(event.actor())
                         + (event.victim() < 0 ? "" : (event.actor() < 0 ? "" : "  ›  ") + name(event.victim()));
                 String subtitle = detail(event);
-                class EventButton extends Button {
+                class EventButton extends ReportButton {
                     EventButton(int y) {
                         super(MatchResultsScreen.this.x, y, MatchResultsScreen.this.w, 26, eventKind(event),
-                                b -> showEvent(index), DEFAULT_NARRATION);
+                                b -> showEvent(index));
                     }
                     @Override protected MutableComponent createNarrationMessage() {
                         return Component.literal(title + "\n").append(eventDetails(entries, event));
                     }
                     @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float tick) {
-                        eventRow(g, cy, heading, subtitle, true, isHoveredOrFocused());
+                        boolean hot = isHoveredOrFocused();
+                        ButtonSkin.draw(g, Face.ROW, getX(), getY(), getWidth(), getHeight(),
+                                active, hoverStrength(hot), false, showingPress(), isFocused());
+                        eventRow(g, cy, heading, subtitle, true, hot);
                     }
                 }
                 var row = addRenderableWidget(new EventButton(y));
@@ -543,10 +543,6 @@ public final class MatchResultsScreen extends ResultView {
     }
 
     private void eventRow(GuiGraphicsExtractor g, int cy, String heading, String detail, boolean expandable, boolean hot) {
-        if (hot) {
-            g.fill(x, cy-7, x+w, cy+19, 0xc4265269);
-            g.outline(x, cy-7, w, 26, JADE);
-        }
         g.fill(x+4, cy-6, x+5, cy+19, 0xff4f6478);
         g.fill(x+3, cy-1, x+6, cy+2, JADE);
         label(g, heading, x+12, cy, w-26, GOLD);
@@ -561,7 +557,7 @@ public final class MatchResultsScreen extends ResultView {
     }
 
     private void expanded(Event event, int y) {
-        var back = tab(x, y, w/3, 17, Component.translatable("gui.back"), false, () -> showEvent(-1));
+        var back = textButton(x, y, w/3, 17, Component.translatable("gui.back"), Face.BACK, false, () -> showEvent(-1));
         if (minecraft.getLastInputType().isKeyboard()) setInitialFocus(back);
         String title = eventTitle(event);
         var lines = font.split(eventDetails(entries, event), w-20);
@@ -628,7 +624,7 @@ public final class MatchResultsScreen extends ResultView {
         int h = Math.clamp((bottom-top-46)/3,18,32);
         int y = top+36;
         for (var format : ResultCard.Format.values()) {
-            action(x, y, w, h-2, tr(format.label), format == ResultCard.Format.PLAYER,
+            action(x, y, w, h-2, tr(format.label), format == ResultCard.Format.PLAYER ? Face.PRIMARY : Face.SECONDARY,
                     () -> minecraft.setScreenAndShow(new ShareStudio(this, format))).active = self >= 0;
             y += h;
         }

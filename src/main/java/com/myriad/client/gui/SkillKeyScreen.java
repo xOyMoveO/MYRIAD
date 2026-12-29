@@ -197,7 +197,7 @@ public final class SkillKeyScreen extends PanelScreen {
             inspected = key;
             feedback = null;
             rebuildWidgets();
-        }).selected(selected);
+        }).material(com.myriad.client.gui.polish.ButtonSkin.Face.COMPACT).selected(selected);
         var hint = keyName(key).copy().append("  ·  ").append(t("legend" + status));
         for (var owner : owners) hint.append("\n").append(owner);
         button.setTooltip(Tooltip.create(hint));
@@ -509,7 +509,8 @@ public final class SkillKeyScreen extends PanelScreen {
         super.extractRenderState(g, mx, my, delta);
         for (var cap : caps) {
             int x = cap.button.getX(), y = cap.button.getY(), w = cap.button.getWidth();
-            g.fill(x + 1, y + 1, x + w - 1, y + 2, cap.color);
+            int inset = cap.button.isFocused() ? w / 3 : 2;
+            g.fill(x + inset, y + 1, x + w - inset, y + 2, cap.color);
             if (w >= 25) g.text(font, cap.marker, x + 2, y + 3, cap.color, false);
             else {
                 int bars = switch (cap.marker) { case "S" -> 3; case "F" -> 2; default -> 1; };

@@ -1,5 +1,7 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.polish.ButtonSkin;
+import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
 import com.myriad.client.ClientDataHolder;
@@ -12,6 +14,7 @@ import com.myriad.client.gui.polish.PolishDraw;
 import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.client.input.TacticalMapInput;
 import com.myriad.client.platform.KeyInput;
+import net.minecraft.client.input.KeyEvent;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.MatchScene;
 import com.myriad.game.lobby.AiLobbyManager;
@@ -133,8 +136,15 @@ public final class AiInvitation {
         if (key.getAction() != InputConstants.PRESS || state.actionable(now()) == 0) return false;
         var mc = Minecraft.getInstance();
         if (paintedOn != mc.gui.screen() || !allowed(mc)) return false;
+        if (mc.gui.screen() instanceof Focus focus && !focus.valid()) return false;
         for (int i = 0; i < actions.length; i++) if (key.matches(actions[i]) && usable(actions[i])) {
             activate(mc, i);
+            return true;
+        }
+        // Confirm only a deliberately focused action, on a physical press for this painted offer.
+        if (mc.gui.screen() instanceof Focus focus && focus.cursor >= 0 && (key.getKey() == InputConstants.KEY_RETURN
+                || key.getKey() == InputConstants.KEY_NUMPADENTER || key.getKey() == InputConstants.KEY_SPACE)) {
+            activate(mc, focus.cursor);
             return true;
         }
         return false;
@@ -144,6 +154,7 @@ public final class AiInvitation {
         long token = state.actionable(now());
         if (token == 0 || !allowed(mc)) return;
         Screen screen = mc.gui.screen();
+        if (screen instanceof Focus current && !current.valid()) return;
         if (action == 3) {
             if (screen == null) mc.gui.setScreen(new Focus(token));
             else if (screen instanceof Focus focus) focus.onClose();
@@ -250,8 +261,10 @@ public final class AiInvitation {
         for (int i=0;i<3;i++) {
             int bx=rect.edge(i), bw=rect.edge(i+1)-bx-4;
             boolean hot=hovered==i && !state.pending();
-            g.fillGradient(bx,y+76,bx+bw,y+97,i==2 ? 0xff118184 : RAISED,i==2 ? 0xff08474e : PANEL);
-            g.outline(bx,y+76,bw,21,hot?JADE:i==2?GOLD:EDGE);
+            ButtonSkin.draw(g,i==2 ? Face.PRIMARY : i==1 ? Face.SECONDARY : Face.BACK,
+                    bx,y+76,bw,21,!state.pending(),hot,false,
+                    hot && mc.mouseHandler.isLeftPressed(),
+                    screen instanceof Focus focus && focus.cursor == i && !state.pending());
             Component action = state.pending() && i==2 ? text("pending") : text(labels[i]);
             if (!state.pending() && usable(actions[i])) action=Component.literal("[").append(actions[i].getTranslatedKeyMessage())
                     .append("] ").append(action);
@@ -261,7 +274,22 @@ public final class AiInvitation {
 
     private static final class Focus extends Screen {
         private final long token;
+        private int cursor = -1;
         Focus(long token) { super(text("title")); this.token=token; }
+
+        @Override public boolean keyPressed(KeyEvent event) {
+            if (event.key() == InputConstants.KEY_TAB || event.key() == InputConstants.KEY_LEFT
+                    || event.key() == InputConstants.KEY_RIGHT) {
+                if (valid() && !state.pending() && paintedOn == this && allowed(minecraft)) {
+                    boolean back = event.key() == InputConstants.KEY_LEFT
+                            || event.key() == InputConstants.KEY_TAB && event.hasShiftDown();
+                    // The first stop is a non-committing view. No default Enter-to-join.
+                    cursor = cursor < 0 ? 1 : Math.floorMod(cursor + (back ? -1 : 1), 3);
+                }
+                return true;
+            }
+            return super.keyPressed(event);
+        }
         boolean valid() { return state.current(minecraft.getConnection(),token,now()); }
         @Override public boolean isPauseScreen() { return false; }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt) {}

@@ -51,9 +51,7 @@ public final class PolishSearch extends EditBox {
         long now = MenuMotion.nowMs();
         boolean reduced = PolishMotion.reduced();
         float hover = visual.highlight(this, now, reduced);
-        g.fillGradient(x, y, x + w, y + h, INK, 0xff0d2136);
-        g.outline(x, y, w, h, visual.color(active && isHoveredOrFocused() ? JADE : RULE));
-        visual.frame(g, this, y, h, hover);
+        ButtonSkin.draw(g, ButtonSkin.Face.FIELD,x,y,w,h,active,hover,false,visual.pressed(now),isFocused());
         if (w >= 44) {
             if (visual.state() != State.READY) {
                 visual.mark(g, x + w - 17, y, 14, h, now, reduced);
