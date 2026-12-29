@@ -217,6 +217,17 @@ public final class JadeSwordMotionChecks {
         chopTrack.startAction(Action.RB_CHOP, 60.0, 8.0, 0.0, 1.0);
         a.assertTrue(chopTrack.snapshot(65.4, 0f, 0f).actionProgress() >= 0.85,
                 "RB_CHOP extrapolates smoothly past 0.85 without stalling");
+
+        // Regression: one-shot weapon-draw lift settles cleanly to 0 and never drops on post-attack idle.
+        a.assertTrue(JadeSwordView.computeDrawEquip(10.0, Double.NEGATIVE_INFINITY, 0f, false) == 0f,
+                "Post-attack idle never lowers sword from vanilla attack cooldown");
+        float d0 = JadeSwordView.computeDrawEquip(20.0, 20.0, 0.85f, false);
+        float dMid = JadeSwordView.computeDrawEquip(22.25, 20.0, 0.85f, false);
+        float dEnd = JadeSwordView.computeDrawEquip(24.6, 20.0, 0.85f, false);
+        a.assertTrue(Math.abs(d0 - 0.85f) < 1e-4f && dMid > 0.35f && dMid < 0.50f && dEnd == 0f,
+                "Genuine slot-switch draw lift decays smoothly over DRAW_LIFT_TICKS");
+        a.assertTrue(JadeSwordView.computeDrawEquip(21.0, 20.0, 0.85f, true) == 0f,
+                "Active attack locks out draw lowering immediately");
     }
 
     private static void verifyGarbLinkage(ClientAssertions a) {
