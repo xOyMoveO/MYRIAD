@@ -47,6 +47,14 @@ public final class JadeSwordView {
     private static ClientLevel world;
     private static int inspectSoundStage;
 
+    // One-shot weapon-equip lift tracking (only on genuine slot/arm/world switch, never on melee cooldown reset).
+    private static Object equippedOwner, equippedWorld;
+    private static int equippedSlot = -1;
+    private static HumanoidArm equippedArm;
+    private static double drawStartTick = Double.NEGATIVE_INFINITY;
+    private static float drawInitialDrop;
+    public static final double DRAW_LIFT_TICKS = 4.5;
+
     // Real-time decaying camera feedback (independent of hit-stop time warp).
     private static float camPitch, camYaw, camRoll;
     private static long lastCamNanos;
@@ -91,6 +99,12 @@ public final class JadeSwordView {
         JadeSwordPoseTracker.reset();
         owner = null;
         world = null;
+        equippedOwner = null;
+        equippedWorld = null;
+        equippedSlot = -1;
+        equippedArm = null;
+        drawStartTick = Double.NEGATIVE_INFINITY;
+        drawInitialDrop = 0f;
         inspectSoundStage = 0;
         camPitch = camYaw = camRoll = 0f;
         lastCamNanos = 0L;
@@ -101,6 +115,12 @@ public final class JadeSwordView {
         if (owner != null && owner.getId() == entityId) {
             owner = null;
             world = null;
+            equippedOwner = null;
+            equippedWorld = null;
+            equippedSlot = -1;
+            equippedArm = null;
+            drawStartTick = Double.NEGATIVE_INFINITY;
+            drawInitialDrop = 0f;
             inspectSoundStage = 0;
             camPitch = camYaw = camRoll = 0f;
         }
@@ -190,14 +210,36 @@ public final class JadeSwordView {
         Snapshot snap = JadeSwordPoseTracker.sampleActor(owner, partial);
         var track = JadeSwordPoseTracker.getOrCreate(owner.getId());
 
-        // ADR 0009 stage 4: attenuated micro-motion & equip-height lock during active moves.
-        WeaponMicroMotion.apply(event, 0.68 * snap.microWeight(), snap.active());
-        if (snap.active()) {
-            event.holdEquipped();
+        // ADR 0009: suppress vanilla melee-cooldown re-equip lowering permanently on the held sword;
+        // only inherit vanilla equip height once on an actual slot/arm/world switch, never on attack cooldown reset.
+        float rawEquip = event.getEquipProgress();
+        event.holdEquipped();
+        int slot = owner.getInventory().getSelectedSlot();
+        HumanoidArm arm = owner.getMainArm();
+        if (equippedOwner != owner || equippedWorld != mc.level || equippedSlot != slot || equippedArm != arm) {
+            equippedOwner = owner;
+            equippedWorld = mc.level;
+            equippedSlot = slot;
+            equippedArm = arm;
+            if (!snap.active() && rawEquip > 0.01f) {
+                drawStartTick = now;
+                drawInitialDrop = Math.clamp(rawEquip, 0f, 1f);
+            } else {
+                drawStartTick = Double.NEGATIVE_INFINITY;
+                drawInitialDrop = 0f;
+            }
         }
+        if (snap.active()) {
+            drawStartTick = Double.NEGATIVE_INFINITY;
+            drawInitialDrop = 0f;
+        }
+        float drawEquip = computeDrawEquip(now, drawStartTick, drawInitialDrop, snap.active());
+
+        // ADR 0009 stage 4: attenuated micro-motion.
+        WeaponMicroMotion.apply(event, 0.68 * snap.microWeight(), snap.active());
 
         JadeSwordKinematics.Pose pose = JadeSwordKinematics.samplePose(snap, now, reduced);
-        Matrix4f sword = JadeSwordKinematics.modelMatrix(pose, left, event.getEquipProgress(), snap.active());
+        Matrix4f sword = JadeSwordKinematics.modelMatrix(pose, left, drawEquip, snap.active());
 
         var stack = event.getPoseStack();
         stack.pushPose();
@@ -213,7 +255,7 @@ public final class JadeSwordView {
         updateCameraFeedback(JadeSwordKinematics.cameraFeedback(snap, left, reduced));
 
         // Swept blade trail during combat slashes / Q / R-B chop / inspect orbit.
-        submitTrails(event, track, snap, now, left, event.getEquipProgress(), reduced);
+        submitTrails(event, track, snap, now, left, drawEquip, reduced);
 
         // Mechanism-linked cloud-guard jade core & blade spine luminescence.
         submitResonanceLight(event, snap, sword, now, reduced);
@@ -388,6 +430,17 @@ public final class JadeSwordView {
         stack.rotate(Axis.ZP.rotationDegrees(camRoll * strength));
         stack.rotate(Axis.XP.rotationDegrees(camPitch * strength));
         stack.rotate(Axis.YP.rotationDegrees(camYaw * strength));
+    }
+
+    /** Computes smooth one-shot weapon-draw lowering (0 once finished or during any active move). */
+    public static float computeDrawEquip(double now, double startTick, float initialDrop, boolean active) {
+        if (active || !Double.isFinite(startTick) || initialDrop <= 1e-4f || !Double.isFinite(now)) {
+            return 0f;
+        }
+        double age = now - startTick;
+        if (age <= 0.0) return Math.clamp(initialDrop, 0f, 1f);
+        if (age >= DRAW_LIFT_TICKS) return 0f;
+        return (float) (Math.clamp(initialDrop, 0f, 1f) * (1.0 - JadeSwordKinematics.smooth(age / DRAW_LIFT_TICKS)));
     }
 
     private static float cameraStrength() {
