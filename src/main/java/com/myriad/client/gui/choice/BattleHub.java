@@ -154,6 +154,12 @@ final class BattleHub {
             return;
         }
         switch (id) {
+            case "build", "apply" -> {
+                if (!twice && BuildPanel.available(data) && !FirstGroupScreen.progressGate().pending()) {
+                    interaction.clearPair();
+                    mc.gui.setScreen(new BuildPanel(screen, data, id.equals("apply")));
+                }
+            }
             case "orders" -> mc.gui.setScreen(new HubOrder(screen,data,"",false));
             case "more" -> {
                 String selection = interaction.selected();
@@ -318,9 +324,23 @@ final class BattleHub {
                 room, 1, active ? WHITE : MUTED);
     }
 
+    private boolean suggests(String key) {
+        return BuildPanel.available(data) ? BuildPanel.current(role).suggests(key) : HeroJournal.recommends(role, key);
+    }
+
+    private void buildActions(GuiGraphicsExtractor g, int left, int y, int width) {
+        boolean ready = !FirstGroupScreen.progressGate().pending();
+        var plan = BuildPanel.current(role);
+        action(g, "build", new Box(left, y, width - 78, 21), BuildPanel.label(plan).getString(), ready, false);
+        action(g, "apply", new Box(left + width - 74, y, 74, 21), BuildPanel.t("apply").getString(), ready, true);
+    }
+
     private void quick(GuiGraphicsExtractor g) {
         panel(g, 0, 0, layout.w(), layout.h());
-        heading(g, label("prepare"), 15, 12);
+        if (BuildPanel.available(data)) {
+            HubOrder.observe(data);
+            buildActions(g, 16, 13, 238);
+        } else heading(g, label("prepare"), 15, 12);
         var lobby = com.myriad.client.LobbyClient.snapshot();
         int ticks = MatchScene.remainingTicks();
         int duration = com.myriad.network.payload.MatchScenePayload.shopTicks(
@@ -347,7 +367,7 @@ final class BattleHub {
             String id = ATTR + key;
             Box cell = layout.quickItem(2, i);
             boolean active = FirstGroupScreen.error(id) == null;
-            frame(g, id, cell, active, active && HeroJournal.recommends(role, key));
+            frame(g, id, cell, active, active && suggests(key));
             attributeIcon(g, key, new Box(cell.x() + (cell.w() - 18) / 2, cell.y() + 3, 18, 18));
             center(g, text("screen.myriad.g1.attribute." + key), cell.x() + 2, cell.y() + 23, cell.w() - 4, active ? WHITE : MUTED);
             center(g, cost(id), cell.x() + 2, cell.y() + 35, cell.w() - 4, active ? GOLD : MUTED);
@@ -382,7 +402,7 @@ final class BattleHub {
         int rank = data.skillLevels().getOrDefault(id, 0);
         String reason = FirstGroupScreen.error(id);
         boolean active = reason == null;
-        boolean suggested = active && (mode!=FULL || com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()) && HeroJournal.recommends(role, id);
+        boolean suggested = active && (mode!=FULL || com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()) && suggests(id);
         boolean selected = direct ? rank > 0 : interaction.selected().equals(id);
         frame(g, id, box, !direct || active, selected);
         boolean compact = box.w() < 86;
@@ -434,13 +454,22 @@ final class BattleHub {
         int w = layout.w();
         HubOrder.observe(data);
         selectDefault();
-        action(g,"orders",new Box(w-272,4,62,21),text("myriad.order.ledger"),true,false);
-        heading(g, label("title"), 4, 1);
+        boolean builds = BuildPanel.available(data);
+        int orders = builds && !MatchScene.preparing() ? w - 193 : w - 272;
+        if (builds && w < 450 && MatchScene.preparing()) {
+            orders = w - 228;
+            buildActions(g, 4, 4, orders - 8);
+        } else if (builds) {
+            int start = orders >= 302 ? 112 : 4;
+            if (start > 4) heading(g, label("title"), 4, 1);
+            buildActions(g, start, 4, orders - start - 4);
+        } else heading(g, label("title"), 4, 1);
+        action(g,"orders",new Box(orders,4,62,21),text("myriad.order.ledger"),true,false);
         action(g, "close", new Box(w - 68, 4, 68, 21), label("back"), true, false);
         action(g, "archive", new Box(w - 126, 4, 54, 21), label("archive"), true, false);
         if (data.training()) action(g, "train", new Box(w - 184, 4, 54, 21),
                 text("screen.myriad.g1.open_training"), true, false);
-        if (MatchScene.preparing()) action(g, "quick", new Box(w - 206, 4, 76, 21),
+        if (MatchScene.preparing()) action(g, "quick", new Box(orders + 66, 4, w - 196 - orders, 21),
                 label("quick", (MatchScene.remainingTicks() + 19) / 20), true, true);
         String response = FirstGroupScreen.feedback();
         var receipt = HubOrder.status();
@@ -596,7 +625,7 @@ final class BattleHub {
             int tx = box.x() + size + 9;
             int y = box.y() + (box.h() - 21) / 2;
             line(g, text("screen.myriad.g1.attribute." + key) + " ×" + data.buffs().getOrDefault(id, 0),
-                    tx, y, box.right() - tx - 3, com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()&&HeroJournal.recommends(role, key) ? JADE : WHITE);
+                    tx, y, box.right() - tx - 3, com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()&&suggests(key) ? JADE : WHITE);
             line(g, text("hud.myriad.combat.gold", cost(id)), tx, y + 12, box.right() - tx - 3,
                     FirstGroupScreen.error(id) == null ? GOLD : MUTED);
         }
@@ -787,7 +816,7 @@ final class BattleHub {
         int extra=id.startsWith(ATTR)?50:0;
         if(extra>0)action(g,"more",new Box(inner.right()-47,inner.bottom()-25,47,25),text("myriad.order.batch"),reason==null,false);
         if(reason==null&&com.myriad.client.state.ClientPreferences.Option.HUB_SUGGEST.on()
-                && HeroJournal.recommends(role,id.startsWith(ATTR)?id.substring(ATTR.length()):id))
+                && suggests(id.startsWith(ATTR)?id.substring(ATTR.length()):id))
             line(g,text("myriad.order.reason"),inner.x(),inner.bottom()-40,inner.w(),JADE);
         if (FirstGroupScreen.progressGate().pending()) button = text("screen.myriad.g1.wait_server");
         action(g, "confirm", new Box(inner.x(), inner.bottom() - 25, inner.w()-extra, 25), button, reason == null, true);

@@ -8,10 +8,17 @@ import com.myriad.game.duel.DuelBuild;
 public final class DuelBuildClientChecks {
     private DuelBuildClientChecks() {}
 
+    /** In-memory test slot in the disposable client only. */
+    public static void addMatchSlot() {
+        HeroJournal.get().select("lingyuan", 7, new HeroJournal.Plan("Sword", 0, 0, 3, 2, 0, 1, "", false));
+    }
+
     public static void verify(ClientAssertions h) {
         var journal = new HeroJournal();
         for (var hero : CharacterType.playableValues()) {
             var role = hero.getId();
+            h.assertTrue(journal.preferredSlot(role) == -1 && journal.battlePlans(role).size() == 3,
+                    "Three official choices with no saved slot " + role);
             for (int i = 0; i < 3; i++) {
                 var plan = HeroPlans.official(role, i);
                 var route = HeroPlans.route(role, plan);
@@ -29,6 +36,10 @@ public final class DuelBuildClientChecks {
         for (int i = 0; i < HeroJournal.SLOTS; i++) {
             var plan = new HeroJournal.Plan("Slot " + i, i % 8, 0, 3, 2, i % 5, i % 6, "personal", false);
             journal.select("shuo", i, plan);
+            var choices = journal.battlePlans("shuo");
+            h.assertTrue(journal.preferredSlot("shuo") == i && choices.size() == i + 4
+                    && choices.get(i).route().equals(HeroPlans.route("shuo", plan))
+                    && choices.get(i).specialty().equals("specialization_pursuit"), "Saved slot selection " + i);
             DuelBuild draft = DuelBuildScreen.fromPlan("shuo", journal.plan("shuo", i));
             h.assertTrue(draft.edit("clear").spent() == 0 && draft.specialization(0) == 2
                     && plan.equals(journal.plan("shuo", i)), "Preview must not replace saved slot " + i);

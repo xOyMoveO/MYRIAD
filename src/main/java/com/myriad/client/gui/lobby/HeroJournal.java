@@ -148,6 +148,39 @@ public final class HeroJournal {
         return false;
     }
 
+    /** Read-only local choices. A match selection never writes back to the archive. */
+    public record BattlePlan(int slot, String role, String name, List<String> route, String primary,
+                             String secondary, String specialty, String supply) {
+        public boolean suggests(String key) { return primary.equals(key) || route.contains(key); }
+    }
+
+    public List<BattlePlan> battlePlans(String role) {
+        var result = new ArrayList<BattlePlan>();
+        for (int slot = 0; slot < SLOTS; slot++) {
+            var plan = plan(role, slot);
+            if (plan != null) append(result, role, slot, plan);
+        }
+        for (int style = 0; style < 3; style++) append(result, role, -1 - style, HeroPlans.official(role, style));
+        return List.copyOf(result);
+    }
+
+    public int preferredSlot(String role) {
+        var slot = active(role);
+        if (plan(role, slot) != null) return slot;
+        for (int i = 0; i < SLOTS; i++) if (plan(role, i) != null) return i;
+        return -1;
+    }
+
+    private static void append(List<BattlePlan> list, String role, int slot, Plan plan) {
+        var route = HeroPlans.route(role, plan);
+        if (route.size() != 21) return;
+        String key = ATTRIBUTES.get(plan.attribute());
+        var choices = com.myriad.character.AttributeSpecializations.choices(key);
+        String spec = plan.spec() == 0 ? "" : choices.get(plan.spec() - 1).actionId();
+        list.add(new BattlePlan(slot, role, plan.name(), route, key, ATTRIBUTES.get(plan.secondary()), spec,
+                com.myriad.game.arena.TacticalSupplySystem.supplyIds().get(plan.supply())));
+    }
+
     public static String recommended(String role, int slot) {
         var plan = get().plan(role, get().active(role));
         if (plan == null) return "";

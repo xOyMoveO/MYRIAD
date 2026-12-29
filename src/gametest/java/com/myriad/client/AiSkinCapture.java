@@ -89,6 +89,11 @@ final class AiSkinCapture {
         }
     }
 
+    static void startBuildMatch(MinecraftServer server, UUID host) {
+        setup(server);
+        draft(server, host, AiHeroPool.POOL.subList(0, 5), null);
+    }
+
     private static void setup(MinecraftServer server) {
         // Copy only the five required arena inputs into this newly generated world.
         // Keep the integrated connection and its player data alive throughout all rounds.

@@ -101,6 +101,7 @@ public final class HubOrder extends PanelScreen {
     }
 
     public static void clear() {
+        BuildPanel.clear();
         ledger.clear();
         pending = null;
         connection = null;
@@ -121,12 +122,14 @@ public final class HubOrder extends PanelScreen {
         checkDeadline();
     }
 
+    static long pendingSequence() { return pending == null ? 0 : pending.sequence(); }
+
     static void submitted(long sequence, PlayerDataPayload d, String id, int previous, long quote) {
         observe(d);
         pending = new Purchase(sequence, id, previous, Math.max(0, quote), 0);
         var screen = Minecraft.getInstance().gui.screen();
-        fullSubmission = screen instanceof HubOrder || screen instanceof FirstGroupScreen hub && hub.isFullView();
-        expires = screen instanceof HubOrder ? Util.getMillis() + 5000 : 0;
+        fullSubmission = screen instanceof HubOrder || screen instanceof BuildPanel || screen instanceof FirstGroupScreen hub && hub.isFullView();
+        expires = screen instanceof HubOrder || screen instanceof BuildPanel ? Util.getMillis() + 5000 : 0;
         notice = null;
         leftOrder = false;
     }
@@ -152,6 +155,8 @@ public final class HubOrder extends PanelScreen {
         pending = null;
         expires = 0;
         inform(t("unknown"), DANGER);
+        if (Minecraft.getInstance().gui.screen() instanceof BuildPanel plan)
+            plan.receipt(sequence, false, 0, t("unknown"));
         if (Minecraft.getInstance().gui.screen() instanceof HubOrder order && order.awaitingSequence == sequence)
             order.stop(t("unknown"));
     }
@@ -167,6 +172,7 @@ public final class HubOrder extends PanelScreen {
         var data = ClientDataHolder.currentPlayerSnapshot(mc);
         if (ok && data != null) {
             var row = new Purchase(sequence, submitted.id(), rank(data, submitted.id()), submitted.paid(), mc.level.getGameTime());
+            BuildPanel.purchased(row.id());
             ledger.addFirst(row);
             if (ledger.size() > 512) ledger.removeLast();
             if (full) {
@@ -178,6 +184,8 @@ public final class HubOrder extends PanelScreen {
             String reason = FirstGroupScreen.feedback();
             inform(!ok && reason != null ? Component.translatable(reason) : t("unknown"), DANGER);
         }
+        if (mc.gui.screen() instanceof BuildPanel plan)
+            plan.receipt(sequence, ok && data != null, submitted.paid(), notice);
         // A newly opened quote for the same product never inherits an older request.
         if (!(mc.gui.screen() instanceof HubOrder order) || order.awaitingSequence != sequence) return;
         order.awaitingSequence = 0;
@@ -197,7 +205,7 @@ public final class HubOrder extends PanelScreen {
 
     public static void hit() {
         var mc = Minecraft.getInstance();
-        if (mc.gui.screen() instanceof FirstGroupScreen view && view.isFullView() || mc.gui.screen() instanceof HubOrder) {
+        if (mc.gui.screen() instanceof FirstGroupScreen view && view.isFullView() || mc.gui.screen() instanceof HubOrder || mc.gui.screen() instanceof BuildPanel) {
             hitUntil = Util.getMillis() + 2000;
             if (Option.HUB_AUTO_CLOSE.on()) mc.gui.setScreen(null);
         }

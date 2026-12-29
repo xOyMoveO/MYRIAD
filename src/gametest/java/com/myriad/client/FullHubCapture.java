@@ -14,6 +14,104 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.client.input.MouseButtonInfo;
 
 final class FullHubCapture {
+    static void buildMatch(ClientGameTestContext ctx) {
+        try (var world = ctx.worldBuilder().setUseConsistentSettings(true).create()) {
+            var server = world.getServer();
+            var host = ctx.computeOnClient(mc -> mc.player.getUUID());
+            server.runOnServer(s -> AiSkinCapture.startBuildMatch(s, host));
+            ctx.waitFor(mc -> mc.gui.screen() instanceof FirstGroupScreen screen && screen.isQuick()
+                    && UiFeedback.shopAccess().attributes() && UiFeedback.shopAccess().supplies(), 800);
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("build-preparation");
+            int gold = ctx.computeOnClient(mc -> ClientDataHolder.get().gold());
+            clickBuild(ctx, true);
+            ctx.waitFor(mc -> ClientDataHolder.get().skillPoints() == 0 && ClientDataHolder.get().gold() == gold - 420
+                    && !FirstGroupScreen.progressGate().pending(), 72);
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("build-applied");
+            server.runOnServer(s -> {
+                var data = PlayerDataProvider.get(s.getPlayerList().getPlayer(host));
+                if (data.getGold() != gold - 420 || data.getSkillPoints() != 0
+                        || data.firstGroupAttribute("wisdom") != 1 || data.getSkillLevels().size() < 2)
+                    throw new AssertionError("Opening build disagrees with authority");
+            });
+            ctx.waitFor(mc -> ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.PLAYING, 340);
+            ctx.runOnClient(mc -> mc.gui.setScreen(new FirstGroupScreen(false)));
+            ctx.waitTicks(8);
+            ctx.takeScreenshot("build-live");
+            server.runOnServer(s -> {
+                var p = s.getPlayerList().getPlayer(host);
+                PlayerDataProvider.get(p).setGold(500);
+                PlayerDataProvider.syncToClient(p);
+            });
+            ctx.waitFor(mc -> ClientDataHolder.get().gold() >= 500, 60);
+            clickBuild(ctx, false);
+            ctx.waitFor(mc -> ClientDataHolder.get().buffs().getOrDefault("g1_attribute_wisdom", 0) == 2
+                    && !FirstGroupScreen.progressGate().pending(), 80);
+            ctx.waitTicks(4);
+            ctx.takeScreenshot("build-continued");
+            server.runOnServer(s -> {
+                var p = s.getPlayerList().getPlayer(host);
+                int count = p.getInventory().countItem(com.myriad.registry.ModItems.BLOOD_PILL.get());
+                if (count != 1 || PlayerDataProvider.get(p).firstGroupAttribute("wisdom") != 2)
+                    throw new AssertionError("Unexpected repeat purchase, pill count " + count);
+            });
+            // Switch to a saved slot with a different passive and primary attribute during live play.
+            ctx.runOnClient(mc -> {
+                com.myriad.client.gui.lobby.DuelBuildClientChecks.addMatchSlot();
+                mc.gui.setScreen(new FirstGroupScreen(false));
+            });
+            server.runOnServer(s -> {
+                var p = s.getPlayerList().getPlayer(host);
+                PlayerDataProvider.get(p).setGold(500);
+                PlayerDataProvider.syncToClient(p);
+            });
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> {
+                var screen = mc.gui.screen();
+                var layout = NexusLayout.create(screen.width, screen.height, false, false);
+                var click = new MouseButtonEvent(layout.x() + (layout.w() - 304) * layout.scale(),
+                        layout.y() + 13 * layout.scale(), new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+                if (!screen.mouseClicked(click, false)) throw new AssertionError("Build selector missing");
+            });
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(), "myriad.apply.official",
+                    Component.translatable("myriad.plan.style0").getString()));
+            ctx.getInput().pressKey(InputConstants.KEY_HOME);
+            ctx.getInput().pressKey(InputConstants.KEY_RETURN);
+            ctx.waitTicks(4);
+            ctx.takeScreenshot("build-switched");
+            ctx.runOnClient(mc -> {
+                if (ClientDataHolder.get().gold() < 500 || FirstGroupScreen.progressGate().pending())
+                    throw new AssertionError("Selecting a plan spent resources");
+                InterfaceCapture.press(mc.gui.screen(), "myriad.apply.apply");
+            });
+            ctx.waitFor(mc -> ClientDataHolder.get().buffs().getOrDefault("g1_attribute_strength", 0) == 1
+                    && !FirstGroupScreen.progressGate().pending(), 80);
+            server.runOnServer(s -> {
+                var data = PlayerDataProvider.get(s.getPlayerList().getPlayer(host));
+                if (data.firstGroupAttribute("strength") != 1 || data.firstGroupAttribute("wisdom") != 2
+                        || data.skillLevel(com.myriad.character.FirstGroupSkills.node("lingyuan", 1).getId()) == 0
+                        || data.skillLevel(com.myriad.character.FirstGroupSkills.node("lingyuan", 0).getId()) != 0)
+                    throw new AssertionError("Lost investment or replaced passive");
+            });
+            System.out.println("[build-match] PASS opening, live, authority, supply deduplication, saved switch");
+        }
+    }
+
+    private static void clickBuild(ClientGameTestContext ctx, boolean quick) {
+        ctx.runOnClient(mc -> {
+            var screen = mc.gui.screen();
+            var layout = NexusLayout.create(screen.width, screen.height, quick, false);
+            int x = quick ? 212 : layout.w() - 232;
+            var click = new MouseButtonEvent(layout.x() + x * layout.scale(), layout.y() + (quick ? 22 : 13) * layout.scale(),
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            if (!screen.mouseClicked(click, false) || mc.gui.screen() == screen)
+                throw new AssertionError("Apply button unavailable, quick=" + quick);
+            mc.gui.screen().mouseClicked(click, true);
+        });
+    }
+
     private static void press(ClientGameTestContext ctx,boolean shift,int action){
         ctx.runOnClient(mc->{
             var screen=mc.gui.screen();
