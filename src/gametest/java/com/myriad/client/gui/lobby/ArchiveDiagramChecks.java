@@ -71,6 +71,11 @@ public final class ArchiveDiagramChecks {
             h.assertTrue(!migrated.toggle("shuo", invalid) && migrated.favorite("shuo"), "Failed removal rolled back");
             java.nio.file.Files.delete(path);
         }catch(IOException e){throw new AssertionError(e);}
+        h.assertTrue(SkillDiagram.activeStep(-1) == -1 && SkillDiagram.activeStep(0) == 0
+                && SkillDiagram.activeStep(1250) == 1 && SkillDiagram.activeStep(2300) == 2
+                && SkillDiagram.activeStep(Long.MAX_VALUE) == 2, "Static, start, middle, last and completed steps");
+        h.assertTrue(HeroCatalog.Profile.fit(102,98).radius() == 0
+                && HeroCatalog.Profile.fit(159,212).radius() > 0, "Small profiles use rows, larger screens retain the radar");
         h.assertTrue(SkillDiagram.layoutText(font, 160, "a||b") == null, "Incomplete route should be hidden");
         h.assertTrue(SkillDiagram.layoutText(font, 160, "") == null, "Missing route should be hidden");
         for (String locale : List.of("zh_cn", "en_us")) {
@@ -78,6 +83,10 @@ public final class ArchiveDiagramChecks {
             try (var reader = new InputStreamReader(Objects.requireNonNull(
                     ArchiveDiagramChecks.class.getResourceAsStream(file)), StandardCharsets.UTF_8)) {
                 var entries = JsonParser.parseReader(reader).getAsJsonObject();
+                for (String axis : HeroCatalog.AXES)
+                    h.assertTrue(!entries.get("myriad.archive."+axis).getAsString().isBlank(), "Named axis " + locale + axis);
+                for (String state : List.of("demoPlaying","demoPaused","demoDone","demoStatic"))
+                    h.assertTrue(entries.has("myriad.skill."+state), "Readable playback " + locale + state);
                 for (var role : CharacterType.playableValues()) {
                     var info=HeroCatalog.of(role);
                     h.assertTrue(info!=null && info.aliases().contains(HeroCatalog.normalize(entries.get(role.nameKey()).getAsString()))
@@ -102,11 +111,16 @@ public final class ArchiveDiagramChecks {
                         h.assertTrue(entries.has(key), locale + " missing " + key);
                         for (int width : new int[]{140, 160, 360, 1280}) {
                             var route = SkillDiagram.layoutText(font, width, entries.get(key).getAsString());
-                            h.assertTrue(route != null && route.steps().size() == 3 && route.cell() * 3 <= width,
+                            h.assertTrue(route != null && route.steps().size() == 3 && route.width() <= width,
                                     "Invalid diagram " + locale + " " + key);
+                            int available = route.stacked() ? route.width() - 22 : route.width() / 3 - 6;
+                            int height = route.stacked()
+                                    ? 14 + route.steps().stream().mapToInt(step -> 2 + step.size()*10).sum()
+                                    : 32 + route.steps().stream().mapToInt(List::size).max().orElseThrow()*12;
+                            h.assertTrue(height <= route.height(), "Insufficient height for " + key);
                             for (var step : route.steps()) {
-                                h.assertTrue(!step.isEmpty() && 13 + step.size() * 12 <= route.height()
-                                                && step.stream().allMatch(line -> font.width(line) <= route.cell()),
+                                h.assertTrue(!step.isEmpty()
+                                                && step.stream().allMatch(line -> font.width(line) <= available),
                                         "Clipped diagram " + locale + " " + width + " " + key);
                             }
                         }

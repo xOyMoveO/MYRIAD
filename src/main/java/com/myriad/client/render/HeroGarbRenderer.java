@@ -184,8 +184,9 @@ public final class HeroGarbRenderer {
             var kit=new GarbKit(actor,ModItems.RED_THREAD.get(),wei?"opera_wei_":"opera_zuo_",stack,out,light);
             var dir=com.myriad.client.firstperson.dagger.OperaPoseTracker.ribbonDirective(actor,partial);
             float age=actor.tickCount+partial;
-            float wave=reduced?0:(float)Math.sin(age*dir.flutterSpeed())*dir.flutterAmp();
-            float wave2=reduced?0:(float)Math.cos(age*dir.flutterSpeed()*0.82f)*dir.flutterAmp()*0.7f;
+            float ribbonPhase=reduced?0f:HeroGarbMotion.advancePhase(actor,0,partial,dir.flutterSpeed());
+            float wave=reduced?0:(float)Math.sin(ribbonPhase)*dir.flutterAmp();
+            float wave2=reduced?0:(float)Math.cos(ribbonPhase*0.82f)*dir.flutterAmp()*0.7f;
             kit.part(model.body,"coat",0,6,0,0,0,0,1,1);
             kit.part(model.head,"hair",0,-4,0,0,0,0,1,1);
             float maskTilt=wei || look.solo()?0f:(.13f + wave*0.18f);
@@ -263,7 +264,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.QINGLUO_STAFF.get())) {
             if (ClientPreferences.Option.QINGLUO_COSMETICS.on()) {
-                renderQingluo(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderQingluo(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.ZHENQI.get())) {
             if (ClientPreferences.Option.XUANCHEN_COSMETICS.on()) {
@@ -393,7 +394,7 @@ public final class HeroGarbRenderer {
             for (int s = 1; s <= segs; s++) {
                 double u = (double) s / segs;
                 double idleS = 0.18 * Math.sin(u * Math.PI * 1.45 + idx * 1.1);
-                double flutter = reduced ? 0.0 : (0.14 + 0.34 * vigor) * Math.sin(t * (0.28 + 0.16 * vigor) - s * 0.65 + idx * 1.9);
+                double flutter = reduced ? 0.0 : (0.14 + 0.34 * vigor) * Math.sin(t * 0.30 - s * 0.65 + idx * 1.9);
                 Vec3 dir = new Vec3(
                         (idx == 0 ? 0.24 - 0.14 * u : 0.12 - 0.06 * u) + idleS * (1.0 - 0.5 * vigor)
                                 + f.ribbonLag() * 0.55 + flutter * 0.42,
@@ -625,8 +626,9 @@ public final class HeroGarbRenderer {
         float motion = reduced ? 0f : 1f;
         float t = reduced ? 0f : f.clock();
 
-        // Constant base angular velocity (never multiply large clock by variable rate) + bounded skill phase offset.
-        float haloSpin = reduced ? 0f : (t * 0.035f
+        // Accumulate the base rotation continuously; bounded pose cues add the Lingyuan-specific offsets.
+        float haloRate = 0.035f + (uaCap ? 0.075f : 0f) + 0.06f * Math.max(f.guardWeight(), f.chargeWeight());
+        float haloSpin = reduced ? 0f : (HeroGarbMotion.advancePhase(p, 0, partial, haloRate)
                 + 0.45f * garb.swordDrive()
                 + 0.85f * garb.inspectBlend()
                 + 0.65f * garb.convergePull());
@@ -842,16 +844,20 @@ public final class HeroGarbRenderer {
         float lanceAim = Math.max(f.dashWeight(), directive.lanceWeight());
         float inspOrbit = directive.inspectWeight();
 
+        float crystalSpinRate = reduced ? 0f : (0.06f + 0.20f * implode + 0.09f * (uaActive ? 1f : 0f) + 0.10f * inspOrbit);
+        float crystalSpinBase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, partial, crystalSpinRate);
+        float crystalOrbitRate = reduced ? 0f : (uaActive ? 0.12f : (inspOrbit > 0.25f ? 0.10f : 0.085f));
+        float crystalOrbitBase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 1, partial, crystalOrbitRate);
+
         for (int i = 0; i < crystalCount; i++) {
             float phase = i * 1.45f;
             float bob = reduced ? 0f : 0.65f * (float) Math.sin(t * 0.14f + phase);
-            float selfSpin = reduced ? i * 0.6f : t * (0.06f + 0.20f * implode + 0.09f * (uaActive ? 1f : 0f) + 0.10f * inspOrbit) + phase;
+            float selfSpin = reduced ? i * 0.6f : crystalSpinBase + phase;
 
             float px, py, pz, pitch, yaw, roll;
             if (guardOrbit > 0.35f || uaActive || inspOrbit > 0.25f) {
                 // Shielded / R-A 千里冰封 / R-B 玄冬壁垒 / 检视环舞: wide hexagonal orbital frost crystal ring.
-                double ang = (reduced ? 0.0 : t * (uaActive ? 0.12 : (inspOrbit > 0.25f ? 0.10 : 0.085)))
-                        + i * (Math.PI * 2.0 / crystalCount);
+                double ang = (reduced ? 0.0 : crystalOrbitBase) + i * (Math.PI * 2.0 / crystalCount);
                 float orbitR = (uaActive ? 12.0f : (inspOrbit > 0.25f ? 9.8f : 10.6f)) + 1.6f * explode - 2.8f * implode;
                 px = (float) (Math.cos(ang) * orbitR);
                 pz = (float) (Math.sin(ang) * orbitR);
@@ -998,13 +1004,14 @@ public final class HeroGarbRenderer {
                 : (linked || beaconActive || tempBell || f.burstWeight() > 0.15f || garb.craneSpread() > 0.25f ? 3 : 2);
         float orbitSpeed = reduced ? 0f : (ultActive ? 0.115f : linked ? 0.085f : 0.060f)
                 + 0.03f * f.speed() + 0.065f * garb.chimeEnergy();
+        float cranePhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, partial, orbitSpeed);
         float orbitR = (ultActive ? 12.6f : linked ? 11.4f : 10.6f) + 1.0f * f.burstWeight()
                 + 2.2f * garb.craneSpread() - 1.4f * garb.inspectBlend();
         for (int i = 0; i < craneCount; i++) {
             // Distribute evenly across a wide rear-flanking arc so every crane remains visible from both rear and front views.
             float slotU = craneCount == 1 ? 0.5f : (float) i / (craneCount - 1);
             float baseAng = -0.35f + slotU * ((float) Math.PI + 0.70f);
-            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.9f) * (0.24f + 0.14f * garb.chimeEnergy());
+            float sway = reduced ? 0f : (float) Math.sin(cranePhase + i * 1.9f) * (0.24f + 0.14f * garb.chimeEnergy());
             float ang = baseAng + sway;
             float cx = (float) Math.cos(ang) * orbitR;
             float cz = 4.6f + Math.abs((float) Math.sin(ang)) * (3.8f + 1.2f * garb.craneSpread()) - 1.8f * garb.inspectBlend();
@@ -1316,10 +1323,11 @@ public final class HeroGarbRenderer {
 
         // Orbiting active gu beetles positioned cleanly outside & behind shoulders/arms so they never
         // clip the head, sleeves, swinging limbs, or spider legs during movement, sprint, or casts.
-        float orbitSpeed = (hive ? .16f : form ? .12f : .08f) + actionPulse * 0.08f;
+        float orbitSpeed = reduced ? 0f : ((hive ? .16f : form ? .12f : .08f) + actionPulse * 0.08f);
+        float bugPhaseBase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, partial, orbitSpeed);
         float orbitRad = (hive ? 13.4f : form ? 12.6f : 11.8f) + actionPulse * 1.4f;
         for (int side : new int[]{-1, 1}) {
-            float phase = side * time * orbitSpeed + (side > 0 ? 0f : (float) Math.PI);
+            float phase = side * bugPhaseBase + (side > 0 ? 0f : (float) Math.PI);
             float bx = side * orbitRad + (float) Math.sin(phase) * 1.5f;
             float by = -3.8f + (float) Math.cos(phase * 1.35f) * 1.6f + drift * 6f - actionPulse * 1.1f;
             float bz = 4.6f + (float) Math.cos(phase) * 1.6f + actionPulse * 1.4f + sprintW * 2.2f;
@@ -1647,11 +1655,12 @@ public final class HeroGarbRenderer {
         float flare = (anchorActive ? 0.55f : 0f) + (towing || overload ? 0.75f : 0f)
                 + (holdActive || fortified ? 0.65f : 0f) + 0.5f * f.dashWeight();
         float spinRate = reduced ? 0f : (0.08f + 0.22f * Math.min(1.6f, flare));
+        float coilPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, f.clock() - (float) Math.floor(f.clock()), spinRate);
         float coilX = 5.8f + Math.min(2.0f, flare * 1.05f);
         float coilZ = 5.4f + Math.min(0.8f, flare * 0.35f);
         float coilY = 3.7f - Math.min(0.8f, flare * 0.38f);
-        kit.part(model.body, "coil", coilX, coilY, coilZ, 0.12f * flare, 0.18f * flare, t * spinRate, 0.90f, 0.90f);
-        kit.part(model.body, "coil", -coilX, coilY, coilZ, 0.12f * flare, -0.18f * flare, -t * spinRate, 0.90f, 0.90f);
+        kit.part(model.body, "coil", coilX, coilY, coilZ, 0.12f * flare, 0.18f * flare, coilPhase, 0.90f, 0.90f);
+        kit.part(model.body, "coil", -coilX, coilY, coilZ, 0.12f * flare, -0.18f * flare, -coilPhase, 0.90f, 0.90f);
 
         float armOffset = slim ? 0.5f : 1.0f;
         float armWidth = slim ? 0.80f : 1.0f;
@@ -1916,7 +1925,7 @@ public final class HeroGarbRenderer {
     // 9. QINGLUO (丹心·青萝) — Twin High Buns, Jade Gourd Collar, Orbiting Spirit Dew-Buds
     // =========================================================================
     private static void renderQingluo(
-            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f, float partial,
             boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.QINGLUO_STAFF.get(), "qingluo_garb_", stack, out, light);
@@ -1949,7 +1958,7 @@ public final class HeroGarbRenderer {
         float t = reduced ? 0f : f.clock();
         float motion = reduced ? 0f : 1f;
         float breath = reduced ? 0f : (float) Math.sin(t * 0.14);
-        var garb = com.myriad.client.firstperson.hand.HerbStaffPoseTracker.garbFor(p, 0.5f);
+        var garb = com.myriad.client.firstperson.hand.HerbStaffPoseTracker.garbFor(p, partial);
 
         if (!hasHelmet) {
             float hairPitch = 0.03f + motion * (0.14f * f.runBlend() - 0.06f * f.land() + 0.02f * breath - 0.04f * garb.bloomLift());
@@ -1965,11 +1974,13 @@ public final class HeroGarbRenderer {
                 ? 5 : Math.clamp(2 + fieldBuds + (garb.activeGlow() > 0.45f ? 1 : 0), 2, 4);
         float orbitSpeed = reduced ? 0f : ((uaRecast || overdraft) ? 0.125f : canopy ? 0.095f : 0.062f)
                 + 0.03f * f.speed() + 0.055f * garb.orbitSpeedBoost();
+        float budPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, partial, orbitSpeed);
+        float budYawPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 1, partial, 0.09f + 0.08f * garb.orbitSpeedBoost());
         float orbitR = (canopy || uaRecast ? 12.2f : 10.6f) + 0.9f * f.burstWeight() + 2.4f * garb.orbitExpand();
         for (int i = 0; i < budCount; i++) {
             float slotU = budCount == 1 ? 0.5f : (float) i / (budCount - 1);
             float baseAng = -0.32f + slotU * ((float) Math.PI + 0.64f);
-            float sway = reduced ? 0f : (float) Math.sin(t * orbitSpeed + i * 1.75f) * (0.22f + 0.12f * garb.orbitSpeedBoost());
+            float sway = reduced ? 0f : (float) Math.sin(budPhase + i * 1.75f) * (0.22f + 0.12f * garb.orbitSpeedBoost());
             float ang = baseAng + sway;
             float bx = (float) Math.cos(ang) * orbitR;
             float bz = 4.6f + Math.abs((float) Math.sin(ang)) * (3.6f + 0.8f * garb.orbitExpand());
@@ -1982,7 +1993,7 @@ public final class HeroGarbRenderer {
             }
             float bloomTilt = (ripeBuds > 0 || uaRecast || overdraft ? 0.34f : 0.16f)
                     + 0.20f * f.burstWeight() + 0.24f * garb.activeGlow();
-            float yaw = reduced ? i * 0.7f : t * (0.09f + 0.08f * garb.orbitSpeedBoost()) + i * 1.3f;
+            float yaw = reduced ? i * 0.7f : budYawPhase + i * 1.3f;
             float pitch = -bloomTilt + motion * 0.18f * f.runBlend();
             float roll = (bx >= 0 ? 0.26f : -0.26f) + motion * f.ribbonLag() * 0.20f;
             float sc = ((ripeBuds > 0 || uaRecast || overdraft) ? 0.94f : 0.80f) + 0.14f * garb.activeGlow();
@@ -2032,7 +2043,7 @@ public final class HeroGarbRenderer {
             double totalLen = 0.82 + 0.10 * g.ribbonFlutter();
             for (int i = 1; i <= segs; i++) {
                 double u = (double) i / segs;
-                double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * (0.20 + 0.08 * g.orbitSpeedBoost()) - i * 0.58 + side * 1.4);
+                double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * 0.22 - i * 0.58 + side * 1.4);
                 Vec3 dir = new Vec3(
                         side * (0.36 - 0.46 * u) + f.ribbonLag() * 0.54 + wave * 0.36,
                         0.76 - 0.38 * vigor - 0.14 * f.land() - 0.12 * g.bloomLift(),
@@ -2060,9 +2071,8 @@ public final class HeroGarbRenderer {
             double r = ((uaRecast || warded || overdraft) ? 0.45 : 0.36) + 0.08 * g.orbitExpand();
             int ringSegs = reduced ? 8 : 16;
             for (int i = 0; i < ringSegs; i++) {
-                double spinRate = (overdraft ? 0.14 : 0.06) + 0.06 * g.orbitSpeedBoost();
-                double a0 = (reduced ? 0.0 : t * spinRate) + i * (Math.PI * 2.0 / ringSegs);
-                double a1 = (reduced ? 0.0 : t * spinRate) + (i + 1) * (Math.PI * 2.0 / ringSegs);
+                double a0 = (reduced ? 0.0 : t * 0.08) + i * (Math.PI * 2.0 / ringSegs);
+                double a1 = (reduced ? 0.0 : t * 0.08) + (i + 1) * (Math.PI * 2.0 / ringSegs);
                 double am = 0.5 * (a0 + a1);
                 Vec3 p0 = new Vec3(Math.cos(a0) * r, 0.12 - 0.08 * g.bloomLift() + Math.sin(a0) * r, 0.37);
                 Vec3 p1 = new Vec3(Math.cos(a1) * r, 0.12 - 0.08 * g.bloomLift() + Math.sin(a1) * r, 0.37);
@@ -2078,7 +2088,7 @@ public final class HeroGarbRenderer {
         int glints = Math.clamp(Math.max(ripeBuds, pbStacks) + (uaRecast ? 3 : 0) + (warded || overdraft ? 2 : 0)
                 + (g.goldenAura() > 0.50f ? 2 : g.activeGlow() > 0.40f ? 1 : 0), 0, 6);
         for (int i = 0; i < glints; i++) {
-            double a = (reduced ? 0.3 : -t * (0.085 + 0.05 * g.orbitSpeedBoost())) + i * (Math.PI * 2.0 / Math.max(1, glints));
+            double a = (reduced ? 0.3 : -t * 0.095) + i * (Math.PI * 2.0 / Math.max(1, glints));
             double gr = 0.58 + 0.08 * g.orbitExpand();
             Vec3 pt = new Vec3(Math.cos(a) * gr, 0.04 - 0.08 * g.bloomLift() + Math.sin(a) * gr, 0.41);
             int col = overdraft ? 0xFFE394 : ((warded || g.canopyAura() > 0.55f) ? 0xD8FFF0 : 0xFFF4B0);
@@ -2303,6 +2313,9 @@ public final class HeroGarbRenderer {
         boolean beamMode = mode == 3 || f.ultWeight() > 0.15f;
         int prismCount = beamMode ? 3 : Math.clamp(1 + Math.max(fieldPrisms, mode > 0 ? 1 : 0), 1, 3);
         float spinSpeed = reduced ? 0f : (beamMode ? 0.24f : (winding || f.chargeWeight() > 0.1f) ? 0.18f : 0.07f);
+        float yikePt = f.clock() - (float) Math.floor(f.clock());
+        float prismOrbitPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, yikePt, beamMode ? 0.13f : 0.065f);
+        float prismSpinPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 1, yikePt, spinSpeed);
         for (int i = 0; i < prismCount; i++) {
             float bob = reduced ? 0f : 0.45f * (float) Math.sin(t * 0.18f + i * 2.1f);
             float px, py, pz;
@@ -2312,7 +2325,7 @@ public final class HeroGarbRenderer {
                 pz = 5.6f;
             } else {
                 // Clean collimated refraction triangle behind back clear of head, arms & focusing fin!
-                double ang = (reduced ? 0.0 : t * (beamMode ? 0.13 : 0.065)) + i * (Math.PI * 2.0 / prismCount) - Math.PI * 0.5;
+                double ang = (reduced ? 0.0 : prismOrbitPhase) + i * (Math.PI * 2.0 / prismCount) - Math.PI * 0.5;
                 float r = beamMode ? 8.8f : 7.8f;
                 px = (float) Math.cos(ang) * r;
                 py = 2.6f + (float) Math.sin(ang) * (r * 0.72f) + bob;
@@ -2320,7 +2333,7 @@ public final class HeroGarbRenderer {
             }
             float pScale = beamMode ? 0.90f : 0.78f;
             kit.part(model.body, "prism", px, py, pz,
-                    0.20f * (float) Math.sin(t * 0.12 + i), t * spinSpeed + i * 1.1f,
+                    0.20f * (float) Math.sin(t * 0.12 + i), prismSpinPhase + i * 1.1f,
                     (beamMode ? 0.32f : 0.14f) * (i % 2 == 0 ? 1f : -1f), pScale, pScale);
         }
 
@@ -2609,10 +2622,11 @@ public final class HeroGarbRenderer {
         // locking razor-upright when charging Final Penetration (R-B)!
         float tickFreq = 0.10f + 0.045f * marks + (theftFx || follow ? 0.12f : 0f)
                 + (grazeReady ? 0.08f : 0f) + 0.14f * Math.max(f.ultWeight(), f.guardWeight());
+        float tickPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, f.clock() - (float) Math.floor(f.clock()), tickFreq);
         float handRoll = f.chargeWeight() > 0.20f
                 ? 0f
                 : reduced ? (marks * 0.52f + (follow ? 1.04f : 0f))
-                : escapementStep(t * tickFreq) * ((float) Math.PI / 6f); // 30° crisp horological notch per beat!
+                : escapementStep(tickPhase) * ((float) Math.PI / 6f); // 30° crisp horological notch per beat!
         kit.part(model.body, "hand", 0f, 2.5f + bob, 5.25f,
                 motion * 0.08f * f.runBlend(), motion * (-f.capeLag() * 0.16f), handRoll, arcScale, arcScale);
 

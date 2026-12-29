@@ -2,6 +2,7 @@ package com.myriad.client.gui.lobby;
 
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.hud.SkillTooltipDescriptions;
 import com.myriad.combat.DamageCalc;
 import com.myriad.game.ai.AiHeroPool;
@@ -67,9 +68,63 @@ record HeroCatalog(String aliases, String emphasis, String sources) {
     int source(int i) { return sources.charAt(i)-'0'; }
     Component evidence(CharacterType hero,int i) {
         var skill=FirstGroupSkills.node(hero.getId(),source(i));
-        return Component.literal((i+1)+"  ").append(t("basis",t(AXES.get(i)),t("band"+band(i)),SkillTooltipDescriptions.abilityName(skill)));
+        return t("basis", t(AXES.get(i)), t("band"+band(i)), SkillTooltipDescriptions.abilityName(skill));
     }
-    void radar(GuiGraphicsExtractor g,int cx,int cy,int r) {
+    /** Both presentations use the same editorial bands as the sourced overview. */
+    record Profile(int width, int height, int radius) {
+        static Profile fit(int width, int available) {
+            int radius = Math.min(46, Math.min((width - 86) / 2, (available - 48) / 2));
+            return radius >= 29 ? new Profile(width, radius * 2 + 48, radius)
+                    : new Profile(width, Math.min(available, 98), 0);
+        }
+    }
+
+    void drawProfile(GuiGraphicsExtractor g, Profile area) {
+        int width = area.width(), mid = width / 2, r = area.radius();
+        g.fill(0, 0, width, 14, 0x99193349);
+        Astral.label(g, t(r > 0 ? "ringGuide" : "focus"), mid, 7, width - 4, 1, Astral.GOLD);
+        if (r == 0) {
+            int row = (area.height() - 14) / AXES.size();
+            for (int i = 0; i < AXES.size(); i++) {
+                int y = 14 + i * row;
+                if (i % 2 == 0) g.fill(0, y, width, y + row, 0x381f4e60);
+                String key = switch (i) {
+                    case 0 -> "shortSustain";
+                    case 5 -> "shortTeam";
+                    default -> AXES.get(i);
+                };
+                Astral.label(g, t(key), mid / 2, y + row/2, mid - 3, 1, Astral.WHITE);
+                Astral.label(g, t("band"+band(i)), mid + mid/2, y + row/2, mid - 3, 1, bandColor(i));
+            }
+            return;
+        }
+        int cy = 31 + r;
+        radar(g, mid, cy, r);
+        int side = mid - (int)Math.ceil(r * Math.sqrt(3) / 2) - 4;
+        for (int i = 0; i < AXES.size(); i++) {
+            var axis = t(AXES.get(i));
+            var meaning = t("band"+band(i));
+            if (i == 0 || i == 3) {
+                int y = i == 0 ? cy - r - 9 : cy + r + 9;
+                Astral.label(g, axis.copy().append(" · ").append(meaning), mid, y, width - 2, 1, bandColor(i));
+            } else {
+                int x = i < 3 ? width - side/2 : side/2;
+                int y = cy + (i == 1 || i == 5 ? -r/2 : r/2);
+                Astral.label(g, axis, x, y - 6, side, 1, Astral.WHITE);
+                Astral.label(g, meaning, x, y + 6, side, 1, bandColor(i));
+            }
+        }
+    }
+
+    private int bandColor(int i) {
+        return switch (band(i)) {
+            case 3 -> Astral.GOLD;
+            case 2 -> Astral.JADE;
+            default -> Astral.MUTED;
+        };
+    }
+
+    private void radar(GuiGraphicsExtractor g,int cx,int cy,int r) {
         for (int ring=1;ring<=4;ring++) {
             int prevX=0,prevY=0;
             for (int i=0;i<=6;i++) {
@@ -77,11 +132,7 @@ record HeroCatalog(String aliases, String emphasis, String sources) {
                 double rad=(ring==4?band(i%6):ring)*r/3d;
                 int x=cx+(int)Math.round(Math.sin(a)*rad),y=cy-(int)Math.round(Math.cos(a)*rad);
                 if (i>0) line(g,prevX,prevY,x,y,ring==4?0xff73efd9:0x96668bac);
-                if (ring==3) {
-                    line(g,cx,cy,x,y,0x88668bac);
-                    if(i<6)g.centeredText(net.minecraft.client.Minecraft.getInstance().font,
-                            String.valueOf(i+1),x+(int)Math.round(7*Math.sin(a)),y-4-(int)Math.round(7*Math.cos(a)),0xfffbdfaa);
-                }
+                if (ring==3) line(g,cx,cy,x,y,0x88668bac);
                 if (ring==4) g.fill(x-1,y-1,x+2,y+2,0xfffbd899);
                 prevX=x;prevY=y;
             }
