@@ -24,6 +24,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -496,20 +497,23 @@ public final class AiArenaNavGrid {
     }
 
     private void scanSurface(ServerLevel level, int end) {
+        // Tag membership is stable during a single synchronous scan, not across data reloads.
+        var barriers = new java.util.IdentityHashMap<BlockState, Boolean>();
         for (int idx = offset; idx < end; idx++) {
             int wx = minX + idx % fineW;
             int wz = minZ + idx / fineW;
             int chunk = chunkIndex(wx, wz);
             boolean deferred = deferredEdges.get(idx);
             if (scanChunks != null && !scanChunks.get(chunk) && !deferred) continue;
-            if (level.getChunkSource().getChunkNow(wx >> 4, wz >> 4) == null) {
+            var column = level.getChunkSource().getChunkNow(wx >> 4, wz >> 4);
+            if (column == null) {
                 missingChunks.set(chunk);
                 continue;
             }
             if (deferred) deferredEdges.clear(idx);
-            short surf16 = findStandableSurface16(level, cursor, wx, wz, refY, Y_ORDER);
+            short surf16 = findStandableSurface16(level, column, barriers, cursor, wx, wz, refY, Y_ORDER);
             if (surf16 == UNWALKABLE) continue;
-            int head16 = computeHeadroom16(level, cursor, wx, surf16, wz);
+            int head16 = computeHeadroom16(level, column, cursor, wx, surf16, wz);
             if (head16 < PLAYER_HEADROOM_16) continue;
             if (head16 < 44 || (surf16 & 15) != 0) {
                 if (!loaded(level, wx - 1, wz - 1, wx + 1, wz + 1)) {
@@ -794,13 +798,14 @@ public final class AiArenaNavGrid {
     }
 
     private static short findStandableSurface16(
-            ServerLevel level, BlockPos.MutableBlockPos pos, int wx, int wz, int refY, int[] yOrder) {
+            ServerLevel level, BlockGetter column, Map<BlockState, Boolean> barriers,
+            BlockPos.MutableBlockPos pos, int wx, int wz, int refY, int[] yOrder) {
         for (int by = refY; by <= refY + 4; by++) {
-            if (level.getBlockState(pos.set(wx, by, wz)).is(Blocks.BARRIER)) return UNWALKABLE;
+            if (column.getBlockState(pos.set(wx, by, wz)).is(Blocks.BARRIER)) return UNWALKABLE;
         }
         for (int dy : yOrder) {
             int y = refY + dy;
-            short surf16 = standableSurface16(level, pos, wx, y, wz);
+            short surf16 = standableSurface16(level, column, barriers, pos, wx, y, wz);
             if (surf16 != UNWALKABLE) return surf16;
         }
         return UNWALKABLE;
@@ -813,21 +818,26 @@ public final class AiArenaNavGrid {
      * - Rejects pillars embedded inside a railing line (>= 2 cardinal wall/fence neighbors at y-1).
      */
     static short standableSurface16(ServerLevel level, BlockPos.MutableBlockPos pos, int x, int feetY, int z) {
-        BlockState atFeet = level.getBlockState(pos.set(x, feetY, z));
+        return standableSurface16(level, level, null, pos, x, feetY, z);
+    }
+
+    private static short standableSurface16(ServerLevel level, BlockGetter column, Map<BlockState, Boolean> barriers,
+                                            BlockPos.MutableBlockPos pos, int x, int feetY, int z) {
+        BlockState atFeet = column.getBlockState(pos.set(x, feetY, z));
         if (atFeet.is(Blocks.BARRIER) || !atFeet.getFluidState().isEmpty()
-                || isTallBarrierBlock(atFeet) || atFeet.is(BlockTags.LEAVES)) {
+                || tall(atFeet, barriers) || atFeet.is(BlockTags.LEAVES)) {
             return UNWALKABLE;
         }
-        BlockState atHead = level.getBlockState(pos.set(x, feetY + 1, z));
+        BlockState atHead = column.getBlockState(pos.set(x, feetY + 1, z));
         if (!atHead.getCollisionShape(level, pos).isEmpty() || !atHead.getFluidState().isEmpty()) {
             return UNWALKABLE;
         }
 
         var feetShape = atFeet.getCollisionShape(level, pos.set(x, feetY, z));
         if (feetShape.isEmpty()) {
-            BlockState below = level.getBlockState(pos.set(x, feetY - 1, z));
+            BlockState below = column.getBlockState(pos.set(x, feetY - 1, z));
             if (below.is(Blocks.BARRIER) || !below.getFluidState().isEmpty()
-                    || below.is(BlockTags.LEAVES) || isTallBarrierBlock(below)) {
+                    || below.is(BlockTags.LEAVES) || tall(below, barriers)) {
                 return UNWALKABLE;
             }
             var belowShape = below.getCollisionShape(level, pos);
@@ -837,7 +847,7 @@ public final class AiArenaNavGrid {
             double spanX = belowShape.max(Direction.Axis.X) - belowShape.min(Direction.Axis.X);
             double spanZ = belowShape.max(Direction.Axis.Z) - belowShape.min(Direction.Axis.Z);
             if (spanX < 0.55 || spanZ < 0.55) return UNWALKABLE;
-            if (isWallEmbeddedPost(level, pos, x, feetY - 1, z)) return UNWALKABLE;
+            if (isWallEmbeddedPost(level, barriers, pos, x, feetY - 1, z)) return UNWALKABLE;
             return (short) (feetY * 16);
         }
         double maxY = feetShape.max(Direction.Axis.Y);
@@ -845,7 +855,7 @@ public final class AiArenaNavGrid {
             double spanX = feetShape.max(Direction.Axis.X) - feetShape.min(Direction.Axis.X);
             double spanZ = feetShape.max(Direction.Axis.Z) - feetShape.min(Direction.Axis.Z);
             if (spanX < 0.55 || spanZ < 0.55) return UNWALKABLE;
-            if (isWallEmbeddedPost(level, pos, x, feetY - 1, z)) return UNWALKABLE;
+            if (isWallEmbeddedPost(level, barriers, pos, x, feetY - 1, z)) return UNWALKABLE;
             return (short) (feetY * 16 + Math.round(maxY * 16.0));
         }
         return UNWALKABLE;
@@ -853,10 +863,15 @@ public final class AiArenaNavGrid {
 
     /** Computes exact vertical headroom (in 1/16ths of a block) above {@code surf16} up to +4 blocks. */
     static int computeHeadroom16(ServerLevel level, BlockPos.MutableBlockPos pos, int x, short surf16, int z) {
+        return computeHeadroom16(level, level, pos, x, surf16, z);
+    }
+
+    private static int computeHeadroom16(ServerLevel level, BlockGetter column, BlockPos.MutableBlockPos pos,
+                                         int x, short surf16, int z) {
         double surfY = surf16 / 16.0;
         int startY = Math.floorDiv(surf16, 16) + 1;
         for (int y = startY; y <= startY + 3; y++) {
-            BlockState state = level.getBlockState(pos.set(x, y, z));
+            BlockState state = column.getBlockState(pos.set(x, y, z));
             if (!state.getFluidState().isEmpty()) {
                 return Math.max(0, (int) Math.floor((y - surfY) * 16.0));
             }
@@ -869,7 +884,13 @@ public final class AiArenaNavGrid {
         return 64;
     }
 
-    static boolean isWallEmbeddedPost(ServerLevel level, BlockPos.MutableBlockPos pos, int x, int y, int z) {
+    private static boolean tall(BlockState state, Map<BlockState, Boolean> barriers) {
+        return barriers == null ? isTallBarrierBlock(state)
+                : barriers.computeIfAbsent(state, AiArenaNavGrid::isTallBarrierBlock);
+    }
+
+    private static boolean isWallEmbeddedPost(ServerLevel level, Map<BlockState, Boolean> barriers,
+                                               BlockPos.MutableBlockPos pos, int x, int y, int z) {
         int wallNeighbors = 0;
         for (int d = 0; d < 4; d++) {
             int nx = x + DX[d], nz = z + DZ[d];
@@ -877,7 +898,7 @@ public final class AiArenaNavGrid {
             // Only the center chunk is known loaded. Level.getBlockState would otherwise
             // load/generate the next chunk synchronously as the grid scan advances.
             if (((nx >> 4) != (x >> 4) || (nz >> 4) != (z >> 4)) && level.getChunkSource().getChunkNow(nx >> 4, nz >> 4) == null) continue;
-            if (isTallBarrierBlock(level.getBlockState(pos)) && ++wallNeighbors == 2) return true;
+            if (tall(level.getBlockState(pos), barriers) && ++wallNeighbors == 2) return true;
         }
         return false;
     }

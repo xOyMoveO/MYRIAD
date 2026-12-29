@@ -9,6 +9,7 @@ import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.network.BattleSnapshots;
 import com.myriad.network.NetworkSetup;
+import com.myriad.network.payload.EnemyHealthPayload;
 import com.myriad.player.PlayerDataProvider;
 import java.util.ArrayList;
 import java.util.List;
@@ -90,6 +91,8 @@ public final class HudSyncChecks {
             h.assertTrue(participant.payloads.size() == 1,
                     "Idle state reaching HUD heartbeat interval must emit a refresh snapshot");
 
+            checkDelivery(h, participant);
+
             // 3. 三类场景可见性：排队对局进行中，分别核对参赛者、候场者与训练场玩家
             setField(manager, "phase", GameManager.Phase.PLAYING);
             setField(manager, "guardianScore", 3);
@@ -163,6 +166,63 @@ public final class HudSyncChecks {
             setStaticField(GameManager.class, "instance", prevManager);
             ModState.setEnabled(prevMod);
             TrainingMode.setEnabled(prevTraining);
+        }
+    }
+
+    private static void checkDelivery(GameTestHelper h, Receiver receiver) {
+        var player = receiver.player();
+        var data = PlayerDataProvider.get(player);
+        var packets = receiver.payloads();
+        packets.clear();
+        data.setBuff("g1_attribute_strength", 2);
+        BattleSnapshots.syncPlayerHud(player, false);
+        player.tickCount++;
+        BattleSnapshots.syncPlayerHud(player, false);
+        h.assertTrue(packets.size() == 1, "An unchanged rank is not a ticking buff");
+        data.setBuff("g1_attribute_strength", 3);
+        BattleSnapshots.syncPlayerHud(player, false);
+        data.setBuff("g1_stun", 10);
+        BattleSnapshots.syncPlayerHud(player, false);
+        player.tickCount++;
+        BattleSnapshots.syncPlayerHud(player, false);
+        h.assertTrue(packets.size() == 4, "Rank changes and refreshed duration corrections are immediate");
+        data.setBuff("g1_attribute_strength", 0);
+        data.setBuff("g1_stun", 0);
+
+        var delivery = BattleSnapshots.of(player);
+        var dim = player.level().dimension().identifier();
+        var id = player.getUUID();
+        var bar = new EnemyHealthPayload.Entry(1, id, 15, 20, true, 0, EnemyHealthPayload.Controls.NONE);
+        var hit = new EnemyHealthPayload.Entry(1, id, 14, 20, true, 0, EnemyHealthPayload.Controls.NONE);
+        var stun = new EnemyHealthPayload.Entry(1, id, 14, 20, true, 0, new EnemyHealthPayload.Controls(5, 0, 0));
+        h.assertTrue(delivery.sendHealth(new EnemyHealthPayload(dim, 1, List.of(bar)), 10, true)
+                && !delivery.sendHealth(new EnemyHealthPayload(dim, 2, List.of(bar)), 14, false)
+                && delivery.sendHealth(new EnemyHealthPayload(dim, 3, List.of(bar)), 15, false)
+                && delivery.sendHealth(new EnemyHealthPayload(dim, 4, List.of(hit)), 16, false)
+                && delivery.sendHealth(new EnemyHealthPayload(dim, 5, List.of()), 17, false)
+                && delivery.sendHealth(new EnemyHealthPayload(dim, 6, List.of(stun)), 18, false)
+                && delivery.sendHealth(new EnemyHealthPayload(dim, 7, List.of(stun)), 19, false),
+                "Health heartbeat cannot hide damage, revocation or repeated control samples");
+        var wire = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            var sample = packets.getLast();
+            NetworkSetup.PlayerDataPayload.STREAM_CODEC.encode(wire, sample);
+            int bytes = wire.readableBytes();
+            h.assertTrue(sample.equals(NetworkSetup.PlayerDataPayload.STREAM_CODEC.decode(wire))
+                    && !wire.isReadable(), "Complete owner snapshot round trip");
+            System.out.println("[MYRIAD-HUD-SIZE] bytes=" + bytes);
+            var edge = new NetworkSetup.PlayerDataPayload(20, 100, 400, Integer.MAX_VALUE, 15.25f,
+                    0, 1, 5, 7, 1, "luoxia", 128, 0, 1, 300, 0, false, false, false, false,
+                    Map.of("custom", -1), Map.of("shuo", true), 0, 0, Map.of("test", 5),
+                    false, 0, true, -1, Map.of("signed", -0.0, "fraction", 0.0025,
+                            "maxTag", 16382.0, "escape", 16383.0, "zero", 0.0,
+                            "negative", -1.0, "precise", Math.nextUp(1.0)),
+                    0, 0, 0, 20, 18, 20, 0, 20, player.getId(), dim, true, false);
+            NetworkSetup.PlayerDataPayload.STREAM_CODEC.encode(wire, edge);
+            h.assertTrue(edge.equals(NetworkSetup.PlayerDataPayload.STREAM_CODEC.decode(wire))
+                    && !wire.isReadable(), "Compact attributes retain every double and signed sentinel");
+        } finally {
+            wire.release();
         }
     }
 

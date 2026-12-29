@@ -17,6 +17,7 @@ import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiBrainFactory;
 import com.myriad.game.lobby.AiLobbyConfig;
 import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
@@ -64,7 +65,14 @@ public final class AiIntegrationAndPerfChecks {
             long[] baselineTickNs = measureBaselineServerTicks(suite, server, 120);
 
             // 2. Full Solo 1-human + 5-AI end-to-end chain + 240-tick loaded benchmark!
+            // A random live match UUID also randomizes build choice. Pair only the test controller seeds.
+            Long seed = Long.getLong("myriad.aiSeed");
+            if (seed != null) AiMatchRuntime.setDefaultControllerFactory(seat -> AiBrainFactory.create(
+                    new MatchSeat(new UUID(0, seed), seat.seatIndex(), seat.type(), seat.playerId(),
+                            seat.profileName(), seat.displayName(), seat.faction(), seat.lockedCharacterId(),
+                            seat.difficulty(), seat.statAssist())));
             var soloPerf = runSoloFullChainAndBenchmark(suite, server, 240);
+            AiMatchRuntime.setDefaultControllerFactory(null);
 
             // 3. Full Multiplayer 3-human + 3-AI end-to-end chain with custom difficulty/assist + next-round rebuild!
             runMultiplayerFullChainAndRebuild(suite, server);
@@ -457,6 +465,7 @@ public final class AiIntegrationAndPerfChecks {
             long[] fullSorted = loaded.initial().fullTickNs.clone();
             Arrays.sort(fullSorted);
             JsonObject root = new JsonObject();
+            if (Long.getLong("myriad.aiSeed") != null) root.addProperty("controllerSeed", Long.getLong("myriad.aiSeed"));
             root.addProperty("baselineTicks", baseNs.length);
             root.addProperty("baselineServerP50Ms", pctMs(baseNs, 0.50));
             root.addProperty("baselineServerP95Ms", pctMs(baseNs, 0.95));

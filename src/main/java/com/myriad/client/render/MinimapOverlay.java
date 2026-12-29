@@ -56,6 +56,7 @@ public final class MinimapOverlay {
                 Identifier.fromNamespaceAndPath("myriad", "map_textures"), (ResourceManagerReloadListener) resources -> {
                     checkedBackdrop = cachedTexture = null;
                     com.myriad.client.overlay.CharacterPortrait.invalidate();
+                    com.myriad.client.hud.SkillIcon.invalidateResources();
                 });
     }
 

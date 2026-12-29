@@ -14,6 +14,7 @@
     "common.PlayerSweepAttackMixin",
     "common.TacticalFoliageMixin",
     "common.ManagedMobDespawnMixin",
+    "common.EmptySpawnMixin",
     "common.LivingEntityMaxHealthMixin",
     "common.LivingEntityControlMixin",
     "common.LivingAttackTimeMixin",

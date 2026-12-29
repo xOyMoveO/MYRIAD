@@ -89,7 +89,7 @@ public final class HealthBarSkin {
 
     public static boolean available() {
         var mc = Minecraft.getInstance();
-        return mc != null && mc.getResourceManager().getResource(TEXTURE).isPresent();
+        return mc != null && com.myriad.client.hud.SkillIcon.hasResource(PATH);
     }
 
     public static int tint(boolean faded) {
