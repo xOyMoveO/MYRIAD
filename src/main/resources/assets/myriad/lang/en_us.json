@@ -1526,7 +1526,7 @@
   "screen.myriad.train.refresh": "Refresh skill CD",
   "screen.myriad.train.restore": "Restore HP / mana",
   "screen.myriad.train.current": "Level %s · Lowering resets skills · Scroll",
-  "screen.myriad.train.level_hint": "Choose a level from 1–20 and press Set. Lowering levels refunds skill points and resets learned skills. Attribute purchases are final.",
+  "screen.myriad.train.level_hint": "Set level 1–20. Lowering it resets skills and refunds points. Attribute costs stay paid.",
   "screen.myriad.train.require_mod": "Enable MYRIAD first with /myriad mod on.",
   "screen.myriad.train.require_training": "Enter the training grounds first.",
   "screen.myriad.train.match_running": "Participants can enter the training grounds after the match.",
