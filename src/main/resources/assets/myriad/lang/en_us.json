@@ -4059,7 +4059,7 @@
   "myriad.archive.mobility": "Mobility",
   "myriad.archive.control": "Control",
   "myriad.archive.team": "Team utility",
-  "myriad.archive.axes": "Skill profile · v1 · clockwise from top, including optional branches",
+  "myriad.archive.axes": "Skill evidence · Includes optional branches · Guide v1",
   "myriad.archive.utility": "Utility",
   "myriad.archive.wall": "Gallery",
   "myriad.archive.role": "Role",
@@ -4791,5 +4791,16 @@
   "myriad.lab.waiting": "Waiting for level %s from server",
   "myriad.lab.wallet": "Gold %s   Mana %s",
   "myriad.lab.warn": "Reset skills. Keep purchases.",
-  "myriad.lab.xpHint": "Clear progress towards your next level. Keep your current level, skill choices and purchases."
+  "myriad.lab.xpHint": "Clear progress towards your next level. Keep your current level, skill choices and purchases.",
+  "myriad.archive.ringGuide": "Skill focus · Outer ring = core",
+  "myriad.archive.focus": "Skill focus",
+  "myriad.archive.shortSustain": "Steady DPS",
+  "myriad.archive.shortTeam": "Support",
+  "myriad.archive.wallPosition": "Page %s/%s",
+  "myriad.archive.heroPosition": "Hero %s/%s",
+  "myriad.skill.demoPlaying": "Skill demo · Step %s/3 · Auto",
+  "myriad.skill.demoPaused": "Skill demo · Step %s/3 · Paused",
+  "myriad.skill.demoDone": "Skill demo · Step 3/3 · Ended",
+  "myriad.skill.demoStatic": "Skill demo · Static sequence",
+  "myriad.archive.tryHero": "Try hero"
 }

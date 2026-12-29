@@ -238,6 +238,10 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_ARCHIVE_MATRIX=1` 运行 `dev-session.py smoke`，将依次检查从大厅进入图鉴、七页导航、返回收藏墙和 4:3 缩放。
 
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_AI_EDITOR=1` 运行 smoke，验证单人 AI 席位编辑的完成、取消、Esc、第二席、刷新与无父页面入口。该合成世界只检查本地草稿与返回路径。实际开局需在可用的 3v3 合成场中另行验证，并回读开局后的队伍配置。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_ARCHIVE_LABELS=1` 运行 smoke，对同一角色采集简中和英文的图鉴概览、演示播放、暂停、结束、静态与阶级调整。覆盖 1920×1080 GUI 3、1280×960 GUI 4 和 854×480 GUI 2。检查六维名称与分档、加减键之间的阶级、当前步骤及窄窗页签。静态示意不显示当前播放步骤。
+
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页、降级与清除操作的确认和取消、服务端结果及退出恢复。
 
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览、报价失效重取、待回执时返回与单笔及批量回执，并采集英文小窗和宽屏。
