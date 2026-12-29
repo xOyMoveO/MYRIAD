@@ -12,9 +12,11 @@ import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.network.payload.UseSupplyPayload;
+import com.myriad.player.LevelSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.nio.file.Files;
@@ -55,6 +57,24 @@ public final class AiMatchTelemetry {
     private static Path activeTimelinePath;
     private static final Map<UUID, SeatTelemetry> SEATS = new LinkedHashMap<>();
 
+    /** One paid monster, not a macro assignment. Times use the server's combat clock. */
+    private static final class WingKill {
+        final String point, type, size;
+        final long tick;
+        final int gold, xp;
+        String outcome = "pending";
+        long outcomeTick = -1;
+
+        WingKill(String point, MonsterType type, long tick, int gold, int xp) {
+            this.point = point == null ? "" : point;
+            this.type = type.getId();
+            this.size = type.isSmallMonster() ? "small" : "medium";
+            this.tick = tick;
+            this.gold = gold;
+            this.xp = xp;
+        }
+    }
+
     private static final class SeatTelemetry {
         final int seatIndex;
         String displayName;
@@ -65,6 +85,12 @@ public final class AiMatchTelemetry {
         String buildName = "";
 
         int aliveTicks;
+        int wingHits, wingGold, wingXp;
+        long firstWingHitTick = -1;
+        double wingDamage;
+        final Map<String, Integer> wingKills = new LinkedHashMap<>();
+        final List<WingKill> wingEvents = new ArrayList<>();
+        List<Vec3> wingLane;
         int deadTicks;
         int inFountainTicks;
         int fountainRecoveryTicks;
@@ -188,6 +214,57 @@ public final class AiMatchTelemetry {
         return new Actions(st.skillsLearned, st.attributesBought, st.basicAccepted, casts);
     }
 
+    private static SeatTelemetry wingSeat(AiHeroPlayer ai, MonsterType type) {
+        if (type == null || !(type.isSmallMonster() || type.isMediumMonster())
+                || !AiMatchRuntime.isRegisteredAiForCurrentMatch(ai)
+                || GameManager.get().getPhase() != GameManager.Phase.PLAYING) return null;
+        return SEATS.get(ai.getUUID());
+    }
+
+    public static void recordCampHit(AiHeroPlayer ai, MonsterType type, float actual) {
+        var st = wingSeat(ai, type);
+        if (st == null || actual <= 0) return;
+        if (st.firstWingHitTick < 0) st.firstWingHitTick = GameManager.get().getMatchElapsedTicks(ai.level().getGameTime());
+        st.wingHits++;
+        st.wingDamage += actual;
+    }
+
+    public static void recordCampReward(AiHeroPlayer ai, String point, MonsterType type, int gold,
+            PlayerData data, int levelBefore, int xpBefore) {
+        var st = wingSeat(ai, type);
+        if (st == null) return;
+        // Read the actual receipt, including stat assist and any XP consumed by level-ups.
+        int xp = data.getXp() - xpBefore;
+        for (int level = levelBefore; level < data.getLevel(); level++) xp += LevelSystem.xpToNext(level);
+        st.wingKills.merge(type.getId(), 1, Integer::sum);
+        st.wingGold += gold;
+        st.wingXp += xp;
+        if (!fileExportEnabled) return;
+        var gm = GameManager.get();
+        if (st.wingLane == null) {
+            st.wingLane = LaneSystem.orderedPath(LaneSystem.Lane.MID, gm.factionOf(ai)).stream()
+                    .map(Vec3::atBottomCenterOf).toList();
+        }
+        st.wingEvents.add(new WingKill(point, type, gm.getMatchElapsedTicks(ai.level().getGameTime()), gold, xp));
+    }
+
+    private static void observeWingReturn(SeatTelemetry st, AiHeroPlayer ai, boolean alive, boolean atBase, long now) {
+        if (st.wingEvents.isEmpty() || st.wingEvents.getLast().outcomeTick >= 0) return;
+        String outcome;
+        if (!alive) outcome = "death";
+        else if (atBase) outcome = "fountain";
+        else if (st.wingLane.size() >= 2 && AiMacroPlanner.distanceToLane(st.wingLane, ai.position()) < 12) outcome = "lane";
+        else return;
+        // A double camp can have two receipts and a single return. Death or a recall ends the trip.
+        long elapsed = GameManager.get().getMatchElapsedTicks(now);
+        for (int i = st.wingEvents.size() - 1; i >= 0; i--) {
+            var event = st.wingEvents.get(i);
+            if (event.outcomeTick >= 0) break;
+            event.outcome = outcome;
+            event.outcomeTick = elapsed;
+        }
+    }
+
     public static void recordPressureShot(UUID playerId) {
         var st = SEATS.get(playerId);
         if (st != null) st.pressureShots++;
@@ -264,6 +341,8 @@ public final class AiMatchTelemetry {
             }
 
             boolean alive = ai.isAlive() && !ai.isSpectator() && !HeroRespawnSystem.isWaiting(ai);
+            boolean atBase = alive && com.myriad.game.BaseRules.canBuySupplies(ai);
+            if (fileExportEnabled) observeWingReturn(st, ai, alive, atBase, now);
             if (!alive) {
                 st.deadTicks++;
                 st.wasRecalling = false;
@@ -277,7 +356,6 @@ public final class AiMatchTelemetry {
                 continue;
             }
             st.aliveTicks++;
-            boolean atBase = com.myriad.game.BaseRules.canBuySupplies(ai);
             boolean recalling = RecallSystem.isChanneling(ai);
             if (atBase) {
                 st.inFountainTicks++;
@@ -636,6 +714,13 @@ public final class AiMatchTelemetry {
                 m.put("brushHoldTicks", st.brushHoldTicks);
                 m.put("concealedRetreatTicks", st.concealedRetreatTicks);
                 m.put("wardsPlaced", st.wardsPlaced);
+                m.put("wingHits", st.wingHits);
+                m.put("firstWingHitTick", st.firstWingHitTick);
+                m.put("wingDamage", st.wingDamage);
+                if (fileExportEnabled) m.put("wingEvents", st.wingEvents);
+                m.put("wingKills", st.wingKills);
+                m.put("wingGold", st.wingGold);
+                m.put("wingXp", st.wingXp);
                 m.put("pressureShots", st.pressureShots);
                 if (AiMatchRuntime.controller(id) instanceof AiTacticalBrain brain) {
                     m.put("macroEvaluations", brain.macroEvaluations());

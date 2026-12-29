@@ -695,7 +695,7 @@ public final class AiTeamCoordinator {
         boolean opening = obs.arena().matchElapsedTicks() <= tempo.firstWaveTicks();
         // Compare the opportunity cost with staying in the shared wave. A slower
         // wave and richer camps leave time to take a more distant medium camp.
-        int sharedXp = Math.max(1, AiLaneEconomy.sharedWaveXp(obs));
+        int sharedXp = Math.max(1, AiLaneEconomy.wave(obs).sharedXp());
 
         for (var c : obs.camps()) {
             if (c.riftCrab()) continue;

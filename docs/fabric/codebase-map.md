@@ -16,7 +16,7 @@
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | `PlayerCues` 按观察权限分发用药与回城声画。玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/` | 对局总控、活局与冻结席位同步（`GameManager.rosterView`）、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
-| `game/ai/` | AI 席位、选角、请求、生命周期与遥测。查 `AiHeroPool`、`AiActionGateway`、`AiMatchRuntime` 和 `AiMatchTelemetry` |
+| `game/ai/` | AI 席位、选角、请求、生命周期与遥测。查 `AiHeroPool`、`AiActionGateway`、`AiMatchRuntime` 和 [AI 整局记录](../../tools/balance/replay/AI_MATCHES.md#小野和中野) `AiMatchTelemetry` |
 | `game/ai/engine/` | 感知、导航与微操。查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine` 和 `AiSchedulerBudget` |
 | `game/ai/tactics/` | [团队决策](../research/ai-team-decision.md)、分工与角色策略。查 `AiMacroPlanner`、`AiTeamCoordinator`、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot` 和 `AiHeroCombatRouter` |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
@@ -62,7 +62,8 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
-| `game/match/` | 对局、大厅、训练与 AI 回归。查 `AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiJungleTacticsChecks`、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
+| `game/ai/tactics/` | `AiLaneEconomyChecks` 核对 AI 对兵线和营地收入的估算，与 `ai_strategy` 同跑 |
+| `game/match/` | 对局、大厅、训练与 AI 回归。查 `AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks`、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 伤害、成长、经济与阵容受压。查 `RosterPressureChecks`、`PressureTrial`、`PressureRotation` |

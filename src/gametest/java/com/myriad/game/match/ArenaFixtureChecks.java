@@ -26,6 +26,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.myriad.combat.DamageCalc;
+import com.myriad.combat.NpcCombat;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.player.PlayerDataProvider;
@@ -232,11 +233,69 @@ public final class ArenaFixtureChecks implements ModInitializer {
         } catch (Throwable error) { suite.report("gametest", error); throw new IllegalStateException(error); }
         finally { suite.removePlayers(); }
     }
+    private static void laneCatchUp(Suite suite) throws Exception {
+        var file = MatchArena.configuration(suite.world, MatchArena.Mode.DUEL, "myriad_match_tempo.json");
+        Files.writeString(file, "{\"profile\":\"cherry_v3\"}");
+        try {
+            suite.begin("3v3");
+            var match = GameManager.get();
+            suite.check(GameManager.combatTempo() == MatchTempo.CHERRY_V3, "V3 opening wave");
+            suite.clock(match.getMatchStartTime() + 700);
+            suite.tick();
+            var team = suite.players.stream().filter(p -> match.factionOf(p) == Faction.GUARDIAN).toList();
+            var center = new Vec3(345, 76, 80);
+            team.getFirst().setPos(center.add(1, 0, 0));
+            team.get(1).setPos(center.add(18, 0, 0));
+            team.get(2).setPos(center.add(24, 0, 0));
+            var melee = suite.units("MELEE", Faction.DESTRUCTION);
+            var ranged = suite.units("RANGED", Faction.DESTRUCTION).getFirst();
+            var soldier = suite.units("MELEE", Faction.GUARDIAN).getFirst();
+            var tower = suite.units("TOWER", Faction.GUARDIAN).getFirst();
+
+            // Each gap straddles a rounding boundary. Recomputing the bonus after
+            // paying a teammate makes the last nearby recipient lose 1 or 2 gold.
+            record Kill(String source, Mob victim, int rivalIncome, int sharedGold, int sharedXp, Runnable attack) {}
+            for (var kill : List.of(
+                    new Kill("hero", melee.get(0), 745, 6, 54, () ->
+                            DamageCalc.dealBasicDamage(team.getFirst(), melee.get(0), 10_000_000, DamageCalc.Kind.TRUE)),
+                    new Kill("minion", melee.get(1), 737, 6, 54, () ->
+                            NpcCombat.hit(melee.get(1), soldier, 10_000_000, DamageCalc.Kind.TRUE)),
+                    new Kill("tower", ranged, 697, 7, 72, () ->
+                            NpcCombat.towerHit(ranged, tower, 10_000_000, 0, DamageCalc.Kind.TRUE)))) {
+                kill.victim().setPos(center);
+                for (var player : suite.players) {
+                    var data = PlayerDataProvider.get(player);
+                    int income = team.contains(player) ? 600 : kill.rivalIncome();
+                    data.resetMatchGoldEarned(income);
+                    data.setGold(income);
+                    data.setXp(0);
+                }
+                kill.attack().run();
+                suite.check(!kill.victim().isAlive(), kill.source() + " landed the last hit");
+                for (var player : team) {
+                    var data = PlayerDataProvider.get(player);
+                    boolean last = kill.victim() == melee.getFirst() && player == team.getFirst();
+                    int gold = 600 + (last ? 20 : kill.sharedGold());
+                    suite.check(data.getGold() == gold && data.getMatchGoldEarned() == gold
+                                    && data.getXp() == (last ? 68 : kill.sharedXp()),
+                            kill.source() + " uses pre-kill income for " + player.getName().getString()
+                                    + ", got " + data.getGold() + " gold and " + data.getXp() + " XP");
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file);
+        }
+        suite.command("myriad mod off");
+        suite.removePlayers();
+    }
+
     private static void laneRewards(GameTestHelper helper) {
         var suite = new Suite(helper.getLevel().getServer());
         try {
             suite.install();
+            laneCatchUp(suite);
             suite.begin("3v3");
+            suite.check(GameManager.combatTempo() == MatchTempo.CHERRY_V4, "default V4 lane fixture");
             var match = GameManager.get();
             var finisher = suite.players.getFirst();
             var ally = suite.players.stream().filter(p -> p != finisher && match.factionOf(p) == match.factionOf(finisher)).findFirst().orElseThrow();
@@ -276,8 +335,8 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 suite.check(own.getLevel() == wave && alone.getLevel() == wave && shared.getLevel() == wave,
                         "solo last hitter, duo last hitter and nearby teammate reach level 2 on wave two");
                 if (wave == 1) {
-                    suite.check(own.getXp() == 234 && alone.getXp() == 234 && shared.getXp() == 174,
-                            "first wave gives 234 last-hit XP and 174 shared XP, got " + own.getXp() + "/" + alone.getXp() + "/" + shared.getXp());
+                    suite.check(own.getXp() == 246 && alone.getXp() == 246 && shared.getXp() == 182,
+                            "V4 at tick 1400 gives 246 last-hit XP and 182 shared XP, got " + own.getXp() + "/" + alone.getXp() + "/" + shared.getXp());
                     suite.check(shared.getGold() > startingGold, "teammate gains gold from shared player kills");
                 }
             }
@@ -290,8 +349,9 @@ public final class ArenaFixtureChecks implements ModInitializer {
             corpse.setPos(center);
             ally.setPos(center.add(24, 0, 0));
             int nearXp = shared.getXp(), nearGold = shared.getGold(), farXp = own.getXp();
-            com.myriad.combat.NpcCombat.towerHit(corpse, tower, 10_000_000, 0, DamageCalc.Kind.TRUE);
-            int share = MatchBalance.farmReward(ally, LaneSystem.minionReward(18, false, true), true);
+            int share = MatchBalance.farmReward(ally,
+                    LaneSystem.minionReward(LaneSystem.minionBaseXp(LaneSystem.Kind.MELEE), false, true), true);
+            NpcCombat.towerHit(corpse, tower, 10_000_000, 0, DamageCalc.Kind.TRUE);
             suite.check(!corpse.isAlive() && shared.getXp() == nearXp + share && shared.getGold() > nearGold
                     && own.getXp() == farXp, "tower last hit rewards only the nearby participant with gold and XP");
             var second = minions.get(1);
@@ -300,7 +360,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
             int outside = shared.getXp();
             String previousHero = own.getCharacterId();
             own.setCharacterId("qinuo");
-            com.myriad.combat.NpcCombat.towerHit(second, tower, LaneSystem.health(second) - 30, 0, DamageCalc.Kind.TRUE);
+            NpcCombat.towerHit(second, tower, LaneSystem.health(second) - 30, 0, DamageCalc.Kind.TRUE);
             suite.check(LaneSystem.canExecuteMinion(finisher, second), "low-health minion is marked for execution");
             DamageCalc.dealRapidBasic(finisher, second, 1, .1);
             suite.check(!second.isAlive(), "Qinuo rapid basic executes a low-health minion");

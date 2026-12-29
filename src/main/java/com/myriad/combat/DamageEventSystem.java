@@ -28,6 +28,8 @@ import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.character.skills.rivet.RivetVfx;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lane.LaneSystem;
@@ -496,6 +498,8 @@ public final class DamageEventSystem {
             float before = MonsterManager.modHealth(entity);
             boolean lethal = MonsterManager.damageModHealth(entity, event.getAmount());
             float actual = Math.max(0.0F, before - MonsterManager.modHealth(entity));
+            if (actual > 0 && event.getSource().getEntity() instanceof AiHeroPlayer ai)
+                AiMatchTelemetry.recordCampHit(ai, MonsterManager.typeOf(entity), actual);
             if (actual > 0) entity.damageCooldownTime = 3;
             if (actual > 0) BaseRules.combat(entity, event.getSource().getEntity());
             settle(event, actual);

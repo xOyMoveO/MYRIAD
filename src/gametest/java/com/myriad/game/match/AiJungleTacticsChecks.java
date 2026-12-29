@@ -6,6 +6,7 @@ import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.skills.yingxiao.ShadowDaggerSkill;
 import com.myriad.game.BaseRules;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
@@ -49,7 +50,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Each scene starts from a prepared situation. Only the ordinary brain controls the tested hero. */
 public final class AiJungleTacticsChecks {
-    private enum Raid { SOLO, PAIRED, INTERRUPTED, SCOUT }
+    private enum Raid { SOLO, FAST_PAIR, INTERRUPTED, SCOUT, PAIRED }
     private static final int RAID_TICKS = 420;
     private static final int ALL_RAIDS = Raid.values().length * RAID_TICKS;
     private static final int AMBUSH_TICKS = 150;
@@ -69,7 +70,7 @@ public final class AiJungleTacticsChecks {
     private int tick, invade = -1, entered = -1, hit = -1, kill = -1, back = -1, ambush = -1, contact = -1;
     private int lastXp, lastLevel, support, watched, approach, withdrawal;
     private Raid scene;
-    private int pressure, closeThreat, guardBack;
+    private int pressure, closeThreat, guardBack, rangedCast, previousSkills;
     private double furthest;
     private int scout = -1, sight = -1, confirmed = -1, arrived = -1, clear = -1;
     private String site;
@@ -194,6 +195,7 @@ public final class AiJungleTacticsChecks {
         suite.check(gm.factionOf(bot) == Faction.GUARDIAN && gm.factionOf(runner) == Faction.DESTRUCTION,
                 "expected opposing seats");
         before = AiMatchTelemetry.actions(bot.getUUID());
+        previousSkills = before.skills();
         fell = false;
         lastReason = "";
     }
@@ -227,8 +229,8 @@ public final class AiJungleTacticsChecks {
 
     private void setupRaid(Raid variant) throws Exception {
         scene = variant;
-        boolean paired = scene == Raid.PAIRED;
-        pressure = closeThreat = guardBack = -1;
+        boolean paired = scene == Raid.PAIRED || scene == Raid.FAST_PAIR;
+        pressure = closeThreat = guardBack = rangedCast = -1;
         furthest = 0;
         invade = entered = hit = kill = back = support = watched = withdrawal = -1;
         earned = false;
@@ -266,6 +268,10 @@ public final class AiJungleTacticsChecks {
                         || MonsterManager.typeOf(p) == MonsterType.CHERRY_DUSK_FOX);
         suite.check(targets.size() == 2, "opposing east garden pair spawned");
         var data = PlayerDataProvider.get(bot);
+        // From the same start, a ready dagger can end the clear while the
+        // lookout is en route. Also exercise a full lookout with Q on cooldown.
+        if (scene == Raid.PAIRED)
+            data.setCooldown(AiProgressionManager.buildFor(CharacterType.YINGXIAO, false).normal1Id(), 120);
         lastXp = data.getXp();
         lastLevel = data.getLevel();
         var garden = MonsterManager.campSnapshotsFor(level, Faction.GUARDIAN).stream()
@@ -323,12 +329,23 @@ public final class AiJungleTacticsChecks {
         if (invade < 0 && team.call() == AiTeamCoordinator.PlayCall.INVADE_CAMP && bot.getUUID().equals(team.junglerId())
                 && "invade_camp".equals(team.focusReason()) && gardenPair(team.junglerCampId())) invade = i;
         if (scene == Raid.SCOUT) observeScouting(i);
-        if (scene == Raid.PAIRED) {
+        // Shadow Dagger can hit from outside the garden. Require an actual
+        // cast with a visible, in-range target in the released observation.
+        var frame = brain.reactionBuffer().latestAvailable();
+        int skills = AiMatchTelemetry.actions(bot.getUUID()).skills();
+        if (skills > previousSkills && rangedCast < 0 && hit < 0 && invade >= 0 && frame != null
+                && "invade_camp".equals(planner.lastPlan().reason())
+                && frame.camps().stream().anyMatch(c -> gardenPair(c.spawnPointId()) && c.alive()
+                    && c.entityId() != null && bot.position().distanceTo(c.pos()) <= ShadowDaggerSkill.RANGE))
+            rangedCast = i;
+        previousSkills = skills;
+        if (lookout != null) {
             var plan = lookout.lastPlan();
             if (support < 0 && "brush_support".equals(plan.reason()) && guard.getUUID().equals(team.flankerId())) support = i;
             if (support >= 0 && watched < 0 && "east_fork".equals(VisionSystem.brushAt(guard.position()))
                     && lookout.holdingBrush()) watched = i;
-            if (watched >= 0 && guardBack < 0 && guard.getX() < 35 && guard.getZ() < -8) guardBack = i;
+            if (support >= 0 && kill >= 0 && guardBack < 0 && guard.getX() < 35 && guard.getZ() < -8
+                    && !"brush_support".equals(plan.reason())) guardBack = i;
             fell |= guard.getY() < 78 || !guard.isAlive() || HeroRespawnSystem.isWaiting(guard);
             if (i == support || i == watched || i == guardBack || i % 80 == 0)
                 Myriad.LOGGER.info("[jungle-lookout] t={} pos={} reason={} hold={} side={}",
@@ -358,19 +375,25 @@ public final class AiJungleTacticsChecks {
         lastLevel = data.getLevel();
         if (withdrawal < 0 && invade >= 0 && "leave_invasion".equals(planner.lastPlan().reason())) withdrawal = i;
         boolean leaving = scene == Raid.INTERRUPTED ? pressure >= 0 : kill >= 0;
-        if (back < 0 && leaving && bot.distanceToSqr(human) < 18 * 18) back = i;
+        boolean backInLane = frame != null && frame.arena().laneWaypoints().size() >= 2
+                && AiMacroPlanner.distanceToLane(frame.arena().laneWaypoints(), bot.position()) < 12;
+        if (back < 0 && leaving && backInLane && (lookout != null
+                ? bot.distanceToSqr(guard) < 18 * 18 : bot.distanceToSqr(human) < 18 * 18)) back = i;
         if (i + 1 == RAID_TICKS) {
-            Myriad.LOGGER.info("[jungle-raid] scene={} call={} entered={} hit={} kill={} reward={} withdrawal={} return={} "
+            Myriad.LOGGER.info("[jungle-raid] scene={} call={} entered={} cast={} hit={} kill={} reward={} withdrawal={} return={} "
                             + "support={} watched={} guardBack={} pressure={} closeThreat={} furthestX={} "
                             + "fell={} actions={} end={}",
-                    scene, invade, entered, hit, kill, earned, withdrawal, back, support, watched, guardBack, pressure, closeThreat,
+                    scene, invade, entered, rangedCast, hit, kill, earned, withdrawal, back, support, watched, guardBack, pressure, closeThreat,
                     furthest, fell, attacks(), bot.position());
             if (scene == Raid.INTERRUPTED) {
                 if (invade < 0 || pressure <= invade || closeThreat < pressure || withdrawal < pressure
                         || furthest < 26 || back <= withdrawal || hit >= 0 || kill >= 0 || fell)
                     failures.add("retreat under pressure");
-            } else if (invade < 0 || entered <= invade || hit < entered || kill < hit || !earned || attacks() == 0
+            } else if (invade < 0 || entered <= invade || hit <= invade || kill < entered || kill <= hit
+                    || (hit < entered && (rangedCast < invade || rangedCast > hit)) || !earned || attacks() == 0
                     || fell || withdrawal < kill || back <= withdrawal) failures.add(scene.name());
+            if (scene == Raid.FAST_PAIR && (support < 0 || support >= kill || guardBack <= kill))
+                failures.add("cancel lookout after fast clear");
             if (scene == Raid.PAIRED && (support < 0 || watched < support || watched >= kill || guardBack <= watched))
                 failures.add("lookout");
             if (scene == Raid.SCOUT && (scout < 0 || sight <= scout || sight > scout + 6 * 20 || walked < 3

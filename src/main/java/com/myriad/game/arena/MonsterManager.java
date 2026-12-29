@@ -5,6 +5,8 @@ import com.myriad.game.GameManager;
 import com.myriad.game.GlobalBalance;
 import com.myriad.game.ModEntityTracker;
 import com.myriad.game.ModState;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.lane.NpcNavigation;
 import com.myriad.game.lane.VisionSystem;
@@ -995,7 +997,11 @@ public final class MonsterManager {
                     Component.translatable("message.myriad.mob_kill",
                             Component.translatable(type.getNameKey()), xp, killerPaidGold));
         }
+        int levelBefore = data.getLevel(), xpBefore = data.getXp();
         com.myriad.player.LevelSystem.addXp(killer, data, xp);
+        if (killer instanceof AiHeroPlayer ai) {
+            AiMatchTelemetry.recordCampReward(ai, s.spawnPointId, type, killerPaidGold, data, levelBefore, xpBefore);
+        }
         com.myriad.network.payload.RewardFloatPayload.send(killer, victim, killerPaidGold, xp);
         com.myriad.game.MatchReport.objective(killer, victim, type.getNameKey(), killerPaidGold);
         if (type.getBuff() != null) {

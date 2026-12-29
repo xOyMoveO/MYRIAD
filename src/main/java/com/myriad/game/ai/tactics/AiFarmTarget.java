@@ -5,6 +5,7 @@ import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
+import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.registry.ModEntities;
 import net.minecraft.world.phys.AABB;
@@ -28,7 +29,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             }
         } else if (kind == Kind.CAMP || kind == Kind.CRAB) {
             for (var camp : obs.camps()) {
-                if (targetId.equals(camp.entityId()) && camp.alive()) return camp.pos().add(0, .9, 0);
+                if (targetId.equals(camp.entityId()) && camp.alive()) return campAim(camp);
             }
         }
         return null;
@@ -195,6 +196,14 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         return false;
     }
 
+    // A .9-block aim point skims the scout and clears the hare and fox entirely.
+    // Use the same released target point when selecting and refreshing a shot.
+    private static Vec3 campAim(AiObservation.CampView camp) {
+        var type = MonsterType.byId(camp.typeId());
+        var model = type == null ? null : type.cherryModel();
+        return camp.pos().add(0, model == null ? .9 : Math.min(.9, model.height() * .7), 0);
+    }
+
     private static AiFarmTarget chooseCamp(AiObservation obs, double basicRange, double clearRange,
             Directive directive, Predicate<Vec3> clearSight) {
         AiObservation.CampView best = null;
@@ -203,13 +212,13 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             if (!camp.alive() || (directive == Directive.CONTEST_CRAB) != camp.riftCrab()) continue;
             double d = obs.self().pos().distanceTo(camp.pos());
             double hitbox = camp.riftCrab() ? 1.85 : camp.maxHealth() >= 900f ? .6 : .15;
-            if (d <= Math.max(basicRange + hitbox, clearRange) && d < bestD && clearSight.test(camp.pos().add(0, .9, 0))) {
+            if (d <= Math.max(basicRange + hitbox, clearRange) && d < bestD && clearSight.test(campAim(camp))) {
                 bestD = d;
                 best = camp;
             }
         }
         if (best == null) return null;
-        return new AiFarmTarget(best.riftCrab() ? Kind.CRAB : Kind.CAMP, best.pos().add(0, .9, 0), bestD,
+        return new AiFarmTarget(best.riftCrab() ? Kind.CRAB : Kind.CAMP, campAim(best), bestD,
                 bestD <= clearRange && (best.health() > 100f || bestD > basicRange), best.entityId());
     }
 }
