@@ -88,6 +88,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private String committedCampId;
     private Vec3 committedGoal;
     private long committedSinceTick = -1L;
+    private long finishUntil = -1L;
     private long committedExpectedSpawnTick = -1L;
     private long markerReachedAt = -1L;
     private Vec3 campLookout;
@@ -240,6 +241,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         committedCampId = null;
         committedGoal = null;
         committedSinceTick = -1L;
+        finishUntil = -1L;
         committedExpectedSpawnTick = -1L;
         markerReachedAt = -1L;
         campLookout = null;
@@ -251,6 +253,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         markerReachedAt = -1L;
         committedGoal = campPos;
         committedSinceTick = now;
+        finishUntil = -1L;
         committedExpectedSpawnTick = expectedSpawnTick;
         campLookout = null;
         return new Plan(Directive.CLEAR_WING_CAMP, campPos, reason);
@@ -262,6 +265,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     public Plan evaluate(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
+        long previousDeparture = committedSinceTick;
         disengaging = false;
         if (seat != null && seat.difficulty() != AiDifficulty.EASY) observeCrabPace(obs);
         Plan next = choosePlan(obs, memory, seat, gameTime);
@@ -290,8 +294,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if (!handedOff) crabRetryTick = gameTime + 12 * 20L;
         }
         if (lastPlan.directive() == Directive.CLEAR_WING_CAMP && next.directive() != Directive.CLEAR_WING_CAMP) {
+            // A revoked assignment before leaving mid should not consume
+            // the same recovery window as an actual camp excursion.
+            boolean falseStart = previousDeparture >= 0 && gameTime - previousDeparture < 2 * 20
+                    && !obs.scouting().brushes().isEmpty() && distanceToLane(obs, obs.self().pos()) < 12;
             clearCommitment();
-            campRetryTick = gameTime + 10 * 20L;
+            campRetryTick = gameTime + (falseStart ? 3 : 10) * 20L;
         }
         if (ambush.active() && next.directive() != Directive.BRUSH_AMBUSH) ambush.cancel(gameTime);
         lastPlan = next;
@@ -354,6 +362,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         var revision = AiTeamCoordinator.decision(obs, seat, gameTime);
         if (revision.plan().call() != AiTeamCoordinator.PlayCall.DEFEND_BASE) adopted = revision;
         var teamPlan = adopted.plan();
+        // A replacement may be assigned a different camp while we are in
+        // transit. Relinquish the old route before claiming any extra time.
+        if (committedCampId != null && teamPlan.junglerId() != null
+                && !self.playerId().equals(teamPlan.junglerId())) clearCommitment();
 
         // 3. Won teamfight / respawn-window evaluation!
         int aliveEnemies = obs.arena().aliveEnemyHeroCount();
@@ -374,6 +386,25 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         boolean escorted = nextEnemyStruct != null && AiTerritorySafety.hasAlliedMinionUnderDefense(obs, nextEnemyStruct);
         boolean uncollectedWave = AiTeamCoordinator.hasUncollectedLaneWave(obs, myFaction);
         boolean outerPressure = AiTeamCoordinator.isOwnOuterPressured(obs, myFaction);
+        // A lane change or distant scouting request shouldn't waste a near kill.
+        // Never delay a real siege, a contested crab or a team emergency.
+        if (committedGoal != null && !escorted && !outerPressure && !obs.scouting().brushes().isEmpty()
+                && seat != null && seat.difficulty() != AiDifficulty.EASY
+                && teamPlan.call() != AiTeamCoordinator.PlayCall.TEAM_CRAB
+                && teamPlan.call() != AiTeamCoordinator.PlayCall.STEAL_CRAB
+                && teamPlan.call() != AiTeamCoordinator.PlayCall.INVADE_CAMP
+                && teamPlan.call() != AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
+                && teamPlan.call() != AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
+                && gameTime - committedSinceTick <= MAX_CAMP_COMMIT_TICKS) {
+            var camp = findTrackedCamp(obs, committedCampId, committedGoal);
+            if (AiWingRotation.canFinish(obs, camp)) {
+                if (finishUntil < 0) finishUntil = gameTime + 6 * 20;
+                if (gameTime < finishUntil) {
+                    committedGoal = camp.pos();
+                    return new Plan(Directive.CLEAR_WING_CAMP, committedGoal, "finish_visible_camp");
+                }
+            }
+        }
         boolean push = (aliveEnemies <= 1 && minEnemyRespawn >= PUSH_MIN_ENEMY_RESPAWN_TICKS)
                 || (escorted && aliveEnemies == 0)
                 || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
@@ -449,18 +480,14 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, laneFrontPosition(obs, nextEnemyStruct, seat)),
                     "catch_crashing_wave");
         }
-        Plan crab = crabRotation(obs, seat, teamPlan, uncollectedWave, outerPressure, gameTime);
+        // A fogged crab marker is a scouting destination. A live crab or an
+        // actual contest still goes through the normal priority checks.
+        Plan crab = finishingTrip && AiTeamCoordinator.findLiveRiftCrab(obs) == null
+                ? null : crabRotation(obs, seat, teamPlan, uncollectedWave, outerPressure, gameTime);
         if (crab != null) return crab;
 
         // Usually finish a camp pair. Return sooner when a teammate actually needs help
         // or staying away from the wave would deepen an existing level deficit.
-        // A second tier can join after the opening order. Yield a reassigned
-        // site, or a superseded rotation that has not left the lane yet.
-        if (committedCampId != null && (committedCampId.equals(teamPlan.junglerCampId())
-                || distanceToLane(obs, self.pos()) < 12)
-                && teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId())) {
-            clearCommitment();
-        }
         Plan continuedCamp = continueCampCommitment(obs, teamPlan, gameTime);
         if (continuedCamp != null) {
             return continuedCamp;
@@ -788,7 +815,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         AiObservation.CampView target = findTrackedCamp(obs, committedCampId, committedGoal);
         if (target != null) {
-            if (obs.arena().matchElapsedTicks() >= obs.arena().tempo().firstWaveTicks()
+            // On tactical maps the rotation already budgets missed income
+            // against the camp and rechecks both defenders at each decision.
+            if (obs.scouting().brushes().isEmpty()
+                    && obs.arena().matchElapsedTicks() >= obs.arena().tempo().firstWaveTicks()
                     && (behindInLevels(obs) || anyAllyInjuredInLane(obs))
                     && (target.unscouted() || self.pos().distanceToSqr(target.pos()) > 14 * 14
                         || target.health() > target.maxHealth() * 0.65f)
@@ -843,7 +873,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // is close to the small pair on the other side of a wall.
         AiObservation.CampView partner = target != null && AiTeamCoordinator.isHeavyCamp(target.typeId())
                 ? null : findAdjacentPairedCamp(obs, committedGoal, now);
-        if (partner != null && self.hpRatio() >= 0.45f) {
+        if (partner != null && self.hpRatio() >= 0.45f
+                && (obs.scouting().brushes().isEmpty() || !AiWingRotation.mustReturn(obs, partner.pos()))) {
             return commitCamp(partner.spawnPointId(), partner.pos(), partner.respawnAtTick(), now, "committed_camp_chain");
         }
         clearCommitment();
@@ -1567,7 +1598,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     static double distanceToLane(AiObservation obs, Vec3 position) {
-        LanePoint at = project(obs.arena().laneWaypoints(), position, Double.POSITIVE_INFINITY);
+        return distanceToLane(obs.arena().laneWaypoints(), position);
+    }
+
+    public static double distanceToLane(List<Vec3> path, Vec3 position) {
+        LanePoint at = project(path, position, Double.POSITIVE_INFINITY);
         return at == null ? 0 : Math.sqrt(at.lateralSq);
     }
 

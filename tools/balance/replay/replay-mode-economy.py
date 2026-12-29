@@ -70,8 +70,7 @@ class RiftRules(economy.Rules):
             growth, divisor = cap + min(tick, cap), 10000 * cap
         else:
             growth, divisor = 10 + min(10, tick // 2400), 100000
-        gold_share = 100 if last else 0 if teammate else 25
-        xp_share = 100 if last else 80
+        gold_share, xp_share = self.lane_shares(last, teammate)
         return (gold * growth * gold_share * gold_percent // divisor,
                 xp * growth * xp_share * xp_percent // divisor)
 
@@ -296,25 +295,11 @@ class RiftReplay(economy.Replay):
             for seat in recipients:
                 self.award(seat, base, base_xp=xp, source="vein", cause=event["id"])
 
-    def earn_farm(self, seat, gold, xp, kind, cause):
-        super().earn_farm(seat, gold, round_java(xp * self.rules.farm_xp_probe), kind, cause)
+    def farm_base(self, gold, xp, kind):
+        return super().farm_base(gold, round_java(xp * self.rules.farm_xp_probe), kind)
 
-    def lane(self, event):
-        candidates = [self.seats[name] for name in event["candidates"]]
-        eligible = [seat for seat in candidates if self.eligible_lane(seat)]
-        finisher = self.seats.get(event["finisher"])
-        if finisher in eligible:
-            eligible.remove(finisher)
-            eligible.insert(0, finisher)
-        else:
-            finisher = None
-        self.record("lane", **event, actualFinisher=finisher.config["id"] if finisher else None,
-                    nearby=[s.config["id"] for s in eligible],
-                    missed=[s.config["id"] for s in candidates if s not in eligible])
-        for seat in eligible:
-            gold, xp = self.rules.lane_credit(event["unit"], self.tick, last=seat is finisher,
-                                               teammate=finisher is not None)
-            self.earn_farm(seat, gold, xp, "lane", event["id"])
+    def lane_candidates(self, event):
+        return [self.seats[name] for name in event["candidates"]]
 
     def camp(self, event):
         unit = event["unit"]

@@ -173,7 +173,7 @@ python tools/balance/replay/roster_pressure.py "$OUT/full.jsonl" \
 | 小野、中野、蟹首刷 | 20、40、240 秒 | 20、35、180 秒 |
 | 小野、中野、蟹击杀后重生 | 75、100、240 秒 | 60、85、180 秒 |
 | 兵线 / 野区经验倍率 | 360% / 320% | 260% / 105% |
-| 队友补刀时，附近英雄获得的经验 / 金币份额 | 80% / 0% | 75% / 25% |
+| 队友补刀时，附近英雄获得的经验 / 金币份额 | 80% / 25% | 75% / 25% |
 
 [服务器开战时](../../src/main/java/com/myriad/game/arena/MatchArena.java)读取地图声明，明确指定的 V3 不会自动升级为 V4。缺少节奏文件或 `profile` 时，[当前版本](../../src/main/java/com/myriad/game/arena/MatchTempo.java)新开的 3v3 局默认使用 V4。恢复对局时沿用检查点规则。核对实际日志中的 `[cherry-tempo] profile` 与结算摘要的 `tempo`，有冲突时单列排查，不按文件夹名称配对。
 

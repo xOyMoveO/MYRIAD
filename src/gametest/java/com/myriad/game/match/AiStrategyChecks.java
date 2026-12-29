@@ -10,6 +10,7 @@ import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTerritorySafety;
+import com.myriad.game.ai.tactics.AiLaneEconomyChecks;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiMapOrders;
 import com.myriad.game.signal.TeamSignals.MapOrder;
@@ -106,6 +107,7 @@ public final class AiStrategyChecks {
             bridgeRotation(h);
             openingCamp(h);
             coveredRotation(h);
+            normalWingTrips(h);
             invasion(h);
             laneAndCampTravel(h);
             siege(h);
@@ -544,6 +546,94 @@ public final class AiStrategyChecks {
                     tier + " remember the observed respawn even after the countdown goes out of sight");
         }
         AiTeamCoordinator.clearGlobal();
+    }
+
+    private static AiObservation wingScene(Vec3 from, List<AiObservation.AllyHeroView> team,
+            List<AiObservation.ObjectiveView> wave, AiObservation.CampView camp, AiObservation.EnemyCue... enemies) {
+        var frame = onLane(scene(from, team, wave, List.of(camp), List.of()), MatchTempo.CHERRY_V3, NOW, 1);
+        var brush = new BrushInfo("fork", new BlockPos(-54, 64, 5), new BlockPos(-50, 66, 7));
+        return new AiObservation(NOW, frame.self(), team, List.of(), wave, frame.camps(), List.of(), List.of(),
+                List.of(), frame.arena(), List.of(enemies), AiObservation.OwnerHints.NONE, List.of(), List.of(),
+                List.of(), List.of(), List.of(), new AiObservation.Scouting(List.of(brush), List.of(), List.of()));
+    }
+
+    private static void normalWingTrips(GameTestHelper h) {
+        var seat = seat(AiDifficulty.NORMAL);
+        var from = MID.add(-100, 0, 41);
+        var site = MID.add(-100, 0, -58);
+        var garden = new AiObservation.CampView(null, "garden", "cherry_jade_beast", false, site, false, 0, 0, -1);
+        var covered = wingScene(from, ALLIES, List.of(), garden);
+        var special = wingScene(from, ALLIES, List.of(
+                objective(81, Faction.DESTRUCTION, "SIEGE", 0, MID),
+                objective(82, Faction.DESTRUCTION, "MAGIC", 0, MID)), garden);
+        AiLaneEconomyChecks.verify(h, onLane(covered, MatchTempo.CHERRY_V3, 35 * 20, 1),
+                onLane(covered, MatchTempo.CHERRY_V3, 600 * 20, 1),
+                onLane(special, MatchTempo.CHERRY_V3, 600 * 20, 1));
+        var planner = new AiMacroPlanner(null);
+        AiTeamCoordinator.clearGlobal();
+        planner.observe(covered, seat, NOW);
+        var scout = planner.evaluate(covered, null, seat, NOW + 1);
+        h.assertTrue(scout.directive() == Directive.CLEAR_WING_CAMP && site.equals(scout.goal()),
+                "a normal AI with two human lane holders may inspect the distant medium grove marker");
+        AiTeamCoordinator.clearGlobal();
+        var contest = wingScene(from, ALLIES, List.of(), garden, cue(5, MID.add(3, 0, 1), true, 100));
+        h.assertTrue(AiTeamCoordinator.planFor(contest, seat, NOW).junglerId() == null,
+                "a fight on the lane rules out a long trip");
+
+        AiTeamCoordinator.clearGlobal();
+        var trailing = List.of(ALLIES.getFirst(), ally(new UUID(1, 3), "qingluo", MID.add(-33, 0, 31)));
+        var hare = new AiObservation.CampView(null, "hare", "cherry_frost_hare", false,
+                MID.add(-46, 0, -23), false, 0, 0, -1);
+        var ordered = AiTeamCoordinator.planFor(covered, seat, NOW);
+        h.assertTrue(SELF.equals(ordered.junglerId()), "the closest seat leaves for the distant grove");
+        // Seventeen blocks from lane, still over 32 from either camp. A new,
+        // closer target for another ally must not open a second solo rotation.
+        var halfway = wingScene(MID.add(-100, 0, 24), ALLIES, List.of(), hare);
+        var handoff = AiTeamCoordinator.planFor(halfway, seat, NOW + 12);
+        h.assertTrue(handoff.junglerId() == null || SELF.equals(handoff.junglerId()),
+                "the first departure still occupies the spare seat on an exposed crossing");
+        AiTeamCoordinator.clearGlobal();
+        var wave = List.of(objective(71, Faction.DESTRUCTION, "MELEE", 0, MID.add(-4, 0, 4)));
+        var quiet = wingScene(MID.add(-48, 0, 41), trailing, wave, hare);
+        var normal = new AiMacroPlanner(null);
+        normal.observe(quiet, seat, NOW);
+        h.assertTrue(normal.evaluate(quiet, null, seat, NOW + 1).directive() == Directive.CLEAR_WING_CAMP,
+                "a safe pair can cover a quiet wave from two depths while the normal seat scouts the garden");
+        var pressed = wingScene(quiet.self().pos(), trailing, wave, hare, cue(8, MID, true, 100));
+        AiTeamCoordinator.clearGlobal();
+        var threatened = new AiMacroPlanner(null);
+        threatened.observe(pressed, seat, NOW);
+        h.assertTrue(threatened.evaluate(pressed, null, seat, NOW + 1).directive() != Directive.CLEAR_WING_CAMP,
+                "one distant teammate does not count as backup in an active lane fight");
+
+        var scouts = MID.add(-67, 0, 75);
+        UUID id = new UUID(6, 21);
+        var near = new AiObservation.CampView(id, "scouts", "cherry_scout_bot", false, scouts, true, 1000, 1000, -1);
+        var wounded = new AiObservation.CampView(id, "scouts", "cherry_scout_bot", false, scouts, true, 380, 1000, -1);
+        var hurt = new AiObservation.AllyHeroView(ALLY, "hanze", AiHeroPool.roleOfId("hanze"), MID, Vec3.ZERO,
+                46, 100, 0, true, 0, false, false, 6);
+        var holders = List.of(hurt, ALLIES.getLast());
+        var weak = wingScene(scouts, holders, List.of(), wounded);
+        var start = wingScene(MID.add(-66, 0, 41), ALLIES, List.of(), near);
+        for (boolean invaded : List.of(false, true)) {
+            AiTeamCoordinator.clearGlobal();
+            var trip = new AiMacroPlanner(null);
+            h.assertTrue(trip.evaluate(start, null, seat, NOW).directive() == Directive.CLEAR_WING_CAMP,
+                    "start a covered normal rotation");
+            h.assertTrue("finish_visible_camp".equals(trip.evaluate(weak, null, seat, NOW + 130).reason()),
+                    "a distant ally's temporary low health allows a short finish only at an injured visible monster");
+            if (invaded) {
+                var danger = wingScene(scouts, holders, List.of(), wounded, cue(7, scouts.add(5, 0, 0), true, 100));
+                h.assertTrue(trip.evaluate(danger, null, seat, NOW + 140).directive() != Directive.CLEAR_WING_CAMP,
+                        "a nearby opponent cancels even a low-health camp finish");
+            } else {
+                h.assertTrue(trip.evaluate(weak, null, seat, NOW + 251).directive() != Directive.CLEAR_WING_CAMP,
+                        "repeated decisions do not extend the six-second finish");
+            }
+        }
+        AiTeamCoordinator.clearGlobal();
+        h.assertTrue(AiTeamCoordinator.planFor(weak, seat, NOW).junglerId() == null,
+                "limited finishing permission does not allow a new trip");
     }
 
     /** Decision coverage without importing a map or reading any live unit. */

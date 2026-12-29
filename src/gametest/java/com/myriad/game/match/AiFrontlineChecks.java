@@ -71,10 +71,12 @@ public final class AiFrontlineChecks {
     private JsonObject initial, monsters;
     private Scene scene;
     // Include turns around the two sides of the industrial ramp, both clears and the return.
-    private static final int TRIP = 820;
+    // Keep the order deadline at tick 95. A detour around the far side
+    // of the ramp may also be followed by an eight-second defensive recall.
+    private static final int TRIP = 820, NORMAL_TRIP = 640, ALARM_TRIP = 360;
     private List<Mob> scouts;
     private boolean failedWing, wingReward;
-    private int wingTick, firstHit, firstKill, returned, alarm, startLevel;
+    private int wingTick, assigned, firstHit, firstKill, returned, alarm, startLevel, wingGold;
     private Directive lastWingOrder;
     private WingTrace wingTrace;
     private double furthest;
@@ -85,7 +87,7 @@ public final class AiFrontlineChecks {
     private Mob target;
     private Vec3 origin, exposedAt;
     private Vec3 crab;
-    private List<BlockPos> westScouts;
+    private List<BlockPos> scoutPoints;
     private int passageTick;
     private BridgePassage passage;
     private float initialHp, contactHp;
@@ -134,22 +136,23 @@ public final class AiFrontlineChecks {
         AiMatchRuntime.setDefaultControllerFactory(AiFrontlineChecks::controller);
         var cfg = AiLobbyConfig.defaults().setGlobalDifficulty(AiDifficulty.HARD)
                 .setSlotPinnedRole(1, "chixiao").setSlotPinnedRole(2, "rivet").setSlotDifficulty(2, AiDifficulty.NORMAL)
-                .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotPinnedRole(5, "qinuo");
+                .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotDifficulty(4, AiDifficulty.NORMAL)
+                .setSlotPinnedRole(5, "qinuo");
         suite.receive(human, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString()));
         suite.check(gm.getPhase() == GameManager.Phase.PICKING && gm.factionOf(human) == Faction.GUARDIAN, "solo draft");
         var points = MonsterManager.spawnPointInfos();
         var island = points.stream().filter(p -> p.typeId().equals(MonsterType.CHERRY_RIFT_CRAB.getId()))
                 .findFirst().orElseThrow().pos();
         crab = Vec3.atBottomCenterOf(island);
-        westScouts = points.stream().filter(p -> p.typeId().equals(MonsterType.CHERRY_SCOUT_BOT.getId()))
-                .map(MonsterManager.SpawnPointInfo::pos).filter(p -> p.getX() < 0).toList();
-        suite.check(westScouts.size() == 2, "western scouting camp");
+        boolean dualBridge = island.getX() == 29 && island.getZ() == 46;
+        scoutPoints = points.stream().filter(p -> p.typeId().equals(MonsterType.CHERRY_SCOUT_BOT.getId()))
+                .map(MonsterManager.SpawnPointInfo::pos).toList();
         for (var point : List.of(new BlockPos(-114, 81, 35), new BlockPos(46, 83, -35), island,
                 new BlockPos(0, 81, 0), new BlockPos(-123, 85, 35))) CombatChunks.prepare(level, point);
         helper.startSequence().thenWaitUntil(() -> {
             if (human.getUUID().equals(gm.queueCurrentPicker())) suite.lobby(human, "lock", "qingluo");
             helper.assertTrue(gm.getPhase() == GameManager.Phase.PLAYING, "waiting for the draft");
-        }).thenExecuteFor(TRIP + 160, () -> {
+        }).thenExecuteFor(TRIP + ALARM_TRIP + (dualBridge ? NORMAL_TRIP + ALARM_TRIP : 0), () -> {
             try {
                 if (wingTick == 0) initialize();
                 wing();
@@ -167,7 +170,7 @@ public final class AiFrontlineChecks {
             } catch (Exception | AssertionError ex) {
                 fail(ex);
             }
-        }).thenExecuteFor(BridgePassage.DURATION * (island.getX() == 29 && island.getZ() == 46 ? BridgePassage.TRIPS : 0), () -> {
+        }).thenExecuteFor(BridgePassage.DURATION * (dualBridge ? BridgePassage.TRIPS : 0), () -> {
             try {
                 passage();
             } catch (Exception | AssertionError ex) {
@@ -486,15 +489,31 @@ public final class AiFrontlineChecks {
         }
     }
 
-    /** Two healthy teammates cover the outer tower. In the second run, break
-     * the trip partway with a real attack on the approach to high ground. */
+    // Mirror the fixture around the centre of block (0,0), never the actual map or navigation.
+    private static Vec3 wingPoint(boolean east, double x, double z) {
+        return east ? new Vec3(1 - x, 81, 1 - z) : new Vec3(x, 81, z);
+    }
+
+    /** Two teammates cover the outer tower. Repeat with a high-ground alarm.
+     * The eastern NORMAL seat starts after both western HARD trips, well past the opening. */
     private void wing() throws Exception {
-        boolean emergency = wingTick >= TRIP;
-        int i = wingTick++ % TRIP;
+        boolean east = wingTick >= TRIP + ALARM_TRIP;
+        int duration = east ? NORMAL_TRIP : TRIP;
+        int phase = wingTick++ - (east ? TRIP + ALARM_TRIP : 0);
+        boolean emergency = phase >= duration;
+        int i = emergency ? phase - duration : phase;
+        int last = (emergency ? ALARM_TRIP : duration) - 1;
+        var threat = east ? Faction.GUARDIAN : Faction.DESTRUCTION;
+        var difficulty = east ? AiDifficulty.NORMAL : AiDifficulty.HARD;
         if (i == 0) {
             resetSeats(true);
-            bot = hero("chixiao");
-            buddy = hero("rivet");
+            bot = hero(east ? "hanze" : "chixiao");
+            buddy = hero(east ? "qinuo" : "rivet");
+            var seat = AiMatchRuntime.seat(bot.getUUID());
+            suite.check(seat.difficulty() == difficulty && seat.faction() == (east ? Faction.DESTRUCTION : Faction.GUARDIAN),
+                    "wing seat");
+            long elapsed = gm.getMatchElapsedTicks(level.getGameTime());
+            suite.check(elapsed > 75 * 20L && elapsed > GameManager.combatTempo().firstWaveTicks(), "post-opening trip");
             var lane = initial.deepCopy();
             lane.addProperty("active", false);
             var units = new JsonArray();
@@ -502,38 +521,42 @@ public final class AiFrontlineChecks {
                 String kind = row.getAsJsonObject().get("kind").getAsString();
                 if (kind.equals("TOWER") || kind.equals("CRYSTAL")) units.add(row.deepCopy());
             }
-            for (int n = 0; n < 2; n++) units.add(minion(Faction.DESTRUCTION, new Vec3(-36.5 + n, 81, 41.5), 9));
+            for (int n = 0; n < 2; n++) units.add(minion(threat, wingPoint(east, -36.5 + n, 41.5), 9));
             lane.add("units", units);
             LaneSystem.restore(level, lane);
-            for (var pos : westScouts) CombatChunks.prepare(level, pos);
+            var points = scoutPoints.stream().filter(p -> east ? p.getX() > 0 : p.getX() < 0).toList();
+            suite.check(points.size() == 2, "industrial scouting camp " + seat.faction());
+            for (var pos : points) CombatChunks.prepare(level, pos);
             MonsterManager.restore(level, monsters.deepCopy());
-            scouts = level.getEntitiesOfClass(Mob.class, new AABB(westScouts.getFirst()).minmax(
-                    new AABB(westScouts.getLast())).inflate(4),
+            scouts = level.getEntitiesOfClass(Mob.class, new AABB(points.getFirst()).minmax(
+                    new AABB(points.getLast())).inflate(4),
                     p -> MonsterManager.typeOf(p) == MonsterType.CHERRY_SCOUT_BOT);
-            suite.check(scouts.size() == 2, "both west scouts present");
-            place(human, new Vec3(-44.5, 81, 41.5));
-            place(buddy, new Vec3(-48.5, 81, 42.5));
-            place(bot, new Vec3(-60.5, 81, 41.5));
-            brain = controller(AiMatchRuntime.seat(bot.getUUID()));
+            suite.check(scouts.size() == 2, "both scouts present " + seat.faction());
+            place(east ? hero("luoxia") : human, wingPoint(east, -44.5, 41.5));
+            place(buddy, wingPoint(east, -48.5, 42.5));
+            place(bot, wingPoint(east, -60.5, 41.5));
+            brain = controller(seat);
             AiMatchRuntime.setController(bot.getUUID(), brain);
             actions = AiMatchTelemetry.actions(bot.getUUID());
             wingReward = false;
-            firstHit = firstKill = returned = alarm = -1;
-            furthest = bot.getZ();
+            assigned = firstHit = firstKill = returned = alarm = -1;
+            wingGold = 0;
+            furthest = 0;
             wingTrace = new WingTrace();
             lastWingOrder = null;
-            var roster = AiMatchRuntime.seats().stream().map(seat -> seat.faction() + "/" +
-                    seat.lockedCharacterId() + "/" + seat.difficulty()).toList();
+            var roster = AiMatchRuntime.seats().stream().map(member -> member.faction() + "/" +
+                    member.lockedCharacterId() + "/" + member.difficulty()).toList();
             Myriad.LOGGER.info("[wing-start] scenario={} run={} seed=71 roster={} emergency={} ticks=0..{} "
-                            + "start={} hp={} level={} xp={} camps={}",
+                            + "start={} hp={} level={} xp={} camps={} tier={} faction={} elapsed={}",
                     System.getProperty("myriad.aiScenario"), System.getProperty("myriad.aiMapRun"), roster,
-                    emergency, emergency ? 159 : TRIP - 1, bot.position(), bot.getHealth(),
-                    PlayerDataProvider.get(bot).getLevel(), PlayerDataProvider.get(bot).getXp(), westScouts);
+                    emergency, last, bot.position(), bot.getHealth(),
+                    PlayerDataProvider.get(bot).getLevel(), PlayerDataProvider.get(bot).getXp(), points,
+                    difficulty, seat.faction(), elapsed);
         }
         if (emergency && i == 65) {
             var lane = LaneSystem.snapshot();
             for (int n = 0; n < 3; n++) {
-                lane.getAsJsonArray("units").add(minion(Faction.DESTRUCTION, new Vec3(-86.5 + n, 81, 41.5), 10));
+                lane.getAsJsonArray("units").add(minion(threat, wingPoint(east, -86.5 + n, 41.5), 10));
             }
             LaneSystem.restore(level, lane);
         }
@@ -545,27 +568,35 @@ public final class AiFrontlineChecks {
             lastWingOrder = plan.directive();
         }
         if (plan.directive() == Directive.DEFEND_BASE && alarm < 0) alarm = i;
-        furthest = Math.max(furthest, bot.getZ());
+        if (plan.directive() == Directive.CLEAR_WING_CAMP && assigned < 0) assigned = i;
+        double x = east ? 1 - bot.getX() : bot.getX();
+        double z = east ? 1 - bot.getZ() : bot.getZ();
+        furthest = Math.max(furthest, z);
+        var data = PlayerDataProvider.get(bot);
         for (var mob : scouts) {
             if (firstHit < 0 && mob.isAlive() && MonsterManager.modHealth(mob) < MonsterManager.modMaxHealth(mob)) firstHit = i;
             if (firstKill < 0 && !mob.isAlive()) {
                 firstKill = i;
-                var data = PlayerDataProvider.get(bot);
                 wingReward = data.getLevel() > startLevel || data.getXp() > startXp;
+                wingGold = data.getMatchGoldEarned() - startGold;
             }
         }
-        startLevel = PlayerDataProvider.get(bot).getLevel();
-        startXp = PlayerDataProvider.get(bot).getXp();
+        startLevel = data.getLevel();
+        startXp = data.getXp();
+        startGold = data.getMatchGoldEarned();
+        if (emergency && alarm >= 0 && returned < 0 && i > alarm && z < 49) returned = i;
         if (firstKill >= 0 && returned < 0 && plan.directive() != Directive.CLEAR_WING_CAMP
-                && Math.abs(bot.getZ() - 41.5) <= 7 && bot.getX() >= -94 && bot.getX() <= -41) returned = i;
-        if (i == (emergency ? 159 : TRIP - 1)) {
+                && Math.abs(z - 41.5) <= 7 && x >= -94 && x <= -41) returned = i;
+        if (i == last) {
             int basics = AiMatchTelemetry.actions(bot.getUUID()).basics() - actions.basics();
-            boolean ok = emergency ? furthest > 50 && alarm >= 65 && alarm <= 95 && firstKill < 0 && bot.getZ() < 49
-                    : furthest >= 68 && firstHit > 0 && firstKill > firstHit && basics > 0 && wingReward && returned > firstKill;
+            boolean ok = emergency ? furthest > 50 && alarm >= 65 && alarm <= 95 && firstHit < 0 && firstKill < 0 && returned > alarm
+                    : furthest >= 68 && firstHit > 0 && firstKill > firstHit && basics > 0 && wingReward
+                            && wingGold > 0 && returned > firstKill;
+            ok &= assigned >= 0 && assigned < (emergency ? 65 : firstHit);
             Myriad.LOGGER.info("[wing-route] emergency={} ok={} furthest={} hit={} kill={} return={} alarm={} basics={} "
-                            + "reward={} end={} stuckTicks={} closedPaths={} visibleSwitches={}",
+                            + "reward={} end={} stuckTicks={} closedPaths={} visibleSwitches={} tier={} assigned={} gold={}",
                     emergency, ok, furthest, firstHit, firstKill, returned, alarm, basics, wingReward, bot.position(),
-                    wingTrace.stuckTicks, wingTrace.loops, wingTrace.switches);
+                    wingTrace.stuckTicks, wingTrace.loops, wingTrace.switches, difficulty, assigned, wingGold);
             if (!ok) failedWing = true;
         }
     }

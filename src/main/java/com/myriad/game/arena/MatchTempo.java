@@ -32,7 +32,7 @@ public enum MatchTempo {
 
         public int lanePercent(boolean experience) { return experience ? laneXpPercent : laneGoldPercent; }
         public int laneXp(int base) { return scaled(base, laneXpPercent); }
-        int campGold(int base) { return scaled(base, campGoldPercent); }
+        public int campGold(int base) { return scaled(base, campGoldPercent); }
         public int campXp(int base) { return scaled(base, campXpPercent); }
         public int towerGold(int base) { return scaled(base, towerGoldPercent); }
         public int wage(int base) { return scaled(base, wagePercent); }

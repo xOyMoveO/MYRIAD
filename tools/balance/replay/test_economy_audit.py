@@ -75,6 +75,80 @@ class EconomyChecks(unittest.TestCase):
         self.assertEqual(rules.farm_experience(rules.lane_reward(18, 700, 80, experience=True), "lane"), 50)
         self.assertEqual(rules.respawn_floor(36000), 0)
 
+    @staticmethod
+    def lane_replay(size, order):
+        # Equal levels and unequal team incomes. The two other Rift seats are off-lane.
+        rift = size == 5
+        rules_cls = audit.rift.RiftRules if rift else ledger.Rules
+        rules = rules_cls.__new__(rules_cls)
+        rules.farm = (.9, .15, .45, 500)
+        rules.gold_scale = 1.4
+        rules.xp_thresholds = [1000]
+        rules.lane_rewards = {"magic": (40, 25)}
+        rules.same_team_gold, rules.nearby_xp = True, 80
+        rules.tempo = "STANDARD" if rift else "CHERRY_V3"
+        rules.cherry_curve, rules.reward_cap = not rift, 24000
+        rules.farm_xp_percent = {"lane": 100 if rift else 360}
+        if rift:
+            rules.lane_baseline = "CHERRY_V2"
+            rules.catalog = {"lateGrowthBegins": {"value": 24000}}
+            rules.lane_multipliers, rules.farm_xp_probe = (.65, 2), 1.5
+        replay_cls = audit.rift.RiftReplay if rift else ledger.Replay
+        replay = replay_cls.__new__(replay_cls)
+        replay.rules, replay.tick, replay.farm_weight, replay.trace = rules, 4800, 1, None
+        replay.scenario = {"shops": [], "recallMissSeconds": 0}
+        replay.teams = {
+            "guardian": [ledger.Seat({"id": i, "team": "guardian"}, earned=287 if rift else 301)
+                         for i in [*order, *range(4, size + 1)]],
+            "destruction": [ledger.Seat({"id": i + 10, "team": "destruction"}, earned=500) for i in range(size)],
+        }
+        replay.seats = {s.config["id"]: s for s in replay.teams["guardian"]}
+        replay.trips = {i: [] for i in replay.seats}
+        return replay
+
+    def test_one_minion_freezes_catch_up_for_every_recipient_then_refreshes(self):
+        for size, first, second, xp in ((3, [91, 22, 22], [85, 21, 21], [108, 86, 86]),
+                                        (5, [60, 14, 14], [59, 13, 13], [90, 72, 72])):
+            for order in ([1, 2, 3], [3, 2, 1]):
+                with self.subTest(size=size, order=order):
+                    replay = self.lane_replay(size, order)
+                    event = {"team": "guardian", "unit": "magic", "finisher": 1, "candidates": order}
+                    seats = [replay.seats[i] for i in (1, 2, 3)]
+                    replay.lane(dict(event, id="first"))
+                    self.assertEqual([s.wallet for s in seats], first)
+                    self.assertEqual([s.total_xp for s in seats], xp)
+                    replay.lane(dict(event, id="next"))
+                    self.assertEqual([s.wallet - paid for s, paid in zip(seats, first)], second)
+                    self.assertTrue(all(replay.seats[i].wallet == 0 for i in range(4, size + 1)))
+
+    def test_v3_first_wave_matches_server_with_and_without_a_last_hitter(self):
+        for foe_income, unit, finisher, gold, xp in (
+                (745, "melee", 1, [20, 6, 6], [68, 54, 54]),
+                (737, "melee", None, [6, 6, 6], [54, 54, 54]),
+                (697, "ranged", None, [7, 7, 7], [72, 72, 72])):
+            with self.subTest(foe_income=foe_income):
+                replay = self.lane_replay(3, [1, 2, 3])
+                replay.tick = 700
+                replay.rules.lane_rewards = {"melee": (12, 19), "ranged": (18, 25)}
+                for seat in replay.teams["guardian"]:
+                    seat.earned = 600
+                for seat in replay.teams["destruction"]:
+                    seat.earned = foe_income
+                replay.lane({"id": "first", "team": "guardian", "unit": unit, "finisher": finisher})
+                self.assertEqual([s.wallet for s in replay.teams["guardian"]], gold)
+                self.assertEqual([s.total_xp for s in replay.teams["guardian"]], xp)
+
+    def test_legacy_teammate_gold_and_unclaimed_minions(self):
+        for size in (3, 5):
+            replay = self.lane_replay(size, [1, 2, 3])
+            replay.rules.same_team_gold = False
+            event = {"team": "guardian", "unit": "magic", "candidates": [1, 2, 3]}
+            replay.lane(dict(event, id="ally", finisher=1))
+            self.assertEqual([replay.seats[i].wallet for i in (2, 3)], [0, 0])
+            replay.lane(dict(event, id="unclaimed", finisher=None))
+            self.assertGreater(replay.seats[2].wallet, 0)
+            self.assertEqual(replay.seats[2].wallet, replay.seats[3].wallet)
+
     def test_quotes_are_rounded_per_step_and_movement_is_separate(self):
         rules = rules_for(NEW)
         rules.pricing = {"rounding": "nearest_gold_each_step", "startingGold": 360, "stepNumerator": 6,

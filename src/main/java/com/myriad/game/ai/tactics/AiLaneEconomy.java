@@ -1,7 +1,7 @@
 package com.myriad.game.ai.tactics;
 
+import com.myriad.game.GlobalBalance;
 import com.myriad.game.ai.engine.AiObservation;
-import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.LaneSystem;
 
@@ -17,15 +17,41 @@ final class AiLaneEconomy {
         return Math.max(close, Math.min(LaneSystem.MINION_REWARD_RADIUS - 4, obs.self().role().isRanged() ? 14 : 17));
     }
 
-    static int sharedWaveXp(AiObservation obs) {
-        var tempo = obs.arena().tempo();
-        long elapsed = obs.arena().matchElapsedTicks();
-        return LaneSystem.MELEE_PER_WAVE * sharedXp(LaneSystem.Kind.MELEE, tempo, elapsed)
-                + LaneSystem.RANGED_PER_WAVE * sharedXp(LaneSystem.Kind.RANGED, tempo, elapsed);
+    record Wave(int sharedXp, int sharedGold, int lastHitGold) {
+        // A full wave of extra gold can offset at most 30% of a wave of XP.
+        // Ignore seat-specific catch-up and assistance on both sides of the estimate.
+        double score(double xp, double gold, double missed) {
+            double extraGold = gold - missed * sharedGold;
+            return xp / Math.max(1, sharedXp) - missed
+                    + .30 * Math.clamp(extraGold / Math.max(1, lastHitGold), -1, 1);
+        }
     }
 
-    private static int sharedXp(LaneSystem.Kind kind, MatchTempo tempo, long elapsed) {
-        return LaneSystem.minionReward(LaneSystem.minionBaseXp(kind), false, true, elapsed, tempo);
+    static Wave wave(AiObservation obs) {
+        var tempo = obs.arena().tempo();
+        long elapsed = obs.arena().matchElapsedTicks();
+        // Upgrade at most one slot of each kind, and only on released evidence.
+        boolean siege = false, magic = false;
+        for (var unit : obs.objectives()) {
+            if (unit.faction() == obs.self().faction() || unit.health() <= 0) continue;
+            if ("SIEGE".equals(unit.kind())) siege = true;
+            if ("MAGIC".equals(unit.kind())) magic = true;
+        }
+        int xp = 0, gold = 0, lastHit = 0;
+        for (int i = 0; i < LaneSystem.MELEE_PER_WAVE + LaneSystem.RANGED_PER_WAVE; i++) {
+            var kind = i < LaneSystem.MELEE_PER_WAVE
+                    ? (siege && i == 0 ? LaneSystem.Kind.SIEGE : LaneSystem.Kind.MELEE)
+                    : (magic && i == LaneSystem.MELEE_PER_WAVE ? LaneSystem.Kind.MAGIC : LaneSystem.Kind.RANGED);
+            xp += LaneSystem.minionReward(LaneSystem.minionBaseXp(kind), false, true, elapsed, tempo);
+            int base = LaneSystem.minionBaseGold(kind, tempo);
+            gold += GlobalBalance.goldIncome(LaneSystem.minionReward(base, false, false, elapsed, tempo));
+            lastHit += GlobalBalance.goldIncome(LaneSystem.minionReward(base, true, false, elapsed, tempo));
+        }
+        return new Wave(xp, gold, lastHit);
+    }
+
+    static int campGold(AiObservation obs, MonsterType type) {
+        return GlobalBalance.goldIncome(obs.arena().tempo().supply().campGold(type.getGold()));
     }
 
     static int campXp(AiObservation obs, MonsterType type) {

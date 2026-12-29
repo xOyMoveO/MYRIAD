@@ -1645,9 +1645,11 @@ public final class LaneSystem {
         if (com.myriad.game.intro.Trial.active(server)) {
             if (!state.tower() && state.health<=0 && !administrativeRemoval && killerEntity instanceof ServerPlayer hitter
                     && factionOf(hitter)!=state.faction && com.myriad.game.intro.Trial.farm(entity,hitter)) {
-                rewardMinion(hitter,entity,state,MinionCredit.LAST_HIT);
+                var rewards = new ArrayList<MinionReward>();
+                rewards.add(minionRewardFor(hitter, state.kind, MinionCredit.LAST_HIT));
                 for (var ally:hitter.level().players()) if (ally!=hitter && factionOf(ally)==factionOf(hitter)
-                        && ally.distanceToSqr(entity)<=144) rewardMinion(ally,entity,state,MinionCredit.TEAMMATE);
+                        && ally.distanceToSqr(entity)<=144) rewards.add(minionRewardFor(ally, state.kind, MinionCredit.TEAMMATE));
+                for (var reward : rewards) reward.pay(entity);
             }
             if (state.tower() && state.health <= 0 && killerEntity instanceof ServerPlayer hero)
                 com.myriad.game.intro.Trial.destroyed(hero,state.kind==Kind.CRYSTAL);
@@ -1698,11 +1700,23 @@ public final class LaneSystem {
 
     private enum MinionCredit { LAST_HIT, TEAMMATE, NON_PLAYER }
 
+    private record MinionReward(ServerPlayer player, int gold, int xp) {
+        void pay(LivingEntity minion) {
+            PlayerData data = PlayerDataProvider.get(player);
+            int paidGold = PlayerDataProvider.grantMatchGold(player, data, gold);
+            LevelSystem.addXp(player, data, xp); // Synchronizes both values after the award.
+            com.myriad.network.payload.RewardFloatPayload.send(player, minion, paidGold, xp);
+        }
+    }
+
     private static void distributeMinionReward(ServerLevel level, LivingEntity minion, UnitState state, Entity source) {
         var match = GameManager.get();
         if (match == null) return;
         boolean queuedBattle = match.isQueuedMatch() && match.getPhase() == GameManager.Phase.PLAYING
                 && MatchArena.isArenaLevel(level);
+        // Each payment changes the team's cumulative income. Calculate everyone's
+        // catch-up against the same pre-kill totals, including the last hitter's.
+        var rewards = new ArrayList<MinionReward>();
         ServerPlayer finisher = source instanceof ServerPlayer player ? player : null;
         if (finisher != null) {
             if (finisher.level() != level || !level.players().contains(finisher) || factionOf(finisher) == null
@@ -1712,7 +1726,7 @@ public final class LaneSystem {
             if (queuedBattle && (!finisher.isAlive() || finisher.isSpectator() || HeroRespawnSystem.isWaiting(finisher))) {
                 finisher = null;
             } else {
-                rewardMinion(finisher, minion, state, MinionCredit.LAST_HIT);
+                rewards.add(minionRewardFor(finisher, state.kind, MinionCredit.LAST_HIT));
             }
         }
         for (ServerPlayer player : level.players()) {
@@ -1721,22 +1735,20 @@ public final class LaneSystem {
                     || queuedBattle && (!match.isParticipant(player.getUUID()) || TrainingMode.isEnabled(player)
                         || HeroRespawnSystem.isWaiting(player)
                         || !com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(level.getServer(), player))) continue;
-            rewardMinion(player, minion, state, finisher == null ? MinionCredit.NON_PLAYER : MinionCredit.TEAMMATE);
+            rewards.add(minionRewardFor(player, state.kind, finisher == null ? MinionCredit.NON_PLAYER : MinionCredit.TEAMMATE));
         }
+        for (var reward : rewards) reward.pay(minion);
     }
 
-    private static void rewardMinion(ServerPlayer player, LivingEntity minion, UnitState state, MinionCredit credit) {
-        PlayerData data = PlayerDataProvider.get(player);
+    private static MinionReward minionRewardFor(ServerPlayer player, Kind kind, MinionCredit credit) {
         boolean lastHit = credit == MinionCredit.LAST_HIT;
         MatchTempo tempo = GameManager.combatTempo();
-        int baseGold = minionBaseGold(state.kind, tempo);
-        int baseXp = minionBaseXp(state.kind);
+        int baseGold = minionBaseGold(kind, tempo);
+        int baseXp = minionBaseXp(kind);
         int gold = credit == MinionCredit.TEAMMATE && !tempo.sharesNearbyTeammateGold() ? 0
                 : GlobalBalance.goldIncome(MatchBalance.farmReward(player, minionReward(baseGold, lastHit, false), false));
         int xp = MatchBalance.farmReward(player, minionReward(baseXp, lastHit, true), true);
-        int paidGold = PlayerDataProvider.grantMatchGold(player, data, gold);
-        LevelSystem.addXp(player, data, xp); // Synchronizes both values after the award.
-        com.myriad.network.payload.RewardFloatPayload.send(player, minion, paidGold, xp);
+        return new MinionReward(player, gold, xp);
     }
 
     public static int minionBaseGold(Kind kind, MatchTempo tempo) {

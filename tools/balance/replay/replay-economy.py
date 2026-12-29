@@ -26,7 +26,7 @@ TICKS = 20
 SCENARIO = Path(__file__).resolve().parents[1] / "scenarios" / "economy-cherry-v1.json"
 SOURCES = {
     "wage": "GameManager#tickPassiveGold → MatchBalance#farmReward → GlobalBalance#goldIncome",
-    "lane": "LaneSystem#distributeMinionReward/rewardMinion/minionReward",
+    "lane": "LaneSystem#distributeMinionReward/minionReward",
     "camp": "MonsterManager#onKill → MatchBalance#farmReward",
     "kill": "GameManager#onHeroKill → MatchBalance#killReward",
     "assist": "GameManager#recordHeroDeath → MatchAssists; locked roster order",
@@ -230,6 +230,17 @@ class Rules:
             cap = self.reward_cap
             return base * (cap + min(tick, cap)) * share * supply // (10000 * cap)
         return base * (10 + min(10, tick // 2400)) * share // 1000
+
+    def lane_shares(self, last, teammate):
+        if last:
+            return 100, 100
+        return (0 if teammate and not self.same_team_gold else 25), self.nearby_xp
+
+    def lane_credit(self, unit, tick, *, last, teammate):
+        gold, xp = self.lane_rewards[unit]
+        gold_share, xp_share = self.lane_shares(last, teammate)
+        return (self.lane_reward(gold, tick, gold_share),
+                self.lane_reward(xp, tick, xp_share, experience=True))
 
     def farm_experience(self, base, kind):
         if kind == "lane" and self.tempo == "CHERRY_V4":
@@ -614,19 +625,25 @@ class Replay:
         for seat, actual in awards:
             self.award(seat, base, actual - base, source="wage", cause="scheduled wage")
 
-    def earn_farm(self, seat, gold, xp, kind, cause):
+    def farm_payout(self, seat, gold, xp, kind):
         gold, xp = self.farm_base(gold, xp, kind)
         gb, xb = self.farm_bonus(seat)
         base_gold = self.rules.gold(gold)
         final_gold = self.rules.gold(round_java(gold * (1 + gb * self.farm_weight)))
         final_xp = round_java(xp * (1 + xb * self.farm_weight))
-        self.award(seat, base_gold, final_gold - base_gold, xp, final_xp - xp, source=kind, cause=cause)
+        return base_gold, final_gold - base_gold, xp, final_xp - xp
+
+    def earn_farm(self, seat, gold, xp, kind, cause):
+        self.award(seat, *self.farm_payout(seat, gold, xp, kind), source=kind, cause=cause)
 
     def farm_base(self, gold, xp, kind):
         return gold, self.rules.farm_experience(xp, kind)
 
+    def lane_candidates(self, event):
+        return self.teams[event["team"]]
+
     def lane(self, event):
-        team = self.teams[event["team"]]
+        team = self.lane_candidates(event)
         assigned = event["finisher"]
         eligible = [seat for seat in team if self.eligible_lane(seat)]
         finisher = self.seats[assigned] if assigned else None
@@ -634,16 +651,17 @@ class Replay:
         if leading:
             eligible.remove(finisher)
             eligible.insert(0, finisher)
-        gold, xp = self.rules.lane_rewards[event["unit"]]
         self.record("lane", **event, actualFinisher=assigned if leading else None,
                     nearby=[seat.config["id"] for seat in eligible],
                     missed=[seat.config["id"] for seat in team if seat not in eligible])
+        # All recipients of one minion use the same pre-award team averages.
+        # The next minion, even on the same tick, sees the updated ledger.
+        payouts = []
         for seat in eligible:
-            last = leading and seat is finisher
-            gold_share = 100 if last else (0 if leading and not self.rules.same_team_gold else 25)
-            self.earn_farm(seat, self.rules.lane_reward(gold, self.tick, gold_share),
-                           self.rules.lane_reward(xp, self.tick, 100 if last else self.rules.nearby_xp,
-                                                  experience=True), "lane", event["id"])
+            gold, xp = self.rules.lane_credit(event["unit"], self.tick, last=seat is finisher, teammate=leading)
+            payouts.append((seat, self.farm_payout(seat, gold, xp, "lane")))
+        for seat, amounts in payouts:
+            self.award(seat, *amounts, source="lane", cause=event["id"])
 
     def camp(self, event):
         player = self.seats[event["player"]]

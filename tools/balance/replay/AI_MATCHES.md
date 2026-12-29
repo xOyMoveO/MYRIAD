@@ -109,6 +109,14 @@ python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel si
 - 配对导出时，Gradle 从隔离副本读取六份配置，逐份核对[双桥版](../../../maps/cherry-rift-frontline/3v3-frontline/README.md)。全部一致时自动选用 `3v3-frontline`，启动前复核快照为 `CHERRY_V3` 且含六片完整草区。相同规则下的不同地形仍用 `mapSha256` 区分。若传入的 `-PbalanceMap` 与双桥版配置冲突，先撤掉该覆盖再运行。其他实图沿用原有的 `3v3-flat` 参考快照，开战节奏与设施归属按该局实际地图记录核对。手动导出双桥版时传入 `-PbalanceMap=3v3-frontline`。
 - 实图侧重看高地塔和水晶受掩护时是否可见、能否触及，检查桥头绕行与近战接近。导入局不能验证正式客户端呈现、联机延迟或真人在场的配合感受。
 
+### 小野和中野
+
+逐席摘要中的 `wingHits` 和 `wingDamage` 来自野怪实际扣除的生命，`firstWingHitTick` 是第一笔有效伤害的开战后刻数，未命中记为 `-1`。`wingKills` 按怪物类型累计实收奖励的击杀，`wingGold` 和 `wingXp` 记录到账总额。只统计小野和中野，裂隙蟹仍用单独的 `crabKills`。
+
+导出时 `wingEvents` 按击杀列出刷新点、类型、规模、时间、金币和经验。每只野怪一条，同一趟双野可能共用回线时间。`outcome` 记录最先发生的结果，`lane` 表示活着进入距中路折线 12 格内，`death` 为阵亡，`fountain` 为先回泉，`pending` 表示尚无结果。`outcomeTick` 记录发生时刻，未决为 `-1`。回线位置不能证明已补刀或支援成功。
+
+比较时固定地图、规则、难度、阵容和种子。分别列开局 75 秒内和之后的击杀，并按对局实际时长折算频率。旧版摘要缺少这些字段时应标记未测，不能把清野指令的持续时间换算为击杀数。
+
 ### 调度预算对照
 
 先跑普通局看真实采样，再用相同条件检查 AI 调度器的降级和恢复。下例使用[指定地图](#使用指定地图)。删去两行中的 `--world "$MYRIAD_WORLD"` 可改用合成场地。
