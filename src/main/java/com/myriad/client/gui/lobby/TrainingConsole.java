@@ -68,7 +68,7 @@ public final class TrainingConsole extends PanelScreen {
         place(id,ui.dropdown(body,cy(n),span,row-3,IntStream.range(0,size).mapToObj(i->t(id+i)).toList(),selected,update));
     }
     private void slider(String id,int n,int min,int max,int step,int current,IntConsumer update){
-        place(id,ui.slider(body,cy(n),span,row-3,t(id),min,max,step,current,v->Component.literal(""+v),update));
+        place(id,ui.slider(body,cy(n),span,row-3,t(id),min,max,step,current,v->t(id).copy().append(" "+v),update));
     }
     private void toggle(String id,int n,boolean value){
         place(id,ui.toggle(body,cy(n),span,row-3,old(id),value,v->send(id,v)));
@@ -161,7 +161,10 @@ public final class TrainingConsole extends PanelScreen {
                 pair(2,"start","stop",()->practice("bot,"+behavior+","+ability),()->practice("stop"));
                 toggle("sparring",3,LobbyClient.snapshot()!=null&&LobbyClient.snapshot().sparring());
             }
-            case 5->button("trainingStats",0,t("samples"),()->minecraft.gui.setScreen(new TrainScreen(this)));
+            case 5->{
+                button("trainingStats",0,t("samples"),()->minecraft.gui.setScreen(new StudyScreen(this,true)));
+                button("lessons",1,StudyScreen.t("course"),()->minecraft.gui.setScreen(new StudyScreen(this,false)));
+            }
             case 6->{
                 drop("preset",0,7,preset,i->{preset=i;rebuildWidgets();});
                 button("applyPreset",1,t("apply"),()->practice("preset,"+preset));

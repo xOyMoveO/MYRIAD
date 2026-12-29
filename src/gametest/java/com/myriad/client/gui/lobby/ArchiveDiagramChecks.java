@@ -27,6 +27,20 @@ public final class ArchiveDiagramChecks {
 
     public static void verify(ClientAssertions h) {
         var font = Minecraft.getInstance().font;
+        var stat=new com.myriad.game.training.PracticeStats();
+        stat.add(1,"one",1,40,20,10,false);
+        stat.add(20,"two",0,60,0,0,true);
+        stat.add(21,"one",1,15,2,3,false);
+        var result=stat.report(2);
+        h.assertTrue(result.health()==115&&result.shield()==22&&result.overflow()==13&&result.peak()==100
+                &&result.largest()==60&&result.critical()==1&&result.sources().size()==2,"Separated pools and rolling 20 ticks");
+        h.assertTrue(StudyScreen.ratio(8,0).equals("—"),"No made-up zero denominator");
+        var packet=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try{
+            var codec=com.myriad.network.payload.PracticeReport.CODEC;
+            codec.encode(packet,result);
+            h.assertTrue(codec.decode(packet).equals(result)&&!packet.isReadable(),"Private practice report round trip");
+        }finally{packet.release();}
         for(var hero:CharacterType.playableValues()){
             String role=hero.getId();
             var routes=HeroPlans.guide(role).routes().split(" ");

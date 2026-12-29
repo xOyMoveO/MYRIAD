@@ -34,6 +34,10 @@ public final class PracticeLab {
     private long lastSpawn=Long.MIN_VALUE;
     private Vec3 home;
     private final UUID owner;
+    private String configuration="";
+    String configuration(){
+        return configuration+" "+targets.size()+" · "+(partner==null?"—":behavior+"/"+slot);
+    }
     private PracticeLab(UUID id){owner=id;}
     static PracticeLab of(ServerPlayer player){return LABS.computeIfAbsent(player.getUUID(),PracticeLab::new);}
     public static boolean partner(ServerPlayer p){return p instanceof AiHeroPlayer && PARTNERS.containsKey(p.getUUID());}
@@ -41,10 +45,12 @@ public final class PracticeLab {
         return a.getUUID().equals(PARTNERS.get(b.getUUID())) || b.getUUID().equals(PARTNERS.get(a.getUUID()));
     }
     static void close(ServerPlayer p){
+        PracticeStats.clear(p);
         var lab=LABS.remove(p.getUUID());
         if(lab!=null)lab.stop(p);
     }
     static void tickVisitor(ServerPlayer p){
+        PracticeStats.tick(p);
         var lab=LABS.get(p.getUUID());
         if(lab!=null)lab.tick(p);
     }
@@ -132,6 +138,7 @@ public final class PracticeLab {
             }
             created.add(target);
         }
+        configuration=hp+"/"+armor+"/"+mr+" "+(friend?"A":"E")+" "+gap+" "+formation+"/"+movement+"/"+flags;
         for(var t:created)targets.add(new Target(t.getUUID(),t.position(),movement,(flags&2)!=0));
         lastSpawn=level.getGameTime();
         return true;

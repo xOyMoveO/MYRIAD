@@ -88,6 +88,7 @@ public final class DamageEventSystem {
     private static void settle(DamageContext event, float actualDamage) {
         var result = event.finish(actualDamage);
         if (result == null) return;
+        com.myriad.game.training.PracticeStats.settled(result,event.attack==null?-1:event.attack.type(),event.postDefense);
         var target = result.target();
         var source = result.source().getEntity();
         if (target instanceof ServerPlayer victim) {
@@ -429,6 +430,7 @@ public final class DamageEventSystem {
         }
         // 模组护盾在全部攻防修正完成后吸收最终伤害；生命扣除阶段不再依赖原版吸收生命。
         if (event.getAmount() > 0.0f) {
+            event.postDefense=event.getAmount();
             float absorbed = event.consumeShield();
             if (absorbed > 0.0f) {
                 // Fabric enters after vanilla has set its cooldown; accepted shield/pool hits

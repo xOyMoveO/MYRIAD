@@ -62,6 +62,8 @@ public final class LobbyClient {
     }
 
     public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.PracticeReport.TYPE,
+                (report,context)->com.myriad.client.gui.lobby.StudyScreen.receive(report));
         LobbyNotices.register();
         AiInvitation.register();
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.LobbyPeople.TYPE, (payload,context)->{
@@ -197,6 +199,7 @@ public final class LobbyClient {
 
     public static void clear() {
         practiceUntil=0;
+        com.myriad.client.gui.lobby.StudyScreen.clear();
         AiInvitation.clear();
         LobbyNotices.clear();
         party = PartyStatePayload.EMPTY;

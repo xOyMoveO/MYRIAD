@@ -818,7 +818,9 @@ public final class AbilityRuntime {
             committed=true;phase=Phase.COMMITTED;if(!parallel)owner.preparing=null;
             if(!(skill instanceof com.myriad.character.skills.sulan.GaleThrustSkill))
                 com.myriad.character.skills.sulan.GaleThrustSkill.onOtherActiveSkillCommitted(player);
+            float manaBefore=data.getMana();
             if(!noMana)data.spendMana(skill.manaCost(this));
+            if(TrainingGround.isTraining(player))com.myriad.game.training.PracticeStats.cast(player,manaBefore-data.getMana());
             if (!noCd && !freeUaRecast) {
                 int ticks = effectiveCooldownTicks(player, data, skill.cooldownTicks(this));
                 if (ticks > 0) data.setCooldown(skill.getId(), ticks);

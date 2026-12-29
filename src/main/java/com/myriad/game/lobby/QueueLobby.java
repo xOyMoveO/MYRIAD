@@ -479,6 +479,10 @@ public final class QueueLobby {
         ensureMode(server);
         GameManager manager = GameManager.get();
         long now = server.overworld().getGameTime();
+        if ("practice_stats".equals(request.action())) {
+            com.myriad.game.training.PracticeStats.handle(player,request.value(),request.token());
+            return;
+        }
         if ("party_people".equals(request.action())) {
             if (!manager.isParticipant(player.getUUID())) {
                 int page;

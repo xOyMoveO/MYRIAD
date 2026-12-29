@@ -198,6 +198,26 @@ final class WorldInterfaceCapture {
                 int index=i;
                 context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.tab"+index));
                 shot(context,"lab-"+i);
+                if(i==5){
+                    context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.samples"));
+                    context.waitTicks(10);
+                    shot(context,"practice-data");
+                    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                    context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
+                    context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.study.course"));
+                    context.waitTicks(3);
+                    shot(context,"practice-onboarding");
+                    context.runOnClient(mc->{
+                        var screen=mc.gui.screen();
+                        if(screen.children().stream().anyMatch(c->c instanceof net.minecraft.client.gui.components.Button b
+                                && b.getMessage().getString().equals(Component.translatable("myriad.study.experience0").getString())))
+                            InterfaceCapture.press(screen,"myriad.study.experience0");
+                    });
+                    context.waitTicks(8);
+                    shot(context,"practice-lessons");
+                    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                    context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
+                }
             }
             server.runOnServer(s->{
                 var p=s.getPlayerList().getPlayers().getFirst();

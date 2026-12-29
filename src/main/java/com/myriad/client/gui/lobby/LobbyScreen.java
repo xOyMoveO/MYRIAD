@@ -196,6 +196,7 @@ public final class LobbyScreen extends PanelScreen {
             else minecraft.gui.setScreen(new WatchScreen(this));
         });
         context.add(action(left,contextY(),rail,18,label("recentPlayers"),false,()->minecraft.gui.setScreen(new ProfileScreen(this,1))));
+        context.add(action(left,contextY(),rail,18,StudyScreen.t("course"),false,()->minecraft.gui.setScreen(new StudyScreen(this,false))));
         if(realm) addContext("exit_realm",()->LobbyClient.send("exit_realm",""));
         if(!offer.isEmpty()) addContext("remake.action",()->LobbyClient.send("remake",offer));
         offerKeys=SkillKeyGuide.offer();
