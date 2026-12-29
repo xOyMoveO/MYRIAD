@@ -50,6 +50,12 @@ public final class ResultArchiveChecks {
         return new Game(received, sheet, report, null);
     }
 
+    static MatchHistory sampleArchive(Path dir){
+        var h=new MatchHistory(dir,"isolated.example",OWNER);
+        for(int n=0;n<4;n++)h.save(game(1700000000000L+n*86400000L)).join();
+        return h;
+    }
+
     static MatchResultsScreen celebration() {
         var game = game(System.currentTimeMillis());
         return new MatchResultsScreen(game.sheet(), game.report(), null, new net.minecraft.client.gui.screens.TitleScreen(false), true);
@@ -120,6 +126,11 @@ public final class ResultArchiveChecks {
                 "Date, mode, AI and hero filters are conjunctive");
         test.assertTrue(away.save(first).join(), "The other server may use the same round identifier");
         for (int n = 2; n <= 101; n++) home.save(game(n)).join();
+        var original=home.library().join();
+        test.assertTrue(original.limit()==500&&original.games().size()==101,"Default migration to 500");
+        test.assertTrue(home.star(first,true,"private").join()&&home.library().join().games().size()==101,
+                "Starred and ordinary records deduplicate");
+        test.assertTrue(home.retain(original,100).join()&&!home.retain(original,500).join(),"Capacity requires fresh preview");
         var recent = home.read().join();
         test.assertTrue(recent.size() == 100 && recent.getFirst().received() == 101 && recent.getLast().received() == 2,
                 "Newest 100 results survive rotation");
@@ -127,6 +138,8 @@ public final class ResultArchiveChecks {
         test.assertTrue(csv.lines().count() == 101 && !csv.contains("Fixture_") && !csv.contains("one.example")
                 && !csv.contains("S+") && !csv.contains(OWNER.toString()), "CSV export anonymizes all identifiers and grades");
         home.clear().join();
+        test.assertTrue(home.library().join().games().equals(List.of(first))&&home.library().join().stars().contains(first.report().round())
+                &&home.star(first,false,"").join()&&home.library().join().games().isEmpty(),"Favorites outlive normal rotation and clearing");
         test.assertTrue(home.read().join().isEmpty() && away.read().join().size() == 1, "Clear affects only current scope");
     }
 

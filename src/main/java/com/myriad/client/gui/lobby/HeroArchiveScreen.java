@@ -175,7 +175,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         var toggles=controls+unit+3;
         int tw=Math.min(span/3,u(120));
         place("stars",ui.toggle(left,toggles,tw-2,unit,label("favorites"),stars,v->{stars=v;refilter();}));
-        place("recency",ui.toggle(left+tw,toggles,tw-2,unit,label("recent"),used,v->{used=v;refilter();}));
+        place("recency",ui.toggle(left+tw,toggles,tw-2,unit,t("used"),used,v->{used=v;refilter();}));
         place("clear",ui.button(right-tw,toggles,tw,unit,label("reset"),Kind.SECONDARY,()->{
             stars=used=false;java.util.Arrays.fill(filtersByGroup,0);filters.clear();refilter();
         }));

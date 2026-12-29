@@ -19,6 +19,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -27,13 +30,18 @@ import java.util.concurrent.Executors;
 /** Local results only. One immutable file per round so a damaged file cannot erase the other 99.
  * The server address and local world path are never included in a result or export. */
 public final class MatchHistory {
-    public static final int LIMIT = 100;
+    public static final int LIMIT = 500;
+    public static final int STAR_LIMIT=100;
     private static final Gson JSON = new Gson();
     private static final Executor IO = Executors.newSingleThreadExecutor(Thread.ofPlatform()
             .daemon().name("myriad-result-io").factory());
 
-    public record Game(long received, MatchResultsPayload sheet, MatchReportPayload report, DeathRecapPayload recap) {
+    public record Game(long received, MatchResultsPayload sheet, MatchReportPayload report, DeathRecapPayload recap, String loadout) {
+        public Game(long received,MatchResultsPayload sheet,MatchReportPayload report,DeathRecapPayload recap){
+            this(received,sheet,report,recap,"");
+        }
         public Game {
+            if(loadout==null||loadout.length()>512||loadout.chars().anyMatch(c->c<32||c==167))loadout="";
             if (received <= 0 || report == null || report.round() == null || !report.matches(sheet))
                 throw new IllegalArgumentException("Invalid local result");
         }
@@ -60,31 +68,95 @@ public final class MatchHistory {
 
     public Path contactFile() { return folder.resolve("people.json"); }
 
-    private List<Path> files() throws IOException {
-        if (!Files.isDirectory(folder)) return List.of();
-        try (var stream = Files.list(folder)) {
+    private List<Path> files() throws IOException {return files(folder);}
+    private List<Path> files(Path dir) throws IOException {
+        if (!Files.isDirectory(dir)) return List.of();
+        try (var stream = Files.list(dir)) {
             return stream.filter(path -> path.getFileName().toString().matches("[0-9a-f-]{36}\\.json"))
                     .sorted(Comparator.comparingLong((Path p) -> p.toFile().lastModified()).reversed()).toList();
         }
     }
-
-    public CompletableFuture<List<Game>> read() {
-        return CompletableFuture.supplyAsync(() -> {
-            var games = new ArrayList<Game>();
-            try {
-                for (Path path : files()) {
-                    if (games.size() >= LIMIT) break;
-                    try {
-                        if (Files.size(path) > 1_048_576L) continue;
-                        Game game = decode(Files.readString(path));
-                        if (game != null && belongs(game) && path.getFileName().toString().equals(game.report().round() + ".json"))
-                            games.add(game);
-                    } catch (IOException | RuntimeException ignored) { /* Isolate malformed records. */ }
-                }
-            } catch (IOException ex) { throw new java.io.UncheckedIOException(ex); }
-            games.sort(Comparator.comparingLong(Game::received).reversed());
-            return List.copyOf(games);
-        }, IO);
+    public record Library(List<Game> games, Set<UUID> stars,Map<UUID,String> notes,int limit,List<UUID> ordinary){}
+    private record Preferences(int version,int limit,Map<UUID,String> notes){}
+    private Path favorites(){return folder.resolve("favorites");}
+    private Path settings(){return folder.resolve("library.json");}
+    private static boolean legal(int limit){return limit==100||limit==500||limit==1000;}
+    private Preferences preferences() throws IOException {
+        if(!Files.exists(settings()))return new Preferences(1,LIMIT,Map.of());
+        if(Files.size(settings())>2_000_000)throw new IOException("Large archive metadata");
+        var p=JSON.fromJson(Files.readString(settings()),Preferences.class);
+        if(p==null||p.version!=1||!legal(p.limit)||p.notes==null)throw new IOException("Unsupported library");
+        return p;
+    }
+    private static void write(Path path,Object value)throws IOException{
+        Files.createDirectories(path.getParent());
+        Path tmp=Files.createTempFile(path.getParent(),"archive-",".tmp");
+        try{
+            Files.writeString(tmp,JSON.toJson(value));
+            Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        }finally{Files.deleteIfExists(tmp);}
+    }
+    private List<Game> load(Path dir,int limit)throws IOException{
+        var games=new ArrayList<Game>();
+        for(Path path:files(dir)){
+            if(games.size()>=limit)break;
+            try{
+                if(Files.size(path)>1_048_576L)continue;
+                Game g=decode(Files.readString(path));
+                if(g!=null&&belongs(g)&&path.getFileName().toString().equals(g.report().round()+".json"))games.add(g);
+            }catch(IOException|RuntimeException ignored){/* One malformed round does not hide other games. */}
+        }
+        games.sort(Comparator.comparingLong(Game::received).reversed());
+        return List.copyOf(games);
+    }
+    @FunctionalInterface private interface Work<T>{T run()throws IOException;}
+    private <T> CompletableFuture<T> async(Work<T> work){
+        return CompletableFuture.supplyAsync(()->{
+            try{return work.run();}catch(IOException ex){throw new java.io.UncheckedIOException(ex);}
+        },IO);
+    }
+    public CompletableFuture<List<Game>> read(){return async(()->load(folder,preferences().limit));}
+    public CompletableFuture<Library> library(){
+        return async(()->{
+            var pref=preferences();
+            var all=new LinkedHashMap<UUID,Game>();
+            var stars=new HashSet<UUID>();
+            var normal=load(folder,pref.limit);
+            for(var g:normal)all.put(g.report().round(),g);
+            var ordinary=List.copyOf(all.keySet());
+            for(var g:load(favorites(),STAR_LIMIT)){
+                stars.add(g.report().round());all.putIfAbsent(g.report().round(),g);
+            }
+            return new Library(all.values().stream().sorted(Comparator.comparingLong(Game::received).reversed()).toList(),
+                    Set.copyOf(stars),Map.copyOf(pref.notes),pref.limit,ordinary);
+        });
+    }
+    public CompletableFuture<Boolean> star(Game game,boolean value,String note){
+        return async(()->{
+            if(!belongs(game)||note==null||note.length()>96||note.chars().anyMatch(c->c<32||c==167))return false;
+            var id=game.report().round();
+            var path=favorites().resolve(id+".json");
+            if(value&&!Files.exists(path)&&files(favorites()).size()>=STAR_LIMIT)return false;
+            var pref=preferences();
+            var notes=new LinkedHashMap<>(pref.notes);
+            if(note.isBlank()||!value)notes.remove(id);else notes.put(id,note.strip());
+            if(value)write(path,game);
+            write(settings(),new Preferences(1,pref.limit,notes));
+            if(!value)Files.deleteIfExists(path);
+            return true;
+        });
+    }
+    /** The preview owns an exact removal list. An intervening match invalidates it. */
+    public CompletableFuture<Boolean> retain(Library preview,int limit){
+        return async(()->{
+            if(!legal(limit))return false;
+            var pref=preferences();
+            var current=load(folder,pref.limit).stream().map(g->g.report().round()).toList();
+            if(!current.equals(preview.ordinary)||preview.limit!=pref.limit)return false;
+            write(settings(),new Preferences(1,limit,pref.notes));
+            for(UUID id:current.stream().skip(limit).toList())Files.deleteIfExists(folder.resolve(id+".json"));
+            return true;
+        });
     }
 
     // Gson bypasses the wire codecs. Validate only on disk reads, never on receipt of a live result.
@@ -124,7 +196,7 @@ public final class MatchHistory {
                     || !bounded(event.source(), 80) || event.gold() < -1) return null;
         }
         var recap = readRecap(optional);
-        return recap == null ? game : new Game(game.received(), sheet, report, recap);
+        return recap == null ? game : new Game(game.received(), sheet, report, recap,game.loadout());
     }
 
     /** A damaged private recap should not cost the player the rest of the match. */
@@ -170,7 +242,9 @@ public final class MatchHistory {
                     try { Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE); }
                     catch (java.nio.file.AtomicMoveNotSupportedException ex) { Files.move(temp, target); }
                 } finally { Files.deleteIfExists(temp); }
-                for (var path : files().stream().skip(LIMIT).toList()) Files.deleteIfExists(path);
+                int cap=preferences().limit;
+                if(files().size()>cap)for(var other:load(folder,Integer.MAX_VALUE).stream().skip(cap).toList())
+                    Files.deleteIfExists(folder.resolve(other.report().round()+".json"));
                 return true;
             } catch (IOException ex) { throw new java.io.UncheckedIOException(ex); }
         }, IO);

@@ -21,6 +21,20 @@ public final class MatchResultsStore {
     private static MatchResultsPayload latest;
     private static MatchReportPayload pending, report;
     private static DeathRecapPayload recap;
+    private static String lastBuild="",lastRole="";
+    public static void rememberBuild(com.myriad.network.NetworkSetup.PlayerDataPayload data){
+        if(!data.modEnabled()||data.training()||!data.combatActive()||data.characterId()==null||data.characterId().isBlank())return;
+        lastRole=data.characterId();
+        var text=new StringBuilder();
+        for(var skill:com.myriad.character.FirstGroupSkills.candidates(lastRole)){
+            int rank=data.skillLevels().getOrDefault(skill.getId(),0);
+            if(rank>0)text.append("PpQWEeRr".charAt(skill.index())).append(rank).append(" ");
+        }
+        text.append("· ");
+        for(var key:com.myriad.character.FirstGroupGrowth.ATTRIBUTES)text.append(data.buffs().getOrDefault("g1_attribute_"+key,0)).append("/");
+        lastBuild=text.toString();
+    }
+    public static void resetBuild(){lastBuild=lastRole="";}
     private static final Set<UUID> praised = new HashSet<>();
     private MatchResultsStore() {}
 
@@ -59,7 +73,8 @@ public final class MatchResultsStore {
         praised.clear();
         var archive = archive(mc);
         if (detail != null && archive != null) {
-            var game = new MatchHistory.Game(System.currentTimeMillis(), payload, detail, recap);
+            var game = new MatchHistory.Game(System.currentTimeMillis(), payload, detail, recap,
+                    payload.entries().get(detail.self()).character().equals(lastRole)?lastBuild:"");
             archive.save(game).exceptionally(error -> {
                 com.myriad.Myriad.LOGGER.warn("Could not save local match result", error);
                 mc.execute(() -> {
@@ -74,6 +89,7 @@ public final class MatchResultsStore {
     }
 
     public static void clear() {
+        resetBuild();
         latest = null;
         pending = report = null;
         recap = null;
