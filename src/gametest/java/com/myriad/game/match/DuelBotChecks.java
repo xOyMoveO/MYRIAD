@@ -1,5 +1,6 @@
 package com.myriad.game.match;
 
+import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiDifficulty;
@@ -72,6 +73,8 @@ final class DuelBotChecks {
                 var secondBuild = DuelBots.loadout(hero, CharacterType.YINGXIAO, next);
                 for (var build : List.of(firstBuild, secondBuild)) {
                     var policy = AiProgressionManager.buildFor(hero, build == secondBuild && next.alternate());
+                    suite.check(build.specialization(1) != Option.BLESSING.choice,
+                            tier + " no teammate-only specialization in duels " + hero);
                     suite.check(build.pointsLeft() == 0 && build.spent() <= DuelBuild.BUDGET
                                     && DuelBuild.decode(build.encode()) != null
                                     && build.node(-1).getId().equals(policy.passiveId())

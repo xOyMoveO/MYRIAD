@@ -12,12 +12,12 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 /**
  * 常规二 W：缚生藤（全流派必带播撒灵苞技）
  * 发射 15 格灵藤花种（风墙可挡），落点必然种下 1 株灵苞：
- * - 命中首个敌人：50 + 20(r-1) + 45%S 魔法伤害 + 禁锢 0.75s（15 刻）+ 命中点 3 格内友军治疗 35 + 14(r-1) + 25%S，
+ * - 命中首个敌人：50 + 20(r-1) + 45%S 魔法伤害 + 禁锢 0.75s（15 刻）+ 命中点 3 格内友军获得治疗，
  *   并在目标脚下种下自带 40% 初始成长进度的灵苞；
  * - 未命中敌人且未被风墙阻挡：在满距或撞墙落点种下普通初生灵苞。
  */
 public final class BriarSeedSkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 26.25f, 10.5f, 0.1875f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 26.25f, 7f, 0.125f);
     private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.spellPower(MAGIC, 50, 20, .45f);
     public static final double RANGE = 15.0;
     public static final double SPEED = 1.2;

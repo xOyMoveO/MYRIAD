@@ -1,10 +1,13 @@
 package com.myriad.game.balance;
 
 import com.google.gson.Gson;
+import com.myriad.character.AttributeSpecializations;
+import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilitySkill;
+import com.myriad.character.skills.qingluo.SpiritBuds;
 import com.myriad.combat.DamageCalc;
 import com.myriad.game.BaseRules;
 import com.myriad.game.Faction;
@@ -23,7 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 
-/** Isolate one paid E. No passives, specialization, ally bond, bud pickups or incidental regeneration. */
+/** Single paid E controls and late-game Q/E rotations without buds, ultimates or regeneration. */
 public final class QingluoShieldBudgetChecks {
     private static final Gson JSON = new Gson();
     private static final int WARMUP = 24;
@@ -54,8 +57,13 @@ public final class QingluoShieldBudgetChecks {
                     new Stage(20, 7, 4, 440, 1600))) {
                 for (int targets : List.of(1, 3)) {
                     for (String arm : ARMS) {
-                        trials.add(new Trial(h, arena, trials.size(), stage, arm, targets));
+                        trials.add(new Trial(h, arena, trials.size(), stage, arm, targets, null));
                     }
+                }
+            }
+            for (var spec : List.of(Option.MAGIC_PIERCE, Option.BLESSING)) {
+                for (var arm : List.of("g2_qingluo_ma", "g2_qingluo_mb")) {
+                    trials.add(new Trial(h, arena, trials.size(), new Stage(20, 7, 8, 440, 1600), arm, 1, spec));
                 }
             }
             for (int delay = 1; delay <= WARMUP + END; delay++) {
@@ -82,8 +90,10 @@ public final class QingluoShieldBudgetChecks {
         private final List<ServerPlayer> actors = new ArrayList<>();
         private final List<Recipient> recipients = new ArrayList<>();
         private final AbilitySkill skill;
+        private final Option spec;
 
-        Trial(GameTestHelper h, GameTestArena arena, int index, Stage stage, String arm, int count) {
+        Trial(GameTestHelper h, GameTestArena arena, int index, Stage stage, String arm, int count, Option spec) {
+            this.spec = spec;
             this.h = h;
             this.stage = stage;
             this.arm = arm;
@@ -93,15 +103,26 @@ public final class QingluoShieldBudgetChecks {
             // Aim along Z. The two buds stay 3.5 blocks to either side, beyond pickup distance.
             caster = actor(arena, skill == null ? "qingluo" : skill.role(), count == 1 ? -6 : -2.5, Faction.GUARDIAN);
             enemy = actor(arena, "yingxiao", 7, Faction.DESTRUCTION);
-            recipients.add(new Recipient(actor(arena, "chixiao", 0, Faction.GUARDIAN)));
+            var ally = actor(arena, "chixiao", 0, Faction.GUARDIAN);
+            if (spec != null) ally.setHealth(ally.getMaxHealth() * .75f);
+            recipients.add(new Recipient(ally));
             if (count == 3) {
                 recipients.add(new Recipient(caster));
                 recipients.add(new Recipient(actor(arena, "tianxing", 2.5, Faction.GUARDIAN)));
             }
             var data = PlayerDataProvider.get(caster);
-            data.setGold(2000);
+            data.setGold(spec == null ? 2000 : 10000);
             for (int i = 0; i < stage.wisdom; i++) {
+                if (i == AttributeSpecializations.UNLOCK_RANK && spec != null) {
+                    h.assertTrue(AttributeSpecializations.choose(caster, data, spec, i), "Paid wisdom unlock " + spec);
+                }
                 h.assertTrue(FirstGroupGrowth.buy(caster, data, "wisdom"), "Paid wisdom purchase " + i);
+            }
+            if (spec != null) {
+                PlayerDataProvider.upgradeSkill(caster, "g2_qingluo_pa");
+                for (int i = 0; i < 5; i++) PlayerDataProvider.upgradeSkill(caster, "g2_qingluo_n1");
+                h.assertTrue(data.skillLevel("g2_qingluo_n1") == 5 && data.skillLevel("g2_qingluo_pa") == 5,
+                        "Full-rank Q and Kind Herbalist");
             }
             if (skill != null) {
                 for (int i = 0; i < stage.rank; i++) PlayerDataProvider.upgradeSkill(caster, arm);
@@ -135,6 +156,20 @@ public final class QingluoShieldBudgetChecks {
                 var data = PlayerDataProvider.get(caster);
                 h.assertTrue(data.getCooldown(arm) > 0 && data.getMana() < pre.manaBefore(), "Paid cast " + arm);
             }
+            if (spec != null && (tick == 8 || tick == 175)) {
+                var ally = recipients.getFirst().player;
+                var delta = ally.getBoundingBox().getCenter().subtract(caster.getEyePosition());
+                caster.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance())));
+                float before = ally.getHealth();
+                var cast = BehaviorAssertions.castAndConfirm(h, caster, 0, "qingluo", false, arm + spec);
+                var data = PlayerDataProvider.get(caster);
+                h.assertTrue(data.getMana() < cast.manaBefore() && ally.getHealth() > before, "Paid direct heal");
+                if (tick == 8) {
+                    double expected = FirstGroupSkills.byId("g2_qingluo_n1").supportAmounts().getFirst()
+                            .value(5, 475, 0) * (spec == Option.BLESSING ? 1.10 : 1);
+                    h.assertTrue(Math.abs(ally.getHealth() - before - expected) < .02, "Direct heal with " + spec);
+                }
+            }
             for (var p : actors) {
                 // Stationary targets. Keep vanilla damage recovery and the real skill/task clock.
                 p.setDeltaMovement(Vec3.ZERO);
@@ -165,7 +200,8 @@ public final class QingluoShieldBudgetChecks {
                 if (arm.equals("g2_qingluo_ma")) {
                     // Each refresh keeps the stronger amount without adding either layer twice.
                     float full = skill.supportAmounts().getFirst().value(AbilityRuntime.context(caster, skill));
-                    double expected = hits.isEmpty() ? full : Math.max(previousShield, .60 * full);
+                    if (spec == Option.BLESSING) full *= 1.10f;
+                    double expected = hits.isEmpty() ? full : Math.max(previousShield, .40 * full);
                     h.assertTrue(Math.abs(before.shield() - expected) < .02,
                             label + " single source " + before.shield() + "/" + expected);
                 }
@@ -188,6 +224,13 @@ public final class QingluoShieldBudgetChecks {
                 boolean thread = arm.equals("g2_qingluo_mb");
                 boolean protectedTarget = skill != null && (!thread || player == recipients.getFirst().player);
                 h.assertTrue(protectedTarget == (absorbed > 0), arm + " unexpected absorption " + role + " " + absorbed);
+                if (spec != null) {
+                    h.assertTrue(SpiritBuds.count(caster) == (thread ? 0 : 2), "No bud pickup or detonation");
+                    System.out.println("QINGLUO_SUSTAIN " + arm + " " + spec + " start=" + startingHp
+                            + " end=" + player.getHealth() + " max=" + player.getMaxHealth()
+                            + " absorbed=" + absorbed + " healed=" + healed);
+                    return;
+                }
                 h.assertTrue(thread && protectedTarget ? healed > 0 : Math.abs(healed) < .05,
                         arm + " unexpected healing on " + role + " " + healed);
                 System.out.println("QINGLUO_SHIELD_BUDGET " + JSON.toJson(new Result(arm, stage, recipients.size(),
