@@ -1,7 +1,6 @@
 package com.myriad.client.audio;
 
 import com.myriad.client.state.ClientPreferences.Option;
-import com.myriad.registry.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -26,7 +25,8 @@ final class AudioOutput {
     }
 
     private SoundInstance voice;
-    private boolean hero;
+    private Option channel;
+    private String language;
     private final SoundInstance[] effects = new SoundInstance[Effect.values().length];
 
     void effect(Effect effect) {
@@ -39,34 +39,25 @@ final class AudioOutput {
         sounds.play(effects[channel]);
     }
 
-    void say(AudioPolicy.Cue cue, String event) {
+    void say(AudioPolicy.Cue cue, SoundEvent sound) {
         stopVoice();
-        hero = cue.hero();
-        float gain = voiceGain();
+        channel = cue.hero() ? Option.HERO_VOLUME : cue.duel() ? Option.DUEL_VOLUME : Option.ANNOUNCER_VOLUME;
+        float gain = AudioPolicy.gain(channel.value());
         if (gain == 0) return;
-        var sounds = Minecraft.getInstance().getSoundManager();
-        var id = Identifier.fromNamespaceAndPath("myriad", "voice_" + event);
-        // Legacy calls remain usable when an optional translated voice is unavailable.
-        SoundEvent sound = sounds.getSoundEvent(id) != null ? SoundEvent.createVariableRangeEvent(id)
-                : switch (cue) {
-                    case FIRST, KILL -> ModSounds.KILL_SINGLE.get();
-                    case DOUBLE -> ModSounds.KILL_DOUBLE.get();
-                    case TRIPLE -> ModSounds.KILL_TRIPLE.get();
-                    case QUADRA -> ModSounds.KILL_QUADRA.get();
-                    case PENTA -> ModSounds.KILL_PENTA.get();
-                    default -> null;
-                };
-        if (sound == null || sounds.getSoundEvent(sound.location()) == null) return;
-        voice = SimpleSoundInstance.forUI(sound, 1, .9f * gain);
+        var client = Minecraft.getInstance();
+        var sounds = client.getSoundManager();
+        if (sounds.getSoundEvent(sound.location()) == null) return;
+        SettingsAudio.stop();
+        language = client.getLanguageManager().getSelected();
+        voice = SimpleSoundInstance.forUI(sound, 1, (cue.hero() ? .9f : .68f) * gain);
         sounds.play(voice);
     }
 
-    private float voiceGain() {
-        return AudioPolicy.gain((hero ? Option.HERO_VOLUME : Option.ANNOUNCER_VOLUME).value());
-    }
+    boolean speaking() { return voice != null; }
 
     void tick() {
-        if (voice != null && voiceGain() == 0) stopVoice();
+        if (voice != null && (!channel.on() || !language.equals(Minecraft.getInstance().getLanguageManager().getSelected())))
+            stopVoice();
         if (!Option.INVITE_VOLUME.on()) stop(Effect.MATCH);
         if (!Option.UI_VOLUME.on()) for (var effect : Effect.values()) if (effect != Effect.MATCH) stop(effect);
     }

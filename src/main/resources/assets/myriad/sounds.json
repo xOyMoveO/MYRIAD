@@ -726,34 +726,27 @@
   },
   "announcement_kill_single": {
     "sounds": [
-      "myriad:announcement/kill_single_1",
-      "myriad:announcement/kill_single_2",
-      "myriad:announcement/kill_single_3"
+      "myriad:announcement/kill"
     ]
   },
   "announcement_kill_double": {
     "sounds": [
-      "myriad:announcement/kill_double_1",
-      "myriad:announcement/kill_double_2",
-      "myriad:announcement/kill_double_3"
+      "myriad:announcement/double"
     ]
   },
   "announcement_kill_triple": {
     "sounds": [
-      "myriad:announcement/kill_triple_1",
-      "myriad:announcement/kill_triple_2"
+      "myriad:announcement/triple"
     ]
   },
   "announcement_kill_quadra": {
     "sounds": [
-      "myriad:announcement/kill_quadra_1",
-      "myriad:announcement/kill_quadra_2"
+      "myriad:announcement/quadra"
     ]
   },
   "announcement_kill_penta": {
     "sounds": [
-      "myriad:announcement/kill_penta_1",
-      "myriad:announcement/kill_penta_2"
+      "myriad:announcement/penta"
     ]
   },
   "hanze_passive_proc": {
@@ -3902,6 +3895,402 @@
   "duel_ring": {
     "sounds": [
       "myriad:duel/ring"
+    ]
+  },
+  "voice_opening": {
+    "subtitle": "voice.myriad.opening",
+    "sounds": [
+      "myriad:announcement/opening"
+    ]
+  },
+  "voice_three": {
+    "subtitle": "voice.myriad.three",
+    "sounds": [
+      "myriad:announcement/three"
+    ]
+  },
+  "voice_two": {
+    "subtitle": "voice.myriad.two",
+    "sounds": [
+      "myriad:announcement/two"
+    ]
+  },
+  "voice_one": {
+    "subtitle": "voice.myriad.one",
+    "sounds": [
+      "myriad:announcement/one"
+    ]
+  },
+  "voice_start": {
+    "subtitle": "voice.myriad.start",
+    "sounds": [
+      "myriad:announcement/start"
+    ]
+  },
+  "voice_first": {
+    "subtitle": "voice.myriad.first",
+    "sounds": [
+      "myriad:announcement/first"
+    ]
+  },
+  "voice_kill": {
+    "subtitle": "voice.myriad.kill",
+    "sounds": [
+      "myriad:announcement/kill"
+    ]
+  },
+  "voice_loss": {
+    "subtitle": "voice.myriad.loss",
+    "sounds": [
+      "myriad:announcement/loss"
+    ]
+  },
+  "voice_double": {
+    "subtitle": "voice.myriad.double",
+    "sounds": [
+      "myriad:announcement/double"
+    ]
+  },
+  "voice_triple": {
+    "subtitle": "voice.myriad.triple",
+    "sounds": [
+      "myriad:announcement/triple"
+    ]
+  },
+  "voice_quadra": {
+    "subtitle": "voice.myriad.quadra",
+    "sounds": [
+      "myriad:announcement/quadra"
+    ]
+  },
+  "voice_penta": {
+    "subtitle": "voice.myriad.penta",
+    "sounds": [
+      "myriad:announcement/penta"
+    ]
+  },
+  "voice_shutdown": {
+    "subtitle": "voice.myriad.shutdown",
+    "sounds": [
+      "myriad:announcement/shutdown"
+    ]
+  },
+  "voice_wipe": {
+    "subtitle": "voice.myriad.wipe",
+    "sounds": [
+      "myriad:announcement/wipe"
+    ]
+  },
+  "voice_wiped": {
+    "subtitle": "voice.myriad.wiped",
+    "sounds": [
+      "myriad:announcement/wiped"
+    ]
+  },
+  "voice_tower": {
+    "subtitle": "voice.myriad.tower",
+    "sounds": [
+      "myriad:announcement/tower"
+    ]
+  },
+  "voice_fall": {
+    "subtitle": "voice.myriad.fall",
+    "sounds": [
+      "myriad:announcement/fall"
+    ]
+  },
+  "voice_push": {
+    "subtitle": "voice.myriad.push",
+    "sounds": [
+      "myriad:announcement/push"
+    ]
+  },
+  "voice_crystal": {
+    "subtitle": "voice.myriad.crystal",
+    "sounds": [
+      "myriad:announcement/crystal"
+    ]
+  },
+  "voice_vein": {
+    "subtitle": "voice.myriad.vein",
+    "sounds": [
+      "myriad:announcement/vein"
+    ]
+  },
+  "voice_vein_lost": {
+    "subtitle": "voice.myriad.vein_lost",
+    "sounds": [
+      "myriad:announcement/vein_lost"
+    ]
+  },
+  "voice_crab": {
+    "subtitle": "voice.myriad.crab",
+    "sounds": [
+      "myriad:announcement/crab"
+    ]
+  },
+  "voice_azure": {
+    "subtitle": "voice.myriad.azure",
+    "sounds": [
+      "myriad:announcement/azure"
+    ]
+  },
+  "voice_vermilion": {
+    "subtitle": "voice.myriad.vermilion",
+    "sounds": [
+      "myriad:announcement/vermilion"
+    ]
+  },
+  "voice_gale": {
+    "subtitle": "voice.myriad.gale",
+    "sounds": [
+      "myriad:announcement/gale"
+    ]
+  },
+  "voice_guard": {
+    "subtitle": "voice.myriad.guard",
+    "sounds": [
+      "myriad:announcement/guard"
+    ]
+  },
+  "voice_victory": {
+    "subtitle": "voice.myriad.victory",
+    "sounds": [
+      "myriad:announcement/victory"
+    ]
+  },
+  "voice_defeat": {
+    "subtitle": "voice.myriad.defeat",
+    "sounds": [
+      "myriad:announcement/defeat"
+    ]
+  },
+  "voice_draw": {
+    "subtitle": "voice.myriad.draw",
+    "sounds": [
+      "myriad:announcement/draw"
+    ]
+  },
+  "voice_second": {
+    "subtitle": "voice.myriad.second",
+    "sounds": [
+      "myriad:announcement/second"
+    ]
+  },
+  "voice_rematch": {
+    "subtitle": "voice.myriad.rematch",
+    "sounds": [
+      "myriad:announcement/rematch"
+    ]
+  },
+  "voice_pause": {
+    "subtitle": "voice.myriad.pause",
+    "sounds": [
+      "myriad:announcement/pause"
+    ]
+  },
+  "voice_resume": {
+    "subtitle": "voice.myriad.resume",
+    "sounds": [
+      "myriad:announcement/resume"
+    ]
+  },
+  "dialogue_en/voice_opening": {
+    "subtitle": "voice.myriad.opening",
+    "sounds": [
+      "myriad:dialogue_en/announcement/opening"
+    ]
+  },
+  "dialogue_en/voice_three": {
+    "subtitle": "voice.myriad.three",
+    "sounds": [
+      "myriad:dialogue_en/announcement/three"
+    ]
+  },
+  "dialogue_en/voice_two": {
+    "subtitle": "voice.myriad.two",
+    "sounds": [
+      "myriad:dialogue_en/announcement/two"
+    ]
+  },
+  "dialogue_en/voice_one": {
+    "subtitle": "voice.myriad.one",
+    "sounds": [
+      "myriad:dialogue_en/announcement/one"
+    ]
+  },
+  "dialogue_en/voice_start": {
+    "subtitle": "voice.myriad.start",
+    "sounds": [
+      "myriad:dialogue_en/announcement/start"
+    ]
+  },
+  "dialogue_en/voice_first": {
+    "subtitle": "voice.myriad.first",
+    "sounds": [
+      "myriad:dialogue_en/announcement/first"
+    ]
+  },
+  "dialogue_en/voice_kill": {
+    "subtitle": "voice.myriad.kill",
+    "sounds": [
+      "myriad:dialogue_en/announcement/kill"
+    ]
+  },
+  "dialogue_en/voice_loss": {
+    "subtitle": "voice.myriad.loss",
+    "sounds": [
+      "myriad:dialogue_en/announcement/loss"
+    ]
+  },
+  "dialogue_en/voice_double": {
+    "subtitle": "voice.myriad.double",
+    "sounds": [
+      "myriad:dialogue_en/announcement/double"
+    ]
+  },
+  "dialogue_en/voice_triple": {
+    "subtitle": "voice.myriad.triple",
+    "sounds": [
+      "myriad:dialogue_en/announcement/triple"
+    ]
+  },
+  "dialogue_en/voice_quadra": {
+    "subtitle": "voice.myriad.quadra",
+    "sounds": [
+      "myriad:dialogue_en/announcement/quadra"
+    ]
+  },
+  "dialogue_en/voice_penta": {
+    "subtitle": "voice.myriad.penta",
+    "sounds": [
+      "myriad:dialogue_en/announcement/penta"
+    ]
+  },
+  "dialogue_en/voice_shutdown": {
+    "subtitle": "voice.myriad.shutdown",
+    "sounds": [
+      "myriad:dialogue_en/announcement/shutdown"
+    ]
+  },
+  "dialogue_en/voice_wipe": {
+    "subtitle": "voice.myriad.wipe",
+    "sounds": [
+      "myriad:dialogue_en/announcement/wipe"
+    ]
+  },
+  "dialogue_en/voice_wiped": {
+    "subtitle": "voice.myriad.wiped",
+    "sounds": [
+      "myriad:dialogue_en/announcement/wiped"
+    ]
+  },
+  "dialogue_en/voice_tower": {
+    "subtitle": "voice.myriad.tower",
+    "sounds": [
+      "myriad:dialogue_en/announcement/tower"
+    ]
+  },
+  "dialogue_en/voice_fall": {
+    "subtitle": "voice.myriad.fall",
+    "sounds": [
+      "myriad:dialogue_en/announcement/fall"
+    ]
+  },
+  "dialogue_en/voice_push": {
+    "subtitle": "voice.myriad.push",
+    "sounds": [
+      "myriad:dialogue_en/announcement/push"
+    ]
+  },
+  "dialogue_en/voice_crystal": {
+    "subtitle": "voice.myriad.crystal",
+    "sounds": [
+      "myriad:dialogue_en/announcement/crystal"
+    ]
+  },
+  "dialogue_en/voice_vein": {
+    "subtitle": "voice.myriad.vein",
+    "sounds": [
+      "myriad:dialogue_en/announcement/vein"
+    ]
+  },
+  "dialogue_en/voice_vein_lost": {
+    "subtitle": "voice.myriad.vein_lost",
+    "sounds": [
+      "myriad:dialogue_en/announcement/vein_lost"
+    ]
+  },
+  "dialogue_en/voice_crab": {
+    "subtitle": "voice.myriad.crab",
+    "sounds": [
+      "myriad:dialogue_en/announcement/crab"
+    ]
+  },
+  "dialogue_en/voice_azure": {
+    "subtitle": "voice.myriad.azure",
+    "sounds": [
+      "myriad:dialogue_en/announcement/azure"
+    ]
+  },
+  "dialogue_en/voice_vermilion": {
+    "subtitle": "voice.myriad.vermilion",
+    "sounds": [
+      "myriad:dialogue_en/announcement/vermilion"
+    ]
+  },
+  "dialogue_en/voice_gale": {
+    "subtitle": "voice.myriad.gale",
+    "sounds": [
+      "myriad:dialogue_en/announcement/gale"
+    ]
+  },
+  "dialogue_en/voice_guard": {
+    "subtitle": "voice.myriad.guard",
+    "sounds": [
+      "myriad:dialogue_en/announcement/guard"
+    ]
+  },
+  "dialogue_en/voice_victory": {
+    "subtitle": "voice.myriad.victory",
+    "sounds": [
+      "myriad:dialogue_en/announcement/victory"
+    ]
+  },
+  "dialogue_en/voice_defeat": {
+    "subtitle": "voice.myriad.defeat",
+    "sounds": [
+      "myriad:dialogue_en/announcement/defeat"
+    ]
+  },
+  "dialogue_en/voice_draw": {
+    "subtitle": "voice.myriad.draw",
+    "sounds": [
+      "myriad:dialogue_en/announcement/draw"
+    ]
+  },
+  "dialogue_en/voice_second": {
+    "subtitle": "voice.myriad.second",
+    "sounds": [
+      "myriad:dialogue_en/announcement/second"
+    ]
+  },
+  "dialogue_en/voice_rematch": {
+    "subtitle": "voice.myriad.rematch",
+    "sounds": [
+      "myriad:dialogue_en/announcement/rematch"
+    ]
+  },
+  "dialogue_en/voice_pause": {
+    "subtitle": "voice.myriad.pause",
+    "sounds": [
+      "myriad:dialogue_en/announcement/pause"
+    ]
+  },
+  "dialogue_en/voice_resume": {
+    "subtitle": "voice.myriad.resume",
+    "sounds": [
+      "myriad:dialogue_en/announcement/resume"
     ]
   }
 }

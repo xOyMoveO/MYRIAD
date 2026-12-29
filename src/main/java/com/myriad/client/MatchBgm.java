@@ -523,6 +523,7 @@ public final class MatchBgm {
 
     private static float targetGain(Track track) {
         float speech=com.myriad.game.intro.Trial.view()!=null && com.myriad.client.intro.TrialClient.speaking() ? .5f : 1f;
+        if (InterfaceAudio.speaking()) speech *= .65f;
         return speech * track.baseGain * (Math.clamp(volume(track).value(), 0, 100) / 100.0f);
     }
 

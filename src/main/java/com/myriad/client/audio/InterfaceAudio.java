@@ -12,6 +12,9 @@ import com.myriad.client.overlay.LowHealthVignette;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.network.LobbyNetworking;
+import com.myriad.network.payload.KillAnnouncementPayload;
+import com.myriad.network.payload.MatchScenePayload;
+import net.minecraft.sounds.SoundEvent;
 import java.util.Locale;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -28,7 +31,6 @@ public final class InterfaceAudio {
     private static final AudioOutput OUTPUT = new AudioOutput();
     private static LobbyNetworking.Snapshot previous;
     private static String caption, mvpRole;
-    private static boolean enabled;
     private static long pulse;
 
     private InterfaceAudio() {}
@@ -65,12 +67,15 @@ public final class InterfaceAudio {
 
     public static void tick(Minecraft client) {
         PanelAudio.tick(client);
+        OUTPUT.tick();
+        if (caption != null && POLICY.active(MenuMotion.nowMs()) == null) clearVoice();
         if (!Astral.enabled()) {
-            if (enabled) reset();
+            skipHero();
+            if (pulse != 0) OUTPUT.stop(Effect.HEARTBEAT);
+            pulse = 0;
+            previous = null;
             return;
         }
-        enabled = true;
-        OUTPUT.tick();
         double ratio = Option.HEARTBEAT.on() && client.player != null && !client.isPaused()
                 ? LowHealthVignette.currentRatio() : -1;
         if (ratio >= 0 && ratio < .15) {
@@ -82,7 +87,6 @@ public final class InterfaceAudio {
             pulse = 0;
             OUTPUT.stop(Effect.HEARTBEAT);
         }
-        if (caption != null && POLICY.active(MenuMotion.nowMs()) == null) clearVoice();
         var state = LobbyClient.snapshot();
         if (state == previous || client.player == null) return;
         var old = previous;
@@ -134,15 +138,44 @@ public final class InterfaceAudio {
         if (MatchBgm.dismissResults()) clearVoice();
     }
 
+    public static void scene(MatchScenePayload sample, boolean entering) {
+        if (sample.stage() == MatchScenePayload.Stage.OPENING && entering && sample.remainingTicks() >= 90) {
+            POLICY.reset();
+            announce(Cue.OPENING);
+        } else if (sample.stage() == MatchScenePayload.Stage.PREPARATION) {
+            countdown(sample.remainingTicks(), false);
+        }
+    }
+
+    public static void countdown(int ticks, boolean duel) {
+        String digit = AudioPolicy.count(ticks);
+        if (digit != null) say(duel ? Cue.DUEL_COUNT : Cue.COUNT, digit);
+    }
+
+    public static void duel(String event, boolean arenaClip) {
+        if (arenaClip) {
+            speak(Cue.DUEL, event, "myriad.duel.voice." + event,
+                    com.myriad.client.duel.DuelAudio.announcement(event));
+        } else say(Cue.DUEL, event);
+    }
+
+    public static Component duelCaption() {
+        Cue cue = POLICY.active(MenuMotion.nowMs());
+        return cue != null && cue.duel() ? Component.translatable(caption) : null;
+    }
+
+    public static void stopDuel() {
+        if (duelCaption() != null) clearVoice();
+    }
+
+    public static boolean speaking() { return OUTPUT.speaking(); }
+
     public static void start() {
-        clearVoice();
-        if (Astral.enabled()) announce(Cue.START);
+        announce(Cue.START);
     }
 
     public static void outcome(MatchBgm.Track outcome) {
-        if (!Astral.enabled()) return;
-        clearVoice();
-        OUTPUT.effect(Effect.ENDING);
+        if (Astral.enabled()) OUTPUT.effect(Effect.ENDING);
         announce(outcome == MatchBgm.Track.VICTORY ? Cue.VICTORY :
                 outcome == MatchBgm.Track.DEFEAT ? Cue.DEFEAT : Cue.DRAW);
     }
@@ -153,9 +186,18 @@ public final class InterfaceAudio {
         if (active != null && active.killNotice()) clearVoice();
     }
 
-    public static void kill(int chain, boolean firstBlood) {
-        if (!Astral.enabled() || !ClientDataHolder.modEnabled() || !Option.KILL_SOUND.on()) return;
-        announce(AudioPolicy.kill(chain, firstBlood));
+    public static void kill(KillAnnouncementPayload kill, int faction) {
+        if (!ClientDataHolder.modEnabled() || !Option.KILL_SOUND.on()) return;
+        announce(AudioPolicy.kill(kill.multiKill(), kill.firstBlood(),
+                (kill.flags() & KillAnnouncementPayload.SHUTDOWN) != 0,
+                (kill.flags() & KillAnnouncementPayload.WIPE) != 0, kill.killerFaction() == faction));
+    }
+
+    private static boolean ownSide(TranslatableContents text, int index) {
+        var side = ClientDataHolder.faction();
+        return side != null && text.getArgs().length > index && text.getArgs()[index] instanceof Component team
+                && team.getContents() instanceof TranslatableContents name
+                && name.getKey().equals("faction.myriad." + side.getName());
     }
 
     private static void message(Component message, boolean overlay) {
@@ -166,11 +208,18 @@ public final class InterfaceAudio {
         if (!(message.getContents() instanceof TranslatableContents text)) return;
         if (overlay && (text.getKey().equals("message.myriad.crystal_under_attack")
                 || text.getKey().equals("message.myriad.tower_under_attack"))) SignalAudio.alarm();
-        if (!Astral.enabled()) return;
+        if (ClientDataHolder.faction() == null || ClientDataHolder.phase() != com.myriad.game.GameManager.Phase.PLAYING
+                || com.myriad.client.duel.DuelClient.active()) return;
         switch (text.getKey()) {
             case "message.myriad.crystal_under_attack" -> { if (overlay) announce(Cue.CRYSTAL); }
             case "message.myriad.tower_under_attack" -> { if (overlay) announce(Cue.TOWER); }
-            case "message.myriad.tower_destroyed" -> { if (!overlay) announce(Cue.FALL); }
+            case "message.myriad.tower_destroyed" -> { if (!overlay) announce(ownSide(text, 0) ? Cue.FALL : Cue.PUSH); }
+            case "message.myriad.vein_captured" -> say(Cue.OBJECTIVE, ownSide(text, 1) ? "vein" : "vein_lost");
+            case "message.myriad.cherry_rift_crab_buff", "message.myriad.buff_rift_siege" -> say(Cue.OBJECTIVE, "crab");
+            case "message.myriad.buff_azure_attack" -> say(Cue.OBJECTIVE, "azure");
+            case "message.myriad.buff_vermilion_spell" -> say(Cue.OBJECTIVE, "vermilion");
+            case "message.myriad.buff_gale_haste" -> say(Cue.OBJECTIVE, "gale");
+            case "message.myriad.buff_obsidian_guard" -> say(Cue.OBJECTIVE, "guard");
         }
     }
 
@@ -182,16 +231,21 @@ public final class InterfaceAudio {
     private static void announce(Cue cue) { say(cue, cue.name().toLowerCase(Locale.ROOT)); }
 
     private static void say(Cue cue, String event) {
+        speak(cue, event, "voice.myriad." + event,
+                SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("myriad", "voice_" + event)));
+    }
+
+    private static void speak(Cue cue, String event, String key, SoundEvent sound) {
         long now = MenuMotion.nowMs();
         if (!POLICY.offer(cue, event, now, now)) return;
-        caption = "voice.myriad." + event;
-        OUTPUT.say(cue, event);
+        caption = key;
+        OUTPUT.say(cue, sound);
     }
 
     private static void render(GuiGraphicsExtractor gui) {
         if (caption == null) return;
         Cue active = POLICY.active(MenuMotion.nowMs());
-        if (active != null) AudioCaption.draw(gui, caption, active == Cue.CRYSTAL || active == Cue.TOWER);
+        if (active != null && !active.duel()) AudioCaption.draw(gui, caption, active == Cue.CRYSTAL || active == Cue.TOWER);
     }
 
     private static void clearVoice() {
@@ -204,7 +258,6 @@ public final class InterfaceAudio {
         mvpRole = null;
         PanelAudio.reset();
         pulse = 0;
-        enabled = false;
         caption = null;
         previous = null;
         POLICY.reset();

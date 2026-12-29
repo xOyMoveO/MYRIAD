@@ -19,7 +19,7 @@ final class CharacterVoiceChecks {
         var previous = languages.getSelected();
         var localized = manager.getAvailableSounds().stream()
                 .filter(id -> id.getNamespace().equals("myriad") && id.getPath().startsWith(PREFIX)).toList();
-        if (localized.size() != 86) throw new AssertionError("Voice pairs: " + localized.size());
+        if (localized.size() != 86 + 33) throw new AssertionError("Voice pairs: " + localized.size());
         try {
             for (var language : List.of("zh_cn", "en_us", "en_gb", "zh_cn")) {
                 languages.setSelected(language);
@@ -34,6 +34,13 @@ final class CharacterVoiceChecks {
                         throw new AssertionError(language + " " + base);
                     }
                 }
+                for (String cue : List.of("intro", "fight", "warning", "last", "won", "lost", "decider",
+                        "replay", "victory", "defeat", "draw", "round_over", "over")) {
+                    var event = com.myriad.client.duel.DuelAudio.announcement(cue);
+                    var expected = id((language.startsWith("en_") ? "duel_en_" : "duel_zh_") + cue);
+                    if (!event.location().equals(expected) || manager.getSoundEvent(expected).getWeight() < 1)
+                        throw new AssertionError(language + " " + cue);
+                }
                 for (String effect : List.of("qinuo_chirp", "opera_bell", "jie_hit", "announcement_kill_single")) {
                     if (sound(id(effect)).getOrResolve(manager) != manager.getSoundEvent(id(effect)))
                         throw new AssertionError(effect);
@@ -42,25 +49,31 @@ final class CharacterVoiceChecks {
             }
             for (String language : List.of("zh_cn", "en_us")) {
                 languages.setSelected(language);
-                var sample = sound(id("voice_qingluo_lock"));
-                var received = new AtomicInteger();
-                SoundEventListener listener = (instance, event, distance) -> {
-                    if (instance == sample) received.incrementAndGet();
-                };
-                manager.addListener(listener);
-                try {
-                    var result = manager.play(sample);
-                    System.out.println("[voice-check] " + language + " " + result + " callbacks=" + received
-                            + " file=" + sample.getSound().getLocation());
-                    if (result == SoundEngine.PlayResult.NOT_STARTED || received.get() != 1)
-                        throw new AssertionError("Sound engine did not accept " + language);
-                } finally {
-                    manager.stop(sample);
-                    manager.removeListener(listener);
+                for (String key : List.of("voice_qingluo_lock", "voice_wipe", "voice_crystal", "voice_one")) {
+                    checkPlayback(manager, language, sound(id(key)));
                 }
             }
         } finally {
             languages.setSelected(previous);
+        }
+    }
+
+    private static void checkPlayback(net.minecraft.client.sounds.SoundManager manager, String language,
+                                      SimpleSoundInstance sample) {
+        var received = new AtomicInteger();
+        SoundEventListener listener = (instance, event, distance) -> {
+            if (instance == sample) received.incrementAndGet();
+        };
+        manager.addListener(listener);
+        try {
+            var result = manager.play(sample);
+            System.out.println("[voice-check] " + language + " " + result + " callbacks=" + received
+                    + " file=" + sample.getSound().getLocation());
+            if (result == SoundEngine.PlayResult.NOT_STARTED || received.get() != 1)
+                throw new AssertionError("Sound engine did not accept " + language);
+        } finally {
+            manager.stop(sample);
+            manager.removeListener(listener);
         }
     }
 

@@ -1052,9 +1052,10 @@ public final class MonsterManager {
                 default -> { continue; }
             }
             PlayerDataProvider.syncToClient(player);
+            // Notify exactly the recipients of the buff, including human teammates of an AI killer.
+            MatchMessages.send(player, MatchMessages.Tone.SUCCESS,
+                    Component.translatable(type == MonsterType.CHERRY_RIFT_CRAB
+                            ? "message.myriad.cherry_rift_crab_buff" : "message.myriad.buff_" + buff));
         }
-        MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
-                Component.translatable(type == MonsterType.CHERRY_RIFT_CRAB
-                        ? "message.myriad.cherry_rift_crab_buff" : "message.myriad.buff_" + buff));
     }
 }

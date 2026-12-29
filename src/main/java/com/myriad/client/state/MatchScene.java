@@ -28,6 +28,7 @@ public final class MatchScene {
 
     public static void receive(MatchScenePayload payload) {
         if (sample != null && sample.serverTick() > payload.serverTick()) return;
+        com.myriad.client.audio.InterfaceAudio.scene(payload, stage() != payload.stage());
         if (stage() != payload.stage()) {
             // Close only the quick view on the packet boundary. Do not wait for another rendered tick.
             if (preparing() && Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.choice.FirstGroupScreen hub

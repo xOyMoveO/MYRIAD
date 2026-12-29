@@ -12,10 +12,12 @@ public final class KillFeed {
 
     public record Entry(KillAnnouncementPayload kill, long at, boolean ownKill, boolean involved, boolean upgrade) {
         private int priority() {
+            if ((kill.flags() & KillAnnouncementPayload.WIPE) != 0) return 40;
             if (kill.multiKill() >= 3) return 30 + kill.multiKill();
             if (kill.firstBlood()) return 31;
             if (kill.multiKill() == 2) return 22;
-            return ownKill ? 21 : 10;
+            if ((kill.flags() & KillAnnouncementPayload.SHUTDOWN) != 0) return 21;
+            return ownKill ? 20 : 10;
         }
 
         private int highlightPriority() {

@@ -13,7 +13,7 @@ final class AudioCaption {
     private AudioCaption() {}
 
     static void draw(GuiGraphicsExtractor gui, String key, boolean warning) {
-        if (key == null || !Astral.enabled() || !Option.AUDIO_CAPTIONS.on() && !(warning && Option.SOUND_HINTS.on())) return;
+        if (key == null || !Option.AUDIO_CAPTIONS.on() && !(warning && Option.SOUND_HINTS.on())) return;
         Minecraft client = Minecraft.getInstance();
         var font = client.font;
         var screen = client.gui.screen();

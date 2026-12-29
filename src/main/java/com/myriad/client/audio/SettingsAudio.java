@@ -49,7 +49,7 @@ public final class SettingsAudio {
             case MATCH_BGM -> MatchBgm.Track.OPENING.soundEvent();
             case UI_VOLUME -> PanelAudio.Cue.CONFIRM.event;
             case HERO_VOLUME -> SoundEvent.createVariableRangeEvent(Identifier.parse("myriad:voice_" + hero + "_select"));
-            case ANNOUNCER_VOLUME -> ModSounds.KILL_DOUBLE.get();
+            case ANNOUNCER_VOLUME -> SoundEvent.createVariableRangeEvent(Identifier.parse("myriad:voice_double"));
             case DUEL_VOLUME -> com.myriad.client.duel.DuelAudio.announcement("intro");
             case SELF_VOLUME -> ModSounds.cendu("jab2");
             case ALLY_VOLUME -> ModSounds.sulan("return_throw");
@@ -68,7 +68,7 @@ public final class SettingsAudio {
     public static boolean play(Option channel, SettingsDraft draft, String hero) {
         stop();
         PanelAudio.quiet();
-        if (!audible(channel, draft)) return false;
+        if (!audible(channel, draft) || InterfaceAudio.speaking()) return false;
         var client = Minecraft.getInstance();
         var sounds = client.getSoundManager();
         var event = event(channel, hero);
@@ -113,7 +113,8 @@ public final class SettingsAudio {
         }
         void adjust(int level) {
             volume = AudioPolicy.gain(level) * switch (channel) {
-                case HERO_VOLUME, ANNOUNCER_VOLUME, DUEL_VOLUME -> .9f;
+                case HERO_VOLUME -> .9f;
+                case ANNOUNCER_VOLUME, DUEL_VOLUME -> .68f;
                 case UI_VOLUME, LOBBY_BGM, MATCH_BGM -> .7f;
                 default -> .45f;
             };
