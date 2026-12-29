@@ -100,23 +100,36 @@ public final class PanelAudio {
         OUTPUT.preview(cue, client.gui.screen(), gain(client, cue));
     }
 
+    static void quiet() { OUTPUT.stopPlaying(); }
+
     public static void stopPreview() { OUTPUT.stopPreview(); }
 
     /** Skip a presentation without clearing unrelated cues or the event history. */
     public static void skip() { OUTPUT.skip(); }
 
     // The engine applies UI and master volume. Test their product only for mute, never multiply twice.
+    static Option volume(Cue cue) {
+        return switch (cue) {
+            case MATCH, PARTY_INVITE, AI_INVITE -> Option.INVITE_VOLUME;
+            default -> Option.UI_VOLUME;
+        };
+    }
+
     private static float gain(Minecraft client, Cue cue) {
-        if (client.options.getFinalSoundSourceVolume(SoundSource.UI) <= 0 || !Option.UI_VOLUME.on()) return 0;
+        if (SettingsAudio.playing() != null) {
+            if (volume(cue) == Option.UI_VOLUME) return 0;
+            SettingsAudio.stop();
+        }
+        if (client.options.getFinalSoundSourceVolume(SoundSource.UI) <= 0 || !volume(cue).on()) return 0;
         var event = client.getSoundManager().getSoundEvent(cue.event.location());
-        return event == null || event.getWeight() == 0 ? 0 : AudioPolicy.gain(Option.UI_VOLUME.value());
+        return event == null || event.getWeight() == 0 ? 0 : AudioPolicy.gain(volume(cue).value());
     }
 
     static void tick(Minecraft client) {
         SoundInstance playing = OUTPUT.playing;
         if (playing == null) return;
         var sounds = client.getSoundManager();
-        OUTPUT.update(client.gui.screen(), Option.UI_VOLUME.on()
+        OUTPUT.update(client.gui.screen(), volume(OUTPUT.playingCue).on()
                 && client.options.getFinalSoundSourceVolume(SoundSource.UI) > 0
                 && sounds.isActive(playing) && playing.getSoundEvent() == sounds.getSoundEvent(playing.getIdentifier()));
     }
@@ -130,6 +143,7 @@ public final class PanelAudio {
         private final Consumer<SoundInstance> start;
         private final Consumer<SoundInstance> stop;
         private SoundInstance playing;
+        private Cue playingCue;
         private Object owner;
         private boolean preview;
         private boolean presentation;
@@ -181,6 +195,7 @@ public final class PanelAudio {
         }
 
         private void start(Cue cue, float gain) {
+            playingCue = cue;
             playing = SimpleSoundInstance.forUI(cue.event, cue.pitch, cue.gain * gain);
             start.accept(playing);
         }

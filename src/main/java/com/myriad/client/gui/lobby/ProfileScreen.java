@@ -45,7 +45,7 @@ public final class ProfileScreen extends PanelScreen {
     private long request;
     private final List<Component> lines=new ArrayList<>();
 
-    ProfileScreen(Screen parent,int tab) {
+    public ProfileScreen(Screen parent,int tab) {
         super(t("profile"),PanelAudio.Scene.HISTORY);
         this.parent=parent;
         this.tab=tab;
@@ -63,7 +63,7 @@ public final class ProfileScreen extends PanelScreen {
         failed=false;
         read.load(archive.read(),minecraft,items->{
             games=items;
-            recent=PlayerContacts.recent(items);
+            recent=com.myriad.client.state.ClientPreferences.Option.SHOW_RECENT.on() ? PlayerContacts.recent(items) : List.of();
             dirty=true;
         },ex->{failed=true;dirty=true;});
     }
