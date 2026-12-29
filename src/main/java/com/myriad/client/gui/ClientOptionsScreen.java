@@ -286,7 +286,7 @@ public final class ClientOptionsScreen extends PanelScreen {
         return switch (key) {
             case PARTY_PRIVACY -> Component.translatable("myriad.party." + List.of("all", "favorites", "deny").get(v));
             case PARTY_COOLDOWN, NOTICE_SECONDS -> t("seconds", v);
-            case UI_QUALITY, UI_ACCENT, UI_MODE, UI_INTRO -> Astral.text(key.name().toLowerCase(Locale.ROOT) + "." + v);
+            case UI_QUALITY, UI_ACCENT, UI_MODE, UI_INTRO, VOICE_LANGUAGE -> Astral.text(key.name().toLowerCase(Locale.ROOT) + "." + v);
             case MAP_AI -> Component.translatable("myriad.map_options.ai" + v);
             case MAP_PALETTE -> Component.translatable("myriad.map_options.palette" + v);
             case MAP_ALLY, MAP_ENEMY -> Component.literal(String.format(Locale.ROOT, "#%06X", v));

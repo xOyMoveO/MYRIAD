@@ -321,16 +321,19 @@ final class BattleHub {
     private void quick(GuiGraphicsExtractor g) {
         panel(g, 0, 0, layout.w(), layout.h());
         heading(g, label("prepare"), 15, 12);
-        int ticks = Math.clamp(MatchScene.remainingTicks(), 0, 100);
+        var lobby = com.myriad.client.LobbyClient.snapshot();
+        int ticks = MatchScene.remainingTicks();
+        int duration = com.myriad.network.payload.MatchScenePayload.shopTicks(
+                lobby == null ? 0 : lobby.seats().size());
         line(g, label("unlock"), 263, 21, 75, MUTED);
         g.pose().pushMatrix();
-        g.pose().translate(341, 14);
+        g.pose().translate(337, 14);
         g.pose().scale(2f);
         int tenths = Math.ceilDiv(ticks, 2);
         g.text(font, digits(Component.literal((tenths / 10) + "." + (tenths % 10))), 0, 0, ticks <= 60 ? RED : GOLD);
         g.pose().popMatrix();
         g.fill(20, 49, 376, 53, 0xFF020E18);
-        g.fill(21, 50, 21 + 354 * ticks / 100, 52, JADE);
+        g.fill(21, 50, 21 + 354 * Math.min(ticks, duration) / duration, 52, JADE);
         line(g, label("passive"), 19, 77, 64, GOLD);
         line(g, label("skill"), 19, 129, 64, GOLD);
         line(g, label("points", data.skillPoints()), 19, 143, 64, JADE);

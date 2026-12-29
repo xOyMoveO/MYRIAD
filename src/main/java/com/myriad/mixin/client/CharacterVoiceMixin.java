@@ -1,7 +1,7 @@
 package com.myriad.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.client.Minecraft;
+import com.myriad.client.audio.SettingsAudio;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
@@ -23,7 +23,7 @@ abstract class CharacterVoiceMixin {
         String path = id.getPath();
         if (!(path.startsWith("voice_") || path.startsWith("opera_") || path.startsWith("jie_")
                 || path.startsWith("qinuo_") || path.startsWith("rivet_callout_"))) return original;
-        if (!Minecraft.getInstance().getLanguageManager().getSelected().startsWith("en_")) return original;
+        if (!SettingsAudio.englishVoice(this)) return original;
         // Only spoken lines have an alternate entry. Empty resource pack overrides fall back too.
         var english = manager.getSoundEvent(Identifier.fromNamespaceAndPath("myriad", "dialogue_en/" + path));
         return english != null && english.getWeight() > 0 ? english : original;

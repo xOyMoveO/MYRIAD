@@ -68,7 +68,7 @@ public class GameManager {
     public enum Phase {
         /** 等待开局 */
         WAITING,
-        /** 含轮流选角与全员锁定后的十秒泉水准备。 */
+        /** 含轮流选角与全员锁定后的开场和泉水备战。 */
         PICKING,
         /** 对局进行中 */
         PLAYING,
@@ -213,13 +213,12 @@ public class GameManager {
     private int pickIndex = 0;
     /** 当前选角名额的服务端绝对截止刻。 */
     private long pickDeadlineTick = -1;
-    /** 全部选完后的开局倒计时截止游戏刻（10 秒；-1 = 未开始倒计时） */
+    /** 全部选完后的开局倒计时截止游戏刻（-1 = 未开始倒计时） */
     private long pickCountdownEndTick = -1;
     /** 已被选择的角色（角色 id -> 玩家 UUID） */
     private final Map<String, UUID> charPicks = new HashMap<>();
     private static final int PICK_TICKS = 30 * 20;
     private static final int SCENE_TICKS = MatchScenePayload.SCENE_TICKS;
-    private static final int PICK_COUNTDOWN_TICKS = SCENE_TICKS * 2;
     private transient final MatchSequence sequence = new MatchSequence();
     private transient boolean shopOpened;
     private MatchReport report = new MatchReport();
@@ -543,6 +542,11 @@ public class GameManager {
     public Faction queueFaction(UUID id) { return factions.get(id); }
     public long queueDeadline() { return currentPicker() == null ? -1 : pickDeadlineTick; }
     public long queuePreparationDeadline() { return pickCountdownEndTick; }
+
+    // The locked roster includes disconnected players. Rejoining cannot move either boundary.
+    public long preparationOpensAt() {
+        return pickCountdownEndTick - MatchScenePayload.shopTicks(factions.size());
+    }
 
     public EarlyRemake.View remakeView() {
         return phase == Phase.PLAYING && isQueuedMatch() ? earlyRemake.view() : EarlyRemake.View.NONE;
@@ -1253,10 +1257,10 @@ public class GameManager {
             checkDraftPool = true;
         }
         if (pickIndex >= pickOrder.size()) {
-            // 全部选择完成即在泉水准备；复用原有十秒，不再次延长或开战重传送。
-            pickCountdownEndTick = server.overworld().getGameTime() + PICK_COUNTDOWN_TICKS;
+            int countdown = SCENE_TICKS + MatchScenePayload.shopTicks(factions.size());
+            pickCountdownEndTick = server.overworld().getGameTime() + countdown;
             preparePlayers(server);
-            broadcast(Component.translatable("message.myriad.pick_all_done", PICK_COUNTDOWN_TICKS / 20));
+            broadcast(Component.translatable("message.myriad.pick_all_done", countdown / 20));
         } else {
             pickDeadlineTick = server.overworld().getGameTime() + pickTicks();
         }
@@ -1264,10 +1268,10 @@ public class GameManager {
 
     private boolean shoppingAt(long now) {
         return phase == Phase.PICKING && pickCountdownEndTick >= 0
-                && now >= pickCountdownEndTick - SCENE_TICKS && now < pickCountdownEndTick;
+                && now >= preparationOpensAt() && now < pickCountdownEndTick;
     }
 
-    /** A learning/purchase request needs both the server's five-second window and a legal current position. */
+    /** A learning/purchase request needs both the server's fountain window and a legal current position. */
     public boolean canPrepare(ServerPlayer player) {
         return server != null && phase == Phase.PICKING && shoppingAt(server.overworld().getGameTime())
                 && isParticipant(player.getUUID()) && ModState.isActiveFor(player)
@@ -1309,9 +1313,9 @@ public class GameManager {
             sequence.sync(player, side, stage, now, (int) Math.clamp(matchEndTime + SCENE_TICKS - now, 0L, SCENE_TICKS));
         } else if (phase == Phase.PICKING && pickCountdownEndTick >= 0) {
             long remaining = pickCountdownEndTick - now;
-            boolean mobile = remaining <= SCENE_TICKS;
+            boolean mobile = now >= preparationOpensAt();
             sequence.sync(player, side, mobile ? Stage.PREPARATION : Stage.OPENING, now,
-                    (int) Math.max(0, mobile ? remaining : remaining - SCENE_TICKS));
+                    (int) Math.max(0, mobile ? remaining : preparationOpensAt() - now));
         }
     }
 

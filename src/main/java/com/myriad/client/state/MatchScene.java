@@ -28,6 +28,7 @@ public final class MatchScene {
 
     public static void receive(MatchScenePayload payload) {
         if (sample != null && sample.serverTick() > payload.serverTick()) return;
+        com.myriad.client.audio.InterfaceAudio.scene(payload, stage() != payload.stage());
         if (stage() != payload.stage()) {
             // Close only the quick view on the packet boundary. Do not wait for another rendered tick.
             if (preparing() && Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.choice.FirstGroupScreen hub
@@ -56,7 +57,8 @@ public final class MatchScene {
         return sample != null && sample.crystal() != null && sample.opposite() != null;
     }
     public static int remainingTicks() {
-        return sample == null ? 0 : Math.max(0, sample.remainingTicks() - age);
+        // Only LIVE confirms the end of shopping, even if a server tick arrives late.
+        return sample == null ? 0 : Math.max(preparing() ? 1 : 0, sample.remainingTicks() - age);
     }
     public static float elapsed(float partial) {
         if (stage() == Stage.LIVE) return age + partial;

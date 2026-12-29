@@ -16,7 +16,6 @@ import com.myriad.client.state.KillFeed;
 import com.myriad.game.GameManager;
 import com.myriad.network.NetworkSetup.MatchStartedPayload;
 import com.myriad.network.payload.KillAnnouncementPayload;
-import com.myriad.registry.ModSounds;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -24,7 +23,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.Util;
@@ -33,7 +31,6 @@ import net.minecraft.util.Util;
 public final class KillAnnouncementOverlay {
     private static final KillFeed FEED = new KillFeed();
     private static ClientLevel world;
-    private static SimpleSoundInstance playing;
     private static final int GOLD = 0xFFFFD280, ALLY = 0xFF80D9FF, ENEMY = 0xFFFF8E85;
     private static final Component FIRST = Component.translatable("hud.myriad.first_blood");
 
@@ -54,7 +51,7 @@ public final class KillAnnouncementOverlay {
     private static void clearPresentation() {
         FEED.clearPresentation();
         TowerAlertOverlay.clear();
-        stopSound();
+        InterfaceAudio.stopKill();
     }
 
     private static void updateWorld(Minecraft mc) {
@@ -104,14 +101,7 @@ public final class KillAnnouncementOverlay {
 
     public static void interrupt() {
         FEED.interrupt(Util.getMillis());
-        stopSound();
-    }
-
-    private static void stopSound() {
         InterfaceAudio.stopKill();
-        if (playing == null) return;
-        Minecraft.getInstance().getSoundManager().stop(playing);
-        playing = null;
     }
 
     public static void tick(Minecraft mc) {
@@ -120,25 +110,9 @@ public final class KillAnnouncementOverlay {
         long now = Util.getMillis();
         FEED.expire(now, capacity(mc));
         boolean audible = Option.KILL_SOUND.on();
-        if (!audible || playing != null && (!Option.ANNOUNCER_VOLUME.on() || Astral.enabled())) stopSound();
+        if (!audible) InterfaceAudio.stopKill();
         var entry = FEED.poll(now, audible);
-        if (entry == null) return;
-        stopSound();
-        if (Astral.enabled()) {
-            InterfaceAudio.kill(entry.kill().multiKill(), entry.kill().firstBlood());
-            return;
-        }
-        // With the vanilla shell there is no interface voice channel.
-        var sound = switch (entry.kill().multiKill()) {
-            case 2 -> ModSounds.KILL_DOUBLE;
-            case 3 -> ModSounds.KILL_TRIPLE;
-            case 4 -> ModSounds.KILL_QUADRA;
-            case 5 -> ModSounds.KILL_PENTA;
-            default -> ModSounds.KILL_SINGLE;
-        };
-        if (!Option.ANNOUNCER_VOLUME.on()) return;
-        playing = SimpleSoundInstance.forUI(sound.get(), 1.0F, .009F * Option.ANNOUNCER_VOLUME.value());
-        mc.getSoundManager().play(playing);
+        if (entry != null) InterfaceAudio.kill(entry.kill(), ClientDataHolder.get().factionId());
     }
 
     public static boolean isActive() {

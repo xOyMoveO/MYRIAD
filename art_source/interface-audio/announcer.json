@@ -1,0 +1,2334 @@
+{
+  "authoring": "Alibaba Cloud Model Studio",
+  "region": "cn-beijing",
+  "model": "qwen-audio-3.1-tts-plus",
+  "speakers": {
+    "duel_announcer": {
+      "voice_id": "qwen-audio-3.1-tts-plus-vd-myrxingyi-f28fb4709cee47d585357ff472efc772",
+      "voice_prompt": "三十五岁左右的女性斗场司仪，醇厚明亮的中低女声，胸腔共鸣扎实，声音上沿带清澈的金石亮度。久主持东方星穹仪典，威仪沉静，抬声能穿透远处看台。标准普通话，发音饱满清楚，短句落字干脆，宣布胜负时昂扬有力，赛前庄重从容。英文咬字自然准确。近麦干声，无混响。",
+      "preview_text": "星轨归位，四方肃静。诸位，请看斗场中央。胜负在此一决！",
+      "prefix": "myrxingyi",
+      "display_name": {
+        "zh_cn": "星穹斗场司仪",
+        "en_us": "Star Arena Announcer"
+      }
+    }
+  },
+  "sample_rate": 48000,
+  "clips": {
+    "zh_cn": {
+      "voice_opening": {
+        "cuts": [
+          0.0,
+          2.4537916666666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4912,
+            "text": "万象开阵，诸位备战！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。庄重宣告，前半句平稳，后半句坚定有力。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 10,
+              "output_tokens": 37,
+              "total_tokens": 47,
+              "characters": 18
+            },
+            "source_start": 5300,
+            "source_end": 123082,
+            "tempo": 1,
+            "start_sample": 0,
+            "end_sample": 117782
+          }
+        ]
+      },
+      "voice_three": {
+        "cuts": [
+          2.4537916666666666,
+          2.9229166666666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.1,
+            "seed": 4913,
+            "text": "三！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战前倒数，字头有力，单字短促，音高平稳，迅速收声。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 11,
+              "total_tokens": 13,
+              "characters": 3
+            },
+            "source_start": 3359,
+            "source_end": 25877,
+            "tempo": 1,
+            "start_sample": 117782,
+            "end_sample": 140300
+          }
+        ]
+      },
+      "voice_two": {
+        "cuts": [
+          2.9229166666666666,
+          3.378604166666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.1,
+            "seed": 4913,
+            "text": "二！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战前倒数，字头有力，单字短促，音高平稳，迅速收声。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 11,
+              "total_tokens": 13,
+              "characters": 3
+            },
+            "source_start": 4598,
+            "source_end": 26471,
+            "tempo": 1,
+            "start_sample": 140300,
+            "end_sample": 162173
+          }
+        ]
+      },
+      "voice_one": {
+        "cuts": [
+          3.378604166666667,
+          3.767708333333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.1,
+            "seed": 4913,
+            "text": "一！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战前倒数，字头有力，单字短促，音高平稳，迅速收声。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 10,
+              "total_tokens": 12,
+              "characters": 3
+            },
+            "source_start": 5144,
+            "source_end": 23821,
+            "tempo": 1,
+            "start_sample": 162173,
+            "end_sample": 180850
+          }
+        ]
+      },
+      "voice_start": {
+        "cuts": [
+          3.767708333333333,
+          4.502875,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4916,
+            "text": "出战！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 15,
+              "total_tokens": 18,
+              "characters": 5
+            },
+            "source_start": 9155,
+            "source_end": 44443,
+            "tempo": 1,
+            "start_sample": 180850,
+            "end_sample": 216138
+          }
+        ]
+      },
+      "voice_first": {
+        "cuts": [
+          4.502875,
+          5.396041666666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4917,
+            "text": "首杀！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 19,
+              "total_tokens": 22,
+              "characters": 5
+            },
+            "source_start": 12408,
+            "source_end": 55280,
+            "tempo": 1,
+            "start_sample": 216138,
+            "end_sample": 259010
+          }
+        ]
+      },
+      "voice_kill": {
+        "cuts": [
+          5.396041666666667,
+          6.797354166666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4918,
+            "text": "击败敌将！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 25,
+              "total_tokens": 30,
+              "characters": 9
+            },
+            "source_start": 11306,
+            "source_end": 78569,
+            "tempo": 1,
+            "start_sample": 259010,
+            "end_sample": 326273
+          }
+        ]
+      },
+      "voice_loss": {
+        "cuts": [
+          6.797354166666667,
+          8.520979166666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4919,
+            "text": "我方战将阵亡。",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。沉着克制，语调下落，坚定清楚，不拖长。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 7,
+              "output_tokens": 31,
+              "total_tokens": 38,
+              "characters": 13
+            },
+            "source_start": 11295,
+            "source_end": 103834,
+            "tempo": 1.12087,
+            "start_sample": 326273,
+            "end_sample": 409007
+          }
+        ]
+      },
+      "voice_double": {
+        "cuts": [
+          8.520979166666667,
+          9.3685625,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4920,
+            "text": "双杀！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 17,
+              "total_tokens": 20,
+              "characters": 5
+            },
+            "source_start": 12331,
+            "source_end": 53015,
+            "tempo": 1,
+            "start_sample": 409007,
+            "end_sample": 449691
+          }
+        ]
+      },
+      "voice_triple": {
+        "cuts": [
+          9.3685625,
+          10.2941875,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4921,
+            "text": "三杀！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战至巅峰，振奋昂扬，迸发力量，重读数字，干脆有力。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 20,
+              "total_tokens": 23,
+              "characters": 5
+            },
+            "source_start": 12051,
+            "source_end": 56481,
+            "tempo": 1,
+            "start_sample": 449691,
+            "end_sample": 494121
+          }
+        ]
+      },
+      "voice_quadra": {
+        "cuts": [
+          10.2941875,
+          11.080166666666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4922,
+            "text": "四杀！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战至巅峰，振奋昂扬，迸发力量，重读数字，干脆有力。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 21,
+              "total_tokens": 24,
+              "characters": 5
+            },
+            "source_start": 25693,
+            "source_end": 63420,
+            "tempo": 1,
+            "start_sample": 494121,
+            "end_sample": 531848
+          }
+        ]
+      },
+      "voice_penta": {
+        "cuts": [
+          11.080166666666667,
+          12.566666666666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4923,
+            "text": "五杀！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战至巅峰，振奋昂扬，迸发力量，重读数字，干脆有力。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 26,
+              "total_tokens": 29,
+              "characters": 5
+            },
+            "source_start": 12869,
+            "source_end": 84221,
+            "tempo": 1,
+            "start_sample": 531848,
+            "end_sample": 603200
+          }
+        ]
+      },
+      "voice_shutdown": {
+        "cuts": [
+          12.566666666666666,
+          14.371875,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4924,
+            "text": "连杀终结！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 32,
+              "total_tokens": 37,
+              "characters": 9
+            },
+            "source_start": 9431,
+            "source_end": 108394,
+            "tempo": 1.14541,
+            "start_sample": 603200,
+            "end_sample": 689850
+          }
+        ]
+      },
+      "voice_wipe": {
+        "cuts": [
+          14.371875,
+          15.6826875,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4925,
+            "text": "敌方团灭！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 24,
+              "total_tokens": 29,
+              "characters": 9
+            },
+            "source_start": 11211,
+            "source_end": 74130,
+            "tempo": 1,
+            "start_sample": 689850,
+            "end_sample": 752769
+          }
+        ]
+      },
+      "voice_wiped": {
+        "cuts": [
+          15.6826875,
+          17.175958333333334,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4926,
+            "text": "我方团灭。",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。沉着克制，语调下落，坚定清楚，不拖长。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 26,
+              "total_tokens": 31,
+              "characters": 9
+            },
+            "source_start": 8699,
+            "source_end": 80376,
+            "tempo": 1,
+            "start_sample": 752769,
+            "end_sample": 824446
+          }
+        ]
+      },
+      "voice_tower": {
+        "cuts": [
+          17.175958333333334,
+          19.010395833333334,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4927,
+            "text": "我方防御塔遇袭！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战况紧急，立即示警，语气紧促有穿透力，避免尖叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 8,
+              "output_tokens": 29,
+              "total_tokens": 37,
+              "characters": 15
+            },
+            "source_start": 9275,
+            "source_end": 97328,
+            "tempo": 1,
+            "start_sample": 824446,
+            "end_sample": 912499
+          }
+        ]
+      },
+      "voice_fall": {
+        "cuts": [
+          19.010395833333334,
+          20.849208333333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4928,
+            "text": "我方防御塔失守！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。沉着克制，语调下落，坚定清楚，不拖长。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 8,
+              "output_tokens": 29,
+              "total_tokens": 37,
+              "characters": 15
+            },
+            "source_start": 8959,
+            "source_end": 97222,
+            "tempo": 1,
+            "start_sample": 912499,
+            "end_sample": 1000762
+          }
+        ]
+      },
+      "voice_push": {
+        "cuts": [
+          20.849208333333333,
+          22.350666666666665,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4929,
+            "text": "已攻破敌塔！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 6,
+              "output_tokens": 26,
+              "total_tokens": 32,
+              "characters": 11
+            },
+            "source_start": 12761,
+            "source_end": 84831,
+            "tempo": 1,
+            "start_sample": 1000762,
+            "end_sample": 1072832
+          }
+        ]
+      },
+      "voice_crystal": {
+        "cuts": [
+          22.350666666666665,
+          24.676083333333334,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4930,
+            "text": "水晶告急，速回防！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战况紧急，立即示警，语气紧促有穿透力，避免尖叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 9,
+              "output_tokens": 37,
+              "total_tokens": 46,
+              "characters": 16
+            },
+            "source_start": 13217,
+            "source_end": 124837,
+            "tempo": 1,
+            "start_sample": 1072832,
+            "end_sample": 1184452
+          }
+        ]
+      },
+      "voice_vein": {
+        "cuts": [
+          24.676083333333334,
+          26.301770833333332,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4931,
+            "text": "我方占领灵脉！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 7,
+              "output_tokens": 27,
+              "total_tokens": 34,
+              "characters": 13
+            },
+            "source_start": 8850,
+            "source_end": 86883,
+            "tempo": 1,
+            "start_sample": 1184452,
+            "end_sample": 1262485
+          }
+        ]
+      },
+      "voice_vein_lost": {
+        "cuts": [
+          26.301770833333332,
+          27.8296875,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4932,
+            "text": "敌方占领灵脉！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战况紧急，立即示警，语气紧促有穿透力，避免尖叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 7,
+              "output_tokens": 24,
+              "total_tokens": 31,
+              "characters": 13
+            },
+            "source_start": 1438,
+            "source_end": 74778,
+            "tempo": 1,
+            "start_sample": 1262485,
+            "end_sample": 1335825
+          }
+        ]
+      },
+      "voice_crab": {
+        "cuts": [
+          27.8296875,
+          30.19654166666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4933,
+            "text": "拿下裂隙蟹，准备攻城！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 11,
+              "output_tokens": 41,
+              "total_tokens": 52,
+              "characters": 20
+            },
+            "source_start": 13724,
+            "source_end": 140533,
+            "tempo": 1.11943,
+            "start_sample": 1335825,
+            "end_sample": 1449434
+          }
+        ]
+      },
+      "voice_azure": {
+        "cuts": [
+          30.19654166666667,
+          31.573604166666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4934,
+            "text": "凛锋加身！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 25,
+              "total_tokens": 30,
+              "characters": 9
+            },
+            "source_start": 10158,
+            "source_end": 76257,
+            "tempo": 1,
+            "start_sample": 1449434,
+            "end_sample": 1515533
+          }
+        ]
+      },
+      "voice_vermilion": {
+        "cuts": [
+          31.573604166666666,
+          32.82116666666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4935,
+            "text": "炎灵加身！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 23,
+              "total_tokens": 28,
+              "characters": 9
+            },
+            "source_start": 12938,
+            "source_end": 72821,
+            "tempo": 1,
+            "start_sample": 1515533,
+            "end_sample": 1575416
+          }
+        ]
+      },
+      "voice_gale": {
+        "cuts": [
+          32.82116666666667,
+          34.88364583333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4936,
+            "text": "御风加身！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 35,
+              "total_tokens": 40,
+              "characters": 9
+            },
+            "source_start": 12052,
+            "source_end": 111051,
+            "tempo": 1,
+            "start_sample": 1575416,
+            "end_sample": 1674415
+          }
+        ]
+      },
+      "voice_guard": {
+        "cuts": [
+          34.88364583333333,
+          36.20097916666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4937,
+            "text": "镇岳加身！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 22,
+              "total_tokens": 27,
+              "characters": 9
+            },
+            "source_start": 6085,
+            "source_end": 69317,
+            "tempo": 1,
+            "start_sample": 1674415,
+            "end_sample": 1737647
+          }
+        ]
+      },
+      "voice_victory": {
+        "cuts": [
+          36.20097916666667,
+          38.3446875,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4938,
+            "text": "此战，告捷！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。庄重宣告，前半句平稳，后半句坚定有力。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 6,
+              "output_tokens": 33,
+              "total_tokens": 39,
+              "characters": 10
+            },
+            "source_start": 6103,
+            "source_end": 109001,
+            "tempo": 1,
+            "start_sample": 1737647,
+            "end_sample": 1840545
+          }
+        ]
+      },
+      "voice_defeat": {
+        "cuts": [
+          38.3446875,
+          40.08275,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4939,
+            "text": "此战失利。",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。沉着克制，语调下落，坚定清楚，不拖长。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 28,
+              "total_tokens": 33,
+              "characters": 9
+            },
+            "source_start": 3954,
+            "source_end": 87381,
+            "tempo": 1,
+            "start_sample": 1840545,
+            "end_sample": 1923972
+          }
+        ]
+      },
+      "voice_draw": {
+        "cuts": [
+          40.08275,
+          42.669041666666665,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4940,
+            "text": "势均力敌，本场平局。",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。庄重宣告，前半句平稳，后半句坚定有力。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 10,
+              "output_tokens": 44,
+              "total_tokens": 54,
+              "characters": 18
+            },
+            "source_start": 5057,
+            "source_end": 147192,
+            "tempo": 1.14773,
+            "start_sample": 1923972,
+            "end_sample": 2048114
+          }
+        ]
+      },
+      "voice_second": {
+        "cuts": [
+          42.669041666666665,
+          43.77610416666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4941,
+            "text": "第二回合！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 20,
+              "total_tokens": 25,
+              "characters": 9
+            },
+            "source_start": 4458,
+            "source_end": 57597,
+            "tempo": 1,
+            "start_sample": 2048114,
+            "end_sample": 2101253
+          }
+        ]
+      },
+      "voice_rematch": {
+        "cuts": [
+          43.77610416666667,
+          45.4070625,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4942,
+            "text": "重赛，准备！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 6,
+              "output_tokens": 27,
+              "total_tokens": 33,
+              "characters": 10
+            },
+            "source_start": 12262,
+            "source_end": 90548,
+            "tempo": 1,
+            "start_sample": 2101253,
+            "end_sample": 2179539
+          }
+        ]
+      },
+      "voice_pause": {
+        "cuts": [
+          45.4070625,
+          46.731145833333336,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4943,
+            "text": "对局暂停。",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。战场短报，清楚坚定，压缩停顿。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 25,
+              "total_tokens": 30,
+              "characters": 9
+            },
+            "source_start": 12816,
+            "source_end": 76372,
+            "tempo": 1,
+            "start_sample": 2179539,
+            "end_sample": 2243095
+          }
+        ]
+      },
+      "voice_resume": {
+        "cuts": [
+          46.731145833333336,
+          47.944833333333335,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4944,
+            "text": "交锋继续！",
+            "instruction": "星穹斗场司仪，沉稳有威仪，中低女声，咬字清晰，干脆收尾。有力宣告战果，重音鲜明，利落上扬，不吼叫。",
+            "language_hints": [
+              "zh"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 22,
+              "total_tokens": 27,
+              "characters": 9
+            },
+            "source_start": 11434,
+            "source_end": 69691,
+            "tempo": 1,
+            "start_sample": 2243095,
+            "end_sample": 2301352
+          }
+        ]
+      }
+    },
+    "en_us": {
+      "voice_opening": {
+        "cuts": [
+          47.944833333333335,
+          50.781979166666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4912,
+            "text": "The stars align. Prepare for battle!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Solemn and majestic. Lift the final phrase.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 8,
+              "output_tokens": 42,
+              "total_tokens": 50,
+              "characters": 36
+            },
+            "source_start": 5176,
+            "source_end": 141359,
+            "tempo": 1,
+            "start_sample": 2301352,
+            "end_sample": 2437535
+          }
+        ]
+      },
+      "voice_three": {
+        "cuts": [
+          50.781979166666666,
+          51.17477083333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.1,
+            "seed": 4913,
+            "text": "Three!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Firm, staccato countdown. One short beat.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 7,
+              "total_tokens": 9,
+              "characters": 6
+            },
+            "source_start": 736,
+            "source_end": 19590,
+            "tempo": 1,
+            "start_sample": 2437535,
+            "end_sample": 2456389
+          }
+        ]
+      },
+      "voice_two": {
+        "cuts": [
+          51.17477083333333,
+          51.69920833333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.1,
+            "seed": 4913,
+            "text": "Two!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Firm, staccato countdown. One short beat.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 9,
+              "total_tokens": 11,
+              "characters": 4
+            },
+            "source_start": 1021,
+            "source_end": 26194,
+            "tempo": 1,
+            "start_sample": 2456389,
+            "end_sample": 2481562
+          }
+        ]
+      },
+      "voice_one": {
+        "cuts": [
+          51.69920833333333,
+          52.464708333333334,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.08,
+            "seed": 4952,
+            "text": "One!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. A single clipped beat to end a firm countdown. No drawn-out vowels.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 13,
+              "total_tokens": 15,
+              "characters": 4
+            },
+            "source_start": 1587,
+            "source_end": 39661,
+            "tempo": 1.01693,
+            "start_sample": 2481562,
+            "end_sample": 2518306
+          }
+        ]
+      },
+      "voice_start": {
+        "cuts": [
+          52.464708333333334,
+          53.15229166666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4916,
+            "text": "To battle!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 12,
+              "total_tokens": 15,
+              "characters": 10
+            },
+            "source_start": 1129,
+            "source_end": 34133,
+            "tempo": 1,
+            "start_sample": 2518306,
+            "end_sample": 2551310
+          }
+        ]
+      },
+      "voice_first": {
+        "cuts": [
+          53.15229166666666,
+          54.13275,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4917,
+            "text": "First blood!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 15,
+              "total_tokens": 18,
+              "characters": 12
+            },
+            "source_start": 925,
+            "source_end": 47987,
+            "tempo": 1,
+            "start_sample": 2551310,
+            "end_sample": 2598372
+          }
+        ]
+      },
+      "voice_kill": {
+        "cuts": [
+          54.13275,
+          55.45820833333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4918,
+            "text": "Enemy slain!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 20,
+              "total_tokens": 23,
+              "characters": 12
+            },
+            "source_start": 1172,
+            "source_end": 64794,
+            "tempo": 1,
+            "start_sample": 2598372,
+            "end_sample": 2661994
+          }
+        ]
+      },
+      "voice_loss": {
+        "cuts": [
+          55.45820833333333,
+          56.481,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4919,
+            "text": "Ally slain.",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Grave, composed and brief. A firm falling cadence.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 15,
+              "total_tokens": 19,
+              "characters": 11
+            },
+            "source_start": 968,
+            "source_end": 50062,
+            "tempo": 1,
+            "start_sample": 2661994,
+            "end_sample": 2711088
+          }
+        ]
+      },
+      "voice_double": {
+        "cuts": [
+          56.481,
+          57.6829375,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4920,
+            "text": "Double kill!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 17,
+              "total_tokens": 20,
+              "characters": 12
+            },
+            "source_start": 156,
+            "source_end": 57849,
+            "tempo": 1,
+            "start_sample": 2711088,
+            "end_sample": 2768781
+          }
+        ]
+      },
+      "voice_triple": {
+        "cuts": [
+          57.6829375,
+          58.972541666666665,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4921,
+            "text": "Triple kill!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Exhilarated and triumphant. Punch the first word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 19,
+              "total_tokens": 22,
+              "characters": 12
+            },
+            "source_start": 1131,
+            "source_end": 63032,
+            "tempo": 1,
+            "start_sample": 2768781,
+            "end_sample": 2830682
+          }
+        ]
+      },
+      "voice_quadra": {
+        "cuts": [
+          58.972541666666665,
+          59.840125,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4922,
+            "text": "Quadra kill!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Exhilarated and triumphant. Punch the first word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 14,
+              "total_tokens": 18,
+              "characters": 12
+            },
+            "source_start": 1152,
+            "source_end": 42796,
+            "tempo": 1,
+            "start_sample": 2830682,
+            "end_sample": 2872326
+          }
+        ]
+      },
+      "voice_penta": {
+        "cuts": [
+          59.840125,
+          60.702625,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4923,
+            "text": "Penta kill!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Exhilarated and triumphant. Punch the first word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 13,
+              "total_tokens": 17,
+              "characters": 11
+            },
+            "source_start": 638,
+            "source_end": 42038,
+            "tempo": 1,
+            "start_sample": 2872326,
+            "end_sample": 2913726
+          }
+        ]
+      },
+      "voice_shutdown": {
+        "cuts": [
+          60.702625,
+          61.6444375,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4924,
+            "text": "Shutdown!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 2,
+              "output_tokens": 21,
+              "total_tokens": 23,
+              "characters": 9
+            },
+            "source_start": 12283,
+            "source_end": 57490,
+            "tempo": 1,
+            "start_sample": 2913726,
+            "end_sample": 2958933
+          }
+        ]
+      },
+      "voice_wipe": {
+        "cuts": [
+          61.6444375,
+          63.480583333333335,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4925,
+            "text": "Enemy team wiped out!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 29,
+              "total_tokens": 34,
+              "characters": 21
+            },
+            "source_start": 6090,
+            "source_end": 94225,
+            "tempo": 1,
+            "start_sample": 2958933,
+            "end_sample": 3047068
+          }
+        ]
+      },
+      "voice_wiped": {
+        "cuts": [
+          63.480583333333335,
+          64.85775,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4926,
+            "text": "Your team has fallen.",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Grave, composed and brief. A firm falling cadence.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 19,
+              "total_tokens": 24,
+              "characters": 21
+            },
+            "source_start": 768,
+            "source_end": 66872,
+            "tempo": 1,
+            "start_sample": 3047068,
+            "end_sample": 3113172
+          }
+        ]
+      },
+      "voice_tower": {
+        "cuts": [
+          64.85775,
+          67.10004166666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4927,
+            "text": "Our tower is under attack!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Immediate tactical warning. Urgent, clear and commanding.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 6,
+              "output_tokens": 34,
+              "total_tokens": 40,
+              "characters": 26
+            },
+            "source_start": 5239,
+            "source_end": 114571,
+            "tempo": 1.02141,
+            "start_sample": 3113172,
+            "end_sample": 3220802
+          }
+        ]
+      },
+      "voice_fall": {
+        "cuts": [
+          67.10004166666667,
+          69.20464583333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4928,
+            "text": "Our tower has fallen!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Grave, composed and brief. A firm falling cadence.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 34,
+              "total_tokens": 39,
+              "characters": 21
+            },
+            "source_start": 4956,
+            "source_end": 110106,
+            "tempo": 1.04315,
+            "start_sample": 3220802,
+            "end_sample": 3321823
+          }
+        ]
+      },
+      "voice_push": {
+        "cuts": [
+          69.20464583333333,
+          71.1028125,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4929,
+            "text": "Enemy tower destroyed!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 30,
+              "total_tokens": 34,
+              "characters": 22
+            },
+            "source_start": 5395,
+            "source_end": 97108,
+            "tempo": 1.00562,
+            "start_sample": 3321823,
+            "end_sample": 3412935
+          }
+        ]
+      },
+      "voice_crystal": {
+        "cuts": [
+          71.1028125,
+          72.38725,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4930,
+            "text": "Defend our crystal!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Immediate tactical warning. Urgent, clear and commanding.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 18,
+              "total_tokens": 23,
+              "characters": 19
+            },
+            "source_start": 0,
+            "source_end": 61653,
+            "tempo": 1,
+            "start_sample": 3412935,
+            "end_sample": 3474588
+          }
+        ]
+      },
+      "voice_vein": {
+        "cuts": [
+          72.38725,
+          74.18260416666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4931,
+            "text": "Spirit vein secured!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 28,
+              "total_tokens": 32,
+              "characters": 20
+            },
+            "source_start": 3788,
+            "source_end": 89965,
+            "tempo": 1,
+            "start_sample": 3474588,
+            "end_sample": 3560765
+          }
+        ]
+      },
+      "voice_vein_lost": {
+        "cuts": [
+          74.18260416666666,
+          76.54197916666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4932,
+            "text": "The enemy claimed a spirit vein!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Immediate tactical warning. Urgent, clear and commanding.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 7,
+              "output_tokens": 38,
+              "total_tokens": 45,
+              "characters": 32
+            },
+            "source_start": 8581,
+            "source_end": 128236,
+            "tempo": 1.05628,
+            "start_sample": 3560765,
+            "end_sample": 3674015
+          }
+        ]
+      },
+      "voice_crab": {
+        "cuts": [
+          76.54197916666666,
+          78.1353125,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.08,
+            "seed": 4951,
+            "text": "Rift Crab secured!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk and confident. Stress the word Crab.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 28,
+              "total_tokens": 33,
+              "characters": 18
+            },
+            "source_start": 8807,
+            "source_end": 85287,
+            "tempo": 1,
+            "start_sample": 3674015,
+            "end_sample": 3750495
+          }
+        ]
+      },
+      "voice_azure": {
+        "cuts": [
+          78.1353125,
+          80.08914583333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4934,
+            "text": "Attack power increased!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 31,
+              "total_tokens": 35,
+              "characters": 23
+            },
+            "source_start": 5272,
+            "source_end": 99056,
+            "tempo": 1,
+            "start_sample": 3750495,
+            "end_sample": 3844279
+          }
+        ]
+      },
+      "voice_vermilion": {
+        "cuts": [
+          80.08914583333333,
+          81.92745833333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4935,
+            "text": "Spell power increased!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 30,
+              "total_tokens": 34,
+              "characters": 22
+            },
+            "source_start": 3508,
+            "source_end": 91747,
+            "tempo": 1,
+            "start_sample": 3844279,
+            "end_sample": 3932518
+          }
+        ]
+      },
+      "voice_gale": {
+        "cuts": [
+          81.92745833333333,
+          83.59220833333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4936,
+            "text": "Speed increased!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 27,
+              "total_tokens": 30,
+              "characters": 16
+            },
+            "source_start": 4880,
+            "source_end": 84788,
+            "tempo": 1,
+            "start_sample": 3932518,
+            "end_sample": 4012426
+          }
+        ]
+      },
+      "voice_guard": {
+        "cuts": [
+          83.59220833333333,
+          85.7623125,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4937,
+            "text": "Damage resistance increased!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 4,
+              "output_tokens": 37,
+              "total_tokens": 41,
+              "characters": 28
+            },
+            "source_start": 15557,
+            "source_end": 119722,
+            "tempo": 1,
+            "start_sample": 4012426,
+            "end_sample": 4116591
+          }
+        ]
+      },
+      "voice_victory": {
+        "cuts": [
+          85.7623125,
+          86.56958333333333,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4938,
+            "text": "Victory!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Solemn and majestic. Lift the final phrase.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 12,
+              "total_tokens": 15,
+              "characters": 8
+            },
+            "source_start": 1688,
+            "source_end": 40437,
+            "tempo": 1,
+            "start_sample": 4116591,
+            "end_sample": 4155340
+          }
+        ]
+      },
+      "voice_defeat": {
+        "cuts": [
+          86.56958333333333,
+          87.1333125,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4939,
+            "text": "Defeat.",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Grave, composed and brief. A firm falling cadence.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 11,
+              "total_tokens": 14,
+              "characters": 7
+            },
+            "source_start": 100,
+            "source_end": 27159,
+            "tempo": 1,
+            "start_sample": 4155340,
+            "end_sample": 4182399
+          }
+        ]
+      },
+      "voice_draw": {
+        "cuts": [
+          87.1333125,
+          89.31854166666666,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4940,
+            "text": "The battle ends in a draw.",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Solemn and majestic. Lift the final phrase.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 7,
+              "output_tokens": 36,
+              "total_tokens": 43,
+              "characters": 26
+            },
+            "source_start": 15035,
+            "source_end": 119926,
+            "tempo": 1,
+            "start_sample": 4182399,
+            "end_sample": 4287290
+          }
+        ]
+      },
+      "voice_second": {
+        "cuts": [
+          89.31854166666666,
+          90.56410416666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4941,
+            "text": "Round two!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 19,
+              "total_tokens": 22,
+              "characters": 10
+            },
+            "source_start": 2136,
+            "source_end": 61923,
+            "tempo": 1,
+            "start_sample": 4287290,
+            "end_sample": 4347077
+          }
+        ]
+      },
+      "voice_rematch": {
+        "cuts": [
+          90.56410416666667,
+          92.42685416666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4942,
+            "text": "Prepare for the rematch!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 5,
+              "output_tokens": 29,
+              "total_tokens": 34,
+              "characters": 24
+            },
+            "source_start": 5611,
+            "source_end": 95023,
+            "tempo": 1,
+            "start_sample": 4347077,
+            "end_sample": 4436489
+          }
+        ]
+      },
+      "voice_pause": {
+        "cuts": [
+          92.42685416666667,
+          93.911875,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4943,
+            "text": "Match paused.",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Brisk tactical report, concise and assured.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 25,
+              "total_tokens": 28,
+              "characters": 13
+            },
+            "source_start": 8526,
+            "source_end": 79807,
+            "tempo": 1,
+            "start_sample": 4436489,
+            "end_sample": 4507770
+          }
+        ]
+      },
+      "voice_resume": {
+        "cuts": [
+          93.911875,
+          94.70110416666667,
+          0.007,
+          0.02
+        ],
+        "takes": [
+          {
+            "speaker": "duel_announcer",
+            "format": "wav",
+            "sample_rate": 48000,
+            "volume": 50,
+            "pitch": 1,
+            "rate": 1.04,
+            "seed": 4944,
+            "text": "Fight on!",
+            "instruction": "A poised arena herald. Resonant low female register, precise diction, crisp finish. Project with controlled excitement. Stress the key word.",
+            "language_hints": [
+              "en"
+            ],
+            "usage": {
+              "input_tokens": 3,
+              "output_tokens": 13,
+              "total_tokens": 16,
+              "characters": 9
+            },
+            "source_start": 961,
+            "source_end": 38844,
+            "tempo": 1,
+            "start_sample": 4507770,
+            "end_sample": 4545653
+          }
+        ]
+      }
+    }
+  }
+}

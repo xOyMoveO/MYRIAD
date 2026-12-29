@@ -18,15 +18,25 @@ public final class InterfaceAudioChecks {
         verify("402-SKIP-CLEAR", player.active(801) == null);
         verify("402-URGENT", player.offer(TRIPLE, "triple", 810, 810)
                 && player.offer(CRYSTAL, "crystal", 900, 900) && !player.offer(CRYSTAL, "crystal", 920, 920)
-                && !player.offer(PENTA, "penta", 940, 940) && player.active(4199) == CRYSTAL
-                && player.active(4200) == null);
+                && !player.offer(PENTA, "penta", 940, 940) && player.active(3499) == CRYSTAL
+                && player.active(3500) == null && !player.offer(CRYSTAL, "crystal", 3600, 3600));
         verify("402-EXPIRE", !player.offer(DOUBLE, "double", 1000, 4800));
         verify("408-KILL-CHANNEL", FIRST.killNotice() && KILL.killNotice() && DOUBLE.killNotice()
                 && TRIPLE.killNotice() && QUADRA.killNotice() && PENTA.killNotice()
                 && !TOWER.killNotice() && !CRYSTAL.killNotice() && !FALL.killNotice()
                 && !VICTORY.killNotice() && !MVP.killNotice() && !START.killNotice());
-        verify("402-FIRST", AudioPolicy.kill(1, true) == FIRST && AudioPolicy.kill(1, false) == KILL
-                && AudioPolicy.kill(5, false) == PENTA);
+        verify("402-FIRST", AudioPolicy.kill(1, true, false, false, true) == FIRST
+                && AudioPolicy.kill(1, false, false, false, true) == KILL
+                && AudioPolicy.kill(1, false, false, false, false) == LOSS
+                && AudioPolicy.kill(1, false, true, false, false) == SHUTDOWN
+                && AudioPolicy.kill(5, false, false, false, true) == PENTA
+                && AudioPolicy.kill(3, false, true, true, true) == WIPE
+                && AudioPolicy.kill(3, false, true, true, false) == WIPED);
+        verify("COUNTDOWN", "three".equals(AudioPolicy.count(60)) && "two".equals(AudioPolicy.count(40))
+                && "one".equals(AudioPolicy.count(20)) && AudioPolicy.count(0) == null && AudioPolicy.count(59) == null);
+        verify("RESULT-PRIORITY", player.offer(WIPE, "wipe", 4800, 4800)
+                && player.offer(DEFEAT, "defeat", 4801, 4801) && !player.offer(FALL, "fall", 4802, 4802));
+        player.reset();
         String caption = AudioPolicy.caption("界🌙".repeat(110));
         verify("402-CAPTION", caption.codePointCount(0, caption.length()) == 144
                 && !Character.isHighSurrogate(caption.charAt(caption.length() - 2))

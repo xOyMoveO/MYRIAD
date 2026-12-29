@@ -15,3 +15,10 @@ and cue sheet are in art_source/interface-audio/duel_voice.{flac,json}.
 Each clip is trimmed and levelled. The longer calls were adjusted to fit
 their caption windows while retaining pitch. All 29 game assets are mono
 48 kHz Vorbis. No runtime cloud service is required.
+
+The same voice performs the 33 additional bilingual pairs under
+sounds/announcement/ and sounds/dialogue_en/announcement/. These calls
+cover regular matches, shared countdowns and additional round states.
+The edited mono 48 kHz master and cue sheet are in
+art_source/interface-audio/announcer.{flac,json}. The same Beijing model
+was used with original scripts and delivery instructions.

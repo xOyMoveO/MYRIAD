@@ -1,6 +1,7 @@
 package com.myriad.client.duel;
 
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.audio.InterfaceAudio;
 import com.myriad.game.duel.DuelView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -15,10 +16,8 @@ import net.minecraft.util.RandomSource;
 /** Only a transition between two authoritative, visible snapshots may trigger a one-shot. */
 public final class DuelAudio {
     private static DuelView previous;
-    private static SoundInstance voice, crowd, gong;
+    private static SoundInstance crowd, gong;
     private static Stands stands;
-    private static Component subtitle;
-    private static int remaining;
 
     private DuelAudio() {}
 
@@ -30,13 +29,15 @@ public final class DuelAudio {
         Option.DUEL_VOLUME.set(before >= 100 ? 0 : (before / 20 + 1) * 20);
         return volumeLabel();
     }
-    public static Component caption() { return subtitle; }
+    public static Component caption() { return InterfaceAudio.duelCaption(); }
 
     private static SoundEvent event(String path) {
         return SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("myriad", "duel_" + path));
     }
     public static SoundEvent announcement(String key) {
-        boolean english = Minecraft.getInstance().getLanguageManager().getSelected().startsWith("en_");
+        return announcement(key, com.myriad.client.audio.SettingsAudio.englishVoice());
+    }
+    public static SoundEvent announcement(String key, boolean english) {
         return event((english ? "en_" : "zh_") + key);
     }
     private static SoundInstance play(SoundInstance last, SoundEvent event, float gain) {
@@ -48,9 +49,14 @@ public final class DuelAudio {
         return next;
     }
     private static void line(String key) {
-        subtitle = Component.translatable("myriad.duel.voice." + key);
-        remaining = 53;
-        voice = play(voice, announcement(key), .009f * Option.DUEL_VOLUME.value());
+        InterfaceAudio.duel(key, true);
+    }
+
+    // Snapshots arrive every other tick. Handle both parities and never replay a missed digit.
+    private static void count(DuelView old, DuelView next, boolean changed) {
+        int boundary = Math.ceilDiv(next.ticks(), 20) * 20;
+        if (next.ticks() > 0 && boundary - next.ticks() <= 1 && (changed || old.ticks() > boundary))
+            InterfaceAudio.countdown(boundary, true);
     }
 
     public static void accept(DuelView next) {
@@ -60,14 +66,27 @@ public final class DuelAudio {
         }
         var old = previous;
         previous = next;
-        if (old == null || old.spectating() != next.spectating() || "PAUSE".equals(old.phase())
-                || "RESUME".equals(old.phase())) return;
+        if (old == null || old.spectating() != next.spectating()) return;
         boolean changed = !old.phase().equals(next.phase());
+        if (next.phase().equals("PAUSE")) {
+            if (changed) InterfaceAudio.duel("pause", false);
+            return;
+        }
+        if (next.phase().equals("RESUME") || next.phase().equals("COUNTDOWN")) {
+            count(old, next, changed);
+            return;
+        }
+        if (old.phase().equals("RESUME")) {
+            if (next.phase().equals("FIGHT")) InterfaceAudio.duel("resume", false);
+            return;
+        }
         switch (next.phase()) {
             case "PREPARE" -> {
                 if (!changed) return;
                 if (next.bout() == 1) line("intro");
-                else if (!next.replay() && next.self().score() == 1 && next.rival().score() == 1) line("decider");
+                else if (next.replay()) InterfaceAudio.duel("rematch", false);
+                else if (next.self().score() == 1 && next.rival().score() == 1) line("decider");
+                else InterfaceAudio.duel("second", false);
             }
             case "FIGHT" -> {
                 if ("COUNTDOWN".equals(old.phase())) {
@@ -100,12 +119,7 @@ public final class DuelAudio {
     }
     public static void tick() {
         if (previous == null) return;
-        if (remaining > 0 && --remaining == 0) subtitle = null;
         var sounds = Minecraft.getInstance().getSoundManager();
-        if (!Option.DUEL_VOLUME.on() && voice != null) {
-            sounds.stop(voice);
-            voice = null;
-        }
         boolean active = !previous.phase().equals("PICK") && !previous.phase().equals("PAUSE");
         if (!active && stands != null) {
             sounds.stop(stands);
@@ -117,14 +131,12 @@ public final class DuelAudio {
     }
     public static void reset() {
         previous = null;
-        subtitle = null;
-        remaining = 0;
+        InterfaceAudio.stopDuel();
         var engine = Minecraft.getInstance().getSoundManager();
-        if (voice != null) engine.stop(voice);
         if (crowd != null) engine.stop(crowd);
         if (gong != null) engine.stop(gong);
         if (stands != null) engine.stop(stands);
-        voice = crowd = gong = stands = null;
+        crowd = gong = stands = null;
     }
     private static final class Stands extends AbstractTickableSoundInstance {
         Stands() {

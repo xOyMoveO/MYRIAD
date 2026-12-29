@@ -84,8 +84,8 @@ final class KillFeedClientChecks {
         feed.receive(wipe, A, 10002, 3, true, callbacks::add);
         h.assertTrue(feed.focus().kill().equals(wipe) && feed.size() == 2 && callbacks.size() == 17,
                 "Wipe flag takes one highlight without duplicate actions");
-        h.assertTrue(feed.poll(10100, true).kill().equals(shutdown) && feed.poll(10101, true) == null,
-                "A visual flag does not enqueue a second sound");
+        h.assertTrue(feed.poll(10100, true).kill().equals(wipe) && feed.poll(10101, true) == null,
+                "A wipe wins the merge window without a second sound");
         for (String key : new String[]{"crystal_under_attack", "tower_under_attack"}) {
             var warning = MatchMessages.style(MatchMessages.Tone.WARNING, Component.translatable("message.myriad." + key));
             h.assertTrue(KillAnnouncementOverlay.buildingWarning(warning), "Styled building warning " + key);

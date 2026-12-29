@@ -82,7 +82,7 @@
 | [#397](https://github.com/xOyMoveO/MYRIAD/issues/397) | 8 | 0 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮状态条。满员 15 秒确认，组队不拆分，退排保序。 | QueueProof、arena_fixture、ai_lobby_arbitration。双端实测少人提议、组队和跨页退排。 | 满员 6/10 端确认、拒绝或超时、掉线与沟通待测。少人提议不覆盖满员确认。 |
 | [#398](https://github.com/xOyMoveO/MYRIAD/issues/398) | 8 | 2 | 0 | [#411](https://github.com/xOyMoveO/MYRIAD/pull/411)、[#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 图鉴、构筑、亮选、轮选和静态图解。对峙显示模式和实有席位。 | 20 角 160 候选、阵容断言与 1v1 双端。 | 缺高清原画和同模式实际地图身份。跨阵营亮选需至少三席验证。构筑只推荐，不含技能演示。 |
 | [#399](https://github.com/xOyMoveO/MYRIAD/issues/399) | 13 | 6 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮首领和建筑反馈。保留 [#413](https://github.com/xOyMoveO/MYRIAD/pull/413)、[#414](https://github.com/xOyMoveO/MYRIAD/pull/414)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#416](https://github.com/xOyMoveO/MYRIAD/pull/416)、[#418](https://github.com/xOyMoveO/MYRIAD/pull/418) 的键位、命中、击杀、地图和来袭方向。 | 协议 69 战斗夹具与本轮目标栏断言。早期[回应](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/map/ack-pilot-00.png)和[三杀](https://github.com/xOyMoveO/MYRIAD/blob/8bbd6105992b5365244b1758dfc52e4f5ed2ee4b/art_source/experience/kills/triple-pilot.png)来自各自版本。 | 塔和水晶另有樱隙实测，首领遮挡与远距细节待验。全角色状态、雾罩与团战信息密度需复核。 |
-| [#400](https://github.com/xOyMoveO/MYRIAD/issues/400) | 4 | 3 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 两段各 100 刻，胜负冻结后 100 刻返厅。 | arena_fixture、match_assists、双端少人实机，含备战回执和离泉拦截。 | 正式地图镜头、实机重连、平局、无责重开和管理员终止的收益核对待补。 |
+| [#400](https://github.com/xOyMoveO/MYRIAD/issues/400) | 4 | 3 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 开场 100 刻，六席 3v3 泉水备战 200 刻，其余常规局 100 刻，胜负冻结后 100 刻返厅。 | arena_fixture、match_assists、双端少人实机，含备战回执和离泉拦截。 | 正式地图镜头、实机重连、平局、无责重开和管理员终止的收益核对待补。 |
 | [#401](https://github.com/xOyMoveO/MYRIAD/issues/401) | 7 | 5 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 与本轮伤害来源对比、事件详情。提供荣誉、历史、导出、点赞、再排。 | match_assists、ResultArchiveChecks、ResultMetricsChecks。短局与六席合成战报分开。 | 缺按技能拆分的伤害。自然长局评级、点赞、再组队和导出隐私需人验。 |
 | [#402](https://github.com/xOyMoveO/MYRIAD/issues/402) | 0 | 4 | 0 | [#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#415](https://github.com/xOyMoveO/MYRIAD/pull/415)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 原创音乐、音效、角色语音、抢占与字幕。 | [声音清单](../../art_source/interface-audio/README.md)含 9 段音乐、7 个音效、20 席的 60 个界面事件均有中英文录音与字幕。 | 缺中文战局播报，部分击杀保留英文。音色、混音、连续操作和静音需听审。 |
 | [#403](https://github.com/xOyMoveO/MYRIAD/issues/403) | 2 | 6 | 1 | [#411](https://github.com/xOyMoveO/MYRIAD/pull/411)、[#412](https://github.com/xOyMoveO/MYRIAD/pull/412)、[#417](https://github.com/xOyMoveO/MYRIAD/pull/417)、[#419](https://github.com/xOyMoveO/MYRIAD/pull/419)、[#420](https://github.com/xOyMoveO/MYRIAD/pull/420) 原生接入、协议协商、参与范围、旧偏好迁移与回退。 | 早期普通服与联动夹具、标题和设置多比例、协议 69 局部 CPU 采样。 | 正式团战 CPU/GPU、整帧对照、输入响应、长期资源稳定性、低配、真实次元之界和第三方组合待验。 |
@@ -303,7 +303,7 @@
 | Q84 | #399 | 06 | 改造 | 已接入 | `KillAnnouncementOverlay` 和 `KillAnnouncementPayload` 处理首杀、连杀、终结和团灭，建筑告警走现有事件 | 服务端事件顺序 | 首杀至五杀叠加建筑告警，检查优先级与归属 | 部分（kill_announcements、kill_feed） | 部分（#415·双端三杀） | 待验 |
 | Q86 | #399 | 03、06 | 改造 | 已接入 | `HudProfiles`、`HudProfilesScreen` 与 `HudEditorScreen` 管理四预设、导入导出、撤销和透明度 | 旧 HUD 偏好文件 | 加载旧布局，拖动缩放后导出、还原、撤销和重做 | 部分（training_ui、BattleProbe） | 部分（经典对照·配置迁移） | 待验 |
 
-## [#400 五秒运镜、五秒泉水备战与结局](https://github.com/xOyMoveO/MYRIAD/issues/400)
+## [#400 五秒运镜、泉水备战与结局](https://github.com/xOyMoveO/MYRIAD/issues/400)
 
 | Q | 主责 | 画面 | 能力 | 实现 | 当前路径及缺口 | 依赖 | 复测场景 | 自动 | 实机 | 人工 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -337,7 +337,7 @@
 | Q | 主责 | 画面 | 能力 | 实现 | 当前路径及缺口 | 依赖 | 复测场景 | 自动 | 实机 | 人工 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Q13 | #402 | 01、03、04、08 | 新增 | 部分 | `InterfaceAudio` 与 `AudioPolicy` 限制扫过叠音，部分控件仍沿用原声 | 声音母版与音量设置 | 连续横扫按钮、连点确认并切静音 | 部分（声音检查） | 待验 | 待验 |
-| Q85 | #402 | 06、08 | 新增 | 部分 | `InterfaceAudio` 与 `AudioPolicy` 处理字幕、过期和抢占。中文播报录音未齐，缺录音时按字幕规则处理 | 音源、音量与公开事件 | 首杀和水晶警报相继发生，静音后复核字幕 | 部分（声音检查） | 待验 | 待验 |
+| Q85 | #402 | 06、08 | 新增 | 部分 | `InterfaceAudio` 与 `AudioPolicy` 处理字幕、过期和抢占。双语司仪覆盖常规局及星穹斗场，静音时按字幕规则显示 | 音源、音量与公开事件 | 首杀和水晶警报相继发生，静音后复核字幕 | 部分（声音检查） | 待验 | 待验 |
 | Q116 | #402 | 全流程 | 新增 | 部分 | `MatchBgm` 统一场景曲目与切场，主题变体和重复进入的听感待验 | 原创音频母版与分类音量 | 标题到赛后连续切场，检查主曲重复、淡入淡出和静音 | 部分（声音检查） | 待验 | 待验 |
 | Q117 | #402 | 05、08 | 新增 | 部分 | `InterfaceAudio` 支持选中、锁定和 MVP 语音与双语字幕，20 席三类事件均有双语录音，实际切场与连续操作待验 | 角色语音与本地语言 | 快速换人、跳过、断线再进，核对角色和字幕 | 部分（声音检查） | 待验 | 待验 |
 

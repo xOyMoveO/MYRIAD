@@ -141,8 +141,40 @@ def voice_edits(definitions: dict):
                     spoken = spoken.rstrip(".")
                 assert spoken == subtitle.replace("’", "'"), (key, spoken, subtitle)
                 yield f"voices/{role}", clip, ASSETS / "sounds" / (prefix + base + ".ogg")
-    assert {key for key in definitions if key.startswith(ENGLISH)} == {
+    assert {key for key in definitions if key.startswith(ENGLISH) and not key in announcer_keys()} == {
         key for key in expected if key.startswith(ENGLISH)}, "unexpected localized voice"
+
+
+def announcer_keys():
+    return {ENGLISH + "voice_" + name for name in (
+        "opening three two one start first kill loss double triple quadra penta shutdown wipe wiped "
+        "tower fall push crystal vein vein_lost crab azure vermilion gale guard victory defeat draw "
+        "second rematch pause resume").split()}
+
+
+def announcer_edits(definitions: dict):
+    manifest = json.loads((SOURCE / "announcer.json").read_text(encoding="utf-8"))
+    duel = json.loads((SOURCE / "duel_voice.json").read_text(encoding="utf-8"))
+    for field in ("model", "region", "sample_rate", "speakers"):
+        assert manifest[field] == duel[field], field
+    cursor = 0
+    for lang, prefix in (("zh_cn", ""), ("en_us", ENGLISH)):
+        labels = json.loads((ASSETS / "lang" / (lang + ".json")).read_text(encoding="utf-8"))
+        clips = manifest["clips"][lang]
+        assert {ENGLISH + event for event in clips} == announcer_keys()
+        for event, clip in clips.items():
+            name = event.removeprefix("voice_")
+            key = "voice.myriad." + name
+            path = prefix + "announcement/" + name
+            assert definitions[prefix + event] == {"subtitle": key, "sounds": ["myriad:" + path]}, event
+            take, = clip["takes"]
+            assert take["speaker"] == "duel_announcer" and take["text"] == labels[key], event
+            assert take["language_hints"] == [lang[:2]] and take["instruction"]
+            start, end, _, _ = clip["cuts"]
+            assert 0 < end - start <= (.85 if name in ("three", "two", "one") else 3.1), event
+            assert round(start * RATE) == cursor == take["start_sample"] and round(end * RATE) == take["end_sample"]
+            cursor = take["end_sample"]
+            yield "announcer", clip, ASSETS / "sounds" / (path + ".ogg")
 
 
 def duel_voice_edits(definitions: dict):
@@ -189,7 +221,7 @@ def main() -> None:
         DEST.mkdir(parents=True, exist_ok=True)
     files = set()
     reels = [("music", "bgm_astral_", 2), ("sfx", "ui_astral_", 1), ("heart", "ui_astral_", 1)]
-    voices = [*voice_edits(definitions), *duel_voice_edits(definitions)]
+    voices = [*voice_edits(definitions), *duel_voice_edits(definitions), *announcer_edits(definitions)]
     for source, clip, path in voices:
         cuts = clip["cuts"]
         if not args.check:

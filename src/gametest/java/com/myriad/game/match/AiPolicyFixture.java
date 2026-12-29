@@ -90,13 +90,13 @@ public final class AiPolicyFixture {
                 gm.tick(server, time);
                 AiMatchRuntime.tickServer(server, time);
                 long left = gm.queuePreparationDeadline() - time;
-                if (left == 101 || left == 100 || left == 1) {
+                if (left == 201 || left == 200 || left == 1) {
                     boundaries++;
                     suite.check(AiMatchRuntime.aiPlayers().size() == 6, "six live participants at each boundary");
                     for (var bot : AiMatchRuntime.aiPlayers()) checkPreparation(suite, gm, bot, left);
                 }
             }
-            suite.check(boundaries == 3 && gm.getPhase() == GameManager.Phase.PLAYING, "5 + 5 seconds then PLAYING");
+            suite.check(boundaries == 3 && gm.getPhase() == GameManager.Phase.PLAYING, "5 + 10 seconds then PLAYING");
             for (var bot : AiMatchRuntime.aiPlayers()) checkLoadout(suite, bot);
             var fixture = new AiPolicyFixture(suite, time);
             for (var id : heroes) {
@@ -133,19 +133,19 @@ public final class AiPolicyFixture {
         var brain = (AiTacticalBrain) AiMatchRuntime.controller(bot.getUUID());
         var actions = AiMatchTelemetry.actions(bot.getUUID());
         var gateway = AiActionGateway.INSTANCE;
-        suite.check(gm.canPrepare(bot) == (left <= 100) && data.openingPurseClaimed() == (left <= 100),
-                "the official fountain and purse window starts with 100 ticks left");
+        suite.check(gm.canPrepare(bot) == (left <= 200) && data.openingPurseClaimed() == (left <= 200),
+                "the official fountain and purse window starts with 200 ticks left");
         suite.check(brain.reactionBuffer().latestAvailable() == null && brain.microEvaluations() == 0
                         && brain.macroEvaluations() == 0 && bot.getLastClientMoveIntent().lengthSqr() == 0
                         && actions.basics() == 0 && actions.skills() == 0
                         && !gateway.basicAttack(bot).accepted() && !gateway.castSkill(bot, 0).accepted(),
                 "no early movement, targeting, attack or cast: " + data.getCharacterId());
-        if (left == 101) {
+        if (left == 201) {
             suite.check(!gateway.buyAttribute(bot, "defense").accepted()
                             && !gateway.learnOrUpgradeSkill(bot, AiProgressionManager
                                     .buildFor(CharacterType.byId(data.getCharacterId()), false).passiveId()).accepted(),
                     "opening lock blocks manual progress requests");
-        } else if (left == 100) {
+        } else if (left == 200) {
             var home = bot.position();
             try {
                 bot.setPos(home.add(20, 0, 0));
@@ -156,9 +156,9 @@ public final class AiPolicyFixture {
                 bot.setPos(home);
             }
         }
-        if (left >= 100) {
+        if (left >= 200) {
             suite.check(actions.skillsLearned() == 0 && actions.attributesBought() == 0
-                            && data.getGold() == (left == 100 ? PlayerData.OPENING_PURSE_GOLD : 0),
+                            && data.getGold() == (left == 200 ? PlayerData.OPENING_PURSE_GOLD : 0),
                     "no spending before the first planning slot");
         } else {
             checkLoadout(suite, bot);
