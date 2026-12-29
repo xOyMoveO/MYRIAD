@@ -237,7 +237,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.SHUANGBING.get())) {
             if (ClientPreferences.Option.HANZE_COSMETICS.on()) {
-                renderHanze(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderHanze(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.YUNSHENG_BELL.get())) {
             if (ClientPreferences.Option.YUNSHENG_COSMETICS.on()) {
@@ -773,9 +773,10 @@ public final class HeroGarbRenderer {
     // =========================================================================
     private static void renderHanze(
             PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
-            boolean local, boolean reduced, double distance,
+            float partial, boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.SHUANGBING.get(), "hanze_garb_", stack, out, light);
+        var directive = com.myriad.client.firstperson.hand.FrostStaffPoseTracker.garbFor(p, partial);
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
 
@@ -785,23 +786,24 @@ public final class HeroGarbRenderer {
         boolean shielded;
         if (local) {
             var pd = ClientDataHolder.get();
-            wallActive = ClientDataHolder.buffTicks(IceBarriers.BUFF_WALL) > 0;
+            wallActive = ClientDataHolder.buffTicks(IceBarriers.BUFF_WALL) > 0 || directive.barrierWeight() > 0.25f;
             bastionActive = ClientDataHolder.buffTicks(IceBarriers.BUFF_BASTION) > 0;
-            uaActive = ClientDataHolder.buffTicks("g2_hanze_ua_recast") > 0 || f.ultWeight() > 0.05f;
-            shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.05f;
+            uaActive = ClientDataHolder.buffTicks("g2_hanze_ua_recast") > 0 || f.ultWeight() > 0.05f || directive.ultWeight() > 0.25f;
+            shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.05f || directive.barrierWeight() > 0.25f;
         } else {
             var sample = EnemyHealthBars.visible(p);
-            wallActive = false;
+            wallActive = directive.barrierWeight() > 0.25f;
             bastionActive = false;
-            uaActive = f.ultWeight() > 0.05f;
-            shielded = (sample != null && sample.shield() > 0.5f) || f.guardWeight() > 0.05f;
+            uaActive = f.ultWeight() > 0.05f || directive.ultWeight() > 0.25f;
+            shielded = (sample != null && sample.shield() > 0.5f) || f.guardWeight() > 0.05f || directive.barrierWeight() > 0.25f;
         }
 
         float motion = reduced ? 0f : 1f;
         float t = reduced ? 0f : f.clock();
+        float runFactor = Math.max(f.speed(), directive.sprintWeight());
 
         if (!hasHelmet) {
-            float hairPitch = 0.06f + motion * (0.28f * f.speed() + 0.14f * f.land() + 0.12f * f.stop()
+            float hairPitch = 0.06f + motion * (0.28f * runFactor + 0.14f * f.land() + 0.12f * f.stop()
                     + 0.03f * (float) Math.sin(t * 0.18f));
             float hairRoll = motion * (f.ribbonLag() * 0.24f);
             kit.part(model.head, "hair", 0f, -5.5f, 3.5f, hairPitch, 0f, hairRoll, 1f, 1f);
@@ -810,46 +812,49 @@ public final class HeroGarbRenderer {
         // Iconic tall glacial-navy collar & crystalline clasp on torso.
         kit.part(model.body, "collar", 0f, 0.5f, 0f, 0f, 0f, 0f, 1f, 1f);
 
-        // Multi-instance dynamic floating glacial crystal shards (4 default, 6 on R-A 千里冰封 / R-B 玄冬壁垒).
-        int crystalCount = (uaActive || bastionActive) ? 6 : 4;
-        float guardOrbit = Math.max(f.guardWeight(), shielded ? 0.78f : 0f);
-        float implode = f.chargeWeight();
-        float explode = f.burstWeight();
+        // Multi-instance dynamic floating glacial crystal shards (4 default, 6 on R-A / R-B / inspect bloom).
+        int crystalCount = (uaActive || bastionActive || directive.inspectWeight() > 0.35f) ? 6 : 4;
+        float guardOrbit = Math.max(Math.max(f.guardWeight(), directive.barrierWeight()), shielded ? 0.78f : 0f);
+        float implode = Math.max(f.chargeWeight(), directive.chargeWeight());
+        float explode = Math.max(f.burstWeight(), directive.burstWeight());
+        float lanceAim = Math.max(f.dashWeight(), directive.lanceWeight());
+        float inspOrbit = directive.inspectWeight();
 
         for (int i = 0; i < crystalCount; i++) {
             float phase = i * 1.45f;
             float bob = reduced ? 0f : 0.65f * (float) Math.sin(t * 0.14f + phase);
-            float selfSpin = reduced ? i * 0.6f : t * (0.06f + 0.16f * implode + 0.08f * (uaActive ? 1f : 0f)) + phase;
+            float selfSpin = reduced ? i * 0.6f : t * (0.06f + 0.20f * implode + 0.09f * (uaActive ? 1f : 0f) + 0.10f * inspOrbit) + phase;
 
             float px, py, pz, pitch, yaw, roll;
-            if (guardOrbit > 0.35f || uaActive) {
-                // Shielded / R-A 千里冰封 / R-B 玄冬壁垒: wide hexagonal orbital frost crystal ring clearing pauldrons & cloak!
-                double ang = (reduced ? 0.0 : t * (uaActive ? 0.11 : 0.085)) + i * (Math.PI * 2.0 / crystalCount);
-                float orbitR = (uaActive ? 11.8f : 10.6f) + 1.4f * explode - 2.6f * implode;
+            if (guardOrbit > 0.35f || uaActive || inspOrbit > 0.25f) {
+                // Shielded / R-A 千里冰封 / R-B 玄冬壁垒 / 检视环舞: wide hexagonal orbital frost crystal ring.
+                double ang = (reduced ? 0.0 : t * (uaActive ? 0.12 : (inspOrbit > 0.25f ? 0.10 : 0.085)))
+                        + i * (Math.PI * 2.0 / crystalCount);
+                float orbitR = (uaActive ? 12.0f : (inspOrbit > 0.25f ? 9.8f : 10.6f)) + 1.6f * explode - 2.8f * implode;
                 px = (float) (Math.cos(ang) * orbitR);
                 pz = (float) (Math.sin(ang) * orbitR);
-                py = 2.8f + bob + (i % 2 == 0 ? -1.1f : 1.1f);
-                pitch = 0.14f * (float) Math.sin(ang) - 0.65f * f.dashWeight();
+                py = 2.6f + bob + (i % 2 == 0 ? -1.1f : 1.1f) - 1.2f * inspOrbit;
+                pitch = 0.14f * (float) Math.sin(ang) - 0.80f * lanceAim;
                 yaw = selfSpin;
                 roll = 0.12f * (float) Math.cos(ang);
             } else {
                 // Default asymmetric crystalline wing cluster cleanly framing outside pauldrons & cloak!
                 float side = (i % 2 == 0) ? -1f : 1f;
                 int tier = i / 2; // 0 = upper outer, 1 = lower outer
-                float spread = (tier == 0 ? 9.8f : 7.6f) * (1f - 0.55f * implode + 0.32f * explode);
+                float spread = (tier == 0 ? 9.8f : 7.6f) * (1f - 0.58f * implode + 0.36f * explode);
                 px = side * spread + motion * f.ribbonLag() * 1.1f;
-                py = (tier == 0 ? -1.8f : 5.2f) + bob;
-                pz = (tier == 0 ? 5.6f : 5.8f) + 1.0f * explode - 1.2f * implode;
+                py = (tier == 0 ? -1.8f : 5.2f) + bob - 1.0f * lanceAim;
+                pz = (tier == 0 ? 5.6f : 5.8f) + 1.2f * explode - 1.6f * implode - 2.4f * lanceAim;
                 // Aim crystal spears forward when casting Q 冰锥术 / E-B 裂冰长棱!
-                pitch = -1.15f * f.dashWeight() + motion * 0.18f * f.speed();
+                pitch = -1.32f * lanceAim + motion * 0.22f * runFactor;
                 yaw = selfSpin;
-                roll = side * ((tier == 0 ? 0.34f : 0.24f) + 0.18f * explode);
+                roll = side * ((tier == 0 ? 0.34f : 0.24f) + 0.20f * explode);
             }
-            float sc = (i % 2 == 0 ? 0.88f : 0.74f) + 0.12f * explode + (uaActive ? 0.08f : 0f);
+            float sc = (i % 2 == 0 ? 0.88f : 0.74f) + 0.14f * explode + (uaActive ? 0.08f : 0f);
             kit.part(model.body, "crystal", px, py, pz, pitch, yaw, roll, sc, sc);
         }
 
-        float cloakPitch = 0.08f + motion * (0.46f * f.speed() + 0.22f * f.stop()
+        float cloakPitch = 0.08f + motion * (0.50f * runFactor + 0.22f * f.stop()
                 + 0.16f * f.land() - 0.14f * f.vertical() + 0.04f * (float) Math.sin(t * 0.16f));
         float cloakRoll = motion * (f.capeLag() * 0.26f);
         kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);

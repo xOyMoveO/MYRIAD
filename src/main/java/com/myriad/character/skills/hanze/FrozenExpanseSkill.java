@@ -5,6 +5,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.StaffHandCues;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModSounds;
 import java.util.HashMap;
@@ -66,15 +68,18 @@ public final class FrozenExpanseSkill extends AbilitySkill {
     }
 
     @Override public void recast(Cast c) {
+        WeaponPosePayload.play(c.player, Move.RECAST_LIFT, 12);
         FrostShatter.resolveBlast(() -> shatterExpanse(c, c.memory().count));
     }
 
     @Override public void selectionPose(Cast c, boolean active) {
         StaffHandCues.select(c, active);
+        WeaponPosePayload.play(c.player, active ? Move.FOLLOW_READY : Move.RELAX, 12);
     }
 
     @Override public void release(Cast c) {
         StaffHandCues.release(c);
+        WeaponPosePayload.play(c.player, Move.IAI_SWEEP, 14);
         Vec3 at = c.point;
         var m = c.memory();
         int token = ++m.count;
@@ -139,6 +144,7 @@ public final class FrozenExpanseSkill extends AbilitySkill {
         AbilityVisuals.burst(c, at, RADIUS);
         AbilityVisuals.seal(c, at, RADIUS, false);
         if (detonated) {
+            WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
             c.player.level().playSound(null, at.x, at.y + 0.8, at.z,
                     ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get(), SoundSource.PLAYERS, 0.9f, 0.88f);
         }

@@ -10,6 +10,8 @@ import com.myriad.character.ability.StaffHandCues;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.combat.ProjectileBasicAttack;
 import com.myriad.combat.SkillTargets;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +57,7 @@ public final class GlacierLanceSkill extends AbilitySkill {
 
     @Override public void release(Cast c) {
         StaffHandCues.release(c);
+        WeaponPosePayload.aimed(c.player, Move.PURSUE, 12, c.forward(1));
         launchLance(c);
     }
 
@@ -106,6 +109,7 @@ public final class GlacierLanceSkill extends AbilitySkill {
                 var barrierMuzzle = IceBarriers.firstFriendlyHit(c.player, launchEye, muzzle.end(), HIT_RADIUS * 0.5);
                 if (barrierMuzzle != null && hitBarriers.add(barrierMuzzle.id)) {
                     IceBarriers.shatter(c, barrierMuzzle, shotgunDir, true, wallDmg, null);
+                    WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
                 }
                 if (muzzle.blocked()) {
                     AbilityVisuals.flight(c, launchEye, muzzle.end(), stepIndex[0], false, visual);
@@ -126,6 +130,7 @@ public final class GlacierLanceSkill extends AbilitySkill {
             var barrier = IceBarriers.firstFriendlyHit(c.player, pos[0], end, HIT_RADIUS * 0.5);
             if (barrier != null && hitBarriers.add(barrier.id)) {
                 IceBarriers.shatter(c, barrier, shotgunDir, true, wallDmg, null);
+                WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
             }
 
             record HitTarget(LivingEntity target, Vec3 point, double distSqr) {}
@@ -148,9 +153,11 @@ public final class GlacierLanceSkill extends AbilitySkill {
                     float critDmg = baseDmg * 2.0f + FrostShatter.paBonusDamage(c);
                     c.damage(target, critDmg, DAMAGE.kind());
                     sprayBehindShotgun(c, target, shotgunDir, baseDmg * CONE_RATIO);
+                    WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
                 } else {
                     FrostShatter.damageThen(c, target, baseDmg, DAMAGE.kind(), true,
                             () -> FrostShatter.addStacks(c, target, 1));
+                    WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
                 }
             }
 

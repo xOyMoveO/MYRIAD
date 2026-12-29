@@ -186,6 +186,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.JieView.tick();
             com.myriad.client.firstperson.QianyaView.tick();
             com.myriad.client.firstperson.dagger.OperaView.tick();
+            com.myriad.client.firstperson.hand.FrostStaffView.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.intro.TrialClient.tick(client);
@@ -581,6 +582,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (com.myriad.client.firstperson.heavy.FlameDaoView.render(event)) return;
         if (com.myriad.client.firstperson.hand.WindBladeView.render(event)) return;
         if (com.myriad.client.firstperson.hand.InkFlagView.render(event)) return;
+        if (com.myriad.client.firstperson.hand.FrostStaffView.render(event)) return;
         if (com.myriad.client.firstperson.hand.StaffHandView.render(event)) return;
         if (com.myriad.client.firstperson.blade.LingyuanHandView.render(event)) return;
         if (com.myriad.client.firstperson.hand.WarSpiritHandView.render(event)) return;
@@ -1012,7 +1014,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "chixiao" -> com.myriad.client.firstperson.hand.WarSpiritHandView.inspect();
                 case "tianxing" -> com.myriad.client.firstperson.ranged.ThunderSwordView.inspect();
                 case "lingyuan" -> com.myriad.client.firstperson.blade.LingyuanHandView.inspect();
-                case "hanze" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
+                case "hanze" -> com.myriad.client.firstperson.hand.FrostStaffView.inspect();
                 case "qingluo" -> com.myriad.client.firstperson.hand.StaffHandView.inspect();
                 case "xuanchen" -> com.myriad.client.firstperson.hand.InkFlagView.inspect();
                 case "yike" -> com.myriad.client.firstperson.ranged.YikeWeaponView.inspect();

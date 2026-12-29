@@ -5,6 +5,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.StaffHandCues;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import java.util.List;
 import java.util.Map;
 
@@ -48,14 +50,19 @@ public final class WinterBastionSkill extends AbilitySkill {
 
     @Override public void release(Cast c) {
         StaffHandCues.release(c);
+        WeaponPosePayload.play(c.player, Move.DOME, 15);
         float shield = SHIELD.value(c);
         c.shield(c.player, shield, SHIELD_TICKS);
         for (var ally : c.allies(c.player.position(), ALLY_RADIUS)) {
             if (ally != c.player) c.shield(ally, shield, SHIELD_TICKS);
         }
         float dmg = DAMAGE.value(c);
-        for (var t : c.enemies(c.player.position(), ENEMY_RADIUS)) {
+        var enemies = c.enemies(c.player.position(), ENEMY_RADIUS);
+        for (var t : enemies) {
             FrostShatter.damageThen(c, t, dmg, DAMAGE.kind(), true, () -> FrostShatter.directBrittleFreeze(c, t));
+        }
+        if (!enemies.isEmpty()) {
+            WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);
         }
         IceBarriers.spawnBastion(c, c.player.position(), c.forward(1));
         AbilityVisuals.burst(c, c.player.position(), ENEMY_RADIUS);
