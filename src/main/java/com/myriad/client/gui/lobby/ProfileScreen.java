@@ -64,8 +64,8 @@ public final class ProfileScreen extends PanelScreen {
         read.load(archive.read(),minecraft,items->{
             games=items;
             recent=PlayerContacts.recent(items);
-            rebuildWidgets();
-        },ex->{failed=true;rebuildWidgets();});
+            dirty=true;
+        },ex->{failed=true;dirty=true;});
     }
     private void poll(int index) {
         if(index==0) {incoming.clear();request=++sequence;}

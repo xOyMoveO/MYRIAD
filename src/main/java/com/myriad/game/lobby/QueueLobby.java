@@ -479,6 +479,10 @@ public final class QueueLobby {
         ensureMode(server);
         GameManager manager = GameManager.get();
         long now = server.overworld().getGameTime();
+        if ("practice_stats".equals(request.action())) {
+            com.myriad.game.training.PracticeStats.handle(player,request.value(),request.token());
+            return;
+        }
         if ("party_people".equals(request.action())) {
             if (!manager.isParticipant(player.getUUID())) {
                 int page;
@@ -546,7 +550,7 @@ public final class QueueLobby {
                     queue.deadline = now + PROPOSAL_TICKS;
                 }
             }
-            case "join", "requeue", "leave", "train", "return", "spectate", "stop_spectating" -> {
+            case "join", "requeue", "leave", "train", "practice", "return", "spectate", "stop_spectating" -> {
                 if (before.participant() || request.token() != before.queueToken()) break;
                 switch (request.action()) {
                     case "join", "requeue" -> {
@@ -563,7 +567,20 @@ public final class QueueLobby {
                         actionTokens.remove(player.getUUID());
                     }
                     case "train" -> {
-                        if (!before.training() && TrainingGround.enter(player)) actionTokens.remove(player.getUUID());
+                        var intent=com.myriad.character.CharacterType.byId(request.value());
+                        if(!request.value().isEmpty()&&intent==null)break;
+                        if(!before.training()){
+                            if(!TrainingGround.enter(player))break;
+                            actionTokens.remove(player.getUUID());
+                        }
+                        if(!request.value().isEmpty()&&TrainingGround.isTraining(player))
+                            com.myriad.character.CharacterActions.chooseCharacter(player,intent);
+                    }
+                    case "practice" -> {
+                        if(before.training()){
+                            boolean ok=com.myriad.game.training.PracticeLab.action(player,request.value());
+                            player.sendSystemMessage(Component.translatable(ok?"myriad.lab.applied":"myriad.lab.rejected"));
+                        }
                     }
                     case "return" -> {
                         if (before.training()) TrainingGround.leave(player);

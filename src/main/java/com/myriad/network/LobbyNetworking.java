@@ -169,6 +169,8 @@ public final class LobbyNetworking {
         PayloadTypeRegistry.clientboundPlay().register(PartyStatePayload.TYPE, PartyStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Snapshot.TYPE, Snapshot.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(WatchInfo.TYPE, WatchInfo.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.myriad.network.payload.PracticeReport.TYPE,
+                com.myriad.network.payload.PracticeReport.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(JoinResult.TYPE, JoinResult.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(AiLobbyActionPayload.TYPE, AiLobbyActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AiLobbySnapshotPayload.TYPE, AiLobbySnapshotPayload.CODEC);

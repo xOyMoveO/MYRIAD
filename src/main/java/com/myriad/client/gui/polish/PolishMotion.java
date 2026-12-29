@@ -16,7 +16,7 @@ public enum PolishMotion {
     }
 
     public static boolean reduced() {
-        return MenuMotion.reducedMotion() || !Astral.motion() || Option.FLASH_LIMIT.on();
+        return PageArt.lightweight() || MenuMotion.reducedMotion() || !Astral.motion() || Option.FLASH_LIMIT.on();
     }
 
     public float progress(long startedAtMs) {

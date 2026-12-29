@@ -230,3 +230,9 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 
 - 使用既有 BattleSevenClientChecks 的合成战斗，焚诀站立、固定低血量。两种模式均使用同一地图和镜头。依次切至原版、完整、完整、原版。日志的 `classic` 表示原版界面模式，现在两种模式均使用经典战斗布局。每段丢弃 16 帧，记录 60 帧，输出 `[MYRIAD-HUD]`。每种模式取一次截图。另检查战斗图鉴与坠入虚空后的阵亡等待。
 - 时间取自 `HudOverlay.extractRenderState` 的入口和返回，包含该层内部的同步处理。没有计入其他独立图层、GPU、呈现和输入延迟。此处比较同一提交中的两种显示模式。正式团战与改造前版本的热稳态对照、平均帧率和低帧仍需另测。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_ARCHIVE_MATRIX=1` 运行 `dev-session.py smoke`，将依次检查从大厅进入图鉴、七页导航、返回收藏墙和 4:3 缩放。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页与退出恢复。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览与两笔回执，并采集英文小窗和宽屏。

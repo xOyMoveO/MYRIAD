@@ -94,7 +94,7 @@ final class UiPolishCapture {
         context.waitTicks(10);
         shot(context, "06-settings-keys");
 
-        // 3. Offline Full 3D Hero Preview (HeroArchiveScreen Tab 4) for 4 distinct heroes + spin motion
+        // 3. Offline Full 3D Hero Preview (HeroArchiveScreen model tab) for 4 distinct heroes + spin motion
         captureHeroModel(context, CharacterType.TIANXING, "07-hero-tianxing", true);
         captureHeroModel(context, CharacterType.CHIXIAO, "08-hero-chixiao", false);
         captureHeroModel(context, CharacterType.JIE, "09-hero-jie", false);
@@ -171,7 +171,7 @@ final class UiPolishCapture {
             try {
                 var tabField = HeroArchiveScreen.class.getDeclaredField("tab");
                 tabField.setAccessible(true);
-                tabField.setInt(archive, 4);
+                tabField.setInt(archive, 5);
                 archive.resize(archive.width, archive.height);
             } catch (Exception e) {
                 throw new RuntimeException(e);

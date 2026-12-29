@@ -50,6 +50,7 @@ public record ProgressAction(long sequence, String role, String id, int previous
         }
         // Deliver the authority's snapshot before acknowledging even a stale quote or a rejection.
         if (!applied) PlayerDataProvider.syncToClient(player);
+        else com.myriad.game.training.PracticeStats.applied(player,id);
         Packets.sendToPlayer(player, new Receipt(sequence, applied));
         return applied;
     }
