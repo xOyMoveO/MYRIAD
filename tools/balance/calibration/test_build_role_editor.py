@@ -36,7 +36,7 @@ class EditorChecks(unittest.TestCase):
                                 "edge": {"value": {"handle": .6, "third": 1.15, "rift": 1.3}}},
                 "skills": []}
         result = editor.role_data(role, {"character.myriad.jie": "听虚·界"})
-        self.assertEqual(result["basicAttack"], {"id": "scythe", "spellScaling": None})
+        self.assertEqual(result["basicAttack"], {"id": "scythe", "spellScaling": None, "physicalScaling": 1})
         role["basicAttack"]["rawDamage"]["value"] = 65 * .6
         with self.assertRaises(ValueError):
             editor.role_data(role, {"character.myriad.jie": "听虚·界"})
@@ -97,6 +97,16 @@ class EditorSnapshotChecks(unittest.TestCase):
                     elif effect["rule"]["status"] in {"defined", "zero"}:
                         self.assertTrue(any(p == key or p.startswith(key + ".") for p in keys)
                                         or any(f["id"] == key for f in data["formulas"]), effect["id"])
+
+    def test_first_hit_and_ranked_parameters(self):
+        for hero, scale, skill, keys in (
+                ("huzuo", .8, "huzuo_duet", {"twins.r1.interval", "twins.r5.interval"}),
+                ("qinuo", .15, "qinuo_authorize", {"orbit.r1.flat", "orbit.r5.flat"})):
+            self.assertAlmostEqual(self.roles[hero]["basicAttack"]["physicalScaling"], scale)
+            self.assertTrue(keys.issubset(p["id"] for p in self.skills[skill]["params"]))
+
+        exit_rule = next(p for p in self.skills["qinuo_armor"]["params"] if p["id"] == "orbit.r1.exitOnShieldLoss")
+        self.assertEqual((exit_rule["type"], exit_rule["value"]), ("text", "true"))
 
     def test_stack_and_array_units(self):
         def params(skill):

@@ -7,6 +7,7 @@ import com.myriad.client.ClientAssertions;
 import com.myriad.client.gui.lobby.HeroJournal;
 import com.myriad.network.payload.UiFeedbackPayload.ShopAccess;
 import java.util.Map;
+import java.util.Set;
 
 public final class BuildStepsChecks {
     private BuildStepsChecks() {}
@@ -15,6 +16,28 @@ public final class BuildStepsChecks {
         var access = new ShopAccess(true, true);
         for (var hero : CharacterType.playableValues()) {
             for (var plan : HeroJournal.get().battlePlans(hero.getId())) {
+                if (plan.slot() < 0) {
+                    var spec = AttributeSpecializations.fromAction(plan.specialty());
+                    var stats = Set.of(plan.primary(), plan.secondary());
+                    h.assertTrue(spec != null && spec.attribute.equals(plan.primary()), "Matching specialty " + plan);
+                    switch (hero) {
+                        case QINGLUO, YUNSHENG -> {
+                            h.assertTrue(!stats.contains("strength"), "Magic support basic " + plan);
+                            if (plan.slot() == -2) h.assertTrue(spec == AttributeSpecializations.Option.BLESSING,
+                                    "Mainstream support amplifies allied healing and shields " + plan);
+                        }
+                        case HANZE, YIKE, XUANCHEN, KEHENG, LINGYUAN ->
+                                h.assertTrue(!stats.contains("strength"), "Spell scaling " + plan);
+                        case FENJUE, HUZUO -> h.assertTrue(!stats.contains("wisdom")
+                                && (plan.slot() != -2 || plan.primary().equals("strength")), "Physical scaling " + plan);
+                        default -> {}
+                    }
+                    if (hero == CharacterType.FENJUE || hero == CharacterType.QINUO)
+                        h.assertTrue(spec != AttributeSpecializations.Option.BREATH, "No mana regeneration " + plan);
+                    var quote = BuildSteps.quote(plan, 20, 0, 10000, Map.of(), Map.of(), access, false, .0025);
+                    h.assertTrue(quote.actions().stream().filter(step -> step.id().equals(plan.specialty())
+                            && step.previous() == 4 && step.price() == 0).count() == 1, "One free specialty " + plan);
+                }
                 var all = BuildSteps.quote(plan, 20, 20, 0, Map.of(), Map.of(), ShopAccess.NONE, false, .0025);
                 h.assertTrue(all.actions().stream().map(BuildSteps.Step::id).toList().equals(plan.route()),
                         "All skill ranks follow the archive " + plan.name());

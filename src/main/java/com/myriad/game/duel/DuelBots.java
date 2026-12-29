@@ -1,5 +1,6 @@
 package com.myriad.game.duel;
 
+import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.Faction;
@@ -111,7 +112,8 @@ public final class DuelBots {
         for (int index : new int[]{primary, primary, secondary, flex, 5, 4, 2}) {
             build = build.edit("attr+" + index);
         }
-        int[] choices = {policy.strengthSpec().choice, policy.wisdomSpec().choice, policy.speedSpec().choice,
+        // Blessing never amplifies the caster's own healing or shields in a duel.
+        int[] choices = {policy.strengthSpec().choice, Option.MAGIC_PIERCE.choice, policy.speedSpec().choice,
                 adapt ? (magic ? 2 : 1) : policy.defenseSpec().choice, policy.cooldownSpec().choice};
         for (int i = 0; i < choices.length; ++i) {
             if (build.attribute(i) >= 4) build = build.edit("spec" + i + ":" + choices[i]);

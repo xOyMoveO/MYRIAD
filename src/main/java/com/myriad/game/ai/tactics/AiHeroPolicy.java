@@ -101,15 +101,16 @@ abstract class AiHeroPolicy {
         if (!branches.matches("[AB]{3}")) throw new IllegalArgumentException(branches);
         String id = hero.getId();
         var attributes = List.of(stats);
-        boolean durable = attributes.indexOf("defense") == 0;
+        // Only teammate support benefits from Blessing. Keheng's shields are personal.
+        boolean allySupport = hero == CharacterType.YUNSHENG || (hero == CharacterType.XUANCHEN && b);
         return new AiProgressionManager.HeroBuild(id + (b ? "_b" : "_a"),
                 FirstGroupSkills.node(id, branches.charAt(0) - 'A').getId(),
                 FirstGroupSkills.node(id, 2).getId(), FirstGroupSkills.node(id, 3).getId(),
                 FirstGroupSkills.node(id, 4 + branches.charAt(1) - 'A').getId(),
                 FirstGroupSkills.node(id, 6 + branches.charAt(2) - 'A').getId(), attributes,
                 b ? Option.PURSUIT : Option.ARMOR_PIERCE,
-                durable ? Option.BLESSING : Option.MAGIC_PIERCE,
+                allySupport ? Option.BLESSING : Option.MAGIC_PIERCE,
                 b ? Option.LIGHTFOOT : Option.FLURRY,
-                b ? Option.SPIRIT_ARMOR : Option.STEELBONE, b ? Option.BREATH : Option.COMBO);
+                b ? Option.SPIRIT_ARMOR : Option.STEELBONE, b && hero != CharacterType.QINUO ? Option.BREATH : Option.COMBO);
     }
 }

@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
 import com.myriad.client.ClientAssertions;
 import com.myriad.game.duel.DuelBuild;
@@ -20,12 +21,14 @@ public final class DuelBuildClientChecks {
             h.assertTrue(journal.preferredSlot(role) == -1 && journal.battlePlans(role).size() == 3,
                     "Three official choices with no saved slot " + role);
             for (int i = 0; i < 3; i++) {
-                var plan = HeroPlans.official(role, i);
+                var plan = HeroPlans.official(role, i, true);
                 var route = HeroPlans.route(role, plan);
                 var draft = DuelBuildScreen.fromPlan(role, plan);
                 h.assertTrue(draft != null && draft.hero() == hero && draft.branches() == plan.branches()
                         && draft.pointsLeft() == 0 && draft.remaining() >= 0 && draft.supply(plan.supply()) == 1,
                         "Legal arena preset " + role + " / " + i);
+                h.assertTrue(draft.specialization(1) != Option.BLESSING.choice,
+                        "Solo recommendations cannot amplify teammate support " + role + " / " + i);
                 for (int slot = 0; slot < 4; slot++) {
                     String skill = draft.node(slot).getId();
                     long rank = route.subList(1, DuelBuild.LEVEL + 1).stream().filter(skill::equals).count();
@@ -33,6 +36,9 @@ public final class DuelBuildClientChecks {
                 }
             }
         }
+        var personal = HeroPlans.official("qingluo", 1);
+        h.assertTrue(DuelBuildScreen.fromPlan("qingluo", personal).specialization(1) == Option.BLESSING.choice,
+                "An explicit personal choice survives preview even in a duel");
         for (int i = 0; i < HeroJournal.SLOTS; i++) {
             var plan = new HeroJournal.Plan("Slot " + i, i % 8, 0, 3, 2, i % 5, i % 6, "personal", false);
             journal.select("shuo", i, plan);

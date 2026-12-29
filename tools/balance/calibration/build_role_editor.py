@@ -75,6 +75,8 @@ def parameter(key, value, rule):
     if unit == "ticks":
         value = [v / 20 for v in value] if isinstance(value, list) else value / 20
         unit = "action_seconds" if rule["clock"] == "action_tick" else "seconds"
+    if isinstance(value, bool):
+        value = json.dumps(value)
     if isinstance(value, list):
         value = " / ".join(format(v, ".7g") for v in value)
     return dict(id=key, label=rule["condition"], value=value, unit=unit, origUnit=rule["unit"],
@@ -93,8 +95,11 @@ def parameters(key, value, rule):
         for field, amount in value.items():
             yield from parameters(key + "." + identifier(field), amount, rule)
     elif isinstance(value, list) and value and isinstance(value[0], dict):
-        for item in value:
-            yield from parameters(f"{key}.r{item['rank']}", item, rule)
+        # Twin and orbit rule sets are ordered from rank one. Stance subrules carry
+        # their own rank, including zero for free skills.
+        for index, item in enumerate(value, 1):
+            rank = item.get("rank", index) if rule.get("unit") == "rule_set" else item["rank"]
+            yield from parameters(f"{key}.r{rank}", item, rule)
     else:
         yield parameter(key, value, rule)
 
@@ -147,9 +152,14 @@ def role_data(role, lang):
     attrs = {k: attribute(v) for k, v in role["attributes"].items()}
     attack = role["basicAttack"]
     ratio = attack.get("spellScaling", {}).get("value")
-    if attack["id"] not in {"vanilla_melee", "bow", "cannon", "magic_bullet", "scythe"}:
+    if attack["id"] == "opera_twins":
+        physical = attack["forms"]["value"]["zuo"][0]
+    elif attack["id"] == "orbit_rifle":
+        physical = attack["forms"]["value"]["RAPID"]["physicalScale"]
+    elif attack["id"] in {"vanilla_melee", "bow", "cannon", "magic_bullet", "scythe"}:
+        physical = attack.get("physicalScaling", {}).get("value", 1)
+    else:
         raise ValueError(f"Unsupported basic attack {name}")
-    physical = attack.get("physicalScaling", {}).get("value", 1)
     expected = attrs["physicalAttack"]["base"] * (ratio / .5 if ratio is not None else physical)
     if not math.isclose(expected, attack["rawDamage"]["value"], abs_tol=1e-5):
         raise ValueError(f"Check level-one basic attack formula for {name}")

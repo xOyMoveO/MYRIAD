@@ -1,5 +1,6 @@
 package com.myriad.game.match;
 
+import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
@@ -90,6 +91,12 @@ public final class AiMacroAndHeroRosterChecks {
                     AiProgressionManager.buildFor(hero, true).legalSkillIds()), hero + " has two distinct builds");
             for (boolean buildB : new boolean[]{false, true}) {
                 var build = AiProgressionManager.buildFor(hero, buildB);
+                if (hero == CharacterType.QINGLUO || hero == CharacterType.YUNSHENG)
+                    suite.check(build.wisdomSpec() == Option.BLESSING, hero + " amplifies teammate support");
+                if (hero == CharacterType.KEHENG)
+                    suite.check(build.wisdomSpec() == Option.MAGIC_PIERCE, "Personal shields cannot use Blessing");
+                if (hero == CharacterType.FENJUE || hero == CharacterType.QINUO)
+                    suite.check(build.cooldownSpec() == Option.COMBO, hero + " uses no mana");
                 suite.check(build.legalSkillIds().stream().distinct().count() == 5, hero.getId() + " has 5 distinct skills");
                 for (String skillId : build.legalSkillIds()) {
                     var skill = FirstGroupSkills.byId(skillId);

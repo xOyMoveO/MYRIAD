@@ -62,10 +62,10 @@ class SupportReplayChecks(unittest.TestCase):
             trial = self.one_skill("qingluo", "g2_qingluo_ma", defaults=defaults, extra=extra, rules=rules)
             shields = [e for e in trial.events if e["event"] == "shield" and e["target"] == "primary"]
             self.assertEqual([s["tick"] for s in shields], [4, 24, 44, 64, 84])
-            full = 80 + 25 * 6 + .35 * (30 + 15 * 19 + 20 * 4)
+            full = 60 + 14 * 6 + .20 * (30 + 15 * 19 + 20 * 4)
             left = total = 0
             for i, hit in enumerate(hits):
-                shield = max(left, full if old or not i else full * .6)
+                shield = max(left, full if old or not i else full * .4)
                 self.assertAlmostEqual(shields[i]["activeShieldHp"], shield)
                 absorbed = min(shield, hit / 3.35)
                 left = shield - absorbed
@@ -78,7 +78,7 @@ class SupportReplayChecks(unittest.TestCase):
         pulses = [e for e in trial.events if e["event"] == "heal" and e["target"] == "primary"]
         self.assertEqual([e["tick"] for e in pulses], [40, 60, 80, 100])  # 4-tick point + 16-tick windup
         for e in pulses:
-            self.assertAlmostEqual(e["nominalHp"], (48 + 2 * 20 + .25 * trial.stats["total_spell"]) * 1.5)
+            self.assertAlmostEqual(e["nominalHp"], (36 + 2 * 15 + .1875 * trial.stats["total_spell"]) * 1.5)
         self.assertEqual(sum(e.get("label") == "dual_resonance" for e in trial.events), 1)
 
     def test_ink_volley_and_passage_are_separate(self):

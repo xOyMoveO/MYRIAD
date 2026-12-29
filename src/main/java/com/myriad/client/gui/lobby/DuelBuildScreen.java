@@ -258,7 +258,7 @@ public final class DuelBuildScreen extends PanelScreen {
     private void plans() {
         String role = draft.hero().getId();
         for (int i = 0; i < 3; i++) {
-            var plan = HeroPlans.official(role, i);
+            var plan = HeroPlans.official(role, i, true);
             planButton(role, plan, "official" + i, x + w * i / 3, row(1), w / 3 - 2, plan.name());
         }
         var journal = HeroJournal.get();

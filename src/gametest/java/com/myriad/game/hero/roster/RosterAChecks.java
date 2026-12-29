@@ -160,9 +160,9 @@ public final class RosterAChecks {
                 Map.entry("g2_qingluo_n2",63.5),Map.entry("g2_chixiao_n1",88.0),Map.entry("g2_chixiao_n2",55.0),
                 Map.entry("g2_chixiao_mb",85.0),Map.entry("g2_chixiao_ua",165.0));
         if(expected.containsKey(id))h.assertTrue(Math.abs(10000-f.minEnemy-expected.get(id))<.02,"Exact baseline damage: "+id);
-        var shields=Map.of("g1_xuanchen_n2",88.5,"g1_xuanchen_mb",70.5,"g2_qingluo_ma",67.875,"g2_qingluo_mb",122.1,"g2_qingluo_ub",156.0,"g2_chixiao_ub",220.0);
+        var shields=Map.of("g1_xuanchen_n2",88.5,"g1_xuanchen_mb",70.5,"g2_qingluo_ma",66.0,"g2_qingluo_mb",119.7,"g2_qingluo_ub",156.0,"g2_chixiao_ub",220.0);
         if(shields.containsKey(id))h.assertTrue(Math.abs(f.maxShield-shields.get(id))<.02,"Exact baseline shield: "+id);
-        var heals=Map.of("g2_qingluo_n1",63.3,"g2_qingluo_n2",84.01875,"g2_qingluo_mb",75.6,"g2_qingluo_ua",367.3125,"g2_qingluo_ub",79.8);
+        var heals=Map.of("g2_qingluo_n1",58.5,"g2_qingluo_n2",82.14375,"g2_qingluo_mb",70.8,"g2_qingluo_ua",367.3125,"g2_qingluo_ub",79.8);
         if(heals.containsKey(id))h.assertTrue(Math.abs(f.maxHeal-4000-heals.get(id))<.02,"Exact baseline healing including real-time pulses: "+id+" got="+(f.maxHeal-4000)+" exp="+heals.get(id));
         if(id.equals("shuo_canyue"))h.assertTrue(f.recasts==2,"Both paid-free CanYue follow-ups use the registered input receiver");
         if(id.equals("g2_chixiao_n2"))h.assertTrue(f.actor.player.position().distanceTo(f.origin)>7,"Soul Pursuit dashes forward 7.5 blocks with no return recast");
@@ -215,12 +215,12 @@ public final class RosterAChecks {
                     h.assertTrue(Math.abs(10000-f.enemy.player.getHealth()-64)<.02,"Seal Resonance adds exactly 44 for a second distinct skill transaction");
                 }
                 case "g2_qingluo_pa" -> {
-                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1031.0)<.02,"Kind Herbalist adds 21.0 to actual low-health allied healing");
-                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1041.0)<.02,"Kind Herbalist internal cooldown prevents a second bonus");
+                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1029.5)<.02,"Kind Herbalist adds 19.5 to actual low-health allied healing");
+                    first.heal(f.ally.player,10);h.assertTrue(Math.abs(f.ally.player.getHealth()-1039.5)<.02,"Kind Herbalist internal cooldown prevents a second bonus");
                 }
                 case "g2_qingluo_pb" -> {
                     first.damage(f.enemy.player,10,DamageCalc.Kind.MAGIC);first.heal(f.ally.player,10);
-                    h.assertTrue(Math.abs(f.ally.player.getHealth()-1023.95)<.02&&d.getBuff(passive.getId()+"_ready")==0,"Herbal Essence consumes one effective-hit stack for exactly 13.95 bonus healing");
+                    h.assertTrue(Math.abs(f.ally.player.getHealth()-1023.05)<.02&&d.getBuff(passive.getId()+"_ready")==0,"Herbal Essence consumes one effective-hit stack for exactly 13.05 bonus healing");
                 }
                 case "g2_chixiao_pa" -> {
                     ChixiaoValor.setValor(p,60);f.enemy.player.setPos(f.origin.add(0,0,2));

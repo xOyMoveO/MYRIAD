@@ -101,9 +101,10 @@ public final class QingluoAcceptanceChecks {
             float qBefore = evAlly1.getHealth();
             castSkill(evPa, 2);
             float qEffective = evAlly1.getHealth() - qBefore;
-            float qNominal = 70f; // rank 1 base Q heal (spell power 0 at level 1)
+            var q = FirstGroupSkills.node("qingluo", 2);
+            float qNominal = q.supportAmounts().getFirst().value(AbilityRuntime.context(evPa, q));
             float qOverflow = Math.max(0f, qNominal - qEffective);
-            h.assertTrue(Math.abs(qEffective - 30f) < 0.5f && qOverflow >= 35f,
+            h.assertTrue(Math.abs(qEffective - 30f) < 0.5f && Math.abs(qOverflow - 28.5f) < .01f,
                     "Q direct heal effective/overflow split: eff=" + qEffective + " ovf=" + qOverflow);
             logEvent("q_direct_heal", "EFFECTIVE_SUPPORT", qEffective, qOverflow, 0f, 0f, 0, 0, "none", 0);
 
@@ -157,10 +158,12 @@ public final class QingluoAcceptanceChecks {
             var pbMem = pbCtx.memory();
             pbMem.count = 3;
             PlayerDataProvider.get(evPb).setBuff("g2_qingluo_pb_stacks", 3);
-            evAlly1.setHealth(maxHp * 0.50f);
-            evAlly2.setHealth(maxHp * 0.50f);
             evPb.setPos(evAlly1.position().add(0, 0, -3));
             float pbManaBefore = PlayerDataProvider.get(evPb).getMana();
+            // A shield on a full-health recipient can also spend dew. Injure every recipient so
+            // the effective heal is independent of server iteration order.
+            var recipients = List.of(evPa, evPb, evAlly1, evAlly2);
+            for (var ally : recipients) ally.setHealth(maxHp * .50f);
             PlayerDataProvider.get(evPb).setMana(200f);
             float manaStart = PlayerDataProvider.get(evPb).getMana();
             castSkill(evPb, 7); // R-B AoE heals evPb, evAlly1, evAlly2 simultaneously!
@@ -170,7 +173,14 @@ public final class QingluoAcceptanceChecks {
                     "P-B AoE heal plays single dew-clear sound (never 3x): sounds=" + dewClearSounds);
             h.assertTrue(Math.abs(pbManaGain - 36f) < 1.0f,
                     "P-B consumes 3 stacks once for +36 mana: gain=" + pbManaGain);
-            logEvent("pb_aoe_dew_consume", "EFFECTIVE_SUPPORT", 45f, 0f, 0f, 0f, 0, 0, "none", 0);
+            var r = FirstGroupSkills.node("qingluo", 7);
+            float direct = r.supportAmounts().getFirst().value(AbilityRuntime.context(evPb, r));
+            float dewHeal = 0;
+            for (var ally : recipients) dewHeal += ally.getHealth() - maxHp * .50f - direct;
+            float expectedDew = 3 * pbSkill.supportAmounts().getFirst().value(pbCtx);
+            h.assertTrue(Math.abs(dewHeal - expectedDew) < .02f,
+                    "Three dew stacks heal once across the group: " + dewHeal + " expected " + expectedDew);
+            logEvent("pb_aoe_dew_consume", "EFFECTIVE_SUPPORT", dewHeal, 0f, 0f, 0f, 0, 0, "none", 0);
             PlayerDataProvider.get(evPb).setMana(pbManaBefore);
 
             // 5. BorrowedLife recovery-to-combat time & sound dedup (KILL, ASSIST, HEAL, TIMEOUT_DEATH, NATURAL_EXPIRE)

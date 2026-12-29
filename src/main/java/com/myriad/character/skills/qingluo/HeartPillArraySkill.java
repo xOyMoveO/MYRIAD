@@ -10,13 +10,13 @@ import net.minecraft.world.phys.Vec3;
  * 阵内灵苞成长速度翻倍且免疫敌方踩踏。
  */
 public final class HeartPillArraySkill extends AbilitySkill {
-    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 60f, 18.75f, 0.2625f);
+    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 60f, 14f, 0.20f);
     public static final double RANGE = 14.0;
     public static final double RADIUS = 4.5;
     public static final int DURATION_TICKS = 80;
     public static final int SHIELD_TICKS = 25;
     public static final int REFRESH_INTERVAL = 20;
-    public static final float REFRESH_RATIO = .60f;
+    public static final float REFRESH_RATIO = .40f;
     public static final double BUD_EDGE_OFFSET = 3.5;
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD); }

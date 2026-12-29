@@ -125,7 +125,7 @@ public final class AiProgressionManager {
                             List.of("strength", "cooldown", "defense", "movement_speed"),
                             AttributeSpecializations.Option.ARMOR_PIERCE, AttributeSpecializations.Option.MAGIC_PIERCE,
                             AttributeSpecializations.Option.LIGHTFOOT, AttributeSpecializations.Option.SPIRIT_ARMOR,
-                            AttributeSpecializations.Option.BREATH)
+                            AttributeSpecializations.Option.COMBO)
                     : new HeroBuild("fenjue_burst_armor",
                             "g1_fenjue_pb", "g1_fenjue_n1", "g1_fenjue_n2", "g1_fenjue_mb", "g1_fenjue_ub",
                             List.of("strength", "defense", "cooldown", "movement_speed"),
