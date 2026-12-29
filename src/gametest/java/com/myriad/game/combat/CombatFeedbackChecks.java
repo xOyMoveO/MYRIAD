@@ -242,7 +242,7 @@ public final class CombatFeedbackChecks {
             cast.damage(victim, 100000, DamageCalc.Kind.TRUE);
             HitFeedbackChecks.marker(helper, sender, com.myriad.network.payload.HitFeedbackPayload.Target.HERO,
                     com.myriad.network.payload.HitFeedbackPayload.Contact.HIT, false);
-            DeathRecaps.tick(server);
+            // A timeout or crystal can end the match before DeathRecaps.tick runs this very tick.
             var recap = rival.latest(DeathRecapPayload.class);
             helper.assertTrue(recap != null && recap.present() && HeroRespawnSystem.isWaiting(victim), "Real lethal Fabric hit emits a formal recap");
             helper.assertTrue(Math.abs(recap.hits().stream().mapToDouble(DeathRecapPayload.Hit::health).sum()-start-5) < .01
@@ -262,9 +262,15 @@ public final class CombatFeedbackChecks {
                     && hidden.skill().isBlank() && hidden.name().equals("recap.myriad.unknown"),
                     "A hidden attacker stays anonymous after combat reveal");
             wire(helper, recap, DeathRecapPayload.CODEC);
-            DeathRecaps.tick(server);
+            DeathRecaps.publish(victim);
             helper.assertTrue(rival.packets.stream().filter(DeathRecapPayload.class::isInstance).count() == 1,
-                    "A second tick cannot republish the frozen snapshot");
+                    "The already delivered death cannot be published twice");
+            phase.set(GameManager.get(), GameManager.Phase.ENDED);
+            DeathRecaps.tick(server);
+            var recaps = rival.packets.stream().filter(DeathRecapPayload.class::isInstance)
+                    .map(DeathRecapPayload.class::cast).toList();
+            helper.assertTrue(recaps.equals(List.of(recap, DeathRecapPayload.empty())),
+                    "Phase cleanup follows the final private snapshot, even on the lethal tick");
             System.out.println("[MYRIAD-COMBAT-FEEDBACK] PASS: vanilla/match particle visibility, training signals, shield/health receipts, final blow, and control packets");
             helper.succeed();
         } catch (ReflectiveOperationException failure) {
