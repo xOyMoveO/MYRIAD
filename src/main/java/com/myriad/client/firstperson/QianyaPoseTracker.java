@@ -95,9 +95,10 @@ public final class QianyaPoseTracker {
             lastClock = now;
             double sTarget = sprinting ? 1.0 : 0.0;
             double fTarget = transformed ? 1.0 : 0.0;
-            double sAlpha = 1.0 - Math.exp(-dt * (sprinting ? 0.42 : 0.55));
+            double sAlpha = 1.0 - Math.exp(-dt * (sprinting ? 0.42 : 0.88));
             double fAlpha = 1.0 - Math.exp(-dt * 0.28);
             sprintWeight += (sTarget - sprintWeight) * sAlpha;
+            if (sprintWeight < 1e-4 && !sprinting) sprintWeight = 0.0;
             formWeight += (fTarget - formWeight) * fAlpha;
         }
 

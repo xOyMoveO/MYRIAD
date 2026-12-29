@@ -166,6 +166,17 @@ public final class OperaMotionChecks {
             endActive = t.sample(13.5 + i * 0.6, false, false, false, false, 0.0, false);
         }
         a.assertTrue(endActive.microWeight() < 0.35, "microWeight attenuates during active action");
+
+        // FP sprint -> attack transition continuity: attacking directly from sprint decays sprintWeight smoothly.
+        Track spTrack = new Track();
+        Snapshot spSnap = spTrack.sample(20.0, false, false, true, false, 0.0, false);
+        FramePose spPose = OperaKinematics.sample(spSnap, false, false, 0f);
+        spTrack.trigger(Action.BASIC_1, 20.0, 10.0, 1.0);
+        Snapshot atkSnap = spTrack.sample(20.25, false, false, true, false, 0.0, false);
+        FramePose atkPose = OperaKinematics.sample(atkSnap, false, false, 0f);
+        a.assertTrue(atkSnap.sprintWeight() > 0.70, "Huzuo sprintWeight decays smoothly on attack entry: " + atkSnap.sprintWeight());
+        a.assertTrue(spPose.mainWeapon().pos().distance(atkPose.mainWeapon().pos()) < 0.08f,
+                "Huzuo FP sprint -> attack has no frame-0 snap: dist=" + spPose.mainWeapon().pos().distance(atkPose.mainWeapon().pos()));
     }
 
     private static void verifyThirdPersonRig(ClientAssertions a) {

@@ -31,6 +31,10 @@ public final class OrbitPoseTracker {
 
         double reloadStartTime = Double.NEGATIVE_INFINITY;
         double reloadDuration = 32.0;
+        double reloadFinishStart = Double.NEGATIVE_INFINITY;
+        double reloadFinishFrom = 0.0;
+        double reloadFinishDuration = 5.0;
+        double lastReloadProg = 0.0;
         double perfectPulseTime = Double.NEGATIVE_INFINITY;
 
         double commandStartTime = Double.NEGATIVE_INFINITY;
@@ -71,7 +75,8 @@ public final class OrbitPoseTracker {
             lastShotStart = Long.MIN_VALUE;
             shotParity = 0;
             shotStartTime = leftArmorShotTime = rightArmorShotTime = Double.NEGATIVE_INFINITY;
-            reloadStartTime = perfectPulseTime = commandStartTime = dashStartTime = Double.NEGATIVE_INFINITY;
+            reloadStartTime = reloadFinishStart = perfectPulseTime = commandStartTime = dashStartTime = Double.NEGATIVE_INFINITY;
+            reloadFinishFrom = lastReloadProg = 0.0;
             qChargeStart = qFireStart = wFirstStart = wSecondStart = Double.NEGATIVE_INFINITY;
             rChargeStart = rFireStart = fortCastStart = disengageStart = inspectStart = Double.NEGATIVE_INFINITY;
             swapStartTime = armorExitTime = Double.NEGATIVE_INFINITY;
@@ -88,10 +93,71 @@ public final class OrbitPoseTracker {
                 sprintBlend = target;
             } else if (now > lastSprintSample) {
                 double dt = Math.min(4.0, now - lastSprintSample);
-                sprintBlend += (target - sprintBlend) * (1.0 - Math.exp(-0.42 * dt));
+                double rate = target > sprintBlend ? 0.38 : 0.88;
+                sprintBlend += (target - sprintBlend) * (1.0 - Math.exp(-rate * dt));
+                if (sprintBlend < 1e-4 && target == 0.0) sprintBlend = 0.0;
             }
             lastSprintSample = now;
             return sprintBlend;
+        }
+
+        /** Begin smoothly fast-forwarding a reload from its current progress to 1.0 (no abrupt hard-cut). */
+        public void beginReloadFinish(double now, double fromProg, double maxDurationTicks) {
+            double clamped = Math.clamp(fromProg, 0.0, 0.99);
+            if (clamped <= 0.015 || clamped >= 0.985) {
+                reloadStartTime = Double.NEGATIVE_INFINITY;
+                reloadFinishStart = Double.NEGATIVE_INFINITY;
+                lastReloadProg = 0.0;
+                return;
+            }
+            reloadStartTime = Double.NEGATIVE_INFINITY;
+            reloadFinishStart = now;
+            reloadFinishFrom = clamped;
+            double scaled = Math.clamp((1.0 - clamped) * 14.0, 1.8, Math.max(1.8, maxDurationTicks));
+            reloadFinishDuration = Math.min(maxDurationTicks, scaled);
+        }
+
+        /**
+         * Unified continuous reload progress in {@code [0, 1)} for both FP and TP.
+         * Smoothly finishes early/perfect reloads (active reload bar) instead of snapping to idle.
+         */
+        public double sampleReloadProgress(double now, int localReloadTicks, int localSourceGun, float partial) {
+            double p = 0.0;
+            if (Double.isFinite(reloadFinishStart) && now >= reloadFinishStart) {
+                double u = (now - reloadFinishStart) / Math.max(1.0, reloadFinishDuration);
+                if (u < 1.0) {
+                    p = reloadFinishFrom + (1.0 - reloadFinishFrom) * OrbitRifleKinematics.smoother(u);
+                } else {
+                    reloadFinishStart = Double.NEGATIVE_INFINITY;
+                    lastReloadProg = 0.0;
+                    return 0.0;
+                }
+            } else if (localReloadTicks > 0) {
+                var guns = com.myriad.character.skills.qinuo.OrbitRules.Gun.values();
+                double total = guns[Math.clamp(localSourceGun, 0, guns.length - 1)].reload;
+                if (!Double.isFinite(reloadStartTime) || reloadStartTime > now + 2.0) {
+                    reloadStartTime = now - Math.max(0.0, localReloadTicks - 1.0 + partial);
+                    reloadDuration = total;
+                }
+                p = Math.clamp((now - reloadStartTime) / Math.max(1.0, reloadDuration), 0.0, 0.999);
+            } else if (Double.isFinite(reloadStartTime) && now >= reloadStartTime) {
+                double raw = (now - reloadStartTime) / Math.max(1.0, reloadDuration);
+                if (raw < 1.0) {
+                    p = raw;
+                } else {
+                    reloadStartTime = Double.NEGATIVE_INFINITY;
+                }
+            }
+            lastReloadProg = p;
+            return p;
+        }
+
+        public double rawReloadProgress(double now) {
+            if (Double.isFinite(reloadFinishStart) && now >= reloadFinishStart) {
+                double u = (now - reloadFinishStart) / Math.max(1.0, reloadFinishDuration);
+                return u < 1.0 ? reloadFinishFrom + (1.0 - reloadFinishFrom) * OrbitRifleKinematics.smoother(u) : 0.0;
+            }
+            return progress(reloadStartTime, reloadDuration, now);
         }
 
         public double progress(double start, double duration, double now) {
@@ -201,7 +267,23 @@ public final class OrbitPoseTracker {
                 }
                 t.shotStartTime = start;
                 t.shotGun = p.move() == Move.CANNON_SHOT ? 3 : 0;
-                t.reloadStartTime = Double.NEGATIVE_INFINITY;
+                // Do not wipe a same-tick auto-reload CALIBRATE; if shooting interrupts a fast-forward tail,
+                // snap-finish it rapidly (1.8t) rather than teleporting the rifle mid-cant.
+                if (Double.isFinite(t.reloadFinishStart)) {
+                    double cur = t.rawReloadProgress(start);
+                    if (cur > 0.02 && cur < 0.98) {
+                        t.beginReloadFinish(start, cur, 1.8);
+                    } else {
+                        t.reloadFinishStart = Double.NEGATIVE_INFINITY;
+                    }
+                } else if (Double.isFinite(t.reloadStartTime) && t.reloadStartTime < start - 0.5) {
+                    double cur = t.rawReloadProgress(start);
+                    if (cur > 0.02 && cur < 0.98) {
+                        t.beginReloadFinish(start, cur, 1.8);
+                    } else {
+                        t.reloadStartTime = Double.NEGATIVE_INFINITY;
+                    }
+                }
             }
             case MOBILE_SHOT -> {
                 if (p.started() != t.lastShotStart || start > t.shotStartTime + 0.5) {
@@ -213,13 +295,16 @@ public final class OrbitPoseTracker {
                 else t.rightArmorShotTime = start;
             }
             case CALIBRATE -> {
+                t.reloadFinishStart = Double.NEGATIVE_INFINITY;
                 t.reloadStartTime = start;
                 t.reloadDuration = Math.max(12.0, dur);
             }
             case MARK_TICK -> {
-                if (t.progress(t.reloadStartTime, t.reloadDuration, actor.tickCount) > 0.0) {
+                double curReload = Math.max(t.lastReloadProg, t.progress(t.reloadStartTime, t.reloadDuration, actor.tickCount));
+                if (curReload > 0.0 && Double.isFinite(t.reloadStartTime)) {
+                    // Active / perfect reload triggered early: smoothly fast-forward magazine seat & upright settle.
                     t.perfectPulseTime = start;
-                    t.reloadStartTime = Double.NEGATIVE_INFINITY;
+                    t.beginReloadFinish(start, curReload, 5.5);
                 } else {
                     t.commandStartTime = start;
                     t.commandFormation = false;
@@ -293,9 +378,20 @@ public final class OrbitPoseTracker {
             t.disengageStart = now;
         }
         t.lastMode = v.mode();
-        // Keep local reload continuous when reload ends naturally
-        if (v.reload() == 0 && Double.isFinite(t.reloadStartTime) && now > t.reloadStartTime + 3.0) {
-            t.reloadStartTime = Double.NEGATIVE_INFINITY;
+        // Sync authoritative local reload start (covers empty-mag auto-reload if CALIBRATE arrives late)
+        // and smoothly fast-forward when early/perfect reload completes before reloadDuration ends.
+        if (v.reload() > 0 && !Double.isFinite(t.reloadStartTime) && !Double.isFinite(t.reloadFinishStart)) {
+            var guns = com.myriad.character.skills.qinuo.OrbitRules.Gun.values();
+            double total = guns[Math.clamp(v.source(), 0, guns.length - 1)].reload;
+            t.reloadStartTime = now - Math.max(0.0, v.reload() - 1.0);
+            t.reloadDuration = total;
+        } else if (v.reload() == 0 && Double.isFinite(t.reloadStartTime) && now > t.reloadStartTime + 2.0) {
+            double cur = Math.max(t.lastReloadProg, t.progress(t.reloadStartTime, t.reloadDuration, now));
+            if (cur > 0.02 && cur < 0.96) {
+                t.beginReloadFinish(now, cur, 5.0);
+            } else {
+                t.reloadStartTime = Double.NEGATIVE_INFINITY;
+            }
         }
         if (t.shotGun != v.gun() && Double.isFinite(t.shotStartTime) && now - t.shotStartTime < 1.5 && v.mode() == 0) {
             t.shotGun = v.gun();

@@ -170,10 +170,10 @@ public final class HeroGarbRenderer {
                 }
             } else {
                 float orbit = t * (layers >= 10 ? .18f : .11f);
-                float rad = layers >= 10 ? 5.6f : 4.8f;
+                float rad = layers >= 10 ? 8.6f : 7.8f;
                 float size = layers >= 10 ? .66f : .52f;
                 mark.part(model.body, layers >= 10 ? "blood" : "needle",
-                        (float) Math.cos(orbit) * rad, 2.2f + bob, (float) Math.sin(orbit) * rad,
+                        (float) Math.cos(orbit) * rad, 1.4f + bob, (float) Math.sin(orbit) * rad,
                         .25f, -orbit, bob * .35f, size, size);
             }
         }
@@ -194,12 +194,14 @@ public final class HeroGarbRenderer {
                 var bone=sign>0?model.leftArm:model.rightArm;
                 kit.part(bone,"arm",sign,4,0,0,0,0,1,1);
                 kit.part(sign>0?model.leftLeg:model.rightLeg,"leg",0,6,0,0,0,0,1,1);
-                // Dynamic silk shoulder ribbons: flow back on sprint, flare out on strikes, tuck softly in stealth.
+                // Dynamic silk shoulder ribbons: positive pitch sweeps hanging ribbons BACKWARD (+Z)
+                // cleanly clear of torso and swinging legs during sprint, flaring out on strikes.
                 float sideWave = sign > 0 ? wave : wave2;
-                float rPitch = -dir.sweepBack() - sideWave * 0.95f;
-                float rYaw = sign * (0.14f + dir.veilTuck() * 0.25f) + sideWave * 0.28f;
-                float rRoll = -sign * (dir.flareOut() + sideWave * 0.65f);
-                kit.part(model.body,"ribbon",sign*5.0f,1.2f,3.6f,rPitch,rYaw,rRoll,1,1);
+                float rPitch = Math.max(0.18f, dir.sweepBack() + sideWave * 0.55f);
+                float rYaw = sign * (0.16f + dir.veilTuck() * 0.22f) + sideWave * 0.24f;
+                float rRoll = -sign * (dir.flareOut() + sideWave * 0.50f);
+                float rZ = 4.0f + Math.max(0f, dir.sweepBack() - 0.24f) * 1.1f;
+                kit.part(model.body,"ribbon",sign*5.25f,1.0f,rZ,rPitch,rYaw,rRoll,1,1);
             }
             if (look.solo()) {
                 var partnerMask=new GarbKit(actor,ModItems.RED_THREAD.get(),"",stack,out,light);
@@ -1003,10 +1005,16 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        float sashPitch = 0.10f + 0.52f * f.runBlend() + 0.24f * f.stop() + 0.20f * f.dashWeight()
-                + 0.28f * garb.sashFlare() + 0.04f * (float) Math.sin(t * 0.18);
-        float sashRoll = -f.capeLag() * 0.34f;
-        kit.part(model.body, "sash", 0f, 9.5f, 2.25f, sashPitch, 0f, sashRoll, 1f, 1f);
+        // Wrap-around waistband + rear tails: lift slightly and shift back during sprint/dash lean
+        // while keeping pitch moderate (+0.24 rad) so BOTH the front waistband stays above y=12 px
+        // and the rear tails stay >= 2 px behind the back-swinging leg across the full stride.
+        float move = Math.clamp(Math.max(Math.max(f.runBlend(), f.dashWeight()), f.speed() * 1.1f), 0f, 1f);
+        float sashPitch = 0.06f + 0.18f * move + 0.06f * f.stop()
+                + 0.08f * garb.sashFlare() * (1f - 0.5f * move)
+                + 0.03f * (float) Math.sin(t * 0.18);
+        float sashRoll = -f.capeLag() * 0.24f;
+        kit.part(model.body, "sash", 0f, 9.4f - 0.90f * move, 2.25f + 0.75f * move,
+                sashPitch, 0f, sashRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
@@ -1280,21 +1288,22 @@ public final class HeroGarbRenderer {
             kit.part(model.body, "king", 0f, -14.2f + hover, 3.8f - actionPulse * 0.8f,
                     .12f + actionPulse * 0.14f, 0f, drift * .5f, 1.32f + actionPulse * 0.12f, 1.32f + actionPulse * 0.12f);
         } else {
-            kit.part(model.body, "mother", 0f, 3.6f + drift * 4f - actionPulse * 0.9f, 3.55f,
-                    .06f + actionPulse * 0.12f, 0f, drift * .5f,
-                    (form ? 1.08f : .92f) + actionPulse * 0.10f, (form ? 1.08f : .92f) + actionPulse * 0.10f);
+            kit.part(model.body, "mother", 0f, 3.4f + drift * 3f - actionPulse * 0.7f, 4.35f,
+                    .06f + actionPulse * 0.10f, 0f, drift * .45f,
+                    (form ? 1.06f : .90f) + actionPulse * 0.08f, (form ? 1.06f : .90f) + actionPulse * 0.08f);
         }
 
-        // Orbiting active gu beetles (clearly readable outside shoulders and surging forward on casts).
+        // Orbiting active gu beetles positioned cleanly outside & behind shoulders/arms so they never
+        // clip the head, sleeves, swinging limbs, or spider legs during movement, sprint, or casts.
         float orbitSpeed = (hive ? .16f : form ? .12f : .08f) + actionPulse * 0.08f;
-        float orbitRad = (hive ? 9.8f : form ? 8.8f : 8.1f) + actionPulse * 1.4f;
+        float orbitRad = (hive ? 13.4f : form ? 12.6f : 11.8f) + actionPulse * 1.4f;
         for (int side : new int[]{-1, 1}) {
             float phase = side * time * orbitSpeed + (side > 0 ? 0f : (float) Math.PI);
-            float bx = side * (orbitRad * .92f) + (float) Math.sin(phase) * 2.1f;
-            float by = -1.6f + (float) Math.cos(phase * 1.35f) * 2.1f + drift * 8f - actionPulse * 1.6f;
-            float bz = 0.8f + (float) Math.cos(phase) * 2.5f - actionPulse * 3.0f;
-            float bScale = (hive ? 0.92f : form ? 0.86f : 0.82f) + actionPulse * 0.10f;
-            kit.part(model.body, "child", bx, by, bz, .24f + actionPulse * 0.22f, 0f, side * .30f + drift, bScale, bScale);
+            float bx = side * orbitRad + (float) Math.sin(phase) * 1.5f;
+            float by = -3.8f + (float) Math.cos(phase * 1.35f) * 1.6f + drift * 6f - actionPulse * 1.1f;
+            float bz = 4.6f + (float) Math.cos(phase) * 1.6f + actionPulse * 1.4f + sprintW * 2.2f;
+            float bScale = (hive ? 0.90f : form ? 0.84f : 0.80f) + actionPulse * 0.08f;
+            kit.part(model.body, "child", bx, by, bz, .20f + actionPulse * 0.16f, side * -0.25f, side * .28f + drift, bScale, bScale);
         }
 
         // Four mirror-symmetrical arching chitin spider back-legs reacting dynamically to sprint, attacks, and Molt guard.

@@ -71,7 +71,10 @@ public final class ShuoView {
     public static void tick(){var mc=Minecraft.getInstance();if(!enabled(mc)||menu(mc)){reset();return;}check(mc);
         if(ClientDataHolder.buffTicks("g1_stun")>0){reset();return;}
         priorSprint=sprint;
-        sprint+=((mc.player.isSprinting()?1f:0f)-sprint)*.38f;
+        boolean wantSprint = mc.player.isSprinting() && !MOTION.active(mc.player.tickCount);
+        float sRate = wantSprint ? .38f : .62f;
+        sprint += ((wantSprint ? 1f : 0f) - sprint) * sRate;
+        if (sprint < 1e-3f && !wantSprint) sprint = 0f;
         boolean inspect=com.myriad.MyriadClient.KEY_INSPECT.consumeClick();
         if(MOTION.active(mc.player.tickCount)||mc.options.keyAttack.isDown()||mc.options.keyUse.isDown()
                 ||mc.player.isSprinting()||ClientDataHolder.buffTicks("g1_stun")>0)inspectStart=-1000;
@@ -116,7 +119,7 @@ public final class ShuoView {
         var stack=e.getPoseStack();stack.pushPose();
         try {
         float run=priorSprint+(sprint-priorSprint)*e.getPartialTick();
-        if(!MOTION.active(now)&&com.myriad.client.state.ClientPreferences.Option.WEAPON_MOTION.on()){
+        if(run>1e-3f&&com.myriad.client.state.ClientPreferences.Option.WEAPON_MOTION.on()){
             stack.translate((mirror?-1:1)*(held?.105:-.05)*run,-.11*run,.04*run);
             stack.rotate(com.mojang.math.Axis.ZP.rotationDegrees((mirror?1:-1)*run*(held?20:4)));
         }

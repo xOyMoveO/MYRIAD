@@ -39,14 +39,14 @@ public final class QianyaKinematics {
 
     public record InspectBug(Vector3f localOffset, float yawRad, float pitchRad, float rollRad, float scale, boolean visible) {}
 
-    // Right-hand predator ready anchor: angled diagonally forward-left to frame the serrated jaws
-    // and emerald eye cleanly while keeping the center crosshair and right periphery open.
-    public static final double IDLE_X = 0.50;
-    public static final double IDLE_Y = -0.47;
-    public static final double IDLE_Z = -0.88;
-    public static final double IDLE_YAW = -0.56;
-    public static final double IDLE_ROLL = 0.34;
-    public static final double IDLE_PITCH = -0.76;
+    // Right-hand chitin claw-arm ready anchor: extends organically out of the lower-right forearm corner
+    // (cuff seated toward camera edge, serrated jaws reaching forward-inward) while keeping crosshair clear.
+    public static final double IDLE_X = 0.44;
+    public static final double IDLE_Y = -0.48;
+    public static final double IDLE_Z = -0.76;
+    public static final double IDLE_YAW = -0.34;
+    public static final double IDLE_ROLL = 0.18;
+    public static final double IDLE_PITCH = -1.04;
 
     // Transformed (yz_form / R2 Hive) crouched aggressive ready delta.
     public static final Pose FORM_IDLE_DELTA = new Pose(0.025, -0.025, -0.045, -0.09, -0.10, -0.09);

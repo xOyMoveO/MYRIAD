@@ -247,5 +247,17 @@ public final class HerbStaffMotionChecks {
         Matrix4f mat = HerbStaffKinematics.toMatrix(HerbStaffKinematics.samplePose(ultSnap), false, 0f);
         var glow = HerbStaffView.buildCrownGlow(mat, ultSnap, 2, 1, false, false, false);
         a.assertTrue(!glow.isEmpty(), "First-person crown glow emits quads during active cast");
+
+        // FP sprint -> attack smooth blend continuity (no frame-0 jump out of sprint).
+        var spTr = new HerbStaffPoseTracker.Track();
+        for (int i = 0; i <= 16; i++) spTr.sample(10.0 + i * 0.5, true);
+        Snapshot spBefore = spTr.sample(18.0, true);
+        var poseBefore = HerbStaffKinematics.samplePose(spBefore);
+        spTr.triggerAction(Action.BASIC_1, 18.0, 9.0, true);
+        Snapshot spAfter = spTr.sample(18.1, true);
+        var poseAfter = HerbStaffKinematics.samplePose(spAfter);
+        a.assertTrue(spAfter.blend() < 0.25 && poseBefore.grip().distanceTo(poseAfter.grip()) < 0.04,
+                "Qingluo FP sprint -> attack blends smoothly from sprint pose: dist="
+                        + poseBefore.grip().distanceTo(poseAfter.grip()));
     }
 }

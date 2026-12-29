@@ -242,9 +242,10 @@ public final class QianyaView {
                 || (activeMove && (track.move == Move.FOLLOW_READY || track.move == Move.LINE_READY))) && !reduced
                 ? Math.sin(now * 1.65) * 0.013 : 0.0;
 
-        double sprintForCompose = (activeMove || swing > 0f || inspecting) ? 0.0 : track.sprintWeight;
+        // Pass the smoothly-decayed sprintWeight directly so sprinting straight into an attack
+        // or skill blends smoothly out of sprint over ~2.5 ticks instead of snapping on frame 0.
         double walkPhase = p.walkAnimation.position(e.getPartialTick()) * 0.6662;
-        var sample = QianyaKinematics.compose(poseDelta, sprintForCompose, track.formWeight, walkPhase,
+        var sample = QianyaKinematics.compose(poseDelta, track.sprintWeight, track.formWeight, walkPhase,
                 inspecting ? inspectU : -1.0, vibe, breath, wHoldQuiver, motion, leftHand);
 
         var pose = e.getPoseStack();

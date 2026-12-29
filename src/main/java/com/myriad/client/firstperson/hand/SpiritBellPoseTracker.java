@@ -108,6 +108,7 @@ public final class SpiritBellPoseTracker {
         double lastBasicTime = Double.NEGATIVE_INFINITY;
         double lastCueWall = Double.NEGATIVE_INFINITY;
         Action lastCueAction = Action.NONE;
+        double lastPayloadWall = Double.NEGATIVE_INFINITY;
         long lastPoseStamp = Long.MIN_VALUE;
 
         // Stale-receipt fence for hit-stop & resonance contact feedback.
@@ -140,6 +141,7 @@ public final class SpiritBellPoseTracker {
             lastBasicTime = Double.NEGATIVE_INFINITY;
             lastCueWall = Double.NEGATIVE_INFINITY;
             lastCueAction = Action.NONE;
+            lastPayloadWall = Double.NEGATIVE_INFINITY;
             lastPoseStamp = Long.MIN_VALUE;
             pendingContactStamp = Long.MIN_VALUE;
             hitStopStart = Double.NEGATIVE_INFINITY;
@@ -167,7 +169,8 @@ public final class SpiritBellPoseTracker {
                 return;
             }
             double curProg = rawProgress(now);
-            if (action != Action.NONE && action != next) {
+            boolean wasLive = action != Action.NONE && isActionLive(now);
+            if (wasLive && action != next) {
                 prevAction = action;
                 prevProgress = curProg;
                 blendStart = now;
@@ -176,10 +179,16 @@ public final class SpiritBellPoseTracker {
                     previousLatestStamp = pendingContactStamp;
                 }
                 pendingContactStamp = Long.MIN_VALUE;
+            } else if (!wasLive && sprintWeight > 0.01) {
+                // Smoothly blend out of sprint pose into the incoming attack/cast instead of snapping.
+                prevAction = Action.NONE;
+                prevProgress = 0.0;
+                blendStart = now;
             }
             inspectStart = Double.NEGATIVE_INFINITY;
+            boolean sameSustained = next.sustained && action == next && wasLive;
             action = next;
-            if (!next.sustained || prevAction != next || !isActionLive(now)) {
+            if (!sameSustained) {
                 actionStart = now;
                 hitStopStart = Double.NEGATIVE_INFINITY;
                 hitStopFrozenOffset = 0.0;
@@ -339,7 +348,7 @@ public final class SpiritBellPoseTracker {
                         hitStopStart = Double.NEGATIVE_INFINITY;
                     }
                     double sprintTarget = (sprinting && !isActionLive(now)) ? 1.0 : 0.0;
-                    double sprintRate = sprintTarget > sprintWeight ? 0.36 : 0.28;
+                    double sprintRate = sprintTarget > sprintWeight ? 0.36 : (isActionLive(now) ? 0.78 : 0.28);
                     sprintWeight += (sprintTarget - sprintWeight) * (1.0 - Math.exp(-dt * sprintRate));
                     if (sprintWeight < 1e-3 && sprintTarget == 0.0) sprintWeight = 0.0;
 
@@ -524,6 +533,7 @@ public final class SpiritBellPoseTracker {
         }
         if (p.started() < t.lastPoseStamp && p.move() != Move.RELAX) return;
         t.lastPoseStamp = p.started();
+        t.lastPayloadWall = now;
 
         switch (p.move()) {
             case FIRST -> {
@@ -565,6 +575,11 @@ public final class SpiritBellPoseTracker {
         if (cue == null || actor == null || cue.theme() != WarSpiritHandCues.SPIRIT) return;
         Track t = getOrCreate(actor.getId());
         double now = actor.tickCount;
+        // Authoritative WeaponPosePayload covers all 17 Yunsheng actions; ignore duplicate legacy cues
+        // arriving around the same cast so they never overwrite Q_ALLY -> Q_ENEMY or double-restart basics.
+        if (Double.isFinite(t.lastPayloadWall) && Math.abs(now - t.lastPayloadWall) < 2.5) {
+            return;
+        }
         int phase = (int) cue.angle();
         int v = cue.variant();
         switch (phase) {

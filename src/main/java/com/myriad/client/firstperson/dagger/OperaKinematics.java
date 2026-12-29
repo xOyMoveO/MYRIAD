@@ -137,9 +137,9 @@ public final class OperaKinematics {
             offRoll -= 0.18f * veil;
         }
 
-        // 4. Sprint swept-back carry (suppressed cleanly during combat or inspect).
-        float sprintMask = (s.isCombatActive() || s.isInspecting()) ? 0.12f : 1.0f;
-        float sp = (float) s.sprintWeight() * sprintMask;
+        // 4. Sprint swept-back carry (smoothly decayed by tracker on combat/inspect entry
+        // so sprinting straight into an attack never snaps on frame 0).
+        float sp = (float) s.sprintWeight();
         if (sp > 0.001f) {
             float runBob = reducedMotion ? 0f : (float) Math.sin(t * 0.44) * 0.014f * sp;
             if (!wei) {
