@@ -59,8 +59,10 @@ def active(root):
             return "process scan unavailable"
         if str(root).lower() in ps.stdout.lower():
             return "process references checkout"
-    elif shutil.which("lsof") and not Path("/proc/self/fd").is_dir():
-        scan = subprocess.run(["lsof", "-nP", "-t", "+D", str(root)], capture_output=True, timeout=60)
+    elif shutil.which("lsof"):
+        # Target the checkout. Unrelated, protected same-UID processes can
+        # make a machine-wide /proc walk unusable on Linux runners.
+        scan = subprocess.run(["lsof", "-nP", "-Fp", "+D", str(root)], capture_output=True, timeout=60)
         if scan.stdout.strip():
             return "open files or working directory"
         if scan.returncode != 1 or scan.stderr.strip():
@@ -70,8 +72,14 @@ def active(root):
             try:
                 if proc.stat().st_uid != os.getuid():
                     continue
-                for file in [proc / "cwd", *list((proc / "fd").iterdir())]:
-                    if file.resolve().is_relative_to(root):
+                for file in [proc / "cwd", *(proc / "fd").iterdir()]:
+                    try:
+                        # The kernel already supplies the target path. Avoid
+                        # traversing unrelated directories or anonymous pipes.
+                        target = Path(os.readlink(file))
+                    except (FileNotFoundError, ProcessLookupError):
+                        continue
+                    if target.is_absolute() and target.is_relative_to(root):
                         return f"open files in process {proc.name}"
             except (FileNotFoundError, ProcessLookupError):
                 continue

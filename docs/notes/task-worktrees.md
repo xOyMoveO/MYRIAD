@@ -48,4 +48,4 @@ python tools/fabric/task_tree.py list
 
 - 共同 Git 目录下保存任务记录和排他锁。回收前核对工作树标记、当前分支、借用、进程、未提交或未跟踪文件、Git 操作和 detached 提交可达性。成功后回读 Git 清单和交付摘要。工具不会强制删除、清理全仓登记、暂存文件或删除分支。
 - 已知的项目 Gradle 缓存和 Python 字节码默认随本任务的临时树回收。其他被忽略文件默认保留。已导出且摘要一致的副本可以回收。确认可丢弃的本轮编译中间目录或合成采集轮次可在单树收尾时逐个指定，如 `finish ../menu --discard build/tmp --discard outputs/scenes/unused-run`。先给同一命令加 `--dry-run`。此选项不单独删文件。`--test-runs` 预留且目录身份未变时，显式选择对应测试目录也可回收自动生成的测试配置、测试账号缓存和渲染烟测的 New World。普通游戏实例、共享资源、链接和凭据继续保留。独立日志只接受逐文件指定的 `logs/latest.log`、`logs/YYYY-MM-DD-N.log.gz`、`outputs/dev-session/lifecycle.lock` 和 `outputs/dev-session/watch.log`。
-- 进程检查随平台而异，无法识别正在等待输入且没有打开文件的会话。必须先登记借用。macOS 使用 lsof，Linux 优先检查同用户的 /proc，Windows 通过进程命令行和 Git 移除结果检查。无法确认时不回收。
+- 进程检查随平台而异，无法识别正在等待输入且没有打开文件的会话。必须先登记借用。macOS 和 Linux 优先用 `lsof +D` 定向检查目标目录。Linux 未安装 lsof 时检查同用户的 `/proc`，若进程信息受限则保留目录。Windows 通过进程命令行和 Git 移除结果检查。无法确认时不回收。

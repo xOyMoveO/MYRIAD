@@ -8,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import task_tree
 
 SCRIPT = Path(__file__).resolve().with_name("task_tree.py")
 
@@ -195,6 +198,21 @@ class TemporaryTrees(unittest.TestCase):
         self.invoke(*args, ok=False)
         html.write_text('<img src="images/a.png">')
         self.invoke(*args)
+
+    @unittest.skipIf(os.name == "nt", "POSIX process scan")
+    def test_lsof_precedes_restricted_proc_and_keeps_uncertain_trees(self):
+        with patch.object(task_tree.shutil, "which", return_value="/bin/lsof"), \
+                patch.object(Path, "is_dir", return_value=True), \
+                patch.object(Path, "glob", side_effect=PermissionError), \
+                patch.object(task_tree.session_capacity, "status", return_value={}), \
+                patch.object(task_tree.subprocess, "run") as scan:
+            scan.return_value = subprocess.CompletedProcess([], 1, b"", b"")
+            self.assertIsNone(task_tree.active(self.tree))
+            self.assertEqual(scan.call_args.args[0][-2:], ["+D", str(self.tree)])
+            scan.return_value = subprocess.CompletedProcess([], 1, b"", b"cannot inspect directory")
+            self.assertIn("inconclusive", task_tree.active(self.tree))
+            scan.return_value = subprocess.CompletedProcess([], 0, b"p1234", b"")
+            self.assertIn("open files", task_tree.active(self.tree))
 
     @unittest.skipIf(os.name == "nt", "POSIX cwd check")
     def test_open_process_in_subdirectory_stays(self):
