@@ -218,7 +218,9 @@ final class MoonHunt extends JieRework.Art {
             if (state.hunt != this) return;
             for (UUID id:both) c.data.setBuff("jie_mark_"+id,0);
             state.hunt = null;
-            state.casting = false;
+            // Only an unfinished swing owns the cast lock. During the recast
+            // window resolve() has released it and another skill can be winding up.
+            if (until == Long.MAX_VALUE) state.casting = false;
             c.data.setBuff("jie_hunt_recast",0);
             c.data.setBuff("jie_hunt_second",0);
             if (!TrainingMode.isNoCooldown(c.player)) {

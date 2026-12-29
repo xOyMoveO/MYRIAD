@@ -15,6 +15,9 @@ import java.util.ArrayList;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
 
@@ -24,7 +27,12 @@ public final class JieRiftChecks {
         var start = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(30, 90, 15)));
         var p = ShuoChecks.player(h, start, new ArrayList<>());
         var target = ShuoChecks.target(h, start.add(0, 0, 10));
-        var timers = new ArrayList<net.minecraft.server.level.ServerPlayer>();
+        var overlap = ShuoChecks.player(h, start.add(0, 0, -10), new ArrayList<>());
+        var levels = PlayerDataProvider.get(overlap);
+        levels.setCharacterId("jie");
+        levels.setSkillLevel("jie_ruxi", 1);
+        levels.setSkillLevel("jie_tanyue", 1);
+        var timers = new ArrayList<ServerPlayer>();
         for (int rank : new int[]{1, 3, 5}) {
             var actor = ShuoChecks.player(h, start.add(rank * 2, 0, 0), new ArrayList<>());
             var data = PlayerDataProvider.get(actor);
@@ -40,6 +48,8 @@ public final class JieRiftChecks {
                 AbilityRuntime.clear(actor);
                 actor.discard();
             }
+            AbilityRuntime.clear(overlap);
+            overlap.discard();
             AbilityRuntime.clear(p);
             target.discard();
             p.discard();
@@ -76,6 +86,7 @@ public final class JieRiftChecks {
                 h.runAfterDelay(tick, () -> {
                     if (done[0]) return;
                     try {
+                        if (tick <= 152) checkOverlappingInputs(h, overlap, tick);
                         for (int index = 0; index < timers.size(); index++) {
                             var actor = timers.get(index);
                             var data = PlayerDataProvider.get(actor);
@@ -133,5 +144,45 @@ public final class JieRiftChecks {
                 });
             }
         } catch (Throwable failure) { cleanup.run(); throw failure; }
+    }
+
+    /** E finishes on tick 4, so its 30-tick recast window closes during W's six-tick windup.
+     * A second W press after input recovery must not schedule a second rift. */
+    private static void checkOverlappingInputs(GameTestHelper h, ServerPlayer actor, int tick) {
+        var data = PlayerDataProvider.get(actor);
+        if (tick == 1) SkillSystem.cast(actor, 2);
+        if (tick == 32) {
+            h.assertTrue(data.getBuff("jie_hunt_recast") > 0, "Moon Hunt has a pending recast");
+            SkillSystem.cast(actor, 1);
+        }
+        if (tick == 36) {
+            h.assertTrue(data.getCooldown("jie_tanyue") == 240 && !JieState.outside(actor),
+                    "Moon Hunt expires during Rift Walk entry");
+            SkillSystem.cast(actor, 1);
+        }
+        if (tick == 44) SkillSystem.cast(actor, 1);
+        if (tick == 58) {
+            // As in the interruption check, allow a fresh cast without waiting out the full cooldown.
+            data.setCooldown("jie_ruxi", 0);
+            SkillSystem.cast(actor, 1);
+        }
+        AbilityRuntime.tick(actor);
+        var speed = actor.getAttribute(Attributes.MOVEMENT_SPEED)
+                .getModifier(Identifier.fromNamespaceAndPath("myriad", "jie_rift"));
+        if (tick == 38) h.assertTrue(JieState.canPhase(actor), "the first entry completes on schedule");
+        if (tick == 43 || tick == 51) {
+            h.assertTrue(JieState.outside(actor) && speed != null && Math.abs(speed.amount() - .10) < 1e-6
+                            && data.getMana() == 545 && data.getCooldown("jie_ruxi") == 0,
+                    "one W cost and one rank-one speed bonus through the exit warning");
+        }
+        if (tick == 64 || tick == 126 || tick == 151) {
+            h.assertTrue(JieState.outside(actor) && speed != null && Math.abs(speed.amount() - .10) < 1e-6
+                            && data.getMana() == 460 && data.getCooldown("jie_ruxi") == 0,
+                    "the old rift deadline cannot end the later rift");
+        }
+        if (tick == 52 || tick == 152) {
+            h.assertTrue(!JieState.outside(actor) && speed == null && data.getCooldown("jie_ruxi") == 480,
+                    "only the actual exit removes the speed bonus and starts cooldown");
+        }
     }
 }
