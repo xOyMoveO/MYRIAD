@@ -72,7 +72,6 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private long luoxiaSweetEnteredTick = -1L;
     private long luoxiaNextDrawTick = -1L;
     private long luoxiaAlignSince = -1L;
-    private int luoxiaShotSeq;
     private int luoxiaSweetHoldTicks;
     private long lastCastTick = -1_000_000L;
     private long lastRecallAttemptTick = -1_000_000L;
@@ -444,6 +443,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
         if (brakingSince >= 0) {
+            if (!shouldBrakeForRecall(player, obs, now)) {
+                brakingSince = -1;
+                return;
+            }
             if (player.onGround() && player.getDeltaMovement().horizontalDistanceSqr() < .0016) {
                 cancelBow(player, actions);
                 if (actions.requestRecall(player).accepted()) lastRecallAttemptTick = now;
@@ -520,7 +523,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 || hero != CharacterType.QINGLUO && (!hasSight || retreat && !wall);
         var result = selection.step(player, obs, actions, now, invalid ? null : placement, leap, wall,
                 point -> (!leap || AiSkillPlacement.safeEngage(obs, point, dive))
-                        && (!wall || isWallPlacementAllySafe(obs, point)));
+                        && (!wall || isWallPlacementAllySafe(obs, point))
+                        && (hero != CharacterType.QINGLUO || support != null && AiSkillPlacement.covers(
+                                obs, support.recipient(), point, type == AiSkillPlacement.E_A
+                                        ? com.myriad.character.skills.qingluo.HeartPillArraySkill.RADIUS
+                                        : com.myriad.character.skills.qingluo.SpringGroveSkill.RADIUS)));
         switch (result.status()) {
             case WAITING -> { }
             case CANCELLED -> placementBackoffUntilTick = result.retryAt();
@@ -1102,17 +1109,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 if (use == BowUse.PRESSURE) pressureDrawTarget = focus.id;
                 luoxiaDrawStartedTick = now;
                 luoxiaSweetEnteredTick = instant ? now : -1;
-                int sample = Math.floorMod((p.getUUID().hashCode() * 31) ^ (++luoxiaShotSeq * 1103515245), 100);
-                int chance = switch (difficulty) {
-                    case HARD -> 72;
-                    case NORMAL -> 48;
-                    case EASY -> 24;
-                };
-                // A settled shot is easier than one under pressure. The instant buff is spent on PRESS.
-                if (farming || instant) chance += 15;
-                if (!farming && aim.distanceToSqr(p.position()) < 36) chance -= 12;
-                int reaction = switch (difficulty) { case HARD -> 2; case NORMAL -> 3; case EASY -> 4; };
-                luoxiaSweetHoldTicks = reaction + sample % 2 + (sample < chance ? 0 : 5);
+                // All tiers try to hit the window. Reaction, tracking and actual aim decide the result.
+                luoxiaSweetHoldTicks = switch (difficulty) { case HARD -> 1; case NORMAL -> 2; case EASY -> 4; };
             }
             return;
         }
@@ -1129,7 +1127,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private boolean releaseBow(AiHeroPlayer p, AiActionGateway a, long now) {
         boolean released = a.luoxiaBowInput(p, LuoxiaBow.RELEASE, 0).accepted();
         resetLuoxiaDraw();
-        luoxiaNextDrawTick = now + switch (difficulty) { case HARD -> 4; case NORMAL -> 6; case EASY -> 9; };
+        luoxiaNextDrawTick = now + switch (difficulty) { case HARD -> 2; case NORMAL -> 3; case EASY -> 5; };
         return released;
     }
 

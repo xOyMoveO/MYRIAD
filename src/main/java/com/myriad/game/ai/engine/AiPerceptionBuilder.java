@@ -259,18 +259,23 @@ public final class AiPerceptionBuilder {
         int[] cds = new int[5];
         int[] lvls = new int[5];
         Map<String, Integer> levels = selfData != null && myType != null ? selfData.getSkillLevels() : null;
+        double reach = levels == null ? 0 : AiDefense.weapon(self, myType, levels);
+        var selfCtrl = ControlStatusSystem.controls(self);
         if (levels != null) {
             for (int slot = 0; slot < 5; slot++) {
                 Skill skill = FirstGroupSkills.resolve(myType, slot, levels);
                 if (skill != null) {
                     lvls[slot] = levels.getOrDefault(skill.getId(), 0);
                     cds[slot] = selfData.getCooldown(skill.getId());
+                    if (lvls[slot] > 0 && cds[slot] == 0 && selfCtrl.silence() == 0 && skill instanceof AbilitySkill ability
+                            && selfData.getMana() >= ability.manaCost(lvls[slot])) {
+                        reach = Math.max(reach, AiDefense.poke(self, skill.getId()));
+                    }
                 }
             }
         }
 
         boolean inOwnFountain = !Duels.participant(self.getUUID()) && com.myriad.game.BaseRules.canBuySupplies(self);
-        var selfCtrl = ControlStatusSystem.controls(self);
         boolean blood = false, mana = false, ward = false, trueSight = false, trap = false;
         var inventory = self.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); ++i) {
@@ -314,7 +319,7 @@ public final class AiPerceptionBuilder {
                         && selfCtrl.root() == 0
                         && canDisengage(self, selfData, myType, home, levels),
                 selfData == null || PlayerDataProvider.isInCombat(now, selfData.getLastCombatGameTime())
-                        ? 0 : selfData.getBuff("blood_pill"));
+                        ? 0 : selfData.getBuff("blood_pill"), selfCtrl.stun() > 0 ? 0 : reach);
     }
 
     /**

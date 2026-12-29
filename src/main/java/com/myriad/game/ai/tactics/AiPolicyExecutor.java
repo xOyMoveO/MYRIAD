@@ -164,7 +164,7 @@ final class AiPolicyExecutor {
             if (skill.needsPoint() && !ready.recasting(plan.slot())) {
                 Vec3 feet = plan.targeted() ? new Vec3(aim.x, c.enemy() ? focus.lastKnownPos.y
                         : aim.y - (obs.self().role().isRanged() ? .8 : 1.15), aim.z) : aim;
-                if (c.enemy() && !retreat) {
+                if (c.enemy() && !retreat && plan.beneficiary() == null) {
                     feet = AiSkillPlacement.coverGroup(hero, 100 + skill.index(), obs, c.difficulty(), focus, feet);
                 }
                 double range = AiSkillPlacement.placementRange(player, 100 + skill.index());
@@ -387,7 +387,9 @@ final class AiPolicyExecutor {
                 && (heldFarm == null || c.farm() != null);
         boolean landing = skill != null && skill.requiresStandingPoint();
         var result = selection.step(player, c.obs(), actions, c.now(), valid ? aim : null, landing, false,
-                point -> !landing || c.safe(point));
+                point -> (!landing || c.safe(point)) && (plan.beneficiary() == null
+                        || AiSkillPlacement.covers(c.obs(), plan.beneficiary(), point,
+                                skill.previewRadius(AbilityRuntime.context(player, skill)))));
         switch (result.status()) {
             case WAITING -> { }
             case CONFIRMED -> accepted(c);

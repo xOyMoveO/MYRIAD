@@ -50,6 +50,16 @@ public final class AiSkillPlacement {
         static final Resolution WAIT = new Resolution(Status.WAITING, null, 0);
     }
 
+    /** Check the actual ray result against the intended recipient, including after a delayed turn. */
+    static boolean covers(AiObservation obs, java.util.UUID recipient, Vec3 point, double radius) {
+        if (recipient == null) return true;
+        if (recipient.equals(obs.self().playerId())) return obs.self().pos().distanceToSqr(point) <= radius * radius;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && recipient.equals(ally.id())) return ally.pos().distanceToSqr(point) <= radius * radius;
+        }
+        return false;
+    }
+
     /** Real ticks start when the gateway opens a preview. Policy owns target choice and safety. */
     static final class Selection {
         private long started = -1;

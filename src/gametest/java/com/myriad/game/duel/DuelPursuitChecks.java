@@ -68,6 +68,7 @@ public final class DuelPursuitChecks {
                 var exercise = new DuelPursuitChecks(fixture);
                 try {
                     exercise.play();
+                    exercise.beacon();
                 } finally {
                     Duels.abort(server);
                     if (exercise.match != null) DuelReport.ack(exercise.human, exercise.match.toString());
@@ -149,6 +150,42 @@ public final class DuelPursuitChecks {
         }
         Myriad.LOGGER.info("[duel-pursuit] result={} winner={} score={}:{} bouts={}", report.reason(),
                 report.winner(), report.seats().getFirst().wins(), report.seats().getLast().wins(), fights);
+    }
+
+    /** A second match exercises the real lone support policy, input and resolved field on the court. */
+    private void beacon() {
+        DuelReport.ack(human, match.toString());
+        report = null;
+        send("refresh");
+        send("ai:yunsheng:1:100:100");
+        QueueLobby.tick(suite.server);
+        match = Duels.matchId();
+        suite.check(match != null, "Yunsheng duel starts");
+        var ai = AiMatchRuntime.aiPlayers().getFirst();
+        send("pick:luoxia");
+        send("lock");
+        step(ai);
+        send("ready");
+        for (int i = 0; i < 100 && !Duels.fighting(); i++) step(ai);
+        suite.check(Duels.fighting(), "Yunsheng duel reaches combat");
+        var center = DuelArena.center();
+        ai.setPos(center.add(-5, 0, 0));
+        human.setPos(center.add(5, 0, 0));
+        ai.setHealth(ai.getMaxHealth() * .64f);
+        boolean covered = false;
+        for (int i = 0; i < 80; i++) {
+            step(ai);
+            var point = com.myriad.character.skills.yunsheng.CovenantLink.activeBeacon(ai);
+            if (point == null) continue;
+            double distance = point.distanceTo(ai.position());
+            if (!covered) {
+                Myriad.LOGGER.info("[duel-beacon] caster={} opponent={} field={}", ai.position(), human.position(), point);
+                suite.check(distance <= 4, "Own shield zone covers caster at confirmation, distance=" + distance);
+                covered = true;
+            }
+            if (distance <= 4 && com.myriad.player.ModShieldSystem.value(ai) > 0) return;
+        }
+        throw new AssertionError("The lone support must receive the actual beacon shield");
     }
 
     private void step(AiHeroPlayer ai) {

@@ -142,7 +142,36 @@ final class AiCasterPolicyChecks {
     }
 
     private static void chimes(AiPolicyFixture f) {
-        var bard = f.setup("yunsheng", false, 7);
+        var bard = f.setup("yunsheng", false, 10);
+        bard.setHealth(bard.getMaxHealth() * .62f);
+        f.prime();
+        play(f, Stance.POKE, 24);
+        var center = CovenantLink.activeBeacon(bard);
+        System.out.println("[beacon] solo center=" + center + " caster=" + bard.position()
+                + " shield=" + com.myriad.player.ModShieldSystem.value(bard));
+        f.check(center != null && center.distanceTo(bard.position()) < 4
+                && com.myriad.player.ModShieldSystem.value(bard) > 0, "Solo beacon shields its caster");
+
+        bard = f.setup("yunsheng", false, 10);
+        PlayerDataProvider.get(bard).setCooldown(FirstGroupSkills.node("yunsheng", 2).getId(), 100);
+        PlayerDataProvider.get(bard).setCooldown(FirstGroupSkills.node("yunsheng", 3).getId(), 100);
+        f.prime();
+        play(f, Stance.POKE, 4);
+        f.check(CovenantLink.activeBeacon(bard) == null, "Healthy solo caster saves beacon at range");
+
+        bard = f.setup("yunsheng", false, 5);
+        var patient = PlayerDataProvider.get(bard);
+        patient.setCooldown(FirstGroupSkills.node("yunsheng", 3).getId(), 100);
+        patient.setCooldown(FirstGroupSkills.node("yunsheng", 2).getId(), 100);
+        float before = f.target().getHealth();
+        f.prime();
+        play(f, Stance.POKE, 24);
+        center = CovenantLink.activeBeacon(bard);
+        f.check(center != null && center.distanceTo(bard.position()) < 4 && center.distanceTo(f.target().position()) < 4
+                && f.target().getHealth() < before && com.myriad.player.ModShieldSystem.value(bard) > 0,
+                "A close attacker takes entry damage while the caster gains a shield");
+
+        bard = f.setup("yunsheng", false, 7);
         f.ally().setPos(bard.position().add(0, 0, 4));
         f.ally().setHealth(f.ally().getMaxHealth() * .85f);
         PlayerDataProvider.get(f.ally()).setBuff("g1_stun", 35);

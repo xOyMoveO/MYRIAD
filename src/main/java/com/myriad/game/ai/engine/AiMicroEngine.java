@@ -362,6 +362,17 @@ public final class AiMicroEngine {
                 currentStance == Stance.RETREAT, nearestEnemy, nearestEnemyDist, plan, diff);
         boolean rescue = urgentAlly != null && bestVisible != null && (urgentAlly.hpRatio() < .50f || urgentAlly.immobilized())
                 && urgentAlly.pos().distanceToSqr(bestVisible.lastKnownPos) <= 6 * 6;
+        if (!selfCritical && !rescue && !killConfirmWindow && !siege && !dedicatedPveTask) {
+            for (var tower : obs.objectives()) {
+                Vec3 cover = AiDefense.towerCover(obs, tower);
+                if (cover == null) continue;
+                currentStance = Stance.POKE;
+                currentTargetId = pursuitTargetId = null;
+                stanceLockedUntilTick = now;
+                return new Decision(Stance.POKE, null, null, footwork.evade(obs, diff, cover, now),
+                        null, Vec3.ZERO, false, false, true);
+            }
+        }
         Vec3 staging = null;
         if (bestVisible != null && !allowDive && !selfCritical && !dedicatedPveTask && !siege) {
             if (baseEmergency) {

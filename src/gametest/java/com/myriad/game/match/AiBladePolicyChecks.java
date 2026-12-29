@@ -195,7 +195,7 @@ final class AiBladePolicyChecks {
     }
 
     private static void riftRecall(AiPolicyFixture f) {
-        var p = f.setup("jie", false, 32);
+        var p = f.setup("jie", false, 74); // Outside pursuit reach even for a full channel.
         p.setHealth(p.getMaxHealth() * .2f);
         var inventory = p.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
