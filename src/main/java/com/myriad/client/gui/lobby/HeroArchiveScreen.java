@@ -13,6 +13,7 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.audio.PanelAudio;
 import com.myriad.client.gui.polish.PanelScreen;
+import com.myriad.client.gui.polish.PolishButton;
 import com.myriad.client.gui.polish.PolishButton.Kind;
 import com.myriad.client.gui.polish.PageArt;
 import com.myriad.client.gui.polish.PolishDraw;
@@ -74,6 +75,10 @@ public final class HeroArchiveScreen extends PanelScreen {
     private long diagramStart=MenuMotion.nowMs(), pauseAt;
     private int diagramAt, diagramHeight;
     private Component rankLabel;
+    private int rankY;
+    private boolean wideTabs;
+    private PolishButton pauseButton;
+    private HeroCatalog.Profile profile;
     private final List<Row> content = new ArrayList<>();
     private record Row(FormattedCharSequence text, int color, int accent, int bg) {
         Row(FormattedCharSequence text, int color) { this(text, color, 0, 0); }
@@ -123,6 +128,7 @@ public final class HeroArchiveScreen extends PanelScreen {
     private void refresh() { scroll = 0; smoothScroll = 0f; rebuildWidgets(); }
     private void select(CharacterType role) {
         hero = role;
+        restartDemo();
         tier=0;
         var data = owner();
         skill = data != null && role.getId().equals(data.characterId()) ? firstCarried(role, data.skillLevels()) : 0;
@@ -264,7 +270,6 @@ public final class HeroArchiveScreen extends PanelScreen {
         roles=compact?List.of(hero):filtered();
         page=Math.max(0,roles.indexOf(hero));pages=Math.max(1,roles.size());
         if(!compact){
-            place("wall",ui.button(12,top+6,rail,unit,t("wall"),Kind.TAB,this::returnWall));
             for(int step:new int[]{-1,1}){
                 boolean prev=step<0;
                 var nav=place(prev?"previous":"next",ui.button(prev?12:left-12-unit,bottom-unit-5,unit,unit,
@@ -291,7 +296,8 @@ public final class HeroArchiveScreen extends PanelScreen {
                     }).setTooltip(Tooltip.create(label("favorite")));
         }
         if (!compact && (parent instanceof LobbyScreen || parent instanceof TrainingConsole) && LobbyClient.snapshot() != null && !LobbyClient.snapshot().participant()) {
-            action("train", width - u(160), 7, u(73), Component.translatable("lobby.myriad.train"), false, () -> {
+            var trainLabel = Component.translatable("lobby.myriad.train");
+            action("train", width - u(160), 7, u(73), font.width(trainLabel) > 55 ? t("tryHero") : trainLabel, false, () -> {
                 var current = LobbyClient.snapshot();
                 if (current == null || current.participant()) return;
                 SkillKeyGuide.before(this, () -> {
@@ -301,15 +307,12 @@ public final class HeroArchiveScreen extends PanelScreen {
                 });
             });
         }
-        int count = compact ? 2 : TABS.length;
-        int w = (right - left - 6) / count;
-        for (int i = 0; i < count; i++) {
-            int t = i;
-            place("tab"+i,ui.button(left+4+i*w,top+5,w-2,unit,label(TABS[i]),Kind.TAB,
-                    ()->{tab=t;refresh();})).selected(tab==i);
-        }
+        int available = bottom - top - (compact ? 6 : unit + 12) - unit - 12;
+        profile = HeroCatalog.Profile.fit((int)((left - 22) / scale), (int)(available / scale) - 46);
+        navigation(rail);
         bodyY = top + unit + inset;
         content.clear();
+        pauseButton = null;
         diagram = null;
         diagramHeight = 0;
         loadout = compact ? readLoadout() : null;
@@ -332,6 +335,36 @@ public final class HeroArchiveScreen extends PanelScreen {
         maximum = Math.max(0, content.size() * lineHeight + diagramHeight - (bottom - bodyY - 8));
         scroll = Math.min(scroll, maximum);
     }
+    private void navigation(int rail) {
+        int count = compact ? 2 : TABS.length;
+        int w = (right - left - 6) / count;
+        wideTabs = false;
+        for (int i = 0; i < count; i++)
+            if (font.width(label(TABS[i])) > w - 12) wideTabs = true;
+        int x = left + 4;
+        if (!compact && !wideTabs)
+            place("wall", ui.button(12, top + 6, rail, unit, t("wall"), Kind.TAB, this::returnWall));
+        if (wideTabs) x = 10;
+        int first = wideTabs && !compact ? -1 : 0;
+        int required = 0;
+        for (int i = first; i < count; i++) required += font.width(i < 0 ? t("wall") : label(TABS[i])) + 10;
+        for (int i = first; i < count; i++) {
+            int target = i;
+            var caption = i < 0 ? t("wall") : label(TABS[i]);
+            int natural = font.width(caption) + 10;
+            int slot = wideTabs ? (width - 10 - x) * natural / required : w;
+            Runnable press = i < 0 ? this::returnWall : () -> {
+                if (target == 1 && tab != target) restartDemo();
+                tab = target;
+                refresh();
+            };
+            place(i < 0 ? "wall" : "tab"+i, ui.button(x, top + 5, slot-2, unit, caption, Kind.TAB, press)
+                    .selected(i == tab).fitLabel());
+            x += slot;
+            required -= natural;
+        }
+    }
+
     private void lines(Component text, int color) {
         var styled = color == GOLD ? Astral.heading(text) : Astral.body(text);
         for (var row : font.split(styled, Math.max(32, (int) ((right - left - inset * 3) / scale))))
@@ -420,10 +453,14 @@ public final class HeroArchiveScreen extends PanelScreen {
         return 2;
     }
 
+    private void restartDemo() {
+        paused = false;
+        diagramStart = MenuMotion.nowMs();
+    }
+
     private void showSkill(int index) {
         skill = index;
-        paused=false;
-        diagramStart=MenuMotion.nowMs();
+        restartDemo();
         preview = -1;
         refresh();
     }
@@ -469,7 +506,8 @@ public final class HeroArchiveScreen extends PanelScreen {
             button.setTooltip(Tooltip.create(desc));
             button.setTooltipDelay(java.time.Duration.ofMillis(480));
         }
-        bodyY += w + u(14);
+        boolean shortPanel = height < 280;
+        bodyY += w + u(shortPanel ? 12 : 14);
         var a = candidates.get(skill);
         var state = status(a, levels);
         boolean carried = state.carried();
@@ -482,36 +520,38 @@ public final class HeroArchiveScreen extends PanelScreen {
                 () -> { preview = rank - 1; refresh(); }).active = rank > min;
         action("rankPlus", mid + u(56), bodyY, unit, Component.literal("+"), false,
                 () -> { preview = rank + 1; refresh(); }).active = rank < a.maxRank();
+        rankY = bodyY + unit / 2;
         rankLabel = label(current ? "currentRank" : "rank", rank);
         if (carried && preview >= 0) {
             rankLabel = null;
             action("rankReset", mid - u(54), bodyY, u(108), label("resetRank", rank, paid), false, () -> showSkill(skill));
         }
-        bodyY += unit + u(6);
+        bodyY += unit + u(shortPanel ? 3 : 6);
+        diagram = SkillDiagram.layout(font, (int) ((right - left - inset * 2) / scale), a.getId());
         if(!compact){
             int gapX=(right-left-12)/4;
-            boolean motion=!MenuMotion.reducedMotion() && !PageArt.lightweight();
+            boolean motion=diagram != null && !MenuMotion.reducedMotion() && !PageArt.lightweight();
             place("compare",ui.button(left+6,bodyY,gapX-2,unit,SkillComparison.t("compare"),Kind.PRIMARY,
-                    ()->minecraft.gui.setScreen(new SkillComparison(this,hero,skill,rank))));
-            place("pause",ui.button(left+6+gapX,bodyY,gapX-2,unit,SkillComparison.t(paused?"resume":"pause"),Kind.SECONDARY,()->{
+                    ()->minecraft.gui.setScreen(new SkillComparison(this,hero,skill,rank))).fitLabel());
+            pauseButton=place("pause",ui.button(left+6+gapX,bodyY,gapX-2,unit,SkillComparison.t(paused?"resume":"pause"),Kind.SECONDARY,()->{
                 long now=MenuMotion.nowMs();
                 if(paused)diagramStart+=now-pauseAt;else pauseAt=now;
                 paused=!paused;rebuildWidgets();
-            })).active=motion && !still;
+            }).fitLabel());
+            pauseButton.active=motion && !still && !demoFinished();
             place("replay",ui.button(left+6+gapX*2,bodyY,gapX-2,unit,SkillComparison.t("replay"),Kind.SECONDARY,()->{
-                diagramStart=MenuMotion.nowMs();paused=false;still=false;refresh();
-            })).active=motion;
+                restartDemo();still=false;refresh();
+            }).fitLabel()).active=motion;
             place("static",ui.button(left+6+gapX*3,bodyY,gapX-2,unit,SkillComparison.t("still"),Kind.SECONDARY,()->{
-                still=!still;rebuildWidgets();
-            }).selected(still || !motion)).active=motion;
-            bodyY+=unit+u(4);
+                still=!still;restartDemo();refresh();
+            }).selected(still || !motion).fitLabel()).active=motion;
+            bodyY+=unit+u(shortPanel ? 3 : 4);
         }
         var category = Component.translatable("screen.myriad.choose." + CATEGORIES[skill]);
         lines(label("skill", category, SkillTooltipDescriptions.abilityName(a), rank, a.maxRank()), GOLD);
         if (levels != null) lines(statusLabel(a, state, paid), state == Status.LOCKED ? MUTED : JADE);
         else if (compact && loadout == null) lines(Component.translatable("screen.myriad.choose.syncing"), MUTED);
 
-        diagram = SkillDiagram.layout(font, (int) ((right - left - inset * 2) / scale), a.getId());
         if (diagram != null) {
             diagramAt = content.size();
             diagramHeight = u(diagram.height());
@@ -631,7 +671,12 @@ public final class HeroArchiveScreen extends PanelScreen {
         if(!plan.memo().isBlank())lines(Component.literal(plan.memo()),WHITE);
         lines(label("plan"),MUTED);
     }
+    private boolean demoFinished() {
+        return !paused && MenuMotion.nowMs() - diagramStart >= SkillDiagram.DURATION_MS;
+    }
+
     @Override public void tick() {
+        if (pauseButton != null && demoFinished()) pauseButton.active = false;
         queueStrip.refresh();
         // The history future may already be complete inside init. Never rebuild recursively.
         if(historyDirty){
@@ -718,7 +763,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             PolishDraw.text(g,title.copy().append("  /  ").append(t("count",roles.size())),left,top+4,
                     (queueStrip.visible?queueStrip.getX():right-unit)-left-6,GOLD);
             if(roles.isEmpty()) Astral.label(g,label("empty"),width/2,(bodyY+bottom)/2,width-32,scale,MUTED);
-            Astral.label(g,Component.literal((wallPage+1)+" / "+wallPages),width/2,bottom+unit/2,100,scale,GOLD);
+            Astral.label(g,t("wallPosition",wallPage+1,wallPages),width/2,bottom+unit/2,100,scale,GOLD);
             super.extractRenderState(g,mx,my,partial);
             return;
         }
@@ -735,16 +780,20 @@ public final class HeroArchiveScreen extends PanelScreen {
         }
         int headingW = Math.min(room, Math.round(font.width(heading) * scale * 1.15f));
         if (headingW >= u(40)) Astral.label(g, heading, u(32) + headingW / 2, 6 + unit / 2, headingW, 1.15f * scale, GOLD);
-        panel(g, 6, top, left - 12, bottom - top);
-        panel(g, left, top, right - left, bottom - top);
+        int panelTop = wideTabs ? top + unit + 8 : top;
+        if (wideTabs) panel(g, 6, top, width - 12, unit + 7);
+        panel(g, 6, panelTop, left - 12, bottom - panelTop);
+        panel(g, left, panelTop, right - left, bottom - panelTop);
         int cxRole=(left+6)/2;
         int yRole=top+(compact?6:unit+12);
         int usableRole=bottom-yRole-unit-12;
-        int portrait=Math.min(left-32,usableRole/2);
-        CharacterPortrait.draw(g,hero,cxRole-portrait/2,yRole,portrait,1);
-        int r=Math.min((left-40)/2,(usableRole-portrait-25)/2);
-        if(r>=14) HeroCatalog.of(hero).radar(g,cxRole,yRole+portrait+r+13,r);
-        if(!compact) Astral.label(g,Component.literal((page+1)+" / "+pages),cxRole,bottom-unit/2-5,
+        int profileY = yRole + usableRole - u(profile.height());
+        int portrait = Math.min(left - 32, profileY - yRole - u(5));
+        CharacterPortrait.draw(g,hero,cxRole-portrait/2,yRole+(profileY-yRole-portrait-u(5))/2,portrait,1);
+        g.pose().pushMatrix().translate(cxRole-u(profile.width())/2,profileY).scale(scale,scale);
+        HeroCatalog.of(hero).drawProfile(g,profile);
+        g.pose().popMatrix();
+        if(!compact) Astral.label(g,t("heroPosition",page+1,pages),cxRole,bottom-unit/2-5,
                 left-unit*2-24,scale,MUTED);
         if(tab==5){
             int usable = bottom - bodyY - unit - 12;
@@ -762,7 +811,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             Astral.label(g, label("playerWeapon"), rightX + side / 2, py + art + lineHeight / 2, side, scale, JADE);
         }
         if (tab == 1 && rankLabel != null)
-            Astral.label(g, rankLabel, (left + right) / 2, bodyY - u(6) - unit / 2, u(108), scale, JADE);
+            Astral.label(g, rankLabel, (left + right) / 2, rankY, u(108), scale, JADE);
         g.enableScissor(left + 5, bodyY, right - 5, Math.max(bodyY + 1, bottom - 5));
         int y = bodyY - Math.round(smoothScroll);
         for (int i = 0; i < content.size(); i++) {
@@ -770,8 +819,8 @@ public final class HeroArchiveScreen extends PanelScreen {
                 if (y + diagramHeight > bodyY && y < bottom) {
                     g.pose().pushMatrix().translate(left + inset, y).scale(scale, scale);
                     boolean motion=!compact && !still && !MenuMotion.reducedMotion() && !PageArt.lightweight();
-                    double phase=motion?Math.clamp(((paused?pauseAt:nowMs)-diagramStart)/2500d,0,1):-1;
-                    diagram.draw(g, font, phase);
+                    long elapsed = motion ? (paused ? pauseAt : nowMs) - diagramStart : -1;
+                    diagram.draw(g, font, elapsed, paused);
                     g.pose().popMatrix();
                 }
                 y += diagramHeight;

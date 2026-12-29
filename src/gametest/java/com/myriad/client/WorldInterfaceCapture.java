@@ -16,6 +16,7 @@ import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -187,6 +188,10 @@ final class WorldInterfaceCapture {
         if("1".equals(System.getenv("MYRIAD_RESULTS_MATRIX"))){ResultsMatrix.capture(context);return;}
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
+        if ("1".equals(System.getenv("MYRIAD_AI_EDITOR"))) {
+            com.myriad.client.gui.lobby.AiEditorCapture.capture(context);
+            return;
+        }
         if ("1".equals(System.getenv("MYRIAD_LAB_MATRIX"))||"1".equals(System.getenv("MYRIAD_HUB_MATRIX"))) {
             context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.guide"));
             context.waitTicks(6);
@@ -254,6 +259,10 @@ final class WorldInterfaceCapture {
             context.waitFor(mc->mc.level.dimension().equals(LobbyMap.KEY),160);
             return;
         }
+        if ("1".equals(System.getenv("MYRIAD_ARCHIVE_LABELS"))) {
+            archiveLabels(context);
+            return;
+        }
         if ("1".equals(System.getenv("MYRIAD_SHOWCASE_MATRIX"))) showcase(context);
         if ("1".equals(System.getenv("MYRIAD_ARCHIVE_MATRIX"))) archive(context);
         shot(context, "lobby");
@@ -281,6 +290,86 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(InputConstants.KEY_ESCAPE);
         context.waitForScreen(LobbyScreen.class);
         close(context);
+    }
+
+    /** Same hero, skill and controls at each size. Only the isolated client's language and GUI scale change. */
+    private static void archiveLabels(ClientGameTestContext ctx) {
+        ctx.getInput().setCursorPos(1, 1);
+        for (String locale : java.util.List.of("zh_cn", "en_us")) {
+            var reload = ctx.computeOnClient(mc -> {
+                mc.getLanguageManager().setSelected(locale);
+                return mc.reloadResourcePacks();
+            });
+            ctx.waitFor(mc -> reload.isDone() && mc.gui.overlay() == null, 400);
+            reload.join();
+            for (int[] spec : new int[][]{{1920,1080,3},{1280,960,4},{854,480,2}}) {
+                int scale = spec[2];
+                String id = "guide-" + locale + "-" + scale + "-";
+                ctx.getInput().resizeWindow(spec[0], spec[1]);
+                ctx.runOnClient(mc -> {
+                    mc.options.guiScale().set(scale);
+                    mc.resizeGui();
+                    InterfaceCapture.press(mc.gui.screen(), "lobby.myriad.guide");
+                });
+                ctx.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+                ctx.waitTicks(7);
+                ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(), "character.myriad.tianxing"));
+                shot(ctx, id + "overview");
+                ctx.runOnClient(mc -> {
+                    InterfaceCapture.press(mc.gui.screen(), "archive.myriad.skills");
+                    InterfaceCapture.press(mc.gui.screen(), "myriad.skill.replay");
+                });
+                ctx.waitTicks(15);
+                ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(), "myriad.skill.pause"));
+                shot(ctx, id + "paused");
+                ctx.runOnClient(mc -> {
+                    InterfaceCapture.press(mc.gui.screen(), "myriad.skill.resume");
+                    InterfaceCapture.press(mc.gui.screen(), "+");
+                    InterfaceCapture.press(mc.gui.screen(), "myriad.skill.still");
+                });
+                shot(ctx, id + "static");
+                ctx.runOnClient(mc -> {
+                    InterfaceCapture.press(mc.gui.screen(), "−");
+                    InterfaceCapture.press(mc.gui.screen(), "myriad.skill.replay");
+                });
+                shot(ctx, id + "playing");
+                if (scale == 3) {
+                    ctx.waitTicks(55);
+                    shot(ctx, id + "end");
+                    ctx.runOnClient(mc -> assertDemoControls(mc.gui.screen(), true));
+                }
+                if (scale == 4) {
+                    var animations = com.myriad.client.state.ClientPreferences.Option.ANIMATIONS;
+                    int original = ctx.computeOnClient(mc -> animations.value());
+                    try {
+                        ctx.runOnClient(mc -> {
+                            animations.set(0);
+                            mc.resizeGui();
+                        });
+                        shot(ctx, id + "reduced");
+                        ctx.runOnClient(mc -> assertDemoControls(mc.gui.screen(), false));
+                    } finally {
+                        ctx.runOnClient(mc -> { animations.set(original); mc.resizeGui(); });
+                    }
+                }
+                ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                ctx.waitTicks(3);
+                ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+                ctx.waitForScreen(LobbyScreen.class);
+            }
+        }
+        close(ctx);
+    }
+
+    private static void assertDemoControls(Screen screen, boolean canReplay) {
+        for (String key : java.util.List.of("pause", "replay", "still")) {
+            var label = Component.translatable("myriad.skill." + key).getString();
+            var button = screen.children().stream()
+                    .filter(net.minecraft.client.gui.components.Button.class::isInstance)
+                    .map(net.minecraft.client.gui.components.Button.class::cast)
+                    .filter(b -> b.getMessage().getString().equals(label)).findFirst().orElseThrow();
+            if (button.active != (canReplay && !key.equals("pause"))) throw new AssertionError("Invalid " + key);
+        }
     }
 
     private static void archive(ClientGameTestContext ctx) {

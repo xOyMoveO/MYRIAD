@@ -31,6 +31,9 @@ public final class AiLobbyScreen extends PanelScreen {
     private final long expected;
     private final Object session;
     private AiLobbyConfig draft = AiLobbyConfig.defaults();
+    // A seat, side or global edit is tentative until Done. The lineup owns the committed draft.
+    private AiLobbyConfig working;
+    private Boolean editAlerts;
     private TeamSplitMode split = TeamSplitMode.MANUAL_SIDES;
     private AiLobbySnapshotPayload view;
     private boolean initialized, custom, confirmLeave, compact;
@@ -48,15 +51,46 @@ public final class AiLobbyScreen extends PanelScreen {
     }
 
     static Component ai(String key,Object... args) { return Component.translatable("lobby.myriad.ai."+key,args); }
-    @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public void onClose() {
+        if (working != null) finishEdit(false);
+        else minecraft.gui.setScreen(parent);
+    }
+
+    private void beginEdit(int target) {
+        if (working != null || !custom || active() || waiting != 0) return;
+        working = draft.copy();
+        edit = target;
+        rebuildWidgets();
+    }
+
+    private void discardEdit() {
+        working = null;
+        editAlerts = null;
+        edit = -1;
+    }
+
+    private void finishEdit(boolean save) {
+        if (working == null || minecraft.gui.screen() != this || session != minecraft.getConnection()) return;
+        var current = LobbyClient.aiSnapshot();
+        String origin = edit == 0 ? "global" : edit >= 6 ? "team" + (edit - 6) : "seat" + edit;
+        if (save && current != null && !current.inviteActive() && current.soloMode() == solo()
+                && current.inviteToken() == view.inviteToken() && working.validate(solo()).valid()) {
+            draft = working;
+            if (editAlerts != null) Option.AI_INVITES.set(editAlerts ? 1 : 0);
+        }
+        discardEdit();
+        rebuildWidgets();
+        focusAction(origin);
+    }
 
     public void update() {
         var next=LobbyClient.aiSnapshot();
         if (expected != 0 && (next == null || next.inviteToken() != expected)) { onClose(); return; }
         if (view == next) return;
-        if (next == null || view == null || view.inviteToken() != next.inviteToken()) {
+        if (next == null || view == null || view.inviteToken() != next.inviteToken()
+                || view.soloMode() != next.soloMode() || next.inviteActive() && working != null) {
             confirmLeave=false;
-            edit=-1;
+            discardEdit();
         }
         if (next != null && (next.inviteActive() || !next.lastFeedback().isBlank())) waiting=0;
         rebuildWidgets();
@@ -118,7 +152,7 @@ public final class AiLobbyScreen extends PanelScreen {
         top=Math.max(39,(height-306)/2+36);
         bottom=Math.min(height-27,top+241);
         row=Math.clamp((bottom-top-(compact?83:50))/3,30,61);
-        if (edit>=0 && !active()) { editor(); return; }
+        if (working != null && !active()) { editor(); return; }
         button("back",x,bottom,Math.min(76,span/5),Component.translatable("gui.back"),Kind.SECONDARY,this::onClose);
         if(view==null || expected!=0 && expected!=view.inviteToken()) return;
         if(!active()) {
@@ -129,7 +163,7 @@ public final class AiLobbyScreen extends PanelScreen {
         if(custom && !active()) for(int i=0;i<2;i++) {
             int side=i;
             button("team"+i, x+i*(col+6)+4,top+1,col-8,ai(i==0?"team_alpha":"team_beta").copy().append("  ›"),
-                    Kind.TAB,()->change(()->edit=6+side));
+                    Kind.TAB,()->beginEdit(6+side));
         }
         var config=config();
         for(int i=0;i<6;i++) seat(i,config);
@@ -166,7 +200,7 @@ public final class AiLobbyScreen extends PanelScreen {
         }
         final boolean editable=!active() && !human && custom;
         var card=place("seat"+slot,ui.card(sx,y,col-10,row-2,name,detail,portrait,
-                ()->{if(editable) change(()->edit=slot);}));
+                ()->{if(editable) beginEdit(slot);}));
         card.active=editable;
     }
 
@@ -193,10 +227,10 @@ public final class AiLobbyScreen extends PanelScreen {
             button("reset",sx,y+gap*3,w,ai("restore"),Kind.SECONDARY,this::reset);
             place("alerts",ui.toggle(sx,y+gap*4,w,20,AiInvitation.text("alerts"),Option.AI_INVITES.on(),
                     v->Option.AI_INVITES.set(v?1:0)));
-            if (custom) button("global",sx,y+gap*5,w,ai("global"),Kind.SECONDARY,()->change(()->edit=0));
+            if (custom) button("global",sx,y+gap*5,w,ai("global"),Kind.SECONDARY,()->beginEdit(0));
         } else {
             button("reset",x+span/5+4,bottom,span/5,ai("restore"),Kind.SECONDARY,this::reset);
-            if (custom) button("global",x+2*(span/5+4),bottom,span/6,ai("global"),Kind.SECONDARY,()->change(()->edit=0));
+            if (custom) button("global",x+2*(span/5+4),bottom,span/6,ai("global"),Kind.SECONDARY,()->beginEdit(0));
         }
     }
 
@@ -257,29 +291,30 @@ public final class AiLobbyScreen extends PanelScreen {
     }
 
     private void editor() {
+        var pending = working;
         int w=Math.min(span-24,300), left=(width-w)/2, y=(height-214)/2+29;
         if(edit>0 && edit<6 && solo()) {
             var roles=new ArrayList<String>();
             roles.add("");
             outer: for(var hero:AiHeroPool.POOL) {
-                for(int i=1;i<6;i++) if(i!=edit && hero.getId().equals(draft.slotPinnedRole(i))) continue outer;
+                for(int i=1;i<6;i++) if(i!=edit && hero.getId().equals(pending.slotPinnedRole(i))) continue outer;
                 roles.add(hero.getId());
             }
             place("hero",ui.dropdown(left,y,w,20,roles.stream().map(id->id.isEmpty()?ai("auto_role"):
-                    Component.translatable(CharacterType.byId(id).nameKey())).toList(),roles.indexOf(draft.slotPinnedRole(edit)),
-                    i->draft.setSlotPinnedRole(edit,roles.get(i))));
+                    Component.translatable(CharacterType.byId(id).nameKey())).toList(),roles.indexOf(pending.slotPinnedRole(edit)),
+                    i->pending.setSlotPinnedRole(edit,roles.get(i))));
         } else {
-            place("alerts",ui.toggle(left,y,w,20,AiInvitation.text("alerts"),Option.AI_INVITES.on(),
-                    v->Option.AI_INVITES.set(v?1:0)));
+            place("alerts",ui.toggle(left,y,w,20,AiInvitation.text("alerts"),
+                    editAlerts == null ? Option.AI_INVITES.on() : editAlerts, v -> editAlerts = v));
         }
         var difficulties=java.util.Arrays.stream(AiDifficulty.values()).map(d->ai("difficulty_btn",ai("diff."+d.id()))).toList();
-        var difficulty=edit==0?draft.globalDifficulty():edit>=6?draft.effectiveTeamDifficulty(edit==6):draft.effectiveDifficulty(edit);
+        var difficulty=edit==0?pending.globalDifficulty():edit>=6?pending.effectiveTeamDifficulty(edit==6):pending.effectiveDifficulty(edit);
         place("level",ui.dropdown(left,y+25,w,20,difficulties,difficulty.ordinal(), i->{
-            if(edit==0) draft.setGlobalDifficulty(AiDifficulty.values()[i]);
-            else if(edit>=6) draft.setTeamDifficulty(edit==6,AiDifficulty.values()[i]);
-            else draft.setSlotDifficulty(edit,AiDifficulty.values()[i]);
+            if(edit==0) pending.setGlobalDifficulty(AiDifficulty.values()[i]);
+            else if(edit>=6) pending.setTeamDifficulty(edit==6,AiDifficulty.values()[i]);
+            else pending.setSlotDifficulty(edit,AiDifficulty.values()[i]);
         }));
-        var a=edit==0?draft.globalAssist():edit>=6?draft.effectiveTeamAssist(edit==6):draft.effectiveAssist(edit);
+        var a=edit==0?pending.globalAssist():edit>=6?pending.effectiveTeamAssist(edit==6):pending.effectiveAssist(edit);
         int[] values={a.damagePercent(),a.tankinessPercent(),a.incomePercent()};
         String[] names={"assist_dmg","assist_dur","assist_eco"};
         for(int i=0;i<3;i++) {
@@ -288,17 +323,21 @@ public final class AiLobbyScreen extends PanelScreen {
             place(names[i],ui.dropdown(left,y+50+i*25,w,20,choices,values[i]/5-10,j->{
                 values[axis]=50+j*5;
                 var assist=new AiStatAssist(values[0],values[1],values[2]);
-                if(edit==0) draft.setGlobalAssist(assist);
-                else if(edit>=6) draft.setTeamAssist(edit==6,assist);
-                else draft.setSlotAssist(edit,assist);
+                if(edit==0) pending.setGlobalAssist(assist);
+                else if(edit>=6) pending.setTeamAssist(edit==6,assist);
+                else pending.setSlotAssist(edit,assist);
             }));
         }
         button("inherit",left,y+128,w,ai("restore"),Kind.SECONDARY,()->change(()->{
-            if(edit==0) draft.setGlobalAssist(AiStatAssist.NONE).setGlobalDifficulty(AiDifficulty.DEFAULT);
-            else if(edit>=6) draft.setTeamAssist(edit==6,null).setTeamDifficulty(edit==6,null);
-            else { draft.clearSlotOverrides(edit); draft.setSlotPinnedRole(edit,""); }
+            if(edit==0) pending.setGlobalAssist(AiStatAssist.NONE).setGlobalDifficulty(AiDifficulty.DEFAULT);
+            else if(edit>=6) pending.setTeamAssist(edit==6,null).setTeamDifficulty(edit==6,null);
+            else { pending.clearSlotOverrides(edit); pending.setSlotPinnedRole(edit,""); }
         }));
-        button("done",left,y+154,w,Component.translatable("gui.done"),Kind.PRIMARY,this::onClose);
+        int half = (w - 6) / 2;
+        button("cancel", left, y+154, half, Component.translatable("gui.cancel"), Kind.SECONDARY, this::onClose);
+        button("done", left+half+6, y+154, w-half-6, Component.translatable("gui.done"), Kind.PRIMARY,
+                () -> finishEdit(true)).active = pending.validate(solo()).valid();
+        primary(edit > 0 && edit < 6 && solo() ? "hero" : "level");
     }
 
     private Component information() {
