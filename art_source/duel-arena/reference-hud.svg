@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 740" width="1360" height="740" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">竞技场 HUD 信息层级参考</title><desc id="desc">上下两个时间点分别演示对手可见和失去视野。顶部保留比分与时间，不泄露敌方即时状态。底部示意战术腰带、技能和资源位置。</desc>
+<rect x="0" y="0" width="1360" height="740" fill="#0b232b"/>
+
+<text x="58" y="51" font-size="23" fill="#ecc48a" font-weight="650">MYRIAD    /    对决 HUD  ·  状态示意</text>
+<text x="1300" y="51" font-size="19" fill="#a3c2c4" text-anchor="end">版式参考   /   非实机画面</text>
+<g transform="translate(0 80)">
+<path d="M55 0H1305L1279 115H820L795 134H565L540 115H81Z" fill="#14363e" stroke="#d0a467" stroke-width="2"/>
+<text x="172" y="41" font-size="25" fill="#ddecff" font-weight="600">夜影</text>
+<text x="1188" y="41" font-size="25" fill="#ffe2d3" font-weight="600" text-anchor="end">落霞</text>
+<text x="680" y="36" font-size="21" fill="#ecce91" text-anchor="middle">第 2 回合</text>
+<text x="680" y="96" font-size="53" fill="#ffdfa4" font-weight="650" text-anchor="middle">00:38</text>
+<g transform="translate(122 57)">
+<path d="M-25 -29H25L33 -18V18L17 34H-17L-33 18V-18Z" fill="#234f70" stroke="#cba46e" stroke-width="2"/>
+<text x="0" y="9" font-size="26" fill="#f4e7bf" text-anchor="middle">影</text></g>
+<g transform="translate(1238 57)">
+<path d="M-25 -29H25L33 -18V18L17 34H-17L-33 18V-18Z" fill="#6c3d39" stroke="#cba46e" stroke-width="2"/>
+<text x="0" y="9" font-size="26" fill="#f4e7bf" text-anchor="middle">霞</text></g>
+<path d="M465 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#ffdc90"/>
+<path d="M500 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#102f38"/>
+<path d="M860 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#102f38"/>
+<path d="M895 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#102f38"/>
+<rect x="172" y="53" width="345" height="17" fill="#07181c" stroke="#52747a"/><rect x="172" y="53" width="234.60000000000002" height="17" fill="#7dd6b5"/>
+<rect x="172" y="78" width="345" height="8" fill="#07181c" stroke="#52747a"/><rect x="172" y="78" width="265.65000000000003" height="8" fill="#6ca4ec"/>
+<rect x="843" y="53" width="345" height="17" fill="#07181c" stroke="#52747a"/><rect x="843" y="53" width="193.20000000000002" height="17" fill="#e88e72"/><rect x="843" y="78" width="345" height="8" fill="#07181c" stroke="#52747a"/><rect x="843" y="78" width="169.04999999999998" height="8" fill="#6ca4ec"/><rect x="1036" y="53" width="43" height="17" fill="#d7f9ff"/>
+</g>
+<text x="680" y="249" font-size="23" fill="#fad991" text-anchor="middle">星环将在 8 秒后收缩</text>
+<text x="58" y="306" font-size="22" fill="#cde6e3" >失去视野后，敌方血量、护盾和主资源立即撤下，头像、胜利棱晶和时钟仍可见。</text>
+<g transform="translate(0 336)">
+<path d="M55 0H1305L1279 115H820L795 134H565L540 115H81Z" fill="#14363e" stroke="#d0a467" stroke-width="2"/>
+<text x="172" y="41" font-size="25" fill="#ddecff" font-weight="600">夜影</text>
+<text x="1188" y="41" font-size="25" fill="#ffe2d3" font-weight="600" text-anchor="end">落霞</text>
+<text x="680" y="36" font-size="21" fill="#ecce91" text-anchor="middle">第 2 回合</text>
+<text x="680" y="96" font-size="53" fill="#ffdfa4" font-weight="650" text-anchor="middle">00:35</text>
+<g transform="translate(122 57)">
+<path d="M-25 -29H25L33 -18V18L17 34H-17L-33 18V-18Z" fill="#234f70" stroke="#cba46e" stroke-width="2"/>
+<text x="0" y="9" font-size="26" fill="#f4e7bf" text-anchor="middle">影</text></g>
+<g transform="translate(1238 57)">
+<path d="M-25 -29H25L33 -18V18L17 34H-17L-33 18V-18Z" fill="#6c3d39" stroke="#cba46e" stroke-width="2"/>
+<text x="0" y="9" font-size="26" fill="#f4e7bf" text-anchor="middle">霞</text></g>
+<path d="M465 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#ffdc90"/>
+<path d="M500 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#102f38"/>
+<path d="M860 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#102f38"/>
+<path d="M895 16l10 12 -10 12 -10 -12Z" stroke="#f6ce85" stroke-width="2" fill="#102f38"/>
+<rect x="172" y="53" width="345" height="17" fill="#07181c" stroke="#52747a"/><rect x="172" y="53" width="234.60000000000002" height="17" fill="#7dd6b5"/>
+<rect x="172" y="78" width="345" height="8" fill="#07181c" stroke="#52747a"/><rect x="172" y="78" width="265.65000000000003" height="8" fill="#6ca4ec"/>
+<rect x="843" y="53" width="345" height="33" fill="#10252c"/><text x="1015" y="77" font-size="18" fill="#b2cbc9" text-anchor="middle">失去视野</text>
+</g>
+<text x="680" y="505" font-size="23" fill="#fad991" text-anchor="middle">星环将在 5 秒后收缩</text>
+<path d="M58 542H1302" stroke="#547776"/>
+<text x="65" y="586" font-size="20" fill="#92babb" >战术腰带</text><text x="405" y="586" font-size="20" fill="#92babb" >角色资源与技能</text><text x="1006" y="586" font-size="20" fill="#92babb" >默认收起</text>
+<rect x="65" y="609" width="66" height="66" rx="8" stroke="#a7835c" stroke-width="2" fill="#173942"/><text x="98" y="650" font-size="22" fill="#e8d6b1" text-anchor="middle">丹</text>
+<rect x="145" y="609" width="66" height="66" rx="8" stroke="#a7835c" stroke-width="2" fill="#173942"/><text x="178" y="650" font-size="22" fill="#e8d6b1" text-anchor="middle">视</text>
+<rect x="225" y="609" width="66" height="66" rx="8" stroke="#a7835c" stroke-width="2" fill="#173942"/><text x="258" y="650" font-size="22" fill="#e8d6b1" text-anchor="middle">陷</text>
+<rect x="405" y="609" width="66" height="66" rx="8" stroke="#618f92" stroke-width="2" fill="#173942"/><text x="438" y="650" font-size="23" fill="#cdf4ea" text-anchor="middle">Q</text>
+<rect x="485" y="609" width="66" height="66" rx="8" stroke="#618f92" stroke-width="2" fill="#173942"/><text x="518" y="650" font-size="23" fill="#cdf4ea" text-anchor="middle">W</text>
+<rect x="565" y="609" width="66" height="66" rx="8" stroke="#618f92" stroke-width="2" fill="#173942"/><text x="598" y="650" font-size="23" fill="#cdf4ea" text-anchor="middle">E</text>
+<rect x="645" y="609" width="66" height="66" rx="8" stroke="#618f92" stroke-width="2" fill="#173942"/><text x="678" y="650" font-size="23" fill="#cdf4ea" text-anchor="middle">R</text>
+<rect x="740" y="617" width="200" height="18" fill="#07181c" stroke="#52747a"/><rect x="740" y="617" width="136" height="18" fill="#7dd6b5"/><rect x="740" y="643" width="200" height="9" fill="#07181c" stroke="#52747a"/><rect x="740" y="643" width="154" height="9" fill="#6ca4ec"/>
+<text x="1006" y="634" font-size="21" fill="#cadad5" >小地图、队友面板</text><text x="1006" y="666" font-size="21" fill="#cadad5" >团队信号</text>
+</svg>

@@ -20,6 +20,7 @@
 
 ## 操作与战斗体验
 
+- [星穹斗场 1v1 竞技场设计](design/duel-arena.md)与[分阶段开发及验收计划](design/duel-arena-plan.md)是拟议模式的设计稿，尚未开放游玩。
 - [樱隙前线的草丛、真视与排眼](design/cherry-brush.md)说明隐蔽、显形、反侦查及队友视野的边界。
 - [樱隙前线的实装与验证](verification/cherry-frontline.md)记录双桥、六片草、小地图和 AI 的复验方式。
 
