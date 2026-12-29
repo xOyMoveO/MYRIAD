@@ -29,6 +29,24 @@ public final class LobbyClient {
     private static AiLobbySnapshotPayload currentAi;
     private static PartyStatePayload party = PartyStatePayload.EMPTY;
     private static boolean proposalShown;
+    private static long practiceUntil;
+    private static int practiceTicks;
+    private static void resumePractice(Minecraft mc) {
+        if (practiceUntil==0) return;
+        if (net.minecraft.util.Util.getMillis()>practiceUntil || current!=null
+                && (current.participant() || current.voteSeconds()>=0 || party.offer()!=0)) {
+            practiceUntil=0;
+            return;
+        }
+        if (!com.myriad.client.gui.lobby.TrainingConsole.available() || mc.gui.overlay()!=null) return;
+        var screen=mc.gui.screen();
+        if(screen instanceof com.myriad.client.gui.lobby.TrainingConsole){practiceUntil=0;return;}
+        if(screen!=null && !(screen instanceof LobbyScreen))return;
+        // Wait for the respawn screen to release the GUI before presenting a requested visit.
+        if(++practiceTicks<4)return;
+        practiceUntil=0;
+        mc.gui.setScreen(new com.myriad.client.gui.lobby.TrainingConsole(screen,false));
+    }
     private static long displayedOffer;
     private static boolean openDraftWhenReady;
     private static String lastConflict;
@@ -158,6 +176,7 @@ public final class LobbyClient {
     public static void tick(Minecraft mc) {
         openDraftIfReady(mc);
         AiInvitation.tick(mc);
+        resumePractice(mc);
         if (mc.player == null) return;
         if (current != null && current.position() > 0 && !current.participant()
                 && !(mc.gui.screen() instanceof MatchOfferScreen)) {
@@ -177,6 +196,7 @@ public final class LobbyClient {
     }
 
     public static void clear() {
+        practiceUntil=0;
         AiInvitation.clear();
         LobbyNotices.clear();
         party = PartyStatePayload.EMPTY;
@@ -191,6 +211,11 @@ public final class LobbyClient {
     public static boolean reducedMotion() { return !HudLayoutConfig.menuAnimations(); }
 
     public static void send(String action, String value) {
+        if(action.equals("train") && current!=null && !current.training()){
+            practiceUntil=net.minecraft.util.Util.getMillis()+10000;
+            practiceTicks=0;
+        }
+        if(action.equals("return"))practiceUntil=0;
         boolean refresh = action.equals("refresh");
         if (current == null && !refresh) return;
         long token = switch (action) {

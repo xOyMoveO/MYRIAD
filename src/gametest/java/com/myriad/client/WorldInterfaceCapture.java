@@ -8,6 +8,8 @@ import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.lobby.LobbyMap;
 import com.myriad.game.training.TrainingGround;
+import com.myriad.game.training.PracticeLab;
+import com.myriad.game.arena.JiarenManager;
 import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.player.PlayerDataProvider;
 import java.util.stream.IntStream;
@@ -184,6 +186,12 @@ final class WorldInterfaceCapture {
             context.waitTicks(6);
             context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"character.myriad.tianxing"));
             context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.train"));
+            context.runOnClient(mc->{
+                if(mc.gui.screen() instanceof com.myriad.client.gui.SkillKeyScreen)
+                    InterfaceCapture.press(mc.gui.screen(),"myriad.skill_keys.later");
+            });
+            context.waitTicks(20);
+            shot(context,"lab-admission");
             context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
             context.waitFor(mc->"tianxing".equals(ClientDataHolder.characterId()),160);
             for(int i=0;i<7;i++){
@@ -191,6 +199,29 @@ final class WorldInterfaceCapture {
                 context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.tab"+index));
                 shot(context,"lab-"+i);
             }
+            server.runOnServer(s->{
+                var p=s.getPlayerList().getPlayers().getFirst();
+                if(!TrainingGround.isTraining(p)||PracticeLab.action(p,"dummy,500,0,0,0,11,1,0,0,0")
+                        ||!PracticeLab.action(p,"dummy,1200,20,20,0,2,1,0,1,0")||JiarenManager.remaining(p)!=8)
+                    throw new AssertionError("Practice dimension or owner cap failed");
+                JiarenManager.clearOwned(p);
+            });
+            context.waitTicks(14);
+            for(int mode=0;mode<7;mode++){
+                int behavior=mode;
+                server.runOnServer(s->{
+                    var p=s.getPlayerList().getPlayers().getFirst();
+                    if(!PracticeLab.action(p,"bot,"+behavior+",0")||p.level().players().stream().noneMatch(PracticeLab::partner))
+                        throw new AssertionError("Partner mode "+behavior);
+                    System.out.println("[lab] partner mode "+behavior);
+                });
+                context.waitTicks(14);
+            }
+            server.runOnServer(s->{
+                var p=s.getPlayerList().getPlayers().getFirst();
+                if(!PracticeLab.action(p,"stop")||p.level().players().stream().anyMatch(PracticeLab::partner))
+                    throw new AssertionError("Partner not removed");
+            });
             context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"myriad.lab.exit"));
             context.waitFor(mc->mc.level.dimension().equals(LobbyMap.KEY),160);
             return;
