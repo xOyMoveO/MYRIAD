@@ -24,8 +24,9 @@ public final class ModShieldSystem {
         if (amount <= 0.0f || durationTicks <= 0) return;
         Map<String, ShieldLayer> layers = LAYERS.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
         pruneExpired(player, layers);
+        float before = player instanceof ServerPlayer ? total(layers) : 0;
         layers.put(source, new ShieldLayer(amount, player.level().getGameTime() + durationTicks));
-        updateValue(player, layers, true);
+        grantValue(player, layers, before);
     }
 
     /**
@@ -35,6 +36,7 @@ public final class ModShieldSystem {
         if (amount <= 0.0f || durationTicks <= 0) return;
         Map<String, ShieldLayer> layers = LAYERS.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
         pruneExpired(player, layers);
+        float before = player instanceof ServerPlayer ? total(layers) : 0;
         Map<String, ShieldLayer> otherLayers = new HashMap<>(layers);
         otherLayers.remove(source);
         float other = total(otherLayers);
@@ -44,7 +46,7 @@ public final class ModShieldSystem {
         } else {
             layers.remove(source);
         }
-        updateValue(player, layers, true);
+        grantValue(player, layers, before);
     }
 
     /** 用最终伤害消耗护盾，返回被护盾吸收的实际数值。 */
@@ -131,10 +133,11 @@ public final class ModShieldSystem {
         if (amount <= 0 || durationTicks <= 0) return;
         var layers = LAYERS.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
         pruneExpired(player, layers);
+        float before = player instanceof ServerPlayer ? total(layers) : 0;
         var existing = layers.get(source);
         layers.put(source, new ShieldLayer(existing == null ? amount : Math.max(amount, existing.remaining),
                 player.level().getGameTime() + durationTicks, "", onAbsorb, owner));
-        updateValue(player, layers, true);
+        grantValue(player, layers, before);
     }
 
     /** Source-isolated family whose simultaneous contributions use the highest remaining amount. */
@@ -146,10 +149,11 @@ public final class ModShieldSystem {
         if (amount <= 0 || durationTicks <= 0 || group == null || group.isBlank()) return;
         var layers = LAYERS.computeIfAbsent(entity.getUUID(), ignored -> new HashMap<>());
         pruneExpired(entity, layers);
+        float before = entity instanceof ServerPlayer ? total(layers) : 0;
         var existing = layers.get(source);
         layers.put(source, new ShieldLayer(existing == null ? amount : Math.max(amount, existing.remaining),
                 entity.level().getGameTime() + durationTicks, group, null, owner));
-        updateValue(entity, layers, true);
+        grantValue(entity, layers, before);
     }
 
     /** Remaining amount of precisely one source, independent of other shield families. */
@@ -270,7 +274,13 @@ public final class ModShieldSystem {
         return layer != null && layer.remaining > 0.001F;
     }
 
-    private static void updateValue(LivingEntity player, Map<String, ShieldLayer> layers, boolean sync) {
+    private static void grantValue(LivingEntity player, Map<String, ShieldLayer> layers, float previous) {
+        float current = updateValue(player, layers, true);
+        if (player instanceof ServerPlayer owner)
+            com.myriad.combat.effect.DeathRecaps.shieldGranted(owner, previous, current);
+    }
+
+    private static float updateValue(LivingEntity player, Map<String, ShieldLayer> layers, boolean sync) {
         float total = total(layers);
         if (layers.isEmpty()) LAYERS.remove(player.getUUID());
         if (player instanceof ServerPlayer serverPlayer) {
@@ -278,6 +288,7 @@ public final class ModShieldSystem {
             if (data != null) data.setModShield(total);
             if (sync) PlayerDataProvider.syncToClient(serverPlayer);
         }
+        return total;
     }
 
     private static Map<String, ShieldLayer> effective(Map<String, ShieldLayer> layers) {

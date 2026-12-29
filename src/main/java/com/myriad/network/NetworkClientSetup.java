@@ -118,7 +118,10 @@ final class NetworkClientSetup {
         ClientPlayNetworking.registerGlobalReceiver(SkillChargePayload.TYPE,
                 (payload, context) -> com.myriad.client.state.SkillChargeClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(SpectatorTargetPayload.TYPE,
-                (payload, context) -> com.myriad.client.RespawnSpectatorView.update(payload));
+                (payload, context) -> {
+                    com.myriad.client.RespawnSpectatorView.update(payload);
+                    com.myriad.client.state.DeathRecapStore.spectating(payload.active());
+                });
         ClientPlayNetworking.registerGlobalReceiver(KillAnnouncementPayload.TYPE,
                 (payload, context) -> com.myriad.client.overlay.KillAnnouncementOverlay.show(payload));
         ClientPlayNetworking.registerGlobalReceiver(MatchTabPayload.TYPE,
@@ -175,6 +178,7 @@ final class NetworkClientSetup {
             if (payload.resume()) return;
             com.myriad.client.overlay.CombatStatsPanel.reset();
             com.myriad.client.state.MatchResultsStore.clear();
+            com.myriad.client.state.DeathRecapStore.clear();
             com.myriad.client.RespawnSpectatorView.reset();
             com.myriad.client.MatchBgm.onMatchStarted();
         });
