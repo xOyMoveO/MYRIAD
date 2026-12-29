@@ -452,6 +452,15 @@ public class PlayerData {
         }
     }
 
+    private static boolean storedCounter(String key) {
+        return PASSIVE_STACK_COUNTERS.contains(key) || key.startsWith("skill_charge_") || key.startsWith("g1_attribute_");
+    }
+
+    /** The wind passive cooldown is stored externally but still counts down on the client. */
+    public static boolean hudCounter(String key) {
+        return key.equals("g1_legacy_skill_budget") || storedCounter(key) && !key.equals("g1_sulan_pa_icd");
+    }
+
     /** 每 tick 递减效果时长；返回是否有变化（需要同步） */
     public boolean tickBuffs() {
         if (buffs.isEmpty()) {
@@ -461,8 +470,7 @@ public class PlayerData {
         Iterator<Map.Entry<String, Integer>> it = buffs.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, Integer> entry = it.next();
-            if (PASSIVE_STACK_COUNTERS.contains(entry.getKey())
-                    || entry.getKey().startsWith("skill_charge_") || entry.getKey().startsWith("g1_attribute_")) {
+            if (storedCounter(entry.getKey())) {
                 continue;
             }
             int remaining = entry.getValue() - 1;

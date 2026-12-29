@@ -285,11 +285,14 @@ public class SkillIcon {
                 && GENERATED_ICON_PATHS.containsKey(skillId+"_drawn") ? skillId+"_drawn" : skillId;
     }
 
-    /** 资源是否存在（通用，供装备图标等复用） */
+    // Both misses and hits are valid only for the current resource packs.
+    private static final Map<String, Boolean> AVAILABLE = new java.util.HashMap<>();
+
+    public static void invalidateResources() { AVAILABLE.clear(); }
+
     public static boolean hasResource(String path) {
-        return net.minecraft.client.Minecraft.getInstance().getResourceManager()
-                .getResource(Identifier.fromNamespaceAndPath("myriad", path))
-                .isPresent();
+        return AVAILABLE.computeIfAbsent(path, key -> net.minecraft.client.Minecraft.getInstance()
+                .getResourceManager().getResource(Identifier.fromNamespaceAndPath("myriad", key)).isPresent());
     }
 
     /** Menu artwork without HUD frames, cooldown marks or branch badges. */

@@ -1,6 +1,7 @@
 package com.myriad.network;
 
 import com.myriad.network.payload.MatchTabPayload;
+import com.myriad.network.payload.EnemyHealthPayload;
 import com.myriad.network.payload.TeamStatusPayload;
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
@@ -68,6 +69,8 @@ public final class BattleSnapshots {
 
     private PlayerDataPayload hud;
     private int hudTick;
+    private EnemyHealthPayload health;
+    private int healthTick;
     private MinimapSnapshotPayload map;
     private final com.myriad.game.arena.MapSight sight = new com.myriad.game.arena.MapSight();
 
@@ -260,11 +263,32 @@ public final class BattleSnapshots {
         // Some effects deliberately refresh the same remaining duration every tick. Clients
         // extrapolate these countdowns, so an equal nonzero timer still needs correction.
         if (!force && hud != null && tick >= hudTick && tick - hudTick < HUD_HEARTBEAT
-                && hud.remainTicks() == next.remainTicks() && next.buffs().isEmpty()
+                && next.equals(hud) && onlyCounters(next.buffs())
                 && next.basicAttackCooldown() == 0 && next.cdQ() == 0 && next.cdW() == 0
-                && next.cdE() == 0 && next.cdR() == 0 && next.cdF() == 0 && next.equals(hud)) return false;
+                && next.cdE() == 0 && next.cdR() == 0 && next.cdF() == 0) return false;
         hud = next;
         hudTick = tick;
+        return true;
+    }
+
+    private static boolean onlyCounters(Map<String, Integer> buffs) {
+        for (String key : buffs.keySet()) if (!PlayerData.hudCounter(key)) return false;
+        return true;
+    }
+
+    /** Compare the full, already authorized view. Never reuse another viewer's visibility decision. */
+    public boolean sendHealth(EnemyHealthPayload next, int tick, boolean first) {
+        if (!first && health != null && tick >= healthTick && tick - healthTick < 5
+                && next.dimension().equals(health.dimension()) && next.entries().equals(health.entries())) {
+            boolean counting = false;
+            for (var bar : next.entries()) if (bar.controls().active()) {
+                counting = true;
+                break;
+            }
+            if (!counting) return false;
+        }
+        health = next;
+        healthTick = tick;
         return true;
     }
 

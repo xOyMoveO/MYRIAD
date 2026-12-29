@@ -14,7 +14,10 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 public final class YikeVfxGeometry {
     public static final int CORE=0xF1FCFF,PHOTON=0x5DDEFF,COBALT=0x18456B,GRAPHITE=0x15222E,ACCENT=0xA88AFF,PULSE=0xFF6AAE;
     private static final Vec3 UP=new Vec3(0,1,0),X=new Vec3(1,0,0),Z=new Vec3(0,0,1);
-    private static final RosterProjectileModels MODELS=RosterProjectileModels.load("yike_projectiles_mesh.json");
+    // Packet classification and wake checks are shared across heroes. Only geometry needs the mesh.
+    private static final class Mesh {
+        static final RosterProjectileModels MODELS = RosterProjectileModels.load("yike_projectiles_mesh.json");
+    }
     private final List<Quad> mesh=new ArrayList<>();
     private final float fade;private final double age,progress,time;private final boolean reduced;private final int limit;
     private YikeVfxGeometry(AbilityVfxPayload p,float age,boolean reduced){
@@ -44,8 +47,8 @@ public final class YikeVfxGeometry {
         };
         return reduced?name+"_lod":name;
     }
-    public static int modelFaces(int signal,boolean reduced){return MODELS.faces(modelKey(signal,reduced));}
-    public static int modelParts(int signal,boolean reduced){return MODELS.parts(modelKey(signal,reduced));}
+    public static int modelFaces(int signal,boolean reduced){return Mesh.MODELS.faces(modelKey(signal,reduced));}
+    public static int modelParts(int signal,boolean reduced){return Mesh.MODELS.parts(modelKey(signal,reduced));}
     public static double modelLength(int signal){return (signal==BASIC?.44:signal==HEAVY?1.2:signal==SHRAPNEL?.42:.62)*RosterVfxTuning.PROJECTILE_SCALE;}
     public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload p){
         if(!movingBody(p)||p.from().distanceToSqr(p.to())<1E-10)return null;
@@ -332,7 +335,7 @@ public final class YikeVfxGeometry {
             Vec3 head=at.lerp(end,Math.clamp(age,0,1));boolean basic=signal==BASIC,heavy=signal==HEAVY;
             boolean refr1=signal==SHELL_REFRACT_1,refr2=signal==SHELL_REFRACT_2,shrapnel=signal==SHRAPNEL;
             double length=modelLength(signal);
-            MODELS.append(mesh,modelKey(signal,reduced),head,f,length,YIKE_PROJECTILE_MODEL,1);
+            Mesh.MODELS.append(mesh,modelKey(signal,reduced),head,f,length,YIKE_PROJECTILE_MODEL,1);
             Vec3 rear=head.subtract(f.scale(length*.95)),front=head.subtract(f.scale(length*.08));
             tailLayer(rear,front,s.scale(r*(basic?.88:shrapnel?.85:refr2?1.12:1.05)),s.scale(r*(refr2?.32:.24)),refr2?ACCENT:PHOTON,refr2?.68:.50);
             tailLayer(rear,front,v.scale(r*(refr2?.66:.55)),v.scale(r*(refr2?.26:.15)),CORE,refr2?.78:.42);
@@ -408,7 +411,7 @@ public final class YikeVfxGeometry {
                 prismBaseNotch(at.add(0,.02,0),hf,hs,.56,.88*intact,cracked);
                 // Local Y is vertical, local +Z is the outgoing ray. The socket rests on the ground.
                 double height=1.88;
-                MODELS.appendOriented(mesh,modelKey(PRISM,reduced),at.add(0,height,0),UP,hs.scale(-1),
+                Mesh.MODELS.appendOriented(mesh,modelKey(PRISM,reduced),at.add(0,height,0),UP,hs.scale(-1),
                         height,YIKE_PROJECTILE_MODEL,fade);
                 Vec3 lens=at.add(0,height*33/64,0);
                 Vec3 front=lens.add(hf.scale(.20));

@@ -2,6 +2,15 @@ package com.myriad.client.hud;
 
 import com.myriad.client.hud.CombatHudState.Snapshot;
 import com.myriad.client.overlay.CharacterPortrait;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.myriad.mixin.client.GuiGraphicsExtractorAccessor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fc;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -55,19 +64,55 @@ final class CombatHudTrim {
         }
     }
 
-    private static void drawXpArc(GuiGraphicsExtractor gui, float cx, float cy, float radius, float fraction, boolean maxLevel) {
+    static void drawXpArc(GuiGraphicsExtractor gui, float cx, float cy, float radius, float fraction, boolean maxLevel) {
         if (fraction <= 0.005F) return;
         double startDeg = 50.0;   // bottom-right, just above the level badge
         double sweepDeg = -114.0 * fraction; // sweeps upward along right curve toward top clasp
         int steps = Math.max(8, (int) Math.ceil(Math.abs(sweepDeg) * 0.75));
         int glow = maxLevel ? 0x90E6B44C : 0x90803CC8;
         int core = maxLevel ? 0xFFFFE494 : 0xFFCE88FF;
+        var pose = new Matrix3x2f(gui.pose());
+        int edge = (int) Math.ceil(radius) + 3;
+        var bounds = new ScreenRectangle(Math.round(cx) - edge, Math.round(cy) - edge,
+                2 * edge, 2 * edge).transformMaxBounds(pose);
+        // Keep vanilla clipping when the arc crosses a scissor (e.g. the HUD layout preview).
+        if (gui.containsPointInScissor(bounds.left(), bounds.top())
+                && gui.containsPointInScissor(bounds.right(), bounds.bottom())) {
+            ((GuiGraphicsExtractorAccessor) gui).myriad$renderState().addGuiElement(
+                    new XpArc(pose, bounds, cx, cy, radius, sweepDeg, steps, glow, core));
+            return;
+        }
         for (int i = 0; i <= steps; i++) {
             double rad = Math.toRadians(startDeg + sweepDeg * (i / (double) steps));
             int px = Math.round(cx + (float) Math.cos(rad) * radius);
             int py = Math.round(cy + (float) Math.sin(rad) * radius);
             gui.fill(px - 1, py - 1, px + 2, py + 2, glow);
             gui.fill(px, py, px + 1, py + 1, core);
+        }
+    }
+
+    /** One GUI state instead of up to 174 overlapping layers. Preserve every glow and core in order. */
+    private record XpArc(Matrix3x2fc pose, ScreenRectangle bounds, float cx, float cy, float radius,
+                         double sweep, int steps, int glow, int core) implements GuiElementRenderState {
+        @Override public RenderPipeline pipeline() { return RenderPipelines.GUI; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+        @Override public ScreenRectangle scissorArea() { return null; }
+
+        @Override public void buildVertices(VertexConsumer out) {
+            for (int i = 0; i <= steps; i++) {
+                double rad = Math.toRadians(50.0 + sweep * (i / (double) steps));
+                int x = Math.round(cx + (float) Math.cos(rad) * radius);
+                int y = Math.round(cy + (float) Math.sin(rad) * radius);
+                quad(out, x - 1, y - 1, x + 2, y + 2, glow);
+                quad(out, x, y, x + 1, y + 1, core);
+            }
+        }
+
+        private void quad(VertexConsumer out, int l, int t, int r, int b, int color) {
+            out.addVertexWith2DPose(pose, r, b).setColor(color);
+            out.addVertexWith2DPose(pose, r, t).setColor(color);
+            out.addVertexWith2DPose(pose, l, t).setColor(color);
+            out.addVertexWith2DPose(pose, l, b).setColor(color);
         }
     }
 

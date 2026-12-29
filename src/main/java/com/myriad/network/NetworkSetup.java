@@ -139,40 +139,40 @@ public final class NetworkSetup {
                 StreamCodec.ofMember(PlayerDataPayload::write, PlayerDataPayload::decode);
 
         private static void write(PlayerDataPayload payload, FriendlyByteBuf buf) {
-            buf.writeInt(payload.level());
-            buf.writeInt(payload.xp());
-            buf.writeInt(payload.xpToNext());
-            buf.writeInt(payload.gold());
+            buf.writeVarInt(payload.level());
+            buf.writeVarInt(payload.xp());
+            buf.writeVarInt(payload.xpToNext());
+            buf.writeVarInt(payload.gold());
             buf.writeFloat(payload.mana());
-            buf.writeInt(payload.carrying());
-            buf.writeInt(payload.factionId());
-            buf.writeInt(payload.guardianScore());
-            buf.writeInt(payload.destructionScore());
-            buf.writeInt(payload.phaseId());
+            buf.writeVarInt(payload.carrying());
+            buf.writeVarInt(payload.factionId());
+            buf.writeVarInt(payload.guardianScore());
+            buf.writeVarInt(payload.destructionScore());
+            buf.writeVarInt(payload.phaseId());
             buf.writeUtf(payload.characterId());
-            buf.writeInt(payload.cdQ());
-            buf.writeInt(payload.cdW());
-            buf.writeInt(payload.cdE());
-            buf.writeInt(payload.cdR());
-            buf.writeInt(payload.cdF());
+            buf.writeVarInt(payload.cdQ());
+            buf.writeVarInt(payload.cdW());
+            buf.writeVarInt(payload.cdE());
+            buf.writeVarInt(payload.cdR());
+            buf.writeVarInt(payload.cdF());
             buf.writeBoolean(payload.training());
             buf.writeBoolean(payload.noCooldown());
             buf.writeBoolean(payload.noGoldCost());
             buf.writeBoolean(payload.noMana());
-            PayloadBuffers.writeMap(buf, payload.buffs(), FriendlyByteBuf::writeUtf, FriendlyByteBuf::writeInt);
+            PayloadBuffers.writeMap(buf, payload.buffs(), FriendlyByteBuf::writeUtf, FriendlyByteBuf::writeVarInt);
             PayloadBuffers.writeMap(buf, payload.taken(), FriendlyByteBuf::writeUtf, FriendlyByteBuf::writeBoolean);
-            buf.writeInt(payload.skillPoints());
-            buf.writeInt(payload.placementType());
-            PayloadBuffers.writeMap(buf, payload.skillLevels(), FriendlyByteBuf::writeUtf, FriendlyByteBuf::writeInt);
+            buf.writeVarInt(payload.skillPoints());
+            buf.writeVarInt(payload.placementType());
+            PayloadBuffers.writeMap(buf, payload.skillLevels(), FriendlyByteBuf::writeUtf, FriendlyByteBuf::writeVarInt);
             buf.writeBoolean(payload.channeling());
-            buf.writeInt(payload.channelTicks());
+            buf.writeVarInt(payload.channelTicks());
             buf.writeBoolean(payload.modEnabled());
-            buf.writeInt(payload.remainTicks());
-            PayloadBuffers.writeMap(buf, payload.attrs(), HudAttributeKeys::write, FriendlyByteBuf::writeDouble);
-            buf.writeInt(payload.swordQi());
-            buf.writeInt(payload.flyingSwords());
-            buf.writeInt(payload.basicAttackCooldown());
-            buf.writeInt(payload.basicAttackCooldownMax());
+            buf.writeVarInt(payload.remainTicks());
+            PayloadBuffers.writeMap(buf, payload.attrs(), HudAttributeKeys::write, HudAttributeKeys::writeValue);
+            buf.writeVarInt(payload.swordQi());
+            buf.writeVarInt(payload.flyingSwords());
+            buf.writeVarInt(payload.basicAttackCooldown());
+            buf.writeVarInt(payload.basicAttackCooldownMax());
             buf.writeFloat(payload.health());
             buf.writeFloat(payload.maxHealth());
             buf.writeFloat(payload.shield());
@@ -185,40 +185,40 @@ public final class NetworkSetup {
 
         private static PlayerDataPayload decode(FriendlyByteBuf buf) {
             return new PlayerDataPayload(
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
                     buf.readFloat(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
                     buf.readUtf(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
                     buf.readBoolean(),
                     buf.readBoolean(),
                     buf.readBoolean(),
                     buf.readBoolean(),
-                    PayloadBuffers.readMap(buf, FriendlyByteBuf::readUtf, FriendlyByteBuf::readInt),
+                    PayloadBuffers.readMap(buf, FriendlyByteBuf::readUtf, FriendlyByteBuf::readVarInt),
                     PayloadBuffers.readMap(buf, FriendlyByteBuf::readUtf, FriendlyByteBuf::readBoolean),
-                    buf.readInt(),
-                    buf.readInt(),
-                    PayloadBuffers.readMap(buf, FriendlyByteBuf::readUtf, FriendlyByteBuf::readInt),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    PayloadBuffers.readMap(buf, FriendlyByteBuf::readUtf, FriendlyByteBuf::readVarInt),
                     buf.readBoolean(),
-                    buf.readInt(),
+                    buf.readVarInt(),
                     buf.readBoolean(),
-                    buf.readInt(),
-                    PayloadBuffers.readMap(buf, HudAttributeKeys::read, FriendlyByteBuf::readDouble),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
-                    buf.readInt(),
+                    buf.readVarInt(),
+                    PayloadBuffers.readMap(buf, HudAttributeKeys::read, HudAttributeKeys::readValue),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
+                    buf.readVarInt(),
                     buf.readFloat(),
                     buf.readFloat(),
                     buf.readFloat(),

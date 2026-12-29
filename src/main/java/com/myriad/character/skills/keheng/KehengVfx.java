@@ -13,7 +13,10 @@ public final class KehengVfx {
     public static final int THEME=11,TEAL=0x42D9BD,GOLD=0xF1C76B,WHITE=0xF2F6EA,ECHO=0x8C7CA6;
     public static final int WARNING=300,NATURAL_END=200,INTERRUPTED_END=201,SHIELD_BREAK=202,SHIELD_EXPIRE=203,BASIC=210,
             HOVER_RING=211,GRAZE_FLASH=212,SHATTER_BURST=213,CALIBRATE_BEAM=214,NEEDLE_TIP=215,SHATTER_SPLASH=216;
-    private static final RosterProjectileModels MODELS=RosterProjectileModels.load("keheng_projectiles_mesh.json");
+    // Packet classification and wake checks are shared across heroes. Only geometry needs the mesh.
+    private static final class Mesh {
+        static final RosterProjectileModels MODELS = RosterProjectileModels.load("keheng_projectiles_mesh.json");
+    }
     private KehengVfx(){}
     public static boolean persistent(AbilityVfxPayload p){return p.theme()==THEME&&p.instance()>0&&(p.kind()==SEAL||p.kind()==CHARGE);}
     public static boolean replaces(AbilityVfxPayload incoming,AbilityVfxPayload old){
@@ -28,8 +31,8 @@ public final class KehengVfx {
                 ?new AbilityVfxPayload(p.owner(),-1,THEME,p.variant(),TRAIL,p.from(),p.to(),.12f,0,4,p.started(),false):null;
     }
     public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==FLIGHT||p.kind()==BEAM&&p.angle()!=BASIC||p.kind()==CHARGE&&p.angle()==NEEDLE_TIP);}
-    public static int modelFaces(boolean low){return MODELS.faces(low?"needle_lod":"needle");}
-    public static int modelParts(boolean low){return MODELS.parts(low?"needle_lod":"needle");}
+    public static int modelFaces(boolean low){return Mesh.MODELS.faces(low?"needle_lod":"needle");}
+    public static int modelParts(boolean low){return Mesh.MODELS.parts(low?"needle_lod":"needle");}
     public static AABB bounds(AbilityVfxPayload p){
         double extent=p.kind()==FLIGHT?1.02*RosterVfxTuning.PROJECTILE_SCALE:p.radius()+.6;
         // Frustum bounds include the full rotating sprite canvas, including its transparent corners.
@@ -113,7 +116,7 @@ public final class KehengVfx {
         var models=new ArrayList<Quad>();double r=p.radius(),time=clock(p,age),phase=time*.035;
         switch(p.kind()){
             case FLIGHT -> {
-                var head=at.lerp(end,age);MODELS.append(models,reduced?"needle_lod":"needle",head,d,.92*RosterVfxTuning.PROJECTILE_SCALE,KEHENG_PROJECTILE_MODEL,.98f);
+                var head=at.lerp(end,age);Mesh.MODELS.append(models,reduced?"needle_lod":"needle",head,d,.92*RosterVfxTuning.PROJECTILE_SCALE,KEHENG_PROJECTILE_MODEL,.98f);
                 // Small transverse glints cannot run past the confirmed forward endpoint.
                 stamp(g,head.subtract(d.scale(.025)),s,up,.08,.08,KEHENG_HD_SPARK,.70);
                 if(!reduced)motes(g,head.subtract(d.scale(.23)),s,up,.13,time,.42);
@@ -214,7 +217,7 @@ public final class KehengVfx {
             case CHARGE -> {
                 if(p.angle()==NEEDLE_TIP){
                     double focus=Math.clamp(.55+g.progress*.45,0,1);
-                    MODELS.append(models,"needle_lod",end,d,.58*RosterVfxTuning.PROJECTILE_SCALE,KEHENG_PROJECTILE_MODEL,(float)(.85*focus));
+                    Mesh.MODELS.append(models,"needle_lod",end,d,.58*RosterVfxTuning.PROJECTILE_SCALE,KEHENG_PROJECTILE_MODEL,(float)(.85*focus));
                     strip(g,at,end,up,.07*focus,KEHENG_HD_STREAM,.92);
                     stamp(g,end,s,up,.22*focus,.22*focus,KEHENG_HD_SPARK,.98);
                     stamp(g,at.lerp(end,.35),s,up,.28*(1.15-focus*.35),.28*(1.15-focus*.35),KEHENG_HD_ARC,.82);
@@ -253,7 +256,7 @@ public final class KehengVfx {
                     if(!reduced)motes(g,at.lerp(end,.3),s,up,.13,time,.40);break;
                 }
                 double t=g.progress,brightness=t<.2?1:Math.pow(1-t,1.5);
-                MODELS.append(models,reduced?"needle_lod":"needle",end,d,at.distanceTo(end),.72,KEHENG_PROJECTILE_MODEL,(float)brightness);
+                Mesh.MODELS.append(models,reduced?"needle_lod":"needle",end,d,at.distanceTo(end),.72,KEHENG_PROJECTILE_MODEL,(float)brightness);
                 strip(g,at,end,up,.62,KEHENG_HD_STREAM,.91*brightness);
                 if(!reduced)for(int i=0;i<3;i++){
                     double f=Math.min(1,t*1.65+i*.25);

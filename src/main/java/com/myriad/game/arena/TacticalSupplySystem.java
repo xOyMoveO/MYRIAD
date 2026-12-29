@@ -836,7 +836,7 @@ public final class TacticalSupplySystem {
 
     /** 战争迷雾读取的本阵营侦灵图腾位置快照。 */
     public static List<Vec3> wardPositions(ServerLevel level, Faction faction) {
-        if (faction == null) return List.of();
+        if (faction == null || DEPLOYABLES.isEmpty()) return List.of();
         List<Vec3> result = new ArrayList<>();
         for (Deployable deployable : DEPLOYABLES) {
             if (deployable.level == level && deployable.kind == Kind.WARD && deployable.faction == faction

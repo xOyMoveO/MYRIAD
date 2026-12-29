@@ -154,13 +154,11 @@ public final class VisionSystem {
             boolean participant = active && (duel || com.myriad.game.intro.Trial.owns(viewer)
                     || match && manager.isParticipant(viewer.getUUID()) && !TrainingMode.isEnabled(viewer));
             if (active && (participant || TrainingMode.isEnabled(viewer))) {
-                Packets.sendToPlayer(viewer, healthSnapshot(viewer));
-                HEALTH_VIEWERS.add(viewer.getUUID());
+                publishHealth(viewer, healthSnapshot(viewer));
             } else if (ModState.isEnabled() && LaneSystem.previewActive() && level == level.getServer().overworld()) {
                 var preview = new ArrayList<EnemyHealthPayload.Entry>();
                 OverheadSamples.nearby(viewer, preview);
-                Packets.sendToPlayer(viewer, healthSample(viewer, preview));
-                HEALTH_VIEWERS.add(viewer.getUUID());
+                publishHealth(viewer, healthSample(viewer, preview));
             } else if (HEALTH_VIEWERS.remove(viewer.getUUID())) {
                 Packets.sendToPlayer(viewer, healthSample(viewer, List.of()));
             }
@@ -235,6 +233,12 @@ public final class VisionSystem {
         if (!canSee(source, target)) return;
         visible.add(target.getId());
         if (tactical && BrushSight.hidden(target) && teamTrueSight(source, target)) detected.add(target.getId());
+    }
+
+    private static void publishHealth(ServerPlayer viewer, EnemyHealthPayload sample) {
+        boolean first = HEALTH_VIEWERS.add(viewer.getUUID());
+        if (com.myriad.network.BattleSnapshots.of(viewer).sendHealth(sample, viewer.tickCount, first))
+            Packets.sendToPlayer(viewer, sample);
     }
 
     public static EnemyHealthPayload healthSnapshot(ServerPlayer viewer) {
@@ -505,11 +509,11 @@ public final class VisionSystem {
         String brush = brushAt(position);
         boolean tactical = tactical(level);
         for (ServerPlayer source : level.players()) {
-            if (tactical && !activeObserver(source)) continue;
-            if (com.myriad.character.skills.jie.JieState.isolated(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
-                    || !manager.isParticipant(source.getUUID()) || manager.factionOf(source) != team) continue;
             double distance = source.distanceToSqr(position);
             if (distance > PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS) continue;
+            if (manager.factionOf(source) != team || tactical && !activeObserver(source)) continue;
+            if (com.myriad.character.skills.jie.JieState.isolated(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
+                    || !manager.isParticipant(source.getUUID())) continue;
             if (brush != null && !brush.equals(brushAt(source.position()))
                     && !(TacticalSupplySystem.hasActiveTrueSight(source)
                     && distance <= TacticalSupplySystem.trueSightRadiusSqr(level))) continue;
