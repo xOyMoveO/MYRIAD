@@ -68,6 +68,8 @@ public final class MagicBullet {
     private static final Map<UUID, List<Bullet>> BULLETS = new HashMap<>();
     /** 发射恢复（玩家 UUID -> 已完成的行动量与本轮所需总量）。 */
     private static final Map<UUID, FireCooldown> FIRE_CD = new HashMap<>();
+    /** 寒泽普攻三段可视连段计数（仅用于只读姿态广播，不参与任何伤害/冷却判定）。 */
+    private static final Map<UUID, long[]> HANZE_POSE_COMBO = new HashMap<>();
 
     private MagicBullet() {
     }
@@ -137,6 +139,18 @@ public final class MagicBullet {
         com.myriad.network.Packets.sendToPlayer(player,
                 new com.myriad.network.NetworkSetup.MagicBulletCooldownPayload(remaining(player), total(player)));
         com.myriad.character.ability.StaffHandCues.basic(player, held, b.characterId, pos, dir);
+        if ("hanze".equals(b.characterId) && held.is(com.myriad.registry.ModItems.SHUANGBING.get())) {
+            long[] st = HANZE_POSE_COMBO.computeIfAbsent(player.getUUID(), ignored -> new long[]{Long.MIN_VALUE, -1L});
+            int step = (st[0] == Long.MIN_VALUE || now - st[0] > Math.max(24L, cd * 2L)) ? 0 : (int) ((st[1] + 1L) % 3L);
+            st[0] = now;
+            st[1] = step;
+            var move = switch (step) {
+                case 1 -> com.myriad.network.payload.WeaponPosePayload.Move.SECOND;
+                case 2 -> com.myriad.network.payload.WeaponPosePayload.Move.THIRD;
+                default -> com.myriad.network.payload.WeaponPosePayload.Move.FIRST;
+            };
+            com.myriad.network.payload.WeaponPosePayload.aimed(player, move, 9, dir);
+        }
         // 起手：枪口迸发 + 音效
         if ("yunsheng".equalsIgnoreCase(b.characterId)) {
             com.myriad.character.ability.WarSpiritHandCues.basic(player,b.characterId,total(player));

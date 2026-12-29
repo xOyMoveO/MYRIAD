@@ -4,6 +4,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.ability.StaffHandCues;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.world.phys.Vec3;
@@ -46,10 +48,12 @@ public final class FrostShieldSkill extends AbilitySkill {
 
     @Override public void selectionPose(Cast c, boolean active) {
         StaffHandCues.select(c, active);
+        WeaponPosePayload.play(c.player, active ? Move.LINE_READY : Move.RELAX, 12);
     }
 
     @Override public void release(Cast c) {
         StaffHandCues.release(c);
+        WeaponPosePayload.play(c.player, Move.IAI_RISE, 12);
         Vec3 at = c.point != null ? c.point : c.player.position().add(c.forward(3.5));
         IceBarriers.spawnWall(c, at, c.forward(1));
         c.shield(c.player, SHIELD.value(c), SHIELD_TICKS);
