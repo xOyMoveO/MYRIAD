@@ -38,6 +38,46 @@ import net.minecraft.world.phys.Vec3;
 public final class AiMovementChecks {
     private AiMovementChecks() {}
 
+    /** Exercise perception, reaction delay and actual movement from the fixture's small camp. */
+    static void leaveOpeningCamp(ArenaFixtureChecks.Suite suite, AiHeroPlayer support, ServerPlayer teammate, long now) {
+        var seat = AiMatchRuntime.seat(support.getUUID());
+        var brain = (AiTacticalBrain) AiBrainFactory.createWithBuild(seat, false);
+        var macro = (AiMacroPlanner) brain.macroAdvisor();
+        var start = new Vec3(336.5, 64, 36.5);
+        var original = teammate.position();
+        var home = support.position();
+        float yaw = support.getYRot();
+        AiArenaNavGrid.clear();
+        support.motion().clearLifeState();
+        place(support, start, 180);
+        try {
+            boolean sawArrival = false;
+            for (int i = 1; i <= 48; i++) {
+                suite.clock(now + i);
+                if (i == 10) teammate.teleportTo(start.x + 2, start.y, start.z);
+                brain.tick(support, seat, support.motion(), AiActionGateway.INSTANCE, now + i);
+                support.tickAuthoritative(now + i);
+                var obs = brain.reactionBuffer().latestAvailable();
+                if (obs != null && obs.allies().stream().anyMatch(a -> a.id().equals(teammate.getUUID())
+                        && a.pos().distanceToSqr(start) < 9)) sawArrival = true;
+            }
+            var lane = brain.reactionBuffer().latestAvailable().arena().laneWaypoints();
+            double before = AiMacroPlanner.distanceToLane(lane, start);
+            double after = AiMacroPlanner.distanceToLane(lane, support.position());
+            com.myriad.Myriad.LOGGER.info("[support-return] sawAlly={} laneDistance={} -> {} plan={}",
+                    sawArrival, before, after, macro.lastPlan());
+            suite.check(sawArrival && macro.lastPlan().directive() == AiMacroPlanner.Directive.HOLD_MID_LANE
+                            && AiMacroPlanner.distanceToLane(lane, macro.lastPlan().goal()) < 5 && before - after > 6,
+                    "Qingluo walks back toward mid after a healthy teammate arrives at the camp");
+        } finally {
+            brain.onCleanup(support, seat);
+            support.motion().clearLifeState();
+            place(support, home, yaw);
+            teammate.teleportTo(original.x, original.y, original.z);
+            AiArenaNavGrid.clear();
+        }
+    }
+
     private enum Obstacle { NONE, AHEAD, FLANK, PROJECTILE, LOW_CEILING }
 
     /** Use registered seats for skill ownership, actual movement attributes and server physics. */

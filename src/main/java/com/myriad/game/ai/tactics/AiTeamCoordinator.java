@@ -113,6 +113,10 @@ public final class AiTeamCoordinator {
         return group == null ? TeamPlan.EMPTY : group.latest().plan();
     }
 
+    static boolean openingCampWindow(AiObservation obs) {
+        return obs.arena().matchElapsedTicks() <= 75 * 20L;
+    }
+
     static AiTeamOrders.Revision coordinate(AiObservation obs, MatchSeat seat, long now,
             TeamPlan prior, Set<UUID> active, Set<UUID> pinned, Map<String, Long> campTimers,
             AiInvasion invasion) {
@@ -131,15 +135,18 @@ public final class AiTeamCoordinator {
         boolean mixed = pooled != active && peers.addMembers(pooled, obs.tick(), now);
         List<TeamMember> eligible = pooled == null ? aliveTeam
                 : aliveTeam.stream().filter(m -> pooled.contains(m.id)).toList();
-        TeamMember jungler = pickBestRoamer(eligible, mixed ? null : prior.junglerId());
-        TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, jungler, eligible,
+        // A support may be the only reporting AI next to humans or easy seats. Leave the
+        // opening camps unassigned in that case. Lane and objective duties still include it.
+        var roamers = openingCampWindow(obs)
+                ? eligible.stream().filter(m -> m.role != AiHeroPool.Role.SUPPORT).toList() : eligible;
+        TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, roamers,
                 mixed ? null : prior.junglerId(), campTimers);
         // Both tiers can elect the same roamer using public health and levels.
         // Only the elected seat's own tier may issue a raid, never a peer order
         // based on a faster report or a different minimum level.
-        List<TeamMember> raiders = eligible;
+        List<TeamMember> raiders = roamers;
         if (mixed) {
-            var qualified = eligible.stream()
+            var qualified = roamers.stream()
                     .filter(m -> AiInvasion.ready(m, active.contains(m.id) ? diff : other)).toList();
             var lead = pickBestRoamer(qualified, null);
             raiders = lead != null && active.contains(lead.id) ? List.of(lead) : List.of();
@@ -220,8 +227,8 @@ public final class AiTeamCoordinator {
     }
 
     private static TeamPlan computePlan(AiObservation obs, Faction myFaction, AiDifficulty diff, long now,
-            TeamPlan prior, List<TeamMember> aliveTeam, TeamMember jungler,
-            List<TeamMember> eligible, UUID priorRoamer, Map<String, Long> campTimers) {
+            TeamPlan prior, List<TeamMember> aliveTeam, List<TeamMember> roamers,
+            UUID priorRoamer, Map<String, Long> campTimers) {
         var self = obs.self();
         boolean hard = diff == AiDifficulty.HARD;
         Vec3 teamCentroid = Vec3.ZERO;
@@ -260,9 +267,6 @@ public final class AiTeamCoordinator {
         boolean playSafeBehind = aliveTeam.size() == 1 && (highestEnemyLevel >= self.level() + 3
                 || (hard && aliveEnemies >= 2 && teamAvgHp < 0.7));
 
-        // Pick designated jungler/roamer (Assassin > Bruiser > Vanguard) for wing camp & flank duties.
-        UUID junglerId = jungler == null ? null : jungler.id;
-
         // Compute unified Team Focus Target & Flank setup!
         FocusPick focus = chooseTeamFocusTarget(obs, aliveTeam, teamCentroid, teamAvgLevel, hard, prior.focusEnemyId());
         UUID flankerId = null;
@@ -274,7 +278,7 @@ public final class AiTeamCoordinator {
                 && !AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, focus.pos, 0.5)
                 && (hard || focus.commitAllIn || "exposed_support".equals(focus.reason));
         if (pincerWindow && !outerPressure && powerRatio >= (hard ? 0.80f : 0.95f)) {
-            TeamMember flanker = pickBestFlanker(eligible, focus.pos);
+            TeamMember flanker = pickBestFlanker(roamers, focus.pos);
             if (flanker != null) {
                 AiArenaNavGrid grid = AiArenaNavGrid.active();
                 if (grid != null) {
@@ -357,17 +361,19 @@ public final class AiTeamCoordinator {
         // The first clear uses public spawn times. Later rotations require
         // actual lane cover, including when a harmless wave approaches a tower.
         long elapsed = obs.arena().matchElapsedTicks();
-        boolean openingCampWindow = elapsed <= 75 * 20L;
+        UUID junglerId = null;
         AiObservation.CampView assignedCamp = null;
         if (elapsed <= obs.arena().tempo().firstWaveTicks()) {
+            TeamMember jungler = pickBestRoamer(roamers, priorRoamer);
             if (!outerPressure && jungler != null && aliveTeam.size() >= 2
                     && (obs.scouting().brushes().isEmpty() || aliveTeam.size() == 3
                         && aliveTeam.stream().noneMatch(m -> m != jungler && AiWingRotation.onWing(obs, m.pos())))
                     && countNearbyActiveEnemies(obs, jungler.pos, 15) == 0) {
+                junglerId = jungler.id;
                 assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
             }
         } else if (!covering && !commitAllIn) {
-            var trip = AiWingRotation.choose(obs, aliveTeam, eligible, priorRoamer, campTimers, now);
+            var trip = AiWingRotation.choose(obs, aliveTeam, roamers, priorRoamer, campTimers, now);
             if (trip != null) {
                 junglerId = trip.member().id();
                 assignedCamp = trip.camp();
@@ -406,7 +412,7 @@ public final class AiTeamCoordinator {
         }
 
         // ---- PRIORITY 5: Early-game Wing Camp Tempo Split (0:00 pre-spawn direct rotation -> 1:15 clear!) ----
-        if (openingCampWindow && assignedCamp != null) {
+        if (openingCampWindow(obs) && assignedCamp != null) {
             return new TeamPlan(now, PlayCall.EARLY_TEMPO_SPLIT, null,
                     focus.id, focus.reason, flankerId, flankWaypoint,
                     activeJunglerId, activeCampId, activeCampPos, activeCampSpawnTick,

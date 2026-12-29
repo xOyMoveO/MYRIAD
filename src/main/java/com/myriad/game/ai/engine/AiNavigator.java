@@ -57,6 +57,7 @@ public final class AiNavigator {
     private Vec3 progressAnchor;
     private long progressAnchorTick = -1_000_000L;
     private double minimumProgress;
+    private boolean reversedInAir;
     private Vec3 prevTickPos;
     private Vec3 lastDesiredDir;
     private boolean lastCommandedMove = false;
@@ -106,6 +107,7 @@ public final class AiNavigator {
         progressAnchor = null;
         progressAnchorTick = -1_000_000L;
         minimumProgress = 0;
+        reversedInAir = false;
         prevTickPos = null;
         lastDesiredDir = null;
         lastCommandedMove = false;
@@ -206,7 +208,14 @@ public final class AiNavigator {
             if (previousAvoidTowers != effectiveAvoidTowers || alignment <= 0
                     || (prevTickPos != null && horizDistSqr(prevTickPos, pos) > 9.0)) {
                 clearRoute();
+                reversedInAir = alignment < 0 && !self.onGround();
             }
+        }
+        // Momentum continues along the old route during a mid-jump reversal. Crossing
+        // that same tile on the way back is progress, not a blocked tile. Keep collision checks.
+        if (reversedInAir && self.onGround()) {
+            progressAnchor = null;
+            reversedInAir = false;
         }
         previousDestination = rawGoal;
         previousAvoidTowers = effectiveAvoidTowers;
