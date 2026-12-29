@@ -132,6 +132,7 @@ public final class QingluoZoneUltChecks {
             var previous = hero(replacement.add(0, 0, 6), "shuo", Faction.GUARDIAN, true);
             var current = hero(replacement.add(0, 0, -6), "shuo", Faction.GUARDIAN, true);
             learn(owner, 4);
+            var pressure = new QingluoPressureChecks(h, this);
             final float[] saved = new float[8];
             final SpiritBuds.Bud[] arrayBud = new SpiritBuds.Bud[2];
             long startTick = h.getLevel().getGameTime();
@@ -149,6 +150,7 @@ public final class QingluoZoneUltChecks {
                     }
 
                     checkArrayReplacement(age, owner, previous, current);
+                    pressure.tick((int)age - BUILD_START);
 
                     // --- Tick 1 ---
                     if (age == 1) {
@@ -495,7 +497,9 @@ public final class QingluoZoneUltChecks {
             }
         }
         if (tick == 81 && !array) {
-            h.assertTrue(ally.getHealth() > 140, label + "E-B rescue");
+            float rescue = ally.getHealth() - 100;
+            h.assertTrue(Math.abs(rescue - SpiritBuds.bloomBaseHeal(caster) * .60f) < 1,
+                    label + "E-B rescue restores 60% of a ripe bloom, got " + rescue);
             beforePulse = ally.getHealth();
         }
         if (tick == 101) {
@@ -568,7 +572,7 @@ public final class QingluoZoneUltChecks {
         }
     }
 
-    private Vec3 arena() {
+    Vec3 arena() {
         int i = arenaIndex++;
         BlockPos base = h.absolutePos(new BlockPos(10, 90 + i * 18, 10));
         CombatChunks.prepare(h.getLevel(), base);
@@ -588,7 +592,7 @@ public final class QingluoZoneUltChecks {
         h.getLevel().setBlock(pos, state, 2);
     }
 
-    private ServerPlayer hero(Vec3 pos, String role, Faction faction, boolean addToLevel) {
+    ServerPlayer hero(Vec3 pos, String role, Faction faction, boolean addToLevel) {
         ServerPlayer p = h.makeMockServerPlayerInLevel();
         EmbeddedChannel channel = new EmbeddedChannel();
         Connection conn = new Connection(PacketFlow.SERVERBOUND);
@@ -651,7 +655,7 @@ public final class QingluoZoneUltChecks {
         skill.release(cast);
     }
 
-    private static void face(ServerPlayer from, Vec3 target) {
+    static void face(ServerPlayer from, Vec3 target) {
         Vec3 d = target.subtract(from.getEyePosition());
         double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
         from.setYRot((float) (Math.toDegrees(Math.atan2(-d.x, d.z))));

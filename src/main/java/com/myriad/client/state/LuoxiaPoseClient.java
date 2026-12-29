@@ -27,6 +27,8 @@ public final class LuoxiaPoseClient {
 
     public static void reset() {
         bows.clear(); steps.clear(); chains.clear(); FIRST_PERSON.reset();
+        com.myriad.client.firstperson.ranged.LuoxiaBowCamera.reset();
+        com.myriad.client.firstperson.ranged.LuoxiaBowPoseTracker.reset();
         world = Minecraft.getInstance().level; localHeld = false; localToken = 0; earlyUntil = 0;
     }
 
@@ -98,7 +100,14 @@ public final class LuoxiaPoseClient {
                 else chains.put(p.owner(), now + Math.round(p.work()));
             }
             case STEP -> {
-                if (p.work() < 1) steps.put(p.owner(), new Sample(p, now)); else steps.remove(p.owner());
+                if (p.work() < 1) {
+                    boolean fresh = !steps.containsKey(p.owner());
+                    steps.put(p.owner(), new Sample(p, now));
+                    if (owner && fresh) {
+                        com.myriad.client.firstperson.ranged.LuoxiaBowCamera.onStep(
+                                net.minecraft.util.Mth.wrapDegrees(p.yaw() - mc.player.getYRot()));
+                    }
+                } else steps.remove(p.owner());
                 if (owner) FIRST_PERSON.accept(p, now + (double) mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
             }
             case CANCEL -> {
@@ -115,7 +124,19 @@ public final class LuoxiaPoseClient {
             case DRAW -> {
                 if (!owner || localHeld && p.token() == localToken) storePose(p, now);
             }
-            default -> storePose(p, now);
+            default -> {
+                if (owner && p.phase() == Phase.RELEASE) {
+                    Sample prev = bows.get(p.owner());
+                    boolean dup = prev != null && prev.pose.phase() == Phase.RELEASE
+                            && prev.pose.token() == p.token() && prev.pose.skill() == p.skill()
+                            && Math.abs(prev.pose.work() - p.work()) < 1e-4f;
+                    if (!dup) {
+                        com.myriad.client.firstperson.ranged.LuoxiaBowCamera.onRelease(
+                                p.skill(), p.sweetSpot(), mc.player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT);
+                    }
+                }
+                storePose(p, now);
+            }
         }
     }
 

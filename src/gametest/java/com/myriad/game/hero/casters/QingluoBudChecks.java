@@ -307,9 +307,9 @@ public final class QingluoBudChecks {
                         saved[1] = a4Ally.getHealth();
                     }
                     if (age == 3) {
-                        float expectedAuto = SpiritBuds.bloomBaseHeal(a4) * SpiritBuds.THREAD_RESCUE_RATIO;
-                        h.assertTrue(a4Ally.getHealth() >= saved[1] + expectedAuto - 1.0f && SpiritBuds.count(a4) == 0,
-                                "E-B <30% HP auto-detonates nearest bud for 80% bloom heal: got="
+                        float expectedAuto = SpiritBuds.bloomBaseHeal(a4) * .60f;
+                        h.assertTrue(Math.abs(a4Ally.getHealth() - saved[1] - expectedAuto) < 1.0f && SpiritBuds.count(a4) == 0,
+                                "E-B <30% HP auto-detonates nearest bud for 60% bloom heal: got="
                                         + (a4Ally.getHealth() - saved[1]) + " exp=" + expectedAuto);
                         SpiritBuds.spawn(a4, o4.add(0, 0, 11), 0f);
                         a4Ally.setHealth(100f);

@@ -22,23 +22,35 @@ final class AiBrushRoutes {
             if (self.hpRatio() < .45 || enemy.velocity().dot(toward) > .08 * toward.length()
                     || toward.lengthSqr() < 7 * 7) chased = true;
         }
-        if (!chased) return null;
-        double reach = switch (tier) { case EASY -> 4; case NORMAL -> 7; case HARD -> 10; };
         double direct = here.distanceTo(goal);
+        // A wounded seat already withdrawing through fog can cross a patch on
+        // its route. No missing opponent is treated as a pursuer or a target.
+        if (!chased && (tier == AiDifficulty.EASY || self.hpRatio() >= .45 || direct < 18
+                || obs.visibleEnemies().size() >= obs.arena().aliveEnemyHeroCount())) return null;
+        double reach = switch (tier) { case EASY -> 4; case NORMAL -> 15; case HARD -> 19; };
+        double extra = !chased ? 1 : switch (tier) { case EASY -> .5; case NORMAL -> 3; case HARD -> 4; };
         double best = Double.POSITIVE_INFINITY;
         Vec3 result = null;
         for (var patch : obs.scouting().brushes()) {
             Vec3 center = AiObservation.Scouting.ground(patch);
-            double range = here.distanceTo(center);
-            if (range > reach || Math.abs(center.y - here.y) > 2.5) continue;
-            double remaining = center.distanceTo(goal);
-            double detour = range + remaining - direct;
-            if (remaining > direct - .35 || detour > (tier == AiDifficulty.HARD ? 3 : tier == AiDifficulty.NORMAL ? 1.8 : .5)
+            if (here.distanceToSqr(center) > (reach + 3) * (reach + 3) || Math.abs(center.y - here.y) > 2.5
                     || compromised(obs, patch.id())) continue;
-            double cost = range + 2 * detour;
-            if (cost >= best || !clearOfPursuers(obs, center) || !safe(obs, center, now)) continue;
-            best = cost;
-            result = center;
+            // The centre can be behind a pillar while the near shoulder is
+            // open. Both candidates must pass the real swept corridor check.
+            for (int i = 0; i < (tier == AiDifficulty.EASY ? 1 : 2); i++) {
+                var point = i == 0 ? center : new Vec3(
+                        Math.clamp(here.x, patch.min().getX() + .5, patch.max().getX() + .5), center.y,
+                        Math.clamp(here.z, patch.min().getZ() + .5, patch.max().getZ() + .5));
+                double range = here.distanceTo(point);
+                double remaining = point.distanceTo(goal);
+                double detour = range + remaining - direct;
+                if (range > reach || remaining > direct - .35 || detour > extra) continue;
+                double cost = range + 2 * detour;
+                if (cost >= best || !clearOfPursuers(obs, point) || !safe(obs, point, now)) continue;
+                best = cost;
+                result = point;
+                break;
+            }
         }
         return result;
     }

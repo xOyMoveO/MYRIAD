@@ -108,6 +108,7 @@ public final class AiStrategyChecks {
             openingCamp(h);
             coveredRotation(h);
             normalWingTrips(h);
+            mixedWingCover(h);
             invasion(h);
             laneAndCampTravel(h);
             siege(h);
@@ -636,6 +637,96 @@ public final class AiStrategyChecks {
                 "limited finishing permission does not allow a new trip");
     }
 
+    /** Mirror the two normal AI seats of a solo lobby. Only the bots publish reports;
+     * the human is a visible ally, never a candidate for a movement order. */
+    private static void mixedWingCover(GameTestHelper h) {
+        var origin = new Vec3(.5, 81, .5);
+        for (int sign : new int[]{1, -1}) {
+            var faction = sign == 1 ? Faction.GUARDIAN : Faction.DESTRUCTION;
+            var enemy = sign == 1 ? Faction.DESTRUCTION : Faction.GUARDIAN;
+            var match = new UUID(12, sign);
+            var human = new MatchSeat(match, 0, ParticipantType.HUMAN, new UUID(1, 0), "human", "human",
+                    faction, "yingxiao", null, AiStatAssist.NONE);
+            var seats = List.of(
+                    new MatchSeat(match, 1, ParticipantType.AI, ALLY, "mage", "mage", faction,
+                            "hanze", AiDifficulty.NORMAL, AiStatAssist.NONE),
+                    new MatchSeat(match, 2, ParticipantType.AI, SELF, "fighter", "fighter", faction,
+                            "fenjue", AiDifficulty.NORMAL, AiStatAssist.NONE));
+            var bots = List.of(ally(ALLY, "hanze", origin.add(-48 * sign, 0, 41 * sign)),
+                    ally(SELF, "fenjue", origin.add(-67 * sign, 0, 41 * sign)));
+            var lane = BENT_LANE.stream().map(p -> origin.add(p.x * sign, 0, p.z * sign)).toList();
+            var wave = List.of(objective(85, enemy, "MELEE", 0, origin.add(-57 * sign, 0, 41 * sign)));
+            var scout = origin.add(-67 * sign, 0, 75 * sign);
+            var crab = origin.add(29, 0, 46);
+            var camps = List.of(new AiObservation.CampView(null, "scout", "cherry_scout_bot", false, scout,
+                            false, 0, 0, -1),
+                    new AiObservation.CampView(null, "crab", "cherry_rift_crab", true, crab, false, 0, 0, -1));
+            var fork = BlockPos.containing(origin.add(-68 * sign, 0, 62 * sign));
+            var brush = new BrushInfo("fork", fork.offset(-2, 0, -1), fork.offset(2, 2, 1));
+            var scouting = new AiObservation.Scouting(List.of(brush), List.of(), List.of());
+            for (var occupied : List.of(origin.add(-56 * sign, 0, 61 * sign), crab)) {
+                AiTeamCoordinator.clearGlobal();
+                var planners = List.of(new AiMacroPlanner(null), new AiMacroPlanner(null));
+                var memories = List.of(new AiReactionBuffer(AiDifficulty.NORMAL, 71),
+                        new AiReactionBuffer(AiDifficulty.NORMAL, 97));
+                for (int tick = 0; tick <= 48; tick++) {
+                    // The island is still unscouted after the public spawn time.
+                    long now = 300 * 20L + tick;
+                    // Both mirrored shoulder tiles are clear on the released map.
+                    // 12 and 15 off lane are still over 18 from the camp. The next
+                    // position is either within 18 of it or on the actual island.
+                    Vec3 at = tick <= 16 ? origin.add(-52 * sign, 0, 53 * sign)
+                            : tick <= 32 ? origin.add(-52 * sign, 0, 56 * sign) : occupied;
+                    var holder = ally(human.playerId(), human.lockedCharacterId(), at);
+                    var arena = new AiObservation.ArenaContext(now, MatchTempo.CHERRY_V3,
+                            origin.add(-138 * sign, 0, 35 * sign), origin.add(138 * sign, 0, -35 * sign),
+                            origin.add(-123 * sign, 4, 35 * sign), origin.add(123 * sign, 4, -35 * sign),
+                            lane, false, false, false, 3, 0);
+                    for (int i = 0; i < seats.size(); i++) {
+                        var raw = new AiObservation(now, reportingSelf(bots.get(i), faction),
+                                List.of(bots.get(1 - i), holder), List.of(), wave, camps, List.of(), List.of(), List.of(),
+                                arena, List.of(), AiObservation.OwnerHints.NONE, List.of(), List.of(), List.of(),
+                                List.of(), List.of(), scouting);
+                        var memory = memories.get(i);
+                        memory.ingest(raw, now);
+                        var delayed = memory.latestAvailable();
+                        if (delayed != null) planners.get(i).observe(delayed, seats.get(i), now);
+                    }
+                    if (tick != 16 && tick != 32 && tick != 35 && tick != 48) continue;
+                    boolean spare = tick < 48;
+                    int departures = 0;
+                    for (int i = 0; i < seats.size(); i++) {
+                        var memory = memories.get(i);
+                        var delayed = memory.latestAvailable();
+                        h.assertTrue(delayed != null && delayed.tick() < now
+                                        && delayed.allies().getLast().pos().equals(occupied) == !spare,
+                                "the new human position must cross the reaction buffer first");
+                        var planner = planners.get(i);
+                        var plan = planner.evaluate(delayed, memory, seats.get(i), now);
+                        var order = planner.teamPlan();
+                        h.assertTrue(order.computedTick() >= NOW && (spare ? SELF.equals(order.junglerId())
+                                        : order.junglerId() == null),
+                                faction + " both bots receive the same solo-lobby assignment at " + tick);
+                        if (spare) h.assertTrue(plan.directive() != Directive.CONTEST_CRAB,
+                                "an unknown distant crab does not open a second departure");
+                        if (plan.directive() == Directive.CLEAR_WING_CAMP) {
+                            departures++;
+                            h.assertTrue(i == 1 && scout.equals(order.junglerCampPos()),
+                                    "only Fenjue visits the scout camp");
+                            if (tick == 16) h.assertTrue(scout.equals(plan.goal()), "start toward the assigned camp");
+                            else h.assertTrue(Vec3.atBottomCenterOf(fork).equals(plan.goal())
+                                            && "check_brush_entrance".equals(plan.reason()),
+                                    "the same trip checks the blind junction on approach");
+                        }
+                    }
+                    h.assertTrue(departures == (spare ? 1 : 0),
+                            faction + " lane cover permits one departure and an occupied wing cancels it");
+                }
+            }
+        }
+        AiTeamCoordinator.clearGlobal();
+    }
+
     /** Decision coverage without importing a map or reading any live unit. */
     static void invasion(GameTestHelper h) {
         Vec3 start = MID.add(21, 0, 9);
@@ -783,12 +874,16 @@ public final class AiStrategyChecks {
         }
     }
 
-    private static AiObservation raidReporter(AiObservation map, AiObservation.AllyHeroView actor,
-                                              AiObservation.AllyHeroView peer) {
-        var self = new AiObservation.SelfState(actor.id(), Faction.GUARDIAN, actor.characterId(), actor.role(),
+    private static AiObservation.SelfState reportingSelf(AiObservation.AllyHeroView actor, Faction faction) {
+        return new AiObservation.SelfState(actor.id(), faction, actor.characterId(), actor.role(),
                 actor.pos(), actor.pos().add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, actor.level(), 100, 0,
                 true, false, null, false, false, false, false, false, false, false, false, false, false, false,
                 new int[5], new int[]{1, 1, 1, 1, 1});
+    }
+
+    private static AiObservation raidReporter(AiObservation map, AiObservation.AllyHeroView actor,
+                                              AiObservation.AllyHeroView peer) {
+        var self = reportingSelf(actor, Faction.GUARDIAN);
         return new AiObservation(NOW, self, List.of(peer, map.allies().getLast()), List.of(), map.objectives(),
                 map.camps(), List.of(), List.of(), List.of(), map.arena(), map.enemyCues(), map.ownerHints(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), map.scouting());

@@ -14,6 +14,7 @@ import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.LevelSystem;
@@ -86,6 +87,8 @@ public final class AiMatchTelemetry {
 
         int aliveTicks;
         int wingHits, wingGold, wingXp;
+        int brushEntries, brushInsideTicks;
+        String lastBrush;
         long firstWingHitTick = -1;
         double wingDamage;
         final Map<String, Integer> wingKills = new LinkedHashMap<>();
@@ -345,6 +348,7 @@ public final class AiMatchTelemetry {
             if (fileExportEnabled) observeWingReturn(st, ai, alive, atBase, now);
             if (!alive) {
                 st.deadTicks++;
+                st.lastBrush = null;
                 st.wasRecalling = false;
                 st.lastFocus = null;
                 st.precedingStance = st.lastStance = "";
@@ -356,6 +360,14 @@ public final class AiMatchTelemetry {
                 continue;
             }
             st.aliveTicks++;
+            // Count physical entries separately from an ambush order or a
+            // concealed retreat. No position or brush ID leaves telemetry.
+            String brush = VisionSystem.brushAt(ai.position());
+            if (brush != null) {
+                if (!brush.equals(st.lastBrush)) st.brushEntries++;
+                st.brushInsideTicks++;
+            }
+            st.lastBrush = brush;
             boolean recalling = RecallSystem.isChanneling(ai);
             if (atBase) {
                 st.inFountainTicks++;
@@ -621,6 +633,7 @@ public final class AiMatchTelemetry {
             root.put("endReason", endReason);
             root.put("winner", winner == null ? "" : winner.getName());
             root.put("tempo", matchTempo);
+            root.put("brushZones", VisionSystem.brushInfos().size());
             root.put("elapsedTicks", elapsedTicks);
             root.put("durationSeconds", elapsedTicks / 20.0);
             root.put("firstTowerTick", gm.firstTowerTick());
@@ -711,6 +724,8 @@ public final class AiMatchTelemetry {
                 m.put("scoutInvadeTicks", st.scoutInvadeTicks);
                 m.put("invadeTicks", st.invadeTicks);
                 m.put("nearInvadedCampTicks", st.nearInvadedCampTicks);
+                m.put("brushEntries", st.brushEntries);
+                m.put("brushInsideTicks", st.brushInsideTicks);
                 m.put("brushHoldTicks", st.brushHoldTicks);
                 m.put("concealedRetreatTicks", st.concealedRetreatTicks);
                 m.put("wardsPlaced", st.wardsPlaced);

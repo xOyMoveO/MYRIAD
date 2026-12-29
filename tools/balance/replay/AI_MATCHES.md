@@ -109,6 +109,10 @@ python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel si
 - 配对导出时，Gradle 从隔离副本读取六份配置，逐份核对[双桥版](../../../maps/cherry-rift-frontline/3v3-frontline/README.md)。全部一致时自动选用 `3v3-frontline`，启动前复核快照为 `CHERRY_V3` 且含六片完整草区。相同规则下的不同地形仍用 `mapSha256` 区分。若传入的 `-PbalanceMap` 与双桥版配置冲突，先撤掉该覆盖再运行。其他实图沿用原有的 `3v3-flat` 参考快照，开战节奏与设施归属按该局实际地图记录核对。手动导出双桥版时传入 `-PbalanceMap=3v3-frontline`。
 - 实图侧重看高地塔和水晶受掩护时是否可见、能否触及，检查桥头绕行与近战接近。导入局不能验证正式客户端呈现、联机延迟或真人在场的配合感受。
 
+### 草丛
+
+`brushZones` 是地图载入的战术草区数。`brushEntries` 按存活时从草外进入草区或切换到另一片草计数，`brushInsideTicks` 是实际在草内的刻数。两项均包含路过。结合 `directiveTicks.BRUSH_AMBUSH`（下达进草或等待任务）、`brushHoldTicks`（在草里有效等待）、`concealedRetreatTicks`（撤退时保护隐蔽）判断用途。旧摘要缺项时按未知处理，不能从未等待推断从未进草。
+
 ### 小野和中野
 
 逐席摘要中的 `wingHits` 和 `wingDamage` 来自野怪实际扣除的生命，`firstWingHitTick` 是第一笔有效伤害的开战后刻数，未命中记为 `-1`。`wingKills` 按怪物类型累计实收奖励的击杀，`wingGold` 和 `wingXp` 记录到账总额。只统计小野和中野，裂隙蟹仍用单独的 `crabKills`。

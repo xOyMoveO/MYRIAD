@@ -2702,7 +2702,7 @@
   "skill.myriad.g2_qingluo_ma.hover.stat0": "半径 %s 格",
   "skill.myriad.g2_qingluo_ma.hover.stat1": "丹阵持续 %s 秒",
   "skill.myriad.g2_qingluo_mb.hover.summary": "套盾连丝持续奶，远程传导 60% 绽放治疗；危急自动隔空引爆灵苞急救。",
-  "skill.myriad.g2_qingluo_mb.hover.limit": "危急急救无视距离与成熟度（80% 治疗+净化+加速，无伤害禁锢）。",
+  "skill.myriad.g2_qingluo_mb.hover.limit": "生命低于 {rescueThreshold}% 时自动消耗最近的灵苞，回复盛开治疗量的 {rescuePercent}% 并净化、加速。无视距离和成熟度，每次连线限 1 次。",
   "skill.myriad.g2_qingluo_mb.hover.stat0": "最长连线 %s 秒",
   "skill.myriad.g2_qingluo_mb.hover.stat1": "断线距离超过 %s 格",
   "skill.myriad.g2_qingluo_ua.hover.summary": "春林持续奶，补种 3 株满熟灵苞（上限 5），24 格灵苞免踩并可二段连爆。",

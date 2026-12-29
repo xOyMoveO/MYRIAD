@@ -8,19 +8,23 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * 主要 B E-B：千丝渡厄（单核保 C · 远程抽苞急救）
- * 为指向的 12 格内友军（无则自身）施加 150 + 42(r-1) + 65%S 护盾 4 秒并维系 4 秒渡厄灵丝
- * （超过 15 格、隔墙或死亡断丝，每秒治疗 22 + 9(r-1) + 16%S）；
- * 灵丝期间场上任意己方灵苞绽放时远程传导 60% 盛放治疗与减速/禁锢净化；
- * 队友血量跌破 30% 时自动隔空引爆最近 1 株灵苞按盛开 80% 急救抬血（每次施法至多 1 次）。
+ * 起手提供护盾，之后每秒治疗连线目标。灵苞绽放传导与每次连线的一次急救由 SpiritBuds 结算。
  */
 public final class LifeThreadSkill extends AbilitySkill {
-    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 112.5f, 31.5f, 0.4875f);
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 16.5f, 6.75f, 0.12f);
+    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 112.5f, 24.5f, 0.32f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 16.5f, 4.5f, 0.08f);
     public static final double CAST_RANGE = 12.0;
     public static final double BREAK_RANGE = 15.0;
     public static final int DURATION_TICKS = 80;
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD, HEAL); }
+
+    @Override public java.util.Map<String, Number> descriptionFields(int rank) {
+        return java.util.Map.of(
+                "relayPercent", Math.round(100 * SpiritBuds.THREAD_RELAY_RATIO),
+                "rescueThreshold", Math.round(100 * SpiritBuds.THREAD_RESCUE_THRESHOLD),
+                "rescuePercent", Math.round(100 * SpiritBuds.THREAD_RESCUE_RATIO));
+    }
 
     public LifeThreadSkill(Definition definition) { super(definition); }
 

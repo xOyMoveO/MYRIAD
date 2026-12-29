@@ -15,6 +15,7 @@ import com.myriad.game.GameRules;
  * 现役角色最高 20 级，固有属性按角色的每级成长线性叠加。
  */
 public final class LevelSystem {
+    public static final int ACTIVE_HERO_MAX_LEVEL = 20;
     private LevelSystem() {}
 
     public static final AttributeModifier.Operation LEVEL_HP_OP = AttributeModifier.Operation.ADD_VALUE;
@@ -34,7 +35,7 @@ public final class LevelSystem {
     }
     public static int maxLevel(PlayerData data) {
         return data != null && com.myriad.character.FirstGroupSkills.active(data.getCharacterId())
-                ? 20 : maxLevel(data == null ? null : data.getFaction());
+                ? ACTIVE_HERO_MAX_LEVEL : maxLevel(data == null ? null : data.getFaction());
     }
 
     /** 升到下一级所需经验 */
