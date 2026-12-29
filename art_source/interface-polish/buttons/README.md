@@ -13,3 +13,17 @@
 - 运行时目录为 `src/main/resources/assets/myriad/textures/gui/polish`。用 `MYRIAD_PANEL_GALLERY=1 python tools/mcpfabric/dev-session.py smoke` 查看中文及英文样张。按下等短时状态在样张上冻结展示，按键激活、悬停、焦点恢复与重载另用真实控件检查。
 
 美术许可遵循仓库的 [资源许可说明](../../../src/main/resources/META-INF/LICENSE-SCOPE.txt)。
+
+## 实机对照
+
+[评审缩图](review/) 由实机 PNG 按原尺寸转为 WebP，供代码评审使用。改前为开工版本 `303737c4`，改后为 `28a341e3`。两轮使用相同场景、窗口、语言与 GUI 缩放。测试账号、时辰、鼠标位置和动画帧可能不同。合成战绩仅用于检查界面。图像均留在发行包之外。
+
+| 文件前缀 | 内容 |
+|---|---|
+| lobby、first | 大厅与角色收藏墙 |
+| english、quote | 英文窄窗训练台与完整界枢报价 |
+| options、history、score | 设置、战绩与赛后总览 |
+| return、draft、discard、retry | 返回原卡片、训练等级草稿、设置放弃确认和收藏备注写入失败 |
+| states-0、states-1 | 在游戏内固定六种绘制输入，展示 14 类控件 |
+
+两轮可比较的文件以 before 和 after 区分。键盘返回路径用 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_INTERACTION_MATRIX=1 python tools/mcpfabric/dev-session.py smoke` 复测。其他入口见 [客户端验收说明](../../../tools/mcpfabric/README.md)。
