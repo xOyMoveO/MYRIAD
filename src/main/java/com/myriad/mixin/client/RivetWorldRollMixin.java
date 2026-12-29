@@ -24,6 +24,7 @@ public abstract class RivetWorldRollMixin {
         com.myriad.client.firstperson.hand.FrostStaffView.applyImpact(stack);
         com.myriad.client.firstperson.hand.SpiritBellView.applyImpact(stack);
         com.myriad.client.firstperson.blade.JadeSwordView.applyImpact(stack);
+        com.myriad.client.firstperson.dagger.ShadowDaggerView.applyImpact(stack);
         return stack;
     }
 }

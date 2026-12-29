@@ -114,7 +114,7 @@ final class NetworkClientSetup {
                     com.myriad.client.state.ShadowClonesClientState.reset();
                 });
         ClientPlayNetworking.registerGlobalReceiver(NightSkillViewPayload.TYPE,
-                (payload,context)->com.myriad.client.firstperson.dagger.NightDaggerView.receive(payload));
+                (payload,context)->com.myriad.client.firstperson.dagger.ShadowDaggerView.receiveSkillCue(payload));
         ClientPlayNetworking.registerGlobalReceiver(SkillChargePayload.TYPE,
                 (payload, context) -> com.myriad.client.state.SkillChargeClient.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(SpectatorTargetPayload.TYPE,

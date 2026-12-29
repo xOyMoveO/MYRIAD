@@ -260,7 +260,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.YINGCI.get())) {
             if (ClientPreferences.Option.YINGXIAO_COSMETICS.on()) {
-                renderYingxiao(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderYingxiao(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.QINGLUO_STAFF.get())) {
             if (ClientPreferences.Option.QINGLUO_COSMETICS.on()) {
@@ -1747,10 +1747,11 @@ public final class HeroGarbRenderer {
     // 8. YINGXIAO (夜影) — Charcoal Hood & Mask, Swallowtail Shadow Cloak, Phantom Dagger Crest
     // =========================================================================
     private static void renderYingxiao(
-            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f, float partial,
             boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.YINGCI.get(), "yingxiao_garb_", stack, out, light);
+        var garb = com.myriad.client.firstperson.dagger.ShadowDaggerPoseTracker.garbFor(p, partial);
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
 
@@ -1785,21 +1786,25 @@ public final class HeroGarbRenderer {
 
         kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
 
-        // Split swallowtail assassin cloak billows sharply on dash, stealth, burst & sprint.
+        // Split swallowtail assassin cloak billows sharply on dash, stealth, burst, sprint & pose cues.
         float cloakPitch = 0.08f + motion * (0.34f * f.runBlend() + 0.30f * f.dashWeight()
                 + 0.18f * f.burstWeight() + 0.14f * f.land() + 0.10f * f.swingPulse()
+                + garb.cloakBillow() * 0.48f
                 + (veilActive ? 0.14f : 0f) + 0.03f * (float) Math.sin(t * 0.18f));
-        float cloakRoll = motion * (f.capeLag() * 0.28f + f.swingPulse() * 0.10f);
+        float cloakRoll = motion * (f.capeLag() * 0.28f + f.swingPulse() * 0.10f + garb.cloakRoll() * 0.55f);
         kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);
 
         // Floating phantom shadow-dagger & crescent crest centered cleanly on upper-mid spine (clear of collar/hood).
-        float activeLift = Math.min(1.15f, (markActive ? 0.55f : 0f) + (recastReady ? 0.30f : 0f)
-                + Math.min(0.45f, clones * 0.22f) + 0.45f * f.ultWeight() + 0.30f * f.dashWeight());
+        float activeLift = Math.min(1.40f, (markActive ? 0.55f : 0f) + (recastReady ? 0.30f : 0f)
+                + Math.min(0.45f, clones * 0.22f) + 0.45f * f.ultWeight() + 0.30f * f.dashWeight()
+                + garb.crestLift() * 0.65f);
         float crestLift = -activeLift + motion * 0.32f * (float) Math.sin(t * 0.14f);
-        float crestBack = 0.55f + 0.45f * f.runBlend() + 0.50f * f.dashWeight() + (markActive ? 0.35f : 0f);
+        float crestBack = 0.55f + 0.45f * f.runBlend() + 0.50f * f.dashWeight() + (markActive ? 0.35f : 0f)
+                + garb.cloakBillow() * 0.35f;
         float crestRoll = motion * (0.07f * (float) Math.sin(t * 0.11f) + f.turn() * 0.12f
+                + garb.crestSpin() * 0.72f
                 + (markActive ? 0.10f * (float) Math.sin(t * 0.30f) : 0f));
-        float crestScale = 0.94f + (markActive ? 0.08f : 0f) + 0.05f * f.burstWeight();
+        float crestScale = 0.94f + (markActive ? 0.08f : 0f) + 0.05f * f.burstWeight() + 0.06f * garb.shadowPulse();
         kit.part(model.body, "crest", 0f, 3.2f + crestLift, 4.75f + crestBack,
                 0.06f * f.runBlend(), motion * 0.12f * (float) Math.sin(t * 0.10f), crestRoll, crestScale, crestScale);
 
@@ -1811,7 +1816,7 @@ public final class HeroGarbRenderer {
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
                     yingxiaoDynamicQuads(f, clones, recastReady, markActive, backstabMark, veilActive,
-                            crestLift, crestBack, crestRoll, reduced),
+                            crestLift, crestBack, crestRoll, reduced, garb),
                     stack, out);
         }
     }
@@ -1820,10 +1825,23 @@ public final class HeroGarbRenderer {
             HeroGarbMotion.Frame f, int clones, boolean recastReady, boolean markActive,
             boolean backstabMark, boolean veilActive, float crestLift, float crestBack,
             float crestRoll, boolean reduced) {
+        return yingxiaoDynamicQuads(f, clones, recastReady, markActive, backstabMark, veilActive,
+                crestLift, crestBack, crestRoll, reduced,
+                com.myriad.client.firstperson.dagger.ShadowDaggerPoseTracker.GarbDirective.NEUTRAL);
+    }
+
+    public static List<Quad> yingxiaoDynamicQuads(
+            HeroGarbMotion.Frame f, int clones, boolean recastReady, boolean markActive,
+            boolean backstabMark, boolean veilActive, float crestLift, float crestBack,
+            float crestRoll, boolean reduced,
+            com.myriad.client.firstperson.dagger.ShadowDaggerPoseTracker.GarbDirective garb) {
+        var g = garb == null
+                ? com.myriad.client.firstperson.dagger.ShadowDaggerPoseTracker.GarbDirective.NEUTRAL
+                : garb;
         var quads = new ArrayList<Quad>(48);
         float t = reduced ? 0f : f.clock();
         float flow = Math.max(f.runBlend(), Math.max(f.dashWeight(), Math.max(f.burstWeight(),
-                (markActive || veilActive) ? 0.65f : 0.20f)));
+                Math.max(g.shadowPulse() * 0.85f, (markActive || veilActive) ? 0.65f : 0.20f))));
 
         // 1. Twin restrained dark-violet & silver-lavender shadow wisps trailing from swallowtail cloak tips.
         int segs = reduced ? 2 : 4;

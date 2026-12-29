@@ -132,6 +132,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 com.myriad.client.firstperson.hand.HerbStaffView.clearOwner(p.owner());
                 com.myriad.client.firstperson.hand.FrostStaffView.clearOwner(p.owner());
                 com.myriad.client.firstperson.blade.JadeSwordView.clearOwner(p.owner());
+                com.myriad.client.firstperson.dagger.ShadowDaggerView.clearOwner(p.owner());
                 LingyuanHandView.clearOwner(p.owner());
                 WarSpiritHandView.clearOwner(p.owner());
                 com.myriad.client.firstperson.ranged.YikeWeaponView.clearOwner(p.owner());
@@ -150,6 +151,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(mc.level==null||mc.player==null||!ClientDataHolder.modEnabled())return;
         if(p.personal()&&p.owner()!=mc.player.getId())return;
         if (!SwordVfxGeometry.retires(p) && !visibleToObserver(mc.level, p, mc.player.getId())) return;
+        if (p.theme() == 0 && p.kind() == AbilityVfxGeometry.BURST
+                && p.angle() == com.myriad.character.skills.yingxiao.NightBasicVisuals.HIT
+                && !AbilityVisualLifetime.expired(p, mc.level.getGameTime())) {
+            com.myriad.client.firstperson.dagger.ShadowDaggerView.receiveBasicContact(p.owner(), p.started());
+        }
         if (p.theme()==17 && p.kind()==AbilityVfxGeometry.SHIELD) {
             com.myriad.client.state.QinuoClient.armor(p.owner(),p.angle()/100f,p.started());
         }
@@ -291,7 +297,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
     }
-    public static void reset(){jieGuide=null;com.myriad.client.hud.CombatHudOverlay.clearWounds();LIFETIME.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();com.myriad.client.firstperson.hand.HerbStaffView.reset();com.myriad.client.firstperson.hand.FrostStaffView.reset();com.myriad.client.firstperson.blade.JadeSwordView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
+    public static void reset(){jieGuide=null;com.myriad.client.hud.CombatHudOverlay.clearWounds();LIFETIME.clear();com.myriad.client.firstperson.hand.InkFlagView.reset();com.myriad.client.firstperson.hand.InkHeldView.reset();com.myriad.client.firstperson.hand.WindBladeView.reset();StaffHandView.reset();com.myriad.client.firstperson.hand.HerbStaffView.reset();com.myriad.client.firstperson.hand.FrostStaffView.reset();com.myriad.client.firstperson.blade.JadeSwordView.reset();com.myriad.client.firstperson.dagger.ShadowDaggerView.reset();LingyuanHandView.reset();WarSpiritHandView.reset();com.myriad.client.firstperson.blade.ShuoHeldLight.reset();com.myriad.client.state.YikeClientState.reset();com.myriad.client.firstperson.ranged.YikeWeaponView.reset();com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();com.myriad.client.firstperson.heavy.RivetWeaponView.reset();com.myriad.client.firstperson.dagger.CenduSpearView.reset();}
     public static void registerGroup(){ParticleGroupRegistry.register(GROUP,Group::new);}
     @Override public ParticleRenderType getGroup(){return GROUP;}
     @Override protected Layer getLayer(){return Layer.TRANSLUCENT;}

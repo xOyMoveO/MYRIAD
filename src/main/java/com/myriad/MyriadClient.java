@@ -196,6 +196,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.dagger.OperaView.tick();
             com.myriad.client.firstperson.hand.FrostStaffView.tick();
             com.myriad.client.firstperson.blade.JadeSwordView.tick();
+            com.myriad.client.firstperson.dagger.ShadowDaggerView.tick();
             com.myriad.client.state.ShuoAmbience.tick(client);
             com.myriad.client.LobbyClient.tick(client);
             com.myriad.client.intro.TrialClient.tick(client);
@@ -290,6 +291,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     }
 
     private static void predictAttack(AttackInput event) {
+        com.myriad.client.firstperson.dagger.ShadowDaggerView.onAttack(event);
         com.myriad.client.firstperson.dagger.NightDaggerView.onAttack(event);
         com.myriad.client.firstperson.ranged.ThunderSwordView.onAttack(event);
         com.myriad.client.firstperson.heavy.FlameDaoView.onAttack(event);
@@ -588,6 +590,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (com.myriad.client.firstperson.dagger.CenduSpearView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.YikeWeaponView.render(event)) return;
         if (com.myriad.client.firstperson.blade.ShuoView.render(event)) return;
+        if (com.myriad.client.firstperson.dagger.ShadowDaggerView.render(event)) return;
         if (com.myriad.client.firstperson.dagger.NightDaggerView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.KehengView.render(event)) return;
         if (com.myriad.client.firstperson.ranged.ThunderSwordView.render(event)) return;
@@ -677,6 +680,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     public static void beforePlayerTick(net.minecraft.client.player.LocalPlayer local) {
             com.myriad.client.firstperson.WeaponMicroMotion.tick(local);
+            com.myriad.client.firstperson.dagger.ShadowDaggerView.tick();
             com.myriad.client.firstperson.dagger.NightDaggerView.tick();
             com.myriad.client.firstperson.ranged.ThunderSwordView.tick();
             com.myriad.client.firstperson.heavy.FlameDaoView.tick();
@@ -689,6 +693,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.firstperson.hand.HerbStaffView.tick();
             com.myriad.client.firstperson.hand.StaffHandView.tick();
             com.myriad.client.firstperson.blade.JadeSwordView.tick();
+            com.myriad.client.firstperson.dagger.ShadowDaggerView.tick();
             com.myriad.client.firstperson.blade.LingyuanHandView.tick();
             com.myriad.client.firstperson.hand.WarSpiritHandView.tick();
             com.myriad.client.firstperson.dagger.CenduSpearView.tick();
@@ -1047,7 +1052,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 case "qinuo" -> com.myriad.client.firstperson.ranged.OrbitRifleView.inspect();
                 case "jie" -> com.myriad.client.firstperson.JieView.inspect();
                 case "cendu" -> com.myriad.client.firstperson.dagger.CenduSpearView.inspect();
-                case "yingxiao" -> com.myriad.client.firstperson.dagger.NightDaggerView.inspect();
+                case "yingxiao" -> com.myriad.client.firstperson.dagger.ShadowDaggerView.inspect();
                 default -> {}
             }
             return;
