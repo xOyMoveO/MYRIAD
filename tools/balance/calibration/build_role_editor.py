@@ -149,14 +149,15 @@ def role_data(role, lang):
     ratio = attack.get("spellScaling", {}).get("value")
     if attack["id"] not in {"vanilla_melee", "bow", "cannon", "magic_bullet", "scythe"}:
         raise ValueError(f"Unsupported basic attack {name}")
-    expected = attrs["physicalAttack"]["base"] * (ratio / .5 if ratio is not None else 1)
+    physical = attack.get("physicalScaling", {}).get("value", 1)
+    expected = attrs["physicalAttack"]["base"] * (ratio / .5 if ratio is not None else physical)
     if not math.isclose(expected, attack["rawDamage"]["value"], abs_tol=1e-5):
         raise ValueError(f"Check level-one basic attack formula for {name}")
     tag = "双成长" if attrs["physicalAttack"]["growth"] and attrs["spellPower"]["growth"] else (
         "法强成长" if attrs["spellPower"]["growth"] else "物攻成长")
     rules = {e["id"]: e["rule"]["value"] for skill in role["skills"] for e in skill["effects"]}
     return dict(id=name, name=lang["character.myriad." + name], tag=tag, attrs=attrs,
-                basicAttack=dict(id=attack["id"], spellScaling=ratio),
+                basicAttack=dict(id=attack["id"], spellScaling=ratio, physicalScaling=physical),
                 skills=[skill_data(sk, lang, rules) for sk in role["skills"]])
 
 

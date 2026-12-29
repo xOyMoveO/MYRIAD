@@ -1,6 +1,9 @@
 package com.myriad.game.hero.ranged;
 
 import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.skills.yike.YikeBasicAttack;
+import com.myriad.game.balance.DamageGrowthChecks;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
@@ -96,13 +99,18 @@ public final class LuoxiaAcceptanceChecks {
         TrainingMode.setNoMana(false);
         h.getLevel().getGameRules().set(GameRules.NATURAL_HEALTH_REGENERATION, false, h.getLevel().getServer());
         try {
-            List<Lane> lanes = List.of(
+            List<Lane> lanes = new ArrayList<>(List.of(
                     new StageOneSweetSpotAndPassivesLane(0),
                     new StageTwoMarkStepAndInstantLane(1),
                     new StageThreeSkillsAndUltimatesLane(2),
                     new HighAsReplayAndExceptionLane(3),
                     new EightBuildsMatrixLane(4)
-            );
+            ));
+            for (int level : new int[]{1, 10, 20}) {
+                for (String mode : List.of("normal", "sweet", "miss", "full", "yike", "shuo")) {
+                    lanes.add(new BasicSeries(lanes.size() - 5, level, mode));
+                }
+            }
 
             for (int tick = 1; tick <= TOTAL_TICKS; tick++) {
                 final int age = tick;
@@ -408,9 +416,9 @@ public final class LuoxiaAcceptanceChecks {
             h.assertTrue(zeroLagClose, "High-AS sweet-spot close syncs on exact close tick (0-tick lag): " + highCloseGameTick);
 
             h.assertTrue(dmgEarly == 0f, "open-1 early release fires no arrow: " + dmgEarly);
-            h.assertTrue(Math.abs(dmgOpen - 118f) < 0.3f, "open first-tick release deals sweet-spot 118: " + dmgOpen);
-            h.assertTrue(Math.abs(dmgLast - 118f) < 0.3f, "close-1 last-tick release deals sweet-spot 118: " + dmgLast);
-            h.assertTrue(Math.abs(dmgLate - 100f) < 0.3f, "close+0 past-window release deals normal 100 (no penalty): " + dmgLate);
+            h.assertTrue(Math.abs(dmgOpen - 35.4f) < 0.3f, "open first-tick release deals sweet-spot 35.4: " + dmgOpen);
+            h.assertTrue(Math.abs(dmgLast - 35.4f) < 0.3f, "close-1 last-tick release deals sweet-spot 35.4: " + dmgLast);
+            h.assertTrue(Math.abs(dmgLate - 30f) < 0.3f, "close+0 past-window release deals normal 30 (no penalty): " + dmgLate);
             h.assertTrue(wCdAfterOpen <= wCdBeforeOpen - 40, "Sweet-spot hit refunds W 2s CD");
             h.assertTrue(wCdAfterLate >= wCdBeforeLate - 12, "Past-window hit does not refund W CD");
 
@@ -428,8 +436,8 @@ public final class LuoxiaAcceptanceChecks {
             h.assertTrue(Math.abs(steadyFullMs - 0.10 * 0.80) < 1e-4 && Math.abs(steadyReleasedMs - 0.10) < 1e-4,
                     "P-B applies -20% MS while full-drawn and restores on release: full=" + steadyFullMs + " after=" + steadyReleasedMs);
             float maxHp = steadyTarget.getMaxHealth();
-            float exp75 = 100f * 1.21f * 1.18f + maxHp * 0.25f * 0.02f;
-            float exp25 = 100f * 1.21f * 1.18f + maxHp * 0.75f * 0.02f;
+            float exp75 = 100f * .50f * 1.18f + maxHp * 0.25f * 0.02f;
+            float exp25 = 100f * .50f * 1.18f + maxHp * 0.75f * 0.02f;
             h.assertTrue(Math.abs(steadyExec75 - exp75) < 0.6f && Math.abs(steadyExec25 - exp25) < 0.6f
                             && Math.abs((steadyExec25 - steadyExec75) - maxHp * 0.01f) < 0.6f,
                     "P-B sweet execute scales accurately with missing HP: 75%=" + steadyExec75 + " 25%=" + steadyExec25);
@@ -678,13 +686,13 @@ public final class LuoxiaAcceptanceChecks {
                     Vec3.ZERO, Vec3.ZERO, 0, 2, 1, 102, false, markAInstance), 102);
             h.assertTrue(lifetime.finished(sampleMark, 103), "Retired Dusk Mark instance is immediately culled");
 
-            h.assertTrue(Math.abs(dmgNormalPop - 125f) < 0.6f && qCdNormalAfter >= qCdNormalBefore - 32,
+            h.assertTrue(Math.abs(dmgNormalPop - 55f) < 0.6f && qCdNormalAfter >= qCdNormalBefore - 32,
                     "Normal arrow pops mark (+25) without refunding Q CD: dmg=" + dmgNormalPop);
             h.assertTrue(qCdSweetAfter <= qCdSweetBefore - 30,
                     "Sweet-spot arrow pop refunds Q 1.5s (30 ticks): before=" + qCdSweetBefore + " after=" + qCdSweetAfter);
             h.assertTrue(Math.abs(dmgSameTick - 25f) < 0.5f,
                     "Same-tick double basic hit pops Dusk Mark strictly once (+25): " + dmgSameTick);
-            h.assertTrue(Math.abs(dmgExpiry - 100f) < 0.5f,
+            h.assertTrue(Math.abs(dmgExpiry - 30f) < 0.5f,
                     "Expired Dusk Mark does not detonate: " + dmgExpiry);
 
             h.assertTrue(stepAfterBack.z < stepOrigin.z - 3.5, "No-input W steps backward: " + (stepAfterBack.z - stepOrigin.z));
@@ -1091,6 +1099,83 @@ public final class LuoxiaAcceptanceChecks {
                 float dmg = Float.parseFloat(row.split("=")[1]);
                 h.assertTrue(dmg > 500f, "Every full Q->W->InstantSweet->E->R build deals full rotation damage: " + row);
             }
+        }
+    }
+
+    /** Ten seconds of input, then let every projectile land. Restore HP between hits to isolate attack damage. */
+    private final class BasicSeries implements Lane {
+        private final ServerPlayer actor, target;
+        private final String mode;
+        private final int level;
+        private int shots, hits, first, last;
+        private boolean opened;
+        private double loss;
+        private float firstLoss;
+
+        BasicSeries(int index, int level, String mode) {
+            this.mode = mode;
+            this.level = level;
+            var base = h.absolutePos(new BlockPos(4 + 8 * (index % 5), 60 + 8 * (index / 5), 4));
+            CombatChunks.prepare(h.getLevel(), base);
+            var origin = Vec3.atBottomCenterOf(base);
+            String role = mode.equals("shuo") || mode.equals("yike") ? mode : "luoxia";
+            actor = spawnHero(role, Faction.GUARDIAN, origin, null, null, null);
+            target = spawnHero("shuo", Faction.DESTRUCTION, origin.add(0, 0, role.equals("shuo") ? 2 : 8), null, null, null);
+            target.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(100);
+            var data = PlayerDataProvider.get(actor);
+            TrainingActions.apply(actor, "level:" + level, true);
+            data.setFirstGroupAttribute("strength", level == 20 ? 3 : level == 10 ? 2 : 0);
+            data.setFirstGroupAttribute("speed", level == 20 ? 5 : level == 10 ? 2 : 0);
+            if (level == 20) data.setSpecialization("speed", 2);
+            if (role.equals("luoxia")) {
+                data.setSkillLevel(FirstGroupSkills.node(role, mode.equals("full") ? 1 : 0).getId(),
+                        FirstGroupSkills.passiveRank(level));
+            }
+            FirstGroupGrowth.apply(actor, data);
+            actor.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
+            aimAt(actor, target);
+            if (mode.equals("miss")) actor.setXRot(-75);
+        }
+
+        @Override public void tick(int age) {
+            if (age > 200) return;
+            if (mode.equals("shuo")) {
+                if ((age - 1) % (int) Math.ceil(actor.getCurrentItemAttackStrengthDelay()) != 0) return;
+                DamageGrowthChecks.swing(actor, target);
+            } else if (mode.equals("yike")) {
+                if (YikeBasicAttack.remaining(actor) > 0) return;
+                YikeBasicAttack.tryFire(actor);
+            } else {
+                if (!LuoxiaBow.drawing(actor)) {
+                    LuoxiaBow.input(actor, LuoxiaBow.PRESS);
+                    opened = false;
+                    return;
+                }
+                LuoxiaBow.tick(actor);
+                boolean sweet = LuoxiaBow.inSweetSpot(actor);
+                opened |= sweet;
+                if (!opened || sweet == mode.equals("normal")) return;
+                LuoxiaBow.input(actor, LuoxiaBow.RELEASE);
+            }
+            if (++shots == 1) first = age;
+            last = age;
+        }
+
+        @Override public void afterTick(int age) {
+            float delta = target.getMaxHealth() - target.getHealth();
+            if (delta > 0) {
+                loss += delta;
+                if (++hits == 1) firstLoss = delta;
+                target.setHealth(target.getMaxHealth());
+            }
+        }
+
+        @Override public void verify() {
+            System.out.printf(java.util.Locale.ROOT,
+                    "[BOW-SERIES] L%d %s hits=%d/%d first=%.2f period=%.2f dps=%.2f%n",
+                    level, mode, hits, shots, firstLoss, (last - first) / (shots - 1.0), loss / 10);
+            h.assertTrue(shots > 1 && hits == (mode.equals("miss") ? 0 : shots),
+                    mode + " L" + level + " hits " + hits + "/" + shots);
         }
     }
 }

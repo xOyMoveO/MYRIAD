@@ -39,7 +39,8 @@ public final class CherryHeroDamageChecks {
     private static double tianxingDefense(int level) {
         return 45 + 6 * (level - 1);
     }
-    private static final int END_TICK = 710;
+    // Allow the level-one, no-passive archer to finish all four minions at 17 ticks per shot.
+    private static final int END_TICK = 1500;
     private static final int HERO_START = 7;
 
     public enum Action {
@@ -405,9 +406,9 @@ public final class CherryHeroDamageChecks {
             case MOON -> new double[]{118+24.0/7*s,118+24.0/7*s,187+36.0/7*s};
             case FINISH -> new double[]{320.5+12*s};
             case SHUO_BASIC, RIVET_BASIC, KEHENG_BASIC, YIKE_BASIC -> new double[]{attack};
-            case NORMAL -> new double[]{attack * 1.18};
-            case QUICK -> new double[]{attack * 1.18, attack * 1.18};
-            case FULL -> new double[]{attack * 1.21 * 1.18};
+            case NORMAL -> new double[]{attack * .30 * 1.18};
+            case QUICK -> new double[]{attack * .30 * 1.18, attack * .30 * 1.18};
+            case FULL -> new double[]{attack * .50 * 1.18};
             case SHELL -> new double[]{111.5 + 11*w};
             case MARK -> new double[]{52 + 4.5*s};
             case BURST -> new double[]{50+3*s, 50+3*s, 25+1.5*s};
@@ -416,11 +417,11 @@ public final class CherryHeroDamageChecks {
             case SUNSET -> new double[]{175+12*s};
             case SECOND -> new double[]{(175+12*s)*180/260};
             case THIRD -> new double[]{(175+12*s)*125/260};
-            case BASIC_SUN -> new double[]{attack*1.18,150+7.5*s};
+            case BASIC_SUN -> new double[]{attack*.30*1.18,150+7.5*s};
             case COMBO -> {
                 double mark = 52 + 4.5*s;
                 double missingBonus = .12 * mark * mitigation;
-                yield new double[]{mark, 150+7.5*s+missingBonus+25+10.5*s, attack*1.18};
+                yield new double[]{mark, 150+7.5*s+missingBonus+25+10.5*s, attack*.30*1.18};
             }
             case FOCUS -> new double[]{150+7.5*s, 111.5+11*w};
         };

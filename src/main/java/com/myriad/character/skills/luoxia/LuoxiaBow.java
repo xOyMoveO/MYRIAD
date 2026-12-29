@@ -28,6 +28,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 /** Server-owned press/release state; no client-supplied charge, damage, or target. */
 public final class LuoxiaBow {
     public static final int PRESS = -120, RELEASE = -121, CANCEL = -122;
+    public static final float NORMAL_DAMAGE_MULTIPLIER = .30f;
     public static final int NORMAL_WORK = 11;
     public static final double NORMAL_RANGE = 18;
     public static final int SWEET_SPOT_ACTION_TICKS = 7;
@@ -74,11 +75,11 @@ public final class LuoxiaBow {
 
     public static float previewBasicDamage(ServerPlayer p, LivingEntity target, float attack) {
         var state = STATES.get(p);
-        if (state == null || state.draw == null || state.level != p.level()) return attack;
+        if (state == null || state.draw == null || state.level != p.level()) return attack * NORMAL_DAMAGE_MULTIPLIER;
         int rank = LuoxiaRework.rank(p, 1);
         boolean full = rank > 0 && state.draw.completed() + 1E-9 >= SteadyDusk.FULL_TICKS;
         boolean sweet = inSweetSpot(p);
-        float raw = attack * (full ? SteadyDusk.multiplier(rank) : 1f) * (sweet ? SWEET_SPOT_DAMAGE_MULTIPLIER : 1f);
+        float raw = attack * (full ? SteadyDusk.multiplier(rank) : NORMAL_DAMAGE_MULTIPLIER) * (sweet ? SWEET_SPOT_DAMAGE_MULTIPLIER : 1f);
         return full && sweet ? raw + SteadyDusk.executeBonus(target, SteadyDusk.SWEET_SPOT_MISSING_HP_PCT,
                 SteadyDusk.MONSTER_EXECUTE_CAP) : raw;
     }
@@ -255,7 +256,7 @@ public final class LuoxiaBow {
         com.myriad.combat.BasicAttackSystem.released(p);
         int releaseFlags = sweetSpot ? LuoxiaBowPosePayload.FLAG_SWEET_SPOT : 0;
         LuoxiaBowPose.send(p, token, full ? 1 : -1, Phase.RELEASE, 1, 1, 1, p.getLookAngle(), releaseFlags);
-        float multiplier = full ? SteadyDusk.multiplier(steadyRank) : 1f;
+        float multiplier = full ? SteadyDusk.multiplier(steadyRank) : NORMAL_DAMAGE_MULTIPLIER;
         if (sweetSpot) multiplier *= SWEET_SPOT_DAMAGE_MULTIPLIER;
         float baseDamage = (float) p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) * multiplier;
         double speed = (full ? 2.8 : 1.65) * (sweetSpot ? SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
