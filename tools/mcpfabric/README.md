@@ -236,3 +236,5 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页与退出恢复。
 
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览与两笔回执，并采集英文小窗和宽屏。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1` 运行 smoke，可在合成场景检查双方最佳、荣誉与赛后导航。Fixture_ 数据只用于渲染测试，不写玩家战绩。

@@ -4238,5 +4238,18 @@
   "myriad.order.next": "下一档 %s 金 · 余额 %s",
   "myriad.order.related": "影响技能 · %s",
   "myriad.order.capacity": "丹药共用容量 %s / %s",
-  "myriad.order.reason": "建议依据 · 本机默认构筑"
+  "myriad.order.reason": "建议依据 · 本机默认构筑",
+  "screen.myriad.report.show_svp": "查看 SVP",
+  "screen.myriad.report.ourBest": "己方最佳",
+  "screen.myriad.report.theirBest": "对方最佳",
+  "screen.myriad.report.basis.damage": "英雄伤害独占第一，至少 1,000",
+  "screen.myriad.report.basis.tank": "承伤独占第一，至少 1,000",
+  "screen.myriad.report.basis.heal": "治疗独占第一，至少 500",
+  "screen.myriad.report.basis.assist": "助攻独占第一，至少 3 次",
+  "screen.myriad.report.basis.siege": "建筑伤害独占第一，至少 500",
+  "screen.myriad.report.basis.control": "控制独占第一，至少 3",
+  "screen.myriad.report.basis.wealth": "金币独占第一，至少 2,500",
+  "screen.myriad.report.basis.comeback": "五分钟后经济曾落后至少两成的胜方最佳",
+  "screen.myriad.report.save_view": "保存此页",
+  "message.myriad.admin_interrupted": "管理员已终止本场对局，本轮不生成胜负与评级。"
 }

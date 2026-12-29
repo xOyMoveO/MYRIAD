@@ -4286,5 +4286,18 @@
   "myriad.order.next": "Next price %s · Balance %s",
   "myriad.order.related": "Related skills · %s",
   "myriad.order.capacity": "Shared pill capacity %s / %s",
-  "myriad.order.reason": "Suggested by your default plan"
+  "myriad.order.reason": "Suggested by your default plan",
+  "screen.myriad.report.show_svp": "Show SVP",
+  "screen.myriad.report.ourBest": "Your team",
+  "screen.myriad.report.theirBest": "Opposing team",
+  "screen.myriad.report.basis.damage": "Most hero damage · 1,000+",
+  "screen.myriad.report.basis.tank": "Most damage taken · 1,000+",
+  "screen.myriad.report.basis.heal": "Most healing · 500+",
+  "screen.myriad.report.basis.assist": "Most assists · 3+",
+  "screen.myriad.report.basis.siege": "Most structure damage · 500+",
+  "screen.myriad.report.basis.control": "Most control · 3+",
+  "screen.myriad.report.basis.wealth": "Most gold · 2,500+",
+  "screen.myriad.report.basis.comeback": "Winning MVP · 20% deficit after 5 min",
+  "screen.myriad.report.save_view": "Save view",
+  "message.myriad.admin_interrupted": "An administrator ended this match. No outcome or grade was issued."
 }
