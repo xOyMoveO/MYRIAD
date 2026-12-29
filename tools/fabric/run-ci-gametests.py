@@ -6,11 +6,15 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
 import evidence
 from hero_index import ROOT, check_sources, test_reasons, instances, roster
+
+sys.path.insert(0, str(ROOT / "tools/mcpfabric"))
+import session_capacity
 
 
 CORE_TESTS = (
@@ -68,9 +72,11 @@ def execute(name, target, args):
     saved = target / "report.xml"
     saved.unlink(missing_ok=True)
     wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["bash", "./gradlew"]
-    cmd = [*wrapper, "runGameTestServer", "-PmyriadGameTests", f"-PgameTestFilter=myriad:{name}"]
+    cmd = [*wrapper, "--no-watch-fs", "runGameTestServer", "-PmyriadGameTests", f"-PgameTestFilter=myriad:{name}"]
     if args.offline:
         cmd.append("--offline")
+    if sid := os.environ.get("MYRIAD_CAPACITY_ID"):
+        cmd.append(f"-PmyriadRun={sid}")
     started = time.monotonic()
     code = run(cmd, log, args.timeout)
     text = log.read_text(encoding="utf-8", errors="replace")
@@ -145,6 +151,11 @@ def main():
             why = ", ".join(f"{h} {r}" for h, r in reasons.get(name, {}).items())
             print(name + ("  # " + why if why else ""))
         return 0
+    with session_capacity.batch(ROOT, "gametests"):
+        return run_selected(args, selected)
+
+
+def run_selected(args, selected):
     output = ROOT / "build/reports/fabric-ci"
     output.mkdir(parents=True, exist_ok=True)
     run_id = evidence.new_run_id()

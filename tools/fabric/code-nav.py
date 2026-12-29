@@ -9,11 +9,15 @@
 """Lightweight Java AST code navigator & Minecraft Loom class lookup for MYRIAD.
 
 Usage (via uv, zero repo venv setup):
-    uv run tools/fabric/code-nav.py outline src/main/java/com/myriad/character/ability/AbilityRuntime.java
-    uv run tools/fabric/code-nav.py symbol src/main/java/com/myriad/game/lane/LaneSystem.java tick
+    uv run tools/fabric/code-nav.py outline AbilityRuntime
+    uv run tools/fabric/code-nav.py symbol LaneSystem tick
     uv run tools/fabric/code-nav.py find tick src/main/java/com/myriad/game
     uv run tools/fabric/code-nav.py mc MouseHandler
     uv run tools/fabric/code-nav.py mc net.minecraft.client.MouseHandler --member turnPlayer --code
+
+Read-only navigation without uv or third-party modules:
+    python -B tools/fabric/code-nav.py locate GameManager HeroArchiveScreen
+    python -B tools/fabric/code-nav.py text GameManager rosterView
 """
 
 from __future__ import annotations
@@ -24,15 +28,31 @@ import re
 import subprocess
 import sys
 import zipfile
+from functools import cache
 from pathlib import Path
-from typing import Iterable, Iterator
+from typing import TYPE_CHECKING, Iterable, Iterator
 
 import hero_index
-import tree_sitter_java as tsjava
-from tree_sitter import Language, Node, Parser
 
-JAVA_LANGUAGE = Language(tsjava.language())
-PARSER = Parser(JAVA_LANGUAGE)
+if TYPE_CHECKING:
+    from tree_sitter import Node, Parser
+
+
+@cache
+def java_parser() -> Parser:
+    # Project paths, hero bindings and simple text searches do not need the AST.
+    try:
+        import tree_sitter_java as tsjava
+        from tree_sitter import Language, Parser
+    except ImportError as exc:
+        raise SystemExit(
+            f"[error] Java AST requires tree-sitter and tree-sitter-java ({exc}). "
+            "Run with uv run tools/fabric/code-nav.py or a Python environment with both installed. "
+            "For read-only search without uv use python -B tools/fabric/code-nav.py locate CLASS "
+            "or python -B tools/fabric/code-nav.py text CLASS WORD."
+        ) from None
+    return Parser(Language(tsjava.language()))
+
 
 TYPE_NODES = {
     "class_declaration",
@@ -51,6 +71,63 @@ MEMBER_NODES = {
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
+
+
+@cache
+def java_paths(root: Path) -> dict[str, list[Path]]:
+    # Built once per CLI invocation, including multi-class outlines and batches.
+    paths: dict[str, list[Path]] = {}
+    for path in sorted((root / "src").rglob("*.java")):
+        if path.is_file():
+            paths.setdefault(path.stem, []).append(path)
+    return paths
+
+
+def resolve_java_file(raw: str) -> Path | None:
+    explicit = Path(raw)
+    if explicit.is_file():
+        return explicit
+    if re.fullmatch(r"[A-Za-z_$][\w$]*", raw):
+        matches = java_paths(repo_root()).get(raw, [])
+        if len(matches) > 1:
+            choices = ", ".join(str(p.relative_to(repo_root())) for p in matches)
+            print(f"[ambiguous] {raw}: {choices}. Specify the file path.", file=sys.stderr)
+            return None
+        if matches:
+            path = matches[0]
+            return path.relative_to(Path.cwd()) if path.is_relative_to(Path.cwd()) else path
+    print(f"[error] file not found: {raw}. Check the path or search declarations "
+          "with git grep -n -F NAME -- '*.java'.", file=sys.stderr)
+    return None
+
+
+def cmd_locate(args: argparse.Namespace) -> int:
+    failed = False
+    for raw in args.files:
+        path = resolve_java_file(raw)
+        if path is None:
+            failed = True
+        else:
+            print(path)
+    return int(failed)
+
+
+def cmd_text(args: argparse.Namespace) -> int:
+    path = resolve_java_file(args.file)
+    if path is None:
+        return 1
+    hits = 0
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if args.word in line:
+            if args.limit and hits >= args.limit:
+                print(f"... (truncated at --limit {args.limit})")
+                break
+            print(f"{path}:{number}: {line.strip()}")
+            hits += 1
+    if not hits:
+        print(f"[not found] {args.word!r} in {path}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def read_bytes(path: Path) -> bytes:
@@ -179,15 +256,14 @@ def iter_java_symbols(
 def cmd_outline(args: argparse.Namespace) -> int:
     exit_code = 0
     for raw_path in args.files:
-        path = Path(raw_path)
-        if not path.is_file():
-            print(f"[error] file not found: {raw_path}", file=sys.stderr)
+        path = resolve_java_file(raw_path)
+        if path is None:
             exit_code = 1
             continue
         src = read_bytes(path)
-        tree = PARSER.parse(src)
+        tree = java_parser().parse(src)
         total_lines = src.count(b"\n") + (1 if src and not src.endswith(b"\n") else 0)
-        print(f"=== {raw_path} ({total_lines} lines) ===")
+        print(f"=== {path} ({total_lines} lines) ===")
         for depth, kind, _qname, sig, node in iter_java_symbols(
             src, tree.root_node, include_fields=args.fields or args.all
         ):
@@ -209,24 +285,14 @@ def cmd_symbol(args: argparse.Namespace) -> int:
     queries = {}
     failed = False
     for raw, names in args.queries:
-        path = Path(raw)
-        if not path.is_file() and re.fullmatch(r"[A-Za-z_$][\w$]*", raw):
-            matches = sorted((repo_root() / "src").rglob(raw + ".java"))
-            if len(matches) > 1:
-                print(f"[ambiguous] {raw}: " + ", ".join(str(p.relative_to(repo_root())) for p in matches),
-                      file=sys.stderr)
-                failed = True
-                continue
-            if matches:
-                path = matches[0].relative_to(Path.cwd()) if matches[0].is_relative_to(Path.cwd()) else matches[0]
-        if not path.is_file():
-            print(f"[error] file not found: {raw}", file=sys.stderr)
+        path = resolve_java_file(raw)
+        if path is None:
             failed = True
             continue
         queries.setdefault(path, []).extend(names)
     for path, targets in queries.items():
         src = read_bytes(path)
-        tree = PARSER.parse(src)
+        tree = java_parser().parse(src)
         symbols = list(iter_java_symbols(src, tree.root_node, include_fields=True))
         for target in dict.fromkeys(targets):
             matches = [(qname, sig, node) for _, _, qname, sig, node in symbols
@@ -288,7 +354,7 @@ def cmd_find(args: argparse.Namespace) -> int:
         # Fast pre-filter before parsing
         if target.encode("utf-8") not in src and (not args.substr or target_lower.encode("utf-8") not in src.lower()):
             continue
-        tree = PARSER.parse(src)
+        tree = java_parser().parse(src)
         for _depth, kind, qname, sig, node in iter_java_symbols(src, tree.root_node, include_fields=include_fields):
             if kind not in want_kinds:
                 continue
@@ -463,7 +529,7 @@ def cmd_mc(args: argparse.Namespace) -> int:
                 src = zf.read(entry)
                 print(f"=== [source] {fqcn} ({sources_jar.name}) ===")
                 if args.member:
-                    tree = PARSER.parse(src)
+                    tree = java_parser().parse(src)
                     found = False
                     for _d, _k, qname, sig, node in iter_java_symbols(src, tree.root_node, include_fields=True):
                         if qname.split(".")[-1] == args.member or qname.endswith(f".{args.member}"):
@@ -504,14 +570,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = p.add_subparsers(dest="command", required=True)
 
+    target_help = "Java class name under src/ or explicit file path."
+    locate = sub.add_parser("locate", help="Resolve class names to paths without AST dependencies.")
+    locate.add_argument("files", nargs="+", help=target_help)
+    locate.set_defaults(func=cmd_locate)
+
+    text = sub.add_parser("text", help="Print literal line matches, including calls and comments, without AST dependencies.")
+    text.add_argument("file", help=target_help)
+    text.add_argument("word", help="Case-sensitive literal substring.")
+    text.add_argument("--limit", type=int, default=50, help="Max hits to display (default: 50, 0=unlimited).")
+    text.set_defaults(func=cmd_text)
+
     p_out = sub.add_parser("outline", help="Print class/method skeleton with exact line ranges.")
-    p_out.add_argument("files", nargs="+", help="Path(s) to .java files.")
+    p_out.add_argument("files", nargs="+", help=target_help)
     p_out.add_argument("--fields", action="store_true", help="Include field declarations.")
     p_out.add_argument("--all", action="store_true", help="Include all members (alias for --fields).")
     p_out.set_defaults(func=cmd_outline)
 
     p_sym = sub.add_parser("symbol", aliases=["method", "show"], help="Extract exact symbol/method body with line numbers.")
-    p_sym.add_argument("file", help="Path to .java file.")
+    p_sym.add_argument("file", help=target_help)
     p_sym.add_argument("names", nargs="+", help="Method/class/field name (or Outer.member).")
     p_sym.add_argument("--substr", action="store_true", help="Case-insensitive substring match.")
     p_sym.add_argument("--sig-only", action="store_true", help="Print only matching signatures & line ranges.")

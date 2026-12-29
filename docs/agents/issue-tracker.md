@@ -34,6 +34,19 @@
 
 - **进度同步预览工具**：`python tools/fabric/sync_progress.py --issue <编号> --manifest <evidence.json>` 可读取父票、子票、原生依赖、关联 PR 与 `evidence.py` 证据清单，默认仅输出待勾选变更、版本差异与未验收项预览并保留正文人工编辑内容；显式写入需 `--publish --target <编号>`，写前核对远端并发修改、写后回读，跳过项与待人工项永不误记为通过，关闭任务时先独立发表说明评论再执行 `gh issue close`，PR 正文仍按完整差异与仓库 PR 规范单独处理。
 
+## 堆叠 PR 合入核对
+
+父 PR 合入、子 PR 改目标或更新提交后，以及报告整组交付前，从仓库根目录运行 [pr_stack.py](../../tools/fabric/pr_stack.py)。显式列出父 PR 和全部子 PR，包含已关闭的项。工具只读 GitHub 与本地 Git 对象，不改目标、合并、删分支或写入进度。
+
+```sh
+python tools/fabric/pr_stack.py "$parent" "$child" \
+  --path "$child:$key_file" --contains "$child:$registry=$binding" --json
+```
+
+- `--path` 用仓库相对路径逐文件比对内容、模式或删除结果。`--contains` 核对注册文件在 PR 头提交和主线均含指定字面文本。两项可重复，指定路径须属于该 PR 的差异。注册文本只证明文本存在，实际调用与行为另看对应版本的专项测试。
+- 按报告中固定提交的 `git diff` 命令审阅每项完整差异。工具比较合并基点至头提交的全部路径，分别列出落到主线当时和当前 `main` 的差异。交叉合并出现多个共同基点时，逐个检查并取路径并集。压缩合并按实际合并提交与文件内容核对。子 PR 经父分支合入时，父 PR 头提交须包含子 PR 的合并提交。若子 PR 落到了已结束的父分支，先核对遗漏，再按授权调整仍开放的目标或另提补救 PR。
+- 退出码 0 表示所列 PR 的落点、差异路径和指定断言均已核实，且 PR 与主线的 `build`、`Quick Checks` 等检查通过。1 表示待复核，包含尚未合并、检查缺失或未通过、回读时引用变化、本地 PR 对象缺失和后续改动。通过 `--json` 查看完整路径清单。后续合法修改也会产生差异，按实际版本复测。2 表示参数错误或无法读取快照。缺少提交时先补齐相应 Git 历史及 `refs/pull/<编号>/head`，再重新运行。
+
 ## 父子任务与阻塞关系
 
 - **子任务**：创建时使用 `gh issue create --repo xOyMoveO/MYRIAD --parent <父任务编号> ...`，或创建后运行 `gh issue edit <父任务编号> --repo xOyMoveO/MYRIAD --add-sub-issue <子任务编号>`。

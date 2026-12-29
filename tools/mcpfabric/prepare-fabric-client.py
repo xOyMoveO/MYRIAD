@@ -4,12 +4,14 @@ import hashlib
 import json
 import shutil
 import struct
+import tempfile
 import uuid
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SERVER_PORT = 25643
+BRIDGE_PORTS = {"pilot": 25599, "observer": 25600}
 ENFORCED_OPTIONS = {
     "pauseOnLostFocus": "false",
     "onboardAccessibility": "false",
@@ -246,7 +248,28 @@ def stage_mods(run: Path, bridge: Path, installation: dict) -> None:
             tmp.replace(target)
 
 
-def prepare_client(role: str, source: str | Path, server_port: int | None = DEFAULT_SERVER_PORT) -> Path:
+def set_bridge_port(run: Path, port: int, *, expected: int | None = None):
+    """Change only the port of a private bridge config, preserving authentication."""
+    config = run / "config/mcpfabric.config.json"
+    if not config.exists():
+        return
+    data = json.loads(config.read_text(encoding="utf-8"))
+    if data.get("port") == port or (expected is not None and data.get("port") != expected):
+        return
+    if data.get("host") != "127.0.0.1" or data.get("requireAuth") is not True or config.is_symlink():
+        raise RuntimeError(f"Refusing to update external or unprotected config: {config}")
+    data["port"] = port
+    with tempfile.NamedTemporaryFile(dir=config.parent, delete=False, mode="w", encoding="utf-8") as tmp:
+        json.dump(data, tmp, indent=2)
+    path = Path(tmp.name)
+    try:
+        path.replace(config)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def prepare_client(role: str, source: str | Path, server_port: int | None = DEFAULT_SERVER_PORT,
+                   *, bridge_port: int | None = None) -> Path:
     if role not in ("pilot", "observer"):
         raise SystemExit("Role must be pilot or observer")
     bridge = Path(source).resolve()
@@ -270,7 +293,7 @@ def prepare_client(role: str, source: str | Path, server_port: int | None = DEFA
             json.dumps(
                 {
                     "host": "127.0.0.1",
-                    "port": 25599 if role == "pilot" else 25600,
+                    "port": BRIDGE_PORTS[role],
                     "requireAuth": True,
                     "token": uuid.uuid4().hex,
                     "readToken": uuid.uuid4().hex,
@@ -291,6 +314,8 @@ def prepare_client(role: str, source: str | Path, server_port: int | None = DEFA
         )
         config.chmod(0o600)
 
+    if bridge_port is not None:
+        set_bridge_port(run, bridge_port)
     ensure_client_options(run)
     if server_port is not None:
         ensure_local_server_entry(run, server_port)

@@ -159,7 +159,7 @@ def _git_stdout(args: list[str]) -> str | None:
     return proc.stdout.strip()
 
 
-def _resolve_protocol_base(explicit_base: str | None) -> str | None:
+def _resolve_protocol_base(explicit_base: str | None) -> str:
     if explicit_base:
         return _git_stdout(["merge-base", explicit_base, "HEAD"]) or explicit_base
     branch = _git_stdout(["rev-parse", "--abbrev-ref", "HEAD"])
@@ -178,20 +178,25 @@ def _extract_protocol_version(text: str | None) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def check_protocol_bump(explicit_base: str | None) -> dict:
+def check_protocol_bump(explicit_base: str | None, candidate: str | None = None) -> dict:
     errors: list[str] = []
-    base_ref = _resolve_protocol_base(explicit_base)
-    if not base_ref:
-        return {
-            "name": "protocol_bump",
-            "passed": True,
-            "skipped": True,
-            "errors": [],
-        }
+    if candidate is None:
+        base_ref = _resolve_protocol_base(explicit_base)
+    else:
+        # The PR merge candidate and its actual base are available in a depth-2
+        # checkout. Never silently compare against HEAD or a stale tracking ref.
+        def resolve(ref):
+            return ref and _git_stdout(["rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"])
+
+        base_ref, tip = resolve(explicit_base), resolve(candidate)
+        if not base_ref or not tip:
+            return {"name": "protocol_bump", "passed": False,
+                    "errors": [f"Cannot resolve protocol comparison {explicit_base} -> {candidate}. Fetch both commits."]}
+        candidate = tip
 
     try:
         changed_codecs = play_protocol.changes(
-            play_protocol.sources(ROOT, base_ref), play_protocol.sources(ROOT))
+            play_protocol.sources(ROOT, base_ref), play_protocol.sources(ROOT, candidate))
     except (ValueError, subprocess.CalledProcessError) as error:
         changed_codecs = {}
         errors.append(f"Cannot verify registered Play codecs: {error}")
@@ -200,7 +205,8 @@ def check_protocol_bump(explicit_base: str | None) -> dict:
     if wire_changed_payloads:
         proto_rel = "src/main/java/com/myriad/network/NetworkProtocol.java"
         base_proto = _git_stdout(["show", f"{base_ref}:{proto_rel}"])
-        current_proto = (ROOT / proto_rel).read_text(encoding="utf-8")
+        current_proto = (_git_stdout(["show", f"{candidate}:{proto_rel}"]) if candidate else
+                         (ROOT / proto_rel).read_text(encoding="utf-8"))
         base_ver = _extract_protocol_version(base_proto)
         current_ver = _extract_protocol_version(current_proto)
         if base_ver is None or current_ver is None or current_ver <= base_ver:
@@ -214,6 +220,7 @@ def check_protocol_bump(explicit_base: str | None) -> dict:
         "name": "protocol_bump",
         "passed": not errors,
         "base": base_ref[:12],
+        "candidate": candidate[:12] if candidate else "worktree",
         "wire_changed_payloads": wire_changed_payloads,
         "changed_codecs": changed_codecs,
         "errors": errors,
@@ -224,15 +231,21 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jar", type=Path, help="Optional built JAR to pass to check_namespace.py")
     parser.add_argument("--base", type=str, help="Optional Git ref for protocol_bump comparison")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/reports/verify-fast.json")
+    parser.add_argument("--protocol-only", action="store_true",
+                        help="Check only Play wire changes between the exact --base commit and HEAD")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.protocol_only and (not args.base or args.jar):
+        parser.error("--protocol-only requires --base and cannot be combined with --jar")
+    if not args.output:
+        args.output = ROOT / "build/reports" / ("protocol-bump.json" if args.protocol_only else "verify-fast.json")
 
     resource_report = ROOT / "build/reports/resource-audit.json"
     namespace_cmd = [sys.executable, "tools/fabric/check_namespace.py"]
     if args.jar:
         namespace_cmd.extend(["--jar", str(args.jar)])
 
-    steps = [
+    steps = [check_protocol_bump(args.base, "HEAD")] if args.protocol_only else [
         run_step(
             "audit_resources",
             [sys.executable, "tools/fabric/audit-resources.py", "--output", str(resource_report)],

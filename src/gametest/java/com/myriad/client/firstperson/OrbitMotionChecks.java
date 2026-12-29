@@ -21,6 +21,7 @@ public final class OrbitMotionChecks {
         verifyRifleIdleSprintAndMirror(a);
         verifyReloadRecoilAndInspect(a);
         verifyEarlyReloadAndSprintToAttackContinuity(a);
+        verifyInterruptedReloadAndReentry(a);
         verifyArmorFramingAndMoves(a);
         verifyDynamicQuads(a);
     }
@@ -74,6 +75,26 @@ public final class OrbitMotionChecks {
         double sprintJump = Math.abs(poseShot0.yaw() - poseSprint.yaw()) + Math.abs(poseShot0.roll() - poseSprint.roll());
         a.assertTrue(sp1 > 0.70 && sprintJump < 0.25,
                 "Qinuo FP sprint -> shot decays smoothly instead of snapping (sp1=" + sp1 + ", jump=" + sprintJump + ")");
+    }
+
+    private static void verifyInterruptedReloadAndReentry(ClientAssertions a) {
+        for (double dt : FPS_STEPS) {
+            var track = new com.myriad.client.firstperson.ranged.OrbitPoseTracker.Track();
+            double start = 50_000.0;
+            double initial = track.sampleReloadProgress(start, 20, 0, 0f);
+            track.beginReloadFinish(start, initial, 5.5);
+            double next = track.sampleReloadProgress(start + dt, 0, 0, 0f);
+            a.assertTrue(next > initial && next == track.sampleReloadProgress(start + dt, 0, 0, 0f),
+                    "FP and TP share one early reload sample");
+            track.sampleSprint(start + dt, true);
+            track.reset(); // Interrupt during fast-forward. No progress or sprint weight may leak to another life.
+            double now = start + 2 * dt;
+            a.assertTrue(track.sampleReloadProgress(now, 0, 0, 0f) == 0 && track.sampleSprint(now, false) == 0,
+                    "Clearing the interrupted track leaves idle inputs neutral");
+            double fresh = track.sampleReloadProgress(now + dt, 2, 0, 0f);
+            a.assertTrue(fresh > 0 && fresh < initial && track.sampleReloadProgress(now + 2 * dt, 2, 0, 0f) > fresh,
+                    "New reload starts at its own elapsed time and advances after reset");
+        }
     }
 
     private static void verifyRifleIdleSprintAndMirror(ClientAssertions a) {

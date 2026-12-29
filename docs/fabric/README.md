@@ -64,7 +64,8 @@ bash ./gradlew runServer
 PR 和推送到 `main` 时，`.github/workflows/build.yml` 并行运行两个任务。同一 PR 有新运行时自动取消旧运行，`main` 上的运行互不取消。
 
 - `build` 使用 JDK 25 执行 `bash ./gradlew build`，保留 Gradle 默认检查和 GameTest 编译，不启动测试服。
-- `Quick Checks` 运行 `python3 tools/fabric/audit-resources.py --quick`，检查模型、物品、粒子和音效引用，以及相关 JSON、翻译键和占位符。跳过音频解码和历史音频比对。另用 `python3 tools/fabric/test_workflow.py DiscoveryTests` 离线核对角色绑定、关联过滤器与 XML 用例，计时输出在对应步骤。资源与离线测试错误会导致任务失败。`python3 .agents/skills/myriad-docs/scripts/validate_docs.py` 的失败只产生警告，详情见 Check documentation 步骤。
+- `Quick Checks` 检查模型、物品、粒子、音效引用、语言键和技能命名参数。未解析的字段会报错，合法的双语字段差异仅列入复核。离线测试覆盖角色索引、测试证据、协议、导航、工作树、交付、堆叠 PR、玩家操作及本机调度。文档失败只告警。
+- PR 以 GitHub 合并候选的两个父提交核对目标和头提交，再用 `verify-fast.py --protocol-only --base <目标提交>` 比较目标到候选 HEAD 的 Play 注册与编解码。缺少基准或必要的版本递增时失败。此入口不读取未提交的源码。
 
 本地提交前可通过仓库自带的 `.githooks/pre-commit` 自动执行约 3–4 秒的 `python3 tools/fabric/verify-fast.py`：
 
@@ -84,7 +85,9 @@ git config core.hooksPath .githooks
 
 ## 本地整合验证与交付
 
-工具自身的离线回归用 `python tools/fabric/test_workflow.py`。发行审计和隔离专项按实际验证范围单独运行。
+临时目录由[任务工作树工具](../notes/task-worktrees.md)登记和回收。先将需要的产物与依赖导出到工作树之外，再交付链接。批量 PR 按[堆叠 PR 合入核对](../agents/issue-tracker.md#堆叠-pr-合入核对)检查。用 `python tools/fabric/journeys.py --base origin/main` 选择[玩家操作专项](../verification/journeys.md)，默认只预览。
+
+完整历史下用 `python tools/fabric/test_workflow.py` 跑离线回归。浅克隆用 `python tools/fabric/test_workflow.py DiscoveryTests EvidenceBatchTests ProtocolTests`。另外运行 `python -m unittest discover -s tools/fabric -p "test_retro_*.py"` 和 `python -m unittest discover -s tools/mcpfabric -p "test_capacity.py"`。
 
 ```sh
 python tools/fabric/prepare-ci-release.py
@@ -106,7 +109,7 @@ python tools/fabric/sync_progress.py --issue <编号> --manifest build/reports/f
 
 同一 `run_id` 内按过滤器汇总所有轮次，任一轮失败即要求复测。清单先记录计划测试与轮数，超时未运行的测试标为缺失。后续独立批次可覆盖该过滤器先前的结论，原始归档保留。合并清单时按从旧到新的顺序提供。旧清单沿用已记录的轮次并标注计划轮数未知。人工和跳过项目单列。
 
-`hero_index.py` 为导航、选测和证据过期检查提供同一组关联。它读取技能定义组、别名、共享回归、测试注册和委托的检查类，兼容旧版逗号分隔的角色字段。新增间接注册后运行 `python tools/fabric/test_workflow.py`，核对过滤器能反查到实际断言。未知注册保留待核对状态。
+`hero_index.py` 为导航、选测和证据过期检查提供同一组关联。它读取技能定义组、别名、共享回归、测试注册和委托的检查类，兼容旧版逗号分隔的角色字段。新增间接注册后运行 `python tools/fabric/test_workflow.py`，核对过滤器能反查到实际断言。未知注册保留待核对状态。AI 生产实现和邀约机制变化使关联的 AI 自动化记录过期，导入地图夹具变化也会触发对应复测。只改说明文档不会单独导致过期。
 
 `verify-fast.py --base <ref>` 的协议检查比对基线和工作区的 Play 注册与编码，报告 `changed_codecs` 中列出方向、消息和文件。仅调整接收逻辑无需升版。静态快检识别现有 Java 注册写法，涉及字段含义、单位或读写顺序时仍需双端回归。
 
