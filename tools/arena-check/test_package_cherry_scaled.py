@@ -64,7 +64,7 @@ class CherryDistributionChecks(unittest.TestCase):
         identity = prepare(self.world, inspect=True)
         self.assertEqual(identity, {key: release[key] for key in identity})
         self.assertEqual(pack.validate(self.world, self.map, frontline=True), 1064)
-        allowed = {"level.dat", "myriad_arena_selection.json", *pack.WORLD_ASSETS}
+        allowed = {"level.dat", "myriad_arena_selection.json", pack.SPAWN_TICKETS, *pack.WORLD_ASSETS}
         for file in pack.CONFIG_FILES:
             path = pack.ARENA / file
             self.assertEqual((self.world / path).read_bytes(), (pack.FRONTLINE / path).read_bytes())
@@ -74,6 +74,25 @@ class CherryDistributionChecks(unittest.TestCase):
             self.assertCountEqual(archive.namelist(), [f"{pack.FRONTLINE_NAME}/{p}" for p in allowed])
         self.assertEqual(gzip.decompress((self.world / "level.dat").read_bytes()),
                          gzip.decompress(pack.clean_level(self.world, frontline=True)))
+
+    def test_adventure_spawn_is_loaded_before_the_first_player(self):
+        level = nbtlib.load(self.world / "level.dat")["Data"]
+        self.assertEqual(level["GameType"], 2)
+        self.assertEqual(level["spawn"]["dimension"], "minecraft:overworld")
+        x, y, z = map(int, level["spawn"]["pos"])
+        self.assertEqual((x, y, z), (-7, 81, 7))
+        floor = pack.Terrain(self.world)
+        floor.check_clear("spawn", x + .5, y, z + .5, .4, 3)
+        self.assertEqual(floor.block(x, y - 1, z), "polished_diorite")
+        rules = nbtlib.load(self.world / "data/minecraft/game_rules.dat")["data"]
+        self.assertEqual(rules["minecraft:respawn_radius"], 0)
+        ticket_file = nbtlib.load(self.world / "dimensions/minecraft/overworld/data/minecraft/chunk_tickets.dat")
+        self.assertEqual(ticket_file["DataVersion"], level["DataVersion"])
+        ticket, = ticket_file["data"]["tickets"]
+        self.assertEqual(tuple(ticket["chunk_pos"]), (x // 16, z // 16))
+        self.assertEqual(ticket["type"], "minecraft:forced")
+        self.assertEqual(ticket["level"], 31)
+        self.assertNotIn("ticks_left", ticket)
 
     def test_repack_excludes_private_data_and_never_overwrites(self):
         with TemporaryDirectory() as tmp:
@@ -86,10 +105,14 @@ class CherryDistributionChecks(unittest.TestCase):
                 private.parent.mkdir(parents=True, exist_ok=True)
                 private.write_bytes(b"unrelated")
             target = folder / "release.zip"
+            # Never copy a builder's live ticket store into the clean archive.
+            (world / pack.SPAWN_TICKETS).write_bytes(b"unrelated forced chunks")
             pack.build(world, target, frontline=True, manifest=folder / "release.json")
             self.assertEqual(json.loads((folder / "release.json").read_bytes())["mapSha256"], self.release["mapSha256"])
             with ZipFile(self.archive) as original, ZipFile(target) as written:
                 self.assertCountEqual(original.namelist(), written.namelist())
+                name = f"{pack.FRONTLINE_NAME}/{pack.SPAWN_TICKETS}"
+                self.assertEqual(gzip.decompress(original.read(name)), gzip.decompress(written.read(name)))
             with self.assertRaises(FileExistsError):
                 pack.build(world, target, frontline=True)
             with self.assertRaises(ValueError):
