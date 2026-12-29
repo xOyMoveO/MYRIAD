@@ -24,9 +24,13 @@ public final class AiLaneEconomyChecks {
         h.assertTrue(xp == 192 && gold == 45 && AiLaneEconomy.campXp(mid, jade) == 349
                         && AiLaneEconomy.campGold(mid, jade) == 154,
                 "camp comparison uses the same V3 supply and income scales as the lane");
-        h.assertTrue(normal.score(2 * xp, 2 * gold, 1) > normal.score(2 * xp, gold, 1)
-                        && normal.score(2 * xp, 2 * gold, 1) > special.score(2 * xp, 2 * gold, 1)
-                        && normal.score(normal.sharedXp(), normal.sharedGold(), 1) == 0,
+        h.assertTrue(normal.score(0, 154, 1, 20) == normal.score(900, 154, 1, 20)
+                        && normal.score(0, 154, 1, 20) > normal.score(2 * xp, 2 * gold, 1, 20)
+                        && normal.score(0, 0, 1, 20) < 0,
+                "max-level seats consider net gold rather than unused experience");
+        h.assertTrue(normal.score(2 * xp, 2 * gold, 1, 10) > normal.score(2 * xp, gold, 1, 10)
+                        && normal.score(2 * xp, 2 * gold, 1, 10) > special.score(2 * xp, 2 * gold, 1, 10)
+                        && normal.score(normal.sharedXp(), normal.sharedGold(), 1, 10) == 0,
                 "both receipts count, a richer defended wave costs more, equal income breaks even");
     }
 }

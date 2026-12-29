@@ -48,7 +48,8 @@ final class AiRetreatStep {
                 quiet = true;
                 // Continue across the patch until a post-entry observation actually reports concealment.
                 // Never wait out a reveal, a pursuer in contact, a trap, or a live skill warning.
-                if (tier != AiDifficulty.EASY && obs.tick() >= entered && !obs.scouting().exposed()
+                if (tier != AiDifficulty.EASY && !obs.visibleEnemies().isEmpty()
+                        && obs.tick() >= entered && !obs.scouting().exposed()
                         && now - entered < (tier == AiDifficulty.HARD ? 14 : 10)
                         && AiBrushRoutes.canPause(obs, inside)) return self.pos();
                 return sidestep ? detour(obs, goal, now) : straight(goal);

@@ -113,7 +113,7 @@ final class AiInvasion {
         if (chosen == null) return null;
         TeamMember guard = null;
         Vec3 post = null;
-        if (hard && lookout == null && obs.arena().aliveEnemyHeroCount() == 2) {
+        if (lookout == null && obs.arena().aliveEnemyHeroCount() == 2) {
             // Keep the lane specialist in position. A human already covering
             // mid counts as cover but is never assigned a new movement order.
             for (var ally : eligible) {
@@ -121,7 +121,10 @@ final class AiInvasion {
                         || guard != null && AiMacroPlanner.laneRank(ally.role()) <= AiMacroPlanner.laneRank(guard.role()))
                     continue;
                 var at = AiBrushAmbush.supportBrush(obs, ally.pos(), site.pos());
-                if (at != null && safe(obs, team, front, chosen, site, ally, at, null, now)) {
+                // Normal may cover a nearby junction on the way back. Only hard
+                // can call a second seat all the way across the lane for this.
+                if (at != null && (hard || AiBrushAmbush.localSupport(obs, ally.pos(), at))
+                        && safe(obs, team, front, chosen, site, ally, at, null, now)) {
                     guard = ally;
                     post = at;
                 }

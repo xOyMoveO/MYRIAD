@@ -89,6 +89,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private Vec3 committedGoal;
     private long committedSinceTick = -1L;
     private long finishUntil = -1L;
+    private long brushPassUntil = -1L;
     private long committedExpectedSpawnTick = -1L;
     private long markerReachedAt = -1L;
     private Vec3 campLookout;
@@ -253,6 +254,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         markerReachedAt = -1L;
         committedGoal = campPos;
         committedSinceTick = now;
+        brushPassUntil = -1L;
         finishUntil = -1L;
         committedExpectedSpawnTick = expectedSpawnTick;
         campLookout = null;
@@ -740,6 +742,16 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if (seat.difficulty() == AiDifficulty.EASY || !isRoamer(obs)
                     || self.level() < 3 || self.hpRatio() < 0.55f || outerPressure) return null;
             if (crab.unscouted() && distance < 9.0) return null;
+            // A distant unknown island must not consume the same spare seat
+            // twice. A live crab, enemy contact, or a scout already en route wins.
+            if (crab.unscouted() && !continuing && opposition == 0
+                    && distance > VisionSystem.PLAYER_VISION_RADIUS
+                    && !obs.scouting().brushes().isEmpty()
+                    && teamPlan.call() == AiTeamCoordinator.PlayCall.STANDARD_LANE
+                    && teamPlan.junglerId() != null && teamPlan.junglerCampPos() != null
+                    && (!self.playerId().equals(teamPlan.junglerId())
+                        || now >= campRetryTick && self.pos().distanceTo(teamPlan.junglerCampPos()) < distance))
+                return null;
             if (!continuing && (!hasNoCloseEnemy(obs, self.pos(), 18.0)
                     || (uncollectedWave && (behindInLevels(obs) || !hasOtherAllyNearWave(obs))))) return null;
             double travel = AiRouteEstimate.distance(obs, self.pos(), crab.pos(), 4);
@@ -825,6 +837,18 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                     && hasNearbyWave(obs, 32.0)) {
                 clearCommitment();
                 return null;
+            }
+            // A short pass checks a blind entrance. Never replace the camp ID,
+            // delay a shot at a nearby target or retry indefinitely at a corner.
+            if ((target.unscouted() || target.alive()) && publisher != null && publisher.difficulty() != AiDifficulty.EASY
+                    && obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks()
+                    && (brushPassUntil < 0 || now < brushPassUntil)) {
+                Vec3 entrance = AiBrushAmbush.campApproach(obs, target.pos());
+                if (entrance != null) {
+                    if (brushPassUntil < 0) brushPassUntil = now + 5 * 20;
+                    return new Plan(Directive.CLEAR_WING_CAMP, entrance, "check_brush_entrance");
+                }
+                if (brushPassUntil >= 0) brushPassUntil = 0;
             }
             // First spawn may occur before arrival. Public map markers then become
             // unscouted until team vision reaches the camp, not evidence of a kill.

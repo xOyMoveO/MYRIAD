@@ -51,7 +51,7 @@ public final class SpiritBuds {
     public static final int PA_RESEED_COOLDOWN_TICKS = 160; // 8s
     public static final float THREAD_RELAY_RATIO = 0.60f;
     public static final float THREAD_RESCUE_THRESHOLD = 0.30f;
-    public static final float THREAD_RESCUE_RATIO = 0.80f;
+    public static final float THREAD_RESCUE_RATIO = 0.60f;
     public static final double THREAD_BREAK_RANGE = 15.0;
     public static final double GROVE_DETONATE_RANGE = 24.0;
     public static final int GROVE_RECAST_DELAY_TICKS = 30; // 1.5s

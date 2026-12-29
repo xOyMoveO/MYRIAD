@@ -101,7 +101,7 @@ final class AiWingRotation {
                 double missed = Math.max(.2, waves - (wave == null ? .55 : .35));
                 // A duo holding the lane can afford a short gold-positive clear,
                 // but never trade multiple waves for a single low-value camp.
-                double score = income.score(xp, gold, missed);
+                double score = income.score(xp, gold, missed, m.level());
                 if (score < -.08) continue;
                 score += m.hpRatio() * .25 + (camp.alive() ? .18 : 0) - walk / 100
                         + (m.id().equals(prior) ? .5 : 0) - AiTeamCoordinator.roamRank(m.role()) * .10;
@@ -134,9 +134,14 @@ final class AiWingRotation {
     }
 
     static boolean onWing(AiObservation obs, Vec3 pos) {
-        if (AiMacroPlanner.distanceToLane(obs, pos) < 12) return false;
+        double lateral = AiMacroPlanner.distanceToLane(obs, pos);
+        if (lateral < 12) return false;
+        // A player taking a flank on the edge of the 15-block lane band
+        // is still cover. A public marker alone doesn't claim the jungle slot.
+        // Keep the normal approach radius for the island and for deep trips.
         for (var camp : obs.camps()) {
-            if (pos.distanceToSqr(camp.pos()) < 32 * 32) return true;
+            int radius = lateral <= 15 && !camp.riftCrab() ? 18 : 32;
+            if (pos.distanceToSqr(camp.pos()) < radius * radius) return true;
         }
         return false;
     }

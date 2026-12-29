@@ -35,7 +35,23 @@ final class AiBrushAmbushChecks {
 
     private AiBrushAmbushChecks() {}
 
+    private static void campEntrance() {
+        var entrance = new BrushInfo("entry", new BlockPos(-12, 81, 19), new BlockPos(-8, 83, 21));
+        var entry = GRASS.add(-10, 0, 0);
+        var lane = MID.add(-10, 0, 0);
+        var camp = lane.add(0, 0, 35);
+        var blind = new Scouting(List.of(entrance), List.of(), List.of());
+        check(entry.equals(AiBrushAmbush.campApproach(view(NOW, lane, null, Vec3.ZERO, blind), camp)),
+                "inspect the unguarded entrance on a direct farming route");
+        var seen = new Scouting(List.of(entrance), List.of(entry), List.of());
+        check(AiBrushAmbush.campApproach(view(NOW, lane, null, Vec3.ZERO, seen), camp) == null
+                        && AiBrushAmbush.campApproach(view(NOW, entry, null, Vec3.ZERO, blind), camp) == null
+                        && AiBrushAmbush.campApproach(view(NOW, lane, null, Vec3.ZERO, blind), camp.add(-20, 0, -8)) == null,
+                "skip covered entrances, avoid waiting in grass and reject a long detour");
+    }
+
     static void verify() {
+        campEntrance();
         var ai = new AiBrushAmbush();
         var entering = view(NOW, GRASS.add(0, 0, 5), ENEMY, WEST, PATCHES);
         var plan = ai.plan(entering, null, HARD, TeamPlan.EMPTY, NOW);
@@ -78,8 +94,55 @@ final class AiBrushAmbushChecks {
         check(plan != null && plan.reason().equals("brush_flank"), "cut off a retreat beside the ally's fight");
         firstSight();
         screenOnReturn();
+        normalReturn();
         memoryAndExpiry();
         support();
+    }
+
+    private static void normalReturn() {
+        var ai = new AiBrushAmbush();
+        // The industrial scout lies thirteen blocks behind the patch, while a
+        // junction in the garden can be over thirty blocks from the fight.
+        Vec3 site = GRASS.add(0, 0, 13);
+        var shared = new EnemyHeroView(TARGET, "luoxia", Role.RANGED_DPS, MID.add(0, 0, -11),
+                Vec3.ZERO, 0, 100, 100, 0, false, false, null, NOW - 6, false);
+        var mage = returnFrame(site, PATCHES, List.of(shared), -1, 3);
+        var plan = ai.plan(mage, null, NORMAL, TeamPlan.EMPTY, NOW);
+        check(plan != null && "brush_screen".equals(plan.reason()) && GRASS.equals(plan.goal()),
+                "a normal mage approaches the reported lane fight through cover without a personal shot");
+        ai.reset();
+        var marker = returnFrame(site, PATCHES, List.of(), -1, 3);
+        check(ai.plan(marker, null, NORMAL, TeamPlan.EMPTY, NOW) == null, "fog alone does not start a watch");
+        var recent = returnFrame(site, PATCHES, List.of(), NOW + 74 * 20, 3);
+        plan = ai.plan(recent, null, NORMAL, TeamPlan.EMPTY, NOW);
+        check(plan != null && "brush_regroup".equals(plan.reason()) && GRASS.equals(plan.goal()) && !ai.holding(),
+                "a witnessed recent clear permits an on-route check of the jungle exit");
+        var inside = view(NOW + 46, GRASS, null, Vec3.ZERO, PATCHES);
+        check(ai.plan(inside, null, NORMAL, TeamPlan.EMPTY, NOW + 52) != null && ai.holding()
+                        && ai.interrupt(view(NOW + 52, GRASS, null, Vec3.ZERO, PATCHES), NOW + 58),
+                "the first post-entry observation releases the returning seat");
+        ai.reset();
+        var ward = new Scouting(List.of(PATCH), List.of(GRASS), List.of());
+        check(ai.plan(returnFrame(site, ward, List.of(), NOW + 74 * 20, 3), null, NORMAL, TeamPlan.EMPTY, NOW) == null,
+                "a friendly ward makes the observation stop redundant");
+        check(ai.plan(returnFrame(GRASS.add(13, 0, 0), PATCHES, List.of(), NOW + 74 * 20, 3), null,
+                NORMAL, TeamPlan.EMPTY, NOW) == null, "a cleared camp does not pay for a side trip");
+    }
+
+    private static AiObservation returnFrame(Vec3 feet, Scouting map, List<EnemyHeroView> enemies,
+                                              long respawn, int alive) {
+        var frame = view(NOW - 6, feet, null, Vec3.ZERO, map);
+        var s = new AiObservation.SelfState(SELF, Faction.GUARDIAN, "hanze", Role.MAGE,
+                feet, feet.add(0, 1.6, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 6, 0, 0,
+                true, false, map.brushAt(feet), false, false, false, false, false,
+                false, false, false, false, false, false, new int[5], new int[]{1, 1, 1, 1, 1});
+        var a = frame.arena();
+        var arena = new AiObservation.ArenaContext(NOW, a.tempo(), a.ownFountain(), a.enemyFountain(),
+                a.ownCrystal(), a.enemyCrystal(), a.laneWaypoints(), false, false, false, alive, 300);
+        var camp = new AiObservation.CampView(null, "bot", "cherry_scout_bot", false, feet, false, 0, 0, respawn);
+        return new AiObservation(frame.tick(), s, frame.allies(), enemies, List.of(), List.of(camp), List.of(),
+                List.of(), List.of(), arena, List.of(), AiObservation.OwnerHints.NONE, List.of(), List.of(),
+                List.of(), List.of(), List.of(), map);
     }
 
     private static void screenOnReturn() {
@@ -148,8 +211,13 @@ final class AiBrushAmbushChecks {
         var team = new TeamPlan(NOW, PlayCall.INVADE_CAMP, MID, null, "", SELF, at, new UUID(1, 3),
                 "pair", camp, 0, 1.2f, false, false);
         var ai = new AiBrushAmbush();
+        check(ai.plan(returnFrame(GRASS.add(0, 0, 8), PATCHES, List.of(), -1, 2), null, NORMAL, team, NOW) != null
+                && !ai.holding(), "normal accepts an assigned nearby lookout while a lane holder remains");
+        ai.reset();
+        check(ai.plan(returnFrame(MID, PATCHES, List.of(), -1, 2), null, NORMAL, team, NOW) == null,
+                "normal does not pull a second seat off the lane for a long trip");
         check(ai.plan(obs, null, NORMAL, team, NOW) == null && ai.plan(obs, null, HARD, team, NOW) != null
-                && camp.equals(ai.watchPoint()), "only the assigned hard lookout covers an invasion");
+                && camp.equals(ai.watchPoint()), "normal cannot assume a safe window against a full team");
         check(!ai.interrupt(obs, NOW + 90) && ai.interrupt(obs, NOW + 280),
                 "the guard can cover the assigned raid but cannot wait beyond the team limit");
         ai.reset();
