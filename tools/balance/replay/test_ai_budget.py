@@ -45,6 +45,12 @@ def fixture(uid, profile):
 
 
 class Budget(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        # Fake launchers have no JVMs. Do not inspect live sessions or reserve their slot.
+        self.enterContext(patch.object(runner.session_capacity, "owned_processes", return_value=set()))
+        self.enterContext(patch.object(runner.session_capacity, "_record", return_value=root / "slot.json"))
+
     def test_profiles_only_offered_in_budget_panel(self):
         ids = runner.ROSTER[2]
         with redirect_stdout(io.StringIO()) as output:
