@@ -53,7 +53,7 @@
 | `client/firstperson/` | [第一人称公共运动学](../adr/0009-first-person-weapon-kinematics.md)、握点与镜像。听虚·界查 `JieView`，殷蛰查 `QianyaView` |
 | `client/firstperson/blade/` | 刀剑动作。凌渊查 `JadeSwordView`，朔查 `ShuoMotion`，天刑一三人称共享姿态与持握查 `ThunderBladePoseTracker`、`ThunderBladeKinematics`、`ThunderBladeView`、`ThunderBladeHeldView`（`ThunderBladeMotionChecks`，旧原型 `TianxingSwordPrototype` 保留兼容）；赤霄一三人称重刀运动学、世界镜头反馈与 12 px 骨骼持刀查 `WarBladeCamera`、`WarBladePoseTracker`、`WarBladeKinematics`、`WarBladeHeldView`、`WarBladeView`（`WarBladeMotionChecks`，旧入口 `WarSpiritHandView` 保留兼容路由） |
 | `client/firstperson/dagger/` | 夜影一三人称共享姿态与持握查 `ShadowDaggerPoseTracker`、`ShadowDaggerKinematics`、`ShadowDaggerView`、`ShadowDaggerHeldView`（`ShadowDaggerMotionChecks`）；双生 `OperaView` 与岑渡 `CenduSpearView` |
-| `client/firstperson/heavy/` | 重武与长兵。铆钉查 `RivetWeaponView`，焚诀查 `FlameDaoView` |
+| `client/firstperson/heavy/` | 重武与长兵。铆钉查 `RivetWeaponView`；焚诀一三人称重刀奔跑低持、实时镜头反馈、12 px 腰部骨骼持刀与炉铠装饰联动查 `FlameDaoCamera`、`FlameDaoPoseTracker`、`FlameDaoView`、`FlameHeldView`（`FlameDaoMotionChecks`，旧 `FlameDaoMotion`/`FlameDaoRig`/`FlameDaoContact`/`FlameSlashMotion`/`FlameStepMotion`/`FlameSkillMotion` 保留兼容） |
 | `client/firstperson/ranged/` | 落霞弓、伊珂、刻衡、天刑雷剑和奇诺步枪。落霞一三人称运动学、世界镜头反馈与 12 px 骨骼持弓查 `LuoxiaBowPrototype`、`LuoxiaBowCamera`、`LuoxiaBowPoseTracker`、`LuoxiaBowHeldView`、`LuoxiaBowView`（`LuoxiaBowMotionChecks`）；伊珂一三人称光轨炮运动学、世界镜头反馈与 12 px 骨骼端炮查 `YikeCannonCamera`、`YikeCannonPoseTracker`、`YikeCannonHeldView`、`YikeWeaponView`（`YikeCannonMotionChecks`）；另查 `ThunderSwordView`、`OrbitRifleView` |
 | `client/firstperson/hand/` | 法器、阵旗、手势与补给。查 `FrostStaffView`、`HerbStaffView`、`InkFlagView`、`SpiritBellView`、`WarSpiritHandView` |
 

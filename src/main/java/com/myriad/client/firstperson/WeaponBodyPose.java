@@ -68,6 +68,7 @@ public final class WeaponBodyPose {
         com.myriad.client.firstperson.ranged.LuoxiaBowPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.ranged.YikeCannonPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.blade.WarBladePoseTracker.prune(Minecraft.getInstance());
+        com.myriad.client.firstperson.heavy.FlameDaoPoseTracker.prune(Minecraft.getInstance());
     }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
@@ -284,15 +285,8 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.blade.WarBladeHeldView.pose(model, state, actor);
             return;
         }
-        if (held.is(ModItems.LIEYANJIAN.get()) && ClientDataHolder.modEnabled()
-                && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
-            boolean left = state.mainArm == HumanoidArm.LEFT;
-            var hand = left ? model.leftArm : model.rightArm;
-            float side = left ? -1 : 1;
-            // Keep vanilla attack and walk motion, open the guard so opponents can see the cutting edge.
-            hand.xRot -= .42f;
-            hand.yRot -= side * .68f;
-            hand.zRot += side * .18f;
+        if (held.is(ModItems.LIEYANJIAN.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.heavy.FlameHeldView.pose(model, state, actor);
             return;
         }
         if (held.is(ModItems.LIANGCHAO_SPEAR.get())) {

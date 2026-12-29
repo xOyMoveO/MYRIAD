@@ -219,6 +219,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                     if ("1".equals(System.getenv("MYRIAD_CHIXIAO_POSE_CAPTURE"))) {
                         ChixiaoPoseCapture.record(context, singleplayer);
                     }
+                    if ("1".equals(System.getenv("MYRIAD_FENJUE_POSE_CAPTURE"))) {
+                        FenjuePoseCapture.record(context, singleplayer);
+                    }
                 }
             }
         }
