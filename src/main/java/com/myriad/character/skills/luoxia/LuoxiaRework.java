@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public final class LuoxiaRework {
     public static final String ID = "luoxia";
+    public static final double STEADY_RANGE = SteadyDusk.RANGE;
     public static final double SLANT_STEP_RANGE = SlantStep.SLIDE_RANGE;
     private LuoxiaRework() {}
 

@@ -28,7 +28,14 @@ public final class AiMicroEngine {
             Vec3 aimPoint,
             Vec3 aimVelocity,
             boolean allowTowerDive,
-            boolean blindCastOpportunity) {}
+            boolean blindCastOpportunity,
+            boolean protectConcealment) {
+        public Decision(Stance stance, UUID focusEnemyId, UUID protectAllyId, Vec3 moveGoal,
+                Vec3 aimPoint, Vec3 aimVelocity, boolean allowTowerDive, boolean blindCastOpportunity) {
+            this(stance, focusEnemyId, protectAllyId, moveGoal, aimPoint, aimVelocity, allowTowerDive,
+                    blindCastOpportunity, false);
+        }
+    }
 
     /** Hold an intent briefly unless the exchange changes substantially. */
     public static final int STANCE_HYSTERESIS_TICKS = 18;
@@ -184,8 +191,10 @@ public final class AiMicroEngine {
             AiReactionBuffer.TrackedEnemy nearestPursuer = findNearestVisibleEnemy(self.pos(), enemies, 18.0);
             Vec3 fountainCenter = obs.arena().ownFountain();
             Vec3 goal = self.pos().distanceToSqr(fountainCenter) <= 12.25 ? self.pos() : fountainCenter;
-            goal = escape.choose(obs, goal, now);
+            goal = escape.choose(obs, goal, diff, now, !defendingBase
+                    && plan.call() != AiTeamCoordinator.PlayCall.DEFEND_BASE, true);
             if (!obs.visibleHazards().isEmpty()) goal = footwork.evade(obs, diff, goal, now);
+            if (escape.quiet()) return quietRetreat(goal);
             return new Decision(Stance.RETREAT, nearestPursuer == null ? null : nearestPursuer.id,
                     null, goal,
                     nearestPursuer == null ? null : nearestPursuer.lastKnownPos.add(0, 1.0, 0),
@@ -315,8 +324,10 @@ public final class AiMicroEngine {
                     && (activeWaveMinion == null || effectiveRatio(e) <= 0.25f)
                     && (!e.id.equals(abandonedTarget) || now >= reconsiderAt)
                     && !memory.shouldStopLossPursuit(obs, e)
-                    && e.ticksSinceLost(now) <= (diff == AiDifficulty.EASY ? 36L : 24L)
-                    && e.lastKnownPos.distanceToSqr(self.pos()) <= 324.0) {
+                    && e.lastKnownPos.distanceToSqr(self.pos()) <= 324.0
+                    && (e.ticksSinceLost(now) <= (diff == AiDifficulty.EASY ? 36L : 24L)
+                        || diff == AiDifficulty.HARD && e.ticksSinceLost(now) <= 46L && effectiveRatio(e) <= .40f
+                            && hasBackup(obs) && AiBrushRoutes.intercept(obs, diff, e, now) != null)) {
                 if (bestLost == null || e.lastObservedTick > bestLost.lastObservedTick) {
                     bestLost = e;
                 }
@@ -411,9 +422,10 @@ public final class AiMicroEngine {
                     ? AiTerritorySafety.clampGoalToSafeTerritory(obs, macroGoal, false)
                     : computeSmartRetreatGoal(obs, self, pursuer, underEnemyTowerWithoutMinions,
                             inEnemyFountainZone || behindEnemyFrontTower);
-            if (territoryDanger || disengage) escape.reset();
-            else retreatGoal = escape.choose(obs, retreatGoal, now);
+            if (territoryDanger) escape.reset();
+            else retreatGoal = escape.choose(obs, retreatGoal, diff, now, !baseEmergency, !disengage);
             if (!territoryDanger) retreatGoal = footwork.evade(obs, diff, retreatGoal, now);
+            if (escape.quiet()) return quietRetreat(retreatGoal);
             return new Decision(Stance.RETREAT, pursuer == null ? null : pursuer.id,
                     null, retreatGoal, pursuer == null ? null : pursuer.lastKnownPos.add(0, 1.0, 0),
                     pursuer == null ? Vec3.ZERO : pursuer.lastKnownVel, false, false);
@@ -471,7 +483,8 @@ public final class AiMicroEngine {
             Vec3 moveGoal = self.role().isRanged()
                     ? AiCombatFootwork.keepDistance(self.pos(), bestLost.lastKnownPos, 6.5)
                     : bestLost.lastKnownPos;
-            moveGoal = AiCombatFootwork.checkBrushExit(obs, diff, bestLost, moveGoal);
+            var cutoff = AiBrushRoutes.intercept(obs, diff, bestLost, now);
+            if (cutoff != null) moveGoal = cutoff;
             moveGoal = AiTerritorySafety.clampGoalToSafeTerritory(obs,
                     footwork.evade(obs, diff, moveGoal, now), false);
             return new Decision(Stance.PURSUE_LAST_KNOWN, bestLost.id, null,
@@ -492,6 +505,10 @@ public final class AiMicroEngine {
                 obs, footwork.evade(obs, diff, destination, now), false);
         return new Decision(Stance.POKE, null, urgentAlly == null ? null : urgentAlly.id(),
                 safeMacro, null, Vec3.ZERO, siege && AiTerritorySafety.isEscortedSiegeGoal(obs, safeMacro), false);
+    }
+
+    private static Decision quietRetreat(Vec3 goal) {
+        return new Decision(Stance.RETREAT, null, null, goal, null, Vec3.ZERO, false, false, true);
     }
 
     private Decision coverWithdrawal(AiObservation obs, Collection<AiReactionBuffer.TrackedEnemy> enemies,
@@ -761,6 +778,16 @@ public final class AiMicroEngine {
         if (safeUnderOwnTower && hp >= 0.34f && nearestEnemyDist > 6.5) {
             return false;
         }
+
+        // Turn toward reachable cover before an observed pursuer catches a wounded hero.
+        // No threat inference from a missing enemy, an ally-only marker, or an unseen device.
+        if (diff != AiDifficulty.EASY && !hasCover && !teamAdvantage && nearestEnemy != null
+                && nearestEnemy.hasLineOfSight && !nearestEnemy.crowdControlled && nearestEnemyDist <= 11
+                && protectedHp < (diff == AiDifficulty.HARD ? .46 : .38)
+                && effectiveRatio(nearestEnemy) > protectedHp + .18 && !obs.scouting().brushes().isEmpty()
+                && nearestEnemy.lastKnownVel.dot(self.pos().subtract(nearestEnemy.lastKnownPos)) > .09 * nearestEnemyDist
+                && (obs.scouting().brushAt(self.pos()) != null
+                    || AiBrushRoutes.escape(obs, diff, obs.arena().ownFountain(), obs.tick()) != null)) return true;
 
         // A lone backliner needs time to turn and open a gap. Use the damage we
         // actually took and the opponent's observed approach, not their cooldowns.

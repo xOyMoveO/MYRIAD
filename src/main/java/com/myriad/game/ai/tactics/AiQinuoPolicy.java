@@ -161,6 +161,15 @@ final class AiQinuoPolicy extends AiHeroPolicy {
         return customShot(FIRE, speed, q.eye());
     }
 
+    @Override Plan pressureBasic(Context c, double speed) {
+        var q = QinuoControls.read(c.player());
+        if (q == null || !q.canFire()) return null;
+        // Remote turrets are skills. Only the body can fire a basic, and
+        // keep at least half the current magazine in reserve for real contact.
+        if (q.mode() != 3 && (q.mode() != 0 || q.rounds() * 2 <= q.rifle().capacity)) return null;
+        return customShot(FIRE, speed, q.eye());
+    }
+
     private static Plan escape(Context c, int range) {
         Vec3 out = c.escape();
         if (out.lengthSqr() < .5 || !c.safe(c.obs().self().pos().add(out.scale(range)))) return null;

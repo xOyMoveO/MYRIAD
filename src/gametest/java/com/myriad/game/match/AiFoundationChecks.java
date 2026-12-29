@@ -26,11 +26,14 @@ import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.lobby.MatchSpectators;
 import com.myriad.integration.RealmParticipation;
 import com.myriad.integration.RealmSession;
 import com.myriad.network.NetworkSetup;
@@ -284,7 +287,20 @@ public final class AiFoundationChecks {
         }
 
         // Verify MatchTabPayload and TeamStatusPayload resolve live AI data (not offline 0/0).
+        suite.check(QueueLobby.snapshot(lateViewer).seats().isEmpty(), "ordinary nonparticipant receives no AI appearances");
+        suite.check(MatchSpectators.enter(lateViewer), "admit free-camera viewer after the draft");
+        var watching = QueueLobby.snapshot(lateViewer);
+        suite.check(!watching.participant() && watching.picker().isEmpty() && watching.seats().size() == 5
+                && watching.seats().stream().allMatch(row -> row.ai() && !row.id().equals(human.getUUID())
+                && row.name().isEmpty() && row.faction().isEmpty() && row.shownRole().isEmpty() && row.aiTag().isEmpty()
+                && !row.role().isBlank() && row.role().equals(AiMatchRuntime.seat(row.id()).lockedCharacterId())),
+                "admitted viewer receives only AI appearance keys, no human seats, team, draft or difficulty");
         MatchTabPayload.sync(server);
+        suite.check(latePackets.stream().noneMatch(packet -> packet instanceof
+                net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof MatchTabPayload), "free camera receives no scoreboard");
+        MatchSpectators.restoreMode(lateViewer);
+        suite.check(QueueLobby.snapshot(lateViewer).seats().isEmpty(), "leaving free camera revokes appearance keys");
         MatchTabPayload tabPayload = observedPackets.stream()
                 .filter(net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket.class::isInstance)
                 .map(p -> ((net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket) p).payload())
@@ -658,7 +674,7 @@ public final class AiFoundationChecks {
         suite.check(gm.getPhase() == GameManager.Phase.PLAYING && !gm.remakeView().active(),
                 "clientless AIs are never miscounted as disconnected humans by EarlyRemake");
 
-        testLuoxiaDisengage(suite, aiLuoxia, sigTick + 451);
+        testLuoxiaDisengage(suite, aiLuoxia, human1, sigTick + 451);
         AiMovementChecks.retreat(suite, aiLuoxia, aiFenjue, human1, sigTick + 480);
         AiWarningChecks.run(suite, aiLuoxia, aiHanze, human2, sigTick + 1100);
 
@@ -689,6 +705,8 @@ public final class AiFoundationChecks {
         manager.tickSupplies(bot, home, actions, now);
         suite.check(data.getBuff("blood_pill") == 0, "save the blood pill while resting in fountain");
         bot.teleportTo(45.5, 64, 45.5);
+        float before = bot.getHealth();
+        bot.setHealth(bot.getMaxHealth() * (home.self().role().isFrontline() ? .255f : .295f));
         var self = AiPerceptionBuilder.observe(bot.level(), bot, seat, now).self();
         var quiet = new AiObservation(now, self, List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), home.arena());
@@ -708,10 +726,37 @@ public final class AiFoundationChecks {
         suite.check(data.getBuff("blood_pill") == 0, "wait out nearby enemies and incoming damage after combat");
         manager.tickSupplies(bot, quiet, actions, now);
         suite.check(data.getBuff("blood_pill") > 0, "use purchased blood pill through the belt in safety at tick 101");
+
+        // The consumed item vanishes on the next self refresh, before the first regeneration pulse.
+        var macro = new AiMacroPlanner(null);
+        var active = AiPerceptionBuilder.observe(bot.level(), bot, seat, now + 1).self();
+        var safe = quiet.withSelf(active);
+        suite.check(!active.hasHealingPill() && active.health() == self.health()
+                && active.outOfCombatBloodTicks() > 0 && !macro.interrupt(safe, now + 1)
+                && !AiMacroPlanner.shouldRecallNow(safe, macro.lastPlan()),
+                "a freshly consumed pill can clear the threshold before a new recall");
+        suite.check(macro.interrupt(contact.withSelf(active), now + 1)
+                && macro.interrupt(incoming.withSelf(active), now + 1),
+                "nearby opponents or a projectile still force retreat");
+        data.setLastCombatGameTime(now);
+        var hit = quiet.withSelf(AiPerceptionBuilder.observe(bot.level(), bot, seat, now + 1).self());
+        suite.check(macro.interrupt(hit, now + 1) && hit.self().outOfCombatBloodTicks() == 0,
+                "damage cancels the recovery window even without a visible attacker");
+        data.setLastCombatGameTime(now - 101);
+        data.setBuff("blood_pill", TacticalSupplySystem.PILL_PULSE_TICKS - 1);
+        var ending = quiet.withSelf(AiPerceptionBuilder.observe(bot.level(), bot, seat, now + 1).self());
+        suite.check(macro.interrupt(ending, now + 1) && AiMacroPlanner.shouldRecallNow(ending, macro.lastPlan()),
+                "an expiring effect cannot replace a fresh pill or block recall");
+        data.setBuff("blood_pill", active.outOfCombatBloodTicks());
+        bot.setHealth(bot.getMaxHealth() * .1f);
+        var critical = quiet.withSelf(AiPerceptionBuilder.observe(bot.level(), bot, seat, now + 1).self());
+        suite.check(macro.interrupt(critical, now + 1), "two pulses cannot save a critically injured hero");
+        bot.setHealth(before);
         data.setLastCombatGameTime(lastCombat);
     }
 
-    private static void testLuoxiaDisengage(ArenaFixtureChecks.Suite suite, AiHeroPlayer player, long now) {
+    private static void testLuoxiaDisengage(ArenaFixtureChecks.Suite suite, AiHeroPlayer player,
+                                             ServerPlayer opponent, long now) {
         var actions = AiActionGateway.INSTANCE;
         var seat = AiMatchRuntime.seat(player.getUUID());
         String step = FirstGroupSkills.node("luoxia", 3).getId();
@@ -725,15 +770,20 @@ public final class AiFoundationChecks {
         player.setLastClientInput(new Input(true, false, false, false, false, false, true));
         suite.check(actions.luoxiaBowInput(player, LuoxiaBow.PRESS, 0).accepted(), "Luoxia starts drawing before pursuit");
 
-        // Seed an already perceived diver. The first movement input still points straight at him.
+        // Keep the delayed report and the live target check on the same opposing seat.
+        // The first movement input still points straight at the pursuer.
         Vec3 start = player.position();
-        var pursuer = new AiObservation.EnemyHeroView(UUID.randomUUID(), "fenjue", AiHeroPool.Role.BRUISER,
-                start.add(0, 0, 5), Vec3.ZERO, 180f, 95f, 100f, 0f, false, false, null, now - 8);
+        opponent.teleportTo(start.x, start.y, start.z + 5);
+        opponent.setDeltaMovement(Vec3.ZERO);
+        opponent.setYRot(180);
+        var contact = AiPerceptionBuilder.observe(player.level(), player, seat, now - 8);
+        var pursuer = contact.visibleEnemies().stream().filter(e -> e.id().equals(opponent.getUUID())).findFirst().orElse(null);
+        suite.check(pursuer != null && pursuer.lineOfSight() && AiPerceptionBuilder.mayCommitTarget(player, pursuer.id()),
+                "Luoxia can see and lock the real pursuer before testing escape inputs");
         var arena = new AiObservation.ArenaContext(now, MatchTempo.CHERRY_V4,
                 start.add(0, 0, -35), start.add(0, 0, 45), start.add(0, 0, -30), start.add(0, 0, 40),
                 List.of(start), false, false, false, 1, 0);
-        var self = AiPerceptionBuilder.observe(player.level(), player, seat, now).self();
-        var obs = new AiObservation(now - 8, self, List.of(), List.of(pursuer), List.of(),
+        var obs = new AiObservation(now - 8, contact.self(), List.of(), List.of(pursuer), List.of(),
                 List.of(), List.of(), List.of(), List.of(), arena);
         var combat = new AiHeroCombatRouter(CharacterType.LUOXIA,
                 new AiProgressionManager(CharacterType.LUOXIA, false), null, null);
@@ -761,9 +811,12 @@ public final class AiFoundationChecks {
         suite.clock(now + 10);
         player.setYRot(0);
         player.setXRot(0);
-        var ready = AiPerceptionBuilder.observe(player.level(), player, seat, now + 10).self();
-        var chase = new AiObservation.EnemyHeroView(pursuer.id(), "fenjue", AiHeroPool.Role.BRUISER,
-                ready.pos().add(0, 0, 12), Vec3.ZERO, 180f, 95f, 100f, 0f, false, false, null, now + 2);
+        opponent.teleportTo(player.getX(), player.getY(), player.getZ() + 12);
+        var later = AiPerceptionBuilder.observe(player.level(), player, seat, now + 2);
+        var ready = later.self();
+        var chase = later.visibleEnemies().stream().filter(e -> e.id().equals(pursuer.id())).findFirst().orElse(null);
+        suite.check(chase != null && chase.lineOfSight() && AiPerceptionBuilder.mayCommitTarget(player, pursuer.id()),
+                "the same pursuer remains a legal bow target after W");
         var exposed = new AiObservation(now + 2, ready, List.of(), List.of(chase), List.of(),
                 List.of(), List.of(), List.of(), List.of(), arena);
         var memory = brain.reactionBuffer();
@@ -777,6 +830,7 @@ public final class AiFoundationChecks {
 
         // The diver drops out of sight as we retreat past a tower and a last-hit.
         suite.clock(now + 11);
+        opponent.teleportTo(player.getX(), player.getY(), player.getZ() + 52);
         var tower = new AiObservation.ObjectiveView(UUID.randomUUID(), "TOWER", seat.faction(), 1,
                 player.position().add(4, 0, 0), 1000, 1000, null, 10);
         var minion = new AiObservation.ObjectiveView(UUID.randomUUID(), "MINION", Faction.GUARDIAN, 0,

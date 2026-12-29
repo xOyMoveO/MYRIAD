@@ -1,0 +1,295 @@
+package com.myriad.game.ai.tactics;
+
+import static com.myriad.game.ai.tactics.AiTeamCoordinator.countNearbyActiveEnemies;
+
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiObservation.CampView;
+import com.myriad.game.ai.engine.AiTerritorySafety;
+import com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall;
+import com.myriad.game.ai.tactics.AiTeamCoordinator.TeamMember;
+import com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan;
+import com.myriad.game.arena.MonsterType;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * One visible small camp per opening. The clock belongs to the team's released
+ * reports, including the guard's progress. A seat can separately veto an order
+ * using private information without publishing the reason to teammates.
+ */
+final class AiInvasion {
+    private static final String SCOUT = "scout_invade";
+    private long deadline;
+    private long retry;
+    private long checkAt;
+    private double approach;
+    private double support;
+    private boolean adjusted;
+
+    long deadline() { return deadline; }
+
+    static boolean scouting(TeamPlan plan) {
+        return plan.call() == PlayCall.INVADE_CAMP && SCOUT.equals(plan.focusReason());
+    }
+
+    static boolean ready(TeamMember member, AiDifficulty tier) {
+        boolean hard = tier == AiDifficulty.HARD;
+        return member.level() >= (hard ? 4 : 5) && member.hpRatio() >= (hard ? .72 : .8);
+    }
+
+    TeamPlan select(AiObservation obs, AiDifficulty tier, long now, TeamPlan ordinary, TeamPlan prior,
+                    List<TeamMember> team, List<TeamMember> eligible, Map<String, Long> timers) {
+        if (tier == AiDifficulty.EASY || now < retry || obs.scouting().brushes().isEmpty()) return null;
+        boolean continuing = deadline != 0;
+        boolean free = (ordinary.call() == PlayCall.STANDARD_LANE
+                || ordinary.call() == PlayCall.WIN_SIEGE_TOWER && obs.arena().aliveEnemyHeroCount() <= 1)
+                && !ordinary.shouldCommitAllIn()
+                && ordinary.teamPowerAdvantage() >= 1.15f;
+        Vec3 front = free ? coveredFront(obs, team, now, continuing) : null;
+        if (continuing) {
+            if (front != null && now < deadline && prior.call() == PlayCall.INVADE_CAMP) {
+                var taker = member(eligible, prior.junglerId());
+                var guard = member(eligible, prior.flankerId());
+                var camp = tracked(obs, prior);
+                // A glimpse on the way in does not make the direct route clear.
+                // Reach the surveyed angle before switching to a live target.
+                Vec3 lookout = null;
+                if (scouting(prior) && taker != null && camp != null) {
+                    var point = prior.junglerCampPos();
+                    boolean arrived = taker.pos().distanceToSqr(point) <= 2.5 * 2.5;
+                    if (!arrived || camp.unscouted()) lookout = point;
+                    if (arrived && camp.unscouted() && !adjusted && deadline - now >= 30) {
+                        adjusted = true;
+                        var nearer = AiRouteEstimate.closerLookout(obs, taker.pos(), camp.pos(), deadline - now);
+                        if (nearer != null) lookout = nearer;
+                    }
+                }
+                if (taker != null && (prior.flankerId() == null || guard != null)
+                        && safe(obs, team, front, taker, camp, guard, prior.flankWaypoint(), lookout, now)
+                        && (lookout != null || advancing(taker, camp, guard, prior.flankWaypoint(), now))) {
+                    if (scouting(prior) && lookout == null) deadline = now + 14 * 20;
+                    return order(now, ordinary, front, taker, camp, guard, prior.flankWaypoint(), lookout);
+                }
+            }
+            // A disappearing objective, late guard, or a change of priority ends
+            // this attempt. Don't immediately send a replacement to the next icon.
+            deadline = 0;
+            retry = now + 10 * 20;
+            return null;
+        }
+        if (front == null) return null;
+
+        boolean hard = tier == AiDifficulty.HARD;
+        TeamMember chosen = null;
+        CampView site = null;
+        Vec3 lookout = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (var candidate : eligible) {
+            if (!ready(candidate, tier)) continue;
+            for (var camp : obs.camps()) {
+                Vec3 watch = null;
+                if (camp.unscouted() && !camp.riftCrab() && camp.spawnPointId() != null
+                        && enemySide(obs, camp.pos())
+                        && timers.getOrDefault(camp.spawnPointId(), 0L) <= now) {
+                    watch = AiRouteEstimate.campLookout(obs, candidate.pos(), camp.pos());
+                }
+                if (!safe(obs, team, front, candidate, camp, null, null, watch, now)) continue;
+                double walk = AiRouteEstimate.distance(obs, candidate.pos(), camp.pos(), 3);
+                if (walk > (hard ? 55 : watch == null ? 43 : 50)) continue;
+                double cost = walk + (watch == null ? 0 : 35) + 3 * AiTeamCoordinator.roamRank(candidate.role())
+                        + 12 * (1 - candidate.hpRatio()) + AiRouteEstimate.returnToLane(obs, camp.pos()) * .5;
+                if (cost < best || cost == best && candidate.id().compareTo(chosen.id()) < 0) {
+                    chosen = candidate;
+                    site = camp;
+                    lookout = watch;
+                    best = cost;
+                }
+            }
+        }
+        if (chosen == null) return null;
+        TeamMember guard = null;
+        Vec3 post = null;
+        if (hard && lookout == null && obs.arena().aliveEnemyHeroCount() == 2) {
+            // Keep the lane specialist in position. A human already covering
+            // mid counts as cover but is never assigned a new movement order.
+            for (var ally : eligible) {
+                if (ally == chosen || ally.level() < 4 || ally.hpRatio() < .72
+                        || guard != null && AiMacroPlanner.laneRank(ally.role()) <= AiMacroPlanner.laneRank(guard.role()))
+                    continue;
+                var at = AiBrushAmbush.supportBrush(obs, ally.pos(), site.pos());
+                if (at != null && safe(obs, team, front, chosen, site, ally, at, null, now)) {
+                    guard = ally;
+                    post = at;
+                }
+            }
+        }
+        deadline = now + (lookout == null ? 14 : 6) * 20;
+        adjusted = false;
+        checkAt = 0;
+        if (lookout == null) advancing(chosen, site, guard, post, now);
+        return order(now, ordinary, front, chosen, site, guard, post, lookout);
+    }
+
+    private boolean advancing(TeamMember taker, CampView site, TeamMember guard, Vec3 post, long now) {
+        if (now < checkAt) return true;
+        double walk = taker.pos().distanceTo(site.pos());
+        double help = guard == null ? 0 : guard.pos().distanceTo(post);
+        if (checkAt != 0 && (walk > 11 && walk > approach - 3 || help > 5 && help > support - 3)) return false;
+        approach = walk;
+        support = help;
+        checkAt = now + 4 * 20;
+        return true;
+    }
+
+    private static TeamPlan order(long now, TeamPlan ordinary, Vec3 front, TeamMember taker,
+                                  CampView site, TeamMember guard, Vec3 post, Vec3 lookout) {
+        return new TeamPlan(now, PlayCall.INVADE_CAMP, front, null, lookout == null ? "invade_camp" : SCOUT,
+                guard == null ? null : guard.id(), post, taker.id(), site.spawnPointId(), lookout == null ? site.pos() : lookout,
+                -1, ordinary.teamPowerAdvantage(), false, false);
+    }
+
+    static boolean valid(AiObservation obs, TeamPlan plan, long now) {
+        if (plan.call() != PlayCall.INVADE_CAMP || !obs.self().alive()) return false;
+        var team = AiTeamCoordinator.aliveTeam(obs, null);
+        var front = coveredFront(obs, team, now, true);
+        if (front == null) return false;
+        var taker = member(team, plan.junglerId());
+        var guard = member(team, plan.flankerId());
+        return taker != null && (plan.flankerId() == null || guard != null)
+                && safe(obs, team, front, taker, tracked(obs, plan), guard, plan.flankWaypoint(),
+                        scouting(plan) ? plan.junglerCampPos() : null, now);
+    }
+
+    private static TeamMember member(List<TeamMember> members, UUID id) {
+        for (var m : members) if (m.id().equals(id)) return m;
+        return null;
+    }
+
+    private static CampView tracked(AiObservation obs, TeamPlan plan) {
+        for (var c : obs.camps()) {
+            if (plan.junglerCampId().equals(c.spawnPointId())) return c;
+        }
+        return null;
+    }
+
+    static boolean enemySide(AiObservation obs, Vec3 point) {
+        return point.distanceToSqr(obs.arena().ownFountain()) > point.distanceToSqr(obs.arena().enemyFountain());
+    }
+
+    /** Missing contacts are never deaths. With both teams at full strength,
+     * only a short solo clear is possible and two defenders must stay mid. */
+    private static Vec3 coveredFront(AiObservation obs, List<TeamMember> team, long now, boolean continuing) {
+        var arena = obs.arena();
+        int enemies = arena.aliveEnemyHeroCount();
+        if (team.size() != 3 || obs.scouting().brushes().isEmpty() || arena.laneWaypoints().size() < 2
+                || arena.matchElapsedTicks() <= arena.tempo().firstWaveTicks()
+                || enemies < 3 && arena.minEnemyRespawnTicks() - Math.max(0, now - obs.tick()) < (continuing ? 15 : 75)
+                || AiTeamCoordinator.isOwnOuterPressured(obs, obs.self().faction())) return null;
+        int observed = 0;
+        for (var e : obs.enemyCues()) if (e.alive() && e.visibleToTeam()) observed++;
+        if (observed < enemies) return null;
+        for (var m : team) {
+            if (m.hpRatio() < .55 || m.immobilized() || countNearbyActiveEnemies(obs, m.pos(), enemies == 3 ? 22 : 14) > 0
+                    || AiTerritorySafety.isInsideEnemyDefenseRange(obs, m.pos(), 1)) return null;
+        }
+        var tower = AiTeamCoordinator.nextEnemyStructure(obs, obs.self().faction());
+        // A won fight can produce a siege order long before the next wave.
+        // Send at most one scout in that gap and give the escort priority as
+        // soon as it is close enough for the structure to become vulnerable.
+        boolean waiting = enemies <= 1 && tower != null && tower.isTower();
+        Vec3 front = null;
+        int pushed = 0;
+        for (var unit : obs.objectives()) {
+            if (!unit.isMinion() || unit.health() <= 0) continue;
+            if (unit.faction() != obs.self().faction()) {
+                if (!enemySide(obs, unit.pos())) return null;
+                if (waiting && AiTeamCoordinator.countNearbyActiveEnemies(obs, unit.pos(), 15) > 0) return null;
+            } else if (enemySide(obs, unit.pos()) && AiMacroPlanner.distanceToLane(obs, unit.pos()) <= 10) {
+                if (waiting && unit.pos().distanceToSqr(tower.pos()) <= 30 * 30) return null;
+                pushed++;
+                if (front == null || unit.pos().distanceToSqr(arena.enemyFountain())
+                        < front.distanceToSqr(arena.enemyFountain())) front = unit.pos();
+            }
+        }
+        if (pushed >= (continuing ? 1 : 2)) return front;
+        if (!waiting || arena.minEnemyRespawnTicks() < (continuing ? 30 : 140)) return null;
+        int defenders = 0;
+        Vec3 guard = null;
+        for (var m : team) {
+            if (enemySide(obs, m.pos()) && AiMacroPlanner.distanceToLane(obs, m.pos()) <= 12) {
+                defenders++;
+                guard = m.pos();
+            }
+        }
+        return defenders >= 2 ? guard : null;
+    }
+
+    private static boolean safe(AiObservation obs, List<TeamMember> team, Vec3 front, TeamMember taker,
+                                CampView site, TeamMember guard, Vec3 post, Vec3 lookout, long now) {
+        if (site == null || site.spawnPointId() == null
+                || site.riftCrab() || !enemySide(obs, site.pos()) || taker.hpRatio() < .63) return false;
+        boolean full = obs.arena().aliveEnemyHeroCount() == 3;
+        if (full && guard != null) return false;
+        if (lookout == null) {
+            if (!site.alive() || site.entityId() == null) return false;
+        } else if (!site.alive() && !site.unscouted() || !open(obs, lookout, 19)) return false;
+        var type = MonsterType.byId(site.typeId());
+        if (type == null || !type.isSmallMonster() || !open(obs, site.pos(), full ? 42 : 25)) return false;
+        // Escort minions can run straight into an enemy. The return corridor
+        // ends at a healthy lane holder, not at the tip of the moving wave.
+        Vec3 cover = null;
+        for (var m : team) {
+            if (m == taker || m == guard) continue;
+            if (AiMacroPlanner.distanceToLane(obs, m.pos()) > 15
+                    || !enemySide(obs, m.pos()) && m.pos().distanceToSqr(front) > 26 * 26
+                    || obs.nearDanger(m.pos(), 1)
+                    || countNearbyActiveEnemies(obs, m.pos(), 19) >= (guard == null ? 2 : 1)) return false;
+            if (cover == null || m.pos().distanceToSqr(site.pos()) < cover.distanceToSqr(site.pos())) cover = m.pos();
+        }
+        if (guard != null && (post == null || guard.hpRatio() < .62 || !open(obs, post, 17)
+                || obs.scouting().brushAt(post) == null || post.distanceToSqr(site.pos()) > 36 * 36
+                || AiRouteEstimate.distance(obs, guard.pos(), post, 1) > 55
+                || AiArenaNavGrid.segmentHitsHostileBarrier(guard.pos(), post, obs, .5))) return false;
+
+        Vec3 from = taker.pos(), camp = site.pos();
+        if (cover == null || from.distanceToSqr(camp) > 60 * 60
+                || !passage(obs, from, camp) || !passage(obs, camp, cover)) return false;
+        double walk = AiRouteEstimate.distance(obs, from, camp, 3);
+        double back = AiRouteEstimate.returnToLane(obs, camp);
+        double clear = site.alive() ? 20 + 90 * Math.clamp(site.health() / Math.max(1, site.maxHealth()), 0, 1) : 110;
+        double cost = (Math.max(0, walk - 3) + back) * 20 / 5.4 + clear;
+        // On the twin-bridge map the garden is about 47 blocks from mid. A
+        // 36-block cap on the first look would require someone to be off lane
+        // already. Still require the short approach before granting a clear.
+        if (full) return (lookout == null ? walk <= 36 : lookout.distanceToSqr(camp) <= 36 * 36)
+                && cost <= obs.arena().tempo().waveIntervalTicks();
+        // A returning opponent can fire before reaching the camp. Count the age
+        // of the released frame and budget the entire walk back to lane.
+        double response = obs.arena().minEnemyRespawnTicks() - Math.max(0, now - obs.tick())
+                + Math.max(0, camp.distanceTo(obs.arena().enemyFountain()) - 15) * 20 / 6.4;
+        return cost <= Math.min(response, obs.arena().tempo().waveIntervalTicks() * 1.2);
+    }
+
+    /** Reject a visibly cut approach or exit before asking navigation to commit.
+     * This checks the exposed corridor, not a guarantee of a traversable path. */
+    private static boolean passage(AiObservation obs, Vec3 from, Vec3 to) {
+        if (AiArenaNavGrid.segmentHitsHostileBarrier(from, to, obs, .5)) return false;
+        for (int i = 1; i < 4; i++) {
+            Vec3 point = from.lerp(to, i * .25);
+            if (obs.nearDanger(point, 2) || countNearbyActiveEnemies(obs, point, 13) > 0
+                    || AiTerritorySafety.isInsideEnemyDefenseRange(obs, point, 2)) return false;
+        }
+        return true;
+    }
+
+    private static boolean open(AiObservation obs, Vec3 at, double clearance) {
+        return !AiTerritorySafety.isInEnemyFountainZone(obs, at, 4)
+                && !AiTerritorySafety.isBehindFrontEnemyTower(obs, at, AiTerritorySafety.BEHIND_FRONT_TOWER_STRICT_MARGIN)
+                && !AiTerritorySafety.isInsideEnemyDefenseRange(obs, at, 3)
+                && !obs.nearDanger(at, 1) && countNearbyActiveEnemies(obs, at, clearance) == 0;
+    }
+}

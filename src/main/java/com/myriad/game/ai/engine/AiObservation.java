@@ -42,8 +42,12 @@ public record AiObservation(
         Scouting scouting) {
 
     /** Enemy devices are seat-local observations. Do not publish them with team plans. */
-    public record Scouting(List<BrushInfo> brushes, List<Vec3> wards, List<DeviceView> devices) {
+    public record Scouting(List<BrushInfo> brushes, List<Vec3> wards, List<DeviceView> devices, boolean exposed) {
         public static final Scouting NONE = new Scouting(List.of(), List.of(), List.of());
+        public Scouting(List<BrushInfo> brushes, List<Vec3> wards, List<DeviceView> devices) {
+            this(brushes, wards, devices, false);
+        }
+
         public Scouting {
             brushes = List.copyOf(brushes);
             wards = List.copyOf(wards);
@@ -52,6 +56,14 @@ public record AiObservation(
 
         public static Vec3 center(BrushInfo brush) {
             return Vec3.atBottomCenterOf(brush.min()).lerp(Vec3.atBottomCenterOf(brush.max()), .5);
+        }
+
+        /** The space occupied by a body can span several blocks. Feet and wards sit on its floor. */
+        public static Vec3 ground(BrushInfo brush) {
+            var min = brush.min();
+            var max = brush.max();
+            return new Vec3(min.getX() + (max.getX() - min.getX() + 1) / 2.0, min.getY(),
+                    min.getZ() + (max.getZ() - min.getZ() + 1) / 2.0);
         }
 
         public String brushAt(Vec3 point) {
@@ -198,7 +210,21 @@ public record AiObservation(
             boolean hasTrapItem,
             int[] skillCooldowns,
             int[] skillLevels,
-            boolean escapeReady) {
+            boolean escapeReady,
+            int outOfCombatBloodTicks) {
+
+        public SelfState(UUID playerId, Faction faction, String characterId, AiHeroPool.Role role,
+                Vec3 pos, Vec3 eyePos, Vec3 velocity, float yaw, float pitch, float health, float maxHealth,
+                float shield, float mana, float maxMana, int level, int gold, int unspentSkillPoints,
+                boolean alive, boolean inOwnFountain, String currentBrushId, boolean stunned, boolean silenced,
+                boolean rooted, boolean dashing, boolean casting, boolean hasTrueSight, boolean hasHealingPill,
+                boolean hasManaPill, boolean hasWardItem, boolean hasTrueSightItem, boolean hasTrapItem,
+                int[] skillCooldowns, int[] skillLevels, boolean escapeReady) {
+            this(playerId, faction, characterId, role, pos, eyePos, velocity, yaw, pitch, health, maxHealth,
+                    shield, mana, maxMana, level, gold, unspentSkillPoints, alive, inOwnFountain, currentBrushId,
+                    stunned, silenced, rooted, dashing, casting, hasTrueSight, hasHealingPill, hasManaPill,
+                    hasWardItem, hasTrueSightItem, hasTrapItem, skillCooldowns, skillLevels, escapeReady, 0);
+        }
 
         /** Synthetic reports lack the owner's branch and equipment. Only infer unconditional exits. */
         public SelfState(UUID playerId, Faction faction, String characterId, AiHeroPool.Role role,

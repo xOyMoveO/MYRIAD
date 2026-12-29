@@ -30,6 +30,52 @@ final class AiSpecialPolicyChecks {
         venom(f);
         twins(f);
         residualVenom(f);
+        rangedPressure(f);
+    }
+
+    private static void rangedPressure(AiPolicyFixture f) {
+        var actor = f.setup("qinuo", false, Gun.RAPID.range + 1);
+        var data = PlayerDataProvider.get(actor);
+        data.getSkillLevels().keySet().forEach(skill -> data.setCooldown(skill, 400));
+        f.advance(1);
+        f.prime();
+        var guns = QinuoControls.read(actor);
+        play(f, Stance.RETREAT);
+        f.check(guns.rounds() == Gun.RAPID.capacity, "Qinuo preserves ammunition while withdrawing");
+        f.advance(1);
+        play(f, Stance.POKE);
+        f.check(guns.rounds() == Gun.RAPID.capacity - 1, "Qinuo uses a real pressure round");
+        f.advance(10);
+        play(f, Stance.POKE);
+        f.check(guns.canFire() && guns.rounds() == Gun.RAPID.capacity - 1,
+                "the pressure timer persists after rifle recovery");
+
+        // Drain the magazine with actual inputs, then let the pressure timer expire.
+        f.face(actor.getEyePosition().add(0, 1, 0));
+        int reserve = Gun.RAPID.capacity / 2;
+        for (int i = 0; i < 160 && guns.rounds() > reserve; i++) {
+            if (guns.canFire()) AiActionGateway.INSTANCE.qinuoInput(actor, 5);
+            f.advance(1);
+        }
+        f.advance(65);
+        f.prime();
+        play(f, Stance.POKE);
+        f.check(guns.canFire() && guns.rounds() == reserve, "reserve half the magazine for a real engagement");
+        f.target().setPos(actor.position().add(10, 0, 0));
+        f.advance(1);
+        f.prime();
+        play(f, Stance.POKE);
+        f.check(guns.rounds() == reserve - 1, "the reserve never blocks ordinary fire in range");
+
+        var twin = f.setup("huzuo", false, 5.8);
+        var twinData = PlayerDataProvider.get(twin);
+        twinData.getSkillLevels().keySet().forEach(skill -> twinData.setCooldown(skill, 100));
+        f.advance(1);
+        f.prime();
+        var mask = TwinControls.read(twin);
+        f.check(!mask.wei() && mask.canAttack(), "Hu Zuo holds the ranged weapon");
+        play(f, Stance.POKE);
+        f.check(!mask.canAttack(), "Hu Zuo can send a dart just past the ordinary five-block reach");
     }
 
     private static void play(AiPolicyFixture f, Stance stance) {

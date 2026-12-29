@@ -78,7 +78,7 @@ public final class AiPerceptionBuilder {
         BlockPos ownCrystalPos = LaneSystem.crystalPoint(myFaction);
         BlockPos enemyCrystalPos = LaneSystem.crystalPoint(opposite(myFaction));
         Vec3 ownFountain = ownFountainPos == null ? self.position() : Vec3.atBottomCenterOf(ownFountainPos);
-        var selfState = selfState(self, seat, selfData, ownFountain);
+        var selfState = selfState(self, seat, selfData, ownFountain, now);
         Vec3 enemyFountain = enemyFountainPos == null ? self.position() : Vec3.atBottomCenterOf(enemyFountainPos);
         Vec3 ownCrystal = ownCrystalPos == null ? ownFountain : Vec3.atBottomCenterOf(ownCrystalPos);
         Vec3 enemyCrystal = enemyCrystalPos == null ? enemyFountain : Vec3.atBottomCenterOf(enemyCrystalPos);
@@ -215,7 +215,8 @@ public final class AiPerceptionBuilder {
                 actors, emplacements, TeamSignals.ordersFor(self), self.aiConnection().warnings().observe(self, visibleEnemies, now),
                 self.aiConnection().benefits().observe(self, now), tactical
                         ? new AiObservation.Scouting(VisionSystem.brushInfos(),
-                                TacticalSupplySystem.wardPositions(level, myFaction), TacticalSupplySystem.detectedDevices(self))
+                                TacticalSupplySystem.wardPositions(level, myFaction), TacticalSupplySystem.detectedDevices(self),
+                                VisionSystem.exposedInBrush(self))
                         : AiObservation.Scouting.NONE);
     }
 
@@ -235,7 +236,7 @@ public final class AiPerceptionBuilder {
         return OwnerHints.NONE;
     }
 
-    private static AiObservation.SelfState selfState(AiHeroPlayer self, MatchSeat seat, PlayerData selfData, Vec3 home) {
+    private static AiObservation.SelfState selfState(AiHeroPlayer self, MatchSeat seat, PlayerData selfData, Vec3 home, long now) {
         String myCharId = selfData == null || selfData.getCharacterId() == null
                 ? seat.lockedCharacterId() : selfData.getCharacterId();
         CharacterType myType = CharacterType.byId(myCharId);
@@ -296,7 +297,9 @@ public final class AiPerceptionBuilder {
                 blood, mana, ward, trueSight, trap, cds, lvls,
                 selfData != null && myType != null && selfCtrl.stun() == 0 && selfCtrl.silence() == 0
                         && selfCtrl.root() == 0
-                        && canDisengage(self, selfData, myType, home, levels));
+                        && canDisengage(self, selfData, myType, home, levels),
+                selfData == null || PlayerDataProvider.isInCombat(now, selfData.getLastCombatGameTime())
+                        ? 0 : selfData.getBuff("blood_pill"));
     }
 
     /**

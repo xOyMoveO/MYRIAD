@@ -163,6 +163,13 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         return c.target() ? track(t.wei() ? 0 : DART) : idle();
     }
 
+    @Override Plan pressureBasic(Context c, double speed) {
+        var twin = TwinControls.read(c.player());
+        if (twin == null || twin.wei() || !twin.canAttack() || !twin.free() || twin.solo()
+                || twin.third() || twin.veiled() || twin.arriving() || c.incoming()) return null;
+        return customShot(HIT, speed);
+    }
+
     private Plan follow(Context c) {
         return c.player().isShiftKeyDown() ? custom(FOLLOW, null) : idle().move(CROUCH);
     }
