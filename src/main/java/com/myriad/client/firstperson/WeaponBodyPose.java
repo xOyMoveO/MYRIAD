@@ -67,6 +67,7 @@ public final class WeaponBodyPose {
         com.myriad.client.firstperson.blade.ThunderBladePoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.ranged.LuoxiaBowPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.ranged.YikeCannonPoseTracker.prune(Minecraft.getInstance());
+        com.myriad.client.firstperson.blade.WarBladePoseTracker.prune(Minecraft.getInstance());
     }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
@@ -83,6 +84,7 @@ public final class WeaponBodyPose {
         if(actor.getMainHandItem().is(ModItems.YINGCI.get())) com.myriad.client.firstperson.dagger.ShadowDaggerView.receivePose(p,actor);
         if(actor.getMainHandItem().is(ModItems.LEITINGJIAN.get())) com.myriad.client.firstperson.blade.ThunderBladeView.receivePose(p,actor);
         if(actor.getMainHandItem().is(ModItems.HONG_LIE.get())) com.myriad.client.firstperson.ranged.YikeWeaponView.receivePose(p,actor);
+        if(actor.getMainHandItem().is(ModItems.CHIXIAO_BLADE.get())) com.myriad.client.firstperson.blade.WarBladeView.receivePose(p,actor);
         var t=tracks.get(p.owner());
         if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
@@ -278,17 +280,20 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.blade.ThunderBladeHeldView.pose(model, state, actor);
             return;
         }
-        boolean warBlade = held.is(ModItems.CHIXIAO_BLADE.get());
-        if ((held.is(ModItems.LIEYANJIAN.get()) || warBlade) && ClientDataHolder.modEnabled()
+        if (held.is(ModItems.CHIXIAO_BLADE.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.blade.WarBladeHeldView.pose(model, state, actor);
+            return;
+        }
+        if (held.is(ModItems.LIEYANJIAN.get()) && ClientDataHolder.modEnabled()
                 && !actor.isSwimming() && !actor.isFallFlying() && !actor.isUsingItem()) {
             boolean left = state.mainArm == HumanoidArm.LEFT;
             var hand = left ? model.leftArm : model.rightArm;
             float side = left ? -1 : 1;
             // Keep vanilla attack and walk motion, open the guard so opponents can see the cutting edge.
-            hand.xRot -= warBlade ? .30f : .42f;
+            hand.xRot -= .42f;
             hand.yRot -= side * .68f;
             hand.zRot += side * .18f;
-            if (!warBlade) return;
+            return;
         }
         if (held.is(ModItems.LIANGCHAO_SPEAR.get())) {
             com.myriad.client.firstperson.dagger.CenduHeldView.pose(model,state);
@@ -342,7 +347,7 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.dagger.ShadowDaggerHeldView.pose(model, state, actor);
             return;
         }
-        if(!(warBlade||held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
+        if(!(held.is(ModItems.HENGKE.get())||held.is(ModItems.SHUO_SWORD.get())))return;
         var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
         boolean left=state.mainArm==HumanoidArm.LEFT;
         var main=left?model.leftArm:model.rightArm;var other=left?model.rightArm:model.leftArm;int sign=left?-1:1;
