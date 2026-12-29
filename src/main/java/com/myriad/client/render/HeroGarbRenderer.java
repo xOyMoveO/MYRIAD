@@ -272,7 +272,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.HONG_LIE.get())) {
             if (ClientPreferences.Option.YIKE_COSMETICS.on()) {
-                renderYike(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderYike(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.GUIXIA_BOW.get())) {
             if (ClientPreferences.Option.LUOXIA_COSMETICS.on()) {
@@ -2296,7 +2296,7 @@ public final class HeroGarbRenderer {
     // 11. YIKE (虹轨·伊珂) — Right-Temple Optic, Articulated Photonic Fin, Orbiting Violet Prisms
     // =========================================================================
     private static void renderYike(
-            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
+            PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f, float partial,
             boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.HONG_LIE.get(), "yike_garb_", stack, out, light);
@@ -2304,9 +2304,10 @@ public final class HeroGarbRenderer {
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
 
         var yike = YikeClientState.get(p.getId());
+        var directive = com.myriad.client.firstperson.ranged.YikeCannonPoseTracker.garbDirective(p, partial);
         int mode = yike == null ? 0 : yike.mode(); // 0=travel, 1=fixed, 2=mobile, 3=beam
         boolean winding = yike != null && yike.windup() >= 0;
-        boolean steady = yike != null && yike.steady();
+        boolean steady = (yike != null && yike.steady()) || directive.steady();
         int fieldPrisms;
         int marks;
         if (local) {
@@ -2321,6 +2322,12 @@ public final class HeroGarbRenderer {
 
         float t = reduced ? 0f : f.clock();
         float motion = reduced ? 0f : 1f;
+        float fixedW = directive.fixedWeight();
+        float mobileW = directive.mobileWeight();
+        float beamW = Math.max(directive.beamWeight(), f.ultWeight() > 0.12f ? 1f : 0f);
+        float chargeW = Math.max(directive.beamChargeWeight(), Math.max(directive.heavyChargeWeight(), f.chargeWeight()));
+        float inspectBloom = directive.inspectProgress() > 0f
+                ? (float) Math.sin(Math.PI * directive.inspectProgress()) : 0f;
 
         if (!hasHelmet) {
             kit.part(model.head, "optic", 0f, -6.75f, 0f, 0f, 0f, 0f, 1f, 1f);
@@ -2328,24 +2335,28 @@ public final class HeroGarbRenderer {
 
         kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
 
-        // Articulated Portrait-Signature Left-Back Photonic Focusing Fin — deploys dynamically per artillery stance!
-        float finPitch = (mode == 2 ? 0.24f : (mode == 1 ? -0.10f : 0.04f))
-                + motion * (0.18f * f.runBlend() + 0.14f * f.dashWeight() - 0.12f * f.burstWeight());
-        float finYaw = (mode == 1 || mode == 3 ? 0.22f : 0.06f) + motion * (-f.capeLag() * 0.16f);
-        float finRoll = (mode == 3 || f.ultWeight() > 0.12f
-                ? 0.40f + (reduced ? 0f : 0.04f * (float) Math.sin(t * 0.75f))
-                : mode == 1 ? 0.30f : mode == 2 ? 0.14f : 0.04f)
-                + motion * (0.04f * (float) Math.sin(t * 0.18f) + 0.12f * f.chargeWeight());
-        float finScale = mode == 3 || f.ultWeight() > 0.12f ? 1.12f : (mode == 1 ? 1.06f : 1.0f);
+        // Articulated Portrait-Signature Left-Back Photonic Focusing Fin — smoothly tracks artillery & inspect!
+        float finPitch = 0.04f + 0.20f * mobileW - 0.14f * fixedW - 0.16f * directive.recoilKick()
+                + motion * (0.18f * Math.max(f.runBlend(), directive.sprintWeight()) + 0.14f * f.dashWeight()
+                - 0.10f * f.burstWeight());
+        float finYaw = 0.06f + 0.16f * Math.max(fixedW, beamW) + 0.10f * inspectBloom
+                + motion * (-f.capeLag() * 0.16f);
+        float finRoll = 0.04f + 0.26f * fixedW + 0.10f * mobileW + 0.36f * beamW
+                + 0.14f * chargeW + 0.18f * inspectBloom
+                + motion * (0.04f * (float) Math.sin(t * 0.18f)
+                + (beamW > 0.2f ? 0.03f * (float) Math.sin(t * 0.75f) * beamW : 0f));
+        float finScale = 1.0f + 0.06f * fixedW + 0.12f * beamW + 0.05f * inspectBloom;
         kit.part(model.body, "fin", 3.0f, 1.0f, 3.5f, finPitch, finYaw, finRoll, finScale, finScale);
 
-        // Orbiting/Spinning Faceted Violet Refraction Prisms (1 dorsal idle -> 2-3 optical array with prisms/stances!).
-        boolean beamMode = mode == 3 || f.ultWeight() > 0.15f;
-        int prismCount = beamMode ? 3 : Math.clamp(1 + Math.max(fieldPrisms, mode > 0 ? 1 : 0), 1, 3);
-        float spinSpeed = reduced ? 0f : (beamMode ? 0.24f : (winding || f.chargeWeight() > 0.1f) ? 0.18f : 0.07f);
+        // Orbiting/Spinning Faceted Violet Refraction Prisms (monotonic phase shared with laser triangle!).
+        boolean beamMode = mode == 3 || beamW > 0.15f;
+        int prismCount = beamMode ? 3 : Math.clamp(1 + Math.max(fieldPrisms, mode > 0 || inspectBloom > 0.2f ? 1 : 0), 1, 3);
+        float orbitSpeed = reduced ? 0f : (0.065f + 0.065f * beamW + 0.04f * chargeW + 0.03f * inspectBloom);
+        float spinSpeed = reduced ? 0f : (0.07f + 0.17f * beamW + 0.11f * chargeW + 0.08f * inspectBloom);
         float yikePt = f.clock() - (float) Math.floor(f.clock());
-        float prismOrbitPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, yikePt, beamMode ? 0.13f : 0.065f);
+        float prismOrbitPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, yikePt, orbitSpeed);
         float prismSpinPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 1, yikePt, spinSpeed);
+        float orbitR = 7.8f + 1.0f * beamW + 0.45f * inspectBloom;
         for (int i = 0; i < prismCount; i++) {
             float bob = reduced ? 0f : 0.45f * (float) Math.sin(t * 0.18f + i * 2.1f);
             float px, py, pz;
@@ -2356,15 +2367,14 @@ public final class HeroGarbRenderer {
             } else {
                 // Clean collimated refraction triangle behind back clear of head, arms & focusing fin!
                 double ang = (reduced ? 0.0 : prismOrbitPhase) + i * (Math.PI * 2.0 / prismCount) - Math.PI * 0.5;
-                float r = beamMode ? 8.8f : 7.8f;
-                px = (float) Math.cos(ang) * r;
-                py = 2.6f + (float) Math.sin(ang) * (r * 0.72f) + bob;
-                pz = 5.8f + (beamMode ? 0.6f : 0f);
+                px = (float) Math.cos(ang) * orbitR;
+                py = 2.6f + (float) Math.sin(ang) * (orbitR * 0.72f) + bob;
+                pz = 5.8f + 0.6f * beamW;
             }
-            float pScale = beamMode ? 0.90f : 0.78f;
+            float pScale = 0.78f + 0.12f * beamW + 0.05f * inspectBloom;
             kit.part(model.body, "prism", px, py, pz,
                     0.20f * (float) Math.sin(t * 0.12 + i), prismSpinPhase + i * 1.1f,
-                    (beamMode ? 0.32f : 0.14f) * (i % 2 == 0 ? 1f : -1f), pScale, pScale);
+                    (0.14f + 0.18f * beamW) * (i % 2 == 0 ? 1f : -1f), pScale, pScale);
         }
 
         float armOffset = slim ? 0.5f : 1.0f;
@@ -2372,15 +2382,17 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        float capePitch = 0.08f + motion * (0.42f * f.runBlend() + (mode == 2 ? 0.24f : 0f)
+        float capePitch = 0.08f + motion * (0.42f * Math.max(f.runBlend(), directive.sprintWeight())
+                + 0.24f * mobileW + 0.12f * directive.recoilKick()
                 + 0.24f * f.dashWeight() + 0.18f * f.burstWeight() + 0.14f * f.stop()
                 + 0.04f * (float) Math.sin(t * 0.22));
-        float capeRoll = motion * (f.capeLag() * 0.28f);
+        float capeRoll = motion * (f.capeLag() * 0.28f + 0.10f * directive.denialWeight());
         kit.part(model.body, "cape", 0f, 6.5f, 2.75f, capePitch, 0f, capeRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
-                    yikeDynamicQuads(f, mode, fieldPrisms, marks, winding, steady, finRoll, reduced),
+                    yikeDynamicQuads(f, mode, fieldPrisms, marks, winding || chargeW > 0.12f,
+                            steady, finRoll, prismOrbitPhase, reduced),
                     stack, out);
         }
     }
@@ -2389,6 +2401,16 @@ public final class HeroGarbRenderer {
     public static List<Quad> yikeDynamicQuads(
             HeroGarbMotion.Frame f, int mode, int fieldPrisms, int marks,
             boolean winding, boolean steady, float finRoll, boolean reduced) {
+        float t = reduced ? 0f : f.clock();
+        boolean beamMode = mode == 3 || f.ultWeight() > 0.15f;
+        float fallbackOrbit = reduced ? 0f : t * (beamMode ? 0.13f : 0.065f);
+        return yikeDynamicQuads(f, mode, fieldPrisms, marks, winding, steady, finRoll, fallbackOrbit, reduced);
+    }
+
+    /** Phase-locked overload sharing the monotonic 3D prism orbit phase so conduits stay welded to prisms. */
+    public static List<Quad> yikeDynamicQuads(
+            HeroGarbMotion.Frame f, int mode, int fieldPrisms, int marks,
+            boolean winding, boolean steady, float finRoll, float prismOrbitPhase, boolean reduced) {
         var quads = new ArrayList<Quad>(52);
         float t = reduced ? 0f : f.clock();
         boolean beamMode = mode == 3 || f.ultWeight() > 0.15f;
@@ -2406,13 +2428,13 @@ public final class HeroGarbRenderer {
         addDiamond(quads, core, 0.056 + 0.024 * energy, 0xF1FCFF, 0.94f * energy);
         addDiamond(quads, finTip, 0.050 + (beamMode ? 0.032 : 0.0), beamMode ? 0xFF72B6 : 0x5DDEFF, 0.92f * energy);
 
-        // 2. Clean refracted prism-to-prism laser triangle (zero cluttered inner spokes!).
+        // 2. Clean refracted prism-to-prism laser triangle phase-locked with the 3D prisms!
         if (mode > 0 || fieldPrisms > 0 || beamMode || f.burstWeight() > 0.10f) {
             int nodes = 3;
             double r = beamMode ? 0.52 : 0.46;
             Vec3[] pts = new Vec3[nodes];
             for (int i = 0; i < nodes; i++) {
-                double a = (reduced ? 0.0 : t * (beamMode ? 0.13 : 0.065)) + i * (Math.PI * 2.0 / nodes) - Math.PI * 0.5;
+                double a = (reduced ? 0.0 : prismOrbitPhase) + i * (Math.PI * 2.0 / nodes) - Math.PI * 0.5;
                 pts[i] = new Vec3(Math.cos(a) * r, 0.18 + Math.sin(a) * r * 0.72, 0.40);
             }
             for (int i = 0; i < nodes; i++) {
