@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * 常规一 Q：青藤玉露（指花瞬爆 / 指友催熟）
  * 1) 准星指向 14 格内己方灵苞：瞬间催熟并原地绽放，且返还 Q 当前冷却 2 秒（40 刻）；
- * 2) 未指向灵苞：指向 12 格内可见友军（无则自身）直接治疗 并加速 15% 持续 1.5s，
+ * 2) 未指向灵苞时，直接治疗 12 格内指向的可见友军（无则自身）并加速 15% 持续 1.5s，
  *    同时使受疗目标 3.5 格内所有己方初生灵苞获得 +50% 成长进度。
  */
 public final class VerdantDewSkill extends AbilitySkill {

@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * 被动 A：仁心（仁心续花·残血双保流）
  * - 己方灵苞自然成熟由 5 秒缩短至 4 秒（SpiritBuds.PA_GROW_TICKS）；
- * - 技能或灵苞实际治疗/护盾 <60% 生命友军时，额外急救 并加速 15% 持续 2 秒（同目标 4 秒冷却）；
+ * - 技能或灵苞治疗、加盾后，生命仍低于 60% 的友军获得额外治疗并加速 15% 持续 2 秒（同目标 4 秒冷却）；
  * - 盛开灵苞救治到 <60% 血量友军时，在青萝身边补种 1 株初生灵苞（内置 8 秒冷却，由 SpiritBuds 结算）。
  */
 public final class KindHerbalistSkill extends AbilitySkill {
