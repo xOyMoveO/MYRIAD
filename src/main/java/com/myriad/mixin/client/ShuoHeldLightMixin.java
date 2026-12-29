@@ -37,6 +37,7 @@ public abstract class ShuoHeldLightMixin {
         if(com.myriad.client.firstperson.ranged.OrbitHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.hand.HerbStaffHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.hand.SpiritBellHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
+        if(com.myriad.client.firstperson.blade.JadeSwordHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light)){ci.cancel();return;}
         if(com.myriad.client.firstperson.blade.ShuoHeldView.submit((net.minecraft.client.model.ArmedModel)layer.getParentModel(),state,item,arm,stack,collector,light))ci.cancel();
     }
     @Inject(method="submitArmWithItem",at=@At(value="INVOKE",target="Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
