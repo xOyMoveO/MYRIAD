@@ -299,6 +299,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         com.myriad.client.firstperson.blade.ThunderBladeView.onAttack(event);
         com.myriad.client.firstperson.ranged.ThunderSwordView.onAttack(event);
         com.myriad.client.firstperson.heavy.FlameDaoView.onAttack(event);
+        com.myriad.client.firstperson.blade.WarBladeView.onAttack(event);
         com.myriad.client.firstperson.blade.ShuoView.onAttack(event);
         com.myriad.client.firstperson.hand.WindBladeView.onAttack(event);
         var mc = Minecraft.getInstance();
@@ -307,7 +308,6 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 || mc.player.getAttackStrengthScale(.5f) < 1 || !event.isMeleeAssist()
                 && mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) return;
         com.myriad.client.firstperson.blade.JadeSwordView.attack(mc);
-        com.myriad.client.firstperson.hand.WarSpiritHandView.attack(mc);
         com.myriad.client.firstperson.ranged.KehengView.attack(mc);
         com.myriad.client.firstperson.heavy.RivetWeaponView.attack(mc);
         com.myriad.client.firstperson.dagger.CenduSpearView.attack(mc);

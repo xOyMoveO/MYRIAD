@@ -31,9 +31,9 @@ public final class WarBladePoseTracker {
 
     public enum Action {
         NONE(0.0, false, false),
-        BASIC_1(9.2, false, true),
-        BASIC_2(9.2, false, true),
-        BASIC_3(10.6, false, true),
+        BASIC_1(13.6, false, true),
+        BASIC_2(13.6, false, true),
+        BASIC_3(15.4, false, true),
         Q_WINDUP(14.0, true, false),
         Q_CLEAVE(10.2, false, false),
         W_DASH(9.0, true, false),
@@ -212,8 +212,8 @@ public final class WarBladePoseTracker {
         }
 
         public Action triggerBasic(double now, double attackDelayTicks) {
-            double cadence = Double.isFinite(attackDelayTicks) ? Math.clamp(attackDelayTicks, 6.0, 26.0) : 13.0;
-            double window = Math.max(15.0, Math.min(38.0, cadence + 11.0));
+            double cadence = Double.isFinite(attackDelayTicks) ? Math.clamp(attackDelayTicks, 8.0, 28.0) : 14.0;
+            double window = Math.max(18.0, Math.min(42.0, cadence + 14.0));
             comboIndex = (now - lastBasicAt > window) ? 0 : (comboIndex + 1) % 3;
             lastBasicAt = now;
             Action next = switch (comboIndex) {
@@ -221,8 +221,8 @@ public final class WarBladePoseTracker {
                 case 1 -> Action.BASIC_2;
                 default -> Action.BASIC_3;
             };
-            double scale = Math.clamp(cadence / 12.5, 0.78, 1.15);
-            double dur = next.duration * scale;
+            double scale = Math.clamp(cadence / 14.0, 0.86, 1.35);
+            double dur = Math.clamp(next.duration * scale, 11.5, 22.0);
             beginAction(next, 0, now, dur, now + dur);
             return next;
         }
@@ -672,6 +672,16 @@ public final class WarBladePoseTracker {
         boolean local = mc != null && actor == mc.player;
         if (local) {
             syncLocal(actor);
+            // Fallback for F5 third-person swings triggered outside AttackInput (e.g., synthetic swing packets).
+            if (!mc.options.getCameraType().isFirstPerson()) {
+                boolean freshBasic = t.action.basic && t.isActiveAt(actor.tickCount + partial)
+                        && (actor.tickCount + partial - t.actionStart) < 3.0;
+                if (freshBasic) {
+                    t.lastSwinging = actor.isSwinging();
+                } else {
+                    t.observeRemoteSwing(actor.isSwinging(), actor.tickCount + partial);
+                }
+            }
         } else {
             var sample = EnemyHealthBars.visible(actor);
             int inlays = sample == null ? 0 : sample.inlays();

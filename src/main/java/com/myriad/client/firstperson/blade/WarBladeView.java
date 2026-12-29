@@ -12,6 +12,7 @@ import com.myriad.client.firstperson.WeaponMicroMotion;
 import com.myriad.client.firstperson.blade.WarBladePoseTracker.Action;
 import com.myriad.client.firstperson.blade.WarBladePoseTracker.Snapshot;
 import com.myriad.client.firstperson.hand.WarBladeValorGeometry;
+import com.myriad.client.platform.AttackInput;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
 import com.myriad.network.payload.AbilityVfxPayload;
@@ -27,6 +28,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.phys.HitResult;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -42,6 +44,13 @@ public final class WarBladeView {
     private static ClientLevel world;
     private static int inspectLockSound;
     private static double lastBasicSwingStart = Double.NaN;
+    private static LocalPlayer equippedOwner;
+    private static ClientLevel equippedWorld;
+    private static int equippedSlot = -1;
+    private static HumanoidArm equippedArm;
+    private static double drawStartTick = Double.NEGATIVE_INFINITY;
+    private static float drawInitialDrop = 0f;
+    private static final double DRAW_SETTLE_TICKS = 5.5;
 
     private WarBladeView() {}
 
@@ -84,6 +93,24 @@ public final class WarBladeView {
         world = null;
         inspectLockSound = 0;
         lastBasicSwingStart = Double.NaN;
+        resetDrawState();
+    }
+
+    private static void resetDrawState() {
+        equippedOwner = null;
+        equippedWorld = null;
+        equippedSlot = -1;
+        equippedArm = null;
+        drawStartTick = Double.NEGATIVE_INFINITY;
+        drawInitialDrop = 0f;
+    }
+
+    public static float computeDrawEquip(double now, double startTick, float initialDrop, boolean active) {
+        if (active || !Double.isFinite(startTick) || initialDrop <= 1e-4f) return 0f;
+        double u = Math.clamp((now - startTick) / DRAW_SETTLE_TICKS, 0.0, 1.0);
+        if (u >= 1.0) return 0f;
+        double ease = 1.0 - Math.pow(1.0 - u, 3.0);
+        return (float) (initialDrop * (1.0 - ease));
     }
 
     public static void clearOwner(int entityId) {
@@ -93,6 +120,7 @@ public final class WarBladeView {
             world = null;
             inspectLockSound = 0;
             lastBasicSwingStart = Double.NaN;
+            resetDrawState();
             WarBladeCamera.reset();
         }
     }
@@ -119,6 +147,20 @@ public final class WarBladeView {
         if (triggered != Action.NONE) {
             applyActionCameraKick(triggered, owner.getMainArm() == HumanoidArm.LEFT, LobbyClient.reducedMotion());
         }
+    }
+
+    /** Input-layer observer: fires in BOTH first-person and F5 third-person so TP basic swings always animate. */
+    public static void onAttack(AttackInput event) {
+        var mc = Minecraft.getInstance();
+        if (event == null || !event.isAttack() || event.isCanceled() || !event.shouldSwingHand()
+                || !isChixiaoActor(mc) || mc.getCameraEntity() != mc.player
+                || mc.player.getAttackStrengthScale(0.5f) < 1f) {
+            return;
+        }
+        if (!event.isMeleeAssist() && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK) {
+            return;
+        }
+        onAttack(mc);
     }
 
     public static void onAttack(Minecraft mc) {
@@ -217,11 +259,32 @@ public final class WarBladeView {
         boolean left = owner.getMainArm() == HumanoidArm.LEFT;
         boolean reduced = LobbyClient.reducedMotion();
 
-        WeaponMicroMotion.apply(event, 0.48 * snap.microWeight(), snap.active());
-        if (snap.active()) {
-            event.holdEquipped();
+        // ADR 0009: suppress vanilla melee-cooldown re-equip lowering permanently on the held war-dao;
+        // only inherit vanilla equip height once on an actual slot/arm/world switch, never after attacks.
+        float rawEquip = event.getEquipProgress();
+        event.holdEquipped();
+        int slot = owner.getInventory().getSelectedSlot();
+        HumanoidArm arm = owner.getMainArm();
+        if (equippedOwner != owner || equippedWorld != mc.level || equippedSlot != slot || equippedArm != arm) {
+            equippedOwner = owner;
+            equippedWorld = mc.level;
+            equippedSlot = slot;
+            equippedArm = arm;
+            if (!snap.active() && rawEquip > 0.01f) {
+                drawStartTick = now;
+                drawInitialDrop = Math.clamp(rawEquip, 0f, 1f);
+            } else {
+                drawStartTick = Double.NEGATIVE_INFINITY;
+                drawInitialDrop = 0f;
+            }
         }
-        float equip = event.getEquipProgress();
+        if (snap.active()) {
+            drawStartTick = Double.NEGATIVE_INFINITY;
+            drawInitialDrop = 0f;
+        }
+        float equip = computeDrawEquip(now, drawStartTick, drawInitialDrop, snap.active());
+
+        WeaponMicroMotion.apply(event, 0.48 * snap.microWeight(), snap.active());
 
         Matrix4f item = WarBladeKinematics.modelMatrix(snap, left, equip, reduced);
 
@@ -255,9 +318,9 @@ public final class WarBladeView {
 
         // 2. Copper-crimson swept blade light on basic swings & heavy cleave releases
         if (snap.action().basic && Double.isFinite(lastBasicSwingStart)) {
-            double sweepLen = snap.warGod() ? 3.4 : 2.8;
+            double sweepLen = snap.warGod() ? 4.4 : 3.8;
             AttackTrailRenderer.submit(event, MeleeBladeLight.swept(
-                    now, lastBasicSwingStart, 0.36, sweepLen,
+                    now, lastBasicSwingStart, 0.52, sweepLen,
                     MeleeBladeLight.COPPER,
                     new Vector3f(0f, WarBladeKinematics.BLADE_BASE_Y, 0f),
                     new Vector3f(0f, WarBladeKinematics.BLADE_TIP_Y, 0f),
