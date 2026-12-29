@@ -25,6 +25,7 @@ public final class FinalPenetrationSkill extends KehengSkill {
     @Override public void release(AbilityRuntime.Cast c){
         var field=KehengTimeFields.corridor(c,c.player.position(),c.forward(1));
         c.windup(16,0,()->{
+            c.offensiveAction();
             KehengTimeFields.penetrate(field,DAMAGE.value(c),SHATTER_SPLASH.value(c),MARK_EXECUTE.value(c));
             KehengTimeFields.remove(field);
         });

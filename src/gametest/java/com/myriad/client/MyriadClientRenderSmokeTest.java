@@ -66,7 +66,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             SkillReadabilityCapture.record(context);
             return;
         }
-        if ("1".equals(System.getenv("MYRIAD_TOWER_CAPTURE"))) {
+        // The minimap entrypoint has already run its own isolated client world.
+        if (MapMotionCapture.FRONTLINE) return;
+        if ("1".equals(System.getenv("MYRIAD_TOWER_CAPTURE"))
+                || "frontline".equals(System.getenv("MYRIAD_TOWER_CAPTURE"))) {
             TowerHudCapture.record(context);
             return;
         }

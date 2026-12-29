@@ -61,6 +61,7 @@ final class ThousandFeathers extends LuoxiaSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         var initial = c.player.getLookAngle().normalize();
         var state = new CastState(c);
         ACTIVE.put(c.player, state);

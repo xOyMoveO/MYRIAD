@@ -227,8 +227,11 @@ final class AiTeamOrders {
                     : new AiObservation.ObjectiveView(obj.id(), obj.kind(), obj.faction(), obj.tier(), obj.pos(),
                             health, obj.maxHealth(), null, obj.towerRange()));
         }
+        var map = base.scouting().brushes().isEmpty() ? AiObservation.Scouting.NONE
+                : new AiObservation.Scouting(base.scouting().brushes(), List.of(), List.of());
         return new AiObservation(horizon, base.self(), base.allies(), List.of(), objectives, base.camps(),
-                List.of(), List.of(), List.of(), base.arena(), contacts);
+                List.of(), List.of(), List.of(), base.arena(), contacts, AiObservation.OwnerHints.NONE,
+                List.of(), List.of(), List.of(), List.of(), List.of(), map);
     }
 
     private static boolean hasSight(AiObservation frame, UUID id) {

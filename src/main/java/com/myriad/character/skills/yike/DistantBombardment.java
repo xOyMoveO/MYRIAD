@@ -51,6 +51,6 @@ public final class DistantBombardment extends AbilitySkill {
         YikeVfx.event(c,"heavy_warning",c.point.add(0,.06,0),c.point.add(0,.06,0),BLAST_RADIUS,2);
         YikeAudio.play(c.player,"heavy_charge",c.player.position(),.65f,.85f);
         CHARGES.put(c.player.getUUID(),c);
-        c.windup(WINDUP_TICKS,0,()->{CHARGES.remove(c.player.getUUID());YikeProjectiles.heavy(c,c.point,DAMAGE.value(c));});
+        c.windup(WINDUP_TICKS,0,()->{c.offensiveAction();CHARGES.remove(c.player.getUUID());YikeProjectiles.heavy(c,c.point,DAMAGE.value(c));});
     }
 }

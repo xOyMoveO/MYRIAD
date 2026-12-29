@@ -45,6 +45,7 @@ public final class RefractionDenial extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void release(AbilityRuntime.Cast c) {
+        c.offensiveAction();
         Vec3 at = c.point.add(0, 0.06, 0);
         RefractionPrisms.spawn(c, c.point, c.player.getLookAngle());
         WeaponPosePayload.play(c.player, Move.DENIAL, 7);

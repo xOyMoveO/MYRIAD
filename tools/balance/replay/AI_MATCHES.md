@@ -106,6 +106,7 @@ python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel si
 - [导入器](../../arena-check/prepare_ai_map.py)只读 3v3 的路线、迷你地图、节奏、草丛、灵脉与野怪六份 JSON，以及迷你地图范围向外多一圈区块的主世界地形。支持双方各两塔、单中路且明确配置 `cherry_v3` 或 `cherry_v4` 的樱隙布局。仅保留区块方块与群系数据及必要的版本和坐标字段，不加载 `level.dat`，不复制玩家、实体、容器内容、计划刻或对局存档。
 - 每局使用全新的 `run-fabric-gametest/map-<runId>` 实例，原存档路径不交给 Gradle。实例只启动一次，`arena-map.json` 保存配置和地形文件摘要及采样点。GameTest 按服务器实际载入的泉水、水晶、塔、路线和营地下方的方块核验地形。核对日志中的 `[ai-map]` 和场次 `runId`，排查地图或实例错配。
 - `scenarioId` 为 `imported-3v3-` 加地图 SHA-256 的前 16 位。完整摘要由规范化的六份配置和保留地形共同决定，见批次 `manifest.json` 与报告。节奏按游戏开战后的实测值记录，避免在结算阶段读到默认值。跨批次复核还需核对两边的完整地图摘要。导入与合成场景、不同地图或不同节奏不能配对。
+- 配对导出时，Gradle 从隔离副本读取六份配置，逐份核对[双桥版](../../../maps/cherry-rift-frontline/3v3-frontline/README.md)。全部一致时自动选用 `3v3-frontline`，启动前复核快照为 `CHERRY_V3` 且含六片完整草区。相同规则下的不同地形仍用 `mapSha256` 区分。若传入的 `-PbalanceMap` 与双桥版配置冲突，先撤掉该覆盖再运行。其他实图沿用原有的 `3v3-flat` 参考快照，开战节奏与设施归属按该局实际地图记录核对。手动导出双桥版时传入 `-PbalanceMap=3v3-frontline`。
 - 实图侧重看高地塔和水晶受掩护时是否可见、能否触及，检查桥头绕行与近战接近。导入局不能验证正式客户端呈现、联机延迟或真人在场的配合感受。
 
 ### 调度预算对照

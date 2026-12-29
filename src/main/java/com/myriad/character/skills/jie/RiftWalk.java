@@ -3,6 +3,7 @@ package com.myriad.character.skills.jie;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import net.minecraft.core.particles.ParticleTypes;
 import com.myriad.combat.effect.SilenceSystem;
@@ -119,7 +120,8 @@ final class RiftWalk extends JieRework.Art {
             double vy = emerge ? 0.06 + (i % 3) * 0.03 : 0.04;
             double vz = emerge ? Math.sin(a) * 0.08 : -Math.sin(a) * 0.05;
             for (var viewer : level.players()) {
-                if (SolitarySky.layer(viewer) == layer && viewer.distanceToSqr(at) <= 48 * 48) {
+                if (SolitarySky.layer(viewer) == layer && viewer.distanceToSqr(at) <= 48 * 48
+                        && (viewer == p || !VisionSystem.tactical(p) || VisionSystem.canSeePosition(viewer, at))) {
                     level.sendParticles(viewer, type, false, false, at.x + ox, at.y + y, at.z + oz,
                             1, vx, vy, vz, 0.06);
                 }
@@ -137,7 +139,7 @@ final class RiftWalk extends JieRework.Art {
         for (var viewer : c.player.level().players()) {
             if (SolitarySky.layer(viewer) != layer) continue;
             if (viewer.distanceToSqr(from) > limit && viewer.distanceToSqr(to) > limit) continue;
-            if (viewer == c.player || com.myriad.game.lane.VisionSystem.canSeePosition(viewer, from))
+            if (viewer == c.player || VisionSystem.canSeePosition(viewer, from))
                 com.myriad.network.Packets.sendToPlayer(viewer, packet);
         }
     }
@@ -218,7 +220,8 @@ final class RiftWalk extends JieRework.Art {
                 var pt = i % 3 == 0 ? ParticleTypes.END_ROD : ParticleTypes.REVERSE_PORTAL;
                 double rad = i % 3 == 0 ? 0.35 : 1.35;
                 for (var viewer : level.players()) {
-                    if (SolitarySky.layer(viewer) == SolitarySky.layer(p))
+                    if (SolitarySky.layer(viewer) == SolitarySky.layer(p)
+                            && (viewer == p || !VisionSystem.tactical(p) || VisionSystem.canSeePosition(viewer, exit)))
                         level.sendParticles(viewer,pt,false,false,exit.x+Math.cos(angle)*rad,
                                 exit.y+.25+(i%3)*.45,exit.z+Math.sin(angle)*rad,1,0,.05,0,.03);
                 }

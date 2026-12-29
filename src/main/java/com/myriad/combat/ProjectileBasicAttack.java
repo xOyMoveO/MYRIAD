@@ -92,8 +92,9 @@ public final class ProjectileBasicAttack {
 
     private static boolean canHit(ServerPlayer caster, LivingEntity target) {
         return target.isAlive() && !target.isSpectator() && !(target instanceof Player player && player.isCreative())
-                && SkillTargets.hostile(caster, target) && VisionSystem.canSee(caster, target)
-                && !target.isInvisibleTo(caster);
+                && SkillTargets.hostile(caster, target)
+                // Aimed shots collide with hidden bodies. Magnetism and assisted grazes still need a lock.
+                && (VisionSystem.tactical(caster) || VisionSystem.canSee(caster, target) && !target.isInvisibleTo(caster));
     }
 
     private static HitResult blockHit(ServerPlayer caster, Vec3 from, Vec3 to) {

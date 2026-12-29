@@ -77,6 +77,7 @@ public final class PaperCraneSkill extends AbilitySkill {
         boolean chooseEnemy = enemy != null
                 && (friend == null || enemy.distanceToSqr(c.player) <= friend.distanceToSqr(c.player));
         if (chooseEnemy) {
+            c.offensiveAction();
             com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 10);
             launchEnemyCrane(c, c.player.getEyePosition(), enemy, -1.0, 1.0f, true, SpiritCues.MAIN, c.player);
 
@@ -159,6 +160,7 @@ public final class PaperCraneSkill extends AbilitySkill {
         int timeout = (int) Math.ceil(4 * duration);
         c.whileActive(timeout, age -> {
             if (!target.isAlive() || target.level() != c.player.level()
+                    || checkLineOfSight && !com.myriad.combat.SkillTargets.enemy(c.player,target)
                     || target.position().distanceToSqr(start) > MAX_TETHER_RANGE * MAX_TETHER_RANGE) {
                 finish.run();
                 return false;

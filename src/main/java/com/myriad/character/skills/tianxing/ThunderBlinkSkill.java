@@ -119,6 +119,7 @@ public final class ThunderBlinkSkill extends ThunderSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         ThunderSkillPresentation.play(c, ThunderSkillViewPayload.GROUND, 14);
         AbilityVisuals.burst(c, c.player.position(), .6);
         Vec3 tip = ThunderSkillPresentation.swordTip(c, ThunderSwordKinematics.IDLE, 0);

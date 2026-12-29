@@ -251,6 +251,7 @@ public final class LuoxiaBow {
             LuoxiaBowPose.send(p, token, passive(state), Phase.EARLY, 0, 1, 1, p.getLookAngle());
             return;
         }
+        com.myriad.combat.BasicAttackSystem.released(p);
         int releaseFlags = sweetSpot ? LuoxiaBowPosePayload.FLAG_SWEET_SPOT : 0;
         LuoxiaBowPose.send(p, token, full ? 1 : -1, Phase.RELEASE, 1, 1, 1, p.getLookAngle(), releaseFlags);
         float multiplier = full ? SteadyDusk.multiplier(steadyRank) : 1f;

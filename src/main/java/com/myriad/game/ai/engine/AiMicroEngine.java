@@ -471,6 +471,7 @@ public final class AiMicroEngine {
             Vec3 moveGoal = self.role().isRanged()
                     ? AiCombatFootwork.keepDistance(self.pos(), bestLost.lastKnownPos, 6.5)
                     : bestLost.lastKnownPos;
+            moveGoal = AiCombatFootwork.checkBrushExit(obs, diff, bestLost, moveGoal);
             moveGoal = AiTerritorySafety.clampGoalToSafeTerritory(obs,
                     footwork.evade(obs, diff, moveGoal, now), false);
             return new Decision(Stance.PURSUE_LAST_KNOWN, bestLost.id, null,

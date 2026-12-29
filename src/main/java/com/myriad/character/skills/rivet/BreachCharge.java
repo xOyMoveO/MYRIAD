@@ -48,6 +48,7 @@ public final class BreachCharge extends RivetSkill {
         RivetVfx.chargeWindup(c);
     }
     @Override public void release(AbilityRuntime.Cast c) {
+        c.offensiveAction();
         var direction = c.forward(1);
         c.actionDashCarrying(direction.scale(DISTANCE), MOTION_TICKS, CONTACT_RADIUS, TURN_PER_TICK, TURN, CARRY_TURN, (target, heading, carrying) -> {
             boolean effective = c.damage(target, DIRECT.value(c), DamageCalc.Kind.PHYSICAL);

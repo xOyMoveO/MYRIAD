@@ -34,6 +34,7 @@ public final class YikeClientState {
     private static void check(){var mc=Minecraft.getInstance();if(world!=mc.level||!ClientDataHolder.modEnabled()){reset();world=mc.level;}}
     private static boolean validOwner(int owner){var mc=Minecraft.getInstance();var actor=mc.level==null?null:mc.level.getEntity(owner);
         return actor instanceof net.minecraft.world.entity.LivingEntity living&&actor.isAlive()&&!actor.isRemoved()
+                &&!com.myriad.client.render.FogOfWarClient.hiddenActor(actor)
                 &&!actor.isSpectator()&&living.getMainHandItem().is(ModItems.HONG_LIE.get())
                 &&(actor!=mc.player||"yike".equals(ClientDataHolder.characterId()));}
     public static YikeStatePayload get(int owner){check();var mc=Minecraft.getInstance();var e=STATES.get(owner);

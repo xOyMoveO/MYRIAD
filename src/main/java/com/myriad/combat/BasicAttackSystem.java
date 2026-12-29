@@ -1,6 +1,7 @@
 package com.myriad.combat;
 
 import com.myriad.game.training.TrainingGround;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.ModState;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -47,8 +48,17 @@ public final class BasicAttackSystem {
         if (com.myriad.character.ability.AbilityRuntime.channeling(attacker)) { InputFailure.CHANNEL.send(attacker); return; }
         if (role == CharacterType.JIE) { com.myriad.character.skills.jie.JieBlade.swing(attacker); return; }
         if(role==CharacterType.YIKE){com.myriad.character.skills.yike.YikeBasicAttack.tryFire(attacker);return;}
-        if (VanillaMeleeAttack.usesVanilla(role)) return;
+        if (VanillaMeleeAttack.usesVanilla(role)) {
+            // A combat air swing does not reserve a target, reset recovery or deal damage.
+            if (targetId == -1) VanillaMeleeAttack.whiff(attacker);
+            return;
+        }
         // Retained ranged heroes fire through MagicBullet; custom target-hit packets cannot deal damage.
+    }
+
+    /** A committed attack, including a miss, exposes its source once. Never call from hit or damage callbacks. */
+    public static void released(ServerPlayer player) {
+        if (VisionSystem.tactical(player)) VisionSystem.revealCombatant(player);
     }
 
     public static void clearFor(UUID playerId) {

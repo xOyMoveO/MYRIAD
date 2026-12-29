@@ -135,6 +135,7 @@ public final class MagicBullet {
         b.characterId = characterId;
         b.visualTheme = MagicBulletVisuals.theme(b.characterId);
         if(b.visualTheme>0)b.visualId=MagicBulletVisuals.start();
+        BasicAttackSystem.released(player);
         BULLETS.computeIfAbsent(player.getUUID(), k -> new ArrayList<>()).add(b);
         com.myriad.character.ability.AbilityRuntime.registerProjectile(b.flight, player, level, b.pos, () -> shatter(b.flight));
         if ("xuanchen".equals(b.characterId)) {

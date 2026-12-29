@@ -61,6 +61,7 @@ public final class InkProtectionArraySkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         InkCastCues.release(c);
         Vec3 at = c.point;
         Vec3 mirror = InkPortals.fartherPortal(c.player, at);

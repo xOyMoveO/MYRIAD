@@ -24,6 +24,7 @@ public final class QiaoFanSkill extends AbilitySkill {
     @Override public void release(AbilityRuntime.Cast c){
         c.memory().until=0;c.buff(getId()+"_recast",0);
         if(!ShuoCombat.drawn(c.player)){ShuoCombat.guard(c);return;}
+        c.offensiveAction();
         ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.CUT_RIGHT,7);
         ShuoVisuals.slash(c,DRAWN_RANGE,120,1);
         var hits=ShuoCombat.coneAt(c,c.player.position(),c.forward(1),DRAWN_RANGE,120,SWEEP.value(c),0,DRAWN_SLOW,DRAWN_SLOW_TICKS);
@@ -48,6 +49,7 @@ public final class QiaoFanSkill extends AbilitySkill {
     @Override public boolean recastAvailable(AbilityRuntime.Cast c){return c.memory().until>c.now();}
     @Override public void recast(AbilityRuntime.Cast c){
         c.memory().until=0;c.buff(getId()+"_recast",0);
+        c.offensiveAction();
         var facing=c.forward(1);
         double step=0;
         for(int i=1;i<=15;i++){

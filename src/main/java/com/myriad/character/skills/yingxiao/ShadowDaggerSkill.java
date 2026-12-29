@@ -78,6 +78,7 @@ public final class ShadowDaggerSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         RoundState round = new RoundState();
         Vec3 eye = c.player.getEyePosition();
         Vec3 look = c.player.getLookAngle();

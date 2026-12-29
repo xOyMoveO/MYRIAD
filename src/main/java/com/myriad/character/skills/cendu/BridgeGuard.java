@@ -56,6 +56,7 @@ public final class BridgeGuard extends CenduSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         Vec3 base = c.player.position();
         Vec3 forward = SpearCombat.aimFlat(c);
         c.memory().point = forward;

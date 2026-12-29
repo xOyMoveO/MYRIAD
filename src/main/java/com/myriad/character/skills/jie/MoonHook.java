@@ -81,6 +81,7 @@ final class MoonHook extends JieRework.Art {
                 return;
             }
             var origin = p.position();
+            c.offensiveAction();
             var start = p.getEyePosition().add(0, -0.2, 0);
             AbilityVisuals.emit(c, 5, start, start.add(dir.scale(HOOK_RANGE)), .52, 0, 8, false);
             AbilityVisuals.arc(c, origin, Math.min(4.8, HOOK_RANGE), 34);
@@ -179,7 +180,7 @@ final class MoonHook extends JieRework.Art {
         boolean targetValid(ServerPlayer p) {
             if (done || lethal || target == null || !target.isAlive() || target.isRemoved() || target.level() != p.level()) return false;
             if (SolitarySky.layer(p) != layer || SolitarySky.layer(target) != layer) return false;
-            if (JieState.hiddenFromLock(target)) return false;
+            if (JieState.hiddenFromLock(target) || !c.canAcquire(target)) return false;
             return p.distanceToSqr(target) <= BLINK_RANGE * BLINK_RANGE;
         }
 
@@ -192,7 +193,7 @@ final class MoonHook extends JieRework.Art {
                 finish(state);
                 return;
             }
-            if (!committed && (now - ready) % 8 == 0) {
+            if (!committed && (now - ready) % 8 == 0 && c.canAcquire(target)) {
                 AbilityVisuals.emit(c, 2, target.position().add(0, .06, 0),
                         target.position().add(c.forward(1)), 1.05, 360, 8, false);
                 SolitarySky.spark(p, target.position().add(0, target.getBbHeight() * .7, 0), ParticleTypes.REVERSE_PORTAL);
@@ -207,6 +208,7 @@ final class MoonHook extends JieRework.Art {
                 return;
             }
             Vec3 from = p.position();
+            c.offensiveAction();
             Vec3 dest = findBehindSpot(p, target);
             Vec3 lookVec = target.getEyePosition().subtract(dest.add(0, p.getEyeHeight(), 0));
             float yaw = lookVec.horizontalDistanceSqr() > 1e-6

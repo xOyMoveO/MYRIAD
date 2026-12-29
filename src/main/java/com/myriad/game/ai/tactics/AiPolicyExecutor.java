@@ -258,6 +258,7 @@ final class AiPolicyExecutor {
         // Motion consumes the submitted keys after combat. On a conflict let that step run,
         // then decide afresh next tick so a retreat or loss of sight can cancel the dash.
         if (plan.alignKeys() && !directionReady(player, plan)) return;
+        if (plan.targeted() && c.enemy() && !AiPerceptionBuilder.mayCommitTarget(player, c.focus().id)) return;
         if (aim != null) {
             double tolerance = c.distance() <= 4 ? 22 : c.farm() != null ? 9
                     : switch (c.difficulty()) { case EASY -> 21; case NORMAL -> 16; case HARD -> 13; };
@@ -341,7 +342,8 @@ final class AiPolicyExecutor {
         var data = PlayerDataProvider.get(player);
         var skill = FirstGroupSkills.node(hero.getId(), data.getPlacementType() - 100);
         boolean valid = skill != null && plan.slot() == skill.slot()
-                && (!c.retreat() || defensive) && (heldTarget == null || c.enemy())
+                && (!c.retreat() || defensive) && (heldTarget == null
+                        || c.enemy() && AiPerceptionBuilder.mayCommitTarget(player, heldTarget))
                 && (heldFarm == null || c.farm() != null);
         boolean landing = skill != null && skill.requiresStandingPoint();
         var result = selection.step(player, c.obs(), actions, c.now(), valid ? aim : null, landing, false,

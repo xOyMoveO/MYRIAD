@@ -42,7 +42,8 @@ public final class CombatImpactFeedback {
     static Target visibleTarget(ServerPlayer viewer, LivingEntity target) {
         if (viewer instanceof AiHeroPlayer || viewer.isSpectator() || !viewer.isAlive()
                 || viewer.level() != target.level() || target.isSpectator()
-                || target.isInvisibleTo(viewer) || target.isInvisible() && !target.isCurrentlyGlowing()
+                || (target.isInvisibleTo(viewer) || target.isInvisible() && !target.isCurrentlyGlowing())
+                    && !VisionSystem.teamTrueSight(viewer, target)
                 || !viewer.level().getServer().isRunning()) return null;
         double distance = viewer.distanceToSqr(target);
         if (!Kind.HERO.visible(distance)) return null;

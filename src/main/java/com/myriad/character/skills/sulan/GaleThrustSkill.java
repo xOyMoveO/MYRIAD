@@ -222,6 +222,7 @@ public final class GaleThrustSkill extends AbilitySkill {
     }
 
     private static void launchLeg(Cast c, int stage, Vec3 dir, boolean recast, int lockedEyeId, long legSeq) {
+        c.offensiveAction();
         ServerPlayer p = c.player;
         SulanAudio.play(p, "dash" + stage, 0.58f, 1.0f, false);
         boolean[] detonated = {false};

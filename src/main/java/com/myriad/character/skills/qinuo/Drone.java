@@ -18,6 +18,23 @@ final class Drone {
     Phase publishedPhase;
     Vec3 pos = Vec3.ZERO, destination, aim;
     LivingEntity lastTarget;
+    private LivingEntity pendingTarget;
+    private long revealedUntil;
+
+    void disclose(QinuoState s) {
+        if (placed() && VisionSystem.tactical(s.p)) {
+            revealedUntil = s.now() + VisionSystem.COMBAT_REVEAL_TICKS;
+            publishedPhase = null; // publish even if the normal three-tick refresh is not due
+        }
+    }
+
+    boolean visibleAt(QinuoState s, ServerPlayer viewer) {
+        if (!com.myriad.character.skills.jie.JieState.together(viewer, s.p)) return false;
+        return viewer == s.p || SkillTargets.sameTeam(viewer, s.p)
+                || (s.now() < revealedUntil ? VisionSystem.canSeeRevealedPosition(viewer, pos)
+                                           : VisionSystem.canSeePosition(viewer, pos));
+    }
+
     long lastHit, landed, fix, over, cool, qReady, wReady, brace;
     double hp, wait, warning;
     boolean manual;
@@ -53,6 +70,8 @@ final class Drone {
             if (s.mode==id+1) s.leave();
             if (s.base!=null) Fortress.collapse(s);
         }
+        pendingTarget = null;
+        revealedUntil = 0;
         phase = next;
         aim = null;
         warning = 0;
@@ -79,7 +98,8 @@ final class Drone {
     void repair() { phase=Phase.ESCORT; hp=3+id; fix=0; }
     boolean canAim(QinuoState s,LivingEntity t) {
         if (!t.isAlive() || t.isSpectator() || !SkillTargets.hostile(s.p,t)
-                || t.isInvisibleTo(s.p) || !VisionSystem.canSee(s.p,t)
+                || (VisionSystem.tactical(s.p) ? !VisionSystem.canLock(s.p,t)
+                                              : t.isInvisibleTo(s.p) || !VisionSystem.canSee(s.p,t))
                 || t instanceof ServerPlayer hero && hero.isCreative()) return false;
         if (LaneSystem.isBuilding(t)) {
             if (!OrbitShot.canFollow(s,t)) return false;
@@ -103,12 +123,14 @@ final class Drone {
         manual = piloted;
         wait = delay(s)+Math.min(0,wait);
         if (id==1) {
+            if (piloted) pendingTarget = null;
             warning = 7;
             AbilityVisuals.beam(s.context(2),pos,at,.045);
             OrbitView.sound(s,pos,"charge",.36f,1.28f);
         } else shoot(s,at,damage(),true,true);
     }
     void shoot(QinuoState s,Vec3 at,double scale,boolean energy,boolean regularFire) {
+        disclose(s);
         var c = s.context(2);
         OrbitView.sound(s,pos,id==0?"shot":"rail",id==0?.16f:.44f,id==0?1.32f:1.12f);
         OrbitShot.fire(s,c,pos,at.subtract(pos),range(s),scale,1,0,this,t -> {
@@ -138,7 +160,8 @@ final class Drone {
         if (placed() && s.p.distanceToSqr(pos)>784) recall(s);
         if (placed() && s.now()%4==0) {
             for (var enemy:s.level.getEntitiesOfClass(ServerPlayer.class,box().inflate(5))) {
-                if (enemy.distanceToSqr(pos)<=25 && SkillTargets.enemy(s.p,enemy) && !enemy.isInvisible()
+                if (enemy.distanceToSqr(pos)<=25 && SkillTargets.enemy(s.p,enemy) && (VisionSystem.tactical(s.p)
+                        ? VisionSystem.canLock(s.p, enemy) : !enemy.isInvisible())
                         && OrbitShot.clear(s,pos,enemy.getEyePosition())) { s.alarm=id==0?-1:1; break; }
             }
         }
@@ -154,11 +177,16 @@ final class Drone {
                 if (id==1) s.lesson(1);
             }
         }
-        if (!available(s)) { warning=0; return; }
+        if (!available(s)) { warning=0; pendingTarget=null; return; }
         wait=wait>0?wait-rate:0;
         if (warning>0) {
             warning-=rate;
-            if (warning<=0 && (!manual || s.mode==2)) shoot(s,aim,damage(),true,true);
+            if (warning<=0) {
+                if (manual ? s.mode==2 : !VisionSystem.tactical(s.p)
+                        || pendingTarget != null && canAim(s,pendingTarget))
+                    shoot(s,aim,damage(),true,true);
+                pendingTarget=null;
+            }
             return;
         }
         if (s.mode==id+1 || wait>0) return;
@@ -166,6 +194,9 @@ final class Drone {
         var targets=s.level.getEntitiesOfClass(LivingEntity.class,box().inflate(range(s)),t->canAim(s,t));
         if (targets.isEmpty()) { aim=null; return; }
         targets.stream().min(Comparator.<LivingEntity>comparingInt(t->priority(s,t))
-                .thenComparingDouble(t->t.distanceToSqr(pos))).ifPresent(t->fire(s,t.getBoundingBox().getCenter(),false));
+                .thenComparingDouble(t->t.distanceToSqr(pos))).ifPresent(t->{
+                    if (id==1) pendingTarget=t;
+                    fire(s,t.getBoundingBox().getCenter(),false);
+                });
     }
 }

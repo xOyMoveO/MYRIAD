@@ -72,6 +72,7 @@ public final class ClientDataHolder {
                 || data.phaseId() != payload.phaseId() || data.factionId() != payload.factionId()
                 || !java.util.Objects.equals(data.characterId(), payload.characterId()))) {
             TeamSignalClient.reset(); ControlStatusOverlay.reset(); EnemyHealthBars.reset(); DeathRecapStore.clear();
+            com.myriad.client.input.MeleeAssistInput.reset();
             TeamHudOverlay.clear();
             CombatHudOverlay.resetMotion();
             HudOverlay.resetTargetMotion();
@@ -103,7 +104,7 @@ public final class ClientDataHolder {
             HanzeFrostView.start(0);
             KillAnnouncementOverlay.clear();
             DashController.start(0, 0, 0, 0);
-            com.myriad.client.render.FogOfWarClient.update(false, java.util.List.of());
+            FogOfWarClient.reset();
             var mc = Minecraft.getInstance();
             boolean allowLobbyPreview = LobbyClient.snapshot() != null;
             if (mc.gui.screen() != null
@@ -165,7 +166,8 @@ public final class ClientDataHolder {
         pickState = null;
         CombatStatsPanel.reset();
         MatchResultsStore.clear();
-        FogOfWarClient.update(false, java.util.List.of());
+        FogOfWarClient.reset();
+        com.myriad.client.input.MeleeAssistInput.reset();
         DashController.start(0, 0, 0, 0);
         RespawnSpectatorView.reset();
         KillAnnouncementOverlay.clear();

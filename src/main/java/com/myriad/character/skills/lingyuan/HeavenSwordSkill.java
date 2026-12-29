@@ -65,6 +65,7 @@ public final class HeavenSwordSkill extends AbilitySkill {
             c.memory("hand_phase").count = 1;
             SwordVisuals.heavenRelease(c, chopOrigin, forward, chopWidth);
             c.windup(CHOP_TICKS, 0, () -> {
+                c.offensiveAction();
                 LingyuanHandCues.impact(c);
                 SwordVisuals.heavenImpact(c, chopOrigin, forward, chopWidth);
                 Vec3 end = chopOrigin.add(forward.scale(REACH));

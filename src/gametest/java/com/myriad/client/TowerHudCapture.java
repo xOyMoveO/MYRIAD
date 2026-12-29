@@ -1,6 +1,8 @@
 package com.myriad.client;
 
+import com.google.gson.JsonParser;
 import com.myriad.client.render.EnemyHealthBars;
+import com.myriad.client.render.FogOfWarClient;
 import com.myriad.combat.DamageCalc;
 import com.myriad.network.payload.EnemyHealthPayload.Kind;
 import com.myriad.client.state.ClientPreferences.Option;
@@ -8,11 +10,13 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.network.payload.AiLobbyActionPayload;
 import com.myriad.player.PlayerDataProvider;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -66,14 +70,19 @@ final class TowerHudCapture {
             c.waitFor(mc -> ClientDataHolder.phase() == GameManager.Phase.PLAYING, 1300);
             c.runOnClient(mc -> mc.gui.setScreen(null));
             c.waitTicks(28);
-            server.runOnServer(s -> require(player(s).isAlive() && GameManager.get().queuePickOrder().size() == 6,
-                    "need a live participant and five AI"));
+            server.runOnServer(s -> {
+                require(player(s).isAlive() && GameManager.get().queuePickOrder().size() == 6,
+                        "need a live participant and five AI");
+                require(MatchArena.arenaLevel(s) == s.overworld() && GameManager.combatTempo() == MatchTempo.CHERRY_V3,
+                        "expected an overworld match with CHERRY_V3");
+            });
 
             var home = server.computeOnServer(s -> GameManager.get().factionOf(player(s)));
             var foe = home == Faction.GUARDIAN ? Faction.DESTRUCTION : Faction.GUARDIAN;
             System.out.println("[TOWER] PLAYING, human on "+home+", seats="+server.computeOnServer(s -> GameManager.get().queuePickOrder().size()));
             faceAlly(c);
             c.takeScreenshot("tower-team");
+            if ("frontline".equals(System.getenv("MYRIAD_TOWER_CAPTURE"))) captureBrush(c, server);
             view(c, server, home, 15, "ally");
             // The 4-block baseline grazes the tower's hitbox. Then look down at the pavement.
             view(c, server, home, 4, "close");
@@ -110,6 +119,32 @@ final class TowerHudCapture {
             AiLobbyManager.setRngForTest(null);
             c.runOnClient(mc -> Option.UI_MODE.set(mode));
         }
+    }
+
+    /** Actual distributed terrain, real hero and five AI. Keep the first wave out of this sight check. */
+    private static void captureBrush(ClientGameTestContext c, TestServerContext server) {
+        server.runOnServer(s -> player(s).teleportTo(s.overworld(), -69.5, 81, -36.5,
+                Set.of(), 144, 10, true));
+        c.waitTicks(16);
+        for (int scale : new int[]{2, 4, 3}) {
+            c.runOnClient(mc -> {
+                mc.options.guiScale().set(scale);
+                mc.resizeGui();
+            });
+            c.waitTicks(6);
+            c.runOnClient(mc -> {
+                var fog = FogOfWarClient.view();
+                require(fog.enabled() && fog.brushes().size() == 6 && fog.brushState() == 0,
+                        "expected six real patches and observer outside cover");
+                FrontlineMinimap.measure(mc, scale, false);
+            });
+            c.takeScreenshot("frontline-world-gui-" + scale);
+        }
+        server.runOnServer(s -> player(s).teleportTo(s.overworld(), -72.5, 81, -40.5,
+                Set.of(), 144, 4, true));
+        c.waitTicks(12);
+        c.runOnClient(mc -> require(FogOfWarClient.view().brushState() == 1, "concealed inside the western grove"));
+        c.takeScreenshot("frontline-world-concealed");
     }
 
     private static void faceAlly(ClientGameTestContext c) {
@@ -173,6 +208,13 @@ final class TowerHudCapture {
             var p=player(s);
             var t=LaneSystem.activeUnitSnapshots().stream().filter(u -> u.faction()==side && u.kind().equals("TOWER") && u.tier()==1)
                     .findFirst().orElse(null);
+            if (t != null) {
+                var actor = s.overworld().getEntity(t.id());
+                System.out.println("[TOWER] " + name + " eye=" + (actor != null && p.hasLineOfSight(actor))
+                        + " base=" + com.myriad.game.lane.VisionSystem.canSeePosition(p, t.pos())
+                        + " receipt=" + com.myriad.game.lane.VisionSystem.healthSnapshot(p).entries()
+                        .stream().anyMatch(row -> row.playerId().equals(t.id())));
+            }
             System.out.println("[TOWER] "+name+" server="+t+" player="+p.position()+" hp="+p.getHealth());
             if (name.equals("destroyed")) {
                 require(t == null, "tower still standing after lethal test damage");
@@ -213,17 +255,24 @@ final class TowerHudCapture {
     private static void require(boolean value,String msg) { if(!value)throw new AssertionError(msg); }
 
     private static Path unpack(Path saves) {
-        var zip = Path.of("../maps/cherry-rift-frontline/3v3-scaled/cherry-rift-frontline-3v3-90pct.zip");
+        boolean frontline = "frontline".equals(System.getenv("MYRIAD_TOWER_CAPTURE"));
+        var base = Path.of("../maps/cherry-rift-frontline").resolve(frontline ? "3v3-frontline" : "3v3-scaled");
+        var zip = base.resolve(frontline ? "cherry-rift-frontline-3v3.zip" : "cherry-rift-frontline-3v3-90pct.zip");
+        String prefix = frontline ? "Cherry_Rift_3v3_Frontline/" : "Cherry_Rift_3v3_90pct/";
         try {
+            String expected = frontline
+                    ? JsonParser.parseString(Files.readString(base.resolve("release.json"))).getAsJsonObject()
+                            .get("zipSha256").getAsString()
+                    : "2b23b1f86bf2c4849f371fb3e8345cf021755d94c975613a739397627e9342f2";
+            var data = Files.readAllBytes(zip);
             var digest = java.security.MessageDigest.getInstance("SHA-256");
-            var hash = java.util.HexFormat.of().formatHex(digest.digest(Files.readAllBytes(zip)));
-            require(hash.equals("2b23b1f86bf2c4849f371fb3e8345cf021755d94c975613a739397627e9342f2"),
-                    "unrecognized Cherry Rift distribution");
+            var hash = java.util.HexFormat.of().formatHex(digest.digest(data));
+            require(hash.equals(expected), "unrecognized Cherry Rift distribution");
+            System.out.println("[TOWER] archive=" + zip.getFileName() + " sha256=" + hash);
             Files.createDirectories(saves);
             var dest=Files.createTempDirectory(saves, "tower-check-");
-            try (var input = new java.util.zip.ZipInputStream(Files.newInputStream(zip))) {
+            try (var input = new java.util.zip.ZipInputStream(new ByteArrayInputStream(data))) {
                 for (var entry=input.getNextEntry(); entry!=null; entry=input.getNextEntry()) {
-                    String prefix="Cherry_Rift_3v3_90pct/";
                     require(entry.getName().startsWith(prefix),"unexpected archive root");
                     var file=dest.resolve(entry.getName().substring(prefix.length())).normalize();
                     require(file.startsWith(dest),"unexpected archive path");

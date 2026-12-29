@@ -282,7 +282,7 @@ public final class SulanMotion {
         if (mc.isPaused()) return;
         TRACKS.keySet().removeIf(p -> p.level() != mc.level || p.isRemoved() || !holding(p));
         for (var p : mc.level.players()) {
-            if (!holding(p) || p != mc.player && (p.isInvisibleTo(mc.player) || !FogOfWarClient.shouldRenderPlayer(p.getId()))) {
+            if (!holding(p) || !FogOfWarClient.canTrack(p, mc.player)) {
                 continue;
             }
             track(p).advance(p, mc);

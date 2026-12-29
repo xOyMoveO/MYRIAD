@@ -25,7 +25,7 @@ public final class NightAudio {
     public static boolean canHear(ServerPlayer actor, ServerPlayer viewer, Vec3 point) {
         if (viewer.level() != actor.level() || viewer.position().distanceToSqr(point) > 16 * 16) return false;
         if (viewer == actor) return true;
-        if (actor.isInvisible() || !VisionSystem.canSee(viewer, actor)
+        if (actor.isInvisible() && !VisionSystem.teamTrueSight(viewer,actor) || !VisionSystem.canSee(viewer, actor)
                 || !viewer.hasLineOfSight(actor) || !VisionSystem.canSeePosition(viewer, point)) return false;
         return clearLine(viewer, point);
     }
@@ -46,7 +46,7 @@ public final class NightAudio {
 
     static void impact(Cast cast, LivingEntity target, Vec3 at, Night cue) {
         for (var viewer : listeners(cast, at)) {
-            if (!target.isInvisibleTo(viewer) && VisionSystem.canSee(viewer, target) && clearLine(viewer, at)) {
+            if (!VisionSystem.invisibleTo(viewer,target) && VisionSystem.canSee(viewer, target) && clearLine(viewer, at)) {
                 send(viewer, at, cue);
             } else if (viewer == cast.player) {
                 personal(cast, cue);

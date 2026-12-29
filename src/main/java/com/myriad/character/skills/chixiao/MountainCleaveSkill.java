@@ -79,6 +79,7 @@ public final class MountainCleaveSkill extends AbilitySkill {
     }
 
     private void strike(Cast cast, Vec3 facing) {
+        cast.offensiveAction();
         AbilityVisuals.cancelSkill(cast);
         WeaponPosePayload.aimed(cast.player, Move.CLEAVE, 7, facing);
         WarSpiritHandCues.cast(cast);

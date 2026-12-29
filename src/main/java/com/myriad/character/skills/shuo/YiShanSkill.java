@@ -22,6 +22,7 @@ public final class YiShanSkill extends AbilitySkill {
     @Override public boolean canRelease(AbilityRuntime.Cast c){return c.data.getBuff("g1_root")==0;}
     @Override public void release(AbilityRuntime.Cast c){
         if(ShuoCombat.drawn(c.player)){
+            c.offensiveAction();
             ShuoCombat.cut(c,com.myriad.network.payload.ShuoViewPayload.FLASH,7);
             float amount=TAILWIND.value(c);
             c.actionDash(c.forward(DRAWN_RANGE),DRAWN_DASH_TICKS,1.0,(t,first)->{if(ShuoCombat.physicalHit(c,t,amount)){ShuoVisuals.hit(c,t);c.slow(t,DRAWN_SLOW,SLOW_TICKS);ShuoBladeMarks.extend(c.player,t.getUUID(),true);}},()->{},false,false);

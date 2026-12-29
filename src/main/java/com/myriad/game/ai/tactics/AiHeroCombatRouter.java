@@ -393,6 +393,17 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 }
             }
         }
+        // Only veto a new offensive lock. Keep the delayed aim and steering unchanged,
+        // allow point-only blind casts, and leave already launched attacks to their skills.
+        if (executor == null && hasSight && farm == null && support == null
+                && !AiPerceptionBuilder.mayCommitTarget(player, focus.id)) {
+            if (selection.active()) {
+                actions.cancelPlacement(player);
+                selection.reset();
+            }
+            cancelBow(player, actions);
+            return;
+        }
         if (selection.active()) {
             confirmPlacement(player, obs, actions, now);
             return;

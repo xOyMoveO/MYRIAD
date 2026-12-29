@@ -56,6 +56,7 @@ public final class DelayedNeedleSkill extends KehengSkill {
             return true;
         }, () -> KehengVisuals.finish(c, windupVisual));
         c.windup(WINDUP_TICKS, .5f, () -> {
+            c.offensiveAction();
             KehengVisuals.finish(c, windupVisual);
             WeaponPosePayload.play(c.player, Move.NEEDLE, 6);
             launchNeedle(c);

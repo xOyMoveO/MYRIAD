@@ -11,6 +11,7 @@ import com.myriad.game.lane.LaneMinionEntity;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.network.NetworkSetup.MeleeAssistPayload;
+import com.myriad.network.NetworkSetup.BasicAttackPayload;
 import com.myriad.network.Packets;
 import com.myriad.player.PlayerDataProvider;
 import net.fabricmc.api.EnvType;
@@ -32,6 +33,14 @@ public final class MeleeAssistInput {
     private static final int WHIFF_CADENCE_TICKS = 4;
 
     private MeleeAssistInput() {}
+
+    public static void reset() {
+        lastWhiffTick = Integer.MIN_VALUE;
+    }
+
+    public static boolean whiffReady(int tick, int previous) {
+        return tick < previous || (long) tick - previous >= WHIFF_CADENCE_TICKS;
+    }
 
     public static boolean shouldAssist(Minecraft mc) {
         var player = mc.player;
@@ -62,8 +71,9 @@ public final class MeleeAssistInput {
                 || weapon.has(DataComponents.PIERCING_WEAPON) || player.cannotAttackWithItem(weapon, 0)) {
             return false;
         }
-        if (player.tickCount - lastWhiffTick >= WHIFF_CADENCE_TICKS) {
+        if (whiffReady(player.tickCount, lastWhiffTick)) {
             lastWhiffTick = player.tickCount;
+            Packets.sendToServer(new BasicAttackPayload(-1));
             player.swing(InteractionHand.MAIN_HAND, weapon.getAttackAnimation(), false);
         }
         return true;
@@ -74,13 +84,13 @@ public final class MeleeAssistInput {
         if (!(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit)) return shouldAssist(mc);
         var player = mc.player;
         if (!(hit.getEntity() instanceof LivingEntity target) || !target.isAlive() || target.isSpectator()
-                || target.isInvisibleTo(player) || !player.hasLineOfSight(target)
+                || !player.hasLineOfSight(target)
                 || !player.isWithinEntityInteractionRange(target, 0)
                 || target instanceof Player hero && hero.isCreative()) return false;
         if (target instanceof com.myriad.game.lane.DefenseTowerEntity) {
             var name = target.getCustomName();
             var team = ClientDataHolder.faction();
-            return team != null && name != null && name.getContents() instanceof TranslatableContents text
+            return !target.isInvisibleTo(player) && team != null && name != null && name.getContents() instanceof TranslatableContents text
                     && text.getArgs().length > 0 && text.getArgs()[0] instanceof net.minecraft.network.chat.Component faction
                     && !faction.equals(team.displayName());
         }
@@ -88,7 +98,8 @@ public final class MeleeAssistInput {
     }
 
     public static boolean visibleOpponent(LocalPlayer player, LivingEntity target) {
-        if (target.isInvisible() || target.isInvisibleTo(player)) return false;
+        if ((target.isInvisible() || target.isInvisibleTo(player))
+                && !(target instanceof Player && FogOfWarClient.view().detected(target.getId()))) return false;
         boolean practice = player.level().dimension().equals(TrainingGroundMap.KEY);
         if (practice && !TrainingGround.mayPreselectPracticeTarget(player, target)) return false;
         if (target instanceof Player) {

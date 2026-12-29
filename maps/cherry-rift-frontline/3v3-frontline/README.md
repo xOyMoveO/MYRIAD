@@ -1,0 +1,40 @@
+# 樱隙前线 · 双桥与野区
+
+[下载 3v3 对局存档](cherry-rift-frontline-3v3.zip) · [版本与校验值](release.json) · [上一版缩小图](../3v3-scaled/README.md)
+
+中路仍由四座塔和两座水晶把守。双方各有一片庭园和一片工业区。庭园适合从中场离线清野，工业区可以从塔侧进入。六片战术草丛分布在野区岔路和纵深，两座桥都通往东南方的裂隙蟹岛。全图共有 13 个独立的野怪刷新点，四组小野各有两只。
+
+## 打开地图
+
+1. 按[安装说明](../../../README.md#安装与版本要求)准备 Minecraft Java 26.3、Fabric API 和万象，联机双方使用同一构建。新版小地图底图由客户端模组提供。
+2. 将 ZIP 内的 `Cherry_Rift_3v3_Frontline` 文件夹解压到实例的 `saves/`。专服使用该目录作为独立的世界根目录。保留原存档，避免将新地形叠加到旧对局上。
+3. 进入新世界后执行 `/myriad mod on`，用 `/myriad arena` 核对当前模式为 3v3。按默认键 **H** 从大厅排队。六人满员时全员确认，恰有两人或四人时也可提议少人对局。单人可以使用 AI 补位。
+
+本图使用 `cherry_v3`。正式开战后，首波兵线在 0:35 从两端出发，此后每 40 秒一波。小野、中野和裂隙蟹分别在 0:20、0:40、4:00 首刷，死亡后各等 75、100、240 秒重生。摧毁敌方水晶获胜。
+
+## 核对发行版本
+
+[根目录模式](myriad_arena_selection.json)和[六份场地配置](myriad_arenas/3v3/)与发行存档配套。ZIP 只含主世界地形、必要的世界文件、地图资源包和场地配置，不含玩家档案、实体存档或历史检查点。
+
+从仓库根目录运行下面的命令。`WORLD` 指向刚解包、尚未进游戏的世界目录。第一条命令返回的完整 `mapSha256` 应与 [release.json](release.json) 相同。它覆盖六份规范化配置和地图范围内的 374 个区块。整个下载文件用 `zipSha256` 校验，存档内的 `resourcepacks/resources.zip` 用 `resourcePackSha256` 校验。
+
+```sh
+uv run tools/arena-check/prepare_ai_map.py --world "$WORLD" --inspect
+uv run tools/arena-check/frontline_minimap.py --world "$WORLD" --check
+uv run tools/arena-check/test_package_cherry_scaled.py
+```
+
+第二条命令把[新版底图](../../../src/main/resources/assets/myriad/textures/gui/minimap/maps/cherry_rift_frontline_3v3_v3.png)逐像素对照地形和配置。第三条检查新旧地图、双桥与崖口、草区、1,064 处兵线净空、营地、建筑攻击视线及重新打包后的导入指纹。实际对局还要检查两座桥的通行与撤退、草丛视野和兵线交战。
+
+## 重制与复验
+
+[地形制作脚本](../../../tools/arena-check/build_cherry_frontline.py)读取支持的原版缩小图，在新目录生成施工副本。[路线与设施坐标](../../../tools/arena-check/cherry_frontline.json)和六份配置须对应同一版地形。以下命令中的 `SOURCE` 指原始缩小图，`STAGING`、`OUTPUT` 和 `MANIFEST` 分别指尚不存在的施工目录、输出 ZIP 和校验文件，均放在源世界以外。
+
+```sh
+uv run --python 3.12 --with nbtlib==2.0.4 --with "numpy>=2" tools/arena-check/build_cherry_frontline.py "$SOURCE" "$STAGING"
+uv run tools/arena-check/package_cherry_scaled.py --frontline "$STAGING" "$OUTPUT" --manifest "$MANIFEST"
+```
+
+若修改地形，先同步场地配置，再用 `uv run tools/arena-check/frontline_minimap.py --world "$STAGING"` 重新导出底图。发行时将新 ZIP 和对应的 `release.json` 一起更新，重新解包后再按上节核对指纹与底图。新旧世界的区块状态编码可能不同，重新制作的副本应以实际生成的指纹配对。打包器会再次解包比对施工副本和发行包的地图指纹。
+
+导出本图[平衡快照](../../../docs/balance/snapshot.md)时使用 `./gradlew exportBalanceSnapshot -PbalanceMap=3v3-frontline`，配套构建和成对测试沿用同一参数。经济回放指定 `--arena-3v3 "$WORLD/myriad_arenas/3v3"`。防御塔画面复验使用 `MYRIAD_TOWER_CAPTURE=frontline python tools/mcpfabric/dev-session.py smoke`，从本目录 ZIP 解包到一次性世界。旧图复验仍可用 `MYRIAD_TOWER_CAPTURE=1`。

@@ -152,7 +152,7 @@ public final class InkHeldView {
                 || !ClientDataHolder.modEnabled() || !s.getMainHandItemStack().is(ModItems.ZHENQI.get())
                 || !(mc.level.getEntity(a.id) instanceof AbstractClientPlayer p) || !p.isAlive()
                 || p.isSwimming() || p.isFallFlying() || p.isUsingItem()
-                || (p != mc.player && (p.isInvisibleTo(mc.player) || !FogOfWarClient.shouldRenderPlayer(a.id)))) {
+                || !FogOfWarClient.canTrack(p, mc.player)) {
             return null;
         }
         return p;

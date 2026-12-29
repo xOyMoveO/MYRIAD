@@ -30,12 +30,12 @@ public final class OrbitDevices {
     public static List<Vec3> visibleEmplacements(ServerPlayer viewer, ServerPlayer owner) {
         var s = QinuoState.ACTIVE.get(owner.getUUID());
         if (s == null || s.p != owner || s.suit != null || !s.guns[0].placed() && !s.guns[1].placed()
-                || !enemy(viewer, s) || !VisionSystem.canSee(viewer, owner)) return List.of();
+                || !enemy(viewer, s) || !VisionSystem.tactical(viewer) && !VisionSystem.canSee(viewer, owner)) return List.of();
         var points = new ArrayList<Vec3>();
         for (var gun : s.guns) {
             if (gun.placed() && gun.publishedPhase == Drone.Phase.PLACED
                     && viewer.distanceToSqr(gun.pos) <= VisionSystem.PLAYER_VISION_RADIUS * VisionSystem.PLAYER_VISION_RADIUS
-                    && VisionSystem.canSeePosition(viewer, gun.pos)
+                    && gun.visibleAt(s,viewer)
                     && s.level.clip(new ClipContext(viewer.getEyePosition(), gun.pos, ClipContext.Block.COLLIDER,
                             ClipContext.Fluid.NONE, viewer)).getType() == HitResult.Type.MISS) {
                 points.add(gun.pos);
@@ -71,6 +71,7 @@ public final class OrbitDevices {
         Vec3 from=p.getEyePosition();
         Vec3 to=ProjectileBasicAttack.clip(p,from,from.add(p.getLookAngle().scale(p.entityInteractionRange()))).end();
         if (segment(p,from,to,.22,1,UUID.randomUUID(),true)==null) return false;
+        com.myriad.combat.BasicAttackSystem.released(p);
         p.resetAttackStrengthTicker();
         p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,p.getMainHandItem().getAttackAnimation(),false);
         return true;

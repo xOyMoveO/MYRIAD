@@ -69,6 +69,7 @@ public final class HeavenFireSeaSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         boolean wasOverheat = FurnaceHeat.isOverheated(c.player);
         boolean wasRedBlade = FurnaceHeat.isRedBlade(c.player);
         if (wasOverheat || wasRedBlade) {

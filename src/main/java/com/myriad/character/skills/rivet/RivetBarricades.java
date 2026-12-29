@@ -515,6 +515,7 @@ public final class RivetBarricades {
         if (!attacker.isWithinEntityInteractionRange(interaction, 0.5) || !attacker.hasLineOfSight(interaction)) {
             return true;
         }
+        com.myriad.combat.BasicAttackSystem.released(attacker);
         attacker.resetAttackStrengthTicker();
         attacker.swing(InteractionHand.MAIN_HAND, attacker.getMainHandItem().getAttackAnimation(), false);
         registerHit(matched, attacker, "melee:" + attacker.getUUID() + ":" + attacker.level().getGameTime());
@@ -553,6 +554,7 @@ public final class RivetBarricades {
             }
         }
         if (best == null) return false;
+        com.myriad.combat.BasicAttackSystem.released(attacker);
         attacker.resetAttackStrengthTicker();
         attacker.swing(InteractionHand.MAIN_HAND, attacker.getMainHandItem().getAttackAnimation(), false);
         registerHit(best, attacker, "melee:" + attacker.getUUID() + ":" + attacker.level().getGameTime());

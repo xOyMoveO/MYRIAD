@@ -158,8 +158,7 @@ final class NetworkClientSetup {
         ClientPlayNetworking.registerGlobalReceiver(VeinStatusPayload.TYPE,
                 (payload, context) -> com.myriad.client.hud.HudOverlay.setVeinStatus(payload));
         ClientPlayNetworking.registerGlobalReceiver(FogVisibilityPayload.TYPE,
-                (payload, context) -> com.myriad.client.render.FogOfWarClient.update(
-                payload.enabled(), payload.visiblePlayerIds()));
+                (payload, context) -> com.myriad.client.render.FogOfWarClient.update(payload));
         ClientPlayNetworking.registerGlobalReceiver(DamageFloatPayload.TYPE,
                 (payload, context) -> com.myriad.client.overlay.DamageFloater.add(
                 payload.dmgType(), payload.amount(), payload.crit(),

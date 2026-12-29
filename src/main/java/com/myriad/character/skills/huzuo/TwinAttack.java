@@ -45,6 +45,7 @@ final class TwinAttack {
         r.remaining=20/Math.max(.1,s.p.getAttributeValue(ModAttributes.ATTACK_SPEED));
         boolean third=r.count==2;
         boolean hidden=s.ambush>s.now();
+        com.myriad.combat.BasicAttackSystem.released(s.p);
         s.reveal();
         s.p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,s.p.getMainHandItem().getAttackAnimation(),false);
         Move basicMove = third ? Move.FINAL : (r.count == 1 ? Move.SECOND : Move.FIRST);

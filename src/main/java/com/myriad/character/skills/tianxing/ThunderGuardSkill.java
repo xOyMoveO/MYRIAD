@@ -57,6 +57,7 @@ public final class ThunderGuardSkill extends ThunderSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         ThunderSkillPresentation.play(c, ThunderSkillViewPayload.GUARD, 14);
         c.buff("g1_guard15", GUARD_TICKS);
         c.buff(getId(), GUARD_TICKS);

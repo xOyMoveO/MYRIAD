@@ -53,7 +53,7 @@ public final class ShadowExecutionSkill extends AbilitySkill {
             warning.stop();
             resolved[0]=true;
             if(!target.isAlive()||target.isRemoved()||target.level()!=c.player.level()
-                    ||!SkillTargets.enemy(c.player,target)||!VisionSystem.canSee(c.player,target)||target.isInvisibleTo(c.player)
+                    ||!SkillTargets.enemy(c.player,target)||!VisionSystem.canLock(c.player,target)
                     ||target.distanceToSqr(c.player)>64||!c.player.hasLineOfSight(target)
                     ||c.data.getBuff("g1_root")>0||c.data.getBuff("g1_stun")>0){NightAudio.personal(c, CANCEL);NightSkillPresentation.cancel(c);return;}
             Vec3 at=ShadowBehindLanding.find(c.player,target);
@@ -68,6 +68,7 @@ public final class ShadowExecutionSkill extends AbilitySkill {
                 NightSkillPresentation.cancel(c);return;
             }
             c.player.setDeltaMovement(Vec3.ZERO);c.player.syncVelocity=true;c.player.resetFallDistance();
+            c.offensiveAction();
             ShadowClones.Clone ultClone = ShadowClones.spawnUltimate(c.player, from, cloneFacing);
             var m = c.memory();
             m.count = ultClone.id();

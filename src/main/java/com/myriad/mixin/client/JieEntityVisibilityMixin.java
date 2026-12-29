@@ -1,6 +1,7 @@
 package com.myriad.mixin.client;
 
 import com.myriad.client.state.JieHearing;
+import com.myriad.client.render.FogOfWarClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -17,8 +18,9 @@ abstract class JieEntityVisibilityMixin {
             float partialTick, CallbackInfoReturnable<Boolean> cir) {
         if (entity == Minecraft.getInstance().player) return;
         if (JieHearing.active() || (com.myriad.client.ClientDataHolder.buffTicks("jie_duel") > 0
-                && !(entity instanceof net.minecraft.world.entity.player.Player)) || entity instanceof net.minecraft.world.entity.player.Player
-                && !com.myriad.client.render.FogOfWarClient.shouldRenderPlayer(entity.getId()))
+                && !(entity instanceof net.minecraft.world.entity.player.Player))
+                || FogOfWarClient.hiddenActor(entity)
+                || entity instanceof net.minecraft.world.entity.Display.ItemDisplay shell && FogOfWarClient.hiddenShell(shell))
             cir.setReturnValue(false);
     }
 }

@@ -50,7 +50,7 @@ final class Opening extends HuzuoRework.Art {
         }
         void tick() {
             if (!s.partnerAlive() || s.actor.controlled() || s.controlled() || !c.enemy(target)
-                    || !s.p.hasLineOfSight(target) || !s.actor.hasLineOfSight(target) || target.position().distanceToSqr(origin)>9) {
+                    || phase==0 && !c.canAcquire(target) || !s.p.hasLineOfSight(target) || !s.actor.hasLineOfSight(target) || target.position().distanceToSqr(origin)>9) {
                 s.show=null;
                 return;
             }
@@ -60,6 +60,11 @@ final class Opening extends HuzuoRework.Art {
                 c.slow(target,35,20);
             }
             if (progress<10*(phase+1)) return;
+            if (phase==0) {
+                c.offensiveAction();
+                if (com.myriad.game.lane.VisionSystem.tactical(s.p))
+                    com.myriad.game.lane.VisionSystem.revealCombatant(s.actor);
+            }
             if (phase==2 && !flank(s,target)) { s.show=null; return; }
             if (phase==1) {
                 var to=target.position().add(back.scale(1.4));

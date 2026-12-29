@@ -121,6 +121,7 @@ public final class MeasureTide extends CenduSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         AbilityVisuals.cancelSkill(c);
         Vec3 aim = c.memory("input").until!=0 ? c.player.getLookAngle() : c.memory().point;
         double ratio = chargeRatio(c);

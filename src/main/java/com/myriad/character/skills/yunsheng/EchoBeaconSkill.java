@@ -77,6 +77,7 @@ public final class EchoBeaconSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         Vec3 at = c.point;
         var hit = new HashSet<UUID>();
         Vec3 facing = c.forward(1);

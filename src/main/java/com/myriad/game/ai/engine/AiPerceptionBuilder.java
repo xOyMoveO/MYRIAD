@@ -45,6 +45,7 @@ import com.myriad.registry.ModItems;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -70,6 +71,7 @@ public final class AiPerceptionBuilder {
         MinecraftServer server = level.getServer();
         GameManager gm = GameManager.get();
         Faction myFaction = seat.faction();
+        boolean tactical = VisionSystem.tactical(self);
         PlayerData selfData = PlayerDataProvider.get(self);
         BlockPos ownFountainPos = LaneSystem.fountainPoint(myFaction);
         BlockPos enemyFountainPos = LaneSystem.fountainPoint(opposite(myFaction));
@@ -138,18 +140,21 @@ public final class AiPerceptionBuilder {
             if (alive) aliveEnemyCount++;
             else if (remaining > 0) minEnemyRespawn = Math.min(minEnemyRespawn, remaining);
             if (!alive) continue;
-            // Each hero is unique. Costumes are position-gated even if the owner is hidden,
-            // whereas OrbitView also requires visibility of the caster for its broadcast.
+            // A deployed cannon or a paper actor has its own publication rules.
+            // Seeing its position never identifies a hidden operator.
             if (otherType == CharacterType.HUZUO) actors = TwinState.visibleActors(self, other);
-            if (!isFairlyVisibleEnemy(self, other)) continue;
             if (otherType == CharacterType.QINUO) emplacements = OrbitDevices.visibleEmplacements(self, other);
+            if (!isFairlyVisibleEnemy(self, other, tactical)) continue;
 
             // Fog and brush visibility can come from a teammate or ward. Only a personal
             // sightline permits reading the body, health bar and control icons.
             boolean direct = EnemyHealthPayload.Kind.HERO.visible(self.distanceToSqr(other))
                     && self.hasLineOfSight(other);
-            if (!direct && !VisionSystem.seesObjective(level, myFaction, other.getEyePosition())) continue;
-            boolean identified = direct && !other.isInvisibleTo(self) && !other.hasEffect(MobEffects.INVISIBILITY);
+            // Tactical canSee already verifies a source ray and the correct brush, including
+            // combat reveal and team detection. A position check would erase those exceptions.
+            if (!tactical && !direct && !VisionSystem.seesObjective(level, myFaction, other.getEyePosition())) continue;
+            boolean identified = direct && (tactical ? VisionSystem.canLock(self, other)
+                    : !other.isInvisibleTo(self) && !other.hasEffect(MobEffects.INVISIBILITY));
             boolean controlled = false;
             if (identified && EnemyHealthPayload.inRange(self.distanceToSqr(other))) {
                 var controls = ControlStatusSystem.controls(other);
@@ -208,7 +213,10 @@ public final class AiPerceptionBuilder {
                 objectives, List.copyOf(camps), List.copyOf(barriers),
                 List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues), ownerHints(self, selfData),
                 actors, emplacements, TeamSignals.ordersFor(self), self.aiConnection().warnings().observe(self, visibleEnemies, now),
-                self.aiConnection().benefits().observe(self, now));
+                self.aiConnection().benefits().observe(self, now), tactical
+                        ? new AiObservation.Scouting(VisionSystem.brushInfos(),
+                                TacticalSupplySystem.wardPositions(level, myFaction), TacticalSupplySystem.detectedDevices(self))
+                        : AiObservation.Scouting.NONE);
     }
 
     private static OwnerHints ownerHints(AiHeroPlayer p, PlayerData data) {
@@ -374,11 +382,16 @@ public final class AiPerceptionBuilder {
     }
 
     private static List<AiObservation.ObjectiveView> objectives(ServerLevel level, AiHeroPlayer self, Faction myFaction) {
-        // The minimap shows both waves and surviving structures. A distant marker does not
-        // disclose a last-hit window or the identity of someone fighting under a remote tower.
+        // A tower can reveal map terrain without revealing a wave. Match MapSystem's
+        // team marker test at the minion's eye; a marker never grants a last-hit prompt.
+        boolean tactical = VisionSystem.tactical(self);
         List<AiObservation.ObjectiveView> objectives = new ArrayList<>();
         for (var unit : LaneSystem.activeUnitSnapshots()) {
             boolean building = "TOWER".equals(unit.kind()) || "CRYSTAL".equals(unit.kind());
+            if (tactical && !building && unit.faction() != myFaction) {
+                var actor = level.getEntity(unit.id());
+                if (actor == null || !VisionSystem.seesObjective(level, myFaction, actor.getEyePosition())) continue;
+            }
             double distanceSquared = self.distanceToSqr(unit.pos());
             boolean nearby = building ? distanceSquared <= VisionSystem.PLAYER_VISION_RADIUS * VisionSystem.PLAYER_VISION_RADIUS
                     : EnemyHealthPayload.Kind.MINION.visible(distanceSquared);
@@ -478,7 +491,17 @@ public final class AiPerceptionBuilder {
                 && VisionSystem.canSeePosition(self, pos) && clearRay(level, self, pos);
     }
 
-    private static boolean isFairlyVisibleEnemy(AiHeroPlayer viewer, ServerPlayer enemy) {
+    /** Commit-time veto for a released lock. Never feed live coordinates back to the brain. */
+    public static boolean mayCommitTarget(AiHeroPlayer player, UUID id) {
+        if (id == null) return false;
+        if (!VisionSystem.tactical(player)) return true;
+        var target = AiMatchRuntime.resolveHero(player.level().getServer(), id);
+        return target != null && VisionSystem.canLock(player, target)
+                && GameManager.get().factionOf(target) != GameManager.get().factionOf(player);
+    }
+
+    private static boolean isFairlyVisibleEnemy(AiHeroPlayer viewer, ServerPlayer enemy, boolean tactical) {
+        if (tactical) return VisionSystem.canSee(viewer, enemy) && !VisionSystem.invisibleTo(viewer, enemy);
         // True sight and traps publish a glow on the revealed target. Do not derive the position
         // from a private radius check before the reveal actually takes place.
         if (!VisionSystem.canSee(viewer, enemy)) return false;

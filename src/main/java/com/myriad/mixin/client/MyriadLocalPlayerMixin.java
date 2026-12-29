@@ -2,6 +2,10 @@ package com.myriad.mixin.client;
 
 import com.myriad.MyriadClient;
 import com.myriad.client.state.SkillChargeClient;
+import com.myriad.client.render.FogOfWarClient;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import java.util.function.Predicate;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -10,6 +14,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 public abstract class MyriadLocalPlayerMixin {
+    // Filter only the crosshair. Mutating isPickable() also changes projectile collision tests.
+    @ModifyExpressionValue(method="raycastHitResult", at=@At(value="FIELD",
+            target="Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"))
+    private Predicate<Entity> myriad$visibleAttackRange(Predicate<Entity> original) {
+        return FogOfWarClient.crosshair(original);
+    }
+
+    @ModifyExpressionValue(method="pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;",
+            at=@At(value="FIELD",
+            target="Lnet/minecraft/world/entity/EntitySelector;CAN_BE_PICKED:Ljava/util/function/Predicate;"))
+    private static Predicate<Entity> myriad$visibleCrosshair(Predicate<Entity> original) {
+        return FogOfWarClient.crosshair(original);
+    }
+
     @Inject(method="moveTowardsClosestSpace",at=@At("HEAD"),cancellable=true)
     private void myriad$insideRift(double x, double z, CallbackInfo ci) {
         if (com.myriad.client.state.JieHearing.active()) ci.cancel();

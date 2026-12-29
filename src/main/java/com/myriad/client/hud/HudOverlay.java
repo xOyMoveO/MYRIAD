@@ -492,6 +492,13 @@ public class HudOverlay implements HudElement {
             return;
         }
         var sample = EnemyHealthBars.visible(living);
+        // Do not fall back to raw player health when the observer's sample is withdrawn.
+        if (com.myriad.client.render.FogOfWarClient.hiddenActor(living)
+                || living instanceof net.minecraft.world.entity.player.Player && sample == null) {
+            targetEntityId = -1;
+            resetTargetMotion();
+            return;
+        }
         boolean managed = EnemyHealthBars.managed(living);
         if (managed && (sample == null || sample.kind() != com.myriad.network.payload.EnemyHealthPayload.Kind.BOSS
                 && sample.kind() != com.myriad.network.payload.EnemyHealthPayload.Kind.DUMMY)) return;
@@ -833,13 +840,27 @@ public class HudOverlay implements HudElement {
     /** 屏幕右上角：技能附加效果以对应技能图标 + 剩余时间显示；非技能增益保留文字显示。 */
     private void renderBuffs(GuiGraphicsExtractor gui, Font font, boolean stripDrawn) {
         java.util.Map<String, Integer> buffs = ClientDataHolder.buffs();
-        if (buffs.isEmpty()) {
-            return;
-        }
         int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth();
         int sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
         int x = sw - 6;
         int y = HudGeometry.buffsY(sw,sh);
+        int state = com.myriad.client.render.FogOfWarClient.view().brushState();
+        String key = switch (state) {
+            case 1 -> "hud.myriad.brush.concealed";
+            case 2 -> "hud.myriad.brush.revealed";
+            case 3 -> "hud.myriad.brush.stealth";
+            default -> null;
+        };
+        if (key != null && ClientDataHolder.canFight() && !Minecraft.getInstance().player.isSpectator()) {
+            var label = Component.translatable(key);
+            int color = state == 2 ? 0xFFFFB978 : state == 3 ? 0xFFC2BAFF : 0xFFA8EFC0;
+            int left = x - font.width(label) - 6;
+            gui.fill(left - 4, y, x, y + 14, 0xC0122026);
+            gui.fill(left - 4, y, left - 2, y + 14, color);
+            gui.text(font, label, left + 2, y + 3, color);
+            y += 17;
+        }
+        if (buffs.isEmpty()) return;
         CharacterType type = CharacterType.byId(ClientDataHolder.get().characterId());
         for (java.util.Map.Entry<String, Integer> entry : buffs.entrySet()) {
             // The tactical map defers its warnings until after this pass. Never reuse last frame's badge list.

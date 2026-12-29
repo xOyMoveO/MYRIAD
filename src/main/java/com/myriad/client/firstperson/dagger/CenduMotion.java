@@ -134,7 +134,7 @@ public final class CenduMotion {
         if (mc.isPaused()) return;
         tracks.keySet().removeIf(p -> p.level()!=mc.level || p.isRemoved() || !holding(p));
         for (var p : mc.level.players()) {
-            if (!holding(p) || p != mc.player && (p.isInvisibleTo(mc.player) || !FogOfWarClient.shouldRenderPlayer(p.getId()))) continue;
+            if (!holding(p) || !FogOfWarClient.canTrack(p, mc.player)) continue;
             track(p).advance(p,mc);
         }
     }

@@ -89,6 +89,7 @@ public final class SunsetLine extends LuoxiaSkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         var aim = c.memory("aim");
         Vec3 direction = aim.point == null ? c.player.getLookAngle() : aim.point;
         aim.point = null;

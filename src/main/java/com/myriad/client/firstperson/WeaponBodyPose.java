@@ -51,7 +51,7 @@ public final class WeaponBodyPose {
     private static boolean visible(LivingEntity e) {
         var mc=Minecraft.getInstance();
         return e.level()==mc.level && !e.isRemoved() && e.isAlive() && !e.isSpectator() && mc.player!=null
-                && (mc.player==e || !e.isInvisibleTo(mc.player) && FogOfWarClient.shouldRenderPlayer(e.getId()));
+                && FogOfWarClient.canTrack(e, mc.player);
     }
     private static boolean valid(Track t) {
         return visible(t.entity) && t.entity.getMainHandItem().is(t.weapon) && ClientDataHolder.modEnabled();

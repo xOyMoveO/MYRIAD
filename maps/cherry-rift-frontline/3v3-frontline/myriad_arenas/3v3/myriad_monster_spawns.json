@@ -1,0 +1,95 @@
+{
+  "points": [
+    {
+      "id": "west_garden_hare_1",
+      "type": "cherry_frost_hare",
+      "x": -46,
+      "y": 81,
+      "z": -23
+    },
+    {
+      "id": "west_garden_hare_2",
+      "type": "cherry_frost_hare",
+      "x": -51,
+      "y": 81,
+      "z": -17
+    },
+    {
+      "id": "west_garden_jade_beast",
+      "type": "cherry_jade_beast",
+      "x": -100,
+      "y": 81,
+      "z": -58
+    },
+    {
+      "id": "west_industry_walker",
+      "type": "cherry_heavy_walker",
+      "x": -110,
+      "y": 81,
+      "z": 70
+    },
+    {
+      "id": "west_industry_scout_1",
+      "type": "cherry_scout_bot",
+      "x": -67,
+      "y": 81,
+      "z": 75
+    },
+    {
+      "id": "west_industry_scout_2",
+      "type": "cherry_scout_bot",
+      "x": -70,
+      "y": 81,
+      "z": 82
+    },
+    {
+      "id": "east_industry_scout_1",
+      "type": "cherry_scout_bot",
+      "x": 67,
+      "y": 81,
+      "z": -75
+    },
+    {
+      "id": "east_industry_scout_2",
+      "type": "cherry_scout_bot",
+      "x": 70,
+      "y": 81,
+      "z": -82
+    },
+    {
+      "id": "east_industry_walker",
+      "type": "cherry_heavy_walker",
+      "x": 110,
+      "y": 81,
+      "z": -70
+    },
+    {
+      "id": "east_garden_hare",
+      "type": "cherry_frost_hare",
+      "x": 46,
+      "y": 81,
+      "z": 23
+    },
+    {
+      "id": "east_garden_fox",
+      "type": "cherry_dusk_fox",
+      "x": 51,
+      "y": 81,
+      "z": 17
+    },
+    {
+      "id": "east_garden_jade_beast",
+      "type": "cherry_jade_beast",
+      "x": 98,
+      "y": 81,
+      "z": 45
+    },
+    {
+      "id": "boss_island_rift_crab",
+      "type": "cherry_rift_crab",
+      "x": 29,
+      "y": 81,
+      "z": 46
+    }
+  ]
+}

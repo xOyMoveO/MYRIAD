@@ -37,6 +37,7 @@ public final class SpiritWindMarkSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         Vec3 aim = c.player.getLookAngle();
         Vec3 direction = aim.lengthSqr() < 1.0E-8 ? c.forward(1) : aim.normalize();
         WindCastCues.release(c, direction);

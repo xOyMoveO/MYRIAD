@@ -53,6 +53,7 @@ public final class ReturningWindBladeSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         WindCastCues.release(c);
         SulanAudio.play(c.player, "return_throw", 0.58f, 1.0f, false);
         Vec3 aim = c.player.getLookAngle();

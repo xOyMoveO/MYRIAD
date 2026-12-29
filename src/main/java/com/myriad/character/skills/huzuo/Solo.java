@@ -122,11 +122,11 @@ public final class Solo {
     }
     boolean canCast() {
         return !s.wei || killer instanceof ServerPlayer hero && hero.isAlive() && hero.level()==s.level
-                && !hero.isInvisibleTo(s.p) && s.p.hasLineOfSight(hero)
-                && com.myriad.game.lane.VisionSystem.canSee(s.p,hero) && !s.controlled();
+                && com.myriad.game.lane.VisionSystem.canLock(s.p,hero) && !s.controlled();
     }
     void cast(AbilityRuntime.Cast c) {
         if (s.wei) {
+            c.offensiveAction();
             var toward=killer.position().subtract(s.p.position());
             s.cue("solo_chase",s.p.position(),.78f,1f);
             WeaponPosePayload.play(s.p, Move.IAI_DASH, 12);

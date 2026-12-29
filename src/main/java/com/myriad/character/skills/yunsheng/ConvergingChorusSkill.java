@@ -76,6 +76,7 @@ public final class ConvergingChorusSkill extends AbilitySkill {
     public void release(Cast c) {
         Vec3 mainCenter = c.point;
         c.windup(WINDUP_TICKS, 0, () -> {
+            c.offensiveAction();
             WarSpiritHandCues.cast(c);
             com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.FINAL, 12);
             AbilityVisuals.field(c, mainCenter, RADIUS, FIELD_TICKS);

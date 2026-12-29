@@ -71,6 +71,7 @@ public final class FlameSlashSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         boolean redBlade = FurnaceHeat.spendRedBladeAndAddHeat(c.player, HEAT_GAIN);
         if (redBlade) {
             FurnaceHeat.markHotCast(c.player, c.castId());

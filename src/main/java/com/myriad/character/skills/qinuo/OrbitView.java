@@ -1,6 +1,7 @@
 package com.myriad.character.skills.qinuo;
 
 import com.myriad.character.ability.*;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.training.TrainingGround;
 import com.myriad.network.payload.QinuoViewPayload;
 import com.myriad.registry.ModSounds;
@@ -97,7 +98,12 @@ final class OrbitView {
                 AbilityVisuals.following(cast,PILLAR,s.p,heading,gun.broken()?.28:.52,gun.id,7);
             } else {
                 Vec3 dir=gun.aim==null?s.p.getLookAngle():gun.aim.subtract(gun.pos).normalize();
-                AbilityVisuals.emit(cast,PILLAR,gun.pos,gun.pos.add(dir),gun.placed()?.72:.52,gun.id,moving?4:7,false);
+                if (VisionSystem.tactical(s.p)) {
+                    // A dormant emplacement must not disclose the hidden owner's current aim.
+                    Vec3 heading = gun.aim == null ? new Vec3(0, 0, 1) : dir;
+                    AbilityVisuals.device(cast, gun.pos, gun.pos.add(heading), gun.placed() ? .72 : .52,
+                            gun.id, moving ? 4 : 7, viewer -> gun.visibleAt(s, viewer));
+                } else AbilityVisuals.emit(cast,PILLAR,gun.pos,gun.pos.add(dir),gun.placed()?.72:.52,gun.id,moving?4:7,false);
             }
         }
         if (!refresh) return;
@@ -125,7 +131,13 @@ final class OrbitView {
         if (s.base!=null) {
             var b=s.base;
             var fort=s.context(7);
-            AbilityVisuals.emit(fort,PILLAR,b.core,b.core.add(0,1,0),.85,2,4,false);
+            if (VisionSystem.tactical(s.p)) {
+                AbilityVisuals.device(fort, b.core, b.core.add(0,1,0), .85, 2, 4,
+                        viewer -> com.myriad.character.skills.jie.JieState.together(viewer, s.p)
+                                && (viewer == s.p || com.myriad.combat.SkillTargets.sameTeam(viewer,s.p)
+                                || (s.now() < b.revealedUntil ? VisionSystem.canSeeRevealedPosition(viewer,b.core)
+                                                            : VisionSystem.canSeePosition(viewer,b.core))));
+            } else AbilityVisuals.emit(fort,PILLAR,b.core,b.core.add(0,1,0),.85,2,4,false);
             if (b.wall>0) AbilityVisuals.emit(fort,WALL,b.left,b.right,1,0,4,false);
             Vec3 a=b.a.add(0,-.98,0),d=b.b.add(0,-.98,0),origin=b.origin.add(0,-.98,0);
             AbilityVisuals.emit(fort,TRAIL,a,d,.05,0,4,false);

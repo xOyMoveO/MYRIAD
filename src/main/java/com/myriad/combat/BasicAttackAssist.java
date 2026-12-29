@@ -53,7 +53,8 @@ public final class BasicAttackAssist {
     public static boolean canAssist(ServerPlayer attacker, LivingEntity target) {
         if (com.myriad.game.intro.Trial.owns(attacker) && "luoxia".equals(PlayerDataProvider.get(attacker).getCharacterId())) return false;
         return target != attacker && eligibleTarget(target) && SkillTargets.hostile(attacker, target)
-                && !target.isInvisible() && !target.isInvisibleTo(attacker) && VisionSystem.canSee(attacker, target)
+                && (VisionSystem.tactical(attacker) ? VisionSystem.canLock(attacker, target)
+                        : !target.isInvisible() && !target.isInvisibleTo(attacker) && VisionSystem.canSee(attacker, target))
                 && (target instanceof ServerPlayer hero && TrainingGround.canFight(hero)
                         && CharacterType.byId(PlayerDataProvider.get(hero).getCharacterId()) != null
                         || target instanceof LaneMinionEntity && LaneSystem.factionOf(target) != null
@@ -179,8 +180,9 @@ public final class BasicAttackAssist {
         for (LivingEntity hostile : shooter.level().getEntitiesOfClass(LivingEntity.class, directBox,
                 t -> t != shooter && t.isAlive() && !t.isSpectator()
                         && !(t instanceof Player p && p.isCreative())
-                        && SkillTargets.hostile(shooter, t) && VisionSystem.canSee(shooter, t)
-                        && !t.isInvisibleTo(shooter))) {
+                        && SkillTargets.hostile(shooter, t)
+                        && (VisionSystem.tactical(shooter) ? VisionSystem.canLock(shooter, t)
+                            : VisionSystem.canSee(shooter, t) && !t.isInvisibleTo(shooter)))) {
             AABB expanded = hostile.getBoundingBox().inflate(directRadius);
             if (expanded.contains(origin) || expanded.clip(origin, rayEnd).isPresent()) {
                 return look;

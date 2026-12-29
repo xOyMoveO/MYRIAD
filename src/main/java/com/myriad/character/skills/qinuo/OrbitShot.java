@@ -47,6 +47,7 @@ final class OrbitShot {
         if (aim.lengthSqr()>.0001) new OrbitShot(s,c,pos,aim,range,scale,limit,weight,drone,receipt,motion);
     }
     static void marker(QinuoState s,Cast c,Vec3 dir,Consumer<LivingEntity> hit) {
+        c.offensiveAction();
         new OrbitShot(s,c,s.p.getEyePosition(),dir,22,.60,1,0,null,hit,IncomingDamage.Impact.DEFAULT).marker=true;
     }
     static boolean clear(QinuoState s,Vec3 from,Vec3 to) {
@@ -104,7 +105,9 @@ final class OrbitShot {
             pos=end;
         }
         AbilityRuntime.attackTrace(s.p,from,to,.10);
-        AbilityVisuals.fieldLayer(c,AbilityVfxGeometry.FLIGHT,from,to,.085,0,3,visual);
+        if (VisionSystem.tactical(s.p) && (drone != null || c.skill.index() == 5 || c.skill.index() == 7))
+            AbilityVisuals.flightVisibleAtEndpoints(c,from,to,.085,3,visual);
+        else AbilityVisuals.fieldLayer(c,AbilityVfxGeometry.FLIGHT,from,to,.085,0,3,visual);
         if (!dead && part.windBlocked()) {
             if (OrbitDevices.barrier(s.p,from,to,weight>0?weight:1,weight>0?id:c)==null) part.showWindIntercept();
         }

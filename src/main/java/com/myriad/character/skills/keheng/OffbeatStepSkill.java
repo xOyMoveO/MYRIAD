@@ -51,6 +51,7 @@ public final class OffbeatStepSkill extends KehengSkill {
     @Override public boolean canRelease(AbilityRuntime.Cast c) { return c.data.getBuff("g1_root") == 0; }
 
     @Override public void release(AbilityRuntime.Cast c) {
+        c.offensiveAction();
         KehengTimeFields.ground(c, c.player.position(), FIELD_RADIUS, 0, FIELD_TICKS, FIELD_RATE, 0, 0);
         c.shield(c.player, SHIELD.value(c), SHIELD_TICKS);
         KehengVisuals.watchShield(c, SHIELD_TICKS);

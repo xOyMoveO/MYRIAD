@@ -50,6 +50,7 @@ public final class IceVolleySkill extends AbilitySkill {
     @Override public boolean hasOwnCastSound() { return true; }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         float dmg = DAMAGE.value(c);
         for (int i = 0; i < SHOTS; i++) {
             int shot = i;

@@ -6,6 +6,7 @@ import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
@@ -238,6 +239,10 @@ public final class AiProgressionManager {
 
         // Only the designated opening charm can preempt permanent upgrades. Its cost still
         // counts against this seat's supply budget across recalls and deaths.
+        boolean scoutDuty = obs != null && seat != null && seat.difficulty() == AiDifficulty.HARD
+                && !obs.scouting().brushes().isEmpty() && !obs.arena().enemyTeamHasStealthHero()
+                && AiMatchRuntime.aiSeats().stream().noneMatch(s -> s.faction() == seat.faction()
+                        && s.difficulty() == AiDifficulty.HARD && s.seatIndex() < seat.seatIndex());
         boolean antiStealthDuty = obs != null && obs.arena().enemyTeamHasStealthHero()
                 && isDesignatedAntiStealthSeat(seat);
         boolean needsCharm = antiStealthDuty && obs.self().alive() && obs.self().inOwnFountain()
@@ -298,8 +303,14 @@ public final class AiProgressionManager {
                     return;
                 }
             }
-            // Only buy 1 scout totem with genuine surplus gold (every >= 3 min) after unlocking >= 4 permanent attrs.
-            if (!antiStealthDuty && !obs.self().hasWardItem() && totalAttributePoints(data) >= 4
+            // In a brush match the scout can sweep for devices even without an assassin.
+            // Never replace an unused trinket or preempt the usual attribute and pill budget.
+            if (scoutDuty && !obs.self().hasTrueSightItem() && !obs.self().hasTrueSight()
+                    && !obs.self().hasWardItem() && totalAttributePoints(data) >= 4
+                    && obs.arena().matchElapsedTicks() >= 3600L && now - lastSightBuyTick >= SIGHT_RESTOCK_TICKS
+                    && buyCharm(player, actions, discretionary, now)) return;
+            if (!antiStealthDuty && !obs.self().hasWardItem() && !obs.self().hasTrueSightItem()
+                    && totalAttributePoints(data) >= 4
                     && obs.arena().matchElapsedTicks() >= 3600L
                     && now - lastWardBuyTick >= 3600L
                     && discretionary >= wardPrice) {
@@ -367,7 +378,8 @@ public final class AiProgressionManager {
         }
         // Only place scout_totem in real contested/fog-of-war locations (Rift Crab, jungle chokepoints, mid river),
         // NEVER beside own fountain, own crystal, or under own towers (which already grant permanent vision!).
-        if (now >= retryWardAt && obs.self().hasWardItem() && obs.arena().matchElapsedTicks() >= 3000L
+        if (obs.scouting().brushes().isEmpty() && now >= retryWardAt
+                && obs.self().hasWardItem() && obs.arena().matchElapsedTicks() >= 3000L
                 && isStrategicWardLocation(obs)) {
             retryWardAt = now + 15;
             if (TacticalSupplySystem.resolveTotemPlacement(player.level(), player) == null) return;
@@ -378,6 +390,13 @@ public final class AiProgressionManager {
     }
 
     private boolean needsDetection(AiObservation obs, long now) {
+        if (!obs.scouting().brushes().isEmpty() && obs.self().hpRatio() >= .55
+                && !obs.nearDanger(obs.self().pos(), 1)) {
+            for (var brush : obs.scouting().brushes()) {
+                var center = AiObservation.Scouting.center(brush);
+                if (obs.self().pos().distanceToSqr(center) <= 9 * 9) return true;
+            }
+        }
         if (!obs.arena().enemyTeamHasStealthHero() || lastSeenStealthThreat == now) return false;
         boolean enteringBrush = obs.self().currentBrushId() != null && !obs.self().currentBrushId().isBlank();
         return now - lastSeenStealthThreat <= 32 || (enteringBrush && !noCloseEnemy(obs, 18));
@@ -441,6 +460,9 @@ public final class AiProgressionManager {
         }
         // Good ward spots: near Rift Crab, near a wing camp / jungle choke, inside/beside brush, or mid frontline!
         if (obs.self().currentBrushId() != null && !obs.self().currentBrushId().isEmpty()) return true;
+        for (var brush : obs.scouting().brushes()) {
+            if (pos.distanceToSqr(AiObservation.Scouting.center(brush)) <= 5 * 5) return true;
+        }
         for (var camp : obs.camps()) {
             double triggerR = camp.riftCrab() ? 28.0 : 20.0;
             if (pos.distanceToSqr(camp.pos()) <= triggerR * triggerR) return true;

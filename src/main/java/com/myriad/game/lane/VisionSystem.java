@@ -1,5 +1,8 @@
 package com.myriad.game.lane;
 
+import com.myriad.character.skills.huzuo.ActorEntity;
+import com.myriad.character.skills.huzuo.TwinState;
+import com.myriad.character.skills.jie.JieState;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
@@ -61,14 +64,19 @@ public final class VisionSystem {
             max = complete() ? new BlockPos(Math.max(pos1.getX(), pos2.getX()), Math.max(pos1.getY(), pos2.getY()),
                     Math.max(pos1.getZ(), pos2.getZ())) : null;
         }
-        boolean complete() { return pos1 != null && pos2 != null; }
+        public boolean complete() { return pos1 != null && pos2 != null; }
         BrushInfo info(String id) { return new BrushInfo(id, min, max); }
     }
 
     private static final Map<String, BrushDraft> BRUSHES = new LinkedHashMap<>();
     private static final Map<UUID, Long> REVEALED_UNTIL = new HashMap<>();
-    private static final Map<UUID, Set<Integer>> LAST_VISIBLE = new HashMap<>();
+    private record Frame(int observer, ServerLevel level, Set<Integer> visible, Set<Integer> detected, int brushState,
+                         List<NetworkSetup.FogVisibilityPayload.Brush> zones) {}
+    private static final Map<UUID, Frame> LAST_VISIBLE = new HashMap<>();
+    private static List<NetworkSetup.FogVisibilityPayload.Brush> bounds = List.of();
     private static MinecraftServer server;
+    private static ServerLevel tacticalArena;
+    private static long tacticalStart;
     private static final Set<UUID> HEALTH_VIEWERS = new HashSet<>();
 
     // A reconnect starts a fresh stream. Respawn and dimension transfer keep the same connection.
@@ -82,7 +90,13 @@ public final class VisionSystem {
     }
 
     public static void clearTracking() {
+        tacticalArena = null;
         REVEALED_UNTIL.clear();
+        // The next arena tick may take place in another dimension after a mode change.
+        if (server != null) for (UUID id : LAST_VISIBLE.keySet()) {
+            ServerPlayer viewer = server.getPlayerList().getPlayer(id);
+            if (viewer != null && viewer.connection != null && !viewer.hasDisconnected()) disable(viewer);
+        }
         LAST_VISIBLE.clear();
         HEALTH_VIEWERS.clear();
     }
@@ -91,7 +105,7 @@ public final class VisionSystem {
         if (player == null) return;
         REVEALED_UNTIL.remove(player.getUUID());
         if (LAST_VISIBLE.remove(player.getUUID()) != null) {
-            send(player, false, Set.of());
+            disable(player);
         }
         if (HEALTH_VIEWERS.remove(player.getUUID())) {
             Packets.sendToPlayer(player, healthSample(player, List.of()));
@@ -101,9 +115,8 @@ public final class VisionSystem {
     public static void shutdown() {
         server = null;
         BRUSHES.clear();
-        REVEALED_UNTIL.clear();
-        LAST_VISIBLE.clear();
-        HEALTH_VIEWERS.clear();
+        bounds = List.of();
+        clearTracking();
     }
 
     public static void tick(ServerLevel level) {
@@ -113,6 +126,9 @@ public final class VisionSystem {
         long now = level.getGameTime();
         REVEALED_UNTIL.entrySet().removeIf(entry -> entry.getValue() <= now);
         boolean shifted = level.players().stream().anyMatch(com.myriad.character.skills.jie.JieState::isolated);
+        boolean previewBrushes = !bounds.isEmpty() && ModState.isEnabled() && manager != null
+                && manager.getPhase() == GameManager.Phase.WAITING && MatchArena.active() == MatchArena.Mode.DUEL
+                && !com.myriad.game.intro.Trial.active(level.getServer()) && MatchArena.isArenaLevel(level);
         for (ServerPlayer viewer : level.players()) {
             if (viewer instanceof com.myriad.game.ai.AiHeroPlayer) continue;
             boolean active = ModState.isActiveFor(viewer);
@@ -130,23 +146,73 @@ public final class VisionSystem {
                 Packets.sendToPlayer(viewer, healthSample(viewer, List.of()));
             }
             if (!participant && !shifted) {
-                if (LAST_VISIBLE.remove(viewer.getUUID()) != null) send(viewer, false, Set.of());
+                if (previewBrushes && active) {
+                    Frame preview = new Frame(viewer.getId(), level, Set.of(), Set.of(), 0, bounds);
+                    if (!preview.equals(LAST_VISIBLE.put(viewer.getUUID(), preview)))
+                        Packets.sendToPlayer(viewer, new NetworkSetup.FogVisibilityPayload(
+                                false, List.of(), List.of(), 0, bounds));
+                } else if (LAST_VISIBLE.remove(viewer.getUUID()) != null) disable(viewer);
                 continue;
             }
-            Set<Integer> visible = new HashSet<>();
-            visible.add(viewer.getId());
-            for (ServerPlayer target : level.players()) {
-                if (target == viewer || canSee(viewer, target)) visible.add(target.getId());
-            }
-            Set<Integer> previous = LAST_VISIBLE.get(viewer.getUUID());
-            if (!visible.equals(previous)) {
-                send(viewer, true, visible);
-                LAST_VISIBLE.put(viewer.getUUID(), Set.copyOf(visible));
-            }
+            publishFrame(viewer, tactical(viewer), previewBrushes && active);
         }
         var players = level.getServer().getPlayerList();
-        LAST_VISIBLE.keySet().removeIf(id -> players.getPlayer(id) == null);
+        LAST_VISIBLE.entrySet().removeIf(entry -> {
+            var current = players.getPlayer(entry.getKey());
+            return current == null || current.level() != entry.getValue().level();
+        });
         HEALTH_VIEWERS.removeIf(id -> players.getPlayer(id) == null);
+    }
+
+    /** Called after the current line-of-sight and skill-specific filters, before their first visual packet. */
+    public static boolean prepareVisibleEffect(ServerPlayer viewer, ServerPlayer owner) {
+        if (viewer == owner || bounds.isEmpty() || viewer instanceof com.myriad.game.ai.AiHeroPlayer) return true;
+        if (HeroRespawnSystem.isWaiting(viewer) && tactical(viewer)) {
+            var eye = HeroRespawnSystem.followedAlly(viewer);
+            if (eye == null ? !SkillTargets.sameTeam(viewer, owner) : !canSee(eye, owner)) return false;
+        }
+        Frame sent = LAST_VISIBLE.get(viewer.getUUID());
+        int id = owner.getId();
+        if (sent != null && sent.level() == viewer.level() && sent.observer() == viewer.getId()
+                && sent.visible().contains(id) && (sent.detected().contains(id) || !BrushSight.hidden(owner)
+                || SkillTargets.sameTeam(viewer, owner))) return true;
+        if (!tactical(viewer)) return true;
+        // A strike may reveal its owner before the end-of-tick fog update. Reuse that exact
+        // observer policy (including death cameras), never add an id to an older frame by hand.
+        return publishFrame(viewer, true, false).visible().contains(id);
+    }
+
+    private static Frame publishFrame(ServerPlayer viewer, boolean tactical, boolean preview) {
+        ServerLevel level = viewer.level();
+        var manager = GameManager.get();
+        Set<Integer> visible = new HashSet<>();
+        Set<Integer> detected = new HashSet<>();
+        visible.add(viewer.getId());
+        ServerPlayer eye = HeroRespawnSystem.isWaiting(viewer) ? HeroRespawnSystem.followedAlly(viewer) : viewer;
+        for (ServerPlayer target : level.players()) {
+            if (tactical && eye == null && manager.factionOf(target) != manager.factionOf(viewer)) continue;
+            var source = tactical && eye != null ? eye : viewer;
+            if (target != viewer) include(source, target, visible, detected, tactical);
+            // The other body can be in a different patch even when its owner is hidden.
+            if (tactical) for (ActorEntity actor : TwinState.actors(target))
+                include(source, actor, visible, detected, true);
+        }
+        int state = tactical && eye == viewer ? brushState(viewer) : 0;
+        Frame next = new Frame(viewer.getId(), level, visible, detected, state,
+                tactical || preview ? bounds : List.of());
+        if (!next.equals(LAST_VISIBLE.get(viewer.getUUID()))) {
+            Packets.sendToPlayer(viewer, new NetworkSetup.FogVisibilityPayload(true, List.copyOf(visible),
+                    List.copyOf(detected), state, next.zones()));
+            LAST_VISIBLE.put(viewer.getUUID(), next);
+        }
+        return next;
+    }
+
+    private static void include(ServerPlayer source, Entity target, Set<Integer> visible,
+                                Set<Integer> detected, boolean tactical) {
+        if (!canSee(source, target)) return;
+        visible.add(target.getId());
+        if (tactical && BrushSight.hidden(target) && teamTrueSight(source, target)) detected.add(target.getId());
     }
 
     public static EnemyHealthPayload healthSnapshot(ServerPlayer viewer) {
@@ -164,7 +230,7 @@ public final class VisionSystem {
                 if (!com.myriad.character.skills.jie.JieState.together(viewer,target)) continue;
                 if (!EnemyHealthPayload.Kind.HERO.visible(viewer.distanceToSqr(target)) || targetData.getFaction() == null || !TrainingGround.canFight(target)
                         || !target.isAlive() || target.isSpectator()
-                        || target.isInvisibleTo(viewer) || !viewer.hasLineOfSight(target)) continue;
+                        || invisibleTo(viewer, target) || !viewer.hasLineOfSight(target)) continue;
                 boolean ally = inTraining ? !SkillTargets.hostile(viewer, target) : team == targetData.getFaction();
                 // Sparring opponents can share a vanilla scoreboard team with friendly invisibility enabled.
                 if (inTraining && !ally && target.isInvisible() && !target.isCurrentlyGlowing()) continue;
@@ -186,7 +252,7 @@ public final class VisionSystem {
         if (ally || !HeroRespawnSystem.isWaiting(viewer)) return true;
         var teammate = HeroRespawnSystem.followedAlly(viewer);
         return teammate != null
-                && !target.isInvisibleTo(teammate) && teammate.hasLineOfSight(target) && canSee(teammate, target);
+                && !invisibleTo(teammate, target) && teammate.hasLineOfSight(target) && canSee(teammate, target);
     }
 
     private static EnemyHealthPayload healthSample(ServerPlayer viewer, List<EnemyHealthPayload.Entry> bars) {
@@ -194,14 +260,73 @@ public final class VisionSystem {
         return new EnemyHealthPayload(viewer.level().dimension().identifier(), sequence, bars);
     }
 
-    private static void send(ServerPlayer viewer, boolean enabled, Set<Integer> visible) {
-        Packets.sendToPlayer(viewer,
-                new NetworkSetup.FogVisibilityPayload(enabled, new ArrayList<>(visible)));
+    private static void disable(ServerPlayer viewer) {
+        Packets.sendToPlayer(viewer, new NetworkSetup.FogVisibilityPayload(false, List.of()));
+    }
+
+    /** Only single-lane matches with complete brush volumes opt in. */
+    public static boolean tactical(ServerLevel level) {
+        var manager = GameManager.get();
+        if (bounds.isEmpty() || MatchArena.active() != MatchArena.Mode.DUEL || level == null
+                || manager == null || manager.getPhase() != GameManager.Phase.PLAYING || !ModState.isEnabled())
+            return false;
+        // Resolving an implicit arena can inspect terrain. Bind once per round, never per sight ray.
+        if (tacticalArena == null || tacticalStart != manager.getMatchStartTime()) {
+            tacticalArena = MatchArena.arenaLevel(level.getServer());
+            tacticalStart = manager.getMatchStartTime();
+        }
+        return tacticalArena == level;
+    }
+
+    public static boolean tactical(ServerPlayer viewer) {
+        return viewer != null && tactical(viewer.level()) && ModState.isActiveFor(viewer)
+                && !TrainingMode.isEnabled(viewer) && GameManager.get().isParticipant(viewer.getUUID());
+    }
+
+    public static boolean activeObserver(ServerPlayer viewer) {
+        if (!tactical(viewer) || !viewer.isAlive() || viewer.isSpectator() || viewer.isRemoved()
+                || HeroRespawnSystem.isWaiting(viewer)) return false;
+        var manager = GameManager.get();
+        return manager.isQueuedMatch() ? manager.hasCurrentQueueSeat(viewer)
+                : com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(viewer.level().getServer(), viewer);
+    }
+
+    /** Detection is a temporary observation permission. It never strips skill invisibility. */
+    public static boolean teamTrueSight(ServerPlayer viewer, Entity target) {
+        return tactical(viewer) && target != null && BrushSight.trueSight(viewer, target);
+    }
+
+    public static boolean invisibleTo(ServerPlayer viewer, Entity target) {
+        if (tactical(viewer) && (target instanceof ServerPlayer || target instanceof ActorEntity)
+                && BrushSight.hidden(target) && !SkillTargets.sameTeam(viewer, target))
+            return !teamTrueSight(viewer, target);
+        return target.isInvisibleTo(viewer);
+    }
+
+    /** The caller still checks hostility, attack range and skill-specific eligibility. */
+    public static boolean canLock(ServerPlayer viewer, Entity target) {
+        return target != null && target.isAlive() && !target.isSpectator() && viewer.level() == target.level()
+                && (!tactical(viewer) || activeObserver(viewer)) && !JieState.hiddenFromLock(target) && canSee(viewer, target)
+                && !invisibleTo(viewer, target) && viewer.hasLineOfSight(target);
+    }
+
+    private static int brushState(ServerPlayer viewer) {
+        if (!activeObserver(viewer) || JieState.isolated(viewer)) return 0;
+        String brush = brushAt(viewer.position());
+        if (brush == null && !BrushSight.hidden(viewer)) return 0;
+        for (var other : viewer.level().players()) {
+            if (GameManager.get().factionOf(other) != GameManager.get().factionOf(viewer)
+                    && activeObserver(other) && canSee(other, viewer)) return 2;
+        }
+        if (BrushSight.hidden(viewer)) return 3;
+        return revealed(viewer) ? 2 : 1;
     }
 
     /** 直接目标类攻击的服务端可见性校验。盲放范围技能仍可命中迷雾中的单位。 */
     public static boolean canSee(ServerPlayer viewer, Entity target) {
         if (!com.myriad.character.skills.jie.JieState.together(viewer, target)) return false;
+        if (viewer != target && tactical(viewer) && (target instanceof ServerPlayer || target instanceof ActorEntity))
+            return BrushSight.shared(viewer, target);
         if (!(target instanceof ServerPlayer targetPlayer) || viewer == targetPlayer) return true;
         if (viewer.level() != targetPlayer.level()) return false;
         GameManager manager = GameManager.get();
@@ -246,13 +371,23 @@ public final class VisionSystem {
 
     private static boolean personalCanSee(ServerPlayer viewer, ServerPlayer targetPlayer) {
         if (!com.myriad.character.skills.jie.JieState.together(viewer,targetPlayer)) return false;
+        if (tactical(viewer)) return BrushSight.personal(viewer, targetPlayer);
         return withinVision(viewer, targetPlayer.position(), viewer.distanceToSqr(targetPlayer), targetPlayer);
     }
 
     /** 非实体战场特效的可见性判定；用于节点、边线等，避免全局粒子泄露迷雾外坐标。 */
     public static boolean canSeePosition(ServerPlayer viewer, Vec3 position) {
-        if (com.myriad.character.skills.jie.JieState.isolated(viewer)) return false;
-        if (viewer == null || position == null) return false;
+        return canSeePoint(viewer, position, false);
+    }
+
+    /** A firing emplacement reveals its own position, never the remote operator. */
+    public static boolean canSeeRevealedPosition(ServerPlayer viewer, Vec3 position) {
+        return canSeePoint(viewer, position, true);
+    }
+
+    private static boolean canSeePoint(ServerPlayer viewer, Vec3 position, boolean revealed) {
+        if (viewer == null || position == null || JieState.isolated(viewer)) return false;
+        if (tactical(viewer)) return BrushSight.point(viewer, position, position.add(0, .01, 0), revealed, null);
         GameManager manager = GameManager.get();
         if (TrainingMode.isEnabled(viewer) || manager == null || manager.getPhase() != GameManager.Phase.PLAYING
                 || !ModState.isActiveFor(viewer) || !manager.isParticipant(viewer.getUUID())) return true;
@@ -268,6 +403,7 @@ public final class VisionSystem {
 
     private static boolean personalCanSeePosition(ServerPlayer viewer, Vec3 position) {
         if (com.myriad.character.skills.jie.JieState.isolated(viewer)) return false;
+        if (tactical(viewer)) return BrushSight.sees(viewer, position, position.add(0, .01, 0), brushAt(position));
         return withinVision(viewer, position, viewer.position().distanceToSqr(position), null);
     }
 
@@ -304,14 +440,16 @@ public final class VisionSystem {
         var manager = GameManager.get();
         if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || team == null) return false;
         String brush = brushAt(position);
+        boolean tactical = tactical(level);
         for (ServerPlayer source : level.players()) {
+            if (tactical && !activeObserver(source)) continue;
             if (com.myriad.character.skills.jie.JieState.isolated(source) || !source.isAlive() || source.isSpectator() || TrainingMode.isEnabled(source)
                     || !manager.isParticipant(source.getUUID()) || manager.factionOf(source) != team) continue;
             double distance = source.distanceToSqr(position);
             if (distance > PLAYER_VISION_RADIUS * PLAYER_VISION_RADIUS) continue;
             if (brush != null && !brush.equals(brushAt(source.position()))
                     && !(TacticalSupplySystem.hasActiveTrueSight(source)
-                    && distance <= TacticalSupplySystem.trueSightRadiusSqr())) continue;
+                    && distance <= TacticalSupplySystem.trueSightRadiusSqr(level))) continue;
             if (clearSight(level, source.getEyePosition(), position)) return true;
         }
         for (Vec3 ward : TacticalSupplySystem.wardPositions(level, team)) {
@@ -331,17 +469,30 @@ public final class VisionSystem {
                 == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
-    /** 造成或受到有效伤害后，草丛隐蔽暂时失效。 */
+    /** 攻击出手或目标实际损失血盾时，暂时失去草丛隐蔽。独立技能隐身另判。 */
     public static void revealCombatant(Entity entity) {
-        if (!(entity instanceof ServerPlayer player) || player.level().isClientSide()) return;
-        REVEALED_UNTIL.put(player.getUUID(), player.level().getGameTime() + COMBAT_REVEAL_TICKS);
+        revealCombatant(entity, COMBAT_REVEAL_TICKS);
+    }
+
+    public static void revealCombatant(Entity entity, int ticks) {
+        if (!(entity instanceof ServerPlayer || entity instanceof ActorEntity) || entity.level().isClientSide()) return;
+        REVEALED_UNTIL.merge(entity.getUUID(), entity.level().getGameTime() + ticks, Math::max);
+    }
+
+    public static boolean revealed(Entity entity) {
+        return REVEALED_UNTIL.getOrDefault(entity.getUUID(), 0L) > entity.level().getGameTime();
     }
 
     /** 小兵没有队友共享视野：隐身或进入另一片草丛就会立即失去其仇恨。 */
     public static boolean concealedFromNpc(Entity observer, ServerPlayer target) {
         if (!com.myriad.character.skills.jie.JieState.together(observer,target)) return true;
-        if (target.isCurrentlyGlowing()) return false;
-        if (target.isInvisible()) return true;
+        if (tactical(target)) {
+            if (BrushSight.hidden(target)) return true;
+            if (revealed(target)) return false;
+        } else {
+            if (target.isCurrentlyGlowing()) return false;
+            if (target.isInvisible()) return true;
+        }
         String brush = brushAt(target.position());
         return brush != null && !brush.equals(brushAt(observer.position()));
     }
@@ -349,6 +500,13 @@ public final class VisionSystem {
     public static boolean visibleToTower(Entity tower, Faction defenders, ServerPlayer target) {
         if (!com.myriad.character.skills.jie.JieState.together(tower, target)) return false;
         if (!concealedFromNpc(tower, target)) return true;
+        if (tactical(target)) {
+            for (var ally : target.level().players()) {
+                if (GameManager.get().factionOf(ally) == defenders && activeObserver(ally)
+                        && canSee(ally, target)) return true;
+            }
+            return false;
+        }
         if (target.isInvisible()) return false;
         var manager = GameManager.get();
         return target.level().players().stream().anyMatch(ally -> manager.isParticipant(ally.getUUID())
@@ -400,6 +558,21 @@ public final class VisionSystem {
         return List.copyOf(result);
     }
 
+    private static volatile java.util.function.BiPredicate<net.minecraft.world.level.Level, BlockPos> clientFoliage =
+            (level, pos) -> false;
+
+    public static void bindClientFoliage(java.util.function.BiPredicate<net.minecraft.world.level.Level, BlockPos> test) {
+        clientFoliage = test;
+    }
+
+    /** Integrated servers still use their own arena and bounds, never the local camera's snapshot. */
+    public static boolean tacticalFoliage(net.minecraft.world.level.Level level, BlockPos pos) {
+        if (level.isClientSide()) return clientFoliage.test(level, pos);
+        if (!(level instanceof ServerLevel serverLevel) || !tactical(serverLevel)) return false;
+        for (var zone : bounds) if (zone.baseContains(pos)) return true;
+        return false;
+    }
+
     /** 包含尚未放完两个角点的区域，供地图编辑器继续配置。 */
     public static List<BrushDraftInfo> brushDraftInfos() {
         List<BrushDraftInfo> result = new ArrayList<>();
@@ -446,6 +619,8 @@ public final class VisionSystem {
     public static void activateBrushes(Map<String, BrushDraft> next) {
         BRUSHES.clear();
         BRUSHES.putAll(next);
+        tacticalArena = null;
+        bounds = brushInfos().stream().map(b -> new NetworkSetup.FogVisibilityPayload.Brush(b.min(), b.max())).toList();
     }
 
     public static Map<String, BrushDraft> decodeBrushes(JsonObject root) {

@@ -63,7 +63,8 @@ public final class GuBeetle {
         Runnable cleanup = () -> { LIVE.remove(bug.getUUID()); bug.discard(); display.discard(); };
         c.whileActive(101, age -> {
             if (!bug.isAlive() || age > 100) { cleanup.run(); return false; }
-            var t = GuState.alive(host) ? host : c.enemies(origin, 12).stream()
+            var t = GuState.alive(host) && c.canAcquire(host) ? host : c.enemies(origin, 12).stream()
+                    .filter(c::canAcquire)
                     .filter(e -> GuState.of(c.player).layers(e) > 0 && e != bug)
                     .min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(bug))).orElse(null);
             if (t == null || t.level() != bug.level() || t.position().distanceToSqr(origin) > 144) return true;

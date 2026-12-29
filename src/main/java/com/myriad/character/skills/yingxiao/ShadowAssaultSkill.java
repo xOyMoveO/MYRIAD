@@ -50,6 +50,7 @@ public final class ShadowAssaultSkill extends AbilitySkill {
     }
 
     @Override public void release(Cast c) {
+        c.offensiveAction();
         ShadowClones.Clone startClone = ShadowClones.spawnRegular(c.player, c.player.position());
         long[] nextContact = {Long.MIN_VALUE};
         boolean[] slowApplied = {false};

@@ -48,6 +48,7 @@ public final class ThunderSkillPresentation {
         ThunderAudio.play(c,ThunderAudio.Cue.CHARGE);
         int token = play(c, ready, ticks);
         c.windup(ticks, 0, () -> {
+            c.offensiveAction();
             play(c, fire, 10, token);
             release.run();
         });

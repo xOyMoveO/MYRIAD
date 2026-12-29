@@ -87,6 +87,23 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ? jieGuide : null;
     }
 
+    /** Already authorized, detached world effects never sample the hidden owner's current body. */
+    public static boolean independentPosition(AbilityVfxPayload p) {
+        if (p.anchor() >= 0) return false;
+        return p.theme() == 12 || com.myriad.character.skills.rivet.RivetVfx.stationary(p)
+                || com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(p)
+                || OrbitPose.independent(p)
+                || p.theme() == 16 && (p.kind() == AbilityVfxGeometry.SEAL || p.kind() == AbilityVfxGeometry.PILLAR
+                || p.kind() == AbilityVfxGeometry.WALL || p.kind() == AbilityVfxGeometry.TRAIL);
+    }
+
+    private static boolean visibleToObserver(ClientLevel level, AbilityVfxPayload p, int self) {
+        if (p.anchor() >= 0 && p.anchor() != self && FogOfWarClient.hiddenActor(level.getEntity(p.anchor())))
+            return false;
+        return p.owner() == self || !p.personal() && (independentPosition(p)
+                || FogOfWarClient.shouldRenderPlayer(p.owner()) && !FogOfWarClient.hiddenActor(level.getEntity(p.owner())));
+    }
+
     public static void receive(AbilityVfxPayload p) {
         var mc=Minecraft.getInstance();
         if(!p.valid())return;
@@ -132,6 +149,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         if(mc.level==null||mc.player==null||!ClientDataHolder.modEnabled())return;
         if(p.personal()&&p.owner()!=mc.player.getId())return;
+        if (!SwordVfxGeometry.retires(p) && !visibleToObserver(mc.level, p, mc.player.getId())) return;
         if (p.theme()==17 && p.kind()==AbilityVfxGeometry.SHIELD) {
             com.myriad.client.state.QinuoClient.armor(p.owner(),p.angle()/100f,p.started());
         }
@@ -217,13 +235,6 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             mc.particleEngine.add(new AbilityMeshParticle(mc.level,p));
             return;
         }
-        if(!p.personal()&&!FogOfWarClient.shouldRenderPlayer(p.owner())
-                &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(p)&&p.owner()==mc.player.getId())
-                &&!(p.theme()==12&&p.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(p)
-                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(p)
-                &&!(p.theme()==16&&p.anchor()<0&&(p.kind()==AbilityVfxGeometry.SEAL||p.kind()==AbilityVfxGeometry.PILLAR||p.kind()==AbilityVfxGeometry.WALL||p.kind()==AbilityVfxGeometry.TRAIL)))return;
-        if(p.anchor()!=mc.player.getId()&&mc.level.getEntity(p.anchor()) instanceof net.minecraft.world.entity.player.Player
-                &&!FogOfWarClient.shouldRenderPlayer(p.anchor()))return;
         if(mc.player.position().distanceToSqr(p.from())>Math.pow(80+p.radius(),2))return;
         LIFETIME.prune(mc.level.getGameTime());
         if(AbilityVisualLifetime.expired(p,mc.level.getGameTime())||LIFETIME.finished(p,mc.level.getGameTime()))return;
@@ -290,23 +301,18 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(!LIFETIME.alive(generation, recipe, level.getGameTime())){remove();return;}
         LIFETIME.prune(level.getGameTime());
         var anchor=level.getEntity(recipe.anchor());
-        if(recipe.anchor()>=0){if(anchor==null||!anchor.isAlive()){remove();return;}
+        if(recipe.anchor()>=0){if(anchor==null||!anchor.isAlive()||FogOfWarClient.hiddenActor(anchor)){remove();return;}
             setBoundingBox(visualBounds(recipe)
                     .move(anchor.position().subtract(anchorOrigin)));}
         if(age++>=lifetime||!ClientDataHolder.modEnabled()
-                ||!com.myriad.character.skills.rivet.RivetVfx.survivesOwner(recipe,owner!=null,owner!=null&&owner.isAlive()))remove();
+                ||!OrbitPose.independent(recipe) && !com.myriad.character.skills.rivet.RivetVfx.survivesOwner(
+                        recipe,owner!=null,owner!=null&&owner.isAlive()))remove();
     }
     @Override public void extract(QuadParticleRenderState state,Camera camera,float partial) {
         if(!(state instanceof AbilityMeshState mesh)||!ClientDataHolder.modEnabled())return;
         if(!isAlive()||!LIFETIME.alive(generation, recipe, level.getGameTime()))return;
         var mc=Minecraft.getInstance();if(mc.player==null)return;
-        if(!recipe.personal()&&!FogOfWarClient.shouldRenderPlayer(recipe.owner())
-                &&!(com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe)&&recipe.owner()==mc.player.getId())
-                &&!(recipe.theme()==12&&recipe.anchor()<0)&&!com.myriad.character.skills.rivet.RivetVfx.stationary(recipe)
-                &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(recipe)
-                &&!(recipe.theme()==16&&recipe.anchor()<0&&(recipe.kind()==AbilityVfxGeometry.SEAL||recipe.kind()==AbilityVfxGeometry.PILLAR||recipe.kind()==AbilityVfxGeometry.WALL||recipe.kind()==AbilityVfxGeometry.TRAIL)))return;
-        if(recipe.anchor()!=mc.player.getId()&&level.getEntity(recipe.anchor()) instanceof net.minecraft.world.entity.player.Player
-                &&!FogOfWarClient.shouldRenderPlayer(recipe.anchor()))return;
+        if (!visibleToObserver(level, recipe, mc.player.getId())) return;
         // The local bow's serving already signals a full draw. Keep the remote/world flash for other cameras.
         if (recipe.theme() == 14 && mc.player != null
                 && com.myriad.client.firstperson.ranged.LuoxiaBowPrototype.replacesWorldCharge(recipe, mc.player.getId(),

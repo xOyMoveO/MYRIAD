@@ -148,8 +148,10 @@ public final class CombatRegressionTests {
         register("battlefield_small_medium_camps", BattlefieldMonsterChecks::camps);
         register("cherry_flat_lane", CherryFlatLaneChecks::run);
         register("cherry_minion_route", com.myriad.game.match.CherryMinionRouteChecks::run);
+        register("cherry_small_teams", com.myriad.game.match.CherrySmallTeamsChecks::run);
         register("cherry_rift_camps", CherryRiftCampChecks::run);
         register("combat_feedback", CombatFeedbackChecks::run);
+        register("tactical_attack", com.myriad.character.skills.qinuo.TacticalAttackChecks::run);
         register("hit_blood_health_anim", HitBloodAndHealthAnimChecks::run);
         register("combat_regression", CombatRegressionTests::run);
         register("faction_identity", FactionIdentityChecks::run);

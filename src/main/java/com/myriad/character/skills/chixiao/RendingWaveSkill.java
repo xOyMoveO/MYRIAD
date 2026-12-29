@@ -51,6 +51,7 @@ public final class RendingWaveSkill extends AbilitySkill {
 
     @Override
     public void release(Cast c) {
+        c.offensiveAction();
         int vented = ChixiaoValor.ventAll(c.player);
         float waveDamage = DAMAGE.value(c) * (1.0f + (DAMAGE_BONUS_PER_10_VALOR / 10.0f) * vented);
         boolean empowered = vented >= ChixiaoValor.EMPOWERED_THRESHOLD;

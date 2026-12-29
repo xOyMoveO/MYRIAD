@@ -28,6 +28,7 @@ public final class VerdantDewSkill extends AbilitySkill {
     public void release(Cast c) {
         SpiritBuds.Bud aimed = SpiritBuds.findAimedBud(c.player, BUD_AIM_RANGE);
         if (aimed != null) {
+            c.offensiveAction();
             StaffHandCues.release(c, false);
             com.myriad.network.payload.WeaponPosePayload.aimed(c.player,
                     com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 10,

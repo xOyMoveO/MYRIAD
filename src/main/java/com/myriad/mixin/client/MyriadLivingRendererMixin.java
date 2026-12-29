@@ -28,6 +28,10 @@ public abstract class MyriadLivingRendererMixin<T extends LivingEntity, S extend
     private void myriad$extractClassic(T entity, S state, float tick, CallbackInfo ci) {
         if (entity instanceof net.minecraft.client.player.AbstractClientPlayer player) {
             state.scale *= com.myriad.client.state.QinuoClient.scale(player, tick);
+            if (com.myriad.client.render.FogOfWarClient.view().detected(player.getId())) {
+                state.isInvisible = false;
+                state.isInvisibleToPlayer = false;
+            }
         }
         ClassicMonsterVisual.extract(entity, (ClassicMonsterVisual.Holder) state, net.minecraft.client.Minecraft.getInstance().getItemModelResolver(), tick);
     }

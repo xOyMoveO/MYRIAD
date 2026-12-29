@@ -76,6 +76,7 @@ final class SkyArmor extends QinuoRework.Art {
             AbilityVisuals.emit(c,AbilityVfxGeometry.CHARGE,from,AbilityGeometry.clip(s.p,from,from.add(dir.scale(15))),.2,0,8,false);
             OrbitView.sound(s,"charge",.56f,1.18f);
             s.windup(8,8,()->{
+                c.offensiveAction();
                 OrbitView.sound(s,"star",.74f,1f);
                 WeaponPosePayload.aimed(s.p, WeaponPosePayload.Move.LINE, 8, dir);
                 OrbitShot.fire(s,c,s.p.getEyePosition(),dir,15,1.3*k,100,0,null,null);
@@ -93,6 +94,7 @@ final class SkyArmor extends QinuoRework.Art {
                         c.damageRapid(t,(float)(s.ad()*.65*k),PHYSICAL);
                 }
             };
+            c.offensiveAction();
             cut.accept(false); c.actionLater(5,()->cut.accept(true));
         } else if (key==2 && a.charges>0 && s.data.getBuff("g1_root")==0 && !AbilityRuntime.moving(s.p)) {
             if (a.charges--==2) a.next=s.now()+80;
@@ -103,6 +105,7 @@ final class SkyArmor extends QinuoRework.Art {
             AbilityVisuals.emit(c,AbilityVfxGeometry.CHARGE,from,AbilityGeometry.clip(s.p,from,from.add(dir.scale(18))),.35,0,10,false);
             OrbitView.sound(s,"charge",.64f,.84f);
             s.windup(10,10,()->{
+                c.offensiveAction();
                 WeaponPosePayload.play(s.p, WeaponPosePayload.Move.HEAVY_FIRE, 10);
                 for (int i=0;i<4;i++) OrbitShot.fire(s,c,from,dir,18,.15*power,1,0,null,null);
                 OrbitShot.fire(s,c,from,dir,18,.90*power,100,0,null,null);

@@ -22,6 +22,6 @@ public final class BeyondOneSecondSkill extends KehengSkill {
     @Override public boolean needsPoint(){return true;}
     @Override public double pointRange(AbilityRuntime.Cast c){return RANGE;}
     @Override public double previewRadius(AbilityRuntime.Cast c){return RADIUS;}
-    @Override public void release(AbilityRuntime.Cast c){WeaponPosePayload.play(c.player, Move.DOME, 12);
+    @Override public void release(AbilityRuntime.Cast c){c.offensiveAction();WeaponPosePayload.play(c.player, Move.DOME, 12);
         KehengTimeFields.dome(c,c.point,RADIUS,WARNING_TICKS,DURATION_TICKS,actionRate(c.rank),flightRate(c.rank),DAMAGE.value(c),SHATTER_DAMAGE.value(c));}
 }

@@ -114,6 +114,7 @@ public final class TacticalMapGesture {
                 }
             }
         }
+        var camps = MapLayout.fixed(view).campPins(projection, markers);
         for (var marker : markers) {
             int order = TeamSignalKind.GATHER.ordinal();
             UUID ally = null;
@@ -133,7 +134,10 @@ public final class TacticalMapGesture {
                 default -> { continue; }
             }
             var point = view.project(projection, marker.x(), marker.z());
-            if (point != null) next.add(new Target(point, marker.kind(), null, ally, order));
+            if (point != null) {
+                var camp = camps.get(marker);
+                next.add(new Target(point, marker.kind(), null, ally, order, camp == null ? null : camp.pixel(), 0, 0));
+            }
         }
         targets = next;
         var locked = pressed != null ? pressed : tabbed;

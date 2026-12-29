@@ -140,7 +140,7 @@ public final class RiftCrabMinimapChecks {
                 var saved = MonsterManager.snapshot();
                 MonsterManager.restore(level, saved);
                 var profile = blue.player.getGameProfile();
-                level.removePlayerImmediately(blue.player, Entity.RemovalReason.DISCARDED);
+                disconnect(level, blue.player);
                 viewers.remove(blue);
                 blue = viewer(level, profile, far, Faction.GUARDIAN);
                 viewers.add(blue);
@@ -181,7 +181,7 @@ public final class RiftCrabMinimapChecks {
                 MapSystem.tick(level);
                 h.assertTrue(blue.crabs().isEmpty() && red.crabs().isEmpty(), "Maps without a fixed crab send no crab state");
             } finally {
-                for (Viewer viewer : viewers) level.removePlayerImmediately(viewer.player, Entity.RemovalReason.DISCARDED);
+                for (Viewer viewer : viewers) disconnect(level, viewer.player);
                 clock.setGameTime(savedTime);
                 restore(campFile, campBackup);
                 restore(mapFile, mapBackup);
@@ -316,8 +316,18 @@ public final class RiftCrabMinimapChecks {
         player.setPos(position);
         PlayerDataProvider.get(player).setFaction(team);
         PlayerDataProvider.get(player).setCharacterId("shuo");
+        // A sight source must be the live connection for this UUID, including after reconnect.
+        server.getPlayerList().getPlayers().add(player);
+        server.getPlayerList().getPlayersByUUID().put(player.getUUID(), player);
         level.addNewPlayer(player);
         return new Viewer(player, snapshots, backdrops);
+    }
+
+    private static void disconnect(ServerLevel level, ServerPlayer player) {
+        var online = level.getServer().getPlayerList();
+        online.getPlayers().remove(player);
+        online.getPlayersByUUID().remove(player.getUUID(), player);
+        level.removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
     }
 
     private static byte[] read(Path path) throws java.io.IOException {
