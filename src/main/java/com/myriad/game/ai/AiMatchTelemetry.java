@@ -14,6 +14,7 @@ import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.RecallSystem;
+import com.myriad.network.payload.UseSupplyPayload;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.nio.file.Files;
@@ -101,6 +102,7 @@ public final class AiMatchTelemetry {
         int recallCompleted;
         final Map<String, Integer> stanceTicks = new LinkedHashMap<>();
         final Map<String, Integer> directiveTicks = new LinkedHashMap<>();
+        int scoutInvadeTicks, invadeTicks, nearInvadedCampTicks, brushHoldTicks, concealedRetreatTicks, wardsPlaced, pressureShots;
 
         int basicAccepted;
         int basicRejected;
@@ -186,6 +188,11 @@ public final class AiMatchTelemetry {
         return new Actions(st.skillsLearned, st.attributesBought, st.basicAccepted, casts);
     }
 
+    public static void recordPressureShot(UUID playerId) {
+        var st = SEATS.get(playerId);
+        if (st != null) st.pressureShots++;
+    }
+
     public static void recordAction(UUID playerId, String kind, int slot, boolean accepted, String reason) {
         SeatTelemetry st = SEATS.get(playerId);
         if (st == null) return;
@@ -217,6 +224,7 @@ public final class AiMatchTelemetry {
             }
             case "supply_use" -> {
                 if (accepted) st.suppliesUsed++;
+                if (accepted && slot == UseSupplyPayload.ITEM_SCOUT_TOTEM) st.wardsPlaced++;
             }
             case "attr_buy" -> {
                 if (accepted) st.attributesBought++;
@@ -325,6 +333,7 @@ public final class AiMatchTelemetry {
                 }
                 AiMicroEngine.Decision dec = brain.lastMicroDecision();
                 if (dec != null && dec.stance() != null) {
+                    if (dec.protectConcealment()) st.concealedRetreatTicks++;
                     String stanceName = dec.stance().name();
                     st.stanceTicks.merge(stanceName, 1, Integer::sum);
                     if (!st.lastStance.isEmpty() && !st.lastStance.equals(stanceName)) {
@@ -354,6 +363,12 @@ public final class AiMatchTelemetry {
                 var macro = brain.macroAdvisor();
                 if (macro instanceof AiMacroPlanner planner) {
                     st.directiveTicks.merge(planner.lastPlan().directive().name(), 1, Integer::sum);
+                    if (planner.scoutingCamp()) st.scoutInvadeTicks++;
+                    else if (planner.invading()) {
+                        st.invadeTicks++;
+                        if (pos.distanceToSqr(planner.lastPlan().goal()) <= 8 * 8) st.nearInvadedCampTicks++;
+                    }
+                    if (planner.holdingBrush() && brain.isLegitimatelyWaiting(ai, now)) st.brushHoldTicks++;
                     boolean rec = planner.isRecoveringToFountain();
                     if (rec) st.fountainRecoveryTicks++;
                     if (rec && !st.wasRecovering) st.fountainLatchEntries++;
@@ -615,6 +630,13 @@ public final class AiMatchTelemetry {
                         : (double) st.totalObservationAge / st.observationCount);
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
+                m.put("scoutInvadeTicks", st.scoutInvadeTicks);
+                m.put("invadeTicks", st.invadeTicks);
+                m.put("nearInvadedCampTicks", st.nearInvadedCampTicks);
+                m.put("brushHoldTicks", st.brushHoldTicks);
+                m.put("concealedRetreatTicks", st.concealedRetreatTicks);
+                m.put("wardsPlaced", st.wardsPlaced);
+                m.put("pressureShots", st.pressureShots);
                 if (AiMatchRuntime.controller(id) instanceof AiTacticalBrain brain) {
                     m.put("macroEvaluations", brain.macroEvaluations());
                     m.put("microEvaluations", brain.microEvaluations());

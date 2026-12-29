@@ -69,6 +69,10 @@ python tools/mcpfabric/dev-session.py down
 - 登记文件位于用户主目录的 `.cache/myriad/validation/`，只有任务元数据，不含桥接或 RCON 凭据。受限环境可将 `MYRIAD_CAPACITY_DIR` 设为所有检出都能写入的同一绝对路径。长驻会话由守护进程接管名额。进程异常退出后，下一轮先检查带本次标记的 JVM 和启动器，确认无残留才复用名额。
 - 双端默认从 25643 起选取连续两个空闲端口，依次给服务器与 RCON。`up --mode duo --port 25749` 或 `capture-scene chixiao-q --port 25749` 明确指定时要求 25749 与 25750 同时空闲。pilot、observer 优先用现有桥接配置，默认 25599、25600。占用时尝试其他回环端口，停止会话后恢复本轮改动的端口。托管任务之间通过登记互斥，外部程序仍可能在 JVM 绑定前抢占端口。
 
+### AI 专用皮肤
+
+用 `MYRIAD_AI_SKIN_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在合成场地采集四组角色正背面、同角色非 AI 远端对照和本机玩家。检查日志 `[ai-skins]` 与 `run-fabric-client-render-smoke/screenshots/*ai-skins-*.png`。各角色由对局席位锁定。测试固定站位与展示朝向，拍照时清除本地受击红闪，避免奇诺的浮游炮持续遮住服装。服务端照常结算伤害。身份、换身与贴图检查见[AI 补位对局验收](../../docs/verification/ai-match-v1.md#ai-席位外观与行动验收)。
+
 ## 一键停止与被动查询
 
 隐藏的 `up` 在有桌面的 macOS 和 Windows 上默认只显示一个“停止游戏”小窗。点击按钮或关闭小窗都会结束本轮会话。正常退出、启动失败、会话替换或空闲回收时小窗自动消失。窗口不显示日志或结果。用 `up --no-panel` 关闭此功能。有限任务默认不开窗，可加 `--panel`。小窗随监护程序启动，首次显示需要等待 JDK 初始化。

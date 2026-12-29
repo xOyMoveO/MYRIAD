@@ -25,6 +25,7 @@ import com.myriad.character.skills.tianxing.ThunderArcSkill;
 import com.myriad.character.skills.tianxing.ThunderBlinkSkill;
 import com.myriad.character.skills.tianxing.ThunderCircuit;
 import com.myriad.character.skills.tianxing.ThunderSlashSkill;
+import com.myriad.combat.BasicAttackAssist;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.combat.MagicBullet;
@@ -49,6 +50,8 @@ import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.util.UUID;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -61,7 +64,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private final AiMacroPlanner macro;
     private final AiTeamSignalCoordinator signals;
     private final AiPolicyExecutor executor;
+    private final AiPressureShot pressure = new AiPressureShot();
 
+    private enum BowUse { HERO, FARM, PRESSURE }
+    private UUID pressureDrawTarget;
     private long luoxiaDrawStartedTick = -1L;
     private long luoxiaSweetEnteredTick = -1L;
     private long luoxiaNextDrawTick = -1L;
@@ -119,6 +125,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     @Override
     public void reset() {
         if (executor != null) executor.reset();
+        pressure.reset();
         resetLuoxiaDraw();
         luoxiaNextDrawTick = brakingSince = placementBackoffUntilTick = -1L;
         selection.reset();
@@ -157,6 +164,18 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     @Override
     public void onProgressionTick(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long now) {
         progression.tickProgression(player, seat, null, actions, now);
+    }
+
+    @Override
+    public void onConcealmentTick(AiHeroPlayer player, MatchSeat seat, AiObservation obs,
+            AiMicroEngine.Decision micro, AiActionGateway actions, long now) {
+        clearChoice();
+        cancelBow(player, actions);
+        if (PlayerDataProvider.get(player).getPlacementType() != 0) actions.cancelPlacement(player);
+        selection.reset();
+        brakingSince = -1;
+        progression.tickProgression(player, seat, obs, actions, now);
+        progression.tickSupplies(player, obs, actions, now, micro);
     }
 
     @Override
@@ -213,7 +232,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (executor != null) {
             return executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
                     retreat, !retreat && hasSight && canCommit(obs, focus),
-                    macro == null ? AiMacroPlanner.Directive.HOLD_MID_LANE : macro.lastPlan().directive());
+                    directive(), allowPressure());
         }
         readyMask = readySkills(player, data, obs, now);
         // Slant Step follows the movement keys. Keep the camera on the escape route
@@ -266,8 +285,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             chargingArc = null;
         }
         double reach = basicRange(player);
-        farm = JieState.isolated(player) ? null : AiFarmTarget.choose(obs, hero, difficulty, macro == null ? AiMacroPlanner.Directive.HOLD_MID_LANE
-                        : macro.lastPlan().directive(), distance, visible(focus) ? effectiveLife(focus) : 1,
+        farm = JieState.isolated(player) ? null : AiFarmTarget.choose(obs, hero, difficulty,
+                directive(), distance, visible(focus) ? effectiveLife(focus) : 1,
                 protect, reach, clearRange(player, obs),
                 point -> AiPerceptionBuilder.clearRay(player.level(), player, point));
         if (farm != null) {
@@ -297,6 +316,21 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         var aim = aimAtEnemy(player, memory, stepBack(distance));
         if (melee) screened = AiTerritorySafety.meleeScreened(obs, predictedChest, player.entityInteractionRange() + .1);
         return aim;
+    }
+
+    private AiMacroPlanner.Directive directive() {
+        return macro == null ? AiMacroPlanner.Directive.HOLD_MID_LANE : macro.lastPlan().directive();
+    }
+
+    private boolean allowPressure() {
+        return macro == null || !macro.isAmbushing() && !macro.scoutingCamp()
+                && !macro.isDisengaging() && !macro.isRecoveringToFountain();
+    }
+
+    private boolean canPressure(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision micro,
+            double reach, long now) {
+        return allowPressure() && pressure.ready(obs, focus, micro, directive(), reach, now)
+                && AiPressureShot.canRelease(player, focus.id);
     }
 
     private boolean shouldBrakeForRecall(AiHeroPlayer player, AiObservation obs, long now) {
@@ -468,9 +502,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         switch (hero) {
             case CHIXIAO -> chixiao(player, obs, d, actions, now);
             case FENJUE -> fenjue(player, obs, d, actions, now);
-            case HANZE -> hanze(player, obs, d, actions, now);
-            case LUOXIA -> luoxia(player, obs, d, actions, now);
-            case QINGLUO -> qingluo(player, obs, d, actions, now);
+            case HANZE -> hanze(player, obs, micro, d, actions, now);
+            case LUOXIA -> luoxia(player, obs, micro, d, actions, now);
+            case QINGLUO -> qingluo(player, obs, micro, d, actions, now);
             case TIANXING -> tianxing(player, obs, d, actions, now);
             default -> { }
         }
@@ -687,7 +721,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return redBlade ? FlameSlashSkill.WAVE_RANGE - .2 : 4.1;
     }
 
-    private void hanze(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+    private void hanze(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+            double d, AiActionGateway a, long now) {
         // Three stacks clear immediately at freeze. Read the visible control window, not live enemy state.
         boolean frozen = focus.crowdControlled;
         if (expanseCenter != null && PlayerDataProvider.get(p).getBuff(FrozenExpanseSkill.RECAST_BUFF) > 0
@@ -714,8 +749,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         } else if (lance() && ready(2) && d <= 17.6 && aligned(p, d)
                 && (d > 14.8 || d <= 6.5 || !ready(0) && effectiveLife(focus) < .7)) {
             cast(p, 2, a, now);
-        } else if (d <= 15 && aligned(p, d)) {
-            magic(p, a);
+        } else if (aligned(p, d)) {
+            mageAttack(p, obs, micro, d, a, now);
         }
     }
 
@@ -729,9 +764,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return false;
     }
 
-    private void luoxia(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+    private void luoxia(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+            double d, AiActionGateway a, long now) {
         if (LuoxiaBow.hasInstantSweetSpot(p) && d <= basicRange(p)) {
-            drawBow(p, chest(), false, a, now);
+            drawBow(p, chest(), BowUse.HERO, a, now);
             return;
         }
         if (ready(1) && d <= 7.2 && safeStepBack(p, obs)) {
@@ -776,8 +812,21 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 return;
             }
         }
-        if (d <= basicRange(p)) drawBow(p, chest(), false, a, now);
-        else cancelBow(p, a);
+        // A retreating target can cross the ordinary aim margin while the bow
+        // is held. Use its actual reach right up to the pressure band.
+        double reach = PlayerDataProvider.get(p).skillLevel("luoxia_steady_dusk") > 0
+                ? LuoxiaRework.STEADY_RANGE : LuoxiaBow.NORMAL_RANGE;
+        if (d <= reach) {
+            drawBow(p, chest(), BowUse.HERO, a, now);
+            return;
+        }
+        // Only continue a deliberate pressure draw. An ordinary draw may have spent an instant charge.
+        if ((!LuoxiaBow.drawing(p) || focus.id.equals(pressureDrawTarget)) && !LuoxiaBow.hasInstantSweetSpot(p)
+                && canPressure(p, obs, micro, reach, now) && isAimAligned(p, chest(), 5)) {
+            drawBow(p, chest(), BowUse.PRESSURE, a, now);
+        } else {
+            cancelBow(p, a);
+        }
     }
 
     private boolean safeStepBack(AiHeroPlayer p, AiObservation obs) {
@@ -795,12 +844,13 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 && isDashPathOpen(p, obs, next);
     }
 
-    private void qingluo(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+    private void qingluo(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+            double d, AiActionGateway a, long now) {
         if (ready(1) && d <= 14.8 && aligned(p, d)
                 && (d < 10.5 || committedAttack(obs) || fleeing(p) || effectiveLife(focus) < .7f)) {
             cast(p, 1, a, now);
-        } else if (d <= 15 && aligned(p, d)) {
-            magic(p, a);
+        } else if (aligned(p, d)) {
+            mageAttack(p, obs, micro, d, a, now);
         }
     }
 
@@ -1008,7 +1058,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     private void attackFarmTarget(AiHeroPlayer p, AiObservation obs, AiActionGateway a, long now) {
         if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(p)) {
-            drawBow(p, farm.aim(), true, a, now);
+            drawBow(p, farm.aim(), BowUse.FARM, a, now);
             return;
         }
         if (!isAimAligned(p, farm.aim(), farm.distance() > 6 ? 8 : 19)) return;
@@ -1032,17 +1082,20 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
         }
         switch (hero) {
-            case LUOXIA -> drawBow(p, farm.aim(), true, a, now);
+            case LUOXIA -> drawBow(p, farm.aim(), BowUse.FARM, a, now);
             case HANZE, QINGLUO -> magic(p, a);
             default -> melee(p, farm.distance(), a, now);
         }
     }
 
-    private void drawBow(AiHeroPlayer p, Vec3 aim, boolean farming, AiActionGateway a, long now) {
+    private void drawBow(AiHeroPlayer p, Vec3 aim, BowUse use, AiActionGateway a, long now) {
+        boolean farming = use == BowUse.FARM;
+        if (use != BowUse.PRESSURE) pressureDrawTarget = null;
         if (!LuoxiaBow.drawing(p)) {
             if (now < luoxiaNextDrawTick || !BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))) return;
             boolean instant = LuoxiaBow.hasInstantSweetSpot(p);
             if (a.luoxiaBowInput(p, LuoxiaBow.PRESS, 0).accepted()) {
+                if (use == BowUse.PRESSURE) pressureDrawTarget = focus.id;
                 luoxiaDrawStartedTick = now;
                 luoxiaSweetEnteredTick = instant ? now : -1;
                 int sample = Math.floorMod((p.getUUID().hashCode() * 31) ^ (++luoxiaShotSeq * 1103515245), 100);
@@ -1062,16 +1115,18 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (luoxiaSweetEnteredTick < 0 && LuoxiaBow.inSweetSpot(p)) luoxiaSweetEnteredTick = now;
         if (luoxiaSweetEnteredTick >= 0 && now - luoxiaSweetEnteredTick >= luoxiaSweetHoldTicks
                 && isAimAligned(p, aim, farming ? 10 : 18)) {
-            releaseBow(p, a, now);
+            boolean released = releaseBow(p, a, now);
+            if (released && use == BowUse.PRESSURE) pressure.fired(p, now);
         } else if (now - luoxiaDrawStartedTick >= 48) {
             cancelBow(p, a); // avoid shooting into the ground when the target evades the turn
         }
     }
 
-    private void releaseBow(AiHeroPlayer p, AiActionGateway a, long now) {
-        a.luoxiaBowInput(p, LuoxiaBow.RELEASE, 0);
+    private boolean releaseBow(AiHeroPlayer p, AiActionGateway a, long now) {
+        boolean released = a.luoxiaBowInput(p, LuoxiaBow.RELEASE, 0).accepted();
         resetLuoxiaDraw();
         luoxiaNextDrawTick = now + switch (difficulty) { case HARD -> 4; case NORMAL -> 6; case EASY -> 9; };
+        return released;
     }
 
     private void cancelBow(AiHeroPlayer p, AiActionGateway a) {
@@ -1082,14 +1137,33 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private void resetLuoxiaDraw() {
+        pressureDrawTarget = null;
         luoxiaDrawStartedTick = -1L;
         luoxiaSweetEnteredTick = -1L;
     }
 
     private void meleeIfClose(AiHeroPlayer p, double d, AiActionGateway a, long now) {
         double reach = p.entityInteractionRange();
-        double distance = p.getEyePosition().distanceTo(chest());
-        if (distance <= reach && d < reach + 1.5 && isAimAligned(p, chest(), 19)) melee(p, distance, a, now);
+        Vec3 aim = chest();
+        double distance = p.getEyePosition().distanceTo(aim);
+        if (distance > reach || d >= reach + 1.5 || !isAimAligned(p, aim, 19)) return;
+        // The queued turn takes effect after combat. At extended reach the usual 12-degree
+        // gate can miss even a stationary player and consume a full rejected-input retry.
+        if (distance > BasicAttackSystem.MELEE_REACH && !extendedRayReaches(p, aim, reach)) return;
+        melee(p, distance, a, now);
+    }
+
+    private boolean extendedRayReaches(AiHeroPlayer p, Vec3 aim, double reach) {
+        // Project only the released track's horizontal lead. Do not query the live target.
+        double feet = focus.lastKnownPos.y;
+        double half = EntityTypes.PLAYER.getWidth() * .5;
+        var body = new AABB(aim.x - half, feet, aim.z - half,
+                aim.x + half, feet + EntityTypes.PLAYER.getHeight(), aim.z + half);
+        Vec3 eye = p.getEyePosition();
+        Vec3 end = eye.add(p.getLookAngle().scale(reach));
+        return body.contains(eye) || body.clip(eye, end).isPresent()
+                || BasicAttackAssist.enabled() && BasicAttackAssist.meleeConeContact(eye, end, false, reach,
+                        body, reach > 4.5, BasicAttackAssist.DEFAULT_FRACTION) != null;
     }
 
     private boolean canSwing(AiHeroPlayer p, long now) {
@@ -1107,10 +1181,16 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private static void magic(AiHeroPlayer p, AiActionGateway a) {
-        if (MagicBullet.remaining(p) <= 0 && BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))) {
-            a.basicAttack(p);
-        }
+    private void mageAttack(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+            double distance, AiActionGateway a, long now) {
+        boolean outside = distance > MagicBullet.MAX_RANGE;
+        if (outside && (!isAimAligned(p, chest(), 5) || !canPressure(p, obs, micro, MagicBullet.MAX_RANGE, now))) return;
+        if (magic(p, a) && outside) pressure.fired(p, now);
+    }
+
+    private static boolean magic(AiHeroPlayer p, AiActionGateway a) {
+        return MagicBullet.remaining(p) <= 0 && BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))
+                && a.basicAttack(p).accepted();
     }
 
     public static double placementMaxRange(CharacterType hero, int placementType) {

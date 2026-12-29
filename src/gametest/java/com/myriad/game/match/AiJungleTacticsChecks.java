@@ -1,0 +1,448 @@
+package com.myriad.game.match;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.myriad.Myriad;
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupGrowth;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.game.BaseRules;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.HeroRespawnSystem;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiMatchTelemetry;
+import com.myriad.game.ai.AiMotionController;
+import com.myriad.game.ai.AiSeatController;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.tactics.AiBrainFactory;
+import com.myriad.game.ai.tactics.AiMacroPlanner;
+import com.myriad.game.ai.tactics.AiProgressionManager;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.MonsterManager;
+import com.myriad.game.arena.MonsterType;
+import com.myriad.game.lane.CombatChunks;
+import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.lane.VisionSystem;
+import com.myriad.game.lobby.AiLobbyConfig;
+import com.myriad.game.lobby.AiLobbyManager;
+import com.myriad.game.signal.TeamSignals;
+import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModAttributes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Each scene starts from a prepared situation. Only the ordinary brain controls the tested hero. */
+public final class AiJungleTacticsChecks {
+    private enum Raid { SOLO, PAIRED, INTERRUPTED, SCOUT }
+    private static final int RAID_TICKS = 420;
+    private static final int ALL_RAIDS = Raid.values().length * RAID_TICKS;
+    private static final int AMBUSH_TICKS = 150;
+    private final GameTestHelper helper;
+    private final ArenaFixtureChecks.Suite suite;
+    private final GameManager gm = GameManager.get();
+    private final ServerLevel level;
+    private final ServerPlayer human;
+    private final List<String> failures = new ArrayList<>();
+    private AiHeroPlayer bot, runner, guard;
+    private AiTacticalBrain brain;
+    private AiMacroPlanner planner;
+    private AiMacroPlanner lookout;
+    private JsonObject lane, camps;
+    private List<Mob> targets;
+    private AiMatchTelemetry.Actions before;
+    private int tick, invade = -1, entered = -1, hit = -1, kill = -1, back = -1, ambush = -1, contact = -1;
+    private int lastXp, lastLevel, support, watched, approach, withdrawal;
+    private Raid scene;
+    private int pressure, closeThreat, guardBack;
+    private double furthest;
+    private int scout = -1, sight = -1, confirmed = -1, arrived = -1, clear = -1;
+    private String site;
+    private Vec3 lookoutGoal;
+    private double scoutGap, walked;
+    private boolean premature;
+    private boolean entering;
+    private boolean earned, fell;
+    private String lastReason;
+    private float runnerHealth;
+
+    private AiJungleTacticsChecks(GameTestHelper helper) {
+        this.helper = helper;
+        suite = new ArenaFixtureChecks.Suite(helper.getLevel().getServer());
+        level = suite.server.overworld();
+        human = suite.player(71);
+    }
+
+    public static void run(GameTestHelper helper) {
+        if (System.getProperty("myriad.aiMapRun") == null) {
+            AiStrategyChecks.invasion(helper);
+            AiBrushAmbushChecks.verify();
+            Myriad.LOGGER.info("[jungle] synthetic only; no imported terrain, navigation or combat evidence");
+            helper.succeed();
+            return;
+        }
+        var test = new AiJungleTacticsChecks(helper);
+        try {
+            test.start();
+        } catch (Exception | AssertionError ex) {
+            test.fail(ex);
+        }
+    }
+
+    private static AiTacticalBrain controller(MatchSeat seat) {
+        var seeded = new MatchSeat(new UUID(1, 71), seat.seatIndex(), seat.type(), seat.playerId(), seat.profileName(),
+                seat.displayName(), seat.faction(), seat.lockedCharacterId(), seat.difficulty(), seat.statAssist(),
+                seat.pinnedCharacterId());
+        return (AiTacticalBrain) AiBrainFactory.createWithBuild(seeded, false);
+    }
+
+    private void start() throws Exception {
+        suite.command("myriad mod on");
+        suite.command("myriad arena 3v3");
+        var tempo = AiMapFixture.verify(suite, System.getProperty("myriad.aiMapRun"), System.getProperty("myriad.aiScenario"));
+        suite.check(tempo == MatchTempo.CHERRY_V3 && VisionSystem.brushInfos().size() == 6, "six-brush V3 frontline");
+        AiLobbyManager.setSoloModeOverrideForTest(true);
+        AiLobbyManager.setRngForTest(new Random(71));
+        AiMatchRuntime.setDefaultControllerFactory(AiJungleTacticsChecks::controller);
+        var cfg = AiLobbyConfig.defaults().setGlobalDifficulty(AiDifficulty.HARD)
+                .setSlotPinnedRole(1, "yingxiao").setSlotPinnedRole(2, "rivet")
+                .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotPinnedRole(5, "qinuo");
+        suite.receive(human, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString()));
+        suite.check(gm.getPhase() == GameManager.Phase.PICKING && gm.factionOf(human) == Faction.GUARDIAN, "guardian draft");
+        helper.startSequence().thenWaitUntil(() -> {
+            if (human.getUUID().equals(gm.queueCurrentPicker())) suite.lobby(human, "lock", "qingluo");
+            helper.assertTrue(gm.getPhase() == GameManager.Phase.PLAYING, "waiting for draft");
+        }).thenExecuteFor(ALL_RAIDS + 2 * AMBUSH_TICKS, () -> {
+            try {
+                if (tick < ALL_RAIDS) {
+                    if (tick % RAID_TICKS == 0) setupRaid(Raid.values()[tick / RAID_TICKS]);
+                    raid(tick % RAID_TICKS);
+                } else {
+                    int local = tick - ALL_RAIDS;
+                    if (local % AMBUSH_TICKS == 0) setupAmbush(local != 0);
+                    ambush(local % AMBUSH_TICKS);
+                }
+                tick++;
+            } catch (Exception | AssertionError ex) {
+                fail(ex);
+            }
+        }).thenExecute(() -> {
+            cleanup();
+            helper.assertTrue(failures.isEmpty(), "jungle failures: " + failures);
+            helper.succeed();
+        });
+    }
+
+    private AiHeroPlayer hero(String role) {
+        return AiMatchRuntime.aiPlayers().stream().filter(p -> role.equals(
+                AiMatchRuntime.seat(p.getUUID()).lockedCharacterId())).findFirst().orElseThrow();
+    }
+
+    private void place(ServerPlayer p, double x, double z) {
+        var pos = new Vec3(x, 81, z);
+        CombatChunks.prepare(level, BlockPos.containing(pos));
+        p.snapTo(pos, -90, 0);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.setOnGround(true);
+        suite.check(level.noCollision(p, p.getBoundingBox()), "clear starting position " + pos);
+    }
+
+    private void resetSeats() {
+        HeroRespawnSystem.reset(suite.server);
+        AiTeamCoordinator.clearGlobal();
+        TeamSignals.clear();
+        for (MatchSeat seat : AiMatchRuntime.seats()) {
+            var p = AiMatchRuntime.resolveHero(suite.server, seat.playerId());
+            if (p instanceof AiHeroPlayer ai) {
+                AiMatchRuntime.setController(ai.getUUID(), AiSeatController.IDLE);
+                ai.motion().clearLifeState();
+            }
+            AbilityRuntime.clear(p);
+            BaseRules.logout(p);
+            VisionSystem.clearPlayer(p);
+            var data = PlayerDataProvider.get(p);
+            data.clearSkillCooldowns();
+            data.setLevel(8);
+            data.refundAllSkillPointsForTraining();
+            FirstGroupGrowth.initialize(p, data);
+            var build = AiProgressionManager.buildFor(CharacterType.byId(seat.lockedCharacterId()), false);
+            for (String skill : List.of(build.passiveId(), build.normal1Id(), build.normal2Id(), build.majorId()))
+                data.setSkillLevel(skill, 2);
+            data.setSkillPoints(0);
+            data.setMana((float) p.getAttributeValue(ModAttributes.MAX_MANA));
+            p.setHealth(p.getMaxHealth());
+            p.damageCooldownTime = 0;
+        }
+        bot = hero("yingxiao");
+        runner = hero("luoxia");
+        guard = hero("rivet");
+        suite.check(gm.factionOf(bot) == Faction.GUARDIAN && gm.factionOf(runner) == Faction.DESTRUCTION,
+                "expected opposing seats");
+        before = AiMatchTelemetry.actions(bot.getUUID());
+        fell = false;
+        lastReason = "";
+    }
+
+    private AiMacroPlanner startBrain(AiHeroPlayer player) {
+        var brain = controller(AiMatchRuntime.seat(player.getUUID()));
+        if (player == bot) this.brain = brain;
+        AiMatchRuntime.setController(player.getUUID(), brain);
+        return (AiMacroPlanner) brain.macroAdvisor();
+    }
+
+    private void setWave(boolean pushed) {
+        var snapshot = lane.deepCopy();
+        snapshot.addProperty("active", false);
+        var units = new JsonArray();
+        int melee = 0;
+        for (var value : snapshot.getAsJsonArray("units")) {
+            var row = value.getAsJsonObject();
+            String kind = row.get("kind").getAsString();
+            if (kind.equals("TOWER") || kind.equals("CRYSTAL")) units.add(row);
+            else if (pushed && kind.equals("MELEE") && row.get("faction").getAsString().equals("guardian")) {
+                row.addProperty("waypointIndex", 6);
+                row.add("position", MatchProgress.JSON.toJsonTree(new Vec3(12.5 - melee++, 81, -10.5)));
+                units.add(row);
+            }
+        }
+        suite.check(!pushed || melee == 2, "two independent friendly melee minions across mid");
+        snapshot.add("units", units);
+        LaneSystem.restore(level, snapshot);
+    }
+
+    private void setupRaid(Raid variant) throws Exception {
+        scene = variant;
+        boolean paired = scene == Raid.PAIRED;
+        pressure = closeThreat = guardBack = -1;
+        furthest = 0;
+        invade = entered = hit = kill = back = support = watched = withdrawal = -1;
+        earned = false;
+        resetSeats();
+        if (lane == null) {
+            suite.clock(gm.getMatchStartTime() + GameManager.combatTempo().firstWaveTicks());
+            LaneSystem.tick(level);
+            lane = LaneSystem.snapshot();
+            suite.clock(gm.getMatchStartTime() + 90 * 20L);
+            MonsterManager.tick(level);
+            camps = MonsterManager.snapshot();
+        } else {
+            MonsterManager.restore(level, camps.deepCopy());
+        }
+        setWave(true);
+        place(human, 11.5, -9.5);
+        if (paired) place(guard, 19.5, -8.5);
+        else place(guard, 9.5, -11.5);
+        if (scene == Raid.SCOUT) place(bot, 6.5, 2.5);
+        else place(bot, 21.5, 9.5);
+        place(runner, paired ? 32.5 : 27.5, paired ? -28.5 : -24.5);
+        place(hero("hanze"), paired ? 34.5 : 29.5, paired ? -30.5 : -26.5);
+        place(hero("qinuo"), 115.5, -38.5);
+        HeroRespawnSystem.begin(hero("qinuo"));
+        // The only difference from SOLO: this opposing laner walks down mid toward the cover player.
+        if (scene == Raid.INTERRUPTED) {
+            long advanceAt = level.getGameTime() + 35;
+            AiMatchRuntime.setController(runner.getUUID(), (p, slot, motion, actions, now) -> {
+                if (now >= advanceAt && p.getX() > 17)
+                    motion.submitNavigation(new AiMotionController.MoveInput(1, 0, false, false, false), 47, now);
+            });
+        }
+        targets = level.getEntitiesOfClass(Mob.class, new AABB(43, 79, 14, 55, 86, 27),
+                p -> MonsterManager.typeOf(p) == MonsterType.CHERRY_FROST_HARE
+                        || MonsterManager.typeOf(p) == MonsterType.CHERRY_DUSK_FOX);
+        suite.check(targets.size() == 2, "opposing east garden pair spawned");
+        var data = PlayerDataProvider.get(bot);
+        lastXp = data.getXp();
+        lastLevel = data.getLevel();
+        var garden = MonsterManager.campSnapshotsFor(level, Faction.GUARDIAN).stream()
+                .filter(c -> gardenPair(c.spawnPointId())).toList();
+        if (scene == Raid.SCOUT) {
+            suite.check(garden.size() == 2 && garden.stream().allMatch(c -> !c.alive() && c.entityId() == null
+                            && c.health() == 0 && c.respawnAtTick() <= 0 && c.pos().distanceTo(bot.position()) > 40),
+                    "both east garden sites unknown beyond sight");
+            Myriad.LOGGER.info("[jungle-scout] start={} unknown={}", bot.position(), garden);
+        } else {
+            suite.check(garden.stream().anyMatch(c -> c.alive()), "real team vision on opposing garden before raid");
+        }
+        planner = startBrain(bot);
+        lookout = paired ? startBrain(guard) : null;
+    }
+
+    private static boolean gardenPair(String id) {
+        return "east_garden_hare".equals(id) || "east_garden_fox".equals(id);
+    }
+
+    private void observeScouting(int i) {
+        var plan = planner.lastPlan();
+        var order = planner.teamPlan();
+        var frame = brain.reactionBuffer().latestAvailable();
+        if (frame == null || clear >= 0) return;
+        if (scout < 0 && "scout_invade".equals(plan.reason()) && gardenPair(order.junglerCampId())
+                && frame.camps().stream().anyMatch(c -> order.junglerCampId().equals(c.spawnPointId())
+                        && c.unscouted() && c.entityId() == null)) {
+            scout = i;
+            site = order.junglerCampId();
+            lookoutGoal = plan.goal();
+            scoutGap = bot.position().distanceTo(lookoutGoal);
+        }
+        if (scout >= 0 && sight < 0) {
+            walked = Math.max(walked, scoutGap - bot.position().distanceTo(lookoutGoal));
+            if (MonsterManager.campSnapshotsFor(level, Faction.GUARDIAN).stream()
+                    .anyMatch(c -> site.equals(c.spawnPointId()) && c.alive() && c.entityId() != null)) sight = i;
+        }
+        boolean visible = scout >= 0 && frame.camps().stream()
+                .anyMatch(c -> site.equals(c.spawnPointId()) && c.alive() && c.entityId() != null);
+        if (visible && confirmed < 0) confirmed = i;
+        if (scout >= 0 && arrived < 0 && bot.position().distanceToSqr(lookoutGoal) <= 2.5 * 2.5) arrived = i;
+        if ("invade_camp".equals(plan.reason()) && order.junglerCampId() != null && order.junglerCampId().equals(site))
+            clear = i;
+        if ((!visible && plan.directive() == AiMacroPlanner.Directive.CLEAR_WING_CAMP) || (clear < 0 && attacks() > 0))
+            premature = true;
+        if (i == scout || i == sight || i == confirmed || i == arrived || i == clear || i % 20 == 0)
+            Myriad.LOGGER.info("[jungle-scout] t={} at={} site={} lookout={} closedBeforeSight={} sight={} frame={} arrived={} "
+                            + "clear={} earlyAttack={} reason={}", i, bot.position(), site, lookoutGoal, walked, sight,
+                    confirmed, arrived, clear, premature, plan.reason());
+    }
+
+    private void raid(int i) {
+        var team = AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD);
+        if (invade < 0 && team.call() == AiTeamCoordinator.PlayCall.INVADE_CAMP && bot.getUUID().equals(team.junglerId())
+                && "invade_camp".equals(team.focusReason()) && gardenPair(team.junglerCampId())) invade = i;
+        if (scene == Raid.SCOUT) observeScouting(i);
+        if (scene == Raid.PAIRED) {
+            var plan = lookout.lastPlan();
+            if (support < 0 && "brush_support".equals(plan.reason()) && guard.getUUID().equals(team.flankerId())) support = i;
+            if (support >= 0 && watched < 0 && "east_fork".equals(VisionSystem.brushAt(guard.position()))
+                    && lookout.holdingBrush()) watched = i;
+            if (watched >= 0 && guardBack < 0 && guard.getX() < 35 && guard.getZ() < -8) guardBack = i;
+            fell |= guard.getY() < 78 || !guard.isAlive() || HeroRespawnSystem.isWaiting(guard);
+            if (i == support || i == watched || i == guardBack || i % 80 == 0)
+                Myriad.LOGGER.info("[jungle-lookout] t={} pos={} reason={} hold={} side={}",
+                        i, guard.position(), plan.reason(), lookout.holdingBrush(), team.call());
+        }
+        observe(scene.name(), i);
+        if (scene == Raid.INTERRUPTED && closeThreat < 0 && VisionSystem.canSee(bot, runner)) {
+            // AiArrival.regroup can respond before the 14-block hard stop. The ranged laner can trade
+            // from ten blocks after a two-second walk, while a second opponent backs the advance.
+            double tradeRange = 10 + 2 * 5.4;
+            double gap = runner.distanceToSqr(human);
+            if (pressure < 0 && gap <= tradeRange * tradeRange && runner.distanceToSqr(hero("hanze")) <= 20 * 20)
+                pressure = i;
+            if (gap < 14 * 14) closeThreat = i;
+        }
+        if (withdrawal < 0) furthest = Math.max(furthest, bot.getX());
+        var data = PlayerDataProvider.get(bot);
+        if (entered < 0 && bot.getX() >= 39 && bot.getZ() >= 12) entered = i;
+        for (var mob : targets) {
+            if (hit < 0 && mob.isAlive() && MonsterManager.modHealth(mob) < MonsterManager.modMaxHealth(mob)) hit = i;
+            if (kill < 0 && !mob.isAlive()) {
+                kill = i;
+                earned = data.getLevel() > lastLevel || data.getXp() > lastXp;
+            }
+        }
+        lastXp = data.getXp();
+        lastLevel = data.getLevel();
+        if (withdrawal < 0 && invade >= 0 && "leave_invasion".equals(planner.lastPlan().reason())) withdrawal = i;
+        boolean leaving = scene == Raid.INTERRUPTED ? pressure >= 0 : kill >= 0;
+        if (back < 0 && leaving && bot.distanceToSqr(human) < 18 * 18) back = i;
+        if (i + 1 == RAID_TICKS) {
+            Myriad.LOGGER.info("[jungle-raid] scene={} call={} entered={} hit={} kill={} reward={} withdrawal={} return={} "
+                            + "support={} watched={} guardBack={} pressure={} closeThreat={} furthestX={} "
+                            + "fell={} actions={} end={}",
+                    scene, invade, entered, hit, kill, earned, withdrawal, back, support, watched, guardBack, pressure, closeThreat,
+                    furthest, fell, attacks(), bot.position());
+            if (scene == Raid.INTERRUPTED) {
+                if (invade < 0 || pressure <= invade || closeThreat < pressure || withdrawal < pressure
+                        || furthest < 26 || back <= withdrawal || hit >= 0 || kill >= 0 || fell)
+                    failures.add("retreat under pressure");
+            } else if (invade < 0 || entered <= invade || hit < entered || kill < hit || !earned || attacks() == 0
+                    || fell || withdrawal < kill || back <= withdrawal) failures.add(scene.name());
+            if (scene == Raid.PAIRED && (support < 0 || watched < support || watched >= kill || guardBack <= watched))
+                failures.add("lookout");
+            if (scene == Raid.SCOUT && (scout < 0 || sight <= scout || sight > scout + 6 * 20 || walked < 3
+                    || confirmed <= sight || arrived <= scout || invade < arrived || invade < confirmed
+                    || clear < invade || hit <= clear || premature))
+                failures.add("hidden garden scouting");
+        }
+    }
+
+    private void setupAmbush(boolean walkIn) {
+        entering = walkIn;
+        approach = ambush = contact = -1;
+        resetSeats();
+        setWave(false);
+        place(human, -22.5, 20.5);
+        place(hero("rivet"), -14.5, 12.5);
+        place(bot, entering ? -48.5 : -51.5, entering ? 5.5 : 6.5);
+        place(runner, entering ? -63.5 : -60.5, 5.5);
+        suite.check((VisionSystem.brushAt(bot.position()) == null) == entering, "ambush starting side");
+        place(hero("hanze"), 115.5, -38.5);
+        place(hero("qinuo"), 112.5, -39.5);
+        runnerHealth = runner.getHealth();
+        // Only the opposing passer-by has a scripted walking input. It cannot attack or move the tested seat.
+        AiMatchRuntime.setController(runner.getUUID(), (p, slot, motion, actions, now) -> {
+            if (p.getX() < -49) motion.submitMove(new AiMotionController.MoveInput(1, 0, false, false, false), now);
+        });
+        planner = startBrain(bot);
+    }
+
+    private void ambush(int i) {
+        observe(entering ? "walk_in" : "ambush", i);
+        var plan = planner.lastPlan();
+        if (plan.directive() == AiMacroPlanner.Directive.BRUSH_AMBUSH) {
+            if (approach < 0 && VisionSystem.brushAt(bot.position()) == null) approach = i;
+            if (ambush < 0 && planner.holdingBrush() && "west_fork".equals(VisionSystem.brushAt(bot.position()))
+                    && !VisionSystem.canSee(runner, bot)) ambush = i;
+        }
+        if (contact < 0 && runner.getHealth() < runnerHealth) contact = i;
+        if (i + 1 == AMBUSH_TICKS) {
+            Myriad.LOGGER.info("[jungle-ambush] walk_in={} approach={} concealed={} contact={} damage={} actions={} fell={} end={}",
+                    entering, approach, ambush, contact, runnerHealth - runner.getHealth(), attacks(), fell, bot.position());
+            if (ambush < 0 || contact <= ambush || attacks() == 0 || fell
+                    || entering && (approach < 0 || approach >= ambush)) failures.add(entering ? "enter brush" : "brush ambush");
+        }
+    }
+
+    private int attacks() {
+        var actions = AiMatchTelemetry.actions(bot.getUUID());
+        return actions.basics() + actions.skills() - before.basics() - before.skills();
+    }
+
+    private void observe(String scene, int i) {
+        var plan = planner.lastPlan();
+        fell |= bot.getY() < 78 || !bot.isAlive() || HeroRespawnSystem.isWaiting(bot);
+        if (i % 80 == 0 || (!lastReason.equals(plan.reason()) && (tick >= ALL_RAIDS || back < 0))) {
+            Myriad.LOGGER.info("[jungle-step] {} t={} at={} order={} goal={} reason={} enemy={} hp={}",
+                    scene, i, bot.position(), plan.directive(), plan.goal(), plan.reason(), runner.position(), bot.getHealth());
+            lastReason = plan.reason();
+        }
+    }
+
+    private void cleanup() {
+        AiLobbyManager.setRngForTest(null);
+        AiLobbyManager.setSoloModeOverrideForTest(null);
+        AiMatchRuntime.setDefaultControllerFactory(null);
+        gm.resetToLobby(suite.server, false);
+        suite.removePlayers();
+    }
+
+    private void fail(Throwable error) {
+        Myriad.LOGGER.error("AI jungle tactics test failed", error);
+        cleanup();
+        helper.fail(error.toString());
+    }
+}

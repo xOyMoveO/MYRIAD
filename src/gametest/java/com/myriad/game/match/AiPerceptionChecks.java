@@ -1,5 +1,6 @@
 package com.myriad.game.match;
 
+import com.google.gson.JsonParser;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
@@ -102,6 +103,7 @@ public final class AiPerceptionChecks {
                 checkActors(suite, viewer);
                 checkEmplacement(suite, viewer);
             }
+            checkAutonomousWarding(suite, viewers, target);
             helper.succeed();
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -439,6 +441,120 @@ public final class AiPerceptionChecks {
             wall(level, false);
             AbilityRuntime.untrackProjectile(flight);
         }
+    }
+
+    /** Reproduce the frontline's 5 x 3 x 3 grass on the fixture's approach.
+     * Give each seat a shop budget and initial pose. The actual planner buys
+     * the ward and the brain must turn, aim and spend the belt item itself. */
+    private static void checkAutonomousWarding(ArenaFixtureChecks.Suite suite, List<AiHeroPlayer> viewers,
+            AiHeroPlayer target) throws Exception {
+        var level = target.level();
+        var original = VisionSystem.decodeBrushes(suite.config("myriad_brush_zones.json"));
+        var zone = JsonParser.parseString("""
+                {"brushes":[{"id":"west_fork","x1":334,"y1":81,"z1":51,"x2":338,"y2":83,"z2":53}]}
+                """).getAsJsonObject();
+        var floor = new Vec3(336.5, 81, 52.5);
+        var saved = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.state.BlockState>();
+        try {
+            VisionSystem.activateBrushes(VisionSystem.decodeBrushes(zone));
+            for (var p : BlockPos.betweenClosed(327, 80, 50, 340, 84, 54)) {
+                saved.put(p.immutable(), level.getBlockState(p));
+                var block = p.getY() == 80 ? Blocks.MOSS_BLOCK
+                        : p.getY() == 81 && VisionSystem.tacticalFoliage(level, p) ? Blocks.FERN : Blocks.AIR;
+                level.setBlockAndUpdate(p, block.defaultBlockState());
+            }
+            for (var ai : AiMatchRuntime.aiPlayers()) ai.setPos(viewers.contains(ai) ? 270.5 : 403.5, 64, 92.5);
+            suite.clock(Math.max(level.getGameTime(), GameManager.get().getMatchStartTime() + 3800));
+            for (var scout : viewers) {
+                var seat = AiMatchRuntime.seat(scout.getUUID());
+                var tier = seat.difficulty();
+                var shopping = new AiProgressionManager(CharacterType.byId(seat.lockedCharacterId()), false);
+                var data = PlayerDataProvider.get(scout);
+                for (var key : shopping.build().attributePriority()) data.setFirstGroupAttribute(key, 1);
+                data.setFirstGroupAttribute(shopping.build().attributePriority().getFirst(), 4);
+                data.resetMatchGoldEarned(3000);
+                shop(suite, scout, shopping, 220, "scout_totem");
+                // The middle is beyond cast range for this seat. Only the near edge works.
+                boolean edge = tier == AiDifficulty.NORMAL;
+                scout.setPos(floor.add(edge ? -7 : -4, 0, 0));
+                scout.setOnGround(true);
+                scout.setDeltaMovement(Vec3.ZERO);
+                scout.motion().clearLifeState();
+                scout.setYRot(90);
+                scout.setXRot(0);
+                var initial = observe(scout);
+                suite.check(initial.self().hasWardItem() && initial.scouting().wards().isEmpty()
+                        && initial.visibleEnemies().isEmpty() && initial.scouting().brushes().size() == 1
+                        && AiObservation.Scouting.center(initial.scouting().brushes().getFirst()).y == 82
+                        && TacticalSupplySystem.resolveTotemPlacement(level, scout) == null, tier + " starts facing away");
+                var brain = new AiTacticalBrain(seat, 431).withMacroAdvisor((obs, memory, s, t) -> obs.self().pos());
+                long start = level.getGameTime();
+                int placed = -1;
+                for (int i = 1; i <= 58; i++) {
+                    long t = start + i;
+                    suite.clock(t);
+                    brain.tick(scout, seat, scout.motion(), AiActionGateway.INSTANCE, t);
+                    scout.tickAuthoritative(t);
+                    TacticalSupplySystem.tick(level);
+                    var wards = TacticalSupplySystem.wardPositions(level, Faction.GUARDIAN);
+                    if (placed < 0 && !wards.isEmpty()) {
+                        placed = i;
+                        var at = wards.getFirst();
+                        suite.check(i > brain.reactionBuffer().profile().minDelayTicks()
+                                && scout.getLookAngle().x > .7 && scout.getXRot() > 0 && !observe(scout).self().hasWardItem()
+                                && at.y == 81 && "west_fork".equals(VisionSystem.brushAt(at))
+                                && (edge ? at.x == 334.5 : at.equals(floor)), tier + " aimed and planted at " + at);
+                        scout.getInventory().setItem(11, new ItemStack(ModItems.SCOUT_TOTEM.get()));
+                    }
+                }
+                suite.check(placed > 0 && observe(scout).self().hasWardItem()
+                        && TacticalSupplySystem.wardPositions(level, Faction.GUARDIAN).size() == 1,
+                        tier + " must spend one ward and retain the spare after cooldown, planted tick " + placed);
+                scout.getInventory().setItem(11, ItemStack.EMPTY);
+                if (tier == AiDifficulty.HARD) checkSweep(suite, scout, target, floor, shopping);
+                TacticalSupplySystem.clearPlayer(scout);
+                scout.setPos(270.5, 64, 92.5);
+            }
+        } finally {
+            for (var scout : viewers) TacticalSupplySystem.clearPlayer(scout);
+            VisionSystem.activateBrushes(original);
+            saved.forEach(level::setBlockAndUpdate);
+        }
+    }
+
+    private static void shop(ArenaFixtureChecks.Suite suite, AiHeroPlayer scout, AiProgressionManager shopping,
+            int budget, String expected) {
+        var seat = AiMatchRuntime.seat(scout.getUUID());
+        scout.setPos(observe(scout).arena().ownFountain());
+        var data = PlayerDataProvider.get(scout);
+        data.setGold(budget);
+        long now = scout.level().getGameTime();
+        suite.clock(now + 10 + Math.floorMod(seat.seatIndex() - now, 10));
+        var shop = observe(scout);
+        suite.check(shop.self().inOwnFountain() && !shop.self().hasWardItem() && !shop.self().hasTrueSightItem(),
+                "empty trinket slot at the fountain");
+        shopping.tickProgression(scout, seat, shop, AiActionGateway.INSTANCE, shop.tick());
+        suite.check(data.getGold() == budget - TacticalSupplySystem.supplyPrice(expected),
+                seat.difficulty() + " purchases " + expected + " inside the supply allowance, remaining " + data.getGold());
+    }
+
+    private static void checkSweep(ArenaFixtureChecks.Suite suite, AiHeroPlayer scout, AiHeroPlayer target, Vec3 floor,
+            AiProgressionManager manager) {
+        shop(suite, scout, manager, TacticalSupplySystem.supplyPrice("true_sight_charm"), "true_sight_charm");
+        scout.setPos(floor.add(-5, 0, 0));
+        target.setPos(floor.add(-3, 0, 0));
+        long t = scout.level().getGameTime();
+        manager.tickSupplies(scout, observe(scout), AiActionGateway.INSTANCE, t);
+        suite.check(observe(scout).self().hasTrueSightItem(), "do not sweep a warded entrance");
+        TacticalSupplySystem.clearPlayer(scout);
+        target.setPos(floor);
+        suite.clock(t + 10);
+        var lost = observe(scout);
+        suite.check(lost.visibleEnemies().isEmpty(), "last visible contact is now hidden");
+        manager.tickSupplies(scout, lost, AiActionGateway.INSTANCE, t + 10);
+        suite.check(TacticalSupplySystem.hasActiveTrueSight(scout) && !observe(scout).self().hasTrueSightItem()
+                && !observe(scout).visibleEnemies().isEmpty(), "spend a charm on the lost contact at the unguarded approach");
+        target.setPos(403.5, 64, 92.5);
     }
 
     /** Put the owner out of sight. Only the released display point may trigger

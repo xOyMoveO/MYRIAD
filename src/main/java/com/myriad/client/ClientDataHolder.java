@@ -194,14 +194,21 @@ public final class ClientDataHolder {
 
     /** Reject snapshots held across dimension changes, respawns or a stalled update stream. */
     public static PlayerDataPayload currentPlayerSnapshot(Minecraft mc) {
+        PlayerDataPayload snapshot = appearanceSnapshot(mc);
+        if (snapshot == null) return null;
+        int age = mc.player.tickCount - buffSnapshotTick;
+        return age >= 0 && age <= 12 ? snapshot : null;
+    }
+
+    /** Cosmetic identity survives heartbeat jitter. Never authorize gameplay from this view. */
+    public static PlayerDataPayload appearanceSnapshot(Minecraft mc) {
         PlayerDataPayload snapshot = data;
         if (snapshot == null || mc.level == null || mc.player == null || mc.player != snapshotPlayer
                 || mc.level != snapshotLevel || mc.player.getId() != snapshot.ownerEntityId()
                 || !mc.level.dimension().identifier().equals(snapshot.dimension())) {
             return null;
         }
-        int age = mc.player.tickCount - buffSnapshotTick;
-        return age >= 0 && age <= 12 ? snapshot : null;
+        return snapshot;
     }
 
     public static boolean canFight() {

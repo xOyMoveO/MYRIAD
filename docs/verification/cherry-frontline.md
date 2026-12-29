@@ -25,7 +25,7 @@
 用 JDK 25，在干净解包副本首次开局之前设置 `WORLD` 为世界根目录。每个导入专项都单独准备一次场地。运行时只导入六配置和主世界静态地形，保留原存档。示例适用于缓存已准备好的环境。
 
 ```sh
-for test in cherry_minion_route cherry_small_teams ai_frontline ai_full_match; do
+for test in cherry_minion_route cherry_small_teams ai_frontline ai_jungle_tactics ai_full_match; do
     meta=$(uv run --offline tools/arena-check/prepare_ai_map.py --world "$WORLD") || exit 1
     run=$(printf '%s' "$meta" | python -c 'import json,sys; print(json.load(sys.stdin)["runId"])')
     scenario=$(printf '%s' "$meta" | python -c 'import json,sys; print(json.load(sys.stdin)["scenarioId"])')
@@ -37,6 +37,7 @@ done
 
 - `cherry_minion_route` 检查两方兵线、交战、绕障、受阻恢复与跟踪更新。
 - `cherry_small_teams` 用正式队列分别开启两人、四人局，检查无 AI 补位、塔晶、经济、反隐与伤害。导入版本检查六片草的 90 个脚位和进出动作。普通合成场地只验证自己的草区。
+- `ai_jungle_tactics` 在同一份导入地形分六段检查。单人反野要求击杀、获得经验并靠近中路守线者。困难双人组还要在击杀前实际进入接应草，结束后两人都回线。压线对照让对手步行接近，要求中断且未攻击营地。未知营地对照按实际视野、延迟观测、到达观察点、清营许可和首次伤害核对顺序。最后检查西侧草内等待与从草外主动进入，两段都要在藏身之后造成伤害。日志见 `[jungle-raid]`、`[jungle-scout]` 与 `[jungle-ambush]`。不导入地图时该专项只核对决策条件。
 - `ai_frontline` 保留接应、推塔和首领近战等受控场景。西工业区要实际走到侦察机、获得击杀收益并回线。另从双方内弯分别前往蟹岛，再各封一次近桥。受控席位指定目的地，由实际导航、运动、感知与攻击接口完成选路、过桥、扣血和返回。检查 `[wing-route]`、`[bridge-passage]` 及 XML。换桥专项在一次性世界临时砌墙并重建路网，技能冰墙另由 `ai_fair_vision_micro` 覆盖。
 - `ai_full_match` 采用六名 AI 自然开局与摧晶。加 `-PaiSeed=371` 并分别用 `-PaiSwap=false`、`-PaiSwap=true` 做同阵容换边。用 `-PpairBalanceSnapshot=true` 核对地形与规则。记录首塔、击蟹、拆晶和经济采样，超时单列。
 - 普通合成场地另跑 `brush_sight`、`tactical_attack`、`match_void`、`rift_crab_minimap`、`tactical_map`、`ai_perception`、`ai_fair_vision_micro`、`ai_grid_warmup`。按实际测试名称分别起进程。隐身和草丛需分别检查。锁定、攻击落空、毒跳、护盾、自动炮位、真视失效和同队不同难度均有不同的判断时点。

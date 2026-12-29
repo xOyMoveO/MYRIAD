@@ -2,6 +2,7 @@ package com.myriad.game.ai.tactics;
 
 import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiTerritorySafety;
 import net.minecraft.world.phys.Vec3;
 
 /** Read an existing navigation field or bound the detour using the static walkable tiles.
@@ -28,6 +29,58 @@ final class AiRouteEstimate {
         if (disconnected(from, target)) return Double.POSITIVE_INFINITY;
         double estimate = Math.max(direct, grid.estimateWalkDistance(from, target, obs));
         return bound(grid, from, target, range, estimate);
+    }
+
+    /** Approach a public marker only as far as a reachable observation point.
+     * A route request is never permission to fire at an unobserved monster. */
+    static Vec3 campLookout(AiObservation obs, Vec3 from, Vec3 camp) {
+        double gap = from.distanceTo(camp);
+        if (gap < 37 || gap > 55 || AiMacroPlanner.distanceToLane(obs, from) > 16) return null;
+        return lookout(obs, from, camp, 25, 30);
+    }
+
+    /** One shorter step after reaching a blocked observation point. The original
+     * deadline still applies. Leave a reaction interval for the resulting report. */
+    static Vec3 closerLookout(AiObservation obs, Vec3 from, Vec3 camp, long ticks) {
+        double walk = Math.min(10, (ticks - 10) * .25);
+        if (walk < 4 || from.distanceToSqr(camp) < 22 * 22) return null;
+        return lookout(obs, from, camp, walk, Math.max(18, from.distanceTo(camp) - walk + 1));
+    }
+
+    private static Vec3 lookout(AiObservation obs, Vec3 from, Vec3 camp, double budget, double remaining) {
+        var grid = AiArenaNavGrid.active();
+        Vec3 toward = camp.subtract(from).multiply(1, 0, 1).normalize();
+        Vec3 best = null;
+        double cost = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < 9; i++) {
+            double back = remaining + (i / 3 == 1 ? -5 : i / 3 == 2 ? 3 : 0);
+            double side = i % 3 == 0 ? 0 : i % 3 == 1 ? -4 : 4;
+            Vec3 at = camp.subtract(toward.scale(back)).add(toward.z * side, 0, -toward.x * side);
+            if (grid != null) at = grid.snapToWalkableInComp(at, from);
+            if (at.distanceToSqr(camp) > 35 * 35 || at.distanceToSqr(camp) < 17 * 17
+                    || at.distanceToSqr(from) < 3 * 3 || at.distanceToSqr(from) > budget * budget
+                    || grid != null && !grid.isFineTileWalkable(at)
+                    || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, at)
+                    || AiTerritorySafety.isInsideEnemyDefenseRange(obs, at, 3)
+                    || AiArenaNavGrid.segmentHitsHostileBarrier(from, at, obs, .5)
+                    || obs.nearDanger(at, 1) || AiTeamCoordinator.countNearbyActiveEnemies(obs, at, 19) > 0) continue;
+            double walk = distance(obs, from, at, 1);
+            if (walk > budget) continue;
+            // Terrain can suggest a better angle, never confirm an occupant.
+            // Count high ground and solid cells on the approximate eye line.
+            double score = walk + Math.abs(back - remaining) + .5 * Math.abs(side);
+            if (grid != null) {
+                for (int j = 1; j < 26; j++) {
+                    Vec3 tile = at.lerp(camp, j / 26.0);
+                    if (!grid.isFineTileWalkable(tile) || grid.snapToWalkable(tile).y > tile.y + .9) score += 12;
+                }
+            }
+            if (score < cost) {
+                best = at;
+                cost = score;
+            }
+        }
+        return best;
     }
 
     static double returnToLane(AiObservation obs, Vec3 camp) {

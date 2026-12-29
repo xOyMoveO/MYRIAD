@@ -310,6 +310,11 @@ public final class VisionSystem {
                 && !invisibleTo(viewer, target) && viewer.hasLineOfSight(target);
     }
 
+    /** Only the warning already given to the owner. No identity or position of a spotter. */
+    public static boolean exposedInBrush(ServerPlayer viewer) {
+        return tactical(viewer) && brushAt(viewer.position()) != null && brushState(viewer) == 2;
+    }
+
     private static int brushState(ServerPlayer viewer) {
         if (!activeObserver(viewer) || JieState.isolated(viewer)) return 0;
         String brush = brushAt(viewer.position());
