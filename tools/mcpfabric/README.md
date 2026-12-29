@@ -236,3 +236,11 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页与退出恢复。
 
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览与两笔回执，并采集英文小窗和宽屏。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1` 运行 smoke，可在合成场景检查双方最佳、荣誉与赛后导航。Fixture_ 数据只用于渲染测试，不写玩家战绩。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_SETTINGS_MATRIX=1` 运行 smoke，按中英文、4:3、16:9 和 32:9 核对设置、试听入口、绑定预设和模拟 HUD。日志记录页面初始化及检索调用耗时，不包含等待实际呈现的帧。
+
+赛后矩阵还会在隔离客户端目录的 `myriad/exports` 写入三张合成 PNG，检查最长边 3840、姓名和贡献开关、切换格式与 4:3 英文小窗。不会打开系统文件管理器或发送图片。战斗采样日志 `[combat-sample]` 用首尾时钟差计算合成场景的帧率，保留帧率限制，不能代签满员战斗体验。
+
+设置矩阵另外以中文、低配、减动和限闪检查 854×480、16:10、21:9、1440p 和 2160p，结束时还原相关选项。面板基准的 `[panel-retained]` 按每批 50 次开关记录请求回收后堆占用，仅在测试中使用。

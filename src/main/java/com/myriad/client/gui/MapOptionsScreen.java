@@ -23,6 +23,7 @@ import net.minecraft.network.chat.Component;
 /** A private draft. Closing the screen without Apply never edits the HUD or player filters. */
 public final class MapOptionsScreen extends Screen {
     private final Screen parent;
+    private final com.myriad.client.state.SettingsDraft settings;
     private final EnumMap<Option,Integer> draft = new EnumMap<>(Option.class);
     private final LinkedHashMap<UUID,Filter> people = new LinkedHashMap<>();
     private final String[] colors = new String[2];
@@ -33,12 +34,18 @@ public final class MapOptionsScreen extends Screen {
             Option.MAP_AI, Option.TEAM_SIGNALS);
 
     public MapOptionsScreen(Screen parent) {
+        this(parent, null, 0);
+    }
+
+    MapOptionsScreen(Screen parent, com.myriad.client.state.SettingsDraft settings, int page) {
         super(label("title"));
+        this.settings = settings;
+        this.page = page;
         this.parent = parent;
-        for (var o : Option.values()) if (o.page == 5 || LAYERS.contains(o)) draft.put(o, o.value());
-        colors[0] = hex(Option.MAP_ALLY.value());
-        colors[1] = hex(Option.MAP_ENEMY.value());
-        people.putAll(ClientPreferences.get().filters());
+        for (var o : Option.values()) if (o.page == 5 || LAYERS.contains(o)) draft.put(o, settings == null ? o.value() : settings.value(o));
+        colors[0] = hex(draft.get(Option.MAP_ALLY));
+        colors[1] = hex(draft.get(Option.MAP_ENEMY));
+        people.putAll(settings == null ? ClientPreferences.get().filters() : settings.filters());
         var mc = net.minecraft.client.Minecraft.getInstance();
         var data = ClientDataHolder.get();
         if (data != null && mc.player != null) for (var p : MatchTabOverlay.players()) {
@@ -123,13 +130,14 @@ public final class MapOptionsScreen extends Screen {
             }
         }
         addRenderableWidget(LobbyTheme.button(x, bottom, half, 19, Component.translatable("gui.cancel"), b -> onClose()));
-        addRenderableWidget(LobbyTheme.primaryButton(x + half + 4, bottom, half, 19, label("apply"), b -> {
+        addRenderableWidget(LobbyTheme.primaryButton(x + half + 4, bottom, half, 19, settings == null ? label("apply") : Component.translatable("myriad.settings461.toDraft"), b -> {
             if (draft.get(Option.MAP_PALETTE) == 4 && !valid()) { page = 1; init(); return; }
             if (valid()) {
                 draft.put(Option.MAP_ALLY, Integer.parseInt(colors[0], 16));
                 draft.put(Option.MAP_ENEMY, Integer.parseInt(colors[1], 16));
             }
-            ClientPreferences.get().applyMap(draft, people);
+            if (settings == null) ClientPreferences.get().applyMap(draft, people);
+            else settings.map(draft, people);
             onClose();
         }));
     }

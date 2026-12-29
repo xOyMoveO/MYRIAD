@@ -11,6 +11,7 @@ public final class HudCostCapture {
     public static final boolean ENABLED = "1".equals(System.getenv("MYRIAD_HUD_CAPTURE"));
     private static final int WARMUP = 16;
     private static final int SAMPLES = 60;
+    private static long sampleStart, elapsed;
     private static final long[] times = new long[SAMPLES];
     private static int count = SAMPLES;
     private static long start;
@@ -22,6 +23,8 @@ public final class HudCostCapture {
 
     public static void end() {
         if (start == 0) return;
+        if (count == -1) sampleStart = start;
+        if (count == SAMPLES - 1) elapsed = start - sampleStart;
         if (count >= 0 && count < SAMPLES) times[count] = System.nanoTime() - start;
         count++;
         start = 0;
@@ -53,6 +56,8 @@ public final class HudCostCapture {
                         throw new AssertionError("Unexpected HUD sample context");
                     var w = mc.getWindow();
                     Arrays.sort(times);
+                    System.out.printf(Locale.ROOT, "[combat-sample] %s frames=%d elapsedNs=%d meanFps=%.3f%n",
+                            mode == 0 ? "full" : "classic", SAMPLES, elapsed, SAMPLES * 1e9 / elapsed);
                     System.out.printf(Locale.ROOT,
                             "[MYRIAD-HUD] %s %dx%d gui=%dx%d fps=%d samples=%d meanNs=%.1f medianNs=%d p95Ns=%d maxNs=%d%n",
                             mode == 0 ? "full" : "classic",w.getWidth(),w.getHeight(),w.getGuiScaledWidth(),

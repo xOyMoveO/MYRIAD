@@ -17,10 +17,18 @@ public final class PolishDraw {
 
     private PolishDraw() {}
 
+    private static boolean contrast() {
+        var owner = Minecraft.getInstance().gui.screen();
+        return owner instanceof com.myriad.client.gui.ClientOptionsScreen settings ? settings.contrast()
+                : owner instanceof PanelScreen && com.myriad.client.state.ClientPreferences.Option.HIGH_CONTRAST.on();
+    }
+
     public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         if (w <= 0 || h <= 0) return;
-        g.fillGradient(x, y, x + w, y + h, 0xed142e46, 0xf508162a);
-        g.outline(x, y, w, h, 0xbbae9667);
+        boolean contrast = contrast();
+        if (contrast) g.fill(x, y, x + w, y + h, 0xff031021);
+        else g.fillGradient(x, y, x + w, y + h, 0xed142e46, 0xf508162a);
+        g.outline(x, y, w, h, contrast ? GOLD : 0xbbae9667);
         if (Math.min(w, h) < 12) return;
         g.outline(x + 2, y + 2, w - 4, h - 4, 0x426896b9);
         int d = Math.clamp(Math.min(w, h) / 12, 4, 14);
@@ -59,7 +67,7 @@ public final class PolishDraw {
     public static void text(GuiGraphicsExtractor g, Component message, int x, int y, int maxWidth, int color) {
         if (maxWidth <= 0) return;
         var font = Minecraft.getInstance().font;
-        g.text(font, fit(font, message, maxWidth), x, y, color, false);
+        g.text(font, fit(font, message, maxWidth), x, y, color == MUTED && contrast() ? TEXT : color, false);
     }
 
     static Component fit(Font font, Component message, int width) {
@@ -73,12 +81,23 @@ public final class PolishDraw {
     public static int wrapped(GuiGraphicsExtractor g, Component message, int x, int y, int w, int h, int color) {
         if (w <= 0) return 0;
         var font = Minecraft.getInstance().font;
-        var lines = font.split(message, w);
+        var owner = Minecraft.getInstance().gui.screen();
+        float scale = owner instanceof PanelScreen && !(owner instanceof com.myriad.client.gui.ClientOptionsScreen)
+                ? com.myriad.client.state.ClientPreferences.Option.TEXT_SCALE.value() / 100f : 1f;
         int stride = font.lineHeight + 2;
-        for (int i = 0; i < lines.size() && i * stride + font.lineHeight <= h; i++) {
-            g.text(font, lines.get(i), x, y + i * stride, color, false);
+        // Retain all previously visible lines in fixed-height notices.
+        var lines = font.split(message, Math.max(1, (int) (w / scale)));
+        if (scale > 1 && (lines.size() * stride - 2) * scale > h) {
+            scale = 1;
+            lines = font.split(message, w);
         }
-        return lines.size() * stride;
+        if (scale != 1) g.pose().pushMatrix().translate(x, y).scale(scale, scale).translate(-x, -y);
+        int foreground = color == MUTED && contrast() ? TEXT : color;
+        for (int i = 0; i < lines.size() && (i * stride + font.lineHeight) * scale <= h; i++) {
+            g.text(font, lines.get(i), x, y + i * stride, foreground, false);
+        }
+        if (scale != 1) g.pose().popMatrix();
+        return Math.round(lines.size() * stride * scale);
     }
 
     /** Columns use the same measured widths for headers and data. Align numeric columns to the right. */

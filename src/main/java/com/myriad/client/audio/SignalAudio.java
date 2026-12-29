@@ -60,6 +60,10 @@ public final class SignalAudio {
         pending = null;
         if (mc.level == null || !Option.TEAM_SIGNALS.on()) { stop(); return; }
         if (speaker != null && com.myriad.client.state.SignalFilter.muted(speaker)) stop();
+        if (playing != null && (!Option.SIGNAL_SOUND.on() || !Option.SIGNAL_VOLUME.on())) {
+            mc.getSoundManager().stop(playing);
+            playing = null;
+        }
         if (now >= expires && caption != null) stop();
         if (next == null || now < alarmUntil || now - last < 400 || rank > priority(next.kind())) return;
         stop();

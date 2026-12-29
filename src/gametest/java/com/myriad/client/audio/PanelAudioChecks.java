@@ -3,6 +3,8 @@ package com.myriad.client.audio;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.myriad.client.ClientAssertions;
+import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.SettingsCatalog;
 import com.myriad.client.audio.PanelAudio.Cue;
 import com.myriad.client.audio.PanelAudio.Scene;
 import java.io.IOException;
@@ -25,6 +27,28 @@ public final class PanelAudioChecks {
         } catch (IOException ex) {
             throw new AssertionError("Reading interface audio definitions", ex);
         }
+        a.assertTrue(SettingsAudio.CHANNELS.size() == 10 && new HashSet<>(SettingsAudio.CHANNELS).size() == 10,
+                "Ten independent MYRIAD mix controls");
+        for (var key : SettingsAudio.CHANNELS) {
+            var id = SettingsAudio.event(key, "tianxing").location();
+            a.assertTrue(SettingsCatalog.get(key.name()).group() == SettingsCatalog.Group.SOUND
+                    && key.min == 0 && key.max == 100, "Audition has an adjustable slider " + key);
+            a.assertTrue(!"myriad".equals(id.getNamespace()) || definitions.has(id.getPath()),
+                    "Audition uses an existing event " + id);
+        }
+        a.assertTrue(SettingsAudio.source(Option.LOBBY_BGM) == SoundSource.RECORDS
+                && SettingsAudio.source(Option.MATCH_BGM) == SoundSource.RECORDS
+                && SettingsAudio.source(Option.SELF_VOLUME) == SoundSource.PLAYERS
+                && SettingsAudio.source(Option.HERO_VOLUME) == SoundSource.UI, "Auditions keep game category mute");
+        a.assertTrue(SettingsAudio.skillChannel(true, 0, 0) == Option.SELF_VOLUME
+                && SettingsAudio.skillChannel(false, 1, 1) == Option.ALLY_VOLUME
+                && SettingsAudio.skillChannel(false, 1, 2) == Option.ENEMY_VOLUME
+                && SettingsAudio.skillChannel(false, 0, 2) == null
+                && SettingsAudio.skillChannel(false, 1, 0) == null, "Unknown skill senders keep the server mix");
+        a.assertTrue(PanelAudio.volume(Cue.MATCH) == Option.INVITE_VOLUME
+                && PanelAudio.volume(Cue.PARTY_INVITE) == Option.INVITE_VOLUME
+                && PanelAudio.volume(Cue.AI_INVITE) == Option.INVITE_VOLUME
+                && PanelAudio.volume(Cue.CLICK) == Option.UI_VOLUME, "Invitations and clicks use separate gains");
         var assets = new HashSet<Identifier>();
         for (Scene scene : Scene.values()) {
             var id = scene.track.soundEvent().location();

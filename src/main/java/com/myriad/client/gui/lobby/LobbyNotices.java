@@ -57,6 +57,7 @@ public final class LobbyNotices extends PanelScreen {
 
     public static void record(Level level,String id,Component message) {
         log.removeIf(n->n.id.equals(id));
+        if ((level == Level.PARTY || level == Level.INFO) && !Option.LOBBY_NOTICES.on()) return;
         log.addFirst(new Message(level,id,message,MenuMotion.nowMs()));
         if(log.size()>32)log.removeLast();
     }
@@ -102,6 +103,21 @@ public final class LobbyNotices extends PanelScreen {
         return permits && hidden!=last?next:next.withoutInvitation();
     }
 
+    public static void reviewPrivacy() {
+        var p = LobbyClient.party();
+        if (!active(p) || Option.PARTY_PRIVACY.value() == 0) return;
+        var archive = MatchResultsStore.archive(Minecraft.getInstance());
+        if (Option.PARTY_PRIVACY.value() == 2 || archive == null || !new PlayerContacts(archive).favorite(p.inviterId()))
+            ignore(p.invitation());
+    }
+
+    @Override public void tick() {
+        long cutoff = MenuMotion.nowMs() - 1000L * Option.NOTICE_SECONDS.value();
+        log.removeIf(m -> (m.level == Level.INFO || m.level == Level.PARTY)
+                && (!Option.LOBBY_NOTICES.on() || m.received < cutoff));
+        offset = Math.clamp(offset, 0, Math.max(0, log.size() - visible));
+    }
+
     static void ignore(long token) {
         if(token==0 || LobbyClient.party().invitation()!=token)return;
         hidden=token;
@@ -121,7 +137,7 @@ public final class LobbyNotices extends PanelScreen {
         place("privacy",ui.dropdown(left+10,top+32,half,20,List.of(t("all"),t("favorites"),t("deny")),
                 Option.PARTY_PRIVACY.value(),i->{
             Option.PARTY_PRIVACY.set(i);
-            if(i!=0 && active(LobbyClient.party()))ignore(LobbyClient.party().invitation());
+            reviewPrivacy();
         }));
         place("limit",ui.slider(left+16+half,top+32,half,20,t("limit"),0,120,5,
                 Option.PARTY_COOLDOWN.value(),v->t("seconds",v),Option.PARTY_COOLDOWN::set));

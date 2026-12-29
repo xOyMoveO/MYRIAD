@@ -31,7 +31,7 @@ final class AudioOutput {
 
     void effect(Effect effect) {
         var sounds = Minecraft.getInstance().getSoundManager();
-        float gain = AudioPolicy.gain(Option.UI_VOLUME.value()) * effect.gain;
+        float gain = AudioPolicy.gain((effect == Effect.MATCH ? Option.INVITE_VOLUME : Option.UI_VOLUME).value()) * effect.gain;
         if (gain == 0 || sounds.getSoundEvent(effect.event.location()) == null) return;
         int channel = effect.ordinal();
         if (effects[channel] != null) sounds.stop(effects[channel]);
@@ -67,7 +67,8 @@ final class AudioOutput {
 
     void tick() {
         if (voice != null && voiceGain() == 0) stopVoice();
-        if (!Option.UI_VOLUME.on()) stopEffects();
+        if (!Option.INVITE_VOLUME.on()) stop(Effect.MATCH);
+        if (!Option.UI_VOLUME.on()) for (var effect : Effect.values()) if (effect != Effect.MATCH) stop(effect);
     }
 
     void stop(Effect effect) {

@@ -78,6 +78,9 @@ final class HurtArcClientChecks {
                         "Direction can remain disabled independently after reopening and rescaling");
             } finally {
                 Files.deleteIfExists(file);
+                try (var backups = Files.newDirectoryStream(dir, "myriad-client.before-settings-*.json")) {
+                    for (var backup : backups) Files.deleteIfExists(backup);
+                }
                 Files.deleteIfExists(dir);
             }
         } catch (IOException error) {

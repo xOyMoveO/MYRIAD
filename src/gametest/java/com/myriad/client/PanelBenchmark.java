@@ -73,5 +73,17 @@ final class PanelBenchmark {
             }
             mc.gui.setScreen(null);
         });
+        // Test process only. Observe settled heap after repeated initialize / detach cycles.
+        for (int round=0;round<=4;round++) {
+            if (round>0) ctx.runOnClient(mc -> {
+                for(int n=0;n<50;n++) mc.gui.setScreen(n%2==0 ? new LobbyScreen() : new ClientOptionsScreen(null));
+                mc.gui.setScreen(null);
+            });
+            ctx.waitTicks(8);
+            System.gc();
+            ctx.waitTicks(3);
+            var rt=Runtime.getRuntime();
+            System.out.printf("[panel-retained] switches=%d bytes=%d%n",round*50,rt.totalMemory()-rt.freeMemory());
+        }
     }
 }

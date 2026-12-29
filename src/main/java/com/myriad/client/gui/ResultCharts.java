@@ -12,6 +12,8 @@ record ResultCharts(GuiGraphicsExtractor g, Font font, MatchResultsPayload sheet
         var seat = report.seats().get(i);
         int r = Math.min(52, (h-15)/2), cx = x+w-r-12, cy = y+r+1;
         int gw = w-2*r-42;
+        int ringSpace=gw>170?46:0;
+        gw-=ringSpace;
         int gold = 0, xp = 0;
         for (var point : seat.samples()) {
             gold = Math.max(gold, point.gold());
@@ -35,7 +37,18 @@ record ResultCharts(GuiGraphicsExtractor g, Font font, MatchResultsPayload sheet
             prevX = px; prevG = py; prevXp = pe;
         }
         int damage = seat.basicDamage() + seat.skillDamage();
-        if (damage > 0) {
+        if (damage > 0 && seat.basicDamage()>=0&&seat.skillDamage()>=0) {
+            if(ringSpace>0){
+                int center=x+gw+23;
+                int radius=Math.min(18,(h-20)/2);
+                for(int arc=0;arc<72;arc++){
+                    float a=(float)(Math.PI*2*arc/72);
+                    g.pose().pushMatrix().translate(center,y+radius+4).rotate(a);
+                    g.fill(-1,-radius,1,4-radius,arc<72L*seat.basicDamage()/damage?0xffffa656:0xff9784f7);
+                    g.pose().popMatrix();
+                }
+                g.centeredText(font,Math.round(seat.basicDamage()*100f/damage)+"%",center,y+radius,WHITE);
+            }
             int split = x+(int)(gw*(long)seat.basicDamage()/damage);
             g.fill(x, y+h-14, split, y+h-12, 0xffffa656);
             g.fill(split, y+h-14, x+gw, y+h-12, 0xff9784f7);
@@ -43,6 +56,7 @@ record ResultCharts(GuiGraphicsExtractor g, Font font, MatchResultsPayload sheet
         g.text(font, "G " + gold, x, y+h-10, GOLD);
         g.text(font, "XP " + xp, x+gw/2, y+h-10, JADE);
         var user = sheet.entries().get(i);
+        if(report.seats().stream().anyMatch(v->v.building()<0))return;
         double[] axes = { user.heroDamage(), user.damageTaken(), user.gold(), user.kills()+user.assists(), seat.building() };
         for (int j = 0; j < axes.length; j++) {
             int peak = 1;

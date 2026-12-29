@@ -45,7 +45,7 @@ public final class ProfileScreen extends PanelScreen {
     private long request;
     private final List<Component> lines=new ArrayList<>();
 
-    ProfileScreen(Screen parent,int tab) {
+    public ProfileScreen(Screen parent,int tab) {
         super(t("profile"),PanelAudio.Scene.HISTORY);
         this.parent=parent;
         this.tab=tab;
@@ -63,7 +63,7 @@ public final class ProfileScreen extends PanelScreen {
         failed=false;
         read.load(archive.read(),minecraft,items->{
             games=items;
-            recent=PlayerContacts.recent(items);
+            recent=com.myriad.client.state.ClientPreferences.Option.SHOW_RECENT.on() ? PlayerContacts.recent(items) : List.of();
             dirty=true;
         },ex->{failed=true;dirty=true;});
     }
@@ -143,7 +143,7 @@ public final class ProfileScreen extends PanelScreen {
             var title=Component.literal(game.date()+"    ").append(hero(r.character())).append("    ").append(result)
                     .append("     "+r.kills()+" / "+r.deaths()+" / "+r.assists());
             place("match"+i,ui.button(bx,y+row*i,w-20,row,title,Kind.ROW,()->minecraft.gui.setScreen(
-                    new MatchResultsScreen(game.sheet(),game.report(),game.recap(),this,false))));
+                    new MatchResultsScreen(game.sheet(),game.report(),game.recap(),this,false).withLives(game.lives()))));
         }
     }
 
