@@ -235,7 +235,7 @@ public final class HeroGarbRenderer {
             }
         } else if (item.is(ModItems.LINGYUAN_SWORD.get())) {
             if (ClientPreferences.Option.LINGYUAN_COSMETICS.on()) {
-                renderLingyuan(model, actor, HeroGarbMotion.frame(actor, partial), local, reduced, distance, stack, out, light);
+                renderLingyuan(model, actor, HeroGarbMotion.frame(actor, partial), partial, local, reduced, distance, stack, out, light);
             }
         } else if (item.is(ModItems.SHUANGBING.get())) {
             if (ClientPreferences.Option.HANZE_COSMETICS.on()) {
@@ -591,9 +591,10 @@ public final class HeroGarbRenderer {
     // =========================================================================
     private static void renderLingyuan(
             PlayerModel model, AbstractClientPlayer p, HeroGarbMotion.Frame f,
-            boolean local, boolean reduced, double distance,
+            float partial, boolean local, boolean reduced, double distance,
             PoseStack stack, SubmitNodeCollector out, int light) {
         var kit = new GarbKit(p, ModItems.LINGYUAN_SWORD.get(), "lingyuan_garb_", stack, out, light);
+        var garb = com.myriad.client.firstperson.blade.JadeSwordPoseTracker.garbFor(p, partial);
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
 
@@ -608,13 +609,13 @@ public final class HeroGarbRenderer {
                     || ClientDataHolder.buffTicks("g2_lingyuan_ua_recast") > 0
                     || f.ultWeight() > 0.05f;
             pbReady = ClientDataHolder.buffTicks("g2_lingyuan_pb_ready") > 0;
-            shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.05f;
+            shielded = (pd != null && pd.shield() > 0.5f) || f.guardWeight() > 0.05f || garb.guardOrbit() > 0.15f;
         } else {
             var sample = EnemyHealthBars.visible(p);
             fieldSwords = 0;
             uaCap = f.ultWeight() > 0.05f;
             pbReady = false;
-            shielded = (sample != null && sample.shield() > 0.5f) || f.guardWeight() > 0.05f;
+            shielded = (sample != null && sample.shield() > 0.5f) || f.guardWeight() > 0.05f || garb.guardOrbit() > 0.15f;
         }
 
         if (!hasHelmet) {
@@ -624,17 +625,21 @@ public final class HeroGarbRenderer {
         float motion = reduced ? 0f : 1f;
         float t = reduced ? 0f : f.clock();
 
-        // Slowly spinning antique-gold sword-disc behind back.
-        float haloRate = 0.025f + (uaCap ? 0.075f : 0f) + 0.06f * Math.max(f.guardWeight(), f.chargeWeight());
-        float haloSpin = reduced ? 0f : t * haloRate;
-        float haloBob = reduced ? 0f : 0.35f * (float) Math.sin(t * 0.13f);
+        // Constant base angular velocity (never multiply large clock by variable rate) + bounded skill phase offset.
+        float haloSpin = reduced ? 0f : (t * 0.035f
+                + 0.45f * garb.swordDrive()
+                + 0.85f * garb.inspectBlend()
+                + 0.65f * garb.convergePull());
+        float haloBob = reduced ? 0f : (0.35f * (float) Math.sin(t * 0.13f) - 0.55f * garb.gatherLift());
         kit.part(model.body, "halo", 0f, 3.5f + haloBob, 3.5f, 0f, motion * (-f.capeLag() * 0.18f), haloSpin, 1f, 1f);
 
         // Multi-instance orbiting mini Returning-Jian blades (4 default, up to 6-8 during skills/ult!).
         int swordCount = uaCap ? 8 : Math.clamp(4 + Math.min(2, fieldSwords / 2), 4, 6);
-        float guardOrbit = Math.max(f.guardWeight(), shielded ? 0.72f : 0f);
-        float chargeUp = f.chargeWeight();
+        float guardOrbit = Math.max(Math.max(f.guardWeight(), garb.guardOrbit()), shielded ? 0.72f : 0f);
+        float chargeUp = Math.max(f.chargeWeight(), garb.gatherLift());
         float ultWheel = uaCap ? Math.max(0.85f, f.ultWeight()) : f.ultWeight();
+        float chopDrop = garb.chopDrop();
+        float convergePull = garb.convergePull();
 
         for (int i = 0; i < swordCount; i++) {
             float frac = swordCount == 1 ? 0f : (i / (float) (swordCount - 1)) * 2f - 1f; // -1..+1
@@ -645,7 +650,7 @@ public final class HeroGarbRenderer {
             if (guardOrbit > 0.35f) {
                 // W 归剑化甲: wide 360° sword-mantle ring orbiting cleanly outside arms & pauldrons!
                 double ang = (reduced ? 0.0 : t * 0.14) + i * (Math.PI * 2.0 / swordCount);
-                float orbitR = 10.8f + 0.8f * f.burstWeight();
+                float orbitR = 10.8f + 0.8f * Math.max(f.burstWeight(), garb.fanSpread());
                 px = (float) (Math.cos(ang) * orbitR);
                 pz = (float) (Math.sin(ang) * orbitR);
                 py = 3.6f + bob;
@@ -653,40 +658,43 @@ public final class HeroGarbRenderer {
                 pitch = 0.30f;
                 roll = 0.38f;
             } else if (ultWheel > 0.25f) {
-                // R-A 三千归宗: majestic wide 8-sword radial wheel clearing head & shoulders!
+                // R-A 三千归宗: majestic wide 8-sword radial wheel clearing head & shoulders, snapping inward on recast!
                 double ang = (reduced ? 0.0 : t * 0.085) + i * (Math.PI * 2.0 / swordCount);
-                float wheelR = 8.4f + 1.0f * f.burstWeight();
+                float wheelR = (8.4f + 1.0f * Math.max(f.burstWeight(), garb.fanSpread())) * (1f - 0.24f * convergePull);
                 px = (float) (Math.cos(ang) * wheelR);
                 py = 3.6f + (float) (Math.sin(ang) * wheelR);
-                pz = 4.65f;
-                pitch = 0.12f * motion * f.speed();
+                pz = 4.65f - 0.9f * convergePull;
+                pitch = 0.12f * motion * f.speed() + 0.35f * convergePull;
                 yaw = motion * (-f.ribbonLag() * 0.25f);
                 roll = (float) (ang + Math.PI * 0.5);
-            } else if (chargeUp > 0.15f) {
-                // R-B 一剑开天: blades rise overhead and angle inward toward the sky-blade apex!
-                px = frac * (5.5f - 2.2f * chargeUp);
-                py = -4.5f - 2.5f * chargeUp + Math.abs(frac) * 2.2f + bob * 0.5f;
-                pz = 3.8f - 1.2f * chargeUp;
-                pitch = -0.35f * chargeUp;
+            } else if (chargeUp > 0.15f || chopDrop > 0.15f) {
+                // R-B 一剑开天: blades rise overhead toward sky-blade apex during gather, then drive forward-down on chop!
+                float gather = chargeUp;
+                px = frac * (5.8f - 2.0f * gather + 1.8f * chopDrop);
+                py = -4.2f - 2.8f * gather + 5.8f * chopDrop + Math.abs(frac) * 2.0f + bob * 0.45f;
+                pz = 4.0f - 1.0f * gather + 0.9f * chopDrop;
+                pitch = -0.38f * gather + 0.72f * chopDrop;
                 yaw = 0f;
-                roll = -frac * 0.32f;
+                roll = -frac * (0.34f * gather - 0.24f * chopDrop);
             } else {
-                // Default wide swordmaster fan cleanly framing outside head & shoulders!
-                float fanSpread = 0.88f + 0.22f * f.burstWeight() + (pbReady ? 0.12f : 0f);
+                // Default wide swordmaster fan cleanly framing outside head & shoulders, linked to pose tracker!
+                float fanSpread = 0.88f + 0.22f * Math.max(f.burstWeight(), garb.fanSpread())
+                        + (pbReady ? 0.12f : 0f) + 0.22f * garb.inspectBlend();
                 float fanAng = frac * fanSpread;
-                float fanR = 8.4f + 1.0f * f.burstWeight();
+                float fanR = 8.4f + 1.0f * Math.max(f.burstWeight(), garb.fanSpread()) + 0.7f * garb.inspectBlend();
                 px = (float) Math.sin(fanAng) * fanR + motion * f.ribbonLag() * 1.4f;
-                py = 4.6f - (float) Math.cos(fanAng) * 3.4f + bob;
-                pz = 4.65f + Math.abs(frac) * 0.8f + 1.1f * f.dashWeight();
-                pitch = (pbReady ? -0.32f : 0.08f) + motion * (0.30f * f.speed() + 0.42f * f.dashWeight());
+                py = 4.6f - (float) Math.cos(fanAng) * 3.4f - 0.8f * garb.inspectBlend() + bob;
+                pz = 4.65f + Math.abs(frac) * 0.8f + 1.1f * Math.max(f.dashWeight(), garb.swordDrive());
+                pitch = (pbReady ? -0.32f : 0.08f)
+                        + motion * (0.30f * f.speed() + 0.42f * Math.max(f.dashWeight(), garb.swordDrive()));
                 yaw = motion * (-f.ribbonLag() * 0.25f);
-                roll = fanAng * 0.88f + motion * f.swingPulse() * 0.16f * Math.signum(frac == 0f ? 1f : frac);
+                roll = fanAng * 0.88f + motion * (f.swingPulse() + 0.65f * garb.swordDrive()) * 0.16f * Math.signum(frac == 0f ? 1f : frac);
             }
-            float sc = 0.74f + (uaCap ? 0.06f : 0f) + (pbReady ? 0.06f : 0f);
+            float sc = 0.74f + (uaCap ? 0.06f : 0f) + (pbReady ? 0.06f : 0f) + 0.05f * garb.inspectBlend();
             kit.part(model.body, "sword_orb", px, py, pz, pitch, yaw, roll, sc, sc);
         }
 
-        float robePitch = 0.07f + motion * (0.44f * f.speed() + 0.28f * f.dashWeight()
+        float robePitch = 0.07f + motion * (0.44f * f.speed() + 0.28f * Math.max(f.dashWeight(), garb.swordDrive())
                 + 0.18f * f.stop() + 0.14f * f.land() + 0.035f * (float) Math.sin(t * 0.16f));
         float robeRoll = motion * (f.capeLag() * 0.28f);
         kit.part(model.body, "robe", 0f, 6.0f, 2.5f, robePitch, 0f, robeRoll, 1f, 1f);
@@ -697,7 +705,7 @@ public final class HeroGarbRenderer {
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
         if (distance <= 26.0) {
-            var quads = lingyuanDynamicQuads(f, fieldSwords, uaCap, pbReady, shielded, haloBob, reduced);
+            var quads = lingyuanDynamicQuads(f, fieldSwords, uaCap, pbReady, shielded, haloBob, reduced, garb);
             submitBoneQuads(model.body, quads, stack, out);
         }
     }
@@ -706,9 +714,19 @@ public final class HeroGarbRenderer {
     public static List<Quad> lingyuanDynamicQuads(
             HeroGarbMotion.Frame f, int fieldSwords, boolean uaCap, boolean pbReady,
             boolean shielded, float haloBob, boolean reduced) {
+        return lingyuanDynamicQuads(f, fieldSwords, uaCap, pbReady, shielded, haloBob, reduced,
+                com.myriad.client.firstperson.blade.JadeSwordPoseTracker.GarbDirective.NEUTRAL);
+    }
+
+    public static List<Quad> lingyuanDynamicQuads(
+            HeroGarbMotion.Frame f, int fieldSwords, boolean uaCap, boolean pbReady,
+            boolean shielded, float haloBob, boolean reduced,
+            com.myriad.client.firstperson.blade.JadeSwordPoseTracker.GarbDirective garb) {
+        var g = garb == null ? com.myriad.client.firstperson.blade.JadeSwordPoseTracker.GarbDirective.NEUTRAL : garb;
         var quads = new ArrayList<Quad>(44);
         float t = reduced ? 0f : f.clock();
-        float vigor = Math.max(f.speed(), Math.max(f.dashWeight(), Math.max(f.burstWeight(), uaCap ? 0.55f : 0f)));
+        float vigor = Math.max(f.speed(), Math.max(Math.max(f.dashWeight(), g.swordDrive()),
+                Math.max(Math.max(f.burstWeight(), g.fanSpread()), uaCap ? 0.55f : 0f)));
 
         // 1. Twin graceful jade-and-antique-gold Daoist immortal ribbons (仙绶飘带) in a soft S-loop drape.
         int segs = reduced ? 3 : 6;
@@ -719,8 +737,8 @@ public final class HeroGarbRenderer {
                 double u = (double) i / segs;
                 double wave = reduced ? 0.0 : (0.14 + 0.30 * vigor) * Math.sin(t * 0.22 - i * 0.58 + side * 1.4);
                 Vec3 dir = new Vec3(
-                        side * (0.42 - 0.56 * u) + f.ribbonLag() * 0.60 + wave * 0.38,
-                        0.78 - 0.42 * vigor - 0.14 * f.land() - 0.22 * f.chargeWeight(),
+                        side * (0.42 - 0.56 * u + 0.14 * g.inspectBlend()) + f.ribbonLag() * 0.60 + wave * 0.38,
+                        0.78 - 0.42 * vigor - 0.14 * f.land() - 0.22 * Math.max(f.chargeWeight(), g.gatherLift()),
                         0.24 + 0.72 * vigor + 0.24 * f.stop()
                 ).normalize();
                 Vec3 next = node.add(dir.scale(totalLen / segs));
@@ -736,8 +754,10 @@ public final class HeroGarbRenderer {
         float cy = (3.5f + haloBob) / 16f;
         float cz = 4.05f / 16f;
         float ringAlpha = Math.clamp(0.45f + 0.07f * fieldSwords + (uaCap ? 0.38f : 0f)
-                + (pbReady ? 0.35f : 0f) + 0.32f * Math.max(f.chargeWeight(), f.burstWeight()), 0.42f, 0.96f);
-        double ringR = 0.30 + (uaCap ? 0.16 : 0.0) + 0.08 * f.burstWeight();
+                + (pbReady ? 0.35f : 0f) + 0.32f * Math.max(Math.max(f.chargeWeight(), g.gatherLift()),
+                Math.max(f.burstWeight(), g.inspectBlend())), 0.42f, 0.96f);
+        double ringR = 0.30 + (uaCap ? 0.16 : 0.0) + 0.08 * Math.max(f.burstWeight(), g.fanSpread())
+                + 0.05 * g.inspectBlend() - 0.06 * g.convergePull();
         int ringSteps = reduced ? 6 : 10;
         int ringCol = pbReady ? 0xF5D587 : (uaCap ? 0xB8FAFC : 0x67D4E8);
         for (int i = 0; i < ringSteps; i++) {
@@ -749,8 +769,8 @@ public final class HeroGarbRenderer {
         }
 
         // 3. Protective sword-mantle dual jade rings clearing arms & pauldrons when W 归剑化甲 / shield is active.
-        if (shielded || f.guardWeight() > 0.05f) {
-            float gw = Math.max(f.guardWeight(), shielded ? 0.80f : 0f);
+        if (shielded || f.guardWeight() > 0.05f || g.guardOrbit() > 0.05f) {
+            float gw = Math.max(Math.max(f.guardWeight(), g.guardOrbit()), shielded ? 0.80f : 0f);
             double mr = 0.72;
             int steps = reduced ? 6 : 10;
             for (int tier = 0; tier < 2; tier++) {
@@ -1005,16 +1025,17 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        // Wrap-around waistband + rear tails: lift slightly and shift back during sprint/dash lean
-        // while keeping pitch moderate (+0.24 rad) so BOTH the front waistband stays above y=12 px
-        // and the rear tails stay >= 2 px behind the back-swinging leg across the full stride.
+        // Wrap-around waistband + rear tails: keep z anchored near 2.25 (only -0.05 shift + 1.03 YZ scale
+        // as pitch tilts +0.28) so the front waistband stays cleanly outside the z=-2.25 torso jacket
+        // (z_front <= -2.62 px, y_front <= 11.25 px) while rear tails clear the back-swinging leg.
         float move = Math.clamp(Math.max(Math.max(f.runBlend(), f.dashWeight()), f.speed() * 1.1f), 0f, 1f);
-        float sashPitch = 0.06f + 0.18f * move + 0.06f * f.stop()
+        float sashPitch = 0.06f + 0.28f * move + 0.05f * f.stop()
                 + 0.08f * garb.sashFlare() * (1f - 0.5f * move)
                 + 0.03f * (float) Math.sin(t * 0.18);
         float sashRoll = -f.capeLag() * 0.24f;
-        kit.part(model.body, "sash", 0f, 9.4f - 0.90f * move, 2.25f + 0.75f * move,
-                sashPitch, 0f, sashRoll, 1f, 1f);
+        float sashSyz = 1.0f + 0.03f * move;
+        kit.part(model.body, "sash", 0f, 9.4f - 0.80f * move, 2.25f - 0.05f * move,
+                sashPitch, 0f, sashRoll, 1f, sashSyz);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,

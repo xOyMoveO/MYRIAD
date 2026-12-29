@@ -134,6 +134,7 @@ public final class ThousandSwordsSkill extends AbilitySkill {
         if (m.count != token || m.until <= 0) return;
         m.until = 0;
         c.buff(RECAST_BUFF, 0);
+        LingyuanHandCues.converge(c);
         AbilityVisuals.finishFlight(c, token);
         Vec3 center = m.point != null ? m.point : c.player.position();
         EmbeddedSwords.convergeToPoint(c, center, CONVERGE_RANGE, CONVERGE_DAMAGE.value(c));
