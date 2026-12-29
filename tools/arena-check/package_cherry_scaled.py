@@ -35,6 +35,7 @@ CALIBRATION = ROOT / "maps/cherry-rift-frontline/3v3-scaled" / ARENA / MAP
 SAVE_NAME = "Cherry_Rift_3v3_90pct"
 FRONTLINE = ROOT / "maps/cherry-rift-frontline/3v3-frontline"
 FRONTLINE_NAME = "Cherry_Rift_3v3_Frontline"
+SPAWN_TICKETS = (OVERWORLD / "data/minecraft/chunk_tickets.dat").as_posix()
 SCENE = Path(__file__).with_name("cherry_frontline.json")
 CONFIG_FILES = ("myriad_brush_zones.json", "myriad_lane_layout.json", "myriad_match_tempo.json",
                 MAP, "myriad_monster_spawns.json", "myriad_vein_spawns.json")
@@ -193,6 +194,23 @@ def clean_level(world, *, frontline=False):
     return gzip.compress(buffer.getvalue(), mtime=0)
 
 
+def spawn_ticket(world, level_bytes):
+    """26.3 Adventure resolves collision before its normal spawn search can load terrain."""
+    data = nbtlib.File.parse(BytesIO(gzip.decompress(level_bytes)))["Data"]
+    x, y, z = map(int, data["spawn"]["pos"])
+    Terrain(world).check_clear("world spawn", x + .5, y, z + .5, .4, 3)
+    # Generate just the spawn ticket, never import unrelated forced chunks from an authoring save.
+    ticket = nbtlib.Compound({
+        "chunk_pos": nbtlib.IntArray([x // 16, z // 16]),
+        "type": nbtlib.String("minecraft:forced"),
+        "level": nbtlib.Int(31),
+    })
+    payload = nbtlib.Compound({"tickets": nbtlib.List[nbtlib.Compound]([ticket])})
+    buffer = BytesIO()
+    nbtlib.File({"data": payload, "DataVersion": data["DataVersion"]}).write(buffer)
+    return gzip.compress(buffer.getvalue(), mtime=0)
+
+
 def build(world, output, *, frontline=False, manifest=None):
     world, output = world.resolve(strict=True), output.absolute()
     if manifest is not None and not frontline:
@@ -218,6 +236,8 @@ def build(world, output, *, frontline=False, manifest=None):
         files[path.as_posix()] = source.read_bytes()
     files["myriad_arena_selection.json"] = b'{"mode":"3v3"}\n'
     files["level.dat"] = clean_level(world, frontline=frontline)
+    if frontline:
+        files[SPAWN_TICKETS] = spawn_ticket(world, files["level.dat"])
     with ZipFile(output, "x", compression=ZIP_DEFLATED, compresslevel=9) as archive:
         for file, data in sorted(files.items()):
             archive.writestr(ZipInfo(f"{prefix}/{file}"), data, compress_type=ZIP_DEFLATED, compresslevel=9)

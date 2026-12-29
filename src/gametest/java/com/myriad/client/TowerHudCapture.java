@@ -38,8 +38,23 @@ final class TowerHudCapture {
         System.out.println("[TOWER] Opening isolated Cherry Rift distribution " + directory.getFileName());
         c.getInput().resizeWindow(1920,1080);
         int mode = c.computeOnClient(mc -> Option.UI_MODE.value());
-        try (var world = new TestWorldSaveImpl(c, directory).open()) {
+        var save = new TestWorldSaveImpl(c, directory);
+        boolean frontline = "frontline".equals(System.getenv("MYRIAD_TOWER_CAPTURE"));
+        if (frontline) {
+            // No commands, mod toggle, player data or teleport before the first spawn check.
+            try (var first = save.open()) {
+                var server = first.getServer();
+                verifySpawn(c, server, "fresh");
+                server.runOnServer(s -> player(s).kill(s.overworld()));
+                c.waitFor(mc -> mc.player != null && mc.player.isDeadOrDying(), 100);
+                c.runOnClient(mc -> mc.player.respawn());
+                c.waitFor(mc -> mc.player != null && mc.player.isAlive() && mc.gui.screen() == null, 200);
+                verifySpawn(c, server, "respawn");
+            }
+        }
+        try (var world = save.open()) {
             var server = world.getServer();
+            if (frontline) verifySpawn(c, server, "reopen");
             c.runOnClient(mc -> {
                 mc.options.guiScale().set(3);
                 mc.resizeGui();
@@ -82,7 +97,7 @@ final class TowerHudCapture {
             System.out.println("[TOWER] PLAYING, human on "+home+", seats="+server.computeOnServer(s -> GameManager.get().queuePickOrder().size()));
             faceAlly(c);
             c.takeScreenshot("tower-team");
-            if ("frontline".equals(System.getenv("MYRIAD_TOWER_CAPTURE"))) captureBrush(c, server);
+            if (frontline) captureBrush(c, server);
             view(c, server, home, 15, "ally");
             // The 4-block baseline grazes the tower's hitbox. Then look down at the pavement.
             view(c, server, home, 4, "close");
@@ -145,6 +160,28 @@ final class TowerHudCapture {
         c.waitTicks(12);
         c.runOnClient(mc -> require(FogOfWarClient.view().brushState() == 1, "concealed inside the western grove"));
         c.takeScreenshot("frontline-world-concealed");
+    }
+
+    private static void verifySpawn(ClientGameTestContext c, TestServerContext server, String stage) {
+        for (int i = 0; i <= 6; i++) {
+            if (i != 0) c.waitTicks(10);
+            boolean settled = i > 0;
+            server.runOnServer(s -> {
+                var p = player(s);
+                require(!ModState.isEnabled() && p.level() == s.overworld()
+                        && p.gameMode.getGameModeForPlayer() == GameType.ADVENTURE,
+                        "expected vanilla Adventure before enabling the mod");
+                require(p.isAlive() && p.position().distanceToSqr(-6.5, 81, 7.5) < .01
+                        && (!settled || p.onGround()), stage + " server spawn " + p.position());
+                require(p.level().getBlockState(p.blockPosition().below()).is(net.minecraft.world.level.block.Blocks.POLISHED_DIORITE),
+                        stage + " missing floor");
+            });
+            c.runOnClient(mc -> require(mc.player != null && mc.player.isAlive()
+                    && mc.player.position().distanceToSqr(-6.5, 81, 7.5) < .01
+                    && (!settled || mc.player.onGround()), stage + " client spawn"));
+        }
+        System.out.println("[first-spawn] PASS " + stage + " adventure at (-6.5,81,7.5) for 60 ticks");
+        c.takeScreenshot("frontline-spawn-" + stage);
     }
 
     private static void faceAlly(ClientGameTestContext c) {
