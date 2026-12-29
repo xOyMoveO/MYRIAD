@@ -24,17 +24,32 @@ final class FullHubCapture {
             ctx.waitTicks(8);
             ctx.takeScreenshot("build-preparation");
             int gold = ctx.computeOnClient(mc -> ClientDataHolder.get().gold());
-            clickBuild(ctx, true);
-            ctx.waitFor(mc -> ClientDataHolder.get().skillPoints() == 0 && ClientDataHolder.get().gold() == gold - 420
+            var quick = clickBuild(ctx, true);
+            ctx.waitFor(mc -> ClientDataHolder.get().skillPoints() == 0 && ClientDataHolder.get().gold() == gold - 360
                     && !FirstGroupScreen.progressGate().pending(), 72);
             ctx.waitTicks(3);
+            ctx.runOnClient(mc -> {
+                if (mc.gui.screen() != quick) throw new AssertionError("Preparation screen replaced during application");
+            });
             ctx.takeScreenshot("build-applied");
             server.runOnServer(s -> {
                 var data = PlayerDataProvider.get(s.getPlayerList().getPlayer(host));
-                if (data.getGold() != gold - 420 || data.getSkillPoints() != 0
+                if (data.getGold() != gold - 360 || data.getSkillPoints() != 0
                         || data.firstGroupAttribute("wisdom") != 1 || data.getSkillLevels().size() < 2)
                     throw new AssertionError("Opening build disagrees with authority");
             });
+            server.runOnServer(s -> {
+                if (s.getPlayerList().getPlayer(host).getInventory().countItem(com.myriad.registry.ModItems.BLOOD_PILL.get()) != 0)
+                    throw new AssertionError("Build purchased a supply");
+            });
+            // The same supply remains available through the unchanged manual purchase UI.
+            ctx.runOnClient(mc -> mc.gui.setScreen(new FirstGroupScreen(2)));
+            ctx.waitTicks(5);
+            press(ctx, false, 0);
+            press(ctx, false, 0);
+            ctx.waitFor(mc -> ClientDataHolder.get().gold() == gold - 420
+                    && !FirstGroupScreen.progressGate().pending(), 50);
+            ctx.takeScreenshot("build-manual-supply");
             ctx.waitFor(mc -> ClientDataHolder.phase() == com.myriad.game.GameManager.Phase.PLAYING, 340);
             ctx.runOnClient(mc -> mc.gui.setScreen(new FirstGroupScreen(false)));
             ctx.waitTicks(8);
@@ -45,10 +60,13 @@ final class FullHubCapture {
                 PlayerDataProvider.syncToClient(p);
             });
             ctx.waitFor(mc -> ClientDataHolder.get().gold() >= 500, 60);
-            clickBuild(ctx, false);
+            var full = clickBuild(ctx, false);
             ctx.waitFor(mc -> ClientDataHolder.get().buffs().getOrDefault("g1_attribute_wisdom", 0) == 2
                     && !FirstGroupScreen.progressGate().pending(), 80);
             ctx.waitTicks(4);
+            ctx.runOnClient(mc -> {
+                if (mc.gui.screen() != full) throw new AssertionError("Full hub replaced during application");
+            });
             ctx.takeScreenshot("build-continued");
             server.runOnServer(s -> {
                 var p = s.getPlayerList().getPlayer(host);
@@ -84,8 +102,10 @@ final class FullHubCapture {
             ctx.runOnClient(mc -> {
                 if (ClientDataHolder.get().gold() < 500 || FirstGroupScreen.progressGate().pending())
                     throw new AssertionError("Selecting a plan spent resources");
-                InterfaceCapture.press(mc.gui.screen(), "myriad.apply.apply");
+                mc.gui.screen().onClose();
             });
+            ctx.waitTicks(4);
+            clickBuild(ctx, false);
             ctx.waitFor(mc -> ClientDataHolder.get().buffs().getOrDefault("g1_attribute_strength", 0) == 1
                     && !FirstGroupScreen.progressGate().pending(), 80);
             server.runOnServer(s -> {
@@ -95,20 +115,22 @@ final class FullHubCapture {
                         || data.skillLevel(com.myriad.character.FirstGroupSkills.node("lingyuan", 0).getId()) != 0)
                     throw new AssertionError("Lost investment or replaced passive");
             });
-            System.out.println("[build-match] PASS opening, live, authority, supply deduplication, saved switch");
+            System.out.println("[build-match] PASS inline preparation, live, authority, manual supply only, saved switch");
         }
     }
 
-    private static void clickBuild(ClientGameTestContext ctx, boolean quick) {
-        ctx.runOnClient(mc -> {
+    private static FirstGroupScreen clickBuild(ClientGameTestContext ctx, boolean quick) {
+        return ctx.computeOnClient(mc -> {
             var screen = mc.gui.screen();
             var layout = NexusLayout.create(screen.width, screen.height, quick, false);
-            int x = quick ? 212 : layout.w() - 232;
+            int x = quick ? 212 : layout.w() - (ClientDataHolder.get().training() ? 290 : 232);
             var click = new MouseButtonEvent(layout.x() + x * layout.scale(), layout.y() + (quick ? 22 : 13) * layout.scale(),
                     new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
-            if (!screen.mouseClicked(click, false) || mc.gui.screen() == screen)
+            if (!screen.mouseClicked(click, false) || mc.gui.screen() != screen || !FirstGroupScreen.progressGate().pending())
                 throw new AssertionError("Apply button unavailable, quick=" + quick);
             mc.gui.screen().mouseClicked(click, true);
+            if (mc.gui.screen() != screen) throw new AssertionError("Double-click changed screen");
+            return (FirstGroupScreen) screen;
         });
     }
 
@@ -198,6 +220,7 @@ final class FullHubCapture {
         ctx.waitForScreen(FirstGroupScreen.class);
         ctx.waitTicks(4);
         checkReturnAndSingle(ctx, gold - expected);
+        trainingBuild(ctx, server);
         show(ctx,2);
         press(ctx,false,2);
         ctx.waitTicks(4);ctx.takeScreenshot("hub-ledger");
@@ -206,6 +229,51 @@ final class FullHubCapture {
         ctx.waitFor(mc->!LobbyClient.snapshot().training(),120);
         System.out.println("[hub] cancelled branch, uncharged preview, two acknowledged purchases. Debit "+expected);
     }
+    private static void trainingBuild(ClientGameTestContext ctx, TestServerContext server) {
+        // Existing manual orders bought three strength and one wisdom. Free training must leave both untouched.
+        server.runOnServer(s -> {
+            var p = s.getPlayerList().getPlayers().getFirst();
+            TrainingActions.apply(p, "level:4", true);
+            TrainingActions.apply(p, "nogold", true);
+        });
+        ctx.waitFor(mc -> ClientDataHolder.get().noGoldCost() && ClientDataHolder.get().skillPoints() == 4, 100);
+        show(ctx, 0);
+        int balance = ctx.computeOnClient(mc -> ClientDataHolder.get().gold());
+        var screen = clickBuild(ctx, false);
+        ctx.waitFor(mc -> ClientDataHolder.get().skillPoints() == 0 && !FirstGroupScreen.progressGate().pending(), 100);
+        ctx.waitTicks(4);
+        ctx.takeScreenshot("hub-training-free");
+        server.runOnServer(s -> {
+            var p = s.getPlayerList().getPlayers().getFirst();
+            var data = PlayerDataProvider.get(p);
+            if (data.getGold() != balance || data.firstGroupAttribute("strength") != 3
+                    || data.firstGroupAttribute("wisdom") != 1 || data.spentSkillPoints() != 4)
+                throw new AssertionError("Free training changed attributes or failed to learn skills");
+            data.setGold(1600);
+            TrainingActions.apply(p, "nogold", false);
+        });
+        ctx.waitFor(mc -> !ClientDataHolder.get().noGoldCost() && ClientDataHolder.get().gold() == 1600, 100);
+        ctx.waitTicks(3);
+        if (clickBuild(ctx, false) != screen) throw new AssertionError("Changed training screen");
+        // Tianxing's starter plan buys wisdom from rank one to four and selects magic pierce.
+        int price = Math.toIntExact(java.util.stream.IntStream.range(1, 4)
+                .mapToLong(rank -> com.myriad.character.FirstGroupGrowth.price("wisdom", rank)).sum());
+        ctx.waitFor(mc -> ClientDataHolder.syncedCounter("g1_attribute_wisdom") == 4
+                && ClientDataHolder.syncedCounter("g1_attribute_specialization_wisdom") == 1
+                && !FirstGroupScreen.progressGate().pending(), 100);
+        ctx.waitTicks(4);
+        ctx.takeScreenshot("hub-training-paid");
+        server.runOnServer(s -> {
+            var p = s.getPlayerList().getPlayers().getFirst();
+            var data = PlayerDataProvider.get(p);
+            if (data.getGold() != 1600 - price || data.specialization("wisdom") != 1
+                    || data.firstGroupAttribute("wisdom") != 4 || data.firstGroupAttribute("strength") != 3)
+                throw new AssertionError("Finite training price or specialization mismatch");
+            TrainingActions.apply(p, "gold", true);
+        });
+        System.out.println("[training-build] PASS skills-only with free gold, paid rank and specialization " + price);
+    }
+
     private static boolean available(Screen screen, String key) {
         var expected = Component.translatable(key).getString();
         return screen != null && screen.children().stream().anyMatch(child -> child instanceof Button button &&

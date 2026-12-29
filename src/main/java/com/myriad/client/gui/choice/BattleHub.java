@@ -87,6 +87,7 @@ final class BattleHub {
         for (var target : targets) {
             if (target.box.contains(layout.localX(x), layout.localY(y))) {
                 focused = "";
+                if (screen.application.running() && !target.id.equals("close")) return true;
                 if (shift && mode == FULL && target.id.startsWith(ATTR)) {
                     interaction.reset();
                     interaction.select(target.id, false, false);
@@ -142,6 +143,8 @@ final class BattleHub {
 
     private void perform(String id, boolean twice, boolean keyboard) {
         var mc = Minecraft.getInstance();
+        if (screen.application.running() && !id.equals("close")) return;
+        if (!id.equals("apply")) screen.application.dismiss();
         // Commands belong to the object actually painted on the right. A new selection needs a new frame.
         if (mode == FULL && (id.equals("confirm") || id.equals("more")) &&
                 (interaction.selected().isEmpty() || !interaction.selected().equals(detailId))) return;
@@ -157,7 +160,8 @@ final class BattleHub {
             case "build", "apply" -> {
                 if (!twice && BuildPanel.available(data) && !FirstGroupScreen.progressGate().pending()) {
                     interaction.clearPair();
-                    mc.gui.setScreen(new BuildPanel(screen, data, id.equals("apply")));
+                    if (id.equals("apply")) screen.application.start(data);
+                    else mc.gui.setScreen(new BuildPanel(screen, data));
                 }
             }
             case "orders" -> mc.gui.setScreen(new HubOrder(screen,data,"",false));
@@ -329,10 +333,11 @@ final class BattleHub {
     }
 
     private void buildActions(GuiGraphicsExtractor g, int left, int y, int width) {
-        boolean ready = !FirstGroupScreen.progressGate().pending();
+        boolean ready = !screen.application.running() && !FirstGroupScreen.progressGate().pending();
         var plan = BuildPanel.current(role);
         action(g, "build", new Box(left, y, width - 78, 21), BuildPanel.label(plan).getString(), ready, false);
-        action(g, "apply", new Box(left + width - 74, y, 74, 21), BuildPanel.t("apply").getString(), ready, true);
+        String apply = data.training() && data.noGoldCost() ? "apply_skills" : "apply";
+        action(g, "apply", new Box(left + width - 74, y, 74, 21), BuildPanel.t(apply).getString(), ready, true);
     }
 
     private void quick(GuiGraphicsExtractor g) {
@@ -377,7 +382,10 @@ final class BattleHub {
         if (hint == null && (focus.startsWith(ATTR) || FirstGroupSkills.byId(focus) != null))
             hint = FirstGroupScreen.error(focus);
         g.fill(20, 231, 376, 232, 0x776E644D);
-        line(g, hint == null ? label("tap") : text(hint), 19, 247, 148, hint == null ? MUTED : GOLD);
+        if (screen.application.visible()) {
+            line(g, screen.application.amount().getString(), 19, 239, 148, JADE);
+            line(g, screen.application.status().getString(), 19, 253, 148, GOLD);
+        } else line(g, hint == null ? label("tap") : text(hint), 19, 247, 148, hint == null ? MUTED : GOLD);
         action(g, "full", new Box(175, 239, 94, 25), label("full"), true, false);
         action(g, "close", new Box(276, 239, 100, 25), label("done"), true, true);
     }
@@ -455,7 +463,7 @@ final class BattleHub {
         HubOrder.observe(data);
         selectDefault();
         boolean builds = BuildPanel.available(data);
-        int orders = builds && !MatchScene.preparing() ? w - 193 : w - 272;
+        int orders = data.training() && builds ? w - 250 : builds && !MatchScene.preparing() ? w - 193 : w - 272;
         if (builds && w < 450 && MatchScene.preparing()) {
             orders = w - 228;
             buildActions(g, 4, 4, orders - 8);
@@ -479,6 +487,10 @@ final class BattleHub {
         String tips = text("myriad.order." + (compact ? "short_" : "") + (page == 1 ? "bulk_help" : "help"));
         String status = receipt != null ? receipt.getString() : response != null ? text(response) : prefix + tips;
         int color = receipt != null ? HubOrder.statusColor() : response == null ? MUTED : JADE;
+        if (screen.application.visible()) {
+            status = screen.application.amount().getString() + "  ·  " + screen.application.status().getString();
+            color = screen.application.running() ? GOLD : JADE;
+        }
         if (HubOrder.warning()) { status = text("myriad.order.hit") + "   " + status; color = 0xffff958b; }
         line(g, status, 8, 30, w - 16, color);
         g.fill(4, 40, w - 4, 41, 0x8CC6A968);
