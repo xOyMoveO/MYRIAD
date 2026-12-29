@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.myriad.client.*;
 import com.myriad.character.skills.yike.YikeWeaponAnimation;
+import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.registry.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.*;
@@ -43,7 +44,7 @@ public final class YikeWeaponView {
                 && "yike".equals(ClientDataHolder.characterId())
                 && mc.player.isAlive() && !mc.player.isSpectator()
                 && mc.player.getMainHandItem().is(ModItems.HONG_LIE.get())
-                && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == mc.player
+                && mc.getCameraEntity() == mc.player
                 && mc.gui.screen() == null && !RespawnSpectatorView.isActive()
                 && ClientDataHolder.syncedCounter("hero_respawn") <= 0
                 && !mc.player.isUsingItem() && (mc.gameMode == null || !mc.gameMode.isDestroying());
@@ -54,11 +55,22 @@ public final class YikeWeaponView {
         inspectSoundStage = 0;
         owner = null;
         world = null;
+        YikeCannonPoseTracker.reset();
+        YikeCannonCamera.reset();
     }
 
     public static void clearOwner(int entityId) {
+        YikeCannonPoseTracker.clear(entityId);
         var mc = Minecraft.getInstance();
         if (mc.player != null && mc.player.getId() == entityId) reset();
+    }
+
+    public static void receivePose(WeaponPosePayload payload, LivingEntity actor) {
+        YikeCannonPoseTracker.receive(payload, actor);
+    }
+
+    public static void applyImpact(PoseStack stack) {
+        YikeCannonCamera.apply(stack);
     }
 
     private static boolean inspecting(double now) {
@@ -120,13 +132,15 @@ public final class YikeWeaponView {
         if (!e.getItemStack().is(ModItems.HONG_LIE.get())) return false;
         if (owner != mc.player || world != mc.level) { reset(); owner = mc.player; world = mc.level; }
         var state=YikeClientState.get(mc.player.getId());var pose=YikeClientState.weaponPose(mc.player.getId(),e.getPartialTick());
+        var snap=YikeCannonPoseTracker.sample(mc.player,e.getPartialTick());
         boolean left=mc.player.getMainArm()==HumanoidArm.LEFT;float mirror=left?-1:1;
         double basicAge=WeaponBodyPose.cannonBasicAge(mc.player,e.getPartialTick());
         var basic=YikeWeaponAnimation.basicMotion(basicAge);
         double shotAge = WeaponBodyPose.cannonShotAge(mc.player,e.getPartialTick());
         double beamAge = YikeClientState.beamAge(mc.player.getId(),e.getPartialTick());
         double kick = WeaponBodyPose.cannonKick(mc.player,shotAge);
-        boolean combatActive = state!=null && (state.mode()>0 || state.windup()>=0) || kick>0 || Double.isFinite(basicAge) || beamAge < 3;
+        boolean combatActive = state!=null && (state.mode()>0 || state.windup()>=0) || kick>0
+                || Double.isFinite(basicAge) || beamAge < 3 || snap.recoilWeight() > 0.05f || snap.denialWeight() > 0.05f;
         double now = mc.player.tickCount + e.getPartialTick();
         if (combatActive || mc.player.isSprinting() || ClientDataHolder.buffTicks("g1_stun") > 0) {
             inspectStart = Double.NEGATIVE_INFINITY;
@@ -168,6 +182,7 @@ public final class YikeWeaponView {
             }
         } else {
             inspectSoundStage = 0;
+            boolean reduced = LobbyClient.reducedMotion();
             var layout=YikeWeaponAnimation.firstPersonLayout(state==null?0:state.mode(),pose.aimBlend(),left,basicAge);
             palm=new Vector3f((float)layout.palmX(),(float)layout.palmY(),(float)layout.palmZ());
             axis=new Vector3f(-.16f*mirror,.26f,-.95f).normalize();
@@ -179,21 +194,101 @@ public final class YikeWeaponView {
             var turn=new Quaternionf().rotationTo(axis,targetAxis);
             float tracking=tracking(mc.player,state,pose,e.getPartialTick());
             new Quaternionf().slerp(turn,tracking).transform(axis);
-            if(basic.recoil()>0){
-                axis.y+=(float)(.045*basic.recoil());
+
+            // Smooth sprint low-carry + smooth sprint-to-action blend-in (never clips near plane or crosshair).
+            float sprintW = YikeCannonHeldView.smooth(snap.sprintWeight()) * (1f - Math.clamp(tracking, 0f, 1f));
+            float rollDeg = 0f;
+            if (sprintW > 0.001f) {
+                float bob = reduced ? 0f : (float) Math.sin(snap.walkPos() * 0.6662f);
+                palm.x += (0.068f + 0.022f * bob) * mirror * sprintW;
+                palm.y += (-0.172f - 0.018f * Math.abs(bob)) * sprintW;
+                palm.z += 0.075f * sprintW;
+                axis.x += (-0.36f + 0.05f * bob) * mirror * sprintW;
+                axis.y += -0.24f * sprintW;
                 axis.normalize();
+                rollDeg += -32f * mirror * sprintW;
+            }
+
+            // Skill-specific first-person weight, charge elevation, recoil & vibration shaping.
+            float qCharge = YikeCannonHeldView.smooth(snap.qChargeWeight());
+            float heavyCharge = YikeCannonHeldView.smooth(snap.heavyChargeWeight());
+            float beamCharge = YikeCannonHeldView.smooth(snap.beamChargeWeight());
+            float beamHold = YikeCannonHeldView.smooth(snap.beamWeight());
+            float fixedHold = YikeCannonHeldView.smooth(snap.fixedWeight());
+            float mobileHold = YikeCannonHeldView.smooth(snap.mobileWeight());
+            float denial = snap.denialWeight();
+            float skillRecoil = snap.recoilWeight() * snap.recoilPower();
+
+            if (qCharge > 0.001f) {
+                float vib = reduced ? 0f : (float) Math.sin(now * 2.2) * 0.005f * qCharge;
+                palm.x += (-0.032f * mirror + vib) * qCharge;
+                palm.y += 0.022f * qCharge;
+                palm.z += 0.038f * qCharge;
+                axis.y += 0.025f * qCharge;
+                axis.normalize();
+            }
+            if (heavyCharge > 0.001f) {
+                // R-A Distant Bombardment: unmistakable heavy artillery elevation + primed draw-back.
+                float vib = reduced ? 0f : (float) Math.sin(now * 2.6) * 0.007f * heavyCharge;
+                palm.x += (-0.022f * mirror + vib) * heavyCharge;
+                palm.y += (-0.042f + vib * 0.5f) * heavyCharge;
+                palm.z += 0.065f * heavyCharge;
+                axis.y += 0.24f * heavyCharge;
+                axis.normalize();
+                rollDeg += 6.5f * mirror * heavyCharge;
+            }
+            if (beamCharge > 0.001f || beamHold > 0.001f) {
+                float b = Math.max(beamCharge, beamHold);
+                float vibAmp = beamHold > 0.2f ? 0.006f : 0.004f * beamCharge;
+                float vibX = reduced ? 0f : (float) Math.sin(now * 3.1) * vibAmp;
+                float vibY = reduced ? 0f : (float) Math.cos(now * 2.7) * vibAmp * 0.7f;
+                palm.x += (-0.036f * mirror) * b + vibX;
+                palm.y += (-0.015f * beamCharge + 0.012f * beamHold) + vibY;
+                palm.z += (0.045f * beamCharge + 0.055f * beamHold);
+                rollDeg += 3.5f * mirror * beamCharge;
+            }
+            if (fixedHold > 0.001f) {
+                palm.y += -0.024f * fixedHold;
+                palm.z += 0.022f * fixedHold;
+            }
+            if (mobileHold > 0.001f) {
+                float mobileSway = reduced ? 0f : (float) Math.sin(snap.walkPos() * 0.6662f) * snap.walkSpeed() * 0.016f;
+                palm.x += mobileSway * mirror * mobileHold;
+                rollDeg += -8.5f * mirror * mobileHold;
+            }
+            if (denial > 0.001f) {
+                float sweep = (float) Math.sin(Math.PI * snap.denialProgress());
+                palm.x += (0.055f * denial - 0.028f * sweep) * mirror;
+                palm.y += -0.038f * denial;
+                axis.x += 0.14f * mirror * denial;
+                axis.y += -0.08f * denial;
+                axis.normalize();
+                rollDeg += 16f * mirror * denial;
+            }
+
+            if (basic.recoil() > 0) {
+                axis.y += (float) (.052 * basic.recoil());
+                axis.normalize();
+            }
+            if (skillRecoil > 0.01f && !Double.isFinite(basicAge)) {
+                axis.y += 0.075f * skillRecoil;
+                axis.normalize();
+                rollDeg += 4.2f * mirror * skillRecoil;
             }
             var body=WeaponBodyPose.firstPersonCannon(mc.player,e.getPartialTick());
             var local=body.wrist(left);
             local.transformDirection(axis).normalize();
             local.transformPosition(palm);
-            double beamPush = beamAge < 0 || beamAge >= 3 ? 0 : .034 * Math.sin(Math.PI * beamAge / 3);
-            double swayWeight = state!=null && state.mode()==1 ? .18 : state!=null && state.mode()==2 ? .32 : .42;
+            double beamPush = beamAge < 0 || beamAge >= 3 ? 0 : .038 * Math.sin(Math.PI * beamAge / 3);
+            double swayWeight = state!=null && state.mode()==1 ? .14 : state!=null && state.mode()==2 ? .28
+                    : state!=null && state.mode()==3 ? .12 : (sprintW > 0.1f ? .24 : .40);
             WeaponMicroMotion.apply(e,swayWeight,combatActive);
             if (combatActive) e.holdEquipped();
             palm.y -= .44f * e.getEquipProgress();
-            double extraRecoil = Double.isFinite(basicAge) ? 0 : kick;
-            base=basis(palm,axis).translate(0,(float)(beamPush-extraRecoil),0);
+            double extraRecoil = Double.isFinite(basicAge) ? 0 : Math.max(kick, 0.085 * skillRecoil);
+            base=basis(palm,axis)
+                    .rotateY((float) Math.toRadians(rollDeg))
+                    .translate(0,(float)(beamPush-extraRecoil),0);
             supportWeight = body.support();
         }
         WeaponHands.draw(e,left,base.transformPosition(new Vector3f()));
@@ -327,42 +422,32 @@ public final class YikeWeaponView {
         float stanceOrWindup=Math.max((float)pose.aimBlend(), state!=null && (state.windup()==2 || state.windup()==6)?state.progress():0);
         return Math.max(stanceOrWindup,basicBlend);
     }
-    /** Applied before the avatar is submitted; arm and item share the same server-approved sight. */
-    public static void pose(HumanoidModel<?> model,HumanoidRenderState state){
-        if(!(state instanceof AvatarRenderState avatar)||!state.getMainHandItemStack().is(ModItems.HONG_LIE.get())||!ClientDataHolder.modEnabled())return;
-        var mc=Minecraft.getInstance();
-        LivingEntity actor=mc.level!=null&&mc.level.getEntity(avatar.id) instanceof LivingEntity l?l:null;
-        float partial=partial(state.ageInTicks);var pose=YikeClientState.weaponPose(avatar.id,partial);
-        var yikeState=YikeClientState.get(avatar.id);
-        float blend=tracking(actor,yikeState,pose,partial);if(blend<=0)return;
-        Vec3 aim=yikeState!=null&&(yikeState.mode()>0||yikeState.windup()==2||yikeState.windup()==6)
-                ?YikeClientState.weaponAim(avatar.id,partial)
-                :(actor!=null?actor.getLookAngle():YikeClientState.weaponAim(avatar.id,partial));
-        if(aim.lengthSqr()<1E-8)return;
-        float yaw=(float)Math.toDegrees(Math.atan2(-aim.x,aim.z)),pitch=(float)Math.toDegrees(-Math.asin(Math.clamp(aim.y,-1,1)));
-        var arm=state.mainArm==HumanoidArm.RIGHT?model.rightArm:model.leftArm;
-        arm.xRot+=((float)Math.toRadians(-90+pitch)-arm.xRot)*blend;
-        arm.yRot+=(float)Math.toRadians(net.minecraft.util.Mth.wrapDegrees(yaw-state.bodyRot))*blend-arm.yRot*blend;arm.zRot*=1-blend;
+    /** Pure-math first-person sprint low-carry basis shared with 30/60/120 fps GameTests. */
+    public static Matrix4f sprintMatrix(float sprintWeight, float walkPos, boolean left, boolean reduced) {
+        float mirror = left ? -1f : 1f;
+        float sw = YikeCannonHeldView.smooth(sprintWeight);
+        var layout = YikeWeaponAnimation.firstPersonLayout(0, 0.0, left, Double.POSITIVE_INFINITY);
+        var palm = new Vector3f((float) layout.palmX(), (float) layout.palmY(), (float) layout.palmZ());
+        var axis = new Vector3f(-0.16f * mirror, 0.26f, -0.95f).normalize();
+        float bob = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f);
+        palm.x += (0.068f + 0.022f * bob) * mirror * sw;
+        palm.y += (-0.172f - 0.018f * Math.abs(bob)) * sw;
+        palm.z += 0.075f * sw;
+        axis.x += (-0.36f + 0.05f * bob) * mirror * sw;
+        axis.y += -0.24f * sw;
+        axis.normalize();
+        return basis(palm, axis).rotateY((float) Math.toRadians(-32f * mirror * sw));
     }
-    public static boolean held(ArmedModel<ArmedEntityRenderState> model,ArmedEntityRenderState state,ItemStack item,HumanoidArm arm,PoseStack stack,SubmitNodeCollector collector,int light){
-        var mc=Minecraft.getInstance();
-        if(mc.level==null||!ClientDataHolder.modEnabled()||!(state instanceof AvatarRenderState avatar)||state.isInvisible||avatar.isSpectator
-                ||arm!=state.mainArm||!item.is(ModItems.HONG_LIE.get()))return false;
-        if(!(mc.level.getEntity(avatar.id) instanceof LivingEntity entity))return false;
-        if(mc.player!=entity&&!FogOfWarClient.shouldRenderPlayer(avatar.id))return true;
-        float partial=partial(state.ageInTicks);var pose=YikeClientState.weaponPose(avatar.id,partial);
-        float track=tracking(entity,YikeClientState.get(avatar.id),pose,partial);
-        double basicAge=WeaponBodyPose.cannonBasicAge(entity,partial);
-        double basicRecoil=YikeWeaponAnimation.basicMotion(basicAge).recoil();
-        stack.pushPose();try{
-            model.translateToHand(state,arm,stack);
-            // Model origin is the palm at y=10/16 along the actual arm; mesh grip is (8,8,8).
-            stack.translate(arm==HumanoidArm.RIGHT?-1f/16:1f/16,10f/16,0);
-            stack.rotate(Axis.XP.rotationDegrees((float)(180*(1-track))));
-            stack.translate(0,(pose.recoil()-.30*basicRecoil)/16,0);
-            parts(entity,stack,collector,light,pose,mc.level.getGameTime()+partial);
-        }finally{stack.popPose();}
-        return true;
+
+    /** Applied before the avatar is submitted; delegates to Yike's 12 px waist-pivoted skeletal rig. */
+    public static void pose(HumanoidModel<?> model, HumanoidRenderState state) {
+        YikeCannonHeldView.pose(model, state);
+    }
+
+    public static boolean held(ArmedModel<ArmedEntityRenderState> model, ArmedEntityRenderState state,
+                               ItemStack item, HumanoidArm arm, PoseStack stack,
+                               SubmitNodeCollector collector, int light) {
+        return YikeCannonHeldView.submit(model, state, item, arm, stack, collector, light, YikeWeaponView::parts);
     }
     private static Matrix4f basis(Vector3f origin,Vector3f axis){
         var y=new Vector3f(axis).normalize();var right=YikeWeaponAnimation.gripRight(y.x,y.y,y.z);
@@ -371,6 +456,11 @@ public final class YikeWeaponView {
     }
     private static void item(LivingEntity owner,PoseStack stack,SubmitNodeCollector collector,int light,Item item){com.myriad.client.platform.ClientItemRenderer.submit(owner,item.getDefaultInstance(),ItemDisplayContext.NONE,stack,collector,light);}
     private static float partial(float age){return age-(float)Math.floor(age);}
+    private static void parts(LivingEntity owner, YikeWeaponAnimation.Pose pose, double time,
+                              PoseStack stack, SubmitNodeCollector collector, int light) {
+        parts(owner, stack, collector, light, pose, time);
+    }
+
     private static void parts(LivingEntity owner,PoseStack stack,SubmitNodeCollector collector,int light,YikeWeaponAnimation.Pose pose,double time){
         stack.pushPose();try{
         item(owner,stack,collector,light,ModItems.HONG_LIE_FRAME.get());
