@@ -10,9 +10,9 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 
-/** Rebinding uses the vanilla controls screen. The server owns both phase transitions. */
+/** Both controls screens share vanilla bindings. The server owns both phase transitions. */
 public final class BattleControls {
-    private static final KeyMapping UPGRADE = new KeyMapping("key.myriad.upgrade_modifier",
+    static final KeyMapping UPGRADE = new KeyMapping("key.myriad.upgrade_modifier",
             InputConstants.KEY_LALT, MyriadClient.KEY_CATEGORY);
     static final KeyMapping MAP = new KeyMapping("key.myriad.map_zoom",
             InputConstants.UNKNOWN.getValue(), MyriadClient.KEY_CATEGORY);

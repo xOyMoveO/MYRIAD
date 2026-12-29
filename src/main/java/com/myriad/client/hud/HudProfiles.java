@@ -14,7 +14,7 @@ import java.util.Map;
 
 /** Portable, client-only positions. Never import unrelated settings from the source instance. */
 public final class HudProfiles {
-    public enum Preset { CLASSIC, COMPETITIVE, SMALL, IMMERSIVE }
+    public enum Preset { CLASSIC, COMPETITIVE, MINIMAL, LARGE, WIDE, SMALL, IMMERSIVE }
     private static final Gson JSON = new Gson();
     private HudProfiles() {}
 
@@ -26,14 +26,21 @@ public final class HudProfiles {
             float scale = switch (preset) {
                 case SMALL -> element == Element.COMBAT ? .96f : .76f;
                 case COMPETITIVE -> element == Element.COMBAT || element == Element.MINIMAP ? 1.08f : .9f;
-                case IMMERSIVE -> .88f;
-                case CLASSIC -> 1f;
+                case MINIMAL, IMMERSIVE -> .88f;
+                case LARGE -> element == Element.MINIMAP ? 1.1f : 1.32f;
+                case CLASSIC, WIDE -> 1f;
             };
-            boolean visible = state.visible() && (preset != Preset.IMMERSIVE || switch (element) {
+            boolean visible = state.visible() && (preset != Preset.IMMERSIVE && preset != Preset.MINIMAL || switch (element) {
                 case INFO, TEAM, DPS, KILL_FEED, ANNOUNCEMENTS, FLOATERS -> false;
                 default -> true;
             });
-            next.put(element, new State(state.x(), state.y(), scale, visible));
+            float x = preset == Preset.WIDE ? switch (element) {
+                case TEAM, INFO, BELT, DPS -> state.x() + .15f;
+                case MINIMAP, BUFFS, COMBAT_STATS -> state.x() - .15f;
+                case KILL_FEED -> .72f;
+                default -> state.x();
+            } : state.x();
+            next.put(element, new State(x, state.y(), scale, visible));
         }
         return Map.copyOf(next);
     }
@@ -42,7 +49,7 @@ public final class HudProfiles {
         var root = new JsonObject();
         var hud = new JsonObject();
         layout.forEach((element, state) -> {
-            if (element != Element.WORLD_BARS) hud.add(element.id(), JSON.toJsonTree(state));
+            hud.add(element.id(), JSON.toJsonTree(state));
         });
         root.addProperty("hudVersion", 2);
         root.add("hud", hud);
@@ -65,7 +72,7 @@ public final class HudProfiles {
             var hud = root.has("hud") ? root.getAsJsonObject("hud") : root;
             var next = new EnumMap<Element, State>(Element.class);
             for (var element : Element.values()) {
-                if (element == Element.WORLD_BARS || !hud.has(element.id())) continue;
+                if (!hud.has(element.id())) continue;
                 var row = hud.getAsJsonObject(element.id());
                 if (!row.has("x") || !row.has("y")) throw new IOException("Missing HUD position");
                 for (String key : new String[]{"x","y","scale"}) {
@@ -73,7 +80,8 @@ public final class HudProfiles {
                 }
                 if (row.has("visible") && !row.getAsJsonPrimitive("visible").isBoolean())
                     throw new IOException("Invalid visibility");
-                next.put(element, HudLayoutConfig.stateFrom(hud, element));
+                var state = HudLayoutConfig.stateFrom(hud, element);
+                next.put(element, element == Element.WORLD_BARS ? new State(.5f,.5f,1,state.visible()) : state);
             }
             if (next.isEmpty()) throw new IOException("No recognized HUD elements");
             if (!next.containsKey(Element.KILL_FEED) && next.containsKey(Element.ANNOUNCEMENTS))

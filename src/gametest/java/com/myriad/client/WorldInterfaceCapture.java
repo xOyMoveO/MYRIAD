@@ -179,6 +179,7 @@ final class WorldInterfaceCapture {
             PanelBenchmark.run(context);
             return;
         }
+        if("1".equals(System.getenv("MYRIAD_SETTINGS_MATRIX"))){SettingsMatrix.capture(context);return;}
         if("1".equals(System.getenv("MYRIAD_RESULTS_MATRIX"))){ResultsMatrix.capture(context);return;}
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
