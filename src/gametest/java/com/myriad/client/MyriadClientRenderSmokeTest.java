@@ -189,6 +189,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                     if ("1".equals(System.getenv("MYRIAD_YUNSHENG_POSE_CAPTURE"))) {
                         YunshengPoseCapture.record(context, singleplayer);
                     }
+                    if ("1".equals(System.getenv("MYRIAD_LINGYUAN_POSE_CAPTURE"))) {
+                        LingyuanPoseCapture.record(context, singleplayer);
+                    }
                 }
             }
         }
