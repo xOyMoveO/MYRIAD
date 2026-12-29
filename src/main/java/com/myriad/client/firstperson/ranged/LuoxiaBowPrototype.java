@@ -30,7 +30,10 @@ public final class LuoxiaBowPrototype {
     private static final float BOW_SCALE = .73f;
     private static final float SHELF = .058f;
     private static final float REST_CANT = 56;
+    private static final float SPRINT_CANT = 72;
     private static final float AIM_DISTANCE = 20;
+    private static final double SPRINT_ENTER_RATE = 0.48;
+    private static final double SPRINT_EXIT_RATE = 0.62;
     public static final double INSPECT_DURATION = 66.0;
     private LuoxiaBowPosePayload cue;
     private double changed, lastSeen, fullAt = Double.NaN, sweetAt = Double.NaN;
@@ -40,6 +43,8 @@ public final class LuoxiaBowPrototype {
     private float stepFrom, stepTo;
     private double stepAt = Double.NEGATIVE_INFINITY;
     private double inspectStart = Double.NEGATIVE_INFINITY;
+    private double sprintClock = Double.NaN;
+    private float sprintWeight;
     /** The basic draw's world flash shares Dusk Mark's presentation slot; release flashes have detail 0. */
     public static boolean replacesWorldCharge(AbilityVfxPayload p, int ownerId, boolean hasOwnFirstPersonBow) {
         return hasOwnFirstPersonBow && p.owner() == ownerId && p.theme() == 14 && p.variant() == 2
@@ -50,11 +55,19 @@ public final class LuoxiaBowPrototype {
     private static boolean loaded(Phase phase) {
         return phase == Phase.DRAW || phase == Phase.WINDUP || phase == Phase.LOCK || phase == Phase.RELOAD;
     }
+
+    private static boolean volleyPending(LuoxiaBowPosePayload p) {
+        return p != null && p.phase() == Phase.RELEASE
+                && (p.skill() == 4 || p.skill() == 6) && p.work() < 2.9f;
+    }
+
     public void reset() {
         cue = null; fullAt = Double.NaN; sweetAt = Double.NaN; drawFrom = drawTo = raiseFrom = 0;
         cantFrom = REST_CANT;
         stepActive = false; stepFrom = stepTo = 0; stepAt = Double.NEGATIVE_INFINITY;
         inspectStart = Double.NEGATIVE_INFINITY;
+        sprintClock = Double.NaN;
+        sprintWeight = 0f;
     }
 
     public boolean inspecting(double now) {
@@ -100,20 +113,23 @@ public final class LuoxiaBowPrototype {
                 && cue.work() == next.work()) return;
         boolean wasDrawing = cue != null && live(now) && loaded(cue.phase());
         boolean drawing = loaded(next.phase());
+        boolean instantSnapRelease = next.phase() == Phase.RELEASE && !wasDrawing;
         float previousDraw = draw(now);
-        if (!same || wasDrawing != drawing) {
-            raiseFrom = raise(now);
+        if (!same || wasDrawing != drawing || instantSnapRelease) {
+            // Instant snap skills (Q Dusk Mark, E-A Feather Burst first shot) snap cleanly into aim stance
+            // before decaying smoothly back to idle rather than twitching near the rest cant.
+            raiseFrom = instantSnapRelease ? Math.max(raise(now), 0.96f) : raise(now);
             raiseAt = now;
         }
-        if (!same || cue.skill() != next.skill() || wasDrawing != drawing) {
-            cantFrom = cant(now);
+        if (!same || cue.skill() != next.skill() || wasDrawing != drawing || instantSnapRelease) {
+            cantFrom = instantSnapRelease ? aimCant(next.skill()) : cant(now);
             cantAt = now;
         }
         float progress = drawing && next.maximum() > 0 ? Math.clamp(next.work()/next.maximum(),0,1) : 0;
         // Seat the arrow, then load the limbs quickly at first and more slowly towards full draw.
         float goal = drawing ? .13f + .87f * (1 - (1-progress)*(1-progress)) : 0;
         if (!same || !drawing || goal != drawTo || !wasDrawing) {
-            drawFrom = previousDraw;
+            drawFrom = instantSnapRelease ? Math.max(previousDraw, 0.55f) : previousDraw;
             drawTo = goal;
             changed = now;
         }
@@ -124,23 +140,37 @@ public final class LuoxiaBowPrototype {
         cue = next; lastSeen = now;
     }
 
-    private boolean live(double now) { return cue != null && now >= changed && now - lastSeen < 18; }
+    private boolean live(double now) { return cue != null && now >= changed - 1.0 && now - lastSeen < 18; }
     private static float ease(double u) { float t = (float)Math.clamp(u,0,1); return t*t*(3-2*t); }
     private static float mix(float a, float b, float t) { return a + (b-a)*t; }
     private float stepWeight(double now) {
-        if (!Double.isFinite(stepAt) || now < stepAt) return 0;
+        if (!Double.isFinite(stepAt) || now < stepAt - 1.0) return 0;
         double duration = stepTo > stepFrom ? 2.2 : 4.2;
-        return mix(stepFrom, stepTo, ease((now - stepAt) / duration));
+        return mix(stepFrom, stepTo, ease(Math.max(0.0, now - stepAt) / duration));
     }
     private float draw(double now) {
         if (!live(now)) return 0;
         double time = cue.phase() == Phase.RELEASE ? 1.05 : loaded(cue.phase()) ? 1.5 : 2.8;
-        return mix(drawFrom,drawTo,ease((now-changed)/time));
+        return mix(drawFrom,drawTo,ease(Math.max(0.0, now - changed)/time));
     }
     private float raise(double now) {
         if (!live(now)) return 0;
-        if (loaded(cue.phase())) return mix(raiseFrom,1,ease((now-raiseAt)/3.2));
-        return mix(raiseFrom,0,ease((now-raiseAt)/(cue.phase()==Phase.RELEASE ? 6.4 : 3.5)));
+        double age = Math.max(0.0, now - raiseAt);
+        if (loaded(cue.phase())) return mix(raiseFrom, 1, ease(age / 2.2));
+        if (volleyPending(cue)) {
+            // Keep volley stance up between rapid Feather Burst / Thousand Feathers rounds.
+            if (age < 9.5) return mix(raiseFrom, 0.94f, ease(age / 1.8));
+            return mix(0.94f, 0f, ease((age - 9.5) / 5.5));
+        }
+        if (cue.phase() == Phase.RELEASE && cue.skill() == 2) {
+            // Q Dusk Mark fires instantaneously without a draw phase: hold crisp raised silhouette briefly before settling.
+            if (age < 2.2) return mix(raiseFrom, 0.96f, ease(age / 1.0));
+            return mix(0.96f, 0f, ease((age - 2.2) / 5.6));
+        }
+        double settle = cue.phase() == Phase.RELEASE
+                ? (cue.skill() == 5 || cue.skill() == 7 ? 7.6 : 6.4)
+                : 3.5;
+        return mix(raiseFrom, 0, ease(age / settle));
     }
     private static float aimCant(int skill) {
         return switch (skill) {
@@ -151,8 +181,17 @@ public final class LuoxiaBowPrototype {
     private float cant(double now) {
         if (!live(now)) return REST_CANT;
         boolean drawing = loaded(cue.phase());
-        return mix(cantFrom, drawing ? aimCant(cue.skill()) : REST_CANT,
-                ease((now-cantAt)/(drawing ? 3.2 : cue.phase()==Phase.RELEASE ? 6.4 : 3.5)));
+        double age = Math.max(0.0, now - cantAt);
+        if (volleyPending(cue) && age < 9.5) {
+            return mix(cantFrom, aimCant(cue.skill()), ease(age / 1.8));
+        }
+        if (cue.phase() == Phase.RELEASE && cue.skill() == 2) {
+            if (age < 2.2) return mix(cantFrom, aimCant(2), ease(age / 1.0));
+            return mix(aimCant(2), REST_CANT, ease((age - 2.2) / 5.6));
+        }
+        double settle = drawing ? 2.2
+                : cue.phase() == Phase.RELEASE ? (cue.skill() == 5 || cue.skill() == 7 ? 7.6 : 6.4) : 3.5;
+        return mix(cantFrom, drawing ? aimCant(cue.skill()) : REST_CANT, ease(age / settle));
     }
     private static String mesh(int skill, boolean full) {
         return switch (skill) {
@@ -187,7 +226,12 @@ public final class LuoxiaBowPrototype {
     }
 
     public Frame sample(double now, boolean left, float viewYaw, float viewPitch, boolean stepping) {
-        return sample(now,left,viewYaw,viewPitch,stepping,0,0,0,0);
+        return sample(now, left, viewYaw, viewPitch, stepping, 0f, false, 0, 0, 0, 0);
+    }
+
+    Frame sample(double now, boolean left, float viewYaw, float viewPitch, boolean stepping,
+                 double step, double walking, double yawLag, double pitchLag) {
+        return sample(now, left, viewYaw, viewPitch, stepping, 0f, false, step, walking, yawLag, pitchLag);
     }
 
     static Quaternionf basis(Vector3f xAxis, Vector3f up) {
@@ -206,21 +250,59 @@ public final class LuoxiaBowPrototype {
                 (float)(-Math.cos(v)*Math.cos(p)*Math.cos(d)-Math.sin(v)*Math.sin(p)));
     }
 
+    private float updateSprint(double now, boolean wantSprint) {
+        if (!Double.isFinite(now)) return sprintWeight;
+        if (!Double.isFinite(sprintClock)) {
+            sprintClock = now;
+            return sprintWeight;
+        }
+        double dt = now - sprintClock;
+        if (dt > 1e-6) {
+            double clampedDt = Math.min(dt, 2.5);
+            float target = wantSprint ? 1f : 0f;
+            double rate = wantSprint ? SPRINT_ENTER_RATE : SPRINT_EXIT_RATE;
+            float a = (float) (1.0 - Math.exp(-rate * clampedDt));
+            sprintWeight += (target - sprintWeight) * a;
+            if (Math.abs(sprintWeight - target) < 1e-4f) sprintWeight = target;
+            sprintClock = now;
+        }
+        return sprintWeight;
+    }
+
+    public float sprintWeight() {
+        return sprintWeight;
+    }
+
     Frame sample(double now, boolean left, float viewYaw, float viewPitch, boolean stepping,
+                 float stepDirDeg, boolean sprinting,
                  double step, double walking, double yawLag, double pitchLag) {
         boolean live = live(now), drawing = live && loaded(cue.phase());
         boolean inspecting = !live && !stepping && inspecting(now);
+        float sp = updateSprint(now, sprinting && !live && !stepping && !inspecting);
         if (inspecting) {
             return sampleInspect(now, left, step, walking, yawLag, pitchLag);
         }
         int skill = live ? cue.skill() : -1;
         float draw = draw(now), raise = raise(now), roll = cant(now);
-        double releaseAge = live && cue.phase()==Phase.RELEASE && now-changed < 6.4 ? now-changed : -1;
+        double releaseWindow = (skill == 5 || skill == 7) ? 7.6 : 6.4;
+        double rawReleaseAge = Math.max(0.0, now - changed);
+        double releaseAge = live && cue.phase()==Phase.RELEASE && rawReleaseAge < releaseWindow ? rawReleaseAge : -1;
         boolean full = drawing && Double.isFinite(fullAt) && now >= fullAt;
+        boolean locked = live && (cue.phase()==Phase.LOCK || skill==7 && releaseAge>=0);
         double fullAge = full ? now-fullAt : 0;
-        float tension = full ? (float)(.0036*Math.sin(2.7*fullAge)*ease(fullAge/1.2)) : 0;
+        float tensionAmp = locked ? 0.0052f : (skill == 5 || skill == 7 ? 0.0044f : 0.0036f);
+        float tension = (full || locked) ? (float)(tensionAmp*Math.sin((locked ? 3.6 : 2.7)*Math.max(fullAge, now - changed))*ease(Math.max(fullAge, now - changed)/1.2)) : 0;
         double latch = full ? Math.sin(2.8*fullAge)*Math.exp(-1.6*fullAge) : 0;
-        double kick = skill == 1 || skill == 5 || skill == 7 ? 1.12 : skill == 0 ? .66 : .87;
+        double kick = switch (skill) {
+            case 7 -> 1.30;
+            case 5 -> 1.22;
+            case 1 -> 1.12;
+            case 6 -> 0.96;
+            case 2 -> 0.92;
+            case 4 -> 0.88;
+            case 0 -> 0.68;
+            default -> 0.87;
+        };
         double pulse = releaseAge >= 0 ? kick*Math.sin(1.31*releaseAge)*Math.exp(-.78*releaseAge) : 0;
         double stringTime = Math.max(0,releaseAge-1.05);
         float freeString = releaseAge >= 0 ? (float)(-.115*kick*Math.sin(3.8*stringTime)*Math.exp(-1.18*stringTime)) : 0;
@@ -231,22 +313,66 @@ public final class LuoxiaBowPrototype {
         float stepBlend = Double.isFinite(stepAt)
                 ? (stepActive && !stepping ? 0f : stepWeight(now))
                 : (stepping ? 1f : 0f);
-        float x = mix(.68f,.365f,raise), y = mix(-.475f,-.225f,raise), z = mix(-1.39f,-1.33f,raise);
-        x += (.024*walking*Math.sin(step)+.0014*(left?-yawLag:yawLag))*quiet;
-        y += (.008*breath+.018*walking*Math.sin(2*step)-.0008*pitchLag)*quiet;
+
+        // Smooth sprint low-carry blend (fades cleanly out as raise -> 1 so sprint-to-draw never snaps)
+        float sprintCarry = ease(sp) * (1f - ease(raise * 1.15));
+        float restX = mix(.68f, .56f, sprintCarry);
+        float restY = mix(-.475f, -.575f, sprintCarry);
+        float restZ = mix(-1.39f, -1.26f, sprintCarry);
+
+        // Skill-specific aim grip offsets for unmistakable weight & silhouette identity
+        float aimX = switch (skill) {
+            case 7 -> .330f;
+            case 5 -> .340f;
+            case 1 -> .350f;
+            case 2 -> .382f;
+            case 6 -> .358f;
+            default -> .365f;
+        };
+        float aimY = switch (skill) {
+            case 7 -> -.200f;
+            case 5 -> -.208f;
+            case 1 -> -.214f;
+            case 2 -> -.206f;
+            case 6 -> -.210f;
+            default -> -.225f;
+        };
+        float aimZ = switch (skill) {
+            case 7 -> -1.26f;
+            case 5 -> -1.28f;
+            case 1 -> -1.30f;
+            case 2 -> -1.35f;
+            default -> -1.33f;
+        };
+
+        float x = mix(restX, aimX, raise);
+        float y = mix(restY, aimY, raise);
+        float z = mix(restZ, aimZ, raise);
+        x += (.024*walking*Math.sin(step) + .018*sprintCarry*Math.sin(step*1.15)
+                + .0014*(left?-yawLag:yawLag))*quiet;
+        y += (.008*breath + .018*walking*Math.sin(2*step) + .016*sprintCarry*Math.abs(Math.cos(step))
+                - .0008*pitchLag)*quiet;
+
+        // Directional W: Slant Step lateral bank + lower drop (preserves stepDirDeg=0 compatibility)
+        double stepRad = Math.toRadians(stepDirDeg);
+        float stepSide = (float) Math.sin(stepRad) * (left ? -1f : 1f);
+        x += 0.036f * stepSide * stepBlend;
         y -= (float)(.032*pulse + .048*stepBlend);
         z -= (float)(.115*pulse + .012*latch - .018*stepBlend);
-        roll += 4.5f * stepBlend;
+        roll = mix(roll, SPRINT_CANT, sprintCarry);
+        roll += (4.5f + 7.5f * stepSide) * stepBlend;
+
         var grip = new Vector3f(x,y,z);
-        boolean locked = live && (cue.phase()==Phase.LOCK || skill==7 && releaseAge>=0);
         var target = locked ? aimRay(cue.yaw(),cue.pitch(),viewYaw,viewPitch).mul(AIM_DISTANCE)
                 : new Vector3f(0,0,-AIM_DISTANCE);
         var rightTarget = new Vector3f(target);
         if (left) rightTarget.x *= -1;
-        // Idle shows the feather inlays broadside. On draw the shaft runs from the serving
-        // over the signed shelf and converges on the same distant aim point for either hand.
+        // Idle shows the feather inlays broadside. Sprint cants lower and sweeps inward.
+        // On draw the shaft runs from the serving over the signed shelf and converges on the distant aim point.
         var forward = new Vector3f(rightTarget).sub(grip).normalize();
-        var restDirection = new Vector3f(-.58f,-.03f,-.815f).normalize();
+        var idleDirection = new Vector3f(-.58f,-.03f,-.815f).normalize();
+        var sprintDirection = new Vector3f(-.68f,-.14f,-.72f).normalize();
+        var restDirection = idleDirection.lerp(sprintDirection, sprintCarry).normalize();
         var backward = restDirection.lerp(forward,raise).negate().normalize();
         var up = new Vector3f(-(float)Math.sin(roll*DEG),(float)Math.cos(roll*DEG),0);
         var turn = basis(backward,up).rotateY(-(float)Math.atan2(SHELF,serving)*raise);

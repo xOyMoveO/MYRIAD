@@ -6,13 +6,11 @@ import com.mojang.math.Axis;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.character.skills.luoxia.LuoxiaGeometry;
 import com.myriad.client.ClientDataHolder;
-import com.myriad.client.render.FogOfWarClient;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.state.LuoxiaPoseClient;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
 import com.myriad.network.payload.LuoxiaBowPosePayload;
-import com.myriad.network.payload.LuoxiaBowPosePayload.Phase;
 import com.myriad.registry.ModItems;
 import java.util.HashMap;
 import java.util.List;
@@ -23,7 +21,6 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -54,7 +51,6 @@ public final class LuoxiaBowView {
             new Quad(new Vec3(.048, .31, .09), new Vec3(.09, .39, .09),
                     new Vec3(.048, .33, .09), new Vec3(.04, .31, .09), 0xFFECCA, .85f, 0, false, .03f, .16f, .10f, .24f));
     private static final Identifier ATLAS = Identifier.parse("myriad:textures/particle/vfx/luoxia_arrow_atlas.png");
-    private static final float DEG = (float)Math.PI / 180f;
     private static final List<Quad> READY_FERRULE = List.of(
             facet(.99, 1.50, 0, 0x643F70),
             facet(.75, 1.18, .025, 0xE4AD62),
@@ -93,9 +89,15 @@ public final class LuoxiaBowView {
 
     public static void reset() {
         LuoxiaPoseClient.FIRST_PERSON.cancelInspect();
+        LuoxiaBowCamera.reset();
+        LuoxiaBowPoseTracker.reset();
         inspectSoundStage = 0;
         equipOwner = null;
         equipWorld = null;
+    }
+
+    public static void applyImpact(PoseStack stack) {
+        LuoxiaBowCamera.apply(stack);
     }
 
     public static void tick() {
@@ -104,7 +106,7 @@ public final class LuoxiaBowView {
         if (p == null || mc.level == null || !ClientDataHolder.modEnabled()
                 || !"luoxia".equals(ClientDataHolder.characterId())
                 || !p.isAlive() || p.isSpectator() || !p.getMainHandItem().is(ModItems.GUIXIA_BOW.get())
-                || mc.gui.screen() != null || !mc.options.getCameraType().isFirstPerson()) {
+                || mc.gui.screen() != null) {
             LuoxiaPoseClient.FIRST_PERSON.cancelInspect();
             inspectSoundStage = 0;
             return;
@@ -124,7 +126,6 @@ public final class LuoxiaBowView {
                 || !"luoxia".equals(ClientDataHolder.characterId())
                 || !p.isAlive() || p.isSpectator() || !p.getMainHandItem().is(ModItems.GUIXIA_BOW.get())
                 || mc.getCameraEntity() != p || mc.gui.screen() != null
-                || !mc.options.getCameraType().isFirstPerson()
                 || p.isSprinting() || p.isUsingItem()
                 || LuoxiaPoseClient.stepping(p) || LuoxiaPoseClient.exclusive(p)
                 || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0
@@ -136,10 +137,6 @@ public final class LuoxiaBowView {
                     com.myriad.registry.ModSounds.foley("wood"),
                     net.minecraft.sounds.SoundSource.PLAYERS, .24f, 1.12f, false);
         }
-    }
-
-    private static boolean usesLockedAim(LuoxiaBowPosePayload cue) {
-        return cue != null && (cue.phase() == Phase.LOCK || cue.skill() == 7 && cue.phase() == Phase.RELEASE);
     }
 
     private static ItemStack model(int stage) {
@@ -182,7 +179,8 @@ public final class LuoxiaBowView {
         double yawLag = Math.clamp(net.minecraft.util.Mth.wrapDegrees(yaw-net.minecraft.util.Mth.rotLerp(partial,p.yBobO,p.yBob)),-15,15);
         double pitchLag = Math.clamp(pitch-net.minecraft.util.Mth.lerp(partial,p.xBobO,p.xBob),-12,12);
         var frame = LuoxiaPoseClient.FIRST_PERSON.sample(now,hand==HumanoidArm.LEFT,yaw,pitch,
-                LuoxiaPoseClient.stepping(p),step,walk,yawLag,pitchLag);
+                LuoxiaPoseClient.stepping(p), LuoxiaPoseClient.stepDirection(p),
+                p.isSprinting() && !p.isCrouching(), step,walk,yawLag,pitchLag);
         double inspectProg = LuoxiaPoseClient.FIRST_PERSON.inspectProgress(now);
         if (frame.loaded() || frame.releaseAge() >= 0 || inspectProg > 0) initialDrop = 0;
         boolean instantSweet = LuoxiaPoseClient.hasInstantSweetSpot(p);
@@ -251,115 +249,43 @@ public final class LuoxiaBowView {
         return true;
     }
 
-    private static LivingEntity avatar(ArmedEntityRenderState state) {
-        var mc = Minecraft.getInstance();
-        if (mc.level == null || !ClientDataHolder.modEnabled() || !(state instanceof AvatarRenderState a)
-                || state.isInvisible || a.isSpectator || !state.getMainHandItemStack().is(ModItems.GUIXIA_BOW.get())
-                || !(mc.level.getEntity(a.id) instanceof LivingEntity p) || !p.isAlive()) return null;
-        if (p == mc.player && (mc.gui.screen() != null || !"luoxia".equals(ClientDataHolder.characterId()))) return null;
-        return p;
-    }
-
     public static void pose(HumanoidModel<?> model, HumanoidRenderState state) {
-        LivingEntity p = avatar(state);
-        if (p == null) return;
-        var cue = LuoxiaPoseClient.pose(p);
-        boolean step = LuoxiaPoseClient.stepping(p);
-        if (cue == null && !step) return;
-        float partial = state.ageInTicks - (float)Math.floor(state.ageInTicks);
-        var m = LuoxiaBowMotion.sample(cue, LuoxiaPoseClient.recoil(p, partial), step);
-        boolean left = state.mainArm == HumanoidArm.LEFT;
-        float side = left ? -1 : 1;
-        var front = left ? model.leftArm : model.rightArm;
-        var rear = left ? model.rightArm : model.leftArm;
-        boolean aimed = cue != null;
-        boolean locked = usesLockedAim(cue);
-        float aimYaw = locked ? (cue.yaw() - state.bodyRot) * DEG : model.head.yRot;
-        float pitch = locked ? cue.pitch() * DEG : model.head.xRot;
-        model.body.yRot += side * (aimed ? .16f + .20f * m.pull() : .08f);
-        model.body.xRot += m.crouch() * .13f;
-        if (aimed) {
-            front.xRot = -1.48f + pitch + m.recoil() * .13f;
-            front.yRot = aimYaw - side * .13f;
-            front.zRot = side * m.roll() * .004f;
-            if (p.getOffhandItem().isEmpty()) {
-                rear.xRot = -1.5f + pitch + .35f * m.pull();
-                rear.yRot = aimYaw + side * (.66f + .38f * m.pull() + .20f * m.recoil());
-                rear.zRot = -side * (.12f + m.pull() * .22f);
-            }
-        }
-        if (step) {
-            float direction = LuoxiaPoseClient.stepDirection(p) * DEG;
-            model.body.zRot -= .16f * (float)Math.sin(direction);
-            model.body.xRot += .12f * (float)Math.cos(direction);
-        }
-        if (step || m.crouch() > 0) {
-            model.rightLeg.xRot -= m.crouch() * .24f;
-            model.leftLeg.xRot += m.crouch() * .22f;
-        }
+        LuoxiaBowHeldView.pose(model, state);
     }
 
     public static boolean held(ArmedModel<ArmedEntityRenderState> model, ArmedEntityRenderState state,
             ItemStack item, HumanoidArm arm, PoseStack stack, SubmitNodeCollector collector, int light) {
-        LivingEntity p = avatar(state);
-        if (p == null || arm != state.mainArm || !item.is(ModItems.GUIXIA_BOW.get())) return false;
-        var mc = Minecraft.getInstance();
-        if (p != mc.player && !FogOfWarClient.shouldRenderPlayer(p.getId())) return true;
-        var cue = LuoxiaPoseClient.pose(p);
-        var avatar = (AvatarRenderState)state;
-        float partial = state.ageInTicks - (float)Math.floor(state.ageInTicks);
-        var m = LuoxiaBowMotion.sample(cue, LuoxiaPoseClient.recoil(p, partial), LuoxiaPoseClient.stepping(p));
-        // Extract only the palm position. Aiming is expressed in the avatar's body frame.
-        var palm = new PoseStack();
-        model.translateToHand(state, arm, palm);
-        var grip = palm.last().pose().transformPosition(new Vector3f(arm == HumanoidArm.RIGHT ? -.06f : .06f, .57f, 0));
-        boolean lock = usesLockedAim(cue);
-        float yaw = lock ? cue.yaw() : p.getYRot(), pitch = lock ? cue.pitch() : p.getXRot();
-        stack.pushPose();
-        try {
-            stack.translate(grip.x, grip.y, grip.z);
-            stack.rotate(Axis.YP.rotationDegrees(net.minecraft.util.Mth.wrapDegrees(yaw - avatar.bodyRot)));
-            stack.rotate(Axis.XP.rotationDegrees(pitch));
-            stack.rotate(Axis.ZP.rotationDegrees((arm == HumanoidArm.LEFT ? -1 : 1) * m.roll()));
-            // In the avatar frame forward is -Z and up is -Y. Bow +X is the string
-            // side, so send it to +Z (back) for either hand, even at idle.
-            stack.rotate(Axis.YP.rotationDegrees(-90));
-            stack.rotate(Axis.XP.rotationDegrees(180));
-            stack.scale(.80f, .80f, .80f);
-            weapon(p, m, stack, collector, light, false);
-        } finally { stack.popPose(); }
-        return true;
+        return LuoxiaBowHeldView.submit(model, state, item, arm, stack, collector, light, LuoxiaBowView::weaponSnap);
     }
 
-    private static void weapon(LivingEntity p, LuoxiaBowMotion motion, PoseStack stack, SubmitNodeCollector collector, int light, boolean firstPerson) {
+    private static void weaponSnap(LivingEntity p, LuoxiaBowPoseTracker.Snapshot snap, PoseStack stack,
+            SubmitNodeCollector collector, int light) {
         stack.pushPose();
         try {
-            stack.scale(motion.bowWidth(), 1, 1);
-            ClientItemRenderer.submit(p, model(motion.stage()), ItemDisplayContext.NONE, stack, collector, light);
+            stack.scale(snap.bowWidth(), 1, 1);
+            ClientItemRenderer.submit(p, model(snap.stage()), ItemDisplayContext.NONE, stack, collector, light);
         } finally { stack.popPose(); }
-        if (LuoxiaPoseClient.chained(p) && motion.skill() != 1) {
+        if (LuoxiaPoseClient.chained(p) && snap.skill() != 1) {
             submitMesh(FEATHER_LIGHT, stack, collector, 0xF000F0);
         }
-        if (motion.loaded() && LuoxiaPoseClient.inSweetSpot(p)) {
+        if (snap.loaded() && LuoxiaPoseClient.inSweetSpot(p)) {
             stack.pushPose();
             try {
-                stack.translate(motion.nock(), .05f, 0);
+                stack.translate(snap.nock(), .05f, 0);
                 stack.scale(.016f, .016f, .016f);
                 submitMesh(SWEET_FERRULE, stack, collector, 0xF000F0);
             } finally { stack.popPose(); }
         }
-        if (!motion.loaded()) return;
-        for (int i = 0; i < motion.arrows(); i++) {
+        if (!snap.loaded()) return;
+        for (int i = 0; i < snap.arrows(); i++) {
             stack.pushPose();
             try {
-                stack.translate(motion.nock(), 0, 0);
-                // The nock stays on the serving and the shaft passes above the offset shelf.
+                stack.translate(snap.nock(), 0, 0);
                 float shelf = p.getMainArm() == HumanoidArm.LEFT ? -.058f : .058f;
-                stack.rotate(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(shelf, motion.nock()))
-                        + (motion.arrows() == 3 ? (i - 1) * 8 : 0)));
-                // More of the shaft remains forward of the first-person grip at full draw.
-                stack.scale(firstPerson ? 1.69f : 1.18f, firstPerson ? .61f : .68f, firstPerson ? .61f : .68f);
-                submitMesh(ARROWS.computeIfAbsent(motion.mesh(), LuoxiaGeometry::nockedArrow), stack, collector, light);
+                stack.rotate(Axis.YP.rotationDegrees((float)Math.toDegrees(Math.atan2(shelf, snap.nock()))
+                        + (snap.arrows() == 3 ? (i - 1) * 8 : 0)));
+                stack.scale(1.18f, .68f, .68f);
+                submitMesh(ARROWS.computeIfAbsent(snap.mesh(), LuoxiaGeometry::nockedArrow), stack, collector, light);
             } finally { stack.popPose(); }
         }
     }

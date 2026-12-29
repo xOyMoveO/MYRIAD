@@ -65,6 +65,7 @@ public final class WeaponBodyPose {
         com.myriad.client.firstperson.blade.JadeSwordPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.dagger.ShadowDaggerPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.blade.ThunderBladePoseTracker.prune(Minecraft.getInstance());
+        com.myriad.client.firstperson.ranged.LuoxiaBowPoseTracker.prune(Minecraft.getInstance());
     }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
