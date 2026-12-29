@@ -179,8 +179,10 @@ final class NetworkClientSetup {
             com.myriad.client.MatchBgm.onMatchStarted();
         });
         ClientPlayNetworking.registerGlobalReceiver(CombatTelemetryPayload.TYPE,
-                (payload, context) -> com.myriad.client.overlay.CombatStatsPanel.record(
-                payload.kind(), payload.amount(), payload.source()));
+                (payload, context) -> {
+                    if(payload.kind()!=com.myriad.combat.CombatTelemetry.HEAL)com.myriad.client.gui.choice.HubOrder.hit();
+                    com.myriad.client.overlay.CombatStatsPanel.record(payload.kind(),payload.amount(),payload.source());
+                });
         ClientPlayNetworking.registerGlobalReceiver(MatchResultsPayload.TYPE,
                 (payload, context) -> {
                     com.myriad.client.overlay.KillAnnouncementOverlay.clear();
@@ -250,6 +252,7 @@ final class NetworkClientSetup {
             var gate = com.myriad.client.gui.choice.FirstGroupScreen.progressGate();
             if (!gate.receive(receipt.sequence())) return;
             com.myriad.client.gui.choice.FirstGroupScreen.onReceipt(receipt.applied());
+            com.myriad.client.gui.choice.HubOrder.receipt(receipt.sequence(),receipt.applied());
             if (receipt.applied()) com.myriad.client.UiFeedback.receive(1);
         });
         ClientPlayNetworking.registerGlobalReceiver(HitFeedbackPayload.TYPE,

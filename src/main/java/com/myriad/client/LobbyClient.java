@@ -119,6 +119,8 @@ public final class LobbyClient {
                 return;
             }
             boolean wasDraft = drafting();
+            if(current!=null&&(current.participant()!=snapshot.participant() || current.training()!=snapshot.training()))
+                com.myriad.client.gui.choice.HubOrder.clear();
             current = snapshot;
             if (snapshot.voteSeconds() < 0) proposalShown = false;
             if (snapshot.participant() && mc.player != null) {
@@ -200,6 +202,7 @@ public final class LobbyClient {
     public static void clear() {
         practiceUntil=0;
         com.myriad.client.gui.lobby.StudyScreen.clear();
+        com.myriad.client.gui.choice.HubOrder.clear();
         AiInvitation.clear();
         LobbyNotices.clear();
         party = PartyStatePayload.EMPTY;

@@ -17,6 +17,7 @@ import net.minecraft.client.Minecraft;
 /** One local file per installation. No server, world or account dependency. */
 public final class ClientPreferences {
     public enum Option {
+        BRANCH_PROMPT(4), HUB_SUGGEST(4), HUB_AUTO_CLOSE(4,0,0,1),
         PARTY_PRIVACY(4,0,0,2), PARTY_COOLDOWN(4,15,0,120), AI_INVITES(4), ANIMATIONS(0), KEY_GUIDE(0), TIDE_PREVIEW(0), TIDE_RANGE(0), TIDE_METERS(0,0,0,1), TIDE_QUALITY(2,2,0,3), TIDE_AIR(2), TEAM_NUMBERS(0,0,0,1), NUMBERS(1), LAST_HIT(1), TRAIL(1), SELF(1), RESOURCE(1),
         HEALTH_SCALE(1,100,70,150), DAMAGE(1), HEAL(1), KILLS(1), KILL_SOUND(1), KILL_SINGLE(1,0,0,1),
         HURT(2), HURT_DIRECTION(2), BLOOD(2), VIGNETTE(2,100,0,100), CAMERA(2,100,0,100), EFFECTS(2,2,0,3),

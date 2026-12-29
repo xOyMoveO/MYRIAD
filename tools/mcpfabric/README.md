@@ -234,3 +234,5 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_ARCHIVE_MATRIX=1` 运行 `dev-session.py smoke`，将依次检查从大厅进入图鉴、七页导航、返回收藏墙和 4:3 缩放。
 
 设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_LAB_MATRIX=1` 后运行 smoke，可从图鉴入场检查当前角色、训练七页与退出恢复。
+
+设置 `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1` 运行 smoke，测试完整界枢的取消、预览与两笔回执，并采集英文小窗和宽屏。
