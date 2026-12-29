@@ -42,6 +42,8 @@ python tools/fabric/task_tree.py --owner review-123 finish ../menu
 python tools/fabric/task_tree.py list
 ```
 
+在临时树构建时用 `bash ./gradlew --no-watch-fs build`。批量 GameTest 和 AI 对照已关闭文件监听。若 Gradle 仍持有目录，先用 `bash ./gradlew --status` 确认对应守护进程空闲，再到该树运行 `bash ./gradlew --offline --no-watch-fs help`，回到保留目录重试。不要为此停止其他任务的进程。
+
 暂停时只预览并记录仍需使用的路径。完成后执行 `finish`，必须明确指定本次结束的目录，可一次列出多棵树。核对每个结果，回收后再从交付目录检查文件与链接。未完成、仍需本地验收或有改动的树保留，交接时写清原因。异常中断后可用同一身份继续；不同任务不能根据时间接管旧树。
 
 - 共同 Git 目录下保存任务记录和排他锁。回收前核对工作树标记、当前分支、借用、进程、未提交或未跟踪文件、Git 操作和 detached 提交可达性。成功后回读 Git 清单和交付摘要。工具不会强制删除、清理全仓登记、暂存文件或删除分支。

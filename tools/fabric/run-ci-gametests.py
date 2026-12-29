@@ -72,7 +72,7 @@ def execute(name, target, args):
     saved = target / "report.xml"
     saved.unlink(missing_ok=True)
     wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["bash", "./gradlew"]
-    cmd = [*wrapper, "runGameTestServer", "-PmyriadGameTests", f"-PgameTestFilter=myriad:{name}"]
+    cmd = [*wrapper, "--no-watch-fs", "runGameTestServer", "-PmyriadGameTests", f"-PgameTestFilter=myriad:{name}"]
     if args.offline:
         cmd.append("--offline")
     if sid := os.environ.get("MYRIAD_CAPACITY_ID"):

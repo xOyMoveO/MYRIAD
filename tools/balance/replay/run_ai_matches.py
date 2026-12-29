@@ -149,7 +149,7 @@ def prepare_map(world, *, inspect=False):
 def command(case, scenario, source_id, xml, run_id=None, *, builds=None):
     builds = case.builds or builds
     wrapper = [str(ROOT / "gradlew.bat")] if os.name == "nt" else ["bash", "./gradlew"]
-    return [*wrapper, "--offline", "runGameTestServer", "-PmyriadGameTests",
+    return [*wrapper, "--offline", "--no-watch-fs", "runGameTestServer", "-PmyriadGameTests",
             "-PpairBalanceSnapshot=true", "-PgameTestFilter=myriad:ai_full_match", f"-PgameTestReport={xml}",
             f"-PaiSourceId={source_id}", f"-PaiScenario={scenario}", f"-PaiSeed={case.seed}",
             f"-PaiLineup={case.lineup}", f"-PaiBlue={case.blue}", f"-PaiRed={case.red}",
