@@ -107,6 +107,7 @@ public final class AiInvitation {
     private static boolean allowed(Minecraft mc) {
         Screen screen = mc.gui.screen();
         return Option.AI_INVITES.on() && joinable(mc) && mc.gui.overlay() == null
+                && !(screen instanceof ClientOptionsScreen options && options.modal())
                 && !TacticalMapInput.isOpen() && !TeamSignalWheel.isOpen() && !TacticalSupplyWheel.isOpen()
                 && (screen == null || page(screen) && !Dropdown.active(screen) && !(screen.getFocused() instanceof EditBox));
     }

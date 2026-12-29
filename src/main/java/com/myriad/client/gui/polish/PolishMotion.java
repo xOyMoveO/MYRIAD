@@ -16,6 +16,8 @@ public enum PolishMotion {
     }
 
     public static boolean reduced() {
+        var screen = net.minecraft.client.Minecraft.getInstance().gui.screen();
+        if (screen instanceof com.myriad.client.gui.ClientOptionsScreen options && options.reduceEffects()) return true;
         return PageArt.lightweight() || MenuMotion.reducedMotion() || !Astral.motion() || Option.FLASH_LIMIT.on();
     }
 

@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.HashMap;
 import java.util.UUID;
 import java.util.Properties;
@@ -41,7 +43,11 @@ public final class ClientPreferences {
         UI_CHAT(3), UI_LOADING(3), UI_DEATH(3), UI_LISTS(3), UI_BACKGROUND(3),
         UI_PARTICLES(3,65,0,100), UI_BLUR(3,35,0,100), UI_SPEED(3,100,50,150),
         UI_INTRO(3,0,0,2), UI_VOLUME(3,70,0,100), ANNOUNCER_VOLUME(3,80,0,100),
-        HERO_VOLUME(3,80,0,100), AUDIO_CAPTIONS(3), UI_SEEN(4,0,0,1);
+        HERO_VOLUME(3,80,0,100), AUDIO_CAPTIONS(3), UI_SEEN(4,0,0,1),
+        LOBBY_BGM(4,80,0,100), SELF_VOLUME(4,100,0,100), ALLY_VOLUME(4,100,0,100),
+        ENEMY_VOLUME(4,100,0,100), INVITE_VOLUME(4,70,0,100),
+        HIGH_CONTRAST(4,0,0,1), TEXT_SCALE(4,100,100,140), SOUND_HINTS(4,0,0,1), KEY_HINTS(4),
+        SHOW_RECENT(4), LOBBY_NOTICES(4), NOTICE_SECONDS(4,10,2,30);
         public final int page, initial, min, max;
         Option(int page) { this(page,1,0,1); }
         Option(int page,int initial,int min,int max) {
@@ -58,7 +64,26 @@ public final class ClientPreferences {
     private final Path file;
     private final EnumMap<Option,Integer> values = new EnumMap<>(Option.class);
     private final EnumMap<Element,State> layout = new EnumMap<>(Element.class);
-    private boolean failed, preserveOriginal;
+    private static final int FORMAT = 1;
+    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
+    private boolean failed, preserveOriginal, needsBackup;
+    private String original;
+    private JsonObject document = new JsonObject();
+    private List<String> pinned = List.of(), recent = List.of();
+
+    public List<String> pinned() { return pinned; }
+    public List<String> recent() { return recent; }
+    public boolean protectedFile() { return preserveOriginal; }
+
+    private static List<String> ids(JsonElement list) {
+        if (list == null) return List.of();
+        var result = new LinkedHashSet<String>();
+        for (var item : list.getAsJsonArray()) {
+            String key = item.getAsString();
+            if (!key.isEmpty() && key.length() <= 64 && result.size() < 256) result.add(key);
+        }
+        return List.copyOf(result);
+    }
 
     public record Filter(String name, boolean mute, boolean hide) {}
     private final Map<UUID, Filter> filters = new HashMap<>();
@@ -72,15 +97,18 @@ public final class ClientPreferences {
     }
 
     private void readFilters(JsonElement data) {
-        if (data == null || !data.isJsonObject()) return;
+        if (data == null) return;
+        if (!data.isJsonObject()) { failed = preserveOriginal = true; return; }
         var gson = new Gson();
         for (var entry : data.getAsJsonObject().entrySet()) {
             try {
                 var filter = gson.fromJson(entry.getValue(), Filter.class);
                 if (filter != null && filter.name != null && filter.name.length() <= 64 && (filter.hide || filter.mute))
                     filters.put(UUID.fromString(entry.getKey()), filter);
+                else failed = preserveOriginal = true;
             } catch (RuntimeException ignored) {
-                // A malformed per-player entry does not invalidate the rest of the layout.
+                // Retain readable entries in memory, never overwrite a partially damaged file.
+                failed = preserveOriginal = true;
             }
         }
     }
@@ -103,14 +131,16 @@ public final class ClientPreferences {
     }
 
     private void readKeyGuides(JsonElement saved) {
-        if (saved == null || !saved.isJsonObject()) return;
+        if (saved == null) return;
+        if (!saved.isJsonObject()) { failed = preserveOriginal = true; return; }
         var gson = new Gson();
         for (var entry : saved.getAsJsonObject().entrySet()) {
             try {
                 var guide = gson.fromJson(entry.getValue(), KeyGuide.class);
                 if (guide != null) keyGuides.put(UUID.fromString(entry.getKey()), guide);
+                else failed = preserveOriginal = true;
             } catch (RuntimeException ignored) {
-                // A damaged optional profile must not discard the player's other settings.
+                failed = preserveOriginal = true;
             }
         }
     }
@@ -129,18 +159,33 @@ public final class ClientPreferences {
         defaults();
         if (Files.exists(file)) {
             try {
-                var root = read(file);
-                var options = root.getAsJsonObject("options");
+                if (Files.size(file) > 4 * 1024 * 1024) { failed = preserveOriginal = true; return; }
+                original = Files.readString(file);
+                var root = JsonParser.parseString(original).getAsJsonObject();
+                int version = root.has("version") ? root.get("version").getAsBigDecimal().intValueExact() : 0;
+                int hudVersion = root.has("hudVersion") ? root.get("hudVersion").getAsBigDecimal().intValueExact() : 1;
+                if (version < 0 || version > FORMAT || hudVersion < 1 || hudVersion > HUD_VERSION) {
+                    failed = preserveOriginal = true;
+                    return;
+                }
+                document = root;
+                needsBackup = version < FORMAT || hudVersion < HUD_VERSION;
+                pinned = ids(root.get("pinnedSettings"));
+                recent = ids(root.get("recentSettings"));
+                if (!root.has("options") && !root.has("hud")) throw new JsonParseException("Missing settings");
+                var options = root.has("options") ? root.getAsJsonObject("options") : new JsonObject();
                 for (var key : Option.values()) if (options.has(key.name()))
-                    values.put(key,Math.clamp(options.get(key.name()).getAsInt(),key.min,key.max));
+                    values.put(key,Math.clamp(options.get(key.name()).getAsBigDecimal().intValueExact(),key.min,key.max));
                 // Before independent switches, disabling notices also muted all five sounds.
                 if (!options.has("KILL_SOUND")) values.put(Option.KILL_SOUND, values.get(Option.KILLS));
                 if (!options.has(Option.HURT_DIRECTION.name())) {
                     values.put(Option.HURT_DIRECTION, values.get(Option.HURT));
                 }
-                var hud = root.getAsJsonObject("hud");
-                int hudVersion = root.has("hudVersion") ? root.get("hudVersion").getAsInt() : 1;
+                if (!options.has("LOBBY_BGM")) values.put(Option.LOBBY_BGM, values.get(Option.MATCH_BGM));
+                if (!options.has("INVITE_VOLUME")) values.put(Option.INVITE_VOLUME, values.get(Option.UI_VOLUME));
+                var hud = root.has("hud") ? root.getAsJsonObject("hud") : new JsonObject();
                 for (var e : Element.values()) {
+                    if (hud.has(e.id()) && !hud.get(e.id()).isJsonObject()) throw new JsonParseException("Invalid HUD entry");
                     var saved = HudLayoutConfig.stateFrom(hud,e);
                     layout.put(e,e==Element.WORLD_BARS ? new State(.5f,.5f,1,saved.visible()) : saved);
                 }
@@ -156,16 +201,19 @@ public final class ClientPreferences {
                         restoreAnchor(Element.MINIMAP, 0, 0);
                         restoreAnchor(Element.TARGET, .50f, .08f);
                     }
-                    save();
+                    // Preserve the original bytes until the first explicit write, including a cancelled visit.
                 }
             } catch (IOException | RuntimeException error) {
                 defaults();
+                filters.clear();
+                keyGuides.clear();
+                pinned = recent = List.of();
+                failed = preserveOriginal = true;
                 try {
-                    Files.move(file,file.resolveSibling("myriad-client.broken-"+System.currentTimeMillis()+".json"));
-                    save();
+                    if (original != null && Files.notExists(file.resolveSibling("myriad-client.broken-copy.json")))
+                        Files.copy(file, file.resolveSibling("myriad-client.broken-copy.json"));
                 } catch (IOException backup) {
-                    failed = preserveOriginal = true;
-                    com.mojang.logging.LogUtils.getLogger().warn("Cannot preserve damaged preferences",backup);
+                    com.mojang.logging.LogUtils.getLogger().warn("Cannot copy damaged preferences",backup);
                 }
             }
             return;
@@ -200,6 +248,7 @@ public final class ClientPreferences {
             layout.put(Element.MINIMAP,new State(migrateAxis(width,x,ax,.92f,m.scale()),
                     migrateAxis(height,y,ay,.12f,m.scale()),m.scale(),m.visible()));
         } catch (IOException | RuntimeException error) {
+            failed = preserveOriginal = true;
             com.mojang.logging.LogUtils.getLogger().warn("Cannot migrate HUD preferences",error);
         }
         var props = new Properties();
@@ -209,6 +258,7 @@ public final class ClientPreferences {
                 if ("false".equalsIgnoreCase(props.getProperty(key.name()))) values.put(key,0);
             values.put(Option.HEALTH_SCALE,Integer.parseInt(props.getProperty("scale","100")));
         } catch (IOException | RuntimeException error) {
+            failed = preserveOriginal = true;
             com.mojang.logging.LogUtils.getLogger().warn("Cannot migrate health preferences",error);
         }
         var bars = layout.get(Element.WORLD_BARS);
@@ -279,27 +329,81 @@ public final class ClientPreferences {
     public void resetAll() { defaults(); save(); }
     public boolean failed() { return failed; }
     public boolean canRetrySave() { return failed && !preserveOriginal; }
+    /** Only changed settings are merged. Separate key and layout editors may have saved while this page was away. */
+    boolean applyDraft(Map<Option,Integer> changes, List<String> pins, List<String> history,
+                       Map<UUID, Filter> signalFilters, Map<Element, Boolean> visibility) {
+        if (preserveOriginal) return false;
+        var oldValues = new EnumMap<>(values);
+        var oldLayout = new EnumMap<>(layout);
+        var oldFilters = new HashMap<>(filters);
+        var oldPins = pinned;
+        var oldHistory = recent;
+        for (var entry : changes.entrySet()) {
+            var key = entry.getKey();
+            if (entry.getValue() < key.min || entry.getValue() > key.max) return false;
+        }
+        values.putAll(changes);
+        visibility.forEach((key, visible) -> {
+            var old = layout.get(key);
+            layout.put(key, new State(old.x(), old.y(), old.scale(), visible));
+        });
+        if (signalFilters != null) {
+            filters.clear();
+            filters.putAll(signalFilters);
+        }
+        pinned = List.copyOf(pins);
+        recent = List.copyOf(history);
+        save();
+        if (!failed) return true;
+        values.putAll(oldValues);
+        layout.putAll(oldLayout);
+        filters.clear();
+        filters.putAll(oldFilters);
+        pinned = oldPins;
+        recent = oldHistory;
+        return false;
+    }
+
+    private boolean unchanged() throws IOException {
+        if (Files.notExists(file)) return true;
+        return original != null && Files.isRegularFile(file) && Files.isWritable(file)
+                && Files.size(file) <= 4 * 1024 * 1024 && original.equals(Files.readString(file));
+    }
+
     public void save() {
         if (preserveOriginal) return;
-        var root = new JsonObject();
+        var root = document.deepCopy();
+        root.addProperty("version", FORMAT);
         root.addProperty("hudVersion", HUD_VERSION);
-        var gson = new GsonBuilder().setPrettyPrinting().create();
-        var hud = new JsonObject();
-        layout.forEach((key,state) -> hud.add(key.id(),gson.toJsonTree(state)));
+        var hud = root.has("hud") ? root.getAsJsonObject("hud") : new JsonObject();
+        layout.forEach((key,state) -> hud.add(key.id(),JSON.toJsonTree(state)));
         root.add("hud",hud);
-        root.add("options",gson.toJsonTree(values));
-        if (!filters.isEmpty()) root.add("signalFilters", gson.toJsonTree(filters));
-        if (!keyGuides.isEmpty()) root.add("keyGuides", gson.toJsonTree(keyGuides));
+        var options = root.has("options") ? root.getAsJsonObject("options") : new JsonObject();
+        values.forEach((option, value) -> options.addProperty(option.name(), value));
+        root.add("options",options);
+        root.add("pinnedSettings", JSON.toJsonTree(pinned));
+        root.add("recentSettings", JSON.toJsonTree(recent));
+        root.add("signalFilters", JSON.toJsonTree(filters));
+        root.add("keyGuides", JSON.toJsonTree(keyGuides));
         try {
             Files.createDirectories(file.getParent());
+            if (!unchanged()) throw new IOException("Local preferences are read-only or changed externally");
             Path tmp = Files.createTempFile(file.getParent(),"myriad-client-", ".tmp");
             try {
-                Files.writeString(tmp,gson.toJson(root));
-                try { Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
-                catch (AtomicMoveNotSupportedException ex) { Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING); }
+                String encoded = JSON.toJson(root);
+                Files.writeString(tmp, encoded);
+                if (!JsonParser.parseString(encoded).equals(read(tmp)) || !unchanged()) throw new IOException("Preferences changed during save");
+                if (needsBackup) {
+                    Files.writeString(file.resolveSibling("myriad-client.before-settings-" + UUID.randomUUID() + ".json"),
+                            original, StandardOpenOption.CREATE_NEW);
+                    needsBackup = false;
+                }
+                Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                original = encoded;
+                document = root;
                 failed = false;
             } finally { Files.deleteIfExists(tmp); }
-        } catch (IOException error) {
+        } catch (IOException | SecurityException error) {
             failed = true;
             com.mojang.logging.LogUtils.getLogger().warn("Cannot save local preferences",error);
         }

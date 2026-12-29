@@ -1,6 +1,7 @@
 package com.myriad.client;
 
 import com.myriad.client.audio.InterfaceAudio;
+import com.myriad.client.audio.SettingsAudio;
 import com.myriad.client.audio.MusicSequence.Review;
 import com.myriad.client.audio.MusicSequence;
 import com.myriad.client.audio.PanelAudio;
@@ -284,7 +285,8 @@ public final class MatchBgm {
         boolean modEnabled = world && ClientDataHolder.modEnabled();
         Scene panel = (modEnabled || inLobby) && mc.gui.screen() instanceof PanelAudio.Page page
                 ? page.audioScene() : null;
-        boolean muted = !Option.MATCH_BGM.on() || mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS) <= 0;
+        boolean muted = (!Option.MATCH_BGM.on() && !Option.LOBBY_BGM.on())
+                || mc.options.getFinalSoundSourceVolume(SoundSource.RECORDS) <= 0;
         if (muted || !title && !modEnabled && !inLobby) {
             if (panel != null || panelScene != null) {
                 panelScene = panel; // consume one-shots while muted, including silent entry
@@ -447,6 +449,11 @@ public final class MatchBgm {
     }
 
     private static void crossfadeTo(Minecraft mc, Track track, int fadeOutTicks) {
+        if (!volume(track).on()) {
+            if (current != null) retireCurrent(mc, fadeOutTicks);
+            if (track.isLobby()) lobbyGapTicks = LOBBY_GAP_TICKS;
+            return;
+        }
         var event = mc.getSoundManager().getSoundEvent(track.soundEvent().location());
         if (event == null || panelScene != null && event.getWeight() == 0) return;
         retireCurrent(mc, fadeOutTicks);
@@ -510,9 +517,13 @@ public final class MatchBgm {
         }
     }
 
+    private static Option volume(Track track) {
+        return track.isLobby() ? Option.LOBBY_BGM : Option.MATCH_BGM;
+    }
+
     private static float targetGain(Track track) {
         float speech=com.myriad.game.intro.Trial.view()!=null && com.myriad.client.intro.TrialClient.speaking() ? .5f : 1f;
-        return speech * track.baseGain * (Math.clamp(Option.MATCH_BGM.value(), 0, 100) / 100.0f);
+        return speech * track.baseGain * (Math.clamp(volume(track).value(), 0, 100) / 100.0f);
     }
 
     private static final class BgmInstance extends AbstractTickableSoundInstance {
@@ -572,6 +583,10 @@ public final class MatchBgm {
         @Override
         public void tick() {
             ageTicks++;
+            if (SettingsAudio.playing() != null) {
+                volume = 0;
+                return;
+            }
             // A playlist track can also be a panel ambience. Ease its level without restarting it.
             mix = Math.clamp(sceneGain(), mix - .125f, mix + .125f);
             float base = mix * targetGain(track);
