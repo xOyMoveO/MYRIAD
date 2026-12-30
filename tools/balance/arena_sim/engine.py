@@ -10,6 +10,9 @@ from terrain import terrain
 
 
 class Game:
+    # No overrides for the published first-round controls.
+    profile = None
+
     def __init__(self, rules, styles, rosters, seed, reverse=False, record=False):
         self.rules = rules
         self.styles = [STYLES[k] for k in styles]
@@ -85,14 +88,15 @@ class Game:
         left = self.waves[0][0].s if self.waves[0] else 0
         right = self.waves[1][0].s if self.waves[1] else b.length
         stop = (left + right) / 2
+        speed = self.profile.advance if self.profile else 5.2
         for side in (0, 1):
             other = 1 - side
             target = b.towers[other][self.tier[other]]
             for w in self.waves[side]:
                 if side == 0:
-                    w.s = min(w.s + STEP * 5.2, stop, target - 5)
+                    w.s = min(w.s + STEP * speed, stop, target - 5)
                 else:
-                    w.s = max(w.s - STEP * 5.2, stop, target + 5)
+                    w.s = max(w.s - STEP * speed, stop, target + 5)
         for side in (0, 1):
             friend, enemy = self.waves[side], self.waves[1 - side]
             home = b.towers[side][self.tier[side]]
@@ -154,7 +158,7 @@ class Game:
                 dest = self.camps[h.job].site.node
             else:
                 dest = self.front[h.side]
-            h.move(self.board, dest, h.speed * self.rules.mobility * STEP)
+            self.travel(h, dest, h.speed * self.rules.mobility * STEP)
             h.zone = self.board.zone(h.pos)
             if h.node == h.next == h.home:
                 h.hp = h.maxhp
@@ -163,6 +167,9 @@ class Game:
                 h.returning = False
             elif self.t - h.last_hit >= 8:
                 h.hp = min(h.maxhp, h.hp + STEP * 18)
+
+    def travel(self, h, dest, budget):
+        h.move(self.board, dest, budget)
 
     def fight(self):
         damage = Counter()
@@ -188,6 +195,8 @@ class Game:
                         h.active = True
                         self.log[h.zone + "_assists"] += STEP
                         self.contribution(h)
+                        if self.profile:
+                            self.protect(h, ally)
                 foes = [
                     a
                     for a in self.teams[1 - s]
@@ -244,6 +253,8 @@ class Game:
                     and dist(self.post[enemy], victim.pos) <= 16
                 ):
                     self.lock[enemy] = h
+                if self.profile:
+                    self.contact(h, victim)
                 credit[victim] = h
                 self.log[victim.zone + "_pvp"] += impact
                 if h.zone == victim.zone:
@@ -283,6 +294,8 @@ class Game:
             if abs(c.hits[0] - c.hits[1]) <= 10:
                 c.challenge()
         for c, hitters in attacks.items():
+            if self.profile:
+                self.touch(c, hitters)
             if (
                 c.site.side >= 0
                 and self.first_loser is not None
@@ -308,7 +321,7 @@ class Game:
             if c.site.kind == "crab":
                 self.crab[s] = self.t + 90
                 # Crab grants team siege, but income only to the finisher.
-                h.payment(c.mob.gold, c.mob.xp)
+                self.farm_pay(h, c.mob.gold, c.mob.xp)
             else:
                 if not self.rules.supply and c.site.kind == "forge":
                     self.forge[s] = 2
@@ -320,7 +333,7 @@ class Game:
                             heal = min(a.maxhp - a.hp, 0.24 * a.maxhp)
                             a.hp += heal
                             self.log["spring_heal"] += heal
-                h.payment(c.mob.gold * boost, c.mob.xp * boost)
+                self.farm_pay(h, c.mob.gold * boost, c.mob.xp * boost)
                 if c.site.side >= 0 and self.rules.escort:
                     allies = [
                         a
@@ -353,6 +366,9 @@ class Game:
             if c.site.side == s and self.tier[s] > self.tier[1 - s]:
                 self.log["trailing_clear"] += 1
 
+    def farm_pay(self, h, gold, xp):
+        h.payment(gold, xp)
+
     def relief(self, side, finisher, v):
         # Redirect one nearby share to an active teammate behind in XP.
         # Only a last hit funds it. No positional or role requirements.
@@ -371,6 +387,13 @@ class Game:
         lowest.payment(0.25 * v.gold, 0.8 * v.xp)
         self.log["relief_xp"] += 0.8 * v.xp
         self.log["relief_" + lowest.role] += 0.8 * v.xp
+
+    def settle_wave(self, side, wave, pos, hitters, payments):
+        if wave.hp <= 0:
+            payments.append((side, wave, pos, hitters, True))
+
+    def structure_scale(self, side, escorted, helped):
+        return 1
 
     def lane(self, damage, occupied):
         t, b = self.t, self.board
@@ -412,6 +435,7 @@ class Game:
                         h.pve
                         * h.power
                         * 0.48
+                        * (self.push(h) if self.profile else 1)
                         / (self.rules.siege_wave if v.empowered else 1)
                         for h in hitters
                     )
@@ -426,9 +450,10 @@ class Game:
                     * STEP
                 )
                 if abs(post - v.s) <= 16:
-                    v.hp -= tower * STEP
-                if v.hp <= 0:
-                    deaths.append((s, v, px, hitters))
+                    v.hp -= (
+                        tower * STEP * (self.tower_vs_wave(s, v) if self.profile else 1)
+                    )
+                self.settle_wave(s, v, px, hitters, deaths)
             if not enemy or abs(post - enemy[0].s) > 16:
                 targets = [
                     h
@@ -450,7 +475,10 @@ class Game:
                 if not h.dead
                 and h not in occupied
                 and not h.returning
-                and dist(h.pos, self.post[opp]) <= h.reach + 3
+                and dist(h.pos, self.post[opp])
+                <= h.reach
+                + 3
+                + (self.profile.range_pad if self.profile and h.reach >= 12 else 0)
             ]
             for h in hitters:
                 h.active = True
@@ -461,29 +489,47 @@ class Game:
                 1.0 if self.tier[opp] == 2 else min(1, 0.75 + max(0, t - 180) / 1200)
             )
             dmg = sum(w.attack * (1.6 if w.empowered else 1) for w in under) * (
-                1.25 if self.crab[s] > t else 1
+                1.25
+                if self.crab[s] > t and (not self.profile or self.escorted(s, under))
+                else 1
             )
             dmg += sum(
-                h.pve * h.power * 1.18 * mult * (1 + min(1.9, max(0, t - 300) / 420))
+                h.pve
+                * h.power
+                * 1.18
+                * mult
+                * (1 + min(1.9, max(0, t - 300) / 420))
+                * (self.contact_factor(h, opp) if self.profile else 1)
                 for h in hitters
             )
-            amount = dmg * STEP * protection
+            scale = self.structure_scale(s, bool(under), bool(hitters))
+            amount = dmg * STEP * protection * scale
             extra = (
                 sum(0.6 * w.attack for w in under if w.empowered)
-                * (1.25 if self.crab[s] > t else 1)
+                * (
+                    1.25
+                    if self.crab[s] > t
+                    and (not self.profile or self.escorted(s, under))
+                    else 1
+                )
                 * STEP
                 * protection
+                * scale
             )
             # Only count incremental direct damage up to the remaining HP.
             self.log["forge_push"] += min(amount, self.health[opp]) - min(
                 amount - extra, self.health[opp]
             )
             self.health[opp] -= amount
-        for s, v, pos, hitters in deaths:
-            self.waves[1 - s].pop(0)
+        for s, v, pos, hitters, remove in deaths:
+            if remove:
+                self.waves[1 - s].pop(0)
             nearby = [h for h in self.teams[s] if not h.dead and dist(h.pos, pos) <= 24]
             finisher = max(hitters, key=lambda h: h.pve * h.power, default=None)
+            if self.profile:
+                self.prepare_pay(s)
             self.relief(s, finisher, v)
+            self.record_coverage(s, v, nearby, remove)
             self.sides[s]["wave"] += 1
             self.log["wave_contacts"] += len(nearby)
             self.log["double_income"] += sum(t - h.last_camp_pay <= 10 for h in nearby)
@@ -506,10 +552,10 @@ class Game:
                         self.log["missed_wave"] += 1
                     continue
                 if h == finisher:
-                    h.payment(v.gold, v.xp)
+                    self.farm_pay(h, v.gold, v.xp)
                 else:
                     cut = lane_money(secondary, self.rules.pool)
-                    h.payment(v.gold * 0.25 * cut, v.xp * 0.8 * cut)
+                    self.farm_pay(h, v.gold * 0.25 * cut, v.xp * 0.8 * cut)
         for s in (0, 1):
             if self.health[s] > 0:
                 continue
@@ -531,6 +577,9 @@ class Game:
                 h.payment((210, 560)[self.tier[s] - 1], 0)
             self.health[s] = (10000, 14000)[self.tier[s] - 1]
             self.post[s] = b.point(b.towers[s][self.tier[s]])
+
+    def record_coverage(self, side, v, nearby, remove):
+        pass
 
     def measure(self):
         if self.t < 20:
@@ -603,7 +652,10 @@ class Game:
                 h.dead = t + min(54, 12 + 2 * (t // 60))
                 self.log["deaths"] += 1
                 if h in kill:
-                    kill[h].payment(265, 255)
+                    if self.profile:
+                        self.takedown(kill[h], h)
+                    else:
+                        kill[h].payment(265, 255)
                     self.sides[1 - h.side]["kills"] += 1
             if t % 10 == 0:
                 for h in self.all:

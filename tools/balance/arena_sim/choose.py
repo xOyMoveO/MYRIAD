@@ -37,6 +37,7 @@ def choose(game, side):
     post = game.post[side]
     pressure = game.danger[side]
     pushing = game.danger[1 - side]
+    profile = game.profile
     assigned = 0
     jobs = {}
     # Visible camp cooldowns, static markers and public objective timers only.
@@ -85,6 +86,8 @@ def choose(game, side):
         )
         if not assigned:
             battle += 3
+        if profile:
+            battle += game.cover_value(h, assigned, pressure, pushing, attackers)
         if h.heal:
             battle *= 1.2 if assigned else 0.67
         lane = (wave + battle) * style.pressure * max(0.45, 1 - eta / 90)
@@ -106,6 +109,10 @@ def choose(game, side):
                     continue
                 if raid and style.avoid_contact and c.mob.first != 20:
                     continue
+            if profile and not game.feasible(
+                h, c, heroes, known, walk, pressure, hazard, attackers, allies
+            ):
+                continue
             if style.avoid_contact and c.site.kind != "crab":
                 if hazard or (
                     t >= 35
@@ -123,6 +130,8 @@ def choose(game, side):
                 if walk > 76 and not paired:
                     continue
             travel = walk / (h.speed * r.mobility)
+            if profile and h.haste:
+                travel = max(travel / 2.8, travel - 1.8 * h.haste)
             ready = max(travel, c.known[side] - t)
             if ready > travel + 9:
                 continue
@@ -160,6 +169,8 @@ def choose(game, side):
                     work_saved = work / (allies + 1)
                     help_value = min(1, 0.23 + 0.36 * hazard + work_saved / 9)
                     utility *= style.help * (0.86 if allies == 1 else 0.53) * help_value
+            if profile:
+                utility *= game.opportunity(h, c, assigned, ready + work, back, allies)
             if i == h.job:
                 utility *= 1.32
             if not visible and raid:

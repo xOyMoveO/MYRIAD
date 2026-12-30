@@ -16,7 +16,12 @@ VARIANTS = ("fork", "hare", "jade", "exchange")
 def relocate(game, variant):
     if variant == "fork":
         return
-    if variant not in VARIANTS or game.rules != SELECTED:
+    if (
+        variant not in VARIANTS
+        or game.rules.layout != "fork"
+        or not game.rules.crossing
+        or not game.rules.forge
+    ):
         raise ValueError(variant)
     b = game.board
     # Camps only reference existing nodes. Do not mutate the cached layout or

@@ -63,3 +63,29 @@ python -B "$lab/report.py" "$out"
 漏线以敌方整波死亡时附近没有任何己方英雄为准，单人不在经验圈另记。落后按己方已倒建筑更多判定。失塔方清营按该状态每十分钟清掉的己方营地数计算。翻盘仅在首座倒塔归属明确且最终拆晶的对局中计算。受限对手只限制可考虑的任务，途中仍会防身与接触兵线。
 
 [旧档摘要](reference.csv) 每行记录原条件、对局摘要哈希和计数。原始六草与八草九对、另采的八草九局和双环九局分开。每 10 秒采样一次，排除基地、死亡和终局帧。没有逐击记录的旧场次无法复原所有交战或假定参与者。阶段以第 4、10 分钟分界。参见[研究结论和限制](../../../docs/research/arena-simulation.md)。
+
+## 第二轮校准和三因素对照
+
+首轮参数和出图入口保留。首轮提交为 `08533aab`，用该版本复验已经归档的首轮源码指纹。第二轮重新生成独立的计划和材料。
+
+```sh
+lab=tools/balance/arena_sim
+out=outputs/matches/second-study
+nice -n 15 python -B "$lab/replication.py" "$out" replay economic confirm adversary
+nice -n 15 python -B "$lab/last_hits.py" "$out" income robust blind
+nice -n 15 python -B "$lab/crossover.py" "$out"
+python -B "$lab/check_study.py" "$out"
+```
+
+[校准模型](calibrated.py)复用首轮规则并改动出泉加速、远近移动、可走路线、支援窗口、塔对兵倍率、攻城增益范围、分段清线与收益结算。按每波四段近似小兵死亡，分段时重新检查能否收兵。每段均分整波价值，未跟踪单只小兵的阵型和真实尾刀来源。清营行程追踪到实际归线、回城或死亡。1.18 倍护送转换、破外塔后的 1.12 倍转换、整波抗性、清理波动及难度造成的延时是跨图共用的模型参数，正式服没有这些倍率。按移速、塔血、时间和角色收入校准，不把区域占比作为决策输入。
+
+[旧档归约](observe.py)按 [reference.csv](reference.csv) 校验两组各九局补录的哈希。仓库保留匿名聚合 [observed.csv](observed.csv)，复跑推演不需要存档。若本地有包含 `evidence.zip` 和 `rings-evidence.zip` 的原始观察包，执行 `python -B tools/balance/arena_sim/observe.py 原始观察包目录 输出.csv` 可重新提取。历史半秒坐标、指令和 4、10 分钟的发育与复演分开。回测按实际英雄映射到五种能力，保留难度、换边和阵容顺序。四次重复包含原种子和三组偏移种子。
+
+| 入口 | 批次与场数 | 如何解释 |
+|---|---|---|
+| [replication.py](replication.py) | replay 360、economic 1,408、confirm 1,800、adversary 1,920 | 复演、路径与风险消融、营地收益和共享比例组合、强对手。仍按最高输出者近似补刀 |
+| [last_hits.py](last_hits.py) | income 216、robust 768、blind 1,200 | 只在当步实际打到兵的人中比较最高输出、按伤害加权和等概率。换三枚新种子复验 |
+| [crossover.py](crossover.py) | crossover 768 | 每个条件各跑八格。编号依次表示地图、经济、策略，0 为参照，1 为变更。两种策略是保守与动态的近似，无法代替正式 AI |
+| [check_study.py](check_study.py) | 复算已有记录 | 输出匹配分组、追赶与净收入、失塔后空缺、整波与单兵、逐营地记录。另输出 `crossover/effects.csv` 与本地首页 |
+
+实验输出的 `summary.csv` 延续首轮字段。首轮的 `lost` 是一波共同结算时附近没有人。新版按四次结算记录，`lost` 是单兵无人领取，`metrics.csv` 中的 `empty_packs` 才是整波漏线。辅助净金 `guard_net` 扣除 500 初始资金并按该席参赛时间加权。未观察的字段保留为空。对照中的旧版和试验版都可借助公共目标而无需指定跑图频率。详细结果见[校准复核](../../../docs/research/arena-simulation.md#第二阶段的校准与归因)。
