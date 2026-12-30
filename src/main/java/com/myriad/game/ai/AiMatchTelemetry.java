@@ -87,6 +87,10 @@ public final class AiMatchTelemetry {
 
         int aliveTicks;
         int wingHits, wingGold, wingXp;
+        final Map<String, Integer> raidDecisions = new LinkedHashMap<>();
+        int raidStarts, raidArrivals, raidConfirmations, raidHits, raidKills, raidGold, raidXp;
+        boolean raiding, reached, confirmed;
+        String raidPoint;
         int brushEntries, brushInsideTicks;
         String lastBrush;
         long firstWingHitTick = -1;
@@ -224,11 +228,18 @@ public final class AiMatchTelemetry {
         return SEATS.get(ai.getUUID());
     }
 
+    /** One sample per team planning pass, attributed to the reporting seat, not all three bots. */
+    public static void raidDecision(MatchSeat reporter, String reason) {
+        var stats = SEATS.get(reporter.playerId());
+        if (stats != null && fileExportEnabled) stats.raidDecisions.merge(reason, 1, Integer::sum);
+    }
+
     public static void recordCampHit(AiHeroPlayer ai, MonsterType type, float actual) {
         var st = wingSeat(ai, type);
         if (st == null || actual <= 0) return;
         if (st.firstWingHitTick < 0) st.firstWingHitTick = GameManager.get().getMatchElapsedTicks(ai.level().getGameTime());
         st.wingHits++;
+        if (st.raiding && st.confirmed) st.raidHits++;
         st.wingDamage += actual;
     }
 
@@ -242,6 +253,11 @@ public final class AiMatchTelemetry {
         st.wingKills.merge(type.getId(), 1, Integer::sum);
         st.wingGold += gold;
         st.wingXp += xp;
+        if (point != null && point.equals(st.raidPoint)) {
+            st.raidKills++;
+            st.raidGold += gold;
+            st.raidXp += xp;
+        }
         if (!fileExportEnabled) return;
         var gm = GameManager.get();
         if (st.wingLane == null) {
@@ -453,6 +469,21 @@ public final class AiMatchTelemetry {
                 var macro = brain.macroAdvisor();
                 if (macro instanceof AiMacroPlanner planner) {
                     st.directiveTicks.merge(planner.lastPlan().directive().name(), 1, Integer::sum);
+                    boolean raiding = planner.scoutingCamp() || planner.invading();
+                    if (raiding && !st.raiding) {
+                        st.raidStarts++;
+                        st.reached = st.confirmed = false;
+                    }
+                    st.raiding = raiding;
+                    st.raidPoint = raiding ? planner.teamPlan().junglerCampId() : null;
+                    if (raiding && !st.reached && pos.distanceToSqr(planner.lastPlan().goal()) < 2.5 * 2.5) {
+                        st.raidArrivals++;
+                        st.reached = true;
+                    }
+                    if (planner.invading() && !planner.scoutingCamp() && !st.confirmed) {
+                        st.raidConfirmations++;
+                        st.confirmed = true;
+                    }
                     if (planner.scoutingCamp()) st.scoutInvadeTicks++;
                     else if (planner.invading()) {
                         st.invadeTicks++;
@@ -721,6 +752,14 @@ public final class AiMatchTelemetry {
                         : (double) st.totalObservationAge / st.observationCount);
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
+                m.put("raidDecisions", st.raidDecisions);
+                m.put("raidStarts", st.raidStarts);
+                m.put("raidArrivals", st.raidArrivals);
+                m.put("raidConfirmations", st.raidConfirmations);
+                m.put("raidHits", st.raidHits);
+                m.put("raidKills", st.raidKills);
+                m.put("raidGold", st.raidGold);
+                m.put("raidXp", st.raidXp);
                 m.put("scoutInvadeTicks", st.scoutInvadeTicks);
                 m.put("invadeTicks", st.invadeTicks);
                 m.put("nearInvadedCampTicks", st.nearInvadedCampTicks);

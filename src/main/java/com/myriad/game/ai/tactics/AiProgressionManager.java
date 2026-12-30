@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Dynamic in-match progression for AI heroes:
  * <ul>
- *   <li>Two complete, mutually-exclusive endgame skill builds per hero (zero cross-branch picks)</li>
+ *   <li>Independent passive, major and ultimate picks on top of either attribute template</li>
  *   <li>High-tempo Rank-4 primary-stat specialization rush (never wastes 600g on low-value early
  *       movement_speed before 6:00, and buys attributes BEFORE optional pills so gold is never burned)</li>
  *   <li>Adaptive defense specialization (STEELBONE vs physical-heavy / SPIRIT_ARMOR vs magic-heavy)</li>
@@ -79,13 +79,18 @@ public final class AiProgressionManager {
     private long lastWardBuyTick = -1_000_000L;
 
     public AiProgressionManager(CharacterType hero, boolean alternateBuild) {
+        this(hero, alternateBuild, null);
+    }
+
+    public AiProgressionManager(CharacterType hero, boolean alternateBuild, AiBranches branches) {
         if (hero == null) hero = CharacterType.CHIXIAO;
         this.hero = hero;
         for (int i = 0; i < paths.length; i++)
             paths[i] = com.myriad.character.HeroProgression.plan(hero.getId(), i, false).order();
         alternate = alternateBuild;
         policy = AiBrainFactory.policyFor(hero);
-        selectedBuild = policy != null ? policy.build(alternate) : legacyBuild(hero, alternate);
+        var template = policy != null ? policy.build(alternate) : legacyBuild(hero, alternate);
+        selectedBuild = branches == null ? template : branches.bind(hero, template);
         String unlock = hero == CharacterType.QINGLUO ? "QEW" : "QWE";
         unlockOrder = order(policy != null ? policy.unlockOrder(alternate) : unlock);
         upgradeOrder = order(policy != null ? policy.upgradeOrder(alternate) : "QEW");

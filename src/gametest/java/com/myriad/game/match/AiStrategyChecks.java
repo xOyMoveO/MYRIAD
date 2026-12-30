@@ -17,6 +17,7 @@ import com.myriad.game.ai.tactics.AiMapOrders;
 import com.myriad.game.signal.TeamSignals.MapOrder;
 import com.myriad.network.payload.SignalAckRequest.Reply;
 import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
+import com.myriad.game.ai.tactics.AiIntent;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall;
 import com.myriad.game.ai.tactics.AiTeamSignalCoordinator;
@@ -126,6 +127,7 @@ public final class AiStrategyChecks {
         try {
             warnings(h);
             attackSignals(h);
+            proposals(h);
             mapOrders(h);
             jointOrders(h);
             markedObjectives(h);
@@ -152,6 +154,23 @@ public final class AiStrategyChecks {
         } finally {
             AiTeamCoordinator.clearGlobal();
         }
+    }
+
+    private static void proposals(GameTestHelper h) {
+        var issuer = scene(MID, ALLIES, List.of(), List.of(), List.of(), "tianxing");
+        var observer = scene(MID, List.of(ally(SELF, "tianxing", MID)), List.of(), List.of(), List.of())
+                .withSelf(reportingSelf(ALLIES.getFirst(), Faction.GUARDIAN));
+        var peer = observer.allies().getFirst();
+        var retreat = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, new UUID(2, 1),
+                null, MID, null, Vec3.ZERO, false, false);
+        AiIntent.propose(issuer, retreat, seat(AiDifficulty.HARD), NOW + 1, false);
+        h.assertTrue(AiIntent.read(observer, peer, NOW + 4) == null, "no proposal ahead of local sight");
+        AiTeamCoordinator.clearGlobal();
+        AiIntent.propose(issuer, retreat, seat(AiDifficulty.HARD), NOW, false);
+        h.assertTrue(AiIntent.read(observer, peer, NOW + 6) != null
+                && AiIntent.read(observer, peer, NOW + 16) == null, "retreat arrives then expires");
+        AiIntent.propose(issuer, retreat, seat(AiDifficulty.HARD), NOW + 7, true);
+        h.assertTrue(AiIntent.read(observer, peer, NOW + 8) == null, "new camp order cancels follow-up");
     }
 
     private static void mapOrders(GameTestHelper h) {
@@ -619,6 +638,20 @@ public final class AiStrategyChecks {
         var trailing = List.of(ALLIES.getFirst(), ally(new UUID(1, 3), "qingluo", MID.add(-33, 0, 31)));
         var hare = new AiObservation.CampView(null, "hare", "cherry_frost_hare", false,
                 MID.add(-46, 0, -23), false, 0, 0, -1);
+        var shortCamp = new AiObservation.CampView(new UUID(4, 17), "relief", "cherry_frost_hare", false,
+                MID.add(-46, 0, -23), true, 180, 450, -1);
+        var holder = List.of(ALLIES.getFirst());
+        var reliefStart = MID.add(-22, 0, 13);
+        var unopposed = raidFrame(reliefStart, holder, List.of(), shortCamp, List.of(), 400, 0);
+        var replacement = new AiMacroPlanner(null);
+        replacement.observe(unopposed, seat, NOW);
+        h.assertTrue(replacement.evaluate(unopposed, null, seat, NOW + 1).directive() == Directive.CLEAR_WING_CAMP,
+                "a lane holder frees a replacement after a death in an uncontested window");
+        AiTeamCoordinator.clearGlobal();
+        var unsafeRelief = raidFrame(reliefStart, holder, List.of(), shortCamp, List.of(cue(2, MID, true, 100)), 0, 3);
+        h.assertTrue(AiTeamCoordinator.planFor(unsafeRelief, seat, NOW).junglerId() == null,
+                "a lone holder under pressure cannot release the replacement");
+        AiTeamCoordinator.clearGlobal();
         var ordered = AiTeamCoordinator.planFor(covered, seat, NOW);
         h.assertTrue(SELF.equals(ordered.junglerId()), "the closest seat leaves for the distant grove");
         // Seventeen blocks from lane, still over 32 from either camp. A new,

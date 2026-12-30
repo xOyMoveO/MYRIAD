@@ -81,8 +81,12 @@ def validate(data, assume_default_assist=False, *, budget_profile=None):
                         and all(isinstance(v, str) and v.strip() for v in row) for row in rows),
                 "invalid_build_options")
         options = {hero: (a, b) for hero, a, b in rows}
-        require(options.keys() == actual.keys() and all(actual[h] in pair for h, pair in options.items()),
-                "mismatched_build_options")
+        # Contextual picks keep the attribute template plus the actual passive/E/R suffix.
+        # Forced A/B comparisons below still require an exact template match.
+        require(options.keys() == actual.keys() and all(
+            actual[h] in pair or isinstance(actual[h], str) and actual[h][:-4] in pair
+            and re.fullmatch(r"_[AB]{3}", actual[h][-4:]) for h, pair in options.items()),
+            "mismatched_build_options")
     if "forcedBuilds" in data:
         code = data["forcedBuilds"]
         require(isinstance(code, str) and re.fullmatch("[AB]{6}", code), "invalid_forced_builds")

@@ -121,7 +121,8 @@ public final class AiSkillPlacement {
             if (from.distanceTo(point) > range(hero, type) + 1.8) return null;
             Vec3 axis = point.subtract(from).multiply(1, 0, 1).normalize();
             if (hero == CharacterType.HANZE && type == W) {
-                if (from.distanceToSqr(point) <= 6.5 * 6.5) {
+                boolean pursuing = focus.lastKnownVel.dot(axis) < -.06;
+                if (from.distanceToSqr(point) <= 6.5 * 6.5 || pursuing) {
                     point = point.subtract(axis.scale(Math.min(2.1, from.distanceTo(point) * .47)));
                 } else if (difficulty != AiDifficulty.EASY) {
                     point = point.add(axis.scale(1.4));

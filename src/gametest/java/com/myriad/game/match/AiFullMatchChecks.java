@@ -122,6 +122,17 @@ public final class AiFullMatchChecks {
         return legacy >= 0 ? legacy : HEROES.size() + (id.hashCode() & 0x3fffffff);
     }
 
+    private static boolean legalBuild(String id, String name) {
+        for (boolean alternate : new boolean[]{false, true}) {
+            for (int mask = 0; mask < 8; mask++) {
+                var picks = com.myriad.game.ai.tactics.AiBranches.fromMask(mask);
+                if (new AiProgressionManager(CharacterType.byId(id), alternate, picks).build().buildName().equals(name))
+                    return true;
+            }
+        }
+        return false;
+    }
+
     private static List<String> buildOptions(String id) {
         var type = CharacterType.byId(id);
         return List.of(id, AiProgressionManager.buildFor(type, false).buildName(),
@@ -245,7 +256,7 @@ public final class AiFullMatchChecks {
                         var options = buildOptions(hero);
                         String actual = seat.get("buildName").getAsString();
                         suite.check(!options.get(1).equals(options.get(2)) && (builds == null
-                                ? options.subList(1, 3).contains(actual)
+                                ? legalBuild(hero, actual)
                                 : options.get(builds.charAt(buildOrder.indexOf(hero)) == 'B' ? 2 : 1).equals(actual)),
                                 "selected build for " + hero);
                         suite.check(seat.get("lowMotionAliveTicks").getAsInt()

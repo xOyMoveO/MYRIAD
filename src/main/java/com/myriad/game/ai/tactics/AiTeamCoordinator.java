@@ -71,7 +71,7 @@ public final class AiTeamCoordinator {
 
     private AiTeamCoordinator() {}
 
-    public static void clearGlobal() { GROUPS.clear(); }
+    public static void clearGlobal() { GROUPS.clear(); AiIntent.clear(); }
 
     private static AiTeamOrders group(MatchSeat seat) {
         var key = new CacheKey(seat.faction(), seat.difficulty());
@@ -90,6 +90,7 @@ public final class AiTeamCoordinator {
     }
 
     static void leave(MatchSeat seat) {
+        AiIntent.withdraw(seat.playerId());
         if (!seat.isAi() || seat.difficulty() == AiDifficulty.EASY) return;
         var group = GROUPS.get(new CacheKey(seat.faction(), seat.difficulty()));
         if (group != null && group.match.equals(seat.matchId())) group.leave(seat);
@@ -111,6 +112,11 @@ public final class AiTeamCoordinator {
     public static TeamPlan latestFor(Faction faction, AiDifficulty difficulty) {
         var group = GROUPS.get(new CacheKey(faction, difficulty));
         return group == null ? TeamPlan.EMPTY : group.latest().plan();
+    }
+
+    public static String raidReason(Faction faction, AiDifficulty difficulty) {
+        var group = GROUPS.get(new CacheKey(faction, difficulty));
+        return group == null ? "idle" : group.raidReason();
     }
 
     static boolean openingCampWindow(AiObservation obs) {
@@ -160,7 +166,9 @@ public final class AiTeamCoordinator {
                     Math.min(invasion.deadline(), now + (diff == AiDifficulty.HARD ? 24 : 32)), null, anchor);
         }
         var wave = AiMacroPlanner.frontMinion(obs);
-        UUID anchor = chooseDuty(obs, eligible, wave == null ? null : wave.pos(), 0);
+        var laners = call.junglerId() == null ? eligible
+                : eligible.stream().filter(m -> !m.id.equals(call.junglerId())).toList();
+        UUID anchor = chooseDuty(obs, laners, wave == null ? null : wave.pos(), 0);
         UUID scout = null;
         if (aliveTeam.size() > 1) {
             for (var camp : obs.camps()) {
@@ -364,13 +372,29 @@ public final class AiTeamCoordinator {
         UUID junglerId = null;
         AiObservation.CampView assignedCamp = null;
         if (elapsed <= obs.arena().tempo().firstWaveTicks()) {
-            TeamMember jungler = pickBestRoamer(roamers, priorRoamer);
-            if (!outerPressure && jungler != null && aliveTeam.size() >= 2
-                    && (obs.scouting().brushes().isEmpty() || aliveTeam.size() == 3
-                        && aliveTeam.stream().noneMatch(m -> m != jungler && AiWingRotation.onWing(obs, m.pos())))
-                    && countNearbyActiveEnemies(obs, jungler.pos, 15) == 0) {
-                junglerId = jungler.id;
-                assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
+            if (!outerPressure && aliveTeam.size() >= 2) {
+                var available = new ArrayList<>(roamers);
+                while (!available.isEmpty()) {
+                    TeamMember jungler = pickBestRoamer(available, priorRoamer);
+                    if (jungler == null) break;
+                    available.remove(jungler);
+                    if (countNearbyActiveEnemies(obs, jungler.pos, 15) != 0) {
+                        if (obs.camps().stream().anyMatch(c -> jungler.pos.distanceToSqr(c.pos()) < 16 * 16)) break;
+                        continue;
+                    }
+                    if (!obs.scouting().brushes().isEmpty() && (aliveTeam.stream().anyMatch(m -> m != jungler
+                            && m.hpRatio >= .48 && AiWingRotation.onWing(obs, m.pos()))
+                            || aliveTeam.stream().noneMatch(m -> m != jungler && !m.immobilized && m.hpRatio >= .48))) continue;
+                    assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
+                    if (assignedCamp != null) {
+                        junglerId = jungler.id;
+                        break;
+                    }
+                    // A short wait at the entrance is still a live assignment. Do not
+                    // elect a distant replacement merely because its travel absorbs the wait.
+                    if (obs.camps().stream().anyMatch(c -> !c.riftCrab() && !c.alive()
+                            && (c.unscouted() || c.respawnAtTick() > now) && jungler.pos.distanceToSqr(c.pos()) < 12 * 12)) break;
+                }
             }
         } else if (!covering && !commitAllIn) {
             var trip = AiWingRotation.choose(obs, aliveTeam, roamers, priorRoamer, campTimers, now);
@@ -386,7 +410,7 @@ public final class AiTeamCoordinator {
 
         // A hero assigned to a camp does not count as a member of a lane collapse.
         List<TeamMember> laneSquad = aliveTeam;
-        if (activeJunglerId != null && aliveTeam.size() >= 3) {
+        if (activeJunglerId != null && aliveTeam.size() >= 2) {
             List<TeamMember> filtered = new ArrayList<>(aliveTeam.size() - 1);
             for (var m : aliveTeam) {
                 if (!m.id.equals(activeJunglerId)) {
@@ -620,7 +644,7 @@ public final class AiTeamCoordinator {
         TeamMember best = null;
         int bestRank = Integer.MAX_VALUE;
         for (var m : team) {
-            if (m.hpRatio < .52f) continue;
+            if (m.hpRatio < .52f || m.immobilized) continue;
             if (m.id.equals(assigned)) return m;
             int rank = roamRank(m.role);
             // Deterministic UUID tie-breaker ensures all 3 seats agree on the exact same designated jungler!

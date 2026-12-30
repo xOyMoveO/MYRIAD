@@ -1,0 +1,56 @@
+package com.myriad.game.ai.tactics;
+
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.engine.AiDuelTactics;
+import com.myriad.game.ai.tactics.AiProgressionManager.HeroBuild;
+
+/** Same bit order as DuelBuild. An equipment preference is not a skill binding. */
+public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
+    public static AiBranches fromMask(int mask) {
+        if (mask < 0 || mask > 7) throw new IllegalArgumentException("Branch mask " + mask);
+        return new AiBranches((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0);
+    }
+
+    public int mask() { return (passiveB ? 1 : 0) | (majorB ? 2 : 0) | (ultimateB ? 4 : 0); }
+
+    public static AiBranches of(HeroBuild build) {
+        return new AiBranches(FirstGroupSkills.byId(build.passiveId()).index() == 1,
+                FirstGroupSkills.byId(build.majorId()).index() == 5,
+                FirstGroupSkills.byId(build.ultimateId()).index() == 7);
+    }
+
+    HeroBuild bind(CharacterType hero, HeroBuild template) {
+        if (equals(of(template))) return template;
+        String id = hero.getId();
+        return new HeroBuild(template.buildName() + "_" + (passiveB ? "B" : "A")
+                + (majorB ? "B" : "A") + (ultimateB ? "B" : "A"),
+                FirstGroupSkills.node(id, passiveB ? 1 : 0).getId(), template.normal1Id(), template.normal2Id(),
+                FirstGroupSkills.node(id, majorB ? 5 : 4).getId(), FirstGroupSkills.node(id, ultimateB ? 7 : 6).getId(),
+                template.attributePriority(), template.strengthSpec(), template.wisdomSpec(), template.speedSpec(),
+                template.defenseSpec(), template.cooldownSpec());
+    }
+
+    /** Only public picks and the bot's previous round are available at preparation. */
+    public static AiBranches duel(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
+        if (tactics.difficulty() == AiDifficulty.EASY) return null;
+        var role = AiHeroPool.roleOf(opponent);
+        return choose(hero, role.isRanged() || tactics.rangedPressure(),
+                role == AiHeroPool.Role.ASSASSIN || tactics.holdCenter(), role.isFrontline(),
+                false, false, tactics.needMana(), tactics.alternate());
+    }
+
+    static AiBranches choose(CharacterType hero, boolean ranged, boolean dive, boolean tanks,
+                             boolean screen, boolean carry, boolean dry, boolean pressured) {
+        return switch (hero) {
+            case QINGLUO -> new AiBranches(dry || !screen, carry && !tanks, dive || pressured);
+            case YUNSHENG -> new AiBranches(!carry || ranged, carry && (dive || ranged), carry && dive || pressured);
+            case XUANCHEN -> new AiBranches(!dive && !pressured, dive || carry && !screen, ranged || tanks);
+            case HANZE -> new AiBranches(dive || pressured, ranged || !screen, dive || carry && !screen);
+            case LUOXIA -> new AiBranches(ranged || screen, ranged || tanks, ranged && !dive || pressured);
+            default -> null; // Keep the two established profiles until the policy handles mixed slots.
+        };
+    }
+}

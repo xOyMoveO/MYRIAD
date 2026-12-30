@@ -50,9 +50,15 @@ import net.minecraft.world.phys.Vec3;
 
 /** Each scene starts from a prepared situation. Only the ordinary brain controls the tested hero. */
 public final class AiJungleTacticsChecks {
+    private static final AiDifficulty TIER = AiDifficulty.byId(System.getProperty("myriad.aiBlue", "hard"));
+    private int startGold, startXp, startLevel;
+    private float startHealth;
     private enum Raid { SOLO, FAST_PAIR, INTERRUPTED, SCOUT, PAIRED }
     private static final int RAID_TICKS = 420;
-    private static final int ALL_RAIDS = Raid.values().length * RAID_TICKS;
+    // Long cross-lane lookout and deliberate brush ambush are HARD-only decisions.
+    private static final Raid[] SCENES = TIER == AiDifficulty.HARD ? Raid.values()
+            : new Raid[]{Raid.SOLO, Raid.INTERRUPTED, Raid.SCOUT};
+    private static final int ALL_RAIDS = SCENES.length * RAID_TICKS;
     private static final int AMBUSH_TICKS = 150;
     private final GameTestHelper helper;
     private final ArenaFixtureChecks.Suite suite;
@@ -120,7 +126,7 @@ public final class AiJungleTacticsChecks {
         AiLobbyManager.setSoloModeOverrideForTest(true);
         AiLobbyManager.setRngForTest(new Random(71));
         AiMatchRuntime.setDefaultControllerFactory(AiJungleTacticsChecks::controller);
-        var cfg = AiLobbyConfig.defaults().setGlobalDifficulty(AiDifficulty.HARD)
+        var cfg = AiLobbyConfig.defaults().setGlobalDifficulty(TIER)
                 .setSlotPinnedRole(1, "yingxiao").setSlotPinnedRole(2, "rivet")
                 .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotPinnedRole(5, "qinuo");
         suite.receive(human, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString()));
@@ -128,10 +134,10 @@ public final class AiJungleTacticsChecks {
         helper.startSequence().thenWaitUntil(() -> {
             if (human.getUUID().equals(gm.queueCurrentPicker())) suite.lobby(human, "lock", "qingluo");
             helper.assertTrue(gm.getPhase() == GameManager.Phase.PLAYING, "waiting for draft");
-        }).thenExecuteFor(ALL_RAIDS + 2 * AMBUSH_TICKS, () -> {
+        }).thenExecuteFor(ALL_RAIDS + (TIER == AiDifficulty.HARD ? 2 * AMBUSH_TICKS : 0), () -> {
             try {
                 if (tick < ALL_RAIDS) {
-                    if (tick % RAID_TICKS == 0) setupRaid(Raid.values()[tick / RAID_TICKS]);
+                    if (tick % RAID_TICKS == 0) setupRaid(SCENES[tick / RAID_TICKS]);
                     raid(tick % RAID_TICKS);
                 } else {
                     int local = tick - ALL_RAIDS;
@@ -143,10 +149,88 @@ public final class AiJungleTacticsChecks {
                 fail(ex);
             }
         }).thenExecute(() -> {
-            cleanup();
+            try {
+                receipts();
+            } finally {
+                cleanup();
+            }
             helper.assertTrue(failures.isEmpty(), "jungle failures: " + failures);
             helper.succeed();
         });
+    }
+
+    /** Isolate payouts from the route tests. Same wave, hero levels, clock, finisher,
+     * no deaths or tower contact. A denied camp is an opportunity, never a second payout. */
+    private void receipts() {
+        resetSeats();
+        suite.clock(gm.getMatchStartTime() + 10 * 60 * 20);
+        var team = List.<ServerPlayer>of(human, guard, bot);
+        var totals = new int[3][4];
+        for (int variant = 0; variant < 3; variant++) {
+            MonsterManager.restore(level, camps.deepCopy());
+            var snapshot = lane.deepCopy();
+            snapshot.addProperty("active", false);
+            int index = 0;
+            for (var value : snapshot.getAsJsonArray("units")) {
+                var row = value.getAsJsonObject();
+                if (!row.get("faction").getAsString().equals("destruction")
+                        || !List.of("MELEE", "RANGED").contains(row.get("kind").getAsString())) continue;
+                row.add("position", MatchProgress.JSON.toJsonTree(new Vec3(11.5 + index++, 81, -10.5)));
+            }
+            LaneSystem.restore(level, snapshot);
+            for (var seat : AiMatchRuntime.seats()) {
+                var p = AiMatchRuntime.resolveHero(suite.server, seat.playerId());
+                var d = PlayerDataProvider.get(p);
+                d.setLevel(10);
+                d.setXp(0);
+                d.setGold(0);
+                d.resetMatchGoldEarned(0);
+            }
+            place(human, 11.5, -9.5);
+            place(guard, 9.5, -11.5);
+            place(bot, 12.5, -10.5);
+            var garden = new ArrayList<Mob>();
+            if (variant > 0) {
+                for (var entity : level.getAllEntities()) {
+                    if (!(entity instanceof Mob mob) || !mob.isAlive() || (mob.getX() > 0) != (variant == 2)) continue;
+                    var type = MonsterManager.typeOf(mob);
+                    if (type == MonsterType.CHERRY_FROST_HARE || variant == 1 && type == MonsterType.CHERRY_DUSK_FOX)
+                        garden.add(mob);
+                }
+                suite.check(garden.size() == (variant == 1 ? 2 : 1), "matched garden payouts " + garden.size());
+                bot.setPos(garden.getFirst().position());
+            }
+            var wave = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                    new AABB(9, 78, -13, 17, 86, -8), e -> LaneSystem.isManaged(e) && !LaneSystem.isBuilding(e)
+                            && LaneSystem.factionOf(e) == Faction.DESTRUCTION);
+            suite.check(index == 4 && wave.size() == 4, "one complete wave for the payout test");
+            for (var minion : wave) {
+                LaneSystem.onDeath(minion, human);
+                minion.discard();
+            }
+            for (var mob : garden) {
+                MonsterManager.onKill(bot, mob);
+                MonsterManager.onDeath(mob, bot);
+                mob.discard();
+            }
+            int[] result = totals[variant];
+            for (var p : team) {
+                var d = PlayerDataProvider.get(p);
+                int xp = d.getXp();
+                for (int l = 10; l < d.getLevel(); l++) xp += com.myriad.player.LevelSystem.xpToNext(l);
+                result[0] += d.getMatchGoldEarned();
+                result[1] += xp;
+                if (p == bot) {
+                    result[2] = d.getMatchGoldEarned();
+                    result[3] = xp;
+                }
+            }
+            Myriad.LOGGER.info("[lane-receipts] route={} teamGold={} teamXp={} roamerGold={} roamerXp={}",
+                    List.of("lane", "own_pair", "enemy_hare").get(variant), result[0], result[1], result[2], result[3]);
+            suite.check(result[0] > result[2] && result[1] > result[3] && result[3] > 0, "credited team and roamer");
+        }
+        suite.check(totals[1][0] > totals[0][0] && totals[1][1] >= totals[0][1]
+                && totals[2][3] < totals[0][3], "a covered pair pays for a missed wave, a single hare costs XP");
     }
 
     private AiHeroPlayer hero(String role) {
@@ -274,6 +358,10 @@ public final class AiJungleTacticsChecks {
             data.setCooldown(AiProgressionManager.buildFor(CharacterType.YINGXIAO, false).normal1Id(), 120);
         lastXp = data.getXp();
         lastLevel = data.getLevel();
+        startGold = data.getMatchGoldEarned();
+        startXp = lastXp;
+        startLevel = lastLevel;
+        startHealth = bot.getHealth();
         var garden = MonsterManager.campSnapshotsFor(level, Faction.GUARDIAN).stream()
                 .filter(c -> gardenPair(c.spawnPointId())).toList();
         if (scene == Raid.SCOUT) {
@@ -325,7 +413,7 @@ public final class AiJungleTacticsChecks {
     }
 
     private void raid(int i) {
-        var team = AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD);
+        var team = AiTeamCoordinator.latestFor(Faction.GUARDIAN, TIER);
         if (invade < 0 && team.call() == AiTeamCoordinator.PlayCall.INVADE_CAMP && bot.getUUID().equals(team.junglerId())
                 && "invade_camp".equals(team.focusReason()) && gardenPair(team.junglerCampId())) invade = i;
         if (scene == Raid.SCOUT) observeScouting(i);
@@ -380,6 +468,11 @@ public final class AiJungleTacticsChecks {
         if (back < 0 && leaving && backInLane && (lookout != null
                 ? bot.distanceToSqr(guard) < 18 * 18 : bot.distanceToSqr(human) < 18 * 18)) back = i;
         if (i + 1 == RAID_TICKS) {
+            int gainedXp = data.getXp() - startXp;
+            for (int l = startLevel; l < data.getLevel(); l++) gainedXp += com.myriad.player.LevelSystem.xpToNext(l);
+            Myriad.LOGGER.info("[raid-income] tier={} scene={} window={} gold={} xp={} hpDelta={} return={}",
+                    TIER, scene, RAID_TICKS, data.getMatchGoldEarned() - startGold, gainedXp,
+                    bot.getHealth() - startHealth, back);
             Myriad.LOGGER.info("[jungle-raid] scene={} call={} entered={} cast={} hit={} kill={} reward={} withdrawal={} return={} "
                             + "support={} watched={} guardBack={} pressure={} closeThreat={} furthestX={} "
                             + "fell={} actions={} end={}",
@@ -449,8 +542,17 @@ public final class AiJungleTacticsChecks {
         var plan = planner.lastPlan();
         fell |= bot.getY() < 78 || !bot.isAlive() || HeroRespawnSystem.isWaiting(bot);
         if (i % 80 == 0 || (!lastReason.equals(plan.reason()) && (tick >= ALL_RAIDS || back < 0))) {
-            Myriad.LOGGER.info("[jungle-step] {} t={} at={} order={} goal={} reason={} enemy={} hp={}",
-                    scene, i, bot.position(), plan.directive(), plan.goal(), plan.reason(), runner.position(), bot.getHealth());
+            Myriad.LOGGER.info("[jungle-step] {} t={} at={} order={} goal={} reason={} enemy={} hp={} raid={}",
+                    scene, i, bot.position(), plan.directive(), plan.goal(), plan.reason(), runner.position(), bot.getHealth(),
+                    AiTeamCoordinator.raidReason(Faction.GUARDIAN, TIER));
+            if (plan.reason().equals("leave_invasion")) {
+                var frame = brain.reactionBuffer().latestAvailable();
+                Myriad.LOGGER.info("[raid-exit] t={} enemies={} alive={} camp={} queued={} observed={}", i,
+                        frame.enemyCues().stream().filter(e -> e.alive() && e.visibleToTeam()).count(),
+                        frame.arena().aliveEnemyHeroCount(), frame.camps().stream()
+                                .filter(c -> gardenPair(c.spawnPointId())).map(c -> c.alive() ? "live" : c.unscouted() ? "fog" : "empty").toList(),
+                        AiTeamCoordinator.latestFor(Faction.GUARDIAN, TIER).computedTick(), frame.tick());
+            }
             lastReason = plan.reason();
         }
     }

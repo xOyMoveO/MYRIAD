@@ -24,7 +24,7 @@ final class AiWingRotation {
 
     static Trip choose(AiObservation obs, List<TeamMember> team, List<TeamMember> candidates,
                        UUID prior, Map<String, Long> timers, long now) {
-        if (team.size() != 3 || obs.camps().isEmpty()) return null;
+        if (team.size() < 2 || obs.camps().isEmpty() || obs.arena().ownFountain() == null) return null;
         boolean tactical = !obs.scouting().brushes().isEmpty();
         for (var m : team) if (needsHelp(obs, m.pos(), m.hpRatio(), m.immobilized())) return null;
         var wave = AiMacroPlanner.frontMinion(obs);
@@ -32,6 +32,8 @@ final class AiWingRotation {
         if (outer != null && (outer.hpRatio() < .5 || countNearbyActiveEnemies(obs, outer.pos(), 21) >= 2)) return null;
         var tempo = obs.arena().tempo();
         var income = AiLaneEconomy.wave(obs);
+        // One healthy defender can cover a quiet, unpressured lane during a respawn.
+        boolean relief = singleCover(obs, outer);
         // Roles can change with health or a newly visible camp. An ally already
         // across the lane edge owns the trip, even before reaching attack range.
         TeamMember travelling = null;
@@ -40,6 +42,7 @@ final class AiWingRotation {
             // 32-block approach area. Its departing owner still occupies the role.
             if (!onWing(obs, m.pos()) && !(m.id().equals(prior)
                     && AiMacroPlanner.distanceToLane(obs, m.pos()) >= 12)) continue;
+            if (relief && (m.hpRatio() < .48 || m.immobilized())) continue;
             if (travelling != null) return null;
             travelling = m;
         }
@@ -48,7 +51,7 @@ final class AiWingRotation {
         Trip best = null;
         for (var m : candidates) {
             if (travelling != null && m != travelling) continue;
-            if (m.level() < 3 || m.hpRatio() < .62 || m.immobilized()
+            if (m.level() < 3 || m.hpRatio() < .62 || m.pos().distanceToSqr(obs.arena().ownFountain()) < 12 * 12 || m.immobilized()
                     || countNearbyActiveEnemies(obs, m.pos(), 15) > 0
                     || !covered(obs, team, m, wave, outer)) continue;
             for (var camp : obs.camps()) {
@@ -61,6 +64,7 @@ final class AiWingRotation {
                 // Price the round trip instead of dropping the public marker.
                 boolean deep = quiet && m.hpRatio() >= .75;
                 double limit = deep ? 110 : tactical && outer == null ? 76 : camp.unscouted() ? 58 : 65;
+                if (team.size() < 3 && (!type.isSmallMonster() || direct > 55)) continue;
                 if (direct > limit || camp.unscouted() && direct < 9
                         || at.distanceToSqr(obs.arena().ownFountain()) > at.distanceToSqr(obs.arena().enemyFountain())
                         || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, at)
@@ -143,7 +147,7 @@ final class AiWingRotation {
         var self = obs.self();
         for (var ally : obs.allies()) {
             var seat = AiMatchRuntime.seat(ally.id());
-            if (seat == null || !seat.isAi()) continue;
+            if (seat == null || !seat.isAi() || !ally.alive() || ally.immobilized() || ally.hpRatio() < .6f) continue;
             if (seat.difficulty() != AiDifficulty.EASY) return null;
             int other = AiTeamCoordinator.roamRank(ally.role()), own = AiTeamCoordinator.roamRank(self.role());
             if (other < own || other == own && ally.id().compareTo(self.playerId()) < 0) return null;
@@ -231,7 +235,20 @@ final class AiWingRotation {
             if (cover != Cover.ABSENT) ready++;
             if (cover == Cover.IN_LANE) inLane++;
         }
-        return ready >= 2 && inLane >= 1;
+        if (ready >= 2 && inLane >= 1) return true;
+        return inLane >= 1 && singleCover(obs, pressuredTower(obs)) && obs.allies().stream()
+                .noneMatch(a -> a.alive() && a.hpRatio() >= .48 && !a.immobilized() && onWing(obs, a.pos()));
+    }
+
+    private static boolean singleCover(AiObservation obs, AiObservation.ObjectiveView outer) {
+        if (outer != null || obs.scouting().brushes().isEmpty()) return false;
+        for (var enemy : obs.enemyCues()) {
+            if (enemy.alive() && enemy.visibleToTeam() && AiMacroPlanner.distanceToLane(obs, enemy.pos()) <= 20
+                    && !AiInvasion.enemySide(obs, enemy.pos())) return false;
+        }
+        return obs.arena().aliveEnemyHeroCount() <= 1
+                || obs.arena().aliveEnemyHeroCount() == 2 && obs.enemyCues().stream()
+                        .filter(e -> e.visibleToTeam() && e.alive()).count() == 2;
     }
 
     // One actual laner and one supporting seat. A short sidestep on a
@@ -282,7 +299,7 @@ final class AiWingRotation {
             if (holding && cover == Cover.IN_LANE) inLane++;
         }
         if (tactical && inLane < 1) return false;
-        return defenders >= (tactical ? 2 : 1)
+        return defenders >= (tactical && !singleCover(obs, outer) ? 2 : 1)
                 && (point == null || defenders > countNearbyActiveEnemies(obs, point, 18));
     }
 

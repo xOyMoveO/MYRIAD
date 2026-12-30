@@ -79,6 +79,19 @@ class Reports(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
+    def test_independent_branches_keep_template_and_forced_comparisons_strict(self):
+        data = named(sample(), ",".join(runner.HEROES))
+        row = data["seats"][0]
+        row["buildName"] += "_ABA"
+        stats.validate(data)
+        data["forcedBuilds"] = "AAAAAA"
+        with self.assertRaisesRegex(ValueError, "mismatched_forced_builds"):
+            stats.validate(data)
+        del data["forcedBuilds"]
+        row["buildName"] += "B"
+        with self.assertRaisesRegex(ValueError, "mismatched_build_options"):
+            stats.validate(data)
+
     def test_denominators_and_missing_measurements(self):
         report = stats.build([self.store("a", sample())])
         cohort = report["candidate"]

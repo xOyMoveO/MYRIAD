@@ -72,7 +72,9 @@ final class DuelBotChecks {
                 var firstBuild = DuelBots.loadout(hero, CharacterType.YINGXIAO, first);
                 var secondBuild = DuelBots.loadout(hero, CharacterType.YINGXIAO, next);
                 for (var build : List.of(firstBuild, secondBuild)) {
-                    var policy = AiProgressionManager.buildFor(hero, build == secondBuild && next.alternate());
+                    var round = build == firstBuild ? first : next;
+                    var policy = new AiProgressionManager(hero, round.alternate(),
+                            com.myriad.game.ai.tactics.AiBranches.duel(hero, CharacterType.YINGXIAO, round)).build();
                     suite.check(build.specialization(1) != Option.BLESSING.choice,
                             tier + " no teammate-only specialization in duels " + hero);
                     suite.check(build.pointsLeft() == 0 && build.spent() <= DuelBuild.BUDGET

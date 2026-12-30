@@ -44,6 +44,9 @@ abstract class AiHeroPolicy {
     record Context(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
             AiDifficulty difficulty, boolean alternate, AiProgressionManager.HeroBuild build,
             TrackedEnemy focus, AiFarmTarget farm, boolean retreat, boolean commit, IntPredicate readiness) {
+        boolean passiveB() { return FirstGroupSkills.byId(build.passiveId()).index() == 1; }
+        boolean majorB() { return FirstGroupSkills.byId(build.majorId()).index() == 5; }
+        boolean ultimateB() { return FirstGroupSkills.byId(build.ultimateId()).index() == 7; }
         boolean enemy() { return focus != null && farm == null; }
         boolean target() { return farm != null || focus != null; }
         Vec3 aim() {

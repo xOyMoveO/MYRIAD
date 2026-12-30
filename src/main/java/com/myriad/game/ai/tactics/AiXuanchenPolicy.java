@@ -40,7 +40,7 @@ final class AiXuanchenPolicy extends AiHeroPolicy {
 
     @Override void accepted(Context c, Plan p) {
         if (p.slot() == 1 && !c.retreat()) portalHold = c.now() + 15;
-        if (!c.alternate() && p.slot() == 2) {
+        if (!c.majorB() && p.slot() == 2) {
             volleyUntil = c.now() + InkBoltVolleySkill.WINDUP_TICKS
                     + (InkBoltVolleySkill.SHOTS - 1) * InkBoltVolleySkill.SHOT_GAP_TICKS;
         }
@@ -57,12 +57,14 @@ final class AiXuanchenPolicy extends AiHeroPolicy {
         }
 
         boolean danger = c.incoming() || c.enemy() && c.distance() < 5;
-        if (c.alternate() && c.ready(2)) {
+        if (c.majorB() && c.ready(2)) {
             var help = ally(c, InkProtectionArraySkill.RANGE, false);
             if (help != null && help.pressured() && (help.urgent() || help.ally().hpRatio() < .78f
                     || help.ally().crowdControlled())) {
                 // The far portal mirrors this field, so the primary goes to the injured teammate.
-                return aim(2, within(c, help.point(), InkProtectionArraySkill.RANGE - .4)).protect(help.ally().id());
+                Vec3 field = AiCasterTargeting.shelter(c, help, InkProtectionArraySkill.RANGE,
+                        InkProtectionArraySkill.RADIUS, InkProtectionArraySkill.WARNING_TICKS);
+                if (field != null) return aim(2, field).protect(help.ally().id());
             }
             if (danger && self.hpRatio() < .65f) return aim(2, self.pos()).protect(self.playerId());
         }
@@ -74,7 +76,7 @@ final class AiXuanchenPolicy extends AiHeroPolicy {
             boolean burst = target.lastKnownHp + target.lastKnownShield < target.lastKnownMaxHp * .38f;
             boolean urgent = danger || (peel || burst || target.crowdControlled) && c.distance() <= SpiritBindSkill.RANGE;
 
-            if (!portal && !urgent && c.ready(1) && (c.ready(0) || !c.alternate() && c.ready(2))
+            if (!portal && !urgent && c.ready(1) && (c.ready(0) || !c.majorB() && c.ready(2))
                     && c.distance() >= 6.5 && c.distance() <= 21 && canFollowUp(c)) {
                 // Keep a forward cone beyond the exit. Dropping it on the target overshoots a kiter.
                 double range = PairedPortalSkill.range(self.skillLevels()[1]) - .6;
@@ -84,20 +86,21 @@ final class AiXuanchenPolicy extends AiHeroPolicy {
             }
 
             boolean extended = line == Line.CONNECTED;
-            if (line != Line.OFF_AXIS && c.ready(0) && (c.distance() <= SpiritBindSkill.RANGE || extended)) {
+            if (line != Line.OFF_AXIS && c.ready(0) && (!target.freshControl(5) || c.distance() > 7 || danger)
+                    && (c.distance() <= SpiritBindSkill.RANGE || extended)) {
                 return throughDoor(c, shot(0, SpiritBindSkill.SPEED), extended);
             }
             if (c.ready(3)) {
-                if (!c.alternate() && (grouped || target.crowdControlled || peel || burst)
+                if (c.ultimateB() && (grouped || target.crowdControlled || peel || burst)
                         && c.distance() <= SealedBoundarySkill.RANGE + 1) {
                     return aim(3, within(c, impact(c, 8), SealedBoundarySkill.RANGE - .4));
                 }
-                if (c.alternate() && (grouped || peel || self.hpRatio() < .65f)
+                if (!c.ultimateB() && (grouped || peel || self.hpRatio() < .65f)
                         && (c.distance() < HeavenCoverArraySkill.RADIUS || portalPressure(c))) {
                     return cast(3);
                 }
             }
-            if (!c.alternate() && line != Line.OFF_AXIS && c.ready(2)
+            if (!c.majorB() && line != Line.OFF_AXIS && c.ready(2)
                     && (c.distance() <= InkBoltVolleySkill.RANGE || extended)) {
                 return throughDoor(c, shot(2, InkBoltVolleySkill.SPEED), extended);
             }
@@ -160,7 +163,7 @@ final class AiXuanchenPolicy extends AiHeroPolicy {
                 if (nearby(c, end, 5) == 0 && c.safe(end)) return aim(1, end).move(MoveInput.NONE);
             }
         }
-        if (c.alternate() && c.ready(2) && (c.incoming() || c.enemy() && c.distance() < 7)) {
+        if (c.majorB() && c.ready(2) && (c.incoming() || c.enemy() && c.distance() < 7)) {
             return aim(2, self.pos().add(escape.scale(1.5))).protect(self.playerId());
         }
         return c.enemy() && c.distance() <= 8 && c.ready(0) && line(c) != Line.OFF_AXIS

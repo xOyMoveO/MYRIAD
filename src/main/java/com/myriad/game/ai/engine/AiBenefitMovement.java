@@ -171,7 +171,13 @@ final class AiBenefitMovement {
         if (!cleanse && effective < heal * .65) return null;
         for (var ally : obs.allies()) {
             if (ally.alive() && ally.hpRatio() + .08 < hp && ally.pos().distanceToSqr(center) < 49
-                    && ally.maxHealth() - ally.health() >= effective) return null;
+                    && !ally.immobilized() && ally.maxHealth() - ally.health() >= effective
+                    && now + Math.ceil(ally.pos().distanceTo(center) * 4.5) < v.until()
+                    && !obs.nearDanger(center, .7)) {
+                if (tier != AiDifficulty.EASY)
+                    com.myriad.game.ai.tactics.AiIntent.yieldPickup(obs, ally.id(), now);
+                return null;
+            }
         }
         if (!ripe && !atRisk(obs, v)) return null;
         double reach = switch (tier) {
