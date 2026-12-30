@@ -568,7 +568,10 @@ public final class AiFrontlineChecks {
                     PlayerDataProvider.get(bot).getLevel(), PlayerDataProvider.get(bot).getXp(), points,
                     difficulty, seat.faction(), elapsed);
         }
-        if (emergency && i == 65) {
+        // The tower can erase the first escort before the ten-second farm
+        // cooldown expires. Renew pressure to test a continuing emergency,
+        // not a perfectly legal second rotation after the first return.
+        if (emergency && (i == 65 || i == 240)) {
             var lane = LaneSystem.snapshot();
             for (int n = 0; n < 3; n++) {
                 lane.getAsJsonArray("units").add(minion(threat, wingPoint(east, -86.5 + n, 41.5), 10));
@@ -670,7 +673,11 @@ public final class AiFrontlineChecks {
         if (firstKill < 0 && !jade.isAlive()) {
             firstKill = i;
             wingGold = data.getMatchGoldEarned() - startGold;
-            wingReward = wingGold > 0 && (data.getLevel() > startLevel || data.getXp() > startXp);
+            int gained = data.getXp() - startXp;
+            for (int level = startLevel; level < data.getLevel(); level++)
+                gained += com.myriad.player.LevelSystem.xpToNext(level);
+            Myriad.LOGGER.info("[jade-receipt] site={} tick={} gold={} xp={}", point, i, wingGold, gained);
+            wingReward = wingGold >= 154 && gained >= 448;
         }
         startLevel = data.getLevel();
         startXp = data.getXp();

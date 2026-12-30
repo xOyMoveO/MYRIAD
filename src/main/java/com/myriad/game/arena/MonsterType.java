@@ -31,7 +31,7 @@ public enum MonsterType {
     CHERRY_SCOUT_BOT("scout_bot", new CherryModel(1.5467F, .435F, 1.46F, .9F),
             1000, 38, 63, 34, 90, null, 80, 2.70, 1.55, 28, 28),
     CHERRY_JADE_BEAST("jade_beast", new CherryModel(2.7F, .9853F, 2.45F, 1.95F),
-            2500, 56, 109, 110, 120, null, 130, 1.92, 2.1, 56, 50),
+            2500, 56, 140, 110, 120, null, 130, 1.92, 2.1, 56, 50),
     CHERRY_HEAVY_WALKER("heavy_walker", new CherryModel(2.796F, .965F, 2.45F, 1.95F),
             2500, 56, 109, 110, 120, null, 130, 1.92, 2.1, 56, 50),
     CHERRY_RIFT_CRAB("rift_crab", new CherryModel(5.87F, 1.11F, 5.45F, 2.1F),

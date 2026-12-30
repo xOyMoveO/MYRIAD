@@ -35,7 +35,8 @@ public final class AiLaneEconomyChecks {
                         && !AiWingRotation.canFinish(start, fresh, true),
                 "only the visible partner on the initial clear may use the first wave's travel time");
         int xp = AiLaneEconomy.campXp(mid, hare), gold = AiLaneEconomy.campGold(mid, hare);
-        h.assertTrue(xp == 192 && gold == 45 && AiLaneEconomy.campXp(mid, jade) == 349
+        h.assertTrue(xp == 192 && gold == 45 && AiLaneEconomy.campXp(mid, jade) == 448
+                        && AiLaneEconomy.campXp(mid, MonsterType.CHERRY_HEAVY_WALKER) == 349
                         && AiLaneEconomy.campGold(mid, jade) == 154,
                 "camp comparison uses the same V3 supply and income scales as the lane");
         h.assertTrue(normal.score(0, 154, 1, 20) == normal.score(900, 154, 1, 20)

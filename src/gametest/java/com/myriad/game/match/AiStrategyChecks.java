@@ -1132,6 +1132,14 @@ public final class AiStrategyChecks {
         AiTeamCoordinator.clearGlobal();
         var hard = seat(AiDifficulty.HARD);
         var tower = objective(1, Faction.DESTRUCTION, "TOWER", 1, MID.add(26, 0, 0));
+        var early = objective(79, Faction.GUARDIAN, "MELEE", 0, MID.add(12, 0, 0));
+        var edge = scene(MID, ALLIES, List.of(tower, early), List.of(), List.of());
+        var stage = new AiMacroPlanner(null).evaluate(edge, null, hard, NOW);
+        h.assertTrue(AiTerritorySafety.hasAlliedMinionUnderDefense(edge, tower)
+                        && !AiTerritorySafety.hasSiegeEscort(edge, tower)
+                        && stage.directive() != Directive.PUSH_TOWER && stage.goal().distanceTo(tower.pos()) > 16,
+                "drawing tower fire at fourteen blocks does not remove backdoor protection");
+        AiTeamCoordinator.clearGlobal();
         var escort = objective(2, Faction.GUARDIAN, "MINION", 0, MID.add(20, 0, 0));
         var obs = scene(MID, ALLIES, List.of(tower, escort), List.of(), List.of());
         var planner = new AiMacroPlanner(null);
@@ -1149,6 +1157,48 @@ public final class AiStrategyChecks {
         plan = planner.evaluate(obs, null, hard, NOW + 24);
         h.assertTrue(plan.directive() == Directive.HOLD_MID_LANE && plan.goal().distanceTo(hostile.pos()) <= 4,
                 "unattended outer tower catches a crashing wave even with no enemy hero visible");
+        var outside = objective(6, Faction.DESTRUCTION, "MINION", 0, MID.add(-14, 0, 0));
+        var cannon = objective(7, Faction.DESTRUCTION, "SIEGE", 0, MID.add(-17, 0, 0));
+        var defend = scene(MID.add(-12, 0, 0), ALLIES, List.of(own, outside, cannon), List.of(), List.of(), "hanze");
+        var target = com.myriad.game.ai.tactics.AiFarmTarget.choose(defend, com.myriad.character.CharacterType.HANZE,
+                AiDifficulty.NORMAL, Directive.HOLD_MID_LANE, 50, 1, false, 12, 12, p -> true);
+        h.assertTrue(target != null && cannon.id().equals(target.targetId()),
+                "prioritize the cannon inside the protection ring over a closer minion outside it");
+        coveredDefense(h);
+    }
+
+    private static void coveredDefense(GameTestHelper h) {
+        var high = MID.add(-93, 0, 41);
+        var tower = objective(30, Faction.GUARDIAN, "TOWER", 3, high);
+        var one = objective(31, Faction.DESTRUCTION, "MELEE", 0, high.add(9, 0, 0));
+        var cannon = objective(32, Faction.DESTRUCTION, "SIEGE", 0, high.add(13, 0, 0));
+        var holders = List.of(ally(ALLY, "hanze", high), ally(new UUID(1, 3), "qingluo", high.add(2, 0, 1)));
+        var site = new AiObservation.CampView(new UUID(5, 1), "walker", "cherry_heavy_walker", false,
+                high.add(-15, 0, 28), true, 550, 550, -1);
+        for (var tier : List.of(AiDifficulty.NORMAL, AiDifficulty.HARD)) {
+            AiTeamCoordinator.clearGlobal();
+            var planner = new AiMacroPlanner(null);
+            var local = wingScene(high.add(-4, 0, 1), holders, List.of(tower, one), site);
+            var farm = planner.evaluate(local, null, seat(tier), NOW);
+            h.assertTrue(farm.directive() == Directive.CLEAR_WING_CAMP && site.pos().equals(farm.goal()),
+                    "two defenders handle one isolated foot soldier while the spare seat farms: " + farm);
+            var damaged = new AiObservation.ObjectiveView(tower.id(), "TOWER", Faction.GUARDIAN, 3, high, 91, 100, null, 16);
+            for (var danger : List.of(wingScene(site.pos(), holders, List.of(tower, one, cannon), site),
+                    wingScene(site.pos(), holders.subList(0, 1), List.of(tower, one), site),
+                    wingScene(site.pos(), holders, List.of(tower, one), site, cue(8, high.add(18, 0, 0), true, 100)),
+                    wingScene(site.pos(), holders, List.of(damaged, one), site))) {
+                h.assertTrue(planner.evaluate(danger, null, seat(tier), NOW + 2).directive() == Directive.DEFEND_BASE,
+                        "local escalation revokes even an unexpired covered clear");
+            }
+        }
+        AiTeamCoordinator.clearGlobal();
+        var base = MID.add(-138, 0, 35);
+        var opening = supportFrame("tianxing", base, base, base, MID.add(-67, 0, 75), 0);
+        var start = new AiObservation(NOW, opening.self(), opening.allies(), List.of(), List.of(),
+                opening.camps(), List.of(), List.of(), List.of(), opening.arena(), List.of(), opening.ownerHints(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), wingScene(high, holders, List.of(), site).scouting());
+        var first = new AiMacroPlanner(null).evaluate(start, null, seat(AiDifficulty.EASY), NOW);
+        h.assertTrue(first.directive() == Directive.CLEAR_WING_CAMP, "easy seat can start a safe first clear at level one: " + first);
     }
 
     private static AiObservation sight(AiObservation frame, String id, double distance, double closing, boolean los) {

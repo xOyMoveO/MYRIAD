@@ -98,7 +98,7 @@ public final class AiEncounterCapture {
                     }
                 });
                 client.waitTicks(25);
-                execute(client, server, () -> stage(server, host));
+                execute(client, server, () -> stage(server));
                 client.waitTicks(18);
                 int row = GROUPS.indexOf(group) + 1;
                 System.out.println("[ai-encounter] " + client.takeScreenshot("ai-encounter-" + row + "-a"));
@@ -149,7 +149,7 @@ public final class AiEncounterCapture {
         }
     }
 
-    private static void stage(MinecraftServer server, UUID host) {
+    private static void stage(MinecraftServer server) {
         var level = MatchArena.arenaLevel(server);
         // Place the observer behind the friendly line. Only set the start pose, never steer the bots.
         double[][] spots = {{-9.5, 8.5}, {-5.5, 6.5}, {-4.5, 2.5}, {4.5, -2.5}, {6.5, -5.5}, {7.5, -1.5}};
@@ -162,7 +162,7 @@ public final class AiEncounterCapture {
             p.teleportTo(level, spot[0], 81, spot[1], Set.of(), yaw, 0, true);
             p.resetFallDistance();
             if (p instanceof AiHeroPlayer ai) ai.motion().clearLifeState();
-            if (p.getUUID().equals(host)) p.connection.resetPosition();
+            p.connection.resetPosition();
         }
     }
 }

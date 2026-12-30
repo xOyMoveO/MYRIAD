@@ -319,6 +319,19 @@ public final class AiTeamCoordinator {
         // ---- PRIORITY 1: Own crystal or high-ground tower emergency defense ----
         AiObservation.ObjectiveView threatenedBase = findThreatenedBase(obs, myFaction);
         if (threatenedBase != null) {
+            // When two defenders already cover light pressure, only the elected
+            // spare seat may take a nearby camp. All other seats still defend.
+            if (!outerPressure && !commitAllIn && threatenedBase.isTower()
+                    && !obs.scouting().brushes().isEmpty() && aliveTeam.size() == 3) {
+                var spare = roamers.stream().filter(m -> coveredProbe(obs, threatenedBase, m.id)).toList();
+                var trip = AiWingRotation.choose(obs, aliveTeam, spare, priorRoamer, campTimers, now, true);
+                if (trip != null) {
+                    var site = trip.camp();
+                    return new TeamPlan(now, PlayCall.DEFEND_BASE, threatenedBase.pos(), null, "covered_defense",
+                            null, null, trip.member().id(), site.spawnPointId(), site.pos(), site.respawnAtTick(),
+                            powerRatio, false, false);
+                }
+            }
             // A call to protect a structure is not permission for a lone full chase.
             int defenders = 0;
             for (var ally : aliveTeam) {
@@ -332,7 +345,7 @@ public final class AiTeamCoordinator {
         // ---- PRIORITY 2: Won fight / man-advantage ruthless siege on Crystal / Tower ----
         AiObservation.ObjectiveView nextStruct = nextEnemyStructure(obs, myFaction);
         int minRespawn = obs.arena().minEnemyRespawnTicks();
-        boolean waveAtStruct = nextStruct != null && AiTerritorySafety.hasAlliedMinionUnderDefense(obs, nextStruct);
+        boolean waveAtStruct = nextStruct != null && AiTerritorySafety.hasSiegeEscort(obs, nextStruct);
         boolean localSiege = waveAtStruct && canConvertWave(obs, aliveTeam, nextStruct, aliveEnemies, hard);
         boolean strongSiegeWindow = nextStruct != null
                 && (localSiege || (aliveEnemies == 0 && (minRespawn >= 160 || waveAtStruct || teamAvgHp >= 0.45))
@@ -839,6 +852,27 @@ public final class AiTeamCoordinator {
         return threatenedTower != null ? threatenedTower : crystal;
     }
 
+    static boolean coveredProbe(AiObservation obs, AiObservation.ObjectiveView tower, UUID spare) {
+        if (!tower.isTower() || tower.hpRatio() < .60 || obs.scouting().brushes().isEmpty()
+                || countNearbyActiveEnemies(obs, tower.pos(), 32) > 1
+                || countNearbyActiveEnemies(obs, tower.pos(), AiTerritorySafety.effectiveDefenseRange(tower)) > 0)
+            return false;
+        // A lone distant poke OR a light wave. Never leave an escorted attacker.
+        boolean poke = countNearbyActiveEnemies(obs, tower.pos(), 32) > 0;
+        int approaching = 0;
+        for (var unit : obs.objectives()) {
+            if (unit.faction() == obs.self().faction() || !unit.isMinion() || unit.health() <= 0
+                    || unit.pos().distanceToSqr(tower.pos()) > 26 * 26) continue;
+            if (poke || "SIEGE".equals(unit.kind()) || ++approaching > 2) return false;
+        }
+        int ready = 0;
+        for (var m : aliveTeam(obs, null)) {
+            if (!m.id.equals(spare) && m.hpRatio >= .6 && !m.immobilized
+                    && m.pos.distanceToSqr(tower.pos()) <= 18 * 18 && !AiWingRotation.onWing(obs, m.pos)) ready++;
+        }
+        return ready == 2;
+    }
+
     static boolean waveAtTower(AiObservation obs, AiObservation.ObjectiveView tower) {
         return incomingMinions(obs, tower.pos(), 16 * 16) > 0;
     }
@@ -846,7 +880,7 @@ public final class AiTeamCoordinator {
     private static int incomingMinions(AiObservation obs, Vec3 point, double radiusSq) {
         int count = 0;
         for (var obj : obs.objectives()) {
-            if (obj.faction() != obs.self().faction() && obj.isMinion()
+            if (obj.faction() != obs.self().faction() && obj.isMinion() && obj.health() > 0
                     && obj.pos().distanceToSqr(point) <= radiusSq) count++;
         }
         return count;
