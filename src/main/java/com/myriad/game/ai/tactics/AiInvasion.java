@@ -65,7 +65,10 @@ final class AiInvasion {
         reason = now < retry ? "retry" : "no_tactical_map";
         if (tier == AiDifficulty.EASY || now < retry || obs.scouting().brushes().isEmpty()) return null;
         boolean continuing = deadline != 0;
-        boolean free = (ordinary.call() == PlayCall.STANDARD_LANE
+        // A departing scout creates distance by design. Don't cancel that same
+        // trip just to regroup if both mid and the return corridor remain safe.
+        boolean reserve = continuing && ordinary.call() == PlayCall.REGROUP_STAGING;
+        boolean free = (ordinary.call() == PlayCall.STANDARD_LANE || reserve
                 || ordinary.call() == PlayCall.WIN_SIEGE_TOWER && obs.arena().aliveEnemyHeroCount() <= 1)
                 && !ordinary.shouldCommitAllIn()
                 && ordinary.teamPowerAdvantage() >= (continuing ? 1.0f : tier == AiDifficulty.HARD ? 1.04f : 1.10f);
@@ -115,7 +118,17 @@ final class AiInvasion {
             // A disappearing objective, late guard, or a change of priority ends
             // this attempt. Don't immediately send a replacement to the next icon.
             if (now >= deadline) reason = "timeout";
-            else if (front != null) reason = "lost_camp_or_unsafe_exit";
+            else if (front == null) reason = "stop_" + reason;
+            else if (prior.call() != PlayCall.INVADE_CAMP) reason = "expired_order";
+            else {
+                var site = tracked(obs, prior);
+                if (site == null || !site.alive() && !site.unscouted()) reason = "camp_empty";
+                else if (site.unscouted() && !scouting(prior)) reason = "lost_site";
+                else if (member(eligible, prior.junglerId()) == null) reason = "reassigned";
+                else if (!open(obs, site.pos(), obs.arena().aliveEnemyHeroCount() == 3 ? 36 : 25))
+                    reason = "contested_or_tower";
+                else reason = "guard_route_or_time";
+            }
             deadline = 0;
             retry = now + 10 * 20;
             return null;
