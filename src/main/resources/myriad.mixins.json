@@ -73,6 +73,7 @@
     "client.ClientAttackTimeMixin",
     "client.FlameHurtSoundMixin",
     "client.YikeArmPoseMixin",
+    "client.ScriptedTurnMixin",
     "client.MyriadKeyboardMixin",
     "client.MyriadMouseMixin",
     "client.MyriadMinecraftClientMixin",

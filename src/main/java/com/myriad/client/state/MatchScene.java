@@ -21,9 +21,11 @@ public final class MatchScene {
 
     private static MatchScenePayload sample;
     private static int age;
+    private static float visualTick, speed = 1;
     private static boolean fixed;
     private static Vec3 lastEye;
     private static Shot shot;
+    private static float releaseYaw = Float.NaN;
     private MatchScene() {}
 
     public static void receive(MatchScenePayload payload) {
@@ -34,6 +36,7 @@ public final class MatchScene {
             if (preparing() && Minecraft.getInstance().gui.screen() instanceof com.myriad.client.gui.choice.FirstGroupScreen hub
                     && hub.isQuick()) hub.onClose();
             clear();
+            visualTick = Math.clamp(MatchScenePayload.SCENE_TICKS - payload.remainingTicks(), 0, MatchScenePayload.SCENE_TICKS);
             MatchBgm.onScene(payload);
         }
         if (payload.stage() == Stage.CLEAR) return;
@@ -61,15 +64,19 @@ public final class MatchScene {
         return sample == null ? 0 : Math.max(preparing() ? 1 : 0, sample.remainingTicks() - age);
     }
     public static float elapsed(float partial) {
+        if (cinematic()) return Math.min(MatchScenePayload.SCENE_TICKS, visualTick + partial * speed);
         if (stage() == Stage.LIVE) return age + partial;
         return Math.clamp(MatchScenePayload.SCENE_TICKS - remainingTicks() + partial, 0, MatchScenePayload.SCENE_TICKS);
     }
     public static void clear() {
         sample = null;
         age = 0;
+        visualTick = 0;
+        speed = 1;
         fixed = false;
         shot = null;
         lastEye = null;
+        releaseYaw = Float.NaN;
     }
 
     public static void tick(Minecraft mc) {
@@ -78,7 +85,14 @@ public final class MatchScene {
             clear();
             return;
         }
-        if (!mc.isPaused()) age++;
+        if (mc.isPaused()) return;
+        age++;
+        if (cinematic()) {
+            // Keep frame boundaries continuous even when two clock samples arrive together.
+            visualTick += speed;
+            float error = MatchScenePayload.SCENE_TICKS - remainingTicks() - visualTick;
+            speed = 1 + Math.clamp(error * .1f, -.15f, .15f);
+        }
         if (stage() == Stage.LIVE && age >= 36) clear();
     }
 
@@ -87,19 +101,27 @@ public final class MatchScene {
         return (float) (x * x * (3 - 2 * x));
     }
 
-    /** A stepped Hermite track with look targets evaluated independently from camera position. */
-    private static Vec3 through(double t, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 e, Vec3 f) {
-        if (t <= 1) return a.lerp(b, smooth(t));
-        if (t <= 2) return b.lerp(c, smooth(t - 1));
-        if (t <= 3) return c.lerp(d, smooth(t - 2));
-        if (t <= 4) return d.lerp(e, smooth(t - 3));
-        return e.lerp(f, smooth(t - 4));
+    /** Adjacent segments share a velocity. Limit it to the shorter leg on tight corners. */
+    private static Vec3 tangent(Vec3 a, Vec3 b, Vec3 c) {
+        Vec3 slope = c.subtract(a).scale(.5);
+        double limit = Math.min(a.distanceTo(b), b.distanceTo(c));
+        return slope.lengthSqr() > limit * limit ? slope.normalize().scale(limit) : slope;
+    }
+
+    static Vec3 through(double t, Vec3... points) {
+        int i = Math.min((int)t, points.length - 2);
+        double u = t - i;
+        Vec3 a = points[i], b = points[i + 1];
+        Vec3 enter = i == 0 ? Vec3.ZERO : tangent(points[i - 1], a, b);
+        Vec3 exit = i + 2 == points.length ? Vec3.ZERO : tangent(a, b, points[i + 2]);
+        return a.lerp(b, u * u * (3 - 2 * u))
+                .add(enter.scale(u * (1 - u) * (1 - u))).subtract(exit.scale(u * u * (1 - u)));
     }
 
     public static Shot camera(float partial, Vec3 vanillaEye, float vanillaYaw, float vanillaPitch) {
         if (!cinematic() || fixed || !Astral.motion()) return shot = null;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || sample.fountain() == null || sample.opposite() == null)
+        if (mc.level == null || mc.player == null || !mc.player.isAlive() || sample.fountain() == null || sample.opposite() == null)
             return shot = null;
         // ClientLevel.hasChunk() is unconditionally true in 26.3. Do not mistake placeholder
         // air for a real sky, or fly over CPU-loaded terrain that has no submitted mesh yet.
@@ -152,7 +174,13 @@ public final class MatchScene {
         Vec3 delta = focus.subtract(eye);
         float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z)));
-        return shot = new Shot(eye, vanillaYaw + Mth.wrapDegrees(yaw - vanillaYaw) * blend,
+        float offset = Mth.wrapDegrees(yaw - vanillaYaw);
+        if (blend < 1) {
+            // During handoff, crossing +/-180 must not switch the side of the turn mid-blend.
+            releaseYaw = Float.isNaN(releaseYaw) ? offset : releaseYaw + Mth.wrapDegrees(offset - releaseYaw);
+            offset = releaseYaw;
+        }
+        return shot = new Shot(eye, vanillaYaw + offset * blend,
                 vanillaPitch + (pitch - vanillaPitch) * blend, fov, blend);
     }
 

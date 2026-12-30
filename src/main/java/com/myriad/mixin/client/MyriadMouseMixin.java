@@ -1,6 +1,7 @@
 package com.myriad.mixin.client;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.input.ScriptedView;
 import com.myriad.client.input.TacticalMapInput;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.platform.KeyInput;
@@ -25,10 +26,16 @@ public abstract class MyriadMouseMixin {
     // Drain each event before the next click, even for a drag and release inside a single frame.
     @Inject(method="onMove", at=@At("RETURN"))
     private void myriad$moveMapPointer(long handle, double x, double y, double dx, double dy, CallbackInfo ci) {
-        if (!TacticalMapInput.isOpen()) return;
         var mc = Minecraft.getInstance();
-        if (handle != mc.getWindow().handle() || mc.gui.screen() != null) return;
-        TacticalMapInput.move(mc, accumulatedDX, accumulatedDY);
+        if (mc.getWindow() == null || handle != mc.getWindow().handle()) return;
+        if (!ScriptedView.locksTurn()) {
+            if (!TacticalMapInput.isOpen() || mc.gui.screen() != null) return;
+            TacticalMapInput.move(mc, accumulatedDX, accumulatedDY);
+        }
+        myriad$discardTurn();
+    }
+
+    private void myriad$discardTurn() {
         accumulatedDX = accumulatedDY = 0;
         smoothTurnX.reset();
         smoothTurnY.reset();
@@ -36,13 +43,10 @@ public abstract class MyriadMouseMixin {
 
     @Inject(method="turnPlayer",at=@At("HEAD"),cancellable=true)
     private void myriad$radialWheelCursor(double dt, CallbackInfo ci) {
-        if (com.myriad.client.state.MatchScene.cinematic() || TacticalMapInput.isOpen()
+        if (ScriptedView.locksTurn() || TacticalMapInput.isOpen()
                 || com.myriad.client.gui.lobby.TacticalSupplyWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)
                 || com.myriad.client.gui.lobby.TeamSignalWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)) {
-            accumulatedDX = 0.0;
-            accumulatedDY = 0.0;
-            smoothTurnX.reset();
-            smoothTurnY.reset();
+            myriad$discardTurn();
             ci.cancel();
         }
     }
