@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.myriad.client.ClientDataHolder;
@@ -530,11 +532,11 @@ public final class QianyaHeldView {
         if (mc.level == null || mc.player == null || !ClientDataHolder.modEnabled()
                 || arm != state.mainArm || !item.is(ModItems.QIANYA.get())
                 || !(state instanceof AvatarRenderState avatar)
-                || !(mc.level.getEntity(avatar.id) instanceof LivingEntity actor)) {
+                || !(HeroStage.actor(avatar) instanceof LivingEntity actor)) {
             return false;
         }
         if (state.isInvisible || avatar.isSpectator
-                || (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id))) {
+                || (actor != mc.player && !HeroStage.isPreview(avatar) && !FogOfWarClient.shouldRenderPlayer(avatar.id))) {
             return true;
         }
 

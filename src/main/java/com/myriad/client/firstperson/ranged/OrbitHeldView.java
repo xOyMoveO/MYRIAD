@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.ranged;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.myriad.client.ClientDataHolder;
@@ -429,7 +431,7 @@ public final class OrbitHeldView {
             return false;
         }
         var mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(avatar.id) instanceof AbstractClientPlayer actor)
+        if (mc.level == null || !(HeroStage.actor(avatar) instanceof AbstractClientPlayer actor)
                 || !actor.isAlive()) {
             return false;
         }

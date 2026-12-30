@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.hand;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.client.ClientDataHolder;
@@ -249,8 +251,8 @@ public final class SulanHeldView {
         var mc = Minecraft.getInstance();
         if (!(s instanceof AvatarRenderState a) || a.isSpectator || a.isInvisible || mc.level == null
                 || !ClientDataHolder.modEnabled() || !s.getMainHandItemStack().is(ModItems.FENGREN.get())
-                || !(mc.level.getEntity(a.id) instanceof AbstractClientPlayer p) || !p.isAlive()
-                || (p != mc.player && !FogOfWarClient.shouldRenderPlayer(a.id))) {
+                || !(HeroStage.actor(a) instanceof AbstractClientPlayer p) || !p.isAlive()
+                || (p != mc.player && !HeroStage.isPreview(a) && !FogOfWarClient.shouldRenderPlayer(a.id))) {
             return null;
         }
         return p;
@@ -437,7 +439,7 @@ public final class SulanHeldView {
         SulanBladeDetails.submit(p, item, stack, out, light, itemPose, null, f,
                 f.clock(), false, left, !p.getOffhandItem().isEmpty(), distance);
 
-        if (distance <= 32.0 && ClientPreferences.Option.SULAN_COSMETICS.on()) {
+        if (!HeroStage.isPreview(a) && distance <= 32.0 && ClientPreferences.Option.SULAN_COSMETICS.on()) {
             submitCosmetics(model, p, f, stack, out, light, distance);
         }
         return true;

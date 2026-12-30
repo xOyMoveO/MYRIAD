@@ -157,7 +157,8 @@ public final class HeroStageGarb {
                 kit.part(model.body, "crest", 0.5f, 2.5f + bob * 0.5f, 4.75f, 0.06f, 0f, sway * 0.5f, 1f, 1f);
                 kit.part(model.body, "haori", 0f, 9.5f, 2.25f, 0.08f + sway * 0.5f, 0f, sway * 0.3f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
-                // Hip scabbard accompanying Shuo's blade
+                // The live hand renderer supplies both parts in the lobby.
+                if (HeroStage.actor(avatar) != null) return false;
                 stack.pushPose();
                 try {
                     stack.mulPose(ShuoHeldView.mount(arm, t, false, true));
@@ -257,34 +258,6 @@ public final class HeroStageGarb {
             }
         }
         return false;
-    }
-
-    /** True for heroes whose 3D garb already encloses torso and legs completely (no leather under-armor needed). */
-    public static boolean hasFullBodyGarb(CharacterType hero) {
-        return hero == CharacterType.HUZUO || hero == CharacterType.QINUO
-                || hero == CharacterType.YINZHE || hero == CharacterType.JIE;
-    }
-
-    /** Primary & secondary outfit colors for tailored hero chest/leggings/boots armor in previews. */
-    public static int[] outfitColors(CharacterType hero) {
-        return switch (hero) {
-            case TIANXING -> new int[]{0x243366, 0x1A254B, 0x181F3A};
-            case HANZE -> new int[]{0x2E5378, 0x203A56, 0x1A2C42};
-            case QINGLUO -> new int[]{0x386648, 0x284D38, 0x253B2C};
-            case XUANCHEN -> new int[]{0x2C313A, 0x1E222A, 0x1A1D24};
-            case FENJUE -> new int[]{0x4A2220, 0x2F1B1C, 0x261718};
-            case YINGXIAO -> new int[]{0x2A2044, 0x1C1630, 0x161224};
-            case SULAN -> new int[]{0x2F6C68, 0x255352, 0x213E40};
-            case LINGYUAN -> new int[]{0x2E5D5B, 0x224648, 0x1C3438};
-            case CHIXIAO -> new int[]{0x6D2322, 0x3D1C1E, 0x2B181A};
-            case YUNSHENG -> new int[]{0x3E6860, 0x2F4E4B, 0x293F3E};
-            case KEHENG -> new int[]{0x2A4754, 0x213542, 0x1C2833};
-            case SHUO -> new int[]{0x22304C, 0x192338, 0x161D2C};
-            case RIVET -> new int[]{0x484F5A, 0x343A44, 0x3F3326};
-            case LUOXIA -> new int[]{0x683033, 0x452227, 0x2F1D21};
-            case CENDU -> new int[]{0x264D63, 0x1D394A, 0x182B38};
-            default -> new int[]{0x26344A, 0x1C2638, 0x171F2E};
-        };
     }
 
     private static void shoulders(Kit kit, PlayerModel model, float armOffset, float armWidth) {

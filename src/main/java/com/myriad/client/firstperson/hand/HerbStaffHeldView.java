@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.hand;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.firstperson.hand.HerbStaffPoseTracker.Action;
@@ -413,7 +415,7 @@ public final class HerbStaffHeldView {
         if (!(state instanceof AvatarRenderState avatar)) return false;
         var level = Minecraft.getInstance().level;
         if (level == null) return false;
-        var entity = level.getEntity(avatar.id);
+        var entity = HeroStage.actor(avatar);
         if (!(entity instanceof LivingEntity actor) || !actor.getMainHandItem().is(ModItems.QINGLUO_STAFF.get())) {
             return false;
         }

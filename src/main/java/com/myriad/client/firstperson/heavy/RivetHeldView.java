@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.heavy;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.firstperson.heavy.RivetThirdPersonPose.KeyPose;
@@ -274,8 +276,8 @@ public final class RivetHeldView {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || !ClientDataHolder.modEnabled() || arm != state.mainArm
                 || !item.is(ModItems.RIVET_HAMMER.get()) || !(state instanceof AvatarRenderState avatar)
-                || !(mc.level.getEntity(avatar.id) instanceof LivingEntity actor)) return false;
-        if (state.isInvisible || avatar.isSpectator || actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return true;
+                || !(HeroStage.actor(avatar) instanceof LivingEntity actor)) return false;
+        if (state.isInvisible || avatar.isSpectator || actor != mc.player && !HeroStage.isPreview(avatar) && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return true;
         double distance = mc.player.distanceToSqr(actor);
         // Dynamic hydraulic magnetic pack & industrial cosmetics are now rendered by HeroGarbRenderer (toggled by RIVET_COSMETICS).
         if (!actor.getOffhandItem().isEmpty()) return false;

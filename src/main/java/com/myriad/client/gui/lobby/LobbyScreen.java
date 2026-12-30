@@ -82,7 +82,7 @@ public final class LobbyScreen extends PanelScreen {
         savedUntil=MenuMotion.nowMs()+2200;
         model=true;
         zoom=1;
-        stage.play(false);
+        stage.skip();
         LobbyClient.send("showcase",hero.getId());
         return true;
     }
@@ -94,7 +94,7 @@ public final class LobbyScreen extends PanelScreen {
     }
     private void perform() {
         model=true;
-        stage.play(true);
+        stage.perform();
         InterfaceAudio.showcase(journal.showcase().getId());
     }
     @Override public void removed() {
@@ -406,7 +406,7 @@ public final class LobbyScreen extends PanelScreen {
             int sh=(int)Math.round(high*zoom);
             int sy=nav+12+(high-sh)/2;
             if(PageArt.lightweight()) stage.drawStill(g,hero,mid-sw/2,sy,sw,sh);
-            else stage.draw(g,hero,mid-sw/2,sy,sw,sh);
+            else stage.showcase(g,hero,mid-sw/2,sy,sw,sh);
         }
         g.fillGradient(0,foot-64,width,height,0x00051427,0xf8051427);
         var role=label(AiHeroPool.roleOf(hero).name()).copy().append("  ·  ").append(label(HeroFilters.difficulty(hero)));

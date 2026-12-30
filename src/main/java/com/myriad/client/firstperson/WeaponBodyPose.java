@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.myriad.client.firstperson.ranged.KehengView;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.render.FogOfWarClient;
@@ -275,7 +277,7 @@ public final class WeaponBodyPose {
     public static void pose(HumanoidModel<?> model, HumanoidRenderState state) {
         var level=Minecraft.getInstance().level;
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
-                || !(level.getEntity(avatar.id) instanceof LivingEntity actor) || !visible(actor))return;
+                || !(HeroStage.actor(avatar) instanceof LivingEntity actor) || !HeroStage.isPreview(state) && !visible(actor))return;
         var held=actor.getMainHandItem();
         if (held.is(ModItems.LEITINGJIAN.get()) && ClientDataHolder.modEnabled()) {
             com.myriad.client.firstperson.blade.ThunderBladeHeldView.pose(model, state, actor);

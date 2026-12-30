@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.heavy;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.client.ClientDataHolder;
@@ -564,11 +566,11 @@ public final class FlameHeldView {
             return false;
         }
         var mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(avatar.id) instanceof AbstractClientPlayer actor)
+        if (mc.level == null || !(HeroStage.actor(avatar) instanceof AbstractClientPlayer actor)
                 || !actor.isAlive()) {
             return false;
         }
-        if (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return false;
+        if (actor != mc.player && !HeroStage.isPreview(avatar) && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return false;
 
         int heat = actor == mc.player
                 ? ClientDataHolder.syncedCounter(FurnaceHeat.STATE_KEY)
@@ -580,7 +582,7 @@ public final class FlameHeldView {
         GarbDirective dir = FlameDaoPoseTracker.garbDirective(snap);
 
         double distance = mc.player == null ? 0.0 : mc.player.distanceTo(actor);
-        if (parent instanceof PlayerModel playerModel && distance <= 32.0
+        if (!HeroStage.isPreview(avatar) && parent instanceof PlayerModel playerModel && distance <= 32.0
                 && ClientPreferences.Option.FENJUE_COSMETICS.on()) {
             submitCosmetics(playerModel, avatar, actor, heat, dir, stack, collector, light, reduced);
         }

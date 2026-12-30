@@ -40,10 +40,17 @@ final class ShowcaseDrawer extends PanelScreen {
     @Override public void tick() {
         if(dirty) {dirty=false; offset=0; rebuildWidgets();}
     }
+    @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean twice) {
+        if (super.mouseClicked(event, twice)) return true;
+        if (event.button() != 0 || event.y() >= y || Math.abs(event.x() - width / 2.0) > y / 2.0) return false;
+        stage.perform();
+        return true;
+    }
+
     private void preview(CharacterType next) {
         selection=next;
         locate=true;
-        stage.play(false);
+        stage.perform();
         InterfaceAudio.showcase(next.getId());
         failed=false;
         rebuildWidgets();
@@ -121,7 +128,7 @@ final class ShowcaseDrawer extends PanelScreen {
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
         art.draw(g,width,height,PageArt.Theme.HERO);
-        stage.draw(g,selection,width/2-y/2,0,y,y);
+        stage.showcase(g,selection,width/2-y/2,0,y,y);
         int room=Math.max((w-y)/2, Math.min(w/3,132));
         if(room>40) {
             g.fillGradient(x+3,6,x+room,78,0xcd07172b,0x6007172b);

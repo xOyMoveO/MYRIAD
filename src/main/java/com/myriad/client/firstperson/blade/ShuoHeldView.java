@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.blade;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.myriad.client.firstperson.blade.ShuoHeldView;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.render.FogOfWarClient;
@@ -28,8 +30,8 @@ public final class ShuoHeldView {
         if(mc.level==null||!ClientDataHolder.modEnabled()||!(state instanceof AvatarRenderState avatar)||state.isInvisible||avatar.isSpectator)return false;
         var main=state.getMainHandItemStack();
         if(!main.is(ModItems.SHUO_SWORD.get()))return false;
-        if(!(mc.level.getEntity(avatar.id) instanceof LivingEntity entity))return false;
-        if(!FogOfWarClient.shouldRenderPlayer(avatar.id)&&(mc.player==null||mc.player.getId()!=avatar.id))return true;
+        if(!(HeroStage.actor(avatar) instanceof LivingEntity entity))return false;
+        if(!HeroStage.isPreview(avatar) && !FogOfWarClient.shouldRenderPlayer(avatar.id)&&(mc.player==null||mc.player.getId()!=avatar.id))return true;
         if(arm!=state.mainArm)return false; // real offhand stays in its original hand
         boolean drawn=ShuoWeaponState.drawn(main);
         float partial=state.ageInTicks-(float)Math.floor(state.ageInTicks);
