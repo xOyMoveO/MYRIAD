@@ -158,6 +158,9 @@ def main():
             scene.pose(pilot, command, .5, 36, 6)
             key("e")
             scene.wait_state(pilot, lambda st: st["qinuo"]["mode"] == 2, "Chongming takeover")
+            # The first event after leaving a screen can be consumed by MouseHandler.ignoreFirstMove.
+            scene.native(pilot, kind="look", dx=0, dy=0)
+            time.sleep(.10)
             scene.native(pilot, kind="look", dx=-433, dy=-60)
             scene.wait_state(pilot, lambda st: abs(st["viewYaw"] + 29) < 2, "turn turret toward target")
             sniper = take("sniper", lambda: key("q"))
