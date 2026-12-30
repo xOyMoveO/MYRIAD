@@ -122,6 +122,17 @@ final class AiTeamOrders {
         return active.size() != before;
     }
 
+    /** A lookout on a separate planning phase may have less time than the clear.
+     * Request one early evaluation, subject to the same report horizon as offer(). */
+    boolean pendingCover(MatchSeat seat, AiObservation local, long now) {
+        var plan = latest.plan();
+        if (plan.call() != AiTeamCoordinator.PlayCall.INVADE_CAMP || !seat.playerId().equals(plan.flankerId())
+                || plan.computedTick() >= now || now - plan.computedTick() > 8) return false;
+        var personal = reports.get(seat.seatIndex());
+        return personal != null && personal.player.equals(seat.playerId()) && personal.first < plan.computedTick()
+                && personal.includedIn == plan.computedTick() && latest.valid(local, now);
+    }
+
     Revision offer(MatchSeat seat, AiObservation local, long now) {
         if (!seat.playerId().equals(local.self().playerId()) || seat.faction() != local.self().faction()) {
             return Revision.NONE;

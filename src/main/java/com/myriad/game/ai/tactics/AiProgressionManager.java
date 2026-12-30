@@ -58,7 +58,7 @@ public final class AiProgressionManager {
     private BuildAdaptation.Focus focus = BuildAdaptation.Focus.STANDARD;
     private int observedArmor;
     private final com.myriad.character.BuildOrder[] paths = new com.myriad.character.BuildOrder[3];
-    final boolean alternate;
+    private final boolean alternate;
     private final HeroBuild selectedBuild;
     private final List<String> unlockOrder;
     private final List<String> upgradeOrder;

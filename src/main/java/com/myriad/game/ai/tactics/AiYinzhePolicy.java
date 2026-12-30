@@ -42,14 +42,14 @@ final class AiYinzhePolicy extends AiHeroPolicy {
         boolean peel = c.micro() != null && c.micro().stance() == Stance.PEEL_ALLY;
         boolean shell = data.getBuff("yz_shell") > 0;
         boolean jump = hints.venomJump() && c.obs().tick() > lastLeap;
-        boolean leapReady = !c.alternate() && c.ready(2) && (self.skillReady(2) || jump);
+        boolean leapReady = !c.majorB() && c.ready(2) && (self.skillReady(2) || jump);
         boolean thrust = data.getBuff("yz_chain") > 0;
         if (data.getBuff("yz_hook") > 0) {
             if (pulling && (!c.retreat() || d > 4)) return c.enemy() ? track(HOOK_SPEED) : idle();
             return custom(RELEASE_W, null);
         }
 
-        if (c.alternate() && c.ready(2)) {
+        if (c.majorB() && c.ready(2)) {
             // Preserve an intact shell for its natural explosion. Shed it only to break a slow.
             if (shell && !easy && c.retreat() && AbilityRuntime.isSlowed(c.player())) return cast(2);
             if (!shell && (c.incoming() || c.enemy() && d <= 4.8 && (peel || c.commit() || self.hpRatio() < .68))) {
@@ -76,11 +76,11 @@ final class AiYinzhePolicy extends AiHeroPolicy {
         float hp = (c.focus().lastKnownHp + c.focus().lastKnownShield) / Math.max(1, c.focus().lastKnownMaxHp);
         boolean secure = c.focus().crowdControlled || c.focus().lastKnownVel.horizontalDistanceSqr() < .018;
         if (c.ready(3)) {
-            if (!c.alternate() && (prompt & 8) != 0 && d <= (secure ? 4.8 : 4.2)
+            if (!c.ultimateB() && (prompt & 8) != 0 && d <= (secure ? 4.8 : 4.2)
                     && (mature || transforming || hp < .36 || deep && (easy || hp < .64 || peel))) {
                 return shot(3, 0);
             }
-            if (c.alternate() && d <= 5.7 && (peel || c.commit()) && (data.getBuff("yz_power") >= 30
+            if (c.ultimateB() && d <= 5.7 && (peel || c.commit()) && (data.getBuff("yz_power") >= 30
                     || self.hpRatio() < .64 || c.obs().visibleEnemies().size() >= 2)) return cast(3);
         }
 
@@ -88,7 +88,7 @@ final class AiYinzhePolicy extends AiHeroPolicy {
             return shot(1, HOOK_SPEED);
         }
         if (tap && (transforming || hp < .18 || layers >= 5 && self.hpRatio() < .54
-                || c.alternate() && mature && !peel)) return shot(1, 0);
+                || c.ultimateB() && mature && !peel)) return shot(1, 0);
         // Completing the fourth strike restores health. Don't interrupt it for an ordinary gap closer.
         if (!easy && d < 2.9 && data.getBuff("yz_stage") == 3 && c.player().getAttackStrengthScale(.5f) >= 1) {
             return basic(0);
@@ -98,7 +98,8 @@ final class AiYinzhePolicy extends AiHeroPolicy {
             Vec3 toward = c.aim().subtract(self.pos()).multiply(1, 0, 1).normalize();
             if (thrust && c.ready(0) && d <= 4.2 && c.safe(self.pos().add(toward.scale(4)))) return shot(0, 0);
             double leap = jump ? 3 : deep ? 7 : 5;
-            if (leapReady && d <= leap + .2 && (d > 3.2 || mature || hp < .27)
+            boolean isolated = AiCasterTargeting.nearby(c, c.focus().lastKnownPos, 7) <= 1;
+            if (leapReady && (peel || isolated || c.alliedFollowUp(c.focus().lastKnownPos)) && d <= leap + .2 && (d > 3.2 || mature || hp < .27)
                     && c.safe(self.pos().add(toward.scale(leap)))) return shot(2, 0);
         }
         if (tap && layers >= (easy ? 3 : 5) && !deep && !c.ready(3) && self.hpRatio() < .73) {
@@ -109,7 +110,7 @@ final class AiYinzhePolicy extends AiHeroPolicy {
 
     @Override void accepted(Context c, Plan p) {
         if (p.slot() == 1) pulling = p.speed() > 0;
-        if (p.slot() == 2 && !c.alternate()) lastLeap = c.now();
+        if (p.slot() == 2 && !c.majorB()) lastLeap = c.now();
     }
 
     @Override boolean custom(Context c, AiActionGateway actions, int code) {

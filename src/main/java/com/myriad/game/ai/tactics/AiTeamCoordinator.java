@@ -96,6 +96,10 @@ public final class AiTeamCoordinator {
         if (group != null && group.match.equals(seat.matchId())) group.leave(seat);
     }
 
+    static boolean pendingCover(MatchSeat seat, AiObservation local, long now) {
+        return seat != null && seat.difficulty() == AiDifficulty.HARD && group(seat).pendingCover(seat, local, now);
+    }
+
     static AiTeamOrders.Revision decision(AiObservation obs, MatchSeat seat, long now) {
         if (obs == null || seat == null || !seat.isAi() || seat.difficulty() == AiDifficulty.EASY) {
             return AiTeamOrders.Revision.NONE;

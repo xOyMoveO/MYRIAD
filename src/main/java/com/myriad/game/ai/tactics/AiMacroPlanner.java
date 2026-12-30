@@ -138,9 +138,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     public AiTeamCoordinator.TeamPlan teamPlan() { return adopted.plan(); }
 
     /** Personal safety can revoke an accepted call on the normal tactical clock, even if
-     * long-horizon planning was deferred. A newer team proposal alone is never an interrupt. */
+     * long-horizon planning was deferred. A short lookout window may advance the next evaluation. */
     @Override
     public boolean interrupt(AiObservation obs, long now) {
+        if (lastPlan.directive() == Directive.HOLD_MID_LANE && lastPlan.origin() == Origin.AUTONOMOUS
+                && !recoveringToFountain && !disengaging && adopted.plan().call() != AiTeamCoordinator.PlayCall.INVADE_CAMP
+                && AiTeamCoordinator.pendingCover(publisher, obs, now)) return true;
         if (mapOrders.changed(lastPlan.origin() == Origin.MAP_ORDER, now)) return true;
         if (ambush.active() && ambush.interrupt(obs, now)) return true;
         if (committedGoal != null && !obs.scouting().brushes().isEmpty()

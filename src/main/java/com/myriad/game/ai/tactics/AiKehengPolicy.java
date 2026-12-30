@@ -53,27 +53,32 @@ final class AiKehengPolicy extends AiHeroPolicy {
         boolean inside = KehengTimeFields.isPositionSlowedByOwner(c.player(), foe.lastKnownPos, c.now());
 
         if (c.ready(3)) {
-            if (c.alternate() && range <= BeyondOneSecondSkill.RANGE + 1 && !finish
+            if (!c.ultimateB() && range <= BeyondOneSecondSkill.RANGE + 1 && !finish
                     && (crowded || peel || counter && incoming)) {
                 Vec3 center = impact(c, 8);
                 if (peel || incoming) center = center.lerp(self.pos(), .24);
                 return aim(3, within(c, center, BeyondOneSecondSkill.RANGE - .5));
             }
             // The corridor locks at the start of a sixteen-tick tell. Avoid firing across a runner.
-            if (!c.alternate() && range <= 13.5 && (foe.crowdControlled || counter || inside || finish)
+            if (c.ultimateB() && range <= 13.5 && (foe.crowdControlled || counter || inside || finish)
                     && (foe.crowdControlled || counter || easy || slowCrossing(c))
                     && (finish || counter || crowded || inside && range > basicRange(c))) {
                 return shot(3, 0).move(MoveInput.NONE);
             }
         }
         if (c.ready(2) && (self.manaRatio() > .25f || peel || incoming)) {
-            if (c.alternate()) {
+            if (c.majorB()) {
                 // Recasting this ability destroys the travelling field, including its shield window.
                 if (!KehengTimeFields.following(c.player()) && (range < 4.5
                         || incoming || range < 6.8 && c.commit() && c.ready(1))) return cast(2);
             } else if (!inside && range <= DelayedBoundarySkill.RANGE + .8 && (!finish || peel || counter)) {
                 Vec3 center = impact(c, 6);
-                if (range > 3.5) center = center.lerp(self.pos(), .14);
+                if (peel && c.micro().protectAllyId() != null) {
+                    for (var ally : c.obs().allies()) {
+                        if (ally.alive() && ally.id().equals(c.micro().protectAllyId())
+                                && ally.pos().distanceToSqr(center) <= 36) center = center.lerp(ally.pos(), .35);
+                    }
+                } else if (range > 3.5) center = center.lerp(self.pos(), .14);
                 return aim(2, within(c, center, DelayedBoundarySkill.RANGE - .45));
             }
         }
@@ -115,7 +120,7 @@ final class AiKehengPolicy extends AiHeroPolicy {
             if (safeStep(c, away)) return aim(1, self.eyePos().add(away.scale(5))).move(MoveInput.NONE);
         }
         if (c.ready(2) && c.distance() < 6) {
-            if (!c.alternate()) return aim(2, self.pos().add(away));
+            if (!c.majorB()) return aim(2, self.pos().add(away));
             if (!KehengTimeFields.following(c.player())) return cast(2);
         }
         return c.ready(0) && c.enemy() ? shot(0, DelayedNeedleSkill.BASE_SPEED) : idle();
