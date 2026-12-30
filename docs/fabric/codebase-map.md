@@ -41,7 +41,7 @@
 | `client/hud/` | 技能分行与术语解释见 `SkillTextFormatter`、`TermHints`。战斗 HUD 与布局查 `HudOverlay`、`BattleScore`、`HurtArcs`、`TacticalBeltOverlay`、`RealmLocationHud` |
 | `client/overlay/` | 战术地图 `TacticalMapOverlay`、信号 `SignalGuidance`、击杀播报 `KillAnnouncementOverlay` 与战绩 `MatchTabOverlay` |
 | `client/gui/` | 训练、补给、个人设置 `ClientOptionsScreen`、地图设置 `MapOptionsScreen` 与赛后结算 `MatchResultsScreen` |
-| `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown` |
+| `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown`。单人存档与内置双地图创建查 `WorldBrowser`、`WorldPresets` 和 `BundledWorld` |
 | `client/gui/polish/` | 万象面板 `PanelScreen`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。战术腰带与双生轮盘见 `TacticalSupplyWheel` 和 `TwinWheel`。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，逐笔执行见 `BuildApplication`，单按打开与双击直接应用见 `HubBinding` |
@@ -78,7 +78,7 @@
 | `client/gui/lobby/` | AI 席位编辑与图鉴检查，查 `AiEditorCapture`、`ArchiveDiagramChecks`。大厅展示首帧与换角见 `LobbyModelChecks` |
 | `client/hud/` | `XpArcChecks` 核对经验弧批处理的顶点、颜色和绘制次序 |
 | `client/audio/` | `PanelAudioChecks` 核对显式界面声音路由、优先级和去重 |
-| `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（WorldLibraryChecks） |
+| `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（`WorldLibraryChecks`），内置地图、同名创建与异常归档检查（`BundledWorldChecks`） |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查。长矛双掌净空查 `CenduGripChecks`，听虚·界一三人称 30/60/120 fps 运动学、连续性、镜像与顿挫围栏见 `JieMotionChecks` |
 | `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |
 

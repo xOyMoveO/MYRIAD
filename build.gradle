@@ -175,7 +175,18 @@ tasks.withType(ProcessResources).configureEach {
     filesMatching('fabric.mod.json') { expand version: project.version, mod_license: project.mod_license }
 }
 tasks.named('jar') { archiveFileName = "${project.mod_name}.jar" }
-tasks.named('processResources') { from('LICENSE') }
+tasks.named('processResources') {
+    from('LICENSE')
+    // Use the same cleaned release for development runs and the distributable JAR.
+    def world = file('maps/duel-arena/star-dome-3v3-1v1.zip')
+    def manifest = file('maps/duel-arena/release.json')
+    from([world, manifest]) { into 'myriad/worlds' }
+    doFirst {
+        def release = new groovy.json.JsonSlurper().parse(manifest, 'UTF-8')
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(world.bytes).encodeHex().toString()
+        if (digest != release.zipSha256) throw new GradleException("World archive does not match ${manifest}")
+    }
+}
 tasks.named('sourcesJar') { from('LICENSE') }
 
 // dev-session owns the lifetime of detached JVMs. Propagate its ID through the Gradle daemon.
