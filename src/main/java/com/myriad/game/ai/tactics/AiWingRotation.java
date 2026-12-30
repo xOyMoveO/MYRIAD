@@ -125,7 +125,10 @@ final class AiWingRotation {
                 int bestLevel = m.level();
                 if (coveredPair) for (var ally : team) bestLevel = Math.max(bestLevel, ally.level());
                 score += Math.min(2, bestLevel - m.level()) * .16;
-                score += m.hpRatio() * .25 + (camp.alive() ? .18 : 0) - walk / (coveredPair ? 260 : 100)
+                // The elapsed-wave estimate has already priced both legs. Apply the
+                // same residual distance cost to a covered medium clear and a pair.
+                boolean coveredMedium = deep && type.isMediumMonster();
+                score += m.hpRatio() * .25 + (camp.alive() ? .18 : 0) - walk / (coveredPair || coveredMedium ? 260 : 100)
                         + (m.id().equals(prior) ? .5 : 0) - AiTeamCoordinator.roamRank(m.role()) * .10;
                 if (best == null || score > best.score || score == best.score && m.id().compareTo(best.member.id()) < 0)
                     best = new Trip(m, camp, score);
@@ -204,12 +207,16 @@ final class AiWingRotation {
         return false;
     }
 
-    /** A short finish at a visible, already injured camp. Never start another trip
-     * on this exception. An urgent fight within support range still takes priority. */
-    static boolean canFinish(AiObservation obs, CampView camp) {
+    /** Finish an injured monster, or its visible neighbour as the first wave leaves
+     * base. Never leave lane on this exception. A reachable rescue takes priority. */
+    static boolean canFinish(AiObservation obs, CampView camp, boolean partner) {
         var self = obs.self();
+        long sinceWave = obs.arena().matchElapsedTicks() - obs.arena().tempo().firstWaveTicks();
+        boolean openingPair = partner && sinceWave <= 8 * 20 && self.hpRatio() >= .65
+                && camp != null && !AiInvasion.enemySide(obs, camp.marker())
+                && !AiTeamCoordinator.isHeavyCamp(camp.typeId());
         if (camp == null || !camp.alive() || camp.entityId() == null || camp.riftCrab()
-                || camp.health() <= 0 || camp.health() > camp.maxHealth() * .65
+                || camp.health() <= 0 || !openingPair && camp.health() > camp.maxHealth() * .65
                 || self.hpRatio() < .45 || self.pos().distanceToSqr(camp.pos()) > 12 * 12
                 || obs.nearDanger(self.pos(), 1) || obs.nearDanger(camp.pos(), 1)
                 || countNearbyActiveEnemies(obs, camp.pos(), 16) != 0

@@ -418,7 +418,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 && teamPlan.call() != AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
                 && gameTime - committedSinceTick <= MAX_CAMP_COMMIT_TICKS) {
             var camp = findTrackedCamp(obs, committedCampId, committedGoal);
-            if (AiWingRotation.canFinish(obs, camp)) {
+            if (AiWingRotation.canFinish(obs, camp, checkingPartner)) {
                 if (finishUntil < 0) finishUntil = gameTime + 6 * 20;
                 if (gameTime < finishUntil) {
                     committedGoal = camp.pos();
@@ -922,7 +922,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         AiObservation.CampView partner = checkingPartner || target != null && AiTeamCoordinator.isHeavyCamp(target.typeId())
                 ? null : findAdjacentPairedCamp(obs, target == null ? committedGoal : target.marker(), committedCampId, now);
         if (partner != null && self.hpRatio() >= 0.45f
-                && (obs.scouting().brushes().isEmpty() || !AiWingRotation.mustReturn(obs, partner.pos()))) {
+                && (obs.scouting().brushes().isEmpty() || !AiWingRotation.mustReturn(obs, partner.pos())
+                    || AiWingRotation.canFinish(obs, partner, true))) {
             return commitCamp(partner.spawnPointId(), partner.pos(), partner.respawnAtTick(), now, "committed_camp_chain");
         }
         clearCommitment();

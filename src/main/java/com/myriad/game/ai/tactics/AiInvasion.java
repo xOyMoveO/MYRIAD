@@ -69,10 +69,15 @@ final class AiInvasion {
         // A departing scout creates distance by design. Don't cancel that same
         // trip just to regroup if both mid and the return corridor remain safe.
         boolean reserve = continuing && ordinary.call() == PlayCall.REGROUP_STAGING;
+        // Crossing the edge of direct sight rounds enemy health up to full.
+        // Tolerate a small change in the estimate only on an existing solo trip.
+        // A lost contact or danger on either route still cancels immediately.
+        float required = continuing ? (prior.flankerId() == null ? .95f : 1.0f)
+                : tier == AiDifficulty.HARD ? 1.04f : 1.10f;
         boolean free = (ordinary.call() == PlayCall.STANDARD_LANE || reserve
                 || ordinary.call() == PlayCall.WIN_SIEGE_TOWER && obs.arena().aliveEnemyHeroCount() <= 1)
                 && !ordinary.shouldCommitAllIn()
-                && ordinary.teamPowerAdvantage() >= (continuing ? 1.0f : tier == AiDifficulty.HARD ? 1.04f : 1.10f);
+                && ordinary.teamPowerAdvantage() >= required;
         reason = ordinary.shouldCommitAllIn() ? "fight"
                 : ordinary.call() != PlayCall.STANDARD_LANE ? ordinary.call().name() : "strength";
         Vec3 front = free ? coveredFront(obs, team, now, continuing) : null;
