@@ -20,7 +20,7 @@ public final class SpiritVfxGeometry {
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         var b=new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
         Vec3 at=p.from(),end=p.to(),f=direction(at,end),s=side(f),up=s.cross(f).normalize();
-        double r=Math.max(.12,p.radius()),t=b.progress,clock=p.started()+(double)age;
+        double r=Math.max(.12,p.radius()),t=b.progress,clock=b.clock;
         // Four cells at three quarters of a frame per tick. A 120-tick wrap would skip two cells.
         int k=reduced ? 0 : (int)Math.floor(clock*.75 % 4);
         switch(p.kind()) {

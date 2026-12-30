@@ -34,7 +34,7 @@ public final class OperaGeometry {
         up = side.cross(f).normalize();
         r = p.radius();
         t = mesh.progress;
-        clock = (double)p.started() + age;
+        clock = mesh.clock;
         cell = low ? 0 : (int)(Math.floor(clock/2) % 4);
         step = Math.min(3, (int)(t*4));
     }

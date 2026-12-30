@@ -16,10 +16,10 @@ public final class WindVfxGeometry {
         g.bladeArc(at.add(0,.015,0),radius,spin+Math.PI,Math.PI*.8,radius*.25,.14,0xA3D6C3,0x245B56);
     }
     private static void feather(AbilityMeshBuilder g,Vec3 at,Vec3 forward,Vec3 across,double length,double width){
-        g.frame(at,forward,across,length,width*1.8,WIND_HD_FEATHER,(int)g.age/2,.98);
+        g.frame(at,forward,across,length,width*1.8,WIND_HD_FEATHER,(int)(g.clock/2%4),.98);
         Vec3 airy=at.subtract(forward.scale(length*.31)).add(forward.cross(across).normalize().scale(.018));
         g.frame(airy,forward,across,length*1.15,width*1.97,
-                WIND_HD_FILAMENTS,(int)(g.age*.62)+1,.82);
+                WIND_HD_FILAMENTS,(int)(g.clock*.62%4)+1,.82);
     }
     private static void cut(AbilityMeshBuilder g,Vec3 at,Vec3 d,Vec3 across,double length,double width,double phase){
         Vec3 normal=d.cross(across).normalize();
@@ -138,7 +138,7 @@ public final class WindVfxGeometry {
     public static List<AbilityVfxGeometry.Quad> build(AbilityVfxPayload p,float age,boolean reduced){
         var g=new AbilityMeshBuilder(p,age,reduced);Vec3 at=p.from(),end=p.to(),d=direction(at,end),s=side(d),v=s.cross(d).normalize();
         double r=Math.max(.08,p.radius()),yaw=Math.atan2(d.z,d.x);
-        double clock=p.started()+(double)age;
+        double clock=g.clock;
         switch(p.kind()){
             case FLIGHT -> {
                 if(at.distanceToSqr(end)<1E-8)break;
@@ -521,7 +521,7 @@ public final class WindVfxGeometry {
                 if(warning){g.decal(at.add(0,.015,0),r*.75,WIND_COMPASS,0xFFFFFF,.5);break;}
                 if(p.variant()==3){ // Enemy mark is above the feet, not an implied large damage field.
                     g.plane(at.add(0,.8,0),s,UP,.3,.4,WIND_COMPASS,0xFFFFFF,.96);
-                    rotor(g,at.add(0,.12,0),Math.min(r,.6),age*.035);
+                    rotor(g,at.add(0,.12,0),Math.min(r,.6),clock*.035);
                 }else if(p.variant()==4&&p.angle()==360){
                     // Battlefield Wind Eye: hollow ring exposing floor; subtle rotating feather shards (reduced keeps clean ring)
                     g.ring(at.add(0,.02,0),r*.88,.045,0xF1F5EA,.75);
@@ -535,10 +535,10 @@ public final class WindVfxGeometry {
                 }else{
                     int n=reduced?3:4;
                     for(int i=0;i<n;i++){
-                        double a=i*Math.PI*2/n+age*.012;Vec3 point=circle(at,r*.82,a,.55+.12*Math.sin(age*.15+i));
+                        double a=i*Math.PI*2/n+clock*.012;Vec3 point=circle(at,r*.82,a,.55+.12*Math.sin(clock*.15+i));
                         feather(g,point,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.60,.20);
                     }
-                    for(int i=0;i<2;i++)g.bladeArc(at.add(0,.22,0),r*.83,age*.014+i*Math.PI,Math.PI*.25,Math.min(.18,r*.15),.12,0xD6F3E3,0x3A7C69);
+                    for(int i=0;i<2;i++)g.bladeArc(at.add(0,.22,0),r*.83,clock*.014+i*Math.PI,Math.PI*.25,Math.min(.18,r*.15),.12,0xD6F3E3,0x3A7C69);
                     g.decal(at.add(0,.025,0),Math.min(r*.55,.8),WIND_COMPASS,0xFFFFFF,.85);
                 }
             }
@@ -594,7 +594,7 @@ public final class WindVfxGeometry {
                                 WIND_HD_FILAMENTS,(int)(clock*.73)+i,.62);
                 }
             }
-            case PILLAR -> {ribbon(g,at,end,s,.35,WIND_HD_FLOW,(int)clock,.96);rotor(g,at.add(0,.12,0),r,age*.08);}
+            case PILLAR -> {ribbon(g,at,end,s,.35,WIND_HD_FLOW,(int)clock,.96);rotor(g,at.add(0,.12,0),r,clock*.08);}
         }
         return g.result();
     }
