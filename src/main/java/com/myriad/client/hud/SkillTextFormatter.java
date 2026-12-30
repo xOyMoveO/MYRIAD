@@ -45,6 +45,17 @@ public final class SkillTextFormatter {
 
     private SkillTextFormatter() {}
 
+    /** Keep author-supplied colors, hover events and nested components intact. */
+    public static Component paragraph(Component text, int color) {
+        if (!text.getStyle().isEmpty() || !text.getSiblings().isEmpty()) return text;
+        String value = text.getString();
+        if (value.length() < 16 || value.indexOf('§') >= 0) return text;
+        if (text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tr) {
+            for (Object arg : tr.getArgs()) if (arg instanceof Component) return text;
+        }
+        return format(value, color);
+    }
+
     /** Highlight damage types, resources, controls, named states, and numeric values inline. */
     public static MutableComponent format(String text, int baseColor) {
         MutableComponent root = Component.empty();
@@ -133,6 +144,7 @@ public final class SkillTextFormatter {
     private static final String NO_LINE_START = "。，、；：！？）》」】）,.!?;:)]}%°";
     private static final String NO_LINE_END = "（《「【([";
     private static final Pattern ATOMIC_CLUSTER = Pattern.compile(
+            TermHints.phrasePattern() + "|" +
             "[+\\-−±≥≤<>]?\\d+(?:\\.\\d+)?(?:[～~\\-–/]\\d+(?:\\.\\d+)?)*\\s*(?:%|°/秒|°|格/秒|格|秒|层|发|柄|枚|把|面|道|段|跳|轮|次|名|人|株|点|阶|级|个|倍|s\\b)?"
             + "|[A-Za-z][A-Za-z0-9_+\\-./]*"
             + "|."
@@ -206,7 +218,14 @@ public final class SkillTextFormatter {
         return out;
     }
 
-    /** Split multi-phase summaries on top-level semicolons so phases scan cleanly. */
+    private static boolean sentenceEnd(String text, int i) {
+        char c = text.charAt(i);
+        if ("。！？!?".indexOf(c) >= 0) return true;
+        if (c != '.' || i == 0 || i + 1 < text.length() && !Character.isWhitespace(text.charAt(i + 1))) return false;
+        return !text.startsWith("Lv.", i - 2) && !text.startsWith("e.g.", i - 3) && !text.startsWith("i.e.", i - 3);
+    }
+
+    /** Preserve punctuation within parentheses, English decimals and numbered stat formulas. */
     public static List<String> splitClauses(String text) {
         if (text == null || text.isBlank()) return List.of();
         List<String> out = new ArrayList<>();
@@ -216,7 +235,8 @@ public final class SkillTextFormatter {
             char c = text.charAt(i);
             if (c == '（' || c == '(' || c == '「' || c == '【') depth++;
             else if ((c == '）' || c == ')' || c == '」' || c == '】') && depth > 0) depth--;
-            if (depth == 0 && c == '；') {
+            if (depth == 0 && (c == '；' || c == ';' || sentenceEnd(text, i))) {
+                if (c != '；' && c != ';') current.append(c);
                 String piece = current.toString().trim();
                 if (!piece.isEmpty()) out.add(piece);
                 current.setLength(0);
@@ -226,12 +246,6 @@ public final class SkillTextFormatter {
         }
         String tail = current.toString().trim();
         if (!tail.isEmpty()) out.add(tail);
-        if (out.size() > 1) {
-            for (int i = 0; i < out.size(); i++) {
-                String item = out.get(i);
-                if (item.endsWith("。")) out.set(i, item.substring(0, item.length() - 1));
-            }
-        }
         return out.isEmpty() ? List.of(text.trim()) : out;
     }
 
@@ -309,7 +323,7 @@ public final class SkillTextFormatter {
                 if (c == '（' || c == '(' || c == '「' || c == '【') depth++;
                 else if ((c == '）' || c == ')' || c == '」' || c == '】') && depth > 0) depth--;
                 sentence.append(c);
-                if (depth == 0 && (c == '。' || c == '！' || c == '？')) {
+                if (depth == 0 && (sentenceEnd(trimmed, i) || c == '；' || c == ';')) {
                     String piece = sentence.toString().trim();
                     if (!piece.isEmpty()) out.add(piece);
                     sentence.setLength(0);

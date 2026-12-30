@@ -153,14 +153,22 @@ public final class CharacterGuideScreen extends Screen {
         LobbyTheme.endFloating(gui);
     }
 
+    private List<net.minecraft.util.FormattedCharSequence> overviewLines(String text, int width, int color) {
+        var rows = new java.util.ArrayList<net.minecraft.util.FormattedCharSequence>();
+        for (String sentence : SkillTextFormatter.splitGuideClauses(text)) {
+            rows.addAll(SkillTextFormatter.wrapFormatted(font, sentence, width, color));
+        }
+        return rows;
+    }
+
     private int drawOverviewCard(GuiGraphicsExtractor gui, int x, int y, int w, boolean reworked) {
         int innerX = x + 9;
         int innerW = Math.max(24, w - 16);
         String guideText = Component.translatable("hero.guide." + type.getId()).getString();
         String controlText = Component.translatable(reworked ? "hero.guide.reworked_controls" : "hero.guide.controls").getString();
 
-        var guideLines = SkillTextFormatter.wrapFormatted(font, guideText, innerW, SkillTextFormatter.BASE_TEXT);
-        var controlLines = SkillTextFormatter.wrapFormatted(font, controlText, innerW, SkillTextFormatter.MUTED);
+        var guideLines = overviewLines(guideText, innerW, SkillTextFormatter.BASE_TEXT);
+        var controlLines = overviewLines(controlText, innerW, SkillTextFormatter.SUBTLE_TEXT);
 
         int h = 6 + 12 + guideLines.size() * 11 + 6 + 1 + 5 + controlLines.size() * 10 + 6;
         gui.fill(x, y, x + w, y + h, 0x9C0A1921);
@@ -234,7 +242,8 @@ public final class CharacterGuideScreen extends Screen {
         boolean hasDamage = !ability.damageFormulas().isEmpty();
 
         String mechanicsText = SkillTooltipDescriptions.previewMechanicsText(ability, rank);
-        var mechanicClauses = SkillTextFormatter.splitGuideClauses(mechanicsText);
+        var mechanicClauses = mechanicsText.equals(summary)
+                ? List.<String>of() : SkillTextFormatter.splitGuideClauses(mechanicsText);
         String limitText = SkillTooltipDescriptions.previewLimit(ability, Math.max(1, rank));
 
         // Pre-measure height so we can paint card background cleanly first

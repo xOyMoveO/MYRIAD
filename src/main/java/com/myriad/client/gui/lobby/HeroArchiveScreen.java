@@ -366,6 +366,10 @@ public final class HeroArchiveScreen extends PanelScreen {
     }
 
     private void lines(Component text, int color) {
+        if (color == WHITE && text.getString().length() >= 16) {
+            richLines(text.getString(), SkillTextFormatter.BASE_TEXT, 0, 0, true);
+            return;
+        }
         var styled = color == GOLD ? Astral.heading(text) : Astral.body(text);
         for (var row : font.split(styled, Math.max(32, (int) ((right - left - inset * 3) / scale))))
             content.add(new Row(row, color));
@@ -559,7 +563,8 @@ public final class HeroArchiveScreen extends PanelScreen {
         lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
         if(a.isPassive())lines(SkillComparison.t("passive",1+3*(rank-1)),JADE);
         lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
-        lines(SkillComparison.t("use",SkillTooltipDescriptions.previewSummary(a)),GOLD);
+        richLines(SkillComparison.t("use", SkillTooltipDescriptions.previewSummary(a)).getString(),
+                SkillTextFormatter.BASE_TEXT, GOLD, 0x990C1D2A, true);
         for (var resource : costs(a, rank)) {
             var formatted = SkillTextFormatter.formatCostLine(resource.text().getString());
             for (var row : font.split(formatted, Math.max(32, (int) ((right - left - inset * 3) / scale) - 8)))

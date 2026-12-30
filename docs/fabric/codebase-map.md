@@ -33,12 +33,12 @@
 | `network/` | 联机协议版本、编解码、收发通道与战斗快照构造，`BattleSnapshots` 控制每位观察者的同步与心跳，`HudAttributeKeys` 编解码属性，`HeroSkinSync` 同步真人角色皮肤，`MinimapProjection` 负责四角标定的正反投影 |
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin，含大厅与训练场空刷怪表检查 `EmptySpawnMixin`（对应 `myriad.mixins.json` 的 `mixins`） |
-| `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。原生控件外观查 `Astral*Mixin` |
+| `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。原生控件外观查 `Astral*Mixin`。界面术语的光标定位与文本标记见 `TermScreenMixin` 和 `TermLineMixin` |
 | `client/duel/` | 1v1 入口、盲选、观战、HUD、看台、司仪和战报。备战页见 `client/gui/lobby/DuelBuildScreen` |
 | `client/` | 客户端全局状态、准星反馈 `HitFeedback`、对局音乐 `MatchBgm`、皮肤与信号 |
 | `client/audio/` | 双语司仪与抢占规则 `InterfaceAudio`、`AudioPolicy`，界面与场景声音 `PanelAudio`、信号音与字幕 `SignalAudio`。[音频制作与验收](../../art_source/interface-audio/README.md) |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
-| `client/hud/` | 战斗 HUD 与布局。查 `HudOverlay`、`BattleScore`、`HurtArcs`、`TacticalBeltOverlay`、`RealmLocationHud` |
+| `client/hud/` | 技能分行与术语解释见 `SkillTextFormatter`、`TermHints`。战斗 HUD 与布局查 `HudOverlay`、`BattleScore`、`HurtArcs`、`TacticalBeltOverlay`、`RealmLocationHud` |
 | `client/overlay/` | 战术地图 `TacticalMapOverlay`、信号 `SignalGuidance`、击杀播报 `KillAnnouncementOverlay` 与战绩 `MatchTabOverlay` |
 | `client/gui/` | 训练、补给、个人设置 `ClientOptionsScreen`、地图设置 `MapOptionsScreen` 与赛后结算 `MatchResultsScreen` |
 | `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown` |

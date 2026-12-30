@@ -30,6 +30,8 @@
 
 ### 双语技能审阅
 
+写悬停摘要时，先说玩家如何操作、命中谁、会发生什么。限制行解释免疫、打断、重复命中等例外。带独立效果的机制在 `TermHints` 登记中英文名称，用 `myriad.term.*` 提供双语解释。单纯计数用名称区分即可。图鉴与界枢共用默认字体。英文详解优先读取 `.desc`，部分角色沿用 `.description`。
+
 从服务端结算找出受影响的目标、触发条件、失败与反制路径、特殊豁免和结束状态。对照技能定义里的默认说明、简体中文与英文的实际显示文案，核对各项信息。以青萝借命为例，治疗量和护盾量相同，仍需说明谁能得到致命伤保护、保护怎样消耗、透支结束时会发生什么。
 
 `python tools/fabric/audit-resources.py --quick` 按技能绑定检查说明中的命名字段和治疗、护盾序号。完整说明可用 `{support0}` 等序号，悬停参数和限制行仅展开 `descriptionFields`，摘要直接显示。报告的 `skill_text.review_differences` 只列出各语言独有的字段，供审查固定数字或不同表述。未知字段和残缺花括号会导致参数检查失败。改动动态字段来源后同步检查 `tools/fabric/skill_text.py` 的识别规则，并用 `python tools/fabric/run-ci-gametests.py --offline training_ui` 逐阶运行实际解析器，确认没有残留模板。

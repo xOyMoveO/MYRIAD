@@ -192,12 +192,16 @@ public final class SkillTooltipDescriptions {
         return AbilityFormulaText.evaluate(raw, rank, 1, FirstGroupGrowth.baselineSpellPower(), 0);
     }
 
+    private static String mechanicsForLanguage(AbilitySkill skill) {
+        if (Minecraft.getInstance().getLanguageManager().getSelected().startsWith("zh_")) return skill.description();
+        var lang = Language.getInstance();
+        return lang.getOrDefault(skill.descKey(), lang.getOrDefault(skill.nameKey() + ".description", skill.description()));
+    }
+
     public static String previewMechanicsText(AbilitySkill skill, int rawRank) {
         int rank = Math.clamp(rawRank, skill.baseAvailable() ? 0 : 1, skill.maxRank());
         double innateSpell = FirstGroupGrowth.baselineSpellPower();
-        String mechanics = skill.description();
-        String language = Minecraft.getInstance().getLanguageManager().getSelected();
-        if (!language.startsWith("zh_")) mechanics = Language.getInstance().getOrDefault(skill.descKey(), mechanics);
+        String mechanics = mechanicsForLanguage(skill);
         mechanics = skill.resolveSupportText(skill.resolveDescriptionFields(mechanics, rank), rank, innateSpell, 0);
         if (!skill.damageFormulas().isEmpty()) mechanics = AbilityFormulaText.withoutInlineDamageAmounts(mechanics);
         return AbilityFormulaText.evaluate(mechanics, rank, 1, innateSpell, 0);
@@ -247,9 +251,7 @@ public final class SkillTooltipDescriptions {
         double bonusPhysical = Double.isFinite(physical) ? FirstGroupGrowth.bonusPhysicalAttack(role, physical) : 0;
 
         double power = Double.isFinite(spell) ? spell : innateSpell;
-        String mechanics = skill.description();
-        String language = Minecraft.getInstance().getLanguageManager().getSelected();
-        if (!language.startsWith("zh_")) mechanics = Language.getInstance().getOrDefault(skill.descKey(), mechanics);
+        String mechanics = mechanicsForLanguage(skill);
         mechanics = skill.resolveSupportText(skill.resolveDescriptionFields(mechanics, rank), rank, power, bonusPhysical);
         var formulas = skill.damageFormulas();
         if (!formulas.isEmpty()) mechanics = AbilityFormulaText.withoutInlineDamageAmounts(mechanics);
@@ -468,7 +470,7 @@ public final class SkillTooltipDescriptions {
     public static List<String> readableLines(String rawText) {
         String text = rawText == null ? "" : rawText.trim();
         List<String> lines = new ArrayList<>();
-        for (String part : text.split("(?<=[；。！？!?])")) {
+        for (String part : SkillTextFormatter.splitGuideClauses(text)) {
             String remaining = part.trim();
             while (remaining.length() > 42) {
                 int cut = readableCut(remaining, 42);
@@ -490,7 +492,8 @@ public final class SkillTooltipDescriptions {
                 cut = Math.max(cut, included);
             }
         }
-        return cut >= 12 ? cut : maximum;
+        int boundary = cut >= 12 ? cut : maximum;
+        return TermHints.safeCut(text, boundary);
     }
 
     private static final Pattern ATTRIBUTE_DAMAGE = Pattern.compile(

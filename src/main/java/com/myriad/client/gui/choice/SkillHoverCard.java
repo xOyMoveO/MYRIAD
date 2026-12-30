@@ -296,6 +296,8 @@ final class SkillHoverCard {
             y = appendFormatted(lines, font, info.usual(), pad, y, inner, SkillTextFormatter.SUBTLE_TEXT, 1);
         }
 
+        y = append(lines, font, Component.translatable("myriad.term.hint")
+                .withStyle(Style.EMPTY.withColor(MUTED)), pad, y + sectionGap, inner, 1);
         int height = y + pad;
         if (!compact && w >= 280) height = Math.max(height, w / 2);
         return new Face(w, height, pad, icon, textRight, bars, lines);

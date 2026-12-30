@@ -1,5 +1,6 @@
 package com.myriad.client.gui.choice;
 
+import com.myriad.client.hud.TermHints;
 import com.myriad.client.gui.choice.CharacterChoiceLayout;
 import com.myriad.client.gui.choice.CharacterGuideScreen;
 import com.myriad.client.gui.choice.CharacterSelectScreen;
@@ -44,6 +45,11 @@ public final class CharacterSelectScreen extends Screen {
     private AbilitySkill hoveredSkill;
     private String hoveredCategory = "";
     private int hoveredRank = 1;
+    private String popoverId = "";
+    private int popoverOffset, popoverMax;
+    private SkillChoiceLayout.Box popover;
+
+    public SkillChoiceLayout.Box skillPopover() { return popover; }
     private SkillChoiceLayout.Box hoveredAnchor;
     public CharacterSelectScreen(){this(null,false);}
     public CharacterSelectScreen(Screen parent, boolean browseOnly){
@@ -96,6 +102,11 @@ public final class CharacterSelectScreen extends Screen {
         if(next!=scrollRow){scrollRow=next;rebuild();}
     }
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy){
+        if (popover != null && popoverMax > 0 && dy != 0 && minecraft.hasAltDown()
+                && (popover.contains(x, y) || hoveredAnchor.contains(x, y))) {
+            popoverOffset = Math.clamp(popoverOffset - (int) Math.round(dy * 24), 0, popoverMax);
+            return true;
+        }
         if(layout.grid().contains(x,y)&&dy!=0){scrollBy(dy>0?-1:1);return true;}
         if(layout.details().contains(x,y)&&dy!=0){detailScroll=Math.clamp(detailScroll-(int)Math.round(dy*24),0,detailMaximum);return true;}
         return super.mouseScrolled(x,y,dx,dy);
@@ -117,6 +128,7 @@ public final class CharacterSelectScreen extends Screen {
         var page=Component.translatable("screen.myriad.choose.range",first,last,CharacterType.playableValues().length);
         g.text(font,page,grid.x()+(grid.w()-font.width(page))/2,layout.previous().y()+7,MUTED);
         super.extractRenderState(g,mx,my,partial);
+        popover = null;
         if (hoveredSkill != null && hoveredAnchor != null) {
             drawSkillPopover(g, hoveredSkill, hoveredCategory, hoveredRank, hoveredAnchor);
         }
@@ -281,28 +293,40 @@ public final class CharacterSelectScreen extends Screen {
             h += 5 + limitH;
         }
         h += 6 + 10 + pad;
+        if (!popoverId.equals(skill.getId())) {
+            popoverId = skill.getId();
+            popoverOffset = 0;
+        }
+        int footer = 18;
+        int visible = Math.min(height - 12, h + footer);
+        popoverMax = h + footer - visible;
+        if (!minecraft.hasAltDown()) popoverOffset = 0;
+        popoverOffset = Math.min(popoverOffset, popoverMax);
 
         // Place cleanly to the left of the details panel so it never covers the hovered skill list
         var detailsBox = layout.details();
         int px = detailsBox.x() - popW - 6;
-        if (px < 6) px = Math.min(width - popW - 6, anchor.right() + 6);
+        if (px < 6) px = anchor.right() + 6 + popW <= width - 6 ? anchor.right() + 6 : 6;
         px = Math.clamp(px, 6, Math.max(6, width - popW - 6));
-        int py = Math.clamp(anchor.y() - 8, 6, Math.max(6, height - h - 6));
-        var box = new SkillChoiceLayout.Box(px, py, popW, h);
+        int py = Math.clamp(anchor.y() - 8, 6, Math.max(6, height - visible - 6));
+        var box = new SkillChoiceLayout.Box(px, py, popW, visible);
+        popover = box;
 
         g.nextStratum();
-        g.fill(px + 2, py + 3, px + popW + 2, py + h + 3, 0xA802070B);
+        TermHints.occlude(px, py, popW, visible);
+        g.fill(px + 2, py + 3, px + popW + 2, py + visible + 3, 0xA802070B);
         SkillChoiceTheme.tooltipPanel(g, box);
-        g.fill(px + 2, py + 2, px + popW - 2, py + h - 2, 0xF609161D);
-
+        g.fill(px + 2, py + 2, px + popW - 2, py + visible - 2, 0xF609161D);
+        g.enableScissor(px + 2, py + 2, px + popW - 2, py + visible - footer);
         int ix = px + pad;
-        int cy = py + pad;
+        int cy = py + pad - popoverOffset;
         SkillIcon.drawArtwork(g, font, ix, cy, 16, skill);
         MutableComponent title = Component.literal(skillName)
                 .withStyle(Style.EMPTY.withColor(GOLD_BRIGHT).withBold(true))
                 .append(Component.literal("  ·  " + category + "（" + rankTag + "）")
                         .withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED)));
-        g.text(font, title, ix + 21, cy + 4, 0xFFFFFFFF);
+        if (font.width(title) <= innerW - 21) g.text(font, title, ix + 21, cy + 4, 0xFFFFFFFF);
+        else fit(g, skillName + " · " + category, ix + 21, cy + 4, innerW - 21, GOLD_BRIGHT);
         cy += 18;
         g.fill(ix, cy, px + popW - pad, cy + 1, 0x66C6A268);
         cy += 4;
@@ -413,7 +437,18 @@ public final class CharacterSelectScreen extends Screen {
         }
 
         cy += 6;
-        g.text(font, Component.literal(guideTip).withStyle(Style.EMPTY.withColor(0xFFAEC8C4)), ix, cy, 0xFFAEC8C4);
+        fit(g, guideTip, ix, cy, innerW, 0xFFAEC8C4);
+        g.disableScissor();
+        int bottom = py + visible - footer;
+        if (popoverMax > 0) {
+            int track = visible - footer - 8;
+            int thumb = Math.max(6, track * track / (track + popoverMax));
+            int top = py + 4 + (track - thumb) * popoverOffset / popoverMax;
+            g.fill(px + popW - 5, top, px + popW - 3, top + thumb, GOLD);
+        }
+        g.fill(ix, bottom, ix + innerW, bottom + 1, 0x667EB7B5);
+        fit(g, Component.translatable(popoverMax > 0 ? "myriad.term.scroll" : "myriad.term.hint").getString(),
+                ix, bottom + 4, innerW, 0xFFC1DDDE);
     }
     private class PanelButton extends Button {
         private final Face face;

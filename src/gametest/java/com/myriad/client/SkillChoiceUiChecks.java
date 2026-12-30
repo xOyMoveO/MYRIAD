@@ -303,11 +303,23 @@ public final class SkillChoiceUiChecks {
                 "screen.myriad.choose.guide_tip")) {
             h.assertTrue(chinese.has(key) && english.has(key), "Both languages define readability UI label: " + key);
         }
+        for (String term : com.myriad.client.hud.TermHints.keys()) {
+            String key = "myriad.term." + term;
+            h.assertTrue(chinese.has(key) && english.has(key)
+                            && !chinese.get(key).getAsString().isBlank() && !english.get(key).getAsString().isBlank(),
+                    "Term has explanations in both languages: " + term);
+        }
+        h.assertTrue(com.myriad.client.hud.SkillTextFormatter.splitClauses(
+                "Dash 1.5 blocks. Stun for 0.8 s.").size() == 2, "Keep decimal durations intact");
+        h.assertTrue(com.myriad.client.hud.SkillTextFormatter.splitGuideClauses(
+                "造成伤害（持续 1.5 秒）。获得护盾。").size() == 2, "Chinese sentences form separate rows");
         var totals = java.util.Map.of("luoxia_feather_burst", 125, "luoxia_thousand_feathers", 210);
         for (var role : FirstGroupSkills.ROLES) {
             for (var skill : FirstGroupSkills.candidates(role)) {
                 String id = skill.getId();
                 String prefix = "skill.myriad." + id + ".hover.";
+                h.assertTrue(english.has(skill.descKey()) || english.has(skill.nameKey() + ".description"),
+                        "English detailed mechanics, without falling back to Chinese: " + id);
                 verifyTemplate(h, skill, "role_rework", skill.definition().description(), true);
                 verifyLocalizedFields(h, skill, chinese, "zh_cn");
                 verifyLocalizedFields(h, skill, english, "en_us");

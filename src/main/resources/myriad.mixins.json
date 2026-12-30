@@ -58,6 +58,8 @@
     "client.MyriadOptionsMixin",
     "client.ClientInputAccessor",
     "client.GuiGraphicsExtractorAccessor",
+    "client.TermScreenMixin",
+    "client.TermLineMixin",
     "client.PlayerTabOverlayMixin",
     "client.JieBlockOverlayMixin",
     "client.JieSoundMixin",
