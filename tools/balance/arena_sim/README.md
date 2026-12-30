@@ -89,3 +89,31 @@ python -B "$lab/check_study.py" "$out"
 | [check_study.py](check_study.py) | 复算已有记录 | 输出匹配分组、追赶与净收入、失塔后空缺、整波与单兵、逐营地记录。另输出 `crossover/effects.csv` 与本地首页 |
 
 实验输出的 `summary.csv` 延续首轮字段。首轮的 `lost` 是一波共同结算时附近没有人。新版按四次结算记录，`lost` 是单兵无人领取，`metrics.csv` 中的 `empty_packs` 才是整波漏线。辅助净金 `guard_net` 扣除 500 初始资金并按该席参赛时间加权。未观察的字段保留为空。对照中的旧版和试验版都可借助公共目标而无需指定跑图频率。详细结果见[校准复核](../../../docs/research/arena-simulation.md#第二阶段的校准与归因)。
+
+## 灰盒样本的离线复核
+
+**全局统计有环境干扰。** [42 局终局核对](field_worlds.csv)中，双翼图各局都留下了原版敌对生物。先看[样本限制与第三轮判断](../../../docs/research/arena-simulation.md#第三轮复核灰盒样本)，不按灰盒整局的胜负和时长选择正式地图。
+
+以下均为标准库脚本，串行执行，不依赖游戏或外部存档。输出目录需要是新路径。建议先执行单元测试和窗口复算。最后两条只为重现发现环境问题之前的全局诊断。
+
+```sh
+lab=tools/balance/arena_sim
+out=outputs/matches/transfer-study
+python -B -m unittest discover -s "$lab"
+nice -n 15 python -B "$lab/window_study.py" "$out/windows"
+nice -n 15 python -B "$lab/approaches.py" "$out/routes"
+nice -n 15 python -B "$lab/entrances.py" "$out/entrances"
+nice -n 15 python -B "$lab/contest.py" "$out/contest"
+nice -n 15 python -B "$lab/holdout.py" "$out/holdout"
+nice -n 15 python -B "$lab/transfer.py" "$out/transfer"
+nice -n 15 python -B "$lab/geometry_check.py" "$out/geometry-check"
+```
+
+- `control` 是 [32 局八格对照](field_reference.csv)，运行源码指纹以 `23e30c7d` 开头。编号顺序为地图、经济、AI，0 指八草、原经济、原策略，1 指双翼、强化兵与分摊、轮转试验。组 1、2 为困难换边，5 换普通阵容，8 换种子和难度。组号沿用采集编号。`geometry` 是 [5 对额外观察](geometry_reference.csv)，源码指纹以 `d055cc35` 开头。它们没有切换 AI 或经济。两批观察单列。
+- 每行 [field_worlds.csv](field_worlds.csv) 以 `summary` 和 `report` 分别标识保存的摘要与赛后报告。以终局实体区块中原版敌对生物计数，单列骷髅、蜘蛛、苦力怕、僵尸。核对死亡减英雄击杀与赛后无归属死亡事件数完全相等。灰盒中另统计无归属死亡点在开局脚下有方块、终局为空气的次数。记录只描述终局快照，无法归因单次死亡。
+- [共同窗口](field_windows.csv) 从 20 秒起每 2 秒取存活且不在基地的席位，按中路、蟹、其余两翼互斥划分。分别截至第 240、420、600 秒，不含右端。每个两秒间隔内攻击者实际打到英雄或野怪记一次，去重后按间隔起点区域归属。中途进出区域可能有偏移。营地不含蟹，按完整刷新代统计双方在 10 秒内是否都命中，尚未结束的一代仍进分母。[侧翼接应](field_screen.csv)另用半秒记录排除过去 12 秒有清营或争蟹指令的席位，数守中或掩护时与敌方相距小于 20 格的席次。附近有人不保证互有视野或实际交手。
+- 如有已归档的两批原始摘要，把各自解压到同一根目录下的不同子目录，用 `python -B tools/balance/arena_sim/field_windows.py 根目录 新输出.csv` 和 [field_screen.py](field_screen.py) 的相同参数复算。读取 `summaries/*.json`，按摘要内容校验全体哈希。无需运行 Minecraft。
+- [七种复算](window_study.py)按原角色映射、难度、种子及 3 个偏移复演。只要同一批次、组号、偏移和窗口有一个条件提前结束，比较时排除这一整组对应窗口。原始计数在 `counts.csv`，提前结束见 `plan.json`。各输入组先平均完成的偏移，再按组等权对比。数值以百分点表示，`mae` 为逐局预测与原记录的平均绝对差。
+- [接敌与路线](approaches.py)使用四类阵容、四组打法、两枚新种子、换边。比较基本最短路、局部走位、局部走位加有限争夺。后者只在可见、健康、可接线并有取胜机会时放宽对一个对手的否决。只替换路线的 `crossing` 与 `delta` 共用兵线和营地。[入口对照](entrances.py)固定八草图的区域边界、兵线与所有营地，三位依次为增加入口、清营为兵线充能、分工与争夺估值。
+- [入口营地](contest.py)固定新入口和充能。三位依次为两处普通中立小野改为中立强化目标、公开后续计时、调整决策。新增目标首刷 100 秒、刷新间隔 110 秒、初始生命 825、基础金钱 115、经验 295，给 3 点兵线强化。双方都有出手机会，辅助不接普通清营。按刷新代分别统计被选中、同一时刻双方都选择、双方都在 16 格内、双方在 16 格内互相造成英雄伤害、双方都命中野怪、两队在 10 秒内都命中。各列可重叠，未规定事件顺序。
+- [新种子检查](holdout.py)使用另外四个偏移复演已有观察，比较局部走位开关。另用五组对抗、四组阵容、两枚独立种子、换边对照 `001 / 101 / 111`，仅改变清野效率至 0.8、1、1.2 倍，不调整对英雄或建筑的伤害。新种子不会产生新的真人或服务端观察。短局结果只用于检验早期策略。
