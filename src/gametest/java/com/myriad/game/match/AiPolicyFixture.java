@@ -49,6 +49,9 @@ public final class AiPolicyFixture {
     private AiMicroEngine.Decision micro;
     private AiObservation effective;
     private boolean isolateDuel;
+    private AiObservation.HazardView shot;
+
+    void projectile(AiObservation.HazardView view) { shot = view; }
 
     private AiPolicyFixture(ArenaFixtureChecks.Suite suite, long now) {
         this.suite = suite;
@@ -59,10 +62,38 @@ public final class AiPolicyFixture {
         matrix(helper, List.of("qingluo", "yunsheng", "xuanchen", "hanze", "luoxia", "rivet"));
     }
 
+    public static void frontBranches(GameTestHelper helper) {
+        run(helper, List.of("chixiao", "fenjue", "luoxia", "cendu", "rivet", "sulan"), f -> {
+            f.screenBackline();
+            for (String id : List.of("chixiao", "fenjue", "cendu", "rivet", "sulan")) f.verifyBranches(id);
+        });
+    }
+
     private static void matrix(GameTestHelper helper, List<String> heroes) {
         run(helper, heroes, f -> {
             for (String id : heroes.subList(0, 5)) f.verifyBranches(id);
         });
+    }
+
+    private void screenBackline() {
+        for (String id : List.of("chixiao", "fenjue")) {
+            for (boolean dive : List.of(false, true)) {
+                setup(id, false, 8);
+                var data = PlayerDataProvider.get(actor);
+                // Give the frontliner a clean dash line and no competing long-range cast.
+                var build = router.build();
+                data.setCooldown(build.ultimateId(), 80);
+                data.setCooldown(build.majorId(), 80);
+                hero("luoxia").setPos(actor.position().add(-2, 0, 3));
+                hero("rivet").setPos(actor.position().add(dive ? -2 : -9, 0, 5));
+                prime(AiDifficulty.HARD);
+                var command = think(AiMicroEngine.Stance.ENGAGE);
+                if (command.aimPoint() != null) face(command.aimPoint());
+                act();
+                check((data.getCooldown(build.normal2Id()) > 0) != dive,
+                        id + " preserves W for an attacker flanking Luoxia, dive=" + dive);
+            }
+        }
     }
 
     public static void casters(GameTestHelper helper) {
@@ -248,6 +279,7 @@ public final class AiPolicyFixture {
         suite.clock(now);
         actor = hero(id);
         target = ally = null;
+        shot = null;
         for (var bot : AiMatchRuntime.aiPlayers()) {
             AbilityRuntime.clear(bot);
             bot.motion().clearLifeState();
@@ -302,7 +334,7 @@ public final class AiPolicyFixture {
             for (boolean duel : new boolean[]{false, true}) {
                 String key = id + "/" + mask + "/" + (duel ? "duel" : "lane") + "/" + tier;
                 var route = duel ? new AiProgressionManager(type, tactics.alternate(), branches) : progression;
-                setup(id, route, AiHeroPool.roleOf(type).isRanged() ? 7 : 2.6);
+                setup(id, route, type == CharacterType.CENDU ? 5 : AiHeroPool.roleOf(type).isRanged() ? 7 : 2.6);
                 var data = PlayerDataProvider.get(actor);
                 if (duel) {
                     var build = DuelBots.loadout(type, opponent, tactics, branches);
@@ -319,6 +351,8 @@ public final class AiPolicyFixture {
                             && data.skillLevel(skill.getId()) > 0, key + " bound slot " + i);
                 }
                 check(data.getSkillLevels().size() == 5, key + " no incompatible skills");
+                com.myriad.combat.BasicAttackSystem.clearFor(actor.getUUID());
+                com.myriad.combat.VanillaMeleeAttack.resetAttackRecovery(actor);
                 isolateDuel = duel;
                 prime(tier);
                 float start = target.getHealth();
@@ -347,6 +381,10 @@ public final class AiPolicyFixture {
 
     private AiObservation frame(long at) {
         var raw = AiPerceptionBuilder.observe(actor.level(), actor, seat(), at);
+        if (shot != null) return new AiObservation(at, raw.self(), raw.allies(), raw.visibleEnemies(),
+                raw.objectives(), raw.camps(), raw.visibleBarriers(), List.of(shot), raw.teamSignals(), raw.arena(),
+                raw.enemyCues(), raw.ownerHints(), raw.visibleActors(), raw.visibleEmplacements(), raw.mapOrders(),
+                raw.dangerZones(), raw.benefits(), raw.scouting());
         if (!isolateDuel) return raw;
         var opponent = target.getUUID();
         var arena = raw.arena();

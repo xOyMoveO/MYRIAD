@@ -126,6 +126,7 @@ public final class CombatRegressionTests {
         register("ai_ally_benefits", com.myriad.game.match.AiAllyBenefitChecks::run);
         register("ai_hero_decisions", com.myriad.game.match.AiHeroDecisionsChecks::run);
         register("ai_support_branches", com.myriad.game.match.AiPolicyFixture::supportBranches);
+        register("ai_front_branches", com.myriad.game.match.AiPolicyFixture::frontBranches);
         register("ai_caster_policies", com.myriad.game.match.AiPolicyFixture::casters);
         register("ai_blade_policies", com.myriad.game.match.AiPolicyFixture::blades);
         register("ai_front_policies", com.myriad.game.match.AiPolicyFixture::fronts);

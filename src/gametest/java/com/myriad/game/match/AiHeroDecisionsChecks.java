@@ -347,6 +347,8 @@ public final class AiHeroDecisionsChecks {
         }
         var engage = new AiMicroEngine.Decision(AiMicroEngine.Stance.ENGAGE, target.getUUID(), null,
                 target.position(), null, Vec3.ZERO, false, false);
+        target.setYRot(90);
+        target.setXRot(0);
         reachAttempt(fighter, combat, engage, now);
         suite.check(ChixiaoValor.isBracing(fighter), "Chixiao opens with parry under pressure");
 

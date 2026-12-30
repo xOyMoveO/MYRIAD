@@ -80,10 +80,10 @@ final class AiRivetPolicy extends AiHeroPolicy {
             }
         }
         boolean threatened = c.incoming() || c.enemy() && d <= 6;
-        if (!c.alternate() && c.ready(2) && threatened
+        if (!c.majorB() && c.ready(2) && threatened
                 && (allyAtRisk || self.hpRatio() <= .55 || c.retreat() || near && d <= 4)) return cast(2);
         if (c.retreat()) {
-            if (c.alternate() && c.ready(2) && anchor != null && pos.distanceToSqr(anchor) > 16
+            if (c.majorB() && c.ready(2) && anchor != null && pos.distanceToSqr(anchor) > 16
                     && anchor.subtract(pos).normalize().dot(c.escape()) > .68 && safeTow(c, anchor)) return cast(2);
             if (c.enemy() && d >= 3.2 && d < 11 && canPlace(c)) {
                 var screen = wall(c, true);
@@ -105,28 +105,28 @@ final class AiRivetPolicy extends AiHeroPolicy {
         boolean peel = c.micro() != null && c.micro().stance() == Stance.PEEL_ALLY;
         boolean easy = c.difficulty() == AiDifficulty.EASY;
         boolean inZone = near && anchor.distanceToSqr(enemy.lastKnownPos) < 25;
-        if (!c.alternate() && c.ready(3) && inZone && (allyAtRisk || peel || self.hpRatio() < .75 || c.commit())) {
+        if (!c.ultimateB() && c.ready(3) && inZone && (allyAtRisk || peel || self.hpRatio() < .75 || c.commit())) {
             return cast(3);
         }
         boolean backed = anchor != null && behindTarget(c, anchor, direction);
-        if (c.alternate() && d <= BasicAttackSystem.MELEE_REACH
+        if (c.passiveB() && d <= BasicAttackSystem.MELEE_REACH
                 && PlayerDataProvider.get(p).getBuff(BreachRhythm.BUFF_RHYTHM) > 0) return basic(0);
         if (canPlace(c) && d <= 7.7 && !backed && !inZone && !(peel && d < ImpactHammer.HIT_RANGE)) {
-            var placement = wall(c, !c.alternate() && d >= 4 && (peel || allyAtRisk || !c.commit()));
+            var placement = wall(c, !c.ultimateB() && d >= 4 && (peel || allyAtRisk || !c.commit()));
             if (placement != null) return placement;
         }
         if (c.ready(0) && d <= ImpactHammer.HIT_RANGE + (easy ? 0 : .45)) return customShot(LIFT, 0);
-        if (c.alternate() && !self.rooted() && c.commit()) {
+        if ((c.majorB() || c.ultimateB()) && !self.rooted() && c.commit()) {
             // The owner's charge stops at their own barricade. Without it, check
             // the whole fifteen-block carry and avoid dragging a victim away from allies.
-            if (c.ready(3) && d > 3.5 && d <= 12 && (backed && device.barricade()
+            if (c.ultimateB() && c.ready(3) && d > 3.5 && d <= 12 && (backed && device.barricade()
                     ? c.safe(pos.add(direction.scale(d)))
                     : (peel || enemy.crowdControlled || enemy.lastKnownHp < .4 * enemy.lastKnownMaxHp)
                         && c.safe(pos.add(direction.scale(BreachCharge.DISTANCE))))) return shot(3, 0);
-            if (c.ready(2) && anchor != null && d > 4 && d <= 13
+            if (c.majorB() && c.ready(2) && anchor != null && d > 4 && d <= 13
                     && anchor.distanceToSqr(enemy.lastKnownPos) < 12 && safeTow(c, anchor)) return cast(2);
         }
-        if (!c.alternate() && inZone && d < 2.8 && enemy.crowdControlled) return basic(0).move(MoveInput.NONE);
+        if (!c.ultimateB() && inZone && d < 2.8 && enemy.crowdControlled) return basic(0).move(MoveInput.NONE);
         return basic(0);
     }
 
@@ -150,6 +150,13 @@ final class AiRivetPolicy extends AiHeroPolicy {
         Vec3 dir = enemy.subtract(pos).multiply(1, 0, 1).normalize();
         // Try a slightly different line after an obstruction, keeping the enemy on the hammer axis.
         double side = switch (missedPlacements % 3) { case 1 -> .65; case 2 -> -.65; default -> 0; };
+        if (!screen && !c.focus().crowdControlled && c.difficulty() != AiDifficulty.EASY) {
+            // The target can leave the hammer axis between placing W and swinging Q.
+            var drift = c.focus().lastKnownVel.multiply(1, 0, 1).scale(5);
+            if (drift.lengthSqr() > 1) drift = drift.normalize();
+            enemy = enemy.add(drift);
+            dir = enemy.subtract(pos).multiply(1, 0, 1).normalize();
+        }
         Vec3 feet = screen ? pos.add(dir.scale(Math.min(3, c.distance() * .53))) : enemy.add(dir.scale(1.7));
         feet = feet.add(-dir.z * side, -.025, dir.x * side);
         var p = c.player();
@@ -189,7 +196,7 @@ final class AiRivetPolicy extends AiHeroPolicy {
         int hold = urgent ? 1 : c.difficulty() == AiDifficulty.EASY ? 7
                 : c.focus().crowdControlled || c.distance() > ImpactHammer.HIT_RANGE ? 14 : ImpactHammer.WINDUP_TICKS;
         if (age < hold) return track(0);
-        if (!buffered && !urgent && c.alternate() && c.difficulty() != AiDifficulty.EASY && c.distance() < 3
+        if (!buffered && !urgent && c.passiveB() && c.difficulty() != AiDifficulty.EASY && c.distance() < 3
                 && age < ImpactHammer.MAX_CHARGE_TICKS - 2) return customShot(BUFFER_BASIC, 0);
         return customShot(SWING, 0);
     }

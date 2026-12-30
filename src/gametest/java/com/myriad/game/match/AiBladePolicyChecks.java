@@ -27,6 +27,7 @@ final class AiBladePolicyChecks {
     static void run(AiPolicyFixture f) {
         swords(f);
         wind(f);
+        wall(f);
         shadows(f);
         crescent(f);
         huntDirection(f);
@@ -93,6 +94,24 @@ final class AiBladePolicyChecks {
         f.check(PlayerDataProvider.get(p).getBuff(SwordResonanceSkill.READY_BUFF) > 0
                         && EmbeddedSwords.count(p) == 0 && ModShieldSystem.value(p) == 0,
                 "Heaven Sword absorbs the array for a primed basic instead of spending it on W");
+    }
+
+    private static void wall(AiPolicyFixture f) {
+        for (boolean passed : new boolean[]{true, false}) {
+            var wind = f.setup("sulan", false, 10);
+            var pos = wind.position();
+            f.ally().setPos(pos.add(-3, 0, 2));
+            Vec3 source = pos.add(passed ? -4 : 4, 1, 2);
+            Vec3 through = pos.add(-5, 1, 2);
+            f.projectile(new com.myriad.game.ai.engine.AiObservation.HazardView(source,
+                    new Vec3(-1, 0, 0), .2, f.now(), 1.3));
+            f.prime(com.myriad.game.ai.AiDifficulty.HARD);
+            play(f, Stance.PEEL_ALLY);
+            var impact = com.myriad.combat.effect.WindWallSystem.interceptProjectile(f.target(), source, through);
+            f.check((impact != null) != passed && (PlayerDataProvider.get(wind).getCooldown("g1_sulan_ma") > 0) != passed,
+                    "Wind wall across an ally's shot, already passed=" + passed);
+            com.myriad.combat.effect.WindWallSystem.clearFor(wind.getUUID());
+        }
     }
 
     private static void wind(AiPolicyFixture f) {

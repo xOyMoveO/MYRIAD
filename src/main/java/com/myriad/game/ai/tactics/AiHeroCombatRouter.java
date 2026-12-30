@@ -657,7 +657,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         boolean incoming = isThreatIncomingAtSelf(obs, now);
         boolean shield = focus.lastKnownShield > 25;
         boolean melee = d <= 5.9;
-        if (parry() && ready(2) && (incoming || d <= 6.8 && aligned(p, d)
+        var cue = obs.cueFor(focus.id);
+        boolean facing = cue != null && cue.facingSelf();
+        boolean screen = protectBackline(obs, focus);
+        if (parry() && ready(2) && (incoming || facing && d <= 6.8 && aligned(p, d)
                 && (valor >= 35 || obs.self().hpRatio() < .60 || committedAttack(obs)))) {
             cast(p, 2, a, now);
             return;
@@ -667,7 +670,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 double line = UnreturningLeapSkill.EXECUTE_BASE_RATIO
                         + UnreturningLeapSkill.EXECUTE_PER_10_VALOR * (valor / 10.0);
                 boolean execute = focus.lastKnownHp < line * focus.lastKnownMaxHp;
-                if (!holdEntry && d <= 11.8 && (execute || ChixiaoValor.hasUaRecast(p)
+                if (!screen && !holdEntry && d <= 11.8 && (execute || ChixiaoValor.hasUaRecast(p)
                         || valor >= 40 && (effectiveLife(focus) < .58f || clustered(obs, 4)))
                         && AiSkillPlacement.safeEngage(obs, focus.lastKnownPos, dive)) {
                     cast(p, 3, a, now);
@@ -682,7 +685,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         // Do not spend momentum on a wave if Q can break the shield and build toward a leap.
         if (ready(0) && melee && isAimAligned(p, chest(), 30)) {
             cast(p, 0, a, now);
-        } else if (ready(1) && d >= 4.3 && d <= 10.5 && safeDash(p, obs, SoulPursuitSkill.DASH_RANGE)) {
+        } else if (!screen && ready(1) && d >= 4.3 && d <= 10.5 && safeDash(p, obs, SoulPursuitSkill.DASH_RANGE)) {
             cast(p, 1, a, now);
         } else if (!parry() && ready(2) && d <= 14.8 && aligned(p, d)
                 && (valor >= 30 || effectiveLife(focus) < .36f || shield || committedAttack(obs))) {
@@ -695,19 +698,22 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private void fenjue(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
         int heat = FurnaceHeat.heat(p);
         boolean red = FurnaceHeat.isRedBlade(p);
+        boolean reserveStep = difficulty != AiDifficulty.EASY && (protectBackline(obs, focus)
+                || obs.self().hpRatio() < .48f && effectiveLife(focus) > .28f
+                || !clustered(obs, 5) && red && ready(0) && d <= slashRange(true));
         boolean cage = "g1_fenjue_ma".equals(progression.build().majorId());
         if (!cage && ready(2) && red && d <= 6.5 && (heat >= 70 || clustered(obs, 5) || focus.crowdControlled)) {
             cast(p, 2, a, now); // vent while hot, before another Q/W would lock the furnace
         } else if (armor() && ready(3) && d <= 7 && (heat >= 65 || obs.self().hpRatio() < .60)) {
             cast(p, 3, a, now);
-        } else if (!armor() && ready(3) && d <= 13.8
+        } else if (!reserveStep && !armor() && ready(3) && d <= 13.8
                 && (heat >= 70 || focus.crowdControlled || clustered(obs, 5) || effectiveLife(focus) < .48f)
                 && AiSkillPlacement.safeEngage(obs, focus.lastKnownPos, dive) && canCommit(obs, focus)) {
             cast(p, 3, a, now);
         } else if (cage && ready(2) && d <= 11.8
                 && (holdEntry || committedAttack(obs) || d < 7 || red || !ready(1)) && canHeat(p, LavaCageSkill.HEAT_GAIN)) {
             cast(p, 2, a, now);
-        } else if (ready(1) && d >= 4.2 && d <= 10.8 && canHeat(p, FlameStepSkill.HEAT_GAIN)
+        } else if (!reserveStep && ready(1) && d >= 4.2 && d <= 10.8 && canHeat(p, FlameStepSkill.HEAT_GAIN)
                 && safeDash(p, obs, FlameStepSkill.DISTANCE)) {
             cast(p, 1, a, now);
         } else if (ready(0) && d <= slashRange(red) && canHeat(p, FlameSlashSkill.HEAT_GAIN)
@@ -936,6 +942,20 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         for (var other : obs.visibleEnemies()) {
             if (other.lineOfSight() && !other.id().equals(focus.id)
                     && other.pos().distanceToSqr(focus.lastKnownPos) < radius * radius) return true;
+        }
+        return false;
+    }
+
+    /** Stay within reach of the threatened backline unless already fighting its attacker. */
+    private static boolean protectBackline(AiObservation obs, TrackedEnemy focus) {
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || !ally.role().isRanged() || ally.pos().distanceToSqr(obs.self().pos()) > 144) continue;
+            for (var threat : obs.visibleEnemies()) {
+                if (!threat.lineOfSight() || threat.role().isRanged() || threat.crowdControlled()
+                        || threat.id().equals(focus.id)) continue;
+                var gap = ally.pos().subtract(threat.pos());
+                if (gap.lengthSqr() < 25 || gap.lengthSqr() < 81 && gap.dot(threat.velocity()) > .45) return true;
+            }
         }
         return false;
     }
