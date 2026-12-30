@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.character.BuildOrder;
 import com.google.gson.Gson;
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
@@ -18,7 +19,7 @@ import net.minecraft.client.Minecraft;
 
 /** Installation-local recommendations. No network, purchase, selection or learn actions. */
 public final class HeroJournal {
-    static final List<String> ATTRIBUTES = List.of("strength", "wisdom", "speed", "defense", "cooldown", "movement_speed");
+    static final List<String> ATTRIBUTES = BuildOrder.ATTRIBUTES;
     static final int SLOTS = 10;
     private static final Gson JSON = new Gson();
     private static HeroJournal current;
@@ -32,7 +33,11 @@ public final class HeroJournal {
     private transient boolean damaged;
 
     record Plan(String name, int branches, int attribute, int secondary, int spec, int supply, int order,
-                String memo, boolean starred) {
+                String memo, boolean starred, BuildOrder advanced) {
+        Plan(String name, int branches, int attribute, int secondary, int spec, int supply, int order,
+             String memo, boolean starred) {
+            this(name, branches, attribute, secondary, spec, supply, order, memo, starred, null);
+        }
         Plan {
             // Gson supplies null for the absent memo in the original four-slot format.
             if(memo==null){memo="";secondary=attribute==3?0:3;}
@@ -52,6 +57,7 @@ public final class HeroJournal {
                     && attribute >= 0 && attribute < ATTRIBUTES.size() && secondary>=0 && secondary<ATTRIBUTES.size()
                     && secondary!=attribute && spec>=0 && spec<=(attribute==5?0:2) && supply>=0 && supply<5
                     && order>=0 && order<HeroPlans.ORDERS.size() && memo.length()<=96
+                    && (advanced == null || advanced.valid() && advanced.choice(attribute) == spec)
                     && (name+memo).chars().noneMatch(c->c<32||c==127||c==167);
         }
     }
@@ -150,7 +156,11 @@ public final class HeroJournal {
 
     /** Read-only local choices. A match selection never writes back to the archive. */
     public record BattlePlan(int slot, String role, String name, List<String> route, String primary,
-                             String secondary, String specialty, String supply) {
+                             String secondary, String specialty, String supply, BuildOrder advanced) {
+        public BattlePlan(int slot, String role, String name, List<String> route, String primary,
+                          String secondary, String specialty, String supply) {
+            this(slot, role, name, route, primary, secondary, specialty, supply, null);
+        }
         public boolean suggests(String key) { return primary.equals(key) || route.contains(key); }
     }
 
@@ -178,7 +188,7 @@ public final class HeroJournal {
         var choices = com.myriad.character.AttributeSpecializations.choices(key);
         String spec = plan.spec() == 0 ? "" : choices.get(plan.spec() - 1).actionId();
         list.add(new BattlePlan(slot, role, plan.name(), route, key, ATTRIBUTES.get(plan.secondary()), spec,
-                com.myriad.game.arena.TacticalSupplySystem.supplyIds().get(plan.supply())));
+                com.myriad.game.arena.TacticalSupplySystem.supplyIds().get(plan.supply()), plan.advanced()));
     }
 
     public static String recommended(String role, int slot) {

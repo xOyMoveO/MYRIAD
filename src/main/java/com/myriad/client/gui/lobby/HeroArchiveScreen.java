@@ -668,6 +668,24 @@ public final class HeroArchiveScreen extends PanelScreen {
             for(int k=start;k<start+5;k++)names.add(SLOTS[FirstGroupSkills.byId(route.get(k)).index()]);
             lines(Component.literal("Lv." +start+"–"+(start+4)+"   "+String.join(" → ",names)),JADE);
         }
+        if (plan.advanced() != null) {
+            var sequence = plan.advanced();
+            for (int group = 1; group <= 2; group++) {
+                var section = group == 1 ? sequence.purchases() : sequence.cycle();
+                if (section.isEmpty()) continue;
+                lines(HeroPlans.t("steps" + group), GOLD);
+                var row = new ArrayList<String>();
+                for (int i = 0; i < section.length(); i++) {
+                    row.add(HeroPlans.attr(section.charAt(i) - '0').getString());
+                    if (row.size() == 4 || i + 1 == section.length()) {
+                        lines(Component.literal(String.join(" → ", row)), JADE);
+                        row.clear();
+                    }
+                }
+            }
+            for (int i = 0; i < 5; i++) if (sequence.choice(i) > 0)
+                lines(HeroPlans.attr(i).copy().append(" · ").append(HeroPlans.spec(i, sequence.choice(i))), GOLD);
+        }
         if(!plan.memo().isBlank())lines(Component.literal(plan.memo()),WHITE);
         lines(label("plan"),MUTED);
     }

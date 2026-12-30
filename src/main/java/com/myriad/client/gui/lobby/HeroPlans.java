@@ -1,11 +1,9 @@
 package com.myriad.client.gui.lobby;
 
-import static com.myriad.character.AttributeSpecializations.Option.*;
-
+import com.myriad.character.BuildOrder;
 import com.google.gson.Gson;
 import com.myriad.MyriadClient;
 import com.myriad.character.AttributeSpecializations;
-import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.gui.lobby.HeroJournal.Plan;
 import com.myriad.client.hud.SkillTooltipDescriptions;
@@ -22,62 +20,8 @@ final class HeroPlans {
     private record Share(String hero,Plan plan,List<String> route) {}
     static final List<String> ORDERS=List.of("012","102","201","210","021","120");
     static Component t(String key,Object... args){return Component.translatable("myriad.plan."+key,args);}
-    private record Focus(Option spec, String secondary) {}
-    record Guide(String routes, String branches, Focus starter, Focus mainstream, Focus signature) {
-        Focus focus(int style) {
-            return switch (style) {
-                case 0 -> starter;
-                case 1 -> mainstream;
-                case 2 -> signature;
-                default -> throw new IllegalArgumentException("Unknown style " + style);
-            };
-        }
-    }
-
-    static Guide guide(String role) {
-        return switch (role) {
-            case "cendu" -> new Guide("23 342 526", "037",
-                    new Focus(STEELBONE, "strength"), new Focus(ARMOR_PIERCE, "defense"), new Focus(BREATH, "defense"));
-            case "chixiao" -> new Guide("32 234 536", "126",
-                    new Focus(STEELBONE, "strength"), new Focus(ARMOR_PIERCE, "defense"), new Focus(BREATH, "defense"));
-            case "fenjue" -> new Guide("32 423 235", "037",
-                    new Focus(STEELBONE, "strength"), new Focus(ARMOR_PIERCE, "defense"), new Focus(COMBO, "defense"));
-            case "hanze" -> new Guide("32 243 326", "126",
-                    new Focus(STEELBONE, "wisdom"), new Focus(MAGIC_PIERCE, "defense"), new Focus(BREATH, "defense"));
-            case "huzuo" -> new Guide("23 324 253", "037",
-                    new Focus(COMBO, "defense"), new Focus(ARMOR_PIERCE, "cooldown"), new Focus(SPIRIT_ARMOR, "strength"));
-            case "jie" -> new Guide("32 234 326", "126",
-                    new Focus(ARMOR_PIERCE, "defense"), new Focus(COMBO, "strength"), new Focus(SPIRIT_ARMOR, "strength"));
-            case "keheng" -> new Guide("42 324 253", "037",
-                    new Focus(MAGIC_PIERCE, "defense"), new Focus(COMBO, "wisdom"), new Focus(SPIRIT_ARMOR, "wisdom"));
-            case "lingyuan" -> new Guide("23 423 253", "126",
-                    new Focus(MAGIC_PIERCE, "defense"), new Focus(STEELBONE, "wisdom"), new Focus(COMBO, "wisdom"));
-            case "luoxia" -> new Guide("32 243 325", "037",
-                    new Focus(ARMOR_PIERCE, "defense"), new Focus(FLURRY, "strength"), new Focus(SPIRIT_ARMOR, "strength"));
-            case "qingluo" -> new Guide("32 423 352", "126",
-                    new Focus(STEELBONE, "wisdom"), new Focus(BLESSING, "defense"), new Focus(BREATH, "defense"));
-            case "qinuo" -> new Guide("23 324 235", "037",
-                    new Focus(ARMOR_PIERCE, "defense"), new Focus(FLURRY, "strength"), new Focus(SPIRIT_ARMOR, "strength"));
-            case "rivet" -> new Guide("32 532 324", "126",
-                    new Focus(STEELBONE, "strength"), new Focus(ARMOR_PIERCE, "defense"), new Focus(BREATH, "defense"));
-            case "shuo" -> new Guide("23 243 253", "037",
-                    new Focus(ARMOR_PIERCE, "defense"), new Focus(STEELBONE, "strength"), new Focus(BREATH, "strength"));
-            case "sulan" -> new Guide("32 325 326", "126",
-                    new Focus(ARMOR_PIERCE, "defense"), new Focus(FLURRY, "strength"), new Focus(BREATH, "strength"));
-            case "tianxing" -> new Guide("23 523 236", "037",
-                    new Focus(MAGIC_PIERCE, "defense"), new Focus(COMBO, "wisdom"), new Focus(SPIRIT_ARMOR, "strength"));
-            case "xuanchen" -> new Guide("32 324 325", "126",
-                    new Focus(MAGIC_PIERCE, "defense"), new Focus(COMBO, "wisdom"), new Focus(SPIRIT_ARMOR, "wisdom"));
-            case "yike" -> new Guide("32 342 532", "037",
-                    new Focus(MAGIC_PIERCE, "defense"), new Focus(COMBO, "wisdom"), new Focus(SPIRIT_ARMOR, "wisdom"));
-            case "yingxiao" -> new Guide("32 423 325", "126",
-                    new Focus(ARMOR_PIERCE, "defense"), new Focus(COMBO, "strength"), new Focus(LIGHTFOOT, "strength"));
-            case "yinzhe" -> new Guide("23 234 235", "037",
-                    new Focus(ARMOR_PIERCE, "defense"), new Focus(STEELBONE, "strength"), new Focus(BREATH, "strength"));
-            case "yunsheng" -> new Guide("23 243 253", "126",
-                    new Focus(STEELBONE, "wisdom"), new Focus(BLESSING, "defense"), new Focus(BREATH, "defense"));
-            default -> throw new IllegalArgumentException("Unknown hero");
-        };
+    static com.myriad.character.HeroProgression.Guide guide(String role) {
+        return com.myriad.character.HeroProgression.guide(role);
     }
 
     static Plan official(String role, int style) {
@@ -86,19 +30,10 @@ final class HeroPlans {
 
     // Only adapt built-in recommendations. Imported codes and personal slots keep their choices.
     static Plan official(String role, int style, boolean duel) {
-        var g = guide(role);
-        var focus = g.focus(style);
-        var option = duel && focus.spec == BLESSING ? MAGIC_PIERCE : focus.spec;
-        var sequence=g.routes.split(" ")[style];
-        int mask=g.branches.charAt(style)-'0';
-        for(char c:sequence.toCharArray()){
-            if(c=='4'||c=='5') mask=(mask&5)|((c-'4')<<1);
-            if(c=='6'||c=='7') mask=(mask&3)|((c-'6')<<2);
-        }
-        int first=Math.min(2,sequence.charAt(0)-'2');
-        return new Plan(t("style"+style).getString(),mask,
-                HeroJournal.ATTRIBUTES.indexOf(option.attribute), HeroJournal.ATTRIBUTES.indexOf(focus.secondary),
-                option.choice,style==0?0:style==1?3:2,first,"",false);
+        var p = com.myriad.character.HeroProgression.plan(role, style, duel);
+        return new Plan(t("style"+style).getString(),p.branches(),p.primary(),p.secondary(),
+                p.order().choice(p.primary()),style==0?0:style==1?3:2,
+                ORDERS.indexOf(p.order().skills().substring(0,3).replace('Q','0').replace('W','1').replace('E','2')),"",false,p.order());
     }
     static List<String> route(String hero,Plan plan){
         if(!plan.valid() || !FirstGroupSkills.active(hero))return List.of();
@@ -112,6 +47,8 @@ final class HeroPlans {
             String priority=ORDERS.get(plan.order());
             // Open the three basic slots before specialising. Ultimates take priority at the actual gates.
             String order="3"+(level<=3?priority.substring(level-1,level):"")+priority;
+            if (plan.advanced() != null)
+                order = Integer.toString(BuildOrder.SLOTS.indexOf(plan.advanced().skills().charAt(level - 1)));
             for(char c:order.toCharArray()){
                 var node=FirstGroupSkills.node(hero,plan.index(c-'0'));
                 if(FirstGroupSkills.learnError(hero,levels,1,level,node.getId())!=null)continue;
@@ -123,6 +60,16 @@ final class HeroPlans {
         }
         return List.copyOf(result);
     }
+    static BuildOrder expand(String hero, Plan plan) {
+        if (plan.advanced() != null) return plan.advanced();
+        var keys = new StringBuilder();
+        for (String id : route(hero, plan)) {
+            int slot = FirstGroupSkills.byId(id).slot();
+            if (slot >= 0) keys.append(BuildOrder.SLOTS.charAt(slot));
+        }
+        return new BuildOrder(keys.toString(), "", "", "00000").withChoice(plan.attribute(), plan.spec());
+    }
+
     static String encode(String hero,Plan plan){
         var route=route(hero,plan);
         if(route.size()!=21)return "";

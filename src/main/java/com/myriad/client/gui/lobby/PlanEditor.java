@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.character.BuildOrder;
 import com.myriad.client.audio.PanelAudio;
 import com.myriad.client.gui.lobby.HeroJournal.Plan;
 import com.myriad.client.gui.polish.PageArt;
@@ -20,6 +21,19 @@ final class PlanEditor extends PanelScreen {
     private int source,target,branches,first,second,special,item,order,x,y,w,h,row;
     private String name,notes,code="",message="";
     private Plan armed;
+    private BuildOrder advanced;
+    private int tab = -1, page;
+    private void advancedPage(int value) {
+        if (advanced == null) {
+            Plan current = draft();
+            if (current.name().isBlank()) current = new Plan("Draft", branches, first, second, special, item, order, notes, star);
+            advanced = expand(hero, current);
+            if (advanced.skills().length() != 20) { advanced = null; message = "bad"; return; }
+        }
+        tab = value;
+        page = 0;
+        change();
+    }
     private boolean star,makeDefault;
     PlanEditor(HeroArchiveScreen parent,String hero,int slot,Plan draft){
         super(t("editor"),PanelAudio.Scene.ARCHIVE);
@@ -27,9 +41,9 @@ final class PlanEditor extends PanelScreen {
     }
     private void load(Plan p){
         name=p.name();notes=p.memo();branches=p.branches();first=p.attribute();second=p.secondary();
-        special=p.spec();item=p.supply();order=p.order();star=p.starred();armed=null;
+        special=p.spec();item=p.supply();order=p.order();star=p.starred();advanced=p.advanced();armed=null;
     }
-    private Plan draft(){return new Plan(name.strip(),branches,first,second,special,item,order,notes,star);}
+    private Plan draft(){return new Plan(name.strip(),branches,first,second,special,item,order,notes,star,advanced==null?null:advanced.withChoice(first,special));}
     private void change(){message="";armed=null;rebuildWidgets();}
     @Override public void onClose(){minecraft.gui.setScreen(parent);}
     private void save(){
@@ -44,10 +58,93 @@ final class PlanEditor extends PanelScreen {
         box.setHint(t(id));box.setMaxLength(max);box.setValue(initial);
         box.setResponder(value->{armed=null;message="";update.accept(value);});return box;
     }
+    private void buildAdvanced(int left, int top, int span) {
+        advanced = advanced.withChoice(first, special);
+        int quarter = span / 4;
+        for (int i = 0; i < 4; i++) {
+            int section = i;
+            place("section" + i, ui.button(left + i * quarter, top, quarter - 2, row - 3,
+                    t("steps" + i), tab == i ? Kind.PRIMARY : Kind.SECONDARY, () -> advancedPage(section)));
+        }
+        if (tab == 3) {
+            for (int i = 0; i < 5; i++) {
+                int attr = i;
+                int yy = top + (i + 1) * row;
+                place("branchName" + i, ui.button(left, yy, span / 3, row - 3,
+                        attr(i), Kind.ROW, () -> {})).active = false;
+                place("specialty" + i, ui.dropdown(left + span / 3 + 3, yy, span * 2 / 3 - 3, row - 3,
+                        IntStream.range(0, 3).mapToObj(n -> spec(attr, n)).toList(), advanced.choice(i), n -> {
+                            advanced = advanced.withChoice(attr, n);
+                            if (attr == first) special = n;
+                            change();
+                        }));
+            }
+        } else {
+            String steps = tab == 0 ? advanced.skills() : tab == 1 ? advanced.purchases() : advanced.cycle();
+            int max = tab == 0 ? 20 : tab == 1 ? 64 : 24;
+            int cell = span / 4;
+            for (int i = 0; i < 20; i++) {
+                int index = page * 20 + i;
+                if (index >= max || index > steps.length()) break;
+                int xx = left + i % 4 * cell, yy = top + (1 + i / 4) * row;
+                boolean add = index == steps.length();
+                var labels = new java.util.ArrayList<Component>();
+                for (int n = 0; n < (tab == 0 ? 4 : 6); n++) {
+                    String value = tab == 0 ? BuildOrder.SLOTS.substring(n, n + 1) : attr(n).getString();
+                    labels.add(Component.literal((index + 1) + " · " + value));
+                }
+                int current = add ? 6 : tab == 0 ? BuildOrder.SLOTS.indexOf(steps.charAt(index)) : steps.charAt(index) - '0';
+                if (tab != 0) labels.add(add ? Component.literal("+ " + (index + 1)) : t("remove_step"));
+                place("point" + index, ui.dropdown(xx, yy, cell - 2, row - 3, labels, current,
+                        n -> editPoint(steps, index, n)));
+            }
+            if (tab != 0) {
+                int yy = top + 6 * row;
+                place("prev", ui.button(left, yy, quarter, row - 3, Component.literal("‹"), Kind.SECONDARY,
+                        () -> { page--; change(); })).active = page > 0;
+                place("next", ui.button(left + quarter, yy, quarter, row - 3, Component.literal("›"), Kind.SECONDARY,
+                        () -> { page++; change(); })).active = (page + 1) * 20 <= Math.min(max - 1, steps.length());
+                place("clearSteps", ui.button(left + 2 * quarter, yy, 2 * quarter, row - 3, t("clear_steps"),
+                        Kind.SECONDARY, () -> { setPath(""); page = 0; change(); }));
+            }
+        }
+        int yy = top + 7 * row;
+        place("simple", ui.button(left, yy, span / 2 - 2, row - 3, t("simple"), Kind.SECONDARY,
+                () -> { advanced = null; tab = -1; change(); }));
+        place("back", ui.button(left + span / 2, yy, span / 2, row - 3, t("keep_steps"), Kind.PRIMARY,
+                () -> { tab = -1; change(); })).active = advanced.valid();
+    }
+
+    private void editPoint(String steps, int index, int value) {
+        if (tab == 0) {
+            // Swap instead of creating a sixth Q/W or an eighth E.
+            char key = BuildOrder.SLOTS.charAt(value);
+            int other = steps.indexOf(key, index + 1);
+            if (other < 0) other = steps.indexOf(key);
+            var next = new StringBuilder(steps);
+            next.setCharAt(other, steps.charAt(index));
+            next.setCharAt(index, key);
+            advanced = new BuildOrder(next.toString(), advanced.purchases(), advanced.cycle(), advanced.choices());
+        } else {
+            String result = steps.substring(0, index) + (value == 6 ? "" : Integer.toString(value))
+                    + steps.substring(Math.min(steps.length(), index + 1));
+            setPath(result);
+            page = Math.min(page, result.length() / 20);
+        }
+        change();
+    }
+
+    private void setPath(String next) {
+        advanced = new BuildOrder(advanced.skills(), tab == 1 ? next : advanced.purchases(),
+                tab == 2 ? next : advanced.cycle(), advanced.choices());
+    }
+
     @Override protected void buildPanel(){
         w=Math.min(570,width-14);h=Math.min(322,height-10);x=(width-w)/2;y=(height-h)/2;
         row=(h-56)/9;
         int a=x+10,b=(w-24)/2,c=a+b+4,top=y+26;
+        if (advanced != null) advanced = advanced.withChoice(first, special);
+        if(tab>=0){ buildAdvanced(a,top,w-20); return; }
         field("name",a,0,b,name,24,v->name=v);
         place("target",ui.dropdown(c,top,b,row-3,IntStream.range(0,HeroJournal.SLOTS).mapToObj(i->{
             var saved=journal.plan(hero,i);
@@ -62,17 +159,20 @@ final class PlanEditor extends PanelScreen {
         }
         var attrs=IntStream.range(0,6).mapToObj(HeroPlans::attr).toList();
         place("first",ui.dropdown(a,top+2*row,b,row-3,attrs,first,i->{
-            if(second==i)second=first;first=i;special=0;change();
+            if(second==i)second=first;first=i;special=advanced==null?0:advanced.choice(first);change();
         }));
         place("second",ui.dropdown(c,top+2*row,b,row-3,attrs,second,i->{
-            if(first==i){first=second;special=0;}second=i;change();
+            if(first==i){first=second;special=advanced==null?0:advanced.choice(first);}second=i;change();
         }));
         place("spec",ui.dropdown(a,top+3*row,b,row-3,IntStream.range(0,first==5?1:3)
-                .mapToObj(i->spec(first,i)).toList(),special,i->{special=i;change();})).active=first!=5;
+                .mapToObj(i->spec(first,i)).toList(),special,i->{special=i;if(advanced!=null)advanced=advanced.withChoice(first,special);change();})).active=first!=5;
         place("item",ui.dropdown(c,top+3*row,b,row-3,IntStream.range(0,5).mapToObj(HeroPlans::supply).toList(),
                 item,i->{item=i;change();}));
-        place("order",ui.dropdown(a,top+4*row,b,row-3,ORDERS.stream().map(s->t("order",s.replace('0','Q')
+        var orderButton=place("order",ui.dropdown(a,top+4*row,b,row-3,ORDERS.stream().map(s->t("order",s.replace('0','Q')
                 .replace('1','W').replace('2','E'))).toList(),order,i->{order=i;change();}));
+        orderButton.active = advanced == null;
+        place("advanced",ui.button(x+w-108,y+3,98,19,t(advanced == null ? "advanced" : "advanced_on"),
+                Kind.SECONDARY,()->advancedPage(0)));
         place("star",ui.toggle(c,top+4*row,b/2,row-3,t("star"),star,v->{star=v;armed=null;}));
         place("active",ui.toggle(c+b/2,top+4*row,b/2,row-3,t("default"),makeDefault,v->{makeDefault=v;armed=null;}));
         field("notes",a,5,w-20,notes,96,v->notes=v);
@@ -91,7 +191,13 @@ final class PlanEditor extends PanelScreen {
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
         art.draw(g,width,height,PageArt.Theme.ARCHIVE);panel(g,x,y,w,h);
-        text(g,t("title",source+1,target+1),x+10,y+9,w-20,GOLD);
+        text(g,t("title",source+1,target+1),x+10,y+9,w-122,GOLD);
+        if(tab>=0){
+            wrapped(g,t(tab == 0 && !advanced.valid() ? "invalid_steps" : "steps_hint"+tab),x+10,y+h-29,
+                    w-20,26,advanced.valid()?JADE:DANGER);
+            super.extractRenderState(g,mx,my,dt);
+            return;
+        }
         wrapped(g,t(message.isBlank()?"hint":message),x+10,y+h-27,w-20,25,message.equals("bad")?DANGER:JADE);
         super.extractRenderState(g,mx,my,dt);
     }

@@ -129,19 +129,26 @@ final class BuildPanel extends PanelScreen {
         text(g, Component.literal(branches), left, y + 55, span, TEXT);
         if (h >= 194) text(g, t("route", order), left, y + 70, span, MUTED);
         Component spec = selected.specialty().isEmpty() ? t("manual") : HubOrder.name(selected.specialty());
-        text(g, t("shop", HubOrder.name(ProgressAction.ATTRIBUTE + selected.primary()),
-                spec, HubOrder.name(ProgressAction.ATTRIBUTE + selected.secondary())), left, y + (h < 194 ? 69 : 86), span, TEXT);
+        var shop = t("shop", HubOrder.name(ProgressAction.ATTRIBUTE + selected.primary()),
+                spec, HubOrder.name(ProgressAction.ATTRIBUTE + selected.secondary()));
+        if (selected.advanced() != null) {
+            String next = quote.actions().stream().filter(step -> step.id().startsWith(ProgressAction.ATTRIBUTE))
+                    .limit(5).map(step -> HubOrder.name(step.id()).getString()).collect(Collectors.joining(" → "));
+            if (!next.isBlank()) shop = Component.literal(next);
+        }
+        text(g, shop, left, y + (h < 194 ? 69 : 86), span, TEXT);
         text(g, t("quote", quote.actions().size(), quote.cost()), left, y + (h < 194 ? 84 : 103), span, GOLD);
         var notes = Component.empty();
         if (d.training() && d.noGoldCost()) notes.append(t("skills_only"));
         if (quote.locked()) notes.append(t("locked"));
         if (quote.away()) notes.append(t("away"));
         if (quote.shortGold()) notes.append(t("limit"));
+        if (quote.obstacle() != null) notes = quote.obstacle().copy();
         if (h >= 210) text(g, notes, left, y + 118, span, MUTED);
         int top = y + h - 76;
         g.fill(left, top, left + span, top + 1, RULE);
         String help = d.training() && d.noGoldCost() ? "help_skills" : "help";
-        wrapped(g, t(help, HubOrder.name(selected.supply())), left, top + 6, span, 33, MUTED);
+        wrapped(g, h < 210 && !notes.getString().isBlank() ? notes : t(help, HubOrder.name(selected.supply())), left, top + 6, span, 33, MUTED);
         super.extractRenderState(g, mx, my, dt);
     }
 }

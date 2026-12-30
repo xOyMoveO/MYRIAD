@@ -14,6 +14,10 @@ public final class DuelBuildClientChecks {
         HeroJournal.get().select("lingyuan", 7, new HeroJournal.Plan("Sword", 0, 0, 3, 2, 0, 1, "", false));
     }
 
+    public static void openEditor(net.minecraft.client.Minecraft mc) {
+        mc.setScreenAndShow(new PlanEditor(new HeroArchiveScreen(null), "qingluo", 0, HeroPlans.official("qingluo", 1)));
+    }
+
     public static void verify(ClientAssertions h) {
         var journal = new HeroJournal();
         for (var hero : CharacterType.playableValues()) {
@@ -37,6 +41,21 @@ public final class DuelBuildClientChecks {
             }
         }
         var personal = HeroPlans.official("qingluo", 1);
+        try {
+            var tmp = java.nio.file.Files.createTempDirectory("myriad-steps-");
+            var file = tmp.resolve("plans.json");
+            journal.select("qingluo", 8, personal);
+            var simple = new HeroJournal.Plan("Classic", 0, 1);
+            journal.select("qingluo", 3, simple);
+            h.assertTrue(journal.save(file), "Save both formats");
+            var restored = HeroJournal.load(file);
+            h.assertTrue(personal.equals(restored.plan("qingluo", 8))
+                    && simple.equals(restored.plan("qingluo", 3)) && restored.preferredSlot("qingluo") == 3
+                    && simple.equals(HeroPlans.decode("qingluo", HeroPlans.encode("qingluo", simple))),
+                    "Restore simple and advanced slots, active selection and legacy code");
+            java.nio.file.Files.delete(file);
+            java.nio.file.Files.delete(tmp);
+        } catch (java.io.IOException ex) { throw new AssertionError(ex); }
         h.assertTrue(DuelBuildScreen.fromPlan("qingluo", personal).specialization(1) == Option.BLESSING.choice,
                 "An explicit personal choice survives preview even in a duel");
         for (int i = 0; i < HeroJournal.SLOTS; i++) {

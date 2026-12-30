@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
@@ -251,6 +252,9 @@ public final class DuelBuildScreen extends PanelScreen {
         if (route.size() <= DuelBuild.LEVEL) return null;
         int[] ranks = new int[4];
         for (int i = 1; i <= DuelBuild.LEVEL; i++) ranks[FirstGroupSkills.byId(route.get(i)).slot()]++;
+        if (plan.advanced() != null)
+            return DuelBuild.planned(com.myriad.character.CharacterType.byId(role), plan.branches(), ranks,
+                    plan.attribute(), plan.secondary(), plan.advanced(), plan.supply());
         return DuelBuild.preset(com.myriad.character.CharacterType.byId(role), plan.branches(), ranks,
                 plan.attribute(), plan.secondary(), plan.spec(), plan.supply());
     }
