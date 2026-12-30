@@ -33,7 +33,7 @@ final class OperaCues {
         var at = target.position().add(0,.06,0);
         var packet = new AbilityVfxPayload(s.p.getId(),-1,AbilityVfxPayload.HUZUO_THEME,0,BURST,
                 at,at.add(c.forward(1)),.68f,signal,signal==FINALE ? 15 : 11,c.wallTime(),false);
-        AbilityVisuals.targeted(s.p,packet,target);
+        AbilityVisuals.broadcast(s.p,packet,v -> VisionSystem.canSee(v,target));
     }
 
     static void pull(TwinState s, Cast c, LivingEntity target) {

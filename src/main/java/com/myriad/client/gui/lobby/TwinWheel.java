@@ -103,7 +103,12 @@ public final class TwinWheel {
             g.centeredText(font, text("cmd"+order), cx, cy-12, enabled ? GOLD : MUTED);
             g.centeredText(font, text(!enabled ? "busy" : view.mode()==order ? "current" : "confirm"), cx, cy+4, enabled ? JADE : MUTED);
         }
-        g.centeredText(font, text("hint"), cx, cy+outer+6, 0xFFFFEACC);
+        // The combat panel occupies the space below the rim at GUI scales 3 and 4.
+        var hint = text("hint");
+        int half = (font.width(hint)+1)/2 + 5;
+        int top = cy - outer - 29;
+        g.fill(cx-half, top, cx+half, top+15, 0xE50B1A21);
+        g.centeredText(font, hint, cx, top+3, 0xFFFFEACC);
         TacticalSupplyWheel.drawVirtualCursor(g, cx, cy, dx, dy, enabled ? GOLD : MUTED);
     }
 

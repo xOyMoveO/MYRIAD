@@ -138,11 +138,13 @@ public final class OperaGeometry {
         for (int i=0; i<(third?2:1); i++) {
             double sweep = i==0 ? head : Math.clamp((t-.18)*3.4,0,1);
             Vec3 axis = side.scale(i==0 ? .58 : -.58).add(up.scale(.82));
-            Vec3 center = b.subtract(f.scale(.06+i*.08));
+            Vec3 center = b.subtract(f.scale(.12+i*.08));
             Vec3 from = center.subtract(axis.scale(.72));
             Vec3 to = from.add(axis.scale(sweep*1.44));
-            silk(from,to,f,.32,i==0 ? JADE : GOLD,.94);
-            silk(from,to,side,.18,IVORY,.98);
+            Vec3 edge = axis.cross(f).normalize();
+            silk(from,to,edge,.25,i==0 ? JADE : GOLD,.96);
+            silk(from,to,f,.32,i==0 ? JADE : RED,.90);
+            mesh.line(from,to,f,.026,IVORY,.96);
             if (!low) flakes(to,.26,i==0 ? JADE : RED);
         }
     }
@@ -194,11 +196,13 @@ public final class OperaGeometry {
         int color = wei ? JADE : RED;
         Vec3 center = a.add(0,.83,0);
         if (cue==OperaCues.MARK_RED || cue==OperaCues.MARK_JADE) {
-            Vec3 cheek = center.add(side.scale(.39)).add(0,.38+.16*t,0);
+            // Place the mask beyond the shoulder silhouette, including bulky held items.
+            Vec3 cheek = center.add(side.scale(.65)).subtract(f.scale(.22)).add(0,.38+.16*t,0);
             face(cheek,side,wei,.225,.98);
             if (!low) silk(cheek.add(0,-.43,0),cheek,side,.094,color,.88);
         } else if (cue==OperaCues.DUET || cue==OperaCues.FINALE) {
-            double offset = Math.abs(1-2*Math.min(t,.5))*.68 + .16;
+            center = center.subtract(f.scale(.48));
+            double offset = .68*Math.max(0,1-2*t) + .18;
             for (int sign : new int[]{-1,1}) {
                 Vec3 tip = center.add(side.scale(sign*offset)).add(0,sign*.13,0);
                 face(tip,side,sign>0,.28,.99);
@@ -224,6 +228,7 @@ public final class OperaGeometry {
                 face(center.add(side.scale(.54)).add(0,.33*t,0),side,wei,.29,.96);
         } else {
             if (p.angle()==1) { flakes(a,.29,GOLD); return; }
+            if (cue==OperaCues.DART || cue==OperaCues.CUT) center = center.subtract(f.scale(.44));
             double size = Math.min(.84,r)*(.44+.6*t);
             flakes(center,size,color);
             silk(center.subtract(side.scale(size)),center.add(side.scale(size)),up,.13,IVORY,.98);
