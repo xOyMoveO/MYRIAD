@@ -86,6 +86,11 @@ class Coordination(unittest.TestCase):
             game["tempo"] = "CHERRY_V3"
             rules = {"battlefield": {"monsters": {"types": {"cherry_jade_beast": {
                 "baseExperience": {"value": (109, 140)[reward]}}}}}}
+            rules["modeProfiles"] = {"cherry_3v3": {"profile": {"value": "CHERRY_V3"}}}
+            camps = {site: {"type": {"value": "cherry_jade_beast"},
+                            "position": {"value": {"x": layout, "y": 81, "z": i}}}
+                     for i, site in enumerate(jade_factorial.SITES)}
+            rules["battlefield"]["maps"] = {"3v3": {"tempoProfile": {"value": "CHERRY_V3"}, "camps": camps}}
             for seat in game["seats"]:
                 seat.update(campActivity={}, wingEvents=[])
             if policy and reward:
@@ -106,6 +111,7 @@ class Coordination(unittest.TestCase):
         self.assertEqual(estimates["点位"], 0)
         self.assertEqual(estimates["AI × 经验 × 点位"], 0)
         self.assertIn("111", jade_factorial.render(report))
+        self.assertEqual(report["blocks"][0]["cells"]["111"]["returns"], 1)
         only_last = {bits: float(bits == "111") for bits in jade_factorial.CELLS}
         self.assertEqual(jade_factorial.differences(only_last)["AI × 经验 × 点位"], 1)
 
@@ -123,6 +129,19 @@ class Coordination(unittest.TestCase):
             jade_factorial.analyze(self.experiment("drift", lambda game, rules: rules.update(tower=2)))
         with self.assertRaisesRegex(ValueError, "unmatched_jade_receipt"):
             jade_factorial.analyze(self.experiment("lost", lambda game, rules: game["seats"][0].update(wingEvents=[])))
+
+    def test_jade_factorial_rejects_reference_map_or_moving_markers(self):
+        def wrong_tempo(game, rules):
+            rules["modeProfiles"]["cherry_3v3"]["profile"]["value"] = "CHERRY_V4"
+
+        def move_camp(game, rules):
+            site = jade_factorial.SITES[0]
+            rules["battlefield"]["maps"]["3v3"]["camps"][site]["position"]["value"]["z"] += 1
+
+        with self.assertRaisesRegex(ValueError, "reference_snapshot_does_not_match_import"):
+            jade_factorial.analyze(self.experiment("wrong", wrong_tempo))
+        with self.assertRaisesRegex(ValueError, "marker_drift"):
+            jade_factorial.analyze(self.experiment("moved", move_camp))
 
     def test_roster_replay_checks_order_runtime_and_batch_builds(self):
         game, frames = example()
