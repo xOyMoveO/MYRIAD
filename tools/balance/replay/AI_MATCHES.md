@@ -151,6 +151,10 @@ bash ./gradlew --offline runGameTestServer -PmyriadGameTests -PgameTestFilter=my
 - `runs/<场次>/game.log` 和 `report.xml` 记录实际执行。运行器检查本轮新生成的 XML，仅接受恰好一项 `myriad:ai_full_match` 且无跳过、错误或失败的结果，并核对日志中的匹配数、完成数、胜方、水晶时刻及本轮导出的摘要。可用时复制对应 `timeline.jsonl`。
 - 常规批次的 `summaries/` 只保留上述检测通过且种子、来源、阵容、档位、场地和节奏与计划一致的摘要。`ai-matches.md` 和 `ai-matches.json` 汇总纳入局。没有通过的场次时仍保留故障记录。运行器仅在全部计划有效完成时返回 0，胜率或经济读数均不影响返回值。
 
+### 单个刷新点
+
+`campActivity` 按刷新点汇总自主或受令前往己方营地的次数 `trips`、实际命中 `hits`、有效伤害 `damage`、首末命中时刻 `firstHit` 和 `lastHit`、结算次数 `receipts` 和离开当前指令时改做的事 `exits`。命中与到账也覆盖对方营地和额外波及的邻怪。空记录和旧版本缺字段分开处理。工业区一组有两个 `industry_scout` 点，重装步行机是独立营地。远端中野为两侧的 `garden_jade_beast`。按同一席位、同一组及相同回线时刻核对是否两只都清完，避免把两名队员两趟击杀当成一次双清。
+
 ## 反野事件
 
 导出整局时，`seats[].raids` 每次探营或直接反野记一行。用 `point` 核对同一营地。时间是从开战起计算的游戏刻，−1 表示未发生。按阵营和难度分组时，已结束的旧版本可能缺少这些字段，需另用 `wingEvents` 的位置和奖励核对。

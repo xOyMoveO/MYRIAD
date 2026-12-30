@@ -57,7 +57,8 @@ final class AiInvasion {
 
     static boolean ready(TeamMember member, AiDifficulty tier) {
         boolean hard = tier == AiDifficulty.HARD;
-        return member.level() >= (hard ? 4 : 5) && member.hpRatio() >= (hard ? .72 : .8);
+        return member.role() != com.myriad.game.ai.AiHeroPool.Role.SUPPORT
+                && member.level() >= (hard ? 4 : 5) && member.hpRatio() >= (hard ? .72 : .8);
     }
 
     TeamPlan select(AiObservation obs, AiDifficulty tier, long now, TeamPlan ordinary, TeamPlan prior,

@@ -1020,6 +1020,26 @@ public final class AiStrategyChecks {
                         "An actual skirmish can still pull support off mid: " + aid);
 
                 AiTeamCoordinator.clearGlobal();
+                for (int age : List.of(1500, 1501, 4200, 12000)) {
+                    var support = ally(SELF, hero, mid);
+                    var spot = mid.add(0, 0, 25);
+                    var marker = new AiObservation.CampView(new UUID(3, 71), "single", "cherry_scout_bot",
+                            false, spot, true, 180, 395, -1);
+                    var defenders = List.of(ally(ALLY, "chixiao", mid.add(2, 0, 0)),
+                            ally(new UUID(1, 3), "luoxia", mid.add(-3, 0, 0)));
+                    var frame = wingScene(mid, defenders, List.of(), marker);
+                    var local = new AiObservation(NOW + age, reportingSelf(support, Faction.GUARDIAN), defenders, List.of(),
+                            List.of(), frame.camps(), List.of(), List.of(), List.of(),
+                            onLane(frame, MatchTempo.CHERRY_V3, age, 1).arena(), List.of(), frame.ownerHints(),
+                            List.of(), List.of(), List.of(), List.of(), List.of(), frame.scouting());
+                    AiTeamCoordinator.clearGlobal();
+                    var lone = new AiMacroPlanner(null);
+                    lone.observe(local, seat, NOW + age);
+                    var action = lone.evaluate(local, null, seat, NOW + age + 1);
+                    h.assertTrue(action.directive() != Directive.CLEAR_WING_CAMP && !lone.scoutingCamp()
+                            && !SELF.equals(lone.teamPlan().junglerId()), "support stays on duty at " + age + " " + tag);
+                }
+                AiTeamCoordinator.clearGlobal();
                 var marked = new AiMacroPlanner(new AiTeamSignalCoordinator());
                 var ping = new AiObservation.SignalView(91, ALLY, TeamSignalKind.OBJECTIVE, camp, 10, joined.tick());
                 var order = new AiObservation(joined.tick(), joined.self(), joined.allies(), List.of(), List.of(),

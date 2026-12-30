@@ -87,6 +87,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     // Explicit macro task commitment (hysteresis) preventing half-way camp <-> mid oscillation!
     private Directive committedDirective;
     private String committedCampId;
+    private boolean checkingPartner;
+
+    /** The public marker we mean to visit. Never an authorization to aim or attack. */
+    public String wingDestination() {
+        return lastPlan.directive() == Directive.CLEAR_WING_CAMP && !invading() ? committedCampId : null;
+    }
     private Vec3 committedGoal;
     private long committedSinceTick = -1L;
     private long finishUntil = -1L;
@@ -245,6 +251,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private void clearCommitment() {
         committedDirective = null;
         committedCampId = null;
+        checkingPartner = false;
         committedGoal = null;
         committedSinceTick = -1L;
         finishUntil = -1L;
@@ -256,6 +263,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private Plan commitCamp(String campId, Vec3 campPos, long expectedSpawnTick, long now, String reason) {
         committedDirective = Directive.CLEAR_WING_CAMP;
         committedCampId = campId;
+        checkingPartner = reason.equals("committed_camp_chain");
         markerReachedAt = -1L;
         committedGoal = campPos;
         committedSinceTick = now;
@@ -374,7 +382,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (revision.plan().call() != AiTeamCoordinator.PlayCall.DEFEND_BASE) adopted = revision;
         var teamPlan = adopted.plan();
         boolean opening = AiTeamCoordinator.openingCampWindow(obs);
-        boolean laneSupport = opening && self.role() == AiHeroPool.Role.SUPPORT;
+        boolean laneSupport = self.role() == AiHeroPool.Role.SUPPORT;
         // An explicit signal can still send a support to help. Once it expires, return
         // before the usual near-kill, pre-spawn and adjacent-camp commitments take over.
         boolean reassigned = teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId());
@@ -909,7 +917,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // A medium monster is a separate economic decision, even if its enclosure
         // is close to the small pair on the other side of a wall.
-        AiObservation.CampView partner = target != null && AiTeamCoordinator.isHeavyCamp(target.typeId())
+        // At most one companion per trip. A wall between the markers can hide
+        // the second body. Walk to check it, never infer that it is alive.
+        AiObservation.CampView partner = checkingPartner || target != null && AiTeamCoordinator.isHeavyCamp(target.typeId())
                 ? null : findAdjacentPairedCamp(obs, target == null ? committedGoal : target.marker(), committedCampId, now);
         if (partner != null && self.hpRatio() >= 0.45f
                 && (obs.scouting().brushes().isEmpty() || !AiWingRotation.mustReturn(obs, partner.pos()))) {
@@ -959,6 +969,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             for (var c : obs.camps()) {
                 if (campId.equals(c.spawnPointId())) return c;
             }
+            return null; // A nearby sibling is a different spawn, not a moving copy of this one.
         }
         if (fallbackPos != null) {
             for (var c : obs.camps()) {
@@ -981,7 +992,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                     || AiTerritorySafety.isBehindFrontEnemyTower(obs, c.pos(), 4.0)) {
                 continue;
             }
-            boolean readySoon = c.alive()
+            boolean readySoon = c.alive() || c.unscouted() && !obs.scouting().brushes().isEmpty()
+                    && !AiInvasion.enemySide(obs, c.marker()) && !obs.nearDanger(c.marker(), 1)
                     || (c.respawnAtTick() > 0L && c.respawnAtTick() >= now - 20L && c.respawnAtTick() - now <= 6 * 20L);
             if (!readySoon) continue;
             if (clearedId != null && clearedId.equals(c.spawnPointId())) continue;
@@ -1441,13 +1453,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             }
             // A penalty still wins when the other teammate is in base. Do not follow
             // a routine jungle trip or stay at camp just because a teammate arrived.
-            if (AiTeamCoordinator.openingCampWindow(obs) && nearestEnemyToAlly > 16
+            if (nearestEnemyToAlly > 16
                     && !ally.crowdControlled() && ally.hpRatio() >= .40f
                     && (ally.id().equals(teamPlan.junglerId()) || distanceToLane(obs, ally.pos()) > 12)) continue;
             if (nearestEnemyToAlly <= 16.0) score += 9.5;
             else if (nearestEnemyToAlly <= 26.0) score += 4.5;
-            if (ally.id().equals(teamPlan.junglerId()) && nearestEnemyToAlly > 16.0
-                    && ally.hpRatio() >= 0.65f) score -= 9.0;
 
             // 2. Injured or crowd-controlled ally urgently needs Qingluo heals/shield/tether!
             if (ally.crowdControlled()) score += 8.0;

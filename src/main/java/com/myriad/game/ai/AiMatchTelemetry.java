@@ -76,6 +76,13 @@ public final class AiMatchTelemetry {
         }
     }
 
+    private static final class CampActivity {
+        int trips, hits, receipts;
+        long firstHit = -1, lastHit = -1;
+        double damage;
+        final Map<String, Integer> exits = new LinkedHashMap<>();
+    }
+
     private static final class Raid {
         final String point;
         final long start;
@@ -96,6 +103,9 @@ public final class AiMatchTelemetry {
 
         int aliveTicks;
         int wingHits, wingGold, wingXp;
+        final Map<String, CampActivity> campActivity = new LinkedHashMap<>();
+        String previousCamp;
+        CampActivity site(String id) { return campActivity.computeIfAbsent(id, ignored -> new CampActivity()); }
         final Map<String, Integer> raidDecisions = new LinkedHashMap<>();
         int raidStarts, raidArrivals, raidConfirmations, raidHits, raidKills, raidGold, raidXp;
         boolean raiding, reached, confirmed;
@@ -249,6 +259,13 @@ public final class AiMatchTelemetry {
         if (st == null || actual <= 0) return;
         if (st.firstWingHitTick < 0) st.firstWingHitTick = GameManager.get().getMatchElapsedTicks(ai.level().getGameTime());
         st.wingHits++;
+        if (point != null && fileExportEnabled) {
+            var site = st.site(point);
+            site.hits++;
+            site.damage += actual;
+            site.lastHit = GameManager.get().getMatchElapsedTicks(ai.level().getGameTime());
+            if (site.firstHit == -1) site.firstHit = site.lastHit;
+        }
         if (st.raiding && st.confirmed && point != null && point.equals(st.raid.point)) {
             st.raidHits++;
             if (st.raid.firstHit == -1)
@@ -266,6 +283,7 @@ public final class AiMatchTelemetry {
         for (int level = levelBefore; level < data.getLevel(); level++) xp += LevelSystem.xpToNext(level);
         st.wingKills.merge(type.getId(), 1, Integer::sum);
         st.wingGold += gold;
+        if (point != null && fileExportEnabled) st.site(point).receipts++;
         st.wingXp += xp;
         if (point != null && st.raid != null && point.equals(st.raid.point) && st.raid.receipt == -1
                 && st.raid.firstHit >= 0 && (st.raiding || GameManager.get().getMatchElapsedTicks(ai.level().getGameTime()) - st.raid.end <= 20)) {
@@ -487,6 +505,12 @@ public final class AiMatchTelemetry {
                 var macro = brain.macroAdvisor();
                 if (macro instanceof AiMacroPlanner planner) {
                     st.directiveTicks.merge(planner.lastPlan().directive().name(), 1, Integer::sum);
+                    if (fileExportEnabled && !java.util.Objects.equals(st.previousCamp, planner.wingDestination())) {
+                        if (st.previousCamp != null)
+                            st.site(st.previousCamp).exits.merge(planner.lastPlan().reason(), 1, Integer::sum);
+                        st.previousCamp = planner.wingDestination();
+                        if (st.previousCamp != null) st.site(st.previousCamp).trips++;
+                    }
                     boolean raiding = planner.scoutingCamp() || planner.invading();
                     String point = raiding ? planner.teamPlan().junglerCampId() : null;
                     long elapsed = gm.getMatchElapsedTicks(now);
@@ -788,7 +812,10 @@ public final class AiMatchTelemetry {
                         : (double) st.totalObservationAge / st.observationCount);
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
-                if (fileExportEnabled) m.put("raids", st.raids);
+                if (fileExportEnabled) {
+                    m.put("campActivity", st.campActivity);
+                    m.put("raids", st.raids);
+                }
                 m.put("raidDecisions", st.raidDecisions);
                 m.put("raidStarts", st.raidStarts);
                 m.put("raidArrivals", st.raidArrivals);

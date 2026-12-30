@@ -40,6 +40,7 @@ import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Random;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -77,6 +78,11 @@ public final class AiFrontlineChecks {
     private List<Mob> scouts;
     private boolean failedWing, wingReward;
     private int wingTick, assigned, firstHit, firstKill, returned, alarm, startLevel, wingGold;
+    private final Set<UUID> clearedScouts = new java.util.HashSet<>();
+    private int lastKill, paidScouts;
+    private static final int GARDEN_TRIP = 970;
+    private int gardenTick;
+    private Mob jade;
     private Directive lastWingOrder;
     private WingTrace wingTrace;
     private double furthest;
@@ -156,6 +162,12 @@ public final class AiFrontlineChecks {
             try {
                 if (wingTick == 0) initialize();
                 wing();
+            } catch (Exception | AssertionError ex) {
+                fail(ex);
+            }
+        }).thenExecuteFor(dualBridge ? 2 * GARDEN_TRIP : 0, () -> {
+            try {
+                garden();
             } catch (Exception | AssertionError ex) {
                 fail(ex);
             }
@@ -539,6 +551,9 @@ public final class AiFrontlineChecks {
             AiMatchRuntime.setController(bot.getUUID(), brain);
             actions = AiMatchTelemetry.actions(bot.getUUID());
             wingReward = false;
+            clearedScouts.clear();
+            lastKill = -1;
+            paidScouts = 0;
             assigned = firstHit = firstKill = returned = alarm = -1;
             wingGold = 0;
             furthest = 0;
@@ -575,10 +590,16 @@ public final class AiFrontlineChecks {
         var data = PlayerDataProvider.get(bot);
         for (var mob : scouts) {
             if (firstHit < 0 && mob.isAlive() && MonsterManager.modHealth(mob) < MonsterManager.modMaxHealth(mob)) firstHit = i;
-            if (firstKill < 0 && !mob.isAlive()) {
-                firstKill = i;
-                wingReward = data.getLevel() > startLevel || data.getXp() > startXp;
-                wingGold = data.getMatchGoldEarned() - startGold;
+            if (!mob.isAlive() && clearedScouts.add(mob.getUUID())) {
+                if (firstKill < 0) firstKill = i;
+                lastKill = i;
+                boolean xp = data.getLevel() > startLevel || data.getXp() > startXp;
+                int paid = data.getMatchGoldEarned() - startGold;
+                if (xp && paid > 0) paidScouts++;
+                wingReward |= xp;
+                wingGold += paid;
+                Myriad.LOGGER.info("[scout-paid] side={} at={} tick={} gold={} xp={} total={}",
+                        AiMatchRuntime.seat(bot.getUUID()).faction(), mob.position(), i, paid, xp, paidScouts);
             }
         }
         startLevel = data.getLevel();
@@ -591,7 +612,7 @@ public final class AiFrontlineChecks {
             int basics = AiMatchTelemetry.actions(bot.getUUID()).basics() - actions.basics();
             boolean ok = emergency ? furthest > 50 && alarm >= 65 && alarm <= 95 && firstHit < 0 && firstKill < 0 && returned > alarm
                     : furthest >= 68 && firstHit > 0 && firstKill > firstHit && basics > 0 && wingReward
-                            && wingGold > 0 && returned > firstKill;
+                            && wingGold > 0 && paidScouts == 2 && returned > lastKill;
             ok &= assigned >= 0 && assigned < (emergency ? 65 : firstHit);
             Myriad.LOGGER.info("[wing-route] emergency={} ok={} furthest={} hit={} kill={} return={} alarm={} basics={} "
                             + "reward={} end={} stuckTicks={} closedPaths={} visibleSwitches={} tier={} assigned={} gold={}",
@@ -599,6 +620,81 @@ public final class AiFrontlineChecks {
                     wingTrace.stuckTicks, wingTrace.loops, wingTrace.switches, difficulty, assigned, wingGold);
             if (!ok) failedWing = true;
         }
+    }
+
+    /** Isolate the last approach to the distant medium camp from its natural selection frequency. */
+    private void garden() {
+        int i = gardenTick % GARDEN_TRIP;
+        boolean east = gardenTick++ >= GARDEN_TRIP;
+        String point = east ? "east_garden_jade_beast" : "west_garden_jade_beast";
+        if (i == 0) {
+            // Use the same pre-crab clock and monster snapshot on both sides.
+            // A live crab otherwise legitimately preempts the return leg.
+            suite.clock(gm.getMatchStartTime() + 90 * 20L);
+            resetSeats(true);
+            var lane = initial.deepCopy();
+            lane.addProperty("active", false);
+            var structures = new JsonArray();
+            for (var row : lane.getAsJsonArray("units")) {
+                if (List.of("TOWER", "CRYSTAL").contains(row.getAsJsonObject().get("kind").getAsString()))
+                    structures.add(row.deepCopy());
+            }
+            lane.add("units", structures);
+            LaneSystem.restore(level, lane);
+            MonsterManager.restore(level, monsters.deepCopy());
+            var site = MonsterManager.campMarker(point, null);
+            CombatChunks.prepare(level, BlockPos.containing(site));
+            jade = level.getEntitiesOfClass(Mob.class, new AABB(BlockPos.containing(site)).inflate(7),
+                    p -> MonsterManager.typeOf(p) == MonsterType.CHERRY_JADE_BEAST).getFirst();
+            bot = hero(east ? "hanze" : "chixiao");
+            buddy = hero(east ? "qinuo" : "rivet");
+            var seat = AiMatchRuntime.seat(bot.getUUID());
+            var d = PlayerDataProvider.get(bot);
+            d.setLevel(10);
+            FirstGroupGrowth.initialize(bot, d);
+            bot.setHealth(bot.getMaxHealth());
+            Vec3 start = gardenApproach(site, east);
+            place(bot, start);
+            place(east ? hero("luoxia") : human, wingPoint(east, -44.5, 41.5));
+            place(buddy, wingPoint(east, -48.5, 42.5));
+            brain = controller(seat);
+            AiMatchRuntime.setController(bot.getUUID(), brain);
+            assigned = firstHit = firstKill = returned = -1;
+            wingReward = false;
+            Myriad.LOGGER.info("[jade-start] site={} start={} target={}", point, start, site);
+        }
+        var planner = (AiMacroPlanner) brain.macroAdvisor();
+        if (assigned < 0 && point.equals(planner.wingDestination())) assigned = i;
+        if (firstHit < 0 && jade.isAlive() && MonsterManager.modHealth(jade) < MonsterManager.modMaxHealth(jade)) firstHit = i;
+        var data = PlayerDataProvider.get(bot);
+        if (firstKill < 0 && !jade.isAlive()) {
+            firstKill = i;
+            wingGold = data.getMatchGoldEarned() - startGold;
+            wingReward = wingGold > 0 && (data.getLevel() > startLevel || data.getXp() > startXp);
+        }
+        startLevel = data.getLevel();
+        startXp = data.getXp();
+        startGold = data.getMatchGoldEarned();
+        var frame = brain.reactionBuffer().latestAvailable();
+        if (firstKill >= 0 && returned < 0 && frame != null && bot.isAlive()
+                && AiMacroPlanner.distanceToLane(frame.arena().laneWaypoints(), bot.position()) < 12) returned = i;
+        if (i % 120 == 0 || i == GARDEN_TRIP - 1)
+            Myriad.LOGGER.info("[jade-trip] site={} tick={} assigned={} hit={} kill={} gold={} reward={} return={} at={} reason={}",
+                    point, i, assigned, firstHit, firstKill, wingGold, wingReward, returned, bot.position(), planner.lastPlan().reason());
+        if (i == GARDEN_TRIP - 1 && (assigned < 0 || firstHit < assigned || firstKill < firstHit || !wingReward
+                || returned <= firstKill)) failedWing = true;
+    }
+
+    private Vec3 gardenApproach(Vec3 site, boolean east) {
+        for (int walk = 28; walk >= 20; walk--) {
+            for (int side = 0; side <= 10; side++) {
+                Vec3 at = site.add(east ? -side : side, 0, east ? -walk : walk);
+                CombatChunks.prepare(level, BlockPos.containing(at));
+                if (level.noCollision(bot, bot.getBoundingBox().move(at.subtract(bot.position())))
+                        && !level.getBlockState(BlockPos.containing(at).below()).isAir()) return at;
+            }
+        }
+        throw new AssertionError("No walkable approach to " + site);
     }
 
     private void passage() {

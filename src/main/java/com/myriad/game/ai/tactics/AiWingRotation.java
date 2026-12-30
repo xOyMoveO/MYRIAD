@@ -143,10 +143,11 @@ final class AiWingRotation {
     }
 
     static CampView simpleTrip(AiObservation obs, long now) {
-        if (!canSpareSeat(obs)) return null;
+        if (obs.self().role() == com.myriad.game.ai.AiHeroPool.Role.SUPPORT || !canSpareSeat(obs)) return null;
         var self = obs.self();
         for (var ally : obs.allies()) {
             var seat = AiMatchRuntime.seat(ally.id());
+            if (ally.role() == com.myriad.game.ai.AiHeroPool.Role.SUPPORT) continue;
             if (seat == null || !seat.isAi() || !ally.alive() || ally.immobilized() || ally.hpRatio() < .6f) continue;
             if (seat.difficulty() != AiDifficulty.EASY) return null;
             int other = AiTeamCoordinator.roamRank(ally.role()), own = AiTeamCoordinator.roamRank(self.role());

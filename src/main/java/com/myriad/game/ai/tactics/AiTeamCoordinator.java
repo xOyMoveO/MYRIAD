@@ -145,16 +145,16 @@ public final class AiTeamCoordinator {
         boolean mixed = pooled != active && peers.addMembers(pooled, obs.tick(), now);
         List<TeamMember> eligible = pooled == null ? aliveTeam
                 : aliveTeam.stream().filter(m -> pooled.contains(m.id)).toList();
-        // A support may be the only reporting AI next to humans or easy seats. Leave the
-        // opening camps unassigned in that case. Lane and objective duties still include it.
-        var roamers = openingCampWindow(obs)
-                ? eligible.stream().filter(m -> m.role != AiHeroPool.Role.SUPPORT).toList() : eligible;
+        // Routine solo farm and raids must leave the support with the lane. This
+        // applies to replacements as well, even when only a support is reporting.
+        var roamers = eligible.stream().filter(m -> m.role != AiHeroPool.Role.SUPPORT).toList();
         TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, roamers,
                 mixed ? null : prior.junglerId(), campTimers);
         // Both tiers can elect the same roamer using public health and levels.
         // Only the elected seat's own tier may issue a raid, never a peer order
         // based on a faster report or a different minimum level.
-        List<TeamMember> raiders = roamers;
+        // A support may still guard a brush, never take the camp itself.
+        List<TeamMember> raiders = eligible;
         if (mixed) {
             var qualified = roamers.stream()
                     .filter(m -> AiInvasion.ready(m, active.contains(m.id) ? diff : other)).toList();
