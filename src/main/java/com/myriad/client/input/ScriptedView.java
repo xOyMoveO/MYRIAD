@@ -10,10 +10,14 @@ import net.minecraft.client.Minecraft;
 public final class ScriptedView {
     private ScriptedView() {}
 
+    public static boolean anchored() {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.isAlive() && (MatchScene.cinematic() || DuelClient.holdingHud());
+    }
+
     public static boolean locked() {
         var mc = Minecraft.getInstance();
-        return mc.player != null && mc.player.isAlive()
-                && (mc.gui.screen() instanceof Flyover || MatchScene.cinematic() || DuelClient.holdingHud());
+        return anchored() || (mc.player != null && mc.player.isAlive() && mc.gui.screen() instanceof Flyover);
     }
 
     public static boolean locksTurn() {

@@ -34,6 +34,11 @@ public final class CameraInputChecks {
             throw new AssertionError("Flyover frozen=" + frozen + " interpolated steps=" + steps);
         for (var stage : new Stage[]{Stage.OPENING, Stage.VICTORY, Stage.DEFEAT, Stage.DRAW}) {
             MatchScene.receive(new MatchScenePayload(stage, 90, 80, "3v3", null, null, null, null));
+            var anchor = p.position();
+            p.setDeltaMovement(0, -.0784, 0);
+            p.travel(net.minecraft.world.phys.Vec3.ZERO);
+            if (!p.position().equals(anchor) || p.getDeltaMovement().lengthSqr() > 1e-9)
+                throw new AssertionError("Predicted travel during " + stage);
             for (int i = 0; i < 10; i++) {
                 p.turn(40, -8);
                 MatchScene.tick(mc);
