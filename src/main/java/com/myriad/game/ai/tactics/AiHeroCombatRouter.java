@@ -888,6 +888,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
         boolean blade = thunderSlash();
+        boolean verdict = "g1_tianxing_ub".equals(build().ultimateId());
         boolean wedge = ready(3) || ready(2) && !blade
                 ? !ThunderCircuit.wedgesInRange(p, focus.lastKnownPos, 4.5, false).isEmpty()
                 : false;
@@ -898,10 +899,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         } else if (!blade && ready(2)
                 && (d <= 4.8 || wedge && d <= 9 || isThreatIncomingAtSelf(obs, now))) {
             cast(p, 2, a, now);
-        } else if (ready(3) && !blade && d <= 13.8
+        } else if (ready(3) && !verdict && d <= 13.8
                 && (committedAttack(obs) || wedge || clustered(obs, 5) || effectiveLife(focus) < .63f)) {
             cast(p, 3, a, now);
-        } else if (ready(3) && blade && isAimAligned(p, chest(), 36)
+        } else if (ready(3) && verdict && isAimAligned(p, chest(), 36)
                 && (d <= 7.6 && (wedge || committedAttack(obs) || effectiveLife(focus) < .75f)
                     || d <= 15 && wedge && effectiveLife(focus) < .27f)) {
             cast(p, 3, a, now);
@@ -975,7 +976,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 case SUPPORT -> 15;
                 default -> 14;
             };
-            if (ally.pos().distanceToSqr(enemy.lastKnownPos) <= reach * reach) allies++;
+            if (ally.pos().distanceToSqr(enemy.lastKnownPos) > reach * reach) continue;
+            if (hero != CharacterType.TIANXING || AiArrival.ticks(obs, ally.pos(), ally.role(), enemy.lastKnownPos) <= 16)
+                allies++;
         }
         for (var e : obs.visibleEnemies()) {
             if (e.pos().distanceToSqr(enemy.lastKnownPos) < 144) threats++;
@@ -984,6 +987,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (difficulty == AiDifficulty.EASY) return true;
         float health = obs.self().hpRatio();
         if (health < .30f && effectiveLife(enemy) > .28f) return false;
+        if (hero == CharacterType.TIANXING && threats > allies + 1 && !enemy.crowdControlled) return false;
         return allies + 1 >= threats || effectiveLife(enemy) < .34 || health > .75f && enemy.crowdControlled;
     }
 

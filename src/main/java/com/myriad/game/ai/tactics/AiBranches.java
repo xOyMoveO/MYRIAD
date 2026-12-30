@@ -55,6 +55,11 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
             case CENDU -> new AiBranches(carry || pressured, ranged || !dive, ranged && !carry);
             case RIVET -> new AiBranches(!carry && !pressured, ranged && !dive, !dive && (tanks || screen));
             case SULAN -> new AiBranches(!ranged, !ranged && !pressured, carry || tanks);
+            case YINGXIAO -> new AiBranches(!tanks, dive || pressured || !screen, dive || tanks);
+            case TIANXING -> new AiBranches(tanks || !ranged, ranged && !pressured, dive || !tanks);
+            case SHUO -> new AiBranches(dive || pressured, tanks || dive, !ranged || screen);
+            case LINGYUAN -> new AiBranches(pressured || dive, tanks || carry, ranged && !dive);
+            case JIE -> new AiBranches(ranged, ranged || dive, tanks || screen);
             default -> null; // Keep the two established profiles until the policy handles mixed slots.
         };
     }

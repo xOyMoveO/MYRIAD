@@ -69,6 +69,10 @@ public final class AiPolicyFixture {
         });
     }
 
+    public static void bladeBranches(GameTestHelper helper) {
+        matrix(helper, List.of("yingxiao", "tianxing", "shuo", "lingyuan", "jie", "hanze"));
+    }
+
     private static void matrix(GameTestHelper helper, List<String> heroes) {
         run(helper, heroes, f -> {
             for (String id : heroes.subList(0, 5)) f.verifyBranches(id);

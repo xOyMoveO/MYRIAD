@@ -29,6 +29,7 @@ final class AiBladePolicyChecks {
         wind(f);
         wall(f);
         shadows(f);
+        bait(f);
         crescent(f);
         huntDirection(f);
         duelTarget(f);
@@ -165,6 +166,33 @@ final class AiBladePolicyChecks {
         f.check(ShadowClones.count(p) == 1 && p.position().distanceTo(start) > 3, "Yingxiao leaves a return shadow");
         play(f, Stance.RETREAT);
         f.check(p.position().distanceTo(start) < 1, "Yingxiao swaps back to the safe shadow on disengage");
+    }
+
+    private static void bait(AiPolicyFixture f) {
+        for (boolean guarded : new boolean[]{false, true}) {
+            var p = f.setup("yingxiao", true, 5.7);
+            var from = p.position();
+            f.target().setHealth(f.target().getMaxHealth() * .28f);
+            var guard = f.hero("chixiao");
+            guard.setPos(f.target().position().add(0, 0, guarded ? 2 : 12));
+            // Isolate entry from the long-range dagger execution.
+            PlayerDataProvider.get(p).setCooldown("g1_yingxiao_n1", 90);
+            f.prime();
+            play(f, Stance.ENGAGE);
+            f.advance(1);
+            play(f, Stance.ENGAGE);
+            f.drive(9);
+            f.check((p.position().distanceTo(from) > 3) != guarded,
+                    "same low target, protector present=" + guarded);
+        }
+        var p = f.setup("jie", false, 6);
+        f.hero("sulan").setPos(p.position().add(3, 0, 0));
+        f.prime();
+        play(f, Stance.POKE);
+        f.advance(10);
+        f.check(PlayerDataProvider.get(p).getBuff("jie_hook_recast") == 0
+                && PlayerDataProvider.get(p).getCooldown("jie_gouyue") == 0,
+                "Jie holds the hook when another body crosses the line");
     }
 
     private static void crescent(AiPolicyFixture f) {
