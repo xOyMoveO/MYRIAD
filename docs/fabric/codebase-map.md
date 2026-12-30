@@ -106,7 +106,7 @@
 | `assets/weapons/` | 武器与弹体模型生成、材质烘焙和 GUI 物品定义。查 `finish_weapons.py` |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
 | `firstperson/` | 第一人称离线预览。按角色查 `heroes/` 和 `shuo/` |
-| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览与像素图集。公共材质入口 `DrawCombatMaterials.java`，按角色查专属生成脚本 |
+| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览与像素图集。公共材质入口 `DrawCombatMaterials.java`，双生和奇诺分别查 `OperaLayers.java` 与 `OrbitLayers.java` |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本。`prepare_interface.py` 从双语台词母版导出角色语音并检查事件、字幕和时长，`voice_review.py` 生成离线试听页 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
 | `mcpfabric/` | [后台游戏与双端采集](../../tools/mcpfabric/README.md)。查 `dev-session.py`、`session_control.py`、`session_panel.py`、`capture_scene.py`、`roster-vfx.py` |
