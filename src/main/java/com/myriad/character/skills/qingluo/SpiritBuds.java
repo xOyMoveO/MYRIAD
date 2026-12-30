@@ -38,7 +38,7 @@ public final class SpiritBuds {
     public static final double ALLY_PICKUP_RADIUS = 1.8;
     public static final double ENEMY_STOMP_RADIUS = 1.5;
     public static final double BLOOM_RADIUS = 4.5;
-    public static final float BLOOM_HEAL_BASE = 48.75f, BLOOM_HEAL_PER_LEVEL = 3f, BLOOM_HEAL_SCALE = .3375f;
+    public static final float BLOOM_HEAL_BASE = 32f, BLOOM_HEAL_PER_LEVEL = 2f, BLOOM_HEAL_SCALE = .15f;
     public static final float BLOOM_DAMAGE_BASE = 45f, BLOOM_DAMAGE_PER_LEVEL = 3f, BLOOM_DAMAGE_SCALE = .30f;
     public static final double COMBAT_ABSORB_RADIUS = 6.0;
     public static final float COMBAT_GROWTH_PER_100_DMG = 25.0f;

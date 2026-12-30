@@ -60,6 +60,7 @@ public final class BorrowedLife {
         Phase phase = Phase.WARDED;
         long expiresAt;
         int ringInstance;
+        boolean dewUsed;
         UUID originalKillerId;
         ServerPlayer originalKiller;
 
@@ -118,6 +119,15 @@ public final class BorrowedLife {
         Entry e = ENTRIES.get(target.getUUID());
         return e != null && e.phase == Phase.WARDED && e.level == target.level()
                 && DuelClock.now(target) < e.expiresAt;
+    }
+
+    /** One follow-up direct heal by the ward's owner, during the original debt only. */
+    static boolean claimDew(ServerPlayer caster, ServerPlayer target) {
+        if (!isOverdraft(target)) return false;
+        Entry e = ENTRIES.get(target.getUUID());
+        if (e.dewUsed || !e.casterId.equals(caster.getUUID())) return false;
+        e.dewUsed = true;
+        return true;
     }
 
     public static boolean isOverdraft(ServerPlayer target) {

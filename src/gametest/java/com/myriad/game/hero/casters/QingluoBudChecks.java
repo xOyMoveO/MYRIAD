@@ -290,7 +290,7 @@ public final class QingluoBudChecks {
                         a5PaAlly.setHealth(paStart); // 50% < 60%
                         paCtx.heal(a5PaAlly, 10f);
                         float afterFirstPa = a5PaAlly.getHealth();
-                        h.assertTrue(afterFirstPa > paStart + 25f
+                        h.assertTrue(Math.abs(afterFirstPa - paStart - 23.5f) < .01f
                                 && a5PaAlly.getAttributeValue(Attributes.MOVEMENT_SPEED) > paBaseMs * 1.10,
                                 "P-A <60% heal triggers extra heal & 15% haste: start=" + paStart + " max=" + paMax + " after=" + afterFirstPa);
                         a5PaAlly.setHealth(paStart);
@@ -461,7 +461,7 @@ public final class QingluoBudChecks {
                         a3Ally.setHealth(200);
                         PlayerDataProvider.get(a3).setCooldown("g2_qingluo_n1", 0);
                         castSkill(a3, 2);
-                        h.assertTrue(a3Ally.getHealth() > 250 && PlayerDataProvider.get(a3).getCooldown("g2_qingluo_n1") == 150,
+                        h.assertTrue(a3Ally.getHealth() >= 245.89f && PlayerDataProvider.get(a3).getCooldown("g2_qingluo_n1") == 150,
                                 "Q resolves to ally without bloom refund after stomp");
                     }
 
@@ -555,7 +555,7 @@ public final class QingluoBudChecks {
                         a0Enemy.setPos(naturalBud.pos.add(0.5, 0, 0));
                     }
                     if (age == 103) {
-                        h.assertTrue(a0Ally.getHealth() > saved[4] + 45f
+                        h.assertTrue(a0Ally.getHealth() >= saved[4] + SpiritBuds.bloomBaseHeal(a0) - .01f
                                 && !AbilityRuntime.isSlowed(a0Ally)
                                 && PlayerDataProvider.get(a0Ally).getBuff("g1_root") == 0
                                 && a0Enemy.getHealth() < saved[5] - 30f

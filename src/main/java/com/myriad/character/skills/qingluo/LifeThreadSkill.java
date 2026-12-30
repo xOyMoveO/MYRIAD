@@ -11,8 +11,8 @@ import net.minecraft.world.entity.LivingEntity;
  * 起手提供护盾，之后每秒治疗连线目标。灵苞绽放传导与每次连线的一次急救由 SpiritBuds 结算。
  */
 public final class LifeThreadSkill extends AbilitySkill {
-    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 112.5f, 18f, 0.24f);
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 16.5f, 3f, 0.04f);
+    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 86f, 12f, 0.16f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 10f, 2f, 0.025f);
     public static final double CAST_RANGE = 12.0;
     public static final double BREAK_RANGE = 15.0;
     public static final int DURATION_TICKS = 80;

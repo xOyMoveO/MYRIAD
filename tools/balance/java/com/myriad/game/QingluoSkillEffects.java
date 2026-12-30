@@ -56,6 +56,8 @@ final class QingluoSkillEffects {
                 add(effects, skill, "hero_hit_bud_growth", "resource", HerbalEssenceSkill.HERO_HIT_BUD_GROWTH, "percent", "HERO_HIT_BUD_GROWTH", "命中敌方英雄为初生灵苞注入的成长进度", NONE);
             }
             case VerdantDewSkill ignored -> {
+                add(effects, skill, "debt_rescue", "heal", VerdantDewSkill.DEBT_RESCUE, "ratio", "DEBT_RESCUE",
+                        "本人借命进入透支后，首次直疗额外回复目标最大生命的比例", NONE);
                 add(effects, skill, "bud_aim_range", "range", VerdantDewSkill.BUD_AIM_RANGE, "blocks", "BUD_AIM_RANGE", "远距点射灵苞瞬间催熟绽放的最远距离", NONE);
                 add(effects, skill, "ally_range", "range", VerdantDewSkill.ALLY_RANGE, "blocks", "ALLY_RANGE", "指向治疗友军的最远距离", NONE);
                 add(effects, skill, "bud_cooldown_refund", "cooldown_refund", VerdantDewSkill.BUD_COOLDOWN_REFUND_TICKS, "ticks", "BUD_COOLDOWN_REFUND_TICKS", "点射灵苞绽放后返还的冷却时间", REAL);

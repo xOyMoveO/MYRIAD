@@ -214,6 +214,8 @@ final class QingluoPressureChecks {
                     float before = target.getHealth();
                     h.assertTrue(PlayerDataProvider.get(caster).getBuff("g2_qingluo_pb_stacks") == 3, "three dew for Q");
                     cast(2);
+                    h.assertTrue(target.getHealth() - before >= target.getMaxHealth() * .10f + 200,
+                            "The ward owner's direct heal includes the one-off debt bonus");
                     Myriad.LOGGER.info("[qingluo-pressure] rescueBeforeQ={} afterQ={} maxHP={}",
                             before, target.getHealth(), target.getMaxHealth());
                 }
