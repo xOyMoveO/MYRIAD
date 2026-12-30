@@ -154,7 +154,7 @@ class MatchCapture:
                 controls.click_widget(client, "lobby.myriad.join", "lobby.myriad.results.requeue")
             controls.wait_state(client, lambda s: s["lobby"]["position"] > 0, "queue receipt")
         self.until("1v1 proposal available", lambda s: s["lobby"]["canPropose"])
-        controls.click_widget(pilot, "lobby.myriad.propose")
+        controls.click_widget(pilot, "duel.myriad.ui.lane", "lobby.myriad.propose")
         self.until("1v1 offer", lambda s: s["lobby"]["voteSeconds"] >= 0)
         self.capture("proposal", 1, 1)
         self.collect()
@@ -194,15 +194,15 @@ class MatchCapture:
         pilot = self.clients["pilot"]
         for st in before.values():
             require(not st["shopAttributes"] and not st["shopSupplies"], "shop available before 5s")
-        # At initial teleport, the rendered Y can oscillate while the client predicts gravity.
-        # Verify all three axes on the server, and check the direction of the input locally as well.
+        # The server holds the player one block above the pad. Even idle gravity must stay frozen.
         anchor = self.pilot_position()
         controls.native(pilot, kind="key", key="key.forward", holdTicks=12)
-        time.sleep(.8)
-        locked = self.both()["pilot"]
-        require(locked["scene"] == "OPENING" and math.dist(anchor, self.pilot_position()) < .15
-                and math.dist([locked[k] for k in "xz"], [before["pilot"][k] for k in "xz"]) < .15,
-                "opening movement escaped the lock")
+        for _ in range(8):
+            time.sleep(.09)
+            locked = self.read(pilot)
+            require(locked["scene"] == "OPENING" and math.dist(anchor, [locked[k] for k in "xyz"]) < .001,
+                    f"client drifted during opening: {locked['x']}, {locked['y']}, {locked['z']}")
+        require(math.dist(anchor, self.pilot_position()) < .001, "server opening anchor moved")
         shop = self.until("quick hub on both clients", lambda s: s["scene"] == "PREPARATION"
                           and s.get("quick") and s["shopAttributes"] and s["shopSupplies"] and s["gold"] == 500)
         st = shop["pilot"]

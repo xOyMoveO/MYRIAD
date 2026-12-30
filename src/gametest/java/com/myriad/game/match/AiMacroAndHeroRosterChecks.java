@@ -209,6 +209,22 @@ public final class AiMacroAndHeroRosterChecks {
                 new Vec3(-1, 64, 0), false, 35f, 40f, List.of(), List.of()), plan1),
                 "Battered AI can recall immediately when the approach clears");
 
+        var retreat = new AiMacroPlanner(null);
+        var field = new Vec3(0, 64, 0);
+        var critical = obsAt(917, selfId, "hanze", AiHeroPool.Role.MAGE, field, false, 23, 70, List.of(), List.of());
+        var leaving = retreat.evaluate(critical, mem, seat, 917);
+        suite.check(retreat.isRecoveringToFountain() && AiMacroPlanner.shouldRecallNow(critical, leaving),
+                "unassisted critical HP justifies a safe recall");
+        var small = obsAt(918, selfId, "hanze", AiHeroPool.Role.MAGE, field, false, 34, 70, List.of(), List.of());
+        suite.check(AiMacroPlanner.shouldRecallNow(small, leaving), "minor regeneration does not change the plan");
+        var dry = obsAt(919, selfId, "hanze", AiHeroPool.Role.MAGE, field, false, 78, 7, List.of(), List.of());
+        suite.check(AiMacroPlanner.shouldRecallNow(dry, leaving), "still needs mana after healing");
+        var healed = obsAt(920, selfId, "hanze", AiHeroPool.Role.MAGE, field, false, 78, 70, List.of(), List.of());
+        suite.check(!AiMacroPlanner.shouldRecallNow(healed, leaving) && retreat.interrupt(healed, 920),
+                "healing invalidates a cached retreat while finding a recall site");
+        suite.check(retreat.evaluate(healed, mem, seat, 920).directive() != AiMacroPlanner.Directive.RECALL_SAFETY
+                && !retreat.isRecoveringToFountain(), "fresh plan returns to play before 85%");
+
         // Step 2a: At 8.5 blocks from fountain center (inside 10b shop radius, OUTSIDE 6b heal pad!) at 55% HP:
         // MUST keep walking onto the fountain heal pad instead of freezing outside it!
         var shopEdgeNotHealPad = obsAt(925, selfId, "hanze", AiHeroPool.Role.MAGE,

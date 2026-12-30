@@ -59,6 +59,7 @@ python tools/mcpfabric/dev-session.py down
 - 焚诀的一三人称全姿态与全技能连续采帧用 `MYRIAD_FENJUE_POSE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_FENJUE_POSE_CAPTURE_DIR` 指定输出目录，默认 `build/fenjue-pose-film/current/`），在合成训练场依次采集右/左主手常态/红刃/过热一三人称静帧、拳心持刀与疾跑腰腿特写（`tp-grip-closeup`、`tp-sprint-waist-closeup`）、疾跑与疾跑切普攻、三段烈焰长刀连斩、Q 烈焰斩、W 炎步、E-A 熔岩牢笼、E-B 焚诀爆发、R-A 焚天火海、R-B 赤焰战甲及一三人称「试炉 · 刮锋引焰」机制联动检视，仅用于渲染与姿态对比，不代签主观手感验收。
 - 玄阵·墨尘的一三人称全姿态与全技能连续采帧用 `MYRIAD_XUANCHEN_POSE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_XUANCHEN_POSE_CAPTURE_DIR` 指定输出目录，默认 `build/xuanchen-pose-film/current/`），在合成训练场依次采集右/左主手待机与墨门态一三人称静帧、拳心立幡握持与疾跑腰腿特写（`tp-grip-closeup`、`tp-sprint-waist-closeup`）、疾跑与疾跑切普攻、三段点符连射、Q 灵符束缚、W 双向墨门、E-A 连发符矢、E-B 墨障护阵、R-A 周天覆阵、R-B 墨境封界及一三人称「玄阵 · 展幡点印」机制联动检视，仅用于渲染与姿态对比，不代签主观手感验收。
 - 时律·刻衡的一三人称全姿态与全技能连续采帧用 `MYRIAD_KEHENG_POSE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_KEHENG_POSE_CAPTURE_DIR` 指定输出目录，默认 `build/keheng-pose-film/current/`），在合成训练场依次采集右/左主手待机与时律态一三人称静帧、拳心擒纵细剑握持与疾跑腰腿特写（`tp-grip-closeup`、`tp-sprint-waist-closeup`）、疾跑与疾跑切突刺、二段普攻、Q 迟针、W 错拍步、E-A 迟界、E-B 随行秒域、R-A 一秒之外、R-B 终刻贯穿及一三人称「时律 · 擒纵校针」机制联动检视，仅用于渲染与姿态对比，不代签主观手感验收。
+- 居合·朔的一三人称全姿态与双态技能连续采帧用 `MYRIAD_SHUO_POSE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_SHUO_POSE_CAPTURE_DIR` 指定输出目录，默认 `build/shuo-pose-film/current/`），在合成训练场依次采集收鞘/出鞘右左主手待机、腰鞘与拔刀握柄/奔跑腰腿特写（`tp-hip-closeup`、`tp-grip-closeup`、`tp-sprint-waist-closeup`）、双态奔跑与奔跑切拔刀/普攻、三连普攻与归鞘、W 鞘返格挡、E-A 一闪、R-A 无声一线、R-B 残月三式以及收鞘「鲤口切」与出鞘「审刃」双态一三人称机制联动检视，仅用于渲染与姿态对比，不代签主观手感验收。
 - 渡卫·岑渡的一三人称全姿态与全技能连续采帧用 `MYRIAD_CENDU_POSE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_CENDU_POSE_CAPTURE_DIR` 指定输出目录，默认 `build/cendu-pose-film/current/`），在合成训练场依次采集右/左主手待机、双掌量潮枪握持特写（`tp-grip-closeup`）、疾跑腰腿连接特写（`tp-sprint-waist-closeup`）、背部披风与满潮纹特写（`tp-cloak-back-closeup`）、疾跑与疾跑切突刺、四段普攻与近距短枪格突、Q 逐潮刺、W 让岸、E-A 架渡、E-B 量潮、R-A 闭渡、R-B 破潮及一三人称「量潮 · 观锋」机制联动检视，仅用于渲染与姿态对比，不代签主观手感验收。
 
 - 每个检出同时管理一个会话。验收命令使用 `--no-daemon`，Gradle 可能为每个启动任务创建一个一次性 JVM，任务结束后自行退出。双端运行期间最多可同时看到三组启动器、Gradle 和游戏 Java 进程。启动器为本轮 Gradle 和游戏 JVM 标记随机会话 ID。`status` 的 `ownedPids` 只列本轮进程。启动失败、启动器中断、子进程意外退出时回收本轮实例。退出优先释放输入，联机模式先通知独立服保存关机。无法确认退出时保留状态供再次执行 `down`。
@@ -240,6 +241,8 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 ### 奇诺双端练习
 
 使用已启动的隔离双端训练环境。执行 `python tools/mcpfabric/qinuo-combat-check.py`，依次采集伴飞集火、重明接管、合体与终焉、主炮齐射、屏障正背面与拆炮。可用 `--case armor`、`--case fort` 或 `--case counter` 单独重跑。工具通过训练界面选技能，按真实按键施放，输出到 `outputs/qinuo-383/`。每段保留双方帧、按键计数、视角序号、炮体与弹匣状态和静音合成片。结束后运行 `python tools/mcpfabric/dev-session.py down`，用 `status` 确认进程回收。
+
+用上面的 `up --mode duo --arena 3v3` 启动双端，等双方进服后执行 `python tools/mcpfabric/qinuo-combat-check.py --case pilot`。两个客户端在训练场开启切磋。主端部署双炮，接管重明后用鼠标转向，长按前进、连按侧移、切换视角、开火、施放 Q 并解除接管。核对两端采样帧中的本体位置、朝向、腕部操作姿势和炮位。结束后执行 `down`，再用 `status --passive` 检查会话。测试适配器的 `look` 只在游戏内使用有界的相对鼠标增量。
 
 
 ### 防御塔实景采集

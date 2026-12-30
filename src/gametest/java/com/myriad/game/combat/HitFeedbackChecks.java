@@ -33,6 +33,7 @@ final class HitFeedbackChecks {
         var player = sender.player();
         var server = h.getLevel().getServer();
         var dummy = JiarenManager.createPracticeTarget(player);
+        h.assertTrue(dummy.isSilent(), "Practice targets must never play villager sounds");
         var tower = new DefenseTowerEntity(ModEntities.DEFENSE_TOWER.get(), h.getLevel());
         var minion = new LaneMinionEntity(ModEntities.LANE_MINION.get(), h.getLevel());
         tower.setPos(dummy.position());

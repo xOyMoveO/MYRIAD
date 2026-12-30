@@ -11,7 +11,7 @@ import net.minecraft.util.Util;
 
 import static com.myriad.client.gui.choice.BuildPanel.t;
 
-/** Bound to the visible hub. One confirmed step advances the quote by exactly one row. */
+/** Used by the visible hub and the in-game shortcut. One confirmed step advances the quote by exactly one row. */
 final class BuildApplication {
     private BattlePlan plan;
     private BuildSteps quote;

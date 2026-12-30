@@ -48,7 +48,7 @@ final class OrbitView {
                 (int)Math.max(0,(g!=null||a!=null?s.expires:b!=null?b.end:0)-now),a!=null?a.charges:0,
                 b==null?0:(int)Math.ceil(b.hp),b==null?0:(int)Math.ceil(b.wall),TrainingGround.isTraining(s.p)?s.lesson+1:0,
                 (int)Math.max(0,4+s.lastShot-now),(int)(100*s.spread),s.aggressor!=null && s.lastHit+25>now?(int)s.incoming+181:0,
-                s.assembling?(int)Math.ceil(s.remaining()):0,(int)Math.max(0,q-now),(int)Math.max(0,w-now),s.alarm);
+                s.assembling?(int)Math.ceil(s.remaining()):0,(int)Math.max(0,q-now),(int)Math.max(0,w-now),s.alarm,s.switching==4);
     }
     static void sound(QinuoState s,String cue,float volume,float pitch) {
         s.level.playSound(null,s.p,ModSounds.qinuo(cue),SoundSource.PLAYERS,volume,pitch);
@@ -97,10 +97,11 @@ final class OrbitView {
                 Vec3 heading=gun.broken()?new Vec3(0,-1,0):gun.aim==null?Vec3.ZERO:gun.aim.subtract(gun.pos).normalize();
                 AbilityVisuals.following(cast,PILLAR,s.p,heading,gun.broken()?.28:.52,gun.id,7);
             } else {
-                Vec3 dir=gun.aim==null?s.p.getLookAngle():gun.aim.subtract(gun.pos).normalize();
+                boolean controlled = s.mode == gun.id + 1;
+                Vec3 dir = controlled ? s.aim() : gun.aim == null ? s.p.getLookAngle() : gun.aim.subtract(gun.pos).normalize();
                 if (VisionSystem.tactical(s.p)) {
                     // A dormant emplacement must not disclose the hidden owner's current aim.
-                    Vec3 heading = gun.aim == null ? new Vec3(0, 0, 1) : dir;
+                    Vec3 heading = !controlled && gun.aim == null ? new Vec3(0, 0, 1) : dir;
                     AbilityVisuals.device(cast, gun.pos, gun.pos.add(heading), gun.placed() ? .72 : .52,
                             gun.id, moving ? 4 : 7, viewer -> gun.visibleAt(s, viewer));
                 } else AbilityVisuals.emit(cast,PILLAR,gun.pos,gun.pos.add(dir),gun.placed()?.72:.52,gun.id,moving?4:7,false);

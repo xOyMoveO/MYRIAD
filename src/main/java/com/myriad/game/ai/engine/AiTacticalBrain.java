@@ -32,6 +32,8 @@ public final class AiTacticalBrain implements AiSeatController {
         /** The same revision as this seat's active movement goal. */
         default AiTeamCoordinator.TeamPlan teamPlan() { return AiTeamCoordinator.TeamPlan.EMPTY; }
 
+        default boolean stopRecall(AiObservation obs) { return false; }
+
         default boolean isRecoveringToFountain() {
             return false;
         }
@@ -195,6 +197,14 @@ public final class AiTacticalBrain implements AiSeatController {
             if (macroAdvisor != null) macroAdvisor.observe(delayed, seat, gameTime);
             AiObservation effectiveObs = delayed.withSelf(rawObs.self());
 
+            // Revoke both cached travel and the channel on the same released frame.
+            if (macroAdvisor != null && (macroAdvisor.isRecoveringToFountain() || RecallSystem.isChanneling(player))
+                    && macroAdvisor.stopRecall(effectiveObs)) {
+                if (RecallSystem.isChanneling(player)) actions.cancelRecall(player);
+                cachedMacroGoal = null;
+                cachedMicro = null;
+            }
+
             // 2–3. Only repeated travel decisions may yield. Always prepare fresh combat inputs below.
             boolean allowExpensivePlan = AiSchedulerBudget.tryConsumePlanningBudget(seat.seatIndex(), gameTime);
             if (duel != null) {
@@ -260,8 +270,12 @@ public final class AiTacticalBrain implements AiSeatController {
             if (useRoute && !conceal && (duel == null || !duel.returning())) {
                 boolean urgent = macroAdvisor != null && (macroAdvisor.isDefendingBase()
                         || macroAdvisor.isDedicatedPveTask() || macroAdvisor.isRecoveringToFountain());
-                moveGoal = benefits.steer(player, effectiveObs, delayed.self().pos(), cachedMicro, moveGoal, navigator, seat.difficulty(),
+                moveGoal = benefits.steer(player, effectiveObs, cachedMicro, moveGoal, navigator, seat.difficulty(),
                         urgent, gameTime);
+            }
+            if (useRoute && !conceal && !retreating && macroAdvisor != null && macroAdvisor.isDedicatedPveTask()
+                    && cachedMicro.focusEnemyId() == null && cachedMicro.protectAllyId() == null) {
+                moveGoal = AiCampFootwork.steer(player, effectiveObs, moveGoal, navigator, seat.difficulty(), gameTime);
             }
             AiNavigator.NavCommand nav = navigator.step(
                     level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime, navigatingRetreat);

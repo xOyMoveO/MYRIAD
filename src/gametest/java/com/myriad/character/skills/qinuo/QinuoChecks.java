@@ -3,6 +3,9 @@ package com.myriad.character.skills.qinuo;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
 import com.myriad.combat.DamageCalc;
+import com.myriad.character.skills.rivet.RivetBarricades;
+import com.myriad.character.skills.yike.RefractionPrisms;
+import com.myriad.player.PlayerDataProvider;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
@@ -101,6 +104,75 @@ public final class QinuoChecks {
         }
     }
 
+    private static void verifyDevices(GameTestHelper h, QinuoState s) {
+        var owner = ShuoChecks.player(h, s.p.position().add(6, 0, 0), new ArrayList<>());
+        var builder = ShuoChecks.player(h, s.p.position().add(-6, 0, 0), new ArrayList<>());
+        var players = s.level.getServer().getPlayerList().getPlayersByUUID();
+        players.put(builder.getUUID(), builder);
+        PlayerDataProvider.get(builder).setCharacterId("rivet");
+        AbilityRuntime.context(builder, FirstGroupSkills.node("rivet", 3));
+        players.put(owner.getUUID(), owner);
+        players.put(s.p.getUUID(), s.p);
+        var at = s.p.position().add(0, 0, 2);
+        var aim = new Vec3(0, 0, 1);
+        try {
+            for (Gun gun : Gun.values()) {
+                PlayerDataProvider.get(owner).setCharacterId("yike");
+                var prism = RefractionPrisms.spawn(AbilityRuntime.context(owner, FirstGroupSkills.node("yike", 3)), at, aim);
+                h.assertTrue(prism != null, "spawn hostile prism");
+                for (int i = 1; i <= gun.shots * 2; i++) {
+                    OrbitShot.fire(s, s.context(2), s.p.getEyePosition(), aim, gun.range, gun.scale, 1,
+                            gun.weight(), null, null);
+                    var shot = s.shots.removeLast();
+                    h.assertTrue(!shot.step(), "even fractional contacts stop on the prism");
+                    shot.close();
+                    h.assertTrue(prism.hitsTaken() == i / gun.shots, gun + " prism hit " + i);
+                }
+                h.assertTrue(RefractionPrisms.count(owner) == 0, gun + " breaks prism in two attack cycles");
+                var wall = RivetBarricades.spawn(builder, at, aim, s.now() + 100);
+                var id = UUID.randomUUID();
+                var eye = s.p.getEyePosition();
+                for (int repeat = 0; repeat < 3; repeat++)
+                    RivetBarricades.onBasicSegment(s.p, eye, eye.add(aim.scale(3)), .1, id, .5);
+                h.assertTrue(wall.remainingHits() == 3, "duplicate contacts do not spend another half hit");
+                RivetBarricades.refreshDurability(builder);
+                for (int i = 1; i <= gun.shots * 3; i++) {
+                    OrbitShot.fire(s, s.context(2), s.p.getEyePosition(), aim, gun.range, gun.scale, 1,
+                            gun.weight(), null, null);
+                    var shot = s.shots.removeLast();
+                    h.assertTrue(!shot.step(), "wall blocks " + gun + " round " + i);
+                    shot.close();
+                    h.assertTrue(wall.hitsTaken() == i / gun.shots, gun + " wall hit " + i);
+                }
+                h.assertTrue(RivetBarricades.active(builder) == null, gun + " breaks wall in three cycles");
+            }
+            AbilityRuntime.clear(owner);
+            PlayerDataProvider.get(owner).setCharacterId("qinuo");
+            var defense = QinuoState.of(owner);
+            defense.guns[0].pos = at.add(-4, 1, 0);
+            defense.guns[1].pos = at.add(4, 1, 0);
+            defense.base = new Fortress.Base(defense, 1, at.add(0, 1, 5));
+            double full = defense.base.wall;
+            for (int i = 0; i <= 6; i++) {
+                OrbitShot.fire(s, s.context(2), s.p.getEyePosition(), aim, 16, .15, 1,
+                        i == 0 ? 0 : Gun.RAPID.weight(), i == 0 ? s.guns[0] : null, null);
+                var shot = s.shots.removeLast();
+                h.assertTrue(!shot.step(), "barrier intercepts drone and rifle fire");
+                shot.close();
+                h.assertTrue(Math.abs(defense.base.wall - (full - i / 6.0)) < 1e-6,
+                        "escort adds no extra durability cost, rifle contributes one sixth");
+            }
+        } finally {
+            QinuoState.clear(owner);
+            RefractionPrisms.clear(owner);
+            RivetBarricades.clear(builder);
+            players.remove(builder.getUUID(), builder);
+            players.remove(owner.getUUID(), owner);
+            players.remove(s.p.getUUID(), s.p);
+            QinuoState.clear(s.p);
+        }
+    }
+
     private static void verifyHitMotion(GameTestHelper h, QinuoState s) {
         var target=ShuoChecks.player(h,s.p.position().add(0,0,2),new ArrayList<>());
         var players=s.level.getServer().getPlayerList().getPlayersByUUID();
@@ -136,6 +208,9 @@ public final class QinuoChecks {
             target.syncVelocity=false;
             DamageCalc.dealRapidBasic(s.p,target,5,.5);
             h.assertTrue(target.syncVelocity,"Other rapid basic callers keep vanilla impact");
+            s.camera(1);
+            QinuoState.hurt(s.p, target, 1);
+            h.assertTrue(!QinuoState.bodyLocked(s.p) && s.mode == 0, "Enemy hit releases pilot");
         } finally {
             KnockbackBuffer.clear(target.getUUID());
             players.remove(s.p.getUUID(),s.p);
@@ -195,6 +270,7 @@ public final class QinuoChecks {
             p.setItemInHand(InteractionHand.MAIN_HAND,ModItems.ORBIT.get().getDefaultInstance());
             for (var node:FirstGroupSkills.candidates("qinuo")) if (node.index()!=0 && node.index()!=4 && node.index()!=6)
                 data.setSkillLevel(node.getId(),node.maxRank());
+            verifyDevices(h, QinuoState.of(p));
             verifyLastHit(h, p);
             verifyHitMotion(h,QinuoState.of(p));
             var s=QinuoState.of(p);
@@ -245,6 +321,45 @@ public final class QinuoChecks {
             } finally { buf.release(); }
             s.camera(1);
             s.expires=s.now()+120;
+            float yaw = p.getYRot(), pitch = p.getXRot();
+            var aim = new QinuoInputPayload(s.sequence, QinuoInputPayload.AIM, 90, 12);
+            var input = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                QinuoInputPayload.CODEC.encode(input, aim);
+                QinuoState.input(p, QinuoInputPayload.CODEC.decode(input));
+            } finally { input.release(); }
+            Vec3 wanted = Vec3.directionFromRotation(12, 90);
+            h.assertTrue(QinuoState.bodyLocked(p) && s.aim().distanceTo(wanted) < .001
+                    && p.getYRot() == yaw && p.getXRot() == pitch, "Independent remote aim");
+            QinuoState.input(p, new QinuoInputPayload(s.sequence, 5, Float.NaN, 33));
+            QinuoState.input(p, new QinuoInputPayload(s.sequence, 5, 0, 91));
+            h.assertTrue(s.aim().distanceTo(wanted) < .001 && s.guns[0].wait <= 0, "Reject invalid angles");
+            s.guns[0].landed = s.now() - 10;
+            s.guns[0].manual(s);
+            h.assertTrue(s.guns[0].aim.subtract(s.guns[0].pos).normalize().distanceTo(wanted) < .001,
+                    "Manual shot follows the gun");
+            QinuoState.input(p, new QinuoInputPayload(s.sequence, 2, 90, 12));
+            QinuoState.input(p, aim);
+            h.assertTrue(!QinuoState.bodyLocked(p) && s.aim().equals(p.getLookAngle()), "Release drops stale aim");
+            for (boolean death : new boolean[]{false, true}) {
+                var other = ShuoChecks.player(h, origin.add(0, 0, -3), new ArrayList<>());
+                var state = QinuoState.of(other);
+                try {
+                    state.data.setCharacterId("qinuo");
+                    state.guns[0].pos = origin;
+                    state.guns[0].set(state, Drone.Phase.PLACED);
+                    state.expires = state.now() + 120;
+                    state.camera(1);
+                    if (death) other.setHealth(0);
+                    else state.data.setBuff("g1_stun", 20);
+                    QinuoState.tick(other);
+                    h.assertTrue(!QinuoState.bodyLocked(other) && state.mode == 0, "Interrupted by death=" + death);
+                } finally {
+                    QinuoState.clear(other);
+                    other.discard();
+                }
+            }
+            s.camera(1);
             s.guns[0].pos=origin.add(19,1,0);
             QinuoState.tick(p);
             h.assertTrue(s.mode==0 && !OrbitView.snapshot(s).remote(),"Link lost restores camera");

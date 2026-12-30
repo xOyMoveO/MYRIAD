@@ -57,7 +57,10 @@ final class AudioPolicy {
         if (now - raised >= cue.duration || now < raised) return false;
         if (now < repeatAfter.getOrDefault(cue, Long.MIN_VALUE)) return false;
         if (cue == Cue.SELECT && now < nextSelect) return false;
-        if (active != null && now < expires && (active.priority > cue.priority || event.equals(current))) return false;
+        // KillFeed has already merged duplicates and applied the combat interval.
+        // The voice's caption length must not silence a different credited kill.
+        if (active != null && now < expires && !(cue.killNotice() && active.killNotice())
+                && (active.priority > cue.priority || event.equals(current))) return false;
         if (cue == Cue.SELECT) nextSelect = now + 450;
         // Suppress repeated siege alarms even after an interruption. Never queue stale calls.
         if (cue == Cue.TOWER || cue == Cue.CRYSTAL)

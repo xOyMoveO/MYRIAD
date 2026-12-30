@@ -87,7 +87,7 @@
   "myriad.term.rainbow": "消耗法力的技能命中英雄可叠加虹标。满 3 层追加魔法伤害并缩短棱镜的冷却。",
   "myriad.term.molt": "殷蛰的蛊化值已满。在提示结束前直接命中敌方英雄即可触发完全蛊化。",
   "myriad.hub.double": "双击界枢键一键应用",
-  "myriad.hub.double.hint": "在训练场或樱隙前线，松开后在 350 毫秒内再按一次界枢键，按当前构筑学习技能并花费金币。不会购买补给。",
+  "myriad.hub.double.hint": "训练场和樱隙前线中，350 毫秒内连按两次，直接按构筑学习技能、花费金币，不买补给。单按稍后打开界枢。",
   "skill.myriad.damage.yinzhe_sweep": "裂骨",
   "skill.myriad.damage.yinzhe_thrust": "注蛊",
   "skill.myriad.damage.yinzhe_leap": "扑击",

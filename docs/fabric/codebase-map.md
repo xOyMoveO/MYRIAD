@@ -12,13 +12,13 @@
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义，逐点构筑 `BuildOrder` 与推荐表 `HeroProgression` |
 | `character/ability/` | 通用施法运行时、特效撤销与到期（`AbilityVisualLifetime`）、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
 | `character/skills/<id>/` | 各角色技能、专属状态与特效，入口为各包的 `*Rework.bind`。ID 见[角色对照](../协作开发与内部命名.md#角色显示名与内部-id) |
-| `combat/` | 普攻、弹体、命中与结算。查 `DamageCalc`、`DamageEventSystem`、`IncomingDamage`、`CombatImpactFeedback` |
+| `combat/` | 普攻、弹体、命中与结算。棱镜与路障按攻击来源累计等效次数见 `DeviceDurability`。查 `DamageCalc`、`DamageEventSystem`、`IncomingDamage`、`CombatImpactFeedback` |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | `PlayerCues` 按观察权限分发用药与回城声画。玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/duel/` | 星穹斗场。开局仲裁 `DuelLobby`，整场与回合 `Duels`、`DuelSeries`，场地、构筑、局部时钟、战斗、AI、战报与离线补发 |
 | `game/` | 对局总控、活局与冻结席位同步（`GameManager.rosterView`）、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/ai/` | AI 席位、选角、请求、生命周期与遥测。查 `AiHeroPool`、`AiActionGateway`、`AiMatchRuntime` 和 [AI 整局记录](../../tools/balance/replay/AI_MATCHES.md#小野和中野) `AiMatchTelemetry` |
-| `game/ai/engine/` | 感知、导航与微操。查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine`、友方效果与拾取 `AiAllyEffects` 和 `AiBenefitMovement`、回城和守塔判断 `AiDefense` 及 `AiSchedulerBudget` |
+| `game/ai/engine/` | 感知、导航与微操。清野走位见 `AiCampFootwork`，查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine`、友方效果与拾取 `AiAllyEffects` 和 `AiBenefitMovement`、回城和守塔判断 `AiDefense` 及 `AiSchedulerBudget` |
 | `game/ai/tactics/` | [团队决策](../research/ai-team-decision.md)、分工与角色策略。查 `AiMacroPlanner`、`AiTeamCoordinator`、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot`、`AiHeroCombatRouter`、`AiProgressionManager` 与 `BuildAdaptation` |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线与防御塔 `LaneSystem`、实体区块 `CombatChunks`、寻路 `NpcNavigation`、视野 `VisionSystem` 和 `BrushSight` |
@@ -33,7 +33,7 @@
 | `network/` | 联机协议版本、编解码、收发通道与战斗快照构造，`BattleSnapshots` 控制每位观察者的同步与心跳，`HudAttributeKeys` 编解码属性，`HeroSkinSync` 同步真人角色皮肤，`MinimapProjection` 负责四角标定的正反投影 |
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin，含大厅与训练场空刷怪表检查 `EmptySpawnMixin`（对应 `myriad.mixins.json` 的 `mixins`） |
-| `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。原生控件外观查 `Astral*Mixin`。界面术语的光标定位与文本标记见 `TermScreenMixin` 和 `TermLineMixin` |
+| `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。过场转向拦截见 `ScriptedTurnMixin` 和 `client/input/ScriptedView`。原生控件外观查 `Astral*Mixin`。界面术语的光标定位与文本标记见 `TermScreenMixin` 和 `TermLineMixin` |
 | `client/duel/` | 1v1 入口、盲选、观战、HUD、看台、司仪和战报。备战页见 `client/gui/lobby/DuelBuildScreen` |
 | `client/` | 客户端全局状态、准星反馈 `HitFeedback`、对局音乐 `MatchBgm`、皮肤与信号 |
 | `client/audio/` | 双语司仪与抢占规则 `InterfaceAudio`、`AudioPolicy`，界面与场景声音 `PanelAudio`、信号音与字幕 `SignalAudio`。[音频制作与验收](../../art_source/interface-audio/README.md) |
@@ -44,17 +44,17 @@
 | `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown` |
 | `client/gui/polish/` | 万象面板 `PanelScreen`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
-| `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，原地逐笔执行见 `BuildApplication` |
+| `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，逐笔执行见 `BuildApplication`，单按打开与双击直接应用见 `HubBinding` |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
 | `client/render/` | 地图渲染与战雾 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
 | `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | [第一人称公共运动学](../adr/0009-first-person-weapon-kinematics.md)、握点与镜像。听虚·界查 `JieView`，殷蛰查 `QianyaView` |
-| `client/firstperson/blade/` | 刀剑动作。凌渊查 `JadeSwordView`，朔查 `ShuoMotion`，天刑一三人称共享姿态与持握查 `ThunderBladePoseTracker`、`ThunderBladeKinematics`、`ThunderBladeView`、`ThunderBladeHeldView`（`ThunderBladeMotionChecks`，旧原型 `TianxingSwordPrototype` 保留兼容）；赤霄一三人称重刀运动学、世界镜头反馈与 12 px 骨骼持刀查 `WarBladeCamera`、`WarBladePoseTracker`、`WarBladeKinematics`、`WarBladeHeldView`、`WarBladeView`（`WarBladeMotionChecks`，旧入口 `WarSpiritHandView` 保留兼容路由） |
+| `client/firstperson/blade/` | 刀剑动作。凌渊查 `JadeSwordView`；居合·朔一三人称带鞘/出鞘运动学、实时三轴镜头反馈、双态机制检视、12 px 腰枢轴骨骼绑定、腰焊佩鞘与拳心持刀查 `ShuoBladeCamera`、`ShuoBladePoseTracker`、`ShuoMotion`、`ShuoRig`、`ShuoView`、`ShuoHeldView`、`ShuoHeldLight`（`ShuoBladeMotionChecks`，`ShuoSheathedGripChecks` / `ShuoScabbardChecks` / `ShuoBladeFollowChecks` 保留兼容）；天刑一三人称共享姿态与持握查 `ThunderBladePoseTracker`、`ThunderBladeKinematics`、`ThunderBladeView`、`ThunderBladeHeldView`（`ThunderBladeMotionChecks`，旧原型 `TianxingSwordPrototype` 保留兼容）；赤霄一三人称重刀运动学、世界镜头反馈与 12 px 骨骼持刀查 `WarBladeCamera`、`WarBladePoseTracker`、`WarBladeKinematics`、`WarBladeHeldView`、`WarBladeView`（`WarBladeMotionChecks`，旧入口 `WarSpiritHandView` 保留兼容路由） |
 | `client/firstperson/dagger/` | 夜影一三人称共享姿态与持握查 `ShadowDaggerPoseTracker`、`ShadowDaggerKinematics`、`ShadowDaggerView`、`ShadowDaggerHeldView`（`ShadowDaggerMotionChecks`）；渡卫·岑渡量潮枪一三人称奔跑低持、实时世界镜头反馈、全技能姿态、12 px 精确腰枢双持骨骼与披风绳穗联动及 F5 检视查 `CenduSpearCamera`、`CenduSpearPrototype`、`CenduSpearContact`、`CenduMotion`、`CenduSpearView`、`CenduHeldView`、`CenduDetails`（`CenduSpearMotionChecks`，`CenduSpearViewChecks` 与 `CenduGripChecks` 保留兼容）；另查双生 `OperaView` |
 | `client/firstperson/heavy/` | 重武与长兵。铆钉查 `RivetWeaponView`；焚诀一三人称重刀奔跑低持、实时镜头反馈、12 px 腰部骨骼持刀与炉铠装饰联动查 `FlameDaoCamera`、`FlameDaoPoseTracker`、`FlameDaoView`、`FlameHeldView`（`FlameDaoMotionChecks`，旧 `FlameDaoMotion`/`FlameDaoRig`/`FlameDaoContact`/`FlameSlashMotion`/`FlameStepMotion`/`FlameSkillMotion` 保留兼容） |
-| `client/firstperson/ranged/` | 落霞弓、伊珂、刻衡、天刑雷剑和奇诺步枪。落霞一三人称运动学、世界镜头反馈与 12 px 骨骼持弓查 `LuoxiaBowPrototype`、`LuoxiaBowCamera`、`LuoxiaBowPoseTracker`、`LuoxiaBowHeldView`、`LuoxiaBowView`（`LuoxiaBowMotionChecks`）；伊珂一三人称光轨炮运动学、世界镜头反馈与 12 px 骨骼端炮查 `YikeCannonCamera`、`YikeCannonPoseTracker`、`YikeCannonHeldView`、`YikeWeaponView`（`YikeCannonMotionChecks`）；时律·刻衡细剑一三人称奔跑低持、实时镜头反馈、全技能姿态、12 px 腰部击剑骨骼握持、F5 检视与擒纵服饰联动查 `KehengRapierCamera`、`KehengRapierPoseTracker`、`KehengRapierPose`、`KehengView`、`KehengHeldView`（`KehengRapierMotionChecks`，`KehengViewChecks` 保留兼容）；另查 `ThunderSwordView`、`OrbitRifleView` |
+| `client/firstperson/ranged/` | 落霞弓、伊珂、刻衡、天刑雷剑和奇诺步枪。落霞一三人称运动学、世界镜头反馈与 12 px 骨骼持弓查 `LuoxiaBowPrototype`、`LuoxiaBowCamera`、`LuoxiaBowPoseTracker`、`LuoxiaBowHeldView`、`LuoxiaBowView`（`LuoxiaBowMotionChecks`）；伊珂一三人称光轨炮运动学、世界镜头反馈与 12 px 骨骼端炮查 `YikeCannonCamera`、`YikeCannonPoseTracker`、`YikeCannonHeldView`、`YikeWeaponView`（`YikeCannonMotionChecks`）；时律·刻衡细剑一三人称奔跑低持、实时镜头反馈、全技能姿态、12 px 腰部击剑骨骼握持、F5 检视与擒纵服饰联动查 `KehengRapierCamera`、`KehengRapierPoseTracker`、`KehengRapierPose`、`KehengView`、`KehengHeldView`（`KehengRapierMotionChecks`，`KehengViewChecks` 保留兼容）；另查 `ThunderSwordView`、`OrbitRifleView`。奇诺操控终端动作见 `OrbitHeldView`，接管视角与本体输入见 `client/state/RemotePilot` |
 | `client/firstperson/hand/` | 法器、阵旗、手势与补给。查 `FrostStaffView`、`HerbStaffView`、`SpiritBellView`、`WarSpiritHandView`；玄阵·墨尘阵旗一三人称奔跑低持、实时镜头反馈、12 px 腰部立幡骨骼握持、F5 检视与符幡服饰联动查 `InkBannerCamera`、`InkBannerPoseTracker`、`InkFlagView`、`InkHeldView`（`InkBannerMotionChecks`，旧 `InkHandMotion`/`InkHandRig`/`InkHeldPose`/`InkHandEffects` 保留兼容） |
 
 ---
@@ -64,6 +64,7 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `game/` | GameTest 总入口与通用测试辅助（`MyriadGameTests`、`GameTestArena`、`GameTestTicks`、`GameTestSounds`） |
+| `game/ai/engine/` | `AiCampFootworkChecks` 验证躲前摇、近远程间距和回营边界。 |
 | `game/ai/tactics/` | `AiLaneEconomyChecks` 核对 AI 在升级阶段和满级后对兵线和营地收入的估算，与 `ai_strategy` 同跑 |
 | `game/duel/` | 1v1 赛制、匹配、局部暂停与整场集成测试。场地、构筑、AI 和战报的专项检查见 `game/match/Duel*Checks` |
 | `game/match/` | 对局、大厅、训练与 AI 回归。查 `AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks`、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |

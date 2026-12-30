@@ -275,8 +275,10 @@ public final class AiPolicyFixture {
 
     AiObservation obs() { return AiPerceptionBuilder.observe(actor.level(), actor, seat(), now); }
 
-    void prime() {
-        memory = new AiReactionBuffer(AiDifficulty.NORMAL, 379L);
+    void prime() { prime(AiDifficulty.NORMAL); }
+
+    void prime(AiDifficulty tier) {
+        memory = new AiReactionBuffer(tier, 379L);
         for (long t = now - 16; t <= now; t++) {
             memory.ingest(AiPerceptionBuilder.observe(actor.level(), actor, seat(), t), t);
         }

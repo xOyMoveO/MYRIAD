@@ -96,7 +96,10 @@ public final class KillFeed {
                     || entry.highlightPriority() == focus.highlightPriority() && own && !focus.ownKill()
                     || entry.upgrade() && focus.kill.killerId().equals(kill.killerId()))) focus = entry;
         }
-        if (!audible || now < quietUntil && entry.priority() <= playingPriority) return;
+        if (!audible) { pending = null; return; }
+        if (now < quietUntil && playingPriority == Integer.MAX_VALUE) return;
+        // Keep at most one fresh follow-up. A chain upgrade can take the earlier
+        // merge deadline without waiting behind its own lower-tier announcement.
         if (pending == null || now - pending.at > MAX_WAIT_MS) {
             pending = entry;
             playAt = now + MERGE_MS;
@@ -130,6 +133,7 @@ public final class KillFeed {
     public Entry poll(long now, boolean audible) {
         if (!audible) pending = null;
         if (pending == null || now < playAt) return null;
+        if (now < quietUntil && pending.priority() <= playingPriority) return null;
         var next = pending;
         pending = null;
         if (now - next.at > MAX_WAIT_MS) return null;

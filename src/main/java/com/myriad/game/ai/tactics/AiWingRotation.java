@@ -70,7 +70,10 @@ final class AiWingRotation {
                         || occupied(team, m, at)) continue;
                 double walk = AiRouteEstimate.distance(obs, m.pos(), at, 3);
                 if (walk > (deep ? 120 : tactical && outer == null ? 85 : 76)) continue;
-                double eta = walk * 20 / 5.4;
+                // Ranged clears can begin before reaching the centre, but a
+                // marker in fog never earns this discount.
+                double approach = camp.alive() ? Math.max(0, walk - (m.role().isRanged() ? 8 : 2)) : walk;
+                double eta = approach * 20 / 5.4;
                 long spawn = camp.alive() ? 0 : timers.getOrDefault(camp.spawnPointId(), camp.respawnAtTick());
                 double wait = Math.max(0, spawn - now - eta);
                 if (wait > 35) continue;
@@ -78,38 +81,61 @@ final class AiWingRotation {
                 // On return we share income before reaching the lane centre. Only
                 // budget a fraction of a neighbouring camp until we can see it.
                 double back = Math.max(0, AiRouteEstimate.returnToLane(obs, at) - (LaneSystem.MINION_REWARD_RADIUS - 6));
-                double clear = type.isMediumMonster() ? 170 : 100;
+                double clear = clearTicks(obs, camp, type, m.level());
                 double cost = eta + wait + clear + back * 20 / 5.4;
                 double xp = AiLaneEconomy.campXp(obs, type);
                 double gold = AiLaneEconomy.campGold(obs, type);
+                boolean pair = false;
                 if (type.isSmallMonster()) {
                     for (var other : obs.camps()) {
-                        if (other == camp || other.riftCrab() || other.pos().distanceToSqr(at) > 16 * 16
+                        if (other == camp || other.riftCrab() || other.marker().distanceToSqr(camp.marker()) > 16 * 16
                                 || !other.alive() && timers.getOrDefault(other.spawnPointId(), other.respawnAtTick())
                                     > now + eta + clear) continue;
                         var partner = MonsterType.byId(other.typeId());
                         if (partner == null || !partner.isSmallMonster()) continue;
-                        double confidence = other.alive() ? 1 : .6;
+                        double between = AiRouteEstimate.distance(obs, at, other.pos(), 3);
+                        if (between > 20 || countNearbyActiveEnemies(obs, other.pos(), 16) > 0
+                                || obs.nearDanger(other.pos(), .6)) continue;
+                        pair = true;
+                        double confidence = other.alive() || other.respawnAtTick() > 0 ? 1 : .6;
                         xp += AiLaneEconomy.campXp(obs, partner) * confidence;
                         gold += AiLaneEconomy.campGold(obs, partner) * confidence;
-                        cost += 70;
+                        cost += clearTicks(obs, other, partner, m.level())
+                                + Math.max(0, between - (m.role().isRanged() ? 9 : 3)) * 20 / 5.4;
                         break;
                     }
                 }
                 double waves = cost / tempo.waveIntervalTicks();
-                if (waves > (outer != null ? 1.10 : walk > 76 ? 1.20 : 1.38)) continue;
+                boolean coveredPair = pair && quiet && m.hpRatio() >= .75f;
+                double budget = outer != null ? 1.10 : walk > 76 && !coveredPair ? 1.20 : 1.38;
+                if (waves > budget) continue;
+                // On a quiet lane a covered pair can be cleared between waves.
+                // The round trip is still charged, including the second fight.
                 double missed = Math.max(.2, waves - (wave == null ? .55 : .35));
                 // A duo holding the lane can afford a short gold-positive clear,
                 // but never trade multiple waves for a single low-value camp.
                 double score = income.score(xp, gold, missed, m.level());
                 if (score < -.08) continue;
-                score += m.hpRatio() * .25 + (camp.alive() ? .18 : 0) - walk / 100
+                // Cost already includes both legs. With cover, prefer filling a level
+                // gap from a pair over competing with the other two heroes for the wave.
+                int bestLevel = m.level();
+                if (coveredPair) for (var ally : team) bestLevel = Math.max(bestLevel, ally.level());
+                score += Math.min(2, bestLevel - m.level()) * .16;
+                score += m.hpRatio() * .25 + (camp.alive() ? .18 : 0) - walk / (coveredPair ? 260 : 100)
                         + (m.id().equals(prior) ? .5 : 0) - AiTeamCoordinator.roamRank(m.role()) * .10;
                 if (best == null || score > best.score || score == best.score && m.id().compareTo(best.member.id()) < 0)
                     best = new Trip(m, camp, score);
             }
         }
         return best;
+    }
+
+    static double clearTicks(AiObservation obs, CampView camp, MonsterType type, int level) {
+        // Unseen camps use the public base value, never the live generation or aggro table.
+        double hp = camp.alive() ? camp.health() : type.healthFor(obs.arena().tempo());
+        double rate = Math.min(9, 1.6 + .55 * level);
+        double mitigation = type.isMediumMonster() ? 1.55 : 1.1;
+        return 10 + hp * mitigation / rate;
     }
 
     static CampView simpleTrip(AiObservation obs, long now) {
@@ -122,7 +148,7 @@ final class AiWingRotation {
             int other = AiTeamCoordinator.roamRank(ally.role()), own = AiTeamCoordinator.roamRank(self.role());
             if (other < own || other == own && ally.id().compareTo(self.playerId()) < 0) return null;
         }
-        var site = AiTeamCoordinator.findBestOwnSideCamp(obs, self.faction(), self.pos(), self.level(), now, true);
+        var site = AiTeamCoordinator.findBestOwnSideCamp(obs, self.faction(), self.pos(), self.level(), now, true, true);
         if (site == null || AiTeamCoordinator.isHeavyCamp(site.typeId())
                 || mustReturn(obs, site.pos()) || AiRouteEstimate.distance(obs, self.pos(), site.pos(), 3) > 55)
             return null;

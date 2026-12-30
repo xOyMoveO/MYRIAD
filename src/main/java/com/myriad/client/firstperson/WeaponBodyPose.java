@@ -72,6 +72,7 @@ public final class WeaponBodyPose {
         com.myriad.client.firstperson.blade.WarBladePoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.heavy.FlameDaoPoseTracker.prune(Minecraft.getInstance());
         com.myriad.client.firstperson.ranged.KehengRapierPoseTracker.prune(Minecraft.getInstance());
+        com.myriad.client.firstperson.blade.ShuoBladePoseTracker.prune(Minecraft.getInstance());
     }
     public static void receive(WeaponPosePayload p) {
         var level=Minecraft.getInstance().level;
@@ -90,6 +91,7 @@ public final class WeaponBodyPose {
         if(actor.getMainHandItem().is(ModItems.HONG_LIE.get())) com.myriad.client.firstperson.ranged.YikeWeaponView.receivePose(p,actor);
         if(actor.getMainHandItem().is(ModItems.CHIXIAO_BLADE.get())) com.myriad.client.firstperson.blade.WarBladeView.receivePose(p,actor);
         if(actor.getMainHandItem().is(ModItems.HENGKE.get())) KehengView.receivePose(p, actor);
+        if(actor.getMainHandItem().is(ModItems.SHUO_SWORD.get())) com.myriad.client.firstperson.blade.ShuoView.receivePose(p, actor);
         var t=tracks.get(p.owner());
         if(t!=null && t.entity==actor && t.action!=null && p.started()<t.action.started())return;
         if(t==null || t.entity!=actor || !valid(t)){t=new Track(actor);tracks.put(p.owner(),t);}
@@ -164,7 +166,7 @@ public final class WeaponBodyPose {
                     .times(1 - smooth((t - .48) / .52));
             case RECAST_LIFT -> new Pose(1.32f, .38f, .28f, .16f, .66f, -.14f)
                     .times(smooth(t / .35) * (1 - smooth((t - .55) / .45)));
-            case RELAX,DROP_FIELD -> IDLE;
+            case RELAX,DROP_FIELD,REMOTE_CONTROL -> IDLE;
         };
     }
     private static Pose action(Track t,double now){
@@ -262,6 +264,8 @@ public final class WeaponBodyPose {
         return p;
     }
     public static float unsheathed(LivingEntity actor, float partial) {
+        float tracked = com.myriad.client.firstperson.blade.ShuoBladePoseTracker.unsheathed(actor, partial);
+        if (tracked >= 0f) return tracked;
         var track=tracks.get(actor.getId());
         if(track==null||!valid(track)||track.action==null)return -1;
         var cue=track.action;
@@ -349,45 +353,9 @@ public final class WeaponBodyPose {
             com.myriad.client.firstperson.ranged.KehengHeldView.pose(model, state, actor);
             return;
         }
-        if(!held.is(ModItems.SHUO_SWORD.get()))return;
-        var p=sample(actor,state.ageInTicks-(float)Math.floor(state.ageInTicks));
-        boolean left=state.mainArm==HumanoidArm.LEFT;
-        var main=left?model.leftArm:model.rightArm;var other=left?model.rightArm:model.leftArm;int sign=left?-1:1;
-        if(held.is(ModItems.SHUO_SWORD.get()) && !actor.isSwimming() && !actor.isFallFlying()){
-            boolean closed=!com.myriad.character.skills.shuo.ShuoWeaponState.drawn(held);
-            float run=actor.isSprinting()?1:0;
-            float turn=sign*((closed?.32f:.14f)+p.sweep()*.32f);
-            model.body.yRot+=turn;
-            model.body.xRot+=run*.3f+p.step()*.21f;
-            model.head.yRot-=turn*.45f;
-            float brace=(actor.onGround()?.18f:.32f)+p.step()*.42f;
-            model.leftLeg.xRot+=sign*brace;
-            model.rightLeg.xRot-=sign*brace;
-            model.leftLeg.zRot-=brace*.3f;
-            model.rightLeg.zRot+=brace*.3f;
-            main.xRot=main.xRot*.25f-(closed?.39f:.24f)+run*.53f;
-            main.yRot+=sign*(closed?.59f:-.19f);
-            if(actor.getOffhandItem().isEmpty()){
-                other.xRot=other.xRot*.24f-.37f;
-                other.yRot-=sign*.26f;
-            }
+        if (held.is(ModItems.SHUO_SWORD.get()) && ClientDataHolder.modEnabled()) {
+            com.myriad.client.firstperson.blade.ShuoHeldView.pose(model, state, actor);
+            return;
         }
-        main.xRot-=p.lift()+p.reach()*.38f;main.yRot+=p.sweep()*sign;main.zRot+=p.roll()*sign;
-        var track=tracks.get(actor.getId());
-        if (track != null && valid(track) && track.action != null && frame(track.action, level.getGameTime()) != IDLE) {
-            var move = track.action.move();
-            if (move == Move.LINE_READY || move == Move.LINE || move == Move.CLEAVE_READY || move == Move.CLEAVE)
-                main.yRot += (float)Math.toRadians(Mth.wrapDegrees(track.action.yaw() - state.bodyRot));
-        }
-        if(actor.getOffhandItem().isEmpty()){
-            other.xRot-=p.support()*1.12f;other.yRot-=sign*p.support()*.58f;other.zRot+=sign*p.support()*.22f;
-        }
-        if(track!=null && track.action!=null && track.action.move()==Move.STEP && p.step()>0){
-            double angle=Math.toRadians(Mth.wrapDegrees(track.action.yaw()-state.bodyRot));
-            model.body.zRot+=Math.sin(angle)*p.step()*.25f;
-            model.body.xRot+=Math.cos(angle)*p.step()*.18f;
-        }
-        model.body.yRot+=sign*p.sweep()*.18f;model.body.xRot+=p.step()*.12f;
-        model.leftLeg.xRot+=sign*p.step()*.22f;model.rightLeg.xRot-=sign*p.step()*.22f;
     }
 }

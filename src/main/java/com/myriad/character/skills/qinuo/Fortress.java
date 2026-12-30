@@ -67,6 +67,7 @@ final class Fortress extends QinuoRework.Art {
         s.switching=4;
         s.switchAt=s.now()+7;
         s.anchor=s.p.position();
+        s.sync();
         OrbitView.sound(s,s.base.core,"link",.54f,.86f);
     }
     static void collapse(QinuoState s) {
@@ -89,7 +90,7 @@ final class Fortress extends QinuoRework.Art {
         var c=s.context(7);
         if (key==1 && b.w<=s.now() && b.wall>0) {
             Vec3 mid=b.left.lerp(b.right,.5);
-            Vec3 half=c.forward(1).yRot((float)Math.PI/2).scale(b.a.distanceTo(b.b)*.5);
+            Vec3 half=s.forward(1).yRot((float)Math.PI/2).scale(b.a.distanceTo(b.b)*.5);
             if (!OrbitShot.clear(s,mid.subtract(half),mid.add(half))) return;
             b.left=mid.subtract(half);
             b.right=mid.add(half);
@@ -100,7 +101,7 @@ final class Fortress extends QinuoRework.Art {
         if (key!=3 && (key!=0 || b.q>s.now())) return;
         boolean salvo=key==3;
         int ticks=salvo?12:14;
-        Vec3 at=AbilityGeometry.clip(s.p,b.core,b.core.add(s.p.getLookAngle().scale(24))).subtract(s.p.getLookAngle().scale(.04));
+        Vec3 at=AbilityGeometry.clip(s.p,b.core,b.core.add(s.aim().scale(24))).subtract(s.aim().scale(.04));
         if (salvo && (!OrbitShot.clear(s,b.a,at) || !OrbitShot.clear(s,b.b,at))) return;
         if (!salvo) b.q=s.now()+80;
         else b.finishing=true;

@@ -17,7 +17,7 @@ public abstract class MyriadKeyboardMixin {
     @Inject(method="keyPress",at=@At("HEAD"),cancellable=true)
     private void myriad$cancelRadialWheelOnEscape(long window,int action,KeyEvent event,CallbackInfo ci) {
         if (window == Minecraft.getInstance().getWindow().handle()
-                && com.myriad.client.gui.choice.FirstGroupScreen.intercept(new KeyInput(action, event))) {
+                && com.myriad.client.gui.choice.HubBinding.intercept(new KeyInput(action, event))) {
             ci.cancel();
             return;
         }

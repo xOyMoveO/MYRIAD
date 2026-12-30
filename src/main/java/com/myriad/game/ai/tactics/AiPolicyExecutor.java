@@ -154,6 +154,10 @@ final class AiPolicyExecutor {
                 aim = memory.predictedAimPoint(focus.id, eye, focus.lastKnownPos.add(0, height, 0),
                         focus.lastKnownVel, flight);
             }
+            if (hero == CharacterType.YIKE && c.enemy() && (plan.slot() == 0
+                    || plan.slot() == AiHeroPolicy.IDLE && held != null && held.slot() == 0)) {
+                aim = AiYikePolicy.throughPrism(c, aim);
+            }
             if (aim != null && plan.origin() != null) {
                 // Remote control uses the operator's angles but the deployed weapon's muzzle.
                 aim = player.getEyePosition().add(aim.subtract(eye));
@@ -182,6 +186,8 @@ final class AiPolicyExecutor {
 
     private AiFarmTarget chooseFarm(Context c, AiMacroPlanner.Directive directive) {
         if (c.retreat() || heldTarget != null || JieState.isolated(c.player())) return null;
+        if (hero == CharacterType.YIKE && c.enemy()
+                && com.myriad.character.skills.yike.YikeStance.active(c.player())) return null;
         if (heldFarm != null) {
             Vec3 point = heldFarm.releasedAim(c.obs());
             if (point == null) return null;

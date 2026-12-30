@@ -147,6 +147,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 && obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks()
                 && AiWingRotation.mustReturn(obs, committedGoal)) return true;
         if (rescue && !recoveringToFountain) return true;
+        if (recoveringToFountain && stopRecall(obs)) return true;
         if (!adopted.valid(obs, now)) return true;
         if (isDefendingBase()) return threatenedBase(obs, now) == null;
         var self = obs.self();
@@ -302,7 +303,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             boolean falseStart = previousDeparture >= 0 && gameTime - previousDeparture < 2 * 20
                     && !obs.scouting().brushes().isEmpty() && distanceToLane(obs, obs.self().pos()) < 12;
             clearCommitment();
-            campRetryTick = gameTime + (falseStart ? 3 : 10) * 20L;
+            // An immediate second assignment can pre-empt the last few steps
+            // back to lane. Budget the walk back plus three seconds to rejoin.
+            double back = distanceToLane(obs, obs.self().pos());
+            long rejoin = Math.clamp((long) Math.ceil(back * 20 / 5.4) + 60, 200L, 360L);
+            campRetryTick = gameTime + (falseStart ? 60L : rejoin);
         }
         if (ambush.active() && next.directive() != Directive.BRUSH_AMBUSH) ambush.cancel(gameTime);
         lastPlan = next;
@@ -320,7 +325,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 0. Latched base-recovery commitment: finish walking onto the fountain heal pad & recover.
         if (recoveringToFountain) {
             clearCommitment();
-            return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "fountain_recovery_latch");
+            return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), rescue ? "hero_rescue" : "fountain_recovery_latch");
         }
 
         // Distinct defensive positions allow everyone to attack the wave without
@@ -380,7 +385,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // Enemy respawning soon (<= 7s) while team is battered (<35% HP) -> pull back cleanly!
         if (aliveEnemies == 0 && minEnemyRespawn > 0
                 && minEnemyRespawn <= RETREAT_MAX_ENEMY_RESPAWN_TICKS
-                && teamAvgHp < 0.35f) {
+                && teamAvgHp < 0.35f && !recoveredInField(obs)) {
             clearCommitment();
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "enemy_respawning_low_hp");
         }
@@ -464,7 +469,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // An expired attack window is still a good reason to approach the wave. Stage outside
         // the ring, otherwise laneFrontPosition silently turns a lane order back into a dive.
-        if (escorted && !window && !uncollectedWave) {
+        if (escorted && !window && !uncollectedWave
+                && !(committedGoal != null && self.pos().distanceToSqr(committedGoal) < 14 * 14
+                    && !AiWingRotation.mustReturn(obs, committedGoal))) {
             adopted = AiTeamOrders.Revision.NONE;
             clearCommitment();
             Vec3 near = behindWave(obs, nextEnemyStruct.pos(), AiTerritorySafety.effectiveDefenseRange(nextEnemyStruct) + 3);
@@ -900,7 +907,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // A medium monster is a separate economic decision, even if its enclosure
         // is close to the small pair on the other side of a wall.
         AiObservation.CampView partner = target != null && AiTeamCoordinator.isHeavyCamp(target.typeId())
-                ? null : findAdjacentPairedCamp(obs, committedGoal, now);
+                ? null : findAdjacentPairedCamp(obs, target == null ? committedGoal : target.marker(), committedCampId, now);
         if (partner != null && self.hpRatio() >= 0.45f
                 && (obs.scouting().brushes().isEmpty() || !AiWingRotation.mustReturn(obs, partner.pos()))) {
             return commitCamp(partner.spawnPointId(), partner.pos(), partner.respawnAtTick(), now, "committed_camp_chain");
@@ -959,7 +966,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     private static AiObservation.CampView findAdjacentPairedCamp(
-            AiObservation obs, Vec3 anchor, long now) {
+            AiObservation obs, Vec3 anchor, String clearedId, long now) {
         if (anchor == null) return null;
         AiObservation.CampView best = null;
         double bestDist2 = 16.0 * 16.0;
@@ -974,8 +981,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             boolean readySoon = c.alive()
                     || (c.respawnAtTick() > 0L && c.respawnAtTick() >= now - 20L && c.respawnAtTick() - now <= 6 * 20L);
             if (!readySoon) continue;
-            double d2 = c.pos().distanceToSqr(anchor);
-            if (d2 > 4.0 && d2 < bestDist2 && AiRouteEstimate.distance(obs, anchor, c.pos(), 3) <= 22) {
+            if (clearedId != null && clearedId.equals(c.spawnPointId())) continue;
+            // The first monster may have followed us all the way to its neighbour.
+            // Pair by public spawns, but validate the actual path from the player.
+            double d2 = c.marker().distanceToSqr(anchor);
+            if ((clearedId != null || d2 > 4.0) && d2 < bestDist2
+                    && AiRouteEstimate.distance(obs, obs.self().pos(), c.pos(), 3) <= 22) {
                 bestDist2 = d2;
                 best = c;
             }
@@ -1100,6 +1111,37 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return visible != null ? visible : recent != null ? recent : approach;
     }
 
+    @Override public boolean stopRecall(AiObservation obs) {
+        return !rescue && !isDefendingBase() && recoveredInField(obs);
+    }
+
+    /** The pad has its own exit threshold. In the field, a short-lived shield
+     * helps a wounded hero stay with the team but cannot replace a full heal. */
+    private static boolean recoveredInField(AiObservation obs) {
+        var self = obs.self();
+        if (self.inOwnFountain() || self.pos().distanceTo(obs.arena().ownFountain()) <= NEAR_FOUNTAIN_COMMIT_RADIUS
+                || self.hpRatio() < .50f || self.isCrowdControlled()) return false;
+        boolean support = false;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.pos().distanceToSqr(self.pos()) < 24 * 24) { support = true; break; }
+        }
+        boolean contested = !hasNoCloseEnemy(obs, self.pos(), 16) || obs.nearDanger(self.pos(), 2);
+        boolean urgent = support && contested;
+        for (var unit : obs.objectives()) {
+            if (unit.isMinion() && unit.health() > 0 && unit.faction() != self.faction()
+                    && unit.pos().distanceToSqr(self.pos()) <= 16 * 16) urgent = true;
+        }
+        for (var camp : obs.camps()) {
+            if (camp.riftCrab() && camp.alive() && support && camp.pos().distanceToSqr(self.pos()) < 24 * 24) urgent = true;
+        }
+        float effective = self.hpRatio() + Math.min(.16f, self.shield() / Math.max(1, self.maxHealth()));
+        if (effective < (contested && !support ? .78f : urgent ? .60f : .68f)) return false;
+        if (!self.hasManaPill() && self.manaRatio() < (urgent ? .16f : .28f)) return false;
+        boolean restock = !self.hasHealingPill() && self.hpRatio() < .65f
+                && self.gold() >= TacticalSupplySystem.supplyPrice("blood_pill");
+        return urgent || !restock;
+    }
+
     /** Finish healing after a retreat, but answer a base emergency as soon as combat-ready. */
     private void updateRecoveryLatch(AiObservation obs, boolean baseEmergency) {
         var self = obs.self();
@@ -1120,7 +1162,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         if (recoveringToFountain) {
             boolean manaHealthy = self.maxMana() <= 1f || self.manaRatio() >= RECOVERY_EXIT_MANA;
-            if (self.hpRatio() >= RECOVERY_EXIT_HP && manaHealthy) {
+            if ((self.hpRatio() >= RECOVERY_EXIT_HP && manaHealthy) || recoveredInField(obs)) {
                 recoveringToFountain = false;
             }
             return;
@@ -1153,6 +1195,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // A wounded monster may still be chasing us. Run clear before braking for
         // a five-second channel; we know its observed health, not its threat table.
         if (plan.directive() == Directive.RECALL_SAFETY) {
+            if (!"hero_rescue".equals(plan.reason()) && recoveredInField(obs)) return false;
             for (var camp : obs.camps()) {
                 if (!camp.alive() || camp.health() >= camp.maxHealth()) continue;
                 double radius = camp.riftCrab() ? 18 : 10;
@@ -1526,6 +1569,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // a lateral offset to the latter every poll sends the actor orbiting the crab.
         Vec3 toOwn = obs.arena().ownFountain().subtract(crabPos).multiply(1, 0, 1);
         Vec3 dir = toOwn.lengthSqr() > 1.0E-4 ? toOwn.normalize() : new Vec3(0, 0, -1);
+        // A chasing crab moves the whole fan. Turn back towards the fixed
+        // island marker before the formation itself can pull the crab out of range.
+        if (crabPos.distanceToSqr(crab.marker()) > 6 * 6)
+            dir = crab.marker().subtract(crabPos).multiply(1, 0, 1).normalize();
         if (centerStrike) {
             // The box is 5.45 wide. A diagonal approach can stop outside the 3.5 block slash.
             dir = Math.abs(dir.x) > Math.abs(dir.z) ? new Vec3(Math.signum(dir.x), 0, 0)
