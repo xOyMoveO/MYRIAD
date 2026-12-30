@@ -22,6 +22,13 @@ python tools/fabric/journeys.py --case client --case editor --run
 
 每个客户端专项单独交给 `dev-session.py`，不继承其他采集开关。检查命令结果和按顺序出现的专属日志。服务端专项另比对两项过滤器、本轮运行编号和 XML 用例数。每轮的来源版本、选择原因、状态、日志及各项检查报告保存在 `build/reports/journeys/<运行编号>/`。失败返回 1，后续项保留为 `pending`。通过只代表该列客观检查完成。离线回归用 `python -m unittest discover -s tools/fabric -p 'test_retro_journeys.py'`，不启动游戏。
 
+技能文案或术语悬停有变动时，可单独运行以下两次采集。检查角色图鉴、界枢选中项和三种窗口布局下的技能浮窗。按住 Alt 以后，把鼠标从技能卡移到「灵苞」上，核对释义，再松开并移走。英文窄窗还要检查能否滚到最后一条限制。
+
+```sh
+MYRIAD_BUILD_LANG=zh_cn MYRIAD_SKILL_READABILITY_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke
+MYRIAD_BUILD_LANG=en_us MYRIAD_SKILL_READABILITY_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke
+```
+
 ## 清野与回线的实图证据
 
 需要核对实图行为时，由获授权的测试者按照[双桥版实图复验](cherry-frontline.md#自动复验)单独运行导入版 `ai_frontline`。按源码提交和运行编号分别保留两版的完整标准输出、错误输出及 XML，失败局也要保留。确认日志里出现 `[ai-map]`，只有 `synthetic decisions only` 的记录不能参与实图对照。

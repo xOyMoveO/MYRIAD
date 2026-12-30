@@ -5,6 +5,7 @@ import static com.myriad.client.state.ClientPreferences.Option.*;
 import static com.myriad.client.state.SettingsCatalog.Group.*;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.myriad.client.hud.SkillTextFormatter;
 import com.myriad.MyriadClient;
 import com.myriad.character.CharacterType;
 import com.myriad.client.ClientDataHolder;
@@ -833,7 +834,8 @@ public final class ClientOptionsScreen extends PanelScreen {
 
     private int previewLine(GuiGraphicsExtractor g, Component line, int x, int y, int w, int color) {
         float scale = descriptionScale() / 100f;
-        var lines = font.split(line, Math.max(1, (int) (w / scale)));
+        var lines = font.split(SkillTextFormatter.paragraph(line, color),
+                Math.max(1, (int) (w / scale)));
         g.pose().pushMatrix().translate(x, y).scale(scale, scale);
         int py = 0;
         for (var part : lines) {

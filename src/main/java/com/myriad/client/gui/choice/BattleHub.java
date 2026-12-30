@@ -402,7 +402,7 @@ final class BattleHub {
         var skill = FirstGroupSkills.byId(id);
         String reason = skill == null ? null : FirstGroupScreen.error(id);
         String help = reason != null ? text(reason) : skill == null ? label("tap") : SkillTooltipDescriptions.previewSummary(skill);
-        var rows = font.split(Component.literal(help), layout.w() - 28);
+        var rows = font.split(SkillTextFormatter.format(help, MUTED), layout.w() - 28);
         for (int i = 0; i < Math.min(2, rows.size()); i++) g.text(font, rows.get(i), 14, 94 + 11 * i, MUTED);
     }
 

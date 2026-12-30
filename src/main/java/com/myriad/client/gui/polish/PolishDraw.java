@@ -1,5 +1,6 @@
 package com.myriad.client.gui.polish;
 
+import com.myriad.client.hud.SkillTextFormatter;
 import com.myriad.mixin.client.GuiGraphicsExtractorAccessor;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -85,6 +86,8 @@ public final class PolishDraw {
         float scale = owner instanceof PanelScreen && !(owner instanceof com.myriad.client.gui.ClientOptionsScreen)
                 ? com.myriad.client.state.ClientPreferences.Option.TEXT_SCALE.value() / 100f : 1f;
         int stride = font.lineHeight + 2;
+        int foreground = color == MUTED && contrast() ? TEXT : color;
+        message = SkillTextFormatter.paragraph(message, foreground);
         // Retain all previously visible lines in fixed-height notices.
         var lines = font.split(message, Math.max(1, (int) (w / scale)));
         if (scale > 1 && (lines.size() * stride - 2) * scale > h) {
@@ -92,7 +95,6 @@ public final class PolishDraw {
             lines = font.split(message, w);
         }
         if (scale != 1) g.pose().pushMatrix().translate(x, y).scale(scale, scale).translate(-x, -y);
-        int foreground = color == MUTED && contrast() ? TEXT : color;
         for (int i = 0; i < lines.size() && (i * stride + font.lineHeight) * scale <= h; i++) {
             g.text(font, lines.get(i), x, y + i * stride, foreground, false);
         }

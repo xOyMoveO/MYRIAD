@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.hud.SkillTextFormatter;
 import com.myriad.client.gui.polish.ButtonSkin;
 import com.myriad.client.gui.polish.PolishDraw;
 import com.myriad.client.input.SkillKeyGuide;
@@ -461,7 +462,11 @@ public final class TutorialScreen extends Screen {
         return kw;
     }
 
-    private record Section(Component heading, Component body, boolean tip) {}
+    private record Section(Component heading, Component body, boolean tip) {
+        Section {
+            body = SkillTextFormatter.format(body.getString(), LobbyTheme.TEXT);
+        }
+    }
 
     private List<Section> buildSections(int index) {
         String kLobby = keyLabel(MyriadClient.KEY_LOBBY, "H");
