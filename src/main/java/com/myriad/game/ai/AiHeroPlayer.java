@@ -40,6 +40,8 @@ public final class AiHeroPlayer extends ServerPlayer {
     private final AiPacketListener aiConnection;
     private com.myriad.combat.InputFailure lastInputFailure;
     private long progressSequence;
+    private final com.myriad.game.ai.tactics.BuildAdaptation adaptation = new com.myriad.game.ai.tactics.BuildAdaptation();
+    public com.myriad.game.ai.tactics.BuildAdaptation adaptation() { return adaptation; }
 
     // Lazily populated during super() constructor via PlayerListAiIsolationMixin before subclass fields initialize.
     private EphemeralStatsCounter ephemeralStats;

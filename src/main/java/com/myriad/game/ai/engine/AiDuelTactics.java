@@ -21,6 +21,9 @@ public final class AiDuelTactics {
     private float lastHp = 1;
     private int cornerHits;
     private int farHits;
+    private final boolean rangedPressure, needMana;
+    private int drySamples;
+    private long nextManaSample;
     private long nextHitSample;
     private long lostContactAt = -1;
     private long withdrawUntil;
@@ -30,10 +33,17 @@ public final class AiDuelTactics {
         this.difficulty = difficulty;
         round = previous == null ? 1 : previous.round + 1;
         boolean adapt = difficulty == AiDifficulty.HARD && previous != null;
+        boolean reacts = difficulty != AiDifficulty.EASY && previous != null;
+        rangedPressure = reacts && previous.farHits >= (adapt ? 3 : 5);
+        needMana = reacts && previous.drySamples >= (adapt ? 3 : 5);
         holdCenter = adapt && previous.cornerHits >= 2;
-        alternate = adapt && (previous.alternate ^ (holdCenter || previous.farHits >= 3 || previous.lastHp < .30f));
+        // Repeated pressure should keep the counter-build rather than toggle it every round.
+        alternate = reacts && (rangedPressure || holdCenter || adapt && previous.lastHp < .30f
+                || previous.alternate && previous.lastHp < .60f);
     }
 
+    public boolean rangedPressure() { return rangedPressure; }
+    public boolean needMana() { return needMana; }
     public boolean alternate() { return alternate; }
     public boolean holdCenter() { return holdCenter; }
     public AiDifficulty difficulty() { return difficulty; }
@@ -69,6 +79,10 @@ public final class AiDuelTactics {
             if (offset > 17 || self.isCrowdControlled() && offset > 9) cornerHits++;
             if (enemy != null && distance > 7) farHits++;
             nextHitSample = now + 12;
+        }
+        if (now >= nextManaSample && self.maxMana() > 0 && self.manaRatio() < .15f) {
+            drySamples++;
+            nextManaSample = now + 40;
         }
         lastHp = self.hpRatio();
 

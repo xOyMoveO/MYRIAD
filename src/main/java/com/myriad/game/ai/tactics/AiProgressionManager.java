@@ -54,6 +54,10 @@ public final class AiProgressionManager {
     }
 
     final AiHeroPolicy policy;
+    private final CharacterType hero;
+    private BuildAdaptation.Focus focus = BuildAdaptation.Focus.STANDARD;
+    private int observedArmor;
+    private final com.myriad.character.BuildOrder[] paths = new com.myriad.character.BuildOrder[3];
     final boolean alternate;
     private final HeroBuild selectedBuild;
     private final List<String> unlockOrder;
@@ -76,6 +80,9 @@ public final class AiProgressionManager {
 
     public AiProgressionManager(CharacterType hero, boolean alternateBuild) {
         if (hero == null) hero = CharacterType.CHIXIAO;
+        this.hero = hero;
+        for (int i = 0; i < paths.length; i++)
+            paths[i] = com.myriad.character.HeroProgression.plan(hero.getId(), i, false).order();
         alternate = alternateBuild;
         policy = AiBrainFactory.policyFor(hero);
         selectedBuild = policy != null ? policy.build(alternate) : legacyBuild(hero, alternate);
@@ -216,6 +223,7 @@ public final class AiProgressionManager {
             };
             if (now - opened < delay) return;
         }
+        if (obs != null && seat != null && obs.self().alive()) evaluate(player, seat, obs, now);
         boolean firstPlan = lastProgressTick < 0;
         lastProgressTick = now;
 
@@ -232,7 +240,7 @@ public final class AiProgressionManager {
         if (preparing && firstPlan) return;
 
         // 2. Choose attribute specializations immediately upon reaching rank 4 (adaptive armor vs MR!).
-        for (String attr : selectedBuild.attributePriority()) {
+        for (String attr : FirstGroupGrowth.ATTRIBUTES) {
             if (FirstGroupGrowth.MOVEMENT_SPEED.equals(attr)) continue;
             int rank = data.firstGroupAttribute(attr);
             if (rank >= AttributeSpecializations.UNLOCK_RANK && data.specialization(attr) == 0) {
@@ -479,10 +487,53 @@ public final class AiProgressionManager {
         return false;
     }
 
+    private void evaluate(AiHeroPlayer player, MatchSeat seat, AiObservation obs, long now) {
+        var history = player.adaptation();
+        if (!history.due(now)) return;
+        int gap = 0;
+        boolean contest = false, visible = false;
+        for (var enemy : obs.enemyCues()) {
+            if (!enemy.visibleToTeam() || !enemy.alive()) continue;
+            int difference = enemy.level() - obs.self().level();
+            gap = visible ? Math.max(difference, gap) : difference;
+            visible = true;
+            contest |= enemy.nearRiftCrab() || enemy.nearNeutralCamp();
+        }
+        boolean rescue = obs.allies().stream().anyMatch(a -> a.alive() && (a.hpRatio() < .45f || a.crowdControlled()));
+        var self = obs.self();
+        history.evaluate(seat.difficulty(), now, gap, self.hpRatio(),
+                self.maxMana() > 0 ? self.manaRatio() : 1,
+                rescue, self.role() == AiHeroPool.Role.SUPPORT, contest);
+        focus = history.current();
+        observedArmor = history.armor();
+    }
+
+    /** Change only future priorities. Keep the actual policy's mutually exclusive branches. */
+    private com.myriad.character.BuildOrder path() {
+        return paths[switch (focus) {
+            case GUARD -> 0;
+            case RESOURCE -> 2;
+            case PROTECT, PRESSURE -> 1;
+            case STANDARD -> alternate ? 2 : 1;
+        }];
+    }
+
     private String nextSkill(PlayerData data) {
         if (canLearn(data, selectedBuild.ultimateId())) return selectedBuild.ultimateId();
         for (String id : unlockOrder) {
             if (data.skillLevel(id) == 0 && canLearn(data, id)) return id;
+        }
+        int[] wanted = new int[4];
+        String sequence = path().skills();
+        for (int point = 0; point < Math.min(data.getLevel(), sequence.length()); point++) {
+            int slot = com.myriad.character.BuildOrder.SLOTS.indexOf(sequence.charAt(point));
+            String id = switch (slot) {
+                case 0 -> selectedBuild.normal1Id();
+                case 1 -> selectedBuild.normal2Id();
+                case 2 -> selectedBuild.majorId();
+                default -> selectedBuild.ultimateId();
+            };
+            if (++wanted[slot] > data.skillLevel(id) && canLearn(data, id)) return id;
         }
         for (String id : upgradeOrder) {
             if (canLearn(data, id)) return id;
@@ -569,7 +620,7 @@ public final class AiProgressionManager {
         boolean facingFedCarry = false;
         if (obs != null) {
             for (var e : obs.enemyCues()) {
-                if (e.level() >= obs.self().level() + 2) {
+                if (e.visibleToTeam() && e.alive() && e.level() >= obs.self().level() + 2) {
                     facingFedCarry = true;
                     break;
                 }
@@ -578,8 +629,28 @@ public final class AiProgressionManager {
         if (facingFedCarry && primaryRank >= 2 && data.firstGroupAttribute("defense") < 1
                 && useful(data, "defense", elapsed)) return "defense";
 
+        String flex = switch (focus) {
+            case GUARD -> "defense";
+            case PROTECT -> data.firstGroupAttribute("wisdom") < 4 ? "wisdom" : "cooldown";
+            case RESOURCE -> "cooldown";
+            case PRESSURE -> order.contains("wisdom") ? "wisdom" : "strength";
+            case STANDARD -> null;
+        };
+        if (flex != null && data.firstGroupAttribute(flex) < (totalAttributePoints(data) < 10 ? 4 : 8)
+                && useful(data, flex, elapsed)) return flex;
         if (primaryRank < AttributeSpecializations.UNLOCK_RANK && useful(data, primary, elapsed)) {
             return primary;
+        }
+
+        if (msUpgraded && totalAttributePoints(data) >= 12 && data.firstGroupAttribute("movement_speed") == 0
+                && order.contains("movement_speed") && useful(data, "movement_speed", elapsed)) return "movement_speed";
+        var plan = path();
+        int[] requested = new int[6];
+        int end = plan.purchases().length() + (totalAttributePoints(data) + 1) * plan.cycle().length();
+        for (int i = 0; i < end; i++) {
+            int index = plan.attributeAt(i);
+            String key = FirstGroupGrowth.ATTRIBUTES.get(index);
+            if (++requested[index] > data.firstGroupAttribute(key) && useful(data, key, elapsed)) return key;
         }
 
         // Phase 2: Rush secondary stat to Rank 4, then balanced scaling (including MS after 6:00!).
@@ -617,6 +688,8 @@ public final class AiProgressionManager {
 
     private AttributeSpecializations.Option specializationFor(String attr, MatchSeat seat) {
         if ("defense".equals(attr) && seat != null) {
+            if (observedArmor == 1) return AttributeSpecializations.Option.STEELBONE;
+            if (observedArmor == 2) return AttributeSpecializations.Option.SPIRIT_ARMOR;
             // Adapt armor (STEELBONE) vs magic resist (SPIRIT_ARMOR) to actual enemy damage composition!
             int physCount = 0;
             int magicCount = 0;
@@ -633,6 +706,12 @@ public final class AiProgressionManager {
             if (physCount > magicCount) return AttributeSpecializations.Option.STEELBONE;
             if (magicCount > physCount) return AttributeSpecializations.Option.SPIRIT_ARMOR;
         }
+        if (focus == BuildAdaptation.Focus.RESOURCE && attr.equals("cooldown")
+                && hero != CharacterType.QINUO && hero != CharacterType.FENJUE)
+            return AttributeSpecializations.Option.BREATH;
+        int index = FirstGroupGrowth.ATTRIBUTES.indexOf(attr);
+        if (index >= 0 && index < 5 && path().choice(index) != 0 && !attr.equals("wisdom"))
+            return AttributeSpecializations.choices(attr).get(path().choice(index) - 1);
         return switch (attr) {
             case "strength" -> selectedBuild.strengthSpec();
             case "wisdom" -> selectedBuild.wisdomSpec();

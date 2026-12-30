@@ -93,7 +93,35 @@ public final class AiStrategyChecks {
                 List.of(), List.of(), List.of(), obs.arena());
     }
 
+    private static void adaptation(GameTestHelper h) {
+        for (var tier : com.myriad.game.ai.AiDifficulty.values()) {
+            var state = new com.myriad.game.ai.tactics.BuildAdaptation();
+            state.damage(false, 300, 0);
+            state.damage(false, 200, 10);
+            state.evaluate(tier, 20, 0, .3f, .7f, false, false, false);
+            h.assertTrue(state.armor() == 0 && state.current().name().equals("STANDARD"), "Ignore isolated hits");
+            for (int n = 1; n <= 6; n++) {
+                for (int tick = 0; tick < 3; tick++) state.damage(true, 200, n * 100 + tick * 12);
+                state.evaluate(tier, n * 100 + 30, 3, .32f, .8f, false, false, false);
+            }
+            h.assertTrue(state.current().name().equals("GUARD"), "Sustained level gap");
+            h.assertTrue(state.armor() == (tier == com.myriad.game.ai.AiDifficulty.EASY ? 0 : 2), "Magic pressure");
+            state.evaluate(tier, 740, -3, 1, 1, false, false, true);
+            h.assertTrue(state.current().name().equals("GUARD"), "Do not oscillate on one reversal");
+            for (int n = 8; n < 16; n++) {
+                for (int tick = 0; tick < 3; tick++) state.damage(false, 240, n * 100 + tick * 12);
+                state.evaluate(tier, n * 100 + 30, -3, .95f, 1f, false, false, false);
+            }
+            h.assertTrue(state.current().name().equals("PRESSURE"), "Sustained lead");
+            h.assertTrue(state.armor() == (tier == com.myriad.game.ai.AiDifficulty.EASY ? 0 : 1), "Physical pressure");
+            for (int n = 16; n < 25; n++) state.evaluate(tier, n * 100 + 30, 0, .8f, .1f, true, true, false);
+            h.assertTrue(state.current().name().equals(tier == com.myriad.game.ai.AiDifficulty.EASY
+                    ? "STANDARD" : "PROTECT"), "Ally rescue priority");
+        }
+    }
+
     public static void run(GameTestHelper h) {
+        adaptation(h);
         AiTeamCoordinator.clearGlobal();
         try {
             warnings(h);

@@ -38,7 +38,30 @@ public final class AiBrainFactory {
     public static AiSeatController create(MatchSeat seat) {
         long seed = seedFor(seat);
         // Mix the whole seat seed. Sampling one low bit tied every draft to two mirrored build sets.
-        return assemble(seat, seed, new SplittableRandom(seed).nextBoolean());
+        boolean fallback = new SplittableRandom(seed).nextBoolean();
+        var hero = CharacterType.byId(seat.lockedCharacterId());
+        if (hero == null || seat.difficulty() == com.myriad.game.ai.AiDifficulty.EASY)
+            return assemble(seat, seed, fallback);
+        int front = 0, carries = 0, enemyRanged = 0;
+        for (var pick : com.myriad.game.ai.AiMatchRuntime.seats()) {
+            var type = CharacterType.byId(pick.lockedCharacterId());
+            if (type == null || seat.playerId().equals(pick.playerId())) continue;
+            var role = com.myriad.game.ai.AiHeroPool.roleOf(type);
+            if (pick.faction() != seat.faction()) {
+                if (role.isRanged()) enemyRanged++;
+            } else {
+                if (role.isFrontline()) front++;
+                if (role.isDamageCarry()) carries++;
+            }
+        }
+        boolean pick = switch (hero) {
+            case CHIXIAO -> front > 0 && carries == 0;
+            case QINGLUO -> enemyRanged >= 2 || front == 0;
+            case HANZE -> enemyRanged >= 2 || front == 0;
+            case LUOXIA -> enemyRanged >= 2;
+            default -> fallback;
+        };
+        return assemble(seat, seed, pick);
     }
 
     /** Select a build explicitly while preserving this seat's perception and movement seed. */
