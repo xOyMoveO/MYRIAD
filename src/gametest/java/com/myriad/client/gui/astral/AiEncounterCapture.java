@@ -20,6 +20,7 @@ import com.myriad.game.lobby.QueueLobby;
 import com.myriad.player.PlayerDataProvider;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -98,7 +99,12 @@ public final class AiEncounterCapture {
                     }
                 });
                 client.waitTicks(25);
-                execute(client, server, () -> stage(server));
+                var before = new HashMap<UUID, AiMatchTelemetry.Actions>();
+                execute(client, server, () -> {
+                    stage(server);
+                    for (var bot : AiMatchRuntime.aiPlayers())
+                        before.put(bot.getUUID(), AiMatchTelemetry.actions(bot.getUUID()));
+                });
                 client.waitTicks(18);
                 int row = GROUPS.indexOf(group) + 1;
                 System.out.println("[ai-encounter] " + client.takeScreenshot("ai-encounter-" + row + "-a"));
@@ -109,7 +115,11 @@ public final class AiEncounterCapture {
                     int accepted = 0;
                     for (var bot : AiMatchRuntime.aiPlayers()) {
                         var seat = AiMatchRuntime.seat(bot.getUUID());
-                        var actions = AiMatchTelemetry.actions(bot.getUUID());
+                        var start = before.get(bot.getUUID());
+                        var end = AiMatchTelemetry.actions(bot.getUUID());
+                        var actions = new AiMatchTelemetry.Actions(end.skillsLearned() - start.skillsLearned(),
+                                end.attributesBought() - start.attributesBought(), end.basics() - start.basics(),
+                                end.skills() - start.skills());
                         accepted += actions.basics() + actions.skills();
                         roster.add(seat.lockedCharacterId());
                         System.out.println("[ai-encounter] group=" + row + " hero=" + seat.lockedCharacterId()
@@ -161,7 +171,13 @@ public final class AiEncounterCapture {
             if ("shuo".equals(seat.lockedCharacterId())) spot = new double[]{-1.5, 2.5};
             p.teleportTo(level, spot[0], 81, spot[1], Set.of(), yaw, 0, true);
             p.resetFallDistance();
-            if (p instanceof AiHeroPlayer ai) ai.motion().clearLifeState();
+            if (p instanceof AiHeroPlayer ai) {
+                // Staging skips the entire trip from the fountain. Discard the
+                // old route and delayed frames without changing skills or stats.
+                ai.motion().clearLifeState();
+                ai.setDeltaMovement(0, 0, 0);
+                AiMatchRuntime.controller(seat.playerId()).onRecover(ai, seat);
+            }
             p.connection.resetPosition();
         }
     }

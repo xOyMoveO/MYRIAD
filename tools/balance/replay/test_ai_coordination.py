@@ -6,10 +6,11 @@ import tempfile
 import unittest
 
 if __package__:
-    from . import ai_coordination as coordination, run_ai_matches as runner
+    from . import ai_coordination as coordination, jade_factorial, run_ai_matches as runner
     from .test_ai_matches import named, sample
 else:
     import ai_coordination as coordination
+    import jade_factorial
     import run_ai_matches as runner
     from test_ai_matches import named, sample
 
@@ -76,6 +77,52 @@ class Coordination(unittest.TestCase):
         (folder/"summaries"/(plan.name+".json")).write_bytes(raw)
         (target/"timeline.jsonl").write_text("".join(json.dumps(f)+"\n" for f in frames), encoding="utf-8")
         return folder
+
+    def experiment(self, prefix="cell", drift=None):
+        inputs = []
+        for i, bits in enumerate(jade_factorial.CELLS):
+            policy, reward, layout = map(int, bits)
+            game, frames = example(50 + i, source=bits[:2])
+            game["tempo"] = "CHERRY_V3"
+            rules = {"battlefield": {"monsters": {"types": {"cherry_jade_beast": {
+                "baseExperience": {"value": (109, 140)[reward]}}}}}}
+            for seat in game["seats"]:
+                seat.update(campActivity={}, wingEvents=[])
+            if policy and reward:
+                site = jade_factorial.SITES[0]
+                game["seats"][0].update(campActivity={site: {"trips": 1, "receipts": 1, "hits": 4}},
+                                        wingEvents=[{"point": site, "outcome": "lane"}])
+            if drift and bits == "111":
+                drift(game, rules)
+            folder = self.store(prefix + bits, game, frames, str(layout) * 64, rules)
+            inputs.append((bits, folder))
+        return inputs
+
+    def test_jade_factorial_contrasts(self):
+        report = jade_factorial.analyze(self.experiment())
+        estimates = report["meanDifferences"]
+        self.assertEqual(estimates["AI × 经验"], 5)
+        self.assertEqual(estimates["AI"], 2.5)
+        self.assertEqual(estimates["点位"], 0)
+        self.assertEqual(estimates["AI × 经验 × 点位"], 0)
+        self.assertIn("111", jade_factorial.render(report))
+        only_last = {bits: float(bits == "111") for bits in jade_factorial.CELLS}
+        self.assertEqual(jade_factorial.differences(only_last)["AI × 经验 × 点位"], 1)
+
+    def test_jade_factorial_rejects_partial_or_reused_blocks(self):
+        items = self.experiment()
+        with self.assertRaisesRegex(ValueError, "incomplete_block"):
+            jade_factorial.analyze(items[:-1])
+        with self.assertRaisesRegex(ValueError, "reused_match"):
+            jade_factorial.analyze(items + items[:1])
+        with self.assertRaisesRegex(ValueError, "layout_drift"):
+            jade_factorial.analyze(items[:2] + [("011", items[2][1])])
+
+    def test_jade_factorial_rejects_unrelated_rules_or_lost_receipts(self):
+        with self.assertRaisesRegex(ValueError, "unrelated_rule_change"):
+            jade_factorial.analyze(self.experiment("drift", lambda game, rules: rules.update(tower=2)))
+        with self.assertRaisesRegex(ValueError, "unmatched_jade_receipt"):
+            jade_factorial.analyze(self.experiment("lost", lambda game, rules: game["seats"][0].update(wingEvents=[])))
 
     def test_roster_replay_checks_order_runtime_and_batch_builds(self):
         game, frames = example()
