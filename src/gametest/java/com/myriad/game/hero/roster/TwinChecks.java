@@ -7,6 +7,7 @@ import com.myriad.game.hero.shuo.ShuoChecks;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.network.payload.*;
 import com.myriad.player.*;
+import com.myriad.registry.ModAttributes;
 import com.myriad.registry.ModItems;
 import io.netty.buffer.Unpooled;
 import java.util.*;
@@ -43,6 +44,8 @@ public final class TwinChecks {
             for (var pos:floor) level.setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());
             var d=PlayerDataProvider.get(p);
             d.setCharacterId("huzuo");
+            d.setLevel(20);
+            LevelSystem.applyLevelAttributes(p,20);
             p.setItemInHand(InteractionHand.MAIN_HAND,ModItems.RED_THREAD.get().getDefaultInstance());
             for (int i:new int[]{0,2,3,4,6}) {
                 var skill=TwinState.node(i);
@@ -111,6 +114,11 @@ public final class TwinChecks {
                 s.launch--;
                 for (int tick=0;tick<3;tick++) s.update();
                 h.assertTrue(s.wei==(i%2==0) && s.snapshot().swap()==40 && s.snapshot().duration()==40,"Cooldown "+i);
+                h.assertTrue(s.ad(false)==400 && s.ad(true)==406
+                        && p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)==(s.wei?139:137)
+                        && s.actor.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)==(s.wei?137:139)
+                        && p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE)==104
+                        && s.actor.getAttributeValue(ModAttributes.MAGIC_RESISTANCE)==104,"Level 20 after swap "+i);
                 for (int tick=0;tick<10;tick++) s.partner.tick();
                 h.assertTrue(s.actor.position().distanceTo(i%2==0?start:end)<.01,"Reserve lands on floor "+i);
                 s.ready=s.now()+1;

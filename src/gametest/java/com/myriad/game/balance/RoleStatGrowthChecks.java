@@ -23,7 +23,7 @@ public final class RoleStatGrowthChecks {
         return switch (role) {
             case YINGXIAO -> new double[]{19, 0, 6, 5, .030, .35, .30};
             case SULAN -> new double[]{17, 0, 7, 6, .040, .45, .50};
-            case YINZHE -> new double[]{3.5, 0, 3.5, 2, .035, .50, .30};
+            case YINZHE -> new double[]{13, 0, 9, 8, .035, .50, .30};
             case SHUO, JIE -> new double[]{16, 0, 8, 6, .030, .50, .30};
             case TIANXING -> new double[]{6, 12, 6, 6, .035, .50, .40};
             case KEHENG -> new double[]{4, 15, 6, 5, .025, .40, .50};
@@ -35,8 +35,8 @@ public final class RoleStatGrowthChecks {
             case LINGYUAN -> new double[]{4, 14, 6, 6, .025, .50, .35};
             case HANZE -> new double[]{0, 14, 8, 8, .015, .65, .45};
             case XUANCHEN -> new double[]{0, 19, 5, 6, .015, .35, .55};
-            case HUZUO -> new double[]{3.2, 0, 3.5, 1.5, .030, .35, .30};
-            case QINUO -> new double[]{3.2, 0, 3, 1.5, .045, .35, .30};
+            case HUZUO -> new double[]{18, 0, 6, 4, .030, .35, .30};
+            case QINUO -> new double[]{16, 0, 7, 7, .045, .35, .30};
             case LUOXIA -> new double[]{20, 0, 6, 4, .045, .35, .30};
             case QINGLUO -> new double[]{0, 15, 7, 8, .012, .40, .60};
             case YUNSHENG -> new double[]{0, 16, 7, 7, .015, .40, .60};
@@ -86,7 +86,7 @@ public final class RoleStatGrowthChecks {
                     if (index < 4) budget += observed;
                 }
                 if (level > 1) near(h, budget - lastBudget,
-                        role == CharacterType.YINZHE ? 9 : role == CharacterType.QINUO ? 7.7 : role == CharacterType.HUZUO ? 8.2 : 30,
+                        role == CharacterType.HUZUO ? 28 : 30,
                         role.getId() + " combat budget");
                 lastBudget = budget;
                 near(h, player.getAttributeValue(Attributes.MOVEMENT_SPEED), .10, "Level-independent movement speed");

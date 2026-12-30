@@ -6,6 +6,7 @@ import java.util.List;
 public final class TwinRules {
     private TwinRules() {}
     public static final int SOLO=300, FATIGUE=600;
+    public static final int WEI_ATTACK_BONUS=6, WEI_DEFENSE_BONUS=2;
     public static final double PURCHASE_HP=.68;
     public record Switch(int ticks,int cooldown,boolean close,boolean lockUltimate) {}
     public static Switch tier(double distance, int trick, boolean injured) {
@@ -40,7 +41,6 @@ public final class TwinRules {
     public static double q(boolean wei,int rank,double ad) { return (wei?20+.80*ad:10+.65*ad)+15*rank; }
     public static double ultimate(int rank,double bonus) { return 80+80*rank+1.5*bonus; }
     public static double hunt(int rank,double bonus) { return 20+40*rank+.60*bonus; }
-    public static double attackBonus(boolean wei,int level) { return wei?6+.3*(level-1):0; }
     public static double first(int rank) { return .3+.05*rank; }
     public static double roll(int rank) { return .15+.05*rank; }
     public static int actors(int rank) { return 2+2*rank; }
