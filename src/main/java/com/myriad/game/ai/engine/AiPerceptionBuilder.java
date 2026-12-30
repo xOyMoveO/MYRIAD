@@ -91,9 +91,16 @@ public final class AiPerceptionBuilder {
 
         List<AiObservation.CampView> camps = new ArrayList<>();
         if (!duel) for (var c : MonsterManager.campSnapshotsFor(level, myFaction)) {
+            // Only sample the synced animation of a personally visible, team-reported mob.
+            // This frame passes through the same reaction buffer as the camp position.
+            float progress = -1;
+            if (c.alive() && c.entityId() != null && self.distanceToSqr(c.pos()) < 16 * 16
+                    && level.getEntity(c.entityId()) instanceof com.myriad.game.arena.CherryRiftMonsterEntity mob
+                    && self.hasLineOfSight(mob)) progress = mob.attackAnimationProgress(0);
             camps.add(new AiObservation.CampView(
                     c.entityId(), c.spawnPointId(), c.typeId(), c.riftCrab(),
-                    c.pos(), c.alive(), c.health(), c.maxHealth(), c.respawnAtTick()));
+                    c.pos(), c.alive(), c.health(), c.maxHealth(), c.respawnAtTick(),
+                    MonsterManager.campMarker(c.spawnPointId(), c.pos()), progress));
         }
 
         List<AiObservation.ObjectiveView> objectives = duel ? List.of() : objectives(level, self, myFaction);

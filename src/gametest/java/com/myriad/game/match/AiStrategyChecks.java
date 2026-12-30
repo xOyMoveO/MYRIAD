@@ -138,6 +138,9 @@ public final class AiStrategyChecks {
             openingSupport(h);
             coveredRotation(h);
             normalWingTrips(h);
+            com.myriad.game.ai.engine.AiCampFootworkChecks.verify(h,
+                    scene(MID, List.of(), List.of(), List.of(), List.of(), "shuo"),
+                    scene(MID, List.of(), List.of(), List.of(), List.of(), "luoxia"));
             mixedWingCover(h);
             invasion(h);
             laneAndCampTravel(h);

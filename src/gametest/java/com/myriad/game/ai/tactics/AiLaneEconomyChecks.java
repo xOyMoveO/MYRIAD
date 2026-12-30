@@ -20,6 +20,13 @@ public final class AiLaneEconomyChecks {
                 "observed siege and magic minions replace ordinary slots");
         var hare = MonsterType.CHERRY_FROST_HARE;
         var jade = MonsterType.CHERRY_JADE_BEAST;
+        var site = mid.self().pos();
+        var fresh = new AiObservation.CampView(null, "hare", hare.getId(), false, site, false, 0, 0, -1);
+        var hurt = new AiObservation.CampView(new java.util.UUID(0, 1), "hare", hare.getId(), false,
+                site, true, 70, 400, -1);
+        h.assertTrue(AiWingRotation.clearTicks(mid, fresh, hare, 4) > AiWingRotation.clearTicks(mid, fresh, hare, 12)
+                && AiWingRotation.clearTicks(mid, fresh, hare, 12) > AiWingRotation.clearTicks(mid, hurt, hare, 12),
+                "visible wounds and level change time cost without changing camp payouts");
         int xp = AiLaneEconomy.campXp(mid, hare), gold = AiLaneEconomy.campGold(mid, hare);
         h.assertTrue(xp == 192 && gold == 45 && AiLaneEconomy.campXp(mid, jade) == 349
                         && AiLaneEconomy.campGold(mid, jade) == 154,

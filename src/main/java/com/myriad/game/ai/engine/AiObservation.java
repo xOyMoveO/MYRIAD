@@ -433,7 +433,14 @@ public record AiObservation(
             boolean alive,
             float health,
             float maxHealth,
-            long respawnAtTick) {
+            long respawnAtTick,
+            Vec3 marker,
+            float attackProgress) {
+        public CampView(UUID entityId, String spawnPointId, String typeId, boolean riftCrab, Vec3 pos,
+                boolean alive, float health, float maxHealth, long respawnAtTick) {
+            this(entityId, spawnPointId, typeId, riftCrab, pos, alive, health, maxHealth, respawnAtTick, pos, -1);
+        }
+
         /** The map marks the site, but the team has no evidence about its current occupant. */
         public boolean unscouted() { return !alive && respawnAtTick <= 0; }
     }
