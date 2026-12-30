@@ -17,6 +17,13 @@ public final class BuildStepsChecks {
         for (var hero : CharacterType.playableValues()) {
             for (var plan : HeroJournal.get().battlePlans(hero.getId())) {
                 if (plan.slot() < 0) {
+                    h.assertTrue(plan.advanced() != null && plan.advanced().valid(), "Explicit twenty point order");
+                    for (int level = 1; level <= 20; level++) {
+                        var partial = BuildSteps.quote(plan, level, level, level * 500, Map.of(), Map.of(), access, false, .0025);
+                        h.assertTrue(partial.cost() <= level * 500 && partial.actions().subList(0, level + 1).stream()
+                                .map(BuildSteps.Step::id).toList().equals(plan.route().subList(0, level + 1)),
+                                "Legal prefix at level " + level + " " + plan.role());
+                    }
                     var spec = AttributeSpecializations.fromAction(plan.specialty());
                     var stats = Set.of(plan.primary(), plan.secondary());
                     h.assertTrue(spec != null && spec.attribute.equals(plan.primary()), "Matching specialty " + plan);
@@ -58,6 +65,18 @@ public final class BuildStepsChecks {
             }
         }
         var plan = HeroJournal.get().battlePlans("luoxia").stream().filter(p -> p.slot() == -1).findFirst().orElseThrow();
+        var order = new com.myriad.character.BuildOrder(plan.advanced().skills(), "03333", "0043", "00020");
+        var custom = new HeroJournal.BattlePlan(0, plan.role(), "Custom", plan.route(), "strength",
+                "defense", "", plan.supply(), order);
+        var manual = Map.of("g1_attribute_strength", 2, "g1_attribute_defense", 4);
+        var quote = BuildSteps.quote(custom, 20, 0, 5000, Map.of(plan.route().getFirst(), 5), manual, access, false, .0025);
+        h.assertTrue(quote.actions().getFirst().id().equals(AttributeSpecializations.Option.SPIRIT_ARMOR.actionId())
+                && quote.actions().get(1).id().equals("g1_attribute_strength")
+                && quote.actions().get(1).previous() == 2 && quote.actions().get(2).id().equals("g1_attribute_cooldown")
+                && quote.actions().stream().noneMatch(s -> s.id().equals("specialization_armor_pierce")),
+                "Manual ranks, repeat-weighted loop and unspecified primary");
+        h.assertTrue(!new com.myriad.character.BuildOrder("R" + order.skills().substring(1), "", "", "00000").valid(),
+                "No early ultimate");
         var buffs = Map.of("g1_attribute_strength", 4);
         var spec = BuildSteps.quote(plan, 1, 0, 0, Map.of(plan.route().getFirst(), 1), buffs, access, false, .0025);
         h.assertTrue(spec.actions().size() == 1 && spec.actions().getFirst().id().equals(plan.specialty()),

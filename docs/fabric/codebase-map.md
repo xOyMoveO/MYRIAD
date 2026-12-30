@@ -9,7 +9,7 @@
 | 子目录 | 职责 |
 | --- | --- |
 | `.` | 模组入口与配置（`Myriad`、`MyriadClient`、`Config`、`ServerCallbacks`） |
-| `character/` | 角色枚举、技能注册/分支/成长与专精定义 |
+| `character/` | 角色枚举、技能注册/分支/成长与专精定义，逐点构筑 `BuildOrder` 与推荐表 `HeroProgression` |
 | `character/ability/` | 通用施法运行时、特效撤销与到期（`AbilityVisualLifetime`）、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
 | `character/skills/<id>/` | 各角色技能、专属状态与特效，入口为各包的 `*Rework.bind`。ID 见[角色对照](../协作开发与内部命名.md#角色显示名与内部-id) |
 | `combat/` | 普攻、弹体、命中与结算。查 `DamageCalc`、`DamageEventSystem`、`IncomingDamage`、`CombatImpactFeedback` |

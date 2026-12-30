@@ -6,7 +6,6 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilitySkill;
-import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.player.InitialLoadout;
 import com.myriad.player.PlayerDataProvider;
@@ -112,13 +111,32 @@ public final class DuelBuild {
 
     /** The fallback must also work on a dedicated server with no player's local journal. */
     public static DuelBuild recommended(CharacterType hero) {
-        var plan = AiProgressionManager.buildFor(hero, false);
-        int bits = FirstGroupSkills.byId(plan.passiveId()).index()
-                | ((FirstGroupSkills.byId(plan.majorId()).index() & 1) << 1)
-                | ((FirstGroupSkills.byId(plan.ultimateId()).index() & 1) << 2);
-        int primary = ATTRS.indexOf(plan.attributePriority().getFirst());
-        int secondary = primary == 3 ? 0 : 3;
-        return preset(hero, bits, DEFAULT_SKILLS, primary, secondary, 1, 0);
+        var p = com.myriad.character.HeroProgression.plan(hero.getId(), 0, true);
+        int[] ranks = new int[4];
+        for (int i = 0; i < LEVEL; i++)
+            ranks[com.myriad.character.BuildOrder.SLOTS.indexOf(p.order().skills().charAt(i))]++;
+        return planned(hero, p.branches(), ranks, p.primary(), p.secondary(), p.order(), 0);
+    }
+
+    public static DuelBuild planned(CharacterType hero, int branches, int[] skills, int primary, int secondary,
+                                    com.myriad.character.BuildOrder order, int supply) {
+        if (!order.valid() || supply < 0 || supply >= ITEMS.size()) return null;
+        int[] items = new int[ITEMS.size()];
+        items[supply] = 1;
+        var result = of(hero, branches, skills, new int[6], new int[5], items);
+        if (result == null) return null;
+        // Reserve the existing duel belt first, then reprice the ordered purchases at the duel budget.
+        for (int step = 0; step < BUDGET / 360; step++) {
+            int index = order.attributeAt(step);
+            if (index < 0) index = result.attribute(primary) < 4 ? primary :
+                    result.attribute(secondary) < 4 ? secondary : primary;
+            var next = result.edit("attr+" + index);
+            if (next == result) break;
+            result = next;
+            if (index < 5 && result.attribute(index) == AttributeSpecializations.UNLOCK_RANK)
+                result = result.edit("spec" + index + ":" + order.choice(index));
+        }
+        return result;
     }
 
     /** Materialize journal preferences without writing to the journal or purchasing anything. */

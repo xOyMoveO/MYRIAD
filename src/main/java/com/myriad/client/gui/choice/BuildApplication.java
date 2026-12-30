@@ -69,6 +69,7 @@ final class BuildApplication {
     }
 
     private void complete() {
+        if (quote.obstacle() != null) { finish(quote.obstacle()); return; }
         finish(t(free ? "skills_only" : quote.locked() ? "locked" : quote.away() ? "away" : applied == 0
                 ? quote.shortGold() ? "limit" : "nothing" : "done"));
     }

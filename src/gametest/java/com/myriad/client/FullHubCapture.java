@@ -73,7 +73,26 @@ final class FullHubCapture {
                 PlayerDataProvider.syncToClient(p);
             });
             ctx.waitFor(mc -> ClientDataHolder.get().gold() >= 500, 60);
-            var full = clickBuild(ctx, false);
+            // Repeat the same live purchase via the binding and stop on its own receipt.
+            var shortcut = com.myriad.client.state.ClientPreferences.Option.HUB_DOUBLE_APPLY;
+            int prior = ctx.computeOnClient(mc -> shortcut.value());
+            ctx.runOnClient(mc -> {
+                mc.gui.setScreen(null);
+                shortcut.set(0);
+            });
+            ctx.getInput().pressKey(com.myriad.MyriadClient.KEY_INFO);
+            ctx.getInput().pressKey(com.myriad.MyriadClient.KEY_INFO);
+            ctx.waitTicks(4);
+            ctx.runOnClient(mc -> {
+                if (FirstGroupScreen.progressGate().pending() || ClientDataHolder.get().gold() < 500)
+                    throw new AssertionError("Disabled shortcut spent gold");
+                mc.gui.setScreen(null);
+                shortcut.set(1);
+            });
+            ctx.getInput().pressKey(com.myriad.MyriadClient.KEY_INFO);
+            ctx.getInput().pressKey(com.myriad.MyriadClient.KEY_INFO);
+            var full = ctx.computeOnClient(mc -> (FirstGroupScreen) mc.gui.screen());
+            ctx.runOnClient(mc -> shortcut.set(prior));
             ctx.waitFor(mc -> ClientDataHolder.get().buffs().getOrDefault("g1_attribute_wisdom", 0) == 2
                     && !FirstGroupScreen.progressGate().pending(), 80);
             ctx.waitTicks(4);
@@ -128,6 +147,16 @@ final class FullHubCapture {
                         || data.skillLevel(com.myriad.character.FirstGroupSkills.node("lingyuan", 0).getId()) != 0)
                     throw new AssertionError("Lost investment or replaced passive");
             });
+            ctx.runOnClient(com.myriad.client.gui.lobby.DuelBuildClientChecks::openEditor);
+            ctx.waitTicks(4);
+            ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(), "myriad.plan.advanced_on"));
+            for (int tab = 0; tab < 4; tab++) {
+                int section = tab;
+                ctx.runOnClient(mc -> InterfaceCapture.press(mc.gui.screen(), "myriad.plan.steps" + section));
+                ctx.waitTicks(4);
+                ctx.takeScreenshot("build-editor-" + tab);
+            }
+            ctx.runOnClient(mc -> mc.gui.setScreen(null));
             System.out.println("[build-match] PASS inline preparation, live, authority, manual supply only, saved switch");
         }
     }
