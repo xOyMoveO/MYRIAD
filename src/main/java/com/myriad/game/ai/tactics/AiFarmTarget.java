@@ -54,14 +54,20 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
                 }
             }
         }
+        AiFarmTarget structure = null;
         // A vulnerable structure backed by an advancing wave takes priority over distant defenders.
         if (target != null && target.health() > 0) {
             boolean pushing = directive == Directive.PUSH_CRYSTAL || directive == Directive.PUSH_TOWER;
             boolean finish = target.isCrystal() && target.hpRatio() < .12f;
+            if (self.playerId().equals(target.towerLockTarget()) && !finish) return null;
             if ((finish || heroDistance > (pushing ? 8.0 : 12.0))
                     && (finish || escorted(obs, target) || !AiTerritorySafety.isInsideEnemyDefenseRange(obs, from, 0))) {
                 var shot = structureShot(self.eyePos(), ranged, target, basicRange, clearSight);
-                if (shot != null) return shot;
+                if (shot != null) {
+                    if (finish || !pushing || !target.isTower() || target.hpRatio() <= .12f) return shot;
+                    if (!waveAtRisk(obs, target)) return shot;
+                    structure = shot;
+                }
             }
         }
         boolean dedicated = directive == Directive.CONTEST_CRAB || directive == Directive.CLEAR_WING_CAMP;
@@ -101,6 +107,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         double search = Math.max(basicRange, clearRange);
         for (var m : obs.objectives()) {
             if (!m.isMinion() || m.faction() == self.faction() || m.health() <= 0) continue;
+            if (structure != null && m.pos().distanceToSqr(target.pos()) > 12 * 12) continue;
             double d2 = from.distanceToSqr(m.pos());
             if (d2 > search * search || !defend && AiMacroPlanner.shouldYieldMinionLastHit(obs, m)) continue;
             boolean lastHit = m.lastHit() || m.hpRatio() < .22f;
@@ -130,7 +137,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
                 bestScore = score;
             }
         }
-        if (best == null) return null;
+        if (best == null) return structure;
         double d = from.distanceTo(best.pos());
         boolean waveClear = false;
         if (d <= clearRange && best.hpRatio() > .20f) {
@@ -187,10 +194,28 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         return null;
     }
 
+    private static boolean waveAtRisk(AiObservation obs, AiObservation.ObjectiveView tower) {
+        double support = 0;
+        int pressure = 0;
+        boolean tanking = false;
+        for (var m : obs.objectives()) {
+            if (!m.isMinion() || m.health() <= 0) continue;
+            double d2 = m.pos().distanceToSqr(tower.pos());
+            if (m.faction() == obs.self().faction()) {
+                if (d2 > LaneSystem.TOWER_ESCORTED_RADIUS * LaneSystem.TOWER_ESCORTED_RADIUS) continue;
+                support += m.hpRatio();
+                if (m.id().equals(tower.towerLockTarget()) && m.hpRatio() > .4) tanking = true;
+            } else if (d2 <= 12 * 12 && m.hpRatio() > .10) {
+                pressure += "SIEGE".equals(m.kind()) ? 2 : 1;
+            }
+        }
+        return pressure > 0 && pressure > support + (tanking ? 1 : 0);
+    }
+
     private static boolean escorted(AiObservation obs, AiObservation.ObjectiveView target) {
         double range = LaneSystem.TOWER_ESCORTED_RADIUS;
         for (var m : obs.objectives()) {
-            if (m.isMinion() && m.faction() == obs.self().faction()
+            if (m.isMinion() && m.health() > 0 && m.faction() == obs.self().faction()
                     && m.pos().distanceToSqr(target.pos()) <= range * range) return true;
         }
         return false;
