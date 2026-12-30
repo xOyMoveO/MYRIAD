@@ -48,6 +48,12 @@ if args.jar:
                          "data/myriad/role_rework/shuo.json", "data/myriad/role_rework/rivet.json"):
             if required not in names:
                 errors.append("Missing JAR entry: " + required)
+        for asset in ("star-dome-3v3-1v1.zip", "release.json"):
+            entry = "myriad/worlds/" + asset
+            if names.count(entry) != 1:
+                errors.append("Missing or duplicate bundled world entry: " + entry)
+            elif jar.read(entry) != (root / "maps/duel-arena" / asset).read_bytes():
+                errors.append("Bundled world differs from the map release: " + entry)
         for retired in ("data/minecraft/dimension/myriad.json",
                         "data/minecraft/dimension/training_ground.json",
                         "data/minecraft/dimension/arena_3v3.json",

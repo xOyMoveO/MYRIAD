@@ -36,6 +36,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
         checks.put("duel_build", com.myriad.client.gui.lobby.DuelBuildClientChecks::verify);
         checks.put("mvp_contributions", com.myriad.client.gui.ResultMetricsChecks::verify);
         checks.put("world_library", com.myriad.client.gui.astral.WorldLibraryChecks::verify);
+        checks.put("bundled_world", com.myriad.client.gui.astral.BundledWorldChecks::verify);
         if (!Boolean.getBoolean("myriad.fenjueClientTest")) {
             checks.put("cendu_grip", com.myriad.client.firstperson.dagger.CenduGripChecks::verify);
             checks.put("cendu_spear_motion", com.myriad.client.firstperson.dagger.CenduSpearMotionChecks::verify);
