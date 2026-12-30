@@ -169,7 +169,8 @@ public final class Opening {
         float progress = tracker.hasProgress() ? tracker.serverProgress() : -1;
         int value = percent(progress);
         int y = h * 73 / 100;
-        emblem(g, w, h, .35f, 1);
+        if (!com.myriad.client.gui.lobby.VersusCard.terrain(g, w, h))
+            emblem(g, w, h, .35f, 1);
         var chunks = tracker.statusView();
         if (chunks != null) {
             // Keep the real chunk map, inset as a diamond mosaic above the status line.

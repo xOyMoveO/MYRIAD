@@ -99,7 +99,7 @@ final class BuildPanel extends PanelScreen {
     }
 
     @Override public void onClose() {
-        minecraft.gui.setScreen(parent.isQuick() && !MatchScene.preparing() ? new FirstGroupScreen(false) : parent);
+        minecraft.gui.setScreen(parent.isQuick() && !MatchScene.preparing() ? FirstGroupScreen.full() : parent);
     }
 
     @Override protected void buildPanel() {

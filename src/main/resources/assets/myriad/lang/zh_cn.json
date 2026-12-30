@@ -1,4 +1,6 @@
 {
+  "myriad.hub.double": "双击界枢键一键应用",
+  "myriad.hub.double.hint": "在训练场或樱隙前线，松开后在 350 毫秒内再按一次界枢键，按当前构筑学习技能并花费金币。不会购买补给。",
   "skill.myriad.damage.yinzhe_sweep": "裂骨",
   "skill.myriad.damage.yinzhe_thrust": "注蛊",
   "skill.myriad.damage.yinzhe_leap": "扑击",

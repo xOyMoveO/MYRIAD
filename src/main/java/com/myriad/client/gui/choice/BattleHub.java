@@ -70,6 +70,7 @@ final class BattleHub {
     BattleHub(FirstGroupScreen screen, int page, int mode) {
         this.screen = screen;
         this.page = page;
+        if (mode == FULL) FirstGroupScreen.remember(page);
         this.mode = mode;
     }
 
@@ -151,6 +152,7 @@ final class BattleHub {
         if (id.startsWith("tab.")) {
             UiSounds.confirm.run();
             page = Integer.parseInt(id.substring(4));
+            if (mode == FULL) FirstGroupScreen.remember(page);
             interaction.reset();
             offset = 0;
             resetInput();
@@ -174,7 +176,7 @@ final class BattleHub {
                 }
             }
             case "close" -> screen.onClose();
-            case "full" -> mc.setScreenAndShow(new FirstGroupScreen(false));
+            case "full" -> mc.setScreenAndShow(FirstGroupScreen.full());
             case "quick" -> { if (MatchScene.preparing()) mc.setScreenAndShow(FirstGroupScreen.quick()); }
             case "train" -> mc.setScreenAndShow(new TrainScreen(screen));
             case "archive" -> mc.setScreenAndShow(new HeroArchiveScreen(screen));

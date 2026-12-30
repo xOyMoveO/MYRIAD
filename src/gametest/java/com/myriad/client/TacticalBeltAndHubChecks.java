@@ -28,6 +28,20 @@ public final class TacticalBeltAndHubChecks {
     private TacticalBeltAndHubChecks() {}
 
     public static void run(GameTestHelper h) {
+        var pair = new com.myriad.client.state.HubShortcut();
+        h.assertTrue(!pair.press(1), "unarmed");
+        pair.arm(20);
+        h.assertTrue(!pair.press(30), "hold is not a pair");
+        pair.arm(100);
+        pair.release();
+        h.assertTrue(pair.press(450) && !pair.press(451), "one action per pair");
+        pair.arm(600);
+        pair.release();
+        h.assertTrue(!pair.press(951), "late press");
+        for (int tab = -1; tab <= 3; tab++) {
+            h.assertTrue(com.myriad.client.state.HubShortcut.restore(tab, 3, 1)
+                    == (tab >= 0 && tab < 3 ? tab : 1), "remember or fallback " + tab);
+        }
         verifyPolicyMatrix(h);
         verifyHudBeltGeometryAndPrefs(h);
         verifyServerBeltTrigger(h);
@@ -221,8 +235,12 @@ public final class TacticalBeltAndHubChecks {
                     "ClientPreferences initializes BELT element to default lower-left state");
             var moved = new HudLayoutConfig.State(0.75f, 0.85f, 1.15f, false);
             prefs.put(Element.BELT, moved);
+            var key = ClientPreferences.Option.HUB_DOUBLE_APPLY;
+            h.assertTrue(prefs.value(key) == 0, "purchases require opt-in");
+            prefs.change(key, 1);
             prefs.save();
             var reloaded = new ClientPreferences(dir, 640, 360);
+            h.assertTrue(reloaded.value(key) == 1, "double tap saved");
             h.assertTrue(reloaded.state(Element.BELT).equals(moved),
                     "ClientPreferences persists custom BELT position, scale, and visibility");
             reloaded.resetHud();

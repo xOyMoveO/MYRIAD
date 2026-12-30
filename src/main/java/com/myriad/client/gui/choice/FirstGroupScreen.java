@@ -24,6 +24,8 @@ import com.myriad.client.gui.lobby.TrainScreen;
 import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.client.state.TacticalBeltClient;
+import com.myriad.client.state.HubShortcut;
+import static com.myriad.client.state.ClientPreferences.Option.HUB_DOUBLE_APPLY;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.Packets;
@@ -128,6 +130,7 @@ public final class FirstGroupScreen extends Screen {
     }
 
     @Override public void removed() {
+        shortcut.cancel();
         application.leave();
         super.removed();
     }
@@ -141,6 +144,7 @@ public final class FirstGroupScreen extends Screen {
         }
         application.tick();
         if (!minecraft.isWindowActive()) {
+            shortcut.cancel();
             selection.clearPair();
             if (hub != null) hub.resetInput();
         }
@@ -161,9 +165,45 @@ public final class FirstGroupScreen extends Screen {
         Packets.sendToServer(new NetworkSetup.RequestSyncPayload());
     }
 
+    private static int lastPage = -1;
+    private final HubShortcut shortcut = new HubShortcut();
+    private String shortcutRole;
+
+    static void remember(int tab) { lastPage = tab; }
+
+    static FirstGroupScreen full() {
+        return new FirstGroupScreen(HubShortcut.restore(lastPage, TABS.length, TacticalBeltClient.resolveSmartHubTab()));
+    }
+
+    public static FirstGroupScreen fromBinding() {
+        var screen = openSmart();
+        if (HUB_DOUBLE_APPLY.on()) {
+            screen.shortcut.arm(MenuMotion.nowMs());
+            screen.shortcutRole = ClientDataHolder.characterId();
+        }
+        return screen;
+    }
+
+    // Before vanilla dispatch, so an OS repeat cannot close, reopen or buy through the screen.
+    public static boolean intercept(com.myriad.client.platform.KeyInput input) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (!(mc.gui.screen() instanceof FirstGroupScreen view) || !input.matches(MyriadClient.KEY_INFO)
+                || !HUB_DOUBLE_APPLY.on() || view.shortcutRole == null) return false;
+        if (input.getAction() == InputConstants.RELEASE) {
+            view.shortcut.release();
+            return false;
+        }
+        if (input.getAction() != InputConstants.PRESS || view.application.running()) return true;
+        if (!view.shortcut.press(MenuMotion.nowMs())) return false;
+        var snapshot = ClientDataHolder.currentPlayerSnapshot(mc);
+        if (mc.isWindowActive() && BuildPanel.available(snapshot) && view.shortcutRole.equals(snapshot.characterId()))
+            view.application.start(snapshot);
+        return true;
+    }
+
     public static FirstGroupScreen openSmart() {
         return com.myriad.client.state.MatchScene.preparing() ? quick()
-                : new FirstGroupScreen(TacticalBeltClient.resolveSmartHubTab());
+                : full();
     }
 
     @Override public boolean isPauseScreen() { return false; }
