@@ -24,7 +24,10 @@ import net.minecraft.world.phys.Vec3;
 final class AiInvasion {
     private static final String SCOUT = "scout_invade";
     private static final String RECHECK = "recheck_invade";
+    private static final String EDGE = "edge_invade";
+    private static final String PROBE = "edge_scout";
     private long lastConfirmed;
+    private double confirmedGap;
     private long deadline;
     private long retry;
     private long checkAt;
@@ -36,19 +39,28 @@ final class AiInvasion {
 
     long deadline() { return deadline; }
 
+    private static boolean edge(TeamPlan plan) {
+        return EDGE.equals(plan.focusReason()) || PROBE.equals(plan.focusReason());
+    }
+
     static boolean scouting(TeamPlan plan) {
-        return plan.call() == PlayCall.INVADE_CAMP && (SCOUT.equals(plan.focusReason()) || RECHECK.equals(plan.focusReason()));
+        return plan.call() == PlayCall.INVADE_CAMP && (SCOUT.equals(plan.focusReason())
+                || PROBE.equals(plan.focusReason()) || RECHECK.equals(plan.focusReason()));
     }
 
     /** A brief occlusion on the last approach revokes the attack immediately.
      * Travel only to the public marker. No extension of the original clear deadline. */
     TeamPlan recheck(AiObservation obs, TeamPlan prior, long now) {
-        if (prior.call() != PlayCall.INVADE_CAMP || SCOUT.equals(prior.focusReason())
-                || lastConfirmed == 0 || now - lastConfirmed > 16 || now >= deadline) return null;
+        if (prior.call() != PlayCall.INVADE_CAMP || SCOUT.equals(prior.focusReason()) || edge(prior)
+                || lastConfirmed == 0 || now - lastConfirmed > 36 || now >= deadline) return null;
         var site = tracked(obs, prior);
         if (site == null || !site.unscouted()) return null;
         var taker = member(AiTeamCoordinator.aliveTeam(obs, null), prior.junglerId());
-        if (taker == null || taker.pos().distanceToSqr(site.marker()) > 24 * 24) return null;
+        // One more second to round the last screen only after closing
+        // the gap. Keep the original lease and the same public marker.
+        if (taker == null) return null;
+        double gap = taker.pos().distanceTo(site.marker());
+        if (gap > 24 || now - lastConfirmed > 16 && gap + 1 >= confirmedGap) return null;
         var check = new TeamPlan(prior.computedTick(), PlayCall.INVADE_CAMP, prior.primaryObjective(),
                 null, RECHECK, prior.flankerId(), prior.flankWaypoint(), prior.junglerId(), prior.junglerCampId(),
                 site.marker(), -1, prior.teamPowerAdvantage(), false, false);
@@ -66,6 +78,50 @@ final class AiInvasion {
         reason = now < retry ? "retry" : "no_tactical_map";
         if (tier == AiDifficulty.EASY || now < retry || obs.scouting().brushes().isEmpty()) return null;
         boolean continuing = deadline != 0;
+        if (continuing && edge(prior)) {
+            var owner = member(eligible, prior.junglerId());
+            var site = tracked(obs, prior);
+            if (now < deadline && owner != null && canDetour(obs, ordinary)
+                    && edgeWindow(obs, team, owner, site, now, scouting(prior))) {
+                reason = site.alive() ? "edge_clear" : "edge_scouting";
+                return edgeOrder(now, ordinary, owner, site);
+            }
+            reason = now >= deadline ? "timeout" : site == null || !site.alive()
+                    ? "edge_site_lost" : "edge_cover_lost";
+            deadline = 0;
+            retry = now + 200;
+            return null;
+        }
+        if (!continuing && canDetour(obs, ordinary)) {
+            // A visible camp on the near side of the garden has a short
+            // exit to mid. Price a single clear against the next wave.
+            TeamMember owner = null;
+            CampView choice = null;
+            double best = Double.POSITIVE_INFINITY;
+            for (var m : eligible) {
+                if (!ready(m, tier)) continue;
+                for (var site : obs.camps()) {
+                    if (site.spawnPointId() == null || site.unscouted() && timers.getOrDefault(site.spawnPointId(), 0L) > now
+                            || !edgeWindow(obs, team, m, site, now, true)) continue;
+                    double cost = m.pos().distanceTo(site.pos())
+                            + (site.alive() ? 10 * site.health() / Math.max(1, site.maxHealth()) : 18);
+                    if (cost < best) {
+                        best = cost;
+                        owner = m;
+                        choice = site;
+                    }
+                }
+            }
+            // A short visible denial can replace a longer proposed own clear,
+            // but never pull back someone who already left on a different job.
+            if (owner != null && (ordinary.junglerCampPos() == null
+                    || ordinary.junglerId().equals(owner.id()) && best < owner.pos().distanceTo(ordinary.junglerCampPos()))) {
+                reason = choice.alive() ? "send_edge_clear" : "send_edge_scout";
+                deadline = now + 12 * 20;
+                lastConfirmed = 0;
+                return edgeOrder(now, ordinary, owner, choice);
+            }
+        }
         // Regroup is issued only for a real local deficit at a visible fight.
         // Withdraw before a distant skirmish turns into a two-on-one.
         boolean free = (ordinary.call() == PlayCall.STANDARD_LANE
@@ -110,7 +166,10 @@ final class AiInvasion {
                         && safe(obs, team, front, taker, camp, guard, prior.flankWaypoint(), lookout, now)
                         && (lookout != null || advancing(taker, camp, guard, prior.flankWaypoint(), now))) {
                     if (SCOUT.equals(prior.focusReason()) && lookout == null) deadline = now + 14 * 20;
-                    if (lookout == null) lastConfirmed = now;
+                    if (lookout == null) {
+                        lastConfirmed = now;
+                        confirmedGap = taker.pos().distanceTo(camp.marker());
+                    }
                     reason = lookout != null ? "scouting" : "clearing";
                     return order(now, ordinary, front, taker, camp, guard, prior.flankWaypoint(), lookout);
                 }
@@ -195,6 +254,7 @@ final class AiInvasion {
         deadline = now + (lookout == null ? 14 : 6) * 20;
         adjusted = false;
         lastConfirmed = lookout == null ? now : 0;
+        confirmedGap = chosen.pos().distanceTo(site.marker());
         checkAt = 0;
         if (lookout == null) advancing(chosen, site, guard, post, now);
         reason = lookout != null ? "send_scout" : "send_clear";
@@ -219,9 +279,86 @@ final class AiInvasion {
                 -1, ordinary.teamPowerAdvantage(), false, false);
     }
 
+    private static boolean canDetour(AiObservation obs, TeamPlan ordinary) {
+        if (ordinary.shouldCommitAllIn() || ordinary.shouldPlaySafeBehind()
+                || ordinary.call() != PlayCall.STANDARD_LANE && ordinary.call() != PlayCall.WIN_SIEGE_TOWER)
+            return false;
+        return obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks();
+    }
+
+    private static TeamPlan edgeOrder(long now, TeamPlan ordinary, TeamMember owner, CampView site) {
+        return new TeamPlan(now, PlayCall.INVADE_CAMP, null, null, site.alive() ? EDGE : PROBE, null, null, owner.id(),
+                site.spawnPointId(), site.pos(), -1, ordinary.teamPowerAdvantage(), false, false);
+    }
+
+    /** A short look at an exposed site may turn into a single clear.
+     * Losing sight after confirmation revokes it, even with time left. */
+    private static boolean edgeWindow(AiObservation obs, List<TeamMember> team, TeamMember owner,
+                                      CampView site, long now, boolean scout) {
+        if (owner == null || owner.role() == com.myriad.game.ai.AiHeroPool.Role.SUPPORT
+                || owner.immobilized() || owner.hpRatio() < .67f || team.size() != 3
+                || site == null || site.spawnPointId() == null
+                || (site.alive() ? site.entityId() == null : !scout || !site.unscouted()
+                    || owner.pos().distanceToSqr(site.marker()) < 5 * 5)
+                || site.riftCrab() || site.pos().distanceToSqr(owner.pos()) > 36 * 36
+                || !enemySide(obs, site.marker()) || !enemySide(obs, owner.pos())
+                || AiMacroPlanner.distanceToLane(obs, site.marker()) > 31
+                || site.marker().distanceToSqr(obs.arena().enemyFountain()) < 75 * 75
+                || countNearbyActiveEnemies(obs, owner.pos(), 15) > 0 || !open(obs, site.pos(), 20)
+                || !passage(obs, owner.pos(), site.pos())) return false;
+        var type = MonsterType.byId(site.typeId());
+        if (type == null || !type.isSmallMonster()) return false;
+        var faction = obs.self().faction();
+        if (AiTeamCoordinator.isOwnOuterPressured(obs, faction)
+                || AiTeamCoordinator.findThreatenedBase(obs, faction) != null) return false;
+        var target = AiTeamCoordinator.nextEnemyStructure(obs, faction);
+        if (target != null && (target.isCrystal() || AiTerritorySafety.hasAlliedMinionUnderDefense(obs, target))) return false;
+        // When returning from the island, the safe exit may be behind
+        // the wave. Do not require walking through the fight to reach a holder.
+        boolean nearby = site.alive() && owner.pos().distanceToSqr(site.pos()) <= 16 * 16;
+        int holders = 0;
+        boolean exit = false;
+        for (var mate : team) {
+            if (mate == owner) continue;
+            if (mate.immobilized() || mate.hpRatio() < .55f
+                    || countNearbyActiveEnemies(obs, mate.pos(), 17) >= 2
+                    || countNearbyActiveEnemies(obs, mate.pos(), 12) > 0 && mate.hpRatio() < .75f) return false;
+            double lane = AiMacroPlanner.distanceToLane(obs, mate.pos());
+            if (lane > (nearby ? 21 : 15)) return false;
+            if (lane <= 15) holders++;
+            if (mate.pos().distanceToSqr(site.pos()) <= 48 * 48 && passage(obs, site.pos(), mate.pos())) exit = true;
+        }
+        if (holders == 0) return false;
+        if (nearby && !exit) {
+            for (Vec3 p : obs.arena().laneWaypoints()) {
+                if (p.distanceToSqr(site.pos()) <= 36 * 36 && !enemySide(obs, p)
+                        && open(obs, p, 16) && passage(obs, site.pos(), p)
+                        && AiRouteEstimate.distance(obs, site.pos(), p, 2) <= 40) {
+                    exit = true;
+                    break;
+                }
+            }
+        }
+        if (!exit) return false;
+        double walk = AiRouteEstimate.distance(obs, owner.pos(), site.pos(), 3);
+        double back = AiRouteEstimate.returnToLane(obs, site.pos());
+        if (walk > 39 || back > 36) return false;
+        double cost = (walk + back) * 20 / 5.4 + AiWingRotation.clearTicks(obs, site, type, owner.level());
+        // A returning opponent may already be in range before reaching the site.
+        if (cost > 18 * 20 || obs.arena().aliveEnemyHeroCount() < 3
+                && obs.arena().minEnemyRespawnTicks() - Math.max(0, now - obs.tick())
+                    + Math.max(0, site.pos().distanceTo(obs.arena().enemyFountain()) - 15) * 20 / 6.4 < cost)
+            return false;
+        double missed = Math.max(.2, cost / obs.arena().tempo().waveIntervalTicks() - .2);
+        return AiLaneEconomy.wave(obs).score(AiLaneEconomy.campXp(obs, type), AiLaneEconomy.campGold(obs, type),
+                missed, owner.level()) > 0;
+    }
+
     static boolean valid(AiObservation obs, TeamPlan plan, long now) {
         if (plan.call() != PlayCall.INVADE_CAMP || !obs.self().alive()) return false;
         var team = AiTeamCoordinator.aliveTeam(obs, null);
+        if (edge(plan))
+            return edgeWindow(obs, team, member(team, plan.junglerId()), tracked(obs, plan), now, scouting(plan));
         var front = coveredFront(obs, team, now, true);
         if (front == null) return false;
         var taker = member(team, plan.junglerId());

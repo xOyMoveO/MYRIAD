@@ -204,7 +204,11 @@ public final class AiMicroEngine {
 
         // Hard base-emergency override: when own Crystal/base is under attack and we are far away (> 36b),
         // NEVER get distracted chasing enemies in the enemy jungle! Sprint straight home / open recall window!
-        boolean baseEmergency = defendingBase || plan.call() == AiTeamCoordinator.PlayCall.DEFEND_BASE;
+        // A defended high-ground wave can spare exactly one farmer. Do not
+        // silently turn its movement back toward the very tower it just left.
+        boolean released = dedicatedPveTask && self.playerId().equals(plan.junglerId())
+                && "covered_defense".equals(plan.focusReason());
+        boolean baseEmergency = defendingBase || !released && plan.call() == AiTeamCoordinator.PlayCall.DEFEND_BASE;
         Vec3 ownCrystal = obs.arena().ownCrystal() != null ? obs.arena().ownCrystal() : obs.arena().ownFountain();
         if (baseEmergency && !defendingBase && plan.primaryObjective() != null) {
             // The team call may arrive before this seat's next macro update.

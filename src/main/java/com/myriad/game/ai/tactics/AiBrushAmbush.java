@@ -53,12 +53,16 @@ public final class AiBrushAmbush {
                 || obs.scouting().exposed() || from.distanceToSqr(camp) < 18 * 18
                 || obs.visibleEnemies().size() >= obs.arena().aliveEnemyHeroCount()
                 || AiTeamCoordinator.countNearbyActiveEnemies(obs, from, 15) > 0) return null;
-        double best = from.distanceTo(camp) + 3;
+        // At the industrial wall the direct line is not walkable. Compare
+        // both routes on the same grid and cap the cost of checking an unseen entry.
+        double direct = AiRouteEstimate.distance(obs, from, camp, 3);
+        if (!Double.isFinite(direct)) return null;
+        double best = direct + 4;
         Vec3 choice = null;
         for (var patch : obs.scouting().brushes()) {
             var at = AiObservation.Scouting.ground(patch);
             double toBrush = from.distanceTo(at), remaining = at.distanceTo(camp);
-            if (toBrush < 1.5 || toBrush > 22 || remaining < 8 || remaining > 32
+            if (toBrush < 1.5 || toBrush > 28 || remaining < 8 || remaining > 36
                     || toBrush + remaining > best || remaining + 3 > from.distanceTo(camp)
                     || AiInvasion.enemySide(obs, at) || !safeGround(obs, at)
                     || occupied(obs, patch.id()) || compromised(obs, patch.id(), at)
@@ -288,7 +292,11 @@ public final class AiBrushAmbush {
             for (var enemy : obs.visibleEnemies()) {
                 // A fight on the lane need not cross the brush. A roamer returning
                 // from the wing can still approach that fight from a covered angle.
-                if (returning && (best == null || best.passing))
+                // A late arrival on the current pincer can also approach
+                // through the fork when the same short detour test passes.
+                boolean flanking = hard && self.playerId().equals(team.flankerId())
+                        && enemy.id().equals(team.focusEnemyId()) && team.junglerId() == null;
+                if ((returning || flanking) && (best == null || best.passing))
                     best = screen(obs, b.id(), at, walk, enemy, now, best);
                 var track = memory == null ? null : memory.trackedEnemy(enemy.id());
                 Vec3 velocity = track != null && track.isCurrentlyVisible() && track.lastObservedTick == enemy.observedTick()

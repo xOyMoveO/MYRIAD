@@ -41,6 +41,15 @@ class CherryDistributionChecks(unittest.TestCase):
         for area in scene["gardens"] + scene["industry"]:
             for small in area["small"]:
                 self.assertFalse(terrain.sight(eye(small), eye(area["med"])), small)
+        # The exposed solo camp can be scouted from the plaza, but
+        # neither lane bend has a free firing line through the cover.
+        for gate in scene["gates"]:
+            self.assertTrue(terrain.sight(eye((0, 0)), eye(gate)))
+            for bend in ((-12, 10), (12, -10)):
+                self.assertFalse(terrain.sight(eye(bend), eye(gate)))
+            for garden in scene["gardens"]:
+                for x, z in garden["small"]:
+                    self.assertGreater((gate[0]-x)**2 + (gate[1]-z)**2, 20**2)
         targets = [(11, 43), (31.5, 30.5), scene["crab"]]
         for station, expected in [
             ((19, 18), [False, True, False]),
@@ -57,7 +66,7 @@ class CherryDistributionChecks(unittest.TestCase):
         release = self.release
         self.assertEqual(hashlib.sha256(self.archive.read_bytes()).hexdigest(), release["zipSha256"])
         self.assertEqual(release["tempo"], "CHERRY_V3")
-        self.assertEqual(release["backdrop"], "myriad:minimap/maps/cherry_rift_frontline_3v3_v3")
+        self.assertEqual(release["backdrop"], "myriad:minimap/maps/cherry_rift_frontline_3v3_gates")
         self.assertEqual(self.map["backdrop"], release["backdrop"])
         digest = hashlib.sha256((self.world / "resourcepacks/resources.zip").read_bytes()).hexdigest()
         self.assertEqual(digest, release["resourcePackSha256"])
@@ -143,7 +152,7 @@ class CherryDistributionChecks(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, message),
             ):
                 pack.validate_frontline(terrain, camps, brushes)
-        with self.assertRaisesRegex(ValueError, "six distinct"):
+        with self.assertRaisesRegex(ValueError, "eight distinct"):
             pack.validate_frontline(terrain, camps, brushes[:-1])
 
     def test_original_scaled_map_still_valid_but_not_frontline(self):

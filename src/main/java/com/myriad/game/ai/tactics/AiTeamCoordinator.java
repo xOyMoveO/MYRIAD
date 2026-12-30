@@ -400,7 +400,9 @@ public final class AiTeamCoordinator {
                         continue;
                     }
                     if (!obs.scouting().brushes().isEmpty() && (aliveTeam.stream().anyMatch(m -> m != jungler
-                            && m.hpRatio >= .48 && AiWingRotation.onWing(obs, m.pos()))
+                            && m.hpRatio >= .48 && AiWingRotation.onWing(obs, m.pos())
+                            && (!jungler.id.equals(priorRoamer)
+                                || m.pos.distanceToSqr(jungler.pos) <= 40 * 40))
                             || aliveTeam.stream().noneMatch(m -> m != jungler && !m.immobilized && m.hpRatio >= .48))) continue;
                     assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
                     if (assignedCamp != null) {

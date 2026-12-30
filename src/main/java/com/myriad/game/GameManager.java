@@ -292,8 +292,10 @@ public class GameManager {
     }
     public void recordDamage(ServerPlayer attacker, net.minecraft.world.entity.LivingEntity target, float amount) {
         if (phase == Phase.PLAYING && target instanceof ServerPlayer victim && amount > 0
-                && countsForMatch(attacker) && countsForMatch(victim))
+                && countsForMatch(attacker) && countsForMatch(victim)) {
             heroDamage.merge(attacker.getUUID(), (double) amount, Double::sum);
+            com.myriad.game.ai.AiMatchTelemetry.recordHeroHit(attacker.getUUID(), victim.position(), amount);
+        }
     }
 
     public void recordDamageTaken(ServerPlayer target, float amount) {

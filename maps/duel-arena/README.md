@@ -29,7 +29,7 @@
 
 ## 验证与恢复
 
-[双桥与六草版](../cherry-rift-frontline/3v3-frontline/README.md)的八个主世界区域、六份战区配置、资源包、世界出生点和出生区块预加载保持原样。新增四个区域与 `myriad_arenas/duel/arena.json`。场地版本、范围、区域文件哈希及两图检查结果见 [release.json](release.json)。
+[双桥与八草版](../cherry-rift-frontline/3v3-frontline/README.md)的八个主世界区域、六份战区配置、资源包、世界出生点和出生区块预加载保持原样。新增四个区域与 `myriad_arenas/duel/arena.json`。场地版本、范围、区域文件哈希及两图检查结果见 [release.json](release.json)。
 
 若大厅提示竞技场缺失，先检查 ZIP 是否完整，再确认场地配置和地形属于同一版，且位于正确的世界根目录和维度。加载旧世界不会自动建图。建议通过「万象体验」新建世界，或将双地图存档解压到新目录。不要把区域文件直接叠加到旧档，也不要复制旧档中的玩家档案或检查点。
 

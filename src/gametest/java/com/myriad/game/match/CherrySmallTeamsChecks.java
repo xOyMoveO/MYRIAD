@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 public final class CherrySmallTeamsChecks {
     private static final List<String> ROLES = List.of("shuo", "tianxing", "qingluo", "chixiao");
     private static final List<String> BRUSHES = List.of("west_fork", "east_fork", "west_foundry",
-            "east_foundry", "west_grove", "east_grove");
+            "east_foundry", "west_grove", "east_grove", "west_gate", "east_gate");
 
     public static void run(GameTestHelper helper) {
         var suite = new ArenaFixtureChecks.Suite(helper.getLevel().getServer());
@@ -87,7 +87,7 @@ public final class CherrySmallTeamsChecks {
         for (var p : roster) suite.check(PlayerDataProvider.get(p).getGold() == PlayerData.OPENING_PURSE_GOLD
                 + MatchBalance.passiveGoldReward(p) - (p == scout ? 300 : 0), "one wage and one purchase");
         var patches = VisionSystem.brushInfos();
-        suite.check(imported ? patches.size() == 6 && patches.stream().map(VisionSystem.BrushInfo::id).toList()
+        suite.check(imported ? patches.size() == BRUSHES.size() && patches.stream().map(VisionSystem.BrushInfo::id).toList()
                 .containsAll(BRUSHES) : patches.size() == 1, "expected brush set");
         var target = suite.opponent(scout);
         for (var patch : patches) checkExits(suite, target, scout, patch, imported);
