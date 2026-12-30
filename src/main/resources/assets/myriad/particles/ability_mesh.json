@@ -162,6 +162,14 @@
     "myriad:vfx/yinzhe_burst",
     "myriad:vfx/yinzhe_swarm",
     "myriad:vfx/opera_silk",
-    "myriad:vfx/opera_steel"
+    "myriad:vfx/opera_steel",
+    "myriad:vfx/opera_brocade",
+    "myriad:vfx/opera_stage",
+    "myriad:vfx/opera_folds",
+    "myriad:vfx/opera_faces",
+    "myriad:vfx/orbit_dial",
+    "myriad:vfx/orbit_rail",
+    "myriad:vfx/orbit_flare",
+    "myriad:vfx/orbit_lattice"
   ]
 }

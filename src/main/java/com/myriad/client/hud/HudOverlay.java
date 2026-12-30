@@ -229,6 +229,7 @@ public class HudOverlay implements HudElement {
         // The cursor may borrow an idle target slot, never displace an attack, objective or interaction.
         boolean previewBoss = targetEntityId < 0 && !map && notice == null && (veinStatus == null || !veinStatus.visible())
                 && Minecraft.getInstance().gui.screen() == null && !Minecraft.getInstance().options.keyPlayerList.isDown()
+                && !com.myriad.client.gui.lobby.TwinWheel.isOpen()
                 && !com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()
                 && !com.myriad.client.gui.lobby.TeamSignalWheel.isOpen();
         EnemyHealthBars.render(gui, font, delta.getGameTimeDeltaPartialTick(false), previewBoss);
@@ -237,6 +238,7 @@ public class HudOverlay implements HudElement {
         if (!duel && !map) HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font));
         renderYinzheLethalEdge(gui);
         if (zoom) MinimapOverlay.enlarged(gui, font);
+        com.myriad.client.gui.lobby.TwinWheel.render(gui);
         com.myriad.client.gui.lobby.TacticalSupplyWheel.renderOverlay(gui);
         com.myriad.client.gui.lobby.TeamSignalWheel.renderOverlay(gui);
         if (!duel) HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font));

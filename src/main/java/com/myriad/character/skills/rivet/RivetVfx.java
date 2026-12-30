@@ -291,6 +291,29 @@ public final class RivetVfx {
                 q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV())).toList();
         return mesh;
     }
+    /** One piston seats on the front of the hit target. The jaws recoil out of phase. */
+    private static void hammerContact(AbilityMeshBuilder g,Vec3 at,Vec3 d,Vec3 s,Vec3 up,boolean far) {
+        double t=g.progress, spread=1-Math.pow(1-t,3);
+        Vec3 face=at.subtract(d.scale(.36+.11*(1-spread)));
+        double radius=.23+.29*spread;
+        g.plane(face,s,up,radius,radius,RIVET_HD_COMPRESSION,HOT_WHITE,.98*(1-t));
+        g.plane(face.subtract(d.scale(.022)),s,up,radius*.8,radius*.8,RIVET_COIL,AMBER,.92);
+        if(far)return;
+        for(int i=0;i<4;i++) {
+            double a=Math.PI*(.25+i*.5);
+            Vec3 radial=s.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+            Vec3 tangent=d.cross(radial);
+            Vec3 jaw=face.add(radial.scale(radius*(.89+.32*t))).add(d.scale((i%2==0?.11:-.11)*spread));
+            g.plane(jaw,radial,tangent,.18,.098,RIVET_ARC,HOT_WHITE,.97);
+            g.plane(jaw.subtract(d.scale(.016)),radial,tangent,.17,.056,RIVET_HD_FRICTION,CYAN,.96*(1-t));
+            if(!g.reduced){
+                Vec3 chip=jaw.add(radial.scale(.17*spread)).add(tangent.scale(.06)).add(0,-.25*t*t,0);
+                g.plane(chip,radial.add(d.scale(.45)),tangent,.24,.12,RIVET_HD_FRICTION,AMBER,.97);
+                g.line(chip,chip.add(radial.scale(.15*(1-t))),d,.025,HOT_WHITE,.91);
+            }
+        }
+    }
+
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
         return build(p, age, reduced, reduced ? LodTier.MID : LodTier.NEAR);
     }
@@ -568,7 +591,9 @@ public final class RivetVfx {
             }
             case BURST->{
                 int stage=(int)p.angle();double fade=1-t;
-                if(stage==RAIL){
+                if(p.variant()==0 && stage==0 && p.life()==7) {
+                    hammerContact(g,at,d,s,v,far);
+                }else if(stage==RAIL){
                     double lift=smooth(age/2)*(1-smooth((t-.6)/.4));
                     Vec3 normal=end.subtract(at).multiply(1,0,1).normalize(), tangent=side(normal);
                     Vec3 mid=end.add(0,lift-1,0);

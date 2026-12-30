@@ -9,6 +9,11 @@ public final class OrbitPose {
     public static final int NEAR_QUADS=1536;
     private OrbitPose() {}
 
+    /** Keep a distant operator visible, but never render the inside of our own head or gear. */
+    public static boolean renderOperator(net.minecraft.world.phys.AABB body, Vec3 camera) {
+        return !body.inflate(.16).contains(camera);
+    }
+
     public static Vec3 shoulder(Vec3 eye,float yaw,int side) {
         Vec3 f=Vec3.directionFromRotation(0,yaw);
         double offset=side==0?.84:-.84;

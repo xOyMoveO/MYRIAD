@@ -95,7 +95,7 @@ public final class TacticalMapInput {
                 || ClientDataHolder.isTraining() || ClientDataHolder.pickActive() || LobbyClient.drafting()
                 || ClientDataHolder.isChanneling() || LuoxiaInput.drawing() || mc.player == null || mc.player.isUsingItem()
                 || ClientDataHolder.placementType() != 0 || TacticalBeltInput.isPreviewActive()
-                || TacticalSupplyWheel.isOpen() || TeamSignalWheel.isOpen()
+                || TacticalSupplyWheel.isOpen() || TeamSignalWheel.isOpen() || com.myriad.client.gui.lobby.TwinWheel.isOpen()
                 || !ClientDataHolder.canFight() || !TeamSignalClient.available()
                 || !ClientPlayNetworking.canSend(MapSignalRequest.TYPE)
                 || data.expanded() && !ClientPlayNetworking.canSend(SignalStatusRequest.TYPE)

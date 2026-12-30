@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -45,8 +44,6 @@ public final class MagicBullet {
     private static final double BASE_HIT_RADIUS = 1.05;
     private static final double HIT_RADIUS = BASE_HIT_RADIUS * HeroProjectileTuning.ENTITY_PADDING;
     private static final double STANDARD_SPELL_RATIO = 0.5;
-    private static final DustParticleOptions YUNSHENG_ORB = new DustParticleOptions(0x75F2E5, 1.45F);
-    private static final DustParticleOptions YUNSHENG_GLOW = new DustParticleOptions(0xEDFFF9, .8F);
 
     private static final class Bullet {
         final ServerLevel level;
@@ -184,8 +181,6 @@ public final class MagicBullet {
                 default -> com.myriad.network.payload.WeaponPosePayload.Move.THIRD;
             };
             com.myriad.network.payload.WeaponPosePayload.play(player, move, Math.clamp(total(player), 8, 12));
-            level.sendParticles(YUNSHENG_ORB, pos.x, pos.y, pos.z, 16, .13, .13, .13, .022);
-            level.sendParticles(YUNSHENG_GLOW, pos.x, pos.y, pos.z, 9, .08, .08, .08, .015);
         } else if (b.visualId == 0) {
             level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 12, 0.15, 0.15, 0.15, 0.04);
             level.sendParticles(ParticleTypes.SCULK_SOUL, pos.x, pos.y, pos.z, 8, 0.1, 0.1, 0.1, 0.02);
@@ -236,7 +231,9 @@ public final class MagicBullet {
         var hit = findFirstEnemy(segment, remaining);
         if (hit != null) {
             LivingEntity target = hit.target();
-            if (b.visualId > 0 || b.traveled > 0) {
+            // Keep first-segment parry attribution independent of the choice of renderer.
+            if (b.traveled > 0 || "xuanchen".equals(b.characterId) || "hanze".equals(b.characterId)
+                    || "qingluo".equals(b.characterId)) {
                 IncomingDamage.flight(caster, target, b.pos, hit.point(),
                         () -> DamageCalc.dealBasicDamage(caster, target, b.rawDamageAtLaunch, DamageCalc.Kind.MAGIC));
             } else {
@@ -246,28 +243,22 @@ public final class MagicBullet {
                 Vec3 at = hit.point();
                 MagicBulletVisuals.sample(caster,b.visualTheme,b.visualId,b.pos,at);
                 MagicBulletVisuals.impact(caster,b.visualTheme,at,b.dir);
+                if ("yunsheng".equals(b.characterId))
+                    com.myriad.network.payload.WeaponPosePayload.play(caster, com.myriad.network.payload.WeaponPosePayload.Move.ECHO, 4);
                 level.playSound(null,target.getX(),target.getY(),target.getZ(),
-                        "xuanchen".equals(b.characterId) ? SoundEvents.BOOK_PAGE_TURN : SoundEvents.ENDERMAN_TELEPORT,
+                        "yunsheng".equals(b.characterId) ? SoundEvents.AMETHYST_CLUSTER_HIT
+                                : "xuanchen".equals(b.characterId) ? SoundEvents.BOOK_PAGE_TURN : SoundEvents.ENDERMAN_TELEPORT,
                         SoundSource.PLAYERS,.6f,"xuanchen".equals(b.characterId) ? .92f : 1.1f);
                 return true;
             }
-            // 命中爆散特效
-            if ("yunsheng".equalsIgnoreCase(b.characterId)) {
-                com.myriad.network.payload.WeaponPosePayload.play(caster, com.myriad.network.payload.WeaponPosePayload.Move.ECHO, 4);
-                level.sendParticles(YUNSHENG_ORB, target.getX(), target.getY() + target.getBbHeight() * .6, target.getZ(),
-                        22, .3, .3, .3, .04);
-                level.sendParticles(YUNSHENG_GLOW, target.getX(), target.getY() + target.getBbHeight() * .6, target.getZ(),
-                        12, .2, .2, .2, .03);
-            } else {
-                level.sendParticles(ParticleTypes.SCULK_SOUL,
-                        target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
-                        18, 0.35, 0.35, 0.35, 0.05);
-            }
+            level.sendParticles(ParticleTypes.SCULK_SOUL,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
+                    18, 0.35, 0.35, 0.35, 0.05);
             level.sendParticles(ParticleTypes.END_ROD,
                     target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(),
                     10, 0.25, 0.25, 0.25, 0.04);
             level.playSound(null, target.getX(), target.getY(), target.getZ(),
-                    "yunsheng".equals(b.characterId) ? SoundEvents.AMETHYST_CLUSTER_HIT : SoundEvents.ENDERMAN_TELEPORT,
+                    SoundEvents.ENDERMAN_TELEPORT,
                     SoundSource.PLAYERS, 0.6f, 1.1f);
             return true;
         }
@@ -293,19 +284,9 @@ public final class MagicBullet {
 
             return true;
         }
-        // 飞行拖尾：按角色区分特效
-        spawnTrail(level, b, next);
         b.pos = next;
         com.myriad.character.ability.AbilityRuntime.updateProjectilePosition(b.flight, next);
         return false;
-    }
-
-    /** Vanilla particle trails for roles without a modeled projectile. */
-    private static void spawnTrail(ServerLevel level, Bullet b, Vec3 pos) {
-        if ("yunsheng".equalsIgnoreCase(b.characterId)) {
-            level.sendParticles(YUNSHENG_ORB, pos.x, pos.y, pos.z, 5, .08, .08, .08, .006);
-            level.sendParticles(YUNSHENG_GLOW, pos.x, pos.y, pos.z, 2, .04, .04, .04, .003);
-        }
     }
 
     public static double spellPowerRatio(CharacterType role) {

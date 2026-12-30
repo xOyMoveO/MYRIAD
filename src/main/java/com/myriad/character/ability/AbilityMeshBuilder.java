@@ -11,12 +11,15 @@ public final class AbilityMeshBuilder {
     public static final Vec3 UP=new Vec3(0,1,0),X=new Vec3(1,0,0),Z=new Vec3(0,0,1);
     private final ArrayList<Quad> out=new ArrayList<>();
     private final int limit;
+    /** Absolute phase for looping materials, including packets that refresh an existing effect. */
+    public final double clock;
     public final float fade;public final double age,progress;public final boolean reduced;
     public AbilityMeshBuilder(AbilityVfxPayload p,float age,boolean reduced){
         this(p,age,reduced,192);
     }
     public AbilityMeshBuilder(AbilityVfxPayload p,float age,boolean reduced,int limit){
         this.limit=limit;
+        this.clock=p.started()+(double)age;
         this.age=age;this.progress=Math.clamp(age/p.life(),0,1);this.reduced=reduced;
         this.fade=(float)Math.min(1,(p.life()-age)/Math.max(1,p.life()*.25));
     }

@@ -1,6 +1,8 @@
 package com.myriad.client.state;
 
 import com.myriad.MyriadClient;
+import com.myriad.character.skills.huzuo.TwinRules;
+import com.myriad.client.gui.lobby.TwinWheel;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.*;
@@ -22,10 +24,10 @@ public final class TwinClient {
         var target=COSTUMES.get(id);
         return target==null?null:target.pose();
     }
-    public static void reset() { COSTUMES.clear(); state=null; held=0; generation=0; level=null; }
+    public static void reset() { COSTUMES.clear(); state=null; clearPress(); generation=0; level=null; }
     public static void receive(TwinViewPayload v) {
         if (v.sequence()<generation) return;
-        if (v.sequence()!=generation) held=0;
+        if (v.sequence()!=generation || v.body()<0) clearPress();
         generation=v.sequence();
         state=v.body()<0?null:v;
         level=Minecraft.getInstance().level;
@@ -39,31 +41,51 @@ public final class TwinClient {
     }
     public static boolean press(int key) {
         if (!"huzuo".equals(ClientDataHolder.characterId())) return false;
-        if (view()==null) return true;
+        if (view()==null || com.myriad.client.RespawnSpectatorView.isActive()) return true;
+        if (key==4) {
+            var mc = Minecraft.getInstance();
+            if (held!=0 || !TwinWheel.available(mc) || state.solo()>0 || state.orderMask()==0) return true;
+            // Shift+special toggles immediately on the server, never select a second order.
+            held = mc.player.isShiftKeyDown() ? -1 : 1;
+        }
         com.myriad.client.firstperson.dagger.OperaView.interrupt();
-        if (key==4) held=1;
         Packets.sendToServer(new TwinInputPayload(generation,++serial,key,ClientPreferences.Option.TWIN_INHERIT.on()));
         return true;
     }
-    public static int choice() {
-        var o=Minecraft.getInstance().options;
-        return o.keyUp.isDown()?6:o.keyLeft.isDown()?7:o.keyRight.isDown()?8:o.keyDown.isDown()?9:10;
+    private static void clearPress() {
+        held = 0;
+        TwinWheel.close();
     }
-    public static boolean release() {
-        if (held==0) return false;
-        int key=held>=7?choice():10;
-        held=0;
-        return press(key);
+
+    private static boolean finish(boolean cancel) {
+        if (held == 0) return false;
+        int key = TwinRules.DISMISS;
+        if (held > 0 && !cancel && TwinWheel.available(Minecraft.getInstance()) && state != null
+                && state.solo() == 0 && state.orderMask() != 0) {
+            key = TwinWheel.isOpen() ? TwinWheel.selection() : TwinRules.TAP;
+        }
+        clearPress();
+        if (level == Minecraft.getInstance().level && ClientDataHolder.modEnabled())
+            Packets.sendToServer(new TwinInputPayload(generation, ++serial, key, ClientPreferences.Option.TWIN_INHERIT.on()));
+        return true;
     }
+
+    public static boolean release() { return finish(false); }
+    public static void cancel() { finish(true); }
+
     public static void tick(Minecraft mc) {
         if (mc.level==null) COSTUMES.clear();
         else COSTUMES.values().removeIf(v->mc.level.getGameTime()>=v.expires());
-        if (++age>15 || level!=mc.level) { state=null; held=0; }
-        if (view()==null) return;
+        if (++age>15 || level!=mc.level) { cancel(); state=null; }
         if (held!=0) {
-            held++;
-            if (!MyriadClient.KEY_SKILL_F.isDown()) release();
+            if (view()==null || !TwinWheel.available(mc) || state==null || state.solo()>0 || held>200) cancel();
+            else if (!MyriadClient.KEY_SKILL_F.isDown()) release();
+            else if (held > 0 && ++held == TwinRules.HOLD_TICKS + 1) {
+                if (mc.gui.hud.isHidden()) cancel();
+                else TwinWheel.open();
+            }
         }
+        if (view()==null) return;
         if (mc.gui.screen()==null && mc.options.keyAttack.isDown()) press(5);
     }
     public static String icon(String id) {

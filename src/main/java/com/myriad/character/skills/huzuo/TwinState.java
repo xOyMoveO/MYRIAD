@@ -241,7 +241,6 @@ public final class TwinState {
     void cue(String name,Vec3 at,float volume,float pitch) {
         level.playSound(null,BlockPos.containing(at),ModSounds.opera(name),net.minecraft.sounds.SoundSource.PLAYERS,volume,pitch);
     }
-    void ring(Vec3 at,double r) { AbilityVisuals.burst(context(0),at,r); }
     void learn(int step) { if (step==lesson && TrainingGround.isTraining(p)) lesson++; }
     Vec3 forward() { return Vec3.directionFromRotation(0,p.getYRot()); }
     Vec3 home() {
@@ -309,12 +308,18 @@ public final class TwinState {
             }
             return;
         }
-        if (key>=6 && key<=10) {
+        if (key>=6 && key<=TwinRules.STOP) {
             long since=s.pressed;
             s.pressed=-1;
             if (since<0 || !s.free() || s.solo()) return;
-            if (s.now()-since>=6) s.partner.order(key-6);
-            else if (key==10) { s.inherit=input.inherit(); s.begin(); }
+            // Never reinterpret an early order as a swap or a delayed tap as a stop.
+            if (s.now()-since >= TwinRules.HOLD_TICKS) {
+                if (key == TwinRules.STOP) s.partner.order(4);
+                else if (key <= 9) s.partner.order(key-6);
+            } else if (key == TwinRules.TAP) {
+                s.inherit=input.inherit();
+                s.begin();
+            }
             return;
         }
         if (key==5 && s.transition!=null && s.transition.close()) { s.buffer=true; return; }
@@ -371,6 +376,7 @@ public final class TwinState {
             enhanced=close && chain.enhanced;
             if (close) chain.enhanced=false;
             if (rank(1)>0) company.add(from,!wei,Company.Kind.TRICK,30,Vec3.ZERO);
+            OperaCues.costume(context(0),to,wei ? OperaCues.SWAP_JADE : OperaCues.SWAP_RED,true);
             learn(0);
             cue(wei?"swap_wei":"bell",to,wei?.70f:.62f,1f);
             WeaponPosePayload.play(p, WeaponPosePayload.Move.IAI_PICK, 10);
@@ -422,7 +428,7 @@ public final class TwinState {
         }
         if (show!=null) show.tick();
         if (ropeUntil>now && !Invitation.linked(this)) ropeUntil=0;
-        if (lineUntil>now && now%3==0) AbilityVisuals.beam(context(4),lineA,lineB,.065);
+        if (lineUntil>now && now%3==0) AbilityVisuals.emit(context(4),AbilityVfxGeometry.BEAM,lineA,lineB,.065,0,3,false);
         if (veilUntil>now) {
             boolean seen=!context(3).enemies(p.position(),3).stream().filter(t->t instanceof ServerPlayer).toList().isEmpty();
             if (seen) p.removeEffect(MobEffects.INVISIBILITY);
@@ -453,6 +459,14 @@ public final class TwinState {
     }
     int cd(int i,boolean forWei) { return data.getCooldown(node(i).getId()+(wei==forWei?"":"_reserve")); }
     int left(long until) { return (int)Math.max(0,until-now()); }
+    private int orderMask() {
+        if (!free() || solo() || !partnerAlive()) return 0;
+        int available = (1<<0) | (1<<1) | (1<<4);
+        if (home()!=null) available |= 1<<3;
+        if (pressed>=0 && legal(AbilityTargeting.ground(p,32,true))) available |= 1<<2;
+        return available;
+    }
+
     TwinViewPayload snapshot() {
         var at=solo()?solo.mask:actor.position();
         var vec=at.subtract(p.position());
@@ -468,7 +482,7 @@ public final class TwinState {
                 transition==null?0:(int)Math.ceil(work),transition==null?(ready>now()?swapDuration:0):transition.ticks(),partner.mode,flags,
                 left(solo.deadline),solo.channel,left(solo.fatigue),TrainingGround.isTraining(p)?lesson+1:0,
                 marked==null?0:left(marked.until),marked==null?0:left(marked.applause),recast,company.swaps,
-                (wei?attack.wei:attack.zuo).count,pressed<0?0:(int)(now()-pressed));
+                (wei?attack.wei:attack.zuo).count,orderMask());
     }
     void stats() {
         modifiers(true);

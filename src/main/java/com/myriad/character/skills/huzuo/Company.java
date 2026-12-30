@@ -34,6 +34,7 @@ final class Company {
         for (var p:papers) if (p.actor==a && p.kind==Kind.TRICK && source instanceof ServerPlayer hero)
             Trick.shattered(s,hero);
         s.cue("paper",a.position(),.48f,1.12f);
+        OperaCues.costume(s.context(1),a.position(),OperaCues.SHATTER,true);
         a.discard();
         papers.removeIf(p->p.actor==a);
     }
@@ -61,7 +62,7 @@ final class Company {
         if (ult) swaps--;
         else { papers.remove(p); p.actor.discard(); }
         s.cue("swap_paper",at,ult?.66f:.60f,ult?1.04f:1f);
-        s.ring(at,.7);
+        OperaCues.costume(s.context(ult ? 7 : 3),at,OperaCues.PAPER,false);
         s.learn(5);
     }
     void tick() {

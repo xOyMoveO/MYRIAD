@@ -126,50 +126,64 @@ public final class GuLayers {
     }
 
     private void buildArc(AbilityVfxPayload p, double r) {
-        double expand = 0.80 + 0.28 * snapOut(Math.min(1.0, u * 3.2));
+        double expand = 0.80 + 0.20 * snapOut(Math.min(1.0, u * 3.2));
         if (p.angle() <= 52.0) {
             // Piercing chitin fang thrust (3rd basic hit / Q2 注蛊)
-            Vec3 start = origin.add(0, 0.95, 0);
-            Vec3 tip = start.add(forward.scale(r * expand));
+            Vec3 start = origin.add(0, 0.25, 0).add(forward.scale(.28));
+            Vec3 tip = start.add(forward.scale(Math.max(0, r * expand - .28)));
             ribbon(start, tip, 0.28, 0x260842, 0.84f, YINZHE_THREAD);
             ribbon(start, tip, 0.16, 0x4DFFBC, 0.98f, YINZHE_THREAD);
             // Twin flaring serrated fang crests along thrust axis
             Vec3 mid = start.lerp(tip, 0.68);
-            plane(mid, side.scale(0.62 * expand), forward.scale(r * 0.44), 0x4BFFB5, 0.92f, YINZHE_SLASH);
+            plane(mid, side.scale(0.62 * expand), forward.scale(-r * 0.31), 0x4BFFB5, 0.92f, YINZHE_SLASH);
             if (!reduced) {
-                plane(mid.add(0, 0.10, 0), UP.scale(0.55 * expand), forward.scale(r * 0.40), 0xBD56F8, 0.82f, YINZHE_SLASH);
+                plane(mid.add(0, 0.10, 0), UP.scale(0.55 * expand), forward.scale(-r * 0.27), 0xBD56F8, 0.82f, YINZHE_SLASH);
                 plane(tip, side.scale(0.34), UP.scale(0.34), 0xF9DA82, 0.88f, YINZHE_BURST);
             }
             return;
         }
         // Wide sweeping serrated chitin crescent (Basic 1/2/4 & Q1 裂骨)
         if (r >= 3.8 && p.angle() >= 100.0) {
-            outerSweetSpotArc(origin, r, p.angle());
+            outerSweetSpotArc(origin.add(0, -.65, 0), r, p.angle());
         }
-        double half = Math.toRadians(Math.min(165.0, p.angle()) * 0.5);
-        double width = Math.max(0.85, Math.sin(half) * r) * expand;
-        double depthLen = r * 0.60 * expand;
-        Vec3 center = origin.add(forward.scale(r * 0.52)).add(0, 1.02, 0);
-        Vec3 axis = side.scale(width);
-        // Tilt the crescent 24 deg toward eye level so its serrated curve reads richly from both 1P and 3P!
-        Vec3 depth = forward.scale(depthLen).add(0, r * 0.22 * expand, 0);
-
-        // Layer 1: Dark abyssal chitin-violet belly behind the cutting edge
-        plane(center.subtract(forward.scale(0.14)), axis.scale(0.92), depth.scale(0.76), 0x22073D, 0.90f, YINZHE_SLASH);
-        // Layer 2: Blazing toxic-emerald serrated fang leading edge
-        plane(center, axis, depth, 0x4EFFB8, 0.98f, YINZHE_SLASH);
+        // ARC already starts .65 above the floor. Keep the swipe below the reticle,
+        // and map one continuous U range to each ribbon instead of projecting across the eye.
+        double half = Math.toRadians(Math.min(165.0, p.angle()) * .5);
+        double head = reduced ? 1 : snapOut(Math.min(1, u*2.2));
+        double tail = reduced ? 0 : .85*smooth((u-.45)/.55);
+        double reach = r*expand;
+        crescent(half, tail, head, reach, .32, .19, 0x4EFFB8, .93f);
         if (!reduced) {
-            // Layer 3: Upper & lower dihedral royal-violet & burnished-gold volumetric rims
-            plane(center.add(0, 0.14, 0), axis.scale(1.04), depth.scale(0.92).add(0, 0.22, 0), 0xBD56F8, 0.84f, YINZHE_SLASH);
-            plane(center.add(0, -0.10, 0), axis.scale(1.02), depth.scale(0.88).add(0, -0.18, 0), 0xF9DA82, 0.70f, YINZHE_SLASH);
-            // Layer 4: Delicate emerald-gold needle-gu sparks sweeping along the blade tip
-            for (int i = 0; i < 3; i++) {
-                double sweep = Math.toRadians(p.angle() * (snapOut(u) - 0.5 - i * 0.12));
-                Vec3 dir = forward.scale(Math.cos(sweep)).add(side.scale(Math.sin(sweep)));
-                Vec3 pt = origin.add(dir.scale(r * (0.82 + i * 0.06))).add(0, 0.96 + 0.14 * (i - 1), 0);
-                plane(pt, dir.cross(UP).scale(0.09), UP.scale(0.09), i == 0 ? 0x62FFD0 : 0xF9DA82, 0.84f, YINZHE_SWARM);
+            crescent(half, tail, Math.max(tail,head-.08), reach*.93, .13, -.17, 0xBD56F8, .77f);
+            crescent(half, tail, head, reach*.99, .09, .29, 0xFFD478, .75f);
+            for (int i=0; i<3; i++) {
+                double a = (Math.max(0,head-i*.045)*2-1)*half;
+                Vec3 dir = forward.scale(Math.cos(a)).add(side.scale(Math.sin(a)));
+                Vec3 pt = origin.add(dir.scale(reach*(.87+i*.042))).add(0,.29+.14*i,0);
+                plane(pt,dir.cross(UP).scale(.09),UP.scale(.09),i==0 ? 0x62FFD0 : 0xF9DA82,.84f,YINZHE_SWARM);
             }
         }
+    }
+
+    private void crescent(double half, double tail, double head, double radius, double width,
+                          double tilt, int color, float alpha) {
+        int n = reduced ? 8 : 15;
+        for (int i=0; i<n && out.size()+2<=190; i++) {
+            double a = Math.max(tail,i/(double)n), b = Math.min(head,(i+1.0)/n);
+            if (b<=a) continue;
+            Vec3 ia = edge(half,a,radius,width,tilt);
+            Vec3 ib = edge(half,b,radius,width,tilt);
+            Vec3 oa = edge(half,a,radius,0,tilt);
+            Vec3 ob = edge(half,b,radius,0,tilt);
+            out.add(new Quad(ia,ib,ob,oa,color,alpha*fade,YINZHE_SLASH,false,(float)a,(float)b));
+            out.add(new Quad(oa,ob,ib,ia,color,alpha*fade,YINZHE_SLASH,true,(float)a,(float)b));
+        }
+    }
+
+    private Vec3 edge(double half, double fraction, double radius, double width, double tilt) {
+        double x = fraction*2-1;
+        Vec3 dir = forward.scale(Math.cos(x*half)).add(side.scale(Math.sin(x*half)));
+        return origin.add(dir.scale(radius*(1-width))).add(0,.31+tilt*x-width*.62,0);
     }
 
     private void buildTrail(AbilityVfxPayload p) {

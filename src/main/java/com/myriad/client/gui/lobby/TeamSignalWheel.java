@@ -34,6 +34,7 @@ public final class TeamSignalWheel {
         if (mc.gui.screen() != null || !TeamSignalClient.available()) return;
         var camera = mc.getCameraEntity();
         if (camera == null || mc.level == null) return;
+        com.myriad.client.state.TwinClient.cancel();
         TacticalSupplyWheel.cancel();
         Vec3 origin = camera.getEyePosition();
         Vec3 onMap = MinimapOverlay.signalPoint();

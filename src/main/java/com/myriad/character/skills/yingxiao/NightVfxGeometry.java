@@ -193,8 +193,20 @@ public final class NightVfxGeometry {
             basicSwing(at,f);return;
         }
         if(p.kind()==BURST&&p.angle()==NightBasicVisuals.HIT){
-            impact(at,f,.38*(1-progress*.25),.95);
-            fragments(at,f,.38,3);return;
+            // A basic hit is already near the struck surface. Peel two ash strips out of the split.
+            Vec3 point=at.subtract(f.scale(.13));
+            Vec3 up=s.cross(f).normalize();
+            double open=1-Math.pow(1-progress,3);
+            impact(point,f,.55*(1-progress*.30),.97);
+            for (int sign:new int[]{-1,1}) {
+                Vec3 along=s.scale(sign*.73).add(up.scale(sign*.68));
+                Vec3 endPoint=point.add(along.scale(.24+.43*open)).subtract(f.scale(.12*open));
+                Vec3 across=f.cross(along).normalize();
+                plane(endPoint,along,across,.32,.086,NIGHT_GRAY_WAKE,WHITE,.92*(1-progress),0,true);
+                if(!low)plane(endPoint.add(across.scale(.09)),along,across.add(f),
+                        .23,.11,NIGHT_GRAY_BLADE,SILVER,.82*(1-progress),sign+1,false);
+            }
+            fragments(point,f,.48,3);return;
         }
         switch(p.kind()) {
             case FLIGHT -> {

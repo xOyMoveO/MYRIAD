@@ -19,7 +19,18 @@ public final class ElementVfxChecks {
                 String id=textures.get(i).getAsString().split(":",2)[1];
                 try(var png=ElementVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/"+id+".png")){
                     h.assertTrue(png!=null,"Every custom sprite is packaged: "+id);
-                    if (i == LUOXIA_ARROW_MODEL) {
+                    if ((i>=YINZHE_SLASH && i<=YINZHE_SWARM) || i>=OPERA_BROCADE && i<=ORBIT_LATTICE) {
+                        var atlas = javax.imageio.ImageIO.read(png);
+                        int n = i>=OPERA_BROCADE ? 4 : 1, size = n==4 ? 128 : 256;
+                        h.assertTrue(atlas.getWidth()==size*n && atlas.getHeight()==size
+                                && atlas.getColorModel().hasAlpha(), "Expected RGBA dimensions "+id);
+                        for (int cell=0; cell<n; cell++) {
+                            int visible=0;
+                            for (int y=0; y<size; y++) for (int x=0; x<size; x++)
+                                if ((atlas.getRGB(x+cell*size,y)>>>24)>32) visible++;
+                            h.assertTrue(visible>100 && visible<size*size, "Missing silhouette "+id+" cell "+cell);
+                        }
+                    } else if (i == LUOXIA_ARROW_MODEL) {
                         verifyLuoxiaModelAtlas(h, javax.imageio.ImageIO.read(png));
                     } else if (i >= VOLLEY_CHARGE && i <= LANCE_WARNING) {
                         var strip = javax.imageio.ImageIO.read(png);
@@ -85,6 +96,7 @@ public final class ElementVfxChecks {
             h.assertTrue(maxY<.2,"Ground warning does not pretend that an active pillar/flame field already exists");
         }
         verifyInkAndWind(h);
+        verifyContacts(h);
         h.assertTrue(!AbilityVfxGeometry.useReducedDetail(true, 12, false)
                         && AbilityVfxGeometry.useReducedDetail(true, 12, true)
                         && AbilityVfxGeometry.useReducedDetail(false, 12, false)
@@ -92,6 +104,55 @@ public final class ElementVfxChecks {
                 "Reduced motion applies uniformly across all particle themes alongside particle-level and distance cutoffs");
         exportPreview();
         System.out.println("[MYRIAD-ELEMENT-VFX] PASS: "+count+" solid projectile stages, own material families, warning/active separation, atlas resources");
+    }
+
+    private static void verifyContacts(GameTestHelper h) {
+        Vec3 origin=new Vec3(0,1,0), end=origin.add(0,0,1);
+        // Actual contact events. Night uses the front surface, Shuo has a separate metal/stone branch.
+        for(int theme : new int[]{0,4,8,9,10,13,16,17}) {
+            var hit=new AbilityVfxPayload(1,-1,theme,theme==0?2:0,BURST,origin,end,
+                    theme==10?.64f:.55f,theme==0?304:theme==10?309:0,theme==0?6:7,110,false);
+            var first=build(hit,1,false);
+            var late=build(hit,4,false);
+            var low=build(hit,1,true);
+            h.assertTrue(!low.isEmpty() && low.size()<first.size() && first.size()<=maxQuads(hit)
+                    && !first.equals(late) && build(hit,hit.life(),false).isEmpty(),
+                    "Contact has reduced layers, advances and expires, theme "+theme);
+            for(var q : first) {
+                h.assertTrue(q.alpha()>0 && q.alpha()<=1 && q.material()<=AbilityVfxMaterials.MAX,
+                        "Finite layers with registered materials");
+                for(var v:List.of(q.a(),q.b(),q.c(),q.d()))
+                    h.assertTrue(v.distanceTo(origin)<1.85,"Single contact stays local, theme "+theme);
+            }
+        }
+        var round=new AbilityVfxPayload(2,-1,17,2,FLIGHT,origin,end,.085f,0,3,100,false,7);
+        h.assertTrue(build(round,.5f,false).stream().anyMatch(q->q.material()==QINUO_METAL)
+                && build(round,1.4f,false).stream().allMatch(q->q.material()==ORBIT_RAIL),
+                "Round yields to the trail after its first interval");
+        var warning=new AbilityVfxPayload(2,-1,17,7,SEAL,origin,end,3,359,12,100,false);
+        for(boolean low:new boolean[]{true,false})for(float t:new float[]{0,5,11}) {
+            var mesh=build(warning,t,low);
+            h.assertTrue(mesh.stream().anyMatch(q->q.material()==ORBIT_DIAL)
+                    && mesh.stream().noneMatch(q->q.material()==ORBIT_FLARE)
+                    && mesh.stream().filter(q->q.material()==0).anyMatch(q->Math.abs(q.b().horizontalDistance()-3)<.001),
+                    "Three-block warning keeps outer radius and contains no impact");
+        }
+        for(var heading:List.of(new Vec3(0,1,0),new Vec3(1,.25,1),new Vec3(-1,-.15,0))) {
+            var bell=new AbilityVfxPayload(2,-1,9,0,FLIGHT,origin,origin.add(heading),.2f,0,3,100,false,11);
+            var wake=com.myriad.character.skills.yunsheng.SpiritVfxGeometry.chimeWake(bell);
+            var body=build(bell,.5f,true);
+            h.assertTrue(body.stream().filter(q->q.material()==SPIRIT_HD_BEACON_MODEL).count()==102
+                    && body.size()<=maxQuads(bell) && build(bell,1.1f,false).isEmpty(),
+                    "The moving bell remains a complete 17-part solid during its interval only");
+            h.assertTrue(wake!=null && wake.from().equals(origin) && wake.to().equals(bell.to())
+                    && wake.instance()==0 && build(wake,2,false).stream().allMatch(q->
+                    q.material()==SPIRIT_HD_RIBBON || q.material()==SPIRIT_HD_RIM),
+                    "Only light ribbons and the rim may remain at the clipped endpoints");
+            var life=new AbilityVisualLifetime();
+            life.end(bell,101);
+            h.assertTrue(life.finished(bell,101) && !life.finished(wake,101) && AbilityVisualLifetime.expired(wake,105),
+                    "Hitting a wall cancels the body without leaving an immortal wake");
+        }
     }
 
     private static void verifyLuoxiaModelAtlas(GameTestHelper h, java.awt.image.BufferedImage atlas) {

@@ -19,6 +19,7 @@ final class Curtain extends HuzuoRework.Art {
     @Override void cast(TwinState s,Cast c) {
         var from=s.p.position();
         s.busy=Long.MAX_VALUE;
+        OperaCues.costume(c,from,OperaCues.PAPER,false);
         s.cue("paper",from,.54f,.95f);
         WeaponPosePayload.play(s.p, Move.RECAST_LIFT, 9);
         c.actionLater(7,()->{
@@ -43,7 +44,7 @@ final class Curtain extends HuzuoRework.Art {
                 s.hide(20);
                 s.actor.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY,20,0,false,false));
             }
-            AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,from,from.add(s.forward()),3,360,20,false);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,from.add(0,.055,0),from.add(s.forward()).add(0,.055,0),3,360,20,false);
         });
     }
 }

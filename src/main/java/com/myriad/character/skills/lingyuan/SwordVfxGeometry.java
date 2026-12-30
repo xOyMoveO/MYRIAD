@@ -61,6 +61,22 @@ public final class SwordVfxGeometry {
                 p.radius(),slot,p.life(),p.started(),p.personal(),p.instance());
     }
 
+    private static Vec3 hilt(AbilityVfxPayload p) {
+        int slot=(int)p.angle();
+        Vec3 point=p.from().add(0,1.52+.24*(slot%4),0);
+        return slot<4 ? point : circle(point,.28*(1+slot/24),slot/4*Math.PI/3,0);
+    }
+
+    /** Cull only at the lens. A camera crossing a hilt must not see a screen-sized owner tag. */
+    public static float markerOpacity(AbilityVfxPayload p,Vec3 camera) {
+        if (!planted(p)) return 1;
+        Vec3 root=p.from();
+        Vec3 blade=root.add(0,Math.clamp(camera.y-root.y,0,1.52),0);
+        double distance=Math.min(camera.distanceTo(blade),camera.distanceTo(hilt(p).add(0,.09,0)));
+        double t=Math.clamp((distance-.24)/.54,0,1);
+        return (float)(t*t*(3-2*t));
+    }
+
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced){
         if(HeavenSwordVfx.owns(p))return HeavenSwordVfx.build(p,age,reduced);
         int limit=p.kind()==SEAL&&!reduced?switch(p.variant()){case 5->768;case 6->320;default->192;}:192;
@@ -74,12 +90,14 @@ public final class SwordVfxGeometry {
             Vec3 root = at;
             Vec3 down = UP.scale(-1);
             sword(out, SwordModelAsset.centerAtTip(root, down, 1.45), down, 1.45, 0, b.fade, reduced);
-            int slot = (int)p.angle();
-            Vec3 hilt = root.add(0,1.52 + .24*(slot%4),0);
-            if (slot >= 4) hilt = circle(hilt, .28*(1+slot/24), slot/4*Math.PI/3, 0);
+            Vec3 hilt=hilt(p);
             int tint = net.minecraft.util.Mth.hsvToRgb((float)((p.owner()*.61803398875)%1), .58f, 1f) & 0xffffff;
-            for (Vec3 normal : List.of(X, Z)) {
-                b.line(hilt, hilt.add(0,.18,0), normal, .105, tint, 1);
+            // The two crossed, tapered facets keep the owner's colour readable from either axis.
+            for (Vec3 side : List.of(X, Z)) {
+                Vec3 mid=hilt.add(0,.09,0);
+                Vec3 wing=side.scale(.066);
+                b.quad(hilt,mid.add(wing),hilt.add(0,.18,0),mid.subtract(wing),tint,.95,0);
+                if(!reduced)JadeInlay.gem(b,mid,UP,side,.042,.9);
             }
             if (!reduced) {
                 pixels.chip(hilt.add(0,.21,0), .065, GOLD, .85);

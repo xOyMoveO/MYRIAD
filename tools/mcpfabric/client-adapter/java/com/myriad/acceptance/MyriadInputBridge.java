@@ -80,6 +80,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 return result;
             });
             router.register("myriad.state", c -> onClient(() -> { Gates.vision(); return state(); }));
+            router.register("myriad.meshSamples", c -> onClient(() -> {
+                Gates.vision();
+                Gates.uiControl();
+                return MeshSamples.sample(c.optInt("fps", 0), c.optInt("scale", 0), c.optInt("start", 0));
+            }));
             router.register("myriad.input", c -> onClient(() -> input(c)));
             router.register("myriad.release", c -> onClient(() -> {
                 releaseAll();
@@ -406,6 +411,14 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("clientTick", tick);
         o.addProperty("frameTimeNs", mc.getFrameTimeNs());
         o.addProperty("fps", mc.getFps());
+        o.addProperty("camera", mc.options.getCameraType().name());
+        var twin = com.myriad.client.state.TwinClient.view();
+        if (twin != null) {
+            o.add("twin", json.toJsonTree(twin));
+            o.addProperty("wheelOpen", com.myriad.client.gui.lobby.TwinWheel.isOpen());
+            if (com.myriad.client.gui.lobby.TwinWheel.isOpen())
+                o.addProperty("wheelKey", com.myriad.client.gui.lobby.TwinWheel.selection());
+        }
         o.addProperty("particles", mc.options.particles().get().name());
         o.addProperty("guiWidth", mc.getWindow().getGuiScaledWidth());
         o.addProperty("guiHeight", mc.getWindow().getGuiScaledHeight());

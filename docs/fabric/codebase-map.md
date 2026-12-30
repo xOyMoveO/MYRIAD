@@ -43,7 +43,7 @@
 | `client/gui/` | 训练、补给、个人设置 `ClientOptionsScreen`、地图设置 `MapOptionsScreen` 与赛后结算 `MatchResultsScreen` |
 | `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown` |
 | `client/gui/polish/` | 万象面板 `PanelScreen`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |
-| `client/gui/lobby/` | 大厅、组队、邀约与训练。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
+| `client/gui/lobby/` | 大厅、组队、邀约与训练。战术腰带与双生轮盘见 `TacticalSupplyWheel` 和 `TwinWheel`。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，逐笔执行见 `BuildApplication`，单按打开与双击直接应用见 `HubBinding` |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
 | `client/render/` | 地图渲染与战雾 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
@@ -106,10 +106,10 @@
 | `assets/weapons/` | 武器与弹体模型生成、材质烘焙和 GUI 物品定义。查 `finish_weapons.py` |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |
 | `firstperson/` | 第一人称离线预览。按角色查 `heroes/` 和 `shuo/` |
-| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览与像素图集。公共材质入口 `DrawCombatMaterials.java`，按角色查专属生成脚本 |
+| `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览与像素图集。公共材质入口 `DrawCombatMaterials.java`，双生和奇诺分别查 `OperaLayers.java` 与 `OrbitLayers.java` |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本。`prepare_interface.py` 从双语台词母版导出角色语音并检查事件、字幕和时长，`voice_review.py` 生成离线试听页 |
 | `ui/` | UI 切图、头像/界面打包、小地图图标与界面预览工具 |
-| `mcpfabric/` | [后台游戏与双端采集](../../tools/mcpfabric/README.md)。查 `dev-session.py`、`session_control.py`、`session_panel.py`、`capture_scene.py` |
+| `mcpfabric/` | [后台游戏与双端采集](../../tools/mcpfabric/README.md)。查 `dev-session.py`、`session_control.py`、`session_panel.py`、`capture_scene.py`、`roster-vfx.py` |
 
 ### 按任务查工程工具
 

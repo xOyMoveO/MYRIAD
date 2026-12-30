@@ -230,6 +230,15 @@ public final class GuChecks {
                     var quads = GuLayers.build(pkt, 4f, reduced);
                     h.assertTrue(!quads.isEmpty(), "GuLayers emits quads for kind=" + kind + " reduced=" + reduced);
                     for (var q : quads) {
+                        if (kind==AbilityVfxGeometry.ARC && q.material()==com.myriad.character.ability.AbilityVfxMaterials.YINZHE_SLASH) {
+                            for (var point : java.util.List.of(q.a(),q.b(),q.c(),q.d())) {
+                                var offset = point.subtract(a);
+                                double distance = offset.horizontalDistance();
+                                h.assertTrue(distance>2 && distance<=4.001 && offset.y<=.61
+                                        && Math.abs(Math.atan2(offset.x,offset.z))<=Math.PI/3+.001,
+                                        "Gu swipe preserves camera space and respects the sector");
+                            }
+                        }
                         h.assertTrue(Double.isFinite(q.a().lengthSqr()) && Float.isFinite(q.alpha()), "GuLayers finite");
                     }
                 }

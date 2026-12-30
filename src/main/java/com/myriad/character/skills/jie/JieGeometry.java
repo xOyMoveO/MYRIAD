@@ -488,6 +488,27 @@ public final class JieGeometry {
                 plane(origin.add(0,Math.min(7.5,r*.68),0),forward.scale(3.6),side.scale(3.6),JIE_ARC,0xF1EFFF,.88f);
             }
             default -> {
+                if(p.kind()==BURST && p.variant()==0 && p.angle()==0){
+                    // A confirmed basic cut is centred inside the target. Show both lips of the
+                    // short tear on its near face, without a second false footprint on the ground.
+                    Vec3 front=origin.subtract(forward.scale(.39));
+                    double opening=snapOut(t*2), width=.05+.14*opening*(1-t);
+                    Vec3 axis=side.scale(.54).add(UP.scale(.84));
+                    Vec3 across=axis.cross(forward).normalize();
+                    Vec3 blade=axis.scale(r*(.56+.74*opening));
+                    plane(front,across.scale(width*1.3),blade,JIE_RIFT,0x1F093E,.97f);
+                    for(int sign:new int[]{-1,1}) {
+                        Vec3 offset=across.scale(sign*width*.32);
+                        Vec3 lip=front.add(offset).subtract(forward.scale(.045));
+                        plane(lip,across.scale(width*.66),blade,JIE_RIFT,sign==1?0xF4F1FF:0xB98AFF,.99f);
+                        if(!reduced) {
+                            Vec3 tip=lip.add(blade.scale(.69*sign)).add(forward.scale(sign*.08));
+                            plane(tip,across.scale(.19),axis.scale(.25),JIE_BURST,0xF2E9FF,.91f);
+                            plane(tip,forward.scale(.16),axis.scale(.22),JIE_BURST,0xA87CFF,.76f);
+                        }
+                    }
+                    break;
+                }
                 // Razor X-cross dimensional slash burst instead of noisy floating asterisks.
                 double expand=.78+.42*Math.min(1.0,t*3.2);
                 double len=r*1.18*expand;

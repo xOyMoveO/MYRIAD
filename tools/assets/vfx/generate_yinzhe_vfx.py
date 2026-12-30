@@ -21,7 +21,8 @@ def clamp(v, lo=0.0, hi=1.0):
 
 
 def smoothstep(e0, e1, x):
-    t = clamp((x - e0) / max(1e-6, e1 - e0))
+    # Falling ramps need the negative span for tips, barbs and shard falloff.
+    t = clamp((x - e0) / (e1 - e0))
     return t * t * (3.0 - 2.0 * t)
 
 

@@ -14,7 +14,7 @@ public final class FlameVfxGeometry {
     private final List<Quad> out=new ArrayList<>();
     private final AbilityVfxPayload p;private final double age,progress,phase;private final boolean low;private final float fade;
     private FlameVfxGeometry(AbilityVfxPayload p,float age,boolean low){this.p=p;this.age=age;this.low=low;
-        progress=Math.clamp(age/p.life(),0,1);phase=(Math.floorMod(p.started(),160)+age)*.10;
+        progress=Math.clamp(age/p.life(),0,1);phase=(p.started()+(double)age)*.10;
         fade=(float)Math.min(1,(p.life()-age)/Math.max(1,p.life()*.25));}
     public static AABB bounds(AbilityVfxPayload p){return new AABB(p.from(),p.to()).inflate(Math.max(4,p.radius()*(FlameCrossSlashVfx.owns(p)?3.7:2.7)+2));}
     public static float ownerOpacity(int kind){return kind==SHIELD?.26f:kind==CHARGE?.36f:1;}

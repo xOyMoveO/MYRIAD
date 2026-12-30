@@ -13,6 +13,7 @@ final class StandIn extends HuzuoRework.Art {
     @Override public void recast(Cast c) { TwinState.of(c.player).company.exchange(false); }
     @Override void cast(TwinState s,Cast c) {
         WeaponPosePayload.play(s.p, Move.IAI_SPAWN, 11);
+        OperaCues.costume(c,s.p.position(),s.wei ? OperaCues.VEIL : OperaCues.PAPER,false);
         if (s.wei) {
             s.hide(35+5*c.rank);
             s.ambush=s.veilUntil;

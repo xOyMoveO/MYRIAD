@@ -39,8 +39,10 @@ public abstract class MyriadKeyboardMixin {
         if (window == Minecraft.getInstance().getWindow().handle()
                 && action == com.mojang.blaze3d.platform.InputConstants.PRESS
                 && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE
-                && (com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()
+                && (com.myriad.client.gui.lobby.TwinWheel.isOpen()
+                || com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()
                 || com.myriad.client.gui.lobby.TeamSignalWheel.isOpen())) {
+            com.myriad.client.state.TwinClient.cancel();
             com.myriad.client.gui.lobby.TacticalSupplyWheel.cancel();
             com.myriad.client.gui.lobby.TeamSignalWheel.cancel();
             ci.cancel();

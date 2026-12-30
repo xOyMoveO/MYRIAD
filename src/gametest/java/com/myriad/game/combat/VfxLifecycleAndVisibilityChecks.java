@@ -93,7 +93,76 @@ public final class VfxLifecycleAndVisibilityChecks {
     }
 
     public static void run(GameTestHelper h) {
+        verifyPlayback(h);
         new VfxLifecycleAndVisibilityChecks(h).start();
+    }
+
+    private static void verifyPlayback(GameTestHelper h) {
+        var start = new Vec3(0,65,0);
+        for (int theme=0; theme<20; theme++) {
+            for (int fps : new int[]{30,60,120}) {
+                var packet = new AbilityVfxPayload(1,1,theme,3,AbilityVfxGeometry.SHIELD,
+                        start,start.add(0,0,1),1,0,10,120,false);
+                for (int frame=0; frame<fps/2; frame++) {
+                    double elapsed = frame*20.0/fps;
+                    float fraction = (float)(elapsed%1);
+                    long tick = 120+(long)elapsed;
+                    float age = AbilityVisualLifetime.visualAge(packet,tick,fraction,0);
+                    h.assertTrue(Math.abs(age-elapsed)<.0001
+                            && age==AbilityVisualLifetime.visualAge(packet,tick,fraction,7),
+                            "Receipt order and render count must not advance a renewal");
+                }
+                h.assertTrue(AbilityVisualLifetime.expired(packet,130), "No lifetime extension");
+                for (int kind : new int[]{AbilityVfxGeometry.ARC,
+                        AbilityVfxGeometry.TRAIL, AbilityVfxGeometry.BURST}) {
+                    var shot = new AbilityVfxPayload(1,-1,theme,2,kind,start,start.add(0,0,1),1,0,7,120,false);
+                    for (int frame=0; frame<fps*7/20; frame++) {
+                        double t = frame*20.0/fps;
+                        var tick = (int)t;
+                        float partial = (float)(t-tick);
+                        float rendered = AbilityVisualLifetime.visualAge(shot,120+tick,partial,tick);
+                        h.assertTrue(Math.abs(rendered-t)<.0001
+                                        && rendered==AbilityVisualLifetime.visualAge(shot,120+tick,partial,tick),
+                                "Fresh particles interpolate from interval zero and never advance per render");
+                    }
+                    h.assertTrue(AbilityVisualLifetime.expired(shot,127), "No extra tail tick");
+                }
+            }
+        }
+        var dart = new AbilityVfxPayload(1,-1,19,2,AbilityVfxGeometry.FLIGHT,
+                start,start.add(0,0,.86),.12f,0,4,120,false);
+        for (int receiptAge : new int[]{0,1,2}) {
+            float sample = AbilityVisualLifetime.visualAge(dart,121,.62f,receiptAge);
+            var pieces = AbilityVfxGeometry.build(dart,sample,false);
+            boolean steel = pieces.stream().anyMatch(q -> q.material()==
+                    com.myriad.character.ability.AbilityVfxMaterials.OPERA_STEEL);
+            h.assertTrue(steel == (receiptAge<=1) && !pieces.isEmpty(),
+                    "Dart body visible on admission, followed by only the silk wake");
+        }
+        var nextBeam = new AbilityVfxPayload(1,-1,9,3,AbilityVfxGeometry.BEAM,
+                start,start.add(0,0,1),.09f,.125f,5,24550,false);
+        h.assertTrue(AbilityVisualLifetime.visualAge(nextBeam,24549,.66f,1)<0
+                        && AbilityVisualLifetime.visualAge(nextBeam,24550,.12f,2)==.12f,
+                "Early renewal waits for its own tick without losing the first interpolation");
+        // At the old modulo boundaries, two overlapping receipts must draw the same frame.
+        for (int theme : new int[]{9,2,4}) {
+            int boundary = theme==9 ? 120 : theme==2 ? 400 : 200;
+            int kind = theme==9 ? AbilityVfxGeometry.SEAL : AbilityVfxGeometry.SHIELD;
+            int variant = theme==9 ? 2 : 7;
+            var first = new AbilityVfxPayload(1,1,theme,variant,kind,start,start.add(0,0,1),1,
+                    theme==9 ? 28 : 0,10,boundary-2,false);
+            var next = new AbilityVfxPayload(1,1,theme,variant,kind,start,start.add(0,0,1),1,
+                    first.angle(),10,boundary,false);
+            var a = AbilityVfxGeometry.build(first,2.5f,false);
+            var b = AbilityVfxGeometry.build(next,.5f,false);
+            h.assertTrue(!a.isEmpty() && a.size()==b.size(), "Same geometry at renewal "+theme);
+            for (int i=0;i<a.size();i++) {
+                var x=a.get(i);
+                var y=b.get(i);
+                h.assertTrue(x.material()==y.material() && x.startU()==y.startU() && x.startV()==y.startV(),
+                        "Same texture phase at renewal "+theme);
+            }
+        }
     }
 
     /** Replay actual lifetime rules without loading client rendering classes on a server. */

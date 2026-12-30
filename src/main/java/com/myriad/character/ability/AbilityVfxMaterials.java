@@ -61,7 +61,9 @@ public final class AbilityVfxMaterials {
     public static final int QINUO_METAL=155;
     public static final int YINZHE_SLASH=156, YINZHE_THREAD=157, YINZHE_SIGIL=158, YINZHE_BURST=159, YINZHE_SWARM=160;
     public static final int OPERA_SILK=161,OPERA_STEEL=162;
-    public static final int MAX=OPERA_STEEL;
+    public static final int OPERA_BROCADE=163, OPERA_STAGE=164, OPERA_FOLDS=165, OPERA_FACES=166;
+    public static final int ORBIT_DIAL=167, ORBIT_RAIL=168, ORBIT_FLARE=169, ORBIT_LATTICE=170;
+    public static final int MAX=ORBIT_LATTICE;
     public static boolean cenduGlow(int material){return material>=CENDU_GLOW_LINE&&material<=CENDU_GLOW_RIM;}
     public static boolean hanzeGlow(int material){return material==HANZE_ANIM_AURORA||material==HANZE_ANIM_MOTES;}
     public static boolean flameGround(int material){return material==FENJUE_GROUND||material==FENJUE_FLOW_RING||material==FENJUE_FLOW_FIELD;}

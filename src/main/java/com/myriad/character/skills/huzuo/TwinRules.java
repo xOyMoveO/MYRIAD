@@ -5,6 +5,21 @@ import java.util.List;
 /** All windows in server ticks. Body 0 is Hu Zuo, body 1 is Hu Wei. */
 public final class TwinRules {
     private TwinRules() {}
+    public static final int HOLD_TICKS = 6;
+    public static final int TAP = 10, DISMISS = 11, STOP = 12;
+
+    /** Clockwise from twelve o'clock. A neutral release never issues a partner order. */
+    public static int wheelKey(int sector) {
+        return switch (sector) {
+            case 0 -> 6; // follow
+            case 1 -> 8; // go to the aimed point
+            case 2 -> 9; // retreat
+            case 3 -> STOP;
+            case 4 -> 7; // stay
+            default -> DISMISS;
+        };
+    }
+
     public static final int SOLO=300, FATIGUE=600;
     public static final double PURCHASE_HP=.68;
     public record Switch(int ticks,int cooldown,boolean close,boolean lockUltimate) {}

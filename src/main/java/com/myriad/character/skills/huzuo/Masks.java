@@ -12,6 +12,8 @@ final class Masks extends HuzuoRework.Art {
     }
     @Override void cast(TwinState s,Cast c) {
         WeaponPosePayload.play(s.p, Move.IAI_WATCH, 13);
+        // Do not label the true body for a spectator during disguise or shadow substitution.
+        OperaCues.costume(c,s.p.position(),s.wei ? OperaCues.VEIL : OperaCues.SWAP_RED,true);
         if (!s.wei) {
             s.disguise=s.now()+30+10*c.rank;
             s.cue("mask_swap",s.p.position(),.62f,1f);

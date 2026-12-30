@@ -17,11 +17,43 @@ public final class SpiritVfxGeometry {
     static final int LINKED = 11, DORMANT = 12;
     private static final int IVORY=0xFFF9E0, JADE=0xA6EDD7, GOLD=0xF1C982;
 
+    public static AbilityVfxPayload chimeWake(AbilityVfxPayload p) {
+        if (p.theme()!=9 || p.variant()!=0 || !WarSpiritModels.flight(p) || p.from().distanceToSqr(p.to())<1e-8)
+            return null;
+        return new AbilityVfxPayload(p.owner(),-1,9,0,TRAIL,p.from(),p.to(),.12f,0,5,p.started(),false);
+    }
+
+    /** A ring seen down the shaft stays open. Folded papers separate in depth, then drift away. */
+    private static void resonance(AbilityMeshBuilder b, Vec3 at, Vec3 f, Vec3 side, Vec3 up, boolean direct) {
+        double t=b.progress, open=1-Math.pow(1-t,3);
+        int frame=b.reduced ? 0 : (int)(t*4);
+        if (direct) {
+            b.frame(at,side.add(up.scale(.34)),up,.35,.16,SPIRIT_HD_RIBBON,frame,IVORY,.96*(1-t));
+            b.frame(at,side,up,.26+.29*open,.24+.28*open,SPIRIT_HD_FLAKES,frame,.98);
+            return;
+        }
+        Vec3 center=at.subtract(f.scale(.36));
+        double extent=.21+.44*open;
+        b.frame(center,side,up.add(f.scale(.48)),extent,extent,SPIRIT_HD_RIM,frame,.95);
+        if (!b.reduced && t>.12)
+            b.frame(at,side.add(f.scale(-.61)),up,extent*1.26,extent*1.24,SPIRIT_HD_RIM,frame+1,JADE,.76*(1-t));
+        for (int sign : new int[]{-1,1}) {
+            Vec3 fold=side.scale(sign*.92).add(up.scale(.42));
+            Vec3 point=center.add(fold.scale(extent)).add(up.scale(.17*t-.17)).add(f.scale(sign*.15*open));
+            b.frame(point,fold,up,.18,.23,SPIRIT_HD_SIGIL,frame+sign,sign==1?GOLD:IVORY,.98);
+            if (!b.reduced) {
+                b.frame(point,fold,up,.31,.38,SPIRIT_HD_FLAKES,frame,.88);
+                b.frame(point.subtract(up.scale(.14*t)),up.add(fold.scale(.5)),fold,.37,.09,SPIRIT_HD_RIBBON,frame,.94);
+            }
+        }
+    }
+
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         var b=new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
         Vec3 at=p.from(),end=p.to(),f=direction(at,end),s=side(f),up=s.cross(f).normalize();
-        double r=Math.max(.12,p.radius()),t=b.progress,clock=p.started()%120+age;
-        int k=(int)(clock*.75);
+        double r=Math.max(.12,p.radius()),t=b.progress,clock=b.clock;
+        // Four cells at three quarters of a frame per tick. A 120-tick wrap would skip two cells.
+        int k=reduced ? 0 : (int)Math.floor(clock*.75 % 4);
         switch(p.kind()) {
             case ARC -> {
                 // Fold out toward the cast, leaving the first-person sightline clear.
@@ -34,6 +66,14 @@ public final class SpiritVfxGeometry {
             case FLIGHT -> {
                 if(at.distanceToSqr(end)<1e-8)break;
                 Vec3 head=at.lerp(end,Math.clamp(age,0,1));
+                if (p.variant()==0 && WarSpiritModels.flight(p)) {
+                    if (age<1) {
+                        WarSpiritModels.chime(b,head,f,s.scale(-1));
+                        b.frame(head,s,up,.19,.19,SPIRIT_HD_RIM,k,.94);
+                        if(!reduced)b.frame(head,s,up,.25,.25,SPIRIT_HD_FLAKES,k,.92);
+                    }
+                    break;
+                }
                 boolean hollow=p.angle()==MIRROR || p.angle()==ECHO;
                 if(WarSpiritModels.flight(p))WarSpiritModels.crane(b,head,f,s.scale(-1),clock,hollow);
                 Vec3 tail=at.subtract(f.scale(.64)),tip=head.subtract(f.scale(.26));
@@ -70,6 +110,17 @@ public final class SpiritVfxGeometry {
             }
             case TRAIL -> {
                 if(at.distanceToSqr(end)<1e-8)break;
+                if (p.variant()==0) {
+                    // Keep both edges within the received segment, including the very last clipped one.
+                    double half=at.distanceTo(end)*.5;
+                    Vec3 mid=at.lerp(end,.5);
+                    b.frame(mid,f,up,half,.084*(1-t),SPIRIT_HD_RIBBON,k,.82);
+                    if (!reduced) {
+                        b.frame(mid,f,s,half,.10*(1-t),SPIRIT_HD_RIBBON,k+2,GOLD,.79);
+                        b.frame(mid,s,up,.13+.11*t,.13+.11*t,SPIRIT_HD_RIM,k,JADE,.77*(1-t));
+                    }
+                    break;
+                }
                 if(p.angle()==EXTENDED) {
                     ribbon(b,at,end,s,.31,k,.98);
                     b.frame(at.lerp(end,.5),s,up,.24,.22,SPIRIT_HD_SIGIL,k,GOLD,.86);
@@ -106,7 +157,7 @@ public final class SpiritVfxGeometry {
                 } else if (p.angle()==SUBFIELD) {
                     int count=reduced?8:16;
                     for(int i=0;i<count;i++) {
-                        double a=(i/(double)count+clock/120)*Math.PI*2;
+                        double a=(i/(double)count+clock%120/120)*Math.PI*2;
                         Vec3 dot=circle(at,r,a,.22+.09*Math.sin(4*a));
                         Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
                         b.frame(dot,tangent,UP,.22,.26,SPIRIT_HD_SIGIL,k+i,JADE,.96);
@@ -173,6 +224,10 @@ public final class SpiritVfxGeometry {
                 }
             }
             case BURST -> {
+                if (p.variant()==0 && (p.angle()==0 || p.angle()==41)) {
+                    resonance(b,at,f,s,up,p.angle()==41);
+                    break;
+                }
                 if (p.angle()==SILENCE || p.angle()==SLOW || p.angle()==ROOT || p.angle()==LOCK) {
                     boolean low=p.angle()==SLOW;
                     boolean root=p.angle()==ROOT || p.angle()==LOCK;

@@ -24,6 +24,13 @@ import static com.myriad.character.skills.qinuo.OrbitRules.*;
 public final class QinuoChecks {
     private QinuoChecks() {}
     private static void verifyDronePose(GameTestHelper h) {
+        var body = new net.minecraft.world.phys.AABB(4.2,65,10.4,4.8,66.8,11);
+        var core = new Vec3(4.5,66.4667,10.7617);
+        h.assertTrue(!OrbitPose.renderOperator(body,core)
+                && !OrbitPose.renderOperator(body,core.add(.36,0,0))
+                && OrbitPose.renderOperator(body,core.add(0,0,1))
+                && OrbitPose.renderOperator(body,core.add(0,1,-4)),
+                "Cull only the intersected operator, retain the operator at remote cameras");
         var origin=new Vec3(8,66,12);
         var look=new Vec3(0,0,1);
         for (int side=0;side<2;side++) {

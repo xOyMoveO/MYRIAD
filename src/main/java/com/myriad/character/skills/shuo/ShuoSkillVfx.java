@@ -103,6 +103,19 @@ public final class ShuoSkillVfx {
                 var pos=at.add(d.scale(.08+t*.48)).add(0,signal==STONE?-.24*t*t:0,0);
                 g.panel(pos,d,f.cross(d),signal==STONE?.052:.11,.024,0,signal==STONE?0xB9AA99:0x86CFFF,fade*.65f);
             }
+        }else if(signal==CONTACT){
+            // The star was occluded at the centre of a player. A silver edge separates into moon slivers.
+            Vec3 front=at.subtract(f.scale(.36));
+            double open=1-Math.pow(1-t,3);
+            Vec3 edge=side.add(up.scale(-.57)).normalize(), across=f.cross(edge);
+            g.star(front,side,up,p.radius()*(.52+.44*Math.sin(Math.PI*t)),fade);
+            g.panel(front,edge,across,.34+.34*open,.075,SHUO_STREAM,0xEDF9FF,fade*(1-t));
+            if(!low)for(int sign:new int[]{-1,1}){
+                Vec3 pos=front.add(edge.scale(sign*(.16+.36*open))).add(f.scale(.18*open*sign));
+                Vec3 tip=across.add(edge.scale(sign*.6));
+                g.panel(pos,tip,edge,.25,.11,SHUO_SLASH,sign==1?0xFFEDB8:0xA8DFFF,fade*.91f);
+                g.panel(pos,tip,f,.19,.069,SHUO_STREAM,0xC7E9FF,fade*.86f);
+            }
         }else if(signal>=LEFT&&signal<=DOWN){
             double degrees=Math.clamp(p.from().distanceTo(p.to())*30,20,160),span=Math.toRadians(degrees),r=p.radius();
             // Sweep the authored image across the actual forward sector, bounded by its real reach.

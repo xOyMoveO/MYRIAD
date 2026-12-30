@@ -13,6 +13,12 @@ final class Invitation extends HuzuoRework.Art {
     @Override public int commitWindupTicks(net.minecraft.server.level.ServerPlayer p) {
         return TwinState.of(p).wei?4:3;
     }
+    @Override public void windupPose(Cast c, boolean winding) {
+        if (!winding) return;
+        var s = TwinState.of(c.player);
+        int stage = (s.wei ? 100 : 0) + Math.round(99*c.windupProgress());
+        AbilityVisuals.following(c,AbilityVfxGeometry.CHARGE,s.p,.48,stage,2);
+    }
     static boolean linked(TwinState s) {
         var t=s.rope;
         var source=s.body(false);
@@ -22,6 +28,7 @@ final class Invitation extends HuzuoRework.Art {
     static void pull(TwinState s,LivingEntity t,double distance) {
         var source=s.body(false);
         if (source==null || !source.hasLineOfSight(t) || !KnockbackBuffer.allow(t)) return;
+        OperaCues.pull(s,s.context(2),t);
         var delta=source.position().subtract(t.position()).multiply(1,0,1);
         var step=delta.normalize().scale(Math.min(distance,Math.max(0,delta.length()-.8))/4);
         s.context(2).tickFor(4,i->{
@@ -71,6 +78,7 @@ final class Invitation extends HuzuoRework.Art {
             c.actionDashFirst(s.forward().scale(4),4,.5,t->{
                 boolean back=c.behind(t);
                 if (c.damage(t,(float)(TwinRules.q(true,c.rank,s.ad(true))+(back?.25*s.bonusAd():0)),DamageCalc.Kind.PHYSICAL)) {
+                    OperaCues.contact(s,t,OperaCues.CUT);
                     if (s.chain.contact(s,t,true,true,true,back)) s.leap=s.now()+30;
                     s.attack.hunt(t);
                 }

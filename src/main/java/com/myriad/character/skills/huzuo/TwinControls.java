@@ -72,7 +72,7 @@ public final class TwinControls {
         var transition = s.transition;
         TwinState.input(p, new TwinInputPayload(s.sequence, s.lastInput + 1, key, true));
         if (key == 4 && !p.isShiftKeyDown() && s.pressed == s.now()) {
-            TwinState.input(p, new TwinInputPayload(s.sequence, s.lastInput + 1, 10, true));
+            TwinState.input(p, new TwinInputPayload(s.sequence, s.lastInput + 1, TwinRules.TAP, true));
         }
         return switch (key) {
             case 4 -> s.transition != transition || mode != s.partner.mode;

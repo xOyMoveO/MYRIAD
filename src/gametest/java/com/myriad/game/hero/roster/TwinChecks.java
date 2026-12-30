@@ -64,6 +64,36 @@ public final class TwinChecks {
     }
     public static void relay(GameTestHelper h) {
         run(h, s -> {
+            int[] order = {6,8,9,TwinRules.STOP,7};
+            for (int i=0; i<5; i++) {
+                double a = Math.PI*2*i/5;
+                int sector = com.myriad.client.state.TacticalBeltPolicy.wheelSector(
+                        Math.sin(a)*65, -Math.cos(a)*65, 25, 5);
+                h.assertTrue(TwinRules.wheelKey(sector)==order[i], "Mouse sector "+i);
+            }
+            h.assertTrue(TwinRules.wheelKey(-1)==TwinRules.DISMISS, "Center keeps partner order");
+            var p = s.p;
+            s.partner.order(0);
+            for (int key : new int[]{TwinRules.DISMISS,TwinRules.STOP,7,TwinRules.TAP}) {
+                TwinState.input(p,new TwinInputPayload(s.sequence,s.lastInput+1,4,true));
+                if (key==TwinRules.DISMISS || key==TwinRules.TAP) s.pressed-=TwinRules.HOLD_TICKS;
+                TwinState.input(p,new TwinInputPayload(s.sequence,s.lastInput+1,key,true));
+                h.assertTrue(s.pressed<0 && s.partner.mode==0 && s.transition==null,
+                        "No order on dismissal, early selection, or delayed tap: "+key);
+            }
+            for (int key : new int[]{7,6,TwinRules.STOP}) {
+                TwinState.input(p,new TwinInputPayload(s.sequence,s.lastInput+1,4,true));
+                s.pressed-=TwinRules.HOLD_TICKS;
+                var release = new TwinInputPayload(s.sequence,s.lastInput+1,key,true);
+                TwinState.input(p,release);
+                int expected = key==6 ? 0 : 1;
+                h.assertTrue(s.partner.mode==expected && s.transition==null && s.pressed<0, "One order "+key);
+                TwinState.input(p,release);
+                TwinState.input(p,new TwinInputPayload(s.sequence,s.lastInput+1,TwinRules.TAP,true));
+                h.assertTrue(s.partner.mode==expected && s.transition==null, "No duplicate release");
+            }
+        });
+        run(h, s -> {
             s.wei = true;
             s.p.setXRot(-80f);
             s.attack.start();
@@ -174,6 +204,28 @@ public final class TwinChecks {
             h.assertTrue(vfx.valid() && vfx.theme()==19 && AbilityVfxPayload.YINZHE_THEME==18, "Distinct twin and Gu wire themes");
             var mesh=com.myriad.character.ability.AbilityVfxGeometry.build(vfx,.5f,false);
             h.assertTrue(mesh.size()>100 && mesh.size()<1024,"Dart geometry and flight budget");
+            for (int kind : new int[]{2,3,4,5,6,7,8,9,10}) {
+                var pfx = new AbilityVfxPayload(p.getId(),-1,19,6,kind,start,end,1,13,10,100,false);
+                for (boolean low : new boolean[]{true,false}) {
+                    var quads = com.myriad.character.ability.AbilityVfxGeometry.build(pfx, .75f, low);
+                    h.assertTrue(!quads.isEmpty() && quads.size()<=1024, "Twin geometry budget "+kind);
+                    if (kind==com.myriad.character.ability.AbilityVfxGeometry.BURST) {
+                        var masks = quads.stream().filter(face -> face.material()==
+                                com.myriad.character.ability.AbilityVfxMaterials.OPERA_FACES).toList();
+                        h.assertTrue(masks.size()==4, "Duet keeps two double-sided masks");
+                        for (var face : masks) {
+                            var relative = face.a().lerp(face.c(),.5).subtract(start);
+                            h.assertTrue(relative.y>1.1 && relative.y<1.4 && relative.horizontalDistance()>.43,
+                                    "Duet masks stay outside the central target silhouette");
+                        }
+                    }
+                    h.assertTrue(quads.stream().allMatch(face -> face.material()==0 ||
+                            face.material()>=com.myriad.character.ability.AbilityVfxMaterials.OPERA_SILK),
+                            "Only authored twin materials "+kind);
+                    h.assertTrue(com.myriad.character.ability.AbilityVfxGeometry.build(pfx,10,low).isEmpty(),
+                            "Expired twin effect "+kind);
+                }
+            }
         });
         h.succeed();
     }

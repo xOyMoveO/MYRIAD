@@ -15,7 +15,7 @@ final class MagicBulletVisuals {
 
     static int theme(String role){
         if(role==null)return 0;
-        return switch(role){case "xuanchen"->3;case "hanze"->6;case "qingluo"->7;default->0;};
+        return switch(role){case "xuanchen"->3;case "hanze"->6;case "qingluo"->7;case "yunsheng"->9;default->0;};
     }
 
     public static int start(){return SEQUENCE.updateAndGet(n->n==Integer.MAX_VALUE?1:n+1);}

@@ -96,12 +96,7 @@ final class TwinHud {
         if (v==null) return;
         int x=g.guiWidth()/2,y=g.guiHeight()/2;
         int gold=0xFFFFD884;
-        if (v.command()>=6) {
-            int choice = RespawnSpectatorView.hoverChoice(TwinClient::choice);
-            for(int i=0;i<5;i++) g.centeredText(font,text("cmd"+i),x+(i==1?-55:i==2?55:0),
-                    y+(i==0?-34:i==3?34:i==4?13:0),choice==6+i?gold:-1);
-            return;
-        }
+        if (com.myriad.client.gui.lobby.TwinWheel.isOpen()) return;
         if (v.solo()>0) {
             var msg = text("solo",sec(v.solo()),arrow(v),v.distance(),v.channel()*100/40);
             g.centeredText(font,msg,x,y+29,0xFFFF9978);
