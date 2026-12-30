@@ -1,4 +1,6 @@
 {
+  "myriad.hub.double": "Double-tap hub to apply build",
+  "myriad.hub.double.hint": "Press the hub key twice within 350 ms in training or 3v3 to spend points and gold on your build. Never buys supplies.",
   "skill.myriad.damage.yinzhe_sweep": "Sweep",
   "skill.myriad.damage.yinzhe_thrust": "Thrust",
   "skill.myriad.damage.yinzhe_leap": "Pounce",

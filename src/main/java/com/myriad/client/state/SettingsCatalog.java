@@ -37,6 +37,7 @@ public final class SettingsCatalog {
         row(CONTROL, "tactical_map", "myriad.settings461.tactical_map", "myriad.settings461.tactical_map.hint", "", "战术地图键位 Tactical map key zhanshuditujianwei zsdtjw");
         row(CONTROL, Option.KEY_GUIDE, "myriad.options.key_guide", "myriad.options.key_guide.hint", "", "首次绑键引导 Key guide shoucibangjianyindao scbjyd");
         row(CONTROL, Option.BRANCH_PROMPT, "myriad.settings461.branch_prompt", "myriad.settings461.branch_prompt.hint", "", "首次互斥确认 Confirm exclusive choices shoucihuchiqueren schcqr 界枢 专精 学习 branch jie shu");
+        row(CONTROL, Option.HUB_DOUBLE_APPLY, "myriad.hub.double", "myriad.hub.double.hint", "", "界枢 双击 一键应用 构筑 double tap build jieshu");
         row(CONTROL, Option.HUB_AUTO_CLOSE, "myriad.settings461.hub_auto_close", "myriad.settings461.hub_auto_close.hint", "", "受击关闭界枢 Close hub on hit shoujiguanbijieshu sjgbjs 受伤 受击关闭");
         row(CONTROL, Option.HUB_SUGGEST, "myriad.settings461.hub_suggest", "myriad.settings461.hub_suggest.hint", "", "界枢构筑建议 Build suggestions jieshugouzhujianyi jsgzjy");
         row(CONTROL, Option.MAP_TOGGLE, "myriad.options.map_toggle", "myriad.options.map_toggle.hint", "", "单击开关战术地图 Toggle tactical map danjikaiguanzhanshuditu djkgzsdt");

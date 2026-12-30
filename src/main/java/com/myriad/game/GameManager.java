@@ -1326,6 +1326,9 @@ public class GameManager {
         com.myriad.game.ai.AiMatchRuntime.spawnAiHeroes(server, arena, charPicks);
         List<ServerPlayer> players = matchPlayers();
         pendingPreparationBase.addAll(factions.keySet());
+        // Publish the final lock before the dimension change opens LevelLoadingScreen.
+        if (isQueuedMatch() && factions.size() == 6 && "3v3".equals(MatchArena.active().id))
+            for (var player : players) QueueLobby.sync(player);
         LaneSystem.teleportPlayersToBases(arena, players);
         for(ServerPlayer player:players){
             pendingPreparationBase.remove(player.getUUID());

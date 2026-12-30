@@ -1028,11 +1028,11 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 return;
             }
         }
-        if (KEY_INFO.consumeClick()) {
+        if (event.matches(KEY_INFO) && KEY_INFO.consumeClick()) {
             var mc = Minecraft.getInstance();
             if (mc.gui.screen() == null && mc.player != null
                     && com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId())) {
-                mc.setScreenAndShow(com.myriad.client.gui.choice.FirstGroupScreen.openSmart());
+                mc.setScreenAndShow(com.myriad.client.gui.choice.FirstGroupScreen.fromBinding());
             }
             return;
         }
