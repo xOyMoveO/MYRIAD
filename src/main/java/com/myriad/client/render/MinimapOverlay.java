@@ -183,6 +183,7 @@ public final class MinimapOverlay {
         if (data.sightSession() > 0) FOG.draw(gui, view, intel, Option.MAP_LOW.on());
         gui.pose().popMatrix();
         var labels = compact ? layout.new Labels() : null;
+        var portraits = compact ? MapDetails.resident(data, area, layout, labels, intel) : null;
         var camps = layout.campPins(projection, data.markers());
         // Anonymous minions never borrow another unit’s history. Facilities and portraits stay above the wave.
         for (int layer = 0; layer < 3; layer++) for (var marker : data.markers()) {
@@ -206,8 +207,7 @@ public final class MinimapOverlay {
             gui.pose().popMatrix();
         }
         if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel, labels, camps);
-        else if (compact) MapDetails.residentFaces(gui, font, data, area, layout, labels);
-        else for (var marker : data.markers()) {
+        else if (!compact) for (var marker : data.markers()) {
             if (marker.kind() > 1) continue;
             var anchor = view.project(projection, marker.x(), marker.z());
             if (anchor != null) renderMarker(gui, marker, projection, anchor.x(view), anchor.y(view), width, height);
@@ -238,6 +238,7 @@ public final class MinimapOverlay {
                 gui.text(font, label, tx, ty, 0xFF95F9DF);
             }
         }
+        if (compact) MapDetails.drawResident(gui, font, area, layout, labels, intel, portraits);
         if (enlarged && TeamSignalClient.available()) {
             if (eye != null) {
                 if (!projection.equals(pointer)) {
