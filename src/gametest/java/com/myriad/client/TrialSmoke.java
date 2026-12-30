@@ -46,6 +46,8 @@ final class TrialSmoke {
                     || mc.gui.screen() instanceof com.myriad.client.intro.Flyover),1200);
             com.myriad.Myriad.LOGGER.info("[trial-cost] loading_ms={}",(System.nanoTime()-start)/1_000_000);
             context.waitTicks(5);
+            if ("1".equals(System.getenv("MYRIAD_CAMERA_INPUT")))
+                context.runOnClient(com.myriad.client.intro.CameraInputChecks::verify);
             context.runOnClient(mc -> {
                 if (mc.gui.screen() instanceof com.myriad.client.intro.Flyover opening) opening.onClose();
                 if (mc.getCameraEntity()!=mc.player) throw new AssertionError("Opening retained camera");

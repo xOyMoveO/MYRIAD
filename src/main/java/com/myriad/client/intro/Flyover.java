@@ -23,11 +23,14 @@ public final class Flyover extends Screen {
         minecraft.setCameraEntity(camera);
     }
     @Override public void tick() {
-        if (++tick>=160 || minecraft.player==null || camera==null) { onClose(); return; }
+        if (++tick>=160 || minecraft.player==null || !minecraft.player.isAlive() || camera==null
+                || camera.level()!=minecraft.level) { onClose(); return; }
         double t=tick/160.0;
         double smooth=t*t*(3-2*t);
-        camera.setId(-1023);
-        camera.snapTo(.5,139-11*smooth,-5+5.5*smooth,0,(float)(25-16*smooth));
+        // ClientLevel does not tick this entity. Supply both endpoints to Camera.alignWithEntity.
+        camera.setOldPosAndRot();
+        camera.setPos(.5,139-11*smooth,-5+5.5*smooth);
+        camera.setXRot((float)(25-16*smooth));
     }
     @Override public void removed() {
         if (minecraft.getCameraEntity()==camera && minecraft.player!=null) minecraft.setCameraEntity(minecraft.player);

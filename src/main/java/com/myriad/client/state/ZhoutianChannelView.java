@@ -57,7 +57,7 @@ public final class ZhoutianChannelView {
             return false;
         }
         LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null || p.tickCount >= endTick) {
+        if (p == null || !p.isAlive() || p.tickCount >= endTick) {
             end();
             return false;
         }
@@ -77,7 +77,7 @@ public final class ZhoutianChannelView {
         if (total <= 0) {
             return 1.0f;
         }
-        return Math.max(0.0f, Math.min(1.0f, (float) (p.tickCount - startTick) / total));
+        return Math.max(0.0f, Math.min(1.0f, (float) (p.tickCount - startTick + Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)) / total));
     }
 
     /** 相机回调：绕实体转到侧方看向自己，pitch 32°→18° 俯瞰全貌 */
