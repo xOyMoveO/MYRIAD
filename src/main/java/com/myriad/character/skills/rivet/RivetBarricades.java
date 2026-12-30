@@ -5,6 +5,7 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.DeviceDurability;
 import com.myriad.combat.CombatImpactProfile;
 import com.myriad.combat.SkillTargets;
 import com.myriad.combat.VanillaMeleeAttack;
@@ -30,11 +31,9 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -74,8 +73,7 @@ public final class RivetBarricades {
         public final long createdAt;
         public final long expiresAt;
         public final AABB broadBox;
-        private int hitsTaken;
-        private final Set<String> hitKeys = new HashSet<>();
+        private final DeviceDurability durability = new DeviceDurability();
         private final List<Interaction> hitboxes = new ArrayList<>(3);
         private final Map<UUID, Vec3> lastSafePos = new HashMap<>();
 
@@ -95,8 +93,8 @@ public final class RivetBarricades {
                     center.x + 2.4, baseY + HEIGHT + 0.5, center.z + 2.4);
         }
 
-        public int hitsTaken() { return hitsTaken; }
-        public int remainingHits() { return Math.max(0, MAX_HITS - hitsTaken); }
+        public int hitsTaken() { return durability.hits(); }
+        public int remainingHits() { return Math.max(0, MAX_HITS - hitsTaken()); }
         public Vec3 visualCenter() { return center.add(0, HEIGHT * 0.5, 0); }
         public Vec3 anchorPoint() { return center.add(0, 1.15, 0).add(normal.scale(HALF_DEPTH + 0.035)); }
 
@@ -257,7 +255,7 @@ public final class RivetBarricades {
         Cast cast = vfxCast(owner);
         if (cast != null) {
             RivetAudio.playAt(owner, b.center, "barricade_deploy");
-            RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken);
+            RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken());
         }
         return b;
     }
@@ -290,9 +288,8 @@ public final class RivetBarricades {
 
     public static void refreshDurability(ServerPlayer owner) {
         Barricade b = active(owner);
-        if (b == null || b.hitsTaken == 0) return;
-        b.hitsTaken = 0;
-        b.hitKeys.clear();
+        if (b == null || !b.durability.damaged()) return;
+        b.durability.repair();
         syncBuffs(owner, b);
         Cast cast = vfxCast(owner);
         if (cast != null) {
@@ -362,7 +359,7 @@ public final class RivetBarricades {
         pushEnemiesOut(owner, b, true);
         if (b.level.getGameTime() % 4 == 0) {
             Cast cast = vfxCast(owner);
-            if (cast != null) RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken);
+            if (cast != null) RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken());
         }
         syncBuffs(owner, b);
     }
@@ -370,7 +367,7 @@ public final class RivetBarricades {
     private static void syncBuffs(ServerPlayer owner, Barricade b) {
         PlayerData data = PlayerDataProvider.get(owner);
         int activeFlag = b == null ? 0 : 1;
-        int hits = b == null ? 0 : b.hitsTaken;
+        int hits = b == null ? 0 : b.hitsTaken();
         boolean changed = data.getDirectBuff(BUFF_BARRICADE) != activeFlag
                 || data.getDirectBuff(COUNTER_HITS) != hits;
         data.setBuff(BUFF_BARRICADE, activeFlag);
@@ -484,11 +481,16 @@ public final class RivetBarricades {
     }
 
     private static boolean registerHit(Barricade b, ServerPlayer attacker, String hitKey) {
+        return registerHit(b, attacker, hitKey, 1);
+    }
+
+    private static boolean registerHit(Barricade b, ServerPlayer attacker, String hitKey, double weight) {
         if (b == null || attacker == null || !isEnemyHero(attacker, b)) return false;
-        if (hitKey != null && !b.hitKeys.add(hitKey)) return false;
-        b.hitsTaken++;
+        int before = b.hitsTaken();
+        if (!b.durability.hit(hitKey, weight)) return false;
+        if (b.hitsTaken() == before) return true;
         ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(b.level.getServer(), b.ownerId);
-        if (b.hitsTaken >= MAX_HITS) {
+        if (b.hitsTaken() >= MAX_HITS) {
             if (owner != null) {
                 remove(owner, RemovalReason.ENEMY_BROKEN);
                 TacticalAnchor.onBarricadeLost(owner);
@@ -500,7 +502,7 @@ public final class RivetBarricades {
         } else if (owner != null) {
             syncBuffs(owner, b);
             Cast cast = vfxCast(owner);
-            if (cast != null) RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken);
+            if (cast != null) RivetVfx.barricade(cast, b.center, b.normal, b.hitsTaken());
         }
         Packets.sendToPlayer(attacker, new UiFeedbackPayload(CombatImpactProfile.STRUCTURE.payload(false)));
         RivetAudio.playAt(attacker, b.visualCenter(), "wall_barricade");
@@ -568,16 +570,20 @@ public final class RivetBarricades {
     }
 
     public static Vec3 onBasicSegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, UUID flightId) {
-        Vec3 device = com.myriad.character.skills.qinuo.OrbitDevices.segment(attacker,from,to,radius,1,flightId,true);
+        return onBasicSegment(attacker, from, to, radius, flightId, 1);
+    }
+
+    public static Vec3 onBasicSegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, UUID flightId, double weight) {
+        Vec3 device = com.myriad.character.skills.qinuo.OrbitDevices.segment(attacker,from,to,radius,weight,flightId,true);
         if (device != null) return device;
-        return onEnemySegment(attacker, from, to, radius, "basic:" + flightId);
+        return onEnemySegment(attacker, from, to, radius, "basic:" + flightId, weight);
     }
 
     public static Vec3 onSkillSegment(Cast c, Vec3 from, Vec3 to, double radius) {
         if (c == null || c.player == null || !c.committed()) return null;
         Vec3 device = com.myriad.character.skills.qinuo.OrbitDevices.segment(c.player,from,to,radius,1,c,true);
         if (device != null) return device;
-        return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());
+        return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId(), 1);
     }
 
     public static Vec3 firstEnemyContact(ServerPlayer player, Vec3 from, Vec3 to, double radius) {
@@ -592,7 +598,7 @@ public final class RivetBarricades {
 
     public static Vec3 onSkillLine(Cast c, Vec3 from, Vec3 to, double radius) {
         if (c == null || c.player == null) return null;
-        return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());
+        return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId(), 1);
     }
 
     /** Read-only query: closest enemy barricade hit on [from, to], without consuming durability. */
@@ -618,7 +624,7 @@ public final class RivetBarricades {
         return bestHit;
     }
 
-    private static Vec3 onEnemySegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, String key) {
+    private static Vec3 onEnemySegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, String key, double weight) {
         if (attacker == null || BARRICADES.isEmpty() || from == null || to == null) return null;
         Barricade best = null;
         Vec3 bestHit = null;
@@ -640,7 +646,7 @@ public final class RivetBarricades {
             }
         }
         if (best == null) return null;
-        registerHit(best, attacker, key);
+        registerHit(best, attacker, key, weight);
         return bestHit;
     }
 

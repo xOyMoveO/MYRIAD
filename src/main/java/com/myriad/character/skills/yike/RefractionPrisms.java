@@ -5,6 +5,7 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.combat.BasicAttackSystem;
+import com.myriad.combat.DeviceDurability;
 import com.myriad.combat.CombatImpactProfile;
 import com.myriad.combat.SkillTargets;
 import com.myriad.combat.VanillaMeleeAttack;
@@ -19,7 +20,6 @@ import com.myriad.registry.ModItems;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,8 +63,7 @@ public final class RefractionPrisms {
         private final Vec3 forward;
         private final long createdAt;
         private final long expiresAt;
-        private final Set<String> hitKeys = new HashSet<>();
-        private int hitsTaken;
+        private final DeviceDurability durability = new DeviceDurability();
         private Interaction hitbox;
         private long lastVfxTick = Long.MIN_VALUE;
 
@@ -92,7 +91,7 @@ public final class RefractionPrisms {
         public Vec3 forward() { return forward; }
         public long createdAt() { return createdAt; }
         public long expiresAt() { return expiresAt; }
-        public int hitsTaken() { return hitsTaken; }
+        public int hitsTaken() { return durability.hits(); }
         public Interaction hitbox() { return hitbox; }
 
         public AABB bodyBox(double radius) {
@@ -277,7 +276,7 @@ public final class RefractionPrisms {
 
     private static void emitPrismVfx(Cast c, Prism prism, long now) {
         prism.lastVfxTick = now;
-        YikeVfx.prism(c, prismVfxInstance(prism.id), prism.pos, prism.forward, prism.hitsTaken);
+        YikeVfx.prism(c, prismVfxInstance(prism.id), prism.pos, prism.forward, prism.hitsTaken());
     }
 
     private static Cast visualCast(ServerPlayer owner) {
@@ -347,12 +346,17 @@ public final class RefractionPrisms {
     }
 
     private static boolean registerHit(Prism prism, ServerPlayer attacker, String hitKey) {
+        return registerHit(prism, attacker, hitKey, 1);
+    }
+
+    private static boolean registerHit(Prism prism, ServerPlayer attacker, String hitKey, double weight) {
         if (prism == null || attacker == null || !isEnemyHero(attacker, prism)) return false;
-        if (hitKey != null && !prism.hitKeys.add(hitKey)) return false;
-        prism.hitsTaken++;
+        int before = prism.hitsTaken();
+        if (!prism.durability.hit(hitKey, weight)) return false;
+        if (prism.hitsTaken() == before) return true;
         ServerPlayer owner = com.myriad.game.ai.AiMatchRuntime.resolveHero(prism.level.getServer(), prism.ownerId);
         if (owner != null) {
-            if (prism.hitsTaken >= MAX_HITS) {
+            if (prism.hitsTaken() >= MAX_HITS) {
                 removePrism(owner, prism, true);
             } else {
                 emitPrismVfx(visualCast(owner), prism, DuelClock.now(owner));
@@ -425,21 +429,25 @@ public final class RefractionPrisms {
 
     /** 敌方远程普攻弹道线段命中棱镜。 */
     public static Vec3 onBasicSegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, UUID flightId) {
-        return onEnemySegment(attacker, from, to, radius, "basic:" + flightId);
+        return onBasicSegment(attacker, from, to, radius, flightId, 1);
+    }
+
+    public static Vec3 onBasicSegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, UUID flightId, double weight) {
+        return onEnemySegment(attacker, from, to, radius, "basic:" + flightId, weight);
     }
 
     /** 敌方技能弹道线段命中棱镜。 */
     public static Vec3 onSkillSegment(Cast c, Vec3 from, Vec3 to, double radius) {
         if (c == null || c.player == null || !c.committed()) return null;
-        return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId());
+        return onEnemySegment(c.player, from, to, radius, "skill:" + c.player.getUUID() + ":" + c.castId(), 1);
     }
 
-    private static Vec3 onEnemySegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, String key) {
+    private static Vec3 onEnemySegment(ServerPlayer attacker, Vec3 from, Vec3 to, double radius, String key, double weight) {
         if (attacker == null || PRISMS.isEmpty() || from == null || to == null) return null;
         PrismHit best = null;
         for (var list : PRISMS.values()) {
             for (Prism prism : list) {
-                if (!isEnemyHero(attacker, prism) || prism.hitKeys.contains(key)) continue;
+                if (!isEnemyHero(attacker, prism) || prism.durability.seen(key)) continue;
                 AABB expanded = prism.bodyBox(0.6 + radius);
                 Vec3 hit = expanded.contains(from) ? from : expanded.clip(from, to).orElse(null);
                 if (hit == null) continue;
@@ -454,7 +462,7 @@ public final class RefractionPrisms {
                 }
             }
         }
-        return best != null && registerHit(best.prism(), attacker, key) ? best.contact() : null;
+        return best != null && registerHit(best.prism(), attacker, key, weight) ? best.contact() : null;
     }
 
     /** 敌方范围技能命中棱镜。 */
