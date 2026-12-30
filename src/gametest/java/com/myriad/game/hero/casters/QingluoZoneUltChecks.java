@@ -316,7 +316,7 @@ public final class QingluoZoneUltChecks {
                     if (age >= 21 && age <= 101 && age % 20 == 1) {
                         if (age <= 81) {
                             // The first half-shield is stronger than a refresh. Later hits spend the remainder.
-                            float expected = saved[0] * (age == 21 ? .50f : .40f);
+                            float expected = saved[0] * (age == 21 ? .50f : .22f);
                             h.assertTrue(Math.abs(ModShieldSystem.value(z0Ally) - expected) < .01,
                                     "E-A refresh at tick " + age);
                         }
@@ -548,7 +548,7 @@ public final class QingluoZoneUltChecks {
 
     /** Training permits a second placement before the first field expires. */
     private void checkArrayReplacement(long age, ServerPlayer owner, ServerPlayer previous, ServerPlayer current) {
-        float opening = 60 + .20f * 30; // Rank one, no purchases.
+        float opening = 46 + .13f * 30; // Rank one, no purchases.
         if (age == 1 || age == 8) {
             ServerPlayer recipient = age == 1 ? previous : current;
             boolean noCooldown = TrainingMode.isNoCooldown();
@@ -571,7 +571,7 @@ public final class QingluoZoneUltChecks {
             h.assertTrue(ModShieldSystem.value(previous) == 0, "Replaced field must not shield again at " + age);
         }
         if (age == 28 || age == 88) {
-            h.assertTrue(Math.abs(ModShieldSystem.value(current) - opening * .40) < .01,
+            h.assertTrue(Math.abs(ModShieldSystem.value(current) - opening * .22) < .01,
                     "Replacement field still refreshes on schedule at " + age);
         }
     }

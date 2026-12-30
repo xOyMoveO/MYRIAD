@@ -201,7 +201,7 @@ public final class QingluoShieldBudgetChecks {
                     // Each refresh keeps the stronger amount without adding either layer twice.
                     float full = skill.supportAmounts().getFirst().value(AbilityRuntime.context(caster, skill));
                     if (spec == Option.BLESSING) full *= 1.10f;
-                    double expected = hits.isEmpty() ? full : Math.max(previousShield, .40 * full);
+                    double expected = hits.isEmpty() ? full : Math.max(previousShield, .22 * full);
                     h.assertTrue(Math.abs(before.shield() - expected) < .02,
                             label + " single source " + before.shield() + "/" + expected);
                 }

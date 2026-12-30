@@ -104,7 +104,7 @@ public final class QingluoAcceptanceChecks {
             var q = FirstGroupSkills.node("qingluo", 2);
             float qNominal = q.supportAmounts().getFirst().value(AbilityRuntime.context(evPa, q));
             float qOverflow = Math.max(0f, qNominal - qEffective);
-            h.assertTrue(Math.abs(qEffective - 30f) < 0.5f && Math.abs(qOverflow - 28.5f) < .01f,
+            h.assertTrue(Math.abs(qEffective - 30f) < 0.5f && Math.abs(qOverflow - 15.9f) < .01f,
                     "Q direct heal effective/overflow split: eff=" + qEffective + " ovf=" + qOverflow);
             logEvent("q_direct_heal", "EFFECTIVE_SUPPORT", qEffective, qOverflow, 0f, 0f, 0, 0, "none", 0);
 
@@ -147,7 +147,7 @@ public final class QingluoAcceptanceChecks {
             boolean slowCleansed = !AbilityRuntime.isSlowed(evAlly1);
             boolean rootCleansed = PlayerDataProvider.get(evAlly1).getBuff("g1_root") == 0;
             boolean enemyRooted = PlayerDataProvider.get(evEnemy).getBuff("g1_root") > 0;
-            h.assertTrue(bloomEff1 > 40f && bloomOvf2 > 30f && slowCleansed && rootCleansed && bloomDmg > 20f && enemyRooted,
+            h.assertTrue(Math.abs(bloomEff1 - bloomBase) < .01f && Math.abs(bloomOvf2 - 26.5f) < .01f && slowCleansed && rootCleansed && bloomDmg > 20f && enemyRooted,
                     "Bloom telemetry: eff1=" + bloomEff1 + " ovf2=" + bloomOvf2 + " dmg=" + bloomDmg);
             logEvent("bud_ripe_bloom", "BURST+CONTROL+EFFECTIVE_SUPPORT", bloomEff1 + bloomEff2, bloomOvf2, 0f, 0f, 2, 0, "none", 0);
 

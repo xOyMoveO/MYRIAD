@@ -11,7 +11,8 @@ import net.minecraft.world.entity.LivingEntity;
  *    同时使受疗目标 3.5 格内所有己方初生灵苞获得 +50% 成长进度。
  */
 public final class VerdantDewSkill extends AbilitySkill {
-    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 52.5f, 13f, 0.20f);
+    private static final SupportAmount HEAL = new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 42f, 9f, 0.13f);
+    public static final float DEBT_RESCUE = .10f;
     public static final double BUD_AIM_RANGE = 14.0;
     public static final double ALLY_RANGE = 12.0;
     public static final int BUD_COOLDOWN_REFUND_TICKS = 40;
@@ -52,7 +53,10 @@ public final class VerdantDewSkill extends AbilitySkill {
                         : com.myriad.network.payload.WeaponPosePayload.Move.CLEAVE,
                 11);
         float before = ally.getHealth();
-        c.heal(ally, HEAL.value(c));
+        float heal = HEAL.value(c);
+        if (ally instanceof net.minecraft.server.level.ServerPlayer target && BorrowedLife.claimDew(c.player, target))
+            heal += target.getMaxHealth() * DEBT_RESCUE;
+        c.heal(ally, heal);
         if (ally.getHealth()>before) com.myriad.game.intro.Trial.healed(c.player,ally,false);
         c.slow(ally, -HASTE_BONUS, HASTE_TICKS);
         SpiritBuds.accelerateNear(c.player, ally.position(), NEARBY_BUD_RADIUS, NEARBY_BUD_GROWTH);
