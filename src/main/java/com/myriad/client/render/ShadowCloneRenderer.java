@@ -42,6 +42,14 @@ public final class ShadowCloneRenderer {
 
     private ShadowCloneRenderer() {}
 
+    /** The player's own newly created double can be exactly at the lens after breaking stealth. */
+    private static float silhouette(double dx,double dy,double dz) {
+        double vertical=Math.clamp(-dy,0,1.93)+dy;
+        double distance=Math.sqrt(dx*dx+dz*dz+vertical*vertical);
+        double t=Math.clamp((distance-.42)/.58,0,1);
+        return (float)(t*t*(3-2*t));
+    }
+
     public static void collectSubmits(LevelRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -83,20 +91,23 @@ public final class ShadowCloneRenderer {
                 case ShadowClonesPayload.KIND_REMNANT -> 0x8590A0;
                 default -> 0x99A8BE;
             };
-            int tint = (Math.round(alpha * 255.0f) << 24) | rgb;
+            float view = clone.ownerId()==mc.player.getId() ? silhouette(dx,dy,dz) : 1f;
+            int tint = (Math.round(alpha * view * 255.0f) << 24) | rgb;
             float hover = reduced ? 0.015f : 0.025f + 0.022f * Mth.sin((float) (timeSec * 3.4 + clone.id()));
 
-            Identifier skinTex = skin.body().texturePath();
-            poseStack.pushPose();
-            try {
-                poseStack.translate(dx, dy + hover, dz);
-                poseStack.rotate(Axis.YP, (180.0f - clone.yawDeg()) * DEG);
-                poseStack.scale(-PLAYER_SCALE, -PLAYER_SCALE, PLAYER_SCALE);
-                poseStack.translate(0.0f, -1.501f, 0.0f);
-                collector.submitModelPart(root, poseStack, RenderTypes.entityTranslucent(skinTex),
-                        CLONE_LIGHT, OverlayTexture.NO_OVERLAY, null, tint);
-            } finally {
-                poseStack.popPose();
+            if (view > 0) {
+                Identifier skinTex = skin.body().texturePath();
+                poseStack.pushPose();
+                try {
+                    poseStack.translate(dx, dy + hover, dz);
+                    poseStack.rotate(Axis.YP, (180.0f - clone.yawDeg()) * DEG);
+                    poseStack.scale(-PLAYER_SCALE, -PLAYER_SCALE, PLAYER_SCALE);
+                    poseStack.translate(0.0f, -1.501f, 0.0f);
+                    collector.submitModelPart(root, poseStack, RenderTypes.entityTranslucent(skinTex),
+                            CLONE_LIGHT, OverlayTexture.NO_OVERLAY, null, tint);
+                } finally {
+                    poseStack.popPose();
+                }
             }
 
             // Subtle ethereal foot ring anchoring the clone's exact ground position.
