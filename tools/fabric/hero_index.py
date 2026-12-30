@@ -33,6 +33,7 @@ def instances():
 
 # Shared filters whose names and skill definition groups don't identify their actors.
 RELATED = {
+    "damage_growth": ("qingluo",),  # DamageGrowthChecks -> SupportGrowthChecks
     "first_group": ("lingyuan",),  # FirstGroupRegressionChecks -> HeavenSwordChecks
     "balance_roster_sword_frost": ("lingyuan", "hanze"),
     "roster_a": ("keheng", "shuo", "tianxing", "fenjue", "xuanchen", "qingluo", "chixiao"),
