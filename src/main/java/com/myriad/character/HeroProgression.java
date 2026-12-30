@@ -126,13 +126,13 @@ public final class HeroProgression {
         for (int attr : new int[]{secondary, flex}) {
             int choice = switch (attr) {
                 case 1 -> support && !duel ? BLESSING.choice : MAGIC_PIERCE.choice;
-                case 3 -> style == 2 ? SPIRIT_ARMOR.choice : STEELBONE.choice;
+                case 3 -> 0; // Defensive paths depend on the actual opposing team.
                 case 4 -> !physical && style == 0 && !duel ? BREATH.choice : COMBO.choice;
                 default -> 1;
             };
             specs.setCharAt(attr, (char)('0' + choice));
         }
-        specs.setCharAt(primary, (char)('0' + option.choice));
+        if (primary != 3) specs.setCharAt(primary, (char)('0' + option.choice));
         var order = new BuildOrder(column.substring(0, 20), path(opening, primary, secondary, flex),
                 path(loop, primary, secondary, flex), specs.toString());
         return new Plan(mask, primary, secondary, order);

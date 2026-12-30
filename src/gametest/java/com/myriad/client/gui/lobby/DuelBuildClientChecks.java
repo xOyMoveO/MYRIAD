@@ -31,6 +31,8 @@ public final class DuelBuildClientChecks {
                 h.assertTrue(draft != null && draft.hero() == hero && draft.branches() == plan.branches()
                         && draft.pointsLeft() == 0 && draft.remaining() >= 0 && draft.supply(plan.supply()) == 1,
                         "Legal arena preset " + role + " / " + i);
+                h.assertTrue(draft.specialization(3) == 0 && DuelBuild.recommended(hero).specialization(3) == 0,
+                        "Defense must stay manual in both match and solo plans " + role);
                 h.assertTrue(draft.specialization(1) != Option.BLESSING.choice,
                         "Solo recommendations cannot amplify teammate support " + role + " / " + i);
                 for (int slot = 0; slot < 4; slot++) {
@@ -40,6 +42,9 @@ public final class DuelBuildClientChecks {
                 }
             }
         }
+        var explicit = new HeroJournal.Plan("Armor", 0, 3, 0, 2, 0, 0, "", false);
+        h.assertTrue(DuelBuildScreen.fromPlan("chixiao", explicit).specialization(3) == 2,
+                "Personal defense selection survives solo conversion");
         var personal = HeroPlans.official("qingluo", 1);
         try {
             var tmp = java.nio.file.Files.createTempDirectory("myriad-steps-");

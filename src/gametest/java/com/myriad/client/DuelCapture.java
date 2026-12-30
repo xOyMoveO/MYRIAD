@@ -90,7 +90,13 @@ final class DuelCapture {
                 c.runOnClient(mc->mc.setScreenAndShow(null));
                 c.getInput().pressKey(MyriadClient.KEY_LOBBY);
                 c.waitForScreen(LobbyScreen.class);
+                c.runOnClient(mc -> {
+                    if (find(mc.gui.screen(), UI+"entry") != null) throw new AssertionError("Duplicate arena tab");
+                });
+                click(c,"archive.myriad.modes");
                 click(c,UI+"entry");
+                shot(c,"mode-selection");
+                click(c,"lobby.myriad.open_duel");
                 c.waitForScreen(DuelLobby.class);
                 shot(c,"lobby");
                 click(c,UI+"invite");

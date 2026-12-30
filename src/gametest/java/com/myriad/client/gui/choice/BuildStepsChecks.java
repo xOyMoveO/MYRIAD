@@ -26,7 +26,9 @@ public final class BuildStepsChecks {
                     }
                     var spec = AttributeSpecializations.fromAction(plan.specialty());
                     var stats = Set.of(plan.primary(), plan.secondary());
-                    h.assertTrue(spec != null && spec.attribute.equals(plan.primary()), "Matching specialty " + plan);
+                    h.assertTrue(plan.advanced().choice(3) == 0, "All default defense paths stay manual " + plan);
+                    h.assertTrue(plan.primary().equals("defense") ? spec == null :
+                            spec != null && spec.attribute.equals(plan.primary()), "Matching specialty " + plan);
                     switch (hero) {
                         case QINGLUO, YUNSHENG -> {
                             h.assertTrue(!stats.contains("strength"), "Magic support basic " + plan);
@@ -42,7 +44,11 @@ public final class BuildStepsChecks {
                     if (hero == CharacterType.FENJUE || hero == CharacterType.QINUO)
                         h.assertTrue(spec != AttributeSpecializations.Option.BREATH, "No mana regeneration " + plan);
                     var quote = BuildSteps.quote(plan, 20, 0, 10000, Map.of(), Map.of(), access, false, .0025);
-                    h.assertTrue(quote.actions().stream().filter(step -> step.id().equals(plan.specialty())
+                    h.assertTrue(quote.actions().stream().noneMatch(step ->
+                            step.id().equals(AttributeSpecializations.Option.STEELBONE.actionId())
+                            || step.id().equals(AttributeSpecializations.Option.SPIRIT_ARMOR.actionId())),
+                            "Defense is bought without auto-locking a path " + plan);
+                    if (spec != null) h.assertTrue(quote.actions().stream().filter(step -> step.id().equals(plan.specialty())
                             && step.previous() == 4 && step.price() == 0).count() == 1, "One free specialty " + plan);
                 }
                 var all = BuildSteps.quote(plan, 20, 20, 0, Map.of(), Map.of(), ShopAccess.NONE, false, .0025);
