@@ -3,6 +3,9 @@ package com.myriad.character.skills.qinuo;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
 import com.myriad.combat.DamageCalc;
+import com.myriad.character.skills.rivet.RivetBarricades;
+import com.myriad.character.skills.yike.RefractionPrisms;
+import com.myriad.player.PlayerDataProvider;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
@@ -101,6 +104,75 @@ public final class QinuoChecks {
         }
     }
 
+    private static void verifyDevices(GameTestHelper h, QinuoState s) {
+        var owner = ShuoChecks.player(h, s.p.position().add(6, 0, 0), new ArrayList<>());
+        var builder = ShuoChecks.player(h, s.p.position().add(-6, 0, 0), new ArrayList<>());
+        var players = s.level.getServer().getPlayerList().getPlayersByUUID();
+        players.put(builder.getUUID(), builder);
+        PlayerDataProvider.get(builder).setCharacterId("rivet");
+        AbilityRuntime.context(builder, FirstGroupSkills.node("rivet", 3));
+        players.put(owner.getUUID(), owner);
+        players.put(s.p.getUUID(), s.p);
+        var at = s.p.position().add(0, 0, 2);
+        var aim = new Vec3(0, 0, 1);
+        try {
+            for (Gun gun : Gun.values()) {
+                PlayerDataProvider.get(owner).setCharacterId("yike");
+                var prism = RefractionPrisms.spawn(AbilityRuntime.context(owner, FirstGroupSkills.node("yike", 3)), at, aim);
+                h.assertTrue(prism != null, "spawn hostile prism");
+                for (int i = 1; i <= gun.shots * 2; i++) {
+                    OrbitShot.fire(s, s.context(2), s.p.getEyePosition(), aim, gun.range, gun.scale, 1,
+                            gun.weight(), null, null);
+                    var shot = s.shots.removeLast();
+                    h.assertTrue(!shot.step(), "even fractional contacts stop on the prism");
+                    shot.close();
+                    h.assertTrue(prism.hitsTaken() == i / gun.shots, gun + " prism hit " + i);
+                }
+                h.assertTrue(RefractionPrisms.count(owner) == 0, gun + " breaks prism in two attack cycles");
+                var wall = RivetBarricades.spawn(builder, at, aim, s.now() + 100);
+                var id = UUID.randomUUID();
+                var eye = s.p.getEyePosition();
+                for (int repeat = 0; repeat < 3; repeat++)
+                    RivetBarricades.onBasicSegment(s.p, eye, eye.add(aim.scale(3)), .1, id, .5);
+                h.assertTrue(wall.remainingHits() == 3, "duplicate contacts do not spend another half hit");
+                RivetBarricades.refreshDurability(builder);
+                for (int i = 1; i <= gun.shots * 3; i++) {
+                    OrbitShot.fire(s, s.context(2), s.p.getEyePosition(), aim, gun.range, gun.scale, 1,
+                            gun.weight(), null, null);
+                    var shot = s.shots.removeLast();
+                    h.assertTrue(!shot.step(), "wall blocks " + gun + " round " + i);
+                    shot.close();
+                    h.assertTrue(wall.hitsTaken() == i / gun.shots, gun + " wall hit " + i);
+                }
+                h.assertTrue(RivetBarricades.active(builder) == null, gun + " breaks wall in three cycles");
+            }
+            AbilityRuntime.clear(owner);
+            PlayerDataProvider.get(owner).setCharacterId("qinuo");
+            var defense = QinuoState.of(owner);
+            defense.guns[0].pos = at.add(-4, 1, 0);
+            defense.guns[1].pos = at.add(4, 1, 0);
+            defense.base = new Fortress.Base(defense, 1, at.add(0, 1, 5));
+            double full = defense.base.wall;
+            for (int i = 0; i <= 6; i++) {
+                OrbitShot.fire(s, s.context(2), s.p.getEyePosition(), aim, 16, .15, 1,
+                        i == 0 ? 0 : Gun.RAPID.weight(), i == 0 ? s.guns[0] : null, null);
+                var shot = s.shots.removeLast();
+                h.assertTrue(!shot.step(), "barrier intercepts drone and rifle fire");
+                shot.close();
+                h.assertTrue(Math.abs(defense.base.wall - (full - i / 6.0)) < 1e-6,
+                        "escort adds no extra durability cost, rifle contributes one sixth");
+            }
+        } finally {
+            QinuoState.clear(owner);
+            RefractionPrisms.clear(owner);
+            RivetBarricades.clear(builder);
+            players.remove(builder.getUUID(), builder);
+            players.remove(owner.getUUID(), owner);
+            players.remove(s.p.getUUID(), s.p);
+            QinuoState.clear(s.p);
+        }
+    }
+
     private static void verifyHitMotion(GameTestHelper h, QinuoState s) {
         var target=ShuoChecks.player(h,s.p.position().add(0,0,2),new ArrayList<>());
         var players=s.level.getServer().getPlayerList().getPlayersByUUID();
@@ -195,6 +267,7 @@ public final class QinuoChecks {
             p.setItemInHand(InteractionHand.MAIN_HAND,ModItems.ORBIT.get().getDefaultInstance());
             for (var node:FirstGroupSkills.candidates("qinuo")) if (node.index()!=0 && node.index()!=4 && node.index()!=6)
                 data.setSkillLevel(node.getId(),node.maxRank());
+            verifyDevices(h, QinuoState.of(p));
             verifyLastHit(h, p);
             verifyHitMotion(h,QinuoState.of(p));
             var s=QinuoState.of(p);

@@ -90,8 +90,8 @@ final class OrbitShot {
             Vec3 device=OrbitDevices.segment(s.p,pos,end,.10,weight>0?weight:1,
                     weight>0?id:c,drone==null);
             if (device==null && weight>0) {
-                device=RefractionPrisms.onBasicSegment(s.p,pos,end,.10,id);
-                if (device==null) device=RivetBarricades.onBasicSegment(s.p,pos,end,.10,id);
+                device=RefractionPrisms.onBasicSegment(s.p,pos,end,.10,id,weight);
+                if (device==null) device=RivetBarricades.onBasicSegment(s.p,pos,end,.10,id,weight);
             }
             if (device!=null) { to=device; dead=true; break; }
             if (contact==null) break;
@@ -109,7 +109,9 @@ final class OrbitShot {
             AbilityVisuals.flightVisibleAtEndpoints(c,from,to,.085,3,visual);
         else AbilityVisuals.fieldLayer(c,AbilityVfxGeometry.FLIGHT,from,to,.085,0,3,visual);
         if (!dead && part.windBlocked()) {
-            if (OrbitDevices.barrier(s.p,from,to,weight>0?weight:1,weight>0?id:c)==null) part.showWindIntercept();
+            // The drone is intercepted, but like device contacts above it earns no independent hit.
+            Object source = drone != null ? null : weight > 0 ? id : c;
+            if (OrbitDevices.barrier(s.p, from, to, weight > 0 ? weight : 1, source) == null) part.showWindIntercept();
         }
         pos=to;
         left-=travel;

@@ -12,7 +12,7 @@
 | `character/` | 角色枚举、技能注册/分支/成长与专精定义，逐点构筑 `BuildOrder` 与推荐表 `HeroProgression` |
 | `character/ability/` | 通用施法运行时、特效撤销与到期（`AbilityVisualLifetime`）、选点、局部缓时 `ActionTime`、充能、通用模型/材质原语 |
 | `character/skills/<id>/` | 各角色技能、专属状态与特效，入口为各包的 `*Rework.bind`。ID 见[角色对照](../协作开发与内部命名.md#角色显示名与内部-id) |
-| `combat/` | 普攻、弹体、命中与结算。查 `DamageCalc`、`DamageEventSystem`、`IncomingDamage`、`CombatImpactFeedback` |
+| `combat/` | 普攻、弹体、命中与结算。棱镜与路障按攻击来源累计等效次数见 `DeviceDurability`。查 `DamageCalc`、`DamageEventSystem`、`IncomingDamage`、`CombatImpactFeedback` |
 | `combat/effect/` | 控制状态、沉默、冰冻、击退缓冲、风墙、吸血、死亡回放 |
 | `player/` | `PlayerCues` 按观察权限分发用药与回城声画。玩家数据与附件、生命周期编排、逐刻更新、生命/护盾、升级与初始构筑 |
 | `game/duel/` | 星穹斗场。开局仲裁 `DuelLobby`，整场与回合 `Duels`、`DuelSeries`，场地、构筑、局部时钟、战斗、AI、战报与离线补发 |
