@@ -42,7 +42,7 @@ final class ShowcaseDrawer extends PanelScreen {
     }
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean twice) {
         if (super.mouseClicked(event, twice)) return true;
-        if (event.button() != 0 || event.y() >= y || Math.abs(event.x() - width / 2.0) > y / 2.0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || event.y() >= y || Math.abs(event.x() - width / 2.0) > y / 2.0) return false;
         stage.perform();
         return true;
     }

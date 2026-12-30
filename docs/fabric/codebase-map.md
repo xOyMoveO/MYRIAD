@@ -74,7 +74,7 @@
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 按定位或批次归组的专项与阵容回归。`casters/QingluoPressureChecks` 在 `qingluo_zone_ult` 内比较持续集火和借命透支 |
 | `client/` | 客户端检查与渲染烟测。查 `MyriadClientChecks`、`BattleSevenClientChecks`、`TowerHudCapture`、`InteractionCapture` 和各角色 `*VfxCapture` |
 | `client/gui/polish/` | 面板、主题与异步操作检查。控件样张见上级目录 `PanelGallery` |
-| `client/gui/lobby/` | AI 席位编辑与图鉴检查，查 `AiEditorCapture`、`ArchiveDiagramChecks` |
+| `client/gui/lobby/` | AI 席位编辑与图鉴检查，查 `AiEditorCapture`、`ArchiveDiagramChecks`。大厅展示首帧与换角见 `LobbyModelChecks` |
 | `client/hud/` | `XpArcChecks` 核对经验弧批处理的顶点、颜色和绘制次序 |
 | `client/audio/` | `PanelAudioChecks` 核对显式界面声音路由、优先级和去重 |
 | `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（WorldLibraryChecks） |
