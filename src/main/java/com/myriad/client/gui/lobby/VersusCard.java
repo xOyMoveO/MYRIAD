@@ -9,37 +9,43 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
-/** First second of the existing server clock. Never opens a screen or adds client waiting time. */
+/** A presentation of locked picks on the existing server clock. Never opens a screen or adds client waiting time. */
 public final class VersusCard {
     private VersusCard() {}
 
-    /** Keep the real chunk map and progress below the locked lineup. */
-    public static boolean terrain(GuiGraphicsExtractor g, int w, int h) {
+    public static boolean sixLocked() {
         var state = LobbyClient.snapshot();
-        int shop = com.myriad.network.payload.MatchScenePayload.shopTicks(6) / 20;
         if (state == null || !state.participant() || !state.queuedMatch() || !"3v3".equals(state.arena())
-                || !state.picker().isEmpty() || state.preparationSeconds() <= shop || state.seats().size() != 6
+                || !state.picker().isEmpty() || state.seats().size() != 6
                 || state.seats().stream().anyMatch(s -> CharacterType.byId(s.role()) == null)) return false;
         for (var side : Faction.values())
             if (state.seats().stream().filter(s -> side.getName().equals(s.faction())).count() != 3) return false;
-        int gap = Math.max(16, w / 24);
-        int card = Math.min((w - gap - 16) / 6, h / 5);
-        int top = h / 4 - card / 2;
+        return true;
+    }
+
+    public static void lineup(GuiGraphicsExtractor g, int w, int h) {
+        var state = LobbyClient.snapshot();
+        int gap = Math.max(22, w / 16);
+        int card = Math.min((w - gap - 16) / 6, h / 4);
+        int top = h * 2 / 5 - card / 2;
+        int line = Math.max(12, card / 5);
+        float scale = Math.clamp(card / 60f, 1, 3);
         for (var side : Faction.values()) {
             int x = side == Faction.GUARDIAN ? w / 2 - gap / 2 - 3 * card : w / 2 + gap / 2;
+            g.fillGradient(x + 1, top - 2 * line, x + 3 * card - 1, top, 0x5004101C, 0xEA04101C);
+            Astral.label(g, side.displayName(), x + 3 * card / 2, top - line, 3 * card, scale, side.argb());
             for (var seat : state.seats()) {
                 if (!side.getName().equals(seat.faction())) continue;
                 var hero = CharacterType.byId(seat.role());
-                g.fillGradient(x + 1, top, x + card - 1, top + card + 12, 0xEF12253C, 0xF0071120);
+                g.fillGradient(x + 1, top, x + card - 1, top + card + line, 0xEF12253C, 0xF0071120);
                 g.fill(x + 1, top, x + card - 1, top + 2, side.argb());
                 CharacterPortrait.draw(g, hero, x + 3, top + 4, card - 6, 1);
-                Astral.label(g, Component.translatable(hero.nameKey()), x + card / 2, top + card + 5,
-                        card - 3, 1, Astral.WHITE);
+                Astral.label(g, Component.translatable("myriad.lineup." + hero.getId()), x + card / 2, top + card + line / 2 - 1,
+                        card - 4, scale, Astral.WHITE);
                 x += card;
             }
         }
-        g.centeredText(Minecraft.getInstance().font, "VS", w / 2, h / 4 - 4, Astral.GOLD);
-        return true;
+        Astral.label(g, Component.literal("VS"), w / 2, top + card / 2, gap - 4, scale, Astral.GOLD);
     }
 
     public static void draw(GuiGraphicsExtractor g, int width, int height) {
