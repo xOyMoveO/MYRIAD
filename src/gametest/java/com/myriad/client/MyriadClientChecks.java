@@ -52,6 +52,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
             checks.put("war_blade_motion", com.myriad.client.firstperson.blade.WarBladeMotionChecks::verify);
             checks.put("flame_dao_motion", com.myriad.client.firstperson.heavy.FlameDaoMotionChecks::verify);
             checks.put("ink_banner_motion", com.myriad.client.firstperson.hand.InkBannerMotionChecks::verify);
+            checks.put("keheng_rapier_motion", com.myriad.client.firstperson.ranged.KehengRapierMotionChecks::verify);
             checks.put("hero_garbs", HeroGarbChecks::verify);
             checks.put("ai_hero_skins", AiHeroSkinChecks::verify);
             checks.put("qianya_motion", com.myriad.client.firstperson.QianyaMotionChecks::verify);
