@@ -116,7 +116,7 @@ final class Drone {
     }
     void manual(QinuoState s) {
         if (!available(s) || wait>0 || warning>0) return;
-        fire(s,pos.add(s.p.getLookAngle().scale(range(s))),true);
+        fire(s,pos.add(s.aim().scale(range(s))),true);
     }
     void fire(QinuoState s, Vec3 at, boolean piloted) {
         aim = at;

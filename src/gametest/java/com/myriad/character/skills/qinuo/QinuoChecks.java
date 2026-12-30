@@ -136,6 +136,9 @@ public final class QinuoChecks {
             target.syncVelocity=false;
             DamageCalc.dealRapidBasic(s.p,target,5,.5);
             h.assertTrue(target.syncVelocity,"Other rapid basic callers keep vanilla impact");
+            s.camera(1);
+            QinuoState.hurt(s.p, target, 1);
+            h.assertTrue(!QinuoState.bodyLocked(s.p) && s.mode == 0, "Enemy hit releases pilot");
         } finally {
             KnockbackBuffer.clear(target.getUUID());
             players.remove(s.p.getUUID(),s.p);
@@ -245,6 +248,45 @@ public final class QinuoChecks {
             } finally { buf.release(); }
             s.camera(1);
             s.expires=s.now()+120;
+            float yaw = p.getYRot(), pitch = p.getXRot();
+            var aim = new QinuoInputPayload(s.sequence, QinuoInputPayload.AIM, 90, 12);
+            var input = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                QinuoInputPayload.CODEC.encode(input, aim);
+                QinuoState.input(p, QinuoInputPayload.CODEC.decode(input));
+            } finally { input.release(); }
+            Vec3 wanted = Vec3.directionFromRotation(12, 90);
+            h.assertTrue(QinuoState.bodyLocked(p) && s.aim().distanceTo(wanted) < .001
+                    && p.getYRot() == yaw && p.getXRot() == pitch, "Independent remote aim");
+            QinuoState.input(p, new QinuoInputPayload(s.sequence, 5, Float.NaN, 33));
+            QinuoState.input(p, new QinuoInputPayload(s.sequence, 5, 0, 91));
+            h.assertTrue(s.aim().distanceTo(wanted) < .001 && s.guns[0].wait <= 0, "Reject invalid angles");
+            s.guns[0].landed = s.now() - 10;
+            s.guns[0].manual(s);
+            h.assertTrue(s.guns[0].aim.subtract(s.guns[0].pos).normalize().distanceTo(wanted) < .001,
+                    "Manual shot follows the gun");
+            QinuoState.input(p, new QinuoInputPayload(s.sequence, 2, 90, 12));
+            QinuoState.input(p, aim);
+            h.assertTrue(!QinuoState.bodyLocked(p) && s.aim().equals(p.getLookAngle()), "Release drops stale aim");
+            for (boolean death : new boolean[]{false, true}) {
+                var other = ShuoChecks.player(h, origin.add(0, 0, -3), new ArrayList<>());
+                var state = QinuoState.of(other);
+                try {
+                    state.data.setCharacterId("qinuo");
+                    state.guns[0].pos = origin;
+                    state.guns[0].set(state, Drone.Phase.PLACED);
+                    state.expires = state.now() + 120;
+                    state.camera(1);
+                    if (death) other.setHealth(0);
+                    else state.data.setBuff("g1_stun", 20);
+                    QinuoState.tick(other);
+                    h.assertTrue(!QinuoState.bodyLocked(other) && state.mode == 0, "Interrupted by death=" + death);
+                } finally {
+                    QinuoState.clear(other);
+                    other.discard();
+                }
+            }
+            s.camera(1);
             s.guns[0].pos=origin.add(19,1,0);
             QinuoState.tick(p);
             h.assertTrue(s.mode==0 && !OrbitView.snapshot(s).remote(),"Link lost restores camera");

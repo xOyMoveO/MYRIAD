@@ -105,15 +105,25 @@ def train(client, lobby_action, level):
         click(client, right - 88, y + 28)  # toggles between levels 1 and 20
         click(client, right - 16, y + 28)
     wait_state(client, lambda s: s["level"] == level, f"apply level {level}")
-    for row in (2, 3, 4):  # refund, refresh, heal
+    click_widget(client, "screen.myriad.train.reset")
+    if client.state()["screen"] == "Review":
+        click_widget(client, "myriad.lab.reset_skills")
+        wait_state(client, lambda s: s["screen"] == "TrainScreen", "confirm skill reset")
+    for row in (3, 4):  # refresh, heal
         click(client, right - 68, y + row * 28)
     # Scroll just far enough to expose mana (12) through sparring (15).
     native(client, kind="scroll", x=w // 2, y=h // 2, amount=-12)
     time.sleep(.2)
-    y -= min(12 * 28, 528 - (height - 78))
-    click(client, right - 68, y + 12 * 28)
-    if not st["lobby"]["sparring"]:
-        click(client, right - 29, y + 15 * 28)
+    # Read back the visible controls after the reset dialog has closed.
+    sparring = "screen.myriad.train.sparring"
+    if not button_center(client.state(), sparring):
+        native(client, kind="scroll", x=w // 2, y=h // 2, amount=-12)
+    visible = wait_state(client, lambda s: button_center(s, sparring), "show sparring control")
+    if not visible["lobby"]["sparring"]:
+        click_widget(client, sparring)
+    mana = button_center(visible, "screen.myriad.train.execute")
+    if mana:
+        click(client, *mana)
     wait_state(client, lambda s: s["lobby"]["sparring"] and not s["skills"], "enable sparring and reset skills")
     close(client)
 
@@ -129,6 +139,8 @@ def learn(client, skills):
             old_rank = client.state()["skills"].get(skill, 0)
             click(client, *targets["skill" + str(definition(skill)["index"])])
             click(client, *targets["confirm"])
+            if client.state()["screen"] == "HubOrder":
+                click_widget(client, "myriad.order.confirm")
             wait_state(client, lambda s: s["skills"].get(skill, 0) > old_rank, f"learn {skill}")
         close(client)
         return

@@ -15,7 +15,7 @@ ROOT = TOOLS.parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=("armor", "fort", "counter"))
+    parser.add_argument("--case", choices=("armor", "fort", "counter", "pilot"))
     args = parser.parse_args()
     dev = runpy.run_path(str(TOOLS / "dev-session.py"))
     session = dev["load_state"]()
@@ -77,7 +77,7 @@ def main():
                 shutil.copyfile(frame["path"], folder / path)
                 track.append(dict(path=path, **{k: frame.get(k) for k in (
                     "worldTick", "clientTick", "qinuo", "level", "fps", "frameTimeNs", "observedPlayers",
-                    "skills", "cooldowns", "yaw", "pitch", "nativeMouseEvents", "nativeKeyEvents")}))
+                    "skills", "cooldowns", "x", "y", "z", "camera", "viewX", "viewY", "viewZ", "viewYaw", "viewPitch", "yaw", "pitch", "nativeMouseEvents", "nativeKeyEvents")}))
             if len(track) != count:
                 raise RuntimeError(f"{client.role} captured {len(track)} of {count}")
         (folder / "states.json").write_text(json.dumps(report, indent=2), encoding="utf8")
@@ -101,7 +101,56 @@ def main():
             scene.native(observer,kind="mouse",button=0)
             time.sleep(1.22)
 
+    def pilot_check():
+        setup(True)
+        deploy(.5)
+        scene.pose(observer, command, 4.5, 180, 8)
+        scene.pose(pilot, command, .5, 36, 6)
+        time.sleep(.25)
+        key("e")
+        start = scene.wait_state(pilot, lambda st: st["qinuo"]["mode"] == 2, "Chongming takeover")
+        print("takeover", start["camera"], start["qinuo"], flush=True)
+
+        def control():
+            scene.native(pilot, kind="look", dx=0, dy=0)
+            time.sleep(.10)
+            scene.native(pilot, kind="look", dx=1200, dy=-40)
+            scene.native(pilot, kind="key", key="key.forward", holdTicks=14)
+            time.sleep(.46)
+            scene.key(pilot, "keyboard.f5")
+            time.sleep(.34)
+            scene.native(pilot, kind="key", key="key.left", holdTicks=2)
+            time.sleep(.20)
+            scene.native(pilot, kind="key", key="key.left", holdTicks=2)
+            scene.native(pilot, kind="mouse", button=0, holdTicks=3)
+            time.sleep(.24)
+            key("q")
+
+        take("pilot", control, 30)
+        frames = json.loads((output / "pilot/states.json").read_text())["frames"]["pilot"]
+        key("e")
+        end = scene.wait_state(pilot, lambda st: st["qinuo"]["mode"] == 0, "release")
+        print("release", end["camera"], end["yaw"], end["pitch"], flush=True)
+        assert end["camera"] == start["camera"] == "FIRST_PERSON"
+        for f in frames:
+            assert f["qinuo"]["mode"] == 2
+            assert all(abs(f[k] - start[k]) < .001 for k in ("x", "y", "z", "yaw", "pitch")), f
+        for camera, expected in (("FIRST_PERSON", 0), ("THIRD_PERSON_BACK", 4)):
+            shots = [f for f in frames if f["camera"] == camera and abs(f["viewYaw"] - start["yaw"]) > 120]
+            assert len(shots) >= 2, camera
+            distances = [sum((f["view"+k] - f["qinuo"]["eye"+k])**2 for k in "XYZ")**.5 for f in shots]
+            print(camera, len(shots), min(distances), max(distances), flush=True)
+            assert any(abs(d - expected) < .01 for d in distances)
+        assert any(f["qinuo"]["q"] > 0 for f in frames)
+        for f in json.loads((output / "pilot/states.json").read_text())["frames"]["observer"]:
+            body = next(p for p in f["observedPlayers"] if p["name"] == "MyriadPilot")
+            assert not body["invisible"] and all(abs(body[k] - start[k]) < .001 for k in ("x", "y", "z"))
+        assert all(abs(end[k] - start[k]) < .001 for k in ("x", "y", "z", "yaw", "pitch"))
+        print("PASS: remote pilot, stationary operator, Q and release", flush=True)
+
     try:
+        if args.case == "pilot":
+            pilot_check()
         if args.case in (None, "armor"):
             setup(True)
             take("focus", focus)
@@ -109,7 +158,8 @@ def main():
             scene.pose(pilot, command, .5, 36, 6)
             key("e")
             scene.wait_state(pilot, lambda st: st["qinuo"]["mode"] == 2, "Chongming takeover")
-            scene.pose(pilot, command, .5, -29, -3)
+            scene.native(pilot, kind="look", dx=-433, dy=-60)
+            scene.wait_state(pilot, lambda st: abs(st["viewYaw"] + 29) < 2, "turn turret toward target")
             sniper = take("sniper", lambda: key("q"))
             assert any(f["mode"] == 2 and f["q"] > 0 for f in sniper)
             armor = take("armor", lambda: key("r"), 34)
@@ -144,8 +194,9 @@ def main():
     finally:
         for client in clients:
             client.release_inputs()
-        for path in sorted(output.glob("*/states.json")):
-            scene_media.export(path.parent, json.loads(path.read_text(encoding="utf8")), {"formats": ["mp4"]})
+        if args.case != "pilot":
+            for path in sorted(output.glob("*/states.json")):
+                scene_media.export(path.parent, json.loads(path.read_text(encoding="utf8")), {"formats": ["mp4"]})
 
 
 if __name__ == "__main__":

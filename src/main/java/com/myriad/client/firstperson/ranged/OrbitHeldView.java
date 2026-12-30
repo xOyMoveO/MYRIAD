@@ -33,11 +33,32 @@ import net.minecraft.world.item.ItemStack;
 public final class OrbitHeldView {
     private OrbitHeldView() {}
 
+    private static boolean controlling(LivingEntity actor) {
+        if (actor == Minecraft.getInstance().player) return com.myriad.client.state.RemotePilot.locked();
+        var track = OrbitPoseTracker.peek(actor);
+        return track != null && actor.tickCount < track.controlUntil;
+    }
+
+    private static void terminal(HumanoidModel<?> model, double now, boolean reduced) {
+        // The terminal is always mounted on the left forearm, independent of dominant hand.
+        float tap = reduced ? 0 : (float) Math.pow(Math.max(0, Math.sin(now * .48)), 4);
+        model.body.xRot = .14f;
+        model.body.yRot = -.10f;
+        model.head.xRot = .49f + .035f * tap;
+        model.head.yRot = -.1f;
+        model.leftArm.setRotation(-1.24f, .43f, -.11f);
+        model.rightArm.setRotation(-1.48f + .13f * tap, -.67f, .12f);
+    }
+
     public static void pose(HumanoidModel<?> model, HumanoidRenderState state, LivingEntity actor) {
         if (actor == null || actor.isSwimming() || actor.isFallFlying() || actor.isUsingItem()) return;
         float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);
         double now = actor.tickCount + partial;
         boolean reduced = LobbyClient.reducedMotion();
+        if (controlling(actor)) {
+            terminal(model, now, reduced);
+            return;
+        }
         float motion = reduced ? 0.35f : 1.0f;
 
         if (actor == Minecraft.getInstance().player) {
@@ -435,6 +456,7 @@ public final class OrbitHeldView {
                 || !actor.isAlive()) {
             return false;
         }
+        if (controlling(actor)) return true;
         var track = OrbitPoseTracker.peek(actor);
         if (track == null) return false;
         float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);

@@ -83,6 +83,7 @@
     "client.GuiMessageMixin",
     "client.MyriadLocalPlayerMixin",
     "client.LocalLeapTravelMixin",
+    "client.RemoteTurnMixin",
     "client.MyriadHandRendererMixin",
     "client.MyriadCameraMixin",
     "client.RivetWorldRollMixin",

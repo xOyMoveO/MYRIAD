@@ -36,7 +36,7 @@ final class NeuralLink extends QinuoRework.Art {
             return;
         }
         var c=s.context(5);
-        Vec3 dir=s.p.getLookAngle();
+        Vec3 dir=s.aim();
         if (key==0 && g.qReady<=now && g.available(s)) {
             g.qReady=now+(g.id==0?60:80);
             if (g.id==0) {
@@ -54,7 +54,7 @@ final class NeuralLink extends QinuoRework.Art {
             }
         } else if (key==1 && g.wReady<=now) {
             if (g.id==0) {
-                Vec3 at=g.pos.add(c.forward(2));
+                Vec3 at=g.pos.add(s.forward(2));
                 if (!OrbitShot.clear(s,g.pos,at) || !AbilityTargeting.canStand(s.p,at.add(0,-1,0))) return;
                 if (s.base!=null) s.p.sendSystemMessage(net.minecraft.network.chat.Component.translatable("qinuo.collapse"));
                 g.move(s,at);

@@ -240,6 +240,8 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 
 使用已启动的隔离双端训练环境。执行 `python tools/mcpfabric/qinuo-combat-check.py`，依次采集伴飞集火、重明接管、合体与终焉、主炮齐射、屏障正背面与拆炮。可用 `--case armor`、`--case fort` 或 `--case counter` 单独重跑。工具通过训练界面选技能，按真实按键施放，输出到 `outputs/qinuo-383/`。每段保留双方帧、按键计数、视角序号、炮体与弹匣状态和静音合成片。结束后运行 `python tools/mcpfabric/dev-session.py down`，用 `status` 确认进程回收。
 
+用上面的 `up --mode duo --arena 3v3` 启动双端，等双方进服后执行 `python tools/mcpfabric/qinuo-combat-check.py --case pilot`。两个客户端在训练场开启切磋。主端部署双炮，接管重明后用鼠标转向，长按前进、连按侧移、切换视角、开火、施放 Q 并解除接管。核对两端采样帧中的本体位置、朝向、腕部操作姿势和炮位。结束后执行 `down`，再用 `status --passive` 检查会话。测试适配器的 `look` 只在游戏内使用有界的相对鼠标增量。
+
 
 ### 防御塔实景采集
 

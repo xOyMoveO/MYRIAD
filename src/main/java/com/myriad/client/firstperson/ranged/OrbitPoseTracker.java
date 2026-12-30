@@ -22,6 +22,7 @@ public final class OrbitPoseTracker {
     private OrbitPoseTracker() {}
 
     public static final class Track {
+        double controlUntil;
         long lastShotStart = Long.MIN_VALUE;
         int shotParity;
         int shotGun;
@@ -72,6 +73,7 @@ public final class OrbitPoseTracker {
         double armorExitTime = Double.NEGATIVE_INFINITY;
 
         public void reset() {
+            controlUntil = 0;
             lastShotStart = Long.MIN_VALUE;
             shotParity = 0;
             shotStartTime = leftArmorShotTime = rightArmorShotTime = Double.NEGATIVE_INFINITY;
@@ -351,7 +353,9 @@ public final class OrbitPoseTracker {
                 t.fortCastStart = start;
                 t.fortCastDuration = dur;
             }
+            case REMOTE_CONTROL -> t.controlUntil = start + dur;
             case RELAX -> {
+                t.controlUntil = 0;
                 t.qChargeStart = t.rChargeStart = t.fortCastStart = Double.NEGATIVE_INFINITY;
                 t.disengageStart = start;
             }

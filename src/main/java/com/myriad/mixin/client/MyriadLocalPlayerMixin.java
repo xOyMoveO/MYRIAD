@@ -1,6 +1,7 @@
 package com.myriad.mixin.client;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.state.RemotePilot;
 import com.myriad.client.state.SkillChargeClient;
 import com.myriad.client.render.FogOfWarClient;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -37,5 +38,15 @@ public abstract class MyriadLocalPlayerMixin {
     @Inject(method="tick",at=@At("TAIL"))
     private void myriad$afterMovement(CallbackInfo ci) { MyriadClient.afterPlayerTick((LocalPlayer)(Object)this); }
     @Inject(method="aiStep",at=@At(value="INVOKE",target="Lnet/minecraft/client/player/ClientInput;tick()V",shift=At.Shift.AFTER))
-    private void myriad$chargeMovement(CallbackInfo ci) { SkillChargeClient.input(((LocalPlayer)(Object)this).input); }
+    private void myriad$chargeMovement(CallbackInfo ci) {
+        var player = (LocalPlayer)(Object)this;
+        if (RemotePilot.locked()) RemotePilot.freeze(player);
+        else SkillChargeClient.input(player.input);
+    }
+
+    @Inject(method="move", at=@At("HEAD"), cancellable=true)
+    private void myriad$holdOperator(net.minecraft.world.entity.MoverType type, net.minecraft.world.phys.Vec3 delta,
+                                     CallbackInfo ci) {
+        if (type == net.minecraft.world.entity.MoverType.SELF && RemotePilot.locked()) ci.cancel();
+    }
 }
