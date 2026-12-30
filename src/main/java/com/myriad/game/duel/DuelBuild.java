@@ -204,7 +204,7 @@ public final class DuelBuild {
                 buys[i] += change;
                 if (i < choices.length) {
                     if (buys[i] < AttributeSpecializations.UNLOCK_RANK) choices[i] = 0;
-                    else if (buys[i] == AttributeSpecializations.UNLOCK_RANK && change > 0) choices[i] = 1;
+                    else if (i != 3 && buys[i] == AttributeSpecializations.UNLOCK_RANK && change > 0) choices[i] = 1;
                 }
             } else {
                 if (change > 0 && (i == 3 || i == 4)) items[7 - i] = 0;

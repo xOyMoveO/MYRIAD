@@ -130,16 +130,13 @@ public final class LobbyScreen extends PanelScreen {
         foot=height-nav-6;
         int start=left+(safe>=475?75:24);
         int desired = Math.max(87,font.width(lobby("guide")) + 14);
-        int each=Math.min(desired,(left+safe-start-3*nav-24)/5);
+        int each=Math.min(desired,(left+safe-start-3*nav-24)/4);
         place("home",ui.button(start,5,each,nav,label("current"),Kind.TAB,()->setInitialFocus(main)).selected(true));
         place("archive",ui.button(start+each,5,each,nav,lobby("guide"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new HeroArchiveScreen(this))));
         place("history",ui.button(start+each*2,5,each,nav,label("history"),Kind.TAB,MatchResultsStore::history));
         place("tutorial",ui.button(start+each*3,5,each,nav,lobby("tutorial"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new TutorialScreen(this,false))));
-        place("duel",ui.button(start+each*4,5,each,nav,com.myriad.client.duel.DuelClient.text("entry"),Kind.TAB,
-                ()->com.myriad.client.duel.DuelClient.open(this)).fitLabel())
-                .setTooltip(Tooltip.create(com.myriad.client.duel.DuelClient.text("title")));
         place("notices",ui.icon(x+w-3*nav-12,5,nav,LobbyNotices.t("notices"),"report",
                 ()->minecraft.gui.setScreen(new LobbyNotices(this))));
         place("options",ui.icon(x+w-2*nav-6,5,nav,label("settings"),"settings",
@@ -576,9 +573,7 @@ public final class LobbyScreen extends PanelScreen {
 
     /** The preview never mutates the host's arena or the retained queue ticket. */
     private static final class Modes extends PanelScreen {
-        private static final List<String> MODES = List.of("3v3", "5v5", "ai");
-        private static final Identifier CHERRY = Identifier.parse("myriad:textures/gui/lobby/map_3v3.png");
-        private static final Identifier THUNDER = Identifier.parse("myriad:textures/gui/astral/thunder.png");
+        private static final List<String> MODES = List.of("1v1", "3v3", "5v5", "ai");
         private final LobbyScreen parent;
         private String selected;
         private int left, span, top, cardW, cardH, bar;
@@ -591,33 +586,36 @@ public final class LobbyScreen extends PanelScreen {
             selected=s!=null && MODES.contains(s.arena())?s.arena():"3v3";
         }
         private static Component name(String mode) {
+            if ("1v1".equals(mode)) return com.myriad.client.duel.DuelClient.text("entry");
             return "ai".equals(mode)?lobby("ai.title"):modeName(mode);
         }
         @Override public void onClose() { minecraft.gui.setScreen(parent); }
         private boolean allowed() {
             var s=LobbyClient.snapshot();
             if(s==null || s.participant() || "disabled".equals(s.reason())) return false;
+            if(selected.equals("1v1")) return true; // DuelLobby validates each action independently.
             if(selected.equals("ai")) return LobbyClient.party().members().isEmpty();
             return selected.equals(s.arena()) && (s.position()==0 || selected.equals(s.queuedArena()));
         }
         private void open() {
             if(!allowed()) return;
-            if(selected.equals("ai")) minecraft.gui.setScreen(new AiLobbyScreen(this));
+            if(selected.equals("1v1")) com.myriad.client.duel.DuelClient.open(this);
+            else if(selected.equals("ai")) minecraft.gui.setScreen(new AiLobbyScreen(this));
             else onClose();
         }
         @Override protected void buildPanel() {
             span=Math.min(width-24, Math.min(780,height*2));
             left=(width-span)/2;
             top=Math.max(34,(height-288)/2+32);
-            cardW=(span-12)/3;
-            cardH=Math.min(164,height-top-110);
+            cardW=(span-6*(MODES.size()-1))/MODES.size();
+            cardH=Math.min(cardW+32,Math.min(190,height-top-98));
             bar=top+cardH+6;
             for(int i=0;i<MODES.size();i++) {
                 String mode=MODES.get(i);
                 int bx=left+i*(cardW+6);
-                var image=mode.equals("ai")?THUNDER:mode.equals("3v3")?CHERRY:RIFT;
+                var image=Identifier.fromNamespaceAndPath("myriad", "textures/gui/lobby/mode_" + mode + ".png");
                 boolean present=minecraft.getResourceManager().getResource(image).isPresent();
-                place(mode,new HallButton(bx,top,cardW,cardH,label("previewMode",name(mode)),false,()->{
+                place(mode,new HallButton(bx,top,cardW,cardH,mode.equals("1v1")?name(mode):label("previewMode",name(mode)),false,()->{
                     Modes.this.selected=mode;
                     updateActions();
                 }) {
@@ -627,23 +625,15 @@ public final class LobbyScreen extends PanelScreen {
                         int h=cardH-38;
                         backdrop(g,Face.CARD,current);
                         if(present) {
-                            int size=Math.min(h,cardW-6);
-                            if(mode.equals("ai")) {
-                                float v=Math.min(1,(h*16f/9)/(cardW-6));
-                                float u=Math.min(1,(cardW-6)/(h*16f/9));
-                                g.blit(image,x+3,top+3,x+cardW-3,top+h+3,(1-u)/2,(1+u)/2,(1-v)/2,(1+v)/2);
-                            } else {
-                                int w=Math.min(3*size,cardW-6);
-                                int hh=w/3;
-                                int xx=x+(cardW-w)/2, yy=top+3+(h-hh)/2;
-                                g.blit(image,xx,yy,xx+w,yy+hh,0,1,0,1);
-                            }
+                            float aspect=(cardW-6)/(float)Math.max(1,h);
+                            float u=Math.min(1,aspect), v=Math.min(1,1/aspect);
+                            g.blit(image,x+3,top+3,x+cardW-3,top+h+3,(1-u)/2,(1+u)/2,(1-v)/2,(1+v)/2);
                         } else Astral.label(g,lobby("missing_map"),x+cardW/2,top+h/2,cardW-12,1,Astral.MUTED);
                         int color=current?Astral.JADE:Astral.GOLD;
                         Astral.label(g,name(mode),x+cardW/2,top+h+13,cardW-8,1,color);
                         var state=LobbyClient.snapshot();
                         boolean host=state!=null && mode.equals(state.arena());
-                        Astral.label(g,lobby(mode.equals("ai")?"configure":host?"available":"preview_only"),
+                        Astral.label(g,mode.equals("1v1") ? com.myriad.client.duel.DuelClient.text("title") : lobby(mode.equals("ai")?"configure":host?"available":"preview_only"),
                                 x+cardW/2,top+h+26,cardW-8,1,Astral.WHITE);
                     }
                 });
@@ -666,7 +656,7 @@ public final class LobbyScreen extends PanelScreen {
             boolean train=selected.equals("training");
             enter.active=train?s!=null&&!s.participant()&&!"disabled".equals(s.reason())&&!"watching".equals(s.reason()):allowed();
             enter.setMessage(!enter.active?label("inactive"):train?lobby(s.training()?"training_controls":"train"):
-                    selected.equals("ai")?lobby("ai_fill"):label("queuePanel"));
+                    selected.equals("1v1")?lobby("open_duel"):selected.equals("ai")?lobby("ai_fill"):label("queuePanel"));
         }
         @Override public void tick() { updateActions(); }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
@@ -676,7 +666,7 @@ public final class LobbyScreen extends PanelScreen {
             var s=LobbyClient.snapshot();
             Component info=selected.equals("training")?label("detail.training"):lobby("rules."+selected);
             PolishDraw.wrapped(g,info,left+2,bar+26,span-4,22,Astral.WHITE);
-            Component status=s==null?lobby("sync"):selected.equals("training")?label("separate"):
+            Component status=s==null?lobby("sync"):selected.equals("1v1")?com.myriad.client.duel.DuelClient.text("rules"):selected.equals("training")?label("separate"):
                     selected.equals("ai")?LobbyClient.party().members().isEmpty()?lobby("ai.multi_rule_hint"):label("aiSolo"):
                     !s.arena().equals(selected)?label("hostOnly",s.arena()):!s.reason().isBlank()?lobby("reason."+s.reason()):
                     lobby("count",s.count(),s.capacity());
