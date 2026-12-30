@@ -952,6 +952,19 @@ public final class AiHeroDecisionsChecks {
                 "the observed secure cannon hit takes priority and saves the wave clear");
         var breach = snapshot(List.of(), List.of(back, minion, wave));
         suite.check(farm(breach, false).kind() == AiFarmTarget.Kind.STRUCTURE, "escort permits the exposed tower");
+        var cannon = unit("SIEGE", Faction.DESTRUCTION, 0, 2, 490);
+        var guard = unit("MELEE", Faction.GUARDIAN, 0, 2, 120);
+        var tower = unit("TOWER", Faction.DESTRUCTION, 1, 3, 4000);
+        for (var role : List.of(AiHeroPool.Role.SUPPORT, AiHeroPool.Role.BRUISER)) {
+            var pressure = snapshot(List.of(), List.of(tower, guard, cannon), role);
+            var safe = snapshot(List.of(), List.of(tower, guard, minion), role);
+            for (var frame : List.of(pressure, safe)) {
+                var pick = AiFarmTarget.choose(frame, role.isRanged() ? CharacterType.QINGLUO : CharacterType.CHIXIAO,
+                        AiDifficulty.NORMAL, Directive.PUSH_TOWER, 20, 1, false, role.isRanged() ? 15 : 3.3, 6, p -> true);
+                suite.check(pick != null && pick.kind() == (frame == pressure ? AiFarmTarget.Kind.MINION
+                        : AiFarmTarget.Kind.STRUCTURE), "save the escort from a cannon, then resume siege " + role);
+            }
+        }
         var defended = snapshot(List.of(), List.of(front, wave));
         suite.check(AiSkillPlacement.safeEngage(defended, new Vec3(4, 64, 0), false)
                 && !AiSkillPlacement.safeEngage(defended, new Vec3(8, 64, 0), false),
@@ -975,8 +988,13 @@ public final class AiHeroDecisionsChecks {
 
     private static AiObservation snapshot(List<AiObservation.AllyHeroView> allies,
             List<AiObservation.ObjectiveView> objectives) {
+        return snapshot(allies, objectives, AiHeroPool.Role.SUPPORT);
+    }
+
+    private static AiObservation snapshot(List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.ObjectiveView> objectives, AiHeroPool.Role role) {
         var origin = new Vec3(0, 64, 0);
-        var self = new AiObservation.SelfState(UUID.randomUUID(), Faction.GUARDIAN, "qingluo", AiHeroPool.Role.SUPPORT,
+        var self = new AiObservation.SelfState(UUID.randomUUID(), Faction.GUARDIAN, role.isRanged() ? "qingluo" : "chixiao", role,
                 origin, origin.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 5, 0, 0, true, false,
                 null, false, false, false, false, false, false, false, false, false, false, false,
                 new int[5], new int[]{1, 1, 1, 1, 0});

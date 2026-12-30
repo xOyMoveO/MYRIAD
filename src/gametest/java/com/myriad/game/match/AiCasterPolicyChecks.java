@@ -76,7 +76,24 @@ final class AiCasterPolicyChecks {
     }
 
     private static void artillery(AiPolicyFixture f) {
+        for (var tier : com.myriad.game.ai.AiDifficulty.values()) {
+            for (boolean mobile : new boolean[]{false, true}) {
+                var actor = f.setup("yike", mobile, 12);
+                var form = mobile ? YikeStance.ShotForm.MOBILE : YikeStance.ShotForm.FIXED;
+                f.prime(tier);
+                play(f, Stance.POKE, 60);
+                f.check(YikeStance.active(actor) && YikeStance.mobile(actor) == mobile
+                        && YikeStance.shots(actor) <= form.shells - 2, tier + " fires twice from " + form);
+                play(f, Stance.RETREAT, 3);
+                f.check(!YikeStance.active(actor), tier + " leaves " + form + " to retreat");
+            }
+        }
         var gun = f.setup("yike", false, 12);
+        PlayerDataProvider.get(gun).setCooldown("yike_rainbow_shell", 50);
+        f.prime();
+        play(f, Stance.POKE, 18);
+        f.check(!YikeStance.active(gun), "wait for first Q before deployment");
+        gun = f.setup("yike", false, 12);
         f.check(!f.obs().self().escapeReady(), "a ready prism does not give the artillery a dash");
         f.prime();
         play(f, Stance.POKE, 2);
