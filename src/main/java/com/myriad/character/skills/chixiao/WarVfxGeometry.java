@@ -175,6 +175,28 @@ public final class WarVfxGeometry {
         }
     }
 
+    /** Gouge in the facing surface, then two separated chips. Never project an attack sector. */
+    private static void lacquerStrike(WarLayers w, int cell) {
+        double snap=1-pow(1-w.t,4), trail=max(0, (w.t-.36)/.64);
+        Vec3 edge=w.side.subtract(w.up.scale(.49)).normalize();
+        Vec3 cross=w.forward.cross(edge).normalize();
+        Vec3 point=w.at.subtract(w.forward.scale(.38));
+        Vec3 center=point.add(edge.scale((snap-1)*.35+trail*.24));
+        double length=.39+.34*snap-.26*trail;
+        w.sheet(center,edge,cross,length,.24*(1-.58*w.t),WAR_HD_EDGE,cell,.99);
+        w.sheet(center.subtract(cross.scale(.064)),edge,cross.add(w.forward.scale(.64)),
+                length*.94,.22,WAR_HD_LACQUER,cell,.87*(1-trail));
+        if (w.low) return;
+        w.sheet(point,w.side,w.up,.51+.24*snap,.46+.26*snap,WAR_HD_FLAKES,cell,.98);
+        for(int sign : new int[]{-1,1}) {
+            Vec3 chip=edge.scale(sign).add(cross.scale(.68)).normalize();
+            Vec3 pos=point.add(chip.scale(.24+.41*snap)).add(w.forward.scale(.17*sign*snap))
+                    .subtract(w.up.scale(.29*w.t*w.t));
+            w.sheet(pos,chip,cross,.25*(1-trail),.073,WAR_HD_RIBBON,cell+sign,.95);
+            w.sheet(pos,chip,cross.add(w.forward),.15,.045,WAR_HD_EDGE,cell,.97*(1-trail));
+        }
+    }
+
     private static void impact(WarLayers w) {
         var p = w.p;
         int cell = w.phase(min(3, w.t * 5));
@@ -193,11 +215,7 @@ public final class WarVfxGeometry {
                 if (!w.low) w.sheet(badge, w.forward, w.up, w.r * .8, w.r, WAR_HD_FLAKES, cell, .9);
             }
         } else if (p.variant() == 0 && p.angle() == 0) {
-            // A single close contact glint, never the broad empowered cleave.
-            Vec3 edge = w.side.add(0, -.43, 0);
-            Vec3 contact = w.at.subtract(w.forward.scale(.38));
-            w.sheet(contact, edge, UP, .7, .27, WAR_HD_EDGE, cell, .98);
-            if (!w.low) w.sheet(contact, w.forward, UP, .41, .24, WAR_HD_RIBBON, cell, .89);
+            lacquerStrike(w, cell);
         } else if (p.variant() == 6 && p.angle() == UnreturningLeapSkill.EXECUTE_HIT_ANGLE) {
             for (int sign : new int[]{-1, 1}) {
                 Vec3 blade = w.side.add(0, sign * 1.3, 0).normalize().scale(w.r * .79);

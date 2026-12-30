@@ -254,6 +254,22 @@ public final class WindVfxGeometry {
                 }
             }
             case BURST -> {
+                if(p.variant()==0 && p.angle()==0) {
+                    // Two peeled feather tips follow one confirmed cut. Leave the central slit open.
+                    double t=g.progress, release=1-Math.pow(1-t,3);
+                    Vec3 hit=at.subtract(d.scale(.36));
+                    Vec3 tangent=s.add(v.scale(.52)).normalize();
+                    Vec3 normal=d.cross(tangent);
+                    cut(g,hit,tangent,normal,r*(.88+.45*release),.24*(1-.4*t),t);
+                    for (int sign : new int[]{-1,1}) {
+                        Vec3 wing=normal.scale(sign).add(tangent.scale(.47)).normalize();
+                        Vec3 tip=hit.add(wing.scale(.12+.4*release)).add(d.scale(.17*release*sign));
+                        g.frame(tip,wing,tangent,.29,.14,WIND_HD_FEATHER,(int)(t*4),.95);
+                        if(!reduced)g.frame(tip,wing,tangent.add(d.scale(sign*.49)),.40,.21,
+                                WIND_HD_FILAMENTS,(int)(t*4)+sign,.85*(1-t));
+                    }
+                    break;
+                }
                 if(p.variant()==5&&p.angle()==180){
                     foldback(g,at.subtract(d.scale(r*.63)).add(0,.045,0),d,s,r);
                     break;

@@ -15,7 +15,7 @@ public final class WarSpiritModels {
     }
 
     public static boolean flight(com.myriad.network.payload.AbilityVfxPayload p) {
-        return p.kind()==AbilityVfxGeometry.FLIGHT&&(p.theme()==8&&p.variant()==5||p.theme()==9&&p.variant()==2);
+        return p.kind()==AbilityVfxGeometry.FLIGHT&&(p.theme()==8&&p.variant()==5||p.theme()==9&&(p.variant()==2||p.variant()==0&&p.instance()>0));
     }
 
     public static boolean owns(com.myriad.network.payload.AbilityVfxPayload p) {
@@ -29,6 +29,11 @@ public final class WarSpiritModels {
 
     public static void crane(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right,double clock,boolean hollow) {
         draw(b,at,f,right,WarSpiritModelParts.CRANE,SPIRIT_HD_CRANE_MODEL,.057,.22*Math.sin(clock*.72),hollow);
+    }
+
+    /** The small moving bell uses the same bronze body as the field beacon, centred on the shot. */
+    public static void chime(AbilityMeshBuilder b, Vec3 at, Vec3 f, Vec3 right) {
+        draw(b,at.subtract(f.cross(right).scale(.12)),f,right,WarSpiritModelParts.BEACON,SPIRIT_HD_BEACON_MODEL,.028,0,false);
     }
 
     public static void beacon(AbilityMeshBuilder b,Vec3 at,Vec3 f,Vec3 right) {
