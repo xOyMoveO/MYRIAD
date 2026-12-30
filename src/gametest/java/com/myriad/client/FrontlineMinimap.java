@@ -31,7 +31,6 @@ final class FrontlineMinimap {
     private static final UUID ALLY = new UUID(7, 1);
     private record Site(int kind, float x, float z) {}
     private static int samples, enemies;
-    private static boolean separated;
     private static double error;
     private static HudGeometry.Box box;
     private static MinimapOverlay.Area area;
@@ -136,7 +135,7 @@ final class FrontlineMinimap {
         System.out.println("[frontline-map] " + layout.texture() + " static_pins=" + staticPins + " view=" + view);
     }
 
-    static void measure(Minecraft mc, int guiScale, boolean isolated) {
+    static void measure(Minecraft mc, int guiScale) {
         var window = mc.getWindow();
         if (window.getGuiScale() != guiScale) throw new AssertionError("GUI scale " + window.getGuiScale());
         var slot = HudLayoutConfig.Element.MINIMAP;
@@ -145,7 +144,6 @@ final class FrontlineMinimap {
         area = MinimapOverlay.area(MinimapClientState.snapshot(), MinimapClientState.backdrop(), 5, 5, extent, extent);
         checkArea(area);
         samples = enemies = 0;
-        separated = isolated;
         error = 0;
         System.out.println("[frontline-map] gui=" + guiScale + " box=" + box + " px_per_block="
                 + guiScale * box.scale() * (area.view().width()-1) / 292.);
@@ -156,8 +154,7 @@ final class FrontlineMinimap {
         var mc = Minecraft.getInstance();
         double time = mc.level.getGameTime() + (double) mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         if (enemy) {
-            // A displaced badge follows a leader. Compare the enemy centre only in the clear track.
-            if (!separated) return;
+            // Compact portraits stay at their projected centres, even during a crossing.
             var intel = MinimapClientState.intel();
             if (intel == null) return;
             for (var contact : intel.frame().enemies()) {
@@ -188,9 +185,9 @@ final class FrontlineMinimap {
     }
 
     static void results(int frames) {
-        System.out.printf(Locale.ROOT, "[frontline-map] ally=%d/%d separated_enemy=%d max_error_px=%.4f%n",
+        System.out.printf(Locale.ROOT, "[frontline-map] ally=%d/%d enemy=%d max_error_px=%.4f%n",
                 samples, frames, enemies, error);
-        if (samples != frames || separated && enemies != frames || !Double.isFinite(error) || error > .5)
-            throw new AssertionError("Uncrowded icon moved off its calibrated anchor");
+        if (samples != frames || enemies != frames || !Double.isFinite(error) || error > .5)
+            throw new AssertionError("Hero icon moved off its calibrated anchor");
     }
 }

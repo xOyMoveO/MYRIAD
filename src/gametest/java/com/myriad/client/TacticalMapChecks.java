@@ -4,6 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.MyriadClient;
 import com.myriad.client.render.MapLayout;
 import com.myriad.client.render.MapPalette;
+import com.myriad.client.render.MapPortraits;
+import com.myriad.client.render.MapPortraits.Form;
+import com.myriad.game.arena.MapSystem;
 import com.myriad.client.state.SignalFilter;
 import com.myriad.client.state.MapKnowledge;
 import com.myriad.client.state.MapMotion;
@@ -81,6 +84,7 @@ final class TacticalMapChecks {
         sight(a);
         motion(a);
         frontline(a, three);
+        portraitDensity(a);
         var old = new MapSignal(31, SELF, "X", 0, 10, 20, 80, new Replies(1, 0, 0, null));
         var fresh = new MapSignal(32, ALLY, "X", 0, 14, 20, 100, new Replies(0, 1, 0, null));
         var far = new MapSignal(33, ALLY, "X", 0, 18.1, 20, 100, Replies.NONE);
@@ -266,7 +270,7 @@ final class TacticalMapChecks {
         var view = MinimapViewport.fit(5, 5, 144, 144, map, true);
         var layout = MapLayout.fixed(view);
         var moving = new UUID(7, 3);
-        for (int gap : new int[]{14, 16, 18, 20, 22}) {
+        for (float scale : new float[]{.75f, 1, 1.25f}) {
             var state = new MapKnowledge();
             MapLayout.Center prior = null;
             // Reproduce the six-seat crossing at every portrait scale. A lost portrait may not
@@ -279,17 +283,21 @@ final class TacticalMapChecks {
                 state.accept(frame(100+i, 5, new MapIntelPayload.Contact(moving, "shuo", .5-dx, 27.5),
                         new MapIntelPayload.Contact(new UUID(7, 4), "hanze", 22.5, 3.5),
                         new MapIntelPayload.Contact(new UUID(7, 5), "yingxiao", 24.5, 6.5)), 100+i);
-                var pins = layout.compactPins(map, allies, state, 100+i, gap);
+                var pins = layout.compactPins(map, allies, state, 100+i);
+                var visible = MapPortraits.arrange(pins, scale);
                 var enemy = pins.get(3);
                 a.assertTrue(pins.size() == 6 && enemy.id().equals(moving)
+                        && visible.icons().size() + visible.groups().stream().mapToInt(g -> g.members().size()).sum() == 6
+                        && pins.stream().allMatch(p -> p.center().equals(layout.center(p.anchor())))
                         && enemy.anchor().equals(view.project(map, .5-dx, 27.5))
                         && (prior == null || Math.hypot(enemy.center().x()-prior.x(), enemy.center().y()-prior.y()) < 2),
-                        "Frontline moving portrait must not jump across the crowd at gap " + gap);
+                        "Frontline moving portrait must not jump across the crowd at scale " + scale);
                 prior = enemy.center();
                 if (i == 60) {
                     state.accept(frame(161, 5), 161);
-                    a.assertTrue(layout.compactPins(map, allies, state, 161, gap)
-                            .equals(layout.compactPins(map, allies, null, 161, gap)), "Lost enemies cannot move current labels");
+                    var hidden = MapPortraits.arrange(layout.compactPins(map, allies, state, 161), scale);
+                    a.assertTrue(hidden.equals(MapPortraits.arrange(layout.compactPins(map, allies, null, 161), scale)),
+                            "Lost enemies cannot affect sizes, anchors or counts");
                 }
             }
         }
@@ -313,6 +321,78 @@ final class TacticalMapChecks {
                         "Camp click resolves to the real block centre");
             }
         }
+    }
+
+    private static void portraitDensity(ClientAssertions a) {
+        var map = MinimapProjection.of(0, 0, 144, 0, 144, 144, 0, 144);
+        var view = MinimapViewport.fit(0, 0, 145, 145, map, true);
+        var layout = MapLayout.fixed(view);
+        var self = new MinimapMarker(1, 1, 72, 72, SELF);
+        var ally = new MinimapMarker(0, 1, 72, 72, ALLY);
+        var far = new MinimapMarker(0, 1, 120, 72, new UUID(3, 3));
+        var dead = new MinimapMarker(MapSystem.RESPAWNING, 1, 72, 72, new UUID(3, 4));
+        var alone = MapPortraits.arrange(layout.compactPins(map, List.of(self, far, dead), null, 0), 1);
+        a.assertTrue(alone.icons().getFirst().face() == 10 && alone.icons().get(1).face() == 8
+                && alone.icons().getLast().form() == Form.RESPAWN && alone.groups().isEmpty(),
+                "Respawn timers do not cause crowding");
+        for (int distance : new int[]{14, 8, 3, 0}) {
+            var other = new MinimapMarker(0, 1, 72 + distance, 72, new UUID(3, 5));
+            var pins = layout.compactPins(map, List.of(ally, other, far), null, 0);
+            var result = MapPortraits.arrange(pins, 1);
+            a.assertTrue(result.icons().getLast().face() == 8, "A distant hero is unaffected");
+            if (distance < 5) {
+                a.assertTrue(result.groups().size() == 1 && result.groups().getFirst().allies() == 2
+                        && result.groups().getFirst().center().x() == 72 + distance / 2f, "Only overlapping allies merge");
+            } else {
+                var icon = result.icons().getFirst();
+                a.assertTrue(result.groups().isEmpty() && (distance == 14
+                        ? icon.form() == Form.SMALL && icon.face() == 6 : icon.form() == Form.SYMBOL),
+                        "Shrink before switching to symbols");
+            }
+        }
+        var intel = new MapKnowledge();
+        var enemy = new MapIntelPayload.Contact(new UUID(4, 1), "shuo", 72, 72);
+        intel.accept(frame(100, 5, enemy, new MapIntelPayload.Contact(new UUID(4, 2), "hanze", 73, 72)), 100);
+        var group = List.of(self, ally, dead, far);
+        for (int yaw = 0; yaw < 360; yaw += 15) {
+            var rotated = MapLayout.facing(view, map, yaw);
+            var pins = rotated.compactPins(map, group, intel, 100);
+            var result = MapPortraits.arrange(pins, 1);
+            a.assertTrue(result.icons().getFirst().form() == Form.ARROW
+                    && result.icons().getFirst().pin().center().equals(rotated.center(pins.getFirst().anchor()))
+                    && result.groups().size() == 1 && result.groups().getFirst().allies() == 1
+                    && result.groups().getFirst().enemies() == 2, "Mixed count excludes self and respawn at yaw " + yaw);
+        }
+        intel.accept(frame(105, 5, enemy), 105);
+        var contact = MapPortraits.arrange(layout.compactPins(map, List.of(self), intel, 105), 1);
+        a.assertTrue(contact.icons().getFirst().form() == Form.ARROW && contact.groups().getFirst().enemies() == 1,
+                "Even a single enemy behind the arrow remains visible");
+        intel.accept(frame(110, 5), 110);
+        var restored = MapPortraits.arrange(layout.compactPins(map, List.of(self), intel, 110), 1);
+        a.assertTrue(!intel.memory(110).isEmpty() && restored.icons().getFirst().face() == 10 && restored.groups().isEmpty(),
+                "Memory cannot hold the self arrow in crowded mode");
+        var team = new java.util.ArrayList<MinimapMarker>();
+        team.add(self);
+        var enemies = new MapIntelPayload.Contact[5];
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) team.add(new MinimapMarker(0, 1, 72, 72, new UUID(5, i)));
+            enemies[i] = new MapIntelPayload.Contact(new UUID(6, i), "shuo", 72, 72);
+        }
+        intel.accept(frame(115, 5, enemies), 115);
+        for (float scale : new float[]{.75f, 1, 1.25f}) {
+            var ten = MapPortraits.arrange(layout.compactPins(map, team, intel, 115), scale);
+            a.assertTrue(ten.icons().size() == 1 && ten.icons().getFirst().form() == Form.ARROW
+                    && ten.groups().size() == 1 && ten.groups().getFirst().allies() == 4
+                    && ten.groups().getFirst().enemies() == 5, "Ten contacts at one pixel count each non-self seat once");
+            var normal = MapPortraits.arrange(layout.compactPins(map, List.of(self, far), null, 0), scale);
+            a.assertTrue(normal.icons().getFirst().face() == 2 * Math.round(4 * scale) + 2
+                    && normal.icons().getLast().face() == 2 * Math.round(4 * scale), "Respect portrait scale " + scale);
+        }
+        var line = List.of(ally, new MinimapMarker(0, 1, 76, 72, new UUID(3, 6)),
+                new MinimapMarker(0, 1, 80, 72, new UUID(3, 7)));
+        var chain = MapPortraits.arrange(layout.compactPins(map, line, null, 0), 1);
+        a.assertTrue(chain.groups().size() == 1 && chain.groups().getFirst().allies() == 2
+                && chain.icons().getFirst().form() == Form.SYMBOL, "No transitive merging down a lane");
     }
 
     private static void motion(ClientAssertions a) {

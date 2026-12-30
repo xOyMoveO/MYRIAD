@@ -183,6 +183,7 @@ public final class MinimapOverlay {
         if (data.sightSession() > 0) FOG.draw(gui, view, intel, Option.MAP_LOW.on());
         gui.pose().popMatrix();
         var labels = compact ? layout.new Labels() : null;
+        var portraits = compact ? MapDetails.resident(data, area, layout, labels, intel) : null;
         var camps = layout.campPins(projection, data.markers());
         // Anonymous minions never borrow another unit’s history. Facilities and portraits stay above the wave.
         for (int layer = 0; layer < 3; layer++) for (var marker : data.markers()) {
@@ -206,7 +207,7 @@ public final class MinimapOverlay {
             gui.pose().popMatrix();
         }
         if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel, labels, camps);
-        else for (var marker : data.markers()) {
+        else if (!compact) for (var marker : data.markers()) {
             if (marker.kind() > 1) continue;
             var anchor = view.project(projection, marker.x(), marker.z());
             if (anchor != null) renderMarker(gui, marker, projection, anchor.x(view), anchor.y(view), width, height);
@@ -237,6 +238,7 @@ public final class MinimapOverlay {
                 gui.text(font, label, tx, ty, 0xFF95F9DF);
             }
         }
+        if (compact) MapDetails.drawResident(gui, font, area, layout, labels, intel, portraits);
         if (enlarged && TeamSignalClient.available()) {
             if (eye != null) {
                 if (!projection.equals(pointer)) {
@@ -349,11 +351,23 @@ public final class MinimapOverlay {
         double dx = direction[0], dy = direction[1];
         direction[0] = dx*Math.cos(angle) - dy*Math.sin(angle);
         direction[1] = dx*Math.sin(angle) + dy*Math.cos(angle);
-        double offset = (face * .5 + 2.5) / Math.max(Math.abs(direction[0]), Math.abs(direction[1]));
+        // A crowded self marker is the arrow itself. Its centre stays on the projected position.
+        double offset = face == 0 ? 0 : (face * .5 + 2.5) / Math.max(Math.abs(direction[0]), Math.abs(direction[1]));
         gui.pose().pushMatrix();
         gui.pose().translate((float) (x + direction[0] * offset), (float) (y + direction[1] * offset));
         gui.pose().rotate((float) Math.atan2(-direction[0], direction[1]));
         int outline = 0xFF10151A;
+        if (face == 0) {
+            gui.fill(-4, -4, 4, 0, outline);
+            gui.fill(-3, 0, 3, 2, outline);
+            gui.fill(-2, 2, 2, 4, outline);
+            gui.fill(-3, -3, 3, 0, color);
+            gui.fill(-2, 0, 2, 2, color);
+            gui.fill(-1, 2, 1, 4, color);
+            gui.fill(-1, -3, 1, -1, outline);
+            gui.pose().popMatrix();
+            return;
+        }
         int span = marker.kind() == 1 ? 3 : 2;
         gui.fill(-span - 1, 0, span + 1, 2, outline);
         gui.fill(-span, 2, span, 3, outline);
@@ -436,7 +450,7 @@ public final class MinimapOverlay {
         }
     }
 
-    private static void renderPlayerFace(GuiGraphicsExtractor gui, NetworkSetup.MinimapMarker marker,
+    static void renderPlayerFace(GuiGraphicsExtractor gui, NetworkSetup.MinimapMarker marker,
             int centerX, int centerY, int size, int color, boolean self) {
         int x = centerX - size / 2;
         int y = centerY - size / 2;

@@ -15,6 +15,8 @@ import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;
 import com.myriad.network.payload.MapIntelPayload;
 import com.myriad.network.payload.TeamStatusPayload.Member;
 import com.myriad.network.payload.TeamStatusPayload.UltState;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -23,7 +25,8 @@ import net.minecraft.network.chat.Component;
 
 /** The only inputs are the server's map, team and personal HUD snapshots. */
 public final class MapDetails {
-    private static final int GOLD = 0xFFFFDC7C, DIM = 0xFFBBC9D0;
+    private static final int GOLD = 0xFFFFDC7C, DIM = 0xFFBBC9D0, LOW = 0xFFFFAD54;
+    private static final int COUNT_WIDTH = 12;
     private MapDetails() {}
 
     static void layers(GuiGraphicsExtractor g, Font font, MinimapSnapshotPayload data, MinimapOverlay.Area area,
@@ -31,12 +34,6 @@ public final class MapDetails {
         boolean compact = labels != null;
         var view = area.view();
         long now = Minecraft.getInstance().level.getGameTime();
-        float scale = Option.MAP_PORTRAITS.value() / 100f;
-        double time = now + (double) Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        var pins = compact
-                ? layout.compactPins(area.projection(), data.markers(), intel, time, 2 * Math.round(7 * scale) + 4)
-                : layout.pins(area.projection(), data.markers(), intel == null ? null : intel.frame());
-        if (compact) for (var pin : pins) labels.reserve(pin.center(), Math.round(7*scale)+3);
         if (Option.MAP_TIMERS.on()) for (var m : data.markers()) {
             if (m.kind() != MinimapMarker.CAMP && m.kind() != MinimapMarker.BOSS) continue;
             var p = view.project(area.projection(), m.x(), m.z());
@@ -89,6 +86,9 @@ public final class MapDetails {
                 g.text(font, "?", pos.x() - 2, pos.y() - 4, alpha << 24 | 0xBBC9D0);
             }
         }
+        if (compact) return;
+        float scale = Option.MAP_PORTRAITS.value() / 100f;
+        var pins = layout.pins(area.projection(), data.markers(), intel == null ? null : intel.frame());
         for (var pin : pins) {
             var p = layout.pixel(pin.anchor());
             if (!p.equals(pin.pixel())) MinimapOverlay.drawLine(g, p.x(), p.y(), pin.pixel().x(), pin.pixel().y(), 1, 0xBFD5DFE4);
@@ -96,13 +96,124 @@ public final class MapDetails {
         for (var pin : pins.reversed()) {
             g.pose().pushMatrix();
             g.pose().translate(pin.center().x(), pin.center().y());
-            drawPin(g, font, area, layout, intel, pin, Math.round((compact ? 7 : 5) * scale));
+            drawPin(g, font, area, layout, intel, pin, Math.round(5 * scale), null);
             g.pose().popMatrix();
         }
     }
 
+    private record Count(MapPortraits.Group group, MapLayout.Pixel position, int width) {}
+    record Resident(List<MapPortraits.Icon> icons, List<Count> counts, boolean skins) {}
+
+    // Reserve hero positions first, then paint them above camp timers and signal leaders.
+    static Resident resident(MinimapSnapshotPayload data, MinimapOverlay.Area area, MapLayout layout,
+            MapLayout.Labels labels, MapKnowledge intel) {
+        boolean skins = data.sightSession() == 0;
+        List<MapLayout.Pin> pins;
+        if (skins) {
+            // The HUD editor uses sample skin markers, never live contacts or movement history.
+            pins = layout.skinPins(area.projection(), data.markers());
+        } else {
+            var mc = Minecraft.getInstance();
+            double time = mc.level.getGameTime() + (double) mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            pins = layout.compactPins(area.projection(), data.markers(), intel, time);
+        }
+        var portraits = MapPortraits.arrange(pins, Option.MAP_PORTRAITS.value() / 100f);
+        for (var icon : portraits.icons()) {
+            if (icon.form() != MapPortraits.Form.RESPAWN) labels.reserve(icon.pin().center(), icon.radius());
+        }
+        var counts = new ArrayList<Count>(portraits.groups().size());
+        for (var group : portraits.groups()) {
+            int width = group.allies() > 0 && group.enemies() > 0 ? COUNT_WIDTH * 2 : COUNT_WIDTH;
+            counts.add(new Count(group, labels.place(group.center(), width / 2 + 1, 5).rounded(), width));
+        }
+        return new Resident(portraits.icons(), counts, skins);
+    }
+
+    static void drawResident(GuiGraphicsExtractor g, Font font, MinimapOverlay.Area area, MapLayout layout,
+            MapLayout.Labels labels, MapKnowledge intel, Resident portraits) {
+        boolean skins = portraits.skins();
+        drawCounts(g, font, intel, portraits);
+        // The local marker is first in compactPins, so it is painted last.
+        for (var icon : portraits.icons().reversed()) {
+            var pin = icon.pin();
+            var m = pin.ally();
+            var view = area.view();
+            var pos = icon.form() == MapPortraits.Form.RESPAWN ? labels.place(pin.center(), icon.radius()) : pin.center();
+            g.pose().pushMatrix();
+            g.pose().translate(pos.x(), pos.y());
+            switch (icon.form()) {
+                case ARROW -> MinimapOverlay.renderHeading(g, area.projection(), m, 0, 0, 0,
+                        view.width(), view.height(), GOLD, layout.angle(), pin.yaw());
+                case SYMBOL -> {
+                    int color = MapPalette.side(m == null ? 3 - intel.frame().faction() : m.factionId());
+                    g.fill(-3, -3, 4, 4, 0xFF050F19);
+                    symbol(g, 0, 0, color, m == null, !skins && lowHealth(member(pin)));
+                }
+                case RESPAWN, SMALL, PORTRAIT -> {
+                    if (skins) {
+                        boolean self = m.kind() == 1;
+                        int color = self ? GOLD : MapPalette.side(m.factionId());
+                        MinimapOverlay.renderPlayerFace(g, m, 0, 0, icon.face(), color, self);
+                        if (icon.form() == MapPortraits.Form.PORTRAIT)
+                            MinimapOverlay.renderHeading(g, area.projection(), m, 0, 0, icon.face(),
+                                    view.width(), view.height(), color, layout.angle(), pin.yaw());
+                    } else drawPin(g, font, area, layout, intel, pin, icon.face()/2 + 1, icon.form());
+                }
+            }
+            g.pose().popMatrix();
+        }
+    }
+
+    private static void drawCounts(GuiGraphicsExtractor g, Font font, MapKnowledge intel, Resident portraits) {
+        for (var count : portraits.counts()) {
+            var group = count.group();
+            int width = count.width();
+            var anchor = group.center().rounded();
+            var pos = count.position();
+            if (!pos.equals(anchor)) {
+                MinimapOverlay.drawLine(g, anchor.x(), anchor.y(), pos.x(), pos.y(), 1, DIM);
+                g.fill(anchor.x()-1, anchor.y()-1, anchor.x()+2, anchor.y()+2, DIM);
+            }
+            int x = pos.x() - width / 2, y = pos.y();
+            g.fill(x-1, y-4, x+width+1, y+4, 0xFF050F19);
+            if (group.allies() > 0) {
+                var ally = group.members().stream().filter(p -> p.ally() != null).findFirst().orElseThrow().ally();
+                boolean low = !portraits.skins() && group.members().stream().anyMatch(p -> lowHealth(member(p)));
+                count(g, font, x, y, group.allies(), MapPalette.side(ally.factionId()), false, low);
+            }
+            if (group.enemies() > 0)
+                count(g, font, x+width-COUNT_WIDTH, y, group.enemies(), MapPalette.side(3-intel.frame().faction()), true, false);
+        }
+    }
+
+    private static boolean lowHealth(Member member) {
+        return Option.MAP_HEALTH.on() && member != null && member.health() > 0 && member.health() < member.maxHealth() * .25;
+    }
+
+    private static void count(GuiGraphicsExtractor g, Font font, int x, int y, int n, int color, boolean enemy, boolean low) {
+        symbol(g, x+2, y, color, enemy, low);
+        g.pose().pushMatrix();
+        g.pose().translate(x+6, y-3);
+        g.pose().scale(.75f);
+        g.text(font, Integer.toString(n), 0, 0, 0xFFFFFFFF, false);
+        g.pose().popMatrix();
+    }
+
+    private static void symbol(GuiGraphicsExtractor g, int x, int y, int color, boolean enemy, boolean low) {
+        if (enemy) {
+            g.fill(x-2, y-2, x+3, y, color);
+            g.fill(x-1, y, x+2, y+1, color);
+            g.fill(x, y+1, x+1, y+2, color);
+        } else {
+            // A light top edge distinguishes friendly heroes from the solid minion squares.
+            g.fill(x-2, y-2, x+3, y+3, color);
+            g.fill(x-1, y-2, x+2, y-1, 0xFFFFFFFF);
+            if (low) g.fill(x-2, y+1, x+3, y+3, LOW);
+        }
+    }
+
     private static void drawPin(GuiGraphicsExtractor g, Font font, MinimapOverlay.Area area,
-            MapLayout layout, MapKnowledge intel, MapLayout.Pin pin, int radius) {
+            MapLayout layout, MapKnowledge intel, MapLayout.Pin pin, int radius, MapPortraits.Form form) {
         var m = pin.ally();
         var member = member(pin);
         boolean self = m != null && m.playerId().equals(Minecraft.getInstance().player.getUUID());
@@ -116,16 +227,23 @@ public final class MapDetails {
                 : member == null ? "" : member.characterId();
         int side = m == null ? 3 - intel.frame().faction() : m.factionId();
         int color = self ? GOLD : MapPalette.side(side);
-        int r = self ? radius + 1 : radius;
-        g.fill(-r-2, -r-2, r+2, r+2, 0xFF050F19);
-        int frame = self ? r+1 : r;
+        boolean compact = form != null, small = form == MapPortraits.Form.SMALL;
+        int r = self && !compact ? radius + 1 : radius;
+        int outer = compact ? r+1 : r+2;
+        if (!small) g.fill(-outer, -outer, outer, outer, 0xFF050F19);
+        int frame = self && !compact ? r+1 : r;
         g.fill(-frame, -frame, frame, frame, color);
         if (!CharacterPortrait.draw(g, CharacterType.byId(role), 1-r, 1-r, 2*r-2, 1))
             g.centeredText(font, "?", 0, -4, DIM);
         if (m == null) {
             // Side tabs remain distinguishable with identical custom colors.
-            g.fill(-r-2, -3, 1-r, 3, color);
-            g.fill(r-1, -3, r+2, 3, color);
+            int tab = compact ? 2 : 3;
+            g.fill(-outer, -tab, 1-r, tab, color);
+            g.fill(r-1, -tab, outer, tab, color);
+            return;
+        }
+        if (small) {
+            if (lowHealth(member)) g.fill(-r, r-1, r, r+1, LOW);
             return;
         }
         if (member != null && member.maxHealth() > 0 && member.health() > 0) {
@@ -141,7 +259,7 @@ public final class MapDetails {
     /** Clockwise perimeter. Keep team color and health outside the portrait itself. */
     private static void health(GuiGraphicsExtractor g, int r, double ratio) {
         int left = (int)Math.ceil(Math.min(1, ratio) * 8*r);
-        int color = ratio < .25 ? 0xFFFFAD54 : 0xFF80EBC2;
+        int color = ratio < .25 ? LOW : 0xFF80EBC2;
         int edge = r*2;
         g.fill(-r, -r, Math.min(r, left-r), 1-r, color);
         if ((left -= edge) > 0) g.fill(r-1, -r, r, Math.min(r, left-r), color);
