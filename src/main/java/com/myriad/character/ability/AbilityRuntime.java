@@ -645,6 +645,15 @@ public final class AbilityRuntime {
         if (!controlBreak && inputRecoveryRemaining(p, skill) > 0) return false;
         return resourceFailure(c) == null;
     }
+    /** Movement already in flight must not displace a stationary caster. A new impulse takes priority. */
+    public static boolean locksWindupMovement(ServerPlayer player) {
+        Owner owner = OWNERS.get(player.getUUID());
+        return owner != null && owner.player == player && owner.level == player.level()
+                && owner.channelOrigin != null && owner.channelUntil > DuelClock.now(player)
+                && owner.dashGuard == null && SkillChargeSystem.active(player)
+                && KnockbackBuffer.impulseToken(player) == owner.channelImpulse;
+    }
+
     /** Ignore coordinates until the owner has consumed the server's terminal sample. */
     public static boolean ownsLeapPosition(ServerPlayer player) {
         Owner owner = OWNERS.get(player.getUUID());

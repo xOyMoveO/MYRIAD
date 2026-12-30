@@ -13,6 +13,7 @@ import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -36,6 +37,7 @@ public final class AbilityContractChecks {
         try{
             for(int i=0;i<26;i++){
                 var f=fixture(h,i);fixtures.add(f);var p=f.player;var d=PlayerDataProvider.get(p);
+                if (i == 3) p.setPos(f.origin.add(0, .5, 0));
                 if(i==25){
                     AbilityRuntime.request(p,d,f.skill,4);
                     f.point=AbilityRuntime.context(p,f.skill).point(14);AbilityRuntime.confirm(p);
@@ -88,7 +90,12 @@ public final class AbilityContractChecks {
                             case 1->d.setMana(0);
                             case 2->d.setBuff("g1_stun",20);
                             case 4->SilenceSystem.apply(p,20);
-                            case 5->KnockbackBuffer.apply(p,new Vec3(.5,.2,0));
+                            case 5->{
+                                var push = new Vec3(.5, .2, 0);
+                                KnockbackBuffer.apply(p, push);
+                                p.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(f.origin.add(push), false, false));
+                                h.assertTrue(p.position().equals(f.origin.add(push)), "A new knockback overrides the stationary lock");
+                            }
                             case 6->AbilityRuntime.cancel(p);
                             case 7->d.setCharacterId("hanze");
                             case 8->p.setHealth(0);
@@ -108,6 +115,16 @@ public final class AbilityContractChecks {
                         if(i==0&&elapsed==3)ActionTime.remove(p.getUUID(),p.getUUID(),"strong");
                         if(i==0&&elapsed==4)ActionTime.remove(p.getUUID(),p.getUUID(),"weak");
                         if(i==17&&elapsed==5)ActionTime.remove(p.getUUID(),p.getUUID(),"windup");
+                        if (elapsed == 1 && (i == 0 || i == 17)) {
+                            // A sprint packet sent before the client receives the stationary charge lock.
+                            p.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(f.origin.add(0, 0, 1), true, false));
+                            h.assertTrue(p.position().equals(f.origin) && SkillChargeSystem.active(p),
+                                    "Late movement cannot move or interrupt " + f.skill.getId());
+                        }
+                        if (elapsed == 1 && i == 3) {
+                            p.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(f.origin, true, false));
+                            h.assertTrue(p.position().equals(f.origin), "A stationary cast allows landing while rooted");
+                        }
                         if(i==14&&AbilityRuntime.moving(p))p.move(MoverType.SELF,
                                 AbilityTargeting.clampPrediction(p.position(),f.origin.add(0,0,9),p.getDeltaMovement()));
                         if(i==24&&elapsed==1){
