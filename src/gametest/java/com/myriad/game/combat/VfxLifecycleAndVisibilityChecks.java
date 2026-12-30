@@ -113,6 +113,20 @@ public final class VfxLifecycleAndVisibilityChecks {
                             "Receipt order and render count must not advance a renewal");
                 }
                 h.assertTrue(AbilityVisualLifetime.expired(packet,130), "No lifetime extension");
+                for (int kind : new int[]{AbilityVfxGeometry.FLIGHT, AbilityVfxGeometry.ARC,
+                        AbilityVfxGeometry.TRAIL, AbilityVfxGeometry.BURST}) {
+                    var shot = new AbilityVfxPayload(1,-1,theme,2,kind,start,start.add(0,0,1),1,0,7,120,false);
+                    for (int frame=0; frame<fps*7/20; frame++) {
+                        double t = frame*20.0/fps;
+                        var tick = (int)t;
+                        float partial = (float)(t-tick);
+                        float rendered = AbilityVisualLifetime.visualAge(shot,120+tick,partial,tick);
+                        h.assertTrue(Math.abs(rendered-t)<.0001
+                                        && rendered==AbilityVisualLifetime.visualAge(shot,120+tick,partial,tick),
+                                "Fresh particles interpolate from interval zero and never advance per render");
+                    }
+                    h.assertTrue(AbilityVisualLifetime.expired(shot,127), "No extra tail tick");
+                }
             }
         }
         var nextBeam = new AbilityVfxPayload(1,-1,9,3,AbilityVfxGeometry.BEAM,

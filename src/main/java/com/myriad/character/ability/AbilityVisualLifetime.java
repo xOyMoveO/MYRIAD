@@ -68,7 +68,10 @@ public final class AbilityVisualLifetime {
             case AbilityVfxGeometry.SEAL, AbilityVfxGeometry.PILLAR, AbilityVfxGeometry.SHIELD,
                     AbilityVfxGeometry.CHARGE, AbilityVfxGeometry.BEAM, AbilityVfxGeometry.WALL ->
                     Math.clamp(now - p.started() + partial, 0f, Math.nextDown((float)p.life()));
-            default -> Math.max(0, particleAge - 1 + partial);
+            // ParticleEngine.tick admits queued particles *after* ticking each group.
+            // Age zero is already the first rendered interval. Subtracting another tick
+            // freezes its entire first interval and leaves the tail cut off at expiry.
+            default -> Math.max(0, particleAge + partial);
         };
     }
 
