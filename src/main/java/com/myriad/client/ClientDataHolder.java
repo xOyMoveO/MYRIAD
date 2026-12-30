@@ -153,6 +153,7 @@ public final class ClientDataHolder {
         com.myriad.client.firstperson.dagger.ShadowDaggerView.reset();
         com.myriad.client.firstperson.blade.ThunderBladeView.reset();
         com.myriad.client.firstperson.ranged.KehengView.reset();
+        com.myriad.client.firstperson.ranged.KehengHeldView.reset();
         com.myriad.client.firstperson.ranged.YikeWeaponView.reset();
         com.myriad.client.firstperson.ranged.LuoxiaBowView.reset();
         com.myriad.client.firstperson.heavy.FlameDaoView.reset();

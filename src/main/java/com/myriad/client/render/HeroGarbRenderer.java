@@ -2694,9 +2694,13 @@ public final class HeroGarbRenderer {
         kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
 
         // Dynamic Broken ~240° Precision Brass Timing Arc + Independently Escapement-Ticking Needle Hand!
-        boolean highChrono = follow || grazeReady || theftFx || f.ultWeight() > 0.10f || f.guardWeight() > 0.10f;
+        var poseGarb = com.myriad.client.firstperson.ranged.KehengRapierPoseTracker.sampleGarb(
+                p, f.clock() - (float) Math.floor(f.clock()));
+        boolean highChrono = follow || grazeReady || theftFx || f.ultWeight() > 0.10f || f.guardWeight() > 0.10f
+                || poseGarb.ultWeight() > 0.10f || poseGarb.chronoPulse() > 0.35f;
         float bob = reduced ? 0f : 0.32f * (float) Math.sin(t * 0.14f);
-        float arcScale = 0.96f + 0.04f * marks + (highChrono ? 0.10f : 0f) + 0.08f * f.chargeWeight();
+        float arcScale = 0.96f + 0.04f * marks + (highChrono ? 0.10f : 0f)
+                + 0.08f * Math.max(f.chargeWeight(), poseGarb.chargeLock());
         float arcRoll = reduced
                 ? marks * 0.22f
                 : escapementStep(t * 0.06f) * 0.14f + 0.08f * f.turn();
@@ -2706,9 +2710,10 @@ public final class HeroGarbRenderer {
         // True watchmaker escapement needle: crisp discrete ratchet ticks accelerating with marks/theft/ult,
         // locking razor-upright when charging Final Penetration (R-B)!
         float tickFreq = 0.10f + 0.045f * marks + (theftFx || follow ? 0.12f : 0f)
-                + (grazeReady ? 0.08f : 0f) + 0.14f * Math.max(f.ultWeight(), f.guardWeight());
+                + (grazeReady ? 0.08f : 0f) + 0.14f * Math.max(Math.max(f.ultWeight(), f.guardWeight()), poseGarb.ultWeight())
+                + 0.10f * poseGarb.chronoPulse();
         float tickPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, f.clock() - (float) Math.floor(f.clock()), tickFreq);
-        float handRoll = f.chargeWeight() > 0.20f
+        float handRoll = Math.max(f.chargeWeight(), poseGarb.chargeLock()) > 0.20f
                 ? 0f
                 : reduced ? (marks * 0.52f + (follow ? 1.04f : 0f))
                 : escapementStep(tickPhase) * ((float) Math.PI / 6f); // 30° crisp horological notch per beat!
@@ -2720,9 +2725,8 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        float coatPitch = 0.06f + motion * (0.44f * f.runBlend() + 0.30f * f.dashWeight()
-                + 0.20f * f.stop() + 0.14f * f.land() + 0.14f * f.swingPulse()
-                + 0.03f * (float) Math.sin(t * 0.18));
+        float coatPitch = computeKehengCoatPitch(f.runBlend(), f.dashWeight(), f.stop(), f.land(), f.swingPulse(),
+                poseGarb.dashBias(), poseGarb.coatLift(), t, motion);
         float coatRoll = motion * (-f.capeLag() * 0.26f);
         kit.part(model.body, "coat", 0f, 9.25f, 2.25f, coatPitch, 0f, coatRoll, 1f, 1f);
 
@@ -2731,6 +2735,16 @@ public final class HeroGarbRenderer {
                     kehengDynamicQuads(f, marks, follow, grazeReady, theftFx, captured, arcRoll, handRoll, bob, reduced),
                     stack, out);
         }
+    }
+
+    /** Pure-math rear coat pitch for Keheng; keeps swallowtail hem strictly >= 0.08 rad rearward to avoid leg clipping. */
+    public static float computeKehengCoatPitch(
+            float runBlend, float dashWeight, float stop, float land, float swingPulse,
+            float poseDashBias, float poseCoatLift, float clock, float motion) {
+        float wave = 0.025f * (float) Math.sin(clock * 0.18f);
+        float pitch = 0.10f + motion * (0.44f * runBlend + 0.30f * Math.max(dashWeight, poseDashBias)
+                + 0.20f * stop + 0.14f * land + 0.14f * swingPulse + poseCoatLift + wave);
+        return Math.clamp(pitch, 0.08f, 0.98f);
     }
 
     /** Pure-math chronometric vernier light-arcs, 3 Time-Mark ticks, frozen echo shards, and needle streaks for Keheng. */

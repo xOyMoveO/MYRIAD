@@ -210,4 +210,222 @@ public final class KehengRapierPose {
     public static Vector3f gripPosition(Matrix4f wrist) {
         return wrist.transformPosition(new Vector3f());
     }
+
+    // =========================================================================
+    // Extended ADR 0009 first-person kinematics: sprint low-carry, true draw-equip,
+    // and full-kit skill poses driven by KehengRapierPoseTracker.
+    // =========================================================================
+
+    public static final double DRAW_DURATION = 5.5;
+
+    public record SkillOverlay(
+            float dx, float dy, float dz,
+            float axisX, float axisY, float axisZ,
+            float rollRad, float bladeRollDeltaRad, float support) {
+        public static final SkillOverlay ZERO = new SkillOverlay(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+
+        public SkillOverlay scale(float w) {
+            return new SkillOverlay(dx * w, dy * w, dz * w, axisX * w, axisY * w, axisZ * w,
+                    rollRad * w, bladeRollDeltaRad * w, support * w);
+        }
+
+        public SkillOverlay lerp(SkillOverlay b, float t) {
+            float u = Math.clamp(t, 0f, 1f);
+            return new SkillOverlay(
+                    dx + (b.dx - dx) * u,
+                    dy + (b.dy - dy) * u,
+                    dz + (b.dz - dz) * u,
+                    axisX + (b.axisX - axisX) * u,
+                    axisY + (b.axisY - axisY) * u,
+                    axisZ + (b.axisZ - axisZ) * u,
+                    rollRad + (b.rollRad - rollRad) * u,
+                    bladeRollDeltaRad + (b.bladeRollDeltaRad - bladeRollDeltaRad) * u,
+                    support + (b.support - support) * u);
+        }
+    }
+
+    public record FirstPersonFrame(Matrix4f wrist, Matrix4f item, Vector3f palm, float supportWeight) {}
+
+    /**
+     * Pure-math equip raise envelope: only eases on an actual slot/arm/owner/world switch,
+     * never on vanilla attack/use cooldown recovery (preventing post-attack sinking &amp; float-up).
+     */
+    public static float computeDrawEquip(double now, double startTick, float initialDrop, boolean active) {
+        if (active || !Double.isFinite(startTick) || initialDrop <= 1e-4f) return 0f;
+        double age = now - startTick;
+        if (age < 0.0) return Math.clamp(initialDrop, 0f, 1f);
+        if (age >= DRAW_DURATION) return 0f;
+        double u = age / DRAW_DURATION;
+        double eased = u * u * (3.0 - 2.0 * u);
+        return (float) (Math.clamp(initialDrop, 0f, 1f) * (1.0 - eased));
+    }
+
+    /** Pure-math skill overlay authored in right-hand camera space (+X right, +Y up, -Z forward). */
+    public static SkillOverlay sampleSkillOverlay(KehengRapierPoseTracker.Action action, double p, double clock, boolean reduced) {
+        double u = Math.clamp(p, 0.0, 1.0);
+        return switch (action) {
+            case Q_WINDUP -> {
+                float w = (float) KehengRapierPoseTracker.smooth(u / 0.55);
+                yield new SkillOverlay(0.05f, -0.06f, 0.14f, 0.08f, -0.10f, 0.02f, -0.20f, -0.14f, 0.36f).scale(w);
+            }
+            case Q_THRUST -> threeBeatSkill(
+                    new SkillOverlay(0.04f, -0.05f, 0.12f, 0.06f, -0.08f, 0.02f, -0.16f, -0.10f, 0.34f),
+                    new SkillOverlay(-0.15f, 0.04f, -0.38f, -0.16f, -0.14f, 0.00f, 0.12f, 0.14f, 0.28f),
+                    u, 0.16, 0.56);
+            case Q_CALIBRATE -> threeBeatSkill(
+                    new SkillOverlay(0.02f, 0.04f, -0.04f, 0.06f, 0.14f, 0.06f, -0.24f, 0.38f, 0.22f),
+                    new SkillOverlay(0.06f, -0.04f, -0.02f, 0.12f, 0.08f, 0.04f, -0.40f, 0.62f, 0.16f),
+                    u, 0.24, 0.58);
+            case W_STEP -> {
+                float env = (float) (KehengRapierPoseTracker.smooth(u / 0.20)
+                        * (1.0 - KehengRapierPoseTracker.smooth((u - 0.68) / 0.32)));
+                yield new SkillOverlay(0.16f, -0.14f, 0.16f, -0.26f, -0.22f, 0.08f, -0.36f, -0.22f, 0.12f).scale(env);
+            }
+            case W_RELAX -> new SkillOverlay(0.08f, -0.06f, 0.06f, -0.10f, -0.08f, 0.04f, -0.16f, -0.10f, 0.08f)
+                    .scale((float) (1.0 - KehengRapierPoseTracker.smooth(u)));
+            case EA_AIM -> {
+                float w = (float) KehengRapierPoseTracker.smooth(Math.min(1.0, u / 0.22));
+                yield new SkillOverlay(-0.04f, -0.07f, -0.06f, 0.06f, -0.12f, 0.02f, 0.14f, -0.12f, 0.54f).scale(w);
+            }
+            case EA_BOUNDARY -> threeBeatSkill(
+                    new SkillOverlay(0.05f, 0.09f, 0.05f, 0.16f, 0.24f, 0.08f, -0.26f, -0.22f, 0.64f),
+                    new SkillOverlay(-0.13f, -0.16f, -0.22f, -0.20f, -0.30f, 0.08f, 0.36f, 0.40f, 0.86f),
+                    u, 0.20, 0.56);
+            case EB_WINDUP -> {
+                float w = (float) KehengRapierPoseTracker.smooth(u / 0.50);
+                yield new SkillOverlay(-0.05f, 0.10f, 0.02f, 0.12f, 0.38f, 0.18f, -0.22f, 0.28f, 0.58f).scale(w);
+            }
+            case EB_CLOSE -> threeBeatSkill(
+                    new SkillOverlay(-0.04f, 0.08f, -0.04f, 0.10f, 0.22f, 0.10f, -0.18f, 0.22f, 0.52f),
+                    new SkillOverlay(-0.14f, -0.06f, -0.16f, -0.22f, -0.14f, 0.08f, 0.38f, 0.52f, 0.42f),
+                    u, 0.22, 0.58);
+            case RA_AIM -> {
+                float w = (float) KehengRapierPoseTracker.smooth(Math.min(1.0, u / 0.22));
+                yield new SkillOverlay(-0.04f, 0.06f, -0.05f, 0.08f, 0.24f, 0.10f, -0.12f, -0.10f, 0.62f).scale(w);
+            }
+            case RA_DOME -> threeBeatSkill(
+                    new SkillOverlay(0.02f, -0.04f, 0.06f, 0.10f, 0.12f, 0.06f, -0.16f, -0.12f, 0.60f),
+                    new SkillOverlay(-0.06f, 0.22f, -0.14f, 0.10f, 0.58f, 0.34f, -0.28f, 0.30f, 0.96f),
+                    u, 0.22, 0.62);
+            case RB_WINDUP -> {
+                float lock = (float) KehengRapierPoseTracker.smooth(u / 0.28);
+                float tension = (float) KehengRapierPoseTracker.smooth(u);
+                float microVib = reduced ? 0f : (float) (Math.sin(clock * 1.9) * 0.005 * tension);
+                yield new SkillOverlay(
+                        -0.11f - 0.02f * tension + microVib,
+                        0.09f + 0.03f * tension,
+                        0.12f + 0.04f * tension,
+                        -0.12f,
+                        -0.14f,
+                        -0.02f,
+                        -0.12f + 0.04f * tension,
+                        -0.28f + 0.08f * tension,
+                        0.82f + 0.14f * tension).scale(lock);
+            }
+            case RB_LINE -> threeBeatSkill(
+                    new SkillOverlay(-0.12f, 0.11f, 0.14f, -0.12f, -0.14f, -0.02f, -0.10f, -0.20f, 0.90f),
+                    new SkillOverlay(-0.16f, 0.06f, -0.40f, -0.16f, -0.16f, -0.02f, 0.12f, 0.18f, 0.96f),
+                    u, 0.12, 0.58);
+            case ACCENT_ECHO -> threeBeatSkill(
+                    SkillOverlay.ZERO,
+                    new SkillOverlay(0.01f, 0.03f, -0.04f, 0.04f, 0.08f, 0.02f, -0.14f, 0.24f, 0.18f),
+                    u, 0.20, 0.55);
+            case ACCENT_SHIELD -> threeBeatSkill(
+                    SkillOverlay.ZERO,
+                    new SkillOverlay(-0.04f, 0.05f, -0.02f, 0.06f, 0.10f, 0.04f, -0.18f, -0.10f, 0.56f),
+                    u, 0.20, 0.56);
+            default -> SkillOverlay.ZERO;
+        };
+    }
+
+    private static SkillOverlay threeBeatSkill(SkillOverlay windup, SkillOverlay peak, double u, double tWind, double tPeak) {
+        if (u < tWind) {
+            return SkillOverlay.ZERO.lerp(windup, (float) KehengRapierPoseTracker.smooth(u / tWind));
+        }
+        if (u < tPeak) {
+            return windup.lerp(peak, (float) KehengRapierPoseTracker.smooth((u - tWind) / (tPeak - tWind)));
+        }
+        return peak.lerp(SkillOverlay.ZERO, (float) KehengRapierPoseTracker.smooth((u - tPeak) / (1.0 - tPeak)));
+    }
+
+    /**
+     * Pure-math complete first-person rapier frame composer combining:
+     * base stroke ({@link Stroke}), full-kit skill overlay, smooth low-carry sprint stance,
+     * true switch draw-equip drop, E-B sustained follow hum, and sagittal left-hand mirroring.
+     */
+    public static FirstPersonFrame sampleFirstPerson(
+            boolean left,
+            Stroke stab,
+            KehengRapierPoseTracker.Snapshot snap,
+            double sprintWeight,
+            float drawEquip,
+            boolean reduced) {
+        int side = left ? -1 : 1;
+
+        // Resolve smooth skill overlay (excluding BASIC_THRUST which is driven by Controller's Stroke).
+        SkillOverlay skill = SkillOverlay.ZERO;
+        if (snap != null) {
+            SkillOverlay cur = (snap.active() && snap.action() != KehengRapierPoseTracker.Action.BASIC_THRUST)
+                    ? sampleSkillOverlay(snap.action(), snap.actionProgress(), snap.clockTicks(), reduced)
+                    : SkillOverlay.ZERO;
+            if (snap.blendAlpha() < 0.999
+                    && snap.previousAction() != KehengRapierPoseTracker.Action.NONE
+                    && snap.previousAction() != KehengRapierPoseTracker.Action.BASIC_THRUST) {
+                SkillOverlay prev = sampleSkillOverlay(snap.previousAction(), snap.previousProgress(), snap.clockTicks(), reduced);
+                skill = prev.lerp(cur, (float) snap.blendAlpha());
+            } else {
+                skill = cur;
+            }
+        }
+
+        // Smooth streamlined low-carry sprint stance: drops grip outward-right & angles needle low-forward
+        // so the center sightline stays wide open and sprint-to-attack blends seamlessly.
+        float sw = (float) KehengRapierPoseTracker.smooth(Math.clamp(sprintWeight, 0.0, 1.0));
+        float stride = (snap != null && !reduced) ? (float) Math.sin(snap.walkPos() * 0.6662f) * Math.min(1f, snap.walkSpeed()) : 0f;
+        float sprintDx = (0.14f + 0.016f * stride) * sw;
+        float sprintDy = (-0.15f + 0.014f * Math.abs(stride)) * sw;
+        float sprintDz = (0.10f - 0.018f * stride) * sw;
+        float sprintRoll = (-0.28f - 0.04f * stride) * sw;
+
+        // Sustained E-B follow field adds a subtle horological resonance lift when not sprinting.
+        float followLift = (snap != null && snap.followField())
+                ? (1f - sw) * (0.022f + (reduced ? 0f : 0.008f * (float) Math.sin(snap.clockTicks() * 0.24)))
+                : 0f;
+
+        // True switch draw-equip drop (zero after attack/skill recovery).
+        float dropY = -0.34f * drawEquip;
+        float dropZ = 0.14f * drawEquip;
+        float dropRoll = -0.32f * drawEquip;
+
+        float aimTurn = snap != null ? snap.aimTurnRad() : 0f;
+
+        Matrix4f wrist = new Matrix4f()
+                .translation(
+                        side * (0.56f + stab.x + skill.dx + sprintDx),
+                        -0.42f + stab.y + skill.dy + sprintDy + followLift + dropY,
+                        -1.22f + stab.z + skill.dz + sprintDz + dropZ)
+                .rotateY(-aimTurn)
+                .rotateZ(side * (stab.roll + skill.rollRad + sprintRoll + dropRoll));
+
+        // Base rapier axis -> attack aim -> sprint low-angle -> skill axis.
+        Vector3f baseAxis = new Vector3f(-side * 0.13f, 0.25f, -0.96f)
+                .lerp(new Vector3f(-side * 0.23f, 0.13f, -0.96f), stab.aim);
+        if (sw > 1e-4f) {
+            baseAxis.lerp(new Vector3f(-side * 0.34f, -0.05f, -0.93f), sw);
+        }
+        baseAxis.add(side * skill.axisX, skill.axisY, skill.axisZ);
+        if (baseAxis.lengthSquared() < 1e-6f) {
+            baseAxis.set(-side * 0.13f, 0.25f, -0.96f);
+        } else {
+            baseAxis.normalize();
+        }
+
+        Matrix4f blade = ShuoRig.basis(new Vector3f(), baseAxis, new Vector3f(1, 0, 0), false)
+                .rotateY(side * (BLADE_ROLL + skill.bladeRollDeltaRad - 0.22f * sw))
+                .scale(SWORD_SCALE)
+                .translate(0, -GRIP_Y, 0);
+        Matrix4f item = new Matrix4f(wrist).mul(blade);
+        Vector3f palm = gripPosition(wrist);
+        return new FirstPersonFrame(wrist, item, palm, Math.clamp(skill.support, 0f, 1f));
+    }
 }

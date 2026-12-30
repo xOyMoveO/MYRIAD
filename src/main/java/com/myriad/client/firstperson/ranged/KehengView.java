@@ -1,28 +1,55 @@
 package com.myriad.client.firstperson.ranged;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.myriad.client.ClientDataHolder;
+import com.myriad.client.LobbyClient;
+import com.myriad.client.RespawnSpectatorView;
+import com.myriad.client.firstperson.AttackTrailRenderer;
 import com.myriad.client.firstperson.MeleeBladeLight;
-import com.myriad.client.firstperson.WeaponBodyPose;
 import com.myriad.client.firstperson.WeaponHands;
 import com.myriad.client.firstperson.WeaponMicroMotion;
 import com.myriad.client.firstperson.blade.ShuoRig;
-import com.myriad.client.ClientDataHolder;
+import com.myriad.client.platform.AttackInput;
 import com.myriad.client.platform.ClientItemRenderer;
 import com.myriad.client.platform.HandRenderContext;
+import com.myriad.network.payload.WeaponPosePayload;
+import com.myriad.network.payload.WeaponPosePayload.Move;
 import com.myriad.registry.ModItems;
-import com.myriad.client.RespawnSpectatorView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Weapon-only first-person rapier view for 恒刻 driven by KehengRapierPose. */
+/**
+ * Weapon-only first-person rapier view and F5-safe actor lifecycle for Keheng (时律·刻衡 / {@code hengke}).
+ *
+ * <p>Implements ADR 0009 kinematics with permanent {@code holdEquipped()} + true-switch draw-equip,
+ * smooth low-carry sprint and sprint-to-action blending, restrained real-time decaying world camera
+ * feedback ({@link KehengRapierCamera}), full-kit {@link KehengRapierPoseTracker} linkage, and
+ * synchronized FP + F5 third-person 「时律·擒纵校针」 weapon inspect.
+ */
 public final class KehengView {
     private static final Vector3f ESCAPEMENT_LOCAL = new Vector3f(1.58f / 16f, 1.62f / 16f, -0.42f / 16f);
     public static final double INSPECT_DURATION = 72.0;
 
+    private static final double SPRINT_RAMP_IN = 3.5;
+    private static final double SPRINT_RAMP_OUT = 4.5;
+    private static final double SPRINT_RESIDUAL_TICKS = 4.5;
+
     private static Object ownerIdentity, world;
+    private static int lastSlot = -1;
+    private static HumanoidArm lastMainArm;
+    private static double drawStartTick = Double.NEGATIVE_INFINITY;
+    private static float drawInitialDrop;
+
+    private static double sprintWeight;
+    private static double lastSprintClock = Double.NEGATIVE_INFINITY;
+    private static double sprintResidualStart = Double.NEGATIVE_INFINITY;
+    private static double sprintResidualPeak;
+
     private static final KehengRapierPose.Controller CONTROLLER = new KehengRapierPose.Controller();
     private static double inspectStart = Double.NEGATIVE_INFINITY;
     private static int inspectSoundStage;
@@ -35,15 +62,29 @@ public final class KehengView {
 
     public static void reset() {
         CONTROLLER.resetAll();
+        KehengRapierCamera.reset();
         inspectStart = Double.NEGATIVE_INFINITY;
         inspectSoundStage = 0;
         ownerIdentity = null;
         world = null;
+        lastSlot = -1;
+        lastMainArm = null;
+        drawStartTick = Double.NEGATIVE_INFINITY;
+        drawInitialDrop = 0f;
+        sprintWeight = 0.0;
+        lastSprintClock = Double.NEGATIVE_INFINITY;
+        sprintResidualStart = Double.NEGATIVE_INFINITY;
+        sprintResidualPeak = 0.0;
     }
 
     public static void clearOwner(int entityId) {
         var mc = Minecraft.getInstance();
         if (mc.player != null && mc.player.getId() == entityId) reset();
+        KehengRapierPoseTracker.clearEntity(entityId);
+    }
+
+    public static void applyImpact(PoseStack stack) {
+        KehengRapierCamera.applyToWorld(stack);
     }
 
     public static void interruptStroke(double now) {
@@ -52,20 +93,58 @@ public final class KehengView {
         CONTROLLER.interrupt(now);
     }
 
+    /** Routes incoming {@link WeaponPosePayload} to the tracker, interrupts stale strokes, and fires camera feedback. */
+    public static void receivePose(WeaponPosePayload p, LivingEntity actor) {
+        KehengRapierPoseTracker.receive(p, actor);
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || actor != mc.player || !isKehengActor(mc)) return;
+        Move move = p.move();
+        if (move != Move.RAPIER && move != Move.FOLLOW && move != Move.ECHO && move != Move.MARK_TICK
+                && move != Move.FIELD_SHIELD && move != Move.BARRIER) {
+            double now = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            captureSprintEntry(now);
+            interruptStroke(now);
+        }
+        emitSkillCameraKick(mc, move);
+    }
+
     public static void contact(long serverTick) {
         var mc = Minecraft.getInstance();
-        if (!eligible(mc) || ownerIdentity != mc.player || world != mc.level) return;
-        CONTROLLER.contact(serverTick, mc.player.tickCount);
+        if (!isKehengActor(mc) || ownerIdentity != mc.player || world != mc.level) return;
+        if (CONTROLLER.contact(serverTick, mc.player.tickCount) && mc.options.getCameraType().isFirstPerson()) {
+            boolean left = mc.player.getMainArm() == HumanoidArm.LEFT;
+            KehengRapierCamera.kick(-0.16f, 0.12f, -0.14f, left, LobbyClient.reducedMotion());
+        }
+    }
+
+    /** Local attack hook invoked BEFORE {@code !isFirstPerson()} gate so both FP and F5 TP lunges trigger immediately. */
+    public static void onAttack(AttackInput event) {
+        if (event.isCanceled() || !event.shouldSwingHand()) return;
+        var mc = Minecraft.getInstance();
+        if (!isKehengActor(mc) || ClientDataHolder.buffTicks("g1_stun") > 0) return;
+        if (mc.player.getAttackStrengthScale(0.5f) < 1.0f) return;
+        if (!event.isMeleeAssist() && mc.hitResult != null
+                && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) return;
+        attack(mc);
     }
 
     public static void attack(Minecraft mc) {
-        if (!eligible(mc) || ClientDataHolder.buffTicks("g1_stun") > 0) return;
-        if (ownerIdentity != mc.player || world != mc.level) clearStroke();
-        ownerIdentity = mc.player;
-        world = mc.level;
+        if (!isKehengActor(mc) || ClientDataHolder.buffTicks("g1_stun") > 0) return;
+        checkOwner(mc);
+        double now = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        captureSprintEntry(now);
         inspectStart = Double.NEGATIVE_INFINITY;
         inspectSoundStage = 0;
-        CONTROLLER.attack(mc.player.tickCount, mc.player.getCurrentItemAttackStrengthDelay());
+        float delay = mc.player.getCurrentItemAttackStrengthDelay();
+        CONTROLLER.attack(mc.player.tickCount, delay);
+        if (mc.level != null) {
+            double worldNow = mc.level.getGameTime() + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            KehengRapierPoseTracker.startLocalBasic(mc.player.getId(), worldNow, delay);
+        }
+        if (mc.options.getCameraType().isFirstPerson()) {
+            boolean left = mc.player.getMainArm() == HumanoidArm.LEFT;
+            KehengRapierCamera.kick(-0.10f, 0.06f, -0.08f, left, LobbyClient.reducedMotion());
+        }
     }
 
     public static boolean inspecting(double now) {
@@ -80,48 +159,164 @@ public final class KehengView {
 
     public static void inspect() {
         var mc = Minecraft.getInstance();
-        if (!eligible(mc) || mc.player.isSprinting()
+        if (!isKehengActor(mc) || mc.player.isSprinting()
                 || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0
                 || ClientDataHolder.buffTicks("g1_stun") > 0) return;
-        if (ownerIdentity != mc.player || world != mc.level) {
-            clearStroke();
-            ownerIdentity = mc.player;
-            world = mc.level;
-        }
+        checkOwner(mc);
         double now = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        if (CONTROLLER.isActive(now) || inspecting(now)) return;
-        if (WeaponBodyPose.firstPersonRapier(mc.player, 0f) != WeaponBodyPose.IDLE) return;
+        var snap = KehengRapierPoseTracker.sample(mc.player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        if (CONTROLLER.isActive(now) || inspecting(now) || snap.active()) return;
         inspectStart = now;
         inspectSoundStage = 0;
-        mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
-                com.myriad.registry.ModSounds.foley("blade"),
-                net.minecraft.sounds.SoundSource.PLAYERS, .22f, 1.28f, false);
+        if (mc.level != null) {
+            double worldNow = mc.level.getGameTime() + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            KehengRapierPoseTracker.startLocalInspect(mc.player.getId(), worldNow);
+            mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                    com.myriad.registry.ModSounds.foley("blade"),
+                    net.minecraft.sounds.SoundSource.PLAYERS, .22f, 1.28f, false);
+        }
     }
 
     private KehengView() {}
 
-    private static boolean eligible(Minecraft mc) {
+    /** True whenever local player is alive Keheng holding Hengke (works in both FP and F5 third-person). */
+    private static boolean isKehengActor(Minecraft mc) {
         var owner = mc.player;
         return owner != null && mc.level != null && ClientDataHolder.modEnabled()
                 && "keheng".equals(ClientDataHolder.characterId()) && owner.isAlive() && !owner.isSpectator()
-                && mc.options.getCameraType().isFirstPerson() && mc.getCameraEntity() == owner
                 && !RespawnSpectatorView.isActive() && ClientDataHolder.syncedCounter("hero_respawn") <= 0
                 && owner.getMainHandItem().is(ModItems.HENGKE.get()) && mc.gui.screen() == null
                 && !owner.isUsingItem() && (mc.gameMode == null || !mc.gameMode.isDestroying());
     }
 
+    private static boolean isFirstPersonRender(Minecraft mc) {
+        return isKehengActor(mc)
+                && mc.options.getCameraType().isFirstPerson()
+                && mc.getCameraEntity() == mc.player;
+    }
+
+    private static void checkOwner(Minecraft mc) {
+        int slot = mc.player.getInventory().getSelectedSlot();
+        HumanoidArm arm = mc.player.getMainArm();
+        if (ownerIdentity == mc.player && world == mc.level) {
+            if (slot != lastSlot || arm != lastMainArm) {
+                lastSlot = slot;
+                lastMainArm = arm;
+                drawStartTick = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+                drawInitialDrop = 0.68f;
+            }
+            return;
+        }
+        reset();
+        ownerIdentity = mc.player;
+        world = mc.level;
+        lastSlot = slot;
+        lastMainArm = arm;
+        drawStartTick = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        drawInitialDrop = 0.62f;
+    }
+
+    private static void captureSprintEntry(double now) {
+        if (sprintWeight > 0.04) {
+            sprintResidualPeak = sprintWeight;
+            sprintResidualStart = now;
+        }
+    }
+
+    private static double updateSprintWeight(double now, boolean sprinting, boolean combatActive) {
+        if (!Double.isFinite(lastSprintClock) || now < lastSprintClock - 2.0) {
+            sprintWeight = (sprinting && !combatActive) ? 1.0 : 0.0;
+            lastSprintClock = now;
+        } else if (now > lastSprintClock + 1e-5) {
+            double dt = Math.min(2.0, now - lastSprintClock);
+            boolean target = sprinting && !combatActive;
+            double rate = target ? (1.0 / SPRINT_RAMP_IN) : (-1.0 / SPRINT_RAMP_OUT);
+            sprintWeight = Math.clamp(sprintWeight + rate * dt, 0.0, 1.0);
+            lastSprintClock = now;
+        }
+        double residual = 0.0;
+        if (Double.isFinite(sprintResidualStart)) {
+            double age = now - sprintResidualStart;
+            if (age >= SPRINT_RESIDUAL_TICKS || age < 0.0) {
+                sprintResidualStart = Double.NEGATIVE_INFINITY;
+                sprintResidualPeak = 0.0;
+            } else {
+                double u = age / SPRINT_RESIDUAL_TICKS;
+                residual = sprintResidualPeak * (1.0 - (u * u * (3.0 - 2.0 * u)));
+            }
+        }
+        return Math.max(sprintWeight, residual);
+    }
+
     public static void tick() {
         var mc = Minecraft.getInstance();
-        if (!eligible(mc)) {
+        if (!isKehengActor(mc)) {
             if (ownerIdentity != null) reset();
-        } else if (ownerIdentity == mc.player && world == mc.level) {
-            if (mc.player.isSprinting() || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) {
+            return;
+        }
+        checkOwner(mc);
+        double now = mc.player.tickCount;
+        if (mc.player.isSprinting() || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) {
+            if (inspecting(now)) {
                 inspectStart = Double.NEGATIVE_INFINITY;
                 inspectSoundStage = 0;
+                if (mc.level != null) {
+                    KehengRapierPoseTracker.cancelLocalInspect(mc.player.getId(), mc.level.getGameTime());
+                }
             }
-            if (ClientDataHolder.buffTicks("g1_stun") > 0) {
-                interruptStroke(mc.player.tickCount);
+        }
+        if (ClientDataHolder.buffTicks("g1_stun") > 0) {
+            interruptStroke(now);
+            if (mc.level != null) {
+                KehengRapierPoseTracker.abortLocal(mc.player.getId(), mc.level.getGameTime());
             }
+        }
+        if (inspecting(now)) {
+            advanceInspectAudio(mc, inspectProgress(now));
+        } else {
+            inspectSoundStage = 0;
+        }
+    }
+
+    private static void advanceInspectAudio(Minecraft mc, double inspectProg) {
+        if (mc.player == null || mc.level == null) return;
+        int tickStage = inspectProg >= 0.68 ? 5
+                : inspectProg >= 0.48 ? 4
+                : inspectProg >= 0.38 ? 3
+                : inspectProg >= 0.28 ? 2
+                : inspectProg >= 0.18 ? 1 : 0;
+        if (tickStage > inspectSoundStage) {
+            inspectSoundStage = tickStage;
+            if (tickStage <= 4) {
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                        com.myriad.registry.ModSounds.keheng("pulse"),
+                        net.minecraft.sounds.SoundSource.PLAYERS, .17f, 1.06f + tickStage * 0.09f, false);
+            } else {
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ(),
+                        com.myriad.registry.ModSounds.keheng("echo"),
+                        net.minecraft.sounds.SoundSource.PLAYERS, .24f, 1.24f, false);
+            }
+        }
+    }
+
+    private static void emitSkillCameraKick(Minecraft mc, Move move) {
+        if (!mc.options.getCameraType().isFirstPerson() || mc.player == null) return;
+        boolean left = mc.player.getMainArm() == HumanoidArm.LEFT;
+        boolean reduced = LobbyClient.reducedMotion();
+        switch (move) {
+            case NEEDLE_READY -> KehengRapierCamera.kick(0.08f, -0.05f, -0.08f, left, reduced);
+            case NEEDLE -> KehengRapierCamera.kick(-0.24f, 0.10f, -0.14f, left, reduced);
+            case CALIBRATE -> KehengRapierCamera.kick(-0.08f, 0.06f, -0.10f, left, reduced);
+            case STEP, PURSUE -> KehengRapierCamera.kick(0.14f, 0.16f, -0.22f, left, reduced);
+            case BOUNDARY, DENIAL -> KehengRapierCamera.kick(0.22f, -0.10f, 0.16f, left, reduced);
+            case FOLLOW_READY -> KehengRapierCamera.kick(-0.14f, 0.08f, -0.12f, left, reduced);
+            case CLOSE_FIELD -> KehengRapierCamera.kick(-0.16f, -0.12f, 0.16f, left, reduced);
+            case DOME -> KehengRapierCamera.kick(-0.34f, 0.12f, -0.18f, left, reduced);
+            case LINE_READY -> KehengRapierCamera.kick(0.12f, -0.06f, -0.10f, left, reduced);
+            case LINE -> KehengRapierCamera.kick(-0.38f, 0.14f, -0.22f, left, reduced);
+            case ECHO -> KehengRapierCamera.kick(-0.08f, 0.06f, -0.08f, left, reduced);
+            case FIELD_SHIELD -> KehengRapierCamera.kick(-0.09f, -0.06f, 0.08f, left, reduced);
+            default -> {}
         }
     }
 
@@ -190,19 +385,17 @@ public final class KehengView {
     public static boolean render(HandRenderContext e) {
         var mc = Minecraft.getInstance();
         var owner = mc.player;
-        if (!eligible(mc) || !e.getItemStack().is(ModItems.HENGKE.get()) || e.isCanceled()
+        if (!isFirstPersonRender(mc) || !e.getItemStack().is(ModItems.HENGKE.get()) || e.isCanceled()
                 || e.getHand() != InteractionHand.MAIN_HAND) return false;
 
-        if (ownerIdentity != owner || world != mc.level) {
-            clearStroke();
-            ownerIdentity = owner;
-            world = mc.level;
-        }
+        checkOwner(mc);
         boolean left = owner.getMainArm() == HumanoidArm.LEFT;
         int side = left ? -1 : 1;
-        var motion = WeaponBodyPose.firstPersonRapier(owner, e.getPartialTick());
-        double now = owner.tickCount + e.getPartialTick();
-        boolean combatActive = CONTROLLER.isActive(now) || motion != WeaponBodyPose.IDLE;
+        float partial = e.getPartialTick();
+        double now = owner.tickCount + partial;
+        var snap = KehengRapierPoseTracker.sample(owner, partial);
+        boolean skillActive = snap.active() && snap.action() != KehengRapierPoseTracker.Action.BASIC_THRUST;
+        boolean combatActive = CONTROLLER.isActive(now) || skillActive;
         if (combatActive || owner.isSprinting() || ClientDataHolder.buffTicks("g1_stun") > 0) {
             inspectStart = Double.NEGATIVE_INFINITY;
             inspectSoundStage = 0;
@@ -210,8 +403,14 @@ public final class KehengView {
         boolean inspecting = !combatActive && inspecting(now);
         double inspectProg = inspecting ? inspectProgress(now) : 0.0;
         boolean active = combatActive || inspecting;
+
+        // Permanently hold vanilla equip progress so attacks/skills never sink and float up on recovery.
+        e.holdEquipped();
         WeaponMicroMotion.apply(e, inspecting ? .28 : .72, active);
-        if (active) e.holdEquipped();
+
+        double effectiveSprint = inspecting ? 0.0 : updateSprintWeight(now, owner.isSprinting(), combatActive);
+        float drawEquip = KehengRapierPose.computeDrawEquip(now, drawStartTick, drawInitialDrop, active);
+        boolean reduced = LobbyClient.reducedMotion();
 
         Matrix4f item;
         Vector3f palm;
@@ -220,31 +419,14 @@ public final class KehengView {
             item = inspectItemMatrix(inspectProg, left);
             palm = item.transformPosition(new Vector3f(0f, KehengRapierPose.GRIP_Y, 0f));
             supportWeight = 0f;
-            int tickStage = inspectProg >= 0.68 ? 5
-                    : inspectProg >= 0.48 ? 4
-                    : inspectProg >= 0.38 ? 3
-                    : inspectProg >= 0.28 ? 2
-                    : inspectProg >= 0.18 ? 1 : 0;
-            if (tickStage > inspectSoundStage) {
-                inspectSoundStage = tickStage;
-                if (tickStage <= 4) {
-                    mc.level.playLocalSound(owner.getX(), owner.getEyeY(), owner.getZ(),
-                            com.myriad.registry.ModSounds.keheng("pulse"),
-                            net.minecraft.sounds.SoundSource.PLAYERS, .17f, 1.06f + tickStage * 0.09f, false);
-                } else {
-                    mc.level.playLocalSound(owner.getX(), owner.getEyeY(), owner.getZ(),
-                            com.myriad.registry.ModSounds.keheng("echo"),
-                            net.minecraft.sounds.SoundSource.PLAYERS, .24f, 1.24f, false);
-                }
-            }
+            advanceInspectAudio(mc, inspectProg);
         } else {
             inspectSoundStage = 0;
             var stab = CONTROLLER.sample(now);
-            float thrust = motion.thrust();
-            var wrist = KehengRapierPose.wristMatrix(left, stab, motion.wrist(left), thrust, WeaponBodyPose.aimingTurn(owner));
-            palm = KehengRapierPose.gripPosition(wrist);
-            item = KehengRapierPose.itemMatrix(left, stab, wrist, thrust);
-            supportWeight = motion.support();
+            var frame = KehengRapierPose.sampleFirstPerson(left, stab, snap, effectiveSprint, drawEquip, reduced);
+            palm = frame.palm();
+            item = frame.item();
+            supportWeight = frame.supportWeight();
         }
         WeaponHands.draw(e, left, palm, new Vector3f(side * .90f, -.90f, -.20f), side * KehengRapierPose.ARM_ROLL);
         WeaponHands.support(e, left, new Vector3f(-side * .24f, -.40f, -1.14f), supportWeight);
@@ -264,9 +446,8 @@ public final class KehengView {
             boolean graze = ClientDataHolder.buffTicks("g1_keheng_graze_mark") > 0;
             boolean theft = ClientDataHolder.buffTicks("g1_keheng_theft_fx") > 0;
             int captured = ClientDataHolder.syncedCounter("g1_keheng_captured");
-            com.myriad.client.firstperson.AttackTrailRenderer.submit(e,
-                    inspectChronoQuads(item, inspectProg, now, marks, follow, graze, theft, captured,
-                            com.myriad.client.LobbyClient.reducedMotion()));
+            AttackTrailRenderer.submit(e,
+                    inspectChronoQuads(item, inspectProg, now, marks, follow, graze, theft, captured, reduced));
         } else {
             double age = CONTROLLER.effectiveAge(now);
             if (age > .35 && age < 2.4) {
