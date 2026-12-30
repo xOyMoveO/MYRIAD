@@ -201,14 +201,17 @@ public final class OperaGeometry {
             face(cheek,side,wei,.225,.98);
             if (!low) silk(cheek.add(0,-.43,0),cheek,side,.094,color,.88);
         } else if (cue==OperaCues.DUET || cue==OperaCues.FINALE) {
-            center = center.subtract(f.scale(.48));
-            double offset = .68*Math.max(0,1-2*t) + .18;
+            // The handoff dash may end just one block away. Keep the masks at the
+            // shoulders and cross the threads, leaving the target's head uncovered.
+            center = a.add(0,1.22,0).subtract(f.scale(.16));
+            double offset = .46 + (low ? 0 : .44*Math.max(0,1-2*t));
             for (int sign : new int[]{-1,1}) {
-                Vec3 tip = center.add(side.scale(sign*offset)).add(0,sign*.13,0);
-                face(tip,side,sign>0,.28,.99);
-                silk(tip,center.add(0,.57,0),side,.095,sign>0 ? JADE : RED,.97);
+                Vec3 tip = center.add(side.scale(sign*offset)).add(0,sign*.075,0);
+                face(tip,side,sign>0,.19,.98);
+                Vec3 knot = center.subtract(f.scale(.18)).add(0,-.11,0);
+                silk(tip,knot,UP,.075,sign>0 ? JADE : RED,.93);
             }
-            if (t>.23) flakes(center,(cue==OperaCues.FINALE ? 1.45 : .91)*t,GOLD);
+            if (t>.23) flakes(center.subtract(f.scale(.18)),(cue==OperaCues.FINALE ? 1.18 : .77)*t,GOLD);
             trim(a,.38+.54*t,.8);
         } else if (OperaCues.costume(cue)) {
             if (cue==OperaCues.SHATTER) {

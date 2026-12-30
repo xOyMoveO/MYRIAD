@@ -209,6 +209,16 @@ public final class TwinChecks {
                 for (boolean low : new boolean[]{true,false}) {
                     var quads = com.myriad.character.ability.AbilityVfxGeometry.build(pfx, .75f, low);
                     h.assertTrue(!quads.isEmpty() && quads.size()<=1024, "Twin geometry budget "+kind);
+                    if (kind==com.myriad.character.ability.AbilityVfxGeometry.BURST) {
+                        var masks = quads.stream().filter(face -> face.material()==
+                                com.myriad.character.ability.AbilityVfxMaterials.OPERA_FACES).toList();
+                        h.assertTrue(masks.size()==4, "Duet keeps two double-sided masks");
+                        for (var face : masks) {
+                            var relative = face.a().lerp(face.c(),.5).subtract(start);
+                            h.assertTrue(relative.y>1.1 && relative.y<1.4 && relative.horizontalDistance()>.43,
+                                    "Duet masks stay outside the central target silhouette");
+                        }
+                    }
                     h.assertTrue(quads.stream().allMatch(face -> face.material()==0 ||
                             face.material()>=com.myriad.character.ability.AbilityVfxMaterials.OPERA_SILK),
                             "Only authored twin materials "+kind);
