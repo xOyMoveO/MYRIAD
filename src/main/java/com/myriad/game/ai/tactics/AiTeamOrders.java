@@ -80,6 +80,7 @@ final class AiTeamOrders {
     }
 
     Revision latest() { return latest; }
+    String raidReason() { return invasion.reason(); }
 
     void publish(AiObservation obs, MatchSeat seat, long now) {
         if (obs == null || obs.tick() > now || !obs.self().alive()
@@ -121,6 +122,17 @@ final class AiTeamOrders {
         return active.size() != before;
     }
 
+    /** A lookout on a separate planning phase may have less time than the clear.
+     * Request one early evaluation, subject to the same report horizon as offer(). */
+    boolean pendingCover(MatchSeat seat, AiObservation local, long now) {
+        var plan = latest.plan();
+        if (plan.call() != AiTeamCoordinator.PlayCall.INVADE_CAMP || !seat.playerId().equals(plan.flankerId())
+                || plan.computedTick() >= now || now - plan.computedTick() > 8) return false;
+        var personal = reports.get(seat.seatIndex());
+        return personal != null && personal.player.equals(seat.playerId()) && personal.first < plan.computedTick()
+                && personal.includedIn == plan.computedTick() && latest.valid(local, now);
+    }
+
     Revision offer(MatchSeat seat, AiObservation local, long now) {
         if (!seat.playerId().equals(local.self().playerId()) || seat.faction() != local.self().faction()) {
             return Revision.NONE;
@@ -155,13 +167,19 @@ final class AiTeamOrders {
                     else if (camp.alive()) campTimers.remove(camp.spawnPointId());
                 }
                 latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active, pinned, campTimers, invasion);
+                com.myriad.game.ai.AiMatchTelemetry.raidDecision(seat, invasion.reason());
             }
         }
         // Identity is by the current life's report buffer. A newly joined seat with no frame
         // at or before the horizon must not see a revision computed from other eyes only.
         if (personal != null && (latest.plan().computedTick() <= personal.first
                 || personal.includedIn != latest.plan().computedTick())) return Revision.NONE;
-        return latest.valid(local, now) ? latest : Revision.NONE;
+        if (latest.valid(local, now)) return latest;
+        if (now < latest.expiresAt() && latest.sourceTick() <= local.tick()) {
+            var check = invasion.recheck(local, latest.plan(), now);
+            if (check != null) return new Revision(check, latest.sourceTick(), latest.expiresAt(), null, latest.laneAnchor());
+        }
+        return Revision.NONE;
     }
 
     private AiObservation sharedFrame(long now, Set<UUID> active, Set<UUID> pinned) {

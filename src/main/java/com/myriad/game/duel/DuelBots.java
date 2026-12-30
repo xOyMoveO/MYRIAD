@@ -2,7 +2,6 @@ package com.myriad.game.duel;
 
 import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
-import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
@@ -16,6 +15,7 @@ import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiDuelTactics;
 import com.myriad.game.ai.engine.AiTacticalBrain;
+import com.myriad.game.ai.tactics.AiBranches;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.player.PlayerDataProvider;
@@ -70,24 +70,27 @@ public final class DuelBots {
         ai.aiConnection().clearWorldEffects();
         AiArenaNavGrid.clear();
         // Use the same policy instance and branch choices for both the loadout and combat.
-        var route = new AiProgressionManager(hero, tactics.alternate());
+        var route = new AiProgressionManager(hero, tactics.alternate(), AiBranches.duel(hero, opponent, tactics));
         var combat = new AiHeroCombatRouter(hero, route, null, null);
         var controller = new AiTacticalBrain(seat, seat.matchId().getLeastSignificantBits() ^ tactics.round())
                 .withHeroPlugin(combat).withDuelTactics(tactics);
         AiMatchRuntime.setController(id, controller);
         controller.onSpawn(ai, seat);
-        return loadout(hero, opponent, tactics, route.build());
+        return fit(hero, opponent, tactics, route.build());
     }
 
     public static DuelBuild loadout(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
-        return loadout(hero, opponent, tactics, AiProgressionManager.buildFor(hero, tactics.alternate()));
+        return loadout(hero, opponent, tactics, AiBranches.duel(hero, opponent, tactics));
     }
 
-    private static DuelBuild loadout(CharacterType hero, CharacterType opponent, AiDuelTactics tactics,
-                                     AiProgressionManager.HeroBuild policy) {
-        int branches = (FirstGroupSkills.byId(policy.passiveId()).index() == 1 ? 1 : 0)
-                | (FirstGroupSkills.byId(policy.majorId()).index() == 5 ? 2 : 0)
-                | (FirstGroupSkills.byId(policy.ultimateId()).index() == 7 ? 4 : 0);
+    public static DuelBuild loadout(CharacterType hero, CharacterType opponent, AiDuelTactics tactics,
+                                    AiBranches picks) {
+        return fit(hero, opponent, tactics, new AiProgressionManager(hero, tactics.alternate(), picks).build());
+    }
+
+    private static DuelBuild fit(CharacterType hero, CharacterType opponent, AiDuelTactics tactics,
+                                 AiProgressionManager.HeroBuild policy) {
+        int branches = AiBranches.of(policy).mask();
         var plan = com.myriad.character.HeroProgression.plan(hero.getId(), tactics.alternate() ? 2 : 1, true);
         int[] skills = new int[4];
         for (int i = 0; i < DuelBuild.LEVEL; i++)

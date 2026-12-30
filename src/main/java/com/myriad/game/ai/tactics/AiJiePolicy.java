@@ -50,7 +50,7 @@ final class AiJiePolicy extends AiHeroPolicy {
     }
 
     private static boolean wave(Context c) {
-        return c.alternate() && PlayerDataProvider.get(c.player()).getBuff("jie_barrier_wave") > 0;
+        return c.majorB() && PlayerDataProvider.get(c.player()).getBuff("jie_barrier_wave") > 0;
     }
 
     @Override double basicRange(Context c) {
@@ -60,7 +60,7 @@ final class AiJiePolicy extends AiHeroPolicy {
 
     @Override double clearRange(Context c) {
         if (c.obs().self().manaRatio() < .45f) return 0;
-        if (c.alternate() && c.ready(2) && !wave(c)) return 10;
+        if (c.majorB() && c.ready(2) && !wave(c)) return 10;
         return c.ready(0) && PlayerDataProvider.get(c.player()).getBuff("jie_hook_recast") == 0 ? 6.3 : 0;
     }
 
@@ -104,7 +104,7 @@ final class AiJiePolicy extends AiHeroPolicy {
                 }
             } else if (d <= 3.8) return shot(2, 0);
         }
-        if (!c.alternate() && c.now() - huntAt <= 4) return track(0);
+        if (!c.majorB() && c.now() - huntAt <= 4) return track(0);
         if (swing && (wave && c.now() - waveAt >= 20 || data.getBuff("jie_crescent") > 0
                 || data.getBuff("jie_third") > 0 || lastHit)) return strike(c);
         if (hook && c.ready(0) && !self.rooted() && c.focus().id.equals(hookAim)
@@ -112,19 +112,20 @@ final class AiJiePolicy extends AiHeroPolicy {
             Vec3 back = c.focus().lastKnownPos.subtract(Vec3.directionFromRotation(0, c.focus().lastKnownYaw).scale(1.5));
             if (c.safe(back)) return cast(0);
         }
-        if (c.alternate()) {
+        if (c.ultimateB()) {
             // A seam lasts 50 ticks. Leave the full 30-tick windup to resonate with the previous shot.
             boolean seam = wave && c.now() - waveAt <= 18;
             if (c.ready(3) && d > 1.6 && d < 8.8 && (seam || c.focus().crowdControlled || peel)
                     && !c.incoming() && self.hpRatio() > .4f) return shot(3, 0);
-            if (!wave && c.ready(2) && d <= 10.5 && (!lastHit || d > 6.45 || !c.ready(0))) return cast(2);
         } else if (!hunt) {
             if (c.ready(3) && !JieState.isolated(c.player()) && !hook && d < 3.65 && !lastHit
                     && (engage || peel) && self.hpRatio() > (peel ? .42 : .56)
                     && !insideDuelTarget(c)) return shot(3, 0);
-            if (c.ready(2) && d < 3.45) return shot(2, 0);
         }
-        if (c.ready(0) && !hook && d < 6.45 && (!wave || peel || d < 4 || lastHit)) return shot(0, 0);
+        if (c.majorB()) {
+            if (!wave && c.ready(2) && d <= 10.5 && (!lastHit || d > 6.45 || !c.ready(0))) return cast(2);
+        } else if (!hunt && c.ready(2) && d < 3.45) return shot(2, 0);
+        if (c.ready(0) && !hook && d < 6.45 && firstHookTarget(c) && (!wave || peel || d < 4 || lastHit)) return shot(0, 0);
         if (phase && !hunt && !hook && !wave && !lastHit && (c.incoming() || pressure && self.hpRatio() < .45f)) {
             return cast(1);
         }
@@ -133,6 +134,29 @@ final class AiJiePolicy extends AiHeroPolicy {
             if (c.safe(self.pos().add(away))) return track(0).move(BACK);
         }
         return strike(c);
+    }
+
+    private static boolean firstHookTarget(Context c) {
+        Vec3 from = c.obs().self().pos();
+        Vec3 line = c.focus().lastKnownPos.subtract(from).multiply(1, 0, 1);
+        double length = line.length();
+        Vec3 direction = line.normalize();
+        for (var body : c.obs().visibleEnemies()) {
+            if (!body.id().equals(c.focus().id) && body.lineOfSight()
+                    && inFront(from, direction, length, body.pos())) return false;
+        }
+        for (var unit : c.obs().objectives()) {
+            if (unit.isMinion() && unit.health() > 0 && unit.faction() != c.obs().self().faction()
+                    && inFront(from, direction, length, unit.pos())) return false;
+        }
+        return true;
+    }
+
+    private static boolean inFront(Vec3 from, Vec3 direction, double length, Vec3 body) {
+        var offset = body.subtract(from);
+        double along = offset.dot(direction);
+        return along > 0 && along < length - .3 && Math.abs(offset.y) < 1.8
+                && Math.abs(offset.x * direction.z - offset.z * direction.x) < .9;
     }
 
     private static boolean insideDuelTarget(Context c) {
@@ -152,7 +176,7 @@ final class AiJiePolicy extends AiHeroPolicy {
             return idle();
         }
         if (c.farm().waveClear() && c.distance() <= clearRange(c) && !wave(c)) {
-            if (c.alternate() && c.ready(2)) return cast(2);
+            if (c.majorB() && c.ready(2)) return cast(2);
             if (c.ready(0) && c.distance() > basicRange(c)) return shot(0, 0);
         }
         return strike(c);

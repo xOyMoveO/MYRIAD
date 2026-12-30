@@ -165,6 +165,17 @@ public final class AiTerritorySafety {
         return false;
     }
 
+    /** An escort may draw fire at 16 blocks while the building still takes only
+     * one fifth of hero damage. Commit to the structure at the actual 12-block ring. */
+    public static boolean hasSiegeEscort(AiObservation obs, AiObservation.ObjectiveView target) {
+        double radius = LaneSystem.TOWER_ESCORTED_RADIUS;
+        for (var m : obs.objectives()) {
+            if (m.isMinion() && m.health() > 0 && m.faction() == obs.self().faction()
+                    && m.pos().distanceToSqr(target.pos()) <= radius * radius) return true;
+        }
+        return false;
+    }
+
     /** True if at least one alive allied lane minion is inside {@code defense}'s attack ring to soak shots. */
     public static boolean hasAlliedMinionUnderDefense(AiObservation obs, AiObservation.ObjectiveView defense) {
         if (obs == null || defense == null) return false;

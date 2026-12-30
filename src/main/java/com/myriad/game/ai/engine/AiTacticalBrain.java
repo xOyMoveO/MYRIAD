@@ -438,6 +438,11 @@ public final class AiTacticalBrain implements AiSeatController {
                 macroAdvisor == null ? AiTeamCoordinator.TeamPlan.EMPTY : macroAdvisor.teamPlan(), now);
         cachedMicro = structures.adjust(player, obs, cachedMicro, macroAdvisor != null && macroAdvisor.isDefendingBase(),
                 microEngine.recentHpLoss(), now);
+        if (macroAdvisor != null) {
+            com.myriad.game.ai.tactics.AiIntent.propose(obs, cachedMicro, seat, now,
+                    macroAdvisor.isDedicatedPveTask() || macroAdvisor.isRecoveringToFountain()
+                            || macroAdvisor.scoutingCamp() || macroAdvisor.isAmbushing());
+        }
         microNeedsGoal = false;
         lastMicroHealth = obs.self().health();
         microEvaluations++;

@@ -17,6 +17,7 @@ import com.myriad.game.ai.tactics.AiMapOrders;
 import com.myriad.game.signal.TeamSignals.MapOrder;
 import com.myriad.network.payload.SignalAckRequest.Reply;
 import com.myriad.game.ai.tactics.AiMacroPlanner.Directive;
+import com.myriad.game.ai.tactics.AiIntent;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.PlayCall;
 import com.myriad.game.ai.tactics.AiTeamSignalCoordinator;
@@ -126,6 +127,7 @@ public final class AiStrategyChecks {
         try {
             warnings(h);
             attackSignals(h);
+            proposals(h);
             mapOrders(h);
             jointOrders(h);
             markedObjectives(h);
@@ -152,6 +154,23 @@ public final class AiStrategyChecks {
         } finally {
             AiTeamCoordinator.clearGlobal();
         }
+    }
+
+    private static void proposals(GameTestHelper h) {
+        var issuer = scene(MID, ALLIES, List.of(), List.of(), List.of(), "tianxing");
+        var observer = scene(MID, List.of(ally(SELF, "tianxing", MID)), List.of(), List.of(), List.of())
+                .withSelf(reportingSelf(ALLIES.getFirst(), Faction.GUARDIAN));
+        var peer = observer.allies().getFirst();
+        var retreat = new AiMicroEngine.Decision(AiMicroEngine.Stance.RETREAT, new UUID(2, 1),
+                null, MID, null, Vec3.ZERO, false, false);
+        AiIntent.propose(issuer, retreat, seat(AiDifficulty.HARD), NOW + 1, false);
+        h.assertTrue(AiIntent.read(observer, peer, NOW + 4) == null, "no proposal ahead of local sight");
+        AiTeamCoordinator.clearGlobal();
+        AiIntent.propose(issuer, retreat, seat(AiDifficulty.HARD), NOW, false);
+        h.assertTrue(AiIntent.read(observer, peer, NOW + 6) != null
+                && AiIntent.read(observer, peer, NOW + 16) == null, "retreat arrives then expires");
+        AiIntent.propose(issuer, retreat, seat(AiDifficulty.HARD), NOW + 7, true);
+        h.assertTrue(AiIntent.read(observer, peer, NOW + 8) == null, "new camp order cancels follow-up");
     }
 
     private static void mapOrders(GameTestHelper h) {
@@ -619,6 +638,20 @@ public final class AiStrategyChecks {
         var trailing = List.of(ALLIES.getFirst(), ally(new UUID(1, 3), "qingluo", MID.add(-33, 0, 31)));
         var hare = new AiObservation.CampView(null, "hare", "cherry_frost_hare", false,
                 MID.add(-46, 0, -23), false, 0, 0, -1);
+        var shortCamp = new AiObservation.CampView(new UUID(4, 17), "relief", "cherry_frost_hare", false,
+                MID.add(-46, 0, -23), true, 180, 450, -1);
+        var holder = List.of(ALLIES.getFirst());
+        var reliefStart = MID.add(-22, 0, 13);
+        var unopposed = raidFrame(reliefStart, holder, List.of(), shortCamp, List.of(), 400, 0);
+        var replacement = new AiMacroPlanner(null);
+        replacement.observe(unopposed, seat, NOW);
+        h.assertTrue(replacement.evaluate(unopposed, null, seat, NOW + 1).directive() == Directive.CLEAR_WING_CAMP,
+                "a lane holder frees a replacement after a death in an uncontested window");
+        AiTeamCoordinator.clearGlobal();
+        var unsafeRelief = raidFrame(reliefStart, holder, List.of(), shortCamp, List.of(cue(2, MID, true, 100)), 0, 3);
+        h.assertTrue(AiTeamCoordinator.planFor(unsafeRelief, seat, NOW).junglerId() == null,
+                "a lone holder under pressure cannot release the replacement");
+        AiTeamCoordinator.clearGlobal();
         var ordered = AiTeamCoordinator.planFor(covered, seat, NOW);
         h.assertTrue(SELF.equals(ordered.junglerId()), "the closest seat leaves for the distant grove");
         // Seventeen blocks from lane, still over 32 from either camp. A new,
@@ -987,6 +1020,26 @@ public final class AiStrategyChecks {
                         "An actual skirmish can still pull support off mid: " + aid);
 
                 AiTeamCoordinator.clearGlobal();
+                for (int age : List.of(1500, 1501, 4200, 12000)) {
+                    var support = ally(SELF, hero, mid);
+                    var spot = mid.add(0, 0, 25);
+                    var marker = new AiObservation.CampView(new UUID(3, 71), "single", "cherry_scout_bot",
+                            false, spot, true, 180, 395, -1);
+                    var defenders = List.of(ally(ALLY, "chixiao", mid.add(2, 0, 0)),
+                            ally(new UUID(1, 3), "luoxia", mid.add(-3, 0, 0)));
+                    var frame = wingScene(mid, defenders, List.of(), marker);
+                    var local = new AiObservation(NOW + age, reportingSelf(support, Faction.GUARDIAN), defenders, List.of(),
+                            List.of(), frame.camps(), List.of(), List.of(), List.of(),
+                            onLane(frame, MatchTempo.CHERRY_V3, age, 1).arena(), List.of(), frame.ownerHints(),
+                            List.of(), List.of(), List.of(), List.of(), List.of(), frame.scouting());
+                    AiTeamCoordinator.clearGlobal();
+                    var lone = new AiMacroPlanner(null);
+                    lone.observe(local, seat, NOW + age);
+                    var action = lone.evaluate(local, null, seat, NOW + age + 1);
+                    h.assertTrue(action.directive() != Directive.CLEAR_WING_CAMP && !lone.scoutingCamp()
+                            && !SELF.equals(lone.teamPlan().junglerId()), "support stays on duty at " + age + " " + tag);
+                }
+                AiTeamCoordinator.clearGlobal();
                 var marked = new AiMacroPlanner(new AiTeamSignalCoordinator());
                 var ping = new AiObservation.SignalView(91, ALLY, TeamSignalKind.OBJECTIVE, camp, 10, joined.tick());
                 var order = new AiObservation(joined.tick(), joined.self(), joined.allies(), List.of(), List.of(),
@@ -1079,6 +1132,14 @@ public final class AiStrategyChecks {
         AiTeamCoordinator.clearGlobal();
         var hard = seat(AiDifficulty.HARD);
         var tower = objective(1, Faction.DESTRUCTION, "TOWER", 1, MID.add(26, 0, 0));
+        var early = objective(79, Faction.GUARDIAN, "MELEE", 0, MID.add(12, 0, 0));
+        var edge = scene(MID, ALLIES, List.of(tower, early), List.of(), List.of());
+        var stage = new AiMacroPlanner(null).evaluate(edge, null, hard, NOW);
+        h.assertTrue(AiTerritorySafety.hasAlliedMinionUnderDefense(edge, tower)
+                        && !AiTerritorySafety.hasSiegeEscort(edge, tower)
+                        && stage.directive() != Directive.PUSH_TOWER && stage.goal().distanceTo(tower.pos()) > 16,
+                "drawing tower fire at fourteen blocks does not remove backdoor protection");
+        AiTeamCoordinator.clearGlobal();
         var escort = objective(2, Faction.GUARDIAN, "MINION", 0, MID.add(20, 0, 0));
         var obs = scene(MID, ALLIES, List.of(tower, escort), List.of(), List.of());
         var planner = new AiMacroPlanner(null);
@@ -1096,6 +1157,48 @@ public final class AiStrategyChecks {
         plan = planner.evaluate(obs, null, hard, NOW + 24);
         h.assertTrue(plan.directive() == Directive.HOLD_MID_LANE && plan.goal().distanceTo(hostile.pos()) <= 4,
                 "unattended outer tower catches a crashing wave even with no enemy hero visible");
+        var outside = objective(6, Faction.DESTRUCTION, "MINION", 0, MID.add(-14, 0, 0));
+        var cannon = objective(7, Faction.DESTRUCTION, "SIEGE", 0, MID.add(-17, 0, 0));
+        var defend = scene(MID.add(-12, 0, 0), ALLIES, List.of(own, outside, cannon), List.of(), List.of(), "hanze");
+        var target = com.myriad.game.ai.tactics.AiFarmTarget.choose(defend, com.myriad.character.CharacterType.HANZE,
+                AiDifficulty.NORMAL, Directive.HOLD_MID_LANE, 50, 1, false, 12, 12, p -> true);
+        h.assertTrue(target != null && cannon.id().equals(target.targetId()),
+                "prioritize the cannon inside the protection ring over a closer minion outside it");
+        coveredDefense(h);
+    }
+
+    private static void coveredDefense(GameTestHelper h) {
+        var high = MID.add(-93, 0, 41);
+        var tower = objective(30, Faction.GUARDIAN, "TOWER", 3, high);
+        var one = objective(31, Faction.DESTRUCTION, "MELEE", 0, high.add(9, 0, 0));
+        var cannon = objective(32, Faction.DESTRUCTION, "SIEGE", 0, high.add(13, 0, 0));
+        var holders = List.of(ally(ALLY, "hanze", high), ally(new UUID(1, 3), "qingluo", high.add(2, 0, 1)));
+        var site = new AiObservation.CampView(new UUID(5, 1), "walker", "cherry_heavy_walker", false,
+                high.add(-15, 0, 28), true, 550, 550, -1);
+        for (var tier : List.of(AiDifficulty.NORMAL, AiDifficulty.HARD)) {
+            AiTeamCoordinator.clearGlobal();
+            var planner = new AiMacroPlanner(null);
+            var local = wingScene(high.add(-4, 0, 1), holders, List.of(tower, one), site);
+            var farm = planner.evaluate(local, null, seat(tier), NOW);
+            h.assertTrue(farm.directive() == Directive.CLEAR_WING_CAMP && site.pos().equals(farm.goal()),
+                    "two defenders handle one isolated foot soldier while the spare seat farms: " + farm);
+            var damaged = new AiObservation.ObjectiveView(tower.id(), "TOWER", Faction.GUARDIAN, 3, high, 91, 100, null, 16);
+            for (var danger : List.of(wingScene(site.pos(), holders, List.of(tower, one, cannon), site),
+                    wingScene(site.pos(), holders.subList(0, 1), List.of(tower, one), site),
+                    wingScene(site.pos(), holders, List.of(tower, one), site, cue(8, high.add(18, 0, 0), true, 100)),
+                    wingScene(site.pos(), holders, List.of(damaged, one), site))) {
+                h.assertTrue(planner.evaluate(danger, null, seat(tier), NOW + 2).directive() == Directive.DEFEND_BASE,
+                        "local escalation revokes even an unexpired covered clear");
+            }
+        }
+        AiTeamCoordinator.clearGlobal();
+        var base = MID.add(-138, 0, 35);
+        var opening = supportFrame("tianxing", base, base, base, MID.add(-67, 0, 75), 0);
+        var start = new AiObservation(NOW, opening.self(), opening.allies(), List.of(), List.of(),
+                opening.camps(), List.of(), List.of(), List.of(), opening.arena(), List.of(), opening.ownerHints(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), wingScene(high, holders, List.of(), site).scouting());
+        var first = new AiMacroPlanner(null).evaluate(start, null, seat(AiDifficulty.EASY), NOW);
+        h.assertTrue(first.directive() == Directive.CLEAR_WING_CAMP, "easy seat can start a safe first clear at level one: " + first);
     }
 
     private static AiObservation sight(AiObservation frame, String id, double distance, double closing, boolean los) {

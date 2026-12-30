@@ -57,6 +57,12 @@ public final class AiReactionBuffer {
         public float lastKnownMaxHp;
         public float lastKnownShield;
         public boolean crowdControlled;
+        private long controlledSince;
+
+        /** Wait only for a short, continuously visible control. No private effect timers. */
+        public boolean freshControl(int ticks) {
+            return crowdControlled && hasLineOfSight && isCurrentlyVisible() && lastObservedTick - controlledSince < ticks;
+        }
         public boolean stealthCapable;
         public boolean hasLineOfSight = true;
         public long lastObservedTick;
@@ -112,6 +118,8 @@ public final class AiReactionBuffer {
             this.lastKnownHp = v.health();
             this.lastKnownMaxHp = v.maxHealth();
             this.lastKnownShield = v.shield();
+            if (!crowdControlled || !hasLineOfSight || !isCurrentlyVisible() || dt > 3)
+                controlledSince = v.observedTick();
             this.crowdControlled = v.crowdControlled();
             this.stealthCapable = v.stealthCapable();
             this.hasLineOfSight = v.lineOfSight();

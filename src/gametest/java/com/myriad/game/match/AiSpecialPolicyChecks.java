@@ -167,6 +167,27 @@ final class AiSpecialPolicyChecks {
         f.check(guns.rifle() == Gun.RAIL && guns.placed(0) != null && guns.placed(1) != null,
                 "Qinuo deploys both anchors with short W presses");
         f.check(guns.core() != null, "A legal triangle enables the actual fortress");
+
+        // Keep the distant gun target unchanged. An approaching second enemy
+        // can force an exit even though the sightline to the original target is clear.
+        p = f.setup("qinuo", true, 11);
+        PlayerDataProvider.get(p).setCooldown(FirstGroupSkills.node("qinuo", 7).getId(), 180);
+        f.advance(1);
+        f.prime();
+        guns = QinuoControls.read(p);
+        for (int i = 0; i < 95 && guns.mode() == 0; i++) {
+            play(f, Stance.ENGAGE);
+            f.advance(1);
+        }
+        f.check(guns.mode() == 1 || guns.mode() == 2, "Qinuo pilots a deployed gun with R unavailable");
+        var flanker = f.hero("luoxia");
+        flanker.setPos(p.position().add(0, 0, 3.5));
+        f.prime();
+        for (int i = 0; i < 12 && guns.mode() != 0; i++) {
+            play(f, Stance.ENGAGE);
+            f.advance(1);
+        }
+        f.check(guns.mode() == 0, "a second attacker forces the operator back into her body");
     }
 
     private static void residualVenom(AiPolicyFixture f) {

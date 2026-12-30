@@ -53,7 +53,7 @@ final class AiQinuoPolicy extends AiHeroPolicy {
 
         double d = c.distance();
         boolean danger = c.enemy() && d < 4.6 || c.incoming();
-        if (!c.alternate() && danger && c.ready(E) && !self.rooted() && c.now() >= nextBoost
+        if (!c.majorB() && danger && c.ready(E) && !self.rooted() && c.now() >= nextBoost
                 && (!q.boosting() || q.energy() >= 20 && (c.retreat() || d < 3.4))) {
             var boost = escape(c, 5);
             if (boost != null) return boost;
@@ -80,7 +80,7 @@ final class AiQinuoPolicy extends AiHeroPolicy {
             if (c.ready(Q) && self.skillReady(Q)) return customShot(Q, BULLET);
             // The operator has no marked-target ID. Wait for the delayed frame at the estimated
             // impact time and try one follow-up on the intended visible target. The shot may miss.
-            boolean reserve = !c.alternate() && c.ready(R) && q.energy() < 60 && q.energy() >= 40;
+            boolean reserve = !c.ultimateB() && c.ready(R) && q.energy() < 60 && q.energy() >= 40;
             if (c.focus().id.equals(intendedTarget) && c.obs().tick() >= expectedImpact
                     && c.now() < expectedImpact + 20 && !self.rooted() && !self.skillReady(Q)
                     && q.droneReady() && q.energy() >= 20 && !reserve && (!easy || d < 10)) {
@@ -88,26 +88,26 @@ final class AiQinuoPolicy extends AiHeroPolicy {
             }
         }
         if (canCast && fight && c.ready(R)) {
-            if (!c.alternate() && q.usable() > 0 && d < 13
+            if (!c.ultimateB() && q.usable() > 0 && d < 13
                     && (q.energy() >= 40 || danger || self.hpRatio() < .59)) return custom(R, null);
-            if (c.alternate() && d <= 19 && q.canFortify()) return custom(R, null).move(MoveInput.NONE);
+            if (c.ultimateB() && d <= 19 && q.canFortify()) return custom(R, null).move(MoveInput.NONE);
         }
         // Fire before moving the next drone. Repeated W presses otherwise starve the rifle.
         boolean fired = c.now() - lastShot <= 34;
         if (canCast && d >= 5 && d < 21 && (fired || q.loading() || d > q.range())
-                && (c.enemy() || c.alternate() && c.farm().waveClear())) {
+                && (c.enemy() || (c.ultimateB() || c.majorB()) && c.farm().waveClear())) {
             if (c.ready(W) && c.now() >= nextDeploy && q.canDeploy()
-                    && (c.alternate() || d > 12 && q.placed(0) == null && q.placed(1) == null)) {
+                    && (c.ultimateB() || c.majorB() || d > 12 && q.placed(0) == null && q.placed(1) == null)) {
                 Vec3 forward = c.aim().subtract(self.pos()).multiply(1, 0, 1).normalize();
                 Vec3 side = new Vec3(forward.z, 0, -forward.x);
                 Vec3 flank = self.pos().add(forward.scale(3.8)).add(side.scale(q.selected() == 0 ? 4.4 : -4.4));
                 if (c.safe(flank)) return custom(W, flank).move(MoveInput.NONE);
             }
-            if (c.alternate() && fight && !danger && d > 8 && c.now() >= nextPilot) {
-                if (q.core() != null && self.pos().distanceToSqr(q.core()) < 9 && c.clear(q.core().add(0,-1,0))) {
+            if ((c.majorB() || c.ultimateB()) && fight && !danger && d > 8 && c.now() >= nextPilot) {
+                if (c.ultimateB() && q.core() != null && self.pos().distanceToSqr(q.core()) < 9 && c.clear(q.core().add(0,-1,0))) {
                     return custom(R, null).move(MoveInput.NONE);
                 }
-                if (q.core() == null && c.ready(E) && (q.loading() || !c.ready(R) || !q.canDeploy())) {
+                if (c.majorB() && q.core() == null && c.ready(E) && (q.loading() || !c.ready(R) || !q.canDeploy())) {
                     int index = q.linkReady(1) ? 1 : q.linkReady(0) ? 0 : -1;
                     if (index >= 0) return custom(E, q.placed(index)).move(MoveInput.NONE);
                 }
@@ -139,7 +139,14 @@ final class AiQinuoPolicy extends AiHeroPolicy {
     private Plan pilot(Context c, QinuoControls q) {
         if (c.obs().self().silenced()) return idle();
         boolean base = q.mode() == 4;
-        if (!c.enemy() || c.retreat() || c.incoming() || c.distance() < 5.5
+        // A clear gun ray says nothing about the unattended operator.
+        boolean exposed = c.obs().nearDanger(c.obs().self().pos(), 1);
+        for (var enemy : c.obs().visibleEnemies()) {
+            if (!enemy.lineOfSight() || enemy.crowdControlled()) continue;
+            var delta = c.obs().self().pos().subtract(enemy.pos());
+            if (delta.lengthSqr() < 30 || delta.lengthSqr() < 64 && delta.dot(enemy.velocity()) > .6) exposed = true;
+        }
+        if (exposed || !c.enemy() || c.retreat() || c.incoming() || c.distance() < 5.5
                 || !base && q.duration() < 93 || base && c.now() + 25 >= nextPilot) {
             return custom(E, null);
         }
@@ -197,8 +204,8 @@ final class AiQinuoPolicy extends AiHeroPolicy {
         } else {
             nextAbility = c.now() + switch (c.difficulty()) { case EASY -> 8; case NORMAL -> 5; case HARD -> 3; };
             if (code == W && before == 0) nextDeploy = c.now() + (accepted ? 16 : 24);
-            if (code == E && (before == 3 || !c.alternate())) nextBoost = c.now() + 14;
-            if (before == 0 && (code == E && c.alternate() || code == R && q.core() != null)) {
+            if (code == E && (before == 3 || !c.majorB())) nextBoost = c.now() + 14;
+            if (before == 0 && (code == E && c.majorB() || code == R && q.core() != null)) {
                 nextPilot = c.now() + (accepted ? 68 : 18);
             }
         }

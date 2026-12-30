@@ -23,6 +23,23 @@ final class AiCasterTargeting {
         return delta.lengthSqr() > range * range ? from.add(delta.normalize().scale(range)) : point;
     }
 
+    /** Lead the centre along a retreat while keeping both the present and forecast feet covered. */
+    static Vec3 shelter(Context c, Recipient help, double range, double radius, int windup) {
+        var ally = help.ally();
+        var feet = ally.pos();
+        var drift = ally.immobilized() || c.difficulty() == AiDifficulty.EASY ? Vec3.ZERO
+                : ally.velocity().multiply(1, 0, 1).scale(windup + Math.clamp(c.now() - c.obs().tick(), 0, 8));
+        if (drift.length() > radius * 1.6) drift = drift.normalize().scale(radius * 1.6);
+        var center = feet.add(drift.scale(.5));
+        var home = c.obs().arena().ownFountain();
+        if (home != null && help.urgent() && drift.lengthSqr() < 1)
+            center = center.lerp(home, Math.min(.2, 1.25 / Math.max(1, center.distanceTo(home))));
+        center = within(c, center, range - .4);
+        if (feet.distanceTo(center) > radius || feet.add(drift).distanceTo(center) > radius || !c.clear(center))
+            return null;
+        return center;
+    }
+
     static int nearby(Context c, Vec3 center, double radius) {
         int count = 0;
         for (var enemy : c.obs().visibleEnemies()) {

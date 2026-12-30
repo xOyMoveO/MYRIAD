@@ -203,10 +203,10 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                 && c.safe(enemy.lastKnownPos)) return customShot(HIT, 0);
         if (!skill) return null;
         if (!t.solo() && t.partner() != null && t.canUlt() && c.ready(R) && self.skillReady(R) && fight) {
-            if (!c.alternate() && !self.rooted() && d < 7.9 && t.reserve() > .28 && c.safe(enemy.lastKnownPos)
+            if (!c.ultimateB() && !self.rooted() && d < 7.9 && t.reserve() > .28 && c.safe(enemy.lastKnownPos)
                     && t.partner().distanceTo(enemy.lastKnownPos) < 15.8 && (enemy.crowdControlled
                     || marked || peel || d < 4 || easy)) return customShot(R, 0);
-            if (c.alternate() && self.pos().distanceToSqr(t.partner()) <= 400 && d < 6
+            if (c.ultimateB() && self.pos().distanceToSqr(t.partner()) <= 400 && d < 6
                     && (c.incoming() || self.hpRatio() < .72 || c.obs().visibleEnemies().size() > 1)) {
                 return custom(R, null);
             }
@@ -217,12 +217,12 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             if (fight && d <= dash + .25 && (c.ready(Q) || second) && !self.rooted()
                     && c.safe(self.pos().add(toward.scale(dash)))) return customShot(Q, 0);
             if (fight && c.ready(W) && d > 3.4 && d < 7 && !t.veiled()) return custom(W, null);
-            if (!c.alternate() && fight && c.ready(E) && !self.rooted() && d > 5 && d < 7.6
+            if (!c.majorB() && fight && c.ready(E) && !self.rooted() && d > 5 && d < 7.6
                     && !easy && t.bridgeEnd() == null && c.safe(self.pos().add(toward.scale(5)))) return customShot(E, 0);
             if (swap && t.reserve() > .4 && d > 4.4 && !t.veiled() && !c.ready(Q)
                     && t.partner().distanceTo(enemy.lastKnownPos) < 8 && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         } else {
-            if (t.partner() != null && c.alternate() && c.ready(E) && self.pos().distanceToSqr(t.partner()) < 625
+            if (t.partner() != null && c.majorB() && c.ready(E) && self.pos().distanceToSqr(t.partner()) < 625
                     && (threat || peel || marked)) return custom(E, null);
             if (c.ready(W) && self.skillReady(W) && threat && !t.veiled() && self.manaRatio() > .28) {
                 return customShot(W, 0);
@@ -240,7 +240,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (!t.wei() && t.solo() && t.canUlt() && c.ready(R) && !t.veiled()) return custom(R, null);
         if (t.wei() && c.ready(W) && !t.veiled()) return custom(W, null);
         if (c.ready(E) && !self.rooted()) {
-            if (!c.alternate()) {
+            if (!c.majorB()) {
                 Vec3 end = t.wei() ? t.bridgeEnd() : t.partner();
                 if (end == null && t.wei()) end = self.pos().add(out.scale(5));
                 if (end != null && end.subtract(self.pos()).dot(out) > 1.75
@@ -265,6 +265,11 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     @Override boolean custom(Context c, AiActionGateway actions, int code) {
         boolean ok = actions.twinInput(c.player(), code == FOLLOW || code == RELAY ? SWAP : code);
         if (code == SWAP || code == RELAY) nextSwap = c.now() + 10;
+        if (ok && (code == RELAY || code == SWAP)) {
+            // After a body change, wait for the new HUD before interpreting Q as a second press.
+            lastQPress = c.now();
+            if (invitationUntil <= c.now()) invited = null;
+        }
         if (ok && code == RELAY) rendezvousUntil = c.now() + 75;
         if (code == FOLLOW) nextFollow = c.now() + 20;
         if (code == Q) lastQPress = c.now();

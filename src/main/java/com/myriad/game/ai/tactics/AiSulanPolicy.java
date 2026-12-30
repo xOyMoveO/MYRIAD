@@ -33,7 +33,7 @@ final class AiSulanPolicy extends AiHeroPolicy {
 
     @Override double clearRange(Context c) {
         if (c.obs().self().manaRatio() < .42f) return 0;
-        if (c.alternate() && c.ready(2)) return ReturningWindBladeSkill.RANGE - .4;
+        if (c.majorB() && c.ready(2)) return ReturningWindBladeSkill.RANGE - .4;
         return c.ready(1) ? SpiritWindMarkSkill.RANGE - .4 : 0;
     }
 
@@ -41,7 +41,7 @@ final class AiSulanPolicy extends AiHeroPolicy {
         var self = c.obs().self();
         var data = PlayerDataProvider.get(c.player());
         boolean easy = c.difficulty() == AiDifficulty.EASY;
-        if (!c.alternate() && c.ready(2)) {
+        if (!c.majorB() && c.ready(2)) {
             var wall = intercept(c);
             if (wall != null) return wall;
         }
@@ -54,11 +54,11 @@ final class AiSulanPolicy extends AiHeroPolicy {
             return idle();
         }
         if (!c.target()) return idle();
-        boolean primed = data.getBuff(c.alternate() ? WindComboBladeSkill.READY_BUFF : WindWalkingBladeSkill.READY_BUFF) > 0;
+        boolean primed = data.getBuff(c.passiveB() ? WindComboBladeSkill.READY_BUFF : WindWalkingBladeSkill.READY_BUFF) > 0;
         if (primed && c.distance() <= basicRange(c) && VanillaMeleeAttack.canStrike(c.player())) return basic(0);
         if (!c.enemy()) {
             if (c.farm().kind() != AiFarmTarget.Kind.STRUCTURE && c.farm().waveClear() && c.distance() <= clearRange(c)) {
-                return c.alternate() && c.ready(2) ? shot(2, ReturningWindBladeSkill.PROJECTILE_SPEED)
+                return c.majorB() && c.ready(2) ? shot(2, ReturningWindBladeSkill.PROJECTILE_SPEED)
                         : shot(1, SpiritWindMarkSkill.PROJECTILE_SPEED);
             }
             return basic(0);
@@ -66,8 +66,8 @@ final class AiSulanPolicy extends AiHeroPolicy {
 
         Vec3 mark = c.focus().lastKnownPos;
         var eyes = WindEyes.active(c.player());
-        boolean field = !c.alternate() && data.getBuff(c.build().ultimateId()) > 0;
-        if (!c.alternate() && c.ready(3)) {
+        boolean field = c.ultimateB() && data.getBuff(c.build().ultimateId()) > 0;
+        if (c.ultimateB() && c.ready(3)) {
             if (field && c.distance() <= WindDomainSkill.PULL_ENEMY_RADIUS && !eyes.isEmpty()) {
                 int remaining = data.getBuff(c.build().ultimateId() + "_recast");
                 if (remaining > 0 && (remaining < (easy ? 54 : 76) || c.distance() > 4 || self.hpRatio() < .45f)) {
@@ -79,7 +79,7 @@ final class AiSulanPolicy extends AiHeroPolicy {
         }
 
         boolean engage = c.commit() && !self.rooted();
-        if (engage && c.alternate() && c.ready(3) && !eyes.isEmpty() && (!chain || eyes.size() >= 2)) {
+        if (engage && !c.ultimateB() && c.ready(3) && !eyes.isEmpty() && (!chain || eyes.size() >= 2)) {
             var first = route(c, mark, eyes);
             if (first != null) return aim(3, first);
         }
@@ -97,7 +97,7 @@ final class AiSulanPolicy extends AiHeroPolicy {
             if (!chain && chase && !c.ready(1) && c.safe(end)) return shot(0, 0);
         }
         if (c.ready(1) && c.distance() < SpiritWindMarkSkill.RANGE - .3) return shot(1, SpiritWindMarkSkill.PROJECTILE_SPEED);
-        if (c.alternate() && c.ready(2) && c.distance() < ReturningWindBladeSkill.RANGE) {
+        if (c.majorB() && c.ready(2) && c.distance() < ReturningWindBladeSkill.RANGE) {
             return shot(2, ReturningWindBladeSkill.PROJECTILE_SPEED);
         }
         return basic(0);
@@ -108,10 +108,20 @@ final class AiSulanPolicy extends AiHeroPolicy {
         boolean hard = c.difficulty() == AiDifficulty.HARD;
         for (var hazard : c.obs().visibleHazards()) {
             boolean block = hazard.threatEta(self.pos(), 1.8, .6, c.now()) <= (hard ? 8 : 5);
-            if (hard && !block) {
+            if (c.difficulty() != AiDifficulty.EASY && !block) {
+                var dir = hazard.approxDirection().multiply(1, 0, 1).normalize();
                 for (var ally : c.obs().allies()) {
-                    if (ally.alive() && ally.pos().distanceToSqr(self.pos()) <= 7
-                            && hazard.threatEta(ally.pos(), 1.8, .4, c.now()) <= 7) block = true;
+                    if (!ally.alive() || ally.pos().distanceToSqr(self.pos()) > 64) continue;
+                    double eta = hazard.threatEta(ally.pos(), 1.8, .4, c.now(), ally.velocity());
+                    if (eta > (hard ? 8 : 5)) continue;
+                    var offset = ally.pos().add(ally.velocity().multiply(1, 0, 1).scale(eta)).subtract(self.pos());
+                    double behind = offset.dot(dir);
+                    // The wall starts at our body and sweeps outward. A shot between
+                    // the wall and an ally behind us cannot be caught retroactively.
+                    if (behind < -1 || Math.abs(offset.x * dir.z - offset.z * dir.x) > 2.8
+                            || hazard.speed() > .01 && eta * hazard.speed() < behind + .25) continue;
+                    block = true;
+                    break;
                 }
             }
             if (block) return aim(2, self.eyePos().subtract(hazard.approxDirection().scale(3)));

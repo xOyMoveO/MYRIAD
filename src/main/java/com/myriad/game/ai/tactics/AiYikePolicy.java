@@ -67,22 +67,25 @@ final class AiYikePolicy extends AiHeroPolicy {
             var target = c.focus();
             boolean finishing = target.lastKnownHp + target.lastKnownShield < target.lastKnownMaxHp * .33;
             boolean pinned = target.crowdControlled;
-            boolean protectedLine = !danger && !incoming && self.hpRatio() > .45 && c.distance() > 7;
-            if (c.alternate() && !deployed && protectedLine && !finishing && (grouped > 1 || pinned)
+            boolean closing = !target.role.isRanged() && !pinned && c.distance() < 12
+                    && target.lastKnownVel.dot(self.pos().subtract(target.lastKnownPos)) > .7;
+            boolean protectedLine = !danger && !incoming && self.hpRatio() > .45 && c.distance() > 7
+                    && (!closing || c.alliedFollowUp(target.lastKnownPos));
+            if (c.ultimateB() && !deployed && protectedLine && !finishing && (grouped > 1 || pinned)
                     && c.distance() < RefractionDenial.RANGE && c.ready(1) && c.ready(3)
                     && self.mana() >= FirstGroupSkills.node("yike", 3).manaCost(self.skillLevels()[1])
                             + FirstGroupSkills.node("yike", 7).manaCost(self.skillLevels()[3])
                     && firingPrism(c) == null) return prism(c);
             if (!deployed && c.ready(3) && protectedLine && (finishing || grouped > 1 || pinned)) {
-                if (!c.alternate() && c.distance() < DistantBombardment.RANGE) {
+                if (!c.ultimateB() && c.distance() < DistantBombardment.RANGE) {
                     return aim(3, within(c, impact(c, 12), DistantBombardment.RANGE - .4));
                 }
-                if (c.alternate() && c.distance() < PrismaticBeam.RANGE - .5 && (pinned
+                if (c.ultimateB() && c.distance() < PrismaticBeam.RANGE - .5 && (pinned
                         || target.lastKnownVel.horizontalDistanceSqr() < .035)) {
                     return shot(3, 0).move(MoveInput.NONE);
                 }
             }
-            var form = c.alternate() ? YikeStance.ShotForm.MOBILE : YikeStance.ShotForm.FIXED;
+            var form = c.majorB() ? YikeStance.ShotForm.MOBILE : YikeStance.ShotForm.FIXED;
             // Do not spend the first firing window (or the last shell's mana) on another placement.
             boolean gap = !deployed || YikeStance.nextShotTicks(player) > 10;
             boolean setup = !deployed && protectedLine && c.distance() < form.range - .5 && c.ready(2) && c.ready(0);
@@ -90,7 +93,7 @@ final class AiYikePolicy extends AiHeroPolicy {
                     && c.distance() <= (setup || deployed ? form.range - .5 : RefractionDenial.RANGE + 1)
                     && firingPrism(c) == null) return prism(c);
             if (setup && (!finishing || c.distance() > YikeStance.ShotForm.NORMAL.range)
-                    && c.distance() >= (c.alternate() ? 7.5 : 8)
+                    && c.distance() >= (c.majorB() ? 7.5 : 8)
                     && canSustain(c)) {
                 // Deploy facing the target, since the cannon itself can only slew 4.5 degrees/tick.
                 return shot(2, form.speed / 20);
@@ -109,7 +112,7 @@ final class AiYikePolicy extends AiHeroPolicy {
     private static boolean canSustain(Context c) {
         var self = c.obs().self();
         int[] levels = self.skillLevels();
-        float setup = FirstGroupSkills.node("yike", c.alternate() ? 5 : 4).manaCost(levels[2]);
+        float setup = FirstGroupSkills.node("yike", c.majorB() ? 5 : 4).manaCost(levels[2]);
         float shotCost = FirstGroupSkills.node("yike", 2).manaCost(levels[0]);
         return self.mana() >= setup + 2 * shotCost;
     }
@@ -119,7 +122,7 @@ final class AiYikePolicy extends AiHeroPolicy {
         if (levels[0] == 0) return false;
         float cost = FirstGroupSkills.node("yike", 3).manaCost(levels[1])
                 + FirstGroupSkills.node("yike", 2).manaCost(levels[0]) * (setup ? 2 : 1);
-        if (setup) cost += FirstGroupSkills.node("yike", c.alternate() ? 5 : 4).manaCost(levels[2]);
+        if (setup) cost += FirstGroupSkills.node("yike", c.majorB() ? 5 : 4).manaCost(levels[2]);
         return c.obs().self().mana() >= cost;
     }
 

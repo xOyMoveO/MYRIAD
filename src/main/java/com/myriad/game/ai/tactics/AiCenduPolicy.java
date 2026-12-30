@@ -41,7 +41,7 @@ final class AiCenduPolicy extends AiHeroPolicy {
             if (MeasureTide.ID.equals(AbilityRuntime.preparingSkill(c.player()))) return measure(c);
             holding = false; // interrupted or automatically released
         }
-        if (!c.retreat() && c.alternate() && data.getBuff("g1_cendu_guard") > 0) {
+        if (!c.retreat() && !c.majorB() && data.getBuff("g1_cendu_guard") > 0) {
             // A walk command cancels the guard, including one left over from approaching the enemy.
             return (c.enemy() ? track(0) : idle()).move(MoveInput.NONE);
         }
@@ -74,11 +74,11 @@ final class AiCenduPolicy extends AiHeroPolicy {
         boolean tip = CenduTideCrests.hasTipWindow(c.player());
         boolean pursuit = data.getBuff("g1_cendu_pursuit") > 0;
         double closing = -enemy.lastKnownVel.dot(forward);
-        if (c.alternate() && c.ready(2) && d > 4.5 && d <= 10 && !enemy.role.isRanged()
-                && !enemy.crowdControlled && (closing > .14 || !easy && (peel || c.incoming()))) {
+        if (!c.majorB() && c.ready(2) && d > (peel ? 3.3 : 4.5) && d <= 10 && !enemy.role.isRanged()
+                && !enemy.crowdControlled && (closing > .14 || !easy && (peel && closing >= -.04 || c.incoming()))) {
             return shot(2, 0).move(MoveInput.NONE);
         }
-        if (!c.alternate() && c.ready(3) && d <= (full ? CloseCrossing.EMPOWERED_REACH : CloseCrossing.REACH)
+        if (!c.ultimateB() && c.ready(3) && d <= (full ? CloseCrossing.EMPOWERED_REACH : CloseCrossing.REACH)
                 && (full || finish || peel || d >= CloseCrossing.EDGE && (enemy.crowdControlled || c.commit()))) {
             return shot(3, 0); // pulls the victim onto the tip line, shortening the next E
         }
@@ -87,7 +87,7 @@ final class AiCenduPolicy extends AiHeroPolicy {
                 && c.safe(self.pos().subtract(forward.scale(YieldShore.RETREAT_RANGE)))) {
             return shot(1, 0).afterMove(MoveInput.NONE);
         }
-        if (!self.rooted() && c.commit() && c.alternate() && d <= BreakTide.DASH_RANGE + BreakTide.THRUST_RANGE
+        if (!self.rooted() && c.commit() && c.ultimateB() && d <= BreakTide.DASH_RANGE + BreakTide.THRUST_RANGE
                 && d > 3.3 && (full || finish || enemy.crowdControlled || peel) && c.ready(3)
                 && c.safe(self.pos().add(forward.scale(BreakTide.DASH_RANGE)))) return shot(3, 0);
 
@@ -98,7 +98,7 @@ final class AiCenduPolicy extends AiHeroPolicy {
             if (charges > 0 && (charges > 1 || c.ready(1) || finish || peel || easy)
                     && c.safe(self.pos().add(forward.scale(SidestepThrust.DASH_RANGE)))) return shot(0, 0);
         }
-        if (!c.alternate() && c.ready(2) && d <= (tip ? MeasureTide.RANGE : MeasureTide.MAX_RANGE - .4)
+        if (c.majorB() && c.ready(2) && d <= (tip ? MeasureTide.RANGE : MeasureTide.MAX_RANGE - .4)
                 && (d >= TideRange.NORMAL || tip || full || finish || pursuit)
                 && (self.manaRatio() > .2 || full || finish || pursuit)) return customShot(tip ? INSTANT : PRESS, 0);
         return basic(0);

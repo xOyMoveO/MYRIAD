@@ -71,7 +71,7 @@ public final class AiTeamCoordinator {
 
     private AiTeamCoordinator() {}
 
-    public static void clearGlobal() { GROUPS.clear(); }
+    public static void clearGlobal() { GROUPS.clear(); AiIntent.clear(); }
 
     private static AiTeamOrders group(MatchSeat seat) {
         var key = new CacheKey(seat.faction(), seat.difficulty());
@@ -90,9 +90,14 @@ public final class AiTeamCoordinator {
     }
 
     static void leave(MatchSeat seat) {
+        AiIntent.withdraw(seat.playerId());
         if (!seat.isAi() || seat.difficulty() == AiDifficulty.EASY) return;
         var group = GROUPS.get(new CacheKey(seat.faction(), seat.difficulty()));
         if (group != null && group.match.equals(seat.matchId())) group.leave(seat);
+    }
+
+    static boolean pendingCover(MatchSeat seat, AiObservation local, long now) {
+        return seat != null && seat.difficulty() == AiDifficulty.HARD && group(seat).pendingCover(seat, local, now);
     }
 
     static AiTeamOrders.Revision decision(AiObservation obs, MatchSeat seat, long now) {
@@ -111,6 +116,11 @@ public final class AiTeamCoordinator {
     public static TeamPlan latestFor(Faction faction, AiDifficulty difficulty) {
         var group = GROUPS.get(new CacheKey(faction, difficulty));
         return group == null ? TeamPlan.EMPTY : group.latest().plan();
+    }
+
+    public static String raidReason(Faction faction, AiDifficulty difficulty) {
+        var group = GROUPS.get(new CacheKey(faction, difficulty));
+        return group == null ? "idle" : group.raidReason();
     }
 
     static boolean openingCampWindow(AiObservation obs) {
@@ -135,16 +145,16 @@ public final class AiTeamCoordinator {
         boolean mixed = pooled != active && peers.addMembers(pooled, obs.tick(), now);
         List<TeamMember> eligible = pooled == null ? aliveTeam
                 : aliveTeam.stream().filter(m -> pooled.contains(m.id)).toList();
-        // A support may be the only reporting AI next to humans or easy seats. Leave the
-        // opening camps unassigned in that case. Lane and objective duties still include it.
-        var roamers = openingCampWindow(obs)
-                ? eligible.stream().filter(m -> m.role != AiHeroPool.Role.SUPPORT).toList() : eligible;
+        // Routine solo farm and raids must leave the support with the lane. This
+        // applies to replacements as well, even when only a support is reporting.
+        var roamers = eligible.stream().filter(m -> m.role != AiHeroPool.Role.SUPPORT).toList();
         TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, roamers,
                 mixed ? null : prior.junglerId(), campTimers);
         // Both tiers can elect the same roamer using public health and levels.
         // Only the elected seat's own tier may issue a raid, never a peer order
         // based on a faster report or a different minimum level.
-        List<TeamMember> raiders = roamers;
+        // A support may still guard a brush, never take the camp itself.
+        List<TeamMember> raiders = eligible;
         if (mixed) {
             var qualified = roamers.stream()
                     .filter(m -> AiInvasion.ready(m, active.contains(m.id) ? diff : other)).toList();
@@ -160,7 +170,9 @@ public final class AiTeamCoordinator {
                     Math.min(invasion.deadline(), now + (diff == AiDifficulty.HARD ? 24 : 32)), null, anchor);
         }
         var wave = AiMacroPlanner.frontMinion(obs);
-        UUID anchor = chooseDuty(obs, eligible, wave == null ? null : wave.pos(), 0);
+        var laners = call.junglerId() == null ? eligible
+                : eligible.stream().filter(m -> !m.id.equals(call.junglerId())).toList();
+        UUID anchor = chooseDuty(obs, laners, wave == null ? null : wave.pos(), 0);
         UUID scout = null;
         if (aliveTeam.size() > 1) {
             for (var camp : obs.camps()) {
@@ -307,6 +319,19 @@ public final class AiTeamCoordinator {
         // ---- PRIORITY 1: Own crystal or high-ground tower emergency defense ----
         AiObservation.ObjectiveView threatenedBase = findThreatenedBase(obs, myFaction);
         if (threatenedBase != null) {
+            // When two defenders already cover light pressure, only the elected
+            // spare seat may take a nearby camp. All other seats still defend.
+            if (!outerPressure && !commitAllIn && threatenedBase.isTower()
+                    && !obs.scouting().brushes().isEmpty() && aliveTeam.size() == 3) {
+                var spare = roamers.stream().filter(m -> coveredProbe(obs, threatenedBase, m.id)).toList();
+                var trip = AiWingRotation.choose(obs, aliveTeam, spare, priorRoamer, campTimers, now, true);
+                if (trip != null) {
+                    var site = trip.camp();
+                    return new TeamPlan(now, PlayCall.DEFEND_BASE, threatenedBase.pos(), null, "covered_defense",
+                            null, null, trip.member().id(), site.spawnPointId(), site.pos(), site.respawnAtTick(),
+                            powerRatio, false, false);
+                }
+            }
             // A call to protect a structure is not permission for a lone full chase.
             int defenders = 0;
             for (var ally : aliveTeam) {
@@ -320,7 +345,7 @@ public final class AiTeamCoordinator {
         // ---- PRIORITY 2: Won fight / man-advantage ruthless siege on Crystal / Tower ----
         AiObservation.ObjectiveView nextStruct = nextEnemyStructure(obs, myFaction);
         int minRespawn = obs.arena().minEnemyRespawnTicks();
-        boolean waveAtStruct = nextStruct != null && AiTerritorySafety.hasAlliedMinionUnderDefense(obs, nextStruct);
+        boolean waveAtStruct = nextStruct != null && AiTerritorySafety.hasSiegeEscort(obs, nextStruct);
         boolean localSiege = waveAtStruct && canConvertWave(obs, aliveTeam, nextStruct, aliveEnemies, hard);
         boolean strongSiegeWindow = nextStruct != null
                 && (localSiege || (aliveEnemies == 0 && (minRespawn >= 160 || waveAtStruct || teamAvgHp >= 0.45))
@@ -364,13 +389,29 @@ public final class AiTeamCoordinator {
         UUID junglerId = null;
         AiObservation.CampView assignedCamp = null;
         if (elapsed <= obs.arena().tempo().firstWaveTicks()) {
-            TeamMember jungler = pickBestRoamer(roamers, priorRoamer);
-            if (!outerPressure && jungler != null && aliveTeam.size() >= 2
-                    && (obs.scouting().brushes().isEmpty() || aliveTeam.size() == 3
-                        && aliveTeam.stream().noneMatch(m -> m != jungler && AiWingRotation.onWing(obs, m.pos())))
-                    && countNearbyActiveEnemies(obs, jungler.pos, 15) == 0) {
-                junglerId = jungler.id;
-                assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
+            if (!outerPressure && aliveTeam.size() >= 2) {
+                var available = new ArrayList<>(roamers);
+                while (!available.isEmpty()) {
+                    TeamMember jungler = pickBestRoamer(available, priorRoamer);
+                    if (jungler == null) break;
+                    available.remove(jungler);
+                    if (countNearbyActiveEnemies(obs, jungler.pos, 15) != 0) {
+                        if (obs.camps().stream().anyMatch(c -> jungler.pos.distanceToSqr(c.pos()) < 16 * 16)) break;
+                        continue;
+                    }
+                    if (!obs.scouting().brushes().isEmpty() && (aliveTeam.stream().anyMatch(m -> m != jungler
+                            && m.hpRatio >= .48 && AiWingRotation.onWing(obs, m.pos()))
+                            || aliveTeam.stream().noneMatch(m -> m != jungler && !m.immobilized && m.hpRatio >= .48))) continue;
+                    assignedCamp = findBestOwnSideCamp(obs, myFaction, jungler.pos, jungler.level, now, true);
+                    if (assignedCamp != null) {
+                        junglerId = jungler.id;
+                        break;
+                    }
+                    // A short wait at the entrance is still a live assignment. Do not
+                    // elect a distant replacement merely because its travel absorbs the wait.
+                    if (obs.camps().stream().anyMatch(c -> !c.riftCrab() && !c.alive()
+                            && (c.unscouted() || c.respawnAtTick() > now) && jungler.pos.distanceToSqr(c.pos()) < 12 * 12)) break;
+                }
             }
         } else if (!covering && !commitAllIn) {
             var trip = AiWingRotation.choose(obs, aliveTeam, roamers, priorRoamer, campTimers, now);
@@ -386,7 +427,7 @@ public final class AiTeamCoordinator {
 
         // A hero assigned to a camp does not count as a member of a lane collapse.
         List<TeamMember> laneSquad = aliveTeam;
-        if (activeJunglerId != null && aliveTeam.size() >= 3) {
+        if (activeJunglerId != null && aliveTeam.size() >= 2) {
             List<TeamMember> filtered = new ArrayList<>(aliveTeam.size() - 1);
             for (var m : aliveTeam) {
                 if (!m.id.equals(activeJunglerId)) {
@@ -620,7 +661,7 @@ public final class AiTeamCoordinator {
         TeamMember best = null;
         int bestRank = Integer.MAX_VALUE;
         for (var m : team) {
-            if (m.hpRatio < .52f) continue;
+            if (m.hpRatio < .52f || m.immobilized) continue;
             if (m.id.equals(assigned)) return m;
             int rank = roamRank(m.role);
             // Deterministic UUID tie-breaker ensures all 3 seats agree on the exact same designated jungler!
@@ -811,6 +852,27 @@ public final class AiTeamCoordinator {
         return threatenedTower != null ? threatenedTower : crystal;
     }
 
+    static boolean coveredProbe(AiObservation obs, AiObservation.ObjectiveView tower, UUID spare) {
+        if (!tower.isTower() || tower.hpRatio() < .60 || obs.scouting().brushes().isEmpty()
+                || countNearbyActiveEnemies(obs, tower.pos(), 32) > 1
+                || countNearbyActiveEnemies(obs, tower.pos(), AiTerritorySafety.effectiveDefenseRange(tower)) > 0)
+            return false;
+        // A lone distant poke OR a light wave. Never leave an escorted attacker.
+        boolean poke = countNearbyActiveEnemies(obs, tower.pos(), 32) > 0;
+        int approaching = 0;
+        for (var unit : obs.objectives()) {
+            if (unit.faction() == obs.self().faction() || !unit.isMinion() || unit.health() <= 0
+                    || unit.pos().distanceToSqr(tower.pos()) > 26 * 26) continue;
+            if (poke || "SIEGE".equals(unit.kind()) || ++approaching > 2) return false;
+        }
+        int ready = 0;
+        for (var m : aliveTeam(obs, null)) {
+            if (!m.id.equals(spare) && m.hpRatio >= .6 && !m.immobilized
+                    && m.pos.distanceToSqr(tower.pos()) <= 18 * 18 && !AiWingRotation.onWing(obs, m.pos)) ready++;
+        }
+        return ready == 2;
+    }
+
     static boolean waveAtTower(AiObservation obs, AiObservation.ObjectiveView tower) {
         return incomingMinions(obs, tower.pos(), 16 * 16) > 0;
     }
@@ -818,7 +880,7 @@ public final class AiTeamCoordinator {
     private static int incomingMinions(AiObservation obs, Vec3 point, double radiusSq) {
         int count = 0;
         for (var obj : obs.objectives()) {
-            if (obj.faction() != obs.self().faction() && obj.isMinion()
+            if (obj.faction() != obs.self().faction() && obj.isMinion() && obj.health() > 0
                     && obj.pos().distanceToSqr(point) <= radiusSq) count++;
         }
         return count;

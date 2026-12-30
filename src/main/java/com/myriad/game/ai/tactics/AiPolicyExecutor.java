@@ -106,10 +106,10 @@ final class AiPolicyExecutor {
         if (selection.active() && type == 0) clearHold();
         var ready = new Readiness(player, data, obs, now,
                 AiCombatTiming.spellGap(memory.difficulty(), obs, focus, retreat));
-        var c = new Context(player, obs, micro, now, memory.difficulty(), progression.alternate,
+        var c = new Context(player, obs, micro, now, memory.difficulty(),
                 progression.build(), focus, null, retreat, commit, ready);
         AiFarmTarget farm = chooseFarm(c, directive);
-        if (farm != null) c = new Context(player, obs, micro, now, c.difficulty(), c.alternate(),
+        if (farm != null) c = new Context(player, obs, micro, now, c.difficulty(),
                 c.build(), focus, farm, retreat, false, ready);
         current = c;
         if (type != 0) {

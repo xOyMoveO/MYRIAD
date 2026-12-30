@@ -37,7 +37,7 @@ final class AiShuoPolicy extends AiHeroPolicy {
     @Override String upgradeOrder(boolean b) { return b ? "EWQ" : "EQW"; }
     @Override double basicRange(Context c) { return BasicAttackSystem.MELEE_REACH; }
     @Override double clearRange(Context c) {
-        if (!c.alternate() || !c.ready(2) || c.obs().self().manaRatio() <= .58) return 0;
+        if (!c.majorB() || !c.ready(2) || c.obs().self().manaRatio() <= .58) return 0;
         return ShuoCombat.drawn(c.player()) ? DuanLiuSkill.DRAWN_RANGE : DuanLiuSkill.SHEATHED_RANGE;
     }
     @Override void reset() { edgeAt = -1; guardingUntil = 0; }
@@ -73,7 +73,7 @@ final class AiShuoPolicy extends AiHeroPolicy {
         if (!c.enemy()) {
             if (moon || counter) return idle();
             if (c.farm() != null) {
-                if (c.alternate() && c.farm().waveClear() && c.ready(2) && self.manaRatio() > .58
+                if (c.majorB() && c.farm().waveClear() && c.ready(2) && self.manaRatio() > .58
                         && c.distance() <= (drawn ? DuanLiuSkill.DRAWN_RANGE : DuanLiuSkill.SHEATHED_RANGE)) {
                     return shot(2, 0);
                 }
@@ -108,11 +108,12 @@ final class AiShuoPolicy extends AiHeroPolicy {
         if (!counter && c.now() < guardingUntil) return track(0);
         if (!drawn && !follow && !counter && !easy && c.ready(1) && !enemy.crowdControlled
                 && (c.incoming() || d <= 4.4 && cue != null && cue.facingSelf()
-                    && (cue.casting() || c.alternate() && !enemy.role.isRanged()))) return shot(1, 0);
+                    && (cue.casting() || c.passiveB() && !enemy.role.isRanged() && d < 3.6
+                            && enemy.lastKnownVel.dot(self.pos().subtract(enemy.lastKnownPos)) > .12))) return shot(1, 0);
 
-        if (!c.alternate() && d <= (drawn ? CanYueSkill.DRAWN_RANGE : CanYueSkill.FIRST_RANGE)
+        if (c.ultimateB() && d <= (drawn ? CanYueSkill.DRAWN_RANGE : CanYueSkill.FIRST_RANGE)
                 && c.ready(3) && (finish || empowered || follow || peel || c.commit())) return customShot(PRESS, 0);
-        if (c.alternate() && c.ready(3) && c.commit() && !self.rooted()) {
+        if (!c.ultimateB() && c.ready(3) && c.commit() && !self.rooted()) {
             if (!drawn && d >= 5.5 && d <= WuShengSkill.MARK_DASH_RANGE
                     && (finish || empowered && exposed) && safeForward(c, WuShengSkill.MARK_DASH_RANGE)) {
                 return shot(3, 0);
@@ -120,10 +121,10 @@ final class AiShuoPolicy extends AiHeroPolicy {
             if (drawn && d >= WuShengSkill.DRAWN_DASH_RANGE && d <= 10.5
                     && safeForward(c, WuShengSkill.DRAWN_DASH_RANGE)) return shot(3, 0);
         }
-        if (c.alternate() && c.ready(2) && d <= (drawn ? DuanLiuSkill.DRAWN_RANGE : DuanLiuSkill.SHEATHED_RANGE)) {
+        if (c.majorB() && c.ready(2) && d <= (drawn ? DuanLiuSkill.DRAWN_RANGE : DuanLiuSkill.SHEATHED_RANGE)) {
             return shot(2, 0); // a counter leaves her sheathed and removes the windup
         }
-        if (!c.alternate() && c.ready(2) && c.commit() && !self.rooted()) {
+        if (!c.majorB() && c.ready(2) && c.commit() && !self.rooted()) {
             double dash = drawn ? YiShanSkill.DRAWN_RANGE
                     : empowered ? YiShanSkill.EMPOWERED_SHEATHED_RANGE : YiShanSkill.SHEATHED_RANGE;
             if (d > (drawn ? 3.6 : 4.5) && d <= dash + .4 && safeForward(c, dash)) return shot(2, 0);
@@ -133,7 +134,7 @@ final class AiShuoPolicy extends AiHeroPolicy {
                 && (marked || peel || finish || self.hpRatio() < .52 || exposed)
                 && safeForward(c, -NaDaoSkill.RETREAT_RANGE)) return shot(0, 0).afterMove(BACK);
         if (drawn && (marked && finish && d > 3.5 || d > 7.5)) return custom(SHEATHE, null);
-        if (!drawn && !easy && !finish && !c.incoming() && !empowered && !c.alternate()
+        if (!drawn && !easy && !finish && !c.incoming() && !empowered && c.ultimateB()
                 && ShuoCombat.gauge(p) >= 92 && c.ready(3)) return track(0);
         return basic(0);
     }

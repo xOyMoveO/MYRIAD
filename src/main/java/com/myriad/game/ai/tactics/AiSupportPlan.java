@@ -12,16 +12,21 @@ import net.minecraft.world.phys.Vec3;
 public record AiSupportPlan(UUID recipient, int slot, Vec3 aim, double urgency) {
     public static AiSupportPlan choose(AiObservation obs, AiDifficulty difficulty, boolean groundBuild,
             boolean canHeal, boolean canShield, boolean canRescue, UUID previous, Predicate<Vec3> clearSight) {
+        return choose(obs, difficulty, groundBuild, groundBuild, canHeal, canShield, canRescue, previous, clearSight);
+    }
+
+    static AiSupportPlan choose(AiObservation obs, AiDifficulty difficulty, boolean groundShield, boolean grove,
+            boolean canHeal, boolean canShield, boolean canRescue, UUID previous, Predicate<Vec3> clearSight) {
         if (!canHeal && !canShield && !canRescue) return null;
         var self = obs.self();
         if (self.inOwnFountain()) return null;
-        AiSupportPlan best = evaluate(obs, difficulty, groundBuild, self.playerId(), self.pos(), Vec3.ZERO,
+        AiSupportPlan best = evaluate(obs, difficulty, groundShield, grove, self.playerId(), self.pos(), Vec3.ZERO,
                 self.hpRatio(), self.shield() / Math.max(1, self.maxHealth()), self.rooted(),
                 canHeal, canShield, canRescue, previous);
         for (var ally : obs.allies()) {
             if (!ally.alive() || ally.hpRatio() >= .90f && !ally.immobilized()
                     || ally.pos().distanceToSqr(self.pos()) > HeartPillArraySkill.RANGE * HeartPillArraySkill.RANGE) continue;
-            var candidate = evaluate(obs, difficulty, groundBuild, ally.id(), ally.pos(), ally.velocity(),
+            var candidate = evaluate(obs, difficulty, groundShield, grove, ally.id(), ally.pos(), ally.velocity(),
                     ally.hpRatio(), ally.shield() / Math.max(1, ally.maxHealth()),
                     ally.crowdControlled() || ally.underEnemyTower(), canHeal, canShield, canRescue, previous);
             if (candidate != null && (best == null || candidate.urgency > best.urgency)
@@ -30,13 +35,17 @@ public record AiSupportPlan(UUID recipient, int slot, Vec3 aim, double urgency) 
         return best;
     }
 
-    private static AiSupportPlan evaluate(AiObservation obs, AiDifficulty difficulty, boolean groundBuild,
+    private static AiSupportPlan evaluate(AiObservation obs, AiDifficulty difficulty, boolean groundShield, boolean grove,
             UUID id, Vec3 pos, Vec3 velocity, float life, float shield, boolean disabled,
             boolean canHeal, boolean canShield, boolean canRescue, UUID previous) {
         boolean self = id.equals(obs.self().playerId());
         double d = pos.distanceTo(obs.self().pos());
         boolean direct = d <= VerdantDewSkill.ALLY_RANGE;
-        if (!direct && !groundBuild) return null;
+        double projected = pos.add(velocity.multiply(1, 0, 1).scale(disabled ? 0 : 3)).distanceTo(obs.self().pos());
+        direct &= projected <= VerdantDewSkill.ALLY_RANGE;
+        boolean inRay = Math.max(d, projected) <= 12;
+        canShield &= groundShield || inRay;
+        canRescue &= grove || inRay;
         boolean attacker = false;
         for (var enemy : obs.visibleEnemies()) {
             if (enemy.lineOfSight() && enemy.pos().distanceToSqr(pos) < 121) {
@@ -68,7 +77,7 @@ public record AiSupportPlan(UUID recipient, int slot, Vec3 aim, double urgency) 
         // Correct stale ally position with bounded, horizontal lead. Never aim at a live entity.
         // The narrow ally ray gets a quarter of easy's ten-tick average delay and
         // half of normal's six. Hard sees a newer report. Keep wider areas unchanged.
-        boolean targeted = slot == 0 || !groundBuild;
+        boolean targeted = slot == 0 || !(slot == 2 ? groundShield : grove);
         double lead = switch (difficulty) {
             case EASY -> targeted ? 2.5 : 0;
             case NORMAL -> targeted ? 3 : 1.5;

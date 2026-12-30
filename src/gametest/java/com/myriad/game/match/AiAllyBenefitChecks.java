@@ -71,6 +71,7 @@ public final class AiAllyBenefitChecks {
             if (IMPORTED) {
                 checks.onMap();
             } else {
+                checks.calls();
                 checks.doors();
                 checks.fields();
                 checks.buds();
@@ -508,7 +509,35 @@ public final class AiAllyBenefitChecks {
         }
     }
 
+    private void calls() {
+        var signals = new com.myriad.game.ai.tactics.AiTeamSignalCoordinator();
+        for (var kind : List.of(TeamSignalKind.ATTACK, TeamSignalKind.RETREAT, TeamSignalKind.GATHER,
+                TeamSignalKind.HELP, TeamSignalKind.OBJECTIVE)) {
+            reset(archer, AiDifficulty.HARD, .8f, START, false);
+            place(ink, START.add(3, 0, 0));
+            suite.clock(now += 300);
+            var frame = AiPerceptionBuilder.observe(archer.level(), archer, seat, now);
+            var at = START.add(3, .5, 0);
+            suite.check(signals.tryEmitSignal(archer, seat, frame, kind, at, now, AiActionGateway.INSTANCE),
+                    "active prompt " + kind);
+            suite.check(!signals.tryEmitSignal(archer, seat, frame, kind, at, now + 1, AiActionGateway.INSTANCE)
+                            && TeamSignals.activeSignalsFor(Faction.GUARDIAN, archer.level()).size() == 1
+                            && TeamSignals.activeSignalsFor(Faction.DESTRUCTION, archer.level()).isEmpty(),
+                    "throttle and faction isolation " + kind);
+            var peer = AiMatchRuntime.seat(herb.getUUID());
+            var view = AiPerceptionBuilder.observe(herb.level(), herb, peer, now);
+            suite.check(!signals.evaluateIncomingSignals(view, peer, now).follow(), "no AI echo " + kind);
+        }
+    }
+
     private void buds() {
+        reset(archer, AiDifficulty.NORMAL, .61f, START, false);
+        place(herb, START.add(-3, 0, 5));
+        herb.setHealth(herb.getMaxHealth() * .25f);
+        SpiritBuds.spawn(herb, START.add(0, 0, 5), 100);
+        play(herb, 36);
+        result("yield-to-wounded-provider", sourceHealing == 0 && maxSide < .5 && SpiritBuds.ripeCount(herb) == 1);
+
         reset(archer, AiDifficulty.NORMAL, .995f, START, false);
         place(herb, START.add(-4, 0, 6));
         SpiritBuds.spawn(herb, START.add(0, 0, 6), 100);

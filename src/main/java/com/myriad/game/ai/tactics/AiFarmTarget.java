@@ -61,7 +61,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             boolean finish = target.isCrystal() && target.hpRatio() < .12f;
             if (self.playerId().equals(target.towerLockTarget()) && !finish) return null;
             if ((finish || heroDistance > (pushing ? 8.0 : 12.0))
-                    && (finish || escorted(obs, target) || !AiTerritorySafety.isInsideEnemyDefenseRange(obs, from, 0))) {
+                    && (finish || AiTerritorySafety.hasSiegeEscort(obs, target) || !AiTerritorySafety.isInsideEnemyDefenseRange(obs, from, 0))) {
                 var shot = structureShot(self.eyePos(), ranged, target, basicRange, clearSight);
                 if (shot != null) {
                     if (finish || !pushing || !target.isTower() || target.hpRatio() <= .12f) return shot;
@@ -109,9 +109,11 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             if (!m.isMinion() || m.faction() == self.faction() || m.health() <= 0) continue;
             if (structure != null && m.pos().distanceToSqr(target.pos()) > 12 * 12) continue;
             double d2 = from.distanceToSqr(m.pos());
-            if (d2 > search * search || !defend && AiMacroPlanner.shouldYieldMinionLastHit(obs, m)) continue;
+            if (d2 > search * search) continue;
+            boolean stripEscort = protectsAttackers(obs, m);
+            if (!defend && !stripEscort && AiMacroPlanner.shouldYieldMinionLastHit(obs, m)) continue;
             boolean lastHit = m.lastHit() || m.hpRatio() < .22f;
-            if (!defend && heroDistance <= reach && (heroDistance < (ranged ? 9 : 6) || !lastHit && enemyLife < .65f)) continue;
+            if (!defend && !stripEscort && heroDistance <= reach && (heroDistance < (ranged ? 9 : 6) || !lastHit && enemyLife < .65f)) continue;
             // Beginners hit what is close. Experienced players notice the executable backline.
             double score = switch (difficulty) {
                 case EASY -> d2 + m.hpRatio() * 8;
@@ -127,8 +129,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
                         : "RANGED".equals(m.kind()) ? LaneSystem.Kind.RANGED : LaneSystem.Kind.MELEE;
                 score -= 180 + LaneSystem.minionBaseGold(kind, obs.arena().tempo()) * 3;
             }
-            if (defend && obs.arena().ownCrystal() != null
-                    && m.pos().distanceToSqr(obs.arena().ownCrystal()) <= 12 * 12) {
+            if (stripEscort) {
                 // Strip protection granted by the siege wave before a distant skirmish.
                 score -= 600 + ("SIEGE".equals(m.kind()) ? 250 : 0);
             }
@@ -212,11 +213,11 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         return pressure > 0 && pressure > support + (tanking ? 1 : 0);
     }
 
-    private static boolean escorted(AiObservation obs, AiObservation.ObjectiveView target) {
-        double range = LaneSystem.TOWER_ESCORTED_RADIUS;
-        for (var m : obs.objectives()) {
-            if (m.isMinion() && m.health() > 0 && m.faction() == obs.self().faction()
-                    && m.pos().distanceToSqr(target.pos()) <= range * range) return true;
+    private static boolean protectsAttackers(AiObservation obs, AiObservation.ObjectiveView minion) {
+        double radius = LaneSystem.TOWER_ESCORTED_RADIUS;
+        for (var obj : obs.objectives()) {
+            if ((obj.isTower() || obj.isCrystal()) && obj.health() > 0 && obj.faction() == obs.self().faction()
+                    && minion.pos().distanceToSqr(obj.pos()) <= radius * radius) return true;
         }
         return false;
     }

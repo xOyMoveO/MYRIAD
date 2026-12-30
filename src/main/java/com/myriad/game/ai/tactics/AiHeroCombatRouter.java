@@ -46,7 +46,6 @@ import com.myriad.game.ai.engine.AiReactionBuffer.TrackedEnemy;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.lobby.RecallSystem;
-import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
 import java.util.UUID;
@@ -116,6 +115,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         this.signals = signals;
         executor = progression.policy == null ? null : new AiPolicyExecutor(this.hero, progression);
     }
+
+    public AiProgressionManager.HeroBuild build() { return progression.build(); }
 
     public String buildName() {
         return progression.build().buildName();
@@ -380,7 +381,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                     yield (steadyBow() ? 2.8 : 1.65)
                             * (LuoxiaBow.inSweetSpot(player) ? LuoxiaBow.SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
                 }
-                yield steadyBow() && !ready(0) ? 3 : 1.65;
+                yield lastSun() && ready(2) && !ready(0) ? 3 : 1.65;
             }
             case HANZE -> ready(2) && lance() ? 1.2 : 1.5;
             case QINGLUO -> ready(1) ? 1.2 : 1.5;
@@ -398,7 +399,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private AiSupportPlan triage(AiHeroPlayer player, AiObservation obs, boolean heal, boolean shield, boolean rescue) {
-        return AiSupportPlan.choose(obs, difficulty, groundSupport(), heal, shield, rescue, supportRecipient,
+        return AiSupportPlan.choose(obs, difficulty, groundSupport(), grove(), heal, shield, rescue, supportRecipient,
                 point -> hasClearLos(player, point));
     }
 
@@ -418,13 +419,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 signals.maybeReplyToSignal(player, seat, obs, sigResp, now, actions);
             }
             if (seat.difficulty() != AiDifficulty.EASY && macro != null && hasHumanTeammate(seat)) {
-                var plan = macro.lastPlan();
-                if (plan.directive() == AiMacroPlanner.Directive.DEFEND_BASE) {
-                    signals.tryEmitSignal(player, seat, obs, TeamSignalKind.HELP, plan.goal(), now, actions);
-                } else if (plan.directive() == AiMacroPlanner.Directive.CONTEST_CRAB
-                        || plan.directive() == AiMacroPlanner.Directive.PUSH_CRYSTAL) {
-                    signals.tryEmitSignal(player, seat, obs, TeamSignalKind.OBJECTIVE, plan.goal(), now, actions);
-                }
+                var prompt = micro == null ? null : AiIntent.prompt(obs, micro, macro.lastPlan());
+                if (prompt != null) signals.tryEmitSignal(player, seat, obs, prompt.kind(), prompt.point(), now, actions);
             }
         }
         // Only veto a new offensive lock. Keep the delayed aim and steering unchanged,
@@ -472,7 +468,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 return;
             }
             if (support != null) {
-                boolean area = groundSupport() && support.slot() != 0;
+                boolean area = support.slot() == 2 && groundSupport() || support.slot() == 3 && grove();
                 if (area || aimedAtSupport(player)) cast(player, support.slot(), actions, now);
                 return;
             }
@@ -650,6 +646,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private boolean lance() { return "g2_hanze_mb".equals(progression.build().majorId()); }
     private boolean bastion() { return "g2_hanze_ub".equals(progression.build().ultimateId()); }
     private boolean steadyBow() { return "luoxia_steady_dusk".equals(progression.build().passiveId()); }
+    private boolean sunsetLine() { return "luoxia_sunset_line".equals(build().ultimateId()); }
+    private boolean lastSun() { return "luoxia_last_sun".equals(build().majorId()); }
+    private boolean grove() { return "g2_qingluo_ua".equals(build().ultimateId()); }
     private boolean groundSupport() { return "g2_qingluo_ma".equals(progression.build().majorId()); }
     private boolean thunderSlash() { return "g1_tianxing_mb".equals(progression.build().majorId()); }
 
@@ -658,7 +657,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         boolean incoming = isThreatIncomingAtSelf(obs, now);
         boolean shield = focus.lastKnownShield > 25;
         boolean melee = d <= 5.9;
-        if (parry() && ready(2) && (incoming || d <= 6.8 && aligned(p, d)
+        var cue = obs.cueFor(focus.id);
+        boolean facing = cue != null && cue.facingSelf();
+        boolean screen = protectBackline(obs, focus);
+        if (parry() && ready(2) && (incoming || facing && d <= 6.8 && aligned(p, d)
                 && (valor >= 35 || obs.self().hpRatio() < .60 || committedAttack(obs)))) {
             cast(p, 2, a, now);
             return;
@@ -668,7 +670,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 double line = UnreturningLeapSkill.EXECUTE_BASE_RATIO
                         + UnreturningLeapSkill.EXECUTE_PER_10_VALOR * (valor / 10.0);
                 boolean execute = focus.lastKnownHp < line * focus.lastKnownMaxHp;
-                if (!holdEntry && d <= 11.8 && (execute || ChixiaoValor.hasUaRecast(p)
+                if (!screen && !holdEntry && d <= 11.8 && (execute || ChixiaoValor.hasUaRecast(p)
                         || valor >= 40 && (effectiveLife(focus) < .58f || clustered(obs, 4)))
                         && AiSkillPlacement.safeEngage(obs, focus.lastKnownPos, dive)) {
                     cast(p, 3, a, now);
@@ -683,7 +685,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         // Do not spend momentum on a wave if Q can break the shield and build toward a leap.
         if (ready(0) && melee && isAimAligned(p, chest(), 30)) {
             cast(p, 0, a, now);
-        } else if (ready(1) && d >= 4.3 && d <= 10.5 && safeDash(p, obs, SoulPursuitSkill.DASH_RANGE)) {
+        } else if (!screen && ready(1) && d >= 4.3 && d <= 10.5 && safeDash(p, obs, SoulPursuitSkill.DASH_RANGE)) {
             cast(p, 1, a, now);
         } else if (!parry() && ready(2) && d <= 14.8 && aligned(p, d)
                 && (valor >= 30 || effectiveLife(focus) < .36f || shield || committedAttack(obs))) {
@@ -696,19 +698,22 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private void fenjue(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
         int heat = FurnaceHeat.heat(p);
         boolean red = FurnaceHeat.isRedBlade(p);
+        boolean reserveStep = difficulty != AiDifficulty.EASY && (protectBackline(obs, focus)
+                || obs.self().hpRatio() < .48f && effectiveLife(focus) > .28f
+                || !clustered(obs, 5) && red && ready(0) && d <= slashRange(true));
         boolean cage = "g1_fenjue_ma".equals(progression.build().majorId());
         if (!cage && ready(2) && red && d <= 6.5 && (heat >= 70 || clustered(obs, 5) || focus.crowdControlled)) {
             cast(p, 2, a, now); // vent while hot, before another Q/W would lock the furnace
         } else if (armor() && ready(3) && d <= 7 && (heat >= 65 || obs.self().hpRatio() < .60)) {
             cast(p, 3, a, now);
-        } else if (!armor() && ready(3) && d <= 13.8
+        } else if (!reserveStep && !armor() && ready(3) && d <= 13.8
                 && (heat >= 70 || focus.crowdControlled || clustered(obs, 5) || effectiveLife(focus) < .48f)
                 && AiSkillPlacement.safeEngage(obs, focus.lastKnownPos, dive) && canCommit(obs, focus)) {
             cast(p, 3, a, now);
         } else if (cage && ready(2) && d <= 11.8
                 && (holdEntry || committedAttack(obs) || d < 7 || red || !ready(1)) && canHeat(p, LavaCageSkill.HEAT_GAIN)) {
             cast(p, 2, a, now);
-        } else if (ready(1) && d >= 4.2 && d <= 10.8 && canHeat(p, FlameStepSkill.HEAT_GAIN)
+        } else if (!reserveStep && ready(1) && d >= 4.2 && d <= 10.8 && canHeat(p, FlameStepSkill.HEAT_GAIN)
                 && safeDash(p, obs, FlameStepSkill.DISTANCE)) {
             cast(p, 1, a, now);
         } else if (ready(0) && d <= slashRange(red) && canHeat(p, FlameSlashSkill.HEAT_GAIN)
@@ -778,6 +783,20 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             drawBow(p, chest(), BowUse.HERO, a, now);
             return;
         }
+        boolean covered = false;
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.immobilized() || ally.hpRatio() < .4) continue;
+            var intent = AiIntent.read(obs, ally, now);
+            if (intent != null && intent.kind() == AiIntent.Kind.LEAVE) continue;
+            if ((ally.role().isFrontline() || intent != null && obs.self().playerId().equals(intent.beneficiary()))
+                    && ally.pos().distanceToSqr(focus.lastKnownPos) < 4 * 4
+                    && ally.pos().distanceToSqr(p.position()) < d * d) covered = true;
+        }
+        if (covered && d > 5 && LuoxiaBow.drawing(p) && obs.self().hpRatio() > .58
+                && !isThreatIncomingAtSelf(obs, now) && !obs.nearDanger(p.position(), .6)) {
+            drawBow(p, chest(), BowUse.HERO, a, now);
+            return;
+        }
         if (ready(1) && d <= 7.2 && safeStepBack(p, obs)) {
             if (LuoxiaBow.drawing(p)) {
                 if (LuoxiaBow.inSweetSpot(p) && d >= 4.5 && aligned(p, d)) {
@@ -793,10 +812,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (!LuoxiaBow.drawing(p)) {
             boolean marked = PlayerDataProvider.get(p).getBuff("g1_luoxia_dusk_mark") > 0;
             boolean mark = ready(0) && d <= 19.8 && !marked;
-            boolean ult = ready(3) && d <= (steadyBow() ? 30 : 21.8)
+            boolean ult = ready(3) && d <= (sunsetLine() ? 30 : 21.8)
                     && (focus.crowdControlled || effectiveLife(focus) < .56 || clustered(obs, 4));
-            boolean follow = ready(2) && d <= (steadyBow() ? 25.6 : 18.8)
-                    && (!steadyBow() || marked || effectiveLife(focus) < .75 || !ready(0));
+            boolean follow = ready(2) && d <= (lastSun() ? 25.6 : 18.8)
+                    && (!lastSun() || marked || effectiveLife(focus) < .75 || !ready(0));
             boolean aimed = aligned(p, d);
             if (!aimed && difficulty != AiDifficulty.EASY && (mark || ult || follow)) {
                 // Starting a draw locks out the whole marker sequence. Give the bounded
@@ -855,6 +874,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private void qingluo(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
             double d, AiActionGateway a, long now) {
         if (ready(1) && d <= 14.8 && aligned(p, d)
+                && (difficulty == AiDifficulty.EASY || d > 8 || !focus.freshControl(5))
                 && (d < 10.5 || committedAttack(obs) || fleeing(p) || effectiveLife(focus) < .7f)) {
             cast(p, 1, a, now);
         } else if (aligned(p, d)) {
@@ -868,6 +888,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return;
         }
         boolean blade = thunderSlash();
+        boolean verdict = "g1_tianxing_ub".equals(build().ultimateId());
         boolean wedge = ready(3) || ready(2) && !blade
                 ? !ThunderCircuit.wedgesInRange(p, focus.lastKnownPos, 4.5, false).isEmpty()
                 : false;
@@ -878,10 +899,10 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         } else if (!blade && ready(2)
                 && (d <= 4.8 || wedge && d <= 9 || isThreatIncomingAtSelf(obs, now))) {
             cast(p, 2, a, now);
-        } else if (ready(3) && !blade && d <= 13.8
+        } else if (ready(3) && !verdict && d <= 13.8
                 && (committedAttack(obs) || wedge || clustered(obs, 5) || effectiveLife(focus) < .63f)) {
             cast(p, 3, a, now);
-        } else if (ready(3) && blade && isAimAligned(p, chest(), 36)
+        } else if (ready(3) && verdict && isAimAligned(p, chest(), 36)
                 && (d <= 7.6 && (wedge || committedAttack(obs) || effectiveLife(focus) < .75f)
                     || d <= 15 && wedge && effectiveLife(focus) < .27f)) {
             cast(p, 3, a, now);
@@ -926,19 +947,38 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return false;
     }
 
+    /** Stay within reach of the threatened backline unless already fighting its attacker. */
+    private static boolean protectBackline(AiObservation obs, TrackedEnemy focus) {
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || !ally.role().isRanged() || ally.pos().distanceToSqr(obs.self().pos()) > 144) continue;
+            for (var threat : obs.visibleEnemies()) {
+                if (!threat.lineOfSight() || threat.role().isRanged() || threat.crowdControlled()
+                        || threat.id().equals(focus.id)) continue;
+                var gap = ally.pos().subtract(threat.pos());
+                if (gap.lengthSqr() < 25 || gap.lengthSqr() < 81 && gap.dot(threat.velocity()) > .45) return true;
+            }
+        }
+        return false;
+    }
+
     private boolean canCommit(AiObservation obs, TrackedEnemy enemy) {
         if (holdEntry || obs.nearDanger(enemy.lastKnownPos, .35)) return false;
         int allies = 0;
         int threats = 0;
         for (var ally : obs.allies()) {
-            if (!ally.alive() || ally.hpRatio() < .24f) continue;
+            if (!ally.alive() || ally.hpRatio() < .24f || ally.immobilized()) continue;
+            var proposal = AiIntent.read(obs, ally, obs.tick());
+            if (proposal != null && (proposal.kind() == AiIntent.Kind.LEAVE
+                    || proposal.kind() == AiIntent.Kind.COVER && !enemy.id.equals(proposal.target()))) continue;
             double reach = switch (ally.role()) {
                 case RANGED_DPS -> 22;
                 case MAGE -> 18;
                 case SUPPORT -> 15;
                 default -> 14;
             };
-            if (ally.pos().distanceToSqr(enemy.lastKnownPos) <= reach * reach) allies++;
+            if (ally.pos().distanceToSqr(enemy.lastKnownPos) > reach * reach) continue;
+            if (hero != CharacterType.TIANXING || AiArrival.ticks(obs, ally.pos(), ally.role(), enemy.lastKnownPos) <= 16)
+                allies++;
         }
         for (var e : obs.visibleEnemies()) {
             if (e.pos().distanceToSqr(enemy.lastKnownPos) < 144) threats++;
@@ -947,6 +987,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (difficulty == AiDifficulty.EASY) return true;
         float health = obs.self().hpRatio();
         if (health < .30f && effectiveLife(enemy) > .28f) return false;
+        if (hero == CharacterType.TIANXING && threats > allies + 1 && !enemy.crowdControlled) return false;
         return allies + 1 >= threats || effectiveLife(enemy) < .34 || health > .75f && enemy.crowdControlled;
     }
 
@@ -998,6 +1039,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         double wallToBase = wallCenter.distanceToSqr(ownBase);
         for (var ally : obs.allies()) {
             if (!ally.alive()) continue;
+            Vec3 next = ally.pos().add(ally.velocity().multiply(1, 0, 1).scale(6));
+            if (next.distanceToSqr(wallCenter) < 2.25 && next.distanceToSqr(ownBase) < ally.pos().distanceToSqr(ownBase))
+                return false;
             if (ally.hpRatio() < 0.55f
                     && ally.pos().distanceToSqr(ownBase) > wallToBase
                     && ally.pos().distanceToSqr(wallCenter) <= 36.0) {

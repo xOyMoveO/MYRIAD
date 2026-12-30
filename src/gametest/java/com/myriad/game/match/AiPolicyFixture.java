@@ -8,6 +8,7 @@ import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.ai.AiStatAssist;
@@ -18,7 +19,11 @@ import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.engine.AiTacticalBrain.HeroCombatPlugin.AimAndMoveOverride;
+import com.myriad.game.ai.tactics.AiBranches;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
+import com.myriad.game.ai.engine.AiDuelTactics;
+import com.myriad.game.duel.DuelBots;
+import com.myriad.game.duel.DuelBuild;
 import com.myriad.game.ai.tactics.AiProgressionManager;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lobby.QueueLobby;
@@ -43,10 +48,60 @@ public final class AiPolicyFixture {
     private AiReactionBuffer memory;
     private AiMicroEngine.Decision micro;
     private AiObservation effective;
+    private boolean isolateDuel;
+    private AiObservation.HazardView shot;
+
+    void projectile(AiObservation.HazardView view) { shot = view; }
 
     private AiPolicyFixture(ArenaFixtureChecks.Suite suite, long now) {
         this.suite = suite;
         this.now = now;
+    }
+
+    public static void supportBranches(GameTestHelper helper) {
+        matrix(helper, List.of("qingluo", "yunsheng", "xuanchen", "hanze", "luoxia", "rivet"));
+    }
+
+    public static void frontBranches(GameTestHelper helper) {
+        run(helper, List.of("chixiao", "fenjue", "luoxia", "cendu", "rivet", "sulan"), f -> {
+            f.screenBackline();
+            for (String id : List.of("chixiao", "fenjue", "cendu", "rivet", "sulan")) f.verifyBranches(id);
+        });
+    }
+
+    public static void bladeBranches(GameTestHelper helper) {
+        matrix(helper, List.of("yingxiao", "tianxing", "shuo", "lingyuan", "jie", "hanze"));
+    }
+
+    public static void specialBranches(GameTestHelper helper) {
+        matrix(helper, List.of("yike", "qinuo", "keheng", "yinzhe", "huzuo", "luoxia"));
+    }
+
+    private static void matrix(GameTestHelper helper, List<String> heroes) {
+        run(helper, heroes, f -> {
+            for (String id : heroes.subList(0, 5)) f.verifyBranches(id);
+        });
+    }
+
+    private void screenBackline() {
+        for (String id : List.of("chixiao", "fenjue")) {
+            for (boolean dive : List.of(false, true)) {
+                setup(id, false, 8);
+                var data = PlayerDataProvider.get(actor);
+                // Give the frontliner a clean dash line and no competing long-range cast.
+                var build = router.build();
+                data.setCooldown(build.ultimateId(), 80);
+                data.setCooldown(build.majorId(), 80);
+                hero("luoxia").setPos(actor.position().add(-2, 0, 3));
+                hero("rivet").setPos(actor.position().add(dive ? -2 : -9, 0, 5));
+                prime(AiDifficulty.HARD);
+                var command = think(AiMicroEngine.Stance.ENGAGE);
+                if (command.aimPoint() != null) face(command.aimPoint());
+                act();
+                check((data.getCooldown(build.normal2Id()) > 0) != dive,
+                        id + " preserves W for an attacker flanking Luoxia, dive=" + dive);
+            }
+        }
     }
 
     public static void casters(GameTestHelper helper) {
@@ -171,8 +226,7 @@ public final class AiPolicyFixture {
         var brain = (AiTacticalBrain) AiMatchRuntime.controller(bot.getUUID());
         var router = (AiHeroCombatRouter) brain.heroPlugin();
         var hero = CharacterType.byId(data.getCharacterId());
-        var build = AiProgressionManager.buildFor(hero, false);
-        if (!router.buildName().equals(build.buildName())) build = AiProgressionManager.buildFor(hero, true);
+        var build = router.build();
         suite.check(build.buildName().equals(router.buildName()) && data.skillLevel(build.passiveId()) > 0
                         && data.getSkillPoints() == 0 && data.spentSkillPoints() == 1
                         && build.legalSkillIds().containsAll(data.getSkillLevels().keySet()),
@@ -203,8 +257,11 @@ public final class AiPolicyFixture {
     }
 
     private void checkProgression(String id, boolean alternate) {
+        checkProgression(id, new AiProgressionManager(CharacterType.byId(id), alternate));
+    }
+
+    private void checkProgression(String id, AiProgressionManager progression) {
         actor = hero(id);
-        var progression = new AiProgressionManager(CharacterType.byId(id), alternate);
         var data = PlayerDataProvider.get(actor);
         data.refundAllSkillPointsForTraining();
         for (int level = 1; level <= 20; level++) {
@@ -222,10 +279,15 @@ public final class AiPolicyFixture {
     }
 
     AiHeroPlayer setup(String id, boolean alternate, double distance) {
+        return setup(id, new AiProgressionManager(CharacterType.byId(id), alternate), distance);
+    }
+
+    private AiHeroPlayer setup(String id, AiProgressionManager progression, double distance) {
         now += 20;
         suite.clock(now);
         actor = hero(id);
         target = ally = null;
+        shot = null;
         for (var bot : AiMatchRuntime.aiPlayers()) {
             AbilityRuntime.clear(bot);
             bot.motion().clearLifeState();
@@ -245,7 +307,6 @@ public final class AiPolicyFixture {
             } else if (target == null) target = bot;
         }
         var hero = CharacterType.byId(id);
-        var progression = new AiProgressionManager(hero, alternate);
         var build = progression.build();
         var data = PlayerDataProvider.get(actor);
         data.setLevel(12);
@@ -267,20 +328,90 @@ public final class AiPolicyFixture {
         return actor;
     }
 
+    /** Cross-check every slot on the actual seated player. The duel half applies the real
+     * preparation and isolates the opponent here. Ring and series use the dedicated duel tests. */
+    private void verifyBranches(String id) {
+        var type = CharacterType.byId(id);
+        for (int mask = 0; mask < 8; mask++) {
+            var branches = AiBranches.fromMask(mask);
+            var tier = AiDifficulty.values()[mask % AiDifficulty.values().length];
+            var tactics = new AiDuelTactics(tier, null);
+            var opponent = CharacterType.YINGXIAO;
+            var progression = new AiProgressionManager(type, branches.majorB(), branches);
+            checkProgression(id, progression);
+            for (boolean duel : new boolean[]{false, true}) {
+                String key = id + "/" + mask + "/" + (duel ? "duel" : "lane") + "/" + tier;
+                var route = duel ? new AiProgressionManager(type, tactics.alternate(), branches) : progression;
+                setup(id, route, type == CharacterType.CENDU ? 5 : AiHeroPool.roleOf(type).isRanged() ? 7 : 2.6);
+                var data = PlayerDataProvider.get(actor);
+                if (duel) {
+                    var build = DuelBots.loadout(type, opponent, tactics, branches);
+                    check(build.branches() == mask && build.pointsLeft() == 0 && build.spent() <= DuelBuild.BUDGET
+                            && DuelBuild.decode(build.encode()) != null, key + " budget");
+                    build.apply(actor);
+                    check(data.getGold() == build.remaining() && data.getLevel() == 15, key + " applied");
+                    data.setMana((float) actor.getAttributeValue(ModAttributes.MAX_MANA));
+                }
+                int[] slots = {mask & 1, 2, 3, 4 + (mask >> 1 & 1), 6 + (mask >> 2)};
+                for (int i = 0; i < slots.length; i++) {
+                    var skill = com.myriad.character.FirstGroupSkills.node(id, slots[i]);
+                    check(skill.getId().equals(router.build().legalSkillIds().get(i))
+                            && data.skillLevel(skill.getId()) > 0, key + " bound slot " + i);
+                }
+                check(data.getSkillLevels().size() == 5, key + " no incompatible skills");
+                com.myriad.combat.BasicAttackSystem.clearFor(actor.getUUID());
+                com.myriad.combat.VanillaMeleeAttack.resetAttackRecovery(actor);
+                isolateDuel = duel;
+                prime(tier);
+                float start = target.getHealth();
+                for (int step = 0; step < 45 && target.getHealth() >= start; step++) {
+                    var command = think(AiMicroEngine.Stance.ENGAGE);
+                    if (command.aimPoint() != null) face(command.aimPoint());
+                    act();
+                    advance(1);
+                }
+                float inflicted = start - target.getHealth();
+                com.myriad.Myriad.LOGGER.info("[ai-branches] {} damage={} shield={} mana={} ranks={}",
+                        key, inflicted, ModShieldSystem.value(actor), data.getMana(), data.getSkillLevels());
+                isolateDuel = false;
+                check(inflicted > 0, key + " resolves an attack through the real gateway");
+            }
+        }
+    }
+
     void face(Vec3 point) {
         Vec3 delta = point.subtract(actor.getEyePosition());
         actor.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
         actor.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance())));
     }
 
-    AiObservation obs() { return AiPerceptionBuilder.observe(actor.level(), actor, seat(), now); }
+    AiObservation obs() { return frame(now); }
+
+    private AiObservation frame(long at) {
+        var raw = AiPerceptionBuilder.observe(actor.level(), actor, seat(), at);
+        if (shot != null) return new AiObservation(at, raw.self(), raw.allies(), raw.visibleEnemies(),
+                raw.objectives(), raw.camps(), raw.visibleBarriers(), List.of(shot), raw.teamSignals(), raw.arena(),
+                raw.enemyCues(), raw.ownerHints(), raw.visibleActors(), raw.visibleEmplacements(), raw.mapOrders(),
+                raw.dangerZones(), raw.benefits(), raw.scouting());
+        if (!isolateDuel) return raw;
+        var opponent = target.getUUID();
+        var arena = raw.arena();
+        var arenaFrame = new AiObservation.ArenaContext(0, arena.tempo(), null, null,
+                null, null, List.of(), false, false, false, 1, 0);
+        return new AiObservation(at, raw.self(), List.of(),
+                raw.visibleEnemies().stream().filter(e -> e.id().equals(opponent)).toList(),
+                List.of(), List.of(), raw.visibleBarriers(), raw.visibleHazards(), List.of(), arenaFrame,
+                raw.enemyCues().stream().filter(e -> e.id().equals(opponent)).toList(), raw.ownerHints(),
+                raw.visibleActors(), raw.visibleEmplacements(), List.of(), raw.dangerZones(), raw.benefits(),
+                AiObservation.Scouting.NONE);
+    }
 
     void prime() { prime(AiDifficulty.NORMAL); }
 
     void prime(AiDifficulty tier) {
         memory = new AiReactionBuffer(tier, 379L);
         for (long t = now - 16; t <= now; t++) {
-            memory.ingest(AiPerceptionBuilder.observe(actor.level(), actor, seat(), t), t);
+            memory.ingest(frame(t), t);
         }
     }
 

@@ -272,6 +272,12 @@ public final class MonsterManager {
         return List.copyOf(out);
     }
 
+    /** For damage receipts only. Selection and navigation consume fog-filtered camp snapshots. */
+    public static String hitPointId(LivingEntity entity) {
+        State state = STATES.get(entity.getUUID());
+        return state == null ? null : state.spawnPointId;
+    }
+
     public static MonsterType typeOf(LivingEntity entity) {
         State s = STATES.get(entity.getUUID());
         return s == null ? null : s.type;

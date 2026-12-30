@@ -108,7 +108,8 @@ def fingerprint():
                  "src/main/resources/data", "src/gametest/resources", "tools/balance/java"):
         path = ROOT / root
         for file in sorted(path.rglob("*")) if path.is_dir() else (path,):
-            if file.is_file():
+            # Finder writes view preferences inside otherwise identical source trees.
+            if file.name != ".DS_Store" and file.is_file():
                 digest.update(file.relative_to(ROOT).as_posix().encode() + b"\0")
                 digest.update(hashlib.sha256(file.read_bytes()).digest())
     return digest.hexdigest()

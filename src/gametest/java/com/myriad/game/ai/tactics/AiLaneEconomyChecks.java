@@ -27,8 +27,16 @@ public final class AiLaneEconomyChecks {
         h.assertTrue(AiWingRotation.clearTicks(mid, fresh, hare, 4) > AiWingRotation.clearTicks(mid, fresh, hare, 12)
                 && AiWingRotation.clearTicks(mid, fresh, hare, 12) > AiWingRotation.clearTicks(mid, hurt, hare, 12),
                 "visible wounds and level change time cost without changing camp payouts");
+        var second = new AiObservation.CampView(hurt.entityId(), "pair", hare.getId(), false,
+                site, true, 400, 400, -1);
+        h.assertTrue(AiWingRotation.canFinish(start, second, true)
+                        && !AiWingRotation.canFinish(start, second, false)
+                        && !AiWingRotation.canFinish(mid, second, true)
+                        && !AiWingRotation.canFinish(start, fresh, true),
+                "only the visible partner on the initial clear may use the first wave's travel time");
         int xp = AiLaneEconomy.campXp(mid, hare), gold = AiLaneEconomy.campGold(mid, hare);
-        h.assertTrue(xp == 192 && gold == 45 && AiLaneEconomy.campXp(mid, jade) == 349
+        h.assertTrue(xp == 192 && gold == 45 && AiLaneEconomy.campXp(mid, jade) == 448
+                        && AiLaneEconomy.campXp(mid, MonsterType.CHERRY_HEAVY_WALKER) == 349
                         && AiLaneEconomy.campGold(mid, jade) == 154,
                 "camp comparison uses the same V3 supply and income scales as the lane");
         h.assertTrue(normal.score(0, 154, 1, 20) == normal.score(900, 154, 1, 20)

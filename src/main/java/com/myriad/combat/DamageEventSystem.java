@@ -505,7 +505,7 @@ public final class DamageEventSystem {
             boolean lethal = MonsterManager.damageModHealth(entity, event.getAmount());
             float actual = Math.max(0.0F, before - MonsterManager.modHealth(entity));
             if (actual > 0 && event.getSource().getEntity() instanceof AiHeroPlayer ai)
-                AiMatchTelemetry.recordCampHit(ai, MonsterManager.typeOf(entity), actual);
+                AiMatchTelemetry.recordCampHit(ai, MonsterManager.typeOf(entity), MonsterManager.hitPointId(entity), actual);
             if (actual > 0) entity.damageCooldownTime = 3;
             if (actual > 0) BaseRules.combat(entity, event.getSource().getEntity());
             settle(event, actual);

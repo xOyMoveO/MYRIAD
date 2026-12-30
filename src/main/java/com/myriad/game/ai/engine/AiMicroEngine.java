@@ -315,6 +315,10 @@ public final class AiMicroEngine {
                     }
                 }
                 double score = scoreEnemyTarget(obs, self, e, urgentAlly, plan, diff, dist, now);
+                if (diff != AiDifficulty.EASY && !dedicatedPveTask && !baseEmergency && !siege
+                        && urgentAlly == null && e.hasLineOfSight && !stayWithTeam) {
+                    score += com.myriad.game.ai.tactics.AiIntent.preference(obs, e.id, e.lastKnownPos, now);
+                }
                 if (score > bestTargetScore) {
                     bestTargetScore = score;
                     bestVisible = e;

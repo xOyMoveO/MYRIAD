@@ -9,7 +9,7 @@ import java.util.SplittableRandom;
 /**
  * Default factory assembling the complete Cherry Front 3v3 AI brain for each seat:
  * fair perception + 3-tier reaction buffer + real-map navigator + encounter micro +
- * macro planner + team signal coordinator + dual-build combat & dynamic progression.
+ * macro planner + team signal coordinator + branch-aware combat & dynamic progression.
  */
 public final class AiBrainFactory {
     private AiBrainFactory() {}
@@ -42,13 +42,15 @@ public final class AiBrainFactory {
         var hero = CharacterType.byId(seat.lockedCharacterId());
         if (hero == null || seat.difficulty() == com.myriad.game.ai.AiDifficulty.EASY)
             return assemble(seat, seed, fallback);
-        int front = 0, carries = 0, enemyRanged = 0;
+        int front = 0, carries = 0, enemyRanged = 0, divers = 0, tanks = 0;
         for (var pick : com.myriad.game.ai.AiMatchRuntime.seats()) {
             var type = CharacterType.byId(pick.lockedCharacterId());
             if (type == null || seat.playerId().equals(pick.playerId())) continue;
             var role = com.myriad.game.ai.AiHeroPool.roleOf(type);
             if (pick.faction() != seat.faction()) {
                 if (role.isRanged()) enemyRanged++;
+                if (role == com.myriad.game.ai.AiHeroPool.Role.ASSASSIN) divers++;
+                if (role.isFrontline()) tanks++;
             } else {
                 if (role.isFrontline()) front++;
                 if (role.isDamageCarry()) carries++;
@@ -61,7 +63,9 @@ public final class AiBrainFactory {
             case LUOXIA -> enemyRanged >= 2;
             default -> fallback;
         };
-        return assemble(seat, seed, pick);
+        var branches = AiBranches.choose(hero, enemyRanged >= 2, divers > 0, tanks > 0,
+                front > 0, carries > 0, false, false);
+        return assemble(seat, seed, pick, branches);
     }
 
     /** Select a build explicitly while preserving this seat's perception and movement seed. */
@@ -75,10 +79,14 @@ public final class AiBrainFactory {
     }
 
     private static AiSeatController assemble(MatchSeat seat, long seed, boolean buildB) {
+        return assemble(seat, seed, buildB, null);
+    }
+
+    private static AiSeatController assemble(MatchSeat seat, long seed, boolean buildB, AiBranches branches) {
         CharacterType hero = CharacterType.byId(seat.lockedCharacterId());
         AiTeamSignalCoordinator signals = new AiTeamSignalCoordinator();
         AiMacroPlanner macro = new AiMacroPlanner(signals);
-        AiProgressionManager progression = new AiProgressionManager(hero, buildB);
+        AiProgressionManager progression = new AiProgressionManager(hero, buildB, branches);
         AiHeroCombatRouter combat = new AiHeroCombatRouter(hero, progression, macro, signals);
 
         return new AiTacticalBrain(seat, seed)

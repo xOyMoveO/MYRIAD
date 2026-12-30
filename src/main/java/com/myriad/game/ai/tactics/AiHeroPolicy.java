@@ -42,9 +42,21 @@ abstract class AiHeroPolicy {
     int customSlot(int code) { return CUSTOM; }
 
     record Context(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
-            AiDifficulty difficulty, boolean alternate, AiProgressionManager.HeroBuild build,
+            AiDifficulty difficulty, AiProgressionManager.HeroBuild build,
             TrackedEnemy focus, AiFarmTarget farm, boolean retreat, boolean commit, IntPredicate readiness) {
+        boolean passiveB() { return FirstGroupSkills.byId(build.passiveId()).index() == 1; }
+        boolean majorB() { return FirstGroupSkills.byId(build.majorId()).index() == 5; }
+        boolean ultimateB() { return FirstGroupSkills.byId(build.ultimateId()).index() == 7; }
         boolean enemy() { return focus != null && farm == null; }
+        boolean alliedFollowUp(Vec3 at) {
+            for (var ally : obs.allies()) {
+                if (!ally.alive() || ally.immobilized() || ally.hpRatio() < .4f) continue;
+                var call = AiIntent.read(obs, ally, now);
+                if (call != null && (call.kind() == AiIntent.Kind.LEAVE || call.kind() == AiIntent.Kind.YIELD)) continue;
+                if (AiArrival.ticks(obs, ally.pos(), ally.role(), at) <= 16) return true;
+            }
+            return false;
+        }
         boolean target() { return farm != null || focus != null; }
         Vec3 aim() {
             if (farm != null) return farm.aim();

@@ -41,7 +41,7 @@ final class AiYunshengPolicy extends AiHeroPolicy {
         var help = c.ready(0) || c.ready(2) || c.ready(3)
                 ? ally(c, PaperCraneSkill.RANGE - .3, needLink) : null;
         boolean pressed = c.incoming() || c.enemy() && c.distance() < 6;
-        if (c.alternate() && c.ready(3)) {
+        if (c.ultimateB() && c.ready(3)) {
             Plan rescue = shelter(c, help, linked, pressed);
             if (rescue != null) return rescue;
         }
@@ -53,12 +53,12 @@ final class AiYunshengPolicy extends AiHeroPolicy {
             return aim(0, help.point().add(0, 1, 0));
         }
         if (c.retreat()) {
-            if (c.alternate() && c.ready(2) && pressed && !self.rooted()) {
+            if (c.majorB() && c.ready(2) && pressed && !self.rooted()) {
                 Vec3 back = self.pos().add(c.escape().scale(CloudEscortSkill.RANGE - 1));
                 if (back.distanceToSqr(self.pos()) > 9 && c.safe(back)) return aim(2, back);
             }
             if (c.ready(1) && c.enemy() && c.distance() < 7) return shot(1, 0);
-            if (!c.alternate() && c.ready(2) && pressed) return aim(2, self.pos().add(c.escape().scale(2))).protect(self.playerId());
+            if (!c.majorB() && c.ready(2) && pressed) return aim(2, self.pos().add(c.escape().scale(2))).protect(self.playerId());
             return self.hpRatio() < .72f && c.ready(0) ? aim(0, self.pos()) : idle();
         }
 
@@ -72,11 +72,13 @@ final class AiYunshengPolicy extends AiHeroPolicy {
             return aim(0, help.point().add(0, 1, 0));
         }
         if (c.ready(2)) {
-            if (c.alternate()) {
+            if (c.majorB()) {
                 Plan dash = escort(c, help, linked);
                 if (dash != null) return dash;
             } else if (help != null && help.pressured()) {
-                return aim(2, within(c, help.point(), EchoBeaconSkill.RANGE - .4)).protect(help.ally().id());
+                Vec3 field = AiCasterTargeting.shelter(c, help, EchoBeaconSkill.RANGE,
+                        EchoBeaconSkill.RADIUS, EchoBeaconSkill.SHIELD_INTERVAL);
+                if (field != null) return aim(2, field).protect(help.ally().id());
             } else if (pressed || c.enemy() && c.distance() < SpiritTetherSkill.RANGE && self.hpRatio() < .80f) {
                 // Put the next shield pulse on our route. At close range share the field
                 // with the attacker for the entry slow, without giving up the shield.
@@ -89,8 +91,9 @@ final class AiYunshengPolicy extends AiHeroPolicy {
             }
         }
         if (c.enemy()) {
-            if (c.ready(1) && c.distance() <= SpiritTetherSkill.RANGE - .2) return shot(1, 0);
-            if (!c.alternate() && c.ready(3) && c.distance() <= ConvergingChorusSkill.RANGE + 1) {
+            if (c.ready(1) && c.distance() <= SpiritTetherSkill.RANGE - .2
+                    && (c.difficulty() == AiDifficulty.EASY || !c.focus().freshControl(6))) return shot(1, 0);
+            if (!c.ultimateB() && c.ready(3) && c.distance() <= ConvergingChorusSkill.RANGE + 1) {
                 Vec3 center = impact(c, ConvergingChorusSkill.WINDUP_TICKS);
                 boolean collapse = nearby(c, center, ConvergingChorusSkill.RADIUS) > 1;
                 boolean rescue = help != null && help.pressured() && help.point().distanceToSqr(center) < 36;

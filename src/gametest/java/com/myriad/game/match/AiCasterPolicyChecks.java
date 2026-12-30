@@ -200,13 +200,17 @@ final class AiCasterPolicyChecks {
         bard = f.setup("yunsheng", false, 7);
         f.check(!f.obs().self().escapeReady(), "a static beacon cannot escort the caster out");
         f.ally().setPos(bard.position().add(0, 0, 4));
+        f.ally().setDeltaMovement(.15, 0, 0);
         float wounded = f.ally().getMaxHealth() * .30f;
         f.ally().setHealth(wounded);
         f.prime();
         play(f, Stance.PEEL_ALLY, 1);
         f.check(CovenantLink.activeAlly(bard) == f.ally(), "Paper Crane binds the actual injured teammate");
         play(f, Stance.PEEL_ALLY, 15);
-        f.check(f.ally().getHealth() > wounded && CovenantLink.activeBeacon(bard) != null,
+        f.ally().setPos(f.ally().position().add(4.2, 0, 0));
+        f.advance(com.myriad.character.skills.yunsheng.EchoBeaconSkill.SHIELD_INTERVAL);
+        f.check(f.ally().getHealth() > wounded && CovenantLink.activeBeacon(bard) != null
+                        && com.myriad.player.ModShieldSystem.value(f.ally()) > 0,
                 "the crane heals on arrival and the beacon covers the ally");
 
         bard = f.setup("yunsheng", true, 8);
