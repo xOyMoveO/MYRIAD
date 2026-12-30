@@ -13,7 +13,10 @@ import com.myriad.character.skills.fenjue.vfx.FlameStepVfx;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -64,7 +67,12 @@ public final class FenjueReleaseChecks {
                 if(elapsed==4)PlayerDataProvider.get(fixtures.get(3).p).setBuff("g1_stun",30);
                 if(elapsed==2)PlayerDataProvider.get(fixtures.get(4).p).setBuff("g1_stun",30);
                 for(var f:fixtures){
-                    if(f.index==2&&elapsed<=10)f.p.move(MoverType.SELF,new Vec3(.12,0,0));
+                    if (f.index == 2 && elapsed <= 10) {
+                        var step = f.p.position().add(.12, 0, 0);
+                        f.p.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(step, true, false));
+                        f.p.connection.handleClientTickEnd(ServerboundClientTickEndPacket.INSTANCE);
+                        h.assertTrue(f.p.position().equals(step), "Burst still accepts walking input during its mobile windup");
+                    }
                     if(step(f.index)&&AbilityRuntime.moving(f.p))f.p.move(MoverType.SELF,AbilityTargeting.clampPrediction(f.p.position(),f.origin.add(0,0,8),f.p.getDeltaMovement()));
                     AbilityRuntime.tick(f.p);
                     if(f.index==0)h.assertTrue(f.p.getZ()<=f.origin.z+8+1E-6,"No motion overshoot");
@@ -130,6 +138,7 @@ public final class FenjueReleaseChecks {
         p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());p.setNoGravity(true);var origin=Vec3.atBottomCenterOf(floor.above());p.setPos(origin);p.setYRot(0);p.setXRot(step(index)?89:0);
         // The caster is advanced explicitly below. Register only a passive observer, otherwise
         // the real PlayerTick event and the fixture would both advance the same dash in one tick.
+        p.setLastSectionPos(SectionPos.of(p));
         var viewer=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);
         var viewerConnection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         new io.netty.channel.embedded.EmbeddedChannel(viewerConnection);

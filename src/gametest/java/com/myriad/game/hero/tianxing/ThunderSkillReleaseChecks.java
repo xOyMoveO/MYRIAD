@@ -11,6 +11,7 @@ import com.myriad.player.*;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -76,8 +77,16 @@ public final class ThunderSkillReleaseChecks {
             if(done[0])return;
             try{
                 if(elapsed==3)for(int i:new int[]{3,6})PlayerDataProvider.get(fixtures.get(i).caster).setBuff("g1_stun",40);
-                // The final heading, not the initial heading, defines Judgment.
-                if(elapsed==10)fixtures.get(5).caster.setYRot(-90);
+                if (elapsed == 2 || elapsed == 10) {
+                    // Slash blocks even a small step. Judgment still turns into the fan on a running jump.
+                    var caster = fixtures.get(elapsed == 2 ? 0 : 5).caster;
+                    var at = caster.position();
+                    float yaw = elapsed == 2 ? 0 : -90;
+                    var move = elapsed == 2 ? at.add(.2, 0, 0) : at.add(1, .42, 0);
+                    caster.connection.handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(move, yaw, 0, false, false));
+                    h.assertTrue(caster.position().equals(at) && caster.getYRot() == yaw,
+                            "Stationary thunder casts block movement but accept the final aim");
+                }
                 for(var f:fixtures)AbilityRuntime.tick(f.caster);
                 for(var f:fixtures){
                     int windup=slash(f.index)?10:12;

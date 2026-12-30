@@ -31,13 +31,13 @@ public final class SupportGrowthChecks {
             new Expected("keheng_cuopaibu", "shield", 39.5, 89.5, 3),
             new Expected("g2_lingyuan_pb", "shield", 64, 152, 6),
             new Expected("g2_lingyuan_n2", "shield", 93.5, 213.5, 9),
-            new Expected("g2_qingluo_pa", "heal", 19.5, 39.5, 2),
-            new Expected("g2_qingluo_pb", "heal", 13.05, 25.05, 1.2),
-            new Expected("g2_qingluo_n1", "heal", 58.5, 110.5, 4),
-            new Expected("g2_qingluo_n2", "heal", 30, 58, 2.5),
-            new Expected("g2_qingluo_ma", "shield", 66, 150, 4),
-            new Expected("g2_qingluo_mb", "shield", 119.7, 227.7, 4.8),
-            new Expected("g2_qingluo_mb", "heal", 17.7, 35.7, .8),
+            new Expected("g2_qingluo_pa", "heal", 13.5, 25.5, 1),
+            new Expected("g2_qingluo_pb", "heal", 9.05, 17.05, .7),
+            new Expected("g2_qingluo_n1", "heal", 45.9, 81.9, 2.6),
+            new Expected("g2_qingluo_n2", "heal", 20.1, 36.1, 1.4),
+            new Expected("g2_qingluo_ma", "shield", 49.9, 103.9, 2.6),
+            new Expected("g2_qingluo_mb", "shield", 90.8, 162.8, 3.2),
+            new Expected("g2_qingluo_mb", "heal", 10.75, 22.75, .5),
             new Expected("g2_qingluo_ua", "heal", 38.7, 71.7, 3.3),
             new Expected("g2_qingluo_ub", "heal", 79.8, 139.8, 5.7),
             new Expected("g2_qingluo_ub", "shield", 156, 268.5, 9),
@@ -88,7 +88,7 @@ public final class SupportGrowthChecks {
         data.setSkillLevel(heal.getId(), 5);
         player.setHealth(100);
         heal.release(AbilityRuntime.context(player, heal));
-        h.assertTrue(Math.abs(player.getHealth() - 210.5) < .01, "Verdant Dew healed 110.5 actual HP at rank five");
+        h.assertTrue(Math.abs(player.getHealth() - 181.9) < .01, "Verdant Dew healed 81.9 actual HP at rank five");
         data.setCharacterId("xuanchen");
         var portal = FirstGroupSkills.node("xuanchen", 3);
         data.setSkillLevel(portal.getId(), 5);
