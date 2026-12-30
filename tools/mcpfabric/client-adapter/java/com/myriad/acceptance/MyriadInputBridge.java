@@ -154,6 +154,18 @@ public final class MyriadInputBridge implements ClientModInitializer {
         int maximumHold = trainingDraw ? 50 : 20;
         if (duration < 1 || duration > maximumHold) throw RpcException.badRequest("holdTicks must be 1.." + maximumHold);
         if (c.optInt("captureFrames", 0) > 0) startCapture(c);
+        if (kind.equals("look")) {
+            if (mc.gui.screen() != null || !mc.mouseHandler.isMouseGrabbed())
+                throw RpcException.badRequest("Look requires gameplay focus");
+            double dx = c.getDouble("dx"), dy = c.getDouble("dy");
+            if (!(Math.abs(dx) <= 2048 && Math.abs(dy) <= 2048))
+                throw RpcException.badRequest("Mouse delta out of range");
+            var mouse = mc.mouseHandler;
+            mouse.onMove(mc.getWindow().handle(), mouse.xpos() + dx, mouse.ypos() + dy, dx, dy);
+            var result = state();
+            result.addProperty("inputRoute", "native_mouse_move");
+            return result;
+        }
         if (kind.equals("map_move")) {
             Gates.uiControl();
             Gates.vision();
@@ -219,7 +231,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 default -> InputConstants.MOUSE_BUTTON_5;
             };
             key = new Held(null, null, -1, nativeButton, tick + duration);
-        } else throw RpcException.badRequest("kind must be key, mouse, map_move or scroll");
+        } else throw RpcException.badRequest("kind must be key, mouse, look, map_move or scroll");
         float strength = mc.player.getAttackStrengthScale(.5f);
         inputWorld = mc.level;
         held.add(key);
@@ -365,6 +377,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
         if (orbit!=null) {
             JsonObject view=new JsonObject();
             view.addProperty("mode",orbit.mode());
+            if (orbit.remote()) {
+                view.addProperty("eyeX", orbit.eye().x);
+                view.addProperty("eyeY", orbit.eye().y);
+                view.addProperty("eyeZ", orbit.eye().z);
+            }
             view.addProperty("generation",orbit.sequence());
             view.addProperty("left",orbit.left());
             view.addProperty("right",orbit.right());

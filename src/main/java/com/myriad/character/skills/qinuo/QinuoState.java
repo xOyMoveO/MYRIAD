@@ -60,6 +60,26 @@ public final class QinuoState {
     LivingEntity resonating, mark, tracked, aggressor, building;
     long followUntil, trackUntil;
     Vec3 markedAt, anchor;
+    private Vec3 remoteAim;
+    private float remoteYaw;
+
+    public static boolean bodyLocked(ServerPlayer player) {
+        var s = ACTIVE.get(player.getUUID());
+        return s != null && s.p == player && s.level == player.level() && s.anchor != null && player.isAlive();
+    }
+
+    Vec3 aim() { return remoteAim == null ? p.getLookAngle() : remoteAim; }
+
+    Vec3 forward(double distance) {
+        return Vec3.directionFromRotation(0, remoteAim == null ? p.getYRot() : remoteYaw).scale(distance);
+    }
+
+    private void pose(boolean controlling) {
+        if (p.connection != null && !p.isRemoved())
+            WeaponPosePayload.play(p, controlling ? WeaponPosePayload.Move.REMOTE_CONTROL : WeaponPosePayload.Move.RELAX,
+                    controlling ? 10 : 3);
+    }
+
     int mode; // 0 rifle, 1 Falcon, 2 Chongming, 3 armor, 4 core
     long expires, switchAt;
     int switching;
@@ -101,6 +121,7 @@ public final class QinuoState {
     public static void clear(ServerPlayer p) {
         var s = ACTIVE.remove(p.getUUID());
         if (s == null) return;
+        if (s.anchor != null) s.pose(false);
         s.mode = 0;
         OrbitView.rifle(p,Gun.RAPID);
         s.suit = null;
@@ -179,11 +200,14 @@ public final class QinuoState {
         if (lesson == step && TrainingGround.isTraining(p)) lesson++;
     }
     void camera(int next) {
+        boolean wasLocked = anchor != null;
+        remoteAim = null;
         mode = next;
         sequence = ++generation;
         hold = -1;
         switching = 0;
         anchor = piloting() || next==4 ? p.position() : null;
+        if (wasLocked || anchor != null) pose(anchor != null);
         sync();
     }
     void leave() {
@@ -242,7 +266,13 @@ public final class QinuoState {
                 || !AbilityRuntime.valid(p) || !"qinuo".equals(s.data.getCharacterId())
                 || !BasicAttackSystem.canAttackNow(p,s.data) || s.stunned()
                 || !p.getMainHandItem().is(ModItems.ORBIT.get())) return;
+        if (!input.valid()) return;
         int key = input.key();
+        if (s.piloting() || s.mode == 4) {
+            s.remoteYaw = input.yaw();
+            s.remoteAim = Vec3.directionFromRotation(input.pitch(), input.yaw());
+        }
+        if (key == QinuoInputPayload.AIM) return;
         if (key == 5) { if (s.lastAttack!=s.now()) { s.lastAttack=s.now(); s.attack(); } return; }
         if (SilenceSystem.isSilenced(p) || key < 0 || key > 6) return;
         if (key == 6) {
@@ -315,7 +345,7 @@ public final class QinuoState {
             WeaponPosePayload.play(p, WeaponPosePayload.Move.CALIBRATE, gun.reload);
         }
         lastShot = now();
-        Vec3 aim = p.getLookAngle();
+        Vec3 aim = aim();
         if (rifle) {
             double cone = gun == Gun.RAPID ? .012 : gun == Gun.SUPPRESS ? .014 + spread : 0;
             cone *= (focusUntil>now()?.5:1)*(p.isShiftKeyDown()?.4:1);
@@ -388,7 +418,10 @@ public final class QinuoState {
         if (switching!=0 && stunned()) leave();
         if (anchor!=null) {
             if (p.distanceToSqr(anchor)>.25) leave();
-            else { p.setDeltaMovement(Vec3.ZERO); p.setPos(anchor.x,anchor.y,anchor.z); }
+            else {
+                p.setDeltaMovement(Vec3.ZERO);
+                if (t % 5 == 0) pose(true);
+            }
         }
         if (switching != 0 && t>=switchAt) {
             if (switching==4 && base!=null && !stunned() && p.distanceToSqr(base.core)<=9) camera(4);

@@ -28,6 +28,11 @@ public abstract class ServerConnectionTickMixin {
             ci.cancel();
             return;
         }
+        if (com.myriad.character.skills.qinuo.QinuoState.bodyLocked(player)) {
+            clientIsFloating = false;
+            ci.cancel();
+            return;
+        }
         if (AbilityRuntime.ownsLeapPosition(player)) {
             player.absSnapRotationTo(net.minecraft.util.Mth.wrapDegrees(yaw), net.minecraft.util.Mth.wrapDegrees(pitch));
             clientIsFloating = false;

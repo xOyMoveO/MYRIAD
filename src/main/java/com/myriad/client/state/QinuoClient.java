@@ -48,6 +48,7 @@ public final class QinuoClient {
     private static int age;
     private static Object level;
     public static void reset() {
+        RemotePilot.release();
         state=null; generation=formation=0; level=null; armor.clear();
         com.myriad.client.firstperson.ranged.OrbitPoseTracker.resetAll();
     }
@@ -58,6 +59,7 @@ public final class QinuoClient {
         age=0;
         level=Minecraft.getInstance().level;
         state=packet.mode()<0?null:packet;
+        RemotePilot.update(state);
     }
     public static QinuoViewPayload view() {
         var panel = com.myriad.client.RespawnSpectatorView.panel();
@@ -80,13 +82,16 @@ public final class QinuoClient {
             if (formation!=v.sequence()) return true;
             formation=0;
         }
-        Packets.sendToServer(new QinuoInputPayload(v.sequence(),key));
+        if (v == state && (!v.remote() || RemotePilot.active()))
+            Packets.sendToServer(RemotePilot.command(v.sequence(), key));
         return true;
     }
     public static void tick(Minecraft mc) {
         if (mc.level==null) armor.clear();
         else armor.values().removeIf(a->mc.level.getGameTime()-a.tick>5);
-        if (++age>15 || level!=mc.level) state=null;
+        if (++age>15 || level!=mc.level || mc.player==null || !mc.player.isAlive() || mc.player.isSpectator()) state=null;
+        if (state == null || view() != state) RemotePilot.release();
+        else RemotePilot.flush();
         // A rebound key can lose its native release when the binding is restored or focus changes.
         if (formation!=0 && !com.myriad.MyriadClient.KEY_SKILL_W.isDown()) press(6);
         if (view()!=null && mc.gui.screen()==null && mc.options.keyAttack.isDown()) press(5);

@@ -166,7 +166,7 @@ public final class WeaponBodyPose {
                     .times(1 - smooth((t - .48) / .52));
             case RECAST_LIFT -> new Pose(1.32f, .38f, .28f, .16f, .66f, -.14f)
                     .times(smooth(t / .35) * (1 - smooth((t - .55) / .45)));
-            case RELAX,DROP_FIELD -> IDLE;
+            case RELAX,DROP_FIELD,REMOTE_CONTROL -> IDLE;
         };
     }
     private static Pose action(Track t,double now){

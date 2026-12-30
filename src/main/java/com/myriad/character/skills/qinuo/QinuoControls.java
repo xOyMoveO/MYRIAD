@@ -70,6 +70,10 @@ public final class QinuoControls {
         return Long.MAX_VALUE;
     }
 
+    private static QinuoInputPayload input(ServerPlayer p, long sequence, int key) {
+        return new QinuoInputPayload(sequence, key, net.minecraft.util.Mth.wrapDegrees(p.getYRot()), p.getXRot());
+    }
+
     /** W is a short press + release. Use the same generation and server checks as the client. */
     public static boolean press(ServerPlayer p, int key) {
         var s = QinuoState.ACTIVE.get(p.getUUID());
@@ -78,7 +82,7 @@ public final class QinuoControls {
             var drone = s.piloting() ? s.guns[s.mode - 1] : null;
             double wait = drone == null ? 0 : drone.wait;
             long shot = s.lastShot;
-            QinuoState.input(p, new QinuoInputPayload(s.sequence, key));
+            QinuoState.input(p, input(p, s.sequence, key));
             return drone != null ? drone.wait > wait : s.lastShot != shot;
         }
         int token = AbilityRuntime.castToken(p);
@@ -86,8 +90,8 @@ public final class QinuoControls {
         int switching = s.switching, charges = s.suit == null ? 0 : s.suit.charges;
         boolean loading = s.mag.loading(), tried = s.mag.tried();
         double energy = s.energy, remaining = s.remaining();
-        QinuoState.input(p, new QinuoInputPayload(sequence, key));
-        if (key == 1 && s.hold == s.now()) QinuoState.input(p, new QinuoInputPayload(sequence, 6));
+        QinuoState.input(p, input(p, sequence, key));
+        if (key == 1 && s.hold == s.now()) QinuoState.input(p, input(p, sequence, 6));
         return AbilityRuntime.castToken(p) != token || s.sequence != sequence || s.switching != switching
                 || s.remaining() > remaining || s.energy < energy || derivedCooldown(s, key) > cooldown
                 || s.suit != null && s.suit.charges < charges
