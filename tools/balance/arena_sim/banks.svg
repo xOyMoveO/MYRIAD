@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1800" height="1530" viewBox="0 0 1800 1530" role="img" aria-labelledby="title desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
 <title id="title">樱隙 · 双岸　3v3 战术平面图</title>
-<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。两侧可从塔前支路或接应口进出野区。箭头仅示意一种走法。北岸与南岸的山口随机决定开启顺序。原路全程畅通。</desc>
+<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。虚线箭头示意接应和撤退。紫色实线与黄色箱子分别标出巡灯候选路线与补给候选点。每轮只抽一种事件和一岸，东西同步。山口独立抽签，原路全程畅通。</desc>
 <defs>
   <pattern id="grid" width="60" height="60" x="0" y="26" patternUnits="userSpaceOnUse">
     <path d="M0 60 V0 H60" stroke="#263a47" stroke-width="1.3" fill="none"/>
@@ -46,12 +46,17 @@
     <circle r="17" fill="#ece2ff" stroke="#101d2a" stroke-width="3"/>
     <path d="M-7 5 L-10 -10 Q-4 -12 0 1 Q4 -12 10 -10 L7 5 Q0 15 -7 5 Z" fill="#101d2a"/>
   </g>
+  <g id="cache" stroke="#101d2a" stroke-width="3">
+    <rect x="-14" y="-12" width="28" height="24" rx="4" fill="#f7e979"/>
+    <path d="M-13 -3 H13 M-4 -4 V3 H4 V-4 Z" fill="#101d2a"/>
+  </g>
+  <path id="pulse" d="M-6 -7 L4 0 L-6 7" stroke="#c3b5ff" stroke-width="4" stroke-linejoin="round" fill="none"/>
 </defs>
 <rect width="1800" height="1530" fill="#101d2a"/>
 <rect x="36" y="104" width="1728" height="714" rx="20" fill="#142932"/>
 <rect x="36" y="104" width="1728" height="714" rx="20" fill="url(#grid)" stroke="#36505d" stroke-width="2"/>
 <text x="56" y="68" font-size="46" text-anchor="start" fill="#f2f3ee" font-weight="650">樱隙 · 双岸</text>
-<text x="345" y="66" font-size="24" text-anchor="start" fill="#b2c9d6" font-weight="500">万象 MYRIAD    /    3v3 开局战术图</text>
+<text x="345" y="66" font-size="24" text-anchor="start" fill="#b2c9d6" font-weight="500">万象 MYRIAD    /    3v3 战术图 · 初始路网</text>
 <text x="1744" y="66" font-size="24" text-anchor="end" fill="#f2f3ee" font-weight="500">主路 14 格　·　南北直道 8 格　·　支路 6 格</text>
 <text x="93" y="159" font-size="22" text-anchor="middle" fill="#b2c9d6" font-weight="650">北</text>
 <path d="M93 170 L107 205 L93 198 L79 205 Z" fill="#c2d5df"/>
@@ -68,6 +73,23 @@
 <line x1="1650" y1="167" x2="1650" y2="181" stroke="#b2c9d6" stroke-width="3" />
 <text x="1664" y="181" font-size="20" text-anchor="start" fill="#b2c9d6" font-weight="500">20 格</text>
 <text x="1717" y="221" font-size="20" text-anchor="end" fill="#b2c9d6" font-weight="500">高度相对主路，网格 10 格</text>
+<g id="event-key">
+<rect x="86" y="230" width="256" height="156" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>
+<text x="214" y="259" font-size="22" text-anchor="middle" fill="#f2f3ee" font-weight="650">候选事件　每轮抽 1 张</text>
+<text x="214" y="290" font-size="20" text-anchor="middle" fill="#b2c9d6" font-weight="500">北岸 / 南岸 × 补给 / 巡灯</text>
+<text x="214" y="317" font-size="20" text-anchor="middle" fill="#b2c9d6" font-weight="500">四张抽完再洗，东西同步</text>
+<text x="214" y="345" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">350 秒预告，365 秒生效</text>
+<text x="214" y="371" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">此后每 200 秒一轮</text>
+<rect x="1460" y="241" width="276" height="145" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>
+<use xlink:href="#cache" x="1489" y="266" fill="#f2f3ee"/>
+<text x="1513" y="274" font-size="20" text-anchor="start" fill="#f7e979" font-weight="650">补给　14 秒内引导 5 秒</text>
+<text x="1513" y="302" font-size="20" text-anchor="start" fill="#f2f3ee" font-weight="500">每处 42 金、84 经验</text>
+<line x1="1478" y1="314" x2="1718" y2="314" stroke="#405b6b" stroke-width="1" />
+<line x1="1476" y1="337" x2="1497" y2="337" stroke="#c3b5ff" stroke-width="4" />
+<use xlink:href="#pulse" x="1499" y="337" fill="#f2f3ee"/>
+<text x="1513" y="344" font-size="19" text-anchor="start" fill="#c3b5ff" font-weight="650">巡灯　20 秒 · 5 秒一闪</text>
+<text x="1513" y="372" font-size="20" text-anchor="start" fill="#f2f3ee" font-weight="500">小地图快照保留 2 秒</text>
+</g>
 <g id="banks" stroke-linecap="round">
 <line x1="354" y1="506" x2="408" y2="338" stroke="#60737b" stroke-width="41" />
 <line x1="408" y1="338" x2="570" y2="326" stroke="#60737b" stroke-width="41" />
@@ -356,6 +378,40 @@
 <rect id="cover-15" x="933" y="575" width="18" height="42" rx="3" fill="#b58a62" stroke="#efc99f" stroke-width="2"/>
 <use xlink:href="#shut" x="1092" y="584" fill="#f2f3ee"/>
 <rect id="cover-17" x="933" y="239" width="18" height="30" rx="3" fill="#b58a62" stroke="#efc99f" stroke-width="2"/>
+</g>
+<g id="bank-events">
+<g id="north_patrol">
+<g id="north_patrol_west">
+<polyline points="570,326 720,326 900,326" stroke="#c3b5ff" stroke-width="4" fill="none"/>
+<use xlink:href="#pulse" transform="translate(666.00 326.00) rotate(0.00)"/>
+<use xlink:href="#pulse" transform="translate(835.20 326.00) rotate(0.00)"/>
+</g>
+<g id="north_patrol_east">
+<polyline points="1230,326 1080,326 900,326" stroke="#c3b5ff" stroke-width="4" fill="none"/>
+<use xlink:href="#pulse" transform="translate(1134.00 326.00) rotate(180.00)"/>
+<use xlink:href="#pulse" transform="translate(964.80 326.00) rotate(180.00)"/>
+</g>
+</g><g id="north_supply">
+<use id="north_supply_west" xlink:href="#cache" x="792" y="326"/>
+<use id="north_supply_east" xlink:href="#cache" x="1008" y="326"/>
+</g>
+<g id="south_patrol">
+<g id="south_patrol_west">
+<polyline points="582,686 732,692 900,692 900,734" stroke="#c3b5ff" stroke-width="4" fill="none"/>
+<use xlink:href="#pulse" transform="translate(678.00 689.84) rotate(2.29)"/>
+<use xlink:href="#pulse" transform="translate(839.52 692.00) rotate(0.00)"/>
+<use xlink:href="#pulse" transform="translate(900.00 698.30) rotate(90.00)"/>
+</g>
+<g id="south_patrol_east">
+<polyline points="1218,686 1068,692 900,692 900,734" stroke="#c3b5ff" stroke-width="4" fill="none"/>
+<use xlink:href="#pulse" transform="translate(1122.00 689.84) rotate(177.71)"/>
+<use xlink:href="#pulse" transform="translate(960.48 692.00) rotate(180.00)"/>
+<use xlink:href="#pulse" transform="translate(900.00 698.30) rotate(90.00)"/>
+</g>
+</g><g id="south_supply">
+<use id="south_supply_west" xlink:href="#cache" x="792" y="692"/>
+<use id="south_supply_east" xlink:href="#cache" x="1008" y="692"/>
+</g>
 </g>
 <use xlink:href="#walker" x="408" y="338" fill="#f2f3ee"/>
 <text x="408" y="294" font-size="23" text-anchor="middle" fill="#f2f3ee" font-weight="650">重装步行机</text>

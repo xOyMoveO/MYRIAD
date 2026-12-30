@@ -2,7 +2,8 @@
 
 import argparse
 import json
-from math import dist
+from itertools import pairwise
+from math import atan2, degrees, dist
 from pathlib import Path
 from subprocess import run
 from xml.sax.saxutils import escape
@@ -17,6 +18,7 @@ INK, TEXT, MUTED = "#101d2a", "#f2f3ee", "#b2c9d6"
 BLUE, RED = "#78c9ff", "#ff9185"
 JADE, GOLD, ORANGE = "#70e3cd", "#ffdb89", "#ffab6d"
 PASS = "#f8a8d7"
+SUPPLY, PATROL = "#f7e979", "#c3b5ff"
 MOBS = {
     "walker": "重装步行机",
     "scout": "侦察机",
@@ -107,6 +109,7 @@ def layout():
         },
         shallows=[p.index(pt) for pt in ((-28, 31), (28, 31), (0, 38))],
         roadWidths=[road_width(p[a], p[b]) for a, b in g["edges"]],
+        events=json.loads(SOURCE.with_name("banks_events.json").read_bytes()),
         terrain=[],
         distances={},
     )
@@ -179,7 +182,45 @@ def symbols():
     <circle r="17" fill="#ece2ff" stroke="{INK}" stroke-width="3"/>
     <path d="M-7 5 L-10 -10 Q-4 -12 0 1 Q4 -12 10 -10 L7 5 Q0 15 -7 5 Z" fill="{INK}"/>
   </g>
+  <g id="cache" stroke="{INK}" stroke-width="3">
+    <rect x="-14" y="-12" width="28" height="24" rx="4" fill="{SUPPLY}"/>
+    <path d="M-13 -3 H13 M-4 -4 V3 H4 V-4 Z" fill="{INK}"/>
+  </g>
+  <path id="pulse" d="M-6 -7 L4 0 L-6 7" stroke="{PATROL}" stroke-width="4" stroke-linejoin="round" fill="none"/>
 </defs>"""
+
+
+def event_marks(events):
+    """All four possible draws share the plan. They never add a road."""
+    parts = ['<g id="bank-events">']
+    for bank in ("north", "south"):
+        parts.append(f'<g id="{bank}_patrol">')
+        for side, sign in (("west", -1), ("east", 1)):
+            route = [xy((sign * x, z)) for x, z in events["patrol"]["east"][bank]]
+            points = " ".join(f"{x},{z}" for x, z in route)
+            parts.append(f'<g id="{bank}_patrol_{side}">')
+            parts.append(
+                f'<polyline points="{points}" stroke="{PATROL}" stroke-width="4" fill="none"/>'
+            )
+            for (x, y), (u, v) in pairwise(route):
+                # Leave the supply markers, the central arena and its label clear.
+                step = 0.15 if u == x else 0.64
+                cx, cy = x + step * (u - x), y + step * (v - y)
+                angle = degrees(atan2(v - y, u - x))
+                parts.append(
+                    f'<use xlink:href="#pulse" transform="translate({cx:.2f} {cy:.2f}) rotate({angle:.2f})"/>'
+                )
+            parts.append("</g>")
+        parts.append(f'</g><g id="{bank}_supply">')
+        for coord in events["supply"]["sites"][bank]:
+            x, y = xy(coord)
+            side = "west" if coord[0] < 0 else "east"
+            parts.append(
+                f'<use id="{bank}_supply_{side}" xlink:href="#cache" x="{x}" y="{y}"/>'
+            )
+        parts.append("</g>")
+    parts.append("</g>")
+    return "\n".join(parts)
 
 
 def render(g):
@@ -187,7 +228,7 @@ def render(g):
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-labelledby="title desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">',
         f'<title id="title">{NAME}　3v3 战术平面图</title>',
-        '<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。两侧可从塔前支路或接应口进出野区。箭头仅示意一种走法。北岸与南岸的山口随机决定开启顺序。原路全程畅通。</desc>',
+        '<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。虚线箭头示意接应和撤退。紫色实线与黄色箱子分别标出巡灯候选路线与补给候选点。每轮只抽一种事件和一岸，东西同步。山口独立抽签，原路全程畅通。</desc>',
         symbols(),
         f'<rect width="{WIDTH}" height="{HEIGHT}" fill="{INK}"/>',
         '<rect x="36" y="104" width="1728" height="714" rx="20" fill="#142932"/>',
@@ -232,7 +273,7 @@ def render(g):
         )
 
     text(56, 68, NAME, 46, TEXT, "start", True)
-    text(345, 66, "万象 MYRIAD    /    3v3 开局战术图", 24, MUTED, "start")
+    text(345, 66, "万象 MYRIAD    /    3v3 战术图 · 初始路网", 24, MUTED, "start")
     text(1744, 66, "主路 14 格　·　南北直道 8 格　·　支路 6 格", 24, TEXT, "end")
     text(93, 159, "北", 22, MUTED, bold=True)
     add('<path d="M93 170 L107 205 L93 198 L79 205 Z" fill="#c2d5df"/>')
@@ -245,6 +286,47 @@ def render(g):
         line((x, 167), (x, 181), MUTED, 3)
     text(1664, 181, "20 格", 20, MUTED, "start")
     text(1717, 221, "高度相对主路，网格 10 格", 20, MUTED, "end")
+
+    events = g["events"]
+    clock, supply, patrol = events["clock"], events["supply"], events["patrol"]
+    reveal = clock["firstReveal"]
+    add('<g id="event-key">')
+    add(
+        '<rect x="86" y="230" width="256" height="156" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>'
+    )
+    text(214, 259, "候选事件　每轮抽 1 张", 22, TEXT, bold=True)
+    text(214, 290, "北岸 / 南岸 × 补给 / 巡灯", 20, MUTED)
+    text(214, 317, "四张抽完再洗，东西同步", 20, MUTED)
+    text(214, 345, f"{reveal} 秒预告，{reveal + clock['notice']} 秒生效", 19, TEXT)
+    text(214, 371, f"此后每 {clock['interval']} 秒一轮", 19, TEXT)
+    add(
+        '<rect x="1460" y="241" width="276" height="145" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>'
+    )
+    icon("cache", (1489, 266))
+    text(
+        1513,
+        274,
+        f"补给　{supply['duration']} 秒内引导 {supply['channel']} 秒",
+        20,
+        SUPPLY,
+        "start",
+        True,
+    )
+    text(1513, 302, f"每处 {supply['gold']} 金、{supply['xp']} 经验", 20, TEXT, "start")
+    line((1478, 314), (1718, 314), "#405b6b", 1)
+    line((1476, 337), (1497, 337), PATROL, 4)
+    icon("pulse", (1499, 337))
+    text(
+        1513,
+        344,
+        f"巡灯　{patrol['duration']} 秒 · {patrol['pulses'][1]} 秒一闪",
+        19,
+        PATROL,
+        "start",
+        True,
+    )
+    text(1513, 372, f"小地图快照保留 {patrol['display']} 秒", 20, TEXT, "start")
+    add("</g>")
 
     # Paint all road borders before the faces so junctions stay visibly open.
     roads = list(zip(g["edges"], g["roadWidths"], strict=True))
@@ -321,6 +403,7 @@ def render(g):
                 f'<rect id="cover-{i}" x="{x - w // 2}" y="{y - d // 2}" width="{w}" height="{d}" rx="3" fill="#b58a62" stroke="#efc99f" stroke-width="2"/>'
             )
     add("</g>")
+    add(event_marks(events))
     for c in g["camps"]:
         pos, kind = p[c["node"]], c["kind"]
         icon(kind, pos)

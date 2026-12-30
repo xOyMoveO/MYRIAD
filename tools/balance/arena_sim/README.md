@@ -226,6 +226,9 @@ python -B "$lab/banks_passes.py" "$out/banks"
 python -B "$lab/banks.py" "$out/banks"
 python -B "$lab/banks_trips.py" "$out/banks"
 python -B "$lab/banks_budget.py" "$out/banks"
+python -B "$lab/banks_movement.py" "$out/banks"
+python -B "$lab/banks_sprint.py" "$out/banks"
+python -B "$lab/banks_event_study.py" "$out/banks"
 ```
 
 - [路网选择](wing_options.py)输出各起点的 `options.csv`、按条件归纳的 `summary.csv` 和沿兵线改变共享中心的 `overlap.csv`。独立枚举清野速度、反应延迟和步速，不能将条件比例当作真人概率。同场双方条件相同。站上目标、进入射程、留足一次动作和清掉目标分开计算。
@@ -233,3 +236,6 @@ python -B "$lab/banks_budget.py" "$out/banks"
 - [俯视图](banks.py)默认核对仓库 SVG 与重建结果，写出 `banks.json`、`banks.svg` 和 `banks.png`。主动改图后加 `--update` 才重写源图。大图为初始状态，下方四个缩略图分别画出初始、首开北、首开南与全开。图上的活动圈和场地边界用途不同。
 - `passes.csv` 分开记录四种公开路况下的接应和撤退距离。即使道路相通，塔边绕行、地形高差和射线仍有额外成本。[行程表](banks_trips.py)输出 `trips.csv`、`aid.csv` 和 `trips-plan.json`。比较无干扰的首代点接触清理、第一波南炉能影响哪波兵和最短回线耗时。
 - [六席行程](banks_budget.py)以 900 秒为分析窗口，比较 2 种蟹钟、3 种争夺方式、2 种山口顺序和 3 档清理能力。每组分别使用整组出发与按空档选路两种条件。`budget.csv`、`budget-flex.csv` 为两套汇总，`-roles` 和 `-events` 文件保留分工与行程。角色表里的主路秒数不含待命，合并时先加回 `idle` 再按存活且离开基地的席秒计占比。`budget-choices.csv` 给出每次可选时间、往返与留线收益。`busy` 和 `late` 是事先判定冲突或迟到而未出发的候选，`cut` 只计窗口内的部分。旧时钟也给同样的预告，用来隔离出生与清理时间。见[时间分布的适用范围](../../../docs/design/cherry-banks.md#玩家时间可能分布在哪里)。
+- [玩家移动](banks_movement.py)按普通方块、20 刻每秒的水平和垂直递推，分开计算步行、疾跑、持续跑跳与按移速属性切换。无须下载或启动游戏。已有对应 26.3 客户端文件时，可追加 `--client` 和其路径比对已检视二进制的摘要。此选项不会运行该文件。方法与行号见 `movement-plan.json`。到达先取实际越界的整刻，另报首次落地。当前 AI 的走廊和撤退约束不在此计算内。
+- [跑跳路线复核](banks_sprint.py)输出 `sprint-trips.csv`、`sprint-aid.csv` 和 `sprint-passes.csv`，以停步后再起跑、转弯不损速为假设。另用 5 种输入与加速组合复算上述 72 组行程，得到 `sprint-budget.csv` 和 `sprint-roles.csv`。六席均使用同一移动设定。`jump` 为疾跑并按住空格，`sprint` 为贴地疾跑，`auto` 只在速度判定适合跑跳时按跳。只有 `departure=1` 模拟首次离开基地时的加速。
+- [独立事件](banks_events.json)和山口使用各自的抽取与公开时钟。[事件观察](banks_event_study.py)输出一次示例揭晓序列、四种起点至两箱的最短路、同席连续取物的时间下界、巡灯五次扫描及逆向穿行反例。公告前不读下次结果。事件检验只比较可选行动及反制时机，未把限时收益或额外移动叠到 900 秒表上。

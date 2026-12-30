@@ -3,7 +3,7 @@
 import json
 import unittest
 from collections import Counter, deque
-from itertools import product
+from itertools import pairwise, product
 from math import dist, sqrt
 from xml.etree import ElementTree
 
@@ -187,3 +187,36 @@ class Banks(unittest.TestCase):
                 dist(points[:2], points[2:]), SCALE * dist(self.p[a], self.p[b])
             )
             self.assertEqual(int(line.get("stroke-width")), width * SCALE)
+
+    def test_independent_deck_uses_only_existing_roads(self):
+        rules = json.loads(SOURCE.with_name("banks_events.json").read_bytes())
+        self.assertEqual(self.g["events"], rules)
+        self.assertIn("passes", rules["draw"]["independentOf"])
+        self.assertEqual(rules["draw"]["selection"], "uniform_without_replacement")
+        root = ElementTree.fromstring(render(self.g))
+        marks = root.find(".//*[@id='bank-events']")
+        self.assertCountEqual(
+            [group.get("id") for group in marks], rules["draw"]["cards"]
+        )
+        fixed = {frozenset((self.p[a], self.p[b])) for a, b in self.g["edges"]}
+        for bank, destination in (("north", "spring"), ("south", "forge")):
+            for side, sign in (("west", -1), ("east", 1)):
+                route = [(sign * x, z) for x, z in rules["patrol"]["east"][bank]]
+                self.assertEqual(route[-1], self.p[self.g["objectives"][destination]])
+                self.assertTrue(
+                    all(frozenset(edge) in fixed for edge in pairwise(route))
+                )
+                path = marks.find(f".//*[@id='{bank}_patrol_{side}']")
+                self.assertEqual(
+                    path[0].get("points"),
+                    " ".join(f"{x},{y}" for x, y in map(xy, route)),
+                )
+                self.assertEqual(len(path) - 1, len(route) - 1)
+                site = next(
+                    p for p in rules["supply"]["sites"][bank] if p[0] * sign > 0
+                )
+                self.assertTrue(
+                    any(segment(site, a, b) < 1e-8 for a, b in pairwise(route))
+                )
+                marker = marks.find(f".//*[@id='{bank}_supply_{side}']")
+                self.assertEqual((int(marker.get("x")), int(marker.get("y"))), xy(site))
