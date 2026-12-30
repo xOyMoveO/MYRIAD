@@ -95,7 +95,7 @@
   "skill.myriad.jie_gutian.desc": "Isolate the enemy for 4–6 s and gain movement speed and damage. W becomes a single use of Inner Rift with a separate cooldown.",
   "skill.myriad.jie_hefeng.desc": "The two planes draw enemies to the center. The final slash detonates the closest rift that your ranged scythe attacks left intersecting the center line.",
   "myriad.hub.double": "Double-tap hub to apply build",
-  "myriad.hub.double.hint": "Press the hub key twice within 350 ms in training or 3v3 to spend points and gold on your build. Never buys supplies.",
+  "myriad.hub.double.hint": "In training or 3v3, tap twice within 350 ms to spend points and gold without opening the hub. Supplies stay manual. A single tap opens the hub after this interval.",
   "skill.myriad.damage.yinzhe_sweep": "Sweep",
   "skill.myriad.damage.yinzhe_thrust": "Thrust",
   "skill.myriad.damage.yinzhe_leap": "Pounce",

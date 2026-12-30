@@ -1,6 +1,6 @@
 package com.myriad.client.state;
 
-/** Each newly opened hub can accept at most one pair of physical presses. */
+/** Delay opening until a second physical press is no longer possible. */
 public final class HubShortcut {
     private long first;
     private boolean armed, released;
@@ -11,11 +11,14 @@ public final class HubShortcut {
         released = false;
     }
 
+    public boolean armed() { return armed; }
+    public boolean expired(long now) { return armed && (now < first || now - first > 350); }
+
     public void release() { released = true; }
     public void cancel() { armed = false; }
 
     public boolean press(long now) {
-        boolean apply = armed && released && now >= first && now - first <= 350;
+        boolean apply = armed && released && !expired(now);
         cancel();
         return apply;
     }

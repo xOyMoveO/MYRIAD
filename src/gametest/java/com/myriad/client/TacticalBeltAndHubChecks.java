@@ -34,10 +34,10 @@ public final class TacticalBeltAndHubChecks {
         h.assertTrue(!pair.press(30), "hold is not a pair");
         pair.arm(100);
         pair.release();
-        h.assertTrue(pair.press(450) && !pair.press(451), "one action per pair");
+        h.assertTrue(!pair.expired(450) && pair.press(450) && !pair.press(451), "one action per pair");
         pair.arm(600);
         pair.release();
-        h.assertTrue(!pair.press(951), "late press");
+        h.assertTrue(pair.expired(951) && !pair.press(951) && !pair.armed(), "late press");
         for (int tab = -1; tab <= 3; tab++) {
             h.assertTrue(com.myriad.client.state.HubShortcut.restore(tab, 3, 1)
                     == (tab >= 0 && tab < 3 ? tab : 1), "remember or fallback " + tab);

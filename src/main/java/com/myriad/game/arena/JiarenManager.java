@@ -161,7 +161,7 @@ public final class JiarenManager {
         return createInternal(player, false, true);
     }
 
-    private static Villager createInternal(ServerPlayer player, boolean friendly, boolean silent) {
+    private static Villager createInternal(ServerPlayer player, boolean friendly, boolean quietMessage) {
         ServerLevel level = (ServerLevel) player.level();
         boolean practice = TrainingGround.isTraining(player);
         if (practice && countOwnedIn(player, level) >= MAX_PRACTICE_DUMMIES) {
@@ -175,6 +175,7 @@ public final class JiarenManager {
         Vec3 forward = player.getLookAngle().multiply(1, 0, 1);
         villager.setPos(player.getX() + forward.x * 3, player.getY(), player.getZ() + forward.z * 3);
         villager.setNoAi(true);
+        villager.setSilent(true);
         villager.setCustomName(friendly ? Component.literal("友方灵偶").withStyle(net.minecraft.ChatFormatting.GREEN)
                 : Component.translatable("entity.myriad.jiaren"));
         villager.setCustomNameVisible(true);
@@ -198,7 +199,7 @@ public final class JiarenManager {
         JIAREN.add(villager.getUUID());
         if (friendly) FRIENDLY_OWNER.put(villager.getUUID(), player.getUUID());
         HP.put(villager.getUUID(), MAX_HP);
-        if (!silent) player.sendSystemMessage(Component.translatable("message.myriad.jiaren_created"));
+        if (!quietMessage) player.sendSystemMessage(Component.translatable("message.myriad.jiaren_created"));
         return villager;
     }
 
