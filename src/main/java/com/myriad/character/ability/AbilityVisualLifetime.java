@@ -71,7 +71,12 @@ public final class AbilityVisualLifetime {
             // ParticleEngine.tick admits queued particles *after* ticking each group.
             // Age zero is already the first rendered interval. Subtracting another tick
             // freezes its entire first interval and leaves the tail cut off at expiry.
-            default -> Math.max(0, particleAge + partial);
+            case AbilityVfxGeometry.ARC, AbilityVfxGeometry.TRAIL, AbilityVfxGeometry.BURST ->
+                    Math.max(0, particleAge + partial);
+            // A moving body owns only the first interval of a server segment. The
+            // queue can be drained at age one, so preserve that interval for the model.
+            // Preview cursors also retain their original receipt timing.
+            default -> Math.max(0, particleAge - 1 + partial);
         };
     }
 

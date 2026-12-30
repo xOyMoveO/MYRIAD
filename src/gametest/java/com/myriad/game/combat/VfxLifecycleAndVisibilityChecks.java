@@ -113,7 +113,7 @@ public final class VfxLifecycleAndVisibilityChecks {
                             "Receipt order and render count must not advance a renewal");
                 }
                 h.assertTrue(AbilityVisualLifetime.expired(packet,130), "No lifetime extension");
-                for (int kind : new int[]{AbilityVfxGeometry.FLIGHT, AbilityVfxGeometry.ARC,
+                for (int kind : new int[]{AbilityVfxGeometry.ARC,
                         AbilityVfxGeometry.TRAIL, AbilityVfxGeometry.BURST}) {
                     var shot = new AbilityVfxPayload(1,-1,theme,2,kind,start,start.add(0,0,1),1,0,7,120,false);
                     for (int frame=0; frame<fps*7/20; frame++) {
@@ -128,6 +128,16 @@ public final class VfxLifecycleAndVisibilityChecks {
                     h.assertTrue(AbilityVisualLifetime.expired(shot,127), "No extra tail tick");
                 }
             }
+        }
+        var dart = new AbilityVfxPayload(1,-1,19,2,AbilityVfxGeometry.FLIGHT,
+                start,start.add(0,0,.86),.12f,0,4,120,false);
+        for (int receiptAge : new int[]{0,1,2}) {
+            float sample = AbilityVisualLifetime.visualAge(dart,121,.62f,receiptAge);
+            var pieces = AbilityVfxGeometry.build(dart,sample,false);
+            boolean steel = pieces.stream().anyMatch(q -> q.material()==
+                    com.myriad.character.ability.AbilityVfxMaterials.OPERA_STEEL);
+            h.assertTrue(steel == (receiptAge<=1) && !pieces.isEmpty(),
+                    "Dart body visible on admission, followed by only the silk wake");
         }
         var nextBeam = new AbilityVfxPayload(1,-1,9,3,AbilityVfxGeometry.BEAM,
                 start,start.add(0,0,1),.09f,.125f,5,24550,false);
