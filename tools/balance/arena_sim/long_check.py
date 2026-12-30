@@ -83,6 +83,10 @@ def trial(arm, row, simultaneous=False):
     if simultaneous:
         g.prepare_routes(row[-1])
     stats = g.run()
+    return outcome(g, stats, arm, row)
+
+
+def outcome(g, stats, arm, row):
     if stats.get("guard_last_hit", 0):
         raise ValueError("support farm")
     c = g.metrics

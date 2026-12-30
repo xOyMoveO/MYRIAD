@@ -402,7 +402,7 @@ java -version
 
 角色从 2 级起按定位获得固有属性成长。逐级数值从平衡快照读取，复跑入口见[角色固有属性成长复跑](docs/balance/role-stat-growth.md)。
 
-地图设计可先用 [3v3 二维战场推演](tools/balance/arena_sim/README.md)离线比较路线、兵线和营地收益。模型不启动游戏，[结果与局限](docs/research/arena-simulation.md)按抽象推演和真实规则分别记录。
+查看[樱隙 · 双岸的二维战术图与设计](docs/design/cherry-banks.md)。该方案尚未加入发行地图。地图设计可先用 [3v3 二维战场推演](tools/balance/arena_sim/README.md)离线比较路线、兵线和营地收益。模型不启动游戏，[结果与局限](docs/research/arena-simulation.md)按抽象推演和真实规则分别记录。
 
 要复测 [AI 整局与全阵容平衡](docs/balance/ai-and-roster-evaluation.md)，可在构建后运行下列命令。第一条用同一阵容交换双方，完成两局普通难度的合成战场对照，输出目录须为空或尚未创建。第二条汇总对局、经济和已建模的十六名角色的分阶段对照。界、奇诺、殷蛰、诡戏双生已纳入角色快照，连招模型尚未覆盖。用浏览器打开 `build/balance/evaluation/index.html` 查看结果。
 

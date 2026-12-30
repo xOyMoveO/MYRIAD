@@ -2,7 +2,9 @@
 
 用标准库在一台机器上串行比较路线、经济和策略。这里的参数只供试验。改动不会进入游戏、正式地图、服务器 AI、平衡快照和角色配置。
 
-![翡翠兽北移的二维候选](fork.svg)
+[樱隙 · 双岸](../../../docs/design/cherry-banks.md) · [图和路线核对](#双岸设计核对) · [早期翡翠兽北移原型](fork.svg)
+
+![双岸与山口开放顺序](banks.svg)
 
 ## 复跑
 
@@ -173,3 +175,61 @@ nice -n 15 python -B "$lab/pace_stress.py" "$out/pace-stress"
 `pace` 用较早的九局八草输入，每组四个种子复演，比较局长与首塔。没有使用受原版怪物干扰的双翼整局作目标。`pursuit` 在相同输入上比较五种兵线附近的局部走位假设。看到敌人就评估走位为 `sight`，直接按宏观路线前进为 `direct`，进入双方任一射程才评估为 `threat`，最近六秒直接交手才评估为 `recent`。在己方有攻城增益或有兵线进入下一座建筑前 54 格时暂缓局部改道为 `escort`。这些条件只切换微观选路，角色仍可战斗、清营或撤离。
 
 `pace-stress` 保留视野触发、直接前进和护送优先三种假设，固定 825 生命和原来的阵容面板，改用两枚新种子。旧、新策略分别由双方同时采用。它检查对估算假设的敏感程度，不提供独立的胜率估计。
+
+## 比较开局分工与换翼时机
+
+下列实验彼此独立。每个命令都在空目标目录运行，使用单个进程。保持[第四轮对照](#从玩家选择复核入口与转线)可复跑。第四轮的同刻处理与节奏复验初次归档在 `ab5f28a9`。
+
+```sh
+lab=tools/balance/arena_sim
+out=outputs/matches/assignment
+nice -n 18 python -B "$lab/wing_options.py" "$out/routes"
+nice -n 18 python -B "$lab/allocation_study.py" "$out/screen"
+nice -n 18 python -B "$lab/allocation_study.py" "$out/holdout" --holdout
+```
+
+### 开局前 35 秒
+
+[开局分配器](team_plan.py)只处理自家首刷小野和兵线。前 35 秒以外仍由[原有出价逻辑](choose.py)和第四轮的入场、续战与接应策略决策。角色移速、战斗力、资源总量和出生时间保持一致。四格均按种子、队伍、时刻、席位和相对任务绑定随机项，比较多个方案不会额外抽取噪声。各方案都预留本轮报价包含的营地，避免两名队员把同一份预期收益都算给自己。因此本轮基准需要重新运行，不能直接拿第四轮的旧结果相减。
+
+- `base` 按原顺序逐人选择。第二营在当前时刻后 9 秒内可用才算入报价，额外耗时按 3 秒算。
+- `price` 仍逐人选择，按第一营可开打时刻、当前清野能力、两营之间的路程及已知刷新时间估算第二营，再从第二营算回线成本。仅在有视野时使用剩余生命。单清和连清均可报价，第二份收益沿用原来的 0.68 折扣。
+- `plan` 沿用原估价，枚举不同接线顺序和互不重叠的清野组合，按队伍总报价选择。全队接线同样可选。辅助仍能接应，不能单独清野。
+- `both` 同时改变估价和分工。实际只下达第一段任务，下次决策可以回线、换营或继续。第二段必须真正清完才能领到收益。
+
+[批次脚本](allocation_study.py)在八草斜线与 825 生命入口上使用七组打法、四组阵容、两枚种子和换边。筛选使用见敌改道与 82339、85411。复验改为护送优先与 92033、93211，分别让两边都按原方案、都采用组合方案或仅其中一方采用组合方案。`new-left` 和 `new-right` 跟随阵容交换出生侧。单边对抗胜、未决、负分别计 1、0.5、0 分。
+
+`raw.jsonl` 保存开局逐席选择、实际清营与结局，`plan.json` 记录输入和摘要。`teams.csv` 和 `strategies.csv` 按队统计，`nonLane` 排除专门测试的纯主路队伍。`pairs.csv` 和 `summary.csv` 按局统计。同一局内可选打野的队数可能不同，两种口径分开解读。`paired.csv` 同输入相减，按打法与阵容分组重采样，保留不确定范围。估价和分工主效应分别平均另一开关的两种状态。交互项为同时开启的增量扣除两个单独增量。
+
+`guardAlone90` 只统计有辅助的队次，按移动后、伤害前的位置累计前 90 秒内辅助仍存活、位于接线点 24 格内，且周围不足 20 格没有队友而有至少两名敌人的时间。它是事后风险观察，不能当作决策时已知的视野或实际承伤。两个敌人都在 20 格内也可能仍打不到人。
+
+### 两项独立反证
+
+```sh
+nice -n 18 python -B "$lab/counterplay.py" "$out/counterplay"
+nice -n 18 python -B "$lab/calibration_probe.py" "$out/calibration"
+```
+
+[中途失去公共目标](counterplay.py)取八草斜线的 28 个输入，固定 82339、原边，在见敌改道下保留第四轮的入场、续战与接应。逐次访问与逐代刷新分开统计。连续两次可见才能估算掉血速度，另查当时是否有队友在附近，事后追踪入射程、改派或目标失效。`expiries.csv` 区分失去目标后的在途和接敌。可在输出目录参数后追加第四轮 `pace-stress/raw.jsonl`，核对相同条件下观察器有无改变局长、未决、两翼时间、命中与漏收。
+
+[回泉时间复核](calibration_probe.py)用九组旧八草阵容原种子，每组比较两套机制和两种回泉处理。可选传入 `--pursuit` 指向第四轮 `pursuit/trials.csv` 核对对照组。持有八草旧档时，还可传入 `--archive` 指向对应的 `evidence.zip`，按 [reference.csv](reference.csv) 的 `sample` 组核验并补算观察值。公共仓库不附原局文件。
+
+## 双岸设计核对
+
+[完整二维方案](../../../docs/design/cherry-banks.md)以 `banks_rules.json` 指定兵野时钟和数值。图及距离读取同一组节点。[山口](banks_passes.py)在旧路始终通行的前提下按公开状态添加双向边。以下命令只生成示意图和离线表。导出 PNG 需要 `rsvg-convert`，其余计算使用 Python 标准库。
+
+```sh
+lab=tools/balance/arena_sim
+out=outputs/matches/assignment
+nice -n 18 python -B "$lab/event_routes.py" "$out/events"
+python -B "$lab/banks_passes.py" "$out/banks"
+python -B "$lab/banks.py" "$out/banks"
+python -B "$lab/banks_trips.py" "$out/banks"
+python -B "$lab/banks_budget.py" "$out/banks"
+```
+
+- [路网选择](wing_options.py)输出各起点的 `options.csv`、按条件归纳的 `summary.csv` 和沿兵线改变共享中心的 `overlap.csv`。独立枚举清野速度、反应延迟和步速，不能将条件比例当作真人概率。同场双方条件相同。站上目标、进入射程、留足一次动作和清掉目标分开计算。
+- [中央潮桥](event_routes.py)是被放弃的对照，比较常开、常闭、固定、随机预告、随机无预告和记得本轮开始时刻。关桥时已上桥者可以双向走出。公开策略只读取当时已知信息。`counterAction` 额外知道对手条件，作为理想上界。离开目标改打另一边不视为必然安全。
+- [俯视图](banks.py)默认核对仓库 SVG 与重建结果，写出 `banks.json`、`banks.svg` 和 `banks.png`。主动改图后加 `--update` 才重写源图。大图为初始状态，下方四个缩略图分别画出初始、首开北、首开南与全开。图上的活动圈和场地边界用途不同。
+- `passes.csv` 分开记录四种公开路况下的接应和撤退距离。即使道路相通，塔边绕行、地形高差和射线仍有额外成本。[行程表](banks_trips.py)输出 `trips.csv`、`aid.csv` 和 `trips-plan.json`。比较无干扰的首代点接触清理、第一波南炉能影响哪波兵和最短回线耗时。
+- [六席行程](banks_budget.py)以 900 秒为分析窗口，比较 2 种蟹钟、3 种争夺方式、2 种山口顺序和 3 档清理能力。每组分别使用整组出发与按空档选路两种条件。`budget.csv`、`budget-flex.csv` 为两套汇总，`-roles` 和 `-events` 文件保留分工与行程。角色表里的主路秒数不含待命，合并时先加回 `idle` 再按存活且离开基地的席秒计占比。`budget-choices.csv` 给出每次可选时间、往返与留线收益。`busy` 和 `late` 是事先判定冲突或迟到而未出发的候选，`cut` 只计窗口内的部分。旧时钟也给同样的预告，用来隔离出生与清理时间。见[时间分布的适用范围](../../../docs/design/cherry-banks.md#玩家时间可能分布在哪里)。

@@ -39,6 +39,7 @@ def choose(game, side):
     pushing = game.danger[1 - side]
     profile = game.profile
     audit = getattr(game, "decisions", None)
+    opening = getattr(game, "choose_opening", None) if t < 35 else None
     assigned = 0
     jobs = {}
     # Visible camp cooldowns, static markers and public objective timers only.
@@ -71,7 +72,8 @@ def choose(game, side):
                 bonus = 0
             bonus += min(c.supply(), r.supply + 2 - game.forge[side]) * 55 / r.supply
         payment = value(c.mob.gold, c.mob.xp) * (r.bounty if c.site.side >= 0 else 1)
-        partner = game.partners.get(i)
+        # The opening experiment prices a route only after observing both ends.
+        partner = game.partners.get(i) if opening is None else None
         paired = partner and partner.known[side] <= t + 9
         if paired:
             payment += 0.68 * value(partner.mob.gold, partner.mob.xp) * r.bounty
@@ -80,8 +82,8 @@ def choose(game, side):
         camps.append((i, c, visible, raid, threat, payment + bonus, paired, hazard))
     # Predict a wave's value; use the same units for both options.
     cycle = value(115, 380) * (1 + min(1, t / 1200)) / r.wave
-    for h in heroes:
-        hp = h.hp / h.maxhp
+
+    def lane_bid(h, assigned, roll):
         eta = h.distance(board, focus) / h.speed / r.mobility
         wave = lane_margin(assigned, r.pool) * cycle
         battle = (1.4 + attackers * 1.25 + pressure * 5.8 + pushing * 4.8) / (
@@ -98,7 +100,13 @@ def choose(game, side):
             lane *= 0.48
         if h.job == -1:
             lane *= 1.09
-        best = lane * (0.92 + 0.16 * game.policy_rng[side].random())
+        return lane * (0.92 + 0.16 * roll)
+
+    if opening is not None:
+        return opening(side, heroes, known, camps, lane_bid, attackers)
+    for h in heroes:
+        hp = h.hp / h.maxhp
+        best = lane_bid(h, assigned, game.policy_rng[side].random())
         job, aid = -1, False
         lane_offer = best
         for i, c, visible, raid, threat, payment, paired, hazard in camps:
