@@ -14,6 +14,7 @@ final class CharacterVoiceChecks {
     private static final String PREFIX = "dialogue_en/";
 
     static void run(Minecraft client) {
+        com.myriad.client.audio.KillAudioChecks.run(client);
         var manager = client.getSoundManager();
         var languages = client.getLanguageManager();
         var previous = languages.getSelected();
