@@ -16,9 +16,22 @@ import net.minecraft.client.input.MouseButtonInfo;
 final class FullHubCapture {
     static void buildMatch(ClientGameTestContext ctx) {
         try (var world = ctx.worldBuilder().setUseConsistentSettings(true).create()) {
+            if (System.getenv("MYRIAD_BUILD_LANG") != null) {
+                var reload = ctx.computeOnClient(mc -> {
+                    mc.getLanguageManager().setSelected(System.getenv("MYRIAD_BUILD_LANG"));
+                    return mc.reloadResourcePacks();
+                });
+                ctx.waitFor(mc -> reload.isDone() && mc.gui.overlay() == null, 200);
+                reload.join();
+            }
             var server = world.getServer();
             var host = ctx.computeOnClient(mc -> mc.player.getUUID());
             server.runOnServer(s -> AiSkinCapture.startBuildMatch(s, host));
+            ctx.waitFor(mc -> com.myriad.client.state.MatchScene.stage()
+                    == com.myriad.network.payload.MatchScenePayload.Stage.OPENING
+                    && com.myriad.client.gui.lobby.VersusCard.sixLocked()
+                    && com.myriad.client.state.MatchScene.remainingTicks() <= 60, 800);
+            ctx.takeScreenshot("build-six-locked");
             ctx.waitFor(mc -> mc.gui.screen() instanceof FirstGroupScreen screen && screen.isQuick()
                     && UiFeedback.shopAccess().attributes() && UiFeedback.shopAccess().supplies(), 800);
             ctx.waitTicks(8);

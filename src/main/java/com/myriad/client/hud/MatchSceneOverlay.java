@@ -26,21 +26,25 @@ public final class MatchSceneOverlay {
         int w = g.guiWidth(), h = g.guiHeight();
         float t = MatchScene.elapsed(partial) / 20f;
         boolean opening = MatchScene.stage() == Stage.OPENING;
-        if (opening && t < 1 && com.myriad.client.LobbyClient.snapshot() != null
+        boolean lineup = opening && "3v3".equals(MatchScene.arena()) && VersusCard.sixLocked();
+        if (!lineup && opening && t < 1 && com.myriad.client.LobbyClient.snapshot() != null
                 && !com.myriad.client.LobbyClient.snapshot().seats().isEmpty()) {
             VersusCard.draw(g, w, h);
             return;
         }
-        if (MatchScene.needsBackdrop()) Astral.scene(g, "starfield", w, h);
+        if (lineup || MatchScene.needsBackdrop()) Astral.scene(g, "starfield", w, h);
         int band = Math.max(18, h / 13);
         g.fillGradient(0, 0, w, band * 3, 0xd4040b1b, 0x00040b1b);
         g.fillGradient(0, h - band * 3, w, h, 0x00040b1b, 0xe5040b1b);
         int accent = MatchScene.stage() == Stage.DEFEAT ? 0xffbec8d7 : Astral.GOLD;
         if (opening) {
             var map = Component.translatable("arena.myriad." + MatchScene.arena());
-            if (MatchScene.needsBackdrop()) {
-                int size = Math.min(w, h) / 3;
-                Astral.image(g, "sigil", (w - size) / 2, h * 2 / 5 - size / 2, size, size);
+            if (lineup || MatchScene.needsBackdrop()) {
+                if (lineup) VersusCard.lineup(g, w, h);
+                else {
+                    int size = Math.min(w, h) / 3;
+                    Astral.image(g, "sigil", (w - size) / 2, h * 2 / 5 - size / 2, size, size);
+                }
                 Astral.label(g, Astral.heading(map), w / 2, h * 2 / 3, w - 16,
                         Math.clamp(h / 150f, 1.5f, 3.2f), accent);
                 Astral.label(g, Astral.body(Component.literal(com.myriad.client.ClientDataHolder.factionName())),
