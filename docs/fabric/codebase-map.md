@@ -33,7 +33,7 @@
 | `network/` | 联机协议版本、编解码、收发通道与战斗快照构造，`BattleSnapshots` 控制每位观察者的同步与心跳，`HudAttributeKeys` 编解码属性，`HeroSkinSync` 同步真人角色皮肤，`MinimapProjection` 负责四角标定的正反投影 |
 | `network/payload/` | 全部 C2S/S2C `*Payload` 与请求载体（同质内聚包） |
 | `mixin/common/` | 服务端/双端通用 Mixin，含大厅与训练场空刷怪表检查 `EmptySpawnMixin`（对应 `myriad.mixins.json` 的 `mixins`） |
-| `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。原生控件外观查 `Astral*Mixin`。界面术语的光标定位与文本标记见 `TermScreenMixin` 和 `TermLineMixin` |
+| `mixin/client/` | 客户端 Mixin，对应 `myriad.mixins.json` 的 `client`。过场转向拦截见 `ScriptedTurnMixin` 和 `client/input/ScriptedView`。原生控件外观查 `Astral*Mixin`。界面术语的光标定位与文本标记见 `TermScreenMixin` 和 `TermLineMixin` |
 | `client/duel/` | 1v1 入口、盲选、观战、HUD、看台、司仪和战报。备战页见 `client/gui/lobby/DuelBuildScreen` |
 | `client/` | 客户端全局状态、准星反馈 `HitFeedback`、对局音乐 `MatchBgm`、皮肤与信号 |
 | `client/audio/` | 双语司仪与抢占规则 `InterfaceAudio`、`AudioPolicy`，界面与场景声音 `PanelAudio`、信号音与字幕 `SignalAudio`。[音频制作与验收](../../art_source/interface-audio/README.md) |
@@ -45,7 +45,7 @@
 | `client/gui/polish/` | 万象面板 `PanelScreen`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，原地逐笔执行见 `BuildApplication` |
-| `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、过场输入锁 `ScriptedView`、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
+| `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
 | `client/render/` | 地图渲染与战雾 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
 | `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
