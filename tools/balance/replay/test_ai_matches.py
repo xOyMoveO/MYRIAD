@@ -79,6 +79,16 @@ class Reports(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
+    def test_fingerprint_excludes_finder_settings_but_keeps_new_gameplay_files(self):
+        root = self.temp / "src/main/java"
+        root.mkdir(parents=True)
+        with patch.object(runner, "ROOT", self.temp):
+            original = runner.fingerprint()
+            (root / ".DS_Store").write_bytes(b"view")
+            self.assertEqual(original, runner.fingerprint())
+            (root / "New.java").write_text("class New {}")
+            self.assertNotEqual(original, runner.fingerprint())
+
     def test_independent_branches_keep_template_and_forced_comparisons_strict(self):
         data = named(sample(), ",".join(runner.HEROES))
         row = data["seats"][0]
