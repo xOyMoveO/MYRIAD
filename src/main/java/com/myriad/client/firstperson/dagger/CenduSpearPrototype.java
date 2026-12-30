@@ -230,6 +230,8 @@ public final class CenduSpearPrototype {
         variant = 0;
         basicCombo = 0;
         initialEquipDrop = 0;
+        sprintBlend = 0f;
+        sprintPhase = 0f;
         stance = entry = REST;
         entryVelocity.zero();
         spin.zero();
@@ -524,15 +526,48 @@ public final class CenduSpearPrototype {
         return new Pose(new Vector3f(target.grip).add(tx, ty, 0), new Quaternionf(target.rotation));
     }
 
+    // Smooth low diagonal sprint carry: drops spear along lower-right flank angled forward-upward,
+    // keeping crosshair and hotbar completely clear and enabling instant Hermite blend into any thrust/skill.
+    private static final Pose SPRINT_CARRY = guard(
+            v(0.55f, -0.45f, -0.84f), v(-0.62f, 0.28f, -0.73f), v(0.76f, 0.42f, -0.50f));
+
     private Pose stance = REST;
+    private float sprintBlend;
+    private float sprintPhase;
     private static final Pose POINT = guard(v(.45f,-.28f,-.95f),v(-.43f,.31f,-.86f),v(.88f,.23f,-.42f));
     private static final Pose WATCH = guard(v(.17f,-.24f,-.92f),v(-.96f,.18f,-.2f),v(.19f,.95f,-.1f));
 
     public void stance(float ready, float point, float close, float crest, float watch, float roll) {
+        stance(ready, point, close, crest, watch, roll, 0f, 0f);
+    }
+
+    public void stance(float ready, float point, float close, float crest, float watch, float roll,
+                       float sprintWeight, float walkPhase) {
         var raised = REST.toward(HOLD_Q_POSE, .54 * ready + .34 * crest);
         var normal = raised.toward(POINT, point).toward(BRACE_POSE, close * .82);
         var display = new Pose(WATCH.grip, new Quaternionf(WATCH.rotation).rotateY(roll));
-        stance = normal.toward(display, watch);
+        var base = normal.toward(display, watch);
+        float sw = Float.isFinite(sprintWeight) ? Math.clamp(sprintWeight, 0f, 1f) : 0f;
+        float ph = Float.isFinite(walkPhase) ? walkPhase : 0f;
+        sprintBlend = sw;
+        sprintPhase = ph;
+        if (sw > 1e-4f) {
+            float sway = (float) Math.sin(ph) * sw;
+            float bob = (float) Math.abs(Math.cos(ph)) * sw;
+            var runGrip = new Vector3f(SPRINT_CARRY.grip)
+                    .add(0.022f * sway, -0.024f * bob, 0.016f * sway);
+            var runRot = new Quaternionf(SPRINT_CARRY.rotation)
+                    .rotateZ(-0.045f * sway)
+                    .rotateX(0.025f * bob);
+            var runPose = new Pose(runGrip, runRot);
+            stance = base.toward(runPose, sw * (1f - watch * 0.85f));
+        } else {
+            stance = base;
+        }
+    }
+
+    public float sprintWeight() {
+        return sprintBlend;
     }
 
     private Pose sampleInspect(double age) {
