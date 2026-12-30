@@ -90,16 +90,23 @@ final class FullHubCapture {
                 shortcut.set(1);
             });
             ctx.getInput().pressKey(com.myriad.MyriadClient.KEY_INFO);
+            ctx.runOnClient(mc -> {
+                if (mc.gui.screen() != null) throw new AssertionError("Hub flashed on first tap");
+            });
             ctx.getInput().pressKey(com.myriad.MyriadClient.KEY_INFO);
-            var full = ctx.computeOnClient(mc -> (FirstGroupScreen) mc.gui.screen());
-            ctx.runOnClient(mc -> shortcut.set(prior));
+            ctx.runOnClient(mc -> {
+                if (mc.gui.screen() != null) throw new AssertionError("Shortcut opened a screen");
+            });
             ctx.waitFor(mc -> ClientDataHolder.get().buffs().getOrDefault("g1_attribute_wisdom", 0) == 2
                     && !FirstGroupScreen.progressGate().pending(), 80);
             ctx.waitTicks(4);
             ctx.runOnClient(mc -> {
-                if (mc.gui.screen() != full) throw new AssertionError("Full hub replaced during application");
+                if (mc.gui.screen() != null) throw new AssertionError("Receipt changed screen");
             });
             ctx.takeScreenshot("build-continued");
+            ctx.getInput().pressKey(com.myriad.MyriadClient.KEY_INFO);
+            ctx.waitFor(mc -> mc.gui.screen() instanceof FirstGroupScreen, 40);
+            ctx.runOnClient(mc -> shortcut.set(prior));
             server.runOnServer(s -> {
                 var p = s.getPlayerList().getPlayer(host);
                 int count = p.getInventory().countItem(com.myriad.registry.ModItems.BLOOD_PILL.get());

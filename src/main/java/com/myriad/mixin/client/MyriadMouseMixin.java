@@ -50,7 +50,7 @@ public abstract class MyriadMouseMixin {
     private void myriad$placementClick(long window,MouseButtonInfo button,int action,CallbackInfo ci) {
         if(window!=Minecraft.getInstance().getWindow().handle()) return;
         if (window == Minecraft.getInstance().getWindow().handle()
-                && com.myriad.client.gui.choice.FirstGroupScreen.intercept(new KeyInput(action, button.button()))) {
+                && com.myriad.client.gui.choice.HubBinding.intercept(new KeyInput(action, button.button()))) {
             ci.cancel();
             return;
         }

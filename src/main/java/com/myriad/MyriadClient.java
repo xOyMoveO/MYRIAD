@@ -175,6 +175,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                         && ClientDataHolder.buffTicks("jie_return") <= 0);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.state.MatchScene.tick(client);
+            com.myriad.client.gui.choice.HubBinding.tick(client);
             com.myriad.client.input.BattleControls.tick(client);
             com.myriad.client.render.TowerRangeRings.tick(client);
             com.myriad.client.render.SulanWorldPreview.tick(client);
@@ -1032,7 +1033,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             var mc = Minecraft.getInstance();
             if (mc.gui.screen() == null && mc.player != null
                     && com.myriad.character.FirstGroupSkills.active(ClientDataHolder.characterId())) {
-                mc.setScreenAndShow(com.myriad.client.gui.choice.FirstGroupScreen.fromBinding());
+                com.myriad.client.gui.choice.HubBinding.press(mc);
             }
             return;
         }

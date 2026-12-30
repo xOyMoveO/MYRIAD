@@ -101,6 +101,7 @@ public final class HubOrder extends PanelScreen {
     }
 
     public static void clear() {
+        HubBinding.clear();
         BuildPanel.clear();
         ledger.clear();
         pending = null;
@@ -128,7 +129,7 @@ public final class HubOrder extends PanelScreen {
         observe(d);
         pending = new Purchase(sequence, id, previous, Math.max(0, quote), 0);
         var screen = Minecraft.getInstance().gui.screen();
-        boolean applying = screen instanceof FirstGroupScreen hub && hub.application.running();
+        boolean applying = HubBinding.applying() || screen instanceof FirstGroupScreen hub && hub.application.running();
         fullSubmission = screen instanceof HubOrder || applying || screen instanceof FirstGroupScreen hub && hub.isFullView();
         expires = screen instanceof HubOrder || applying ? Util.getMillis() + 5000 : 0;
         notice = null;
@@ -149,13 +150,14 @@ public final class HubOrder extends PanelScreen {
     static int statusColor() { return pending == null ? noticeColor : GOLD; }
 
     /** The same five-second deadline follows the submitted item if its dialog has already closed. */
-    private static void checkDeadline() {
+    static void checkDeadline() {
         if (pending == null || expires == 0 || Util.getMillis() <= expires) return;
         long sequence = pending.sequence();
         if (connection == Minecraft.getInstance().getConnection()) FirstGroupScreen.progressGate().receive(sequence);
         pending = null;
         expires = 0;
         inform(t("unknown"), DANGER);
+        HubBinding.receipt(sequence, false, 0, t("unknown"));
         if (Minecraft.getInstance().gui.screen() instanceof FirstGroupScreen hub)
             hub.application.receipt(sequence, false, 0, t("unknown"));
         if (Minecraft.getInstance().gui.screen() instanceof HubOrder order && order.awaitingSequence == sequence)
@@ -184,6 +186,7 @@ public final class HubOrder extends PanelScreen {
             String reason = FirstGroupScreen.feedback();
             inform(!ok && reason != null ? Component.translatable(reason) : t("unknown"), DANGER);
         }
+        HubBinding.receipt(sequence, ok && data != null, submitted.paid(), notice);
         if (mc.gui.screen() instanceof FirstGroupScreen hub)
             hub.application.receipt(sequence, ok && data != null, submitted.paid(), notice);
         // A newly opened quote for the same product never inherits an older request.
