@@ -168,6 +168,12 @@ public final class LingyuanSwordChecks {
             h.assertTrue(nearBlade.size()>farBlade.size() && !farBlade.equals(AbilityVfxGeometry.build(b, 3, true)),
                     "Far view sheds detail but preserves owner colors");
             var placed = SwordVfxGeometry.placeHilt(b, List.of(a));
+            var eye = a.from().add(0,1.62,.06);
+            float midway= SwordVfxGeometry.markerOpacity(a, eye.add(.46,0,0));
+            h.assertTrue(SwordVfxGeometry.markerOpacity(a,eye)==0 && midway>0 && midway<1
+                    && SwordVfxGeometry.markerOpacity(placed,placed.from().add(0,1.85,0))==0
+                    && SwordVfxGeometry.markerOpacity(a,eye.add(0,0,2))==1,
+                    "Lens overlap fades before the hilt can fill the screen, other viewers keep it");
             var shifted = AbilityVfxGeometry.build(placed, 3, true);
             h.assertTrue(shifted.stream().filter(q -> q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL).toList()
                     .equals(farBlade.stream().filter(q -> q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL).toList())

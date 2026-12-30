@@ -414,6 +414,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         float near=recipe.kind()==AbilityVfxGeometry.RETICLE||recipe.kind()==AbilityVfxGeometry.INVALID?1:
                 (float)Math.clamp(distance/.9,.42,1);
+        if (SwordVfxGeometry.planted(recipe)) {
+            near *= SwordVfxGeometry.markerOpacity(recipe,camera.position());
+            if (near<=0) return;
+        }
         // A muzzle at the camera must not dim the entire 22-block beam to 42% opacity.
         // Its solid core already starts outside the near plane; retain full beam visibility.
         if(com.myriad.character.skills.yike.YikeVfxGeometry.continuousBeam(recipe))near=1;

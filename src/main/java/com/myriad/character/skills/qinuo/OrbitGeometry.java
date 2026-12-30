@@ -59,13 +59,13 @@ public final class OrbitGeometry {
                 }
             }
             case WALL -> {
-                Vec3 lo=a.add(0,-1.05,0), hi=b.add(0,2.5,0);
-                g.quad(lo,b.add(0,-1.05,0),hi,a.add(0,2.5,0),CYAN,.095,0);
-                g.line(lo,b.add(0,-1.05,0),UP,.08,CYAN,1);
+                Vec3 lo=a.add(0,-1.10,0), hi=b.add(0,2.5,0);
+                g.quad(lo,b.add(0,-1.10,0),hi,a.add(0,2.5,0),CYAN,.095,0);
+                g.line(lo,b.add(0,-1.10,0),UP,.08,CYAN,1);
                 g.line(a.add(0,2.5,0),hi,UP,.06,ORANGE,.85);
                 int n=Math.max(1,(int)Math.ceil(a.distanceTo(b)/2.5));
-                for (int i=0;i<n;i++) g.frame(a.lerp(b,(i+.5)/n).add(0,.725,0),dir,UP,
-                        a.distanceTo(b)/(2*n),1.775,ORBIT_LATTICE,cell,.86);
+                for (int i=0;i<n;i++) g.frame(a.lerp(b,(i+.5)/n).add(0,.70,0),dir,UP,
+                        a.distanceTo(b)/(2*n),1.80,ORBIT_LATTICE,cell,.86);
             }
             case BEAM,CHARGE,TRAIL -> {
                 boolean guide=p.personal() || r<=.055;

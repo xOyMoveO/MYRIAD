@@ -29,9 +29,8 @@ public abstract class MyriadCameraMixin {
     @Inject(method="alignWithEntity", at=@At("HEAD"), cancellable=true)
     private void myriad$remoteCamera(float partial, CallbackInfo ci) {
         if (!RemotePilot.active()) return;
-        var type = net.minecraft.client.Minecraft.getInstance().options.getCameraType();
-        // Even the turret's first person view must render its operator in the world.
-        detached = true;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var type = mc.options.getCameraType();
         setPosition(RemotePilot.position(partial));
         float yaw = RemotePilot.yaw(), pitch = RemotePilot.pitch();
         if (type.isFirstPerson()) {
@@ -50,6 +49,11 @@ public abstract class MyriadCameraMixin {
             setRotation(yaw, pitch + (float) Math.toDegrees(Math.atan2(distance * Math.sin(angle),
                     16 + distance * Math.cos(angle))));
         }
+        // A fortress core can be inside the operator. Apply the vanilla self-cull at the
+        // final clipped camera point. Do not move the firing origin or change anyone else's view.
+        var camera = (Camera)(Object)this;
+        var body = mc.player.getBoundingBox().move(mc.player.getPosition(partial).subtract(mc.player.position()));
+        detached = com.myriad.character.skills.qinuo.OrbitPose.renderOperator(body,camera.position());
         ci.cancel();
     }
 
