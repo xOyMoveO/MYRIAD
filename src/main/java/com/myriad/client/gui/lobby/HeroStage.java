@@ -2,9 +2,11 @@ package com.myriad.client.gui.lobby;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.gui.astral.Astral;
-import com.myriad.client.render.HeroStageGarb;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.registry.ModItems;
+import com.myriad.client.render.AiHeroSkins;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.Entity;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -13,7 +15,6 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
@@ -23,8 +24,6 @@ import net.minecraft.world.entity.LivingEntity.SwingDescription;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.component.SwingAnimation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -34,7 +33,24 @@ public final class HeroStage {
     // A stage owns a detached render state, never a renderer extracted from a world entity.
     private static final class PreviewAvatar extends AvatarRenderState {
         final CharacterType hero;
-        PreviewAvatar(CharacterType hero) { this.hero = hero; }
+        final RemotePlayer actor;
+        float performance;
+        PreviewAvatar(CharacterType hero, RemotePlayer actor) {
+            this.hero = hero;
+            this.actor = actor;
+        }
+    }
+
+    // Never insert the actor into a level. Only a typed preview may substitute a rig source.
+    public static Entity actor(AvatarRenderState state) {
+        if (state instanceof PreviewAvatar preview) return preview.actor;
+        var level = Minecraft.getInstance().level;
+        return level == null ? null : level.getEntity(state.id);
+    }
+
+    public static void perform(HumanoidModel<?> model, LivingEntityRenderState state) {
+        if (state instanceof PreviewAvatar preview && preview.performance > 0)
+            HeroPerformance.pose(preview.hero, model, preview.performance);
     }
 
     public static boolean isPreview(LivingEntityRenderState state) {
@@ -46,7 +62,7 @@ public final class HeroStage {
     }
 
     private enum Cue {
-        STILL(0), SELECT(1000), LOCK(2000), PHOTO(1650), MVP(2400);
+        STILL(0), SHOW(2200), SELECT(1000), LOCK(2000), PHOTO(1650), MVP(2400);
 
         final int millis;
         Cue(int millis) { this.millis = millis; }
@@ -62,9 +78,20 @@ public final class HeroStage {
     private HeroStageArt art;
     private ItemStack weapon = ItemStack.EMPTY;
     private ItemStack offhand = ItemStack.EMPTY;
-    private ItemStack chestArmor = ItemStack.EMPTY;
-    private ItemStack legsArmor = ItemStack.EMPTY;
-    private ItemStack feetArmor = ItemStack.EMPTY;
+    private static final class Mannequin extends RemotePlayer {
+        net.minecraft.world.entity.player.PlayerSkin appearance;
+        Mannequin(net.minecraft.client.multiplayer.ClientLevel level) {
+            super(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Showcase"));
+            setId(-Math.abs(getId()) - 2);
+            setOnGround(true);
+        }
+
+        @Override public net.minecraft.world.entity.player.PlayerSkin getSkin() {
+            return appearance != null ? appearance : super.getSkin();
+        }
+    }
+
+    private Mannequin mannequin;
     private Cue scene, pending, cue = Cue.STILL;
     private long start;
     private boolean finished;
@@ -75,6 +102,7 @@ public final class HeroStage {
 
     // Last input wins, including a lock acknowledgement or skip before the first frame of a new role.
     void play(boolean locked) { pending = locked ? Cue.LOCK : Cue.SELECT; }
+    void perform() { pending = Cue.SHOW; }
     void skip() { pending = Cue.STILL; }
 
     static void background(GuiGraphicsExtractor g, String name, int width, int height) {
@@ -89,7 +117,11 @@ public final class HeroStage {
     }
 
     void drawMember(GuiGraphicsExtractor g, CharacterType hero, UUID member, int x, int y, int w, int h) {
-        render(g, hero, member, x, y, w, h, Cue.SELECT);
+        render(g, hero, member, x, y, w, h, Cue.STILL);
+    }
+
+    void showcase(GuiGraphicsExtractor g, CharacterType hero, int x, int y, int w, int h) {
+        render(g, hero, null, x, y, w, h, Cue.STILL);
     }
 
     public void drawStill(GuiGraphicsExtractor g, CharacterType hero, int x, int y, int w, int h) {
@@ -131,14 +163,7 @@ public final class HeroStage {
             offhand = hero == CharacterType.YINGXIAO
                     ? safeItem(() -> ModItems.YINGCI.get().getDefaultInstance())
                     : ItemStack.EMPTY;
-            if (HeroStageGarb.hasFullBodyGarb(hero)) {
-                chestArmor = legsArmor = feetArmor = ItemStack.EMPTY;
-            } else {
-                int[] colors = HeroStageGarb.outfitColors(hero);
-                chestArmor = dyedArmor(Items.LEATHER_CHESTPLATE, colors[0]);
-                legsArmor = dyedArmor(Items.LEATHER_LEGGINGS, colors[1]);
-                feetArmor = dyedArmor(Items.LEATHER_BOOTS, colors[2]);
-            }
+            mannequin = null;
         }
         if (w < 32 || h < 34) return;
 
@@ -148,6 +173,12 @@ public final class HeroStage {
         if (p >= 1) finished = true;
         var state = avatar(mc, hero, playerId);
         state.ageInTicks = motion ? (now * speed / 100L % 600000L) / 50f : 0;
+        if (state.actor != null) {
+            state.actor.tickCount = (int) state.ageInTicks;
+            state.actor.setYRot(180 + yaw);
+            state.actor.yRotO = 180 + yaw;
+        }
+        if (cue == Cue.SHOW && p < 1) state.performance = p;
         float scale = pose(state, p);
         drawPedestalGlow(g, x, y, w, h);
         if (p < 1) art.draw(g, x, y, w, h, p, cue == Cue.PHOTO, cue == Cue.MVP);
@@ -172,14 +203,6 @@ public final class HeroStage {
         }
     }
 
-    private static ItemStack dyedArmor(net.minecraft.world.item.Item item, int rgb) {
-        return safeItem(() -> {
-            ItemStack stack = new ItemStack(item);
-            stack.set(DataComponents.DYED_COLOR, new DyedItemColor(rgb));
-            return stack;
-        });
-    }
-
     private static void drawPedestalGlow(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         int footY = y + h * 86 / 100;
         int rx = Math.max(12, Math.min(w * 34 / 100, h * 26 / 100));
@@ -189,16 +212,21 @@ public final class HeroStage {
         g.fill(cx - rx / 2, footY + 2, cx + rx / 2, footY + 3, 0x44e8c17a);
     }
 
-    private AvatarRenderState avatar(Minecraft mc, CharacterType hero, UUID playerId) {
-        var state = new PreviewAvatar(hero);
-        if (playerId == null) {
-            state.skin = mc.player == null ? DefaultPlayerSkin.get(mc.getGameProfile()) : mc.player.getSkin();
-        } else {
-            var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(playerId);
-            state.skin = info == null ? DefaultPlayerSkin.get(playerId) : info.getSkin();
+    private PreviewAvatar avatar(Minecraft mc, CharacterType hero, UUID playerId) {
+        if (mc.level == null) mannequin = null;
+        else if (mannequin == null || mannequin.level() != mc.level) {
+            mannequin = new Mannequin(mc.level);
+            mannequin.setItemSlot(EquipmentSlot.MAINHAND, weapon.copy());
+            mannequin.setItemSlot(EquipmentSlot.OFFHAND, offhand.copy());
         }
+        var state = new PreviewAvatar(hero, mannequin);
+        var id = playerId == null ? mc.getGameProfile().id() : playerId;
+        var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(id);
+        var profile = info == null ? DefaultPlayerSkin.get(id) : info.getSkin();
+        state.skin = AiHeroSkins.preview(profile, hero.getId(), Option.HERO_SKIN.on());
+        if (mannequin != null) mannequin.appearance = state.skin;
         state.entityType = EntityTypes.PLAYER;
-        state.id = -1;
+        state.id = mannequin == null ? -1 : mannequin.getId();
         state.mainArm = HumanoidArm.RIGHT;
         state.pose = Pose.STANDING;
         state.boundingBoxHeight = 1.8f;
@@ -208,19 +236,6 @@ public final class HeroStage {
         state.showHat = state.showJacket = state.showLeftPants = state.showRightPants = true;
         state.showLeftSleeve = state.showRightSleeve = true;
 
-        boolean useLiveArmor = mc.player != null && (playerId == null || playerId.equals(mc.player.getUUID()))
-                && (!mc.player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
-                || !mc.player.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
-                || !mc.player.getItemBySlot(EquipmentSlot.FEET).isEmpty());
-        if (useLiveArmor) {
-            state.chestEquipment = mc.player.getItemBySlot(EquipmentSlot.CHEST).copy();
-            state.legsEquipment = mc.player.getItemBySlot(EquipmentSlot.LEGS).copy();
-            state.feetEquipment = mc.player.getItemBySlot(EquipmentSlot.FEET).copy();
-        } else {
-            state.chestEquipment = chestArmor;
-            state.legsEquipment = legsArmor;
-            state.feetEquipment = feetArmor;
-        }
         if (!weapon.isEmpty()) {
             state.rightArmPose = HumanoidModel.ArmPose.ITEM;
             state.rightHandItemStack = weapon;
@@ -247,12 +262,12 @@ public final class HeroStage {
         float turn = art.turn * switch (cue) {
             case STILL -> 0f;
             case SELECT -> .72f * gather - .33f * reach;
-            case LOCK -> gather - .62f * reach;
+            case LOCK, SHOW -> gather - .62f * reach;
             case PHOTO -> -.42f * reach;
             case MVP -> 1.2f * gather - .75f * reach;
         };
         float lift = (cue == Cue.SELECT ? .62f : 1f) * reach + (victory ? .42f * settle : 0);
-        float idle = (float) Math.sin(state.ageInTicks * .082f);
+        float idle = victory ? (float) Math.sin(state.ageInTicks * .082f) : 0;
         float facing = yaw % 360f + (victory ? 8 : 0);
         state.bodyRot = 180 + facing + turn + idle * .65f;
         // Keep the neck in a natural range even after several complete turns in the archive.
@@ -260,7 +275,7 @@ public final class HeroStage {
         state.xRot = idle + art.nod * gather - lift * (victory ? 10 : 5);
         state.walkAnimationPos = art.lift < 0 ? (float) Math.PI / .6662f : 0;
         state.walkAnimationSpeed = .14f * lift + .07f * gather;
-        if (lift > 0) {
+        if (lift > 0 && cue != Cue.SHOW) {
             // Only sample the rising part of the native arm arc, then lower it along the same path.
             // The preview has no entity and never starts an attack or a use-item action.
             state.currentSwing = art.lift < 0 ? OFF : MAIN;

@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.blade;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
@@ -519,10 +521,10 @@ public final class ThunderBladeHeldView {
             return false;
         }
         var mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(avatar.id) instanceof LivingEntity actor) || !actor.isAlive()) {
+        if (mc.level == null || !(HeroStage.actor(avatar) instanceof LivingEntity actor) || !actor.isAlive()) {
             return false;
         }
-        if (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return false;
+        if (actor != mc.player && !HeroStage.isPreview(avatar) && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return false;
         if (arm != state.mainArm) return false;
 
         float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);

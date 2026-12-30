@@ -12,5 +12,6 @@ public abstract class YikeArmPoseMixin {
         com.myriad.client.firstperson.ranged.YikeWeaponView.pose(model,state);
         com.myriad.client.firstperson.WeaponBodyPose.pose(model,state);
         com.myriad.client.firstperson.ranged.LuoxiaBowView.pose(model,state);
+        com.myriad.client.gui.lobby.HeroStage.perform(model, state);
     }
 }

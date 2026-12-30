@@ -62,8 +62,12 @@ final class AiHeroSkinChecks {
         var slim = new PlayerSkin(body.body(), body.body(), body.body(), PlayerModelType.SLIM, false);
         var dressed = AiHeroSkins.withBody(slim, lookup(twins, wei));
         h.assertTrue(AiHeroSkins.withBody(slim, null) == slim && dressed.model() == PlayerModelType.WIDE
-                && dressed.body() == lookup(twins, wei).body() && dressed.cape() == slim.cape()
-                && dressed.elytra() == slim.elytra(), "Preserve slim profiles, cape and elytra across switches");
+                && dressed.body() == lookup(twins, wei).body() && dressed.cape() == null
+                && dressed.elytra() == slim.elytra(), "Hide personal cape only on a role body and preserve elytra");
+        for (var hero : AiHeroPool.POOL) {
+            checkSkin(h, AiHeroSkins.preview(slim, hero.getId(), true), hero.getId());
+            h.assertTrue(AiHeroSkins.preview(slim, hero.getId(), false) == slim, "Profile unchanged");
+        }
         var state = new AvatarRenderState();
         state.skin = lookup(blade, null);
         state.showHat = state.showJacket = state.showLeftSleeve = state.showRightSleeve = false;

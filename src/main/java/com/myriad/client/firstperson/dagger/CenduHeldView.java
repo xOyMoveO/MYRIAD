@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.dagger;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.firstperson.dagger.CenduMotion.Frame;
@@ -33,8 +35,8 @@ public final class CenduHeldView {
         var mc=Minecraft.getInstance();
         if (!(s instanceof AvatarRenderState a) || a.isSpectator || a.isInvisible || mc.level==null
                 || !ClientDataHolder.modEnabled() || !s.getMainHandItemStack().is(ModItems.LIANGCHAO_SPEAR.get())
-                || !(mc.level.getEntity(a.id) instanceof AbstractClientPlayer p) || !p.isAlive()
-                || p!=mc.player && !FogOfWarClient.shouldRenderPlayer(a.id)) return null;
+                || !(HeroStage.actor(a) instanceof AbstractClientPlayer p) || !p.isAlive()
+                || p!=mc.player && !HeroStage.isPreview(a) && !FogOfWarClient.shouldRenderPlayer(a.id)) return null;
         return p;
     }
 

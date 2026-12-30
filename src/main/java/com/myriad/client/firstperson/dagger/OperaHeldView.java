@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.dagger;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
@@ -490,10 +492,10 @@ public final class OperaHeldView {
             return false;
         }
         var mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(avatar.id) instanceof LivingEntity actor) || !actor.isAlive()) {
+        if (mc.level == null || !(HeroStage.actor(avatar) instanceof LivingEntity actor) || !actor.isAlive()) {
             return false;
         }
-        if (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return false;
+        if (actor != mc.player && !HeroStage.isPreview(avatar) && !FogOfWarClient.shouldRenderPlayer(avatar.id)) return false;
         var costume = TwinClient.pose(avatar.id);
         if (costume == null) return false;
 

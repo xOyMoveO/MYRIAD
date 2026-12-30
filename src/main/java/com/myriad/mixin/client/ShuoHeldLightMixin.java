@@ -17,9 +17,9 @@ public abstract class ShuoHeldLightMixin {
         var layer=(ItemInHandLayer<?,?>)(Object)this;
         if (com.myriad.client.gui.lobby.HeroStage.isPreview(state)) {
             if (com.myriad.client.render.HeroStageGarb.submit(layer.getParentModel(),state,arm,stack,collector,light)) ci.cancel();
-            return;
-        }
-        if (com.myriad.client.render.HeroGarbRenderer.submit(layer.getParentModel(),state,item,arm,stack,collector,light)) {
+            else if (!(state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar)
+                    || com.myriad.client.gui.lobby.HeroStage.actor(avatar) == null) return;
+        } else if (com.myriad.client.render.HeroGarbRenderer.submit(layer.getParentModel(),state,item,arm,stack,collector,light)) {
             ci.cancel();
             return;
         }

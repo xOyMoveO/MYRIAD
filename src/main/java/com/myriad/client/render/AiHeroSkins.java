@@ -67,8 +67,12 @@ public final class AiHeroSkins {
 
     public static PlayerSkin withBody(PlayerSkin profile, PlayerSkin body) {
         if (body == null) return profile;
-        if (profile.cape() == null && profile.elytra() == null) return body;
-        return new PlayerSkin(body.body(), profile.cape(), profile.elytra(), body.model(), profile.secure());
+        if (profile.elytra() == null) return body;
+        return new PlayerSkin(body.body(), null, profile.elytra(), body.model(), profile.secure());
+    }
+
+    public static PlayerSkin preview(PlayerSkin profile, String role, boolean heroSkin) {
+        return heroSkin ? withBody(profile, skin(role, -1, null)) : profile;
     }
 
     private static final class Catalog {

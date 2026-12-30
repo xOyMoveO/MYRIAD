@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.ranged;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.myriad.client.ClientDataHolder;
@@ -292,7 +294,7 @@ public final class LuoxiaBowHeldView {
         if (mc.level == null || !ClientDataHolder.modEnabled() || !(state instanceof AvatarRenderState a)
                 || state.isInvisible || a.isSpectator
                 || !state.getMainHandItemStack().is(ModItems.GUIXIA_BOW.get())
-                || !(mc.level.getEntity(a.id) instanceof LivingEntity p) || !p.isAlive()) {
+                || !(HeroStage.actor(a) instanceof LivingEntity p) || !p.isAlive()) {
             return null;
         }
         if (p == mc.player && (mc.gui.screen() != null || !"luoxia".equals(ClientDataHolder.characterId()))) {
@@ -421,7 +423,7 @@ public final class LuoxiaBowHeldView {
         LivingEntity actor = resolveActor(state);
         if (actor == null || arm != state.mainArm || !item.is(ModItems.GUIXIA_BOW.get())) return false;
         var mc = Minecraft.getInstance();
-        if (actor != mc.player && !FogOfWarClient.shouldRenderPlayer(actor.getId())) return true;
+        if (actor != mc.player && !HeroStage.isPreview(state) && !FogOfWarClient.shouldRenderPlayer(actor.getId())) return true;
 
         var avatar = (AvatarRenderState) state;
         float partial = state.ageInTicks - (float) Math.floor(state.ageInTicks);

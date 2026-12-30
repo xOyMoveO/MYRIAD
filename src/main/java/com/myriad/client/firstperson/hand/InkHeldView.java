@@ -1,5 +1,7 @@
 package com.myriad.client.firstperson.hand;
 
+import com.myriad.client.gui.lobby.HeroStage;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
@@ -415,9 +417,9 @@ public final class InkHeldView {
         var mc = Minecraft.getInstance();
         if (!(s instanceof AvatarRenderState a) || a.isSpectator || a.isInvisible || mc.level == null
                 || !ClientDataHolder.modEnabled() || !s.getMainHandItemStack().is(ModItems.ZHENQI.get())
-                || !(mc.level.getEntity(a.id) instanceof AbstractClientPlayer p) || !p.isAlive()
+                || !(HeroStage.actor(a) instanceof AbstractClientPlayer p) || !p.isAlive()
                 || p.isSwimming() || p.isFallFlying() || p.isUsingItem()
-                || !FogOfWarClient.canTrack(p, mc.player)) {
+                || !HeroStage.isPreview(a) && !FogOfWarClient.canTrack(p, mc.player)) {
             return null;
         }
         return p;
