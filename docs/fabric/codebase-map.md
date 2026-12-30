@@ -98,6 +98,7 @@
 | `balance/` | `evaluate.py` 读取快照与可选的受压记录、AI 对局摘要，生成本地评估首页、来源清单与分项报告 |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
+| `balance/arena_sim/` | [轻量二维战场推演](../../tools/balance/arena_sim/README.md)。查路网 `terrain.py`、分工 `choose.py`、结算 `engine.py`、批次 `experiment.py` 和 `placement.py`、复算 `audit.py` 和交互报告 `report.py` |
 | `balance/calibration/` | 连招、阵容评估与角色编辑器。查 `replay_registry.py`、`evaluate_roster.py` 和 `build_role_editor.py` |
 | `balance/replay/` | [六席 AI 对局](../../tools/balance/replay/AI_MATCHES.md)、[策略与战场交叉对照](../../tools/balance/replay/AI_MATCHES.md#翡翠兽的三因素对照)、[匿名真人样本](../../tools/balance/replay/HUMAN_REFERENCE.md)、阵容与受压复测 |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |

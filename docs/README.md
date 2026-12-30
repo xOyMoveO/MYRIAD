@@ -31,6 +31,7 @@
 ## AI 对局与角色平衡
 
 - [樱隙前线 AI 团队决策与执行](research/ai-team-decision.md)比较队令同步、个人效用、联合分工和到场时间估计，说明受控反例、指定地图整局与服务器开销的复核方法。
+- [单线三人战场的二维推演](research/arena-simulation.md)比较主路、两翼、阵容、兵线与经济，说明旧图回测偏差与实图证据边界。
 - [AI 整局与全阵容评估](balance/ai-and-roster-evaluation.md)列出合成战场、难度互换、全角色构筑与服务端受压试验的复跑入口。指定六席或检查全部二十名 AI 时见[按 ID 选角与全角色回归](../tools/balance/replay/AI_MATCHES.md#按-id-选角与全角色回归)。
 - [角色固有属性与技能调整](balance/role-stat-growth.md)记录赤霄、寒泽、青萝的生效条件、对照数据与回归检查。
 - [平衡快照](balance/snapshot.md)说明导出规则和覆盖范围。[全阵容与对局模式](balance/roster-modes.md)区分角色平衡、地图供给与真人整局证据。
