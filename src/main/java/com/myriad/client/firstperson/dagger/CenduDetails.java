@@ -49,7 +49,7 @@ final class CenduDetails {
                 double sweep = switch(frame.cue()) {
                     case SWEEP,TURN -> 2.3*Math.sin(frame.age()*.48-u)*frame.weight();
                     case RECOIL -> Math.sin(phase*9)*.58*frame.weight();
-                    case WATCH,KILL -> Math.sin(frame.age()*.29-u)*frame.weight();
+                    case WATCH,KILL,INSPECT -> Math.sin(frame.age()*.29-u)*frame.weight();
                     default -> 0;
                 };
                 double drag = frame.push()*(frame.age()<5+u ? -2.2 : 1.6);
@@ -87,12 +87,12 @@ final class CenduDetails {
     }
 
     private static void water(List<Quad> q,Matrix4f m,Frame f,Vec3 down,double scale) {
-        boolean watch=f.cue()==Cue.WATCH;
-        if (watch && f.age()>14 && f.age()<39) {
-            float y=.72f+(f.age()-14)*.027f;
+        boolean watch=f.cue()==Cue.WATCH || f.cue()==Cue.INSPECT;
+        if (watch && f.age()>12 && f.age()<46) {
+            float y=.72f+(f.age()-12)*.024f;
             strip(q,at(m,-.09f,y,-.06f),at(m,.09f,y,.06f),down.scale(.014*scale),0xCBFFFF,.9f);
         }
-        if (f.full() || watch && f.age()>35 || f.cue()==Cue.KILL || f.cue()==Cue.PICK
+        if (f.full() || watch && f.age()>28 || f.cue()==Cue.KILL || f.cue()==Cue.PICK
                 || f.cue()==Cue.PLANT || f.cue()==Cue.WIN || f.cue()==Cue.SWEEP) {
             boolean base = !f.full() && (f.cue()==Cue.PLANT || f.cue()==Cue.WIN);
             boolean shed = watch && f.age()>35 || f.cue()==Cue.KILL;
