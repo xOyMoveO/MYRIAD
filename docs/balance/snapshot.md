@@ -33,6 +33,7 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 - 法师普攻的 `flightSpeed` 已乘公用英雄投射物速度系数，缓时由飞行事件另行结算。`rules.skillRules.incomingGuardResolution` 登记共享法阵减伤取强、独立减伤相乘，以及真伤和乘数下限。实际盾疗、减伤与净控制须按来伤、有效覆盖和到期前吸收复跑。
 - `defined` 与 `zero` 都是可读定义，`zero` 表示该字段的合法数字零。`not_applicable` 和 `missing_input` 使用空值并带理由。伤害公式与名义盾疗可以独立取数。连续有效命中、实际存活、多个技能段能否相加，以及缺条件的几何、触发与 Buff 交互须按场景验证。
 - `rules.battlefield` 包含真实规则定义与樱隙前线 3v3 已提交的地图配置。5v5 使用部署时的世界设施及营地配置，未提供的点位在报告中列为缺输入。野怪成长、塔保护、赏金等有明确场景的读数按其输入取样。小兵先按地图的 `tempoProfile` 读取 `minions.types.<兵种>.byTempo` 中对应的基础赏金与时间轴。第 1～4 波期间，场上小兵的生命和攻击均乘以 0.9，第 5 波起恢复原成长曲线。英雄在防御塔射程圈外点塔时，伤害另乘以 0.95，与无兵线和前期保护叠加，水晶不受射程修正。防御塔持续攻击同一英雄时每 25 刻发射一枚追踪弹，命中时结算伤害。水晶激光持续锁定时每 20 刻结算一次伤害。原有 `baseGold`、`growthSamples` 和 `rewardSamplesBeforeCatchUpAndGlobalGold` 保留旧节奏样本。野怪首刷的各版本生命、攻击与零穿透有效生命见 `monsters.types.<种类>.combatStatsByTempo`。
+- [双翼灰盒八格对照](../../tools/balance/replay/AI_MATCHES.md#双翼灰盒与八格对照)的试验经济开启时，额外写入 `rules.battlefield.isolatedFieldTrial`。该节记录覆盖原节奏的波次、野外奖励与强化值。单独切换 AI 不改规则摘要，仍须核对运行源码、地图、控制器开关和日志。
 - 覆盖报告保留与[刻衡历史中文长说明](../../tools/balance/archived/zh_cn.json)的两条对照。现行「窃时错拍」`keheng_kehen` 与「迟界」`keheng_chijie` 的伤害每阶成长分别为 16 和 22.5，归档说明为 12 和 18。提醒用于追溯历史差异，不据此改回旧值或覆盖归档。
 
 ## 历史快照样本 · #105

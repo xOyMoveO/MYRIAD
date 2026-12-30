@@ -1,0 +1,109 @@
+{
+  "points": [
+    {
+      "id": "west_industry_walker",
+      "type": "cherry_heavy_walker",
+      "x": -82,
+      "y": 81,
+      "z": -28
+    },
+    {
+      "id": "west_garden_jade_beast",
+      "type": "cherry_jade_beast",
+      "x": -55,
+      "y": 81,
+      "z": -30
+    },
+    {
+      "id": "west_industry_scout_1",
+      "type": "cherry_scout_bot",
+      "x": -89,
+      "y": 81,
+      "z": 29
+    },
+    {
+      "id": "west_industry_scout_2",
+      "type": "cherry_scout_bot",
+      "x": -81,
+      "y": 81,
+      "z": 28
+    },
+    {
+      "id": "west_garden_hare_1",
+      "type": "cherry_frost_hare",
+      "x": -53,
+      "y": 81,
+      "z": 30
+    },
+    {
+      "id": "west_garden_hare_2",
+      "type": "cherry_frost_hare",
+      "x": -28,
+      "y": 81,
+      "z": 31
+    },
+    {
+      "id": "east_industry_walker",
+      "type": "cherry_heavy_walker",
+      "x": 82,
+      "y": 81,
+      "z": -28
+    },
+    {
+      "id": "east_garden_jade_beast",
+      "type": "cherry_jade_beast",
+      "x": 55,
+      "y": 81,
+      "z": -30
+    },
+    {
+      "id": "east_industry_scout_1",
+      "type": "cherry_scout_bot",
+      "x": 89,
+      "y": 81,
+      "z": 29
+    },
+    {
+      "id": "east_industry_scout_2",
+      "type": "cherry_scout_bot",
+      "x": 81,
+      "y": 81,
+      "z": 28
+    },
+    {
+      "id": "east_garden_hare_1",
+      "type": "cherry_frost_hare",
+      "x": 53,
+      "y": 81,
+      "z": 30
+    },
+    {
+      "id": "east_garden_hare_2",
+      "type": "cherry_frost_hare",
+      "x": 28,
+      "y": 81,
+      "z": 31
+    },
+    {
+      "id": "boss_island_rift_crab",
+      "type": "cherry_rift_crab",
+      "x": 0,
+      "y": 81,
+      "z": -58
+    },
+    {
+      "id": "junction_spring",
+      "type": "cherry_heavy_walker",
+      "x": 0,
+      "y": 81,
+      "z": -30
+    },
+    {
+      "id": "junction_forge",
+      "type": "cherry_jade_beast",
+      "x": 0,
+      "y": 81,
+      "z": 38
+    }
+  ]
+}

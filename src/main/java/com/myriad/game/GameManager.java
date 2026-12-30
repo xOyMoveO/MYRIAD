@@ -293,8 +293,11 @@ public class GameManager {
     public void recordDamage(ServerPlayer attacker, net.minecraft.world.entity.LivingEntity target, float amount) {
         if (phase == Phase.PLAYING && target instanceof ServerPlayer victim && amount > 0
                 && countsForMatch(attacker) && countsForMatch(victim)) {
+            com.myriad.game.arena.FieldTrial.contribute(attacker);
             heroDamage.merge(attacker.getUUID(), (double) amount, Double::sum);
             com.myriad.game.ai.AiMatchTelemetry.recordHeroHit(attacker.getUUID(), victim.position(), amount);
+            com.myriad.game.ai.AiMatchTelemetry.fieldDuel(attacker.level().getGameTime(), attacker.getUUID(),
+                    victim.getUUID(), attacker.position(), victim.position(), amount);
         }
     }
 

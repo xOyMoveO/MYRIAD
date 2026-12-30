@@ -11,6 +11,7 @@ import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchBalance;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.FieldTrial;
 import com.myriad.game.signal.MatchMessages;
 import com.myriad.game.training.TrainingMode;
 import com.google.gson.JsonArray;
@@ -134,6 +135,8 @@ public final class LaneSystem {
     public record MinimapPathPoint(int lane, int order, double x, double z) {}
 
     private static final class UnitState {
+        final int spawnWave = waveNumber;
+        boolean reinforced;
         final Kind kind;
         final Faction faction;
         final Lane lane;
@@ -222,6 +225,7 @@ public final class LaneSystem {
         MatchTempo tempo = GameManager.combatTempo();
         long elapsed = activeMatchStart < 0 ? 0 : Math.max(0, now - activeMatchStart);
         float maximum = scaledMinionHealth(state.kind, waveNumber, elapsed, tempo);
+        if (state.reinforced) maximum *= FieldTrial.HEALTH;
         if (state.maxHealth != maximum) {
             state.health = maximum * Math.clamp(state.health / state.maxHealth, 0F, 1F);
             state.maxHealth = maximum;
@@ -549,6 +553,7 @@ public final class LaneSystem {
         syncBuildingLayout(level);
         activeMatchStart = matchStart;
         waveNumber = 0;
+        FieldTrial.reset();
         // 兵线只依赖可行走路线（或由双方基地自动推导的兜底路线），不应被
         // 尚未摆完的防御塔点位阻塞。这样地图可以先测试兵线，再逐步完善设施。
         layoutActive = pathLayoutReady();
@@ -737,19 +742,22 @@ public final class LaneSystem {
                 List<BlockPos> path = orderedPath(lane, faction);
                 if (path.size() < 2) continue;
                 boolean siegeWave = siegeUnlocked(faction, lane);
+                boolean reinforced = FieldTrial.take(faction);
                 for (int i = 0; i < MELEE_PER_WAVE; i++) {
                     Kind kind = siegeWave && i < MAX_SIEGE_PER_LANE_WAVE ? Kind.SIEGE : Kind.MELEE;
-                    spawnMinion(level, faction, lane, path, kind, i);
+                    var unit = spawnMinion(level, faction, lane, path, kind, i);
+                    if (unit != null) unit.reinforced = reinforced;
                 }
                 for (int i = 0; i < RANGED_PER_WAVE; i++) {
-                    spawnMinion(level, faction, lane, path,
+                    var unit = spawnMinion(level, faction, lane, path,
                             waveNumber % MAGIC_WAVE_PERIOD == 0 && i == 1 ? Kind.MAGIC : Kind.RANGED, 2.0 + i);
+                    if (unit != null) unit.reinforced = reinforced;
                 }
             }
         }
     }
 
-    private static void spawnMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
+    private static UnitState spawnMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
             Kind kind, double formationIndex) {
         Vec3 start = Vec3.atBottomCenterOf(path.getFirst());
         Vec3 direction = Vec3.atBottomCenterOf(path.get(1)).subtract(start).multiply(1, 0, 1);
@@ -761,7 +769,7 @@ public final class LaneSystem {
                 ? Math.min(start.subtract(Vec3.atBottomCenterOf(path.get(1))).horizontalDistance() * .8,
                         (3.0 - formationIndex) * 1.8)
                 : -formationIndex * 1.8;
-        spawnMinionAt(level, faction, lane, path, kind, start.add(forward.scale(offset)), 0);
+        return spawnMinionAt(level, faction, lane, path, kind, start.add(forward.scale(offset)), 0);
     }
 
     // Entity tracking starts inside addFreshEntity. Preview and restored units must
@@ -1132,6 +1140,9 @@ public final class LaneSystem {
                     minion.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
                     float damage = state.attackDamage;
                     UnitState targetState = UNITS.get(target.getUUID());
+                    if (state.reinforced && targetState != null) {
+                        damage *= targetState.tower() ? FieldTrial.PUSH : FieldTrial.CLEAR;
+                    }
                     com.myriad.combat.NpcCombat.hit(target, minion, damage,
                             state.kind == Kind.MAGIC ? com.myriad.combat.DamageCalc.Kind.MAGIC
                                     : com.myriad.combat.DamageCalc.Kind.PHYSICAL);
@@ -1445,7 +1456,11 @@ public final class LaneSystem {
             return true;
         }
         float amount = Math.max(0.0F, event.getAmount());
-        if (source.getEntity() instanceof ServerPlayer) amount = applyMinionProtection(target, amount);
+        if (source.getEntity() instanceof ServerPlayer attackerHero) {
+            amount = applyMinionProtection(target, amount);
+            if (state.reinforced) amount /= FieldTrial.CLEAR;
+            if (amount > 0) FieldTrial.contribute(attackerHero);
+        }
         // 无己方兵线进入塔下时保留 80% 反偷塔减伤，让兵线成为主要推进条件。
         if (state.tower() && source.getEntity() instanceof ServerPlayer
                 && !hasMinionNear(target, attacker, TOWER_ESCORTED_RADIUS)) {
@@ -1736,6 +1751,27 @@ public final class LaneSystem {
                         || HeroRespawnSystem.isWaiting(player)
                         || !com.myriad.game.ai.AiMatchRuntime.isAuthoritativeInstance(level.getServer(), player))) continue;
             rewards.add(minionRewardFor(player, state.kind, finisher == null ? MinionCredit.NON_PLAYER : MinionCredit.TEAMMATE));
+        }
+        if (queuedBattle && com.myriad.game.ai.AiMatchTelemetry.fieldEnabled()) {
+            com.myriad.game.ai.AiMatchTelemetry.fieldMinion(level.getGameTime(), state.faction.name(),
+                    state.spawnWave, minion.position(), rewards.size());
+        }
+        if (queuedBattle && FieldTrial.ECONOMY) {
+            int start = finisher == null ? 0 : 1;
+            int n = rewards.size() - start;
+            if (n > 1) {
+                for (int i = start; i < rewards.size(); i++) {
+                    var award = rewards.get(i);
+                    rewards.set(i, new MinionReward(award.player(), MatchBalance.assistShare(award.gold(), n, i - start),
+                            MatchBalance.assistShare(award.xp(), n, i - start)));
+                }
+            }
+            var active = FieldTrial.recipient(finisher, level.getGameTime());
+            if (active != null) {
+                var share = minionRewardFor(active, state.kind, MinionCredit.TEAMMATE);
+                rewards.add(new MinionReward(active, Math.round(share.gold() * FieldTrial.SHARE_PERCENT / 100f),
+                        Math.round(share.xp() * FieldTrial.SHARE_PERCENT / 100f)));
+            }
         }
         for (var reward : rewards) reward.pay(minion);
     }

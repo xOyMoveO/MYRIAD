@@ -2,6 +2,8 @@ package com.myriad.game.ai.tactics;
 
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiMatchTelemetry;
+import com.myriad.game.arena.FieldTrial;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
@@ -71,7 +73,7 @@ public final class AiTeamCoordinator {
 
     private AiTeamCoordinator() {}
 
-    public static void clearGlobal() { GROUPS.clear(); AiIntent.clear(); }
+    public static void clearGlobal() { GROUPS.clear(); AiIntent.clear(); AiRotationWindow.clear(); }
 
     private static AiTeamOrders group(MatchSeat seat) {
         var key = new CacheKey(seat.faction(), seat.difficulty());
@@ -91,6 +93,7 @@ public final class AiTeamCoordinator {
 
     static void leave(MatchSeat seat) {
         AiIntent.withdraw(seat.playerId());
+        AiRotationWindow.leave(seat.playerId());
         if (!seat.isAi() || seat.difficulty() == AiDifficulty.EASY) return;
         var group = GROUPS.get(new CacheKey(seat.faction(), seat.difficulty()));
         if (group != null && group.match.equals(seat.matchId())) group.leave(seat);
@@ -147,7 +150,8 @@ public final class AiTeamCoordinator {
                 : aliveTeam.stream().filter(m -> pooled.contains(m.id)).toList();
         // Routine solo farm and raids must leave the support with the lane. This
         // applies to replacements as well, even when only a support is reporting.
-        var roamers = eligible.stream().filter(m -> m.role != AiHeroPool.Role.SUPPORT).toList();
+        var roamers = eligible.stream().filter(m -> m.role != AiHeroPool.Role.SUPPORT)
+                .filter(m -> !FieldTrial.ROTATIONS || AiRotationWindow.ready(obs, m.id)).toList();
         TeamPlan call = computePlan(obs, self.faction(), diff, now, prior, aliveTeam, roamers,
                 mixed ? null : prior.junglerId(), campTimers);
         // Both tiers can elect the same roamer using public health and levels.
@@ -353,6 +357,16 @@ public final class AiTeamCoordinator {
                     || (!outerPressure && obs.arena().hasRiftSiegeBuff() && aliveTeam.size() >= 2
                         && aliveEnemies <= aliveTeam.size() && teamAvgHp >= 0.55));
         if (strongSiegeWindow) {
+            if (FieldTrial.ROTATIONS && !waveAtStruct && !commitAllIn && !covering) {
+                var spare = AiRotationWindow.beforeEscort(obs,nextStruct,aliveTeam,roamers,priorRoamer,campTimers,now);
+                if (spare != null) {
+                    var site = spare.camp();
+                    return new TeamPlan(now, PlayCall.WIN_SIEGE_TOWER, nextStruct.pos(),
+                            focus.id, "escort_pending", null, null, spare.member().id(), site.spawnPointId(),
+                            site.pos(), site.respawnAtTick(), powerRatio, false, false);
+                }
+            }
+            AiMatchTelemetry.trialDecision(waveAtStruct ? "siege_ready" : "siege_no_wave");
             PlayCall siegeCall = nextStruct.isCrystal() ? PlayCall.WIN_SIEGE_CRYSTAL : PlayCall.WIN_SIEGE_TOWER;
             return new TeamPlan(now, siegeCall, nextStruct.pos(),
                     focus.id, focus.reason, null, null, null, null, null, -1L, powerRatio, commitAllIn, false);

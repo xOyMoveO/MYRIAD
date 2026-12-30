@@ -176,6 +176,10 @@ public final class MonsterManager {
             this.lastHatredTick = 0;
             this.returning = false;
             double scaledHealth = initialHealth(type,respawnGeneration);
+            if (FieldTrial.ECONOMY && FieldTrial.publicCamp(spawnPointId)) {
+                double base = FieldTrial.SPRING.equals(spawnPointId) ? 1320 : 825;
+                scaledHealth = base * healthGrowthMultiplier(respawnGeneration);
+            }
             this.regenPerTick = scaledHealth * 0.001; // 每秒回 2% 最大生命
             this.lastAttackTick = 0;
             this.modMaxHealth = (float) scaledHealth;
@@ -261,7 +265,7 @@ public final class MonsterManager {
                 if (point.largeRandom() || point.type == null) continue;
                 if (reportedPointIds.contains(point.id)) continue;
                 boolean crab = point.type == MonsterType.CHERRY_RIFT_CRAB;
-                long spawnAt = matchStart + firstSpawnDelay(point.type);
+                long spawnAt = matchStart + firstSpawnDelay(point);
                 // Do not branch on INITIAL_SPAWNED_POINTS here. A hidden live monster and a
                 // hidden recently cleared camp must yield exactly the same map marker.
                 if (spawnAt <= level.getGameTime()) spawnAt = -1L;
@@ -297,6 +301,7 @@ public final class MonsterManager {
             boolean randomBoss) {
         int generation = SPAWN_GENERATIONS.getOrDefault(point.id(), 0);
         if (!spawnInternal(level, point.pos(), type, point.id(), randomBoss, generation)) return false;
+        AiMatchTelemetry.fieldCamp("spawn", level.getGameTime(), point.id(), null, generation);
         SPAWN_GENERATIONS.put(point.id(), generation + 1);
         return true;
     }
@@ -439,14 +444,15 @@ public final class MonsterManager {
         for (SpawnPoint point : SPAWN_POINTS.values()) {
             MonsterType type = point.type();
             if (point.largeRandom() || type == null || INITIAL_SPAWNED_POINTS.contains(point.id())) continue;
-            long firstSpawnAt = firstSpawnDelay(type);
+            long firstSpawnAt = firstSpawnDelay(point);
             if (elapsed < firstSpawnAt || !isPointFree(point.id())) continue;
             if (spawnConfigured(level, point, type, false)) INITIAL_SPAWNED_POINTS.add(point.id());
         }
     }
 
-    private static long firstSpawnDelay(MonsterType type) {
-        return GameManager.combatTempo().firstSpawnTicks(type);
+    private static long firstSpawnDelay(SpawnPoint point) {
+        if (FieldTrial.ECONOMY && FieldTrial.SPRING.equals(point.id)) return 55 * 20L;
+        return GameManager.combatTempo().firstSpawnTicks(point.type);
     }
 
     static boolean observedTimer(ServerLevel level, Faction team, String point) {
@@ -470,7 +476,7 @@ public final class MonsterManager {
             RiftCrabMarker.Status status = RiftCrabMarker.Status.UNKNOWN;
             if (!INITIAL_SPAWNED_POINTS.contains(point.id)) {
                 status = RiftCrabMarker.Status.WAITING;
-                spawnAt = activeMatchStart + firstSpawnDelay(point.type);
+                spawnAt = activeMatchStart + firstSpawnDelay(point);
             } else {
                 PendingRespawn pending = RESPAWN.get(point.pos);
                 if (pending != null && point.id.equals(pending.pointId) && pending.seenBy.contains(team)) {
@@ -785,10 +791,13 @@ public final class MonsterManager {
         if (s == null) {
             return;
         }
+        AiMatchTelemetry.fieldCamp("death", entity.level().getGameTime(), s.spawnPointId,
+                killer == null ? null : killer.getUUID(), 0);
         endCherryStrike(s);
         // 大型随机首领不在原地点直接复活，由全局 5 分钟轮次重新抽取位置和类型。
         if (!s.randomBoss && s.type.getRespawnSeconds() > 0 && entity.level() instanceof ServerLevel level) {
             int seconds = s.spawnPointId == null ? s.type.getRespawnSeconds() : GameManager.combatTempo().respawnSeconds(s.type);
+            if (FieldTrial.ECONOMY && FieldTrial.SPRING.equals(s.spawnPointId)) seconds = 106;
             long at = level.getGameTime() + seconds * 20L;
             PendingRespawn pending = new PendingRespawn(s.type, at, s.spawnPointId, Set.of());
             if (isMatchCrab(pending)) {
@@ -969,13 +978,21 @@ public final class MonsterManager {
         }
         MatchTempo.Supply supply = GameManager.combatTempo().supply();
         int gold = supply.campGold(type == MonsterType.GOLD_PIG ? MatchBalance.pigGold(MatchBalance.elapsed(killer)) : type.getGold());
+        if (FieldTrial.ECONOMY) {
+            FieldTrial.collect(killer, s.spawnPointId, type);
+            gold = FieldTrial.SPRING.equals(s.spawnPointId) ? 64 : FieldTrial.FORGE.equals(s.spawnPointId) ? 82
+                    : FieldTrial.normal(gold, type);
+        }
         if(!type.isTeamGold())gold=MatchBalance.farmReward(killer,gold,false);
         gold=GlobalBalance.goldIncome(gold);
         if (type == MonsterType.GOLD_PIG && supply.goldPigTeamGoldCap() != Integer.MAX_VALUE) {
             // Cap the whole five-seat team's actual gold. Disconnected seats do not redistribute their shares.
             gold = Math.min(gold, supply.goldPigTeamGoldCap() / MatchArena.Mode.RIFT.teamSize);
         }
-        int xp=MatchBalance.farmReward(killer,supply.campXp(type.getXp()),true);
+        int rawXp = supply.campXp(type.getXp());
+        if (FieldTrial.ECONOMY) rawXp = FieldTrial.SPRING.equals(s.spawnPointId) ? 380
+                : FieldTrial.FORGE.equals(s.spawnPointId) ? 295 : FieldTrial.normal(rawXp, type);
+        int xp=MatchBalance.farmReward(killer,rawXp,true);
         int killerPaidGold = gold;
         if (type.isTeamGold()) {
             GameManager manager = GameManager.get();

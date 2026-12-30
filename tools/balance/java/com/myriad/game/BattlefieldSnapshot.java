@@ -30,6 +30,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Comparator;
+import com.myriad.game.arena.FieldTrial;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,7 +44,7 @@ final class BattlefieldSnapshot {
     private static final String CHERRY_RELEASE = System.getProperty("myriad.balanceMap", "3v3-flat");
     private static final MatchTempo CHERRY_TEMPO = switch (CHERRY_RELEASE) {
         case "3v3-flat" -> MatchTempo.CHERRY_V4;
-        case "3v3-frontline" -> MatchTempo.CHERRY_V3;
+        case "3v3-frontline", "3v3-junction" -> MatchTempo.CHERRY_V3;
         default -> throw new IllegalArgumentException("Unknown balanceMap: " + CHERRY_RELEASE);
     };
     private static final String ATTACK_TIMINGS = "src/main/resources/data/myriad/cherry_rift/attack_timings.json";
@@ -54,6 +55,21 @@ final class BattlefieldSnapshot {
         var rules = new JsonObject();
         var maps = maps(root);
         rules.add("maps", maps);
+        if (Boolean.getBoolean("myriad.trialSnapshot")) {
+            var trial = new JsonObject();
+            trial.addProperty("waveTicks", FieldTrial.WAVE_TICKS);
+            trial.addProperty("privateCampPercent", FieldTrial.BOUNTY_PERCENT);
+            trial.addProperty("sharedPool", true);
+            trial.addProperty("activeSharePercent", FieldTrial.SHARE_PERCENT);
+            trial.addProperty("waveCost", FieldTrial.CHARGE);
+            trial.addProperty("maxStock", FieldTrial.CAP);
+            trial.addProperty("minionFactor", FieldTrial.CLEAR);
+            trial.addProperty("buildingFactor", FieldTrial.PUSH);
+            trial.addProperty("hpFactor", FieldTrial.HEALTH);
+            trial.addProperty("springCredit", "55/106s 1320hp 90g 380xp 24% heal");
+            trial.addProperty("forgeCredit", "40/100s 825hp 115g 295xp");
+            rules.add("isolatedFieldTrial", trial);
+        }
         rules.add("minions", minions());
         rules.add("towerTiers", towers());
         rules.add("fountain", fountain());
@@ -173,10 +189,10 @@ final class BattlefieldSnapshot {
                     arena.add("firstWave", at(tempo.firstWaveTicks(), "ticks", MatchTempo.class,
                             "firstWaveTicks", "樱隙前线 3v3 已配置中路，使用 " + tempo.name(), "match_start", REAL));
                 });
-                if ("3v3-frontline".equals(CHERRY_RELEASE)) {
+                if (CHERRY_TEMPO == MatchTempo.CHERRY_V3) {
                     var selected = arena.getAsJsonObject("tempoProfile").get("value");
                     if (selected.isJsonNull() || !CHERRY_TEMPO.name().equals(selected.getAsString())) {
-                        throw new IllegalArgumentException("3v3-frontline requires an explicit cherry_v3 profile");
+                        throw new IllegalArgumentException(CHERRY_RELEASE + " requires an explicit cherry_v3 profile");
                     }
                 }
                 readMap(arena, "facilities", root, lanePath, true,

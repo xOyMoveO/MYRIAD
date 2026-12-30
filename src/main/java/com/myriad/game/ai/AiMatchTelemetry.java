@@ -182,6 +182,42 @@ public final class AiMatchTelemetry {
         }
     }
 
+    // Isolated six-bot instrumentation for the field comparison only. Never
+    // consult this trace in decisions, packets or the periodic live report.
+    private static final List<String> fieldTrace = new ArrayList<>();
+    private static final Map<String, Long> DECISIONS = new LinkedHashMap<>();
+
+    public static void trialDecision(String label) {
+        if (fieldEnabled()) DECISIONS.merge(label, 1L, Long::sum);
+    }
+
+    private static final boolean FIELD = Boolean.getBoolean("myriad.fieldTrace");
+
+    public static boolean fieldEnabled() {
+        return FIELD && fileExportEnabled && SEATS.size() == 6;
+    }
+
+    public static void fieldMinion(long now, String faction, int wave, Vec3 at, int paid) {
+        if (fieldEnabled()) fieldTrace.add("minion," + GameManager.get().getMatchElapsedTicks(now) + ","
+                + faction + "," + wave + "," + at.x + "," + at.z + "," + paid);
+    }
+
+    public static void fieldCamp(String kind, long now, String point, UUID actor, float amount) {
+        if (!fieldEnabled() || point == null) return;
+        var st = actor == null ? null : SEATS.get(actor);
+        fieldTrace.add(kind + "," + GameManager.get().getMatchElapsedTicks(now) + "," + point
+                + "," + (st == null ? -1 : st.seatIndex) + "," + amount);
+    }
+
+    public static void fieldDuel(long now, UUID attacker, UUID victim, Vec3 start, Vec3 end, float amount) {
+        if (!fieldEnabled()) return;
+        var a = SEATS.get(attacker);
+        var v = SEATS.get(victim);
+        if (a != null && v != null)
+            fieldTrace.add("fight," + GameManager.get().getMatchElapsedTicks(now) + "," + a.seatIndex
+                    + "," + v.seatIndex + "," + start.x + "," + start.z + "," + end.x + "," + end.z + "," + amount);
+    }
+
     private AiMatchTelemetry() {}
 
     public static void setFileExportEnabled(boolean enabled) {
@@ -202,6 +238,8 @@ public final class AiMatchTelemetry {
 
     public static void beginMatch(UUID matchId, List<MatchSeat> seats) {
         SEATS.clear();
+        fieldTrace.clear();
+        DECISIONS.clear();
         AiSchedulerBudget.resetTelemetry();
         currentMatchId = matchId;
         scenarioId = "live";
@@ -268,6 +306,7 @@ public final class AiMatchTelemetry {
     }
 
     public static void recordCampHit(AiHeroPlayer ai, MonsterType type, String point, float actual) {
+        if (actual > 0) fieldCamp("hit", ai.level().getGameTime(), point, ai.getUUID(), actual);
         var st = wingSeat(ai, type);
         if (st == null || actual <= 0) return;
         if (st.firstWingHitTick < 0) st.firstWingHitTick = GameManager.get().getMatchElapsedTicks(ai.level().getGameTime());
@@ -517,6 +556,10 @@ public final class AiMatchTelemetry {
 
                 var macro = brain.macroAdvisor();
                 if (macro instanceof AiMacroPlanner planner) {
+                    if (fieldEnabled() && gm.getMatchElapsedTicks(now) % 10 == 0)
+                        fieldTrace.add("pos," + gm.getMatchElapsedTicks(now) + "," + st.seatIndex + ","
+                                + pos.x + "," + pos.z + "," + planner.lastPlan().directive().name() + ","
+                                + planner.lastPlan().reason() + "," + (brush == null ? "-" : brush));
                     st.directiveTicks.merge(planner.lastPlan().directive().name(), 1, Integer::sum);
                     if (fileExportEnabled) st.macroReasons.merge(planner.lastPlan().reason(), 1, Integer::sum);
                     if (fileExportEnabled && !java.util.Objects.equals(st.previousCamp, planner.wingDestination())) {
@@ -886,6 +929,12 @@ public final class AiMatchTelemetry {
                 seatsList.add(m);
             }
             root.put("seats", seatsList);
+            if (finalDump && !fieldTrace.isEmpty()) {
+                root.put("fieldTrace", fieldTrace);
+                root.put("rotationChecks", DECISIONS);
+                root.put("trialEconomy", com.myriad.game.arena.FieldTrial.ECONOMY);
+                root.put("trialRotations", com.myriad.game.arena.FieldTrial.ROTATIONS);
+            }
 
             String json = GSON.toJson(root);
             Files.writeString(activeSummaryPath, json);

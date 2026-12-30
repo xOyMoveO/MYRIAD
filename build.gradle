@@ -119,6 +119,11 @@ loom {
             name 'Fabric GameTest'
             source sourceSets.gametest
             runDir gameTestDir
+            if (aiMapRun != null && gameTestFilter == 'myriad:ai_full_match') {
+                if (providers.gradleProperty("trialRotations").orNull == "true") vmArg '-Dmyriad.trialRotations=true'
+                if (providers.gradleProperty("trialEconomy").orNull == "true") vmArg '-Dmyriad.trialEconomy=true'
+            }
+            if (aiMapRun != null && providers.gradleProperty("fieldTrace").orNull == "true") vmArg '-Dmyriad.fieldTrace=true'
             if (aiMapRun != null) vmArg '-Dmyriad.aiMapRun=' + aiMapRun
             vmArg '-Dfabric-api.gametest=true'
             ['aiSeed', 'aiSwap', 'aiBlue', 'aiRed', 'aiLineup', 'aiSourceId', 'aiScenario', 'rosterPressureProfile'].each { key ->
@@ -308,21 +313,33 @@ if (pairSnapshot && aiMapRun != null) {
         throw new GradleException('Incorrect arena identity for paired balance snapshot')
     }
     pairedTerrain = meta.mapSha256
-    def published = file('maps/cherry-rift-frontline/3v3-frontline')
-    def release = new groovy.json.JsonSlurper().parse(new File(published, 'release.json'), 'UTF-8')
-    def sameConfig = ['match_tempo', 'minimap', 'lane_layout', 'brush_zones', 'vein_spawns', 'monster_spawns'].every { stem ->
-        def relative = "myriad_arenas/3v3/myriad_${stem}.json".toString()
-        readRunJson('world/' + relative) == new groovy.json.JsonSlurper().parse(new File(published, relative), 'UTF-8')
-    }
-    if (sameConfig) {
-        if (meta.tempo != 'CHERRY_V3' || (requestedBalanceMap && requestedBalanceMap != '3v3-frontline')) {
-            throw new GradleException('Frontline imports require the 3v3-frontline balance map and CHERRY_V3')
+    def releases = ['3v3-frontline', '3v3-junction']
+    def matching = releases.find { key ->
+        def published = file("maps/cherry-rift-frontline/${key}")
+        ['match_tempo', 'minimap', 'lane_layout', 'brush_zones', 'vein_spawns', 'monster_spawns'].every { stem ->
+            def relative = "myriad_arenas/3v3/myriad_${stem}.json".toString()
+            readRunJson('world/' + relative) == new groovy.json.JsonSlurper().parse(new File(published, relative), 'UTF-8')
         }
-        balanceMap = '3v3-frontline'
-    } else if (pairedTerrain == release.mapSha256 || requestedBalanceMap == '3v3-frontline') {
-        throw new GradleException('Imported configurations do not match the Frontline balance map')
+    }
+    if (!matching && readRunJson('world/myriad_arenas/3v3/myriad_monster_spawns.json')
+            .points.any { it.id == 'junction_spring' || it.id == 'junction_forge' }) {
+        throw new GradleException('Junction trial requires exact fixture definitions')
+    }
+    if (matching) {
+        if (meta.tempo != 'CHERRY_V3' || (requestedBalanceMap && requestedBalanceMap != matching)) {
+            throw new GradleException("Selected terrain requires balanceMap=${matching} and CHERRY_V3")
+        }
+        balanceMap = matching
+    } else if (releases.contains(requestedBalanceMap) || releases.any { key ->
+        def release = file("maps/cherry-rift-frontline/${key}/release.json")
+        release.isFile() && new groovy.json.JsonSlurper().parse(release, 'UTF-8').mapSha256 == pairedTerrain
+    }) {
+        throw new GradleException('Imported configurations do not match the selected balance map')
     } else {
         logger.lifecycle('[balance-map] Using reference snapshot for a non-Frontline import')
+    }
+    if (providers.gradleProperty("trialEconomy").orNull == "true" && !matching) {
+        throw new GradleException('Field trial requires an identified V3 layout')
     }
     logger.lifecycle("[balance-map] profile=${balanceMap} mapSha256=${pairedTerrain}")
 }
@@ -334,6 +351,9 @@ def exportBalanceSnapshot = tasks.register('exportBalanceSnapshot', JavaExec) {
     mainClass = 'com.myriad.game.BalanceSnapshot'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     classpath = sourceSets.balanceSnapshot.runtimeClasspath
+    def fieldEconomy = pairSnapshot && aiMapRun != null && providers.gradleProperty('trialEconomy').orNull == 'true'
+    inputs.property 'trialEconomy', fieldEconomy
+    systemProperty 'myriad.trialSnapshot', fieldEconomy
     inputs.property 'pairedTerrain', pairedTerrain
     inputs.property 'balanceMap', balanceMap
     systemProperty 'myriad.balanceMap', balanceMap
@@ -357,9 +377,10 @@ if (pairSnapshot) {
         def snapshot = balanceDirectory.map { it.file('balance-snapshot.json') }
         jvmArgumentProviders.add({
             def exported = new groovy.json.JsonSlurper().parse(snapshot.get().asFile, 'UTF-8')
-            if (balanceMap == '3v3-frontline') {
+            if (balanceMap in ['3v3-frontline', '3v3-junction']) {
+                def lab = balanceMap == '3v3-junction'
                 def arena = exported.rules.battlefield.maps['3v3']
-                if (arena.tempoProfile.value != 'CHERRY_V3' || arena.completeBrushZones.value != 8 || arena.camps.size() != 15 ||
+                if (arena.tempoProfile.value != 'CHERRY_V3' || arena.completeBrushZones.value != (lab ? 12 : 8) || arena.camps.size() != 15 ||
                         exported.rules.modeProfiles.cherry_3v3.profile.value != 'CHERRY_V3') {
                     throw new GradleException('Frontline snapshot does not match the selected map')
                 }

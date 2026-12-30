@@ -3,6 +3,8 @@ package com.myriad.game.ai.tactics;
 import static com.myriad.game.ai.tactics.AiTeamCoordinator.countNearbyActiveEnemies;
 
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiMatchTelemetry;
+import com.myriad.game.arena.FieldTrial;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiObservation.CampView;
@@ -89,20 +91,26 @@ final class AiWingRotation {
                        UUID prior, Map<String, Long> timers, long now, boolean defending) {
         if (candidates.isEmpty() || team.size() < 2 || obs.camps().isEmpty() || obs.arena().ownFountain() == null) return null;
         boolean tactical = !obs.scouting().brushes().isEmpty();
-        for (var m : team) if (needsHelp(obs, m.pos(), m.hpRatio(), m.immobilized())) return null;
+        AiMatchTelemetry.trialDecision("assess");
+        for (var m : team) if (needsHelp(obs, m.pos(), m.hpRatio(), m.immobilized())) {
+            AiMatchTelemetry.trialDecision("ally_emergency");
+            return null;
+        }
         var wave = AiMacroPlanner.frontMinion(obs);
         var outer = pressuredTower(obs);
         if (outer != null && (outer.hpRatio() < .5 || countNearbyActiveEnemies(obs, outer.pos(), 21) >= 2)) return null;
         var tempo = obs.arena().tempo();
         var income = AiLaneEconomy.wave(obs);
         // One healthy defender can cover a quiet, unpressured lane during a respawn.
-        boolean relief = singleCover(obs, outer);
+        boolean relief = singleCover(obs, outer) || AiRotationWindow.lightPressure(obs);
         // Roles can change with health or a newly visible camp. An ally already
         // across the lane edge owns the trip, even before reaching attack range.
         TeamMember travelling = null;
         for (var m : team) {
             // A long route has a gap between the lane and the first camp's
             // 32-block approach area. Its departing owner still occupies the role.
+            if (FieldTrial.ROTATIONS && !AiRotationWindow.working(obs,m.id())
+                    && AiRotationWindow.holding(obs,m.pos(),m.hpRatio(),m.immobilized())) continue;
             if (!onWing(obs, m.pos()) && !(m.id().equals(prior)
                     && AiMacroPlanner.distanceToLane(obs, m.pos()) >= 12)) continue;
             if (relief && (m.hpRatio() < .48 || m.immobilized())) continue;
@@ -121,7 +129,10 @@ final class AiWingRotation {
             boolean early = m.level() < 3;
             if (early && (!quiet || team.size() < 3 || m.hpRatio() < .8) || m.hpRatio() < .62 || m.pos().distanceToSqr(obs.arena().ownFountain()) < 12 * 12 || m.immobilized()
                     || countNearbyActiveEnemies(obs, m.pos(), 15) > 0
-                    || !covered(obs, team, m, wave, outer)) continue;
+                    || !covered(obs, team, m, wave, outer)) {
+                AiMatchTelemetry.trialDecision("busy_or_uncovered");
+                continue;
+            }
             for (var camp : obs.camps()) {
                 if (camp.riftCrab() || !available(camp, timers, now)) continue;
                 var type = MonsterType.byId(camp.typeId());
@@ -139,7 +150,10 @@ final class AiWingRotation {
                         || AiTerritorySafety.isInsideEnemyDefenseRange(obs, at, 2)
                         || obs.nearDanger(at, .6)
                         || countNearbyActiveEnemies(obs, at, 24) != 0
-                        || occupied(team, m, at)) continue;
+                        || occupied(team, m, at)) {
+                    AiMatchTelemetry.trialDecision("range_risk_or_taken");
+                    continue;
+                }
                 double walk = AiRouteEstimate.distance(obs, m.pos(), at, 3);
                 if (early && (walk > 46 || AiRouteEstimate.returnToLane(obs, at) > 42)) continue;
                 if (defending && (walk > 48 || AiRouteEstimate.returnToLane(obs, at) > 42)) continue;
@@ -159,6 +173,12 @@ final class AiWingRotation {
                 double cost = eta + wait + clear + back * 20 / 5.4;
                 double xp = AiLaneEconomy.campXp(obs, type);
                 double gold = AiLaneEconomy.campGold(obs, type);
+                if (FieldTrial.ROTATIONS && FieldTrial.ECONOMY) {
+                    if (FieldTrial.SPRING.equals(camp.spawnPointId())) { xp=380; gold=90; }
+                    else if (FieldTrial.FORGE.equals(camp.spawnPointId())) { xp=295; gold=115; }
+                    else { xp=FieldTrial.normal((int)xp,type); gold=FieldTrial.normal((int)gold,type); }
+                }
+                Vec3 exit = at;
                 boolean pair = false;
                 if (type.isSmallMonster()) {
                     for (var other : obs.camps()) {
@@ -171,7 +191,14 @@ final class AiWingRotation {
                         if (between > 20 || countNearbyActiveEnemies(obs, other.pos(), 16) > 0
                                 || obs.nearDanger(other.pos(), .6)) continue;
                         pair = true;
+                        if (FieldTrial.ROTATIONS) {
+                            exit=other.pos();
+                            double after=Math.max(0,AiRouteEstimate.returnToLane(obs,exit)-(LaneSystem.MINION_REWARD_RADIUS-6));
+                            cost+=(after-back)*20/5.4;
+                            back=after;
+                        }
                         double confidence = other.alive() || other.respawnAtTick() > 0 ? 1 : .6;
+                        if (FieldTrial.ROTATIONS && FieldTrial.ECONOMY) confidence*=FieldTrial.BOUNTY_PERCENT/100.;
                         xp += AiLaneEconomy.campXp(obs, partner) * confidence;
                         gold += AiLaneEconomy.campGold(obs, partner) * confidence;
                         cost += clearTicks(obs, other, partner, m.level())
@@ -182,14 +209,23 @@ final class AiWingRotation {
                 double waves = cost / tempo.waveIntervalTicks();
                 boolean coveredPair = pair && quiet && m.hpRatio() >= .75f;
                 double budget = outer != null ? 1.10 : walk > 76 && !coveredPair ? 1.20 : 1.38;
-                if (waves > budget || defending && waves > 1 || early && waves > .75) continue;
+                if (waves > budget || defending && waves > 1 || early && waves > .75) {
+                    AiMatchTelemetry.trialDecision("late_return");
+                    continue;
+                }
                 // On a quiet lane a covered pair can be cleared between waves.
                 // The round trip is still charged, including the second fight.
                 double missed = Math.max(.2, waves - (wave == null ? .55 : .35));
                 // A duo holding the lane can afford a short gold-positive clear,
                 // but never trade multiple waves for a single low-value camp.
+                missed=AiRotationWindow.missed(obs,m,team,exit,cost,back,missed);
                 double score = income.score(xp, gold, missed, m.level());
-                if (score < -.08) continue;
+                if (FieldTrial.ROTATIONS && FieldTrial.ECONOMY)
+                    score += .12 * FieldTrial.amount(camp.spawnPointId(), type);
+                if (!Double.isFinite(score) || score < -.08) {
+                    AiMatchTelemetry.trialDecision("low_value");
+                    continue;
+                }
                 // Cost already includes both legs. With cover, prefer filling a level
                 // gap from a pair over competing with the other two heroes for the wave.
                 int bestLevel = m.level();
@@ -207,6 +243,7 @@ final class AiWingRotation {
                     best = new Trip(m, camp, score);
             }
         }
+        if (best != null) AiMatchTelemetry.trialDecision("elected");
         return best;
     }
 
@@ -333,6 +370,8 @@ final class AiWingRotation {
             if (cover == Cover.IN_LANE) inLane++;
         }
         if (ready >= 2 && inLane >= 1) return true;
+        if (AiRotationWindow.coveredQuietWave(obs) && obs.allies().stream()
+                .noneMatch(a -> a.alive() && AiRotationWindow.working(obs, a.id()))) return true;
         return inLane >= 1 && singleCover(obs, pressuredTower(obs)) && obs.allies().stream()
                 .noneMatch(a -> a.alive() && a.hpRatio() >= .48 && !a.immobilized() && onWing(obs, a.pos()));
     }
@@ -351,7 +390,8 @@ final class AiWingRotation {
     // One actual laner and one supporting seat. A short sidestep on a
     // quiet lane is fine, a teammate at another camp or the island isn't.
     private static Cover laneCover(AiObservation obs, Vec3 pos, float hp, boolean pinned, boolean quiet) {
-        if (pinned || onWing(obs, pos)) return Cover.ABSENT;
+        if (pinned || onWing(obs,pos) && !(FieldTrial.ROTATIONS && quiet
+                && AiRotationWindow.holding(obs,pos,hp,false))) return Cover.ABSENT;
         double distance = AiMacroPlanner.distanceToLane(obs, pos);
         if (distance <= 15 && hp >= .48) return Cover.IN_LANE;
         if (quiet && hp >= .60 && distance <= 22
@@ -411,7 +451,8 @@ final class AiWingRotation {
             if (holding && cover == Cover.IN_LANE) inLane++;
         }
         if (tactical && inLane < 1) return false;
-        return defenders >= (tactical && !singleCover(obs, outer) ? 2 : 1)
+        boolean single = singleCover(obs,outer) || AiRotationWindow.lightPressure(obs) && outer == null;
+        return defenders >= (tactical && !single ? 2 : 1)
                 && (point == null || defenders > countNearbyActiveEnemies(obs, point, 18));
     }
 

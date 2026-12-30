@@ -3,6 +3,8 @@ package com.myriad.game.ai.tactics;
 import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiMatchTelemetry;
+import com.myriad.game.arena.FieldTrial;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
@@ -322,10 +324,18 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             // back to lane. Budget the walk back plus three seconds to rejoin.
             double back = distanceToLane(obs, obs.self().pos());
             long rejoin = Math.clamp((long) Math.ceil(back * 20 / 5.4) + 60, 200L, 360L);
-            campRetryTick = gameTime + (falseStart ? 60L : rejoin);
+            campRetryTick = gameTime + (falseStart ? 60L : FieldTrial.ROTATIONS && back<=12 ? 80L : rejoin);
             returningFromCamp = back > 12 && !obs.scouting().brushes().isEmpty();
         }
         if (ambush.active() && next.directive() != Directive.BRUSH_AMBUSH) ambush.cancel(gameTime);
+        if (lastPlan.directive() != next.directive()) {
+            if (lastPlan.directive() == Directive.CLEAR_WING_CAMP)
+                AiMatchTelemetry.trialDecision("leave_" + next.directive().name());
+            if (next.directive() == Directive.CLEAR_WING_CAMP)
+                AiMatchTelemetry.trialDecision("accept_" + next.reason());
+        }
+        if (FieldTrial.ROTATIONS) AiRotationWindow.publish(obs.self().playerId(), gameTime, campRetryTick,
+                next.directive() == Directive.CLEAR_WING_CAMP ? committedCampId : null, returningFromCamp || urgent);
         lastPlan = next;
         return next;
     }
@@ -478,6 +488,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 || (escorted && aliveEnemies == 0)
                 || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
                 || teamPlan.call() == AiTeamCoordinator.PlayCall.WIN_SIEGE_TOWER;
+        if (push && FieldTrial.ROTATIONS && !escorted && aliveEnemies>=2 && !outerPressure
+                && self.playerId().equals(teamPlan.junglerId()) && "escort_pending".equals(teamPlan.focusReason())
+                && !AiWingRotation.mustReturn(obs,teamPlan.junglerCampPos())) push = false;
         boolean window = (push || escorted) && nextEnemyStruct != null
                 && AiArrival.siege(obs, nextEnemyStruct, gameTime);
         // A melee seat already chipping a covered objective should not leave for

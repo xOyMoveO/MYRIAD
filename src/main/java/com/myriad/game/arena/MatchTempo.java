@@ -81,7 +81,10 @@ public enum MatchTempo {
 
     public long firstWaveTicks() { return wave * 20L; }
 
-    public long waveIntervalTicks() { return waveInterval * 20L; }
+    public long waveIntervalTicks() {
+        if (this == CHERRY_V3 && FieldTrial.ECONOMY) return FieldTrial.WAVE_TICKS;
+        return waveInterval * 20L;
+    }
 
     public long minionPressureStartTicks() { return this == CHERRY_V4 ? 10L * 60 * 20 : LaneSystem.MINION_PRESSURE_START_TICKS; }
 

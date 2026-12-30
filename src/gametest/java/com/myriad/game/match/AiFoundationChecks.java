@@ -506,6 +506,15 @@ public final class AiFoundationChecks {
                 "hero kill/death credited across human and AI");
         long expectedDeadline = HeroRespawnSystem.deadline(enemyAi.getUUID());
         suite.check(expectedDeadline > server.overworld().getGameTime(), "AI respawn deadline matches formal rule");
+        enemyAi.setHealth(0);
+        enemyAi.die(enemyAi.damageSources().generic());
+        suite.check(enemyAi.isAlive() && enemyAi.isSpectator(), "late death keeps waiting AI entity alive");
+        enemyAi.setHealth(0);
+        suite.tick();
+        suite.check(enemyAi.isAlive() && enemyAi.isSpectator()
+                && HeroRespawnSystem.deadline(enemyAi.getUUID()) == expectedDeadline
+                && deathCallbacks.get() == 1 && gm.deathsOf(enemyAi) == 1 && gm.killsOf(human) == 1,
+                "late health write preserves entity, deadline and single kill credit");
         suite.clock(expectedDeadline);
         suite.tick();
         suite.check(!HeroRespawnSystem.isWaiting(enemyAi) && !enemyAi.isSpectator()
