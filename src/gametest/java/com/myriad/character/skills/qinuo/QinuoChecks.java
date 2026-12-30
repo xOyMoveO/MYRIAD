@@ -258,8 +258,8 @@ public final class QinuoChecks {
             h.assertTrue(FirstGroupSkills.spentPoints(ranks,true)==20,"Build "+mask);
         }
         var panel=FirstGroupGrowth.innateStats(CharacterType.QINUO,20);
-        h.assertTrue(Math.abs(panel.physicalAttack()-118.8)<1e-6 && panel.physicalDefense()==79
-                && panel.magicResistance()==56.5 && Math.abs(panel.attackSpeed()-1.555)<1e-6
+        h.assertTrue(panel.physicalAttack()==362 && panel.physicalDefense()==155
+                && panel.magicResistance()==161 && Math.abs(panel.attackSpeed()-1.555)<1e-6
                 && FirstGroupGrowth.health("qinuo",20)==1785,"Level twenty panel");
         int[] energies={25,39,40,79,80,100}, tiers={0,0,1,1,2,2};
         for (int i=0;i<energies.length;i++) {

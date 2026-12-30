@@ -1,6 +1,7 @@
 package com.myriad.game;
 
 import com.google.gson.JsonArray;
+import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.huzuo.TwinRules;
 import java.util.*;
@@ -8,7 +9,10 @@ import static com.myriad.character.skills.huzuo.TwinRules.*;
 
 final class TwinSkillEffects {
     static Map<String,Object> forms() {
-        return Map.of("zuo",dart(),"wei",blades(),"weiAd",List.of(64,3.5),"weiDefense",List.of(25,3.5),
+        var role=CharacterType.HUZUO;
+        return Map.of("zuo",dart(),"wei",blades(),
+                "weiAd",List.of(role.initialAd()+WEI_ATTACK_BONUS,role.growthAd()),
+                "weiDefense",List.of(role.initialPd()+WEI_DEFENSE_BONUS,role.growthPd()),
                 "hpGain",PURCHASE_HP,"switchRanges",List.of(10,25,40),"swapTicks",List.of(3,5,16,50),
                 "swapCooldown",List.of(40,80,140,240),"solo",SOLO,"fatigue",FATIGUE);
     }

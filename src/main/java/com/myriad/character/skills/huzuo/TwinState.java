@@ -215,8 +215,9 @@ public final class TwinState {
     boolean free() { return !solo.pending() && transition==null && show==null && busy<=now(); }
     LivingEntity body(boolean forWei) { return forWei==wei?p:actor; }
     double ad(boolean forWei) {
-        return p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK)
-                +TwinRules.attackBonus(forWei,data.getLevel())-TwinRules.attackBonus(wei,data.getLevel());
+        double active=p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
+        if (forWei==wei) return active;
+        return active+(forWei?TwinRules.WEI_ATTACK_BONUS:-TwinRules.WEI_ATTACK_BONUS);
     }
     double bonusAd() { return bonusAd(wei); }
     double bonusAd(boolean fromWei) { return ad(fromWei)-(fromWei?64:58); }
@@ -493,13 +494,13 @@ public final class TwinState {
         previousMax=max;
         reserve=Math.min(max,reserve);
         actor.setHealth(Math.max(1,1000*reserve/max));
-        actor.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)+(wei?-2:2));
+        actor.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)+(wei?-TwinRules.WEI_DEFENSE_BONUS:TwinRules.WEI_DEFENSE_BONUS));
         actor.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE));
         actor.look(!wei,disguise>now(),partner.walking,show!=null);
     }
     private void modifiers(boolean live) {
-        modify(p.getAttribute(ModAttributes.PHYSICAL_ATTACK),live?TwinRules.attackBonus(wei,data.getLevel()):0,false);
-        modify(p.getAttribute(ModAttributes.PHYSICAL_DEFENSE),live&&wei?2:0,false);
+        modify(p.getAttribute(ModAttributes.PHYSICAL_ATTACK),live&&wei?TwinRules.WEI_ATTACK_BONUS:0,false);
+        modify(p.getAttribute(ModAttributes.PHYSICAL_DEFENSE),live&&wei?TwinRules.WEI_DEFENSE_BONUS:0,false);
         double boost=(now()<hasteUntil?TwinRules.speed(rank(1)):0)+(now()<bridgeHaste?.06+.02*rank(4):0)
                 +(now()<ambush?.175+.025*rank(3):0)+solo.speed();
         modify(p.getAttribute(Attributes.MOVEMENT_SPEED),live?boost:0,true);

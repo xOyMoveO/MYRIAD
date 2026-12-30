@@ -56,14 +56,14 @@ public final class GuChecks {
 
             // 2. Bespoke Lv1 / Lv20 innate stats & mana curve (§04).
             var innate = FirstGroupGrowth.innateStats(CharacterType.YINZHE, 20);
-            h.assertTrue(Math.abs(innate.physicalAttack() - 128.5) < .001
-                    && Math.abs(innate.physicalDefense() - 96.5) < .001
-                    && Math.abs(innate.magicResistance() - 70.0) < .001
+            h.assertTrue(Math.abs(innate.physicalAttack() - 309) < .001
+                    && Math.abs(innate.physicalDefense() - 201) < .001
+                    && Math.abs(innate.magicResistance() - 184) < .001
                     && Math.abs(innate.attackSpeed() - 1.365) < .001
                     && Math.abs(FirstGroupGrowth.maxMana(CharacterType.YINZHE, 1) - 360) < .001
                     && Math.abs(FirstGroupGrowth.maxMana(CharacterType.YINZHE, 20) - 1025) < .001
                     && Math.abs(FirstGroupGrowth.health("yinzhe", 20) - 2465) < .001,
-                    "Level 20 matches bespoke #382 stat curve");
+                    "Level 20 innate stats");
 
             // 3. Venom clock, decay (2/2/2/3), non-extension of Mother-Gu, and exact damage curve (§05).
             var v = new Venom();

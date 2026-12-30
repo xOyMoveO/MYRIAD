@@ -732,12 +732,12 @@ public enum CharacterType {
         @Override public double initialHp(){return 550;}
         @Override public double growthHp(){return 65;}
         @Override public double initialAd(){return 58;}
-        @Override public double growthAd(){return 3.2;}
+        @Override public double growthAd(){return 16;}
         @Override public double initialSp(){return 30;}
         @Override public double initialPd(){return 22;}
-        @Override public double growthPd(){return 3;}
+        @Override public double growthPd(){return 7;}
         @Override public double initialMr(){return 28;}
-        @Override public double growthMr(){return 1.5;}
+        @Override public double growthMr(){return 7;}
         @Override public double initialAs(){return .70;}
         @Override public double growthAs(){return .045;}
         @Override public double initialMs(){return .10;}
@@ -761,12 +761,12 @@ public enum CharacterType {
         @Override public double initialHp(){return 380;}
         @Override public double growthHp(){return 58;}
         @Override public double initialAd(){return 58;}
-        @Override public double growthAd(){return 3.2;}
+        @Override public double growthAd(){return 18;}
         @Override public double initialSp(){return 30;}
         @Override public double initialPd(){return 23;}
-        @Override public double growthPd(){return 3.5;}
+        @Override public double growthPd(){return 6;}
         @Override public double initialMr(){return 28;}
-        @Override public double growthMr(){return 1.5;}
+        @Override public double growthMr(){return 4;}
         @Override public double initialAs(){return .70;}
         @Override public double growthAs(){return .030;}
         @Override public double initialMs(){return .10;}

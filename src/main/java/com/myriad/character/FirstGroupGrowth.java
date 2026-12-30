@@ -76,7 +76,7 @@ public final class FirstGroupGrowth {
         var growth = switch (role) {
             case YINGXIAO -> new PerLevel(19, 0, 6, 5, .030, .35, .30);
             case SULAN    -> new PerLevel(17, 0, 7, 6, .040, .45, .50);
-            case YINZHE -> new PerLevel(3.5, 0, 3.5, 2, .035, .50, .30);
+            case YINZHE -> new PerLevel(13, 0, 9, 8, .035, .50, .30);
             case SHUO, JIE -> new PerLevel(16, 0, 8, 6, .030, .50, .30);
             case TIANXING -> new PerLevel(6, 12, 6, 6, .035, .50, .40);
             case KEHENG   -> new PerLevel(4, 15, 6, 5, .025, .40, .50);
@@ -88,7 +88,6 @@ public final class FirstGroupGrowth {
             case LINGYUAN -> new PerLevel(4, 14, 6, 6, .025, .50, .35);
             case HANZE    -> new PerLevel(0, 14, 8, 8, .015, .65, .45);
             case XUANCHEN -> new PerLevel(0, 19, 5, 6, .015, .35, .55);
-            // Qinuo v1 uses the independently specified low-growth marksman curve.
             case HUZUO, QINUO -> new PerLevel(role.growthAd(), 0, role.growthPd(), role.growthMr(), role.growthAs(), .35, .30);
             case LUOXIA   -> new PerLevel(20, 0, 6, 4, .045, .35, .30);
             case QINGLUO  -> new PerLevel(0, 15, 7, 8, .012, .40, .60);
