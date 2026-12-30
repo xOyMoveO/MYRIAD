@@ -69,11 +69,11 @@ class Conflicts(Response):
                 claim.add("both")
 
 
-def setup(row, key, speed=1):
+def setup(row, key, speed=1, factory=Conflicts):
     duel, teams, _, seed, swap = row
     gate, public, ai = (bit == "1" for bit in key)
     rules = Rules(supply=3, siege_wave=1.45)
-    game = Conflicts(
+    game = factory(
         rules,
         duel[::-1] if swap else duel,
         teams[::-1] if swap else teams,

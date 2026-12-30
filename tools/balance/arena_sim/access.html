@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>万象 · 双翼路线推演</title>
+<style>
+:root{--ink:#152f35;--teal:#006b60;--water:#11333a;--amber:#b9562a;--line:#d9e1db}
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink);background:#f4f4ef;font-variant-numeric:tabular-nums}
+main{max-width:1300px;margin:auto;padding:28px 38px 64px}header{display:flex;gap:16px;align-items:center;justify-content:space-between}h1{font-size:clamp(26px,3.4vw,40px);letter-spacing:-.04em;margin:3px 0}h2{font-size:19px;margin:0 0 10px}p{margin:0 0 12px;color:#4e656b}.k{font-size:12px;letter-spacing:.13em;font-weight:700;color:var(--teal)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 16px}button,select{background:white;color:var(--ink);border:1px solid #cad6ce;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#075e56;color:white;border-color:#075e56}
+button:hover{border-color:#15a38d}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f4b96d;outline-offset:3px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}.map{background:var(--water);color:white;border-radius:16px;padding:20px;display:flex;flex-direction:column;justify-content:space-between}
+.maphead{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:baseline;color:#c9e3df}.maphead b{font-size:18px;color:white}.maphead span,.legend,.helper,small{font-size:13px}.legend{display:flex;gap:15px;flex-wrap:wrap;color:#c9e3df;line-height:1.3}.dot{font-size:18px;vertical-align:-1px}.t{color:#63ebcf}.x{color:#ffba77}.e{color:#c4b1ff}
+svg{width:100%;display:block;overflow:visible}svg text{font-family:inherit;font-size:13px;fill:#ecfffa;paint-order:stroke;stroke:#11333a;stroke-width:4px;stroke-linejoin:round;pointer-events:none}svg g[data-id]{cursor:pointer}svg g[data-id]:focus circle:last-child,svg g[data-id]:hover circle:last-child{stroke:#fff;stroke-width:3px}
+.helper{margin:14px 0 0;color:#b3d2d2}.card,.panel,details{background:white;border-radius:14px;border:1px solid var(--line);padding:19px}
+.panel{display:grid;gap:10px;min-width:0}.panel>*{min-width:0}.panel label{display:block;font-size:13px;font-weight:600}.panel select{width:100%;margin-top:4px;padding:6px 7px;font-size:14px}.panel output{float:right;color:var(--teal)}input[type=range]{width:100%;accent-color:#08796e;display:block;margin:7px 0}.duo{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}.card{border-top:4px solid var(--teal)}.card:nth-child(2){border-top-color:#a487dc}.card:nth-child(3){border-top-color:#99b5b4}.card b{font-size:clamp(22px,2.5vw,32px);font-weight:670;display:block;letter-spacing:-.03em}.card p{margin:6px 0}.card button{font-size:13px;padding:6px 10px}.good{color:var(--teal)}.bad{color:#ab4925}.bar{height:7px;background:#ecf1ee;position:relative;border-radius:4px;margin:13px 0 16px}.bar i{display:block;height:100%;background:#068b7b;border-radius:4px}.bar em{position:absolute;top:-4px;width:3px;height:15px;background:#bd5a2c}.overflow{overflow:auto;border-radius:8px}table{border-collapse:collapse;text-align:right;min-width:620px;width:100%;font-size:14px}th,td{border-bottom:1px solid #dce7df;padding:10px}th{color:#395660}td:first-child,th:first-child{text-align:left}.current{background:#def2e9;font-weight:600}small{color:#516b70}summary{cursor:pointer;font-weight:650}details{margin-top:14px}details p{margin:10px 0 0}footer{margin-top:18px;color:#617679;font-size:13px}a{color:var(--teal)}
+@media(max-width:950px){main{padding:20px}.layout{grid-template-columns:1fr}.layout .panel{grid-template-columns:1fr 1fr;align-items:center}.map{padding:14px}.choices{grid-template-columns:1fr}.maphead span{font-size:12px}}
+@media(max-width:560px){main{padding:12px}.map{padding:12px}.card,.panel{padding:14px}.legend{gap:8px;font-size:11px}.panel .duo{grid-column:span 2}.map svg{min-width:585px}.canvas{overflow-x:auto}button{font-size:13px;padding:6px 9px}.k{font-size:10px}header{gap:3px}#reset{white-space:nowrap}.panel label{font-size:12px}}
+</style>
+<main>
+<header><div><div class=k>MYRIAD　 /　3v3　 /　二维战术草图</div><h1>抢这一处，还是换另一翼？</h1></div><button id=reset>恢复示例</button></header>
+<p>假设你已看见一名对手开始单挑目标。比较赶到现场、换取另一侧资源和留在主路的时间。双方的技能、草丛与视线由实图另验。</p>
+<nav id=plans aria-label="选择路网"></nav>
+<div class=layout><div class=map><div class=maphead><b id=scenario></b><span id=description></span></div>
+<div class=canvas><svg viewBox="0 0 830 455" id=board aria-label="双翼路线，选择节点更改出发点"></svg></div>
+<div><div class=legend><span class=t>━　所选路径</span><span class=e>┄　备选路径</span><span class=x>◆　对手开打</span><span>□　塔位</span><span>○　小野与中野</span></div><p class=helper id=routeHint></p></div>
+</div>
+<div class=panel>
+<div class=duo><label>所在阵营<select id=team><option value=0>西侧</option><option value=1>东侧</option></select></label><label>对手目标<select id=target><option value=1>南翼</option><option value=0>北翼</option></select></label></div>
+<div class=duo><label>我方起点<select id=start><option value=middle>中点</option><option value=flank>中路近端</option><option value=tower>外塔</option><option value=inner>内塔</option><option value=bases>泉水</option><option value=custom disabled>自选节点</option></select></label><label>接线位置<select id=home><option value=middle>中点</option><option value=tower>己方外塔</option><option value=inner>己方内塔</option></select></label></div>
+<label>目标生命<select id=life><option value=550>550　短清理时间</option><option value=825>825　长清理时间</option></select></label>
+<label>发现与反应耗时<output id=oreaction></output><input type=range id=reaction min=0 max=6 step=.5 value=1.5></label>
+<label>我方移速<output id=ospeed></output><input type=range id=speed min=3.5 max=7 step=.1 value=5.4></label>
+<label>对手每秒清野伤害<output id=odps></output><input type=range id=dps min=35 max=140 step=5 value=60></label>
+<label>我方每秒清野伤害<output id=omine></output><input type=range id=mine min=35 max=140 step=5 value=75></label>
+<label>距离需要接线还有<output id=owave></output><input type=range id=wave min=5 max=55 value=24></label>
+</div></div>
+<div class=choices aria-live=polite>
+<div class=card><h2>赶去争夺</h2><b id=margin></b><div id=race class=bar><i></i><em></em></div><p id=challenge></p><button data-action=0>查看接近路线</button></div>
+<div class=card><h2>换取另一翼</h2><b id=return></b><p id=trade></p><button data-action=1>查看清营与回线</button></div>
+<div class=card><h2>先接兵线</h2><b id=delay></b><p id=lane></p><button data-action=2>查看接线路线</button></div>
+</div>
+<section class=panel><h2>这波资源值得交换吗？</h2><p>按推进型方案，任一入口目标的击杀者可获基础 115 金和 295 经验，队伍获得 3 点补给。累计 3 点可强化下一波兵，最多存 5 点。若队友能接线，可以拿另一翼交换。若对手正在逼塔，及时清兵也能抵消推进收益。数值只供推演。</p><h2>同一条件下的到场时间</h2><div class=overflow><table><thead><tr><th>路网</th><th>北翼到场</th><th>南翼到场</th><th>北翼余量</th><th>南翼余量</th></tr></thead><tbody id=matrix></tbody></table></div><small id=note></small></section>
+<details><summary>判断范围与假设</summary><p>图中仅在有节点的地方换路。路径按连线长度求最短路，紫色线表示去掉首选路径上一条边后得到的最短备选。备选仍可能共用入口。浅色主路为兵线，旁路为英雄可走的抽象通道。</p><p>到场时间等于发现与反应耗时加步行距离除以速度。已在目标处时仍需反应时间。橙色刻线为对方预计完成时刻。到场以目标中心计，不折算攻击距离、加速、草丛藏身、跳跃、墙体或交战。换资源假设另一处也可打。回线按走到接线点计，不折算提前进入收入范围。</p><p>这里只比较时间，不预判胜负、收益归属或是否值得交战。各图中的两处入口暂用相同血量，便于比较通路。中点、外塔等均为模型图的锚点。没有真人对局样本。</p></details>
+<footer>万象 · 地图设计研究　/　<a href="routes.csv">下载静态路径对照表</a>　/　不包含实机地形</footer>
+</main>
+<script>
+const maps=__LAYOUTS__, $=s=>document.getElementById(s),num=s=>Number($(s).value)
+let layout=1,custom=null,action=0
+const initial={team:0,target:1,start:'middle',home:'middle',life:550,reaction:1.5,speed:5.4,dps:60,mine:75,wave:24}
+const coord=([x,z])=>[415+2.6*x,228+2.22*z], sec=n=>n.toFixed(1)+' 秒', signed=n=>n>0?'+'+n.toFixed(1):n.toFixed(1)
+function node(b,k){return k=='custom'?custom:k=='middle'?b.middle:b[k][num('team')]}
+function path(b,a,z,ban=null){
+ const d=b.nodes.map(()=>Infinity),prior=[],live=new Set(b.nodes.map((_,i)=>i));d[a]=0
+ while(live.size){
+  let u=null;for(let i of live)if(u===null||d[i]<d[u])u=i
+  live.delete(u);if(u===z||!isFinite(d[u]))break
+  for(let [v,w] of b.edges){
+   if(w===u)[v,w]=[w,v]
+   if(v!==u||!live.has(w)||ban&&((v===ban[0]&&w===ban[1])||(v===ban[1]&&w===ban[0])))continue
+   let p=b.nodes[u],q=b.nodes[w],nd=d[u]+Math.hypot(p[0]-q[0],p[1]-q[1])
+   if(nd<d[w]){prior[w]=u;d[w]=nd}
+  }
+ }
+ if(!isFinite(d[z]))return null
+ let r=[z];while(r[0]!==a)r.unshift(prior[r[0]])
+ return {points:r,d:d[z]}
+}
+function alternative(b,r){
+ let second=null;for(let i=1;i<r.points.length;i++){
+  let x=path(b,r.points[0],r.points.at(-1),r.points.slice(i-1,i+1))
+  if(x&&(!second||x.d<second.d))second=x
+ }return second
+}
+function show(b,start,target,home,main,extra,alt){
+ const pt=i=>coord(b.nodes[i]),point=i=>pt(i).join(',')
+ const line=(arr,c,w,dash='')=>'<polyline points="'+arr.map(point).join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="'+dash+'" fill="none"/>'
+ let s='<defs><pattern id="grid" width="26" height="22.2" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#31535a"/></pattern></defs><rect width="830" height="455" fill="url(#grid)"/>'
+ s+='<text x="28" y="29">北 ↑</text>'
+ for(let e of b.edges)s+=line(e,'#54727a',4)
+ s+=line(b.path,'#75969d',12)+line(b.path,'#254751',7)+line(b.path,'#a4c0bc',1.3,'5 6')
+ if(alt)s+=line(alt.points,'#c5a8ff',5,'6 6')
+ s+=line(main.points,'#50e7c1',5)
+ if(extra)s+=line(extra.points,'#50e7c1',4,'4 5')
+ const anchors=new Map([[b.crab,'蟹'],[b.sites[0],'北翼'],[b.sites[1],'南翼'],[b.bases[0],'西泉'],[b.bases[1],'东泉']])
+ const labels=new Set([...b.tower,...b.inner])
+ b.nodes.forEach((p,i)=>{
+  let [x,y]=pt(i),n=anchors.get(i),camp=b.camps.find(c=>c.node===i)
+  s+='<g tabindex="0" role="button" aria-label="起点 '+(n||p.join('，'))+'" data-id="'+i+'" transform="translate('+x+' '+y+')">'
+  s+='<circle r="11" fill="transparent"/>'
+  if(labels.has(i))s+='<rect x="-7" y="-7" width="14" height="14" rx="2" fill="#aac2ca" stroke="#153b41" stroke-width="2"/>'
+  else if(i===target)s+='<path d="M0 -12 L12 0 L0 12 L-12 0Z" fill="#ffba77" stroke="#753e21" stroke-width="2"/>'
+  else if(n)s+='<circle r="9" fill="'+(i===b.crab?'#ed95ad':'#f6ead4')+'" stroke="#11333a" stroke-width="3"/>'
+  else s+='<circle r="'+(camp?5:2.7)+'" fill="'+(camp?'#d1e1ad':'#88a9af')+'" stroke="#12343a" stroke-width="1"/>'
+  if(i===home)s+='<circle r="13.5" fill="none" stroke="#fff" stroke-dasharray="3 4"/>'
+  if(i===start)s+='<circle r="16" fill="none" stroke="#53efc7" stroke-width="3"/>'
+  if(n)s+='<text text-anchor="middle" y="'+(i===b.sites[1]?30:-19)+'">'+n+(i===target?' · 交战':'')+'</text>'
+  if(i===start)s+='<text x="20" y="-14" style="fill:#5cf7cc;font-weight:700">我</text>'
+  s+='</g>'
+ })
+ $('board').innerHTML=s
+ $('board').querySelectorAll('g[data-id]').forEach(g=>{
+   function set(){custom=+g.dataset.id;$('start').value='custom';update()}
+   g.onclick=set;g.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();set()}}
+ })
+}
+function update(){
+ const b=maps[layout],a=node(b,$('start').value),t=b.sites[num('target')],o=b.sites[1-num('target')],z=node(b,$('home').value)
+ const life=num('life'),reaction=num('reaction'),speed=num('speed'),deadline=life/num('dps'),eta=p=>reaction+p.d/speed
+ for(let k of ['speed','reaction','mine','wave','dps'])$('o'+k).textContent=num(k)+({speed:' 格/秒',reaction:' 秒',wave:' 秒'}[k]||'')
+ const routes=[path(b,a,t),path(b,a,o),path(b,a,z)],tail=path(b,o,z),primary=routes[action],alt=alternative(b,primary),arrival=eta(routes[0]),gap=deadline-arrival
+ const trade=eta(routes[1])+life/num('mine')+tail.d/speed,back=num('wave')-trade
+ $('scenario').textContent=b.name+'　·　'+['对手在北翼','对手在南翼'][num('target')]
+ $('description').textContent=['青色圆环标记起点','虚线圆环标记接线点'].join('　')
+ $('routeHint').textContent='点任一节点切换起点。所选去程 '+primary.d.toFixed(1)+' 格'+(alt?(alt.d-primary.d<.05?'，备选路线等长。':'，备选多走 '+sec((alt.d-primary.d)/speed)+'。'):'。')
+ $('margin').textContent=(gap>=0?'提前 ':'晚到 ')+sec(Math.abs(gap));$('margin').className=gap>=0?'good':'bad'
+ $('race').querySelector('i').style.width=90*arrival/Math.max(.01,arrival,deadline)+'%'
+ $('race').querySelector('em').style.left=90*deadline/Math.max(.01,arrival,deadline)+'%'
+ $('challenge').textContent=sec(arrival)+'后能接战。对方预计用 '+sec(deadline)+' 清完，未计交战或控制。'
+ $('return').textContent=back>=0?'余 '+sec(back):'迟 '+sec(-back);$('return').className=back>=0?'good':'bad'
+ $('trade').textContent='到场、清营并返回接线点共 '+sec(trade)+'。若对面也来，时间会更长。'
+ $('delay').textContent=sec(eta(routes[2]))+' 就位'
+ $('lane').textContent='你距接线点 '+routes[2].d.toFixed(1)+' 格，'+(num('wave')>=eta(routes[2])?'可提前 '+sec(num('wave')-eta(routes[2])):'可能晚到 '+sec(eta(routes[2])-num('wave')))+'。'
+ show(b,a,t,z,primary,action==1?tail:null,alt)
+ $('matrix').innerHTML=maps.map((m,i)=>{
+  const w=node(m,$('start').value=='custom'?'middle':$('start').value),v=m.sites.map(k=>eta(path(m,w,k)))
+  return '<tr class="'+(layout==i?'current':'')+'"><td>'+m.name+'</td>'+v.map(x=>'<td>'+sec(x)+'</td>').join('')+v.map(x=>'<td class="'+(x<=deadline?'good':'bad')+'">'+signed(deadline-x)+' 秒</td>').join('')+'</tr>'
+ }).join('')
+ $('note').textContent=($('start').value=='custom'?'自选点在其他地图未必存在，表格统一使用中点。':'表格沿用上方的起点。')+' 正数表示在预计清完前到场。'
+ document.querySelectorAll('[data-action]').forEach(e=>e.setAttribute('aria-pressed',+e.dataset.action==action))
+ document.querySelectorAll('#plans button').forEach((e,i)=>e.setAttribute('aria-pressed',layout==i))
+}
+$('plans').innerHTML=maps.map(m=>'<button>'+m.name+'</button>').join('')
+document.querySelectorAll('#plans button').forEach((e,i)=>e.onclick=()=>{layout=i;if($('start').value=='custom')$('start').value='middle';update()})
+document.querySelectorAll('select,input').forEach(e=>e.oninput=update)
+document.querySelectorAll('[data-action]').forEach(e=>e.onclick=()=>{action=+e.dataset.action;update()})
+$('reset').onclick=()=>{for(let [k,v] of Object.entries(initial))$(k).value=v;layout=1;action=0;update()}
+update()
+</script></html>

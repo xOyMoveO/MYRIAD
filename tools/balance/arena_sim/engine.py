@@ -308,6 +308,8 @@ class Game:
                 amounts.append(h.pve * STEP * h.power * mul)
                 damage[h] += c.mob.hit * STEP / len(hitters)
             c.hp -= sum(amounts)
+            if hasattr(c, "milestone"):
+                c.milestone(self, hitters[amounts.index(max(amounts))])
             if c.hp > 0:
                 continue
             # The highest damage this step wins simultaneous finishes.

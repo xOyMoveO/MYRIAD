@@ -38,6 +38,7 @@ def choose(game, side):
     pressure = game.danger[side]
     pushing = game.danger[1 - side]
     profile = game.profile
+    audit = getattr(game, "decisions", None)
     assigned = 0
     jobs = {}
     # Visible camp cooldowns, static markers and public objective timers only.
@@ -74,6 +75,8 @@ def choose(game, side):
         paired = partner and partner.known[side] <= t + 9
         if paired:
             payment += 0.68 * value(partner.mob.gold, partner.mob.xp) * r.bounty
+        if audit is not None:
+            audit.listed(side, i, visible, hazard)
         camps.append((i, c, visible, raid, threat, payment + bonus, paired, hazard))
     # Predict a wave's value; use the same units for both options.
     cycle = value(115, 380) * (1 + min(1, t / 1200)) / r.wave
@@ -97,6 +100,7 @@ def choose(game, side):
             lane *= 1.09
         best = lane * (0.92 + 0.16 * game.policy_rng[side].random())
         job, aid = -1, False
+        lane_offer = best
         for i, c, visible, raid, threat, payment, paired, hazard in camps:
             allies = jobs.get(i, 0)
             if not style.farm or (h.heal and not allies):
@@ -113,6 +117,8 @@ def choose(game, side):
                 h, c, heroes, known, walk, pressure, hazard, attackers, allies
             ):
                 continue
+            if audit is not None:
+                audit.safe(h, i)
             if style.avoid_contact and c.site.kind != "crab":
                 if hazard or (
                     t >= 35
@@ -141,13 +147,18 @@ def choose(game, side):
             if paired:
                 work += 3
             back = board.cost[c.site.node][focus] / (h.speed * r.mobility)
+            payment_now = payment
+            if hasattr(c, "next_claim"):
+                work, payment_now = c.next_claim(
+                    work, payment, visible, h, ready + back * r.caution + 5
+                )
             exposure = max(0, threat - 0.26 * allies) * style.risk
             loss = c.mob.hit * work / (h.hp * (1 + allies))
             if hp < 0.48 and loss + exposure > 0.38:
                 continue
             # Opportunity cost of an interruptible detour, including re-entry.
             cost = ready + work + back * r.caution + 5
-            utility = payment / (cost * (1 + exposure + loss))
+            utility = payment_now / (cost * (1 + exposure + loss))
             if raid:
                 utility *= style.denial * 1.14
             if c.site.side >= 0:
@@ -176,8 +187,23 @@ def choose(game, side):
             if not visible and raid:
                 utility *= 0.73
             utility *= 0.93 + 0.14 * game.policy_rng[side].random()
+            if audit is not None:
+                audit.bid(
+                    h,
+                    i,
+                    utility,
+                    lane_offer,
+                    ready,
+                    work,
+                    back,
+                    payment_now,
+                    hazard,
+                    assigned,
+                )
             if utility > best:
                 best, job, aid = utility, i, bool(allies)
+        if audit is not None:
+            audit.outcome(h, job)
         h.job, h.aid = job, aid
         if job < 0:
             assigned += 1
