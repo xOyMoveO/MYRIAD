@@ -108,6 +108,11 @@ public final class DamageEventSystem {
         var source = result.source().getEntity();
         receivedAttack(target);
         if (target instanceof ServerPlayer victim) {
+            if (victim instanceof AiHeroPlayer ai && event.attack != null && source instanceof ServerPlayer
+                    && (event.attack.type() == DamageFloater.TYPE_PHYSICAL || event.attack.type() == DamageFloater.TYPE_MAGIC)) {
+                ai.adaptation().damage(event.attack.type() == DamageFloater.TYPE_MAGIC,
+                        result.healthLoss() + result.absorbed(), victim.level().getGameTime());
+            }
             // Only a completed transaction with positive shield or health loss qualifies.
             com.myriad.character.skills.qingluo.BorrowedLife.onHeroDamaged(victim, source);
             if (result.healthLoss() > 0) {

@@ -88,20 +88,24 @@ public final class DuelBots {
         int branches = (FirstGroupSkills.byId(policy.passiveId()).index() == 1 ? 1 : 0)
                 | (FirstGroupSkills.byId(policy.majorId()).index() == 5 ? 2 : 0)
                 | (FirstGroupSkills.byId(policy.ultimateId()).index() == 7 ? 4 : 0);
-        int[] skills = tactics.alternate() ? new int[]{3, 4, 5, 3} : new int[]{5, 3, 4, 3};
+        var plan = com.myriad.character.HeroProgression.plan(hero.getId(), tactics.alternate() ? 2 : 1, true);
+        int[] skills = new int[4];
+        for (int i = 0; i < DuelBuild.LEVEL; i++)
+            skills[com.myriad.character.BuildOrder.SLOTS.indexOf(plan.order().skills().charAt(i))]++;
         boolean adapt = tactics.difficulty() != AiDifficulty.EASY;
         boolean detector = adapt && AiHeroPool.isStealthHero(opponent);
         boolean magic = adapt && AiProgressionManager.expectsMagicDamage(opponent);
         // Reserve the belt before buying attributes. Pricing, upper bounds and rank gates
         // are enforced by exactly the same draft operations as for the human seat.
         int mana = AiHeroPool.roleOf(hero).isRanged() && hero != CharacterType.QINUO ? 1 : 0;
+        if (tactics.needMana() && hero != CharacterType.FENJUE && hero != CharacterType.QINUO) mana = 1;
         int[] belt = {2 - mana, mana, 1, detector ? 0 : 1, detector ? 1 : 0};
         var build = DuelBuild.of(hero, branches, skills, new int[6], new int[5], belt);
         if (build == null) throw new IllegalStateException("Illegal duel route for " + hero.getId());
         var priorities = policy.attributePriority();
         int damage = priorities.contains("wisdom") ? 1 : 0;
-        int flex = priorities.contains("speed") ? 2 : 4;
-        boolean defensive = tactics.holdCenter() || adapt && AiHeroPool.roleOf(opponent).isDamageCarry();
+        int flex = tactics.rangedPressure() ? 5 : tactics.needMana() ? 4 : priorities.contains("speed") ? 2 : 4;
+        boolean defensive = tactics.holdCenter() || tactics.rangedPressure() || adapt && AiHeroPool.roleOf(opponent).isDamageCarry();
         int primary = defensive ? 3 : damage;
         int secondary = defensive ? damage : 3;
         // Secure two specializations, then vary the fifth/sixth purchases by matchup.
@@ -109,6 +113,9 @@ public final class DuelBots {
             int count = index == flex ? 2 : 4;
             for (int i = 0; i < count; ++i) build = build.edit("attr+" + index);
         }
+        // Reserve the matchup-specific fifth point before any general-purpose tail.
+        build = build.edit("attr+" + primary);
+        for (int i = 8; i < 12; i++) build = build.edit("attr+" + plan.order().attributeAt(i));
         for (int index : new int[]{primary, primary, secondary, flex, 5, 4, 2}) {
             build = build.edit("attr+" + index);
         }
