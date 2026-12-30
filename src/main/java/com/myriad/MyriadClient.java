@@ -1049,8 +1049,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         }
         int slot = -1;
         String inspectRole = ClientDataHolder.characterId();
-        if (inspectRole != null && !"shuo".equals(inspectRole) && KEY_INSPECT.consumeClick()) {
+        if (inspectRole != null && KEY_INSPECT.consumeClick()) {
             switch (inspectRole) {
+                case "shuo" -> com.myriad.client.firstperson.blade.ShuoView.inspect();
                 case "rivet" -> com.myriad.client.firstperson.heavy.RivetWeaponView.inspect();
                 case "sulan" -> com.myriad.client.firstperson.hand.WindBladeView.inspect();
                 case "fenjue" -> com.myriad.client.firstperson.heavy.FlameDaoView.inspect();
