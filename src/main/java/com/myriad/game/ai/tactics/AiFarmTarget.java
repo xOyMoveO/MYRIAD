@@ -233,11 +233,20 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             Directive directive, Predicate<Vec3> clearSight) {
         AiObservation.CampView best = null;
         double bestD = Double.POSITIVE_INFINITY;
+        double bestScore = Double.POSITIVE_INFINITY;
         for (var camp : obs.camps()) {
             if (!camp.alive() || (directive == Directive.CONTEST_CRAB) != camp.riftCrab()) continue;
+            // A long-range cast from outside the leash only starts a return and heal.
+            // Leave room for a strafe and reaction latency before the first shot.
+            if (obs.self().pos().distanceToSqr(camp.marker()) > 17 * 17) continue;
             double d = obs.self().pos().distanceTo(camp.pos());
             double hitbox = camp.riftCrab() ? 1.85 : camp.maxHealth() >= 900f ? .6 : .15;
-            if (d <= Math.max(basicRange + hitbox, clearRange) && d < bestD && clearSight.test(campAim(camp))) {
+            // Strafing around a pair can swap which body is nearer every few ticks.
+            // Finish the wounded one before drawing another monster's attention.
+            double fraction = camp.health() / Math.max(1, camp.maxHealth());
+            double score = d + (fraction >= 1 ? 3 : 0) + fraction * 5;
+            if (d <= Math.max(basicRange + hitbox, clearRange) && score < bestScore && clearSight.test(campAim(camp))) {
+                bestScore = score;
                 bestD = d;
                 best = camp;
             }

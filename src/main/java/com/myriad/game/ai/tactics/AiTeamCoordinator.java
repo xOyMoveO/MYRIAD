@@ -692,6 +692,11 @@ public final class AiTeamCoordinator {
      */
     public static AiObservation.CampView findBestOwnSideCamp(
             AiObservation obs, Faction myFaction, Vec3 fromPos, int level, long now, boolean allowPreSpawn) {
+        return findBestOwnSideCamp(obs, myFaction, fromPos, level, now, allowPreSpawn, false);
+    }
+
+    static AiObservation.CampView findBestOwnSideCamp(AiObservation obs, Faction myFaction, Vec3 fromPos,
+            int level, long now, boolean allowPreSpawn, boolean smallOnly) {
         if (obs == null || fromPos == null) return null;
         Vec3 ownBase = obs.arena().ownFountain();
         Vec3 enemyBase = obs.arena().enemyFountain();
@@ -706,7 +711,7 @@ public final class AiTeamCoordinator {
         for (var c : obs.camps()) {
             if (c.riftCrab()) continue;
             boolean heavy = isHeavyCamp(c.typeId());
-            if (heavy && level < 4) continue;
+            if (heavy && (level < 4 || smallOnly)) continue;
             var type = MonsterType.byId(c.typeId());
             double relativeXp = type == null ? .5 : Math.min(1, (double) AiLaneEconomy.campXp(obs, type) / sharedXp);
             double travelBudget = tempo.waveIntervalTicks() * (.55 + .25 * relativeXp);

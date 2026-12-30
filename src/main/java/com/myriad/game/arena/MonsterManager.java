@@ -891,6 +891,12 @@ public final class MonsterManager {
                 () -> new LinkedHashMap<>(SPAWN_POINTS)).orElse(null);
     }
 
+    /** Static marker only. Never exposes a camp's occupant or respawn state. */
+    public static Vec3 campMarker(String pointId, Vec3 fallback) {
+        var point = SPAWN_POINTS.get(pointId);
+        return point == null ? fallback : Vec3.atBottomCenterOf(point.pos());
+    }
+
     public static List<SpawnPointInfo> spawnPointInfos() {
         List<SpawnPointInfo> result = new ArrayList<>();
         for (SpawnPoint point : SPAWN_POINTS.values()) {

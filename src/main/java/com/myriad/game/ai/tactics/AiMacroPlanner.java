@@ -303,7 +303,11 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             boolean falseStart = previousDeparture >= 0 && gameTime - previousDeparture < 2 * 20
                     && !obs.scouting().brushes().isEmpty() && distanceToLane(obs, obs.self().pos()) < 12;
             clearCommitment();
-            campRetryTick = gameTime + (falseStart ? 3 : 10) * 20L;
+            // An immediate second assignment can pre-empt the last few steps
+            // back to lane. Budget the walk back plus three seconds to rejoin.
+            double back = distanceToLane(obs, obs.self().pos());
+            long rejoin = Math.clamp((long) Math.ceil(back * 20 / 5.4) + 60, 200L, 360L);
+            campRetryTick = gameTime + (falseStart ? 60L : rejoin);
         }
         if (ambush.active() && next.directive() != Directive.BRUSH_AMBUSH) ambush.cancel(gameTime);
         lastPlan = next;
@@ -465,7 +469,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // An expired attack window is still a good reason to approach the wave. Stage outside
         // the ring, otherwise laneFrontPosition silently turns a lane order back into a dive.
-        if (escorted && !window && !uncollectedWave) {
+        if (escorted && !window && !uncollectedWave
+                && !(committedGoal != null && self.pos().distanceToSqr(committedGoal) < 14 * 14
+                    && !AiWingRotation.mustReturn(obs, committedGoal))) {
             adopted = AiTeamOrders.Revision.NONE;
             clearCommitment();
             Vec3 near = behindWave(obs, nextEnemyStruct.pos(), AiTerritorySafety.effectiveDefenseRange(nextEnemyStruct) + 3);
@@ -901,7 +907,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // A medium monster is a separate economic decision, even if its enclosure
         // is close to the small pair on the other side of a wall.
         AiObservation.CampView partner = target != null && AiTeamCoordinator.isHeavyCamp(target.typeId())
-                ? null : findAdjacentPairedCamp(obs, committedGoal, now);
+                ? null : findAdjacentPairedCamp(obs, target == null ? committedGoal : target.marker(), committedCampId, now);
         if (partner != null && self.hpRatio() >= 0.45f
                 && (obs.scouting().brushes().isEmpty() || !AiWingRotation.mustReturn(obs, partner.pos()))) {
             return commitCamp(partner.spawnPointId(), partner.pos(), partner.respawnAtTick(), now, "committed_camp_chain");
@@ -960,7 +966,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     private static AiObservation.CampView findAdjacentPairedCamp(
-            AiObservation obs, Vec3 anchor, long now) {
+            AiObservation obs, Vec3 anchor, String clearedId, long now) {
         if (anchor == null) return null;
         AiObservation.CampView best = null;
         double bestDist2 = 16.0 * 16.0;
@@ -975,8 +981,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             boolean readySoon = c.alive()
                     || (c.respawnAtTick() > 0L && c.respawnAtTick() >= now - 20L && c.respawnAtTick() - now <= 6 * 20L);
             if (!readySoon) continue;
-            double d2 = c.pos().distanceToSqr(anchor);
-            if (d2 > 4.0 && d2 < bestDist2 && AiRouteEstimate.distance(obs, anchor, c.pos(), 3) <= 22) {
+            if (clearedId != null && clearedId.equals(c.spawnPointId())) continue;
+            // The first monster may have followed us all the way to its neighbour.
+            // Pair by public spawns, but validate the actual path from the player.
+            double d2 = c.marker().distanceToSqr(anchor);
+            if ((clearedId != null || d2 > 4.0) && d2 < bestDist2
+                    && AiRouteEstimate.distance(obs, obs.self().pos(), c.pos(), 3) <= 22) {
                 bestDist2 = d2;
                 best = c;
             }
@@ -1559,6 +1569,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // a lateral offset to the latter every poll sends the actor orbiting the crab.
         Vec3 toOwn = obs.arena().ownFountain().subtract(crabPos).multiply(1, 0, 1);
         Vec3 dir = toOwn.lengthSqr() > 1.0E-4 ? toOwn.normalize() : new Vec3(0, 0, -1);
+        // A chasing crab moves the whole fan. Turn back towards the fixed
+        // island marker before the formation itself can pull the crab out of range.
+        if (crabPos.distanceToSqr(crab.marker()) > 6 * 6)
+            dir = crab.marker().subtract(crabPos).multiply(1, 0, 1).normalize();
         if (centerStrike) {
             // The box is 5.45 wide. A diagonal approach can stop outside the 3.5 block slash.
             dir = Math.abs(dir.x) > Math.abs(dir.z) ? new Vec3(Math.signum(dir.x), 0, 0)

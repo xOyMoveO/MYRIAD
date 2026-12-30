@@ -273,6 +273,10 @@ public final class AiTacticalBrain implements AiSeatController {
                 moveGoal = benefits.steer(player, effectiveObs, cachedMicro, moveGoal, navigator, seat.difficulty(),
                         urgent, gameTime);
             }
+            if (useRoute && !conceal && !retreating && macroAdvisor != null && macroAdvisor.isDedicatedPveTask()
+                    && cachedMicro.focusEnemyId() == null && cachedMicro.protectAllyId() == null) {
+                moveGoal = AiCampFootwork.steer(player, effectiveObs, moveGoal, navigator, seat.difficulty(), gameTime);
+            }
             AiNavigator.NavCommand nav = navigator.step(
                     level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime, navigatingRetreat);
             AiMotionController.MoveInput finalMove = conceal ? nav.move()
