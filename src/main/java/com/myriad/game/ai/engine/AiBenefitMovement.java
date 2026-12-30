@@ -3,6 +3,7 @@ package com.myriad.game.ai.engine;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.skills.qingluo.HeartPillArraySkill;
+import com.myriad.character.skills.qingluo.SpiritBuds;
 import com.myriad.character.skills.xuanchen.InkPortals;
 import com.myriad.character.skills.yunsheng.ConvergingChorusSkill;
 import com.myriad.character.skills.yunsheng.EchoBeaconSkill;
@@ -33,7 +34,7 @@ final class AiBenefitMovement {
         enter = false;
     }
 
-    Vec3 steer(AiHeroPlayer player, AiObservation obs, Vec3 observedFrom, AiMicroEngine.Decision action, Vec3 goal,
+    Vec3 steer(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision action, Vec3 goal,
                AiNavigator navigator, AiDifficulty tier, boolean urgent, long now) {
         enter = false;
         var self = obs.self();
@@ -80,7 +81,7 @@ final class AiBenefitMovement {
                 if (!isBud(v) && (action.stance() == Stance.ENGAGE || action.stance() == Stance.PURSUE_LAST_KNOWN))
                     continue;
                 next = switch (v.kind()) {
-                    case BUD, RIPE_BUD -> bud(player, obs, observedFrom, goal, v, tier, retreat, now);
+                    case BUD, RIPE_BUD -> bud(player, obs, goal, v, tier, retreat, now);
                     case WIND_WALL, ICE, BARRICADE -> cover(obs, goal, v, hard, retreat, now);
                     case THREAD -> keepThread(obs, goal, v, retreat, now);
                     default -> field(obs, goal, v, hard, retreat, now);
@@ -149,25 +150,34 @@ final class AiBenefitMovement {
     }
 
     /** A pickup is consumed once. Allow a short reversal even if this costs forward progress. */
-    private Choice bud(AiHeroPlayer player, AiObservation obs, Vec3 observedFrom, Vec3 goal,
+    private Choice bud(AiHeroPlayer player, AiObservation obs, Vec3 goal,
                        View v, AiDifficulty tier, boolean retreat, long now) {
         var here = obs.self().pos();
         var center = v.center();
         double hp = obs.self().hpRatio();
         boolean ripe = v.kind() == Kind.RIPE_BUD;
         boolean following = same(active, v);
-        // The runner may have taken several more steps before this cue is released.
-        boolean near = observedFrom.distanceToSqr(center) <= 4 * 4 || here.distanceToSqr(center) <= 4 * 4;
-        if (ripe) {
-            if (hp > .92 && !AbilityRuntime.isSlowed(player)) return null;
-        } else if (hp > .80 || hp > .32 && !near && !following) return null;
+        boolean cleanse = ripe && AbilityRuntime.isSlowed(player);
+        float missing = obs.self().maxHealth() - obs.self().health();
+        if (!cleanse && missing <= 0) return null;
+        // Approximate the visible caster's base heal without reading private equipment or passive state.
+        int level = v.source().equals(obs.self().playerId()) ? obs.self().level() : 1;
         for (var ally : obs.allies()) {
-            if (ally.alive() && ally.hpRatio() + .08 < hp && ally.pos().distanceToSqr(center) < 36) return null;
+            if (ally.id().equals(v.source())) level = ally.level();
         }
+        double heal = (SpiritBuds.BLOOM_HEAL_BASE + SpiritBuds.BLOOM_HEAL_PER_LEVEL * (level - 1))
+                * (ripe ? 1 : SpiritBuds.UNRIPE_HEAL_RATIO);
+        double effective = Math.min(missing, heal);
+        if (!cleanse && effective < heal * .65) return null;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.hpRatio() + .08 < hp && ally.pos().distanceToSqr(center) < 49
+                    && ally.maxHealth() - ally.health() >= effective) return null;
+        }
+        if (!ripe && !atRisk(obs, v)) return null;
         double reach = switch (tier) {
-            case EASY -> 7;
-            case NORMAL -> 9;
-            case HARD -> 11;
+            case EASY -> 8;
+            case NORMAL -> 11;
+            case HARD -> 13;
         };
         double distance = here.distanceTo(center);
         // Sprint jumps carry the player past the initial limit before the turn takes effect.
@@ -179,9 +189,24 @@ final class AiBenefitMovement {
         double extra = here.distanceTo(point) - progress;
         if (retreat && (progress < .5 || extra > 2) || underPressure(obs) && walk > 5
                 || crowded(obs, point) || unsafeTrade(obs, point, retreat)) return null;
-        double value = (ripe ? 7 : 5) + 9 * (1 - hp) + (following ? 2 : 0);
+        if (!ripe && (walk > 4 || extra > 6)) return null;
+        double value = (ripe ? 12 : 4) + 8 * (1 - hp) + 3 * effective / heal
+                + (following ? 2 : 0) + (cleanse ? 2 : 0);
         double score = value - .36 * extra;
         return score > 0 ? new Choice(v, point, score) : null;
+    }
+
+    // Only turn toward a fresh bud if an approaching enemy may take the ground
+    // before it matures. Normal threat, path, and retreat checks still apply.
+    private static boolean atRisk(AiObservation obs, View bud) {
+        if (bud.protectedBud()) return false;
+        for (var enemy : obs.visibleEnemies()) {
+            if (!enemy.lineOfSight()) continue;
+            Vec3 delta = bud.center().subtract(enemy.pos()).multiply(1, 0, 1);
+            double closing = enemy.velocity().dot(delta.normalize());
+            if (closing > .07 && delta.length() < Math.min(12, 3 + closing * bud.growthTicks())) return true;
+        }
+        return false;
     }
 
     private Choice field(AiObservation obs, Vec3 goal, View v,

@@ -147,6 +147,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 && obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks()
                 && AiWingRotation.mustReturn(obs, committedGoal)) return true;
         if (rescue && !recoveringToFountain) return true;
+        if (recoveringToFountain && stopRecall(obs)) return true;
         if (!adopted.valid(obs, now)) return true;
         if (isDefendingBase()) return threatenedBase(obs, now) == null;
         var self = obs.self();
@@ -320,7 +321,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 0. Latched base-recovery commitment: finish walking onto the fountain heal pad & recover.
         if (recoveringToFountain) {
             clearCommitment();
-            return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "fountain_recovery_latch");
+            return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), rescue ? "hero_rescue" : "fountain_recovery_latch");
         }
 
         // Distinct defensive positions allow everyone to attack the wave without
@@ -380,7 +381,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // Enemy respawning soon (<= 7s) while team is battered (<35% HP) -> pull back cleanly!
         if (aliveEnemies == 0 && minEnemyRespawn > 0
                 && minEnemyRespawn <= RETREAT_MAX_ENEMY_RESPAWN_TICKS
-                && teamAvgHp < 0.35f) {
+                && teamAvgHp < 0.35f && !recoveredInField(obs)) {
             clearCommitment();
             return new Plan(Directive.RECALL_SAFETY, obs.arena().ownFountain(), "enemy_respawning_low_hp");
         }
@@ -1100,6 +1101,37 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return visible != null ? visible : recent != null ? recent : approach;
     }
 
+    @Override public boolean stopRecall(AiObservation obs) {
+        return !rescue && !isDefendingBase() && recoveredInField(obs);
+    }
+
+    /** The pad has its own exit threshold. In the field, a short-lived shield
+     * helps a wounded hero stay with the team but cannot replace a full heal. */
+    private static boolean recoveredInField(AiObservation obs) {
+        var self = obs.self();
+        if (self.inOwnFountain() || self.pos().distanceTo(obs.arena().ownFountain()) <= NEAR_FOUNTAIN_COMMIT_RADIUS
+                || self.hpRatio() < .50f || self.isCrowdControlled()) return false;
+        boolean support = false;
+        for (var ally : obs.allies()) {
+            if (ally.alive() && ally.pos().distanceToSqr(self.pos()) < 24 * 24) { support = true; break; }
+        }
+        boolean contested = !hasNoCloseEnemy(obs, self.pos(), 16) || obs.nearDanger(self.pos(), 2);
+        boolean urgent = support && contested;
+        for (var unit : obs.objectives()) {
+            if (unit.isMinion() && unit.health() > 0 && unit.faction() != self.faction()
+                    && unit.pos().distanceToSqr(self.pos()) <= 16 * 16) urgent = true;
+        }
+        for (var camp : obs.camps()) {
+            if (camp.riftCrab() && camp.alive() && support && camp.pos().distanceToSqr(self.pos()) < 24 * 24) urgent = true;
+        }
+        float effective = self.hpRatio() + Math.min(.16f, self.shield() / Math.max(1, self.maxHealth()));
+        if (effective < (contested && !support ? .78f : urgent ? .60f : .68f)) return false;
+        if (!self.hasManaPill() && self.manaRatio() < (urgent ? .16f : .28f)) return false;
+        boolean restock = !self.hasHealingPill() && self.hpRatio() < .65f
+                && self.gold() >= TacticalSupplySystem.supplyPrice("blood_pill");
+        return urgent || !restock;
+    }
+
     /** Finish healing after a retreat, but answer a base emergency as soon as combat-ready. */
     private void updateRecoveryLatch(AiObservation obs, boolean baseEmergency) {
         var self = obs.self();
@@ -1120,7 +1152,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         if (recoveringToFountain) {
             boolean manaHealthy = self.maxMana() <= 1f || self.manaRatio() >= RECOVERY_EXIT_MANA;
-            if (self.hpRatio() >= RECOVERY_EXIT_HP && manaHealthy) {
+            if ((self.hpRatio() >= RECOVERY_EXIT_HP && manaHealthy) || recoveredInField(obs)) {
                 recoveringToFountain = false;
             }
             return;
@@ -1153,6 +1185,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // A wounded monster may still be chasing us. Run clear before braking for
         // a five-second channel; we know its observed health, not its threat table.
         if (plan.directive() == Directive.RECALL_SAFETY) {
+            if (!"hero_rescue".equals(plan.reason()) && recoveredInField(obs)) return false;
             for (var camp : obs.camps()) {
                 if (!camp.alive() || camp.health() >= camp.maxHealth()) continue;
                 double radius = camp.riftCrab() ? 18 : 10;

@@ -74,6 +74,7 @@ public final class AiAllyBenefitChecks {
                 checks.doors();
                 checks.fields();
                 checks.buds();
+                checks.recall();
                 checks.restraint();
                 checks.protection();
                 checks.links();
@@ -418,9 +419,10 @@ public final class AiAllyBenefitChecks {
     private void links() {
         reset(archer, AiDifficulty.HARD, .53f, START.add(18, 0, 0), false);
         place(herb, START.add(-11, 0, 0));
-        cast(herb, 5, null);
+        var thread = cast(herb, 5, null);
+        float pulse = thread.skill.supportAmounts().get(1).value(thread);
         play(herb, 21);
-        result("thread-pulse", shield > 0 && bot.distanceTo(herb) <= 15 && sourceHealing > 18);
+        result("thread-pulse", shield > 0 && bot.distanceTo(herb) <= 15 && Math.abs(sourceHealing - pulse) < .01);
         play(herb, 25);
         result("thread-resume", bot.getX() > START.x + 5);
 
@@ -480,12 +482,57 @@ public final class AiAllyBenefitChecks {
             minX = Math.min(minX, bot.getX());
         }
         result("bud-behind-" + seed + "-" + tier + "-" + blocks + "-" + (ripe ? "ripe" : "fresh"),
-                moving.x > START.x + .5 && moving.x - minX >= blocks - SpiritBuds.ALLY_PICKUP_RADIUS
-                && SpiritBuds.count(herb) == 0 && sourceHealing > 20 && haste && bot.getX() > moving.x + 2);
+                moving.x > START.x + .5 && bot.getX() > moving.x + 2
+                && (ripe ? moving.x - minX >= blocks - SpiritBuds.ALLY_PICKUP_RADIUS
+                        && SpiritBuds.count(herb) == 0 && sourceHealing > 20 && haste
+                        : SpiritBuds.count(herb) == 1 && sourceHealing == 0));
         brain.onCleanup(bot, seat);
     }
 
+    private void recall() {
+        for (var tier : AiDifficulty.values()) {
+            reset(archer, tier, .22f, START, false);
+            var planner = new com.myriad.game.ai.tactics.AiMacroPlanner(null);
+            brain.withMacroAdvisor(planner);
+            suite.check(AiActionGateway.INSTANCE.requestRecall(bot).accepted(), "start safe recall");
+            play(herb, 20);
+            result("safe-channel-" + tier, com.myriad.game.lobby.RecallSystem.isChanneling(bot));
+            bot.setHealth(bot.getMaxHealth() * .34f);
+            play(herb, 2);
+            result("small-heal-" + tier, com.myriad.game.lobby.RecallSystem.isChanneling(bot));
+            bot.setHealth(bot.getMaxHealth() * .78f);
+            play(herb, 2);
+            result("cancel-channel-" + tier, !com.myriad.game.lobby.RecallSystem.isChanneling(bot)
+                    && !planner.isRecoveringToFountain());
+            com.myriad.game.lobby.RecallSystem.cancel(bot);
+        }
+    }
+
     private void buds() {
+        reset(archer, AiDifficulty.NORMAL, .995f, START, false);
+        place(herb, START.add(-4, 0, 6));
+        SpiritBuds.spawn(herb, START.add(0, 0, 6), 100);
+        play(herb, 30);
+        result("no-overheal-detour", maxSide < .5 && SpiritBuds.count(herb) == 1);
+
+        reset(archer, AiDifficulty.NORMAL, .61f, START, false);
+        place(herb, START.add(-4, 0, 6));
+        SpiritBuds.spawn(herb, START.add(0, 0, 3), 0);
+        SpiritBuds.spawn(herb, START.add(0, 0, -6), 100);
+        play(herb, 40);
+        result("prefer-ripe", sourceHealing > 20 && SpiritBuds.count(herb) == 1 && SpiritBuds.ripeCount(herb) == 0);
+
+        reset(archer, AiDifficulty.NORMAL, .6f, START, false);
+        place(herb, START.add(-4, 0, 6));
+        SpiritBuds.spawn(herb, START.add(-3, 0, 1), 0);
+        play(herb, 22);
+        result("safe-fresh-bud", sourceHealing == 0 && maxSide < .5);
+        place(wind, START.add(8, 0, 1));
+        wind.setDeltaMovement(-.19, 0, 0);
+        play(herb, 36);
+        result("contested-bud", sourceHealing > 0 && sourceHealing < SpiritBuds.bloomBaseHeal(herb)
+                && SpiritBuds.count(herb) == 0);
+
         for (var tier : AiDifficulty.values()) {
             for (int seed = 1; seed <= 20; seed++) {
                 backtrack(tier, 2, false, seed);
