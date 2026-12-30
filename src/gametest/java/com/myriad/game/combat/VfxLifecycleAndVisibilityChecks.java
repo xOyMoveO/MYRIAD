@@ -115,6 +115,11 @@ public final class VfxLifecycleAndVisibilityChecks {
                 h.assertTrue(AbilityVisualLifetime.expired(packet,130), "No lifetime extension");
             }
         }
+        var nextBeam = new AbilityVfxPayload(1,-1,9,3,AbilityVfxGeometry.BEAM,
+                start,start.add(0,0,1),.09f,.125f,5,24550,false);
+        h.assertTrue(AbilityVisualLifetime.visualAge(nextBeam,24549,.66f,1)<0
+                        && AbilityVisualLifetime.visualAge(nextBeam,24550,.12f,2)==.12f,
+                "Early renewal waits for its own tick without losing the first interpolation");
         // At the old modulo boundaries, two overlapping receipts must draw the same frame.
         for (int theme : new int[]{9,2,4}) {
             int boundary = theme==9 ? 120 : theme==2 ? 400 : 200;

@@ -61,6 +61,9 @@ public final class AbilityVisualLifetime {
      * Leave short flight bodies and one-shot impacts on their receipt interpolation.
      */
     public static float visualAge(AbilityVfxPayload p, long now, float partial, int particleAge) {
+        // A beam can arrive one tick before its predecessor expires. Keep it queued
+        // until its own start instead of drawing both the last and first frames at once.
+        if (p.kind()==AbilityVfxGeometry.BEAM && !p.personal() && now<p.started()) return -1;
         return switch (p.kind()) {
             case AbilityVfxGeometry.SEAL, AbilityVfxGeometry.PILLAR, AbilityVfxGeometry.SHIELD,
                     AbilityVfxGeometry.CHARGE, AbilityVfxGeometry.BEAM, AbilityVfxGeometry.WALL ->

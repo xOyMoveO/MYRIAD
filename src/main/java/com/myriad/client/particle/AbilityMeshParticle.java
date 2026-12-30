@@ -450,6 +450,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         boolean recall=SwordVfxGeometry.recallSample(recipe);
         float visualAge=drone ? Math.clamp(level.getGameTime()-recipe.started()+partial,0f,recipe.life()-.001f)
                 : recall ? partial : AbilityVisualLifetime.visualAge(recipe,level.getGameTime(),partial,age);
+        if (visualAge < 0) return;
         var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
                 ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
                         com.myriad.client.state.ClientPreferences.Option.EFFECTS.value(),

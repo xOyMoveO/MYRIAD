@@ -284,3 +284,19 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 设置矩阵另外以中文、低配、减动和限闪检查 854×480、16:10、21:9、1440p 和 2160p，结束时还原相关选项。面板基准的 `[panel-retained]` 按每批 50 次开关记录请求回收后堆占用，仅在测试中使用。
 
 按钮外观复测用 `MYRIAD_PANEL_GALLERY=1 python tools/mcpfabric/dev-session.py smoke`。button-surfaces 两页固定显示常态、悬停、键盘焦点、按下、选中、禁用六种绘制输入。controls 和 controls-hover 另走实际键鼠与重载。中文 1280×960 和英文低配 2560×720 默认 GUI 3。可用世界矩阵比较不同缩放下的大厅、档案、训练台、完整界枢、设置与赛后。
+
+## 角色战斗特效与时钟
+
+使用已启动的合成双端训练环境，每次指定一个新的输出目录名。运行期间保持两端在当前会话内，结束按上文关闭并检查状态。
+
+```sh
+python tools/mcpfabric/roster-vfx.py twin-review wheel huzuo yinzhe
+python tools/mcpfabric/roster-vfx.py clocks time-yunsheng time-fenjue
+python tools/mcpfabric/roster-vfx.py q-motion pairs
+python tools/mcpfabric/roster-vfx.py builds all
+```
+
+- `wheel` 通过原生移动、专属键和鼠标增量验证五项指令、无效前往、回中、Esc、右键和短按换身，保留 GUI 缩放 2、3、4 的实机帧。`pairs` 在 20 级重置并学习 1 阶 Q，分别在静止和按住横移键时施放。位移技能会自行改变位置，要结合实际轨迹判断。
+- `all` 或指定角色 ID 使用两套技能构筑，逐项记录按键、画面、冷却、表现事件和网格。条件大招、二段或特殊被动需核对触发前提，不能凭采集进程退出码宣布技能通过。详见[全角色复测](../../docs/verification/roster-vfx.md)。
+- `time-yunsheng` 和 `time-fenjue` 在同等级同阶的定契索和赤焰战甲上切换限帧、镜头、移动和移速。只有合成测试实例会改变画面选项。每次采样上限 10 秒、4096 行，满额丢样时脚本报错。限帧值与实际帧率分别记录。
+- 输出位于 `outputs/vfx533/<目录名>/`。每段的 `samples.json` 以 `columns` 标明行格式。`ms` 来自单调时钟，`started` 来自服务端包，`age` 是进入实际网格构造的插值年龄，`material/u/v` 来自首个面。`rows` 不计网格之后的透明排序、深度测试或屏幕遮挡。适配器只放在合成验收实例中。
