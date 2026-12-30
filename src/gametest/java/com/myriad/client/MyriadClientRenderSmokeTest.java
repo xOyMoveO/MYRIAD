@@ -44,6 +44,10 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             DuelCapture.record(context);
             return;
         }
+        if ("1".equals(System.getenv("MYRIAD_LOBBY_MODELS"))) {
+            com.myriad.client.gui.lobby.LobbyModelChecks.run(context);
+            return;
+        }
         if ("1".equals(System.getenv("MYRIAD_BUILD_CAPTURE"))) {
             FullHubCapture.buildMatch(context);
             return;

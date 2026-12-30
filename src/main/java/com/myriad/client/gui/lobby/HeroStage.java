@@ -79,10 +79,13 @@ public final class HeroStage {
     private ItemStack weapon = ItemStack.EMPTY;
     private ItemStack offhand = ItemStack.EMPTY;
     private static final class Mannequin extends RemotePlayer {
+        // RemotePlayer normally receives its ID with a spawn packet. A preview never gets one.
+        // Allocate on the client thread, outside the live entity and tutorial camera ranges.
+        private static int nextId = -1_000_000;
         net.minecraft.world.entity.player.PlayerSkin appearance;
         Mannequin(net.minecraft.client.multiplayer.ClientLevel level) {
             super(level, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Showcase"));
-            setId(-Math.abs(getId()) - 2);
+            setId(nextId--);
             setOnGround(true);
         }
 
