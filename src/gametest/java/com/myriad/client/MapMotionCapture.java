@@ -58,7 +58,7 @@ public final class MapMotionCapture {
     private static final List<Sample> samples = new ArrayList<>();
     private record Sample(long frame, long map, boolean changed, boolean intel, float ally, float enemy) {}
     private static MinecraftServer arena;
-    private static int elapsed;
+    private static int elapsed, crowdRadius;
     private static boolean sampling, moving, hidden, spread;
     private static long start;
     private static Object lastMap, lastIntel;
@@ -137,7 +137,7 @@ public final class MapMotionCapture {
                     if (isolated) server.runOnServer(s -> spread = true);
                     client.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeGui(); });
                     client.waitTicks(isolated ? 14 : 5);
-                    client.runOnClient(mc -> FrontlineMinimap.measure(mc, guiScale, isolated));
+                    client.runOnClient(mc -> FrontlineMinimap.measure(mc, guiScale));
                     client.takeScreenshot(isolated ? "frontline-spread" : "frontline-gui-"+guiScale);
                 }
                 client.runOnClient(mc -> { samples.clear(); sampling = true; });
@@ -160,6 +160,16 @@ public final class MapMotionCapture {
                 System.out.println("[map-probe] hidden frames="+samples.size()+" enemy portraits=0");
             });
             variants(client);
+            if (!FRONTLINE) {
+                for (int radius : new int[]{9, 2}) {
+                    server.runOnServer(mc -> { hidden = false; crowdRadius = radius; });
+                    client.waitTicks(16);
+                    client.waitFor(mc -> MinimapClientState.intel() != null
+                            && MinimapClientState.intel().frame().enemies().size() == 3, 60);
+                    System.out.println("[map-probe] " + client.takeScreenshot(radius == 9
+                            ? "compact-symbols" : "compact-counts"));
+                }
+            }
 
             server.runOnServer(mc -> {
                 for (var actor:seats.subList(1, seats.size())) {
@@ -249,7 +259,7 @@ public final class MapMotionCapture {
     }
 
     private static void setup(MinecraftServer server) {
-        elapsed = 0;
+        elapsed = crowdRadius = 0;
         moving = hidden = spread = false;
         var level = server.overworld();
         var owner = server.getPlayerList().getPlayers().getFirst();
@@ -330,16 +340,22 @@ public final class MapMotionCapture {
         if (server != arena) return;
         double x = moving ? Math.abs(++elapsed%120-60)*.4-12 : -10;
         int y = FRONTLINE ? 81 : 80;
-        // Keep the measured ally clear of portrait deconfliction at the larger terrain extent.
+        // Keep the measured ally visible at the larger terrain extent.
         seats.get(1).setPos(FRONTLINE ? x-59.5 : x+.5, y, FRONTLINE ? -17.5 : -25.5);
         if (spread) seats.get(2).setPos(-65.5, y, 23.5);
         else seats.get(2).setPos(FRONTLINE ? -4.5 : -19.5, y, 2.5);
         seats.get(3).setPos(hidden?93:.5-x, y, spread ? 37.5 : 27.5);
         seats.get(4).setPos(22.5, y, 3.5);
         seats.get(5).setPos(24.5, y, 6.5);
+        if (crowdRadius > 0) {
+            for (int i = 1; i < seats.size(); i++) {
+                double angle = i * Math.PI * 2 / (seats.size() - 1);
+                seats.get(i).setPos(.5 + crowdRadius * Math.cos(angle), y, .5 + crowdRadius * Math.sin(angle));
+            }
+        }
         seats.get(3).setInvisible(hidden);
         for (var p:seats) {
-            p.setHealth(p.getMaxHealth());
+            p.setHealth(p.getMaxHealth() * (crowdRadius > 0 && p == seats.get(1) ? .2f : 1));
             if (p != seats.getFirst()) p.setYRot(elapsed*2);
         }
     }

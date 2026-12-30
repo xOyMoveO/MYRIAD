@@ -59,8 +59,18 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
                 (float)(cy + dx*Math.sin(angle) + dy*Math.cos(angle)));
     }
 
+    // No sight session (including the layout editor): use only the supplied skin markers.
+    List<Pin> skinPins(MinimapProjection map, List<MinimapMarker> markers) {
+        var pins = new ArrayList<Pin>();
+        for (int kind = 1; kind >= 0; kind--) {
+            for (var m : markers) if (m.kind() == kind)
+                compactPin(pins, map, m.playerId(), MapMotion.of(m), m, null);
+        }
+        return pins;
+    }
+
     /** The resident HUD can move between samples. The interactive map below always targets the latest snapshot. */
-    public List<Pin> compactPins(MinimapProjection map, List<MinimapMarker> markers, MapKnowledge intel, double now, int gap) {
+    public List<Pin> compactPins(MinimapProjection map, List<MinimapMarker> markers, MapKnowledge intel, double now) {
         var pins = new ArrayList<Pin>(10);
         for (int kind : new int[]{1, 0, MapSystem.RESPAWNING}) {
             for (var m : markers) if (m.kind() == kind) {
@@ -71,16 +81,6 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
         if (intel != null) for (var enemy : intel.frame().enemies()) {
             var motion = intel.position(enemy, now);
             if (motion != null) compactPin(pins, map, enemy.id(), motion, null, enemy);
-        }
-        // Preserve the source order and true anchors. Earlier portraits must leave room for
-        // approaching contacts, otherwise a crossing can flip a late portrait across the group.
-        var portraits = new Labels();
-        for (int i = 0; i < pins.size(); i++) {
-            var pin = pins.get(i);
-            var pos = portraits.place(pin.center(), gap / 2, pins, i + 1);
-            if (!pos.equals(pin.center())) {
-                pins.set(i, new Pin(pin.id(), pin.anchor(), pos, pin.ally(), pin.enemy(), pin.yaw()));
-            }
         }
         return pins;
     }
@@ -125,12 +125,13 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
 
     /** Local to one render. Only the symbol is moved. A leader keeps the anchor visible. */
     final class Labels {
-        private static final int[] HORIZONTAL = {-1, 1, 0, 0, -1, 1, -1, 1};
-        private static final int[] VERTICAL = {0, 0, -1, 1, -1, -1, 1, 1};
-        private record Label(Center pos, int radius) {}
+        private static final int[] HORIZONTAL = {-1, 1, 0, 0};
+        private static final int[] VERTICAL = {0, 0, -1, 1};
+        private record Label(Center pos, int rx, int ry) {}
         private final List<Label> used = new ArrayList<>();
 
-        void reserve(Center p, int radius) { used.add(new Label(p, radius)); }
+        void reserve(Center p, int radius) { reserve(p, radius, radius); }
+        void reserve(Center p, int rx, int ry) { used.add(new Label(p, rx, ry)); }
 
         /** Timer text is wider than a pin. Keep it beside its own camp, outside the portraits. */
         Pixel timer(Pixel anchor, int width, boolean left) {
@@ -143,8 +144,8 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
                     continue;
                 boolean clear = true;
                 for (var label : used) {
-                    if (label.pos.x+label.radius > x0 && label.pos.x-label.radius < x1
-                            && label.pos.y+label.radius > y0 && label.pos.y-label.radius < y1) {
+                    if (label.pos.x+label.rx > x0 && label.pos.x-label.rx < x1
+                            && label.pos.y+label.ry > y0 && label.pos.y-label.ry < y1) {
                         clear = false;
                         break;
                     }
@@ -157,59 +158,38 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
             return null;
         }
 
-        Center place(Center p, int radius) {
-            return place(p, radius, List.of(), 0);
-        }
+        Center place(Center p, int radius) { return place(p, radius, radius); }
 
-        private Center place(Center p, int radius, List<Pin> pins, int next) {
-            radius = Math.min(radius, (Math.min(bounds.width(), bounds.height())-1)/2);
-            float x = Math.clamp(p.x, bounds.left()+radius, bounds.right()-radius);
-            float y = Math.clamp(p.y, bounds.top()+radius, bounds.bottom()-radius);
+        Center place(Center p, int rx, int ry) {
+            rx = Math.min(rx, (bounds.width()-1)/2);
+            ry = Math.min(ry, (bounds.height()-1)/2);
+            float x = Math.clamp(p.x, bounds.left()+rx, bounds.right()-rx);
+            float y = Math.clamp(p.y, bounds.top()+ry, bounds.bottom()-ry);
             var chosen = new Center(x, y);
-            if (!free(x, y, radius)) {
-                // Slide along an occupied edge. Do not rotate the displacement around the map origin.
+            if (!free(x, y, rx, ry)) {
+                // Slide along an occupied edge, preferring a short vertical shift for wide counts.
                 float best = Float.POSITIVE_INFINITY;
                 for (var other : used) {
-                    int gap = radius + other.radius;
-                    for (int side = 0; side < (pins.isEmpty() ? 4 : HORIZONTAL.length); side++) {
+                    for (int side = 0; side < HORIZONTAL.length; side++) {
                         int dx = HORIZONTAL[side], dy = VERTICAL[side];
-                        float cx = dx == 0 ? x : other.pos.x + dx*gap;
-                        float cy = dy == 0 ? y : other.pos.y + dy*gap;
-                        // A subpixel overlap at the end of a slide should not force a different side.
-                        if (!pins.isEmpty() && side < 4) {
-                            for (var neighbor : used) {
-                                float ax = cx - neighbor.pos.x, ay = cy - neighbor.pos.y;
-                                if (Math.max(Math.abs(ax), Math.abs(ay)) >= gap) continue;
-                                if (dx == 0 && Math.abs(ax) >= gap-1) cx = neighbor.pos.x + Math.copySign(gap, ax);
-                                if (dy == 0 && Math.abs(ay) >= gap-1) cy = neighbor.pos.y + Math.copySign(gap, ay);
-                            }
-                        }
+                        float cx = dx == 0 ? x : other.pos.x + dx * (rx + other.rx);
+                        float cy = dy == 0 ? y : other.pos.y + dy * (ry + other.ry);
                         float cost = (cx-x)*(cx-x) + (cy-y)*(cy-y);
-                        if (cost >= best || cx < bounds.left()+radius || cx > bounds.right()-radius
-                                || cy < bounds.top()+radius || cy > bounds.bottom()-radius || !free(cx, cy, radius)) continue;
-                        // Charge the minimum squared distance that a later pin would have to slide.
-                        // No prior frame state: a lost contact can never displace a current portrait.
-                        for (int i = next; i < pins.size(); i++) {
-                            var future = pins.get(i).center();
-                            float distance = Math.max(Math.abs(cx-future.x), Math.abs(cy-future.y));
-                            float overlap = Math.max(0, 2*radius - distance);
-                            cost += overlap*overlap;
-                        }
-                        if (cost < best) {
-                            best = cost;
-                            chosen = new Center(cx, cy);
-                        }
+                        if (cost >= best || cx < bounds.left()+rx || cx > bounds.right()-rx
+                                || cy < bounds.top()+ry || cy > bounds.bottom()-ry || !free(cx, cy, rx, ry)) continue;
+                        best = cost;
+                        chosen = new Center(cx, cy);
                     }
                 }
             }
-            reserve(chosen, radius);
+            reserve(chosen, rx, ry);
             return chosen;
         }
 
-        private boolean free(float x, float y, int radius) {
+        private boolean free(float x, float y, int rx, int ry) {
             for (var label : used) {
-                float gap = radius+label.radius-.001f;
-                if (Math.abs(x-label.pos.x) < gap && Math.abs(y-label.pos.y) < gap) return false;
+                if (Math.abs(x-label.pos.x) < rx+label.rx-.001f
+                        && Math.abs(y-label.pos.y) < ry+label.ry-.001f) return false;
             }
             return true;
         }
