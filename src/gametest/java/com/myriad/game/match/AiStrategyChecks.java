@@ -1105,7 +1105,7 @@ public final class AiStrategyChecks {
     }
 
     private static void pursuitAndCover(GameTestHelper h) {
-        var alone = scene(MID, List.of(), List.of(), List.of(), List.of(), "shuo");
+        var alone = scene(MID, List.of(), List.of(), List.of(), List.of(), "shuo", 23);
         var home = new AiMacroPlanner.Plan(Directive.RECALL_SAFETY, alone.arena().ownFountain(), "low_health");
         var chase = sight(alone, "hanze", 25, .30, true);
         h.assertTrue(!AiMacroPlanner.shouldRecallNow(chase, home)
@@ -1215,8 +1215,14 @@ public final class AiStrategyChecks {
     private static AiObservation scene(Vec3 pos, List<AiObservation.AllyHeroView> allies,
             List<AiObservation.ObjectiveView> objectives, List<AiObservation.CampView> camps,
             List<AiObservation.SignalView> signals, String hero) {
+        return scene(pos, allies, objectives, camps, signals, hero, 100);
+    }
+
+    private static AiObservation scene(Vec3 pos, List<AiObservation.AllyHeroView> allies,
+            List<AiObservation.ObjectiveView> objectives, List<AiObservation.CampView> camps,
+            List<AiObservation.SignalView> signals, String hero, float hp) {
         var self = new AiObservation.SelfState(SELF, Faction.GUARDIAN, hero, AiHeroPool.roleOfId(hero),
-                pos, pos.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 6, 100, 0,
+                pos, pos.add(0, 1.62, 0), Vec3.ZERO, 0, 0, hp, 100, 0, 100, 100, 6, 100, 0,
                 true, false, null, false, false, false, false, false, false, false, false, false, false, false,
                 new int[5], new int[]{1, 1, 1, 1, 1});
         var arena = new AiObservation.ArenaContext(NOW, MatchTempo.CHERRY_V4, MID.add(-80, 0, 0), MID.add(80, 0, 0),

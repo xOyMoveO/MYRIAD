@@ -38,7 +38,7 @@ public final class AiAllyEffects {
     /** Other end of a gate or the face normal of a wall, otherwise null.
      * until is a planning horizon inferred from the public effect, not a guarantee. */
     public record View(Kind kind, UUID source, int instance, Vec3 center, Vec3 other, double radius,
-                       long start, long until, boolean linked) {}
+                       long start, long until, boolean linked, boolean protectedBud, int growthTicks) {}
 
     private record Cue(AbilityVfxPayload visual, Kind kind, UUID source, long first) {}
     private static final int LIMIT = 24;
@@ -185,8 +185,12 @@ public final class AiAllyEffects {
                 default -> { }
             }
             if (result == null) result = new ArrayList<>();
+            int budCode = Math.round(p.angle()) - HerbVfxGeometry.BUD_ANGLE_BASE;
             result.add(new View(c.kind, c.source, p.instance(), center, other, radius, start, until,
-                    c.kind == Kind.BEACON && p.owner() == linkSource && now < claspUntil));
+                    c.kind == Kind.BEACON && p.owner() == linkSource && now < claspUntil,
+                    c.kind == Kind.BUD && budCode >= HerbVfxGeometry.BUD_PROTECTED_FLAG,
+                    c.kind == Kind.BUD ? SpiritBuds.NATURAL_GROW_TICKS
+                            * (100 - budCode % HerbVfxGeometry.BUD_PROTECTED_FLAG) / 100 : 0));
         }
         return result == null ? List.of() : List.copyOf(result);
     }
