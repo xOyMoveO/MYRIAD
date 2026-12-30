@@ -161,12 +161,12 @@ public final class KehengHeldView {
         float swing = (float) Math.sin(phase) * speed;
         RigPose sprint = new RigPose(
                 0.24f - 0.05f * swing,
-                0.26f + 0.022f * Math.abs(swing),
+                0.12f + 0.012f * Math.abs(swing),
                 0.03f,
-                -0.18f + 0.12f * swing,
+                -0.18f + 0.09f * swing,
                 0.44f,
                 0.36f,
-                -0.68f - 0.42f * swing,
+                -0.52f - 0.33f * swing,
                 -0.10f,
                 -0.18f,
                 0.32f,

@@ -161,7 +161,7 @@ public final class KehengRapierMotionChecks {
         var sprintSnap = new Snapshot(40.0, Action.NONE, -1.0, Action.NONE, 1.0, 1.0,
                 1.0, 18.0f, 1.0f, 0f, 0f, false, -1.0, 0.0, 1.0);
         var sprintRig = KehengHeldView.sampleRig(sprintSnap, false);
-        h.assertTrue(sprintRig.bodyPitch() > 0.18f && sprintRig.mainY() > 0.30f,
+        h.assertTrue(sprintRig.bodyPitch() > 0.09f && sprintRig.bodyPitch() < 0.15f && sprintRig.mainY() > 0.30f,
                 "TP sprint leans torso forward and abducts main arm clear of legs");
         Matrix4f sprintWorld = new Matrix4f().rotateX(sprintRig.mainX())
                 .mul(KehengHeldView.rapierArmLocalMatrix(sprintRig, false, false));

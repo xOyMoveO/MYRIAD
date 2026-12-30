@@ -108,19 +108,19 @@ public final class HerbStaffHeldView {
         // transitions never cross wristPitch = 0 and never pierce the forearm or shoulder.
         Rig sprint = new Rig(
                 0.20f * s,
-                0.18f,
+                0.095f,
                 -0.14f * s,
-                -0.08f,
+                -0.04f,
                 -0.34f,
                 0.18f * s,
                 0.36f * s,
-                -0.56f,
+                -0.48f,
                 0.10f * s,
                 -0.22f * s,
                 1.50f,
                 0.20f * s,
                 -0.18f * s,
-                0.22f
+                0.14f
         );
 
         Rig base = snap != null && snap.sprintBlend() > 1e-4

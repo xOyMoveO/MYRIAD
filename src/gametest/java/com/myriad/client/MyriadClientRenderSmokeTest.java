@@ -235,6 +235,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                     if ("1".equals(System.getenv("MYRIAD_SHUO_POSE_CAPTURE"))) {
                         ShuoPoseCapture.record(context, singleplayer);
                     }
+                    if (RosterMotionCapture.ENABLED) {
+                        RosterMotionCapture.record(context, singleplayer);
+                    }
                     if ("1".equals(System.getenv("MYRIAD_CENDU_POSE_CAPTURE"))) {
                         CenduPoseCapture.record(context, singleplayer);
                     }

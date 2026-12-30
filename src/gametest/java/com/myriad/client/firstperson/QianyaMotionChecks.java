@@ -76,7 +76,8 @@ public final class QianyaMotionChecks {
         assertFiniteRig(a, "tp-idle", tpIdle);
         assertFiniteRig(a, "tp-sprint", tpSprint);
         assertFiniteRig(a, "tp-inspect", tpInspect);
-        a.assertTrue(tpSprint.bodyPitch() > tpIdle.bodyPitch() + 0.15f && tpSprint.mainX() > tpIdle.mainX() + 0.70f,
+        a.assertTrue(tpSprint.bodyPitch() > tpIdle.bodyPitch() + 0.07f && tpSprint.bodyPitch() < 0.19f
+                        && tpSprint.mainX() > tpIdle.mainX() + 0.70f,
                 "Third-person sprint leans forward and sweeps Qianya back");
         a.assertTrue(tpInspect.mainX() < tpIdle.mainX() - 0.45f && tpInspect.mainY() < tpIdle.mainY() - 0.40f,
                 "Third-person inspect raises Qianya inward in front of chest");

@@ -285,6 +285,16 @@ public final class WeaponBodyPose {
         if(level==null || !(state instanceof AvatarRenderState avatar) || state.isInvisible || avatar.isSpectator
                 || !(HeroStage.actor(avatar) instanceof LivingEntity actor) || !HeroStage.isPreview(state) && !visible(actor))return;
         var held=actor.getMainHandItem();
+        // Shorten only the opposing part of the vanilla ground stride. Preserve its phase and
+        // common pitch, then let each weapon add its own footwork and skill lunges.
+        if (state.walkAnimationSpeed > .4f && actor.onGround() && !actor.isSwimming() && !actor.isFallFlying()
+                && !state.isCrouching && !state.isPassenger && ClientDataHolder.modEnabled()
+                && com.myriad.player.PlayerDataProvider.isInitialWeapon(held)) {
+            float run = (float) smooth((state.walkAnimationSpeed - .4f) / .6f);
+            float trim = (model.rightLeg.xRot - model.leftLeg.xRot) * .15f * run;
+            model.rightLeg.xRot -= trim;
+            model.leftLeg.xRot += trim;
+        }
         if (held.is(ModItems.LEITINGJIAN.get()) && ClientDataHolder.modEnabled()) {
             com.myriad.client.firstperson.blade.ThunderBladeHeldView.pose(model, state, actor);
             return;

@@ -134,18 +134,18 @@ public final class FlameHeldView {
                 0.10f,
                 0.08f);
 
-        // Sprint: aggressive forward-leaning furnace dash carry — right arm abducted clear of hip, blade angled forward-low well off the ground.
+        // Sprint: low carry with a relaxed counter-swing — right arm abducted clear of hip, blade angled forward-low well off the ground.
         float phase = reduced ? 0f : snap.walkPos() * 0.6662f;
         float speed = reduced ? 0f : Math.min(1f, snap.walkSpeed());
         float swing = (float) Math.sin(phase) * speed;
         RigPose sprint = new RigPose(
                 0.28f + 0.06f * swing,
-                0.24f + 0.03f * Math.abs(swing),
+                0.14f + 0.015f * Math.abs(swing),
                 0.04f,
-                0.36f + 0.14f * swing,
+                0.32f + 0.12f * swing,
                 0.40f,
                 0.28f,
-                -0.80f - 0.40f * swing,
+                -0.63f - 0.34f * swing,
                 -0.14f,
                 -0.18f,
                 0.42f,

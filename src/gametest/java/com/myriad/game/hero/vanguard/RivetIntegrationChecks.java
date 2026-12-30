@@ -269,6 +269,13 @@ public final class RivetIntegrationChecks {
                     rivet.setYRot(0f);
                     rivet.setXRot(0f);
                     followup.rivet = rivet;
+                    readyAttackTicker(rivet);
+                    RivetInputBuffer.offerBasicFollowup(rivet);
+                    RivetInputBuffer.tick(rivet);
+                    h.assertTrue(RivetInputBuffer.peek(rivet) == null && !rivet.isSwinging()
+                                    && rivet.getAttackStrengthScale(0) == 0,
+                            "Empty hammer follow-up spends recovery without broadcasting a swing");
+                    readyAttackTicker(rivet);
                     RivetRework.handleInput(rivet, new RivetInputPayload(RivetInputPayload.Action.Q_CHARGE_START, 0f));
                     h.assertTrue(ImpactHammer.isCharging(rivet), "BASIC_FOLLOWUP: Q charge started");
                 } catch (RuntimeException ex) {
@@ -487,6 +494,18 @@ public final class RivetIntegrationChecks {
         // Sample third-person & motion trajectories across 30 / 60 / 120 FPS time steps
         for (int fps : new int[]{30, 60, 120}) {
             double dtTicks = 20.0 / fps;
+            var running = new RivetThirdPersonPose.Track(0.0);
+            for (int frame = 0; frame <= fps; frame++) {
+                double now = frame * dtTicks;
+                var pose = running.sampleAt(now, now <= 10, (float) now, now <= 10 ? 1 : 0, false);
+                running.lastAge = now;
+                if (now >= 8 && now <= 10)
+                    h.assertTrue(pose.bodyPitch() > .10f && pose.bodyPitch() < .18f,
+                            "Running takes precedence over the equip flourish at " + fps + "fps");
+                if (now >= 16)
+                    h.assertTrue(pose.bodyPitch() > .02f && pose.bodyPitch() < .08f,
+                            "Stopping does not replay the equip flourish at " + fps + "fps");
+            }
             var tp = new RivetThirdPersonPose.Track(0.0);
             var motion = new com.myriad.character.skills.rivet.RivetWeaponMotion();
             tp.triggerAttack(10.0, 20.0, 1.0);

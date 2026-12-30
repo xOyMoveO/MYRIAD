@@ -110,18 +110,18 @@ public final class ThunderBladeHeldView {
                 -0.06f,
                 0.06f);
 
-        // 2. Fleet lightning-knight sprint: crisp forward lean (+0.26), sword arm swept cleanly
-        //    back-outward (mainX = +0.58, mainZ = +0.42, wristPitch = +2.36) trailing the blade
+        // 2. Fleet lightning-knight sprint: crisp forward lean, sword arm swept cleanly
+        //    back-outward (mainX = +0.50, mainZ = +0.42, wristPitch = +2.36) trailing the blade
         //    clear of both thigh and back thunder wheel; offhand pumps naturally with stride.
         float runWave = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 0.32f - runWave * 0.09f,
-                0.26f,
+                0.135f,
                 -0.02f,
-                0.58f + runWave * 0.14f,
+                0.50f + runWave * 0.12f,
                 0.32f,
                 0.42f,
-                -0.96f - runWave * 0.36f,
+                -0.70f - runWave * 0.33f,
                 -0.12f,
                 -0.20f,
                 0.34f,

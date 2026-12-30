@@ -127,10 +127,10 @@ public final class JieThirdPersonPose {
 
     // Aerodynamic assassin sprint: torso leaned forward, scythe swept outside right flank with crescent trailing back.
     public static final KeyPose SPRINT = two(
-            -0.36f, 0.50f, -0.10f,
+            -0.36f, 0.48f, -0.14f,
             -0.46f, -0.50f,  0.73f,
             -0.55f,  0.44f,  0.71f,
-             0.28f,  0.26f, -0.05f,  0.00f);
+             0.24f,  0.145f, -0.05f,  0.00f);
 
     // Basic 1: high-right coil -> sweeping diagonal cut to low-left -> natural follow-through guard (no wrist flip).
     private static final KeyPose B1_WIND = two(

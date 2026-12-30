@@ -153,12 +153,12 @@ public final class InkHeldView {
         float swing = (float) Math.sin(phase) * speed;
         RigPose sprint = new RigPose(
                 0.24f - 0.06f * swing,
-                0.24f + 0.025f * Math.abs(swing),
+                0.105f + 0.012f * Math.abs(swing),
                 0.03f,
-                -0.14f + 0.14f * swing,
+                -0.14f + 0.10f * swing,
                 0.42f,
                 0.34f,
-                -0.78f - 0.38f * swing,
+                -0.54f - 0.31f * swing,
                 -0.10f,
                 -0.18f,
                 0.34f,

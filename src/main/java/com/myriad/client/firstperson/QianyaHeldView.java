@@ -95,12 +95,12 @@ public final class QianyaHeldView {
         float runWave = (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 0.10f - runWave * 0.08f,
-                0.30f + 0.06f * f,
+                0.16f + 0.035f * f,
                 -0.03f,
-                0.58f + runWave * 0.18f,
+                0.50f + runWave * 0.14f,
                 0.20f,
                 0.44f,
-                -0.68f - runWave * 0.42f,
+                -0.55f - runWave * 0.34f,
                 -0.14f,
                 -0.22f,
                 0.20f,

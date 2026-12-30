@@ -152,7 +152,7 @@ public final class InkBannerMotionChecks {
         var sprintSnap = new Snapshot(40.0, Action.NONE, -1.0, Action.NONE, 0.0, 1.0, 0.0,
                 1.0, 18.0f, 1.0f, -1.0, 0.0, 1.0, 0.0);
         var sprintRig = InkHeldView.sampleRig(sprintSnap, false);
-        h.assertTrue(sprintRig.bodyPitch() > 0.18f && sprintRig.mainY() > 0.25f,
+        h.assertTrue(sprintRig.bodyPitch() > 0.08f && sprintRig.bodyPitch() < 0.14f && sprintRig.mainY() > 0.25f,
                 "TP sprint leans torso forward and abducts main arm clear of body");
         Matrix4f sprintWorld = new Matrix4f().rotateX(sprintRig.mainX())
                 .mul(InkHeldView.bannerArmLocalMatrix(sprintRig, false, false));

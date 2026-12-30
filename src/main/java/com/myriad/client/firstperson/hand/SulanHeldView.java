@@ -77,9 +77,9 @@ public final class SulanHeldView {
 
     // Aerodynamic forward-leaning run with blade swept back outside the right hip (zero leg clipping).
     private static final RigPose RUN = rp(
-            0.24f, 0.24f, 0.00f,
-            0.84f, 0.18f, 0.34f,
-            -0.36f, -0.18f, -0.22f,
+            0.21f, 0.13f, 0.00f,
+            0.62f, 0.18f, 0.34f,
+            -0.32f, -0.18f, -0.22f,
             0.34f, 0.00f, 0.14f, 0.00f);
 
     // Airy core-only wind-draw guard while Returning Wind Blade is in flight.

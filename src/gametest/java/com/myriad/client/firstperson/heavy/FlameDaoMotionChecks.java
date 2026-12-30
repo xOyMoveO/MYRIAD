@@ -168,7 +168,7 @@ public final class FlameDaoMotionChecks {
         // Verify sprint right arm stays abducted outward (+yRot > 0.25) so blade clears hip/legs
         for (int i = 1; i <= 20; i++) idleTrack.sample(i * 0.5, true, false);
         RigPose sprintRig = FlameHeldView.sampleRig(idleTrack.sample(10.5, true, false), false);
-        a.assertTrue(sprintRig.mainY() > 0.25f && sprintRig.bodyPitch() > 0.18f,
+        a.assertTrue(sprintRig.mainY() > 0.25f && sprintRig.bodyPitch() > 0.11f && sprintRig.bodyPitch() < 0.17f,
                 "Sprint rig leans forward with right arm abducted clear of hip: mainY=" + sprintRig.mainY());
     }
 

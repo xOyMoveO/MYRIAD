@@ -107,11 +107,14 @@ public final class MeleeAttackBuffer {
                     slot = owner.getInventory().getSelectedSlot();
                     weapon = owner.getMainHandItem();
                     role = ClientDataHolder.characterId();
-                    raisedAt = owner.tickCount;
-                    loweredAt = Double.POSITIVE_INFINITY;
-                    raisedOwner = owner;
-                    raisedRole = role;
-                    raisedWeapon = weapon;
+                    // A reservation may still find a target on recovery. Don't lift the weapon for empty air.
+                    if (target) {
+                        raisedAt = owner.tickCount;
+                        loweredAt = Double.POSITIVE_INFINITY;
+                        raisedOwner = owner;
+                        raisedRole = role;
+                        raisedWeapon = weapon;
+                    }
                 }
                 if (window.pending()) suppressMining = mc.options.keyAttack.isDown();
                 break;

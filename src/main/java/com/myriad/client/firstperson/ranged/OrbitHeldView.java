@@ -94,7 +94,7 @@ public final class OrbitHeldView {
         // 1. BASE TACTICAL RIFLE STANCE (active when armorLock < 1)
         // =====================================================================
         float bodyY = sign * (0.24f * (1f - 0.35f * sprint));
-        float bodyX = 0.045f + breath * 0.6f + 0.24f * sprint;
+        float bodyX = 0.045f + breath * 0.6f + 0.085f * sprint;
         float bodyZ = 0f;
         float headYawOffset = -bodyY * 0.55f;
 
@@ -110,10 +110,10 @@ public final class OrbitHeldView {
         // Tactical low-ready sprint carry with stride sway
         if (sprint > 0.001f) {
             float sway = (float) Math.sin(walkPos) * walkSpeed * motion;
-            mainX = Mth.lerp(sprint, mainX, -0.74f + sway * 0.14f);
+            mainX = Mth.lerp(sprint, mainX, -0.78f + sway * 0.10f);
             mainY = Mth.lerp(sprint, mainY, sign * 0.24f - sway * 0.08f);
             mainZ = Mth.lerp(sprint, mainZ, sign * 0.14f);
-            otherX = Mth.lerp(sprint, otherX, -0.80f - sway * 0.12f);
+            otherX = Mth.lerp(sprint, otherX, -0.84f - sway * 0.09f);
             otherY = Mth.lerp(sprint, otherY, sign * 0.68f);
             otherZ = Mth.lerp(sprint, otherZ, -sign * 0.16f);
         }
@@ -252,7 +252,7 @@ public final class OrbitHeldView {
             float hoverAir = (!actor.onGround() && armorLock > 0.5f) ? 1.0f : 0.0f;
 
             // Heavy mech combat stance: authoritative forward-ready arms, squared wide shoulders, power breathing.
-            float mBodyX = 0.06f + breath * 1.1f + 0.20f * sprint + 0.14f * hoverAir - 0.10f * assembleMid;
+            float mBodyX = 0.06f + breath * 1.1f + 0.09f * sprint + 0.14f * hoverAir - 0.10f * assembleMid;
             float mBodyY = 0f;
             float mBodyZ = 0f;
 

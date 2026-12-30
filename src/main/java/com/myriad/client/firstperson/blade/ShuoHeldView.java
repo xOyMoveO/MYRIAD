@@ -225,16 +225,16 @@ public final class ShuoHeldView {
                 1.78f, 0f, 0f, (float) (Math.PI * 0.5),
                 0f, 0f);
 
-        // 2. Sheathed sprint: balanced forward lean (0.25 rad), offhand stabilizes scabbard mouth,
+        // 2. Sheathed sprint: balanced forward lean, offhand stabilizes scabbard mouth,
         //    main arm swings naturally ready to snap into draw.
         RigPose sheathedSprint = new RigPose(
                 0.16f - 0.05f * swing,
-                0.25f + 0.022f * Math.abs(swing),
+                0.105f + 0.012f * Math.abs(swing),
                 0.02f,
-                0.24f + 0.34f * swing,
+                0.20f + 0.28f * swing,
                 0.18f,
                 0.22f,
-                -0.42f - 0.10f * swing,
+                -0.42f - 0.08f * swing,
                 -0.18f,
                 -0.14f,
                 0.26f,
@@ -260,16 +260,16 @@ public final class ShuoHeldView {
                 1.48f,
                 0.04f, 0f);
 
-        // 4. Drawn sprint: agile low samurai dash; main arm swept outward-back carrying katana
+        // 4. Drawn sprint: light forward lean; main arm swept outward-back carrying katana
         //    cleanly angled clear of legs & ground; offhand drives forward counterbalance.
         RigPose drawnSprint = new RigPose(
                 0.22f - 0.06f * swing,
-                0.26f + 0.024f * Math.abs(swing),
+                0.135f + 0.014f * Math.abs(swing),
                 0.03f,
-                0.28f + 0.14f * swing,
+                0.24f + 0.12f * swing,
                 0.44f,
                 0.36f,
-                -0.66f - 0.38f * swing,
+                -0.55f - 0.32f * swing,
                 -0.12f,
                 -0.18f,
                 0.28f,

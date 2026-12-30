@@ -142,17 +142,17 @@ public final class ShadowDaggerHeldView {
     }
 
     private static RigPose sprintPose(Snapshot snap, boolean reduced) {
-        // Low-slung shadow-assassin sprint: strong forward lean, main arm swept cleanly back-outward
+        // Low-slung shadow-assassin sprint: slight forward lean, main arm swept cleanly back-outward
         // (mainZ = +0.46) with reverse-grip curved blade trailing cleanly outside the cloak & leg.
         float runWave = reduced ? 0f : (float) Math.sin(snap.walkPos() * 0.6662f) * Math.min(1f, snap.walkSpeed());
         return new RigPose(
                 0.22f - runWave * 0.08f,
-                0.34f,
+                0.18f,
                 -0.02f,
-                0.76f + runWave * 0.14f,
+                0.60f + runWave * 0.12f,
                 0.26f,
                 0.46f,
-                -0.36f - runWave * 0.42f,
+                -0.32f - runWave * 0.36f,
                 -0.12f,
                 -0.24f,
                 0.48f,

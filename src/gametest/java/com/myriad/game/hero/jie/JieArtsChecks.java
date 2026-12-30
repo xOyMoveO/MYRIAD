@@ -4,6 +4,7 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.jie.JieState;
+import com.myriad.character.skills.jie.JieBlade;
 import com.myriad.game.hero.shuo.ShuoChecks;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -46,6 +47,12 @@ public final class JieArtsChecks {
                 h.assertTrue(FirstGroupSkills.spentPoints(data.getSkillLevels(),true)==20,"Eight branches at 20 points");
                 lanes.add(new Lane(p,ShuoChecks.target(h,at.add(0,0,i==4?4:3)),at));
             }
+            var whiff = lanes.getFirst().p;
+            whiff.setYRot(180);
+            JieBlade.swing(whiff);
+            h.assertTrue(!whiff.isSwinging() && JieBlade.remaining(whiff) == JieBlade.total(whiff),
+                    "An empty scythe arc spends its full recovery without broadcasting a swing");
+            whiff.setYRot(0);
             boolean[] done={false};
             for(int n=1;n<=100;n++) {
                 int tick=n;
@@ -78,13 +85,13 @@ public final class JieArtsChecks {
             if(tick==14 && i==1)target.setPos(lane.origin.add(0,0,8));
             if(tick==16) SkillSystem.cast(p,2);
         }
-        if(i==3 && tick==7) com.myriad.character.skills.jie.JieBlade.swing(p);
-        if(i==2 && tick==7) com.myriad.character.skills.jie.JieBlade.swing(p);
+        if(i==3 && tick==7) JieBlade.swing(p);
+        if(i==2 && tick==7) JieBlade.swing(p);
         if(i==3 && tick==12) SkillSystem.cast(p,3);
         if(tick==10 && i==4) SkillSystem.cast(p,1);
         if(tick==20 && i==4) SkillSystem.cast(p,0);
         if(tick==11 && (i==5 || i==6))SkillSystem.cast(p,2);
-        if(i==6 && tick==26) com.myriad.character.skills.jie.JieBlade.swing(p);
+        if(i==6 && tick==26) JieBlade.swing(p);
         if(tick==14 && i==7) {
             d.setCooldown("jie_ruxi",200);
             AbilityRuntime.onHeroKilled(p,other);
@@ -93,7 +100,7 @@ public final class JieArtsChecks {
         if(i==7 && tick==20) SkillSystem.cast(p,0);
         if(i==7 && tick==26) {
             h.assertTrue(d.getBuff("jie_hook_recast")>0,"MoonHook pins Moon Wedge recast");
-            com.myriad.character.skills.jie.JieBlade.swing(p);
+            JieBlade.swing(p);
             SkillSystem.cast(p,0);
         }
         if(i==7 && tick==28) {

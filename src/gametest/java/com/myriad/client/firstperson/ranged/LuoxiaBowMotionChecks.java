@@ -184,7 +184,7 @@ public final class LuoxiaBowMotionChecks {
         }
         var sprintRig = LuoxiaBowHeldView.sampleRig(sprintSnap, 0f, 0f, false);
         var aimRig = LuoxiaBowHeldView.sampleRig(prev, 0f, 0f, false);
-        a.assertTrue(sprintRig.bodyPitch() > idleRig.bodyPitch() + 0.15f,
+        a.assertTrue(sprintRig.bodyPitch() > idleRig.bodyPitch() + 0.05f && sprintRig.bodyPitch() < 0.15f,
                 "Third-person sprint leans forward cleanly");
         a.assertTrue(aimRig.bodyYaw() < -0.32f && aimRig.bodyYaw() > -0.56f && aimRig.mainX() < -1.35f,
                 "Third-person full draw enters balanced side-stance without over-twisting waist");

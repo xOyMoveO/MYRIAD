@@ -196,7 +196,9 @@ public final class OperaMotionChecks {
         checkRigFinite(a, rWeiSprint, "TP wei sprint");
 
         // Sprint must sweep main arm backward (mainX > 0.3) and pitch body forward.
-        a.assertTrue(rZuoSprint.mainX() > 0.35f && rZuoSprint.bodyPitch() > rZuoIdle.bodyPitch() + 0.15f,
+        a.assertTrue(rZuoSprint.mainX() > 0.35f && rZuoSprint.bodyPitch() > rZuoIdle.bodyPitch() + 0.06f
+                        && rZuoSprint.bodyPitch() < 0.16f && rWeiSprint.bodyPitch() > rZuoSprint.bodyPitch()
+                        && rWeiSprint.bodyPitch() < 0.20f,
                 "TP zuo sprint sweeps arm back & leans forward");
         a.assertTrue(rWeiSprint.mainX() > 0.35f && rWeiSprint.offX() > 0.35f,
                 "TP wei sprint sweeps both blades back");

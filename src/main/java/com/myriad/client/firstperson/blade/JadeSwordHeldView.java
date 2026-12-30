@@ -110,18 +110,18 @@ public final class JadeSwordHeldView {
                 -0.08f,
                 0.08f);
 
-        // 2. Fleet swordmaster sprint: forward lean (+0.26), sword hand swept cleanly back-outward
-        //    (mainX = +0.62, mainZ = +0.36, wristPitch = +2.34, wristYaw = +0.42) trailing the blade
+        // 2. Fleet swordmaster sprint: forward lean, sword hand swept cleanly back-outward
+        //    (mainX = +0.52, mainZ = +0.36, wristPitch = +2.34, wristYaw = +0.42) trailing the blade
         //    gracefully back-outward without crossing wristPitch = 0; offhand swings briskly in balance.
         float runWave = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 0.30f - runWave * 0.09f,
-                0.26f,
+                0.115f,
                 -0.02f,
-                0.62f + runWave * 0.14f,
+                0.52f + runWave * 0.12f,
                 0.28f,
                 0.36f,
-                -0.94f - runWave * 0.36f,
+                -0.66f - runWave * 0.32f,
                 -0.10f,
                 -0.18f,
                 0.34f,

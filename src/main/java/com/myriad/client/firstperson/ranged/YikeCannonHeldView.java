@@ -159,18 +159,18 @@ public final class YikeCannonHeldView {
                 0.16f,
                 0.10f);
 
-        // 2. Fleet gunner sprint: crisp athletic lean (+0.24), main arm holds Hong Lie low-forward
+        // 2. Fleet gunner sprint: crisp athletic lean, main arm holds Hong Lie low-forward
         //    outside the right hip with barrel canted outward-forward clear of leg, arm, and shoulder;
         //    offhand pumps dynamically.
         float runWave = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 -0.16f - runWave * 0.06f,
-                0.24f,
+                0.135f,
                 -0.02f,
-                -0.46f + runWave * 0.14f,
+                -0.46f + runWave * 0.10f,
                 0.18f,
                 0.28f,
-                -0.84f - runWave * 0.36f,
+                -0.63f - runWave * 0.32f,
                 -0.08f,
                 -0.20f,
                 0.28f,

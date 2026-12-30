@@ -1,6 +1,6 @@
 package com.myriad.client;
 
-import com.myriad.MyriadClient;
+import com.myriad.client.platform.AttackInput;
 import com.myriad.character.CharacterActions;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
@@ -415,7 +415,8 @@ final class FenjuePoseCapture {
             f.setAccessible(true);
             f.setInt(mc.player, 200);
         } catch (ReflectiveOperationException ignored) {}
-        MyriadClient.attack(true);
+        // Authored transition sample, independent of the ray target in this camera setup.
+        FlameDaoView.onAttack(new AttackInput());
     }
 
     private static void recordBasicCombo(ClientGameTestContext client, TestServerContext server,

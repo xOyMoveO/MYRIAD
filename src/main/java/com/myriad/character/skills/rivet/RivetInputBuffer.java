@@ -280,10 +280,13 @@ public final class RivetInputBuffer {
             var target = findBasicFollowupTarget(player);
             REPLAYING.set(true);
             try {
-                if (target != null) player.attack(target);
-                else player.resetAttackStrengthTicker();
-                player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,
-                        player.getMainHandItem().getAttackAnimation(), true);
+                if (target != null) {
+                    player.attack(target);
+                    player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,
+                            player.getMainHandItem().getAttackAnimation(), true);
+                } else {
+                    player.resetAttackStrengthTicker();
+                }
             } finally {
                 REPLAYING.set(false);
             }
