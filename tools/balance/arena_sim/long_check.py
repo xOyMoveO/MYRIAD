@@ -1,7 +1,6 @@
 """Full-duration simulated checks, separate from all control archives and tuning seeds."""
 
 import json
-import sys
 from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import Path
@@ -64,12 +63,14 @@ class Full(Team):
             )
 
 
-def trial(arm, row):
+def trial(arm, row, simultaneous=False):
+    if simultaneous:
+        from same_tick import SameTick
     g = build(
         row,
         life=825 if arm.startswith("825") else 550,
         native=arm == "native",
-        factory=Full,
+        factory=SameTick if simultaneous else Full,
         screen=True,
     )
     g.controlled = (
@@ -79,6 +80,8 @@ def trial(arm, row):
         if arm.startswith("new-")
         else (0, 1)
     )
+    if simultaneous:
+        g.prepare_routes(row[-1])
     stats = g.run()
     if stats.get("guard_last_hit", 0):
         raise ValueError("support farm")
@@ -162,7 +165,7 @@ def aggregate(rows):
         }
 
 
-def run(out):
+def run(out, simultaneous=False):
     out.mkdir(exist_ok=False, parents=True)
     schedule = list(cases(STYLES, range(4), (47021, 48312)))
     rows = []
@@ -177,7 +180,7 @@ def run(out):
                     "draft": r[2],
                     "seed": r[3],
                     "swap": int(r[4]),
-                    **trial(arm, r),
+                    **trial(arm, r, simultaneous),
                 }
                 rows.append(row)
                 print(json.dumps(row), file=f, flush=True)
@@ -207,11 +210,15 @@ def run(out):
     (out / "plan.json").write_text(
         json.dumps(
             {
+                "simultaneous": simultaneous,
                 "sources": signature()
                 | {
-                    "long_check.py": sha256(
-                        (ROOT / "long_check.py").read_bytes()
-                    ).hexdigest()
+                    k: sha256((ROOT / k).read_bytes()).hexdigest()
+                    for k in (
+                        ["long_check.py", "same_tick.py"]
+                        if simultaneous
+                        else ["long_check.py"]
+                    )
                 },
                 "groups": len(schedule),
                 "arms": ARMS,
@@ -223,4 +230,10 @@ def run(out):
 
 
 if __name__ == "__main__":
-    run(Path(sys.argv[1]))
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--simultaneous", action="store_true")
+    args = parser.parse_args()
+    run(args.output, args.simultaneous)
