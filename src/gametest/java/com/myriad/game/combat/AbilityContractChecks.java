@@ -12,6 +12,7 @@ import com.myriad.combat.*;
 import com.myriad.player.*;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -202,6 +203,8 @@ public final class AbilityContractChecks {
             @Override public void send(net.minecraft.network.protocol.Packet<?> packet){}
         };
         p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());p.setNoGravity(true);f.origin=Vec3.atBottomCenterOf(at.above());p.setPos(f.origin);p.setYRot(0);p.setXRot(0);
+        // Manually ticked casters skip addNewPlayer, which normally seeds packet movement tracking.
+        p.setLastSectionPos(SectionPos.of(p));
         String role=index==14||index==15||index==16?"yingxiao":index==17?"tianxing":"lingyuan";
         int node=index==25?5:index==12||index==14?4:index==15||index==16?2:3;
         var d=PlayerDataProvider.get(p);d.setCharacterId(role);d.setMana(700);d.setSkillLevel(FirstGroupSkills.node(role,1).getId(),1);

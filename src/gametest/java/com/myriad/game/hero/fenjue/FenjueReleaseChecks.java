@@ -13,6 +13,7 @@ import com.myriad.character.skills.fenjue.vfx.FlameStepVfx;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -137,6 +138,7 @@ public final class FenjueReleaseChecks {
         p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());p.setNoGravity(true);var origin=Vec3.atBottomCenterOf(floor.above());p.setPos(origin);p.setYRot(0);p.setXRot(step(index)?89:0);
         // The caster is advanced explicitly below. Register only a passive observer, otherwise
         // the real PlayerTick event and the fixture would both advance the same dash in one tick.
+        p.setLastSectionPos(SectionPos.of(p));
         var viewer=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);
         var viewerConnection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         new io.netty.channel.embedded.EmbeddedChannel(viewerConnection);
