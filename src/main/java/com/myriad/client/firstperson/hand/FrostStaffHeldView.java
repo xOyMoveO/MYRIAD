@@ -109,12 +109,12 @@ public final class FrostStaffHeldView {
         float runWave = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 0.24f - runWave * 0.08f,
-                0.24f,
+                0.11f,
                 -0.02f,
-                -0.26f + runWave * 0.14f,
+                -0.26f + runWave * 0.10f,
                 0.26f,
                 0.36f,
-                -0.76f - runWave * 0.34f,
+                -0.56f - runWave * 0.29f,
                 -0.12f,
                 -0.20f,
                 0.30f,

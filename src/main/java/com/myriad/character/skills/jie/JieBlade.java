@@ -82,6 +82,11 @@ public final class JieBlade {
             var delta = t.position().subtract(origin).multiply(1, 0, 1);
             return delta.lengthSqr() > reach * reach || delta.lengthSqr() > .001 && delta.normalize().dot(facing) < limit;
         });
+        // Recovery, combo progression and reveal are already committed. Only an actual cut needs a pose.
+        if (candidates.isEmpty()) {
+            PlayerDataProvider.syncToClient(p);
+            return;
+        }
         candidates.sort(Comparator.<LivingEntity>comparingDouble(t ->
                 -t.position().subtract(origin).multiply(1, 0, 1).normalize().dot(facing)).thenComparingDouble(t -> t.distanceToSqr(p)));
         p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), true);

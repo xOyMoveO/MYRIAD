@@ -8,6 +8,7 @@ import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.character.skills.fenjue.EmberBurnSkill;
 import com.myriad.client.hud.CombatHudState;
 import com.myriad.client.firstperson.heavy.FlameDaoView;
+import com.myriad.client.firstperson.heavy.FlameDaoPoseTracker;
 import com.myriad.game.arena.JiarenManager;
 import com.myriad.MyriadClient;
 import net.minecraft.world.InteractionHand;
@@ -142,15 +143,20 @@ public final class FenjueClientChecks implements FabricClientGameTest {
             float hp = server.computeOnServer(mc -> JiarenManager.hp(dummy));
             if (hp >= JiarenManager.MAX_HP) throw new AssertionError("No damage on confirmed cleave");
             server.runOnServer(mc -> mc.overworld().getEntity(dummy).setPos(origin.add(4, 0, 7)));
-            client.waitFor(mc -> !(mc.hitResult instanceof EntityHitResult)
+            client.waitFor(mc -> mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.MISS
                     && mc.player.getAttackStrengthScale(.5f) >= 1, 40);
-            client.runOnClient(mc -> {
-                if (MyriadClient.attack(true).isCanceled()) throw new AssertionError("Whiff rejected");
-            });
-            client.waitTicks(4);
-            if (client.computeOnClient(mc -> FlameDaoView.currentCutConfirmed())
-                    || server.computeOnServer(mc -> JiarenManager.hp(dummy)) != hp)
-                throw new AssertionError("Out-of-range swing inherited the last contact");
+            for (int tick = 0; tick < 8; tick++) {
+                client.runOnClient(mc -> {
+                    var input = MyriadClient.attack(true);
+                    if (!input.isCanceled() || input.shouldSwingHand() || mc.player.isSwinging()
+                            || FlameDaoPoseTracker.getOrCreate(mc.player.getId())
+                                    .sample(mc.player.tickCount, false, false).active())
+                        throw new AssertionError("Air click after a hit started another cut");
+                });
+                client.waitTicks(1);
+            }
+            if (server.computeOnServer(mc -> JiarenManager.hp(dummy)) != hp)
+                throw new AssertionError("Empty attacks damaged the out-of-range target");
             client.takeScreenshot("fenjue-whiff");
             System.out.println("[MYRIAD-FENJUE-CLIENT] confirmed hit HP=" + hp + ", whiff HP unchanged");
             client.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));

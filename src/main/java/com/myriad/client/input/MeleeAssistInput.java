@@ -73,8 +73,8 @@ public final class MeleeAssistInput {
         }
         if (whiffReady(player.tickCount, lastWhiffTick)) {
             lastWhiffTick = player.tickCount;
+            // Keep the existing combat reveal cadence independent of animation and recovery.
             Packets.sendToServer(new BasicAttackPayload(-1));
-            player.swing(InteractionHand.MAIN_HAND, weapon.getAttackAnimation(), false);
         }
         return true;
     }

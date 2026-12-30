@@ -102,12 +102,12 @@ public final class SpiritBellHeldView {
         // Aerodynamic glide sprint: torso leans forward, bell arm swept cleanly back & outward with trailing pendulum.
         RigPose sprint = new RigPose(
                 0.12f - runWave * 0.08f,
-                0.28f,
+                0.12f,
                 -0.03f,
-                0.28f + runWave * 0.16f,
+                0.22f + runWave * 0.12f,
                 0.16f,
                 0.56f,
-                -0.72f - runWave * 0.34f,
+                -0.54f - runWave * 0.30f,
                 -0.20f,
                 -0.36f,
                 0.24f,

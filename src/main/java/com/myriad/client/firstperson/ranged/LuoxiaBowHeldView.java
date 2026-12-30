@@ -119,17 +119,17 @@ public final class LuoxiaBowHeldView {
                 -0.18f,
                 0.30f);
 
-        // 2. Fleet ranger sprint: crisp forward lean (+0.26), bow arm swept back-outward trailing
+        // 2. Fleet ranger sprint: crisp forward lean, bow arm swept back-outward trailing
         //    the bow smoothly along the wind clear of legs and quiver/cloak; offhand pumps naturally.
         float runWave = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 -0.24f - runWave * 0.08f,
-                0.26f,
+                0.115f,
                 -0.02f,
-                0.42f + runWave * 0.14f,
+                0.36f + runWave * 0.12f,
                 0.28f,
                 0.38f,
-                -0.88f - runWave * 0.36f,
+                -0.62f - runWave * 0.32f,
                 -0.10f,
                 -0.22f,
                 0.30f,

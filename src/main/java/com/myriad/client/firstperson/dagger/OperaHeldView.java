@@ -92,9 +92,9 @@ public final class OperaHeldView {
             0f);
 
     private static final RigPose ZUO_SPRINT = new RigPose(
-            0.12f, 0.34f, 0.02f,
-            0.86f, 0.28f, 0.40f,
-            -0.62f, -0.14f, -0.22f,
+            0.12f, 0.14f, 0.02f,
+            0.60f, 0.28f, 0.40f,
+            -0.53f, -0.14f, -0.22f,
             0.0f,
             2.42f, 0.08f, 0.38f,
             0f, 0f, 0f,
@@ -112,9 +112,9 @@ public final class OperaHeldView {
             0f);
 
     private static final RigPose WEI_SPRINT = new RigPose(
-            0.08f, 0.38f, 0.0f,
-            0.88f, 0.32f, 0.44f,
-            0.82f, -0.32f, -0.44f,
+            0.08f, 0.175f, 0.0f,
+            0.65f, 0.32f, 0.44f,
+            0.59f, -0.32f, -0.44f,
             0.0f,
             2.46f, 0.12f, 0.34f,
             2.52f, -0.12f, -0.34f,

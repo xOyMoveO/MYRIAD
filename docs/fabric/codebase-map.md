@@ -50,7 +50,7 @@
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
 | `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
-| `client/firstperson/` | [第一人称公共运动学](../adr/0009-first-person-weapon-kinematics.md)、握点与镜像。听虚·界查 `JieView`，殷蛰查 `QianyaView` |
+| `client/firstperson/` | [第一人称公共运动学](../adr/0009-first-person-weapon-kinematics.md)、握点与镜像。地面步幅与第三人称持械分派见 `WeaponBodyPose`。听虚·界查 `JieView`，殷蛰查 `QianyaView` |
 | `client/firstperson/blade/` | 刀剑动作。凌渊查 `JadeSwordView`；居合·朔一三人称带鞘/出鞘运动学、实时三轴镜头反馈、双态机制检视、12 px 腰枢轴骨骼绑定、腰焊佩鞘与拳心持刀查 `ShuoBladeCamera`、`ShuoBladePoseTracker`、`ShuoMotion`、`ShuoRig`、`ShuoView`、`ShuoHeldView`、`ShuoHeldLight`（`ShuoBladeMotionChecks`，`ShuoSheathedGripChecks` / `ShuoScabbardChecks` / `ShuoBladeFollowChecks` 保留兼容）；天刑一三人称共享姿态与持握查 `ThunderBladePoseTracker`、`ThunderBladeKinematics`、`ThunderBladeView`、`ThunderBladeHeldView`（`ThunderBladeMotionChecks`，旧原型 `TianxingSwordPrototype` 保留兼容）；赤霄一三人称重刀运动学、世界镜头反馈与 12 px 骨骼持刀查 `WarBladeCamera`、`WarBladePoseTracker`、`WarBladeKinematics`、`WarBladeHeldView`、`WarBladeView`（`WarBladeMotionChecks`，旧入口 `WarSpiritHandView` 保留兼容路由） |
 | `client/firstperson/dagger/` | 夜影一三人称共享姿态与持握查 `ShadowDaggerPoseTracker`、`ShadowDaggerKinematics`、`ShadowDaggerView`、`ShadowDaggerHeldView`（`ShadowDaggerMotionChecks`）；渡卫·岑渡量潮枪一三人称奔跑低持、实时世界镜头反馈、全技能姿态、12 px 精确腰枢双持骨骼与披风绳穗联动及 F5 检视查 `CenduSpearCamera`、`CenduSpearPrototype`、`CenduSpearContact`、`CenduMotion`、`CenduSpearView`、`CenduHeldView`、`CenduDetails`（`CenduSpearMotionChecks`，`CenduSpearViewChecks` 与 `CenduGripChecks` 保留兼容）；另查双生 `OperaView` |
 | `client/firstperson/heavy/` | 重武与长兵。铆钉查 `RivetWeaponView`；焚诀一三人称重刀奔跑低持、实时镜头反馈、12 px 腰部骨骼持刀与炉铠装饰联动查 `FlameDaoCamera`、`FlameDaoPoseTracker`、`FlameDaoView`、`FlameHeldView`（`FlameDaoMotionChecks`，旧 `FlameDaoMotion`/`FlameDaoRig`/`FlameDaoContact`/`FlameSlashMotion`/`FlameStepMotion`/`FlameSkillMotion` 保留兼容） |
@@ -73,13 +73,13 @@
 | `game/balance/` | 伤害、成长、经济与阵容受压。查 `RosterPressureChecks`、`PressureTrial`、`PressureRotation` |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 按定位或批次归组的专项与阵容回归。`casters/QingluoPressureChecks` 在 `qingluo_zone_ult` 内比较持续集火和借命透支，`game/balance/QingluoPressure` 比较 12、20 级同预算的 40 组受压场景 |
-| `client/` | 客户端检查与渲染烟测。查 `MyriadClientChecks`、`BattleSevenClientChecks`、`TowerHudCapture`、`InteractionCapture` 和各角色 `*VfxCapture` |
+| `client/` | 客户端检查与渲染烟测。全员跑姿与对空攻击采样查 `RosterMotionCapture`。另查 `MyriadClientChecks`、`BattleSevenClientChecks`、`TowerHudCapture`、`InteractionCapture` 和各角色 `*VfxCapture` |
 | `client/gui/polish/` | 面板、主题与异步操作检查。控件样张见上级目录 `PanelGallery` |
 | `client/gui/lobby/` | AI 席位编辑与图鉴检查，查 `AiEditorCapture`、`ArchiveDiagramChecks`。大厅展示首帧与换角见 `LobbyModelChecks` |
 | `client/hud/` | `XpArcChecks` 核对经验弧批处理的顶点、颜色和绘制次序 |
 | `client/audio/` | `PanelAudioChecks` 核对显式界面声音路由、优先级和去重 |
 | `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（WorldLibraryChecks） |
-| `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查（听虚·界一三人称 30/60/120 fps 运动学、连续性、镜像与顿挫围栏见 `JieMotionChecks`） |
+| `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查。长矛双掌净空查 `CenduGripChecks`，听虚·界一三人称 30/60/120 fps 运动学、连续性、镜像与顿挫围栏见 `JieMotionChecks` |
 | `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |
 
 ---

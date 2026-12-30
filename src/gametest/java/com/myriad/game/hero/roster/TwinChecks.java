@@ -63,6 +63,21 @@ public final class TwinChecks {
         }
     }
     public static void relay(GameTestHelper h) {
+        run(h, s -> {
+            s.wei = true;
+            s.p.setXRot(-80f);
+            s.attack.start();
+            double recovery = s.attack.wei.remaining;
+            h.assertTrue(recovery > 0 && !s.p.isSwinging() && s.attack.wei.count == 0,
+                    "Empty Hu Wei slash keeps recovery without a swing or a hit");
+            s.attack.start();
+            h.assertTrue(s.attack.wei.remaining == recovery && !s.p.isSwinging(),
+                    "Repeated empty input cannot restart a slash");
+            s.wei = false;
+            s.attack.start();
+            h.assertTrue(s.attack.darts.size() == 1 && s.p.isSwinging(),
+                    "Hu Zuo still throws a dart without a selected target");
+        });
         double[] distances={10,10.001,25,25.001,40,40.001};
         int[] ticks={3,5,5,16,16,50},cd={40,80,80,140,140,240};
         for (int i=0;i<ticks.length;i++) {

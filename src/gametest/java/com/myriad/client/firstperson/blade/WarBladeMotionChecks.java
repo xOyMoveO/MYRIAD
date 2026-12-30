@@ -232,7 +232,7 @@ public final class WarBladeMotionChecks {
         Snapshot sprintS = sprintT.sample(0.0, true, false);
         for (int i = 1; i <= 20; i++) sprintS = sprintT.sample(i * 0.5, true, false);
         RigPose sprintRig = WarBladeHeldView.sampleRig(sprintS, false);
-        a.assertTrue(sprintRig.bodyPitch() > idleRig.bodyPitch() + 0.18f, "TP sprint has clear forward lean");
+        a.assertTrue(sprintRig.bodyPitch() > idleRig.bodyPitch() + 0.08f && sprintRig.bodyPitch() < 0.18f, "TP sprint has clear forward lean");
         a.assertTrue(sprintRig.mainX() > idleRig.mainX() + 0.70f, "TP sprint sweeps sword arm cleanly backward");
 
         Track eaT = new Track();

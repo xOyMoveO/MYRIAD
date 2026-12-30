@@ -42,6 +42,9 @@ import org.joml.Vector3f;
  * </ul>
  */
 public final class CenduHeldView {
+    private static final float SPEAR_SCALE = 0.94f;
+    // Model pixels relative to (8, 8, 8). Keep the whole forward fist below the neck at Y=15.875.
+    private static final float FRONT_LIMIT = (11.5f - 8f) / 16f;
     public static final float PELVIS_YAW_FOLLOW = 0.78f;
     public static final float MIN_CLOAK_PITCH = 0.11f;
     public static final float MAX_CORD_PITCH = -0.18f;
@@ -125,15 +128,15 @@ public final class CenduHeldView {
         // spear angled forward-low along right flank clear of torso, thighs and ground.
         RigPose sprint = new RigPose(
                 0.30f - 0.05f * sprintSway,
-                0.25f + 0.025f * Math.abs(sprintSway),
+                0.125f + 0.013f * Math.abs(sprintSway),
                 0.025f,
-                -0.10f + 0.14f * sprintSway,
+                -0.14f + 0.10f * sprintSway,
                 0.16f,
                 0.26f,
-                -0.88f - 0.12f * sprintSway,
+                -0.86f - 0.09f * sprintSway,
                 0.44f,
                 -0.10f,
-                0.10f,
+                0.06f,
                 0.04f,
                 0.0f);
 
@@ -171,8 +174,8 @@ public final class CenduHeldView {
                     0.26f, 0.22f, 0.0f);
             case CHARGE -> new RigPose(
                     0.66f, 0.14f, 0.02f,
-                    0.24f, 0.24f, 0.28f,
-                    -1.18f, 0.48f, -0.08f,
+                    0.10f, 0.24f, 0.18f,
+                    -1.18f, 0.52f, -0.08f,
                     0.34f, 0.08f, 0.0f);
             case SEND -> new RigPose(
                     0.60f, 0.24f, 0.03f,
@@ -393,11 +396,17 @@ public final class CenduHeldView {
     }
 
     public static Matrix4f grip(Vector3f rear, Vector3f front, boolean left, float slide, float spin) {
-        var axis = new Vector3f(front).sub(rear).normalize();
+        var axis = new Vector3f(front).sub(rear);
+        float span = axis.length() / SPEAR_SCALE;
+        // Center the two hands on the lower shaft. A short grip can slide up, a thrust feeds
+        // the spear forward. At wide spreads let the rear palm travel instead of crossing the guard.
+        float midpoint = -0.25f + 0.55f * slide;
+        float rearY = Math.min(midpoint - span * 0.5f, FRONT_LIMIT - span);
+        axis.normalize();
         var rot = new Quaternionf().rotationTo(new Vector3f(0, 1, 0), axis);
         if (left) rot.rotateY((float) Math.PI);
         if (Math.abs(spin) > 1e-4f) rot.rotateY(left ? -spin : spin);
-        return new Matrix4f().translation(rear).rotate(rot).scale(0.94f).translate(0, 0.29f - slide, 0);
+        return new Matrix4f().translation(rear).rotate(rot).scale(SPEAR_SCALE).translate(0, -rearY, 0);
     }
 
     public static Vector3f palm(PlayerModel model, AvatarRenderState s, HumanoidArm arm) {

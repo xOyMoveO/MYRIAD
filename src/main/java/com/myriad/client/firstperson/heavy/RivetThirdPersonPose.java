@@ -79,7 +79,7 @@ public final class RivetThirdPersonPose {
     public static final KeyPose BRACE_STRUT   = key(-.18f,.30f,-.52f,-.94f,-.10f,-.32f,.18f,.16f,-.97f,.08f,.14f,-.06f, .20f);
     public static final KeyPose PROTOCOL_SLAM = key(-.10f,.56f,-.56f,-.04f, .52f,-.85f,.00f,.85f, .52f,-.06f,.40f, .00f, .78f);
     public static final KeyPose REST        = key(-.24f,  .44f, -.48f, -.82f, -.44f, -.36f,  .15f,  .25f, -.95f,  .14f,  .04f,  .00f,  .00f);
-    public static final KeyPose SPRINT      = key(-.26f,  .54f, -.42f, -.86f, -.24f, -.45f,  .15f,  .35f, -.92f,  .22f,  .22f, -.05f,  .00f);
+    public static final KeyPose SPRINT      = key(-.26f,  .51f, -.44f, -.86f, -.24f, -.45f,  .15f,  .35f, -.92f,  .20f,  .14f, -.03f,  .00f);
     // Cut 0: Right -> Left horizontal sweep
     private static final KeyPose C0_READY   = key(-.58f,  .26f, -.22f, -.88f, -.34f,  .34f,  .35f,  .15f, -.92f,  .64f,  .08f, -.08f, -.55f);
     private static final KeyPose C0_MID     = key(-.08f,  .32f, -.62f, -.08f, -.06f, -.99f,  .96f,  .18f, -.20f,  .00f,  .15f,  .03f,  .25f);
@@ -108,6 +108,7 @@ public final class RivetThirdPersonPose {
         private double start, lift, sweep, guardEnd, settleDur, chainEnd;
         private KeyPose entry = REST;
         private float sprintBlend;
+        private float equipWeight = 1f;
         public double salutingUntil = Double.NEGATIVE_INFINITY;
         public double equipAt;
         public boolean victory;
@@ -155,7 +156,9 @@ public final class RivetThirdPersonPose {
             if (Double.isFinite(lastAge) && now > lastAge) {
                 float dt = (float) Math.min(2.0, now - lastAge);
                 float targetSprint = (sprinting && walkSpeed > 0.12f && !active(now)) ? 1f : 0f;
-                sprintBlend += (targetSprint - sprintBlend) * Math.min(1f, dt * 0.25f);
+                sprintBlend += (targetSprint - sprintBlend) * (float) -Math.expm1(-0.32 * dt);
+                // Once the hammer has lowered into the run, stopping must not replay the equip flourish.
+                equipWeight = Math.min(equipWeight, 1f - smooth(sprintBlend * 1.25f));
             }
             if (active(now)) {
                 lastEvaluated = sampleCombatOrRest(now, walkPos, walkSpeed, sprintBlend);
@@ -189,7 +192,7 @@ public final class RivetThirdPersonPose {
                     double equip = (now - equipAt) / 28.0;
                     if (equip > 0.0 && equip < 1.0) {
                         float w = (float) Math.sin(Math.PI * equip);
-                        base = base.lerp(PICK, 0.72f * smooth(w));
+                        base = base.lerp(PICK, 0.72f * smooth(w) * equipWeight);
                     }
                 }
             }

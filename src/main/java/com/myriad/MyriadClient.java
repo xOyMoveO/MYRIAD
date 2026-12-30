@@ -228,12 +228,15 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         Minecraft mc = Minecraft.getInstance();
         event.setMeleeAssist(allowMeleeAssist && !event.isCanceled()
                 && com.myriad.client.input.MeleeAssistInput.shouldAssist(mc));
-        predictAttack(event);
-        if (event.isMeleeAssist()) {
-            com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
-        } else if (!event.isCanceled() && com.myriad.client.input.MeleeAssistInput.consumeCombatAirWhiff(mc)) {
+        if (event.isCanceled()) return event;
+        // Resolve assists before treating a ray miss as air. No weapon or vanilla swing may start on air.
+        if (!event.isMeleeAssist() && com.myriad.client.input.MeleeAssistInput.consumeCombatAirWhiff(mc)) {
+            event.setSwingHand(false);
             event.setCanceled(true);
+            return event;
         }
+        predictAttack(event);
+        if (event.isMeleeAssist()) com.myriad.client.input.MeleeAssistInput.send(mc.player, false);
         return event;
     }
 

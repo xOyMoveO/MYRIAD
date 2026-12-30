@@ -131,18 +131,18 @@ public final class WarBladeHeldView {
                 0.24f,
                 0.08f);
 
-        // 2. Heavy vanguard charge sprint: crisp forward lean (+0.30), heavy dao swept cleanly
-        //    back-outward (mainX = +0.54, mainY = +0.36, mainZ = +0.46, wristPitch = +2.02)
+        // 2. Heavy vanguard charge sprint: crisp forward lean, heavy dao swept cleanly
+        //    back-outward (mainX = +0.46, mainY = +0.36, mainZ = +0.46, wristPitch = +2.02)
         //    trailing clear of ground, thigh, tassets and dorsal war banner; offhand drives with stride.
         float runWave = reduced ? 0f : (float) Math.sin(walkPos * 0.6662f) * Math.min(1f, walkSpeed);
         RigPose sprint = new RigPose(
                 0.28f - runWave * 0.08f,
-                0.30f,
+                0.155f,
                 -0.02f,
-                0.54f + runWave * 0.10f,
+                0.46f + runWave * 0.09f,
                 0.36f,
                 0.46f,
-                -0.96f - runWave * 0.38f,
+                -0.73f - runWave * 0.32f,
                 -0.14f,
                 -0.24f,
                 0.34f,

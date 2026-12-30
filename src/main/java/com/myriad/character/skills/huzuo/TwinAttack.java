@@ -47,11 +47,8 @@ final class TwinAttack {
         boolean hidden=s.ambush>s.now();
         com.myriad.combat.BasicAttackSystem.released(s.p);
         s.reveal();
-        s.p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,s.p.getMainHandItem().getAttackAnimation(),false);
-        Move basicMove = third ? Move.FINAL : (r.count == 1 ? Move.SECOND : Move.FIRST);
-        WeaponPosePayload.play(s.p, basicMove, third ? 13 : 10);
-        s.cue(s.wei?(third?"cross":"blade"):"dart",s.p.position(),s.wei?(third?.58f:.46f):(third?.52f:.44f),third?.96f:1f);
         if (!s.wei) {
+            present(r);
             darts.add(new Dart(third));
             return;
         }
@@ -62,21 +59,30 @@ final class TwinAttack {
                 s.arrival=0;
                 double reach=Math.min(s.enhanced?3:2,s.p.distanceTo(target)-1);
                 if (reach>.1) {
-                    s.context(2).actionDash(s.forward().scale(reach),3,.15,(t,b)->{},()->slash(hidden,third),false,true);
+                    present(r);
+                    s.context(2).actionDash(s.forward().scale(reach),3,.15,(t,b)->{},()->slash(hidden,third,true),false,true);
                     return;
                 }
             }
         }
-        slash(hidden,third);
+        slash(hidden,third,false);
     }
-    void slash(boolean hidden,boolean third) {
+    private void present(Rhythm rhythm) {
+        boolean third = rhythm.count == 2;
+        s.p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,s.p.getMainHandItem().getAttackAnimation(),false);
+        Move basicMove = third ? Move.FINAL : (rhythm.count == 1 ? Move.SECOND : Move.FIRST);
+        WeaponPosePayload.play(s.p, basicMove, third ? 13 : 10);
+        s.cue(s.wei?(third?"cross":"blade"):"dart",s.p.position(),s.wei?(third?.58f:.46f):(third?.52f:.44f),third?.96f:1f);
+    }
+    private void slash(boolean hidden,boolean third,boolean dashed) {
         if (!s.wei || s.data.getBuff("g1_stun")>0) return;
         var c=s.context(3);
         var from=s.p.getEyePosition();
         var path=ProjectileBasicAttack.clip(s.p,from,from.add(s.p.getLookAngle().scale(3)));
         var hit=ProjectileBasicAttack.firstAssistedHit(path,path.candidates(.45,t->true),.45,3);
-        AbilityVisuals.arc(c,s.p.position(),3,third?125:80);
         if (hit==null) return;
+        if (!dashed) present(wei);
+        AbilityVisuals.arc(c,s.p.position(),3,third?125:80);
         var t=hit.target();
         boolean back=c.behind(t);
         double scale=third?1.25:.95;
