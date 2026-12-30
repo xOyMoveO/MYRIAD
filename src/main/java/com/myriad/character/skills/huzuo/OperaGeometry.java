@@ -1,78 +1,233 @@
 package com.myriad.character.skills.huzuo;
 
-import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityMeshBuilder;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
+import com.myriad.character.ability.RosterProjectileModels;
 import com.myriad.network.payload.AbilityVfxPayload;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.world.phys.Vec3;
+
 import static com.myriad.character.ability.AbilityMeshBuilder.*;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
 import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
+/** Embroidered lines for Hu Zuo, crossing knife cuts for Hu Wei. Only the stage is an area warning. */
 public final class OperaGeometry {
-    private OperaGeometry() {}
-    private static final RosterProjectileModels MODELS=RosterProjectileModels.load("opera_mesh.json");
-    private static final int RED=0xF53525,TEAL=0x26D0C5,GOLD=0xFFCC68;
-    public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
-        var g=new AbilityMeshBuilder(p,age,reduced,240);
-        var parts=new ArrayList<Quad>();
-        Vec3 a=p.from(),b=p.to(),dir=direction(a,b),side=side(dir),up=side.cross(dir).normalize();
-        double r=p.radius(),t=g.progress;
-        double pulse=reduced?0:Math.sin((p.started()+age)*.19);
+    private static final RosterProjectileModels MODELS = RosterProjectileModels.load("opera_mesh.json");
+    private static final int RED=0xFF4328, JADE=0x39E6CC, GOLD=0xFFCB58, IVORY=0xFFF4D1;
+    private final AbilityMeshBuilder mesh;
+    private final AbilityVfxPayload p;
+    private final Vec3 a, b, f, side, up;
+    private final double r, t, clock;
+    private final int cell, step;
+    private final boolean low;
+
+    private OperaGeometry(AbilityVfxPayload recipe, float age, boolean reduced) {
+        p = recipe;
+        low = reduced;
+        mesh = new AbilityMeshBuilder(p, age, low, low ? 96 : 212);
+        a = p.from();
+        b = p.to();
+        f = direction(a,b);
+        side = side(f);
+        up = side.cross(f).normalize();
+        r = p.radius();
+        t = mesh.progress;
+        clock = (double)p.started() + age;
+        cell = low ? 0 : (int)(Math.floor(clock/2) % 4);
+        step = Math.min(3, (int)(t*4));
+    }
+
+    public static List<Quad> build(AbilityVfxPayload p, float age, boolean reduced) {
+        var g = new OperaGeometry(p, age, reduced);
+        return g.compose(age);
+    }
+
+    private List<Quad> compose(float age) {
         switch (p.kind()) {
             case FLIGHT -> {
-                if (age<1) MODELS.append(parts,"red_thread",a.lerp(b,age),dir,.51,OPERA_STEEL,1);
-                g.trail(a,b,.105,YIKE_HD_STREAM,RED,.85);
-                g.line(a,b,up,.025,GOLD,.86);
-                if (!reduced) g.plane(b,side,up,.13,.13,YIKE_HD_SPARK,GOLD,.69);
-            }
-            case BEAM,TRAIL,CHARGE,WALL -> {
-                if (p.personal()) {
-                    g.line(a,b,side,r*.42,p.variant()==0?RED:GOLD,.7);
-                    if (!reduced) g.plane(a.lerp(b,t),side,UP,.049,.049,YIKE_HD_SPARK,GOLD,.7);
-                    break;
+                Vec3 tip = a.lerp(b,Math.min(1,age));
+                int color = p.angle()==180 ? GOLD : RED;
+                Vec3 tail = a.subtract(f.scale(p.instance()>0 ? .56 : .28));
+                silk(tail,tip,side,r*.92,color,.94);
+                if (!low) silk(tail.add(up.scale(.055)),tip,up,r*.72,GOLD,.88);
+                if (age<1) {
+                    var body = new ArrayList<Quad>();
+                    MODELS.append(body,"red_thread",tip,f,.51,OPERA_STEEL,1);
+                    body.addAll(mesh.result());
+                    return body;
                 }
-                g.line(a,b,UP,Math.max(.024,r*.53),RED,.94);
-                g.trail(a,b,Math.max(.055,r),YIKE_HD_STREAM,p.kind()==TRAIL?TEAL:RED,.69);
-                if (!reduced) g.plane(a.lerp(b,t),side,up,.13,.13,YIKE_HD_SPARK,GOLD,.93);
             }
+            case BEAM, WALL -> thread();
+            case TRAIL -> {
+                // Each sample covers only the actual swept step. Do not predict through a wall.
+                boolean rope = p.variant()==4;
+                int color = rope ? RED : JADE;
+                double span = .22*(1-t);
+                silk(a,b,up,span,color,.86);
+                if (!low) {
+                    Vec3 offset = side.scale(.19);
+                    silk(a.add(offset),b.add(offset),side,span*.65,rope ? GOLD : IVORY,.76);
+                    flakes(a.lerp(b,.6),.19+t*.16,color);
+                }
+            }
+            case CHARGE -> {
+                boolean wei = p.angle()>=100;
+                double progress = (p.angle() % 100)/99;
+                Vec3 source = a.add(0,.84,0);
+                for (int sign : new int[]{-1,1}) {
+                    Vec3 wing = source.add(side.scale(sign*(.56-.27*progress)));
+                    silk(wing,source.add(f.scale(1.15)).add(side.scale(sign*.14)),up,.15,
+                            wei ? JADE : RED,.84);
+                }
+            }
+            case ARC -> slash();
             case PILLAR -> {
-                var top=b.add(0,.1*pulse,0);
-                String key=p.angle()==1?"opera_wei_mask":"opera_zuo_mask";
-                MODELS.appendOriented(parts,key,top,UP,X.yRot((float)(reduced?0:(p.started()+age)*.047)),1.42,OPERA_SILK,.98f);
-                g.ring(a,.67,.045,GOLD,.9);
-                g.trail(a,top,.075,YIKE_HD_STREAM,RED,.68);
+                var body = new ArrayList<Quad>();
+                boolean wei = p.angle()==1;
+                double bob = low ? 0 : .075*Math.sin(clock*.19);
+                Vec3 top = b.add(0,bob,0);
+                MODELS.appendOriented(body,wei ? "opera_wei_mask" : "opera_zuo_mask",top,UP,
+                        X.yRot((float)(low ? 0 : clock*.047 % (Math.PI*2))),1.42,OPERA_SILK,.98f);
+                trim(a,.67,.88);
+                silk(a,top,X,.11,wei ? JADE : RED,.82);
+                if (!low) silk(a,top,Z,.075,GOLD,.75);
+                body.addAll(mesh.result());
+                return body;
             }
-            case ARC -> {
-                double arc=Math.toRadians(p.angle()),start=Math.atan2(dir.z,dir.x)-arc*.5;
-                g.bladeArc(a,r,start,arc,.3,.11,TEAL,0xE7FAFF);
-                if (p.angle()>100) g.bladeArc(a.add(0,.3,0),r*.93,start+arc,-arc,.21,-.16,GOLD,RED);
-                if (!reduced) g.plane(a.add(dir.scale(r*.51)),side,dir,r*.71,r*.49,YIKE_HD_ARC,TEAL,.82);
-            }
-            case SEAL -> {
-                g.ring(a,r,.056,RED,.98);
-                g.decal(a.add(0,.02,0),r,YIKE_HD_RING,GOLD,.77);
-                if (p.variant()>=6) for (int i=0;i<4;i++) {
-                    Vec3 foot=circle(a,r,Math.PI*(.25+.5*i),0),top=foot.add(0,2.6,0);
-                    g.rod(foot,top,.062,GOLD,RED,0x6A1425,.85);
-                    if (!reduced) g.plane(top,side,UP,.23,.24,YIKE_HD_SPARK,GOLD,.72);
-                }
-            }
-            case BURST,SHIELD -> {
-                var at=a.add(0,.7,0);
-                g.ring(a,r*(.54+.46*t),.048,GOLD,.76);
-                g.plane(at,side,UP,r*.61,r*.61,YIKE_HD_IMPACT,RED,.76);
-                if (p.variant()==0 && r>=1 && !reduced) {
-                    for (int sign:new int[]{-1,1}) {
-                        var tip=at.add(sign*r*(1-t)*.52,.24,sign*.06);
-                        MODELS.appendOriented(parts,sign<0?"opera_wei_mask":"opera_zuo_mask",tip,UP,X,1.32,OPERA_SILK,g.fade);
-                    }
-                }
-                if (!reduced) g.sparks(at,r,TEAL);
-            }
-            default -> {}
+            case SEAL -> stage();
+            case BURST, SHIELD -> impact();
+            default -> { }
         }
-        parts.addAll(g.result());
-        return parts;
+        return mesh.result();
+    }
+
+    private void silk(Vec3 from, Vec3 to, Vec3 axis, double width, int tint, double alpha) {
+        double length = from.distanceTo(to);
+        if (length<.01 || width<.002) return;
+        mesh.frame(from.lerp(to,.5),direction(from,to),axis,length*.5,width,OPERA_BROCADE,cell,tint,alpha);
+    }
+
+    private void thread() {
+        if (p.personal()) {
+            // Long navigation tethers are private. Travel does not restart at every renewal.
+            mesh.line(a,b,UP,r*.55,p.variant()==0 ? RED : GOLD,.74);
+            if (!low) {
+                double u = (clock%32)/32;
+                silk(a.lerp(b,u*.93),a.lerp(b,u*.93+.07),up,.054,IVORY,.92);
+            }
+            return;
+        }
+        boolean pull = p.angle()==OperaCues.PULL;
+        Vec3 end = pull ? b.lerp(a,.55*t) : b;
+        mesh.line(a,end,side,Math.max(.025,r*.5),RED,.91);
+        silk(a,end,up,r*1.4,RED,.92);
+        if (!low) {
+            double u = pull ? 1-t : p.variant()==4 ? (clock%16)/16 : t;
+            Vec3 knot = a.lerp(b,u);
+            silk(knot.subtract(f.scale(.22)),knot.add(f.scale(.22)),side,.09,GOLD,.95);
+            mesh.frame(knot,side,up,.13,.13,OPERA_FOLDS,cell,GOLD,.86);
+        }
+    }
+
+    private void slash() {
+        // Single-target knife contact. Confine both diagonal cuts to the confirmed endpoint.
+        boolean third = p.angle()>100;
+        double head = Math.min(1,t*3.4);
+        for (int i=0; i<(third?2:1); i++) {
+            double sweep = i==0 ? head : Math.clamp((t-.18)*3.4,0,1);
+            Vec3 axis = side.scale(i==0 ? .58 : -.58).add(up.scale(.82));
+            Vec3 center = b.subtract(f.scale(.06+i*.08));
+            Vec3 from = center.subtract(axis.scale(.72));
+            Vec3 to = from.add(axis.scale(sweep*1.44));
+            silk(from,to,f,.32,i==0 ? JADE : GOLD,.94);
+            silk(from,to,side,.18,IVORY,.98);
+            if (!low) flakes(to,.26,i==0 ? JADE : RED);
+        }
+    }
+
+    private void trim(Vec3 at, double radius, double opacity) {
+        // Outer gold stitches end just inside the exact server boundary.
+        mesh.frame(at.add(0,.018,0),X,Z,radius*1.055,radius*1.055,OPERA_STAGE,cell,opacity);
+    }
+
+    private void stage() {
+        boolean opening = p.variant()==6;
+        if (opening) {
+            mesh.ring(a,r,.055,RED,.97);
+            trim(a,r,.94);
+        } else {
+            // Curtain is a spawn flourish, not a damage area.
+            trim(a,r*(.38+.62*t),.77);
+        }
+        int n = opening ? 4 : 6;
+        for (int i=0; i<n; i++) {
+            double angle = Math.PI*(.25+2.0*i/n);
+            double radius = opening ? r : r*(.28+.57*t);
+            Vec3 foot = circle(a,radius,angle,0);
+            Vec3 tangent = new Vec3(-Math.sin(angle),0,Math.cos(angle));
+            Vec3 top = foot.add(0,opening ? 2.28 : .5+1.45*t,0);
+            int color = i%2==0 ? RED : JADE;
+            silk(foot,top,tangent,opening ? .145 : .24,color,.9);
+            if (opening) mesh.line(foot,top,tangent,.029,GOLD,.95);
+            if (!low) {
+                Vec3 fringe = top.add(tangent.scale(.28)).add(0,-.49,0);
+                silk(top,fringe,UP,.12,GOLD,.86);
+                face(top,tangent,i%2==1,.19,.91);
+            }
+        }
+    }
+
+    private void face(Vec3 point, Vec3 across, boolean wei, double size, double alpha) {
+        mesh.frame(point,across,UP,size,size,OPERA_FACES,(wei?1:0)+(t>.62&&!low ? 2 : 0),alpha);
+    }
+
+    private void flakes(Vec3 point, double size, int color) {
+        mesh.frame(point,side,up,size,size,OPERA_FOLDS,step,color,.94);
+        if (!low) mesh.frame(point,f,up,size*.72,size*.88,OPERA_FOLDS,step,GOLD,.78);
+    }
+
+    private void impact() {
+        int cue = (int)p.angle();
+        boolean wei = OperaCues.wei(cue);
+        int color = wei ? JADE : RED;
+        Vec3 center = a.add(0,.83,0);
+        if (cue==OperaCues.MARK_RED || cue==OperaCues.MARK_JADE) {
+            Vec3 cheek = center.add(side.scale(.39)).add(0,.38+.16*t,0);
+            face(cheek,side,wei,.225,.98);
+            if (!low) silk(cheek.add(0,-.43,0),cheek,side,.094,color,.88);
+        } else if (cue==OperaCues.DUET || cue==OperaCues.FINALE) {
+            double offset = Math.abs(1-2*Math.min(t,.5))*.68 + .16;
+            for (int sign : new int[]{-1,1}) {
+                Vec3 tip = center.add(side.scale(sign*offset)).add(0,sign*.13,0);
+                face(tip,side,sign>0,.28,.99);
+                silk(tip,center.add(0,.57,0),side,.095,sign>0 ? JADE : RED,.97);
+            }
+            if (t>.23) flakes(center,(cue==OperaCues.FINALE ? 1.45 : .91)*t,GOLD);
+            trim(a,.38+.54*t,.8);
+        } else if (OperaCues.costume(cue)) {
+            if (cue==OperaCues.SHATTER) {
+                flakes(center,.65+.64*t,IVORY);
+                return;
+            }
+            double open = cue==OperaCues.VEIL ? 1-t : t;
+            double angle = Math.atan2(f.z,f.x) + (low ? 0 : open*2.75);
+            for (int sign : new int[]{-1,1}) {
+                Vec3 wing = circle(a,sign*(.32+open*.42),angle,.26+.79*open);
+                Vec3 tangent = new Vec3(-Math.sin(angle),0,Math.cos(angle));
+                silk(wing.add(0,-.52,0),wing.add(tangent.scale(sign*.41)).add(0,.66,0),
+                        tangent,.29,sign==1 ? color : GOLD,.9);
+                if (!low) flakes(wing,.28+.45*t,color);
+            }
+            if (cue==OperaCues.SWAP_RED || cue==OperaCues.SWAP_JADE)
+                face(center.add(side.scale(.54)).add(0,.33*t,0),side,wei,.29,.96);
+        } else {
+            if (p.angle()==1) { flakes(a,.29,GOLD); return; }
+            double size = Math.min(.84,r)*(.44+.6*t);
+            flakes(center,size,color);
+            silk(center.subtract(side.scale(size)),center.add(side.scale(size)),up,.13,IVORY,.98);
+            if (!low) silk(center.subtract(up.scale(size)),center.add(up.scale(size)),side,.08,GOLD,.86);
+        }
     }
 }

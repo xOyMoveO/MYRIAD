@@ -46,12 +46,16 @@ final class Duet extends AbilitySkill {
                 mark.lock=now+400;
                 s.bonus(t,40+4*s.data.getLevel()+.5*s.bonusAd(wei)+.08*(TwinState.max(t)-TwinState.hp(t)));
                 s.cue("applause",t.position(),.82f,1f);
-                s.ring(t.position(),2);
+                OperaCues.contact(s,t,OperaCues.FINALE);
                 s.learn(4);
                 return false;
             }
             if (s.wei!=wei && !wei && strong) s.learn(3);
-            if (!mark.relay(wei,strong||q,now)) return false;
+            if (!mark.relay(wei,strong||q,now)) {
+                if ((strong || q) && mark.wei==wei && mark.until>now)
+                    OperaCues.contact(s,t,wei ? OperaCues.MARK_JADE : OperaCues.MARK_RED);
+                return false;
+            }
             int rank=s.rank(0);
             boolean repeat=now-mark.last<=160;
             mark.last=now;
@@ -64,7 +68,7 @@ final class Duet extends AbilitySkill {
             s.bonus(t,amount);
             if (repeat && now>=mark.lock && applause(s,t)) mark.applause=now+40;
             s.cue("gong",t.position(),repeat?.72f:.64f,repeat?1.04f:1f);
-            s.ring(t.position(),1);
+            OperaCues.contact(s,t,OperaCues.DUET);
             s.learn(2);
             if (s.wei!=wei) s.learn(3);
             return true;

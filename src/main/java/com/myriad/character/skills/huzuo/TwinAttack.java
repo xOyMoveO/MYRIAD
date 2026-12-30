@@ -82,7 +82,7 @@ final class TwinAttack {
         var hit=ProjectileBasicAttack.firstAssistedHit(path,path.candidates(.45,t->true),.45,3);
         if (hit==null) return;
         if (!dashed) present(wei);
-        AbilityVisuals.arc(c,s.p.position(),3,third?125:80);
+        AbilityVisuals.emit(c,AbilityVfxGeometry.ARC,from,hit.point(),.66,third?125:80,8,false);
         var t=hit.target();
         boolean back=c.behind(t);
         double scale=third?1.25:.95;
@@ -92,6 +92,7 @@ final class TwinAttack {
         double amount = s.ad(true) * scale + bonus * s.bonusAd();
         if (com.myriad.combat.IncomingDamage.melee(s.p, t, () -> basic(t, amount, 1, false))) {
             WeaponPosePayload.play(s.p, Move.MARK_TICK, 4);
+            OperaCues.contact(s,t,OperaCues.CUT);
             advance(wei);
             s.chain.contact(s,t,true,third,false,back);
             hunt(t);
@@ -154,6 +155,7 @@ final class TwinAttack {
                 seen.add(t.getUUID());
                 if (com.myriad.combat.IncomingDamage.flight(s.p, t, at, hit.point(),
                         () -> basic(t,s.ad(false)*(third?(back?.45:.65):.8),third?.5:1,true))) {
+                    OperaCues.contact(s,t,OperaCues.DART);
                     if (!advanced) { advance(zuo); advanced=true; }
                     if (!marked && (s.context(2).hero(t) || TwinState.isPartner(t))) {
                         marked=true;
@@ -162,7 +164,7 @@ final class TwinAttack {
                 }
                 if (!third || LaneSystem.isBuilding(t)) { end=hit.point(); dead=true; break; }
             }
-            AbilityVisuals.emit(s.context(2),AbilityVfxGeometry.FLIGHT,at,end,.12,0,4,false);
+            AbilityVisuals.emit(s.context(2),AbilityVfxGeometry.FLIGHT,at,end,.12,back ? 180 : 0,4,false);
             if (seg.windBlocked()) seg.showWindIntercept();
             if (dead || seg.blocked()) return false;
             at=end;

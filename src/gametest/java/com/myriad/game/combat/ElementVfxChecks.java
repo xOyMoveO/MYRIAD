@@ -19,7 +19,18 @@ public final class ElementVfxChecks {
                 String id=textures.get(i).getAsString().split(":",2)[1];
                 try(var png=ElementVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/"+id+".png")){
                     h.assertTrue(png!=null,"Every custom sprite is packaged: "+id);
-                    if (i == LUOXIA_ARROW_MODEL) {
+                    if ((i>=YINZHE_SLASH && i<=YINZHE_SWARM) || i>=OPERA_BROCADE && i<=OPERA_FACES) {
+                        var atlas = javax.imageio.ImageIO.read(png);
+                        int n = i>=OPERA_BROCADE ? 4 : 1, size = n==4 ? 128 : 256;
+                        h.assertTrue(atlas.getWidth()==size*n && atlas.getHeight()==size
+                                && atlas.getColorModel().hasAlpha(), "Expected RGBA dimensions "+id);
+                        for (int cell=0; cell<n; cell++) {
+                            int visible=0;
+                            for (int y=0; y<size; y++) for (int x=0; x<size; x++)
+                                if ((atlas.getRGB(x+cell*size,y)>>>24)>32) visible++;
+                            h.assertTrue(visible>100 && visible<size*size, "Missing silhouette "+id+" cell "+cell);
+                        }
+                    } else if (i == LUOXIA_ARROW_MODEL) {
                         verifyLuoxiaModelAtlas(h, javax.imageio.ImageIO.read(png));
                     } else if (i >= VOLLEY_CHARGE && i <= LANCE_WARNING) {
                         var strip = javax.imageio.ImageIO.read(png);

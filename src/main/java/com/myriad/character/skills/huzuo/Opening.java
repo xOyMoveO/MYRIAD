@@ -46,12 +46,19 @@ final class Opening extends HuzuoRework.Art {
             amount=(float)TwinRules.ultimate(c.rank,s.bonusAd());
             s.cue("drum",origin,.76f,1f);
             WeaponPosePayload.play(s.p, Move.LINE_READY, 12);
-            AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,origin,origin.add(back),3,360,30,false);
+
+            var foot = origin.add(0,.056,0);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,foot,foot.add(back),3,360,120,false);
+        }
+        void finish() {
+            // Only the stage uses this skill's epoch. Hit and duet accents have their own lifetime.
+            AbilityVisuals.cancelSkill(c);
+            s.show=null;
         }
         void tick() {
             if (!s.partnerAlive() || s.actor.controlled() || s.controlled() || !c.enemy(target)
                     || phase==0 && !c.canAcquire(target) || !s.p.hasLineOfSight(target) || !s.actor.hasLineOfSight(target) || target.position().distanceToSqr(origin)>9) {
-                s.show=null;
+                finish();
                 return;
             }
             progress+=ActionTime.multiplier(s.p.getUUID(),s.now());
@@ -65,10 +72,10 @@ final class Opening extends HuzuoRework.Art {
                 if (com.myriad.game.lane.VisionSystem.tactical(s.p))
                     com.myriad.game.lane.VisionSystem.revealCombatant(s.actor);
             }
-            if (phase==2 && !flank(s,target)) { s.show=null; return; }
+            if (phase==2 && !flank(s,target)) { finish(); return; }
             if (phase==1) {
                 var to=target.position().add(back.scale(1.4));
-                if (!s.legal(to) || !s.clear(s.actor.getEyePosition(),to.add(0,1,0))) { s.show=null; return; }
+                if (!s.legal(to) || !s.clear(s.actor.getEyePosition(),to.add(0,1,0))) { finish(); return; }
                 s.actor.setPos(to);
             }
             boolean hit=c.damageRapid(target,amount*(phase==2?.4f:.3f),DamageCalc.Kind.PHYSICAL);
@@ -81,8 +88,9 @@ final class Opening extends HuzuoRework.Art {
                 var side=new Vec3(back.z,0,-back.x).scale(2.5);
                 AbilityVisuals.beam(c,mid.add(side),mid.subtract(side),.13);
             }
-            if (hit) s.ring(target.position(),phase==2?2:.85);
-            if (++phase==3) s.show=null;
+            if (hit) OperaCues.contact(s,target,phase==2 ? OperaCues.FINALE
+                    : s.wei == (phase==0) ? OperaCues.CUT : OperaCues.DART);
+            if (++phase==3) finish();
         }
     }
 }

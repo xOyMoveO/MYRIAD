@@ -138,7 +138,7 @@ public final class WindVfxGeometry {
     public static List<AbilityVfxGeometry.Quad> build(AbilityVfxPayload p,float age,boolean reduced){
         var g=new AbilityMeshBuilder(p,age,reduced);Vec3 at=p.from(),end=p.to(),d=direction(at,end),s=side(d),v=s.cross(d).normalize();
         double r=Math.max(.08,p.radius()),yaw=Math.atan2(d.z,d.x);
-        double clock=p.started()%200+age;
+        double clock=p.started()+(double)age;
         switch(p.kind()){
             case FLIGHT -> {
                 if(at.distanceToSqr(end)<1E-8)break;
@@ -544,11 +544,11 @@ public final class WindVfxGeometry {
             }
             case SHIELD -> {
                 for(int i=0;i<(reduced?3:4);i++){
-                    double a=i*Math.PI*2/(reduced?3:4)+age*.05;
+                    double a=i*Math.PI*2/(reduced?3:4)+clock*.05;
                     Vec3 point=circle(at,r,a,.65+.15*Math.sin(a));
                     feather(g,point,new Vec3(-Math.sin(a),0,Math.cos(a)),UP,.48,.17);
                 }
-                rotor(g,at.add(0,.12,0),r,age*.035);
+                rotor(g,at.add(0,.12,0),r,clock*.035);
             }
             case CHARGE -> {
                 if(p.variant()==2&&p.angle()==359){

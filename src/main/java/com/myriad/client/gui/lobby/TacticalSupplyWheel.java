@@ -52,6 +52,7 @@ public final class TacticalSupplyWheel {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || mc.level == null || mc.gui.screen() != null) return false;
         if (!available(mc)) return false;
+        com.myriad.client.state.TwinClient.cancel();
         TeamSignalWheel.cancel();
         open = true;
         cursorX = 0.0;
@@ -124,11 +125,11 @@ public final class TacticalSupplyWheel {
         return true;
     }
 
-    private static int outerRadius(int width, int height) {
+    static int outerRadius(int width, int height) {
         return Math.max(58, Math.min(92, Math.min(width / 2 - 42, height / 2 - 36)));
     }
 
-    private static int innerRadius(int outer) {
+    static int innerRadius(int outer) {
         return Math.max(24, Math.round(outer * 0.40f));
     }
 
@@ -151,43 +152,7 @@ public final class TacticalSupplyWheel {
         double sectorSpan = Math.PI * 2.0 / count;
         selected = TacticalBeltPolicy.wheelSector(cursorX, cursorY, inner, count);
 
-        // Outer ring & bronze border
-        for (int dy = -outer - 2; dy <= outer + 2; dy += 2) {
-            int outerRim = chord(outer + 2, dy);
-            int ringOuter = chord(outer, dy);
-            int ringInner = Math.abs(dy) < inner ? chord(inner, dy) : 0;
-            if (outerRim > ringOuter) {
-                gui.fill(cx - outerRim, cy + dy, cx - ringOuter, cy + dy + 2, 0xCC7B6A4A);
-                gui.fill(cx + ringOuter, cy + dy, cx + outerRim, cy + dy + 2, 0xCC7B6A4A);
-            }
-            if (ringOuter > ringInner) {
-                gui.fill(cx - ringOuter, cy + dy, cx - ringInner, cy + dy + 2, 0xD20B1A21);
-                gui.fill(cx + ringInner, cy + dy, cx + ringOuter, cy + dy + 2, 0xD20B1A21);
-            }
-            if (ringInner > 0) {
-                gui.fill(cx - ringInner, cy + dy, cx + ringInner, cy + dy + 2, 0xB8071117);
-            }
-        }
-
-        // Inner hub border ring
-        for (int i = 0; i < 48; i++) {
-            double a = Math.PI * 2.0 * i / 48.0;
-            int px = cx + (int) Math.round(Math.cos(a) * inner);
-            int py = cy + (int) Math.round(Math.sin(a) * inner);
-            gui.fill(px, py, px + 1, py + 1, 0xAAC6A268);
-        }
-
-        // Radial sector dividers
-        for (int i = 0; i < count; i++) {
-            double boundary = i * sectorSpan - Math.PI / 2.0 - sectorSpan * 0.5;
-            double cos = Math.cos(boundary);
-            double sin = Math.sin(boundary);
-            for (int r = inner + 1; r < outer; r += 2) {
-                int x = cx + (int) Math.round(cos * r);
-                int y = cy + (int) Math.round(sin * r);
-                gui.fill(x, y, x + 1, y + 1, 0x805D7670);
-            }
-        }
+        drawRim(gui, cx, cy, outer, inner, count);
 
         // Hovered sector highlight fill
         if (selected >= 0 && selected < count) {
@@ -274,6 +239,47 @@ public final class TacticalSupplyWheel {
         for (var line : font.split(hint, Math.max(120, width - 20))) {
             gui.centeredText(font, line, cx, hintY, 0xFFE3EDF5);
             hintY += 10;
+        }
+    }
+
+    static void drawRim(GuiGraphicsExtractor gui, int cx, int cy, int outer, int inner, int count) {
+        double sectorSpan = Math.PI * 2.0 / count;
+        // Outer ring & bronze border
+        for (int dy = -outer - 2; dy <= outer + 2; dy += 2) {
+            int outerRim = chord(outer + 2, dy);
+            int ringOuter = chord(outer, dy);
+            int ringInner = Math.abs(dy) < inner ? chord(inner, dy) : 0;
+            if (outerRim > ringOuter) {
+                gui.fill(cx - outerRim, cy + dy, cx - ringOuter, cy + dy + 2, 0xCC7B6A4A);
+                gui.fill(cx + ringOuter, cy + dy, cx + outerRim, cy + dy + 2, 0xCC7B6A4A);
+            }
+            if (ringOuter > ringInner) {
+                gui.fill(cx - ringOuter, cy + dy, cx - ringInner, cy + dy + 2, 0xD20B1A21);
+                gui.fill(cx + ringInner, cy + dy, cx + ringOuter, cy + dy + 2, 0xD20B1A21);
+            }
+            if (ringInner > 0) {
+                gui.fill(cx - ringInner, cy + dy, cx + ringInner, cy + dy + 2, 0xB8071117);
+            }
+        }
+
+        // Inner hub border ring
+        for (int i = 0; i < 48; i++) {
+            double a = Math.PI * 2.0 * i / 48.0;
+            int px = cx + (int) Math.round(Math.cos(a) * inner);
+            int py = cy + (int) Math.round(Math.sin(a) * inner);
+            gui.fill(px, py, px + 1, py + 1, 0xAAC6A268);
+        }
+
+        // Radial sector dividers
+        for (int i = 0; i < count; i++) {
+            double boundary = i * sectorSpan - Math.PI / 2.0 - sectorSpan * 0.5;
+            double cos = Math.cos(boundary);
+            double sin = Math.sin(boundary);
+            for (int r = inner + 1; r < outer; r += 2) {
+                int x = cx + (int) Math.round(cos * r);
+                int y = cy + (int) Math.round(sin * r);
+                gui.fill(x, y, x + 1, y + 1, 0x805D7670);
+            }
         }
     }
 

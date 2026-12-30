@@ -55,6 +55,20 @@ public final class AbilityVisualLifetime {
                 &&!com.myriad.character.skills.xuanchen.InkVfxGeometry.persistent(p)))return false;
         Long until=ended.get(key(p));return until!=null&&now<until;
     }
+    /**
+     * Renewable recipes share the clock used for absolute expiry. A received field must not
+     * restart its weave or orbit when a later packet replaces it between particle ticks.
+     * Leave short flight bodies and one-shot impacts on their receipt interpolation.
+     */
+    public static float visualAge(AbilityVfxPayload p, long now, float partial, int particleAge) {
+        return switch (p.kind()) {
+            case AbilityVfxGeometry.SEAL, AbilityVfxGeometry.PILLAR, AbilityVfxGeometry.SHIELD,
+                    AbilityVfxGeometry.CHARGE, AbilityVfxGeometry.BEAM, AbilityVfxGeometry.WALL ->
+                    Math.clamp(now - p.started() + partial, 0f, Math.nextDown((float)p.life()));
+            default -> Math.max(0, particleAge - 1 + partial);
+        };
+    }
+
     public static boolean expired(AbilityVfxPayload p,long now){return now-p.started()>=p.life();}
     public void prune(long now){ended.entrySet().removeIf(e->e.getValue()<=now);}
     public void clearOwner(int owner) {

@@ -322,7 +322,7 @@ public final class FlameTrails {
             t.viewers.add(viewer.getUUID());
             Packets.sendToPlayer(viewer, new AbilityVfxPayload(t.actor, -1, 2, 3, AbilityVfxGeometry.BURST,
                     t.start, t.visibleEnd, (float)HALF_WIDTH, t.magma ? FlameRouteVfx.MAGMA : FlameRouteVfx.FLOW,
-                    DURATION_TICKS, t.createdAt, false, t.id));
+                    DURATION_TICKS, t.level.getGameTime() - (DuelClock.now(owner) - t.createdAt), false, t.id));
         }
     }
 

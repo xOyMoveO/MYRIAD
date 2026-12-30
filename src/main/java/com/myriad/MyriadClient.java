@@ -439,6 +439,12 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if (event.getAction() != InputConstants.PRESS) {
             return;
         }
+        if (com.myriad.client.gui.lobby.TwinWheel.isOpen()
+                && event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT && !mouseKey.matches(KEY_SKILL_F)) {
+            com.myriad.client.state.TwinClient.cancel();
+            event.setCanceled(true);
+            return;
+        }
         if (com.myriad.client.gui.lobby.TacticalSupplyWheel.isOpen()) {
             if (event.getButton() == InputConstants.MOUSE_BUTTON_RIGHT) {
                 com.myriad.client.gui.lobby.TacticalSupplyWheel.cancel();

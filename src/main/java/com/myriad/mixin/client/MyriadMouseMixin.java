@@ -29,7 +29,12 @@ public abstract class MyriadMouseMixin {
         var mc = Minecraft.getInstance();
         if (mc.getWindow() == null || handle != mc.getWindow().handle()) return;
         if (!ScriptedView.locksTurn()) {
-            if (!TacticalMapInput.isOpen() || mc.gui.screen() != null) return;
+            if (mc.gui.screen() != null) return;
+            if (com.myriad.client.gui.lobby.TwinWheel.move(mc, accumulatedDX, accumulatedDY)) {
+                myriad$discardTurn();
+                return;
+            }
+            if (!TacticalMapInput.isOpen()) return;
             TacticalMapInput.move(mc, accumulatedDX, accumulatedDY);
         }
         myriad$discardTurn();
@@ -43,7 +48,7 @@ public abstract class MyriadMouseMixin {
 
     @Inject(method="turnPlayer",at=@At("HEAD"),cancellable=true)
     private void myriad$radialWheelCursor(double dt, CallbackInfo ci) {
-        if (ScriptedView.locksTurn() || TacticalMapInput.isOpen()
+        if (ScriptedView.locksTurn() || TacticalMapInput.isOpen() || com.myriad.client.gui.lobby.TwinWheel.isOpen()
                 || com.myriad.client.gui.lobby.TacticalSupplyWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)
                 || com.myriad.client.gui.lobby.TeamSignalWheel.consumeMouseDelta(accumulatedDX, accumulatedDY)) {
             myriad$discardTurn();

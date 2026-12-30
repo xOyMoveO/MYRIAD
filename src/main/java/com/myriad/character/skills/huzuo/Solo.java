@@ -38,7 +38,7 @@ public final class Solo {
         if (current) playerDown=true; else partnerDown=true;
         last=attacker;
         s.transition=null;
-        s.show=null;
+        if (s.show!=null) s.show.finish();
         s.pressed=-1;
         s.buffer=false;
     }
@@ -74,7 +74,7 @@ public final class Solo {
             speedUntil=now+80;
             s.lines.say(s.wei?"fallen_zuo":"fallen_wei",true);
             s.cue("drum",point,.74f,.86f);
-            s.ring(point,1.3);
+            OperaCues.costume(s.context(0),point,OperaCues.SHATTER,true);
             return;
         }
         if (deadline==0) return;
@@ -97,7 +97,7 @@ public final class Solo {
                 mask=null;
                 killer=null;
                 s.reveal();
-                s.ring(spawn,1.5);
+                OperaCues.costume(s.context(0),spawn,s.wei ? OperaCues.SWAP_RED : OperaCues.SWAP_JADE,true);
                 s.lines.say("reunion",true);
                 s.cue("bell",spawn,.68f,1.02f);
                 s.learn(6);
@@ -129,12 +129,14 @@ public final class Solo {
         if (s.wei) {
             c.offensiveAction();
             var toward=killer.position().subtract(s.p.position());
+            OperaCues.costume(c,s.p.position(),OperaCues.HUNT,false);
             s.cue("solo_chase",s.p.position(),.78f,1f);
             WeaponPosePayload.play(s.p, Move.IAI_DASH, 12);
             c.actionDash(toward.normalize().scale(Math.min(6,toward.length())),5,.4,(t,b)->{},()->{},false,true);
             huntUntil=s.now()+80;
         } else {
             for (int i=0;i<3;i++) s.company.add(s.p.position(),false,Company.Kind.WHITE,60,s.forward().yRot((float)(2*Math.PI*i/3)).scale(.18));
+            OperaCues.costume(c,s.p.position(),OperaCues.PAPER,false);
             escape=s.now()+40;
             s.hide(40);
             s.cue("solo_curtain",s.p.position(),.76f,1f);

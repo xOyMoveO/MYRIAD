@@ -20,8 +20,9 @@ public final class SpiritVfxGeometry {
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         var b=new AbilityMeshBuilder(p,age,reduced,maxQuads(p));
         Vec3 at=p.from(),end=p.to(),f=direction(at,end),s=side(f),up=s.cross(f).normalize();
-        double r=Math.max(.12,p.radius()),t=b.progress,clock=p.started()%120+age;
-        int k=(int)(clock*.75);
+        double r=Math.max(.12,p.radius()),t=b.progress,clock=p.started()+(double)age;
+        // Four cells at three quarters of a frame per tick. A 120-tick wrap would skip two cells.
+        int k=reduced ? 0 : (int)Math.floor(clock*.75 % 4);
         switch(p.kind()) {
             case ARC -> {
                 // Fold out toward the cast, leaving the first-person sightline clear.
@@ -106,7 +107,7 @@ public final class SpiritVfxGeometry {
                 } else if (p.angle()==SUBFIELD) {
                     int count=reduced?8:16;
                     for(int i=0;i<count;i++) {
-                        double a=(i/(double)count+clock/120)*Math.PI*2;
+                        double a=(i/(double)count+clock%120/120)*Math.PI*2;
                         Vec3 dot=circle(at,r,a,.22+.09*Math.sin(4*a));
                         Vec3 tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
                         b.frame(dot,tangent,UP,.22,.26,SPIRIT_HD_SIGIL,k+i,JADE,.96);

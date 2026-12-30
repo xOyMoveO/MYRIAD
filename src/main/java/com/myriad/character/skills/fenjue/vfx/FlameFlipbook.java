@@ -7,6 +7,6 @@ public final class FlameFlipbook {
     private FlameFlipbook(){}
     public static Cell cell(int frame){int f=Math.clamp(frame,0,7),x=f%4,y=f/4;
         return new Cell(f,(x*CELL+.5f)/WIDTH,((x+1)*CELL-.5f)/WIDTH,(y*CELL+.5f)/HEIGHT,((y+1)*CELL-.5f)/HEIGHT);}
-    public static Cell loop(long started,double age,int offset){return cell(Math.floorMod((int)Math.floor((Math.floorMod(started,16)+Math.max(0,age))/2)+offset,8));}
+    public static Cell loop(long started,double age,int offset){return cell(Math.floorMod((int)Math.floor((Math.floorMod(started,16)+Math.max(0,age)%16)/2)+offset,8));}
     public static Cell once(double progress,int offset){return cell((int)Math.floor(Math.clamp(progress+offset/24.0,0,1)*8));}
 }

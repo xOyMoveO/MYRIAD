@@ -70,7 +70,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         // packet is not already in its trail-only phase. Absolute expiry still rejects old
         // packets and bounds its lifetime; an end signal still removes it immediately.
         boolean movingBody=recipe.kind()==AbilityVfxGeometry.FLIGHT
-                &&(recipe.theme()==5&&recipe.variant()==4||(recipe.theme()==0||recipe.theme()==1||recipe.theme()==3
+                &&(recipe.theme()==AbilityVfxPayload.HUZUO_THEME||recipe.theme()==5&&recipe.variant()==4||(recipe.theme()==0||recipe.theme()==1||recipe.theme()==3
                     ||recipe.theme()==4||recipe.theme()==11||recipe.theme()==14||FrostHerbLayers.owns(recipe)
                     ||com.myriad.character.ability.WarSpiritModels.flight(recipe))&&recipe.instance()>0
                 ||com.myriad.character.skills.yike.YikeVfxGeometry.movingBody(recipe))
@@ -433,6 +433,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 &&mc.getCameraEntity()==mc.player&&mc.getCameraEntity().getId()==recipe.owner())return;
         if(com.myriad.character.skills.shuo.ShuoSkillVfx.ownerHidden(recipe)&&mc.options.getCameraType().isFirstPerson()
                 &&mc.getCameraEntity()!=null&&mc.getCameraEntity().getId()==recipe.owner())return;
+        if (recipe.theme()==AbilityVfxPayload.HUZUO_THEME && recipe.kind()==AbilityVfxGeometry.BURST) {
+            if (com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on()) near*=.52f;
+            if (recipe.owner()==mc.player.getId() && mc.options.getCameraType().isFirstPerson()
+                    && mc.getCameraEntity()==mc.player && distance<1.8) near*=.62f;
+        }
         if(recipe.theme()==10&&com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on()
                 &&recipe.kind()==AbilityVfxGeometry.BURST)near*=.45f;
         if (recipe.theme()==13 && recipe.variant()==5 && recipe.kind()==AbilityVfxGeometry.BEAM
@@ -444,7 +449,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         // A recall sample expires next world tick, before it can reach particle age one.
         boolean recall=SwordVfxGeometry.recallSample(recipe);
         float visualAge=drone ? Math.clamp(level.getGameTime()-recipe.started()+partial,0f,recipe.life()-.001f)
-                : recall ? partial : Math.max(0,age-1+partial);
+                : recall ? partial : AbilityVisualLifetime.visualAge(recipe,level.getGameTime(),partial,age);
         var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
                 ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
                         com.myriad.client.state.ClientPreferences.Option.EFFECTS.value(),
@@ -470,7 +475,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             geometry=com.myriad.character.skills.rivet.RivetVfx.firstPerson(recipe,geometry);
         else if(ownerHoldingHammer)
             geometry=com.myriad.character.skills.rivet.RivetVfx.withoutDuplicateHammer(recipe,geometry);
-        if(recipe.theme()==1||recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
+        if(recipe.theme()==AbilityVfxPayload.HUZUO_THEME||recipe.theme()==1||recipe.theme()==3||recipe.theme()==4||FrostHerbLayers.owns(recipe)||recipe.theme()==8||recipe.theme()==9||recipe.theme()==11||recipe.theme()==12||recipe.theme()==13||com.myriad.player.LevelUpBeamGeometry.owns(recipe)
                 ||cendu||com.myriad.character.skills.shuo.ShuoSkillVfx.owns(recipe))mesh.sortTranslucent();
         if (drone) mesh.sortTranslucent();
         if((drone||recipe.theme()==5||thunderModel||rosterModel||recipe.theme()==0&&recipe.kind()==AbilityVfxGeometry.FLIGHT&&recipe.variant()==2)&&(!recipe.personal()||rivetPreview)){
