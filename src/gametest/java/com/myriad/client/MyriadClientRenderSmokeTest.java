@@ -232,6 +232,9 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
                     if ("1".equals(System.getenv("MYRIAD_KEHENG_POSE_CAPTURE"))) {
                         KehengPoseCapture.record(context, singleplayer);
                     }
+                    if ("1".equals(System.getenv("MYRIAD_SHUO_POSE_CAPTURE"))) {
+                        ShuoPoseCapture.record(context, singleplayer);
+                    }
                 }
             }
         }

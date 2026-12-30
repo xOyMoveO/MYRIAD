@@ -1522,30 +1522,45 @@ public final class HeroGarbRenderer {
 
         kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
 
-        // Floating silver-iron crescent crest behind upper spine — rises & cants sharply on drawn/charge/ult.
+        // Floating silver-iron crescent crest behind upper spine — rises & cants sharply on drawn/charge/ult/pose.
+        var dir = com.myriad.client.firstperson.blade.ShuoBladePoseTracker.garbDirective(p, 0.5f);
         float crestLift = (drawn ? -1.0f : 0f) - 1.3f * f.chargeWeight() - 1.6f * f.ultWeight()
+                + dir.crestLift()
                 + (reduced ? 0f : (float) Math.sin(t * 0.15) * 0.45f);
         float crestRoll = -0.24f + (drawn ? 0.34f : 0f) + 0.55f * f.burstWeight()
-                + 0.40f * f.dashWeight() + (reduced ? 0f : (float) Math.sin(t * 0.09) * 0.08f);
-        float crestScale = 1.0f + 0.12f * (gauge / 100f) + 0.16f * f.ultWeight();
+                + 0.40f * f.dashWeight() + dir.crestRoll()
+                + (reduced ? 0f : (float) Math.sin(t * 0.09) * 0.08f);
+        float crestScale = 1.0f + 0.12f * (gauge / 100f) + 0.16f * f.ultWeight()
+                + 0.08f * dir.bladeGlow() + 0.06f * dir.inspectGlow();
         kit.part(model.body, "crest", 0.5f, 2.5f + crestLift, 4.75f,
-                0.06f * f.runBlend(), 0.08f * f.turn(), crestRoll, crestScale, crestScale);
+                0.06f * f.runBlend() + 0.05f * dir.haoriBoost(), 0.08f * f.turn() + 0.12f * dir.ribbonSweep(),
+                crestRoll, crestScale, crestScale);
 
         float armOffset = slim ? 0.5f : 1.0f;
         float armWidth = slim ? 0.80f : 1.0f;
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        float haoriPitch = 0.08f + 0.56f * f.runBlend() + 0.30f * f.dashWeight() + 0.22f * f.stop()
-                + 0.03f * (float) Math.sin(t * 0.18);
-        float haoriRoll = -f.capeLag() * 0.32f;
+        float haoriPitch = computeShuoHaoriPitch(
+                f.runBlend(), f.dashWeight(), f.stop(), dir.haoriBoost(),
+                reduced ? 0f : (float) Math.sin(t * 0.18));
+        float haoriRoll = -f.capeLag() * 0.32f + dir.ribbonSweep() * 0.16f;
         kit.part(model.body, "haori", 0f, 9.5f, 2.25f, haoriPitch, 0f, haoriRoll, 1f, 1f);
 
         if (distance <= 28.0) {
+            int effGauge = Math.max(gauge, (int) (dir.inspectGlow() * 85f));
             submitBoneQuads(model.body,
-                    shuoDynamicQuads(f, drawn, gauge, counterReady, marks, crestLift, crestRoll, reduced),
+                    shuoDynamicQuads(f, drawn, effGauge, counterReady || dir.bladeGlow() > 0.6f, marks, crestLift, crestRoll, reduced),
                     stack, out);
         }
+    }
+
+    /** Pure-math Shuo haori rear pitch guaranteed >= 0.08 rad so the coat clears the legs during sprint/iai. */
+    public static float computeShuoHaoriPitch(
+            float runBlend, float dashWeight, float stop, float haoriBoost, float wave) {
+        float pitch = 0.08f + 0.56f * Math.max(0f, runBlend) + 0.30f * Math.max(0f, dashWeight)
+                + 0.22f * Math.max(0f, stop) + 0.24f * Math.max(0f, haoriBoost) + 0.03f * wave;
+        return Math.max(0.08f, Math.min(1.15f, pitch));
     }
 
     public static List<Quad> shuoDynamicQuads(
