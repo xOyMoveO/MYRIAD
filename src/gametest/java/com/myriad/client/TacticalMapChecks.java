@@ -371,6 +371,23 @@ final class TacticalMapChecks {
         var restored = MapPortraits.arrange(layout.compactPins(map, List.of(self), intel, 110), 1);
         a.assertTrue(!intel.memory(110).isEmpty() && restored.icons().getFirst().face() == 10 && restored.groups().isEmpty(),
                 "Memory cannot hold the self arrow in crowded mode");
+        var team = new java.util.ArrayList<MinimapMarker>();
+        team.add(self);
+        var enemies = new MapIntelPayload.Contact[5];
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) team.add(new MinimapMarker(0, 1, 72, 72, new UUID(5, i)));
+            enemies[i] = new MapIntelPayload.Contact(new UUID(6, i), "shuo", 72, 72);
+        }
+        intel.accept(frame(115, 5, enemies), 115);
+        for (float scale : new float[]{.75f, 1, 1.25f}) {
+            var ten = MapPortraits.arrange(layout.compactPins(map, team, intel, 115), scale);
+            a.assertTrue(ten.icons().size() == 1 && ten.icons().getFirst().form() == Form.ARROW
+                    && ten.groups().size() == 1 && ten.groups().getFirst().allies() == 4
+                    && ten.groups().getFirst().enemies() == 5, "Ten contacts at one pixel count each non-self seat once");
+            var normal = MapPortraits.arrange(layout.compactPins(map, List.of(self, far), null, 0), scale);
+            a.assertTrue(normal.icons().getFirst().face() == 2 * Math.round(4 * scale) + 2
+                    && normal.icons().getLast().face() == 2 * Math.round(4 * scale), "Respect portrait scale " + scale);
+        }
         var line = List.of(ally, new MinimapMarker(0, 1, 76, 72, new UUID(3, 6)),
                 new MinimapMarker(0, 1, 80, 72, new UUID(3, 7)));
         var chain = MapPortraits.arrange(layout.compactPins(map, line, null, 0), 1);

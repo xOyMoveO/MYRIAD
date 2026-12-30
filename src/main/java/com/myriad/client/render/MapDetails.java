@@ -23,7 +23,8 @@ import net.minecraft.network.chat.Component;
 
 /** The only inputs are the server's map, team and personal HUD snapshots. */
 public final class MapDetails {
-    private static final int GOLD = 0xFFFFDC7C, DIM = 0xFFBBC9D0;
+    private static final int GOLD = 0xFFFFDC7C, DIM = 0xFFBBC9D0, LOW = 0xFFFFAD54;
+    private static final int COUNT_WIDTH = 12;
     private MapDetails() {}
 
     static void layers(GuiGraphicsExtractor g, Font font, MinimapSnapshotPayload data, MinimapOverlay.Area area,
@@ -123,29 +124,7 @@ public final class MapDetails {
 
     private static void drawResident(GuiGraphicsExtractor g, Font font, MinimapOverlay.Area area, MapLayout layout,
             MapLayout.Labels labels, MapKnowledge intel, MapPortraits portraits, boolean skins) {
-        // Only another hero or a map edge can displace a count. Terrain labels yield to heroes.
-        var heroes = layout.new Labels();
-        reserve(heroes, portraits);
-        for (var group : portraits.groups()) {
-            int width = group.allies() > 0 && group.enemies() > 0 ? 20 : 10;
-            var anchor = group.center().rounded();
-            var center = heroes.place(group.center(), width / 2 + 1);
-            labels.reserve(center, width / 2 + 1);
-            var pos = center.rounded();
-            if (!pos.equals(anchor)) {
-                MinimapOverlay.drawLine(g, anchor.x(), anchor.y(), pos.x(), pos.y(), 1, DIM);
-                g.fill(anchor.x()-1, anchor.y()-1, anchor.x()+2, anchor.y()+2, DIM);
-            }
-            int x = pos.x() - width / 2, y = pos.y();
-            g.fill(x-1, y-4, x+width+1, y+4, 0xF2050F19);
-            if (group.allies() > 0) {
-                var ally = group.members().stream().filter(p -> p.ally() != null).findFirst().orElseThrow().ally();
-                boolean low = !skins && group.members().stream().anyMatch(p -> lowHealth(member(p)));
-                count(g, font, x, y, group.allies(), MapPalette.side(ally.factionId()), false, low);
-            }
-            if (group.enemies() > 0)
-                count(g, font, x+width-10, y, group.enemies(), MapPalette.side(3-intel.frame().faction()), true, false);
-        }
+        drawCounts(g, font, layout, labels, intel, portraits, skins);
         // The local marker is first in compactPins, so it is painted last.
         for (var icon : portraits.icons().reversed()) {
             var pin = icon.pin();
@@ -159,7 +138,7 @@ public final class MapDetails {
                         view.width(), view.height(), GOLD, layout.angle(), pin.yaw());
                 case SYMBOL -> {
                     int color = MapPalette.side(m == null ? 3 - intel.frame().faction() : m.factionId());
-                    g.fill(-3, -3, 3, 3, 0xFF050F19);
+                    g.fill(-3, -3, 4, 4, 0xFF050F19);
                     symbol(g, 0, 0, color, m == null, !skins && lowHealth(member(pin)));
                 }
                 case RESPAWN, SMALL, PORTRAIT -> {
@@ -177,6 +156,34 @@ public final class MapDetails {
         }
     }
 
+    private static void drawCounts(GuiGraphicsExtractor g, Font font, MapLayout layout, MapLayout.Labels labels,
+            MapKnowledge intel, MapPortraits portraits, boolean skins) {
+        if (portraits.groups().isEmpty()) return;
+        // Only another hero or a map edge can displace a count. Terrain labels yield to heroes.
+        var heroes = layout.new Labels();
+        reserve(heroes, portraits);
+        for (var group : portraits.groups()) {
+            int width = group.allies() > 0 && group.enemies() > 0 ? COUNT_WIDTH * 2 : COUNT_WIDTH;
+            var anchor = group.center().rounded();
+            var center = heroes.place(group.center(), width / 2 + 1, 5);
+            labels.reserve(center, width / 2 + 1, 5);
+            var pos = center.rounded();
+            if (!pos.equals(anchor)) {
+                MinimapOverlay.drawLine(g, anchor.x(), anchor.y(), pos.x(), pos.y(), 1, DIM);
+                g.fill(anchor.x()-1, anchor.y()-1, anchor.x()+2, anchor.y()+2, DIM);
+            }
+            int x = pos.x() - width / 2, y = pos.y();
+            g.fill(x-1, y-4, x+width+1, y+4, 0xF2050F19);
+            if (group.allies() > 0) {
+                var ally = group.members().stream().filter(p -> p.ally() != null).findFirst().orElseThrow().ally();
+                boolean low = !skins && group.members().stream().anyMatch(p -> lowHealth(member(p)));
+                count(g, font, x, y, group.allies(), MapPalette.side(ally.factionId()), false, low);
+            }
+            if (group.enemies() > 0)
+                count(g, font, x+width-COUNT_WIDTH, y, group.enemies(), MapPalette.side(3-intel.frame().faction()), true, false);
+        }
+    }
+
     private static boolean lowHealth(Member member) {
         return Option.MAP_HEALTH.on() && member != null && member.health() > 0 && member.health() < member.maxHealth() * .25;
     }
@@ -184,7 +191,7 @@ public final class MapDetails {
     private static void count(GuiGraphicsExtractor g, Font font, int x, int y, int n, int color, boolean enemy, boolean low) {
         symbol(g, x+2, y, color, enemy, low);
         g.pose().pushMatrix();
-        g.pose().translate(x+5, y-3);
+        g.pose().translate(x+6, y-3);
         g.pose().scale(.75f);
         g.text(font, Integer.toString(n), 0, 0, 0xFFFFFFFF, false);
         g.pose().popMatrix();
@@ -196,8 +203,10 @@ public final class MapDetails {
             g.fill(x-1, y, x+2, y+1, color);
             g.fill(x, y+1, x+1, y+2, color);
         } else {
-            g.fill(x-2, y-2, x+2, y+2, color);
-            if (low) g.fill(x-2, y+1, x+2, y+3, 0xFFFFAD54);
+            // A light top edge distinguishes friendly heroes from the solid minion squares.
+            g.fill(x-2, y-2, x+3, y+3, color);
+            g.fill(x-1, y-2, x+2, y-1, 0xFFFFFFFF);
+            if (low) g.fill(x-2, y+1, x+3, y+3, LOW);
         }
     }
 
@@ -232,11 +241,11 @@ public final class MapDetails {
             return;
         }
         if (small) {
-            if (lowHealth(member)) g.fill(-r, r-1, r, r+1, 0xFFFFAD54);
+            if (lowHealth(member)) g.fill(-r, r-1, r, r+1, LOW);
             return;
         }
         if (member != null && member.maxHealth() > 0 && member.health() > 0) {
-            if (Option.MAP_HEALTH.on() && !(compact && self)) health(g, r+1, member.health() / member.maxHealth());
+            if (Option.MAP_HEALTH.on()) health(g, r+1, member.health() / member.maxHealth());
             if (Option.MAP_ULT.on() && member.ultState() != UltState.LOCKED)
                 g.fill(r-2, -r-1, r+1, 2-r, member.ultState() == UltState.READY ? GOLD : DIM);
         }
@@ -248,7 +257,7 @@ public final class MapDetails {
     /** Clockwise perimeter. Keep team color and health outside the portrait itself. */
     private static void health(GuiGraphicsExtractor g, int r, double ratio) {
         int left = (int)Math.ceil(Math.min(1, ratio) * 8*r);
-        int color = ratio < .25 ? 0xFFFFAD54 : 0xFF80EBC2;
+        int color = ratio < .25 ? LOW : 0xFF80EBC2;
         int edge = r*2;
         g.fill(-r, -r, Math.min(r, left-r), 1-r, color);
         if ((left -= edge) > 0) g.fill(r-1, -r, r, Math.min(r, left-r), color);

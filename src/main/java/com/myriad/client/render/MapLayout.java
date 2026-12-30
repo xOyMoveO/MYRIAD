@@ -127,10 +127,11 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
     final class Labels {
         private static final int[] HORIZONTAL = {-1, 1, 0, 0};
         private static final int[] VERTICAL = {0, 0, -1, 1};
-        private record Label(Center pos, int radius) {}
+        private record Label(Center pos, int rx, int ry) {}
         private final List<Label> used = new ArrayList<>();
 
-        void reserve(Center p, int radius) { used.add(new Label(p, radius)); }
+        void reserve(Center p, int radius) { reserve(p, radius, radius); }
+        void reserve(Center p, int rx, int ry) { used.add(new Label(p, rx, ry)); }
 
         /** Timer text is wider than a pin. Keep it beside its own camp, outside the portraits. */
         Pixel timer(Pixel anchor, int width, boolean left) {
@@ -143,8 +144,8 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
                     continue;
                 boolean clear = true;
                 for (var label : used) {
-                    if (label.pos.x+label.radius > x0 && label.pos.x-label.radius < x1
-                            && label.pos.y+label.radius > y0 && label.pos.y-label.radius < y1) {
+                    if (label.pos.x+label.rx > x0 && label.pos.x-label.rx < x1
+                            && label.pos.y+label.ry > y0 && label.pos.y-label.ry < y1) {
                         clear = false;
                         break;
                     }
@@ -157,38 +158,38 @@ public record MapLayout(MinimapViewport view, MinimapViewport bounds, double ang
             return null;
         }
 
-        Center place(Center p, int radius) {
-            radius = Math.min(radius, (Math.min(bounds.width(), bounds.height())-1)/2);
-            float x = Math.clamp(p.x, bounds.left()+radius, bounds.right()-radius);
-            float y = Math.clamp(p.y, bounds.top()+radius, bounds.bottom()-radius);
+        Center place(Center p, int radius) { return place(p, radius, radius); }
+
+        Center place(Center p, int rx, int ry) {
+            rx = Math.min(rx, (bounds.width()-1)/2);
+            ry = Math.min(ry, (bounds.height()-1)/2);
+            float x = Math.clamp(p.x, bounds.left()+rx, bounds.right()-rx);
+            float y = Math.clamp(p.y, bounds.top()+ry, bounds.bottom()-ry);
             var chosen = new Center(x, y);
-            if (!free(x, y, radius)) {
-                // Slide along an occupied edge. Do not rotate the displacement around the map origin.
+            if (!free(x, y, rx, ry)) {
+                // Slide along an occupied edge, preferring a short vertical shift for wide counts.
                 float best = Float.POSITIVE_INFINITY;
                 for (var other : used) {
-                    int gap = radius + other.radius;
                     for (int side = 0; side < HORIZONTAL.length; side++) {
                         int dx = HORIZONTAL[side], dy = VERTICAL[side];
-                        float cx = dx == 0 ? x : other.pos.x + dx*gap;
-                        float cy = dy == 0 ? y : other.pos.y + dy*gap;
+                        float cx = dx == 0 ? x : other.pos.x + dx * (rx + other.rx);
+                        float cy = dy == 0 ? y : other.pos.y + dy * (ry + other.ry);
                         float cost = (cx-x)*(cx-x) + (cy-y)*(cy-y);
-                        if (cost >= best || cx < bounds.left()+radius || cx > bounds.right()-radius
-                                || cy < bounds.top()+radius || cy > bounds.bottom()-radius || !free(cx, cy, radius)) continue;
-                        if (cost < best) {
-                            best = cost;
-                            chosen = new Center(cx, cy);
-                        }
+                        if (cost >= best || cx < bounds.left()+rx || cx > bounds.right()-rx
+                                || cy < bounds.top()+ry || cy > bounds.bottom()-ry || !free(cx, cy, rx, ry)) continue;
+                        best = cost;
+                        chosen = new Center(cx, cy);
                     }
                 }
             }
-            reserve(chosen, radius);
+            reserve(chosen, rx, ry);
             return chosen;
         }
 
-        private boolean free(float x, float y, int radius) {
+        private boolean free(float x, float y, int rx, int ry) {
             for (var label : used) {
-                float gap = radius+label.radius-.001f;
-                if (Math.abs(x-label.pos.x) < gap && Math.abs(y-label.pos.y) < gap) return false;
+                if (Math.abs(x-label.pos.x) < rx+label.rx-.001f
+                        && Math.abs(y-label.pos.y) < ry+label.ry-.001f) return false;
             }
             return true;
         }

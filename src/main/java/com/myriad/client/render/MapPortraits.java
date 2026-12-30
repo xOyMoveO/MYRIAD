@@ -27,12 +27,19 @@ public record MapPortraits(List<Icon> icons, List<Group> groups) {
     }
 
     private static final float OVERLAP = 5;
+    // Absorb projection roundoff at an exact threshold, including rotated diagonals.
+    private static final float EPSILON = .0001f;
     private static boolean self(Pin p) { return p.ally() != null && p.ally().kind() == 1; }
     private static boolean respawning(Pin p) { return p.ally() != null && p.ally().kind() == MapSystem.RESPAWNING; }
 
     private static float distance(Pin a, Pin b) {
         float dx = a.center().x() - b.center().x(), dy = a.center().y() - b.center().y();
         return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
+    private static boolean overlapsAll(Pin pin, List<Pin> members) {
+        for (var other : members) if (distance(pin, other) + EPSILON >= OVERLAP) return false;
+        return true;
     }
 
     public static MapPortraits arrange(List<Pin> pins, float scale) {
@@ -54,14 +61,14 @@ public record MapPortraits(List<Icon> icons, List<Group> groups) {
             for (var other : pins) {
                 if (pin != other && !respawning(other)) nearest = Math.min(nearest, distance(pin, other));
             }
-            if (nearest >= fullGap) {
+            if (nearest + EPSILON >= fullGap) {
                 icons.add(new Icon(pin, Form.PORTRAIT, normal + (self(pin) ? 2 : 0)));
             } else if (self(pin)) {
                 owner = pin;
                 icons.add(new Icon(pin, Form.ARROW, 0));
-            } else if (nearest >= smallGap) {
+            } else if (nearest + EPSILON >= smallGap) {
                 icons.add(new Icon(pin, Form.SMALL, small));
-            } else if (nearest + .0001f >= OVERLAP) {
+            } else if (nearest + EPSILON >= OVERLAP) {
                 icons.add(new Icon(pin, Form.SYMBOL, 0));
             } else {
                 candidates.add(pin);
@@ -76,14 +83,14 @@ public record MapPortraits(List<Icon> icons, List<Group> groups) {
             int allies = 0;
             for (var it = candidates.iterator(); it.hasNext();) {
                 var pin = it.next();
-                if (members.stream().anyMatch(other -> distance(pin, other) + .0001f >= OVERLAP)) continue;
+                if (!overlapsAll(pin, members)) continue;
                 members.add(pin);
                 it.remove();
                 x += pin.center().x();
                 y += pin.center().y();
                 if (pin.ally() != null) allies++;
             }
-            if (members.size() == 1 && (owner == null || distance(owner, members.getFirst()) >= OVERLAP)) {
+            if (members.size() == 1 && (owner == null || distance(owner, members.getFirst()) + EPSILON >= OVERLAP)) {
                 icons.add(new Icon(members.getFirst(), Form.SYMBOL, 0));
             } else {
                 groups.add(new Group(new Center(x / members.size(), y / members.size()), members, allies));

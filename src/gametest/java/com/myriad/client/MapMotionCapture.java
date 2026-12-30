@@ -137,7 +137,7 @@ public final class MapMotionCapture {
                     if (isolated) server.runOnServer(s -> spread = true);
                     client.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeGui(); });
                     client.waitTicks(isolated ? 14 : 5);
-                    client.runOnClient(mc -> FrontlineMinimap.measure(mc, guiScale, isolated));
+                    client.runOnClient(mc -> FrontlineMinimap.measure(mc, guiScale));
                     client.takeScreenshot(isolated ? "frontline-spread" : "frontline-gui-"+guiScale);
                 }
                 client.runOnClient(mc -> { samples.clear(); sampling = true; });
@@ -340,7 +340,7 @@ public final class MapMotionCapture {
         if (server != arena) return;
         double x = moving ? Math.abs(++elapsed%120-60)*.4-12 : -10;
         int y = FRONTLINE ? 81 : 80;
-        // Keep the measured ally clear of portrait deconfliction at the larger terrain extent.
+        // Keep the measured ally visible at the larger terrain extent.
         seats.get(1).setPos(FRONTLINE ? x-59.5 : x+.5, y, FRONTLINE ? -17.5 : -25.5);
         if (spread) seats.get(2).setPos(-65.5, y, 23.5);
         else seats.get(2).setPos(FRONTLINE ? -4.5 : -19.5, y, 2.5);
