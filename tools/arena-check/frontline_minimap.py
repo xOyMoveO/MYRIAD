@@ -9,15 +9,23 @@ import json
 from pathlib import Path
 
 import numpy as np
-from build_cherry_frontline import PLAN, noise, polygon, stroke
+from build_cherry_frontline import (
+    PLAN,
+    lane_paving,
+    noise,
+    polygon,
+    stroke,
+    trail_width,
+    trails,
+)
 from export_minimap import HIDDEN, Surface
 from package_cherry_flat import ROOT
-from package_cherry_scaled import ARENA, FRONTLINE, MAP, validate
+from package_cherry_scaled import ARENA, BACKDROP, FRONTLINE, MAP, validate
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter
 from prepare_ai_map import prepare
 
 PROFILE = FRONTLINE / ARENA
-NAME = "cherry_rift_frontline_3v3_v3"
+NAME = BACKDROP.split("/")[-1]
 OUTPUT = ROOT / f"src/main/resources/assets/myriad/textures/gui/minimap/maps/{NAME}.png"
 # World block centre (x+.5,z+.5) maps to ((x-X)/292,(z-Z)/223), including the two end half-tiles.
 X, Z, DX, DZ = -146, -113, 292, 223
@@ -31,11 +39,14 @@ COLORS = {
     "blossom": "#d7879f",
     "garden": "#c19563",
     "industrial": "#98a4a1",
-    "road": "#c1bfab",
+    "road": "#c9cbd0",
+    "trim": "#a1acb9",
+    "inlay": "#798591",
     "quay": "#91b2a6",
     "shore": "#cdaf75",
     "sand": "#ceae79",
     "water": "#329ba1",
+    "amethyst": "#a886c7",
     "cliff": "#53636a",
     "rock": "#384a51",
     "ridge": "#35454a",
@@ -58,14 +69,14 @@ RGB = {k: ImageColor.getrgb(v) for k, v in COLORS.items()}
 def calibration(world):
     data = json.loads((PROFILE / MAP).read_text(encoding="utf-8"))
     corners = sorted((p["slot"], p["x"], p["z"]) for p in data["corners"])
-    if data["backdrop"] != f"myriad:minimap/maps/{NAME}" or corners != [
+    if data["backdrop"] != BACKDROP or corners != [
         (1, X, Z),
         (2, X + DX, Z),
         (3, X + DX, Z + DZ),
         (4, X, Z + DZ),
     ]:
         raise ValueError(
-            "Frontline requires the calibrated v3 backdrop and four matching corner slots"
+            "Frontline requires the calibrated cove backdrop and four matching corner slots"
         )
     # Use the packaging rules for the six configuration files, physical bridge decks, camps and brush.
     validate(world, data, frontline=True)
@@ -82,13 +93,16 @@ def calibration(world):
 
 def paths():
     routes = {}
-    for group, ink in (("gardens", "garden"), ("industry", "industrial")):
+    for group, style, ink in (("gardens", "grove", "garden"), ("industry", "foundry", "industrial")):
         for side in PLAN[group]:
-            for key in ("fast", "shallow", "deep", "cross", "toBig", "back"):
-                if key in side:
-                    routes.update(dict.fromkeys(stroke(side[key], 4), ink))
+            for point, d in trails(side).items():
+                if d <= trail_width(*point, style):
+                    routes[point] = ink
     for line in PLAN["approach"]:
-        routes.update(dict.fromkeys(stroke(line, 5), "quay"))
+        for point in stroke(line, 5):
+            routes.setdefault(point, "quay")
+    for point in lane_paving():
+        routes.pop(point, None)
     for line in PLAN["bridges"]:
         routes.update(dict.fromkeys(stroke(line, 7), "timber"))
     for x, z in PLAN["rises"]:
@@ -120,10 +134,22 @@ def material(block, height, route, island, wall):
         return "jade"
     if "copper" in block:
         return "metal"
-    if route and height <= 82 and not (route == "quay" and "diorite" in block):
+    # A clearing and a path made of the same soil read as one surface.
+    # Do not paint a line down the route centre or across a camp.
+    if height == 80 and block == "polished_andesite" and not island:
+        return "industrial"
+    if height == 80 and route == "garden" and block in ("packed_mud", "coarse_dirt", "rooted_dirt"):
+        return "garden"
+    if route in ("timber", "step", "quay", "industrial") and height <= 82 and not (route == "quay" and "diorite" in block):
         return route
     if block == "water":
         return "water"
+    if block == "lily_pad":
+        return "moss"
+    if block == "amethyst_block":
+        return "amethyst"
+    if block == "basalt":
+        return "rock"
     if "cyan" in block or "light_blue" in block:
         return "blue"
     if block.startswith("red_"):
@@ -160,6 +186,7 @@ def survey(world):
     for line in [*PLAN["cover"], PLAN["ridge"]]:
         walls.update(stroke(line, 2.2))
     island = polygon(PLAN["island"])
+    paving = lane_paving()
     labels = np.empty((DZ + 1, DX + 1), dtype=object)
     heights = np.zeros(labels.shape, dtype=np.int16)
     for iz, z in enumerate(range(Z, Z + DZ + 1)):
@@ -175,9 +202,10 @@ def survey(world):
                         break
                 else:
                     y = 0
-            labels[iz, ix] = material(
-                block, y, routes.get(key), key in island, key in walls
-            )
+            if key in paving and y == 80 and block in ("smooth_stone", "polished_andesite"):
+                labels[iz, ix] = "trim" if block == "smooth_stone" else "inlay"
+            else:
+                labels[iz, ix] = material(block, y, routes.get(key), key in island, key in walls)
             heights[iz, ix] = y
     return labels, heights
 
@@ -212,6 +240,10 @@ def relief(labels, height):
         [[noise(x, z) % 11 - 5 for x in range(DX + 1)] for z in range(DZ + 1)]
     )
     grid += (light + grain + (slope - 80) * 2)[:, :, None].astype(np.int16)
+    # Push the high sky scenery back into the haze. The walkable arena
+    # stays at full contrast even at the smallest HUD size.
+    distant = height >= min(site["center"][1] for site in PLAN["skyIslands"])
+    grid[distant] = (grid[distant] * 6 + np.array([14, 30, 51]) * 4) // 10
     base = raster(grid.clip(0, 255).astype(np.uint8))
     mask = raster(land.astype(np.uint8) * 255)
     # A dark ink wash and a small relief under the coast keep floating cliffs apart from traversable land.
@@ -340,7 +372,7 @@ def main():
         identity = prepare(args.world, inspect=True)
         if (
             release["mapSha256"] != identity["mapSha256"]
-            or release["backdrop"] != f"myriad:minimap/maps/{NAME}"
+            or release["backdrop"] != BACKDROP
         ):
             parser.error("Release fingerprint or backdrop differs from this world")
         print(f"Map: {identity['mapSha256']}")

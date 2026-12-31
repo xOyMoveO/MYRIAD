@@ -53,11 +53,11 @@ public final class AiJungleTacticsChecks {
     private static final AiDifficulty TIER = AiDifficulty.byId(System.getProperty("myriad.aiBlue", "hard"));
     private int startGold, startXp, startLevel;
     private float startHealth;
-    private enum Raid { SOLO, FAST_PAIR, INTERRUPTED, SCOUT, PAIRED }
+    private enum Raid { SOLO, FAST_PAIR, INTERRUPTED, SCOUT, PAIRED, GATE }
     private static final int RAID_TICKS = 420;
     // Long cross-lane lookout and deliberate brush ambush are HARD-only decisions.
     private static final Raid[] SCENES = TIER == AiDifficulty.HARD ? Raid.values()
-            : new Raid[]{Raid.SOLO, Raid.INTERRUPTED, Raid.SCOUT};
+            : new Raid[]{Raid.SOLO, Raid.INTERRUPTED, Raid.SCOUT, Raid.GATE};
     private static final int ALL_RAIDS = SCENES.length * RAID_TICKS;
     private static final int AMBUSH_TICKS = 150;
     private final GameTestHelper helper;
@@ -122,7 +122,7 @@ public final class AiJungleTacticsChecks {
         suite.command("myriad mod on");
         suite.command("myriad arena 3v3");
         var tempo = AiMapFixture.verify(suite, System.getProperty("myriad.aiMapRun"), System.getProperty("myriad.aiScenario"));
-        suite.check(tempo == MatchTempo.CHERRY_V3 && VisionSystem.brushInfos().size() == 6, "six-brush V3 frontline");
+        suite.check(tempo == MatchTempo.CHERRY_V3 && VisionSystem.brushInfos().size() == 8, "eight-brush V3 frontline");
         AiLobbyManager.setSoloModeOverrideForTest(true);
         AiLobbyManager.setRngForTest(new Random(71));
         AiMatchRuntime.setDefaultControllerFactory(AiJungleTacticsChecks::controller);
@@ -193,9 +193,9 @@ public final class AiJungleTacticsChecks {
             if (variant > 0) {
                 for (var entity : level.getAllEntities()) {
                     if (!(entity instanceof Mob mob) || !mob.isAlive() || (mob.getX() > 0) != (variant == 2)) continue;
-                    var type = MonsterManager.typeOf(mob);
-                    if (type == MonsterType.CHERRY_FROST_HARE || variant == 1 && type == MonsterType.CHERRY_DUSK_FOX)
-                        garden.add(mob);
+                    var id = MonsterManager.hitPointId(mob);
+                    if (variant == 1 ? "west_garden_hare_1".equals(id) || "west_garden_hare_2".equals(id)
+                            : "east_garden_hare".equals(id)) garden.add(mob);
                 }
                 suite.check(garden.size() == (variant == 1 ? 2 : 1), "matched garden payouts " + garden.size());
                 bot.setPos(garden.getFirst().position());
@@ -351,6 +351,17 @@ public final class AiJungleTacticsChecks {
                 p -> MonsterManager.typeOf(p) == MonsterType.CHERRY_FROST_HARE
                         || MonsterManager.typeOf(p) == MonsterType.CHERRY_DUSK_FOX);
         suite.check(targets.size() == 2, "opposing east garden pair spawned");
+        var gate = level.getEntitiesOfClass(Mob.class, new AABB(20, 79, 11, 31, 86, 22),
+                p -> "east_gate_fox".equals(MonsterManager.hitPointId(p)));
+        suite.check(gate.size() == 1, "one independent crossing camp");
+        if (scene == Raid.GATE) {
+            targets = gate;
+        } else {
+            // A short clear is preferable when both are live. Recreate the
+            // deeper scenarios after the exposed camp has already been taken.
+            MonsterManager.onDeath(gate.getFirst(), null);
+            gate.getFirst().discard();
+        }
         var data = PlayerDataProvider.get(bot);
         // From the same start, a ready dagger can end the clear while the
         // lookout is en route. Also exercise a full lookout with Q on cooldown.
@@ -415,7 +426,8 @@ public final class AiJungleTacticsChecks {
     private void raid(int i) {
         var team = AiTeamCoordinator.latestFor(Faction.GUARDIAN, TIER);
         if (invade < 0 && team.call() == AiTeamCoordinator.PlayCall.INVADE_CAMP && bot.getUUID().equals(team.junglerId())
-                && "invade_camp".equals(team.focusReason()) && gardenPair(team.junglerCampId())) invade = i;
+                && (scene == Raid.GATE ? "edge_invade".equals(team.focusReason()) && "east_gate_fox".equals(team.junglerCampId())
+                        : "invade_camp".equals(team.focusReason()) && gardenPair(team.junglerCampId()))) invade = i;
         if (scene == Raid.SCOUT) observeScouting(i);
         // Shadow Dagger can hit from outside the garden. Require an actual
         // cast with a visible, in-range target in the released observation.
@@ -430,7 +442,9 @@ public final class AiJungleTacticsChecks {
         if (lookout != null) {
             var plan = lookout.lastPlan();
             if (support < 0 && "brush_support".equals(plan.reason()) && guard.getUUID().equals(team.flankerId())) support = i;
-            if (support >= 0 && watched < 0 && "east_fork".equals(VisionSystem.brushAt(guard.position()))
+            String patch = VisionSystem.brushAt(guard.position());
+            if (support >= 0 && watched < 0 && ("east_fork".equals(patch) || "east_gate".equals(patch))
+                    && team.flankWaypoint() != null && patch.equals(VisionSystem.brushAt(team.flankWaypoint()))
                     && lookout.holdingBrush()) watched = i;
             if (support >= 0 && kill >= 0 && guardBack < 0 && guard.getX() < 35 && guard.getZ() < -8
                     && !"brush_support".equals(plan.reason())) guardBack = i;
@@ -478,7 +492,10 @@ public final class AiJungleTacticsChecks {
                             + "fell={} actions={} end={}",
                     scene, invade, entered, rangedCast, hit, kill, earned, withdrawal, back, support, watched, guardBack, pressure, closeThreat,
                     furthest, fell, attacks(), bot.position());
-            if (scene == Raid.INTERRUPTED) {
+            if (scene == Raid.GATE) {
+                if (invade < 0 || hit <= invade || kill <= hit || !earned || back <= kill || fell || entered >= 0)
+                    failures.add("single visible crossing, reward and return");
+            } else if (scene == Raid.INTERRUPTED) {
                 if (invade < 0 || pressure <= invade || closeThreat < pressure || withdrawal < pressure
                         || furthest < 26 || back <= withdrawal || hit >= 0 || kill >= 0 || fell)
                     failures.add("retreat under pressure");

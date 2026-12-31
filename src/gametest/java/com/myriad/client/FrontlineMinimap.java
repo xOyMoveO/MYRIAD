@@ -27,7 +27,7 @@ import org.joml.Vector2f;
 /** Opt-in HUD probe. Load the shipped public coordinates, not a save, into the motion fixture. */
 final class FrontlineMinimap {
     private static final Path PROFILE = Path.of("../maps/cherry-rift-frontline/3v3-frontline/myriad_arenas/3v3");
-    private static final Identifier ART = Identifier.parse("myriad:minimap/maps/cherry_rift_frontline_3v3_v3");
+    private static final Identifier ART = Identifier.parse("myriad:minimap/maps/cherry_rift_frontline_3v3_cove");
     private static final UUID ALLY = new UUID(7, 1);
     private record Site(int kind, float x, float z) {}
     private static int samples, enemies;
@@ -129,7 +129,7 @@ final class FrontlineMinimap {
                     || Math.abs(hit.v() - point.v()) * (view.height()-1) > .50001)
                 throw new AssertionError("Map click displaced: " + marker);
         }
-        if (staticPins != 21 || !expected.isEmpty() || data.markers().stream().noneMatch(m ->
+        if (staticPins != 23 || !expected.isEmpty() || data.markers().stream().noneMatch(m ->
                 m.kind() == MinimapMarker.BOSS && m.x() == 29.5 && m.z() == 46.5))
             throw new AssertionError("Incorrect camps, structures or legacy boss: " + data.markers());
         System.out.println("[frontline-map] " + layout.texture() + " static_pins=" + staticPins + " view=" + view);

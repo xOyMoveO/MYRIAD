@@ -145,6 +145,7 @@ public final class AiStrategyChecks {
                     scene(MID, List.of(), List.of(), List.of(), List.of(), "luoxia"));
             mixedWingCover(h);
             invasion(h);
+            edgeRaid(h);
             laneAndCampTravel(h);
             siege(h);
             defending(h);
@@ -948,6 +949,44 @@ public final class AiStrategyChecks {
                 new int[5], new int[]{1, 1, 1, 1, 1});
     }
 
+    private static void edgeRaid(GameTestHelper h) {
+        var point = MID.add(25, 0, 16);
+        var start = MID.add(21, 0, 3);
+        var gate = new AiObservation.CampView(new UUID(2, 31), "entrance", "cherry_dusk_fox", false,
+                point, true, 400, 400, -1);
+        var fog = new AiObservation.CampView(null, "entrance", gate.typeId(), false, point, false, 0, 0, -1);
+        var holders = List.of(ally(ALLY, "hanze", MID.add(7, 0, -6)),
+                ally(new UUID(1, 3), "qingluo", MID.add(5, 0, -4)));
+        var live = raidFrame(start, holders, List.of(), gate, List.of(), 0, 3);
+        var blind = raidFrame(start, holders, List.of(), fog, List.of(), 0, 3);
+        var danger = raidFrame(start, holders, List.of(), gate, List.of(cue(3, point, true, 100)), 0, 3);
+        for (var tier : AiDifficulty.values()) {
+            AiTeamCoordinator.clearGlobal();
+            var planner = new AiMacroPlanner(null);
+            var order = planner.evaluate(live, null, seat(tier), NOW);
+            if (tier == AiDifficulty.EASY) {
+                h.assertTrue(!planner.invading(), "simple seat cannot lead an edge raid");
+                continue;
+            }
+            h.assertTrue(planner.invading() && "edge_invade".equals(order.reason())
+                    && point.equals(order.goal()), tier + " spare seat targets a visible crossing: " + order);
+            h.assertTrue(planner.interrupt(blind, NOW + 2) && planner.interrupt(danger, NOW + 2),
+                    "visibility loss and approaching defender each revoke permission");
+            AiTeamCoordinator.clearGlobal();
+            var probe = new AiMacroPlanner(null);
+            var look = probe.evaluate(blind, null, seat(tier), NOW);
+            h.assertTrue(probe.scoutingCamp() && !probe.isDedicatedPveTask() && point.equals(look.goal()),
+                    "the hidden crossing authorizes observation only: " + look);
+            for (var unsafe : List.of(danger, raidFrame(start, holders.subList(0, 1),
+                    List.of(), gate, List.of(), 0, 3))) {
+                AiTeamCoordinator.clearGlobal();
+                h.assertTrue(AiTeamCoordinator.planFor(unsafe, seat(tier), NOW).call() != PlayCall.INVADE_CAMP,
+                        "no contested crossing and no missing holder");
+            }
+        }
+        AiTeamCoordinator.clearGlobal();
+    }
+
     private static AiObservation raidReporter(AiObservation map, AiObservation.AllyHeroView actor,
                                               AiObservation.AllyHeroView peer) {
         var self = reportingSelf(actor, Faction.GUARDIAN);
@@ -1182,6 +1221,12 @@ public final class AiStrategyChecks {
             var farm = planner.evaluate(local, null, seat(tier), NOW);
             h.assertTrue(farm.directive() == Directive.CLEAR_WING_CAMP && site.pos().equals(farm.goal()),
                     "two defenders handle one isolated foot soldier while the spare seat farms: " + farm);
+            var memory = new AiReactionBuffer(tier, 71);
+            memory.ingest(local, NOW);
+            memory.flushAvailable(NOW + 20);
+            var step = new AiMicroEngine().evaluate(local, memory, farm.goal(), false, true, false,
+                    planner.teamPlan(), NOW + 20);
+            h.assertTrue(farm.goal().equals(step.moveGoal()), "the released defender actually moves to the camp");
             var damaged = new AiObservation.ObjectiveView(tower.id(), "TOWER", Faction.GUARDIAN, 3, high, 91, 100, null, 16);
             for (var danger : List.of(wingScene(site.pos(), holders, List.of(tower, one, cannon), site),
                     wingScene(site.pos(), holders.subList(0, 1), List.of(tower, one), site),

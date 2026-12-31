@@ -1,9 +1,9 @@
 {
-  "scenarioId": "imported-3v3-ee45d17bac3a921d",
-  "mapSha256": "ee45d17bac3a921dabc687b378c0859d84dca739b0d2169c5fe87ba229e2f07c",
+  "scenarioId": "imported-3v3-28944c8891348900",
+  "mapSha256": "28944c8891348900c1e58f1fe5f9ecf77601d9048c30b959d85d760c8273fe6c",
   "tempo": "CHERRY_V3",
   "chunkCount": 374,
-  "zipSha256": "b7c2cfa7179c84a64a2d59bdbafda3a5c77e44bc2767167a53c7e08e07e43e3f",
+  "zipSha256": "bc928a387603038bb5e185d113be60a55bf5cf146833bf1928ca99992ead8fcf",
   "resourcePackSha256": "adf2cda622b0fa8035b7a0ae2a4c8999432592d862f750d0268fd6cf712be29e",
-  "backdrop": "myriad:minimap/maps/cherry_rift_frontline_3v3_v3"
+  "backdrop": "myriad:minimap/maps/cherry_rift_frontline_3v3_cove"
 }

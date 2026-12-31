@@ -89,8 +89,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private String committedCampId;
     private boolean checkingPartner;
 
+    private String crossing;
     /** The public marker we mean to visit. Never an authorization to aim or attack. */
     public String wingDestination() {
+        if (lastPlan.reason().equals("opening_crossing")) return crossing;
         return lastPlan.directive() == Directive.CLEAR_WING_CAMP && !invading() ? committedCampId : null;
     }
     private Vec3 committedGoal;
@@ -328,6 +330,21 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return next;
     }
 
+    private Plan finishVisible(AiObservation obs, long now) {
+        if (committedGoal == null || obs.scouting().brushes().isEmpty()
+                || now - committedSinceTick > MAX_CAMP_COMMIT_TICKS || finishUntil >= 0 && now >= finishUntil)
+            return null;
+        var camp = findTrackedCamp(obs, committedCampId, committedGoal);
+        if (!AiWingRotation.canFinish(obs, camp, checkingPartner)) return null;
+        if (finishUntil < 0) {
+            long wave = obs.arena().tempo().firstWaveTicks() - obs.arena().matchElapsedTicks();
+            // A ranged opening pair can take ten seconds after spawn of the first wave.
+            finishUntil = now + (checkingPartner && wave >= 0 ? wave + 10 * 20 : 6 * 20);
+        }
+        committedGoal = camp.pos();
+        return new Plan(Directive.CLEAR_WING_CAMP, committedGoal, "finish_visible_camp");
+    }
+
     private Plan choosePlan(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
         var self = obs.self();
         Faction myFaction = self.faction();
@@ -376,6 +393,12 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
 
         // On a starved server a revoked objective must not hold the last offensive goal.
         if (publisher != null && AiSchedulerBudget.isOverBudget(seat.seatIndex(), gameTime)) {
+            // A skipped team election need not abandon an already visible
+            // last hit. Check the current local frame and retain the deadline.
+            if (self.role() != AiHeroPool.Role.SUPPORT && seat.difficulty() != AiDifficulty.EASY) {
+                var finish = finishVisible(obs, gameTime);
+                if (finish != null) return finish;
+            }
             clearCommitment();
             var next = AiTeamCoordinator.nextEnemyStructure(obs, myFaction);
             return new Plan(Directive.HOLD_MID_LANE, approachAlongLane(obs, midLaneAnchor(obs, next)), "await_plan");
@@ -393,6 +416,32 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // before the usual near-kill, pre-spawn and adjacent-camp commitments take over.
         boolean reassigned = teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId());
         if (committedGoal != null && (laneSupport || reassigned)) clearCommitment();
+
+        // Only use the approach to mid before spawn, with a separate
+        // player covering the lane. Do not acquire a second farm commitment.
+        crossing = null;
+        if (committedGoal == null && !laneSupport && seat != null && seat.difficulty() != AiDifficulty.EASY
+                && gameTime >= campRetryTick && !returningFromCamp) {
+            var entrance = AiWingRotation.openingCrossing(obs, teamPlan, gameTime);
+            if (entrance != null) {
+                crossing = entrance.spawnPointId();
+                return new Plan(Directive.CLEAR_WING_CAMP, entrance.pos(), "opening_crossing");
+            }
+        }
+
+        // With two seats outside mid before spawn, screen their return
+        // from the near bend. Avoid starting a solo fight across the plaza.
+        if (teamPlan.junglerId() != null && !self.playerId().equals(teamPlan.junglerId())
+                && !obs.scouting().brushes().isEmpty() && committedGoal == null
+                && obs.arena().matchElapsedTicks() < obs.arena().tempo().firstWaveTicks()
+                && hasNoCloseEnemy(obs, self.pos(), 18) && !teamPlan.shouldCommitAllIn()) {
+            for (var ally : obs.allies()) {
+                if (!ally.alive() || ally.id().equals(teamPlan.junglerId()) || ally.hpRatio() < .6
+                        || !AiWingRotation.onWing(obs, ally.pos())) continue;
+                var near = AiWingRotation.screenEntrance(obs, ally.pos());
+                if (near != null) return new Plan(Directive.HOLD_MID_LANE, near, "screen_entrance");
+            }
+        }
 
         // 3. Won teamfight / respawn-window evaluation!
         int aliveEnemies = obs.arena().aliveEnemyHeroCount();
@@ -421,16 +470,9 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 && teamPlan.call() != AiTeamCoordinator.PlayCall.STEAL_CRAB
                 && teamPlan.call() != AiTeamCoordinator.PlayCall.INVADE_CAMP
                 && teamPlan.call() != AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
-                && teamPlan.call() != AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL
-                && gameTime - committedSinceTick <= MAX_CAMP_COMMIT_TICKS) {
-            var camp = findTrackedCamp(obs, committedCampId, committedGoal);
-            if (AiWingRotation.canFinish(obs, camp, checkingPartner)) {
-                if (finishUntil < 0) finishUntil = gameTime + 6 * 20;
-                if (gameTime < finishUntil) {
-                    committedGoal = camp.pos();
-                    return new Plan(Directive.CLEAR_WING_CAMP, committedGoal, "finish_visible_camp");
-                }
-            }
+                && teamPlan.call() != AiTeamCoordinator.PlayCall.WIN_SIEGE_CRYSTAL) {
+            var finish = finishVisible(obs, gameTime);
+            if (finish != null) return finish;
         }
         boolean push = (aliveEnemies <= 1 && minEnemyRespawn >= PUSH_MIN_ENEMY_RESPAWN_TICKS)
                 || (escorted && aliveEnemies == 0)
@@ -470,7 +512,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 if (AiInvasion.scouting(teamPlan)) {
                     return new Plan(Directive.HOLD_MID_LANE, teamPlan.junglerCampPos(), teamPlan.focusReason());
                 }
-                return new Plan(Directive.CLEAR_WING_CAMP, teamPlan.junglerCampPos(), "invade_camp");
+                return new Plan(Directive.CLEAR_WING_CAMP, teamPlan.junglerCampPos(), teamPlan.focusReason());
             }
             if (self.playerId().equals(teamPlan.flankerId())) {
                 var cover = ambush.plan(obs, memory, seat, teamPlan, gameTime);

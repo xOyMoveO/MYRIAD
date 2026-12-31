@@ -80,7 +80,7 @@ public final class AiEncounterCapture {
                 }
                 player.setGameMode(GameType.ADVENTURE);
                 if (!MatchArena.select(server, "3v3") || MatchArena.selectedTempo() != MatchTempo.CHERRY_V3
-                        || VisionSystem.brushInfos().size() != 6) throw new AssertionError("Expected dual bridge arena");
+                        || VisionSystem.brushInfos().size() != 8) throw new AssertionError("Expected dual bridge arena");
                 if (!LobbySystem.teleportToLobby(player)) throw new AssertionError("Lobby unavailable");
                 PlayerDataProvider.broadcastModState(server);
                 QueueLobby.sync(player);

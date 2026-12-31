@@ -19,8 +19,8 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
 
     /** Refresh a committed shot from this seat's delayed reports only. A site marker
      * without a visible occupant is insufficient, even if another monster took its place. */
-    Vec3 releasedAim(AiObservation obs) {
-        if (targetId == null) return null;
+    Vec3 releasedAim(AiObservation obs, Directive directive, String raidSite) {
+        if (targetId == null || kind == Kind.CAMP && directive != Directive.CLEAR_WING_CAMP) return null;
         if (kind == Kind.MINION) {
             for (var unit : obs.objectives()) {
                 if (targetId.equals(unit.id()) && unit.isMinion() && unit.health() > 0) {
@@ -29,7 +29,8 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             }
         } else if (kind == Kind.CAMP || kind == Kind.CRAB) {
             for (var camp : obs.camps()) {
-                if (targetId.equals(camp.entityId()) && camp.alive()) return campAim(camp);
+                if ((raidSite == null || raidSite.equals(camp.spawnPointId()))
+                        && targetId.equals(camp.entityId()) && camp.alive()) return campAim(camp);
             }
         }
         return null;
@@ -39,6 +40,13 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
     public static AiFarmTarget choose(AiObservation obs, CharacterType hero, AiDifficulty difficulty,
             Directive directive, double heroDistance, float enemyLife, boolean urgentFight,
             double basicRange, double clearRange, Predicate<Vec3> clearSight) {
+        return choose(obs, hero, difficulty, directive, heroDistance, enemyLife, urgentFight,
+                basicRange, clearRange, clearSight, null);
+    }
+
+    static AiFarmTarget choose(AiObservation obs, CharacterType hero, AiDifficulty difficulty,
+            Directive directive, double heroDistance, float enemyLife, boolean urgentFight,
+            double basicRange, double clearRange, Predicate<Vec3> clearSight, String raidSite) {
         boolean defend = directive == Directive.DEFEND_BASE;
         if (urgentFight || heroDistance < 4.5) return null;
         var self = obs.self();
@@ -72,7 +80,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         }
         boolean dedicated = directive == Directive.CONTEST_CRAB || directive == Directive.CLEAR_WING_CAMP;
         if (dedicated && heroDistance > 7) {
-            var camp = chooseCamp(obs, basicRange, clearRange, directive, clearSight);
+            var camp = chooseCamp(obs, basicRange, clearRange, directive, clearSight, raidSite);
             if (camp != null && (camp.kind == Kind.CRAB || heroDistance > 12)) return camp;
         }
         // Do not trade a kill for a last hit. A low enemy behind a pillar never blocks farming.
@@ -231,12 +239,13 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
     }
 
     private static AiFarmTarget chooseCamp(AiObservation obs, double basicRange, double clearRange,
-            Directive directive, Predicate<Vec3> clearSight) {
+            Directive directive, Predicate<Vec3> clearSight, String raidSite) {
         AiObservation.CampView best = null;
         double bestD = Double.POSITIVE_INFINITY;
         double bestScore = Double.POSITIVE_INFINITY;
         for (var camp : obs.camps()) {
             if (!camp.alive() || (directive == Directive.CONTEST_CRAB) != camp.riftCrab()) continue;
+            if (raidSite != null && !raidSite.equals(camp.spawnPointId())) continue;
             // A long-range cast from outside the leash only starts a return and heal.
             // Leave room for a strafe and reaction latency before the first shot.
             if (obs.self().pos().distanceToSqr(camp.marker()) > 17 * 17) continue;
