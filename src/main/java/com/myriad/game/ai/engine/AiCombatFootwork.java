@@ -3,6 +3,7 @@ package com.myriad.game.ai.engine;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
+import com.myriad.game.ai.tactics.AiHardTrade;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
@@ -91,6 +92,12 @@ final class AiCombatFootwork {
                 default -> self.role() == AiHeroPool.Role.RANGED_DPS ? 10.5 : 8.5;
             };
             double ideal = shortCannon ? 9.1 : minimum + 2.5;
+            double bow = hard ? AiHardTrade.bowRange(obs, target) : 0;
+            if (bow > 0 && protectedAlly == null && !target.crowdControlled
+                    && target.lastKnownHp > .38 * target.lastKnownMaxHp) {
+                ideal = Math.min(18, bow - 1.8);
+                minimum = ideal - 2.5;
+            }
             if (!easy && threat.equals(enemy) && !target.crowdControlled && distance < ideal + 3) {
                 // Give ground before a closing diver gets into dash range. Do not
                 // back away from a retreating target or fire past a second pursuer.
@@ -100,6 +107,9 @@ final class AiCombatFootwork {
                     ideal = Math.max(ideal, minimum + (shortCannon ? .4 : 1.3));
                 }
             }
+            if (hard && target.recentOpening(now) && threat.equals(enemy) && !shortCannon
+                    && self.hpRatio() >= .62 && distance > ideal && !obs.nearDanger(from, 2))
+                ideal -= 1.2;
             if (from.distanceToSqr(threat) < minimum * minimum) {
                 goal = keepDistance(from, threat, ideal);
                 if (from.distanceToSqr(goal) < 0.25) goal = obs.arena().ownFountain();

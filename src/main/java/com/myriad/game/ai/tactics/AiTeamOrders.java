@@ -248,18 +248,31 @@ final class AiTeamOrders {
             if (!e.alive() || !e.visibleToTeam()) continue;
             float hp = 0;
             boolean controlled = true;
+            // The published cell still requires unanimous sight. A hard team may
+            // call out a health band or a control icon seen by one direct observer.
+            boolean hardReport = true, reportedControl = false;
+            float reportedHp = 0;
             for (var frame : frames) {
                 var seen = frame.cueFor(e.id());
                 if (seen == null || !seen.alive() || !seen.visibleToTeam()) continue contact;
                 boolean direct = hasSight(frame, e.id());
                 hp = Math.max(hp, direct ? healthBand(seen) : 1);
                 controlled &= direct && seen.crowdControlled();
+                hardReport &= seen.publicLead() >= 0;
+                if (direct) {
+                    reportedHp = Math.max(reportedHp, healthBand(seen));
+                    reportedControl |= seen.crowdControlled();
+                }
+            }
+            if (hardReport && reportedHp > 0) {
+                hp = reportedHp;
+                controlled = reportedControl;
             }
             var pos = e.pos();
             var cell = new Vec3(Math.floor(pos.x) + .5, Math.floor(pos.y), Math.floor(pos.z) + .5);
             contacts.add(new AiObservation.EnemyCue(e.id(), e.role(), cell, hp, 1f, 0f, e.level(),
                     true, true, controlled, false, false, false, false, false, false,
-                    (1f + (e.level() - 1) * .22f) * (.45f + .55f * hp)));
+                    (1f + (e.level() - 1) * .22f) * (.45f + .55f * hp), hardReport ? e.publicLead() : -1));
         }
         var objectives = new ArrayList<AiObservation.ObjectiveView>(base.objectives().size());
         for (var obj : base.objectives()) {

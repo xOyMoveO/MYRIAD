@@ -31,6 +31,7 @@ final class AiCombatTiming {
         if (distance > (self.role().isRanged() ? 17 * 17 : 10 * 10)) return usual;
         if (focus.crowdControlled || AiHeroCombatRouter.effectiveLife(focus) < .28f) return hard ? 2 : 3;
         if (hard) {
+            if (focus.recentOpening(obs.tick()) && self.hpRatio() > .45) return 2;
             for (var ally : obs.allies()) {
                 if (ally.alive() && !ally.crowdControlled() && ally.hpRatio() >= .35f
                         && ally.pos().distanceToSqr(focus.lastKnownPos) <= 25) return 2;

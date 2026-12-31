@@ -81,15 +81,18 @@ final class AiLingyuanPolicy extends AiHeroPolicy {
             }
         }
         boolean empowered = blades >= HeavenSwordSkill.ENHANCE_MIN_SWORDS;
+        boolean opening = c.focus().recentOpening(c.now()) && self.hpRatio() > .52 && !c.incoming();
         boolean window = c.commit() || teamFight || control;
         if (!domain && c.ready(3) && window && c.distance() < 13.5) {
             if (!c.ultimateB()) return shot(3, 0);
             // The chop locks direction for 30 ticks. Prefer a slowed, rooted, or engaged enemy.
-            if (empowered && (control || teamFight || easy || age >= 15 && age <= 75
+            if (empowered && (control || teamFight || opening || easy || age >= 15 && age <= 75
                     || c.focus().lastKnownVel.horizontalDistanceSqr() < .014)) return shot(3, 0);
         }
         if (c.ready(1) && blades > 0) {
             boolean holdArray = c.majorB() && age < 22 && self.hpRatio() > .55f && !c.incoming();
+            if (opening && !holdArray && lines > 0 && (teamFight || c.focus().lastKnownHp < c.focus().lastKnownMaxHp * .35))
+                return cast(1);
             if (!holdArray && (lines >= (easy ? 1 : 2) || pressure && (empowered || self.hpRatio() < .62f))) {
                 return cast(1);
             }

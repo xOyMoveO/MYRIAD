@@ -144,6 +144,9 @@ final class AiAllocation {
             raiders = raiders.stream().filter(m -> AiInvasion.ready(m, tiers.get(m.id())))
                     .min(java.util.Comparator.comparingInt(m -> roamRank(m.role()))).stream().toList();
         var raid = invasion.select(obs, tier, now, tactic, prior, team, raiders, timers);
+        int threatLevel = 0;
+        for (var enemy : obs.enemyCues()) if (enemy.publicLead() >= 0 && enemy.visibleToTeam() && enemy.alive())
+            threatLevel = Math.max(threatLevel, enemy.level());
         for (var m : members) {
             var availability = active.get(m.id());
             var self = availability.self();
@@ -254,7 +257,19 @@ final class AiAllocation {
                 if (team.stream().anyMatch(x -> !x.id().equals(m.id()) && x.pos().distanceToSqr(c.marker()) < 13 * 13
                         && AiWingRotation.onWing(obs, x.pos()))) continue;
                 var b = trip(personal, c, m.pos(), m.level(), now, opening, old, Math.max(0, missing));
-                if (b != null) menu.add(b);
+                if (b != null) {
+                    // Value a safe, short catch-up clear when the front can hold. No
+                    // relaxation of the lane window, camp reservation or defense cost.
+                    if (tiers.get(m.id()) == AiDifficulty.HARD && threatLevel >= m.level() + 2
+                            && !pressure && !defense && !opening && m.level() < 20
+                            && !isHeavyCamp(c.typeId()) && b.travel() + b.back() <= 155
+                            && !AiInvasion.enemySide(obs, c.marker()) && b.risk() < b.reward()
+                            && team.stream().anyMatch(x -> !x.id().equals(m.id()) && !x.immobilized()
+                                && x.hpRatio() > .48 && AiMacroPlanner.distanceToLane(obs, x.pos()) < 15))
+                        b = new Bid(CAMP, b.site(), b.travel(), b.ready(), b.work(), b.back(), b.cutoff(),
+                                b.reward() * 1.25, b.risk(), b.contribution(), b.retained(), b.share());
+                    menu.add(b);
+                }
             }
             if (!defense && !battle) addBoxes(menu, personal, old, now, availability.banks());
             if (m.level() >= 20) {
@@ -373,7 +388,7 @@ final class AiAllocation {
             if (distance > 24) continue;
             double level = Math.clamp(1 + .085 * (enemy.level() - average), .6, 1.5);
             double health = .5 + .5 * Math.clamp(enemy.effectiveHp() / Math.max(1, enemy.maxHealth()), 0, 1);
-            double readiness = enemy.crowdControlled() ? .7 : 1;
+            double readiness = enemy.crowdControlled() ? .7 : enemy.dangerousFor(average) ? 1.24 : 1;
             total += level * health * readiness * (distance <= 16 ? 1 : .8);
         }
         return total;

@@ -80,6 +80,10 @@ public final class JointPlanner {
             throw new IllegalArgumentException("one to three seats, one to twelve scenarios");
         var bounded = new ArrayList<List<Bid>>(menus.size());
         for (var menu : menus) {
+            if (menu.size() == 1 && menu.getFirst().feasible()) {
+                bounded.add(menu);
+                continue;
+            }
             var ranked = menu.stream().filter(Bid::feasible).sorted(Comparator
                     .comparingDouble((Bid b) -> quick(w, b)).reversed()
                     .thenComparing(Bid::job).thenComparing(Bid::site)).toList();
@@ -118,8 +122,11 @@ public final class JointPlanner {
                 // Shared time quantiles: a slow approach also delays escape and reinforcement.
                 double q = (j + .5) / samples;
                 double pace = q < .2 ? .9 : q >= .7 ? 1 + (q - .7) : 1;
-                var f = project(w, p.orders, pace);
-                scores[j] = checked(value, f);
+                // The deterministic scorer already priced pace 1. Adjacent identical
+                // quantiles have the same value but retain their full sample weight.
+                if (pace == 1) scores[j] = p.score;
+                else if (pace == .9 && j > 0) scores[j] = scores[j - 1];
+                else scores[j] = checked(value, project(w, p.orders, pace));
                 sum += scores[j];
             }
             java.util.Arrays.sort(scores);

@@ -603,17 +603,19 @@ public final class AiJungleTacticsChecks {
         }
     }
 
-    private enum Angle { SIDE, NO_PIN, WITHDRAW, PASS, AWAY }
+    private enum Angle { SIDE, NO_PIN, WITHDRAW, PASS, AWAY, OUTMATCHED, BACKUP }
     private static final int PERIOD = 180;
     private int firstCut, release, firstHit, waitStart, aborted;
     private double minDot;
     private Vec3 pinStart;
     private boolean wasHidden;
+    private double closestLeader;
 
     private void angle(int step, boolean cloud) throws Exception {
         var scene = Angle.values()[step / PERIOD];
         int i = step % PERIOD;
         boolean brush = scene == Angle.PASS || scene == Angle.AWAY;
+        boolean leader = scene == Angle.OUTMATCHED || scene == Angle.BACKUP;
         if (i == 0) {
             suite.clock(gm.getMatchStartTime() + 90 * 20L + step);
             resetSeats();
@@ -638,17 +640,25 @@ public final class AiJungleTacticsChecks {
                         motion.submitMove(new AiMotionController.MoveInput((float) direction, 0, false, false, false), now);
                 });
             } else {
+                if (leader) {
+                    var d = PlayerDataProvider.get(runner);
+                    d.setLevel(12);
+                    FirstGroupGrowth.initialize(runner, d);
+                    runner.setHealth(runner.getMaxHealth());
+                }
                 at(runner, new Vec3(1.5, 81, .5));
                 at(bot, new Vec3(-8.5, 81, 5.5));
-                at(human, new Vec3(scene == Angle.NO_PIN ? -34.5 : -4.5, 81, .5));
+                at(human, new Vec3(scene == Angle.NO_PIN || scene == Angle.OUTMATCHED ? -34.5 : -4.5, 81, .5));
             }
             pinStart = human.position();
             runnerHealth = runner.getHealth();
             firstCut = release = firstHit = waitStart = aborted = -1;
             minDot = 1;
             wasHidden = false;
+            closestLeader = Double.POSITIVE_INFINITY;
             planner = startBrain(bot);
         }
+        if (leader && i > 12) closestLeader = Math.min(closestLeader, bot.distanceTo(runner));
         if (scene == Angle.WITHDRAW && i == 22) at(human, new Vec3(-34.5, 81, .5));
         var plan = planner.lastPlan();
         if (firstCut < 0 && plan.directive() == AiMacroPlanner.Directive.INTERCEPT) firstCut = i;
@@ -671,9 +681,13 @@ public final class AiJungleTacticsChecks {
                 case WITHDRAW -> firstCut >= 0 && firstCut < 22 && aborted >= 22 && aborted < 48 && release < 0;
                 case PASS -> wasHidden && waitStart > 0 && firstHit > waitStart;
                 case AWAY -> !wasHidden;
+                case OUTMATCHED -> firstCut < 0 && firstHit > 0 && bot.distanceTo(runner) > 8 && closestLeader > 5;
+                case BACKUP -> firstHit > 0 && firstHit < 80;
             };
             Myriad.LOGGER.info("[angle] scenario={} ok={} start={} wait={} contact={} hit={} cosine={} cancel={} end={}",
                     scene, ok, firstCut, waitStart, release, firstHit, minDot, aborted, plan.reason());
+            if (leader) Myriad.LOGGER.info("[trade] scenario={} closest={} last={} firstHit={}",
+                    scene, closestLeader, bot.distanceTo(runner), firstHit);
             if (!ok) failures.add(scene.name());
         }
     }

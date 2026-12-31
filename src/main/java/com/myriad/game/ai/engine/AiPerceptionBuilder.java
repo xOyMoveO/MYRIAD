@@ -22,6 +22,7 @@ import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
@@ -191,7 +192,11 @@ public final class AiPerceptionBuilder {
                     AiHeroPool.isStealthHero(otherType), VisionSystem.brushAt(pos), now,
                     identified && hasClearLineOfSight(level, self, pos));
             visibleEnemies.add(enemy);
-            cues.add(visibleCues(self, other, enemy, camps, identified, shownLevel));
+            // MatchTab shows both numbers. Only annotate already published contacts.
+            // This is a capped lead, not a damage multiplier or a reason to target a human.
+            boolean assess = !duel && tactical && seat.difficulty() == AiDifficulty.HARD;
+            int lead = assess ? Math.clamp(gm.killsOf(other) - gm.deathsOf(other), 0, 6) : -1;
+            cues.add(visibleCues(self, other, enemy, camps, identified, shownLevel, lead));
         }
         if (minEnemyRespawn == Integer.MAX_VALUE) minEnemyRespawn = 0;
 
@@ -249,6 +254,8 @@ public final class AiPerceptionBuilder {
 
     private static OwnerHints ownerHints(AiHeroPlayer p, PlayerData data) {
         if (data == null) return OwnerHints.NONE;
+        if ("luoxia".equals(data.getCharacterId()) && data.skillLevel("luoxia_steady_dusk") > 0)
+            return OwnerHints.ARCHER;
         if ("yinzhe".equals(data.getCharacterId())) {
             return new OwnerHints(data.getBuff("yz_layers"), data.getBuff("yz_aim"),
                     data.getBuff("yz_jump") > 0, TwinQ.NONE, false);
@@ -465,7 +472,7 @@ public final class AiPerceptionBuilder {
     /** No enemy skill, inventory, purchase, resource, or cooldown lookup. */
     private static AiObservation.EnemyCue visibleCues(
             AiHeroPlayer self, ServerPlayer enemy, AiObservation.EnemyHeroView view,
-            List<AiObservation.CampView> camps, boolean readPose, int level) {
+            List<AiObservation.CampView> camps, boolean readPose, int level, int lead) {
         Vec3 toSelf = self.position().subtract(view.pos()).multiply(1, 0, 1);
         boolean facingSelf = readPose && toSelf.lengthSqr() <= 625.0
                 && Vec3.directionFromRotation(0f, view.yaw()).dot(toSelf.normalize()) >= 0.86;
@@ -486,7 +493,7 @@ public final class AiPerceptionBuilder {
                 view.health(), view.maxHealth(), view.shield(), level, true, true,
                 view.crowdControlled(), readPose && enemy.isUsingItem(),
                 readPose && "luoxia".equals(view.characterId()) && LuoxiaBow.drawing(enemy),
-                readPose && RecallSystem.isChanneling(enemy), facingSelf, nearCrab, nearCamp, power);
+                readPose && RecallSystem.isChanneling(enemy), facingSelf, nearCrab, nearCamp, power, lead);
     }
 
     private static List<AiObservation.HazardView> collectIncomingHazards(

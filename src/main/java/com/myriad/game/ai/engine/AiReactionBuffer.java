@@ -58,6 +58,32 @@ public final class AiReactionBuffer {
         public float lastKnownShield;
         public boolean crowdControlled;
         private long controlledSince;
+        private long openingUntil = -1;
+        private boolean windingUp;
+
+        /** A possible recovery after a visible release or rapid displacement. No enemy
+         * ability IDs, actual cooldowns, facing in fog or guarantees about a recast. */
+        public boolean recentOpening(long now) {
+            return isCurrentlyVisible() && hasLineOfSight && !windingUp && now >= lastObservedTick && now <= openingUntil;
+        }
+
+        private void readOpening(AiObservation.EnemyHeroView next, AiObservation.EnemyCue cue) {
+            long dt = next.observedTick() - lastObservedTick;
+            if (cue == null || cue.publicLead() < 0 || !cue.visibleToTeam() || !next.lineOfSight()) {
+                windingUp = false;
+                openingUntil = -1;
+                return;
+            }
+            boolean pose = cue.casting() || cue.drawingBow();
+            if (dt <= 0 || dt > 3 || !isCurrentlyVisible() || !hasLineOfSight) openingUntil = -1;
+            else {
+                double speed2 = next.pos().subtract(lastKnownPos).horizontalDistanceSqr() / (dt * dt);
+                if (windingUp && !pose) openingUntil = next.observedTick() + 13;
+                if (!next.crowdControlled() && speed2 > .8 * .8 && speed2 < 6 * 6)
+                    openingUntil = next.observedTick() + 19;
+            }
+            windingUp = pose;
+        }
 
         /** Wait only for a short, continuously visible control. No private effect timers. */
         public boolean freshControl(int ticks) {
@@ -256,10 +282,13 @@ public final class AiReactionBuffer {
         for (var e : obs.visibleEnemies()) {
             TrackedEnemy existing = trackedEnemies.get(e.id());
             if (existing == null) {
-                trackedEnemies.put(e.id(), new TrackedEnemy(e, difficulty));
+                var first = new TrackedEnemy(e, difficulty);
+                if (difficulty == AiDifficulty.HARD) first.readOpening(e, obs.cueFor(e.id()));
+                trackedEnemies.put(e.id(), first);
             } else {
                 if (e.id().equals(aimedTargetId) && (!existing.isCurrentlyVisible()
                         || (!existing.hasLineOfSight && e.lineOfSight()))) aimedTargetId = null;
+                if (difficulty == AiDifficulty.HARD) existing.readOpening(e, obs.cueFor(e.id()));
                 existing.updateFrom(e, difficulty);
             }
         }

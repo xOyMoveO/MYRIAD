@@ -331,6 +331,19 @@ public final class AiTeamCoordinator {
             if (e.highThreatCarry()) {
                 score += 3.5 + Math.max(0, e.level() - averageLevel) * 1.4;
             }
+            if (hard && e.dangerousFor(averageLevel) && !underDefense) {
+                int ready = 0;
+                for (var m : team) {
+                    if (!m.immobilized() && m.hpRatio() > .42 && m.pos().distanceToSqr(e.pos()) <= 18 * 18
+                            && AiArrival.ticks(obs, m.pos(), m.role(), e.pos()) <= 20) ready++;
+                }
+                int defenders = countNearbyActiveEnemies(obs, e.pos(), 14);
+                if (ready >= 2 && (ready > defenders || e.crowdControlled() || e.hpRatio() <= .5f)) {
+                    score += 8;
+                    if (!commit) reason = "paired_focus";
+                    commit = true;
+                } else if (!commit) score -= 9;
+            }
             if (e.recalling() || e.drawingBow() || e.casting()) {
                 score += 4.0;
             }
@@ -439,7 +452,10 @@ public final class AiTeamCoordinator {
             // Only count healthy allies able to contribute within the next 4.5 seconds.
             int ourCollapsers = 0;
             for (var m : team) {
-                if (m.hpRatio >= 0.48f && AiArrival.ticks(obs, m.pos, m.role, e.pos()) <= 90) ourCollapsers++;
+                boolean leader = e.dangerousFor(m.level);
+                int limit = leader ? 26 : 90;
+                if (m.hpRatio >= 0.48f && (!leader || !m.immobilized) && AiArrival.ticks(obs, m.pos, m.role, e.pos()) <= limit)
+                    ourCollapsers++;
             }
             if (ourCollapsers <= enemyBackups + 1) continue;
 
