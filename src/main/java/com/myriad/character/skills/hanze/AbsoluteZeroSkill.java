@@ -23,7 +23,7 @@ public final class AbsoluteZeroSkill extends AbilitySkill {
     public static final double POINT_RANGE = 14, RADIUS = 4.5, EXPANDED_RADIUS = 6.0;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 115, 30, .68f);
+            AbilityDamageFormula.spellPower(MAGIC, 80, 20, .48f);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE);

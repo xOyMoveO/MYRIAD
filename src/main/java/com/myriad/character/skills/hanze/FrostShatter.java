@@ -56,9 +56,9 @@ public final class FrostShatter {
     public static final float SHATTER_SPLASH_RATIO = 0.60f;
     public static final float UA_OVERLAP_SCALE = 0.45f;
 
-    public static final float SHATTER_BASE = 50f;
-    public static final float SHATTER_PER_LEVEL = 5f;
-    public static final float SHATTER_SPELL_SCALE = 0.45f;
+    public static final float SHATTER_BASE = 32f;
+    public static final float SHATTER_PER_LEVEL = 3f;
+    public static final float SHATTER_SPELL_SCALE = 0.28f;
 
     private static final DustParticleOptions FROST_ICE = new DustParticleOptions(0xA6EEFF, 1.15f);
     private static final DustParticleOptions FROST_DEEP = new DustParticleOptions(0x52B8FF, 1.0f);
