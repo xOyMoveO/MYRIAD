@@ -205,6 +205,16 @@ public final class ResultArchiveChecks {
             file = paths.filter(f -> f.getFileName().toString().equals(report.round() + ".json")).findFirst().orElseThrow();
         }
         String original = Files.readString(file);
+        var mapRecord = JsonParser.parseString(original).getAsJsonObject();
+        var mapReport = mapRecord.getAsJsonObject("report");
+        mapReport.addProperty("arena", "cloudforge");
+        Files.writeString(file, mapRecord.toString());
+        var restored = history.read().join();
+        test.assertTrue(restored.size() == 2 && restored.getFirst().matches("cloudforge", null, null)
+                        && restored.get(1).equals(neighbor), "Cloudforge and Cherry share the archive without mixing maps");
+        mapReport.addProperty("arena", "unknown");
+        Files.writeString(file, mapRecord.toString());
+        test.assertTrue(history.read().join().equals(List.of(neighbor)), "Unknown arenas remain excluded");
         var badHit = JsonParser.parseString(original).getAsJsonObject();
         badHit.getAsJsonObject("recap").getAsJsonArray("hits").get(0).getAsJsonObject().addProperty("kind", 4);
         Files.writeString(file, badHit.toString());

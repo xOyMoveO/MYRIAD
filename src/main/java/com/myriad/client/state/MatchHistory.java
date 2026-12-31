@@ -248,7 +248,7 @@ public final class MatchHistory {
         var report = game.report();
         int n = report.seats().size();
         if (sheet.durationSeconds() < 0 || !List.of("", "guardian", "destruction").contains(sheet.winner())
-                || !bounded(sheet.aiSummary(), 160) || !List.of("3v3", "5v5", "cherry").contains(report.arena())
+                || !bounded(sheet.aiSummary(), 160) || !MatchReportPayload.ARENAS.contains(report.arena())
                 || !List.of("", "S+", "S", "A", "B", "C").contains(report.privateGrade())) return null;
         var ids = new HashSet<UUID>();
         for (int i = 0; i < n; i++) {
