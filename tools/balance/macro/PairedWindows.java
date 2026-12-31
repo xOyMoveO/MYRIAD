@@ -34,6 +34,21 @@ public final class PairedWindows {
     }
 
     public static void main(String[] args) {
+        var next = new Bid(CAMP, "hares", 35, 35, 0, 40, 2000, 180, 0, 1, false, 1, "fox");
+        var fox = bid(CAMP, "fox", 20, 15, 25, 65);
+        var stop = bid(SECURE, "fox", 12, 25, 20, 240);
+        var secondContest = bid(SECURE, "other", 12, 25, 20, 210);
+        var race = new Window(260, 800, 100, 150, 160, 0, 0, 0, 1, .25);
+        var reserved = plan(race, List.of(LANE, next), List.of(LANE, fox), HOLD);
+        require(reserved.contains(next) && !reserved.contains(fox), "adjacent receipt double-counted");
+        var patrol = plan(race, List.of(LANE, stop), List.of(LANE, secondContest), List.of(LANE, next));
+        require(patrol.stream().filter(b -> b.job() == SECURE).count() == 1
+                && !(patrol.contains(stop) && patrol.contains(next)), "one interceptor, no duplicate income");
+        var light = new Window(0, 800, 70, 150, 148, 0, 0, 0, 1.65, .25);
+        var heavy = new Window(0, 800, 70, 150, 930, 0, 0, 0, 3, .25);
+        var choice = List.of(LANE, next);
+        require(plan(light, HOLD, HOLD, choice).contains(next) && !plan(heavy, HOLD, HOLD, choice).contains(next),
+                "the same clear beats light outer chip but not critical pressure");
         var rng = new SplittableRandom(371);
         int total = 0, left = 0, late = 0, stacked = 0, unsafe = 0, duplicate = 0, baselineMiss = 0;
         double regret = 0;

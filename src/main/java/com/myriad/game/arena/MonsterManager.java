@@ -388,6 +388,7 @@ public final class MonsterManager {
         }
         state.entity = mob;
         STATES.put(mob.getUUID(), state);
+        com.myriad.game.ai.JungleLedger.spawn(pointId, type, pos, level.getGameTime());
         // 移除重生倒计时显示
         ArmorStand stand = RESPAWN_DISPLAY.remove(pos);
         if (stand != null) {

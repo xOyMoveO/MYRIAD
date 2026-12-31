@@ -127,6 +127,14 @@ loom {
             }
             def gameTestFilter = providers.gradleProperty('gameTestFilter').getOrElse('myriad:first_group')
             vmArg '-Dfabric-api.gametest.filter=' + gameTestFilter
+            if (providers.gradleProperty('aiEconomy').isPresent()) {
+                if (aiMapRun == null || gameTestFilter != 'myriad:ai_full_match' ||
+                        !providers.gradleProperty('myriadGameTests').isPresent())
+                    throw new GradleException('Economic audit requires the isolated imported full match')
+                vmArg '-Dmyriad.aiEconomy=true'
+                def opponent = providers.gradleProperty('aiRaider').orNull
+                if (opponent != null) vmArg "-Dmyriad.aiRaider=${opponent}"
+            }
             def mixed = providers.gradleProperty('aiMixedSeats').orNull
             if (mixed != null) {
                 if (gameTestFilter != 'myriad:ai_full_match' || !providers.gradleProperty('myriadGameTests').isPresent() ||

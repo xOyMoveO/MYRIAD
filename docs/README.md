@@ -20,7 +20,7 @@
 
 ## 操作与战斗体验
 
-- [双图 AI 宏观决策与复验](design/joint-macro.md)说明联合分工、[侧击与伏击](design/joint-macro.md#侧击包抄与伏击)、[困难档接战](design/joint-macro.md#困难档接战与退守)、回线时窗、视野边界、混队信号、抽象反例与无渲染整局复跑。另见[信息边界决定](adr/0018-macro-information-boundary.md)。
+- [双图 AI 宏观决策与复验](design/joint-macro.md)说明联合分工、[侧击与伏击](design/joint-macro.md#侧击包抄与伏击)、[困难档接战](design/joint-macro.md#困难档接战与退守)、[野区收益和守塔代价](design/joint-macro.md#野区收益和守塔代价)、回线时窗、视野边界、混队信号、抽象反例与无渲染整局复跑。另见[信息边界决定](adr/0018-macro-information-boundary.md)。
 
 - [星穹斗场 1v1 竞技场设计](design/duel-arena.md)与[分阶段开发及验收计划](design/duel-arena-plan.md)，另见[同世界双地图安装与校验](../maps/duel-arena/README.md)。
 - [双岸 · 云铸峡三维实施规格](design/cloudforge.md)收录 3v3 候选场地的施工定位、概念视角、开山、补给与巡灯规则，以及从灰盒到真人对照的验收步骤。
