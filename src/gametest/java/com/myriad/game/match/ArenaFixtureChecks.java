@@ -565,7 +565,10 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 removePlayers();
             }
         }
-        public void begin(String mode) throws Exception {
+        public void begin(String mode) throws Exception { begin(mode, true); }
+
+        /** Economy checks must start before any optional purchase. The normal fixture still exercises it. */
+        public void begin(String mode, boolean exercisePurchase) throws Exception {
             check(GameManager.get().getPhase()==GameManager.Phase.WAITING,"next normal flow starts from WAITING");
             check(command("myriad arena " + mode)==1 && MatchArena.active().id.equals(mode), "normal mode command selects available profile while WAITING");
             int count = MatchArena.active().teamSize*2;
@@ -649,7 +652,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
             check(!manager.canPrepare(buyer), "camera locks purchases");
             clock(now + 100); tick();
             check(manager.canPrepare(buyer) && PlayerDataProvider.get(buyer).getGold() == 500, "fountain opens after five seconds");
-            if (!fivePerTeam) {
+            if (!fivePerTeam && exercisePurchase) {
                 clock(now + 201); tick();
                 var data = PlayerDataProvider.get(buyer);
                 String role = data.getCharacterId();

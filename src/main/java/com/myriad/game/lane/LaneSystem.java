@@ -143,6 +143,7 @@ public final class LaneSystem {
         float health;
         float maxHealth;
         float attackDamage;
+        boolean forged;
         long lastAttackTick;
         double attackRecovery = 36;
         transient long lastRecoveryTick = Long.MIN_VALUE;
@@ -180,7 +181,7 @@ public final class LaneSystem {
             this.path = path;
             this.waypointIndex = path == null || path.size() < 2 ? 0 : 1;
             this.navigation = new NpcNavigation.Route(path != null && path.size() >= 2 && usesManualPath(lane)
-                    && path.stream().allMatch(p -> p.getY() == path.getFirst().getY()));
+                    && (MatchArena.cloudforge() || path.stream().allMatch(p -> p.getY() == path.getFirst().getY())));
             this.health = maxHealth;
             this.maxHealth = maxHealth;
         }
@@ -221,7 +222,8 @@ public final class LaneSystem {
     private static void scaleMinion(Mob mob, UnitState state, long now) {
         MatchTempo tempo = GameManager.combatTempo();
         long elapsed = activeMatchStart < 0 ? 0 : Math.max(0, now - activeMatchStart);
-        float maximum = scaledMinionHealth(state.kind, waveNumber, elapsed, tempo);
+        float maximum = scaledMinionHealth(state.kind, waveNumber, elapsed, tempo)
+                * (state.forged ? com.myriad.game.arena.CloudforgeEvents.FORGE : 1);
         if (state.maxHealth != maximum) {
             state.health = maximum * Math.clamp(state.health / state.maxHealth, 0F, 1F);
             state.maxHealth = maximum;
@@ -737,13 +739,15 @@ public final class LaneSystem {
                 List<BlockPos> path = orderedPath(lane, faction);
                 if (path.size() < 2) continue;
                 boolean siegeWave = siegeUnlocked(faction, lane);
+                var banks = GameManager.cloudforgeEvents();
+                boolean forged = banks != null && banks.consume(faction, level.getGameTime()-activeMatchStart);
                 for (int i = 0; i < MELEE_PER_WAVE; i++) {
                     Kind kind = siegeWave && i < MAX_SIEGE_PER_LANE_WAVE ? Kind.SIEGE : Kind.MELEE;
-                    spawnMinion(level, faction, lane, path, kind, i);
+                    spawnMinion(level, faction, lane, path, kind, i, forged);
                 }
                 for (int i = 0; i < RANGED_PER_WAVE; i++) {
                     spawnMinion(level, faction, lane, path,
-                            waveNumber % MAGIC_WAVE_PERIOD == 0 && i == 1 ? Kind.MAGIC : Kind.RANGED, 2.0 + i);
+                            waveNumber % MAGIC_WAVE_PERIOD == 0 && i == 1 ? Kind.MAGIC : Kind.RANGED, 2.0 + i, forged);
                 }
             }
         }
@@ -751,6 +755,11 @@ public final class LaneSystem {
 
     private static void spawnMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
             Kind kind, double formationIndex) {
+        spawnMinion(level, faction, lane, path, kind, formationIndex, false);
+    }
+
+    private static void spawnMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
+            Kind kind, double formationIndex, boolean forged) {
         Vec3 start = Vec3.atBottomCenterOf(path.getFirst());
         Vec3 direction = Vec3.atBottomCenterOf(path.get(1)).subtract(start).multiply(1, 0, 1);
         Vec3 forward = direction.horizontalDistanceSqr() < 1.0E-6
@@ -761,7 +770,12 @@ public final class LaneSystem {
                 ? Math.min(start.subtract(Vec3.atBottomCenterOf(path.get(1))).horizontalDistance() * .8,
                         (3.0 - formationIndex) * 1.8)
                 : -formationIndex * 1.8;
-        spawnMinionAt(level, faction, lane, path, kind, start.add(forward.scale(offset)), 0);
+        var unit = spawnMinionAt(level, faction, lane, path, kind, start.add(forward.scale(offset)), 0);
+        if (forged && unit != null) {
+            unit.forged = true;
+            scaleMinion(unit.entity,unit,level.getGameTime());
+            updateName(unit.entity,unit);
+        }
     }
 
     // Entity tracking starts inside addFreshEntity. Preview and restored units must
@@ -1132,6 +1146,8 @@ public final class LaneSystem {
                     minion.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
                     float damage = state.attackDamage;
                     UnitState targetState = UNITS.get(target.getUUID());
+                    if (state.forged && targetState != null && !targetState.tower())
+                        damage *= com.myriad.game.arena.CloudforgeEvents.FORGE;
                     com.myriad.combat.NpcCombat.hit(target, minion, damage,
                             state.kind == Kind.MAGIC ? com.myriad.combat.DamageCalc.Kind.MAGIC
                                     : com.myriad.combat.DamageCalc.Kind.PHYSICAL);
@@ -1776,7 +1792,7 @@ public final class LaneSystem {
     }
 
     public static int minionReward(int base, boolean playerKill, boolean experience, long elapsed, MatchTempo tempo) {
-        if (tempo == MatchTempo.CHERRY_V3 && experience) {
+        if ((tempo == MatchTempo.CHERRY_V3 || tempo == MatchTempo.CLOUDFORGE_V1) && experience) {
             int sharedXp = minionReward(base, playerKill, true, elapsed, tempo.laneRewardBaseline());
             return tempo.supply().laneXp(sharedXp);
         }
@@ -1863,8 +1879,8 @@ public final class LaneSystem {
     private static void updateName(LivingEntity entity, UnitState state) {
         if (entity instanceof LaneMinionEntity minion) {
             minion.setDisplayHealth(state.health, state.maxHealth);
-            minion.setCustomName(null);
-            minion.setCustomNameVisible(false);
+            minion.setCustomName(state.forged ? Component.translatable("cloudforge.forged").withStyle(ChatFormatting.GOLD) : null);
+            minion.setCustomNameVisible(state.forged);
             return;
         }
         if(state.kind==Kind.CRYSTAL){entity.setCustomName(Component.translatable("entity.myriad.base_crystal",state.faction.displayName(),Math.round(state.health),Math.round(state.maxHealth)));entity.setCustomNameVisible(true);return;}
@@ -2103,9 +2119,10 @@ public final class LaneSystem {
             if (player == null || manager == null) continue;
             BlockPos base = respawnPoint(manager.factionOf(player));
             if (base == null) continue;
-            Vec3 target = Vec3.atBottomCenterOf(base).add(0, 1.0, 0);
+            boolean banks = MatchArena.cloudforge();
+            Vec3 target = Vec3.atBottomCenterOf(base).add(0, banks ? 0 : 1.0, 0);
             player.teleportTo(level, target.x, target.y, target.z, java.util.Set.of(),
-                    player.getYRot(), player.getXRot(), true);
+                    banks ? (base.getX()<0 ? -90 : 90) : player.getYRot(), banks ? 0 : player.getXRot(), true);
             player.setDeltaMovement(Vec3.ZERO);
             player.resetFallDistance();
         }
@@ -2508,7 +2525,7 @@ public final class LaneSystem {
             else if(saved.tower())spawnTower(level,new TowerKey(saved.faction,saved.lane,saved.towerTier),BlockPos.containing(position));
             else spawnMinionAt(level, saved.faction, saved.lane, orderedPath(saved.lane, saved.faction), saved.kind, position, 0);
             for(var entry:UNITS.entrySet())if(!before.contains(entry.getKey())) {
-                UnitState live=entry.getValue();live.maxHealth=saved.maxHealth;live.health=saved.health;
+                UnitState live=entry.getValue();live.maxHealth=saved.maxHealth;live.health=saved.health;live.forged=saved.forged;
                 if (!live.tower()) {
                     if (saved.attackDamage > 0) live.attackDamage = saved.attackDamage;
                     configureProxyHealth(live.entity, live.maxHealth);

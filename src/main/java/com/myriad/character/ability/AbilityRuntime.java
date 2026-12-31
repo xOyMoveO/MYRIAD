@@ -446,6 +446,7 @@ public final class AbilityRuntime {
                 if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
             }
             ShuoCombat.discardInput(p);
+            com.myriad.game.arena.CloudforgeEvents.interrupt(p);
             skill.recast(c);SkillPresentation.cast(p,skill);PlayerDataProvider.syncToClient(p);return null;}
         if(o.preparing!=null&&skill.interruptPreparation(c))o.preparing.cancelCast();
         boolean parallel=o.preparing!=null&&skill.castsDuringWindup(c);
@@ -873,6 +874,7 @@ public final class AbilityRuntime {
             boolean hadVanishStealth=com.myriad.character.skills.yingxiao.ShadowClones.hasVanishStealth(player);
             player.removeEffect(MobEffects.INVISIBILITY);data.setStealthBonus(false);
             if(hadVanishStealth&&!"g1_yingxiao_n2".equals(skill.getId()))com.myriad.character.skills.yingxiao.ShadowClones.onActiveStealthBreak(player,skill.getId());
+            com.myriad.game.arena.CloudforgeEvents.interrupt(player);
             com.myriad.game.intro.Trial.committed(player,skill.getId(),castToken);
             skill.release(this);skill.present(this);SkillPresentation.cast(player,skill);
             if (TrainingGround.isTraining(player) && skill.slot() >= 0 && data.skillLevel(skill.getId()) > 0) {

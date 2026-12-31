@@ -1,0 +1,1806 @@
+{
+  "meta": {
+    "name": "cloudforge_gate"
+  },
+  "target": "entity",
+  "parts": [
+    {
+      "id": "Lslide",
+      "pos": [
+        -41.0,
+        1.0,
+        -1.0
+      ],
+      "size": [
+        4,
+        46,
+        2
+      ],
+      "material": "bronze",
+      "pivot": [
+        -39,
+        24,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            1,
+            9,
+            93
+          ]
+        },
+        "south": {
+          "uv": [
+            11,
+            1,
+            19,
+            93
+          ]
+        },
+        "east": {
+          "uv": [
+            21,
+            1,
+            25,
+            93
+          ]
+        },
+        "west": {
+          "uv": [
+            27,
+            1,
+            31,
+            93
+          ]
+        },
+        "up": {
+          "uv": [
+            33,
+            1,
+            41,
+            5
+          ]
+        },
+        "down": {
+          "uv": [
+            43,
+            1,
+            51,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lplate0",
+      "pos": [
+        -40.5,
+        3.0,
+        -2.0
+      ],
+      "size": [
+        5,
+        10,
+        2
+      ],
+      "material": "brass",
+      "pivot": [
+        -38,
+        8,
+        -1
+      ],
+      "parent": "Lslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            53,
+            1,
+            63,
+            21
+          ]
+        },
+        "south": {
+          "uv": [
+            65,
+            1,
+            75,
+            21
+          ]
+        },
+        "east": {
+          "uv": [
+            77,
+            1,
+            81,
+            21
+          ]
+        },
+        "west": {
+          "uv": [
+            83,
+            1,
+            87,
+            21
+          ]
+        },
+        "up": {
+          "uv": [
+            89,
+            1,
+            99,
+            5
+          ]
+        },
+        "down": {
+          "uv": [
+            101,
+            1,
+            111,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lbolt0",
+      "pos": [
+        -39.5,
+        6.5,
+        -3.0
+      ],
+      "size": [
+        3,
+        3,
+        1
+      ],
+      "material": "light",
+      "pivot": [
+        -38,
+        8,
+        -2.5
+      ],
+      "parent": "Lslide",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            113,
+            1,
+            119,
+            7
+          ]
+        },
+        "south": {
+          "uv": [
+            121,
+            1,
+            127,
+            7
+          ]
+        },
+        "east": {
+          "uv": [
+            129,
+            1,
+            131,
+            7
+          ]
+        },
+        "west": {
+          "uv": [
+            133,
+            1,
+            135,
+            7
+          ]
+        },
+        "up": {
+          "uv": [
+            137,
+            1,
+            143,
+            3
+          ]
+        },
+        "down": {
+          "uv": [
+            145,
+            1,
+            151,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lplate1",
+      "pos": [
+        -40.5,
+        19.0,
+        -2.0
+      ],
+      "size": [
+        5,
+        10,
+        2
+      ],
+      "material": "brass",
+      "pivot": [
+        -38,
+        24,
+        -1
+      ],
+      "parent": "Lslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            153,
+            1,
+            163,
+            21
+          ]
+        },
+        "south": {
+          "uv": [
+            165,
+            1,
+            175,
+            21
+          ]
+        },
+        "east": {
+          "uv": [
+            177,
+            1,
+            181,
+            21
+          ]
+        },
+        "west": {
+          "uv": [
+            183,
+            1,
+            187,
+            21
+          ]
+        },
+        "up": {
+          "uv": [
+            189,
+            1,
+            199,
+            5
+          ]
+        },
+        "down": {
+          "uv": [
+            201,
+            1,
+            211,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lbolt1",
+      "pos": [
+        -39.5,
+        22.5,
+        -3.0
+      ],
+      "size": [
+        3,
+        3,
+        1
+      ],
+      "material": "light",
+      "pivot": [
+        -38,
+        24,
+        -2.5
+      ],
+      "parent": "Lslide",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            213,
+            1,
+            219,
+            7
+          ]
+        },
+        "south": {
+          "uv": [
+            221,
+            1,
+            227,
+            7
+          ]
+        },
+        "east": {
+          "uv": [
+            229,
+            1,
+            231,
+            7
+          ]
+        },
+        "west": {
+          "uv": [
+            233,
+            1,
+            235,
+            7
+          ]
+        },
+        "up": {
+          "uv": [
+            237,
+            1,
+            243,
+            3
+          ]
+        },
+        "down": {
+          "uv": [
+            245,
+            1,
+            251,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lplate2",
+      "pos": [
+        -40.5,
+        35.0,
+        -2.0
+      ],
+      "size": [
+        5,
+        10,
+        2
+      ],
+      "material": "brass",
+      "pivot": [
+        -38,
+        40,
+        -1
+      ],
+      "parent": "Lslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            253,
+            1,
+            263,
+            21
+          ]
+        },
+        "south": {
+          "uv": [
+            265,
+            1,
+            275,
+            21
+          ]
+        },
+        "east": {
+          "uv": [
+            277,
+            1,
+            281,
+            21
+          ]
+        },
+        "west": {
+          "uv": [
+            283,
+            1,
+            287,
+            21
+          ]
+        },
+        "up": {
+          "uv": [
+            289,
+            1,
+            299,
+            5
+          ]
+        },
+        "down": {
+          "uv": [
+            301,
+            1,
+            311,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lbolt2",
+      "pos": [
+        -39.5,
+        38.5,
+        -3.0
+      ],
+      "size": [
+        3,
+        3,
+        1
+      ],
+      "material": "light",
+      "pivot": [
+        -38,
+        40,
+        -2.5
+      ],
+      "parent": "Lslide",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            313,
+            1,
+            319,
+            7
+          ]
+        },
+        "south": {
+          "uv": [
+            321,
+            1,
+            327,
+            7
+          ]
+        },
+        "east": {
+          "uv": [
+            329,
+            1,
+            331,
+            7
+          ]
+        },
+        "west": {
+          "uv": [
+            333,
+            1,
+            335,
+            7
+          ]
+        },
+        "up": {
+          "uv": [
+            337,
+            1,
+            343,
+            3
+          ]
+        },
+        "down": {
+          "uv": [
+            345,
+            1,
+            351,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "Llatch",
+      "pos": [
+        -42.0,
+        18.9375,
+        -3.0
+      ],
+      "size": [
+        6,
+        10.125,
+        2
+      ],
+      "material": "teal",
+      "pivot": [
+        -39,
+        24,
+        0
+      ],
+      "parent": "Lslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            353,
+            1,
+            365,
+            21
+          ]
+        },
+        "south": {
+          "uv": [
+            367,
+            1,
+            379,
+            21
+          ]
+        },
+        "east": {
+          "uv": [
+            381,
+            1,
+            385,
+            21
+          ]
+        },
+        "west": {
+          "uv": [
+            387,
+            1,
+            391,
+            21
+          ]
+        },
+        "up": {
+          "uv": [
+            393,
+            1,
+            405,
+            5
+          ]
+        },
+        "down": {
+          "uv": [
+            407,
+            1,
+            419,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "id": "Llight",
+      "pos": [
+        -41.5,
+        21.5,
+        -5.0
+      ],
+      "size": [
+        5,
+        5,
+        2
+      ],
+      "material": "gold",
+      "pivot": [
+        -39,
+        24,
+        -4
+      ],
+      "parent": "Llatch",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            421,
+            1,
+            431,
+            11
+          ]
+        },
+        "south": {
+          "uv": [
+            433,
+            1,
+            443,
+            11
+          ]
+        },
+        "east": {
+          "uv": [
+            445,
+            1,
+            449,
+            11
+          ]
+        },
+        "west": {
+          "uv": [
+            451,
+            1,
+            455,
+            11
+          ]
+        },
+        "up": {
+          "uv": [
+            457,
+            1,
+            467,
+            5
+          ]
+        },
+        "down": {
+          "uv": [
+            469,
+            1,
+            479,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rslide",
+      "pos": [
+        37.0,
+        1.0,
+        -1.0
+      ],
+      "size": [
+        4,
+        46,
+        2
+      ],
+      "material": "bronze",
+      "pivot": [
+        39,
+        24,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            481,
+            1,
+            489,
+            93
+          ]
+        },
+        "south": {
+          "uv": [
+            491,
+            1,
+            499,
+            93
+          ]
+        },
+        "east": {
+          "uv": [
+            501,
+            1,
+            505,
+            93
+          ]
+        },
+        "west": {
+          "uv": [
+            507,
+            1,
+            511,
+            93
+          ]
+        },
+        "up": {
+          "uv": [
+            1,
+            95,
+            9,
+            99
+          ]
+        },
+        "down": {
+          "uv": [
+            11,
+            95,
+            19,
+            99
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rplate0",
+      "pos": [
+        35.5,
+        3.0,
+        -2.0
+      ],
+      "size": [
+        5,
+        10,
+        2
+      ],
+      "material": "brass",
+      "pivot": [
+        38,
+        8,
+        -1
+      ],
+      "parent": "Rslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            21,
+            95,
+            31,
+            115
+          ]
+        },
+        "south": {
+          "uv": [
+            33,
+            95,
+            43,
+            115
+          ]
+        },
+        "east": {
+          "uv": [
+            45,
+            95,
+            49,
+            115
+          ]
+        },
+        "west": {
+          "uv": [
+            51,
+            95,
+            55,
+            115
+          ]
+        },
+        "up": {
+          "uv": [
+            57,
+            95,
+            67,
+            99
+          ]
+        },
+        "down": {
+          "uv": [
+            69,
+            95,
+            79,
+            99
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rbolt0",
+      "pos": [
+        36.5,
+        6.5,
+        -3.0
+      ],
+      "size": [
+        3,
+        3,
+        1
+      ],
+      "material": "light",
+      "pivot": [
+        38,
+        8,
+        -2.5
+      ],
+      "parent": "Rslide",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            81,
+            95,
+            87,
+            101
+          ]
+        },
+        "south": {
+          "uv": [
+            89,
+            95,
+            95,
+            101
+          ]
+        },
+        "east": {
+          "uv": [
+            97,
+            95,
+            99,
+            101
+          ]
+        },
+        "west": {
+          "uv": [
+            101,
+            95,
+            103,
+            101
+          ]
+        },
+        "up": {
+          "uv": [
+            105,
+            95,
+            111,
+            97
+          ]
+        },
+        "down": {
+          "uv": [
+            113,
+            95,
+            119,
+            97
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rplate1",
+      "pos": [
+        35.5,
+        19.0,
+        -2.0
+      ],
+      "size": [
+        5,
+        10,
+        2
+      ],
+      "material": "brass",
+      "pivot": [
+        38,
+        24,
+        -1
+      ],
+      "parent": "Rslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            121,
+            95,
+            131,
+            115
+          ]
+        },
+        "south": {
+          "uv": [
+            133,
+            95,
+            143,
+            115
+          ]
+        },
+        "east": {
+          "uv": [
+            145,
+            95,
+            149,
+            115
+          ]
+        },
+        "west": {
+          "uv": [
+            151,
+            95,
+            155,
+            115
+          ]
+        },
+        "up": {
+          "uv": [
+            157,
+            95,
+            167,
+            99
+          ]
+        },
+        "down": {
+          "uv": [
+            169,
+            95,
+            179,
+            99
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rbolt1",
+      "pos": [
+        36.5,
+        22.5,
+        -3.0
+      ],
+      "size": [
+        3,
+        3,
+        1
+      ],
+      "material": "light",
+      "pivot": [
+        38,
+        24,
+        -2.5
+      ],
+      "parent": "Rslide",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            181,
+            95,
+            187,
+            101
+          ]
+        },
+        "south": {
+          "uv": [
+            189,
+            95,
+            195,
+            101
+          ]
+        },
+        "east": {
+          "uv": [
+            197,
+            95,
+            199,
+            101
+          ]
+        },
+        "west": {
+          "uv": [
+            201,
+            95,
+            203,
+            101
+          ]
+        },
+        "up": {
+          "uv": [
+            205,
+            95,
+            211,
+            97
+          ]
+        },
+        "down": {
+          "uv": [
+            213,
+            95,
+            219,
+            97
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rplate2",
+      "pos": [
+        35.5,
+        35.0,
+        -2.0
+      ],
+      "size": [
+        5,
+        10,
+        2
+      ],
+      "material": "brass",
+      "pivot": [
+        38,
+        40,
+        -1
+      ],
+      "parent": "Rslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            221,
+            95,
+            231,
+            115
+          ]
+        },
+        "south": {
+          "uv": [
+            233,
+            95,
+            243,
+            115
+          ]
+        },
+        "east": {
+          "uv": [
+            245,
+            95,
+            249,
+            115
+          ]
+        },
+        "west": {
+          "uv": [
+            251,
+            95,
+            255,
+            115
+          ]
+        },
+        "up": {
+          "uv": [
+            257,
+            95,
+            267,
+            99
+          ]
+        },
+        "down": {
+          "uv": [
+            269,
+            95,
+            279,
+            99
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rbolt2",
+      "pos": [
+        36.5,
+        38.5,
+        -3.0
+      ],
+      "size": [
+        3,
+        3,
+        1
+      ],
+      "material": "light",
+      "pivot": [
+        38,
+        40,
+        -2.5
+      ],
+      "parent": "Rslide",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            281,
+            95,
+            287,
+            101
+          ]
+        },
+        "south": {
+          "uv": [
+            289,
+            95,
+            295,
+            101
+          ]
+        },
+        "east": {
+          "uv": [
+            297,
+            95,
+            299,
+            101
+          ]
+        },
+        "west": {
+          "uv": [
+            301,
+            95,
+            303,
+            101
+          ]
+        },
+        "up": {
+          "uv": [
+            305,
+            95,
+            311,
+            97
+          ]
+        },
+        "down": {
+          "uv": [
+            313,
+            95,
+            319,
+            97
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rlatch",
+      "pos": [
+        36.0,
+        18.9375,
+        -3.0
+      ],
+      "size": [
+        6,
+        10.125,
+        2
+      ],
+      "material": "teal",
+      "pivot": [
+        39,
+        24,
+        0
+      ],
+      "parent": "Rslide",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            321,
+            95,
+            333,
+            115
+          ]
+        },
+        "south": {
+          "uv": [
+            335,
+            95,
+            347,
+            115
+          ]
+        },
+        "east": {
+          "uv": [
+            349,
+            95,
+            353,
+            115
+          ]
+        },
+        "west": {
+          "uv": [
+            355,
+            95,
+            359,
+            115
+          ]
+        },
+        "up": {
+          "uv": [
+            361,
+            95,
+            373,
+            99
+          ]
+        },
+        "down": {
+          "uv": [
+            375,
+            95,
+            387,
+            99
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rlight",
+      "pos": [
+        36.5,
+        21.5,
+        -5.0
+      ],
+      "size": [
+        5,
+        5,
+        2
+      ],
+      "material": "gold",
+      "pivot": [
+        39,
+        24,
+        -4
+      ],
+      "parent": "Rlatch",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            389,
+            95,
+            399,
+            105
+          ]
+        },
+        "south": {
+          "uv": [
+            401,
+            95,
+            411,
+            105
+          ]
+        },
+        "east": {
+          "uv": [
+            413,
+            95,
+            417,
+            105
+          ]
+        },
+        "west": {
+          "uv": [
+            419,
+            95,
+            423,
+            105
+          ]
+        },
+        "up": {
+          "uv": [
+            425,
+            95,
+            435,
+            99
+          ]
+        },
+        "down": {
+          "uv": [
+            437,
+            95,
+            447,
+            99
+          ]
+        }
+      }
+    }
+  ],
+  "atlas": {
+    "width": 512,
+    "height": 128,
+    "regions": [],
+    "style": "chased_metal"
+  },
+  "face_details": [
+    {
+      "id": "detail_Lslide",
+      "kind": "geometry",
+      "part": "Lslide"
+    },
+    {
+      "id": "detail_Lplate0",
+      "kind": "geometry",
+      "part": "Lplate0"
+    },
+    {
+      "id": "detail_Lbolt0",
+      "kind": "geometry",
+      "part": "Lbolt0"
+    },
+    {
+      "id": "detail_Lplate1",
+      "kind": "geometry",
+      "part": "Lplate1"
+    },
+    {
+      "id": "detail_Lbolt1",
+      "kind": "geometry",
+      "part": "Lbolt1"
+    },
+    {
+      "id": "detail_Lplate2",
+      "kind": "geometry",
+      "part": "Lplate2"
+    },
+    {
+      "id": "detail_Lbolt2",
+      "kind": "geometry",
+      "part": "Lbolt2"
+    },
+    {
+      "id": "detail_Llatch",
+      "kind": "geometry",
+      "part": "Llatch"
+    },
+    {
+      "id": "detail_Llight",
+      "kind": "geometry",
+      "part": "Llight"
+    },
+    {
+      "id": "detail_Rslide",
+      "kind": "geometry",
+      "part": "Rslide"
+    },
+    {
+      "id": "detail_Rplate0",
+      "kind": "geometry",
+      "part": "Rplate0"
+    },
+    {
+      "id": "detail_Rbolt0",
+      "kind": "geometry",
+      "part": "Rbolt0"
+    },
+    {
+      "id": "detail_Rplate1",
+      "kind": "geometry",
+      "part": "Rplate1"
+    },
+    {
+      "id": "detail_Rbolt1",
+      "kind": "geometry",
+      "part": "Rbolt1"
+    },
+    {
+      "id": "detail_Rplate2",
+      "kind": "geometry",
+      "part": "Rplate2"
+    },
+    {
+      "id": "detail_Rbolt2",
+      "kind": "geometry",
+      "part": "Rbolt2"
+    },
+    {
+      "id": "detail_Rlatch",
+      "kind": "geometry",
+      "part": "Rlatch"
+    },
+    {
+      "id": "detail_Rlight",
+      "kind": "geometry",
+      "part": "Rlight"
+    }
+  ],
+  "animation": {
+    "tracks": {
+      "attack": {
+        "Lslide": [
+          {
+            "channel": "position",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.1,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-3",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-17",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.35,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-45",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ],
+        "Rslide": [
+          {
+            "channel": "position",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.1,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-3",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-17",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.35,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-45",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "move": {
+        "Llatch": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-9"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.9,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "9"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ],
+        "Rlatch": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "9"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.9,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-9"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "idle": {
+        "Llatch": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "-4.32"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "4.32"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 2.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          }
+        ],
+        "Rlatch": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "4.32"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "-4.32"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 2.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "hit": 4,
+    "duration": 12
+  }
+}

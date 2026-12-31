@@ -45,6 +45,10 @@ public class PlayerData {
     private boolean openingPurseClaimed;
     private final java.util.Set<java.util.UUID> offlineAssistReceipts = new java.util.HashSet<>();
 
+    private final java.util.Set<String> cloudforgeReceipts = new java.util.HashSet<>();
+
+    public boolean claimSupply(String key) { return cloudforgeReceipts.add(key); }
+
     public boolean claimOfflineAssist(java.util.UUID receipt) {
         return offlineAssistReceipts.add(receipt);
     }
@@ -54,6 +58,7 @@ public class PlayerData {
         queueRound = id;
         openingPurseClaimed = false;
         offlineAssistReceipts.clear();
+        cloudforgeReceipts.clear();
     }
     public boolean openingPurseClaimed() { return openingPurseClaimed; }
     public static final int OPENING_PURSE_GOLD = 500;
@@ -594,6 +599,8 @@ public class PlayerData {
         this.openingPurseClaimed = old.openingPurseClaimed;
         this.offlineAssistReceipts.clear();
         this.offlineAssistReceipts.addAll(old.offlineAssistReceipts);
+        this.cloudforgeReceipts.clear();
+        this.cloudforgeReceipts.addAll(old.cloudforgeReceipts);
         this.faction = old.faction;
         this.mana = old.mana;
         this.modMaxHealth = old.modMaxHealth;

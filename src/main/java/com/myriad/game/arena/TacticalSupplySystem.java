@@ -330,7 +330,7 @@ public final class TacticalSupplySystem {
         Vec3 pos = stack.is(ModItems.SCOUT_TOTEM.get())
                 ? resolveTotemPlacement(player.level(), player)
                 : resolveTrapPlacement(player.level(), player);
-        if (faction == null || pos == null) {
+        if (faction == null || pos == null || !CloudforgeLayout.landing(player,pos)) {
             player.sendSystemMessage(Component.translatable("message.myriad.supply_no_ground"));
             return true;
         }

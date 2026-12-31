@@ -74,7 +74,7 @@ def key_time_for(clip, name):
     ticks = seconds_to_ticks(clip["length"])
     if ticks <= 0 or not ticks.is_integer():
         raise ValueError(f"{name}: duration must be a positive whole number of game ticks")
-    if clip["loop"] != ("loop" if name == "move" else "once"):
+    if clip["loop"] != ("loop" if name in ("move", "idle") else "once"):
         raise ValueError(f"{name}: unexpected loop mode {clip['loop']}")
     return int(ticks)
 
@@ -165,8 +165,8 @@ def animation_tracks(clip, duration, bone_indices, bone_count, signed):
     return tracks
 
 
-def compile_model(model_id):
-    original = read_json(SOURCES / f"{model_id}.bbmodel")
+def compile_model(model_id, sources=SOURCES):
+    original = read_json(sources / f"{model_id}.bbmodel")
     model = read_json(ASSETS / "models/item/cherry_rift" / f"{model_id}.json")
     embedded_atlas = original["textures"][0]["source"].removeprefix("data:image/png;base64,")
     atlas = ASSETS / f"textures/item/cherry_rift/{model_id}.png"
@@ -175,8 +175,9 @@ def compile_model(model_id):
     signed, convert = item_coordinates(original["elements"], model["elements"])
     clips = original.get("animations", [])
     animations = {clip["name"]: clip for clip in clips}
-    if len(clips) != 2 or set(animations) != {"move", "attack"}:
-        raise ValueError("expected exactly move and attack clips")
+    expected = {"move","attack","idle"} if model_id.startswith("cloudforge_") else {"move","attack"}
+    if len(clips) != len(expected) or set(animations) != expected:
+        raise ValueError("unexpected clip set")
     animated = {uuid for clip in animations.values() for uuid in clip["animators"] if uuid != "effects"}
     bones, bone_indices = collect_bones(original["outliner"], original["elements"], animated)
     pose_parts, files = [], {}

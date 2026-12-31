@@ -231,6 +231,13 @@ public final class IceBarriers {
             double baseY, double height, int lifetimeTicks, List<Segment> segments) {
         ServerLevel level = c.player.level();
         long now = DuelClock.now(c.player);
+        for (var segment:segments) {
+            var rightAxis=segment.right();
+            var axis=segment.normal();
+            if (com.myriad.game.arena.CloudforgeLayout.overPass(level,segment.center(),
+                    Math.abs(rightAxis.x)*segment.halfWidth()+Math.abs(axis.x)*segment.halfDepth(),
+                    Math.abs(rightAxis.z)*segment.halfWidth()+Math.abs(axis.z)*segment.halfDepth())) return null;
+        }
         List<Barrier> list = BARRIERS.computeIfAbsent(c.player.getUUID(), ignored -> new ArrayList<>());
         pruneExpired(c.player, list, level, now);
 

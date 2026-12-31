@@ -51,6 +51,8 @@ public final class BundledWorldChecks {
                 h.assertTrue(MatchArena.singleLaneReady(world), "Installed 3v3 profile is playable");
                 h.assertTrue(Files.isRegularFile(world.resolve("myriad_arenas/duel/arena.json")), "Duel profile");
                 h.assertTrue(Files.isRegularFile(world.resolve("resourcepacks/resources.zip")), "World pack");
+                h.assertTrue(Files.isRegularFile(world.resolve("dimensions/myriad/arena_3v3/region/r.0.0.mca"))
+                        && MatchArena.cloudforgeReady(world), "Separate Cloudforge terrain and six matching configs");
                 Path overworld = world.resolve("dimensions/minecraft/overworld");
                 h.assertTrue(Files.size(overworld.resolve("data/minecraft/chunk_tickets.dat")) > 0, "Spawn tickets");
                 try (var regions = Files.list(overworld.resolve("region"))) {

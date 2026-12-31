@@ -9,7 +9,7 @@ public final class QueueStripChecks {
 
     private static Snapshot snapshot(int position, boolean participant, String reason, long token) {
         return new Snapshot("5v5", "3v3", 2, 6, position, 66, -1, reason, false,
-                participant, false, token, 11, "", false, false, 0, List.of(), "", 0, -1, -1, -1, "", false);
+                participant, false, token, 11, "", false, false, 0, List.of(), "", 0, -1, -1, -1, "", false, false, false);
     }
 
     public static void verify(ClientAssertions h) {

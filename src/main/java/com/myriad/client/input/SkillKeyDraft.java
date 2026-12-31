@@ -51,7 +51,7 @@ public final class SkillKeyDraft {
                 MyriadClient.KEY_SUPPLY_POTION, MyriadClient.KEY_SUPPLY_VISION, MyriadClient.KEY_SUPPLY_TRAP,
                 MyriadClient.KEY_SIGNAL, MyriadClient.KEY_TACTICAL_MAP, BattleControls.MAP, MyriadClient.KEY_DEATH_RECAP,
                 MyriadClient.KEY_AI_JOIN, MyriadClient.KEY_AI_DETAIL, MyriadClient.KEY_AI_IGNORE,
-                MyriadClient.KEY_AI_FOCUS, MyriadClient.KEY_PRACTICE));
+                MyriadClient.KEY_AI_FOCUS, MyriadClient.KEY_BATTLEFIELD, MyriadClient.KEY_PRACTICE));
         bindings = List.copyOf(owned);
         actions = Set.copyOf(bindings.stream().map(KeyMapping::getName).toList());
         original = read();

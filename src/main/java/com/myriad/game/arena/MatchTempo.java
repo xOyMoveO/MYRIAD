@@ -10,6 +10,7 @@ public enum MatchTempo {
     CHERRY_V1(35, 20, 40, 240),
     CHERRY_V2(35, 20, 40, 240),
     CHERRY_V3(35, 20, 40, 240, Supply.STANDARD.withExperience(360, 320)),
+    CLOUDFORGE_V1(35, 20, 40, 260, Supply.STANDARD.withExperience(360, 320)),
     CHERRY_V4(25, 30, 20, 35, 180, Supply.STANDARD.withExperience(260, 105)),
     RIFT_V1(70, 30, 60, 360, new Supply(
             65, 200,      // Lane gold and experience percentages.
@@ -66,6 +67,7 @@ public enum MatchTempo {
             case "cherry_v1" -> CHERRY_V1;
             case "cherry_v2" -> CHERRY_V2;
             case "cherry_v3" -> CHERRY_V3;
+            case "cloudforge_v1" -> CLOUDFORGE_V1;
             case "cherry_v4" -> CHERRY_V4;
             default -> throw new IllegalArgumentException("Unknown match tempo profile");
         };
@@ -73,9 +75,9 @@ public enum MatchTempo {
 
     public boolean isCherry() { return this == CHERRY_V1 || usesCherryV2CombatStats(); }
 
-    public boolean usesCherryV2CombatStats() { return this == CHERRY_V2 || this == CHERRY_V3 || this == CHERRY_V4; }
+    public boolean usesCherryV2CombatStats() { return this == CHERRY_V2 || this == CHERRY_V3 || this == CLOUDFORGE_V1 || this == CHERRY_V4; }
 
-    public MatchTempo laneRewardBaseline() { return this == RIFT_V1 || this == CHERRY_V3 || this == CHERRY_V4 ? CHERRY_V2 : this; }
+    public MatchTempo laneRewardBaseline() { return this == RIFT_V1 || this == CHERRY_V3 || this == CLOUDFORGE_V1 || this == CHERRY_V4 ? CHERRY_V2 : this; }
 
     public Supply supply() { return supply; }
 
@@ -100,12 +102,18 @@ public enum MatchTempo {
     public double attributeVeinBonus() { return .05; }
 
     public long firstSpawnTicks(MonsterType type) {
+        if (this == CLOUDFORGE_V1 && type.guardian()) return 2000;
+        if (this == CLOUDFORGE_V1 && type == MonsterType.CLOUDFORGE_YOUNG_CRAB) return 3300;
         int seconds = type.isSmallMonster() ? small : type.isMediumMonster() ? medium : boss;
         return seconds * 20L;
     }
 
     public int respawnSeconds(MonsterType type) {
         int original = type.getRespawnSeconds();
+        if (this == CLOUDFORGE_V1) {
+            if (type == MonsterType.CHERRY_RIFT_CRAB) return 150;
+            if (type.guardian()) return 110;
+        }
         if (original == 0) return 0;
         if (this == CHERRY_V4) {
             if (type.isSmallMonster()) return 60;

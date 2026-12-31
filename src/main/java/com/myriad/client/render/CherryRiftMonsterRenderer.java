@@ -29,6 +29,7 @@ public final class CherryRiftMonsterRenderer
     public CherryRiftMonsterRenderer(EntityRendererProvider.Context context) {
         super(context);
         resolver = context.getItemModelResolver();
+        CloudforgeOverlay.reload(context.getResourceManager());
         for (MonsterType type : MonsterType.values()) {
             if (type.cherryModel() == null) continue;
             CherryRiftAnimation rig = CherryRiftAnimation.load(context.getResourceManager(), modelName(type));
@@ -37,7 +38,7 @@ public final class CherryRiftMonsterRenderer
     }
 
     private static String modelName(MonsterType type) {
-        return type.getId().substring("cherry_".length());
+        return type.getId().startsWith("cloudforge_") ? type.getId() : type.getId().substring("cherry_".length());
     }
 
     public static final class State extends EntityRenderState {
@@ -75,6 +76,9 @@ public final class CherryRiftMonsterRenderer
                 // Vanilla's walk clock integrates the actual displacement, including slowed movement.
                 float reference = (float)Math.min(1, type.getMoveSpeed() / 3);
                 state.clipTick = (entity.walkAnimation.position(partialTick) / reference) % state.clip.duration();
+            } else if (state.rig.idle!=null) {
+                state.clip = state.rig.idle;
+                state.clipTick = (entity.tickCount+partialTick) % state.clip.duration();
             }
         }
         if (state.clip == null) {

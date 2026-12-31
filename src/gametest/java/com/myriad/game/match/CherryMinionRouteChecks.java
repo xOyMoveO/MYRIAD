@@ -37,7 +37,7 @@ public final class CherryMinionRouteChecks {
         wave.addProperty("active", false); // no automatic waves or legacy crystal restoration in isolated traces
     }
 
-    private static void openMatch(ArenaFixtureChecks.Suite suite, boolean synthetic) throws Exception {
+    static void openMatch(ArenaFixtureChecks.Suite suite, boolean synthetic) throws Exception {
         var level = suite.server.overworld();
         suite.lobby(suite.player(0), "join", "");
         suite.lobby(suite.player(1), "join", "");
@@ -146,7 +146,10 @@ public final class CherryMinionRouteChecks {
                     throw new IllegalStateException(e);
                 }
                 Vec3 last = entry.setValue(at);
-                if (last != null) peak = Math.max(peak, last.distanceTo(at));
+                if (last != null) {
+                    if (MatchArena.cloudforge() && Math.abs(last.y-at.y) > .501) throw new AssertionError("vertical tracking step " + at);
+                    peak = Math.max(peak, MatchArena.cloudforge() ? last.subtract(at).horizontalDistance() : last.distanceTo(at));
+                }
                 lag = Math.max(lag, at.distanceTo(mob.position()));
             }
         }
@@ -156,6 +159,8 @@ public final class CherryMinionRouteChecks {
                     previous.size(), samples, missing, peak, lag);
             suite.check(samples == 400 && missing == 0 && peak > .27 && peak <= .400001 && lag <= .400001,
                     "tracking keeps pace within one autonomous step plus formation spacing");
+            if (MatchArena.cloudforge()) for (Mob mob : previous.keySet())
+                Myriad.LOGGER.info("[cloudforge-wave] {} {}", mob.position(), LaneSystem.health(mob));
             for (var side : Faction.values()) {
                 suite.check(previous.keySet().stream().anyMatch(mob ->
                                 LaneSystem.factionOf(mob) == side && LaneSystem.health(mob) < LaneSystem.maxHealth(mob)),
@@ -198,8 +203,11 @@ public final class CherryMinionRouteChecks {
                 trace(side, kind, 1, Vec3.atBottomCenterOf(path.getFirst()), false, 1100);
                 for (var owner : Faction.values()) for (int tier : List.of(1, 3)) {
                     var tower = LaneSystem.towerPoint(owner, Lane.MID, tier);
-                    var start = new Vec3(tower.getX() + .5 - 7 * sign, path.getFirst().getY(), tower.getZ() + .5);
-                    trace(side, kind, owner == side ? 2 : path.size() - 2, start, tier == 3 && owner != side, 380);
+                    var start = new Vec3(tower.getX() + .5 - 7 * sign, MatchArena.cloudforge() ? tower.getY() : path.getFirst().getY(), tower.getZ() + .5);
+                    int index = owner == side ? 2 : path.size()-2;
+                    if (MatchArena.cloudforge()) index = (tier == 1 ? 4 : 1);
+                    if (MatchArena.cloudforge() && owner != side) index = tier == 1 ? 8 : 10;
+                    trace(side, kind, index, start, tier == 3 && owner != side, 380);
                 }
             }
         }
@@ -211,7 +219,7 @@ public final class CherryMinionRouteChecks {
         suite.check(mob.position().equals(start) && mob.getPosition(0).equals(start), "restore at final coordinates");
         mob.setOnGround(grounded);
         var path = LaneSystem.orderedPath(Lane.MID, side);
-        var end = Vec3.atBottomCenterOf(path.get(index == 1 ? path.size() - 1 : index));
+        var end = Vec3.atBottomCenterOf(path.get(index == 1 && (!MatchArena.cloudforge() || start.equals(Vec3.atBottomCenterOf(path.getFirst()))) ? path.size() - 1 : index));
         double peak = 0;
         int stall = 0, longest = 0, ticks = 0;
         while (mob.distanceToSqr(end) > 1.25 * 1.25 && ticks < limit) {
@@ -219,10 +227,14 @@ public final class CherryMinionRouteChecks {
             tick(mob);
             ticks++;
             double step = mob.position().distanceTo(before);
+            if (MatchArena.cloudforge()) {
+                suite.check(Math.abs(mob.getY()-before.y) <= .501 && mob.getY() >= 81 && mob.getY() <= 83, "half step " + mob.position());
+                step = mob.position().subtract(before).horizontalDistance();
+            }
             peak = Math.max(peak, step);
             stall = step < .01 ? stall + 1 : 0;
             longest = Math.max(longest, stall);
-            if (!mob.isAlive() || Math.abs(mob.getY() - start.y) > .001 || !level.noCollision(mob, mob.getBoundingBox()))
+            if (!mob.isAlive() || !MatchArena.cloudforge() && Math.abs(mob.getY() - start.y) > .001 || !level.noCollision(mob, mob.getBoundingBox()))
                 throw new AssertionError("left the walkable lane at " + mob.position());
         }
         Myriad.LOGGER.info("[minion-route] {} {} start={} end={} ticks={} peak={} stall={}",
@@ -233,7 +245,7 @@ public final class CherryMinionRouteChecks {
 
     private void obstructions() throws Exception {
         var path = LaneSystem.orderedPath(Lane.MID, Faction.GUARDIAN);
-        var origin = path.get(1).offset(9, 0, 0);
+        var origin = MatchArena.cloudforge() ? path.get(4) : path.get(1).offset(9, 0, 0);
         var start = Vec3.atBottomCenterOf(origin);
         for (boolean sealed : new boolean[]{true, false}) {
             var blocks = new LinkedHashMap<BlockPos, BlockState>();
@@ -244,7 +256,7 @@ public final class CherryMinionRouteChecks {
                     blocks.put(pos, level.getBlockState(pos));
                     level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
                 }
-                restore(unit(Faction.GUARDIAN, "SIEGE", start, 2));
+                restore(unit(Faction.GUARDIAN, "SIEGE", start, MatchArena.cloudforge() ? 5 : 2));
                 var mob = suite.units("SIEGE", Faction.GUARDIAN).getFirst();
                 for (int i = 0; i < 70; i++) {
                     var before = mob.position();
@@ -269,9 +281,9 @@ public final class CherryMinionRouteChecks {
 
     private void combat() throws Exception {
         var path = LaneSystem.orderedPath(Lane.MID, Faction.GUARDIAN);
-        var start = Vec3.atBottomCenterOf(path.get(1)).add(6, 0, 0);
-        restore(unit(Faction.GUARDIAN, "MELEE", start, 2),
-                unit(Faction.DESTRUCTION, "MELEE", start.add(10, 0, 1), path.size() - 2));
+        var start = Vec3.atBottomCenterOf(path.get(MatchArena.cloudforge() ? 4 : 1)).add(6, 0, 0);
+        restore(unit(Faction.GUARDIAN, "MELEE", start, MatchArena.cloudforge() ? 5 : 2),
+                unit(Faction.DESTRUCTION, "MELEE", start.add(10, 0, 1), MatchArena.cloudforge() ? 6 : path.size() - 2));
         var blue = suite.units("MELEE", Faction.GUARDIAN).getFirst();
         var red = suite.units("MELEE", Faction.DESTRUCTION).getFirst();
         for (int i = 0; i < 30; i++) tick(blue, red);

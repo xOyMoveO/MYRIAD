@@ -91,6 +91,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
     public static final KeyMapping KEY_DEATH_RECAP =
             new KeyMapping("key.myriad.death_recap", InputConstants.KEY_J, KEY_CATEGORY);
 
+    public static final KeyMapping KEY_BATTLEFIELD = new KeyMapping("key.myriad.battlefield", InputConstants.KEY_K, KEY_CATEGORY);
     public static final KeyMapping KEY_INSPECT = new KeyMapping("key.myriad.inspect", InputConstants.KEY_V, KEY_CATEGORY);
     public static final KeyMapping KEY_SKILL_Q =
             new KeyMapping("key.myriad.skill_q", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY);
@@ -163,6 +164,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.TacticalBrushRenderer::collectSubmits);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
+                com.myriad.client.render.CloudforgeOverlay::collect);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.duel.DuelStage::collectSubmits);
         com.myriad.game.lane.VisionSystem.bindClientFoliage(com.myriad.client.render.FogOfWarClient::foliage);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
@@ -175,6 +178,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                         && ClientDataHolder.buffTicks("jie_return") <= 0);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.state.MatchScene.tick(client);
+            com.myriad.client.render.CloudforgeOverlay.tick(client);
             com.myriad.client.gui.choice.HubBinding.tick(client);
             com.myriad.client.input.BattleControls.tick(client);
             com.myriad.client.render.TowerRangeRings.tick(client);
@@ -871,6 +875,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                     else if (!com.myriad.client.state.MatchScene.cinematic() && !com.myriad.client.duel.DuelClient.active())
                         com.myriad.client.overlay.KeyHintOverlay.render(g,d);
                     com.myriad.client.duel.DuelHud.draw(g);
+                    com.myriad.client.render.CloudforgeOverlay.hud(g);
                 });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);
@@ -897,7 +902,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
 
     private static void onRegisterKeyMappings() {
         for (KeyMapping key : new KeyMapping[]{KEY_SKILL_Q, KEY_SKILL_W, KEY_SKILL_E, KEY_SKILL_R,
-                KEY_SKILL_F, KEY_INSPECT, KEY_PRACTICE, KEY_AI_JOIN, KEY_AI_DETAIL, KEY_AI_IGNORE, KEY_AI_FOCUS, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_TACTICAL_MAP, KEY_DEATH_RECAP,
+                KEY_SKILL_F, KEY_INSPECT, KEY_BATTLEFIELD, KEY_PRACTICE, KEY_AI_JOIN, KEY_AI_DETAIL, KEY_AI_IGNORE, KEY_AI_FOCUS, KEY_LOBBY, KEY_INFO, KEY_SHOP, KEY_RECALL, KEY_SIGNAL, KEY_TACTICAL_MAP, KEY_DEATH_RECAP,
                 KEY_SUPPLY_POTION, KEY_SUPPLY_VISION, KEY_SUPPLY_TRAP})
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(key);
     }

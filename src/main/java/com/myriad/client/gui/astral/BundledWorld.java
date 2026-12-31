@@ -38,6 +38,27 @@ final class BundledWorld {
         }
     }
 
+    private static void installCloudforge(Path world) throws IOException {
+        var manifest = JsonParser.parseString(new String(resource("cloudforge.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        byte[] archive = resource("arena.zip");
+        if (!Hashing.sha256().hashBytes(archive).toString().equals(manifest.get("addon").getAsString()))
+            throw new IOException("Cloudforge archive checksum mismatch");
+        Set<String> missing = new HashSet<>();
+        for (String id : List.of("brush_zones", "lane_layout", "match_tempo", "minimap", "monster_spawns", "vein_spawns"))
+            missing.add("myriad_arenas/cloudforge/myriad_" + id + ".json");
+        for (int x = -1; x <= 0; x++) for (int z = -1; z <= 0; z++)
+            missing.add("dimensions/myriad/arena_3v3/region/r." + x + "." + z + ".mca");
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
+                if (!missing.remove(entry.getName())) throw new IOException("Unexpected Cloudforge file");
+                var target = world.resolve(entry.getName());
+                Files.createDirectories(target.getParent());
+                Files.copy(zip, target);
+            }
+        }
+        if (!missing.isEmpty()) throw new IOException("Incomplete Cloudforge map");
+    }
+
     // Allow only world assets. Player data, running game state and arbitrary archive paths cannot be installed.
     private static Set<String> inventory(JsonObject release) throws IOException {
         var files = new HashSet<>(List.of("level.dat", "icon.png", "resourcepacks/resources.zip",
@@ -79,6 +100,7 @@ final class BundledWorld {
             }
             if (!missing.isEmpty()) throw new IOException("Incomplete bundled world: " + missing);
 
+            installCloudforge(world);
             String id = FileUtil.findAvailableName(saves, name, "");
             Path level = world.resolve("level.dat");
             var root = NbtIo.readCompressed(level, NbtAccounter.defaultQuota());

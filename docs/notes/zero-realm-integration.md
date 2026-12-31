@@ -52,6 +52,8 @@
 
 ## 4. 两类存档兼容与迁移规范
 
+安装[云铸峡托管候选](../../maps/cloudforge/README.md)时，云铸峡与星穹斗场使用 `myriad:arena_3v3`。只向新建、独立的战区目录安装。已有樱隙前线与云铸峡的坐标重叠。
+
 安装[星穹斗场与樱隙前线双地图包](../../maps/duel-arena/README.md)时，两图共用 `myriad:arena_3v3`。星穹斗场以世界根目录的 `myriad_arenas/duel/arena.json` 和对应维度中的地形为准。缺维度或场地时，竞技场入口显示不可用。不会回退到主大厅所在的主世界建图。
 
 - **已迁移的次元之界正式存档**：直接对接 `dimensions/myriad/lobby/`、`dimensions/myriad/arena_3v3/`、`dimensions/myriad/training_ground/`。不要重新搬迁，也不要用空白地图或 `world_overlay` 覆盖已有地图；如提供安装脚本，默认保留用户存档。

@@ -83,7 +83,7 @@ final class AiHeroSkinChecks {
     private static LobbyNetworking.Snapshot observer(String reason, boolean ai) {
         var seat = new LobbyNetworking.Seat(AI, "", "", "chixiao", "", ai, "");
         return new LobbyNetworking.Snapshot("3v3", "", 0, 6, 0, 0, -1, reason, false, false, false,
-                1L, 0L, "", false, false, 0L, List.of(seat), "", -1, -1, -1, -1, "", false);
+                1L, 0L, "", false, false, 0L, List.of(seat), "", -1, -1, -1, -1, "", false, false, false);
     }
 
     private static Entry entry(UUID id, String role, boolean ai) {
