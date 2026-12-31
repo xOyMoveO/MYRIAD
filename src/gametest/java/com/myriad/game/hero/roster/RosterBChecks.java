@@ -139,7 +139,7 @@ public final class RosterBChecks {
             case "yingxiao"->switch(s.index){case 2->61.5;case 4->136.3;case 5->104.3;case 6->219;case 7->168.5;default->0;};
             case "sulan"->switch(s.index){case 2->45;case 3->35;case 5->90;case 6->125;case 7->165.75;default->0;};
             case "lingyuan"->switch(s.index){case 2->60;case 3->45;case 4->108;case 5->144;case 6->332.5;case 7->300;default->0;};
-            case "hanze"->switch(s.index){case 2->75;case 4->115;case 5->82;case 6->385;case 7->95;default->0;};
+            case "hanze"->switch(s.index){case 2->75;case 4->80;case 5->66;case 6->249;case 7->75;default->0;};
             case "yunsheng"->switch(s.index){case 2->45;case 3->60;case 4->56;case 6->246.45;default->0;};
             default->throw new IllegalArgumentException(s.role);
         };
@@ -159,11 +159,11 @@ public final class RosterBChecks {
         if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,55,110).contains(age))basic(s);
         if(s.role.equals("sulan")&&s.index==0&&age==65)near(h,s.target.getAttributeValue(Attributes.MOVEMENT_SPEED)/s.target.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue(),.8,"Wind Walking basic attack slows enemy hero by 20% at rank 1");
         if(s.role.equals("lingyuan")&&s.index==1&&age==1){for(int k=5;k<=7;k++)EmbeddedSwords.embedAt(s.actor,s.origin.add(0,0,k));var skill=FirstGroupSkills.node(s.role,3);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(1,0,0));}
-        if(s.role.equals("yunsheng")&&s.index==0&&Set.of(1,6).contains(age)){if(age==6)ModShieldSystem.consume(s.actor,10);var skill=FirstGroupSkills.node(s.role,7);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(3,0,0));}
+        if(s.role.equals("yunsheng")&&s.index==0&&Set.of(1,6).contains(age)){if(age==6)ModShieldSystem.consume(s.actor,40);var skill=FirstGroupSkills.node(s.role,7);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(3,0,0));}
         if(age==120&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Three separated slowed basics trigger the frost passive root");
         if(age==20&&s.role.equals("lingyuan")&&s.index==1)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),55,"Mass recall (>=3 swords) + basic consume resonance and grant exact passive shield");
         if(age==7&&s.role.equals("yunsheng")&&s.index==0)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),30.55,"Two separated actual shelter casts trigger exact echo shield");
-        if(age==2&&s.role.equals("hanze")&&s.index==1)near(h,ModShieldSystem.value(s.actor),75,"An effective freeze triggers exact rime shield");
+        if(age==2&&s.role.equals("hanze")&&s.index==1)near(h,ModShieldSystem.value(s.actor),60,"An effective freeze triggers exact rime shield");
     }
     private static void basic(Scene s){
         if(com.myriad.combat.MagicBullet.isMage(s.actor)){com.myriad.combat.MagicBullet.tryFire(s.actor,s.actor.getMainHandItem());return;}

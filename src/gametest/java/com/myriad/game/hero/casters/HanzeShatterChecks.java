@@ -306,7 +306,7 @@ public final class HanzeShatterChecks {
                             int pulse = (age - 4) / 20;
                             arena.assertChunksReady("A6 U-A pulse " + pulse, a6.position(), a6Enemy.position());
                             arena.assertPulseHit(a6Tracker, a6, o6.add(0, 0, 5.0), 7.0, "g2_hanze_ua",
-                                    age, pulse, 55.2, 0.25, "A6: U-A Frozen Expanse pulse " + pulse);
+                                    age, pulse, 36.8, 0.25, "A6: U-A Frozen Expanse pulse " + pulse);
                         }
 
                         if (age == 1) {
@@ -365,7 +365,7 @@ public final class HanzeShatterChecks {
                             SkillSystem.cast(a7, FirstGroupSkills.node("hanze", 7).slot());
                             near(ModShieldSystem.value(a7), 240.4, 0.2, "A7: U-B shields caster 240.4");
                             near(ModShieldSystem.value(a7Ally), 240.4, 0.2, "A7: U-B shields 6b ally 240.4");
-                            near(BASE_HP - a7CloseEnemy.getHealth(), 108.5, 0.2, "A7: U-B damages 5b enemy 108.5");
+                            near(BASE_HP - a7CloseEnemy.getHealth(), 85.5, 0.2, "A7: U-B damages 5b enemy 85.5");
                             h.assertTrue(FrostShatter.isBrittle(a7, a7CloseEnemy) && IceBarriers.hasBastion(a7),
                                     "A7: U-B direct Brittle freezes & spawns curved Winter Bastion");
                             h.assertTrue(!AbilityTargeting.clearSweep(a7DashEnemy, new Vec3(0, 0, 3.0)),
@@ -590,9 +590,9 @@ public final class HanzeShatterChecks {
                                             + " (note: brittle target qualifies in FrostStacksSkill.onHit)");
 
                             // Arena 11 & 12a/12pb/12w verify.
-                            near(BASE_HP - t11Src.getHealth(), 161.04, 0.3, "A11: E-B 165% primarys Brittle source");
-                            near(BASE_HP - t11Center.getHealth(), 63.44, 0.3, "A11: E-B cone center hit");
-                            near(BASE_HP - t11EdgeIn.getHealth(), 63.44, 0.3, "A11: E-B 29.2deg inner edge hit");
+                            near(BASE_HP - t11Src.getHealth(), 128.7, 0.3, "A11: E-B 165% primarys Brittle source");
+                            near(BASE_HP - t11Center.getHealth(), 50.7, 0.3, "A11: E-B cone center hit");
+                            near(BASE_HP - t11EdgeIn.getHealth(), 50.7, 0.3, "A11: E-B 29.2deg inner edge hit");
                             near(BASE_HP - t11EdgeOut.getHealth(), 0.0, 0.01, "A11: E-B 32.5deg outer edge miss");
                             near(BASE_HP - t11TooFar.getHealth(), 0.0, 0.01, "A11: E-B 6.24b far miss");
                             near(BASE_HP - t11SideL.getHealth(), 0.0, 0.01, "A11: E-B left side miss");
@@ -612,7 +612,7 @@ public final class HanzeShatterChecks {
                                             + " vfxCount=" + a11Vfx.size() + " srcPos=" + t11Src.position());
                             logEvent("A11-EB", a11, t11Src, age, "cone=60deg/6b hits=[center,edgeIn] misses=[edgeOut,tooFar,sideL,sideR,front,losBlocked]");
 
-                            near(BASE_HP - t12dHit.getHealth(), 63.44, 0.3, "A12d: Diagonal E-B cone hit");
+                            near(BASE_HP - t12dHit.getHealth(), 50.7, 0.3, "A12d: Diagonal E-B cone hit");
                             near(BASE_HP - t12dMiss.getHealth(), 0.0, 0.01, "A12d: Diagonal E-B cone edge miss");
                             near(BASE_HP - t12dBack.getHealth(), 0.0, 0.01, "A12d: Diagonal E-B behind-source-back miss");
                             var arc12 = a12dVfx.stream().filter(p -> p.owner() == a12d.getId()
@@ -622,7 +622,7 @@ public final class HanzeShatterChecks {
                                     "A12d: Diagonal E-B fan preserves firing direction; arc12=" + arc12 + " vfxCount=" + a12dVfx.size());
 
                             h.assertTrue(!IceBarriers.hasWall(a12pb), "A12pb: Point-blank wall cast shatters own W wall");
-                            near(BASE_HP - t12pbHit.getHealth(), 113.0, 0.3, "A12pb: Point-blank wall super shotgun hits inside 6x7");
+                            near(BASE_HP - t12pbHit.getHealth(), 88.8, 0.3, "A12pb: Point-blank wall super shotgun hits inside 6x7");
                             near(BASE_HP - t12pbSide.getHealth(), 0.0, 0.01, "A12pb: Point-blank wall misses side=3.5");
                             near(BASE_HP - t12pbFar.getHealth(), 0.0, 0.01, "A12pb: Point-blank wall misses depth=7.6");
 
@@ -645,28 +645,28 @@ public final class HanzeShatterChecks {
                             // Arena 1 verify: Q fresh froze (3 shards = 91.2), Q pre-1 froze at shard 2 & shattered at shard 3!
                             near(BASE_HP - a1Fresh.getHealth(), 91.2, 0.2, "A1: Q 3 shards hit & freeze fresh target");
                             h.assertTrue(FrostShatter.isBrittle(a1a, a1Fresh), "A1: Q 3 shards make fresh target Brittle");
-                            near(BASE_HP - a1Pre.getHealth(), 154.7, 0.3, "A1: Q 3rd shard shatters pre-1 Brittle target (91.2 + 63.5)");
+                            near(BASE_HP - a1Pre.getHealth(), 131.6, 0.3, "A1: Q 3rd shard shatters pre-1 Brittle target (91.2 + 40.4)");
                             h.assertTrue(!FrostShatter.isBrittle(a1b, a1Pre)
                                     && PlayerDataProvider.get(a1Pre).getBuff("g1_root") > 0,
                                     "A1: Shatter consumes Brittle WITHOUT removing remaining root");
-                            near(BASE_HP - a1Splash.getHealth(), 38.1, 0.2, "A1: Shatter splashes 60% (38.1) to 3.5b enemy");
+                            near(BASE_HP - a1Splash.getHealth(), 24.24, 0.2, "A1: Shatter splashes 60% (24.24) to 3.5b enemy");
                             h.assertTrue(FrostShatter.stacks(a1b, a1Splash) == 1, "A1: Shatter splash adds +1 Frost stack");
 
                             // Arena 3 verify: E-A expanded to 6b & hit both a3PreBrittle (shatter + nuke) & a3Expanded (5.4b)
                             h.assertTrue(!IceBarriers.hasWall(a3), "A3: E-A shattered overlapping Frost Wall");
-                            near(BASE_HP - a3Expanded.getHealth(), 135.4, 0.3, "A3: Wall-shatter expands E-A radius to 6.0b (hits 5.4b target)");
+                            near(BASE_HP - a3Expanded.getHealth(), 94.4, 0.3, "A3: Wall-shatter expands E-A radius to 6.0b (hits 5.4b target)");
                             h.assertTrue(FrostShatter.isBrittle(a3, a3Expanded) && PlayerDataProvider.get(a3Expanded).getBuff("g1_root") > 0,
                                     "A3: E-A directly Brittle-freezes enemies");
-                            near(BASE_HP - a3PreBrittle.getHealth(), 63.5 + 63.5 + 135.4, 0.4,
-                                    "A3: Pre-brittle target suffers Wall Shatter (63.5) + Brittle Shatter (63.5) + E-A (135.4)");
+                            near(BASE_HP - a3PreBrittle.getHealth(), 40.4 + 40.4 + 94.4, 0.4,
+                                    "A3: Pre-brittle target suffers Wall Shatter (40.4) + Brittle Shatter (40.4) + E-A (94.4)");
                             h.assertTrue(FrostShatter.isBrittle(a3, a3PreBrittle), "A3: E-A refreshes Brittle after shatter");
 
                             // Arena 4 verify: E-B 165% Brittle primary + behind 60deg shotgun + piercing W wall 6x7 super shotgun
-                            near(BASE_HP - a4Brittle.getHealth(), 161.04, 0.3, "A4: E-B 165% primarys Brittle target (161.04)");
-                            near(BASE_HP - a4Behind.getHealth(), 63.44, 0.3, "A4: E-B sprays 65% shotgun behind Brittle target");
+                            near(BASE_HP - a4Brittle.getHealth(), 128.7, 0.3, "A4: E-B 165% primarys Brittle target (128.7)");
+                            near(BASE_HP - a4Behind.getHealth(), 50.7, 0.3, "A4: E-B sprays 65% shotgun behind Brittle target");
                             h.assertTrue(FrostShatter.stacks(a4a, a4Behind) == 2, "A4: E-B behind shotgun adds +2 Frost");
                             h.assertTrue(!IceBarriers.hasWall(a4b), "A4: E-B piercing wall shatters Frost Wall");
-                            near(BASE_HP - a4WallTarget.getHealth(), 113.0, 0.3, "A4: E-B wall pierce deals 113.0 super shotgun across 6x7");
+                            near(BASE_HP - a4WallTarget.getHealth(), 88.8, 0.3, "A4: E-B wall pierce deals 88.8 super shotgun across 6x7");
                             h.assertTrue(FrostShatter.stacks(a4b, a4WallTarget) == 2, "A4: Wall pierce shotgun adds +2 Frost");
 
                             // Arena 5a verify: second basic within ICD kept 1 stack; now set Q/W 100t CD + Brittle & fire Q to trigger P-A shatter bonus + CD refund
@@ -691,13 +691,13 @@ public final class HanzeShatterChecks {
                             h.assertTrue(!IceBarriers.hasWall(a2)
                                     && PlayerDataProvider.get(a2).getDirectBuff(IceBarriers.BUFF_WALL) == 0,
                                     "A2: Q 3rd Heavy Shard shatters own Frost Wall");
-                            near(BASE_HP - a2WallEnemy.getHealth(), 63.5, 0.3, "A2: Wall shatter blasts 5b enemy for 63.5");
+                            near(BASE_HP - a2WallEnemy.getHealth(), 40.4, 0.3, "A2: Wall shatter blasts 5b enemy for 40.4");
                             h.assertTrue(FrostShatter.isBrittle(a2, a2WallEnemy),
                                     "A2: Wall 1 stack + wall shatter +2 stacks freezes wall enemy into Brittle");
 
-                            // Arena 5a verify: Q hit Brittle enemy with P-A (base 63.5 + PA 27.5 = 91.0) & refunded Q & W CD by 40t!
-                            near(BASE_HP - a5aEnemy.getHealth(), 3 * 30.4 + 91.0, 0.4,
-                                    "A5a: P-A adds 27.5 Shatter magic damage");
+                            // Arena 5a verify: Q hit Brittle enemy with P-A (base 40.4 + PA 16.5 = 56.9) & refunded Q & W CD by 40t!
+                            near(BASE_HP - a5aEnemy.getHealth(), 3 * 30.4 + 56.9, 0.4,
+                                    "A5a: P-A adds 16.5 Shatter magic damage");
                             h.assertTrue(PlayerDataProvider.get(a5a).getCooldown("g2_hanze_n1") <= 60
                                     && PlayerDataProvider.get(a5a).getCooldown("g2_hanze_n2") <= 60,
                                     "A5a: Shatter refunds Q and W cooldowns by 40t each");
@@ -728,9 +728,9 @@ public final class HanzeShatterChecks {
                                             + " qCd=" + PlayerDataProvider.get(a10cCaster).getCooldown("g2_hanze_n1")
                                             + " endZ=" + (lastQ3Flight == null ? -1 : lastQ3Flight.to().z - o10.z)
                                             + " targetZ=" + (t10cBehind.getZ() - o10.z));
-                            // Shots 0 and 1 pass through friendly ice wall (2 * 30.4) and shot 2 shatters wall (63.5).
-                            near(BASE_HP - t10cBehind.getHealth(), 63.5 + 2 * 30.4, 0.4,
-                                    "A10c: Behind-wall brittle target takes shots 0-1 + wall shatter 63.5 (not direct Q3 brittle shatter)");
+                            // Shots 0 and 1 pass through friendly ice wall (2 * 30.4) and shot 2 shatters wall (40.4).
+                            near(BASE_HP - t10cBehind.getHealth(), 40.4 + 2 * 30.4, 0.4,
+                                    "A10c: Behind-wall brittle target takes shots 0-1 + wall shatter 40.4 (not direct Q3 brittle shatter)");
                             h.assertTrue(lastQ3Flight != null && lastQ3Flight.to().z < o10.z + 5.7,
                                     "A10c: Heavy 3rd icicle stops at real wall contact plane, not wall.center or behind target");
                             logEvent("A10c-WALL-FIRST", a10cCaster, t10cBehind, age,
@@ -840,7 +840,7 @@ public final class HanzeShatterChecks {
                             float hpBeforeRecast = a6Enemy.getHealth();
                             SkillSystem.cast(a6, FirstGroupSkills.node("hanze", 6).slot());
                             float recastDmg = hpBeforeRecast - a6Enemy.getHealth();
-                            near(recastDmg, 63.5 + 63.5 * 0.45, 0.4,
+                            near(recastDmg, 40.4 + 40.4 * 0.45, 0.4,
                                     "A6: U-A recast shatters wall + Brittle enemy with 45% overlap decay");
                             h.assertTrue(!IceBarriers.hasWall(a6) && !FrostShatter.isBrittle(a6, a6Enemy),
                                     "A6: U-A recast consumes both wall and Brittle");
@@ -852,8 +852,8 @@ public final class HanzeShatterChecks {
 
                         if (age == 75) {
                             h.assertTrue(!IceBarriers.hasBastion(a7), "A7: E-B shatters Winter Bastion");
-                            near(BASE_HP - a7BastionVictim.getHealth(), 113.0, 0.3,
-                                    "A7: Bastion collapse hits 8b wide zone for 113.0 & +2 Frost");
+                            near(BASE_HP - a7BastionVictim.getHealth(), 88.8, 0.3,
+                                    "A7: Bastion collapse hits 8b wide zone for 88.8 & +2 Frost");
                             h.assertTrue(FrostShatter.stacks(a7, a7BastionVictim) == 2,
                                     "A7: Bastion collapse adds +2 Frost");
                         }

@@ -31,7 +31,7 @@ public final class FrozenExpanseSkill extends AbilitySkill {
     public static final String RECAST_BUFF = "g2_hanze_ua_recast";
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 48, 26, .24f)
+            AbilityDamageFormula.spellPower(MAGIC, 32, 16, .16f)
                     .segment("skill.myriad.damage.segment.pulse", DURATION_TICKS / PULSE_TICKS);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

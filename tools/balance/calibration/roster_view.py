@@ -95,6 +95,24 @@ label select{font-weight:500;font-size:14px;color:var(--ink)}
 .mode{display:inline-flex;background:#edf2f5;border-radius:7px;padding:3px}
 .mode button{border:0;border-radius:5px;background:transparent;font-size:13px;min-height:30px;padding:4px 11px}
 .mode button[aria-pressed=true]{color:#fff;background:var(--ink);font-weight:650}
+.tabs{display:inline-flex;gap:6px;padding:12px 18px 0;border-bottom:1px solid var(--line);width:100%;background:#fff}
+.tabs button{border:1px solid transparent;border-bottom:2px solid transparent;border-radius:6px 6px 0 0;background:transparent;min-height:36px;padding:6px 14px;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected=true]{color:var(--teal);border-bottom-color:var(--teal);background:#f2f8f8}
+.crossPanel{min-width:0;padding:17px 18px 14px}
+.crossPanel h3{margin:14px 0 8px;color:var(--teal);font-size:14px}
+.crossTable{min-width:740px;border-collapse:collapse}
+.crossTable th,.crossTable td{border-bottom:1px solid #e5ebef;padding:7px 8px;text-align:right;white-space:nowrap}
+.crossTable th:first-child,.crossTable td:first-child,.crossTable th:nth-child(2),.crossTable td:nth-child(2){text-align:left}
+.crossTable thead th button{border:0;background:none;padding:0;min-height:auto;font-weight:600;color:inherit}
+.crossTable thead th button:hover{color:var(--teal);text-decoration:underline}
+.crossTable tbody tr:hover{background:#eef6f5}
+.crossTable tbody tr.selected{background:#e2f0ef}
+.crossTable .roleLink{border:0;background:none;padding:0;min-height:auto;font-weight:650;color:var(--ink);text-align:left}
+.crossTable .roleLink:hover{color:var(--teal);text-decoration:underline}
+.barWrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:72px}
+.barTrack{width:72px;height:5px;background:#e6edf2;border-radius:3px;overflow:hidden}
+.barFill{height:100%;background:var(--teal);border-radius:3px}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;background:#e1efef;color:#134c50;font-size:11px;margin-right:4px}
 .legend{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:12px;color:var(--muted)}
 .scale{width:66px;display:inline-block;height:9px;border-radius:3px;background:linear-gradient(to right,#eef6f6,#9dd9cf,#056962)}
 .scale.diverge{background:linear-gradient(to right,#bfdbf4,#f4f7f9,#fbc592)}
@@ -226,17 +244,21 @@ header button{font-size:13px;min-height:34px}
 <button class="textBtn" id="reset">重置</button>
 </div>
 <div class="lead" id="lead" role="status"></div>
+<div class="tabs" role="tablist" aria-label="视图切换">
+<button role="tab" data-view="matrix" aria-selected="true">角色分支矩阵</button>
+<button role="tab" data-view="cross" aria-selected="false">跨定位六维总览</button>
+</div>
 </section>
 <div class="workspace">
-<section class="matrix" aria-label="角色分支矩阵">
+<section class="matrix" id="matrixPanel" aria-label="角色分支矩阵">
 <div class="toolbar flex between">
 <div class="mode" role="group" aria-label="对照口径">
-<button data-mode="value" aria-pressed="true">当前值</button><button data-mode="delta" aria-pressed="false">较基线</button><button data-mode="peer" aria-pressed="false">同定位差</button>
+<button data-mode="value" aria-pressed="true">当前值</button><button data-mode="delta" aria-pressed="false">较基线</button><button data-mode="peer" aria-pressed="false">同定位差</button><button data-mode="all" aria-pressed="false">全阵容差</button>
 </div>
 <div class="flex">
 <select id="archetype" aria-label="按角色定位筛选"></select>
 <select id="scope" aria-label="按复核线索筛选"><option value="all">全部线索</option><option value="changed">本项有变化</option><option value="missing">本项无数值</option><option value="notes">有提醒或缺口</option></select>
-<select id="sort" aria-label="角色排序"><option value="spread">分支跨度优先</option><option value="change">基线变化优先</option><option value="peer">定位偏差优先</option><option value="max">读数从高到低</option><option value="min">读数从低到高</option><option value="name">按角色名</option></select>
+<select id="sort" aria-label="角色排序"><option value="spread">分支跨度优先</option><option value="change">基线变化优先</option><option value="peer">定位偏差优先</option><option value="all">全阵容偏差优先</option><option value="max">读数从高到低</option><option value="min">读数从低到高</option><option value="name">按角色名</option></select>
 </div>
 </div>
 <div class="flex between meta"><span id="count"></span><div class="legend" id="legend"></div></div>
@@ -246,6 +268,21 @@ header button{font-size:13px;min-height:34px}
 <tr id="branches"></tr></thead><tbody></tbody></table></div>
 <div id="empty" hidden class="empty">没有匹配的角色。试试放宽定位或线索筛选。<button id="clear">显示全部角色</button></div>
 <div class="flex between"><p class="footnote" id="note"></p><button id="jump" class="textBtn">看选中分支</button></div>
+</section>
+<section class="crossPanel" id="crossPanel" hidden aria-label="跨定位六维横向总览">
+<div class="toolbar flex between">
+<div class="mode" role="group" aria-label="横向读数口径">
+<button data-cross-mode="raw" aria-pressed="true">原始中位数</button><button data-cross-mode="budget" aria-pressed="false">脆皮预算点 / 倍率</button><button data-cross-mode="pct" aria-pressed="false">全阵容百分位</button>
+</div>
+<div class="flex">
+<select id="crossArchetype" aria-label="按定位筛选横向表"></select>
+</div>
+</div>
+<p class="muted" id="crossNote"></p>
+<h3>六类子原型对照（当前筛选条件下各角色八分支中位数的定位中位与区间）</h3>
+<div class="scroll"><table class="crossTable" id="archTable"><thead><tr><th>定位</th><th>人数</th><th>1.5 秒爆发</th><th>6 秒均伤</th><th>净控制</th><th>有效支援</th><th>混合生存</th><th>技能位移</th></tr></thead><tbody></tbody></table></div>
+<h3>全阵容跨定位六维对照（点击列头排序，点击角色在右侧查看详情与连招轨迹）</h3>
+<div class="scroll"><table class="crossTable" id="crossTable"><thead id="crossHead"></thead><tbody></tbody></table></div>
 </section>
 <aside id="detail" aria-label="选中角色详情" tabindex="-1"></aside>
 </div>
@@ -290,8 +327,17 @@ const eventNames = {position:'位移',shield:'护盾',point_confirmed:'确认落
     passive_mark:'被动标记',basic_release:'普攻',death_mark_end:'死影结算',muzzle:'出膛',input_accepted:'接受输入',
     windup:'起手',shadow_contact:'影分身命中',point_requested:'选择落点',shadow_spawn:'生成影分身'};
 const controls = ['metric','stage','loadout','opponent','delay','archetype','scope','sort'];
+const crossAxes = [
+    {key:'burstHp',label:'1.5 秒爆发',unit:'HP',bUnit:'%脆皮血'},
+    {key:'sustainedHpPerSecond',label:'6 秒均伤',unit:'HP/s',bUnit:'%脆皮血/6s'},
+    {key:'controlActionSeconds',label:'净控制',unit:'秒',bUnit:'秒'},
+    {key:'effectiveSupportHp',label:'有效支援',unit:'HP',bUnit:'%脆皮血'},
+    {key:'ehpMixed',label:'混合生存',unit:'HP',bUnit:'×脆皮EHP'},
+    {key:'mobilityBlocks',label:'技能位移',unit:'格',bUnit:'格'},
+];
 const rowsById = new Map();
-let report, roles, visible, mode = 'value', selected = '', branch = 'AAA', stat = 'health';
+let report, roles, visible, mode = 'value', viewTab = 'matrix', crossMode = 'raw', crossSort = 'burstHp', crossDesc = true;
+let selected = '', branch = 'AAA', stat = 'health';
 function median(values) {
     if (!values.length) return null;
     values.sort((a,b) => a-b);
@@ -384,14 +430,17 @@ function reset(preferences={}) {
         const entry = [preferences[key],defaults[key]].find(v=>[...el.options].some(o=>o.value===v&&!o.disabled));
         if (entry===undefined) el.selectedIndex = 0; else el.value = entry;
     }
-    mode = preferences.mode==='peer' ? 'peer' : preferences.mode==='delta' && report.baseline ? 'delta' : 'value';
+    mode = preferences.mode==='peer' ? 'peer' : preferences.mode==='all' ? 'all' : preferences.mode==='delta' && report.baseline ? 'delta' : 'value';
+    viewTab = preferences.view==='cross' ? 'cross' : 'matrix';
+    crossMode = ['raw','budget','pct'].includes(preferences.crossMode) ? preferences.crossMode : 'raw';
+    if (crossAxes.some(a=>a.key===preferences.crossSort)) crossSort = preferences.crossSort;
     selected = preferences.selected || '';
     branch = branches.includes(preferences.branch) ? preferences.branch : 'AAA';
     stat = Object.hasOwn(statNames,preferences.stat) ? preferences.stat : 'health';
     draw();
 }
 function pack() {
-    const params = new URLSearchParams({mode,selected,branch,stat});
+    const params = new URLSearchParams({mode,view:viewTab,crossMode,crossSort,selected,branch,stat});
     for (const key of controls) params.set(key,$(key).value);
     document.querySelector('meta[name=view]').content = params.toString();
     try { history.replaceState(null,'','#'+params); } catch (_) { /* File URLs can be read-only. */ }
@@ -413,18 +462,24 @@ function summarize() {
         row.cells.forEach((v,i)=>{
             const peers = rows.filter(other=>row.archetype && other.id!==row.id && other.archetype===row.archetype)
                 .map(other=>other.cells[i].current).filter(valid);
+            const everyone = rows.filter(other=>other.id!==row.id)
+                .map(other=>other.cells[i].current).filter(valid);
             v.median = median(peers);
             v.peerCount = peers.length;
             v.peer = valid(v.current) && valid(v.median) ? rounded(v.current-v.median) : null;
-            v.value = mode==='delta'?v.delta:mode==='peer'?v.peer:v.current;
+            v.allMedian = median(everyone);
+            v.allCount = everyone.length;
+            v.all = valid(v.current) && valid(v.allMedian) ? rounded(v.current-v.allMedian) : null;
+            v.value = mode==='delta'?v.delta:mode==='peer'?v.peer:mode==='all'?v.all:v.current;
         });
         const read = field => row.cells.map(v=>v[field]).filter(valid);
-        const values = read('value'), changes = read('delta'), peers = read('peer');
+        const values = read('value'), changes = read('delta'), peers = read('peer'), alls = read('all');
         row.max = values.length ? Math.max(...values) : null;
         row.min = values.length ? Math.min(...values) : null;
         row.spread = values.length>1 ? rounded(row.max-row.min) : null;
         row.change = changes.length ? Math.max(...changes.map(Math.abs)) : null;
         row.peer = peers.length ? Math.max(...peers.map(Math.abs)) : null;
+        row.all = alls.length ? Math.max(...alls.map(Math.abs)) : null;
         row.caseGap = row.cells.some(v=>v.c?.gaps?.length);
         row.notes = row.caseGap || !!row.warnings?.length || !!row.gaps?.length;
         row.missing = values.length !== branches.length;
@@ -448,14 +503,14 @@ function spotlight() {
     const signed = mode!=='value';
     const surviving = visible.flatMap(r=>r.cells).filter(c=>survived(c.c,key)).length;
     const candidates = visible.flatMap(r=>r.cells.filter(c=>valid(c.value)).map(c=>({r,c})));
-    const variant = mode==='peer'?'peer':mode==='delta'||$('sort').value==='change'?'delta':null;
+    const variant = mode==='peer'?'peer':mode==='all'?'all':mode==='delta'||$('sort').value==='change'?'delta':null;
     let result, text = '', amount = '';
     if (variant) {
         for (const {r,c} of candidates) {
             if (valid(c[variant]) && (!result || Math.abs(c[variant])>Math.abs(result.c[variant]))) result={r,c};
         }
         if (result && result.c[variant]!==0) {
-            text = variant==='delta'?'基线变化最大':'同定位偏差最大';
+            text = variant==='delta'?'基线变化最大':variant==='all'?'跨定位全阵容偏差最大':'同定位偏差最大';
             amount = number(result.c[variant],true);
         } else result = null;
     }
@@ -520,9 +575,12 @@ function draw() {
     summarize();
     const shade=colors(spotlight());
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+    for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-selected',String(b.dataset.view===viewTab));
+    $('matrixPanel').hidden = viewTab !== 'matrix';
+    $('crossPanel').hidden = viewTab !== 'cross';
     const sort=$('sort').value;
     const column = sort==='name'?'spread':sort;
-    $('summary').textContent = {spread:'跨度',change:'最大 |Δ|',peer:'最大偏差',min:'最低',max:'最高'}[column];
+    $('summary').textContent = {spread:'跨度',change:'最大 |Δ|',peer:'同定位差',all:'全阵容差',min:'最低',max:'最高'}[column];
     $('count').textContent = visible.length+' 名角色　字母依次为被动 / E / R　※ 提醒或覆盖缺口';
     $('grid').hidden=!visible.length;
     $('empty').hidden=!!visible.length;
@@ -540,10 +598,114 @@ function draw() {
         return '<tr><th scope="row">'+esc(r.name)+(r.notes?'<span class="mark">※</span>':'')+
             '<small>'+esc(r.archetype)+'</small></th>'+cells+'<td class="summaryVal">'+show(r[column])+'</td></tr>';
     }).join('');
-    $('note').textContent = ({value:'颜色按当前筛选的最小值至最大值分布。',delta:'显示当前值减基线值。橙色为增加，蓝色为减少。',peer:'当前值减其他同定位角色同分支的中位数。橙色为增加，蓝色为减少。'})[mode]+
+    $('note').textContent = ({value:'颜色按当前筛选的最小值至最大值分布。',delta:'显示当前值减基线值。橙色为增加，蓝色为减少。',peer:'当前值减其他同定位角色同分支的中位数。橙色为增加，蓝色为减少。',all:'当前值减全部其他角色（跨定位）同分支的中位数。橙色为增加，蓝色为减少。'})[mode]+
         (key==='firstLethalTick'?'致死刻越小表示越早，两版中有一版未致死则不算时间差。':'')+
         '斜线格为缺值或不可比。键盘方向键可切换分支和角色。';
+    drawCross();
     select(selected,branch);
+}
+function pctRank(val, pool) {
+    if (!valid(val) || !pool.length) return null;
+    if (pool.length === 1) return 100;
+    let less = 0, eq = 0;
+    for (const x of pool) { if (x < val) less++; else if (x === val) eq++; }
+    return Math.round(1000 * (less + 0.5 * (eq - 1)) / (pool.length - 1)) / 10;
+}
+function crossData() {
+    const scene = ['stage','loadout','opponent','delay'].map(k=>$(k).value).join('/');
+    const targetId = report.assumptions?.targetRole || 'luoxia';
+    const stageObj = report.stages.find(s=>s.id===$('stage').value) || report.stages.at(-1);
+    const targetRole = roles.find(r=>r.id===targetId);
+    const refLevel = targetRole?.levelStats?.find(x=>x.level===stageObj?.heroLevel);
+    const refHp = refLevel?.health || report.crossArchetype?.reference?.health || 1715;
+    const refEhp = refLevel?.ehpMixed || report.crossArchetype?.reference?.ehpMixed || 3960;
+    const pools = Object.fromEntries(crossAxes.map(a=>[a.key,[]]));
+    const items = roles.map(r=>{
+        const cases = branches.map(b=>r.index.get(scene+'/'+b)).filter(Boolean);
+        const raw = {};
+        for (const a of crossAxes) {
+            const vals = cases.map(c=>c[a.key]).filter(valid);
+            raw[a.key] = median(vals);
+            if (valid(raw[a.key])) pools[a.key].push(raw[a.key]);
+        }
+        const budget = {
+            burstHp: valid(raw.burstHp) ? rounded(100 * raw.burstHp / refHp) : null,
+            sustainedHpPerSecond: valid(raw.sustainedHpPerSecond) ? rounded(100 * raw.sustainedHpPerSecond * 6 / refHp) : null,
+            controlActionSeconds: raw.controlActionSeconds,
+            effectiveSupportHp: valid(raw.effectiveSupportHp) ? rounded(100 * raw.effectiveSupportHp / refHp) : null,
+            ehpMixed: valid(raw.ehpMixed) ? rounded(raw.ehpMixed / refEhp) : null,
+            mobilityBlocks: raw.mobilityBlocks,
+        };
+        return {r, raw, budget, pct:{}, strengths:[]};
+    });
+    for (const item of items) {
+        for (const a of crossAxes) {
+            item.pct[a.key] = pctRank(item.raw[a.key], pools[a.key]);
+            if (valid(item.pct[a.key]) && item.pct[a.key] >= 75 && valid(item.raw[a.key]) && item.raw[a.key] > 0) {
+                item.strengths.push(a.label);
+            }
+        }
+    }
+    const maxMap = Object.fromEntries(crossAxes.map(a=>[a.key, Math.max(0, ...pools[a.key])]));
+    return {items, refHp, refEhp, targetName: targetRole?.name || targetId, level: stageObj?.heroLevel || 20, maxMap};
+}
+function drawCross() {
+    if (!$('crossPanel')) return;
+    for (const b of document.querySelectorAll('[data-cross-mode]')) b.setAttribute('aria-pressed', String(b.dataset.crossMode===crossMode));
+    const data = crossData();
+    const filterArch = $('crossArchetype')?.value || '';
+    $('crossNote').textContent = '按当前筛选（Lv'+data.level+'）汇总全部 '+data.items.length+' 名角色的八分支中位数。参考脆皮为 '+
+        data.targetName+'（零购 '+number(data.refHp)+' HP / '+number(data.refEhp)+' 混合 EHP）；六维并列呈现，不合并为单一战力总分。';
+    const byArch = new Map();
+    for (const item of data.items) {
+        const key = item.r.archetype || '未分类';
+        if (!byArch.has(key)) byArch.set(key, []);
+        byArch.get(key).push(item);
+    }
+    const fmt = (item, axis) => {
+        if (crossMode === 'pct') return valid(item.pct[axis.key]) ? 'P'+number(item.pct[axis.key]) : '—';
+        if (crossMode === 'budget') {
+            const v = item.budget[axis.key];
+            if (!valid(v)) return '—';
+            if (axis.key === 'ehpMixed') return number(v)+'×';
+            if (axis.bUnit.startsWith('%')) return number(v)+'%';
+            return number(v);
+        }
+        return number(item.raw[axis.key]);
+    };
+    $('archTable').querySelector('tbody').innerHTML = [...byArch.entries()].sort((a,b)=>a[0].localeCompare(b[0],'zh-CN')).map(([arch, list])=>{
+        const tds = crossAxes.map(a=>{
+            const src = crossMode==='pct' ? list.map(x=>x.pct[a.key]) : crossMode==='budget' ? list.map(x=>x.budget[a.key]) : list.map(x=>x.raw[a.key]);
+            const vals = src.filter(valid);
+            if (!vals.length) return '<td>—</td>';
+            const med = median(vals), lo = Math.min(...vals), hi = Math.max(...vals);
+            const suffix = crossMode==='pct' ? '' : crossMode==='budget' ? (a.key==='ehpMixed'?'×':a.bUnit.startsWith('%')?'%':'') : '';
+            const prefix = crossMode==='pct' ? 'P' : '';
+            return '<td title="区间 '+number(lo)+' – '+number(hi)+'"><b>'+prefix+number(med)+suffix+'</b><br><small>'+number(lo)+'–'+number(hi)+'</small></td>';
+        }).join('');
+        return '<tr class="'+(filterArch===arch?'selected':'')+'" data-arch-pick="'+esc(arch)+'"><th>'+esc(arch)+'</th><td>'+list.length+'</td>'+tds+'</tr>';
+    }).join('');
+    $('crossHead').innerHTML = '<tr><th>角色</th><th>定位</th>'+crossAxes.map(a=>{
+        const arrow = crossSort===a.key ? (crossDesc?' ↓':' ↑') : '';
+        const u = crossMode==='pct' ? '0–100%' : crossMode==='budget' ? a.bUnit : a.unit;
+        return '<th><button data-cross-sort="'+a.key+'">'+esc(a.label)+arrow+'<br><small>'+esc(u)+'</small></button></th>';
+    }).join('')+'<th>前 25% 强项</th></tr>';
+    const shown = data.items.filter(item=>!filterArch || item.r.archetype===filterArch).sort((a,b)=>{
+        const bag = crossMode==='pct' ? 'pct' : crossMode==='budget' ? 'budget' : 'raw';
+        const x = a[bag][crossSort], y = b[bag][crossSort];
+        if (x === y) return a.r.name.localeCompare(b.r.name, 'zh-CN');
+        if (!valid(x)) return 1;
+        if (!valid(y)) return -1;
+        return crossDesc ? y - x : x - y;
+    });
+    $('crossTable').querySelector('tbody').innerHTML = shown.map(item=>{
+        const cells = crossAxes.map(a=>{
+            const pct = crossMode==='pct' ? (item.pct[a.key] ?? 0) : (data.maxMap[a.key] > 0 && valid(item.raw[a.key]) ? Math.min(100, 100 * item.raw[a.key] / data.maxMap[a.key]) : 0);
+            return '<td><div class="barWrap"><span>'+esc(fmt(item,a))+'</span><div class="barTrack"><div class="barFill" style="width:'+pct.toFixed(1)+'%"></div></div></div></td>';
+        }).join('');
+        const tags = item.strengths.length ? item.strengths.map(t=>'<span class="tag">'+esc(t)+'</span>').join('') : '<small>均衡</small>';
+        return '<tr class="'+(item.r.id===selected?'selected':'')+'"><th><button class="roleLink" data-pick-role="'+esc(item.r.id)+'">'+esc(item.r.name)+'</button></th><td><small>'+esc(item.r.archetype)+'</small></td>'+cells+'<td>'+tags+'</td></tr>';
+    }).join('');
 }
 function select(id,b,reveal=false) {
     selected=id;
@@ -642,9 +804,10 @@ function detail(r) {
     const notes=[...(r.warnings||[]),...(c.gaps||[])];
     const extra=(r.gaps||[]).filter(gap=>!(c.gaps||[]).includes(gap));
     const peer=item.peerCount?'其他同定位角色中位数 '+show(item.median)+'，相差 '+deltaText(item.peer)+'（'+item.peerCount+' 人）':'无同定位可比样本';
+    const allPeer=item.allCount?'全阵容跨定位中位数 '+show(item.allMedian)+'，相差 '+deltaText(item.all)+'（'+item.allCount+' 人）':'';
     box.innerHTML = title+'<div class="focus"><div>'+esc(label(key))+'</div><strong>'+reading(c,key)+
         '</strong><span class="unit">'+(valid(c[key])?esc(unit(key)):'')+'</span><div class="sub">'+
-        (report.baseline ? '较基线 '+(valid(d)?deltaText(d):'不可比')+'<br>' : '')+peer+'</div>'+
+        (report.baseline ? '较基线 '+(valid(d)?deltaText(d):'不可比')+'<br>' : '')+peer+(allPeer?'<br>'+allPeer:'')+'</div>'+
         (valid(c.firstLethalTick)?'<p class="warn">第 '+show(c.firstLethalTick)+' 刻致死，后续伤害受目标生命上限影响。</p>':'')+'</div>'+
         counterfactual(r,c,key)+metricTable(c)+
         '<details data-key="warnings"><summary>角色提醒与本案缺口 · '+notes.length+'</summary>'+
@@ -723,9 +886,41 @@ function bind() {
     };
     for(const button of document.querySelectorAll('[data-mode]')) button.onclick=()=>{
         mode=button.dataset.mode;
-        $('sort').value=mode==='delta'?'change':mode==='peer'?'peer':'spread';
+        $('sort').value=mode==='delta'?'change':mode==='peer'?'peer':mode==='all'?'all':'spread';
         selected='';
         draw();
+    };
+    for(const button of document.querySelectorAll('[data-view]')) button.onclick=()=>{
+        viewTab=button.dataset.view;
+        draw();
+    };
+    for(const button of document.querySelectorAll('[data-cross-mode]')) button.onclick=()=>{
+        crossMode=button.dataset.crossMode;
+        drawCross();
+        pack();
+    };
+    if ($('crossArchetype')) $('crossArchetype').onchange=()=>drawCross();
+    if ($('archTable')) $('archTable').onclick=event=>{
+        const tr=event.target.closest('tr[data-arch-pick]');
+        if (!tr) return;
+        const pick=tr.dataset.archPick;
+        $('crossArchetype').value = $('crossArchetype').value===pick ? '' : pick;
+        drawCross();
+    };
+    if ($('crossHead')) $('crossHead').onclick=event=>{
+        const btn=event.target.closest('button[data-cross-sort]');
+        if (!btn) return;
+        if (crossSort===btn.dataset.crossSort) crossDesc=!crossDesc;
+        else { crossSort=btn.dataset.crossSort; crossDesc=true; }
+        drawCross();
+        pack();
+    };
+    if ($('crossTable')) $('crossTable').onclick=event=>{
+        const btn=event.target.closest('button[data-pick-role]');
+        if (!btn) return;
+        if (!rowsById.has(btn.dataset.pickRole)) { $('archetype').value=''; $('scope').value='all'; summarize(); }
+        select(btn.dataset.pickRole, branch);
+        drawCross();
     };
 }
 async function initialize() {
@@ -747,7 +942,9 @@ async function initialize() {
     globalChanges();
     options($('metric'),Object.keys(report.metrics).map(k=>[k,label(k)+' ('+unit(k)+')']));
     options($('stage'),report.stages.map(s=>[s.id,(stageNames[s.id]||s.id)+' · '+s.heroLevel+' 级']));
-    options($('archetype'),[['','全部定位'],...[...new Set(roles.map(r=>r.archetype).filter(Boolean))].map(x=>[x,x])]);
+    const archOptions = [['','全部定位'],...[...new Set(roles.map(r=>r.archetype).filter(Boolean))].map(x=>[x,x])];
+    options($('archetype'), archOptions);
+    if ($('crossArchetype')) options($('crossArchetype'), archOptions);
     $('branches').innerHTML=branches.map(b=>'<th scope="col">'+b+'</th>').join('');
     if(!report.baseline) {
         document.querySelector('[data-mode=delta]').disabled=true;

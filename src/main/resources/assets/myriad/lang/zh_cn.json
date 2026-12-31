@@ -2822,7 +2822,7 @@
   "skill.myriad.g2_lingyuan_ub.hover.limit": "蓄力被打断不会消耗飞剑。下劈后不返还飞剑。最多 6 柄剑提供增伤，合计提高 60%。",
   "skill.myriad.g2_lingyuan_ub.hover.fields": "蓄力 {charge} 秒，落剑 {chop} 秒。基础长 {range} 格、宽 {width} 格（融 ≥3 剑宽 4.5 格并眩晕 0.8 秒）。",
   "skill.myriad.g2_hanze_pa.hover.summary": "普攻命中已减速、带寒霜或脆化的敌人，会再叠 1 层寒霜。碎冰时追加魔法伤害，Q 和 W 的冷却各缩短 2 秒。",
-  "skill.myriad.g2_hanze_pa.hover.limit": "基础碎冰造成 50+5(Lv-1)+45%法强 魔法伤害，另加本被动伤害；通常溅射按两者总和的 60% 结算并叠 1 层寒霜。击碎小兵或空冰墙也能缩短冷却，同一游戏刻只生效一次。",
+  "skill.myriad.g2_hanze_pa.hover.limit": "基础碎冰造成 32+3(Lv-1)+28%法强 魔法伤害，另加本被动伤害；通常溅射按两者总和的 60% 结算并叠 1 层寒霜。击碎小兵或空冰墙也能缩短冷却，同一游戏刻只生效一次。",
   "skill.myriad.g2_hanze_pa.hover.fields": "叠满 {stacks} 层禁锢 {root} 秒、脆化 {brittle} 秒；普攻间隔 {basic_icd} 秒，碎冰返 Q/W {cd_refund} 秒。",
   "skill.myriad.g2_hanze_pb.hover.summary": "冻结英雄或触发碎冰时获得护盾。身上有任意护盾时，受到敌方英雄伤害会反过来减速对方，并施加寒霜。",
   "skill.myriad.g2_hanze_pb.hover.fields": "护盾持续 {shield_time} 秒（{cooldown} 秒冷却）；受击反减速 {slow_pct}% 持续 {slow_time} 秒（同目标 {retaliate_icd} 秒间隔）。",

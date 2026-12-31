@@ -33,10 +33,10 @@ public final class GlacierLanceSkill extends AbilitySkill {
     public static final float SLOW = .4f, CONE_RATIO = .65f;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 82, 26, .52f)
+            AbilityDamageFormula.spellPower(MAGIC, 66, 20, .40f)
                     .segment("skill.myriad.damage.segment.primary", 1);
     private static final AbilityDamageFormula WALL_SHATTER =
-            AbilityDamageFormula.spellPower(MAGIC, 95, 30, .60f)
+            AbilityDamageFormula.spellPower(MAGIC, 75, 22, .46f)
                     .segment("skill.myriad.damage.segment.shatter", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

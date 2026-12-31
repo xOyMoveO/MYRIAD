@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "jie.zero_preparation",
+  "scenarioVersion": 1,
+  "baselineCommit": "b944c6cd",
+  "role": "jie",
+  "applicableBuilds": "all_terminal_combinations",
+  "category": "zero_preparation",
+  "status": "candidate_l3_partial",
+  "startState": {
+    "distance": 3.2,
+    "purchases": {
+      "strength": 5,
+      "speed": 2,
+      "cooldown": 2
+    }
+  },
+  "opponentCondition": [
+    "solo",
+    "ally_cc"
+  ],
+  "windows": [
+    "burst",
+    "sustained"
+  ],
+  "delayProfile": [
+    "human_default",
+    "zero_extra_delay"
+  ],
+  "basicAttack": {
+    "range": 3.5,
+    "source": "src/main/java/com/myriad/character/skills/jie/JieBlade.java"
+  },
+  "skills": {
+    "jie_gouyue": {
+      "source": "src/main/java/com/myriad/character/skills/jie/MoonHook.java",
+      "range": 6.5,
+      "events": [
+        {
+          "kind": "jie_hook",
+          "at": 3,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "jie_ruxi": {
+      "source": "src/main/java/com/myriad/character/skills/jie/RiftWalk.java",
+      "events": [
+        {
+          "kind": "jie_ruxi",
+          "at": 0
+        }
+      ]
+    },
+    "jie_tanyue": {
+      "source": "src/main/java/com/myriad/character/skills/jie/MoonHunt.java",
+      "range": 4.0,
+      "events": [
+        {
+          "kind": "jie_tanyue",
+          "at": 2,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "jie_hengguan": {
+      "source": "src/main/java/com/myriad/character/skills/jie/RiftBarrier.java",
+      "events": [
+        {
+          "kind": "jie_hengguan",
+          "at": 4,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "jie_gutian": {
+      "source": "src/main/java/com/myriad/character/skills/jie/SolitarySky.java",
+      "range": 4.0,
+      "events": [
+        {
+          "kind": "jie_gutian",
+          "at": 9,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "jie_hefeng": {
+      "source": "src/main/java/com/myriad/character/skills/jie/FoldHeavens.java",
+      "range": 9.0,
+      "events": [
+        {
+          "kind": "jie_hefeng",
+          "at": 14,
+          "clock": "action_tick"
+        }
+      ]
+    }
+  },
+  "execution": {
+    "type": "apl",
+    "steps": [
+      {
+        "action": "recast",
+        "skill": "q"
+      },
+      {
+        "action": "recast",
+        "skill": "w"
+      },
+      {
+        "action": "cast",
+        "skill": "q",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "e",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "r",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "w",
+        "judgment": true
+      },
+      {
+        "action": "basic_attack"
+      },
+      {
+        "action": "wait_until"
+      }
+    ]
+  },
+  "coverageGaps": {
+    "jie_tinggu": {
+      "axes": [
+        "damage",
+        "timing"
+      ],
+      "reason": "合成单目标轨计入 35% 血线增伤与击杀返还冷却；入隙听声方位和团战连续收割刷新需在引擎复核。"
+    },
+    "jie_liubai": {
+      "axes": [
+        "control",
+        "damage"
+      ],
+      "reason": "合成轨按敌方位于 2.8 格银环内简化触发留白减速与 3 跳真伤，未模拟敌人绕边避环。"
+    },
+    "jie_ruxi": {
+      "axes": [
+        "movement",
+        "timing"
+      ],
+      "reason": "穿墙、绕后视野与地形合法出隙落点依赖三维地图几何，详见 myriad:jie_rift 与 myriad:jie_arts。"
+    },
+    "jie_gutian": {
+      "axes": [
+        "control",
+        "support"
+      ],
+      "reason": "隔离结界对场外干扰的阻断与临时「隙中隙」复用未计入单人木桩总伤，详见 myriad:jie_duel。"
+    },
+    "jie_hefeng": {
+      "axes": [
+        "damage",
+        "control"
+      ],
+      "reason": "合拢聚敌位移与多目标扇形碰撞依赖引擎空间判定，单人轨计入合拢、终斩与横关裂痕引爆。"
+    }
+  },
+  "scripted": [
+    {
+      "scenarioId": "jie.rift_backstab_opener",
+      "scenarioVersion": 1,
+      "category": "ambush",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "jie_liubai",
+        "jie_tanyue",
+        "jie_hefeng"
+      ],
+      "startState": {
+        "distance": 3.8,
+        "preconditions": [
+          "入隙起手贴近后返回触发破界首击与留白银环，再衔接钩月背刺与探月。"
+        ]
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 120
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "w"
+          },
+          {
+            "action": "recast",
+            "skill": "w",
+            "judgment": true
+          },
+          {
+            "action": "basic_attack"
+          },
+          {
+            "action": "cast",
+            "skill": "q",
+            "judgment": true
+          },
+          {
+            "action": "recast",
+            "skill": "q",
+            "judgment": true
+          },
+          {
+            "action": "basic_attack"
+          },
+          {
+            "action": "cast",
+            "skill": "e",
+            "judgment": true
+          }
+        ]
+      }
+    }
+  ]
+}

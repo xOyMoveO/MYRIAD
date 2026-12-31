@@ -46,8 +46,11 @@ def attributes(role, level, purchases, gain):
     wisdom = purchases.get("wisdom", 0) * gain["spellPowerPerWisdom"]
     defense = purchases.get("defense", 0) * gain["defensePerPoint"]
     speed = purchases.get("speed", 0) * gain["attackSpeedPerPoint"]
+    hp_scale = 1.0
+    if role["id"] == "huzuo":
+        hp_scale = role.get("basicAttack", {}).get("forms", {}).get("value", {}).get("hpGain", 1.0)
     return {
-        "health": attribute("health") + purchases.get("defense", 0) * gain.get("healthPerDefense", 0),
+        "health": attribute("health") + purchases.get("defense", 0) * gain.get("healthPerDefense", 0) * hp_scale,
         "mana": attribute("mana"),
         "healthRegen": attribute("healthRegen"), "manaRegen": attribute("manaRegen"),
         "bonus_physical": innate_attack - opening_attack + strength, "total_physical": innate_attack + strength,
