@@ -6,6 +6,8 @@ import com.myriad.client.render.FogOfWarClient;
 import com.myriad.combat.DamageCalc;
 import com.myriad.network.payload.EnemyHealthPayload.Kind;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.client.state.MinimapClientState;
+import com.myriad.network.NetworkSetup.MinimapMarker;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
@@ -99,6 +101,10 @@ final class TowerHudCapture {
             faceAlly(c);
             c.takeScreenshot("tower-team");
             if (frontline) captureBrush(c, server);
+            if (frontline && "1".equals(System.getenv("MYRIAD_FRONTLINE_MOTES"))) {
+                captureCamp(c, server, "garden", -41.5, -18.5, 113);
+                captureCamp(c, server, "island", 25.5, 52.5, -146);
+            }
             view(c, server, home, 15, "ally");
             // The 4-block baseline grazes the tower's hitbox. Then look down at the pavement.
             view(c, server, home, 4, "close");
@@ -151,7 +157,7 @@ final class TowerHudCapture {
             c.runOnClient(mc -> {
                 var fog = FogOfWarClient.view();
                 require(fog.enabled() && fog.brushes().size() == 8 && fog.brushState() == 0,
-                        "expected six real patches and observer outside cover");
+                        "expected eight real patches and observer outside cover");
                 FrontlineMinimap.measure(mc, scale);
             });
             c.takeScreenshot("frontline-world-gui-" + scale);
@@ -161,6 +167,30 @@ final class TowerHudCapture {
         c.waitTicks(12);
         c.runOnClient(mc -> require(FogOfWarClient.view().brushState() == 1, "concealed inside the western grove"));
         c.takeScreenshot("frontline-world-concealed");
+    }
+
+    private static void captureCamp(ClientGameTestContext c, TestServerContext server,
+            String name, double x, double z, float yaw) {
+        server.runOnServer(s -> player(s).teleportTo(s.overworld(), x, 81, z, Set.of(), yaw, 12, true));
+        c.waitFor(mc -> mc.player != null && mc.player.distanceToSqr(x, 81, z) < 1, 80);
+        boolean hidden = c.computeOnClient(mc -> mc.gui.hud.isHidden());
+        try {
+            c.runOnClient(mc -> {
+                var map = MinimapClientState.snapshot();
+                require(map != null && map.mapVersion() != 0 && map.markers().stream().filter(m ->
+                        m.kind() == MinimapMarker.CAMP
+                        || m.kind() == MinimapMarker.BOSS).count() == 15,
+                        "expected all public camp pins");
+                if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+            });
+            c.waitTicks(26);
+            for (int i = 0; i < 3; i++) {
+                c.takeScreenshot("frontline-motes-" + name + "-" + i);
+                c.waitTicks(5);
+            }
+        } finally {
+            c.runOnClient(mc -> { if (mc.gui.hud.isHidden() != hidden) mc.gui.hud.toggle(); });
+        }
     }
 
     /** Static terrain, before enabling combat. No move or mode change on the server. */
@@ -190,6 +220,8 @@ final class TowerHudCapture {
             terrainView(c, "island", 24, 117, 44, 90, 32);
             terrainView(c, "landing", 24, 108, 76, 42, 32);
             terrainView(c, "fork", -39, 110, 3, 90, 32);
+            terrainView(c, "plaza", 0, 127, 0, 90, 32);
+            terrainView(c, "lane", -74, 122, 35, 90, 32);
         } finally {
             c.runOnClient(mc -> {
                 TrainingCamera.view = null;

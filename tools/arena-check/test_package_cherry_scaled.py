@@ -44,10 +44,21 @@ class CherryDistributionChecks(unittest.TestCase):
         baseline = pack.Terrain(self.root / pack.SAVE_NAME)
         paved = lane_paving()
         for x, z in paved:
-            self.assertEqual(terrain.block(x, 80, z), baseline.block(x, 80, z), (x, z))
+            before, after = baseline.block(x, 80, z), terrain.block(x, 80, z)
+            self.assertEqual(before in pack.EMPTY or before == "water", after in pack.EMPTY or after == "water", (x, z))
+            self.assertNotIn(after, {"smooth_sandstone", "sand", "sandstone", "packed_mud", "mud_bricks",
+                                     "rooted_dirt", "coarse_dirt", "grass_block", "moss_block"}, (x, z))
+            if 43 <= abs(x) <= 112 and 27 < abs(z) < 43:
+                self.assertIn(after, {"polished_diorite", "smooth_stone"}, (x, z))
+            if hypot(x, z) <= 26:
+                self.assertEqual(after, terrain.block(-z, 80, x), (x, z))
+            if after != before:
+                self.assertIn(after, {"polished_diorite", "smooth_stone", "polished_tuff", "polished_andesite"})
         for side in (-1, 1):
-            for x in range(44, 106):
+            for x in range(43, 113):
                 for z in (27, 43):
+                    for row in (z - 1, z, z + 1):
+                        terrain.check_clear("stripe", side*x + .5, 81, -side*row + .5, .4, 9)
                     self.assertEqual(terrain.block(side*x, 80, -side*z),
                                      "cyan_concrete" if side < 0 else "red_terracotta")
         for area in PLAN["gardens"] + PLAN["industry"]:

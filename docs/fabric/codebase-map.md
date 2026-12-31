@@ -46,7 +46,7 @@
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。战术腰带与双生轮盘见 `TacticalSupplyWheel` 和 `TwinWheel`。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，逐笔执行见 `BuildApplication`，单按打开与双击直接应用见 `HubBinding` |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
-| `client/render/` | 常驻小地图头像与人数 `MapPortraits`、投影布局 `MapLayout`、地图绘制 `MapDetails` 与 `MinimapOverlay`、战雾与草丛 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
+| `client/render/` | 常驻小地图头像与人数 `MapPortraits`、投影布局 `MapLayout`、地图绘制 `MapDetails` 与 `MinimapOverlay`、营地微光 `CampMotes`、战雾与草丛 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
 | `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |

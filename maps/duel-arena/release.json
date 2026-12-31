@@ -1,11 +1,11 @@
 {
   "world": "MYRIAD_Star_Dome",
-  "zipSha256": "c27fccbe36fc1da7c7a13242b695b4acd9f1d6964d33143c5d765d30054ee2dc",
-  "baseZipSha256": "5f9adf4a04b13e4a65e99e1d139661ea02857c3f2f2084e41707d2f71df34498",
+  "zipSha256": "05a66e0a55ab3d1286d88adf8ced325c1c5767ededdb03713b1ec0258d4b7e4c",
+  "baseZipSha256": "af24cdf7ac051f27bdb60c4081270a17147d079d09bc51cfdf9d4181c825f7b9",
   "resourcePackSha256": "adf2cda622b0fa8035b7a0ae2a4c8999432592d862f750d0268fd6cf712be29e",
   "frontline": {
-    "scenarioId": "imported-3v3-ac6d7164ebaa3514",
-    "mapSha256": "ac6d7164ebaa35148346e797f7423a1b7de58c3766e524761d4618642f549ab7",
+    "scenarioId": "imported-3v3-c1255deda679f8a3",
+    "mapSha256": "c1255deda679f8a3be992e4b19b990d7c4a43a95416fb2f07a03134b3a00e8d8",
     "tempo": "CHERRY_V3",
     "chunkCount": 374,
     "laneSamples": 1064,

@@ -156,6 +156,54 @@ class Frontline(ArenaEditor):
                 self.put(x, 80 - k, z, ROCK[noise(x, z, k) % len(ROCK)])
         self.put(x, 80, z, surface)
 
+    def pave_lane(self):
+        # Use the original dry floor only. Fountains, raised planters, tower
+        # foundations and the coloured borders of the two straightaways stay put.
+        field = {"polished_diorite", "smooth_stone", "smooth_sandstone", "light_gray_concrete",
+                 "light_gray_terracotta", "calcite", "waxed_exposed_cut_copper", "coarse_dirt",
+                 "moss_block", "grass_block"}
+        for x, z in self.paving:
+            old = self.get(x, 80, z)
+            r = hypot(x, z)
+            if r <= 27.5:
+                # Two concentric stone bands around a single central lozenge.
+                if r == 0:
+                    continue
+                if abs(x) + abs(z) == 5:
+                    tile = "polished_andesite"
+                elif 8.4 <= r < 9.6 or 24.5 <= r < 25.6:
+                    tile = "smooth_stone"
+                elif r >= 26.5:
+                    tile = "polished_tuff" if abs(x + z) >= 9 else "polished_diorite"
+                else:
+                    tile = "polished_diorite"
+            elif old in ("cyan_concrete", "red_terracotta") and 43 <= abs(x) <= 112 and 27 < abs(z) < 43:
+                tile = "polished_diorite"
+            elif old in field:
+                if abs(z) in (25, 45) and 43 <= abs(x) <= 112:
+                    tile = "polished_tuff"
+                elif abs(z) in (28, 42) and 42 <= abs(x) <= 112:
+                    tile = "smooth_stone"
+                else:
+                    tile = "polished_diorite"
+            else:
+                continue
+            self.put(x, 80, z, tile)
+
+        # Four old banner poles and their overhanging flags broke the
+        # outline of the stripes from above and narrowed two lane entrances.
+        for side in (-1, 1):
+            for a, b in ((48, 43), (106, 28)):
+                self.clear(side * a, -side * b, 81, 89)
+                for x in range(a - 5, a):
+                    for z in range(b - 2, b + 2):
+                        self.clear(side * x, -side * z, 84, 87)
+
+        # Blend the last pieces of the obsolete sand trail into the grass verge.
+        for x, z in disk((-26, -24), 8):
+            if (x, z) not in self.paving and self.get(x, 80, z) == "smooth_sandstone":
+                self.put(x, 80, z, "grass_block")
+
     def garden_banks(self):
         # Cut the obsolete shrine platforms right through the floating rock,
         # then taper the new edge. Leave the canopy intact away from the cut.
@@ -570,6 +618,7 @@ def build(source, dest):
     for point in PLAN["cherries"]:
         edit.cherry(*point)
     edit.grass()
+    edit.pave_lane()
     plaza(edit.get, edit.put)
     print("Changed chunks:", edit.save(dest))
     print(prepare(dest, inspect=True))

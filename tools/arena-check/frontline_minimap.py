@@ -39,7 +39,9 @@ COLORS = {
     "blossom": "#d7879f",
     "garden": "#c19563",
     "industrial": "#98a4a1",
-    "road": "#c1bfab",
+    "road": "#c9cbd0",
+    "trim": "#a1acb9",
+    "inlay": "#798591",
     "quay": "#91b2a6",
     "shore": "#cdaf75",
     "sand": "#ceae79",
@@ -177,6 +179,7 @@ def survey(world):
     for line in [*PLAN["cover"], PLAN["ridge"]]:
         walls.update(stroke(line, 2.2))
     island = polygon(PLAN["island"])
+    paving = lane_paving()
     labels = np.empty((DZ + 1, DX + 1), dtype=object)
     heights = np.zeros(labels.shape, dtype=np.int16)
     for iz, z in enumerate(range(Z, Z + DZ + 1)):
@@ -192,9 +195,10 @@ def survey(world):
                         break
                 else:
                     y = 0
-            labels[iz, ix] = material(
-                block, y, routes.get(key), key in island, key in walls
-            )
+            if key in paving and y == 80 and block in ("smooth_stone", "polished_andesite"):
+                labels[iz, ix] = "trim" if block == "smooth_stone" else "inlay"
+            else:
+                labels[iz, ix] = material(block, y, routes.get(key), key in island, key in walls)
             heights[iz, ix] = y
     return labels, heights
 

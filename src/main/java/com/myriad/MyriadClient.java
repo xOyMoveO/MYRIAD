@@ -178,6 +178,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
             com.myriad.client.gui.choice.HubBinding.tick(client);
             com.myriad.client.input.BattleControls.tick(client);
             com.myriad.client.render.TowerRangeRings.tick(client);
+            com.myriad.client.render.CampMotes.tick(client);
             com.myriad.client.render.SulanWorldPreview.tick(client);
             com.myriad.client.render.HeroGarbMotion.tick(client);
             com.myriad.client.input.TacticalBeltInput.tick(client);
