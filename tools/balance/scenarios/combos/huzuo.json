@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "huzuo.zero_preparation",
+  "scenarioVersion": 1,
+  "baselineCommit": "b944c6cd",
+  "role": "huzuo",
+  "applicableBuilds": "all_terminal_combinations",
+  "category": "zero_preparation",
+  "status": "candidate_l3_partial",
+  "startState": {
+    "distance": 3.5,
+    "purchases": {
+      "strength": 5,
+      "speed": 2,
+      "cooldown": 2
+    }
+  },
+  "opponentCondition": [
+    "solo",
+    "ally_cc"
+  ],
+  "windows": [
+    "burst",
+    "sustained"
+  ],
+  "delayProfile": [
+    "human_default",
+    "zero_extra_delay"
+  ],
+  "basicAttack": {
+    "range": 5.0,
+    "source": "src/main/java/com/myriad/character/skills/huzuo/TwinRules.java"
+  },
+  "skills": {
+    "huzuo_dart": {
+      "source": "src/main/java/com/myriad/character/skills/huzuo/Invitation.java",
+      "range": 11.0,
+      "events": []
+    },
+    "huzuo_double": {
+      "source": "src/main/java/com/myriad/character/skills/huzuo/StandIn.java",
+      "events": []
+    },
+    "huzuo_bridge": {
+      "source": "src/main/java/com/myriad/character/skills/huzuo/Tightrope.java",
+      "events": []
+    },
+    "huzuo_masks": {
+      "source": "src/main/java/com/myriad/character/skills/huzuo/Masks.java",
+      "events": []
+    },
+    "huzuo_opening": {
+      "source": "src/main/java/com/myriad/character/skills/huzuo/Opening.java",
+      "range": 8.0,
+      "events": [
+        {
+          "kind": "huzuo_opening",
+          "at": 10,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "huzuo_curtain": {
+      "source": "src/main/java/com/myriad/character/skills/huzuo/Curtain.java",
+      "range": 10.0,
+      "events": [
+        {
+          "kind": "huzuo_curtain",
+          "at": 7,
+          "clock": "action_tick"
+        }
+      ]
+    }
+  },
+  "execution": {
+    "type": "apl",
+    "steps": [
+      {
+        "action": "recast",
+        "skill": "q"
+      },
+      {
+        "action": "cast",
+        "skill": "q",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "r",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "w",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "e",
+        "judgment": true
+      },
+      {
+        "action": "swap_body",
+        "judgment": true
+      },
+      {
+        "action": "basic_attack"
+      },
+      {
+        "action": "wait_until"
+      }
+    ]
+  },
+  "coverageGaps": {
+    "huzuo_duet": {
+      "axes": [
+        "damage",
+        "movement"
+      ],
+      "reason": "合成轨按近距 3 刻换身还原胡作/胡为双体独立冷却与合印引爆；双人包夹喝彩背刺与远距换身惩罚需在引擎复核。"
+    },
+    "huzuo_trick": {
+      "axes": [
+        "movement",
+        "support"
+      ],
+      "reason": "换身残影诱骗、敌方击碎暴露视野与低血远距急救换身依赖多人博弈，单目标轨未计入团队收益。"
+    },
+    "huzuo_masks": {
+      "axes": [
+        "support",
+        "control"
+      ],
+      "reason": "张冠李戴的身份混淆与半隐规避集火无法在一维木桩轨定量折算。"
+    },
+    "huzuo_curtain": {
+      "axes": [
+        "movement",
+        "support"
+      ],
+      "reason": "假戏真做纸人阵的视野欺骗、拉扯空间和真身掩护未计入单人输出，仅记录换位位移路程。"
+    }
+  },
+  "scripted": [
+    {
+      "scenarioId": "huzuo.duet_swap_burst",
+      "scenarioVersion": 1,
+      "category": "burst_relay",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "huzuo_duet",
+        "huzuo_bridge",
+        "huzuo_opening"
+      ],
+      "startState": {
+        "distance": 3.5,
+        "preconditions": [
+          "胡作 Q 挂印接 R 好戏开场定身，近距换身胡为 Q 触发合印并二段追刺接翻身强化普攻。"
+        ]
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 120
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "q"
+          },
+          {
+            "action": "cast",
+            "skill": "r",
+            "judgment": true
+          },
+          {
+            "action": "swap_body",
+            "judgment": true
+          },
+          {
+            "action": "cast",
+            "skill": "q",
+            "judgment": true
+          },
+          {
+            "action": "recast",
+            "skill": "q"
+          },
+          {
+            "action": "cast",
+            "skill": "e",
+            "judgment": true
+          },
+          {
+            "action": "basic_attack"
+          }
+        ]
+      }
+    }
+  ]
+}

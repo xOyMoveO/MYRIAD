@@ -36,11 +36,19 @@ METRICS = {
     "followDamageHp": ("近战追身对照伤害", "HP"),
 }
 AXES = ("burstHp", "sustainedHpPerSecond", "controlActionSeconds", "effectiveSupportHp")
+COMPARE_AXES = (
+    ("burstHp", "1.5 秒爆发", "HP", "budgetPct", "%脆皮血"),
+    ("sustainedHpPerSecond", "6 秒均伤", "HP/s", "sustainedPct", "%脆皮血/6s"),
+    ("controlActionSeconds", "净控制", "秒", "controlActionSeconds", "秒"),
+    ("effectiveSupportHp", "有效支援", "HP", "supportPct", "%脆皮血"),
+    ("ehpMixed", "混合生存", "HP", "survivalRatio", "×脆皮EHP"),
+    ("mobilityBlocks", "技能位移", "格", "mobilityBlocks", "格"),
+)
 MODELS = Path(__file__).resolve().parent
 PROFILES = ("zero", "budget")
 SCHEMA = 1
 # Exported roles without a validated event model remain visible in the coverage report.
-UNMODELED = {"jie": "界", "qinuo": "奇诺", "yinzhe": "殷蛰", "huzuo": "诡戏双生"}
+UNMODELED = {}
 
 
 def digest_rules(rules):
@@ -231,6 +239,111 @@ def summarize(role):
         role["warnings"].append("三级 · 允许直线追身后有分支多造成超过目标 20% 生命的伤害，站位对结论影响较大。")
 
 
+def percentile_rank(value, pool):
+    if value is None or not pool:
+        return None
+    less = sum(1 for item in pool if item < value)
+    equal = sum(1 for item in pool if item == value)
+    if len(pool) == 1:
+        return 100.0
+    return round(100.0 * (less + 0.5 * (equal - 1)) / (len(pool) - 1), 1)
+
+
+def cross_archetype_summary(rules, roles, stages):
+    """Cross-archetype six-dimension snapshot (damage, sustained, control, support, survival, mobility)."""
+    target_id = stages["targetRole"]
+    target_spec = named(rules["roles"])[target_id]
+    terminal = next(s for s in stages["stages"] if s["id"] == "terminal")
+    ref_stats = level_stats(target_spec, terminal["heroLevel"])
+    ref_hp = ref_stats["health"]
+    ref_ehp = ref_stats["ehpMixed"]
+
+    def normalized(raw_map):
+        return {
+            "burstPct": round(100.0 * raw_map["burstHp"] / ref_hp, 2) if raw_map["burstHp"] is not None else None,
+            "sustainedPct": round(100.0 * (raw_map["sustainedHpPerSecond"] * 6.0) / ref_hp, 2)
+            if raw_map["sustainedHpPerSecond"] is not None else None,
+            "controlActionSeconds": raw_map["controlActionSeconds"],
+            "supportPct": round(100.0 * raw_map["effectiveSupportHp"] / ref_hp, 2)
+            if raw_map["effectiveSupportHp"] is not None else None,
+            "survivalRatio": round(raw_map["ehpMixed"] / ref_ehp, 3) if raw_map["ehpMixed"] is not None else None,
+            "mobilityBlocks": raw_map["mobilityBlocks"],
+        }
+
+    role_rows = {}
+    pools = {axis[0]: [] for axis in COMPARE_AXES}
+    for role_id, role in roles.items():
+        entries = focus_cases(role)
+        raw_med = {}
+        for key, *_ in COMPARE_AXES:
+            vals = [c[key] for c in entries if c.get(key) is not None]
+            raw_med[key] = round(median(vals), 3) if vals else None
+            if raw_med[key] is not None:
+                pools[key].append(raw_med[key])
+        role_rows[role_id] = {
+            "role": role_id,
+            "name": role["name"],
+            "archetype": role["archetype"],
+            "distance": entries[0]["distance"] if entries else None,
+            "raw": raw_med,
+            "budget": normalized(raw_med),
+        }
+
+    roster_medians = {key: round(median(vals), 3) if vals else None for key, vals in pools.items()}
+    for row in role_rows.values():
+        pcts = {}
+        deltas = {}
+        strengths = []
+        for key, label_name, *_ in COMPARE_AXES:
+            val = row["raw"][key]
+            pct = percentile_rank(val, pools[key])
+            pcts[key] = pct
+            deltas[key] = round(val - roster_medians[key], 3) if val is not None and roster_medians[key] is not None else None
+            if pct is not None and pct >= 75.0 and val is not None and val > 0:
+                strengths.append(label_name)
+        row["percentiles"] = pcts
+        row["deltaFromRoster"] = deltas
+        row["strengths"] = strengths
+
+    by_arch = {}
+    for row in role_rows.values():
+        by_arch.setdefault(row["archetype"], []).append(row)
+    archetypes = []
+    for arch, members in sorted(by_arch.items()):
+        med_map = {}
+        range_map = {}
+        for key, *_ in COMPARE_AXES:
+            vals = [m["raw"][key] for m in members if m["raw"][key] is not None]
+            med_map[key] = round(median(vals), 3) if vals else None
+            range_map[key] = [round(min(vals), 3), round(max(vals), 3)] if vals else None
+        archetypes.append({
+            "archetype": arch,
+            "count": len(members),
+            "roles": [m["name"] for m in sorted(members, key=lambda m: m["name"])],
+            "median": med_map,
+            "range": range_map,
+            "budgetMedian": normalized(med_map),
+        })
+
+    return {
+        "basis": "终局（Lv20）同金预算、独自出手、默认反应，八套终局分支中位数；按 ADR 0011 折算参考脆皮最大生命预算点与混合有效生命倍率，不合并为单一战力总分。",
+        "reference": {
+            "role": target_id,
+            "name": roles[target_id]["name"] if target_id in roles else target_id,
+            "level": terminal["heroLevel"],
+            "health": round(ref_hp, 2),
+            "ehpMixed": round(ref_ehp, 2),
+        },
+        "axes": [
+            {"key": k, "label": lbl, "unit": unit, "budgetKey": bkey, "budgetUnit": bunit}
+            for k, lbl, unit, bkey, bunit in COMPARE_AXES
+        ],
+        "rosterMedians": roster_medians,
+        "archetypes": archetypes,
+        "roles": role_rows,
+    }
+
+
 def condition_probes(rules, defaults, configs):
     """Run the versioned exceptions separately. Never pool them with the unprepared APL."""
     scripts = []
@@ -312,6 +425,7 @@ def evaluate(snapshot_path, baseline_path=None, distance=None):
                         "delayProfiles": defaults["delayProfiles"], "opponents": defaults["opponents"],
                         "supportTemplates": defaults["supportTemplates"]},
         "metrics": {k: {"label": v[0], "unit": v[1]} for k, v in METRICS.items()}, "roles": roles,
+        "crossArchetype": cross_archetype_summary(rules, roles, stages),
         "conditionProbes": condition_probes(rules, defaults, configs),
         "warnings": notes + ["三级 · 仅作离线对照。全部读数受动作优先级、直线撤步与模型覆盖限制，尚需引擎和真人实战复核。",
                      "近战追身单独重放。仅在未施法、未位移且未选点的空闲刻朝目标移动最多 0.1 格，至相距 2.4 格停止。远程不适用。",
@@ -406,6 +520,42 @@ def markdown(report):
         cells.extend(extrema_text(role["extremes"][metric]) for metric in AXES)
         cells.append(f'{sample["ehpMixed"]:.1f}')
         lines.append("| " + " | ".join(cells) + " |")
+    cross = report.get("crossArchetype")
+    if cross:
+        ref = cross["reference"]
+        lines.extend([
+            "", "## 跨定位横向总览（六类子原型）", "",
+            f'{cross["basis"]} 参考脆皮为 {ref["name"]}（Lv{ref["level"]} 零购 {ref["health"]:.0f} HP / {ref["ehpMixed"]:.0f} 混合 EHP）。',
+            "",
+            "| 定位 | 人数 | 1.5 秒爆发（HP） | 6 秒均伤（HP/s） | 净控制（秒） | 有效支援（HP） | 混合生存（HP / 倍率） | 技能位移（格） |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ])
+        for item in cross["archetypes"]:
+            m = item["median"]
+            b = item["budgetMedian"]
+            lines.append(
+                f'| {item["archetype"]} | {item["count"]} | {m["burstHp"]:.1f} | {m["sustainedHpPerSecond"]:.1f} | '
+                f'{m["controlActionSeconds"]:.2f} | {m["effectiveSupportHp"]:.1f} | '
+                f'{m["ehpMixed"]:.0f} ({b["survivalRatio"]:.2f}×) | {m["mobilityBlocks"]:.1f} |'
+            )
+        lines.extend([
+            "", "## 全阵容跨定位六维对照（八分支中位数）", "",
+            "数值格式为原始读数（括号内为全阵容百分位 0–100%）。各维度独立并列，便于跨定位核对强项与代价。", "",
+            "| 角色 | 定位 | 爆发（%脆皮血） | 6 秒输出（%脆皮血） | 净控制（秒） | 有效支援（%脆皮血） | 混合生存（×脆皮EHP） | 位移（格） | 前 25% 强项 |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        ])
+        for row in sorted(cross["roles"].values(), key=lambda r: (r["archetype"], r["name"])):
+            raw, b, p = row["raw"], row["budget"], row["percentiles"]
+            tags = "、".join(row["strengths"]) if row["strengths"] else "均衡"
+            lines.append(
+                f'| {row["name"]} | {row["archetype"]} | '
+                f'{raw["burstHp"]:.0f} ({b["burstPct"]:.0f}%, P{p["burstHp"]:.0f}) | '
+                f'{raw["sustainedHpPerSecond"]:.1f} ({b["sustainedPct"]:.0f}%, P{p["sustainedHpPerSecond"]:.0f}) | '
+                f'{raw["controlActionSeconds"]:.2f} (P{p["controlActionSeconds"]:.0f}) | '
+                f'{raw["effectiveSupportHp"]:.0f} ({b["supportPct"]:.0f}%, P{p["effectiveSupportHp"]:.0f}) | '
+                f'{raw["ehpMixed"]:.0f} ({b["survivalRatio"]:.2f}×, P{p["ehpMixed"]:.0f}) | '
+                f'{raw["mobilityBlocks"]:.1f} (P{p["mobilityBlocks"]:.0f}) | {tags} |'
+            )
     lines.extend(["", "## 近战追身敏感度", "",
                   "终局同金、独自出手、常规延迟。各列为八套分支中位数。只改变普通移动，"
                   "每个空闲刻最多前进 0.1 格，至相距 2.4 格停止。此处不含地形、避让与玩家反应。", "",
