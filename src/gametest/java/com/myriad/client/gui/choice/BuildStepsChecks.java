@@ -93,36 +93,95 @@ public final class BuildStepsChecks {
         h.assertTrue(retained.locked() && retained.actions().isEmpty(), "No overwrite of a manual specialty");
     }
     private static void verifyDefaultMilestones(ClientAssertions h, CharacterType hero) {
+        var distinctTeam = new java.util.HashSet<com.myriad.character.BuildOrder>();
+        var distinctDuel = new java.util.HashSet<com.myriad.character.BuildOrder>();
         for (int style = 0; style < 3; style++) {
+            int slot = -1 - style;
+            var team = HeroJournal.get().battlePlans(hero.getId()).stream()
+                    .filter(p -> p.slot() == slot).findFirst().orElseThrow();
             for (boolean duel : new boolean[]{false, true}) {
                 var plan = com.myriad.character.HeroProgression.plan(hero.getId(), style, duel);
                 var order = plan.order();
-                String prefix = Integer.toString(plan.primary()).repeat(4)
-                        + Integer.toString(plan.secondary()).repeat(4)
-                        + Integer.toString(plan.primary()).repeat(4);
-                h.assertTrue(order.valid() && order.purchases().startsWith(prefix),
-                        "Default purchases reach 4/4/8 before flex stats " + hero);
+                String label = hero + " style " + style + (duel ? " duel" : " team");
+                h.assertTrue(order.valid() && !order.purchases().isEmpty() && !order.cycle().isEmpty()
+                                && plan.primary() != plan.secondary(), "Explicit valid attribute recipe " + label);
+                (duel ? distinctDuel : distinctTeam).add(order);
                 int[] ranks = new int[6];
                 for (int i = 0; i < order.purchases().length(); i++) {
                     int attr = order.attributeAt(i);
                     int rank = ++ranks[attr];
                     if (attr == 5) {
-                        h.assertTrue(rank <= (duel ? 1 : 2), "Bound opening movement " + hero);
+                        h.assertTrue(rank <= (duel ? 1 : 2), "Bound opening movement " + label);
                     } else if (i + 1 == order.purchases().length() || order.attributeAt(i + 1) != attr) {
                         h.assertTrue(rank == 4 || rank == 8,
-                                "Finish a specialization milestone before switching " + hero);
+                                "Finish the chosen specialization milestone before switching " + label);
                     }
                 }
-                h.assertTrue(ranks[plan.primary()] == 8 && ranks[3] >= 4
-                        && ranks[4] >= 4 && ranks[2] >= 4 && ranks[5] == (duel ? 1 : 2),
-                        "Default core and flex purchases completed " + hero);
+                h.assertTrue(ranks[plan.primary()] == 8 && ranks[plan.secondary()] >= 4
+                                && ranks[3] >= 4 && ranks[5] >= 1,
+                        "Finish main rank eight before entering the explicit cycle " + label);
+                h.assertTrue(order.choice(3) == 0, "Defense specialization remains selected per opponent " + label);
+                for (int attr = 0; attr < 5; attr++) {
+                    h.assertTrue(order.choice(attr) == 0 || ranks[attr] >= 4,
+                            "Do not preselect an unbought specialization " + label);
+                }
+                if (plan.primary() != 3)
+                    h.assertTrue(order.choice(plan.primary()) > 0, "Main track chooses its specialty " + label);
                 var loop = order.cycle();
-                h.assertTrue(loop.chars().distinct().count() == loop.length()
-                        && loop.chars().allMatch(c -> ranks[c - '0'] > 0)
-                        && ranks[loop.charAt(0) - '0'] == 4,
-                        "Cycle starts on a cheaper completed track and avoids duplicate weights " + hero);
+                h.assertTrue(loop.chars().distinct().count() >= 2
+                                && loop.chars().allMatch(c -> ranks[c - '0'] > 0),
+                        "Cycle revisits multiple invested tracks; explicit repeats may weight them " + label);
+                switch (hero) {
+                    case QINGLUO, YUNSHENG, HANZE, YIKE, XUANCHEN, KEHENG, LINGYUAN ->
+                            h.assertTrue(ranks[0] == 0, "Do not buy unused physical scaling " + label);
+                    case FENJUE, HUZUO, QINUO, SHUO, YINGXIAO ->
+                            h.assertTrue(ranks[1] == 0, "Do not buy unused spell scaling " + label);
+                    default -> {}
+                }
+                if (hero == CharacterType.FENJUE || hero == CharacterType.QINUO) {
+                    h.assertTrue(order.choice(4) != AttributeSpecializations.Option.BREATH.choice,
+                            "No mana regeneration purchase for a zero-mana hero " + label);
+                }
+                if (duel) {
+                    h.assertTrue(order.choice(1) != AttributeSpecializations.Option.BLESSING.choice,
+                            "No ally-only amplification in a solo duel " + label);
+                    verifyDuelQuote(h, team, plan, label);
+                }
             }
         }
+        h.assertTrue(distinctTeam.size() == 3 && distinctDuel.size() == 3,
+                "Each hero retains three distinct full plans " + hero);
     }
 
+    private static void verifyDuelQuote(ClientAssertions h, HeroJournal.BattlePlan team,
+            com.myriad.character.HeroProgression.Plan plan, String label) {
+        var order = plan.order();
+        var keys = com.myriad.character.BuildOrder.ATTRIBUTES;
+        String primary = keys.get(plan.primary());
+        int choice = order.choice(plan.primary());
+        String specialty = choice == 0 ? "" : AttributeSpecializations.choices(primary).get(choice - 1).actionId();
+        var duel = new HeroJournal.BattlePlan(team.slot(), team.role(), team.name(), team.route(),
+                primary, keys.get(plan.secondary()), specialty, team.supply(), order);
+        var quote = BuildSteps.quote(duel, 20, 0, 6500, Map.of(), Map.of(),
+                new ShopAccess(true, true), false, .0025);
+        h.assertTrue(quote.cost() <= 6500 && quote.actions().stream().noneMatch(step ->
+                        step.id().equals(AttributeSpecializations.Option.STEELBONE.actionId())
+                                || step.id().equals(AttributeSpecializations.Option.SPIRIT_ARMOR.actionId())
+                                || step.id().equals(AttributeSpecializations.Option.BLESSING.actionId())),
+                "Duel quote respects actual budget and avoids ally-only or forced defense choices " + label);
+        int position = 0;
+        int[] bought = new int[6];
+        for (var action : quote.actions()) {
+            if (!action.id().startsWith("g1_attribute_")) continue;
+            int attr = keys.indexOf(action.id().substring("g1_attribute_".length()));
+            if (attr < 0) continue;
+            // At level 20 an innate attack speed cap can legitimately skip a planned occurrence.
+            while (position < order.purchases().length() && order.attributeAt(position) != attr) position++;
+            h.assertTrue(position < order.purchases().length()
+                            && action.previous() == bought[attr]++
+                            && action.price() == com.myriad.character.FirstGroupGrowth.price(keys.get(attr), action.previous()),
+                    "Actual pre-duel quote follows the chosen purchase occurrences and prices " + label);
+            position++;
+        }
+    }
 }
