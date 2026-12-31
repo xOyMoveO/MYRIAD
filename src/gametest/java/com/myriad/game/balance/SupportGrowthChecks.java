@@ -23,7 +23,7 @@ public final class SupportGrowthChecks {
             new Expected("g2_chixiao_pb", "shield", 95, 223, 7.5, SupportScaling.BONUS_PHYSICAL),
             new Expected("g2_chixiao_ma", "shield", 70, 202, 5.25, SupportScaling.BONUS_PHYSICAL),
             new Expected("g2_chixiao_ub", "shield", 220, 390, 13.5, SupportScaling.BONUS_PHYSICAL),
-            new Expected("g1_fenjue_ub", "shield", 190, 360, 13.5, SupportScaling.BONUS_PHYSICAL),
+            new Expected("g1_fenjue_ub", "shield", 180, 330, 11.25, SupportScaling.BONUS_PHYSICAL),
             new Expected("g2_hanze_pb", "shield", 67.5, 131.5, 5),
             new Expected("g2_hanze_n2", "shield", 163, 355, 12),
             new Expected("g2_hanze_ub", "shield", 240.4, 410.4, 13.6),

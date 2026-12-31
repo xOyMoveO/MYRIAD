@@ -60,6 +60,10 @@ public final class FenjueFurnaceChecks {
     }
 
     public static void run(GameTestHelper h) {
+        h.assertTrue(FirstGroupGrowth.health("fenjue", 1) == 700
+                        && FirstGroupGrowth.health("fenjue", 12) == 1745
+                        && FirstGroupGrowth.health("fenjue", 20) == 2505,
+                "Fenjue base health is unchanged and innate level growth is 95");
         com.myriad.client.firstperson.FlameDaoViewChecks.verify(h);
         new FenjueFurnaceChecks(h).start();
     }
@@ -464,16 +468,16 @@ public final class FenjueFurnaceChecks {
 
                             // 8. R-B normal (sets heat to 50) & R-B Overheat (clears Overheat, +30% shield, locks 75)
                             SkillSystem.cast(rbNormActor, CharacterType.SLOT_R);
-                            near(ModShieldSystem.value(rbNormActor), 203.5, 0.1,
-                                    "R-B normal shield uses BONUS_PHYSICAL (190 + 15*0.90 = 203.5)");
+                            near(ModShieldSystem.value(rbNormActor), 191.25, 0.1,
+                                    "R-B normal shield uses BONUS_PHYSICAL (180 + 15*0.75 = 191.25)");
                             h.assertTrue(FurnaceHeat.heat(rbNormActor) == 50
                                     && FurnaceHeat.state(rbNormActor) == FurnaceHeat.STATE_RED_BLADE,
                                     "R-B normal pushes heat directly to 50 (Red Blade)");
 
                             FurnaceHeat.setHeat(rbLockActor, 100);
                             SkillSystem.cast(rbLockActor, CharacterType.SLOT_R);
-                            near(ModShieldSystem.value(rbLockActor), 247.0, 0.1,
-                                    "R-B in Overheat grants +30% BONUS_PHYSICAL shield (190 * 1.30 = 247.0)");
+                            near(ModShieldSystem.value(rbLockActor), 234.0, 0.1,
+                                    "R-B in Overheat grants +30% BONUS_PHYSICAL shield (180 * 1.30 = 234.0)");
                             h.assertTrue(!FurnaceHeat.isOverheated(rbLockActor)
                                     && FurnaceHeat.heat(rbLockActor) == 75
                                     && FurnaceHeat.state(rbLockActor) == FurnaceHeat.STATE_LOCKED_RED

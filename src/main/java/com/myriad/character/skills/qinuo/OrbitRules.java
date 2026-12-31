@@ -85,7 +85,7 @@ public final class OrbitRules {
     public static int tier(double energy) { return energy >= 80 ? 2 : energy >= 40 ? 1 : 0; }
     public static int armorTicks(int tier) { return 160 + 40 * tier; }
     public static final float EXECUTE_RATIO = .10F;
-    public static double shield(int rank) { return 1.25 + .50 * (rank - 1); }
+    public static double shield(int rank) { return .50 + .15 * (rank - 1); }
     public static double k(int rank) { return 1 + .1 * (rank - 1); }
     public static int coreHealth(int rank) { return 4 + 2 * rank; }
     public static int wallHealth(int rank) { return 3 + rank; }
