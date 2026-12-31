@@ -1,4 +1,4 @@
-# 樱隙前线 AI 整局实验
+# 双图 AI 整局实验
 
 本工具比较同一场地里的 AI 决策、发育和推进。默认使用合成场地，也可以显式导入获授权的樱隙或云铸峡地形。只接收六个 AI 席位自然打到水晶摧毁的 3v3 摘要。真人混编、实图体验及正式角色平衡分别按[实战验收](../../../docs/verification/ai-match-v1.md)和[全阵容与模式验证](../../../docs/balance/roster-modes.md)记录。
 
@@ -108,6 +108,25 @@ python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel si
 - `scenarioId` 为 `imported-3v3-` 加地图 SHA-256 的前 16 位。完整摘要由规范化的六份配置和保留地形共同决定，见批次 `manifest.json` 与报告。节奏按游戏开战后的实测值记录，避免在结算阶段读到默认值。跨批次复核还需核对两边的完整地图摘要。导入与合成场景、不同地图或不同节奏不能配对。
 - 配对导出时，Gradle 从隔离副本读取六份配置，逐份核对[双桥版](../../../maps/cherry-rift-frontline/3v3-frontline/README.md)。全部一致时自动选用 `3v3-frontline`，启动前复核快照为 `CHERRY_V3` 且含六片完整草区。相同规则下的不同地形仍用 `mapSha256` 区分。若传入的 `-PbalanceMap` 与双桥版配置冲突，先撤掉该覆盖再运行。其他实图沿用原有的 `3v3-flat` 参考快照，开战节奏与设施归属按该局实际地图记录核对。手动导出双桥版时传入 `-PbalanceMap=3v3-frontline`。
 - 实图侧重看高地塔和水晶受掩护时是否可见、能否触及，检查桥头绕行与近战接近。导入局不能验证正式客户端呈现、联机延迟或真人在场的配合感受。
+
+### 脚本真人席位
+
+混队是单独的 GameTest 路径。准备新地图实例后，使用返回的 `runId` 和 `scenarioId`。使用 `-PaiMixedSeats=1` 或 `2` 只替换守护方最后一席或两席，保持默认阵营顺序。这个参数只供独立的 `ai_full_match` 使用。
+
+```sh
+uv run --offline tools/arena-check/prepare_ai_map.py --world "$MYRIAD_WORLD" > build/mixed-map.json
+run=$(python -c 'import json; print(json.load(open("build/mixed-map.json"))["runId"])')
+scene=$(python -c 'import json; print(json.load(open("build/mixed-map.json"))["scenarioId"])')
+bash ./gradlew --offline --no-watch-fs runGameTestServer -PmyriadGameTests \
+  -PgameTestFilter=myriad:ai_full_match -PgameTestReport="$PWD/build/mixed.xml" \
+  -PaiMapRun="$run" -PaiScenario="$scene" -PaiBlue=normal -PaiRed=hard -PaiMixedSeats=1
+```
+
+脚本席位以 `HUMAN` 身份完成选角，通过正式地图发送集合或危险信号，无战斗操作。日志 `[macro-mixed]` 按信号序号去重。`signals` 为服务端接受的标记，`replied` 包括拒绝或知悉，`followed` 为进入地图信号行动的标记，`arrived` 要求发出前往承诺并在标记有效时进到目标八格内。至少一次回复、采纳与到达且自然拆晶才能通过。没有真实参战者，不能用于评价混队胜率或合作体验。混队报告不并入六 AI 批次。
+
+### 宏观分工
+
+十秒时间线的 `macro` 是每阵营最近的匿名候选与选择，`heroes` 中记录各自的 `assignment`、`returnSlackTicks` 和 `assignmentAge`。对照实际 `directive`、营地结算和回线结果。复核命令与统计分母见[联合决策与复验](../../../docs/design/joint-macro.md)。用作训练时只许提取合法样本字段，完整时间线含双方真值。
 
 ### 草丛
 
@@ -298,3 +317,64 @@ python -m unittest tools.balance.replay.test_ai_regions
 - `counts.enemy` 是所有敌侧野怪收益，可能有技能波及。只有 `raids` 中同点获准、命中并入账才算主动反野。辅助席分别核对 `supportFarmTicks`、`supportAimTicks` 与 `supportHits`。选定目标的采样不能替代命中记录，范围伤害也可能打中未选中的怪。
 
 区域利用、接敌、清营回线与塔损需合看。全 AI 对局不能证明真人体验、地图公平性或最佳数值。
+
+## 侧翼截击与命中角度
+
+每张图分别准备新的实图实例。沿用[脚本真人席位](#脚本真人席位)中的地图准备和 `run`、`scene` 取值，在每次准备后单独启动一次。正反例选用困难档夜影，只有牵制者的位置或经过草口的行进方向改变。
+
+```sh
+bash ./gradlew --offline --no-watch-fs runGameTestServer -PmyriadGameTests \
+  -PgameTestFilter=myriad:ai_interception -PgameTestReport="$PWD/build/interception.xml" \
+  -PaiMapRun="$run" -PaiScenario="$scene" -PaiBlue=hard
+```
+
+查看 `[angle]` 的出发、隐蔽等待、交接、首次伤害和取消刻。`SIDE` 要求先切入再出手，首次伤害发生时夹角至少 60 度。`NO_PIN` 移走牵制者，`WITHDRAW` 在第 22 刻移走，要求及时解除绕行。取消后仍可正常攻击。`PASS` 要求本人在草内等待且对手看不见，随后实际造成伤害。`AWAY` 反向行走，不应无效蹲守。合成场地另测同一时间只选一个截击者，以及牵制者不能同时出发清营。
+
+自然整局按[双图复跑配置](../../../docs/design/joint-macro.md#两张地图的整局对照)各跑四个单场。基线须有相同的伤害统计，旧记录缺少 `angles` 时不能以零补齐。两版输出按 `before-ch`、`before-cf`、`before-ch2`、`before-cf2` 和对应的 `after-` 目录命名，后缀依次为樱隙 371、云铸峡 371、樱隙 847、云铸峡 517。
+
+```sh
+python tools/balance/macro/angles.py build/evidence > build/angles.json
+```
+
+- `entries` 是同一 AI 对同一对手超过 60 刻没有造成英雄伤害后的首个伤害回执，含整局第一次。`near` 限攻击者到目标的水平距离 1–30 格。`rear` 在该距离内还要求攻击者位于受击者朝向的背后 120 度以上。方向在伤害结算时测量，远程移动、召唤物与持续伤害都可能改变读数。
+- `crossfire` 需要另一名同队 AI 在此前 40 刻内伤过同一目标，其出手方位与本次方位相差至少 60 度。`opposed` 要求至少 120 度。用前一名队员上次造成伤害时的位置，相对于本次受击点计算。比较发生率用 `entries` 作分母，同时列出原始次数。正面吸引火力但没造成伤害不会计入。
+- `decisions` 统计规划复核次数。`window` 是某席对某个可见目标有牵制且初步安全的检查次数，`proposed_*`、`selected_*`、`renewed` 和 `alternative_won` 分别是新候选、选中、续行与其他方案胜出。拒绝项含不可达、敌人数、守塔、健康、距离、塔区及缺乏牵制等。同一机会可能在多次复核中出现，各计数不能当作独立对局。
+- `journeys` 逐次记录已由本人接手的团队路线。`side` 为短侧切，`cut` 为截退路，`hide` 为草口伏击，`corner` 为经过坡脊遮挡处拦截。`reached` 是靠近终点、达到有效侧击角度或实际进入预订草丛。`waiting` 记录本席执行等待的刻数。草口等待要求脚点确在草内，转角等待另计。两种等待都用 `concealed` 单列目标所属团队无法看见截击者的刻数，不包含单纯通过、借草回线和反野站岗。`release` 是把接战交回角色策略，`stop` 是没有正常交接的结束原因。`contact` 还要求交接后有成功的普攻或技能输入，并在 50 刻内对原目标实际造成伤害。即时近战伤害可能先于输入回执，同一刻结束再核对尚未匹配的伤害。它是时间关联，不能排除更早施放的延迟伤害。
+- `angled` 复查命中时仍存活且在 18 格内的牵制者与本席夹角。`assisted` 表示指定牵制者在最近 40 刻有相同受击者的伤害回执。`behind` 和 `crossed` 分别按背后和交叉射击口径复核这次伤害。个人草口应对与团队路线分开，角色实际行动、契约、草内等待和命中不可互相替代。
+- 只有显式导出时才收集。实际命中角度、双方真值和后续结果不能进入规划、微观或训练输入。
+
+## 困难档接战对照
+
+`ai_interception` 还会让 8 级夜影面对 12 级落霞。`OUTMATCHED` 中无人接应，检查能否先远程消耗，起步后保持距离并在结束时与目标相距 8 格以上。`BACKUP` 只把牵制者移到位，要求在 80 刻内实际命中。查看 `[trade]` 的最小距离与最终距离。`ai_strategy` 另测公开战绩、支援距离、各档位能否识别出手后的空窗、遮挡与复活后的记录重置。兵线旁 21 格的射击正例要求困难落霞有满蓄力被动和本人视线，同时测试普通弓、遮挡与普通难度。
+
+`trades.py` 读取同一对照集的十秒时间线，先由 `review.compare` 校验自然拆晶、地图、角色构筑、阵营、难度、数值辅助与种子。对照两边均为困难的阵容时，要分开比较两个阵营，同时升级双方不能直接测出胜率收益。
+
+```sh
+python tools/balance/macro/trades.py build/evidence --before before --after after
+python -m unittest tools.balance.macro.test_trades tools.balance.macro.test_angles
+```
+
+- `nearLeader` 统计与[高威胁对手](../../../docs/design/joint-macro.md#困难档接战与退守)相距 16 格以内的存活席位样本。`alone` 再要求该对手 16 格内没有本席的其他存活队友。`lossNearLeader`、`lossAlone` 记录上述样本中本席在接下来十秒内死亡的次数。
+- `successive` 统计连续两个十秒区间都有己方成员阵亡，且后一区间有不同成员阵亡、两区间都没有本方击杀的情形。只计后一区间。`behind` 统计敌方有存活成员领先本席至少两级的样本，`incomeBehind` 和 `lossBehind` 是这些样本随后十秒的总经济增量和阵亡次数。
+- 同时提供两队与全困难阵营的累计值。排除前 20 秒和不满十秒的尾段。空间统计使用回放中的全图坐标，不代表双方当时可见或实际来得及接应，也无法归因到某个击杀者。完整回放只做离线分析。
+
+## 连续反野与野区经济
+
+仅在已导入实图的独立 `ai_full_match` 中使用。`--economy` 启用额外的赛后统计。`--raider` 指定一个参赛角色改由独立的反野脚本控制，同时自动启用统计。常规六 AI 验收省去 `--raider`。每局用新的空输出目录。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --panel single --world "$MYRIAD_WORLD" \
+  --heroes sulan,hanze,qingluo,chixiao,luoxia,tianxing --builds AAAAAA \
+  --seed 991 --blue hard --red hard --raider sulan --output build/pressure/after
+python tools/balance/macro/jungle.py build/pressure/before build/pressure/after > build/pressure/pair.json
+python -m unittest tools.balance.macro.test_jungle
+```
+
+反野脚本保留角色技能、反应延迟、视野、碰撞、复活和实际奖励。它先找容易接近的己方野怪，从 3 级或第 85 秒起更看重对方半场，探索未见点位，遇多名对手或打空后暂时避开。濒危时回泉，守家告急时撤离。它使用普通自动席位，不发布分工报告。其余席位只按到场和可见信息判断。无传送、指定伤害和额外发钱。脚本不会模仿所有真人策略，也不能用作玩家水平标签。
+
+- 使用两个不同对局。核对摘要与单场清单的对局 ID、构建来源、规则和摘要文件哈希。地图、规则摘要、六个角色、构筑及指定方式、数值辅助、阵营、难度、种子、脚本角色及自然拆晶都必须匹配。工具不补齐旧版没有的 `jungle` 字段。`--swap` 交换两支队伍的阵营，脚本跟随角色。
+- `lives` 为实际生成的固定小野和中野，`wingEvents` 给出游戏结算。按单只、单次刷新去重。`home45 / eligible` 是存在至少 45 秒观察窗口的刷新中，45 秒内由己方拿到的比例。包含首刷，`respawnHome45 / respawnEligible` 只计再刷。`stockTicks` 合计各野怪从生成到领取或截止的时间。`home` 与 `lost` 分别为己方和对面拿到的数量，未被拿到的部分保留。
+- `samples` 每秒记录各席实际位置、生命、等级、累计收入、累计经验、当时已释放的敌情、任务和目标。`gap_gold` 和 `gap_xp` 以脚本席减去防守方人均。金币含初始款，经验为各次升级消耗加当前经验，满级后不再折算为新增战力。`towerLossBy` 取十秒时间线最早确认失守的时刻。
+- `hits` 在每个一秒区间内按攻击者和目标保留第一笔实际伤害。一次入侵从反野者打到对方野怪开始，相邻伤害间隔不超过 8 秒合并，末次伤害后留 4 秒响应。`seen` 指其间至少一个活着的防守者接到过目标位置报告。`ordered`、`executed` 和 `arrived` 依次要求收到守野任务、正在执行对应指令、执行时进入被打营地 16 格。每秒采样会漏记短暂动作。`fought` 要求在受侵营地 25 格内有命中该反野者的回执，`contested` 为防守方实际打到被争夺的野怪，两者取并集为 `foughtOrContested`，不要求由明确派工触发。
+- `secured` 是同窗夺下被打目标，`parallel` 是同窗拿到别处的己方野怪，`counter` 是同窗收下对方野怪。只有 `exchangePaid` 要求结算前 3 秒内出现该点位的换资源指令。同期收入不能都归因于响应。`choices` 统计解算复核，`late_contest`、`unsafe_contest`、`fight`、`return`、`lost_to_LINE` 等分别解释来不及、战力不足、队战、返程与输给留线。按点位筛选和按席位选择的次数不能相除。
+- `JungleLedger` 仅记录隔离 GameTest。完整坐标、刷新事实、命中和未来到账不用于线上派工、微操或训练输入。诊断参照[野区经济与连续反野](../../../docs/verification/ai-match-v1.md#野区经济与连续反野)。

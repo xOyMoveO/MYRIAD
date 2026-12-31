@@ -36,7 +36,7 @@ def gameTestDir = 'run-fabric-gametest'
 if (aiMapRun != null) {
     if (!(aiMapRun ==~ /[0-9a-f]{12}/) || !(aiScenario ==~ /imported-3v3-[0-9a-f]{16}/) ||
             !providers.gradleProperty('myriadGameTests').isPresent() ||
-            !(providers.gradleProperty('gameTestFilter').orNull in ['myriad:ai_full_match', 'myriad:cherry_minion_route', 'myriad:cloudforge', 'myriad:realmfall', 'myriad:ai_frontline', 'myriad:ai_jungle_tactics',
+            !(providers.gradleProperty('gameTestFilter').orNull in ['myriad:ai_full_match', 'myriad:ai_interception', 'myriad:cherry_minion_route', 'myriad:cloudforge', 'myriad:realmfall', 'myriad:ai_frontline', 'myriad:ai_jungle_tactics',
                     'myriad:ai_ally_benefits', 'myriad:cherry_small_teams'])) {
         throw new GradleException('Use a prepared aiMapRun only with its scenario and one isolated map test')
     }
@@ -127,6 +127,22 @@ loom {
             }
             def gameTestFilter = providers.gradleProperty('gameTestFilter').getOrElse('myriad:first_group')
             vmArg '-Dfabric-api.gametest.filter=' + gameTestFilter
+            if (providers.gradleProperty('aiEconomy').isPresent()) {
+                if (aiMapRun == null || gameTestFilter != 'myriad:ai_full_match' ||
+                        !providers.gradleProperty('myriadGameTests').isPresent())
+                    throw new GradleException('Economic audit requires the isolated imported full match')
+                vmArg '-Dmyriad.aiEconomy=true'
+                def opponent = providers.gradleProperty('aiRaider').orNull
+                if (opponent != null) vmArg "-Dmyriad.aiRaider=${opponent}"
+            }
+            def mixed = providers.gradleProperty('aiMixedSeats').orNull
+            if (mixed != null) {
+                if (gameTestFilter != 'myriad:ai_full_match' || !providers.gradleProperty('myriadGameTests').isPresent() ||
+                        !(mixed in ['1', '2']) || providers.gradleProperty('aiSwap').getOrElse('false') != 'false') {
+                    throw new GradleException('Use aiMixedSeats=1 or 2 only with the unswapped isolated ai_full_match test')
+                }
+                vmArg '-Dmyriad.aiMixedSeats=' + mixed
+            }
             def budgetProfile = providers.gradleProperty('aiBudgetProfile').orNull
             if (budgetProfile != null) {
                 if (gameTestFilter != 'myriad:ai_full_match' || !providers.gradleProperty('myriadGameTests').isPresent() ||

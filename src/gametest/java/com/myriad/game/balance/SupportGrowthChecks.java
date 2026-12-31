@@ -23,8 +23,8 @@ public final class SupportGrowthChecks {
             new Expected("g2_chixiao_pb", "shield", 95, 223, 7.5, SupportScaling.BONUS_PHYSICAL),
             new Expected("g2_chixiao_ma", "shield", 70, 202, 5.25, SupportScaling.BONUS_PHYSICAL),
             new Expected("g2_chixiao_ub", "shield", 220, 390, 13.5, SupportScaling.BONUS_PHYSICAL),
-            new Expected("g1_fenjue_ub", "shield", 190, 360, 13.5, SupportScaling.BONUS_PHYSICAL),
-            new Expected("g2_hanze_pb", "shield", 87, 191, 8),
+            new Expected("g1_fenjue_ub", "shield", 180, 330, 11.25, SupportScaling.BONUS_PHYSICAL),
+            new Expected("g2_hanze_pb", "shield", 67.5, 131.5, 5),
             new Expected("g2_hanze_n2", "shield", 163, 355, 12),
             new Expected("g2_hanze_ub", "shield", 240.4, 410.4, 13.6),
             new Expected("keheng_hengbu", "shield", 84, 156, 6),
@@ -49,13 +49,13 @@ public final class SupportGrowthChecks {
             new Expected("g1_xuanchen_n2", "shield", 88.5, 184.5, 9),
             new Expected("g1_xuanchen_mb", "shield", 70.5, 194.7, 7),
             new Expected("yike_steady_barrier", "shield", 72.5, 144.5, 5),
-            new Expected("g2_yunsheng_pa", "shield", 47.55, 107.55, 4.2),
-            new Expected("g2_yunsheng_pb", "heal", 20.55, 47.55, 2.7),
-            new Expected("g2_yunsheng_n1", "heal", 40.95, 94.95, 4.8),
-            new Expected("g2_yunsheng_ma", "shield", 57.75, 147.75, 4.5),
-            new Expected("g2_yunsheng_mb", "shield", 93.3, 228.3, 7.2),
-            new Expected("g2_yunsheng_ua", "heal", 41.625, 71.625, 3.75),
-            new Expected("g2_yunsheng_ub", "shield", 172.125, 289.125, 9.75));
+            new Expected("g2_yunsheng_pa", "shield", 40.1, 88.1, 3.4),
+            new Expected("g2_yunsheng_pb", "heal", 17.3, 39.3, 2.2),
+            new Expected("g2_yunsheng_n1", "heal", 36, 76, 4),
+            new Expected("g2_yunsheng_ma", "shield", 47.8, 113.8, 3.2),
+            new Expected("g2_yunsheng_mb", "shield", 77, 185, 6),
+            new Expected("g2_yunsheng_ua", "heal", 36.8, 60.8, 3.2),
+            new Expected("g2_yunsheng_ub", "shield", 152.6, 248.6, 8.4));
 
     public static void verify(GameTestHelper h, ServerPlayer player) {
         int count = FirstGroupSkills.ROLES.stream().flatMap(role -> FirstGroupSkills.candidates(role).stream())

@@ -297,7 +297,7 @@ public final class HanzeBarrierZoneChecks {
                             for (var target : lethalTargets) {
                                 verifyCleanReset(lethal, target, "E-A");
                             }
-                            near(BASE_HP - survivor.getHealth(), 135.4 + 63.5 * 1.6, 0.25,
+                            near(BASE_HP - survivor.getHealth(), 94.4 + 40.4 * 1.6, 0.25,
                                     "Lethal shatter still splashes the adjacent survivor");
                             h.assertTrue(FrostShatter.isBrittle(lethal, survivor), "Survivor still receives direct freeze");
                             log("EA_LETHAL threeTrainingResets=true survivorLoss=%.1f", BASE_HP - survivor.getHealth());
@@ -370,7 +370,7 @@ public final class HanzeBarrierZoneChecks {
                             near(sSelf, 240.4, 0.2, "A2: U-B self shield");
                             near(sAllyV, 240.4, 0.2, "A2: U-B visible ally within 6b gets shield");
                             near(sAllyO, 0.0, 0.01, "A2: U-B block-occluded ally within 6b gets NO shield");
-                            near(dEnV, 108.5, 0.2, "A2: U-B visible enemy within 5b takes damage");
+                            near(dEnV, 85.5, 0.2, "A2: U-B visible enemy within 5b takes damage");
                             h.assertTrue(FrostShatter.isBrittle(bOwner, bEnemyVis), "A2: U-B freezes visible enemy");
                             near(dEnO, 0.0, 0.01, "A2: U-B block-occluded enemy within 5b takes NO damage");
                             h.assertTrue(!FrostShatter.isBrittle(bOwner, bEnemyOcc), "A2: U-B does NOT freeze occluded enemy");
@@ -503,8 +503,8 @@ public final class HanzeBarrierZoneChecks {
                                     dFront, dFlank, dFarFront, dLos,
                                     hasVfx(sOwner, AbilityVfxGeometry.BURST, 4, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE),
                                     collapseSounds);
-                            near(dFront, 63.5, 0.2, "A3: Bastion collapse hits front (fwd=5.0)");
-                            near(dFlank, 63.5, 0.2, "A3: Bastion collapse hits flank near wing (5b panel radius)");
+                            near(dFront, 40.4, 0.2, "A3: Bastion collapse hits front (fwd=5.0)");
+                            near(dFlank, 40.4, 0.2, "A3: Bastion collapse hits flank near wing (5b panel radius)");
                             near(dFarFront, 0.0, 0.01,
                                     "A3: Bastion collapse MISSES fwd=7.5 (within r=8 of center, outside actual 6.5 rect - documented discrepancy)");
                             near(dLos, 0.0, 0.01, "A3: Bastion collapse respects block LOS from center");
@@ -570,9 +570,9 @@ public final class HanzeBarrierZoneChecks {
                                     IceBarriers.hasWall(eOrder), preTotal,
                                     FrostShatter.isBrittle(eOrder, ePreBrittle), edgeDmg);
                             h.assertTrue(!IceBarriers.hasWall(eOrder), "A6: Edge-overlapping wall shattered");
-                            near(edgeDmg, 135.4, 0.3, "A6: Edge-overlap expands E-A to 6.0b (hits 5.6b)");
-                            near(preTotal, 63.5 + 63.5 + 135.4, 0.4,
-                                    "A6: Order verified: Wall shatter (63.5) -> old Brittle (63.5) -> E-A dmg (135.4)");
+                            near(edgeDmg, 94.4, 0.3, "A6: Edge-overlap expands E-A to 6.0b (hits 5.6b)");
+                            near(preTotal, 40.4 + 40.4 + 94.4, 0.4,
+                                    "A6: Order verified: Wall shatter (40.4) -> old Brittle (40.4) -> E-A dmg (94.4)");
                             h.assertTrue(FrostShatter.isBrittle(eOrder, ePreBrittle)
                                     && PlayerDataProvider.get(ePreBrittle).getBuff("g1_root") > 0,
                                     "A6: Direct Brittle freeze applied last");
@@ -600,7 +600,7 @@ public final class HanzeBarrierZoneChecks {
                             log("UA_NAT_PULSE #%d tick=%d dmg=%.2f slowRatio=%.2f frost=%d brittle=%b",
                                     expectedPulse, age, dmg, speedRatio(uNatVictim),
                                     FrostShatter.stacks(uNat, uNatVictim), FrostShatter.isBrittle(uNat, uNatVictim));
-                            near(dmg, 55.2, 0.3, "A7: U-A pulse #" + expectedPulse + " damage");
+                            near(dmg, 36.8, 0.3, "A7: U-A pulse #" + expectedPulse + " damage");
                             if (expectedPulse < 3) {
                                 near(speedRatio(uNatVictim), 0.65, 0.02, "A7: U-A pulse slows 35%");
                                 h.assertTrue(FrostShatter.stacks(uNat, uNatVictim) == expectedPulse,
@@ -673,9 +673,9 @@ public final class HanzeBarrierZoneChecks {
                             SkillSystem.cast(uMulti, FirstGroupSkills.node("hanze", 6).slot());
                             double d1 = uMultiHpBeforeRecast[0] - uV1.getHealth();
                             double d2 = uMultiHpBeforeRecast[1] - uV2.getHealth();
-                            // Both uV1 & uV2 get 4 overlapping shatter hits: Wall(63.5) + Bastion(63.5) + own Brittle(63.5) + peer splash(63.5*0.60)
+                            // Both uV1 & uV2 get 4 overlapping shatter hits: Wall(40.4) + Bastion(40.4) + own Brittle(40.4) + peer splash(40.4*0.60)
                             // with 1st at 100% and 2nd-4th at 45%.
-                            double expectedOverlap = 63.5 + 63.5 * 0.45 + 63.5 * 0.45 + (63.5 * 0.60) * 0.45;
+                            double expectedOverlap = 40.4 + 40.4 * 0.45 + 40.4 * 0.45 + (40.4 * 0.60) * 0.45;
                             int pillars = countVfx(uMulti, AbilityVfxGeometry.PILLAR, 6, -1);
                             long shatterSounds = countSound(uMulti, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
                             Float burstPitch = firstSoundPitch(uMulti, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
@@ -776,8 +776,8 @@ public final class HanzeBarrierZoneChecks {
                                     uNatPulseCount[0] + 1, natFinalDmg,
                                     PlayerDataProvider.get(uNat).getBuff(FrozenExpanseSkill.RECAST_BUFF),
                                     FrostShatter.isBrittle(uNat, uNatVictim));
-                            near(natFinalDmg, 55.2 + 63.5, 0.4,
-                                    "A7: U-A pulse #5 (55.2) + natural expiry Brittle shatter (63.5)");
+                            near(natFinalDmg, 36.8 + 40.4, 0.4,
+                                    "A7: U-A pulse #5 (36.8) + natural expiry Brittle shatter (40.4)");
                             h.assertTrue(PlayerDataProvider.get(uNat).getBuff(FrozenExpanseSkill.RECAST_BUFF) == 0,
                                     "A7: U-A natural expiry clears recast buff");
                             h.assertTrue(!FrostShatter.isBrittle(uNat, uNatVictim),
@@ -876,11 +876,11 @@ public final class HanzeBarrierZoneChecks {
                     scenario, reverse, i, damage, stacks, brittle);
             boolean threshold = scenario == ExpanseCase.THRESHOLD && i == 1;
             double expected = switch (scenario) {
-                case SINGLE -> 63.5;
-                case WALL -> 63.5 + 63.5 * .45;
-                case THRESHOLD -> threshold ? 38.1 : 63.5;
-                case PAIR, RESET -> 63.5 + 38.1 * .45;
-                case TRIO -> 63.5 + 2 * 38.1 * .45;
+                case SINGLE -> 40.4;
+                case WALL -> 40.4 + 40.4 * .45;
+                case THRESHOLD -> threshold ? 24.24 : 40.4;
+                case PAIR, RESET -> 40.4 + 24.24 * .45;
+                case TRIO -> 40.4 + 2 * 24.24 * .45;
             };
             int expectedStacks = switch (scenario) {
                 case PAIR, RESET -> 1;
@@ -1162,15 +1162,15 @@ public final class HanzeBarrierZoneChecks {
             AbilityRuntime.confirm(caster);
             return;
         }
-        // Lv1 with Frost Domain: 135.4 E + 91 primary + at most 54.6 splash.
+        // Lv1 with Frost Domain: 94.4 E + 56.9 primary + at most 34.14 splash.
         double main = BASE_HP - group.primary().getHealth();
         double secondary = BASE_HP - group.twoStacks().getHealth();
         double collateral = BASE_HP - group.outside().getHealth();
         log("EA_OVERLAP primary=%.1f twoStacks=%.1f outside=%.1f Q=%d W=%d", main, secondary, collateral,
                 data.getCooldown("g2_hanze_n1"), data.getCooldown("g2_hanze_n2"));
-        near(main, 281, 0.25, "E-A primary gets one shatter and one splash, including minions");
-        near(secondary, 190, 0.25, "E-A splash cannot create an extra shatter in the same blast");
-        near(collateral, 54.6, 0.25, "E-A outsider takes a single splash");
+        near(main, 185.44, 0.25, "E-A primary gets one shatter and one splash, including minions");
+        near(secondary, 128.54, 0.25, "E-A splash cannot create an extra shatter in the same blast");
+        near(collateral, 34.14, 0.25, "E-A outsider takes a single splash");
         h.assertTrue(FrostShatter.stacks(caster, group.outside()) == 1, "Overlap adds one Frost outside E-A");
         for (var victim : List.of(group.primary(), group.twoStacks())) {
             h.assertTrue(FrostShatter.isBrittle(caster, victim) && FrostShatter.stacks(caster, victim) == 0,

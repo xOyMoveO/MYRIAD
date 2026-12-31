@@ -202,6 +202,7 @@ public final class AiMatchTelemetry {
 
     public static void beginMatch(UUID matchId, List<MatchSeat> seats) {
         SEATS.clear();
+        FlankTelemetry.reset();
         AiSchedulerBudget.resetTelemetry();
         currentMatchId = matchId;
         scenarioId = "live";
@@ -259,9 +260,13 @@ public final class AiMatchTelemetry {
 
     /** Victim's four-block cell at damage resolution. Export only, no
      * live map, individual positions or combat information fed to decisions. */
-    public static void recordHeroHit(UUID attacker, Vec3 victim, float damage) {
+    public static void recordHeroHit(net.minecraft.server.level.ServerPlayer source,
+                                     net.minecraft.server.level.ServerPlayer target, float damage) {
         if (!fileExportEnabled) return;
-        var st = SEATS.get(attacker);
+        FlankTelemetry.damage(source, target);
+        JungleLedger.strike(source, target.getUUID(), null);
+        Vec3 victim = target.position();
+        var st = SEATS.get(source.getUUID());
         if (st == null) return;
         String cell = (int) Math.floor(victim.x / 4) + "," + (int) Math.floor(victim.z / 4);
         st.heroDamageCells.merge(cell, (double) damage, Double::sum);
@@ -273,6 +278,7 @@ public final class AiMatchTelemetry {
         if (st.firstWingHitTick < 0) st.firstWingHitTick = GameManager.get().getMatchElapsedTicks(ai.level().getGameTime());
         st.wingHits++;
         if (point != null && fileExportEnabled) {
+            JungleLedger.strike(ai, null, point);
             var site = st.site(point);
             site.hits++;
             site.damage += actual;
@@ -410,7 +416,11 @@ public final class AiMatchTelemetry {
 
             boolean alive = ai.isAlive() && !ai.isSpectator() && !HeroRespawnSystem.isWaiting(ai);
             boolean atBase = alive && com.myriad.game.BaseRules.canBuySupplies(ai);
-            if (fileExportEnabled) observeWingReturn(st, ai, alive, atBase, now);
+            if (fileExportEnabled) {
+                FlankTelemetry.settle(ai.getUUID(), now);
+                JungleLedger.sample(ai, alive, data, gm.getMatchElapsedTicks(now));
+                observeWingReturn(st, ai, alive, atBase, now);
+            }
             if (!alive) {
                 st.deadTicks++;
                 st.lastBrush = null;
@@ -532,7 +542,7 @@ public final class AiMatchTelemetry {
                         st.raid.end = elapsed;
                         st.raid.next = planner.lastPlan().reason();
                         st.raid.decision = latestSeat == null ? "departed"
-                                : com.myriad.game.ai.tactics.AiTeamCoordinator.raidReason(latestSeat.faction(), latestSeat.difficulty());
+                                : com.myriad.game.ai.tactics.AiTeamCoordinator.raidReason(latestSeat.faction());
                         st.raiding = false;
                     }
                     if (raiding && !st.raiding) {
@@ -563,7 +573,13 @@ public final class AiMatchTelemetry {
                         st.invadeTicks++;
                         if (pos.distanceToSqr(planner.lastPlan().goal()) <= 8 * 8) st.nearInvadedCampTicks++;
                     }
-                    if (planner.holdingBrush() && brain.isLegitimatelyWaiting(ai, now)) st.brushHoldTicks++;
+                    if (planner.holdingCorner() && brain.isLegitimatelyWaiting(ai, now))
+                        FlankTelemetry.waitAtCover(ai, now);
+                    if (planner.holdingBrush() && brain.isLegitimatelyWaiting(ai, now)) {
+                        st.brushHoldTicks++;
+                        if (brush != null && planner.lastPlan().directive() == AiMacroPlanner.Directive.INTERCEPT)
+                            FlankTelemetry.waitAtCover(ai, now);
+                    }
                     boolean rec = planner.isRecoveringToFountain();
                     if (rec) st.fountainRecoveryTicks++;
                     if (rec && !st.wasRecovering) st.fountainLatchEntries++;
@@ -675,6 +691,12 @@ public final class AiMatchTelemetry {
                 }
             }
             snap.put("structures", structs);
+            var macro = new LinkedHashMap<String, Object>();
+            for (var side : com.myriad.game.Faction.values()) {
+                var decision = com.myriad.game.ai.tactics.MacroSamples.latest(side);
+                if (decision != null) macro.put(side.getName(), decision);
+            }
+            snap.put("macro", macro);
 
             List<Map<String, Object>> heroes = new ArrayList<>();
             for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
@@ -704,6 +726,9 @@ public final class AiMatchTelemetry {
                 if (ctrl instanceof AiTacticalBrain brain && brain.macroAdvisor() instanceof AiMacroPlanner p) {
                     h.put("directive", p.lastPlan().directive().name());
                     h.put("recovering", p.isRecoveringToFountain());
+                    h.put("assignment", p.assignedJob());
+                    h.put("returnSlackTicks", p.returnSlack(now));
+                    h.put("assignmentAge", p.acceptedSince() < 0 ? -1 : now - p.acceptedSince());
                 }
                 heroes.add(h);
             }
@@ -736,6 +761,7 @@ public final class AiMatchTelemetry {
             }
             if (sourceId != null && !sourceId.isBlank()) root.put("sourceId", sourceId);
             root.put("final", finalDump);
+            if (finalDump && JungleLedger.export() != null) root.put("jungle", JungleLedger.export());
             root.put("endReason", endReason);
             root.put("winner", winner == null ? "" : winner.getName());
             root.put("tempo", matchTempo);
@@ -828,6 +854,7 @@ public final class AiMatchTelemetry {
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
                 if (fileExportEnabled) {
+                    m.put("angles", FlankTelemetry.forSeat(id));
                     m.put("macroReasonTicks", st.macroReasons);
                     m.put("heroDamageCells", st.heroDamageCells);
                     m.put("campAimTicks", st.campAimTicks);

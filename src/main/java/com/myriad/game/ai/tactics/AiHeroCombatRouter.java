@@ -218,6 +218,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
         }
         hasSight = visible(focus) && focus.hasLineOfSight && hasClearLos(player, focus.lastKnownPos);
+        if (!holdEntry && hasSight && difficulty == AiDifficulty.HARD && !retreat && !dive
+                && micro != null && micro.protectAllyId() == null)
+            holdEntry = AiHardTrade.unsupported(obs, focus, now);
         if (type != 0 && executor == null) {
             brakingSince = -1;
             selection.begin(now);
@@ -235,7 +238,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return new AimAndMoveOverride(null, Vec3.ZERO, 1, false, AiMotionController.MoveInput.NONE);
         }
         brakingSince = -1;
-        String raidSite = macro != null && macro.invading() ? macro.teamPlan().junglerCampId() : null;
+        String raidSite = macro == null ? null : macro.assignedSite();
         if (executor != null) {
             var override = executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
                     retreat, !retreat && hasSight && canCommit(obs, focus),
@@ -283,6 +286,14 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         boolean protect = micro != null && (micro.stance() == AiMicroEngine.Stance.PEEL_ALLY && distance <= 14
                 || melee && micro.stance() == AiMicroEngine.Stance.ENGAGE && distance <= 10.5
                     && (focus.crowdControlled || obs.self().escapeReady() && canCommit(obs, focus)));
+        // Do not retarget a minion in the middle of a short, reachable team burst.
+        // Protect the base and dedicated objective work before entering this window.
+        if (!protect && hasSight && difficulty == AiDifficulty.HARD && !retreat && !dive && macro != null
+                && !macro.isDefendingBase() && !macro.isDedicatedPveTask()
+                && (hero == CharacterType.LUOXIA && distance <= basicRange(player)
+                    || hero == CharacterType.TIANXING && ready(1) && distance <= ThunderArcSkill.RANGE - .2
+                    || hero == CharacterType.FENJUE && ready(0) && distance <= slashRange(FurnaceHeat.isRedBlade(player))))
+            protect = AiHardTrade.follow(obs, focus, now);
         // W samples the reticle six action ticks after pressing. Its cooldown makes
         // the ordinary farm selector lose targets outside melee range during that gap.
         if (chargingArc != null) {
@@ -711,6 +722,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 || obs.self().hpRatio() < .48f && effectiveLife(focus) > .28f
                 || !clustered(obs, 5) && red && ready(0) && d <= slashRange(true));
         boolean cage = "g1_fenjue_ma".equals(progression.build().majorId());
+        if (!reserveStep && difficulty == AiDifficulty.HARD && d < FlameStepSkill.DISTANCE - 2
+                && ready(0) && d <= slashRange(red) && canHeat(p, FlameSlashSkill.HEAT_GAIN)
+                && AiHardTrade.follow(obs, focus, now)) reserveStep = true;
         if (!cage && ready(2) && red && d <= 6.5 && (heat >= 70 || clustered(obs, 5) || focus.crowdControlled)) {
             cast(p, 2, a, now); // vent while hot, before another Q/W would lock the furnace
         } else if (armor() && ready(3) && d <= 7 && (heat >= 65 || obs.self().hpRatio() < .60)) {
@@ -821,8 +835,9 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (!LuoxiaBow.drawing(p)) {
             boolean marked = PlayerDataProvider.get(p).getBuff("g1_luoxia_dusk_mark") > 0;
             boolean mark = ready(0) && d <= 19.8 && !marked;
+            boolean punish = difficulty == AiDifficulty.HARD && AiHardTrade.follow(obs, focus, now);
             boolean ult = ready(3) && d <= (sunsetLine() ? 30 : 21.8)
-                    && (focus.crowdControlled || effectiveLife(focus) < .56 || clustered(obs, 4));
+                    && (focus.crowdControlled || effectiveLife(focus) < .56 || clustered(obs, 4) || punish && marked);
             boolean follow = ready(2) && d <= (lastSun() ? 25.6 : 18.8)
                     && (!lastSun() || marked || effectiveLife(focus) < .75 || !ready(0));
             boolean aimed = aligned(p, d);
@@ -901,7 +916,12 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         boolean wedge = ready(3) || ready(2) && !blade
                 ? !ThunderCircuit.wedgesInRange(p, focus.lastKnownPos, 4.5, false).isEmpty()
                 : false;
-        if (blade && ready(2) && d <= 19.7 && aligned(p, d)) {
+        if (verdict && ready(3) && difficulty == AiDifficulty.HARD && d <= 7.6
+                && effectiveLife(focus) < .45 && isAimAligned(p, chest(), 30)
+                && (wedge || AiHardTrade.follow(obs, focus, now))
+                && obs.cueFor(focus.id) != null && obs.cueFor(focus.id).publicLead() >= 0) {
+            cast(p, 3, a, now);
+        } else if (blade && ready(2) && d <= 19.7 && aligned(p, d)) {
             cast(p, 2, a, now);
         } else if (ready(1) && d <= 17.8 && aligned(p, d)) {
             cast(p, 1, a, now);

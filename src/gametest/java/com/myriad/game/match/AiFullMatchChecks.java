@@ -144,6 +144,10 @@ public final class AiFullMatchChecks {
         int hero = heroKey(seat.lockedCharacterId());
         var paired = new MatchSeat(new UUID(0, seed), hero, seat.type(), seat.playerId(), seat.profileName(),
                 seat.displayName(), seat.faction(), seat.lockedCharacterId(), seat.difficulty(), seat.statAssist());
+        if (seat.lockedCharacterId().equals(System.getProperty("myriad.aiRaider"))) {
+            return com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed,
+                    builds != null && builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
+        }
         return builds == null ? AiBrainFactory.create(paired)
                 : AiBrainFactory.createWithBuild(paired, builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
     }
@@ -151,6 +155,7 @@ public final class AiFullMatchChecks {
     public static void run(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         var suite = new ArenaFixtureChecks.Suite(server);
+        var mixed = new AiMixedFixture(Integer.getInteger("myriad.aiMixedSeats", 0));
         int playLimit = playLimitTicks();
         long seed = Long.getLong("myriad.aiSeed", 371L);
         boolean swap = Boolean.getBoolean("myriad.aiSwap");
@@ -199,8 +204,15 @@ public final class AiFullMatchChecks {
             AiSchedulerBudget.resetTelemetry();
             AiMatchTelemetry.setFileExportEnabled(true);
             var gm = GameManager.get();
-            suite.check(gm.startSeatedMatch(server, List.of(), specs), "six-seat match starts");
+            var callers = mixed.install(suite, specs);
+            suite.check(gm.startSeatedMatch(server, callers, specs), "six-seat match starts");
             AiMatchTelemetry.labelExperiment(scenario, seed, System.getProperty("myriad.aiSourceId"));
+            if (Boolean.getBoolean("myriad.aiEconomy")) {
+                String raider = System.getProperty("myriad.aiRaider", "");
+                suite.check(mapRun != null && mixed.aiCount() == 6 && (raider.isEmpty() || draft.contains(raider)),
+                        "economic audit requires an imported six-seat match and a valid opponent");
+                com.myriad.game.ai.JungleLedger.start(raider);
+            }
             var budget = new BudgetExperiment();
             budget.label();
             Myriad.LOGGER.info("[ai-full] seed={} swap={} lineup={} blue={} red={}", seed, swap, lineup, specs.getFirst().difficulty(),
@@ -211,10 +223,11 @@ public final class AiFullMatchChecks {
                 long tick = helper.getTick();
                 long now = server.overworld().getGameTime();
                 long elapsed = gm.getMatchElapsedTicks(now);
+                mixed.tick(gm, draft, elapsed);
                 var phase = gm.getPhase();
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0) {
                     var players = AiMatchRuntime.aiPlayers();
-                    if (players.size() != 6) throw new IllegalStateException("Lost active match seat at " + elapsed);
+                    if (players.size() != mixed.aiCount()) throw new IllegalStateException("Lost active match seat at " + elapsed);
                     for (var ai : players) {
                         long deadline = com.myriad.game.HeroRespawnSystem.deadline(ai.getUUID());
                         if (!AiMatchRuntime.isAuthoritativeInstance(server, ai)
@@ -260,7 +273,8 @@ public final class AiFullMatchChecks {
                             && report.get("tempo").getAsString().equals(tempo.name()), "natural crystal win");
                     budget.verify(suite, report);
                     var seats = report.getAsJsonArray("seats");
-                    suite.check(seats.size() == 6, "six participants");
+                    suite.check(seats.size() == mixed.aiCount(), "all automated participants");
+                    mixed.verify(suite);
                     for (var elem : seats) {
                         var seat = elem.getAsJsonObject();
                         int index = seat.get("seatIndex").getAsInt();
@@ -343,6 +357,7 @@ public final class AiFullMatchChecks {
 
     private static void cleanup(ArenaFixtureChecks.Suite suite) {
         AiMatchRuntime.setDefaultControllerFactory(null);
+        com.myriad.game.ai.JungleLedger.stop();
         AiMatchTelemetry.setFileExportEnabled(false);
         if (GameManager.get() != null) GameManager.get().resetToLobby(suite.server, false);
         suite.removePlayers();

@@ -175,9 +175,10 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(CovenantLink.hudState(yunsheng) == CovenantLink.STATE_LINKED, "HUD state is STATE_LINKED");
             }
             if (t == 15) {
-                h.assertTrue(ally1.getHealth() > ally1HpBefore + 30, "Outgoing crane heals linked ally");
+                float heal = FirstGroupSkills.node("yunsheng", 2).supportAmounts().getFirst().value(AbilityRuntime.context(yunsheng, FirstGroupSkills.node("yunsheng", 2)));
+                h.assertTrue(Math.abs(ally1.getHealth() - ally1HpBefore - heal) < .1f, "Outgoing crane heals linked ally");
                 h.assertTrue(PlayerDataProvider.get(ally1).getMana() >= ally1ManaBefore + 24.5f, "Outgoing crane restores 25 mana");
-                h.assertTrue(yunsheng.getHealth() > casterHpBefore + 15, "Returning crane heals Yunsheng for 60%");
+                h.assertTrue(Math.abs(yunsheng.getHealth() - casterHpBefore - heal * .45f) < .1f, "Returning crane heals Yunsheng for 45%");
             }
             if (t == 18) {
                 resetCd(yunsheng, "g2_yunsheng_n1");
@@ -210,8 +211,8 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(SilenceSystem.isSilenced(enemy), "Dual cranes hitting enemy trigger Dual Resonance silence");
                 int qCdNow = PlayerDataProvider.get(yunsheng).getCooldown("g2_yunsheng_n1");
                 int wCdNow = PlayerDataProvider.get(yunsheng).getCooldown("g2_yunsheng_n2");
-                h.assertTrue(qCdBeforeResonance - qCdNow >= 40, "P-B refunds 30 ticks off Q cooldown on Dual Resonance");
-                h.assertTrue(wCdBeforeResonance - wCdNow >= 40, "P-B refunds 30 ticks off W cooldown on Dual Resonance");
+                h.assertTrue(qCdBeforeResonance - qCdNow >= 34, "P-B refunds 24 ticks off Q cooldown on Dual Resonance");
+                h.assertTrue(wCdBeforeResonance - wCdNow >= 34, "P-B refunds 24 ticks off W cooldown on Dual Resonance");
                 h.assertTrue(ally2.getHealth() > ally2.getMaxHealth() - 100, "P-B dual chime wave heals covenant ally");
             }
             if (t == 58) {
@@ -222,7 +223,7 @@ public final class YunshengCovenantChecks {
             }
             if (t == 72) {
                 h.assertTrue(!SilenceSystem.isSilenced(enemy), "5s silence immunity window prevents repeat silence");
-                h.assertTrue(enemyHpBeforeImmuneHit - enemy.getHealth() > 100, "Resonance bonus damage still triggers inside silence immunity window");
+                h.assertTrue(enemyHpBeforeImmuneHit - enemy.getHealth() > 75, "Resonance bonus damage still triggers inside silence immunity window");
                 double speedRatio = enemy.getAttributeValue(Attributes.MOVEMENT_SPEED)
                         / enemy.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
                 h.assertTrue(speedRatio < 0.75, "Silence immunity converts silence into 30% slow");
@@ -259,7 +260,7 @@ public final class YunshengCovenantChecks {
         }
     }
 
-    /** Lane 1: W 双索合锁触发共振沉默 + 2s 满索升级 0.9s 二段禁锢 + P-A 追契 10% 移速与同心双盾。 */
+    /** Lane 1: W 双索合锁触发共振沉默 + 2s 满索升级 0.7s 二段禁锢 + P-A 追契 10% 移速与同心双盾。 */
     private final class TetherAndEchoLane {
         final Vec3 origin;
         final ServerPlayer yunsheng, ally, enemy;
@@ -297,14 +298,14 @@ public final class YunshengCovenantChecks {
             if (t == 5) {
                 cast(yunsheng, 3, enemy.getBoundingBox().getCenter());
                 h.assertTrue(SilenceSystem.isSilenced(enemy), "Dual W tether lock immediately triggers Dual Resonance silence");
-                h.assertTrue(ModShieldSystem.sourceValue(yunsheng, "g2_yunsheng_pa/" + yunsheng.getUUID()) >= 41.25f,
+                h.assertTrue(ModShieldSystem.sourceValue(yunsheng, "g2_yunsheng_pa/" + yunsheng.getUUID()) >= 22.75f,
                         "P-A grants paired shield to Yunsheng on Dual Resonance");
-                h.assertTrue(ModShieldSystem.sourceValue(ally, "g2_yunsheng_pa/" + yunsheng.getUUID()) >= 41.25f,
+                h.assertTrue(ModShieldSystem.sourceValue(ally, "g2_yunsheng_pa/" + yunsheng.getUUID()) >= 35f,
                         "P-A grants paired shield to covenant ally on Dual Resonance");
             }
             if (t == 46) {
                 int root = PlayerDataProvider.get(enemy).getBuff("g1_root");
-                h.assertTrue(root >= 14, "Dual-locked W finishing after 2s upgrades slow into 0.9s (18t) root; root=" + root);
+                h.assertTrue(root >= 10, "Dual-locked W finishing after 2s upgrades slow into 0.7s (14t) root; root=" + root);
             }
         }
     }
@@ -312,12 +313,14 @@ public final class YunshengCovenantChecks {
     /** Lane 2: 单人无队友 W 自动留 6s 临时回音小铃 -> Q 双鹤合围打出共振沉默。 */
     private final class SoloTempBellLane {
         final Vec3 origin;
-        final ServerPlayer yunsheng, enemy;
+        final ServerPlayer yunsheng, enemy, artificialTarget, covenantTarget;
 
         SoloTempBellLane(int lane) {
             origin = ground(lane);
             yunsheng = player("yunsheng", Faction.GUARDIAN, origin);
             enemy = player("tianxing", Faction.DESTRUCTION, origin.add(0, 0, 7));
+            artificialTarget = player("tianxing", Faction.DESTRUCTION, origin.add(-6, 0, 9));
+            covenantTarget = player("tianxing", Faction.DESTRUCTION, origin.add(6, 0, 9));
             learn(yunsheng, 2); // Q
             learn(yunsheng, 3); // W
         }
@@ -337,6 +340,25 @@ public final class YunshengCovenantChecks {
             if (t == 18) {
                 h.assertTrue(SilenceSystem.isSilenced(enemy), "Solo W temp bell + Q twin cranes trigger Dual Resonance silence");
             }
+            if (t == 27) h.assertTrue(!SilenceSystem.isSilenced(enemy), "Artificial bell silence has already expired");
+            if (t == 80) {
+                // Mirror-first arrival stores the source; a later SELF arrival cannot overwrite it.
+                var cast = AbilityRuntime.context(yunsheng, FirstGroupSkills.node("yunsheng", 2));
+                float artificialBefore = artificialTarget.getHealth(), covenantBefore = covenantTarget.getHealth();
+                h.assertTrue(!CovenantLink.recordHit(cast, artificialTarget, CovenantLink.SourceKind.ARTIFICIAL_MIRROR)
+                                && !CovenantLink.recordHit(cast, covenantTarget, CovenantLink.SourceKind.MIRROR),
+                        "A mirror alone does not start resonance");
+                h.assertTrue(CovenantLink.recordHit(cast, artificialTarget, CovenantLink.SourceKind.SELF)
+                                && CovenantLink.recordHit(cast, covenantTarget, CovenantLink.SourceKind.SELF),
+                        "Both recorded mirror types pair with a later self hit");
+                float artificialDamage = artificialBefore - artificialTarget.getHealth();
+                float covenantDamage = covenantBefore - covenantTarget.getHealth();
+                h.assertTrue(artificialDamage > 0 && Math.abs(2 * artificialDamage - covenantDamage) < .5f,
+                        "Artificial resonance halves damage; real source retains full damage");
+                h.assertTrue(SilenceSystem.remaining(artificialTarget) == 8
+                                && SilenceSystem.remaining(covenantTarget) == 14,
+                        "Artificial and covenant resonance have different silence durations");
+            }
             if (t == 119 || t == 120) {
                 h.assertTrue((CovenantLink.activeTempBell(yunsheng) != null) == (t == 119),
                         "Mirror source expires at tick 120");
@@ -346,11 +368,11 @@ public final class YunshengCovenantChecks {
         }
     }
 
-    /** Lane 3: E-A 8s 铃台双源、第三角 35% 余波与契约队友入阵 +15% 移速 / +25% 护盾加成。 */
+    /** Lane 3: E-A 8s 铃台双源、第三角 30% 余波与契约队友入阵 +15% 移速 / +25% 护盾加成。 */
     private final class BeaconLane {
         final Vec3 origin;
         final ServerPlayer yunsheng, ally, otherAlly, enemy;
-        float enemyHpBefore;
+        float enemyHpBefore, openingShield;
 
         BeaconLane(int lane) {
             origin = ground(lane);
@@ -365,15 +387,34 @@ public final class YunshengCovenantChecks {
         void step(int t) {
             if (t == 0) {
                 CovenantLink.bind(yunsheng, ally);
+                yunsheng.setPos(origin.add(0, 0, 1));
                 cast(yunsheng, 4, origin.add(0, 0, 4));
                 h.assertTrue(CovenantLink.activeBeacon(yunsheng) != null, "E-A registers active 8s beacon");
                 h.assertTrue(PlayerDataProvider.get(yunsheng).getBuff(CovenantLink.BUFF_BEACON) > 100, "HUD tracks beacon countdown");
             }
+            if (t == 1) {
+                var skill = FirstGroupSkills.node("yunsheng", 4);
+                openingShield = skill.supportAmounts().getFirst().value(AbilityRuntime.context(yunsheng, skill));
+                float allyShield = ModShieldSystem.sourceValue(ally, "g2_yunsheng_ma/" + yunsheng.getUUID());
+                float otherShield = ModShieldSystem.sourceValue(otherAlly, "g2_yunsheng_ma/" + yunsheng.getUUID());
+                float selfShield = ModShieldSystem.sourceValue(yunsheng, "g2_yunsheng_ma/" + yunsheng.getUUID());
+                h.assertTrue(Math.abs(otherShield - openingShield) < .1f
+                                && Math.abs(selfShield - .60f * openingShield) < .1f
+                                && Math.abs(allyShield - 1.25f * openingShield) < .1f,
+                        "Beacon opening shield uses self, ordinary ally and covenant multipliers");
+            }
+            if (t == 10) {
+                ModShieldSystem.consume(yunsheng, openingShield);
+                ModShieldSystem.consume(otherAlly, openingShield);
+            }
             if (t == 21) {
                 float allyShield = ModShieldSystem.sourceValue(ally, "g2_yunsheng_ma/" + yunsheng.getUUID());
                 float otherShield = ModShieldSystem.sourceValue(otherAlly, "g2_yunsheng_ma/" + yunsheng.getUUID());
-                h.assertTrue(allyShield > otherShield * 1.20f,
-                        "Covenant ally inside E-A beacon gets +25% shield bonus: ally=" + allyShield + " other=" + otherShield);
+                float selfShield = ModShieldSystem.sourceValue(yunsheng, "g2_yunsheng_ma/" + yunsheng.getUUID());
+                h.assertTrue(Math.abs(otherShield - .40f * openingShield) < .1f
+                                && Math.abs(selfShield - .40f * .60f * openingShield) < .1f
+                                && Math.abs(allyShield - 1.25f * openingShield) < .1f,
+                        "Beacon refreshes at 40%, retaining a larger existing covenant shield");
                 double allySpeed = ally.getAttributeValue(Attributes.MOVEMENT_SPEED)
                         / ally.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
                 h.assertTrue(allySpeed >= 1.14, "Covenant ally inside E-A beacon gets +15% move speed");
@@ -383,15 +424,15 @@ public final class YunshengCovenantChecks {
                 cast(yunsheng, 2, enemy.getBoundingBox().getCenter());
             }
             if (t == 42) {
-                // 主鹤(1.0) + 契约镜像鹤(0.6) + 第三角铃台余波(0.35) + 双铃共振爆伤
+                // 主鹤(1.0) + 契约镜像鹤(0.5) + 第三角铃台余波(0.3) + 双铃共振爆伤
                 float dealt = enemyHpBefore - enemy.getHealth();
-                h.assertTrue(SilenceSystem.isSilenced(enemy) && dealt > 140,
+                h.assertTrue(SilenceSystem.isSilenced(enemy) && dealt > 110,
                         "Third-corner beacon echo + twin cranes deal full damage and silence; dealt=" + dealt);
             }
         }
     }
 
-    /** Lane 4: E-B 常规 8 格滑行 + 赴契 12 格滑行 + 两圈重叠 +40% 护盾并净化双方减速。 */
+    /** Lane 4: E-B 常规 8 格滑行 + 赴契 12 格滑行 + 两圈重叠 +30% 护盾并净化双方减速。 */
     private final class CloudEscortLane {
         final Vec3 origin;
         final ServerPlayer yunsheng, ally, soloYunsheng;
@@ -421,16 +462,16 @@ public final class YunshengCovenantChecks {
                 h.assertTrue(yunsheng.position().distanceTo(origin.add(0, 0, 10)) < 1.0,
                         "E-B extends dash range up to 12 blocks toward covenant ally");
                 float shield = ModShieldSystem.sourceValue(ally, "g2_yunsheng_mb/" + yunsheng.getUUID());
-                float expectedBase = 82.5f + 0.36f * (float) yunsheng.getAttributeValue(ModAttributes.SPELL_POWER);
-                h.assertTrue(shield >= expectedBase * 1.35f,
-                        "Overlapping E-B rings grant +40% shield; actual=" + shield + " base=" + expectedBase);
+                float expectedBase = 68f + 0.30f * (float) yunsheng.getAttributeValue(ModAttributes.SPELL_POWER);
+                h.assertTrue(shield >= expectedBase * 1.25f,
+                        "Overlapping E-B rings grant +30% shield; actual=" + shield + " base=" + expectedBase);
                 h.assertTrue(!ally.hasEffect(MobEffects.SLOWNESS) && !yunsheng.hasEffect(MobEffects.SLOWNESS),
                         "Overlapping E-B rings cleanse slow on both partners");
             }
         }
     }
 
-    /** Lane 5: U-A 0.8s(16t) 引导双中心回响域（子域跟随契约队友）+ 重叠区 +50% 效果与 0.85s 群体沉默。 */
+    /** Lane 5: U-A 0.8s(16t) 引导双中心回响域（子域跟随契约队友）+ 重叠区 +40% 效果与 0.7s 群体沉默。 */
     private final class ChorusLane {
         final Vec3 origin;
         final ServerPlayer yunsheng, ally, enemy;
@@ -460,8 +501,23 @@ public final class YunshengCovenantChecks {
             }
             if (t == 100) {
                 float dealt = enemyHpBefore - enemy.getHealth();
-                // 4 跳重叠区伤害 (+50%) + 1 次共振爆伤，远超单域 4 跳基准
-                h.assertTrue(dealt > 260, "Overlapping U-A fields apply +50% pulse damage + resonance burst; dealt=" + dealt);
+                // 4 跳重叠区伤害 (+40%) + 1 次共振爆伤，远超单域 4 跳基准
+                h.assertTrue(dealt > 200, "Overlapping U-A fields apply +40% pulse damage + resonance burst; dealt=" + dealt);
+            }
+            if (t == 102) {
+                // Both team members remain inside the same overlapped field; remove only the covenant.
+                CovenantLink.clear(yunsheng);
+                resetCd(yunsheng, "g2_yunsheng_ua");
+                yunsheng.setHealth(100);
+                ally.setHealth(100);
+                cast(yunsheng, 6, origin.add(0, 0, 5));
+            }
+            if (t == 140) {
+                var skill = FirstGroupSkills.node("yunsheng", 6);
+                float base = skill.supportAmounts().getFirst().value(AbilityRuntime.context(yunsheng, skill));
+                h.assertTrue(Math.abs(yunsheng.getHealth() - (100 + 1.15f * .75f * base)) < .1f
+                                && Math.abs(ally.getHealth() - (100 + 1.4f * base)) < .1f,
+                        "Without a covenant, overlap self-heal gets +15% of reduced self amount, another teammate gets +40%");
             }
         }
     }
@@ -487,17 +543,23 @@ public final class YunshengCovenantChecks {
                 ally.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100, 1));
                 PlayerDataProvider.get(ally).setBuff("g1_root", 60);
                 cast(yunsheng, 7, null);
-                h.assertTrue(ModShieldSystem.value(ally) >= 157.5f, "U-B shields covenant ally 12 blocks away via dual source");
+                h.assertTrue(ModShieldSystem.value(ally) >= 140f, "U-B shields covenant ally 12 blocks away via dual source");
                 h.assertTrue(CovenantLink.canRecastRescue(yunsheng), "U-B opens 4s rescue recast window");
                 // 扣空蓝验证二段免蓝
                 PlayerDataProvider.get(yunsheng).setMana(0);
             }
             if (t == 4) {
+                ModShieldSystem.consume(yunsheng, ModShieldSystem.value(yunsheng));
+                ModShieldSystem.consume(ally, ModShieldSystem.value(ally));
                 SkillSystem.cast(yunsheng, 3);
             }
             if (t == 14) {
                 h.assertTrue(ally.position().distanceTo(yunsheng.position()) <= 2.2,
                         "U-B recast pulls covenant ally within 1.5 blocks over 0.4s; dist=" + ally.position().distanceTo(yunsheng.position()));
+                float opening = FirstGroupSkills.node("yunsheng", 7).supportAmounts().getFirst().value(AbilityRuntime.context(yunsheng, FirstGroupSkills.node("yunsheng", 7)));
+                h.assertTrue(Math.abs(ModShieldSystem.value(ally) - .65f * opening) < .1f
+                                && Math.abs(ModShieldSystem.value(yunsheng) - .65f * .65f * opening) < .1f,
+                        "R-B rescue refresh is 65% of opening, self shield reduced further");
                 h.assertTrue(!ally.hasEffect(MobEffects.SLOWNESS), "U-B rescue arrival cleanses slow");
                 h.assertTrue(PlayerDataProvider.get(ally).getBuff("g1_root") == 0, "U-B rescue arrival cleanses root");
             }
@@ -658,7 +720,7 @@ public final class YunshengCovenantChecks {
                     h.assertTrue(heal > 0 && distantHeal > 0 && damage > 0, "Separated fields both settle");
                 } else {
                     h.assertTrue(distantHeal == 0, "No healing at the abandoned mirror position");
-                    float factor = t == 118 ? 0 : t == 78 ? 1 : 1.5f;
+                    float factor = t == 118 ? 0 : t == 78 ? 1 : 1.4f;
                     h.assertTrue(Math.abs(heal - singleHeal * factor) < .1f, "Heal follows current overlap at tick " + t);
                     h.assertTrue(Math.abs(damage - singleDamage * factor) < .1f, "Damage follows current overlap at tick " + t);
                 }

@@ -151,6 +151,10 @@ public final class AiStrategyChecks {
             defending(h);
             pursuitAndCover(h);
             AiTeamDecisionChecks.run(h::assertTrue);
+            com.myriad.game.ai.tactics.AiAllocationChecks.verify(h, scene(
+                    Vec3.atBottomCenterOf(com.myriad.game.arena.CloudforgeLayout.SUPPLY.getFirst()),
+                    ALLIES, List.of(), List.of(), List.of()), seat(AiDifficulty.NORMAL),
+                    ALLIES.stream().map(ally -> reportingSelf(ally, Faction.GUARDIAN)).toList());
             h.succeed();
         } finally {
             AiTeamCoordinator.clearGlobal();
@@ -304,7 +308,7 @@ public final class AiStrategyChecks {
         var team = List.of(ally(ALLY, "hanze", MID.add(31, 0, -36)), ally(new UUID(1, 3), "fenjue", MID.add(34, 0, -35)));
         var crossing = scene(MID.add(36, 0, 55), team, List.of(tower, escort), List.of(marker), List.of());
         var decision = planner.evaluate(onLane(crossing, MatchTempo.CHERRY_V3, 250 * 20, 1), null, hard, NOW + 1400);
-        h.assertTrue(AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD).call() == PlayCall.WIN_SIEGE_TOWER
+        h.assertTrue(AiTeamCoordinator.latestFor(Faction.GUARDIAN).call() == PlayCall.WIN_SIEGE_TOWER
                 && decision.directive() == Directive.CONTEST_CRAB, "local siege does not turn around a distant bridge scout");
 
         var wave = objective(15, Faction.DESTRUCTION, "MINION", 0, MID);
@@ -312,7 +316,7 @@ public final class AiStrategyChecks {
         var sight = scene(near, ALLIES, List.of(wave), List.of(live), List.of());
         var rally = planner.evaluate(onLane(sight, MatchTempo.CHERRY_V3, 255 * 20, 1), null, hard, NOW + 1500);
         h.assertTrue(rally.directive() == Directive.CONTEST_CRAB
-                        && AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD).call() != PlayCall.TEAM_CRAB,
+                        && AiTeamCoordinator.latestFor(Faction.GUARDIAN).call() != PlayCall.TEAM_CRAB,
                 "scout crosses the gap from first sight to the closer team rally radius");
         var hidden = scene(near, ALLIES, List.of(wave), List.of(marker), List.of());
         var recheck = planner.evaluate(onLane(hidden, MatchTempo.CHERRY_V3, 256 * 20, 1), null, hard, NOW + 1520);
@@ -357,7 +361,8 @@ public final class AiStrategyChecks {
     }
 
     private static AiObservation.CampView pickCamp(AiObservation obs, int level) {
-        return AiTeamCoordinator.findBestOwnSideCamp(obs, Faction.GUARDIAN, obs.self().pos(), level, NOW, true);
+        return obs.camps().stream().filter(c -> AiTeamCoordinator.canScoutCamp(obs, c, obs.self().pos(), level))
+                .findFirst().orElse(null);
     }
 
     private static AiObservation onLane(AiObservation frame, MatchTempo tempo, long age, int sign) {
@@ -530,7 +535,7 @@ public final class AiStrategyChecks {
                 ISLAND, true, 1800, 3000, -1);
         obs = scene(ISLAND.add(-4, 0, -6), ALLIES, List.of(), List.of(crab), List.of());
         var closing = planner.evaluate(obs, null, hard, NOW + 160);
-        h.assertTrue(AiTeamCoordinator.latestFor(Faction.GUARDIAN, AiDifficulty.HARD).call() == PlayCall.TEAM_CRAB,
+        h.assertTrue(AiTeamCoordinator.latestFor(Faction.GUARDIAN).call() == PlayCall.TEAM_CRAB,
                 "our own crab damage is not mistaken for an enemy steal");
         obs = scene(closing.goal(), ALLIES, List.of(), List.of(crab), List.of());
         h.assertTrue(planner.evaluate(obs, null, hard, NOW + 170).goal().equals(closing.goal()),

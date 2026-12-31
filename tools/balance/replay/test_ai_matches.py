@@ -522,6 +522,19 @@ class Reports(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid_or_failed_test"):
                 runner.verify(case, runner.FIXTURES[0], "unit", directory, 0)
 
+    def test_economic_panel_only_accepts_a_drafted_opponent(self):
+        common = ["--output", str(self.temp / "empty"), "--dry-run"]
+        correct = ["--panel", "single", "--world", str(self.temp / "terrain")]
+        with redirect_stderr(io.StringIO()):
+            for wrong in [["--panel", "single", "--economy"], correct + ["--raider", "not_a_seat"],
+                          ["--world", "terrain", "--economy", "--panel", "budget"]]:
+                with self.assertRaises(SystemExit):
+                    runner.main(common + wrong)
+        text = io.StringIO()
+        with patch.object(runner, "prepare_map", return_value=arena_info()), redirect_stdout(text):
+            runner.main(common + correct + ["--raider", "hanze", "--swap"])
+        self.assertEqual(json.loads(text.getvalue())["raider"], "hanze")
+
     def test_arena_dry_run_is_read_only_and_validates_identity(self):
         world = self.temp / "supplied world"
         out = self.temp / "no-write"

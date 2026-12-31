@@ -168,6 +168,40 @@ public final class CloudforgeEvents {
         e.pressed.remove(p.getUUID());
     }
 
+    /** Already published terrain/card plus this hero's own channel and authorized box availability. */
+    public record Outlook(UUID match, int gates, int first, int round, int card, long start, int boxes,
+                          int channel, int progress, boolean paused, boolean forgePending, List<CloudforgePayload.Print> prints) {
+        public boolean offers(int box) { return box >= 0 && box < 4 && (boxes & (1 << box)) != 0; }
+        public boolean lit(Vec3 at, long elapsed) {
+            if (card < 2 || elapsed < start - NOTICE || elapsed > start + LANTERN) return false;
+            long age = Math.max(0, Math.ceilDiv(elapsed - start, PULSE) * PULSE);
+            int side = (card & 1) * 2;
+            return at.subtract(CloudforgeLayout.lamp(side, age)).horizontalDistanceSqr() <= 256
+                    || at.subtract(CloudforgeLayout.lamp(side + 1, age)).horizontalDistanceSqr() <= 256;
+        }
+    }
+
+    public Outlook forPlanning(ServerPlayer player, long t, boolean neutral) {
+        var side = GameManager.get().factionOf(player);
+        if (side == null || !live(player)) return null;
+        long from = start(round);
+        int mask = 0;
+        if (round >= 0 && card < 2 && t >= from - NOTICE && t < from + WINDOW) {
+            int base = card * 2;
+            for (int i = base; i < base + 2; i++) {
+                if (t < from || !claims.containsKey(key(i))
+                        && (neutral || VisionSystem.personallySeesPoint(player, Vec3.atCenterOf(CloudforgeLayout.SUPPLY.get(i)))))
+                    mask |= 1 << i;
+            }
+        }
+        var channel = channels.get(player.getUUID());
+        var lights = samples.stream().filter(sample -> sample.team != side && sample.until > t)
+                .map(sample -> new CloudforgePayload.Print(sample.x, sample.z, sample.until)).toList();
+        return new Outlook(match, gates, first, round, card, from, mask, channel == null ? -1 : channel.box,
+                channel == null ? 0 : channel.count, channel != null && channel.paused,
+                forge[side.ordinal()] >= 0, lights);
+    }
+
     public static void request(ServerPlayer p, Request req) {
         var e=GameManager.cloudforgeEvents();
         if (e==null || !e.match.equals(req.match()) || req.round()!=e.round || req.box()<0 || req.box()>3

@@ -9,6 +9,8 @@ import net.minecraft.world.phys.Vec3;
  * No field creation, new path search or world lookup. Missing an obstruction leaves the
  * estimate optimistic, so the navigator still validates the selected route. */
 final class AiRouteEstimate {
+    // Allow some range for cornering, reaction delay and a moving camp occupant.
+    static final double SURVEY_GAP = com.myriad.game.lane.VisionSystem.PLAYER_VISION_RADIUS * .75;
     private static final int LATERAL_LIMIT = 64;
     private static final int MAX_CUTS = 2;
 
@@ -36,7 +38,7 @@ final class AiRouteEstimate {
     static Vec3 campLookout(AiObservation obs, Vec3 from, Vec3 camp) {
         double gap = from.distanceTo(camp);
         if (gap < 37 || gap > 55 || AiMacroPlanner.distanceToLane(obs, from) > 16) return null;
-        return lookout(obs, from, camp, 25, 30);
+        return lookout(obs, from, camp, 25, SURVEY_GAP);
     }
 
     /** One shorter step after reaching a blocked observation point. The original

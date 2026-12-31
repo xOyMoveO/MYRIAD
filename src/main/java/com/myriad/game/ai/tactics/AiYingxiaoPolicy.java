@@ -83,6 +83,17 @@ final class AiYingxiaoPolicy extends AiHeroPolicy {
                 || !c.passiveB() && self.hpRatio() > .67 && c.alliedFollowUp(mark));
         boolean linked = data.getBuff(ShadowClones.BUFF_COUNT) > 0 && !ShadowClones.linkedClones(c.player()).isEmpty();
 
+        // Do not spend a return window repeatedly turning into a fed opponent.
+        // When the victim just committed into our partner, mark first and keep the
+        // gap closer for the chase instead of spending stealth in melee.
+        if (!c.commit() && returning && c.difficulty() == AiDifficulty.HARD && pressured
+                && AiHardTrade.unsupported(c.obs(), c.focus(), c.now()) && !self.rooted()) {
+            if (returnE && c.ready(2) && safeReturn(c, false)) return cast(2);
+            if (returnR && c.ready(3) && safeReturn(c, true)) return cast(3);
+        }
+        if (c.focus().recentOpening(c.now()) && engage && !c.ultimateB() && !returning && !marked
+                && c.ready(3) && c.ready(0) && c.distance() < 7.5 && c.alliedFollowUp(mark)
+                && c.safe(mark.subtract(facing.scale(1.3)))) return shot(3, 0);
         if (c.ready(0) && c.distance() < ShadowDaggerSkill.RANGE && (marked || linked && !vanish || finish)) {
             return shot(0, ShadowDaggerSkill.SPEED);
         }

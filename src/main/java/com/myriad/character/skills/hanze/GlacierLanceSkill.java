@@ -24,18 +24,19 @@ import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.combat.DamageCalc.Kind.*;
 
-/** E-B: 裂冰长棱 — 18b piercing lance; 2x crit + 60deg/6b behind-target shotgun on Brittle; pierces own wall for 6x7 super shotgun. */
+/** E-B: 裂冰长棱 — 18b piercing lance; 165% Brittle primary + 60deg/6b behind-target shotgun on Brittle; pierces own wall for 6x7 super shotgun. */
 public final class GlacierLanceSkill extends AbilitySkill {
+    public static final float BRITTLE_PRIMARY_MULTIPLIER = 1.65f;
     public static final int SLOW_TICKS = 40;
     public static final double RANGE = 18, SPEED = 1.2, HIT_RADIUS = 1;
     public static final double CONE_ANGLE = 60.0, CONE_RANGE = 6.0;
     public static final float SLOW = .4f, CONE_RATIO = .65f;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 82, 26, .52f)
+            AbilityDamageFormula.spellPower(MAGIC, 66, 20, .40f)
                     .segment("skill.myriad.damage.segment.primary", 1);
     private static final AbilityDamageFormula WALL_SHATTER =
-            AbilityDamageFormula.spellPower(MAGIC, 95, 30, .60f)
+            AbilityDamageFormula.spellPower(MAGIC, 75, 22, .46f)
                     .segment("skill.myriad.damage.segment.shatter", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
@@ -151,7 +152,7 @@ public final class GlacierLanceSkill extends AbilitySkill {
                 AbilityVisuals.burst(c, target.position().add(0, 0.5, 0), 0.55);
                 c.slow(target, SLOW, SLOW_TICKS);
                 if (FrostShatter.consumeBrittleForCustomShatter(c, target)) {
-                    float critDmg = baseDmg * 2.0f + FrostShatter.paBonusDamage(c);
+                    float critDmg = baseDmg * BRITTLE_PRIMARY_MULTIPLIER + FrostShatter.paBonusDamage(c);
                     c.damage(target, critDmg, DAMAGE.kind());
                     sprayBehindShotgun(c, target, shotgunDir, baseDmg * CONE_RATIO);
                     WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);

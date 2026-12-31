@@ -657,14 +657,28 @@ public final class AiPerceptionChecks {
         var hidden = crab(viewers.getFirst());
         var known = crab(killer);
         suite.check(hidden.unscouted() && hidden.entityId() == null && known.alive(), "unseen camp retains only the map site");
+        var stock = observe(viewers.getFirst()).arena().neutral().get(hidden.spawnPointId());
+        suite.check(stock != null && stock.ready() == 0 && stock.type().equals(known.typeId()),
+                "macro sees only stock and public camp type");
+        String prior = System.setProperty("myriad.playerViewMacro", "true");
+        try {
+            suite.check(observe(viewers.getFirst()).arena().neutral().isEmpty(), "strict player-view ablation");
+        } finally {
+            if (prior == null) System.clearProperty("myriad.playerViewMacro");
+            else System.setProperty("myriad.playerViewMacro", prior);
+        }
         LivingEntity monster = (LivingEntity) level.getEntity(known.entityId());
         MonsterManager.onDeath(monster, killer);
         monster.discard();
         long deadline = crab(killer).respawnAtTick();
         suite.check(deadline > first, "killer sees the timer");
         for (var viewer : viewers) suite.check(hidden.equals(crab(viewer)), "hidden crab death changes no map cue");
+        suite.clock(first + 20);
+        var restock = observe(viewers.getFirst()).arena().neutral().get(hidden.spawnPointId());
+        suite.check(restock != null && restock.ready() >= deadline && restock.ready() < deadline + 20
+                && crab(viewers.getFirst()).equals(hidden), "offscreen stock never yields a map target");
         viewers.getFirst().setPos(Vec3.atBottomCenterOf(camp).add(0, 0, -5));
-        suite.clock((first / 20 + 1) * 20);
+        suite.clock((first / 20 + 2) * 20);
         MonsterManager.tick(level);
         suite.check(crab(viewers.getLast()).respawnAtTick() == deadline, "scouting the timer informs teammates");
     }

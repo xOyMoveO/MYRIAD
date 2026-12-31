@@ -246,7 +246,7 @@ def evaluate(args):
     sections = {
         "roster": {
             "state": "partial" if unmodeled else "available", "coverage": count,
-            "summary": f"{len(roles)} 名角色，{branches} 套终局分支，{n} 条离线轨迹。"
+            "summary": f"{len(roles)} 名角色，{branches} 套终局分支，{n} 条离线轨迹，含六类子原型跨定位六维对照。"
                        f"其中 {count['rolesWithGaps']} 名角色仍有未覆盖的效果或条件。"
                        + (roster["warnings"][0] if unmodeled else ""),
             "notes": [f'另列 {count["conditionCases"]} 条特定条件轨迹和 {count["multiTargetGroups"]} 组多目标对照。'

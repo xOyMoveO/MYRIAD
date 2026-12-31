@@ -20,9 +20,11 @@ public final class CovenantShelterSkill extends AbilitySkill {
     public static final int RECAST_SHIELD_TICKS = 60;
     public static final double SELF_RETREAT_RANGE = 6.0;
     public static final int SELF_RETREAT_TICKS = 8;
+    public static final float SELF_SHIELD_RATIO = .65f;
+    public static final float RECAST_SHIELD_RATIO = .65f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 157.5f, 58.5f, 0.4875f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 140f, 48f, 0.42f);
 
     public CovenantShelterSkill(Definition definition) {
         super(definition);
@@ -38,7 +40,9 @@ public final class CovenantShelterSkill extends AbilitySkill {
                 "recastSeconds", RECAST_WINDOW_TICKS / 20.0,
                 "pullSeconds", CovenantLink.PULL_TICKS / 20.0,
                 "recastShieldSeconds", RECAST_SHIELD_TICKS / 20.0,
-                "retreatRange", SELF_RETREAT_RANGE);
+                "retreatRange", SELF_RETREAT_RANGE,
+                "selfShieldPercent", Math.round(100 * SELF_SHIELD_RATIO),
+                "recastShieldPercent", Math.round(100 * RECAST_SHIELD_RATIO));
     }
 
     @Override
@@ -59,7 +63,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
 
         float amount = SHIELD.value(c);
         for (ServerPlayer ally : recipients) {
-            c.shield(ally, amount, SHIELD_TICKS);
+            c.shield(ally, amount * (ally == c.player ? SELF_SHIELD_RATIO : 1f), SHIELD_TICKS);
             c.slow(ally, -HASTE, HASTE_TICKS);
         }
 
@@ -67,7 +71,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
             AbilityVisuals.field(c, linked.position(), ALLY_RANGE, 24);
         }
 
-        CovenantLink.openRescueWindow(c.player, RECAST_WINDOW_TICKS, amount, RECAST_SHIELD_TICKS);
+        CovenantLink.openRescueWindow(c.player, RECAST_WINDOW_TICKS, amount * RECAST_SHIELD_RATIO, RECAST_SHIELD_TICKS);
     }
 
     @Override
@@ -93,8 +97,7 @@ public final class CovenantShelterSkill extends AbilitySkill {
             return;
         }
         // 单人或无可用契约队友：向面朝方向 6 格云光滑撤并刷新 3 秒护盾
-        CovenantLink.consumeRescueWindow(c.player);
-        float amount = SHIELD.value(c);
+        float amount = CovenantLink.consumeRescueWindow(c.player) * SELF_SHIELD_RATIO;
         c.shield(c.player, amount, RECAST_SHIELD_TICKS);
         AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, c.player, .75, SpiritCues.REFRESH, 10);
         WarSpiritHandCues.follow(c);

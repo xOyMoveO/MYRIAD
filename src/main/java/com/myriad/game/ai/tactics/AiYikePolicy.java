@@ -71,12 +71,16 @@ final class AiYikePolicy extends AiHeroPolicy {
                     && target.lastKnownVel.dot(self.pos().subtract(target.lastKnownPos)) > .7;
             boolean protectedLine = !danger && !incoming && self.hpRatio() > .45 && c.distance() > 7
                     && (!closing || c.alliedFollowUp(target.lastKnownPos));
-            if (c.ultimateB() && !deployed && protectedLine && !finishing && (grouped > 1 || pinned)
+            // An observed release plus allied pressure can buy the prism/beam setup.
+            // The cast still needs a stable shot and the mana for both steps.
+            boolean opening = protectedLine && target.recentOpening(c.now())
+                    && c.alliedFollowUp(target.lastKnownPos) && target.lastKnownVel.horizontalDistanceSqr() < .035;
+            if (c.ultimateB() && !deployed && protectedLine && !finishing && (grouped > 1 || pinned || opening)
                     && c.distance() < RefractionDenial.RANGE && c.ready(1) && c.ready(3)
                     && self.mana() >= FirstGroupSkills.node("yike", 3).manaCost(self.skillLevels()[1])
                             + FirstGroupSkills.node("yike", 7).manaCost(self.skillLevels()[3])
                     && firingPrism(c) == null) return prism(c);
-            if (!deployed && c.ready(3) && protectedLine && (finishing || grouped > 1 || pinned)) {
+            if (!deployed && c.ready(3) && protectedLine && (finishing || grouped > 1 || pinned || opening)) {
                 if (!c.ultimateB() && c.distance() < DistantBombardment.RANGE) {
                     return aim(3, within(c, impact(c, 12), DistantBombardment.RANGE - .4));
                 }

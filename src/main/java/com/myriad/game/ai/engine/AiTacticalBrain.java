@@ -32,6 +32,10 @@ public final class AiTacticalBrain implements AiSeatController {
         /** The same revision as this seat's active movement goal. */
         default AiTeamCoordinator.TeamPlan teamPlan() { return AiTeamCoordinator.TeamPlan.EMPTY; }
 
+        default boolean interact(AiObservation obs, AiHeroPlayer player, AiActionGateway actions, long now) {
+            return false;
+        }
+
         default boolean stopRecall(AiObservation obs) { return false; }
 
         default boolean isRecoveringToFountain() {
@@ -53,6 +57,7 @@ public final class AiTacticalBrain implements AiSeatController {
         default boolean isAmbushing() { return false; }
         default boolean scoutingCamp() { return false; }
         default boolean holdingBrush() { return false; }
+        default boolean holdingCorner() { return false; }
         default Vec3 brushWatchPoint() { return null; }
 
         default void reset() {}
@@ -236,6 +241,11 @@ public final class AiTacticalBrain implements AiSeatController {
                     return;
                 }
             }
+            if (macroAdvisor != null && macroAdvisor.interact(effectiveObs, player, actions, gameTime)) {
+                motion.submitMove(AiMotionController.MoveInput.NONE, gameTime);
+                legitimatelyWaiting = true;
+                return;
+            }
             // Safety and urgent peel still win. Do not let routine farm attacks, a ward
             // or a delayed blind cast break a deliberately concealed approach or escape.
             // An unknown camp grants movement to its lookout only. Keep a remote
@@ -258,7 +268,7 @@ public final class AiTacticalBrain implements AiSeatController {
             if (combatOverride == null) combatOverride = HeroCombatPlugin.AimAndMoveOverride.NONE;
 
             boolean avoidTowers = conceal || !cachedMicro.allowTowerDive();
-            boolean holding = approach && macroAdvisor.holdingBrush();
+            boolean holding = approach && (macroAdvisor.holdingBrush() || macroAdvisor.holdingCorner());
             Vec3 moveGoal = approach || cachedMicro.moveGoal() == null ? cachedMacroGoal : cachedMicro.moveGoal();
             if (holding) moveGoal = player.position();
             boolean retreating = cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
@@ -288,7 +298,7 @@ public final class AiTacticalBrain implements AiSeatController {
             }
             if (conceal) {
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
-                Vec3 watch = holding && dodge == null ? macroAdvisor.brushWatchPoint() : null;
+                Vec3 watch = approach && dodge == null ? macroAdvisor.brushWatchPoint() : null;
                 if (watch != null) {
                     var look = directAimAngles(player.getEyePosition(), watch.add(0, 1, 0));
                     motion.submitAim(look.yaw(), look.pitch(), reactionBuffer.profile().maxTurnDegPerTick(), gameTime);

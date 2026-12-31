@@ -28,7 +28,7 @@ public final class WinterBastionSkill extends AbilitySkill {
     }
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 95, 36, .45f);
+            AbilityDamageFormula.spellPower(MAGIC, 75, 26, .35f);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE);

@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "yinzhe.zero_preparation",
+  "scenarioVersion": 1,
+  "baselineCommit": "b944c6cd",
+  "role": "yinzhe",
+  "applicableBuilds": "all_terminal_combinations",
+  "category": "zero_preparation",
+  "status": "candidate_l3_partial",
+  "startState": {
+    "distance": 2.8,
+    "purchases": {
+      "strength": 5,
+      "speed": 2,
+      "cooldown": 2
+    }
+  },
+  "opponentCondition": [
+    "solo",
+    "ally_cc"
+  ],
+  "windows": [
+    "burst",
+    "sustained"
+  ],
+  "delayProfile": [
+    "human_default",
+    "zero_extra_delay"
+  ],
+  "basicAttack": {
+    "range": 3.0,
+    "source": "src/main/java/com/myriad/character/skills/yinzhe/GuState.java"
+  },
+  "skills": {
+    "yinzhe_shisui": {
+      "source": "src/main/java/com/myriad/character/skills/yinzhe/YinzheRework.java",
+      "range": 4.0,
+      "prepayWindup": "commit_windup",
+      "events": [
+        {
+          "kind": "yinzhe_sweep",
+          "at": 0
+        }
+      ]
+    },
+    "yinzhe_yugu": {
+      "source": "src/main/java/com/myriad/character/skills/yinzhe/YinzheRework.java",
+      "range": 7.0,
+      "events": [
+        {
+          "kind": "yinzhe_drain",
+          "at": 2,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "yinzhe_guxing": {
+      "source": "src/main/java/com/myriad/character/skills/yinzhe/YinzheRework.java",
+      "range": 7.0,
+      "events": [
+        {
+          "kind": "yinzhe_leap",
+          "at": 3,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "yinzhe_tuike": {
+      "source": "src/main/java/com/myriad/character/skills/yinzhe/YinzheRework.java",
+      "events": [
+        {
+          "kind": "yinzhe_molt",
+          "at": 0
+        }
+      ]
+    },
+    "yinzhe_shixin": {
+      "source": "src/main/java/com/myriad/character/skills/yinzhe/YinzheRework.java",
+      "range": 7.0,
+      "prepayWindup": "commit_windup",
+      "events": [
+        {
+          "kind": "yinzhe_heart",
+          "at": 0
+        }
+      ]
+    },
+    "yinzhe_chaozong": {
+      "source": "src/main/java/com/myriad/character/skills/yinzhe/YinzheRework.java",
+      "prepayWindup": "commit_windup",
+      "events": [
+        {
+          "kind": "yinzhe_hive",
+          "at": 0
+        }
+      ]
+    }
+  },
+  "execution": {
+    "type": "apl",
+    "steps": [
+      {
+        "action": "recast",
+        "skill": "q"
+      },
+      {
+        "action": "recast",
+        "skill": "e"
+      },
+      {
+        "action": "cast",
+        "skill": "q",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "e",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "r",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "w",
+        "judgment": true
+      },
+      {
+        "action": "basic_attack"
+      },
+      {
+        "action": "wait_until"
+      }
+    ]
+  },
+  "coverageGaps": {
+    "yinzhe_shigu": {
+      "axes": [
+        "damage",
+        "support"
+      ],
+      "reason": "单目标轨计入 4 击额外叠毒与母蛊普攻魔伤；入髓减疗效果在目标无外援回血时不显现。"
+    },
+    "yinzhe_zimu": {
+      "axes": [
+        "damage",
+        "support"
+      ],
+      "reason": "子母连心 3 名母蛊向周围传播 2 层毒及多宿主同时毒发回血依赖多目标团战场景，单目标轨只体现 15 层母蛊 0.8 系数。"
+    },
+    "yinzhe_yugu": {
+      "axes": [
+        "control",
+        "support"
+      ],
+      "reason": "常规轨执行轻按抽取治疗；长按 0.35 秒拉回 10 层目标与潜行转移母蛊见服务端专项 myriad:yinzhe_gu。"
+    },
+    "yinzhe_shixin": {
+      "axes": [
+        "damage",
+        "support"
+      ],
+      "reason": "引爆满层后孵化的战斗蛊虫后续 AI 追咬伤害未在离线轨展开，详见 myriad:yinzhe_gu。"
+    }
+  },
+  "scripted": [
+    {
+      "scenarioId": "yinzhe.mature_host_detonate",
+      "scenarioVersion": 1,
+      "category": "burst_detonate",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "yinzhe_shigu",
+        "yinzhe_guxing",
+        "yinzhe_shixin"
+      ],
+      "startState": {
+        "distance": 3.0,
+        "conditions": {
+          "yinzheVenom": 15
+        },
+        "preconditions": [
+          "目标已叠满 15 层母蛊寄生，先扑击压血线接二段追扑与蚀髓，再以万蛊噬心引爆已损生命斩杀。"
+        ]
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 120
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "e"
+          },
+          {
+            "action": "recast",
+            "skill": "e"
+          },
+          {
+            "action": "cast",
+            "skill": "q",
+            "judgment": true
+          },
+          {
+            "action": "recast",
+            "skill": "q"
+          },
+          {
+            "action": "cast",
+            "skill": "r",
+            "judgment": true
+          },
+          {
+            "action": "basic_attack"
+          }
+        ]
+      }
+    }
+  ]
+}

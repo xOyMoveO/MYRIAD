@@ -33,9 +33,15 @@ final class AiInvasion {
     private long checkAt;
     private double approach;
     private double support;
-    private boolean adjusted;
+    private int approaches;
     private String reason = "start";
     String reason() { return reason; }
+
+    void releaseProposal() {
+        deadline = 0;
+        lastConfirmed = 0;
+        approaches = 0;
+    }
 
     long deadline() { return deadline; }
 
@@ -112,10 +118,8 @@ final class AiInvasion {
                     }
                 }
             }
-            // A short visible denial can replace a longer proposed own clear,
-            // but never pull back someone who already left on a different job.
-            if (owner != null && (ordinary.junglerCampPos() == null
-                    || ordinary.junglerId().equals(owner.id()) && best < owner.pos().distanceTo(ordinary.junglerCampPos()))) {
+            // Price this candidate against own clears in the joint search.
+            if (owner != null) {
                 reason = choice.alive() ? "send_edge_clear" : "send_edge_scout";
                 deadline = now + 12 * 20;
                 lastConfirmed = 0;
@@ -156,8 +160,9 @@ final class AiInvasion {
                     var point = prior.junglerCampPos();
                     boolean arrived = taker.pos().distanceToSqr(point) <= 2.5 * 2.5;
                     if (!arrived || camp.unscouted()) lookout = point;
-                    if (arrived && camp.unscouted() && !adjusted && deadline - now >= 30) {
-                        adjusted = true;
+                    if (arrived && camp.unscouted() && approaches < 2 && deadline - now >= 30) {
+                        // A first angle can still be screened by a ridge. Never extend the lease.
+                        approaches++;
                         var nearer = AiRouteEstimate.closerLookout(obs, taker.pos(), camp.pos(), deadline - now);
                         if (nearer != null) lookout = nearer;
                     }
@@ -214,6 +219,10 @@ final class AiInvasion {
                 if (walk > (hard ? 55 : watch == null ? 43 : 50)) continue;
                 double cost = walk + (watch == null ? 0 : 35) + 3 * AiTeamCoordinator.roamRank(candidate.role())
                         + 12 * (1 - candidate.hpRatio()) + AiRouteEstimate.returnToLane(obs, camp.pos()) * .5;
+                // Allow a second approach in the six-second scouting budget. A distant
+                // angle leaves less room to correct for a screening ridge or brush.
+                if (watch != null && AiArenaNavGrid.active() != null)
+                    cost += 4 * Math.max(0, watch.distanceTo(camp.marker()) - AiRouteEstimate.SURVEY_GAP);
                 // Rank viable trips against staying in shared wave range. Denial is
                 // discounted until confirmed. Never use a hidden generation to price a camp.
                 var monster = MonsterType.byId(camp.typeId());
@@ -252,7 +261,7 @@ final class AiInvasion {
             }
         }
         deadline = now + (lookout == null ? 14 : 6) * 20;
-        adjusted = false;
+        approaches = 0;
         lastConfirmed = lookout == null ? now : 0;
         confirmedGap = chosen.pos().distanceTo(site.marker());
         checkAt = 0;
@@ -481,7 +490,7 @@ final class AiInvasion {
 
     /** Reject a visibly cut approach or exit before asking navigation to commit.
      * This checks the exposed corridor, not a guarantee of a traversable path. */
-    private static boolean passage(AiObservation obs, Vec3 from, Vec3 to) {
+    static boolean passage(AiObservation obs, Vec3 from, Vec3 to) {
         if (AiArenaNavGrid.segmentHitsHostileBarrier(from, to, obs, .5)) return false;
         for (int i = 1; i < 4; i++) {
             Vec3 point = from.lerp(to, i * .25);
@@ -491,7 +500,7 @@ final class AiInvasion {
         return true;
     }
 
-    private static boolean open(AiObservation obs, Vec3 at, double clearance) {
+    static boolean open(AiObservation obs, Vec3 at, double clearance) {
         return !AiTerritorySafety.isInEnemyFountainZone(obs, at, 4)
                 && !AiTerritorySafety.isBehindFrontEnemyTower(obs, at, AiTerritorySafety.BEHIND_FRONT_TOWER_STRICT_MARGIN)
                 && !AiTerritorySafety.isInsideEnemyDefenseRange(obs, at, 3)

@@ -11,7 +11,10 @@ from chixiao_calibration import ChixiaoReplayMixin
 from combo_calibration import Replay
 from fenjue_calibration import FenjueReplayMixin
 from formation_calibration import FormationReplay
+from huzuo_calibration import HuzuoReplay
+from jie_calibration import JieReplay
 from mage_support_calibration import QingluoReplay, XuanchenReplayMixin, YunshengReplayMixin
+from qinuo_calibration import QinuoReplay
 from rivet_calibration import RivetReplay
 from shuo_calibration import ShuoReplayMixin
 from sulan_calibration import SulanReplayMixin
@@ -19,6 +22,7 @@ from sword_frost_calibration import SwordFrostReplayMixin
 from tianxing_calibration import TianxingReplayMixin
 from yike_calibration import YikeReplayMixin
 from yingxiao_calibration import YingxiaoReplay
+from yinzhe_calibration import YinzheReplay
 
 
 class ChixiaoReplay(ChixiaoReplayMixin, Replay):
@@ -63,10 +67,13 @@ ROSTER = {
     "chixiao": ("赤霄", "重装前排", ChixiaoReplay),
     "fenjue": ("焚诀", "重装前排", FenjueReplay),
     "hanze": ("寒泽", "阵地／爆发法师", SwordFrostReplay),
+    "huzuo": ("诡戏双生", "刺客", HuzuoReplay),
+    "jie": ("界", "刺客", JieReplay),
     "keheng": ("刻衡", "灵巧战士", Replay),
     "lingyuan": ("凌渊", "阵地／爆发法师", SwordFrostReplay),
     "luoxia": ("落霞", "持续射手", Replay),
     "qingluo": ("青萝", "守护／增益辅助", QingluoReplay),
+    "qinuo": ("奇诺", "持续射手", QinuoReplay),
     "rivet": ("铆钉", "重装前排", RivetReplay),
     "shuo": ("朔", "灵巧战士", ShuoReplay),
     "sulan": ("素岚", "灵巧战士", SulanReplay),
@@ -74,6 +81,7 @@ ROSTER = {
     "xuanchen": ("墨尘", "阵地／爆发法师", XuanchenReplay),
     "yike": ("伊珂", "阵地／爆发法师", YikeReplay),
     "yingxiao": ("夜影", "刺客", YingxiaoReplay),
+    "yinzhe": ("殷蛰", "灵巧战士", YinzheReplay),
     "yunsheng": ("云笙", "守护／增益辅助", YunshengReplay),
 }
 

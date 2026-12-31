@@ -1,4 +1,4 @@
-"""Standalone math checks and, when exported, the exact 16-hero snapshot replay."""
+"""Standalone math checks and, when exported, the exact 20-hero snapshot replay."""
 
 import csv
 from itertools import product
@@ -86,8 +86,9 @@ class SnapshotReplayTest(unittest.TestCase):
         expected = set(product(("early", "middle", "terminal"), ("zero", "budget"),
                                ("".join(code) for code in product("AB", repeat=3)),
                                ("solo", "ally_cc"), ("human_default", "zero_extra_delay")))
-        self.assertEqual(len(ROSTER), 16)
+        self.assertEqual(len(ROSTER), 20)
         self.assertEqual(set(self.report["roles"]), set(ROSTER))
+        self.assertEqual(self.report["snapshot"]["unmodeledRoles"], [])
         for hero, role in self.report["roles"].items():
             with self.subTest(hero=hero):
                 self.assertEqual(len(role["levelStats"]), 20)
@@ -176,6 +177,20 @@ class SnapshotReplayTest(unittest.TestCase):
         self.assertTrue(any(e["event"] == "wind_eye" for e in trace("sulan")))
         self.assertTrue(any(e["event"] == "position" for e in trace("luoxia")))
         self.assertTrue(any(c["mobilityBlocks"] > 0 for c in roster.focus_cases(self.report["roles"]["rivet"])))
+        # Verify the four newly modeled roles trigger their signature combo mechanics.
+        self.assertTrue(any(e.get("skill") == "jie_gouyue" and e["event"] == "recast" for e in trace("jie")))
+        self.assertTrue(any(c["effectiveSupportHp"] > 0 for c in roster.focus_cases(self.report["roles"]["qinuo"])))
+        self.assertTrue(any(e.get("skill") == "yinzhe_shigu" and e["event"] == "hit" for e in trace("yinzhe")))
+        self.assertTrue(any(e.get("skill") == "huzuo_duet" and e["event"] == "hit" for e in trace("huzuo")))
+        # Verify cross-archetype summary covers all 6 archetypes and all 20 roles.
+        cross = self.report["crossArchetype"]
+        self.assertEqual(len(cross["roles"]), 20)
+        self.assertEqual(len(cross["archetypes"]), 6)
+        self.assertTrue(all(item["count"] >= 2 for item in cross["archetypes"]))
+        for row in cross["roles"].values():
+            for axis in cross["axes"]:
+                pct = row["percentiles"][axis["key"]]
+                self.assertTrue(0.0 <= pct <= 100.0)
 
     def test_conditional_payoffs_stay_out_of_the_unprepared_envelope(self):
         probes = self.report["conditionProbes"]
@@ -215,10 +230,12 @@ class SnapshotReplayTest(unittest.TestCase):
             roster.write_reports(self.report, path)
             with (path / "roster.csv").open(encoding="utf-8-sig") as file:
                 count = sum(1 for _ in csv.DictReader(file))
-            self.assertEqual(count, 3072)
+            self.assertEqual(count, 3840)
             self.assertEqual(json.loads((path / "roster.json").read_text(encoding="utf-8"))["scenarioSha256"],
                              roster.scenario_digest())
-            self.assertIn("终局", (path / "roster.md").read_text(encoding="utf-8"))
+            md = (path / "roster.md").read_text(encoding="utf-8")
+            self.assertIn("终局", md)
+            self.assertIn("跨定位横向总览", md)
             self.assertIn('id="report"', (path / "roster.html").read_text(encoding="utf-8"))
 
 

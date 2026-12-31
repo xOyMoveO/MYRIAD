@@ -21,15 +21,16 @@ public final class SpiritTetherSkill extends AbilitySkill {
     public static final double RANGE = 12.0;
     public static final double MIRROR_RANGE = 10.0;
     public static final int TETHER_TICKS = 40;
-    public static final int ROOT_TICKS = 12;
-    public static final int RESONANT_END_ROOT_TICKS = 18;
-    public static final float MIRROR_DAMAGE_RATIO = 0.60f;
-    public static final float BEACON_ECHO_RATIO = 0.35f;
-    public static final float SLOW = 0.30f;
+    public static final int ROOT_TICKS = 10;
+    public static final int RESONANT_END_ROOT_TICKS = 14;
+    public static final float MIRROR_DAMAGE_RATIO = 0.50f;
+    public static final float ARTIFICIAL_MIRROR_DAMAGE_RATIO = 0.30f;
+    public static final float BEACON_ECHO_RATIO = 0.30f;
+    public static final float SLOW = 0.25f;
     public static final int SLOW_TICKS = 30;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 35, 14, 0.28f).segment("skill.myriad.damage.segment.tether", 2);
+            AbilityDamageFormula.spellPower(MAGIC, 30, 12, 0.23f).segment("skill.myriad.damage.segment.tether", 2);
 
     public SpiritTetherSkill(Definition definition) {
         super(definition);
@@ -44,6 +45,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                 "rootSeconds", ROOT_TICKS / 20.0,
                 "resonantRootSeconds", RESONANT_END_ROOT_TICKS / 20.0,
                 "mirrorDamagePercent", Math.round(100 * MIRROR_DAMAGE_RATIO),
+                "artificialMirrorDamagePercent", Math.round(100 * ARTIFICIAL_MIRROR_DAMAGE_RATIO),
                 "tempBellSeconds", CovenantLink.TEMP_BELL_TICKS / 20.0,
                 "slowPercent", Math.round(100 * SLOW),
                 "slowSeconds", SLOW_TICKS / 20.0);
@@ -89,11 +91,13 @@ public final class SpiritTetherSkill extends AbilitySkill {
 
         if (mirrorTarget != null) {
             LivingEntity mt = mirrorTarget;
+            boolean artificial = secondary.type() != CovenantLink.SecondaryType.ALLY;
+            float mirrorRatio = artificial ? ARTIFICIAL_MIRROR_DAMAGE_RATIO : MIRROR_DAMAGE_RATIO;
             SpiritCues.start(c, secondary.position().add(0, .8, 0), mt.getBoundingBox().getCenter(),
                     SpiritCues.MIRROR, secondary.ally());
-            c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
+            c.damage(mt, DAMAGE.value(c) * mirrorRatio, DAMAGE.kind(), false);
             thread(c, secondary.position().add(0, 0.8, 0), mt, 0);
-            CovenantLink.recordHit(c, mt, CovenantLink.SourceKind.MIRROR);
+            CovenantLink.recordHit(c, mt, artificial ? CovenantLink.SourceKind.ARTIFICIAL_MIRROR : CovenantLink.SourceKind.MIRROR);
 
             ServerPlayer anchorAlly = secondary.ally();
             Vec3 fixedOrigin = secondary.position();
@@ -109,7 +113,7 @@ public final class SpiritTetherSkill extends AbilitySkill {
                     if (a > 0 && a % 5 == 0) thread(c, origin.add(0, 0.8, 0), mt, a);
                     return true;
                 }
-                c.damage(mt, DAMAGE.value(c) * MIRROR_DAMAGE_RATIO, DAMAGE.kind(), false);
+                c.damage(mt, DAMAGE.value(c) * mirrorRatio, DAMAGE.kind(), false);
                 if (dualLocked && mt == primary) {
                     if (!resonantEndApplied[0]) {
                         resonantEndApplied[0] = true;

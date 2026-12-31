@@ -134,6 +134,9 @@ public final class AiTeamSignalCoordinator {
                 }
                 return new SignalResponse(true, false, withdrawalTarget, null, true, chosen.kind());
             }
+            // Reserve a human request for the first useful responder. Each extra seat needs a reason
+            // (a nearby enemy or an exposed objective), never just the presence of the same ping.
+            if (!needed(obs, chosen, now)) return SignalResponse.NONE;
             return new SignalResponse(true, false,
                     AiTerritorySafety.clampGoalToSafeTerritory(obs, chosen.position(), false), null,
                     false, chosen.kind());
@@ -144,6 +147,22 @@ public final class AiTeamSignalCoordinator {
                 ? TeamSignalKind.DANGER
                 : null;
         return new SignalResponse(false, false, null, refuseReply, false, null);
+    }
+
+    private static boolean needed(AiObservation obs, AiObservation.SignalView signal, long now) {
+        var self = obs.self();
+        if (AiMatchRuntime.seat(signal.senderId()) == null) return true;
+        int arrival = AiArrival.ticks(obs, self.pos(), self.role(), signal.position());
+        if (arrival > signal.remainingTicks() - Math.max(0, now - obs.tick()) || self.hpRatio() < .35) return false;
+        int earlier = 0;
+        for (var ally : obs.allies()) {
+            var seat = AiMatchRuntime.seat(ally.id());
+            if (seat == null || !seat.isAi() || !ally.alive() || ally.immobilized() || ally.hpRatio() < .35) continue;
+            int eta = AiArrival.ticks(obs, ally.pos(), ally.role(), signal.position());
+            if (eta < arrival || eta == arrival && ally.id().compareTo(self.playerId()) < 0) earlier++;
+        }
+        int opponents = AiTeamCoordinator.countNearbyActiveEnemies(obs, signal.position(), 18);
+        return earlier < Math.max(1, opponents);
     }
 
     private static boolean isWarning(TeamSignalKind kind) {

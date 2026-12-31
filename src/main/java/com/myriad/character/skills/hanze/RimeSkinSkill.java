@@ -15,17 +15,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
-/** P-B: 凝霜甲 — freeze hero or shatter grants 3.5s shield (6s ICD); taking hero hits while shielded slows 25% & +1 Frost (2.5s ICD). */
+/** P-B: 凝霜甲 — freeze hero or shatter grants 3s shield (8s ICD); taking hero hits while shielded slows 25% & +1 Frost (4s ICD). */
 public final class RimeSkinSkill extends AbilitySkill {
-    public static final int COOLDOWN_TICKS = 120;
-    public static final int SHIELD_TICKS = 70;
-    public static final int RETALIATE_ICD_TICKS = 50;
+    public static final int COOLDOWN_TICKS = 160;
+    public static final int SHIELD_TICKS = 60;
+    public static final int RETALIATE_ICD_TICKS = 80;
     public static final int SLOW_TICKS = 30;
     public static final float SLOW = .25f;
     public static final String CD_BUFF = "g2_hanze_pb_cd";
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 75, 26, .40f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 60, 16, .25f);
 
     @Override public List<SupportAmount> supportAmounts() {
         return List.of(SHIELD);

@@ -39,14 +39,16 @@ import java.util.UUID;
 
 /**
  * 灵契·云笙核心战场引擎：灵契双源（18 格激活 / 超距暂休 / 铃台兜底）、
- * 双铃共振（1.0s 双源命中爆伤 + 0.85s 沉默 + 5s 沉默免疫转减速）、
+ * 双铃共振（1.0s 双源命中爆伤 + 0.7s 沉默 + 5s 沉默免疫转减速）、
  * U-B 0.4s 云光同舟牵引与 HUD 状态同步。
  */
 public final class CovenantLink {
     public static final double LINK_RANGE = 18.0;
     public static final double BEACON_ECHO_RANGE = 12.0;
     public static final int RESONANCE_WINDOW_TICKS = 20;
-    public static final int SILENCE_TICKS = 17;
+    public static final int SILENCE_TICKS = 14;
+    public static final int ARTIFICIAL_SILENCE_TICKS = 8;
+    public static final float ARTIFICIAL_RESONANCE_RATIO = .5f;
     public static final int SILENCE_IMMUNE_TICKS = 100;
     public static final float IMMUNE_SLOW = 0.30f;
     public static final int IMMUNE_SLOW_TICKS = 20;
@@ -55,9 +57,9 @@ public final class CovenantLink {
     public static final int PULL_TICKS = 8;
     public static final double PULL_ARRIVAL_DISTANCE = 1.5;
 
-    public static final float RESONANCE_BASE_DAMAGE = 45.0f;
-    public static final float RESONANCE_LEVEL_GROWTH = 4.0f;
-    public static final float RESONANCE_SPELL_SCALE = 0.35f;
+    public static final float RESONANCE_BASE_DAMAGE = 40.0f;
+    public static final float RESONANCE_LEVEL_GROWTH = 3.5f;
+    public static final float RESONANCE_SPELL_SCALE = 0.30f;
 
     public static final String BUFF_STATE = "g2_yunsheng_covenant_state";
     public static final String BUFF_TEMP = "g2_yunsheng_temp_bell";
@@ -69,7 +71,8 @@ public final class CovenantLink {
     public static final int STATE_DORMANT = 2;
     public static final int STATE_BELL_READY = 3;
 
-    public enum SourceKind { SELF, MIRROR }
+    /** MIRROR includes a real covenant ally and the third-corner echo it enables. */
+    public enum SourceKind { SELF, MIRROR, ARTIFICIAL_MIRROR }
 
     public enum SecondaryType { ALLY, BEACON, TEMP_BELL }
 
@@ -78,6 +81,7 @@ public final class CovenantLink {
     private static final class HitRecord {
         long lastSelfHit = Long.MIN_VALUE / 4;
         long lastMirrorHit = Long.MIN_VALUE / 4;
+        boolean artificialMirror;
         long silenceImmuneUntil = Long.MIN_VALUE / 4;
     }
 
@@ -276,19 +280,20 @@ public final class CovenantLink {
             rec.lastSelfHit = now;
         } else {
             rec.lastMirrorHit = now;
+            rec.artificialMirror = source == SourceKind.ARTIFICIAL_MIRROR;
         }
         if (Math.abs(rec.lastSelfHit - rec.lastMirrorHit) <= RESONANCE_WINDOW_TICKS
                 && now - Math.min(rec.lastSelfHit, rec.lastMirrorHit) <= RESONANCE_WINDOW_TICKS) {
             rec.lastSelfHit = Long.MIN_VALUE / 4;
             rec.lastMirrorHit = Long.MIN_VALUE / 4;
-            triggerDualResonance(cast, enemy);
+            triggerDualResonance(cast, enemy, rec.artificialMirror);
             return true;
         }
         return false;
     }
 
-    /** 统一结算「双铃共振」：玉铃爆伤 + 0.85s 沉默（5s 沉默免疫窗内转 1.0s 30% 减速）+ 被动回调。 */
-    public static void triggerDualResonance(Cast cast, LivingEntity enemy) {
+    /** 统一结算「双铃共振」：真实契友完整爆伤与 0.7s 沉默；人工镜像半伤与 0.4s 沉默（5s 沉默免疫窗内转 1.0s 30% 减速）+ 被动回调。 */
+    public static void triggerDualResonance(Cast cast, LivingEntity enemy, boolean artificialMirror) {
         if (enemy == null || !enemy.isAlive() || !SkillTargets.enemy(cast.player, enemy)) return;
         State s = state(cast.player);
         long now = cast.now();
@@ -297,13 +302,14 @@ public final class CovenantLink {
         int level = Math.max(1, cast.data.getLevel());
         float damage = RESONANCE_BASE_DAMAGE + RESONANCE_LEVEL_GROWTH * (level - 1)
                 + RESONANCE_SPELL_SCALE * cast.totalSpellPower;
-        cast.damage(enemy, damage, DamageCalc.Kind.MAGIC, false);
+        cast.damage(enemy, damage * (artificialMirror ? ARTIFICIAL_RESONANCE_RATIO : 1f), DamageCalc.Kind.MAGIC, false);
 
         boolean silence = now >= rec.silenceImmuneUntil;
         if (silence) {
-            SilenceSystem.apply(enemy, SILENCE_TICKS);
+            int silenceTicks = artificialMirror ? ARTIFICIAL_SILENCE_TICKS : SILENCE_TICKS;
+            SilenceSystem.apply(enemy, silenceTicks);
             if (enemy instanceof ServerPlayer silenced) {
-                DeathRecaps.control(cast.player, silenced, cast.skill.getId(), 6, now, SILENCE_TICKS);
+                DeathRecaps.control(cast.player, silenced, cast.skill.getId(), 6, now, silenceTicks);
             }
             MatchAssists.controlled(cast.player, enemy);
             rec.silenceImmuneUntil = now + SILENCE_IMMUNE_TICKS;
@@ -319,10 +325,10 @@ public final class CovenantLink {
         com.myriad.network.payload.WeaponPosePayload.play(cast.player,
                 com.myriad.network.payload.WeaponPosePayload.Move.MARK_TICK, 5);
 
-        dispatchPassiveResonance(cast.player, enemy);
+        dispatchPassiveResonance(cast.player, enemy, artificialMirror);
     }
 
-    private static void dispatchPassiveResonance(ServerPlayer owner, LivingEntity enemy) {
+    private static void dispatchPassiveResonance(ServerPlayer owner, LivingEntity enemy, boolean artificialMirror) {
         PlayerData data = PlayerDataProvider.get(owner);
         AbilitySkill passive = FirstGroupSkills.selected(data.getCharacterId(), 0, data.getSkillLevels());
         if (passive == null || data.skillLevel(passive.getId()) <= 0) return;
@@ -330,7 +336,7 @@ public final class CovenantLink {
         if (passive instanceof SpiritEchoSkill echo) {
             echo.onDualResonance(passiveCast, enemy);
         } else if (passive instanceof SpiritChimeSkill chime) {
-            chime.onDualResonance(passiveCast, enemy);
+            chime.onDualResonance(passiveCast, enemy, artificialMirror);
         }
     }
 
@@ -374,13 +380,14 @@ public final class CovenantLink {
     }
 
     /** 消耗 U-B 二段窗口（单人撤步分支）。 */
-    public static void consumeRescueWindow(ServerPlayer owner) {
+    public static float consumeRescueWindow(ServerPlayer owner) {
         State s = STATES.get(owner.getUUID());
         if (s != null) {
             s.rescueUntil = 0;
             syncHud(owner, s, DuelClock.now(owner));
         }
         PlayerDataProvider.get(owner).setBuff(BUFF_UB_RECAST, 0);
+        return s != null ? s.rescueShieldAmount : 0f;
     }
 
     /** 在云笙身旁 1.5 格处寻找契约队友可站立的安全落点。 */
@@ -518,7 +525,7 @@ public final class CovenantLink {
             cleanseSlowAndRoot(owner);
             cleanseSlowAndRoot(ally);
             Cast shieldCast = AbilityRuntime.context(owner, pull.skill);
-            shieldCast.shield(owner, pull.shieldAmount, pull.shieldTicks);
+            shieldCast.shield(owner, pull.shieldAmount * CovenantShelterSkill.SELF_SHIELD_RATIO, pull.shieldTicks);
             shieldCast.shield(ally, pull.shieldAmount, pull.shieldTicks);
             AbilityVisuals.following(shieldCast, AbilityVfxGeometry.SEAL, owner, .74, SpiritCues.CLEANSE, 12);
             AbilityVisuals.following(shieldCast, AbilityVfxGeometry.SEAL, ally, .74, SpiritCues.CLEANSE, 12);

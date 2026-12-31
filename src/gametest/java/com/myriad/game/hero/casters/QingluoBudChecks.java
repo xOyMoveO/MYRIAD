@@ -525,6 +525,11 @@ public final class QingluoBudChecks {
                     if (age == 82) {
                         h.assertTrue(paGrowBud.isRipe(), "P-A ripens bud in 4s (80t): growth=" + paGrowBud.growth);
                         SpiritBuds.clear(a5Pa);
+                        a5Pa.setHealth(a5Pa.getMaxHealth() * .40f);
+                        SpiritBuds.Bud selfBud = SpiritBuds.spawn(a5Pa, o5, 100f);
+                        SpiritBuds.forceBloom(AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2)), selfBud);
+                        h.assertTrue(SpiritBuds.count(a5Pa) == 0, "P-A ripe bloom on low-health self cannot reseed");
+                        a5Pa.setHealth(a5Pa.getMaxHealth());
                         SpiritBuds.Bud rescueBud = SpiritBuds.spawn(a5Pa, o5.add(0, 0, 5), 100f);
                         a5PaAlly.setHealth(a5PaAlly.getMaxHealth() * 0.40f);
                         SpiritBuds.forceBloom(AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2)), rescueBud);

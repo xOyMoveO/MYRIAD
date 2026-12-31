@@ -21,7 +21,7 @@ public final class FrostStacksSkill extends AbilitySkill {
     public static final int BRITTLE_TICKS = FrostShatter.BRITTLE_TICKS;
 
     private static final AbilityDamageFormula SHATTER_BONUS =
-            AbilityDamageFormula.spellPower(MAGIC, 20, 10, .25f)
+            AbilityDamageFormula.spellPower(MAGIC, 12, 5, .15f)
                     .segment("skill.myriad.damage.segment.shatter", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

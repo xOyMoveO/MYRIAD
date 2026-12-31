@@ -1235,9 +1235,8 @@ public final class AiFairVisionAndMicroChecks {
                     new int[5], new int[]{1, 1, 1, 1, 1});
             var interceptObs = new AiObservation(12040L, selfMid, List.of(), List.of(),
                     List.of(enemyT1, enemyT3, behindMinion), List.of(deepEnemyCamp), List.of(), List.of(), List.of(), arenaFull);
-            var pickedCamp = com.myriad.game.ai.tactics.AiTeamCoordinator.findBestOwnSideCamp(
-                    interceptObs, Faction.GUARDIAN, selfMid.pos(), 10, 12040L, true);
-            suite.check(pickedCamp == null,
+            suite.check(!com.myriad.game.ai.tactics.AiTeamCoordinator.canScoutCamp(
+                    interceptObs, deepEnemyCamp, selfMid.pos(), 10),
                     "camp selector refuses deep enemy wing camp located behind alive enemy front tower");
             var macroIntercept = new com.myriad.game.ai.tactics.AiMacroPlanner(new com.myriad.game.ai.tactics.AiTeamSignalCoordinator());
             var interceptPlan = macroIntercept.evaluate(interceptObs, behindBuf,

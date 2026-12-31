@@ -14,6 +14,8 @@ import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.yike.RainbowShell;
+import com.myriad.character.skills.huzuo.TwinRules;
+import com.myriad.client.state.TwinClient;
 import com.myriad.character.skills.yike.YikeStance.ShotForm;
 import com.myriad.network.NetworkSetup.PlayerDataPayload;
 import com.myriad.registry.ModAttributes;
@@ -60,6 +62,25 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         if (rank == 0) return label("passive_offer", FirstGroupSkills.passiveRank(level));
         if (rank >= 5) return label("max", rank);
         return label("passive_next", rank, rank * 3 + 1);
+    }
+
+    /** Static mechanic rows use the same rank table as the live hover, excluding separately rendered formulas. */
+    static List<SkillTooltipDescriptions.MetricLine> previewStats(AbilitySkill skill, int rank) {
+        String id = skill.getId();
+        var fields = METRICS.getOrDefault(id, List.of());
+        var result = new ArrayList<SkillTooltipDescriptions.MetricLine>();
+        for (int index = 0; index < fields.size(); index++) {
+            var metric = fields.get(index);
+            if (metric.damage != null || metric.support != null || metric.values == null) continue;
+            var args = metric.values.stream()
+                    .map(values -> values.get(Math.clamp(rank - 1, 0, values.size() - 1))).toArray();
+            String key = "skill.myriad." + id + ".hover.stat" + index;
+            if (!Language.getInstance().has(key)) continue;
+            String primary = text(key, args);
+            result.add(new SkillTooltipDescriptions.MetricLine(SkillTooltipDescriptions.MetricKind.STAT,
+                    primary, metricGrowthSuffix(metric.values, rank, skill.maxRank())));
+        }
+        return List.copyOf(result);
     }
 
     public static SkillHoverDetails describe(AbilitySkill skill, PlayerDataPayload data) {
@@ -201,10 +222,20 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         };
     }
 
+    private static boolean currentWei(AbilitySkill skill, PlayerDataPayload data) {
+        var twin = TwinClient.view();
+        return skill.role().equals("huzuo") && skill.role().equals(data.characterId())
+                && twin != null && twin.body() == 1;
+    }
+
+    private static float manaCost(AbilitySkill skill, PlayerDataPayload data, int rank) {
+        return skill.role().equals("huzuo") ? TwinRules.cost(skill.index(), currentWei(skill, data)) : skill.manaCost(rank);
+    }
+
     private static String mana(AbilitySkill skill, PlayerDataPayload data,int rank,boolean preview) {
-        if (skill.manaCost(rank) == 0) return label("free");
-        String cost = label("mana", AbilityFormulaText.amount(skill.manaCost(rank)));
-        if (!preview && rank<skill.maxRank()) cost += " → " + AbilityFormulaText.amount(skill.manaCost(rank+1));
+        if (manaCost(skill, data, rank) == 0) return label("free");
+        String cost = label("mana", AbilityFormulaText.amount(manaCost(skill, data, rank)));
+        if (!preview && rank<skill.maxRank()) cost += " → " + AbilityFormulaText.amount(manaCost(skill, data, rank+1));
         if (data.training() && data.noMana()) return cost + " · " + label("train_mana");
         return cost;
     }
@@ -230,7 +261,9 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
     }
 
     private static int effectiveCooldown(AbilitySkill skill, PlayerDataPayload data, int rank) {
-        int ticks = skill instanceof RainbowShell shell ? shell.cooldownTicks(rank, false) : skill.getCooldownTicks(rank);
+        int ticks = currentWei(skill, data) && skill.index() >= 2 && skill.index() < 6
+                ? TwinRules.weiCooldown(skill.index(), Math.max(1, rank))
+                : skill instanceof RainbowShell shell ? shell.cooldownTicks(rank, false) : skill.getCooldownTicks(rank);
         if (skill.role().equals(data.characterId())) {
             double haste = AttributeSpecializations.skillHaste(data.buffs().getOrDefault("g1_attribute_cooldown", 0),
                     data.buffs().getOrDefault(AttributeSpecializations.COUNTER_PREFIX + "cooldown", 0));

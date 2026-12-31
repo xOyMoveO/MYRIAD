@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
  * <p>Architectural isolation rule: this record tree MUST NEVER hold any reference to {@code Entity},
  * {@code ServerPlayer}, {@code Level}, or {@code MinecraftServer}.
  *
- * <p>All difficulties receive the same observable facts. An enemy seen only by a teammate can
+ * <p>All difficulties use the same vision rules. An enemy seen only by a teammate can
  * inform a rotation while {@link EnemyHeroView#lineOfSight()} remains false for this shooter.
  * Reaction time, interpretation and execution belong to the consuming seat.
  */
@@ -113,7 +113,12 @@ public record AiObservation(
 
     /** Reticle/chain prompts depend on contact with a target. Release them with the observed frame. */
     public enum TwinQ { NONE, PULL, LEAP }
-    public record OwnerHints(int venomLayers, int venomAim, boolean venomJump, TwinQ twinQ, boolean rivetTowReachable) {
+    public record OwnerHints(int venomLayers, int venomAim, boolean venomJump, TwinQ twinQ, boolean rivetTowReachable,
+                             boolean fullDraw) {
+        public OwnerHints(int layers, int aim, boolean jump, TwinQ twin, boolean tow) {
+            this(layers, aim, jump, twin, tow, false);
+        }
+        static final OwnerHints ARCHER = new OwnerHints(0, 0, false, TwinQ.NONE, false, true);
         public static final OwnerHints NONE = new OwnerHints(0, 0, false, TwinQ.NONE, false);
         static final OwnerHints TOW = new OwnerHints(0, 0, false, TwinQ.NONE, true);
     }
@@ -386,7 +391,22 @@ public record AiObservation(
             float health, float maxHealth, float shield, int level,
             boolean alive, boolean visibleToTeam, boolean crowdControlled,
             boolean casting, boolean drawingBow, boolean recalling, boolean facingSelf,
-            boolean nearRiftCrab, boolean nearNeutralCamp, float combatPowerScore) {
+            boolean nearRiftCrab, boolean nearNeutralCamp, float combatPowerScore, int publicLead) {
+
+        /** A missing scoreboard report cannot authorize the hard-seat trade rules. */
+        public EnemyCue(UUID id, AiHeroPool.Role role, Vec3 pos, float health, float maxHealth, float shield,
+                        int level, boolean alive, boolean visibleToTeam, boolean crowdControlled,
+                        boolean casting, boolean drawingBow, boolean recalling, boolean facingSelf,
+                        boolean nearRiftCrab, boolean nearNeutralCamp, float combatPowerScore) {
+            this(id, role, pos, health, maxHealth, shield, level, alive, visibleToTeam, crowdControlled,
+                    casting, drawingBow, recalling, facingSelf, nearRiftCrab, nearNeutralCamp, combatPowerScore, -1);
+        }
+
+        public boolean dangerousFor(double levelOfDefender) {
+            return publicLead >= 0 && visibleToTeam && alive
+                    && (level >= levelOfDefender + 2 || publicLead >= 4 && level >= levelOfDefender - 1
+                    || publicLead >= 2 && level >= levelOfDefender + 1);
+        }
 
         public float hpRatio() {
             return maxHealth <= 0f ? 0f : health / maxHealth;
@@ -524,5 +544,16 @@ public record AiObservation(
             boolean enemyTeamHasShieldHero,
             boolean hasRiftSiegeBuff,
             int aliveEnemyHeroCount,
-            int minEnemyRespawnTicks) {}
+            int minEnemyRespawnTicks,
+            java.util.Map<String, com.myriad.game.arena.MonsterManager.Availability> neutral,
+            com.myriad.game.arena.CloudforgeEvents.Outlook banks) {
+        public ArenaContext { neutral = java.util.Map.copyOf(neutral); }
+
+        public ArenaContext(long elapsed, MatchTempo tempo, Vec3 fountain, Vec3 other,
+                Vec3 crystal, Vec3 enemyCrystal, List<Vec3> lane, boolean stealth, boolean shield,
+                boolean siege, int alive, int respawn) {
+            this(elapsed, tempo, fountain, other, crystal, enemyCrystal, lane, stealth, shield, siege,
+                    alive, respawn, java.util.Map.of(), null);
+        }
+    }
 }

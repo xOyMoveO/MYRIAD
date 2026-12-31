@@ -1873,33 +1873,6 @@ public final class AiArenaNavGrid {
         return from.distanceTo(to);
     }
 
-    public Vec3 findFlankWaypoint(Vec3 selfPos, Vec3 targetPos, int sideSign, AiObservation obs) {
-        if (selfPos == null || targetPos == null) return null;
-        int selfIdx = findNearestWalkableFine(selfPos, 4, (short) 0);
-        if (selfIdx < 0) return null;
-        short comp = fineComp[selfIdx];
-        Vec3 toTarget = targetPos.subtract(selfPos).multiply(1, 0, 1);
-        double dist = toTarget.length();
-        if (dist < 10.0) return null;
-        Vec3 forward = toTarget.scale(1.0 / dist);
-        Vec3 perp = new Vec3(-forward.z, 0, forward.x).scale(sideSign >= 0 ? 1.0 : -1.0);
-
-        double[] alongFracs = {0.55, 0.72, 0.42};
-        double[] sideOffsets = {9.5, 13.0, 7.0};
-        for (double frac : alongFracs) {
-            for (double side : sideOffsets) {
-                Vec3 probe = selfPos.add(forward.scale(dist * frac)).add(perp.scale(side));
-                int idx = findNearestWalkableFine(probe, 3, comp);
-                if (idx < 0 || (fineClearance[idx] & 0xFF) < 6) continue;
-                Vec3 pt = fineCenter(idx);
-                if (obs != null && (insideEnemyTower(pt, obs)
-                        || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, pt))) continue;
-                return pt;
-            }
-        }
-        return null;
-    }
-
     public Vec3 snapToWalkable(Vec3 pos) {
         int idx = findNearestWalkableFine(pos, 6, (short) 0);
         return idx < 0 ? pos : fineCenter(idx);

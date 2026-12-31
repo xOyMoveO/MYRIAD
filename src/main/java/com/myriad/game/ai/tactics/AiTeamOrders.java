@@ -8,7 +8,9 @@ import com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -16,11 +18,23 @@ import net.minecraft.world.phys.Vec3;
 
 /** Server thread only. Pool released reports, never observations of the ongoing server tick. */
 final class AiTeamOrders {
-    // Only timers actually seen in released team observations survive loss of sight.
+    // Historic sightings for the strict player-view mode. Neutral scheduling never updates this map.
     private final HashMap<String, Long> campTimers = new HashMap<>();
     private final AiInvasion invasion = new AiInvasion();
+    private final AiAllocation allocation;
 
-    record Revision(TeamPlan plan, long sourceTick, long expiresAt, UUID scout, UUID laneAnchor) {
+    record Revision(TeamPlan plan, long sourceTick, long expiresAt, UUID scout, UUID laneAnchor,
+                    Map<UUID, AiAllocation.Order> orders) {
+        Revision(TeamPlan plan, long sourceTick, long expiresAt, UUID scout, UUID laneAnchor) {
+            this(plan, sourceTick, expiresAt, scout, laneAnchor, Map.of());
+        }
+
+        Revision forSeat(UUID id) {
+            var order = orders.get(id);
+            if (order == null) return this;
+            return new Revision(order.plan(), sourceTick, expiresAt, scout, laneAnchor, orders);
+        }
+
         static final Revision NONE = new Revision(TeamPlan.EMPTY, -1, Long.MAX_VALUE, null, null);
 
         boolean valid(AiObservation local, long now) {
@@ -32,57 +46,59 @@ final class AiTeamOrders {
         }
     }
 
-    /** Retain a short history over the preceding tick, delay spread (2 ticks on NORMAL),
+    /** Retain a short history over the preceding tick, mixed delay spread (3–12 ticks),
      * and skipped observations when the reaction queue releases two frames at once. */
     private static final class Reports {
         final UUID player;
-        final AiObservation[] ring = new AiObservation[6];
+        final AiDifficulty tier;
+        final AiObservation[] ring = new AiObservation[16];
+        final AiAllocation.Availability[] status = new AiAllocation.Availability[16];
+        AiAllocation.Availability released;
         long last = Long.MIN_VALUE;
         long first;
-        long firstSource;
         long includedIn = Long.MIN_VALUE;
 
-        Reports(UUID player) { this.player = player; }
+        Reports(MatchSeat seat) { player = seat.playerId(); tier = seat.difficulty(); }
 
-        void add(AiObservation obs, long now) {
+        void add(AiObservation obs, long now, AiAllocation.Availability state) {
             if (last != now - 1 && last != now) {
                 first = now;
-                firstSource = obs.tick();
                 includedIn = Long.MIN_VALUE;
             }
             last = now;
-            ring[Math.floorMod(now, ring.length)] = obs;
+            int index = Math.floorMod(now, ring.length);
+            ring[index] = obs;
+            status[index] = state;
         }
 
         AiObservation releasedBefore(long now, long horizon) {
             if (last < now - 1 || last > now) return null;
             for (long t = now - 1; t >= first && t > last - ring.length; --t) {
                 var obs = ring[Math.floorMod(t, ring.length)];
-                if (obs.tick() <= horizon) return obs;
+                if (obs.tick() <= horizon) {
+                    released = status[Math.floorMod(t, ring.length)];
+                    return obs;
+                }
             }
             return null;
         }
     }
 
     final UUID match;
-    private final AiDifficulty difficulty;
     private final TreeMap<Integer, Reports> reports = new TreeMap<>();
-    // A departed seat can still be present in another tier's delayed timeline.
-    // Keep only identity and publication bounds, never a previous life's observations.
-    private record Membership(UUID player, long first, long last) {}
-    private final TreeMap<Integer, Membership> departed = new TreeMap<>();
     private UUID independentSeat;
+    private AiDifficulty independentTier;
     private Revision latest = Revision.NONE;
 
-    AiTeamOrders(UUID match, AiDifficulty difficulty) {
+    AiTeamOrders(UUID match, com.myriad.game.ai.macro.JointPlanner.Value value) {
+        allocation = new AiAllocation(value);
         this.match = match;
-        this.difficulty = difficulty;
     }
 
     Revision latest() { return latest; }
     String raidReason() { return invasion.reason(); }
 
-    void publish(AiObservation obs, MatchSeat seat, long now) {
+    void publish(AiObservation obs, MatchSeat seat, long now, AiAllocation.Availability state) {
         if (obs == null || obs.tick() > now || !obs.self().alive()
                 || !seat.playerId().equals(obs.self().playerId()) || seat.faction() != obs.self().faction()) return;
         if (independentSeat != null) {
@@ -91,35 +107,21 @@ final class AiTeamOrders {
         }
         var current = reports.get(seat.seatIndex());
         if (current == null || !current.player.equals(seat.playerId())) {
-            current = new Reports(seat.playerId());
+            current = new Reports(seat);
             reports.put(seat.seatIndex(), current);
         }
-        current.add(obs, now);
+        current.add(obs, now, state);
     }
 
     void leave(MatchSeat seat) {
         var current = reports.get(seat.seatIndex());
         if (current != null && current.player.equals(seat.playerId())) {
             reports.remove(seat.seatIndex());
-            departed.put(seat.seatIndex(), new Membership(current.player, current.firstSource, current.last));
+            allocation.reset();
         }
         // Do not carry a former life into the next plan's focus or flank hysteresis.
         // Peers retain their own previously accepted revision until the usual local check.
         latest = Revision.NONE;
-    }
-
-    /** Cross-tier role election shares only seat identities that existed on the recipient's clock. */
-    boolean addMembers(Set<UUID> active, long source, long now) {
-        int before = active.size();
-        for (var member : reports.values()) {
-            if (member.first < now && member.firstSource <= source && source <= member.last) {
-                active.add(member.player);
-            }
-        }
-        for (var former : departed.values()) {
-            if (former.first <= source && source <= former.last) active.add(former.player);
-        }
-        return active.size() != before;
     }
 
     /** A lookout on a separate planning phase may have less time than the clear.
@@ -138,7 +140,9 @@ final class AiTeamOrders {
             return Revision.NONE;
         }
         // A direct, standalone advisor has no release channel. Its results stay private.
-        if (reports.isEmpty() && !seat.playerId().equals(independentSeat)) {
+        if (reports.isEmpty() && (!seat.playerId().equals(independentSeat) || independentTier != seat.difficulty())) {
+            independentTier = seat.difficulty();
+            allocation.reset();
             independentSeat = seat.playerId();
             latest = Revision.NONE;
         }
@@ -147,17 +151,22 @@ final class AiTeamOrders {
             return Revision.NONE;
         }
         long computed = latest.plan().computedTick();
-        long cadence = difficulty == AiDifficulty.HARD ? 6 : 10;
+        AiDifficulty difficulty = seat.difficulty();
+        for (var r : reports.values()) if (r.tier.ordinal() > difficulty.ordinal()) difficulty = r.tier;
+        long cadence = switch (difficulty) { case HARD -> 6; case NORMAL -> 10; case EASY -> 16; };
         boolean due = latest == Revision.NONE || now < computed || now - computed >= cadence;
         if (due && (personal == null || !AiSchedulerBudget.isOverBudget(seat.seatIndex(), now))) {
-            Set<UUID> active = personal == null ? null : new HashSet<>(3);
+            var active = new LinkedHashMap<UUID, AiAllocation.Availability>();
+            var tiers = new HashMap<UUID, AiDifficulty>();
             var pinned = new HashSet<UUID>(3);
             AiObservation frame;
             if (personal == null) {
                 frame = local;
+                active.put(seat.playerId(), new AiAllocation.Availability(local.self(), local.arena().banks(), 0, 0, false, 0));
+                tiers.put(seat.playerId(), seat.difficulty());
                 collectPins(local, pinned);
             } else {
-                frame = sharedFrame(now, active, pinned);
+                frame = sharedFrame(now, active, pinned, tiers);
             }
             if (frame != null) {
                 TeamPlan prior = now >= computed && now < latest.expiresAt() ? latest.plan() : TeamPlan.EMPTY;
@@ -166,7 +175,7 @@ final class AiTeamOrders {
                     if (camp.respawnAtTick() > now) campTimers.put(camp.spawnPointId(), camp.respawnAtTick());
                     else if (camp.alive()) campTimers.remove(camp.spawnPointId());
                 }
-                latest = AiTeamCoordinator.coordinate(frame, seat, now, prior, active, pinned, campTimers, invasion);
+                latest = allocation.solve(frame, difficulty, now, prior, active, pinned, tiers, campTimers, invasion, personal != null);
                 com.myriad.game.ai.AiMatchTelemetry.raidDecision(seat, invasion.reason());
             }
         }
@@ -174,7 +183,17 @@ final class AiTeamOrders {
         // at or before the horizon must not see a revision computed from other eyes only.
         if (personal != null && (latest.plan().computedTick() <= personal.first
                 || personal.includedIn != latest.plan().computedTick())) return Revision.NONE;
-        if (latest.valid(local, now)) return latest;
+        var release = latest.forSeat(seat.playerId());
+        if (release.valid(local, now)) {
+            // Easy seats share the resource reservations, not combat focus or flank instructions.
+            if (seat.difficulty() != AiDifficulty.EASY || release.plan() == TeamPlan.EMPTY) return release;
+            var p = release.plan();
+            var personalPlan = new TeamPlan(p.computedTick(), p.call(), p.primaryObjective(), null, "", null,
+                    null, p.junglerId(), p.junglerCampId(), p.junglerCampPos(), p.junglerCampSpawnTick(),
+                    p.teamPowerAdvantage(), false, p.shouldPlaySafeBehind());
+            return new Revision(personalPlan, release.sourceTick(), release.expiresAt(), null,
+                    release.laneAnchor(), release.orders());
+        }
         if (now < latest.expiresAt() && latest.sourceTick() <= local.tick()) {
             var check = invasion.recheck(local, latest.plan(), now);
             if (check != null) return new Revision(check, latest.sourceTick(), latest.expiresAt(), null, latest.laneAnchor());
@@ -182,7 +201,8 @@ final class AiTeamOrders {
         return Revision.NONE;
     }
 
-    private AiObservation sharedFrame(long now, Set<UUID> active, Set<UUID> pinned) {
+    private AiObservation sharedFrame(long now, Map<UUID, AiAllocation.Availability> active,
+                                      Set<UUID> pinned, Map<UUID, AiDifficulty> tiers) {
         // Use last tick's reports so processing order cannot change the shared inputs. Each
         // publishing seat must already have released the common time through its reaction queue.
         long horizon = now - 1;
@@ -198,7 +218,8 @@ final class AiTeamOrders {
                 if (frames.isEmpty()) collectPins(obs, pinned);
                 else if (!pinned.isEmpty()) pinned.removeIf(id -> !sawPin(obs, id));
                 frames.add(obs);
-                active.add(obs.self().playerId());
+                active.put(member.player, member.released);
+                tiers.put(member.player, member.tier);
                 member.includedIn = now;
             }
         }
@@ -227,18 +248,31 @@ final class AiTeamOrders {
             if (!e.alive() || !e.visibleToTeam()) continue;
             float hp = 0;
             boolean controlled = true;
+            // The published cell still requires unanimous sight. A hard team may
+            // call out a health band or a control icon seen by one direct observer.
+            boolean hardReport = true, reportedControl = false;
+            float reportedHp = 0;
             for (var frame : frames) {
                 var seen = frame.cueFor(e.id());
                 if (seen == null || !seen.alive() || !seen.visibleToTeam()) continue contact;
                 boolean direct = hasSight(frame, e.id());
                 hp = Math.max(hp, direct ? healthBand(seen) : 1);
                 controlled &= direct && seen.crowdControlled();
+                hardReport &= seen.publicLead() >= 0;
+                if (direct) {
+                    reportedHp = Math.max(reportedHp, healthBand(seen));
+                    reportedControl |= seen.crowdControlled();
+                }
+            }
+            if (hardReport && reportedHp > 0) {
+                hp = reportedHp;
+                controlled = reportedControl;
             }
             var pos = e.pos();
             var cell = new Vec3(Math.floor(pos.x) + .5, Math.floor(pos.y), Math.floor(pos.z) + .5);
             contacts.add(new AiObservation.EnemyCue(e.id(), e.role(), cell, hp, 1f, 0f, e.level(),
                     true, true, controlled, false, false, false, false, false, false,
-                    (1f + (e.level() - 1) * .22f) * (.45f + .55f * hp)));
+                    (1f + (e.level() - 1) * .22f) * (.45f + .55f * hp), hardReport ? e.publicLead() : -1));
         }
         var objectives = new ArrayList<AiObservation.ObjectiveView>(base.objectives().size());
         for (var obj : base.objectives()) {

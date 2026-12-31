@@ -197,11 +197,14 @@ public final class QingluoShieldBudgetChecks {
             void hit(int tick, int raw) {
                 String label = arm + " Lv" + stage.level + " t=" + tick + " " + PlayerDataProvider.get(player).getCharacterId();
                 var before = BehaviorAssertions.snapshotTarget(player, label);
-                if (arm.equals("g2_qingluo_ma")) {
+                if (arm.equals("g2_qingluo_ma") || arm.equals("g2_yunsheng_ma")) {
                     // Each refresh keeps the stronger amount without adding either layer twice.
                     float full = skill.supportAmounts().getFirst().value(AbilityRuntime.context(caster, skill));
-                    if (spec == Option.BLESSING) full *= 1.10f;
-                    double expected = hits.isEmpty() ? full : Math.max(previousShield, .22 * full);
+                    boolean qingluo = arm.equals("g2_qingluo_ma");
+                    if (player == caster) full *= qingluo ? .45f : .60f;
+                    else if (spec == Option.BLESSING) full *= 1.10f;
+                    double refresh = qingluo ? .22 : .40;
+                    double expected = hits.isEmpty() ? full : Math.max(previousShield, refresh * full);
                     h.assertTrue(Math.abs(before.shield() - expected) < .02,
                             label + " single source " + before.shield() + "/" + expected);
                 }

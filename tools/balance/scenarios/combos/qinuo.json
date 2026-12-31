@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "scenarioId": "qinuo.zero_preparation",
+  "scenarioVersion": 1,
+  "baselineCommit": "b944c6cd",
+  "role": "qinuo",
+  "applicableBuilds": "all_terminal_combinations",
+  "category": "zero_preparation",
+  "status": "candidate_l3_partial",
+  "startState": {
+    "distance": 8.0,
+    "purchases": {
+      "strength": 5,
+      "speed": 2,
+      "cooldown": 2
+    }
+  },
+  "opponentCondition": [
+    "solo",
+    "ally_cc"
+  ],
+  "windows": [
+    "burst",
+    "sustained"
+  ],
+  "delayProfile": [
+    "human_default",
+    "zero_extra_delay"
+  ],
+  "basicAttack": {
+    "range": 16.0,
+    "source": "src/main/java/com/myriad/character/skills/qinuo/OrbitRules.java"
+  },
+  "skills": {
+    "qinuo_authorize": {
+      "source": "src/main/java/com/myriad/character/skills/qinuo/Authorization.java",
+      "range": 22.0,
+      "events": [
+        {
+          "kind": "qinuo_authorize",
+          "at": 3,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "qinuo_formation": {
+      "source": "src/main/java/com/myriad/character/skills/qinuo/Formation.java",
+      "range": 12.0,
+      "events": []
+    },
+    "qinuo_boost": {
+      "source": "src/main/java/com/myriad/character/skills/qinuo/PulseBoost.java",
+      "motion": 5,
+      "events": [
+        {
+          "kind": "qinuo_boost",
+          "at": 5,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "qinuo_link": {
+      "source": "src/main/java/com/myriad/character/skills/qinuo/NeuralLink.java",
+      "range": 18.0,
+      "events": [
+        {
+          "kind": "qinuo_link",
+          "at": 12,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "qinuo_armor": {
+      "source": "src/main/java/com/myriad/character/skills/qinuo/SkyArmor.java",
+      "events": [
+        {
+          "kind": "qinuo_armor",
+          "at": 18,
+          "clock": "action_tick"
+        }
+      ]
+    },
+    "qinuo_fort": {
+      "source": "src/main/java/com/myriad/character/skills/qinuo/Fortress.java",
+      "events": [
+        {
+          "kind": "qinuo_fort",
+          "at": 12,
+          "clock": "action_tick"
+        }
+      ]
+    }
+  },
+  "execution": {
+    "type": "apl",
+    "steps": [
+      {
+        "action": "cast",
+        "skill": "w",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "q",
+        "judgment": true
+      },
+      {
+        "action": "recast",
+        "skill": "q"
+      },
+      {
+        "action": "cast",
+        "skill": "e",
+        "judgment": true
+      },
+      {
+        "action": "cast",
+        "skill": "r",
+        "judgment": true
+      },
+      {
+        "action": "basic_attack"
+      },
+      {
+        "action": "wait_until"
+      }
+    ]
+  },
+  "coverageGaps": {
+    "qinuo_resonance": {
+      "axes": [
+        "damage",
+        "timing"
+      ],
+      "reason": "合成轨按完美换弹与无散布命中计算步枪和随身炮交替共振；实图散布、打断换弹与移速拉扯需引擎复核。"
+    },
+    "qinuo_matrix": {
+      "axes": [
+        "damage",
+        "control"
+      ],
+      "reason": "驻地炮射界遮挡、被拆毁耐久及双炮交叉角未在一维轨迹模拟，详见 myriad:qinuo_windows。"
+    },
+    "qinuo_link": {
+      "axes": [
+        "damage",
+        "support"
+      ],
+      "reason": "神经链路接管期间本体受击退出、远程视角架枪和掩体地形收益依赖真实地图几何。"
+    },
+    "qinuo_armor": {
+      "axes": [
+        "damage",
+        "support",
+        "movement"
+      ],
+      "reason": "天穹武装按当前能源档位计入护盾实际吸收与机甲 Q/W/终焉；悬停高度与合体前 0.6 秒被打断风险另见引擎测试。"
+    },
+    "qinuo_fort": {
+      "axes": [
+        "damage",
+        "support"
+      ],
+      "reason": "空域主宰三角形最小高、视线遮挡和单向屏障拦截弹体未在一维轨计入防御收益，已预置炮位对照见 scripted 场景。"
+    }
+  },
+  "scripted": [
+    {
+      "scenarioId": "qinuo.prepared_fortress",
+      "scenarioVersion": 1,
+      "category": "zone_setup",
+      "status": "candidate_l3_partial",
+      "applicableBuilds": [
+        "qinuo_matrix",
+        "qinuo_fort"
+      ],
+      "startState": {
+        "distance": 8.0,
+        "conditions": {
+          "qinuoPlaced": true,
+          "qinuoEnergy": 80
+        },
+        "preconditions": [
+          "对照 myriad:qinuo_windows prepared 组：双炮已驻地完成 2 秒校准且满 80 能源，直接展开空域主宰并衔接火力授权与炮击齐射。"
+        ]
+      },
+      "opponentCondition": "solo",
+      "windows": {
+        "burst": 30,
+        "sustained": 120
+      },
+      "execution": {
+        "type": "scripted",
+        "steps": [
+          {
+            "action": "cast",
+            "skill": "r"
+          },
+          {
+            "action": "basic_attack",
+            "judgment": true
+          },
+          {
+            "action": "basic_attack",
+            "judgment": true
+          }
+        ]
+      }
+    }
+  ]
+}

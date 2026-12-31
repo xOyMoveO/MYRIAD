@@ -377,7 +377,7 @@ public final class QinuoChecks {
             h.assertTrue(s.usable()==0 && !armor.skill.canRelease(armor) && !Fortress.legal(s),"Both ultimates blocked");
             s.guns[0].repair();
             h.assertTrue(s.usable()==1 && armor.skill.canRelease(armor),"Single gun can assemble");
-            h.assertTrue(shield(1)==1.25 && shield(2)==1.75 && shield(3)==2.25,"Shield by rank");
+            h.assertTrue(Math.abs(shield(1)-.50)<1e-9 && Math.abs(shield(2)-.65)<1e-9 && Math.abs(shield(3)-.80)<1e-9,"Shield by rank");
             var clock=(net.minecraft.world.level.storage.ServerLevelData)s.level.getLevelData();
             long start=s.now();
             try {
@@ -386,7 +386,7 @@ public final class QinuoChecks {
                     clock.setGameTime(start+i);
                     QinuoState.tick(p);
                 }
-                h.assertTrue(s.mode==3 && com.myriad.player.ModShieldSystem.sourceValue(p,SkyArmor.SHIELD)==p.getMaxHealth()*2.25F,"Single gun grants full shield");
+                h.assertTrue(s.mode==3 && Math.abs(com.myriad.player.ModShieldSystem.sourceValue(p,SkyArmor.SHIELD)-p.getMaxHealth()*.80f)<.01f,"Single gun grants full shield");
                 com.myriad.player.ModShieldSystem.removeSource(p,SkyArmor.SHIELD);
                 clock.setGameTime(start+19);
                 QinuoState.tick(p);

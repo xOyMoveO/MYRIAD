@@ -137,12 +137,15 @@ final class XuanchenYunshengSkillEffects {
                 ticks(effects, skill, "internal_cooldown", SpiritEchoSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "每位受援者独立");
                 ticks(effects, skill, "shield_duration", SpiritEchoSkill.SHIELD_TICKS, "SHIELD_TICKS", "实际触发后同时赋予目标与契约队友（或自身）");
                 haste(effects, skill, SpiritEchoSkill.HASTE, SpiritEchoSkill.HASTE_TICKS);
+                add(effects, skill, "self_shield_ratio", "shield_multiplier", SpiritEchoSkill.SELF_SHIELD_RATIO, "ratio", "SELF_SHIELD_RATIO", "自身同心盾倍率", NONE);
             }
             case SpiritChimeSkill ignored -> {
                 ticks(effects, skill, "internal_cooldown", SpiritChimeSkill.INTERNAL_COOLDOWN, "INTERNAL_COOLDOWN", "直接有效英雄命中后起算，双铃共振额外触发");
                 range(effects, skill, "radius", SpiritChimeSkill.ALLY_RANGE, "ALLY_RANGE", "施法者本体与契约队友（或回音铃台）各自半径内可见合法友军");
                 haste(effects, skill, SpiritChimeSkill.HASTE, SpiritChimeSkill.HASTE_TICKS);
-                ticks(effects, skill, "cooldown_refund", SpiritChimeSkill.CD_REFUND_TICKS, "CD_REFUND_TICKS", "每次触发双铃共振返还 Q 与 W 当前冷却");
+                ticks(effects, skill, "cooldown_refund", SpiritChimeSkill.CD_REFUND_TICKS, "CD_REFUND_TICKS", "真实契友共振返还 Q 与 W 当前冷却");
+                ticks(effects, skill, "artificial_cooldown_refund", SpiritChimeSkill.ARTIFICIAL_REFUND_TICKS, "ARTIFICIAL_REFUND_TICKS", "人工源共振返还 Q 与 W 当前冷却");
+                add(effects, skill, "self_heal_ratio", "heal_multiplier", SpiritChimeSkill.SELF_HEAL_RATIO, "ratio", "SELF_HEAL_RATIO", "自身共鸣治疗倍率", NONE);
             }
             case PaperCraneSkill ignored -> {
                 range(effects, skill, "range", PaperCraneSkill.RANGE, "RANGE", "按准星优先敌方、其次友方（自动结契），均未选中时回自身");
@@ -153,15 +156,22 @@ final class XuanchenYunshengSkillEffects {
                         "纸鹤合法抵达友方，按最大法力限制有效返蓝", NONE);
                 add(effects, skill, "return_heal_ratio", "heal_multiplier", PaperCraneSkill.RETURN_HEAL_RATIO,
                         "ratio", "RETURN_HEAL_RATIO", "选中队友时飞回本体的治疗比例", NONE);
+                add(effects, skill, "self_heal_ratio", "heal_multiplier", PaperCraneSkill.SELF_HEAL_RATIO, "ratio", "SELF_HEAL_RATIO", "无目标自放纸鹤治疗比例", NONE);
+                add(effects, skill, "third_echo_ratio", "damage_multiplier", PaperCraneSkill.BEACON_ECHO_RATIO, "ratio", "BEACON_ECHO_RATIO", "真实契友在场时第三角余波", NONE);
                 add(effects, skill, "mirror_damage_ratio", "damage_multiplier", PaperCraneSkill.MIRROR_DAMAGE_RATIO,
-                        "ratio", "MIRROR_DAMAGE_RATIO", "合法镜像源纸鹤伤害比例", NONE);
+                        "ratio", "MIRROR_DAMAGE_RATIO", "真实契约友军镜像纸鹤伤害比例", NONE);
+                add(effects, skill, "artificial_mirror_damage_ratio", "damage_multiplier", PaperCraneSkill.ARTIFICIAL_MIRROR_DAMAGE_RATIO,
+                        "ratio", "ARTIFICIAL_MIRROR_DAMAGE_RATIO", "自主铃台或临时小铃作为第二源的纸鹤伤害比例", NONE);
                 slow(effects, skill, PaperCraneSkill.SLOW, PaperCraneSkill.SLOW_TICKS);
             }
             case SpiritTetherSkill ignored -> {
                 range(effects, skill, "range", SpiritTetherSkill.RANGE, "RANGE", "需要敌军可见，连接期间超过即断");
                 range(effects, skill, "mirror_range", SpiritTetherSkill.MIRROR_RANGE, "MIRROR_RANGE", "契约队友或铃台同步射出镜像定契索的锁定距离");
                 add(effects, skill, "mirror_damage_ratio", "damage_multiplier", SpiritTetherSkill.MIRROR_DAMAGE_RATIO,
-                        "ratio", "MIRROR_DAMAGE_RATIO", "镜像定契索两段分别使用该伤害比例", NONE);
+                        "ratio", "MIRROR_DAMAGE_RATIO", "真实契约友军镜像定契索两段分别使用该伤害比例", NONE);
+                add(effects, skill, "artificial_mirror_damage_ratio", "damage_multiplier", SpiritTetherSkill.ARTIFICIAL_MIRROR_DAMAGE_RATIO,
+                        "ratio", "ARTIFICIAL_MIRROR_DAMAGE_RATIO", "自主铃台或临时小铃镜像索两段伤害比例", NONE);
+                add(effects, skill, "third_echo_ratio", "damage_multiplier", SpiritTetherSkill.BEACON_ECHO_RATIO, "ratio", "BEACON_ECHO_RATIO", "真实契友在场时第三角余波", NONE);
                 ticks(effects, skill, "tether_duration", SpiritTetherSkill.TETHER_TICKS, "TETHER_TICKS", "持续满足距离与视线才触发次段");
                 ticks(effects, skill, "root_duration", SpiritTetherSkill.ROOT_TICKS, "ROOT_TICKS", "锁定后第一段，韧性前");
                 ticks(effects, skill, "resonant_end_root", SpiritTetherSkill.RESONANT_END_ROOT_TICKS, "RESONANT_END_ROOT_TICKS", "双索合锁连满升级后的二段禁锢，韧性前");
@@ -176,30 +186,41 @@ final class XuanchenYunshengSkillEffects {
                 ticks(effects, skill, "shield_duration", EchoBeaconSkill.SHIELD_TICKS, "SHIELD_TICKS", "同源盾只增至名义量并刷新期限");
                 add(effects, skill, "ally_shield_bonus", "shield_multiplier", EchoBeaconSkill.ALLY_SHIELD_BONUS,
                         "ratio", "ALLY_SHIELD_BONUS", "契约队友处于覆盖范围内时的额外护盾比例", NONE);
+                add(effects, skill, "self_shield_ratio", "shield_multiplier", EchoBeaconSkill.SELF_SHIELD_RATIO,
+                        "ratio", "SELF_SHIELD_RATIO", "铃台给施术者自己的护盾相对基础盾量倍率", NONE);
+                add(effects, skill, "refresh_ratio", "shield_multiplier", EchoBeaconSkill.REFRESH_RATIO,
+                        "ratio", "REFRESH_RATIO", "铃台首盾全额，后续每跳按该倍率刷新，同来源已有更高余盾不降低", NONE);
                 slow(effects, skill, EchoBeaconSkill.SLOW, EchoBeaconSkill.SLOW_TICKS);
             }
             case CloudEscortSkill ignored -> {
                 range(effects, skill, "range", CloudEscortSkill.RANGE, "RANGE", "常规滑行射程；向 12 格内契约队友身边滑行时延至 COVENANT_RANGE");
                 range(effects, skill, "covenant_range", CloudEscortSkill.COVENANT_RANGE, "COVENANT_RANGE", "飞身赴契最大选点射程");
-                range(effects, skill, "radius", CloudEscortSkill.RADIUS, "RADIUS", "云笙落点与契约队友周围同步爆盾加速，重叠额外 +40% 盾并净化减速");
+                range(effects, skill, "radius", CloudEscortSkill.RADIUS, "RADIUS", "云笙落点与契约队友周围同步爆盾加速，重叠额外 +30% 盾并净化减速");
                 add(effects, skill, "dash_duration", "displacement_duration", CloudEscortSkill.DASH_TICKS, "ticks", "DASH_TICKS",
                         "局部行动进度；障碍以实际停止位置为准", ACTION);
                 ticks(effects, skill, "shield_duration", CloudEscortSkill.SHIELD_TICKS, "SHIELD_TICKS", "结束位置与契约队友双圈合法友军受盾");
                 add(effects, skill, "overlap_shield_bonus", "shield_multiplier", CloudEscortSkill.OVERLAP_SHIELD_BONUS,
                         "ratio", "OVERLAP_SHIELD_BONUS", "两圈相交时的额外护盾比例", NONE);
+                add(effects, skill, "self_shield_ratio", "shield_multiplier", CloudEscortSkill.SELF_SHIELD_RATIO, "ratio", "SELF_SHIELD_RATIO", "自身护盾倍率", NONE);
                 haste(effects, skill, CloudEscortSkill.HASTE, CloudEscortSkill.HASTE_TICKS);
             }
             case ConvergingChorusSkill ignored -> {
                 range(effects, skill, "range", ConvergingChorusSkill.RANGE, "RANGE", "地面选点");
-                range(effects, skill, "radius", ConvergingChorusSkill.RADIUS, "RADIUS", "主域固定选点、镜像子域跟随契约队友；重叠区效果 +50% 并触发双铃共振群体沉默");
+                range(effects, skill, "radius", ConvergingChorusSkill.RADIUS, "RADIUS", "主域固定选点、镜像子域跟随契约队友；重叠区真实契友与人工镜像分档并触发双铃共振群体沉默");
                 add(effects, skill, "windup_duration", "windup", ConvergingChorusSkill.WINDUP_TICKS, "ticks", "WINDUP_TICKS",
                         "扣费后原地摇铃引导 0.8s，可被打断；完成才展开双中心回响域", ACTION);
                 ticks(effects, skill, "pulse_interval", ConvergingChorusSkill.PULSE_TICKS, "PULSE_TICKS", "引导完成后首轮间隔一周期");
                 ticks(effects, skill, "field_duration", ConvergingChorusSkill.FIELD_TICKS, "FIELD_TICKS", "成功展开后运行");
                 ticks(effects, skill, "overlap_poll", ConvergingChorusSkill.OVERLAP_POLL_TICKS, "OVERLAP_POLL_TICKS", "双域重叠检测间隔");
-                add(effects, skill, "overlap_bonus", "effect_bonus", ConvergingChorusSkill.OVERLAP_BONUS, "ratio", "OVERLAP_BONUS", "重叠区每跳额外伤害和治疗比例", NONE);
+                add(effects, skill, "overlap_bonus", "effect_bonus", ConvergingChorusSkill.OVERLAP_BONUS, "ratio", "OVERLAP_BONUS", "真实契友重叠效果及其他队友重叠治疗的额外比例", NONE);
+                add(effects, skill, "artificial_overlap_bonus", "effect_bonus", ConvergingChorusSkill.ARTIFICIAL_OVERLAP_BONUS, "ratio", "ARTIFICIAL_OVERLAP_BONUS", "无真实契友时重叠伤害和自身治疗的额外比例", NONE);
+                add(effects, skill, "self_heal_ratio", "heal_multiplier", ConvergingChorusSkill.SELF_HEAL_RATIO, "ratio", "SELF_HEAL_RATIO", "自身每跳治疗倍率，单域或重叠都生效", NONE);
+                effects.add(effect(skill, "artificial_resonance_silence", "control_duration", field(CovenantLink.ARTIFICIAL_SILENCE_TICKS,
+                        "ticks", source(CovenantLink.class, "ARTIFICIAL_SILENCE_TICKS"), "人工镜像共振的首次沉默（共用免疫窗）", "on_effect", REAL)));
+                effects.add(effect(skill, "artificial_resonance_ratio", "damage_multiplier", field(CovenantLink.ARTIFICIAL_RESONANCE_RATIO,
+                        "ratio", source(CovenantLink.class, "ARTIFICIAL_RESONANCE_RATIO"), "人工镜像共振伤害相对真实契友的倍率", "on_effect", NONE)));
                 effects.add(effect(skill, "resonance_silence", "control_duration", field(CovenantLink.SILENCE_TICKS,
-                        "ticks", source(CovenantLink.class, "SILENCE_TICKS"), "未处于沉默免疫期的首次双铃共振", "on_effect", REAL)));
+                        "ticks", source(CovenantLink.class, "SILENCE_TICKS"), "真实契友未处于沉默免疫期的首次双铃共振", "on_effect", REAL)));
                 effects.add(effect(skill, "silence_immunity", "timing", field(CovenantLink.SILENCE_IMMUNE_TICKS,
                         "ticks", source(CovenantLink.class, "SILENCE_IMMUNE_TICKS"), "双铃共振沉默免疫窗口", "on_effect", REAL)));
                 effects.add(effect(skill, "immune_slow_ticks", "control_duration", field(CovenantLink.IMMUNE_SLOW_TICKS,
@@ -208,13 +229,15 @@ final class XuanchenYunshengSkillEffects {
                         "ratio", source(CovenantLink.class, "IMMUNE_SLOW"), "免疫窗口内再次共振时的剩余移速倍率", "on_effect", NONE)));
                 effects.add(effect(skill, "resonance_damage", "level_formula", field(Map.of("base", CovenantLink.RESONANCE_BASE_DAMAGE,
                         "levelGrowth", CovenantLink.RESONANCE_LEVEL_GROWTH, "spellScale", CovenantLink.RESONANCE_SPELL_SCALE),
-                        "hp_raw", source(CovenantLink.class, "triggerDualResonance"), "首次进入重叠区域的英雄按云笙等级和总法强计算共振魔法伤害", "on_effect", NONE)));
+                        "hp_raw", source(CovenantLink.class, "triggerDualResonance"), "真实契友共振魔法伤害；人工镜像乘相应倍率", "on_effect", NONE)));
             }
             case CovenantShelterSkill ignored -> {
                 range(effects, skill, "radius", CovenantShelterSkill.ALLY_RANGE, "ALLY_RANGE", "云笙本体与契约队友各自半径内可见合法友军");
                 ticks(effects, skill, "shield_duration", CovenantShelterSkill.SHIELD_TICKS, "SHIELD_TICKS", "授盾时开启；同源盾只取最大剩余值");
                 haste(effects, skill, CovenantShelterSkill.HASTE, CovenantShelterSkill.HASTE_TICKS);
                 ticks(effects, skill, "recast_window", CovenantShelterSkill.RECAST_WINDOW_TICKS, "RECAST_WINDOW_TICKS", "免蓝二段同舟牵引（或单人 6 格滑撤）可用窗口");
+                add(effects, skill, "self_shield_ratio", "shield_multiplier", CovenantShelterSkill.SELF_SHIELD_RATIO, "ratio", "SELF_SHIELD_RATIO", "首段和二段对自身护盾倍率", NONE);
+                add(effects, skill, "recast_shield_ratio", "shield_multiplier", CovenantShelterSkill.RECAST_SHIELD_RATIO, "ratio", "RECAST_SHIELD_RATIO", "二段盾相对首段的倍率，保留较高余盾", NONE);
             }
             default -> throw new IllegalArgumentException(skill.getId());
         }
