@@ -47,6 +47,10 @@ final class MatchReportChecks {
         var roster = List.of(me, enemy, bot);
         ledger.freeze(MatchTempo.CHERRY_V4, MatchArena.Mode.DUEL, roster, sheet);
         test.assertTrue(ledger.forPlayer(me).arena().equals("cherry"), "Cherry 3v3 retains its named map");
+        var cloudforge = new MatchReport();
+        cloudforge.begin(0);
+        cloudforge.freeze(MatchTempo.CLOUDFORGE_V1, MatchArena.Mode.DUEL, roster, sheet);
+        test.assertTrue(cloudforge.forPlayer(me).arena().equals("cloudforge"), "Cloudforge keeps its report and history key");
         var standard = new MatchReport();
         standard.begin(0);
         standard.freeze(MatchTempo.STANDARD, MatchArena.Mode.DUEL, roster, sheet);
@@ -72,8 +76,12 @@ final class MatchReportChecks {
                 "Praise is once per ordered human pair and round, without self or bot votes");
         var buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            MatchReportPayload.CODEC.encode(buf, report);
-            test.assertTrue(MatchReportPayload.CODEC.decode(buf).equals(report) && !buf.isReadable(), "Report codec round trip");
+            for (var detail : List.of(report, standard.forPlayer(me), rift.forPlayer(me), cloudforge.forPlayer(me))) {
+                MatchReportPayload.CODEC.encode(buf, detail);
+                var received = MatchReportPayload.CODEC.decode(buf);
+                test.assertTrue(received.equals(detail) && received.matches(sheet) && !buf.isReadable(),
+                        "Report codec round trip for " + detail.arena());
+            }
             for (int i = 0; i < Praise.KINDS; i++) {
                 var kind = new Praise(report.round(), enemy, i);
                 Praise.CODEC.encode(buf, kind);

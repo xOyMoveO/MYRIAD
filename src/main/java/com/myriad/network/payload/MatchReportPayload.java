@@ -4,6 +4,7 @@ import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.PayloadBuffers;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.network.FriendlyByteBuf;
@@ -18,9 +19,12 @@ public record MatchReportPayload(UUID round, int sheetHash, String arena, int se
     public static final int MAX_EVENTS = 256;
     public static final int MAX_SAMPLES = 120;
     public static final int MAX_SEATS = 10;
+    // Frozen map identifiers are shared by the wire codec and the local match archive.
+    public static final Set<String> ARENAS = Set.of("3v3", "5v5", "cherry", "cloudforge");
+    private static final int MAX_ARENA_LENGTH = ARENAS.stream().mapToInt(String::length).max().orElseThrow();
     public static final Type<MatchReportPayload> TYPE = new Type<>(Identifier.parse("myriad:match_report"));
     public static final StreamCodec<FriendlyByteBuf, MatchReportPayload> CODEC = StreamCodec.ofMember(
-            MatchReportPayload::write, b -> new MatchReportPayload(b.readUUID(), b.readInt(), b.readUtf(8),
+            MatchReportPayload::write, b -> new MatchReportPayload(b.readUUID(), b.readInt(), b.readUtf(MAX_ARENA_LENGTH),
                     b.readVarInt(), b.readUtf(4), read(b, MAX_SEATS, Seat::read),
                     read(b, MAX_EVENTS, Event::read), b.readBoolean()));
 
@@ -94,7 +98,7 @@ public record MatchReportPayload(UUID round, int sheetHash, String arena, int se
     private void write(FriendlyByteBuf b) {
         b.writeUUID(round);
         b.writeInt(sheetHash);
-        b.writeUtf(arena, 8);
+        b.writeUtf(arena, MAX_ARENA_LENGTH);
         b.writeVarInt(self);
         b.writeUtf(privateGrade, 4);
         PayloadBuffers.writeCollection(b, seats, (buf, seat) -> seat.write(buf));

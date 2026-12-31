@@ -2,7 +2,9 @@ package com.myriad.client.gui.astral;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.gui.MatchResultsScreen;
 import com.myriad.client.overlay.MatchTabOverlay;
+import com.myriad.client.state.MatchResultsStore;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
@@ -245,7 +247,22 @@ public final class AiEncounterCapture {
             supply|=!lantern;
             lamp|=lantern;
         }
-        execute(client,server,()->GameManager.get().resetToLobby(server,true));
+        // End through the normal outro so the integrated server must encode and send the report.
+        execute(client, server, () -> GameManager.get().endMatch(Faction.GUARDIAN));
+        client.waitFor(mc -> mc.getSingleplayerServer() == server && LobbySystem.isInBuiltinLobby(mc.level)
+                && mc.gui.screen() instanceof MatchResultsScreen, 400);
+        var history = client.computeOnClient(mc -> MatchResultsStore.archive(mc).read());
+        client.waitFor(mc -> history.isDone(), 200);
+        var sheet = client.computeOnClient(mc -> MatchResultsStore.latest());
+        if (sheet == null || !sheet.hasAi() || sheet.entries().size() != 6 || history.join().stream().noneMatch(game ->
+                game.sheet().equals(sheet) && game.report().matches(sheet) && game.mode().equals("cloudforge_ai")))
+            throw new AssertionError("Cloudforge results did not round trip through the solo match archive");
+        client.runOnClient(mc -> mc.gui.screen().onClose());
+        client.waitTicks(6);
+        if (client.computeOnClient(mc -> mc.gui.screen() instanceof MatchResultsScreen)) {
+            System.out.println("[cloudforge] " + client.takeScreenshot("cloudforge-results"));
+            client.runOnClient(mc -> mc.gui.screen().onClose());
+        }
         // WAITING can arrive before the dimension change, which closes any open panel.
         client.waitFor(mc -> ClientDataHolder.phase() == GameManager.Phase.WAITING
                 && LobbySystem.isInBuiltinLobby(mc.level) && mc.player != null
@@ -265,7 +282,7 @@ public final class AiEncounterCapture {
                     || !VisionSystem.brushInfos().equals(cherryBrushes))
                 throw new AssertionError("Failed to restore Cherry arena and brush positions");
         });
-        System.out.println("[cloudforge] PASS switch, draft, six seats, arena, reset, Cherry");
+        System.out.println("[cloudforge] PASS switch, draft, six seats, results, archive, lobby, Cherry");
     }
 
     private static void draft(MinecraftServer server, UUID host, List<String> group) {
