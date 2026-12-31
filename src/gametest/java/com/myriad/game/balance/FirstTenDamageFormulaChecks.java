@@ -92,13 +92,13 @@ public final class FirstTenDamageFormulaChecks {
             new Expected("g2_lingyuan_ua", MAGIC, 4, 62.2, 122.2, 0, 4.8, 4.8),
             new Expected("g2_lingyuan_ua", MAGIC, 1, 53.4, 97.4, 0, 5.6, 5.6),
             new Expected("g2_lingyuan_ub", MAGIC, 1, 336, 586, 0, 24, 24),
-            new Expected("g2_hanze_pa", MAGIC, 1, 16.5, 36.5, 0, 3, 3),
-            new Expected("g2_hanze_n1", MAGIC, 3, 30.4, 62.4, 0, 3.6, 3.6),
-            new Expected("g2_hanze_ma", MAGIC, 1, 94.4, 214.4, 0, 9.6, 9.6),
-            new Expected("g2_hanze_mb", MAGIC, 1, 78, 198, 0, 8, 8),
-            new Expected("g2_hanze_mb", MAGIC, 1, 88.8, 220.8, 0, 9.2, 9.2),
-            new Expected("g2_hanze_ua", MAGIC, 5, 36.8, 68.8, 0, 3.2, 3.2),
-            new Expected("g2_hanze_ub", MAGIC, 1, 85.5, 137.5, 0, 7, 7),
+            new Expected("g2_hanze_pa", MAGIC, 1, 11, 23, 0, 2, 2),
+            new Expected("g2_hanze_n1", MAGIC, 3, 21.9, 45.9, 0, 2.6, 2.6),
+            new Expected("g2_hanze_ma", MAGIC, 1, 68.2, 152.2, 0, 6.8, 6.8),
+            new Expected("g2_hanze_mb", MAGIC, 1, 56.4, 140.4, 0, 5.6, 5.6),
+            new Expected("g2_hanze_mb", MAGIC, 1, 61.6, 151.6, 0, 6.4, 6.4),
+            new Expected("g2_hanze_ua", MAGIC, 5, 25.3, 45.3, 0, 2.2, 2.2),
+            new Expected("g2_hanze_ub", MAGIC, 1, 57.2, 93.2, 0, 4.8, 4.8),
             new Expected("g2_qingluo_n2", MAGIC, 1, 63.5, 143.5, 0, 9, 9),
             new Expected("g2_chixiao_pa", TRUE, 1, 14, 34, 2.4, 0, 0),
             new Expected("g2_chixiao_n1", PHYSICAL, 1, 88, 192, 8.25, 0, 0),
@@ -108,10 +108,10 @@ public final class FirstTenDamageFormulaChecks {
             new Expected("g2_chixiao_ua", PHYSICAL, 1, 165, 315, 12.75, 0, 0),
             new Expected("g2_chixiao_ub", PHYSICAL, 1, 90, 170, 7.5, 0, 0),
             new Expected("g2_chixiao_ub", PHYSICAL, 4, 50, 94, 5.25, 0, 0),
-            new Expected("g2_yunsheng_n1", MAGIC, 1, 55.5, 127.5, 0, 7, 7),
-            new Expected("g2_yunsheng_n2", MAGIC, 2, 36.9, 84.9, 0, 4.6, 4.6),
-            new Expected("g2_yunsheng_ma", MAGIC, 1, 67.4, 193.4, 0, 7.6, 7.6),
-            new Expected("g2_yunsheng_ua", MAGIC, 4, 48.6, 84.6, 0, 4.4, 4.4)
+            new Expected("g2_yunsheng_n1", MAGIC, 1, 31.7, 67.7, 0, 3.8, 3.8),
+            new Expected("g2_yunsheng_n2", MAGIC, 2, 19.6, 43.6, 0, 2.4, 2.4),
+            new Expected("g2_yunsheng_ma", MAGIC, 1, 36, 102, 0, 4, 4),
+            new Expected("g2_yunsheng_ua", MAGIC, 4, 25.3, 41.3, 0, 2.2, 2.2)
     );
 
     public static void verify(GameTestHelper helper) {
@@ -218,10 +218,9 @@ public final class FirstTenDamageFormulaChecks {
             near(helper, attack * VanillaMeleeAttack.damageScale(1), 65 + 15 * build.strength() + growthAttack,
                     role.getId() + " full-strength melee before random and jump modifiers " + build);
         } else {
-            double expected = role == CharacterType.HANZE ? 78 + .6 * (20 * build.wisdom() + growthSpell)
-                    : 65 + .5 * (20 * build.wisdom() + growthSpell);
+            double expected = 65 + .5 * (20 * build.wisdom() + growthSpell);
             near(helper, MagicBullet.rawDamage(role, spellPower), expected, role.getId() + " raw magic projectile " + build);
-            near(helper, MagicBullet.rawDamage(role, spellPower + 40), expected + (role == CharacterType.HANZE ? 24 : 20),
+            near(helper, MagicBullet.rawDamage(role, spellPower + 40), expected + 20,
                     role.getId() + " magic projectile retains legal spell-power buffs " + build);
         }
     }

@@ -9,6 +9,7 @@ import com.myriad.game.lobby.MatchSpectators;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.game.match.ArenaFixtureChecks;
 import com.myriad.game.match.DuelArenaChecks;
+import com.myriad.network.LobbyNetworking;
 import com.myriad.network.payload.DuelActionPayload;
 import io.netty.buffer.Unpooled;
 import java.util.HashMap;
@@ -26,6 +27,8 @@ public final class DuelLobbyChecks {
     private final ArenaFixtureChecks.Suite suite;
     private final MinecraftServer server;
     private final Map<UUID, DuelView> views = new HashMap<>();
+    private final Map<UUID, LobbyNetworking.WatchInfo> watchInfos = new HashMap<>();
+    private long watchRequest;
     private UUID completed;
 
     private DuelLobbyChecks(MinecraftServer server) {
@@ -49,14 +52,17 @@ public final class DuelLobbyChecks {
             suite.command("myriad arena 3v3");
             TrainingMode.setEnabled(false);
             suite.onSend = (who, packet) -> {
-                if (!(packet instanceof ClientboundCustomPayloadPacket msg) || !(msg.payload() instanceof DuelView)) return;
+                if (!(packet instanceof ClientboundCustomPayloadPacket msg)) return;
+                var payload = msg.payload();
+                if (!(payload instanceof DuelView) && !(payload instanceof LobbyNetworking.WatchInfo)) return;
                 var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess());
                 try {
                     var codec = ClientboundCustomPayloadPacket.GAMEPLAY_STREAM_CODEC;
                     codec.encode(buffer, msg);
-                    var view = (DuelView) codec.decode(buffer).payload();
-                    views.put(who.getUUID(), view);
-                    suite.check(!buffer.isReadable(), "duel projection consumed");
+                    var decoded = codec.decode(buffer).payload();
+                    if (decoded instanceof DuelView view) views.put(who.getUUID(), view);
+                    else if (decoded instanceof LobbyNetworking.WatchInfo info) watchInfos.put(who.getUUID(), info);
+                    suite.check(!buffer.isReadable(), "duel/watch projection consumed");
                 } finally {
                     buffer.release();
                 }
@@ -66,9 +72,11 @@ public final class DuelLobbyChecks {
                 var b = suite.player(72);
                 var c = suite.player(73);
                 try {
+                    emptyWatch(c);
                     challenges(a, b, c);
                     random(a, b, c);
                     publicMirror(a, b, c);
+                    aiWatch(a, c);
                 } finally {
                     Duels.abort(server);
                     if (completed != null) {
@@ -101,6 +109,27 @@ public final class DuelLobbyChecks {
 
     private DuelView state(ServerPlayer player) { return send(player, 0, "refresh"); }
     private DuelView act(ServerPlayer player, String action) { return send(player, state(player).revision(), action); }
+
+    private LobbyNetworking.WatchInfo watchInfo(ServerPlayer player) {
+        long req = ++watchRequest;
+        watchInfos.remove(player.getUUID());
+        suite.receive(player, new LobbyNetworking.Action("watch_info", "", req));
+        var info = watchInfos.get(player.getUUID());
+        suite.check(info != null && info.request() == req, "watch_info response received");
+        return info;
+    }
+
+    private void lobbyAction(ServerPlayer player, String action) {
+        long token = QueueLobby.snapshot(player).queueToken();
+        suite.receive(player, new LobbyNetworking.Action(action, "", token));
+    }
+
+    private void emptyWatch(ServerPlayer c) {
+        var info = watchInfo(c);
+        suite.check(info.seconds() < 0 && info.roles().isEmpty(), "empty watch state when no match is active");
+        lobbyAction(c, "spectate");
+        suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c), "cannot spectate empty state");
+    }
 
     private void challenges(ServerPlayer a, ServerPlayer b, ServerPlayer c) {
         String invite = "invite:" + b.getGameProfile().name();
@@ -155,6 +184,12 @@ public final class DuelLobbyChecks {
                 && !Duels.open(), "human pair outranks one human and one consent stays private");
         act(c, "watch");
         suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c), "private camera denied");
+        var privateInfo = watchInfo(c);
+        suite.check(privateInfo.seconds() < 0 && privateInfo.roles().isEmpty(),
+                "private 1v1 stays hidden in watch screen");
+        lobbyAction(c, "spectate");
+        suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c),
+                "watch screen cannot bypass private 1v1 consent");
         Duels.abort(server);
         suite.check(!Duels.active() && GameManager.get().getPhase() == GameManager.Phase.WAITING,
                 "aborting releases the match slot");
@@ -168,6 +203,19 @@ public final class DuelLobbyChecks {
         QueueLobby.tick(server);
         suite.check(Duels.open() && Duels.participant(a.getUUID()) && Duels.participant(b.getUUID()),
                 "named challenge enters through the queue");
+        var pickWatch = watchInfo(c);
+        suite.check(pickWatch.seconds() >= 0 && pickWatch.roles().isEmpty(),
+                "open 1v1 appears in watch screen without leaking pick-stage heroes");
+        suite.check(watchInfo(a).seconds() < 0, "1v1 participant cannot observe own match");
+        views.remove(c.getUUID());
+        lobbyAction(c, "spectate");
+        suite.check(Duels.spectator(c.getUUID()) && MatchSpectators.watching(c) && c.isSpectator()
+                && "watching".equals(QueueLobby.snapshot(c).reason())
+                && views.get(c.getUUID()) != null && views.get(c.getUUID()).spectating(),
+                "watch screen enters open PvP 1v1 spectating");
+        lobbyAction(c, "stop_spectating");
+        suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c) && !c.isSpectator(),
+                "stop_spectating exits 1v1 spectator mode cleanly");
         var watched = act(c, "watch");
         suite.check(watched.spectating() && MatchSpectators.watching(c) && c.isSpectator()
                 && c.position().distanceToSqr(DuelArena.stands()) < .001, "both consent to a bounded third viewer");
@@ -216,6 +264,9 @@ public final class DuelLobbyChecks {
         act(c, "leave");
         suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c) && !c.isSpectator(),
                 "spectator exit restores the original mode");
+        var liveWatch = watchInfo(c);
+        suite.check(liveWatch.seconds() >= 0 && liveWatch.roles().equals(java.util.List.of("chixiao", "chixiao")),
+                "watch screen lists revealed PvP 1v1 heroes during live fight");
         completed = Duels.matchId();
         VisionSystem.revealCombatant(a, 200);
         DuelCombat.died(b, a);
@@ -238,5 +289,49 @@ public final class DuelLobbyChecks {
         }
         suite.check(VisionSystem.revealed(a) && !VisionSystem.revealed(c),
                 "only duel bodies retain combat reveal while paused");
+        Duels.abort(server);
+        DuelLobby.clear();
+    }
+
+    private void aiWatch(ServerPlayer a, ServerPlayer c) {
+        act(a, "ai:hanze:1:100:100");
+        QueueLobby.tick(server);
+        suite.check(Duels.active() && !Duels.open(), "AI 1v1 without consent stays private");
+        var privateAi = watchInfo(c);
+        suite.check(privateAi.seconds() < 0 && privateAi.roles().isEmpty(),
+                "private AI 1v1 stays hidden in watch screen");
+        lobbyAction(c, "spectate");
+        suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c),
+                "private AI 1v1 denies watch screen entry");
+        Duels.abort(server);
+        var afterPrivate = watchInfo(c);
+        suite.check(afterPrivate.seconds() < 0 && afterPrivate.roles().isEmpty(),
+                "watch screen returns to empty state after AI duel ends");
+
+        act(a, "consent");
+        act(a, "ai:hanze:1:100:100");
+        QueueLobby.tick(server);
+        suite.check(Duels.active() && Duels.open(), "consented AI 1v1 is open to spectators");
+        var aiPick = watchInfo(c);
+        suite.check(aiPick.seconds() >= 0 && aiPick.roles().isEmpty(),
+                "open AI 1v1 appears during pick without leaking hidden choices");
+        act(a, "pick:chixiao");
+        act(a, "lock");
+        Duels.tick(server);
+        var aiOpen = watchInfo(c);
+        suite.check(aiOpen.seconds() >= 0 && aiOpen.roles().equals(java.util.List.of("chixiao", "hanze")),
+                "open AI 1v1 shows revealed player and AI heroes in watch screen");
+        views.remove(c.getUUID());
+        lobbyAction(c, "spectate");
+        suite.check(Duels.spectator(c.getUUID()) && MatchSpectators.watching(c) && c.isSpectator()
+                && "watching".equals(QueueLobby.snapshot(c).reason())
+                && views.get(c.getUUID()) != null && views.get(c.getUUID()).spectating()
+                && views.get(c.getUUID()).ai(),
+                "watch screen enters open AI 1v1 spectating");
+        lobbyAction(c, "stop_spectating");
+        suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c) && !c.isSpectator(),
+                "stop_spectating exits AI 1v1 spectator mode cleanly");
+        Duels.abort(server);
+        emptyWatch(c);
     }
 }

@@ -22,15 +22,15 @@ public final class ConvergingChorusSkill extends AbilitySkill {
     public static final int FIELD_TICKS = 80;
     public static final int PULSE_TICKS = 20;
     public static final int OVERLAP_POLL_TICKS = 4;
-    public static final float OVERLAP_BONUS = 0.40f;
-    public static final float ARTIFICIAL_OVERLAP_BONUS = 0.15f;
-    public static final float SELF_HEAL_RATIO = .75f;
+    public static final float OVERLAP_BONUS = 0.28f;
+    public static final float ARTIFICIAL_OVERLAP_BONUS = 0.10f;
+    public static final float SELF_HEAL_RATIO = .45f;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 32f, 12f, 0.16f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 25f, 9f, 0.125f);
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 42, 18, 0.22f)
+            AbilityDamageFormula.spellPower(MAGIC, 22, 8, 0.11f)
                     .segment("skill.myriad.damage.segment.pulse", FIELD_TICKS / PULSE_TICKS);
 
     public ConvergingChorusSkill(Definition definition) {

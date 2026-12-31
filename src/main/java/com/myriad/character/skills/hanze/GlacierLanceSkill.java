@@ -26,17 +26,17 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 
 /** E-B: 裂冰长棱 — 18b piercing lance; 165% Brittle primary + 60deg/6b behind-target shotgun on Brittle; pierces own wall for 6x7 super shotgun. */
 public final class GlacierLanceSkill extends AbilitySkill {
-    public static final float BRITTLE_PRIMARY_MULTIPLIER = 1.65f;
-    public static final int SLOW_TICKS = 40;
+    public static final float BRITTLE_PRIMARY_MULTIPLIER = 1.40f;
+    public static final int SLOW_TICKS = 30;
     public static final double RANGE = 18, SPEED = 1.2, HIT_RADIUS = 1;
     public static final double CONE_ANGLE = 60.0, CONE_RANGE = 6.0;
-    public static final float SLOW = .4f, CONE_RATIO = .65f;
+    public static final float SLOW = .28f, CONE_RATIO = .50f;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 66, 20, .40f)
+            AbilityDamageFormula.spellPower(MAGIC, 48, 14, .28f)
                     .segment("skill.myriad.damage.segment.primary", 1);
     private static final AbilityDamageFormula WALL_SHATTER =
-            AbilityDamageFormula.spellPower(MAGIC, 75, 22, .46f)
+            AbilityDamageFormula.spellPower(MAGIC, 52, 15, .32f)
                     .segment("skill.myriad.damage.segment.shatter", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

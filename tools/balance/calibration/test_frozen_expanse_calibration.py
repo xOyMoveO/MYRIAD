@@ -49,18 +49,18 @@ class FrozenExpanseChecks(unittest.TestCase):
         return result
 
     def test_threshold_in_both_orders_and_historical_rules(self):
-        expected = [([1], 0, False), ([.6], 0, True)]
+        expected = [([1], 0, False), ([.45], 0, True)]
         self.assertEqual(self.collapse([3, 2]), expected)
         self.assertEqual(self.collapse([2, 3]), expected[::-1])
-        self.assertEqual(self.collapse([3, 2], legacy=True), [([1, .27], 1, False), ([.6, .45], 0, False)])
+        self.assertEqual(self.collapse([3, 2], legacy=True), [([1, .1575], 1, False), ([.45, .35], 0, False)])
         self.assertEqual(self.collapse([2, 3], legacy=True), expected[::-1])
 
     def test_wall_counts_before_every_primary_and_splash(self):
-        self.assertEqual(self.collapse([1], wall=True), [([1, .45], 0, False)])
+        self.assertEqual(self.collapse([1], wall=True), [([1, .35], 0, False)])
         self.assertEqual(self.collapse([3]), [([1], 0, False)])
-        self.assertEqual(self.collapse([3, 3]), [([1, .27], 1, False)] * 2)
-        self.assertEqual(self.collapse([3, 3, 3]), [([1, .27, .27], 2, False)] * 3)
-        self.assertEqual(self.collapse([1, 1, 1], wall=True), [([1, .45, .27, .27], 2, False)] * 3)
+        self.assertEqual(self.collapse([3, 3]), [([1, .1575], 1, False)] * 2)
+        self.assertEqual(self.collapse([3, 3, 3]), [([1, .1575, .1575], 2, False)] * 3)
+        self.assertEqual(self.collapse([1, 1, 1], wall=True), [([1, .35, .1575, .1575], 2, False)] * 3)
 
 
 if __name__ == "__main__":
