@@ -66,18 +66,22 @@ public final class CloudforgeLayout {
         return route.getLast();
     }
 
+    /** The published walking surface only. The live world still determines clearance and gate collision. */
+    public static double floorY(int x, int z) {
+        if (x < -140 || x > 140 || z < -70 || z > 54) return Double.NaN;
+        char value = BANKS.getAsJsonArray("feet").get(z + 70).getAsString().charAt(x + 140);
+        return value == '.' ? Double.NaN : 79 + (value - '0') * .5;
+    }
+
     /** The block below can be solid even on a ridge or in the outer canal. */
     public static boolean landing(net.minecraft.world.entity.player.Player p, Vec3 feet) {
         if (!(p instanceof ServerPlayer player) || !MatchArena.cloudforge() || !MatchArena.isArenaLevel(player.level())
                 || com.myriad.game.GameManager.cloudforgeEvents()==null) return true;
         var bounds=p.getBoundingBox().move(feet.subtract(p.position())).deflate(1e-6);
         for (int z=(int)Math.floor(bounds.minZ);z<=Math.floor(bounds.maxZ);z++) {
-            if (z< -70 || z>54) return false;
-            String row=BANKS.getAsJsonArray("feet").get(z+70).getAsString();
             for (int x=(int)Math.floor(bounds.minX);x<=Math.floor(bounds.maxX);x++) {
-                if (x< -140 || x>140) return false;
-                char value=row.charAt(x+140);
-                if (value=='.' || Math.abs(feet.y-(79+(value-'0')*.5))>.501) return false;
+                double floor = floorY(x, z);
+                if (!Double.isFinite(floor) || Math.abs(feet.y - floor) > .501) return false;
             }
         }
         return true;

@@ -89,6 +89,7 @@ public final class CloudforgeEvents {
                 return false;
             }
         }
+        if (!prior.isEmpty()) com.myriad.game.ai.engine.AiArenaNavGrid.cloudforgeChanged(level, restoring);
         return true;
     }
 

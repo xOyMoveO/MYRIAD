@@ -827,7 +827,10 @@ public final class AiTeamCoordinator {
     }
 
     public static boolean isHeavyCamp(String typeId) {
-        return typeId != null && (typeId.contains("jade_beast") || typeId.contains("heavy_walker"));
+        return typeId != null && (typeId.contains("jade_beast") || typeId.contains("heavy_walker")
+                || MonsterType.CLOUDFORGE_SPRING.getId().equals(typeId)
+                || MonsterType.CLOUDFORGE_FORGE.getId().equals(typeId)
+                || MonsterType.CLOUDFORGE_YOUNG_CRAB.getId().equals(typeId));
     }
 
     static AiObservation.ObjectiveView findThreatenedBase(AiObservation obs, Faction myFaction) {

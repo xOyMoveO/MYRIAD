@@ -3,6 +3,8 @@ package com.myriad.game.match;
 import com.google.gson.JsonObject;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
+import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.arena.CloudforgeEvents;
 import com.myriad.game.arena.CloudforgeLayout;
 import com.myriad.game.arena.MapSystem;
@@ -95,6 +97,9 @@ public final class CloudforgeChecks {
         var events=GameManager.cloudforgeEvents();
         long origin=gm.getMatchStartTime();
         jumpSight(s);
+        for (int x=-9;x<=8;x++) for (int z=-5;z<=3;z++) level.getChunk(x,z);
+        AiArenaNavGrid.clear();
+        checkRoutes(s,0,origin);
         for (int tick : new int[]{399,400,800,1999,2000,2799,2800,3099,3100,3300,4799,4800,5199,5200}) {
             s.clock(origin+tick);
             s.check(events.advance(level,tick),"gate integrity "+tick);
@@ -106,6 +111,7 @@ public final class CloudforgeChecks {
             int side=saved.get("first").getAsInt();
             s.check(tick<2800?side==0:side==1||side==2,"reveal "+tick);
             verifyGates(s,tick<3100?0:side);
+            if (tick==3100) checkRoutes(s,side,origin+tick);
             if (tick==3100) MatchProgress.JSON.fromJson(saved,CloudforgeEvents.class).resume(level);
         }
         var id=UUID.fromString(snapshot().get("match").getAsString());
@@ -123,6 +129,7 @@ public final class CloudforgeChecks {
             s.check((seen & 1<<card)==0,"draw once");
             seen|=1<<card;
             if (i>0) verifyGates(s,3);
+            if (i==1) checkRoutes(s,3,origin+t-300);
             int index=2*(card&1);
             s.clock(origin+t);
             events.advance(level,t);
@@ -163,6 +170,33 @@ public final class CloudforgeChecks {
         s.check(seen==15 && snapshot().get("remaining").getAsInt()==0,"empty group");
         CloudforgeEvents.close(level);
         verifyGates(s,0);
+        s.check(AiArenaNavGrid.active()==null,"no open-gate navigation after reset");
+    }
+
+    /** Exercise the shared, incremental graph without replacing it by a synchronous test bake. */
+    private static void checkRoutes(ArenaFixtureChecks.Suite s,int mask,long now) {
+        var level=s.server.overworld();
+        var before=AiArenaNavGrid.active();
+        for (int i=0;i<360 && AiArenaNavGrid.active()==before;i++) AiArenaNavGrid.prewarm(level,now+i);
+        var grid=AiArenaNavGrid.active();
+        s.check(grid!=null && grid!=before,"publish graph for gate mask "+mask);
+        for (int i=0;i<4;i++) {
+            Vec3 gate=Vec3.atBottomCenterOf(CloudforgeLayout.GATES.get(i));
+            boolean open=(mask & (1<<(i/2)))!=0;
+            s.check(grid.isFineTileWalkable(gate)==open &&
+                    grid.isPointFineConnected(gate.add(0,0,-2),gate.add(0,0,2))==open,"pass "+i+" mask "+mask);
+        }
+        s.check(!grid.isFineTileWalkable(new Vec3(7.5,85,15.5)),"never route onto high rock");
+        for (var side:Faction.values()) {
+            var start=Vec3.atBottomCenterOf(LaneSystem.fountainPoint(side));
+            for (var p:LaneSystem.orderedPath(LaneSystem.Lane.MID,side))
+                s.check(grid.isPointFineConnected(start,Vec3.atBottomCenterOf(p)),"lane from "+side+" to "+p);
+            for (var site:MonsterManager.spawnPointInfos())
+                s.check(grid.isPointFineConnected(start,Vec3.atBottomCenterOf(site.pos())),"camp "+site.id()+" from "+side);
+        }
+        for (var type:new MonsterType[]{MonsterType.CLOUDFORGE_FORGE,MonsterType.CLOUDFORGE_SPRING,
+                MonsterType.CLOUDFORGE_YOUNG_CRAB})
+            s.check(AiTeamCoordinator.isHeavyCamp(type.getId()),"separate from small camp pairs "+type);
     }
 
     private static void jumpSight(ArenaFixtureChecks.Suite s) {
