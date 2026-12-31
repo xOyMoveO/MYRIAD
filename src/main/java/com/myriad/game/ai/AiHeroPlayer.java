@@ -192,7 +192,9 @@ public final class AiHeroPlayer extends ServerPlayer {
             }
             return;
         }
-        if (!HeroRespawnSystem.isWaiting(this)) {
+        if (HeroRespawnSystem.isWaiting(this)) {
+            HeroRespawnSystem.protectWaitingPlayer(this);
+        } else {
             setHealth(1.0F);
             HeroRespawnSystem.begin(this, false);
         }

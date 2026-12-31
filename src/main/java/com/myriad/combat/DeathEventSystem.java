@@ -79,7 +79,10 @@ public final class DeathEventSystem {
         }
         if (subject instanceof ServerPlayer player) {
             if (!ModState.isActiveFor(player)) return false;
-            if (HeroRespawnSystem.isWaiting(player)) return true;
+            if (HeroRespawnSystem.isWaiting(player)) {
+                HeroRespawnSystem.protectWaitingPlayer(player);
+                return true;
+            }
             if (!matchVoid && BorrowedLife.interceptLethal(
                     player, source, creditedKiller(player, source.getEntity()))) {
                 return true;
