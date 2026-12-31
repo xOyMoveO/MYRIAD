@@ -235,7 +235,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return new AimAndMoveOverride(null, Vec3.ZERO, 1, false, AiMotionController.MoveInput.NONE);
         }
         brakingSince = -1;
-        String raidSite = macro != null && macro.invading() ? macro.teamPlan().junglerCampId() : null;
+        String raidSite = macro == null ? null : macro.assignedSite();
         if (executor != null) {
             var override = executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
                     retreat, !retreat && hasSight && canCommit(obs, focus),

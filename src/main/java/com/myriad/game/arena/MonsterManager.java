@@ -229,6 +229,35 @@ public final class MonsterManager {
             float maxHealth,
             long respawnAtTick) {}
 
+    /** Optional macro-only feed. No combat body, attack flag, damage, claimant or live position.
+     * Zero means occupied, positive values are availability ticks rounded up to a second. */
+    public record Availability(String type, long ready) {}
+    private static long sampledAt = Long.MIN_VALUE;
+    private static Map<String, Availability> availability = Map.of();
+
+    public static Map<String, Availability> availabilityForPlanning(ServerLevel level) {
+        long now = level.getGameTime();
+        if (activeMatchStart < 0 || !MatchArena.isArenaLevel(level)) return Map.of();
+        // Align to the public match clock. A sample at 259.95s must not hide the adult spawn at 260s.
+        if (sampledAt >= activeMatchStart && sampledAt <= now
+                && (sampledAt - activeMatchStart) / 20 == (now - activeMatchStart) / 20) return availability;
+        var next = new java.util.HashMap<String, Availability>();
+        for (var point : SPAWN_POINTS.values()) {
+            if (point.largeRandom() || point.type == null) continue;
+            long at = activeMatchStart + firstSpawnDelay(point.type);
+            var respawn = RESPAWN.get(point.pos());
+            if (respawn != null) at = respawn.at;
+            if (at > now) next.put(point.id, new Availability(point.type.getId(), now + 20 * Math.ceilDiv(at - now, 20)));
+        }
+        for (var state : STATES.values()) {
+            if (state.spawnPointId != null && !state.randomBoss && state.entity != null
+                    && state.entity.level() == level && state.entity.isAlive() && state.modHealth > 0)
+                next.put(state.spawnPointId, new Availability(state.type.getId(), 0));
+        }
+        sampledAt = now;
+        return availability = Map.copyOf(next);
+    }
+
     /**
      * AI map view. A fixed site stays on the map even in fog, with no entity, health or timer.
      * Only a witnessed crab kill, visible countdown stand or public first spawn supplies a timer.
@@ -895,6 +924,8 @@ public final class MonsterManager {
     }
 
     private static void clearRuntime(ServerLevel level) {
+        availability = Map.of();
+        sampledAt = Long.MIN_VALUE;
         for (State state : STATES.values()) if (state.entity != null) state.entity.discard();
         for (net.minecraft.world.entity.Entity entity : level.getAllEntities()) {
             if (STATES.containsKey(entity.getUUID())) entity.discard();

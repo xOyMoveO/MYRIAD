@@ -154,7 +154,8 @@ public final class AiMapOrders {
         if (grid != null && (!grid.isWalkableNear(anchor) || AiRouteEstimate.disconnected(self.pos(), anchor)))
             return refuse("no_route");
         int eta = AiArrival.ticks(obs, self.pos(), self.role(), anchor);
-        if (eta > order.until() - now) return seen("too_far");
+        if (eta > order.until() - now) return retreat ? seen("distant_warning") : refuse("too_far");
+        if (!retreat && obs.nearDanger(anchor, 1)) return refuse("hazard");
         return new Decision(retreat ? Reply.SEEN : Reply.COMING, anchor, retreat ? "map_warning" : "map_order", retreat);
     }
 
@@ -163,6 +164,10 @@ public final class AiMapOrders {
         decision = evaluate(obs, current, now, urgent, local);
         if (decision != null && sent == Reply.COMING && decision.goal == null) decision = refuse(decision.reason);
         return decision;
+    }
+
+    boolean coming(long serial) {
+        return current != null && current.serial() == serial && sent == Reply.COMING;
     }
 
     void answer(AiHeroPlayer actor, AiActionGateway gateway, long now) {

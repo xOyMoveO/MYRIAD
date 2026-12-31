@@ -366,6 +366,16 @@ public final class AiActionGateway {
         return !Duels.active() && (eligibleActor(player) || com.myriad.game.intro.Trial.mapMember(player));
     }
 
+    public ActionResult battlefield(AiHeroPlayer player, com.myriad.game.arena.CloudforgeEvents.Outlook view,
+                                    int box, boolean start, long now) {
+        if (!eligibleActor(player) || view == null || GameManager.cloudforgeEvents() == null
+                || start && !view.offers(box)) return ActionResult.rejected("ineligible");
+        com.myriad.game.arena.CloudforgeEvents.request(player,
+                new com.myriad.network.payload.CloudforgePayload.Request(view.match(), view.round(), box, start, now));
+        // Submission only. Observe the channel and the award through the next released frame.
+        return ActionResult.OK;
+    }
+
     public ActionResult answerMapOrder(AiHeroPlayer player, com.myriad.network.payload.SignalAckRequest reply) {
         if (!signalActor(player) || reply == null || !com.myriad.game.arena.MapSight.enabled()
                 || Boolean.getBoolean("myriad.disableMapAI")) return ActionResult.rejected("ineligible");

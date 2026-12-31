@@ -1,0 +1,508 @@
+package com.myriad.game.ai.tactics;
+
+import static com.myriad.game.ai.macro.JointPlanner.Job.*;
+import static com.myriad.game.ai.tactics.AiTeamCoordinator.*;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPool.Role;
+import com.myriad.game.ai.engine.AiSchedulerBudget;
+import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.engine.AiObservation.CampView;
+import com.myriad.game.ai.engine.AiObservation.SelfState;
+import com.myriad.game.ai.engine.AiTerritorySafety;
+import com.myriad.game.ai.macro.JointPlanner;
+import com.myriad.game.ai.macro.JointPlanner.Bid;
+import com.myriad.game.ai.macro.JointPlanner.Job;
+import com.myriad.game.arena.CloudforgeEvents;
+import com.myriad.game.arena.CloudforgeLayout;
+import com.myriad.game.arena.MonsterType;
+import com.myriad.game.lane.LaneSystem;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.world.phys.Vec3;
+
+/** Converts a common released observation to simultaneous, individually revocable orders. */
+final class AiAllocation {
+    record Availability(SelfState self, CloudforgeEvents.Outlook banks, long farmAfter, long crabAfter,
+                        boolean recovering) {}
+    record Order(TeamPlan plan, Bid bid, int returnBy, long since, Vec3 support) {}
+    private Map<UUID, Order> previous = Map.of();
+    private final Map<UUID, Sighting> memory = new java.util.TreeMap<>();
+    private record Sighting(Vec3 at, long tick) {}
+    private UUID outer;
+    private float outerHp;
+    private long damageUntil;
+    private final JointPlanner.Value value;
+    AiAllocation(JointPlanner.Value value) { this.value = value; }
+
+    void reset() {
+        previous = Map.of();
+        memory.clear();
+        outer = null;
+        damageUntil = 0;
+    }
+
+    AiTeamOrders.Revision solve(AiObservation obs, AiDifficulty tier, long now, TeamPlan prior,
+            Map<UUID, Availability> active, Set<UUID> pins, Map<UUID, AiDifficulty> tiers,
+            Map<String, Long> timers, AiInvasion invasion, boolean published) {
+        var team = aliveTeam(obs, pins);
+        var members = team.stream().filter(m -> active.containsKey(m.id()))
+                .sorted(java.util.Comparator.comparing(TeamMember::id)).toList();
+        if (members.isEmpty()) return AiTeamOrders.Revision.NONE;
+        var side = obs.self().faction();
+        var tactic = front(obs, side, tier, now, prior, team, members);
+        var wave = AiMacroPlanner.frontMinion(obs);
+        Vec3 line = wave == null ? null : wave.pos();
+        var lane = AiLaneEconomy.wave(obs);
+        boolean opening = obs.arena().matchElapsedTicks() <= obs.arena().tempo().firstWaveTicks();
+        boolean defense = tactic.call() == PlayCall.DEFEND_BASE;
+        boolean push = tactic.call() == PlayCall.WIN_SIEGE_TOWER || tactic.call() == PlayCall.WIN_SIEGE_CRYSTAL;
+        var alarm = outerAlarm(obs);
+        boolean relieve = alarm != null && !defense && !push;
+        boolean pressure = isOwnOuterPressured(obs, side) || relieve;
+        boolean peeling = "cover_retreat".equals(tactic.focusReason()) || tactic.call() == PlayCall.REGROUP_STAGING;
+        if (defense || push) line = tactic.primaryObjective();
+        else if (relieve) line = alarm.pos();
+        int contact = pressure || defense ? 0 : waveContact(obs, wave) + (opening && wave == null ? 65 : 0);
+        int period = (int) obs.arena().tempo().waveIntervalTicks();
+        int missing = obs.arena().aliveEnemyHeroCount();
+        memory.values().removeIf(x -> x.tick > obs.tick() || obs.tick() - x.tick > 240);
+        for (var e : obs.enemyCues()) if (e.visibleToTeam() && e.alive()) {
+            memory.put(e.id(), new Sighting(e.pos(), obs.tick()));
+            missing--;
+        }
+        double humans = 0;
+        for (var ally : team) if (!active.containsKey(ally.id()) && ally.hpRatio() >= .48
+                && !ally.immobilized() && AiMacroPlanner.distanceToLane(obs, ally.pos()) <= 18
+                && !AiWingRotation.onWing(obs, ally.pos())
+                && (opening || ally.pos().distanceToSqr(obs.arena().ownFountain()) > 18 * 18)
+                && (line == null || ally.pos().distanceToSqr(line) <= 45 * 45)) humans++;
+        var tower = defense ? findThreatenedBase(obs, side) : null;
+        boolean covered = defense && tower != null && members.stream().anyMatch(m -> coveredProbe(obs, tower, m.id()));
+        int near = line == null ? 0 : countNearbyActiveEnemies(obs, line, 22);
+        double contactPower = opposition(obs, team, line);
+        boolean skirmish = contactPower > 0;
+        // A contact alone does not consume every seat. Keep the local defenders needed for
+        // this encounter, with extra caution when another enemy can join out of sight.
+        double required = covered ? 2 : defense || peeling ? 3 : pressure ? 2 : opening ? 1
+                : Math.clamp(obs.arena().aliveEnemyHeroCount() - 1, 1, 2);
+        if (skirmish && !opening && !push && !covered)
+            required = Math.max(required, Math.min(3, contactPower + .24 * Math.max(0, missing) + .30));
+        boolean battle = peeling || tactic.shouldCommitAllIn() && required > 2.5;
+        // Charge only minions the departing seat could actually have caught.
+        double share = lane.sharedGold() + lane.sharedXp() * .22;
+        if (wave == null) {
+            // Spawn clocks are exact, the intersection and independent last hits in fog are not.
+            share *= .47;
+        } else {
+            double visible = 0;
+            for (var u : obs.objectives()) if (u.isMinion() && u.faction() != side && u.health() > 0
+                    && u.pos().distanceToSqr(wave.pos()) < 32 * 32) visible += 1;
+            share *= Math.min(1, visible / 4);
+        }
+        double consequence = defense ? 1200 : pressure ? 470 : near > 0 ? 320 : 125;
+        var structure = nextEnemyStructure(obs, side);
+        boolean escorted = structure != null && AiTerritorySafety.hasSiegeEscort(obs, structure);
+        double siege = push ? tactic.call() == PlayCall.WIN_SIEGE_CRYSTAL ? 4200 :
+                escorted ? 810 : 135 : 0;
+        var rescue = team.stream().filter(x -> x.critical() || x.immobilized() || x.hpRatio() < .55)
+                .filter(x -> countNearbyActiveEnemies(obs, x.pos(), 15) > 0)
+                .min(java.util.Comparator.comparingDouble(TeamMember::hpRatio)).orElse(null);
+        var window = new JointPlanner.Window(contact, period, share, lane.lastHitGold(), consequence,
+                humans, rescue != null ? 530 : 0, siege, required, tactic.shouldPlaySafeBehind() ? .45 : .25);
+        var candidates = new ArrayList<List<Bid>>(members.size());
+        var sites = new java.util.TreeMap<String, CampView>();
+        for (var observed : obs.camps()) {
+            if (observed.spawnPointId() == null) continue;
+            var c = planningSite(obs, observed, timers, now);
+            if (c != null) sites.put(c.spawnPointId(), c);
+        }
+        // A raid proposal has its own safety and lease checks. No raid may commit without
+        // winning the same team comparison as a safe-side clear or a defensive rotation.
+        var raiders = (published ? members : team).stream()
+                .filter(m -> tiers.getOrDefault(m.id(), tier) != AiDifficulty.EASY)
+                .filter(m -> m.role() == Role.SUPPORT || m.level() >= (tiers.getOrDefault(m.id(), tier) == AiDifficulty.HARD ? 4 : 5))
+                .toList();
+        if (tiers.values().stream().distinct().count() > 1)
+            raiders = raiders.stream().filter(m -> AiInvasion.ready(m, tiers.get(m.id())))
+                    .min(java.util.Comparator.comparingInt(m -> roamRank(m.role()))).stream().toList();
+        var raid = invasion.select(obs, tier, now, tactic, prior, team, raiders, timers);
+        for (var m : members) {
+            var availability = active.get(m.id());
+            var self = availability.self();
+            var menu = new ArrayList<Bid>();
+            candidates.add(menu);
+            var old = previous.get(m.id());
+            int toLine = line == null ? 0 : Math.min(1200, AiArrival.ticks(obs, m.pos(), m.role(), line));
+            double force = m.immobilized() || m.hpRatio() < .35 ? .1 : 1;
+            if (skirmish && force == 1) {
+                force = .5 + .5 * m.hpRatio();
+                if (self.skillReady(3)) force += .12;
+                if (self.manaRatio() < .15) force *= .75;
+            }
+            if (availability.recovering() && !defense) {
+                menu.add(new Bid(RECOVER, "fountain", 0, 0, 100, toLine, 5000, 0, 0, 0, true));
+                continue;
+            }
+            // Price the time still available to help. Do not keep a far-away hero
+            // running at a doomed outer tower or force a third defender to join.
+            int rescueWindow = relieve ? Math.clamp((int) (alarm.hpRatio() * 320), 30, 240) : 0;
+            boolean responds = relieve && toLine < rescueWindow;
+            Job main = defense || responds ? DEFEND : push ? PUSH : LINE;
+            String target = responds ? "outer" : "front";
+            menu.add(new Bid(main, target, toLine, 0, 0, 0, responds ? rescueWindow : 5000,
+                    0, 0, force, same(old, main, target)));
+            if (m.critical() || m.immobilized() || self.inOwnFountain() && m.hpRatio() < .85) continue;
+            if (rescue != null && !m.id().equals(rescue.id()) && !defense && !push
+                    && !AiTerritorySafety.isInEnemyDefenseDanger(obs, rescue.pos())) {
+                int arrive = AiArrival.ticks(obs, m.pos(), m.role(), rescue.pos());
+                int remaining = rescue.critical() ? 35 : 65;
+                if (arrive < remaining) menu.add(new Bid(HELP, "peel", arrive, 0, 0, tripBack(obs, rescue.pos()),
+                        remaining, 0, arrive * 2, m.role() == Role.SUPPORT || self.skillReady(1) ? 1.25 : 1,
+                        same(old, HELP, "peel")));
+            }
+            // A distant scout can keep crossing while an attacker already in tower range
+            // uses the escort. Do not abandon the last immediate hit to start another trip.
+            if (escorted && m.pos().distanceToSqr(structure.pos()) <= 14 * 14) continue;
+            if (raid != null && m.id().equals(raid.junglerId())) {
+                var site = sites.get(raid.junglerCampId());
+                if (site != null) {
+                    int walk = AiArrival.ticks(obs, m.pos(), m.role(), raid.junglerCampPos());
+                    var type = MonsterType.byId(site.typeId());
+                    int wait = (int) Math.clamp(site.respawnAtTick() - now, 0, 5000);
+                    if (walk < 800 && type != null && wait <= walk + 40) {
+                        // Finish the inspection first, then re-price combat at the confirmed approach.
+                        int clear = AiInvasion.scouting(raid) ? 20
+                                : (int) Math.ceil(AiWingRotation.clearTicks(obs, site, type, m.level()));
+                        double earn = AiLaneEconomy.campGold(obs, type)
+                                + (m.level() < 20 ? .22 * AiLaneEconomy.campXp(obs, type) : 0);
+                        // A visible steal denies an opposing clear. A lookout has to confirm the body first.
+                        double denial = site.alive() ? .65 : .25;
+                        menu.add(new Bid(RAID, site.spawnPointId(), walk, wait, clear,
+                                tripBack(obs, site.marker()), period, earn * (1 + denial), 25 + walk * .08,
+                                1, same(old, RAID, site.spawnPointId())));
+                    }
+                }
+            }
+            if (raid != null && m.id().equals(raid.flankerId()) && raid.flankWaypoint() != null) {
+                int walk = AiArrival.ticks(obs, m.pos(), m.role(), raid.flankWaypoint());
+                if (walk < 280) menu.add(new Bid(AMBUSH, "guard", walk, 0, 0,
+                        tripBack(obs, raid.flankWaypoint()), 280, 0, 0, 1, same(old, AMBUSH, "guard")));
+            }
+            if (defense && (tower == null || !coveredProbe(obs, tower, m.id()))) continue;
+            if (battle && near > 0 || tactic.call() == PlayCall.WIN_SIEGE_CRYSTAL) continue;
+            var personal = forMember(obs, self);
+            // A just-cleared point may be absent from the current offers until its next spawn.
+            var origin = old != null && old.bid().job() == CAMP && AiMacroPlanner.distanceToLane(obs, m.pos()) > 12
+                    ? obs.camps().stream().filter(c -> old.bid().site().equals(c.spawnPointId())).findFirst().orElse(null)
+                    : null;
+            for (var c : sites.values()) {
+                if (c.riftCrab()) {
+                    boolean coveredWave = wave != null && team.stream().anyMatch(ally -> !ally.id().equals(m.id())
+                            && !ally.immobilized() && ally.hpRatio() >= .35
+                            && ally.pos().distanceToSqr(wave.pos()) <= 14 * 14);
+                    if (now >= availability.crabAfter() && (!pressure || coveredWave))
+                        addCrab(menu, personal, c, now, tiers.get(m.id()), old, pressure, wave != null);
+                    continue;
+                }
+                if (now < availability.farmAfter() || battle) continue;
+                // One budgeted journey can include an adjacent pair. A new distant
+                // destination must not roll over the previous wave's return obligation.
+                if (origin != null && !same(old, CAMP, c.spawnPointId())
+                        && (origin.marker().distanceToSqr(c.marker()) > 16 * 16
+                        || isHeavyCamp(c.typeId()) || isHeavyCamp(origin.typeId()))) continue;
+                if (!opening && (team.size() < 2 || m.hpRatio() < .54
+                        || skirmish && m.pos().distanceToSqr(c.marker()) > 42 * 42
+                        || m.level() < 3 && obs.scouting().brushes().isEmpty())) continue;
+                if (m.role() == Role.SUPPORT && (opening || team.stream().anyMatch(x -> !x.id().equals(m.id())
+                        && (x.hpRatio() < .8 || x.role().isDamageCarry())))) continue;
+                if (team.stream().anyMatch(x -> !x.id().equals(m.id()) && x.pos().distanceToSqr(c.marker()) < 13 * 13
+                        && AiWingRotation.onWing(obs, x.pos()))) continue;
+                var b = trip(personal, c, m.pos(), m.level(), now, opening, old, Math.max(0, missing));
+                if (b != null) menu.add(b);
+            }
+            if (!defense && !battle) addBoxes(menu, personal, old, now, availability.banks());
+            if (m.level() >= 20) {
+                double ratio = lane.sharedGold() / Math.max(1, lane.sharedGold() + .22 * lane.sharedXp());
+                menu.replaceAll(b -> b.withShare(ratio));
+            }
+        }
+        int samples = switch (tier) { case EASY -> 3; case NORMAL -> 8; case HARD -> 12; };
+        if (AiSchedulerBudget.pressureLevel() > 0) samples = Math.min(samples, 4);
+        var result = JointPlanner.solve(window, candidates, samples, value);
+        var best = result.winner().orders();
+        Map<UUID, Order> orders = new HashMap<>();
+        TeamPlan shared = tactic;
+        UUID scout = null;
+        for (int i = 0; i < members.size(); ++i) {
+            var b = best.get(i);
+            UUID id = members.get(i).id();
+            if (b.job() == RAID) shared = raid;
+            if (b.job() == CRAB && scout == null) {
+                scout = id;
+                var site = sites.get(b.site());
+                boolean steal = countNearbyActiveEnemies(obs, site.marker(), 19) > 0;
+                shared = withSite(tactic, steal ? PlayCall.STEAL_CRAB : PlayCall.TEAM_CRAB,
+                        site.pos(), null, null, steal ? "crab_steal" : "team_crab");
+            }
+            if (b.job() == CAMP && shared == tactic) shared = farmPlan(tactic, sites.get(b.site()), id, opening, defense);
+        }
+        if (shared != raid) invasion.releaseProposal();
+        if (shared == raid && raid != null && published && raid.flankerId() != null
+                && best.stream().noneMatch(b -> b.job() == AMBUSH)) {
+            shared = new TeamPlan(now, raid.call(), raid.primaryObjective(), null, raid.focusReason(),
+                    null, null, raid.junglerId(), raid.junglerCampId(), raid.junglerCampPos(),
+                    raid.junglerCampSpawnTick(), raid.teamPowerAdvantage(), false, false);
+        }
+        for (int i = 0; i < members.size(); ++i) {
+            UUID id = members.get(i).id();
+            var b = best.get(i);
+            TeamPlan accepted = switch (b.job()) {
+                case CAMP -> farmPlan(tactic, sites.get(b.site()), id, opening, defense);
+                case CRAB, RAID, AMBUSH -> shared;
+                default -> push ? tactic : shared.call() == PlayCall.INVADE_CAMP
+                        ? (id.equals(shared.flankerId()) || tiers.get(id) == tiers.get(shared.junglerId()) ? shared : tactic)
+                        : shared.junglerId() != null ? shared : tactic;
+            };
+            var old = previous.get(id);
+            orders.put(id, new Order(accepted, b, contact - b.back(), b.retained() && old != null ? old.since() : now,
+                    b.job() == HELP && rescue != null ? rescue.pos() : null));
+        }
+        if (scout != null && (push || wave != null && countNearbyActiveEnemies(obs, shared.primaryObjective(), 19) == 0))
+            shared = tactic;
+        var holders = members.stream().filter(m -> orders.get(m.id()).bid().onLine()).toList();
+        var anchor = laneAnchor(obs, holders, line);
+        previous = Map.copyOf(orders);
+        MacroSamples.record(obs, window, result, candidates);
+        long until = now + (tier == AiDifficulty.HARD ? 24 : 36);
+        if (shared.call() == PlayCall.INVADE_CAMP) until = Math.min(until, invasion.deadline());
+        return new AiTeamOrders.Revision(shared, obs.tick(), until, scout, anchor, previous);
+    }
+
+    /** Own tower health is public. A lost wave marker cannot cancel a recent hit.
+     * Forget the alarm on destruction, replacement or a discontinuity in the match clock. */
+    private AiObservation.ObjectiveView outerAlarm(AiObservation obs) {
+        for (var obj : obs.objectives()) {
+            if (obj.faction() != obs.self().faction() || !obj.isTower() || obj.tier() != 1 || obj.health() <= 0) continue;
+            if (!obj.id().equals(outer) || damageUntil > obs.tick() + 60 || obj.health() > outerHp) damageUntil = 0;
+            else if (obj.health() < outerHp) damageUntil = obs.tick() + 60;
+            outer = obj.id();
+            outerHp = obj.health();
+            return obs.tick() < damageUntil || countNearbyActiveEnemies(obs, obj.pos(), 18) > 0 ? obj : null;
+        }
+        outer = null;
+        return null;
+    }
+
+    /** Move the original observer into the roster when pricing another member's journey.
+     * Keep every hero exactly once for crab arrival counts and nearby spring healing. */
+    static AiObservation forMember(AiObservation shared, SelfState self) {
+        var first = shared.self();
+        if (first.playerId().equals(self.playerId())) return shared.withSelf(self);
+        var allies = new ArrayList<>(shared.allies());
+        allies.removeIf(ally -> ally.id().equals(self.playerId()));
+        allies.add(new AiObservation.AllyHeroView(first.playerId(), first.characterId(), first.role(),
+                first.pos(), first.velocity(), first.health(), first.maxHealth(), first.shield(),
+                first.alive(), 0, first.isCrowdControlled(), false, first.level(), first.stunned() || first.rooted()));
+        return new AiObservation(shared.tick(), self, List.copyOf(allies), List.of(), shared.objectives(),
+                shared.camps(), List.of(), List.of(), List.of(), shared.arena(), shared.enemyCues(),
+                AiObservation.OwnerHints.NONE, List.of(), List.of(), List.of(), List.of(), List.of(), shared.scouting());
+    }
+
+    /** Each visible opponent is counted once even if several allies can see it. */
+    private static double opposition(AiObservation obs, List<TeamMember> team, Vec3 line) {
+        double total = 0, average = 0;
+        for (var member : team) average += member.level();
+        average /= team.size();
+        for (var enemy : obs.enemyCues()) {
+            if (!enemy.visibleToTeam() || !enemy.alive()) continue;
+            double distance = line == null ? Double.POSITIVE_INFINITY : line.distanceTo(enemy.pos());
+            for (var ally : team) distance = Math.min(distance, ally.pos().distanceTo(enemy.pos()));
+            if (distance > 24) continue;
+            double level = Math.clamp(1 + .085 * (enemy.level() - average), .6, 1.5);
+            double health = .5 + .5 * Math.clamp(enemy.effectiveHp() / Math.max(1, enemy.maxHealth()), 0, 1);
+            double readiness = enemy.crowdControlled() ? .7 : 1;
+            total += level * health * readiness * (distance <= 16 ? 1 : .8);
+        }
+        return total;
+    }
+
+    private static TeamPlan farmPlan(TeamPlan p, CampView c, UUID member, boolean opening, boolean defense) {
+        return withSite(p, defense ? PlayCall.DEFEND_BASE : opening ? PlayCall.EARLY_TEMPO_SPLIT
+                : PlayCall.STANDARD_LANE, p.primaryObjective(), member, c,
+                defense ? "covered_defense" : p.focusReason());
+    }
+
+    private static TeamPlan withSite(TeamPlan p, PlayCall call, Vec3 target, UUID member, CampView site, String reason) {
+        return new TeamPlan(p.computedTick(), call, target, null, reason, null, null,
+                member, site == null ? null : site.spawnPointId(), site == null ? null : site.pos(),
+                site == null ? -1 : site.respawnAtTick(), p.teamPowerAdvantage(), false, p.shouldPlaySafeBehind());
+    }
+
+    private static boolean same(Order old, Job job, String site) {
+        return old != null && old.bid.job() == job && old.bid.site().equals(site);
+    }
+
+    /** The meet is downstream of spawn. A visible wave has a much shorter collection window. */
+    static int waveContact(AiObservation obs, AiObservation.ObjectiveView wave) {
+        if (wave != null) {
+            double gap = 100;
+            for (var unit : obs.objectives()) if (unit.isMinion() && unit.faction() == obs.self().faction())
+                gap = Math.min(gap, unit.pos().distanceTo(wave.pos()));
+            return (int) Math.clamp((gap - 10) / .56 + wave.hpRatio() * 32, 0, 200);
+        }
+        var ctx = obs.arena();
+        var path = ctx.laneWaypoints();
+        double length = 0;
+        for (int i = 1; i < path.size(); i++) length += path.get(i - 1).distanceTo(path.get(i));
+        if (length < 1) length = ctx.ownFountain().distanceTo(ctx.enemyFountain());
+        long first = ctx.tempo().firstWaveTicks() + Math.round(Math.max(0, length * .5 - 10) / .28);
+        long left = first - ctx.matchElapsedTicks();
+        return (int) (left >= 0 ? left : Math.floorMod(left, ctx.tempo().waveIntervalTicks()));
+    }
+
+    /** Extra information may only change scheduling. Never synthesize a visible or attackable body. */
+    private static CampView planningSite(AiObservation obs, CampView c, Map<String, Long> timers, long now) {
+        if (c.alive()) return c;
+        var info = obs.arena().neutral().get(c.spawnPointId());
+        if (info == null) return c.unscouted() && timers.getOrDefault(c.spawnPointId(), 0L) > now ? null : c;
+        long at = info.ready();
+        if (at > now + obs.arena().tempo().waveIntervalTicks()) return null;
+        return new CampView(null, c.spawnPointId(), info.type(), info.type().equals(MonsterType.CHERRY_RIFT_CRAB.getId()),
+                c.marker(), false, 0, 0, at == 0 ? -1 : at);
+    }
+
+    private static int tripBack(AiObservation obs, Vec3 site) {
+        return (int) Math.min(5000, Math.ceil(Math.max(0, AiRouteEstimate.returnToLane(obs, site)
+                - (LaneSystem.MINION_REWARD_RADIUS - 6)) / .27));
+    }
+
+    private Bid trip(AiObservation obs, CampView c, Vec3 from, int level, long now, boolean opening, Order old, int missing) {
+        var role = obs.self().role();
+        var type = MonsterType.byId(c.typeId());
+        if (type == null || c.riftCrab() || c.spawnPointId() == null) return null;
+        boolean major = type.guardian() || type == MonsterType.CLOUDFORGE_YOUNG_CRAB;
+        boolean heavy = !type.isSmallMonster();
+        boolean keep = same(old, CAMP, c.spawnPointId());
+        if (heavy && (level < (major ? 3 : 4) || obs.self().hpRatio() < .7)) return null;
+        Vec3 at = c.marker();
+        if (obs.scouting().brushes().isEmpty() && !opening && c.unscouted()
+                && !AiTeamCoordinator.canScoutCamp(obs, c, from, level)) return null;
+        if (!major && AiInvasion.enemySide(obs, at) || AiTerritorySafety.isInForbiddenEnemyTerritory(obs, at)
+                || AiTerritorySafety.isInsideEnemyDefenseRange(obs, at, 2) || obs.nearDanger(at, 1)
+                || (!(opening && keep && c.respawnAtTick() > now)
+                    && (countNearbyActiveEnemies(obs, at, 17) > 0 || countNearbyActiveEnemies(obs, from, 15) > 0)))
+            return null;
+        double distance = AiRouteEstimate.distance(obs, from, at, 2);
+        if (!Double.isFinite(distance) || c.unscouted() && distance < 8 && !keep
+                && !obs.arena().neutral().containsKey(c.spawnPointId())) return null;
+        int walk = (int) Math.ceil(Math.max(0, distance - (c.alive() ? role.isRanged() ? 8 : 2 : 0)) / .27);
+        int wait = (int) Math.clamp(c.respawnAtTick() - now, 0, 5000);
+        if (!opening && wait > walk + 40) return null;
+        int back = tripBack(obs, at);
+        int period = (int) obs.arena().tempo().waveIntervalTicks();
+        int clear = (int) Math.ceil(AiWingRotation.clearTicks(obs, c, type, level)
+                * (obs.self().skillReady(0) && obs.self().manaRatio() >= .35 ? .88 : 1));
+        int journey = Math.max(walk, wait) + clear + back;
+        if (journey > period * 1.45 && !opening || opening && journey > waveContact(obs, null) + 180) return null;
+        double reward = AiLaneEconomy.campGold(obs, type)
+                + (level >= 20 ? 0 : .22 * AiLaneEconomy.campXp(obs, type));
+        int cutoff = 2000;
+        var arena = obs.arena();
+        if (type == MonsterType.CLOUDFORGE_YOUNG_CRAB) cutoff = (int) (4800 - arena.matchElapsedTicks() - (now - obs.tick()));
+        if (type == MonsterType.CLOUDFORGE_SPRING) {
+            reward += 190 * Math.clamp(1 - obs.self().hpRatio(), 0, .15);
+            for (var ally : obs.allies()) if (!ally.id().equals(obs.self().playerId()) && ally.alive()
+                    && ally.pos().subtract(at).horizontalDistanceSqr() <= 18 * 18)
+                reward += 190 * Math.clamp(1 - ally.hpRatio(), 0, .15);
+        }
+        if (type == MonsterType.CLOUDFORGE_FORGE && arena.banks() != null && !arena.banks().forgePending()) {
+            long until = Math.floorMod(arena.tempo().firstWaveTicks() - arena.matchElapsedTicks() - Math.max(walk, wait) - clear - 1, period) + 1;
+            reward += 95 * (1 - until / (double) period);
+        }
+        boolean known = c.alive() || c.respawnAtTick() > 0 || arena.neutral().containsKey(c.spawnPointId());
+        if (!known) reward *= .78;
+        double danger = risk(obs, at, walk) + missing * Math.min(12, walk / 55.0);
+        double wear = clear * .022 + (1 - obs.self().hpRatio()) * 48;
+        double fit = roamRank(role) * 5 + (role == Role.SUPPORT ? 20 : 0);
+        // Keep an escape in reserve when crossing an exposed entrance, especially out of mana.
+        if (!obs.self().escapeReady() && walk > 120) danger += 8;
+        if (obs.self().manaRatio() < .25 && heavy) danger += 18;
+        return new Bid(CAMP, c.spawnPointId(), walk, wait, clear, back, cutoff,
+                reward, danger + wear + fit + (walk + back) * .033, 1, keep);
+    }
+
+    private double risk(AiObservation obs, Vec3 site, int walk) {
+        double risk = 0;
+        for (var seen : memory.values()) {
+            long age = obs.tick() - seen.tick;
+            if (seen.at.distanceTo(site) < 12 + (age + walk) * .31)
+                risk += 42 * Math.pow(.5, age / 100.0);
+        }
+        var view = obs.arena().banks();
+        if (view != null) {
+            long elapsed = obs.arena().matchElapsedTicks();
+            if (view.lit(site, elapsed + walk)) risk += 22;
+            for (var print : view.prints()) if (print.until() > elapsed
+                    && Math.hypot(site.x - print.x(), site.z - print.z()) < 22) risk += 45;
+        }
+        return risk;
+    }
+
+    private void addCrab(List<Bid> menu, AiObservation obs, CampView c, long now, AiDifficulty tier, Order old,
+                         boolean pressure, boolean wave) {
+        var self = obs.self();
+        var arena = obs.arena();
+        int enemies = countNearbyActiveEnemies(obs, c.pos(), 19);
+        int walk = AiArrival.crabTicks(obs, self.pos(), self.role(), c.pos());
+        int limit = AiArrival.crabWindow(c, now, enemies);
+        boolean keep = same(old, CRAB, c.spawnPointId());
+        if (self.hpRatio() < .52 || arena.hasRiftSiegeBuff() || walk > limit
+                || tier == AiDifficulty.EASY && (!c.alive() || walk > 125)
+                || enemies > 0 && AiArrival.crabReady(obs, c.pos(), limit) < enemies
+                || pressure && walk > 60 || !keep && countNearbyActiveEnemies(obs, self.pos(), 15) > 0 && walk > 65) return;
+        long wait = c.unscouted() ? arena.tempo().firstSpawnTicks(MonsterType.CHERRY_RIFT_CRAB)
+                - arena.matchElapsedTicks() : c.respawnAtTick() - now;
+        if (!c.alive() && (wait > (tier == AiDifficulty.HARD ? Math.min(400, walk + 40) : 0)
+                || self.level() < 3 || c.unscouted() && self.pos().distanceTo(c.pos()) < 9)) return;
+        double fraction = c.alive() ? c.health() / Math.max(1, c.maxHealth()) : 1;
+        int work = c.alive() ? (int) (fraction * 390) : 25;
+        int back = tripBack(obs, c.marker());
+        long duration = arena.banks() == null ? com.myriad.game.arena.MonsterManager.BOSS_BUFF_TICKS
+                : CloudforgeEvents.SIEGE_TICKS;
+        long next = waveContact(obs, AiMacroPlanner.frontMinion(obs));
+        int period = (int) arena.tempo().waveIntervalTicks();
+        // A buff is useful only during the escorted portions of the remaining waves.
+        long finish = Math.max(walk, wait) + work;
+        while (next < finish + back) next += period;
+        double conversion = Math.max(0, finish + duration - next);
+        double prize = c.alive() ? 245 + Math.min(220, conversion * .16)
+                : arena.neutral().containsKey(c.spawnPointId()) ? 310 : 225;
+        if (!c.alive() && !arena.neutral().containsKey(c.spawnPointId()) && !obs.scouting().brushes().isEmpty()
+                && wave && !keep) prize *= .35;
+        double risk = walk * .11 + roamRank(self.role()) * 17 + (wave ? 20 : 0)
+                + risk(obs, c.marker(), walk) + (keep ? 0 : 9);
+        menu.add(new Bid(CRAB, c.spawnPointId(), walk, (int) Math.max(0, wait), work, back, 1800,
+                prize, risk, c.alive() ? 1.32 : 3.2, keep));
+    }
+
+    private void addBoxes(List<Bid> menu, AiObservation obs, Order old, long now, CloudforgeEvents.Outlook view) {
+        if (view == null || view.boxes() == 0) return;
+        long elapsed = obs.arena().matchElapsedTicks() + Math.max(0, now - obs.tick());
+        for (int i = 0; i < 4; i++) {
+            if (!view.offers(i)) continue;
+            Vec3 at = Vec3.atBottomCenterOf(CloudforgeLayout.SUPPLY.get(i));
+            int walk = (int) Math.ceil(AiRouteEstimate.distance(obs, obs.self().pos(), at, 1) / .27);
+            int ready = (int) (view.start() - elapsed);
+            int left = CloudforgeEvents.CHANNEL - (view.channel() == i ? view.progress() : 0);
+            if (walk > 600 || obs.nearDanger(at, 1)) continue;
+            var name = "box" + i;
+            menu.add(new Bid(SUPPLY, name, walk, Math.max(0, ready), left, tripBack(obs, at),
+                    ready + CloudforgeEvents.WINDOW, 42 + (obs.self().level() < 20 ? .22 * 84 : 0),
+                    risk(obs, at, walk) + walk * .08, 1, same(old, SUPPLY, name)));
+        }
+    }
+}

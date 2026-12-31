@@ -151,6 +151,7 @@ public final class AiFullMatchChecks {
     public static void run(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         var suite = new ArenaFixtureChecks.Suite(server);
+        var mixed = new AiMixedFixture(Integer.getInteger("myriad.aiMixedSeats", 0));
         int playLimit = playLimitTicks();
         long seed = Long.getLong("myriad.aiSeed", 371L);
         boolean swap = Boolean.getBoolean("myriad.aiSwap");
@@ -199,7 +200,8 @@ public final class AiFullMatchChecks {
             AiSchedulerBudget.resetTelemetry();
             AiMatchTelemetry.setFileExportEnabled(true);
             var gm = GameManager.get();
-            suite.check(gm.startSeatedMatch(server, List.of(), specs), "six-seat match starts");
+            var callers = mixed.install(suite, specs);
+            suite.check(gm.startSeatedMatch(server, callers, specs), "six-seat match starts");
             AiMatchTelemetry.labelExperiment(scenario, seed, System.getProperty("myriad.aiSourceId"));
             var budget = new BudgetExperiment();
             budget.label();
@@ -211,10 +213,11 @@ public final class AiFullMatchChecks {
                 long tick = helper.getTick();
                 long now = server.overworld().getGameTime();
                 long elapsed = gm.getMatchElapsedTicks(now);
+                mixed.tick(gm, draft, elapsed);
                 var phase = gm.getPhase();
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0) {
                     var players = AiMatchRuntime.aiPlayers();
-                    if (players.size() != 6) throw new IllegalStateException("Lost active match seat at " + elapsed);
+                    if (players.size() != mixed.aiCount()) throw new IllegalStateException("Lost active match seat at " + elapsed);
                     for (var ai : players) {
                         long deadline = com.myriad.game.HeroRespawnSystem.deadline(ai.getUUID());
                         if (!AiMatchRuntime.isAuthoritativeInstance(server, ai)
@@ -260,7 +263,8 @@ public final class AiFullMatchChecks {
                             && report.get("tempo").getAsString().equals(tempo.name()), "natural crystal win");
                     budget.verify(suite, report);
                     var seats = report.getAsJsonArray("seats");
-                    suite.check(seats.size() == 6, "six participants");
+                    suite.check(seats.size() == mixed.aiCount(), "all automated participants");
+                    mixed.verify(suite);
                     for (var elem : seats) {
                         var seat = elem.getAsJsonObject();
                         int index = seat.get("seatIndex").getAsInt();
