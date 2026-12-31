@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["nbtlib==2.0.4", "pillow", "numpy"]
 # ///
-"""CF-1 survey and deterministic arena export. Input from issue 549, revision 8aaefb89."""
+"""CF-1 survey and deterministic arena export. Layout shared with the 3D design specification."""
 from bisect import bisect_right
 from collections import defaultdict, deque
 import gzip
@@ -23,7 +23,7 @@ import prepare_ai_map as importer
 from package_cherry_flat import ROOT, OVERWORLD
 from cherry_terrain import pack
 
-SPEC = json.loads(Path(__file__).with_name("cloudforge-layout.json").read_bytes())
+SPEC = json.loads((ROOT / "docs/design/cloudforge-layout.json").read_bytes())
 NODES = SPEC["nodes"]
 MAP = "cloudforge_3v3_v1"
 TEMPO = "cloudforge_v1"

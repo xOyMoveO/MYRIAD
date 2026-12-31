@@ -1,6 +1,6 @@
 # 双岸 · 云铸峡
 
-[设计依据与定位表](https://github.com/xOyMoveO/MYRIAD/issues/549)中的单中路 3v3 地图，支持两人和四人少人提议。地图标识为 `cloudforge_3v3_v1`，独立节奏为 `cloudforge_v1`。每个存档同时只进行一局。
+按[三维规格](../../docs/design/cloudforge.md)和[施工定位表](../../docs/design/cloudforge-layout.json)生成的单中路 3v3 地图，支持两人和四人少人提议。地图标识为 `cloudforge_3v3_v1`，独立节奏为 `cloudforge_v1`。每个存档同时只进行一局。
 
 ## 使用
 
@@ -25,6 +25,6 @@ bash ./gradlew --offline --no-watch-fs build
 MYRIAD_CLOUDFORGE=1 python tools/mcpfabric/dev-session.py smoke
 ```
 
-模型源稿在 `art_source/cloudforge/`，生成器制作七套模型、分件贴图和节拍。三种新野怪沿用步行机的攻击时序，第 11 刻命中，19 刻结束。大厅卡片使用设计稿地标图的主路视角。离线预览、菜单概念图和游戏内截图分别核查。
+模型源稿在 `art_source/cloudforge/`，生成器制作七套模型、分件贴图和节拍。三种新野怪沿用步行机的攻击时序，第 11 刻命中，19 刻结束。模式选择和大厅预览使用同一套方形插画。樱隙参照岩岸版底图，保留折线主路、环形广场与双桥蟹岛。云铸峡参照实图底图，保留直线主路、北岸泉区与南岸锻炉。卡面只示意地形，通路和视野以实图为准。
 
 实图引擎测试分别使用 `myriad:cloudforge` 和 `myriad:cherry_minion_route`。每次取新的单图解包目录，按[实图准备](../../docs/fabric/mc26-3-gotchas.md#樱隙兵线回归)执行。直接运行 `myriad:cloudforge` 只检查算术和定位。导入后还会检查两侧泉水至兵线、营地的连通性与开闸前后的寻路变化。检查日志中的地图指纹、导入编号、射线计数和本次 XML。客户端专项以新建内置测试世界为起点，按界面控件进行选图、六席短场景、采集和返厅。快进时钟仅用于观察目标与事件。多人恢复、性能和六人完整局需另验。

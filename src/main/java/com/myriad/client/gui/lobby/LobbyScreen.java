@@ -38,7 +38,7 @@ import static com.myriad.client.gui.lobby.HeroArchiveScreen.label;
 /** Panel and world entrances share QueueLobby snapshots and the same action tokens. */
 public final class LobbyScreen extends PanelScreen {
     private static final Identifier CLOUD = Identifier.parse("myriad:textures/gui/lobby/mode_cloudforge.png");
-    private static final Identifier LANE = Identifier.fromNamespaceAndPath("myriad", "textures/gui/astral/lane.png");
+    private static final Identifier LANE = Identifier.parse("myriad:textures/gui/lobby/mode_3v3.png");
     private static final Identifier RIFT = Identifier.fromNamespaceAndPath("myriad", "textures/gui/lobby/map_5v5.png");
     private static final Identifier TRAINING = Identifier.fromNamespaceAndPath("myriad", "textures/gui/tutorial/page_training.png");
     private final long opened = MenuMotion.nowMs();
@@ -559,22 +559,20 @@ public final class LobbyScreen extends PanelScreen {
     }
 
     private static void landscape(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
-        if (w <= 0 || h <= 0) return;
-        if (mode.equals("cloudforge")) {
-            cloudPicture(g, CLOUD, x, y, w, h);
-            return;
-        }
-        var image = switch (mode) { case "3v3" -> LANE; case "5v5" -> RIFT; default -> TRAINING; };
-        float aspect = image == RIFT ? 3 : 16f / 9;
-        float u = Math.min(1, w / (h * aspect)), v = Math.min(1, h * aspect / w);
-        g.blit(image, x, y, x + w, y + h, (1 - u) / 2, (1 + u) / 2, (1 - v) / 2, (1 + v) / 2);
+        var image = switch (mode) {
+            case "3v3" -> LANE;
+            case "cloudforge" -> CLOUD;
+            case "5v5" -> RIFT;
+            default -> TRAINING;
+        };
+        float aspect = image == RIFT ? 3 : image == TRAINING ? 16f / 9 : 1;
+        cover(g, image, aspect, x, y, w, h);
     }
 
-    // The upper left panel of the CF-1 landmarks board is the lane view.
-    private static void cloudPicture(GuiGraphicsExtractor g, Identifier image, int x, int y, int w, int h) {
-        float aspect = w / (1.5f * Math.max(1,h));
-        float u = .245f * Math.min(1,aspect), v = .245f * Math.min(1,1/aspect);
-        g.blit(image,x,y,x+w,y+h,.25f-u,.25f+u,.25f-v,.25f+v);
+    private static void cover(GuiGraphicsExtractor g, Identifier image, float aspect, int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        float u = Math.min(1, w / (h * aspect)), v = Math.min(1, h * aspect / w);
+        g.blit(image, x, y, x + w, y + h, (1 - u) / 2, (1 + u) / 2, (1 - v) / 2, (1 + v) / 2);
     }
 
     private static void map(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
@@ -648,12 +646,8 @@ public final class LobbyScreen extends PanelScreen {
                         boolean current=mode.equals(Modes.this.selected);
                         int h=cardH-38;
                         backdrop(g,Face.CARD,current);
-                        if (present && "cloudforge".equals(mode)) cloudPicture(g,image,x+3,top+3,cardW-6,h);
-                        else if(present) {
-                            float aspect=(cardW-6)/(float)Math.max(1,h);
-                            float u=Math.min(1,aspect), v=Math.min(1,1/aspect);
-                            g.blit(image,x+3,top+3,x+cardW-3,top+h+3,(1-u)/2,(1+u)/2,(1-v)/2,(1+v)/2);
-                        } else Astral.label(g,lobby("missing_map"),x+cardW/2,top+h/2,cardW-12,1,Astral.MUTED);
+                        if (present) cover(g, image, 1, x + 3, top + 3, cardW - 6, h);
+                        else Astral.label(g,lobby("missing_map"),x+cardW/2,top+h/2,cardW-12,1,Astral.MUTED);
                         int color=current?Astral.JADE:Astral.GOLD;
                         Astral.label(g,name(mode),x+cardW/2,top+h+13,cardW-8,1,color);
                         var state=LobbyClient.snapshot();
