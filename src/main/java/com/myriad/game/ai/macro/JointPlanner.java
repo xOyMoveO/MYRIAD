@@ -13,7 +13,7 @@ import java.util.Objects;
 public final class JointPlanner {
     private JointPlanner() {}
 
-    public enum Job { LINE, CAMP, RAID, CRAB, DEFEND, PUSH, HELP, AMBUSH, SUPPLY, RECOVER }
+    public enum Job { LINE, CAMP, RAID, CRAB, DEFEND, PUSH, HELP, AMBUSH, INTERCEPT, SUPPLY, RECOVER }
 
     public record Bid(Job job, String site, int travel, int ready, int work, int back, int cutoff,
                       double reward, double risk, double contribution, boolean retained, double share) {
@@ -69,6 +69,13 @@ public final class JointPlanner {
 
     /** Protect the incumbent and the best alternative that changes who can catch the wave. */
     public static Result solve(Window w, List<List<Bid>> menus, int samples, Value value) {
+        return solve(w, menus, samples, value, new int[]{-1, -1, -1});
+    }
+
+    /** A flank with a designated AI anchor needs that teammate on the front in the same plan.
+     * An external anchor was already checked in the released snapshot. */
+    public static Result solve(Window w, List<List<Bid>> menus, int samples, Value value, int[] anchors) {
+        if (anchors.length < menus.size()) throw new IllegalArgumentException("missing anchor slots");
         if (menus.isEmpty() || menus.size() > 3 || samples < 1 || samples > 12)
             throw new IllegalArgumentException("one to three seats, one to twelve scenarios");
         var bounded = new ArrayList<List<Bid>>(menus.size());
@@ -77,7 +84,7 @@ public final class JointPlanner {
                     .comparingDouble((Bid b) -> quick(w, b)).reversed()
                     .thenComparing(Bid::job).thenComparing(Bid::site)).toList();
             var keep = new ArrayList<Bid>(MAX_BIDS);
-            for (var b : ranked) if (b.onLine() || b.retained || b.job == Job.RECOVER || b.job == Job.HELP || b.job == Job.AMBUSH || b.job == Job.RAID)
+            for (var b : ranked) if (b.onLine() || b.retained || b.job == Job.RECOVER || b.job == Job.HELP || b.job == Job.AMBUSH || b.job == Job.INTERCEPT || b.job == Job.RAID)
                 add(keep, b);
             // Preserve the best one-seat replacement even behind several cooperative combat bids.
             for (var b : ranked) if (!b.onLine() && b.job != Job.CRAB) { add(keep, b); break; }
@@ -85,7 +92,7 @@ public final class JointPlanner {
             bounded.add(keep);
         }
         var all = new ArrayList<Plan>();
-        combine(w, bounded, new Bid[menus.size()], 0, all, value);
+        combine(w, bounded, new Bid[menus.size()], 0, all, value, anchors);
         if (all.isEmpty()) throw new IllegalArgumentException("no feasible allocation");
         all.sort(BEST);
         int limit = samples <= 3 ? 4 : 8;
@@ -141,7 +148,7 @@ public final class JointPlanner {
                 - w.share * b.share * Math.min(2, late / w.period) - b.travel * .035;
     }
 
-    private static void combine(Window w, List<List<Bid>> menus, Bid[] at, int index, List<Plan> out, Value value) {
+    private static void combine(Window w, List<List<Bid>> menus, Bid[] at, int index, List<Plan> out, Value value, int[] anchors) {
         if (index == menus.size()) {
             boolean raid = false, guard = false;
             for (Bid b : at) {
@@ -150,6 +157,11 @@ public final class JointPlanner {
             }
             // The proposed lookout has no independent payoff without a raider.
             if (guard && !raid) return;
+            for (int i = 0; i < at.length; ++i) {
+                if (at[i].job != Job.INTERCEPT) continue;
+                int mate = anchors[i];
+                if (mate >= at.length || mate >= 0 && !at[mate].onLine()) return;
+            }
             if (raid) for (Bid b : at) if (b.job != Job.RAID && b.job != Job.AMBUSH && !b.onLine()) return;
             var orders = List.of(at);
             var f = project(w, orders, 1);
@@ -159,19 +171,19 @@ public final class JointPlanner {
         outer: for (var b : menus.get(index)) {
             for (int i = 0; i < index; ++i) {
                 if (b.site.equals(at[i].site) && switch (b.job) {
-                    case CAMP, RAID, SUPPLY, AMBUSH -> true;
+                    case CAMP, RAID, SUPPLY, AMBUSH, INTERCEPT -> true;
                     default -> false;
                 }) continue outer;
             }
             at[index] = b;
-            combine(w, menus, at, index + 1, out, value);
+            combine(w, menus, at, index + 1, out, value, anchors);
         }
     }
 
     public static Features project(Window w, List<Bid> orders, double pace) {
         double cover = w.externalCover, attacks = 0, aid = 0, crab = 0, crabPrize = 0;
         double income = 0, missed = 0, risk = 0, switching = 0;
-        double raidExposure = 0, screen = 0;
+        double raidExposure = 0, screen = 0, intercept = 0;
         for (var b : orders) {
             double end = b.finish(pace);
             boolean success = end < b.cutoff;
@@ -196,6 +208,13 @@ public final class JointPlanner {
                 case CRAB -> { crab += strength; crabPrize = Math.max(crabPrize, b.reward); }
                 case PUSH -> attacks += strength;
                 case HELP -> aid += strength;
+                case INTERCEPT -> {
+                    // A nearby turn into a fight still contributes to immediate defense,
+                    // but a slow crossing cannot replace the lane holder.
+                    intercept = b.reward / (1 + end / 180);
+                    if (returning > w.contact && b.back == 0)
+                        cover += strength * (b.share == 0 ? .85 : Math.clamp(1 - end / 100, 0, 1));
+                }
                 case RAID -> {
                     income += b.reward;
                     raidExposure += b.risk * pace;
@@ -209,7 +228,7 @@ public final class JointPlanner {
         double unsecured = Math.max(0, 1 - cover);
         double exposed = w.capture * unsecured + w.incoming * Math.max(0, w.contest - cover);
         double neutral = crabPrize * Math.min(1, crab / Math.max(.65, w.contest * .72));
-        double fight = w.fight * Math.min(1, aid);
+        double fight = w.fight * Math.min(1, aid) + intercept;
         double siege = w.siege * Math.min(1, (attacks + w.externalCover) / Math.max(1, w.contest));
         return new Features(income, missed, exposed, fight, siege, neutral, risk, switching);
     }

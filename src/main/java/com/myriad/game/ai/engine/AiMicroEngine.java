@@ -650,6 +650,8 @@ public final class AiMicroEngine {
         if (!easy) {
             if (e.id.equals(teamPlan.focusEnemyId())) {
                 score += (hard ? 6.5 : 4.5) * (actionable ? 1.0 : 0.5);
+                if (e.hasLineOfSight && actionable && urgentAlly == null
+                        && "intercept_contact".equals(teamPlan.focusReason())) score += 3;
             }
             if (e.crowdControlled && e.hasLineOfSight && dist <= 18.0) score += hard ? 5.0 : 3.5;
             var intel = obs.cueFor(e.id);

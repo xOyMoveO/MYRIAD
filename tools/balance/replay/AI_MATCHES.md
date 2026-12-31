@@ -317,3 +317,28 @@ python -m unittest tools.balance.replay.test_ai_regions
 - `counts.enemy` 是所有敌侧野怪收益，可能有技能波及。只有 `raids` 中同点获准、命中并入账才算主动反野。辅助席分别核对 `supportFarmTicks`、`supportAimTicks` 与 `supportHits`。选定目标的采样不能替代命中记录，范围伤害也可能打中未选中的怪。
 
 区域利用、接敌、清营回线与塔损需合看。全 AI 对局不能证明真人体验、地图公平性或最佳数值。
+
+## 侧翼截击与命中角度
+
+每张图分别准备新的实图实例。沿用[脚本真人席位](#脚本真人席位)中的地图准备和 `run`、`scene` 取值，在每次准备后单独启动一次。正反例选用困难档夜影，只有牵制者的位置或经过草口的行进方向改变。
+
+```sh
+bash ./gradlew --offline --no-watch-fs runGameTestServer -PmyriadGameTests \
+  -PgameTestFilter=myriad:ai_interception -PgameTestReport="$PWD/build/interception.xml" \
+  -PaiMapRun="$run" -PaiScenario="$scene" -PaiBlue=hard
+```
+
+查看 `[angle]` 的出发、隐蔽等待、交接、首次伤害和取消刻。`SIDE` 要求先切入再出手，首次伤害发生时夹角至少 60 度。`NO_PIN` 移走牵制者，`WITHDRAW` 在第 22 刻移走，要求及时解除绕行。取消后仍可正常攻击。`PASS` 要求本人在草内等待且对手看不见，随后实际造成伤害。`AWAY` 反向行走，不应无效蹲守。合成场地另测同一时间只选一个截击者，以及牵制者不能同时出发清营。
+
+自然整局按[双图复跑配置](../../../docs/design/joint-macro.md#两张地图的整局对照)各跑四个单场。基线须有相同的伤害统计，旧记录缺少 `angles` 时不能以零补齐。两版输出按 `before-ch`、`before-cf`、`before-ch2`、`before-cf2` 和对应的 `after-` 目录命名，后缀依次为樱隙 371、云铸峡 371、樱隙 847、云铸峡 517。
+
+```sh
+python tools/balance/macro/angles.py build/evidence > build/angles.json
+```
+
+- `entries` 是同一 AI 对同一对手超过 60 刻没有造成英雄伤害后的首个伤害回执，含整局第一次。`near` 限攻击者到目标的水平距离 1–30 格。`rear` 在该距离内还要求攻击者位于受击者朝向的背后 120 度以上。方向在伤害结算时测量，远程移动、召唤物与持续伤害都可能改变读数。
+- `crossfire` 需要另一名同队 AI 在此前 40 刻内伤过同一目标，其出手方位与本次方位相差至少 60 度。`opposed` 要求至少 120 度。用前一名队员上次造成伤害时的位置，相对于本次受击点计算。比较发生率用 `entries` 作分母，同时列出原始次数。正面吸引火力但没造成伤害不会计入。
+- `decisions` 统计规划复核次数。`window` 是某席对某个可见目标有牵制且初步安全的检查次数，`proposed_*`、`selected_*`、`renewed` 和 `alternative_won` 分别是新候选、选中、续行与其他方案胜出。拒绝项含不可达、敌人数、守塔、健康、距离、塔区及缺乏牵制等。同一机会可能在多次复核中出现，各计数不能当作独立对局。
+- `journeys` 逐次记录已由本人接手的团队路线。`side` 为短侧切，`cut` 为截退路，`hide` 为草口伏击，`corner` 为经过坡脊遮挡处拦截。`reached` 是靠近终点、达到有效侧击角度或实际进入预订草丛。`waiting` 记录本席执行等待的刻数。草口等待要求脚点确在草内，转角等待另计。两种等待都用 `concealed` 单列目标所属团队无法看见截击者的刻数，不包含单纯通过、借草回线和反野站岗。`release` 是把接战交回角色策略，`stop` 是没有正常交接的结束原因。`contact` 还要求交接后有成功的普攻或技能输入，并在 50 刻内对原目标实际造成伤害。即时近战伤害可能先于输入回执，同一刻结束再核对尚未匹配的伤害。它是时间关联，不能排除更早施放的延迟伤害。
+- `angled` 复查命中时仍存活且在 18 格内的牵制者与本席夹角。`assisted` 表示指定牵制者在最近 40 刻有相同受击者的伤害回执。`behind` 和 `crossed` 分别按背后和交叉射击口径复核这次伤害。个人草口应对与团队路线分开，角色实际行动、契约、草内等待和命中不可互相替代。
+- 只有显式导出时才收集。实际命中角度、双方真值和后续结果不能进入规划、微观或训练输入。

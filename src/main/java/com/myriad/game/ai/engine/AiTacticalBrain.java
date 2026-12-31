@@ -57,6 +57,7 @@ public final class AiTacticalBrain implements AiSeatController {
         default boolean isAmbushing() { return false; }
         default boolean scoutingCamp() { return false; }
         default boolean holdingBrush() { return false; }
+        default boolean holdingCorner() { return false; }
         default Vec3 brushWatchPoint() { return null; }
 
         default void reset() {}
@@ -267,7 +268,7 @@ public final class AiTacticalBrain implements AiSeatController {
             if (combatOverride == null) combatOverride = HeroCombatPlugin.AimAndMoveOverride.NONE;
 
             boolean avoidTowers = conceal || !cachedMicro.allowTowerDive();
-            boolean holding = approach && macroAdvisor.holdingBrush();
+            boolean holding = approach && (macroAdvisor.holdingBrush() || macroAdvisor.holdingCorner());
             Vec3 moveGoal = approach || cachedMicro.moveGoal() == null ? cachedMacroGoal : cachedMicro.moveGoal();
             if (holding) moveGoal = player.position();
             boolean retreating = cachedMicro.stance() == AiMicroEngine.Stance.RETREAT;
@@ -297,7 +298,7 @@ public final class AiTacticalBrain implements AiSeatController {
             }
             if (conceal) {
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
-                Vec3 watch = holding && dodge == null ? macroAdvisor.brushWatchPoint() : null;
+                Vec3 watch = approach && dodge == null ? macroAdvisor.brushWatchPoint() : null;
                 if (watch != null) {
                     var look = directAimAngles(player.getEyePosition(), watch.add(0, 1, 0));
                     motion.submitAim(look.yaw(), look.pitch(), reactionBuffer.profile().maxTurnDegPerTick(), gameTime);

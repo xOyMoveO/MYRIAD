@@ -3,6 +3,7 @@ package com.myriad.game.ai.tactics;
 import static com.myriad.game.ai.macro.JointPlanner.Job.*;
 import static com.myriad.game.ai.tactics.AiTeamCoordinator.*;
 import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.FlankTelemetry;
 import com.myriad.game.ai.AiHeroPool.Role;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.engine.AiObservation;
@@ -27,11 +28,11 @@ import net.minecraft.world.phys.Vec3;
 /** Converts a common released observation to simultaneous, individually revocable orders. */
 final class AiAllocation {
     record Availability(SelfState self, CloudforgeEvents.Outlook banks, long farmAfter, long crabAfter,
-                        boolean recovering) {}
-    record Order(TeamPlan plan, Bid bid, int returnBy, long since, Vec3 support) {}
+                        boolean recovering, long interceptAfter) {}
+    record Order(TeamPlan plan, Bid bid, int returnBy, long since, Vec3 support, AiInterception.Route crossing) {}
     private Map<UUID, Order> previous = Map.of();
     private final Map<UUID, Sighting> memory = new java.util.TreeMap<>();
-    private record Sighting(Vec3 at, long tick) {}
+    private record Sighting(Vec3 at, long tick, Vec3 velocity) {}
     private UUID outer;
     private float outerHp;
     private long damageUntil;
@@ -53,7 +54,7 @@ final class AiAllocation {
                 .sorted(java.util.Comparator.comparing(TeamMember::id)).toList();
         if (members.isEmpty()) return AiTeamOrders.Revision.NONE;
         var side = obs.self().faction();
-        var tactic = front(obs, side, tier, now, prior, team, members);
+        var tactic = front(obs, side, tier, now, prior, team);
         var wave = AiMacroPlanner.frontMinion(obs);
         Vec3 line = wave == null ? null : wave.pos();
         var lane = AiLaneEconomy.wave(obs);
@@ -69,9 +70,20 @@ final class AiAllocation {
         int contact = pressure || defense ? 0 : waveContact(obs, wave) + (opening && wave == null ? 65 : 0);
         int period = (int) obs.arena().tempo().waveIntervalTicks();
         int missing = obs.arena().aliveEnemyHeroCount();
+        boolean survey = published && !obs.scouting().brushes().isEmpty() && !obs.enemyCues().isEmpty();
+        Map<UUID, Vec3> headings = survey ? new HashMap<>(4) : Map.of();
         memory.values().removeIf(x -> x.tick > obs.tick() || obs.tick() - x.tick > 240);
         for (var e : obs.enemyCues()) if (e.visibleToTeam() && e.alive()) {
-            memory.put(e.id(), new Sighting(e.pos(), obs.tick()));
+            var last = memory.get(e.id());
+            Vec3 velocity = Vec3.ZERO;
+            if (survey && last != null && obs.tick() > last.tick && obs.tick() - last.tick <= 20) {
+                Vec3 delta = e.pos().subtract(last.at).multiply(1, 0, 1);
+                double dt = obs.tick() - last.tick;
+                if (delta.length() <= dt * .48 + 1)
+                    velocity = last.velocity.scale(.4).add(delta.scale(.6 / dt));
+            }
+            memory.put(e.id(), new Sighting(e.pos(), obs.tick(), velocity));
+            if (survey) headings.put(e.id(), velocity);
             missing--;
         }
         double humans = 0;
@@ -114,6 +126,8 @@ final class AiAllocation {
         var window = new JointPlanner.Window(contact, period, share, lane.lastHitGold(), consequence,
                 humans, rescue != null ? 530 : 0, siege, required, tactic.shouldPlaySafeBehind() ? .45 : .25);
         var candidates = new ArrayList<List<Bid>>(members.size());
+        Map<UUID, AiInterception.Route> intercepts = survey ? new HashMap<>(4) : Map.of();
+        int[] anchors = {-1, -1, -1};
         var sites = new java.util.TreeMap<String, CampView>();
         for (var observed : obs.camps()) {
             if (observed.spawnPointId() == null) continue;
@@ -167,6 +181,24 @@ final class AiAllocation {
             // A distant scout can keep crossing while an attacker already in tower range
             // uses the escort. Do not abandon the last immediate hit to start another trip.
             if (escorted && m.pos().distanceToSqr(structure.pos()) <= 14 * 14) continue;
+            if (survey && tiers.get(m.id()) != AiDifficulty.EASY) {
+                if (pressure || defense || push || peeling || tactic.shouldPlaySafeBehind())
+                    FlankTelemetry.count(m.id(), "priority");
+                else if (AiSchedulerBudget.pressureLevel() > 0 && (old == null || old.crossing() == null))
+                    FlankTelemetry.count(m.id(), "busy");
+                else if (now < availability.interceptAfter() || availability.recovering())
+                    FlankTelemetry.count(m.id(), "recovering");
+                else {
+                    var option = AiInterception.propose(obs, tiers.get(m.id()), m, self, team, headings,
+                            old == null ? null : old.crossing(), tactic.focusEnemyId(), missing, now);
+                    if (option != null) {
+                        intercepts.put(m.id(), option.route());
+                        menu.add(option.bid());
+                        for (int k = 0; k < members.size(); k++)
+                            if (members.get(k).id().equals(option.route().anchor())) anchors[candidates.size() - 1] = k;
+                    }
+                }
+            }
             if (raid != null && m.id().equals(raid.junglerId())) {
                 var site = sites.get(raid.junglerCampId());
                 if (site != null) {
@@ -227,12 +259,12 @@ final class AiAllocation {
             if (!defense && !battle) addBoxes(menu, personal, old, now, availability.banks());
             if (m.level() >= 20) {
                 double ratio = lane.sharedGold() / Math.max(1, lane.sharedGold() + .22 * lane.sharedXp());
-                menu.replaceAll(b -> b.withShare(ratio));
+                menu.replaceAll(b -> b.withShare(b.share() * ratio));
             }
         }
         int samples = switch (tier) { case EASY -> 3; case NORMAL -> 8; case HARD -> 12; };
         if (AiSchedulerBudget.pressureLevel() > 0) samples = Math.min(samples, 4);
-        var result = JointPlanner.solve(window, candidates, samples, value);
+        var result = JointPlanner.solve(window, candidates, samples, value, anchors);
         var best = result.winner().orders();
         Map<UUID, Order> orders = new HashMap<>();
         TeamPlan shared = tactic;
@@ -257,6 +289,17 @@ final class AiAllocation {
                     null, null, raid.junglerId(), raid.junglerCampId(), raid.junglerCampPos(),
                     raid.junglerCampSpawnTick(), raid.teamPowerAdvantage(), false, false);
         }
+        AiInterception.Route cross = null;
+        UUID cutter = null;
+        for (int i = 0; i < members.size(); ++i) {
+            var id = members.get(i).id();
+            if (!intercepts.containsKey(id)) continue;
+            if (best.get(i).job() == INTERCEPT) {
+                cutter = id;
+                cross = intercepts.get(id);
+                if (!best.get(i).retained()) FlankTelemetry.count(id, "selected_" + cross.kind());
+            } else FlankTelemetry.count(id, "alternative_won");
+        }
         for (int i = 0; i < members.size(); ++i) {
             UUID id = members.get(i).id();
             var b = best.get(i);
@@ -267,9 +310,15 @@ final class AiAllocation {
                         ? (id.equals(shared.flankerId()) || tiers.get(id) == tiers.get(shared.junglerId()) ? shared : tactic)
                         : shared.junglerId() != null ? shared : tactic;
             };
+            // Both halves share the intended victim. Real attacks still require personal sight.
+            if (cross != null && (id.equals(cutter) || id.equals(cross.anchor()))) {
+                accepted = new TeamPlan(now, PlayCall.STANDARD_LANE, cross.contact(), cross.target(),
+                        "pin_and_cut", cutter, cross.at(), null, null, null, -1,
+                        tactic.teamPowerAdvantage(), false, false);
+            }
             var old = previous.get(id);
             orders.put(id, new Order(accepted, b, contact - b.back(), b.retained() && old != null ? old.since() : now,
-                    b.job() == HELP && rescue != null ? rescue.pos() : null));
+                    b.job() == HELP && rescue != null ? rescue.pos() : null, id.equals(cutter) ? cross : null));
         }
         if (scout != null && (push || wave != null && countNearbyActiveEnemies(obs, shared.primaryObjective(), 19) == 0))
             shared = tactic;

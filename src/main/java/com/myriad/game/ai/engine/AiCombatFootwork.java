@@ -34,11 +34,6 @@ final class AiCombatFootwork {
         boolean hard = diff == AiDifficulty.HARD;
         boolean easy = diff == AiDifficulty.EASY;
         boolean melee = !self.role().isRanged();
-        if (!easy && melee && self.playerId().equals(plan.flankerId()) && target.id.equals(plan.focusEnemyId())
-                && plan.flankWaypoint() != null && distance > 15 && from.distanceToSqr(plan.flankWaypoint()) > 36) {
-            return plan.flankWaypoint();
-        }
-
         // Commit to a sidestep for part of the exchange. Different seats and exchanges have their
         // own rhythm. Never draw from aim/reaction RNG or change direction every evaluation.
         Vec3 forward = enemy.subtract(from).multiply(1, 0, 1).normalize();
@@ -117,6 +112,18 @@ final class AiCombatFootwork {
             }
         }
 
+        // Keep trading while opening a firing angle. Do not displace an emergency
+        // peel, a tower response, the final melee step or an existing kite backwards.
+        if (!easy && protectedAlly == null && !obs.scouting().brushes().isEmpty()
+                && self.hpRatio() > .52 && self.role() != AiHeroPool.Role.SUPPORT
+                && distance > (melee ? 1.7 : 8) && distance < (melee ? 17 : 20)
+                && (!melee || distance > 5 || !self.role().isFrontline() && hard && self.hpRatio() > .67)
+                && !AiTeamCoordinator.isOwnOuterPressured(obs, self.faction())
+                && plan.call() != AiTeamCoordinator.PlayCall.DEFEND_BASE
+                && plan.call() != AiTeamCoordinator.PlayCall.INVADE_CAMP
+                && goal.subtract(from).dot(forward) >= -.1) {
+            goal = crossfire(obs, target, forward, across, goal, hard, melee);
+        }
         if (melee && protectedAlly == null && distance > 4.5) {
             var cutoff = AiBrushRoutes.intercept(obs, diff, target, now);
             if (cutoff != null) goal = cutoff;
@@ -131,6 +138,51 @@ final class AiCombatFootwork {
         }
         AiArenaNavGrid grid = AiArenaNavGrid.active();
         return grid == null || grid.isFineTileWalkable(goal) ? goal : grid.snapToWalkable(goal);
+    }
+
+    private Vec3 crossfire(AiObservation obs, AiReactionBuffer.TrackedEnemy target, Vec3 forward,
+                           Vec3 across, Vec3 regular, boolean hard, boolean melee) {
+        Vec3 enemy = target.lastKnownPos;
+        Vec3 here = obs.self().pos();
+        for (var e : obs.enemyCues()) {
+            if (!target.id.equals(e.id()) && e.visibleToTeam() && e.alive()
+                    && e.pos().distanceToSqr(here) < 11 * 11) return regular;
+        }
+        AiObservation.AllyHeroView pin = null;
+        double nearest = 15;
+        for (var ally : obs.allies()) {
+            if (!ally.alive() || ally.immobilized() || ally.hpRatio() < .45) continue;
+            double d = ally.pos().distanceTo(enemy);
+            if (d >= nearest || d < 1 || d > (ally.role().isRanged() ? 14 : 8)) continue;
+            if (d > Math.max(8, here.distanceTo(enemy))) continue;
+            nearest = d;
+            pin = ally;
+        }
+        if (pin == null) return regular;
+        Vec3 bearing = enemy.subtract(pin.pos()).multiply(1, 0, 1).normalize();
+        boolean close = melee && here.distanceTo(enemy) <= 5;
+        if (forward.dot(bearing) < (close ? -.36 : .45)) return regular;
+        // Widen the existing offset, instead of cutting across the holder's line of fire.
+        double separation = bearing.dot(across);
+        double sign = Math.abs(separation) < .08 ? side : Math.signum(separation);
+        double gap = here.distanceTo(enemy);
+        double lateral = Math.min(gap * .48, hard ? 4.6 : 3.4);
+        double radius = melee ? Math.max(2, regular.distanceTo(enemy)) : Math.min(gap, regular.distanceTo(enemy));
+        double advance = Math.max(.2, gap - Math.sqrt(Math.max(0, radius * radius - lateral * lateral)));
+        if (melee) advance = Math.min(advance, gap * .60);
+        if (close) {
+            // Preserve current reach while getting between the opponent and its exit.
+            // Never delay a swing or spend a movement ability to do this.
+            double radiusNow = Math.min(2.7, gap);
+            lateral = radiusNow * .72;
+            advance = gap - Math.sqrt(radiusNow * radiusNow - lateral * lateral);
+        }
+        Vec3 step = here.add(forward.scale(advance)).add(across.scale(sign * lateral));
+        var grid = AiArenaNavGrid.active();
+        if (grid == null || !validStep(obs, step) || obs.nearDanger(step, 1)
+                || AiArenaNavGrid.segmentHitsHostileBarrier(here, step, obs, .5)
+                || !grid.isPointFineConnected(here, step)) return regular;
+        return step;
     }
 
     /**

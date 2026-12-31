@@ -162,7 +162,7 @@ final class AiTeamOrders {
             AiObservation frame;
             if (personal == null) {
                 frame = local;
-                active.put(seat.playerId(), new AiAllocation.Availability(local.self(), local.arena().banks(), 0, 0, false));
+                active.put(seat.playerId(), new AiAllocation.Availability(local.self(), local.arena().banks(), 0, 0, false, 0));
                 tiers.put(seat.playerId(), seat.difficulty());
                 collectPins(local, pinned);
             } else {

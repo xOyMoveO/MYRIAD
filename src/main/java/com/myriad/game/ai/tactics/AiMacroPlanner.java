@@ -41,6 +41,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         TAKE_SUPPLY,
         CLEAR_WING_CAMP,
         BRUSH_AMBUSH,
+        INTERCEPT,
         HOLD_MID_LANE,
         SCREEN_ALLY,
         RECALL_SAFETY,
@@ -78,6 +79,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     private static final double CAMP_INTERRUPT_SUPPORT_RANGE = 30.0;
 
     private final AiTeamSignalCoordinator signals;
+    private final AiInterception intercept = new AiInterception();
     private final AiBrushAmbush ambush = new AiBrushAmbush();
     final AiMapOrders mapOrders = new AiMapOrders();
     private MatchSeat publisher;
@@ -162,12 +164,19 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         publisher = seat;
         AiTeamCoordinator.observe(delayed, seat, now, new AiAllocation.Availability(
                 delayed.self(), delayed.arena().banks(), returningFromCamp ? Long.MAX_VALUE : campRetryTick,
-                crabRetryTick, recoveringToFountain || rescue));
+                crabRetryTick, recoveringToFountain || rescue, intercept.retry()));
         mapOrders.observe(delayed, seat, now);
     }
 
     @Override
-    public AiTeamCoordinator.TeamPlan teamPlan() { return adopted.plan(); }
+    public AiTeamCoordinator.TeamPlan teamPlan() {
+        var p = adopted.plan();
+        UUID target = intercept.handoff();
+        if (target == null || !"intercept_contact".equals(lastPlan.reason())) return p;
+        return new AiTeamCoordinator.TeamPlan(p.computedTick(), AiTeamCoordinator.PlayCall.STANDARD_LANE,
+                lastPlan.goal(), target, "intercept_contact", null, null, null, null, null, -1,
+                p.teamPowerAdvantage(), false, p.shouldPlaySafeBehind());
+    }
 
     /** Personal safety can revoke an accepted call on the normal tactical clock, even if
      * long-horizon planning was deferred. A short lookout window may advance the next evaluation. */
@@ -179,6 +188,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         if (box >= 0 && (obs.arena().banks() == null || !obs.arena().banks().offers(box)
                 || obs.arena().banks().round() != boxRound)) return true;
         if (mapOrders.changed(lastPlan.origin() == Origin.MAP_ORDER, now)) return true;
+        if (intercept.interrupt(obs, now)) return true;
         if (ambush.active() && ambush.interrupt(obs, now)) return true;
         if (committedGoal != null && !obs.scouting().brushes().isEmpty()
                 && obs.arena().matchElapsedTicks() > obs.arena().tempo().firstWaveTicks()
@@ -250,9 +260,10 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return channel || interacting;
     }
 
-    @Override public boolean isAmbushing() { return ambush.active(); }
-    @Override public boolean holdingBrush() { return ambush.holding(); }
-    @Override public Vec3 brushWatchPoint() { return ambush.watchPoint(); }
+    @Override public boolean isAmbushing() { return ambush.active() || intercept.moving(); }
+    @Override public boolean holdingBrush() { return ambush.holding() || intercept.holding(); }
+    @Override public boolean holdingCorner() { return intercept.observing(); }
+    @Override public Vec3 brushWatchPoint() { return intercept.moving() ? intercept.watch() : ambush.watchPoint(); }
 
     @Override
     public boolean scoutingCamp() {
@@ -277,6 +288,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     @Override
     public void reset() {
         ambush.reset();
+        intercept.reset();
         mapOrders.reset();
         if (publisher != null) AiTeamCoordinator.leave(publisher);
         publisher = null;
@@ -378,6 +390,8 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             campRetryTick = gameTime + (falseStart ? 60L : rejoin);
             returningFromCamp = back > 12 && !obs.scouting().brushes().isEmpty();
         }
+        if (!"intercept_contact".equals(next.reason())) intercept.abandonContact();
+        if (next.directive() != Directive.INTERCEPT) intercept.stop("interrupted", gameTime);
         if (ambush.active() && next.directive() != Directive.BRUSH_AMBUSH) ambush.cancel(gameTime);
         if (next.directive() != Directive.TAKE_SUPPLY) box = -1;
         lastPlan = next;
@@ -467,6 +481,16 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         boolean opening = AiTeamCoordinator.openingCampWindow(obs);
         assignment = adopted.orders().get(self.playerId());
         var job = assignment == null ? null : assignment.bid().job();
+        if (job == Job.INTERCEPT || intercept.moving() || intercept.handoff() != null) {
+            var cut = intercept.execute(obs, assignment == null ? null : assignment.crossing(), gameTime,
+                    (job == Job.LINE || job == Job.INTERCEPT)
+                            && teamPlan.call() != AiTeamCoordinator.PlayCall.REGROUP_STAGING
+                            && !teamPlan.shouldPlaySafeBehind());
+            if (cut != null) {
+                clearCommitment();
+                return cut;
+            }
+        }
         if (job == Job.DEFEND && "outer".equals(assignment.bid().site())) {
             for (var tower : obs.objectives()) {
                 if (tower.faction() != myFaction || !tower.isTower() || tower.tier() != 1 || tower.health() <= 0) continue;
@@ -609,9 +633,6 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // 6. Coordinated Shutdown Pincer Collapse (HARD): only when no mid wave is being abandoned!
         if (!uncollectedWave && teamPlan.call() == AiTeamCoordinator.PlayCall.SHUTDOWN_COLLAPSE
                 && teamPlan.primaryObjective() != null) {
-            if (self.playerId().equals(teamPlan.flankerId()) && teamPlan.flankWaypoint() != null
-                    && self.pos().distanceToSqr(teamPlan.primaryObjective()) > 144.0)
-                return new Plan(Directive.SCREEN_ALLY, teamPlan.flankWaypoint(), "pincer_flank");
             return new Plan(Directive.HOLD_MID_LANE, teamPlan.primaryObjective(), "pincer_collapse");
         }
 
@@ -635,16 +656,6 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             if (safeTowerPos != null) {
                 return new Plan(Directive.HOLD_MID_LANE, safeTowerPos, "safe_under_tower_xp");
             }
-        }
-
-        // 10. Flank positioning when mid wave is clear and fight is brewing (never abandon wave to wander jungle!).
-        if (!uncollectedWave && seat != null && seat.difficulty() != AiDifficulty.EASY
-                && self.playerId().equals(teamPlan.flankerId())
-                && teamPlan.flankWaypoint() != null
-                && self.level() >= 4
-                && self.hpRatio() >= 0.65f
-                && self.pos().distanceToSqr(teamPlan.flankWaypoint()) > 36.0) {
-            return new Plan(Directive.HOLD_MID_LANE, teamPlan.flankWaypoint(), "side_flank_approach");
         }
 
         // 10b. Dynamic Support Roam/Triangulation:

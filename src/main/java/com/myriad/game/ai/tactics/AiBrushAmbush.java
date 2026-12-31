@@ -133,8 +133,7 @@ public final class AiBrushAmbush {
         if (!active()) {
             if (!ready(obs, now, support)) return null;
             boolean leaving = !support && recentlyCleared(obs, now);
-            if (!support && (!leaving && !hasLead(obs, memory, now) || !covered(obs, leaving)))
-                return null;
+            if (!support && !leaving && !hasLead(obs, memory, now)) return null;
             if (support) {
                 Vec3 at = team.flankWaypoint();
                 String id = obs.scouting().brushAt(at);
@@ -145,6 +144,10 @@ public final class AiBrushAmbush {
             } else {
                 watch = choose(obs, memory, team, now, leaving);
                 if (watch == null) return null;
+                if (!covered(obs, leaving) && !nearbyCatch(obs, watch)) {
+                    watch = null;
+                    return null;
+                }
             }
             // The guard inherits the raid's outer limit. Solo travel gets only the
             // walk to a nearby patch and one short watch, including any detour.
@@ -199,7 +202,7 @@ public final class AiBrushAmbush {
                 || obs.nearDanger(watch.at, 1)
                 || AiArenaNavGrid.segmentHitsHostileBarrier(obs.self().pos(), watch.at, obs, .5)) return true;
         if (watch.support()) return false;
-        if (!covered(obs, watch.passing) || occupied(obs, watch.brush)) return true;
+        if (occupied(obs, watch.brush) || !covered(obs, watch.passing) && !nearbyCatch(obs, watch)) return true;
         // Once the first post-entry report confirms the junction, resume the
         // return. Do not wait through a reveal or turn a sight check into a camp.
         if (watch.regroup()) return holding && obs.tick() >= entered
@@ -247,6 +250,23 @@ public final class AiBrushAmbush {
         return false;
     }
 
+    /** A short step inside the collection area can stop a visible passer-by without
+     * sacrificing wave income. Do not concede a reachable last hit or abandon a partner. */
+    private static boolean nearbyCatch(AiObservation obs, Watch watch) {
+        if (watch.passing || watch.enemy == null || obs.self().pos().distanceToSqr(watch.at) > 12 * 12) return false;
+        var wave = AiMacroPlanner.frontMinion(obs);
+        if (wave == null || wave.pos().distanceToSqr(watch.at) > 20 * 20 || wave.lastHit()
+                || AiTeamCoordinator.countNearbyActiveEnemies(obs, wave.pos(), 18) > 1) return false;
+        var cue = obs.cueFor(watch.enemy);
+        if (cue == null || !cue.visibleToTeam() || !cue.alive() || cue.pos().distanceToSqr(watch.at) > 18 * 18)
+            return false;
+        for (var ally : obs.allies()) {
+            if (!ally.alive()) continue;
+            if ((ally.immobilized() || ally.hpRatio() < .5) && ally.pos().distanceToSqr(cue.pos()) < 18 * 18) return false;
+        }
+        return nearAlly(obs, wave.pos(), 16);
+    }
+
     private static boolean covered(AiObservation obs, boolean passing) {
         var self = obs.self();
         var wave = AiMacroPlanner.frontMinion(obs);
@@ -292,11 +312,7 @@ public final class AiBrushAmbush {
             for (var enemy : obs.visibleEnemies()) {
                 // A fight on the lane need not cross the brush. A roamer returning
                 // from the wing can still approach that fight from a covered angle.
-                // A late arrival on the current pincer can also approach
-                // through the fork when the same short detour test passes.
-                boolean flanking = hard && self.playerId().equals(team.flankerId())
-                        && enemy.id().equals(team.focusEnemyId()) && team.junglerId() == null;
-                if ((returning || flanking) && (best == null || best.passing))
+                if (returning && (best == null || best.passing))
                     best = screen(obs, b.id(), at, walk, enemy, now, best);
                 var track = memory == null ? null : memory.trackedEnemy(enemy.id());
                 Vec3 velocity = track != null && track.isCurrentlyVisible() && track.lastObservedTick == enemy.observedTick()
@@ -419,7 +435,7 @@ public final class AiBrushAmbush {
                 && !AiTerritorySafety.isInsideEnemyDefenseRange(obs, at, 2);
     }
 
-    private static boolean compromised(AiObservation obs, String id, Vec3 at) {
+    static boolean compromised(AiObservation obs, String id, Vec3 at) {
         for (var device : obs.scouting().devices()) {
             if (id.equals(obs.scouting().brushAt(device.position()))) return true;
             if (!device.trap()) continue;

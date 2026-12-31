@@ -202,6 +202,7 @@ public final class AiMatchTelemetry {
 
     public static void beginMatch(UUID matchId, List<MatchSeat> seats) {
         SEATS.clear();
+        FlankTelemetry.reset();
         AiSchedulerBudget.resetTelemetry();
         currentMatchId = matchId;
         scenarioId = "live";
@@ -259,9 +260,12 @@ public final class AiMatchTelemetry {
 
     /** Victim's four-block cell at damage resolution. Export only, no
      * live map, individual positions or combat information fed to decisions. */
-    public static void recordHeroHit(UUID attacker, Vec3 victim, float damage) {
+    public static void recordHeroHit(net.minecraft.server.level.ServerPlayer source,
+                                     net.minecraft.server.level.ServerPlayer target, float damage) {
         if (!fileExportEnabled) return;
-        var st = SEATS.get(attacker);
+        FlankTelemetry.damage(source, target);
+        Vec3 victim = target.position();
+        var st = SEATS.get(source.getUUID());
         if (st == null) return;
         String cell = (int) Math.floor(victim.x / 4) + "," + (int) Math.floor(victim.z / 4);
         st.heroDamageCells.merge(cell, (double) damage, Double::sum);
@@ -410,7 +414,10 @@ public final class AiMatchTelemetry {
 
             boolean alive = ai.isAlive() && !ai.isSpectator() && !HeroRespawnSystem.isWaiting(ai);
             boolean atBase = alive && com.myriad.game.BaseRules.canBuySupplies(ai);
-            if (fileExportEnabled) observeWingReturn(st, ai, alive, atBase, now);
+            if (fileExportEnabled) {
+                FlankTelemetry.settle(ai.getUUID(), now);
+                observeWingReturn(st, ai, alive, atBase, now);
+            }
             if (!alive) {
                 st.deadTicks++;
                 st.lastBrush = null;
@@ -563,7 +570,13 @@ public final class AiMatchTelemetry {
                         st.invadeTicks++;
                         if (pos.distanceToSqr(planner.lastPlan().goal()) <= 8 * 8) st.nearInvadedCampTicks++;
                     }
-                    if (planner.holdingBrush() && brain.isLegitimatelyWaiting(ai, now)) st.brushHoldTicks++;
+                    if (planner.holdingCorner() && brain.isLegitimatelyWaiting(ai, now))
+                        FlankTelemetry.waitAtCover(ai, now);
+                    if (planner.holdingBrush() && brain.isLegitimatelyWaiting(ai, now)) {
+                        st.brushHoldTicks++;
+                        if (brush != null && planner.lastPlan().directive() == AiMacroPlanner.Directive.INTERCEPT)
+                            FlankTelemetry.waitAtCover(ai, now);
+                    }
                     boolean rec = planner.isRecoveringToFountain();
                     if (rec) st.fountainRecoveryTicks++;
                     if (rec && !st.wasRecovering) st.fountainLatchEntries++;
@@ -837,6 +850,7 @@ public final class AiMatchTelemetry {
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
                 if (fileExportEnabled) {
+                    m.put("angles", FlankTelemetry.forSeat(id));
                     m.put("macroReasonTicks", st.macroReasons);
                     m.put("heroDamageCells", st.heroDamageCells);
                     m.put("campAimTicks", st.campAimTicks);
