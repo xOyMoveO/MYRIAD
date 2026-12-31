@@ -246,9 +246,15 @@ public final class AiEncounterCapture {
             lamp|=lantern;
         }
         execute(client,server,()->GameManager.get().resetToLobby(server,true));
-        client.waitFor(mc -> ClientDataHolder.phase()==GameManager.Phase.WAITING,240);
+        // WAITING can arrive before the dimension change, which closes any open panel.
+        client.waitFor(mc -> ClientDataHolder.phase() == GameManager.Phase.WAITING
+                && LobbySystem.isInBuiltinLobby(mc.level) && mc.player != null
+                && mc.gui.screen() == null && mc.gui.overlay() == null, 300);
         client.runOnClient(mc -> com.myriad.client.LobbyClient.openLobby());
-        client.waitTicks(15);
+        client.waitFor(mc -> mc.gui.screen() instanceof com.myriad.client.gui.lobby.LobbyScreen
+                && com.myriad.client.LobbyClient.snapshot() != null
+                && com.myriad.client.LobbyClient.snapshot().switchable(), 200);
+        client.waitTicks(6);
         press(client,"modes");
         press(client,"3v3");
         System.out.println("[cloudforge] "+client.takeScreenshot("cherry-select"));
