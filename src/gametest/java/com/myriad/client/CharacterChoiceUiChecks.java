@@ -24,12 +24,12 @@ public final class CharacterChoiceUiChecks {
                 h.assertTrue(inside(icon, screenBox) && icon.w() > 0, "Draft skill icon is on-screen");
                 if (index > 0) h.assertTrue(!icon.overlaps(DraftSkillPreviewLayout.icon(screen[0], unit, bar, index - 1)),
                         "Draft skill hit targets never overlap");
-                for (int[] content : new int[][]{{26, 20, 17}, {36, 540, 27}}) {
+                for (int[] content : new int[][]{{22, 20, 14}, {26, 540, 14}}) {
                     var preview = DraftSkillPreviewLayout.create(screen[0], bar, icon, content[0], content[1], content[2]);
                     h.assertTrue(inside(preview.panel(),screenBox) && preview.panel().bottom() < bar
                             && !preview.panel().overlaps(icon), "Rich preview does not conceal the skill strip or lower confirmation controls");
                     h.assertTrue(inside(preview.header(),preview.panel()) && inside(preview.body(),preview.panel())
-                            && inside(preview.footer(),preview.panel()) && preview.body().h() > 0
+                            && inside(preview.footer(),preview.panel()) && preview.body().h() >= 12
                             && !preview.header().overlaps(preview.body()) && !preview.body().overlaps(preview.footer()),
                             "Preview title, body and footer are separate clipped regions");
                     h.assertTrue(preview.maxScroll() == Math.max(0, content[1] - preview.body().h()),

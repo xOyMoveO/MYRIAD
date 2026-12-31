@@ -2491,6 +2491,7 @@
   "lobby.myriad.draft.private": "Only you can see this",
   "lobby.myriad.draft.exit": "Close draft",
   "lobby.myriad.draft.guide": "Skill details",
+  "lobby.myriad.draft.skill_scroll": "Alt + wheel / PgUp·Dn · Hover terms",
   "lobby.myriad.results.lobby": "Return to lobby",
   "lobby.myriad.results.requeue": "Queue again",
   "lobby.myriad.entity.astrolabe.title": "§b✦ Astrolabe · Match Queue ✦",

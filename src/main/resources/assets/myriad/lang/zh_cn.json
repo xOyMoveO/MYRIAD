@@ -2435,6 +2435,7 @@
   "lobby.myriad.draft.private": "仅自己可见",
   "lobby.myriad.draft.exit": "关闭选角",
   "lobby.myriad.draft.guide": "技能详情",
+  "lobby.myriad.draft.skill_scroll": "Alt+滚轮 / PgUp·Dn · 下划线释义",
   "lobby.myriad.results.lobby": "返回大厅",
   "lobby.myriad.results.requeue": "再排一局",
   "lobby.myriad.entity.astrolabe.title": "§b✦ 万象枢 · 对局队列 ✦",

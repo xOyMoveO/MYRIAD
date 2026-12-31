@@ -20,8 +20,9 @@ public record DraftSkillPreviewLayout(Box panel, Box header, Box body, Box foote
         int w = panelWidth(screenWidth);
         int heightRoom = Math.max(3, bar - 2 * PAD);
         // Keep the icon strip and every lock/filter/roster control below it uncovered.
-        int headerH = Math.min(headerHeight, Math.max(1, heightRoom - 2));
-        int footerH = Math.min(footerHeight, Math.max(1, heightRoom - headerH - 1));
+        int minimumBody = Math.min(12, Math.max(1, heightRoom - 2));
+        int headerH = Math.min(headerHeight, Math.max(1, heightRoom - minimumBody - 1));
+        int footerH = Math.min(footerHeight, Math.max(1, heightRoom - headerH - minimumBody));
         int viewH = Math.max(1, Math.min(bodyHeight, heightRoom - headerH - footerH));
         int h = headerH + viewH + footerH;
         int x = Math.clamp(anchor.x() + anchor.w() / 2 - w / 2, PAD, Math.max(PAD, screenWidth - w - PAD));

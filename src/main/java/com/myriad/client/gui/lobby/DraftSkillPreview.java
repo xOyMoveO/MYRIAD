@@ -45,10 +45,10 @@ final class DraftSkillPreview {
         String name = SkillTooltipDescriptions.abilityName(skill);
         heading = font.split(Component.literal(name).withStyle(Style.EMPTY.withColor(Astral.GOLD).withBold(true)),
                 Math.max(16, inner - ICON - 5));
-        headerHeight = Math.max(ICON, heading.size() * (font.lineHeight + 1)) + 10;
-        footer = font.split(Component.translatable("myriad.term.scroll").append(" · PgUp/PgDn")
+        headerHeight = Math.max(ICON, heading.size() * (font.lineHeight + 1)) + 6;
+        footer = font.split(Component.translatable("lobby.myriad.draft.skill_scroll")
                 .withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED)), Math.max(16, inner));
-        footerHeight = footer.size() * (font.lineHeight + 1) + 7;
+        footerHeight = footer.size() * (font.lineHeight + 1) + 4;
 
         // Reuse the exact level-one data, language and resource presentation from the hero archive.
         String group = Component.translatable("screen.myriad.choose." + CATEGORIES[skill.index()]).getString();
@@ -106,8 +106,8 @@ final class DraftSkillPreview {
         g.fill(panel.x() + 1, panel.y() + 1, panel.right() - 1, panel.y() + 2, Astral.GOLD);
 
         g.enableScissor(header.x(), header.y(), header.right(), header.bottom());
-        SkillIcon.drawArtwork(g, font, header.x(), header.y() + 5, ICON, skill);
-        int y = header.y() + 5;
+        SkillIcon.drawArtwork(g, font, header.x(), header.y() + 2, ICON, skill);
+        int y = header.y() + 2;
         for (var line : heading) {
             g.text(font, line, header.x() + ICON + 5, y, 0xFFFFFFFF);
             y += font.lineHeight + 1;
@@ -118,7 +118,7 @@ final class DraftSkillPreview {
 
         g.fill(foot.x(), foot.y(), foot.right(), foot.y() + 1, 0x667EB7B5);
         g.enableScissor(foot.x(), foot.y(), foot.right(), foot.bottom());
-        y = foot.y() + 4;
+        y = foot.y() + 2;
         for (var line : footer) {
             g.text(font, line, foot.x(), y, 0xFFFFFFFF);
             y += font.lineHeight + 1;
