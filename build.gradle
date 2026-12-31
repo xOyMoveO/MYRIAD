@@ -359,7 +359,7 @@ if (pairSnapshot) {
             def exported = new groovy.json.JsonSlurper().parse(snapshot.get().asFile, 'UTF-8')
             if (balanceMap == '3v3-frontline') {
                 def arena = exported.rules.battlefield.maps['3v3']
-                if (arena.tempoProfile.value != 'CHERRY_V3' || arena.completeBrushZones.value != 6 ||
+                if (arena.tempoProfile.value != 'CHERRY_V3' || arena.completeBrushZones.value != 8 || arena.camps.size() != 15 ||
                         exported.rules.modeProfiles.cherry_3v3.profile.value != 'CHERRY_V3') {
                     throw new GradleException('Frontline snapshot does not match the selected map')
                 }

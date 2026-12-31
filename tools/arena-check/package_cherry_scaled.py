@@ -48,6 +48,11 @@ def validate_frontline(ground, camps, brushes):
     scene = json.loads(SCENE.read_text("utf-8"))
     rows = [zone for group in ("gardens", "industry") for zone in scene[group]]
     centers = [tuple(point) for row in rows for point in (*row["small"], row["med"])]
+    gates = [tuple(p) for p in scene["gates"]]
+    if [(p["x"], p["z"]) for p in camps if p["id"].endswith("_gate_fox")
+            and p["type"] == "cherry_dusk_fox"] != gates:
+        raise ValueError("Incorrect gate pair")
+    centers.extend(gates)
     crab = tuple(scene["crab"])
     if (Counter((p["x"], p["z"]) for p in camps) != Counter([*centers, crab])
             or [xyz(p) for p in camps if p["type"] == "cherry_rift_crab"] != [(crab[0], 81, crab[1])]):
@@ -62,8 +67,8 @@ def validate_frontline(ground, camps, brushes):
         if ground.block(x, 80, z) not in {"air", "cave_air", "void_air"}:
             raise ValueError(f"Old bridge or cliff gap filled at {(x, z)}")
     expected = {tuple(pos) for pos in scene["brush"]}
-    if len(brushes) != 6 or len({b["id"].lower() for b in brushes}) != 6:
-        raise ValueError("Expected six distinct brush zones")
+    if len(brushes) != 8 or len({b["id"].lower() for b in brushes}) != 8:
+        raise ValueError("Expected eight distinct brush zones")
     for brush in brushes:
         (x1, x2), (y1, y2), (z1, z2) = (sorted((brush[k+"1"], brush[k+"2"])) for k in "xyz")
         center = ((x1+x2)//2, (z1+z2)//2)
@@ -105,7 +110,8 @@ def validate(world, calibration, *, frontline=False):
         raise ValueError("Unexpected 3v3 match tempo")
     camps = config("myriad_monster_spawns.json")["points"]
     sides = {"guardian", "destruction"}
-    if (len(camps) != 13 or len({row["id"] for row in camps}) != 13
+    expected = 15 if frontline else 13
+    if (len(camps) != expected or len({row["id"] for row in camps}) != expected
             or any(Counter(row["faction"] for row in layout[kind]) != Counter(sides)
                    for kind in ("crystals", "fountains"))
             or Counter((row["faction"], row["lane"], row["tier"]) for row in layout["towers"])
@@ -222,7 +228,7 @@ def build(world, output, *, frontline=False, manifest=None):
             raise FileExistsError(target)
     calibration = json.loads(CALIBRATION.read_text("utf-8"))
     if frontline:
-        calibration["backdrop"] = "myriad:minimap/maps/cherry_rift_frontline_3v3_v3"
+        calibration["backdrop"] = "myriad:minimap/maps/cherry_rift_frontline_3v3_gates"
     prefix = FRONTLINE_NAME if frontline else SAVE_NAME
     identity = prepare_ai_map.prepare(world, inspect=True) if frontline else None
     samples = validate(world, calibration, frontline=frontline)
@@ -260,14 +266,14 @@ def build(world, output, *, frontline=False, manifest=None):
                 with manifest.open("x", encoding="utf-8") as f:
                     f.write(json.dumps(info, indent=2) + "\n")
             print(json.dumps(info))
-    print(f"PASS: {samples} lane samples; 13 camps; 8 unmodified terrain regions; {len(files)} allowlisted ZIP files")
+    print(f"PASS: {samples} lane samples; {15 if frontline else 13} camps; 8 unmodified terrain regions; {len(files)} allowlisted ZIP files")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("world", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--frontline", action="store_true", help="Package the V3 double-bridge arena with six brush zones")
+    parser.add_argument("--frontline", action="store_true", help="Package the V3 double-bridge arena with eight brush zones")
     parser.add_argument("--manifest", type=Path, help="Write release.json for --frontline to a new path")
     args = parser.parse_args()
     build(args.world, args.output, frontline=args.frontline, manifest=args.manifest)

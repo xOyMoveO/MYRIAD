@@ -94,10 +94,17 @@ def mapped_cherry(raw, arena):
     for kind in ("crystals", "fountains"):
         indexed(lane[kind], lambda p: p["faction"], ledger.TEAMS, kind)
     towers = indexed(lane["towers"], lambda p: f"{p['faction']}/{p['lane']}/{p['tier']}", reference["towers"], "towers")
-    camps = indexed(docs["monster_spawns"]["points"], lambda p: p["id"], reference["camps"], "camp IDs")
+    # Match the two published point sets in either direction. The extra
+    # sites reuse an existing monster, never infer its payout from a file.
+    gates = {"west_gate_fox", "east_gate_fox"}
+    rows = docs["monster_spawns"]["points"]
+    types = {k: value(v, "type") for k, v in reference["camps"].items() if k not in gates}
+    if any(p["id"] in gates for p in rows):
+        types.update(dict.fromkeys(gates, "cherry_dusk_fox"))
+    camps = indexed(rows, lambda p: p["id"], types, "camp IDs")
     indexed(docs["minimap"]["corners"], lambda p: p["slot"], range(1, 5), "minimap corners")
     for key, point in camps.items():
-        if point["type"] != value(reference["camps"][key], "type") or point.get("largeRandom"):
+        if point["type"] != types[key] or point.get("largeRandom"):
             raise ValueError(f"Unscripted monster type at {key}")
 
     declared = docs["match_tempo"].get("profile", "cherry_v4")

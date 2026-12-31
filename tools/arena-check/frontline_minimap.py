@@ -17,7 +17,7 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter
 from prepare_ai_map import prepare
 
 PROFILE = FRONTLINE / ARENA
-NAME = "cherry_rift_frontline_3v3_v3"
+NAME = "cherry_rift_frontline_3v3_gates"
 OUTPUT = ROOT / f"src/main/resources/assets/myriad/textures/gui/minimap/maps/{NAME}.png"
 # World block centre (x+.5,z+.5) maps to ((x-X)/292,(z-Z)/223), including the two end half-tiles.
 X, Z, DX, DZ = -146, -113, 292, 223

@@ -32,7 +32,7 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 
 - **L4 受压试验**按[合成场地复算步骤](ai-and-roster-evaluation.md)运行 `myriad:roster_pressure`，加 `-PpairBalanceSnapshot=true` [绑定运行规则](snapshot.md#运行规则配对)。分别保存当前与基线的近距、远距 JSONL、XML 和对应快照。近距 `full` 包含零购买和单项专精，`core` 只取近距零购买，`range` 为远距零购买。分支数字的低三位依次对应被动、E、R，例如编号 1 对应 `BAA`。以真实生命变化和实际吸收为准，区分首次致死截断与完整窗口。
 - **六席 AI 整局**按[整局实验说明](../../tools/balance/replay/AI_MATCHES.md)在合成战场或[明确指定的隔离地图](ai-and-roster-evaluation.md#使用指定地图)上复跑，分别比较同档、对调档位、换边与换阵容。输入延迟场景与简单、普通、困难的含义不同。AI 可操作全部 20 名角色。`--panel roster` 按两套构筑和双方换边分 16 局检查，另可用 `--heroes` 指定单局六人。旧数字面板只覆盖原六名角色，结果按实际参赛名单解读。
-- **地图供给**按快照记录的地图、节奏和模式配对。三成平地版分发配置采用 `CHERRY_V4`，缩小版和双桥与六草版采用 `CHERRY_V3`。实际以开战时锁定的版本为准。补刀、附近分成、营地、工资和复活下限分开核对，时点参见[地图节奏决议](../adr/0008-map-match-tempo.md)。
+- **地图供给**按快照记录的地图、节奏和模式配对。三成平地版分发配置采用 `CHERRY_V4`，缩小版和双桥与八草版采用 `CHERRY_V3`。实际以开战时锁定的版本为准。补刀、附近分成、营地、工资和复活下限分开核对，时点参见[地图节奏决议](../adr/0008-map-match-tempo.md)。
 
 ### 购点、专精与收入
 

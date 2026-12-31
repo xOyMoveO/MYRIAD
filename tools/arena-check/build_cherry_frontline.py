@@ -25,7 +25,7 @@ COPPER = "waxed_weathered_cut_copper"
 TILE = "deepslate_tiles"
 LIGHT = "ochre_froglight"
 AIR = "air"
-BRUSH = ("west_fork", "east_fork", "west_foundry", "east_foundry", "west_grove", "east_grove")
+BRUSH = ("west_fork", "east_fork", "west_foundry", "east_foundry", "west_grove", "east_grove", "west_gate", "east_gate")
 
 
 def noise(x, z, salt=0):
@@ -197,7 +197,7 @@ class Frontline(ArenaEditor):
 
     def jungle(self):
         # Return the two disused small camp pads to the surrounding gardens.
-        for pad in ((-69, -62), (72, 46)):
+        for pad in ((-69, -62), (72, 46), (-100, -58), (98, 45)):
             for x, z in disk(pad, 12):
                 if self.get(x, 80, z) in ("sand", "sandstone", "smooth_sandstone", "cut_sandstone"):
                     self.put(
@@ -221,6 +221,13 @@ class Frontline(ArenaEditor):
                             if (x, z) == tuple(p):
                                 tile = "chiseled_sandstone"
                             self.ground(x, z, tile)
+        # The two exposed single camps sit on the garden lips. Keep the
+        # outer paths and both crab landings open, with no direct line to the back camp.
+        for center in PLAN["gates"]:
+            for (x, z), r in disk(center, 3.5).items():
+                self.clear(x, z, 81, 86)
+                tile = "cut_sandstone" if r > 2.8 else "smooth_sandstone"
+                self.ground(x, z, "chiseled_sandstone" if (x, z) == tuple(center) else tile)
         # Paired gate lintels are high enough for the largest normal hero.
         for x, z, wood in ((-85, -33, True), (95, 17, False)):
             for i in range(-4, 5):
@@ -347,10 +354,12 @@ def configure(source, dest):
     for filename in CONFIG_FILES:
         data = json.loads((source / ARENA / filename).read_text("utf-8"))
         if filename == "myriad_minimap.json":
-            data["backdrop"] = "myriad:minimap/maps/cherry_rift_frontline_3v3_v3"
+            data["backdrop"] = "myriad:minimap/maps/cherry_rift_frontline_3v3_gates"
         elif filename == "myriad_monster_spawns.json":
             for p, (x, z) in zip(data["points"], spawns, strict=True):
                 p.update(x=x, y=81, z=z)
+            for side, (x, z) in zip(("west", "east"), PLAN["gates"], strict=True):
+                data["points"].append({"id": f"{side}_gate_fox", "type": "cherry_dusk_fox", "x": x, "y": 81, "z": z})
         elif filename == "myriad_brush_zones.json":
             data["brushes"] = [
                 {"id": key, "x1": x - 2, "y1": 81, "z1": z - 1, "x2": x + 2, "y2": 83, "z2": z + 1}

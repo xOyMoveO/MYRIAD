@@ -233,6 +233,25 @@ class EconomyChecks(unittest.TestCase):
         self.assertIn("snapshot.battlefield.maps.3v3.firstWave", arena["tempoSource"])
 
     @unittest.skipUnless(SNAPSHOT.is_file(), "Generate a current snapshot for map checks")
+    def test_gate_pair_and_legacy_ledgers(self):
+        raw, _ = audit.parse_snapshot(SNAPSHOT)
+        config, hashes = audit.read_arena(FLAT.parents[2] / "3v3-frontline/myriad_arenas/3v3")
+        reference = raw["battlefield"]["maps"]["3v3"]["camps"]
+        for key in ("east_gate_fox", "west_gate_fox"):
+            reference.pop(key, None)
+        rules, summary = audit.mapped_cherry(raw, (config, hashes))
+        self.assertEqual(len(rules.map["camps"]), 15)
+        self.assertEqual(summary["campTypes"]["cherry_dusk_fox"]["count"], 3)
+        points = config["monster_spawns"]["points"]
+        gate = next(p for p in points if p["id"] == "west_gate_fox")
+        gate["type"] = "cherry_heavy_walker"
+        with self.assertRaisesRegex(ValueError, "Unscripted monster type"):
+            audit.mapped_cherry(raw, (config, hashes))
+        points.remove(gate)
+        with self.assertRaisesRegex(ValueError, "camp IDs"):
+            audit.mapped_cherry(raw, (config, hashes))
+
+    @unittest.skipUnless(SNAPSHOT.is_file(), "Generate a current snapshot for map checks")
     def test_unsupported_map_cannot_silently_reuse_snapshot_rewards(self):
         raw, _ = audit.parse_snapshot(SNAPSHOT)
         for key, mutate in (

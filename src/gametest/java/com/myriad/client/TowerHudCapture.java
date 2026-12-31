@@ -149,7 +149,7 @@ final class TowerHudCapture {
             c.waitTicks(6);
             c.runOnClient(mc -> {
                 var fog = FogOfWarClient.view();
-                require(fog.enabled() && fog.brushes().size() == 6 && fog.brushState() == 0,
+                require(fog.enabled() && fog.brushes().size() == 8 && fog.brushState() == 0,
                         "expected six real patches and observer outside cover");
                 FrontlineMinimap.measure(mc, scale);
             });

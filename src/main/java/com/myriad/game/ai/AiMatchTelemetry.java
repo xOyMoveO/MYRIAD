@@ -105,6 +105,9 @@ public final class AiMatchTelemetry {
         int wingHits, wingGold, wingXp;
         final Map<String, CampActivity> campActivity = new LinkedHashMap<>();
         String previousCamp;
+        int campAimTicks;
+        final Map<String, Double> heroDamageCells = new LinkedHashMap<>();
+        final Map<String, Integer> macroReasons = new LinkedHashMap<>();
         CampActivity site(String id) { return campActivity.computeIfAbsent(id, ignored -> new CampActivity()); }
         final Map<String, Integer> raidDecisions = new LinkedHashMap<>();
         int raidStarts, raidArrivals, raidConfirmations, raidHits, raidKills, raidGold, raidXp;
@@ -252,6 +255,16 @@ public final class AiMatchTelemetry {
     public static void raidDecision(MatchSeat reporter, String reason) {
         var stats = SEATS.get(reporter.playerId());
         if (stats != null && fileExportEnabled) stats.raidDecisions.merge(reason, 1, Integer::sum);
+    }
+
+    /** Victim's four-block cell at damage resolution. Export only, no
+     * live map, individual positions or combat information fed to decisions. */
+    public static void recordHeroHit(UUID attacker, Vec3 victim, float damage) {
+        if (!fileExportEnabled) return;
+        var st = SEATS.get(attacker);
+        if (st == null) return;
+        String cell = (int) Math.floor(victim.x / 4) + "," + (int) Math.floor(victim.z / 4);
+        st.heroDamageCells.merge(cell, (double) damage, Double::sum);
     }
 
     public static void recordCampHit(AiHeroPlayer ai, MonsterType type, String point, float actual) {
@@ -505,6 +518,7 @@ public final class AiMatchTelemetry {
                 var macro = brain.macroAdvisor();
                 if (macro instanceof AiMacroPlanner planner) {
                     st.directiveTicks.merge(planner.lastPlan().directive().name(), 1, Integer::sum);
+                    if (fileExportEnabled) st.macroReasons.merge(planner.lastPlan().reason(), 1, Integer::sum);
                     if (fileExportEnabled && !java.util.Objects.equals(st.previousCamp, planner.wingDestination())) {
                         if (st.previousCamp != null)
                             st.site(st.previousCamp).exits.merge(planner.lastPlan().reason(), 1, Integer::sum);
@@ -556,6 +570,7 @@ public final class AiMatchTelemetry {
                     st.wasRecovering = rec;
                 }
                 if (brain.heroPlugin() instanceof AiHeroCombatRouter router) {
+                    if (fileExportEnabled && router.targetingCamp()) st.campAimTicks++;
                     st.buildName = router.buildName();
                 }
             }
@@ -813,6 +828,9 @@ public final class AiMatchTelemetry {
                 m.put("stanceTicks", st.stanceTicks);
                 m.put("directiveTicks", st.directiveTicks);
                 if (fileExportEnabled) {
+                    m.put("macroReasonTicks", st.macroReasons);
+                    m.put("heroDamageCells", st.heroDamageCells);
+                    m.put("campAimTicks", st.campAimTicks);
                     m.put("campActivity", st.campActivity);
                     m.put("raids", st.raids);
                 }

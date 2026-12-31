@@ -118,6 +118,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     public AiProgressionManager.HeroBuild build() { return progression.build(); }
 
+    private boolean policyCamp;
+    public boolean targetingCamp() {
+        return policyCamp || farm != null && farm.kind() == AiFarmTarget.Kind.CAMP;
+    }
+
     public String buildName() {
         return progression.build().buildName();
     }
@@ -140,6 +145,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     private void clearChoice() {
+        policyCamp = false;
         focus = null;
         farm = null;
         support = null;
@@ -229,10 +235,13 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             return new AimAndMoveOverride(null, Vec3.ZERO, 1, false, AiMotionController.MoveInput.NONE);
         }
         brakingSince = -1;
+        String raidSite = macro != null && macro.invading() ? macro.teamPlan().junglerCampId() : null;
         if (executor != null) {
-            return executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
+            var override = executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
                     retreat, !retreat && hasSight && canCommit(obs, focus),
-                    directive(), allowPressure());
+                    directive(), allowPressure(), raidSite);
+            policyCamp = executor.targetingCamp();
+            return override;
         }
         readyMask = readySkills(player, data, obs, now);
         // Slant Step follows the movement keys. Keep the camera on the escape route
@@ -279,7 +288,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         if (chargingArc != null) {
             var winding = AbilityRuntime.winding(player);
             if (!protect && distance > 7 && winding != null && winding.skill instanceof ThunderArcSkill) {
-                Vec3 point = chargingArc.releasedAim(obs);
+                Vec3 point = chargingArc.releasedAim(obs, directive(), raidSite);
                 if (point != null && player.position().distanceToSqr(point) <= ThunderArcSkill.RANGE * ThunderArcSkill.RANGE
                         && AiPerceptionBuilder.clearRay(player.level(), player, point)) return direct(point);
             }
@@ -289,7 +298,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         farm = JieState.isolated(player) ? null : AiFarmTarget.choose(obs, hero, difficulty,
                 directive(), distance, visible(focus) ? effectiveLife(focus) : 1,
                 protect, reach, clearRange(player, obs),
-                point -> AiPerceptionBuilder.clearRay(player.level(), player, point));
+                point -> AiPerceptionBuilder.clearRay(player.level(), player, point), raidSite);
         if (farm != null) {
             if (melee && farm.kind() == AiFarmTarget.Kind.MINION) {
                 screened = AiTerritorySafety.meleeScreened(obs, farm.aim(), player.entityInteractionRange());
