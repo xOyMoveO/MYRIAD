@@ -109,37 +109,60 @@ public final class HeroProgression {
         int secondary = BuildOrder.ATTRIBUTES.indexOf(focus.secondary);
         int flex = column.charAt(20) - '0';
         boolean support = role.equals("qingluo") || role.equals("yunsheng");
-        boolean physical = primary == 0 || secondary == 0;
-        // In solo play focus damage and survival. A team healer can buy haste earlier.
-        String opening = duel ? "PPSPPSSSPS" : support && style == 1 ? "PPPPFFSSFFSSPPPP"
-                : switch (style) {
-                    case 0 -> "PPSPPSSSFFPPSSFF";
-                    case 1 -> "PPPPSFSSSPPPPFFS";
-                    default -> "PPFPPSSFSSFFPPSS";
-                };
-        String loop = duel ? "PPS" : switch (style) {
-            case 0 -> "PSPSF";
-            case 1 -> support ? "PFPFS" : "PPSPF";
-            default -> "PFSPSF";
+        boolean physical = primary == 0 || secondary == 0 || flex == 0;
+        // Finish each specialization milestone as a block before buying a different stat.
+        // Defense is part of every default, but frontliners also reach its second milestone.
+        // Mobility has no specialization and is intentionally bought in a small block.
+        int[] ranks = new int[6];
+        StringBuilder opening = new StringBuilder();
+        buyTo(opening, ranks, primary, 4);
+        buyTo(opening, ranks, secondary, 4);
+        buyTo(opening, ranks, primary, 8);
+        boolean frontline = switch (role) {
+            case "chixiao", "rivet", "cendu", "fenjue", "lingyuan", "sulan", "keheng", "yinzhe" -> true;
+            default -> false;
         };
+        buyTo(opening, ranks, 3, frontline && !duel ? 8 : 4);
+        buyTo(opening, ranks, 5, duel ? 1 : 2);
+        buyTo(opening, ranks, flex, 4);
+        // Lower-priority but useful tracks: finish the rank-four specialization;
+        // never scatter single points across tracks or invest in an unused offense stat.
+        buyTo(opening, ranks, 4, 4);
+        buyTo(opening, ranks, 2, 4);
+
+        // Only after all milestones, rotate through the purchased tracks. Start with
+        // cheaper rank-four upgrades; no duplicate weights silently favor the main stat.
+        StringBuilder loop = new StringBuilder();
+        for (int goal : new int[]{4, 8}) {
+            for (int attr : new int[]{secondary, flex, 3, 4, 2, primary}) {
+                if (ranks[attr] == goal && loop.indexOf(Integer.toString(attr)) < 0)
+                    loop.append(attr);
+            }
+        }
+        loop.append(5);
+
         StringBuilder specs = new StringBuilder("00000");
-        for (int attr : new int[]{secondary, flex}) {
+        for (int attr = 0; attr < 5; attr++) {
+            if (ranks[attr] < 4) continue;
             int choice = switch (attr) {
                 case 1 -> support && !duel ? BLESSING.choice : MAGIC_PIERCE.choice;
+                case 2 -> physical ? FLURRY.choice : LIGHTFOOT.choice;
                 case 3 -> 0; // Defensive paths depend on the actual opposing team.
                 case 4 -> !physical && style == 0 && !duel ? BREATH.choice : COMBO.choice;
-                default -> 1;
+                default -> ARMOR_PIERCE.choice;
             };
             specs.setCharAt(attr, (char)('0' + choice));
         }
         if (primary != 3) specs.setCharAt(primary, (char)('0' + option.choice));
-        var order = new BuildOrder(column.substring(0, 20), path(opening, primary, secondary, flex),
-                path(loop, primary, secondary, flex), specs.toString());
+        var order = new BuildOrder(column.substring(0, 20), opening.toString(),
+                loop.toString(), specs.toString());
         return new Plan(mask, primary, secondary, order);
     }
 
-    private static String path(String path, int primary, int secondary, int flex) {
-        return path.replace('P', (char)('0' + primary)).replace('S', (char)('0' + secondary))
-                .replace('F', (char)('0' + flex));
+    private static void buyTo(StringBuilder path, int[] ranks, int attribute, int goal) {
+        while (ranks[attribute] < goal) {
+            path.append(attribute);
+            ranks[attribute]++;
+        }
     }
 }

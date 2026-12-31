@@ -15,6 +15,7 @@ public final class BuildStepsChecks {
     public static void verify(ClientAssertions h) {
         var access = new ShopAccess(true, true);
         for (var hero : CharacterType.playableValues()) {
+            verifyDefaultMilestones(h, hero);
             for (var plan : HeroJournal.get().battlePlans(hero.getId())) {
                 if (plan.slot() < 0) {
                     h.assertTrue(plan.advanced() != null && plan.advanced().valid(), "Explicit twenty point order");
@@ -91,4 +92,37 @@ public final class BuildStepsChecks {
         var retained = BuildSteps.quote(plan, 1, 0, 0, Map.of(plan.route().getFirst(), 1), other, access, false, .0025);
         h.assertTrue(retained.locked() && retained.actions().isEmpty(), "No overwrite of a manual specialty");
     }
+    private static void verifyDefaultMilestones(ClientAssertions h, CharacterType hero) {
+        for (int style = 0; style < 3; style++) {
+            for (boolean duel : new boolean[]{false, true}) {
+                var plan = com.myriad.character.HeroProgression.plan(hero.getId(), style, duel);
+                var order = plan.order();
+                String prefix = Integer.toString(plan.primary()).repeat(4)
+                        + Integer.toString(plan.secondary()).repeat(4)
+                        + Integer.toString(plan.primary()).repeat(4);
+                h.assertTrue(order.valid() && order.purchases().startsWith(prefix),
+                        "Default purchases reach 4/4/8 before flex stats " + hero);
+                int[] ranks = new int[6];
+                for (int i = 0; i < order.purchases().length(); i++) {
+                    int attr = order.attributeAt(i);
+                    int rank = ++ranks[attr];
+                    if (attr == 5) {
+                        h.assertTrue(rank <= (duel ? 1 : 2), "Bound opening movement " + hero);
+                    } else if (i + 1 == order.purchases().length() || order.attributeAt(i + 1) != attr) {
+                        h.assertTrue(rank == 4 || rank == 8,
+                                "Finish a specialization milestone before switching " + hero);
+                    }
+                }
+                h.assertTrue(ranks[plan.primary()] == 8 && ranks[3] >= 4
+                        && ranks[4] >= 4 && ranks[2] >= 4 && ranks[5] == (duel ? 1 : 2),
+                        "Default core and flex purchases completed " + hero);
+                var loop = order.cycle();
+                h.assertTrue(loop.chars().distinct().count() == loop.length()
+                        && loop.chars().allMatch(c -> ranks[c - '0'] > 0)
+                        && ranks[loop.charAt(0) - '0'] == 4,
+                        "Cycle starts on a cheaper completed track and avoids duplicate weights " + hero);
+            }
+        }
+    }
+
 }
