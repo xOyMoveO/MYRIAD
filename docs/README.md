@@ -21,6 +21,7 @@
 ## 操作与战斗体验
 
 - [星穹斗场 1v1 竞技场设计](design/duel-arena.md)与[分阶段开发及验收计划](design/duel-arena-plan.md)，另见[同世界双地图安装与校验](../maps/duel-arena/README.md)。
+- [双岸 · 云铸峡三维实施规格](design/cloudforge.md)收录 3v3 候选场地的施工定位、概念视角、开山、补给与巡灯规则，以及从灰盒到真人对照的验收步骤。
 - [樱隙前线的草丛、真视与排眼](design/cherry-brush.md)说明隐蔽、显形、反侦查及队友视野的边界。
 - [樱隙前线的实装与验证](verification/cherry-frontline.md)记录双桥、八片草、小地图和 AI 的复验方式。
 
@@ -31,6 +32,8 @@
 ## AI 对局与角色平衡
 
 - [樱隙前线 AI 团队决策与执行](research/ai-team-decision.md)比较队令同步、个人效用、联合分工和到场时间估计，说明受控反例、指定地图整局与服务器开销的复核方法。
+- [樱隙 · 双岸](design/cherry-banks.md)提供单线三人的二维地图、随机山口、补给与巡灯、跑跳行程及[星落环境对照](design/cherry-banks.md#为什么先保留两次巡灯)。
+- [单线三人战场的二维推演](research/arena-simulation.md)比较主路、两翼、阵容、兵线与经济，说明旧图回测偏差与实图证据边界。
 - [AI 整局与全阵容评估](balance/ai-and-roster-evaluation.md)列出合成战场、难度互换、全角色构筑与服务端受压试验的复跑入口。指定六席或检查全部二十名 AI 时见[按 ID 选角与全角色回归](../tools/balance/replay/AI_MATCHES.md#按-id-选角与全角色回归)。
 - [角色固有属性与技能调整](balance/role-stat-growth.md)记录赤霄、寒泽、青萝的生效条件、对照数据与回归检查。
 - [平衡快照](balance/snapshot.md)说明导出规则和覆盖范围。[全阵容与对局模式](balance/roster-modes.md)区分角色平衡、地图供给与真人整局证据。

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>万象 · 单线 3v3 战场推演</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4ef;color:#203330;font:15px/1.6 system-ui,sans-serif}
+main{width:min(1220px,94vw);margin:auto;padding:35px 0 60px}
+h1{font-size:clamp(28px,4vw,46px);margin:12px 0;letter-spacing:-.03em}
+h2{font-size:23px;margin:32px 0 14px}h3{font-size:16px;margin:0 0 8px}
+p{margin:6px 0 16px}small,figcaption{color:#526561;font-size:13px}
+a{color:#006757}button,select{font:inherit;color:inherit;cursor:pointer;padding:8px 12px;border:1px solid #adbfba;border-radius:7px;background:white}
+button[aria-pressed=true]{background:#193f38;color:white}
+.toolbar{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0;align-items:center}
+.toolbar label{margin-left:auto}
+.info{background:#fff2d6;border-left:4px solid #ae7423;padding:10px 15px}
+.panel,figure{margin:0;background:white;border:1px solid #d6dfdb;border-radius:12px;overflow:hidden;padding:16px}
+.pair{display:grid;grid-template-columns:1.55fr 1fr;gap:14px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}
+.cards div{background:#dcebe3;padding:12px;border-radius:10px}
+.cards b{display:block;font-size:26px}.bar{display:flex;overflow:hidden;color:#fff;font-size:13px;border-radius:6px;line-height:28px;margin:7px 0}
+.bar span{text-align:center;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{white-space:nowrap;text-align:right;padding:7px 9px;border-bottom:1px solid #e3e8e6;font-variant-numeric:tabular-nums}
+th{font-weight:600;color:#49605b;background:#eef3f1}
+td:first-child,th:first-child{text-align:left}tr:hover{background:#ffffec}
+.scroll{overflow:auto}svg{display:block;width:100%;font-family:system-ui,sans-serif}
+#map{background:#122e2d;border-radius:7px;margin:10px 0}
+.label{color:#257361;font-size:13px;letter-spacing:.12em;font-weight:700}
+summary{cursor:pointer;font-weight:600}details{padding:12px 0}
+@media(max-width:900px){.pair{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}.toolbar label{margin:0}}
+</style>
+<main>
+<div class="label">万象　/　策略研究　/　单路三人对战</div>
+<h1>离开兵线，能换回什么？</h1>
+<p>二维推演共 <b id="count"></b> 局。两轮复验使用不同种子，建议在同一轮内比较。切换地图与阵容，查看同条件下的出手、争夺、推塔和发育。全部数据来自简化模型。</p>
+<div class="info"><b>尚未通过旧图校验</b>　八草参照的 48 局回测中，<span id="timeout"></span> 到时未决。旧实图补测九局均自然结束。模型还高估了双环的两翼利用，推演只能用于筛选假设。未测试真人、方块碰撞与具体角色技能。</div>
+<h2>01　地图与行动</h2>
+<select id="round"><option value="confirmation">第二轮 · 翡翠兽移到北翼</option><option value="holdout">第一轮 · 双翼通路对照</option></select>
+<div class="toolbar" id="controls"><label>筛选 <select id="mode"></select></label></div>
+<div id="cards" class="cards"></div>
+<div class="pair">
+<figure><h3 id="figTitle"></h3>
+<div class="toolbar"><select id="metric"><option value="disputes">双方击中同一营地</option><option value="clears">清理</option><option value="raids">被对方清理</option></select>　<small>圆点越大，所占刷新轮次越多</small></div>
+<div id="map"></div>
+<figcaption>黄色为主路，青线为可行路径。方标为水晶与塔，空心圆为泉水。营地在两条线交叉处时，只有标记为节点的通道可以互通。可悬停查看数值。图示为抽象路网。</figcaption></figure>
+<div class="panel"><h3>存活且离开基地的时间</h3><div id="bars"></div><div id="active"></div>
+<small>开战 20 秒起每 2 秒记录一次。离泉水 23 格以内先排除，主路折线 15 格以内、蟹点 26 格以内依次归类。其余为两翼。主动行动计入打野、攻击英雄、兵塔和对队友的有效治疗。仅受击与路过另计。</small></div>
+</div>
+<div class="panel" style="margin-top:14px"><h3>换一张图，其他条件保持一致</h3><div class="scroll" id="compare"></div>
+<small>漏线按整波结算时没有己方英雄在分享范围内的比例。局长包含 35 分钟到时未决局。每分钟金币按六席合计，含初始资金。追赶经验按两队实际发给低经验队友的额外份额合计。北翼、南翼行动均除以全图有效席位时间。</small></div>
+<details><summary>查看选中地图的每个营地</summary><div class="scroll" id="sites"></div>
+<small>争夺要求同一刷新轮次的野怪在 10 秒内先后受到两队攻击。30 秒内清理的分母含临近终局才刷新的轮次。两侧营地按其所在半场定义反野，中立目标不计反野。</small></details>
+<h2>02　哪些打法能赢？</h2>
+<div class="pair">
+<div class="panel"><h3>五种常规打法对阵得分 · 当前地图全部复验局</h3><div class="scroll" id="matrix"></div>
+<small>从行看对手。胜 1 分，未决 0.5 分，负 0 分。这里和下方实验不受上方筛选影响。换边场次相关，不能视为独立样本。</small></div>
+<div class="panel"><h3>让只拿部分目标的对手来挑战</h3><div id="stress" class="scroll"></div>
+<small>表中为受限打法对五种常规打法的得分。弱推进为只强化南点后两波的生命和拆塔伤害，强单点额外强化清线与抗英雄攻击。多营地把补给来源分开，达到三份时强化一波。</small></div></div>
+<h2>03　换边与反例</h2>
+<div class="panel"><h3>只改变资源位置，能消除南翼优势吗？</h3><div class="scroll" id="locations"></div>
+<small>三种位置变体维持领款与补给规则，第二轮地图可以查看翡翠兽北移后的布局。两翼挑战者可以留在主路，只考虑选定一翼的野外任务。每翼各 160 局。</small></div>
+<div id="mirrors" class="panel scroll"></div>
+<details open><summary>相同观察时长的前十分钟</summary>
+<div id="opening" class="scroll"></div><small>仅在这张表中排除任一地图未达十分钟的配对条件，仍从第 20 秒计时。完整计数和含提前结束场次的对照见每轮 opening.csv。此表随轮次变化。</small></details>
+<details open><summary>改变一项条件，复查候选</summary><div class="scroll" id="switches"></div>
+<small>每行同阵容、种子与策略。英雄对兵与兵对兵的强化系数同步变动。取消补给回到弱推进。关闭普通营地收入仍保留营地提供的补给。</small></details>
+<h3>用另两枚种子再次挑战</h3>
+<div class="panel scroll" id="recheck"></div>
+<h2>04　旧实图与模型的差距</h2>
+<div class="panel"><div class="scroll" id="observed"></div>
+<small>实图按已存自然局每十秒采样，回测为简化阵容各 48 局，每两秒采样。两者均剔除开场二十秒、基地和死亡。回测没有逐个模拟正式角色与难度。八草补测与八草原批次是不同对局。</small></div>
+<h2>05　证据与复算</h2>
+<p>抽象能力仅有前排、远程、法师、打野和辅助。模型按距离估计感知，交战与清线按两秒时间步结算。位置分类只用于赛后统计。</p>
+<div class="scroll" id="files"></div>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+const titles={garden:'八草参照',rings:'双环参照',parallel:'平行双翼',fork:'北口连通',jade:'翡翠兽北移'};let labels,study;
+const policies={balanced:'均衡',siege:'推进',raid:'入侵',harvest:'发育',protect:'保护'};
+const drafts=['前排射手辅助 对 法师打野前排','射手前排打野 对 法师打野辅助','辅助法师前排 对 射手前排辅助','打野射手法师 对 前排双打野'];
+const names={scout:'侦察机',walker:'步行机',jade:'翡翠兽',hare:'霜兔',fox:'暮狐',crab:'裂隙蟹',watch:'哨点',forge:'南锻炉',spring:'北泉'};
+const adversaries={lane_only:'只推主路',lane_crab:'主路和蟹',lane_forge:'主路和南锻炉',lane_neutral:'主路和中立点',ordinary:'主路和普通营',north:'主路和北翼',south:'主路和南翼',farm_only:'优先清野'};
+const changes={fork:'候选原值','weak-push':'强化降至 1.6 倍','strong-push':'强化升至 2.4 倍','no-turn':'塔不转火','no-focus':'不优先清兵','no-charge':'取消补给',detour:'移除北口','no-inner-exit':'去掉侧翼内出口','ordinary-shares':'原共享方式','no-relief':'取消追赶份额','old-wave':'兵线恢复 40 秒',watch:'南锻炉换哨点','two-foxes':'北泉换双狐','no-private-income':'普通营地无金钱经验',fast:'移速提高 20%',slow:'移速降低 20%','high-damage':'交战伤害提高 20%','low-damage':'交战伤害降低 20%','high-threat':'塔伤提高 20%','low-threat':'塔伤降低 20%',fog:'视距缩至 16 格','long-return':'高估回程 35%'};
+const num=v=>v==null?'—':v.toFixed(1);
+const pct=v=>v==null?'—':num(v)+'%';
+const time=v=>v==null?'—':Math.floor(v/60)+'分'+Math.floor(v%60)+'秒';
+const table=(head,rows)=>'<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const keyName=(key,k)=>({w:'西',e:'东'}[key.split('_')[0]]||'')+names[k]+(key.endsWith('_2')?' 2':'');
+let current='jade';
+function map(plan,sites){
+ let parts=['<svg viewBox="-158 -105 316 210" role="img" aria-label="路线与营地示意图">'];
+ const dot=(p,r,fill,edge)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="'+fill+'" stroke="'+edge+'" stroke-width=".8"/>';
+ for(const [i,j] of plan.edges) parts.push('<path d="M'+plan.points[i]+' L'+plan.points[j]+'" stroke="#568780" stroke-width="3.7" stroke-linecap="round"/>');
+ parts.push('<polyline points="'+plan.lane.map(x=>plan.points[x]).join(' ')+'" fill="none" stroke="#d5ae6c" stroke-width="6" stroke-linejoin="round"/>');
+ for(const p of plan.points) parts.push(dot(p,.9,'#e4f6ed','none'));
+ for(const s of [0,1]){
+  const tint=s?'#f3a5a1':'#82caff';
+  parts.push(dot(plan.points[plan.bases[s]],5,'none',tint));
+  for(const [x,y]of plan.towers[s])parts.push('<rect x="'+(x-3.3)+'" y="'+(y-3.3)+'" width="6.6" height="6.6" fill="'+tint+'" stroke="#193835"/>');
+ }
+ for(const [key,k,i] of plan.camps){
+  const p=plan.points[i],m=sites[key],v=m[el('metric').value],rate=m.spawns?v/m.spawns:0;
+  const dy=key.endsWith('_2')?13:-8;
+  parts.push('<g><title>'+keyName(key,k)+'　'+v+'/'+m.spawns+'</title>'+dot(p,2.4+rate*4,k==='crab'?'#fa9172':'#61e0b7','#102826')+'<text font-size="5" stroke="#122e2d" stroke-width="1.2" paint-order="stroke" fill="#eaf7ed" text-anchor="middle" x="'+p[0]+'" y="'+(p[1]+dy)+'">'+names[k]+'</text></g>');
+ }
+ el('map').innerHTML=parts.join('')+'</svg>';
+}
+function redraw(){
+ const filter=el('mode').value,pack=study.results[current][filter],r=pack.summary,plan=study.plans[current];
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b.value===current);
+ el('figTitle').textContent=labels[current]+'　·　'+r.n+' 局';
+ el('cards').innerHTML=[['两翼时间',pct(r.other)],['两翼主动行动',pct(r.action)],['两翼英雄受击伤害',pct(r.wing_hit)],['两翼营地争夺率',pct(r.duels)]].map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('');
+ map(plan,pack.sites);
+ el('opening').innerHTML=table(['地图','局数','主路','蟹','两翼','主动行动'],study.opening.filter(r=>r.cohort==='complete').map(r=>[labels[r.layout],r.cases,pct(r.lane),pct(r.crab),pct(r.other),pct(r.action)]));
+ el('mirrors').innerHTML=table(['对比八草参照','每对等权主路差','两翼行动差','行动改善的换边组'],Object.entries(study.mirrors).map(([k,r])=>[labels[k],num(r.lane)+' 个百分点',num(r.action)+' 个百分点',r.improved+' / '+r.n]));
+ el('bars').innerHTML=Object.keys(labels).map(k=>{
+ const t=study.results[k][filter].summary;
+ return '<small>'+labels[k]+'　主路 '+pct(t.lane)+'　蟹 '+pct(t.crab)+'　两翼 '+pct(t.other)+'</small><div class="bar">'+['lane','crab','other'].map((n,i)=>'<span style="background:'+['#94703a','#db7559','#137967'][i]+';width:'+t[n]+'%">&nbsp;</span>').join('')+'</div>';
+ }).join('');
+ el('active').innerHTML=table(['阶段','两翼时间','主动行动'],[['前四分钟','early'],['四至十分钟','mid'],['十分钟后','late']].map(([text,k])=>[text,pct(r[k+'_other']),pct(r[k+'_action'])]));
+ el('compare').innerHTML=table(['方案','北翼行动','南翼行动','漏线','首塔','局长','未决','金币/分','辅助经验/分','追赶经验/分','失塔方清营/10分'],Object.entries(labels).map(([k,n])=>{const x=study.results[k][filter].summary;return [n,pct(x.north),pct(x.south),pct(x.lost),time(x.first),time(x.time),pct(x.timeout),num(x.income),num(x.guard_xpm),num(x.relief_xpm),num(x.regain10)]}));
+ el('sites').innerHTML=table(['营地','刷新','清理','30秒内清理','双方命中','反野入账'],plan.camps.map(([key,k])=>{const c=pack.sites[key];return [keyName(key,k),c.spawns,c.clears,c.quick,c.disputes,key.startsWith('neutral')?'—':c.raids]}));
+ const pol=Object.keys(policies);
+ el('matrix').innerHTML=table(['得分',...Object.values(policies)],pol.map(a=>[policies[a],...pol.map(b=>pct(study.results[current].all.matrix[a+'-'+b]))]));
+}
+function configure(){
+ study=data[el('round').value+'_study'];
+ labels=Object.fromEntries(Object.keys(study.results).map(k=>[k,titles[k]]));
+ current=labels.jade?'jade':'fork';
+ el('mode').replaceChildren();
+ document.querySelectorAll('#controls button').forEach(b=>b.remove());
+ for(const [k,name]of Object.entries(labels)){
+ const b=document.createElement('button');b.value=k;b.textContent=name;b.onclick=()=>{current=k;redraw()};el('controls').insertBefore(b,el('controls').lastElementChild);
+}
+for(const k of Object.keys(study.results.fork)){
+ const [type,a,b]=k.split('-');
+ el('mode').add(new Option(k==='all'?'全部复验局':type==='draft'?drafts[a]:type==='pair'?policies[a]+' 对 '+policies[b]:'种子 '+a,k));
+}
+ redraw();
+}
+el('round').onchange=configure;
+el('mode').onchange=el('metric').onchange=redraw;
+el('count').textContent=data.count.toLocaleString();
+el('timeout').textContent=pct(data.backcheck.garden.timeout);
+el('stress').innerHTML=table(['受限打法','弱推进','强单点','多营地'],Object.entries(adversaries).map(([k,v])=>[v,...['weak','single','fork'].map(a=>pct(data.opponents[a][k][1]))]));
+el('locations').innerHTML=table(['位置变体','北翼对手得分','南翼对手得分','两翼主动行动','整波漏线'],Object.entries({fork:'原候选',hare:'两侧入口霜兔北移',jade:'翡翠兽与北翼霜兔互换',exchange:'锻炉与恢复点互换'}).map(([k,n])=>[n,pct(data.placementScores[k].north[1]),pct(data.placementScores[k].south[1]),pct(data.placement[k].action),pct(data.placement[k].lost)]));
+
+el('switches').innerHTML=table(['实验','主路','蟹','两翼','主动行动','争夺率','漏线','局长','未决率'],Object.entries(data.sensitivity).map(([k,r])=>[changes[k],pct(r.lane),pct(r.crab),pct(r.other),pct(r.action),pct(r.duels),pct(r.lost),time(r.time),pct(r.timeout)]));
+const measured=[['六草旧档',data.observed.before],['八草旧档',data.observed.after],['八草补测',data.observed.sample],['八草回测',data.backcheck.garden],['双环试制实图',data.observed.rings],['双环回测',data.backcheck.rings]];
+el('observed').innerHTML=table(['来源','主路','蟹区','其他','首塔中位','局长中位'],measured.map(([k,r])=>[k,pct(r.lane),pct(r.crab),pct(r.other),time(r.first),time(r.time)]));
+el('recheck').innerHTML=table(['打法','原候选的对手得分','翡翠兽北移后的对手得分'],Object.entries(adversaries).map(([k,v])=>[v,pct(data.recheck.fork[k][1]),pct(data.recheck.jade[k][1])]));
+el('files').innerHTML=table(['实验','分组对照','阵容与策略','营地','原始记录'],Object.entries({backcheck:'旧图回测',screen:'拓扑与机制',economy:'经济与波次',holdout:'第一轮复验',confirmation:'第二轮复验',challenge:'第二轮挑战',pressure:'受限打法',placement:'资源位置',sensitivity:'敏感性'}).map(([k,n])=>[n,...['summary.csv','splits.csv','camps.csv','games.jsonl'].map(f=>'<a href="'+k+'/'+f+'">'+f+'</a>')]));
+configure();
+</script>
+</html>
