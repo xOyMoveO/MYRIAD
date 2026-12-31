@@ -212,6 +212,9 @@ public final class AiPerceptionBuilder {
                 .toList();
         long elapsed = duel ? Duels.elapsed() : gm == null ? 0L : Math.max(0L, gm.getMatchElapsedTicks(now));
         boolean hasRiftSiege = selfData != null && selfData.getRiftSiegeUntil() > now;
+        boolean neutral = !duel && AiMatchRuntime.isRegisteredAiForCurrentMatch(self)
+                && !Boolean.getBoolean("myriad.playerViewMacro");
+        var banks = duel ? null : GameManager.cloudforgeEvents();
         var arena = new AiObservation.ArenaContext(
                 elapsed,
                 GameManager.combatTempo(),
@@ -224,7 +227,9 @@ public final class AiPerceptionBuilder {
                 enemyHasShield,
                 hasRiftSiege,
                 aliveEnemyCount,
-                minEnemyRespawn);
+                minEnemyRespawn,
+                neutral ? MonsterManager.availabilityForPlanning(level) : java.util.Map.of(),
+                banks == null ? null : banks.forPlanning(self, elapsed, neutral));
 
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 objectives, List.copyOf(camps), List.copyOf(barriers),

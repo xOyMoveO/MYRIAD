@@ -524,5 +524,16 @@ public record AiObservation(
             boolean enemyTeamHasShieldHero,
             boolean hasRiftSiegeBuff,
             int aliveEnemyHeroCount,
-            int minEnemyRespawnTicks) {}
+            int minEnemyRespawnTicks,
+            java.util.Map<String, com.myriad.game.arena.MonsterManager.Availability> neutral,
+            com.myriad.game.arena.CloudforgeEvents.Outlook banks) {
+        public ArenaContext { neutral = java.util.Map.copyOf(neutral); }
+
+        public ArenaContext(long elapsed, MatchTempo tempo, Vec3 fountain, Vec3 other,
+                Vec3 crystal, Vec3 enemyCrystal, List<Vec3> lane, boolean stealth, boolean shield,
+                boolean siege, int alive, int respawn) {
+            this(elapsed, tempo, fountain, other, crystal, enemyCrystal, lane, stealth, shield, siege,
+                    alive, respawn, java.util.Map.of(), null);
+        }
+    }
 }

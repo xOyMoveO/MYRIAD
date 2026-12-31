@@ -424,7 +424,7 @@ public final class AiJungleTacticsChecks {
     }
 
     private void raid(int i) {
-        var team = AiTeamCoordinator.latestFor(Faction.GUARDIAN, TIER);
+        var team = AiTeamCoordinator.latestFor(Faction.GUARDIAN);
         if (invade < 0 && team.call() == AiTeamCoordinator.PlayCall.INVADE_CAMP && bot.getUUID().equals(team.junglerId())
                 && (scene == Raid.GATE ? "edge_invade".equals(team.focusReason()) && "east_gate_fox".equals(team.junglerCampId())
                         : "invade_camp".equals(team.focusReason()) && gardenPair(team.junglerCampId()))) invade = i;
@@ -561,14 +561,14 @@ public final class AiJungleTacticsChecks {
         if (i % 80 == 0 || (!lastReason.equals(plan.reason()) && (tick >= ALL_RAIDS || back < 0))) {
             Myriad.LOGGER.info("[jungle-step] {} t={} at={} order={} goal={} reason={} enemy={} hp={} raid={}",
                     scene, i, bot.position(), plan.directive(), plan.goal(), plan.reason(), runner.position(), bot.getHealth(),
-                    AiTeamCoordinator.raidReason(Faction.GUARDIAN, TIER));
+                    AiTeamCoordinator.raidReason(Faction.GUARDIAN));
             if (plan.reason().equals("leave_invasion")) {
                 var frame = brain.reactionBuffer().latestAvailable();
                 Myriad.LOGGER.info("[raid-exit] t={} enemies={} alive={} camp={} queued={} observed={}", i,
                         frame.enemyCues().stream().filter(e -> e.alive() && e.visibleToTeam()).count(),
                         frame.arena().aliveEnemyHeroCount(), frame.camps().stream()
                                 .filter(c -> gardenPair(c.spawnPointId())).map(c -> c.alive() ? "live" : c.unscouted() ? "fog" : "empty").toList(),
-                        AiTeamCoordinator.latestFor(Faction.GUARDIAN, TIER).computedTick(), frame.tick());
+                        AiTeamCoordinator.latestFor(Faction.GUARDIAN).computedTick(), frame.tick());
             }
             lastReason = plan.reason();
         }

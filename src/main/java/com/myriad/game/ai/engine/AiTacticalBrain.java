@@ -32,6 +32,10 @@ public final class AiTacticalBrain implements AiSeatController {
         /** The same revision as this seat's active movement goal. */
         default AiTeamCoordinator.TeamPlan teamPlan() { return AiTeamCoordinator.TeamPlan.EMPTY; }
 
+        default boolean interact(AiObservation obs, AiHeroPlayer player, AiActionGateway actions, long now) {
+            return false;
+        }
+
         default boolean stopRecall(AiObservation obs) { return false; }
 
         default boolean isRecoveringToFountain() {
@@ -235,6 +239,11 @@ public final class AiTacticalBrain implements AiSeatController {
                     legitimatelyWaiting = true;
                     return;
                 }
+            }
+            if (macroAdvisor != null && macroAdvisor.interact(effectiveObs, player, actions, gameTime)) {
+                motion.submitMove(AiMotionController.MoveInput.NONE, gameTime);
+                legitimatelyWaiting = true;
+                return;
             }
             // Safety and urgent peel still win. Do not let routine farm attacks, a ward
             // or a delayed blind cast break a deliberately concealed approach or escape.

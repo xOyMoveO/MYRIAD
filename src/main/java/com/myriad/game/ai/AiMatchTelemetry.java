@@ -532,7 +532,7 @@ public final class AiMatchTelemetry {
                         st.raid.end = elapsed;
                         st.raid.next = planner.lastPlan().reason();
                         st.raid.decision = latestSeat == null ? "departed"
-                                : com.myriad.game.ai.tactics.AiTeamCoordinator.raidReason(latestSeat.faction(), latestSeat.difficulty());
+                                : com.myriad.game.ai.tactics.AiTeamCoordinator.raidReason(latestSeat.faction());
                         st.raiding = false;
                     }
                     if (raiding && !st.raiding) {
@@ -675,6 +675,12 @@ public final class AiMatchTelemetry {
                 }
             }
             snap.put("structures", structs);
+            var macro = new LinkedHashMap<String, Object>();
+            for (var side : com.myriad.game.Faction.values()) {
+                var decision = com.myriad.game.ai.tactics.MacroSamples.latest(side);
+                if (decision != null) macro.put(side.getName(), decision);
+            }
+            snap.put("macro", macro);
 
             List<Map<String, Object>> heroes = new ArrayList<>();
             for (AiHeroPlayer ai : AiMatchRuntime.aiPlayers()) {
@@ -704,6 +710,9 @@ public final class AiMatchTelemetry {
                 if (ctrl instanceof AiTacticalBrain brain && brain.macroAdvisor() instanceof AiMacroPlanner p) {
                     h.put("directive", p.lastPlan().directive().name());
                     h.put("recovering", p.isRecoveringToFountain());
+                    h.put("assignment", p.assignedJob());
+                    h.put("returnSlackTicks", p.returnSlack(now));
+                    h.put("assignmentAge", p.acceptedSince() < 0 ? -1 : now - p.acceptedSince());
                 }
                 heroes.add(h);
             }

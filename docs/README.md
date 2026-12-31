@@ -20,6 +20,8 @@
 
 ## 操作与战斗体验
 
+- [双图 AI 宏观决策与复验](design/joint-macro.md)说明联合分工、回线时窗、视野边界、混队信号、抽象反例与无渲染整局复跑。另见[信息边界决定](adr/0018-macro-information-boundary.md)。
+
 - [星穹斗场 1v1 竞技场设计](design/duel-arena.md)与[分阶段开发及验收计划](design/duel-arena-plan.md)，另见[同世界双地图安装与校验](../maps/duel-arena/README.md)。
 - [双岸 · 云铸峡三维实施规格](design/cloudforge.md)收录 3v3 候选场地的施工定位、概念视角、开山、补给与巡灯规则，以及从灰盒到真人对照的验收步骤。
 - [樱隙前线的草丛、真视与排眼](design/cherry-brush.md)说明隐蔽、显形、反侦查及队友视野的边界。

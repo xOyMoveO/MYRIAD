@@ -1,4 +1,4 @@
-# 樱隙前线 AI 整局实验
+# 双图 AI 整局实验
 
 本工具比较同一场地里的 AI 决策、发育和推进。默认使用合成场地，也可以显式导入获授权的樱隙或云铸峡地形。只接收六个 AI 席位自然打到水晶摧毁的 3v3 摘要。真人混编、实图体验及正式角色平衡分别按[实战验收](../../../docs/verification/ai-match-v1.md)和[全阵容与模式验证](../../../docs/balance/roster-modes.md)记录。
 
@@ -108,6 +108,25 @@ python tools/balance/replay/run_ai_matches.py --world "$MYRIAD_WORLD" --panel si
 - `scenarioId` 为 `imported-3v3-` 加地图 SHA-256 的前 16 位。完整摘要由规范化的六份配置和保留地形共同决定，见批次 `manifest.json` 与报告。节奏按游戏开战后的实测值记录，避免在结算阶段读到默认值。跨批次复核还需核对两边的完整地图摘要。导入与合成场景、不同地图或不同节奏不能配对。
 - 配对导出时，Gradle 从隔离副本读取六份配置，逐份核对[双桥版](../../../maps/cherry-rift-frontline/3v3-frontline/README.md)。全部一致时自动选用 `3v3-frontline`，启动前复核快照为 `CHERRY_V3` 且含六片完整草区。相同规则下的不同地形仍用 `mapSha256` 区分。若传入的 `-PbalanceMap` 与双桥版配置冲突，先撤掉该覆盖再运行。其他实图沿用原有的 `3v3-flat` 参考快照，开战节奏与设施归属按该局实际地图记录核对。手动导出双桥版时传入 `-PbalanceMap=3v3-frontline`。
 - 实图侧重看高地塔和水晶受掩护时是否可见、能否触及，检查桥头绕行与近战接近。导入局不能验证正式客户端呈现、联机延迟或真人在场的配合感受。
+
+### 脚本真人席位
+
+混队是单独的 GameTest 路径。准备新地图实例后，使用返回的 `runId` 和 `scenarioId`。使用 `-PaiMixedSeats=1` 或 `2` 只替换守护方最后一席或两席，保持默认阵营顺序。这个参数只供独立的 `ai_full_match` 使用。
+
+```sh
+uv run --offline tools/arena-check/prepare_ai_map.py --world "$MYRIAD_WORLD" > build/mixed-map.json
+run=$(python -c 'import json; print(json.load(open("build/mixed-map.json"))["runId"])')
+scene=$(python -c 'import json; print(json.load(open("build/mixed-map.json"))["scenarioId"])')
+bash ./gradlew --offline --no-watch-fs runGameTestServer -PmyriadGameTests \
+  -PgameTestFilter=myriad:ai_full_match -PgameTestReport="$PWD/build/mixed.xml" \
+  -PaiMapRun="$run" -PaiScenario="$scene" -PaiBlue=normal -PaiRed=hard -PaiMixedSeats=1
+```
+
+脚本席位以 `HUMAN` 身份完成选角，通过正式地图发送集合或危险信号，无战斗操作。日志 `[macro-mixed]` 按信号序号去重。`signals` 为服务端接受的标记，`replied` 包括拒绝或知悉，`followed` 为进入地图信号行动的标记，`arrived` 要求发出前往承诺并在标记有效时进到目标八格内。至少一次回复、采纳与到达且自然拆晶才能通过。没有真实参战者，不能用于评价混队胜率或合作体验。混队报告不并入六 AI 批次。
+
+### 宏观分工
+
+十秒时间线的 `macro` 是每阵营最近的匿名候选与选择，`heroes` 中记录各自的 `assignment`、`returnSlackTicks` 和 `assignmentAge`。对照实际 `directive`、营地结算和回线结果。复核命令与统计分母见[联合决策与复验](../../../docs/design/joint-macro.md)。用作训练时只许提取合法样本字段，完整时间线含双方真值。
 
 ### 草丛
 

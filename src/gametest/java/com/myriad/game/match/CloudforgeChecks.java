@@ -109,6 +109,12 @@ public final class CloudforgeChecks {
             s.check(count==want,"camp count "+tick+" got "+count);
             var saved=snapshot();
             int side=saved.get("first").getAsInt();
+            var available = MonsterManager.availabilityForPlanning(level);
+            if (tick == 3300 || tick == 5200) {
+                var crab = available.get("rift");
+                var kind = tick == 3300 ? MonsterType.CLOUDFORGE_YOUNG_CRAB : MonsterType.CHERRY_RIFT_CRAB;
+                s.check(crab != null && crab.ready() == 0 && crab.type().equals(kind.getId()), "phase-specific pit at " + tick + " was " + crab);
+            }
             s.check(tick<2800?side==0:side==1||side==2,"reveal "+tick);
             verifyGates(s,tick<3100?0:side);
             if (tick==3100) checkRoutes(s,side,origin+tick);
@@ -140,6 +146,8 @@ public final class CloudforgeChecks {
                 events.settle(level,t,order);
                 var sample=snapshot().getAsJsonArray("samples");
                 s.check(sample.size()==1,"exactly one eligible body");
+                s.check(events.forPlanning(enemy,t,true).prints().size()==1
+                        && events.forPlanning(enemy,t+40,true).prints().isEmpty(),"planning prints expire on time");
                 p.setPos(.5,81,.5);
                 events.settle(level,t+39,order);
                 s.check(sample.equals(snapshot().getAsJsonArray("samples")),"frozen print");
@@ -162,6 +170,9 @@ public final class CloudforgeChecks {
                 }
                 events.settle(level,t+111,order);
                 s.check(data.getGold()==gold+42,"supply reward after contest");
+                var remaining = events.forPlanning(enemy, t+111, true);
+                s.check(!remaining.offers(index) && remaining.offers(index+1)
+                        && remaining.channel() == -1, "claimed box changes availability only");
                 CloudforgeEvents.request(p,start);
                 events.settle(level,t+112,order);
                 s.check(data.getGold()==gold+42 && snapshot().getAsJsonObject("channels").size()==0,"no replay");
