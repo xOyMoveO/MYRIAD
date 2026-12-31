@@ -1,5 +1,7 @@
 # 万象 MYRIAD 目录索引与组织规范
 
+[诸界降临制作索引](../design/realmfall/README.md)的离线资料生成器位于 [tools/realmfall/](../../tools/realmfall/)，由 rebuild.py 汇总决策、角色、资产和任务。
+
 先按目录名或入口类搜索本页。例如 `rg 'game/ai/|AiMacroPlanner' docs/fabric/codebase-map.md`。按角色查技能、网络包和专项用 `python -B tools/fabric/code-nav.py hero <id>`。另见 [Java 导航与只读查找](mc26-3-gotchas.md) 和 [角色开发手册](character-touchpoints.md)。
 
 ---

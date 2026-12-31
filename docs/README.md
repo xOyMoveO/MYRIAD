@@ -1,5 +1,7 @@
 # 万象 MYRIAD 文档索引
 
+[诸界降临设计与制作总索引](design/realmfall/README.md) · 设计台账、世界规格、验收与原型路线。
+
 本目录按**严格区 + 命名自由区**两层治理，完整规则与自我演化约定见 [.agents/skills/myriad-docs/SKILL.md](../.agents/skills/myriad-docs/SKILL.md)，确定性校验脚本为 `python .agents/skills/myriad-docs/scripts/validate_docs.py`（同时已接入 `python tools/fabric/verify-fast.py`）。
 
 ## 根目录固定文档

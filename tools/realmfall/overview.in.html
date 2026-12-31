@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>万象 · 诸界降临 | 制作总览</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1200px;padding:4vw;background:#09151e;color:#e5efed;font:15px/1.65 "Microsoft YaHei",sans-serif}header{border-bottom:1px solid #39525d;padding-bottom:20px;background:radial-gradient(closest-side at 80% 50%,#204453,transparent)}h1{font:600 clamp(32px,5vw,60px) serif;letter-spacing:.08em;margin:14px 0}small,b{color:#edc891;letter-spacing:.09em}a{color:#7adad0;text-underline-offset:4px;margin-right:12px}p{margin:8px 0;color:#b2c7cf}nav{display:flex;gap:6px;flex-wrap:wrap;margin:22px 0}button,input,select{font:inherit;border:1px solid #39525d;border-radius:6px;padding:7px 14px;color:inherit;background:#102534;max-width:100%}button{cursor:pointer}button:hover,button.active{color:#0a1e26;background:#9de1d8}input{flex:1;min-width:160px}#out.worlds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,292px),1fr));gap:12px}article{border-top:1px solid #2b464f;padding:16px 0;overflow-wrap:anywhere}.worlds article{padding:18px;background:linear-gradient(130deg,#152e3b,#0f212d);border-top:2px solid #619ca1}.worlds h2{margin:4px 0;font-size:23px}details{color:#c6d9df}summary{cursor:pointer;color:#f2d196}#count{margin:14px 0}strong{color:#ade1d3}footer{border-top:1px solid #39525d;margin-top:20px;padding:20px 0}
+</style>
+<header><small>MYRIAD　 /　REALMFALL　　 制作档案</small><h1>万象 · 诸界降临</h1>
+<div id="k"></div><p>设计已确认　·　原型、实现、实测与发布分别记账。仅显示本次生成时的记录。</p>
+<a href="README.md">总目录</a><a href="rules.md">比赛规则</a><a href="balance/heroes.tsv">角色矩阵</a><a href="production/assets.tsv">资产表</a><a href="verification/README.md">验收表</a></header>
+<nav><button class="active">十一个世界</button><button>任务与进度</button><button>决策检索</button><input type="search" placeholder="搜索世界、编号或机制" aria-label="检索"><select aria-label="筛选开发阶段"></select></nav>
+<div id="count" aria-live="polite"></div><main id="out"></main>
+<footer>Q001–Q427 · 正式服的奖励与胜负由服务端裁定，所有试验参数待实图验证。</footer>
+<script>
+const d=/*RECORDS*/;
+const q=s=>document.querySelector(s), buttons=[...document.querySelectorAll('button')], search=q('input'), filter=q('select'), main=q('main')
+let mode=0
+q('#k').textContent=d.decisions.length+' 项决策　 /　'+d.work.length+' 项跟踪任务　 /　'+d.assets+' 项计划资产　 /　220 组角色适配'
+for(let k of ['全部阶段',...d.work.slice(1,14).map(w=>w[0]),'跨阶段']) filter.add(new Option(k))
+function draw(){
+ const key=search.value.trim().toLowerCase(), sel=filter.selectedIndex?filter.value:''
+ main.className=mode?'':'worlds'; main.replaceChildren()
+ let count=0
+ const data=[d.worlds,d.work,d.decisions][mode]
+ data.forEach((r,i)=>{
+  let [a,b,c,e,f,g,h,j,m,n,o,l,x,y,z,t,k,v]=r
+  const id=mode===0?'P'+(i+1):mode===1?a.split('-')[0]:f
+  const status=d.status[mode===1?a:id]||['待实施','尚无通过证据']
+  if(sel&&sel!==id||!([...r,...status,id].join(' ').toLowerCase().includes(key)))return
+  const el=document.createElement('article')
+  function add(tag,s,url){let node=document.createElement(tag);node.textContent=s;if(url)node.href=url;el.append(node);return node}
+  if(!mode){
+   add('small',id+'　/　'+c+'　·　'+l);add('h2',b);add('div',g+'　·　'+h);add('p',v)
+   let spec=add('details',''),sum=document.createElement('summary');sum.textContent='世界档案';spec.prepend(sum)
+   for(const line of [e+' · '+f,'奇观 · '+j,'展品 · '+n,'生物 · '+t,'交通 · '+z,'关联 · '+k]){let p=document.createElement('p');p.textContent=line;spec.append(p)}
+   add('a','25 节规格 ↗',d.paths[i]);add('strong',status[0])
+  }else if(mode===1){
+   add('b',a+'　'+b);add('p',c+'　 ·　'+status.join(' · '));add('div',e);add('p','验收　'+f)
+   if(d.issues[a])add('a','#'+d.issues[a],'https://github.com/xOyMoveO/MYRIAD/issues/'+d.issues[a])
+   add('a','对照规格',d.paths[Number(id.slice(1))-1]||'systems/README.md')
+  }else{add('b',a+'　'+c);add('div',e);add('a','第'+b+'轮 · '+id+' ↗',g)}
+  count++;main.append(el)
+ })
+ q('#count').textContent=count?'显示 '+count+' / '+data.length+' 项':'当前条件没有结果，请清除搜索或切换阶段。'
+}
+buttons.forEach((btn,i)=>btn.onclick=()=>{mode=i;buttons.forEach(b=>b.classList.toggle('active',b===btn));filter.selectedIndex=0;search.value='';draw()})
+filter.onchange=search.oninput=draw;draw()
+</script></html>
