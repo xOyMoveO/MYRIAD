@@ -57,6 +57,15 @@ public final class Duels {
 
     public static boolean active() { return current != null; }
     public static boolean open() { return active() && current.open && !current.clock.ended(); }
+    public static List<String> publicRoles() {
+        if (!open() || current.clock.phase == Phase.PICK) return List.of();
+        var roles = new ArrayList<String>(2);
+        for (Seat seat : current.seats) {
+            if (seat != null && !seat.role().isBlank()) roles.add(seat.role());
+        }
+        return List.copyOf(roles);
+    }
+    public static long elapsedTicks() { return open() ? Math.max(0L, current.clock.duration) : -1L; }
     public static boolean fighting() { return active() && current.clock.fighting(); }
     public static boolean paused() { return active() && current.clock.paused(); }
     public static int elapsed() { return active() ? current.clock.elapsed : 0; }
@@ -420,16 +429,24 @@ public final class Duels {
         }
     }
 
-    static void watch(ServerPlayer p) {
-        if (!open() || !MatchSpectators.enterDuel(p)) return;
-        current.viewers.put(p.getUUID(),"stands");
+    public static boolean watch(ServerPlayer p) {
+        if (!open() || !MatchSpectators.enterDuel(p)) return false;
+        current.viewers.put(p.getUUID(), "stands");
         current.send(p);
+        QueueLobby.sync(p);
+        return true;
+    }
+    public static boolean leaveSpectator(ServerPlayer p) {
+        if (!spectator(p.getUUID())) return false;
+        current.unwatch(p);
+        return true;
     }
     private void unwatch(ServerPlayer p) {
         viewers.remove(p.getUUID());
         VisionSystem.clearPlayer(p);
         MatchSpectators.leave(p);
         DuelLobby.send(p,true);
+        QueueLobby.sync(p);
     }
 
     private boolean visible(int target) {

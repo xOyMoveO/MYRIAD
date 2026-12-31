@@ -294,10 +294,12 @@ public final class HanzeBarrierZoneChecks {
                             verifyCleanReset(uNat, pulseLethal, "R-A first pulse");
                             near(speedRatio(pulseLethal), 1, 0.01, "No R-A slow crosses a training reset");
                             log("HIT_LETHAL icicles=3 wall=1 bastion=1 lance=1 cone=1 pulse=1");
+                        }
+                        if (age == 22) {
                             for (var target : lethalTargets) {
                                 verifyCleanReset(lethal, target, "E-A");
                             }
-                            near(BASE_HP - survivor.getHealth(), 94.4 + 40.4 * 1.6, 0.25,
+                            near(BASE_HP - survivor.getHealth(), 68.2 + 27.4 * 1.45, 0.25,
                                     "Lethal shatter still splashes the adjacent survivor");
                             h.assertTrue(FrostShatter.isBrittle(lethal, survivor), "Survivor still receives direct freeze");
                             log("EA_LETHAL threeTrainingResets=true survivorLoss=%.1f", BASE_HP - survivor.getHealth());
@@ -367,10 +369,10 @@ public final class HanzeBarrierZoneChecks {
                                     bOwner.hasLineOfSight(bEnemyVis),
                                     com.myriad.combat.SkillTargets.enemy(bOwner, bEnemyVis),
                                     rawEnts.size(), rawEnts.contains(bEnemyVis));
-                            near(sSelf, 240.4, 0.2, "A2: U-B self shield");
-                            near(sAllyV, 240.4, 0.2, "A2: U-B visible ally within 6b gets shield");
+                            near(sSelf, 147.0, 0.2, "A2: U-B self shield");
+                            near(sAllyV, 147.0, 0.2, "A2: U-B visible ally within 6b gets shield");
                             near(sAllyO, 0.0, 0.01, "A2: U-B block-occluded ally within 6b gets NO shield");
-                            near(dEnV, 85.5, 0.2, "A2: U-B visible enemy within 5b takes damage");
+                            near(dEnV, 57.2, 0.2, "A2: U-B visible enemy within 5b takes damage");
                             h.assertTrue(FrostShatter.isBrittle(bOwner, bEnemyVis), "A2: U-B freezes visible enemy");
                             near(dEnO, 0.0, 0.01, "A2: U-B block-occluded enemy within 5b takes NO damage");
                             h.assertTrue(!FrostShatter.isBrittle(bOwner, bEnemyOcc), "A2: U-B does NOT freeze occluded enemy");
@@ -415,10 +417,7 @@ public final class HanzeBarrierZoneChecks {
                             SkillSystem.cast(uNat, FirstGroupSkills.node("hanze", 6).slot());
                             AbilityRuntime.confirm(uNat);
 
-                            // Arena 8: Multi-wall + multi-target setup (Bastion fixture at tick 1, W Wall at tick 10, R-A at tick 20).
-                            IceBarriers.spawnBastion(
-                                    AbilityRuntime.context(uMulti, FirstGroupSkills.node("hanze", 7)),
-                                    o8, new Vec3(0, 0, 1));
+                            // Arena 8: Multi-wall + multi-target setup (Bastion fixture at tick 15, W Wall at tick 16, R-A at tick 20).
                             aimGround(uClear, 6.0);
                             SkillSystem.cast(uClear, FirstGroupSkills.node("hanze", 6).slot());
                             AbilityRuntime.confirm(uClear);
@@ -503,8 +502,8 @@ public final class HanzeBarrierZoneChecks {
                                     dFront, dFlank, dFarFront, dLos,
                                     hasVfx(sOwner, AbilityVfxGeometry.BURST, 4, IceBarrierVfxGeometry.ANGLE_BASTION_COLLAPSE),
                                     collapseSounds);
-                            near(dFront, 40.4, 0.2, "A3: Bastion collapse hits front (fwd=5.0)");
-                            near(dFlank, 40.4, 0.2, "A3: Bastion collapse hits flank near wing (5b panel radius)");
+                            near(dFront, 27.4, 0.2, "A3: Bastion collapse hits front (fwd=5.0)");
+                            near(dFlank, 27.4, 0.2, "A3: Bastion collapse hits flank near wing (5b panel radius)");
                             near(dFarFront, 0.0, 0.01,
                                     "A3: Bastion collapse MISSES fwd=7.5 (within r=8 of center, outside actual 6.5 rect - documented discrepancy)");
                             near(dLos, 0.0, 0.01, "A3: Bastion collapse respects block LOS from center");
@@ -531,14 +530,19 @@ public final class HanzeBarrierZoneChecks {
                                     IceBarriers.hasWall(eCancel));
                         }
 
-                        if (age == 10) {
-                            // Arena 8: Plant W wall at z=5 for multi-wall detonation inside R-A.
-                            aimGround(uMulti, 5.0);
-                            SkillSystem.cast(uMulti, FirstGroupSkills.node("hanze", 3).slot());
-                            AbilityRuntime.confirm(uMulti);
+                        if (age == 15) {
+                            // Arena 8: Spawn Bastion at tick 15 (80t -> expires tick 95) so it stays active through tick 82 recast.
+                            IceBarriers.spawnBastion(
+                                    AbilityRuntime.context(uMulti, FirstGroupSkills.node("hanze", 7)),
+                                    o8, new Vec3(0, 0, 1));
                         }
 
                         if (age == 16) {
+                            // Arena 8: Plant W wall at z=5 (70t -> expires tick 86) for multi-wall detonation inside R-A.
+                            aimGround(uMulti, 5.0);
+                            SkillSystem.cast(uMulti, FirstGroupSkills.node("hanze", 3).slot());
+                            AbilityRuntime.confirm(uMulti);
+
                             verifyShieldSurvivesShatter(lWallOwner, 3);
                             verifyShieldSurvivesShatter(lBastOwner, 7);
                             // Arena 4: Verify Glacier Lance directional rectangle codes 310 & 311!
@@ -555,24 +559,26 @@ public final class HanzeBarrierZoneChecks {
 
                         if (age == 22) {
                             verifyWarningRetired(eEmpty);
-                            verifyWarningRetired(eOrder);
                             // Arena 5: eEmpty settled on empty ground (4.5b) -> eEmptyFar (5.4b) MUST NOT be hit.
                             near(BASE_HP - eEmptyFar.getHealth(), 0.0, 0.01, "A5: E-A empty ground stays 4.5b (misses 5.4b)");
                             // eCancel never fired fake hit after stun.
                             near(BASE_HP - eCancelTarget.getHealth(), 0.0, 0.01, "A5: Interrupted E-A deals 0 fake damage");
                             h.assertTrue(IceBarriers.hasWall(eCancel), "A5: Interrupted E-A does NOT shatter wall");
                             h.assertTrue(!FrostShatter.isBrittle(eCancel, eCancelTarget), "A5: Interrupted E-A does NOT freeze target");
+                        }
 
-                            // Arena 6: eOrder settled with edge-overlapping wall -> hit eEdgeFar (5.6b) AND exact order on ePreBrittle.
+                        if (age == 25) {
+                            verifyWarningRetired(eOrder);
+                            // Arena 6: eOrder settled (cast tick 4 + 20t windup) with edge-overlapping wall -> hit eEdgeFar (5.6b) AND exact order on ePreBrittle.
                             double preTotal = BASE_HP - ePreBrittle.getHealth();
                             double edgeDmg = BASE_HP - eEdgeFar.getHealth();
                             log("EA_SETTLEMENT_ORDER wallAlive=%b preBrittleTotal=%.1f preBrittleRefreshed=%b edgeFar5.6=%.1f",
                                     IceBarriers.hasWall(eOrder), preTotal,
                                     FrostShatter.isBrittle(eOrder, ePreBrittle), edgeDmg);
                             h.assertTrue(!IceBarriers.hasWall(eOrder), "A6: Edge-overlapping wall shattered");
-                            near(edgeDmg, 94.4, 0.3, "A6: Edge-overlap expands E-A to 6.0b (hits 5.6b)");
-                            near(preTotal, 40.4 + 40.4 + 94.4, 0.4,
-                                    "A6: Order verified: Wall shatter (40.4) -> old Brittle (40.4) -> E-A dmg (94.4)");
+                            near(edgeDmg, 68.2, 0.3, "A6: Edge-overlap expands E-A to 6.0b (hits 5.6b)");
+                            near(preTotal, 27.4 + 27.4 + 68.2, 0.4,
+                                    "A6: Order verified: Wall shatter (27.4) -> old Brittle (27.4) -> E-A dmg (68.2)");
                             h.assertTrue(FrostShatter.isBrittle(eOrder, ePreBrittle)
                                     && PlayerDataProvider.get(ePreBrittle).getBuff("g1_root") > 0,
                                     "A6: Direct Brittle freeze applied last");
@@ -600,9 +606,9 @@ public final class HanzeBarrierZoneChecks {
                             log("UA_NAT_PULSE #%d tick=%d dmg=%.2f slowRatio=%.2f frost=%d brittle=%b",
                                     expectedPulse, age, dmg, speedRatio(uNatVictim),
                                     FrostShatter.stacks(uNat, uNatVictim), FrostShatter.isBrittle(uNat, uNatVictim));
-                            near(dmg, 36.8, 0.3, "A7: U-A pulse #" + expectedPulse + " damage");
+                            near(dmg, 25.3, 0.3, "A7: U-A pulse #" + expectedPulse + " damage");
                             if (expectedPulse < 3) {
-                                near(speedRatio(uNatVictim), 0.65, 0.02, "A7: U-A pulse slows 35%");
+                                near(speedRatio(uNatVictim), 0.75, 0.02, "A7: U-A pulse slows 25%");
                                 h.assertTrue(FrostShatter.stacks(uNat, uNatVictim) == expectedPulse,
                                         "A7: U-A pulse #" + expectedPulse + " stacks +" + expectedPulse);
                             } else if (expectedPulse == 3) {
@@ -633,8 +639,8 @@ public final class HanzeBarrierZoneChecks {
                             near(hpBefore - uClearVictim.getHealth(), 0.0, 0.01, "A8: Clear does not trigger fake detonation");
                         }
 
-                        // Arena 5: eShrink starts E-A at age 80 (17t windup -> settles age 97; W wall expires at age 91!).
-                        if (age == 80) {
+                        // Arena 5: eShrink starts E-A at age 60 (20t windup -> settles age 80; W wall expires at age 71!).
+                        if (age == 60) {
                             clearLogs(eShrink);
                             aimGround(eShrink, 5.0);
                             SkillSystem.cast(eShrink, FirstGroupSkills.node("hanze", 4).slot());
@@ -645,19 +651,83 @@ public final class HanzeBarrierZoneChecks {
                                     "A5: eShrink emits 358 while wall is alive");
                         }
 
-                        // Arena 0: tick 81 (80t elapsed) -> W shield gone while 90t wall STILL alive!
-                        if (age == 81) {
+                        // Arena 0: tick 61 (60t elapsed) -> W shield gone while 70t wall STILL alive!
+                        if (age == 61) {
                             double wShield = ModShieldSystem.value(wOwner);
                             boolean wallAlive = IceBarriers.hasWall(wOwner);
-                            log("WALL_AT_80T shield=%.1f wallAlive=%b buff=%d",
+                            log("WALL_AT_60T shield=%.1f wallAlive=%b buff=%d",
                                     wShield, wallAlive, PlayerDataProvider.get(wOwner).getDirectBuff(IceBarriers.BUFF_WALL));
-                            near(wShield, 0.0, 0.01, "A0: W 4s (80t) shield expires before wall");
+                            near(wShield, 0.0, 0.01, "A0: W 3s (60t) shield expires before wall");
                             h.assertTrue(wallAlive && PlayerDataProvider.get(wOwner).getDirectBuff(IceBarriers.BUFF_WALL) > 0,
-                                    "A0: W 4.5s (90t) wall remains active after 80t shield ends");
+                                    "A0: W 3.5s (70t) wall remains active after 60t shield ends");
+                        }
+
+                        // Arena 0 exact W expiry (created tick 1 -> expires tick 71).
+                        if (age == 70) {
+                            boolean blocked69 = !AbilityTargeting.clearSweep(wDashEnemy, new Vec3(0, 0, 3.5));
+                            log("WALL_EXPIRY_CHECK tick=70(age69) alive=%b blocked=%b", IceBarriers.hasWall(wOwner), blocked69);
+                            h.assertTrue(IceBarriers.hasWall(wOwner) && blocked69, "A0: W wall STILL blocked 1t before expiry (69t)");
+                            clearLogs(wOwner);
+                        }
+                        if (age == 71) {
+                            boolean passable70 = AbilityTargeting.clearSweep(wDashEnemy, new Vec3(0, 0, 3.5));
+                            boolean hasMelt = hasVfx(wOwner, AbilityVfxGeometry.BURST, 3, IceBarrierVfxGeometry.ANGLE_DISSIPATE);
+                            boolean hasPillar = hasVfx(wOwner, AbilityVfxGeometry.PILLAR, -1, -1);
+                            long burstSounds = countSound(wOwner, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
+                            log("WALL_EXPIRY_CHECK tick=71(age70) alive=%b passable=%b melt305=%b pillar=%b burstSounds=%d",
+                                    IceBarriers.hasWall(wOwner), passable70, hasMelt, hasPillar, burstSounds);
+                            h.assertTrue(!IceBarriers.hasWall(wOwner) && passable70, "A0: W wall passable at EXACT expiry tick (70t)");
+                            h.assertTrue(hasMelt, "A0: Natural expiry emits ground-hugging snow melt BURST(305)");
+                            h.assertTrue(!hasPillar && burstSounds == 0,
+                                    "A0: Natural expiry emits NO pillar and NO shatter impact sound");
+
+                            // Arena 5: eShrink's wall ALSO expired on tick 71 -> warning MUST shrink back to 4.5b immediately!
+                            double warnAfterExpire = AbsoluteZeroSkill.activeWarningRadius(eShrink);
+                            boolean revoked = hasVfx(eShrink, AbilityVfxGeometry.CANCEL, 4, 2);
+                            log("EA_SHRINK_ON_EXPIRE tick=71 warningRadius=%.1f cancelledOldRim=%b", warnAfterExpire, revoked);
+                            near(warnAfterExpire, 4.5, 0.01, "A5: Warning shrinks immediately from 6.0 to 4.5 when wall expires mid-windup");
+                            h.assertTrue(revoked, "A5: Shrinking warning retires stale 6.0 rim");
+                            var oldRim = effect(eShrink, AbilityVfxGeometry.SEAL, 4, IceBarrierVfxGeometry.ANGLE_EXPANDED_WARNING);
+                            var end = effect(eShrink, AbilityVfxGeometry.CANCEL, 4, 2);
+                            h.assertTrue(end.instance() == oldRim.instance() && vfxLog.get(eShrink.getUUID()).stream()
+                                    .anyMatch(p -> p.owner() == eShrink.getId() && p.kind() == AbilityVfxGeometry.SEAL
+                                            && p.angle() == 359 && p.radius() == 4.5f && p.instance() != oldRim.instance()
+                                            && p.started() == end.started()), "A5: Shrink replaces expanded rim with independent 4.5b ring");
+                        }
+                        if (age == 72) {
+                            h.assertTrue(AbilityTargeting.clearSweep(wDashEnemy, new Vec3(0, 0, 3.5)),
+                                    "A0: W wall remains passable 1t after expiry (71t)");
+                        }
+
+                        // Arena 2 exact R-B Bastion expiry (created tick 1 -> expires tick 81).
+                        if (age == 80) {
+                            boolean blocked79 = !AbilityTargeting.clearSweep(bDashEnemy, new Vec3(0, 0, 3.0));
+                            log("BASTION_EXPIRY_CHECK tick=80(age79) alive=%b blocked=%b", IceBarriers.hasBastion(bOwner), blocked79);
+                            h.assertTrue(IceBarriers.hasBastion(bOwner) && blocked79, "A2: Bastion STILL blocked 1t before expiry (79t)");
+                            clearLogs(bOwner);
+                        }
+                        if (age == 81) {
+                            // Arena 5: eShrink settled at 4.5b after mid-windup wall expiry -> eShrinkFar (5.4b) MUST NOT be hit!
+                            near(BASE_HP - eShrinkFar.getHealth(), 0.0, 0.01,
+                                    "A5: E-A settles at 4.5b after mid-windup wall expiry (misses 5.4b)");
+
+                            boolean passable80 = AbilityTargeting.clearSweep(bDashEnemy, new Vec3(0, 0, 3.0));
+                            boolean hasMelt = hasVfx(bOwner, AbilityVfxGeometry.BURST, 7, IceBarrierVfxGeometry.ANGLE_DISSIPATE);
+                            boolean hasPillar = hasVfx(bOwner, AbilityVfxGeometry.PILLAR, -1, -1);
+                            long burstSounds = countSound(bOwner, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
+                            log("BASTION_EXPIRY_CHECK tick=81(age80) alive=%b passable=%b melt305=%b pillar=%b burstSounds=%d",
+                                    IceBarriers.hasBastion(bOwner), passable80, hasMelt, hasPillar, burstSounds);
+                            h.assertTrue(!IceBarriers.hasBastion(bOwner) && passable80, "A2: Bastion passable at EXACT expiry tick (80t)");
+                            h.assertTrue(hasMelt, "A2: Bastion natural expiry emits ground snow melt BURST(305)");
+                            h.assertTrue(!hasPillar && burstSounds == 0,
+                                    "A2: Bastion natural expiry emits NO pillar and NO shatter impact sound");
                         }
 
                         // Arena 8: At age 82 (after uMulti R-A pulse #3 at age 80 froze uV1 & uV2 into Brittle), recast R-A!
                         if (age == 82) {
+                            h.assertTrue(AbilityTargeting.clearSweep(bDashEnemy, new Vec3(0, 0, 3.0)),
+                                    "A2: Bastion remains passable 1t after expiry (81t)");
+
                             log("UA_PRE_RECAST v1Brittle=%b v1Frost=%d v1Hp=%.1f v2Brittle=%b v2Frost=%d v2Hp=%.1f wall=%b bastion=%b recast=%d",
                                     FrostShatter.isBrittle(uMulti, uV1), FrostShatter.stacks(uMulti, uV1), uV1.getHealth(),
                                     FrostShatter.isBrittle(uMulti, uV2), FrostShatter.stacks(uMulti, uV2), uV2.getHealth(),
@@ -673,9 +743,9 @@ public final class HanzeBarrierZoneChecks {
                             SkillSystem.cast(uMulti, FirstGroupSkills.node("hanze", 6).slot());
                             double d1 = uMultiHpBeforeRecast[0] - uV1.getHealth();
                             double d2 = uMultiHpBeforeRecast[1] - uV2.getHealth();
-                            // Both uV1 & uV2 get 4 overlapping shatter hits: Wall(40.4) + Bastion(40.4) + own Brittle(40.4) + peer splash(40.4*0.60)
-                            // with 1st at 100% and 2nd-4th at 45%.
-                            double expectedOverlap = 40.4 + 40.4 * 0.45 + 40.4 * 0.45 + (40.4 * 0.60) * 0.45;
+                            // Both uV1 & uV2 get 4 overlapping shatter hits: Wall(27.4) + Bastion(27.4) + own Brittle(27.4) + peer splash(27.4*0.45)
+                            // with 1st at 100% and 2nd-4th at 35%.
+                            double expectedOverlap = 27.4 + 27.4 * 0.35 + 27.4 * 0.35 + (27.4 * 0.45) * 0.35;
                             int pillars = countVfx(uMulti, AbilityVfxGeometry.PILLAR, 6, -1);
                             long shatterSounds = countSound(uMulti, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
                             Float burstPitch = firstSoundPitch(uMulti, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
@@ -683,8 +753,8 @@ public final class HanzeBarrierZoneChecks {
                                     d1, d2, expectedOverlap, pillars, shatterSounds, burstPitch,
                                     !IceBarriers.hasWall(uMulti), !IceBarriers.hasBastion(uMulti),
                                     FrostShatter.isBrittle(uMulti, uV1), FrostShatter.isBrittle(uMulti, uV2));
-                            near(d1, expectedOverlap, 0.5, "A8: uV1 receives exact 100%+3x45% multi-blast decay");
-                            near(d2, expectedOverlap, 0.5, "A8: uV2 receives exact 100%+3x45% multi-blast decay");
+                            near(d1, expectedOverlap, 0.5, "A8: uV1 receives exact 100%+3x35% multi-blast decay");
+                            near(d2, expectedOverlap, 0.5, "A8: uV2 receives exact 100%+3x35% multi-blast decay");
                             h.assertTrue(!IceBarriers.hasWall(uMulti) && !IceBarriers.hasBastion(uMulti),
                                     "A8: Both walls consumed by R-A detonation");
                             // Each target has two Frost after both walls. A peer splash re-freezes it after its primary.
@@ -707,68 +777,7 @@ public final class HanzeBarrierZoneChecks {
                             near(hp2 - uV2.getHealth(), 0.0, 0.01, "A8: Spam recast deals 0 extra dmg to uV2");
                         }
 
-                        // Arena 0 exact W expiry (created tick 1 -> expires tick 91).
-                        if (age == 90) {
-                            boolean blocked89 = !AbilityTargeting.clearSweep(wDashEnemy, new Vec3(0, 0, 3.5));
-                            log("WALL_EXPIRY_CHECK tick=90(age89) alive=%b blocked=%b", IceBarriers.hasWall(wOwner), blocked89);
-                            h.assertTrue(IceBarriers.hasWall(wOwner) && blocked89, "A0: W wall STILL blocked 1t before expiry (89t)");
-                            clearLogs(wOwner);
-                        }
-                        if (age == 91) {
-                            boolean passable90 = AbilityTargeting.clearSweep(wDashEnemy, new Vec3(0, 0, 3.5));
-                            boolean hasMelt = hasVfx(wOwner, AbilityVfxGeometry.BURST, 3, IceBarrierVfxGeometry.ANGLE_DISSIPATE);
-                            boolean hasPillar = hasVfx(wOwner, AbilityVfxGeometry.PILLAR, -1, -1);
-                            long burstSounds = countSound(wOwner, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
-                            log("WALL_EXPIRY_CHECK tick=91(age90) alive=%b passable=%b melt305=%b pillar=%b burstSounds=%d",
-                                    IceBarriers.hasWall(wOwner), passable90, hasMelt, hasPillar, burstSounds);
-                            h.assertTrue(!IceBarriers.hasWall(wOwner) && passable90, "A0: W wall passable at EXACT expiry tick (90t)");
-                            h.assertTrue(hasMelt, "A0: Natural expiry emits ground-hugging snow melt BURST(305)");
-                            h.assertTrue(!hasPillar && burstSounds == 0,
-                                    "A0: Natural expiry emits NO pillar and NO shatter impact sound");
-
-                            // Arena 5: eShrink's wall ALSO expired on tick 91 -> warning MUST shrink back to 4.5b immediately!
-                            double warnAfterExpire = AbsoluteZeroSkill.activeWarningRadius(eShrink);
-                            boolean revoked = hasVfx(eShrink, AbilityVfxGeometry.CANCEL, 4, 2);
-                            log("EA_SHRINK_ON_EXPIRE tick=91 warningRadius=%.1f cancelledOldRim=%b", warnAfterExpire, revoked);
-                            near(warnAfterExpire, 4.5, 0.01, "A5: Warning shrinks immediately from 6.0 to 4.5 when wall expires mid-windup");
-                            h.assertTrue(revoked, "A5: Shrinking warning retires stale 6.0 rim");
-                            var oldRim = effect(eShrink, AbilityVfxGeometry.SEAL, 4, IceBarrierVfxGeometry.ANGLE_EXPANDED_WARNING);
-                            var end = effect(eShrink, AbilityVfxGeometry.CANCEL, 4, 2);
-                            h.assertTrue(end.instance() == oldRim.instance() && vfxLog.get(eShrink.getUUID()).stream()
-                                    .anyMatch(p -> p.owner() == eShrink.getId() && p.kind() == AbilityVfxGeometry.SEAL
-                                            && p.angle() == 359 && p.radius() == 4.5f && p.instance() != oldRim.instance()
-                                            && p.started() == end.started()), "A5: Shrink replaces expanded rim with independent 4.5b ring");
-                        }
-                        if (age == 92) {
-                            h.assertTrue(AbilityTargeting.clearSweep(wDashEnemy, new Vec3(0, 0, 3.5)),
-                                    "A0: W wall remains passable 1t after expiry (91t)");
-                        }
-
-                        if (age == 98) {
-                            // Arena 5: eShrink settled at 4.5b after mid-windup wall expiry -> eShrinkFar (5.4b) MUST NOT be hit!
-                            near(BASE_HP - eShrinkFar.getHealth(), 0.0, 0.01,
-                                    "A5: E-A settles at 4.5b after mid-windup wall expiry (misses 5.4b)");
-                        }
-
-                        // Arena 2 exact R-B Bastion expiry (created tick 1 -> expires tick 101).
-                        if (age == 100) {
-                            boolean blocked99 = !AbilityTargeting.clearSweep(bDashEnemy, new Vec3(0, 0, 3.0));
-                            log("BASTION_EXPIRY_CHECK tick=100(age99) alive=%b blocked=%b", IceBarriers.hasBastion(bOwner), blocked99);
-                            h.assertTrue(IceBarriers.hasBastion(bOwner) && blocked99, "A2: Bastion STILL blocked 1t before expiry (99t)");
-                            clearLogs(bOwner);
-                        }
                         if (age == 101) {
-                            boolean passable100 = AbilityTargeting.clearSweep(bDashEnemy, new Vec3(0, 0, 3.0));
-                            boolean hasMelt = hasVfx(bOwner, AbilityVfxGeometry.BURST, 7, IceBarrierVfxGeometry.ANGLE_DISSIPATE);
-                            boolean hasPillar = hasVfx(bOwner, AbilityVfxGeometry.PILLAR, -1, -1);
-                            long burstSounds = countSound(bOwner, ModSounds.HANZE_ABSOLUTE_ZERO_BURST.get().location().toString());
-                            log("BASTION_EXPIRY_CHECK tick=101(age100) alive=%b passable=%b melt305=%b pillar=%b burstSounds=%d",
-                                    IceBarriers.hasBastion(bOwner), passable100, hasMelt, hasPillar, burstSounds);
-                            h.assertTrue(!IceBarriers.hasBastion(bOwner) && passable100, "A2: Bastion passable at EXACT expiry tick (100t)");
-                            h.assertTrue(hasMelt, "A2: Bastion natural expiry emits ground snow melt BURST(305)");
-                            h.assertTrue(!hasPillar && burstSounds == 0,
-                                    "A2: Bastion natural expiry emits NO pillar and NO shatter impact sound");
-
                             // Arena 7: R-A pulse #5 + natural terminal detonation ONCE!
                             double natFinalDmg = uNatHpPrev[0] - uNatVictim.getHealth();
                             uNatHpPrev[0] = uNatVictim.getHealth();
@@ -776,16 +785,14 @@ public final class HanzeBarrierZoneChecks {
                                     uNatPulseCount[0] + 1, natFinalDmg,
                                     PlayerDataProvider.get(uNat).getBuff(FrozenExpanseSkill.RECAST_BUFF),
                                     FrostShatter.isBrittle(uNat, uNatVictim));
-                            near(natFinalDmg, 36.8 + 40.4, 0.4,
-                                    "A7: U-A pulse #5 (36.8) + natural expiry Brittle shatter (40.4)");
+                            near(natFinalDmg, 25.3 + 27.4, 0.4,
+                                    "A7: U-A pulse #5 (25.3) + natural expiry Brittle shatter (27.4)");
                             h.assertTrue(PlayerDataProvider.get(uNat).getBuff(FrozenExpanseSkill.RECAST_BUFF) == 0,
                                     "A7: U-A natural expiry clears recast buff");
                             h.assertTrue(!FrostShatter.isBrittle(uNat, uNatVictim),
                                     "A7: U-A natural expiry consumes Brittle");
                         }
                         if (age == 102) {
-                            h.assertTrue(AbilityTargeting.clearSweep(bDashEnemy, new Vec3(0, 0, 3.0)),
-                                    "A2: Bastion remains passable 1t after expiry (101t)");
                             // Attempt recast after natural expiry -> must do nothing!
                             double hpAfter = uNatVictim.getHealth();
                             SkillSystem.cast(uNat, FirstGroupSkills.node("hanze", 6).slot());
@@ -876,11 +883,11 @@ public final class HanzeBarrierZoneChecks {
                     scenario, reverse, i, damage, stacks, brittle);
             boolean threshold = scenario == ExpanseCase.THRESHOLD && i == 1;
             double expected = switch (scenario) {
-                case SINGLE -> 40.4;
-                case WALL -> 40.4 + 40.4 * .45;
-                case THRESHOLD -> threshold ? 24.24 : 40.4;
-                case PAIR, RESET -> 40.4 + 24.24 * .45;
-                case TRIO -> 40.4 + 2 * 24.24 * .45;
+                case SINGLE -> 27.4;
+                case WALL -> 27.4 + 27.4 * .35;
+                case THRESHOLD -> threshold ? 27.4 * .45 : 27.4;
+                case PAIR, RESET -> 27.4 + (27.4 * .45) * .35;
+                case TRIO -> 27.4 + 2 * (27.4 * .45) * .35;
             };
             int expectedStacks = switch (scenario) {
                 case PAIR, RESET -> 1;
@@ -1147,7 +1154,7 @@ public final class HanzeBarrierZoneChecks {
     }
 
     private void checkShatterGroup(int age, ShatterGroup group) {
-        if (age != 1 && age != 21) return;
+        if (age != 1 && age != 22) return;
         var caster = group.caster();
         var ctx = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 4));
         var data = PlayerDataProvider.get(caster);
@@ -1162,28 +1169,28 @@ public final class HanzeBarrierZoneChecks {
             AbilityRuntime.confirm(caster);
             return;
         }
-        // Lv1 with Frost Domain: 94.4 E + 56.9 primary + at most 34.14 splash.
+        // Lv1 with Frost Domain: 68.2 E + 38.4 primary + at most 17.28 splash.
         double main = BASE_HP - group.primary().getHealth();
         double secondary = BASE_HP - group.twoStacks().getHealth();
         double collateral = BASE_HP - group.outside().getHealth();
         log("EA_OVERLAP primary=%.1f twoStacks=%.1f outside=%.1f Q=%d W=%d", main, secondary, collateral,
                 data.getCooldown("g2_hanze_n1"), data.getCooldown("g2_hanze_n2"));
-        near(main, 185.44, 0.25, "E-A primary gets one shatter and one splash, including minions");
-        near(secondary, 128.54, 0.25, "E-A splash cannot create an extra shatter in the same blast");
-        near(collateral, 34.14, 0.25, "E-A outsider takes a single splash");
+        near(main, 123.88, 0.25, "E-A primary gets one shatter and one splash, including minions");
+        near(secondary, 85.48, 0.25, "E-A splash cannot create an extra shatter in the same blast");
+        near(collateral, 17.28, 0.25, "E-A outsider takes a single splash");
         h.assertTrue(FrostShatter.stacks(caster, group.outside()) == 1, "Overlap adds one Frost outside E-A");
         for (var victim : List.of(group.primary(), group.twoStacks())) {
             h.assertTrue(FrostShatter.isBrittle(caster, victim) && FrostShatter.stacks(caster, victim) == 0,
                     "All E-A direct freezes occur after splashes, leaving no residual stacks");
         }
-        h.assertTrue(data.getCooldown("g2_hanze_n1") == 80 && data.getCooldown("g2_hanze_n2") == 120,
+        h.assertTrue(data.getCooldown("g2_hanze_n1") == 96 && data.getCooldown("g2_hanze_n2") == 136,
                 "Simultaneous hero and lane-minion shatters refund only once");
         var q = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 2));
         var e = AbilityRuntime.context(caster, FirstGroupSkills.node("hanze", 5));
         h.assertTrue(FrostShatter.shatterBrittle(q, group.wave().getFirst())
                         && FrostShatter.consumeBrittleForCustomShatter(e, group.primary()),
                 "Later real tick can shatter refreshed minion and hero with separate hits");
-        h.assertTrue(data.getCooldown("g2_hanze_n1") == 40 && data.getCooldown("g2_hanze_n2") == 80,
+        h.assertTrue(data.getCooldown("g2_hanze_n1") == 72 && data.getCooldown("g2_hanze_n2") == 112,
                 "The first shatter on a new tick refunds again but a second skill cannot double-refund");
     }
 

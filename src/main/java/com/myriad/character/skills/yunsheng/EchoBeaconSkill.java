@@ -24,15 +24,15 @@ public final class EchoBeaconSkill extends AbilitySkill {
     public static final int SLOW_TICKS = 20;
     public static final float ALLY_HASTE = 0.15f;
     public static final int ALLY_HASTE_TICKS = 25;
-    public static final float ALLY_SHIELD_BONUS = 0.25f;
-    public static final float SELF_SHIELD_RATIO = 0.60f;
-    public static final float REFRESH_RATIO = 0.40f;
+    public static final float ALLY_SHIELD_BONUS = 0.18f;
+    public static final float SELF_SHIELD_RATIO = 0.45f;
+    public static final float REFRESH_RATIO = 0.28f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 43f, 11f, 0.16f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 34f, 8.5f, 0.125f);
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 56, 21, 0.38f).segment("skill.myriad.damage.segment.entry", 1);
+            AbilityDamageFormula.spellPower(MAGIC, 30, 11, 0.20f).segment("skill.myriad.damage.segment.entry", 1);
 
     public EchoBeaconSkill(Definition definition) {
         super(definition);

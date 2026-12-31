@@ -20,11 +20,11 @@ public final class CloudEscortSkill extends AbilitySkill {
     public static final int SHIELD_TICKS = 60;
     public static final float HASTE = 0.20f;
     public static final int HASTE_TICKS = 30;
-    public static final float OVERLAP_SHIELD_BONUS = 0.30f;
-    public static final float SELF_SHIELD_RATIO = .65f;
+    public static final float OVERLAP_SHIELD_BONUS = 0.20f;
+    public static final float SELF_SHIELD_RATIO = .45f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 68f, 18f, 0.30f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 52f, 14f, 0.23f);
 
     public CloudEscortSkill(Definition definition) {
         super(definition);

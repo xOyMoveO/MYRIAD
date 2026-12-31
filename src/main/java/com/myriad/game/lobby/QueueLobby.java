@@ -497,7 +497,8 @@ public final class QueueLobby {
         ensureMode(server);
         GameManager manager = GameManager.get();
         long now = server.overworld().getGameTime();
-        if (com.myriad.game.duel.Duels.spectator(player.getUUID()) && !"exit_realm".equals(request.action())) return;
+        if (com.myriad.game.duel.Duels.spectator(player.getUUID())
+                && !"exit_realm".equals(request.action()) && !"stop_spectating".equals(request.action())) return;
         if ("practice_stats".equals(request.action())) {
             com.myriad.game.training.PracticeStats.handle(player,request.value(),request.token());
             return;
@@ -514,9 +515,13 @@ public final class QueueLobby {
         }
         if ("watch_info".equals(request.action())) {
             boolean permitted = MatchSpectators.canObserve(player);
-            var roles = permitted ? manager.queuePickOrder().stream().limit(10)
-                    .map(manager::queuePickedRole).filter(id -> id != null && !id.isBlank()).toList() : List.<String>of();
-            long ticks = permitted ? manager.getMatchElapsedTicks(now) : -1;
+            boolean duel = com.myriad.game.duel.Duels.active();
+            var roles = !permitted ? List.<String>of()
+                    : duel ? com.myriad.game.duel.Duels.publicRoles()
+                    : manager.queuePickOrder().stream().limit(10)
+                            .map(manager::queuePickedRole).filter(id -> id != null && !id.isBlank()).toList();
+            long ticks = !permitted ? -1
+                    : duel ? com.myriad.game.duel.Duels.elapsedTicks() : manager.getMatchElapsedTicks(now);
             Packets.sendToPlayer(player, new LobbyNetworking.WatchInfo(request.token(),
                     ticks < 0 ? -1 : (int)(ticks / 20), roles));
             return;
@@ -590,7 +595,7 @@ public final class QueueLobby {
                         if (MatchSpectators.enter(player)) actionTokens.remove(player.getUUID());
                     }
                     case "stop_spectating" -> {
-                        MatchSpectators.leave(player);
+                        if (!com.myriad.game.duel.Duels.leaveSpectator(player)) MatchSpectators.leave(player);
                         actionTokens.remove(player.getUUID());
                     }
                     case "train" -> {

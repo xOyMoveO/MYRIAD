@@ -39,7 +39,7 @@ final class SwordFrostSkillEffects {
             case AbsoluteZeroSkill ignored -> "先碎墙扩圈，再同时引爆已脆化目标。每人至多受一次其他冰雕的溅射，最后结算冰爆及直接冻结";
             case GlacierLanceSkill ignored -> id.equals("segment.shatter")
                     ? "冰棱射穿自家冰墙/冰垒立刻将其轰碎，沿飞行方向炸出宽 6×深 7 格超级冰爆霰弹并挂 +2 层寒霜"
-                    : "冰棱贯穿至多一次（墙或风墙截断）；命中脆化冰雕时主目标承受 165% 冰棱基础伤害，向身后 60°/6 格喷射未放大基础伤害的 65% 碎冰霰弹";
+                    : "冰棱贯穿至多一次（墙或风墙截断）；命中脆化冰雕时主目标承受 140% 冰棱基础伤害，向身后 60°/6 格喷射未放大基础伤害的 50% 碎冰霰弹";
             case FrozenExpanseSkill ignored -> id.equals("segment.pulse")
                     ? PULSE + "，每跳挂 +1 层寒霜（3 秒冻成脆化冰雕）"
                     : "1.5 秒后可二段收阵，或 5 秒后自动收阵。先碎墙，锁定可见冰雕，先结算全部冰雕自身伤害再溅射";
@@ -52,8 +52,8 @@ final class SwordFrostSkillEffects {
         return switch (skill) {
             case SwordResonanceSkill ignored -> "藏锋强化普攻命中时授予自身 3 秒护盾并返还 W 冷却 2 秒";
             case SwordMantleSkill ignored -> "至少召回 1 柄 22 格内插地飞剑后授予自身 4 秒护盾（每收回 1 剑额外 +20%，上限 6 剑 +120%）";
-            case FrostShieldSkill ignored -> SELF_SHIELD + "；并在 12 格选点筑起宽 5×高 3 格玄霜冰墙（存活 4.5 秒）";
-            case RimeSkinSkill ignored -> "冻结敌方英雄或触发碎冰爆裂时（8 秒内置冷却）授予自身 3 秒护盾；持任意护盾挨打反减速挂霜（同目标间隔 4 秒）";
+            case FrostShieldSkill ignored -> SELF_SHIELD + "；并在 12 格选点筑起宽 5×高 3 格玄霜冰墙（存活 3.5 秒）";
+            case RimeSkinSkill ignored -> "冻结敌方英雄或触发碎冰爆裂时（10 秒内置冷却）授予自身 2.5 秒护盾；持任意护盾挨打反减速挂霜（同目标间隔 5 秒）";
             case WinterBastionSkill ignored -> "授予自身及范围内存活、非旁观、视线通畅的友方英雄，逐人结算";
             default -> throw new IllegalArgumentException("No support for " + skill.getId());
         };
@@ -156,7 +156,7 @@ final class SwordFrostSkillEffects {
                 frost(effects, skill, "immunity_slow_duration", FrostShatter.IMMUNITY_SLOW_TICKS, "ticks", "IMMUNITY_SLOW_TICKS", "禁锢免疫期间再满层的减速持续时间", REAL);
                 time(effects, skill, "stack_window", FrostStacksSkill.STACK_WINDOW_TICKS, "STACK_WINDOW_TICKS", "有效叠层刷新；超过末刻清空", REAL);
                 time(effects, skill, "brittle_window", FrostStacksSkill.BRITTLE_TICKS, "BRITTLE_TICKS", "冻结后可被重击碎冰的脆化持续时长", REAL);
-                time(effects, skill, "immunity", FrostStacksSkill.IMMUNITY_TICKS, "IMMUNITY_TICKS", "冻结禁锢免疫窗（窗内满层仍挂脆化但转 40% 减速）", REAL);
+                time(effects, skill, "immunity", FrostStacksSkill.IMMUNITY_TICKS, "IMMUNITY_TICKS", "冻结禁锢免疫窗（窗内满层仍挂脆化但转 25% 减速）", REAL);
                 root(effects, skill, FrostStacksSkill.ROOT_TICKS, "3 层寒霜冻成脆化冰雕（韧性折减前）");
             }
             case RimeSkinSkill ignored -> {
@@ -193,7 +193,7 @@ final class SwordFrostSkillEffects {
                 value(effects, skill, "brittle_primary_multiplier", "damage_multiplier", GlacierLanceSkill.BRITTLE_PRIMARY_MULTIPLIER, "ratio", "BRITTLE_PRIMARY_MULTIPLIER", "脆化主目标冰棱基础伤害倍率；被动额外伤仍只计一次", NONE);
                 value(effects, skill, "cone_ratio", "damage_multiplier", GlacierLanceSkill.CONE_RATIO, "ratio", "CONE_RATIO", "脆化目标身后霰弹相对基础伤害的倍率", NONE);
                 shot(effects, skill, GlacierLanceSkill.RANGE, GlacierLanceSkill.SPEED, GlacierLanceSkill.HIT_RADIUS, "冰棱贯穿敌阵与自家冰墙；墙和风墙可截断");
-                value(effects, skill, "cone_range", "range", GlacierLanceSkill.CONE_RANGE, "blocks", "CONE_RANGE", "命中脆化冰雕后向身后 60° 喷射 65% 碎冰霰弹并挂 +2 层寒霜", NONE);
+                value(effects, skill, "cone_range", "range", GlacierLanceSkill.CONE_RANGE, "blocks", "CONE_RANGE", "命中脆化冰雕后向身后 60° 喷射 50% 碎冰霰弹并挂 +2 层寒霜", NONE);
                 slow(effects, skill, GlacierLanceSkill.SLOW, GlacierLanceSkill.SLOW_TICKS, "每个实际碰到的敌人");
             }
             case FrozenExpanseSkill ignored -> {

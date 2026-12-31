@@ -21,16 +21,16 @@ public final class SpiritTetherSkill extends AbilitySkill {
     public static final double RANGE = 12.0;
     public static final double MIRROR_RANGE = 10.0;
     public static final int TETHER_TICKS = 40;
-    public static final int ROOT_TICKS = 10;
-    public static final int RESONANT_END_ROOT_TICKS = 14;
+    public static final int ROOT_TICKS = 8;
+    public static final int RESONANT_END_ROOT_TICKS = 12;
     public static final float MIRROR_DAMAGE_RATIO = 0.50f;
-    public static final float ARTIFICIAL_MIRROR_DAMAGE_RATIO = 0.30f;
+    public static final float ARTIFICIAL_MIRROR_DAMAGE_RATIO = 0.20f;
     public static final float BEACON_ECHO_RATIO = 0.30f;
     public static final float SLOW = 0.25f;
     public static final int SLOW_TICKS = 30;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 30, 12, 0.23f).segment("skill.myriad.damage.segment.tether", 2);
+            AbilityDamageFormula.spellPower(MAGIC, 16, 6, 0.12f).segment("skill.myriad.damage.segment.tether", 2);
 
     public SpiritTetherSkill(Definition definition) {
         super(definition);

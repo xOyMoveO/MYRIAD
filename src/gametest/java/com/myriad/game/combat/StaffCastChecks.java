@@ -83,7 +83,7 @@ public final class StaffCastChecks {
                     var holds = frost.cues(4, HOLD);
                     var release = frost.cues(4, CAST);
                     h.assertTrue(holds.size() > 2 && holds.getLast().radius() > holds.getFirst().radius()
-                                    && release.size() == 1 && release.getFirst().started() - holds.getFirst().started() == 17,
+                                    && release.size() == 1 && release.getFirst().started() - holds.getFirst().started() == 20,
                             "Absolute Zero holds for the real windup and releases once");
                     h.assertTrue(stopped.cues(4, STOP).size() == 1 && stopped.cues(4, CAST).isEmpty(),
                             "Cancelling the real windup never emits a release");

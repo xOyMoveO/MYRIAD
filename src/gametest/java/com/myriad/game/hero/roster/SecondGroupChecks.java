@@ -40,7 +40,7 @@ public final class SecondGroupChecks {
    CharacterType.applyInitialAttributes(p,CharacterType.HANZE);FirstGroupGrowth.initialize(p,data);
    data.setSkillLevel("g2_hanze_n2",5);var shield=AbilityRuntime.context(p,FirstGroupSkills.byId("g2_hanze_n2"));
    ModShieldSystem.clearFor(p);shield.skill.release(shield);
-   float expected=shield.value(145,48,.60f);
+   float expected=shield.value(85,28,.34f);
    h.assertTrue(Math.abs(ModShieldSystem.value(p)-expected)<.01,"Frost shield is its exact formula, not four-times or vanilla absorption");
    shield.skill.release(shield);h.assertTrue(Math.abs(ModShieldSystem.value(p)-expected)<.01,"Repeated same-source frost shield does not stack");
    ModShieldSystem.clearFor(p);
@@ -50,7 +50,7 @@ public final class SecondGroupChecks {
    h.assertTrue(AbilityRuntime.incoming(p,Kind.TRUE)==1,"True damage bypasses parry");
    AbilityRuntime.clear(p);data.setCharacterId("qingluo");data.refundAllSkillPointsForTraining();FirstGroupGrowth.initialize(p,data);p.setHealth(100);
    var heal=AbilityRuntime.context(p,FirstGroupSkills.byId("g2_qingluo_n1"));float hp=p.getHealth();heal.heal(p,75);
-   h.assertTrue(Math.abs(p.getHealth()-hp-75)<.01,"Active healing reaches actual mod health");
+   h.assertTrue(Math.abs(p.getHealth()-hp-75*.45)<.01,"Active healing reaches actual mod health");
    heal.heal(p,100000);h.assertTrue(p.getHealth()<=p.getMaxHealth(),"Healing cannot exceed max health");
    AbilityRuntime.clear(p);data.setCharacterId("lingyuan");data.refundAllSkillPointsForTraining();data.setSkillLevel("g2_lingyuan_pa",1);
    var slain=h.spawn(net.minecraft.world.entity.EntityTypes.PIG,new net.minecraft.core.BlockPos(3,6,3));slain.setHealth(0);

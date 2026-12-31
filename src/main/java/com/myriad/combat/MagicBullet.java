@@ -290,7 +290,7 @@ public final class MagicBullet {
     }
 
     public static double spellPowerRatio(CharacterType role) {
-        return role == CharacterType.HANZE ? 0.6 : STANDARD_SPELL_RATIO;
+        return STANDARD_SPELL_RATIO;
     }
 
     public static float rawDamage(CharacterType role, double totalSpellPower) {
