@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
  * Each seat remembers its current rotation, so a momentary loss of vision doesn't cause
  * repeated U-turns. Base pressure, player calls and safe siege windows can interrupt it.
  */
-public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
+public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     public enum Directive {
         DEFEND_BASE,
         PUSH_CRYSTAL,
@@ -413,7 +413,7 @@ public final class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return new Plan(Directive.CLEAR_WING_CAMP, committedGoal, "finish_visible_camp");
     }
 
-    private Plan choosePlan(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
+    Plan choosePlan(AiObservation obs, AiReactionBuffer memory, MatchSeat seat, long gameTime) {
         var self = obs.self();
         Faction myFaction = self.faction();
         if (returningFromCamp && distanceToLane(obs, self.pos()) <= 12) returningFromCamp = false;

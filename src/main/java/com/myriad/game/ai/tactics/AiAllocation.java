@@ -4,6 +4,7 @@ import static com.myriad.game.ai.macro.JointPlanner.Job.*;
 import static com.myriad.game.ai.tactics.AiTeamCoordinator.*;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.FlankTelemetry;
+import com.myriad.game.ai.JungleLedger;
 import com.myriad.game.ai.AiHeroPool.Role;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.engine.AiObservation;
@@ -227,8 +228,14 @@ final class AiAllocation {
                 if (walk < 280) menu.add(new Bid(AMBUSH, "guard", walk, 0, 0,
                         tripBack(obs, raid.flankWaypoint()), 280, 0, 0, 1, same(old, AMBUSH, "guard")));
             }
-            if (defense && (tower == null || !coveredProbe(obs, tower, m.id()))) continue;
-            if (battle && near > 0 || tactic.call() == PlayCall.WIN_SIEGE_CRYSTAL) continue;
+            if (defense && (tower == null || !coveredProbe(obs, tower, m.id()))) {
+                JungleLedger.count(m.id(), "base");
+                continue;
+            }
+            if (battle && near > 0 || tactic.call() == PlayCall.WIN_SIEGE_CRYSTAL) {
+                JungleLedger.count(m.id(), "fight_or_end");
+                continue;
+            }
             var personal = forMember(obs, self);
             // A just-cleared point may be absent from the current offers until its next spawn.
             var origin = old != null && old.bid().job() == CAMP && AiMacroPlanner.distanceToLane(obs, m.pos()) > 12
@@ -243,7 +250,10 @@ final class AiAllocation {
                         addCrab(menu, personal, c, now, tiers.get(m.id()), old, pressure, wave != null);
                     continue;
                 }
-                if (now < availability.farmAfter() || battle) continue;
+                if (now < availability.farmAfter() || battle) {
+                    JungleLedger.count(m.id(), battle ? "fight" : "return");
+                    continue;
+                }
                 // One budgeted journey can include an adjacent pair. A new distant
                 // destination must not roll over the previous wave's return obligation.
                 if (origin != null && !same(old, CAMP, c.spawnPointId())
@@ -257,6 +267,7 @@ final class AiAllocation {
                 if (team.stream().anyMatch(x -> !x.id().equals(m.id()) && x.pos().distanceToSqr(c.marker()) < 13 * 13
                         && AiWingRotation.onWing(obs, x.pos()))) continue;
                 var b = trip(personal, c, m.pos(), m.level(), now, opening, old, Math.max(0, missing));
+                JungleLedger.count(m.id(), b != null ? "bid" : "risk_or_distance");
                 if (b != null) {
                     // Value a safe, short catch-up clear when the front can hold. No
                     // relaxation of the lane window, camp reservation or defense cost.
@@ -318,6 +329,11 @@ final class AiAllocation {
         for (int i = 0; i < members.size(); ++i) {
             UUID id = members.get(i).id();
             var b = best.get(i);
+            if (b.job() == CAMP) JungleLedger.count(id, "allocated");
+            else for (var option : candidates.get(i)) if (option.job() == CAMP) {
+                JungleLedger.count(id, "lost_to_" + b.job().name());
+                break;
+            }
             TeamPlan accepted = switch (b.job()) {
                 case CAMP -> farmPlan(tactic, sites.get(b.site()), id, opening, defense);
                 case CRAB, RAID, AMBUSH -> shared;

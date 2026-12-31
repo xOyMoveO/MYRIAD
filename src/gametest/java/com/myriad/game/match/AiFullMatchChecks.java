@@ -144,6 +144,10 @@ public final class AiFullMatchChecks {
         int hero = heroKey(seat.lockedCharacterId());
         var paired = new MatchSeat(new UUID(0, seed), hero, seat.type(), seat.playerId(), seat.profileName(),
                 seat.displayName(), seat.faction(), seat.lockedCharacterId(), seat.difficulty(), seat.statAssist());
+        if (seat.lockedCharacterId().equals(System.getProperty("myriad.aiRaider"))) {
+            return com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed,
+                    builds != null && builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
+        }
         return builds == null ? AiBrainFactory.create(paired)
                 : AiBrainFactory.createWithBuild(paired, builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
     }
@@ -203,6 +207,12 @@ public final class AiFullMatchChecks {
             var callers = mixed.install(suite, specs);
             suite.check(gm.startSeatedMatch(server, callers, specs), "six-seat match starts");
             AiMatchTelemetry.labelExperiment(scenario, seed, System.getProperty("myriad.aiSourceId"));
+            if (Boolean.getBoolean("myriad.aiEconomy")) {
+                String raider = System.getProperty("myriad.aiRaider", "");
+                suite.check(mapRun != null && mixed.aiCount() == 6 && (raider.isEmpty() || draft.contains(raider)),
+                        "economic audit requires an imported six-seat match and a valid opponent");
+                com.myriad.game.ai.JungleLedger.start(raider);
+            }
             var budget = new BudgetExperiment();
             budget.label();
             Myriad.LOGGER.info("[ai-full] seed={} swap={} lineup={} blue={} red={}", seed, swap, lineup, specs.getFirst().difficulty(),
@@ -347,6 +357,7 @@ public final class AiFullMatchChecks {
 
     private static void cleanup(ArenaFixtureChecks.Suite suite) {
         AiMatchRuntime.setDefaultControllerFactory(null);
+        com.myriad.game.ai.JungleLedger.stop();
         AiMatchTelemetry.setFileExportEnabled(false);
         if (GameManager.get() != null) GameManager.get().resetToLobby(suite.server, false);
         suite.removePlayers();

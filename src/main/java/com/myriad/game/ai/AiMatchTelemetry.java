@@ -264,6 +264,7 @@ public final class AiMatchTelemetry {
                                      net.minecraft.server.level.ServerPlayer target, float damage) {
         if (!fileExportEnabled) return;
         FlankTelemetry.damage(source, target);
+        JungleLedger.strike(source, target.getUUID(), null);
         Vec3 victim = target.position();
         var st = SEATS.get(source.getUUID());
         if (st == null) return;
@@ -277,6 +278,7 @@ public final class AiMatchTelemetry {
         if (st.firstWingHitTick < 0) st.firstWingHitTick = GameManager.get().getMatchElapsedTicks(ai.level().getGameTime());
         st.wingHits++;
         if (point != null && fileExportEnabled) {
+            JungleLedger.strike(ai, null, point);
             var site = st.site(point);
             site.hits++;
             site.damage += actual;
@@ -416,6 +418,7 @@ public final class AiMatchTelemetry {
             boolean atBase = alive && com.myriad.game.BaseRules.canBuySupplies(ai);
             if (fileExportEnabled) {
                 FlankTelemetry.settle(ai.getUUID(), now);
+                JungleLedger.sample(ai, alive, data, gm.getMatchElapsedTicks(now));
                 observeWingReturn(st, ai, alive, atBase, now);
             }
             if (!alive) {
@@ -758,6 +761,7 @@ public final class AiMatchTelemetry {
             }
             if (sourceId != null && !sourceId.isBlank()) root.put("sourceId", sourceId);
             root.put("final", finalDump);
+            if (finalDump && JungleLedger.export() != null) root.put("jungle", JungleLedger.export());
             root.put("endReason", endReason);
             root.put("winner", winner == null ? "" : winner.getName());
             root.put("tempo", matchTempo);

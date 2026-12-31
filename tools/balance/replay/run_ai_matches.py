@@ -323,10 +323,19 @@ def run(args, cases):
                 save()
             cmd = command(case, manifest["scenarioId"], source_id, directory / "report.xml", record.get("runId"),
                           **selection)
+            if getattr(args, "economy", False):
+                manifest["raider"] = args.raider or ""
+                cmd.append("-PaiEconomy=true")
+                if args.raider:
+                    cmd.append(f"-PaiRaider={args.raider}")
             record["exitCode"] = launch(cmd, directory / "game.log", args.timeout)
             stats.require(record["exitCode"] == 0, "gradle_failure")
             raw, match_id, snapshot, binding = verify(
                 case, manifest["scenarioId"], source_id, directory, start, arena=info, **selection)
+            if "raider" in manifest:
+                audit = json.loads(raw).get("jungle", {})
+                stats.require(audit.get("opponent") == manifest["raider"] and audit.get("lives")
+                              and audit.get("samples"), "missing_economic_audit")
             if case.profile or selection or "," in case.lineup:
                 record["runtimeSha256"] = hashlib.sha256((directory / "runtime-summary.json").read_bytes()).hexdigest()
             if case.profile:
@@ -377,6 +386,8 @@ def run(args, cases):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--economy", action="store_true", help="Save camp lives, receipts and information available to responders")
+    parser.add_argument("--raider", help="One named seat follows the independent farm-and-invade script (implies --economy)")
     parser.add_argument("--output", type=Path, required=True, help="New or empty directory")
     parser.add_argument("--panel", choices=("single", "smoke", "roster", "baseline", "swaps", "ladder", "full", "budget"),
                         default="smoke")
@@ -424,6 +435,12 @@ def main(argv=None):
         except ValueError:
             parser.error("--heroes takes six unique, known hero IDs")
         args.lineup = args.heroes
+    if args.raider is not None:
+        if args.raider not in parse_lineup(args.lineup):
+            parser.error("--raider must be a hero in the selected lineup")
+        args.economy = True
+    if args.economy and (args.panel != "single" or not args.world):
+        parser.error("--economy requires --panel single --world")
     if args.timeout < 1 or any(not -(2**63) <= seed < 2**63 for seed in (args.seeds or [args.seed])):
         parser.error("Expected positive timeout and signed 64-bit seeds")
     if args.source_id is not None and not re.fullmatch("[A-Za-z0-9._-]{1,128}", args.source_id):
