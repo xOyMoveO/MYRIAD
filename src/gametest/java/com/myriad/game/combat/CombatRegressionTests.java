@@ -175,6 +175,7 @@ public final class CombatRegressionTests {
         register("battlefield_small_medium_camps", BattlefieldMonsterChecks::camps);
         register("cherry_flat_lane", CherryFlatLaneChecks::run);
         register("cherry_minion_route", com.myriad.game.match.CherryMinionRouteChecks::run);
+        register("realmfall", com.myriad.game.match.RealmfallChecks::run);
         register("cloudforge", com.myriad.game.match.CloudforgeChecks::run);
         register("cherry_small_teams", com.myriad.game.match.CherrySmallTeamsChecks::run);
         register("cherry_rift_camps", CherryRiftCampChecks::run);

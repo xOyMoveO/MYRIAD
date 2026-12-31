@@ -24,6 +24,8 @@
 
 ## 制作入口
 
+[P0 原型实图结果与重跑方法](verification/p0.md) · [GitHub 总任务](https://github.com/xOyMoveO/MYRIAD/issues/562) · [P0 阶段](https://github.com/xOyMoveO/MYRIAD/issues/563)
+
 - [阶段与原型](roadmap/work.tsv) · [GitHub编号](roadmap/issues.tsv) · [各世界实施分解](roadmap/modules.tsv) · [分工与提示词](production/prompts.md)
 - [世界表、英雄、伙伴、强化与分镜](content/worlds.tsv) · [十种异象](balance/anomalies.tsv) · [20×11兼容矩阵](balance/heroes.tsv)
 - [美术与音频计划](production/assets.tsv) · [制作规格、变更与分镜](production/README.md) · [验证与发布](verification/README.md) · [实施状态与证据](production/status.tsv)

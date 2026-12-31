@@ -63,9 +63,12 @@ for p in [D/'decisions/foundation.tsv', *(f/'decisions.tsv' for f in folders), D
         elif q >= 381 or 337 <= q <= 353:
             stage = 'P0'
             page = 'verification/README.md' if 404 <= q <= 406 else 'systems/README.md'
+        elif q>=354:
+            page='production/README.md'
         require(name and choice and q == len(ledger)+1, raw)
         ledger.append([f'Q{q:03d}',sum(x <= q for x in starts),name,choice,stage,page])
 require(len(ledger) == 427, 'Decision count')
+require(all((D/r[-1]).is_file() for r in ledger), 'Missing decision destination')
 table(D/'decisions/index.tsv', [['Q','访谈轮','主题','确认决定（数值为试验起点）','阶段','详规']]+ledger)
 roster = re.findall(r'\| ([^|\n]+?) \x60?\| \x60([a-z]+)\x60 (?=\|)',(ROOT/'docs/协作开发与内部命名.md').read_text(encoding='utf8'))
 roster = [(n,k) for n,k in roster if k not in ('myriad','six_myriad')]
@@ -113,11 +116,13 @@ for i, row in enumerate(worlds):
             key=f'{code}-{tag}-{j:03d}'
             physical=tag in ['ARCH','MOV','CR','BOSS']
             assets.append([key,name,unit,tag,grade0,purpose,links[i]+' · '+law,'art_source/realms/'+folders[i].name[3:]+'/'+tag.lower()+'/'+key.lower(), 'myriad:realm/'+key.lower(), ('详规 §18 / '+grade0) if physical else '纯表现', '脚面、交互点与受击盒分列' if physical else '无独立碰撞', 'production/status.tsv'])
+require(len({a[0] for a in assets})==len(assets), 'Asset identifier collision')
 table(D/'balance/heroes.tsv',hero)
 table(D/'production/assets.tsv', assets)
 table(D/'roadmap/modules.tsv', modules)
 status = {r[0]:r[1:] for r in read(D/'production/status.tsv')[1:]}
 issues = {r[0]:r[1] for r in read(D/'roadmap/issues.tsv')[1:]}
+require(set(issues)=={t[0] for t in work} and len(set(issues.values()))==32, 'Issue mapping')
 data = dict(worlds=worlds,decisions=ledger,work=work,status=status,issues=issues,paths=links,assets=len(assets)-1)
 template = Path(__file__).with_name('overview.in.html').read_text(encoding='utf8')
 save(D/'overview.html',template.replace('/*RECORDS*/',json.dumps(data, ensure_ascii=False).replace('</','<\\/')))

@@ -22,6 +22,7 @@
 | `game/ai/` | AI 席位、选角、请求、生命周期与遥测。分支选择见 `tactics/AiBranches`，局部配合及信号见 `tactics/AiIntent`。查 `AiHeroPool`、`AiActionGateway`、`AiMatchRuntime` 和 [AI 整局记录](../../tools/balance/replay/AI_MATCHES.md#小野和中野) `AiMatchTelemetry` |
 | `game/ai/engine/` | 感知、导航与微操。清野走位见 `AiCampFootwork`，查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine`、友方效果与拾取 `AiAllyEffects` 和 `AiBenefitMovement`、回城和守塔判断 `AiDefense` 及 `AiSchedulerBudget` |
 | `game/ai/tactics/` | [团队决策](../research/ai-team-decision.md)、分工与角色策略。查 `AiMacroPlanner`、`AiTeamCoordinator`、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot`、`AiHeroCombatRouter`、`AiProgressionManager` 与 `BuildAdaptation` |
+| `game/realm/` | 诸界降临 P0 隔离原型。RealmPlan 抽取、RealmClock 阶段、TerrainPatch 模板、IslandRoute 与 SkyGlide 运动。正式队列未接入 |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。云铸峡地形契约 `CloudforgeLayout`、开山与事件 `CloudforgeEvents`。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线与防御塔 `LaneSystem`、实体区块 `CombatChunks`、寻路 `NpcNavigation`、视野 `VisionSystem` 和 `BrushSight` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
@@ -69,7 +70,7 @@
 | `game/ai/engine/` | `AiCampFootworkChecks` 验证躲前摇、近远程间距和回营边界。 |
 | `game/ai/tactics/` | `AiLaneEconomyChecks` 核对 AI 在升级阶段和满级后对兵线和营地收入的估算，与 `ai_strategy` 同跑 |
 | `game/duel/` | 1v1 赛制、匹配、局部暂停与整场集成测试。场地、构筑、AI 和战报的专项检查见 `game/match/Duel*Checks` |
-| `game/match/` | 对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`。查 `AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks`、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
+| `game/match/` | 诸界降临隔离验证见 RealmfallChecks。对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`。查 `AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks`、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 伤害、成长、经济与阵容受压。查 `RosterPressureChecks`、`PressureTrial`、`PressureRotation` |
