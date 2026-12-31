@@ -10,7 +10,7 @@
 
 ## 地图与底图配对
 
-在该地图的 `myriad_arenas/3v3/myriad_minimap.json` 写入 `backdrop`，保留匹配存档的角点。[双桥版](3v3-frontline/README.md)用 `myriad:minimap/maps/cherry_rift_frontline_3v3_gates`。原六草版沿用 `cherry_rift_frontline_3v3_v3`。旧缩小版和原平地版分别用 `_v2` 和 `_v1`。后缀表示地形修订，比赛节奏由 `myriad_match_tempo.json` 单独选择。
+在该地图的 `myriad_arenas/3v3/myriad_minimap.json` 写入 `backdrop`，保留匹配存档的角点。[双桥版](3v3-frontline/README.md)用 `myriad:minimap/maps/cherry_rift_frontline_3v3_cove`。原八草版沿用 `cherry_rift_frontline_3v3_gates`，原六草版沿用 `cherry_rift_frontline_3v3_v3`。旧缩小版和原平地版分别用 `_v2` 和 `_v1`。后缀表示地形修订，比赛节奏由 `myriad_match_tempo.json` 单独选择。
 
 自定义地图可用可信资源包提供 `assets/<命名空间>/textures/gui/minimap/maps/<地图版本>.png`，并将 `backdrop` 写成 `<命名空间>:minimap/maps/<地图版本>`。缺配置或客户端缺纹理会回到原示意底。不同地形修订使用不同 ID，不按世界名猜测。通过设施编辑器移动标定角点的 X/Z 会解除绑定，须重新导出后显式绑定。客户端和服务端须使用匹配的构建。
 
@@ -20,13 +20,13 @@
 
 ### 双桥与八草版
 
-`WORLD` 指解包后的双桥版存档目录。使用[专用导出器](../../tools/arena-check/frontline_minimap.py)读取主世界地形与[施工坐标](../../tools/arena-check/cherry_frontline.json)。通过树冠或门楣的步道优先画脚下路面，岩脊、平台、双樱、断碑与实体外沿取自地表。亮绿叶丛对应八片战术草丛的实际方块范围。普通植被不提供同类标记。
+`WORLD` 指解包后的双桥版存档目录。使用[专用导出器](../../tools/arena-check/frontline_minimap.py)读取主世界地形与[施工坐标](../../tools/arena-check/cherry_frontline.json)。通过树冠或门楣的步道优先画脚下路面，岩脊、平台、双樱、断碑与实体外沿取自地表。亮绿叶丛对应八片战术草丛的实际方块范围。普通植被不提供同类标记。外围高处的浮岛在底图上压低亮度，和可步行的庭园、双桥区分。
 
 ```bash
 uv run tools/arena-check/frontline_minimap.py --world "$WORLD" --check
 ```
 
-检查会核对[发行标识](3v3-frontline/release.json)、六份配置、桥面、断崖、草区与设施，并将生成内容和[模组内的底图](../../src/main/resources/assets/myriad/textures/gui/minimap/maps/cherry_rift_frontline_3v3_gates.png)逐像素比较。重制时先用 `--output <预览PNG>` 替代 `--check` 生成样稿，核对通过后省略这两个参数写入模组资源。世界目录全程只读。
+检查会核对[发行标识](3v3-frontline/release.json)、六份配置、桥面、断崖、草区与设施，并将生成内容和[模组内的底图](../../src/main/resources/assets/myriad/textures/gui/minimap/maps/cherry_rift_frontline_3v3_cove.png)逐像素比较。重制时先用 `--output <预览PNG>` 替代 `--check` 生成样稿，核对通过后省略这两个参数写入模组资源。世界目录全程只读。
 
 ### 原平地版与缩小版
 

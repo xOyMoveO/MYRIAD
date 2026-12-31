@@ -11,7 +11,11 @@
 | 工业区 | 开局发育，或外塔掉后由塔侧短途补经济 | 敌人已护送兵线到塔前时要及时回援 |
 | 蟹岛 | 有人接线、队友能跟上时争取攻城增益 | 桥面狭窄，留意另一侧入口和击退 |
 
-六草版旧世界继续读取原配置和原底图。新图使用独立底图 `cherry_rift_frontline_3v3_gates`，地形和配置需要一同安装。
+两侧庭园的山径从路缘转入樱林。外塔旁的小径通往岔口草丛，双小野旁的坡口通往翡翠兽，外环沿浅潭折回。两座桥在岩岸上汇入同一片沙滩，西桥下桥后可以右转进场。对局中，靠近营地可见贴地浮起的淡金光点。光点只标出刷新位置，野怪是否存活需看视野与战术地图。主路与中央广场用浅色石材铺成，阵营色沿路边延伸。庭园高台旁保留通往泉水的近路。外围的樱树与紫晶浮岛只作远景，岛上没有营地，也没有桥接入。
+
+![庭园回路、主路和双桥蟹岛俯视图](../../../src/main/resources/assets/myriad/textures/gui/minimap/maps/cherry_rift_frontline_3v3_cove.png)
+
+本版使用独立底图 `cherry_rift_frontline_3v3_cove`，地形和配置需要一同安装。旧世界继续读取自己的配置和底图。
 
 ## 打开地图
 
@@ -39,7 +43,7 @@ uv run tools/arena-check/frontline_minimap.py --world "$WORLD" --check
 uv run tools/arena-check/test_package_cherry_scaled.py
 ```
 
-第二条命令把[新版底图](../../../src/main/resources/assets/myriad/textures/gui/minimap/maps/cherry_rift_frontline_3v3_gates.png)逐像素对照地形和配置。第三条检查新旧地图、双桥与崖口、草区、1,064 处兵线净空、营地、建筑攻击视线及重新打包后的导入指纹。实际对局还要检查两座桥的通行与撤退、草丛视野和兵线交战。
+第二条命令把[新版底图](../../../src/main/resources/assets/myriad/textures/gui/minimap/maps/cherry_rift_frontline_3v3_cove.png)逐像素对照地形和配置。第三条检查主路铺装、两翼步行距离、双桥与崖口、浅潭、草区、1,064 处兵线净空、营地、建筑攻击视线及重新打包后的导入指纹。实际对局还要检查两座桥的通行与撤退、草丛视野和兵线交战。
 
 ## 重制与复验
 
