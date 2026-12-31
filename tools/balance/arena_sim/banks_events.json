@@ -1,0 +1,54 @@
+{
+  "study": "banks",
+  "status": "design_only",
+  "clock": {
+    "origin": "match_start", "unit": "seconds", "ticksPerSecond": 20,
+    "firstReveal": 350, "notice": 15, "interval": 200, "trigger": "elapsed_match_time",
+    "stop": "match_end", "carryIntoNextMatch": false
+  },
+  "draw": {
+    "cards": ["north_supply", "south_supply", "north_patrol", "south_patrol"],
+    "selection": "uniform_without_replacement", "refill": "after_fourth_draw",
+    "drawAt": "reveal", "preselectNext": false, "authority": "server",
+    "independentOf": ["passes", "match_state", "players", "other_random_streams"],
+    "sharedBy": ["guardian", "destruction"], "public": ["card_catalog", "revealed_card", "remaining_set", "countdown"],
+    "private": ["random_state"]
+  },
+  "supply": {
+    "sites": {"north": [[-18, -30], [18, -30]], "south": [[-18, 31], [18, 31]]},
+    "simultaneous": true, "independentClaims": true, "duration": 14,
+    "shape": "closed_xz_disc", "radius": 2, "channel": 5, "activation": "explicit_interaction",
+    "channelsPerTeamPerSite": 1, "assistSpeedsChannel": false, "simultaneousTeamRequests": "lowest_stable_seat",
+    "eligibility": ["same_combat_space", "alive", "can_act"],
+    "requestWhileSkillInvisible": "end_invisibility_before_interaction",
+    "pause": "eligible_enemy_in_disc", "skillInvisibleBlocks": false,
+    "pauseBothTeams": true, "ordinaryDamageInterrupts": false,
+    "resetOn": ["attack", "cast", "leave_disc", "hard_control", "death", "cancel"],
+    "resolutionOrder": ["expire", "reset_invalid", "pause_if_contested", "complete"],
+    "expiresAt": "start_plus_duration_exclusive", "timeoutReward": false,
+    "claimsPerSite": 1, "recipient": "successful_channeler", "gold": 42, "xp": 84,
+    "payout": "fixed_final", "multipliers": false, "catchUp": false,
+    "assistReward": false, "teamShare": false, "buff": null, "maxLevel": "gold_only"
+  },
+  "patrol": {
+    "east": {
+      "north": [[55, -30], [30, -30], [0, -30]],
+      "south": [[53, 30], [28, 31], [0, 31], [0, 38]]
+    },
+    "westMirror": "negate_x", "simultaneous": true, "travel": "constant_speed_along_polyline_xz",
+    "duration": 20, "pulses": [0, 5, 10, 15, 20], "radius": 16, "display": 2,
+    "deduplicateBy": ["pulse", "recipient_team", "enemy_seat"],
+    "teams": ["guardian", "destruction"], "displayOnly": "enemy_minimap_snapshot",
+    "position": "at_pulse", "expiresAt": "pulse_plus_display_exclusive",
+    "includesBrush": true, "exclude": ["skill_invisible", "independent_space", "dead"],
+    "targetLock": false, "tracking": false, "grantsVision": false,
+    "attackable": false, "blocksMovement": false, "reward": null
+  },
+  "checkpoint": {
+    "restore": "resume_without_redraw_or_replay", "clock": "match_tick",
+    "draw": ["next_reveal_tick", "remaining_set", "private_random_state", "current_card", "start_tick"],
+    "supply": ["site_claimed", "team_channeler_seat", "earned_ticks", "paused", "last_processed_tick"],
+    "patrol": ["last_pulse_tick", "unexpired_team_snapshots_with_original_expiry"],
+    "payout": "atomic_with_site_claim"
+  }
+}

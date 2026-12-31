@@ -1,0 +1,95 @@
+{
+  "study": "banks",
+  "name": "樱隙 · 双岸",
+  "status": "design_only",
+  "geometry": "both",
+  "geometrySource": "access.geometry",
+  "inherits": "MatchTempo.CHERRY_V3",
+  "clock": {"unit": "seconds", "origin": "match_start", "respawnFrom": "death", "generationAtFirst": 0},
+  "map": {
+    "mode": "3v3", "lane": "MID", "coordinates": "xz", "west": "guardian", "east": "destruction",
+    "westMirror": "negate_x", "eastFountain": [130, 0], "fountainRadius": 6,
+    "heroRespawn": "HeroRespawnSystem.waitTicks", "randomBosses": false
+  },
+  "passes": {
+    "initial": "closed", "reveal": 140, "draw": {"north": 0.5, "south": 0.5},
+    "open": 155, "second": "opposite_bank", "secondReveal": 420, "secondOpen": 435,
+    "openTogether": ["west", "east"], "visibility": "public", "closeDuringMatch": false,
+    "reset": "match_ended_and_field_empty"
+  },
+  "economy": {
+    "openingGold": 500, "wageBaseGold": 10, "wageInterval": 5, "wageGold": 14,
+    "goldScale": 1.4, "campXpPercent": 320, "laneXpPercent": 360,
+    "catchUp": "MatchBalance.farmReward", "catchUpCap": 0.45,
+    "quotedPayout": "no_catch_up_or_assist", "campPayout": "MonsterManager.onKill",
+    "campCredit": "last_hit_only", "campParticipationShare": 0, "ordinaryWaveCharges": 0
+  },
+  "lane": {
+    "first": 35, "interval": 40, "formation": ["MELEE", "MELEE", "RANGED", "RANGED"],
+    "magicEvery": 3, "magicReplaces": "second_ranged", "siegeReplaces": "first_melee_after_all_enemy_towers_down",
+    "spawn": "LaneSystem.spawnWave", "growth": "LaneSystem.scaleMinion",
+    "openingWaves": 4, "openingScale": 0.9, "pressureStart": 960,
+    "rewards": "LaneSystem.minionReward", "shareRadius": 24, "sharedXpPercent": 80,
+    "sharedGoldPercent": 25, "rewardCapAt": 1200,
+    "units": {
+      "MELEE": {"baseGold": 12, "baseXp": 19},
+      "RANGED": {"baseGold": 18, "baseXp": 25},
+      "MAGIC": {"baseGold": 40, "baseXp": 25},
+      "SIEGE": {"baseGold": 65, "baseXp": 53}
+    }
+  },
+  "structures": {
+    "outer": {"east": [51, 0], "tier": 1, "hp": 6000, "teamBaseGoldPerSeat": 150},
+    "inner": {"east": [91, 0], "tier": 3, "hp": 10000, "teamBaseGoldPerSeat": 400},
+    "crystal": {"east": [112, 0], "hp": 14000},
+    "attackRange": 16, "escortRadius": 12, "unescortedHeroScale": 0.2,
+    "towersOnly": {"outsideRangeHeroScale": 0.95, "damageScale": 0.75, "fadeFrom": 180, "fadeTo": 480},
+    "protection": "LaneSystem.absorbIncomingDamage", "towerCurve": "MatchBalance.towerDamageTakenScale"
+  },
+  "v3Camps": {
+    "leashAppliesTo": ["ordinary", "juvenile", "crab"], "leash": "MonsterManager.tickMonster",
+    "leashRadius": 20, "returnRegenPerTick": 0.001, "fullHealWithin": 1.5,
+    "ordinaryFirstTimer": "public", "ordinaryRespawnTimer": "visible_stand",
+    "ordinaryHealth": "MonsterManager.initialHealth", "ordinaryGrowthFromGeneration": 3,
+    "ordinaryAddedBaseHpPerGeneration": 0.25
+  },
+  "ordinary": {
+    "scout": {"type": "CHERRY_SCOUT_BOT", "east": [[89, 29], [81, 28]], "first": 20, "respawn": 75, "hp": 395, "baseGold": 34, "baseXp": 63, "gold": 48, "xp": 202},
+    "hare": {"type": "CHERRY_FROST_HARE", "east": [[53, 30], [28, 31]], "first": 20, "respawn": 75, "hp": 400, "baseGold": 32, "baseXp": 60, "gold": 45, "xp": 192},
+    "walker": {"type": "CHERRY_HEAVY_WALKER", "east": [[82, -28]], "first": 40, "respawn": 100, "hp": 550, "baseGold": 110, "baseXp": 109, "gold": 154, "xp": 349},
+    "jade": {"type": "CHERRY_JADE_BEAST", "east": [[55, -30]], "first": 40, "respawn": 100, "hp": 550, "baseGold": 110, "baseXp": 140, "gold": 154, "xp": 448}
+  },
+  "juvenile": {
+    "at": [0, -58], "first": 165, "respawn": null, "publicCountdown": 15,
+    "broadcast": "spawn_timer_only", "warning": 225, "withdraw": 240, "withdrawReward": false,
+    "hp": 1050, "baseGold": 90, "baseXp": 94, "gold": 126, "xp": 301, "teamBuff": null,
+    "combat": {"template": "CHERRY_HEAVY_WALKER", "generation": 0, "shell": false, "skills": []}
+  },
+  "crab": {
+    "type": "CHERRY_RIFT_CRAB", "at": [0, -58], "first": 260, "respawn": 150,
+    "publicCountdown": 15, "broadcast": "spawn_timer_only", "earlierRespawnInfo": "observed_by_team",
+    "independentOfJuvenile": true, "hp": 2500, "hpPerRespawn": 300,
+    "baseGold": 160, "baseXp": 112, "gold": 224, "xp": 358,
+    "teamBuff": "rift_siege", "duration": 60, "heroBuildingScale": 1.3, "heroNonTrueTakenScale": 0.9,
+    "allyMinionAuraRadius": 12, "minionTowerTakenScale": 0.7, "minionBuildingScale": 1.25
+  },
+  "gates": {
+    "first": 100, "respawn": 110, "publicCountdown": 10, "broadcast": "spawn_timer_only",
+    "hp": 825, "hpPerRespawn": 0, "baseGold": 82, "baseXp": 92, "gold": 115, "xp": 294,
+    "combat": {
+      "template": "CHERRY_HEAVY_WALKER", "skills": [], "basePhysicalAttack": 56,
+      "physicalDefense": 56, "magicDefense": 50, "moveSpeed": 1.92, "baseMeleeRange": 2.1,
+      "timing": "CherryRiftAttackTiming.forType", "durationTicks": 19, "hitTick": 11,
+      "baseRecoveryTicks": 20, "checkHit": "MonsterManager.canReachByMelee",
+      "nonHpGrowth": "MonsterManager.growthMultiplier", "threat": "MonsterManager.tickMonster"
+    },
+    "leashRadius": 5, "beyondLeash": "return_home", "resetAfterNoDamage": 8,
+    "reset": "full_health_clear_threat", "healOnReturn": false,
+    "allowRangedLastHit": true, "effectTeam": "last_hitter",
+    "north": {"at": [0, -30], "effect": "heal_once", "center": "death_position", "radius": 18,
+              "recipients": "living_allied_heroes", "healMaxHpFraction": 0.15, "overheal": false},
+    "south": {"at": [0, 38], "effect": "next_allied_wave", "consume": "first_spawn_strictly_after_kill",
+              "maxPending": 1, "stack": false, "hpScale": 1.2, "damageToMinionsScale": 1.2,
+              "damageToBuildingsScale": 1, "damageToHeroesScale": 1}
+  }
+}
