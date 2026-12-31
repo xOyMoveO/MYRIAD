@@ -36,6 +36,7 @@ SAVE_NAME = "Cherry_Rift_3v3_90pct"
 FRONTLINE = ROOT / "maps/cherry-rift-frontline/3v3-frontline"
 FRONTLINE_NAME = "Cherry_Rift_3v3_Frontline"
 SPAWN_TICKETS = (OVERWORLD / "data/minecraft/chunk_tickets.dat").as_posix()
+BACKDROP = "myriad:minimap/maps/cherry_rift_frontline_3v3_cove"
 SCENE = Path(__file__).with_name("cherry_frontline.json")
 CONFIG_FILES = ("myriad_brush_zones.json", "myriad_lane_layout.json", "myriad_match_tempo.json",
                 MAP, "myriad_monster_spawns.json", "myriad_vein_spawns.json")
@@ -228,7 +229,7 @@ def build(world, output, *, frontline=False, manifest=None):
             raise FileExistsError(target)
     calibration = json.loads(CALIBRATION.read_text("utf-8"))
     if frontline:
-        calibration["backdrop"] = "myriad:minimap/maps/cherry_rift_frontline_3v3_gates"
+        calibration["backdrop"] = BACKDROP
     prefix = FRONTLINE_NAME if frontline else SAVE_NAME
     identity = prepare_ai_map.prepare(world, inspect=True) if frontline else None
     samples = validate(world, calibration, frontline=frontline)

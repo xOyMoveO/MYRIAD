@@ -9,15 +9,23 @@ import json
 from pathlib import Path
 
 import numpy as np
-from build_cherry_frontline import PLAN, noise, polygon, stroke
+from build_cherry_frontline import (
+    PLAN,
+    lane_paving,
+    noise,
+    polygon,
+    stroke,
+    trail_width,
+    trails,
+)
 from export_minimap import HIDDEN, Surface
 from package_cherry_flat import ROOT
-from package_cherry_scaled import ARENA, FRONTLINE, MAP, validate
+from package_cherry_scaled import ARENA, BACKDROP, FRONTLINE, MAP, validate
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter
 from prepare_ai_map import prepare
 
 PROFILE = FRONTLINE / ARENA
-NAME = "cherry_rift_frontline_3v3_gates"
+NAME = BACKDROP.split("/")[-1]
 OUTPUT = ROOT / f"src/main/resources/assets/myriad/textures/gui/minimap/maps/{NAME}.png"
 # World block centre (x+.5,z+.5) maps to ((x-X)/292,(z-Z)/223), including the two end half-tiles.
 X, Z, DX, DZ = -146, -113, 292, 223
@@ -58,14 +66,14 @@ RGB = {k: ImageColor.getrgb(v) for k, v in COLORS.items()}
 def calibration(world):
     data = json.loads((PROFILE / MAP).read_text(encoding="utf-8"))
     corners = sorted((p["slot"], p["x"], p["z"]) for p in data["corners"])
-    if data["backdrop"] != f"myriad:minimap/maps/{NAME}" or corners != [
+    if data["backdrop"] != BACKDROP or corners != [
         (1, X, Z),
         (2, X + DX, Z),
         (3, X + DX, Z + DZ),
         (4, X, Z + DZ),
     ]:
         raise ValueError(
-            "Frontline requires the calibrated v3 backdrop and four matching corner slots"
+            "Frontline requires the calibrated cove backdrop and four matching corner slots"
         )
     # Use the packaging rules for the six configuration files, physical bridge decks, camps and brush.
     validate(world, data, frontline=True)
@@ -82,13 +90,16 @@ def calibration(world):
 
 def paths():
     routes = {}
-    for group, ink in (("gardens", "garden"), ("industry", "industrial")):
+    for group, style, ink in (("gardens", "grove", "garden"), ("industry", "foundry", "industrial")):
         for side in PLAN[group]:
-            for key in ("fast", "shallow", "deep", "cross", "toBig", "back"):
-                if key in side:
-                    routes.update(dict.fromkeys(stroke(side[key], 4), ink))
+            for point, d in trails(side).items():
+                if d <= trail_width(*point, style):
+                    routes[point] = ink
     for line in PLAN["approach"]:
-        routes.update(dict.fromkeys(stroke(line, 5), "quay"))
+        for point in stroke(line, 5):
+            routes.setdefault(point, "quay")
+    for point in lane_paving():
+        routes.pop(point, None)
     for line in PLAN["bridges"]:
         routes.update(dict.fromkeys(stroke(line, 7), "timber"))
     for x, z in PLAN["rises"]:
@@ -120,7 +131,13 @@ def material(block, height, route, island, wall):
         return "jade"
     if "copper" in block:
         return "metal"
-    if route and height <= 82 and not (route == "quay" and "diorite" in block):
+    # A clearing and a path made of the same soil read as one surface.
+    # Do not paint a line down the route centre or across a camp.
+    if height == 80 and block == "polished_andesite" and not island:
+        return "industrial"
+    if height == 80 and route == "garden" and block in ("packed_mud", "coarse_dirt", "rooted_dirt"):
+        return "garden"
+    if route in ("timber", "step", "quay", "industrial") and height <= 82 and not (route == "quay" and "diorite" in block):
         return route
     if block == "water":
         return "water"
@@ -340,7 +357,7 @@ def main():
         identity = prepare(args.world, inspect=True)
         if (
             release["mapSha256"] != identity["mapSha256"]
-            or release["backdrop"] != f"myriad:minimap/maps/{NAME}"
+            or release["backdrop"] != BACKDROP
         ):
             parser.error("Release fingerprint or backdrop differs from this world")
         print(f"Map: {identity['mapSha256']}")

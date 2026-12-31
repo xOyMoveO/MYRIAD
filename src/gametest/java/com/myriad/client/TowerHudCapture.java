@@ -55,6 +55,7 @@ final class TowerHudCapture {
         try (var world = save.open()) {
             var server = world.getServer();
             if (frontline) verifySpawn(c, server, "reopen");
+            if (frontline && "1".equals(System.getenv("MYRIAD_FRONTLINE_VIEWS"))) captureTerrain(c);
             c.runOnClient(mc -> {
                 mc.options.guiScale().set(3);
                 mc.resizeGui();
@@ -160,6 +161,52 @@ final class TowerHudCapture {
         c.waitTicks(12);
         c.runOnClient(mc -> require(FogOfWarClient.view().brushState() == 1, "concealed inside the western grove"));
         c.takeScreenshot("frontline-world-concealed");
+    }
+
+    /** Static terrain, before enabling combat. No move or mode change on the server. */
+    private static void captureTerrain(ClientGameTestContext c) {
+        var oldCamera = c.computeOnClient(mc -> mc.options.getCameraType());
+        int distance = c.computeOnClient(mc -> mc.options.renderDistance().get());
+        int fov = c.computeOnClient(mc -> mc.options.fov().get());
+        boolean hidden = c.computeOnClient(mc -> mc.gui.hud.isHidden());
+        try {
+            c.runOnClient(mc -> {
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                mc.options.renderDistance().set(Math.max(distance, 16));
+                mc.options.fov().set(71);
+                mc.options.broadcastOptions();
+                if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
+            });
+            c.waitFor(mc -> {
+                if (mc.level == null) return false;
+                for (int x = -144; x <= 144; x += 16)
+                    for (int z = -112; z <= 112; z += 16)
+                        if (!mc.level.hasChunkAt(new net.minecraft.core.BlockPos(x, 80, z))) return false;
+                return true;
+            }, 500);
+            terrainView(c, "overview", 0, 244, 0, 90, 96);
+            terrainView(c, "west", -66, 148, -18, 90, 32);
+            terrainView(c, "east", 66, 146, 15, 90, 32);
+            terrainView(c, "island", 24, 117, 44, 90, 32);
+            terrainView(c, "landing", 24, 108, 76, 42, 32);
+            terrainView(c, "fork", -39, 110, 3, 90, 32);
+        } finally {
+            c.runOnClient(mc -> {
+                TrainingCamera.view = null;
+                mc.options.setCameraType(oldCamera);
+                mc.options.renderDistance().set(distance);
+                mc.options.fov().set(fov);
+                mc.options.broadcastOptions();
+                if (mc.gui.hud.isHidden() != hidden) mc.gui.hud.toggle();
+            });
+        }
+    }
+
+    private static void terrainView(ClientGameTestContext c, String name, int x, int y, int z, int pitch, int wait) {
+        c.runOnClient(mc -> TrainingCamera.view = new TrainingCamera.View(
+                new net.minecraft.world.phys.Vec3(x + .5, y, z + .5), 180, pitch));
+        c.waitTicks(wait);
+        c.takeScreenshot("frontline-terrain-" + name);
     }
 
     private static void verifySpawn(ClientGameTestContext c, TestServerContext server, String stage) {

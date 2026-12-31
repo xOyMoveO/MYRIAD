@@ -27,7 +27,7 @@ import org.joml.Vector2f;
 /** Opt-in HUD probe. Load the shipped public coordinates, not a save, into the motion fixture. */
 final class FrontlineMinimap {
     private static final Path PROFILE = Path.of("../maps/cherry-rift-frontline/3v3-frontline/myriad_arenas/3v3");
-    private static final Identifier ART = Identifier.parse("myriad:minimap/maps/cherry_rift_frontline_3v3_gates");
+    private static final Identifier ART = Identifier.parse("myriad:minimap/maps/cherry_rift_frontline_3v3_cove");
     private static final UUID ALLY = new UUID(7, 1);
     private record Site(int kind, float x, float z) {}
     private static int samples, enemies;
