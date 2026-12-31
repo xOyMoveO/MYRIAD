@@ -168,6 +168,10 @@ public final class AiEncounterCapture {
 
     private static void cloudforge(ClientGameTestContext client, MinecraftServer server, UUID host) {
         client.waitFor(mc -> com.myriad.client.LobbyClient.snapshot()!=null && com.myriad.client.LobbyClient.snapshot().switchable(),200);
+        // Both maps have eight zones. Count alone cannot detect a stale map after switching.
+        var original = server.submit(VisionSystem::brushInfos);
+        client.waitFor(mc -> original.isDone(), 100);
+        var cherryBrushes = original.join();
         client.runOnClient(mc -> com.myriad.client.LobbyClient.openLobby());
         client.waitTicks(15);
         press(client,"modes");
@@ -178,7 +182,8 @@ public final class AiEncounterCapture {
         client.runOnClient(mc -> mc.gui.setScreen(null));
         execute(client,server,()->{
             if (!MatchArena.cloudforge() || MatchArena.arenaLevel(server)!=server.getLevel(MatchArena.ARENA_3V3_KEY)
-                    || VisionSystem.brushInfos().size()!=8) throw new AssertionError("CF-1 selection");
+                    || VisionSystem.brushInfos().size()!=8 || VisionSystem.brushInfos().equals(cherryBrushes))
+                throw new AssertionError("CF-1 selection");
             draft(server,host,GROUPS.getFirst());
         });
         client.waitFor(mc -> ClientDataHolder.phase()==GameManager.Phase.PLAYING && mc.level.dimension()==MatchArena.ARENA_3V3_KEY,850);
@@ -246,11 +251,13 @@ public final class AiEncounterCapture {
         client.waitTicks(15);
         press(client,"modes");
         press(client,"3v3");
+        System.out.println("[cloudforge] "+client.takeScreenshot("cherry-select"));
         press(client,"enter");
         client.waitFor(mc -> !com.myriad.client.LobbyClient.snapshot().cloudforge(),200);
         execute(client,server,()->{
             if (MatchArena.selectedTempo()!=MatchTempo.CHERRY_V3 || MatchArena.arenaLevel(server)!=server.overworld()
-                    || VisionSystem.brushInfos().size()!=6) throw new AssertionError("Failed to return to Cherry");
+                    || !VisionSystem.brushInfos().equals(cherryBrushes))
+                throw new AssertionError("Failed to restore Cherry arena and brush positions");
         });
         System.out.println("[cloudforge] PASS switch, draft, six seats, arena, reset, Cherry");
     }
