@@ -340,7 +340,7 @@ public final class FrostShatter {
         if (playSound) playShatterSound(c.player, targetPos);
     }
 
-    /** Consumes Brittle for custom shatter effects (e.g., E-B 2x crit) while preserving root & firing passive hooks. */
+    /** Consumes Brittle for custom shatter effects (e.g., E-B amplified primary) while preserving root & firing passive hooks. */
     public static boolean consumeBrittleForCustomShatter(Cast c, LivingEntity target) {
         if (c == null || c.player == null || !isHanze(c.player) || target == null || !isBrittle(c.player, target)) {
             return false;

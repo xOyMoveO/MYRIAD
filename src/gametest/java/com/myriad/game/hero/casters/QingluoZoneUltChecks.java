@@ -4,6 +4,7 @@ import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.qingluo.BorrowedLife;
+import com.myriad.character.skills.qingluo.QingluoRework;
 import com.myriad.character.skills.qingluo.SpiritBuds;
 import com.myriad.combat.effect.WindWallSystem;
 import com.myriad.game.Faction;
@@ -180,6 +181,27 @@ public final class QingluoZoneUltChecks {
                         }
                         h.assertTrue(SpiritBuds.count(z1Auto) == 5, "R-A cap allows 5 buds before expiry");
 
+                        // The exact same nominal amount must be reduced for self support, not the teammate.
+                        var supportCast = AbilityRuntime.context(z2, FirstGroupSkills.node("qingluo", 2));
+                        float selfBefore = z2.getHealth();
+                        float allyBefore = z2AimedFar.getHealth();
+                        z2.setHealth(100f);
+                        z2AimedFar.setHealth(100f);
+                        supportCast.heal(z2, 100f);
+                        supportCast.heal(z2AimedFar, 100f);
+                        h.assertTrue(Math.abs(z2.getHealth() - 145f) < .01f
+                                        && Math.abs(z2AimedFar.getHealth() - 200f) < .01f,
+                                "Qingluo self heal is 45% while teammate heal remains full");
+                        supportCast.shield(z2, 100f, 20);
+                        supportCast.shield(z2AimedFar, 100f, 20);
+                        h.assertTrue(Math.abs(ModShieldSystem.value(z2) - 45f) < .01f
+                                        && Math.abs(ModShieldSystem.value(z2AimedFar) - 100f) < .01f,
+                                "Qingluo self shield is 45% while teammate shield remains full");
+                        ModShieldSystem.clearFor(z2);
+                        ModShieldSystem.clearFor(z2AimedFar);
+                        z2.setHealth(selfBefore);
+                        z2AimedFar.setHealth(allyBefore);
+
                         // Z2 target selection: aimed 11b (>8b AoE) gets ward WITHOUT AoE heal/shield
                         float farBefore = z2AimedFar.getMaxHealth() * 0.50f;
                         z2AimedFar.setHealth(farBefore);
@@ -197,6 +219,13 @@ public final class QingluoZoneUltChecks {
                         // Solo self ward
                         castSkill(z2Solo, 7);
                         h.assertTrue(BorrowedLife.isWarded(z2Solo), "R-B solo cast wards self");
+                        h.assertTrue(BorrowedLife.interceptLethal(z2Solo, z2Solo.damageSources().playerAttack(z2Killer), z2Killer),
+                                "Self Borrowed Life still intercepts lethal damage");
+                        z2Solo.setHealth(.25f * z2Solo.getMaxHealth());
+                        BorrowedLife.tick(z2Solo);
+                        h.assertTrue(!BorrowedLife.isOverdraft(z2Solo)
+                                        && Math.abs(z2Solo.getHealth() - (.25f + .1125f * .45f) * z2Solo.getMaxHealth()) < .01f,
+                                "Self Borrowed Life survivor bonus is only 45% of the ally bonus");
 
                         // Unaimed lowest-HP-ratio pre-heal
                         z2Unaimed.setHealth(z2Unaimed.getMaxHealth() * 0.90f);
@@ -320,7 +349,11 @@ public final class QingluoZoneUltChecks {
                             h.assertTrue(Math.abs(ModShieldSystem.value(z0Ally) - expected) < .01,
                                     "E-A refresh at tick " + age);
                         }
-                        h.assertTrue(z1Auto.getHealth() > saved[1] + 30, "R-A periodic heal at tick " + age);
+                        var grove = FirstGroupSkills.node("qingluo", 6);
+                        float selfPulse = grove.supportAmounts().getFirst().value(AbilityRuntime.context(z1Auto, grove))
+                                * QingluoRework.SELF_SUPPORT_RATIO;
+                        h.assertTrue(Math.abs(z1Auto.getHealth() - Math.min(z1Auto.getMaxHealth(), saved[1] + selfPulse)) < .1f,
+                                "R-A reduced self periodic heal at tick " + age);
                         saved[1] = z1Auto.getHealth();
                     }
                     if (age == 52) arrayBud[1] = SpiritBuds.spawn(z0, o0.add(0, 0, 3), 0);

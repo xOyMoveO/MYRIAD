@@ -6,7 +6,7 @@ import com.myriad.character.ability.AbilitySkill.Definition;
 /** Registration only; all eight mechanics are implemented in separate files. */
 public final class FenjueRework {
     public static final int INITIAL_HEALTH = 700;
-    public static final int HEALTH_PER_LEVEL = 105;
+    public static final int HEALTH_PER_LEVEL = 95;
     private FenjueRework(){}
     public static AbilitySkill bind(Definition d){return switch(d.index()){
         case 0->new EmberBurnSkill(d);

@@ -93,7 +93,7 @@ public final class FirstTenDamageFormulaChecks {
             new Expected("g2_lingyuan_ua", MAGIC, 1, 53.4, 97.4, 0, 5.6, 5.6),
             new Expected("g2_lingyuan_ub", MAGIC, 1, 336, 586, 0, 24, 24),
             new Expected("g2_hanze_pa", MAGIC, 1, 27.5, 67.5, 0, 5, 5),
-            new Expected("g2_hanze_n1", MAGIC, 3, 34.6, 74.6, 0, 4.4, 4.4),
+            new Expected("g2_hanze_n1", MAGIC, 3, 30.4, 62.4, 0, 3.6, 3.6),
             new Expected("g2_hanze_ma", MAGIC, 1, 135.4, 315.4, 0, 13.6, 13.6),
             new Expected("g2_hanze_mb", MAGIC, 1, 97.6, 253.6, 0, 10.4, 10.4),
             new Expected("g2_hanze_mb", MAGIC, 1, 113, 293, 0, 12, 12),
@@ -108,10 +108,10 @@ public final class FirstTenDamageFormulaChecks {
             new Expected("g2_chixiao_ua", PHYSICAL, 1, 165, 315, 12.75, 0, 0),
             new Expected("g2_chixiao_ub", PHYSICAL, 1, 90, 170, 7.5, 0, 0),
             new Expected("g2_chixiao_ub", PHYSICAL, 4, 50, 94, 5.25, 0, 0),
-            new Expected("g2_yunsheng_n1", MAGIC, 1, 64.6, 152.6, 0, 8.4, 8.4),
-            new Expected("g2_yunsheng_n2", MAGIC, 2, 43.4, 99.4, 0, 5.6, 5.6),
-            new Expected("g2_yunsheng_ma", MAGIC, 1, 78.5, 222.5, 0, 9, 9),
-            new Expected("g2_yunsheng_ua", MAGIC, 4, 55.5, 99.5, 0, 5, 5)
+            new Expected("g2_yunsheng_n1", MAGIC, 1, 55.5, 127.5, 0, 7, 7),
+            new Expected("g2_yunsheng_n2", MAGIC, 2, 36.9, 84.9, 0, 4.6, 4.6),
+            new Expected("g2_yunsheng_ma", MAGIC, 1, 67.4, 193.4, 0, 7.6, 7.6),
+            new Expected("g2_yunsheng_ua", MAGIC, 4, 48.6, 84.6, 0, 4.4, 4.4)
     );
 
     public static void verify(GameTestHelper helper) {

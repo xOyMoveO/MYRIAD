@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** E-B 云梭护行：常规 8 格滑行，赴契 12 格飞身赴援；云笙落点与契约队友双圈同步爆盾加速，重叠 +40% 护盾并净化减速。 */
+/** E-B 云梭护行：常规 8 格滑行，赴契 12 格飞身赴援；云笙落点与契约队友双圈同步爆盾加速，重叠 +30% 护盾并净化减速。 */
 public final class CloudEscortSkill extends AbilitySkill {
     public static final double RANGE = 8.0;
     public static final double COVENANT_RANGE = 12.0;
@@ -20,10 +20,11 @@ public final class CloudEscortSkill extends AbilitySkill {
     public static final int SHIELD_TICKS = 60;
     public static final float HASTE = 0.20f;
     public static final int HASTE_TICKS = 30;
-    public static final float OVERLAP_SHIELD_BONUS = 0.40f;
+    public static final float OVERLAP_SHIELD_BONUS = 0.30f;
+    public static final float SELF_SHIELD_RATIO = .65f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 82.5f, 22.5f, 0.36f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 68f, 18f, 0.30f);
 
     public CloudEscortSkill(Definition definition) {
         super(definition);
@@ -38,7 +39,8 @@ public final class CloudEscortSkill extends AbilitySkill {
                 "shieldSeconds", SHIELD_TICKS / 20.0,
                 "hastePercent", Math.round(100 * HASTE),
                 "hasteSeconds", HASTE_TICKS / 20.0,
-                "overlapBonusPercent", Math.round(100 * OVERLAP_SHIELD_BONUS));
+                "overlapBonusPercent", Math.round(100 * OVERLAP_SHIELD_BONUS),
+                "selfShieldPercent", Math.round(100 * SELF_SHIELD_RATIO));
     }
 
     @Override
@@ -108,7 +110,7 @@ public final class CloudEscortSkill extends AbilitySkill {
 
             for (ServerPlayer recipient : allRecipients) {
                 float amount = ringsOverlap ? baseShield * (1.0f + OVERLAP_SHIELD_BONUS) : baseShield;
-                c.shield(recipient, amount, SHIELD_TICKS);
+                c.shield(recipient, amount * (recipient == c.player ? SELF_SHIELD_RATIO : 1f), SHIELD_TICKS);
                 c.slow(recipient, -HASTE, HASTE_TICKS);
                 if (ringsOverlap && (recipient == c.player || recipient == linked
                         || (selfAllies.contains(recipient) && allyCircle.contains(recipient)))) {

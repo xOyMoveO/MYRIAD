@@ -30,7 +30,7 @@ import java.util.*;
 
 /**
  * 丹心·青萝 U-B「悬壶借命」逆天续命引擎：
- * 4 秒免死锁 1 HP -> 3 秒透支态（+25% 移速、+20% 攻速）-> 参与击杀/助攻或奶回 >=25% 最大生命生还并额外回 11.25% 血，
+ * 4 秒免死锁 1 HP -> 3 秒透支态（+25% 移速、+20% 攻速）-> 参与击杀/助攻或奶回 >=25% 最大生命生还并额外回 11.25% 血（施术者自身只获得该数值的 45%），
  * 否则 3 秒到期结算倒下并归属原致死敌方英雄。
  */
 public final class BorrowedLife {
@@ -277,7 +277,8 @@ public final class BorrowedLife {
     private static void survive(ServerPlayer target, Entry e, SurviveReason reason) {
         LAST_SURVIVE_REASONS.put(target.getUUID(), reason);
         cleanupEntry(target, e);
-        float bonus = target.getMaxHealth() * SURVIVE_BONUS_HEAL;
+        float bonus = target.getMaxHealth() * SURVIVE_BONUS_HEAL
+                * (e.targetId.equals(e.casterId) ? QingluoRework.SELF_SUPPORT_RATIO : 1f);
         float before = target.getHealth();
         CombatTelemetry.heal(target, Math.min(bonus, Math.max(0f, target.getMaxHealth() - before)), "qingluo_borrowed_life");
         float gained = Math.max(0f, target.getHealth() - before);

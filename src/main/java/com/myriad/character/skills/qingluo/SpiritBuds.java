@@ -592,7 +592,7 @@ public final class SpiritBuds {
             if (ally.getHealth()>before) com.myriad.game.intro.Trial.healed(owner,ally,true);
             cast.slow(ally, -BLOOM_HASTE, BLOOM_HASTE_TICKS);
             bloomHealedIds.add(ally.getUUID());
-            if (lowBefore) rescuedLowAlly = true;
+            if (lowBefore && ally != owner) rescuedLowAlly = true;
         }
 
         // 4.5 格范围内所有敌方单位
@@ -615,7 +615,7 @@ public final class SpiritBuds {
                 Cast beamCast = mb != null ? AbilityRuntime.context(owner, mb) : cast;
                 HerbVisuals.targetBeam(beamCast, linked, bud.pos.add(0, 0.6, 0), linked.position().add(0, 0.9, 0),
                         0.12, HerbVfxGeometry.ANGLE_THREAD_RELAY, 10, 0);
-                if (lowBefore) rescuedLowAlly = true;
+                if (lowBefore && linked != owner) rescuedLowAlly = true;
             }
         }
 
@@ -624,7 +624,7 @@ public final class SpiritBuds {
             // c.heal 已通过 supported(ally) 自动调用了 HerbalEssenceSkill.onSupport
         }
 
-        // P-A 仁心：盛开灵苞救治到 <60% 血量的友军时，在青萝身边自动补种 1 株初生灵苞（内置冷却 8 秒）
+        // P-A 仁心：盛开灵苞救治到 <60% 血量的其他友军时，在青萝身边自动补种 1 株初生灵苞（内置冷却 8 秒）
         if (rescuedLowAlly && cast.data.skillLevel("g2_qingluo_pa") > 0 && cast.now() >= st.paReseedReadyAt) {
             st.paReseedReadyAt = cast.now() + PA_RESEED_COOLDOWN_TICKS;
             Vec3 side = owner.position().add(cast.forward(1.3));

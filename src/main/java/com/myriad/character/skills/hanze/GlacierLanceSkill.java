@@ -24,8 +24,9 @@ import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.combat.DamageCalc.Kind.*;
 
-/** E-B: 裂冰长棱 — 18b piercing lance; 2x crit + 60deg/6b behind-target shotgun on Brittle; pierces own wall for 6x7 super shotgun. */
+/** E-B: 裂冰长棱 — 18b piercing lance; 165% Brittle primary + 60deg/6b behind-target shotgun on Brittle; pierces own wall for 6x7 super shotgun. */
 public final class GlacierLanceSkill extends AbilitySkill {
+    public static final float BRITTLE_PRIMARY_MULTIPLIER = 1.65f;
     public static final int SLOW_TICKS = 40;
     public static final double RANGE = 18, SPEED = 1.2, HIT_RADIUS = 1;
     public static final double CONE_ANGLE = 60.0, CONE_RANGE = 6.0;
@@ -151,7 +152,7 @@ public final class GlacierLanceSkill extends AbilitySkill {
                 AbilityVisuals.burst(c, target.position().add(0, 0.5, 0), 0.55);
                 c.slow(target, SLOW, SLOW_TICKS);
                 if (FrostShatter.consumeBrittleForCustomShatter(c, target)) {
-                    float critDmg = baseDmg * 2.0f + FrostShatter.paBonusDamage(c);
+                    float critDmg = baseDmg * BRITTLE_PRIMARY_MULTIPLIER + FrostShatter.paBonusDamage(c);
                     c.damage(target, critDmg, DAMAGE.kind());
                     sprayBehindShotgun(c, target, shotgunDir, baseDmg * CONE_RATIO);
                     WeaponPosePayload.play(c.player, Move.MARK_TICK, 3);

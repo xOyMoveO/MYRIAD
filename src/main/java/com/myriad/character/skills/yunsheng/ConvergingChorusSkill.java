@@ -22,13 +22,15 @@ public final class ConvergingChorusSkill extends AbilitySkill {
     public static final int FIELD_TICKS = 80;
     public static final int PULSE_TICKS = 20;
     public static final int OVERLAP_POLL_TICKS = 4;
-    public static final float OVERLAP_BONUS = 0.50f;
+    public static final float OVERLAP_BONUS = 0.40f;
+    public static final float ARTIFICIAL_OVERLAP_BONUS = 0.15f;
+    public static final float SELF_HEAL_RATIO = .75f;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 36f, 15f, 0.1875f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 32f, 12f, 0.16f);
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 48, 22, 0.25f)
+            AbilityDamageFormula.spellPower(MAGIC, 42, 18, 0.22f)
                     .segment("skill.myriad.damage.segment.pulse", FIELD_TICKS / PULSE_TICKS);
 
     public ConvergingChorusSkill(Definition definition) {
@@ -44,6 +46,9 @@ public final class ConvergingChorusSkill extends AbilitySkill {
                 "fieldSeconds", FIELD_TICKS / 20.0,
                 "pulseCount", FIELD_TICKS / PULSE_TICKS,
                 "overlapBonusPercent", Math.round(100 * OVERLAP_BONUS),
+                "artificialOverlapBonusPercent", Math.round(100 * ARTIFICIAL_OVERLAP_BONUS),
+                "artificialSilenceSeconds", CovenantLink.ARTIFICIAL_SILENCE_TICKS / 20.0,
+                "selfHealPercent", Math.round(100 * SELF_HEAL_RATIO),
                 "silenceSeconds", CovenantLink.SILENCE_TICKS / 20.0);
     }
 
@@ -81,27 +86,29 @@ public final class ConvergingChorusSkill extends AbilitySkill {
             com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.FINAL, 12);
             AbilityVisuals.field(c, mainCenter, RADIUS, FIELD_TICKS);
             Set<UUID> overlapSilenced = new HashSet<>();
-            checkOverlapSilence(c, mainCenter, resolveMirrorCenter(c), overlapSilenced);
-            subfield(c, resolveMirrorCenter(c));
+            MirrorField mirror = resolveMirrorCenter(c);
+            checkOverlapSilence(c, mainCenter, mirror, overlapSilenced);
+            subfield(c, mirror);
 
             c.whileActive(FIELD_TICKS, age -> {
-                Vec3 mirrorCenter = resolveMirrorCenter(c);
+                MirrorField mirrorField = resolveMirrorCenter(c);
                 if (age % OVERLAP_POLL_TICKS == 0) {
-                    checkOverlapSilence(c, mainCenter, mirrorCenter, overlapSilenced);
+                    checkOverlapSilence(c, mainCenter, mirrorField, overlapSilenced);
                 }
                 if (age > 0 && age % OVERLAP_POLL_TICKS == 0 && age < FIELD_TICKS) {
-                    subfield(c, mirrorCenter);
+                    subfield(c, mirrorField);
                 }
                 if (age > 0 && age % PULSE_TICKS == 0) {
-                    pulseDualFields(c, mainCenter, mirrorCenter, overlapSilenced);
+                    pulseDualFields(c, mainCenter, mirrorField, overlapSilenced);
                 }
                 return age < FIELD_TICKS;
             });
         });
     }
 
-    private static void subfield(Cast c, Vec3 center) {
-        ServerPlayer ally = CovenantLink.activeAlly(c.player);
+    private static void subfield(Cast c, MirrorField mirror) {
+        Vec3 center = mirror.center();
+        ServerPlayer ally = mirror.ally();
         if (ally != null) {
             AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, ally, RADIUS, SpiritCues.SUBFIELD, OVERLAP_POLL_TICKS);
         } else {
@@ -110,24 +117,29 @@ public final class ConvergingChorusSkill extends AbilitySkill {
         }
     }
 
-    private static Vec3 resolveMirrorCenter(Cast c) {
-        ServerPlayer ally = CovenantLink.activeAlly(c.player);
-        if (ally != null) return ally.position();
-        Vec3 beacon = CovenantLink.activeBeacon(c.player);
-        if (beacon != null) return beacon;
-        return c.player.position();
+    private record MirrorField(Vec3 center, ServerPlayer ally) {
+        boolean artificial() { return ally == null; }
     }
 
-    private static void checkOverlapSilence(Cast c, Vec3 mainCenter, Vec3 mirrorCenter, Set<UUID> silenced) {
+    private static MirrorField resolveMirrorCenter(Cast c) {
+        ServerPlayer ally = CovenantLink.activeAlly(c.player);
+        if (ally != null) return new MirrorField(ally.position(), ally);
+        Vec3 beacon = CovenantLink.activeBeacon(c.player);
+        return new MirrorField(beacon != null ? beacon : c.player.position(), null);
+    }
+
+    private static void checkOverlapSilence(Cast c, Vec3 mainCenter, MirrorField mirror, Set<UUID> silenced) {
+        Vec3 mirrorCenter = mirror.center();
         double r2 = RADIUS * RADIUS;
         for (LivingEntity enemy : c.enemies(mainCenter, RADIUS)) {
             if (c.hero(enemy) && enemy.position().distanceToSqr(mirrorCenter) <= r2 && silenced.add(enemy.getUUID())) {
-                CovenantLink.triggerDualResonance(c, enemy);
+                CovenantLink.triggerDualResonance(c, enemy, mirror.artificial());
             }
         }
     }
 
-    private void pulseDualFields(Cast c, Vec3 mainCenter, Vec3 mirrorCenter, Set<UUID> silenced) {
+    private void pulseDualFields(Cast c, Vec3 mainCenter, MirrorField mirror, Set<UUID> silenced) {
+        Vec3 mirrorCenter = mirror.center();
         double r2 = RADIUS * RADIUS;
         float baseHeal = HEAL.value(c);
         float baseDamage = DAMAGE.value(c);
@@ -138,7 +150,9 @@ public final class ConvergingChorusSkill extends AbilitySkill {
             boolean overlap = ally.position().distanceToSqr(mainCenter) <= r2
                     && ally.position().distanceToSqr(mirrorCenter) <= r2;
             float before = ally.getHealth();
-            c.heal(ally, overlap ? baseHeal * (1.0f + OVERLAP_BONUS) : baseHeal);
+            float bonus = mirror.artificial() && ally == c.player ? ARTIFICIAL_OVERLAP_BONUS : OVERLAP_BONUS;
+            float heal = overlap ? baseHeal * (1.0f + bonus) : baseHeal;
+            c.heal(ally, heal * (ally == c.player ? SELF_HEAL_RATIO : 1f));
             if (overlap && ally.getHealth() > before) {
                 AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, ally, .78, SpiritCues.OVERLAP, 9);
             }
@@ -149,9 +163,10 @@ public final class ConvergingChorusSkill extends AbilitySkill {
         for (LivingEntity enemy : enemies) {
             boolean overlap = enemy.position().distanceToSqr(mainCenter) <= r2
                     && enemy.position().distanceToSqr(mirrorCenter) <= r2;
-            c.damage(enemy, overlap ? baseDamage * (1.0f + OVERLAP_BONUS) : baseDamage, DAMAGE.kind(), false);
+            float bonus = mirror.artificial() ? ARTIFICIAL_OVERLAP_BONUS : OVERLAP_BONUS;
+            c.damage(enemy, overlap ? baseDamage * (1.0f + bonus) : baseDamage, DAMAGE.kind(), false);
             if (overlap && c.hero(enemy) && silenced.add(enemy.getUUID())) {
-                CovenantLink.triggerDualResonance(c, enemy);
+                CovenantLink.triggerDualResonance(c, enemy, mirror.artificial());
             }
         }
 

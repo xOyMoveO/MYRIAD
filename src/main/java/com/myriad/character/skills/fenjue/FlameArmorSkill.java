@@ -24,7 +24,7 @@ public final class FlameArmorSkill extends AbilitySkill {
     public static final float SLOW_RATE = 0.20f, ENHANCED_SHIELD_MULTIPLIER = 1.30f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.BONUS_PHYSICAL, 190f, 85f, .90f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.BONUS_PHYSICAL, 180f, 75f, .75f);
 
     @Override public List<SupportAmount> supportAmounts() {
         return List.of(SHIELD);

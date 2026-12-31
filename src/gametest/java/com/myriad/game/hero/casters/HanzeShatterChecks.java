@@ -11,6 +11,7 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.skills.hanze.FrostShatter;
 import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.character.skills.hanze.IceVfxGeometry;
+import com.myriad.character.skills.hanze.RimeSkinSkill;
 import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.MagicBullet;
@@ -128,7 +129,7 @@ public final class HanzeShatterChecks {
             ServerPlayer a3PreBrittle = hero(o3.add(0, 0, 5.0), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer a3Expanded = hero(o3.add(0, 0, 10.6), "shuo", Faction.DESTRUCTION, true);
 
-            // Arena 4: E-B (g2_hanze_mb) 2x crit + 60deg/6b behind shotgun on Brittle; pierces W wall for 6x7 super shotgun.
+            // Arena 4: E-B (g2_hanze_mb) 165% primary + 60deg/6b behind shotgun on Brittle; pierces W wall for 6x7 super shotgun.
             Vec3 o4 = arena();
             ServerPlayer a4a = hero(o4.add(-5, 0, 0), "hanze", Faction.GUARDIAN, false);
             learn(a4a, 5);
@@ -347,12 +348,12 @@ public final class HanzeShatterChecks {
                             AbilityRuntime.context(a5a, FirstGroupSkills.node("hanze", 2)).slow(a5aEnemy, 0.25f, 80);
                             basic(a5a, a5aEnemy);
 
-                            // Arena 5b: freeze enemy -> P-B grants 87 shield (120t ICD) & cooldown buff
+                            // Arena 5b: freeze enemy -> P-B grants 67.5 shield (160t ICD) & cooldown buff
                             FrostShatter.directBrittleFreeze(AbilityRuntime.context(a5b, FirstGroupSkills.node("hanze", 1)), a5bFreezeVictim);
-                            near(ModShieldSystem.value(a5b), 87.0, 0.2, "A5b: P-B grants 87 shield on freezing enemy hero");
-                            h.assertTrue(PlayerDataProvider.get(a5b).getBuff("g2_hanze_pb_cd") > 110,
-                                    "A5b: P-B sets 120t cooldown buff");
-                            // Attacker hits shielded Hanze -> 25% slow + 1 Frost stack (50t ICD)
+                            near(ModShieldSystem.value(a5b), 67.5, 0.2, "A5b: P-B grants 67.5 shield on freezing enemy hero");
+                            h.assertTrue(PlayerDataProvider.get(a5b).getBuff("g2_hanze_pb_cd") > 150,
+                                    "A5b: P-B sets 160t cooldown buff");
+                            // Attacker hits shielded Hanze -> 25% slow + 1 Frost stack (80t ICD)
                             DamageCalc.dealSkillDamage(a5bAttacker, a5b, 20f, DamageCalc.Kind.PHYSICAL, 0);
 
                             // Arena 6: W wall at z=5 on tick 1; U-A at z=5 on tick 3
@@ -541,13 +542,13 @@ public final class HanzeShatterChecks {
                             h.assertTrue(a2Mover.getZ() > o2.z + 6.3,
                                     "A2: Walking into Frost Wall pushes enemy back to entry side; z=" + a2Mover.getZ());
 
-                            // Arena 5b: second hit inside 50t ICD does not add Frost; first added 1 stack
+                            // Arena 5b: second hit inside 80t ICD does not add Frost; first added 1 stack
                             h.assertTrue(FrostShatter.stacks(a5b, a5bAttacker) == 1,
                                     "A5b: Shielded retaliation adds +1 Frost stack on hero hit");
                             near(speedRatio(a5bAttacker), 0.75, 0.02, "A5b: Shielded retaliation slows attacker 25%");
                             DamageCalc.dealSkillDamage(a5bAttacker, a5b, 20f, DamageCalc.Kind.PHYSICAL, 0);
                             h.assertTrue(FrostShatter.stacks(a5b, a5bAttacker) == 1,
-                                    "A5b: Retaliate ICD prevents duplicate Frost within 50t");
+                                    "A5b: Retaliate ICD prevents duplicate Frost within 80t");
                         }
 
                         if (age == 8) {
@@ -589,7 +590,7 @@ public final class HanzeShatterChecks {
                                             + " (note: brittle target qualifies in FrostStacksSkill.onHit)");
 
                             // Arena 11 & 12a/12pb/12w verify.
-                            near(BASE_HP - t11Src.getHealth(), 195.2, 0.3, "A11: E-B 2x crits Brittle source");
+                            near(BASE_HP - t11Src.getHealth(), 161.04, 0.3, "A11: E-B 165% primarys Brittle source");
                             near(BASE_HP - t11Center.getHealth(), 63.44, 0.3, "A11: E-B cone center hit");
                             near(BASE_HP - t11EdgeIn.getHealth(), 63.44, 0.3, "A11: E-B 29.2deg inner edge hit");
                             near(BASE_HP - t11EdgeOut.getHealth(), 0.0, 0.01, "A11: E-B 32.5deg outer edge miss");
@@ -641,10 +642,10 @@ public final class HanzeShatterChecks {
                         }
 
                         if (age == 24) {
-                            // Arena 1 verify: Q fresh froze (3 shards = 103.8), Q pre-1 froze at shard 2 & shattered at shard 3!
-                            near(BASE_HP - a1Fresh.getHealth(), 103.8, 0.2, "A1: Q 3 shards hit & freeze fresh target");
+                            // Arena 1 verify: Q fresh froze (3 shards = 91.2), Q pre-1 froze at shard 2 & shattered at shard 3!
+                            near(BASE_HP - a1Fresh.getHealth(), 91.2, 0.2, "A1: Q 3 shards hit & freeze fresh target");
                             h.assertTrue(FrostShatter.isBrittle(a1a, a1Fresh), "A1: Q 3 shards make fresh target Brittle");
-                            near(BASE_HP - a1Pre.getHealth(), 167.3, 0.3, "A1: Q 3rd shard shatters pre-1 Brittle target (103.8 + 63.5)");
+                            near(BASE_HP - a1Pre.getHealth(), 154.7, 0.3, "A1: Q 3rd shard shatters pre-1 Brittle target (91.2 + 63.5)");
                             h.assertTrue(!FrostShatter.isBrittle(a1b, a1Pre)
                                     && PlayerDataProvider.get(a1Pre).getBuff("g1_root") > 0,
                                     "A1: Shatter consumes Brittle WITHOUT removing remaining root");
@@ -660,8 +661,8 @@ public final class HanzeShatterChecks {
                                     "A3: Pre-brittle target suffers Wall Shatter (63.5) + Brittle Shatter (63.5) + E-A (135.4)");
                             h.assertTrue(FrostShatter.isBrittle(a3, a3PreBrittle), "A3: E-A refreshes Brittle after shatter");
 
-                            // Arena 4 verify: E-B 2x Brittle crit + behind 60deg shotgun + piercing W wall 6x7 super shotgun
-                            near(BASE_HP - a4Brittle.getHealth(), 195.2, 0.3, "A4: E-B 2x crits Brittle target (195.2)");
+                            // Arena 4 verify: E-B 165% Brittle primary + behind 60deg shotgun + piercing W wall 6x7 super shotgun
+                            near(BASE_HP - a4Brittle.getHealth(), 161.04, 0.3, "A4: E-B 165% primarys Brittle target (161.04)");
                             near(BASE_HP - a4Behind.getHealth(), 63.44, 0.3, "A4: E-B sprays 65% shotgun behind Brittle target");
                             h.assertTrue(FrostShatter.stacks(a4a, a4Behind) == 2, "A4: E-B behind shotgun adds +2 Frost");
                             h.assertTrue(!IceBarriers.hasWall(a4b), "A4: E-B piercing wall shatters Frost Wall");
@@ -695,7 +696,7 @@ public final class HanzeShatterChecks {
                                     "A2: Wall 1 stack + wall shatter +2 stacks freezes wall enemy into Brittle");
 
                             // Arena 5a verify: Q hit Brittle enemy with P-A (base 63.5 + PA 27.5 = 91.0) & refunded Q & W CD by 40t!
-                            near(BASE_HP - a5aEnemy.getHealth(), 3 * 34.6 + 91.0, 0.4,
+                            near(BASE_HP - a5aEnemy.getHealth(), 3 * 30.4 + 91.0, 0.4,
                                     "A5a: P-A adds 27.5 Shatter magic damage");
                             h.assertTrue(PlayerDataProvider.get(a5a).getCooldown("g2_hanze_n1") <= 60
                                     && PlayerDataProvider.get(a5a).getCooldown("g2_hanze_n2") <= 60,
@@ -727,8 +728,8 @@ public final class HanzeShatterChecks {
                                             + " qCd=" + PlayerDataProvider.get(a10cCaster).getCooldown("g2_hanze_n1")
                                             + " endZ=" + (lastQ3Flight == null ? -1 : lastQ3Flight.to().z - o10.z)
                                             + " targetZ=" + (t10cBehind.getZ() - o10.z));
-                            // Shots 0 and 1 pass through friendly ice wall (2 * 34.6) and shot 2 shatters wall (63.5).
-                            near(BASE_HP - t10cBehind.getHealth(), 63.5 + 2 * 34.6, 0.4,
+                            // Shots 0 and 1 pass through friendly ice wall (2 * 30.4) and shot 2 shatters wall (63.5).
+                            near(BASE_HP - t10cBehind.getHealth(), 63.5 + 2 * 30.4, 0.4,
                                     "A10c: Behind-wall brittle target takes shots 0-1 + wall shatter 63.5 (not direct Q3 brittle shatter)");
                             h.assertTrue(lastQ3Flight != null && lastQ3Flight.to().z < o10.z + 5.7,
                                     "A10c: Heavy 3rd icicle stops at real wall contact plane, not wall.center or behind target");
@@ -808,11 +809,11 @@ public final class HanzeShatterChecks {
                             near(speedRatio(a8Stack), 0.60, 0.02, "A8: Immunity re-stack slows 40%");
                             logEvent("A8-IMMUNITY", a8, a8Stack, age, "root=0 slow=40% brittle=true rootVfx=false crackVfx=true");
 
-                            // Arena 9b: after 50t retaliate ICD expired, granting shield again lets atkA retaliate again!
+                            // Arena 9b: the old 50t cooldown has passed, but the new 80t cooldown still suppresses retaliation.
                             ModShieldSystem.grant(a9Pb, "ally_test_shield_2", 25f, 40);
                             DamageCalc.dealSkillDamage(a9AtkA, a9Pb, 15f, DamageCalc.Kind.PHYSICAL, 0);
-                            h.assertTrue(FrostShatter.stacks(a9Pb, a9AtkA) == 2,
-                                    "A9-PB: After 50t ICD, shielded hit retaliates again (stack=2)");
+                            h.assertTrue(FrostShatter.stacks(a9Pb, a9AtkA) == 1,
+                                    "A9-PB: New 80t ICD still prevents retaliation at tick 56");
                             // Arena 0: check immunity window re-stack (Brittle + 40% slow, NO root!)
                             a0Freeze.removeEffect(net.minecraft.world.effect.MobEffects.SLOWNESS);
                             PlayerDataProvider.get(a0Freeze).setBuff("g1_root", 0);
@@ -821,6 +822,16 @@ public final class HanzeShatterChecks {
                                     && PlayerDataProvider.get(a0Freeze).getBuff("g1_root") == 0,
                                     "A0: Repeat 3-stack within 100t immunity grants Brittle without extending root");
                             near(speedRatio(a0Freeze), 0.60, 0.02, "A0: Immunity window turns freeze root into 40% slow");
+                        }
+
+                        if (age == 60) {
+                            h.assertTrue(ModShieldSystem.value(a5b) > 0f, "A5b: P-B shield remains active before 60 ticks");
+                        }
+
+                        if (age == 62) {
+                            h.assertTrue(ModShieldSystem.value(a5b) == 0f, "A5b: P-B shield expires after 60 ticks");
+                            RimeSkinSkill.tryGrantShield(a5b);
+                            h.assertTrue(ModShieldSystem.value(a5b) == 0f, "A5b: The 160t cooldown prevents another shield");
                         }
 
                         if (age == 67) {
@@ -847,10 +858,26 @@ public final class HanzeShatterChecks {
                                     "A7: Bastion collapse adds +2 Frost");
                         }
 
+                        if (age == 82) {
+                            ModShieldSystem.grant(a9Pb, "ally_test_shield_3", 25f, 40);
+                            DamageCalc.dealSkillDamage(a9AtkA, a9Pb, 15f, DamageCalc.Kind.PHYSICAL, 0);
+                            h.assertTrue(FrostShatter.stacks(a9Pb, a9AtkA) == 2,
+                                    "A9-PB: After 80t ICD, shielded hit retaliates again (stack=2)");
+                        }
+
                         if (age == 125) {
                             // Arena 0: 120t expiry cleared a0Expire stacks
                             h.assertTrue(FrostShatter.stacks(a0, a0Expire) == 0,
                                     "A0: Frost stacks expire after 120 real ticks");
+                        }
+
+                        if (age == 160) {
+                            RimeSkinSkill.tryGrantShield(a5b);
+                            h.assertTrue(ModShieldSystem.value(a5b) == 0f, "A5b: P-B cannot trigger one tick before 160t cooldown ends");
+                        }
+                        if (age == 162) {
+                            RimeSkinSkill.tryGrantShield(a5b);
+                            near(ModShieldSystem.value(a5b), 67.5, 0.2, "A5b: P-B shield works again after 160t cooldown");
                         }
 
                         if (age == FINISH_TICK) {

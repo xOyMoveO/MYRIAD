@@ -22,11 +22,12 @@ public final class SpiritEchoSkill extends AbilitySkill {
     public static final float HASTE = 0.12f;
     public static final int HASTE_TICKS = 40;
     public static final float CHASE_HASTE = 0.10f;
+    public static final float SELF_SHIELD_RATIO = .65f;
 
     private static final Identifier CHASE_MODIFIER_ID = Identifier.fromNamespaceAndPath("myriad", "yunsheng_covenant_chase");
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 41.25f, 15f, 0.21f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 35f, 12f, 0.17f);
 
     public SpiritEchoSkill(Definition definition) {
         super(definition);
@@ -43,7 +44,8 @@ public final class SpiritEchoSkill extends AbilitySkill {
                 "procSeconds", INTERNAL_COOLDOWN / 20.0,
                 "shieldSeconds", SHIELD_TICKS / 20.0,
                 "hastePercent", Math.round(100 * HASTE),
-                "hasteSeconds", HASTE_TICKS / 20.0);
+                "hasteSeconds", HASTE_TICKS / 20.0,
+                "selfShieldPercent", Math.round(100 * SELF_SHIELD_RATIO));
     }
 
     @Override
@@ -113,14 +115,14 @@ public final class SpiritEchoSkill extends AbilitySkill {
 
     private void grantPairedShield(Cast c, LivingEntity primary) {
         float amount = SHIELD.value(c);
-        c.shield(primary, amount, SHIELD_TICKS);
+        c.shield(primary, amount * (primary == c.player ? SELF_SHIELD_RATIO : 1f), SHIELD_TICKS);
         c.slow(primary, -HASTE, HASTE_TICKS);
         AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, primary, .74, 2, 9);
 
         ServerPlayer ally = CovenantLink.activeAlly(c.player);
         LivingEntity partner = (ally != null && ally != primary) ? ally : (primary != c.player ? c.player : null);
         if (partner != null) {
-            c.shield(partner, amount, SHIELD_TICKS);
+            c.shield(partner, amount * (partner == c.player ? SELF_SHIELD_RATIO : 1f), SHIELD_TICKS);
             c.slow(partner, -HASTE, HASTE_TICKS);
             AbilityVisuals.following(c, AbilityVfxGeometry.SEAL, partner, .74, 2, 9);
         }
