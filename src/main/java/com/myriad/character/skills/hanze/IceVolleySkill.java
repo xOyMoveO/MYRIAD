@@ -32,7 +32,7 @@ public final class IceVolleySkill extends AbilitySkill {
     public static final float SLOW = .25f;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 28, 10, .22f)
+            AbilityDamageFormula.spellPower(MAGIC, 25, 8, .18f)
                     .segment("skill.myriad.damage.segment.projectile", SHOTS);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

@@ -3,6 +3,7 @@ package com.myriad.character.ability;
 import com.myriad.game.duel.DuelClock;
 import com.myriad.character.skills.yinzhe.GuState;
 import com.myriad.character.skills.shuo.ShuoCombat;
+import com.myriad.character.skills.qingluo.QingluoRework;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.combat.effect.DeathRecaps;
 import com.myriad.combat.effect.FrozenControlSystem;
@@ -992,7 +993,7 @@ public final class AbilityRuntime {
                            Consumer<net.minecraft.world.damagesource.DamageSource> onAbsorb){if(!SkillTargets.ally(player,target))return;
             float before=ModShieldSystem.value(target);
             ModShieldSystem.grantMaxSource(target,shieldSource(),
-                    AttributeSpecializations.allySupport(data, player, target, amount),ticks,onAbsorb,player.getUUID());
+                    supportAmount(target, amount),ticks,onAbsorb,player.getUUID());
             float gained=Math.max(0,ModShieldSystem.value(target)-before);
             if(gained>0){AbilityVisuals.shield(this,target);
                 if(!skill.role().equals("yingxiao"))AbilityVisuals.maintainShield(this,target,ticks);
@@ -1000,11 +1001,15 @@ public final class AbilityRuntime {
             }
         public void heal(LivingEntity target,float amount){
             if(!target.isAlive()||target.level()!=player.level()||!SkillTargets.ally(player,target)||amount<=0)return;
-            amount = AttributeSpecializations.allySupport(data, player, target, amount);
+            amount = supportAmount(target, amount);
             float before=target.getHealth();CombatTelemetry.heal(target,Math.min(amount,Math.max(0,target.getMaxHealth()-before)),skill.role()+"_skill");
             float gained=Math.max(0,target.getHealth()-before);
             com.myriad.game.arena.MatchAssists.healed(player,target,gained);
             if(gained>0){if(target instanceof ServerPlayer ally)Packets.sendToPlayer(ally,new NetworkSetup.HealFloatPayload(Math.max(1,Math.round(gained))));supported(target);}
+        }
+        private float supportAmount(LivingEntity target, float amount) {
+            return AttributeSpecializations.allySupport(data, player, target, amount)
+                    * (target == player && skill.role().equals("qingluo") ? QingluoRework.SELF_SUPPORT_RATIO : 1f);
         }
         private void supported(LivingEntity target){if(!skill.isPassive()){var passive=passive(player);if(passive!=null)passive.onSupport(context(player,passive),target);}}
         /** Honest cone, shared by blade and fan skills; never hits buildings or through walls. */

@@ -228,7 +228,8 @@ class SwordFrostReplayMixin:
         if skill == LANCE and self.frost[enemy].brittle > self.tick:
             self.frost[enemy].brittle = 0
             raw = self.raw(skill, "segment.primary")
-            self.damage(enemy, raw * 2 + self.frost_bonus(), "magic", skill, label, token=token)
+            primary = self.legacy_value(skill, "brittle_primary_multiplier", 2, "GlacierLanceSkill.BRITTLE_PRIMARY_MULTIPLIER")
+            self.damage(enemy, raw * primary + self.frost_bonus(), "magic", skill, label, token=token)
             ratio = self.legacy_value(skill, "cone_ratio", .65, "GlacierLanceSkill.CONE_RATIO")
             direction = 1 if enemy.position >= self.position else -1
             for other in self.present():

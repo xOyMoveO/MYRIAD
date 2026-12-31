@@ -24,17 +24,19 @@ public final class PaperCraneSkill extends AbilitySkill {
     public static final double MAX_TETHER_RANGE = 22.0;
     public static final int BASE_FLIGHT_TICKS = 12;
     public static final int MANA_RESTORE = 25;
-    public static final float RETURN_HEAL_RATIO = 0.60f;
-    public static final float MIRROR_DAMAGE_RATIO = 0.60f;
-    public static final float BEACON_ECHO_RATIO = 0.35f;
-    public static final float SLOW = 0.25f;
+    public static final float RETURN_HEAL_RATIO = 0.45f;
+    public static final float SELF_HEAL_RATIO = 0.55f;
+    public static final float MIRROR_DAMAGE_RATIO = 0.50f;
+    public static final float ARTIFICIAL_MIRROR_DAMAGE_RATIO = 0.30f;
+    public static final float BEACON_ECHO_RATIO = 0.30f;
+    public static final float SLOW = 0.20f;
     public static final int SLOW_TICKS = 24;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 33.75f, 13.5f, 0.24f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 30f, 10f, 0.20f);
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 52, 22, 0.42f);
+            AbilityDamageFormula.spellPower(MAGIC, 45, 18, 0.35f);
 
     public PaperCraneSkill(Definition definition) {
         super(definition);
@@ -54,7 +56,9 @@ public final class PaperCraneSkill extends AbilitySkill {
                 "targetRange", RANGE,
                 "manaRestore", MANA_RESTORE,
                 "returnHealPercent", Math.round(100 * RETURN_HEAL_RATIO),
+                "selfHealPercent", Math.round(100 * SELF_HEAL_RATIO),
                 "mirrorDamagePercent", Math.round(100 * MIRROR_DAMAGE_RATIO),
+                "artificialMirrorDamagePercent", Math.round(100 * ARTIFICIAL_MIRROR_DAMAGE_RATIO),
                 "slowPercent", Math.round(100 * SLOW),
                 "slowSeconds", SLOW_TICKS / 20.0);
     }
@@ -79,20 +83,24 @@ public final class PaperCraneSkill extends AbilitySkill {
         if (chooseEnemy) {
             c.offensiveAction();
             com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.NEEDLE, 10);
-            launchEnemyCrane(c, c.player.getEyePosition(), enemy, -1.0, 1.0f, true, SpiritCues.MAIN, c.player);
+            launchEnemyCrane(c, c.player.getEyePosition(), enemy, -1.0, 1.0f, true, SpiritCues.MAIN, c.player, CovenantLink.SourceKind.SELF);
 
             CovenantLink.SecondarySource secondary = CovenantLink.secondarySource(c.player);
             if (secondary != null) {
                 Vec3 mirrorStart = secondary.ally() != null
                         ? secondary.ally().getEyePosition()
                         : secondary.position().add(0, 1.2, 0);
-                launchEnemyCrane(c, mirrorStart, enemy, 1.0, MIRROR_DAMAGE_RATIO, false, SpiritCues.MIRROR, secondary.ally());
+                boolean artificial = secondary.type() != CovenantLink.SecondaryType.ALLY;
+                launchEnemyCrane(c, mirrorStart, enemy, 1.0,
+                        artificial ? ARTIFICIAL_MIRROR_DAMAGE_RATIO : MIRROR_DAMAGE_RATIO,
+                        false, SpiritCues.MIRROR, secondary.ally(),
+                        artificial ? CovenantLink.SourceKind.ARTIFICIAL_MIRROR : CovenantLink.SourceKind.MIRROR);
             }
 
             Vec3 thirdBeacon = CovenantLink.thirdCornerBeacon(c.player, enemy.position());
             if (thirdBeacon != null) {
                 launchEnemyCrane(c, thirdBeacon.add(0, 1.2, 0), enemy, 0.45, BEACON_ECHO_RATIO, false,
-                        SpiritCues.ECHO, null);
+                        SpiritCues.ECHO, null, CovenantLink.SourceKind.MIRROR);
             }
             return;
         }
@@ -107,11 +115,12 @@ public final class PaperCraneSkill extends AbilitySkill {
 
         // 无目标时纸鹤绕回云笙自身
         com.myriad.network.payload.WeaponPosePayload.play(c.player, com.myriad.network.payload.WeaponPosePayload.Move.BOUNDARY, 10);
-        launchAllyCrane(c, c.player.getEyePosition(), c.player, 1.0, 1.0f, true);
+        launchAllyCrane(c, c.player.getEyePosition(), c.player, 1.0, SELF_HEAL_RATIO, true);
     }
 
     private void launchEnemyCrane(Cast c, Vec3 start, LivingEntity target, double bend,
-                                  float damageScale, boolean applySlow, int source, LivingEntity anchor) {
+                                  float damageScale, boolean applySlow, int source, LivingEntity anchor,
+                                  CovenantLink.SourceKind hitSource) {
         launchArc(c, start, target, bend, true, source, anchor, (at, f) -> {
             float dmg = DAMAGE.value(c) * damageScale;
             boolean direct = source == SpiritCues.MAIN;
@@ -120,7 +129,7 @@ public final class PaperCraneSkill extends AbilitySkill {
                 c.slow(target, SLOW, SLOW_TICKS);
             }
             if (hit || target.isAlive()) {
-                if (CovenantLink.recordHit(c, target, direct ? CovenantLink.SourceKind.SELF : CovenantLink.SourceKind.MIRROR)) return;
+                if (CovenantLink.recordHit(c, target, hitSource)) return;
             }
             AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, at, at.add(f), 0.8, 2, 9, false);
         });

@@ -40,8 +40,8 @@ public final class SecondGroupExecutionChecks {
      if(elapsed==15)h.assertTrue(SkillChargeSystem.active(casters.get(2)),"Charge does not release early");
      if(elapsed==17)h.assertTrue(!SkillChargeSystem.active(casters.get(2)),"Natural completion releases the charge lock");
      if(elapsed==140){
-      // S=0, rank=1: sword rain + converging (332.5), five ice pulses (240) + end shatter (50) = 290, four overlapping chorus pulses (288).
-      h.assertTrue(Math.abs(target.getHealth()-89.5)<.05,"Whole-window damage is 332.5 + 290 + 288 exactly once; actual HP="+target.getHealth());
+      // S=0, rank=1: sword rain + converging (332.5), five ice pulses (240) + end shatter (50) = 290, four artificial-source overlapping chorus pulses (193.2).
+      h.assertTrue(Math.abs(target.getHealth()-184.3)<.05,"Whole-window damage is 332.5 + 290 + 193.2 exactly once; actual HP="+target.getHealth());
       ended[0]=true;cleanup.run();System.out.println("[MYRIAD-G2-EXECUTION] PASS: real 140 ticks, sword 6 / ice 6 / chorus 4, exact aggregate damage, windup unlock");h.succeed();
      }
     }catch(Throwable failure){ended[0]=true;cleanup.run();throw failure;}

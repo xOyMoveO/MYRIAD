@@ -25,12 +25,14 @@ public final class EchoBeaconSkill extends AbilitySkill {
     public static final float ALLY_HASTE = 0.15f;
     public static final int ALLY_HASTE_TICKS = 25;
     public static final float ALLY_SHIELD_BONUS = 0.25f;
+    public static final float SELF_SHIELD_RATIO = 0.60f;
+    public static final float REFRESH_RATIO = 0.40f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 51f, 15f, 0.225f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 43f, 11f, 0.16f);
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 65, 24, 0.45f).segment("skill.myriad.damage.segment.entry", 1);
+            AbilityDamageFormula.spellPower(MAGIC, 56, 21, 0.38f).segment("skill.myriad.damage.segment.entry", 1);
 
     public EchoBeaconSkill(Definition definition) {
         super(definition);
@@ -38,16 +40,18 @@ public final class EchoBeaconSkill extends AbilitySkill {
 
     @Override
     public Map<String, Number> descriptionFields(int rank) {
-        return Map.of(
-                "pointRange", RANGE,
-                "radius", RADIUS,
-                "fieldSeconds", FIELD_TICKS / 20.0,
-                "shieldSeconds", SHIELD_TICKS / 20.0,
-                "slowPercent", Math.round(100 * SLOW),
-                "slowSeconds", SLOW_TICKS / 20.0,
-                "allyHastePercent", Math.round(100 * ALLY_HASTE),
-                "allyShieldBonusPercent", Math.round(100 * ALLY_SHIELD_BONUS),
-                "echoRange", CovenantLink.BEACON_ECHO_RANGE);
+        return Map.ofEntries(
+                Map.entry("pointRange", RANGE),
+                Map.entry("radius", RADIUS),
+                Map.entry("fieldSeconds", FIELD_TICKS / 20.0),
+                Map.entry("shieldSeconds", SHIELD_TICKS / 20.0),
+                Map.entry("slowPercent", Math.round(100 * SLOW)),
+                Map.entry("slowSeconds", SLOW_TICKS / 20.0),
+                Map.entry("allyHastePercent", Math.round(100 * ALLY_HASTE)),
+                Map.entry("allyShieldBonusPercent", Math.round(100 * ALLY_SHIELD_BONUS)),
+                Map.entry("selfShieldPercent", Math.round(100 * SELF_SHIELD_RATIO)),
+                Map.entry("refreshPercent", Math.round(100 * REFRESH_RATIO)),
+                Map.entry("echoRange", CovenantLink.BEACON_ECHO_RANGE));
     }
 
     @Override
@@ -82,16 +86,13 @@ public final class EchoBeaconSkill extends AbilitySkill {
         var hit = new HashSet<UUID>();
         Vec3 facing = c.forward(1);
         CovenantLink.placeBeacon(c.player, at, FIELD_TICKS);
+        float opening = SHIELD.value(c);
+        shieldField(c, at, opening);
 
         c.tickFor(FIELD_TICKS, a -> {
             ServerPlayer linked = CovenantLink.activeAlly(c.player);
-            if (a % SHIELD_INTERVAL == 0) {
-                float baseShield = SHIELD.value(c);
-                for (var ally : c.allies(at, RADIUS)) {
-                    float amount = ally == linked ? baseShield * (1.0f + ALLY_SHIELD_BONUS) : baseShield;
-                    c.shield(ally, amount, SHIELD_TICKS);
-                }
-                AbilityVisuals.burst(c, at, RADIUS);
+            if (a > 0 && a % SHIELD_INTERVAL == 0) {
+                shieldField(c, at, opening * REFRESH_RATIO);
             }
             if (a % POLL_INTERVAL == 0) {
                 if (linked != null && linked.position().distanceToSqr(at) <= RADIUS * RADIUS && c.player.hasLineOfSight(linked)) {
@@ -109,6 +110,16 @@ public final class EchoBeaconSkill extends AbilitySkill {
                 beacon(c, at, facing);
             }
         });
+    }
+
+    private static void shieldField(Cast c, Vec3 at, float baseShield) {
+        ServerPlayer linked = CovenantLink.activeAlly(c.player);
+        for (var ally : c.allies(at, RADIUS)) {
+            float amount = ally == c.player ? baseShield * SELF_SHIELD_RATIO
+                    : ally == linked ? baseShield * (1.0f + ALLY_SHIELD_BONUS) : baseShield;
+            c.shield(ally, amount, SHIELD_TICKS);
+        }
+        AbilityVisuals.burst(c, at, RADIUS);
     }
 
     @Override

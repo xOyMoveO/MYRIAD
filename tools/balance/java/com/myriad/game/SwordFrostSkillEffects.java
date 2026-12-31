@@ -39,7 +39,7 @@ final class SwordFrostSkillEffects {
             case AbsoluteZeroSkill ignored -> "先碎墙扩圈，再同时引爆已脆化目标。每人至多受一次其他冰雕的溅射，最后结算冰爆及直接冻结";
             case GlacierLanceSkill ignored -> id.equals("segment.shatter")
                     ? "冰棱射穿自家冰墙/冰垒立刻将其轰碎，沿飞行方向炸出宽 6×深 7 格超级冰爆霰弹并挂 +2 层寒霜"
-                    : "冰棱贯穿至多一次（墙或风墙截断）；命中脆化冰雕时伤害翻倍并向身后 60°/6 格喷射 65% 碎冰霰弹";
+                    : "冰棱贯穿至多一次（墙或风墙截断）；命中脆化冰雕时主目标承受 165% 冰棱基础伤害，向身后 60°/6 格喷射未放大基础伤害的 65% 碎冰霰弹";
             case FrozenExpanseSkill ignored -> id.equals("segment.pulse")
                     ? PULSE + "，每跳挂 +1 层寒霜（3 秒冻成脆化冰雕）"
                     : "1.5 秒后可二段收阵，或 5 秒后自动收阵。先碎墙，锁定可见冰雕，先结算全部冰雕自身伤害再溅射";
@@ -190,6 +190,7 @@ final class SwordFrostSkillEffects {
                 root(effects, skill, AbsoluteZeroSkill.ROOT_TICKS, "蓄力结束直接冻成脆化冰雕（若已脆化先触发碎冰）");
             }
             case GlacierLanceSkill ignored -> {
+                value(effects, skill, "brittle_primary_multiplier", "damage_multiplier", GlacierLanceSkill.BRITTLE_PRIMARY_MULTIPLIER, "ratio", "BRITTLE_PRIMARY_MULTIPLIER", "脆化主目标冰棱基础伤害倍率；被动额外伤仍只计一次", NONE);
                 value(effects, skill, "cone_ratio", "damage_multiplier", GlacierLanceSkill.CONE_RATIO, "ratio", "CONE_RATIO", "脆化目标身后霰弹相对基础伤害的倍率", NONE);
                 shot(effects, skill, GlacierLanceSkill.RANGE, GlacierLanceSkill.SPEED, GlacierLanceSkill.HIT_RADIUS, "冰棱贯穿敌阵与自家冰墙；墙和风墙可截断");
                 value(effects, skill, "cone_range", "range", GlacierLanceSkill.CONE_RANGE, "blocks", "CONE_RANGE", "命中脆化冰雕后向身后 60° 喷射 65% 碎冰霰弹并挂 +2 层寒霜", NONE);

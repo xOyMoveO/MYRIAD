@@ -25,7 +25,7 @@ final class QingluoSkillEffects {
 
     static String supportCondition(AbilitySkill skill) {
         return switch (skill) {
-            case KindHerbalistSkill ignored -> "技能或灵苞实际治疗/加盾生命<60%友军触发急救与15%加速，同目标4s冷却；盛开救残血补种1苞（8s冷却）";
+            case KindHerbalistSkill ignored -> "技能或灵苞实际治疗/加盾生命<60%友军触发急救与15%加速，同目标4s冷却；盛开救其他残血友军补种1苞（8s冷却）";
             case HerbalEssenceSkill ignored -> "普攻或技能直接命中敌人攒药露（最多3枚，命中英雄18格灵苞+20%），下次治疗/护盾或引爆灵苞消耗并每枚回12蓝";
             case VerdantDewSkill ignored -> "指向14格内灵苞瞬间催熟绽放并返2s冷却；否则治疗12格内友军（无则自身）并使3.5格内初生灵苞+50%进度";
             case BriarSeedSkill ignored -> "花种命中敌方单位时，治疗命中点3格内可见友军并在目标脚下种下40%初始进度灵苞";
@@ -40,6 +40,9 @@ final class QingluoSkillEffects {
     }
 
     static void add(JsonArray effects, AbilitySkill skill) {
+        effects.add(RosterSnapshot.effect(skill, "self_support_ratio", "support_multiplier",
+                field(QingluoRework.SELF_SUPPORT_RATIO, "ratio", source(QingluoRework.class, "SELF_SUPPORT_RATIO"),
+                        "青萝自身作为施术者与受益人时的治疗和护盾倍率（包含自施借命生还回复）；其他友军不变", "on_effect", NONE)));
         switch (skill) {
             case KindHerbalistSkill ignored -> {
                 add(effects, skill, "low_hp_threshold", "threshold", KindHerbalistSkill.LOW_HP_THRESHOLD, "ratio", "LOW_HP_THRESHOLD", "触发仁心急救的生命上限比例", NONE);
@@ -119,7 +122,7 @@ final class QingluoSkillEffects {
                 add(effects, skill, "overdraft_ms_bonus", "movement_haste", BorrowedLife.OVERDRAFT_MS_BONUS, "ratio", "OVERDRAFT_MS_BONUS", "借命透支期移速加成", NONE);
                 add(effects, skill, "overdraft_as_bonus", "attack_speed", BorrowedLife.OVERDRAFT_AS_BONUS, "ratio", "OVERDRAFT_AS_BONUS", "借命透支期攻速加成", NONE);
                 add(effects, skill, "survive_hp_ratio", "threshold", BorrowedLife.SURVIVE_HP_RATIO, "ratio", "SURVIVE_HP_RATIO", "透支期被治疗抬回该最大生命比例即生还", NONE);
-                add(effects, skill, "survive_bonus_heal", "heal", BorrowedLife.SURVIVE_BONUS_HEAL, "ratio", "SURVIVE_BONUS_HEAL", "生还时额外回复的最大生命比例", NONE);
+                add(effects, skill, "survive_bonus_heal", "heal", BorrowedLife.SURVIVE_BONUS_HEAL, "ratio", "SURVIVE_BONUS_HEAL", "生还时额外回复的最大生命比例；自施借命乘自身支援倍率", NONE);
             }
             default -> throw new IllegalArgumentException(skill.getId());
         }
