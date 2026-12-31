@@ -608,10 +608,18 @@ public final class AiAllyBenefitChecks {
 
         reset(archer, AiDifficulty.HARD, .53f, START, false);
         place(herb, START.add(-4, 0, 6));
-        SpiritBuds.spawn(herb, START.add(0, 0, 8), 100);
+        Vec3 guarded = START.add(0, 0, 8);
+        SpiritBuds.spawn(herb, guarded, 100);
         place(wind, START.add(0, 0, 9.8));
-        play(herb, 30);
-        result("bud-guarded", maxSide < 2 && sourceHealing == 0 && SpiritBuds.count(herb) == 1);
+        // The archer may kite away. Measure the closest approach, so a retreat of
+        // more than two blocks cannot be mistaken for a detour toward the bud.
+        double closest = 8;
+        for (int i = 0; i < 30; i++) {
+            play(herb, 1);
+            closest = Math.min(closest, bot.position().subtract(guarded).horizontalDistance());
+        }
+        Myriad.LOGGER.info("[aid] guarded bud closest={}", closest);
+        result("bud-guarded", closest > 6 && sourceHealing == 0 && SpiritBuds.count(herb) == 1);
     }
 
     private void fields() {

@@ -14,6 +14,7 @@ import com.myriad.game.ai.engine.AiObservation.EnemyHeroView;
 import com.myriad.game.ai.engine.AiObservation.ObjectiveView;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
+import com.myriad.game.ai.tactics.AiHardTrade;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan;
@@ -60,6 +61,8 @@ final class AiTeamDecisionChecks {
                     && siegeGoal(-45, 446).distanceTo(TOWER.pos()) < TOWER.towerRange(),
                     "short respawn window holds the distant seat outside tower range, long window releases it");
             interruptIslandTrip(check);
+            hardExchange(check);
+            bowRange(check);
         } finally {
             AiSchedulerBudget.setTickBudgetNanos(budget);
             AiTeamCoordinator.clearGlobal();
@@ -259,6 +262,68 @@ final class AiTeamDecisionChecks {
         return new AiMicroEngine().evaluate(obs, memory, plan.goal(), planner.isRecoveringToFountain(),
                 planner.isDedicatedPveTask(), planner.isDefendingBase(), planner.isDisengaging(),
                 planner.teamPlan(), now).moveGoal();
+    }
+
+    private static AiObservation exchange(long tick, int lead, boolean windup, boolean sight, double mate) {
+        var e = enemy(3, 9, 95, sight, tick);
+        var obs = frame(0, tick, List.of(MID, point(mate)), List.of(e), List.of(TOWER), List.of(), 0);
+        var contact = new EnemyCue(e.id(), e.role(), e.pos(), 95, 100, 0, 7, true, true,
+                false, false, windup, false, false, false, false, 2.25f, lead);
+        return new AiObservation(tick, obs.self(), obs.allies(), obs.visibleEnemies(), obs.objectives(),
+                List.of(), List.of(), List.of(), List.of(), obs.arena(), List.of(contact));
+    }
+
+    private static void hardExchange(BiConsumer<Boolean, String> check) {
+        AiTeamCoordinator.clearGlobal();
+        for (var tier : AiDifficulty.values()) {
+            var buffer = new AiReactionBuffer(tier, 148);
+            int delay = buffer.profile().maxDelayTicks();
+            var first = exchange(NOW, 5, true, true, -8);
+            buffer.ingest(first, NOW + delay);
+            var target = buffer.trackedEnemy(first.enemyCues().getFirst().id());
+            check.accept(!target.recentOpening(NOW + delay), "an active draw is not a release");
+            if (tier == AiDifficulty.HARD) {
+                check.accept(AiHardTrade.unsupported(first, target, NOW + delay)
+                                && !AiHardTrade.unsupported(exchange(NOW, 0, true, true, -8), target, NOW + delay)
+                                && !AiHardTrade.unsupported(exchange(NOW, 5, true, true, 5), target, NOW + delay),
+                        "a public lead matters when the ally by our side is too far from the fight");
+                check.accept(!AiHardTrade.breakOff(first, target, 9, .38f, false, NOW + delay),
+                        "one burst does not force a full-health seat home");
+            }
+            buffer.ingest(exchange(NOW + 1, 5, false, true, -8), NOW + delay + 1);
+            check.accept(target.recentOpening(NOW + delay + 1) == (tier == AiDifficulty.HARD),
+                    "only hard reacts to an observed release");
+            check.accept(!target.recentOpening(NOW + 20), "short opening expires without private cooldown data");
+            buffer.ingest(exchange(NOW + 2, 5, true, false, -8), NOW + delay + 2);
+            buffer.ingest(exchange(NOW + 3, 5, false, true, -8), NOW + delay + 3);
+            check.accept(!target.recentOpening(NOW + delay + 3), "no recovery inferred across an occlusion");
+            buffer.resetForNewLife();
+            check.accept(buffer.trackedEnemy(target.id) == null, "no carry over across lives");
+        }
+    }
+
+    private static void bowRange(BiConsumer<Boolean, String> check) {
+        var self = new AiObservation.SelfState(seat(0).playerId(), Faction.GUARDIAN, "luoxia",
+                Role.RANGED_DPS, MID, MID.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 7, 100, 0,
+                true, false, null, false, false, false, false, false, false, false, false, false, false, false,
+                new int[5], new int[]{1, 1, 1, 1, 1});
+        for (int i = 0; i < 4; i++) {
+            boolean direct = i != 2, full = i != 1;
+            var tier = i == 3 ? AiDifficulty.NORMAL : AiDifficulty.HARD;
+            var enemy = enemy(3, 21, 88, direct, NOW);
+            var cue = new EnemyCue(enemy.id(), enemy.role(), enemy.pos(), 88, 100, 0, 7, true, true,
+                    false, false, false, false, false, false, false, 2.1f, i == 3 ? -1 : 0);
+            var wave = unit(81, "MINION", Faction.DESTRUCTION, point(-2));
+            var frame = new AiObservation(NOW, self, List.of(), List.of(enemy), List.of(TOWER, wave),
+                    List.of(), List.of(), List.of(), List.of(), contact(0, NOW, 88).arena(), List.of(cue),
+                    new AiObservation.OwnerHints(0, 0, false, AiObservation.TwinQ.NONE, false, full),
+                    List.of(), List.of());
+            var memory = new AiReactionBuffer(tier, 820);
+            memory.ingest(frame, NOW + 9);
+            var shot = new AiMicroEngine().evaluate(frame, memory, MID, NOW + 9);
+            check.accept((i == 0) == enemy.id().equals(shot.focusEnemyId()),
+                    "only the hard full-draw bow can keep this direct shot across the wave: " + i);
+        }
     }
 
     private static AiObservation contact(int viewer, long tick, int hp) {

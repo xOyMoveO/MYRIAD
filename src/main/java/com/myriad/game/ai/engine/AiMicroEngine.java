@@ -2,6 +2,7 @@ package com.myriad.game.ai.engine;
 
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
+import com.myriad.game.ai.tactics.AiHardTrade;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import java.util.Collection;
 import java.util.UUID;
@@ -288,7 +289,9 @@ public final class AiMicroEngine {
                 if (stayWithTeam && !urgentPeel && !immediateTrade) continue;
                 if (siege && !urgentPeel && (!immediateTrade
                         || (dist > 6.5 && effectiveRatio(e) > 0.30f))) continue;
-                if (!urgentPeel && !defensiveShot && shouldBreakPursuit(self, e, dist, diff, now)) continue;
+                double bow = diff == AiDifficulty.HARD ? AiHardTrade.bowRange(obs, e) : 0;
+                boolean shot = bow > 0 && dist <= bow && !siege && !dedicatedPveTask && !baseEmergency && !stayWithTeam;
+                if (!urgentPeel && !defensiveShot && !shot && shouldBreakPursuit(self, e, dist, diff, now)) continue;
                 // HARD TERRITORY GUARD: NEVER chase enemies into enemy fountain / behind enemy crystal!
                 if (AiTerritorySafety.isInEnemyFountainZone(obs, e.lastKnownPos, 0.5)) {
                     continue;
@@ -312,7 +315,7 @@ public final class AiMicroEngine {
                     double distFromWave = e.lastKnownPos.distanceTo(activeWaveMinion.pos());
                     boolean killOrCc = (eHpRatio <= 0.30f || e.crowdControlled) && dist <= (e.hasLineOfSight ? 18.0 : 11.0);
                     double slack = e.id.equals(currentTargetId) ? 1.8 : 0;
-                    boolean closeThreat = dist <= waveEngagementCap + slack && (e.hasLineOfSight || dist <= 7.5);
+                    boolean closeThreat = shot || dist <= waveEngagementCap + slack && (e.hasLineOfSight || dist <= 7.5);
                     boolean nearWaveFight = distFromWave <= 11.5 + slack && dist <= 18.0 + slack && e.hasLineOfSight;
                     if (!urgentPeel && !defensiveShot && !killOrCc && !closeThreat && !nearWaveFight) {
                         continue;
@@ -368,6 +371,9 @@ public final class AiMicroEngine {
         boolean selfCritical = disengage || territoryDanger || shouldRetreat(
                 obs, nearbyVisibleEnemies, enemyNearbyAvgHp, recentHpLoss,
                 currentStance == Stance.RETREAT, nearestEnemy, nearestEnemyDist, plan, diff);
+        if (!selfCritical && !killConfirmWindow && !baseEmergency && diff == AiDifficulty.HARD)
+            selfCritical = AiHardTrade.breakOff(obs, nearestEnemy, nearestEnemyDist, recentHpLoss,
+                    currentStance == Stance.RETREAT, now);
         boolean rescue = urgentAlly != null && bestVisible != null && (urgentAlly.hpRatio() < .50f || urgentAlly.immobilized())
                 && urgentAlly.pos().distanceToSqr(bestVisible.lastKnownPos) <= 6 * 6;
         if (!selfCritical && !rescue && !killConfirmWindow && !siege && !dedicatedPveTask) {
@@ -390,7 +396,10 @@ public final class AiMicroEngine {
                         && bestVisible.lastKnownPos.distanceToSqr(self.pos()) > (self.role().isRanged() ? 64 : 25)
                         && bestVisible.lastKnownPos.distanceToSqr(macroGoal) > 16) staging = macroGoal;
             } else {
-                staging = footwork.waitForOpening(obs, diff, bestVisible, activeWaveMinion, rescue, recentHpLoss, now);
+                if (diff == AiDifficulty.HARD && !rescue && !killConfirmWindow)
+                    staging = AiHardTrade.hold(obs, bestVisible, now);
+                if (staging == null)
+                    staging = footwork.waitForOpening(obs, diff, bestVisible, activeWaveMinion, rescue, recentHpLoss, now);
             }
         }
 
@@ -422,7 +431,8 @@ public final class AiMicroEngine {
         int hystTicks = diff == AiDifficulty.HARD ? 12 : STANCE_HYSTERESIS_TICKS;
         boolean opening = desired == Stance.ENGAGE && currentStance == Stance.POKE
                 && bestVisible != null && bestVisible.lastKnownPos.distanceToSqr(self.pos()) <= 11 * 11
-                && (bestVisible.crowdControlled || self.escapeReady() && hasBackup(obs));
+                && (bestVisible.crowdControlled || self.escapeReady() && (hasBackup(obs)
+                        || bestVisible.recentOpening(now) && recentHpLoss < .1f));
         if (desired != currentStance && (now >= stanceLockedUntilTick || urgentInterrupt || opening)) {
             currentStance = desired;
             stanceLockedUntilTick = now + hystTicks;
@@ -635,6 +645,7 @@ public final class AiMicroEngine {
         boolean hard = diff == AiDifficulty.HARD;
         double hpRatio = effectiveRatio(e);
         double reach = self.role().isRanged() ? 14.5 : self.escapeReady() ? 9.0 : 4.0;
+        if (hard) reach = Math.max(reach, AiHardTrade.bowRange(obs, e));
         boolean actionable = e.hasLineOfSight && dist <= reach;
         double score = 10.0 - dist * (easy ? 0.65 : 0.36);
         if (e.id.equals(currentTargetId)) {
@@ -648,8 +659,11 @@ public final class AiMicroEngine {
         }
         if (!e.hasLineOfSight) score -= 7.5;
         if (!easy) {
+            if (hard && urgentAlly == null) score += AiHardTrade.preference(obs, e, now, actionable);
             if (e.id.equals(teamPlan.focusEnemyId())) {
                 score += (hard ? 6.5 : 4.5) * (actionable ? 1.0 : 0.5);
+                if (e.hasLineOfSight && actionable && urgentAlly == null
+                        && "intercept_contact".equals(teamPlan.focusReason())) score += 3;
             }
             if (e.crowdControlled && e.hasLineOfSight && dist <= 18.0) score += hard ? 5.0 : 3.5;
             var intel = obs.cueFor(e.id);

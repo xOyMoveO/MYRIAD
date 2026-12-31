@@ -5,7 +5,6 @@ import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.macro.JointPlanner;
-import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.arena.MonsterType;
@@ -176,7 +175,7 @@ public final class AiTeamCoordinator {
     }
 
     static TeamPlan front(AiObservation obs, Faction myFaction, AiDifficulty diff, long now, TeamPlan prior,
-                          List<TeamMember> aliveTeam, List<TeamMember> roamers) {
+                          List<TeamMember> aliveTeam) {
         var self = obs.self();
         boolean hard = diff == AiDifficulty.HARD;
         Vec3 teamCentroid = Vec3.ZERO;
@@ -217,37 +216,9 @@ public final class AiTeamCoordinator {
 
         // Compute unified Team Focus Target & Flank setup!
         FocusPick focus = chooseTeamFocusTarget(obs, aliveTeam, teamCentroid, teamAvgLevel, hard, prior.focusEnemyId());
-        UUID flankerId = null;
-        Vec3 flankWaypoint = null;
         boolean outerPressure = isOwnOuterPressured(obs, myFaction);
         int atFight = focus.id == null ? 0 : AiArrival.trading(obs, focus.pos);
         boolean covering = COVER_RETREAT.equals(focus.reason);
-        boolean pincerWindow = !covering && atFight >= 2
-                && !AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, focus.pos, 0.5)
-                && (hard || focus.commitAllIn || "exposed_support".equals(focus.reason));
-        if (pincerWindow && !outerPressure && powerRatio >= (hard ? 0.80f : 0.95f)) {
-            TeamMember flanker = pickBestFlanker(roamers, focus.pos);
-            if (flanker != null) {
-                AiArenaNavGrid grid = AiArenaNavGrid.active();
-                if (grid != null) {
-                    // Keep one waypoint for this approach. Rebuilding it relative to a
-                    // moving flanker every poll creates an orbit around a stationary victim.
-                    boolean sameApproach = flanker.id.equals(prior.flankerId()) && focus.id.equals(prior.focusEnemyId());
-                    Vec3 wp = sameApproach ? prior.flankWaypoint() : null;
-                    if (wp == null) {
-                        int sideSign = ((flanker.id.hashCode() ^ focus.id.hashCode()) & 1) == 0 ? 1 : -1;
-                        wp = grid.findFlankWaypoint(flanker.pos, focus.pos, sideSign, obs);
-                        if (wp == null) wp = grid.findFlankWaypoint(flanker.pos, focus.pos, -sideSign, obs);
-                    }
-                    if (wp != null && !AiTerritorySafety.isInEnemyDefenseDanger(obs, wp)
-                            && wp.distanceToSqr(focus.pos) <= 28 * 28) {
-                        flankerId = flanker.id;
-                        flankWaypoint = wp;
-                    }
-                }
-            }
-        }
-
         boolean commitAllIn = !covering && focus.id != null && atFight >= countNearbyActiveEnemies(obs, focus.pos, 20)
                 && ((focus.commitAllIn && powerRatio >= 0.8f)
                     || (powerRatio >= 1.25f && teamAvgHp >= 0.55));
@@ -287,9 +258,8 @@ public final class AiTeamCoordinator {
             AiObservation.EnemyCue collapseTarget = findCollapseTarget(obs, aliveTeam);
             if (collapseTarget != null && (collapseTarget.id().equals(focus.id) || atFight < 2
                     || AiArrival.trading(obs, collapseTarget.pos()) >= 2)) {
-                boolean sameTarget = collapseTarget.id().equals(focus.id);
                 return new TeamPlan(now, PlayCall.SHUTDOWN_COLLAPSE, collapseTarget.pos(),
-                        collapseTarget.id(), "pincer_shutdown", sameTarget ? flankerId : null, sameTarget ? flankWaypoint : null,
+                        collapseTarget.id(), "pincer_shutdown", null, null,
                         null, null, null, -1,
                         powerRatio, true, false);
             }
@@ -305,7 +275,7 @@ public final class AiTeamCoordinator {
         }
 
         return new TeamPlan(now, PlayCall.STANDARD_LANE, null,
-                focus.id, focus.reason, flankerId, flankWaypoint,
+                focus.id, focus.reason, null, null,
                 null, null, null, -1,
                 powerRatio, commitAllIn, playSafeBehind);
     }
@@ -360,6 +330,19 @@ public final class AiTeamCoordinator {
             }
             if (e.highThreatCarry()) {
                 score += 3.5 + Math.max(0, e.level() - averageLevel) * 1.4;
+            }
+            if (hard && e.dangerousFor(averageLevel) && !underDefense) {
+                int ready = 0;
+                for (var m : team) {
+                    if (!m.immobilized() && m.hpRatio() > .42 && m.pos().distanceToSqr(e.pos()) <= 18 * 18
+                            && AiArrival.ticks(obs, m.pos(), m.role(), e.pos()) <= 20) ready++;
+                }
+                int defenders = countNearbyActiveEnemies(obs, e.pos(), 14);
+                if (ready >= 2 && (ready > defenders || e.crowdControlled() || e.hpRatio() <= .5f)) {
+                    score += 8;
+                    if (!commit) reason = "paired_focus";
+                    commit = true;
+                } else if (!commit) score -= 9;
             }
             if (e.recalling() || e.drawingBow() || e.casting()) {
                 score += 4.0;
@@ -469,7 +452,10 @@ public final class AiTeamCoordinator {
             // Only count healthy allies able to contribute within the next 4.5 seconds.
             int ourCollapsers = 0;
             for (var m : team) {
-                if (m.hpRatio >= 0.48f && AiArrival.ticks(obs, m.pos, m.role, e.pos()) <= 90) ourCollapsers++;
+                boolean leader = e.dangerousFor(m.level);
+                int limit = leader ? 26 : 90;
+                if (m.hpRatio >= 0.48f && (!leader || !m.immobilized) && AiArrival.ticks(obs, m.pos, m.role, e.pos()) <= limit)
+                    ourCollapsers++;
             }
             if (ourCollapsers <= enemyBackups + 1) continue;
 
@@ -499,27 +485,6 @@ public final class AiTeamCoordinator {
             case RANGED_DPS -> 4;
             case SUPPORT -> 5;
         };
-    }
-
-    private static TeamMember pickBestFlanker(List<TeamMember> team, Vec3 targetPos) {
-        TeamMember best = null;
-        double bestScore = Double.NEGATIVE_INFINITY;
-        for (var m : team) {
-            double d2 = m.pos.distanceToSqr(targetPos);
-            if (m.role.isRanged() || m.hpRatio < 0.50f || d2 <= 15 * 15 || d2 > 38 * 38 || m.level < 3) continue;
-            double roleBonus = switch (m.role) {
-                case ASSASSIN -> 6.0;
-                case BRUISER -> 4.5;
-                case VANGUARD -> 2.5;
-                default -> 0.0;
-            };
-            double score = roleBonus - Math.sqrt(d2) * 0.10;
-            if (score > bestScore) {
-                bestScore = score;
-                best = m;
-            }
-        }
-        return best;
     }
 
     /** Legacy maps without surveyed brush have no dependable detour estimate or lookout.
@@ -600,7 +565,7 @@ public final class AiTeamCoordinator {
         return count;
     }
 
-    static boolean isOwnOuterPressured(AiObservation obs, Faction myFaction) {
+    public static boolean isOwnOuterPressured(AiObservation obs, Faction myFaction) {
         for (var obj : obs.objectives()) {
             if (obj.faction() == myFaction && obj.isTower() && obj.tier() == 1) {
                 return countNearbyActiveEnemies(obs, obj.pos(), 18.0) > 0

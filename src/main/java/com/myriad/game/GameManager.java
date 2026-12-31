@@ -305,7 +305,7 @@ public class GameManager {
         if (phase == Phase.PLAYING && target instanceof ServerPlayer victim && amount > 0
                 && countsForMatch(attacker) && countsForMatch(victim)) {
             heroDamage.merge(attacker.getUUID(), (double) amount, Double::sum);
-            com.myriad.game.ai.AiMatchTelemetry.recordHeroHit(attacker.getUUID(), victim.position(), amount);
+            com.myriad.game.ai.AiMatchTelemetry.recordHeroHit(attacker, victim, amount);
         }
     }
 

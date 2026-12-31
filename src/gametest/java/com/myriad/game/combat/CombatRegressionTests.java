@@ -136,6 +136,7 @@ public final class CombatRegressionTests {
         register("ai_strategy", com.myriad.game.match.AiStrategyChecks::run);
         register("ai_full_match", com.myriad.game.match.AiFullMatchChecks::run);
         register("ai_frontline", com.myriad.game.match.AiFrontlineChecks::run);
+        register("ai_interception", com.myriad.game.match.AiJungleTacticsChecks::interception);
         register("ai_jungle_tactics", com.myriad.game.match.AiJungleTacticsChecks::run);
         register("duel_arena", helper -> {
             com.myriad.game.match.DuelArenaChecks.run(helper);
