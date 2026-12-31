@@ -214,7 +214,9 @@ final class TowerHudCapture {
                         if (!mc.level.hasChunkAt(new net.minecraft.core.BlockPos(x, 80, z))) return false;
                 return true;
             }, 500);
-            terrainView(c, "overview", 0, 244, 0, 90, 96);
+            terrainView(c, "overview", 0, 268, 0, 90, 96);
+            terrainView(c, "sky", -27, 122, -47, 25, 42);
+            terrainView(c, "works", 83, 104, -46, 37, 32);
             terrainView(c, "west", -66, 148, -18, 90, 32);
             terrainView(c, "east", 66, 146, 15, 90, 32);
             terrainView(c, "island", 24, 117, 44, 90, 32);

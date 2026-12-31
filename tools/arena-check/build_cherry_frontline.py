@@ -7,7 +7,7 @@ modified or launched. Use package_cherry_scaled --frontline for distribution.
 import argparse
 import itertools
 import json
-from math import ceil, floor, hypot
+from math import ceil, floor, hypot, sin
 from pathlib import Path
 from shutil import copyfile
 
@@ -203,6 +203,134 @@ class Frontline(ArenaEditor):
         for x, z in disk((-26, -24), 8):
             if (x, z) not in self.paving and self.get(x, 80, z) == "smooth_sandstone":
                 self.put(x, 80, z, "grass_block")
+
+    def garden_flanks(self):
+        # Only the short return from base to the rise is useful on this
+        # shoulder. Erase the disused white ruins and side tracks, keeping
+        # the belt of trees along the lane and the ledge above the camp.
+        for side in (-1, 1):
+            for u in range(72, 129):
+                for v in range(-18, 23):
+                    x, z = u * side, v * side
+                    if self.get(x, 80, z) == AIR:
+                        continue
+                    if self.get(x, 80, z) in ("polished_diorite", "smooth_stone", "coarse_dirt",
+                                              "packed_mud", "rooted_dirt", "smooth_sandstone"):
+                        self.put(x, 80, z, "grass_block" if noise(x, z) % 4 else "moss_block")
+                    for h in range(81, 100):
+                        block = self.get(x, h, z)
+                        if "quartz" in block or "diorite" in block or block in (
+                            "smooth_stone", "calcite", "lantern", "waxed_oxidized_cut_copper", "prismarine_bricks"
+                        ):
+                            self.clear(x, z, h, h)
+
+    def sky_islands(self):
+        # These high outliers have no bridges, spawns or tactical brush.
+        # The asymmetric skirt hangs below a shelf of moss and exposed basalt.
+        for island in PLAN["skyIslands"]:
+            a, y, b = island["center"]
+            rx, rz = island["radii"]
+            cells = set()
+            for x in range(a - rx - 2, a + rx + 3):
+                for z in range(b - rz - 2, b + rz + 3):
+                    u, v = x - a, z - b
+                    d = hypot((u + .29 * v) / rx, v / rz)
+                    if d < .97 + .09 * sin(u * .6 + v * .29) + (noise(x // 2, z // 2) % 5 - 2) * .025:
+                        cells.add((x, z))
+            for (x, z), depth in outline_depth(cells).items():
+                n = noise(x, z, y)
+                size = min(y - 87, 3 + depth * 2 + noise(x // 2, z // 2) % 4)
+                for k in range(1, size):
+                    if k == 1:
+                        block = "dirt"
+                    elif k >= size - 3:
+                        block = "cobbled_deepslate"
+                    elif k >= 6 and noise(x // 3, z // 3) % 7 == 0:
+                        block = "amethyst_block"
+                    else:
+                        block = ROCK[noise(x, z, k) % 5]
+                    self.put(x, y - k, z, block)
+                if depth == 1 and n % 3:
+                    self.put(x, y, z, ROCK[n % len(ROCK)])
+                else:
+                    self.put(x, y, z, "grass_block" if n % 3 else "moss_block")
+                    if n % 6 == 0:
+                        self.put(x, y + 1, z, "fern")
+                if depth == 1 and n % 3 == 0:
+                    self.tendril(x, y, z, cells)
+
+            for dx, dz in island.get("trees", []):
+                self.cherry(a + dx, b + dz, y)
+            for dx, dz, height in island.get("spires", []):
+                for (x, z), d in disk((a + dx, b + dz), 2.3).items():
+                    if (x, z) not in cells:
+                        continue
+                    h = max(1, height - ceil(d * 2.4) - noise(x, z) % 2)
+                    for k in range(1, h + 1):
+                        block = "amethyst_block" if k >= h - 1 and h >= 3 else "basalt"
+                        self.put(x, y + k, z, block)
+                self.put(a + dx, y + height, b + dz, "amethyst_block")
+            if "spring" in island:
+                spring = [(a + dx, b + dz) for dx, dz in island["spring"]]
+                for x, z in stroke(spring, 4.4):
+                    if any(q not in cells for q in ((x-1,z), (x+1,z), (x,z-1), (x,z+1))):
+                        raise ValueError("Spring on uncontained cliff")
+                    self.put(x, y - 1, z, "prismarine")
+                    self.put(x, y, z, "water", level="0")
+                    self.put(x, y + 1, z, "lily_pad" if noise(x, z, 9) % 11 == 1 else AIR)
+
+    def tendril(self, x, y, z, cells):
+        # One or two drooping sprays over the lip. Persistent leaves avoid
+        # random-tick growth and use the same lighting as the nearby foliage.
+        for dx, dz in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            if (x + dx, z + dz) in cells or self.get(x + dx, y, z + dz) != AIR:
+                continue
+            for k in range(2 + noise(x, z) % 5):
+                if self.get(x + dx, y - k, z + dz) != AIR:
+                    break
+                self.put(x + dx, y - k, z + dz, "azalea_leaves", persistent="true", distance="7", waterlogged="false")
+            break
+
+    def finish_scenery(self):
+        # Suspend timbers and recessed lights from the deck. Keep every
+        # walking surface and the view over the bridge unchanged.
+        for (a, b), (u, v) in PLAN["bridges"]:
+            for z in range(b + 2, v, 4):
+                x = round(a + (u - a) * (z - b) / (v - b))
+                for dx in range(-4, 5):
+                    if (x + dx, z) in self.island or self.get(x + dx, 80, z) == "grass_block":
+                        continue
+                    self.put(x + dx, 78, z, "stripped_spruce_log", axis="x")
+                    if abs(dx) == 4:
+                        self.put(x + dx, 77, z, "lantern", hanging="true", waterlogged="false")
+        for (x, z), depth in outline_depth(self.island).items():
+            if depth == 1 and noise(x, z) % 3 == 0 and self.get(x, 80, z) in ROCK:
+                self.tendril(x, 79, z, self.island)
+            if z >= 54 and self.get(x, 80, z) == "water" and noise(x, z, 36) % 9 == 0:
+                self.put(x, 81, z, "lily_pad")
+
+        # Break up the back of each machine bay with stepped copper vents
+        # on top of the existing wall, not freestanding obstacles.
+        for side in (-1, 1):
+            for v in (72, 81):
+                for step in range(-2, 3):
+                    x, z = side * 81, -side * (v + step)
+                    self.put(x, 84, z, "polished_blackstone_bricks")
+                    if abs(step) < 2:
+                        self.put(x, 85, z, "waxed_weathered_copper_grate" if step else LIGHT)
+                        self.put(x, 86, z, COPPER)
+                    if step == 0:
+                        self.put(x, 87, z, "polished_deepslate_slab", type="bottom", waterlogged="false")
+
+        # Low flowers belong to the raised planter beds, never the field of play.
+        for center in ((0, 17), (0, -17), (-17, 0), (17, 0)):
+            for (x, z), d in disk(center, 6.5).items():
+                if d < 2 or self.get(x, 81, z) not in ("grass_block", "moss_block") or self.get(x, 82, z) != AIR:
+                    continue
+                if noise(x // 2, z // 2) % 3 == 0:
+                    self.put(x, 82, z, "pink_petals", facing="north", flower_amount="3")
+                elif noise(x, z, 11) % 5 == 0:
+                    self.put(x, 82, z, "white_tulip")
 
     def garden_banks(self):
         # Cut the obsolete shrine platforms right through the floating rock,
@@ -444,13 +572,13 @@ class Frontline(ArenaEditor):
                     if n % 5 == 1:
                         self.put(x, 81, z, "mossy_cobblestone" if n % 3 == 0 else "fern")
 
-    def cherry(self, a, b):
+    def cherry(self, a, b, base=80):
         # A short windward fork and a longer bough lean over the clearing.
         # The trunk grows out of the existing bank, above any solid cover.
-        y = 81
-        while y <= 85 and self.get(a, y, b) not in (AIR, "fern", "short_grass", "pink_petals"):
+        y = base + 1
+        while y <= base + 5 and self.get(a, y, b) not in (AIR, "fern", "short_grass", "pink_petals"):
             y += 1
-        if (a, b) in self.road or self.get(a, 80, b) in (AIR, "water") or y > 85:
+        if (a, b) in self.road or self.get(a, base, b) in (AIR, "water") or y > base + 5:
             raise ValueError(f"Invalid tree footing at {(a, b)}, Y={y}")
         sign = 1 if a < 0 else -1
         ht = y + 5 + noise(a, b) % 3
@@ -465,6 +593,8 @@ class Frontline(ArenaEditor):
                     h = ht + dy + lift
                     if d + abs(lift - .4) * .8 < radius + noise(x, z, h) % 4 * .24 and self.get(x, h, z) == AIR:
                         self.put(x, h, z, "cherry_leaves", persistent="true", distance="7", waterlogged="false")
+        if base != 80:
+            return
         for (x, z), d in disk((a, b), 6).items():
             if (x, z) in self.road or self.get(x, 81, z) != AIR:
                 continue
@@ -607,6 +737,7 @@ def build(source, dest):
     dest.mkdir(parents=True, exist_ok=False)
     configure(source, dest)
     edit = Frontline(source)
+    edit.garden_flanks()
     edit.garden_banks()
     edit.sea()
     edit.jungle()
@@ -620,6 +751,8 @@ def build(source, dest):
     edit.grass()
     edit.pave_lane()
     plaza(edit.get, edit.put)
+    edit.sky_islands()
+    edit.finish_scenery()
     print("Changed chunks:", edit.save(dest))
     print(prepare(dest, inspect=True))
 

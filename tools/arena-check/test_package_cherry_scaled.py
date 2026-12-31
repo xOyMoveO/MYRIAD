@@ -91,6 +91,24 @@ class CherryDistributionChecks(unittest.TestCase):
             terrain.check_clear("crab ring", x + .5, 81, z + .5, .4, 3)
             self.assertNotIn(terrain.block(x, 80, z), {"prismarine_bricks", "waxed_cut_copper", "sea_lantern"})
 
+    def test_scenery_off_the_playable_shelf(self):
+        terrain = pack.Terrain(self.world)
+        for x, z in ((-120, 4), (-110, -9), (-117, -24), (121, 7), (110, 13), (117, 24)):
+            self.assertTrue(all(terrain.block(x, y, z) == "air" for y in range(100)), (x, z))
+        for island in PLAN["skyIslands"]:
+            a, y, b = island["center"]
+            self.assertGreaterEqual(y, 103)
+            radius = max(island["radii"]) + 3
+            shelf = {(x, z) for x, z in disk((a, b), radius) if terrain.block(x, y, z) not in pack.EMPTY}
+            self.assertIn((a, b), shelf)
+            nearby = [(x, z) for x, z in disk((a, b), radius + 24) if terrain.block(x, 80, z) not in pack.EMPTY]
+            for x, z in shelf:
+                self.assertTrue(all((x-u)**2 + (z-v)**2 >= 24**2 for u, v in nearby), (x, z))
+                if terrain.block(x, y, z) == "water":
+                    self.assertEqual(terrain.block(x, y-1, z), "prismarine")
+                    for dx, dz in ((0, 1), (0, -1), (-1, 0), (1, 0)):
+                        self.assertIn((x+dx, z+dz), shelf)
+
     def test_two_garden_routes(self):
         terrain = pack.Terrain(self.world)
 
@@ -146,6 +164,8 @@ class CherryDistributionChecks(unittest.TestCase):
                 "tower to pair": min(distance(tower, p) for p in pair),
                 "tower to jade": distance(tower, jade),
                 "bend to crab": distance(bend, PLAN["crab"]),
+                "fountain to jade": distance((side*138, -side*35), jade),
+                "fountain to rise": distance((side*138, -side*35), PLAN["rises"][i]),
             })
         west, east = routes
         for path in west:

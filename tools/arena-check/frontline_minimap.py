@@ -46,6 +46,7 @@ COLORS = {
     "shore": "#cdaf75",
     "sand": "#ceae79",
     "water": "#329ba1",
+    "amethyst": "#a886c7",
     "cliff": "#53636a",
     "rock": "#384a51",
     "ridge": "#35454a",
@@ -143,6 +144,12 @@ def material(block, height, route, island, wall):
         return route
     if block == "water":
         return "water"
+    if block == "lily_pad":
+        return "moss"
+    if block == "amethyst_block":
+        return "amethyst"
+    if block == "basalt":
+        return "rock"
     if "cyan" in block or "light_blue" in block:
         return "blue"
     if block.startswith("red_"):
@@ -233,6 +240,10 @@ def relief(labels, height):
         [[noise(x, z) % 11 - 5 for x in range(DX + 1)] for z in range(DZ + 1)]
     )
     grid += (light + grain + (slope - 80) * 2)[:, :, None].astype(np.int16)
+    # Push the high sky scenery back into the haze. The walkable arena
+    # stays at full contrast even at the smallest HUD size.
+    distant = height >= min(site["center"][1] for site in PLAN["skyIslands"])
+    grid[distant] = (grid[distant] * 6 + np.array([14, 30, 51]) * 4) // 10
     base = raster(grid.clip(0, 255).astype(np.uint8))
     mask = raster(land.astype(np.uint8) * 255)
     # A dark ink wash and a small relief under the coast keep floating cliffs apart from traversable land.

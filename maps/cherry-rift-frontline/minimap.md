@@ -20,7 +20,7 @@
 
 ### 双桥与八草版
 
-`WORLD` 指解包后的双桥版存档目录。使用[专用导出器](../../tools/arena-check/frontline_minimap.py)读取主世界地形与[施工坐标](../../tools/arena-check/cherry_frontline.json)。通过树冠或门楣的步道优先画脚下路面，岩脊、平台、双樱、断碑与实体外沿取自地表。亮绿叶丛对应八片战术草丛的实际方块范围。普通植被不提供同类标记。
+`WORLD` 指解包后的双桥版存档目录。使用[专用导出器](../../tools/arena-check/frontline_minimap.py)读取主世界地形与[施工坐标](../../tools/arena-check/cherry_frontline.json)。通过树冠或门楣的步道优先画脚下路面，岩脊、平台、双樱、断碑与实体外沿取自地表。亮绿叶丛对应八片战术草丛的实际方块范围。普通植被不提供同类标记。外围高处的浮岛在底图上压低亮度，和可步行的庭园、双桥区分。
 
 ```bash
 uv run tools/arena-check/frontline_minimap.py --world "$WORLD" --check
