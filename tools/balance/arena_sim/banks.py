@@ -1,4 +1,4 @@
-"""Draw the two-bank tactical plan at a uniform scale from the 'both' graph."""
+"""Draw the starfall comparison and retain the original standard plan."""
 
 import argparse
 import json
@@ -13,12 +13,14 @@ from banks_passes import CLOCK, DRAW, FIRST, REMINDER, SECOND, STATES, passages
 
 NAME = "樱隙 · 双岸"
 SOURCE = Path(__file__).with_suffix(".svg")
+STANDARD = SOURCE.with_name("standard.svg")
+STARFALL = SOURCE.with_name("banks_starfall.json")
 WIDTH, HEIGHT, SCALE = 1800, 1530, 6
 INK, TEXT, MUTED = "#101d2a", "#f2f3ee", "#b2c9d6"
 BLUE, RED = "#78c9ff", "#ff9185"
 JADE, GOLD, ORANGE = "#70e3cd", "#ffdb89", "#ffab6d"
 PASS = "#f8a8d7"
-SUPPLY, PATROL = "#f7e979", "#c3b5ff"
+SUPPLY, PATROL, METEOR = "#f7e979", "#c3b5ff", "#ffae87"
 MOBS = {
     "walker": "重装步行机",
     "scout": "侦察机",
@@ -94,6 +96,8 @@ def layout():
     p = g["nodes"]
     g.update(
         name=NAME,
+        variant="starfall",
+        eventSource=STARFALL.name,
         coordinates="x east, z south, blocks from lane centre",
         crystals=[g["path"][0], g["path"][-1]],
         objectives={"spring": g["sites"][0], "forge": g["sites"][1], "crab": g["crab"]},
@@ -109,7 +113,7 @@ def layout():
         },
         shallows=[p.index(pt) for pt in ((-28, 31), (28, 31), (0, 38))],
         roadWidths=[road_width(p[a], p[b]) for a, b in g["edges"]],
-        events=json.loads(SOURCE.with_name("banks_events.json").read_bytes()),
+        events=json.loads(STARFALL.read_bytes()),
         terrain=[],
         distances={},
     )
@@ -191,8 +195,9 @@ def symbols():
 
 
 def event_marks(events):
-    """All four possible draws share the plan. They never add a road."""
+    """Both bank variants share a card for each of patrol and meteor."""
     parts = ['<g id="bank-events">']
+    meteor = events["meteor"]
     for bank in ("north", "south"):
         parts.append(f'<g id="{bank}_patrol">')
         for side, sign in (("west", -1), ("east", 1)):
@@ -204,13 +209,27 @@ def event_marks(events):
             )
             for (x, y), (u, v) in pairwise(route):
                 # Leave the supply markers, the central arena and its label clear.
-                step = 0.15 if u == x else 0.64
+                step = (
+                    0.15
+                    if u == x
+                    else 0.58
+                    if bank == "north" and u == WIDTH // 2
+                    else 0.64
+                )
                 cx, cy = x + step * (u - x), y + step * (v - y)
                 angle = degrees(atan2(v - y, u - x))
                 parts.append(
                     f'<use xlink:href="#pulse" transform="translate({cx:.2f} {cy:.2f}) rotate({angle:.2f})"/>'
                 )
             parts.append("</g>")
+        parts.append(f'</g><g id="{bank}_meteor">')
+        for coord in meteor["sites"][bank]:
+            x, y = xy(coord)
+            side = "west" if coord[0] < 0 else "east"
+            parts.append(
+                f'<circle id="{bank}_meteor_{side}" cx="{x}" cy="{y}" r="{meteor["radius"] * SCALE}" '
+                f'fill="{METEOR}" fill-opacity="0.12" stroke="{METEOR}" stroke-width="3.5"/>'
+            )
         parts.append(f'</g><g id="{bank}_supply">')
         for coord in events["supply"]["sites"][bank]:
             x, y = xy(coord)
@@ -227,8 +246,8 @@ def render(g):
     p = [xy(point) for point in g["nodes"]]
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-labelledby="title desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">',
-        f'<title id="title">{NAME}　3v3 战术平面图</title>',
-        '<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。虚线箭头示意接应和撤退。紫色实线与黄色箱子分别标出巡灯候选路线与补给候选点。每轮只抽一种事件和一岸，东西同步。山口独立抽签，原路全程畅通。</desc>',
+        f'<title id="title">{NAME}　星落对照　3v3 战术平面图</title>',
+        '<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。虚线箭头示意接应和撤退。紫线表示巡灯路线，黄箱表示沿岸补给点，橙圈标出接应斜路上的星落范围。每轮只抽一张牌，东西同步。同组的巡灯和星落分处两岸。山口独立抽签，原路全程畅通。</desc>',
         symbols(),
         f'<rect width="{WIDTH}" height="{HEIGHT}" fill="{INK}"/>',
         '<rect x="36" y="104" width="1728" height="714" rx="20" fill="#142932"/>',
@@ -273,7 +292,11 @@ def render(g):
         )
 
     text(56, 68, NAME, 46, TEXT, "start", True)
-    text(345, 66, "万象 MYRIAD    /    3v3 战术图 · 初始路网", 24, MUTED, "start")
+    add(
+        f'<rect x="326" y="28" width="160" height="51" rx="9" fill="#422f2a" stroke="{METEOR}" stroke-width="2"/>'
+    )
+    text(406, 64, "星落对照", 29, METEOR, bold=True)
+    text(524, 66, "万象 MYRIAD    /    3v3 战术图 · 初始路网", 24, MUTED, "start")
     text(1744, 66, "主路 14 格　·　南北直道 8 格　·　支路 6 格", 24, TEXT, "end")
     text(93, 159, "北", 22, MUTED, bold=True)
     add('<path d="M93 170 L107 205 L93 198 L79 205 Z" fill="#c2d5df"/>')
@@ -289,16 +312,18 @@ def render(g):
 
     events = g["events"]
     clock, supply, patrol = events["clock"], events["supply"], events["patrol"]
+    meteor = events["meteor"]
     reveal = clock["firstReveal"]
     add('<g id="event-key">')
     add(
-        '<rect x="86" y="230" width="256" height="156" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>'
+        '<rect x="86" y="218" width="256" height="172" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>'
     )
-    text(214, 259, "候选事件　每轮抽 1 张", 22, TEXT, bold=True)
-    text(214, 290, "北岸 / 南岸 × 补给 / 巡灯", 20, MUTED)
-    text(214, 317, "四张抽完再洗，东西同步", 20, MUTED)
-    text(214, 345, f"{reveal} 秒预告，{reveal + clock['notice']} 秒生效", 19, TEXT)
-    text(214, 371, f"此后每 {clock['interval']} 秒一轮", 19, TEXT)
+    text(214, 245, "候选事件　每轮抽 1 张", 22, TEXT, bold=True)
+    text(214, 274, "北补给、南补给、巡灯、星落", 18, TEXT)
+    text(214, 300, "巡灯与星落分处两岸", 19, MUTED)
+    text(214, 325, "四张抽完再洗，东西同步", 19, MUTED)
+    text(214, 351, f"{reveal} 秒预告，{reveal + clock['notice']} 秒生效", 19, TEXT)
+    text(214, 376, f"此后每 {clock['interval']} 秒一轮", 19, TEXT)
     add(
         '<rect x="1460" y="241" width="276" height="145" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>'
     )
@@ -326,6 +351,19 @@ def render(g):
         True,
     )
     text(1513, 372, f"小地图快照保留 {patrol['display']} 秒", 20, TEXT, "start")
+    for x in (74, 1478):
+        add(
+            f'<rect x="{x}" y="641" width="256" height="146" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>'
+        )
+    dot((106, 670), 17, "none", f'stroke="{METEOR}" stroke-width="3"')
+    text(137, 678, f"星落　半径 {meteor['radius']} 格", 21, METEOR, "start", True)
+    text(202, 709, "落在所选岸的两条斜路", 19, TEXT)
+    text(202, 739, f"落地前 {meteor['approach']} 秒描圈", 20, TEXT)
+    text(202, 768, f"扬尘 {meteor['duration']} 秒，无伤害", 20, TEXT)
+    text(1606, 678, "尘幕双向遮挡视线", 21, METEOR, bold=True)
+    text(1606, 709, "隔尘无法发起锁定", 19, TEXT)
+    text(1606, 739, f"同圈或相距 {meteor['closeRange']} 格内除外", 19, TEXT)
+    text(1606, 768, "可通行、盲打，弹道不变", 19, TEXT)
     add("</g>")
 
     # Paint all road borders before the faces so junctions stay visibly open.
@@ -378,7 +416,7 @@ def render(g):
         icon("flank", p[flank])
         text(p[base][0], 427, "毁灭" if side else "守护", 27, colour, bold=True)
         arrow(p[flank], xy((15 * sign, -21)), JADE, 0.16, 0.68)
-        arrow(xy((15 * sign, -21)), p[g["sites"][0]], JADE, 0.28, 0.64)
+        arrow(xy((15 * sign, -21)), p[g["sites"][0]], JADE, 0.18, 0.48)
         arrow(xy((28 * sign, 31)), p[outer], GOLD, end=0.78)
         text(xy((sign * 70, 0))[0], 222, "北侧中野台地  +2", 21, MUTED)
         text(xy((sign * 120, 0))[0], 606, "基地高地  +2", 20, MUTED)
@@ -561,6 +599,7 @@ def export(out, update=False):
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     (out / "banks.svg").write_text(svg, encoding="utf-8")
+    (out / "standard.svg").write_bytes(STANDARD.read_bytes())
     run(
         ["rsvg-convert", "-o", str(out / "banks.png"), str(out / "banks.svg")],
         check=True,

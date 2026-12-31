@@ -1,5 +1,6 @@
 """Public event clock, alternative player routes and fixed-position patrol sightings."""
 
+import csv
 import json
 import sys
 from hashlib import sha256
@@ -16,30 +17,173 @@ from terrain import along
 from wing_options import span
 
 ROOT = Path(__file__).parent
-RULES = json.loads((ROOT / "banks_events.json").read_bytes())
+STANDARD = json.loads((ROOT / "banks_events.json").read_bytes())
+RULES = json.loads((ROOT / "banks_starfall.json").read_bytes())
 CLOCK, CARDS = RULES["clock"], RULES["draw"]["cards"]
 SUPPLY, PATROL = RULES["supply"], RULES["patrol"]
+ASSIGNMENT = RULES["draw"]["assignment"]
 TPS = CLOCK["ticksPerSecond"]
 SPEEDS = (("walk", 4.2), ("walk", 5.4), ("jump", JUMP_SPEED))
 
 
-def reveals(now, choose):
-    """Replay only the published prefix. No draw or private seed before notice."""
+def compare_rules(standard, starfall):
+    """Changing one patrol card must not silently change either shared effect."""
+    for key in ("clock", "supply", "patrol"):
+        if standard[key] != starfall[key]:
+            raise ValueError(f"event control mismatch: {key}")
+    for section, keys in (
+        (
+            "draw",
+            (
+                "selection",
+                "refill",
+                "drawAt",
+                "preselectNext",
+                "authority",
+                "independentOf",
+                "sharedBy",
+            ),
+        ),
+        ("checkpoint", ("restore", "clock", "supply", "patrol", "payout")),
+    ):
+        for key in keys:
+            if standard[section][key] != starfall[section][key]:
+                raise ValueError(f"event control mismatch: {section}.{key}")
+
+
+def standard_rows(now, seed):
+    """Keep 6aea7864's draw stream and column format for the recommended deck."""
+    rng = Random(seed)
+    cards = STANDARD["draw"]["cards"]
+    clock = STANDARD["clock"]
     pool = []
-    t = CLOCK["firstReveal"]
+    t = clock["firstReveal"]
     while t <= now:
         if not pool:
-            pool = list(CARDS)
-        card = choose(tuple(pool))
+            pool = cards.copy()
+        card = rng.choice(pool)
         pool.remove(card)
         yield {
             "reveal": t,
-            "start": t + CLOCK["notice"],
+            "start": t + clock["notice"],
             "card": card,
             "chance": 1 / (len(pool) + 1),
-            "remaining": tuple(pool or CARDS),
+            "remaining": tuple(pool or cards),
         }
-        t += CLOCK["interval"]
+        t += clock["interval"]
+
+
+def check_standard(path, seed):
+    rows = list(standard_rows(1200, seed))
+    if not path.exists():
+        csvfile(path, rows)
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        saved = list(csv.DictReader(f))
+    expected = [dict(r, chance=round(r["chance"], 5)) for r in rows]
+    if saved != [{k: str(v) for k, v in row.items()} for row in expected]:
+        raise ValueError("standard-clock.csv differs from the 6aea7864 replay")
+
+
+def deck(seed):
+    """Serializable server-side example. Card and bank draws have separate streams."""
+    return {
+        "next_reveal_tick": CLOCK["firstReveal"] * TPS,
+        "remaining_set": CARDS.copy(),
+        "assigned_banks": {},
+        "private_random_state": [seed, 0],
+        "current_card": None,
+        "current_bank": None,
+        "start_tick": None,
+    }
+
+
+def public_view(state, tick):
+    """Reconnecting reads only already published information, never a random draw."""
+    start = state["start_tick"]
+    if start is not None and tick < start - CLOCK["notice"] * TPS:
+        raise ValueError("cannot read a newer checkpoint for an earlier tick")
+    return {
+        "card_catalog": CARDS.copy(),
+        "current_card": state["current_card"],
+        "current_bank": state["current_bank"],
+        "remaining_set": state["remaining_set"].copy(),
+        "assigned_banks": state["assigned_banks"].copy(),
+        "countdown": max(0, start - tick) / TPS if start is not None else None,
+    }
+
+
+def meteor_phase(state, tick):
+    """Derive the state at restore. No replay of an impact or extension of expiry."""
+    if state["current_card"] != "meteor":
+        return None
+    age = tick - state["start_tick"]
+    if not -CLOCK["notice"] * TPS <= age < RULES["meteor"]["duration"] * TPS:
+        return None
+    if age < -RULES["meteor"]["approach"] * TPS:
+        return "notice"
+    return "approach" if age < 0 else "active"
+
+
+def reveal(state, tick, choose=None, assign=None):
+    """Advance once at the scheduled notice. The optional draws enumerate fixtures."""
+    if tick != state["next_reveal_tick"]:
+        return None
+    seed, ordinal = state["private_random_state"]
+    pool = state["remaining_set"]
+    chance = 1 / len(pool)
+    choose = choose or Random(f"{seed}/card/{ordinal}").choice
+    card = choose(tuple(pool))
+    if card not in pool:
+        raise ValueError("card unavailable")
+    banks = state["assigned_banks"]
+    bank_chance = 1
+    if card in ASSIGNMENT["fixed"]:
+        bank = ASSIGNMENT["fixed"][card]
+    else:
+        if not banks:
+            group = ordinal // len(CARDS)
+            assign = assign or Random(f"{seed}/bank/{group}").choice
+            options = tuple(ASSIGNMENT["banks"])
+            bank_chance = 1 / len(options)
+            index = options.index(assign(options))
+            other = next(c for c in ASSIGNMENT["paired"] if c != card)
+            banks.update({card: options[index], other: options[1 - index]})
+        bank = banks[card]
+
+    state["current_card"] = card
+    state["current_bank"] = bank
+    state["start_tick"] = tick + CLOCK["notice"] * TPS
+    state["private_random_state"][1] += 1
+    state["next_reveal_tick"] += CLOCK["interval"] * TPS
+    pool.remove(card)
+    reset = not pool
+    if reset:
+        pool.extend(CARDS)
+        banks.clear()
+    return {
+        "reveal": tick // TPS,
+        "start": state["start_tick"] // TPS,
+        "card": card,
+        "bank": bank,
+        "chance": chance,
+        "bankChance": bank_chance,
+        "jointChance": chance * bank_chance,
+        "remaining": tuple(pool),
+        "assigned": banks.copy(),
+        "reset": int(reset),
+    }
+
+
+def reveals(now, choose=None, assign=None, *, seed=29417):
+    """Only advance the published prefix. No preselection of a future card or bank."""
+    state = deck(seed)
+    while state["next_reveal_tick"] <= now * TPS:
+        yield reveal(state, state["next_reveal_tick"], choose, assign)
+
+
+def clock_rows(now, seed):
+    for row in reveals(now, seed=seed):
+        yield row | {k: json.dumps(row[k]) for k in ("remaining", "assigned")}
 
 
 def approach(board, start, site):
@@ -216,9 +360,12 @@ def crossings():
 def run(out):
     out.mkdir(parents=True, exist_ok=True)
     seed = 29417
-    outputs = {}
+    compare_rules(STANDARD, RULES)
+    baseline = out / "standard-clock.csv"
+    check_standard(baseline, seed)
+    outputs = {baseline.name: sha256(baseline.read_bytes()).hexdigest()}
     for name, rows in (
-        ("clock", reveals(1200, Random(seed).choice)),
+        ("clock", clock_rows(1200, seed)),
         ("supply", supplies()),
         ("double", double_claims()),
         ("patrol", patrols()),
@@ -233,6 +380,7 @@ def run(out):
             k: sha256((ROOT / k).read_bytes()).hexdigest()
             for k in (
                 "banks_events.json",
+                "banks_starfall.json",
                 "banks_event_study.py",
                 "banks_movement.py",
                 "banks_passes.py",
@@ -244,7 +392,15 @@ def run(out):
                 "wing_options.py",
             )
         },
-        "clock": "Illustrative public history through 1200 seconds, seed " + str(seed),
+        "clock": "Illustrative public histories through 1200s. Standard replays the original draw stream; starfall uses separate card and bank streams. These are examples, not paired outcomes.",
+        "decks": {
+            "standard-clock.csv": "banks_events.json",
+            "event-clock.csv": "banks_starfall.json",
+        },
+        "seed": seed,
+        "probability": "chance is card probability just before notice. bankChance is conditional on the drawn card. jointChance is their product. Only the first paired draw in each group samples a bank.",
+        "published": "remaining and assigned are the public state AFTER the draw. reset=1 refills the pool and clears the pairing; the current card and bank still apply.",
+        "history": "Standard retains the 6aea7864 deck with one patrol per shore. The starfall alternative has only one patrol. Timing, supply and patrol rules match exactly.",
         "sites": "Matched mirror starts. Reaction is seconds after notice. 15 means holding position until activation. Approach to 2-block disc on the centreline. Times from activation, wait before opening omitted. No combat or information about the opponent.",
         "swap": "Both pursue their respective near sites. Contest instead approaches the far site no later than an equally fast opponent's finish. vsStaged assumes the opponent already waited there.",
         "speed": "Times rounded up to ticks. Walk at constant speed. Jump starts at rest, base 0.10 without departure boost. Direct route estimates omit turns and collision. Double starts staged, rollingSeconds grants the best settled phase of twelve jump ticks or the same constant walk.",

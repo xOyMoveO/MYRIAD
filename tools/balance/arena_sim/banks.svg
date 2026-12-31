@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1800" height="1530" viewBox="0 0 1800 1530" role="img" aria-labelledby="title desc" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
-<title id="title">樱隙 · 双岸　3v3 战术平面图</title>
-<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。虚线箭头示意接应和撤退。紫色实线与黄色箱子分别标出巡灯候选路线与补给候选点。每轮只抽一种事件和一岸，东西同步。山口独立抽签，原路全程畅通。</desc>
+<title id="title">樱隙 · 双岸　星落对照　3v3 战术平面图</title>
+<desc id="desc">西侧守护，东侧毁灭。中路直通北泉、蟹坑和南炉。虚线箭头示意接应和撤退。紫线表示巡灯路线，黄箱表示沿岸补给点，橙圈标出接应斜路上的星落范围。每轮只抽一张牌，东西同步。同组的巡灯和星落分处两岸。山口独立抽签，原路全程畅通。</desc>
 <defs>
   <pattern id="grid" width="60" height="60" x="0" y="26" patternUnits="userSpaceOnUse">
     <path d="M0 60 V0 H60" stroke="#263a47" stroke-width="1.3" fill="none"/>
@@ -56,7 +56,9 @@
 <rect x="36" y="104" width="1728" height="714" rx="20" fill="#142932"/>
 <rect x="36" y="104" width="1728" height="714" rx="20" fill="url(#grid)" stroke="#36505d" stroke-width="2"/>
 <text x="56" y="68" font-size="46" text-anchor="start" fill="#f2f3ee" font-weight="650">樱隙 · 双岸</text>
-<text x="345" y="66" font-size="24" text-anchor="start" fill="#b2c9d6" font-weight="500">万象 MYRIAD    /    3v3 战术图 · 初始路网</text>
+<rect x="326" y="28" width="160" height="51" rx="9" fill="#422f2a" stroke="#ffae87" stroke-width="2"/>
+<text x="406" y="64" font-size="29" text-anchor="middle" fill="#ffae87" font-weight="650">星落对照</text>
+<text x="524" y="66" font-size="24" text-anchor="start" fill="#b2c9d6" font-weight="500">万象 MYRIAD    /    3v3 战术图 · 初始路网</text>
 <text x="1744" y="66" font-size="24" text-anchor="end" fill="#f2f3ee" font-weight="500">主路 14 格　·　南北直道 8 格　·　支路 6 格</text>
 <text x="93" y="159" font-size="22" text-anchor="middle" fill="#b2c9d6" font-weight="650">北</text>
 <path d="M93 170 L107 205 L93 198 L79 205 Z" fill="#c2d5df"/>
@@ -74,12 +76,13 @@
 <text x="1664" y="181" font-size="20" text-anchor="start" fill="#b2c9d6" font-weight="500">20 格</text>
 <text x="1717" y="221" font-size="20" text-anchor="end" fill="#b2c9d6" font-weight="500">高度相对主路，网格 10 格</text>
 <g id="event-key">
-<rect x="86" y="230" width="256" height="156" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>
-<text x="214" y="259" font-size="22" text-anchor="middle" fill="#f2f3ee" font-weight="650">候选事件　每轮抽 1 张</text>
-<text x="214" y="290" font-size="20" text-anchor="middle" fill="#b2c9d6" font-weight="500">北岸 / 南岸 × 补给 / 巡灯</text>
-<text x="214" y="317" font-size="20" text-anchor="middle" fill="#b2c9d6" font-weight="500">四张抽完再洗，东西同步</text>
-<text x="214" y="345" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">350 秒预告，365 秒生效</text>
-<text x="214" y="371" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">此后每 200 秒一轮</text>
+<rect x="86" y="218" width="256" height="172" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>
+<text x="214" y="245" font-size="22" text-anchor="middle" fill="#f2f3ee" font-weight="650">候选事件　每轮抽 1 张</text>
+<text x="214" y="274" font-size="18" text-anchor="middle" fill="#f2f3ee" font-weight="500">北补给、南补给、巡灯、星落</text>
+<text x="214" y="300" font-size="19" text-anchor="middle" fill="#b2c9d6" font-weight="500">巡灯与星落分处两岸</text>
+<text x="214" y="325" font-size="19" text-anchor="middle" fill="#b2c9d6" font-weight="500">四张抽完再洗，东西同步</text>
+<text x="214" y="351" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">350 秒预告，365 秒生效</text>
+<text x="214" y="376" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">此后每 200 秒一轮</text>
 <rect x="1460" y="241" width="276" height="145" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>
 <use xlink:href="#cache" x="1489" y="266" fill="#f2f3ee"/>
 <text x="1513" y="274" font-size="20" text-anchor="start" fill="#f7e979" font-weight="650">补给　14 秒内引导 5 秒</text>
@@ -89,6 +92,17 @@
 <use xlink:href="#pulse" x="1499" y="337" fill="#f2f3ee"/>
 <text x="1513" y="344" font-size="19" text-anchor="start" fill="#c3b5ff" font-weight="650">巡灯　20 秒 · 5 秒一闪</text>
 <text x="1513" y="372" font-size="20" text-anchor="start" fill="#f2f3ee" font-weight="500">小地图快照保留 2 秒</text>
+<rect x="74" y="641" width="256" height="146" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>
+<rect x="1478" y="641" width="256" height="146" rx="13" fill="#152332" stroke="#53667c" stroke-width="2"/>
+<circle cx="106" cy="670" r="17" fill="none" stroke="#ffae87" stroke-width="3"/>
+<text x="137" y="678" font-size="21" text-anchor="start" fill="#ffae87" font-weight="650">星落　半径 4 格</text>
+<text x="202" y="709" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">落在所选岸的两条斜路</text>
+<text x="202" y="739" font-size="20" text-anchor="middle" fill="#f2f3ee" font-weight="500">落地前 6 秒描圈</text>
+<text x="202" y="768" font-size="20" text-anchor="middle" fill="#f2f3ee" font-weight="500">扬尘 8 秒，无伤害</text>
+<text x="1606" y="678" font-size="21" text-anchor="middle" fill="#ffae87" font-weight="650">尘幕双向遮挡视线</text>
+<text x="1606" y="709" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">隔尘无法发起锁定</text>
+<text x="1606" y="739" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">同圈或相距 3 格内除外</text>
+<text x="1606" y="768" font-size="19" text-anchor="middle" fill="#f2f3ee" font-weight="500">可通行、盲打，弹道不变</text>
 </g>
 <g id="banks" stroke-linecap="round">
 <line x1="354" y1="506" x2="408" y2="338" stroke="#60737b" stroke-width="41" />
@@ -324,8 +338,8 @@
 <text x="120" y="427" font-size="27" text-anchor="middle" fill="#78c9ff" font-weight="650">守护</text>
 <line x1="799.92" y1="485.84" x2="805.306718166348" y2="429.2794592533456" stroke="#70e3cd" stroke-width="4" stroke-dasharray="10 6"/>
 <path d="M806.16 420.32 l-9.29 13.18 l15.93 1.52 Z" fill="#70e3cd"/>
-<line x1="835.2" y1="364.88" x2="859.8825636685872" y2="350.07046179884776" stroke="#70e3cd" stroke-width="4" stroke-dasharray="10 6"/>
-<path d="M867.60 345.44 l-16.12 0.34 l8.23 13.72 Z" fill="#70e3cd"/>
+<line x1="826.2" y1="370.28" x2="845.4825636685871" y2="358.71046179884775" stroke="#70e3cd" stroke-width="4" stroke-dasharray="10 6"/>
+<path d="M853.20 354.08 l-16.12 0.34 l8.23 13.72 Z" fill="#70e3cd"/>
 <line x1="715.44" y1="669.68" x2="629.7226223175612" y2="554.1478822541042" stroke="#ffdb89" stroke-width="4" stroke-dasharray="10 6"/>
 <path d="M624.36 546.92 l1.92 16.01 l12.85 -9.53 Z" fill="#ffdb89"/>
 <text x="480" y="222" font-size="21" text-anchor="middle" fill="#b2c9d6" font-weight="500">北侧中野台地  +2</text>
@@ -344,8 +358,8 @@
 <text x="1680" y="427" font-size="27" text-anchor="middle" fill="#ff9185" font-weight="650">毁灭</text>
 <line x1="1000.08" y1="485.84" x2="994.693281833652" y2="429.2794592533456" stroke="#70e3cd" stroke-width="4" stroke-dasharray="10 6"/>
 <path d="M993.84 420.32 l-6.64 14.70 l15.93 -1.52 Z" fill="#70e3cd"/>
-<line x1="964.8" y1="364.88" x2="940.1174363314128" y2="350.07046179884776" stroke="#70e3cd" stroke-width="4" stroke-dasharray="10 6"/>
-<path d="M932.40 345.44 l7.89 14.06 l8.23 -13.72 Z" fill="#70e3cd"/>
+<line x1="973.8" y1="370.28" x2="954.5174363314129" y2="358.71046179884775" stroke="#70e3cd" stroke-width="4" stroke-dasharray="10 6"/>
+<path d="M946.80 354.08 l7.89 14.06 l8.23 -13.72 Z" fill="#70e3cd"/>
 <line x1="1084.56" y1="669.68" x2="1170.277377682439" y2="554.1478822541042" stroke="#ffdb89" stroke-width="4" stroke-dasharray="10 6"/>
 <path d="M1175.64 546.92 l-14.77 6.48 l12.85 9.53 Z" fill="#ffdb89"/>
 <text x="1320" y="222" font-size="21" text-anchor="middle" fill="#b2c9d6" font-weight="500">北侧中野台地  +2</text>
@@ -384,13 +398,16 @@
 <g id="north_patrol_west">
 <polyline points="570,326 720,326 900,326" stroke="#c3b5ff" stroke-width="4" fill="none"/>
 <use xlink:href="#pulse" transform="translate(666.00 326.00) rotate(0.00)"/>
-<use xlink:href="#pulse" transform="translate(835.20 326.00) rotate(0.00)"/>
+<use xlink:href="#pulse" transform="translate(824.40 326.00) rotate(0.00)"/>
 </g>
 <g id="north_patrol_east">
 <polyline points="1230,326 1080,326 900,326" stroke="#c3b5ff" stroke-width="4" fill="none"/>
 <use xlink:href="#pulse" transform="translate(1134.00 326.00) rotate(180.00)"/>
-<use xlink:href="#pulse" transform="translate(964.80 326.00) rotate(180.00)"/>
+<use xlink:href="#pulse" transform="translate(975.60 326.00) rotate(180.00)"/>
 </g>
+</g><g id="north_meteor">
+<circle id="north_meteor_west" cx="840" cy="356" r="24" fill="#ffae87" fill-opacity="0.12" stroke="#ffae87" stroke-width="3.5"/>
+<circle id="north_meteor_east" cx="960" cy="356" r="24" fill="#ffae87" fill-opacity="0.12" stroke="#ffae87" stroke-width="3.5"/>
 </g><g id="north_supply">
 <use id="north_supply_west" xlink:href="#cache" x="792" y="326"/>
 <use id="north_supply_east" xlink:href="#cache" x="1008" y="326"/>
@@ -408,6 +425,9 @@
 <use xlink:href="#pulse" transform="translate(960.48 692.00) rotate(180.00)"/>
 <use xlink:href="#pulse" transform="translate(900.00 698.30) rotate(90.00)"/>
 </g>
+</g><g id="south_meteor">
+<circle id="south_meteor_west" cx="840" cy="656" r="24" fill="#ffae87" fill-opacity="0.12" stroke="#ffae87" stroke-width="3.5"/>
+<circle id="south_meteor_east" cx="960" cy="656" r="24" fill="#ffae87" fill-opacity="0.12" stroke="#ffae87" stroke-width="3.5"/>
 </g><g id="south_supply">
 <use id="south_supply_west" xlink:href="#cache" x="792" y="692"/>
 <use id="south_supply_east" xlink:href="#cache" x="1008" y="692"/>

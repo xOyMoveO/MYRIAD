@@ -4,7 +4,9 @@
 
 [樱隙 · 双岸](../../../docs/design/cherry-banks.md) · [图和路线核对](#双岸设计核对) · [早期翡翠兽北移原型](fork.svg)
 
-![双岸与山口开放顺序](banks.svg)
+![常规双岸与山口开放顺序](standard.svg)
+
+[星落对照图](banks.svg) · [同一地图两套事件的差别](#常规事件与星落对照)
 
 ## 复跑
 
@@ -233,9 +235,28 @@ python -B "$lab/banks_event_study.py" "$out/banks"
 
 - [路网选择](wing_options.py)输出各起点的 `options.csv`、按条件归纳的 `summary.csv` 和沿兵线改变共享中心的 `overlap.csv`。独立枚举清野速度、反应延迟和步速，不能将条件比例当作真人概率。同场双方条件相同。站上目标、进入射程、留足一次动作和清掉目标分开计算。
 - [中央潮桥](event_routes.py)是被放弃的对照，比较常开、常闭、固定、随机预告、随机无预告和记得本轮开始时刻。关桥时已上桥者可以双向走出。公开策略只读取当时已知信息。`counterAction` 额外知道对手条件，作为理想上界。离开目标改打另一边不视为必然安全。
-- [俯视图](banks.py)默认核对仓库 SVG 与重建结果，写出 `banks.json`、`banks.svg` 和 `banks.png`。主动改图后加 `--update` 才重写源图。大图为初始状态，下方四个缩略图分别画出初始、首开北、首开南与全开。图上的活动圈和场地边界用途不同。
+- [俯视图](banks.py)保留常规底图 `standard.svg`，默认核对星落对照 SVG 与重建结果，写出 `banks.json`、`banks.svg` 和 `banks.png`。主动改图后加 `--update` 才重写源图。大图为初始状态，下方四个缩略图分别画出初始、首开北、首开南与全开。图上的活动圈和场地边界用途不同。
 - `passes.csv` 分开记录四种公开路况下的接应和撤退距离。即使道路相通，塔边绕行、地形高差和射线仍有额外成本。[行程表](banks_trips.py)输出 `trips.csv`、`aid.csv` 和 `trips-plan.json`。比较无干扰的首代点接触清理、第一波南炉能影响哪波兵和最短回线耗时。
 - [六席行程](banks_budget.py)以 900 秒为分析窗口，比较 2 种蟹钟、3 种争夺方式、2 种山口顺序和 3 档清理能力。每组分别使用整组出发与按空档选路两种条件。`budget.csv`、`budget-flex.csv` 为两套汇总，`-roles` 和 `-events` 文件保留分工与行程。角色表里的主路秒数不含待命，合并时先加回 `idle` 再按存活且离开基地的席秒计占比。`budget-choices.csv` 给出每次可选时间、往返与留线收益。`busy` 和 `late` 是事先判定冲突或迟到而未出发的候选，`cut` 只计窗口内的部分。旧时钟也给同样的预告，用来隔离出生与清理时间。见[时间分布的适用范围](../../../docs/design/cherry-banks.md#玩家时间可能分布在哪里)。
 - [玩家移动](banks_movement.py)按普通方块、20 刻每秒的水平和垂直递推，分开计算步行、疾跑、持续跑跳与按移速属性切换。无须下载或启动游戏。已有对应 26.3 客户端文件时，可追加 `--client` 和其路径比对已检视二进制的摘要。此选项不会运行该文件。方法与行号见 `movement-plan.json`。到达先取实际越界的整刻，另报首次落地。当前 AI 的走廊和撤退约束不在此计算内。
 - [跑跳路线复核](banks_sprint.py)输出 `sprint-trips.csv`、`sprint-aid.csv` 和 `sprint-passes.csv`，以停步后再起跑、转弯不损速为假设。另用 5 种输入与加速组合复算上述 72 组行程，得到 `sprint-budget.csv` 和 `sprint-roles.csv`。六席均使用同一移动设定。`jump` 为疾跑并按住空格，`sprint` 为贴地疾跑，`auto` 只在速度判定适合跑跳时按跳。只有 `departure=1` 模拟首次离开基地时的加速。
-- [独立事件](banks_events.json)和山口使用各自的抽取与公开时钟。[事件观察](banks_event_study.py)输出一次示例揭晓序列、四种起点至两箱的最短路、同席连续取物的时间下界、巡灯五次扫描及逆向穿行反例。公告前不读下次结果。事件检验只比较可选行动及反制时机，未把限时收益或额外移动叠到 900 秒表上。
+- [常规事件](banks_events.json)及[星落对照](banks_starfall.json)均与山口独立。[事件观察](banks_event_study.py)输出一次示例揭晓序列、四种起点至两箱的最短路、同席连续取物的时间下界、巡灯五次扫描及逆向穿行反例。公告前不读下次结果。事件检验只比较可选行动及反制时机，未把限时收益或额外移动叠到 900 秒表上。
+
+## 常规事件与星落对照
+
+保留常规双岸的[四张事件牌](banks_events.json)和[战术图](standard.svg)。[星落牌组](banks_starfall.json)仅供二维对照，抽签时钟和补给总量不变，原来的两张巡灯换成一次巡灯和一次星落。两份图的坐标、比例与永久通路一致。先按[双岸设计核对](#双岸设计核对)生成地图与常规行程，再从仓库根目录串行生成对照表。命令不需要启动 Minecraft 或编译模组。
+
+```sh
+lab=tools/balance/arena_sim
+banks=outputs/matches/assignment/banks
+nice -n 18 python -B "$lab/banks_event_study.py" "$banks"
+nice -n 18 python -B "$lab/banks_cadence.py" "$banks"
+nice -n 18 python -B "$lab/banks_impact.py" "$banks"
+nice -n 18 python -B "$lab/banks_encounters.py" "$banks"
+```
+
+- `standard-clock.csv` 复核常规牌序。`event-clock.csv` 为星落对照的公开记录。牌和岸独立抽取的示例不能直接当作同一随机轨迹的配对胜负。`chance` 只表示本轮从余牌里抽到这张的条件概率，`jointChance` 再计入当轮分岸。各组的最后一张可能完全可知。
+- [事件时钟](banks_cadence.py)输出 `cadence-*`。保持原版为 `legacy`，等概率替换为 `free`，额外插入为 `extra`，第三轮保底为 `by3`。先以 20 刻每秒取整，再合并重叠区间。预告、可领取、扫描提示、实际落尘分别计算。旧档仅提供局长，不能把一处仍活着的目标等同于有玩家在交手。
+- [星落与视线](banks_impact.py)输出 `impact-*`。区间左闭右开，半径和贴近距离取事件表。只模拟多出的视线限制。路线对照中的绕行是玩家自选的无尘路线。撤退例只取前 16 格，超出假定射程、贴近和出手受阻分别计时。
+- [交会窗口](banks_encounters.py)输出 `encounter-*`。使用实际被安排的行程，不把待命者放进事件区。`scheduled` 为原时点，`sweep` 为同一批行程改变时相，不当作独立新局。单个时点和岸的巡灯边际权重在常规组为 1/4，在对照组为 1/8。对照组的星落权重为 1/8。折算只用于比较两套牌提供机会的频度。
+- 每个批次的 `*-plan.json` 列出代码和数据指纹。比较结果与规则说明见[双岸事件评估](../../../docs/design/cherry-banks.md#为什么先保留两次巡灯)。各表没有改写前期分工与时间预算，也不进入正式角色、导航或战斗系统。

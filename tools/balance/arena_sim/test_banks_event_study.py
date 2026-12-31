@@ -1,20 +1,23 @@
 """Counterexamples for mirror sites, exclusive deadlines and pulse-only scouting."""
 
+import json
 import unittest
 from itertools import pairwise, permutations
-from math import dist
+from math import dist, prod
 
 from banks_event_study import (
     CARDS,
     PATROL,
     SUPPLY,
     brushes,
+    clock_rows,
     crossings,
     double_claims,
     lamps,
     patrols,
     reveals,
     snapshot,
+    standard_rows,
     supplies,
     travel,
 )
@@ -22,22 +25,93 @@ from banks_passes import geometry, phase
 
 
 class PublicEvents(unittest.TestCase):
+    def test_legacy_stream_is_reproducible_and_timing_matches(self):
+        rows = list(standard_rows(1200, 29417))
+        self.assertEqual(
+            [r["card"] for r in rows],
+            [
+                "north_supply",
+                "north_patrol",
+                "south_supply",
+                "south_patrol",
+                "north_supply",
+            ],
+        )
+        self.assertEqual(
+            rows[3]["remaining"],
+            ("north_supply", "south_supply", "north_patrol", "south_patrol"),
+        )
+        self.assertEqual(list(standard_rows(749.99, 29417)), rows[:2])
+        for standard, alternate in zip(rows, clock_rows(1200, 29417), strict=True):
+            for key in ("start", "reveal", "chance"):
+                self.assertEqual(standard[key], alternate[key])
+
     def test_no_draw_until_revealed_and_no_hidden_suffix(self):
-        self.assertEqual(list(reveals(349.99, self.fail)), [])
+        self.assertEqual(list(reveals(349.99, self.fail, self.fail)), [])
         seen = set()
         for ordering in permutations(CARDS):
-            deck = iter(ordering)
-            rows = list(reveals(950, lambda pool, deck=deck: next(deck)))
-            self.assertEqual([r["start"] for r in rows], [365, 565, 765, 965])
-            self.assertEqual([r["chance"] for r in rows], [1 / 4, 1 / 3, 1 / 2, 1])
-            self.assertEqual(rows[-1]["remaining"], tuple(CARDS))
-            # Replaying a shorter prefix cannot depend on any future draw.
-            prefix = iter(ordering[:2])
-            self.assertEqual(
-                list(reveals(749, lambda pool, prefix=prefix: next(prefix))), rows[:2]
-            )
-            seen.add(tuple(r["card"] for r in rows))
-        self.assertEqual(len(seen), 24)
+            for bank in ("north", "south"):
+
+                def replay(n, order=ordering, bank=bank):
+                    picks = iter(order[:n])
+                    paired = any(c in ("patrol", "meteor") for c in order[:n])
+                    shores = iter([bank] if paired else [])
+
+                    def allocate(pool):
+                        self.assertEqual(pool, ("north", "south"))
+                        return next(shores)
+
+                    return list(
+                        reveals(349.99 + n * 200, lambda _: next(picks), allocate)
+                    )
+
+                rows = replay(4)
+                self.assertEqual([r["start"] for r in rows], [365, 565, 765, 965])
+                self.assertEqual([r["chance"] for r in rows], [1 / 4, 1 / 3, 1 / 2, 1])
+                self.assertAlmostEqual(prod(r["jointChance"] for r in rows), 1 / 48)
+                self.assertEqual(rows[-1]["remaining"], tuple(CARDS))
+                self.assertEqual(rows[-1]["assigned"], {})
+                self.assertCountEqual([r["bank"] for r in rows], ["north", "south"] * 2)
+                picked = [r for r in rows if r["card"] in ("patrol", "meteor")]
+                self.assertEqual([r["bankChance"] for r in picked], [0.5, 1])
+                self.assertEqual(picked[0]["bank"], bank)
+                self.assertNotEqual(picked[0]["bank"], picked[1]["bank"])
+                for i, row in enumerate(rows):
+                    self.assertEqual(replay(i), rows[:i])
+                    if i < 3:
+                        self.assertEqual(
+                            row["remaining"],
+                            tuple(c for c in CARDS if c not in ordering[: i + 1]),
+                        )
+                        known = (
+                            {r["card"]: r["bank"] for r in picked}
+                            if picked[0]["reveal"] <= row["reveal"]
+                            else {}
+                        )
+                        self.assertEqual(row["assigned"], known)
+                seen.add(tuple((r["card"], r["bank"]) for r in rows))
+        self.assertEqual(len(seen), 48)
+
+    def test_published_example_does_not_include_the_rng(self):
+        rows = list(clock_rows(1200, 29417))
+        self.assertEqual(
+            [(r["card"], r["bank"]) for r in rows],
+            [
+                ("south_supply", "south"),
+                ("patrol", "north"),
+                ("north_supply", "north"),
+                ("meteor", "south"),
+                ("meteor", "south"),
+            ],
+        )
+        self.assertEqual([r["jointChance"] for r in rows], [0.25, 1 / 6, 0.5, 1, 0.125])
+        self.assertEqual(json.loads(rows[0]["assigned"]), {})
+        self.assertEqual(
+            json.loads(rows[1]["assigned"]), {"patrol": "north", "meteor": "south"}
+        )
+        self.assertEqual(json.loads(rows[3]["remaining"]), CARDS)
+        self.assertEqual(json.loads(rows[3]["assigned"]), {})
+        self.assertFalse(any("seed" in k or "private" in k for k in rows[0]))
 
     def test_intervention_exchange_and_delayed_departure(self):
         rows = list(supplies())

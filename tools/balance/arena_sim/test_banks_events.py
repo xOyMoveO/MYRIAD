@@ -4,9 +4,16 @@ import json
 import unittest
 from itertools import product
 from pathlib import Path
-from random import Random
 
-from banks_event_study import reveals, snapshot
+from banks_event_study import (
+    compare_rules,
+    deck,
+    meteor_phase,
+    public_view,
+    reveal,
+    reveals,
+    snapshot,
+)
 
 
 def load(name):
@@ -14,7 +21,8 @@ def load(name):
 
 
 RULES = load("banks_rules.json")
-EVENTS = load("banks_events.json")
+STANDARD = load("banks_events.json")
+EVENTS = load("banks_starfall.json")
 CLOCK, DRAW = EVENTS["clock"], EVENTS["draw"]
 BOX, LIGHT = EVENTS["supply"], EVENTS["patrol"]
 TPS = CLOCK["ticksPerSecond"]
@@ -22,32 +30,6 @@ TPS = CLOCK["ticksPerSecond"]
 
 def restore(state):
     return json.loads(json.dumps(state))
-
-
-def deck():
-    return {
-        "next_reveal_tick": CLOCK["firstReveal"] * TPS,
-        "remaining_set": DRAW["cards"][:],
-        "private_random_state": [3721, 0],
-        "current_card": None,
-        "start_tick": None,
-    }
-
-
-def reveal(state, tick, pick=None):
-    # The test double uses a private seed and draw counter. No future card is stored.
-    if tick != state["next_reveal_tick"]:
-        return
-    pool = state["remaining_set"]
-    seed, count = state["private_random_state"]
-    if pick is None:
-        pick = Random(f"{seed}/{count}").randrange(len(pool))
-    state["current_card"] = pool.pop(pick)
-    state["private_random_state"][1] += 1
-    state["start_tick"] = tick + CLOCK["notice"] * TPS
-    state["next_reveal_tick"] += CLOCK["interval"] * TPS
-    if not pool:
-        state["remaining_set"] = DRAW["cards"][:]
 
 
 def site():
@@ -99,6 +81,20 @@ def interact(state, tick, distances, requests=(), status=None, maxed=()):
 
 
 class BanksEvents(unittest.TestCase):
+    def test_recommended_deck_keeps_both_patrols_and_shared_rules(self):
+        self.assertEqual(
+            STANDARD["draw"]["cards"],
+            ["north_supply", "south_supply", "north_patrol", "south_patrol"],
+        )
+        self.assertNotIn("meteor", STANDARD)
+        compare_rules(STANDARD, EVENTS)
+        for key in ("clock", "supply", "patrol"):
+            self.assertEqual(STANDARD[key], EVENTS[key])
+            altered = restore(EVENTS)
+            altered[key]["changed"] = True
+            with self.assertRaisesRegex(ValueError, key):
+                compare_rules(STANDARD, altered)
+
     def test_independent_schedule_can_overlap_later_respawns(self):
         self.assertEqual((CLOCK["firstReveal"], CLOCK["notice"], TPS), (350, 15, 20))
         self.assertEqual(CLOCK["interval"], RULES["lane"]["interval"] * 5)
@@ -127,16 +123,14 @@ class BanksEvents(unittest.TestCase):
         self.assertNotIn("private_random_state", DRAW["public"])
         self.assertEqual(DRAW["selection"], "uniform_without_replacement")
         self.assertEqual(
-            set(DRAW["cards"]),
-            {
-                f"{shore}_{kind}"
-                for shore in ("north", "south")
-                for kind in ("supply", "patrol")
-            },
+            DRAW["cards"], ["north_supply", "south_supply", "patrol", "meteor"]
         )
-        state = deck()
+        state = deck(3721)
         self.assertEqual(set(state), set(EVENTS["checkpoint"]["draw"]))
         before = restore(state)
+        self.assertEqual(set(public_view(state, 0)), set(DRAW["public"]))
+        self.assertEqual(public_view(state, 0)["assigned_banks"], {})
+        self.assertEqual(public_view(state, 0), public_view(deck(99999), 0))
         tick = state["next_reveal_tick"]
         reveal(state, tick - 1)
         self.assertEqual(before, state)
@@ -149,6 +143,103 @@ class BanksEvents(unittest.TestCase):
                 reveal(d, d["next_reveal_tick"])
             self.assertEqual(after, state)
 
+    def test_reconnect_between_assignments_and_after_refill(self):
+        state = deck(3721)
+
+        def card(key, assign=None):
+            return reveal(state, state["next_reveal_tick"], lambda _: key, assign)
+
+        card("patrol", lambda _: "south")
+        saved = restore(state)
+        instant = state["start_tick"] - TPS
+        view = public_view(saved, instant)
+        self.assertEqual(view["countdown"], 1)
+        self.assertEqual(view["assigned_banks"], {"meteor": "north", "patrol": "south"})
+        self.assertEqual(
+            view["remaining_set"], ["north_supply", "south_supply", "meteor"]
+        )
+        self.assertIsNone(meteor_phase(saved, instant))
+        self.assertIsNone(reveal(saved, instant, self.fail, self.fail))
+        view["assigned_banks"].clear()
+        view["remaining_set"].clear()
+        self.assertEqual(saved, state)
+        with self.assertRaises(ValueError):
+            public_view(saved, 349 * TPS)
+        state = saved
+        card("north_supply", self.fail)
+        card("south_supply", self.fail)
+        row = card("meteor", self.fail)
+        self.assertEqual(row["jointChance"], 1)
+        start = state["start_tick"]
+        state = restore(state)
+        self.assertEqual(state["current_bank"], "north")
+        self.assertEqual(state["remaining_set"], DRAW["cards"])
+        self.assertEqual(state["assigned_banks"], {})
+        for offset, status in (
+            (-301, None),
+            (-300, "notice"),
+            (-121, "notice"),
+            (-120, "approach"),
+            (-1, "approach"),
+            (0, "active"),
+            (159, "active"),
+            (160, None),
+        ):
+            resume = restore(state)
+            self.assertEqual(meteor_phase(resume, start + offset), status)
+            self.assertIsNone(reveal(resume, start + offset, self.fail, self.fail))
+            self.assertEqual(resume, state)
+        next_row = card("meteor", lambda _: "north")
+        self.assertEqual(next_row["jointChance"], 1 / 8)
+        self.assertEqual(next_row["assigned"], {"meteor": "north", "patrol": "south"})
+
+    def test_meteor_does_not_override_normal_target_rules(self):
+        m = EVENTS["meteor"]
+        self.assertEqual(
+            (m["approach"], m["duration"], m["radius"], m["closeRange"]), (6, 8, 4, 3)
+        )
+        for sign, bank in ((-1, "north"), (1, "south")):
+            self.assertEqual(m["sites"][bank], [[-10, 25 * sign], [10, 25 * sign]])
+            self.assertNotEqual(m["sites"][bank], BOX["sites"][bank])
+        self.assertEqual(m["shape"], "closed_xz_disc")
+        self.assertEqual(m["segment"], "intersects_interior_of_either_disc")
+        self.assertEqual(m["targets"], "opposing_heroes_same_combat_space")
+        self.assertCountEqual(
+            m["effects"], ["block_direct_sight", "block_new_target_lock"]
+        )
+        self.assertCountEqual(
+            m["exceptions"],
+            [
+                "xz_distance_at_most_closeRange",
+                "both_in_same_closed_disc",
+                "tangent_only",
+            ],
+        )
+        self.assertCountEqual(
+            m["baseRulesRemain"], ["brush", "walls", "invisibility", "death"]
+        )
+        self.assertCountEqual(
+            m["unchanged"],
+            [
+                "allies",
+                "healing",
+                "untargeted_attacks",
+                "existing_projectiles",
+                "ongoing_channels",
+                "minions",
+                "structures",
+                "monsters",
+            ],
+        )
+        for key in (
+            "sharedSightRestoresLock",
+            "damage",
+            "control",
+            "blocksMovement",
+            "reward",
+        ):
+            self.assertFalse(m[key])
+
     def test_equal_weight_five_draws_supply_budget(self):
         self.assertEqual((BOX["gold"], BOX["xp"]), (42, 84))
         self.assertFalse(
@@ -159,10 +250,10 @@ class BanksEvents(unittest.TestCase):
         )
         payouts = []
         for choices in product(range(4), range(3), range(2), range(1), range(4)):
-            state = deck()
+            state = deck(3721)
             cards = []
             for pick in choices:
-                reveal(state, state["next_reveal_tick"], pick)
+                reveal(state, state["next_reveal_tick"], lambda pool, p=pick: pool[p])
                 cards.append(state["current_card"])
             self.assertCountEqual(cards[:4], DRAW["cards"])
             picks = iter(choices)

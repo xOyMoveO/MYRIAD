@@ -8,7 +8,7 @@ from math import dist, sqrt
 from xml.etree import ElementTree
 
 from access import geometry
-from banks import SCALE, SOURCE, clearance, layout, render, xy
+from banks import SCALE, SOURCE, STANDARD, clearance, layout, render, xy
 from banks_passes import forecast, phase
 from banks_passes import geometry as active_geometry
 from terrain import segment
@@ -189,14 +189,22 @@ class Banks(unittest.TestCase):
             self.assertEqual(int(line.get("stroke-width")), width * SCALE)
 
     def test_independent_deck_uses_only_existing_roads(self):
-        rules = json.loads(SOURCE.with_name("banks_events.json").read_bytes())
+        rules = json.loads(SOURCE.with_name("banks_starfall.json").read_bytes())
         self.assertEqual(self.g["events"], rules)
         self.assertIn("passes", rules["draw"]["independentOf"])
         self.assertEqual(rules["draw"]["selection"], "uniform_without_replacement")
         root = ElementTree.fromstring(render(self.g))
         marks = root.find(".//*[@id='bank-events']")
+        assign = rules["draw"]["assignment"]
         self.assertCountEqual(
-            [group.get("id") for group in marks], rules["draw"]["cards"]
+            rules["draw"]["cards"], [*assign["fixed"], *assign["paired"]]
+        )
+        self.assertEqual(assign["second"], "opposite_bank")
+        directional = [
+            f"{bank}_{card}" for bank in assign["banks"] for card in assign["paired"]
+        ]
+        self.assertCountEqual(
+            [group.get("id") for group in marks], [*assign["fixed"], *directional]
         )
         fixed = {frozenset((self.p[a], self.p[b])) for a, b in self.g["edges"]}
         for bank, destination in (("north", "spring"), ("south", "forge")):
@@ -220,3 +228,65 @@ class Banks(unittest.TestCase):
                 )
                 marker = marks.find(f".//*[@id='{bank}_supply_{side}']")
                 self.assertEqual((int(marker.get("x")), int(marker.get("y"))), xy(site))
+
+    def test_standard_and_starfall_share_roads_but_use_separate_decks(self):
+        base = json.loads(SOURCE.with_name("banks_events.json").read_bytes())
+        self.assertEqual(
+            base["draw"]["cards"],
+            ["north_supply", "south_supply", "north_patrol", "south_patrol"],
+        )
+        self.assertNotIn("meteor", base)
+        self.assertEqual(self.g["variant"], "starfall")
+        self.assertEqual(self.g["eventSource"], "banks_starfall.json")
+        old = STANDARD.read_text(encoding="utf-8")
+        new = render(self.g)
+        self.assertNotIn("星落", old)
+        self.assertIn("星落对照", new)
+        for group in ("roads", "passes"):
+            old_part, new_part = (
+                ElementTree.fromstring(svg).find(f".//*[@id='{group}']")
+                for svg in (old, new)
+            )
+            self.assertEqual(
+                ElementTree.tostring(old_part), ElementTree.tostring(new_part)
+            )
+
+    def test_dust_covers_the_diagonal_but_spares_sightlines_along_main_routes(self):
+        meteor = self.g["events"]["meteor"]
+        supply = self.g["events"]["supply"]
+        self.assertEqual((meteor["radius"], supply["radius"]), (4, 2))
+        root = ElementTree.fromstring(render(self.g))
+        radius = meteor["radius"]
+        for bank, wing, shore in (("north", -1, -30), ("south", 1, 31)):
+            z = wing * 25
+            self.assertEqual(meteor["sites"][bank], [[-10, z], [10, z]])
+            self.assertEqual(supply["sites"][bank], [[-18, shore], [18, shore]])
+            for side, sign in (("west", -1), ("east", 1)):
+                x = sign * 10
+                site = (x, z)
+                ring = root.find(f".//*[@id='{bank}_meteor_{side}']")
+                self.assertEqual((int(ring.get("cx")), int(ring.get("cy"))), xy(site))
+                self.assertEqual(int(ring.get("r")), SCALE * radius)
+                # One transect of a six-block diagonal is fully covered. The
+                # eight-block spine, lane and shoreline centreline remain clear.
+                d = segment(site, (15 * sign, 21 * wing), (0, shore))
+                self.assertLess(d + 3, radius)
+                self.assertGreater(abs(x) - 4, radius)
+                self.assertGreater(abs(z) - 7, radius)
+                self.assertGreater(abs(z - shore), radius)
+                for box in supply["sites"][bank]:
+                    self.assertGreater(dist(site, box), radius + supply["radius"])
+                for r in self.g["terrain"]:
+                    dx = max(0, abs(x - r["x"]) - r["width"] / 2)
+                    dz = max(0, abs(z - r["z"]) - r["depth"] / 2)
+                    self.assertGreater(dist((0, 0), (dx, dz)), radius)
+                for edge in self.g["passes"]["states"]["both"]["add"]:
+                    a, b = self.p[edge["from"]], self.p[edge["to"]]
+                    self.assertGreater(
+                        segment(site, a, b), radius + self.g["passes"]["roadWidth"] / 2
+                    )
+                for name, node in self.g["objectives"].items():
+                    self.assertGreater(
+                        dist(site, self.p[node]),
+                        radius + self.g["arenaRadius"][name],
+                    )
