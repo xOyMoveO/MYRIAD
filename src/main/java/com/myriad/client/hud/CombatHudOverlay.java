@@ -81,8 +81,7 @@ public final class CombatHudOverlay {
     private static Layout drawCurrent(GuiGraphicsExtractor gui, Font font) {
         Panel panel = activePanel(gui.guiWidth(), gui.guiHeight());
         if (panel == null) {
-            if (LuoxiaPoseClient.early() && !Minecraft.getInstance().gui.hud.isHidden())
-                gui.centeredText(font, label("bow_early"), gui.guiWidth() / 2, gui.guiHeight() / 2 + 20, AMBER);
+            if (!Minecraft.getInstance().gui.hud.isHidden()) drawLuoxiaReticle(gui, font);
             return null;
         }
         Layout layout = panel.layout();
@@ -95,9 +94,66 @@ public final class CombatHudOverlay {
         QinuoHud.draw(gui,font);
         TwinHud.drawSwap(gui, font, layout);
         TwinHud.draw(gui,font);
-        if (!RespawnSpectatorView.isActive()) drawBlinkLanding(gui, panel.state());
+        if (!RespawnSpectatorView.isActive()) {
+            drawBlinkLanding(gui, panel.state());
+            if (!Minecraft.getInstance().gui.hud.isHidden()) drawLuoxiaReticle(gui, font);
+        }
         if("shuo".equals(ClientDataHolder.characterId())) drawEclipse(gui,font,layout.bounds());
         return layout;
+    }
+
+    private static void drawLuoxiaReticle(GuiGraphicsExtractor gui, Font font) {
+        var mc = Minecraft.getInstance();
+        int cx = gui.guiWidth() / 2;
+        int cy = gui.guiHeight() / 2;
+        if (mc.player != null && mc.gui.screen() == null && ClientDataHolder.modEnabled()
+                && "luoxia".equals(ClientDataHolder.characterId())
+                && mc.player.getMainHandItem().is(com.myriad.registry.ModItems.GUIXIA_BOW.get())) {
+            var pose = LuoxiaPoseClient.pose(mc.player);
+            boolean drawing = pose != null && pose.phase() == com.myriad.network.payload.LuoxiaBowPosePayload.Phase.DRAW;
+            boolean instant = !drawing && LuoxiaPoseClient.hasInstantSweetSpot(mc.player);
+            if (drawing) {
+                float work = LuoxiaPoseClient.drawWork(mc.player);
+                float max = Math.max(1f, pose.maximum());
+                float ratio = Math.clamp(work / max, 0f, 1f);
+                boolean sweet = pose.sweetSpot();
+                boolean releasable = work + 1e-4f >= pose.minimum();
+                int barW = 32;
+                int barH = 2;
+                int bx = cx - barW / 2;
+                int by = cy + 11;
+                gui.fill(bx - 1, by - 1, bx + barW + 1, by + barH + 1, 0x99091318);
+                int fillColor = sweet ? 0xFFFFC65D : releasable ? 0xFFE0A45A : 0xFFB8D4DA;
+                int fillW = Math.round(barW * ratio);
+                if (fillW > 0) gui.fill(bx, by, bx + fillW, by + barH, fillColor);
+                if (pose.maximum() > pose.minimum() + 1e-4f) {
+                    int minX = bx + Math.round(barW * Math.clamp(pose.minimum() / max, 0f, 1f));
+                    gui.fill(minX, by - 1, minX + 1, by + barH + 1, 0xE0FFF2CB);
+                }
+                if (sweet) {
+                    boolean reduced = com.myriad.client.LobbyClient.reducedMotion();
+                    int edge = reduced ? 0xD8FFC65D : 0xFFFF765B;
+                    int core = reduced ? 0xE8FFF2CB : 0xFFFFF2CB;
+                    gui.fill(bx - 1, by - 1, bx + barW + 1, by, edge);
+                    gui.fill(bx - 1, by + barH, bx + barW + 1, by + barH + 1, edge);
+                    for (int side : new int[]{-1, 1}) {
+                        int x = cx + side * 8;
+                        gui.fill(x, cy - 3, x + 1, cy + 4, core);
+                        gui.fill(x - side, cy - 3, x - side + 1, cy - 2, edge);
+                        gui.fill(x - side, cy + 3, x - side + 1, cy + 4, edge);
+                    }
+                }
+            } else if (instant) {
+                int bx = cx - 6;
+                int by = cy + 11;
+                gui.fill(bx - 1, by - 1, bx + 13, by + 3, 0x99091318);
+                gui.fill(bx, by, bx + 12, by + 2, 0xFFFFC65D);
+                gui.fill(cx - 2, by, cx + 2, by + 2, 0xFFFFF2CB);
+            }
+        }
+        if (LuoxiaPoseClient.early()) {
+            gui.centeredText(font, label("bow_early"), cx, cy + 18, AMBER);
+        }
     }
 
     private record Wound(int count,long end){}
