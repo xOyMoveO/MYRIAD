@@ -3,6 +3,7 @@ package com.myriad.game;
 import com.myriad.game.arena.ArenaConfigFile;
 import com.myriad.game.arena.CherryRiftAttackTiming;
 import com.myriad.game.arena.MatchArena;
+import com.myriad.game.arena.CloudforgeEvents;
 import com.myriad.game.arena.MatchAssists;
 import com.myriad.game.arena.MatchBalance;
 import com.myriad.game.arena.MatchTempo;
@@ -54,6 +55,7 @@ final class BattlefieldSnapshot {
         var rules = new JsonObject();
         var maps = maps(root);
         rules.add("maps", maps);
+        rules.add("cloudforge", cloudforge());
         rules.add("minions", minions());
         rules.add("towerTiers", towers());
         rules.add("fountain", fountain());
@@ -64,6 +66,37 @@ final class BattlefieldSnapshot {
         var brushes = maps.getAsJsonObject("3v3").getAsJsonObject("completeBrushZones").get("value");
         rules.add("supplies", supplies(!brushes.isJsonNull() && brushes.getAsInt() > 0));
         rules.add("economy", economy());
+        return rules;
+    }
+
+    private static JsonObject cloudforge() {
+        var rules=new JsonObject();
+        var tempo=MatchTempo.CLOUDFORGE_V1;
+        var event=CloudforgeEvents.class;
+        rules.add("profile",constant(tempo.name(),"profile_id",MatchTempo.class,"CLOUDFORGE_V1"));
+        rules.add("laneXp",constant(tempo.supply().laneXpPercent(),"percent",MatchTempo.class,"supply"));
+        rules.add("campXp",constant(tempo.supply().campXpPercent(),"percent",MatchTempo.class,"supply"));
+        rules.add("firstWave",constant(tempo.firstWaveTicks(),"ticks",MatchTempo.class,"firstWaveTicks"));
+        rules.add("waveInterval",constant(tempo.waveIntervalTicks(),"ticks",MatchTempo.class,"waveIntervalTicks"));
+        rules.add("gates",at(List.of(CloudforgeEvents.FIRST_NOTICE,CloudforgeEvents.FIRST_OPEN,
+                CloudforgeEvents.SECOND_NOTICE,CloudforgeEvents.SECOND_OPEN),"ticks",event,"advance",
+                "首岸预告、首开、另一岸预告、全开","match_start",REAL));
+        rules.add("deck",at(List.of(CloudforgeEvents.REVEAL,CloudforgeEvents.NOTICE,CloudforgeEvents.PERIOD),
+                "ticks",event,"advance","四张无放回，首次揭晓、预告时长、轮次间隔","match_start",REAL));
+        rules.add("supplyWindow",constant(CloudforgeEvents.WINDOW,"ticks",event,"WINDOW"));
+        rules.add("supplyChannel",constant(CloudforgeEvents.CHANNEL,"ticks",event,"CHANNEL"));
+        rules.add("supplyGold",at(CloudforgeEvents.GOLD,"gold",event,"pay","个人固定到账，无倍率","claim",NONE));
+        rules.add("supplyXp",at(CloudforgeEvents.XP,"xp",event,"pay","未满级，固定到账","claim",NONE));
+        rules.add("lantern",at(List.of(CloudforgeEvents.LANTERN,CloudforgeEvents.PULSE,CloudforgeEvents.PRINT),
+                "ticks",event,"settle","持续、闪烁间隔、留影时间","event_start",REAL));
+        rules.add("springHeal",at(CloudforgeEvents.HEAL,"ratio",event,"onKill","18 格内存活队友的最大生命","camp_death",NONE));
+        rules.add("forgeWave",at(CloudforgeEvents.FORGE,"ratio",event,"consume","严格下一波，生命和对兵伤害","wave_spawn",NONE));
+        rules.add("adultHealth",at(List.of(MonsterManager.initialHealth(MonsterType.CHERRY_RIFT_CRAB,0,tempo),
+                MonsterManager.initialHealth(MonsterType.CHERRY_RIFT_CRAB,1,tempo)),"hp",MonsterManager.class,
+                "initialHealth","成蟹首代和首次复活","monster_spawn",NONE));
+        rules.add("adultGold",constant(MonsterType.CHERRY_RIFT_CRAB.goldFor(tempo),"gold",MonsterType.class,"goldFor"));
+        rules.add("adultXp",constant(MonsterType.CHERRY_RIFT_CRAB.xpFor(tempo),"xp",MonsterType.class,"xpFor"));
+        rules.add("siege",constant(CloudforgeEvents.SIEGE_TICKS,"ticks",event,"SIEGE_TICKS"));
         return rules;
     }
 
@@ -438,7 +471,7 @@ final class BattlefieldSnapshot {
         var types = new JsonObject();
         Arrays.stream(MonsterType.values()).sorted(Comparator.comparing(MonsterType::getId)).forEach(type -> {
             var row = new JsonObject();
-            row.add("sizeClass", constant(type.isSmallMonster() ? "small" : type.isMediumMonster() ? "medium" : "large_boss",
+            row.add("sizeClass", constant(type.guardian() ? "guardian" : type == MonsterType.CLOUDFORGE_YOUNG_CRAB ? "young_crab" : type.isSmallMonster() ? "small" : type.isMediumMonster() ? "medium" : "large_boss",
                     "category", MonsterType.class, "isSmallMonster/isMediumMonster/isLargeBoss"));
             row.add("baseHealth", constant(type.getHealth(), "hp", MonsterType.class, "getHealth"));
             row.add("baseAttack", constant(type.getAttack(), "hp", MonsterType.class, "getAttack"));

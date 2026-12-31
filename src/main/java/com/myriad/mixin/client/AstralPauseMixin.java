@@ -184,9 +184,8 @@ abstract class AstralPauseMixin extends Screen {
         if(p.training()) return text("pause.training");
         var snap=LobbyClient.snapshot();
         if(snap==null || !snap.participant()) return Component.literal("—");
-        // The active arena distinguishes lane layouts, not which 3v3 map or tempo was loaded.
         Component name=switch(snap.arena()) {
-            case "3v3" -> text("pause.lane");
+            case "3v3" -> snap.cloudforge() ? Component.translatable("archive.myriad.cloudforge") : text("pause.lane");
             case "5v5" -> Component.translatable("screen.myriad.report.arena.5v5");
             default -> Component.literal("—");
         };

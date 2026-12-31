@@ -183,9 +183,16 @@ public final class HeroRespawnSystem {
         attach(player, waiting, allies.get((current + 1) % allies.size()), true);
     }
 
+    // The same server entity must survive the spectator interval. A late
+    // health write must not restart the timer or run death rewards again.
+    public static void protectWaitingPlayer(ServerPlayer player) {
+        if (!player.isRemoved() && player.getHealth() <= 0 && isWaiting(player)) player.setHealth(1);
+    }
+
     public static boolean tick(ServerPlayer player) {
         Waiting waiting = WAITING.get(player.getUUID());
         if (waiting == null) return false;
+        protectWaitingPlayer(player);
         var match = GameManager.get();
         if (match != null && match.getPhase() == GameManager.Phase.ENDED && match.isParticipant(player.getUUID())
                 && ModState.isActiveFor(player) && !TrainingGround.isTraining(player)) {

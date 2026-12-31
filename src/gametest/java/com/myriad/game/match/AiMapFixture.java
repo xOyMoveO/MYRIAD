@@ -31,7 +31,7 @@ final class AiMapFixture {
         var level = suite.server.overworld();
         var tempo = MatchTempo.valueOf(manifest.get("tempo").getAsString());
         suite.check(MatchArena.active() == MatchArena.Mode.DUEL && MatchArena.arenaLevel(suite.server) == level
-                && MatchArena.selectedTempo() == tempo && (tempo == MatchTempo.CHERRY_V3 || tempo == MatchTempo.CHERRY_V4)
+                && MatchArena.selectedTempo() == tempo && (tempo == MatchTempo.CHERRY_V3 || tempo == MatchTempo.CHERRY_V4 || tempo == MatchTempo.CLOUDFORGE_V1)
                 && LaneSystem.orderedPath(LaneSystem.Lane.MID, Faction.GUARDIAN).size() >= 2,
                 "active imported overworld layout and tempo " + tempo);
         // Sample the original supports below each fountain, crystal, tower, waypoint and camp.

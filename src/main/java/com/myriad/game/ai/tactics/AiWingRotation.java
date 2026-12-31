@@ -125,7 +125,7 @@ final class AiWingRotation {
             for (var camp : obs.camps()) {
                 if (camp.riftCrab() || !available(camp, timers, now)) continue;
                 var type = MonsterType.byId(camp.typeId());
-                if (type == null || type.isMediumMonster() && (m.level() < 4 || m.hpRatio() < .72)) continue;
+                if (type == null || substantial(type) && (m.level() < 4 || m.hpRatio() < .72)) continue;
                 Vec3 at = camp.pos();
                 double direct = m.pos().distanceTo(at);
                 // The two garden camps lie 85–97 blocks from the lane.
@@ -200,7 +200,7 @@ final class AiWingRotation {
                 score += Math.min(2, bestLevel - m.level()) * .16;
                 // The elapsed-wave estimate has already priced both legs. Apply the
                 // same residual distance cost to a covered medium clear and a pair.
-                boolean coveredMedium = deep && type.isMediumMonster();
+                boolean coveredMedium = deep && substantial(type);
                 score += m.hpRatio() * .25 + (camp.alive() ? .18 : 0) - walk / (coveredPair || coveredMedium ? 260 : 100)
                         + (m.id().equals(prior) ? .5 : 0) - AiTeamCoordinator.roamRank(m.role()) * .10;
                 if (best == null || score > best.score || score == best.score && m.id().compareTo(best.member.id()) < 0)
@@ -210,11 +210,16 @@ final class AiWingRotation {
         return best;
     }
 
+    // Both wardens and the young crab use walker defences, without the adult's siege priority.
+    private static boolean substantial(MonsterType type) {
+        return type.isMediumMonster() || type.guardian() || type == MonsterType.CLOUDFORGE_YOUNG_CRAB;
+    }
+
     static double clearTicks(AiObservation obs, CampView camp, MonsterType type, int level) {
         // Unseen camps use the public base value, never the live generation or aggro table.
         double hp = camp.alive() ? camp.health() : type.healthFor(obs.arena().tempo());
         double rate = Math.min(9, 1.6 + .55 * level);
-        double mitigation = type.isMediumMonster() ? 1.55 : 1.1;
+        double mitigation = substantial(type) ? 1.55 : 1.1;
         return 10 + hp * mitigation / rate;
     }
 

@@ -30,10 +30,12 @@ public final class NpcNavigation {
         step*=Math.min(com.myriad.character.ability.AbilityRuntime.ordinarySlowRate(mob),
                 com.myriad.character.skills.keheng.KehengTimeFields.managedNpcRate(mob,now));
         if (route.flatLane()) {
-            Vec3 motion = route.lane.step(level, mob, goal, step);
+            Vec3 motion = FlatLaneNavigation.supported(level, mob, route.lane.step(level, mob, goal, step));
             if (motion.lengthSqr() > 0) {
                 Vec3 before = mob.position();
-                mob.move(MoverType.SELF, motion);
+                if (motion.y > 0) mob.move(MoverType.SELF, new Vec3(0,motion.y,0));
+                mob.move(MoverType.SELF, motion.multiply(1,0,1));
+                if (motion.y < 0) mob.move(MoverType.SELF, new Vec3(0,motion.y,0));
                 faceMotion(mob, motion, before);
             }
             return;

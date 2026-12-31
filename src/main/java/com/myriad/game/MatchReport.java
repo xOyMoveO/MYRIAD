@@ -167,7 +167,8 @@ public final class MatchReport {
                 || roster.size() != results.entries().size()) return;
         boolean known = round != null;
         if (!known) round = UUID.randomUUID();
-        arena = mode == MatchArena.Mode.DUEL && lockedTempo.isCherry() ? "cherry" : mode.id;
+        arena = lockedTempo == MatchTempo.CLOUDFORGE_V1 ? "cloudforge"
+                : mode == MatchArena.Mode.DUEL && lockedTempo.isCherry() ? "cherry" : mode.id;
         sheetHash = results.hashCode();
         var rows = roster.stream().map(id -> of(id).seat(id, known, List.of())).toList();
         var awards = MatchHonors.evaluate(results, rows);

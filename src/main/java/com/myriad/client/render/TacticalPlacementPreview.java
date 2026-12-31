@@ -238,7 +238,7 @@ public final class TacticalPlacementPreview {
         });
     }
 
-    private static void submitGroundRingLines(
+    static void submitGroundRingLines(
             PoseStack poseStack, SubmitNodeCollector collector,
             Vec3 cameraPos, Vec3[] points, int argb, float lineWidth) {
         int n = points.length;
@@ -295,7 +295,7 @@ public final class TacticalPlacementPreview {
         });
     }
 
-    private static Vec3[] sampleGroundRing(ClientLevel level, Vec3 center, double radius, int segments, double lift) {
+    static Vec3[] sampleGroundRing(ClientLevel level, Vec3 center, double radius, int segments, double lift) {
         Vec3[] pts = new Vec3[segments];
         for (int i = 0; i < segments; i++) {
             double angle = Math.TAU * i / segments;

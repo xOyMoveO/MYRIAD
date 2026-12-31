@@ -210,6 +210,7 @@ public final class PlayerLifecycleSystem {
             if (manager.getPhase() != GameManager.Phase.ENDED) {
                 MonsterManager.tick(arena);
                 LaneSystem.tick(arena);
+                manager.settleCloudforge(arena);
                 MapSystem.tick(arena);
                 TacticalSupplySystem.tick(arena);
             }
@@ -343,6 +344,7 @@ public final class PlayerLifecycleSystem {
 
     public static void onPlayerLoggedOut(Player subject) {
         if (!(subject instanceof ServerPlayer player)) return;
+        com.myriad.game.arena.CloudforgeEvents.disconnect(player);
         if (Duels.disconnect(player)) return;
         com.myriad.character.skills.huzuo.TwinReconnect.logout(player);
         TrainingGround.onLogout(player);

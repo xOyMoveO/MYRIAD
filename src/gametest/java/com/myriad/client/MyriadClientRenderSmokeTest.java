@@ -40,7 +40,7 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if ("1".equals(System.getenv("MYRIAD_AI_ENCOUNTERS"))) {
+        if ("1".equals(System.getenv("MYRIAD_AI_ENCOUNTERS")) || "1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
             com.myriad.client.gui.astral.AiEncounterCapture.record(context);
             return;
         }

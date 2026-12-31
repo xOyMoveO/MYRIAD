@@ -58,6 +58,7 @@ public final class BasicAttackSystem {
 
     /** A committed attack, including a miss, exposes its source once. Never call from hit or damage callbacks. */
     public static void released(ServerPlayer player) {
+        com.myriad.game.arena.CloudforgeEvents.interrupt(player);
         if (VisionSystem.tactical(player)) VisionSystem.revealCombatant(player);
     }
 

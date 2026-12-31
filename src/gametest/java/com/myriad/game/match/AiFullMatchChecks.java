@@ -212,6 +212,18 @@ public final class AiFullMatchChecks {
                 long now = server.overworld().getGameTime();
                 long elapsed = gm.getMatchElapsedTicks(now);
                 var phase = gm.getPhase();
+                if (phase == GameManager.Phase.PLAYING && elapsed > 0) {
+                    var players = AiMatchRuntime.aiPlayers();
+                    if (players.size() != 6) throw new IllegalStateException("Lost active match seat at " + elapsed);
+                    for (var ai : players) {
+                        long deadline = com.myriad.game.HeroRespawnSystem.deadline(ai.getUUID());
+                        if (!AiMatchRuntime.isAuthoritativeInstance(server, ai)
+                                || (deadline < 0 ? !ai.isAlive() || ai.isSpectator() : now > deadline + 2)) {
+                            throw new IllegalStateException("Unavailable match seat " + ai.getUUID()
+                                    + " at " + now + " respawn=" + deadline + " removed=" + ai.isRemoved());
+                        }
+                    }
+                }
                 budget.observe(gm, now);
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0 && elapsed % 1200 == 0) {
                     Myriad.LOGGER.info("[ai-full] tick={} elapsedTicks={} firstTower={} crab={} report={}", tick,

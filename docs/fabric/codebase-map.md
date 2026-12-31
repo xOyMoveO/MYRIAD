@@ -20,7 +20,7 @@
 | `game/ai/` | AI 席位、选角、请求、生命周期与遥测。分支选择见 `tactics/AiBranches`，局部配合及信号见 `tactics/AiIntent`。查 `AiHeroPool`、`AiActionGateway`、`AiMatchRuntime` 和 [AI 整局记录](../../tools/balance/replay/AI_MATCHES.md#小野和中野) `AiMatchTelemetry` |
 | `game/ai/engine/` | 感知、导航与微操。清野走位见 `AiCampFootwork`，查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine`、友方效果与拾取 `AiAllyEffects` 和 `AiBenefitMovement`、回城和守塔判断 `AiDefense` 及 `AiSchedulerBudget` |
 | `game/ai/tactics/` | [团队决策](../research/ai-team-decision.md)、分工与角色策略。查 `AiMacroPlanner`、`AiTeamCoordinator`、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot`、`AiHeroCombatRouter`、`AiProgressionManager` 与 `BuildAdaptation` |
-| `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
+| `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。云铸峡地形契约 `CloudforgeLayout`、开山与事件 `CloudforgeEvents`。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线与防御塔 `LaneSystem`、实体区块 `CombatChunks`、寻路 `NpcNavigation`、视野 `VisionSystem` 和 `BrushSight` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
 | `game/intro/`、`client/intro/` | [万象初境](../verification/first-realm.md)的临时世界、课程、协作、试炼档案和本地界面。内置数据位于 `data/myriad/intro/` |
@@ -41,12 +41,12 @@
 | `client/hud/` | 技能分行与术语解释见 `SkillTextFormatter`、`TermHints`。战斗 HUD 与布局查 `HudOverlay`、`BattleScore`、`HurtArcs`、`TacticalBeltOverlay`、`RealmLocationHud` |
 | `client/overlay/` | 战术地图 `TacticalMapOverlay`、信号 `SignalGuidance`、击杀播报 `KillAnnouncementOverlay` 与战绩 `MatchTabOverlay` |
 | `client/gui/` | 训练、补给、个人设置 `ClientOptionsScreen`、地图设置 `MapOptionsScreen` 与赛后结算 `MatchResultsScreen` |
-| `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown`。单人存档与内置双地图创建查 `WorldBrowser`、`WorldPresets` 和 `BundledWorld` |
+| `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown`。单人存档与内置地图创建查 `WorldBrowser`、`WorldPresets` 和 `BundledWorld` |
 | `client/gui/polish/` | 万象面板 `PanelScreen`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。战术腰带与双生轮盘见 `TacticalSupplyWheel` 和 `TwinWheel`。查 `PartyScreen`、`AiLobbyScreen`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，逐笔执行见 `BuildApplication`，单按打开与双击直接应用见 `HubBinding` |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
-| `client/render/` | 常驻小地图头像与人数 `MapPortraits`、投影布局 `MapLayout`、地图绘制 `MapDetails` 与 `MinimapOverlay`、营地微光 `CampMotes`、战雾与草丛 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
+| `client/render/` | 云铸峡闸门、事件和留影 `CloudforgeOverlay`，常驻小地图头像与人数 `MapPortraits`、投影布局 `MapLayout`、地图绘制 `MapDetails` 与 `MinimapOverlay`、营地微光 `CampMotes`、战雾与草丛 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
 | `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
@@ -102,7 +102,7 @@
 | `balance/calibration/` | 连招、阵容评估与角色编辑器。查 `replay_registry.py`、`evaluate_roster.py` 和 `build_role_editor.py` |
 | `balance/replay/` | [六席 AI 对局](../../tools/balance/replay/AI_MATCHES.md)、[区域与实伤对照](../../tools/balance/replay/AI_MATCHES.md#区域与实伤对照) `ai_regions.py`、[策略与战场交叉对照](../../tools/balance/replay/AI_MATCHES.md#翡翠兽的三因素对照)、[匿名真人样本](../../tools/balance/replay/HUMAN_REFERENCE.md)、阵容与受压复测 |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
-| `arena-check/` | [星穹斗场双地图](../../maps/duel-arena/README.md)建图 `duel_terrain.py`、合包与复核 `package_duel.py`。[樱隙前线](../verification/cherry-frontline.md)、大厅与训练场。樱隙建图 `build_cherry_frontline.py`、底图 `frontline_minimap.py`、打包 `package_cherry_scaled.py`、两翼步行距离 `test_package_cherry_scaled.py` 和[实图准备](../../tools/balance/replay/AI_MATCHES.md#使用指定地图) |
+| `arena-check/` | [云铸峡](../../maps/cloudforge/README.md)建图、测距、合包与底图 `cloudforge.py`。[星穹斗场双地图](../../maps/duel-arena/README.md)建图 `duel_terrain.py`、合包与复核 `package_duel.py`。[樱隙前线](../verification/cherry-frontline.md)、大厅与训练场。樱隙建图 `build_cherry_frontline.py`、底图 `frontline_minimap.py`、打包 `package_cherry_scaled.py`、两翼步行距离 `test_package_cherry_scaled.py` 和[实图准备](../../tools/balance/replay/AI_MATCHES.md#使用指定地图) |
 | `assets/models/` | 角色、小兵、特效资产。查 `render_bbmodel.py`、`build_classic_monsters.py` 与各角色 `build_*.py` |
 | `assets/weapons/` | 武器与弹体模型生成、材质烘焙和 GUI 物品定义。查 `finish_weapons.py` |
 | `model-check/` | 模型共面、朝向与缩放校验工具 |

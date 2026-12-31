@@ -62,7 +62,24 @@ final class FlatLaneNavigation {
         return distance < .01 ? Vec3.ZERO : delta.scale(Math.min(1, speed / distance));
     }
 
+    // The leading edge steps up first and the trailing edge leaves last. A centre probe alone
+    // strands wide siege units on the downslope. Never accept a full block or an unsupported drop.
+    static Vec3 supported(ServerLevel level, Mob mob, Vec3 horizontal) {
+        if (!com.myriad.game.arena.MatchArena.cloudforge()) return horizontal;
+        AABB box = mob.getBoundingBox().move(horizontal);
+        if (!level.hasChunkAt(BlockPos.containing(mob.position().add(horizontal)))
+                || !level.getWorldBorder().isWithinBounds(box)) return Vec3.ZERO;
+        for (double dy : new double[]{0, .5, -.5}) {
+            AABB at = box.move(0,dy,0);
+            if (!level.noCollision(mob,at) || !level.getBlockCollisions(mob,at.move(0,-.01,0)).iterator().hasNext()) continue;
+            if (dy > 0 && !level.noCollision(mob,mob.getBoundingBox().move(0,dy,0))) continue;
+            return horizontal.add(0,dy,0);
+        }
+        return Vec3.ZERO;
+    }
+
     static boolean walkable(ServerLevel level, Mob mob, Vec3 offset) {
+        if (com.myriad.game.arena.MatchArena.cloudforge()) return supported(level,mob,offset) != Vec3.ZERO;
         AABB box = mob.getBoundingBox().move(offset);
         Vec3 feet = mob.position().add(offset);
         if (!level.hasChunkAt(BlockPos.containing(feet)) || !level.getWorldBorder().isWithinBounds(box)

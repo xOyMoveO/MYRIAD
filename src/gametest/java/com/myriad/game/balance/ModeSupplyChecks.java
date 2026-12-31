@@ -48,7 +48,7 @@ public final class ModeSupplyChecks {
             Files.writeString(tempoFile, "{\"profile\":\"cherry_v4\"}");
             if (rift) suite.check(MonsterManager.setSpawnPoint("fixture_gold_pig", PIG_CAMP, MonsterType.GOLD_PIG, false),
                     "pre-match synthetic map editor accepts an isolated gold-pig camp");
-            suite.begin(mode);
+            suite.begin(mode, false);
             MatchTempo profile = rift ? MatchTempo.RIFT_V1 : MatchTempo.CHERRY_V4;
             var match = GameManager.get();
             var actor = suite.players.getFirst();

@@ -1,6 +1,8 @@
 package com.myriad.game.ai.engine;
 
 import com.myriad.game.Faction;
+import com.myriad.game.arena.CloudforgeLayout;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MapSystem;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.lane.LaneSystem;
@@ -92,6 +94,8 @@ public final class AiArenaNavGrid {
     private long lastProbe;
     private long lastMissingTick = Long.MIN_VALUE;
     private boolean occupiedChunkReady;
+    private boolean gatesChanged;
+    private boolean cloudforge;
 
     private final ResourceKey<Level> dimension;
     private final int minX;
@@ -226,6 +230,15 @@ public final class AiArenaNavGrid {
         return active;
     }
 
+    /** Opening a pass only adds edges. Keep the old routes until a budgeted replacement is published.
+     * Closing or restoring can remove edges, so a path across a former opening must not survive it. */
+    public static void cloudforgeChanged(ServerLevel level, boolean restoring) {
+        if (pending != null && pending.cloudforge && pending.dimension.equals(level.dimension())) pending = null;
+        if (active == null || !active.cloudforge || !active.dimension.equals(level.dimension())) return;
+        if (restoring) clear();
+        else active.gatesChanged = true;
+    }
+
     /** Called during spawn preparation. No world access leaves the server thread. */
     public static void prewarm(ServerLevel level, long now) {
         if (level == null) return;
@@ -241,7 +254,7 @@ public final class AiArenaNavGrid {
     public static AiArenaNavGrid ensureReady(ServerLevel level, AiObservation obs, long now) {
         if (level == null || obs == null) return null;
         if (active != null && active.dimension.equals(level.dimension())
-                && now - active.builtAtTick < 24_000L && active.coversObservation(obs)) return active;
+                && !active.gatesChanged && now - active.builtAtTick < 24_000L && active.coversObservation(obs)) return active;
         var grid = allocate(level, obs);
         if (grid == null) return null;
         while (grid.pass != Pass.DONE) grid.batch(level);
@@ -337,7 +350,7 @@ public final class AiArenaNavGrid {
     /** A ticket can precede a FULL chunk. Ignore transient view-distance changes in the
      * 24-block margin unless a player is actually approaching the corresponding edge. */
     private boolean newTerrain(ServerLevel level, AiObservation obs, long now) {
-        if (occupiedChunkReady) return true;
+        if (occupiedChunkReady || gatesChanged) return true;
         if (missingChunks.isEmpty() || now - lastProbe < 20L) return false;
         lastProbe = now;
         for (int i = missingChunks.nextSetBit(0); i >= 0; i = missingChunks.nextSetBit(i + 1)) {
@@ -356,8 +369,18 @@ public final class AiArenaNavGrid {
      * during a refresh must not appear new again each time a player walks back toward it. */
     private AiArenaNavGrid extend() {
         var next = new AiArenaNavGrid(dimension, minX, minZ, fineW, fineH, refY);
+        next.cloudforge = cloudforge;
         next.scanChunks = missingChunks;
         next.deferredEdges.or(deferredEdges);
+        if (gatesChanged) {
+            // A previously closed gate was not a walking surface, even if the roof was flat.
+            for (var gate : CloudforgeLayout.GATES) {
+                for (var p : BlockPos.betweenClosed(gate.offset(-2, 0, -1), gate.offset(2, 0, 1))) {
+                    int index = fineIndexAt(Vec3.atBottomCenterOf(p));
+                    if (index >= 0 && fineSurf16[index] == UNWALKABLE) next.deferredEdges.set(index);
+                }
+            }
+        }
         System.arraycopy(fineSurf16, 0, next.fineSurf16, 0, fineSurf16.length);
         System.arraycopy(fineHead16, 0, next.fineHead16, 0, fineHead16.length);
         return next;
@@ -462,7 +485,9 @@ public final class AiArenaNavGrid {
         int fineW = Math.max(8, (maxX - minX) + 2);
         int fineH = Math.max(8, (maxZ - minZ) + 2);
         int refY = (int) Math.round(sumY / ySamples);
-        return new AiArenaNavGrid(level.dimension(), minX, minZ, fineW, fineH, refY);
+        var grid = new AiArenaNavGrid(level.dimension(), minX, minZ, fineW, fineH, refY);
+        grid.cloudforge = MatchArena.cloudforge() && MatchArena.isArenaLevel(level);
+        return grid;
     }
 
     /** Keep each indivisible batch small, especially collision sweeps and portal searches. */
@@ -511,7 +536,15 @@ public final class AiArenaNavGrid {
                 continue;
             }
             if (deferred) deferredEdges.clear(idx);
-            short surf16 = findStandableSurface16(level, column, barriers, cursor, wx, wz, refY, Y_ORDER);
+            short surf16;
+            if (cloudforge) {
+                double floor = CloudforgeLayout.floorY(wx, wz);
+                if (!Double.isFinite(floor)) continue;
+                surf16 = standableSurface16(level, column, barriers, cursor, wx, Mth.floor(floor), wz);
+                if (surf16 != floor * 16) continue;
+            } else {
+                surf16 = findStandableSurface16(level, column, barriers, cursor, wx, wz, refY, Y_ORDER);
+            }
             if (surf16 == UNWALKABLE) continue;
             int head16 = computeHeadroom16(level, column, cursor, wx, surf16, wz);
             if (head16 < PLAYER_HEADROOM_16) continue;

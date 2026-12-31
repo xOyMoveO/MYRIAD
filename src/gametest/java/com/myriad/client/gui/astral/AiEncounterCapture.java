@@ -50,6 +50,14 @@ public final class AiEncounterCapture {
     public static void record(ClientGameTestContext client) {
         client.waitForScreen(TitleScreen.class);
         client.getInput().resizeWindow(1280, 800);
+        if ("1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
+            var refresh=client.computeOnClient(mc->{
+                mc.getLanguageManager().setSelected("zh_cn");
+                return mc.reloadResourcePacks();
+            });
+            client.waitFor(mc->refresh.isDone() && mc.gui.overlay()==null,400);
+            refresh.join();
+        }
         var saves = client.computeOnClient(mc -> mc.getLevelSource().getBaseDir());
         String world;
         try {
@@ -79,6 +87,10 @@ public final class AiEncounterCapture {
                 var source = server.createCommandSourceStack().withSuppressedOutput();
                 for (var command : List.of("time set noon", "weather clear")) server.getCommands().performPrefixedCommand(source, command);
             });
+            if ("1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
+                cloudforge(client,server,host);
+                return;
+            }
             var roster = new HashSet<String>();
             for (var group : GROUPS) {
                 client.waitTicks(15);
@@ -139,6 +151,121 @@ public final class AiEncounterCapture {
             client.waitTicks(2);
             client.setScreen(TitleScreen::new);
         }
+    }
+
+    private static void press(ClientGameTestContext client, String id) {
+        client.runOnClient(mc -> {
+            try {
+                var field=com.myriad.client.gui.polish.PanelScreen.class.getDeclaredField("controls");
+                field.setAccessible(true);
+                var button=(net.minecraft.client.gui.components.Button)((java.util.Map<?,?>)field.get(mc.gui.screen())).get(id);
+                if (button==null || !button.active || !button.visible) throw new AssertionError("Inactive " + id);
+                button.onPress(new net.minecraft.client.input.KeyEvent(257,0,0));
+            } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+        });
+        client.waitTicks(6);
+    }
+
+    private static void cloudforge(ClientGameTestContext client, MinecraftServer server, UUID host) {
+        client.waitFor(mc -> com.myriad.client.LobbyClient.snapshot()!=null && com.myriad.client.LobbyClient.snapshot().switchable(),200);
+        // Both maps have eight zones. Count alone cannot detect a stale map after switching.
+        var original = server.submit(VisionSystem::brushInfos);
+        client.waitFor(mc -> original.isDone(), 100);
+        var cherryBrushes = original.join();
+        client.runOnClient(mc -> com.myriad.client.LobbyClient.openLobby());
+        client.waitTicks(15);
+        press(client,"modes");
+        press(client,"cloudforge");
+        System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-select"));
+        press(client,"enter");
+        client.waitFor(mc -> com.myriad.client.LobbyClient.snapshot().cloudforge(),240);
+        client.runOnClient(mc -> mc.gui.setScreen(null));
+        execute(client,server,()->{
+            if (!MatchArena.cloudforge() || MatchArena.arenaLevel(server)!=server.getLevel(MatchArena.ARENA_3V3_KEY)
+                    || VisionSystem.brushInfos().size()!=8 || VisionSystem.brushInfos().equals(cherryBrushes))
+                throw new AssertionError("CF-1 selection");
+            draft(server,host,GROUPS.getFirst());
+        });
+        client.waitFor(mc -> ClientDataHolder.phase()==GameManager.Phase.PLAYING && mc.level.dimension()==MatchArena.ARENA_3V3_KEY,850);
+        client.runOnClient(mc -> mc.gui.setScreen(null));
+        client.waitTicks(32);
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            if (GameManager.combatTempo()!=MatchTempo.CLOUDFORGE_V1 || Math.abs(p.getX()+129.5)>7
+                    || QueueLobby.snapshot(p).switchable() || AiMatchRuntime.aiPlayers().size()!=5)
+                throw new AssertionError("Incorrect battle entry "+p.position());
+        });
+        System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-spawn"));
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            p.teleportTo(MatchArena.arenaLevel(server),.5,81,.5,Set.of(),0,0,true);
+        });
+        client.waitTicks(40);
+        System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-south"));
+        execute(client,server,()->{
+            var data=(net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData();
+            data.setGameTime(GameManager.get().getMatchStartTime()+3310);
+        });
+        for (var point : List.of("spring","forge","rift","gate")) {
+            execute(client,server,()->{
+                var p=server.getPlayerList().getPlayer(host);
+                boolean forge=point.equals("forge");
+                var arena=MatchArena.arenaLevel(server);
+                var north=com.myriad.game.arena.CloudforgeLayout.GATES.get(1);
+                boolean closed=!arena.getBlockState(north).isAir();
+                if (point.equals("gate"))
+                    p.teleportTo(arena,32.5,81,closed?-7.5:8.5,Set.of(),closed?180:0,0,true);
+                else p.teleportTo(arena,point.equals("rift")?2.5:forge?-1.5:2.5,point.equals("rift")?79:forge?80:81,point.equals("rift")?-53:forge?34:-25,
+                        Set.of(),forge?-24:158,8,true);
+            });
+            client.waitTicks(25);
+            System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-"+point));
+        }
+        boolean supply=false, lamp=false;
+        for (int round=0;round<4 && !(supply && lamp);round++) {
+            long t=com.myriad.game.arena.CloudforgeEvents.start(round);
+            execute(client,server,()->((net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData())
+                    .setGameTime(GameManager.get().getMatchStartTime()+t-40));
+            client.waitTicks(5);
+            var choice=server.submit(()->com.myriad.game.arena.MatchProgress.JSON.toJsonTree(GameManager.cloudforgeEvents())
+                    .getAsJsonObject().get("card").getAsInt());
+            client.waitFor(mc->choice.isDone(),100);
+            int card=choice.join();
+            boolean lantern=card>=2;
+            if (lantern && lamp || !lantern && supply) continue;
+            execute(client,server,()->{
+                var p=server.getPlayerList().getPlayer(host);
+                int index=(card&1)*2+1;
+                var pos=lantern ? com.myriad.game.arena.CloudforgeLayout.lamp(index,30)
+                        : net.minecraft.world.phys.Vec3.atBottomCenterOf(com.myriad.game.arena.CloudforgeLayout.SUPPLY.get(index));
+                p.teleportTo(MatchArena.arenaLevel(server),pos.x-4,pos.y,pos.z,Set.of(),-90,lantern?-10:12,true);
+            });
+            client.waitTicks(66);
+            System.out.println("[cloudforge] "+client.takeScreenshot(lantern?"cloudforge-lantern":"cloudforge-supply"));
+            supply|=!lantern;
+            lamp|=lantern;
+        }
+        execute(client,server,()->GameManager.get().resetToLobby(server,true));
+        // WAITING can arrive before the dimension change, which closes any open panel.
+        client.waitFor(mc -> ClientDataHolder.phase() == GameManager.Phase.WAITING
+                && LobbySystem.isInBuiltinLobby(mc.level) && mc.player != null
+                && mc.gui.screen() == null && mc.gui.overlay() == null, 300);
+        client.runOnClient(mc -> com.myriad.client.LobbyClient.openLobby());
+        client.waitFor(mc -> mc.gui.screen() instanceof com.myriad.client.gui.lobby.LobbyScreen
+                && com.myriad.client.LobbyClient.snapshot() != null
+                && com.myriad.client.LobbyClient.snapshot().switchable(), 200);
+        client.waitTicks(6);
+        press(client,"modes");
+        press(client,"3v3");
+        System.out.println("[cloudforge] "+client.takeScreenshot("cherry-select"));
+        press(client,"enter");
+        client.waitFor(mc -> !com.myriad.client.LobbyClient.snapshot().cloudforge(),200);
+        execute(client,server,()->{
+            if (MatchArena.selectedTempo()!=MatchTempo.CHERRY_V3 || MatchArena.arenaLevel(server)!=server.overworld()
+                    || !VisionSystem.brushInfos().equals(cherryBrushes))
+                throw new AssertionError("Failed to restore Cherry arena and brush positions");
+        });
+        System.out.println("[cloudforge] PASS switch, draft, six seats, arena, reset, Cherry");
     }
 
     private static void draft(MinecraftServer server, UUID host, List<String> group) {

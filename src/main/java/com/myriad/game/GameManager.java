@@ -8,6 +8,7 @@ import com.myriad.game.arena.MatchAssists;
 import com.myriad.game.arena.MatchBalance;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.arena.CloudforgeEvents;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.LaneSystem;
@@ -86,6 +87,16 @@ public class GameManager {
     private int guardianScore = 0;
     @com.google.gson.annotations.SerializedName(value="destructionScore",alternate={"youmingScore"})
     private int destructionScore = 0;
+    private CloudforgeEvents cloudforge;
+
+    public static CloudforgeEvents cloudforgeEvents() {
+        return instance != null && instance.phase == Phase.PLAYING ? instance.cloudforge : null;
+    }
+
+    public void settleCloudforge(net.minecraft.server.level.ServerLevel level) {
+        if (cloudforgeEvents()!=null) cloudforge.settle(level,getMatchElapsedTicks(level.getGameTime()),queueRoster);
+    }
+
     private long matchStartTime = -1;
     private MatchTempo tempo = MatchTempo.CHERRY_V4;
 
@@ -332,6 +343,12 @@ public class GameManager {
             restored.tempo = MatchTempo.STANDARD;
         } else if (restored.tempo == null) {
             throw new IllegalArgumentException("Unknown checkpoint match tempo");
+        }
+        if (restored.phase==Phase.PLAYING && (restored.tempo==MatchTempo.CLOUDFORGE_V1 || MatchArena.cloudforge())) {
+            if (restored.tempo!=MatchTempo.CLOUDFORGE_V1 || !MatchArena.cloudforge() || restored.cloudforge==null
+                    || !object.getAsJsonObject("cloudforge").has("terrain"))
+                throw new IllegalStateException("Missing or mismatched Cloudforge round");
+            restored.cloudforge.resume(MatchArena.arenaLevel(server));
         }
         // Active objectives and their opening deadline already belong to the saved round.
         // In particular, an edited vein layout must not clear occupied veins on restart.
@@ -1358,6 +1375,10 @@ public class GameManager {
         if (phase == Phase.PLAYING) {
             if (refreshRemake(gameTime)) return;
             if (checkAllHumansOfflineTimeout(gameTime)) return;
+            if (cloudforge!=null && !cloudforge.advance(MatchArena.arenaLevel(server), gameTime-matchStartTime)) {
+                finishNoFaultEnd("message.myriad.arena_unavailable");
+                return;
+            }
             enforcePlayingModes(server);
             tickSpiritVein(server, gameTime);
             tickPassiveGold(server, gameTime);
@@ -1531,6 +1552,7 @@ public class GameManager {
         phase = Phase.PLAYING;
         pickCountdownEndTick = -1;
         tempo = MatchArena.selectedTempo();
+        cloudforge = tempo == MatchTempo.CLOUDFORGE_V1 ? new CloudforgeEvents() : null;
         economySamples.clear();
         crabKillTicks.clear();
         firstTowerTick = -1;
@@ -2310,6 +2332,8 @@ public class GameManager {
                             1, "", "", "", -1, -1, java.util.Map.of(), java.util.Map.of()));
             if (teleport) LobbySystem.teleportToLobby(player);
         }
+        if (cloudforge != null && arena != null) CloudforgeEvents.close(arena);
+        cloudforge = null;
         if (arena != null) VisionSystem.tick(arena);
         syncAll();
         com.myriad.network.payload.MatchTabPayload.sync(server);

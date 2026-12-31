@@ -35,7 +35,21 @@ public enum MonsterType {
     CHERRY_HEAVY_WALKER("heavy_walker", new CherryModel(2.796F, .965F, 2.45F, 1.95F),
             2500, 56, 109, 110, 120, null, 130, 1.92, 2.1, 56, 50),
     CHERRY_RIFT_CRAB("rift_crab", new CherryModel(5.87F, 1.11F, 5.45F, 2.1F),
-            7600, 75, 189, 260, 300, "rift_siege", 185, 1.40, 3.45, 88, 75);
+            7600, 75, 189, 260, 300, "rift_siege", 185, 1.40, 3.45, 88, 75),
+    CLOUDFORGE_SPRING("cloudforge_spring", 825, 92, 82, 110),
+    CLOUDFORGE_FORGE("cloudforge_forge", 825, 92, 82, 110),
+    CLOUDFORGE_YOUNG_CRAB("cloudforge_young_crab", 1050, 94, 90, 0);
+
+    MonsterType(String key, int hp, int xp, int gold, int respawn) {
+        this(key, "monster.myriad." + key, () -> ModEntities.CHERRY_RIFT_MONSTER.get(),
+                hp, 56, xp, gold, respawn, null, false, 130, 1.92, 2.1, 56, 50,
+                new CherryModel(3F, 1F, 2.45F, 1.95F));
+    }
+
+    public boolean guardian() { return this == CLOUDFORGE_SPRING || this == CLOUDFORGE_FORGE; }
+    public MonsterType timingSource() { return guardian() || this == CLOUDFORGE_YOUNG_CRAB ? CHERRY_HEAVY_WALKER : this; }
+    public int goldFor(MatchTempo tempo) { return tempo == MatchTempo.CLOUDFORGE_V1 && this == CHERRY_RIFT_CRAB ? 160 : gold; }
+    public int xpFor(MatchTempo tempo) { return tempo == MatchTempo.CLOUDFORGE_V1 && this == CHERRY_RIFT_CRAB ? 112 : xp; }
 
     public record CherryModel(float scale, float lift, float width, float height) {}
 

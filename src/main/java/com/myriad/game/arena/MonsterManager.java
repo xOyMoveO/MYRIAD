@@ -83,6 +83,12 @@ public final class MonsterManager {
             for(var entry:STATES.entrySet())if(!before.contains(entry.getKey())) {
                 State live=entry.getValue();live.modHealth=live.modMaxHealth*Math.max(0,Math.min(1,saved.modHealth/saved.modMaxHealth));
                 live.entity.setPos(position.x,position.y,position.z);live.returning=position.distanceToSqr(Vec3.atBottomCenterOf(saved.spawnPos))>4;
+                if (GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1) {
+                    live.damageTable.putAll(saved.damageTable);
+                    live.target = saved.target;
+                    live.returning = saved.returning;
+                    live.lastDamage = saved.lastDamage;
+                }
                 live.lastAttackTick=saved.lastAttackTick;live.attackRecovery=saved.attackRecovery;CombatChunks.prepare(level,BlockPos.containing(position));
             }
         }
@@ -101,9 +107,13 @@ public final class MonsterManager {
         return 1.0 + Math.max(0, generation - 2) * HEALTH_RESPAWN_GROWTH_RATE;
     }
     public static double initialHealth(MonsterType type, int generation) {
-        double base = type.healthFor(GameManager.combatTempo());
+        return initialHealth(type, generation, GameManager.combatTempo());
+    }
+    public static double initialHealth(MonsterType type, int generation, MatchTempo tempo) {
+        double base = type.healthFor(tempo);
+        if (type.guardian()) return base;
         if (type == MonsterType.CHERRY_RIFT_CRAB) {
-            return base + Math.max(0, generation) * RIFT_CRAB_RESPAWN_HEALTH_BONUS;
+            return base + Math.max(0, generation) * (tempo == MatchTempo.CLOUDFORGE_V1 ? 300 : RIFT_CRAB_RESPAWN_HEALTH_BONUS);
         }
         return base * healthGrowthMultiplier(generation);
     }
@@ -152,6 +162,7 @@ public final class MonsterManager {
         /** 当前目标（仇恨最高玩家） */
         UUID target;
         long lastHatredTick;
+        long lastDamage = -1;
         boolean returning;
         double regenPerTick;
         long lastAttackTick;
@@ -312,6 +323,11 @@ public final class MonsterManager {
         }
         if (mob instanceof CherryRiftMonsterEntity cherry) cherry.configure(type);
         mob.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        if (type == MonsterType.CLOUDFORGE_FORGE) {
+            mob.setYRot(180);
+            mob.setYBodyRot(180);
+            mob.setYHeadRot(180);
+        }
         // 原版生命仅作为存活代理；真实生命由 State.modHealth 管理。
         State state = new State(pos, type, pointId, randomBoss, generation);
         double growth = growthMultiplier(generation);
@@ -371,8 +387,8 @@ public final class MonsterManager {
             }
             tickMonster(level, mob, s, now);
         }
-        // 重生
-        if (now % 20 == 0) {
+        // CF-1 respawns on the exact death-relative tick.
+        if (now % 20 == 0 || GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1) {
             java.util.Iterator<Map.Entry<BlockPos, PendingRespawn>> it = RESPAWN.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<BlockPos, PendingRespawn> entry = it.next();
@@ -428,10 +444,38 @@ public final class MonsterManager {
             resetForMatch(level, matchStart);
         }
         long elapsed = Math.max(0, now - activeMatchStart);
+        boolean banks = GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1;
+        if (banks) {
+            var pit = SPAWN_POINTS.get("rift");
+            if (pit != null && elapsed >= 3300 && elapsed < 4800 && !INITIAL_SPAWNED_POINTS.contains("young")
+                    && isPointFree(pit.id()) && spawnInternal(level,pit.pos(),MonsterType.CLOUDFORGE_YOUNG_CRAB,pit.id(),false,0))
+                INITIAL_SPAWNED_POINTS.add("young");
+            if (elapsed >= 4800) withdrawYoung();
+        }
         spawnInitialConfiguredMonsters(level, elapsed);
+        if (banks) return;
         if (now >= nextBossSpawnAt && trySpawnRandomBoss(level)) {
             nextBossSpawnAt = now + BOSS_SPAWN_INTERVAL_TICKS;
         }
+    }
+
+    static void withdrawYoung() {
+        for (var state : List.copyOf(STATES.values())) if (state.type == MonsterType.CLOUDFORGE_YOUNG_CRAB) {
+            STATES.remove(state.entity.getUUID());
+            state.entity.discard();
+        }
+    }
+
+    static boolean youngAlive() {
+        return STATES.values().stream().anyMatch(s -> s.type == MonsterType.CLOUDFORGE_YOUNG_CRAB && s.entity.isAlive());
+    }
+
+    static long publicTimer(String id, long now, long elapsed) {
+        var point = SPAWN_POINTS.get(id);
+        if (point == null) return -1;
+        var pending = RESPAWN.get(point.pos());
+        long left = pending != null ? pending.at - now : firstSpawnDelay(point.type()) - elapsed;
+        return left > 0 && left <= (point.type().guardian() ? 200 : 300) ? left : -1;
     }
 
     /** 首次生成时间按营地类型区分。 */
@@ -562,6 +606,9 @@ public final class MonsterManager {
     public static boolean damageModHealth(LivingEntity monster, float amount) {
         State s = STATES.get(monster.getUUID());
         if (s == null || amount <= 0) return false;
+        if (s.type == MonsterType.CLOUDFORGE_YOUNG_CRAB && GameManager.get().getMatchElapsedTicks(monster.level().getGameTime()) >= 4800)
+            return false;
+        s.lastDamage = monster.level().getGameTime();
         s.modHealth = Math.max(0.0f, s.modHealth - amount);
         return s.modHealth <= 0.0f;
     }
@@ -588,13 +635,25 @@ public final class MonsterManager {
         Vec3 home=Vec3.atBottomCenterOf(s.spawnPos);
         s.damageTable.entrySet().removeIf(e -> !(level.getEntity(e.getKey()) instanceof LivingEntity target)
                 || !NpcCombat.canTarget(target));
+        if (s.type.guardian()) {
+            if (s.lastDamage >= 0 && now - s.lastDamage >= 160) {
+                s.modHealth = s.modMaxHealth;
+                s.lastDamage = -1;
+                s.returning = true;
+                s.damageTable.clear();
+                s.target = null;
+            }
+            if (mob.position().subtract(home).horizontalDistanceSqr() > 25) s.returning = true;
+        }
         if(s.returning){
             endCherryStrike(s);
             mob.setTarget(null);
-            s.modHealth=Math.min(s.modMaxHealth,s.modHealth+(float)s.regenPerTick);
+            if (!s.type.guardian()) s.modHealth=Math.min(s.modMaxHealth,s.modHealth+(float)s.regenPerTick);
             NpcNavigation.move(level,mob,s.navigation,home,s.type.moveSpeedFor(GameManager.combatTempo())*growthMultiplier(s.respawnGeneration)/12.0);
             if(mob.position().distanceToSqr(home)<2.25){
-                s.returning=false;s.damageTable.clear();s.target=null;s.modHealth=s.modMaxHealth;
+                if (s.type.guardian() && s.lastDamage < 0) mob.setPos(home.x,home.y,home.z);
+                s.returning=false;s.damageTable.clear();s.target=null;
+                if (!s.type.guardian()) s.modHealth=s.modMaxHealth;
             }
             return;
         }
@@ -642,6 +701,10 @@ public final class MonsterManager {
         } else {
             double step = s.type.moveSpeedFor(GameManager.combatTempo()) * growthMultiplier(s.respawnGeneration) / 12.0;
             Vec3 goal = target.position();
+            if (s.type.guardian()) {
+                Vec3 delta = goal.subtract(home).multiply(1,0,1);
+                if (delta.lengthSqr() > 25) goal = home.add(delta.normalize().scale(5));
+            }
             if (crabChasingPlayer && gap.lengthSqr() > .55 * .55) {
                 double travel = gap.length() - .45;
                 Vec3 edge = mob.position().add(gap.normalize().scale(travel));
@@ -968,14 +1031,14 @@ public final class MonsterManager {
             return;
         }
         MatchTempo.Supply supply = GameManager.combatTempo().supply();
-        int gold = supply.campGold(type == MonsterType.GOLD_PIG ? MatchBalance.pigGold(MatchBalance.elapsed(killer)) : type.getGold());
+        int gold = supply.campGold(type == MonsterType.GOLD_PIG ? MatchBalance.pigGold(MatchBalance.elapsed(killer)) : type.goldFor(GameManager.combatTempo()));
         if(!type.isTeamGold())gold=MatchBalance.farmReward(killer,gold,false);
         gold=GlobalBalance.goldIncome(gold);
         if (type == MonsterType.GOLD_PIG && supply.goldPigTeamGoldCap() != Integer.MAX_VALUE) {
             // Cap the whole five-seat team's actual gold. Disconnected seats do not redistribute their shares.
             gold = Math.min(gold, supply.goldPigTeamGoldCap() / MatchArena.Mode.RIFT.teamSize);
         }
-        int xp=MatchBalance.farmReward(killer,supply.campXp(type.getXp()),true);
+        int xp=MatchBalance.farmReward(killer,supply.campXp(type.xpFor(GameManager.combatTempo())),true);
         int killerPaidGold = gold;
         if (type.isTeamGold()) {
             GameManager manager = GameManager.get();
@@ -1016,6 +1079,8 @@ public final class MonsterManager {
         }
         com.myriad.network.payload.RewardFloatPayload.send(killer, victim, killerPaidGold, xp);
         com.myriad.game.MatchReport.objective(killer, victim, type.getNameKey(), killerPaidGold);
+        var event = GameManager.cloudforgeEvents();
+        if (event != null) event.onKill(killer, victim, type);
         if (type.getBuff() != null) {
             long now = victim.level().getGameTime();
             if ("spirit".equals(type.getBuff())) {
@@ -1031,7 +1096,7 @@ public final class MonsterManager {
                 MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                         Component.translatable("message.myriad.buff_beast"));
             } else {
-                grantTeamBossBuff(killer, type, now + BOSS_BUFF_TICKS);
+                grantTeamBossBuff(killer, type, now + (event != null && type == MonsterType.CHERRY_RIFT_CRAB ? CloudforgeEvents.SIEGE_TICKS : BOSS_BUFF_TICKS));
             }
         }
         PlayerDataProvider.syncToClient(killer);
@@ -1067,7 +1132,7 @@ public final class MonsterManager {
             // Notify exactly the recipients of the buff, including human teammates of an AI killer.
             MatchMessages.send(player, MatchMessages.Tone.SUCCESS,
                     Component.translatable(type == MonsterType.CHERRY_RIFT_CRAB
-                            ? "message.myriad.cherry_rift_crab_buff" : "message.myriad.buff_" + buff));
+                            ? (GameManager.cloudforgeEvents() != null ? "message.myriad.cloudforge_crab" : "message.myriad.cherry_rift_crab_buff") : "message.myriad.buff_" + buff));
         }
     }
 }

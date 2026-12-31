@@ -178,8 +178,13 @@ def prepare(world, inspect=False):
         raise ValueError("GameTest output must be isolated from the supplied arena")
     config = configs(source)
     profile = config["myriad_match_tempo"].get("profile")
-    if profile not in ("cherry_v3", "cherry_v4"):
-        raise ValueError("Expected the cherry_v3 or cherry_v4 profile")
+    if profile not in ("cherry_v3", "cherry_v4", "cloudforge_v1"):
+        raise ValueError("Expected cherry_v3, cherry_v4 or cloudforge_v1")
+    if profile == "cloudforge_v1" or "cloudforge" in str(config["myriad_minimap"]):
+        expected = json.loads((ROOT/"maps/cloudforge/contract.json").read_bytes())
+        for key in CONFIGS:
+            if expected[key] != config[key]:
+                raise ValueError(f"CF-1 contract mismatch in {key}")
     xs, zs, sites = bounds(config)
     probes = defaultdict(list)
     for site in sites:
@@ -211,6 +216,10 @@ def prepare(world, inspect=False):
     key = identity.hexdigest()
     meta = {"scenarioId": "imported-3v3-" + key[:16], "mapSha256": key, "tempo": profile.upper(),
             "chunkCount": len(xs) * len(zs)}
+    if profile == "cloudforge_v1" and not inspect:
+        expected = json.loads((ROOT/"maps/cloudforge/cloudforge.json").read_bytes())
+        if key != expected["mapSha256"]:
+            raise ValueError("CF-1 terrain differs from the published closed-gate template")
     if inspect:
         return meta
     run = secrets.token_hex(6)

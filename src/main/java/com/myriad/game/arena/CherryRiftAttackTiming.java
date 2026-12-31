@@ -20,7 +20,7 @@ public record CherryRiftAttackTiming(int duration, int hit) {
     }
 
     public static CherryRiftAttackTiming forType(MonsterType type) {
-        return TIMINGS.get(type);
+        return TIMINGS.get(type.timingSource());
     }
 
     private static Map<MonsterType, CherryRiftAttackTiming> load() {
@@ -30,7 +30,7 @@ public record CherryRiftAttackTiming(int duration, int hit) {
             var entries = new Gson().fromJson(reader, new TypeToken<Map<String, CherryRiftAttackTiming>>() {});
             var timings = new EnumMap<MonsterType, CherryRiftAttackTiming>(MonsterType.class);
             for (MonsterType type : MonsterType.values()) {
-                if (type.cherryModel() == null) continue;
+                if (type.cherryModel() == null || type.timingSource() != type) continue;
                 var timing = entries.get(type.getId());
                 if (timing == null) throw new IllegalStateException("Missing attack timing for " + type.getId());
                 timings.put(type, timing);

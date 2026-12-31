@@ -55,6 +55,7 @@ public final class AbilityTargeting {
     public static boolean supported(net.minecraft.world.entity.player.Player p,Vec3 at){
         if (p instanceof ServerPlayer sp && DuelArena.bound(sp) && !DuelArena.allowed(at)) return false;
         if(!finite(at)||!p.level().hasChunkAt(BlockPos.containing(at))||!p.level().getWorldBorder().isWithinBounds(BlockPos.containing(at)))return false;
+        if (!com.myriad.game.arena.CloudforgeLayout.landing(p,at)) return false;
         var below=BlockPos.containing(at.add(0,-.08,0));var state=p.level().getBlockState(below);
         return state.getFluidState().isEmpty()&&!state.getCollisionShape(p.level(),below).isEmpty();
     }

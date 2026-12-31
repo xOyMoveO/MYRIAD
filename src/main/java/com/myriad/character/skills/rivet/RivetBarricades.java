@@ -169,6 +169,8 @@ public final class RivetBarricades {
         Vec3 right = new Vec3(-flat.z, 0, flat.x);
         double halfExtentX = Math.abs(right.x) * HALF_WIDTH + Math.abs(flat.x) * HALF_DEPTH;
         double halfExtentZ = Math.abs(right.z) * HALF_WIDTH + Math.abs(flat.z) * HALF_DEPTH;
+        if (level instanceof ServerLevel arena && com.myriad.game.arena.CloudforgeLayout.overPass(
+                arena, groundCenter, halfExtentX, halfExtentZ)) return false;
         int minX = (int) Math.floor(groundCenter.x - halfExtentX);
         int maxX = (int) Math.floor(groundCenter.x + halfExtentX);
         int minZ = (int) Math.floor(groundCenter.z - halfExtentZ);

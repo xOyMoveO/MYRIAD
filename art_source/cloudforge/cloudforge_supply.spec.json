@@ -1,0 +1,2418 @@
+{
+  "meta": {
+    "name": "cloudforge_supply"
+  },
+  "target": "entity",
+  "parts": [
+    {
+      "id": "casket",
+      "pos": [
+        -7.0,
+        0.5,
+        -5.0
+      ],
+      "size": [
+        14,
+        7,
+        10
+      ],
+      "material": "slate",
+      "pivot": [
+        0,
+        4,
+        0
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            1,
+            29,
+            15
+          ]
+        },
+        "south": {
+          "uv": [
+            31,
+            1,
+            59,
+            15
+          ]
+        },
+        "east": {
+          "uv": [
+            61,
+            1,
+            81,
+            15
+          ]
+        },
+        "west": {
+          "uv": [
+            83,
+            1,
+            103,
+            15
+          ]
+        },
+        "up": {
+          "uv": [
+            105,
+            1,
+            133,
+            21
+          ]
+        },
+        "down": {
+          "uv": [
+            135,
+            1,
+            163,
+            21
+          ]
+        }
+      }
+    },
+    {
+      "id": "skirt",
+      "pos": [
+        -8.0,
+        0.0,
+        -6.0
+      ],
+      "size": [
+        16,
+        2,
+        12
+      ],
+      "material": "bronze",
+      "pivot": [
+        0,
+        1,
+        0
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            165,
+            1,
+            197,
+            5
+          ]
+        },
+        "south": {
+          "uv": [
+            199,
+            1,
+            231,
+            5
+          ]
+        },
+        "east": {
+          "uv": [
+            233,
+            1,
+            257,
+            5
+          ]
+        },
+        "west": {
+          "uv": [
+            259,
+            1,
+            283,
+            5
+          ]
+        },
+        "up": {
+          "uv": [
+            285,
+            1,
+            317,
+            25
+          ]
+        },
+        "down": {
+          "uv": [
+            319,
+            1,
+            351,
+            25
+          ]
+        }
+      }
+    },
+    {
+      "id": "trim",
+      "pos": [
+        -8.0,
+        6.5,
+        -6.0
+      ],
+      "size": [
+        16,
+        1.0625,
+        12
+      ],
+      "material": "gold",
+      "pivot": [
+        0,
+        7,
+        0
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            353,
+            1,
+            385,
+            3
+          ]
+        },
+        "south": {
+          "uv": [
+            387,
+            1,
+            419,
+            3
+          ]
+        },
+        "east": {
+          "uv": [
+            421,
+            1,
+            445,
+            3
+          ]
+        },
+        "west": {
+          "uv": [
+            447,
+            1,
+            471,
+            3
+          ]
+        },
+        "up": {
+          "uv": [
+            473,
+            1,
+            505,
+            25
+          ]
+        },
+        "down": {
+          "uv": [
+            1,
+            27,
+            33,
+            51
+          ]
+        }
+      }
+    },
+    {
+      "id": "stash",
+      "pos": [
+        -6.0,
+        7.0,
+        -4.5
+      ],
+      "size": [
+        12,
+        1,
+        9
+      ],
+      "material": "light",
+      "pivot": [
+        0,
+        7.5,
+        0
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            35,
+            27,
+            59,
+            29
+          ]
+        },
+        "south": {
+          "uv": [
+            61,
+            27,
+            85,
+            29
+          ]
+        },
+        "east": {
+          "uv": [
+            87,
+            27,
+            105,
+            29
+          ]
+        },
+        "west": {
+          "uv": [
+            107,
+            27,
+            125,
+            29
+          ]
+        },
+        "up": {
+          "uv": [
+            127,
+            27,
+            151,
+            45
+          ]
+        },
+        "down": {
+          "uv": [
+            153,
+            27,
+            177,
+            45
+          ]
+        }
+      }
+    },
+    {
+      "id": "lid",
+      "pos": [
+        -8.0625,
+        7.5,
+        -6.0625
+      ],
+      "size": [
+        16.125,
+        3,
+        12.125
+      ],
+      "material": "teal",
+      "pivot": [
+        0,
+        8,
+        6
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            179,
+            27,
+            211,
+            33
+          ]
+        },
+        "south": {
+          "uv": [
+            213,
+            27,
+            245,
+            33
+          ]
+        },
+        "east": {
+          "uv": [
+            247,
+            27,
+            271,
+            33
+          ]
+        },
+        "west": {
+          "uv": [
+            273,
+            27,
+            297,
+            33
+          ]
+        },
+        "up": {
+          "uv": [
+            299,
+            27,
+            331,
+            51
+          ]
+        },
+        "down": {
+          "uv": [
+            333,
+            27,
+            365,
+            51
+          ]
+        }
+      }
+    },
+    {
+      "id": "ridge",
+      "pos": [
+        -6.0,
+        10.0,
+        -4.5
+      ],
+      "size": [
+        12,
+        2,
+        9
+      ],
+      "material": "patina",
+      "pivot": [
+        0,
+        11,
+        0
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            367,
+            27,
+            391,
+            31
+          ]
+        },
+        "south": {
+          "uv": [
+            393,
+            27,
+            417,
+            31
+          ]
+        },
+        "east": {
+          "uv": [
+            419,
+            27,
+            437,
+            31
+          ]
+        },
+        "west": {
+          "uv": [
+            439,
+            27,
+            457,
+            31
+          ]
+        },
+        "up": {
+          "uv": [
+            459,
+            27,
+            483,
+            45
+          ]
+        },
+        "down": {
+          "uv": [
+            485,
+            27,
+            509,
+            45
+          ]
+        }
+      }
+    },
+    {
+      "id": "lock",
+      "pos": [
+        -2.0,
+        4.5,
+        -7.0
+      ],
+      "size": [
+        4,
+        5,
+        2
+      ],
+      "material": "brass",
+      "pivot": [
+        0,
+        9,
+        -6
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            53,
+            9,
+            63
+          ]
+        },
+        "south": {
+          "uv": [
+            11,
+            53,
+            19,
+            63
+          ]
+        },
+        "east": {
+          "uv": [
+            21,
+            53,
+            25,
+            63
+          ]
+        },
+        "west": {
+          "uv": [
+            27,
+            53,
+            31,
+            63
+          ]
+        },
+        "up": {
+          "uv": [
+            33,
+            53,
+            41,
+            57
+          ]
+        },
+        "down": {
+          "uv": [
+            43,
+            53,
+            51,
+            57
+          ]
+        }
+      }
+    },
+    {
+      "id": "gem",
+      "pos": [
+        -1.0,
+        6.0,
+        -8.0
+      ],
+      "size": [
+        2,
+        2,
+        1
+      ],
+      "material": "light",
+      "pivot": [
+        0,
+        7,
+        -7.5
+      ],
+      "parent": "lock",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            53,
+            53,
+            57,
+            57
+          ]
+        },
+        "south": {
+          "uv": [
+            59,
+            53,
+            63,
+            57
+          ]
+        },
+        "east": {
+          "uv": [
+            65,
+            53,
+            67,
+            57
+          ]
+        },
+        "west": {
+          "uv": [
+            69,
+            53,
+            71,
+            57
+          ]
+        },
+        "up": {
+          "uv": [
+            73,
+            53,
+            77,
+            55
+          ]
+        },
+        "down": {
+          "uv": [
+            79,
+            53,
+            83,
+            55
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lband",
+      "pos": [
+        -6.0625,
+        6.9375,
+        -6.5
+      ],
+      "size": [
+        2.0625,
+        5.125,
+        13
+      ],
+      "material": "brass",
+      "pivot": [
+        -5,
+        9.5,
+        0
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            85,
+            53,
+            89,
+            63
+          ]
+        },
+        "south": {
+          "uv": [
+            91,
+            53,
+            95,
+            63
+          ]
+        },
+        "east": {
+          "uv": [
+            97,
+            53,
+            123,
+            63
+          ]
+        },
+        "west": {
+          "uv": [
+            125,
+            53,
+            151,
+            63
+          ]
+        },
+        "up": {
+          "uv": [
+            153,
+            53,
+            157,
+            79
+          ]
+        },
+        "down": {
+          "uv": [
+            159,
+            53,
+            163,
+            79
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lfront",
+      "pos": [
+        -8.0625,
+        1.5,
+        -6.0625
+      ],
+      "size": [
+        2.0625,
+        5,
+        2.0625
+      ],
+      "material": "brass",
+      "pivot": [
+        -7,
+        4,
+        -5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            165,
+            53,
+            169,
+            63
+          ]
+        },
+        "south": {
+          "uv": [
+            171,
+            53,
+            175,
+            63
+          ]
+        },
+        "east": {
+          "uv": [
+            177,
+            53,
+            181,
+            63
+          ]
+        },
+        "west": {
+          "uv": [
+            183,
+            53,
+            187,
+            63
+          ]
+        },
+        "up": {
+          "uv": [
+            189,
+            53,
+            193,
+            57
+          ]
+        },
+        "down": {
+          "uv": [
+            195,
+            53,
+            199,
+            57
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lback",
+      "pos": [
+        -8.0625,
+        1.5,
+        4.0
+      ],
+      "size": [
+        2.0625,
+        5,
+        2.0625
+      ],
+      "material": "brass",
+      "pivot": [
+        -7,
+        4,
+        5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            201,
+            53,
+            205,
+            63
+          ]
+        },
+        "south": {
+          "uv": [
+            207,
+            53,
+            211,
+            63
+          ]
+        },
+        "east": {
+          "uv": [
+            213,
+            53,
+            217,
+            63
+          ]
+        },
+        "west": {
+          "uv": [
+            219,
+            53,
+            223,
+            63
+          ]
+        },
+        "up": {
+          "uv": [
+            225,
+            53,
+            229,
+            57
+          ]
+        },
+        "down": {
+          "uv": [
+            231,
+            53,
+            235,
+            57
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lloop",
+      "pos": [
+        -3.5,
+        3.0,
+        -6.5
+      ],
+      "size": [
+        1,
+        4,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        -3,
+        5,
+        -6
+      ],
+      "parent": "casket",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            237,
+            53,
+            239,
+            61
+          ]
+        },
+        "south": {
+          "uv": [
+            241,
+            53,
+            243,
+            61
+          ]
+        },
+        "east": {
+          "uv": [
+            245,
+            53,
+            247,
+            61
+          ]
+        },
+        "west": {
+          "uv": [
+            249,
+            53,
+            251,
+            61
+          ]
+        },
+        "up": {
+          "uv": [
+            253,
+            53,
+            255,
+            55
+          ]
+        },
+        "down": {
+          "uv": [
+            257,
+            53,
+            259,
+            55
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lhook",
+      "pos": [
+        -2.5,
+        3.0,
+        -6.5
+      ],
+      "size": [
+        2,
+        1,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        -1.5,
+        3.5,
+        -6
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            261,
+            53,
+            265,
+            55
+          ]
+        },
+        "south": {
+          "uv": [
+            267,
+            53,
+            271,
+            55
+          ]
+        },
+        "east": {
+          "uv": [
+            273,
+            53,
+            275,
+            55
+          ]
+        },
+        "west": {
+          "uv": [
+            277,
+            53,
+            279,
+            55
+          ]
+        },
+        "up": {
+          "uv": [
+            281,
+            53,
+            285,
+            55
+          ]
+        },
+        "down": {
+          "uv": [
+            287,
+            53,
+            291,
+            55
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lcorner0",
+      "pos": [
+        -8.25,
+        1.4375,
+        -6.25
+      ],
+      "size": [
+        2.5,
+        2.0625,
+        2.5
+      ],
+      "material": "gold",
+      "pivot": [
+        -7,
+        2.5,
+        -5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            293,
+            53,
+            298,
+            57
+          ]
+        },
+        "south": {
+          "uv": [
+            300,
+            53,
+            305,
+            57
+          ]
+        },
+        "east": {
+          "uv": [
+            307,
+            53,
+            312,
+            57
+          ]
+        },
+        "west": {
+          "uv": [
+            314,
+            53,
+            319,
+            57
+          ]
+        },
+        "up": {
+          "uv": [
+            321,
+            53,
+            326,
+            58
+          ]
+        },
+        "down": {
+          "uv": [
+            328,
+            53,
+            333,
+            58
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lpin0",
+      "pos": [
+        -5.5,
+        8.5,
+        -7.0
+      ],
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        -5,
+        9,
+        -6.5
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            335,
+            53,
+            337,
+            55
+          ]
+        },
+        "south": {
+          "uv": [
+            339,
+            53,
+            341,
+            55
+          ]
+        },
+        "east": {
+          "uv": [
+            343,
+            53,
+            345,
+            55
+          ]
+        },
+        "west": {
+          "uv": [
+            347,
+            53,
+            349,
+            55
+          ]
+        },
+        "up": {
+          "uv": [
+            351,
+            53,
+            353,
+            55
+          ]
+        },
+        "down": {
+          "uv": [
+            355,
+            53,
+            357,
+            55
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lcorner2",
+      "pos": [
+        -8.25,
+        1.4375,
+        3.75
+      ],
+      "size": [
+        2.5,
+        2.0625,
+        2.5
+      ],
+      "material": "gold",
+      "pivot": [
+        -7,
+        2.5,
+        5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            359,
+            53,
+            364,
+            57
+          ]
+        },
+        "south": {
+          "uv": [
+            366,
+            53,
+            371,
+            57
+          ]
+        },
+        "east": {
+          "uv": [
+            373,
+            53,
+            378,
+            57
+          ]
+        },
+        "west": {
+          "uv": [
+            380,
+            53,
+            385,
+            57
+          ]
+        },
+        "up": {
+          "uv": [
+            387,
+            53,
+            392,
+            58
+          ]
+        },
+        "down": {
+          "uv": [
+            394,
+            53,
+            399,
+            58
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lpin2",
+      "pos": [
+        -5.5,
+        8.5,
+        6.0
+      ],
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        -5,
+        9,
+        6.5
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            401,
+            53,
+            403,
+            55
+          ]
+        },
+        "south": {
+          "uv": [
+            405,
+            53,
+            407,
+            55
+          ]
+        },
+        "east": {
+          "uv": [
+            409,
+            53,
+            411,
+            55
+          ]
+        },
+        "west": {
+          "uv": [
+            413,
+            53,
+            415,
+            55
+          ]
+        },
+        "up": {
+          "uv": [
+            417,
+            53,
+            419,
+            55
+          ]
+        },
+        "down": {
+          "uv": [
+            421,
+            53,
+            423,
+            55
+          ]
+        }
+      }
+    },
+    {
+      "id": "Lhinge",
+      "pos": [
+        -5.5,
+        6.0,
+        5.0
+      ],
+      "size": [
+        3,
+        2,
+        2
+      ],
+      "material": "bronze",
+      "pivot": [
+        -4,
+        7,
+        6
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            425,
+            53,
+            431,
+            57
+          ]
+        },
+        "south": {
+          "uv": [
+            433,
+            53,
+            439,
+            57
+          ]
+        },
+        "east": {
+          "uv": [
+            441,
+            53,
+            445,
+            57
+          ]
+        },
+        "west": {
+          "uv": [
+            447,
+            53,
+            451,
+            57
+          ]
+        },
+        "up": {
+          "uv": [
+            453,
+            53,
+            459,
+            57
+          ]
+        },
+        "down": {
+          "uv": [
+            461,
+            53,
+            467,
+            57
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rband",
+      "pos": [
+        4.0,
+        6.9375,
+        -6.5
+      ],
+      "size": [
+        2.0625,
+        5.125,
+        13
+      ],
+      "material": "brass",
+      "pivot": [
+        5,
+        9.5,
+        0
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            469,
+            53,
+            473,
+            63
+          ]
+        },
+        "south": {
+          "uv": [
+            475,
+            53,
+            479,
+            63
+          ]
+        },
+        "east": {
+          "uv": [
+            481,
+            53,
+            507,
+            63
+          ]
+        },
+        "west": {
+          "uv": [
+            1,
+            81,
+            27,
+            91
+          ]
+        },
+        "up": {
+          "uv": [
+            29,
+            81,
+            33,
+            107
+          ]
+        },
+        "down": {
+          "uv": [
+            35,
+            81,
+            39,
+            107
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rfront",
+      "pos": [
+        6.0,
+        1.5,
+        -6.0625
+      ],
+      "size": [
+        2.0625,
+        5,
+        2.0625
+      ],
+      "material": "brass",
+      "pivot": [
+        7,
+        4,
+        -5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            41,
+            81,
+            45,
+            91
+          ]
+        },
+        "south": {
+          "uv": [
+            47,
+            81,
+            51,
+            91
+          ]
+        },
+        "east": {
+          "uv": [
+            53,
+            81,
+            57,
+            91
+          ]
+        },
+        "west": {
+          "uv": [
+            59,
+            81,
+            63,
+            91
+          ]
+        },
+        "up": {
+          "uv": [
+            65,
+            81,
+            69,
+            85
+          ]
+        },
+        "down": {
+          "uv": [
+            71,
+            81,
+            75,
+            85
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rback",
+      "pos": [
+        6.0,
+        1.5,
+        4.0
+      ],
+      "size": [
+        2.0625,
+        5,
+        2.0625
+      ],
+      "material": "brass",
+      "pivot": [
+        7,
+        4,
+        5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            77,
+            81,
+            81,
+            91
+          ]
+        },
+        "south": {
+          "uv": [
+            83,
+            81,
+            87,
+            91
+          ]
+        },
+        "east": {
+          "uv": [
+            89,
+            81,
+            93,
+            91
+          ]
+        },
+        "west": {
+          "uv": [
+            95,
+            81,
+            99,
+            91
+          ]
+        },
+        "up": {
+          "uv": [
+            101,
+            81,
+            105,
+            85
+          ]
+        },
+        "down": {
+          "uv": [
+            107,
+            81,
+            111,
+            85
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rloop",
+      "pos": [
+        2.5,
+        3.0,
+        -6.5
+      ],
+      "size": [
+        1,
+        4,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        3,
+        5,
+        -6
+      ],
+      "parent": "casket",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            113,
+            81,
+            115,
+            89
+          ]
+        },
+        "south": {
+          "uv": [
+            117,
+            81,
+            119,
+            89
+          ]
+        },
+        "east": {
+          "uv": [
+            121,
+            81,
+            123,
+            89
+          ]
+        },
+        "west": {
+          "uv": [
+            125,
+            81,
+            127,
+            89
+          ]
+        },
+        "up": {
+          "uv": [
+            129,
+            81,
+            131,
+            83
+          ]
+        },
+        "down": {
+          "uv": [
+            133,
+            81,
+            135,
+            83
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rhook",
+      "pos": [
+        0.5,
+        3.0,
+        -6.5
+      ],
+      "size": [
+        2,
+        1,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        1.5,
+        3.5,
+        -6
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            137,
+            81,
+            141,
+            83
+          ]
+        },
+        "south": {
+          "uv": [
+            143,
+            81,
+            147,
+            83
+          ]
+        },
+        "east": {
+          "uv": [
+            149,
+            81,
+            151,
+            83
+          ]
+        },
+        "west": {
+          "uv": [
+            153,
+            81,
+            155,
+            83
+          ]
+        },
+        "up": {
+          "uv": [
+            157,
+            81,
+            161,
+            83
+          ]
+        },
+        "down": {
+          "uv": [
+            163,
+            81,
+            167,
+            83
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rcorner0",
+      "pos": [
+        5.75,
+        1.4375,
+        -6.25
+      ],
+      "size": [
+        2.5,
+        2.0625,
+        2.5
+      ],
+      "material": "gold",
+      "pivot": [
+        7,
+        2.5,
+        -5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            169,
+            81,
+            174,
+            85
+          ]
+        },
+        "south": {
+          "uv": [
+            176,
+            81,
+            181,
+            85
+          ]
+        },
+        "east": {
+          "uv": [
+            183,
+            81,
+            188,
+            85
+          ]
+        },
+        "west": {
+          "uv": [
+            190,
+            81,
+            195,
+            85
+          ]
+        },
+        "up": {
+          "uv": [
+            197,
+            81,
+            202,
+            86
+          ]
+        },
+        "down": {
+          "uv": [
+            204,
+            81,
+            209,
+            86
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rpin0",
+      "pos": [
+        4.5,
+        8.5,
+        -7.0
+      ],
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        5,
+        9,
+        -6.5
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            211,
+            81,
+            213,
+            83
+          ]
+        },
+        "south": {
+          "uv": [
+            215,
+            81,
+            217,
+            83
+          ]
+        },
+        "east": {
+          "uv": [
+            219,
+            81,
+            221,
+            83
+          ]
+        },
+        "west": {
+          "uv": [
+            223,
+            81,
+            225,
+            83
+          ]
+        },
+        "up": {
+          "uv": [
+            227,
+            81,
+            229,
+            83
+          ]
+        },
+        "down": {
+          "uv": [
+            231,
+            81,
+            233,
+            83
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rcorner2",
+      "pos": [
+        5.75,
+        1.4375,
+        3.75
+      ],
+      "size": [
+        2.5,
+        2.0625,
+        2.5
+      ],
+      "material": "gold",
+      "pivot": [
+        7,
+        2.5,
+        5
+      ],
+      "parent": "casket",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            235,
+            81,
+            240,
+            85
+          ]
+        },
+        "south": {
+          "uv": [
+            242,
+            81,
+            247,
+            85
+          ]
+        },
+        "east": {
+          "uv": [
+            249,
+            81,
+            254,
+            85
+          ]
+        },
+        "west": {
+          "uv": [
+            256,
+            81,
+            261,
+            85
+          ]
+        },
+        "up": {
+          "uv": [
+            263,
+            81,
+            268,
+            86
+          ]
+        },
+        "down": {
+          "uv": [
+            270,
+            81,
+            275,
+            86
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rpin2",
+      "pos": [
+        4.5,
+        8.5,
+        6.0
+      ],
+      "size": [
+        1,
+        1,
+        1
+      ],
+      "material": "gold",
+      "pivot": [
+        5,
+        9,
+        6.5
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            277,
+            81,
+            279,
+            83
+          ]
+        },
+        "south": {
+          "uv": [
+            281,
+            81,
+            283,
+            83
+          ]
+        },
+        "east": {
+          "uv": [
+            285,
+            81,
+            287,
+            83
+          ]
+        },
+        "west": {
+          "uv": [
+            289,
+            81,
+            291,
+            83
+          ]
+        },
+        "up": {
+          "uv": [
+            293,
+            81,
+            295,
+            83
+          ]
+        },
+        "down": {
+          "uv": [
+            297,
+            81,
+            299,
+            83
+          ]
+        }
+      }
+    },
+    {
+      "id": "Rhinge",
+      "pos": [
+        2.5,
+        6.0,
+        5.0
+      ],
+      "size": [
+        3,
+        2,
+        2
+      ],
+      "material": "bronze",
+      "pivot": [
+        4,
+        7,
+        6
+      ],
+      "parent": "lid",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            301,
+            81,
+            307,
+            85
+          ]
+        },
+        "south": {
+          "uv": [
+            309,
+            81,
+            315,
+            85
+          ]
+        },
+        "east": {
+          "uv": [
+            317,
+            81,
+            321,
+            85
+          ]
+        },
+        "west": {
+          "uv": [
+            323,
+            81,
+            327,
+            85
+          ]
+        },
+        "up": {
+          "uv": [
+            329,
+            81,
+            335,
+            85
+          ]
+        },
+        "down": {
+          "uv": [
+            337,
+            81,
+            343,
+            85
+          ]
+        }
+      }
+    }
+  ],
+  "atlas": {
+    "width": 512,
+    "height": 128,
+    "regions": [],
+    "style": "chased_metal"
+  },
+  "face_details": [
+    {
+      "id": "detail_casket",
+      "kind": "geometry",
+      "part": "casket"
+    },
+    {
+      "id": "detail_skirt",
+      "kind": "geometry",
+      "part": "skirt"
+    },
+    {
+      "id": "detail_trim",
+      "kind": "geometry",
+      "part": "trim"
+    },
+    {
+      "id": "detail_stash",
+      "kind": "geometry",
+      "part": "stash"
+    },
+    {
+      "id": "detail_lid",
+      "kind": "geometry",
+      "part": "lid"
+    },
+    {
+      "id": "detail_ridge",
+      "kind": "geometry",
+      "part": "ridge"
+    },
+    {
+      "id": "detail_lock",
+      "kind": "geometry",
+      "part": "lock"
+    },
+    {
+      "id": "detail_gem",
+      "kind": "geometry",
+      "part": "gem"
+    },
+    {
+      "id": "detail_Lband",
+      "kind": "geometry",
+      "part": "Lband"
+    },
+    {
+      "id": "detail_Lfront",
+      "kind": "geometry",
+      "part": "Lfront"
+    },
+    {
+      "id": "detail_Lback",
+      "kind": "geometry",
+      "part": "Lback"
+    },
+    {
+      "id": "detail_Lloop",
+      "kind": "geometry",
+      "part": "Lloop"
+    },
+    {
+      "id": "detail_Lhook",
+      "kind": "geometry",
+      "part": "Lhook"
+    },
+    {
+      "id": "detail_Lcorner0",
+      "kind": "geometry",
+      "part": "Lcorner0"
+    },
+    {
+      "id": "detail_Lpin0",
+      "kind": "geometry",
+      "part": "Lpin0"
+    },
+    {
+      "id": "detail_Lcorner2",
+      "kind": "geometry",
+      "part": "Lcorner2"
+    },
+    {
+      "id": "detail_Lpin2",
+      "kind": "geometry",
+      "part": "Lpin2"
+    },
+    {
+      "id": "detail_Lhinge",
+      "kind": "geometry",
+      "part": "Lhinge"
+    },
+    {
+      "id": "detail_Rband",
+      "kind": "geometry",
+      "part": "Rband"
+    },
+    {
+      "id": "detail_Rfront",
+      "kind": "geometry",
+      "part": "Rfront"
+    },
+    {
+      "id": "detail_Rback",
+      "kind": "geometry",
+      "part": "Rback"
+    },
+    {
+      "id": "detail_Rloop",
+      "kind": "geometry",
+      "part": "Rloop"
+    },
+    {
+      "id": "detail_Rhook",
+      "kind": "geometry",
+      "part": "Rhook"
+    },
+    {
+      "id": "detail_Rcorner0",
+      "kind": "geometry",
+      "part": "Rcorner0"
+    },
+    {
+      "id": "detail_Rpin0",
+      "kind": "geometry",
+      "part": "Rpin0"
+    },
+    {
+      "id": "detail_Rcorner2",
+      "kind": "geometry",
+      "part": "Rcorner2"
+    },
+    {
+      "id": "detail_Rpin2",
+      "kind": "geometry",
+      "part": "Rpin2"
+    },
+    {
+      "id": "detail_Rhinge",
+      "kind": "geometry",
+      "part": "Rhinge"
+    }
+  ],
+  "animation": {
+    "tracks": {
+      "move": {
+        "casket": [
+          {
+            "channel": "position",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0.5",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.9,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-0.5",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "attack": {
+        "lock": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "48",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "96",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.55,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "43.2",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ],
+        "lid": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "50",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.55,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "72",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "idle": {
+        "casket": [
+          {
+            "channel": "position",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.24",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 1.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "-0.24",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 2.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "hit": 8,
+    "duration": 16
+  }
+}

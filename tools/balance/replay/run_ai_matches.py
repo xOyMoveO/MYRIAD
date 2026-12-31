@@ -135,7 +135,7 @@ def prepare_map(world, *, inspect=False):
                   and re.fullmatch("[0-9a-f]{64}", info["mapSha256"])
                   and info.get("scenarioId") == "imported-3v3-" + info["mapSha256"][:16]
                   and type(info.get("chunkCount")) is int and info["chunkCount"] > 0
-                  and info.get("tempo") in ("CHERRY_V3", "CHERRY_V4"), "invalid_map_context")
+                  and info.get("tempo") in ("CHERRY_V3", "CHERRY_V4", "CLOUDFORGE_V1"), "invalid_map_context")
     if not inspect:
         run_id = info.get("runId")
         stats.require(isinstance(run_id, str) and re.fullmatch("[0-9a-f]{12}", run_id)

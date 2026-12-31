@@ -22,7 +22,7 @@ import org.joml.Quaternionf;
 /** Hierarchical transforms for the two authored clips. Each piece uses the ordinary item model baker. */
 final class CherryRiftAnimation {
     private static final Gson GSON = new Gson();
-    private record Definition(BoneSource[] bones, Clip move, Clip attack) {}
+    private record Definition(BoneSource[] bones, Clip move, Clip attack, Clip idle) {}
     private record BoneSource(int parent, float[] pivot, String item) {}
     private record Bone(float[] pivot, Identifier model, List<Integer> children) {}
     private record Key(float tick, float[] value) {}
@@ -53,6 +53,7 @@ final class CherryRiftAnimation {
     private final Bone[] bones;
     private final ItemStack[] items;
     final Clip move;
+    final Clip idle;
     final Clip attack;
 
     private CherryRiftAnimation(ResourceManager resources, Definition definition) {
@@ -61,6 +62,7 @@ final class CherryRiftAnimation {
                 || definition.attack().tracks().length != source.length) {
             throw new IllegalArgumentException("Rig and clip track counts differ");
         }
+        idle = definition.idle();
         move = definition.move();
         attack = definition.attack();
         bones = new Bone[source.length];

@@ -163,7 +163,7 @@ public final class QueueLobby {
         Packets.sendToPlayer(player, new LobbyNetworking.Snapshot(
                 "", "", 0, 0, 0, 0, -1, "realm_clear",
                 false, false, false, 0, 0, "", false, false, 0,
-                List.of(), "", -1, -1, -1, -1, "", false));
+                List.of(), "", -1, -1, -1, -1, "", false, false, false));
         AiLobbyManager.clearClient(player);
     }
     private static void onDisconnect(ServerPlayer player) {
@@ -525,6 +525,14 @@ public final class QueueLobby {
         if (deadline >= 0 && now >= deadline) tick(server);
         var before = snapshot(player);
         switch (request.action()) {
+            case "lane_map" -> {
+                if (!before.switchable() || request.token() != before.queueToken()) break;
+                if (!"cloudforge".equals(request.value()) && !"3v3".equals(request.value())) break;
+                if (MatchArena.switchLane(server, "cloudforge".equals(request.value()))) {
+                    actionTokens.clear();
+                    lobbyChanged = true;
+                } else player.sendSystemMessage(Component.translatable("message.myriad.arena_unavailable"));
+            }
             case "accept_match", "decline_match" -> {
                 var offer = line(selected).offer;
                 if (before.participant() || offer == null || !offer.pending(player.getUUID(), request.token(), now)) break;
@@ -679,7 +687,9 @@ public final class QueueLobby {
                 draft ? secondsRemaining(manager.queueDeadline(), now) : -1,
                 draft ? secondsRemaining(manager.queuePreparationDeadline(), now) : -1,
                 Math.min(20, secondsRemaining(remake.readyAt(), now)), secondsRemaining(remake.offerUntil(), now),
-                canRemake ? remake.offerId() : "", RealmSession.isManaged() && RealmSession.isMember(id));
+                canRemake ? remake.offerId() : "", RealmSession.isManaged() && RealmSession.isMember(id),
+                MatchArena.cloudforge(), enabled && !occupied && MatchArena.paired() && mode == active
+                        && queue.players.isEmpty() && !AiLobbyManager.isInviteActive() && !MatchSpectators.watching(player));
     }
 
     /** Only identify the already public AI profiles for an admitted observer. Never send draft or score data. */

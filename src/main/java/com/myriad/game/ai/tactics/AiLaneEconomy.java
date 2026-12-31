@@ -55,10 +55,12 @@ final class AiLaneEconomy {
     }
 
     static int campGold(AiObservation obs, MonsterType type) {
-        return GlobalBalance.goldIncome(obs.arena().tempo().supply().campGold(type.getGold()));
+        var tempo = obs.arena().tempo();
+        return GlobalBalance.goldIncome(tempo.supply().campGold(type.goldFor(tempo)));
     }
 
     static int campXp(AiObservation obs, MonsterType type) {
-        return obs.arena().tempo().supply().campXp(type.getXp());
+        var tempo = obs.arena().tempo();
+        return tempo.supply().campXp(type.xpFor(tempo));
     }
 }

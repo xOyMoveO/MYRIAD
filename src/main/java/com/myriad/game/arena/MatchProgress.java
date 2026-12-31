@@ -22,8 +22,11 @@ public final class MatchProgress {
     private static MinecraftServer writableServer;
     public static final Gson JSON = new GsonBuilder().enableComplexMapKeySerialization().create();
     private static Path path(MinecraftServer s) { return s.getWorldPath(LevelResource.ROOT).resolve("myriad_fabric_match.json"); }
-    public static void save(MinecraftServer server) {
-        if (server != writableServer || GameManager.get()==null || Boolean.getBoolean("myriad.combatTests")) return;
+    public static void save(MinecraftServer server) { persist(server); }
+
+    static boolean persist(MinecraftServer server) {
+        if (Boolean.getBoolean("myriad.combatTests")) return true;
+        if (server != writableServer || GameManager.get()==null) return false;
         try {
             JsonObject root = checkpoint();
             Path target=path(server), temp=Files.createTempFile(target.getParent(),"myriad-match-",".tmp");
@@ -32,7 +35,11 @@ public final class MatchProgress {
                 try { Files.move(temp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
                 catch(java.nio.file.AtomicMoveNotSupportedException e) { Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING); }
             } finally { Files.deleteIfExists(temp); }
-        } catch(Exception e) { com.myriad.Myriad.LOGGER.error("Unable to save match checkpoint",e); }
+            return true;
+        } catch(Exception e) {
+            com.myriad.Myriad.LOGGER.error("Unable to save match checkpoint",e);
+            return false;
+        }
     }
 
     public static JsonObject checkpoint() {
@@ -88,6 +95,7 @@ public final class MatchProgress {
         }
         boolean frozen = hasFrozenResult(root);
         if (savedAiMatch && !frozen) {
+            if (MatchArena.cloudforge()) CloudforgeEvents.close(MatchArena.arenaLevel(server));
             // Unfinished AI matches are never resumed across restarts: mark no-fault abort and return humans to lobby.
             GameManager.abortRestoredAiMatch(root.get("match"), server);
             ModState.resume(root.get("enabled").getAsBoolean(), root.has("session") ? root.get("session").getAsString() : "");
@@ -143,6 +151,7 @@ public final class MatchProgress {
 
     /** Local/LAN world sessions intentionally do not resume a checkpoint. */
     public static void openHostSession(MinecraftServer server) {
+        if (MatchArena.cloudforge()) CloudforgeEvents.close(MatchArena.arenaLevel(server));
         ModState.setEnabled(false);
         TrainingMode.setEnabled(false);
         TrainingMode.setNoCooldown(false);
@@ -154,6 +163,7 @@ public final class MatchProgress {
     }
 
     public static void endHostSession(MinecraftServer server) {
+        if (MatchArena.cloudforge()) CloudforgeEvents.close(MatchArena.arenaLevel(server));
         com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         GameManager.create();
         GameManager.get().setServer(server);

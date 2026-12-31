@@ -69,14 +69,29 @@ public final class MatchArena {
     private static MatchTempo selectedTempo = MatchTempo.CHERRY_V4;
     public static MatchTempo selectedTempo() { return active == Mode.DUEL ? selectedTempo : riftTempo(); }
     public static MatchTempo riftTempo() { return MatchTempo.RIFT_V1; }
+    public static final String CLOUD_ID = "cloudforge_3v3_v1";
+    private static boolean addon, paired;
+
+    public static boolean cloudforge() { return selectedTempo() == MatchTempo.CLOUDFORGE_V1; }
+    public static boolean paired() { return paired && active == Mode.DUEL && !RealmSession.isManaged(); }
+
+    public static boolean cloudforgeReady(Path world) {
+        try {
+            return Profile.read(world, Mode.DUEL, true).tempo() == MatchTempo.CLOUDFORGE_V1;
+        } catch (IOException error) {
+            return false;
+        }
+    }
+
     private static Mode active = Mode.RIFT;
     private static ResourceKey<Level> configuredDimension;
     public static Mode active() { return active; }
-    public static void shutdown() { active = Mode.RIFT; configuredDimension = null; }
+    public static void shutdown() { paired = addon = false; active = Mode.RIFT; configuredDimension = null; }
 
     /** Resolves the authoritative battleground level for the active arena and mode. */
     public static ServerLevel arenaLevel(MinecraftServer server) {
         if (server == null) return null;
+        if (addon && active == Mode.DUEL) return server.getLevel(ARENA_3V3_KEY);
         if (configuredDimension != null) {
             ServerLevel explicit = server.getLevel(configuredDimension);
             if (explicit != null) return explicit;
@@ -139,6 +154,10 @@ public final class MatchArena {
     }
 
     public static Path configuration(Path world, Mode mode, String file) {
+        return configuration(world, mode, file, addon && mode == Mode.DUEL);
+    }
+    private static Path configuration(Path world, Mode mode, String file, boolean secondary) {
+        if (secondary) return world.resolve("myriad_arenas/cloudforge").resolve(file);
         // Only enum values choose directories, never client-supplied paths. The shared lobby is not routed.
         return (mode == Mode.RIFT ? world : world.resolve("myriad_arenas").resolve(mode.id)).resolve(file);
     }
@@ -169,15 +188,34 @@ public final class MatchArena {
     private record Profile(LaneSystem.Layout lanes, Map<String, VisionSystem.BrushDraft> brushes,
             Map<String, MonsterManager.SpawnPoint> monsters, GameManager.VeinLayout veins, MapSystem.Layout map, MatchTempo tempo) {
         static Profile read(Path world, Mode mode) throws IOException {
+            return read(world, mode, mode == Mode.DUEL && addon);
+        }
+
+        static Profile read(Path world, Mode mode, boolean secondary) throws IOException {
             boolean required = mode == Mode.DUEL;
+            if (required) validateContract(world, secondary);
             return new Profile(
-                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[0]), required, root -> LaneSystem.decodeLayout(root, required)),
-                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[1]), required, VisionSystem::decodeBrushes),
-                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[2]), required, MonsterManager::decodeSpawns),
-                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[3]), required, GameManager::decodeVeins),
-                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[4]), required, root -> MapSystem.decodeLayout(root, required)),
-                    required ? ArenaConfigFile.read(configuration(world, mode, CONFIGS[5]), false, MatchTempo::decode)
+                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[0], secondary), required, root -> LaneSystem.decodeLayout(root, required)),
+                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[1], secondary), required, VisionSystem::decodeBrushes),
+                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[2], secondary), required, MonsterManager::decodeSpawns),
+                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[3], secondary), required, GameManager::decodeVeins),
+                    ArenaConfigFile.read(configuration(world, mode, CONFIGS[4], secondary), required, root -> MapSystem.decodeLayout(root, required)),
+                    required ? ArenaConfigFile.read(configuration(world, mode, CONFIGS[5], secondary), false, MatchTempo::decode)
                             : riftTempo());
+        }
+
+        // CF-1 is immutable. Compare parsed objects so formatting and key order remain irrelevant.
+        private static void validateContract(Path world, boolean secondary) throws IOException {
+            var tempo = ArenaConfigFile.read(configuration(world, Mode.DUEL, CONFIGS[5], secondary), false, o -> o);
+            var mini = ArenaConfigFile.read(configuration(world, Mode.DUEL, CONFIGS[4], secondary), true, o -> o);
+            if (!secondary && !tempo.has("banks") && !tempo.toString().contains("cloudforge")
+                    && !mini.toString().contains(CLOUD_ID)) return;
+            var contract = CloudforgeLayout.CONFIG;
+            for (String file : CONFIGS) {
+                var value = ArenaConfigFile.read(configuration(world, Mode.DUEL, file, secondary), true, o -> o);
+                if (!value.equals(contract.get(file.substring(0, file.length()-5))))
+                    throw new IOException("CF-1 · " + file);
+            }
         }
 
         void activate(GameManager manager) {
@@ -208,7 +246,10 @@ public final class MatchArena {
         GameManager manager = GameManager.get();
         try {
             Profile profile = Profile.read(server.getWorldPath(LevelResource.ROOT), active);
-            if (manager != null && manager.getPhase() == GameManager.Phase.WAITING) profile.activate(manager);
+            if (manager != null && manager.getPhase() == GameManager.Phase.WAITING) {
+                if (profile.tempo == MatchTempo.CLOUDFORGE_V1 && !CloudforgeLayout.ready(arenaLevel(server))) return false;
+                profile.activate(manager);
+            }
             return true;
         } catch (IOException e) {
             return false;
@@ -219,7 +260,10 @@ public final class MatchArena {
         active = Mode.RIFT;
         configuredDimension = null;
         selectedTempo = MatchTempo.CHERRY_V4;
-        var path = server.getWorldPath(LevelResource.ROOT).resolve(SELECTION);
+        var world = server.getWorldPath(LevelResource.ROOT);
+        paired = cloudforgeReady(world);
+        addon = false;
+        var path = world.resolve(SELECTION);
         if (!Files.isRegularFile(path)) return;
         try {
             var root = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
@@ -236,12 +280,51 @@ public final class MatchArena {
             }
             Mode saved = Mode.byId(root.get("mode").getAsString());
             if (saved == Mode.DUEL) {
-                selectedTempo = Profile.read(server.getWorldPath(LevelResource.ROOT), saved).tempo();
+                boolean secondary = root.has("addon") && root.get("addon").getAsBoolean();
+                if (secondary && (!paired || RealmSession.isManaged())) throw new IOException("Cloudforge dimension unavailable");
+                selectedTempo = Profile.read(world, saved, secondary).tempo();
+                if (root.has("mapId") && CLOUD_ID.equals(root.get("mapId").getAsString()) && selectedTempo != MatchTempo.CLOUDFORGE_V1)
+                    throw new IOException("CF-1 profile missing");
+                addon = secondary;
                 active = saved;
             } else if (saved == null) {
                 Myriad.LOGGER.warn("Saved arena unavailable; using original arena");
             }
         } catch (Exception error) { Myriad.LOGGER.warn("Cannot load arena selection", error); }
+    }
+
+    /** Switch maps only within a paired installation. The lobby owns queue and invitation checks. */
+    public static boolean switchLane(MinecraftServer server, boolean target) {
+        if (!paired() || target == addon || GameManager.get().getPhase() != GameManager.Phase.WAITING) return false;
+        var world = server.getWorldPath(LevelResource.ROOT);
+        try {
+            Profile profile = Profile.read(world, Mode.DUEL, target);
+            var level = target ? server.getLevel(ARENA_3V3_KEY) : server.overworld();
+            if (target != (profile.tempo == MatchTempo.CLOUDFORGE_V1) || level == null
+                    || target && !CloudforgeLayout.ready(level)) return false;
+            for (Faction team : Faction.values()) if (!hasSolidSupport(level, profile.lanes.fountains.get(team))) return false;
+            var selection = new com.google.gson.JsonObject();
+            selection.addProperty("mode", Mode.DUEL.id);
+            selection.addProperty("addon", target);
+            selection.addProperty("dimension", level.dimension().identifier().toString());
+            if (target) selection.addProperty("mapId", CLOUD_ID);
+            if (!ArenaConfigFile.save(world.resolve(SELECTION), selection)) return false;
+            LaneSystem.resetArenaRuntime(server);
+            MonsterManager.resetArenaRuntime(server);
+            VisionSystem.clearTracking();
+            GameManager.get().resetMatchObjectives();
+            BaseRules.clear();
+            addon = target;
+            configuredDimension = target ? null : Level.OVERWORLD;
+            profile.activate(GameManager.get());
+            MapSystem.tick(level);
+            MatchProgress.save(server);
+            QueueLobby.arenaSelected(server);
+            return true;
+        } catch (IOException error) {
+            Myriad.LOGGER.warn("Cannot select 3v3 map", error);
+            return false;
+        }
     }
 
     /** A failed administrative selection can report the file and field without changing the active map. */
@@ -265,6 +348,10 @@ public final class MatchArena {
             return Component.translatable("message.myriad.arena_unavailable").append(" · " + e.getMessage());
         }
         boolean switching = active != requested;
+        if (switching && requested == Mode.RIFT && addon) {
+            addon = false;
+            configuredDimension = null;
+        }
         active = requested;
         if (switching) {
             LaneSystem.resetArenaRuntime(server);
