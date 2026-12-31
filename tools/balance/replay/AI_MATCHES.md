@@ -357,3 +357,24 @@ python -m unittest tools.balance.macro.test_trades tools.balance.macro.test_angl
 - `nearLeader` 统计与[高威胁对手](../../../docs/design/joint-macro.md#困难档接战与退守)相距 16 格以内的存活席位样本。`alone` 再要求该对手 16 格内没有本席的其他存活队友。`lossNearLeader`、`lossAlone` 记录上述样本中本席在接下来十秒内死亡的次数。
 - `successive` 统计连续两个十秒区间都有己方成员阵亡，且后一区间有不同成员阵亡、两区间都没有本方击杀的情形。只计后一区间。`behind` 统计敌方有存活成员领先本席至少两级的样本，`incomeBehind` 和 `lossBehind` 是这些样本随后十秒的总经济增量和阵亡次数。
 - 同时提供两队与全困难阵营的累计值。排除前 20 秒和不满十秒的尾段。空间统计使用回放中的全图坐标，不代表双方当时可见或实际来得及接应，也无法归因到某个击杀者。完整回放只做离线分析。
+
+## 连续反野与野区经济
+
+仅在已导入实图的独立 `ai_full_match` 中使用。`--economy` 启用额外的赛后统计。`--raider` 指定一个参赛角色改由独立的反野脚本控制，同时自动启用统计。常规六 AI 验收省去 `--raider`。每局用新的空输出目录。
+
+```sh
+python tools/balance/replay/run_ai_matches.py --panel single --world "$MYRIAD_WORLD" \
+  --heroes sulan,hanze,qingluo,chixiao,luoxia,tianxing --builds AAAAAA \
+  --seed 991 --blue hard --red hard --raider sulan --output build/pressure/after
+python tools/balance/macro/jungle.py build/pressure/before build/pressure/after > build/pressure/pair.json
+python -m unittest tools.balance.macro.test_jungle
+```
+
+反野脚本保留角色技能、反应延迟、视野、碰撞、复活和实际奖励。它先找容易接近的己方野怪，从 3 级或第 85 秒起更看重对方半场，探索未见点位，遇多名对手或打空后暂时避开。濒危时回泉，守家告急时撤离。它使用普通自动席位，不发布分工报告。其余席位只按到场和可见信息判断。无传送、指定伤害和额外发钱。脚本不会模仿所有真人策略，也不能用作玩家水平标签。
+
+- 使用两个不同对局。核对摘要与单场清单的对局 ID、构建来源、规则和摘要文件哈希。地图、规则摘要、六个角色、构筑及指定方式、数值辅助、阵营、难度、种子、脚本角色及自然拆晶都必须匹配。工具不补齐旧版没有的 `jungle` 字段。`--swap` 交换两支队伍的阵营，脚本跟随角色。
+- `lives` 为实际生成的固定小野和中野，`wingEvents` 给出游戏结算。按单只、单次刷新去重。`home45 / eligible` 是存在至少 45 秒观察窗口的刷新中，45 秒内由己方拿到的比例。包含首刷，`respawnHome45 / respawnEligible` 只计再刷。`stockTicks` 合计各野怪从生成到领取或截止的时间。`home` 与 `lost` 分别为己方和对面拿到的数量，未被拿到的部分保留。
+- `samples` 每秒记录各席实际位置、生命、等级、累计收入、累计经验、当时已释放的敌情、任务和目标。`gap_gold` 和 `gap_xp` 以脚本席减去防守方人均。金币含初始款，经验为各次升级消耗加当前经验，满级后不再折算为新增战力。`towerLossBy` 取十秒时间线最早确认失守的时刻。
+- `hits` 在每个一秒区间内按攻击者和目标保留第一笔实际伤害。一次入侵从反野者打到对方野怪开始，相邻伤害间隔不超过 8 秒合并，末次伤害后留 4 秒响应。`seen` 指其间至少一个活着的防守者接到过目标位置报告。`ordered`、`executed` 和 `arrived` 依次要求收到守野任务、正在执行对应指令、执行时进入被打营地 16 格。每秒采样会漏记短暂动作。`fought` 要求在受侵营地 25 格内有命中该反野者的回执，`contested` 为防守方实际打到被争夺的野怪，两者取并集为 `foughtOrContested`，不要求由明确派工触发。
+- `secured` 是同窗夺下被打目标，`parallel` 是同窗拿到别处的己方野怪，`counter` 是同窗收下对方野怪。只有 `exchangePaid` 要求结算前 3 秒内出现该点位的换资源指令。同期收入不能都归因于响应。`choices` 统计解算复核，`late_contest`、`unsafe_contest`、`fight`、`return`、`lost_to_LINE` 等分别解释来不及、战力不足、队战、返程与输给留线。按点位筛选和按席位选择的次数不能相除。
+- `JungleLedger` 仅记录隔离 GameTest。完整坐标、刷新事实、命中和未来到账不用于线上派工、微操或训练输入。诊断参照[野区经济与连续反野](../../../docs/verification/ai-match-v1.md#野区经济与连续反野)。

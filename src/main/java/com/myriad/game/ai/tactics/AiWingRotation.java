@@ -45,7 +45,9 @@ final class AiWingRotation {
         for (var ally : obs.allies()) {
             if (!ally.alive()) continue;
             if (ally.pos().distanceToSqr(obs.self().pos()) <= 52 * 52
-                    && needsHelp(obs, ally.pos(), ally.hpRatio(), ally.immobilized())) return true;
+                    && needsHelp(obs, ally.pos(), ally.hpRatio(), ally.immobilized())
+                    && (obs.arena().neutral().isEmpty()
+                        || AiArrival.ticks(obs, obs.self().pos(), obs.self().role(), ally.pos()) <= 42)) return true;
         }
         return false;
     }

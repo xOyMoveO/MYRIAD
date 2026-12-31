@@ -383,12 +383,16 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             boolean falseStart = previousDeparture >= 0 && gameTime - previousDeparture < 2 * 20
                     && !obs.scouting().brushes().isEmpty() && distanceToLane(obs, obs.self().pos()) < 12;
             clearCommitment();
-            // An immediate second assignment can pre-empt the last few steps
-            // back to lane. Budget the walk back plus three seconds to rejoin.
+            // Only a safe, surveyed rotation may compete for a new opportunity
+            // before rejoining. Keep the full walk-back guard after a forced exit.
             double back = distanceToLane(obs, obs.self().pos());
             long rejoin = Math.clamp((long) Math.ceil(back * 20 / 5.4) + 60, 200L, 360L);
-            campRetryTick = gameTime + (falseStart ? 60L : rejoin);
-            returningFromCamp = back > 12 && !obs.scouting().brushes().isEmpty();
+            boolean efficient = seat != null && seat.difficulty() != AiDifficulty.EASY
+                    && !obs.scouting().brushes().isEmpty() && !obs.arena().neutral().isEmpty();
+            campRetryTick = gameTime + (efficient ? falseStart ? 24L : 40L : falseStart ? 60L : rejoin);
+            returningFromCamp = back > 12 && !obs.scouting().brushes().isEmpty()
+                    && (!efficient || urgent || AiTeamCoordinator.isOwnOuterPressured(obs, obs.self().faction())
+                    || obs.self().hpRatio() < .55);
         }
         if (!"intercept_contact".equals(next.reason())) intercept.abandonContact();
         if (next.directive() != Directive.INTERCEPT) intercept.stop("interrupted", gameTime);
@@ -514,6 +518,34 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                         Vec3.atBottomCenterOf(CloudforgeLayout.SUPPLY.get(index)), "supply_window");
             }
         }
+        if (job == Job.EXCHANGE && gameTime - assignment.since() < 280 && self.hpRatio() > .57
+                && !AiTeamCoordinator.isOwnOuterPressured(obs, myFaction)) {
+            var point = teamPlan.junglerCampPos();
+            var camp = findTrackedCamp(obs, teamPlan.junglerCampId(), point);
+            if (camp != null && AiInvasion.open(obs, point, 19)
+                    && AiInvasion.passage(obs, self.pos(), point)
+                    && !AiWingRotation.mustReturn(obs, point)
+                    && (camp.alive() || camp.unscouted() && self.pos().distanceToSqr(point) > 16
+                        || camp.respawnAtTick() > gameTime && camp.respawnAtTick() - gameTime < 170)) {
+                return commitCamp(camp.spawnPointId(), camp.pos(), camp.respawnAtTick(), gameTime, "resource_exchange");
+            }
+        }
+        if (job == Job.SECURE && teamPlan.junglerCampPos() != null) {
+            var enemy = obs.cueFor(teamPlan.focusEnemyId());
+            var point = teamPlan.junglerCampPos();
+            if (enemy != null && enemy.visibleToTeam() && enemy.alive() && self.hpRatio() > .48
+                    && enemy.pos().distanceToSqr(point) <= 31 * 31 && !obs.nearDanger(point, .8)
+                    && !AiTerritorySafety.isInEnemyDefenseDanger(obs, enemy.pos())) {
+                var camp = findTrackedCamp(obs, teamPlan.junglerCampId(), point);
+                if (camp != null && camp.alive() && camp.health() <= camp.maxHealth() * .32
+                        && self.pos().distanceToSqr(camp.pos()) < (self.role().isRanged() ? 13 * 13 : 5 * 5))
+                    return commitCamp(camp.spawnPointId(), camp.pos(), -1, gameTime, "secure_last_hit");
+                clearCommitment();
+                // Never follow past the camp. Personal vision and combat policy
+                // decide whether to actually fire, disengage or cover a teammate.
+                return new Plan(Directive.SCREEN_ALLY, point, "defend_camp");
+            }
+        }
         if (job == Job.CAMP && teamPlan.junglerCampPos() != null
                 && (!returningFromCamp || committedGoal != null) && gameTime >= campRetryTick
                 && self.hpRatio() >= .5 && (opening || !AiWingRotation.mustReturn(obs, teamPlan.junglerCampPos()))) {
@@ -521,7 +553,10 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 var current = continueCampCommitment(obs, gameTime);
                 if (current != null) return current;
             } else if (committedGoal == null || finishUntil < 0 && (distanceToLane(obs, self.pos()) <= 12
-                    || committedGoal.distanceToSqr(teamPlan.junglerCampPos()) <= 20 * 20)) {
+                    || committedGoal.distanceToSqr(teamPlan.junglerCampPos()) <= 20 * 20
+                    || !obs.arena().neutral().isEmpty() && seat != null && seat.difficulty() != AiDifficulty.EASY
+                        && self.pos().distanceToSqr(teamPlan.junglerCampPos()) < 36 * 36
+                        && !AiInvasion.enemySide(obs, teamPlan.junglerCampPos()))) {
                 return commitCamp(teamPlan.junglerCampId(), teamPlan.junglerCampPos(), teamPlan.junglerCampSpawnTick(),
                         gameTime, opening ? "opening_wing_camp_rotation" : "team_tempo_wing_farm");
             }
@@ -911,6 +946,17 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         // the second body. Walk to check it, never infer that it is alive.
         AiObservation.CampView partner = checkingPartner || target != null && AiTeamCoordinator.isHeavyCamp(target.typeId())
                 ? null : findAdjacentPairedCamp(obs, target == null ? committedGoal : target.marker(), committedCampId, now);
+        if (partner != null) {
+            for (var entry : adopted.orders().entrySet()) {
+                if (entry.getKey().equals(self.playerId())) continue;
+                var bid = entry.getValue().bid();
+                if (bid.site().equals(partner.spawnPointId()) || partner.spawnPointId() != null
+                        && partner.spawnPointId().equals(bid.neighbour())) {
+                    clearCommitment();
+                    return null;
+                }
+            }
+        }
         if (partner != null && self.hpRatio() >= 0.45f
                 && (obs.scouting().brushes().isEmpty() || !AiWingRotation.mustReturn(obs, partner.pos())
                     || AiWingRotation.canFinish(obs, partner, true))) {

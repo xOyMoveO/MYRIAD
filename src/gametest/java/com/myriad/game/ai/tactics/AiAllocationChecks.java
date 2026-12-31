@@ -22,6 +22,7 @@ public final class AiAllocationChecks {
 
     public static void verify(GameTestHelper h, AiObservation base, MatchSeat seat,
                               List<AiObservation.SelfState> partners) {
+        AiCampPressureChecks.verify(h);
         for (var person : partners) {
             var rotated = AiAllocation.forMember(base, person);
             var team = AiTeamCoordinator.aliveTeam(rotated, null);

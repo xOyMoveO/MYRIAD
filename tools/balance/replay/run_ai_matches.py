@@ -455,6 +455,8 @@ def main(argv=None):
                 metadata = prepare_map(args.world, inspect=True)
             except (OSError, ValueError) as error:
                 parser.error(str(error))
+        if args.economy:
+            metadata["raider"] = args.raider or ""
         if args.builds:
             metadata["forcedBuilds"] = args.builds
         print(json.dumps({**metadata, "cases": [case.record() for case in cases]}, indent=2))

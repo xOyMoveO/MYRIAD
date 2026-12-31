@@ -13,22 +13,29 @@ import java.util.Objects;
 public final class JointPlanner {
     private JointPlanner() {}
 
-    public enum Job { LINE, CAMP, RAID, CRAB, DEFEND, PUSH, HELP, AMBUSH, INTERCEPT, SUPPLY, RECOVER }
+    public enum Job { LINE, CAMP, SECURE, EXCHANGE, RAID, CRAB, DEFEND, PUSH, HELP, AMBUSH, INTERCEPT, SUPPLY, RECOVER }
 
     public record Bid(Job job, String site, int travel, int ready, int work, int back, int cutoff,
-                      double reward, double risk, double contribution, boolean retained, double share) {
+                      double reward, double risk, double contribution, boolean retained, double share, String neighbour) {
+        public Bid(Job job, String site, int travel, int ready, int work, int back, int cutoff,
+                   double reward, double risk, double contribution, boolean retained, double share) {
+            this(job, site, travel, ready, work, back, cutoff, reward, risk, contribution, retained, share, null);
+        }
+
         public Bid(Job job, String site, int travel, int ready, int work, int back, int cutoff,
                    double reward, double risk, double contribution, boolean retained) {
             this(job, site, travel, ready, work, back, cutoff, reward, risk, contribution, retained, 1);
         }
 
         public Bid withShare(double weight) {
-            return new Bid(job, site, travel, ready, work, back, cutoff, reward, risk, contribution, retained, weight);
+            return new Bid(job, site, travel, ready, work, back, cutoff, reward, risk, contribution, retained, weight, neighbour);
         }
 
         public Bid {
             Objects.requireNonNull(job);
             Objects.requireNonNull(site);
+            if (neighbour != null && (site.equals(neighbour) || job != Job.CAMP))
+                throw new IllegalArgumentException("invalid follow-up camp");
             if (travel < 0 || ready < 0 || work < 0 || back < 0 || share < 0 || share > 1
                     || !Double.isFinite(reward + risk + contribution + share))
                 throw new IllegalArgumentException("invalid bid");
@@ -88,7 +95,7 @@ public final class JointPlanner {
                     .comparingDouble((Bid b) -> quick(w, b)).reversed()
                     .thenComparing(Bid::job).thenComparing(Bid::site)).toList();
             var keep = new ArrayList<Bid>(MAX_BIDS);
-            for (var b : ranked) if (b.onLine() || b.retained || b.job == Job.RECOVER || b.job == Job.HELP || b.job == Job.AMBUSH || b.job == Job.INTERCEPT || b.job == Job.RAID)
+            for (var b : ranked) if (b.onLine() || b.retained || b.job == Job.RECOVER || b.job == Job.HELP || b.job == Job.SECURE || b.job == Job.AMBUSH || b.job == Job.INTERCEPT || b.job == Job.RAID)
                 add(keep, b);
             // Preserve the best one-seat replacement even behind several cooperative combat bids.
             for (var b : ranked) if (!b.onLine() && b.job != Job.CRAB) { add(keep, b); break; }
@@ -177,8 +184,12 @@ public final class JointPlanner {
         }
         outer: for (var b : menus.get(index)) {
             for (int i = 0; i < index; ++i) {
+                // An anticipated second clear may not also pay a different seat.
+                if (b.neighbour != null && (b.neighbour.equals(at[i].site) || b.neighbour.equals(at[i].neighbour))
+                        || b.site.equals(at[i].neighbour)) continue outer;
+                if (b.job == at[i].job && (b.job == Job.SECURE || b.job == Job.EXCHANGE)) continue outer;
                 if (b.site.equals(at[i].site) && switch (b.job) {
-                    case CAMP, RAID, SUPPLY, AMBUSH, INTERCEPT -> true;
+                    case CAMP, SECURE, EXCHANGE, RAID, SUPPLY, AMBUSH, INTERCEPT -> true;
                     default -> false;
                 }) continue outer;
             }
@@ -215,10 +226,15 @@ public final class JointPlanner {
                 case CRAB -> { crab += strength; crabPrize = Math.max(crabPrize, b.reward); }
                 case PUSH -> attacks += strength;
                 case HELP -> aid += strength;
+                case SECURE -> {
+                    // A timely denial and an earlier return are both more useful.
+                    intercept += b.reward / (1 + end / 160);
+                    if (returning > w.contact && b.back == 0) cover += strength * .4;
+                }
                 case INTERCEPT -> {
                     // A nearby turn into a fight still contributes to immediate defense,
                     // but a slow crossing cannot replace the lane holder.
-                    intercept = b.reward / (1 + end / 180);
+                    intercept += b.reward / (1 + end / 180);
                     if (returning > w.contact && b.back == 0)
                         cover += strength * (b.share == 0 ? .85 : Math.clamp(1 - end / 100, 0, 1));
                 }

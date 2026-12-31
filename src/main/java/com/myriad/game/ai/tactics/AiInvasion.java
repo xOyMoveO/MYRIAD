@@ -490,7 +490,7 @@ final class AiInvasion {
 
     /** Reject a visibly cut approach or exit before asking navigation to commit.
      * This checks the exposed corridor, not a guarantee of a traversable path. */
-    private static boolean passage(AiObservation obs, Vec3 from, Vec3 to) {
+    static boolean passage(AiObservation obs, Vec3 from, Vec3 to) {
         if (AiArenaNavGrid.segmentHitsHostileBarrier(from, to, obs, .5)) return false;
         for (int i = 1; i < 4; i++) {
             Vec3 point = from.lerp(to, i * .25);
@@ -500,7 +500,7 @@ final class AiInvasion {
         return true;
     }
 
-    private static boolean open(AiObservation obs, Vec3 at, double clearance) {
+    static boolean open(AiObservation obs, Vec3 at, double clearance) {
         return !AiTerritorySafety.isInEnemyFountainZone(obs, at, 4)
                 && !AiTerritorySafety.isBehindFrontEnemyTower(obs, at, AiTerritorySafety.BEHIND_FRONT_TOWER_STRICT_MARGIN)
                 && !AiTerritorySafety.isInsideEnemyDefenseRange(obs, at, 3)
