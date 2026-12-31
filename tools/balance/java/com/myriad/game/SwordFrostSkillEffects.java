@@ -53,7 +53,7 @@ final class SwordFrostSkillEffects {
             case SwordResonanceSkill ignored -> "藏锋强化普攻命中时授予自身 3 秒护盾并返还 W 冷却 2 秒";
             case SwordMantleSkill ignored -> "至少召回 1 柄 22 格内插地飞剑后授予自身 4 秒护盾（每收回 1 剑额外 +20%，上限 6 剑 +120%）";
             case FrostShieldSkill ignored -> SELF_SHIELD + "；并在 12 格选点筑起宽 5×高 3 格玄霜冰墙（存活 4.5 秒）";
-            case RimeSkinSkill ignored -> "冻结敌方英雄或触发碎冰爆裂时（6 秒内置冷却）授予自身 3.5 秒护盾；持任意护盾挨打反减速挂霜";
+            case RimeSkinSkill ignored -> "冻结敌方英雄或触发碎冰爆裂时（8 秒内置冷却）授予自身 3 秒护盾；持任意护盾挨打反减速挂霜（同目标间隔 4 秒）";
             case WinterBastionSkill ignored -> "授予自身及范围内存活、非旁观、视线通畅的友方英雄，逐人结算";
             default -> throw new IllegalArgumentException("No support for " + skill.getId());
         };
