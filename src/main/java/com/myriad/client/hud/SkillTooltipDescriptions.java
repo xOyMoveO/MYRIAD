@@ -213,6 +213,7 @@ public final class SkillTooltipDescriptions {
         var role = CharacterType.byId(skill.role());
         double innatePhysical = FirstGroupGrowth.baselinePhysicalAttack(role);
         var entries = new ArrayList<MetricLine>();
+        entries.addAll(SkillHoverDetails.previewStats(skill, rank));
         if (skill instanceof RainbowShell) {
             entries.add(new MetricLine(MetricKind.STAT, fieldText(skill, skill.nameKey() + ".guide_cooldown", rank), ""));
             entries.add(new MetricLine(MetricKind.STAT, rainbowArtilleryLine(ShotForm.FIXED), ""));

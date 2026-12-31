@@ -7,6 +7,10 @@ import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.AstralButton;
 import com.myriad.client.hud.SkillIcon;
 import com.myriad.client.hud.SkillTooltipDescriptions;
+import com.myriad.client.hud.TermHints;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.input.KeyEvent;
 import com.myriad.client.overlay.CharacterPortrait;
 import com.myriad.game.Faction;
 import com.myriad.network.LobbyNetworking.Seat;
@@ -28,6 +32,11 @@ public final class DraftScreen extends Screen {
     private final HeroJournal journal = HeroJournal.get();
     private final HeroStage stage = new HeroStage();
     private final List<RoleButton> buttons = new ArrayList<>();
+    private final List<SkillButton> skillButtons = new ArrayList<>();
+    private DraftSkillPreview skillPreview;
+    private DraftSkillPreviewLayout previewLayout;
+    private Box previewAnchor;
+    private int previewScroll;
     private int page, pages, margin, unit, top, side, bar, gridY, cell, capacity;
     private float scale;
     private boolean dirty, refocus, conflict;
@@ -130,6 +139,15 @@ public final class DraftScreen extends Screen {
             stage.skip();
             com.myriad.client.audio.InterfaceAudio.skipHero();
         });
+        skillButtons.clear();
+        skillPreview = null;
+        previewLayout = null;
+        previewAnchor = null;
+        previewScroll = 0;
+        for (int index = 0; index < 8; index++) {
+            var icon = DraftSkillPreviewLayout.icon(width, unit, bar, index);
+            skillButtons.add(addRenderableWidget(new SkillButton(index, icon)));
+        }
         update(LobbyClient.snapshot());
     }
 
@@ -140,6 +158,8 @@ public final class DraftScreen extends Screen {
     }
     private void update(Snapshot s) {
         var self = me(s);
+        var hero = preview(s);
+        for (var button : skillButtons) button.update(hero);
         if (self == null) { confirm.active = show.active = guide.active = false; return; }
         confirm.active = canLock(s);
         boolean withdraw = !self.shownRole().isBlank() && (self.shownRole().equals(s.preselected()) || s.preselected().isBlank());
@@ -173,7 +193,25 @@ public final class DraftScreen extends Screen {
         if (dirty) { dirty = false; refocus = true; page = 0; rebuildWidgets(); }
         else update(s);
     }
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (previewLayout != null && previewLayout.maxScroll() > 0
+                && (minecraft.hasAltDown() || skillButtons.stream().anyMatch(b -> b.visible && b.isFocused()))
+                && (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN)) {
+            int step = Math.max(12, previewLayout.body().h() - font.lineHeight);
+            previewScroll = Math.clamp(previewScroll + (event.key() == InputConstants.KEY_PAGEUP ? -step : step),
+                    0, previewLayout.maxScroll());
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (previewLayout != null && previewAnchor != null && dy != 0
+                && (previewAnchor.contains(x, y) || previewLayout.panel().contains(x, y))
+                && (minecraft.hasAltDown() || skillButtons.stream().anyMatch(b -> b.visible && b.isFocused()))) {
+            previewScroll = Math.clamp(previewScroll - (int) Math.round(dy * 24), 0, previewLayout.maxScroll());
+            return true;
+        }
         if (y >= bar && dy != 0) { changePage(dy > 0 ? -1 : 1); return true; }
         return super.mouseScrolled(x, y, dx, dy);
     }
@@ -227,17 +265,76 @@ public final class DraftScreen extends Screen {
                 g.setTooltipForNextFrame(font.split(label("teamLegend"), Math.min(210, width / 2)), mx, my);
         }
         if (roles.isEmpty()) g.centeredText(font, label("empty"), mid, gridY + 6, Astral.MUTED);
-        if (hero != null) {
-            int size = Math.min(unit, (width / 2 - 32) / 8);
-            for (var a : FirstGroupSkills.candidates(hero.getId())) {
-                int x = mid - size * 4 + size * a.index();
-                SkillIcon.drawArtwork(g, font, x, bar, size - 1, a);
-                if (mx >= x && mx < x + size && my >= bar && my < bar + size)
-                    g.setComponentTooltipForNextFrame(font, List.of(Component.literal(SkillTooltipDescriptions.abilityName(a)),
-                            Component.literal(SkillTooltipDescriptions.previewSummary(a))), mx, my);
+        for (var button : skillButtons) button.update(hero);
+        super.extractRenderState(g, mx, my, partial);
+        drawSkillPreview(g, hero, mx, my);
+    }
+
+    private void drawSkillPreview(GuiGraphicsExtractor g, CharacterType hero, int mx, int my) {
+        previewLayout = null;
+        previewAnchor = null;
+        if (hero == null) {
+            skillPreview = null;
+            previewScroll = 0;
+            return;
+        }
+        // Same Alt anchor as the term hints: the cursor can move into the card without losing it.
+        int ax = minecraft.hasAltDown() ? TermHints.anchorX() : mx;
+        int ay = minecraft.hasAltDown() ? TermHints.anchorY() : my;
+        SkillButton target = null;
+        for (var b : skillButtons) {
+            if (b.visible && b.box().contains(ax, ay)) {
+                target = b;
+                break;
             }
         }
-        super.extractRenderState(g, mx, my, partial);
+        if (target == null) {
+            for (var b : skillButtons) if (b.visible && b.isFocused()) { target = b; break; }
+        }
+        if (target == null || target.ability == null) {
+            skillPreview = null;
+            previewScroll = 0;
+            return;
+        }
+        var skill = target.ability;
+        int panelWidth = DraftSkillPreviewLayout.panelWidth(width);
+        if (skillPreview == null || !skillPreview.matches(skill, panelWidth)) {
+            skillPreview = new DraftSkillPreview(font, skill, panelWidth);
+            previewScroll = 0;
+        }
+        previewAnchor = target.box();
+        previewLayout = skillPreview.layout(width, bar, previewAnchor);
+        previewScroll = Math.clamp(previewScroll, 0, previewLayout.maxScroll());
+        skillPreview.draw(g, previewLayout, previewScroll);
+    }
+
+    /** Local preview only: keyboard focus or pointer hover never selects a branch or sends a packet. */
+    private final class SkillButton extends Button {
+        private final int index;
+        private com.myriad.character.ability.AbilitySkill ability;
+
+        SkillButton(int index, Box box) {
+            super(box.x(), box.y(), box.w(), box.h(), Component.empty(), button -> {}, DEFAULT_NARRATION);
+            this.index = index;
+        }
+
+        Box box() { return new Box(getX(), getY(), getWidth(), getHeight()); }
+
+        void update(CharacterType hero) {
+            var next = hero == null ? null : FirstGroupSkills.node(hero.getId(), index);
+            if (next != ability) {
+                ability = next;
+                setMessage(ability == null ? Component.empty() : Component.literal(SkillTooltipDescriptions.abilityName(ability)));
+            }
+            active = visible = ability != null;
+        }
+
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
+            if (ability == null) return;
+            var b = box();
+            SkillIcon.drawArtwork(g, font, b.x(), b.y(), b.w() - 1, ability);
+            if (isHoveredOrFocused()) g.outline(b.x(), b.y(), b.w(), b.h(), Astral.GOLD);
+        }
     }
 
     private void team(GuiGraphicsExtractor g, Snapshot s, Faction faction, int x, int mx, int my) {
