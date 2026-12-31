@@ -206,6 +206,8 @@ public final class BasicAttackAssist {
             double distSqr = delta.lengthSqr();
             if (distSqr < 0.16 || distSqr > maxDist * maxDist) continue;
             double dist = Math.sqrt(distSqr);
+            // Never pull an intentional lead shot backwards onto a moving target's stale position.
+            if (isLeadingMovingTarget(origin, look, aimPoint, dist, candidate)) continue;
             Vec3 dir = delta.scale(1.0 / dist);
             double cos = Math.clamp(look.dot(dir), -1.0, 1.0);
             if (cos < minCos) continue;
@@ -224,6 +226,22 @@ public final class BasicAttackAssist {
             bestDistSqr = distSqr;
         }
         return bestDir != null ? bestDir : look;
+    }
+
+    private static boolean isLeadingMovingTarget(Vec3 origin, Vec3 look, Vec3 aimPoint, double dist,
+            LivingEntity candidate) {
+        Vec3 motion = horizontalMotion(candidate);
+        if (motion.lengthSqr() < 0.04 * 0.04) return false;
+        Vec3 rayPoint = origin.add(look.scale(dist));
+        Vec3 horizontalOffset = new Vec3(rayPoint.x - aimPoint.x, 0.0, rayPoint.z - aimPoint.z);
+        return horizontalOffset.dot(motion.normalize()) > 0.08;
+    }
+
+    private static Vec3 horizontalMotion(LivingEntity entity) {
+        Vec3 stepped = new Vec3(entity.getX() - entity.xo, 0.0, entity.getZ() - entity.zo);
+        Vec3 delta = entity.getDeltaMovement();
+        Vec3 vel = new Vec3(delta.x, 0.0, delta.z);
+        return stepped.lengthSqr() >= vel.lengthSqr() ? stepped : vel;
     }
 
     private static Vec3 nearestOnSegment(Vec3 start, Vec3 end, AABB box) {

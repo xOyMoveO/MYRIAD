@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
 final class FeatherBurst extends LuoxiaSkill {
+    static final double ARROW_SPEED = 2.50;
     private static final float RICOCHET_ARROW_SCALE = 0.60f;
     private static final float RICOCHET_MARK_SCALE = 0.50f;
     private static final int W_COOLDOWN_REFUND_TICKS = 20;
@@ -75,7 +76,7 @@ final class FeatherBurst extends LuoxiaSkill {
         LuoxiaBow.volley(c, 3, 5, 0, shot -> {
             LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, shot + 1, c.player.getLookAngle());
             LuoxiaVfx.shot(c, false, 1.20f + .09f * shot);
-            LuoxiaArrow.launch(c, c.player.getLookAngle(), 19, 1.65, LuoxiaArrow.Shape.BURST, false, target -> {
+            LuoxiaArrow.launch(c, c.player.getLookAngle(), 19, ARROW_SPEED, LuoxiaArrow.Shape.BURST, false, target -> {
                 int count = contacts.merge(target.getUUID(), 1, Integer::sum);
                 float amount = (count == 3 ? THIRD : FIRST_TWO).value(c);
                 boolean hit = c.damageRapid(target, amount, DamageCalc.Kind.PHYSICAL);
