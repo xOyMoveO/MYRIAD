@@ -137,19 +137,19 @@ final class KehengPoseCapture {
             resetPose(client, server, false, false, false, 0.0, false);
             recordW(client, server, out, "fp-w", completed, total);
 
-            // E-A: Thousand Instants (aim + confirm release)
+            // E-A: Thousand Instants (locked target)
             resetPose(client, server, false, false, false, 0.0, false);
             recordEA(client, server, out, "fp-ea", completed, total);
 
-            // E-B: Time Rift (windup + sustained follow + settle)
+            // E-B: Time Rift (three fixed rifts)
             resetPose(client, server, false, true, false, 0.0, false);
             recordEB(client, server, out, "fp-eb", completed, total);
 
-            // R-A: Rewind (aim + confirm dome release)
+            // R-A: Rewind (60t history)
             resetPose(client, server, false, false, false, 0.0, true);
             recordRA(client, server, out, "fp-ra", completed, total);
 
-            // R-B: Independent Time (16t channel + 8t aimed corridor thrust)
+            // R-B: Independent Time (8t start, 40t field)
             resetPose(client, server, false, false, true, 6.0, false);
             recordRB(client, server, out, "fp-rb", completed, total);
 
@@ -279,7 +279,7 @@ final class KehengPoseCapture {
             setThirdPersonView(client, HOME.add(-2.35, 1.50, 2.45), HOME.add(0, 1.05, 0.25));
             recordRA(client, server, out, "tp-ra", completed, total);
 
-            // TP R-B: Independent Time (16t channel + 8t corridor thrust)
+            // TP R-B: Independent Time (8t start, 40t field)
             resetPose(client, server, false, false, true, 6.0, false);
             setThirdPersonView(client, HOME.add(-2.30, 1.44, 2.40), HOME.add(0, 1.04, 0.30));
             recordRB(client, server, out, "tp-rb", completed, total);

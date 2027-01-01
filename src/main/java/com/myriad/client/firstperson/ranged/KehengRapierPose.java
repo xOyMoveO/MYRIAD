@@ -244,6 +244,49 @@ public final class KehengRapierPose {
         }
     }
 
+    /** Shared 16-tick FOLLOW clock. Five alternating wrists, draw back, then drop on tick 15.
+     * Only the server contact draws a blade on the target. This pose never predicts damage. */
+    record Cuts(float sweep, float reach, float gather, float finish) {}
+    static Cuts cuts(double u) {
+        double tick = 16 * Math.clamp(u, 0, 1);
+        float early = (float)(KehengRapierPoseTracker.smooth(tick / .85)
+                * (1 - KehengRapierPoseTracker.smooth((tick - 8.6) / 2.4)));
+        float side = (float)Math.cos((tick - .65) * Math.PI / 2) * early;
+        float draw = (float)(KehengRapierPoseTracker.smooth((tick - 8.5) / 4)
+                * (1 - KehengRapierPoseTracker.smooth((tick - 12.5) / 2.5)));
+        float last = (float)KehengRapierPoseTracker.smooth((tick - 12.5) / 2.5);
+        return new Cuts(side, early, draw, last);
+    }
+
+    /** Same handedness and phase as the rapier. Preserve the existing inspect approach. */
+    static Matrix4f watchFrame(int side, KehengRapierPoseTracker.Snapshot snap, float bring,
+                               double sprint, boolean reduced) {
+        double u = snap.active() ? snap.actionProgress() : 0;
+        float beat = (float)Math.sin(Math.PI*u);
+        float lift=0, turn=0, roll=0;
+        switch(snap.action()) {
+            case Q_THRUST -> { lift=.08f*beat; turn=.8f*beat; }
+            case EA_BOUNDARY -> {
+                var cuts=cuts(u);
+                lift=.09f*cuts.reach+.15f*cuts.gather+.045f*cuts.finish;
+                roll=.12f*cuts.sweep-.36f*cuts.gather+.19f*cuts.finish;
+                turn=.24f*cuts.reach;
+            }
+            case EB_CLOSE -> { lift=.1f*beat; roll=-.44f*beat; }
+            case RA_DOME -> { bring=Math.max(bring,beat); roll=-.57f*beat; }
+            case RB_WINDUP -> lift=.19f*(float)KehengRapierPoseTracker.smooth(u);
+            case RB_LINE -> lift=.19f*(float)(1-KehengRapierPoseTracker.smooth(u/.3));
+            default -> {}
+        }
+        float weight=reduced?.4f:1;
+        float sway=reduced?0:(float)Math.sin(snap.clockTicks()*.13)*.009f;
+        float scale=.175f+.093f*bring+.10f*lift*weight;
+        return new Matrix4f().translation(-side*(.355f-.125f*bring-.51f*lift*weight),
+                        -.167f+.135f*bring+sway+lift*weight,-.73f)
+                .rotateY(side*(.22f+turn*weight)).rotateX(-.18f-(float)sprint*.35f)
+                .rotateZ(side*roll*weight).scale(scale);
+    }
+
     public record FirstPersonFrame(Matrix4f wrist, Matrix4f item, Vector3f palm, float supportWeight) {}
 
     /**
@@ -269,9 +312,9 @@ public final class KehengRapierPose {
                 yield new SkillOverlay(0.05f, -0.06f, 0.14f, 0.08f, -0.10f, 0.02f, -0.20f, -0.14f, 0.36f).scale(w);
             }
             case Q_THRUST -> threeBeatSkill(
-                    new SkillOverlay(0.04f, -0.05f, 0.12f, 0.06f, -0.08f, 0.02f, -0.16f, -0.10f, 0.34f),
-                    new SkillOverlay(-0.15f, 0.04f, -0.38f, -0.16f, -0.14f, 0.00f, 0.12f, 0.14f, 0.28f),
-                    u, 0.16, 0.56);
+                    new SkillOverlay(.08f, -.025f, .06f, .28f, -.06f, .02f, -.22f, -.10f, .42f),
+                    new SkillOverlay(-.24f, .015f, -.16f, -.42f, -.12f, .04f, .28f, .30f, .62f),
+                    u, .10, .52);
             case Q_CALIBRATE -> threeBeatSkill(
                     new SkillOverlay(0.02f, 0.04f, -0.04f, 0.06f, 0.14f, 0.06f, -0.24f, 0.38f, 0.22f),
                     new SkillOverlay(0.06f, -0.04f, -0.02f, 0.12f, 0.08f, 0.04f, -0.40f, 0.62f, 0.16f),
@@ -287,10 +330,14 @@ public final class KehengRapierPose {
                 float w = (float) KehengRapierPoseTracker.smooth(Math.min(1.0, u / 0.22));
                 yield new SkillOverlay(-0.04f, -0.07f, -0.06f, 0.06f, -0.12f, 0.02f, 0.14f, -0.12f, 0.54f).scale(w);
             }
-            case EA_BOUNDARY -> threeBeatSkill(
-                    new SkillOverlay(0.05f, 0.09f, 0.05f, 0.16f, 0.24f, 0.08f, -0.26f, -0.22f, 0.64f),
-                    new SkillOverlay(-0.13f, -0.16f, -0.22f, -0.20f, -0.30f, 0.08f, 0.36f, 0.40f, 0.86f),
-                    u, 0.20, 0.56);
+            case EA_BOUNDARY -> {
+                var k=cuts(u);
+                float cross=k.sweep*(reduced?.42f:1);
+                yield new SkillOverlay(.09f*cross-.10f*k.reach-.16f*k.finish,
+                        .055f*cross+.15f*k.gather-.08f*k.finish, -.16f*k.reach+.08f*k.gather-.25f*k.finish,
+                        .23f*cross-.09f*k.reach-.21f*k.finish, -.12f*cross+.34f*k.gather-.36f*k.finish,
+                        .05f*k.reach, -.22f*cross+.30f*k.finish, .38f*cross-.4f*k.gather, .6f*k.reach+.82f*k.gather);
+            }
             case EB_WINDUP -> {
                 float w = (float) KehengRapierPoseTracker.smooth(u / 0.50);
                 yield new SkillOverlay(-0.05f, 0.10f, 0.02f, 0.12f, 0.38f, 0.18f, -0.22f, 0.28f, 0.58f).scale(w);
@@ -322,10 +369,8 @@ public final class KehengRapierPose {
                         -0.28f + 0.08f * tension,
                         0.82f + 0.14f * tension).scale(lock);
             }
-            case RB_LINE -> threeBeatSkill(
-                    new SkillOverlay(-0.12f, 0.11f, 0.14f, -0.12f, -0.14f, -0.02f, -0.10f, -0.20f, 0.90f),
-                    new SkillOverlay(-0.16f, 0.06f, -0.40f, -0.16f, -0.16f, -0.02f, 0.12f, 0.18f, 0.96f),
-                    u, 0.12, 0.58);
+            case RB_LINE -> new SkillOverlay(-.13f,.12f,.16f,-.12f,-.14f,-.02f,-.08f,-.20f,.96f)
+                    .scale(1-(float)KehengRapierPoseTracker.smooth(u/.3));
             case ACCENT_ECHO -> threeBeatSkill(
                     SkillOverlay.ZERO,
                     new SkillOverlay(0.01f, 0.03f, -0.04f, 0.04f, 0.08f, 0.02f, -0.14f, 0.24f, 0.18f),
@@ -351,7 +396,7 @@ public final class KehengRapierPose {
     /**
      * Pure-math complete first-person rapier frame composer combining:
      * base stroke ({@link Stroke}), full-kit skill overlay, smooth low-carry sprint stance,
-     * true switch draw-equip drop, E-B sustained follow hum, and sagittal left-hand mirroring.
+     * true switch draw-equip drop, echo resonance, and sagittal left-hand mirroring.
      */
     public static FirstPersonFrame sampleFirstPerson(
             boolean left,
@@ -387,7 +432,7 @@ public final class KehengRapierPose {
         float sprintDz = (0.10f - 0.018f * stride) * sw;
         float sprintRoll = (-0.28f - 0.04f * stride) * sw;
 
-        // Sustained E-B follow field adds a subtle horological resonance lift when not sprinting.
+        // A pending echo adds a subtle horological resonance lift when not sprinting.
         float followLift = (snap != null && snap.followField())
                 ? (1f - sw) * (0.022f + (reduced ? 0f : 0.008f * (float) Math.sin(snap.clockTicks() * 0.24)))
                 : 0f;

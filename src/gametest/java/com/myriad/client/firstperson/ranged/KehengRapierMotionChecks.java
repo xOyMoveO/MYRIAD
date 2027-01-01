@@ -19,6 +19,7 @@ public final class KehengRapierMotionChecks {
 
     public static void verify(ClientAssertions h) {
         verifyFirstPersonSprintDrawAndSkills(h);
+        verifyWatchAndCuts(h);
         verifyCameraBounds(h);
         verifyThirdPersonRigAndGrip(h);
         verifyGarbLinkage(h);
@@ -98,6 +99,45 @@ public final class KehengRapierMotionChecks {
                         "FP skill " + act + " mirrors sagittally");
             }
         }
+    }
+
+    private static void verifyWatchAndCuts(ClientAssertions h) {
+        for (int fps : new int[]{30,60,120}) for (boolean reduced : new boolean[]{false,true}) {
+            for (Action action : Action.values()) {
+                var previous=new Vector3f();
+                for(int frame=0; frame<16*fps/20; frame++) {
+                    double tick=frame*20.0/fps;
+                    var snap=new Snapshot(tick,action,tick/16,Action.NONE,1,1,0,0,0,0,0,false,-1,0,1);
+                    var rig=KehengHeldView.sampleRig(snap,reduced);
+                    var right=KehengRapierPose.watchFrame(1,snap,0,0,reduced);
+                    var left=KehengRapierPose.watchFrame(-1,snap,0,0,reduced);
+                    h.assertTrue(right.equals(KehengRapierPose.watchFrame(1,snap,0,0,reduced))
+                            && right.determinant()>0 && left.determinant()>0 && Math.abs(right.m30()+left.m30())<1e-5
+                            && right.m31()==left.m31() && right.m32()<-.5f && right.m30()<-.22f,
+                            "Repeatable mirrored watch stays clear of reticle and camera");
+                    var fp=KehengRapierPose.sampleFirstPerson(false,KehengRapierPose.REST,snap,0,0,reduced);
+                    var tip=KehengRapierPose.tipPosition(fp.item());
+                    h.assertTrue(tip.isFinite()&&tip.z<-.35f&&fp.palm().z<-.45f,"Full action near plane");
+                    if (action==Action.EA_BOUNDARY && frame>0)
+                        h.assertTrue(previous.distance(fp.palm())<.18f,"Continuous cuts and finishing draw at "+fps+" fps");
+                    previous.set(fp.palm());
+                    for (boolean slim : new boolean[]{false,true}) for (boolean leftMain : new boolean[]{false,true}) {
+                        int side=leftMain?-1:1;
+                        var arm=new Matrix4f().rotateZYX(side*rig.offZ(),side*rig.offY(),rig.offX());
+                        var grip=arm.transformPosition(new Vector3f(side*(slim?.5f:1)/16f,9f/16f,0));
+                        var dial=arm.mul(KehengHeldView.watchArmLocalMatrix(rig,leftMain,slim));
+                        h.assertTrue(dial.determinant()>0 && Math.abs(dial.getTranslation(new Vector3f()).distance(grip)-.155f)<1e-5,
+                                "Watch remains on off-hand knuckles for both arm widths");
+                    }
+                }
+            }
+        }
+        for (int i=0;i<5;i++) {
+            var pose=KehengRapierPose.cuts((i*2+.85)/16);
+            h.assertTrue(pose.sweep()*(i%2==0?1:-1)>.85f && pose.finish()==0,"Five alternating short cuts");
+        }
+        h.assertTrue(KehengRapierPose.cuts(12.5/16).gather()==1&&KehengRapierPose.cuts(15.0/16).finish()==1,
+                "The sixth cut releases after the draw");
     }
 
     private static void verifyCameraBounds(ClientAssertions h) {
