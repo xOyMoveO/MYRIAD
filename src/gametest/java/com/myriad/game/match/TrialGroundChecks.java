@@ -100,7 +100,7 @@ final class TrialGroundChecks {
                 SkySightChecks.survey(s, ground.cells(), label);
                 controls(s, site, trial, input, start, pair);
             } else {
-                if (!strong) RealmHeroChecks.run(s, world.key, cherry, site.seed());
+                if (!strong) RealmHeroChecks.run(s, world.key, site);
                 // Exercise the same GameManager attachment as a client trial. The independent
                 // world probe then owns a fresh scene on the same installed layout.
                 gm.attachRealmTrial(trial);

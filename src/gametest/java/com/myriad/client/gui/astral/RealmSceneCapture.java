@@ -1,6 +1,9 @@
 package com.myriad.client.gui.astral;
 
 import com.myriad.MyriadClient;
+import com.myriad.character.CharacterType;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModItems;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.render.SkyBattleView;
 import com.myriad.game.GameManager;
@@ -42,12 +45,7 @@ final class RealmSceneCapture {
         Probe(String key,UUID host) {
             this.host=host;
             scene=RealmMatchTrial.scene(key);
-            offset=switch (key) {
-                case "convergence" -> 4200;
-                case "gatestation" -> 7050;
-                case "colossus" -> 3000;
-                default -> 0;
-            };
+            offset=RealmMatchTrial.probeTick(key);
         }
 
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site s) { return scene.layout(s); }
@@ -70,11 +68,47 @@ final class RealmSceneCapture {
         future.join();
     }
 
+    /** Each role gets its own real draft. Never replace the character on a locked seat. */
+    static boolean roster(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var request=System.getenv("MYRIAD_REALMFALL_ROLES");
+        if (request==null || request.isBlank()) return false;
+        var ids=CharacterType.ids();
+        var roles=request.equals("all") ? ids : List.of(request.split(","));
+        if (roles.isEmpty() || !ids.containsAll(roles) || Set.copyOf(roles).size()!=roles.size())
+            throw new IllegalArgumentException(request);
+        for (String role:roles) {
+            int index=ids.indexOf(role);
+            String key=SCENES.get(index%SCENES.size());
+            var group=java.util.stream.IntStream.rangeClosed(1,5)
+                    .mapToObj(i->ids.get((index+i)%ids.size())).toList();
+            client.runOnClient(mc->mc.gui.setScreen(null));
+            client.waitTicks(14);
+            execute(client,server,()->{
+                System.out.println("[realmfall-roster] draft "+role+" scene="+key);
+                AiEncounterCapture.draft(server,host,group,role);
+            });
+            client.waitFor(mc->ClientDataHolder.phase()==GameManager.Phase.PLAYING && mc.player!=null
+                    && mc.player.getMainHandItem().is(ModItems.initialWeaponItem(role)),900);
+            client.runOnClient(mc->mc.gui.setScreen(null));
+            client.waitTicks(20);
+            run(client,server,host,true,List.of(key,key),role);
+            System.out.println("[realmfall-roster] restored "+role+" scene="+key);
+        }
+        System.out.println("[realmfall-roster] PASS drafts="+roles.size());
+        return true;
+    }
+
     static boolean requested(ClientGameTestContext client,MinecraftServer server,UUID host,boolean cherry) {
         String request=System.getenv("MYRIAD_REALMFALL_SCENE");
         if (request==null || request.isBlank()) return false;
         var scenes=request.equals("all") ? SCENES : List.of(request.split(","));
         if (scenes.isEmpty() || !SCENES.containsAll(scenes)) throw new IllegalArgumentException(request);
+        run(client,server,host,cherry,scenes,null);
+        return true;
+    }
+
+    private static void run(ClientGameTestContext client,MinecraftServer server,UUID host,boolean cherry,
+                            List<String> scenes,String role) {
         var selected=server.submit(()->MatchArena.arenaLevel(server));
         client.waitFor(mc->selected.isDone(),150);
         var level=selected.join();
@@ -93,8 +127,9 @@ final class RealmSceneCapture {
         int oldScale=client.computeOnClient(mc->mc.options.guiScale().get());
         var oldHand=client.computeOnClient(mc->mc.options.mainHand().get());
         try {
-            for (String key:scenes) {
-                int index=SCENES.indexOf(key);
+            for (int round=0;round<scenes.size();round++) {
+                String key=scenes.get(round);
+                int index=SCENES.indexOf(key)+(role==null ? 0 : round);
                 int scale=2+(index+(cherry?0:1))%3;
                 var hand=(index%2==0)==cherry ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
                 client.runOnClient(mc->{
@@ -105,8 +140,12 @@ final class RealmSceneCapture {
                 });
                 client.waitFor(mc->mc.player!=null && mc.player.getMainArm()==hand,80);
                 execute(client,server,()->{
-                    if (server.getPlayerList().getPlayer(host).getMainArm()!=hand)
-                        throw new AssertionError("Hand not synchronized "+key);
+                    var player=server.getPlayerList().getPlayer(host);
+                    if (player.getMainArm()!=hand) throw new AssertionError("Hand not synchronized "+key);
+                    if (role!=null && (!role.equals(PlayerDataProvider.get(player).getCharacterId())
+                            || !role.equals(GameManager.get().seat(host).lockedCharacterId())
+                            || !player.getMainHandItem().is(ModItems.initialWeaponItem(role))))
+                        throw new AssertionError("Role not synchronized "+role);
                 });
                 client.runOnClient(mc->{
                     System.out.println("[realmfall-client] "+key+" language="+mc.getLanguageManager().getSelected()
@@ -114,7 +153,8 @@ final class RealmSceneCapture {
                     if (mc.getWindow().getGuiScale()!=scale || mc.options.mainHand().get()!=hand)
                         throw new AssertionError("Unapplied hand or scale " + scale);
                 });
-                exercise(client,server,level,host,cherry,key,spawns);
+                String label=role==null ? key : role+"-"+hand+"-"+key;
+                exercise(client,server,level,host,cherry,key,spawns,label);
             }
         } finally {
             client.runOnClient(mc->{
@@ -127,27 +167,10 @@ final class RealmSceneCapture {
         }
         client.waitFor(mc->ClientDataHolder.phase()==GameManager.Phase.WAITING && SkyBattleView.currentHint()==null,240);
         System.out.println("[realmfall-client] PASS "+scenes.size()+" scene(s), cleared hints, lobby, cherry="+cherry);
-        return true;
-    }
-
-    private static Vec3 start(String key,Vec3 c,boolean cherry,boolean guardian) {
-        return switch (key) {
-            case "convergence" -> c.add(guardian?-4:4,0,0);
-            case "whalesea" -> c.add(0,0,cherry?3:-3);
-            case "gatestation" -> c.add(-3,0,-7);
-            case "machinecity" -> c.add(-4.76,0,0);
-            case "ghostmarket" -> c.add(-7,0,-4);
-            case "timeruins" -> c.add(0,0,-5);
-            case "mothertree" -> c.add(-5,0,-3);
-            case "starfall" -> c.add(-8,0,-4);
-            case "inversion" -> c;
-            case "colossus" -> c.add(-8,0,cherry?-5:5);
-            default -> throw new IllegalArgumentException(key);
-        };
     }
 
     private static void exercise(ClientGameTestContext client,MinecraftServer server,ServerLevel level,UUID host,
-                                 boolean cherry,String key,Map<UUID,Vec3> spawns) {
+                                 boolean cherry,String key,Map<UUID,Vec3> spawns,String label) {
         var site=TrialGround.site(level,UUID.randomUUID(),cherry,false,key.equals("convergence")?451:562);
         var probe=new Probe(key,host);
         var setup=server.submit(()->{
@@ -164,7 +187,7 @@ final class RealmSceneCapture {
             execute(client,server,()->{
                 var gm=GameManager.get();
                 var p=server.getPlayerList().getPlayer(host);
-                var start=start(key,site.center(),cherry,gm.factionOf(p)==com.myriad.game.Faction.GUARDIAN);
+                var start=RealmMatchTrial.probeStart(key,site,gm.factionOf(p)==com.myriad.game.Faction.GUARDIAN);
                 var direction=site.center().subtract(start);
                 float yaw=(float)Math.toDegrees(Math.atan2(-direction.x,direction.z));
                 p.teleportTo(level,start.x,start.y,start.z,Set.of(),yaw,key.equals("inversion")?-90:10,true);
@@ -178,11 +201,11 @@ final class RealmSceneCapture {
             System.out.println("[realmfall-client] "+key+" local hint "+h);
             if (h==null) throw new AssertionError("Prompt revoked before display " + key);
             client.runOnClient(mc->{
-                var label="myriad.realm."+h.key();
-                if (net.minecraft.network.chat.Component.translatable(label).getString().equals(label))
-                    throw new AssertionError("Untranslated "+label);
+                var messageKey="myriad.realm."+h.key();
+                if (net.minecraft.network.chat.Component.translatable(messageKey).getString().equals(messageKey))
+                    throw new AssertionError("Untranslated "+messageKey);
             });
-            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+key+"-prompt"));
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+label+"-prompt"));
             client.waitFor(mc->SkyBattleView.currentHint()!=null && SkyBattleView.currentHint().actionable(),140);
             client.getInput().pressKey(MyriadClient.KEY_BATTLEFIELD);
             client.waitFor(mc->probe.received==1,80);
@@ -205,7 +228,7 @@ final class RealmSceneCapture {
                 System.out.println("[realmfall-client] "+key+" server hand="+p.getMainArm()
                         +" feet="+p.position()+" result="+GameManager.realmTrial().hint(host));
             });
-            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+key+"-action"));
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+label+"-action"));
         } finally {
             execute(client,server,()->{
                 var gm=GameManager.get();

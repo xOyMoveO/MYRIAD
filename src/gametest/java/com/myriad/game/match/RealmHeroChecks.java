@@ -32,6 +32,7 @@ import com.myriad.game.arena.CloudforgeLayout;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.realm.RealmTerrain;
 import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.worlds.RealmScene.Site;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.network.NetworkSetup;
 import com.myriad.network.payload.QinuoInputPayload;
@@ -50,7 +51,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * P0-18. Two idle opposing fixture seats, with each world physically installed.
  * Script hero selection, rank, facing and isolated combat ticks. Exercise registered C2S
- * receivers and the real abilities. No client rendering, environment ticks or live drafting.
+ * receivers and the real abilities. On a separate fresh role, drive a world-specific
+ * interaction. No concurrent casts, actual client rendering or live role swaps.
  */
 final class RealmHeroChecks {
     private final ArenaFixtureChecks.Suite suite;
@@ -71,10 +73,15 @@ final class RealmHeroChecks {
     }
 
     static void run(ArenaFixtureChecks.Suite suite, String world, boolean cherry, long seed) {
-        new RealmHeroChecks(suite, world, cherry, seed).matrix(cherry);
+        if (!world.equals("SKY_CITY")) throw new IllegalArgumentException("Missing installed site");
+        new RealmHeroChecks(suite, world, cherry, seed).matrix(world,cherry,null);
     }
 
-    private void matrix(boolean cherry) {
+    static void run(ArenaFixtureChecks.Suite suite, String world, Site site) {
+        new RealmHeroChecks(suite,world,site.cherry(),site.seed()).matrix(world,site.cherry(),site);
+    }
+
+    private void matrix(String world,boolean cherry,Site site) {
         var level = actor.level();
         var floor = BlockPos.containing(center).below();
         check(RealmTerrain.supports(level, floor) && !RealmTerrain.supports(level, floor.above()),
@@ -92,6 +99,7 @@ final class RealmHeroChecks {
         var second = new Seat(enemy);
         int count = 0;
         var report = new StringBuilder();
+        var roles = new StringBuilder();
         var failures = new java.util.ArrayList<AssertionError>();
         try {
             for (String id : CharacterType.ids()) {
@@ -107,6 +115,11 @@ final class RealmHeroChecks {
                     try {
                         try {
                             sample(id, index, arm);
+                            clear(actor);
+                            clear(enemy);
+                            prepare(actor,id,start,-90,arm);
+                            prepare(enemy,id.equals("tianxing")?"chixiao":"tianxing",center.add(5,0,0),90,arm);
+                            RealmHeroActionChecks.run(suite,world,site,actor,enemy);
                         } finally {
                             clear(actor);
                             clear(enemy);
@@ -125,6 +138,7 @@ final class RealmHeroChecks {
                         failures.add(failure);
                     }
                 }
+                roles.append(' ').append(id).append('=').append(skill.getId());
                 report.append(' ').append(skill.getId());
             }
         } finally {
@@ -137,6 +151,8 @@ final class RealmHeroChecks {
             throw firstFailure;
         }
         check(count == 40, "expected 20 heroes and both main arms");
+        Myriad.LOGGER.info("[realmfall-actions] {} LEFT+RIGHT cases={} actionSeed={} passed{}",
+                context,count,world.equals("convergence")?451:site==null?427:site.seed(),roles);
         Myriad.LOGGER.info("[realmfall-heroes] {} LEFT+RIGHT cases={} C2S primary skills{}",
                 context, count, report);
     }
@@ -342,6 +358,8 @@ final class RealmHeroChecks {
 
     private static void prepare(ServerPlayer p, String id, Vec3 at, float yaw, HumanoidArm arm) {
         var data = new PlayerData();
+        // Keep the locked test seat. A new role's inventory alone is not a valid match identity.
+        data.beginQueueRound(GameManager.get().seat(p.getUUID()).matchId());
         data.setFaction(GameManager.get().factionOf(p));
         data.setCharacterId(id);
         data.setLevel(8);

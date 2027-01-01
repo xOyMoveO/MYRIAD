@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.game.realm.TerrainPatch.Result.*;
 
@@ -41,6 +42,34 @@ public final class RealmMatchTrial {
     private int refused;
     private boolean declared;
     private Throwable failure;
+
+    /** Starting points shared by the imported hero matrix and client checks only.
+     * Natural matches never reposition a participant or offset the simulation clock. */
+    public static Vec3 probeStart(String key,RealmScene.Site site,boolean guardian) {
+        var c=site.center();
+        return switch (key) {
+            case "convergence" -> c.add(guardian?-4:4,0,0);
+            case "whalesea" -> c.add(0,0,site.cherry()?3:-3);
+            case "gatestation" -> c.add(-3,0,-7);
+            case "machinecity" -> c.add(-4.76,0,0);
+            case "ghostmarket" -> c.add(-7,0,-4);
+            case "timeruins" -> c.add(0,0,-5);
+            case "mothertree" -> c.add(-5,0,-3);
+            case "starfall" -> c.add(-8,0,-4);
+            case "inversion" -> c;
+            case "colossus" -> c.add(-8,0,site.cherry()?-5:5);
+            default -> throw new IllegalArgumentException(key);
+        };
+    }
+
+    public static int probeTick(String key) {
+        return switch (key) {
+            case "convergence" -> 4200;
+            case "gatestation" -> 7050;
+            case "colossus" -> 3000;
+            default -> 0;
+        };
+    }
 
     public static RealmScene scene(String key) {
         return switch (key) {

@@ -62,7 +62,7 @@ public final class AiEncounterCapture {
         client.waitForScreen(TitleScreen.class);
         client.getInput().resizeWindow(1280, 800);
         boolean garden="cherry".equals(System.getenv("MYRIAD_REALMFALL"));
-        boolean scenes=System.getenv("MYRIAD_REALMFALL_SCENE")!=null;
+        boolean scenes=System.getenv("MYRIAD_REALMFALL_SCENE")!=null || System.getenv("MYRIAD_REALMFALL_ROLES")!=null;
         if (scenes) client.getInput().resizeWindow(1600,1000);
         if (garden || "1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
             var refresh=client.computeOnClient(mc->{
@@ -103,6 +103,7 @@ public final class AiEncounterCapture {
                 var source = server.createCommandSourceStack().withSuppressedOutput();
                 for (var command : List.of("time set noon", "weather clear")) server.getCommands().performPrefixedCommand(source, command);
             });
+            if (garden && RealmSceneCapture.roster(client,server,host)) return;
             if (garden) {
                 skyGarden(client,server,host);
                 return;
@@ -729,6 +730,10 @@ public final class AiEncounterCapture {
     }
 
     private static void draft(MinecraftServer server, UUID host, List<String> group) {
+        draft(server,host,group,group.contains("qingluo") ? "luoxia" : "qingluo");
+    }
+
+    static void draft(MinecraftServer server, UUID host, List<String> group, String role) {
         var player = server.getPlayerList().getPlayer(host);
         var gm = GameManager.get();
         var seats = new ArrayList<MatchSeat.Spec>();
@@ -741,7 +746,7 @@ public final class AiEncounterCapture {
         for (int i = 0; i < 6; i++) {
             var seat = AiMatchRuntime.seat(gm.queueCurrentPicker());
             boolean locked = seat.isAi() ? gm.lockAiPick(seat.playerId(), CharacterType.byId(group.get(seat.seatIndex() - 1)))
-                    : gm.queueLock(player, group.contains("qingluo") ? "luoxia" : "qingluo");
+                    : gm.queueLock(player, role);
             if (!locked) throw new AssertionError("Draft " + group);
         }
     }
