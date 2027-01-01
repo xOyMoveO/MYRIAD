@@ -14,6 +14,8 @@ import java.util.ArrayDeque;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Blocks;
@@ -211,7 +213,7 @@ final class RiftWalk extends JieRework.Art {
             exit = legal(p, p.position()) ? p.position() : fallback();
             velocity = p.getDeltaMovement();
             fall = (float)p.fallDistance;
-            int warning=inner?4:bound!=null && bound.skill.isUltimate()?14:8;
+            int warning=inner?4:8;
             restore = c.now() + warning;
             p.teleportTo(exit.x, exit.y, exit.z);
             c.data.setBuff("jie_rift", warning);
@@ -232,8 +234,29 @@ final class RiftWalk extends JieRework.Art {
             PlayerDataProvider.syncToClient(p);
         }
 
+        private void emitBaseBreath(long now) {
+            if (inner || SolitarySky.layer(p) != null || now % 24 != 0) return;
+            double range = 5.0;
+            var nearest = p.level().players().stream()
+                    .filter(t -> t != p && t.isAlive() && !t.isSpectator() && t.getHealth() < t.getMaxHealth()
+                            && p.distanceToSqr(t) <= range * range && !JieState.isolated(t)
+                            && com.myriad.game.training.TrainingGround.mayInteract(p, t)
+                            && !com.myriad.combat.SkillTargets.sameTeam(p, t))
+                    .min(java.util.Comparator.comparingDouble(t -> t.distanceToSqr(p))).orElse(null);
+            if (nearest == null) return;
+            var at = nearest.getEyePosition();
+            double angle = Math.rint(Math.atan2(at.z - p.getZ(), at.x - p.getX()) * 4 / Math.PI) * Math.PI / 4;
+            float volume = (float) ((1 - p.distanceTo(nearest) / (range + 1))
+                    * (JieCombat.sight(p, p.getEyePosition(), at) ? 1 : .4));
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.PLAYER_BREATH),
+                    SoundSource.PLAYERS, p.getX() + 2 * Math.cos(angle), p.getEyeY(), p.getZ() + 2 * Math.sin(angle),
+                    volume, .78f, p.getRandom().nextLong()));
+        }
+
         void tick(JieState state, long now) {
             if (level != p.level()) { JieState.clear(p); return; }
+            emitBaseBreath(now);
             if (exit == null && now >= expires) beginExit();
             if (exit == null) {
                 if (legal(p, p.position())) {

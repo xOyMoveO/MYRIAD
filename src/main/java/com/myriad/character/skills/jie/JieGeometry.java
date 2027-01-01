@@ -334,7 +334,7 @@ public final class JieGeometry {
         Vec3 start = origin.add(0,.075,0);
         Vec3 landing = p.to().add(0,.075,0);
         boolean dash = p.radius() < 3.5;
-        boolean shortened = dash && start.distanceTo(landing) < 2.99;
+        boolean shortened = dash && start.distanceTo(landing) < 6.99;
         int color = shortened ? 0xFFAD61 : dash ? 0x97F4FF : 0xE8B3FF;
         sector(landing, aim, p.radius(), dash ? 165 : 180, color);
         if (!dash) return;
@@ -388,6 +388,31 @@ public final class JieGeometry {
                 }
             }
             case SEAL -> {
+                if (p.variant() == 0) {
+                    // Bone Echo (听骨) rift ripple: concentric expanding spatial ripples at the player's position.
+                    double outerR = r * (.22 + .96 * snapOut(t));
+                    float outerAlpha = (float) Math.clamp(1.0 - t * .92, 0, 1);
+                    Vec3 ground = origin.add(0, .06, 0);
+                    plane(ground, side.scale(outerR), forward.scale(outerR), JIE_SEAL, 0xBCEAFF, .78f * outerAlpha);
+                    sector(ground.add(0, .02, 0), forward, outerR, 360, 0xDFF6FF);
+                    if (t > .18) {
+                        double u = (t - .18) / .82;
+                        double midR = r * (.16 + .78 * snapOut(u));
+                        float midAlpha = (float) Math.clamp(1.0 - u * .92, 0, 1);
+                        plane(ground.add(0, .03, 0), side.scale(midR), forward.scale(midR), JIE_SEAL, 0xE8F6FF, .72f * midAlpha);
+                        if (!reduced) sector(ground.add(0, .04, 0), forward, midR, 360, 0xBCEAFF);
+                    }
+                    if (!reduced) {
+                        if (t < .68) {
+                            double innerR = r * (.12 + .48 * snapOut(t / .68));
+                            float innerAlpha = (float) Math.clamp(1.0 - t / .68, 0, 1);
+                            plane(ground.add(0, .05, 0), side.scale(innerR), forward.scale(innerR), JIE_SEAL, 0xC8A8FF, .68f * innerAlpha);
+                        }
+                        double bodyR = r * (.20 + .52 * snapOut(t));
+                        plane(origin.add(0, .82, 0), side.scale(bodyR), forward.scale(bodyR), JIE_SEAL, 0xBCEAFF, .44f * outerAlpha);
+                    }
+                    break;
+                }
                 double angle=reduced ? 0 : t*.53;
                 Vec3 axis=side.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
                 Vec3 cross=JieCombat.side(axis);

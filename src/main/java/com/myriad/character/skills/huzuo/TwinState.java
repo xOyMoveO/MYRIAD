@@ -41,13 +41,12 @@ public final class TwinState {
     ActorEntity actor;
     boolean wei,close,enhanced,inherit,buffer;
     long sequence=++epoch, ready, ban, arrival, trickReady, hasteUntil, bridgeHaste, rollUntil,
-            veilUntil, disguise, ambush, leap, ropeUntil, lineUntil, alarm, warning, busy, last=-1;
+            veilUntil, disguise, ambush, ropeUntil, lineUntil, alarm, warning, busy, last=-1;
     long pressed=-1, toggle, lastInput, launch;
     int lesson, swapDuration;
     double work;
     TwinRules.Switch transition;
     LivingEntity rope;
-    boolean strongRope;
     Vec3 lineA,lineB;
     Opening.Show show;
     float reserve,previousMax;
@@ -76,6 +75,7 @@ public final class TwinState {
         var e=new ActorEntity(ModEntities.ACTOR.get(),level);
         e.state=this;
         e.paper=paper;
+        if (!paper) e.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(1);
         e.setPos(at);
         e.setYRot(p.getYRot());
         e.look(!wei,false,false,false);
@@ -235,6 +235,11 @@ public final class TwinState {
     void refundE() {
         var key=node(rank(5)>0?5:4).getId()+(wei?"":"_reserve");
         data.setCooldown(key,(int)Math.ceil(.6*data.getCooldown(key)));
+    }
+    void resetWeiQ() {
+        var key=node(2).getId()+(wei?"":"_reserve");
+        data.setCooldown(key,0);
+        PlayerDataProvider.syncToClient(p);
     }
     void cue(String name,Vec3 at) {
         cue(name,at,.62f,1f);
@@ -461,7 +466,9 @@ public final class TwinState {
     int cd(int i,boolean forWei) { return data.getCooldown(node(i).getId()+(wei==forWei?"":"_reserve")); }
     int left(long until) { return (int)Math.max(0,until-now()); }
     private int orderMask() {
-        if (!free() || solo() || !partnerAlive()) return 0;
+        // An unloaded reserve cannot be swapped into, but can still be called back.
+        if (!free() || solo() || actor==null || reserve<=0) return 0;
+        if (!partnerAlive()) return (1<<0) | (1<<1) | (1<<4);
         int available = (1<<0) | (1<<1) | (1<<4);
         if (home()!=null) available |= 1<<3;
         if (pressed>=0 && legal(AbilityTargeting.ground(p,32,true))) available |= 1<<2;
@@ -474,7 +481,7 @@ public final class TwinState {
         int flags=(partner.blocked?1:0)|(warning>now()?2:0)|(alarm>now()?4:0)|(actor!=null && actor.controlled()?8:0)|(partner.recall>0?16:0);
         int e=rank(5)>0?5:4,r=rank(7)>0?7:6;
         var marked=chain.marks.values().stream().max(Comparator.comparingLong(m->Math.max(m.until,m.applause))).orElse(null);
-        int recast=(wei?leap>now():ropeUntil>now())?1:0;
+        int recast=(!wei && ropeUntil>now())?1:0;
         if (!wei && company.target(false)!=null) recast|=2;
         if (company.target(true)!=null) recast|=8;
         return new TwinViewPayload(sequence,wei?1:0,Math.round(p.getHealth()),Math.round(p.getMaxHealth()),Math.round(reserve),

@@ -5,12 +5,14 @@ import com.myriad.network.payload.WeaponPosePayload.Move;
 
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.network.Packets;
+import com.myriad.network.payload.AbilityVfxPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 
 public final class BoneEcho extends JieRework.Art {
     BoneEcho(Definition def) { super(def); }
@@ -24,23 +26,19 @@ public final class BoneEcho extends JieRework.Art {
     }
 
     @Override public void tickPassive(Cast c) {
-        if (!JieState.outside(c.player) || SolitarySky.layer(c.player)!=null || c.now() % 24 != 0) return;
-        double range = 2.5 + .5*c.rank;
+        if (!JieState.outside(c.player) || SolitarySky.layer(c.player) != null || c.now() % 16 != 0) return;
+        double range = 10.0 + 2.0 * (c.rank - 1);
         var p = c.player;
-        var nearest = p.level().players().stream()
-                .filter(t -> t != p && t.isAlive() && !t.isSpectator() && t.getHealth() < t.getMaxHealth()
-                        && p.distanceToSqr(t) <= range * range && !JieState.isolated(t)
-                        && com.myriad.game.training.TrainingGround.mayInteract(p,t)
-                        && !com.myriad.combat.SkillTargets.sameTeam(p,t))
-                .min(java.util.Comparator.comparingDouble(t -> t.distanceToSqr(p))).orElse(null);
-        if (nearest == null) return;
-        var at = nearest.getEyePosition();
-        double angle = Math.rint(Math.atan2(at.z-p.getZ(),at.x-p.getX())*4/Math.PI)*Math.PI/4;
-        float volume = (float)((1 - p.distanceTo(nearest)/(range+1)) *
-                (JieCombat.sight(p,p.getEyePosition(),at) ? 1 : .4));
-        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
-                net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.PLAYER_BREATH),
-                SoundSource.PLAYERS,p.getX()+2*Math.cos(angle),p.getEyeY(),p.getZ()+2*Math.sin(angle),volume,.78f,p.getRandom().nextLong()));
+        for (var t : p.level().players()) {
+            if (t == p || !t.isAlive() || t.isSpectator()
+                    || p.distanceToSqr(t) > range * range || JieState.isolated(t)
+                    || !com.myriad.game.training.TrainingGround.mayInteract(p, t)
+                    || com.myriad.combat.SkillTargets.sameTeam(p, t)) continue;
+            Vec3 at = t.position().add(0, .08, 0);
+            var packet = new AbilityVfxPayload(p.getId(), -1, 16, index(), AbilityVfxGeometry.SEAL,
+                    at, at.add(0, 0, 1), 1.45f, 360f, 18, c.wallTime(), true, t.getId());
+            if (packet.valid()) Packets.sendToPlayer(p, packet);
+        }
     }
 
     public static void killed(ServerPlayer killer, ServerPlayer victim) {

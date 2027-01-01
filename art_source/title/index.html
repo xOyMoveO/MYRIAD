@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>万象 · MYRIAD | 启动与主菜单设计预览</title>
+<style>body{margin:0;display:grid;place-items:center;background:#020713;height:100dvh}canvas{width:min(100vw,177.7778dvh);touch-action:manipulation}</style>
+<link rel="stylesheet" href="browse.css"><main><canvas width="1600" height="900" aria-label="万象主菜单，上下键选择，回车确认，R 重播"></canvas><section hidden id="browse"></section></main><script defer src="browse.js"></script>
+<script>
+const canvas=document.querySelector('canvas'), c=canvas.getContext('2d'), bg=new Image()
+const pi=Math.PI, tau=2*pi, gold='#ffdb92', jade='#84ffff', white='#fff5df'
+const rows=['多人游戏','单人游戏','Minecraft Realms','选项','退出游戏']
+const paths=[
+'M-8 2a7 7 0 1 0 0-14a7 7 0 1 0 0 14M-20 14Q-18 4-8 4T4 14M4-11C14-14 17 1 6 2M9 5Q17 5 19 14',
+'M0-17L17-8V9L0 18L-17 9V-8ZM-17-8L0 1L17-8M0 1V18',
+'M-16 15V-3A16 16 0 0 1 16-3V15ZM-10 15V-3A10 10 0 0 1 10-3V15M0-6L4 1L0 8L-4 1Z',
+'M-16-9H-6M1-9H16M-16 1H5M12 1H16M-16 11H-10M-3 11H16M-6-12H1V-6H-6ZM5-2H12V4H5ZM-10 8H-3V14H-10Z',
+'M0-16V1M-8-11A14 14 0 1 0 8-11']
+let selected=0, start, time=0, hint='', until=0
+const ease=x=>(x=Math.min(1,Math.max(0,x)),x*x*(3-2*x))
+function label(s,x,y,size,color,font='Microsoft YaHei',align='center'){
+ c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.font=size+'px "'+font+'"';c.fillText(s,x,y)
+}
+function shape(d,fill,stroke,w=1){
+ const p=new Path2D(d)
+ if(fill){c.fillStyle=fill;c.fill(p)}
+ if(stroke){c.lineWidth=w;c.strokeStyle=stroke;c.stroke(p)}
+}
+function light(x,y,r,rgb,a){
+ let g=c.createRadialGradient(x,y,0,x,y,r)
+ g.addColorStop(0,'rgba('+rgb+','+a+')');g.addColorStop(1,'rgba('+rgb+',0)')
+ c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
+}
+function crystal(t){
+ const travel=ease((t-2.1)/1.35)
+ c.save();c.translate(800+305*travel,450-145*travel)
+ c.globalAlpha=ease(t/.5)*(1-ease((t-3.1)/.65))
+ light(0,0,440,'0,172,255',.33)
+ c.rotate((1-travel)*-.5)
+ for(let i=0;i<3;i++){
+  c.save();c.rotate(i*pi/3+t*.34);c.scale(1,.38+.23*Math.sin(t*2+i))
+  c.beginPath();c.arc(0,0,274,0,tau*ease(t/1.65));c.strokeStyle=gold;c.lineWidth=2;c.stroke()
+  c.translate(274,0);shape('M0-12L7 0L0 12L-7 0Z',gold);c.restore()
+ }
+ for(let i=0;i<8;i++){
+  c.save()
+  const d=1-ease((t-.07*i)/1.25)
+  c.translate(670*d*Math.cos(i*2.4),510*d*Math.sin(i*2.4));c.rotate(d*4)
+  if(i%2)c.scale(-1,1)
+  if(i%4>=2)c.scale(1,-1)
+  shape(i<4?'M0-184L75 0L29-24Z':'M0-184L29-24L75 0L0 0Z',
+    ['#0abcd5','#b5ffff','#217fb6','#50e7ee','#44f8fa','#049cbb','#075689','#12c7cc'][i],jade,1.6)
+  c.restore()
+ }
+ light(0,0,230,'203,255,255',.85*Math.exp(-((t-1.85)**2)/.06))
+ c.restore()
+}
+function menu(t){
+ c.save(); c.translate(296,0)
+ c.globalAlpha=ease((t-3.15)/.72)
+ c.shadowColor='#040d21';c.shadowBlur=14
+ let ink=c.createLinearGradient(0,105,0,265)
+ ink.addColorStop(0,'#fffefa');ink.addColorStop(.63,'#fff3cc');ink.addColorStop(1,'#dc9952')
+ c.save();c.transform(1.14,0,-.09,1,4,0)
+ label('万象',16,196,174,ink,'STXingkai');c.restore()
+ label('M  Y  R  I  A  D',0,306,26,gold,'Georgia')
+ shape('M-182 306H-108M108 306H182M-108 306l-6-4v8ZM108 306l6-4v8Z',gold,gold)
+ c.shadowBlur=0
+ rows.forEach((s,i)=>{
+  const f=ease((t-3.43-i*.085)/.48), on=i===selected
+  c.save();c.globalAlpha=f;c.translate((f-1)*55,420+i*76)
+  const g=c.createLinearGradient(-182,0,182,0)
+  g.addColorStop(0,on?'#0a4b5d':'#051426cf');g.addColorStop(.48,on?'#11767c':'#122743ed');g.addColorStop(1,on?'#083849':'#071930c9')
+  shape('M-171-30H171L185-16V16L171 30H-171L-185 16V-16Z',g,on?gold:'#897654',on?2:1)
+  if(on){
+   light(0,22,112,'58,255,239',.16)
+   shape('M-168-26H168M-168 26H168',null,'#ffeab17d')
+   for(const k of [-1,1]){
+    c.save();c.scale(k,1);c.translate(194+3*Math.sin(3*t),0)
+    shape('M-10 0L0-10L10 0L0 10Z',jade,gold,2);c.restore()
+   }
+  }
+  c.translate(-140,0);shape(paths[i],null,on?white:gold,2.2)
+  label(s,156,1,i===2?24:25,white,i===2?'Georgia':'Microsoft YaHei');c.restore()
+ })
+ c.restore()
+}
+function draw(t){
+ time=t
+ c.fillStyle='#020716';c.fillRect(0,0,1600,900)
+ const open=ease((t-2.35)/1.25)
+ if(open){
+  c.globalAlpha=open;c.drawImage(bg,0,0,1600,900)
+  let g=c.createLinearGradient(0,0,0,900)
+  g.addColorStop(0,'#01062300');g.addColorStop(.83,'#01062300');g.addColorStop(1,'#020717ee')
+  c.fillStyle=g;c.fillRect(0,0,1600,900)
+  light(1105,305,202,'85,255,255',.17+.13*Math.sin(t*2))
+  c.globalAlpha=1
+ }
+ for(let i=0;i<160;i++){
+  const a=i*2.39996, r=(1-(i*.618+t*.21)%1)*980
+  const x=(800+r*Math.cos(a))*(1-open)+open*((i*317.6+11*Math.sin(t+i))%1600)
+  const y=(450+r*Math.sin(a))*(1-open)+open*(900-(i*97+t*(8+i%13))%900)
+  c.globalAlpha=(.52+.42*Math.sin(i+t*2))*ease(t/.6)
+  c.fillStyle=i%3?jade:gold;c.fillRect(x,y,2+i%3,2+i%3)
+ }
+ c.globalAlpha=1
+ if(location.hash==="#single"||location.hash==="#multi")return
+ if(t<3.8)crystal(t)
+ menu(t)
+ label(t<3.5?'跳过  ›':'↻   重播开场',1497,855,19,white)
+ if(t>3.5)label('Minecraft 26.3    /    Fabric',42,855,18,'#cad8ec','Georgia','left')
+ if(t<until){
+  c.fillStyle='#041125ee';c.fillRect(555,804,490,58)
+  label(hint,800,833,21,white)
+ }
+}
+function frame(now){start??=now;draw((now-start)/1000);requestAnimationFrame(frame)}
+function hit(e){
+ const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*1600/b.width,y=(e.clientY-b.top)*900/b.height
+ if(x>1400&&y>811)return 5
+ return x>111&&x<481&&y>389&&y<756?Math.round((y-420)/76):-1
+}
+function activate(i){
+ if(time<3.5){start=performance.now()-4450;return}
+ if(i===5){start=performance.now();until=0;selected=0}
+ else if(i===0||i===1){selected=i;location.hash=i?"single":"multi"}
+ else if(i>=0){selected=i;hint='设计预览  ·  '+rows[i];until=time+1.6}
+}
+canvas.onpointermove=e=>{
+ const i=hit(e);canvas.style.cursor=i>=0||time<3.5?'pointer':'default'
+ if(time>=3.5&&i>=0&&i<5)selected=i
+}
+canvas.onclick=e=>activate(hit(e))
+onkeydown=e=>{
+ if(!document.querySelector("#browse").hidden)return
+ if(e.key.toLowerCase()==='r'){time=5;activate(5)}
+ else if(time<3.5||['Enter',' '].includes(e.key))activate(selected)
+ else if(e.key==='ArrowDown'||e.key==='ArrowUp')selected=(selected+(e.key==='ArrowDown'?1:4))%5
+}
+bg.onload=()=>{if(location.hash==='#capture')draw(5);else {if(location.hash)start=performance.now()-5000;requestAnimationFrame(frame)}}
+bg.src='realm.png'
+</script></html>

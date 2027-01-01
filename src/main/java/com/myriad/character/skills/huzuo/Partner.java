@@ -15,7 +15,10 @@ import net.minecraft.server.level.ServerPlayer;
 /** No combat AI. A vanilla walking path is sampled one collision-checked step at a time. */
 final class Partner {
     final TwinState s;
-    int mode,priorLevel,stalled;
+    int mode,priorLevel;
+    private final PartnerRoute route = new PartnerRoute();
+    private int stalled;
+    private static final int RECOVER_TICKS = 60;
     long recall;
     private double fallSpeed;
     Vec3 destination,last,waypoint;
@@ -33,8 +36,35 @@ final class Partner {
         if (mode==2 || mode==1 && s.lesson==1) s.learn(1);
         if (mode!=1) recall=0;
         blocked=false;
+        resetRoute();
+    }
+    private void resetRoute() {
+        route.clear();
         stalled=0;
         waypoint=last=null;
+    }
+    private boolean paused() {
+        return mode==1 || s.actor.controlled() || s.show!=null || recall>0 || s.transition!=null;
+    }
+    // Only follow can recover a stranded or unloaded body. Keep the order and
+    // retry later if the player is airborne or every nearby landing is unsafe.
+    private Vec3 recoveryPoint() {
+        if (mode!=0 || paused() || ++stalled < RECOVER_TICKS) return null;
+        stalled=RECOVER_TICKS-10;
+        var at=PartnerRoute.slot(s,4);
+        if (at==null) at=PartnerRoute.slot(s,2);
+        if (at==null) at=PartnerRoute.slot(s,1);
+        if (at!=null) {
+            resetRoute();
+            fallSpeed=0;
+        }
+        return at;
+    }
+    private boolean recover(ActorEntity actor) {
+        var at=recoveryPoint();
+        if (at==null) return false;
+        actor.setPos(at);
+        return true;
     }
     void exchange() {
         var a=s.actor;
@@ -75,13 +105,15 @@ final class Partner {
         var p=s.p;
         walking=false;
         if (a.isRemoved()) {
-            if (!s.level.hasChunkAt(net.minecraft.core.BlockPos.containing(a.position()))) return;
-            var restored=s.spawn(a.position(),false);
+            var at=s.level.hasChunkAt(a.blockPosition()) ? a.position() : recoveryPoint();
+            if (at==null) return;
+            var restored=s.spawn(at,false);
             restored.setYRot(a.getYRot());
             restored.setXRot(a.getXRot());
             restored.stun=a.stun;
             restored.root=a.root;
             s.actor=a=restored;
+            resetRoute();
         }
         if (s.now()%20==0) {
             double heal=p.getAttributeValue(ModAttributes.HEALTH_REGEN)*.5;
@@ -102,42 +134,49 @@ final class Partner {
         // NoAI actors do not travel under vanilla gravity. A jump during possession
         // can otherwise strand the old body in mid-air, even on a hold order.
         if (fallSpeed>0 || !AbilityTargeting.supported(p,a.position())) {
-            if (!s.level.hasChunkAt(a.blockPosition())) return;
+            if (!s.level.hasChunkAt(a.blockPosition())) {
+                recover(a);
+                return;
+            }
             fallSpeed=Math.min(3.92,(fallSpeed+.08)*.98);
             a.move(MoverType.SELF,new Vec3(0,-fallSpeed,0));
-            if (!a.onGround()) return;
+            if (!a.onGround()) {
+                recover(a);
+                return;
+            }
         }
         fallSpeed=0;
-        if (mode==1 || a.controlled() || s.show!=null || recall>0) return;
-        var goal=mode==0?p.position().subtract(s.forward().scale(2)):destination;
+        if (paused()) return;
+        var goal=mode==0?PartnerRoute.slot(s,2):destination;
+        if (mode==0 && goal==null) {
+            goal=PartnerRoute.slot(s,1);
+            if (goal==null) goal=p.position();
+        }
         if (goal==null || goal.distanceToSqr(a.position())<.36) {
             if (mode!=0) order(1);
-            stalled=0;
+            else resetRoute();
             return;
         }
         if (last==null || last.distanceToSqr(a.position())>.12) { last=a.position(); stalled=0; }
-        if (++stalled>=40) { order(1); blocked=true; return; }
-        if (waypoint==null || waypoint.distanceToSqr(a.position())<.15 || s.now()%8==0) {
-            waypoint=goal;
-            if (!s.clear(a.getEyePosition(),goal.add(0,1,0)) || !s.clear(a.position().add(0,.3,0),goal.add(0,.3,0))) {
-                var next=a.position().add(goal.subtract(a.position()).normalize().scale(Math.min(14,goal.distanceTo(a.position()))));
-                if (!s.level.hasChunkAt(net.minecraft.core.BlockPos.containing(next))) return;
-                var path=a.getNavigation().createPath(next.x,next.y,next.z,0);
-                if (path==null || path.getNodeCount()<2) return;
-                waypoint=path.getEntityPosAtNode(a,1);
-            }
-        }
-        Vec3 dir=waypoint.subtract(a.position()).multiply(1,0,1).normalize();
-        Vec3 step=dir.scale(.21*(1+(s.hasteUntil>s.now()?TwinRules.speed(s.rank(1)):0))*ActionTime.multiplier(a.getUUID(),s.now()));
+        if (mode==0) {
+            if (recover(a)) return;
+        } else if (++stalled>=40) { order(1); blocked=true; return; }
+        if (stalled>0 && stalled%12==0) route.clear();
+        waypoint=route.next(a,goal);
+        if (waypoint==null) return;
+        Vec3 delta=waypoint.subtract(a.position()).multiply(1,0,1);
+        double speed=.21*(1+(s.hasteUntil>s.now()?TwinRules.speed(s.rank(1)):0))*ActionTime.multiplier(a.getUUID(),s.now());
+        Vec3 step=delta.normalize().scale(Math.min(speed,delta.length()));
         var at=a.position().add(step);
-        if (!s.legal(at)) {
-            if (s.legal(at.add(0,1,0))) step=step.add(0,1,0);
-            else if (s.legal(at.add(0,-1,0))) step=step.add(0,-1,0);
-            else { waypoint=null; return; }
+        if (!s.legal(at) && !s.legal(at.add(0,1,0)) && !s.legal(at.add(0,-1,0))) {
+            // At the leading edge the body overlaps a step before its centre crosses the lip.
+            if (!s.legal(waypoint) || Math.abs(waypoint.y-a.getY())>1) return;
         }
-        a.setYRot((float)Math.toDegrees(Math.atan2(-dir.x,dir.z)));
+        a.setYRot((float)Math.toDegrees(Math.atan2(-delta.x,delta.z)));
         a.setYHeadRot(a.getYRot());
+        var before=a.position();
+        a.setOnGround(true);
         a.move(MoverType.SELF,step);
-        walking=true;
+        walking=before.distanceToSqr(a.position())>1e-6;
     }
 }
