@@ -92,6 +92,7 @@ final class RealmHeroChecks {
         var second = new Seat(enemy);
         int count = 0;
         var report = new StringBuilder();
+        var failures = new java.util.ArrayList<AssertionError>();
         try {
             for (String id : CharacterType.ids()) {
                 int index = switch (id) {
@@ -117,9 +118,11 @@ final class RealmHeroChecks {
                                 "actor state after cleanup");
                         count++;
                     } catch (RuntimeException | AssertionError ex) {
-                        throw new AssertionError(context + " hero=" + id + " hand=" + arm + " skill="
+                        var failure = new AssertionError(context + " hero=" + id + " hand=" + arm + " skill="
                                 + skill.getId() + " tick=" + level.getGameTime() + " at=" + actor.position()
                                 + " enemy=" + enemy.position() + " cause=" + ex, ex);
+                        Myriad.LOGGER.error("[realmfall-role-failure] {}",failure.getMessage());
+                        failures.add(failure);
                     }
                 }
                 report.append(' ').append(skill.getId());
@@ -127,6 +130,11 @@ final class RealmHeroChecks {
         } finally {
             suite.clock(original);
             try { first.restore(); } finally { second.restore(); }
+        }
+        if (!failures.isEmpty()) {
+            var firstFailure = failures.removeFirst();
+            failures.forEach(firstFailure::addSuppressed);
+            throw firstFailure;
         }
         check(count == 40, "expected 20 heroes and both main arms");
         Myriad.LOGGER.info("[realmfall-heroes] {} LEFT+RIGHT cases={} C2S primary skills{}",
@@ -308,6 +316,10 @@ final class RealmHeroChecks {
     private void advance(int ticks) {
         for (int i = 0; i < ticks; i++) {
             suite.clock(actor.level().getGameTime() + 1);
+            // The fixture has no client to integrate the motion payload. Apply the exact
+            // server impulse through vanilla collision, before the next dash sweep samples it.
+            if (AbilityRuntime.moving(actor))
+                actor.move(net.minecraft.world.entity.MoverType.SELF, actor.getDeltaMovement());
             AbilityRuntime.tick(actor);
             if ("keheng".equals(PlayerDataProvider.get(actor).getCharacterId())) {
                 KehengTimeFields.tick(actor.level());
@@ -341,6 +353,7 @@ final class RealmHeroChecks {
         p.setXRot(0);
         p.setMainArm(arm);
         p.damageCooldownTime = 0;
+        p.hurtTime = 0;
         p.getInventory().setSelectedSlot(0);
         p.getInventory().setItem(0, ItemStack.EMPTY);
         FirstGroupGrowth.initialize(p, data);
@@ -358,11 +371,11 @@ final class RealmHeroChecks {
 
     private record Seat(ServerPlayer player, PlayerData data, ItemStack weapon, int selected,
                         Vec3 feet, Vec3 velocity, float yaw, float pitch, boolean ground,
-                        HumanoidArm arm, float health, int immunity, boolean sync, double fall) {
+                        HumanoidArm arm, float health, int immunity, int hurt, boolean sync, double fall) {
         Seat(ServerPlayer p) {
             this(p, PlayerDataProvider.get(p), p.getInventory().getItem(0).copy(),
                     p.getInventory().getSelectedSlot(), p.position(), p.getDeltaMovement(), p.getYRot(),
-                    p.getXRot(), p.onGround(), p.getMainArm(), p.getHealth(), p.damageCooldownTime,
+                    p.getXRot(), p.onGround(), p.getMainArm(), p.getHealth(), p.damageCooldownTime, p.hurtTime,
                     p.syncVelocity, p.fallDistance);
         }
         void restore() {
@@ -385,6 +398,7 @@ final class RealmHeroChecks {
             player.getInventory().setSelectedSlot(selected);
             player.setHealth(health);
             player.damageCooldownTime = immunity;
+            player.hurtTime = hurt;
         }
     }
 

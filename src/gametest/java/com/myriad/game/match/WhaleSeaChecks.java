@@ -38,7 +38,12 @@ final class WhaleSeaChecks {
             a.player().setPos(root);
             b.player().setPos(c.add(6,0,0));
             scene.tick(new Frame(site,0,pair,Set.of()));
-            check(site.level().isEmptyBlock(BlockPos.containing(spine)),"unbuilt bridge");
+            var gap = BlockPos.containing(spine);
+            check(site.level().isEmptyBlock(gap) && !com.myriad.game.realm.RealmTerrain.supports(site.level(),gap),
+                    "hidden bridge rejects landing");
+            com.myriad.game.realm.RealmTerrain.retractable(site.level(), java.util.UUID.randomUUID())
+                    .set(gap, Blocks.QUARTZ_PILLAR.defaultBlockState());
+            check(site.level().isEmptyBlock(gap),"foreign actor cannot restore hidden bridge");
             for (int t=10;t<=60;t+=10) scene.tick(new Frame(site,t,pair,tap));
             check(scene.hint(a).remaining()==60,"full warning");
             b.player().setPos(spine);
@@ -47,6 +52,8 @@ final class WhaleSeaChecks {
             b.player().setPos(c.add(6,0,0));
             scene.tick(new Frame(site,180,pair,Set.of()));
             check(site.level().isEmptyBlock(rib),"open sight line");
+            check(com.myriad.game.realm.RealmTerrain.supports(site.level(),gap),
+                    "landing returns when the authorized bridge reappears");
             for (int x=-7;x<=7;x++) {
                 var feet=spine.add(x,1,0);
                 check(site.level().getBlockState(BlockPos.containing(feet).below()).is(Blocks.QUARTZ_PILLAR)

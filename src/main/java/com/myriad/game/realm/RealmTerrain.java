@@ -47,7 +47,7 @@ public final class RealmTerrain {
     }
 
     private record Intent(int version, UUID match, String map, String dimension, String before, List<Cell> cells) {}
-    private record Support(Path journal, UUID match, Tile tile) {}
+    private record Support(Path journal, UUID match, Tile tile, boolean hidden) {}
 
     // Keep level references out of the values so an abandoned test server cannot pin a world in memory.
     private static final Map<ServerLevel, Map<BlockPos, Support>> ACTIVE = new WeakHashMap<>();
@@ -58,13 +58,34 @@ public final class RealmTerrain {
         var deck = ACTIVE.get(level);
         if (deck == null) return false;
         var owned = deck.get(floor);
-        if (owned == null || !level.isLoaded(floor)) return false;
+        if (owned == null || owned.hidden || !level.isLoaded(floor)) return false;
         var state = level.getBlockState(floor);
         if (!state.equals(owned.tile.state)) {
             deck.remove(floor);
             return false;
         }
         return !state.getCollisionShape(level, floor).isEmpty();
+    }
+
+    /** A retractable bridge retains its journal while hidden. Only its original owner can
+     * reinstate the exact recorded material. A queried gap is never a valid landing. */
+    public static TerrainPatch.Surface<BlockPos, BlockState> retractable(ServerLevel level, UUID session) {
+        return new TerrainPatch.Surface<>() {
+            public BlockState read(BlockPos pos) { return level.getBlockState(pos); }
+
+            public void set(BlockPos pos, BlockState next) {
+                if (!level.getServer().isSameThread()) throw new IllegalStateException("Off-thread scene change");
+                var deck = ACTIVE.get(level);
+                var entry = deck == null ? null : deck.get(pos);
+                if (entry == null || !entry.match.equals(session) || !level.isLoaded(pos)
+                        || level.getBlockEntity(pos) != null) return;
+                var air = Blocks.AIR.defaultBlockState();
+                if (!read(pos).equals(entry.hidden ? air : entry.tile.state)
+                        || !next.equals(entry.hidden ? entry.tile.state : air)) return;
+                if (level.setBlockAndUpdate(pos, next) && read(pos).equals(next))
+                    deck.put(pos, new Support(entry.journal, session, entry.tile, !entry.hidden));
+            }
+        };
     }
 
     static UUID owner(ServerLevel level, BlockPos floor, Path journal) {
@@ -141,7 +162,10 @@ public final class RealmTerrain {
 
     /** Reserve all cells before writing. Pending intent also blocks a second match after interruption. */
     boolean available() {
-        return Files.notExists(path) && clear() && expected.cells.stream().allMatch(this::original);
+        if (!Files.notExists(path) || !clear()) return false;
+        var owned = ACTIVE.get(level);
+        return expected.cells.stream().allMatch(cell ->
+                (owned == null || !owned.containsKey(cell.pos())) && original(cell));
     }
 
     boolean reserve() throws IOException {
@@ -159,7 +183,7 @@ public final class RealmTerrain {
             }
             if (!expected.cells.stream().allMatch(this::placed)) return restore();
             var deck = ACTIVE.computeIfAbsent(level, ignored -> new HashMap<>());
-            for (Cell cell : expected.cells) deck.put(cell.pos(), new Support(path, expected.match, cell.tile));
+            for (Cell cell : expected.cells) deck.put(cell.pos(), new Support(path, expected.match, cell.tile, false));
             return APPLIED;
         } catch (RuntimeException failure) {
             try {

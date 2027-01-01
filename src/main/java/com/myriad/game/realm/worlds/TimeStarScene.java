@@ -4,7 +4,6 @@ import com.myriad.combat.DamageCalc;
 import com.myriad.combat.NpcCombat;
 import com.myriad.game.realm.RealmTerrain.Cell;
 import com.myriad.game.realm.TerrainPatch;
-import net.minecraft.world.level.block.state.BlockState;
 import com.myriad.game.realm.RealmTerrain.Tile;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -116,10 +115,7 @@ abstract class TimeStarScene implements RealmScene {
             changed.add(pos);
         }
         if (changed.isEmpty()) return true;
-        var surface = new TerrainPatch.Surface<BlockPos, BlockState>() {
-            public BlockState read(BlockPos p) { return level.getBlockState(p); }
-            public void set(BlockPos p, BlockState state) { level.setBlockAndUpdate(p, state); }
-        };
+        var surface = com.myriad.game.realm.RealmTerrain.retractable(site.level(), site.session());
         var air = Blocks.AIR.defaultBlockState();
         var tile = Blocks.CHISELED_QUARTZ_BLOCK.defaultBlockState();
         var patch = new TerrainPatch<>(changed, remove ? tile : air, remove ? air : tile, surface, p -> {

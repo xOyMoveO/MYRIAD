@@ -137,10 +137,7 @@ final class ConvergenceCourt {
                 .filter(p -> Math.abs(p.getZ() - z) > width && Math.abs(p.getZ() - z) <= width()).toList();
         if (!evacuate(members, width)) return false;
         var level = site.level();
-        var surface = new TerrainPatch.Surface<BlockPos, BlockState>() {
-            public BlockState read(BlockPos p) { return level.getBlockState(p); }
-            public void set(BlockPos p, BlockState state) { level.setBlockAndUpdate(p, state); }
-        };
+        var surface = com.myriad.game.realm.RealmTerrain.retractable(site.level(), site.session());
         if (!segment.isEmpty()) {
             var patch = new TerrainPatch<>(segment, Blocks.CHISELED_QUARTZ_BLOCK.defaultBlockState(),
                     Blocks.AIR.defaultBlockState(), surface, p -> {

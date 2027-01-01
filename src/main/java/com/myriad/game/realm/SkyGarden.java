@@ -97,6 +97,9 @@ public final class SkyGarden {
                 at(bx,102,bz,i%8==0 ? INLAY : w==0?CARVED:MARBLE);
                 if (w==0 || i<3 || i>distance-3 || i%8>=5) continue;
                 int ex=x+w*dz*2,ez=z+w*dx*2;
+                // End the bridge rail at the circular court. A railing carried through the
+                // court cuts the west ring off from melee and leaves asymmetric cover.
+                if ((ex-29)*(ex-29)+(ez-46)*(ez-46)<=49) continue;
                 at(ex,102,ez,TEAL);
                 at(ex,103,ez,i%8==0?INLAY:TRIM);
                 if (i%8==0) at(ex,104,ez,LIGHT);

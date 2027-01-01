@@ -80,7 +80,7 @@ public final class SkyRouteAI {
                 if (j==2) {
                     int z=Math.abs((int)Math.floor(p.z));
                     // Garden steps rise directly. The city has a level ferry dock at Y99.
-                    y=cherry ? Math.max(95,103-z) : z>=21 ? Math.max(a.y,120-z)
+                    y=cherry ? Math.clamp(104-z,95,103) : z>=21 ? Math.max(a.y,120-z)
                             : Math.clamp(114-z,99,103);
                 }
                 steps.add(new Vec3(p.x,y,p.z));

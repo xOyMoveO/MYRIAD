@@ -89,7 +89,16 @@ final class GateStationChecks {
         step(a);
         check(station.hint(a).key().equals("gate.detrain"), "board");
         for (int i = 0; i < 401; i++) step(null);
-        check(a.feet().distanceToSqr(site.center().add(6, 0, 0)) < .01, "train arrival");
+        check(a.feet().distanceToSqr(site.center().add(5, 0, 0)) < .01
+                && b.feet().distanceToSqr(site.center().add(6, 0, 0)) < .01
+                && !station.seated(a.id()), "train sidestep at occupied stop: " + a.feet());
+        place(b, -5, 0);
+        place(a, 0, 2.5);
+        step(a);
+        check(station.seated(a.id()), "second train");
+        for (int i = 0; i < 401; i++) step(null);
+        check(a.feet().distanceToSqr(site.center().add(6, 0, 0)) < .01
+                && !station.seated(a.id()), "train arrival at open stop: " + a.feet());
         tick = 10199;
         place(a, 0, -5);
         place(b, 0, -4);

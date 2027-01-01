@@ -51,10 +51,7 @@ final class LivingSpan {
         if (visible == show) return true;
         var world = frame.site().level();
         var air = Blocks.AIR.defaultBlockState();
-        var surface = new TerrainPatch.Surface<BlockPos, BlockState>() {
-            public BlockState read(BlockPos at) { return world.getBlockState(at); }
-            public void set(BlockPos at, BlockState state) { world.setBlockAndUpdate(at, state); }
-        };
+        var surface = com.myriad.game.realm.RealmTerrain.retractable(frame.site().level(), frame.site().session());
         var patch = new TerrainPatch<>(cells, show ? air : tile, show ? tile : air,
                 surface, at -> clear(frame, at));
         var result = patch.install();

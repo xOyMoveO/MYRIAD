@@ -4,7 +4,7 @@
 
 ## 接入顺序
 
-基线为 Fabric 26.3、Java 25、协议88。沿用 six_myriad、myriad 和 com.myriad，[次元之界托管入口](../../../notes/zero-realm-integration.md)与世界根选择保留。未协商的普通服务器不发玩法包。工具与原型优先隔离，未验能力不进正式池。未来改线上格式必须同改双端、版本和历史记录兼容检查。
+设计基线为 Fabric 26.3、Java 25、协议 88。现行试验使用协议 90，双端同时升级，见[隔离检查](../verification/trials.md)。沿用 six_myriad、myriad 和 com.myriad，[次元之界托管入口](../../../notes/zero-realm-integration.md)与世界根选择保留。未协商的普通服务器不发玩法包。工具与原型优先隔离，未验能力不进正式池。未来改线上格式必须同改双端、版本和历史记录兼容检查。
 
 |责任|现有入口|新增系统的输入与输出|
 |---|---|---|

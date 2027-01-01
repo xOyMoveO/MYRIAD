@@ -41,6 +41,9 @@ public final class SkyCombat extends Pig {
     }
 
     int node() { return node; }
+    // Vanilla refreshes mob invisibility when effects change. This collision proxy has no
+    // visible vanilla form, even without an invisibility effect or after a purge.
+    @Override public void setInvisible(boolean ignored) { super.setInvisible(true); }
     @Override public boolean shouldBeSaved() { return false; }
     @Override public boolean isPushable() { return false; }
     @Override public void push(Entity other) {}

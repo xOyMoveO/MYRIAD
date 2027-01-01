@@ -199,9 +199,13 @@ final class SkyBattleChecks {
         a.setPos(anchors.getFirst().add(0,0,-2));
         a.setYRot(0);
         a.setXRot(22);
+        suite.check(westBody.accepts(a) && a.hasLineOfSight(westBody)
+                && com.myriad.combat.SkillTargets.hostile(a,westBody),
+                "west ring target available=" + westBody.accepts(a) + " sight=" + a.hasLineOfSight(westBody)
+                        + " hostile=" + com.myriad.combat.SkillTargets.hostile(a,westBody));
         DamageGrowthChecks.swing(a,westBody);
         advance(1);
-        suite.check(battle.snapshot().rings().getFirst()==0 && westBody.isRemoved(),"native Player.attack");
+        suite.check(battle.snapshot().rings().getFirst()==0 && westBody.isRemoved(),"native Player.attack, rings="+battle.snapshot().rings()+" body="+westBody.isRemoved()+" frame="+battle.frame(a.getUUID()));
         advance(16);
         arc(a,anchors.get(1));
         suite.check(battle.snapshot().rings().get(1)==0,"Thunder Arc launch and impact");
