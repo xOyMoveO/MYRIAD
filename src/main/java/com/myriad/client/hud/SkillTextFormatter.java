@@ -143,12 +143,18 @@ public final class SkillTextFormatter {
 
     private static final String NO_LINE_START = "。，、；：！？）》」】）,.!?;:)]}%°";
     private static final String NO_LINE_END = "（《「【([";
-    private static final Pattern ATOMIC_CLUSTER = Pattern.compile(
-            TermHints.phrasePattern() + "|" +
+    private static Pattern atomicTerms, atomicCluster;
+    private static Pattern atomicCluster() {
+        var terms = TermHints.phrasePattern();
+        if (terms != atomicTerms) {
+            atomicTerms = terms;
+            atomicCluster = Pattern.compile("(?i:" + terms.pattern() + ")|" +
             "[+\\-−±≥≤<>]?\\d+(?:\\.\\d+)?(?:[～~\\-–/]\\d+(?:\\.\\d+)?)*\\s*(?:%|°/秒|°|格/秒|格|秒|层|发|柄|枚|把|面|道|段|跳|轮|次|名|人|株|点|阶|级|个|倍|s\\b)?"
             + "|[A-Za-z][A-Za-z0-9_+\\-./]*"
-            + "|."
-    );
+            + "|.");
+        }
+        return atomicCluster;
+    }
 
     /**
      * CJK Kinsoku-aware line wrapper that keeps number+unit spans (e.g. "2.5 秒", "9 格")
@@ -161,7 +167,7 @@ public final class SkillTextFormatter {
 
         // 1. Tokenize into atomic clusters (keeping number + unit unbroken)
         List<String> raw = new ArrayList<>();
-        Matcher m = ATOMIC_CLUSTER.matcher(text);
+        Matcher m = atomicCluster().matcher(text);
         while (m.find()) raw.add(m.group());
 
         // 2. Apply Kinsoku glue: bind closing punctuation to previous token, opening punctuation to next

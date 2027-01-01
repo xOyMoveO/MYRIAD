@@ -4,6 +4,8 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +14,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
 import net.minecraft.client.Minecraft;
+import net.minecraft.locale.Language;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -130,8 +136,76 @@ public final class TermHints {
         NAMES = Pattern.compile(PHRASE, Pattern.CASE_INSENSITIVE);
     }
 
-    static String phrasePattern() { return "(?i:" + PHRASE + ")"; }
+    static Pattern phrasePattern() { return localizedMatches(); }
     public static Set<String> keys() { return Set.copyOf(TERMS.values()); }
+    // Full localized names take precedence over any incidental substring (e.g. 灵契·云笙).
+    // Names identical to a mechanic remain explainable when used as that mechanic.
+    private static Pattern matchingPattern(Collection<String> names) {
+        String proper = names.stream().filter(name -> !name.isBlank())
+                .filter(name -> NAMES.matcher(name).find() && !NAMES.matcher(name).matches())
+                .distinct().sorted(Comparator.comparingInt(String::length).reversed())
+                .map(name -> name.charAt(0) < 128
+                        ? "(?<![a-z])" + Pattern.quote(name) + "(?![a-z])"
+                        : Pattern.quote(name))
+                .collect(Collectors.joining("|"));
+        return Pattern.compile((proper.isEmpty() ? "" : "(?:" + proper + ")|")
+                + "(?<term>" + PHRASE + ")", Pattern.CASE_INSENSITIVE);
+    }
+
+    private static Language nameLanguage;
+    private static Pattern localizedMatches;
+    private static Pattern localizedMatches() {
+        Language language = Language.getInstance();
+        if (language != nameLanguage) {
+            // Localized title keys, not arbitrary text: rebuild after language/resource reload.
+            var keys = new HashSet<String>();
+            for (CharacterType role : CharacterType.playableValues()) {
+                keys.add(role.nameKey());
+                for (var skill : FirstGroupSkills.candidates(role.getId())) {
+                    keys.add(skill.nameKey());
+                    keys.add(skill.nameKey() + ".name");
+                }
+                for (var skill : role.passives()) {
+                    keys.add(skill.nameKey());
+                    keys.add(skill.nameKey() + ".name");
+                }
+                for (int slot = 0; slot < 5; slot++) {
+                    var skill = role.skill(slot);
+                    if (skill != null) {
+                        keys.add(skill.nameKey());
+                        keys.add(skill.nameKey() + ".name");
+                    }
+                }
+            }
+            for (var item : BuiltInRegistries.ITEM.keySet()) {
+                if (item.getNamespace().equals("myriad")) keys.add("item.myriad." + item.getPath());
+            }
+            // Old names still present in guides/localized legacy descriptions.
+            for (var id : List.of("yunsheng_passive", "keheng_kehen", "yike_rainbow_mark",
+                    "yike_refraction_denial", "luoxia_dusk_mark", "rivet_tow_cable", "lingdun", "shuangdun")) {
+                keys.add("skill.myriad." + id);
+                keys.add("skill.myriad." + id + ".name");
+            }
+            localizedMatches = matchingPattern(keys.stream().filter(language::has)
+                    .map(language::getOrDefault).toList());
+            nameLanguage = language;
+            RECENT.clear();
+        }
+        return localizedMatches;
+    }
+
+    /** Same matcher as the visible UI, supplied with names from a specific language for regression tests. */
+    public static List<String> matchedTerms(String text, Collection<String> names) {
+        var matcher = matchingPattern(names).matcher(text);
+        var result = new ArrayList<String>();
+        while (matcher.find()) if (matcher.group("term") != null) result.add(matcher.group("term"));
+        return result;
+    }
+
+    public static List<String> matchedTerms(String text) {
+        return lookup(text).stream().map(span -> text.substring(span.start(), span.end())).toList();
+    }
+
     private static String key(String word) { return TERMS.get(word.toLowerCase(Locale.ROOT)); }
     private static GuiGraphicsExtractor active;
     private static WeakReference<Screen> pinned = new WeakReference<>(null);
@@ -177,18 +251,19 @@ public final class TermHints {
     private static final LinkedHashMap<String, List<Span>> RECENT = new LinkedHashMap<>();
 
     private static List<Span> lookup(String text) {
+        var pattern = localizedMatches();
         var cached = RECENT.get(text);
         if (cached != null) return cached;
         var spans = new ArrayList<Span>();
-        var matches = NAMES.matcher(text);
-        while (matches.find()) spans.add(new Span(matches.start(), matches.end()));
+        var matches = pattern.matcher(text);
+        while (matches.find()) if (matches.group("term") != null) spans.add(new Span(matches.start(), matches.end()));
         if (RECENT.size() >= 512) RECENT.pollFirstEntry();
         RECENT.put(text, spans);
         return spans;
     }
 
     static int safeCut(String text, int boundary) {
-        var matcher = NAMES.matcher(text);
+        var matcher = localizedMatches().matcher(text);
         while (matcher.find() && matcher.start() < boundary) {
             if (matcher.start() > 0 && matcher.end() > boundary) return matcher.start();
         }

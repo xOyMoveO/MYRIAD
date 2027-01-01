@@ -216,8 +216,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             var name=Component.translatable(role.nameKey());
             var note=label(AiHeroPool.roleOf(role).name()).copy().append(" · ").append(label(HeroFilters.difficulty(role)));
             boolean favorite=journal.favorite(role.getId());
-            var tip=name.copy().append(favorite?" ★":"").append("\n").append(note).append("\n")
-                    .append(HeroCatalog.damage(role)).append("\n").append(sample(role)).append("\n").append(t("entry."+role.getId()));
+            var tip = roleTooltip(role, favorite, sample(role));
             var card=place("role."+role.getId(),new HallButton(x,y,w,h,name,role==hero,()->{
                 wall=false;tab=0;tier=0;select(role);
             }) {
@@ -239,6 +238,20 @@ public final class HeroArchiveScreen extends PanelScreen {
         primary(roles.isEmpty() ? "search" : "role." +
                 (index >= 0 && index / per == wallPage ? hero : roles.get(wallPage * per)).getId());
     }
+    static Component roleTooltip(CharacterType role, boolean favorite, Component history) {
+        var name = Component.translatable(role.nameKey()).withStyle(style -> style.withColor(GOLD).withBold(true));
+        var roleName = label(AiHeroPool.roleOf(role).name()).copy().withStyle(style -> style.withColor(JADE));
+        var difficulty = label(HeroFilters.difficulty(role)).copy().withStyle(style -> style.withColor(SkillTextFormatter.NUMBER));
+        var roleLine = label("role", roleName, difficulty).copy().withStyle(style -> style.withColor(SkillTextFormatter.SUBTLE_TEXT));
+        return Component.empty().append(name).append(favorite ? Component.literal(" ★").withColor(GOLD) : Component.empty())
+                .append("\n").append(roleLine)
+                .append("\n").append(label("hoverDamage", SkillTextFormatter.format(HeroCatalog.damage(role).getString(), JADE)).copy()
+                        .withColor(SkillTextFormatter.SUBTLE_TEXT))
+                .append("\n").append(history.copy().withColor(MUTED))
+                .append("\n\n").append(label("hoverTip").copy().withStyle(style -> style.withColor(GOLD).withBold(true)))
+                .append("\n").append(SkillTextFormatter.format(t("entry." + role.getId()).getString(), SkillTextFormatter.BASE_TEXT));
+    }
+
     private void wallBy(int by){
         int next=Math.clamp(wallPage+by,0,wallPages-1);
         if(next!=wallPage){wallPage=next;rebuildWidgets();}
