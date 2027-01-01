@@ -34,6 +34,7 @@ public final class RealmTrial {
         final ServerPlayer player;
         final ArrayDeque<Long> tickets = new ArrayDeque<>();
         Hint hint;
+        com.myriad.game.realm.RealmGate.Window window;
         String pending;
 
         Viewer(ServerPlayer player) { this.player = player; }
@@ -41,6 +42,7 @@ public final class RealmTrial {
         void revoke() {
             tickets.clear();
             hint = null;
+            window = null;
             pending = null;
         }
     }
@@ -220,11 +222,15 @@ public final class RealmTrial {
         var prior = view.hint;
         boolean changed = prior == null || next == null || !prior.key().equals(next.key())
                 || prior.actionable() != next.actionable();
-        if (changed) view.tickets.clear();
-        view.hint = next;
         boolean human = !(view.player instanceof AiHeroPlayer);
-        if (human && !changed && tick % FRAME_INTERVAL != 0) return;
-        if (human) RealmWire.publish(view.player, site.session(), tick, next, scene.water(view.player));
+        var window=human && next!=null && next.key().equals("gate.beam") ? scene.window(view.player) : null;
+        if (changed || prior!=null && next!=null && next.key().equals("gate.beam") && !prior.point().equals(next.point()))
+            view.tickets.clear();
+        changed|=!java.util.Objects.equals(view.window,window);
+        view.window=window;
+        view.hint = next;
+        if (human && !changed && tick % (window==null?FRAME_INTERVAL:2) != 0) return;
+        if (human) RealmWire.publish(view.player, site.session(), tick, next, scene.water(view.player),window);
         if (usable(next)) {
             while (!view.tickets.isEmpty() && view.tickets.getFirst() < tick - MAX_AGE) view.tickets.removeFirst();
             view.tickets.addLast(tick);

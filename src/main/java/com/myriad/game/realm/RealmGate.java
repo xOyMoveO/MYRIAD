@@ -17,6 +17,26 @@ public record RealmGate(long revision, Mouth entry, Mouth exit) {
         }
     }
 
+    /** The public station footprint, used on both sides of the connection. */
+    public static Mouth station(Vec3 origin,int index) {
+        if (index<0 || index>=12) throw new IllegalArgumentException("Unknown gate");
+        int x=index<8 ? switch (index%4) {case 0->-8; case 1->-3; case 2->3; default->8;}
+                : index<10?-9:9;
+        int z=index<8 ? index<4?-8:8 : index%2==0?-4:4;
+        var normal=index<8 ? z<0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH
+                : x<0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST;
+        return new Mouth(origin.add(x,1.5,z),new RealmFrame(net.minecraft.core.Direction.UP,normal),1.5,1.5);
+    }
+
+    /** An aperture image in 1/80-block units. No target identity or world position is sent. */
+    public record Window(boolean cherry,int entry,int exit,int hops,int x,int y,int height) {
+        public Window {
+            if (entry<0 || entry>=12 || exit<0 || exit>=12 || entry==exit || hops<1 || hops>2
+                    || x< -120 || x>120 || y< -120 || y>120 || height<0 || height>240
+                    || height==0 && (x!=0 || y!=0)) throw new IllegalArgumentException("Invalid gate image");
+        }
+    }
+
     public record Flight(Vec3 start, Vec3 direction, double remaining, int crossings) {
         public Flight {
             if (!(remaining >= 0 && remaining <= 4096) || crossings < 0 || crossings > 2

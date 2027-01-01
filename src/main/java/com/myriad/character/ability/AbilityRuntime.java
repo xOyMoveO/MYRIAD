@@ -334,6 +334,19 @@ public final class AbilityRuntime {
         if (entry != null && !entry.shattered) entry.moveTo(position, null, entry.level.getGameTime());
     }
 
+    /** A discontinuous move starts a fresh swept segment, preserving the flight's existing
+     * action clock, owner and per-observer graze receipts. */
+    public static boolean relocateProjectile(UUID id,ServerPlayer owner,Vec3 point,Vec3 direction) {
+        var flight=ACTIVE_FLIGHTS.get(id);
+        if (flight==null || flight.entityOwner!=owner || flight.level!=owner.level()
+                || flight.arrow!=null || flight.task!=null || flight.shattered
+                || !Double.isFinite(point.lengthSqr()) || !(Math.abs(direction.lengthSqr()-1)<1e-6)) return false;
+        flight.prevPosition=flight.position=point;
+        flight.direction=direction;
+        flight.lastMoveTick=flight.level.getGameTime();
+        return true;
+    }
+
     public static void trackArrow(net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) {
         if (arrow == null || arrow.isRemoved() || !arrow.isAlive() || !(arrow.level() instanceof ServerLevel serverLevel)) return;
         UUID id = arrow.getUUID();

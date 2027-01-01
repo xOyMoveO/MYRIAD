@@ -67,12 +67,24 @@ public final class RealmWireChecks {
         roundTrip(Press.CODEC,new Press(SESSION,2,3,4));
         roundTrip(Sync.CODEC,new Sync(SESSION,2));
 
+        var scope=new Sender(SCOPE);
+        var window=new com.myriad.game.realm.RealmGate.Window(true,1,4,2,-24,5,36);
+        var beam=new Hint("gate.beam",Vec3.ZERO,0,true);
+        var lens=new RealmReceiver();
+        var seen=scope.update(0,null,beam,null,null,window);
+        var unseen=scope.update(2,null,beam,null);
+        check(roundTrip(RealmFramePayload.CODEC,seen)<128 && roundTrip(RealmFramePayload.CODEC,unseen)<80
+                && apply(lens,seen,0)==APPLIED && window.equals(lens.window()) && apply(lens,unseen,2)==APPLIED
+                && lens.window()==null && apply(lens,seen,3)==STALE && lens.window()==null,
+                "immediate withdrawal and stale gate image");
+        var renewed=scope.update(4,null,beam,null,null,window);
+        check(apply(lens,renewed,4)==APPLIED && lens.fresh(9) && lens.window()==null,"window expires before hint");
         var waves=new Sender(SCOPE);
         var diver=new RealmReceiver();
         var exposed=new TideBasin.View(false,true,TideBasin.Phase.HIGH,4,14,0,124,910);
         var above=new TideBasin.View(false,true,TideBasin.Phase.FALLING,3,8,0,0,671);
-        var flood=waves.update(0,null,hint(0,false),null,exposed);
-        var ebb=waves.update(4,null,hint(0,false),null,above);
+        var flood=waves.update(0,null,hint(0,false),null,exposed,null);
+        var ebb=waves.update(4,null,hint(0,false),null,above,null);
         int wetBytes=roundTrip(RealmFramePayload.CODEC,flood), dryBytes=roundTrip(RealmFramePayload.CODEC,ebb);
         check(wetBytes<128 && dryBytes<80 && apply(diver,flood,0)==APPLIED && exposed.equals(diver.water())
                 && ebb.kind()==Kind.CLOCK && apply(diver,ebb,4)==APPLIED && above.equals(diver.water())

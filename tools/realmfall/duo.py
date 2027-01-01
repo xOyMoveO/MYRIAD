@@ -188,6 +188,9 @@ def trial(run,delay,out,sid,mode):
         observer.rpc('session.join',{})
         dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
 
+    if mode=='aperture':
+        import aperture
+        aperture.observe(dev,clients,out,save,reconnect,signal)
     if mode=='dive':
         import dive
         dive.observe(dev,clients,out,save,reconnect,signal,until)
@@ -309,8 +312,9 @@ def trial(run,delay,out,sid,mode):
         (out/'shuttle.json').write_text(json.dumps(report,indent=2)+'\n')
         print('max client drift', {r:max(abs(p[r]['x']-p[r]['northDeck']) for p in report) for r in ROLES},flush=True)
     if gates:
+        delay.roundtrip=150
         before=until('locked gate warnings',lambda s:(s.get('realmHint') or {}).get('key')=='gate.last'
-                     and s['realmHint']['canPress'] and 4<=s['realmHint']['remaining']<=25)
+                     and s['realmHint']['canPress'] and 10<=s['realmHint']['remaining']<=25)
         press()
         crossed=until('both gate exits',lambda s:(s.get('realmHint') or {}).get('key')=='gate.cooldown',6)
         check(crossed['pilot']['z']>53.5 and crossed['observer']['z']<39.5,'exit mismatch')
@@ -379,7 +383,7 @@ def trial(run,delay,out,sid,mode):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
-    expected=3 if gates else 0 if mode else 16
+    expected=3 if gates or mode=='aperture' else 0 if mode else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
@@ -424,6 +428,7 @@ if __name__=='__main__':
     mode.add_argument('--chart',dest='mode',action='store_const',const='chart',help='CF-1 teammate signals with floor selection and reconnect')
     mode.add_argument('--skyline',dest='mode',action='store_const',const='skyline',help='Compare live sky warnings, motion settings and frame intervals')
     mode.add_argument('--dive',dest='mode',action='store_const',const='dive',help='Test submerged disconnect and decompression in Cherry')
+    mode.add_argument('--aperture',dest='mode',action='store_const',const='aperture',help='Test sight revocation and cross-gate beams')
     mode.add_argument('--gates',dest='mode',action='store_const',const='gates',help='Test simultaneous portal transit and hall disconnect')
     parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')
     parser.add_argument('--port',type=int,default=25763)

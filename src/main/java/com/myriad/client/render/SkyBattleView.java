@@ -35,6 +35,7 @@ public final class SkyBattleView {
         RealmMapLayer.reset();
         RealmJournalClient.clear();
         SkyView.clear();
+        GateWindow.clear();
     }
 
     private static long version() {
@@ -57,7 +58,10 @@ public final class SkyBattleView {
         long last=stream.tick();
         var result=stream.accept(next,mc.player.getUUID(),level.dimension().identifier().toString(),version(),now);
         if (result==RealmReceiver.Result.STALE) return;
-        if (!next.scope().equals(previous)) RealmMapLayer.reset();
+        if (!next.scope().equals(previous)) {
+            RealmMapLayer.reset();
+            GateWindow.clear();
+        }
         if (result==RealmReceiver.Result.NEED_FULL) {
             RealmMapLayer.reset();
             if (now-requested>=4 || requested>now) {
@@ -101,6 +105,8 @@ public final class SkyBattleView {
     }
 
     public static com.myriad.game.realm.TideBasin.View water() { return visible()?stream.water():null; }
+
+    public static com.myriad.game.realm.RealmGate.Window window() { return visible()?stream.window():null; }
 
     public static Hint currentHint() { return visible() ? stream.hint() : null; }
 
@@ -167,7 +173,9 @@ public final class SkyBattleView {
             case "whale.critical","whale.fatigue","whale.pressure" -> true;
             default -> false;
         };
-        var line=Component.translatable(easing ? "myriad.tide.easing" : "myriad.realm."+h.key());
+        var window=stream.window();
+        var line=Component.translatable(easing ? "myriad.tide.easing"
+                : window!=null && window.entry()>=8 ? "myriad.gate.bolt" : "myriad.realm."+h.key());
         var d=h.point().subtract(mc.player.position());
         int time=Math.max(0,h.remaining()-age());
         if (time>0) line.append(" · ").append(text("seconds",Math.ceilDiv(time,20)));
@@ -181,6 +189,8 @@ public final class SkyBattleView {
             line.append("  "+arrow+" "+Math.round(d.length())+"m"+elevation);
         }
         if (water!=null) line.append("   ").append(TideView.caption(g,water));
+        if (window!=null) line.append("   ").append(Component.translatable(
+                window.height()==0?"myriad.gate.empty":"myriad.gate.sighted",window.hops()));
         panel(g,line,water!=null && water.pressure()>700?DANGER:
                 h.actionable()?TEAL:time>0 && time<=60?DANGER:GOLD,0);
     }
@@ -223,6 +233,7 @@ public final class SkyBattleView {
     static void collectHint(LevelRenderContext context,Vec3 camera) {
         if (!visible() || stream.hint()==null) return;
         var h=stream.hint();
+        GateWindow.collect(context,camera,stream.window());
         if (stream.water()!=null) TideView.collect(context,camera,stream.water(),stream.tick()+age());
         var point=h.point().subtract(camera);
         if (point.lengthSqr()>72*72) return;

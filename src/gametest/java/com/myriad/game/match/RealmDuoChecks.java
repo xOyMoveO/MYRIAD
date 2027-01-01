@@ -44,7 +44,8 @@ final class RealmDuoChecks {
     private int round;
     private boolean finished, dropped, resumed, gates, entered;
     private UUID lockedMatch;
-    private boolean ferry,chart,skyline;
+    private boolean ferry,chart,skyline,aperture;
+    private float originalHp;
     private SkyCity city;
     private WhaleSea sea;
     private int pressure;
@@ -62,7 +63,10 @@ final class RealmDuoChecks {
     }
 
     private final class Probe implements RealmScene {
-        final RealmScene scene=sea!=null ? sea : gates ? new GateStation() : new Convergence();
+        final RealmScene scene=sea!=null ? sea : gates || aperture ? new GateStation() : new Convergence();
+        @Override public com.myriad.game.realm.RealmGate.Window window(ServerPlayer viewer) {
+            return scene.window(viewer);
+        }
         @Override public com.myriad.game.realm.TideBasin.View water(ServerPlayer viewer) {
             return scene.water(viewer);
         }
@@ -75,7 +79,7 @@ final class RealmDuoChecks {
                 com.myriad.game.realm.RealmTerrain.Tile base) { return scene.floor(site,x,z,base); }
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site site) { return scene.layout(site); }
         @Override public void tick(Frame frame) {
-            scene.tick(new Frame(frame.site(),frame.tick()+(sea!=null ? 5900 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
+            scene.tick(new Frame(frame.site(),frame.tick()+(sea!=null ? 5900 : aperture ? 6000 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
             for (var p:humans) if (frame.presses().contains(p.getUUID())) {
                 int count=inputs.merge(p.getUUID(),1,Integer::sum);
                 Myriad.LOGGER.info("[realm-duo] player={} count={} tick={} command={} feet={}",
@@ -151,18 +155,23 @@ final class RealmDuoChecks {
             if (ground==null) {
                 check(gm.trialSeats().size()==6 && AiMatchRuntime.aiPlayers().size()==4,"six active seats");
                 gates=signal("gates");
+                aperture=signal("aperture");
                 if (signal("dive")) sea=new WhaleSea();
-                var site=TrialGround.site(level,UUID.randomUUID(),true,false,gates || sea!=null ? 562 : 451);
+                var site=TrialGround.site(level,UUID.randomUUID(),true,false,gates || aperture || sea!=null ? 562 : 451);
                 var scene=new Probe();
                 ground=new TrialGround(root.resolve("world"),site,scene);
                 for (var c:ground.cells()) level.getChunkAt(c.pos());
                 check(ground.install(),"unobstructed site");
-                trial=new RealmTrial(sea!=null?"whalesea":gates?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
+                trial=new RealmTrial(sea!=null?"whalesea":gates || aperture?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
                 gm.attachRealmTrial(trial);
                 Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
             }
             if (sea!=null) {
                 dive(server);
+                return;
+            }
+            if (aperture) {
+                aperture(server);
                 return;
             }
             if (gates) {
@@ -380,6 +389,53 @@ final class RealmDuoChecks {
             ground.releaseAfterSave();
             finished=true;
             Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=0 participants=6 restored and saved",run);
+        }
+    }
+
+    private void aperture(MinecraftServer server) throws Exception {
+        var gm=GameManager.get();
+        var host=humans.getFirst();
+        var other=humans.getLast();
+        var c=trial.site().center();
+        if (round==0) {
+            place(host,c.add(-3,0,-7),180);
+            place(other,c.add(-8,0,6),0);
+            originalHp=other.getHealth();
+            round++;
+        } else if (round==1 && signal("lost")) {
+            other.setInvisible(true);
+            round++;
+        } else if (round==2 && signal("second")) {
+            check(inputs.getOrDefault(host.getUUID(),0)==1 && other.getHealth()==originalHp,"hidden shot caused damage");
+            other.setInvisible(false);
+            place(other,c.add(-3,0,6),0);
+            round++;
+        } else if (round==3 && signal("disconnect")) {
+            check(inputs.getOrDefault(host.getUUID(),0)==2 && other.getHealth()<originalHp,"two-hop hit missing");
+            Myriad.LOGGER.info("[realm-duo] disconnecting after beam tick={} loss={}",trial.tick(),originalHp-other.getHealth());
+            other.connection.disconnect(net.minecraft.network.chat.Component.literal("Cross-gate shot test"));
+            round++;
+        } else if (round==4) {
+            var newer=server.getPlayerList().getPlayer(other.getUUID());
+            if (newer==null || newer==other) return;
+            check(gm.hasCurrentQueueSeat(newer) && gm.seat(newer.getUUID()).matchId().equals(lockedMatch),
+                    "observer returned to another seat");
+            humans=List.of(host,newer);
+            Myriad.LOGGER.info("[realm-duo] resumed tick={} feet={}",trial.tick(),newer.position());
+            round++;
+        } else if (round==5 && signal("beyond")) {
+            place(other,c.add(-3,0,3),0);
+            originalHp=other.getHealth();
+            round++;
+        } else if (round==6 && signal("finish")) {
+            check(inputs.getOrDefault(host.getUUID(),0)==3 && other.getHealth()>=originalHp
+                    && !host.isShiftKeyDown(),"range or input leakage");
+            gm.resetToLobby(server,true);
+            check(GameManager.realmTrial()==null && ground.restore() && server.saveEverything(true,true,true),
+                    "gate restore");
+            ground.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=3 participants=6 restored and saved",run);
         }
     }
 

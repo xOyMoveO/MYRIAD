@@ -19,9 +19,14 @@ import net.minecraft.world.phys.Vec3;
 public final class GateStation implements RealmScene {
     private static final int DEEP = 5400, BOSS = 10200, PERIOD = 2400, WARNING = 300;
     private record Task(String key, Vec3 point, long until, boolean enabled, int door) {}
-    private record Charge(String key, Vec3 point, long end, RealmGate gate, boolean team) {}
+    private record Charge(String key, Vec3 point, long end, RealmGate gate, boolean team, UUID carrier) {}
+    private static UUID carrier(Member m) {
+        var vehicle=m.player().getVehicle();
+        return vehicle==null?null:vehicle.getUUID();
+    }
     private record Claim(boolean team, long until) {}
     private final FoldedHall mirror = new FoldedHall();
+    private final List<StationBolt> bolts=new ArrayList<>();
     private final Map<UUID, Charge> charges = new HashMap<>();
     private final Map<UUID, Long> cooldown = new HashMap<>(), shots = new HashMap<>();
     private final Claim[] hubs = new Claim[2];
@@ -88,6 +93,23 @@ public final class GateStation implements RealmScene {
         return (site.seed() & 1) == 0 ? 0 : 4;
     }
 
+    private boolean beamOpen(int door) {
+        return !locked(door) && !locked(routes.exit(door))
+                && (!strategic(door) || now>=castAt)
+                && (door<8 ? now>=DEEP || door/4==first()/4 : festival() || strategic(door));
+    }
+
+    @Override public RealmGate.Window window(ServerPlayer player) {
+        if (closed || site==null || !player.isShiftKeyDown() || charges.containsKey(player.getUUID())) return null;
+        for (var m:members) if (m.player()==player && ready(m) && !mirror.inside(m)) {
+            var task=option(m);
+            if (!task.key.equals("beam")) return null;
+            var trace=routes.trace(m,members,task.door,now,this::beamOpen);
+            return trace==null ? null : trace.image();
+        }
+        return null;
+    }
+
     private Task option(Member m) {
         boolean side = m.guardian();
         Charge charge = charges.get(m.id());
@@ -109,8 +131,7 @@ public final class GateStation implements RealmScene {
             Vec3 to = StationRoutes.platform(routes.at(door).exit());
             boolean special = strategic(door);
             if (special && now < castAt) return info("warning", to, castAt);
-            if (locked(door) || door >= 8 && !festival() && !special
-                    || now < DEEP && door < 8 && door / 4 != first() / 4)
+            if (!beamOpen(door))
                 return info("closed", routes.platform(door), now < DEEP ? DEEP : changeAt);
             if (m.player().isShiftKeyDown()) {
                 long end = shots.getOrDefault(m.id(), 0L);
@@ -161,12 +182,19 @@ public final class GateStation implements RealmScene {
         if (!task.enabled || !ready(m)) return;
         switch (task.key) {
             case "travel", "last", "avenue" -> charges.put(m.id(),
-                    new Charge(task.key, routes.platform(task.door), now + 30, routes.at(task.door), m.guardian()));
+                    new Charge(task.key, routes.platform(task.door), now + 30, routes.at(task.door), m.guardian(),carrier(m)));
             case "beam" -> {
                 shots.put(m.id(), now + 24);
-                var enemy = routes.aim(m, members, task.door, now, festival() || strategic(task.door));
-                if (enemy != null) DamageCalc.dealDamage(m.player(), enemy.player(),
-                        enemy.player().getMaxHealth() * .08f, DamageCalc.Kind.MAGIC);
+                if (task.door>=8) {
+                    var ray=routes.launch(m,task.door,now,this::beamOpen);
+                    if (ray!=null) bolts.add(new StationBolt(m.player(),ray,now));
+                    return;
+                }
+                var trace=routes.trace(m,members,task.door,now,this::beamOpen);
+                if (trace!=null && trace.target()!=null) {
+                    var victim=trace.target().player();
+                    DamageCalc.dealDamage(m.player(),victim,victim.getMaxHealth()*.08f,DamageCalc.Kind.MAGIC);
+                }
             }
             case "enter" -> mirror.enter(m, entrance(), m.guardian() ? -1 : 1, 0);
             case "train" -> mirror.enter(m, boarding(), m.guardian() ? -1 : 1, 400);
@@ -174,7 +202,7 @@ public final class GateStation implements RealmScene {
             case "return" -> mirror.leave(m, entrance());
             case "sun", "moon", "warden", "mirror_seal", "key", "deploy", "counter" -> {
                 if (!contested(task.point, m.guardian()))
-                    charges.put(m.id(), new Charge(task.key, task.point, now + 30, null, m.guardian()));
+                    charges.put(m.id(), new Charge(task.key, task.point, now + 30, null, m.guardian(),null));
             }
             default -> {}
         }
@@ -219,8 +247,7 @@ public final class GateStation implements RealmScene {
         if (c == null) return;
         boolean invalid = !ready(m) || c.team != m.guardian() || (c.gate == null
                 ? !near(m, c.point) || contested(c.point, c.team)
-                : c.gate.enter(m.feet(), m.player().getBbWidth(), m.player().getBbHeight(),
-                        m.player().getYRot(), m.player().getDeltaMovement(), ignored -> true).isEmpty());
+                : !java.util.Objects.equals(c.carrier,carrier(m)) || !StationRoutes.fits(c.gate,m));
         if (invalid || now >= c.end) {
             charges.remove(m.id());
             if (!invalid) settle(m, c);
@@ -249,16 +276,24 @@ public final class GateStation implements RealmScene {
             site = frame.site();
             routes = new StationRoutes(site);
         }
-        if (now + 1 != frame.tick()) charges.clear();
+        if (now + 1 != frame.tick()) {
+            charges.clear();
+            clearBolts();
+        }
         now = frame.tick();
         members = frame.members();
         long next = now / PERIOD * 2 + reroute;
-        if (revision != next) {
+        boolean rewired=revision != next;
+        if (rewired) {
             revision = next;
             routes.link(revision, (int)((now / PERIOD + reroute) % 3));
             changeAt = (now / PERIOD + 1) * PERIOD;
         }
         mirror.step(frame);
+        for (var bolt:List.copyOf(bolts)) if (!bolt.advance(site,routes,members,now,this::beamOpen)) {
+            bolt.close();
+            bolts.remove(bolt);
+        }
         charges.keySet().removeIf(id -> members.stream().noneMatch(m -> m.id().equals(id)));
         if (won && castAt < 0 && now < expires && members.stream().noneMatch(m -> m.id().equals(holder)))
             holder = members.stream().filter(m -> m.guardian() == winner).map(Member::id).findFirst().orElse(null);
@@ -271,7 +306,8 @@ public final class GateStation implements RealmScene {
         for (Member m : members) charge(m);
         for (Member m : members) if (frame.pressed(m)) {
             var task = option(m);
-            if (task != null && frame.matches(m, "gate." + task.key)) act(m,task);
+            if (task != null && frame.matches(m, "gate." + task.key)
+                    && !(rewired && task.key.equals("beam"))) act(m,task);
         }
         if (now % 10 == 0) for (Member m : members) {
             if (mirror.inside(m)) {
@@ -306,12 +342,18 @@ public final class GateStation implements RealmScene {
         return site == null || closed || FoldedHall.within(site, viewer.position()) == FoldedHall.within(site, target.position());
     }
 
+    private void clearBolts() {
+        bolts.forEach(StationBolt::close);
+        bolts.clear();
+    }
+
     @Override public void close(Site site) {
         if (closed || this.site != null && !this.site.equals(site)) return;
         closed = true;
         mirror.close();
         charges.clear();
         shots.clear();
+        clearBolts();
         cooldown.clear();
         members = List.of();
     }

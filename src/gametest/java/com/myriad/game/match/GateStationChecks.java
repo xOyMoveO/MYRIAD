@@ -1,5 +1,6 @@
 package com.myriad.game.match;
 
+import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.game.realm.RealmFrame;
 import com.myriad.game.realm.RealmGate;
 import com.myriad.game.realm.worlds.GateStation;
@@ -43,6 +44,162 @@ final class GateStationChecks {
         check(hint.actionable() && hint.key().equals("gate." + key), "expected " + key + " got " + hint);
         step(m);
         for (int i = 0; i < 30; i++) step(null);
+    }
+
+    private void carriage() {
+        var level=site.level();
+        var train=new GateStation();
+        var cart=net.minecraft.world.entity.EntityTypes.MINECART.create(level,
+                net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+        check(cart!=null,"cart allocation");
+        var from=site.center().add(-3,0,-7);
+        cart.setPos(from);
+        cart.addTag("realm_station_"+site.session());
+        var trainId=cart.getUUID();
+        var pair=List.of(a,b);
+        var p=a.player();
+        try {
+            place(a,-3,-7);
+            place(b,-8,7.15);
+            check(level.addFreshEntity(com.myriad.game.ModEntityTracker.markGenerated(cart)) && p.startRiding(cart,true,true),
+                    "attach real cart");
+            cart.positionRider(p);
+            com.myriad.Myriad.LOGGER.info("[realm-gate] cart={} bounds={} seat={} bounds={}",
+                    cart.position(),cart.getBoundingBox(),p.position(),p.getBoundingBox());
+            var velocity=new Vec3(.05,0,-.2);
+            cart.setDeltaMovement(velocity);
+            train.tick(new Frame(site,6000,pair,Set.of()));
+            check(train.hint(a).key().equals("gate.travel"),"mounted travel "+train.hint(a));
+            for (int i=1;i<=31;i++) train.tick(new Frame(site,6000+i,pair,i==1?Set.of(a.id()):Set.of()));
+            check(cart.position().equals(from) && p.getVehicle()==cart,"occupied exit rejects entire cart");
+            place(b,5,0);
+            for (int i=1;i<=31;i++) train.tick(new Frame(site,6031+i,pair,i==1?Set.of(a.id()):Set.of()));
+            var target=site.center().add(-8,0,7.16);
+            check(cart.position().distanceToSqr(target)<.01 && p.getVehicle()==cart
+                    && p.position().distanceToSqr(cart.position())<1.5 && cart.getPassengers().size()==1
+                    && cart.getDeltaMovement().distanceToSqr(velocity)<1e-8,
+                    "whole cart with passenger and momentum "+cart.position()+" rider="+p.position());
+            check(train.hint(a).key().equals("gate.cooldown"),"cart uses rider cooldown");
+        } finally {
+            train.close(site);
+            if (p.getVehicle()==cart) p.stopRiding();
+            cart.discard();
+        }
+        check(level.getEntity(trainId)==null && !p.isPassenger(),"cart detached and removed");
+    }
+
+    private void bolt() {
+        var depot=new GateStation();
+        var pair=List.of(a,b);
+        var shooter=a.player();
+        var target=b.player();
+        float hp=target.getHealth();
+        boolean hidden=target.isInvisible();
+        int immune=target.damageCooldownTime,hurt=target.hurtTime;
+        java.util.function.Supplier<List<AbilityRuntime.ProjectileSnapshot>> active=()->
+                AbilityRuntime.trackedProjectiles(site.level()).stream().filter(f->f.owner()==shooter).toList();
+        try {
+            place(a,-8,-4);
+            place(b,6,4);
+            shooter.setYRot(90);
+            shooter.setXRot(0);
+            shooter.setShiftKeyDown(true);
+            target.damageCooldownTime=0;
+            check(active.get().isEmpty(),"clean start");
+            for (int run=0;run<5;run++) {
+                int t=7200+run*40;
+                target.setInvisible(false);
+                place(b,6,4);
+                depot.tick(new Frame(site,t,pair,Set.of()));
+                check(depot.window(shooter)!=null && depot.window(shooter).height()>0,"forward stationary sight");
+                depot.tick(Frame.live(site,t+1,pair,java.util.Map.of(a.id(),"gate.beam")));
+                check(active.get().size()==1 && target.getHealth()==hp,"no instant projectile damage");
+                var id=active.get().getFirst().flightId();
+                if (run==0) check(AbilityRuntime.shatterProjectile(id),"shatter before contact");
+                if (run==1) target.setInvisible(true);
+                if (run==2) place(b,6,2);
+                if (run==3) {
+                    place(b,6,2);
+                    check(AbilityRuntime.markProjectileGrazed(id,b.id()),"first graze");
+                }
+                for (int step=2;step<=28;step++) {
+                    depot.tick(new Frame(site,t+step,pair,Set.of()));
+                    if (run==3 && step==24) {
+                        var track=active.get().getFirst();
+                        check(track.prevPosition().distanceTo(track.position())<=.81
+                                && track.position().x-site.center().x>8
+                                && !AbilityRuntime.markProjectileGrazed(id,b.id()),"discontinuous sweep / repeated graze");
+                    }
+                    if (run!=4 || step<5) check(target.getHealth()==hp,"early or unauthorized contact");
+                }
+                check(active.get().isEmpty(),"untracked on expiry");
+            }
+            check(target.getHealth()<hp,"live travelling contact");
+            com.myriad.Myriad.LOGGER.info("[realm-gate] side bolt: shatter, invisible, sidestep, second gate and hit loss={}",
+                    hp-target.getHealth());
+        } finally {
+            depot.close(site);
+            shooter.setShiftKeyDown(false);
+            target.setInvisible(hidden);
+            target.setHealth(hp);
+            target.damageCooldownTime=immune;
+            target.hurtTime=hurt;
+        }
+    }
+
+    private void optics() {
+        var shooter=a.player();
+        var target=b.player();
+        var hp=target.getHealth();
+        var seen=!target.isInvisible();
+        int immunity=target.damageCooldownTime,hurt=target.hurtTime;
+        var test=new GateStation();
+        try {
+            var pair=List.of(a,b);
+            shooter.setYRot(180);
+            shooter.setXRot(0);
+            shooter.setShiftKeyDown(true);
+            place(a,-3,-7);
+            place(b,-8,6);
+            test.tick(new Frame(site,6000,pair,Set.of()));
+            var first=test.window(shooter);
+            check(first!=null && first.hops()==1 && first.height()>0 && first.exit()==4,"first sight "+first);
+            target.setInvisible(true);
+            target.damageCooldownTime=0;
+            test.tick(Frame.live(site,6001,pair,java.util.Map.of(a.id(),"gate.beam")));
+            check(test.window(shooter).height()==0 && target.getHealth()==hp,"lost vision before firing");
+            target.setInvisible(false);
+            place(b,-3,6);
+            test.tick(new Frame(site,6026,pair,Set.of()));
+            var second=test.window(shooter);
+            check(second!=null && second.hops()==2 && second.height()>0 && second.height()<first.height(),
+                    "two-hop image shrinks with distance "+second);
+            target.damageCooldownTime=0;
+            test.tick(Frame.live(site,6027,pair,java.util.Map.of(a.id(),"gate.beam")));
+            float after=target.getHealth();
+            check(after<hp,"two-hop beam damage "+after+" vs "+hp);
+            target.damageCooldownTime=0;
+            test.tick(Frame.live(site,6028,pair,java.util.Map.of(a.id(),"gate.beam")));
+            check(target.getHealth()==after,"no second hit during cooldown");
+            place(b,-3,3);
+            test.tick(Frame.live(site,6053,pair,java.util.Map.of(a.id(),"gate.beam")));
+            check(target.getHealth()==after && test.window(shooter).height()==0,"two-hop remaining range");
+            shooter.setYRot(0);
+            check(test.window(shooter)==null,"backwards preview");
+            shooter.setYRot(180);
+            place(a,8,-7);
+            test.tick(new Frame(site,10201,pair,Set.of()));
+            check(test.window(shooter)==null && test.hint(a).key().equals("gate.closed"),"locked destination");
+            com.myriad.Myriad.LOGGER.info("[realm-gate] cherry={} strong={} one/two projected heights={}/{} damage={}",
+                    site.cherry(),site.strong(),first.height(),second.height(),hp-after);
+        } finally {
+            target.setInvisible(!seen);
+            target.setHealth(hp);
+            target.damageCooldownTime=immunity;
+            target.hurtTime=hurt;
+            shooter.setShiftKeyDown(false);
+            test.close(site);
+        }
     }
 
     private void verify() {
@@ -137,6 +294,9 @@ final class GateStationChecks {
             for (var m : members) if (m != test.a && m != test.b) test.place(m, -4 + 2 * n++, 9);
             test.a.player().setShiftKeyDown(false);
             test.b.player().setShiftKeyDown(false);
+            test.bolt();
+            test.carriage();
+            test.optics();
             test.verify();
         } finally {
             test.station.close(site);

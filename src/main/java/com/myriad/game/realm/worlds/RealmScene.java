@@ -55,6 +55,7 @@ public interface RealmScene {
     Hint hint(Member viewer);
     default boolean allows(ServerPlayer viewer, ServerPlayer target) { return true; }
     default boolean allowsBody(ServerPlayer viewer, net.minecraft.world.entity.Entity body) { return true; }
+    default com.myriad.game.realm.RealmGate.Window window(ServerPlayer viewer) { return null; }
     default com.myriad.game.realm.TideBasin.View water(ServerPlayer viewer) { return null; }
     default boolean seated(UUID actor) { return false; }
     default void close(Site site) {}
