@@ -52,6 +52,7 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
         if (tactics.difficulty() == AiDifficulty.EASY) return null;
         if (duelRelay(hero, opponent, tactics)) return new AiBranches(false, false, false);
         var role = AiHeroPool.roleOf(opponent);
+        if(hero==CharacterType.KEHENG)return new AiBranches(tactics.alternate(),false,true);
         return choose(hero, role.isRanged() || tactics.rangedPressure(),
                 role == AiHeroPool.Role.ASSASSIN || tactics.holdCenter(), role.isFrontline(),
                 false, false, tactics.needMana(), tactics.alternate());
@@ -81,7 +82,7 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
             }
             case YIKE -> new AiBranches(pressured || dive, !screen || dive, ranged || tanks);
             case QINUO -> new AiBranches(tanks || screen, screen && !dive || ranged, tanks && !pressured);
-            case KEHENG -> new AiBranches(ranged || pressured, dive || !screen, tanks || !carry);
+            case KEHENG -> new AiBranches(pressured, screen && !dive, !pressured || tanks);
             case YINZHE -> new AiBranches(!ranged, pressured || dive, tanks || carry);
             // Use the bridge against ranged opponents and preserve the paired root behind a screen.
             case HUZUO -> new AiBranches(dive || ranged && !screen, dive || pressured || !screen && !ranged,

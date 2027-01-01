@@ -600,6 +600,11 @@ public final class CombatHudOverlay {
                 HealthBarFx.drawHealPulse(gui, innerX, innerY, innerH, healX, hpEnd, healAlpha, false);
             }
         }
+        if (live && state.character() == com.myriad.character.CharacterType.KEHENG) {
+            int restore = com.myriad.client.ClientDataHolder.syncedCounter("g1_keheng_heal");
+            int projected = Math.min(innerX + interior, hpEnd + length(interior, restore / maxHp));
+            if (restore > 0 && projected > hpEnd) gui.fill(hpEnd, innerY, projected, innerY + innerH, 0xAA38E5CB);
+        }
         long hp = (long) Math.ceil(state.health());
         long max = (long) Math.ceil(state.maxHealth());
         int shieldLeft = bRight;

@@ -1,8 +1,8 @@
 {
   "scenarioId": "keheng.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "schemaVersion": 1,
-  "baselineCommit": "d94b3534ef6fcff7d7fef1263b33425575a4a479",
+  "baselineCommit": "be45d454",
   "role": "keheng",
   "applicableBuilds": "all_terminal_combinations",
   "category": "zero_preparation",
@@ -27,136 +27,117 @@
     "zero_extra_delay"
   ],
   "basicAttack": {
-    "range": 3,
-    "source": "src/main/java/com/myriad/combat/VanillaMeleeAttack.java"
+    "range": 5.5,
+    "source": "src/main/java/com/myriad/character/skills/keheng/KehengBasic.java"
   },
   "skills": {
     "keheng_chizhen": {
       "source": "src/main/java/com/myriad/character/skills/keheng/DelayedNeedleSkill.java",
-      "range": "needle_range",
       "events": [
         {
-          "effect": "damage",
           "kind": "damage",
           "at": 0,
-          "speed": 1.56,
+          "effect": "damage",
+          "area": true,
           "slow": [
             "target_action_rate",
             "target_action_slow_duration"
           ]
         }
       ],
+      "range": "sector_range",
       "paidWindup": "release_windup"
     },
     "keheng_cuopaibu": {
       "source": "src/main/java/com/myriad/character/skills/keheng/OffbeatStepSkill.java",
-      "events": [
-        {
-          "effect": "shield",
-          "kind": "shield",
-          "at": 0,
-          "duration": "shield_duration",
-          "target": "self"
-        },
-        {
-          "kind": "slow",
-          "at": 0,
-          "rate": "field_actor_and_flight_rate",
-          "duration": "field_duration",
-          "radius": "field_radius"
-        },
-        {
-          "kind": "position",
-          "at": 5,
-          "distance": 2.4
-        }
-      ],
-      "motion": "dash_duration",
-      "basicDuringMotion": true
+      "events": [],
+      "omitted": true
     },
     "keheng_chijie": {
       "source": "src/main/java/com/myriad/character/skills/keheng/DelayedBoundarySkill.java",
-      "range": "target_range",
       "events": [
         {
-          "effect": "damage",
           "kind": "damage",
-          "at": "field_warning",
-          "area": true
+          "at": 0,
+          "clock": "action_tick",
+          "effect": "keheng_cut"
         },
         {
-          "kind": "slow",
-          "at": "field_warning",
-          "rate": "field_actor_and_flight_rate",
-          "duration": "field_duration",
-          "area": true
+          "kind": "damage",
+          "at": 2,
+          "clock": "action_tick",
+          "effect": "keheng_cut"
+        },
+        {
+          "kind": "damage",
+          "at": 4,
+          "clock": "action_tick",
+          "effect": "keheng_cut"
+        },
+        {
+          "kind": "damage",
+          "at": 6,
+          "clock": "action_tick",
+          "effect": "keheng_cut"
+        },
+        {
+          "kind": "damage",
+          "at": 8,
+          "clock": "action_tick",
+          "effect": "keheng_cut"
+        },
+        {
+          "kind": "damage",
+          "at": 15,
+          "clock": "action_tick",
+          "effect": "keheng_last"
         }
       ],
-      "point": true,
-      "fieldRadius": "field_radius"
+      "range": "lock_range"
     },
     "keheng_suixing": {
       "source": "src/main/java/com/myriad/character/skills/keheng/FollowingSecondSkill.java",
       "events": [
         {
-          "effect": "damage",
           "kind": "damage",
-          "at": "field_duration",
-          "radius": "field_radius"
+          "at": 8,
+          "effect": "keheng_slit",
+          "area": true
         },
         {
-          "kind": "slow",
-          "at": 0,
-          "rate": "field_actor_and_flight_rate",
-          "duration": "field_duration",
-          "radius": "field_radius"
+          "kind": "damage",
+          "at": 12,
+          "effect": "keheng_slit",
+          "area": true
+        },
+        {
+          "kind": "damage",
+          "at": 16,
+          "effect": "keheng_slit",
+          "area": true
         }
       ],
-      "paidWindup": "release_windup",
-      "recast": "cancel_follow",
-      "recastWindow": "field_duration"
+      "range": "target_range",
+      "point": true
     },
     "keheng_yimiao": {
       "source": "src/main/java/com/myriad/character/skills/keheng/BeyondOneSecondSkill.java",
-      "range": "target_range",
-      "events": [
-        {
-          "kind": "slow",
-          "at": "field_warning",
-          "rate": "field_actor_rate",
-          "duration": "field_duration",
-          "area": true
-        },
-        {
-          "effect": "per_pulse",
-          "kind": "damage",
-          "at": "field_warning",
-          "repeat": [
-            "damage_interval",
-            "field_duration"
-          ],
-          "area": true
-        }
-      ],
-      "point": true,
-      "fieldRadius": "field_radius"
+      "events": [],
+      "omitted": true
     },
     "keheng_zhongke": {
       "source": "src/main/java/com/myriad/character/skills/keheng/FinalPenetrationSkill.java",
-      "range": 14,
       "events": [
         {
-          "kind": "keheng_penetration",
-          "effect": "segment.primary",
-          "splashEffect": "segment.chrono_splash",
-          "executeEffect": "segment.mark_execute",
-          "shatterCap": "shatter_cap",
-          "shatterBoostPerProjectile": 0.15,
-          "at": 0
+          "kind": "slow",
+          "at": 0,
+          "area": true,
+          "rate": "field_actor_rate",
+          "duration": "field_duration",
+          "radius": "field_radius"
         }
       ],
-      "paidWindup": 16,
-      "preWindupSlow": 0.6
+      "paidWindup": "release_windup"
     }
   },
   "execution": {
@@ -168,11 +149,11 @@
       },
       {
         "action": "cast",
-        "skill": "e"
+        "skill": "q"
       },
       {
         "action": "cast",
-        "skill": "q"
+        "skill": "e"
       },
       {
         "action": "cast",
@@ -187,236 +168,34 @@
     ]
   },
   "coverageGaps": {
+    "keheng_yimiao": {
+      "axes": [
+        "control",
+        "support"
+      ],
+      "reason": "静态靶不估算历史净损失"
+    },
     "keheng_cuopaibu": {
       "axes": [
-        "damage",
-        "control"
+        "control",
+        "support"
       ],
-      "reason": "错拍步和其他位移在同一条合成轨迹采样。"
-    },
-    "keheng_zhongke": {
-      "axes": [
-        "damage",
-        "control"
-      ],
-      "reason": "已分别建模主斩增幅上限（4 枚）、逐弹溅射、时痕处决与实际碎弹事件；实墙截断几何与通道外溅射另由引擎专项 keheng_acceptance 验证。"
-    },
-    "keheng_suixing": {
-      "axes": [
-        "damage",
-        "control"
-      ],
-      "reason": "随身圈按一维合成距离取留场，未接入双方躲避意图。"
+      "reason": "近距保留双充能，未估计穿墙绕后"
     },
     "keheng_hengbu": {
       "axes": [
+        "control",
         "support"
       ],
-      "reason": "进入自有领域才可获得护盾；仅覆盖随身场和错拍步起点。引擎空间相交未接入。"
+      "reason": "未模拟致死伤害"
+    },
+    "keheng_zhongke": {
+      "axes": [
+        "control",
+        "support"
+      ],
+      "reason": "固定站位，不模拟救援和提前死亡"
     }
   },
-  "scripted": [
-    {
-      "scenarioId": "keheng.cancel_following",
-      "scenarioVersion": 1,
-      "category": "channel_option",
-      "status": "candidate_l3_partial",
-      "applicableBuilds": [
-        "keheng_kehen",
-        "keheng_suixing",
-        "keheng_yimiao"
-      ],
-      "startState": {
-        "distance": 2.4
-      },
-      "opponentCondition": "solo",
-      "windows": {
-        "burst": 30,
-        "sustained": 120
-      },
-      "execution": {
-        "type": "scripted",
-        "steps": [
-          {
-            "action": "cast",
-            "skill": "e"
-          },
-          {
-            "action": "wait_until",
-            "condition": "channel_finished",
-            "maxTicks": 10
-          },
-          {
-            "action": "cancel",
-            "skill": "e",
-            "judgment": true
-          },
-          {
-            "action": "cast",
-            "skill": "q"
-          }
-        ]
-      }
-    },
-    {
-      "scenarioId": "keheng.penetration_0_proj",
-      "scenarioVersion": 1,
-      "category": "penetration_shatter_matrix",
-      "status": "candidate_l3_partial",
-      "applicableBuilds": [
-        "keheng_kehen",
-        "keheng_chijie",
-        "keheng_zhongke"
-      ],
-      "startState": {
-        "distance": 5.0,
-        "conditions": {
-          "corridorProjectiles": 0,
-          "kehengMarks": 0
-        }
-      },
-      "opponentCondition": "solo",
-      "windows": {
-        "burst": 30,
-        "sustained": 60
-      },
-      "execution": {
-        "type": "scripted",
-        "steps": [
-          {
-            "action": "cast",
-            "skill": "r"
-          }
-        ]
-      }
-    },
-    {
-      "scenarioId": "keheng.penetration_1_proj",
-      "scenarioVersion": 1,
-      "category": "penetration_shatter_matrix",
-      "status": "candidate_l3_partial",
-      "applicableBuilds": [
-        "keheng_kehen",
-        "keheng_chijie",
-        "keheng_zhongke"
-      ],
-      "startState": {
-        "distance": 5.0,
-        "conditions": {
-          "corridorProjectiles": 1,
-          "kehengMarks": 0
-        }
-      },
-      "opponentCondition": "solo",
-      "windows": {
-        "burst": 30,
-        "sustained": 60
-      },
-      "execution": {
-        "type": "scripted",
-        "steps": [
-          {
-            "action": "cast",
-            "skill": "r"
-          }
-        ]
-      }
-    },
-    {
-      "scenarioId": "keheng.penetration_4_proj",
-      "scenarioVersion": 1,
-      "category": "penetration_shatter_matrix",
-      "status": "candidate_l3_partial",
-      "applicableBuilds": [
-        "keheng_kehen",
-        "keheng_chijie",
-        "keheng_zhongke"
-      ],
-      "startState": {
-        "distance": 5.0,
-        "conditions": {
-          "corridorProjectiles": 4,
-          "kehengMarks": 0
-        }
-      },
-      "opponentCondition": "solo",
-      "windows": {
-        "burst": 30,
-        "sustained": 60
-      },
-      "execution": {
-        "type": "scripted",
-        "steps": [
-          {
-            "action": "cast",
-            "skill": "r"
-          }
-        ]
-      }
-    },
-    {
-      "scenarioId": "keheng.penetration_5_proj",
-      "scenarioVersion": 1,
-      "category": "penetration_shatter_matrix",
-      "status": "candidate_l3_partial",
-      "applicableBuilds": [
-        "keheng_kehen",
-        "keheng_chijie",
-        "keheng_zhongke"
-      ],
-      "startState": {
-        "distance": 5.0,
-        "conditions": {
-          "corridorProjectiles": 5,
-          "kehengMarks": 0
-        }
-      },
-      "opponentCondition": "solo",
-      "windows": {
-        "burst": 30,
-        "sustained": 60
-      },
-      "execution": {
-        "type": "scripted",
-        "steps": [
-          {
-            "action": "cast",
-            "skill": "r"
-          }
-        ]
-      }
-    },
-    {
-      "scenarioId": "keheng.penetration_3_marks",
-      "scenarioVersion": 1,
-      "category": "penetration_shatter_matrix",
-      "status": "candidate_l3_partial",
-      "applicableBuilds": [
-        "keheng_hengbu",
-        "keheng_chijie",
-        "keheng_zhongke"
-      ],
-      "startState": {
-        "distance": 5.0,
-        "conditions": {
-          "corridorProjectiles": 0,
-          "kehengMarks": 3
-        }
-      },
-      "opponentCondition": "solo",
-      "windows": {
-        "burst": 30,
-        "sustained": 60
-      },
-      "execution": {
-        "type": "scripted",
-        "steps": [
-          {
-            "action": "cast",
-            "skill": "r"
-          }
-        ]
-      }
-    }
-  ]
+  "scripted": []
 }

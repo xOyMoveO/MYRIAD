@@ -130,6 +130,7 @@ public final class SettingsCatalog {
         row(HEROES, Option.XUANCHEN_COSMETICS, "myriad.options.xuanchen_cosmetics", "myriad.options.xuanchen_cosmetics.hint", "xuanchen", "墨尘服饰外观 玄阵·墨尘 Xuanchen cosmetics Formation (Mo Chen) mochenfushiwaiguanxuanzhenmochen mcfswgxzmc xuanchen mc mochen");
         row(HEROES, Option.YIKE_COSMETICS, "myriad.options.yike_cosmetics", "myriad.options.yike_cosmetics.hint", "yike", "伊珂服饰外观 虹轨·伊珂 Yike cosmetics Prismatic Trail · Yike yikefushiwaiguanhongguiyike ykfswghgyk yike yk");
         row(HEROES, Option.LUOXIA_COSMETICS, "myriad.options.luoxia_cosmetics", "myriad.options.luoxia_cosmetics.hint", "luoxia", "落霞服饰外观 落霞 Luoxia cosmetics Luoxia luoxiafushiwaiguanluoxia lxfswglx luoxia lx");
+        row(HEROES, Option.KEHENG_TURN, "myriad.options.keheng_turn", "myriad.options.keheng_turn.hint", "keheng", "刻衡 瞬隙 自动转向 Keheng auto turn");
         row(HEROES, Option.KEHENG_COSMETICS, "myriad.options.keheng_cosmetics", "myriad.options.keheng_cosmetics.hint", "keheng", "刻衡服饰外观 时律·刻衡 Keheng cosmetics Keheng · Timekeeper kehengfushiwaiguanshilukeheng khfswgslkh keheng kh");
         row(HEROES, Option.JIE_COSMETICS, "myriad.options.jie_cosmetics", "myriad.options.jie_cosmetics.hint", "jie", "界服饰外观 听虚·界 Jie cosmetics Jie · Rift Reaper jiefushiwaiguantingxujie jfswgtxj jie j");
         row(HEROES, Option.QINUO_COSMETICS, "myriad.options.qinuo_cosmetics", "myriad.options.qinuo_cosmetics.hint", "qinuo", "奇诺外骨骼和目镜 天穹武装·奇诺 Qinuo exosuit Qinuo · Sky Arsenal qinuowaigugehemujingtianqiongwuzhuangqinuo qnwgghmjtqwzqn qinuo qn");

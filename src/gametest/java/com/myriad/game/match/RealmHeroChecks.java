@@ -13,7 +13,6 @@ import com.myriad.character.skills.hanze.IceBarriers;
 import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.character.skills.jie.JieState;
-import com.myriad.character.skills.keheng.DelayedBoundarySkill;
 import com.myriad.character.skills.keheng.DelayedNeedleSkill;
 import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.character.skills.lingyuan.EmbeddedSwords;
@@ -362,28 +361,35 @@ final class RealmHeroChecks {
     }
 
     private void timeField() {
-        advance(DelayedBoundarySkill.WARNING_TICKS - 1);
-        check(rate(enemy) == 1, "no slow before boundary opens");
-        advance(1);
-        double field = DelayedBoundarySkill.actionRate(1);
-        check(rate(enemy) == field && rate(actor) == 1, "enemy-only time field");
-        cast(enemy, 2);
-        advance(9);
-        check(!YikeStance.active(enemy) && AbilityRuntime.winding(enemy) != null, "deployment slowed");
-        advance(5);
-        check(YikeStance.active(enemy), "deployment completed on local clock");
-        // Both sources are cast via the real handlers. Leaving the stronger field must reveal
-        // the weaker needle, not restore normal speed early or multiply the two rates.
+        // E now performs six cuts. Its initial hit was made via the registered C2S handler.
+        float opening=enemy.getHealth();
+        advance(16);
+        check(enemy.getHealth()<opening && rate(enemy)==1, "sequence finishes without a legacy field");
         aim(enemy.getBoundingBox().getCenter());
-        enemy.damageCooldownTime = 0;
-        cast(actor, 0);
-        advance(12);
-        check(rate(enemy) == field, "strongest rate while inside");
-        enemy.setPos(center.add(5, 0, 0));
+        enemy.damageCooldownTime=0;
+        int token=AbilityRuntime.castToken(actor);
+        cast(actor,0);
+        check(AbilityRuntime.castToken(actor)>token,"time strip input");
+        advance(DelayedNeedleSkill.WINDUP_TICKS-1);
+        check(rate(enemy)==1,"no slow before sector release");
         advance(1);
-        check(rate(enemy) == DelayedNeedleSkill.actionRate(1), "needle remains outside");
-        advance(KehengTimeFields.NEEDLE_TICKS + DelayedNeedleSkill.FIELD_EXTEND_TICKS);
-        check(rate(enemy) == 1, "needle expires on world clock");
+        double needle=DelayedNeedleSkill.actionRate(1);
+        check(rate(enemy)==needle && rate(actor)==1,"sector only slows the enemy");
+        cast(enemy,2);
+        advance(9);
+        check(!YikeStance.active(enemy) && AbilityRuntime.winding(enemy)!=null,"deployment slowed");
+        // An explicit fixture source tests priority without attributing a removed field to E.
+        var source=AbilityRuntime.context(actor,FirstGroupSkills.node("keheng",7));
+        KehengTimeFields.ground(source,center,3.5,1,6,.25,0,0);
+        advance(1);
+        check(rate(enemy)==.25 && rate(actor)==1,"strongest source inside");
+        enemy.setPos(center.add(5,0,0));
+        advance(1);
+        check(rate(enemy)==needle,"needle remains outside");
+        advance(18);
+        check(YikeStance.active(enemy) && rate(enemy)==needle,"local deployment and final slow tick");
+        advance(1);
+        check(rate(enemy)==1,"time strip expires on the world clock");
     }
 
     private static double rate(ServerPlayer p) {

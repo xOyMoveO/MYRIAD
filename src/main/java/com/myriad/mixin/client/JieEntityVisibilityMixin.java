@@ -16,6 +16,10 @@ abstract class JieEntityVisibilityMixin {
     @Inject(method="shouldRender", at=@At("HEAD"), cancellable=true)
     private void myriad$hideOtherLayer(Entity entity, Frustum frustum, double x, double y, double z,
             float partialTick, CallbackInfoReturnable<Boolean> cir) {
+        if (com.myriad.client.firstperson.ranged.KehengRapierPoseTracker.vanished(entity)) {
+            cir.setReturnValue(false);
+            return;
+        }
         if (entity == Minecraft.getInstance().player) return;
         if (JieHearing.active() || (com.myriad.client.ClientDataHolder.buffTicks("jie_duel") > 0
                 && !(entity instanceof net.minecraft.world.entity.player.Player))

@@ -66,6 +66,8 @@
 
 ---
 
+刻衡的战斗状态、区域计时和技能判定见 `character/skills/keheng/`。双手视角的怀表由 `client/firstperson/ranged/KehengWatch` 绘制，生成入口为 `tools/assets/models/build_keheng_watch.py`。静态目标回放见 `tools/balance/calibration/keheng_calibration.py`，双 AI 换边见 `game/duel/KehengDuelChecks`。
+
 ## 2. GameTest 目录（`src/gametest/java/com/myriad/`）
 
 | 子目录 | 职责 |

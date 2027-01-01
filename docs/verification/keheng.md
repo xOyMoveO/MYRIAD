@@ -1,70 +1,55 @@
-# 时律·刻衡的缓时边界、擦弹窃时与终刻贯穿验收
+# 时律·刻衡
 
-对应 [#264](https://github.com/xOyMoveO/MYRIAD/issues/264)（关联 [#164](https://github.com/xOyMoveO/MYRIAD/issues/164)、[#198](https://github.com/xOyMoveO/MYRIAD/issues/198)、[#92](https://github.com/xOyMoveO/MYRIAD/issues/92)）。保留现行数值、法力、冷却、命中、视野与控制规则，平衡快照 `rulesSha256` 与基线 `5e46bf80` 一致（`96d10c93a299ca36b1a8fb6f307ae6f58f9ada4f8d99cff96f414f4ce3a4275b`）。
+刻衡是中近距离法师刺客。八个候选沿用原技能键。被动在 1、4、7、10、13 级自动升阶，主动按[默认构筑](../balance/default-builds.md#时律刻衡)分配 20 点。等级 1 到 20 零购买时生命从 550 到 1975，法强从 45 到 425，物攻从 55 到 74，双抗从 35 / 40 到 111 / 135。初始法力 750，攻速 0.75，移速 0.105。
 
-## 核心精修内容
+## 施法与反制
 
-- **第一段（细剑、窃时与时痕）**：提取纯运动学 `KehengRapierPose`（低位蓄势 → 前刺 → 刃尖停顿 → 低位外展回腕复位），支持 30/60/120fps 采样、准星留白、矢状面左主手镜像与经服务端确认的单次 60ms 命中顿挫围栏；第三人称 `WeaponBodyPose` 补齐 `Move.LINE` 朝向锁定；普攻挥空仅播轻风声并画窄线，命中在目标前表面与剑尖相接并播独立击中声；目标侧以 360° 可读的 3 槽缺口刻度区分 1/2/3 层，5 秒自然到期无爆音与爆裂；本人侧 `CombatHudRoleStatus` 分列「窃时回转」与「移速 +15%」，且不再被随行秒域覆盖。
-- **第二段（迟针校准与错拍步擦弹）**：Q 0.20 秒起手增加可按实例取消的发光实体针尖预警；穿己方缓时域时由 `KehengTimeFields.fieldEntryPoint` 精确求交界点并从交界起按校准弹速推进至 15 格；W 起点 2 格残圈改用随 1.5 秒倒计时递减的稀疏刻线且不发伤害脉冲；`AbilityRuntime.ActiveFlight` 按 `lastMoveTick` 保留每刻起止位与飞行朝向，修复 `ArrowActionTimeMixin` 位移后同步与迎面相对扫掠擦弹，缓时弹体改用沿飞行方向变密的连续轨迹，擦弹用贴刃短鸣与侧掠闪光区分于碎弹断轨。
-- **第三段（固定域、随行域与终结）**：E-A 0.45 秒四节点预警与外环连线强化，成阵刻发射独立冲击环与持续减速区分；固定域与碎弹音效改用 `KehengAudio.playAt` 落位实际坐标，多弹同碎合并单次复合音效防止重复音；`KehengVisuals.send` 按锚点/世界坐标可见性过滤，保证受标记目标与域边对手可见同时防迷雾泄露；R-B 蓄势通道标出 14×3.6×3 截墙高度与端门，计数碎弹附带 2.5 格原位溅射环。
+| 输入 | 技能键后缀 | 规则与反制 |
+| --- | --- | --- |
+| 普攻 · 碎刻 | 无 | 5.5 格单体，前摇 3 行动刻，60 + 50% 总法强。目标失效或墙体遮挡时落空 |
+| 被动 A · 昨日回响 | `kehen` | Q 和 E 释放后第 12 真实刻从原位置复现 30% 至 50% 伤害，不复控 |
+| 被动 B · 未来预演 | `hengbu` | 致命伤害规避一次，消失 7 刻，重现后加速 35% 持续 30 刻。泉水、强制死亡除外 |
+| Q · 时间剥离 | `chizhen` | 3 行动刻后横扫 100°、7 格，先伤害后挂 30 刻缓时。已有敌弹独立采样 |
+| W · 瞬隙 | `cuopaibu` | 两次充能依次恢复，间隔 8 刻。瞄准英雄绕后，潜行强制自由瞬移。最多 6 格，路径行动减速 60% 持续 12 刻 |
+| E-A · 千瞬 | `chijie` | 第 0、2、4、6、8、15 行动刻切割。超过 8 格、失去视线或受到硬控中止本体。可接 W 或逆时归零 |
+| E-B · 时隙 | `suixing` | 10 格选点，三道长 6 格宽 1.2 格的裂缝在第 8、12、16 刻分别命中。离开交点可以躲开 |
+| R-A · 逆时归零 | `yimiao` | 需要完整 60 刻历史。同维度回退 8 刻，按净损失恢复 50% / 60% / 70%。旧落点不可用时在附近寻找合法点 |
+| R-B · 独立时间 | `zhongke` | 启动 8 刻，半径 7 格，持续 40 真实刻。眩晕、沉默或击退可打断启动。区域内受影响敌人和独立弹体仅保留 5% 速度 |
 
-## 自动化复测
+服务端读取[技能配置](../../src/main/resources/data/myriad/role_rework/keheng.json)和[角色实现](../../src/main/java/com/myriad/character/skills/keheng)。技能卡与导出使用同一份分段公式。每段伤害乘以 1 + min(20%, 本人最强缓时的减速比例 × 25%)。开局 Q 不自增伤。净化立即解除并提供 15 刻免疫。多位刻衡重叠时各自记录本人的命中，队友半伤只生效一次。
 
-运行以下隔离专项与全仓快检（均核实 `build/reports/fabric-gametest.xml` 匹配数与通过数）：
+独立时间在防御和数值辅助之后、消费护盾之前保留每笔命中。区域结束或施法者死亡时，按先后顺序使用当时的护盾和生命。目标提前死亡会移除旧记录。预计数值只显示给有视野的施法者，不能作为击杀依据。
+
+## 连招对照
+
+在同一服务端运行 `keheng`。固定 20 级、400 总法强、昨日回响满阶、无额外专精、目标初始 10000 生命且零双抗、距离 4 格、静止。A 表示一次碎刻，R 表示独立时间。比较第 65 刻的实际生命差，以下结果四舍五入到 0.1。每套只输入一次普攻。
+
+| 顺序 | 千瞬 | 时隙 | 剩余 W |
+| --- | ---: | ---: | ---: |
+| R Q E A | 2877 | 2691.6 | 2 |
+| R Q A E | 2877 | 2691.6 | 2 |
+| R A Q E | 2877 | 2691.6 | 2 |
+| R W Q E A | 2877 | 2691.6 | 1 |
+| Q E A | 2753 | 2567.6 | 2 |
+| Q A E | 2726.5 | 2544.2 | 2 |
+| A Q E | 2701 | 2515.6 | 2 |
+| W Q E A | 2846 | 2660.6 | 1 |
+
+千瞬满阶为 5 × (56 + 13% × 400) + 125 + 35% × 400 = 805。独立时间内整套为 (260 + 1.5 × (620 + 805)) × 1.2 = 2877。不开大时先用 Q 可以让后续切割和回响吃到时差优势。W 起手多消耗 36 法力和一次充能。已经在攻击距离内时，AI 优先保留撤退手段。实战需要同时考虑起手被打断、敌人离场、额外普攻时机和队友伤害折减。
+
+## 复跑和体验
 
 ```sh
 python tools/fabric/run-ci-gametests.py --offline --hero keheng
-python tools/fabric/run-ci-gametests.py --offline hero_action_time vfx_lifecycle_visibility
-python tools/fabric/verify-fast.py
-./gradlew --offline exportBalanceSnapshot build
+python tools/fabric/run-ci-gametests.py --offline world_time hero_action_time damage_growth cherry_hero_damage balance_damage_support training_ui yike_refraction_prisms ai_foundation
+bash ./gradlew --offline exportBalanceSnapshot build
+MYRIAD_KEHENG_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke
+python tools/mcpfabric/dev-session.py capture-scene keheng-time --case burst
+python tools/mcpfabric/dev-session.py capture-scene keheng-q
 ```
 
-- `keheng_acceptance`（9 条验收通道 + `KehengViewChecks` + `KehengVisualChecks`）：
-  - **第一人称与特效几何**：30/60/120fps 细剑四阶段、准星留白、矢状面左手镜像、60ms 命中顿挫与陈旧回执围栏、正常/低粒子缺口刻度区分、W 残圈稀疏刻线倒计时、Q 针尖预警取消、方向性缓时轨迹、擦弹/碎弹分离与 R-B 3 格通道高度。
-  - **第一段**：挥空/命中分离、剑尖接触点、0.95 格邻近目标零扫击；未缓/己缓/破招双倍、0.5 秒 ICD、5 秒自然到期零爆音与零爆裂、冷却回转与移速分离缓冲；恒步首次入域（156 盾）、与错拍步（39.5 盾）分源核算、2 秒续盾回蓝 ICD、离域前后 50 魔伤等值对照、跨 8 秒（160 刻）真实冷却再入域复触。
-  - **第二段**：Q 0.20 秒针尖预警、直射 12 格 vs 穿域 15 格交界校准、针穿域/目标在域内/二者同时三对照、单体缓时不减速已发箭矢；W 残圈零伤害脉冲、1.45 格迎面相对扫掠擦弹、2.05 格与未缓时弹拒绝、擦弹后箭矢继续飞行离域。
-  - **第三段与异常**：E-A 成阵冲击环、隔墙/楼上楼下/3.4 格与 3.65 格边缘倍率；E-B 随行平移、禁锢中主动取消、自然收尾 4 弹全毁计 3 盾（60 盾）；R-A 行动 0.35 与弹体 0.40 独立倍率、6 跳与每 2 跳时痕、提前离域箭恢复 1.0；风墙阻 Q、八套构筑全校验与换角清理。
-- `keheng`、`keheng_time_theft`、`calibration_keheng`、`roster_a`、`hero_action_time`、`vfx_lifecycle_visibility` 全部通过。
-
-### R-B 终刻贯穿 0 / 1 / 4 / 5 枚弹与时痕对照（Lv20, S=30, R-B 1 阶）
-
-以下数据来自 `keheng_acceptance`（Lane 7）与 `keheng_time_theft`（Lane 7）服务端实测，并已同步更新 [#198](https://github.com/xOyMoveO/MYRIAD/issues/198) 离线回放适配（`tools/balance/scenarios/combos/keheng.json` 与 `tools/balance/calibration/combo_calibration.py`，32 组终局组合与 `penetration_{0,1,4,5}_proj` / `penetration_3_marks` 脚本场景全绿，分别建模主斩增幅上限、实际碎弹事件、逐弹溅射与时痕处决）：
-
-- 服务端实测（基础主斩 `370.5`，每枚增伤 `+15%` 上限 4 枚 `+60%`，原位 2.5 格溅射 `46.0`/枚，时痕处决 `51.6`/层）：
-
-| 场景 | 域内敌弹 | 实际碎弹数 | 计入增幅/溅射数 | 目标预置时痕 | 实测主斩＋处决伤 | 碎弹音效数 | 斩后时痕 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 0 弹常规 | 0 | 0 | 0 | 0 | 370.5 | 0 | 1（窃时补挂） |
-| 1 弹破招 | 1 | 1 | 1（+15%） | 0（蓄势中） | 426.08 | 1 | 2（破招双倍） |
-| 4 弹满增幅 | 4 | 4 | 4（+60%） | 0 | 592.8 | 1 | 1 |
-| 5 弹超上限 | 5 | 5（全销毁） | 4（+60% 上限） | 0 | 592.8（+4 道 2.5 格溅射环） | 1（防重复音） | 1 |
-| 纯近战 2 层 | 0 | 0 | 0 | 2 | 473.7 | 0 | 0（已消耗） |
-| 纯近战 3 层 | 0 | 0 | 0 | 3 | 525.3 | 0 | 0（已消耗） |
-
-## 八套构筑对照表（Q 迟针 / W 错拍步固定）
-
-| P | E | R | 自动化学习与施法 | 客户端渲染烟测与取景 | 樱隙前线真人 3v3 |
-|---|---|---|---|---|---|
-| A 窃时错拍 | A 迟界 | A 一秒之外 | `keheng_acceptance` 通过 | `MYRIAD_KEHENG_CAPTURE=1` 已采帧 | 待真人实测 |
-| A 窃时错拍 | A 迟界 | B 终刻贯穿 | `keheng_acceptance` 通过 | 共用四维度渲染烟测通过 | 待真人实测 |
-| A 窃时错拍 | B 随行秒域 | A 一秒之外 | `keheng_acceptance` 通过 | 共用四维度渲染烟测通过 | 待真人实测 |
-| A 窃时错拍 | B 随行秒域 | B 终刻贯穿 | `keheng_acceptance` 通过 | 共用四维度渲染烟测通过 | 待真人实测 |
-| B 恒步 | A 迟界 | A 一秒之外 | `keheng_acceptance` 通过 | 共用四维度渲染烟测通过 | 待真人实测 |
-| B 恒步 | A 迟界 | B 终刻贯穿 | `keheng_acceptance` 通过 | 共用四维度渲染烟测通过 | 待真人实测 |
-| B 恒步 | B 随行秒域 | A 一秒之外 | `keheng_acceptance` 通过 | 共用四维度渲染烟测通过 | 待真人实测 |
-| B 恒步 | B 随行秒域 | B 终刻贯穿 | `keheng_acceptance` 通过 | `MYRIAD_KEHENG_CAPTURE=1` 已采帧 | 待真人实测 |
-
-## 客户端渲染烟测与采帧
-
-设置 `MYRIAD_KEHENG_CAPTURE=1` 运行 `runClientRenderSmoke -PmyriadGameTests`（或 `dev-session.py smoke`）：
-
-- 四维度（`minecraft:overworld`、`myriad:arena_3v3`、`myriad:lobby`、`myriad:training_ground`）真实 OpenGL 渲染帧通过，无 `RenderPass` 或着色器异常。
-- 在隔离训练场采集 13 帧（输出 `build/keheng-frames/`）：右主手待机/点刺/停顿/回腕复位、真左主手镜像点刺、Q 起手实体针尖与 HUD 分列条、E-A 预警/激活、R-A 穹层展开与合拢、E-B 随行域、R-B 14×3.6×3 通道与贯穿光束。
-
-## 待人工与真人实战验收（客观未代签）
-
-以下条目不以自动化或离线截图代签，需真人实机复核：
-
-- [ ] 樱隙前线配对版本、同机同画质的真人 3v3 实战与帧时间采样（记录域内行动/弹体倍率、窃时次数、冷却回转、碎弹盾、主斩、逐弹溅射与印记追加，按 [#92](https://github.com/xOyMoveO/MYRIAD/issues/92) 区分爆发、持续输出、控制与有效支援，全阵容汇总归 [#198](https://github.com/xOyMoveO/MYRIAD/issues/198)）。
-- [ ] 双视角同步带声实录与静音读招：确认对手在静音下可提前识别 Q 针尖、E-A 四节点预警与 R-B 截墙通道，带声时可凭听感区分挥空、命中、贴刃短鸣擦弹与碎弹断轨。
-- [ ] 第一人称细剑手感、顿挫节奏、近身准星与头顶血条遮挡观感，以及远近、明暗、低粒子下的视觉舒适度。
+- `keheng_time_theft` 保留历史过滤名，现核对八套技能、成长和法强系数。`keheng_acceptance` 检查充能、一至三格墙体、预输入、受控、回响、启动退款、回溯、预计伤害、后加盾、离场、净化、重叠区域各自结算、队友半伤和死亡清理。
+- `keheng_duel` 在星穹斗场以同档困难 AI、15 级、6500 金及无数值辅助，分别对落霞、焚诀和寒泽打三局两胜。每小局交换出生侧。查看日志中的 `[K-DUEL]`，伤害为系列累计，双方生命为该小局结束时比例。
+- [3v3 整局](../../tools/balance/replay/AI_MATCHES.md)使用 `--panel single --heroes keheng,rivet,luoxia,yingxiao,cendu,yike --seed 610 --builds AAAAAA --blue hard --red hard`，再用不同输出目录加 `--swap`。合成战场只用于比较指定阵容。
+- [怀表源与预览](../../art_source/keheng/watch/)由 `python tools/assets/models/build_keheng_watch.py` 生成。修改衡刻后重新导出检视分件。八个图标的[母图](../../art_source/keheng/skills-v2.png)按被动 A、被动 B、Q、W、E-A、E-B、R-A、R-B 逐行排列。
+- 人工复核左右手、检视中断、鼠标接管、F5 和可见观察者动作。对手分别试离场、净化、打断和躲避裂缝。队友在恢复时间前治疗或加盾，核对视野、预测、实际扣血和击杀归属。多人压测另记客户端帧时、服务端耗时和流量，真人判断操作手感、反制可读性及正式地图强度。

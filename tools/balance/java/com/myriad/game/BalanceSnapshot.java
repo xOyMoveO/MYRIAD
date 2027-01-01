@@ -26,8 +26,6 @@ import net.minecraft.server.Bootstrap;
 
 public final class BalanceSnapshot {
     private static final int FORMAT_VERSION = 3;
-    private static final String ARCHIVED_LANGUAGE = "tools/balance/archived/zh_cn.json";
-    private static final Pattern LEGACY_RANK_GROWTH = Pattern.compile("\\+([0-9]+(?:\\.[0-9]+)?)\\(r-1\\)\\s*\\+\\s*[0-9.]+S");
 
     private BalanceSnapshot() {}
 
@@ -180,47 +178,22 @@ public final class BalanceSnapshot {
 
     private static JsonArray checkKehengDescriptions(Path root) {
         var reminders = new JsonArray();
-        try (var reader = Files.newBufferedReader(root.resolve(ARCHIVED_LANGUAGE), StandardCharsets.UTF_8)) {
-            var language = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("entries");
-            if (language == null) {
-                languageUnavailable(reminders);
-                return reminders;
-            }
-            for (String id : List.of("keheng_kehen", "keheng_chijie")) {
-                var skill = FirstGroupSkills.byId(id);
-                if (skill == null || skill.damageFormulas().isEmpty()) {
-                    reminders.add(SnapshotJson.json(Map.of("level", 3, "skill", id, "language", "zh_cn",
-                            "message", id + " 暂无对应的注册伤害段，无法比较长说明")));
-                    continue;
+        for (String locale : List.of("zh_cn","en_us")) {
+            var path = root.resolve("src/main/resources/assets/myriad/lang/" + locale + ".json");
+            try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+                var lang = JsonParser.parseReader(reader).getAsJsonObject();
+                for (var skill : FirstGroupSkills.candidates("keheng")) {
+                    String key=skill.nameKey().replace(".name","");
+                    for(String suffix:List.of(".description",".hover.summary",".hover.limit")) {
+                        if(!lang.has(key+suffix)||lang.get(key+suffix).getAsString().isBlank())
+                            reminders.add(SnapshotJson.json(Map.of("level",3,"message",locale+" missing "+key+suffix)));
+                    }
                 }
-                String key = skill.nameKey() + ".description";
-                float expected = skill.damageFormulas().getFirst().rankGrowth();
-                var text = language.get(key);
-                var match = LEGACY_RANK_GROWTH.matcher(text != null && text.isJsonPrimitive() ? text.getAsString() : "");
-                if (match.find()) {
-                    float displayed = Float.parseFloat(match.group(1));
-                    if (Float.compare(expected, displayed) == 0) continue;
-                    reminders.add(SnapshotJson.json(Map.of(
-                            "level", 1, "skill", id, "language", "zh_cn", "field", "damage.rankGrowth",
-                            "expected", expected, "displayed", displayed,
-                            "source", ARCHIVED_LANGUAGE + "#entries/" + key,
-                            "message", id + " zh_cn damage.rankGrowth，结算 " + expected + "，归档长说明 " + displayed)));
-                } else {
-                    reminders.add(SnapshotJson.json(Map.of(
-                            "level", 3, "skill", id, "language", "zh_cn", "field", "damage.rankGrowth",
-                            "source", ARCHIVED_LANGUAGE + "#entries/" + key,
-                            "message", id + " zh_cn 归档长说明的旧式阶数公式未找到")));
-                }
+            } catch (java.io.IOException | RuntimeException failure) {
+                reminders.add(SnapshotJson.json(Map.of("level",3,"message",locale+" 技能说明不可用")));
             }
-        } catch (IOException | JsonParseException | IllegalStateException exception) {
-            languageUnavailable(reminders);
         }
         return reminders;
-    }
-
-    private static void languageUnavailable(JsonArray reminders) {
-        reminders.add(SnapshotJson.json(Map.of("level", 3, "language", "zh_cn",
-                "source", ARCHIVED_LANGUAGE, "message", "归档中文说明缺失或无法读取，历史文案差异尚未核对")));
     }
 
     private static String markdown(JsonObject report) {

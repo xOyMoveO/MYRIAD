@@ -68,13 +68,13 @@ public final class WorldTimeChecks {
                     AbilityRuntime.tick(f.owner);
                     if(age==12||age==26||age==40){
                         int index=age==12?0:age==26?1:2;Mob mob=current[0];f.now=f.h.getLevel().getGameTime();
-                        f.h.assertTrue(KehengTimeFields.health(mob)<hp[0],"Actual Q projectile damages NPC category "+index+" hp="+KehengTimeFields.health(mob)+" before="+hp[0]+" removed="+mob.isRemoved()+" pos="+mob.position()+" caster="+f.owner.position()+" mana="+PlayerDataProvider.get(f.owner).getMana()+" role="+PlayerDataProvider.get(f.owner).getCharacterId()+" active="+AbilityRuntime.channeling(f.owner));
+                        f.h.assertTrue(KehengTimeFields.health(mob)<hp[0],"Actual Q sweep damages NPC category "+index+" hp="+KehengTimeFields.health(mob)+" before="+hp[0]+" removed="+mob.isRemoved()+" pos="+mob.position()+" caster="+f.owner.position()+" mana="+PlayerDataProvider.get(f.owner).getMana()+" role="+PlayerDataProvider.get(f.owner).getCharacterId()+" active="+AbilityRuntime.channeling(f.owner));
                         double rate=KehengTimeFields.managedNpcRate(mob,f.now);
-                        f.h.assertTrue(Math.abs(rate-(index==2?1:.85))<1E-9,"Actual Q needle action source / boss exemption "+index);
+                        f.h.assertTrue(Math.abs(rate-(index==2?1:.40))<1E-9,"Actual Q sweep action source / boss exemption "+index);
                         f.owner.setPos(f.origin.add(index==0?-30:-8,0,-5));
                         if(MonsterManager.isMonster(mob))MonsterManager.onAttacked(mob,f.target,10000);
                         Vec3 at=mob.position();f.tickNpc(mob);
-                        f.h.assertTrue(Math.abs(mob.position().subtract(at).horizontalDistance()/step[0]-(index==2?1:.85))<.04,"Real Q slows private NPC movement "+index+" step="+mob.position().subtract(at).horizontalDistance()+" baseline="+step[0]);
+                        f.h.assertTrue(Math.abs(mob.position().subtract(at).horizontalDistance()/step[0]-(index==2?1:.40))<.04,"Real Q slows private NPC movement "+index+" step="+mob.position().subtract(at).horizontalDistance()+" baseline="+step[0]);
                         launched[0].tick();launched[1].tick();near(f,launched[0].position(),launched[1].position(),"Already launched vanilla arrow ignores its shooter's needle rate "+index);
                         if(index<2){
                             f.target.setPos(mob.position().add(0,0,.9));float health=f.target.getHealth();
@@ -82,7 +82,7 @@ public final class WorldTimeChecks {
                             f.h.assertTrue(f.target.getHealth()<health,"Needled NPC still attacks legally "+index);
                             health=f.target.getHealth();for(int i=0;i<10;i++)f.tickNpc(mob);
                             AbilityRuntime.clear(f.owner);
-                            int remaining=(int)Math.ceil((index==0?22:20)-8.5);
+                            int remaining=(int)Math.ceil((index==0?22:20)-4.0);
                             for(int i=0;i<remaining-1;i++)f.tickNpc(mob);
                             f.h.assertTrue(health==f.target.getHealth(),"Needle recovery retains completed fraction after cleanup "+index);
                             f.tickNpc(mob);f.h.assertTrue(f.target.getHealth()<health,"Needle recovery completes without catch-up "+index);

@@ -349,6 +349,7 @@ public final class VisionSystem {
     }
 
     public static boolean invisibleTo(ServerPlayer viewer, Entity target) {
+        if (com.myriad.character.skills.keheng.KehengState.hidden(target)) return true;
         if (tactical(viewer) && (target instanceof ServerPlayer || target instanceof ActorEntity)
                 && BrushSight.hidden(target) && !SkillTargets.sameTeam(viewer, target))
             return !teamTrueSight(viewer, target);

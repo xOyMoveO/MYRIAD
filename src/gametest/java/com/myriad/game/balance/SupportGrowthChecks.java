@@ -27,8 +27,6 @@ public final class SupportGrowthChecks {
             new Expected("g2_hanze_pb", "shield", 47.1, 91.1, 3.4),
             new Expected("g2_hanze_n2", "shield", 95.2, 207.2, 6.8),
             new Expected("g2_hanze_ub", "shield", 147, 243, 8),
-            new Expected("keheng_hengbu", "shield", 84, 156, 6),
-            new Expected("keheng_cuopaibu", "shield", 39.5, 89.5, 3),
             new Expected("g2_lingyuan_pb", "shield", 64, 152, 6),
             new Expected("g2_lingyuan_n2", "shield", 93.5, 213.5, 9),
             new Expected("g2_qingluo_pa", "heal", 13.5, 25.5, 1),

@@ -18,6 +18,9 @@ public final class NpcCombat {
     private static final ResourceKey<DamageType> MAGIC = ResourceKey.create(Registries.DAMAGE_TYPE,
             Identifier.fromNamespaceAndPath("myriad", "npc_magic"));
 
+    public static boolean fountain(DamageSource source) {
+        return source.getEntity()==null && (source.is(ATTACK)||source.is(MAGIC));
+    }
     public static boolean isMagic(DamageSource source) { return source.is(MAGIC); }
 
     public static boolean canTarget(LivingEntity target) {

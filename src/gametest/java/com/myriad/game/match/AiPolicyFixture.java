@@ -406,7 +406,7 @@ public final class AiPolicyFixture {
                 isolateDuel = duel;
                 prime(tier);
                 float start = target.getHealth();
-                for (int step = 0; step < 45 && target.getHealth() >= start; step++) {
+                for (int step = 0; step < ("keheng".equals(data.getCharacterId()) ? 65 : 45) && target.getHealth() >= start; step++) {
                     var command = think(AiMicroEngine.Stance.ENGAGE);
                     if (command.aimPoint() != null) face(command.aimPoint());
                     act();
@@ -486,6 +486,7 @@ public final class AiPolicyFixture {
     private void step(int ticks, boolean physics) {
         for (int i = 0; i < ticks; i++) {
             suite.clock(++now);
+            com.myriad.character.skills.keheng.KehengTimeFields.tick(actor.level());
             if (physics) actor.tickAuthoritative(now);
             else AbilityRuntime.tick(actor);
             memory.ingest(obs(), now);

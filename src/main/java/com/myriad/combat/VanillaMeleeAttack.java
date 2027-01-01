@@ -47,7 +47,7 @@ public final class VanillaMeleeAttack {
     /** Gameplay attack routing, independent of any custom animation system. */
     public static boolean usesVanilla(CharacterType role){
         return role != null && switch(role){
-            case XUANCHEN, HANZE, QINGLUO, YUNSHENG, YIKE, LUOXIA, JIE, QINUO, HUZUO -> false;
+            case KEHENG, XUANCHEN, HANZE, QINGLUO, YUNSHENG, YIKE, LUOXIA, JIE, QINUO, HUZUO -> false;
             default -> true;
         };
     }
@@ -210,7 +210,6 @@ public final class VanillaMeleeAttack {
         com.myriad.character.skills.shuo.ShuoCombat.basic(player);
         com.myriad.character.skills.cendu.CenduAudio.swing(player);
         com.myriad.character.skills.sulan.SulanAudio.swing(player);
-        com.myriad.character.skills.keheng.KehengBasic.swing(player);
         com.myriad.character.skills.yingxiao.NightBasicVisuals.swing(player);
         com.myriad.character.skills.tianxing.ThunderBasicVisuals.swing(player);
         com.myriad.character.skills.lingyuan.LingyuanHandCues.basic(player,data.getCharacterId(),target);

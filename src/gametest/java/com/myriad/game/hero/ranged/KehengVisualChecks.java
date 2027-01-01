@@ -47,6 +47,14 @@ public final class KehengVisualChecks {
         return out;
     }
     public static void verify(GameTestHelper h){
+        var echo = p(4, TRAIL, Vec3.ZERO, new Vec3(0,0,1), 2.2f, 85, 19, 100, 0);
+        var eye = new Vec3(0,1.62,0);
+        var fade = KehengVfx.silhouetteOpacity(echo, eye.add(.8,0,0));
+        h.assertTrue(KehengVfx.silhouetteOpacity(echo, eye)==0 && fade>0 && fade<1
+                && KehengVfx.silhouetteOpacity(echo, eye.add(0,0,4))==1,
+                "A stationary caster cannot see the inside of an echo. Other cameras retain it");
+        h.assertTrue(KehengVfx.silhouetteOpacity(p(5,TRAIL,Vec3.ZERO,new Vec3(0,0,1),.6f,83,8,100,0), eye)==1,
+                "Never hide a close-range rift warning");
         int count=0;
         for(var recipe:samples())for(float age:new float[]{0,.75f,2}){
             var mesh=AbilityVfxGeometry.build(recipe,age,false);var low=AbilityVfxGeometry.build(recipe,age,true);

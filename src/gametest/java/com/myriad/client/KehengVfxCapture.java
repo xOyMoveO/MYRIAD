@@ -8,7 +8,7 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.keheng.KehengBasic;
 import com.myriad.character.skills.keheng.KehengTimeFields;
-import com.myriad.character.skills.keheng.TimeTheft;
+import com.myriad.character.skills.keheng.KehengState;
 import com.myriad.client.firstperson.ranged.KehengView;
 import com.myriad.game.ModState;
 import com.myriad.game.training.TrainingGround;
@@ -103,7 +103,16 @@ final class KehengVfxCapture {
             client.waitTicks(1);
             captureFrame(client, "fp-left-lunge", completed, frames);
 
-            // 2. Third-person world VFX stages (Q needle tip, W residual circle, E-A warning/open, E-B follow, R-A dome, R-B corridor).
+            client.waitTicks(76);
+            client.runOnClient(mc -> KehengView.inspect());
+            client.waitTicks(43);
+            client.runOnClient(mc -> {
+                double phase=KehengView.inspectProgress(mc.player.tickCount);
+                if(phase<.45||phase>.65)throw new AssertionError("Inspect missed reconstruction "+phase);
+            });
+            captureFrame(client,"fp-left-inspect",completed,frames);
+            client.waitTicks(40);
+            // Third-person spell geometry.
             client.runOnClient(mc -> {
                 mc.options.mainHand().set(HumanoidArm.RIGHT);
                 mc.options.broadcastOptions();
@@ -113,20 +122,15 @@ final class KehengVfxCapture {
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
                 var data = PlayerDataProvider.get(p);
-                data.setBuff("g1_keheng_marks", 2);
-                data.setBuff("g1_keheng_mark_window", 80);
-                data.setBuff("g1_keheng_theft_fx", 40);
-                data.setBuff("g1_keheng_haste", 40);
-                data.setBuff("g1_keheng_captured", 3);
                 PlayerDataProvider.syncToClient(p);
                 p.connection.teleport(HOME.x, HOME.y, HOME.z, 0, 12);
-                SkillSystem.cast(p, 0); // Q 0.20s windup tip
+                SkillSystem.cast(p, 0);
             });
             client.waitTicks(2);
             captureThirdPerson(client, HOME.add(3.2, 2.2, -1.8), HOME.add(0, 1.2, 3.0), "tp-q-windup-hud", completed, frames);
 
             client.runOnClient(mc -> { if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); });
-            // E-A warning -> opening shock -> active field + W residual circle.
+            // Thousand Instants against a real practice target.
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
                 AbilityRuntime.clear(p);
@@ -134,33 +138,36 @@ final class KehengVfxCapture {
                 data.setMana(700);
                 data.setCooldown("keheng_chijie", 0);
                 data.setCooldown("keheng_cuopaibu", 0);
-                p.connection.teleport(HOME.x, HOME.y, HOME.z, 0, 22);
-                SkillSystem.cast(p, 2);
-                AbilityRuntime.confirm(p);
+                p.connection.teleport(HOME.x, HOME.y, HOME.z, 0, 7);
+                var dummy=com.myriad.game.arena.JiarenManager.createPracticeTarget(p);
+                if(dummy==null)throw new AssertionError("Missing practice target");
+                dummy.setPos(HOME.add(0,0,4));
+                SkillSystem.cast(p,2);
+                if(data.getCooldown("keheng_chijie")==0)throw new AssertionError("Cuts rejected");
             });
             client.waitTicks(5);
-            captureThirdPerson(client, HOME.add(4.8, 4.2, -2.5), HOME.add(0, 0.5, 4.0), "tp-ea-warning", completed, frames);
+            captureThirdPerson(client, HOME.add(4.8, 4.2, -2.5), HOME.add(0, 0.5, 4.0), "tp-ea-cuts", completed, frames);
             client.waitTicks(6);
-            captureThirdPerson(client, HOME.add(4.8, 4.2, -2.5), HOME.add(0, 0.5, 4.0), "tp-ea-active", completed, frames);
+            captureThirdPerson(client, HOME.add(4.8, 4.2, -2.5), HOME.add(0, 0.5, 4.0), "tp-ea-finale", completed, frames);
 
-            // R-A dome.
+            client.waitTicks(64);
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
-                AbilityRuntime.clear(p);
-                var data = PlayerDataProvider.get(p);
+                var data=PlayerDataProvider.get(p);
                 data.setMana(700);
-                data.setCooldown("keheng_yimiao", 0);
-                p.connection.teleport(HOME.x, HOME.y, HOME.z, 0, 18);
+                data.setCooldown("keheng_yimiao",0);
+                p.setHealth(p.getHealth()*.65f);
+                p.connection.teleport(HOME.x, HOME.y, HOME.z+4, 0, 18);
                 SkillSystem.cast(p, 3);
-                AbilityRuntime.confirm(p);
+                if(data.getCooldown("keheng_yimiao")==0)throw new AssertionError("Rewind rejected");
             });
-            client.waitTicks(16);
-            captureThirdPerson(client, HOME.add(6.5, 5.2, -3.0), HOME.add(0, 1.0, 5.0), "tp-ra-dome", completed, frames);
+            client.waitTicks(3);
+            captureThirdPerson(client, HOME.add(6.5, 5.2, -3.0), HOME.add(0, 1.0, 5.0), "tp-ra-return", completed, frames);
 
             client.waitTicks(10);
-            captureThirdPerson(client, HOME.add(7.5, 6.2, -4.0), HOME.add(0, 1.6, 5.0), "tp-ra-open", completed, frames);
+            captureThirdPerson(client, HOME.add(7.5, 6.2, -4.0), HOME.add(0, 1.6, 5.0), "tp-ra-restored", completed, frames);
 
-            // Switch to P-B + E-B + R-B build and capture E-B follow + R-B 14x3.6x3 corridor.
+            // Switch to P-B + E-B + R-B build and capture rifts and independent time.
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
                 AbilityRuntime.clear(p);
@@ -174,10 +181,13 @@ final class KehengVfxCapture {
                 data.setMana(700);
                 p.connection.teleport(HOME.x, HOME.y, HOME.z, 0, 0);
                 PlayerDataProvider.syncToClient(p);
-                SkillSystem.cast(p, 2); // E-B follow
+                p.connection.teleport(HOME.x,HOME.y,HOME.z,0,22);
+                SkillSystem.cast(p,2);
+                AbilityRuntime.confirm(p);
+                if(data.getCooldown("keheng_suixing")==0)throw new AssertionError("Rifts rejected");
             });
             client.waitTicks(9);
-            captureThirdPerson(client, HOME.add(4.5, 3.6, -2.5), HOME.add(0, 0.8, 0.5), "tp-eb-follow", completed, frames);
+            captureThirdPerson(client, HOME.add(4.5, 3.6, -2.5), HOME.add(0, 0.8, 0.5), "tp-eb-rifts", completed, frames);
 
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
@@ -186,12 +196,12 @@ final class KehengVfxCapture {
                 data.setMana(700);
                 data.setCooldown("keheng_zhongke", 0);
                 p.connection.teleport(HOME.x, HOME.y, HOME.z, 0, 0);
-                SkillSystem.cast(p, 3); // R-B 0.80s corridor
+                SkillSystem.cast(p, 3);
             });
-            client.waitTicks(8);
-            captureThirdPerson(client, HOME.add(5.5, 4.0, -2.0), HOME.add(0, 1.2, 6.5), "tp-rb-corridor", completed, frames);
-            client.waitTicks(9);
-            captureThirdPerson(client, HOME.add(5.5, 4.0, -2.0), HOME.add(0, 1.2, 6.5), "tp-rb-slash", completed, frames);
+            client.waitTicks(5);
+            captureThirdPerson(client, HOME.add(5.5, 4.0, -2.0), HOME.add(0, 1.2, 6.5), "tp-rb-start", completed, frames);
+            client.waitTicks(11);
+            captureThirdPerson(client, HOME.add(5.5, 4.0, -2.0), HOME.add(0, 1.2, 6.5), "tp-rb-field", completed, frames);
 
             int expected = frames.size();
             client.waitFor(mc -> completed.get() == expected);
@@ -212,7 +222,7 @@ final class KehengVfxCapture {
                 var p = s.getPlayerList().getPlayers().getFirst();
                 AbilityRuntime.clear(p);
                 KehengTimeFields.clear(p);
-                TimeTheft.clear(p);
+                KehengState.clear(p);
                 ModShieldSystem.clearFor(p);
                 p.setHealth(p.getMaxHealth());
             });

@@ -47,9 +47,9 @@ public final class YikeProjectiles {
         final double[] curRadius={radius};
         final float[] curDamage={damage};
         final Set<Integer> refractedPrisms=new HashSet<>();
-        c.whileActive((MAX_REFRACTIONS+1)*4*natural+10,age->{
+        c.whileActive((MAX_REFRACTIONS+1)*HeroProjectileTuning.timeout(natural)+10,age->{
             long now=c.now();if(now<=last[0])return true;last[0]=now;
-            if(age-legStartAge[0]>4*natural){finish(c,visual,flight);return false;}
+            if(age-legStartAge[0]>HeroProjectileTuning.timeout(natural)){finish(c,visual,flight);return false;}
             if (refractions[0] == 0 && distance[0] == 0) {
                 var muzzle=ProjectileBasicAttack.clip(c.player,launchEye,pos[0]);
                 if (muzzle.blocked()) {
@@ -129,9 +129,9 @@ public final class YikeProjectiles {
         WeaponPosePayload.play(c.player, Move.HEAVY_FIRE, 9);
         YikeAudio.play(c.player,"heavy_flight",begin,.55f,.95f);
         // Local slowing can extend flight, so the actual landing warning is refreshed along the real flight.
-        c.whileActive((int)Math.ceil(4*duration)+1,age->{
+        c.whileActive(HeroProjectileTuning.timeout(duration)+1,age->{
             if(c.now()<=last[0])return true;last[0]=c.now();
-            if(age>4*duration){finish(c,visual,flight);YikeVfx.cancel(c.player,6);return false;}
+            if(age>HeroProjectileTuning.timeout(duration)){finish(c,visual,flight);YikeVfx.cancel(c.player,6);return false;}
             progress[0]+=AbilityRuntime.projectileRate(c.player,flight,pos[0],c.now());double t=Math.min(1,progress[0]/duration);
             Vec3 next=begin.lerp(end,t).add(0,4*height*t*(1-t),0);
             var segment=ProjectileBasicAttack.clip(c.player,pos[0],next);
@@ -185,11 +185,11 @@ public final class YikeProjectiles {
         final double speed = DistantBombardment.SHRAPNEL_SPEED / 20.0 * HeroProjectileTuning.SPEED;
         final double padding = 0.35 * HeroProjectileTuning.ENTITY_PADDING;
         final int natural = (int) Math.ceil(range / speed);
-        c.whileActive(4 * natural + 2, age -> {
+        c.whileActive(HeroProjectileTuning.timeout(natural) + 2, age -> {
             long now = c.now();
             if (now <= last[0]) return true;
             last[0] = now;
-            if (age > 4 * natural) { finish(c, visual, flight); return false; }
+            if (age > HeroProjectileTuning.timeout(natural)) { finish(c, visual, flight); return false; }
             double remaining = range - distance[0];
             double rate = AbilityRuntime.projectileRate(c.player, flight, pos[0], now);
             double step = Math.min(remaining, speed * rate);
