@@ -52,12 +52,13 @@ final class AiKehengPolicy extends AiHeroPolicy {
         var self=c.obs().self();
         var p=c.player();
         var d=PlayerDataProvider.get(p);
-        var past=BeyondOneSecondSkill.past(p);
         if(self.dashing()||KehengState.hidden(p))return idle();
         boolean danger=c.incoming()||self.hpRatio()<.38;
-        if(!c.ultimateB()&&c.ready(3)&&past!=null&&d.getBuff("g1_keheng_heal")>0
-                &&(danger||c.retreat())&&nearby(c,past,6)<=nearby(c,self.pos(),6)
-                &&AiSkillPlacement.safeEngage(c.obs(),past,false))return cast(3);
+        if(!c.ultimateB() && (danger || c.retreat()) && c.ready(3) && d.getBuff("g1_keheng_heal")>0){
+            var landing=BeyondOneSecondSkill.landing(p);
+            if(landing!=null && nearby(c,landing,6)<=nearby(c,self.pos(),6)
+                    && AiSkillPlacement.safeEngage(c.obs(),landing,false))return cast(3);
+        }
         if(c.retreat()){
             if(c.ready(1)&&!self.rooted()&&(c.incoming()||c.enemy()&&c.distance()<8)){
                 var away=c.escape();

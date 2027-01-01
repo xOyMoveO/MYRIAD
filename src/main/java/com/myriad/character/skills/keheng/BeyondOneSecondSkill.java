@@ -41,9 +41,13 @@ public final class BeyondOneSecondSkill extends KehengSkill {
         var first=KehengState.of(p).history.peekFirst();
         return first==null||first.time>DuelClock.now(p)-60?null:first.pos;
     }
+    /** The owner can evaluate its own history and terrain. Recheck on commit if the map changes. */
+    public static Vec3 landing(ServerPlayer player){
+        var at=past(player);
+        return at==null?null:OffbeatStepSkill.safeNear(player,at,false);
+    }
     @Override public boolean canRelease(Cast c){
-        var at=past(c.player);
-        return at!=null&&OffbeatStepSkill.safeNear(c.player,at,false)!=null;
+        return landing(c.player)!=null;
     }
     @Override public void release(Cast c){
         var p=c.player;

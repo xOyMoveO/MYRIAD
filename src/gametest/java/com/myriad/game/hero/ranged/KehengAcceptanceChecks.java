@@ -37,13 +37,13 @@ public final class KehengAcceptanceChecks {
             ModState.setEnabled(mod);TrainingMode.setEnabled(training);TrainingMode.setNoMana(mana);TrainingMode.setNoCooldown(cd);
         };
         try{
-            for(int i=0;i<21;i++){
+            for(int i=0;i<23;i++){
                 var f=fixture(h,i);fs.add(f);
-                learn(f,2,5);learn(f,3,5);learn(f,i==3?6:7,3);
+                learn(f,2,5);learn(f,3,5);learn(f,i==3||i>=21?6:7,3);
                 PlayerDataProvider.get(f.p).setFaction(Faction.GUARDIAN);
                 PlayerDataProvider.get(f.t).setFaction(Faction.DESTRUCTION);
                 if(i==16||i==17)f.p.setPos(fs.get(15).origin.add(i-15,0,0));
-                if(i>=18){
+                if(i>=18 && i<=20){
                     f.p.setShiftKeyDown(true);
                     for(int z=1;z<=i-17;z++)for(int y=1;y<=3;y++)wall(f,h,0,y,z);
                     SkillSystem.cast(f.p,1);
@@ -64,7 +64,7 @@ public final class KehengAcceptanceChecks {
                 if(i==14){
                     learn(f,0,5);SkillSystem.cast(f.p,0);
                 }
-                if(i==3)f.p.setHealth(1800);
+                if(i==3 || i>=21)f.p.setHealth(1800);
                 if(i==4){SkillSystem.cast(f.p,0);SkillSystem.cast(f.p,1);}
                 if(i==5){
                     learn(f,1,5);f.p.setHealth(80);
@@ -154,6 +154,27 @@ public final class KehengAcceptanceChecks {
                             h.assertTrue(Math.abs(fs.get(14).t.getHealth()-9570.4)<.1,"Echo retains original sector after movement");
                             h.assertTrue(fs.get(0).t.getHealth()==9600,"New shields protect against recorded damage");
                             h.assertTrue(fs.get(6).t.getHealth()==9300,"Cleanse cannot erase recorded damage");
+                        }
+                        if(age==62)for(int i=21;i<=22;i++){
+                            var f=fs.get(i);
+                            f.p.setPos(f.origin.add(0,0,5));
+                            int width=i==21?2:0;
+                            for(int x=-width;x<=width;x++)for(int z=-width;z<=width;z++)
+                                for(int y=1;y<=3;y++)wall(f,h,x,y,z);
+                            var landing=BeyondOneSecondSkill.landing(f.p);
+                            h.assertTrue(i==21?landing==null:landing!=null && landing.distanceTo(f.origin)>.5,
+                                    "Rewind checks current terrain and searches nearby only");
+                            SkillSystem.cast(f.p,3);
+                        }
+                        if(age==72){
+                            var blocked=fs.get(21).p;
+                            var fallback=fs.get(22);
+                            h.assertTrue(PlayerDataProvider.get(blocked).getMana()==700
+                                    && PlayerDataProvider.get(blocked).getCooldown("keheng_yimiao")==0,
+                                    "Blocked rewind cannot spend mana or cooldown");
+                            h.assertTrue(fallback.p.position().distanceTo(fallback.origin)<=1.5
+                                    && AbilityTargeting.canStand(fallback.p,fallback.p.position()),
+                                    "Rewind resolves a safe point next to a newly blocked position");
                         }
                         var rewind=fs.get(3);
                         if(age==62){rewind.p.setHealth(400);rewind.p.setPos(rewind.origin.add(0,0,5));SkillSystem.cast(rewind.p,3);}
