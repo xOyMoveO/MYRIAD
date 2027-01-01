@@ -7,6 +7,23 @@ package com.myriad.game.ai.macro;
 public final class ObjectiveTiming {
     private ObjectiveTiming() {}
 
+    /** Discount the opportunity to deny a crossing when we arrive too late.
+     * With no sighting, that consideration is worth at most one third of a clear. */
+    public static double deferral(double crossing, double finish, int period) {
+        double exposure = Math.clamp(1 - crossing / (.30 * period), 0, 1);
+        double timely = Math.clamp((crossing + 120 - finish) / 85, 0, 1);
+        return exposure * timely / 3;
+    }
+
+    /** A short first stop can fit before the more valuable pack spawns.
+     * Value the time freed for the next decision; scarce entrance camps
+     * are harder to postpone than camps a long walk from the crossing. */
+    public static double firstStop(int finish, int period, double fromCrossing) {
+        double window = Math.max(1, period * .5);
+        double urgency = Math.clamp(1 - fromCrossing / window, 0, 1);
+        return (1 + .8 * urgency) / (1 + finish / window);
+    }
+
     // A recent loss suggests a route, not a reservation by the opponent.
     // At full confidence an early pickup both pays us and denies them the
     // pickup. A late trip can waste the entire window. Blend across the time

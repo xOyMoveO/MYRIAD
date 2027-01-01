@@ -51,6 +51,17 @@ public final class PairedWindows {
         var defend = plan(held, holder, List.of(LANE, harvest), HOLD);
         require(!defend.contains(escape) && !defend.contains(harvest),
                 "the player already covering the fight matters even before the wave");
+        require(ObjectiveTiming.deferral(90, 80, 800) > ObjectiveTiming.deferral(230, 80, 800)
+                        && ObjectiveTiming.deferral(90, 240, 800) == 0,
+                "a crossing is worth protecting only if we can still take the camp");
+        require(ObjectiveTiming.firstStop(450, 800, 100) > ObjectiveTiming.firstStop(850, 800, 100),
+                "the first income arrives before a more distant spawn");
+        var escort = new Assault(120, 1.5, 300);
+        var togetherNow = List.of(LANE, LANE, harvest);
+        var lateLine = bid(LINE, "wave", 160, 0, 0, 0);
+        require(escort.gain(togetherNow, 1, 0) > 0
+                && escort.gain(List.of(LANE, lateLine, harvest), 1, 0) == 0,
+                "a real wave can convert with two timely allies, not with two late arrivals");
         var raceWindow = new Window(300, 800, 70, 120, 180, 0, 0, 0, 1, .25);
         var safe = bid(CAMP, "safe", 30, 35, 20, 125);
         for (int eta : new int[]{45, 160}) {

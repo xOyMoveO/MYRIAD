@@ -76,10 +76,35 @@ public final class JointPlanner {
         }
     }
 
+    /** How much of the approaching friendly wave can be converted before
+     * a visible detached defender can get back? No bonus for a lone late arrival. */
+    public record Assault(int until, double defenders, double value) {
+        public Assault {
+            if (until < 1 || defenders < 0 || value < 0 || !Double.isFinite(defenders + value))
+                throw new IllegalArgumentException("invalid wave attack");
+        }
+
+        public double gain(List<Bid> orders, double pace, double present) {
+            double force = present;
+            for (var b : orders) {
+                if (!b.onLine() && b.job() != Job.CAMP && b.job() != Job.SECURE) continue;
+                double arrival = b.onLine() ? b.travel * pace : b.finish(pace) + b.back * pace;
+                force += b.contribution * Math.clamp((until - arrival) / 30, 0, 1);
+            }
+            return value * Math.clamp(force - Math.max(1, defenders), 0, 1);
+        }
+    }
+
     /** First and following wave, marginal share, loss from an uncovered front and common objectives. */
     public record Window(int contact, int period, double share, double capture, double incoming,
                          double externalCover, double fight, double siege, double contest, double riskWeight,
-                         Engagement engagement) {
+                         Engagement engagement, Assault assault) {
+        public Window(int contact, int period, double share, double capture, double incoming,
+                      double externalCover, double fight, double siege, double contest, double riskWeight,
+                      Engagement engagement) {
+            this(contact, period, share, capture, incoming, externalCover, fight, siege, contest, riskWeight, engagement, null);
+        }
+
         public Window(int contact, int period, double share, double capture, double incoming,
                       double externalCover, double fight, double siege, double contest, double riskWeight) {
             this(contact, period, share, capture, incoming, externalCover, fight, siege, contest, riskWeight, null);
@@ -294,6 +319,7 @@ public final class JointPlanner {
         double neutral = crabPrize * Math.min(1, crab / Math.max(.65, w.contest * .72));
         double fight = w.fight * Math.min(1, aid) + intercept;
         double siege = w.siege * Math.min(1, (attacks + w.externalCover) / Math.max(1, w.contest));
+        if (w.assault != null) siege += w.assault.gain(orders, pace, w.externalCover);
         return new Features(income, missed, exposed, fight, siege, neutral, risk, switching);
     }
 }

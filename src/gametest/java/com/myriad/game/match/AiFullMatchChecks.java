@@ -82,6 +82,64 @@ public final class AiFullMatchChecks {
         }
     }
 
+    // GameTest runs before the next END_SERVER_TICK. Read the runtime's
+    // previous completed sample once, never substitute fixture or idle time.
+    private static final class ServerWindows {
+        private final long[] work = new long[PLAY_LIMIT + 1];
+        private long previous;
+        private long target;
+        private int count;
+        private int skipped;
+
+        void collect() {
+            var load = AiSchedulerBudget.loadTelemetry();
+            if (load.serverSamples() == previous) return;
+            skipped += (int) Math.max(0, load.serverSamples() - previous - 1);
+            previous = load.serverSamples();
+            if (load.lastWorkNanos() <= 0 || load.targetNanos() <= 0 || count == work.length
+                    || (target != 0 && target != load.targetNanos())) {
+                skipped++;
+                return;
+            }
+            target = load.targetNanos();
+            work[count++] = load.lastWorkNanos();
+        }
+
+        void publish() {
+            int split = Math.min(270, count);
+            log("opening", 0, split);
+            log("sustained", split, count);
+        }
+
+        private void log(String phase, int start, int end) {
+            if (start == end) return;
+            var values = java.util.Arrays.copyOfRange(work, start, end);
+            int over = 0, streak = 0, longest = 0, peak = 0;
+            for (int i = 0; i < values.length; ++i) {
+                if (values[i] > values[peak]) peak = i;
+                if (values[i] > target) {
+                    ++over;
+                    longest = Math.max(longest, ++streak);
+                } else streak = 0;
+            }
+            java.util.Arrays.sort(values);
+            int n = values.length;
+            var stats = new JsonObject();
+            stats.addProperty("phase", phase);
+            stats.addProperty("samples", n);
+            stats.addProperty("skippedInMatch", skipped);
+            stats.addProperty("targetNs", target);
+            stats.addProperty("p50Ns", values[(n - 1) / 2]);
+            stats.addProperty("p95Ns", values[(int) Math.ceil(n * .95) - 1]);
+            stats.addProperty("p99Ns", values[(int) Math.ceil(n * .99) - 1]);
+            stats.addProperty("peakNs", values[n - 1]);
+            stats.addProperty("peakSample", start + peak + 1);
+            stats.addProperty("overTarget", over);
+            stats.addProperty("longestOverTarget", longest);
+            Myriad.LOGGER.info("[ai-server-work] {}", stats);
+        }
+    }
+
     private static int playLimitTicks() {
         String override = System.getProperty("myriad.aiTestPlayLimitTicks");
         if (override == null) return PLAY_LIMIT;
@@ -218,6 +276,7 @@ public final class AiFullMatchChecks {
                 com.myriad.game.ai.JungleLedger.start(AiMirrorFixture.active() ? AiMirrorFixture.opponent() : raider);
             }
             var budget = new BudgetExperiment();
+            var measured = budget.profile == null ? new ServerWindows() : null;
             budget.label();
             Myriad.LOGGER.info("[ai-full] seed={} swap={} lineup={} blue={} red={}", seed, swap, lineup, specs.getFirst().difficulty(),
                     specs.getLast().difficulty());
@@ -242,6 +301,7 @@ public final class AiFullMatchChecks {
                         }
                     }
                 }
+                if (measured != null && phase == GameManager.Phase.PLAYING) measured.collect();
                 budget.observe(gm, now);
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0 && elapsed % 1200 == 0) {
                     Myriad.LOGGER.info("[ai-full] tick={} elapsedTicks={} firstTower={} crab={} report={}", tick,
@@ -258,6 +318,7 @@ public final class AiFullMatchChecks {
                     long now = server.overworld().getGameTime();
                     long elapsed = gm.getMatchElapsedTicks(now);
                     var phase = gm.getPhase();
+                    if (measured != null) measured.publish();
                     if (phase == GameManager.Phase.PLAYING) {
                         suite.check(GameManager.combatTempo() == tempo, "active arena tempo " + tempo);
                         if (AiMirrorFixture.active() && elapsed == playLimit) {

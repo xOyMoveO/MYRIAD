@@ -38,9 +38,14 @@ public final class AiCampPressureChecks {
         var bundle = new JointPlanner.Bid(JointPlanner.Job.EXCHANGE, "one", 10, 0, 60, 25, 150,
                 180, 25, 1, true, 1, "home");
         var reserved = new AiAllocation.Order(AiTeamCoordinator.TeamPlan.EMPTY, bundle, 100, NOW - 15, null, null);
-        h.assertTrue(AiAllocation.exchangeStart(reserved, HARE, Map.of(), NOW) == NOW - 15
-                && AiAllocation.exchangeStart(reserved, HARE, Map.of("one", HARE), NOW) == -1,
-                "the next leg keeps the original deadline and cannot preempt the first pickup");
+        var first = new CampView(null, "one", TYPE, false, HOME, false, 0, 0, -1);
+        var third = new CampView(null, "third", TYPE, false, HOME, false, 0, 0, -1);
+        h.assertTrue(AiAllocation.exchangeLeg(null, first, Map.of(), NOW)
+                && AiAllocation.exchangeLeg(reserved, first, Map.of("one", first), NOW)
+                && AiAllocation.exchangeLeg(reserved, HARE, Map.of(), NOW)
+                && !AiAllocation.exchangeLeg(reserved, HARE, Map.of("one", first), NOW)
+                && !AiAllocation.exchangeLeg(reserved, third, Map.of(), NOW),
+                "an active exchange can only continue on the reserved point after the first pickup");
         for (var tempo : List.of(MatchTempo.CHERRY_V3, MatchTempo.CLOUDFORGE_V1)) {
             Vec3 exposed = MID.add(-28, 0, 10);
             var pressured = view(tempo, exposed, 6, 0, false, exposed.add(14, 0, 0), HARE, true);
@@ -113,7 +118,9 @@ public final class AiCampPressureChecks {
                     "no exchange without pressure");
             model.observe(distant, farTeam, NOW, Map.of());
             h.assertTrue(model.exchange(distant, opposite, farTeam.getFirst(), farTeam, NOW, -1, 10, 0) != null
-                            && model.exchange(distant, opposite, farTeam.getFirst(), farTeam, NOW, -1, 10, 2) == null,
+                            && model.exchange(distant, opposite, farTeam.getFirst(), farTeam, NOW, -1, 10, 2) == null
+                            && model.exchange(distant, opposite, farTeam.getFirst(), farTeam, NOW,
+                                    NOW - AiCampPressure.EXCHANGE_TICKS, 10, 0) == null,
                     "safe trade and missing enemy veto");
         }
     }

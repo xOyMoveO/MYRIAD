@@ -382,6 +382,8 @@ python -m unittest tools.balance.macro.test_jungle
 - `conversion` 取第 4 分钟后完整十秒区间。分别统计期初全队累计金领先至少 300 金的区间和有存活成员被分派 `PUSH` 的区间。`Progress` 后缀表示对方建筑净掉血的区间数，`Damage` 为净掉血总量。两类区间可能重叠，兵线也能造成建筑伤害。
 - `JungleLedger` 仅记录隔离 GameTest。完整坐标、刷新事实、命中和未来到账不用于线上派工、微操或训练输入。诊断参照[野区经济与连续反野](../../../docs/verification/ai-match-v1.md#野区经济与连续反野)。
 
+自然对局日志同时记录 `[ai-server-work]` 两段整服工作时间，分别覆盖前 270 个有效样本和后续。与 `matchAiPerf` 的控制器合计耗时分开解读。合成压力运行不输出实测行。统计边界见[五席性能诊断](../../../docs/verification/ai-match-v1.md#五席性能诊断)。
+
 ## 六席同角色对照
 
 [运行器](run_mirror.py)只启动导入正式地形的隔离 `ai_full_match`。默认六名 8 级素岚，困难档、固定 A 构筑、三项数值辅助 100%。可用 `--role` 和 `--tier` 选择另一组统一条件。只在测试源集里，`AiMirrorFixture` 在生成实体前把六席统一到同一个角色，准备阶段设置相同等级、技能点和等级属性。三项测试 Mixin 分别负责角色绑定、等级上限和冻结可消费余额。不会向正式游戏添加重复选角或冻结成长的入口。
