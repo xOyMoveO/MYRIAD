@@ -38,7 +38,7 @@ public final class RealmWire {
         return next;
     }
 
-    static void disconnect(ServerPlayer p) { STREAMS.remove(p); }
+    public static void disconnect(ServerPlayer p) { STREAMS.remove(p); }
 
     public static void publish(ServerPlayer player,UUID session,long tick,Hint hint) {
         if (player instanceof AiHeroPlayer) return;

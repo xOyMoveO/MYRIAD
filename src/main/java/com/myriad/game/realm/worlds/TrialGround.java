@@ -4,6 +4,7 @@ import com.myriad.game.GameManager;
 import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.realm.RealmTerrain;
+import com.myriad.game.realm.RealmRun;
 import com.myriad.game.realm.RealmTerrain.Cell;
 import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.SkyCity;
@@ -154,7 +155,10 @@ public final class TrialGround {
         return clear(floors.get(new Approach(west, site.cherry() || north)), true);
     }
 
-    public boolean install() throws IOException {
+    public boolean install() throws IOException { return install(null); }
+
+    /** When a plan owns the arena, register the exact journal before its first write. */
+    public boolean install(RealmRun owner) throws IOException {
         if (!Boolean.getBoolean("myriad.combatTests") || !site.level().getServer().isSameThread()
                 || !MatchArena.isArenaLevel(site.level())
                 || GameManager.combatTempo() != (site.cherry() ? MatchTempo.CHERRY_V3 : MatchTempo.CLOUDFORGE_V1))
@@ -163,7 +167,11 @@ public final class TrialGround {
         var center = BlockPos.containing(site.center());
         for (var p : BlockPos.betweenClosed(center.offset(-10, 0, -10), center.offset(10, 2, 10)))
             if (!site.level().isLoaded(p) || !site.level().isEmptyBlock(p)) return false;
-        return patch.install() == APPLIED;
+        return (owner == null ? patch.install() : owner.install(site.level(),patch)) == APPLIED;
+    }
+
+    public boolean cleanup(RealmRun owner) throws IOException {
+        return owner.cleanup(site.level(),List.of(patch));
     }
 
     public boolean restore() throws IOException { return patch.restore() == CLEAN; }

@@ -98,6 +98,12 @@ public final class SkyBattle {
         return frame!=null && pilots.computeIfAbsent(id,key->new SkyPilot()).tick(player,frame,now);
     }
 
+    public void disconnect(ServerPlayer player) {
+        interrupt(player);
+        impacts.remove(player.getUUID());
+        pilots.remove(player.getUUID());
+    }
+
     public void interrupt(ServerPlayer player) {
         var id=player.getUUID();
         claiming.remove(id);

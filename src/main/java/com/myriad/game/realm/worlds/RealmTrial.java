@@ -33,7 +33,6 @@ public final class RealmTrial {
         final ArrayDeque<Long> tickets = new ArrayDeque<>();
         Hint hint;
         String pending;
-        long ready;
 
         Viewer(ServerPlayer player) { this.player = player; }
 
@@ -50,8 +49,12 @@ public final class RealmTrial {
     private final long start;
     private final UUID match;
     private final Map<UUID, Faction> roster = new LinkedHashMap<>();
+    // A new connection receives a new set of tickets, never a new action allowance.
+    private final Map<UUID, Long> ready = new HashMap<>();
     private final Map<UUID, Viewer> viewers = new HashMap<>();
     private final Map<UUID, TrialPilot> pilots = new HashMap<>();
+    // A same-tick reconnect still has to pass through a scene update without its old body.
+    private final Set<UUID> departed = new HashSet<>();
     private final Set<UUID> interrupted = new HashSet<>();
     private long tick = -1;
     private boolean closed;
@@ -109,12 +112,12 @@ public final class RealmTrial {
                 || !player.level().getServer().isSameThread()) return;
         var id = player.getUUID();
         var view = trial.viewers.get(id);
-        if (view == null || view.player != player || view.pending != null || trial.tick < view.ready
+        if (view == null || view.player != player || view.pending != null || trial.tick < trial.ready.getOrDefault(id, 0L)
                 || !usable(view.hint) || tick < trial.tick - MAX_AGE || !view.tickets.contains(tick)
                 || !trial.live(player) || !CloudforgeEvents.canAct(player) || player.hurtTime > 0
                 || trial.interrupted.contains(id)) return;
         view.pending = view.hint.key();
-        view.ready = trial.tick + PRESS_INTERVAL;
+        trial.ready.put(id, trial.tick + PRESS_INTERVAL);
         // Accept at most one intent from any of the frames issued before this press.
         view.tickets.clear();
     }
@@ -123,6 +126,16 @@ public final class RealmTrial {
         if (closed || GameManager.realmTrial() != this || !live(player) || !CloudforgeEvents.canAct(player))
             return false;
         return pilots.computeIfAbsent(player.getUUID(), id -> new TrialPilot()).tick(player, this, now);
+    }
+
+    public void disconnect(ServerPlayer player) {
+        var id = player.getUUID();
+        var view = viewers.get(id);
+        if (view == null || view.player != player) return;
+        departed.add(id);
+        view.revoke();
+        viewers.remove(id);
+        pilots.remove(id);
     }
 
     public void interrupt(ServerPlayer player) {
@@ -145,7 +158,7 @@ public final class RealmTrial {
         for (var seat : roster.entrySet()) {
             var id = seat.getKey();
             var player = GameManager.get().participantPlayer(id);
-            if (!live(player)) {
+            if (departed.remove(id) || !live(player)) {
                 hide(id, player);
                 continue;
             }
@@ -177,7 +190,7 @@ public final class RealmTrial {
             var viewer = viewers.get(member.id());
             // A freshly changed action can otherwise light up while the preceding input is
             // still throttled. Only advertise a press when this seat can actually submit it.
-            if (usable(hint) && (tick < viewer.ready || member.interrupted()
+            if (usable(hint) && (tick < ready.getOrDefault(member.id(), 0L) || member.interrupted()
                     || interrupted.contains(member.id()) || !CloudforgeEvents.canAct(player)))
                 hint = new Hint(hint.key(), hint.point(), hint.remaining(), false);
             publish(viewer, hint);
@@ -218,6 +231,8 @@ public final class RealmTrial {
                     RealmWire.clear(player, site.session(), Math.max(0, tick));
             }
             viewers.clear();
+            ready.clear();
+            departed.clear();
             pilots.clear();
             interrupted.clear();
         }

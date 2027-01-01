@@ -990,6 +990,10 @@ public class GameManager {
     }
 
     public void onPlayerQuit(ServerPlayer player) {
+        // Invalidate offered frames before any reconnect, even if both hooks run in one tick.
+        com.myriad.network.RealmWire.disconnect(player);
+        if (trial!=null) trial.disconnect(player);
+        if (sky!=null && participantPlayer(player.getUUID())==player) sky.disconnect(player);
         coopEndVotes.remove(player.getUUID());
         if (phase == Phase.PLAYING && isParticipant(player.getUUID())) {
             rememberPlayerStats(player);

@@ -190,6 +190,7 @@ public final class RealmfallChecks {
                         }
                     }
                 }
+                case "lifecycle" -> RealmLifecycleChecks.run(s,cherry);
                 case "retreat" -> TrialRetreatChecks.run(s, cherry);
                 case "pilot" -> { if (cherry) SkyPilotChecks.garden(s); else SkyPilotChecks.run(s); }
                 default -> worlds(s, cherry, scope);
@@ -204,6 +205,7 @@ public final class RealmfallChecks {
             SkyPilotChecks.run(s);
         }
         TrialRetreatChecks.run(s, cherry);
+        RealmLifecycleChecks.run(s, cherry);
         worlds(s, cherry, "worlds");
     }
 
