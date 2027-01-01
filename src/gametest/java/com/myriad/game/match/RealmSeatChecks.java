@@ -62,16 +62,21 @@ final class RealmSeatChecks {
     }
 
     static void run(ArenaFixtureChecks.Suite s,boolean cherry) throws Exception {
-        new RealmSeatChecks(s).exercise(cherry);
+        new RealmSeatChecks(s).exercise(cherry,false);
     }
 
-    private void exercise(boolean cherry) throws Exception {
+    static void passage(ArenaFixtureChecks.Suite s,boolean cherry) throws Exception {
+        new RealmSeatChecks(s).exercise(cherry,true);
+    }
+
+    private void exercise(boolean cherry,boolean hall) throws Exception {
         var level=s.server.overworld();
         var gm=GameManager.get();
         var saved=s.onSend;
         var site=TrialGround.site(level,UUID.randomUUID(),cherry,false,562);
-        var machine=new MachineCity();
-        var ground=new TrialGround(s.world,site,machine);
+        String key=hall ? "gatestation" : "machinecity";
+        var scene=RealmMatchTrial.scene(key);
+        var ground=new TrialGround(s.world,site,scene);
         boolean installed=false;
         try {
             var specs=new ArrayList<MatchSeat.Spec>();
@@ -105,10 +110,11 @@ final class RealmSeatChecks {
                 saved.accept(p,packet);
             };
             s.clock(gm.getMatchStartTime()+4200);
-            trial=new RealmTrial("machinecity",machine,site,4200,gm.trialSeats());
+            trial=new RealmTrial(key,scene,site,4200,gm.trialSeats());
             gm.attachRealmTrial(trial);
             now=4199;
-            ride(site,machine);
+            if (hall) visit(site);
+            else ride(site,(MachineCity)scene);
         } finally {
             gm.attachRealmTrial(null);
             s.onSend=saved;
@@ -121,6 +127,89 @@ final class RealmSeatChecks {
                 ground.releaseAfterSave();
             }
         }
+    }
+
+    private void visit(RealmScene.Site site) {
+        var gm=GameManager.get();
+        var p=s.players.getFirst();
+        var foe=s.players.get(3);
+        var id=p.getUUID();
+        var c=site.center();
+        var entrance=c.add(0,0,-2.5);
+        var origin=gm.getMatchStartTime();
+        var match=gm.seat(id).matchId();
+        var data=PlayerDataProvider.get(p);
+        data.setCooldown("g1_tianxing_ma",67);
+        int gold=data.getGold();
+        var role=data.getCharacterId();
+        place(p,entrance);
+        place(foe,c.add(3,0,0));
+        now=4200+6100;
+        s.clock(origin+now);
+        step(1);
+        var stale=press(p,"gate.enter");
+        trial.interrupt(p);
+        step(1);
+        s.check(p.position().distanceToSqr(entrance)<.01 && trial.intents()==0,"interrupted entrance");
+        step(6);
+        s.receive(p,stale);
+        step(1);
+        s.check(trial.intents()==0,"old entrance replay");
+        press(p,"gate.enter");
+        step(5);
+        var inside=p.position();
+        s.check(inside.y==109 && !trial.allows(p,foe) && !trial.allows(foe,p)
+                && gm.trialSeats().size()==6 && gm.seat(id).matchId().equals(match),"independent hall");
+        var exit=press(p,"gate.return");
+        trial.interrupt(p);
+        step(6);
+        s.receive(p,exit);
+        step(1);
+        s.check(p.position().equals(inside) && trial.intents()==1,"interrupted exit or stale packet");
+        press(p,"gate.return");
+        step(5);
+        s.check(p.position().distanceToSqr(entrance)<.01 && data==PlayerDataProvider.get(p)
+                && data.getGold()==gold && data.getCooldown("g1_tianxing_ma")==67
+                && gm.getMatchStartTime()==origin && gm.deathsOf(id)==0,"unchanged wallet, cooldown and clock");
+        press(p,"gate.enter");
+        step(5);
+        var old=press(p,"gate.return");
+        s.clock(origin+now);
+        p.damageCooldownTime=0;
+        p.hurtServer(site.level(),p.damageSources().fall(),5000);
+        long deadline=HeroRespawnSystem.deadline(id);
+        var fountain=p.position();
+        step(1);
+        s.check(deadline>origin+now && p.isSpectator() && gm.deathsOf(id)==1 && trial.hint(id)==null
+                && trial.intents()==3,"pending exit revoked by death");
+        s.receive(p,old);
+        s.clock(deadline-1);
+        HeroRespawnSystem.tick(p);
+        trial.tick(site.level(),deadline-origin-1);
+        s.check(HeroRespawnSystem.deadline(id)==deadline && gm.deathsOf(id)==1 && trial.intents()==3,
+                "death wait preserved");
+        s.clock(deadline);
+        HeroRespawnSystem.tick(p);
+        now=deadline-origin-1;
+        step(2);
+        s.check(!HeroRespawnSystem.isWaiting(p) && !p.isSpectator() && p.position().distanceToSqr(fountain)<2
+                && p.getY()<86 && gm.seat(id).matchId().equals(match) && data.getCharacterId().equals(role),
+                "respawn stayed at fountain "+p.position()+" expected="+fountain);
+        // End a live trial with the other team still inside. Do not carry the old exit into a later match.
+        place(foe,entrance);
+        step(2);
+        press(foe,"gate.enter");
+        step(5);
+        s.check(foe.getY()==109 && trial.intents()==4,"other side arrived");
+        var last=press(foe,"gate.return");
+        gm.attachRealmTrial(null);
+        s.receive(foe,last);
+        trial.tick(site.level(),now+1);
+        s.check(foe.position().distanceToSqr(entrance)<.01 && trial.intents()==4 && gm.deathsOf(id)==1
+                && sent.get(foe.getUUID()).kind()==RealmFramePayload.Kind.CLEAR && gm.trialSeats().size()==6,
+                "evacuated once on close");
+        Myriad.LOGGER.info("[realm-passage] cherry={} two interrupted transfers, one death, respawn={}, "
+                +"pending return revoked, evacuated to entrance",site.cherry(),deadline);
     }
 
     private void ride(RealmScene.Site site,MachineCity machine) {
