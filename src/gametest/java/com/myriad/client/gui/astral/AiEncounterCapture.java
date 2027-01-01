@@ -186,8 +186,9 @@ public final class AiEncounterCapture {
     private static void skyGarden(ClientGameTestContext client,MinecraftServer server,UUID host) {
         client.waitTicks(15);
         execute(client,server,()->draft(server,host,GROUPS.getFirst()));
-        client.waitFor(mc->ClientDataHolder.phase()==GameManager.Phase.PLAYING
-                && mc.level.dimension()==MatchArena.ARENA_3V3_KEY,850);
+        var arenaKey=server.submit(()->MatchArena.arenaLevel(server).dimension());
+        client.waitFor(mc->arenaKey.isDone() && ClientDataHolder.phase()==GameManager.Phase.PLAYING
+                && mc.level.dimension()==arenaKey.join(),850);
         client.runOnClient(mc->mc.gui.setScreen(null));
         client.waitTicks(32);
         var arena=MatchArena.arenaLevel(server);
@@ -196,7 +197,8 @@ public final class AiEncounterCapture {
         var patch=new RealmTerrain(root.resolve("sky-garden.json"),arena,UUID.randomUUID(),
                 SkyGarden.FRONTLINE,garden.cells(),SkyGarden::authorized);
         execute(client,server,()->{
-            if (GameManager.combatTempo()!=MatchTempo.CHERRY_V3 || VisionSystem.brushInfos().size()!=8
+            System.out.println("[realmfall-client] Cherry arena "+arena.dimension());
+            if (arena!=server.overworld() || GameManager.combatTempo()!=MatchTempo.CHERRY_V3 || VisionSystem.brushInfos().size()!=8
                     || AiMatchRuntime.aiPlayers().size()!=5) throw new AssertionError("Invalid garden match");
             for (var c:garden.cells()) arena.getChunkAt(c.pos());
             try {
