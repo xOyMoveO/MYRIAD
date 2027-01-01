@@ -1,5 +1,7 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
@@ -17,7 +19,6 @@ import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.character.skills.yunsheng.ConvergingChorusSkill;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTerritorySafety;
@@ -35,12 +36,12 @@ public final class AiSkillPlacement {
     static final int R_B = 107;
 
     /** Live placement range depends on the owner's rank and current covenant. */
-    public static double placementRange(AiHeroPlayer player, int placementType) {
+    public static double placementRange(ServerPlayer player, int placementType) {
         var skill = FirstGroupSkills.node(PlayerDataProvider.get(player).getCharacterId(), placementType - 100);
         return skill == null || !skill.needsPoint() ? 0 : skill.pointRange(AbilityRuntime.context(player, skill));
     }
 
-    static boolean isAimAligned(AiHeroPlayer p, Vec3 target, double angle) {
+    static boolean isAimAligned(ServerPlayer p, Vec3 target, double angle) {
         Vec3 to = target.subtract(p.getEyePosition());
         return p.getLookAngle().dot(to) >= Math.cos(Math.toRadians(angle)) * to.length();
     }
@@ -68,7 +69,7 @@ public final class AiSkillPlacement {
         boolean active() { return started >= 0; }
         void reset() { started = -1; }
 
-        Resolution step(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now,
+        Resolution step(ServerPlayer player, AiObservation obs, AiActionGateway actions, long now,
                 Vec3 aim, boolean landing, boolean wall, Predicate<Vec3> safe) {
             long age = now - started;
             var data = PlayerDataProvider.get(player);

@@ -58,11 +58,7 @@ public final class CherrySmallTeamsChecks {
     private static void play(ArenaFixtureChecks.Suite suite, List<ServerPlayer> roster, boolean imported) throws Exception {
         var match = GameManager.get();
         var scout = roster.getFirst();
-        for (var p : roster) suite.lobby(p, "join", "");
-        suite.lobby(scout, "propose", "");
-        suite.check(QueueLobby.snapshot(scout).voteSeconds() == 15, "real small-team proposal");
-        suite.clock(scout.level().getGameTime() + 300);
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.enter(suite,roster);
         var order = match.queuePickOrder();
         suite.check(order.size() == roster.size() && roster.stream().allMatch(p -> order.contains(p.getUUID())),
                 "only proposed seats draft");

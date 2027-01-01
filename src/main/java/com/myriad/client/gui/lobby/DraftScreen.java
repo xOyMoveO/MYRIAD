@@ -28,6 +28,7 @@ import static com.myriad.client.gui.lobby.HeroArchiveScreen.label;
 
 /** A single shared pool. A click preselects privately, separate actions publish intent and lock. */
 public final class DraftScreen extends Screen {
+    private Button pass;
     private final HeroFilters filters = new HeroFilters();
     private final HeroJournal journal = HeroJournal.get();
     private final HeroStage stage = new HeroStage();
@@ -91,7 +92,7 @@ public final class DraftScreen extends Screen {
         page = Math.min(page, pages - 1);
         gridY = y - cell - 4;
         bar = gridY - unit - 4;
-        int btnW = (width - 2 * margin - 9) / 4;
+        int btnW = (width - 2 * margin - 12) / 5;
         action(margin, y, btnW, Component.translatable("gui.back"), false, this::onClose);
         guide = action(margin + btnW + 3, y, btnW, draft("guide"), false, () -> {
             var role = preview(LobbyClient.snapshot());
@@ -109,6 +110,9 @@ public final class DraftScreen extends Screen {
                         && (s.preselected().isBlank() || s.preselected().equals(self.shownRole()));
                 LobbyClient.send("show_pick", withdraw ? "" : s.preselected());
             }
+        });
+        pass=action(margin+(btnW+3)*4,y,btnW,RoomClient.t("pass"),false,()->{
+            if (RoomClient.canPass()) LobbyClient.send("pass","");
         });
         int filterW = Math.min(Math.round(98 * scale), width / 5);
         addRenderableWidget(filters.button(margin, bar, filterW, unit,
@@ -161,6 +165,17 @@ public final class DraftScreen extends Screen {
         var hero = preview(s);
         for (var button : skillButtons) button.update(hero);
         if (self == null) { confirm.active = show.active = guide.active = false; return; }
+        pass.active=RoomClient.canPass() && self.id().toString().equals(s.picker());
+        boolean again=RoomClient.snapshot()!=null && RoomClient.snapshot().passed();
+        var tip=RoomClient.t(pass.active?"pass":"noPass").copy().withColor(Astral.GOLD);
+        tip.append("\n").append(RoomClient.t(pass.active?"passHint":again?"passed":self.id().toString().equals(s.picker())?
+                "last":"ownTurn").copy().withColor(Astral.MUTED));
+        if (pass.active) for (var teammate:s.seats()) {
+            if (teammate.id().equals(self.id()) || !teammate.faction().equals(self.faction()) || !teammate.role().isEmpty()) continue;
+            tip.append("\n").append(RoomClient.t("nextPick",SeatMarks.display(teammate.name())).copy().withColor(Astral.JADE));
+            break;
+        }
+        pass.setTooltip(Tooltip.create(tip));
         confirm.active = canLock(s);
         boolean withdraw = !self.shownRole().isBlank() && (self.shownRole().equals(s.preselected()) || s.preselected().isBlank());
         show.active = self.role().isEmpty() && (withdraw || !s.preselected().isBlank() && owner(s, s.preselected()) == null);
@@ -353,14 +368,18 @@ public final class DraftScreen extends Screen {
             g.outline(x, y, side, row - 2, picking ? Astral.GOLD : faction.argb());
             if (role != null) CharacterPortrait.draw(g, role, x + 3, y + 3, size, locked ? 1 : .72f);
             else Astral.label(g, Component.literal("?"), x + size / 2 + 3, y + row / 2 - 1, size, scale, Astral.MUTED);
-            Component status = seat.ai() ? Component.literal(seat.aiTag()) : role == null
+            Component status = seat.ai() ? RoomScreen.aiLabel(seat.aiTag()) : role == null
                     ? Component.translatable(picking ? "screen.myriad.pick.selecting" : "screen.myriad.pick.unselected")
                     : locked ? Component.translatable(role.nameKey()) : draft("shown_tag", Component.translatable(role.nameKey()));
-            var name = Component.literal(seat.name());
-            Astral.label(g, name, tx + room / 2, y + row / 4, room, Math.min(scale, row / 24f), Astral.WHITE);
+            var name = Component.literal(seat.ai()?seat.name().replaceFirst("^\\[AI] ",""):seat.name());
+            SeatMarks.name(g,name,tx+room/2,y+row/4,room,Math.min(scale,row/24f),seat.ai()?SeatMarks.BOT:null);
             Astral.label(g, status, tx + room / 2, y + 3 * row / 4 - 2, room, Math.min(scale, row / 24f), Astral.GOLD);
-            if (mx >= x && mx < x + side && my >= y && my < y + row)
-                g.setComponentTooltipForNextFrame(font, List.of(name, status), mx, my);
+            if (mx>=x && mx<x+side && my>=y && my<y+row) {
+                var bot=seat.ai()?RoomScreen.tagBot(seat.aiTag()):null;
+                var info=status.copy().withColor(Astral.JADE);
+                if (bot!=null && !bot.assist().isDefault()) info.append(RoomScreen.breakdown(bot,false));
+                g.setComponentTooltipForNextFrame(font,List.of(name.copy().withColor(Astral.GOLD),info),mx,my);
+            }
             y += row;
         }
     }

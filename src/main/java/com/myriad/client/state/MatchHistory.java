@@ -313,6 +313,16 @@ public final class MatchHistory {
                 &&game.lives().stream().allMatch(r->r.belongsTo(owner));
     }
 
+    CompletableFuture<Boolean> containsRound(Game candidate) {
+        return CompletableFuture.supplyAsync(()->{
+            try {
+                var old=decode(folder.resolve(candidate.report().round()+".json"));
+                return old!=null && belongs(old) && old.report().round().equals(candidate.report().round())
+                        && old.sheet().equals(candidate.sheet());
+            } catch (IOException | RuntimeException invalid) { return false; }
+        },IO);
+    }
+
     public CompletableFuture<Boolean> save(Game game) {
         return CompletableFuture.supplyAsync(() -> {
             if (!belongs(game)) return false;
@@ -361,7 +371,7 @@ public final class MatchHistory {
                 if (!belongs(game)) continue;
                 var r = game.self();
                 if (!r.character().matches("[a-z0-9_]+") || !game.report().arena().matches("[a-z0-9_]+")) continue;
-                String result = game.sheet().winner().isEmpty() ? "draw" : game.victory() ? "win" : "loss";
+                String result = "interrupted".equals(game.sheet().aiSummary())?"interrupted":game.sheet().winner().isEmpty() ? "draw" : game.victory() ? "win" : "loss";
                 text.append(game.date()).append(',').append(game.report().arena()).append(',')
                         .append(game.sheet().hasAi()).append(',').append(r.character()).append(',')
                         .append(game.sheet().durationSeconds()).append(',').append(result).append(',')

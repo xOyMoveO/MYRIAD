@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.skills.cendu.MeasureTide;
 import com.myriad.character.skills.cendu.TideRange;
@@ -28,7 +30,6 @@ import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.character.skills.yike.YikeStance;
 import com.myriad.character.skills.yingxiao.ShadowDaggerSkill;
 import com.myriad.combat.MagicBullet;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiObservation.EnemyHeroView;
 import com.myriad.game.ai.engine.AiObservation.ObjectiveView;
 import java.util.Map;
@@ -38,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 public final class AiDefense {
     private AiDefense() {}
 
-    static double weapon(AiHeroPlayer player, CharacterType hero, Map<String,Integer> ranks) {
+    static double weapon(ServerPlayer player, CharacterType hero, Map<String,Integer> ranks) {
         if (hero == null) return 0;
         return switch (hero) {
             case LUOXIA -> ranks.getOrDefault("luoxia_steady_dusk", 0) > 0
@@ -73,7 +74,7 @@ public final class AiDefense {
     }
 
     // Attacks which can answer from cover. Do not count a dash, a ward, a shield or a tether to an ally.
-    static double poke(AiHeroPlayer player, String skill) {
+    static double poke(ServerPlayer player, String skill) {
         return switch (skill) {
             case "g1_yingxiao_n1" -> ShadowDaggerSkill.RANGE;
             case "g1_tianxing_n2" -> ThunderArcSkill.RANGE;

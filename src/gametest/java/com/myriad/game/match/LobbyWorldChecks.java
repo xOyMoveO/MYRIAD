@@ -286,8 +286,13 @@ public final class LobbyWorldChecks {
                     "Locked match participant reconnect keeps battlefield location and is never misrouted to lobby");
 
             // Non-participant bystander entering Training Ground and leaving returns to myriad:lobby
+            var rooms=new ArenaFixtureChecks.Suite(server);
+            MatchRoomChecks.action(rooms,bystander,com.myriad.network.RoomProtocol.Op.CREATE,-1,0,"3v3");
             check.accept(TrainingGround.enter(bystander) && TrainingGround.isTraining(bystander),
                     "Non-participant enters training ground during live match");
+            check.accept(com.myriad.game.lobby.MatchRooms.view(bystander).host(),"training retains next room host");
+            MatchRoomChecks.action(rooms,bystander,com.myriad.network.RoomProtocol.Op.LEAVE,-1,0,"");
+            check.accept(TrainingGround.isTraining(bystander),"disband preserves training session");
             check.accept(TrainingGround.leave(bystander) && LobbySystem.isInBuiltinLobby(bystander),
                     "Leaving training ground routes back to myriad:lobby");
 

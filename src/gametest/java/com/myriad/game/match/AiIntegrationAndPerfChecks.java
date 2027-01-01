@@ -1,5 +1,8 @@
 package com.myriad.game.match;
 
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -19,10 +22,8 @@ import com.myriad.game.ai.engine.AiTacticalBrain;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiBrainFactory;
 import com.myriad.game.lobby.AiLobbyConfig;
-import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.network.LobbyNetworking;
-import com.myriad.network.payload.AiLobbyActionPayload;
 import com.myriad.player.LevelSystem;
 import com.myriad.player.PlayerData;
 import com.myriad.player.PlayerDataProvider;
@@ -57,7 +58,6 @@ public final class AiIntegrationAndPerfChecks {
             suite.install();
             suite.command("myriad mod on");
             suite.command("myriad arena 3v3");
-            AiLobbyManager.setRngForTest(new Random(366L));
             AiSchedulerBudget.setTickBudgetNanos(AiSchedulerBudget.DEFAULT_TICK_BUDGET_NANOS);
             AiSchedulerBudget.resetTelemetry();
 
@@ -94,10 +94,6 @@ public final class AiIntegrationAndPerfChecks {
         } finally {
             AiSchedulerBudget.setTickBudgetNanos(AiSchedulerBudget.DEFAULT_TICK_BUDGET_NANOS);
             AiSchedulerBudget.resetTelemetry();
-            AiLobbyManager.setSoloModeOverrideForTest(null);
-            AiLobbyManager.setRouteReadyOverrideForTest(null);
-            AiLobbyManager.setRngForTest(null);
-            AiLobbyManager.clear();
             AiMatchRuntime.setFaultRecoveryTicks(AiMatchRuntime.DEFAULT_FAULT_RECOVERY_TICKS);
             AiMatchRuntime.setDefaultControllerFactory(null);
             AiMatchRuntime.cleanup(server);
@@ -142,6 +138,7 @@ public final class AiIntegrationAndPerfChecks {
         }
 
         void tick(MinecraftServer server, GameManager gm, long now, UUID[] heroes) {
+            for (var p:server.getPlayerList().getPlayers()) com.myriad.game.ai.MatchControl.allowAction(p);
             long start = System.nanoTime();
             QueueLobby.tick(server);
             gm.tick(server, now);
@@ -234,7 +231,6 @@ public final class AiIntegrationAndPerfChecks {
 
     private static LoadedBenchResult runSoloFullChainAndBenchmark(
             ArenaFixtureChecks.Suite suite, MinecraftServer server, int measureTicks) {
-        AiLobbyManager.setSoloModeOverrideForTest(true);
         ServerPlayer solo = suite.player(1);
 
         AiLobbyConfig cfg = AiLobbyConfig.defaults()
@@ -242,8 +238,7 @@ public final class AiIntegrationAndPerfChecks {
                 .setSlotDifficulty(3, AiDifficulty.HARD);
         // Keep both original combat paths alongside a sword user, the crescent weapon and a portal caster.
         for (int i = 0; i < BENCHMARK_AI.size(); i++) cfg.setSlotPinnedRole(i + 1, BENCHMARK_AI.get(i));
-        suite.check(AiLobbyManager.handle(solo, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString())),
-                "solo full-chain start accepted");
+        MatchRoomChecks.bots(suite,solo,cfg);
         GameManager gm = GameManager.get();
         long now = server.overworld().getGameTime();
         var preparation = new TickWindow(750);
@@ -319,22 +314,17 @@ public final class AiIntegrationAndPerfChecks {
     }
 
     private static void runMultiplayerFullChainAndRebuild(ArenaFixtureChecks.Suite suite, MinecraftServer server) {
-        AiLobbyManager.setSoloModeOverrideForTest(false);
         ServerPlayer p1 = suite.player(1);
         ServerPlayer p2 = suite.player(2);
         ServerPlayer p3 = suite.player(3);
 
-        AiLobbyConfig mpCfg = AiLobbyConfig.defaults()
-                .setGlobalDifficulty(AiDifficulty.NORMAL)
-                .setTeamDifficulty(false, AiDifficulty.HARD)
-                .setTeamAssist(false, new AiStatAssist(115, 110, 105));
-        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("invite_create", 0L, "manual", mpCfg.toJsonString())),
-                "multiplayer 3v3 AI invite created");
-        long token = AiLobbyManager.activeInviteToken();
-        suite.check(AiLobbyManager.handle(p2, new AiLobbyActionPayload("invite_join", token, "", "")), "p2 joined");
-        suite.check(AiLobbyManager.handle(p3, new AiLobbyActionPayload("invite_join", token, "", "")), "p3 joined");
-        suite.check(AiLobbyManager.handle(p3, new AiLobbyActionPayload("invite_switch", token, "", "")), "p3 switched to Beta (2v1 humans)");
-
+        MatchRoomChecks.action(suite,p1,Op.CREATE,0,0,"3v3");
+        MatchRoomChecks.action(suite,p2,Op.JOIN,1,0,"");
+        MatchRoomChecks.action(suite,p3,Op.JOIN,3,0,"");
+        MatchRoomChecks.action(suite,p1,Op.FILL,-1,0,"normal");
+        for (int i=4;i<6;i++) MatchRoomChecks.action(suite,p1,Op.AI,i,0,"hard,,115,110,105,105");
+        for (var p:List.of(p2,p3)) MatchRoomChecks.action(suite,p,Op.READY,1,0,"");
+        MatchRoomChecks.action(suite,p1,Op.START,0,0,"");
         long now = server.overworld().getGameTime();
         for (int i = 0; i < 320; i++) {
             now++;
@@ -408,10 +398,8 @@ public final class AiIntegrationAndPerfChecks {
         // 1. Overrun degradation drill (1ns budget).
         AiSchedulerBudget.resetTelemetry();
         AiSchedulerBudget.setTickBudgetNanos(1L);
-        AiLobbyManager.setSoloModeOverrideForTest(true);
         ServerPlayer p1 = suite.player(1);
-        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_start", 0L, "", "")),
-                "drill match started");
+        MatchRoomChecks.bots(suite,p1,AiLobbyConfig.defaults());
         GameManager gm = GameManager.get();
         long now = playDrillDraft(suite, server, p1);
         for (int i = 0; i < 15; i++) {
@@ -431,19 +419,18 @@ public final class AiIntegrationAndPerfChecks {
         final int[] recoverCalls = {0};
         AiMatchRuntime.setDefaultControllerFactory(seat -> new AiSeatController() {
             @Override
-            public void tick(AiHeroPlayer player, MatchSeat s, AiMotionController m, AiActionGateway a, long gt) {}
+            public void tick(net.minecraft.server.level.ServerPlayer player, MatchSeat s, AiMotionController m, AiActionGateway a, long gt) {}
 
             @Override
             public boolean isFaulted() { return shouldFail[0]; }
 
             @Override
-            public void onRecover(AiHeroPlayer player, MatchSeat s) {
+            public void onRecover(net.minecraft.server.level.ServerPlayer player, MatchSeat s) {
                 recoverCalls[0]++;
                 if (recoverCalls[0] >= 2) shouldFail[0] = false; // recovers silently on 2nd attempt!
             }
         });
-        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_start", 0L, "", "")),
-                "fault recovery drill match started");
+        MatchRoomChecks.bots(suite,p1,AiLobbyConfig.defaults());
         now = playDrillDraft(suite, server, p1);
         for (int i = 0; i < 60; i++) {
             now++;
@@ -458,12 +445,11 @@ public final class AiIntegrationAndPerfChecks {
         // 3. Unrecoverable fault timeout abort drill.
         AiMatchRuntime.setDefaultControllerFactory(seat -> new AiSeatController() {
             @Override
-            public void tick(AiHeroPlayer player, MatchSeat s, AiMotionController m, AiActionGateway a, long gt) {}
+            public void tick(net.minecraft.server.level.ServerPlayer player, MatchSeat s, AiMotionController m, AiActionGateway a, long gt) {}
             @Override
             public boolean isFaulted() { return true; }
         });
-        suite.check(AiLobbyManager.handle(p1, new AiLobbyActionPayload("solo_start", 0L, "", "")),
-                "unrecoverable abort drill match started");
+        MatchRoomChecks.bots(suite,p1,AiLobbyConfig.defaults());
         now = playDrillDraft(suite, server, p1);
         for (int i = 0; i < 210; i++) {
             now++;

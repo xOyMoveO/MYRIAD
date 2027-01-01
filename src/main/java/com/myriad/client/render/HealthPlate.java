@@ -234,7 +234,15 @@ final class HealthPlate {
             return;
         }
         if (!number.isEmpty()) g.centeredText(font,number,0,boss ? 1 : -12,white);
-        if (!name.isEmpty()) g.centeredText(font,name,0,number.isEmpty() || boss ? -12 : -22,white);
+        if (!name.isEmpty()) {
+            int ty=number.isEmpty() || boss?-12:-22;
+            boolean automated=com.myriad.client.gui.lobby.SeatMarks.automated(e.playerId());
+            if (automated) {
+                name=com.myriad.client.gui.lobby.SeatMarks.display(name);
+                com.myriad.client.gui.lobby.SeatMarks.BOT.draw(g,font.width(name)/2-3,ty);
+            }
+            g.centeredText(font,name,automated?-6:0,ty,white);
+        }
     }
 
     /** Stone battlements and a glass bevel. Keep both map glyphs outside the health scale. */

@@ -295,63 +295,24 @@ public final class MatchAdminCommands {
     public static LiteralArgumentBuilder<CommandSourceStack> buildAiCommand() {
         return Commands.literal("ai")
                 .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR))
-                .then(Commands.literal("spectate")
-                        .executes(ctx -> startSixAiSpectate(ctx.getSource(), "hard"))
-                        .then(Commands.argument("difficulty", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(List.of("easy", "normal", "hard"), builder))
-                                .executes(ctx -> startSixAiSpectate(ctx.getSource(), StringArgumentType.getString(ctx, "difficulty")))))
                 .then(Commands.literal("report")
                         .executes(ctx -> reportAiTelemetry(ctx.getSource())));
     }
 
-    private static int startSixAiSpectate(CommandSourceStack source, String difficultyId) {
-        var server = source.getServer();
-        com.myriad.game.ai.AiDifficulty diff = com.myriad.game.ai.AiDifficulty.byId(difficultyId);
-        if (!ModState.isEnabled()) {
-            ModState.setEnabled(true, server);
-            PlayerDataProvider.broadcastModState(server);
-        }
-        if (MatchArena.active() != MatchArena.Mode.DUEL) {
-            var err = MatchArena.selectError(server, "3v3");
-            if (err != null) {
-                source.sendFailure(err);
-                return 0;
-            }
-        }
-        GameManager gm = GameManager.get();
-        if (gm == null) {
-            source.sendFailure(Component.translatable("message.myriad.no_game"));
-            return 0;
-        }
-        if (gm.getPhase() != GameManager.Phase.WAITING) {
-            gm.resetToLobby(server, false);
-        }
-        QueueLobby.reset(server);
-
-        com.myriad.game.ai.AiMatchTelemetry.setFileExportEnabled(true);
-        List<com.myriad.game.ai.MatchSeat.Spec> specs = List.of(
-                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.GUARDIAN, diff, com.myriad.game.ai.AiStatAssist.NONE, "chixiao"),
-                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.GUARDIAN, diff, com.myriad.game.ai.AiStatAssist.NONE, "hanze"),
-                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.GUARDIAN, diff, com.myriad.game.ai.AiStatAssist.NONE, "qingluo"),
-                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.DESTRUCTION, diff, com.myriad.game.ai.AiStatAssist.NONE, "fenjue"),
-                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.DESTRUCTION, diff, com.myriad.game.ai.AiStatAssist.NONE, "luoxia"),
-                com.myriad.game.ai.MatchSeat.Spec.ai(Faction.DESTRUCTION, diff, com.myriad.game.ai.AiStatAssist.NONE, "tianxing"));
-
-        if (!gm.startSeatedMatch(server, List.of(), specs)) {
-            source.sendFailure(Component.literal("无法开启 6-AI 3v3 对局（请确认 3v3 场地与模组状态就绪）"));
-            return 0;
-        }
-
-        for (ServerPlayer viewer : RealmSession.onlineParticipants(server)) {
-            if (source.getEntity() instanceof ServerPlayer requester && requester != viewer) continue;
-            MatchSpectators.enterExhibition(viewer);
-        }
-
-        Path dir = com.myriad.game.ai.AiMatchTelemetry.resolveTelemetryDir(server);
-        source.sendSuccess(() -> Component.literal(
-                "已开启 6-AI 3v3 旁观对局（难度=" + diff.id()
-                        + "，守护：赤霄/寒泽/青萝 vs 毁灭：焚诀/落霞/天刑），全局详细数据将自动记录至 " + dir), true);
-        return 1;
+    public static LiteralArgumentBuilder<CommandSourceStack> buildRoomCommand() {
+        return Commands.literal("room")
+                .requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
+                        || com.myriad.game.lobby.MatchRooms.admin(src.getPlayer()))
+                .then(Commands.argument("action", StringArgumentType.greedyString())
+                        .suggests((ctx,b) -> SharedSuggestionProvider.suggest(List.of("status","open","restrict",
+                                "allow","deny","grant","revoke","appoint","kick","end","close"),b))
+                        .executes(ctx -> {
+                            var src=ctx.getSource();
+                            String result=com.myriad.game.lobby.MatchRooms.manage(src.getServer(),src.getTextName(),
+                                    StringArgumentType.getString(ctx,"action"));
+                            src.sendSuccess(()->Component.literal(result.isEmpty()?"OK":result),true);
+                            return result.isEmpty()?1:0;
+                        }));
     }
 
     private static int reportAiTelemetry(CommandSourceStack source) {

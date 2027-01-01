@@ -337,7 +337,7 @@
   "keheng_yimiao": [{"values": [[35, 30, 25], [40, 35, 30]]}, {"values": [[0.5], [6]]}],
   "keheng_zhongke": [{"values": [[0.8]]}, {"values": [[14]]}],
   "luoxia_chase_dusk": [{"values": [[3, 3, 4, 4, 5], [4]]}, {"values": [[5, 10, 15, 20, 25]]}],
-  "luoxia_steady_dusk": [{"values": [[26]]}, {"values": [[50, 53, 56, 59, 62]]}],
+  "luoxia_steady_dusk": [{"values": [[22]]}, {"values": [[50, 53, 56, 59, 62]]}],
   "luoxia_dusk_mark": [{"values": [[4]]}, {"damage": 1}],
   "luoxia_slant_step": [{"values": [[4.5]]}, {"values": [[12, 14.5, 17, 19.5, 22], [2]]}],
   "luoxia_feather_burst": [{"values":[[19],[0.25]]},{"damage":0}],

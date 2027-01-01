@@ -66,8 +66,9 @@ public final class VersusCard {
                 g.fill(x + 1, top + 1, x + w - 1, top + h - 1, 0xFF081629);
                 int size = Math.min(w - 6, h - 27);
                 CharacterPortrait.draw(g, CharacterType.byId(seat.role()), x + (w - size) / 2, top + 3, size, 1);
-                g.centeredText(font, font.plainSubstrByWidth(seat.name(), w - 4), x + w / 2, top + h - 23, Astral.WHITE);
-                String role = seat.ai() ? seat.aiTag() : Component.translatable("character.myriad." + seat.role()).getString();
+                SeatMarks.name(g,Component.literal(SeatMarks.display(seat.name())),x+w/2,top+h-19,w-4,1,
+                        seat.ai()?SeatMarks.BOT:null);
+                String role = seat.ai() ? RoomScreen.aiLabel(seat.aiTag()).getString() : Component.translatable("character.myriad." + seat.role()).getString();
                 g.centeredText(font, font.plainSubstrByWidth(role, w - 4), x + w / 2, top + h - 12, Astral.GOLD);
                 x += w + 2;
             }

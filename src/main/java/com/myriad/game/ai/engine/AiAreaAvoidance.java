@@ -1,8 +1,9 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiNavigator.NavCommand;
 import net.minecraft.world.phys.Vec3;
@@ -22,7 +23,7 @@ final class AiAreaAvoidance {
     void reset() { previous = Vec3.ZERO; }
 
     /** Null leaves the ordinary movement (including role-specific keys) untouched. */
-    NavCommand steer(AiHeroPlayer player, AiObservation obs, MoveInput requested,
+    NavCommand steer(ServerPlayer player, AiObservation obs, MoveInput requested,
             AiNavigator navigator, AiDifficulty tier, long now) {
         var self = obs.self();
         if (obs.dangerZones().isEmpty() || self.stunned() || self.rooted() || self.dashing()) {

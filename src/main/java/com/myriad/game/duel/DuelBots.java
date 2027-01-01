@@ -28,26 +28,36 @@ import net.minecraft.server.level.ServerPlayer;
 public final class DuelBots {
     private DuelBots() {}
 
-    public static ServerPlayer create(MinecraftServer server, int difficulty, int damage, int durability) {
-        var level = DuelArena.level(server);
-        var match = Duels.matchId();
-        if (level == null || match == null || AiMatchRuntime.hasSeats()) {
-            throw new IllegalStateException("Duel requires an available arena and AI runtime");
+    static ServerPlayer[] create(MinecraftServer server, DuelLobby.Ticket ticket) {
+        var level=DuelArena.level(server);
+        var match=Duels.matchId();
+        ServerPlayer[] players=new ServerPlayer[2];
+        var roster=new java.util.ArrayList<MatchSeat>();
+        var reserved=new java.util.HashSet<java.util.UUID>();
+        for (int i=0;i<2;i++) {
+            var ai=ticket.bot(i);
+            var side=i==0?Faction.GUARDIAN:Faction.DESTRUCTION;
+            if (ai==null) {
+                var id=i==0?ticket.first():ticket.second();
+                var p=players[i]=server.getPlayerList().getPlayer(id);
+                if (p==null || !reserved.add(id)) throw new IllegalArgumentException("Invalid opponent");
+                roster.add(new MatchSeat(match,i,ParticipantType.HUMAN,id,p.getGameProfile().name(),
+                        p.getName().getString(),side,"",null,AiStatAssist.NONE));
+            } else {
+                var id=AiMatchRuntime.generateUniqueAiUuid(server,reserved);
+                reserved.add(id);
+                roster.add(new MatchSeat(match,i,ParticipantType.AI,id,AiMatchRuntime.uniqueAiProfileName(match,i),
+                        AiMatchRuntime.unlockedAiDisplayName(i+1),side,"",AiDifficulty.values()[ai.difficulty()],
+                        new AiStatAssist(ai.damage(),ai.durability(),100)));
+            }
         }
-        var player = Duels.players().getFirst();
-        var user = new MatchSeat(match, 0, ParticipantType.HUMAN, player.getUUID(),
-                player.getGameProfile().name(), player.getName().getString(), Faction.GUARDIAN,
-                "", null, AiStatAssist.NONE);
-        var id = AiMatchRuntime.generateUniqueAiUuid(server, Set.of(player.getUUID()));
-        var seat = new MatchSeat(match, 1, ParticipantType.AI, id,
-                AiMatchRuntime.uniqueAiProfileName(match, 1), AiMatchRuntime.unlockedAiDisplayName(1),
-                Faction.DESTRUCTION, "", AiDifficulty.values()[difficulty],
-                new AiStatAssist(damage, durability, 100));
-        AiMatchRuntime.registerSeats(match, List.of(user, seat));
+        if (players[0]!=null && players[1]!=null) return players;
+        if (level==null || AiMatchRuntime.hasSeats()) throw new IllegalStateException("Arena occupied");
+        AiMatchRuntime.registerSeats(match,roster);
         try {
-            // No role, controller, or opponent information is published before both locks.
-            AiMatchRuntime.setController(id, AiSeatController.IDLE);
-            return AiMatchRuntime.spawnAiHeroes(server, level, null, DuelArena.spawn(false)).getFirst();
+            for (var seat:roster) if (seat.isAi()) AiMatchRuntime.setController(seat.playerId(),AiSeatController.IDLE);
+            for (var ai:AiMatchRuntime.spawnAiHeroes(server,level,null,DuelArena.spawn(false))) players[ai.seatIndex()]=ai;
+            return players;
         } catch (RuntimeException failure) {
             AiMatchRuntime.cleanup(server);
             throw failure;
@@ -59,7 +69,7 @@ public final class DuelBots {
         var ai = (AiHeroPlayer) bot;
         var id = ai.getUUID();
         var previous = AiMatchRuntime.controller(id);
-        var user = AiMatchRuntime.humanSeats().getFirst();
+        var user = AiMatchRuntime.seats().get(1-ai.seatIndex());
         AiMatchRuntime.onSeatLocked(user.playerId(), opponent);
         AiMatchRuntime.onSeatLocked(id, hero);
         var seat = currentSide(ai);

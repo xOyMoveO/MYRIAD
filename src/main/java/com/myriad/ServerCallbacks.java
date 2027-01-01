@@ -72,6 +72,7 @@ public final class ServerCallbacks {
             if (!preserve) SkillChargeSystem.logout(player);
         });
         ServerEntityEvents.ENTITY_LOAD.register(DuelCombat::track);
+        ServerEntityEvents.ENTITY_LOAD.register(com.myriad.game.ai.MatchControl::trackLaunch);
         ServerPlayerEvents.COPY_FROM.register((original,player,alive) -> PlayerLifecycleSystem.onPlayerClone(original,player));
         ServerEntityEvents.ALLOW_LOAD.register(com.myriad.game.ModEntityTracker::allowLoad);
         ServerEntityEvents.ENTITY_LOAD.register(com.myriad.player.RetiredRuneCleanup::onJoin);

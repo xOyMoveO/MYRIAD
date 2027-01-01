@@ -314,7 +314,7 @@ public final class TeamSignals {
     public record MapOrder(long version, long serial, UUID sender, int kind, double x, double z, long until) {}
 
     /** A separate human-intent channel, never a world point, aim target, reply or status. */
-    public static List<MapOrder> ordersFor(com.myriad.game.ai.AiHeroPlayer player) {
+    public static List<MapOrder> ordersFor(ServerPlayer player) {
         if (ACTIVE.isEmpty() || !com.myriad.game.arena.MapSight.enabled() || Boolean.getBoolean("myriad.disableMapAI")
                 || com.myriad.character.skills.jie.JieState.isolated(player)) return List.of();
         long version = TacticalMap.versionFor(player);

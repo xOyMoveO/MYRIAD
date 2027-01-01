@@ -1,6 +1,14 @@
 package com.myriad.game.duel;
 
+import com.myriad.game.match.MatchRoomChecks;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.myriad.Myriad;
+import com.myriad.character.skills.huzuo.TwinChecks;
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.network.RoomProtocol.Op;
 import com.myriad.combat.CombatImpactFeedback;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.GameManager;
@@ -75,6 +83,8 @@ public final class DuelPursuitChecks {
                     exercise.beacon();
                     Duels.abort(server);
                     exercise.brush();
+                    Duels.abort(server);
+                    exercise.relay();
                 } finally {
                     Duels.abort(server);
                     if (exercise.match != null) DuelReport.ack(exercise.human, exercise.match.toString());
@@ -102,8 +112,7 @@ public final class DuelPursuitChecks {
     private void play() {
         send("refresh");
         suite.check(view != null && view.phase().equals("LOBBY"), "duel entry available");
-        send("ai:fenjue:1:100:100");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.duel(suite,human,null,"fenjue",false);
         match = Duels.matchId();
         suite.check(match != null && view.phase().equals("PICK") && view.rival().hero().isEmpty(),
                 "named challenge starts only after arbitration with private locks");
@@ -163,8 +172,7 @@ public final class DuelPursuitChecks {
         DuelReport.ack(human, match.toString());
         report = null;
         send("refresh");
-        send("ai:yunsheng:1:100:100");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.duel(suite,human,null,"yunsheng",false);
         match = Duels.matchId();
         suite.check(match != null, "Yunsheng duel starts");
         var ai = AiMatchRuntime.aiPlayers().getFirst();
@@ -194,20 +202,51 @@ public final class DuelPursuitChecks {
         throw new AssertionError("The lone support must receive the actual beacon shield");
     }
 
-    /** Script contact and its loss. The bot turns, scouts and exits via normal player controls. */
-    private void brush() {
+    private AiHeroPlayer challenge(String hero, String opponent) {
         send("refresh");
-        send("ai:hanze:2:100:100");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.action(suite, human, Op.CREATE, 0, 0, "1v1");
+        MatchRoomChecks.action(suite, human, Op.AI, 1, 0, "hard," + hero + ",100,100,100,100");
+        MatchRoomChecks.action(suite, human, Op.START, 0, 0, "");
         match = Duels.matchId();
-        suite.check(match != null, "Hanze brush challenge starts");
+        suite.check(match != null, hero + " challenge starts");
         var ai = AiMatchRuntime.aiPlayers().getFirst();
-        send("pick:luoxia");
+        send("pick:" + opponent);
         send("lock");
         step(ai);
         send("ready");
         for (int i = 0; i < 100 && !Duels.fighting(); i++) step(ai);
-        suite.check(Duels.fighting(), "Brush challenge reaches combat");
+        suite.check(Duels.fighting() && AiMatchRuntime.seat(ai.getUUID()).difficulty() == AiDifficulty.HARD
+                        && view.rival().hero().equals(hero), hero + " reaches combat on hard");
+        return ai;
+    }
+
+    /** No forced focus, positions, damage or aim. The stationary rival can still be pulled. */
+    private void relay() {
+        var ai = challenge("huzuo", "chixiao");
+        var marks = new java.util.IdentityHashMap<Object, Long>();
+        int swaps = 0, relays = 0, orders = 0, firstHit = -1, start = GameManager.get().heroDamageOf(ai.getUUID());
+        boolean wei = false, moving = false;
+        int tick = 0;
+        for (; tick < 1000 && Duels.fighting(); tick++) {
+            step(ai);
+            if (firstHit < 0 && GameManager.get().heroDamageOf(ai.getUUID()) > start) firstHit = tick + 1;
+            var t = TwinControls.read(ai);
+            if (t == null || t.solo()) continue;
+            if (t.wei() != wei) swaps++;
+            if (!moving && t.positioning()) orders++;
+            relays += TwinChecks.newRelays(ai, marks);
+            wei = t.wei();
+            moving = t.positioning();
+        }
+        Myriad.LOGGER.info("[duel-relay] ticks={} firstHit={} damage={} orders={} swaps={} relays={} ended={}",
+                tick, firstHit, GameManager.get().heroDamageOf(ai.getUUID()) - start, orders, swaps, relays,
+                !Duels.fighting());
+        suite.check(firstHit > 0 && swaps > 0 && relays > 0, "Unassisted hard relay from the opposite gate");
+    }
+
+    /** Script contact and its loss. The bot turns, scouts and exits via normal player controls. */
+    private void brush() {
+        var ai = challenge("hanze", "luoxia");
         var center = DuelArena.center();
         var brain = (AiTacticalBrain) AiMatchRuntime.controller(ai.getUUID());
         var side = AiMatchRuntime.seat(ai.getUUID()).faction();

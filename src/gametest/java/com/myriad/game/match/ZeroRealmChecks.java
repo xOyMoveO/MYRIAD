@@ -2,6 +2,8 @@ package com.myriad.game.match;
 
 import com.mojang.authlib.GameProfile;
 import com.myriad.game.GameManager;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.*;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ModState;
 import com.myriad.game.VanillaSession;
@@ -193,15 +195,21 @@ public final class ZeroRealmChecks {
                             && outside.equals(playerB.position()) && speed.getBaseValue() == .123,
                     "Repeated activation leaves unjoined players at their location with their attributes");
             var before = playerA.gameMode.getGameModeForPlayer();
+            boolean retired=false;
+            try { dispatcher.execute("myriad ai spectate",console); }
+            catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) { retired=true; }
+            check.accept(retired && !MatchRooms.waiting() && GameManager.get().getPhase()==GameManager.Phase.WAITING,
+                    "retired command cannot reset or start an exhibition");
+            MatchRooms.manage(server,"fixture","grant "+playerA.getUUID());
             playerA.rejectSpectatorTravel = true;
-            check.accept(dispatcher.execute("myriad ai spectate", console) == 1
+            check.accept(!exhibition(playerA)
                             && playerA.gameMode.getGameModeForPlayer() == before && LobbyMap.isLobby(playerA.level())
                             && !com.myriad.game.lobby.MatchSpectators.watching(playerA),
                     "Rejected spectator teleport rolls back mode and watcher marker");
             playerA.rejectSpectatorTravel = false;
             GameManager.get().resetToLobby(server, true);
             for (var source : List.of(console, console.withEntity(playerA))) {
-                check.accept(dispatcher.execute("myriad ai spectate", source) == 1
+                check.accept(exhibition(playerA)
                                 && playerA.isSpectator() && com.myriad.game.lobby.MatchSpectators.watching(playerA)
                                 && playerA.level() == arena3v3 && playerB.level() == overworld
                                 && outside.equals(playerB.position()) && speed.getBaseValue() == .123,
@@ -384,6 +392,17 @@ public final class ZeroRealmChecks {
             QueueLobby.reset(server);
             ModState.setEnabled(false);
         }
+    }
+
+    private static long roomId;
+    private static boolean exhibition(ServerPlayer host) {
+        if (!MatchRooms.waiting()) {
+            MatchRooms.handle(host,new RoomRequest(++roomId,0,0,Op.HOST,0,0,"3v3"));
+            var v=MatchRooms.view(host);
+            MatchRooms.handle(host,new RoomRequest(++roomId,v.room(),v.revision(),Op.FILL,-1,0,"hard"));
+        }
+        var v=MatchRooms.view(host);
+        return MatchRooms.handle(host,new RoomRequest(++roomId,v.room(),v.revision(),Op.START,0,0,"")).isEmpty();
     }
 
     private static void placePlatform(ServerLevel level, int x, int y, int z) {

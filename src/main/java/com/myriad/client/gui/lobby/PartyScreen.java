@@ -77,8 +77,7 @@ public final class PartyScreen extends PanelScreen {
                 else { LobbyClient.invite(info.getProfile().id()); message = ""; }
             });
         } else {
-            action(x + 9, y + 30, w - 18, me.ready() ? "unready" : "ready", !queued,
-                    () -> LobbyClient.send("party_ready", me.ready() ? "off" : "on"));
+            place("room",ui.button(x+9,y+30,w-18,18,RoomClient.main(),Kind.SECONDARY,RoomClient::open));
         }
         if (me != null) {
             if (me.leader()) for (int i = 0; i < state.members().size(); i++) {
@@ -135,7 +134,7 @@ public final class PartyScreen extends PanelScreen {
         int cy = y + 54;
         for (var m : state.members()) {
             CharacterPortrait.draw(g, CharacterType.byId(m.showcase()), x + 9, cy, row - 2, 1);
-            var line = label("member", m.name(), label(m.leader() ? "leader" : m.ready() ? "prepared" : "pending"));
+            var line = label("member", m.name(), m.leader()?label("leader"):RoomClient.t("member"));
             Astral.label(g, line, x + row + 10 + (w - 130 - row) / 2, cy + 9, w - 130 - row, 1, Astral.WHITE);
             cy += row;
         }

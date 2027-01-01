@@ -1,5 +1,8 @@
 package com.myriad.game.match;
 
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.myriad.Myriad;
@@ -31,10 +34,8 @@ import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.AiLobbyConfig;
-import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.signal.TeamSignalKind;
 import com.myriad.game.signal.TeamSignals;
-import com.myriad.network.payload.AiLobbyActionPayload;
 import com.myriad.network.payload.TeamSignalRequest;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
@@ -137,14 +138,12 @@ public final class AiFrontlineChecks {
         suite.command("myriad mod on");
         suite.command("myriad arena 3v3");
         AiMapFixture.verify(suite, System.getProperty("myriad.aiMapRun", ""), System.getProperty("myriad.aiScenario"));
-        AiLobbyManager.setSoloModeOverrideForTest(true);
-        AiLobbyManager.setRngForTest(new Random(71));
         AiMatchRuntime.setDefaultControllerFactory(AiFrontlineChecks::controller);
         var cfg = AiLobbyConfig.defaults().setGlobalDifficulty(AiDifficulty.HARD)
                 .setSlotPinnedRole(1, "chixiao").setSlotPinnedRole(2, "rivet").setSlotDifficulty(2, AiDifficulty.NORMAL)
                 .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotDifficulty(4, AiDifficulty.NORMAL)
                 .setSlotPinnedRole(5, "qinuo");
-        suite.receive(human, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString()));
+        MatchRoomChecks.bots(suite,human,cfg);
         suite.check(gm.getPhase() == GameManager.Phase.PICKING && gm.factionOf(human) == Faction.GUARDIAN, "solo draft");
         var points = MonsterManager.spawnPointInfos();
         var island = points.stream().filter(p -> p.typeId().equals(MonsterType.CHERRY_RIFT_CRAB.getId()))
@@ -731,8 +730,6 @@ public final class AiFrontlineChecks {
 
     private void cleanup() {
         if (passage != null) passage.reopen(level);
-        AiLobbyManager.setRngForTest(null);
-        AiLobbyManager.setSoloModeOverrideForTest(null);
         AiMatchRuntime.setDefaultControllerFactory(null);
         gm.resetToLobby(suite.server, false);
         suite.removePlayers();

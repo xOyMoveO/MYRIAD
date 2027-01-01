@@ -22,7 +22,7 @@ python tools/mcpfabric/dev-session.py cmd "execute as MyriadPilot at @s run myri
 python tools/mcpfabric/dev-session.py shot --out outputs/dev-session/preview.png
 python tools/mcpfabric/dev-session.py down
 
-# 2) 真实双端联机（独立服 + pilot + observer）：排队、1v1 开局并快进至第 3 波兵线
+# 2) 真实双端联机（独立服 + pilot + observer）：在 3v3 地图每边一席建房、开局并快进至第 3 波兵线
 python tools/mcpfabric/dev-session.py up --mode duo --arena 3v3
 python tools/mcpfabric/dev-session.py start-match --wave 3
 python tools/mcpfabric/dev-session.py cmd "tp MyriadPilot 336 64 82 180 0"
@@ -110,7 +110,7 @@ python tools/mcpfabric/dev-session.py down
 python tools/mcpfabric/dev-session.py status --passive
 ```
 
-`capture-match` 只连接当前检出的回环合成服，验证场地清单和坐标后，通过 H 面板发起 1v1，走过少人提议、两次选角、五秒开场和五秒泉水备战。检查服务端阶段时间戳、快捷界枢自动打开和重开、学技能及购属性回执，尝试按键移动、施法和越界传送。传送前后均回读服务器坐标，核对己方泉水范围与位移，避免把解锁时客户端落地的高度差当作越界。重复使用合成场地时沿用场地清单中的端口。开战后通过服务端 `damage` 指令依次对合成地图的两座敌塔及水晶施加伤害，核对真实胜负判定、五秒冻结和返厅结果页。此触发方式只验证结局流程，完整对局和人机平衡另行验收。加 `--party` 可在结算后继续验证真实邀请、接受、成员准备、队长排队、同组不能互拆成 1v1 和单方离队后的顺位。若测试中断后双方仍在战斗，`capture-match --ending-only` 可单独重测结局。
+`capture-match` 只连接当前检出的回环合成服，验证场地清单和坐标后，通过 H 面板创建 3v3 房间，调整到每边一席，另一端加入准备，房主开始，走过两次选角、五秒开场和五秒泉水备战。检查服务端阶段时间戳、快捷界枢自动打开和重开、学技能及购属性回执，尝试按键移动、施法和越界传送。传送前后均回读服务器坐标，核对己方泉水范围与位移，避免把解锁时客户端落地的高度差当作越界。重复使用合成场地时沿用场地清单中的端口。开战后通过服务端 `damage` 指令依次对合成地图的两座敌塔及水晶施加伤害，核对真实胜负判定、五秒冻结和返厅结果页。此触发方式只验证结局流程，完整对局和人机平衡另行验收。加 `--party` 可在结算后继续验证真实邀请、接受、队长整队建房、同侧入座、准备、单人退出与解散。若测试中断后双方仍在战斗，`capture-match --ending-only` 可单独重测结局。
 
 可选用 `MYRIAD_INTERFACE_FINISH=1 python tools/mcpfabric/dev-session.py check` 单独采集主题强调色、撤销、宽窄布局入口和合成战报对比与事件详情。该检查使用隔离客户端，未进入正式对局。随后在上述独立双端场地执行 `MYRIAD_INTERFACE_FINISH=1 python tools/mcpfabric/dev-session.py capture-match --party`，增加战斗暂停和恢复、组队后分别打开设置和图鉴、跨页顺位及状态条退排检查。结束后照常执行 `down` 和 `status`。
 
@@ -166,7 +166,7 @@ Windows 优先读取现有 Loom 资源，再查用户共享库和 `%APPDATA%\.mi
 - `pilot` 与 `observer` 的 `worldIdKey` 各自独立随机，同一台 `127.0.0.1:25643` 在两端对应的 `mp:*` 哈希不同，必须分别查询。
 - 原版多人服务器列表界面默认被 MCPFabric 拦截（`ui_refused`），应预先通过 `prepare-fabric-client.py` 写入未隐藏的 `servers.dat` 后调用 `session.join`。
 - 多人服客户端调用 `command.run` 会返回 `no_server`；联机服务端命令需通过回环 RCON（`dev-session.py cmd`）或服务端控制台发送。
-- 2 客户端的 `start-match` 少人开局提议仅适用于 `3v3`（6 人局容量）；`5v5` 满员局需 10 名玩家。
+- 双客户端的 `start-match` 使用 `3v3` 每边一席的房间。5v5 仅保留合成服回归入口。
 
 ## 架构与手工启动入口
 

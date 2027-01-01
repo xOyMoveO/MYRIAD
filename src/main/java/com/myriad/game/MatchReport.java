@@ -5,6 +5,8 @@ import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.network.NetworkSetup.MatchResultsPayload;
 import com.myriad.network.Packets;
+import com.myriad.game.ai.MatchControl;
+import com.myriad.network.payload.MatchReportPayload.Contribution;
 import com.myriad.network.payload.MatchReportPayload;
 import com.myriad.network.payload.MatchReportPayload.Event;
 import com.myriad.network.payload.MatchReportPayload.Kind;
@@ -32,13 +34,22 @@ public final class MatchReport {
     private static final class Stats {
         double healing, shielding, building, skills, basics;
         int controls, camps, casts;
+        int botKills, botDeaths, botAssists, botGold;
+        double botDamage, botTaken, botHealing;
+        // One credit per opponent's current life. Preserve the launch controller until death.
+        final Map<UUID,Boolean> contacts = new HashMap<>();
+
+        Contribution contribution() {
+            return new Contribution(botKills, botDeaths, botAssists, botGold, (int)Math.round(botDamage),
+                    (int)Math.round(botTaken), (int)Math.round(botHealing));
+        }
         List<Sample> samples = new ArrayList<>();
 
         Seat seat(UUID id, boolean known, List<String> honors) {
             if (!known) return new Seat(id, -1, -1, -1, -1, -1, -1, -1, -1, List.of(), List.of());
             return new Seat(id, (int)Math.round(healing), (int)Math.round(shielding), controls,
                     (int)Math.round(building), camps, casts, (int)Math.round(skills), (int)Math.round(basics),
-                    samples, honors);
+                    samples, honors, MatchControl.tag(id,true).isEmpty()?null:contribution());
         }
     }
     private record Entry(int second, Kind kind, UUID actor, UUID victim, List<UUID> helpers,
@@ -59,6 +70,7 @@ public final class MatchReport {
     private int sheetHash;
 
     public static void register() {
+        ReportOutbox.register();
         PayloadTypeRegistry.clientboundPlay().register(MatchReportPayload.TYPE, MatchReportPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Praise.TYPE, Praise.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Praise.TYPE, Praise.CODEC);
@@ -97,7 +109,23 @@ public final class MatchReport {
         }
     }
 
+    public void hit(ServerPlayer actor, ServerPlayer target, float amount, net.minecraft.world.entity.Entity direct) {
+        if (!recording()) return;
+        boolean bot=MatchControl.origin(actor,direct);
+        of(target.getUUID()).contacts.put(actor.getUUID(),bot);
+        if (bot) of(actor.getUUID()).botDamage+=amount;
+    }
+
+    public void taken(UUID id,float amount) {
+        if (recording() && MatchControl.taken(id)) of(id).botTaken+=amount;
+    }
+
+    public void earned(UUID id,int gold) {
+        if (recording() && MatchControl.taken(id)) of(id).botGold+=gold;
+    }
+
     public void healed(UUID id, float actual) {
+        if (recording() && MatchControl.taken(id) && Float.isFinite(actual) && actual>0) of(id).botHealing+=actual;
         if (recording() && Float.isFinite(actual) && actual > 0) of(id).healing += actual;
     }
     public void shielded(UUID id, float actual) {
@@ -150,6 +178,11 @@ public final class MatchReport {
 
     public void death(ServerPlayer victim, UUID killer, List<UUID> helpers) {
         if (!recording()) return;
+        var target=of(victim.getUUID());
+        if (MatchControl.taken(victim.getUUID())) target.botDeaths++;
+        if (killer!=null && target.contacts.getOrDefault(killer,MatchControl.taken(killer))) of(killer).botKills++;
+        for (UUID id:helpers) if (target.contacts.getOrDefault(id,MatchControl.taken(id))) of(id).botAssists++;
+        target.contacts.clear();
         Kind kind = killer == null ? Kind.DEATH : firstBlood ? Kind.KILL : Kind.FIRST;
         firstBlood |= killer != null;
         add(victim, kind, killer, victim.getUUID(), helpers, AbilityRuntime.sourceSkill(), -1);
@@ -172,12 +205,13 @@ public final class MatchReport {
         sheetHash = results.hashCode();
         var rows = roster.stream().map(id -> of(id).seat(id, known, List.of())).toList();
         var awards = MatchHonors.evaluate(results, rows);
-        grades = awards.stream().map(MatchHonors.Award::grade).toList();
+        boolean interrupted=results.aiSummary().equals("interrupted");
+        grades = interrupted?java.util.Collections.nCopies(roster.size(),""):awards.stream().map(MatchHonors.Award::grade).toList();
         var frozen = new ArrayList<Seat>();
         for (int i = 0; i < roster.size(); i++) {
             UUID id = roster.get(i);
             if (!results.entries().get(i).ai()) humans.add(id);
-            frozen.add(of(id).seat(id, known, awards.get(i).titles()));
+            frozen.add(of(id).seat(id, known, interrupted?List.of():awards.get(i).titles()));
         }
         seats = List.copyOf(frozen);
         var log = new ArrayList<Event>();

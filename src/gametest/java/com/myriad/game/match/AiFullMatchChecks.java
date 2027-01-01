@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiDifficulty;
@@ -236,14 +237,15 @@ public final class AiFullMatchChecks {
             ++paired;
             if (AiMatchRuntime.controller(owner) instanceof com.myriad.game.ai.engine.AiTacticalBrain brain) {
                 var intent = brain.lastMicroDecision();
-                var enemy = intent == null ? null : brain.reactionBuffer().trackedEnemy(intent.focusEnemyId());
+                var enemy = intent == null || intent.focusEnemyId() == null ? null
+                        : brain.reactionBuffer().trackedEnemy(intent.focusEnemyId());
                 if (enemy != null && enemy.isCurrentlyVisible() && enemy.hasLineOfSight) {
                     ++visible;
                     if (t.prompts().markTicks() > 0) {
                         ++marked;
                         if (t.canSwap() && ai.onGround()) {
                             ++ready;
-                            if (t.partner().distanceTo(enemy.lastKnownPos) <= (t.wei() ? 5.5 : 6)) ++inReach;
+                            if (t.partner().distanceTo(enemy.lastKnownPos) <= (t.wei() ? TwinRules.DART_RANGE : TwinRules.WEI_Q_DASH_RANGE)) ++inReach;
                         }
                     }
                 }

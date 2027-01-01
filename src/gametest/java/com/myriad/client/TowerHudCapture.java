@@ -16,7 +16,8 @@ import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.lane.DefenseTowerEntity;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.AiLobbyManager;
-import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.*;
 import com.myriad.player.PlayerDataProvider;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -73,9 +74,13 @@ final class TowerHudCapture {
                 // The flat map has void outside its island. Keep the draft on the paved middle lane.
                 p.teleportTo(s.overworld(), -32.5, 83, 31.5, Set.of(), 0, 0, true);
                 p.fallDistance = 0;
-                AiLobbyManager.setRngForTest(new java.util.Random(363L));
-                require(AiLobbyManager.handle(p, new AiLobbyActionPayload("solo_start", 0L, "", "")),
-                        "Could not start solo match: "+AiLobbyManager.availabilityReason(s,p.getUUID(),MatchArena.refreshReadiness(s)));
+                long request=System.nanoTime();
+                for (var op:java.util.List.of(Op.CREATE,Op.FILL,Op.START)) {
+                    var v=MatchRooms.view(p);
+                    var reason=MatchRooms.handle(p,new RoomRequest(++request,v.room(),v.revision(),op,-1,0,
+                            op==Op.CREATE?"3v3":"normal"));
+                    require(reason.isEmpty(),"Room start rejected: "+reason);
+                }
             });
             for (int i=0;i<50;i++) {
                 if (server.computeOnServer(s -> player(s).getUUID().equals(GameManager.get().queueCurrentPicker()))) break;
@@ -138,7 +143,6 @@ final class TowerHudCapture {
             c.waitTicks(22);
             c.takeScreenshot("tower-crystal");
         } finally {
-            AiLobbyManager.setRngForTest(null);
             c.runOnClient(mc -> Option.UI_MODE.set(mode));
         }
     }

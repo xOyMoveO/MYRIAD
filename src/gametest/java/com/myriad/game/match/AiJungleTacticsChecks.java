@@ -1,5 +1,8 @@
 package com.myriad.game.match;
 
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.myriad.Myriad;
@@ -33,9 +36,7 @@ import com.myriad.game.lane.CombatChunks;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.AiLobbyConfig;
-import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.signal.TeamSignals;
-import com.myriad.network.payload.AiLobbyActionPayload;
 import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import java.util.ArrayList;
@@ -126,13 +127,11 @@ public final class AiJungleTacticsChecks {
         var tempo = AiMapFixture.verify(suite, System.getProperty("myriad.aiMapRun"), System.getProperty("myriad.aiScenario"));
         suite.check((tempo == MatchTempo.CHERRY_V3 || angle && tempo == MatchTempo.CLOUDFORGE_V1)
                 && VisionSystem.brushInfos().size() == 8, "eight-brush tactical map");
-        AiLobbyManager.setSoloModeOverrideForTest(true);
-        AiLobbyManager.setRngForTest(new Random(71));
         AiMatchRuntime.setDefaultControllerFactory(AiJungleTacticsChecks::controller);
         var cfg = AiLobbyConfig.defaults().setGlobalDifficulty(TIER)
                 .setSlotPinnedRole(1, "yingxiao").setSlotPinnedRole(2, "rivet")
                 .setSlotPinnedRole(3, "luoxia").setSlotPinnedRole(4, "hanze").setSlotPinnedRole(5, "qinuo");
-        suite.receive(human, new AiLobbyActionPayload("solo_start", 0L, "", cfg.toJsonString()));
+        MatchRoomChecks.bots(suite,human,cfg);
         suite.check(gm.getPhase() == GameManager.Phase.PICKING && gm.factionOf(human) == Faction.GUARDIAN, "guardian draft");
         helper.startSequence().thenWaitUntil(() -> {
             if (human.getUUID().equals(gm.queueCurrentPicker())) suite.lobby(human, "lock", "qingluo");
@@ -703,8 +702,6 @@ public final class AiJungleTacticsChecks {
     }
 
     private void cleanup() {
-        AiLobbyManager.setRngForTest(null);
-        AiLobbyManager.setSoloModeOverrideForTest(null);
         AiMatchRuntime.setDefaultControllerFactory(null);
         gm.resetToLobby(suite.server, false);
         suite.removePlayers();
