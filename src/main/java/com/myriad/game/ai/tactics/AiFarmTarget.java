@@ -41,12 +41,12 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             Directive directive, double heroDistance, float enemyLife, boolean urgentFight,
             double basicRange, double clearRange, Predicate<Vec3> clearSight) {
         return choose(obs, hero, difficulty, directive, heroDistance, enemyLife, urgentFight,
-                basicRange, clearRange, clearSight, null);
+                basicRange, clearRange, clearSight, null, false);
     }
 
     static AiFarmTarget choose(AiObservation obs, CharacterType hero, AiDifficulty difficulty,
             Directive directive, double heroDistance, float enemyLife, boolean urgentFight,
-            double basicRange, double clearRange, Predicate<Vec3> clearSight, String raidSite) {
+            double basicRange, double clearRange, Predicate<Vec3> clearSight, String raidSite, boolean securing) {
         boolean defend = directive == Directive.DEFEND_BASE;
         if (urgentFight || heroDistance < 4.5) return null;
         var self = obs.self();
@@ -82,6 +82,14 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         if (dedicated && heroDistance > 7) {
             var camp = chooseCamp(obs, basicRange, clearRange, directive, clearSight, raidSite);
             if (camp != null && (camp.kind == Kind.CRAB || heroDistance > 12)) return camp;
+            // A legal last hit should survive the handoff from SECURE even
+            // when a healthy enemy comes into view. Do not step toward them.
+            if (securing && camp != null && difficulty == AiDifficulty.HARD && raidSite != null
+                    && camp.distance <= basicRange && enemyLife >= .5f && self.hpRatio() >= .6
+                    && !obs.nearDanger(from, .8)) {
+                for (var c : obs.camps()) if (c.alive() && raidSite.equals(c.spawnPointId())
+                        && c.health() <= .32 * c.maxHealth()) return camp;
+            }
         }
         // Do not trade a kill for a last hit. A low enemy behind a pillar never blocks farming.
         double reach = switch (hero) {

@@ -28,7 +28,7 @@ public final class MacroSamples {
     static void record(AiObservation obs, JointPlanner.Window window, JointPlanner.Result result,
                        List<List<JointPlanner.Bid>> menus) {
         if (sink == null && !AiMatchTelemetry.isFileExportEnabled()) return;
-        var sample = new Sample(1, obs.arena().tempo().name(), obs.arena().matchElapsedTicks(), window, menus, result);
+        var sample = new Sample(2, obs.arena().tempo().name(), obs.arena().matchElapsedTicks(), window, menus, result);
         latest.put(obs.self().faction(), sample);
         if (sink != null) sink.accept(sample);
     }

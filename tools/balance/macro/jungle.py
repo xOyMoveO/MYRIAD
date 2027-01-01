@@ -148,6 +148,104 @@ def reactions(lives, audit, attacker, defenders, until, frames):
     return results
 
 
+def opening_routes(lives, audit, team, members, frames):
+    """Find duplicate approaches, separately from successful shared work.
+
+    One pair-second is two seats executing CAMP for this side on nearby
+    markers before first spawn. Actual hits can extend past spawn.
+    """
+    markers = {e["point"]: e for e in lives if e["home"] == team}
+    if not markers:
+        return []
+    opening = min(e["tick"] for e in lives)
+    records = []
+    active = {}
+    for tick in range(0, opening, 20):
+        claims = {}
+        for i in members:
+            h = frames.get(tick, {}).get(i)
+            if h and h["alive"] and h["job"] == "CAMP" and h.get("site") in markers:
+                claims[i] = h
+        pairings = set()
+        for i, first in claims.items():
+            for k, second in claims.items():
+                if i >= k or distance(markers[first["site"]], markers[second["site"]]) > 13:
+                    continue
+                key = (i, k)
+                pairings.add(key)
+                if key not in active or distance(markers[active[key]["sites"][0]], markers[first["site"]]) > 13:
+                    active[key] = dict(seats=key, start=tick, sites=[first["site"], second["site"]])
+                    records.append(active[key])
+                active[key]["end"] = tick
+        active = {k: v for k, v in active.items() if k in pairings}
+    for r in records:
+        start, end = r["start"], r["end"]
+        r["seconds"] = 1 + (end - start) // 20
+        area = {site for site, marker in markers.items()
+                if any(distance(marker, markers[key]) <= 13 for key in r["sites"])}
+        struck = {e["actor"] for e in audit["hits"] if e.get("point") in area and start <= e["tick"] <= opening + 600}
+        r["hitters"] = sorted(struck.intersection(r["seats"]))
+        # Count only approaches which shortened the distance by 8 blocks
+        # over at least two consecutive samples, without a hit on the pack.
+        r["unpaidApproaches"] = []
+        for i, site in zip(r["seats"], r["sites"]):
+            before = distance(frames[start][i], markers[site])
+            after = distance(frames[end][i], markers[site])
+            if r["seconds"] >= 2 and before - after >= 8 and i not in struck:
+                r["unpaidApproaches"].append(i)
+    return records
+
+
+def pressure_timing(lives, frames, attacker, defenders, until):
+    """The data below are retrospective checks, never available to the policy."""
+    counts = Counter()
+    for life in lives:
+        strikes = [e["tick"] for e in life["raids"] if e["actor"] == attacker]
+        if not strikes or life.get("killer") != attacker or life["paid"] > until:
+            continue
+        first = min(strikes)
+        counts["stolen"] += 1
+        counts["within2s"] += int(life["paid"] - first <= 40)
+        counts["within4s"] += int(life["paid"] - first <= 80)
+        counts["fresh"] += int(first - life["tick"] <= 600)
+        started = arrived = False
+        # Only samples strictly before the first strike, never after it.
+        for t in range((first - 1) // 20 * 20, max(-1, first - 161), -20):
+            for i in defenders:
+                h = frames.get(t, {}).get(i)
+                if not h or not h["alive"]:
+                    continue
+                if h["job"] == "CAMP" and h.get("site") == life["point"] or (
+                    h["job"] == "SECURE" and h.get("focus") == attacker
+                    and h["reason"] in ("defend_camp", "secure_last_hit")
+                ):
+                    started = True
+                    arrived |= distance(h, life) <= 16
+        counts["preparing"] += int(started)
+        counts["presentEarly"] += int(arrived)
+    return counts
+
+
+def conversion(timeline, team):
+    """A team with an income lead can still fail to make structure progress."""
+    counts = Counter()
+    for start, end in zip(timeline, timeline[1:]):
+        if start["elapsedSec"] < 240 or abs(end["elapsedSec"] - start["elapsedSec"] - 10) > .01:
+            continue
+        lead = sum(h["totalGold"] * (1 if h["faction"] == team else -1) for h in start["heroes"])
+        def remaining(frame):
+            return sum(s["hp"] for s in frame["structures"] if s["faction"] != team)
+        damage = max(0, remaining(start) - remaining(end))
+        pushing = any(h["alive"] and h["faction"] == team and h.get("assignment") == "PUSH"
+                      for h in start["heroes"])
+        for label, include in (("ahead", lead >= 300), ("pushing", pushing)):
+            if include:
+                counts[label] += 1
+                counts[label + "Progress"] += int(damage > 0)
+                counts[label + "Damage"] += damage
+    return counts
+
+
 def check_record(manifest, data, digest):
     case, = manifest["cases"]
     if (case["status"] != "passed" or not case.get("matchId") or case["matchId"] != data.get("matchId")
@@ -226,7 +324,8 @@ def summarize(folder):
                     counters["exchangePaid"] += 1
                     counters["exchangeGold"] += life["gold"]
                     break
-        sides[team] = dict(economy=economy, towerLossBy=towers, counts=utilization(lives, team, end),
+        sides[team] = dict(opening=opening_routes(lives, audit, team, members, frames),
+                           conversion=conversion(timeline, team), economy=economy, towerLossBy=towers, counts=utilization(lives, team, end),
                            reasons=counters, heroes=[seats[i]["hero"] for i in members])
         if attacker is not None and attacker not in members:
             visits = reactions(lives, audit, attacker, members, end, frames)
@@ -239,7 +338,8 @@ def summarize(folder):
                 summary["respondedWhenSeen"] += int(bool(visit["seen"] and
                                                           (visit["fought"] or visit["contested"] or visit["executed"])))
                 summary.update(visit["credits"])
-            sides[team].update(visits=visits, totals=summary)
+            sides[team].update(visits=visits, totals=summary,
+                               pressure10=pressure_timing(lives, frames, attacker, members, min(end, 12000)))
     return dict(seconds=data["durationSeconds"], winner=data["winner"], opponent=audit["opponent"], sides=sides)
 
 

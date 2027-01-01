@@ -104,7 +104,7 @@ final class AiPolicyExecutor {
 
     AimAndMoveOverride prepare(AiHeroPlayer player, PlayerData data, AiObservation obs, AiReactionBuffer memory,
             AiMicroEngine.Decision micro, long now, TrackedEnemy focus, boolean retreat,
-            boolean commit, AiMacroPlanner.Directive directive, boolean allowPressure, String raidSite) {
+            boolean commit, AiMacroPlanner.Directive directive, boolean allowPressure, String raidSite, boolean securing) {
         pressuring = false;
         int type = data.getPlacementType();
         if (selection.active() && type == 0) clearHold();
@@ -112,7 +112,7 @@ final class AiPolicyExecutor {
                 AiCombatTiming.spellGap(memory.difficulty(), obs, focus, retreat));
         var c = new Context(player, obs, micro, now, memory.difficulty(),
                 progression.build(), focus, null, retreat, commit, ready);
-        AiFarmTarget farm = chooseFarm(c, directive, raidSite);
+        AiFarmTarget farm = chooseFarm(c, directive, raidSite, securing);
         if (farm != null) c = new Context(player, obs, micro, now, c.difficulty(),
                 c.build(), focus, farm, retreat, false, ready);
         current = c;
@@ -188,7 +188,7 @@ final class AiPolicyExecutor {
                 enemy ? c.focus().id : null);
     }
 
-    private AiFarmTarget chooseFarm(Context c, AiMacroPlanner.Directive directive, String raidSite) {
+    private AiFarmTarget chooseFarm(Context c, AiMacroPlanner.Directive directive, String raidSite, boolean securing) {
         if (c.retreat() || heldTarget != null || JieState.isolated(c.player())) return null;
         if (hero == CharacterType.YIKE && c.enemy()
                 && com.myriad.character.skills.yike.YikeStance.active(c.player())) return null;
@@ -205,7 +205,7 @@ final class AiPolicyExecutor {
         return AiFarmTarget.choose(c.obs(), hero, c.difficulty(), directive, distance,
                 c.focus() == null ? 1 : AiHeroCombatRouter.effectiveLife(c.focus()), protect,
                 policy.basicRange(c), policy.clearRange(c),
-                point -> AiPerceptionBuilder.clearRay(c.player().level(), c.player(), point), raidSite);
+                point -> AiPerceptionBuilder.clearRay(c.player().level(), c.player(), point), raidSite, securing);
     }
 
     /** Some authoritative Q validators inspect a marked enemy's current position or life.
