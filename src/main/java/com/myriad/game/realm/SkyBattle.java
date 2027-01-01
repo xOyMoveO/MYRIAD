@@ -31,6 +31,7 @@ public final class SkyBattle {
     private final Map<UUID,SkyBattlePayload> frames=new HashMap<>();
     private final Map<UUID,Long> offeredSince=new HashMap<>();
     private final Set<UUID> claiming=new HashSet<>();
+    private final Map<UUID,SkyWind> wind=new HashMap<>();
     private long tick=-1;
 
     public SkyBattle(List<Seat> roster,long start) {
@@ -60,14 +61,22 @@ public final class SkyBattle {
         pending.remove(id);
         frames.remove(id);
         offeredSince.remove(id);
+        var flight=wind.get(id);
+        if (flight!=null) flight.stop();
     }
 
     private static boolean near(Vec3 feet,Vec3 center) {
         return feet.distanceToSqr(center)<=9;
     }
 
-    private Action option(Snapshot state,UUID id,Actor actor) {
+    private Action option(Snapshot state,UUID id,Actor actor,ServerPlayer player) {
         if (!actor.available() || ready.getOrDefault(id,0L)>tick) return Action.NONE;
+        var flight=wind.get(id);
+        if (flight!=null && !actor.interrupted()) {
+            if (flight.active(tick)) return Action.FOLD;
+            if (flight.charged() && !player.onGround()) return Action.GLIDE;
+            if (flight.ready(player,tick)) return Action.RISE;
+        }
         var feet=actor.feet();
         switch (state.phase()) {
             case RINGS -> {
@@ -93,7 +102,11 @@ public final class SkyBattle {
     public void tick(ServerLevel level,long elapsed) {
         long now=AWAKEN+elapsed-start;
         if (GameManager.skyBattle()!=this || now<=tick || elapsed<start) return;
-        if (now!=tick+1) { pending.clear(); claiming.clear(); }
+        if (now!=tick+1) {
+            pending.clear();
+            claiming.clear();
+            wind.clear();
+        }
         tick=now;
         var gm=GameManager.get();
         var actors=new HashMap<UUID,Actor>();
@@ -105,17 +118,30 @@ public final class SkyBattle {
             if (!CloudforgeEvents.live(p) || p.level()!=level) {
                 claiming.remove(id);
                 frames.remove(id);
+                wind.remove(id);
                 continue;
             }
             players.put(id,p);
             var sample=new Actor(p.position(),CloudforgeEvents.canAct(p),p.hurtTime>0,false);
             if (!sample.available() || sample.interrupted() || !near(sample.feet(),CENTER)
                     || before.phase()!=Phase.CORE) claiming.remove(id);
+            var flight=wind.computeIfAbsent(id,key->new SkyWind(level,key,SkyWind.STATIONS));
             var request=pending.get(id);
-            if (request!=null && request.action()==option(before,id,sample)) {
+            if (request!=null && request.action()==option(before,id,sample,p)) {
                 if (request.action()==Action.CLAIM) claiming.add(id);
                 if (request.action()==Action.CANCEL) claiming.remove(id);
             } else pending.remove(id);
+            if (!sample.available() || sample.interrupted()) flight.stop();
+            else {
+                var input=pending.get(id);
+                var action=input==null ? Action.NONE : input.action();
+                var movement=switch(action) {
+                    case GLIDE -> SkyWind.Action.DEPLOY;
+                    case FOLD -> SkyWind.Action.CANCEL;
+                    default -> SkyWind.Action.NONE;
+                };
+                flight.advance(p,tick,movement,false,action==Action.RISE);
+            }
             actors.put(id,new Actor(sample.feet(),sample.available(),sample.interrupted(),claiming.contains(id)));
         }
         encounter.step(tick,actors);
@@ -150,7 +176,7 @@ public final class SkyBattle {
             var id=seat.id();
             var player=players.get(id);
             if (player==null) continue;
-            var action=option(state,id,actors.get(id));
+            var action=option(state,id,actors.get(id),player);
             var last=frames.get(id);
             if (tick%4!=0 && last!=null && last.action()==action && last.phase()==state.phase()
                     && last.health()==state.health() && state.rings().equals(before.rings())
@@ -168,6 +194,8 @@ public final class SkyBattle {
 
     public void close() {
         encounter.freeze();
+        wind.values().forEach(SkyWind::close);
+        wind.clear();
         frames.clear();
         offeredSince.clear();
         pending.clear();

@@ -277,9 +277,40 @@ public final class AiEncounterCapture {
         System.out.println("[realmfall-client] PASS both garden stairs, return, restore and save");
     }
 
+    private static void fly(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var arena=MatchArena.arenaLevel(server);
+        var pad=com.myriad.game.realm.SkyWind.STATIONS.getFirst();
+        execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                pad.x,pad.y,pad.z,Set.of(),0,18,true));
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.RISE,80);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.GLIDE
+                && mc.player.getY()>pad.y+4,60);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.FOLD,60);
+        client.waitTicks(18);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-wing"));
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            System.out.println("[realmfall-client] wind "+pad+" -> "+p.position()+" airborne="+!p.onGround());
+            if (p.onGround() || p.getZ()-pad.z<5 || p.getZ()-pad.z>14 || Math.abs(p.getX()-pad.x)>1.5)
+                throw new AssertionError("Server wind trajectory "+p.position());
+        });
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.NONE,60);
+        client.waitFor(mc->mc.player.onGround(),80);
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            if (!p.onGround() || p.getY()<98 || p.getY()>103)
+                throw new AssertionError("Off deck "+p.position());
+            System.out.println("[realmfall-client] folded and landed "+p.position());
+        });
+    }
+
     private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
         var arena=MatchArena.arenaLevel(server);
         execute(client,server,()->GameManager.get().startSkyTrial());
+        fly(client,server,host);
         for (int i=0;i<3;i++) {
             var target=SkyEncounter.ANCHORS.get(i);
             var action=new Action[]{Action.WEST,Action.EAST,Action.NORTH}[i];

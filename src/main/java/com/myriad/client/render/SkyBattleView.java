@@ -75,6 +75,8 @@ public final class SkyBattleView {
                     : label(f.phase(),f.power(),Math.ceilDiv(f.remaining(),20));
             default -> null;
         };
+        if (f.action()==Action.RISE || f.action()==Action.GLIDE || f.action()==Action.FOLD)
+            line=Component.translatable("realmfall.sky.wind");
         if (line==null) return false;
         if (f.action()!=Action.NONE) {
             var key=MyriadClient.KEY_BATTLEFIELD;
@@ -94,6 +96,13 @@ public final class SkyBattleView {
     static void collect(LevelRenderContext context, Vec3 camera, SkyBattlePayload f) {
         if (f==null) return;
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
+            for (var station:com.myriad.game.realm.SkyWind.STATIONS) {
+                var p=station.subtract(camera);
+                if (p.lengthSqr()>48*48) continue;
+                var marker=new SkyView.Halo(pose,buf,p.add(0,.07,0));
+                marker.band(1.2,.09,0,0,48,TEAL);
+                marker.band(1.48,.05,0,0,48,GOLD);
+            }
             if (f.phase()==Phase.RINGS) {
                 int[] counts={f.west(),f.east(),f.north()};
                 for (int i=0;i<3;i++) if (counts[i]>0) {

@@ -55,10 +55,40 @@ final class SkyBattleChecks {
             }
         }
         suite.check(GameManager.skyBattle()==null && test.battle.snapshot().phase()==Phase.FINISHED,"stop");
-        Myriad.LOGGER.info("[realmfall-battle] two seats, replay, range, strike, late contest, hurt, claim, beam, counter, stop");
+        Myriad.LOGGER.info("[realmfall-battle] two seats, rise, glide, turn, fold, interruption, replay, range, strike, late contest, hurt, claim, beam, counter, stop");
     }
 
     private void verify(ServerPlayer a,ServerPlayer b) {
+        var station=com.myriad.game.realm.SkyWind.STATIONS.getFirst();
+        a.setPos(station);
+        a.setOnGround(true);
+        a.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        advance(2);
+        suite.check(a.onGround() && a.getDeltaMovement().lengthSqr()==0,"no forced jump");
+        use(a,Action.RISE);
+        suite.check(!a.onGround() && a.getDeltaMovement().y>1,"wind takeoff");
+        a.setPos(station.add(0,5,0));
+        a.setYRot(-90);
+        use(a,Action.GLIDE);
+        suite.check(Math.abs(a.getDeltaMovement().x-.4)<.001,"glide east");
+        a.setYRot(0);
+        advance(1);
+        suite.check(Math.abs(a.getDeltaMovement().z-.4)<.001,"turn south");
+        use(a,Action.FOLD);
+        a.setPos(station);
+        a.setOnGround(true);
+        advance(2);
+        command(a,Action.NONE);
+        advance(100);
+        use(a,Action.RISE);
+        use(a,Action.GLIDE);
+        var impact=new net.minecraft.world.phys.Vec3(-.31,.13,.11);
+        a.setDeltaMovement(impact);
+        com.myriad.game.arena.CloudforgeEvents.interrupt(a);
+        advance(2);
+        suite.check(a.getDeltaMovement().equals(impact),"glide overrode combat");
+        a.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        a.setOnGround(true);
         a.setPos(ANCHORS.getFirst());
         advance(1);
         var first=command(a,Action.WEST);

@@ -11,7 +11,7 @@ import net.minecraft.resources.Identifier;
 public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
         int health, Action action, int progress, int attack, int impact, int site, int remaining, int power)
         implements CustomPacketPayload {
-    public enum Action { NONE, WEST, EAST, NORTH, WARDEN, CLAIM, CANCEL, SPRING, FORGE, MID, COUNTER }
+    public enum Action { NONE, WEST, EAST, NORTH, WARDEN, CLAIM, CANCEL, SPRING, FORGE, MID, COUNTER, RISE, GLIDE, FOLD }
     public static final Type<SkyBattlePayload> TYPE = new Type<>(Identifier.parse("myriad:sky_battle_v1"));
     public static final StreamCodec<FriendlyByteBuf,SkyBattlePayload> CODEC = StreamCodec.ofMember((s,b)->{
         b.writeUUID(s.session);
