@@ -451,7 +451,8 @@ public final class KehengView {
             supportWeight = frame.supportWeight();
         }
         var pose = e.getPoseStack();
-        if (ClientDataHolder.buffTicks("g1_keheng_vanish")>0) {
+        if (ClientDataHolder.buffTicks("g1_keheng_vanish")>0
+                && snap.action()!=KehengRapierPoseTracker.Action.RA_DOME) {
             e.setCanceled(true);
             return true;
         }
@@ -459,9 +460,14 @@ public final class KehengView {
         try {
             float bring=inspecting?smooth(inspectProg/.25)*(1-smooth((inspectProg-.76)/.24)):0;
             float sway=reduced?0:(float)Math.sin(now*.13)*.009f;
-            float scale=.175f+.093f*bring;
-            pose.mulPose(new Matrix4f().translation(-side*(.355f-.15f*bring),-.167f+.135f*bring+sway,-.73f)
-                    .rotateY(side*.22f).rotateX(-.18f-(float)effectiveSprint*.35f).scale(scale));
+            float beat=snap.active()&&!reduced?(float)Math.sin(Math.PI*snap.actionProgress()):0;
+            float raise=snap.action()==KehengRapierPoseTracker.Action.RB_WINDUP?beat:0;
+            if(snap.action()==KehengRapierPoseTracker.Action.RA_DOME)bring=Math.max(bring,beat);
+            float flip=snap.action()==KehengRapierPoseTracker.Action.Q_THRUST?beat:0;
+            float scale=.175f+.093f*bring+.02f*raise;
+            pose.mulPose(new Matrix4f().translation(-side*(.355f-.15f*bring-.20f*raise),
+                            -.167f+.135f*bring+sway+.21f*raise,-.73f)
+                    .rotateY(side*(.22f+.91f*flip)).rotateX(-.18f-(float)effectiveSprint*.35f).scale(scale));
             KehengWatch.draw(owner,pose,e.getSubmitNodeCollector(),e.getPackedLight(),snap,true,reduced);
         } finally {pose.popPose();}
         pose.pushPose();

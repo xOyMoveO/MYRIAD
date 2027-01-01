@@ -48,6 +48,29 @@ final class KehengWatch {
             if(progress>.03f)layer(actor,stack,out,light,ModItems.WATCH_GEM.get(),new Matrix4f()
                     .translate((charges==0?-1:1)*1.66f/16,0,0).scale(progress));
         }
+        // Reuse the emissive watch hand as a narrow line. Keep the effect on the dial
+        // and never copy private damage information to another player's model.
+        if(local && stopped && ClientDataHolder.get()!=null
+                && ClientDataHolder.get().buffs().keySet().stream().anyMatch(k->k.startsWith("g1_keheng_due/"))){
+            for(int i=0;i<3;i++){
+                float angle=.45f+2.1f*i;
+                var crack=new Matrix4f().translate(0,0,.14f).rotateZ(angle);
+                line(actor,stack,out,crack,.12f);
+                crack.translate(0,.12f,0).rotateZ(i==1?.67f:-.51f);
+                line(actor,stack,out,crack,.095f);
+                crack.translate(0,.095f,0).rotateZ(i==1?-.9f:.86f);
+                line(actor,stack,out,crack,.075f);
+            }
+        }
+        if(local && cd>0){
+            int rank=ClientDataHolder.get().skillLevels().getOrDefault("keheng_zhongke",0);
+            int duration=rank>0?com.myriad.character.FirstGroupSkills.node("keheng",7).getCooldownTicks(rank):
+                    com.myriad.character.FirstGroupSkills.node("keheng",6).getCooldownTicks(
+                            Math.max(1,ClientDataHolder.get().skillLevels().getOrDefault("keheng_yimiao",1)));
+            float angle=(float)(2*Math.PI*Math.clamp((double)cd/Math.max(1,duration),0,1));
+            layer(actor,stack,out,0xf000f0,ModItems.WATCH_GEM.get(),new Matrix4f()
+                    .rotateZ(angle).translate(0,.407f,.075f).scale(.65f).translate(0,5.47f/16,-1.45f/16));
+        }
         if(local && ClientDataHolder.buffTicks("g1_keheng_foresight_cd")>0)open=0;
         float hinge=6f/16;
         layer(actor,stack,out,light,ModItems.WATCH_LID.get(),new Matrix4f()
@@ -73,6 +96,11 @@ final class KehengWatch {
             }finally{pose.popPose();}
         }
         return true;
+    }
+
+    private static void line(LivingEntity actor,PoseStack stack,SubmitNodeCollector out,Matrix4f pivot,float length){
+        layer(actor,stack,out,0xf000f0,ModItems.WATCH_SECOND.get(),new Matrix4f(pivot)
+                .scale(.7f,length*16/5.3f,.55f).translate(0,.82f/16,-1.76f/16));
     }
 
     private static void layer(LivingEntity owner,PoseStack pose,SubmitNodeCollector out,int light,Item part,Matrix4f matrix){
