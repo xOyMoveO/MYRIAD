@@ -28,6 +28,9 @@ final class WaitingRoom {
     }
     static int seconds(long deadline,long now) { return (int)Math.max(0,(deadline-now+19)/20); }
     record Offer(long token, Op kind, UUID sender, int from, int to, Set<UUID> pending, long deadline, Member source, Member target) {}
+    record Invitation(long token, long deadline, boolean ignored) {}
+    // One independent reply per recipient. A full server must not exhaust the seat-request queue.
+    final Map<UUID,Invitation> invitations = new HashMap<>();
     final long id = MatchRooms.next();
     final boolean duel;
     final Map<UUID,Member> members = new LinkedHashMap<>();
@@ -76,8 +79,8 @@ final class WaitingRoom {
         }
         owner.ready = true;
         preview = null;
+        if (full()) invitations.clear();
         offers.values().removeIf(o -> {
-            if (o.kind==Op.INVITE) return full() || !host(o.sender);
             // A seat request stays valid when another player readies or the host edits an unrelated bot.
             if (!Set.of("ai","takeover","watch").contains(why)) return true;
             return !valid(o.from) || seats[o.from]!=o.source || o.kind==Op.MOVE && (!valid(o.to) || seats[o.to]!=o.target);
@@ -86,6 +89,7 @@ final class WaitingRoom {
     void transfer(Member next) {
         if (index(owner.id)<0) members.remove(owner.id);
         owner.reset();
+        invitations.clear();
         owner = next;
         changed("transfer");
     }
@@ -123,6 +127,7 @@ final class WaitingRoom {
             }
             seats[slot]=m;
             members.put(m.id,m);
+            invitations.remove(m.id);
             offers.values().removeIf(o->o.pending.contains(m.id));
             slot=-1;
         }
@@ -242,6 +247,24 @@ final class WaitingRoom {
         Member m=seats[a]; seats[a]=seats[b]; seats[b]=m;
         changed("move"); return "";
     }
+    private String invite(ServerPlayer target,long now,boolean direct) {
+        if (!MatchRooms.eligible(target)) return "unavailable";
+        UUID id=target.getUUID();
+        if (members.containsKey(id) || !direct && excluded.getOrDefault(id,0L)>now) return "unavailable";
+        var existing=invitations.get(id);
+        if (existing!=null && existing.deadline>now && (!direct || !existing.ignored)) return "alreadyInvited";
+        if (direct) excluded.remove(id);
+        invitations.put(id,new Invitation(MatchRooms.next(),now+600,false));
+        return "";
+    }
+    String inviteAll(MinecraftServer server,long now) {
+        if (full()) return "full";
+        int count=0;
+        for (var target:server.getPlayerList().getPlayers()) {
+            if (invite(target,now,false).isEmpty()) count++;
+        }
+        return count==0?"noInvitees":"";
+    }
     String offer(ServerPlayer p,RoomRequest r,long now) {
         int a=r.from(), b=r.to();
         UUID self=p.getUUID();
@@ -265,18 +288,16 @@ final class WaitingRoom {
                 pending.add(owner.id);
             }
             case INVITE -> {
-                if (!host(self) || full()) return "full";
+                if (!host(self)) return "denied";
+                if (full()) return "full";
                 UUID target;
                 try { target=UUID.fromString(r.value()); } catch (IllegalArgumentException e) { return "invalid"; }
-                if (members.containsKey(target) || !MatchRooms.eligible(p.level().getServer().getPlayerList().getPlayer(target)))
-                    return "unavailable";
-                pending.add(target);
+                return invite(p.level().getServer().getPlayerList().getPlayer(target),now,true);
             }
             default -> { return "invalid"; }
         }
         if (offers.size()>=32 || offers.values().stream().anyMatch(o -> o.sender.equals(self)
                 && o.kind==r.op() && !Collections.disjoint(o.pending,pending))) return "pending";
-        if (r.op()==Op.INVITE) excluded.keySet().removeAll(pending);
         long token=MatchRooms.next();
         offers.put(token,new Offer(token,r.op(),self,a,b,pending,now+600,valid(a)?seats[a]:null,valid(b)?seats[b]:null));
         return "";
@@ -284,6 +305,21 @@ final class WaitingRoom {
     String answer(ServerPlayer actor,RoomRequest r,long now) {
         long token;
         try { token=Long.parseLong(r.value()); } catch(NumberFormatException e) { return "invalid"; }
+        UUID id=actor.getUUID();
+        var invitation=invitations.get(id);
+        if (invitation!=null && invitation.token==token) {
+            if (invitation.ignored || invitation.deadline<=now) return "expired";
+            if (r.op()==Op.WITHDRAW) return "denied";
+            if (r.op()==Op.DECLINE) {
+                // Repeat broadcasts must respect an ignore for the rest of this invitation window.
+                invitations.put(id,new Invitation(token,invitation.deadline,true));
+                return "";
+            }
+            invitations.remove(id);
+            var server=actor.level().getServer();
+            if (!MatchRooms.eligible(server.getPlayerList().getPlayer(owner.id))) return "unavailable";
+            return join(server,id,false,-1,now);
+        }
         var o=offers.get(token);
         if (o==null || o.deadline<=now) return "expired";
         if (r.op()==Op.WITHDRAW) {
@@ -299,7 +335,6 @@ final class WaitingRoom {
         var sender=server.getPlayerList().getPlayer(o.sender);
         if (!MatchRooms.eligible(sender)) return "unavailable";
         switch (o.kind) {
-            case INVITE -> { return join(server,actor.getUUID(),false,-1,now); }
             case TRANSFER -> {
                 if (!MatchRooms.canCreate(actor)) return "denied";
                 transfer(members.get(actor.getUUID()));
