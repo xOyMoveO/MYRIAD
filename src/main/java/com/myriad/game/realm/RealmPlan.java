@@ -5,6 +5,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
+import java.util.Optional;
+import java.util.Set;
 
 /** Server-only P0 plan. Not a packet, and not registered in the live queue. */
 public record RealmPlan(long seed, Tier tier, List<World> worlds, List<World> candidates,
@@ -37,7 +39,7 @@ public record RealmPlan(long seed, Tier tier, List<World> worlds, List<World> ca
         Objects.requireNonNull(tier);
         worlds = List.copyOf(worlds);
         candidates = List.copyOf(candidates);
-        if (candidates.size()!=2 || candidates.getFirst()==candidates.getLast() ||
+        if (candidates.isEmpty() || candidates.size()>2 || Set.copyOf(candidates).size()!=candidates.size() ||
                 worlds.isEmpty() || !candidates.contains(worlds.getFirst())) {
             throw new IllegalArgumentException("Invalid draft pair");
         }
@@ -53,42 +55,105 @@ public record RealmPlan(long seed, Tier tier, List<World> worlds, List<World> ca
     }
 
     public record Previous(Tier tier, World opening) {
+        public Previous {
+            Objects.requireNonNull(tier);
+            Objects.requireNonNull(opening);
+            if ((tier==Tier.DISASTER)!=opening.disaster()) throw new IllegalArgumentException("Invalid history");
+        }
         public Previous(RealmPlan plan) { this(plan.tier(),plan.worlds().getFirst()); }
     }
 
-    /** Full-pool simulation only. Newest completed match first. */
+    /** Intersection of server switches and certified map content. Iteration always uses enum order. */
+    public record Pool(Set<World> worlds, Set<Tier> tiers, Set<Anomaly> anomalies) {
+        public static final Pool FULL = new Pool(EnumSet.allOf(World.class), EnumSet.allOf(Tier.class),
+                EnumSet.allOf(Anomaly.class));
+        public Pool {
+            worlds = Set.copyOf(worlds);
+            tiers = Set.copyOf(tiers);
+            anomalies = Set.copyOf(anomalies);
+        }
+
+        public Pool intersect(Pool map) {
+            return new Pool(common(World.class, worlds, map.worlds), common(Tier.class, tiers, map.tiers),
+                    common(Anomaly.class, anomalies, map.anomalies));
+        }
+
+        private static <E extends Enum<E>> EnumSet<E> common(Class<E> type, Set<E> a, Set<E> b) {
+            var result = EnumSet.allOf(type);
+            result.retainAll(a);
+            result.retainAll(b);
+            return result;
+        }
+
+        private EnumSet<Anomaly> compatible(World world) {
+            var allowed = EnumSet.allOf(Anomaly.class);
+            allowed.retainAll(anomalies);
+            allowed.remove(world.excluded);
+            return allowed;
+        }
+
+        private boolean playable(World world) {
+            boolean tier = world.disaster() ? tiers.contains(Tier.DISASTER)
+                    : tiers.contains(Tier.NORMAL) || tiers.contains(Tier.STRONG);
+            return worlds.contains(world) && tier && !compatible(world).isEmpty();
+        }
+    }
+
+    /** Diagnostic denominators belong to the server only. Single-world tests have no decoy. */
+    public record Draw(RealmPlan plan, int ordinaryWeight, int finaleDenominator) {}
+
     public static RealmPlan draw(long seed, List<Previous> recent) {
-        Random rng = new Random(seed);
+        return draw(seed, recent, Pool.FULL).orElseThrow().plan;
+    }
+
+    public static Optional<Draw> draw(long seed, List<Previous> recent, Pool pool) {
+        var rng = new Random(seed);
         Previous last = recent.isEmpty() ? null : recent.getFirst();
-        boolean finale = (last==null || last.tier()!=Tier.FINAL) && rng.nextInt(last==null?100:99)==0;
-        int bucket = rng.nextInt(99);
-        Tier tier = finale ? Tier.FINAL : bucket<70 ? Tier.NORMAL : bucket<94 ? Tier.STRONG : Tier.DISASTER;
-        var pool = EnumSet.allOf(World.class);
-        if (last!=null) pool.remove(last.opening());
+        var playable = EnumSet.allOf(World.class);
+        playable.removeIf(w -> !pool.playable(w));
+        var regular = new ArrayList<World>();
+        var disasters = new ArrayList<World>();
+        for (World w : playable) {
+            if (last != null && last.opening == w) continue;
+            var weighted = w.disaster() ? disasters : regular;
+            weighted.add(w);
+            if (recent.stream().limit(3).noneMatch(p -> p.opening == w)) weighted.add(w);
+        }
+        int normal = !regular.isEmpty() && pool.tiers.contains(Tier.NORMAL) ? 70 : 0;
+        int strong = !regular.isEmpty() && pool.tiers.contains(Tier.STRONG) ? 24 : 0;
+        int total = normal + strong + (disasters.isEmpty() ? 0 : 5);
+        // Both public cards must be plausible outside a finale, including the mixed-tier pair.
+        var fusions = FUSIONS.stream().filter(f -> pool.tiers.contains(Tier.FINAL)
+                && (last == null || last.tier != Tier.FINAL && last.opening != f.getFirst())
+                && pool.worlds.containsAll(f) && playable.containsAll(f.subList(0, 2))).toList();
+        if (total == 0) return Optional.empty();
+        int denominator = fusions.isEmpty() ? 0 : last == null ? 100 : 99;
+        boolean finale = denominator != 0 && rng.nextInt(denominator) == 0;
+        int bucket = rng.nextInt(total);
+        Tier tier = finale ? Tier.FINAL : bucket < normal ? Tier.NORMAL
+                : bucket < normal + strong ? Tier.STRONG : Tier.DISASTER;
         List<World> worlds;
         World alternative;
         Anomaly anomaly = null;
         if (finale) {
-            var eligible = FUSIONS.stream().filter(f -> pool.contains(f.getFirst())).toList();
-            worlds = eligible.get(rng.nextInt(eligible.size()));
+            worlds = fusions.get(rng.nextInt(fusions.size()));
             alternative = worlds.get(1);
         } else {
-            var weighted = new ArrayList<World>();
-            for (World w : pool) {
-                if (w.disaster()!=(tier==Tier.DISASTER)) continue;
-                weighted.add(w);
-                if (recent.stream().limit(3).noneMatch(p -> p.opening()==w)) weighted.add(w);
-            }
+            var weighted = tier == Tier.DISASTER ? disasters : regular;
             World selected = weighted.get(rng.nextInt(weighted.size()));
             worlds = List.of(selected);
-            var others = EnumSet.complementOf(EnumSet.of(selected));
-            alternative = others.stream().skip(rng.nextInt(others.size())).findFirst().orElseThrow();
-            var anomalies = EnumSet.allOf(Anomaly.class);
-            if (selected.excluded!=null) anomalies.remove(selected.excluded);
-            anomaly = anomalies.stream().skip(rng.nextInt(anomalies.size())).findFirst().orElseThrow();
+            playable.remove(selected);
+            alternative = playable.isEmpty() ? null : pick(rng, playable);
+            anomaly = pick(rng, pool.compatible(selected));
         }
-        var first = worlds.getFirst();
-        var pair = rng.nextBoolean() ? List.of(first,alternative) : List.of(alternative,first);
-        return new RealmPlan(seed,tier,worlds,pair,anomaly,rng.nextBoolean());
+        World first = worlds.getFirst();
+        var pair = alternative == null ? List.of(first)
+                : rng.nextBoolean() ? List.of(first, alternative) : List.of(alternative, first);
+        var plan = new RealmPlan(seed, tier, worlds, pair, anomaly, rng.nextBoolean());
+        return Optional.of(new Draw(plan, total, denominator));
+    }
+
+    private static <T> T pick(Random rng, Set<T> choices) {
+        return choices.stream().skip(rng.nextInt(choices.size())).findFirst().orElseThrow();
     }
 }

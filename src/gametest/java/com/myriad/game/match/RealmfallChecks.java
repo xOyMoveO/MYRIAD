@@ -33,6 +33,7 @@ public final class RealmfallChecks {
     public static void run(GameTestHelper h) {
         try {
             plans();
+            RealmRunChecks.run();
             travel();
             failurePaths();
             String run=System.getProperty("myriad.aiMapRun");
