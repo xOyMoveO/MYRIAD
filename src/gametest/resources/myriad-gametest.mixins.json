@@ -3,6 +3,6 @@
   "package": "com.myriad.gametest.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": ["LingyuanCameraMixin", "RosterMotionMixin", "HudCostMixin", "TrialLessonCostMixin", "TrialHudCostMixin", "MapCostMixin", "MapPortraitMixin"],
-  "mixins": ["ServerSoundObservationMixin", "MirrorRosterMixin", "MirrorLevelMixin", "MirrorWalletMixin"],
+  "mixins": ["ServerSoundObservationMixin", "MirrorRosterMixin", "MirrorLevelMixin", "MirrorWalletMixin", "ExperimentOrderMixin"],
   "injectors": {"defaultRequire": 1}
 }

@@ -121,7 +121,7 @@ loom {
             runDir gameTestDir
             if (aiMapRun != null) vmArg '-Dmyriad.aiMapRun=' + aiMapRun
             vmArg '-Dfabric-api.gametest=true'
-            ['aiSeed', 'aiSwap', 'aiBlue', 'aiRed', 'aiLineup', 'aiSourceId', 'aiScenario', 'rosterPressureProfile'].each { key ->
+            ['aiSeed', 'aiSwap', 'aiBlue', 'aiRed', 'aiLineup', 'aiSourceId', 'aiExperiment', 'aiScenario', 'rosterPressureProfile'].each { key ->
                 def value = providers.gradleProperty(key).orNull
                 if (value != null) vmArg "-Dmyriad.${key}=${value}"
             }
