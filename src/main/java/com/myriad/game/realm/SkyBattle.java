@@ -32,6 +32,7 @@ public final class SkyBattle {
     private final Map<UUID,Long> offeredSince=new HashMap<>();
     private final Set<UUID> claiming=new HashSet<>();
     private final Map<UUID,SkyWind> wind=new HashMap<>();
+    private final Map<UUID,SkyPilot> pilots=new HashMap<>();
     private long tick=-1;
 
     public SkyBattle(List<Seat> roster,long start) {
@@ -53,6 +54,13 @@ public final class SkyBattle {
                 || req.tick()!=offered.tick() && req.tick()%4!=0 && req.tick()!=battle.offeredSince.get(id)
                 || req.tick()>offered.tick() || req.tick()<battle.tick-12) return;
         battle.pending.putIfAbsent(id,req);
+    }
+
+    public boolean guide(com.myriad.game.ai.AiHeroPlayer player,long now) {
+        if (GameManager.skyBattle()!=this || !CloudforgeEvents.canAct(player)) return false;
+        var id=player.getUUID();
+        var frame=frames.get(id);
+        return frame!=null && pilots.computeIfAbsent(id,key->new SkyPilot()).tick(player,frame,now);
     }
 
     public void interrupt(ServerPlayer player) {
@@ -119,6 +127,7 @@ public final class SkyBattle {
                 claiming.remove(id);
                 frames.remove(id);
                 wind.remove(id);
+                pilots.remove(id);
                 continue;
             }
             players.put(id,p);
@@ -194,6 +203,7 @@ public final class SkyBattle {
 
     public void close() {
         encounter.freeze();
+        pilots.clear();
         wind.values().forEach(SkyWind::close);
         wind.clear();
         frames.clear();

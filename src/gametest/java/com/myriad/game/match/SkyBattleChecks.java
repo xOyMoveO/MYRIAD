@@ -23,7 +23,15 @@ final class SkyBattleChecks {
     }
 
     private void advance(int ticks) {
-        for (int i=0;i<ticks;i++) battle.tick(suite.server.overworld(),++time);
+        // The resolver clock runs inside one GameTest tick. Advance the same hurt windows that
+        // LivingEntity would otherwise keep frozen until the next real world tick.
+        for (int i=0;i<ticks;i++) {
+            for (var player:suite.players) {
+                if (player.hurtTime>0) player.hurtTime--;
+                if (player.damageCooldownTime>0) player.damageCooldownTime--;
+            }
+            battle.tick(suite.server.overworld(),++time);
+        }
     }
 
     private SkyAction command(ServerPlayer p,Action expected) {
@@ -91,6 +99,10 @@ final class SkyBattleChecks {
         a.setOnGround(true);
         a.setPos(ANCHORS.getFirst());
         advance(1);
+        var pilot=new com.myriad.game.realm.SkyPilot();
+        var west=battle.frame(a.getUUID());
+        suite.check(pilot.choose(a.position().add(0,-22,0),west,time)==null,"no cross-layer lock");
+        suite.check(pilot.choose(a.position(),west,time).press()==Action.WEST,"near west ring");
         var first=command(a,Action.WEST);
         SkyBattle.request(a,new SkyAction(UUID.randomUUID(),first.tick(),Action.WEST));
         advance(1);
@@ -108,6 +120,12 @@ final class SkyBattleChecks {
             use(a,new Action[]{Action.WEST,Action.EAST,Action.NORTH}[i]);
             suite.check(battle.snapshot().rings().get(i)==0,"anchor "+i);
         }
+        for (var attack:Attack.values()) {
+            var f=new com.myriad.network.payload.SkyBattlePayload(first.session(),time,Phase.WARDEN,
+                    0,0,0,8,Action.NONE,0,attack.ordinal(),60,-1,0,0);
+            var choice=pilot.choose(CENTER,f,time);
+            suite.check(!new Strike(attack,time+60,true).covers(choice.goal()),"unsafe dodge "+attack);
+        }
         a.setPos(CENTER.add(0,0,2));
         b.setPos(CENTER.add(0,-22,2));
         float original=a.getHealth(), ground=b.getHealth();
@@ -118,7 +136,6 @@ final class SkyBattleChecks {
         suite.check(after<original && b.getHealth()==ground,"strike at temple "+original+" -> "+after);
         battle.tick(suite.server.overworld(),time);
         suite.check(a.getHealth()==after,"duplicate tick");
-        a.hurtTime=0;
         a.setPos(CENTER);
         for (int i=0;i<8;i++) {
             advance(16);
@@ -138,8 +155,7 @@ final class SkyBattleChecks {
         NpcCombat.environmentHit(a,a.getMaxHealth()*.20f,DamageCalc.Kind.MAGIC);
         advance(1);
         suite.check(battle.snapshot().progress()==0,"actual hit interrupts");
-        a.hurtTime=0;
-        advance(1);
+        advance(12);
         use(a,Action.CLAIM);
         advance(59);
         suite.check(a.getUUID().equals(battle.snapshot().owner()),"unique award");

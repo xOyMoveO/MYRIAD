@@ -307,6 +307,49 @@ public final class AiEncounterCapture {
         });
     }
 
+    /** One staged entrant, no further steering. Keep the other four AI on their normal controller. */
+    private static void templePilot(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var chosen=server.submit(()->{
+            var gm=GameManager.get();
+            var observer=server.getPlayerList().getPlayer(host);
+            var entrant=AiMatchRuntime.aiPlayers().stream()
+                    .filter(a->gm.factionOf(a)==gm.factionOf(observer))
+                    .filter(com.myriad.game.arena.CloudforgeEvents::canAct)
+                    .max(java.util.Comparator.comparingDouble(a->a.getHealth()/a.getMaxHealth())).orElseThrow();
+            gm.startSkyTrial();
+            observer.teleportTo(entrant.level(),-11.5,103,.5,Set.of(),-90,6,true);
+            entrant.setPos(-4.5,103,.5);
+            entrant.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            entrant.setOnGround(true);
+            return entrant.getUUID();
+        });
+        client.waitFor(mc->chosen.isDone(),100);
+        UUID bot=chosen.join();
+        client.runOnClient(mc->{
+            SkyView.show(new com.myriad.game.realm.SkyApproach(true,true),2,false,0,true);
+            SkyView.awaken();
+        });
+        for (int pass=0;pass<24;pass++) {
+            client.waitTicks(40);
+            var observed=server.submit(()->{
+                var encounter=GameManager.skyBattle().snapshot();
+                var player=GameManager.get().participantPlayer(bot);
+                System.out.println("[realmfall-client] temple AI "+encounter.phase()+" rings="+encounter.rings()
+                        +" shell="+encounter.health()+" channel="+encounter.progress()+" feet="+player.position());
+                return encounter;
+            });
+            client.waitFor(mc->observed.isDone(),80);
+            var state=observed.join();
+            if (pass==5) System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-ai"));
+            if (state.phase()==SkyEncounter.Phase.HELD) {
+                if (!bot.equals(state.owner())) throw new AssertionError("Unexpected claimant");
+                System.out.println("[realmfall-client] PASS AI broke rings and shell, claimed core");
+                return;
+            }
+        }
+        throw new AssertionError("Temple AI failed to claim");
+    }
+
     private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
         var arena=MatchArena.arenaLevel(server);
         execute(client,server,()->GameManager.get().startSkyTrial());
@@ -339,7 +382,8 @@ public final class AiEncounterCapture {
                 .5,103,-1.5,Set.of(),0,20,true));
         for (int i=24;i>0;i--) {
             int expected=i-1;
-            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.WARDEN,80);
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.WARDEN
+                    && (SkyBattleView.current().impact()<0 || SkyBattleView.current().impact()>6),80);
             client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
             client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().health()==expected,60);
         }
@@ -480,6 +524,7 @@ public final class AiEncounterCapture {
                 });
                 System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+form.model));
             }
+            templePilot(client,server,host);
         } finally {
             client.runOnClient(mc -> SkyView.clear());
             execute(client,server,()->{

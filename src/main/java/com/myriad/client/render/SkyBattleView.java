@@ -146,10 +146,14 @@ public final class SkyBattleView {
                     for (double x:new double[]{-1.25,1.25}) ring.strip(x-.08,x+.08,-9,9,DANGER);
                     for (double z:new double[]{-9,9}) ring.strip(-1.25,1.25,z-.08,z+.08,DANGER);
                 }
-                case PRESSURE,SHOCK -> {
-                    int inner=f.attack()==Attack.PRESSURE.ordinal()?3:4;
-                    ring.band(inner,.09,0,0,96,DANGER);
-                    ring.band(10-inner,.09,0,0,96,DANGER);
+                case PRESSURE -> {
+                    ring.band(PRESSURE_RADIUS,.105,0,0,96,DANGER);
+                    ring.band(PRESSURE_RADIUS*.5,.055,0,0,64,DANGER);
+                    for (int i=0;i<4;i++) ring.diamond(.7,i*Math.PI/2,.45,.14,DANGER);
+                }
+                case SHOCK -> {
+                    ring.band(4,.09,0,0,96,DANGER);
+                    ring.band(6,.09,0,0,96,DANGER);
                 }
             }
         });
