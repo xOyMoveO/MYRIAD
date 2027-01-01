@@ -36,7 +36,7 @@ def gameTestDir = 'run-fabric-gametest'
 if (aiMapRun != null) {
     if (!(aiMapRun ==~ /[0-9a-f]{12}/) || !(aiScenario ==~ /imported-3v3-[0-9a-f]{16}/) ||
             !providers.gradleProperty('myriadGameTests').isPresent() ||
-            !(providers.gradleProperty('gameTestFilter').orNull in ['myriad:ai_full_match', 'myriad:ai_interception', 'myriad:cherry_minion_route', 'myriad:cloudforge', 'myriad:ai_frontline', 'myriad:ai_jungle_tactics',
+            !(providers.gradleProperty('gameTestFilter').orNull in ['myriad:ai_full_match', 'myriad:ai_interception', 'myriad:cherry_minion_route', 'myriad:cloudforge', 'myriad:realmfall', 'myriad:ai_frontline', 'myriad:ai_jungle_tactics',
                     'myriad:ai_ally_benefits', 'myriad:cherry_small_teams'])) {
         throw new GradleException('Use a prepared aiMapRun only with its scenario and one isolated map test')
     }

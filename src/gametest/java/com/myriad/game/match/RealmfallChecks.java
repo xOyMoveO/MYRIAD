@@ -1,0 +1,219 @@
+package com.myriad.game.match;
+
+import com.myriad.Myriad;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
+import com.myriad.game.arena.CloudforgeEvents;
+import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.realm.IslandRoute;
+import com.myriad.game.realm.RealmClock;
+import com.myriad.game.realm.RealmPlan;
+import com.myriad.game.realm.SkyGlide;
+import com.myriad.game.realm.TerrainPatch;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+import static com.myriad.game.realm.TerrainPatch.Result.*;
+
+/** Never registers an arena or grants a live player abilities. */
+public final class RealmfallChecks {
+    private RealmfallChecks() {}
+    private static void check(boolean value, String label) {
+        if (!value) throw new AssertionError(label);
+    }
+    public static void run(GameTestHelper h) {
+        try {
+            plans();
+            travel();
+            failurePaths();
+            String run=System.getProperty("myriad.aiMapRun");
+            if (run!=null) island(h,run);
+            Myriad.LOGGER.info("[realmfall] plans, restore, movement math, failure paths passed. import={}",run);
+            h.succeed();
+        } catch (Exception | AssertionError failure) {
+            Myriad.LOGGER.error("Realmfall fixture failed", failure);
+            h.fail(failure.toString());
+        }
+    }
+
+    private static void plans() {
+        var rng=new Random(427);
+        var recent=new ArrayList<RealmPlan.Previous>();
+        int[] counts=new int[4];
+        var match=new UUID(1,2);
+        RealmPlan end=null;
+        for(int i=0;i<100000;i++) {
+            long seed=rng.nextLong();
+            var plan=RealmPlan.draw(seed,recent);
+            if(i<1000) check(plan.equals(RealmPlan.draw(seed,recent)),"fixed seed "+seed);
+            counts[plan.tier().ordinal()]++;
+            if(!recent.isEmpty()) {
+                check(recent.getFirst().opening()!=plan.worlds().getFirst(),"repeat");
+                check(plan.tier()!=RealmPlan.Tier.FINAL || recent.getFirst().tier()!=plan.tier(),"double final");
+            }
+            if(plan.tier()==RealmPlan.Tier.FINAL) end=plan;
+            recent.addFirst(new RealmPlan.Previous(plan));
+            if(recent.size()>3) recent.removeLast();
+        }
+        Myriad.LOGGER.info("[realmfall] 100000 draws {}",Arrays.toString(counts));
+        int[] target={70000,24000,5000,1000};
+        for(int i=0;i<4;i++) check(Math.abs(counts[i]-target[i])<6*Math.sqrt(target[i]),"distribution "+i);
+        var clock=new RealmClock(match,"map",end);
+        check(clock.view().visible().isEmpty() && !clock.view().finale(),"draft secrecy");
+        for(var stage:RealmClock.Stage.values()) {
+            if(stage==RealmClock.Stage.DRAFT) continue;
+            long tick=switch(stage) {
+                case OPEN -> 0;
+                case SIGN -> 1800;
+                case WARNING -> 3600;
+                case ARRIVAL -> 4200;
+                case ANOMALY -> 7200;
+                case DEEP -> 9600;
+                case FULL -> 14400;
+                default -> throw new AssertionError();
+            };
+            clock.advance(tick-1);
+            if(tick<=7200) check(!clock.view().finale(),"early reveal");
+            check(clock.advance(tick).orElseThrow()==stage && clock.advance(tick).isEmpty(),"stage "+stage);
+            var v=clock.view();
+            check(v.visible().size()==(tick<1800?0:tick<7200?1:tick<9600?2:3),"visible");
+            var json=MatchProgress.JSON.toJson(clock.snapshot());
+            var snapshot=MatchProgress.JSON.fromJson(json,RealmClock.Snapshot.class);
+            check(snapshot.equals(clock.snapshot()),"snapshot round trip");
+            clock=RealmClock.restore(snapshot,match,"map");
+            check(clock.advance(tick-1).isEmpty() && clock.view().equals(v),"no replay");
+        }
+        try {
+            RealmClock.restore(clock.snapshot(),match,"foreign");
+            throw new AssertionError("foreign map");
+        } catch (IllegalArgumentException expected) { /* rejected */ }
+        clock.freeze();
+        check(clock.advance(15000).isEmpty(),"after finish");
+        clock.finishCleanup(false);
+        check(clock.snapshot().state()==RealmClock.State.QUARANTINED,"dirty arena");
+        clock.finishCleanup(true);
+        check(clock.snapshot().state()==RealmClock.State.RESTORED,"retry");
+        var jumped=new RealmClock(match,"map",end);
+        check(jumped.advance(14401).orElseThrow()==RealmClock.Stage.FULL
+                && jumped.advance(14402).isEmpty(),"skip expired effects");
+    }
+
+    private static void travel() {
+        var route=new IslandRoute(new Vec3(-20,95,-30),new Vec3(20,95,-30),200,160);
+        Vec3 feet=new Vec3(1,1,2);
+        for(int t=0;t<1440;t++)
+            check(route.localPoint(t,route.worldPoint(t,feet)).distanceToSqr(feet)<1e-10,"relative pose");
+        check(route.at(160).equals(route.west()) && route.at(360).equals(route.east()),"dock");
+        check(Math.abs(route.onDetach(200,Vec3.ZERO).x-.2)<1e-8,"takeoff");
+        var charge=SkyGlide.EMPTY.wind(0);
+        check(charge.launch(1,false).equals(charge),"no grounded launch");
+        var wing=charge.launch(10,true);
+        Vec3 pos=Vec3.ZERO;
+        for(int t=10;t<70;t++) pos=pos.add(wing.steer(t,new Vec3(1,1,0),Vec3.ZERO));
+        check(Math.abs(pos.x-24)<1e-8 && !wing.active(70) && !wing.cancel().active(20),"glide");
+    }
+
+    private static void failurePaths() {
+        class Surface implements TerrainPatch.Surface<Integer,Integer> {
+            final int[] data=new int[3];
+            boolean fail=true;
+            public Integer read(Integer p) { return data[p]; }
+            public void set(Integer p,Integer v) { if(!fail || p!=1) data[p]=v; }
+        }
+        var map=new Surface();
+        var cells=List.of(0,1,2);
+        var patch=new TerrainPatch<>(cells,0,1,map,p->true);
+        check(patch.install()==CLEAN && map.data[0]==0,"partial write rollback");
+        map.fail=false;
+        check(new TerrainPatch<>(cells,0,1,map,p->p!=2).install()==REJECTED && map.data[0]==0,"protected");
+        check(patch.install()==APPLIED && patch.install()==REJECTED,"installed once");
+        map.data[1]=2;
+        check(patch.restore()==QUARANTINED && Arrays.equals(map.data,new int[]{0,2,0}),"foreign block");
+        map.data[1]=0;
+        check(patch.restore()==CLEAN,"manual repair");
+    }
+
+    private static void island(GameTestHelper h,String run) throws Exception {
+        var s=new ArenaFixtureChecks.Suite(h.getLevel().getServer());
+        s.command("myriad mod on");
+        s.command("myriad arena 3v3");
+        check(AiMapFixture.verify(s,run,System.getProperty("myriad.aiScenario"))==MatchTempo.CLOUDFORGE_V1,"CF1");
+        var level=s.server.overworld();
+        var cells=new ArrayList<BlockPos>();
+        for (BlockPos p : BlockPos.betweenClosed(-33,94,-33,-27,94,-27)) cells.add(p.immutable());
+        var surface=new TerrainPatch.Surface<BlockPos,BlockState>() {
+            public BlockState read(BlockPos p) { return level.getBlockState(p); }
+            public void set(BlockPos p,BlockState state) { level.setBlockAndUpdate(p,state); }
+        };
+        var patch=new TerrainPatch<>(cells,Blocks.AIR.defaultBlockState(),Blocks.QUARTZ_BLOCK.defaultBlockState(),
+                surface,p->p.getY()==94 && Math.abs(p.getX()+30)<=3 && Math.abs(p.getZ()+30)<=3);
+        for(int i=0;i<100;i++) {
+            try {
+                check(patch.install()==APPLIED,"install "+i);
+                check(cells.stream().allMatch(p->surface.read(p).is(Blocks.QUARTZ_BLOCK)),"platform");
+            } finally {
+                check(patch.restore()==CLEAN,"rollback");
+            }
+            check(cells.stream().allMatch(p->surface.read(p).is(Blocks.AIR)),"residue");
+        }
+        Myriad.LOGGER.info("[realmfall] 100 cycles x 49 cells verified in imported Cloudforge");
+        try {
+            CherryMinionRouteChecks.openMatch(s,false);
+            for (int x=-9;x<=8;x++) for(int z=-5;z<=3;z++) level.getChunk(x,z);
+            for (int first : new int[]{1,2}) {
+                // Restore a known gate order rather than waiting for two independent random openings.
+                var state=MatchProgress.JSON.toJsonTree(GameManager.cloudforgeEvents()).getAsJsonObject();
+                state.addProperty("first",first);
+                state.addProperty("gates",0);
+                var gates=MatchProgress.JSON.fromJson(state,CloudforgeEvents.class);
+                gates.resume(level);
+                AiArenaNavGrid.clear();
+                long start=GameManager.get().getMatchStartTime();
+                CloudforgeChecks.checkRoutes(s,0,start);
+                check(gates.advance(level,3100),"open first");
+                CloudforgeChecks.checkRoutes(s,first,start+3100);
+                var sky=new RealmPlan(427,RealmPlan.Tier.NORMAL,List.of(RealmPlan.World.SKY),
+                        List.of(RealmPlan.World.SKY,RealmPlan.World.WHALE),RealmPlan.Anomaly.NIGHT,first==1);
+                var clock=new RealmClock(new UUID(0,first),"CF-1",sky);
+                clock.advance(4199);
+                check(clock.advance(4200).orElseThrow()==RealmClock.Stage.ARRIVAL
+                        && patch.install()==APPLIED,"arrival");
+                Vec3 west=new Vec3(-32.5,95,-29.5), east=west.add(6,0,0);
+                for (int x=0;x<6;x++) {
+                    Vec3 a=west.add(x,0,0), b=a.add(1,0,0);
+                    check(AiArenaNavGrid.isPhysicsSweepClear(level,a,b)
+                            && AiArenaNavGrid.isPhysicsSweepClear(level,b,a),"both directions");
+                }
+                var rider=s.players.getFirst();
+                rider.setPos(east.x,east.y,east.z);
+                check(level.noBlockCollision(null,rider.getBoundingBox(),true)
+                        && !level.noBlockCollision(null,rider.getBoundingBox().move(0,-.05,0),true),"foot contact");
+                rider.setPos(0,180,0);
+                check(gates.advance(level,8700),"open remaining gates");
+                CloudforgeChecks.checkRoutes(s,3,start+8700);
+                clock.freeze();
+                clock.finishCleanup(patch.restore()==CLEAN);
+                check(clock.snapshot().state()==RealmClock.State.RESTORED,"verified before return");
+                CloudforgeEvents.close(level);
+            }
+            Myriad.LOGGER.info("[realmfall] both CF-1 gate orders, ground graph, sky deck sweeps and mock feet verified");
+        } finally {
+            patch.restore();
+            CloudforgeEvents.close(level);
+            AiArenaNavGrid.clear();
+            if (!s.players.isEmpty()) {
+                GameManager.get().resetToLobby(s.server,false);
+                s.removePlayers();
+            }
+        }
+    }
+}
