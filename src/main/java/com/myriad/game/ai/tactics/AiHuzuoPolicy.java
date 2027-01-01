@@ -14,6 +14,7 @@ import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiObservation.TwinQ;
+import com.myriad.game.duel.Duels;
 import java.util.UUID;
 import net.minecraft.world.phys.Vec3;
 
@@ -29,6 +30,9 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     private boolean lunged;
     private UUID bladeTarget;
     private UUID invited;
+    private double lastReserve;
+    private boolean lastWei;
+    private long partnerHitUntil;
 
     @Override AiProgressionManager.HeroBuild build(boolean b) {
         return profile(CharacterType.HUZUO, b, b ? "BBB" : "AAA",
@@ -43,6 +47,9 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     @Override void reset() {
         nextSkill = nextSwap = nextFollow = nextOpening = invitationUntil = 0;
         lastQPress = lastWeiQ = lastDart = -1;
+        lastReserve = 0;
+        lastWei = false;
+        partnerHitUntil = 0;
         orders.reset();
         lunged = false;
         invited = bladeTarget = null;
@@ -68,6 +75,13 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     @Override Plan decide(Context c) {
         var t = TwinControls.read(c.player());
         var self = c.obs().self();
+        boolean hardDuel = c.difficulty() == AiDifficulty.HARD && Duels.fighting() && Duels.participant(c.player().getUUID());
+        if (hardDuel && t != null) {
+            if (lastWei != t.wei() || t.partner() == null) partnerHitUntil = 0;
+            else if (t.reserve() < lastReserve) partnerHitUntil = c.now() + 16;
+            lastWei = t.wei();
+            lastReserve = t.reserve();
+        }
         if (t == null || self.stunned() || self.dashing() || AbilityRuntime.moving(c.player())) return idle();
         if (self.casting() || AbilityRuntime.winding(c.player()) != null) return c.enemy() ? track(t.wei() ? 0 : 1.2) : idle();
         if (!t.free()) return idle().move(MoveInput.NONE);
@@ -81,10 +95,10 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (t.ordering()) return orders.pending(c, t);
         // Following has its own route and recovery. Never brake or swap backwards to escort it.
         boolean follow = t.canFollow() && c.now() >= nextFollow && !self.rooted();
-        boolean exposedPartner = follow && t.partner() != null && com.myriad.game.duel.Duels.fighting()
-                && com.myriad.game.duel.Duels.elapsed() >= 1000
+        boolean exposedPartner = follow && t.partner() != null && Duels.fighting()
+                && Duels.elapsed() >= 1000
                 && t.partner().subtract(com.myriad.game.duel.DuelArena.center()).horizontalDistance()
-                        > com.myriad.game.duel.Duels.radius() - 2;
+                        > Duels.radius() - 2;
         boolean unsafe = follow && (exposedPartner || t.unavailable() || t.blocked()
                 || !AiSkillPlacement.safeEngage(c.obs(), t.partner(), false));
         if (unsafe || follow && !c.enemy() && !c.incoming()) return follow(c);
@@ -93,13 +107,14 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                 && self.pos().distanceTo(t.partner()) <= (c.difficulty() == AiDifficulty.HARD ? 25 : 10)
                 && grounded(c);
         boolean threat = c.enemy() && c.distance() <= 5 || c.incoming();
+        if (hardDuel && swap && coverPartner(c, t)) return custom(SWAP, null).move(MoveInput.NONE);
         if (c.retreat() || threat && self.hpRatio() < .34) {
             Plan out = retreat(c, t, swap, skill, threat);
             if (out != null) return out;
             if (c.retreat()) return follow && t.positioning() ? follow(c) : idle();
         }
         if (c.enemy()) {
-            Plan duel = duel(c, t, swap, skill, threat);
+            Plan duel = duel(c, t, swap, skill, threat, hardDuel);
             if (duel != null) return duel;
         }
         // The farm selector accounts for the outer surface of large camps and structures.
@@ -113,6 +128,23 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (c.farm() != null && t.wei() && swap && t.reserve() > .53 && c.distance() > TwinRules.BLADE_RANGE
                 && t.partner().distanceTo(c.aim()) <= TwinRules.DART_RANGE && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         return c.target() ? track(t.wei() ? 0 : DART) : idle();
+    }
+
+    /** Only spend the handoff if the new body can fight from its actual landing point. */
+    private boolean coverPartner(Context c, TwinControls t) {
+        if (c.retreat() || !c.enemy() || t.reserve() <= .30 || c.incoming()) return false;
+        // Keep the landing strike and the refreshed lunge before reacting to a hit on the reserve.
+        if (t.wei() && c.now() - lastWeiQ <= 22) return false;
+        var prompts = c.obs().ownerHints().twins();
+        boolean finishRelay = !t.wei() && t.reserve() <= .48 && c.focus().id.equals(invited)
+                && prompts != null && prompts.markTicks() > c.now() - c.obs().tick();
+        boolean underFire = c.now() < partnerHitUntil && !t.canAttack() && !c.ready(Q)
+                && c.now() - lastQPress > 15;
+        double hp = c.obs().self().hpRatio();
+        boolean pressed = hp < .42 && t.reserve() > hp + .16;
+        double reach = t.wei() ? TwinRules.DART_RANGE : TwinRules.WEI_Q_DASH_RANGE;
+        return (pressed || underFire || finishRelay) && t.partner().distanceTo(c.focus().lastKnownPos) <= reach
+                && c.safe(t.partner());
     }
 
     @Override Plan pressureBasic(Context c, double speed) {
@@ -129,9 +161,10 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         return c.player().isShiftKeyDown() ? custom(FOLLOW, null) : idle().move(CROUCH);
     }
 
-    private Plan duel(Context c, TwinControls t, boolean swap, boolean skill, boolean threat) {
+    private Plan duel(Context c, TwinControls t, boolean swap, boolean skill, boolean threat, boolean hardDuel) {
         var self = c.obs().self();
         var enemy = c.focus();
+        boolean chase = hardDuel && enemy.role.isRanged();
         boolean easy = c.difficulty() == AiDifficulty.EASY;
         boolean peel = c.micro() != null && c.micro().stance() == Stance.PEEL_ALLY;
         boolean fight = c.commit() || peel;
@@ -173,6 +206,11 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                     || d < TwinRules.BLADE_RANGE && !t.canAttack() && (!weave || AiHeroCombatRouter.effectiveLife(enemy) < .3)) && c.safe(t.partner())) {
             return custom(SWAP, null).move(MoveInput.NONE);
         }
+        // A retreating carry can leave both weapons behind. Take over a staged partner
+        // with a clear approach even when the first dart missed.
+        if (chase && !t.wei() && swap && fight && !second && !c.ready(Q) && d > TwinRules.DART_RANGE
+                && t.reserve() > .48 && t.partner().distanceTo(enemy.lastKnownPos) < Math.min(d - 1, 8)
+                && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         // On a laugh mark, spend the lunge first so that the relay immediately refunds it.
         // Take the landing basic between lunges, then put a cry mark on the same opponent.
         boolean lunge = t.wei() && skill && fight && d <= TwinRules.WEI_Q_DASH_RANGE + 1e-6 && c.ready(Q)
@@ -219,8 +257,8 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (t.wei()) {
             if (t.canAttack() && d <= TwinRules.BLADE_RANGE && (t.third() || t.veiled())) return customShot(HIT, 0);
             if (lunge) return customShot(Q, 0);
-            if (fight && c.ready(W) && d > 3.4 && d < 7 && !t.veiled()) return custom(W, null);
-            if (!c.majorB() && fight && c.ready(E) && !self.rooted() && d > 5 && d < 7.6
+            if (fight && c.ready(W) && d > 3.4 && d < (chase ? 11 : 7) && !t.veiled()) return custom(W, null);
+            if (!c.majorB() && fight && c.ready(E) && !self.rooted() && d > 5 && d < (chase ? 10 : 7.6)
                     && !easy && t.bridgeEnd() == null && c.safe(self.pos().add(toward.scale(5)))) return customShot(E, 0);
             if (swap && t.reserve() > .4 && d > 4.4 && !t.veiled() && !c.ready(Q)
                     && t.partner().distanceTo(enemy.lastKnownPos) < 8 && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);

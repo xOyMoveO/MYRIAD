@@ -102,6 +102,10 @@ public final class DuelBots {
                                  AiProgressionManager.HeroBuild policy) {
         int branches = AiBranches.of(policy).mask();
         int style = AiProgressionManager.standardStyle(hero, tactics.alternate(), policy);
+        boolean twins = hero == CharacterType.HUZUO && tactics.difficulty() == AiDifficulty.HARD;
+        boolean chase = twins && AiHeroPool.roleOf(opponent).isRanged() && !tactics.needMana();
+        // Trick with Bridge still needs the ranged Q opener when closing on a kiting opponent.
+        if (twins && branches == 1) style = chase ? 0 : 1;
         var plan = com.myriad.character.HeroProgression.plan(hero.getId(), style, true);
         int[] skills = new int[4];
         for (int i = 0; i < DuelBuild.LEVEL; i++)
@@ -120,6 +124,11 @@ public final class DuelBots {
             var relay = DuelBuild.of(hero, branches, new int[]{5, 5, 2, 3}, new int[]{6, 0, 3, 1, 2, 0},
                     new int[]{Option.ARMOR_PIERCE.choice, 0, 0, 0, 0}, belt);
             if (relay != null && relay.pointsLeft() == 0) return relay;
+        }
+        if (twins && (branches <= 1 || branches == 7)) {
+            boolean haste = !chase && (branches == 1 || tactics.needMana());
+            var guard = twinGuard(branches, skills, belt, magic, chase, haste);
+            if (guard != null) return guard;
         }
         var build = DuelBuild.of(hero, branches, skills, new int[6], new int[5], belt);
         if (build == null) throw new IllegalStateException("Illegal duel route for " + hero.getId());
@@ -151,6 +160,21 @@ public final class DuelBots {
             if (build.attribute(i) >= 4) build = build.edit("spec" + i + ":" + choices[i]);
         }
         return build.completed();
+    }
+
+    /** Reprice the protection plan after supplies. Keep both defense and strength specializations. */
+    private static DuelBuild twinGuard(int branches, int[] skills, int[] belt, boolean magic,
+                                       boolean chase, boolean haste) {
+        int armor = magic ? Option.SPIRIT_ARMOR.choice : Option.STEELBONE.choice;
+        int speed = chase ? Option.LIGHTFOOT.choice : Option.FLURRY.choice;
+        for (int extra = 4; extra >= 3; extra--) {
+            int[] points = {4, 0, haste ? 0 : extra, 4, haste ? extra : 0, 0};
+            int[] specs = {Option.ARMOR_PIERCE.choice, 0, points[2] == 4 ? speed : 0, armor,
+                    points[4] == 4 ? Option.COMBO.choice : 0};
+            var guard = DuelBuild.of(CharacterType.HUZUO, branches, skills, points, specs, belt);
+            if (guard != null && guard.pointsLeft() == 0) return guard;
+        }
+        return null;
     }
 
     public static void tick(ServerPlayer bot) {

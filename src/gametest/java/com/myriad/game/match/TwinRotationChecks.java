@@ -70,7 +70,7 @@ final class TwinRotationChecks {
         var relay = AiBranches.fromMask(0);
         var plan = DuelBots.loadout(CharacterType.HUZUO, CharacterType.LUOXIA,
                 new AiDuelTactics(AiDifficulty.HARD, null), relay);
-        var offense = DuelBots.loadout(CharacterType.HUZUO, CharacterType.CHIXIAO,
+        var offense = DuelBots.loadout(CharacterType.HUZUO, CharacterType.QINGLUO,
                 new AiDuelTactics(AiDifficulty.HARD, null));
         f.check(offense.branches() == relay.mask(), "actual duel branch for the offensive comparison");
         for (double distance : new double[]{3.3, 5.5, 6.5, 10.5, 2, 4, 7.5, 9.5}) {

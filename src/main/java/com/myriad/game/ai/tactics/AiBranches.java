@@ -33,12 +33,12 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
                 template.defenseSpec(), template.cooldownSpec());
     }
 
-    /** Invest in the full relay against a frontline tank or support until pressure calls for defense. */
+    /** Invest in the full relay against a support until pressure calls for defense. */
     public static boolean duelRelay(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
         if (hero != CharacterType.HUZUO || tactics.difficulty() != AiDifficulty.HARD
                 || tactics.alternate() || tactics.needMana()) return false;
         var role = AiHeroPool.roleOf(opponent);
-        return role == AiHeroPool.Role.VANGUARD || role == AiHeroPool.Role.SUPPORT;
+        return role == AiHeroPool.Role.SUPPORT;
     }
 
     /** Use the skill path actually equipped, including mixed player branches during takeover. */
@@ -52,6 +52,12 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
         if (tactics.difficulty() == AiDifficulty.EASY) return null;
         if (duelRelay(hero, opponent, tactics)) return new AiBranches(false, false, false);
         var role = AiHeroPool.roleOf(opponent);
+        if (hero == CharacterType.HUZUO && tactics.difficulty() == AiDifficulty.HARD
+                && !AiHeroPool.isStealthHero(opponent)) {
+            // Frontliners can hit both bodies during Opening. Keep the decoy escape against them.
+            if (role == AiHeroPool.Role.VANGUARD) return new AiBranches(true, true, true);
+            return new AiBranches(!role.isRanged() || tactics.rangedPressure(), false, false);
+        }
         if(hero==CharacterType.KEHENG)return new AiBranches(tactics.alternate(),false,true);
         return choose(hero, role.isRanged() || tactics.rangedPressure(),
                 role == AiHeroPool.Role.ASSASSIN || tactics.holdCenter(), role.isFrontline(),

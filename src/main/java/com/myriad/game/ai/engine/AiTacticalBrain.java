@@ -3,6 +3,7 @@ package com.myriad.game.ai.engine;
 import net.minecraft.server.level.ServerPlayer;
 
 import com.myriad.Myriad;
+import com.myriad.character.skills.huzuo.TwinControls;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
@@ -216,7 +217,7 @@ public final class AiTacticalBrain implements AiSeatController {
             if (duel != null) {
                 cachedMicro = duel.decide(effectiveObs, reactionBuffer, gameTime,
                         com.myriad.game.duel.Duels.elapsed(), com.myriad.game.duel.Duels.radius(),
-                        com.myriad.game.duel.DuelCombat.healthRatio(player));
+                        com.myriad.game.duel.DuelCombat.healthRatio(player), TwinControls.read(player));
                 microEvaluations++;
             } else {
                 refreshDecisions(player, effectiveObs, seat, gameTime, allowExpensivePlan);
