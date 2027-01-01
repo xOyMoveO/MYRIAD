@@ -107,7 +107,7 @@ class LocalDelay:
             writer.close()
 
 
-def trial(run,delay,out,sid):
+def trial(run,delay,out,sid,gates):
     dev=CONTEXT
     ports=dev['require_session'](sid)
     check(ports.get('mode')=='duo' and ports['hidden'],'hidden pair required')
@@ -164,13 +164,61 @@ def trial(run,delay,out,sid):
             dev['wait_for']('bounded key release',lambda: c.state().get('heldInputs')==0,
                             timeout=3,interval=.04)
 
+    if gates:
+        signal('gates')
     signal('start')
     until('two live seats',lambda s:s['phase']=='PLAYING',52)
     for c in clients.values():
         if c.state().get('screen')!='none':
             scene_setup.close(c)
 
-    for n,rtt in enumerate((0,80,150,250),1):
+    def reconnect():
+        observer=clients['observer']
+        observer.ensure_active()
+        signal('disconnect')
+        def screen():
+            observer.ensure_active()
+            return observer.rpc('screen.get')
+        dev['wait_for']('test disconnect',lambda: screen().get('canJoin'),timeout=12,interval=.2)
+        observer.ensure_active()
+        observer.rpc('session.join',{})
+        dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
+
+    if gates:
+        before=until('locked gate warnings',lambda s:(s.get('realmHint') or {}).get('key')=='gate.last'
+                     and s['realmHint']['canPress'] and 4<=s['realmHint']['remaining']<=25)
+        press()
+        crossed=until('both gate exits',lambda s:(s.get('realmHint') or {}).get('key')=='gate.cooldown',6)
+        check(crossed['pilot']['z']>53.5 and crossed['observer']['z']<39.5,'exit mismatch')
+        for role in ROLES:
+            save(role,'exit')
+        signal('mirror')
+        # Position and the next authorized hint are separate packets. Do not pair the old
+        # exit cooldown with the new entrance, or the lobby snapshot with the return.
+        def at_entrance(s):
+            hint=s.get('realmHint') or {}
+            return (hint.get('visiblePeer') and s['y']==103 and abs(s['z']-46.5)<3
+                    and (hint.get('key')=='gate.station' if s['character']=='qingluo'
+                         else hint.get('key')=='gate.enter' and hint.get('canPress')))
+        outside=until('mutually visible before entering',at_entrance,6)
+        check(outside['observer']['realmHint']['key']=='gate.enter','missing mirror entrance')
+        delay.roundtrip=150
+        scene_setup.native(clients['observer'],kind='key',key='key.myriad.battlefield',holdTicks=4)
+        time.sleep(.55)
+        inside=until('separate visibility',lambda s:s.get('realmHint') and not s['realmHint']['visiblePeer']
+                     and not s['realmHint']['trackedPeer'],6)
+        check(inside['observer']['y']==109 and inside['observer']['realmHint']['key']=='gate.return','hall position')
+        print('hall tracking',[(r,s['realmHint']['trackedPeer']) for r,s in inside.items()],flush=True)
+        for role in ROLES:
+            save(role,'mirror')
+        reconnect()
+        rejoined=until('returned to the entrance',at_entrance,16)
+        check(abs(rejoined['observer']['z']-44)<.15,'rejoin not at origin')
+        save('observer','returned')
+        (out/'portal.json').write_text(json.dumps(dict(before=before,crossed=crossed,outside=outside,
+                                                     inside=inside,rejoined=rejoined),indent=2)+'\n')
+
+    for n,rtt in enumerate(() if gates else (0,80,150,250),1):
         delay.roundtrip=rtt
         signal('round-'+str(n))
         def usable(state,key):
@@ -189,16 +237,7 @@ def trial(run,delay,out,sid):
             save(role,f'{rtt}-bridge')
         rejoined=None
         if n==3:
-            observer=clients['observer']
-            observer.ensure_active()
-            signal('disconnect')
-            def screen():
-                observer.ensure_active()
-                return observer.rpc('screen.get')
-            dev['wait_for']('test disconnect',lambda: screen().get('canJoin'),timeout=12,interval=.2)
-            observer.ensure_active()
-            observer.rpc('session.join',{})
-            dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
+            reconnect()
             rejoined=until('same bridge after rejoin',lambda s:usable(s,'arrival.return') and s['y']>=106.9,14)
             check(rejoined['observer']['character']==high['observer']['character'],'changed role')
             save('observer','rejoined')
@@ -216,12 +255,13 @@ def trial(run,delay,out,sid):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
+    expected=3 if gates else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
-        return markers if f'PASS run={run} exact inputs=16 participants=6 restored and saved' in markers else None
+        return markers if f'PASS run={run} exact inputs={expected} participants=6 restored and saved' in markers else None
     markers=dev['wait_for']('saved and released arena',completed,timeout=12,interval=.2)
-    check(len([s for s in markers if s.startswith('player=')])==16 and
+    check(len([s for s in markers if s.startswith('player=')])==expected and
           sum(s.startswith('resumed ') for s in markers)==1,'unexpected input or rejoin count')
     (out/'server-events.txt').write_text('\n'.join(markers)+'\n')
 
@@ -244,7 +284,7 @@ async def run(args):
         try:
             await asyncio.to_thread(session,'up','--mode','duo','--arena','3v3','--port',str(args.port),'--bridge-jar',str(bridge))
             sid=CONTEXT['load_state']()['sessionId']
-            await asyncio.to_thread(trial,meta['runId'],link,out,sid)
+            await asyncio.to_thread(trial,meta['runId'],link,out,sid,args.gates)
         finally:
             if sid and CONTEXT['load_state']().get('sessionId')==sid:
                 await asyncio.to_thread(session,'down')
@@ -254,6 +294,7 @@ async def run(args):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--gates',action='store_true',help='Test simultaneous portal transit and hall disconnect')
     parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')
     parser.add_argument('--port',type=int,default=25763)
     args=parser.parse_args()

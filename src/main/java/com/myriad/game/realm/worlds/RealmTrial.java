@@ -1,5 +1,6 @@
 package com.myriad.game.realm.worlds;
 
+import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiHeroPlayer;
@@ -21,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 
 /** Transient experiment attached by the isolated fixture, after the ground transaction commits.
  * One authority for human and AI presses. The scene rechecks its own range, costs and phase.
@@ -94,6 +96,16 @@ public final class RealmTrial {
     public boolean allows(ServerPlayer viewer, ServerPlayer target) {
         return closed || viewer.level() != site.level() || target.level() != site.level()
                 || !roster.containsKey(target.getUUID()) || scene.allows(viewer, target);
+    }
+
+    /** Entity tracking and combat visibility must agree. Auxiliary bodies may only narrow
+     * their owner's authorization. This never grants extra range or overrides normal fog. */
+    public boolean allowsBody(ServerPlayer viewer, Entity target) {
+        if (viewer == target || closed || viewer.level() != site.level() || target.level() != site.level())
+            return true;
+        var owner = TwinState.owner(target);
+        if (owner == null || viewer == owner || !roster.containsKey(owner.getUUID())) return true;
+        return scene.allows(viewer,owner) && (owner == target || scene.allowsBody(viewer,target));
     }
 
     public boolean seated(UUID actor) { return !closed && roster.containsKey(actor) && scene.seated(actor); }

@@ -382,8 +382,7 @@ public final class VisionSystem {
     /** 直接目标类攻击的服务端可见性校验。盲放范围技能仍可命中迷雾中的单位。 */
     public static boolean canSee(ServerPlayer viewer, Entity target) {
         var trial = GameManager.realmTrial();
-        if (trial != null && target instanceof ServerPlayer other && viewer != other
-                && !trial.allows(viewer, other)) return false;
+        if (trial != null && !trial.allowsBody(viewer,target)) return false;
         if (!com.myriad.character.skills.jie.JieState.together(viewer, target)) return false;
         if (viewer != target && Duels.spectator(viewer.getUUID())
                 && (target instanceof ServerPlayer || target instanceof ActorEntity)) return duelPublic(viewer, target);

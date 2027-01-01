@@ -82,6 +82,9 @@ public final class MotherTree implements RealmScene {
     public boolean active() { return field; }
     @Override public boolean seated(UUID id) { return travel!=null && travel.seated(id); }
     @Override public boolean allows(ServerPlayer viewer,ServerPlayer target) {
+        return allowsBody(viewer,target);
+    }
+    @Override public boolean allowsBody(ServerPlayer viewer,net.minecraft.world.entity.Entity target) {
         return plots==null || plots.visible(viewer,target);
     }
 

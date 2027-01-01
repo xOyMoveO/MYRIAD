@@ -127,20 +127,24 @@ final class MarketSight {
     }
 
     boolean permits(ServerPlayer viewer, ServerPlayer target) {
+        return permits(viewer,target,target);
+    }
+
+    boolean permits(ServerPlayer viewer, ServerPlayer target, net.minecraft.world.entity.Entity body) {
         if (site == null || viewer == target) return true;
-        boolean a = FoldedHall.within(site, viewer.position()), b = FoldedHall.within(site, target.position());
+        boolean a = FoldedHall.within(site, viewer.position()), b = FoldedHall.within(site, body.position());
         if (a != b) return false;
-        if (!a && !onStreet(viewer.position()) && !onStreet(target.position())) return true;
+        if (!a && !onStreet(viewer.position()) && !onStreet(body.position())) return true;
         var eye = live.get(viewer.getUUID());
         var subject = live.get(target.getUUID());
         if (eye == null || subject == null || eye.player() != viewer || subject.player() != target
                 || viewer.isSpectator() || !viewer.isAlive() || !target.isAlive()) return false;
         if (eye.guardian() == subject.guardian()) return true;
-        double d = eye.feet().distanceToSqr(subject.feet());
-        if (masked(subject.id()) && !broken(subject) && d > 9 && !raised(eye) && !inLight(subject.feet())) return false;
+        double d = eye.feet().distanceToSqr(body.position());
+        if (masked(subject.id()) && !broken(subject) && d > 9 && !raised(eye) && !inLight(body.position())) return false;
         int max = radius(eye);
-        if (onStreet(subject.feet()) && carrying(subject)) max = Math.max(max, raised(subject) ? 40 : 16);
-        return d <= max * max && viewer.hasLineOfSight(target);
+        if (onStreet(body.position()) && carrying(subject)) max = Math.max(max, raised(subject) ? 40 : 16);
+        return d <= max * max && viewer.hasLineOfSight(body);
     }
 
     private boolean broken(Member m) {

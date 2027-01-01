@@ -51,6 +51,7 @@ public interface RealmScene {
     void tick(Frame frame);
     Hint hint(Member viewer);
     default boolean allows(ServerPlayer viewer, ServerPlayer target) { return true; }
+    default boolean allowsBody(ServerPlayer viewer, net.minecraft.world.entity.Entity body) { return true; }
     default boolean seated(UUID actor) { return false; }
     default void close(Site site) {}
 }

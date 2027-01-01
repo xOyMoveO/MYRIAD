@@ -12,6 +12,8 @@ import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.realm.SkyGarden;
 import com.myriad.game.realm.worlds.Convergence;
+import com.myriad.game.realm.worlds.GateStation;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.realm.worlds.RealmScene;
 import com.myriad.game.realm.worlds.RealmTrial;
 import com.myriad.game.realm.worlds.TrialGround;
@@ -37,7 +39,7 @@ final class RealmDuoChecks {
     private RealmTrial trial;
     private final Map<UUID,Integer> inputs=new HashMap<>();
     private int round;
-    private boolean finished, dropped, resumed;
+    private boolean finished, dropped, resumed, gates, entered;
     private UUID lockedMatch;
 
     private RealmDuoChecks(String run) { this.run=run; }
@@ -50,11 +52,16 @@ final class RealmDuoChecks {
         ServerTickEvents.END_SERVER_TICK.register(new RealmDuoChecks(id)::step);
     }
 
-    private final class Bridge implements RealmScene {
-        final Convergence scene=new Convergence();
+    private final class Probe implements RealmScene {
+        final RealmScene scene=gates ? new GateStation() : new Convergence();
+        @Override public boolean allowsBody(ServerPlayer viewer,net.minecraft.world.entity.Entity body) {
+            return scene.allowsBody(viewer,body);
+        }
+        @Override public boolean seated(UUID id) { return scene.seated(id); }
+        @Override public boolean allows(ServerPlayer viewer,ServerPlayer target) { return scene.allows(viewer,target); }
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site site) { return scene.layout(site); }
         @Override public void tick(Frame frame) {
-            scene.tick(new Frame(frame.site(),frame.tick()+4200,frame.members(),frame.presses(),frame.issued()));
+            scene.tick(new Frame(frame.site(),frame.tick()+(gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
             for (var p:humans) if (frame.presses().contains(p.getUUID())) {
                 int count=inputs.merge(p.getUUID(),1,Integer::sum);
                 Myriad.LOGGER.info("[realm-duo] player={} count={} tick={} command={} feet={}",
@@ -118,14 +125,19 @@ final class RealmDuoChecks {
             if (gm.getPhase()!=GameManager.Phase.PLAYING) return;
             if (ground==null) {
                 check(gm.trialSeats().size()==6 && AiMatchRuntime.aiPlayers().size()==4,"six active seats");
-                var site=TrialGround.site(level,UUID.randomUUID(),true,false,451);
-                var scene=new Bridge();
+                gates=signal("gates");
+                var site=TrialGround.site(level,UUID.randomUUID(),true,false,gates ? 562 : 451);
+                var scene=new Probe();
                 ground=new TrialGround(root.resolve("world"),site,scene);
                 for (var c:ground.cells()) level.getChunkAt(c.pos());
                 check(ground.install(),"unobstructed site");
-                trial=new RealmTrial("convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
+                trial=new RealmTrial(gates?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
                 gm.attachRealmTrial(trial);
                 Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
+            }
+            if (gates) {
+                portal(server);
+                return;
             }
             if (round==3 && !dropped && signal("disconnect")) {
                 var observer=humans.getLast();
@@ -174,6 +186,60 @@ final class RealmDuoChecks {
             finished=true;
             Myriad.LOGGER.error("[realm-duo] fixture failed",ex);
         }
+    }
+
+    private void portal(MinecraftServer server) throws Exception {
+        var gm=GameManager.get();
+        var p=humans.getFirst();
+        var o=humans.getLast();
+        var c=trial.site().center();
+        if (round==0) {
+            place(p,c.add(-3,0,-7),180);
+            place(o,c.add(3,0,7),0);
+            round=1;
+        } else if (round==1 && signal("mirror")) {
+            check(p.getZ()>c.z+7 && o.getZ()<c.z-7 && Math.abs(p.getX()-c.x+8)<.15
+                    && Math.abs(o.getX()-c.x-8)<.15,"locked exits "+p.position()+" / "+o.position());
+            Myriad.LOGGER.info("[realm-duo] both crossed new timetable, pilot={} observer={} tick={}",
+                    p.position(),o.position(),trial.tick());
+            place(p,c.add(3,0,-.5),90);
+            place(o,c.add(0,0,-2.5),-90);
+            round=2;
+        } else if (round==2 && !dropped && signal("disconnect")) {
+            check(Math.abs(o.getY()-109)<.05 && !trial.allows(p,o) && !trial.allows(o,p)
+                    && !VisionSystem.canSee(p,o) && !VisionSystem.canSee(o,p),"sealed visibility");
+            dropped=true;
+            Myriad.LOGGER.info("[realm-duo] disconnecting in separate hall tick={} feet={}",trial.tick(),o.position());
+            o.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall local reconnect test"));
+        } else if (dropped && !resumed) {
+            var restored=server.getPlayerList().getPlayer(o.getUUID());
+            if (restored==null || restored==o) return;
+            check(gm.hasCurrentQueueSeat(restored) && gm.seat(restored.getUUID()).matchId().equals(lockedMatch),
+                    "restored original seat");
+            humans=List.of(p,restored);
+            resumed=true;
+            Myriad.LOGGER.info("[realm-duo] resumed tick={} feet={} same seat",trial.tick(),restored.position());
+        } else if (resumed && signal("finish")) {
+            check(inputs.get(p.getUUID())==1 && inputs.get(o.getUUID())==2 && trial.allows(p,o) && trial.allows(o,p)
+                    && o.position().distanceToSqr(c.add(0,0,-2.5))<.04,
+                    "wrong return or repeated visit "+o.position());
+            gm.resetToLobby(server,true);
+            check(GameManager.realmTrial()==null && ground.restore() && server.saveEverything(true,true,true),
+                    "gate recovery");
+            ground.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=3 participants=6 restored and saved",run);
+        } else if (round==2 && !dropped && !entered && Math.abs(o.getY()-109)<.05) {
+            entered=true;
+            Myriad.LOGGER.info("[realm-duo] observer entered independent hall, server sight={}/{}",
+                    VisionSystem.canSee(p,o),VisionSystem.canSee(o,p));
+        }
+    }
+
+    private static void place(ServerPlayer p,Vec3 q,float yaw) {
+        p.teleportTo(p.level(),q.x,q.y,q.z,java.util.Set.of(),yaw,0,true);
+        p.setDeltaMovement(Vec3.ZERO);
+        p.resetFallDistance();
     }
 
     private long next;

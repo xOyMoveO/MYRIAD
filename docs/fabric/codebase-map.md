@@ -23,7 +23,7 @@
 | `game/ai/engine/` | 感知、导航与微操。清野走位见 `AiCampFootwork`，查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine`、友方效果与拾取 `AiAllyEffects` 和 `AiBenefitMovement`、回城和守塔判断 `AiDefense` 及 `AiSchedulerBudget` |
 | `game/ai/macro/` | 不依赖游戏对象的[团队联合决策](../design/joint-macro.md)。`JointPlanner` 枚举席位组合，按时窗复核收益、风险和替代行动，`Value` 为可替换的估值接口，`ObjectiveTiming` 比较抢野和推进双方的到达时间 |
 | `game/ai/tactics/` | 分工与角色策略。查 `AiTeamOrders` 的延迟观测、`AiAllocation` 的候选、`AiEngagement` 的局部交战与到场预测、`AiCampPressure` 的营地时间预测、交换与推进、`MacroSamples` 的训练样本、`AiMacroPlanner` 的执行、`AiTeamCoordinator` 的战况、`AiInterception` 的侧翼截击、`AiHardTrade` 的困难档接战、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot`、`AiHeroCombatRouter`、`AiProgressionManager` 与 `BuildAdaptation` |
-| `game/realm/worlds/` | 诸界隔离场景契约 RealmScene，TrialGround 安装双图场地，RealmTrial 校验席位与交互，TrialPilot 处理导航，鲸海至归墟各自实现机关。入口见[试验记录](../design/realmfall/verification/trials.md) |
+| `game/realm/worlds/` | 诸界隔离场景契约 RealmScene，TrialGround 安装双图场地，RealmTrial 校验席位、交互与实体跟踪权限，TrialPilot 处理导航，鲸海至归墟各自实现机关。入口见[试验记录](../design/realmfall/verification/trials.md) |
 | `game/realm/exploration/` | 个人图鉴进度 RealmJournal 与本地文件 JournalFile |
 | `client/gui/realm/` | 标题与大厅可开的 RealmJournalScreen、星图 RealmChart、试验见闻 RealmJournalClient |
 | `game/realm/` | 诸界降临 P0 隔离原型。RealmPlan 按池抽取、RealmClock 阶段、RealmRun 锁局与权益、RealmFile 边界保存、RealmCleanup 清理责任、RealmChannel 观察数据与 RealmSchedule 事件调度、TerrainPatch 内存模板、RealmTerrain 受控地形与复原、SkyCamps 营地预算与飞行、SkyGarden 樱隙双桥与祭坛、SkyCity 云铸峡七岛、SkyAwakening 强化风台、SkyCombat 受击代理、SkyFortress 堡垒与天庭、SkyEncounter 守望者与争核、SkyBattle 隔离对局交互与命中、SkyPilot 殿内决策、SkyApproach 双梯、IslandRoute 与 SkyShuttle 巡航、SkyGlide 与 SkyWind 滑翔。空间试验见 RealmFrame、RealmGate、RealmTransit，世界原型见 TideBasin、CrewControl、Worldbearer 和 EraBridge。正式队列未接入 |

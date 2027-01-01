@@ -50,6 +50,9 @@ final class RealmSceneCapture {
 
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site s) { return scene.layout(s); }
         @Override public boolean allows(ServerPlayer p,ServerPlayer target) { return scene.allows(p,target); }
+        @Override public boolean allowsBody(ServerPlayer viewer,net.minecraft.world.entity.Entity body) {
+            return scene.allowsBody(viewer,body);
+        }
         @Override public boolean seated(UUID id) { return scene.seated(id); }
         @Override public Hint hint(Member m) { return scene.hint(m); }
         @Override public void close(Site site) { scene.close(site); }

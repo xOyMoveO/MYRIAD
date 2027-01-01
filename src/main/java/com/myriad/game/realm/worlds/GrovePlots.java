@@ -171,7 +171,7 @@ final class GrovePlots {
         for (Bed bed:beds.values()) if (bed.span!=null) bed.span.reset(s);
     }
 
-    boolean visible(ServerPlayer viewer,ServerPlayer target) {
+    boolean visible(ServerPlayer viewer,net.minecraft.world.entity.Entity target) {
         var center=root(Plant.DREAM);
         return !mist || target.position().distanceToSqr(center)>4 || viewer.position().distanceToSqr(center)<=9;
     }

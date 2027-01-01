@@ -299,6 +299,10 @@ public final class GateStation implements RealmScene {
     @Override public boolean seated(UUID actor) { return mirror.riding(actor); }
 
     @Override public boolean allows(ServerPlayer viewer, ServerPlayer target) {
+        return allowsBody(viewer,target);
+    }
+
+    @Override public boolean allowsBody(ServerPlayer viewer, net.minecraft.world.entity.Entity target) {
         return site == null || closed || FoldedHall.within(site, viewer.position()) == FoldedHall.within(site, target.position());
     }
 

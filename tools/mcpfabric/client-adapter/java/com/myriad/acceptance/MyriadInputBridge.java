@@ -414,6 +414,13 @@ public final class MyriadInputBridge implements ClientModInitializer {
             var hint = new JsonObject();
             hint.addProperty("key", realm.key());
             hint.addProperty("canPress", realm.actionable());
+            hint.addProperty("remaining",realm.remaining());
+            var peer=mc.level.players().stream().filter(p->p!=mc.player
+                    && (p.getGameProfile().name().equals("MyriadPilot")
+                    || p.getGameProfile().name().equals("MyriadObserver"))).findFirst();
+            hint.addProperty("trackedPeer",peer.isPresent());
+            hint.addProperty("visiblePeer",peer.isPresent()
+                    && com.myriad.client.render.FogOfWarClient.shouldRenderPlayer(peer.get().getId()));
             hint.addProperty("x", realm.point().x);
             hint.addProperty("y", realm.point().y);
             hint.addProperty("z", realm.point().z);

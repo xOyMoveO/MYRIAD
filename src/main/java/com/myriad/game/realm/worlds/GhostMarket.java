@@ -293,6 +293,11 @@ public final class GhostMarket implements RealmScene {
         return closed || sight.permits(viewer, target);
     }
 
+    @Override public boolean allowsBody(ServerPlayer viewer,net.minecraft.world.entity.Entity body) {
+        var owner=com.myriad.character.skills.huzuo.TwinState.owner(body);
+        return closed || owner==null || sight.permits(viewer,owner,body);
+    }
+
     @Override public boolean seated(UUID actor) { return city.riding(actor) || sight.masked(actor); }
 
     @Override public void close(Site site) {
