@@ -3461,6 +3461,8 @@
   "archive.myriad.error": "保存失败，请查看日志",
   "archive.myriad.blank": "请输入方案名称",
   "archive.myriad.plan": "Q、W 可兼修；点击被动、主要与终极可切换分支。切换方案不消费，3v3 对局内可点「一键应用」加点和购买。",
+  "archive.myriad.hoverDamage": "伤害类型 · %s",
+  "archive.myriad.hoverTip": "入门要点",
   "archive.myriad.role": "定位 · %s     上手难度 · %s",
   "archive.myriad.stats": "等级 %s · 固有生命 %s · 法力 %s",
   "archive.myriad.skill": "%s · %s     %s / %s 阶",
