@@ -173,6 +173,7 @@ final class RiftWalk extends JieRework.Art {
         final long expires;
         final ArrayDeque<Vec3> trail = new ArrayDeque<>();
         Vec3 exit, velocity;
+        JieState.RiftCue ripple, breath;
         long restore;
         final net.minecraft.server.level.ServerLevel level;
         float fall;
@@ -248,6 +249,7 @@ final class RiftWalk extends JieRework.Art {
             double angle = Math.rint(Math.atan2(at.z - p.getZ(), at.x - p.getX()) * 4 / Math.PI) * Math.PI / 4;
             float volume = (float) ((1 - p.distanceTo(nearest) / (range + 1))
                     * (JieCombat.sight(p, p.getEyePosition(), at) ? 1 : .4));
+            breath = new JieState.RiftCue(p.position().add(2 * Math.cos(angle), 0, 2 * Math.sin(angle)), now, false);
             p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
                     net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.PLAYER_BREATH),
                     SoundSource.PLAYERS, p.getX() + 2 * Math.cos(angle), p.getEyeY(), p.getZ() + 2 * Math.sin(angle),

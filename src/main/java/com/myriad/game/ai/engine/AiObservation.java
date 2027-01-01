@@ -1,6 +1,7 @@
 package com.myriad.game.ai.engine;
 
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.jie.JieState.RiftCue;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.arena.MatchTempo;
@@ -115,9 +116,9 @@ public record AiObservation(
     /** Reticle/chain prompts depend on contact with a target. Release them with the observed frame. */
     public enum TwinQ { NONE, PULL }
     public record OwnerHints(int venomLayers, int venomAim, boolean venomJump, TwinQ twinQ, boolean rivetTowReachable,
-                             boolean fullDraw, TwinControls.Prompts twins) {
+                             boolean fullDraw, TwinControls.Prompts twins, RiftCue riftCue) {
         public OwnerHints(int layers, int aim, boolean jump, TwinQ twin, boolean tow, boolean fullDraw) {
-            this(layers, aim, jump, twin, tow, fullDraw, null);
+            this(layers, aim, jump, twin, tow, fullDraw, null, null);
         }
         public OwnerHints(int layers, int aim, boolean jump, TwinQ twin, boolean tow) {
             this(layers, aim, jump, twin, tow, false);
@@ -168,7 +169,7 @@ public record AiObservation(
         Vec3 start = self.pos();
         int steps = Math.clamp((int) Math.ceil(start.distanceTo(landing) / .5), 1, 48);
         for (var zone : dangerZones) {
-            if (zone.clearance(landing) <= .35 || zone.crossesRing(start, landing)) return true;
+            if (zone.clearance(landing) <= .35) return true;
             double floor = Math.min(.35, zone.clearance(start));
             for (int i = 1; i < steps; i++) {
                 if (zone.clearance(start.lerp(landing, (double) i / steps)) < floor - .01) return true;

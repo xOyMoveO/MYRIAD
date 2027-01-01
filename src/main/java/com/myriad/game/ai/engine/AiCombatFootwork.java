@@ -69,7 +69,7 @@ final class AiCombatFootwork {
                 // body-block paths above still take precedence over trading at ideal reach.
                 double spacing = switch (self.characterId()) {
                     case "cendu" -> 5.35;
-                    case "jie" -> 2.85;
+                    case "jie" -> self.counterReach() > 10 ? 7.5 : 2.85;
                     case "huzuo" -> twinSpacing(obs, false);
                     case "lingyuan", "sulan", "rivet", "yinzhe", "keheng" -> 2.55;
                     case "shuo", "yingxiao" -> 2.35;

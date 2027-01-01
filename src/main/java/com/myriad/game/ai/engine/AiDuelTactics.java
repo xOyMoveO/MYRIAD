@@ -166,7 +166,7 @@ public final class AiDuelTactics {
             case "huzuo" -> AiCombatFootwork.twinSpacing(obs, difficulty == AiDifficulty.HARD);
             case "qinuo" -> 10;
             case "yike" -> 8.7;
-            case "jie" -> 4;
+            case "jie" -> self.counterReach() > 10 ? 7.5 : 2.85;
             default -> ranged ? 8 : 1.65;
         };
         if (urgent) spacing = ranged ? 3.8 : 1.4;

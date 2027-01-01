@@ -41,6 +41,12 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
         return role == AiHeroPool.Role.VANGUARD || role == AiHeroPool.Role.SUPPORT;
     }
 
+    /** Use the skill path actually equipped, including mixed player branches during takeover. */
+    public int jieStyle() {
+        if (majorB) return 2;
+        return passiveB ? 0 : 1;
+    }
+
     /** Only public picks and the bot's previous round are available at preparation. */
     public static AiBranches duel(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
         if (tactics.difficulty() == AiDifficulty.EASY) return null;
@@ -68,7 +74,11 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
             case TIANXING -> new AiBranches(tanks || !ranged, ranged && !pressured, dive || !tanks);
             case SHUO -> new AiBranches(dive || pressured, tanks || dive, !ranged || screen);
             case LINGYUAN -> new AiBranches(pressured || dive, tanks || carry, ranged && !dive);
-            case JIE -> new AiBranches(ranged, ranged || dive, tanks || screen);
+            case JIE -> {
+                // Fold against a front line or to protect a carry. Otherwise isolate a backliner.
+                boolean fold = tanks || dive && carry || ranged && (screen || pressured);
+                yield new AiBranches(fold || dive, fold, fold);
+            }
             case YIKE -> new AiBranches(pressured || dive, !screen || dive, ranged || tanks);
             case QINUO -> new AiBranches(tanks || screen, screen && !dive || ranged, tanks && !pressured);
             case KEHENG -> new AiBranches(ranged || pressured, dive || !screen, tanks || !carry);
