@@ -451,7 +451,7 @@ final class AiSpecialPolicyChecks {
         }
         f.check(t.canFollow() && lateral > 2 && t.partner().x > p.getX() + 5,
                 "Wait off-axis ahead of Hu Zuo, actual offset " + t.partner().subtract(p.position()));
-        Vec3 pulled = p.position().add(TwinRules.ROPE_STOP_DISTANCE, 0, 0);
+        var pulled = p.position().add(TwinRules.ROPE_STOP_DISTANCE, 0, 0);
         double lunge = t.partner().distanceTo(pulled);
         double bridge = t.partner().distanceTo(p.position());
         f.check(lunge <= TwinRules.WEI_Q_DASH_RANGE && bridge <= 9,
