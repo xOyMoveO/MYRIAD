@@ -20,6 +20,8 @@
 
 ## 操作与战斗体验
 
+- [对局房间与 AI 接管](design/match-rooms.md)给出公开房间、接管交接、专服恢复和观战的目标规则、界面参考与验收场景，供重构实施使用。
+
 - [双图 AI 宏观决策与复验](design/joint-macro.md)说明联合分工、[侧击与伏击](design/joint-macro.md#侧击包抄与伏击)、[困难档接战](design/joint-macro.md#困难档接战与退守)、[营地预约、野区收益与推进](design/joint-macro.md#野区收益和守塔代价)、回线时窗、视野边界、混队信号、抽象反例、[同角色换边试验](verification/ai-match-v1.md#开局分工与反野换边试验)与无渲染整局复跑。另见[信息边界决定](adr/0018-macro-information-boundary.md)。
 
 - [星穹斗场 1v1 竞技场设计](design/duel-arena.md)与[分阶段开发及验收计划](design/duel-arena-plan.md)，另见[同世界双地图安装与校验](../maps/duel-arena/README.md)。
