@@ -21,10 +21,16 @@ public final class MeshSamples {
         if (now - start > 10_000_000_000L || !mc.isSameThread() || mc.level == null || mc.player == null) return;
         if (rows.size() >= 4096) { dropped++; return; }
         var q = geometry.getFirst();
+        // For a world-clock shield, fractional age equals the render interpolation.
+        // Record only relative distance, never hidden actor coordinates.
+        var anchor = p.anchor() < 0 ? null : mc.level.getEntity(p.anchor());
+        double offset = anchor == null ? -1 : p.from().distanceTo(anchor.getPosition(age % 1));
         rows.add(new double[]{(now-start)/1e6, mc.level.getGameTime(), p.started(), p.life(),
                 p.owner(), p.theme(), p.variant(), p.kind(), p.angle(), p.instance(), age, geometry.size(),
                 q.material(), q.startU(), q.startV(), mc.getFps(), mc.player.getX(), mc.player.getZ(),
-                mc.player.getYRot(), mc.player.isSprinting() ? 1 : 0, mc.options.getCameraType().ordinal()});
+                mc.player.getYRot(), mc.player.isSprinting() ? 1 : 0, mc.options.getCameraType().ordinal(),
+                p.personal() ? 1 : 0, p.radius(), q.alpha(), offset,
+                q.a().subtract(p.from()).horizontalDistance()});
     }
 
     static JsonObject sample(int fps, int scale, int seconds) {

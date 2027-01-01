@@ -110,7 +110,7 @@
 | `arena-check/` | [云铸峡](../../maps/cloudforge/README.md)建图、测距、合包与底图 `cloudforge.py`。[星穹斗场双地图](../../maps/duel-arena/README.md)建图 `duel_terrain.py`、合包与复核 `package_duel.py`。[樱隙前线](../verification/cherry-frontline.md)、大厅与训练场。樱隙建图 `build_cherry_frontline.py`、底图 `frontline_minimap.py`、打包 `package_cherry_scaled.py`、两翼步行距离 `test_package_cherry_scaled.py` 和[实图准备](../../tools/balance/replay/AI_MATCHES.md#使用指定地图) |
 | `assets/models/` | 角色、小兵、特效资产。查 `render_bbmodel.py`、`build_classic_monsters.py` 与各角色 `build_*.py` |
 | `assets/weapons/` | 武器与弹体模型生成、材质烘焙和 GUI 物品定义。查 `finish_weapons.py` |
-| `model-check/` | 模型共面、朝向与缩放校验工具 |
+| `model-check/` | 模型朝向与缩放校验、原生模型和战斗网格的共面检查 `check_coplanar.py`、[导出后分离重叠面与剔除隐藏面](character-touchpoints.md#模型导出与遮挡检查) `separate_surfaces.py` |
 | `firstperson/` | 第一人称离线预览。按角色查 `heroes/` 和 `shuo/` |
 | `vfx/models/`、`vfx/preview/`、`vfx/textures/` | 特效网格、离线预览与像素图集。公共材质入口 `DrawCombatMaterials.java`，双生和奇诺分别查 `OperaLayers.java` 与 `OrbitLayers.java` |
 | `audio/` | 音效源拉取、分层合成与音频准备脚本。`prepare_interface.py` 从双语台词母版导出角色语音并检查事件、字幕和时长，`voice_review.py` 生成离线试听页 |

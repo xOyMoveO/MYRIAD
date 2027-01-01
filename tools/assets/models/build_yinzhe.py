@@ -152,10 +152,15 @@ def export(name, weapon=False):
                 id=f"tone_{i}",
                 rect=[64 * (i % 4), 64 * (i // 4), 64, 64],
                 fill="#" + color,
-                palette=["#" + color, "#" + HIGHLIGHTS[i]],
-                noise=0.085,
             )
             for i, color in enumerate(COLORS)
+        ] + [
+            dict(
+                id=f"fold_{i}",
+                rect=[64 * (i % 4) + 23, 64 * (i // 4), 4, 64],
+                fill="#" + color,
+            )
+            for i, color in enumerate(HIGHLIGHTS)
         ],
     )
     spec, bb = [ART / (name + ext) for ext in (".spec.json", ".bbmodel")]

@@ -6,6 +6,43 @@ import com.myriad.character.skills.lingyuan.SwordVfxGeometry;
 
 /** Client-independent rules for ended flight/field instances and queued-frame expiry. */
 public final class AbilityVisualLifetime {
+    // Only the shared private point picker uses this signal. Do not retime public
+    // damage warnings, independent sights or charge/flight instances.
+    public static final int SELECTION = 362;
+    public static final int SELECTION_PERIOD = 4;
+    public static final int SELECTION_LIFE = 2 * SELECTION_PERIOD;
+
+    public static boolean selecting(AbilityVfxPayload p) {
+        return p.personal() && p.angle() == SELECTION && (p.kind() == AbilityVfxGeometry.SEAL
+                || p.kind() == AbilityVfxGeometry.RETICLE || p.kind() == AbilityVfxGeometry.INVALID);
+    }
+
+    public static boolean rangeRing(AbilityVfxPayload p) {
+        return selecting(p) && p.kind() == AbilityVfxGeometry.SEAL && p.anchor() == p.owner();
+    }
+
+    public static boolean replacesSelection(AbilityVfxPayload next, AbilityVfxPayload old) {
+        if (!selecting(next) || !selecting(old) || next.owner() != old.owner()
+                || next.started() < old.started()) return false;
+        // The range ring opens a new batch, including when no target is valid.
+        if (next.started() > old.started()) return true;
+        if (rangeRing(next) || rangeRing(old)) return rangeRing(next) && rangeRing(old);
+        return next.kind() == old.kind() || next.kind() == AbilityVfxGeometry.INVALID
+                || old.kind() == AbilityVfxGeometry.INVALID;
+    }
+
+    /** The public full-radius warning is renewed every three ticks with a five-tick lease.
+     * Keep the separate four-tick progress ring and all independently cancellable fields. */
+    public static boolean warningRim(AbilityVfxPayload p) {
+        return !p.personal() && p.kind() == AbilityVfxGeometry.SEAL && p.angle() == 359
+                && p.life() == 5 && p.instance() == 0 && p.anchor() == -1;
+    }
+
+    public static boolean sameWarningRim(AbilityVfxPayload a, AbilityVfxPayload b) {
+        return warningRim(a) && warningRim(b) && a.owner() == b.owner() && a.theme() == b.theme()
+                && a.variant() == b.variant() && a.from().equals(b.from()) && a.radius() == b.radius();
+    }
+
     private record Skill(int owner, int theme, int variant) {
         Skill(AbilityVfxPayload p) { this(p.owner(), p.theme(), p.variant()); }
     }
@@ -64,6 +101,7 @@ public final class AbilityVisualLifetime {
         // A beam can arrive one tick before its predecessor expires. Keep it queued
         // until its own start instead of drawing both the last and first frames at once.
         if (p.kind()==AbilityVfxGeometry.BEAM && !p.personal() && now<p.started()) return -1;
+        if (selecting(p)) return Math.clamp(now - p.started() + partial, 0f, Math.nextDown((float)p.life()));
         return switch (p.kind()) {
             case AbilityVfxGeometry.SEAL, AbilityVfxGeometry.PILLAR, AbilityVfxGeometry.SHIELD,
                     AbilityVfxGeometry.CHARGE, AbilityVfxGeometry.BEAM, AbilityVfxGeometry.WALL ->

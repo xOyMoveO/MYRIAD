@@ -224,15 +224,6 @@
             6.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            4.0,
-            4.0,
-            6.0,
-            6.0
-          ],
-          "texture": "#building"
         }
       },
       "rotation": {
@@ -301,15 +292,6 @@
             0.0,
             4.0,
             2.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            4.0,
-            4.0,
-            6.0,
             6.0
           ],
           "texture": "#building"
@@ -446,15 +428,6 @@
           ],
           "texture": "#building"
         },
-        "up": {
-          "uv": [
-            0.0,
-            4.0,
-            2.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
         "down": {
           "uv": [
             4.0,
@@ -522,15 +495,6 @@
             4.0,
             4.0,
             6.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            0.0,
-            4.0,
-            2.0,
             6.0
           ],
           "texture": "#building"

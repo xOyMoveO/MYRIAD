@@ -9,228 +9,424 @@
     "height": 32,
     "regions": [
       {
-        "id": "wood",
+        "id": "wood_rim",
         "rect": [
           0,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#231b2b",
-        "palette": [
-          "#231b2b",
-          "#34293a",
-          "#181322"
-        ],
-        "noise": 0.23
+        "fill": "#34293a"
       },
       {
-        "id": "ink",
+        "id": "wood_body",
+        "rect": [
+          2,
+          0,
+          11,
+          16
+        ],
+        "fill": "#231b2b"
+      },
+      {
+        "id": "wood_shade",
+        "rect": [
+          13,
+          0,
+          3,
+          16
+        ],
+        "fill": "#181322"
+      },
+      {
+        "id": "ink_rim",
         "rect": [
           16,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#171425",
-        "palette": [
-          "#171425",
-          "#252237",
-          "#0e0d1c"
-        ],
-        "noise": 0.23
+        "fill": "#252237"
       },
       {
-        "id": "steel",
+        "id": "ink_body",
+        "rect": [
+          18,
+          0,
+          11,
+          16
+        ],
+        "fill": "#171425"
+      },
+      {
+        "id": "ink_shade",
+        "rect": [
+          29,
+          0,
+          3,
+          16
+        ],
+        "fill": "#0e0d1c"
+      },
+      {
+        "id": "steel_rim",
         "rect": [
           32,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#383349",
-        "palette": [
-          "#383349",
-          "#484460",
-          "#28263d"
-        ],
-        "noise": 0.23
+        "fill": "#484460"
       },
       {
-        "id": "rim",
+        "id": "steel_body",
+        "rect": [
+          34,
+          0,
+          11,
+          16
+        ],
+        "fill": "#383349"
+      },
+      {
+        "id": "steel_shade",
+        "rect": [
+          45,
+          0,
+          3,
+          16
+        ],
+        "fill": "#28263d"
+      },
+      {
+        "id": "rim_rim",
         "rect": [
           48,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#746b95",
-        "palette": [
-          "#746b95",
-          "#a89dc7",
-          "#554e74"
-        ],
-        "noise": 0.23
+        "fill": "#a89dc7"
       },
       {
-        "id": "silver",
+        "id": "rim_body",
+        "rect": [
+          50,
+          0,
+          11,
+          16
+        ],
+        "fill": "#746b95"
+      },
+      {
+        "id": "rim_shade",
+        "rect": [
+          61,
+          0,
+          3,
+          16
+        ],
+        "fill": "#554e74"
+      },
+      {
+        "id": "silver_rim",
         "rect": [
           64,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#c4c6ee",
-        "palette": [
-          "#c4c6ee",
-          "#d7dbff",
-          "#a7a6cd"
-        ],
-        "noise": 0.23
+        "fill": "#d7dbff"
       },
       {
-        "id": "edge",
+        "id": "silver_body",
+        "rect": [
+          66,
+          0,
+          11,
+          16
+        ],
+        "fill": "#c4c6ee"
+      },
+      {
+        "id": "silver_shade",
+        "rect": [
+          77,
+          0,
+          3,
+          16
+        ],
+        "fill": "#a7a6cd"
+      },
+      {
+        "id": "edge_rim",
         "rect": [
           80,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#f5faff",
-        "palette": [
-          "#f5faff",
-          "#dff1ff",
-          "#edf5ff"
-        ],
-        "noise": 0.23
+        "fill": "#dff1ff"
       },
       {
-        "id": "light",
+        "id": "edge_body",
+        "rect": [
+          82,
+          0,
+          11,
+          16
+        ],
+        "fill": "#f5faff"
+      },
+      {
+        "id": "edge_shade",
+        "rect": [
+          93,
+          0,
+          3,
+          16
+        ],
+        "fill": "#edf5ff"
+      },
+      {
+        "id": "light_rim",
         "rect": [
           96,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#e1d5ff",
-        "palette": [
-          "#e1d5ff",
-          "#ffefff",
-          "#cdbaff"
-        ],
-        "noise": 0.23
+        "fill": "#ffefff"
       },
       {
-        "id": "violet",
+        "id": "light_body",
+        "rect": [
+          98,
+          0,
+          11,
+          16
+        ],
+        "fill": "#e1d5ff"
+      },
+      {
+        "id": "light_shade",
+        "rect": [
+          109,
+          0,
+          3,
+          16
+        ],
+        "fill": "#cdbaff"
+      },
+      {
+        "id": "violet_rim",
         "rect": [
           112,
           0,
-          16,
+          2,
           16
         ],
-        "fill": "#8950f5",
-        "palette": [
-          "#8950f5",
-          "#7030b4",
-          "#b578ff"
-        ],
-        "noise": 0.23
+        "fill": "#7030b4"
       },
       {
-        "id": "abyss",
+        "id": "violet_body",
+        "rect": [
+          114,
+          0,
+          11,
+          16
+        ],
+        "fill": "#8950f5"
+      },
+      {
+        "id": "violet_shade",
+        "rect": [
+          125,
+          0,
+          3,
+          16
+        ],
+        "fill": "#b578ff"
+      },
+      {
+        "id": "abyss_rim",
         "rect": [
           0,
           16,
-          16,
+          2,
           16
         ],
-        "fill": "#43286d",
-        "palette": [
-          "#43286d",
-          "#342055",
-          "#573694"
-        ],
-        "noise": 0.23
+        "fill": "#342055"
       },
       {
-        "id": "gold",
+        "id": "abyss_body",
+        "rect": [
+          2,
+          16,
+          11,
+          16
+        ],
+        "fill": "#43286d"
+      },
+      {
+        "id": "abyss_shade",
+        "rect": [
+          13,
+          16,
+          3,
+          16
+        ],
+        "fill": "#573694"
+      },
+      {
+        "id": "gold_rim",
         "rect": [
           16,
           16,
-          16,
+          2,
           16
         ],
-        "fill": "#dba662",
-        "palette": [
-          "#dba662",
-          "#f2cd89",
-          "#b07e43"
-        ],
-        "noise": 0.23
+        "fill": "#f2cd89"
       },
       {
-        "id": "straw",
+        "id": "gold_body",
+        "rect": [
+          18,
+          16,
+          11,
+          16
+        ],
+        "fill": "#dba662"
+      },
+      {
+        "id": "gold_shade",
+        "rect": [
+          29,
+          16,
+          3,
+          16
+        ],
+        "fill": "#b07e43"
+      },
+      {
+        "id": "straw_rim",
         "rect": [
           32,
           16,
-          16,
+          2,
           16
         ],
-        "fill": "#a57546",
-        "palette": [
-          "#a57546",
-          "#d0a466",
-          "#775132"
-        ],
-        "noise": 0.23
+        "fill": "#d0a466"
       },
       {
-        "id": "rope",
+        "id": "straw_body",
+        "rect": [
+          34,
+          16,
+          11,
+          16
+        ],
+        "fill": "#a57546"
+      },
+      {
+        "id": "straw_shade",
+        "rect": [
+          45,
+          16,
+          3,
+          16
+        ],
+        "fill": "#775132"
+      },
+      {
+        "id": "rope_rim",
         "rect": [
           48,
           16,
-          16,
+          2,
           16
         ],
-        "fill": "#62445c",
-        "palette": [
-          "#62445c",
-          "#73566b",
-          "#423045"
-        ],
-        "noise": 0.23
+        "fill": "#73566b"
       },
       {
-        "id": "snow",
+        "id": "rope_body",
+        "rect": [
+          50,
+          16,
+          11,
+          16
+        ],
+        "fill": "#62445c"
+      },
+      {
+        "id": "rope_shade",
+        "rect": [
+          61,
+          16,
+          3,
+          16
+        ],
+        "fill": "#423045"
+      },
+      {
+        "id": "snow_rim",
         "rect": [
           64,
           16,
-          16,
+          2,
           16
         ],
-        "fill": "#e0ddf1",
-        "palette": [
-          "#e0ddf1",
-          "#fcfaff",
-          "#cbc5e1"
-        ],
-        "noise": 0.23
+        "fill": "#fcfaff"
       },
       {
-        "id": "cloth",
+        "id": "snow_body",
+        "rect": [
+          66,
+          16,
+          11,
+          16
+        ],
+        "fill": "#e0ddf1"
+      },
+      {
+        "id": "snow_shade",
+        "rect": [
+          77,
+          16,
+          3,
+          16
+        ],
+        "fill": "#cbc5e1"
+      },
+      {
+        "id": "cloth_rim",
         "rect": [
           80,
           16,
-          16,
+          2,
           16
         ],
-        "fill": "#302640",
-        "palette": [
-          "#302640",
-          "#3b3251",
-          "#252030"
+        "fill": "#3b3251"
+      },
+      {
+        "id": "cloth_body",
+        "rect": [
+          82,
+          16,
+          11,
+          16
         ],
-        "noise": 0.23
+        "fill": "#302640"
+      },
+      {
+        "id": "cloth_shade",
+        "rect": [
+          93,
+          16,
+          3,
+          16
+        ],
+        "fill": "#252030"
       }
     ]
   },

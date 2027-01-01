@@ -295,11 +295,13 @@ python tools/mcpfabric/dev-session.py capture-firstperson --roles fenjue --refer
 ```sh
 python tools/mcpfabric/roster-vfx.py twin-review wheel huzuo yinzhe
 python tools/mcpfabric/roster-vfx.py clocks time-yunsheng time-fenjue
+python tools/mcpfabric/roster-vfx.py ground-review time-ground
 python tools/mcpfabric/roster-vfx.py q-motion pairs
 python tools/mcpfabric/roster-vfx.py builds all
 ```
 
 - `wheel` 通过原生移动、专属键和鼠标增量验证五项指令、无效前往、回中、Esc、右键和短按换身，保留 GUI 缩放 2、3、4 的实机帧。`pairs` 在 20 级重置并学习 1 阶 Q，分别在静止和按住横移键时施放。位移技能会自行改变位置，要结合实际轨迹判断。
 - `all` 或指定角色 ID 使用两套技能构筑，逐项记录按键、画面、冷却、表现事件和网格。条件大招、二段或特殊被动需核对触发前提，不能凭采集进程退出码宣布技能通过。详见[全角色复测](../../docs/verification/roster-vfx.md)。
+- `time-ground` 单独检查焚天火海落地后的 80 刻场地，记录双端静止、横移、疾跑、转向和不同镜头的网格与画面，另采寒泽、云笙的 R-A 选点与施放。用 `personal`、`radius` 区分选点和正式预警，`alpha` 和 `firstVertexRadius` 记录首面透明度及首顶点水平半径，`anchorOffset` 在世界刻护盾上表示相对锚点的偏移。首顶点半径受贴图外边距影响，不能推断真实伤害半径。
 - `time-yunsheng` 和 `time-fenjue` 在同等级同阶的定契索和赤焰战甲上切换限帧、镜头、移动和移速。只有合成测试实例会改变画面选项。每次采样上限 10 秒、4096 行，满额丢样时脚本报错。限帧值与实际帧率分别记录。
 - 输出位于 `outputs/vfx533/<目录名>/`。每段的 `samples.json` 以 `columns` 标明行格式。`ms` 来自单调时钟，`started` 来自服务端包，`age` 是进入实际网格构造的插值年龄，`material/u/v` 来自首个面。`rows` 不计网格之后的透明排序、深度测试或屏幕遮挡。适配器只放在合成验收实例中。

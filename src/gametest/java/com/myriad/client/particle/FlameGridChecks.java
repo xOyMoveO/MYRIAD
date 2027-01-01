@@ -11,6 +11,24 @@ public final class FlameGridChecks {
     private FlameGridChecks() {}
 
     public static void verify(ClientAssertions h) {
+        // GlobalSettingsUniform writes floor(camera) - camera. A stationary
+        // rock must have the same noise coordinate while crossing block/64-block seams.
+        try (var stream = FlameGridChecks.class.getResourceAsStream("/assets/myriad/shaders/core/fenjue_fire.vsh")) {
+            String shader = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            h.assertTrue(shader.contains("vec3(camMod) - CameraOffset + Position"),
+                    "Restore the camera fraction with the MC 26.3 sign");
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException(ex);
+        }
+        for (int block : new int[]{-65,-64,-1,0,63,64,127}) {
+            double point = block + .375;
+            for (int i = -20; i <= 20; ++i) {
+                double camera = block + i / 16.;
+                int floor = (int)Math.floor(camera);
+                double sample = floor % 64 - (floor-camera) + (point-camera);
+                h.assertTrue(Math.IEEEremainder(sample-point, 64) == 0, "Stable world-space ground pattern");
+            }
+        }
         for (int material : new int[]{FENJUE_FLOW_RING,FENJUE_FLOW_FIELD}) {
             for (boolean low : new boolean[]{true,false}) for (int frame=0; frame<8; frame++) {
                 var tiles = new ArrayList<Quad>();

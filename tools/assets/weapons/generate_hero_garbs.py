@@ -529,7 +529,8 @@ def spec_yunsheng() -> tuple[dict, dict[str, tuple[float, float, float]]]:
         "crane": (0.0, 0.0, 0.0),
         "shoulder_l": (6.0, 1.0, 0.0),
         "shoulder_r": (-6.0, 1.0, 0.0),
-        "sash": (0.0, 9.5, 2.25),
+        "belt": (0.0, 10.5, 2.5),
+        "sash": (0.0, 10.5, 2.5),
     }
     regions, parts, box = make_builder(palette)
 
@@ -601,20 +602,20 @@ def spec_yunsheng() -> tuple[dict, dict[str, tuple[float, float, float]]]:
         box(grp, "jade_hi", ax + sign * 2.5, 7.25, 0.0, 0.25, 1.0, 1.0)
 
     # 5. Flowing ivory-and-cloud-blue waist belt & layered rear sash with hanging porcelain bell (body)
-    box("sash", "cloud_dark", 0.0, 9.25, -2.375, 8.25, 1.25, 0.5)
-    box("sash", "cloud_dark", 0.0, 9.25, 2.375, 8.25, 1.25, 0.5)
-    box("sash", "ivory_mid", 4.25, 9.25, 0.0, 0.5, 1.25, 4.25)
-    box("sash", "ivory_mid", -4.25, 9.25, 0.0, 0.5, 1.25, 4.25)
-    box("sash", "gold_mid", 0.0, 9.375, -2.75, 2.25, 1.0, 0.25)
-    box("sash", "jade_hi", 0.0, 9.625, -3.0, 0.75, 0.5, 0.25)
+    box("belt", "cloud_dark", 0.0, 9.25, -2.375, 8.25, 1.25, 0.5)
+    box("belt", "cloud_dark", 0.0, 9.25, 2.375, 8.25, 1.25, 0.5)
+    box("belt", "ivory_mid", 4.25, 9.25, 0.0, 0.5, 1.25, 4.25)
+    box("belt", "ivory_mid", -4.25, 9.25, 0.0, 0.5, 1.25, 4.25)
+    box("belt", "gold_mid", 0.0, 9.375, -2.75, 2.25, 1.0, 0.25)
+    box("belt", "jade_hi", 0.0, 9.625, -3.0, 0.75, 0.5, 0.25)
     # Layered back sash panels (stepped Z depths, zero coplanar overlaps)
     box("sash", "ivory_mid", 0.0, 10.5, 2.625, 7.0, 3.0, 0.5)
     box("sash", "cloud_mid", 0.0, 13.5, 2.875, 5.75, 2.75, 0.5)
     box("sash", "cloud_hi", 0.0, 16.25, 3.125, 4.0, 1.75, 0.25)
     box("sash", "gold_mid", 0.0, 11.25, 3.0, 1.25, 2.25, 0.25)
     # Side hip bell tassel on left hip
-    box("sash", "jade_mid", 4.5, 10.75, 0.5, 1.0, 1.0, 1.0)
-    box("sash", "ivory_hi", 4.5, 11.75, 0.5, 0.5, 1.5, 0.5)
+    box("belt", "jade_mid", 4.5, 10.75, 0.5, 1.0, 1.0, 1.0)
+    box("belt", "ivory_hi", 4.5, 11.75, 0.5, 0.5, 1.5, 0.5)
 
     spec = {
         "meta": {"name": "yunsheng_garb", "description": "Yunsheng third-person cosmetics (indigo bun & ceramic pin, cloud collar, orbiting origami cranes, silk sleeves, layered sash)", "schema_version": 1},
@@ -652,7 +653,8 @@ def spec_shuo() -> tuple[dict, dict[str, tuple[float, float, float]]]:
         "crest": (0.0, 0.0, 0.0),
         "shoulder_l": (6.0, 1.0, 0.0),
         "shoulder_r": (-6.0, 1.0, 0.0),
-        "haori": (0.0, 9.5, 2.25),
+        "belt": (0.0, 10.5, 2.5),
+        "haori": (0.0, 10.5, 2.5),
     }
     regions, parts, box = make_builder(palette)
 
@@ -707,10 +709,10 @@ def spec_shuo() -> tuple[dict, dict[str, tuple[float, float, float]]]:
     box("shoulder_r", "slate_tie", rx, 6.0, 0.0, 4.75, 0.5, 4.75)
 
     # 5. Split inky-navy haori rear coat-tails + obi sash (strictly clears hip scabbard on x=+-5)
-    box("haori", "navy_dark", 0.0, 9.0, -2.25, 8.25, 1.5, 0.5)
-    box("haori", "navy_dark", 0.0, 9.0, 2.25, 8.25, 1.5, 0.5)
-    box("haori", "slate_tie", 0.0, 9.5, -2.625, 7.5, 0.75, 0.25)
-    box("haori", "silver_mid", 0.0, 9.25, -2.875, 1.5, 1.0, 0.25)
+    box("belt", "navy_dark", 0.0, 9.0, -2.25, 8.25, 1.5, 0.5)
+    box("belt", "navy_dark", 0.0, 9.0, 2.25, 8.25, 1.5, 0.5)
+    box("belt", "slate_tie", 0.0, 9.5, -2.625, 7.5, 0.75, 0.25)
+    box("belt", "silver_mid", 0.0, 9.25, -2.875, 1.5, 1.0, 0.25)
     # Split twin rear haori tails (center vent for sleek movement & zero scabbard collision)
     for sx in (-2.25, 2.25):
         box("haori", "navy_dark", sx, 10.5, 2.625, 3.25, 4.5, 0.5)
@@ -1025,7 +1027,8 @@ def spec_qingluo() -> tuple[dict, dict[str, tuple[float, float, float]]]:
         "bud": (0.0, 0.0, 0.0),
         "shoulder_l": (6.0, 1.0, 0.0),
         "shoulder_r": (-6.0, 1.0, 0.0),
-        "skirt": (0.0, 9.5, 2.25),
+        "belt": (0.0, 10.625, 2.5),
+        "skirt": (0.0, 10.625, 2.5),
     }
     regions, parts, box = make_builder(palette)
 
@@ -1121,12 +1124,12 @@ def spec_qingluo() -> tuple[dict, dict[str, tuple[float, float, float]]]:
     box("shoulder_r", "sage_dark", rx, 8.25, 0.0, 4.625, 0.375, 4.625)
 
     # 5. Sage-and-cream apothecary waist belt & flowing leaf-trimmed rear skirt (body)
-    box("skirt", "sage_dark", 0.0, 9.25, -2.375, 8.25, 1.375, 0.5)
-    box("skirt", "sage_dark", 0.0, 9.25, 2.375, 8.25, 1.375, 0.5)
-    box("skirt", "cream_mid", 4.25, 9.25, 0.0, 0.5, 1.375, 4.25)
-    box("skirt", "cream_mid", -4.25, 9.25, 0.0, 0.5, 1.375, 4.25)
-    box("skirt", "gold_mid", 0.0, 9.375, -2.75, 2.0, 1.125, 0.25)
-    box("skirt", "jade_hi", 0.0, 9.625, -3.0, 0.75, 0.625, 0.25)
+    box("belt", "sage_dark", 0.0, 9.25, -2.375, 8.25, 1.375, 0.5)
+    box("belt", "sage_dark", 0.0, 9.25, 2.375, 8.25, 1.375, 0.5)
+    box("belt", "cream_mid", 4.25, 9.25, 0.0, 0.5, 1.375, 4.25)
+    box("belt", "cream_mid", -4.25, 9.25, 0.0, 0.5, 1.375, 4.25)
+    box("belt", "gold_mid", 0.0, 9.375, -2.75, 2.0, 1.125, 0.25)
+    box("belt", "jade_hi", 0.0, 9.625, -3.0, 0.75, 0.625, 0.25)
     # Layered botanical rear skirt panels with scalloped leaf points
     box("skirt", "cream_mid", 0.0, 10.625, 2.625, 7.5, 3.0, 0.5)
     box("skirt", "sage_mid", 0.0, 13.625, 2.875, 6.5, 2.5, 0.5)
@@ -1173,7 +1176,8 @@ def spec_xuanchen() -> tuple[dict, dict[str, tuple[float, float, float]]]:
         "talisman": (0.0, 0.0, 0.0),
         "shoulder_l": (6.0, 1.0, 0.0),
         "shoulder_r": (-6.0, 1.0, 0.0),
-        "robe": (0.0, 9.5, 2.25),
+        "belt": (0.0, 10.75, 2.5),
+        "robe": (0.0, 10.75, 2.5),
     }
     regions, parts, box = make_builder(palette)
 
@@ -1242,12 +1246,12 @@ def spec_xuanchen() -> tuple[dict, dict[str, tuple[float, float, float]]]:
         box(grp, "ivory_mid", ax + sign * 2.375, 6.75, 0.0, 0.25, 1.125, 1.0)
 
     # 5. Obsidian scholar waist belt with jade seal & split ink-and-ivory robe coattails (body)
-    box("robe", "ink_dark", 0.0, 9.25, -2.375, 8.25, 1.5, 0.5)
-    box("robe", "ink_dark", 0.0, 9.25, 2.375, 8.25, 1.5, 0.5)
-    box("robe", "ink_mid", 4.25, 9.25, 0.0, 0.5, 1.5, 4.25)
-    box("robe", "ink_mid", -4.25, 9.25, 0.0, 0.5, 1.5, 4.25)
-    box("robe", "gold_mid", 0.0, 9.375, -2.75, 2.0, 1.25, 0.25)
-    box("robe", "jade_hi", 0.0, 9.625, -3.0, 1.0, 0.75, 0.25)
+    box("belt", "ink_dark", 0.0, 9.25, -2.375, 8.25, 1.5, 0.5)
+    box("belt", "ink_dark", 0.0, 9.25, 2.375, 8.25, 1.5, 0.5)
+    box("belt", "ink_mid", 4.25, 9.25, 0.0, 0.5, 1.5, 4.25)
+    box("belt", "ink_mid", -4.25, 9.25, 0.0, 0.5, 1.5, 4.25)
+    box("belt", "gold_mid", 0.0, 9.375, -2.75, 2.0, 1.25, 0.25)
+    box("belt", "jade_hi", 0.0, 9.625, -3.0, 1.0, 0.75, 0.25)
     box("robe", "vermilion", 2.25, 10.75, -2.625, 0.5, 1.75, 0.25)
     # Split layered scholar coat-tails with ivory meander border (gold trim cleanly proud at z = 3.25!)
     for sx in (-2.25, 2.25):
@@ -1551,7 +1555,8 @@ def spec_keheng() -> tuple[dict, dict[str, tuple[float, float, float]]]:
         "hand": (0.0, 2.5, 5.25),
         "shoulder_l": (6.0, 1.0, 0.0),
         "shoulder_r": (-6.0, 1.0, 0.0),
-        "coat": (0.0, 9.25, 2.25),
+        "belt": (0.0, 10.5, 2.5),
+        "coat": (0.0, 10.5, 2.5),
     }
     regions, parts, box = make_builder(palette)
 
@@ -1642,12 +1647,12 @@ def spec_keheng() -> tuple[dict, dict[str, tuple[float, float, float]]]:
     box("shoulder_r", "brass_mid", rx, 5.875, 0.0, 4.625, 0.375, 4.625)
 
     # 6. Tailored short dark-petrol duelist coat with brass vernier belt & crisp split swallowtail vents (body)
-    box("coat", "petrol_dark", 0.0, 9.0, -2.375, 8.25, 1.5, 0.5)
-    box("coat", "petrol_dark", 0.0, 9.0, 2.375, 8.25, 1.5, 0.5)
-    box("coat", "petrol_mid", 4.25, 9.0, 0.0, 0.5, 1.5, 4.25)
-    box("coat", "petrol_mid", -4.25, 9.0, 0.0, 0.5, 1.5, 4.25)
-    box("coat", "brass_mid", 0.0, 9.125, -2.75, 2.0, 1.125, 0.25)
-    box("coat", "teal_crystal", 0.0, 9.375, -3.0, 0.75, 0.5, 0.25)
+    box("belt", "petrol_dark", 0.0, 9.0, -2.375, 8.25, 1.5, 0.5)
+    box("belt", "petrol_dark", 0.0, 9.0, 2.375, 8.25, 1.5, 0.5)
+    box("belt", "petrol_mid", 4.25, 9.0, 0.0, 0.5, 1.5, 4.25)
+    box("belt", "petrol_mid", -4.25, 9.0, 0.0, 0.5, 1.5, 4.25)
+    box("belt", "brass_mid", 0.0, 9.125, -2.75, 2.0, 1.125, 0.25)
+    box("belt", "teal_crystal", 0.0, 9.375, -3.0, 0.75, 0.5, 0.25)
     # Short tailored split duelist coat-tails with brass piping for clean fencing lunges
     for sx in (-2.25, 2.25):
         box("coat", "petrol_dark", sx, 10.5, 2.625, 3.25, 3.75, 0.5)

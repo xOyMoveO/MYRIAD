@@ -225,7 +225,11 @@ public final class HeroActionTimeChecks {
         if(kind.equals("forced")){h.assertTrue(baseline.hits.isEmpty()&&slow.hits.isEmpty(),"Interrupted leap never replays a landing attack");return;}
         if(kind.equals("cancel")){h.assertTrue(baseline.hits.size()==1&&slow.hits.size()==1&&Math.abs(total(slow)-total(baseline))<.1,"Clearing after first real slash cancels the outstanding second slash");return;}
         if(kind.equals("basic")){h.assertTrue(baseline.hits.size()==2&&slow.hits.size()==2&&Math.abs(total(baseline)-total(slow))<.1,"Two actual baseline attacks, blocked inputs never create weak/extra damage: "+label(slow));
-            if(com.myriad.combat.MagicBullet.isMage(baseline.actor)){float expected=baseline.scenario.role.equals("hanze")?156:130;h.assertTrue(Math.abs(total(baseline)-expected)<.1&&slow.hits.getFirst()>baseline.hits.getFirst(),"Mage's actual damage and independent far flight are preserved");}
+            if(com.myriad.combat.MagicBullet.isMage(baseline.actor)){
+                // All four mages now use the same 65-damage basic in this fixture.
+                h.assertTrue(Math.abs(total(baseline)-130)<.1 && slow.hits.getFirst()>baseline.hits.getFirst(),
+                        "Mage's actual damage and independent far flight are preserved: "+label(baseline));
+            }
             else for(var damage:baseline.damage)h.assertTrue(damage>=65*.95-.01&&damage<=65*1.05+.01,"Existing retained melee random roll remains full damage, never weak recovery damage");
             h.assertTrue(slow.hits.getLast()-slow.hits.getFirst()>=(baseline.hits.getLast()-baseline.hits.getFirst())*2-1,"Actual Player.tick preserves all eleven roles' basic recovery: "+label(slow));return;}
         if(kind.equals("sheath")){h.assertTrue(baseline.sheathEnd==8&&slow.sheathEnd==16,"Private sheathe consumes eight action ticks; "+label(slow));return;}

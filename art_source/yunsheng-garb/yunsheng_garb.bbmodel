@@ -5231,7 +5231,7 @@
       }
     },
     {
-      "name": "sash_cloud_dark_60",
+      "name": "belt_cloud_dark_60",
       "box_uv": false,
       "type": "cube",
       "uuid": "e21418ad-329f-5950-acf0-bc7b7ebb4aa2",
@@ -5318,7 +5318,7 @@
       }
     },
     {
-      "name": "sash_cloud_dark_61",
+      "name": "belt_cloud_dark_61",
       "box_uv": false,
       "type": "cube",
       "uuid": "a7b0c785-c099-5266-98be-fdb31b22add0",
@@ -5405,7 +5405,7 @@
       }
     },
     {
-      "name": "sash_ivory_mid_62",
+      "name": "belt_ivory_mid_62",
       "box_uv": false,
       "type": "cube",
       "uuid": "9c039fb8-9054-58fe-824e-a832bbaa9d1b",
@@ -5492,7 +5492,7 @@
       }
     },
     {
-      "name": "sash_ivory_mid_63",
+      "name": "belt_ivory_mid_63",
       "box_uv": false,
       "type": "cube",
       "uuid": "e29554c3-586b-5228-b444-8b4ab4ee6838",
@@ -5579,7 +5579,7 @@
       }
     },
     {
-      "name": "sash_gold_mid_64",
+      "name": "belt_gold_mid_64",
       "box_uv": false,
       "type": "cube",
       "uuid": "2630227c-2629-5639-97d4-03ad75a4d49e",
@@ -5666,7 +5666,7 @@
       }
     },
     {
-      "name": "sash_jade_hi_65",
+      "name": "belt_jade_hi_65",
       "box_uv": false,
       "type": "cube",
       "uuid": "117352d6-61b9-5098-af7c-781469cb9916",
@@ -6101,7 +6101,7 @@
       }
     },
     {
-      "name": "sash_jade_mid_70",
+      "name": "belt_jade_mid_70",
       "box_uv": false,
       "type": "cube",
       "uuid": "3f86c710-f6e6-5382-a497-2299af0ff6c0",
@@ -6188,7 +6188,7 @@
       }
     },
     {
-      "name": "sash_ivory_hi_71",
+      "name": "belt_ivory_hi_71",
       "box_uv": false,
       "type": "cube",
       "uuid": "18f2eb46-0f61-5075-8e82-53f555e712ab",

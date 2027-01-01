@@ -556,13 +556,11 @@ public final class AbilityRuntime {
         com.myriad.character.skills.qingluo.SpiritBuds.tick(p);
         var passive=passive(p);if(passive!=null)passive.tickPassive(context(p,passive));
         if(!o.pending.isEmpty()&&now>o.pendingUntil){cancel(p);}
-        if(!o.pending.isEmpty()&&now%4==0){var skill=FirstGroupSkills.byId(o.pending);if(skill!=null){Cast c=context(p,skill);Vec3 point=c.point(skill.pointRange(c));
+        if(!o.pending.isEmpty()&&now%AbilityVisualLifetime.SELECTION_PERIOD==0){var skill=FirstGroupSkills.byId(o.pending);if(skill!=null){Cast c=context(p,skill);Vec3 point=c.point(skill.pointRange(c));
             skill.selectionPose(c,d.getBuff("g1_stun")==0&&!com.myriad.combat.effect.SilenceSystem.isSilenced(p));
             c.point=point;if(point!=null&&!skill.canRelease(c))point=null;
-            c.ring(p.position(),skill.pointRange(c),true);
-            if(point!=null){c.ring(point,skill.previewRadius(c),true);AbilityVisuals.reticle(c,point,skill.previewRadius(c));}
-            else {Vec3 candidate=AbilityTargeting.ground(p,skill.pointRange(c),false);
-                if(candidate!=null)AbilityVisuals.invalidReticle(c,candidate);}}}
+            AbilityVisuals.selection(c, point, skill.pointRange(c), point == null ? 0 : skill.previewRadius(c));
+        }}
         if(now%10==0){for(var debuff:new ArrayList<>(DEBUFFS))if(expired(debuff)){
             var a=debuff.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(debuff.id);DEBUFFS.remove(debuff);}}
     }

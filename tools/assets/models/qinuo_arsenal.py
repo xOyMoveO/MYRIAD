@@ -73,7 +73,7 @@ def atlas(groups,density,reserve=False):
     image=Image.new("RGB",(1024,1024),"#121826")
     # The unchanged fortress core and bullets still occupy the original 128 x 64 tile.
     if reserve:
-        with Image.open(ASSET/"textures/item/qinuo_metal.png") as old:
+        with Image.open(ART/"qinuo_metal.png") as old:
             assert old.size==(128,64)
             image.paste(old,(0,0))
     keys={}

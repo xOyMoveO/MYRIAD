@@ -75,7 +75,8 @@ def embed(name, pattern):
                     tex[key] = value
         tex["source"] = "data:image/png;base64,"+base64.b64encode(png).decode()
         fmt = {"indent":2} if "\n" in raw.strip() else {"separators":(",",":")}
-        path.write_text(json.dumps(bb, ensure_ascii=False, **fmt)+"\n","utf8")
+        ending = "\r\n" if b"\r\n" in path.read_bytes() else "\n"
+        path.write_text(json.dumps(bb, ensure_ascii=False, **fmt)+"\n","utf8", newline=ending)
 
 
 def main():

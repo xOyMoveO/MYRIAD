@@ -206,19 +206,20 @@
         7,
         -19,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_heartwood_1",
       "size": [
         2.0,
         6.5,
-        2.0
+        2.048
       ],
       "pos": [
         7.5,
         -13.0,
-        7.0
+        6.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -281,19 +282,20 @@
         8.5,
         -13,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_heartwood_2",
       "size": [
         2.0,
         8.5,
-        2.0
+        2.096
       ],
       "pos": [
         6.5,
         -7.0,
-        7.0
+        6.952
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -356,19 +358,20 @@
         7.5,
         -7,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "upper_heartwood_0",
       "size": [
         2.0,
         5.5,
-        2.0
+        2.024
       ],
       "pos": [
         7.0,
         7.0,
-        7.0
+        6.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -431,19 +434,20 @@
         8,
         7,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "upper_heartwood_1",
       "size": [
         2.0,
         5.0,
-        2.0
+        2.072
       ],
       "pos": [
         6.5,
         12.0,
-        7.0
+        6.952
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -506,19 +510,20 @@
         7.5,
         12,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "upper_heartwood_2",
       "size": [
         2.0,
         4.0,
-        2.0
+        2.12
       ],
       "pos": [
         7.0,
         16.5,
-        7.0
+        6.928
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -581,19 +586,20 @@
         8,
         16.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "upper_heartwood_3",
       "size": [
         1.0,
         6.0,
-        2.0
+        2.168
       ],
       "pos": [
         9.0,
         20.0,
-        7.0
+        6.904
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -656,19 +662,20 @@
         9.5,
         20,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "upper_heartwood_4",
       "size": [
         1.0,
         4.5,
-        2.0
+        2.216
       ],
       "pos": [
         6.0,
         25.0,
-        7.0
+        6.88
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -731,19 +738,20 @@
         6.5,
         25,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "upper_heartwood_5",
       "size": [
         1.0,
         3.0,
-        2.0
+        2.264
       ],
       "pos": [
         5.0,
         29.0,
-        7.0
+        6.856
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -806,19 +814,20 @@
         5.5,
         29,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_0",
       "size": [
         1.0,
         4.5,
-        0.5
+        0.548
       ],
       "pos": [
         8.0,
         -17.0,
-        7.0
+        6.952
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -881,19 +890,20 @@
         8.5,
         -17,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_1",
       "size": [
         0.5,
         2.5,
-        0.5
+        0.596
       ],
       "pos": [
         7.5,
         -13.0,
-        7.0
+        6.928
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -956,19 +966,20 @@
         7.6,
         -13,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_2",
       "size": [
         0.5,
         3.5,
-        0.5
+        0.572
       ],
       "pos": [
         7.0,
         -8.0,
-        7.0
+        6.928
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1031,19 +1042,20 @@
         7.4,
         -8,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_3",
       "size": [
         1.0,
         3.5,
-        0.5
+        0.62
       ],
       "pos": [
         8.0,
         -5.0,
-        7.0
+        6.904
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1106,19 +1118,20 @@
         8.45,
         -5,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_4",
       "size": [
         0.5,
         4.0,
-        0.5
+        0.548
       ],
       "pos": [
         8.5,
         7.0,
-        7.0
+        6.952
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1181,19 +1194,20 @@
         8.8,
         7,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_5",
       "size": [
         0.5,
         3.5,
-        0.5
+        0.596
       ],
       "pos": [
         6.5,
         10.0,
-        7.0
+        6.928
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1256,19 +1270,20 @@
         6.75,
         10,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_6",
       "size": [
         0.5,
         4.5,
-        0.5
+        0.644
       ],
       "pos": [
         6.5,
         13.0,
-        7.0
+        6.904
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1331,19 +1346,20 @@
         6.6,
         13,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_7",
       "size": [
         0.5,
         3.0,
-        0.5
+        0.692
       ],
       "pos": [
         8.5,
         16.5,
-        7.0
+        6.88
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1406,19 +1422,20 @@
         8.7,
         16.5,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_8",
       "size": [
         0.5,
         3.5,
-        0.5
+        0.74
       ],
       "pos": [
         9.5,
         19.0,
-        7.0
+        6.856
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1481,19 +1498,20 @@
         9.8,
         19.25,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "climbing_vine_9",
       "size": [
         1.0,
         3.5,
-        0.5
+        0.788
       ],
       "pos": [
         8.0,
         22.0,
-        7.0
+        6.832
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1556,7 +1574,8 @@
         8.5,
         22,
         7.2
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "reed_lashing_0",
@@ -1755,25 +1774,26 @@
       "rot": [
         0,
         0,
-        -21.571307191254597
+        -21.5713071912546
       ],
       "pivot": [
         8.9,
         19.7,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "outer_bough",
       "size": [
         1.0,
         3.0,
-        1.0
+        1.048
       ],
       "pos": [
         10.0,
         23.0,
-        7.5
+        7.476
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1836,7 +1856,8 @@
         10.6,
         23,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_bough",
@@ -1911,19 +1932,20 @@
         6.75,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "dew_leaf_seat",
       "size": [
         2.5,
         0.5,
-        2.0
+        2.288
       ],
       "pos": [
         7.0,
         22.5,
-        7.0
+        6.808
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1976,7 +1998,13 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.0,
+        22.5,
+        7.0
+      ]
     },
     {
       "id": "dew_in_leaf_cup_00",
@@ -2111,14 +2139,14 @@
     {
       "id": "dew_in_leaf_cup_01_front",
       "size": [
-        1.5,
-        1.0,
-        0.5
+        1.548,
+        1.048,
+        0.836
       ],
       "pos": [
-        7.5,
-        23.5,
-        7.0
+        7.476,
+        23.476,
+        6.808
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -2171,14 +2199,20 @@
           ]
         }
       },
-      "parent": "dew_in_leaf_cup_01"
+      "parent": "dew_in_leaf_cup_01",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.5,
+        23.5,
+        7.0
+      ]
     },
     {
       "id": "dew_in_leaf_cup_01_rear",
       "size": [
         1.5,
         1.0,
-        0.5
+        0.596
       ],
       "pos": [
         7.5,
@@ -2236,19 +2270,20 @@
           ]
         }
       },
-      "parent": "dew_in_leaf_cup_01"
+      "parent": "dew_in_leaf_cup_01",
+      "preserve_subgrid": true
     },
     {
       "id": "dew_in_leaf_cup_02",
       "size": [
         3.0,
         1.0,
-        2.0
+        2.336
       ],
       "pos": [
         6.5,
         24.5,
-        7.0
+        6.784
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -2301,18 +2336,24 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true,
+      "pivot": [
+        6.5,
+        24.5,
+        7.0
+      ]
     },
     {
       "id": "dew_in_leaf_cup_02_front",
       "size": [
-        2.5,
-        1.0,
+        2.524,
+        1.048,
         0.5
       ],
       "pos": [
         7.0,
-        24.5,
+        24.476,
         6.5
       ],
       "uv_mode": "per_face",
@@ -2366,18 +2407,24 @@
           ]
         }
       },
-      "parent": "dew_in_leaf_cup_02"
+      "parent": "dew_in_leaf_cup_02",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.0,
+        24.5,
+        6.5
+      ]
     },
     {
       "id": "dew_in_leaf_cup_02_rear",
       "size": [
-        2.5,
-        1.0,
+        2.524,
+        1.048,
         0.5
       ],
       "pos": [
         7.0,
-        24.5,
+        24.476,
         9.0
       ],
       "uv_mode": "per_face",
@@ -2431,14 +2478,20 @@
           ]
         }
       },
-      "parent": "dew_in_leaf_cup_02"
+      "parent": "dew_in_leaf_cup_02",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.0,
+        24.5,
+        9.0
+      ]
     },
     {
       "id": "dew_in_leaf_cup_03",
       "size": [
         3.0,
         1.5,
-        1.5
+        1.62
       ],
       "pos": [
         6.5,
@@ -2496,7 +2549,8 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true
     },
     {
       "id": "dew_in_leaf_cup_03_front",
@@ -2566,14 +2620,14 @@
     {
       "id": "dew_in_leaf_cup_03_rear",
       "size": [
-        2.0,
-        1.5,
-        0.5
+        2.024,
+        1.548,
+        0.548
       ],
       "pos": [
-        7.0,
-        25.5,
-        9.0
+        6.976,
+        25.476,
+        8.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -2626,7 +2680,13 @@
           ]
         }
       },
-      "parent": "dew_in_leaf_cup_03"
+      "parent": "dew_in_leaf_cup_03",
+      "preserve_subgrid": true,
+      "pivot": [
+        7.0,
+        25.5,
+        9.0
+      ]
     },
     {
       "id": "dew_in_leaf_cup_04",
@@ -2961,7 +3021,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_01",
@@ -3036,7 +3097,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_02",
@@ -3111,7 +3173,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_03",
@@ -3186,7 +3249,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_04",
@@ -3261,7 +3325,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_05",
@@ -3336,7 +3401,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_06",
@@ -3411,7 +3477,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_07",
@@ -3486,7 +3553,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_08",
@@ -3561,7 +3629,8 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "canopy_leaf_09",
@@ -3636,19 +3705,20 @@
         7.5,
         30.75,
         8.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_00",
       "size": [
         1.0,
         1.0,
-        0.5
+        0.524
       ],
       "pos": [
         4.0,
         26.0,
-        7.5
+        7.476
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -3711,7 +3781,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_01",
@@ -3786,7 +3857,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_02",
@@ -3861,7 +3933,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_03",
@@ -3936,7 +4009,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_04",
@@ -4011,7 +4085,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_05",
@@ -4086,7 +4161,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_06",
@@ -4161,7 +4237,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_07",
@@ -4236,7 +4313,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_08",
@@ -4311,7 +4389,8 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_broad_leaf_09",
@@ -4386,14 +4465,15 @@
         4.5,
         26,
         7.75
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_00",
       "size": [
         0.5,
         0.5,
-        0.5
+        0.548
       ],
       "pos": [
         12.0,
@@ -4461,14 +4541,15 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_01",
       "size": [
         1.5,
         1.0,
-        0.5
+        0.548
       ],
       "pos": [
         11.5,
@@ -4536,7 +4617,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_02",
@@ -4611,7 +4693,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_03",
@@ -4686,7 +4769,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_04",
@@ -4761,7 +4845,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_05",
@@ -4836,7 +4921,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_06",
@@ -4911,7 +4997,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_07",
@@ -4986,7 +5073,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_08",
@@ -5061,7 +5149,8 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_broad_leaf_09",
@@ -5136,14 +5225,15 @@
         12.25,
         24.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_00",
       "size": [
         1.0,
         0.5,
-        0.5
+        0.62
       ],
       "pos": [
         5.5,
@@ -5211,14 +5301,15 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_01",
       "size": [
         1.0,
         0.5,
-        0.5
+        0.644
       ],
       "pos": [
         5.5,
@@ -5286,14 +5377,15 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_02",
       "size": [
         2.0,
         0.5,
-        0.5
+        0.644
       ],
       "pos": [
         5.0,
@@ -5361,14 +5453,15 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_03",
       "size": [
         2.0,
         0.5,
-        0.5
+        0.644
       ],
       "pos": [
         5.0,
@@ -5436,14 +5529,15 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_04",
       "size": [
         3.0,
         0.5,
-        0.5
+        0.644
       ],
       "pos": [
         4.5,
@@ -5511,7 +5605,8 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_05",
@@ -5586,7 +5681,8 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_06",
@@ -5661,7 +5757,8 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_07",
@@ -5736,7 +5833,8 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_08",
@@ -5811,7 +5909,8 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_inner_leaf_09",
@@ -5886,7 +5985,8 @@
         6,
         28,
         8.6
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_00",
@@ -5961,19 +6061,20 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_01",
       "size": [
-        1.006,
-        0.512,
-        0.512
+        1.024,
+        0.548,
+        0.548
       ],
       "pos": [
         7.0,
-        22.494,
-        6.494
+        22.476,
+        6.476
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -6044,12 +6145,12 @@
       "size": [
         2.0,
         0.5,
-        0.512
+        0.5
       ],
       "pos": [
         6.5,
         23.0,
-        6.488
+        6.5
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -6188,7 +6289,8 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_04",
@@ -6263,7 +6365,8 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_05",
@@ -6338,7 +6441,8 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_06",
@@ -6413,7 +6517,8 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_07",
@@ -6488,7 +6593,8 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_08",
@@ -6563,7 +6669,8 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "front_cup_leaf_09",
@@ -6638,7 +6745,8 @@
         7.5,
         22.25,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_00",
@@ -6713,7 +6821,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_01",
@@ -6788,7 +6897,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_02",
@@ -6863,7 +6973,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_03",
@@ -6938,7 +7049,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_04",
@@ -7013,7 +7125,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_05",
@@ -7088,7 +7201,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_06",
@@ -7163,7 +7277,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_07",
@@ -7238,7 +7353,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_08",
@@ -7313,7 +7429,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_cup_leaf_09",
@@ -7388,7 +7505,8 @@
         8.75,
         22.5,
         6.85
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_00",
@@ -7463,7 +7581,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_01",
@@ -7538,7 +7657,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_02",
@@ -7613,7 +7733,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_03",
@@ -7688,7 +7809,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_04",
@@ -7763,7 +7885,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_05",
@@ -7838,7 +7961,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_06",
@@ -7913,7 +8037,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_07",
@@ -7988,7 +8113,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_08",
@@ -8063,7 +8189,8 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "lower_sprout_09",
@@ -8138,14 +8265,15 @@
         8.6,
         15,
         8.1
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "seed_pedicel_0",
       "size": [
         0.5,
         2.0,
-        0.5
+        0.524
       ],
       "pos": [
         9.0,
@@ -8213,14 +8341,15 @@
         9.25,
         20.25,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "amber_seed_0",
       "size": [
         1.0,
         1.0,
-        1.0
+        1.048
       ],
       "pos": [
         10.0,
@@ -8278,19 +8407,20 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true
     },
     {
       "id": "seed_pedicel_1",
       "size": [
         0.5,
         3.0,
-        0.5
+        0.596
       ],
       "pos": [
         9.0,
         20.0,
-        8.0
+        7.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8353,14 +8483,15 @@
         9.25,
         20.25,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "amber_seed_1",
       "size": [
         1.0,
         1.0,
-        1.0
+        1.096
       ],
       "pos": [
         11.0,
@@ -8418,19 +8549,20 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true
     },
     {
       "id": "seed_pedicel_2",
       "size": [
         0.5,
         2.5,
-        0.5
+        0.644
       ],
       "pos": [
         9.0,
         20.0,
-        8.0
+        7.952
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8493,14 +8625,15 @@
         9.25,
         20.25,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "amber_seed_2",
       "size": [
         1.0,
         1.0,
-        1.0
+        1.12
       ],
       "pos": [
         9.5,
@@ -8558,19 +8691,20 @@
           ]
         }
       },
-      "parent": "shaft"
+      "parent": "shaft",
+      "preserve_subgrid": true
     },
     {
       "id": "root_vein",
       "size": [
         1.0,
         3.5,
-        1.0
+        1.072
       ],
       "pos": [
         6.5,
         -19.0,
-        7.0
+        6.928
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -8633,7 +8767,8 @@
         7,
         -19,
         7.5
-      ]
+      ],
+      "preserve_subgrid": true
     }
   ],
   "face_details": [

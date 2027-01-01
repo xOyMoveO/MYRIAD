@@ -16,6 +16,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Paper actors and the reserve twin share the same articulated opera wardrobe and stage stance as the
@@ -34,6 +36,7 @@ public final class OperaRenderer extends EntityRenderer<ActorEntity, OperaRender
         final ItemStackRenderState[] pieces = new ItemStackRenderState[8];
         float yaw, age, step, flutter, strike, walkBlend;
         boolean visible, wei, friendly;
+        Vec3 ownerEye;
 
         State() {
             java.util.Arrays.setAll(pieces, i -> new ItemStackRenderState());
@@ -56,6 +59,9 @@ public final class OperaRenderer extends EntityRenderer<ActorEntity, OperaRender
                 && mc.getCameraEntity() == mc.player && entity.distanceToSqr(mc.player) < 1.44) {
             s.visible = false;
         }
+        s.ownerEye = mc.player != null && entity.ownerId() == mc.player.getId()
+                && mc.getCameraEntity() == mc.player && !mc.options.getCameraType().isFirstPerson()
+                ? mc.player.getEyePosition(partial) : null;
         if (!s.visible) return;
 
         s.wei = costume.wei();
@@ -94,9 +100,17 @@ public final class OperaRenderer extends EntityRenderer<ActorEntity, OperaRender
         pose.popPose();
     }
 
+    /** Only the owner's third-person view can look through their own actor. */
+    public static boolean blocksOwnerView(Vec3 camera, Vec3 eye, Vec3 feet) {
+        // Include the headdress and shoulder pieces outside the mob's collision box.
+        AABB costume = new AABB(feet.x - .48, feet.y, feet.z - .48,
+                feet.x + .48, feet.y + 2.05, feet.z + .48);
+        return costume.contains(camera) || costume.clip(camera, eye).isPresent();
+    }
+
     @Override
     public void submit(State s, PoseStack pose, SubmitNodeCollector out, CameraRenderState camera) {
-        if (!s.visible) return;
+        if (!s.visible || (s.ownerEye != null && blocksOwnerView(camera.pos, s.ownerEye, new Vec3(s.x, s.y, s.z)))) return;
         float breath = LobbyClient.reducedMotion() ? 0f : (float) Math.sin(s.age * 0.095f);
         float torsoYaw = (s.wei ? 0.20f : 0.15f) - s.strike * 0.48f;
         float torsoPitch = (s.wei ? 0.08f : 0.04f) + s.walkBlend * 0.14f + s.strike * 0.12f;

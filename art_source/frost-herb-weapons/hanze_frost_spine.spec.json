@@ -138,12 +138,12 @@
       "size": [
         1.0,
         12.0,
-        0.506
+        0.524
       ],
       "pos": [
         7.5,
         -13.0,
-        6.994
+        6.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -272,12 +272,12 @@
     {
       "id": "lower_silver_rib_0",
       "size": [
-        0.506,
+        0.524,
         11.5,
         0.5
       ],
       "pos": [
-        6.994,
+        6.976,
         -12.5,
         8.0
       ],
@@ -410,12 +410,12 @@
       "size": [
         1.0,
         8.5,
-        0.506
+        0.524
       ],
       "pos": [
         7.5,
         8.0,
-        6.994
+        6.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -544,12 +544,12 @@
     {
       "id": "upper_silver_rib_0",
       "size": [
-        0.506,
+        0.524,
         8.0,
         0.5
       ],
       "pos": [
-        6.994,
+        6.976,
         8.5,
         8.0
       ],
@@ -875,14 +875,14 @@
     {
       "id": "pommel_ferrule",
       "size": [
-        2.506,
+        2.524,
         1.5,
-        2.506
+        2.524
       ],
       "pos": [
-        6.994,
+        6.976,
         -16.5,
-        6.994
+        6.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1016,7 +1016,8 @@
         8,
         -20,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "pommel_ice_1",
@@ -1091,7 +1092,8 @@
         8,
         -19,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "pommel_ice_2",
@@ -1166,7 +1168,8 @@
         8,
         -18,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "pommel_ice_3",
@@ -1241,7 +1244,8 @@
         8,
         -17,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "crown_socket",
@@ -1311,14 +1315,14 @@
     {
       "id": "crown_bezel",
       "size": [
-        4.006,
+        4.024,
         1.5,
-        3.512
+        3.548
       ],
       "pos": [
-        5.994,
+        5.976,
         19.0,
-        6.494
+        6.476
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -1452,7 +1456,8 @@
         8,
         20,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "ice_lancet_01",
@@ -1527,7 +1532,8 @@
         8,
         21,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "ice_lancet_02",
@@ -1602,7 +1608,8 @@
         8,
         23,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "ice_lancet_03",
@@ -1677,7 +1684,8 @@
         8,
         26.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "ice_lancet_04",
@@ -1752,7 +1760,8 @@
         8,
         30.0,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "ice_lancet_05",
@@ -1827,7 +1836,8 @@
         8,
         32.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "ice_lancet_06",
@@ -1902,7 +1912,8 @@
         8,
         34.5,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "ice_lancet_07",
@@ -1977,7 +1988,8 @@
         8,
         36.0,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_guard",
@@ -2052,7 +2064,8 @@
         6.75,
         18,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_guard_edge",
@@ -2127,19 +2140,20 @@
         6.75,
         18,
         7.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_guard_tip",
       "size": [
         1.0,
         5.0,
-        1.0
+        1.024
       ],
       "pos": [
         4.0,
         22.0,
-        7.5
+        7.476
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -2202,19 +2216,20 @@
         4.25,
         22.25,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_guard_ice",
       "size": [
         0.5,
         3.5,
-        0.5
+        0.548
       ],
       "pos": [
         4.0,
         22.5,
-        7.0
+        6.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -2277,7 +2292,8 @@
         4.25,
         22.5,
         7.45
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "left_socket_bolt",
@@ -2417,7 +2433,8 @@
         9.25,
         18,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_guard_edge",
@@ -2492,19 +2509,20 @@
         9.25,
         18,
         7.25
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_guard_tip",
       "size": [
         1.0,
         5.0,
-        1.0
+        1.024
       ],
       "pos": [
         11.5,
         22.0,
-        7.5
+        7.476
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -2567,19 +2585,20 @@
         11.75,
         22.25,
         8
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_guard_ice",
       "size": [
         0.5,
         3.5,
-        0.5
+        0.548
       ],
       "pos": [
         11.5,
         22.5,
-        7.0
+        6.976
       ],
       "uv_mode": "per_face",
       "faces": {
@@ -2642,12 +2661,13 @@
         11.75,
         22.5,
         7.45
-      ]
+      ],
+      "preserve_subgrid": true
     },
     {
       "id": "right_socket_bolt",
       "size": [
-        0.506,
+        0.524,
         1.0,
         0.5
       ],

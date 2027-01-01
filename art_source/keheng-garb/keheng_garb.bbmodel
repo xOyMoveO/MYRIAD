@@ -5579,7 +5579,7 @@
       }
     },
     {
-      "name": "coat_petrol_dark_64",
+      "name": "belt_petrol_dark_64",
       "box_uv": false,
       "type": "cube",
       "uuid": "bdfd01ea-8952-5c94-bc43-d495cc1287a0",
@@ -5666,7 +5666,7 @@
       }
     },
     {
-      "name": "coat_petrol_dark_65",
+      "name": "belt_petrol_dark_65",
       "box_uv": false,
       "type": "cube",
       "uuid": "505bff88-af1b-53a7-9c1d-5b63189cbab5",
@@ -5753,7 +5753,7 @@
       }
     },
     {
-      "name": "coat_petrol_mid_66",
+      "name": "belt_petrol_mid_66",
       "box_uv": false,
       "type": "cube",
       "uuid": "965a2eab-82fb-5272-9efd-826be25c2922",
@@ -5840,7 +5840,7 @@
       }
     },
     {
-      "name": "coat_petrol_mid_67",
+      "name": "belt_petrol_mid_67",
       "box_uv": false,
       "type": "cube",
       "uuid": "6a23b95e-5c52-51d6-9f9b-0e7f5a43fbe5",
@@ -5927,7 +5927,7 @@
       }
     },
     {
-      "name": "coat_brass_mid_68",
+      "name": "belt_brass_mid_68",
       "box_uv": false,
       "type": "cube",
       "uuid": "85395cd1-b4e3-507c-ba38-02dafaa2c7f8",
@@ -6014,7 +6014,7 @@
       }
     },
     {
-      "name": "coat_teal_crystal_69",
+      "name": "belt_teal_crystal_69",
       "box_uv": false,
       "type": "cube",
       "uuid": "270d36e0-0b89-5f0e-82ae-ffde099726b3",

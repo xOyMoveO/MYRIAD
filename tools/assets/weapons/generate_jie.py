@@ -23,8 +23,10 @@ COLORS = {
 PARTS = []
 REGIONS = []
 for i,(name,colors) in enumerate(COLORS.items()):
-    REGIONS.append(dict(id=name, rect=[16*(i%8),16*(i//8),16,16],
-                        fill='#'+colors[0], palette=['#'+c for c in colors], noise=.23))
+    x, y = 16*(i%8), 16*(i//8)
+    # Continuous edge light and shade, including the smaller cropped UVs.
+    for suffix, u, width, tone in (('rim',0,2,1), ('body',2,11,0), ('shade',13,3,2)):
+        REGIONS.append(dict(id=name+'_'+suffix, rect=[x+u,y,width,16], fill='#'+colors[tone]))
 
 
 def cube(name,center,size,color,rotation=0):

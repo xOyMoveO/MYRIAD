@@ -39,7 +39,7 @@ def export(name):
     path=ART/(name+".bbmodel")
     write(path,model)
     # Core and slug keep their original UV tile in the drone combat atlas.
-    (ASSET/"textures/item/qinuo_metal.png").write_bytes(png)
+    (ART/"qinuo_metal.png").write_bytes(png)
     PARTS.clear()
     render(path, ROOT/f"build/qinuo/{name}.png",view="isometric",size=(400,340),background="#142330")
 

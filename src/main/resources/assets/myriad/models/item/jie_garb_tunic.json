@@ -326,15 +326,6 @@
         "rescale": false
       },
       "faces": {
-        "north": {
-          "uv": [
-            2.0,
-            8.0,
-            2.375,
-            9.5
-          ],
-          "texture": "#0"
-        },
         "east": {
           "uv": [
             2.0,

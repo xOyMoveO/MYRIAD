@@ -5,9 +5,13 @@ import argparse
 import base64
 import json
 import math
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools/model-check"))
+from separate_surfaces import cull_hidden, separate_boxes
+
 SOURCES = REPO / "art_source/cherry-rift-frontline"
 ASSETS = REPO / "src/main/resources/assets/myriad"
 TIMINGS = REPO / "src/main/resources/data/myriad/cherry_rift/attack_timings.json"
@@ -53,12 +57,18 @@ def item_coordinates(source, elements):
     def convert(point):
         return [axis * value + origin for axis, value, origin in zip(signed, point, offset)]
 
+    # Derive the expected rest pose from the unmodified first cube. Reapply
+    # the same export offsets before validating, including cross-bone overlaps.
+    expected = []
     for cube, part in zip(source, elements):
         low, high = source_bounds(cube, float(cube.get("inflate", 0)))
         ranges = list(zip(convert(low), convert(high)))
-        expected = ([min(axis) for axis in ranges], [max(axis) for axis in ranges])
-        if any(abs(got - want) > 1e-5 for vector, key in zip(expected, ("from", "to"))
-               for got, want in zip(vector, part[key])):
+        expected.append({**part, "from": [min(axis) for axis in ranges],
+                         "to": [max(axis) for axis in ranges]})
+    separate_boxes(expected)
+    for cube, part, bounds in zip(source, elements, expected):
+        if any(abs(got - want) > 1e-5 for key in ("from", "to")
+               for got, want in zip(bounds[key], part[key])):
             raise ValueError(f"{cube['name']}: source cube no longer matches the existing static item")
     return signed, convert
 
@@ -194,6 +204,7 @@ def compile_model(model_id, sources=SOURCES):
                 "textures": model["textures"],
                 "elements": [model["elements"][cube] for cube in bone["cubes"]],
             }
+            cull_hidden(files[ASSETS / f"models/item/{path}.json"])
         pose_parts.append(pose)
     asset = {"bones": pose_parts}
     for name, clip in animations.items():

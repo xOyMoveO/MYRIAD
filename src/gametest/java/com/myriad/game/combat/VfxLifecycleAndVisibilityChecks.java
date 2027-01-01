@@ -94,7 +94,67 @@ public final class VfxLifecycleAndVisibilityChecks {
 
     public static void run(GameTestHelper h) {
         verifyPlayback(h);
+        verifyRenewals(h);
         new VfxLifecycleAndVisibilityChecks(h).start();
+    }
+
+    private static void verifyRenewals(GameTestHelper h) {
+        var start = new Vec3(0, 65, 0);
+        var end = start.add(0, 0, 1);
+        int seal = AbilityVfxGeometry.SEAL;
+        int life = AbilityVisualLifetime.SELECTION_LIFE;
+        int signal = AbilityVisualLifetime.SELECTION;
+        int period = AbilityVisualLifetime.SELECTION_PERIOD;
+        for (int theme = 0; theme < 20; theme++) {
+            for (int variant : new int[]{6, 7}) {
+                // Repeated extractions and variable frame lengths must give the same
+                // phase at a given instant. Gameplay determines whether a role emits it.
+                for (int kind : new int[]{seal, AbilityVfxGeometry.CHARGE, AbilityVfxGeometry.PILLAR,
+                        AbilityVfxGeometry.SHIELD, AbilityVfxGeometry.WALL, AbilityVfxGeometry.BEAM}) {
+                    var packet = new AbilityVfxPayload(1, -1, theme, variant, kind,
+                            start, end, 4, kind == seal ? 359 : 0, 80, 120, false);
+                    for (float elapsed : new float[]{0, .18f, .82f, 1.4f, 4.96f, 5.02f, 33.5f, 79.9f}) {
+                        int tick = (int) elapsed;
+                        float age = AbilityVisualLifetime.visualAge(packet, 120+tick, elapsed-tick, 0);
+                        h.assertTrue(age == elapsed && age == AbilityVisualLifetime.visualAge(
+                                packet, 120+tick, elapsed-tick, 37), "Stable windup and field clock");
+                    }
+                    h.assertTrue(AbilityVisualLifetime.expired(packet, 200), "Original expiry");
+                    for (boolean low : new boolean[]{false, true}) {
+                        var mesh = AbilityVfxGeometry.build(packet, 5.25f, low);
+                        h.assertTrue(mesh.equals(AbilityVfxGeometry.build(packet, 5.25f, low)),
+                                "Repeated extraction must not advance geometry " + theme + "/" + variant + "/" + kind);
+                    }
+                }
+                var range = new AbilityVfxPayload(1, 1, theme, variant, seal, start, end, 12, signal, life, 120, true);
+                var area = new AbilityVfxPayload(1, -1, theme, variant, seal, start, end, 5, signal, life, 120, true);
+                var cursor = new AbilityVfxPayload(1, -1, theme, variant, AbilityVfxGeometry.RETICLE,
+                        start, end, 5, signal, life, 120, true);
+                var invalid = new AbilityVfxPayload(1, -1, theme, variant, AbilityVfxGeometry.INVALID,
+                        start, end, .5f, signal, life, 120+period, true);
+                h.assertTrue(!AbilityVisualLifetime.replacesSelection(area, range)
+                        && !AbilityVisualLifetime.replacesSelection(cursor, area)
+                        && AbilityVisualLifetime.replacesSelection(invalid, area)
+                        && !AbilityVisualLifetime.replacesSelection(cursor, invalid), "Separate targeting layers");
+                h.assertTrue(!AbilityVisualLifetime.expired(area, 120+period+1)
+                        && AbilityVisualLifetime.expired(area, 120+life), "Gap-free, bounded preview lease");
+                h.assertTrue(!AbilityVfxGeometry.build(range, period+.25f, false).isEmpty(),
+                        "Caster range survives a late renewal");
+                if (theme == 6 || theme == 9) {
+                    var next = new AbilityVfxPayload(1,-1,theme,variant,seal,start,end,5,signal,life,120+period,true);
+                    for (boolean reduced : new boolean[]{true, false}) {
+                        var previous = AbilityVfxGeometry.build(area, period+.25f, reduced);
+                        h.assertTrue(!previous.isEmpty() && previous.equals(AbilityVfxGeometry.build(next, .25f, reduced)),
+                                "Reissuing the same frost or chime preview must preserve shape, opacity and UV");
+                    }
+                }
+            }
+        }
+        var rim = new AbilityVfxPayload(1,-1,9,6,seal,start,end,5,359,5,120,false);
+        var renewed = new AbilityVfxPayload(1,-1,9,6,seal,start,end,5,359,5,123,false);
+        var progress = new AbilityVfxPayload(1,-1,9,6,seal,start,end,2,359,4,123,false);
+        h.assertTrue(AbilityVisualLifetime.sameWarningRim(renewed,rim)
+                && !AbilityVisualLifetime.sameWarningRim(progress,rim), "Keep progress, replace duplicate perimeter");
     }
 
     private static void verifyPlayback(GameTestHelper h) {
