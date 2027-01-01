@@ -156,7 +156,7 @@ public final class TimeRuins extends TimeStarScene {
         Channel c = channels.get(m.id());
         if (c==null) return;
         boolean recall = c.key.equals("time.return");
-        if (!ready(m) || c.point.distanceToSqr(m.feet())>1.44
+        if (!ready(m) || c.point.distanceToSqr(m.feet())>1.44 || recall && !marks.containsKey(m.id())
                 || !recall && (!past(dawn) || contested(m,c.point) || victor!=0)) {
             channels.remove(m.id());
         } else if (now >= c.end) {
@@ -367,7 +367,14 @@ public final class TimeRuins extends TimeStarScene {
                 if (!contested(m,h.point())) { endTeam=team(m); echoes.remove(id); }
             }
             case "time.mark" -> marks.put(id,new Mark(h.point(),now+240,team(m)));
-            case "time.erase" -> marks.values().removeIf(mark -> mark.side!=team(m) && mark.point.equals(h.point()));
+            case "time.erase" -> marks.entrySet().removeIf(entry -> {
+                Mark mark=entry.getValue();
+                if (mark.side==team(m) || !mark.point.equals(h.point())) return false;
+                // Cancel only recalls. A bell channel does not depend on its owner's mark.
+                var c=channels.get(entry.getKey());
+                if (c!=null && c.key.equals("time.return")) channels.remove(entry.getKey());
+                return true;
+            });
             case "time.return" -> channels.put(id,new Channel(h.key(),now+30,m.feet()));
             case "time.freeze" -> freezeUntil=now+40;
             case "time.release" -> freezeUntil=now;
