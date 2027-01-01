@@ -65,10 +65,16 @@ final class AiTwinOrders {
         Vec3 forward = enemy.subtract(from).multiply(1, 0, 1).normalize();
         Vec3 side = new Vec3(-forward.z, 0, forward.x);
         if (t.partner().subtract(from).dot(side) < 0) side = side.scale(-1);
-        double advance = t.wei() ? -3 : Math.min(7, Math.max(2, from.distanceTo(enemy) - 5));
+        // At a three-block lateral offset a five-block longitudinal gap leaves
+        // almost no margin for the reserve's stopping radius. Stay inside the
+        // nine-block bridge radius and budget room for the full six-block lunge.
+        double lateral = hard ? 3 : 2;
+        double gap = hard ? 4.25 : 5;
+        double limit = hard ? Math.sqrt(9 * 9 - lateral * lateral) - .05 : 7;
+        double advance = t.wei() ? -3 : Math.clamp(from.distanceTo(enemy) - gap, 2, limit);
         Vec3 base = from.add(forward.scale(advance));
         for (int sign : new int[]{1, -1}) {
-            Vec3 point = base.add(side.scale(sign * (hard ? 3 : 2)));
+            Vec3 point = base.add(side.scale(sign * lateral));
             if (point.distanceToSqr(t.partner()) < 4) return null;
             if (!safe(c, t, point)) continue;
             goal = point;

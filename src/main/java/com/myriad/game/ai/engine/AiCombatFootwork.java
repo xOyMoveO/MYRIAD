@@ -70,7 +70,7 @@ final class AiCombatFootwork {
                 double spacing = switch (self.characterId()) {
                     case "cendu" -> 5.35;
                     case "jie" -> 2.85;
-                    case "huzuo" -> twinSpacing(obs);
+                    case "huzuo" -> twinSpacing(obs, diff);
                     case "lingyuan", "sulan", "rivet", "yinzhe", "keheng" -> 2.55;
                     case "shuo", "yingxiao" -> 2.35;
                     default -> distance < 3.1 ? 1.65 : 1.05;
@@ -438,9 +438,15 @@ final class AiCombatFootwork {
                 && !AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, goal, 0.75);
     }
 
-    static double twinSpacing(AiObservation obs) {
+    static double twinSpacing(AiObservation obs, AiDifficulty difficulty) {
         var prompts = obs.ownerHints().twins();
-        return prompts != null && prompts.wei() ? TwinRules.BLADE_RANGE - .45 : TwinRules.DART_RANGE - .8;
+        if (prompts != null && prompts.wei()) return TwinRules.BLADE_RANGE - .45;
+        // The usual follow slot is two blocks behind Hu Zuo. Leave room for that
+        // offset and the last step of the moving reserve before the next lunge.
+        if (difficulty == AiDifficulty.HARD && prompts != null && prompts.markTicks() > 0
+                && obs.self().hpRatio() > .5 && !obs.nearDanger(obs.self().pos(), 1))
+            return TwinRules.WEI_Q_DASH_RANGE - 2 - .65;
+        return TwinRules.DART_RANGE - .8;
     }
 
     static Vec3 keepDistance(Vec3 selfPos, Vec3 targetPos, double idealRange) {

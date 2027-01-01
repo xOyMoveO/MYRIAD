@@ -163,7 +163,7 @@ public final class AiDuelTactics {
         double spacing = switch (self.characterId()) {
             case "luoxia" -> obs.ownerHints().fullDraw() ? LuoxiaRework.STEADY_RANGE - 4
                     : LuoxiaBow.NORMAL_RANGE - 1.5;
-            case "huzuo" -> AiCombatFootwork.twinSpacing(obs);
+            case "huzuo" -> AiCombatFootwork.twinSpacing(obs, difficulty);
             case "qinuo" -> 10;
             case "yike" -> 8.7;
             case "jie" -> 4;

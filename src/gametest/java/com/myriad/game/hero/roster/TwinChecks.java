@@ -401,6 +401,9 @@ public final class TwinChecks {
             h.assertTrue(s.transition==null,"Root forbids swapping");
             d.setBuff("g1_root",0);
             s.actor.control(20,true);
+            // Three manual updates share one level tick. On a regen boundary the wounded
+            // reserve would otherwise heal twice before the exchange we are measuring.
+            p.getAttribute(ModAttributes.HEALTH_REGEN).setBaseValue(0);
             s.reserve=p.getMaxHealth()*.6f;
             float oldBody=p.getHealth(),newBody=s.reserve;
             s.attack.start();
