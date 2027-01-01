@@ -17,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -114,6 +115,7 @@ public final class JieRiftChecks {
                         if (tick == 9) {
                             h.assertTrue(JieState.outside(p) && d.getCooldown("jie_ruxi") == 0, "W enters before cooldown");
                             h.assertTrue(!SkillTargets.enemy(p, target), "No cross-layer target");
+                            checkSteps(h, p, wall);
                             p.setPos(start.add(0, 0, 6));
                         }
                         if (tick == 12) SkillSystem.cast(p, 1);
@@ -122,6 +124,11 @@ public final class JieRiftChecks {
                             h.assertTrue(!JieState.outside(p) && p.position().distanceTo(start.add(0,0,6)) < .01, "Same coordinate");
                             h.assertTrue(d.getCooldown("jie_ruxi") == 400 && d.getBuff("jie_crescent") > 0, "W cooldown and reward");
                             h.assertTrue(d.getMana() == 615, "Single flat cost");
+                            p.setYRot(180);
+                            JieBlade.swing(p);
+                            h.assertTrue(JieBlade.remaining(p) == 0 && d.getBuff("jie_crescent") > 0,
+                                    "An empty arc preserves the empowered cut and its readiness");
+                            p.setYRot(0);
                         }
                         if (tick == 21) JieBlade.swing(p);
                         if (tick == 22) h.assertTrue(target.getHealth() < 1000 && d.getBuff("jie_crescent") == 0
@@ -144,6 +151,39 @@ public final class JieRiftChecks {
                 });
             }
         } catch (Throwable failure) { cleanup.run(); throw failure; }
+    }
+
+    private static void checkSteps(GameTestHelper h, ServerPlayer p, BlockPos slab) {
+        var level = h.getLevel();
+        var floor = slab.north().below();
+        var upper = slab.south();
+        var oldFloor = level.getBlockState(floor);
+        var oldSlab = level.getBlockState(slab);
+        var oldUpper = level.getBlockState(upper);
+        var from = Vec3.atBottomCenterOf(slab.north());
+        try {
+            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(slab, Blocks.STONE_SLAB.defaultBlockState());
+            level.setBlockAndUpdate(upper, Blocks.STONE.defaultBlockState());
+            p.setPos(from);
+            p.setOnGround(true);
+            for (int i = 1; i <= 4; i++) {
+                // Keep the leading edge of the player box away from the exact block seam.
+                p.move(MoverType.SELF, new Vec3(0, -.08, .36));
+                var expected = from.add(0, i < 4 ? .5 : 1, .36 * i);
+                h.assertTrue(p.position().distanceTo(expected) < .001 && p.onGround(),
+                        "Rift step " + i + " without jumping or wall damping: " + p.position() + " expected " + expected);
+            }
+            level.setBlockAndUpdate(slab, Blocks.STONE.defaultBlockState());
+            p.setPos(from);
+            p.move(MoverType.SELF, new Vec3(0, -.08, .4));
+            h.assertTrue(p.position().distanceTo(from.add(0, 0, .28)) < .001,
+                    "A full block still phases at 70% speed with floor support");
+        } finally {
+            level.setBlockAndUpdate(floor, oldFloor);
+            level.setBlockAndUpdate(slab, oldSlab);
+            level.setBlockAndUpdate(upper, oldUpper);
+        }
     }
 
     /** E finishes on tick 4, so its 30-tick recast window closes during W's six-tick windup.

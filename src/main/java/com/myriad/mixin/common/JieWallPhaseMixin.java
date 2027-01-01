@@ -18,10 +18,10 @@ abstract class JieWallPhaseMixin {
         }
     }
 
-    @Inject(method = "collide", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "collide", at = @At("RETURN"), cancellable = true)
     private void myriad$smoothWallPhase(Vec3 movement, CallbackInfoReturnable<Vec3> cir) {
         if ((Object) this instanceof Player player) {
-            Vec3 phased = JieWallPhase.collide(player, movement);
+            Vec3 phased = JieWallPhase.collide(player, movement, cir.getReturnValue());
             if (phased != null) cir.setReturnValue(phased);
         }
     }

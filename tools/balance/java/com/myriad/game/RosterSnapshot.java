@@ -146,7 +146,9 @@ final class RosterSnapshot {
             result.addProperty("id", "scythe");
             result.add("rawDamage",field(physical, "hp",rule,"普通外刃首击","命中",NO_CLOCK));
             result.add("range",field(3.5,"blocks",rule,"常态外刃","挥击",NO_CLOCK));
-            result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"未购买或增益","出手",ACTION));
+            result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",
+                    source(com.myriad.character.skills.jie.JieBlade.class, "swing"),
+                    "无购买或增益，近战刃弧内有合法目标或横关发射镰气","出手",ACTION));
             result.add("edge",field(java.util.Map.of("handle",.60,"third",1.15,"rift",1.3,"range",4.5),
                     "rule_set",rule,"柄击、坠月与破界","命中",NO_CLOCK));
         } else if (role == CharacterType.YIKE) {
