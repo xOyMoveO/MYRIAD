@@ -86,6 +86,9 @@ public final class KehengRapierPoseTracker {
         float actionInitialProgress = 0f;
         float actionYaw = 0f;
         boolean hasYaw = false;
+        int basicPhase=2;
+        long lastBasic=Long.MIN_VALUE;
+        long hiddenUntil=Long.MIN_VALUE;
         long latestCueTick = Long.MIN_VALUE;
 
         Action previousAction = Action.NONE;
@@ -135,6 +138,15 @@ public final class KehengRapierPoseTracker {
     }
 
     /** Receives a public server {@link WeaponPosePayload} for any visible Keheng player. */
+    public static boolean vanished(net.minecraft.world.entity.Entity actor){
+        var t=TRACKS.get(actor.getId());
+        return t!=null && t.entity==actor && actor.level().getGameTime()<t.hiddenUntil;
+    }
+    static int phase(LivingEntity actor){
+        var t=TRACKS.get(actor.getId());
+        return t==null?2:t.basicPhase;
+    }
+
     public static void receive(WeaponPosePayload p, LivingEntity actor) {
         if (p == null || actor == null || actor.level() == null) return;
         double now = actor.level().getGameTime();
@@ -146,10 +158,16 @@ public final class KehengRapierPoseTracker {
         t.latestCueTick = p.started();
 
         Move move = p.move();
+        if(actor.getMainHandItem().is(com.myriad.registry.ModItems.HENGKE.get())
+                && (move==Move.STEP || move==Move.PURSUE || move==Move.FIELD_SHIELD))
+            t.hiddenUntil=p.started()+(move==Move.FIELD_SHIELD?7:3);
+        if(move==Move.RAPIER && p.started()>t.lastBasic){
+            t.basicPhase=(t.basicPhase+1)%3;
+            t.lastBasic=p.started();
+        }
         if (move == Move.FOLLOW) {
             double dur = Math.max(1.0, p.duration() / Math.max(0.1, p.rate()));
             t.followEndTick = Math.max(t.followEndTick, p.started() + dur);
-            return;
         }
         if (move == Move.CLOSE_FIELD || move == Move.DROP_FIELD) {
             t.followEndTick = Double.NEGATIVE_INFINITY;
@@ -308,7 +326,7 @@ public final class KehengRapierPoseTracker {
         }
 
         boolean followField = Double.isFinite(t.followEndTick) && worldNow < t.followEndTick;
-        if (local && ClientDataHolder.buffTicks("g1_keheng_follow") > 0) {
+        if (local && ClientDataHolder.buffTicks("g1_keheng_echo") > 0) {
             followField = true;
         }
 
@@ -380,6 +398,9 @@ public final class KehengRapierPoseTracker {
         t.actionInitialProgress = 0f;
         t.actionYaw = 0f;
         t.hasYaw = false;
+        t.hiddenUntil = Long.MIN_VALUE;
+        t.basicPhase = 2;
+        t.lastBasic = Long.MIN_VALUE;
         t.latestCueTick = Long.MIN_VALUE;
         t.previousAction = Action.NONE;
         t.previousProgress = 1.0;
@@ -447,7 +468,7 @@ public final class KehengRapierPoseTracker {
             case CALIBRATE -> Action.Q_CALIBRATE;
             case STEP, PURSUE -> Action.W_STEP;
             case RELAX -> Action.W_RELAX;
-            case BOUNDARY, DENIAL -> Action.EA_BOUNDARY;
+            case FOLLOW, BOUNDARY, DENIAL -> Action.EA_BOUNDARY;
             case FOLLOW_READY -> Action.EB_WINDUP;
             case CLOSE_FIELD, DROP_FIELD -> Action.EB_CLOSE;
             case DOME -> Action.RA_DOME;

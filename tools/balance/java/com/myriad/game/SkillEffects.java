@@ -16,9 +16,7 @@ import com.myriad.character.skills.keheng.DelayedNeedleSkill;
 import com.myriad.character.skills.keheng.EngravedEchoSkill;
 import com.myriad.character.skills.keheng.FinalPenetrationSkill;
 import com.myriad.character.skills.keheng.FollowingSecondSkill;
-import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.character.skills.keheng.OffbeatStepSkill;
-import com.myriad.character.skills.keheng.TimeTheft;
 import com.myriad.character.skills.luoxia.LastSun;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -147,12 +145,9 @@ final class SkillEffects {
         if (skill.role().equals("fenjue")) return FenjueSkillEffects.damageCondition(skill, id);
         if (skill.role().equals("qingluo")) return QingluoSkillEffects.damageCondition(skill, id);
         return switch (skill) {
-            case EngravedEchoSkill ignored -> "通过窃时（命中受缓时英雄或W擦过被缓时敌弹）在窗口内叠满 3 层时痕引爆魔法伤害，并获 2 秒 15% 加速";
-            case DelayedNeedleSkill ignored -> "起手完成，针体首次有效接触合法敌人；穿过己方缓时域触发校准加速增程，命中域内敌人延长缓时并窃时";
-            case DelayedBoundarySkill ignored -> "地面预警完成，开阵时伤害域内敌人并为敌方英雄叠加 1 层时痕";
-            case FollowingSecondSkill ignored -> "随行领域自然结束时按时痕层数增伤(+15%/层)并震碎域内悬停敌弹转护盾(上限3枚)，不能提前关闭或被硬控打断";
-            case BeyondOneSecondSkill ignored -> "目标在本次脉冲结算时仍在穹层内(每2跳叠1层时痕)，自然结束湮灭悬停敌弹追加爆伤(上限4枚)";
-            case FinalPenetrationSkill ignored -> "蓄势完成斩出通道主伤，斩爆通道内悬停敌弹(+15%/枚上限4枚+2.5格溅射)并消耗受缓时英雄全部时痕追加处决伤害";
+            case DelayedNeedleSkill ignored -> "扇面内无遮挡，先结算伤害再施加缓时";
+            case DelayedBoundarySkill ignored -> "锁定目标仍在 8 格内且无遮挡，本体受硬控停止";
+            case FollowingSecondSkill ignored -> "目标仍在对应裂缝的可见范围内";
             case LastSun ignored -> "起手完成后发射，命中首个合法敌方单位；命中霞痕时可继续贯穿";
             default -> "对应伤害段有效命中，需另核对实际命中、触发以及其他乘区";
         };
@@ -173,11 +168,7 @@ final class SkillEffects {
         if (skill.role().equals("yingxiao")) return YingxiaoSkillEffects.supportCondition(skill);
         if (skill.role().equals("fenjue")) return FenjueSkillEffects.supportCondition(skill);
         if (skill.role().equals("qingluo")) return QingluoSkillEffects.supportCondition(skill);
-        return switch (skill) {
-            case ConstantStepSkill ignored -> "选择恒步分支，进入自己领域的瞬间且内置冷却已结束";
-            case OffbeatStepSkill ignored -> "错拍步合法施放后给自身加盾";
-            default -> "对应支援段触发并作用于合法友方，战斗场景需给出目标状态";
-        };
+        return "对应支援段触发并作用于合法友方，战斗场景需给出目标状态";
     }
 
     static void add(JsonArray effects, AbilitySkill skill) {
@@ -258,107 +249,36 @@ final class SkillEffects {
     private static void addStandard(JsonArray effects, AbilitySkill skill) {
         switch (skill) {
             case EngravedEchoSkill ignored -> {
-                add(effects, skill, "marks_to_trigger", "trigger", EngravedEchoSkill.TRIGGER_STACKS,
-                        "stack", "TRIGGER_STACKS", "窃时错拍对同一敌方英雄叠层，命中被缓时蓄势/引导/位移直接叠2层，W擦弹下次+1层", "on_effective_hit", NONE);
-                add(effects, skill, "mark_window", "timing", EngravedEchoSkill.WINDOW_TICKS,
-                        "ticks", "WINDOW_TICKS", "每次叠加时痕刷新 5 秒窗口", "on_mark_refresh", REAL);
-                inapplicable(effects, skill, "control", "依赖既有缓时状态触发窃时并附带自身 2 秒加速");
-                inapplicable(effects, skill, "heal", "该被动无治疗");
-                inapplicable(effects, skill, "shield", "该被动无护盾");
+                add(effects,skill,"echo_ratio","trigger",rankValues(skill,EngravedEchoSkill::ratio),"ratio","ratio","Q 和 E 重新判定伤害","on_echo",NONE);
+                add(effects,skill,"echo_delay","timing",12,"ticks","repeat","原施法位置","after_release",REAL);
             }
-            case ConstantStepSkill ignored -> {
-                add(effects, skill, "internal_cooldown", "timing", ConstantStepSkill.COOLDOWN_TICKS,
-                        "ticks", "COOLDOWN_TICKS", "自己领域入场时护盾触发", "on_shield_grant", REAL);
-                add(effects, skill, "sustain_cooldown", "timing", ConstantStepSkill.SUSTAIN_COOLDOWN_TICKS,
-                        "ticks", "SUSTAIN_COOLDOWN_TICKS", "域内触发窃时续盾 40% 并回 25 蓝", "on_time_theft", REAL);
-                add(effects, skill, "shield_duration", "shield_duration", ConstantStepSkill.SHIELD_TICKS,
-                        "ticks", "SHIELD_TICKS", "自身护盾", "on_shield_grant", REAL);
-                inapplicable(effects, skill, "control", "入场只给自身护盾，控制来自领域本身所归属技能");
-                inapplicable(effects, skill, "damage", "该被动无伤害");
-                inapplicable(effects, skill, "heal", "该被动无治疗");
-            }
+            case ConstantStepSkill ignored -> add(effects,skill,"vanish","timing",7,"ticks","evade","规避致命伤害","on_lethal",REAL);
             case DelayedNeedleSkill ignored -> {
-                add(effects, skill, "release_windup", "windup", DelayedNeedleSkill.WINDUP_TICKS, "ticks",
-                        "WINDUP_TICKS", "已扣蓝开始冷却，延迟出针", "after_cast_commit", ACTION);
-                add(effects, skill, "needle_range", "range", DelayedNeedleSkill.RANGE, "blocks",
-                        "RANGE", "撞击首个合法敌方单位或地形可提前截断", "on_projectile_launch", NONE);
-                add(effects, skill, "calibrated_range", "range", DelayedNeedleSkill.CALIBRATED_RANGE, "blocks",
-                        "CALIBRATED_RANGE", "穿过己方缓时域触发时差校准(+25%弹速)", "on_field_calibration", NONE);
-                add(effects, skill, "target_action_rate", "action_slow", rankValues(skill, DelayedNeedleSkill::actionRate),
-                        "ratio", "actionRate", "命中后实际造成生命或盾损失，且目标可受缓时", "on_effective_hit", ACTION);
-                add(effects, skill, "target_action_slow_duration", "control_duration", field(KehengTimeFields.NEEDLE_TICKS,
-                        "ticks", source(KehengTimeFields.class, "NEEDLE_TICKS"),
-                        "有效命中且目标可受缓时，基础时长取韧性折减前", "on_effective_hit", REAL));
-                add(effects, skill, "field_extend", "control_duration", DelayedNeedleSkill.FIELD_EXTEND_TICKS, "ticks",
-                        "FIELD_EXTEND_TICKS", "命中己方缓时域内目标额外延长迟针缓时并触发 1 次窃时", "on_effective_hit", REAL);
-                inapplicable(effects, skill, "heal", "迟针无治疗");
-                inapplicable(effects, skill, "shield", "迟针无护盾");
+                add(effects,skill,"release_windup","windup",DelayedNeedleSkill.WINDUP_TICKS,"ticks","WINDUP_TICKS","可移动","after_cast_commit",ACTION);
+                add(effects,skill,"sector_range","range",DelayedNeedleSkill.RANGE,"blocks","RANGE","前方 100° 扇面","on_release",NONE);
+                add(effects,skill,"target_action_rate","action_slow",rankValues(skill,DelayedNeedleSkill::actionRate),"ratio","actionRate","先伤害后减速","on_hit",ACTION);
+                add(effects,skill,"target_action_slow_duration","control_duration",30,"ticks","sweep","独立采样敌人及现有敌弹","on_hit",REAL);
+                add(effects,skill,"flight_rate","projectile_slow",.3,"ratio","sweep","已有敌弹","on_hit",ACTION);
             }
             case OffbeatStepSkill ignored -> {
-                add(effects, skill, "field_actor_and_flight_rate", "action_slow", OffbeatStepSkill.FIELD_RATE,
-                        "ratio", "FIELD_RATE", FIELD_TARGETS, "inside_field", ACTION);
-                add(effects, skill, "field_duration", "control_duration", OffbeatStepSkill.FIELD_TICKS,
-                        "ticks", "FIELD_TICKS", "领域自起脚点展开", "on_cast_commit", REAL);
-                add(effects, skill, "field_radius", "range", OffbeatStepSkill.FIELD_RADIUS,
-                        "blocks", "FIELD_RADIUS", FIELD_TARGETS, "on_cast_commit", NONE);
-                add(effects, skill, "dash_range", "displacement", OffbeatStepSkill.DASH_RANGE,
-                        "blocks", "DASH_RANGE", "未被禁锢，采用移动输入否则朝向；地形可截断", "on_cast_commit", NONE);
-                add(effects, skill, "dash_duration", "displacement_duration", OffbeatStepSkill.DASH_TICKS,
-                        "ticks", "DASH_TICKS", "未被禁锢且未被障碍阻止", "on_cast_commit", ACTION);
-                add(effects, skill, "graze_radius", "range", OffbeatStepSkill.GRAZE_RADIUS,
-                        "blocks", "GRAZE_RADIUS", "冲刺路径擦过被己方缓时的敌方独立弹体(每弹1次)触发窃时并重置普攻后摇", "during_dash", NONE);
-                add(effects, skill, "shield_duration", "shield_duration", OffbeatStepSkill.SHIELD_TICKS,
-                        "ticks", "SHIELD_TICKS", "合法施放给自身盾", "on_shield_grant", REAL);
-                inapplicable(effects, skill, "damage", "位移、原地缓时和自身护盾本身无伤害");
-                inapplicable(effects, skill, "heal", "错拍步无治疗");
+                add(effects,skill,"dash_range","displacement",OffbeatStepSkill.DASH_RANGE,"blocks","DASH_RANGE","合法落点","on_release",NONE);
+                add(effects,skill,"charges","trigger",2,"stack","recharge","顺序恢复","after_cast_commit",REAL);
+                add(effects,skill,"blink_interval","timing",8,"ticks","release","两次施法间隔","on_release",REAL);
             }
             case DelayedBoundarySkill ignored -> {
-                fieldEffects(effects, skill, DelayedBoundarySkill.RANGE, DelayedBoundarySkill.RADIUS,
-                        DelayedBoundarySkill.WARNING_TICKS);
-                add(effects, skill, "field_duration", "control_duration", rankValues(skill, DelayedBoundarySkill::durationTicks),
-                        "ticks", "durationTicks", "领域从预警结束展开至到期", "on_field_open", REAL);
-                add(effects, skill, "field_actor_and_flight_rate", "action_slow", rankValues(skill, DelayedBoundarySkill::actionRate),
-                        "ratio", "actionRate", FIELD_TARGETS, "inside_field", ACTION);
-                inapplicable(effects, skill, "heal", "迟界无治疗");
-                inapplicable(effects, skill, "shield", "迟界无护盾");
+                add(effects,skill,"lock_range","range",DelayedBoundarySkill.RANGE,"blocks","RANGE","单体","on_release",NONE);
+                add(effects,skill,"cut_ticks","timing",List.of(0,2,4,6,8,15),"ticks","sequence","前五击后停顿","after_release",ACTION);
             }
             case FollowingSecondSkill ignored -> {
-                add(effects, skill, "field_duration", "control_duration", rankValues(skill, FollowingSecondSkill::durationTicks),
-                        "ticks", "durationTicks", "不提前取消且未被打断的最长持续", "on_field_open", REAL);
-                add(effects, skill, "field_actor_and_flight_rate", "action_slow", rankValues(skill, FollowingSecondSkill::actionRate),
-                        "ratio", "actionRate", FIELD_TARGETS, "inside_field", ACTION);
-                add(effects, skill, "release_windup", "windup", FollowingSecondSkill.WINDUP_TICKS,
-                        "ticks", "WINDUP_TICKS", "扣蓝并开始冷却后才进入展开起手", "after_cast_commit", ACTION);
-                add(effects, skill, "field_radius", "range", field(KehengTimeFields.FOLLOW_RADIUS, "blocks",
-                        source(KehengTimeFields.class, "FOLLOW_RADIUS"), "领域随自身移动", "inside_field", NONE));
-                add(effects, skill, "shatter_shield_cap", "trigger", field(KehengTimeFields.FOLLOW_SHIELD_CAP, "stack",
-                        source(KehengTimeFields.class, "FOLLOW_SHIELD_CAP"), "自然结束震碎敌弹每枚转20护盾，持续2.5秒", "on_natural_end", REAL));
-                inapplicable(effects, skill, "heal", "随行秒域无治疗");
+                add(effects,skill,"target_range","range",FollowingSecondSkill.RANGE,"blocks","RANGE","地面选点","on_release",NONE);
+                add(effects,skill,"rift_ticks","timing",List.of(8,12,16),"ticks","place","固定交叉裂缝","after_release",REAL);
             }
-            case BeyondOneSecondSkill ignored -> {
-                fieldEffects(effects, skill, BeyondOneSecondSkill.RANGE, BeyondOneSecondSkill.RADIUS,
-                        BeyondOneSecondSkill.WARNING_TICKS);
-                add(effects, skill, "field_duration", "control_duration", BeyondOneSecondSkill.DURATION_TICKS,
-                        "ticks", "DURATION_TICKS", "领域从预警结束展开至到期", "on_field_open", REAL);
-                add(effects, skill, "field_actor_rate", "action_slow", rankValues(skill, BeyondOneSecondSkill::actionRate),
-                        "ratio", "actionRate", FIELD_TARGETS + "中的单位", "inside_field", ACTION);
-                add(effects, skill, "field_flight_rate", "projectile_slow", rankValues(skill, BeyondOneSecondSkill::flightRate),
-                        "ratio", "flightRate", FIELD_TARGETS + "中的弹体", "inside_field", ACTION);
-                add(effects, skill, "damage_interval", "timing", field(KehengTimeFields.FIELD_PULSE_TICKS,
-                        "ticks", source(KehengTimeFields.class, "FIELD_PULSE_TICKS"),
-                        "开启后首轮间隔至到期时最后一跳", "on_field_open", REAL));
-                add(effects, skill, "shatter_cap", "trigger", BeyondOneSecondSkill.SHATTER_CAP,
-                        "stack", "SHATTER_CAP", "穹层自然结束原地湮灭悬停敌弹追加时爆", "on_natural_end", NONE);
-                inapplicable(effects, skill, "heal", "一秒之外无治疗");
-                inapplicable(effects, skill, "shield", "一秒之外无护盾");
-            }
+            case BeyondOneSecondSkill ignored -> add(effects,skill,"net_loss_recovery","heal_ratio",rankValues(skill,r->BeyondOneSecondSkill.restore(1,0,r)),"ratio","restore","过去 60 刻净损失","on_return",REAL);
             case FinalPenetrationSkill ignored -> {
-                add(effects, skill, "shatter_cap", "trigger", FinalPenetrationSkill.SHATTER_CAP,
-                        "stack", "SHATTER_CAP", "斩爆通道内悬停敌弹，每枚主伤+15%并在原位溅射", "on_windup_finish", NONE);
-                add(effects, skill, "splash_radius", "range", FinalPenetrationSkill.SPLASH_RADIUS,
-                        "blocks", "SPLASH_RADIUS", "每个被斩爆悬停敌弹原位溅射半径", "on_windup_finish", NONE);
-                inapplicable(effects, skill, "heal", "终刻贯穿无治疗");
-                inapplicable(effects, skill, "shield", "终刻贯穿无护盾");
+                add(effects,skill,"release_windup","windup",8,"ticks","release","受控打断","after_cast_commit",ACTION);
+                add(effects,skill,"field_duration","control_duration",40,"ticks","release","延迟本人伤害","on_release",REAL);
+                add(effects,skill,"field_radius","range",7,"blocks","release",FIELD_TARGETS,"on_release",NONE);
+                add(effects,skill,"field_actor_rate","action_slow",.05,"ratio","release",FIELD_TARGETS,"inside_field",ACTION);
             }
             case LastSun ignored -> markDamageOnly(effects, skill, "重箭命中造成伤害，霞痕触发贯穿与已损生命伤害");
             default -> documentUnmapped(effects, skill);

@@ -215,7 +215,7 @@ public final class MagicBullet {
     /** 推进单颗魔法弹；返回 true 表示已消耗（命中、撞墙或射程耗尽） */
     private static boolean tickOne(ServerLevel level, ServerPlayer caster, Bullet b) {
         long now=DuelClock.now(caster);if(b.lastTick==now)return false;b.lastTick=now;
-        if(++b.age>4*Math.ceil(maxRange(b.characterId)/SPEED))return true;
+        if(++b.age>HeroProjectileTuning.timeout(maxRange(b.characterId)/SPEED))return true;
         if (b.age == 1) {
             var muzzle = ProjectileBasicAttack.clip(caster, b.launchEye, b.pos);
             if (muzzle.blocked()) {

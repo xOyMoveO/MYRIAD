@@ -26,7 +26,7 @@ public final class RoleStatGrowthChecks {
             case YINZHE -> new double[]{13, 0, 9, 8, .035, .50, .30};
             case SHUO, JIE -> new double[]{16, 0, 8, 6, .030, .50, .30};
             case TIANXING -> new double[]{6, 12, 6, 6, .035, .50, .40};
-            case KEHENG -> new double[]{4, 15, 6, 5, .025, .40, .50};
+            case KEHENG -> new double[]{1, 20, 4, 5, .025, .40, .50};
             case RIVET -> new double[]{12, 0, 10, 8, .018, .75, .35};
             case CENDU -> new double[]{13, 0, 9, 8, .022, .70, .35};
             case CHIXIAO -> new double[]{13, 0, 10, 7, .022, .70, .35};
@@ -66,7 +66,8 @@ public final class RoleStatGrowthChecks {
             data.setXp(0);
             PlayerDataProvider.chooseCharacter(player, role);
             h.assertTrue(role.getId().equals(data.getCharacterId()), "Selected " + role.getId());
-            double[] base = role == CharacterType.YINZHE ? new double[]{62, 30, 30, 32, .70, 2, 4}
+            double[] base = role == CharacterType.KEHENG ? new double[]{55, 45, 35, 40, .75, 2, 4}
+                    : role == CharacterType.YINZHE ? new double[]{62, 30, 30, 32, .70, 2, 4}
                     : role == CharacterType.HUZUO ? new double[]{58, 30, 23, 28, .70, 2, 4}
                     : role == CharacterType.QINUO ? new double[]{58, 30, 22, 28, .70, 2, 4}
                     : new double[]{role == CharacterType.LUOXIA ? 100 : 65, 30,
@@ -89,7 +90,7 @@ public final class RoleStatGrowthChecks {
                         role == CharacterType.HUZUO ? 28 : 30,
                         role.getId() + " combat budget");
                 lastBudget = budget;
-                near(h, player.getAttributeValue(Attributes.MOVEMENT_SPEED), .10, "Level-independent movement speed");
+                near(h, player.getAttributeValue(Attributes.MOVEMENT_SPEED), role == CharacterType.KEHENG ? .105 : .10, "Level-independent movement speed");
             }
         }
         verifyPurchases(h, player);

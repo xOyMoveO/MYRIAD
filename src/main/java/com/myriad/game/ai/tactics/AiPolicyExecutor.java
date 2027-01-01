@@ -113,6 +113,10 @@ final class AiPolicyExecutor {
                 AiCombatTiming.spellGap(memory.difficulty(), obs, focus, retreat));
         var c = new Context(player, obs, micro, now, memory.difficulty(),
                 progression.build(), focus, null, retreat, commit, ready);
+        if(hero==CharacterType.KEHENG&&type==0&&held==null&&!securing){
+            focus=AiKehengPolicy.choose(memory,focus,c);
+            c=new Context(player,obs,micro,now,memory.difficulty(),progression.build(),focus,null,retreat,commit,ready);
+        }
         AiFarmTarget farm = chooseFarm(c, directive, raidSite, securing);
         if (farm != null) c = new Context(player, obs, micro, now, c.difficulty(),
                 c.build(), focus, farm, retreat, false, ready);
@@ -265,10 +269,11 @@ final class AiPolicyExecutor {
             if (skill == null || !skill.baseAvailable() && data.skillLevel(skill.getId()) <= 0
                     && !JieState.innerKey(player, skill)) return false;
             if (!skill.canCastWhileControlled() && (obs.self().stunned() || obs.self().silenced())) return false;
+            if(hero==CharacterType.KEHENG && com.myriad.character.skills.keheng.KehengState.busy(player,skill.index()))return false;
             var cast = AbilityRuntime.context(player, skill);
             if (canRecast(cast, obs)) {
                 if (SkillChargeSystem.active(player) && !skill.recastDuringChannel()) return false;
-                if (hero != CharacterType.KEHENG && (obs.self().rooted() && !skill.recastWhileRooted()
+                if ((obs.self().rooted() && !skill.recastWhileRooted()
                         || AbilityRuntime.moving(player) && !skill.recastWhileMoving())) return false;
                 recasts |= 1 << slot;
                 return true;
@@ -308,6 +313,7 @@ final class AiPolicyExecutor {
             if (pressuring) tolerance = Math.min(5, tolerance);
             if (!AiSkillPlacement.isAimAligned(player, aim, tolerance)) return;
         }
+        if (!policy.aligned(c,plan))return;
         if (slot == AiHeroPolicy.CUSTOM) {
             int mapped = policy.customSlot(plan.code());
             boolean accepted = policy.custom(c, actions, plan.code());
@@ -360,6 +366,7 @@ final class AiPolicyExecutor {
     private double rangedReach(Context c) {
         return switch (hero) {
             case XUANCHEN, YUNSHENG -> MagicBullet.MAX_RANGE;
+            case KEHENG -> com.myriad.character.skills.keheng.KehengBasic.RANGE;
             case YIKE -> YikeBasicAttack.RANGE;
             case QINUO, HUZUO -> policy.basicRange(c);
             default -> 0;

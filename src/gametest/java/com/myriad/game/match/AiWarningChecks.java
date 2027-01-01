@@ -196,8 +196,8 @@ final class AiWarningChecks {
                 "fire trail end caps are round");
         AbilityVisuals.finishInstance(enemy, flame.skill, 102);
 
-        var time = AbilityRuntime.context(enemy, FirstGroupSkills.node("keheng", 4));
-        KehengVisuals.warning(time, START, 3.5, 0, 103);
+        var time = AbilityRuntime.context(enemy, FirstGroupSkills.node("keheng", 7));
+        KehengVisuals.warning(time, START, 7, 0, 103);
         var artillery = AbilityRuntime.context(enemy, FirstGroupSkills.node("yike", 6));
         var mark = START.add(5, 0, 0);
         YikeVfx.event(artillery, "heavy_warning", mark, mark, 3.5f, 3);

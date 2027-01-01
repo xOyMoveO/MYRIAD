@@ -45,6 +45,7 @@ public final class AiDefense {
             case LUOXIA -> ranks.getOrDefault("luoxia_steady_dusk", 0) > 0
                     ? LuoxiaRework.STEADY_RANGE : LuoxiaBow.NORMAL_RANGE;
             case HANZE, QINGLUO, XUANCHEN, YUNSHENG -> MagicBullet.MAX_RANGE;
+            case KEHENG -> com.myriad.character.skills.keheng.KehengBasic.RANGE;
             case YIKE -> YikeStance.active(player) ? 0 : YikeBasicAttack.RANGE;
             case QINUO -> {
                 var view = QinuoControls.read(player);
@@ -112,7 +113,8 @@ public final class AiDefense {
             case "lingyuan" -> SwordVolleySkill.RANGE;
             case "yingxiao", "chixiao" -> 15;
             case "sulan" -> SpiritWindMarkSkill.RANGE;
-            case "keheng", "fenjue" -> 12;
+            case "keheng" -> 7;
+            case "fenjue" -> 12;
             case "cendu", "rivet" -> 10;
             case "huzuo" -> 11;
             case "jie" -> 6.5;

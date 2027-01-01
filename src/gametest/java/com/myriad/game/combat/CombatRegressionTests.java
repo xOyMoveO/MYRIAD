@@ -156,6 +156,7 @@ public final class CombatRegressionTests {
             helper.succeed();
         });
         register("duel_pursuit", com.myriad.game.duel.DuelPursuitChecks::run);
+        register("keheng_duel", com.myriad.game.duel.KehengDuelChecks::run);
         register("duel_lobby", helper -> {
             com.myriad.game.duel.DuelLobbyChecks.run(helper);
             helper.succeed();

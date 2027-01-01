@@ -29,11 +29,11 @@ import org.joml.Vector3f;
  * <p>Implements ADR 0009 kinematics with permanent {@code holdEquipped()} + true-switch draw-equip,
  * smooth low-carry sprint and sprint-to-action blending, restrained real-time decaying world camera
  * feedback ({@link KehengRapierCamera}), full-kit {@link KehengRapierPoseTracker} linkage, and
- * synchronized FP + F5 third-person 「时律·擒纵校针」 weapon inspect.
+ * synchronized FP + F5 third-person 「时律·时间重构」 weapon inspect.
  */
 public final class KehengView {
     private static final Vector3f ESCAPEMENT_LOCAL = new Vector3f(1.58f / 16f, 1.62f / 16f, -0.42f / 16f);
-    public static final double INSPECT_DURATION = 72.0;
+    public static final double INSPECT_DURATION = 80.0;
 
     private static final double SPRINT_RAMP_IN = 3.5;
     private static final double SPRINT_RAMP_OUT = 4.5;
@@ -60,7 +60,11 @@ public final class KehengView {
         inspectSoundStage = 0;
     }
 
+    private static int turnTicks;
+    private static float turnYaw, lastYaw, lastPitch;
+
     public static void reset() {
+        turnTicks=0;
         CONTROLLER.resetAll();
         KehengRapierCamera.reset();
         inspectStart = Double.NEGATIVE_INFINITY;
@@ -99,6 +103,13 @@ public final class KehengView {
         var mc = Minecraft.getInstance();
         if (mc.player == null || actor != mc.player || !isKehengActor(mc)) return;
         Move move = p.move();
+        if(move==Move.RAPIER && !CONTROLLER.isActive(mc.player.tickCount))attack(mc);
+        if(move==Move.PURSUE && com.myriad.client.state.ClientPreferences.Option.KEHENG_TURN.on()){
+            turnTicks=3;
+            lastYaw=mc.player.getYRot();
+            lastPitch=mc.player.getXRot();
+            turnYaw=p.yaw();
+        }
         if (move != Move.RAPIER && move != Move.FOLLOW && move != Move.ECHO && move != Move.MARK_TICK
                 && move != Move.FIELD_SHIELD && move != Move.BARRIER) {
             double now = mc.player.tickCount + mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -122,7 +133,7 @@ public final class KehengView {
         if (event.isCanceled() || !event.shouldSwingHand()) return;
         var mc = Minecraft.getInstance();
         if (!isKehengActor(mc) || ClientDataHolder.buffTicks("g1_stun") > 0) return;
-        if (mc.player.getAttackStrengthScale(0.5f) < 1.0f) return;
+        if (ClientDataHolder.basicAttackCooldownNow()>0) return;
         if (!event.isMeleeAssist() && mc.hitResult != null
                 && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) return;
         attack(mc);
@@ -255,6 +266,14 @@ public final class KehengView {
             return;
         }
         checkOwner(mc);
+        if(turnTicks>0){
+            if(mc.player.getYRot()!=lastYaw||mc.player.getXRot()!=lastPitch||mc.gui.screen()!=null
+                    || ClientDataHolder.buffTicks("g1_stun")>0)turnTicks=0;
+            else{
+                lastYaw+=net.minecraft.util.Mth.wrapDegrees(turnYaw-lastYaw)/turnTicks--;
+                mc.player.setYRot(lastYaw);
+            }
+        }
         double now = mc.player.tickCount;
         if (mc.player.isSprinting() || ClientDataHolder.isChanneling() || ClientDataHolder.placementType() != 0) {
             if (inspecting(now)) {
@@ -334,7 +353,7 @@ public final class KehengView {
         return value;
     }
 
-    /** Pure-math camera-space inspect matrix for Keheng's 「时律 · 擒纵校针」 (shared with 30/60/120 fps checks). */
+    /** Pure-math camera-space inspect matrix for Keheng's 「时律 · 时间重构」 (shared with 30/60/120 fps checks). */
     public static Matrix4f inspectItemMatrix(double progress, boolean left) {
         double u = Math.clamp(progress, 0.0, 1.0);
         int side = left ? -1 : 1;
@@ -426,26 +445,46 @@ public final class KehengView {
             var frame = KehengRapierPose.sampleFirstPerson(left, stab, snap, effectiveSprint, drawEquip, reduced);
             palm = frame.palm();
             item = frame.item();
+            if(snap.action()==KehengRapierPoseTracker.Action.BASIC_THRUST&&snap.active()){
+                KehengWatch.swing(item,owner,snap,side,reduced);
+            }
             supportWeight = frame.supportWeight();
         }
-        WeaponHands.draw(e, left, palm, new Vector3f(side * .90f, -.90f, -.20f), side * KehengRapierPose.ARM_ROLL);
-        WeaponHands.support(e, left, new Vector3f(-side * .24f, -.40f, -1.14f), supportWeight);
-
         var pose = e.getPoseStack();
+        if (ClientDataHolder.buffTicks("g1_keheng_vanish")>0
+                && snap.action()!=KehengRapierPoseTracker.Action.RA_DOME) {
+            e.setCanceled(true);
+            return true;
+        }
+        pose.pushPose();
+        try {
+            float bring=inspecting?smooth(inspectProg/.25)*(1-smooth((inspectProg-.76)/.24)):0;
+            float sway=reduced?0:(float)Math.sin(now*.13)*.009f;
+            float beat=snap.active()&&!reduced?(float)Math.sin(Math.PI*snap.actionProgress()):0;
+            float raise=snap.action()==KehengRapierPoseTracker.Action.RB_WINDUP?beat:0;
+            if(snap.action()==KehengRapierPoseTracker.Action.RA_DOME)bring=Math.max(bring,beat);
+            float flip=snap.action()==KehengRapierPoseTracker.Action.Q_THRUST?beat:0;
+            float scale=.175f+.093f*bring+.02f*raise;
+            pose.mulPose(new Matrix4f().translation(-side*(.355f-.15f*bring-.20f*raise),
+                            -.167f+.135f*bring+sway+.21f*raise,-.73f)
+                    .rotateY(side*(.22f+.91f*flip)).rotateX(-.18f-(float)effectiveSprint*.35f).scale(scale));
+            KehengWatch.draw(owner,pose,e.getSubmitNodeCollector(),e.getPackedLight(),snap,true,reduced);
+        } finally {pose.popPose();}
         pose.pushPose();
         try {
             pose.mulPose(item);
-            ClientItemRenderer.submit(owner, e.getItemStack(), ItemDisplayContext.NONE, pose,
-                    e.getSubmitNodeCollector(), e.getPackedLight());
+            if(!KehengWatch.reconstruct(owner,pose,e.getSubmitNodeCollector(),e.getPackedLight(),inspectProg,reduced))
+                ClientItemRenderer.submit(owner,e.getItemStack(),ItemDisplayContext.NONE,pose,
+                        e.getSubmitNodeCollector(),e.getPackedLight());
         } finally {
             pose.popPose();
         }
         if (inspecting) {
-            int marks = ClientDataHolder.syncedCounter("g1_keheng_marks");
-            boolean follow = ClientDataHolder.buffTicks("g1_keheng_follow") > 0;
-            boolean graze = ClientDataHolder.buffTicks("g1_keheng_graze_mark") > 0;
-            boolean theft = ClientDataHolder.buffTicks("g1_keheng_theft_fx") > 0;
-            int captured = ClientDataHolder.syncedCounter("g1_keheng_captured");
+            int marks = ClientDataHolder.syncedCounter("g1_keheng_charges");
+            boolean follow = ClientDataHolder.buffTicks("g1_keheng_field") > 0;
+            boolean graze = ClientDataHolder.buffTicks("g1_keheng_echo") > 0;
+            boolean theft = ClientDataHolder.buffTicks("g1_keheng_preview") > 0;
+            int captured = Math.min(4,ClientDataHolder.syncedCounter("g1_keheng_heal")/125);
             AttackTrailRenderer.submit(e,
                     inspectChronoQuads(item, inspectProg, now, marks, follow, graze, theft, captured, reduced));
         } else {
@@ -461,7 +500,7 @@ public final class KehengView {
 
     /**
      * Pure-math chronometric escapement dial, stepped clock needle, blade filament flow, and live
-     * Mark / Time-Theft / Follow-up linkage during Keheng's 「时律 · 擒纵校针」 weapon inspect.
+     * Charge, rewind and field linkage during Keheng's 「时律 · 时间重构」 weapon inspect.
      */
     public static java.util.List<com.myriad.character.ability.AbilityVfxGeometry.Quad> inspectChronoQuads(
             Matrix4f item, double u, double now,

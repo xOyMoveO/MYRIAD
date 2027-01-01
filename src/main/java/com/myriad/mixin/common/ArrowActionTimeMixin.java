@@ -59,7 +59,8 @@ public abstract class ArrowActionTimeMixin extends Projectile {
                 && (com.myriad.game.arena.MatchArena.isArenaLevel(sl) || com.myriad.game.training.TrainingGround.isTraining(sl))));
         if(level().isClientSide())rate=com.myriad.combat.effect.VanillaArrowTime.rate(this);
         else {
-            rate=modActive?KehengTimeFields.projectileRate(getOwner(),position(),level().getGameTime()):1;
+            rate=modActive?Math.min(com.myriad.character.ability.ActionTime.multiplier(getUUID(),level().getGameTime()),
+                    KehengTimeFields.projectileRate(getOwner(),position(),level().getGameTime())):1;
             if(com.myriad.combat.effect.VanillaArrowTime.rate(this)!=rate)com.myriad.combat.effect.VanillaArrowTime.rate(this,rate);
             if(modActive)com.myriad.character.ability.AbilityRuntime.trackArrow((AbstractArrow)(Object)this);
         }

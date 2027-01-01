@@ -9,6 +9,7 @@ if __package__:
 from cendu_calibration import CenduReplay
 from chixiao_calibration import ChixiaoReplayMixin
 from combo_calibration import Replay
+from keheng_calibration import KehengReplay
 from fenjue_calibration import FenjueReplayMixin
 from formation_calibration import FormationReplay
 from huzuo_calibration import HuzuoReplay
@@ -69,7 +70,7 @@ ROSTER = {
     "hanze": ("寒泽", "阵地／爆发法师", SwordFrostReplay),
     "huzuo": ("诡戏双生", "刺客", HuzuoReplay),
     "jie": ("界", "刺客", JieReplay),
-    "keheng": ("刻衡", "灵巧战士", Replay),
+    "keheng": ("刻衡", "刺客", KehengReplay),
     "lingyuan": ("凌渊", "阵地／爆发法师", SwordFrostReplay),
     "luoxia": ("落霞", "持续射手", Replay),
     "qingluo": ("青萝", "守护／增益辅助", QingluoReplay),

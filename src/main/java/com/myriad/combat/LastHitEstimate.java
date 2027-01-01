@@ -35,7 +35,8 @@ public final class LastHitEstimate {
         var kind = magic ? DamageCalc.Kind.MAGIC : DamageCalc.Kind.PHYSICAL;
         float raw = magic ? MagicBullet.rawDamage(CharacterType.byId(id), player.getAttributeValue(ModAttributes.SPELL_POWER))
                 : (float)player.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
-        if ("luoxia".equals(id)) raw = LuoxiaBow.previewBasicDamage(player, target, raw);
+        if ("keheng".equals(id)) { kind = DamageCalc.Kind.MAGIC; raw = com.myriad.character.skills.keheng.KehengBasic.raw(player, target); }
+        else if ("luoxia".equals(id)) raw = LuoxiaBow.previewBasicDamage(player, target, raw);
         else if (!magic && !"yike".equals(id) && !"keheng".equals(id)) {
             if ("qinuo".equals(id)) {
                 raw = QinuoState.previewBasicDamage(player, player.getAttributeValue(ModAttributes.PHYSICAL_ATTACK));

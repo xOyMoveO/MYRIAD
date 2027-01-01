@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
-/** Real input + real rank-seven fields, paired with mu=1; server behaviour only. */
+/** Real input + controlled rate sources, paired with mu=1; server behaviour only. */
 public final class HeroActionTimeChecks {
     private HeroActionTimeChecks(){}
     private record Scenario(String role,int skill,double distance,double point,boolean drawn,String kind){}
@@ -77,12 +77,11 @@ public final class HeroActionTimeChecks {
         try {
             for(int i=0;i<SCENARIOS.size();i++)for(int slow=0;slow<2;slow++){
                 var f=fixture(h,i,slow==1);fs.add(f);
-                if(f.slow&&f.scenario.kind.equals("dome-finish")){
-                    PlayerDataProvider.get(f.clock).setSkillLevel(FirstGroupSkills.node("keheng",6).getId(),2);
-                    aim(f.clock,6);SkillSystem.cast(f.clock,3);AbilityRuntime.confirm(f.clock);
-                } else if(f.slow&&!Set.of("needle","needle-finish").contains(f.scenario.kind)){
-                    var d=PlayerDataProvider.get(f.clock);d.setSkillLevel(FirstGroupSkills.node("keheng",4).getId(),7);
-                    aim(f.clock,6);SkillSystem.cast(f.clock,2);AbilityRuntime.confirm(f.clock);
+                // Fixed rates isolate the shared action clock from the live hero balance.
+                if(f.slow&&!Set.of("needle","needle-finish").contains(f.scenario.kind)){
+                    boolean strong=f.scenario.kind.equals("dome-finish");
+                    var source=AbilityRuntime.context(f.clock,FirstGroupSkills.node("keheng",7));
+                    KehengTimeFields.ground(source,f.origin,strong?5:3.5,strong?13:9,strong?60:90,strong?.3:.5,0,0);
                 }
             }
             long start=h.getLevel().getGameTime();
@@ -99,7 +98,8 @@ public final class HeroActionTimeChecks {
                             if(f.scenario.kind.equals("basic"))com.myriad.combat.MagicBullet.tickBullets(f.actor,PlayerDataProvider.get(f.actor));
                             // Mock transports have no connection tick; drive the existing real-time data consumer once.
                             if(f.scenario.kind.equals("dot")&&action>0)PlayerDataProvider.get(f.actor).tickCooldowns();
-                            if(age==9&&Set.of("boundary","needle").contains(f.scenario.kind)&&f.slow){f.clock.setPos(f.origin.add(0,0,-3));f.clock.setXRot(0);PlayerDataProvider.get(f.clock).setSkillLevel(FirstGroupSkills.node("keheng",2).getId(),1);SkillSystem.cast(f.clock,0);}
+                            if(age==14&&Set.of("boundary","needle").contains(f.scenario.kind)&&f.slow)
+                                KehengTimeFields.needle(AbilityRuntime.context(f.clock,FirstGroupSkills.node("keheng",2)),f.actor,.85);
                             if(age==12){
                                 double rate=ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime());
                                 h.assertTrue(Math.abs(rate-(f.slow&&!Set.of("needle","ally").contains(f.scenario.kind)?.5:1))<.0001,"Actual field before "+label(f)+"; rate="+rate);
@@ -142,7 +142,7 @@ public final class HeroActionTimeChecks {
                         if(action==140){
                             for(int i=0;i<fs.size();i+=2)trace(fs.get(i),fs.get(i+1));
                             for(int i=0;i<fs.size();i+=2)verify(h,fs.get(i),fs.get(i+1));
-                            System.out.println("[MYRIAD-HERO-ACTION-TIME] PASS: "+fs.size()+" actual-cast paired scenarios; 11 retained roles, actual .5 fields vs mu1, damage timelines/motion distances, private slash/draw/follow/sheathe, rank-two dome/needle-source finishers, real-time warnings and lifecycle");
+                            System.out.println("[MYRIAD-HERO-ACTION-TIME] PASS: "+fs.size()+" actual-cast paired scenarios; 11 retained roles, actual .5 fields vs mu1, damage timelines/motion distances, private slash/draw/follow/sheathe, fixed-rate finishers, real-time warnings and lifecycle");
                             done[0]=true;GameTestTicks.removeListener(this);cleanup.run();h.runAfterDelay(1,h::succeed);
                         }
                     }catch(Throwable failure){done[0]=true;GameTestTicks.removeListener(this);cleanup.run();throw new IllegalStateException(failure);}
@@ -151,14 +151,14 @@ public final class HeroActionTimeChecks {
             GameTestTicks.addListener(listener);
         }catch(Throwable failure){cleanup.run();throw new IllegalStateException(failure);}
     }
-    /** Actual dome cast and production needle-source fixture drive real terminal damage. */
+    /** Controlled area and single-target fixture drive real terminal damage. */
     private static void finisherTick(GameTestHelper h,Fixture f,int age){
         boolean dome=f.scenario.kind.equals("dome-finish");int start=dome?16:12,action=age-start;
         if(age==start){
             f.target.setHealth(10000);f.lastHealth=f.target.getHealth();
             if(dome){
                 double rate=ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime());
-                h.assertTrue(Math.abs(rate-(f.slow?.30:1))<1E-12,"Actual rank-two dome is active before the drawn after-cut");
+                h.assertTrue(Math.abs(rate-(f.slow?.30:1))<1E-12,"Fixed .30 field is active before the drawn after-cut");
                 ShuoCombat.draw(f.actor,com.myriad.network.payload.ShuoViewPayload.CUT_LEFT,1);
             }
             cast(f,h);sample(f,0);
@@ -172,15 +172,15 @@ public final class HeroActionTimeChecks {
                     // Source fixture, not another Q-flight acceptance: ordinary susceptibility remains in needle().
                     PlayerDataProvider.get(f.clock).setSkillLevel(FirstGroupSkills.node("keheng",2).getId(),2);
                     var needle=AbilityRuntime.context(f.clock,FirstGroupSkills.node("keheng",2));
-                    h.assertTrue(com.myriad.combat.SkillTargets.enemy(f.clock,f.actor),"The rank-two needle source is an actual legal enemy");
+                    h.assertTrue(com.myriad.combat.SkillTargets.enemy(f.clock,f.actor),"The single-target slow source is an actual legal enemy");
                     KehengTimeFields.needle(needle,f.actor,1-.05*(needle.rank+2));
                 }
             }
             if(dome&&f.slow&&action<=47)h.assertTrue(Math.abs(ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime())-.30)<1E-12,
-                    "The rank-two dome covers the retreat, after-cut and sheathe lock");
+                    "The fixed field covers the retreat, after-cut and sheathe lock");
             if(!dome&&f.slow&&f.motionEnd>=0&&action>f.motionEnd&&(f.hits.isEmpty()||f.hits.getLast()==action)){
                 double rate=ActionTime.multiplier(f.actor.getUUID(),h.getLevel().getGameTime());
-                h.assertTrue(Math.abs(rate-.8)<1E-12,"Actual rank-two needle covers the finisher through impact; rate="+rate+" actor="+f.actor.position().subtract(f.origin)+" hp="+f.actor.getHealth());
+                h.assertTrue(Math.abs(rate-.8)<1E-12,"Actual single-target slow covers the finisher through impact; rate="+rate+" actor="+f.actor.position().subtract(f.origin)+" hp="+f.actor.getHealth());
                 f.recasts++;
             }
         }
@@ -219,7 +219,7 @@ public final class HeroActionTimeChecks {
                             &&baseline.hits.equals(List.of(baseline.motionEnd+10))
                             &&slow.hits.equals(List.of(slow.motionEnd+13))&&slow.recasts==13
                             &&Math.abs(total(baseline)-368)<.1&&Math.abs(total(slow)-368)<.1,
-                    "Rank-two needle extends the ten-action-tick finisher to 13 real ticks and preserves its single 368 hit; base="+baseline.hits+" slow="+slow.hits+" motion="+slow.motionEnd+" updates="+slow.recasts+" damage="+slow.damage);return;
+                    "Single-target slow extends the ten-action-tick finisher to 13 real ticks and preserves its single 368 hit; base="+baseline.hits+" slow="+slow.hits+" motion="+slow.motionEnd+" updates="+slow.recasts+" damage="+slow.damage);return;
         }
         if(kind.equals("interrupt")){h.assertTrue(baseline.hits.isEmpty()&&slow.hits.isEmpty(),"Brief control cancels private windup permanently");return;}
         if(kind.equals("forced")){h.assertTrue(baseline.hits.isEmpty()&&slow.hits.isEmpty(),"Interrupted leap never replays a landing attack");return;}

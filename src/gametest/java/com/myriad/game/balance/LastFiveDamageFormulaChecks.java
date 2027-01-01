@@ -48,15 +48,12 @@ public final class LastFiveDamageFormulaChecks {
                 skill("shuo_wusheng", 3, physical(276, 460, 12), physical(368, 618, 12)),
                 skill("shuo_canyue", 3, physical(320.5, 545.5, 12),
                         new Segment(118, 210, 3.428571, 0, 2), physical(187, 325, 5.142857)));
-        verifyRole(helper, CharacterType.KEHENG, 65,
-                skill("keheng_kehen", 5, magic(64.6, 128.6, 6.4, 1)),
-                skill("keheng_hengbu", 5),
-                skill("keheng_chizhen", 5, magic(95, 192.2, 10, 1)),
-                skill("keheng_cuopaibu", 5),
-                skill("keheng_chijie", 7, magic(93.5, 228.5, 9, 1)),
-                skill("keheng_suixing", 7, magic(105, 240, 10, 1)),
-                skill("keheng_yimiao", 3, magic(27.6, 46, 2.4, 6), magic(40.4, 70.4, 3.6, 4)),
-                skill("keheng_zhongke", 3, magic(370.5, 620.5, 27, 1), magic(46, 82, 4, 4), magic(51.6, 91.6, 4.4, 3)));
+        verifyRole(helper, CharacterType.KEHENG, 55,
+                skill("keheng_kehen", 5),skill("keheng_hengbu", 5),
+                skill("keheng_chizhen", 5, magic(96.5, 268.5, 11, 1)),skill("keheng_cuopaibu", 5),
+                skill("keheng_chijie", 7, magic(29.9,59.9,2.6,5), magic(75.5,135.5,7,1)),
+                skill("keheng_suixing", 7, magic(69,123,6,3)),
+                skill("keheng_yimiao", 3),skill("keheng_zhongke", 3));
         verifyRole(helper, CharacterType.YIKE, 65,
                 skill("yike_rainbow_mark", 5, magic(52.5, 108.5, 5, 1)),
                 skill("yike_steady_barrier", 5),
@@ -110,23 +107,24 @@ public final class LastFiveDamageFormulaChecks {
                     String detail = candidate.id() + " segment " + i + " rank " + rank;
                     double baseline = segment.first() + (segment.last() - segment.first()) * (rank - 1)
                             / (candidate.maxRank() - 1);
+                    double wisdom = segment.wisdom() + (candidate.id().equals("keheng_chizhen") ? 2*(rank-1) : 0);
                     double strength = segment.strength();
                     if (candidate.id().equals("luoxia_steady_dusk")) strength += .45 * (rank - 1);
                     near(h, formula.value(rank, attack, 30, 0, 0), baseline, detail + " zero purchases");
                     near(h, formula.value(rank, attack + 15, 30, 15, 0), baseline + strength, detail + " first strength");
-                    near(h, formula.value(rank, attack, 50, 0, 1), baseline + segment.wisdom(), detail + " first wisdom");
+                    near(h, formula.value(rank, attack, 50, 0, 1), baseline + wisdom, detail + " first wisdom");
                     double high = formula.value(rank, attack + 150, 230, 150, 10);
-                    near(h, high, baseline + 10 * (strength + segment.wisdom()), detail + " ten of each");
+                    near(h, high, baseline + 10 * (strength + wisdom), detail + " ten of each");
                     near(h, high - formula.value(rank, attack + 135, 230, 135, 10), strength, detail + " remove one strength");
-                    near(h, high - formula.value(rank, attack + 150, 210, 150, 9), segment.wisdom(), detail + " remove one wisdom");
+                    near(h, high - formula.value(rank, attack + 150, 210, 150, 9), wisdom, detail + " remove one wisdom");
                     double growthAttack = RoleStatGrowthChecks.attackGrowth(role, 20);
                     double growthSpell = RoleStatGrowthChecks.spellGrowth(role, 20);
-                    double grown = baseline + growthAttack / 15 * strength + growthSpell / 20 * segment.wisdom();
+                    double grown = baseline + growthAttack / 15 * strength + growthSpell / 20 * wisdom;
                     near(h, formula.value(rank, attack + growthAttack, 30 + growthSpell, growthAttack, 0),
                             grown, detail + " level twenty zero purchases");
                     near(h, formula.value(rank, attack + growthAttack + 15, 50 + growthSpell, growthAttack + 15, 1),
-                            grown + strength + segment.wisdom(), detail + " level twenty with one strength and wisdom");
-                    near(h, formula.perPoint(rank), strength + segment.wisdom(), detail + " preview increment");
+                            grown + strength + wisdom, detail + " level twenty with one strength and wisdom");
+                    near(h, formula.perPoint(rank), strength + wisdom, detail + " preview increment");
                 }
             }
         }

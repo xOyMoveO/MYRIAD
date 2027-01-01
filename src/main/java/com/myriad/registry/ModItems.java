@@ -46,6 +46,13 @@ public final class ModItems {
     public static final java.util.function.Supplier<Item> RIVET_HAMMER=registerSimpleItem("rivet_hammer");
     public static final java.util.function.Supplier<Item> GUIXIA_BOW=registerItem("guixia_bow",com.myriad.item.GuixiaBowItem::new);
     public static final java.util.function.Supplier<Item> LIANGCHAO_SPEAR=registerSimpleItem("liangchao_spear");
+    public static final java.util.function.Supplier<Item> WATCH_CASE=registerSimpleItem("keheng_watch_case");
+    public static final java.util.function.Supplier<Item> WATCH_GEAR=registerSimpleItem("keheng_watch_gear");
+    public static final java.util.function.Supplier<Item> WATCH_SECOND=registerSimpleItem("keheng_watch_second");
+    public static final java.util.function.Supplier<Item> WATCH_HOUR=registerSimpleItem("keheng_watch_hour");
+    public static final java.util.function.Supplier<Item> WATCH_MINUTE=registerSimpleItem("keheng_watch_minute");
+    public static final java.util.function.Supplier<Item> WATCH_LID=registerSimpleItem("keheng_watch_lid");
+    public static final java.util.function.Supplier<Item> WATCH_GEM=registerSimpleItem("keheng_watch_gem");
     public static final java.util.function.Supplier<Item> HENGKE=registerSimpleItem("hengke");
     public static final java.util.function.Supplier<Item> YINGCI = registerSimpleItem("yingci");
     public static final java.util.function.Supplier<Item> LEITINGJIAN = registerSimpleItem("leitingjian");
