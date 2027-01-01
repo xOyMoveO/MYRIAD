@@ -63,6 +63,7 @@ final class Duet extends AbilitySkill {
             if (repeat && rank>0) amount*=1+TwinRules.duet(rank);
             if (rank>0 && ++count==2) { enhanced=true; count=0; }
             if (s.close && s.ready>now+10) s.ready=Math.max(now+10,s.ready-20-2*rank);
+            if (wei) s.resetWeiQ();
             if (wei && behind) s.refundE();
             if (!wei && !q && s.body(false).distanceToSqr(t)>=16) Invitation.pull(s,t,1.5);
             s.bonus(t,amount);

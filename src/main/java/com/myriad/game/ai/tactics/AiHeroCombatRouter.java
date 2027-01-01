@@ -1130,7 +1130,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     private double basicRange(ServerPlayer player) {
         return switch (hero) {
-            case LUOXIA -> steadyBow() ? 25.5 : LuoxiaBow.NORMAL_RANGE - .25;
+            case LUOXIA -> steadyBow() ? LuoxiaRework.STEADY_RANGE - .5 : LuoxiaBow.NORMAL_RANGE - .25;
             case HANZE, QINGLUO -> MagicBullet.MAX_RANGE - .25;
             default -> Math.max(0, player.entityInteractionRange() - .05);
         };
@@ -1146,7 +1146,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             case FENJUE -> canHeat(p, FlameSlashSkill.HEAT_GAIN) ? slashRange(FurnaceHeat.isRedBlade(p)) : 0;
             case TIANXING -> 12;
             case HANZE -> 14.5;
-            case LUOXIA -> LuoxiaBow.drawing(p) ? 0 : 17.5;
+            case LUOXIA -> LuoxiaBow.drawing(p) ? 0 : LuoxiaBow.NORMAL_RANGE - .5;
             default -> 0;
         };
     }

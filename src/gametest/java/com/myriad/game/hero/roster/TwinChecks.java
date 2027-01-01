@@ -2,6 +2,7 @@ package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.*;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.game.GameTestArena;
 import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
 import com.myriad.game.training.TrainingMode;
@@ -65,7 +66,110 @@ public final class TwinChecks {
             ModState.setEnabled(enabled);
         }
     }
+    private static void follow(GameTestHelper h) {
+        run(h, s -> {
+            var p = s.p;
+            p.setYRot(0);
+            s.actor.setPos(p.position().add(0, 0, -4));
+            var wall = BlockPos.betweenClosedStream(p.blockPosition().offset(-1, 0, -2),
+                    p.blockPosition().offset(1, 2, -2)).map(BlockPos::immutable).toList();
+            var old = wall.stream().map(s.level::getBlockState).toList();
+            try {
+                for (var pos : wall) s.level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+                s.partner.order(1);
+                TwinState.input(p, new TwinInputPayload(s.sequence, s.lastInput + 1, 4, true));
+                s.pressed -= TwinRules.HOLD_TICKS;
+                TwinState.input(p, new TwinInputPayload(s.sequence, s.lastInput + 1, 6, true));
+                h.assertTrue(s.partner.mode == 0, "Wheel accepted follow");
+                double side = 0;
+                for (int i = 0; i < 100; i++) {
+                    var before = s.actor.position();
+                    s.partner.tick();
+                    side = Math.max(side, Math.abs(s.actor.getX() - p.getX()));
+                    h.assertTrue(s.actor.position().distanceTo(before) < .3, "Walk the detour without teleporting");
+                }
+                h.assertTrue(s.partner.mode == 0 && !s.partner.blocked && s.actor.distanceToSqr(p) < 9
+                                && side > 1.75 && s.clear(p.getEyePosition(), s.actor.getEyePosition()),
+                        "Follow around wall covering rear slot, mode=" + s.partner.mode + " blocked="
+                                + s.partner.blocked + " offset=" + s.actor.position().subtract(p.position()));
+            } finally {
+                for (int i = 0; i < wall.size(); i++) s.level.setBlockAndUpdate(wall.get(i), old.get(i));
+            }
+        });
+        run(h, s -> {
+            var p = s.p;
+            p.setYRot(0);
+            var origin = p.blockPosition().offset(0, 0, 4);
+            var cage = BlockPos.betweenClosedStream(origin.offset(-1, 0, -1), origin.offset(1, 2, 1))
+                    .filter(pos -> pos.getX() != origin.getX() || pos.getZ() != origin.getZ())
+                    .map(BlockPos::immutable).toList();
+            var old = cage.stream().map(s.level::getBlockState).toList();
+            try {
+                for (var pos : cage) s.level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+                var start = Vec3.atBottomCenterOf(origin);
+                s.actor.setPos(start);
+                s.partner.order(0);
+                s.actor.control(100, true);
+                for (int i = 0; i < 80; i++) s.partner.tick();
+                h.assertTrue(s.actor.position().equals(start), "Follow cannot escape stun");
+                s.actor.stun = 0;
+                for (int i = 0; i < 45; i++) s.partner.tick();
+                h.assertTrue(s.partner.mode == 0 && (s.snapshot().alert() & 1) == 0, "Keep trying past old timeout");
+                s.partner.order(4);
+                for (int i = 0; i < 80; i++) s.partner.tick();
+                h.assertTrue(s.actor.position().equals(start), "Cancel also stops recovery");
+                s.partner.order(0);
+                for (int i = 0; i < 100; i++) s.partner.tick();
+                h.assertTrue(s.partner.mode == 0 && s.legal(s.actor.position())
+                        && s.actor.position().distanceTo(p.position().add(0, 0, -2)) < .6, "Rejoin from a sealed cell");
+            } finally {
+                for (int i = 0; i < cage.size(); i++) s.level.setBlockAndUpdate(cage.get(i), old.get(i));
+            }
+        });
+        run(h, s -> {
+            var departed = s.actor;
+            s.partner.order(1);
+            departed.remove(net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            departed.setPos(s.p.position().add(4096, 0, 0));
+            h.assertTrue(!s.level.hasChunkAt(departed.blockPosition()) && s.snapshot().canOrder(0),
+                    "An unloaded reserve still accepts follow");
+            TwinState.input(s.p, new TwinInputPayload(s.sequence, s.lastInput + 1, 4, true));
+            s.pressed -= TwinRules.HOLD_TICKS;
+            TwinState.input(s.p, new TwinInputPayload(s.sequence, s.lastInput + 1, 6, true));
+            for (int i = 0; i < 100; i++) s.partner.tick();
+            h.assertTrue(s.partnerAlive() && s.actor != departed && s.actor.distanceToSqr(s.p) < 9
+                            && !s.level.hasChunkAt(departed.blockPosition()),
+                    "Restore the reserve without loading its old chunk");
+        });
+        run(h, s -> {
+            var arena = GameTestArena.open(h, "twin_follow");
+            try {
+                var start = arena.allocateFloor("cross chunks", new BlockPos(20, 88, 20), -2, 2, -3, 64, 3);
+                var p = s.p;
+                p.setYRot(0);
+                p.setPos(start.add(0, 0, 62));
+                s.actor.setPos(start);
+                s.partner.order(0);
+                for (int x = -2; x <= 2; x++)
+                    arena.setBlock(BlockPos.containing(start).offset(x, 0, 12), Blocks.STONE.defaultBlockState());
+                boolean climbed = false;
+                for (int i = 0; i < 340; i++) {
+                    var before = s.actor.position();
+                    s.partner.tick();
+                    var after = s.actor.position();
+                    climbed |= after.y > start.y + .9;
+                    h.assertTrue(after.subtract(before).horizontalDistanceSqr() < .09,
+                            "Walk the long route, tick=" + i + " offset=" + before.subtract(start));
+                }
+                h.assertTrue(climbed && s.actor.position().distanceTo(start.add(0, 0, 60)) < .6,
+                        "Follow beyond navigation range over a full step, offset=" + s.actor.position().subtract(start));
+            } finally {
+                arena.cleanup();
+            }
+        });
+    }
     public static void relay(GameTestHelper h) {
+        follow(h);
         run(h, s -> {
             int[] order = {6,8,9,TwinRules.STOP,7};
             for (int i=0; i<5; i++) {
@@ -119,6 +223,10 @@ public final class TwinChecks {
                     && tier.lockUltimate()==(i==5),"Range threshold "+distances[i]);
         }
         h.assertTrue(TwinRules.tier(16,5,true).ticks()==3 && !TwinRules.tier(26,5,true).close(),"Low health speedup");
+        for (int rank=1;rank<=5;rank++) {
+            double expected = 0.08 + 0.02 * rank;
+            h.assertTrue(Math.abs(TwinRules.trickShield(rank) - expected) < 1e-9, "Trick shield scaling rank " + rank);
+        }
         var mark=new Duet.Mark();
         h.assertTrue(!mark.relay(false,true,0) && mark.relay(true,false,1) && !mark.relay(true,true,2)
                 && !mark.relay(false,true,50) && mark.relay(false,false,51) && mark.until==0,"Alternation and lockout");
@@ -188,9 +296,19 @@ public final class TwinChecks {
             TwinState.input(p,new TwinInputPayload(s.sequence,2,10,false));
             h.assertTrue(s.transition!=null && s.attack.darts.size()==1,"Short tap during flight "+s.transition+" "+s.attack.darts.size()+" "+s.now()+" "+s.pressed+" "+s.lastInput+" "+s.controlled()+" "+s.legal(s.actor.position())+" "+s.partnerAlive()+" "+s.free());
             s.launch--;
-            for (int i=0;i<3;i++) s.update();
+            // These synthetic updates share a world tick. Partner.tick may regenerate on both
+            // preparation steps. Check those ticks separately and transfer the exact live HP.
+            for (int i=0;i<2;i++) {
+                if (s.now()%20==0) newBody=(float)Math.min(p.getMaxHealth(),
+                        newBody+p.getAttributeValue(ModAttributes.HEALTH_REGEN)*.5);
+                s.update();
+                h.assertTrue(!s.wei && s.reserve==newBody && p.getHealth()==oldBody,"Reserve before transfer");
+            }
+            s.update();
             h.assertTrue(s.wei && p.position().distanceTo(end)<.01 && s.actor.position().distanceTo(start)<.01,"Possession only");
-            h.assertTrue(p.getHealth()==newBody && s.reserve==oldBody && d.getBuff("g1_stun")>0,"Body health and stun");
+            h.assertTrue(p.getHealth()==newBody && s.reserve==oldBody && d.getBuff("g1_stun")>0,
+                    "Body health and stun: hp="+p.getHealth()+"/"+newBody+" reserve="+s.reserve+"/"+oldBody
+                    +" stun="+d.getBuff("g1_stun")+" now="+s.now());
             h.assertTrue(d.getCooldown(q)==0 && s.cd(2,false)==76 && s.body(false)==s.actor,"Dart source and Q timer");
             TwinState.input(p,new TwinInputPayload(old.sequence(),3,4,false));
             h.assertTrue(s.pressed<0,"Stale input");
@@ -233,6 +351,56 @@ public final class TwinChecks {
                     h.assertTrue(com.myriad.character.ability.AbilityVfxGeometry.build(pfx,10,low).isEmpty(),
                             "Expired twin effect "+kind);
                 }
+            }
+        });
+        run(h, s -> {
+            var p = s.p;
+            var d = s.data;
+            var start = p.position();
+            var q = TwinState.node(2).getId();
+            var foe = ShuoChecks.player(h, start.add(0, 0, 5.5), new ArrayList<>());
+            try {
+                // Trick passive: shattering a TRICK paper shields both bodies for 10% + 2% per rank (60 ticks), 4s lockout.
+                d.setSkillLevel(TwinState.node(0).getId(), 0);
+                d.setSkillLevel(TwinState.node(1).getId(), 1);
+                s.trickReady = 0;
+                s.company.add(start.add(1, 0, 0), false, Company.Kind.TRICK, 30, Vec3.ZERO);
+                TwinState.hurtActor(s.company.papers.getFirst().actor(), foe, 1);
+                float expected1 = p.getMaxHealth() * .10f;
+                h.assertTrue(Math.abs(ModShieldSystem.sourceValue(p, Trick.SHIELD) - expected1) < .01f
+                        && Math.abs(ModShieldSystem.sourceValue(s.actor, Trick.SHIELD) - expected1) < .01f
+                        && s.trickReady == s.now() + 80, "Rank 1 trick shatter shields both bodies for 10% max HP");
+                // Second shatter during 4s lockout does not upgrade shield.
+                d.setSkillLevel(TwinState.node(1).getId(), 5);
+                s.company.add(start.add(1, 0, 0), false, Company.Kind.TRICK, 30, Vec3.ZERO);
+                TwinState.hurtActor(s.company.papers.getFirst().actor(), foe, 1);
+                h.assertTrue(Math.abs(ModShieldSystem.sourceValue(p, Trick.SHIELD) - expected1) < .01f,
+                        "Trick shatter respects 4s cooldown");
+                // After cooldown, rank 5 grants 18% max HP shield to both bodies.
+                s.trickReady = 0;
+                s.company.add(start.add(1, 0, 0), false, Company.Kind.TRICK, 30, Vec3.ZERO);
+                TwinState.hurtActor(s.company.papers.getFirst().actor(), foe, 1);
+                float expected5 = p.getMaxHealth() * .18f;
+                h.assertTrue(Math.abs(ModShieldSystem.sourceValue(p, Trick.SHIELD) - expected5) < .01f
+                        && Math.abs(ModShieldSystem.sourceValue(s.actor, Trick.SHIELD) - expected5) < .01f,
+                        "Rank 5 trick shatter shields both bodies for 18% max HP");
+                // Hu Wei any relay (Q or basic) refreshes Hu Wei Q cooldown; Hu Zuo relay does not; no Hu Wei Q recast.
+                s.wei = true;
+                d.setSkillLevel(TwinState.node(1).getId(), 0);
+                d.setSkillLevel(TwinState.node(0).getId(), 5);
+                d.setCooldown(q, 100);
+                s.chain.contact(s, foe, false, true, false, false);
+                h.assertTrue(s.chain.contact(s, foe, true, false, false, false) && d.getCooldown(q) == 0,
+                        "Hu Wei basic relay refreshes Hu Wei Q cooldown");
+                h.assertTrue(!s.context(2).skill.recastAvailable(s.context(2)),
+                        "Hu Wei Q has no follow-up recast after relay");
+                s.chain.marks.remove(foe);
+                d.setCooldown(q, 90);
+                s.chain.contact(s, foe, true, true, false, false);
+                h.assertTrue(s.chain.contact(s, foe, false, true, false, false) && d.getCooldown(q) == 90,
+                        "Hu Zuo relay does not refresh Hu Wei Q cooldown");
+            } finally {
+                foe.discard();
             }
         });
         h.succeed();

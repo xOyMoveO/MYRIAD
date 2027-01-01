@@ -132,11 +132,13 @@ class JieReplay(Replay):
             if self.distance(enemy) <= rule["radius"] + 0.5:
                 rank = self.ranks[LIUBAI]
                 slow = 0.45 + 0.09 * (rank - 1)
-                dur = 20 + 2 * (rank - 1)
+                dur = 30 + 2 * (rank - 1)
                 self.control(enemy, "movement_slow", dur, LIUBAI, rate=max(0.1, 1.0 - slow))
+                rates = rule["true_hp_per_second"]
+                rate = rates[rank - 1] if isinstance(rates, list) else rates
                 for idx in range(rule["pulses"]):
                     self.later((idx + 1) * 20, self.damage, enemy,
-                               enemy.stats["health"] * rule["true_hp_per_second"], "true", LIUBAI, f"wake_{idx + 1}")
+                               enemy.stats["health"] * rate, "true", LIUBAI, f"wake_{idx + 1}")
 
     def execute(self, step):
         action = step["action"]
@@ -216,7 +218,7 @@ class JieReplay(Replay):
                 if self.distance(enemy) >= 3.5:
                     raw *= 1.2
                 if self.damage(enemy, raw, "physical", GOUYUE, label="hook"):
-                    pull = min(1.5, max(0.0, self.distance(enemy) - 1.5))
+                    pull = max(0.0, self.distance(enemy) - 3.5)
                     enemy.position += -pull if enemy.position >= self.position else pull
                     self.hook_ready = self.tick + 4
                     self.hook_until = self.tick + 50

@@ -33,6 +33,15 @@ public final class JieRiftChecks {
         levels.setCharacterId("jie");
         levels.setSkillLevel("jie_ruxi", 1);
         levels.setSkillLevel("jie_tanyue", 1);
+        var dasher = ShuoChecks.player(h, start.add(-12, 0, 0), new ArrayList<>());
+        var dasherData = PlayerDataProvider.get(dasher);
+        dasherData.setCharacterId("jie");
+        dasherData.setSkillLevel("jie_tanyue", 7);
+        var dashStopper = ShuoChecks.target(h, start.add(-12, 0, 4.5));
+        var dashMinion = new com.myriad.game.lane.LaneMinionEntity(com.myriad.registry.ModEntities.LANE_MINION.get(), h.getLevel());
+        dashMinion.setPos(start.x - 12, start.y, start.z + 2.2);
+        dashMinion.configure(com.myriad.game.Faction.DESTRUCTION, 0);
+        h.getLevel().addFreshEntity(dashMinion);
         var timers = new ArrayList<ServerPlayer>();
         for (int rank : new int[]{1, 3, 5}) {
             var actor = ShuoChecks.player(h, start.add(rank * 2, 0, 0), new ArrayList<>());
@@ -49,6 +58,10 @@ public final class JieRiftChecks {
                 AbilityRuntime.clear(actor);
                 actor.discard();
             }
+            AbilityRuntime.clear(dasher);
+            dasher.discard();
+            dashStopper.discard();
+            dashMinion.discard();
             AbilityRuntime.clear(overlap);
             overlap.discard();
             AbilityRuntime.clear(p);
@@ -76,10 +89,14 @@ public final class JieRiftChecks {
             for (boolean reduced : new boolean[]{false,true}) {
                 for (float radius : new float[]{3.2F,3.8F}) {
                     var guide = new com.myriad.network.payload.AbilityVfxPayload(p.getId(),-1,16,4,0,start,
-                            radius < 3.5 ? start.add(0,0,3) : start, radius,0,4,0,true);
+                            radius < 3.5 ? start.add(0,0,7) : start, radius,0,4,0,true);
                     var mesh = com.myriad.character.ability.AbilityVfxGeometry.build(guide,1,reduced);
                     h.assertTrue(mesh.size() >= 60 && mesh.size() <= 192, "Private sweep guide and reduced-motion budget");
                 }
+                var ripple = new com.myriad.network.payload.AbilityVfxPayload(p.getId(),-1,16,0,
+                        com.myriad.character.ability.AbilityVfxGeometry.SEAL,start,start.add(0,0,1),1.45f,360f,18,0,true,99);
+                var rippleMesh = com.myriad.character.ability.AbilityVfxGeometry.build(ripple,5,reduced);
+                h.assertTrue(rippleMesh.size() >= 48 && rippleMesh.size() <= 192, "Bone Echo ripple mesh budget");
             }
             boolean[] done = {false};
             for (int i = 1; i <= 217; i++) {
@@ -88,6 +105,7 @@ public final class JieRiftChecks {
                     if (done[0]) return;
                     try {
                         if (tick <= 152) checkOverlappingInputs(h, overlap, tick);
+                        checkMoonHuntDash(h, dasher, dashStopper, dashMinion, start.add(-12, 0, 0), tick);
                         for (int index = 0; index < timers.size(); index++) {
                             var actor = timers.get(index);
                             var data = PlayerDataProvider.get(actor);
@@ -133,9 +151,12 @@ public final class JieRiftChecks {
                         if (tick == 21) JieBlade.swing(p);
                         if (tick == 22) h.assertTrue(target.getHealth() < 1000 && d.getBuff("jie_crescent") == 0
                                 && com.myriad.combat.BasicAttackSystem.cooldownRemaining(p) > 0, "Empowered edge and attack pointer cooldown");
-                        if (tick == 27) SkillSystem.cast(p, 0);
+                        if (tick == 27) {
+                            target.setPos(p.position().add(0, 0, 6.0));
+                            SkillSystem.cast(p, 0);
+                        }
                         if (tick == 42) {
-                            h.assertTrue(Math.abs(p.distanceTo(target) - 2.5) < .05, "Q pulls to outer blade: " + p.distanceTo(target));
+                            h.assertTrue(Math.abs(p.distanceTo(target) - 3.5) < .05, "Q pulls from 6.0 to 3.5 blocks ahead: " + p.distanceTo(target));
                             d.setCooldown("jie_ruxi", 0);
                             SkillSystem.cast(p, 1);
                         }
@@ -224,5 +245,44 @@ public final class JieRiftChecks {
             h.assertTrue(!JieState.outside(actor) && speed == null && data.getCooldown("jie_ruxi") == 480,
                     "only the actual exit removes the speed bonus and starts cooldown");
         }
+    }
+
+    /** Verify Moon Hunt dashes 7 blocks, passes through minions, and stops in front of non-minion enemies. */
+    private static void checkMoonHuntDash(GameTestHelper h, ServerPlayer dasher,
+            net.minecraft.world.entity.LivingEntity stopper, com.myriad.game.lane.LaneMinionEntity minion,
+            Vec3 origin, int tick) {
+        var data = PlayerDataProvider.get(dasher);
+        if (tick == 1) {
+            dasher.setYRot(0);
+            dasher.setXRot(0);
+            SkillSystem.cast(dasher, 2);
+        }
+        if (tick == 7) SkillSystem.cast(dasher, 2);
+        if (tick == 10) {
+            double zTraveled = dasher.getZ() - origin.z;
+            h.assertTrue(zTraveled > 3.2 && zTraveled < 3.9 && stopper.getZ() - dasher.getZ() >= 0.7,
+                    "Moon Hunt stops in front of non-minion enemy while passing minion; traveled=" + zTraveled);
+        }
+        if (tick == 14) {
+            SkillSystem.cast(dasher, 2);
+        }
+        if (tick == 25) {
+            // Reset and dash through only a minion with no hero ahead: must travel full 7 blocks.
+            stopper.setPos(origin.add(0, 0, 20));
+            minion.setPos(origin.x, origin.y, origin.z + 2.5);
+            dasher.setPos(origin);
+            dasher.setYRot(0);
+            dasher.setXRot(0);
+            data.setCooldown("jie_tanyue", 0);
+            data.setMana(700);
+            SkillSystem.cast(dasher, 2);
+        }
+        if (tick == 31) SkillSystem.cast(dasher, 2);
+        if (tick == 34) {
+            double zTraveled = dasher.getZ() - origin.z;
+            h.assertTrue(Math.abs(zTraveled - 7.0) < 0.15,
+                    "Moon Hunt passes through minion for full 7-block dash; traveled=" + zTraveled);
+        }
+        AbilityRuntime.tick(dasher);
     }
 }

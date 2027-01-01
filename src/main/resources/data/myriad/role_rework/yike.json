@@ -41,7 +41,7 @@
         100
       ],
       "name": "虹轨弹",
-      "description": "需先学习本技能。蓄势 {windup_seconds} 秒（50% 移速缓步），出膛时耗蓝。普通射程 {range_blocks} 格、弹速 {flight_speed_blocks_per_second} 格/秒、爆炸半径 {blast_radius_blocks} 格。撞墙或满距引爆，撞敌方风墙无爆炸消散，撞敌方路障引爆并扣 1 耐久。命中己方折光棱镜（每面限一次）后沿主出射方向折出（±45° 内自动轻度吸附最近可见非隐身敌人），刷新射程，至多折射 {max_refractions} 次：1 次折射弹速 +{refracted_speed_bonus_percent}%、半径 +{refracted_radius_bonus}、伤害 122%。2 次折射替换为 137%（直接替换，不叠加）。",
+      "description": "需先学习本技能。蓄势 {windup_seconds} 秒（50% 移速缓步），出膛时耗蓝。普通射程 {range_blocks} 格、弹速 {flight_speed_blocks_per_second} 格/秒、爆炸半径 {blast_radius_blocks} 格。撞墙或满距引爆，被投射物拦截效果消除时不爆炸；撞击可破坏的敌方障碍物时引爆并扣 1 耐久。命中己方折光棱镜（每面限一次）后沿主出射方向折出（±45° 内自动轻度吸附最近可见非隐身敌人），刷新射程，至多折射 {max_refractions} 次：1 次折射弹速 +{refracted_speed_bonus_percent}%、半径 +{refracted_radius_bonus}、伤害 122%。2 次折射替换为 137%（直接替换，不叠加）。",
       "iconAlias": "yike_rainbow_shell"
     },
     {
@@ -111,7 +111,7 @@
         1100
       ],
       "name": "远界重轰",
-      "description": "立刻退出炮台姿态，选定 {range_blocks} 格内可见且可站立地面即耗蓝进冷却，原地蓄势 {windup_seconds} 秒后抛射重炮（撞墙或风墙消散，爆炸半径 {blast_radius_blocks} 格）。落点内所有己方棱镜均被引爆，每面沿主出射向 -25° / 0° / +25° 散射 {shrapnel_count} 枚碎弹（射程 {shrapnel_range_blocks} 格，速度 36.4 格/秒，算作折射命中可叠 2 层虹标，撞墙/风墙/路障消散），单枚 {shrapnel_damage_percent}% 伤害（跨棱镜共享递减计数，重复按 {shrapnel_decay_percent}% 递减）。",
+      "description": "立刻退出炮台姿态，选定 {range_blocks} 格内可见且可站立地面即耗蓝进冷却，原地蓄势 {windup_seconds} 秒后抛射重炮（撞墙或被拦截时消散，爆炸半径 {blast_radius_blocks} 格）。落点内所有己方棱镜均被引爆，每面沿主出射向 -25° / 0° / +25° 散射 {shrapnel_count} 枚碎弹（射程 {shrapnel_range_blocks} 格，速度 36.4 格/秒，算作折射命中可叠 2 层虹标，撞击实体障碍物或被拦截时消散），单枚 {shrapnel_damage_percent}% 伤害（跨棱镜共享递减计数，重复按 {shrapnel_decay_percent}% 递减）。",
       "iconAlias": "yike_distant_bombardment"
     },
     {
@@ -126,7 +126,7 @@
         1200
       ],
       "name": "贯虹阵列",
-      "description": "立刻退出炮台姿态，蓄势 {windup_seconds} 秒时即耗蓝进冷却，随后 {beam_seconds} 秒内扫射最多 {pulse_count} 跳（禁用 W 与普攻，移动超过 0.8 格、眩晕、沉默或强制位移会中断）。主光束长 {range_blocks} 格、宽 {beam_width_blocks} 格，每秒转向限 {turn_degrees_per_second}°。敌方风墙截断主束与分束，墙后棱镜不能被主束触发，但墙前棱镜仍可分光，路障截断光束并每跳扣 1 耐久。扫过己方棱镜沿其固定朝向分出 2 道 ±{split_angle_degrees}°、长 {split_range_blocks} 格分光；仅分束命中按 {split_damage_percent}% 结算，主束与任一分束同跳命中按 100% +{overlap_bonus_percent}% 结算，多分束不叠加。单次大招对同英雄至多叠 1（分光 2）层虹标。再按可提前收束。",
+      "description": "立刻退出炮台姿态，蓄势 {windup_seconds} 秒时即耗蓝进冷却，随后 {beam_seconds} 秒内扫射最多 {pulse_count} 跳（禁用 W 与普攻，移动超过 0.8 格、眩晕、沉默或强制位移会中断）。主光束长 {range_blocks} 格、宽 {beam_width_blocks} 格，每秒转向限 {turn_degrees_per_second}°。主束与分束都可被拦截；阻挡处之后的棱镜不能被主束触发，但此前的棱镜仍可分光。遇可破坏障碍物时光束截断，并每跳扣 1 耐久。扫过己方棱镜沿其固定朝向分出 2 道 ±{split_angle_degrees}°、长 {split_range_blocks} 格分光；仅分束命中按 {split_damage_percent}% 结算，主束与任一分束同跳命中按 100% +{overlap_bonus_percent}% 结算，多分束不叠加。单次大招对同英雄至多叠 1（分光 2）层虹标。再按可提前收束。",
       "iconAlias": "yike_prismatic_beam"
     }
   ]

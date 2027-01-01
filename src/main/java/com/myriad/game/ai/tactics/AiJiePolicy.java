@@ -99,7 +99,8 @@ final class AiJiePolicy extends AiHeroPolicy {
                 Vec3 dir = c.focus().lastKnownPos.subtract(self.pos()).multiply(1, 0, 1).normalize();
                 // E2 follows the movement keys. Do not step through a retreating frontline into a tower.
                 if (self.rooted() && d <= 3.2) return shot(2, 0);
-                if (engage && !self.rooted() && d <= 5.8 && c.safe(self.pos().add(dir.scale(3)))) {
+                double dashDist = Math.min(7.0, Math.max(0.0, d - .9));
+                if (engage && !self.rooted() && d <= 9.5 && c.safe(self.pos().add(dir.scale(dashDist)))) {
                     return shot(2, 0).afterMove(FORWARD);
                 }
             } else if (d <= 3.8) return shot(2, 0);
@@ -113,8 +114,8 @@ final class AiJiePolicy extends AiHeroPolicy {
             if (c.safe(back)) return cast(0);
         }
         if (c.ultimateB()) {
-            // A seam lasts 50 ticks. Leave the full 30-tick windup to resonate with the previous shot.
-            boolean seam = wave && c.now() - waveAt <= 18;
+            // A seam lasts 50 ticks. Leave the 24-tick windup+collapse to resonate with the previous shot.
+            boolean seam = wave && c.now() - waveAt <= 24;
             if (c.ready(3) && d > 1.6 && d < 8.8 && (seam || c.focus().crowdControlled || peel)
                     && !c.incoming() && self.hpRatio() > .4f) return shot(3, 0);
         } else if (!hunt) {

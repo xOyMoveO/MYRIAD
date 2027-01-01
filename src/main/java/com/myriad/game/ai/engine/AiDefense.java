@@ -11,6 +11,7 @@ import com.myriad.character.skills.fenjue.FurnaceHeat;
 import com.myriad.character.skills.fenjue.LavaCageSkill;
 import com.myriad.character.skills.hanze.GlacierLanceSkill;
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.character.skills.lingyuan.SwordArraySkill;
 import com.myriad.character.skills.luoxia.LastSun;
 import com.myriad.character.skills.keheng.DelayedNeedleSkill;
@@ -56,7 +57,7 @@ public final class AiDefense {
             }
             case HUZUO -> {
                 var twins = TwinControls.read(player);
-                yield twins != null && twins.wei() ? 3.15 : 5;
+                yield twins != null && twins.wei() ? TwinRules.BLADE_RANGE : TwinRules.DART_RANGE;
             }
             default -> 3.3;
         };

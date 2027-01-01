@@ -26,39 +26,54 @@ final class Invitation extends HuzuoRework.Art {
                 && com.myriad.combat.SkillTargets.canAcquire(s.p,t);
     }
     static void pull(TwinState s,LivingEntity t,double distance) {
+        pullToward(s,t,distance,.8);
+    }
+    static void pullTo(TwinState s,LivingEntity t,double stopDistance) {
+        pullToward(s,t,Double.POSITIVE_INFINITY,stopDistance);
+    }
+    private static void pullToward(TwinState s,LivingEntity t,double maxDistance,double stopDistance) {
         var source=s.body(false);
-        if (source==null || !source.hasLineOfSight(t) || !KnockbackBuffer.allow(t)) return;
-        OperaCues.pull(s,s.context(2),t);
+        if (source==null || !source.hasLineOfSight(t)) return;
         var delta=source.position().subtract(t.position()).multiply(1,0,1);
-        var step=delta.normalize().scale(Math.min(distance,Math.max(0,delta.length()-.8))/4);
+        double total=Math.min(maxDistance,Math.max(0,delta.length()-stopDistance));
+        if (total<=1e-4) {
+            OperaCues.pull(s,s.context(2),t);
+            return;
+        }
+        if (!KnockbackBuffer.allow(t)) return;
+        OperaCues.pull(s,s.context(2),t);
+        var direction=delta.normalize();
+        double perTick=total/4.0;
+        int substeps=Math.max(1,(int)Math.ceil(perTick/.5));
+        var sub=direction.scale(perTick/substeps);
         s.context(2).tickFor(4,i->{
-            if (t.isAlive() && s.level.noCollision(t,t.getBoundingBox().expandTowards(step))) {
-                var before=t.position();
-                t.move(net.minecraft.world.entity.MoverType.SELF,step);
-                if (t.position().distanceToSqr(before)>.0001) com.myriad.game.realm.SkyDescent.displaced(s.p,t);
-                if (t instanceof net.minecraft.server.level.ServerPlayer hero) hero.teleportTo(t.getX(),t.getY(),t.getZ());
+            if (!t.isAlive()) return;
+            var before=t.position();
+            boolean moved=false;
+            for (int k=0;k<substeps;k++) {
+                if (!s.level.noCollision(t,t.getBoundingBox().expandTowards(sub))) break;
+                t.move(net.minecraft.world.entity.MoverType.SELF,sub);
+                moved=true;
+            }
+            if (moved && before.distanceToSqr(t.position())>.0001) com.myriad.game.realm.SkyDescent.displaced(s.p,t);
+            if (moved && t instanceof net.minecraft.server.level.ServerPlayer hero) {
+                hero.teleportTo(t.getX(),t.getY(),t.getZ());
             }
         });
     }
     @Override boolean ready(TwinState s,Cast c) { return !s.wei || !s.controlled(); }
     @Override public boolean recastAvailable(Cast c) {
         var s=TwinState.of(c.player);
-        return s.free() && s.rank(2)>0 && (s.wei?s.leap>s.now():s.ropeUntil>s.now() && linked(s));
+        return s.free() && s.rank(2)>0 && !s.wei && s.ropeUntil>s.now() && linked(s);
     }
     @Override public void recast(Cast c) {
         var s=TwinState.of(c.player);
         c.offensiveAction();
         s.reveal();
         WeaponPosePayload.play(s.p, Move.CLOSE_FIELD, 11);
-        if (!s.wei) {
-            s.ropeUntil=0;
-            s.cue("rope_pull",s.p.position(),s.strongRope?.66f:.56f,s.strongRope?.96f:1.04f);
-            pull(s,s.rope,s.strongRope?3:1.5);
-        } else {
-            s.leap=0;
-            s.cue("cross",s.p.position(),.64f,1.04f);
-            c.actionDash(s.forward().scale(3),4,.45,(t,b)->c.damage(t,(float)(.5*TwinRules.q(true,c.rank,s.ad(true))),DamageCalc.Kind.PHYSICAL),()->{},false,false);
-        }
+        s.ropeUntil=0;
+        s.cue("rope_pull",s.p.position(),.62f,1f);
+        pullTo(s,s.rope,TwinRules.ROPE_STOP_DISTANCE);
     }
     @Override void cast(TwinState s,Cast c) {
         c.offensiveAction();
@@ -69,19 +84,18 @@ final class Invitation extends HuzuoRework.Art {
                 if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)) return;
                 var from=s.body(false);
                 if (from==null) return;
-                boolean joined=s.chain.contact(s,t,false,true,true,false);
-                s.strongRope=joined && from.distanceToSqr(t)>=16;
+                s.chain.contact(s,t,false,true,true,false);
                 s.rope=t;
-                s.ropeUntil=s.now()+30;
+                s.ropeUntil=s.now()+TwinRules.ROPE_WINDOW_TICKS;
                 AbilityVisuals.beam(c,from.getEyePosition(),t.getBoundingBox().getCenter(),.08);
             });
         } else {
             s.cue("blade",s.p.position(),.58f,.98f);
-            c.actionDashFirst(s.forward().scale(4),4,.5,t->{
+            c.actionDashFirst(s.forward().scale(TwinRules.WEI_Q_DASH_RANGE),6,.5,t->{
                 boolean back=c.behind(t);
                 if (c.damage(t,(float)(TwinRules.q(true,c.rank,s.ad(true))+(back?.25*s.bonusAd():0)),DamageCalc.Kind.PHYSICAL)) {
                     OperaCues.contact(s,t,OperaCues.CUT);
-                    if (s.chain.contact(s,t,true,true,true,back)) s.leap=s.now()+30;
+                    s.chain.contact(s,t,true,true,true,back);
                     s.attack.hunt(t);
                 }
             },()->{});

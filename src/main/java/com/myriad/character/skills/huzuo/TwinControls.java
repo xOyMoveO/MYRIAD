@@ -48,7 +48,7 @@ public final class TwinControls {
     public boolean arriving() { return s.arrival > s.now(); }
     public boolean veiled() { return s.veilUntil > s.now(); }
     public boolean canUlt() { return s.now() >= s.ban; }
-    public boolean secondQ() { return (s.wei ? s.leap : s.ropeUntil) > s.now(); }
+    public boolean secondQ() { return !s.wei && s.ropeUntil > s.now(); }
     public Vec3 bridgeEnd() {
         if (s.lineUntil <= s.now()) return null;
         if (s.p.position().distanceTo(s.lineA) <= 2) return s.lineB;
@@ -68,7 +68,7 @@ public final class TwinControls {
         double recovery = rhythm.remaining;
         int token = AbilityRuntime.castToken(p), mode = s.partner.mode;
         int swaps = s.company.swaps, papers = s.company.papers.size();
-        long rope = s.ropeUntil, leap = s.leap;
+        long rope = s.ropeUntil;
         var transition = s.transition;
         TwinState.input(p, new TwinInputPayload(s.sequence, s.lastInput + 1, key, true));
         if (key == 4 && !p.isShiftKeyDown() && s.pressed == s.now()) {
@@ -77,7 +77,7 @@ public final class TwinControls {
         return switch (key) {
             case 4 -> s.transition != transition || mode != s.partner.mode;
             case 5 -> rhythm.remaining > recovery;
-            default -> AbilityRuntime.castToken(p) != token || s.ropeUntil < rope || s.leap < leap
+            default -> AbilityRuntime.castToken(p) != token || s.ropeUntil < rope
                     || s.company.swaps < swaps || s.company.papers.size() < papers;
         };
     }

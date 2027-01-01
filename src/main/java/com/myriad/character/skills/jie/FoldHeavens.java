@@ -28,25 +28,25 @@ final class FoldHeavens extends JieRework.Art {
 
     @Override public void release(Cast c) {
         var fold = new Fold(c);
-        JieAudio.pose(c.player,Move.LINE_READY,16);
+        JieAudio.pose(c.player,Move.LINE_READY,10);
         JieAudio.play(c.player,"enter",.52f,.84f);
-        fold.lockMovement(32);
+        fold.lockMovement(26);
         if (RiftWalk.exitFor(c,fold::collapse)) {
-            c.repeat(13,1,age->{ if (JieState.outside(c.player)) fold.warn(age); });
+            c.repeat(7,1,age->{ if (JieState.outside(c.player)) fold.warn(age); });
             fold.warn(0);
             return;
         }
         fold.state.casting = true;
         fold.warn(0);
-        c.actionWhile(14,t->{
-            if (fold.interrupted() || t<7 && SilenceSystem.isSilenced(c.player)) {
+        c.actionWhile(8,t->{
+            if (fold.interrupted() || t<4 && SilenceSystem.isSilenced(c.player)) {
                 fold.state.casting=false;
                 fold.unlockMovement();
                 return false;
             }
             fold.warn(t);
-            if (t>=14) fold.collapse();
-            return t<14;
+            if (t>=8) fold.collapse();
+            return t<8;
         });
     }
 
@@ -87,7 +87,7 @@ final class FoldHeavens extends JieRework.Art {
             return false;
         }
         void warn(double age) {
-            if (age<7) dir=c.forward(1);
+            if (age<4) dir=c.forward(1);
             if (((int)age)%3==0) draw(4);
         }
         void draw(double width) {

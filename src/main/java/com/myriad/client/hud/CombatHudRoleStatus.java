@@ -1299,7 +1299,7 @@ final class CombatHudRoleStatus {
             if (guide != null && guide.variant() == 4) {
                 boolean dash = guide.radius() < 3.5;
                 double distance = guide.from().distanceTo(guide.to());
-                boolean limited = dash && distance < 2.99;
+                boolean limited = dash && distance < 6.99;
                 String key = !dash ? "jie_hunt_finish" : limited ? "jie_hunt_short" : "jie_hunt_dash";
                 rows.add(new Row(label(key, String.format(java.util.Locale.ROOT, "%.1f", distance)),
                         !dash ? 0xFFE8B3FF : limited ? 0xFFFFAD61 : 0xFF97F4FF,

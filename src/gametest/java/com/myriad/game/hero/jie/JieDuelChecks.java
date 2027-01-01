@@ -98,19 +98,25 @@ public final class JieDuelChecks {
             d.setSkillLevel("jie_tinggu",0);
             d.setSkillLevel("jie_liubai",5);
             d.setCooldown("jie_ruxi",0);
-            a.target.setPos(p.position().add(0,0,2.3));
+            a.target.setPos(p.position().add(0,0,3.2));
             SkillSystem.cast(p,1);
         }
         if (a.rank == 2 && t == 120) SkillSystem.cast(p,1);
         if (a.rank == 2 && t == 130) {
-            a.target.teleportTo(p.getX(),p.getY(),p.getZ()+3.1);
-        }
-        if (a.rank == 2 && (t == 132 || t == 134)) {
             var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad","ability_slow_jie_liubai_"+p.getUUID());
             var move = a.target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
-            h.assertTrue((move.getModifier(id) != null) == (t == 134),
-                    "A short blink skips the ring without consuming its next walking trigger");
-            if (t == 132) a.target.setPos(p.position().add(0,0,2.3));
+            h.assertTrue(move.getModifier(id) != null,
+                    "Standing inside the 3.5-block Silver Wake ring triggers slow immediately");
+            // Remove the slow and walk back out and in: the same ring must only slow once.
+            AbilityRuntime.cleanseSlows(a.target);
+            a.target.setPos(p.position().add(0,0,4.2));
+        }
+        if (a.rank == 2 && t == 132) a.target.setPos(p.position().add(0,0,2.5));
+        if (a.rank == 2 && t == 134) {
+            var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("myriad","ability_slow_jie_liubai_"+p.getUUID());
+            var move = a.target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            h.assertTrue(move.getModifier(id) == null,
+                    "Silver Wake slows each target at most once per ring");
         }
         if(t==17)a.target.setPos(a.at.add(0,0,15));
         if(t==(a.rank==3 ? end-6 : 25)) SkillSystem.cast(p,1);

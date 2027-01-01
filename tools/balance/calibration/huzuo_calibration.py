@@ -78,6 +78,8 @@ class HuzuoReplay(Replay):
                 raw *= 1.0 + rule["relayBonus"]
             self.damage(enemy, raw, "physical", DUET, label="relay_detonate")
             self.swap_ready = max(self.tick, self.swap_ready - rule["refund"])
+            if from_wei:
+                self.wei_ready[DART] = 0
             return True
         if can_apply:
             self.mark_owner = from_wei
@@ -147,22 +149,14 @@ class HuzuoReplay(Replay):
             return False
         skill = self.selected.get(step.get("skill"), step.get("skill"))
         if action == "recast" and skill == DART:
-            if self.tick < self.q_recast_until and not self.channel and not self.motion:
+            if not self.wei and self.tick < self.q_recast_until and not self.channel and not self.motion:
                 enemy = self.enemies[0]
                 self.q_recast_until = 0
-                if not self.q_recast_wei:
-                    pull = 3.0 if self.selected_passive() == DUET and self.last_relay_tick == self.tick else 1.5
-                    pull = min(pull, max(0.0, self.distance(enemy) - 1.5))
+                stop = float(self.twins(DART).get("pullStop", 4.0))
+                pull = max(0.0, self.distance(enemy) - stop)
+                if pull > 0:
                     enemy.position += -pull if enemy.position >= self.position else pull
-                    self.record("recast", skill=DART, channel="zuo_pull")
-                else:
-                    travel = min(3.0, max(0.0, self.distance(enemy) - 1.0))
-                    self.position += travel if enemy.position >= self.position else -travel
-                    self.record("position", skill=DART, distanceBlocks=self.distance())
-                    base, scale = self.twins(DART)["wei"]
-                    raw = 0.5 * (base + scale * self.body_ad(True))
-                    self.damage(enemy, raw, "physical", DART, label="wei_q_follow")
-                    self.record("recast", skill=DART, channel="wei_follow")
+                self.record("recast", skill=DART, channel="zuo_pull")
                 return True
             return False
         if action == "cast" and skill in (DART, DOUBLE, BRIDGE, MASKS):
@@ -201,10 +195,7 @@ class HuzuoReplay(Replay):
                 base, scale = rule["wei"]
                 raw = base + scale * self.body_ad(True)
                 if self.damage(enemy, raw, "physical", DART, label="wei_q"):
-                    relayed = self.try_relay(enemy, True, True)
-                    if relayed:
-                        self.q_recast_until = self.tick + rule["recast"]
-                        self.q_recast_wei = True
+                    self.try_relay(enemy, True, True)
             return
         if skill == DOUBLE:
             if not wei:
