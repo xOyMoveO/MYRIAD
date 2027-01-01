@@ -141,6 +141,11 @@ public final class QingluoBudChecks {
             ServerPlayer a2Target = hero(o2.add(0, 0, 5), "shuo", Faction.DESTRUCTION, true);
             ServerPlayer a2SplashAlly = hero(o2.add(2, 0, 5), "shuo", Faction.GUARDIAN, true);
             ServerPlayer a2Miss = hero(o2.add(-8, 0, 0), "qingluo", Faction.GUARDIAN, true);
+            ServerPlayer a2Solid = hero(o2.add(-4, 0, 0), "qingluo", Faction.GUARDIAN, true);
+            learn(a2Solid, 3);
+            for (int y = 0; y < 3; y++) {
+                setBlock(BlockPos.containing(o2.add(-4, y, 4)), Blocks.STONE.defaultBlockState());
+            }
             ServerPlayer a2Wind = hero(o2.add(8, 0, 0), "qingluo", Faction.GUARDIAN, true);
             ServerPlayer a2WallOwner = hero(o2.add(9.5, 0, 4), "sulan", Faction.DESTRUCTION, true);
             learn(a2Hit, 2, 3);
@@ -227,6 +232,7 @@ public final class QingluoBudChecks {
                         // A2: cast W
                         castSkill(a2Hit, 3);
                         castSkill(a2Miss, 3);
+                        castSkill(a2Solid, 3);
                         castSkill(a2Wind, 3);
 
                         // A3: Q aim indicator == 2 (ally) + heal grants +50% growth to nearby bud without full bloom
@@ -498,6 +504,10 @@ public final class QingluoBudChecks {
 
                     // --- Tick 20: A2 W miss & wind-wall projectiles finished ---
                     if (age == 20) {
+                        var wallBuds = SpiritBuds.snapshot(a2Solid);
+                        h.assertTrue(wallBuds.size() == 1 && wallBuds.getFirst().pos.z <= o2.z + 3.15
+                                        && wallBuds.getFirst().pos.z >= o2.z + 2.9,
+                                "W plants just before the solid wall on the incoming side");
                         h.assertTrue(SpiritBuds.count(a2Miss) == 1, "W miss spawns bud at max range");
                         h.assertTrue(effects(a2Wind, 3, AbilityVfxGeometry.BURST, 1) == 1,
                                 "Wind intercept emits exactly one dissipate");
@@ -530,12 +540,16 @@ public final class QingluoBudChecks {
                         SpiritBuds.forceBloom(AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2)), selfBud);
                         h.assertTrue(SpiritBuds.count(a5Pa) == 0, "P-A ripe bloom on low-health self cannot reseed");
                         a5Pa.setHealth(a5Pa.getMaxHealth());
+                        a5Pa.setYRot(-90);
+                        setBlock(BlockPos.containing(o5.add(1, 0, 0)), Blocks.STONE.defaultBlockState());
                         SpiritBuds.Bud rescueBud = SpiritBuds.spawn(a5Pa, o5.add(0, 0, 5), 100f);
                         a5PaAlly.setHealth(a5PaAlly.getMaxHealth() * 0.40f);
                         SpiritBuds.forceBloom(AbilityRuntime.context(a5Pa, FirstGroupSkills.node("qingluo", 2)), rescueBud);
                         h.assertTrue(SpiritBuds.count(a5Pa) == 1,
                                 "P-A ripe bloom rescuing <60% ally reseeds 1 new bud");
                         Vec3 reseedPos = SpiritBuds.snapshot(a5Pa).get(0).pos;
+                        h.assertTrue(reseedPos.x <= o5.x + .15 && reseedPos.distanceTo(o5) < .5,
+                                "P-A reseeds on the caster's side when facing a wall");
                         System.out.printf("[MYRIAD-QINGLUO-PA] reseedPos=(%.2f,%.2f,%.2f) distToCaster=%.2f distToAlly=%.2f%n",
                                 reseedPos.x, reseedPos.y, reseedPos.z,
                                 reseedPos.distanceTo(a5Pa.position()), reseedPos.distanceTo(a5PaAlly.position()));

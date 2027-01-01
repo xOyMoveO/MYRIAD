@@ -203,8 +203,10 @@ public final class SpiritBuds {
                 || inArray(st, bud) || inGroveProtection(st, bud, now));
     }
 
-    public static Bud spawn(ServerPlayer owner, Vec3 pos, float initialGrowth) {
+    public static Bud spawn(ServerPlayer owner, Vec3 requested, float initialGrowth) {
         if (owner == null || !owner.isAlive()) return null;
+        Vec3 pos = BudPlacement.nearby(owner, requested);
+        if (pos == null) return null; // A blocked planting must not evict an existing bud.
         ServerLevel level = owner.level();
         long now = DuelClock.now(owner);
         OwnerState st = state(owner);
@@ -626,9 +628,8 @@ public final class SpiritBuds {
 
         // P-A 仁心：盛开灵苞救治到 <60% 血量的其他友军时，在青萝身边自动补种 1 株初生灵苞（内置冷却 8 秒）
         if (rescuedLowAlly && cast.data.skillLevel("g2_qingluo_pa") > 0 && cast.now() >= st.paReseedReadyAt) {
-            st.paReseedReadyAt = cast.now() + PA_RESEED_COOLDOWN_TICKS;
-            Vec3 side = owner.position().add(cast.forward(1.3));
-            spawn(owner, side, 0f);
+            Vec3 pos = BudPlacement.offset(owner, owner.position(), cast.forward(1.3));
+            if (spawn(owner, pos, 0f) != null) st.paReseedReadyAt = cast.now() + PA_RESEED_COOLDOWN_TICKS;
         }
     }
 

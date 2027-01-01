@@ -38,6 +38,7 @@ public final class BriarSeedSkill extends AbilitySkill {
         StaffHandCues.release(c);
         com.myriad.network.payload.WeaponPosePayload.aimed(c.player,
                 com.myriad.network.payload.WeaponPosePayload.Move.PURSUE, 12, c.forward(1));
+        Vec3 launch = c.player.position();
         final boolean[] hitEnemy = {false};
         final boolean[] windBlocked = {false};
         var mem = c.memory("wind_blocked_flag");
@@ -55,8 +56,7 @@ public final class BriarSeedSkill extends AbilitySkill {
         }, endPos -> {
             if (mem.last == c.now() || windBlocked[0]) return;
             if (!hitEnemy[0]) {
-                Vec3 ground = new Vec3(endPos.x, c.player.getY(), endPos.z);
-                SpiritBuds.spawn(c.player, ground, 0f);
+                SpiritBuds.spawn(c.player, BudPlacement.impact(c.player, launch, endPos), 0f);
             }
         });
     }
