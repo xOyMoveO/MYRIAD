@@ -36,6 +36,7 @@ final class SkyCityChecks {
             SkySightChecks.survey(s,city.cells(),"CF-1");
             SkyCampChecks.run(s);
             SkyBattleChecks.run(s);
+            SkyAwakeningChecks.run(s,false);
             SkyHuntChecks.run(s);
             int[] travel = new int[4];
             int i=0;

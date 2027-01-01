@@ -1,0 +1,182 @@
+package com.myriad.game.match;
+
+import com.google.gson.JsonParser;
+import com.myriad.Myriad;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.realm.*;
+import com.myriad.game.realm.worlds.*;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+
+import static com.myriad.game.realm.TerrainPatch.Result.*;
+
+/** Optional harness for an actual imported six-AI match. The production mod has no selector.
+ * No scripted positioning, damage, mastery, score, victory, world time or combat inputs here. */
+public final class RealmMatchTrial {
+    private final ArenaFixtureChecks.Suite suite;
+    private final String key;
+    private final boolean cherry, strong;
+    private final long seed;
+    private final ServerLevel level;
+    private final UUID session = UUID.randomUUID();
+    private final Set<UUID> elevated = new HashSet<>(), entered = new HashSet<>(), returned = new HashSet<>();
+    private TrialGround ground;
+    private SkyCity city;
+    private SkyAwakening awakening;
+    private RealmScene scene;
+    private RealmTerrain garden;
+    private SkyEncounter.Phase observed;
+    private boolean installed;
+    private int refused;
+    private Throwable failure;
+
+    public static RealmScene scene(String key) {
+        return switch (key) {
+            case "whalesea" -> new WhaleSea();
+            case "gatestation" -> new GateStation();
+            case "machinecity" -> new MachineCity();
+            case "ghostmarket" -> new GhostMarket();
+            case "timeruins" -> new TimeRuins();
+            case "mothertree" -> new MotherTree();
+            case "starfall" -> new Starfall();
+            case "inversion" -> new Inversion();
+            case "colossus" -> new Colossus();
+            case "convergence" -> new Convergence();
+            default -> throw new IllegalArgumentException("Unknown isolated scene: " + key);
+        };
+    }
+
+    static RealmMatchTrial requested(ArenaFixtureChecks.Suite suite, MatchTempo tempo, long seed) throws IOException {
+        var name = System.getenv("MYRIAD_REALMFALL_MATCH");
+        if (name == null || name.isBlank()) return null;
+        suite.check(System.getProperty("myriad.aiMapRun") != null && Boolean.getBoolean("myriad.combatTests")
+                && "myriad:ai_full_match".equals(System.getProperty("fabric-api.gametest.filter"))
+                && System.getProperty("myriad.aiMirror") == null && System.getProperty("myriad.aiBudgetProfile") == null
+                && Integer.getInteger("myriad.aiMixedSeats", 0) == 0, "isolated, non-mirror AI match required");
+        boolean cherry = tempo == MatchTempo.CHERRY_V3;
+        var map = JsonParser.parseString(Files.readString(Path.of("arena-map.json"))).getAsJsonObject();
+        suite.check((cherry || tempo == MatchTempo.CLOUDFORGE_V1)
+                && (cherry ? SkyGarden.FRONTLINE : SkyApproach.CF1).equals(map.get("mapSha256").getAsString()),
+                "approved Realmfall terrain");
+        return new RealmMatchTrial(suite, name, cherry, seed);
+    }
+
+    private RealmMatchTrial(ArenaFixtureChecks.Suite suite, String name, boolean cherry, long seed) {
+        this.suite = suite;
+        this.level = suite.server.overworld();
+        this.key = name;
+        this.cherry = cherry;
+        this.seed = seed;
+        this.strong = "1".equals(System.getenv("MYRIAD_REALMFALL_STRONG"));
+        if (!key.equals("sky")) scene=scene(key);
+        if (strong && Set.of("inversion", "colossus", "convergence").contains(key))
+            throw new IllegalArgumentException("No separate strong layout for " + name);
+    }
+
+    private void prepare() {
+        if (scene!=null) {
+            var site = TrialGround.site(level, session, cherry, strong, seed);
+            ground = new TrialGround(suite.world, site, scene);
+            for (var c : ground.cells()) level.getChunkAt(c.pos());
+        } else {
+            if (cherry) {
+                var cells = new SkyGarden().cells();
+                for (var c : cells) level.getChunkAt(c.pos());
+                garden = new RealmTerrain(suite.world.resolve("sky-garden.json"), level, session,
+                        SkyGarden.FRONTLINE, cells, SkyGarden::authorized);
+            } else {
+                city = new SkyCity(suite.world, level, session);
+                for (var c : city.cells()) level.getChunkAt(c.pos());
+            }
+            if (strong) awakening = new SkyAwakening(level,suite.world,session,cherry,(seed&1)==0);
+        }
+    }
+
+    private boolean activate(GameManager gm, long elapsed) throws IOException {
+        if (scene==null) {
+            if (cherry ? garden.install()!=APPLIED : !city.install()) return false;
+            installed = true;
+            if (awakening!=null && !awakening.install(elapsed)) throw new IOException("Obstructed extra terrace");
+            if (!cherry) gm.startSkyCamps((seed & 1) == 0);
+            var battle=gm.startSkyTrial(false);
+            if (awakening!=null) battle.awaken(awakening);
+        } else {
+            if (!ground.install()) return false;
+            installed = true;
+            var site = TrialGround.site(level, session, cherry, strong, seed);
+            gm.attachRealmTrial(new RealmTrial(key, scene, site, key.equals("convergence") ? 0 : elapsed, gm.trialSeats()));
+        }
+        Myriad.LOGGER.info("[realm-match] scene={} strong={} cherry={} activation={} seed={}",key,strong,cherry,elapsed,seed);
+        return true;
+    }
+
+    boolean observe(GameManager gm, long elapsed) {
+        if (failure != null) return false;
+        try {
+            long arrive = key.equals("convergence") ? 0 : 4200;
+            if (gm.getPhase() != GameManager.Phase.PLAYING) return true;
+            if (elapsed >= arrive-600 && city==null && garden==null && ground==null) prepare();
+            if (elapsed < arrive) return true;
+            if (!installed && elapsed % 20 == 0 && !activate(gm,elapsed)) {
+                if (++refused > 10) throw new IllegalStateException("Arrival stayed obstructed");
+            }
+            if (!installed) return true;
+            var center = cherry ? SkyGarden.ALTAR : SkyEncounter.CENTER;
+            for (var ai : AiMatchRuntime.aiPlayers()) {
+                if (!ai.isAlive() || ai.isSpectator()) continue;
+                var id = ai.getUUID();
+                if (ai.getY() >= 94 && ai.onGround()) elevated.add(id);
+                if (ai.position().distanceToSqr(center) <= 42.25 && entered.add(id))
+                    Myriad.LOGGER.info("[realm-match] arrival seat={} tick={} team={}",ai.seatIndex(),elapsed,gm.factionOf(ai));
+                if (entered.contains(id) && ai.getY() < 86 && ai.onGround()) returned.add(id);
+            }
+            var battle = GameManager.skyBattle();
+            if (battle != null) {
+                var s = battle.snapshot();
+                if (observed != s.phase() || elapsed%1200 == 0) {
+                    observed = s.phase();
+                    Myriad.LOGGER.info("[realm-match] tick={} phase={} rings={} health={} team={}",
+                            elapsed,observed,s.rings(),s.health(),s.team());
+                }
+            }
+            return true;
+        } catch (Exception | AssertionError e) {
+            failure = e;
+            Myriad.LOGGER.error("[realm-match] experiment failed", e);
+            return false;
+        }
+    }
+
+    void verify() throws IOException {
+        if (failure != null) throw new AssertionError("Realm trial failed: " + failure, failure);
+        if (!installed) {
+            Myriad.LOGGER.info("[realm-match] natural end before arrival; no scene evidence");
+            return;
+        }
+        suite.check(GameManager.realmTrial() == null && GameManager.skyBattle() == null, "stopped scene");
+        if (awakening != null) suite.check(awakening.restore(), "extra terrace recovery");
+        if (city != null) suite.check(city.cleanup(), "city recovery");
+        if (garden != null) suite.check(SkyFortress.recover(suite.world,level,session,true,false)
+                && garden.restore() == CLEAN, "garden recovery");
+        if (ground != null) suite.check(ground.restore() && ground.cells().stream()
+                .allMatch(c -> level.getBlockState(c.pos()).is(Blocks.AIR)), "trial recovery");
+        suite.check(suite.server.saveEverything(true,true,true), "persist restored arena");
+        if (awakening != null) awakening.releaseAfterSave();
+        if (city != null) city.releaseAfterSave();
+        if (garden != null) {
+            SkyFortress.recover(suite.world,level,session,true,true);
+            garden.releaseAfterSave();
+        }
+        if (ground != null) ground.releaseAfterSave();
+        Myriad.LOGGER.info("[realm-match] restored scene={} elevated={} court={} backOnGround={} lastPhase={}",
+                key,elevated.size(),entered.size(),returned.size(),observed);
+    }
+}

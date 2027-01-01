@@ -27,6 +27,9 @@ public final class SkyBattle {
     private final SkyEncounter encounter;
     private final Layout map;
     private final long start;
+    private final boolean accelerated;
+    private SkyAwakening awakening;
+    private List<Vec3> stations;
     private boolean guideEnabled=true;
     private final Map<UUID,SkyCombat> impacts=new HashMap<>();
     private final Map<Integer,SkyCombat> bodies=new HashMap<>();
@@ -44,11 +47,23 @@ public final class SkyBattle {
 
     public SkyBattle(List<Seat> roster,long start) { this(roster,start,false); }
 
-    public SkyBattle(List<Seat> roster,long start,boolean cherry) {
+    public SkyBattle(List<Seat> roster,long start,boolean cherry) { this(roster,start,cherry,true); }
+
+    public SkyBattle(List<Seat> roster,long start,boolean cherry,boolean accelerated) {
+        this.accelerated=accelerated;
         map=layout(cherry);
         this.start=start;
+        stations=map.stations();
         seats=List.copyOf(roster);
         encounter=new SkyEncounter(session,seats,cherry);
+    }
+
+    public void awaken(SkyAwakening extra) {
+        if (tick>=0 || awakening!=null) throw new IllegalStateException("Battle already active");
+        awakening=extra;
+        var joined=new java.util.ArrayList<>(map.stations());
+        joined.addAll(extra.pads());
+        stations=List.copyOf(joined);
     }
 
     public void guideEnabled(boolean enabled) {
@@ -178,7 +193,7 @@ public final class SkyBattle {
     }
 
     public void tick(ServerLevel level,long elapsed) {
-        long now=AWAKEN+elapsed-start;
+        long now=accelerated ? AWAKEN+elapsed-start : elapsed;
         if (GameManager.skyBattle()!=this || now<=tick || elapsed<start || arena!=null && arena!=level) return;
         arena=level;
         if (now!=tick+1) {
@@ -194,6 +209,8 @@ public final class SkyBattle {
         var actors=new HashMap<UUID,Actor>();
         var players=new HashMap<UUID,ServerPlayer>();
         var before=snapshot();
+        if (awakening!=null) awakening.tick(elapsed,seats.stream().map(seat->gm.participantPlayer(seat.id()))
+                .filter(CloudforgeEvents::live).toList());
         for (var seat:seats) {
             var id=seat.id();
             var p=gm.participantPlayer(id);
@@ -212,7 +229,7 @@ public final class SkyBattle {
             var sample=new Actor(p.position(),CloudforgeEvents.canAct(p),p.hurtTime>0,false);
             if (!sample.available() || sample.interrupted() || !near(sample.feet(),map.center())
                     || before.phase()!=Phase.CORE) claiming.remove(id);
-            var flight=wind.computeIfAbsent(id,key->new SkyWind(level,key,map.stations()));
+            var flight=wind.computeIfAbsent(id,key->new SkyWind(level,key,stations));
             var request=pending.get(id);
             if (request!=null && request.action()==option(before,id,sample,p)) {
                 if (request.action()==Action.CLAIM) claiming.add(id);

@@ -145,9 +145,14 @@ public class GameManager {
 
     /** Only armed by the isolated map fixture after committing its physical layout. */
     public com.myriad.game.realm.SkyBattle startSkyTrial() {
+        return startSkyTrial(true);
+    }
+
+    public com.myriad.game.realm.SkyBattle startSkyTrial(boolean accelerated) {
         if (!trialArena() || sky != null || trial != null) throw new IllegalStateException("No free sky trial");
         sky = new com.myriad.game.realm.SkyBattle(trialSeats(),
-                getMatchElapsedTicks(MatchArena.arenaLevel(server).getGameTime()), tempo == MatchTempo.CHERRY_V3);
+                getMatchElapsedTicks(MatchArena.arenaLevel(server).getGameTime()),
+                tempo == MatchTempo.CHERRY_V3, accelerated);
         return sky;
     }
 

@@ -5868,5 +5868,7 @@
   "myriad.realm.market.east": "东侧近处有脚步",
   "myriad.realm.market.west": "西侧近处有脚步",
   "myriad.realm.market.north": "北侧近处有脚步",
-  "myriad.realm.market.south": "南侧近处有脚步"
+  "myriad.realm.market.south": "南侧近处有脚步",
+  "realmfall.sky.south_dock": "神像苏醒 · 8 秒后风台转至南岸",
+  "realmfall.sky.north_dock": "神像苏醒 · 8 秒后风台转至北岸"
 }

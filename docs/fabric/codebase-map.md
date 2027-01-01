@@ -1,6 +1,6 @@
 # 万象 MYRIAD 目录索引与组织规范
 
-[诸界降临制作索引](../design/realmfall/README.md)的守望者、五野与浮星石资产由 [build_sky_warden.py](../../tools/assets/models/build_sky_warden.py)、[build_sky_camps.py](../../tools/assets/models/build_sky_camps.py) 和 [build_sky_stone.py](../../tools/assets/models/build_sky_stone.py) 生成，离线资料生成器位于 [tools/realmfall/](../../tools/realmfall/)，由 rebuild.py 汇总决策、角色、资产和任务。
+[诸界降临制作索引](../design/realmfall/README.md)的守望者、五野与浮星石资产由 [build_sky_warden.py](../../tools/assets/models/build_sky_warden.py)、[build_sky_camps.py](../../tools/assets/models/build_sky_camps.py) 和 [build_sky_stone.py](../../tools/assets/models/build_sky_stone.py) 生成，离线资料生成器位于 [tools/realmfall/](../../tools/realmfall/)，由 rebuild.py 汇总决策、角色、资产和任务。matches.py 用两图发行包复跑隔离六 AI 换边面板。
 
 先按目录名或入口类搜索本页。例如 `rg 'game/ai/|AiMacroPlanner' docs/fabric/codebase-map.md`。按角色查技能、网络包和专项用 `python -B tools/fabric/code-nav.py hero <id>`。另见 [Java 导航与只读查找](mc26-3-gotchas.md) 和 [角色开发手册](character-touchpoints.md)。
 
@@ -26,7 +26,7 @@
 | `game/realm/worlds/` | 诸界隔离场景契约 RealmScene，TrialGround 安装双图场地，RealmTrial 校验席位与交互，TrialPilot 处理导航，鲸海至归墟各自实现机关。入口见[试验记录](../design/realmfall/verification/trials.md) |
 | `game/realm/exploration/` | 个人图鉴进度 RealmJournal 与本地文件 JournalFile |
 | `client/gui/realm/` | 标题与大厅可开的 RealmJournalScreen、星图 RealmChart、试验见闻 RealmJournalClient |
-| `game/realm/` | 诸界降临 P0 隔离原型。RealmPlan 按池抽取、RealmClock 阶段、RealmRun 锁局与权益、RealmFile 边界保存、RealmCleanup 清理责任、RealmChannel 观察数据与 RealmSchedule 事件调度、TerrainPatch 内存模板、RealmTerrain 受控地形与复原、SkyCamps 营地预算与飞行、SkyGarden 樱隙双桥与祭坛、SkyCity 云铸峡七岛、SkyEncounter 守望者与争核、SkyBattle 隔离对局交互与命中、SkyPilot 殿内决策、SkyApproach 双梯、IslandRoute 与 SkyShuttle 巡航、SkyGlide 与 SkyWind 滑翔。空间试验见 RealmFrame、RealmGate、RealmTransit，世界原型见 TideBasin、CrewControl、Worldbearer 和 EraBridge。正式队列未接入 |
+| `game/realm/` | 诸界降临 P0 隔离原型。RealmPlan 按池抽取、RealmClock 阶段、RealmRun 锁局与权益、RealmFile 边界保存、RealmCleanup 清理责任、RealmChannel 观察数据与 RealmSchedule 事件调度、TerrainPatch 内存模板、RealmTerrain 受控地形与复原、SkyCamps 营地预算与飞行、SkyGarden 樱隙双桥与祭坛、SkyCity 云铸峡七岛、SkyAwakening 强化风台、SkyCombat 受击代理、SkyFortress 堡垒与天庭、SkyEncounter 守望者与争核、SkyBattle 隔离对局交互与命中、SkyPilot 殿内决策、SkyApproach 双梯、IslandRoute 与 SkyShuttle 巡航、SkyGlide 与 SkyWind 滑翔。空间试验见 RealmFrame、RealmGate、RealmTransit，世界原型见 TideBasin、CrewControl、Worldbearer 和 EraBridge。正式队列未接入 |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。云铸峡地形契约 `CloudforgeLayout`、开山与事件 `CloudforgeEvents`。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线与防御塔 `LaneSystem`、实体区块 `CombatChunks`、寻路 `NpcNavigation`、视野 `VisionSystem` 和 `BrushSight` |
 | `game/lobby/` | 大厅系统、匹配队列、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
@@ -74,7 +74,7 @@
 | `game/ai/engine/` | `AiCampFootworkChecks` 验证躲前摇、近远程间距和回营边界。 |
 | `game/ai/tactics/` | `RaidOpponent` 模拟持续反野，`AiCampPressureChecks` 验证拦截、换野与撤销，`AiAllocationChecks` 验证补给窗口、观察权限与估值接口。`AiLaneEconomyChecks` 核对 AI 在升级阶段和满级后对兵线和营地收入的估算，与 `ai_strategy` 同跑 |
 | `game/duel/` | 1v1 赛制、匹配、局部暂停与整场集成测试。场地、构筑、AI 和战报的专项检查见 `game/match/Duel*Checks` |
-| `game/match/` | 诸界降临隔离验证见 RealmfallChecks、RealmRunChecks、RealmTerrainChecks、SkyApproachChecks、SkyShuttleChecks、SkyWindChecks、SkyCampChecks、SkyCityChecks、SkyGardenChecks、SkySightChecks、SkyEncounterChecks、SkyBattleChecks、RealmSpaceChecks、RealmControlChecks、RealmTransitChecks、RealmRecoveryChecks、RealmWireChecks、RealmHeroChecks、RealmJournalChecks、SkyHuntChecks、SkyPilotChecks、TrialGroundChecks 及分世界专项。对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`。查 `AiFullMatchChecks` 的自然整局及整服逐刻统计、`AiMirrorFixture` 的六席等值对照、`AiMixedFixture` 的真人席位脚本、`AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks` 的反野与双图截击、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
+| `game/match/` | 诸界降临隔离验证见 RealmfallChecks、RealmRunChecks、RealmTerrainChecks、SkyApproachChecks、SkyShuttleChecks、SkyWindChecks、SkyCampChecks、SkyCityChecks、SkyGardenChecks、SkySightChecks、SkyEncounterChecks、SkyBattleChecks、RealmSpaceChecks、RealmControlChecks、RealmTransitChecks、RealmRecoveryChecks、RealmWireChecks、RealmHeroChecks、RealmJournalChecks、SkyHuntChecks、SkyAwakeningChecks、SkyPilotChecks、RealmMatchTrial、TrialGroundChecks 及分世界专项。对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`。查 `AiFullMatchChecks` 的自然整局及整服逐刻统计、`AiMirrorFixture` 的六席等值对照、`AiMixedFixture` 的真人席位脚本、`AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks` 的反野与双图截击、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 伤害、成长、经济与阵容受压。查 `RosterPressureChecks`、`PressureTrial`、`PressureRotation` |

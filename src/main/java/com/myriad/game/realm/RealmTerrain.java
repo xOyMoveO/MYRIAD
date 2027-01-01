@@ -152,6 +152,13 @@ public final class RealmTerrain {
         return true;
     }
 
+    // The template whitelist contains only inert, dry full blocks and pre-oriented stairs.
+    // Their exact shape is part of the journal. Do not resolve neighbours for every internal
+    // face during a multi-thousand-cell arrival or disturb adjacent map machinery.
+    private static boolean place(ServerLevel level, BlockPos pos, BlockState state) {
+        return level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+    }
+
     private boolean original(Cell cell) {
         return level.getBlockState(cell.pos()).equals(Blocks.AIR.defaultBlockState());
     }
@@ -179,7 +186,7 @@ public final class RealmTerrain {
         try {
             for (Cell cell : expected.cells) {
                 if (!writable(cell.pos()) || !original(cell)
-                        || !level.setBlockAndUpdate(cell.pos(), cell.tile.state) || !placed(cell)) return restore();
+                        || !place(level, cell.pos(), cell.tile.state) || !placed(cell)) return restore();
             }
             if (!expected.cells.stream().allMatch(this::placed)) return restore();
             var deck = ACTIVE.computeIfAbsent(level, ignored -> new HashMap<>());
@@ -203,7 +210,7 @@ public final class RealmTerrain {
         }
         if (!expected.equals(RealmFile.read(path, Intent.class)) || !clear()) return QUARANTINED;
         for (Cell cell : expected.cells.reversed()) {
-            if (writable(cell.pos()) && placed(cell)) level.setBlockAndUpdate(cell.pos(), Blocks.AIR.defaultBlockState());
+            if (writable(cell.pos()) && placed(cell)) place(level, cell.pos(), Blocks.AIR.defaultBlockState());
         }
         if (!clear() || !expected.cells.stream().allMatch(this::original)) return QUARANTINED;
         // Retain intent until the owner confirms a save barrier. A process exit may replay older chunks.
