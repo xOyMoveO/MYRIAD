@@ -11,7 +11,7 @@
         0
       ],
       "name": "虹标校准",
-      "description": "【基础普攻】伊珂普攻发射免费物理弹（射程 10 格，速度 33.8 格/秒，启用普攻辅助时准星最大 4.5° 轻度吸附，不可被棱镜折射，攻击防御塔无被动，炮台、贯虹与蓄势引导期间禁用）。【虹标校准】用耗蓝主动技能命中敌方英雄或假人叠层（每次施法计 1 层，连续放同技能也可叠，W 落地伤也叠）。常规施法叠 1 层，经折光棱镜折射或分光命中直接叠 2 层（同发直中再折可补满至 2 层）。叠满 {trigger_marks} 层造成额外魔法伤害并返还折光棱镜 {w_cooldown_refund_seconds} 秒当前冷却。末次叠层 {mark_window_seconds} 秒后清空。",
+      "description": "【基础普攻】伊珂普攻发射免费物理弹（射程 10 格，速度 33.8 格/秒，启用普攻辅助时准星最大 4.5° 轻度吸附，不可被棱镜折射，攻击防御塔无被动，炮台、贯虹与蓄势引导期间禁用）。【虹标校准】用耗蓝主动技能命中敌方英雄或假人叠层（每次施法计 1 层，连续放同技能也可叠，「折光棱镜」落地伤也叠）。常规施法叠 1 层，经折光棱镜折射或分光命中直接叠 2 层（同发直中再折可补满至 2 层）。叠满 {trigger_marks} 层造成额外魔法伤害并返还折光棱镜 {w_cooldown_refund_seconds} 秒当前冷却。末次叠层 {mark_window_seconds} 秒后清空。",
       "iconAlias": "yike_rainbow_mark"
     },
     {
@@ -77,7 +77,7 @@
         360
       ],
       "name": "定轨炮台",
-      "description": "原地蓄势 {windup_seconds} 秒后架设炮台（最多 {stance_seconds} 秒，限发 {shell_count} 发。禁锢不定掉姿态，眩晕/沉默/强控/断蓝/开 R/再按退出。炮口转向限速 90°/秒，禁用普攻）。需先学虹轨弹，首发射击须等原 Q 冷却完成；后续射击可提前 0.25 秒预输入开火，每发按虹轨弹当前等级耗蓝，射程 {range_blocks} 格、速度 {flight_speed_blocks_per_second} 格/秒、半径 {blast_radius_blocks} 格，造成当前虹轨弹 {damage_percent}%（满阶 {max_damage_percent}%）伤害，间隔 {shot_interval_seconds} 秒。期间只要开火过至少 1 发，退出姿态时 Q 会重置为完整冷却。",
+      "description": "原地蓄势 {windup_seconds} 秒后架设炮台（最多 {stance_seconds} 秒，限发 {shell_count} 发。禁锢不定掉姿态，眩晕/沉默/强控/断蓝/施放终极技能/再按退出。炮口转向限速 90°/秒，禁用普攻）。需先学虹轨弹，首发射击须等原「虹轨弹」冷却完成；后续射击可提前 0.25 秒预输入开火，每发按虹轨弹当前等级耗蓝，射程 {range_blocks} 格、速度 {flight_speed_blocks_per_second} 格/秒、半径 {blast_radius_blocks} 格，造成当前虹轨弹 {damage_percent}%（满阶 {max_damage_percent}%）伤害，间隔 {shot_interval_seconds} 秒。期间只要开火过至少 1 发，退出姿态时「虹轨弹」会重置为完整冷却。",
       "iconAlias": "yike_fixed_artillery"
     },
     {
@@ -96,7 +96,7 @@
         320
       ],
       "name": "游走阵列",
-      "description": "蓄势 {windup_seconds} 秒后展开移动阵列（最多 {stance_seconds} 秒，限发 {shell_count} 发，移速 {movement_percent}% 且禁疾跑，禁普攻。转向 90°/秒，禁锢不退姿态）。需先学虹轨弹；首发需等原 Q 冷却结束，后续可提前 0.25 秒预输入。每发按虹轨弹等级耗蓝，射程 {range_blocks} 格、速度 {flight_speed_blocks_per_second} 格/秒、半径 {blast_radius_blocks} 格，造成 {damage_percent}%（满阶 {max_damage_percent}%）伤害，间隔 {shot_interval_seconds} 秒。折射炮弹命中敌方英雄或假人时，移速提高至 85%（+{refraction_haste_percent}%），持续 {refraction_haste_seconds} 秒。开火至少 1 发后退态重置 Q 冷却。",
+      "description": "蓄势 {windup_seconds} 秒后展开移动阵列（最多 {stance_seconds} 秒，限发 {shell_count} 发，移速 {movement_percent}% 且禁疾跑，禁普攻。转向 90°/秒，禁锢不退姿态）。需先学虹轨弹；首发需等原「虹轨弹」冷却结束，后续可提前 0.25 秒预输入。每发按虹轨弹等级耗蓝，射程 {range_blocks} 格、速度 {flight_speed_blocks_per_second} 格/秒、半径 {blast_radius_blocks} 格，造成 {damage_percent}%（满阶 {max_damage_percent}%）伤害，间隔 {shot_interval_seconds} 秒。折射炮弹命中敌方英雄或假人时，移速提高至 85%（+{refraction_haste_percent}%），持续 {refraction_haste_seconds} 秒。开火至少 1 发后退态重置「虹轨弹」冷却。",
       "iconAlias": "yike_mobile_array"
     },
     {
@@ -126,7 +126,7 @@
         1200
       ],
       "name": "贯虹阵列",
-      "description": "立刻退出炮台姿态，蓄势 {windup_seconds} 秒时即耗蓝进冷却，随后 {beam_seconds} 秒内扫射最多 {pulse_count} 跳（禁用 W 与普攻，移动超过 0.8 格、眩晕、沉默或强制位移会中断）。主光束长 {range_blocks} 格、宽 {beam_width_blocks} 格，每秒转向限 {turn_degrees_per_second}°。主束与分束都可被拦截；阻挡处之后的棱镜不能被主束触发，但此前的棱镜仍可分光。遇可破坏障碍物时光束截断，并每跳扣 1 耐久。扫过己方棱镜沿其固定朝向分出 2 道 ±{split_angle_degrees}°、长 {split_range_blocks} 格分光；仅分束命中按 {split_damage_percent}% 结算，主束与任一分束同跳命中按 100% +{overlap_bonus_percent}% 结算，多分束不叠加。单次大招对同英雄至多叠 1（分光 2）层虹标。再按可提前收束。",
+      "description": "立刻退出炮台姿态，蓄势 {windup_seconds} 秒时即耗蓝进冷却，随后 {beam_seconds} 秒内扫射最多 {pulse_count} 跳（禁用「折光棱镜」与普攻，移动超过 0.8 格、眩晕、沉默或强制位移会中断）。主光束长 {range_blocks} 格、宽 {beam_width_blocks} 格，每秒转向限 {turn_degrees_per_second}°。主束与分束都可被拦截；阻挡处之后的棱镜不能被主束触发，但此前的棱镜仍可分光。遇可破坏障碍物时光束截断，并每跳扣 1 耐久。扫过己方棱镜沿其固定朝向分出 2 道 ±{split_angle_degrees}°、长 {split_range_blocks} 格分光；仅分束命中按 {split_damage_percent}% 结算，主束与任一分束同跳命中按 100% +{overlap_bonus_percent}% 结算，多分束不叠加。单次大招对同英雄至多叠 1（分光 2）层虹标。再按可提前收束。",
       "iconAlias": "yike_prismatic_beam"
     }
   ]

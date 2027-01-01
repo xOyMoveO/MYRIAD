@@ -1,5 +1,6 @@
 package com.myriad.client.gui;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.hud.HudGeometry.Box;
@@ -52,7 +53,7 @@ final class HudSamples {
                 int start = 51, step = (w - start - 3) / 5;
                 for (int i = 0; i < 5; i++) {
                     int size = Math.min(step - 2, 29), x = start + step * i + (step - size) / 2;
-                    if (icons[i] == null) g.centeredText(f, String.valueOf("PQWER".charAt(i)), x + size / 2, y + 7, GOLD);
+                    if (icons[i] == null) g.centeredText(f, skillCap(i - 1), x + size / 2, y + 7, GOLD);
                     else g.blitSprite(RenderPipelines.GUI_TEXTURED, icons[i], x, y, size, size);
                     g.outline(x, y, size, size, i == 4 ? GOLD : EDGE);
                     if ((scene == Scene.COOLDOWN || fight) && i % 2 == 1) {

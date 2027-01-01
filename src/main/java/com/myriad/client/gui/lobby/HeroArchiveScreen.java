@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.client.gui.polish.ButtonSkin;
 import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -49,7 +50,6 @@ public final class HeroArchiveScreen extends PanelScreen {
     private static final String[] TABS = {"overview", "skills", "build", "combos", "story", "model", "personal"};
     private static final String[] CATEGORIES = {"passive_a", "passive_b", "regular_a", "regular_b",
             "main_a", "main_b", "ultimate_a", "ultimate_b"};
-    private static final String[] SLOTS = {"PA", "PB", "Q", "W", "EA", "EB", "RA", "RB"};
     private final HeroJournal journal = HeroJournal.get();
     private final HeroFilters filters = new HeroFilters();
     private final HeroStage stage = new HeroStage();
@@ -540,6 +540,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         var levels = loadout != null && loadout.id().equals(hero.getId()) ? loadout.levels() : null;
         for (var ability : candidates) {
             int idx = ability.index(), x = start + idx * w + (idx / 2) * gap, y = bodyY;
+            String cap = skillCap(ability.slot()) + (FirstGroupSkills.opposite(idx) < 0 ? "" : (idx % 2 == 0 ? "·A" : "·B"));
             var state = status(ability, levels);
             boolean carried = state.carried();
             var desc = Component.translatable("screen.myriad.choose." + CATEGORIES[idx]).append(" · ")
@@ -556,7 +557,7 @@ public final class HeroArchiveScreen extends PanelScreen {
                         Astral.label(g, Component.literal(carried ? "✓" : "×"), x + u(6), y + u(6),
                                 u(9), scale, carried ? JADE : MUTED);
                     }
-                    Astral.label(g, Component.literal(SLOTS[idx]), x + w / 2, y + w + u(5), w - 3, scale,
+                    Astral.label(g, Component.literal(cap), x + w / 2, y + w + u(5), w - 3, scale,
                             selected ? GOLD : carried ? JADE : WHITE);
                 }
             });
@@ -723,7 +724,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         var route=HeroPlans.route(id,plan);
         for(int start=1;start<route.size();start+=5){
             var names=new ArrayList<String>();
-            for(int k=start;k<start+5;k++)names.add(SLOTS[FirstGroupSkills.byId(route.get(k)).index()]);
+            for(int k=start;k<start+5;k++)names.add(SkillTooltipDescriptions.abilityName(FirstGroupSkills.byId(route.get(k))));
             lines(Component.literal("Lv." +start+"–"+(start+4)+"   "+String.join(" → ",names)),JADE);
         }
         if (plan.advanced() != null) {

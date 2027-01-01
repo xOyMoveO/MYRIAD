@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.FirstGroupGrowth;
@@ -381,7 +382,7 @@ public final class DuelBuildScreen extends PanelScreen {
         if (tab == 0) {
             var n = draft.node(i - 1);
             SkillIcon.drawArtwork(g, font, x + 2, cy - 8, 16, n);
-            label(g, Component.literal("PQWER".substring(i, i + 1)), x + 29, cy, 16, 1, JADE);
+            label(g, Component.literal(skillCap(i - 1)), x + 29, cy, 16, 1, JADE);
             count = draft.rank(i - 1);
             if (beforeFill != null && count > beforeFill.rank(i - 1)) {
                 g.fill(x - 3, top, x, top + buttonSize, GOLD);

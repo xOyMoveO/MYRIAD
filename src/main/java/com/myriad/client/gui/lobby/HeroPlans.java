@@ -2,7 +2,7 @@ package com.myriad.client.gui.lobby;
 
 import com.myriad.character.BuildOrder;
 import com.google.gson.Gson;
-import com.myriad.MyriadClient;
+import com.myriad.client.overlay.KeyHintOverlay;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.gui.lobby.HeroJournal.Plan;
@@ -87,13 +87,8 @@ final class HeroPlans {
     }
     static String skill(String hero,int i){
         var a=FirstGroupSkills.node(hero,i);
-        String key=switch(i){
-            case 2->MyriadClient.KEY_SKILL_Q.getTranslatedKeyMessage().getString();
-            case 3->MyriadClient.KEY_SKILL_W.getTranslatedKeyMessage().getString();
-            case 4,5->MyriadClient.KEY_SKILL_E.getTranslatedKeyMessage().getString();
-            case 6,7->MyriadClient.KEY_SKILL_R.getTranslatedKeyMessage().getString();
-            default->"P";
-        };
+        String key = a.isPassive() ? Component.translatable("hud.myriad.combat.passive").getString()
+                : KeyHintOverlay.keyName(KeyHintOverlay.skills().get(a.slot()).binding()).getString();
         return "["+key+"] "+SkillTooltipDescriptions.abilityName(a);
     }
     static Component attr(int n){return Component.translatable("screen.myriad.g1.attribute."+HeroJournal.ATTRIBUTES.get(n));}
