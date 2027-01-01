@@ -184,10 +184,41 @@ def trial(run,delay,out,sid,mode):
             observer.ensure_active()
             return observer.rpc('screen.get')
         dev['wait_for']('test disconnect',lambda: screen().get('canJoin'),timeout=12,interval=.2)
+        if mode=='control':
+            time.sleep(7)
         observer.ensure_active()
         observer.rpc('session.join',{})
         dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
 
+    if mode=='control':
+        actor=clients['observer']
+        def control():
+            actor.ensure_active()
+            s=actor.state()
+            room=(s.get('room') or {}).get('control') or {}
+            return dict(taken=room.get('taken'),epoch=room.get('epoch'),role=s.get('character'),
+                        phase=s.get('phase'),hint=s.get('realmHint'),y=s.get('y'),held=s['heldInputs'])
+        def at(label,predicate):
+            entry=dev['wait_for'](label,lambda:(s if predicate(s:=control()) else None),timeout=15,interval=.12)
+            report.append(entry)
+            print(label,entry,flush=True)
+            (out/'control.json').write_text(json.dumps(report,indent=2)+'\n')
+            return entry
+        def offered(s):
+            return (s['hint'] or {}).get('key')=='arrival.sky' and s['hint']['canPress']
+        start=at('before takeover',lambda s:s['epoch'] and not s['taken'] and offered(s))
+        reconnect()
+        active=at('AI still driving',lambda s:s['phase']=='PLAYING' and s['taken'] and s['role']==start['role'])
+        time.sleep(.65)
+        save('observer','taken')
+        scene_setup.native(actor,kind='key',key='key.myriad.battlefield',holdTicks=3)
+        awake=at('first input for wake only',lambda s:not s['taken'] and s['held']==0 and s['epoch']>active['epoch'])
+        signal('returned')
+        time.sleep(.6)
+        at('fresh offer',lambda s:not s['taken'] and offered(s) and abs(s['y']-103)<.1)
+        scene_setup.native(actor,kind='key',key='key.myriad.battlefield',holdTicks=3)
+        at('fresh press',lambda s:not s['taken'] and s['held']==0 and s['y']>=106.9)
+        save('observer','regained')
     if mode=='aperture':
         import aperture
         aperture.observe(dev,clients,out,save,reconnect,signal)
@@ -383,7 +414,7 @@ def trial(run,delay,out,sid,mode):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
-    expected=3 if gates or mode=='aperture' else 0 if mode else 16
+    expected=1 if mode=='control' else 3 if gates or mode=='aperture' else 0 if mode else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
@@ -429,6 +460,7 @@ if __name__=='__main__':
     mode.add_argument('--skyline',dest='mode',action='store_const',const='skyline',help='Compare live sky warnings, motion settings and frame intervals')
     mode.add_argument('--dive',dest='mode',action='store_const',const='dive',help='Test submerged disconnect and decompression in Cherry')
     mode.add_argument('--aperture',dest='mode',action='store_const',const='aperture',help='Test sight revocation and cross-gate beams')
+    mode.add_argument('--control',dest='mode',action='store_const',const='control',help='Check room takeover, wake and fresh trial actions')
     mode.add_argument('--gates',dest='mode',action='store_const',const='gates',help='Test simultaneous portal transit and hall disconnect')
     parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')
     parser.add_argument('--port',type=int,default=25763)

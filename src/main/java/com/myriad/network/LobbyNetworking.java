@@ -1,10 +1,7 @@
 package com.myriad.network;
 
 import com.myriad.Myriad;
-import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
-import com.myriad.network.payload.AiLobbyActionPayload;
-import com.myriad.network.payload.AiLobbySnapshotPayload;
 import com.myriad.network.payload.RemadePayload;
 import com.myriad.network.payload.PartyStatePayload;
 import com.myriad.network.payload.LobbyPeople;
@@ -21,21 +18,6 @@ import net.minecraft.resources.Identifier;
 /** The server owns queue membership, proposal deadlines and private draft choices. */
 public final class LobbyNetworking {
     private LobbyNetworking() {}
-
-    /** Unicast after the authoritative snapshot. Only echoes the sender's own operation. */
-    public record JoinResult(long token, long requestId, boolean joined, String reason) implements CustomPacketPayload {
-        public static final Type<JoinResult> TYPE = new Type<>(Identifier.parse("myriad:ai_join_result"));
-        public static final StreamCodec<FriendlyByteBuf, JoinResult> CODEC = StreamCodec.ofMember(
-                (reply, buf) -> {
-                    buf.writeLong(reply.token);
-                    buf.writeVarLong(reply.requestId);
-                    buf.writeBoolean(reply.joined);
-                    buf.writeUtf(reply.reason, 64);
-                },
-                buf -> new JoinResult(buf.readLong(), buf.readVarLong(), buf.readBoolean(), buf.readUtf(64)));
-
-        @Override public Type<JoinResult> type() { return TYPE; }
-    }
 
     public record Action(String action, String value, long token) implements CustomPacketPayload {
         public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "lobby_action"));
@@ -166,6 +148,7 @@ public final class LobbyNetworking {
     }
 
     public static void register() {
+        RoomProtocol.register();
         PayloadTypeRegistry.serverboundPlay().register(Action.TYPE, Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(LobbyPeople.TYPE, LobbyPeople.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PartyStatePayload.TYPE, PartyStatePayload.CODEC);
@@ -173,24 +156,10 @@ public final class LobbyNetworking {
         PayloadTypeRegistry.clientboundPlay().register(WatchInfo.TYPE, WatchInfo.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(com.myriad.network.payload.PracticeReport.TYPE,
                 com.myriad.network.payload.PracticeReport.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(JoinResult.TYPE, JoinResult.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(AiLobbyActionPayload.TYPE, AiLobbyActionPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(AiLobbySnapshotPayload.TYPE, AiLobbySnapshotPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RemadePayload.TYPE, RemadePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenUiPayload.TYPE, OpenUiPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Action.TYPE,
                 (action, context) -> QueueLobby.handle(context.player(), action));
-        ServerPlayNetworking.registerGlobalReceiver(AiLobbyActionPayload.TYPE,
-                (action, context) -> {
-                    var player = context.player();
-                    boolean accepted = AiLobbyManager.handle(player, action);
-                    if ("invite_join".equals(action.action())) {
-                        var response = new JoinResult(action.token(), action.requestId(), accepted,
-                                accepted ? "" : AiLobbyManager.snapshot(player).lastFeedback());
-                        Packets.sendToPlayer(player, response);
-                        if (System.getProperty("myriad.sessionId") != null)
-                            Myriad.LOGGER.info("[ai-invite] receipt {}", response);
-                    }
-                });
+
     }
 }

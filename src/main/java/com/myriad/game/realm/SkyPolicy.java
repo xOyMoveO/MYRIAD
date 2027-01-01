@@ -1,8 +1,8 @@
 package com.myriad.game.realm;
 
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
-import com.myriad.game.ai.AiMatchRuntime;
+import net.minecraft.server.level.ServerPlayer;
+import com.myriad.game.ai.MatchControl;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
 import com.myriad.game.ai.engine.AiReactionBuffer;
@@ -16,8 +16,8 @@ public final class SkyPolicy {
     private int slot;
     private boolean withdraw;
 
-    public AiObservation observe(AiHeroPlayer hero,long now) {
-        var seat=AiMatchRuntime.seat(hero.getUUID());
+    public AiObservation observe(ServerPlayer hero,long now) {
+        var seat=MatchControl.decisionSeat(hero.getUUID());
         if (seat==null || !seat.isAi() || RecallSystem.isChanneling(hero)) return null;
         if (reaction==null) reaction=new AiReactionBuffer(seat.difficulty(),hero.getUUID().getLeastSignificantBits());
         var raw=AiPerceptionBuilder.observe(hero.level(),hero,seat,now);
@@ -28,7 +28,7 @@ public final class SkyPolicy {
         int rank=0, bots=1, humansAbove=0;
         for (var ally:view.allies()) {
             if (!ally.alive()) continue;
-            var other=AiMatchRuntime.seat(ally.id());
+            var other=MatchControl.decisionSeat(ally.id());
             if (other==null || other.isHuman()) {
                 if (ally.pos().y>86) humansAbove++;
                 continue;

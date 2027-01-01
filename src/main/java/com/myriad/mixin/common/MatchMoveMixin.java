@@ -31,6 +31,10 @@ abstract class MatchMoveMixin {
     @Inject(method = "handlePlayerPositionChange", at = @At("HEAD"), cancellable = true)
     private void myriad$guardPosition(double x, double y, double z, float yaw, float pitch,
                                      boolean grounded, boolean collision, CallbackInfo ci) {
+        if (com.myriad.game.ai.MatchControl.driving(player)
+                || com.myriad.game.ai.MatchControl.recovering() && GameManager.get().isParticipant(player.getUUID())) {
+            ci.cancel(); return;
+        }
         boolean bound = DuelArena.bound(player);
         boolean restricted = GameManager.restrictsCombat(player);
         if (!bound && !restricted) return;

@@ -39,8 +39,8 @@ def fixture(root, state):
 
 def snapshot(st):
     sample = {k: st[k] for k in FIELDS if k in st}
-    lobby = st.get("lobby") or {}
-    sample["queue"] = {k: lobby[k] for k in ("position", "count", "canPropose", "voteSeconds") if k in lobby}
+    room = st.get("room") or {}
+    sample["room"] = {k: room[k] for k in ("room", "revision", "member", "host", "blocked") if k in room}
     return sample
 
 
@@ -148,19 +148,10 @@ class MatchCapture:
 
     def draft(self):
         pilot = self.clients["pilot"]
-        for client in self.clients.values():
-            self.lobby(client)
-            if self.read(client)["lobby"]["position"] == 0:
-                controls.click_widget(client, "lobby.myriad.join", "lobby.myriad.results.requeue")
-            controls.wait_state(client, lambda s: s["lobby"]["position"] > 0, "queue receipt")
-        self.until("1v1 proposal available", lambda s: s["lobby"]["canPropose"])
-        controls.click_widget(pilot, "duel.myriad.ui.lane", "lobby.myriad.propose")
-        self.until("1v1 offer", lambda s: s["lobby"]["voteSeconds"] >= 0)
-        self.capture("proposal", 1, 1)
+        controls.ready_room(pilot, self.clients["observer"], self.lobby)
+        self.capture("room-ready", 1, 1)
         self.collect()
-        for client in self.clients.values():
-            if self.read(client)["screen"] == "MatchOfferScreen":
-                controls.click_widget(client, "archive.myriad.stay")
+        controls.click_widget(pilot, "room.myriad.start")
         self.until("draft", lambda s: s["screen"] == "DraftScreen", 30)
         selected = []
         for turn in range(2):
@@ -263,7 +254,7 @@ class MatchCapture:
         controls.key(pilot, "keyboard.escape")
         controls.wait_state(pilot, lambda s: s["screen"] == "none", "resume combat")
 
-    def browse(self, queued):
+    def browse(self, seated):
         pilot, observer = self.clients["pilot"], self.clients["observer"]
         controls.click_widget(pilot, "archive.myriad.settings")
         controls.click_widget(observer, "lobby.myriad.guide")
@@ -273,9 +264,9 @@ class MatchCapture:
             for role, client in self.clients.items():
                 expect = screen if role == "pilot" else "HeroArchiveScreen"
                 controls.wait_state(client, lambda s: s["screen"] == expect
-                                    and controls.button_center(s, "lobby.myriad.queue_strip"), "queue in " + expect)
-                require(self.read(client)["lobby"]["position"] == queued[role]["lobby"]["position"],
-                        f"{role} lost queue position in {expect}")
+                                    and s["room"]["member"], "room in " + expect)
+                require(self.read(client)["room"]["room"] == seated[role]["room"]["room"],
+                        f"{role} lost seat in {expect}")
             self.capture(label, 1, 1)
             self.collect()
 
@@ -286,7 +277,7 @@ class MatchCapture:
                 controls.click_widget(c, "screen.myriad.report.skip")
             controls.click_widget(c, "lobby.myriad.results.lobby")
         self.until("return to lobby panels", lambda s: s["screen"] == "LobbyScreen")
-        controls.click_widget(pilot, "archive.myriad.party")
+        controls.click_widget(pilot, "archive.myriad.teamSize", "archive.myriad.party")
         self.both()
         field = next(w for w in pilot.rpc("ui.widgets")["widgets"] if w["type"] == "text_field")
         pilot.rpc("ui.setText", {"widget": field["id"], "text": ROLES["observer"]})
@@ -295,33 +286,34 @@ class MatchCapture:
         self.capture("invitation", 1, 1)
         self.collect()
         controls.click_widget(observer, "archive.myriad.accept")
-        controls.click_widget(observer, "archive.myriad.ready")
-        controls.wait_state(observer, lambda s: controls.button_center(s, "archive.myriad.unready"), "ready receipt")
+        for c in self.clients.values():
+            controls.key(c, "keyboard.escape")
+        controls.click_widget(pilot, "room.myriad.create")
+        controls.click_widget(pilot, "room.myriad.createTeam")
+        seated = self.until("party entered same side", lambda s: s["room"]["member"]
+                            and all(seat.get("id") for seat in s["room"]["seats"][:2]))
+        controls.click_widget(observer, "room.myriad.return")
+        controls.click_widget(observer, "room.myriad.ready")
+        self.until("ready in room", lambda s: s["room"]["seats"][1]["ready"])
         self.capture("ready", 1, 1)
         self.collect()
-        for c in self.clients.values():
-            controls.click_widget(c, "archive.myriad.back")
-        controls.click_widget(pilot, "lobby.myriad.join")
-        queued = self.until("party queued intact", lambda s: s["lobby"]["count"] == 2
-                            and not s["lobby"]["canPropose"] and s["lobby"]["position"] > 0)
-        require({s["lobby"]["position"] for s in queued.values()} == {1, 2}, "duplicate party position")
-        self.capture("party", 1, 1)
-        self.collect()
-        browse = self.report.get("closeout")
-        if browse:
-            self.browse(queued)
-        leave = "lobby.myriad.queue_strip" if browse else "lobby.myriad.leave"
-        controls.click_widget(observer, leave)
-        retained = self.until("one member leaves", lambda s: s["lobby"]["count"] == 1)
-        require(retained["pilot"]["lobby"]["position"] == 1 and retained["observer"]["lobby"]["position"] == 0,
-                "withdrawal changed the remaining member's place")
-        if browse:
-            controls.wait_state(observer, lambda s: s["screen"] == "HeroArchiveScreen"
-                                and not controls.button_center(s, leave), "hide acknowledged withdrawal")
+        if self.report.get("closeout"):
+            for c in self.clients.values():
+                controls.click_widget(c, "room.myriad.lobby")
+            self.browse(seated)
+            for c in self.clients.values():
+                self.lobby(c)
+                controls.click_widget(c, "room.myriad.return")
+        controls.click_widget(observer, "room.myriad.leave")
+        controls.click_widget(observer, "room.myriad.confirm")
+        retained = self.until("one member leaves", lambda s: sum(bool(a.get("id")) for a in s["room"]["seats"]) == 1)
+        require(retained["pilot"]["room"]["host"] and not retained["observer"]["room"]["member"],
+                "departure lost host")
         self.capture("withdrawal", 1, 1)
         self.collect()
-        controls.click_widget(pilot, leave)
-        self.until("empty queue", lambda s: s["lobby"]["count"] == 0)
+        controls.click_widget(pilot, "room.myriad.disband")
+        controls.click_widget(pilot, "room.myriad.confirm")
+        self.until("empty room", lambda s: not s["room"]["room"])
 
     def ending(self, layout):
         both = self.until("live match", lambda s: s["phase"] == "PLAYING" and s["dimension"] == "minecraft:overworld")

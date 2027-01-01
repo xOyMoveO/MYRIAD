@@ -60,7 +60,7 @@ final class BridgePassage implements AiSeatController {
     }
 
     @Override
-    public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion, AiActionGateway actions, long now) {
+    public void tick(net.minecraft.server.level.ServerPlayer player, MatchSeat seat, AiMotionController motion, AiActionGateway actions, long now) {
         if (returned > 0) return;
         tick++;
         var level = player.level();

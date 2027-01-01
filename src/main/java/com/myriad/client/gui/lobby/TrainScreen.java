@@ -137,8 +137,8 @@ public final class TrainScreen extends Screen {
                 SkillKeyGuide.entry(), b -> SkillKeyGuide.open(this, null)));
         keyGuide.visible = SkillKeyGuide.offer();
         addRenderableWidget(LobbyTheme.button(p.right() - 186, p.bottom() - 25, 92, 18,
-                Component.translatable("lobby.myriad.ai_fill"),
-                b -> Minecraft.getInstance().setScreenAndShow(new AiLobbyScreen(this))));
+                RoomClient.t("lobby"),
+                b -> LobbyClient.openLobby()));
         addRenderableWidget(LobbyTheme.primaryButton(p.right() - 88, p.bottom() - 25, 76, 18,
                 Component.translatable("gui.done"), b -> onClose()));
         queueStrip = addRenderableWidget(new QueueStrip(p.right() - 10, p.y() + 5, Math.min(165, p.w()/2), 18));

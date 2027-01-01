@@ -57,7 +57,7 @@ public final class LobbyScreen extends PanelScreen {
     private PartyStatePayload party;
     private long displayedTicket, savedUntil;
     private PolishButton main;
-    private Button train, ai, propose, group;
+    private Button train, group;
     private final PanelRequest sync = new PanelRequest();
     private boolean retry;
     private Component keyConflict;
@@ -156,12 +156,13 @@ public final class LobbyScreen extends PanelScreen {
                 ()->minecraft.gui.setScreen(new Modes(this))) {
             @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial) {
                 var state = LobbyClient.snapshot();
-                String mode = state == null ? "" : queued ? state.queuedArena() : state.arena();
+                var v=RoomClient.view;
+                String mode = v==null || v.room()==0 ? RoomClient.mode : v.duel()?"1v1":v.cloud()?"cloudforge":"3v3";
                 if (mode.isEmpty()) { super.extractContents(g,mx,my,partial); return; }
                 backdrop(g, Face.CARD, false);
                 int edge = 3;
                 int x=getX()+edge, y=getY()+edge, w=getWidth()-2*edge, h=getHeight()-2*edge;
-                map(g, "3v3".equals(mode) && state.cloudforge() ? "cloudforge" : mode, x, y, w, h);
+                map(g, mode, x, y, w, h);
                 var hint = label("modeDetails");
                 int tag = Math.min(w, font.width(hint)+14);
                 int color = isHoveredOrFocused() ? Astral.JADE : Astral.GOLD;
@@ -181,44 +182,16 @@ public final class LobbyScreen extends PanelScreen {
                     ()->minecraft.gui.setScreen(new PartyScreen(this)))).active=!s.participant() && !"disabled".equals(s.reason());
         long ticket=s==null ? 0 : s.queueToken();
         displayedTicket=ticket;
-        main = action(x + 7, y + h - nav - 10, bw, nav, lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"),
-                !queued, () -> {
-                    if (LobbyClient.snapshot() == null) {
-                        if (retry) {
-                            sync.clear();
-                            retry = false;
-                            LobbyClient.send("refresh", "");
-                            update();
-                        }
-                        return;
-                    }
-                    if (LobbyClient.snapshot().queueToken()!=ticket) return;
-                    if (queued) {
-                        if (QueueStrip.canLeave(LobbyClient.snapshot(),ticket)) LobbyClient.send("leave", "");
-                        return;
-                    }
-                    var members = party.members();
-                    if (!members.equals(LobbyClient.party().members())) return;
-                    var self = member();
-                    if (self != null) {
-                        LobbyClient.send("party_ready", self.ready() ? "off" : "on");
-                        return;
-                    }
-                    SkillKeyGuide.before(this, () -> {
-                        var current = LobbyClient.snapshot();
-                        // A leader or ready-state change needs a new explicit join, never an automatic solo fallback.
-                        if (current != null && current.queueToken()==ticket && current.position() == 0 && !current.participant()
-                                && members.equals(LobbyClient.party().members())) LobbyClient.send("join", "");
-                    });
-                });
-        primary("lobby.myriad." + (queued ? "leave" : afterRemake ? "results.requeue" : "join"));
-        propose = action(x + 7, y + h - nav - 31, bw, 18, lobby("propose"), false, () -> LobbyClient.send("propose", ""));
-
+        main=place("room",ui.button(x+7,y+h-nav-10,bw,nav,RoomClient.main(),Kind.PRIMARY,()->{
+            if (RoomClient.view==null || retry) { LobbyClient.send("refresh",""); return; }
+            if (RoomClient.view.room()!=0) RoomClient.open();
+            else SkillKeyGuide.before(this,RoomClient::open);
+        }));
+        primary("room");
         context.clear();
         var name=minecraft.player==null?label("solo"):Component.literal(minecraft.player.getGameProfile().name());
         place("profile",ui.card(left,y,rail,32,name,label("profile"),rail<85 ? null : Identifier.parse("myriad:textures/gui/sprites/portraits/"
                 +journal.showcase().getId()+".png"),()->minecraft.gui.setScreen(new ProfileScreen(this,0))));
-        ai=addContext("ai_fill",()->minecraft.gui.setScreen(new AiLobbyScreen(this))).emblem(Mark.MACHINE);
         train=addContext(training?"training_controls":"train",this::training).emblem(Mark.PRACTICE);
         addContext(watching?"stop_spectating":"spectate",()->{
             if(watching) { LobbyClient.send("stop_spectating","");onClose(); }
@@ -281,9 +254,8 @@ public final class LobbyScreen extends PanelScreen {
     }
 
     private static boolean canSpectate(LobbyNetworking.Snapshot s) {
-        var match = LobbyClient.aiSnapshot();
-        return s != null && !s.participant() && !s.training() && !"disabled".equals(s.reason())
-                && ("watching".equals(s.reason()) || match != null && "PLAYING".equals(match.activeMatchPhase()));
+        return s!=null && !s.participant() && !s.training() && !"disabled".equals(s.reason())
+                && ("watching".equals(s.reason()) || RoomClient.view!=null && RoomClient.view.busy());
     }
 
     private PartyStatePayload.Member member() {
@@ -303,41 +275,13 @@ public final class LobbyScreen extends PanelScreen {
             rebuildWidgets();
             return;
         }
-        var aiSnap = LobbyClient.aiSnapshot();
-        boolean enabled = s != null && !s.participant() && !"disabled".equals(s.reason());
-        ai.setMessage(lobby(aiSnap != null && aiSnap.inviteActive() ? "ai_invite_open"
-                : aiSnap != null && aiSnap.soloMode() ? "ai_solo" : "ai_fill"));
-        ai.active = enabled && party.members().isEmpty();
-        if (!party.members().isEmpty()) ai.setTooltip(Tooltip.create(label("aiSolo")));
-        train.active = enabled && !watching;
-        group.active = enabled;
-        boolean allReady = party.members().stream().allMatch(m -> m.leader() ? minecraft.player != null
-                && minecraft.player.getUUID().equals(m.id()) : m.ready());
-        if (s == null) {
-            long now = MenuMotion.nowMs();
-            sync.begin(minecraft.getConnection(), "lobby", now, 5000);
-            retry |= sync.needsRefresh(now);
-            main.setMessage(lobby(retry ? "retry" : "sync"));
-            main.state(retry ? PolishButton.State.FAILED : PolishButton.State.LOADING,
-                    lobby(retry ? "retry" : "sync"));
-        } else {
-            if (sync.pending() || retry || main.state() != PolishButton.State.READY) {
-                sync.clear();
-                retry = false;
-                main.setMessage(lobby(queued ? "leave" : afterRemake ? "results.requeue" : "join"));
-                main.state(PolishButton.State.READY, null);
-            }
-            var self = member();
-            if (!queued && self != null) main.setMessage(label(self.ready() ? "unready" : "ready"));
-            main.active = queued || enabled && (self != null || allReady) && party.members().size() <= s.capacity() / 2;
-        }
-        if (!main.active && !party.members().isEmpty()) main.setTooltip(Tooltip.create(label("notReady")));
-        propose.visible = propose.active = queued && s.canPropose();
-        if (propose.visible) {
-            boolean duel = s.count()==2 && "3v3".equals(s.queuedArena());
-            propose.setMessage(duel ? com.myriad.client.duel.DuelClient.text("lane") : lobby("propose"));
-            propose.setTooltip(duel ? Tooltip.create(lobby("propose")) : null);
-        }
+        var v=RoomClient.view;
+        boolean enabled=s!=null && !s.participant() && !"disabled".equals(s.reason());
+        train.active=enabled && !watching;
+        group.active=enabled;
+        main.setMessage(RoomClient.main());
+        main.active=RoomClient.pending==0 && (v==null || enabled && (v.room()!=0 || v.create()));
+        main.setTooltip(v!=null && !v.create() && v.room()==0 ? Tooltip.create(RoomClient.t("denied")):null);
     }
     @Override public void tick() {
         update();
@@ -429,7 +373,7 @@ public final class LobbyScreen extends PanelScreen {
         for (var player : members) {
             int size = row - 3;
             CharacterPortrait.draw(g, CharacterType.byId(player.showcase()), x + 8, ty, size, 1);
-            var status = label(player.leader() ? "leader" : members.size() == 1 ? "solo" : player.ready() ? "prepared" : "pending");
+            var status = player.leader()?label("leader"):members.size()==1?label("solo"):RoomClient.t("member");
             int textX = x + size + (w - size) / 2;
             if (size >= 20) {
                 Astral.label(g, Component.literal(player.name()), textX, ty + size / 4, w - size - 17, 1f, Astral.WHITE);
@@ -442,12 +386,10 @@ public final class LobbyScreen extends PanelScreen {
         var lines = new ArrayList<Component>();
         if (state == null) lines.add(lobby(retry ? "sync_timeout" : "sync"));
         else {
-            if (queued) lines.add(lobby("position", state.position(), state.waitedSeconds() / 60,
-                    String.format(java.util.Locale.ROOT, "%02d", state.waitedSeconds() % 60)));
-            if (!state.reason().isBlank()) lines.add(lobby("reason." + state.reason()));
-            if (LobbyClient.party().waitingForFit()) lines.add(label("fit"));
-            if (!queued && !party.members().isEmpty() && !main.active) lines.add(label("notReady"));
-            if (LobbyClient.party().confirmed()) lines.add(label("accepted", LobbyClient.party().accepted(), state.capacity()));
+            var prompt=RoomClient.prompt();
+            if (prompt!=null) lines.add(RoomClient.promptText(prompt));
+            if (!RoomClient.error.isEmpty()) lines.add(RoomClient.t(RoomClient.error));
+            if (RoomClient.view!=null && RoomClient.view.room()!=0) lines.add(RoomClient.summary());
             var notice = LobbyClient.remakeNotice(state);
             if (notice != null) lines.add(notice);
         }
@@ -465,8 +407,9 @@ public final class LobbyScreen extends PanelScreen {
             py+=13;
         }
         super.extractRenderState(g, mx, my, partial);
-        if (state != null && !propose.visible)
-            Astral.label(g, lobby("count", state.count(), state.capacity()), x + w / 2, y + h - nav - 21, w - 20, 1f, Astral.MUTED);
+        if (RoomClient.view!=null && RoomClient.view.room()!=0)
+            SeatMarks.name(g,Component.literal(RoomClient.view.hostName()),x+w/2,y+h-nav-21,w-20,1,SeatMarks.HOST);
+        else Astral.label(g,RoomClient.view==null?lobby("sync"):label("modes"),x+w/2,y+h-nav-21,w-20,1,Astral.MUTED);
     }
 
     private static int rotatingSky() {
@@ -556,13 +499,15 @@ public final class LobbyScreen extends PanelScreen {
     }
 
     private static Component modeName(String mode) {
+        if ("1v1".equals(mode) || "3v3".equals(mode) || "5v5".equals(mode)) return RoomClient.t(mode);
         if ("cloudforge".equals(mode)) return label("cloudforge");
         return mode.equals("training") ? Component.translatable("training.myriad.map.ground")
                 : Component.literal(mode + "  ·  ").append(label(mode));
     }
 
-    private static void landscape(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
+    static void landscape(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
         var image = switch (mode) {
+            case "1v1" -> Identifier.parse("myriad:textures/gui/lobby/mode_1v1.png");
             case "3v3" -> LANE;
             case "cloudforge" -> CLOUD;
             case "5v5" -> RIFT;
@@ -580,120 +525,59 @@ public final class LobbyScreen extends PanelScreen {
 
     private static void map(GuiGraphicsExtractor g, String mode, int x, int y, int w, int h) {
         if (mode.isEmpty()) return;
-        landscape(g, mode, x, y, w, h);
+        if ("3v3".equals(mode) && (RoomClient.view==null || RoomClient.view.room()==0))
+            cover(g,Identifier.parse("myriad:textures/gui/lobby/mode_battle.png"),1,x,y,w,h);
+        else landscape(g, mode, x, y, w, h);
         g.fillGradient(x, y, x + w, y + h, 0x10061125, 0xFA061125);
         Astral.label(g, modeName(mode), x + w / 2, y + h - Math.min(10, h / 2), w - 6, 1.05f, Astral.WHITE);
     }
 
-    /** The preview never mutates the host's arena or the retained queue ticket. */
     private static final class Modes extends PanelScreen {
-        private static final List<String> MODES = List.of("1v1", "3v3", "cloudforge", "5v5", "ai");
         private final LobbyScreen parent;
-        private String selected;
-        private int left, span, top, cardW, cardH, bar;
-        private PolishButton enter;
-
+        private String selected=RoomClient.mode;
+        private long switched;
         Modes(LobbyScreen parent) {
-            super(label("modes"), PanelAudio.Scene.LOBBY);
-            this.parent = parent;
-            var s=LobbyClient.snapshot();
-            selected=s!=null && MODES.contains(s.arena())?currentMap(s):"3v3";
-        }
-        private static String currentMap(LobbyNetworking.Snapshot state) {
-            return state.cloudforge() ? "cloudforge" : state.arena();
-        }
-        private boolean switching(LobbyNetworking.Snapshot s) {
-            return s.switchable() && !selected.equals(currentMap(s))
-                    && (selected.equals("3v3") || selected.equals("cloudforge"));
-        }
-        private static Component name(String mode) {
-            if ("1v1".equals(mode)) return com.myriad.client.duel.DuelClient.text("entry");
-            return "ai".equals(mode)?lobby("ai.title"):modeName(mode);
+            super(label("modes"),PanelAudio.Scene.LOBBY);
+            this.parent=parent;
         }
         @Override public void onClose() { minecraft.gui.setScreen(parent); }
-        private boolean allowed() {
-            var s=LobbyClient.snapshot();
-            if(s==null || s.participant() || "disabled".equals(s.reason())) return false;
-            if(selected.equals("1v1")) return true; // DuelLobby validates each action independently.
-            if(selected.equals("ai")) return LobbyClient.party().members().isEmpty();
-            if (switching(s)) return true;
-            return selected.equals(currentMap(s)) && (s.position()==0 || s.arena().equals(s.queuedArena()));
-        }
-        private void open() {
-            if(!allowed()) return;
-            if(selected.equals("1v1")) com.myriad.client.duel.DuelClient.open(this);
-            else if(selected.equals("ai")) minecraft.gui.setScreen(new AiLobbyScreen(this));
-            else {
-                if (switching(LobbyClient.snapshot())) LobbyClient.send("lane_map", selected);
-                onClose();
-            }
-        }
         @Override protected void buildPanel() {
-            span=Math.min(width-24, Math.min(780,height*2));
-            left=(width-span)/2;
-            top=Math.max(34,(height-288)/2+32);
-            cardW=(span-6*(MODES.size()-1))/MODES.size();
-            cardH=Math.min(cardW+32,Math.min(190,height-top-98));
-            bar=top+cardH+6;
-            for(int i=0;i<MODES.size();i++) {
-                String mode=MODES.get(i);
-                int bx=left+i*(cardW+6);
-                var image=Identifier.fromNamespaceAndPath("myriad", "textures/gui/lobby/mode_" + mode + ".png");
-                boolean present=minecraft.getResourceManager().getResource(image).isPresent();
-                place(mode,new HallButton(bx,top,cardW,cardH,mode.equals("1v1")?name(mode):label("previewMode",name(mode)),false,()->{
-                    Modes.this.selected=mode;
-                    updateActions();
+            int size=Math.min(238,Math.min((width-32)/3,height-110));
+            int x=(width-size*3-12)/2,y=(height-size-36)/2;
+            var modes=List.of("1v1","3v3","5v5");
+            for (int i=0;i<3;i++) {
+                int left=x+(size+6)*i;
+                String mode=modes.get(i);
+                var image=Identifier.parse("myriad:textures/gui/lobby/mode_"+(i==1?"battle":mode)+".png");
+                place(mode,new HallButton(left,y,size,size+28,modeName(mode),false,()->{
+                    Modes.this.selected=mode; switched=MenuMotion.nowMs();
                 }) {
                     @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
-                        int x=bx;
-                        boolean current=mode.equals(Modes.this.selected);
-                        int h=cardH-38;
-                        backdrop(g,Face.CARD,current);
-                        if (present) cover(g, image, 1, x + 3, top + 3, cardW - 6, h);
-                        else Astral.label(g,lobby("missing_map"),x+cardW/2,top+h/2,cardW-12,1,Astral.MUTED);
-                        int color=current?Astral.JADE:Astral.GOLD;
-                        Astral.label(g,name(mode),x+cardW/2,top+h+13,cardW-8,1,color);
-                        var state=LobbyClient.snapshot();
-                        boolean host=state!=null && mode.equals(currentMap(state));
-                        boolean alternate = state!=null && state.switchable() && ("cloudforge".equals(mode) || "3v3".equals(mode));
-                        Astral.label(g,mode.equals("1v1") ? com.myriad.client.duel.DuelClient.text("title") : lobby(mode.equals("ai")?"configure":host?"available":alternate?"choose_map":"preview_only"),
-                                x+cardW/2,top+h+26,cardW-8,1,Astral.WHITE);
+                        boolean chosen=mode.equals(Modes.this.selected);
+                        backdrop(g,Face.CARD,chosen);
+                        cover(g,image,1,left+4,y+4,size-8,size-8);
+                        if (!active) g.fill(left+4,y+4,left+size-4,y+size-4,0x9a061125);
+                        if (chosen) {
+                            g.fill(left+size-25,y+5,left+size-5,y+25,0xdd071829);
+                            Astral.icon(g,"check",left+size-23,y+7,16);
+                            int half=(int)((size-10)*.5f*MenuMotion.openProgress(switched));
+                            g.fill(left+size/2-half,y+size-4,left+size/2+half,y+size-2,Astral.JADE);
+                        }
+                        Astral.label(g,modeName(mode),left+size/2,y+size+11,size-8,1.1f,
+                                chosen?Astral.JADE:active?Astral.GOLD:Astral.MUTED);
                     }
-                });
+                }).active=i!=2;
             }
-            var train=modeName("training");
-            place("training",ui.button(left,bar,span/2-3,20,label("previewMode",train),PolishButton.Kind.SECONDARY,()->{
-                selected="training"; updateActions();
-            }));
-            place("watch",ui.button(left+span/2+3,bar,span/2-3,20,lobby("spectate"),PolishButton.Kind.SECONDARY,
-                    ()->minecraft.gui.setScreen(new WatchScreen(this))));
-            place("back",ui.button(left,bar+68,span/3,20,label("back"),PolishButton.Kind.SECONDARY,this::onClose));
-            enter=place("enter",ui.button(left+span/2,bar+68,span/2,20,label("queuePanel"),PolishButton.Kind.PRIMARY,()->{
-                if(selected.equals("training")) {onClose();parent.training();} else open();
-            }));
+            int bar=y+size+35;
+            place("back",ui.button(x,bar,size,21,label("back"),Kind.SECONDARY,this::onClose));
+            place("use",ui.button(width-x-size,bar,size,21,RoomClient.t("confirmMode"),Kind.PRIMARY,
+                    ()->{RoomClient.mode=selected;onClose();}));
             primary(selected);
-            updateActions();
         }
-        private void updateActions() {
-            var s=LobbyClient.snapshot();
-            boolean train=selected.equals("training");
-            enter.active=train?s!=null&&!s.participant()&&!"disabled".equals(s.reason())&&!"watching".equals(s.reason()):allowed();
-            enter.setMessage(!enter.active?label("inactive"):train?lobby(s.training()?"training_controls":"train"):
-                    selected.equals("1v1")?lobby("open_duel"):selected.equals("ai")?lobby("ai_fill"):switching(s)?lobby("choose_map"):label("queuePanel"));
-        }
-        @Override public void tick() { updateActions(); }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
             art.draw(g,width,height,PageArt.Theme.LOBBY);
-            Astral.icon(g,"gem",left,top-25,16);
-            PolishDraw.text(g,title,left+22,top-21,span-24,Astral.GOLD);
-            var s=LobbyClient.snapshot();
-            Component info=selected.equals("training")?label("detail.training"):lobby("rules."+selected);
-            PolishDraw.wrapped(g,info,left+2,bar+26,span-4,22,Astral.WHITE);
-            Component status=s==null?lobby("sync"):selected.equals("1v1")?com.myriad.client.duel.DuelClient.text("rules"):selected.equals("training")?label("separate"):
-                    selected.equals("ai")?LobbyClient.party().members().isEmpty()?lobby("ai.multi_rule_hint"):label("aiSolo"):
-                    switching(s)?lobby("map_switch_hint"):!currentMap(s).equals(selected)?label("hostOnly",name(currentMap(s))):!s.reason().isBlank()?lobby("reason."+s.reason()):
-                    lobby("count",s.count(),s.capacity());
-            Astral.label(g,status,width/2,bar+56,span-4,1,enter.active?Astral.JADE:Astral.GOLD);
+            int size=Math.min(238,Math.min((width-32)/3,height-110));
+            Astral.label(g,title,width/2,(height-size-36)/2-18,width-16,1.4f,Astral.GOLD);
             super.extractRenderState(g,mx,my,dt);
         }
     }

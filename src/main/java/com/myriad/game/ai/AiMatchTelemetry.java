@@ -811,7 +811,7 @@ public final class AiMatchTelemetry {
                 m.put("faction", st.faction);
                 m.put("difficulty", st.difficulty);
                 m.put("assistPercent", Map.of("damage", st.assist.damagePercent(),
-                        "tank", st.assist.tankinessPercent(), "income", st.assist.incomePercent()));
+                        "tank", st.assist.tankinessPercent(), "income", st.assist.incomePercent(), "xp", st.assist.xpPercent()));
                 m.put("hero", st.hero);
                 m.put("buildName", st.buildName);
                 m.put("level", d.getLevel());

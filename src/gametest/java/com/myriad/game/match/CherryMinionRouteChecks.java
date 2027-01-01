@@ -10,7 +10,6 @@ import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lane.LaneSystem.Lane;
-import com.myriad.game.lobby.QueueLobby;
 import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,15 +38,11 @@ public final class CherryMinionRouteChecks {
 
     static void openMatch(ArenaFixtureChecks.Suite suite, boolean synthetic) throws Exception {
         var level = suite.server.overworld();
-        suite.lobby(suite.player(0), "join", "");
-        suite.lobby(suite.player(1), "join", "");
-        suite.lobby(suite.players.getFirst(), "propose", "");
-        suite.clock(level.getGameTime() + 300);
-        QueueLobby.tick(suite.server);
-        var order = suite.pickOrder();
+        MatchRoomChecks.enter(suite,java.util.List.of(suite.player(0),suite.player(1)));
+        var order=GameManager.get().queuePickOrder();
         suite.lobby(suite.server.getPlayerList().getPlayer(order.getFirst()), "lock", "tianxing");
         suite.lobby(suite.server.getPlayerList().getPlayer(order.getLast()), "lock", "chixiao");
-        suite.clock(level.getGameTime() + 200);
+        suite.clock(GameManager.get().queuePreparationDeadline());
         suite.tick();
         suite.check(GameManager.get().getPhase() == GameManager.Phase.PLAYING, "match entered combat");
         for (var player : suite.players) player.setPos(0, 180, 0);

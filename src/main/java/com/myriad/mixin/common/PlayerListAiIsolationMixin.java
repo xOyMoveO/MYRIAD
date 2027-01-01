@@ -42,6 +42,7 @@ public abstract class PlayerListAiIsolationMixin {
             target = "Lnet/minecraft/server/level/ServerLevel;addNewPlayer(Lnet/minecraft/server/level/ServerPlayer;)V"))
     private void myriad$syncAiProfilesBeforeTracking(net.minecraft.network.Connection connection,
             ServerPlayer player, net.minecraft.server.network.CommonListenerCookie cookie, CallbackInfo ci) {
+        com.myriad.game.ai.MatchControl.beforeLogin(player);
         AiMatchRuntime.syncProfilesToViewer(player);
     }
 }

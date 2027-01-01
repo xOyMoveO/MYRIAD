@@ -1,6 +1,7 @@
 package com.myriad.game.realm.worlds;
 
-import com.myriad.game.ai.AiHeroPlayer;
+import net.minecraft.server.level.ServerPlayer;
+import com.myriad.game.ai.MatchControl;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiNavigator;
 import com.myriad.game.ai.engine.AiObservation;
@@ -52,7 +53,7 @@ final class TrialPilot {
 
     private boolean heroOnGroundRoute() { return route==null || !route.onSpan(); }
 
-    boolean tick(AiHeroPlayer hero,RealmTrial trial,long now) {
+    boolean tick(ServerPlayer hero,RealmTrial trial,long now) {
         if (trial.site().cherry() && route!=null && route.clearStairFoot(hero,now)) return true;
         var hint=trial.hint(hero.getUUID());
         if (hint==null && hero.getY()<86 && (route==null || !route.onSpan())) return false;
@@ -84,7 +85,7 @@ final class TrialPilot {
             // The normal A* return assumes there is a floor beneath the actor. On a
             // reversed surface use the same crouch + interaction and swept transfer as a player.
             if (lane && deck && key.startsWith("inversion.") && hero.isNoGravity()) {
-                hero.motion().submitMove(new MoveInput(0,0,false,false,true),now);
+                MatchControl.motion(hero).submitMove(new MoveInput(0,0,false,false,true),now);
                 if (key.equals("inversion.descend") && hint.actionable() && now>=nextPress) {
                     RealmTrial.request(hero,site.session(),trial.tick());
                     nextPress=now+8;
@@ -106,7 +107,7 @@ final class TrialPilot {
                     if (station.distanceToSqr(feet)>1) {
                         SkyRouteAI.steer(hero,station,now);
                     } else {
-                        hero.motion().submitMove(new MoveInput(0,0,false,false,lane),now);
+                        MatchControl.motion(hero).submitMove(new MoveInput(0,0,false,false,lane),now);
                         if (hint.actionable() && now>=nextPress
                                 && (key.equals("tree.lower") || key.equals("tree.lift"))) {
                             RealmTrial.request(hero,site.session(),trial.tick());
@@ -137,7 +138,7 @@ final class TrialPilot {
             if (!retreat && key.equals("whale.brace") && deck)
                 return move(hero,view,center,center,now);
             if (deck && !retreat && "whale.shelter".equals(hint.key())) {
-                hero.motion().submitMove(new MoveInput(0,0,false,false,true),now);
+                MatchControl.motion(hero).submitMove(new MoveInput(0,0,false,false,true),now);
                 return true;
             }
             if (deck && !retreat && "whale.bite".equals(hint.key())) return move(hero,view,center,center,now);
@@ -171,11 +172,11 @@ final class TrialPilot {
         }
     }
 
-    private static boolean swim(AiHeroPlayer hero,Vec3 goal,long now) {
+    private static boolean swim(ServerPlayer hero,Vec3 goal,long now) {
         var d=goal.subtract(hero.position());
         float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
         var input=new MoveInput(d.horizontalDistanceSqr()>.25?1:0,0,d.y>.35,false,d.y<-.35);
-        hero.motion().submitNavigation(input,yaw,now);
+        MatchControl.motion(hero).submitNavigation(input,yaw,now);
         return true;
     }
 
@@ -184,7 +185,7 @@ final class TrialPilot {
                 && p.y>=center.y-.3 && p.y<center.y+16;
     }
 
-    private boolean move(AiHeroPlayer hero,AiObservation view,Vec3 center,Vec3 goal,long now) {
+    private boolean move(ServerPlayer hero,AiObservation view,Vec3 center,Vec3 goal,long now) {
         var feet=hero.position();
         if (target==null || target.distanceToSqr(goal)>1 || now>=refresh) {
             if (!AiSchedulerBudget.tryConsumeAStarSlot(now)) return true;
@@ -206,7 +207,7 @@ final class TrialPilot {
                 && hero.level().noBlockCollision(hero,hero.getBoundingBox().move(0,1.0,0),true)
                 && hero.level().noBlockCollision(hero,hero.getBoundingBox().move(delta),true)) {
             var yaw=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
-            hero.motion().submitNavigation(new MoveInput(1,0,true,false,false),yaw,now);
+            MatchControl.motion(hero).submitNavigation(new MoveInput(1,0,true,false,false),yaw,now);
         } else SkyRouteAI.steer(hero,step,now);
         return true;
     }

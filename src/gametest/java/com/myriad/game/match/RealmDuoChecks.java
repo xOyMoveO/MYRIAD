@@ -9,6 +9,7 @@ import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.ai.MatchControl;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.realm.SkyGarden;
 import com.myriad.game.realm.SkyCity;
@@ -46,6 +47,8 @@ final class RealmDuoChecks {
     private UUID lockedMatch;
     private boolean ferry,chart,skyline,aperture;
     private float originalHp;
+    private boolean control;
+    private int controlledTicks,controlledActions;
     private SkyCity city;
     private WhaleSea sea;
     private int pressure;
@@ -81,6 +84,10 @@ final class RealmDuoChecks {
         @Override public void tick(Frame frame) {
             scene.tick(new Frame(frame.site(),frame.tick()+(sea!=null ? 5900 : aperture ? 6000 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
             for (var p:humans) if (frame.presses().contains(p.getUUID())) {
+                if (control && MatchControl.taken(p.getUUID())) {
+                    controlledActions++;
+                    continue;
+                }
                 int count=inputs.merge(p.getUUID(),1,Integer::sum);
                 Myriad.LOGGER.info("[realm-duo] player={} count={} tick={} command={} feet={}",
                         p.getGameProfile().name(),count,frame.tick(),frame.issued().get(p.getUUID()),p.position());
@@ -106,6 +113,7 @@ final class RealmDuoChecks {
         try (var in=Files.newInputStream(root.resolve("server.properties"))) { settings.load(in); }
         check("127.0.0.1".equals(settings.getProperty("server-ip")) && server.getPlayerCount()==2
                 && server.isDedicatedServer(),"loopback pair only");
+        control=signal("control");
         chart=signal("chart");
         skyline=signal("skyline");
         ferry=signal("shuttle") || chart || skyline;
@@ -127,6 +135,7 @@ final class RealmDuoChecks {
                 specs.get(2),MatchSeat.Spec.ai(east,AiDifficulty.NORMAL,AiStatAssist.NONE,"chixiao"),
                 specs.get(4),specs.get(5));
         check(gm.startSeatedMatch(server,humans,specs),"start six seats");
+        if (control) MatchControl.begin(server,com.myriad.network.RoomProtocol.Bot.NORMAL,false,null);
         var ids=List.of("qingluo","hanze","luoxia","chixiao","rivet","tianxing");
         for(int i=0;i<6;i++) {
             var seat=AiMatchRuntime.seat(gm.queueCurrentPicker());
@@ -165,6 +174,10 @@ final class RealmDuoChecks {
                 trial=new RealmTrial(sea!=null?"whalesea":gates || aperture?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
                 gm.attachRealmTrial(trial);
                 Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
+            }
+            if (control) {
+                handoff(server);
+                return;
             }
             if (sea!=null) {
                 dive(server);
@@ -342,6 +355,59 @@ final class RealmDuoChecks {
             finished=true;
             Myriad.LOGGER.info("[realm-duo] PASS run={} anchors=9 participants=6 restored and saved",run);
         }
+    }
+
+    /** Use the real room takeover, including an offline avatar with the same UUID. */
+    private void handoff(MinecraftServer server) throws Exception {
+        var gm=GameManager.get();
+        var observer=humans.getLast();
+        var id=observer.getUUID();
+        if (round==0) {
+            place(observer,RealmMatchTrial.probeStart("convergence",trial.site(),false),90);
+            round++;
+        } else if (!dropped && signal("disconnect")) {
+            check(MatchControl.active() && !MatchControl.taken(id) && inputs.isEmpty(),"initial controller");
+            dropped=true;
+            Myriad.LOGGER.info("[realm-duo] disconnecting before room takeover tick={}",trial.tick());
+            observer.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall room takeover"));
+        } else if (dropped && !resumed) {
+            var next=server.getPlayerList().getPlayer(id);
+            if (next==null || next==observer) {
+                if (MatchControl.taken(id)) {
+                    check(gm.participantPlayer(id) instanceof AiHeroPlayer && gm.seat(id).isHuman(),
+                            "controlled avatar without changing public seat");
+                    controlledTicks++;
+                }
+                return;
+            }
+            check(covered(next) && controlledTicks>0 && MatchControl.driving(next) && inputs.isEmpty(),
+                    "expected active controller on rejoin");
+            resumed=true;
+            humans=List.of(humans.getFirst(),next);
+            Myriad.LOGGER.info("[realm-duo] resumed tick={} controlledSamples={} botActions={} feet={}",
+                    trial.tick(),controlledTicks,controlledActions,next.position());
+        } else if (resumed && round==1 && signal("returned")) {
+            check(covered(observer) && !MatchControl.driving(observer) && inputs.isEmpty(),"wake key leaked to scene");
+            place(observer,RealmMatchTrial.probeStart("convergence",trial.site(),false),90);
+            round++;
+            Myriad.LOGGER.info("[realm-duo] control returned with no extra player action tick={}",trial.tick());
+        } else if (round==2 && signal("finish")) {
+            check(covered(observer) && inputs.getOrDefault(id,0)==1 && observer.getY()>=106.9,
+                    "one fresh action after handoff");
+            gm.resetToLobby(server,true);
+            check(!MatchControl.active() && GameManager.realmTrial()==null && ground.restore()
+                    && server.saveEverything(true,true,true),"controller release");
+            ground.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=1 participants=6 restored and saved",run);
+        }
+    }
+
+    private boolean covered(ServerPlayer player) {
+        var gm=GameManager.get();
+        var seat=gm.seat(player.getUUID());
+        return seat!=null && seat.isHuman() && seat.matchId().equals(lockedMatch) && gm.trialSeats().size()==6
+                && gm.hasCurrentQueueSeat(player) && gm.participantPlayer(player.getUUID())==player;
     }
 
     private void dive(MinecraftServer server) throws Exception {

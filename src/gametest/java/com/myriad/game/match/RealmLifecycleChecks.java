@@ -2,7 +2,9 @@ package com.myriad.game.match;
 
 import com.myriad.Myriad;
 import com.myriad.game.GameManager;
-import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.ai.MatchControl;
+import com.myriad.network.RoomProtocol.Op;
+import com.myriad.network.RoomProtocol.RoomRequest;
 import com.myriad.game.realm.RealmClock;
 import com.myriad.game.realm.RealmPlan;
 import com.myriad.game.realm.RealmRun;
@@ -57,12 +59,8 @@ final class RealmLifecycleChecks {
         var p=s.player(0);
         var id=p.getUUID();
         try {
-            s.lobby(p,"join","");
-            s.lobby(s.player(1),"join","");
-            s.lobby(p,"propose","");
-            s.clock(level.getGameTime()+300);
-            QueueLobby.tick(s.server);
-            var order=s.pickOrder();
+            MatchRoomChecks.enter(s,java.util.List.of(p,s.player(1)));
+            var order=gm.queuePickOrder();
             var match=gm.seat(id).matchId();
             var run=RealmRun.open(file,match,terrain,427,true,allowed).orElseThrow();
             var plan=run.snapshot().plan();
@@ -70,7 +68,7 @@ final class RealmLifecycleChecks {
                     && run.view().visible().isEmpty(),"locked before picks");
             s.lobby(s.server.getPlayerList().getPlayer(order.getFirst()),"lock","tianxing");
             s.lobby(s.server.getPlayerList().getPlayer(order.getLast()),"lock","chixiao");
-            s.clock(level.getGameTime()+200);
+            s.clock(gm.queuePreparationDeadline());
             s.tick();
             s.check(gm.hasCurrentQueueSeat(p) && run.playing(gm.getMatchElapsedTicks(level.getGameTime()))
                     .orElseThrow()==OPEN,"opening time");
@@ -134,7 +132,49 @@ final class RealmLifecycleChecks {
             s.check(!trial.seated(id),"offline seat released");
             trial.tick(level,elapsed+11);
             s.check(trial.intents()==1 && !trial.seated(id),"no automatic takeover");
-            run.playing(elapsed+11);
+            // Begin and end a real room takeover without losing the actor, vehicle rules,
+            // award owner or wallet. The controller must never consume a prior operator's input.
+            p.setPos(helm);
+            p.setOnGround(true);
+            // The train keeps its twelve-tick per-seat cooldown even over logout.
+            for (int i=12;i<=24;i++) trial.tick(level,elapsed+i);
+            var beforeLease=frames[0];
+            s.check(MatchControl.active() && trial.hint(id).actionable(),"room controls "+MatchControl.active()+" current helm "+trial.hint(id));
+            s.receive(p,press(beforeLease));
+            long change=level.getGameTime()+1201;
+            s.clock(change);
+            s.check(MatchControl.allowAction(s.players.getLast()),"other seat remains active");
+            MatchControl.tick(s.server,change);
+            s.check(MatchControl.driving(p) && MatchControl.decisionSeat(id).isAi() && gm.seat(id).isHuman()
+                    && !MatchControl.driving(s.players.getLast()),"same human seat with temporary controller");
+            for (int i=25;i<=32;i++) {
+                p.setPos(helm);
+                trial.tick(level,elapsed+i);
+            }
+            s.check(trial.intents()==1 && !trial.seated(id),"old action survived takeover");
+            var controlled=frames[0];
+            s.check(controlled.scope().view()!=beforeLease.scope().view() && trial.hint(id).actionable(),
+                    "new view during takeover");
+            s.receive(p,press(controlled));
+            trial.tick(level,elapsed+33);
+            s.check(trial.intents()==1 && !trial.seated(id),"raw input while taken");
+            var epoch=MatchControl.view(id).epoch();
+            s.receive(p,new RoomRequest(0,0,epoch,Op.LOADED,0,0,""));
+            s.receive(p,new RoomRequest(0,0,epoch,Op.WAKE,0,0,""));
+            s.check(!MatchControl.driving(p) && MatchControl.decisionSeat(id).isHuman()
+                    && gm.seat(id).matchId().equals(match),"handback to original seat");
+            for (int i=34;i<=40;i++) trial.tick(level,elapsed+i);
+            var restored=frames[0];
+            s.receive(p,press(controlled));
+            trial.tick(level,elapsed+41);
+            s.check(trial.intents()==1 && !trial.seated(id) && restored.scope().view()!=controlled.scope().view(),
+                    "no pre-wake replay");
+            s.receive(p,press(restored));
+            trial.tick(level,elapsed+42);
+            s.check(trial.intents()==2 && trial.seated(id) && !run.award(receipt),
+                    "fresh input after wake, no duplicated receipt");
+            Myriad.LOGGER.info("[realm-handoff] cherry={} room: 1201 idle ticks, old offers revoked twice, one fresh input",cherry);
+            run.playing(elapsed+42);
             run.freeze(true);
             gm.attachRealmTrial(null);
             s.check(!run.award(new RealmRun.Receipt("late",2,id)) && run.playing(14400).isEmpty(),"frozen");

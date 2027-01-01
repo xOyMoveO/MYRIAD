@@ -29,6 +29,16 @@ MYRIAD_BUILD_LANG=zh_cn MYRIAD_SKILL_READABILITY_CAPTURE=1 python tools/mcpfabri
 MYRIAD_BUILD_LANG=en_us MYRIAD_SKILL_READABILITY_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke
 ```
 
+## 对局房间与控制权
+
+对照[房间规范](../design/match-rooms.md)分开记录以下结果。服务器专项使用独立的合成世界，每次只运行一个过滤器，并检查 XML 用例名和实际断言。
+
+- `myriad:ai_lobby_arbitration` 和 `myriad:match_rooms` 走真实房间接收器。覆盖不同模式竞争、席位请求过期与撤回、准备、逐席倍率、轮选、恢复等待、交还和战报分项。用 `myriad:match_assists`、`myriad:early_remake` 复核助攻和无责重开。
+- `myriad:duel_lobby`、`myriad:match_spectators` 和 `myriad:ai_foundation` 分别核对观战许可、跟随、自由视角与计分板隔离。专服跨进程恢复按[合成地图复现](../fabric/arena-fixture.md)执行。
+- 双端分别按 H 建房、加入和准备。申请调位后双方先返回、再从大厅进房，核对剩余秒数、撤回和过期后的迟到同意。重新申请并同意，核对阵营与准备。拖动带点名与独立倍率的 AI，复核两端状态。满房点击填充仍应看到覆盖确认。
+- 开始后测试让位、最后一位限制、补选与超时。过开局缺员窗口后，分别在界枢和战场停止操作，核对预警、接管、恢复输入被消费及第二次按键生效。掉线超过 5 秒后重连，核对同一角色和进度。增加第三名观众核对视野、最后离场与提前终止。
+- 人工核对双地图、局域网和托管环境下的整局体验、键盘顺序、窄窗口、多语言、减弱动效、误判及操作手感。单张静帧不能证明动态效果。
+
 ## 清野与回线的实图证据
 
 需要核对实图行为时，由获授权的测试者按照[双桥版实图复验](cherry-frontline.md#自动复验)单独运行导入版 `ai_frontline`。按源码提交和运行编号分别保留两版的完整标准输出、错误输出及 XML，失败局也要保留。确认日志里出现 `[ai-map]`，只有 `synthetic decisions only` 的记录不能参与实图对照。
@@ -44,7 +54,7 @@ MYRIAD_BUILD_LANG=en_us MYRIAD_SKILL_READABILITY_CAPTURE=1 python tools/mcpfabri
 | 入口 | 覆盖内容 |
 | --- | --- |
 | `myriad:duel_series` | 赛制、计时、精度、预算、构筑、战报与网络往返 |
-| `myriad:duel_lobby` | 三个模拟连接的匹配、约战、镜像盲选、观战授权、投降与再战 |
+| `myriad:duel_lobby` | 三个模拟连接的统一房间、退役入口拒绝、镜像盲选、观战授权、投降、再战与双 AI 展示局 |
 | `myriad:duel_arena` | 空白场地建图、拒绝覆盖、短墙和柱顶、草丛与场地复核 |
 | `myriad:duel_combat` | 双生与青萝、星环、局部暂停、在途弹体、清场 |
 | `myriad:duel_pursuit` | 普通焚诀对站桩落霞，记录换边、绕墙、首次视野、首次命中和自然终局 |

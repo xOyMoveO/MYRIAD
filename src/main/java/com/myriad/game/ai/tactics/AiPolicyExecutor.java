@@ -1,5 +1,7 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
@@ -13,7 +15,6 @@ import com.myriad.combat.MagicBullet;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
@@ -82,12 +83,12 @@ final class AiPolicyExecutor {
         selection.reset();
     }
 
-    private static boolean busy(AiHeroPlayer player) {
+    private static boolean busy(ServerPlayer player) {
         return SkillChargeSystem.active(player) || AbilityRuntime.channeling(player)
                 || !AbilityRuntime.preparingSkill(player).isEmpty();
     }
 
-    UUID lockedTarget(AiHeroPlayer player) {
+    UUID lockedTarget(ServerPlayer player) {
         if (held != null && !selection.active() && !busy(player)) clearHold();
         return heldTarget;
     }
@@ -102,7 +103,7 @@ final class AiPolicyExecutor {
                 && (current.farm() == null || current.farm().kind() != AiFarmTarget.Kind.STRUCTURE);
     }
 
-    AimAndMoveOverride prepare(AiHeroPlayer player, PlayerData data, AiObservation obs, AiReactionBuffer memory,
+    AimAndMoveOverride prepare(ServerPlayer player, PlayerData data, AiObservation obs, AiReactionBuffer memory,
             AiMicroEngine.Decision micro, long now, TrackedEnemy focus, boolean retreat,
             boolean commit, AiMacroPlanner.Directive directive, boolean allowPressure, String raidSite, boolean securing) {
         pressuring = false;
@@ -223,7 +224,7 @@ final class AiPolicyExecutor {
     /** A single decision can check a slot many times or none at all while travelling.
      * Resolve just the requested slots, sharing one defensive copy of this frame's ranks. */
     private final class Readiness implements IntPredicate {
-        private final AiHeroPlayer player;
+        private final ServerPlayer player;
         private final PlayerData data;
         private final AiObservation obs;
         private final long now;
@@ -231,7 +232,7 @@ final class AiPolicyExecutor {
         private Map<String, Integer> ranks;
         private int checked, ready, recasts;
 
-        Readiness(AiHeroPlayer player, PlayerData data, AiObservation obs, long now, int gap) {
+        Readiness(ServerPlayer player, PlayerData data, AiObservation obs, long now, int gap) {
             this.player = player;
             this.data = data;
             this.obs = obs;
@@ -276,7 +277,7 @@ final class AiPolicyExecutor {
         }
     }
 
-    void act(AiHeroPlayer player, AiActionGateway actions, long now) {
+    void act(ServerPlayer player, AiActionGateway actions, long now) {
         Context c = current;
         current = null;
         if (c == null || c.player() != player || c.now() != now) return;
@@ -329,7 +330,7 @@ final class AiPolicyExecutor {
         }
     }
 
-    private static boolean directionReady(AiHeroPlayer player, Plan plan) {
+    private static boolean directionReady(ServerPlayer player, Plan plan) {
         var keys = player.getLastClientInput();
         if (!keys.forward() && !keys.backward() && !keys.left() && !keys.right()) return true;
         var move = plan.moveOverride();
@@ -360,7 +361,7 @@ final class AiPolicyExecutor {
     }
 
     private void basic(Context c, AiActionGateway actions) {
-        AiHeroPlayer p = c.player();
+        ServerPlayer p = c.player();
         if (c.now() < basicRetry || !c.target() || c.obs().self().stunned() || busy(p)
                 || p.isUsingItem() || !BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))) return;
         double margin = c.farm() == null || hero == CharacterType.JIE ? 0 : switch (c.farm().kind()) {

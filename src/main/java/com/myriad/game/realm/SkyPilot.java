@@ -1,6 +1,6 @@
 package com.myriad.game.realm;
 
-import com.myriad.game.ai.AiHeroPlayer;
+import net.minecraft.server.level.ServerPlayer;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.network.payload.SkyBattlePayload;
@@ -68,7 +68,7 @@ public final class SkyPilot {
         };
     }
 
-    public boolean tick(AiHeroPlayer hero,SkyBattlePayload frame,long now) {
+    public boolean tick(ServerPlayer hero,SkyBattlePayload frame,long now) {
         if (frame==null || frame.phase()==Phase.SEALED || frame.phase()==Phase.FINISHED) return false;
         if (frame.cherry() && route.clearStairFoot(hero,now)) return true;
         if (!route.onSpan() && hero.getY()<86 && (frame.phase()==Phase.SPENT
@@ -83,12 +83,12 @@ public final class SkyPilot {
         }
     }
 
-    private static void press(AiHeroPlayer hero,SkyBattlePayload frame,Action action) {
+    private static void press(ServerPlayer hero,SkyBattlePayload frame,Action action) {
         if (action!=Action.NONE && action==frame.action())
             SkyBattle.request(hero,new SkyAction(frame.session(),frame.tick(),action));
     }
 
-    private boolean guide(AiHeroPlayer hero,SkyBattlePayload frame,AiObservation view,long now) {
+    private boolean guide(ServerPlayer hero,SkyBattlePayload frame,AiObservation view,long now) {
         var map=layout(frame.cherry());
         var feet=hero.position();
         if (frame.action()==Action.EXIT || frame.action()==Action.DESCEND) {

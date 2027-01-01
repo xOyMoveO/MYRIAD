@@ -6,7 +6,11 @@ package com.myriad.game.ai;
  *
  * <p>Human seats are strictly forbidden from carrying non-default assist values.
  */
-public record AiStatAssist(int damagePercent, int tankinessPercent, int incomePercent) {
+public record AiStatAssist(int damagePercent, int tankinessPercent, int incomePercent, int xpPercent) {
+    public AiStatAssist(int damagePercent, int tankinessPercent, int incomePercent) {
+        this(damagePercent,tankinessPercent,incomePercent,incomePercent);
+    }
+
     public static final int MIN_PERCENT = 50;
     public static final int MAX_PERCENT = 200;
     public static final int STEP_PERCENT = 5;
@@ -25,7 +29,7 @@ public record AiStatAssist(int damagePercent, int tankinessPercent, int incomePe
     }
 
     public AiStatAssist {
-        if (!isValidPercent(damagePercent) || !isValidPercent(tankinessPercent) || !isValidPercent(incomePercent)) {
+        if (!isValidPercent(damagePercent) || !isValidPercent(tankinessPercent) || !isValidPercent(incomePercent) || !isValidPercent(xpPercent)) {
             throw new IllegalArgumentException("AI stat assist must be within [50, 200] in steps of 5: "
                     + damagePercent + "/" + tankinessPercent + "/" + incomePercent);
         }
@@ -86,7 +90,7 @@ public record AiStatAssist(int damagePercent, int tankinessPercent, int incomePe
     public boolean isDefault() {
         return damagePercent == DEFAULT_PERCENT
                 && tankinessPercent == DEFAULT_PERCENT
-                && incomePercent == DEFAULT_PERCENT;
+                && incomePercent == DEFAULT_PERCENT && xpPercent == DEFAULT_PERCENT;
     }
 
     /** Applies outgoing damage scaling once; 100% returns the exact original float. */
@@ -108,7 +112,11 @@ public record AiStatAssist(int damagePercent, int tankinessPercent, int incomePe
         return (float) (damage / (tankinessPercent / 100.0));
     }
 
-    /** Applies gold/XP income scaling once for this seat only; 100% returns the exact original integer. */
+    public int scaleXp(int amount) {
+        return amount <= 0 ? amount : (int)Math.min(Integer.MAX_VALUE, Math.round(amount * (xpPercent / 100.0)));
+    }
+
+    /** Applies gold income scaling once for this seat only; 100% returns the exact original integer. */
     public int scaleIncome(int amount) {
         if (incomePercent == DEFAULT_PERCENT || amount <= 0) {
             return amount;

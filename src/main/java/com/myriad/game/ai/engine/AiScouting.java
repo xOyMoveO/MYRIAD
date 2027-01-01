@@ -1,9 +1,10 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.tactics.AiProgressionManager;
@@ -28,7 +29,7 @@ final class AiScouting {
         life = 0;
     }
 
-    boolean tick(AiHeroPlayer player, AiObservation obs, AiReactionBuffer memory,
+    boolean tick(ServerPlayer player, AiObservation obs, AiReactionBuffer memory,
                  AiMicroEngine.Decision intent, AiNavigator nav, AiMotionController motion,
                  AiActionGateway actions, boolean urgent, long now) {
         var self = obs.self();
@@ -115,7 +116,7 @@ final class AiScouting {
         return false;
     }
 
-    private static void face(AiHeroPlayer player, AiMotionController motion, Vec3 at, AiReactionBuffer memory, long now) {
+    private static void face(ServerPlayer player, AiMotionController motion, Vec3 at, AiReactionBuffer memory, long now) {
         var aim = AiTacticalBrain.directAimAngles(player.getEyePosition(), at);
         motion.submitAim(aim.yaw(), aim.pitch(), memory.profile().maxTurnDegPerTick(), now);
     }
@@ -133,7 +134,7 @@ final class AiScouting {
         return best;
     }
 
-    private static Vec3 wardPoint(AiHeroPlayer player, AiObservation obs, Vec3 lastSeen) {
+    private static Vec3 wardPoint(ServerPlayer player, AiObservation obs, Vec3 lastSeen) {
         Vec3 here = obs.self().pos();
         Vec3 best = null;
         double score = Double.POSITIVE_INFINITY;
@@ -191,7 +192,7 @@ final class AiScouting {
         return false;
     }
 
-    private static Vec3 grounded(AiHeroPlayer player, AiObservation obs, VisionSystem.BrushInfo brush, Vec3 floor) {
+    private static Vec3 grounded(ServerPlayer player, AiObservation obs, VisionSystem.BrushInfo brush, Vec3 floor) {
         if (clear(player, obs, floor)) return floor;
         // The near edge can be in range even if the middle is occluded or too far.
         // Bound the search by cast range, including for custom map-sized volumes.
@@ -209,7 +210,7 @@ final class AiScouting {
         return best;
     }
 
-    private static boolean clear(AiHeroPlayer player, AiObservation obs, Vec3 point) {
+    private static boolean clear(ServerPlayer player, AiObservation obs, Vec3 point) {
         Vec3 eye = obs.self().eyePos();
         if (eye.distanceToSqr(point) > AIM_RANGE * AIM_RANGE || obs.nearDanger(point, 1)
                 || !VisionSystem.clearSight(player.level(), eye, point.add(0, .01, 0))) return false;

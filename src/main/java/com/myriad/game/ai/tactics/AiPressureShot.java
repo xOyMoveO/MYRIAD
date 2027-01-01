@@ -1,7 +1,8 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.game.GameManager;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.ai.engine.AiMicroEngine;
@@ -38,7 +39,7 @@ final class AiPressureShot {
     }
 
     /** A live sight check may veto the delayed choice. Never use live coordinates to aim. */
-    static boolean canRelease(AiHeroPlayer player, UUID targetId) {
+    static boolean canRelease(ServerPlayer player, UUID targetId) {
         if (player.isInvisible() || player.hasEffect(MobEffects.INVISIBILITY)
                 || VisionSystem.brushAt(player.position()) != null) return false;
         var target = AiMatchRuntime.resolveHero(player.level().getServer(), targetId);
@@ -50,7 +51,7 @@ final class AiPressureShot {
         return ally != null && enemy != null && ally != enemy;
     }
 
-    void fired(AiHeroPlayer player, long now) {
+    void fired(ServerPlayer player, long now) {
         AiMatchTelemetry.recordPressureShot(player.getUUID());
         nextShot = now + INTERVAL;
     }

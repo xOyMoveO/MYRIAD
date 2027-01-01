@@ -92,7 +92,7 @@ public final class SkyBattle {
         battle.pending.putIfAbsent(id,req);
     }
 
-    public boolean guide(com.myriad.game.ai.AiHeroPlayer player,long now) {
+    public boolean guide(ServerPlayer player,long now) {
         if (!guideEnabled || GameManager.skyBattle()!=this || !CloudforgeEvents.canAct(player)) return false;
         var id=player.getUUID();
         var frame=frames.get(id);
@@ -115,6 +115,13 @@ public final class SkyBattle {
 
     public float fallDamage(ServerPlayer victim,float incoming) {
         return victim.level()==arena ? descent.amount(victim,tick,incoming) : incoming;
+    }
+
+    public void handoff(ServerPlayer player) {
+        if (GameManager.skyBattle()!=this) return;
+        interrupt(player);
+        pilots.remove(player.getUUID());
+        RealmWire.clear(player,session,Math.max(0,tick));
     }
 
     public void disconnect(ServerPlayer player) {

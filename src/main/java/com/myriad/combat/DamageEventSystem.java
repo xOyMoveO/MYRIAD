@@ -176,7 +176,7 @@ public final class DamageEventSystem {
         LifestealSystem.onActualDamage(attacker, target, actualDamage, pending.type(), pending.skill());
         notifyHit(attacker, result, pending);
         com.myriad.character.SkillPresentation.hit(attacker, target, pending.crit());
-        if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage);
+        if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage, event.getSource().getDirectEntity());
         com.myriad.game.MatchReport.damage(attacker, victim == null ? target : victim, actualDamage, pending.skill());
         if (event.visibleTarget != null) sendActualDamageFloat(attacker, target, pending, actualDamage);
     }
@@ -465,7 +465,7 @@ public final class DamageEventSystem {
         // AI 数值辅助（伤害输出与坦度承伤换算）：在常规攻防结算后、护盾吸收前单次生效，不改动真人或机制规则。
         if (event.getAmount() > 0.0f) {
             float assisted = com.myriad.game.ai.AiMatchRuntime.applyCombatAssist(
-                    event.getSource().getEntity(), entity, event.getAmount());
+                    event.getSource().getEntity(), event.getSource().getDirectEntity(), entity, event.getAmount());
             if (assisted != event.getAmount()) {
                 event.setAmount(assisted);
             }

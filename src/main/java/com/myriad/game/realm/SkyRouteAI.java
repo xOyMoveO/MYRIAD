@@ -1,8 +1,8 @@
 package com.myriad.game.realm;
 
 import com.myriad.game.Faction;
-import com.myriad.game.ai.AiHeroPlayer;
-import com.myriad.game.ai.AiMatchRuntime;
+import net.minecraft.server.level.ServerPlayer;
+import com.myriad.game.ai.MatchControl;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
 import com.myriad.game.ai.engine.AiNavigator;
@@ -102,7 +102,7 @@ public final class SkyRouteAI {
 
     /** On Cherry a raised stair and a walkable ground cell share an X/Z column. A hero
      * retreating underneath the stair must step sideways before rejoining lane navigation. */
-    public boolean clearStairFoot(AiHeroPlayer hero,long now) {
+    public boolean clearStairFoot(ServerPlayer hero,long now) {
         var feet=hero.position();
         if (detour!=null && detourUntil>=now && detour.distanceToSqr(feet)>.4 && feet.y<82) {
             steer(hero,detour,now);
@@ -153,23 +153,28 @@ public final class SkyRouteAI {
 
     public boolean onSpan() { return onSpan; }
 
-    public void ground(AiHeroPlayer hero,AiObservation view,Vec3 goal,long now) {
-        boolean plan=AiSchedulerBudget.tryConsumePlanningBudget(hero.seatIndex(),now);
+    private static int index(ServerPlayer hero) {
+        if (hero instanceof com.myriad.game.ai.AiHeroPlayer ai) return ai.seatIndex();
+        return MatchControl.decisionSeat(hero.getUUID()).seatIndex();
+    }
+
+    public void ground(ServerPlayer hero,AiObservation view,Vec3 goal,long now) {
+        boolean plan=AiSchedulerBudget.tryConsumePlanningBudget(index(hero),now);
         var input=ground.step(hero.level(),hero,view,goal,true,plan,now);
-        hero.motion().submitNavigation(input.move(),hero.getYRot(),now);
+        MatchControl.motion(hero).submitNavigation(input.move(),hero.getYRot(),now);
         turn(hero,input.desiredYaw(),now);
     }
 
-    private static void turn(AiHeroPlayer hero,float yaw,long now) {
-        var seat=AiMatchRuntime.seat(hero.getUUID());
+    private static void turn(ServerPlayer hero,float yaw,long now) {
+        var seat=MatchControl.decisionSeat(hero.getUUID());
         if (seat==null) return;
         var profile=AiReactionBuffer.DifficultyProfile.of(seat.difficulty());
-        hero.motion().submitAim(yaw,0,profile.maxTurnDegPerTick(),now);
+        MatchControl.motion(hero).submitAim(yaw,0,profile.maxTurnDegPerTick(),now);
     }
 
     /** Return false on the ground if ordinary tactics should resume. Never take a direct line
      * from under a bridge to a point above it or steer over an uncommitted column. */
-    public boolean travel(AiHeroPlayer hero,AiObservation view,boolean cherry,boolean up,int slot,long now) {
+    public boolean travel(ServerPlayer hero,AiObservation view,boolean cherry,boolean up,int slot,long now) {
         var feet=hero.position();
         var paths=trialPaths!=null ? trialPaths : cherry ? GARDEN : CITY;
         int side=view.self().faction()==Faction.GUARDIAN ? -1 : 1;
@@ -183,7 +188,7 @@ public final class SkyRouteAI {
                 path=null;
                 return false;
             }
-            if (path==null || now%16==hero.seatIndex()
+            if (path==null || now%16==index(hero)
                     && !path.clear(hero.level(),0,path.steps.size()-1)) {
                 path=entrance(hero,view,paths,side,slot);
                 if (path==null) {
@@ -209,7 +214,7 @@ public final class SkyRouteAI {
         if (blockedDirection!=null) {
             if (blockedDirection!=up) blockedDirection=null;
             else {
-                if (now%8==hero.seatIndex()) {
+                if (now%8==index(hero)) {
                     Path alternative=join(hero,paths,side,up);
                     if (alternative!=null) {
                         path=alternative;
@@ -226,7 +231,7 @@ public final class SkyRouteAI {
                 // Backtrack to the last junction. Do not try the failed edge again until
                 // there is a supported route from this side of the break.
                 replacement=join(hero,paths,side,!up);
-                if (replacement==null) return hero.motion().submitMove(MoveInput.NONE,now);
+                if (replacement==null) return MatchControl.motion(hero).submitMove(MoveInput.NONE,now);
                 blockedDirection=up;
                 up=!up;
             }
@@ -244,7 +249,7 @@ public final class SkyRouteAI {
         return true;
     }
 
-    private static Path entrance(AiHeroPlayer hero,AiObservation view,List<Path> paths,int side,int slot) {
+    private static Path entrance(ServerPlayer hero,AiObservation view,List<Path> paths,int side,int slot) {
         var grid=AiArenaNavGrid.active();
         Path best=null;
         double cost=Double.MAX_VALUE;
@@ -258,7 +263,7 @@ public final class SkyRouteAI {
         return best;
     }
 
-    private Path join(AiHeroPlayer hero,List<Path> paths,int side,boolean up) {
+    private Path join(ServerPlayer hero,List<Path> paths,int side,boolean up) {
         var feet=hero.position();
         Path best=null;
         double cost=Double.MAX_VALUE;
@@ -274,11 +279,11 @@ public final class SkyRouteAI {
         return best;
     }
 
-    public static void steer(AiHeroPlayer hero,Vec3 goal,long now) {
+    public static void steer(ServerPlayer hero,Vec3 goal,long now) {
         var d=goal.subtract(hero.position());
         float speed=(float)Math.min(1,d.horizontalDistance()*.8);
         float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
         if (speed>=.16) turn(hero,yaw,now);
-        hero.motion().submitNavigation(new MoveInput(speed<.16?0:speed,0,false,false,false),yaw,now);
+        MatchControl.motion(hero).submitNavigation(new MoveInput(speed<.16?0:speed,0,false,false,false),yaw,now);
     }
 }

@@ -143,10 +143,20 @@ public final class RealmTrial {
         view.tickets.clear();
     }
 
-    public boolean guide(AiHeroPlayer player, long now) {
+    public boolean guide(ServerPlayer player, long now) {
         if (closed || GameManager.realmTrial() != this || !live(player) || !CloudforgeEvents.canAct(player))
             return false;
         return pilots.computeIfAbsent(player.getUUID(), id -> new TrialPilot()).tick(player, this, now);
+    }
+
+    /** Invalidate both pending directions without treating control transfer as a logout.
+     * A crew seat and a live sub-arena visit still belong to this body. */
+    public void handoff(ServerPlayer player) {
+        var id=player.getUUID();
+        if (closed || !roster.containsKey(id)) return;
+        interrupt(player);
+        pilots.remove(id);
+        RealmWire.clear(player,site.session(),Math.max(0,tick));
     }
 
     public void disconnect(ServerPlayer player) {
@@ -229,8 +239,9 @@ public final class RealmTrial {
         changed|=!java.util.Objects.equals(view.window,window);
         view.window=window;
         view.hint = next;
-        if (human && !changed && tick % (window==null?FRAME_INTERVAL:2) != 0) return;
-        if (human) RealmWire.publish(view.player, site.session(), tick, next, scene.water(view.player),window);
+        boolean send=changed || tick % (window==null?FRAME_INTERVAL:2) == 0;
+        if (human && !send && !com.myriad.game.ai.MatchControl.driving(view.player)) return;
+        if (human && send) RealmWire.publish(view.player,site.session(),tick,next,scene.water(view.player),window);
         if (usable(next)) {
             while (!view.tickets.isEmpty() && view.tickets.getFirst() < tick - MAX_AGE) view.tickets.removeFirst();
             view.tickets.addLast(tick);

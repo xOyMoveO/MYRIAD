@@ -50,6 +50,14 @@ public final class PolishSlider extends AbstractWidget {
         updateHint();
     }
 
+    private boolean inline;
+    /** Omit the duplicate hover label when the panel already labels both the track and its value. */
+    public PolishSlider inlineValue() {
+        inline=true;
+        if (!visual.hasDetail()) setTooltip(null);
+        return this;
+    }
+
     public int value() { return value; }
 
     public PolishSlider state(State state, Component reason) {
@@ -66,7 +74,7 @@ public final class PolishSlider extends AbstractWidget {
     private int trackWidth() { return Math.max(1, width - valueWidth - 2 * GAP); }
 
     private void updateHint() {
-        if (!visual.hasDetail()) setTooltip(Tooltip.create(message.copy().append(" ").append(display)));
+        if (!inline && !visual.hasDetail()) setTooltip(Tooltip.create(message.copy().append(" ").append(display)));
     }
 
     private void change(double raw, boolean keyboard) {

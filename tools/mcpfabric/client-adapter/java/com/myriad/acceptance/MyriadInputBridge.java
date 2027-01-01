@@ -193,6 +193,30 @@ public final class MyriadInputBridge implements ClientModInitializer {
             result.addProperty("inputRoute", "native_mouse_move");
             return result;
         }
+        if (kind.equals("drag")) {
+            var screen=mc.gui.screen();
+            if (!(screen instanceof com.myriad.client.gui.lobby.RoomScreen))
+                throw RpcException.badRequest("Drag requires a room screen");
+            var window=mc.getWindow();
+            double x=c.getDouble("x"),y=c.getDouble("y"),tx=c.getDouble("toX"),ty=c.getDouble("toY");
+            if (!(x>=0 && x<screen.width && y>=0 && y<screen.height && tx>=0 && tx<screen.width && ty>=0 && ty<screen.height))
+                throw RpcException.badRequest("Drag outside window");
+            var key=new Held(null,null,-1,InputConstants.MOUSE_BUTTON_LEFT,tick+1);
+            double sx=(double)window.getScreenWidth()/screen.width,sy=(double)window.getScreenHeight()/screen.height;
+            mc.mouseHandler.onMove(window.handle(),x*sx,y*sy,0,0);
+            mc.mouseHandler.handleAccumulatedMovement();
+            held.add(key);
+            try {
+                dispatch(key,InputConstants.PRESS);
+                for (int i=1;i<=6 && mc.gui.screen()==screen;i++) {
+                    mc.mouseHandler.onMove(window.handle(),(x+(tx-x)*i/6)*sx,(y+(ty-y)*i/6)*sy,(tx-x)*sx/6,(ty-y)*sy/6);
+                    mc.mouseHandler.handleAccumulatedMovement();
+                }
+            } finally { release(key); }
+            var result=state();
+            result.addProperty("inputRoute","native_room_drag");
+            return result;
+        }
         if (kind.equals("scroll")) {
             var screen = mc.gui.screen();
             if (screen == null) throw RpcException.badRequest("GUI scroll requires an open screen");
@@ -334,9 +358,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
         MatchObservation.append(mc, o);
         o.add("lobby", json.toJsonTree(com.myriad.client.LobbyClient.snapshot()));
         o.add("party", json.toJsonTree(com.myriad.client.LobbyClient.party()));
-        o.add("aiLobby", json.toJsonTree(com.myriad.client.LobbyClient.aiSnapshot()));
-        o.addProperty("aiInviteShown", com.myriad.client.gui.lobby.AiInvitation.shown());
-        o.addProperty("aiJoinRequests", com.myriad.client.gui.lobby.AiInvitation.submittedCount());
+        o.add("room",json.toJsonTree(com.myriad.client.gui.lobby.RoomClient.snapshot()));
         o.add("draft", json.toJsonTree(ClientDataHolder.pickState()));
         o.addProperty("phase", ClientDataHolder.phase().name());
         var map = MinimapClientState.snapshot();

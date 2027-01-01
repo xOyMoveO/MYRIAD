@@ -65,7 +65,7 @@ public final class Duels {
         }
         return List.copyOf(roles);
     }
-    public static long elapsedTicks() { return open() ? Math.max(0L, current.clock.duration) : -1L; }
+    public static long elapsedTicks() { return active() ? Math.max(0L, current.clock.duration) : -1L; }
     public static boolean fighting() { return active() && current.clock.fighting(); }
     public static boolean paused() { return active() && current.clock.paused(); }
     public static int elapsed() { return active() ? current.clock.elapsed : 0; }
@@ -84,7 +84,7 @@ public final class Duels {
         for (int i = 0; i < 2; i++) if (seats[i] != null && seats[i].id().equals(who)) return i;
         return -1;
     }
-    private boolean bot(int i) { return i == 1 && ticket.ai() != null; }
+    private boolean bot(int i) { return ticket.bot(i)!=null; }
     private boolean online(int i) {
         Seat s = seats[i];
         return s != null && (bot(i) || server.getPlayerList().getPlayer(s.id()) == s.player);
@@ -94,18 +94,15 @@ public final class Duels {
         var manager = GameManager.get();
         if (active() || manager == null || manager.getPhase() != GameManager.Phase.WAITING) return false;
         var duel = new Duels(server, ticket, open);
-        var first = server.getPlayerList().getPlayer(ticket.first());
-        var second = ticket.ai() == null ? server.getPlayerList().getPlayer(ticket.second()) : null;
-        if (first == null || ticket.ai() == null && (second == null || second == first)) return false;
         current = duel;
         try {
-            duel.seats[0] = new Seat(first);
             manager.beginDuel(server);
-            var ai = ticket.ai();
-            if (ai != null) second = DuelBots.create(server, ai.difficulty(), ai.damage(), ai.durability());
-            duel.seats[1] = new Seat(Objects.requireNonNull(second));
-            duel.seats[1].locked = ai != null;
-            for (int i = 0; i < 2; i++) {
+            var players=DuelBots.create(server,ticket);
+            for (int i=0;i<2;i++) {
+                duel.seats[i]=new Seat(Objects.requireNonNull(players[i]));
+                duel.seats[i].locked=duel.bot(i);
+            }
+            for (int i=0;i<2;i++) {
                 var p = duel.seats[i].player;
                 TrainingGround.leaveForMatch(p);
                 p.closeContainer();
@@ -163,19 +160,23 @@ public final class Duels {
 
     private void prepare() {
         if (clock.phase == Phase.PICK) {
-            if (seats[0].hero == null) seats[0].hero = randomHero();
-            if (bot(1)) {
-                var pick = ticket.ai().opponent();
-                seats[1].hero = pick.equals("mirror") ? seats[0].hero : CharacterType.byId(pick);
+            for (int i=0;i<2;i++) {
+                if (bot(i)) {
+                    String pin=ticket.bot(i).opponent();
+                    if (pin.equals("mirror")) continue;
+                    seats[i].hero=CharacterType.byId(pin);
+                }
+                if (seats[i].hero==null) seats[i].hero=randomHero();
             }
-            if (seats[1].hero == null) seats[1].hero = randomHero();
+            if (seats[0].hero==null) seats[0].hero=seats[1].hero==null?randomHero():seats[1].hero;
+            if (seats[1].hero==null) seats[1].hero=seats[0].hero;
             seats[0].locked = seats[1].locked = true;
         }
         clock.prepare();
         for (int i = 0; i < 2; i++) {
             reset(i);
             Seat seat = seats[i];
-            if (bot(i)) seat.build = DuelBots.prepare(seat.player, seat.hero, seats[0].hero);
+            if (bot(i)) seat.build = DuelBots.prepare(seat.player, seat.hero, seats[1-i].hero);
             if (seat.build == null) seat.build = DuelBuild.recommended(seat.hero);
         }
         MatchTeams.sync(server);
@@ -214,6 +215,7 @@ public final class Duels {
     }
 
     private void advance() {
+        if (bot(0) && bot(1) && viewers.isEmpty() && !clock.ended()) { close(true); return; }
         long revision = clock.revision;
         if (!clock.fighting()) {
             for (int i = 0; i < 2; i++) if (online(i)) DuelCombat.freeze(seats[i].player);
@@ -254,7 +256,7 @@ public final class Duels {
 
     private void fight() {
         clock.elapsed++;
-        if (bot(1) && !seats[1].dead) DuelBots.tick(seats[1].player);
+        for (int i=0;i<2;i++) if (bot(i) && !seats[i].dead) DuelBots.tick(seats[i].player);
         for (int i = 0; i < 2; i++) {
             var p = seats[i].player;
             if (!seats[i].dead) {
@@ -288,10 +290,11 @@ public final class Duels {
 
     private void freezeResult() {
         if (published) return;
+        if (bot(0) && bot(1)) { published=true; return; }
         var rows = new ArrayList<DuelReport.Seat>();
         for (int i = 0; i < 2; i++) {
             Seat s = seats[i];
-            var ai = bot(i) ? ticket.ai() : null;
+            var ai = ticket.bot(i);
             String diff = ai == null ? "" : List.of("easy","normal","hard").get(ai.difficulty());
             rows.add(new DuelReport.Seat(s.id(), s.name(), clock.phase == Phase.PICK ? "" : s.role(), clock.wins(i),
                     diff, ai == null ? 100 : ai.damage(), ai == null ? 100 : ai.durability()));
@@ -301,7 +304,7 @@ public final class Duels {
     }
 
     private boolean canSurrender() {
-        return !clock.ended() && !clock.paused() && (!bouts.isEmpty() || bot(1) && clock.phase == Phase.FIGHT);
+        return !clock.ended() && !clock.paused() && (!bouts.isEmpty() || (bot(0) || bot(1)) && clock.phase == Phase.FIGHT);
     }
 
     public static void handle(ServerPlayer p, DuelActionPayload input) {
@@ -402,13 +405,13 @@ public final class Duels {
                 DuelCombat.clear(s.player);
                 BaseRules.logout(s.player);
             }
-            if (bot(1) && seats[1] != null) DuelBots.remove(seats[1].player);
+            if (bot(0) || bot(1)) AiMatchRuntime.cleanup(server);
         } finally {
             current = null;
             DuelReport.clearStats();
             var gm = GameManager.get();
             gm.finishDuel();
-            if (published) DuelLobby.finished(ticket);
+
             for (int i = 0; i < 2; i++) {
                 if (bot(i) || seats[i] == null) continue;
                 if (!online(i)) { gm.deferDuelReset(seats[i].id()); continue; }
@@ -430,7 +433,7 @@ public final class Duels {
     }
 
     public static boolean watch(ServerPlayer p) {
-        if (!open() || !MatchSpectators.enterDuel(p)) return false;
+        if (!active() || !MatchSpectators.enterDuel(p)) return false;
         current.viewers.put(p.getUUID(), "stands");
         current.send(p);
         QueueLobby.sync(p);
@@ -458,7 +461,7 @@ public final class Duels {
 
     /** The vanilla spectator interface must not authorize an independent hidden or cross-level camera. */
     public static boolean mayFollow(ServerPlayer viewer, net.minecraft.world.entity.Entity target) {
-        if (!spectator(viewer.getUUID()) || !open() || paused() || !(target instanceof ServerPlayer hero)) return false;
+        if (!spectator(viewer.getUUID()) || !open() && !com.myriad.game.lobby.MatchRooms.admin(viewer) || paused() || !(target instanceof ServerPlayer hero)) return false;
         int seat = current.index(hero.getUUID());
         return seat >= 0 && current.seats[seat].player == hero
                 && (seat == 0 ? "left" : "right").equals(current.viewers.get(viewer.getUUID()))
@@ -506,7 +509,7 @@ public final class Duels {
         int seat = index(p.getUUID());
         boolean observer = seat < 0;
         int left = observer ? 0 : seat;
-        var ai = ticket.ai();
+        var ai = bot(0)?ticket.bot(0):ticket.ai();
         String build = observer || seats[left].build == null ? "" : seats[left].build.encode();
         String status = "";
         if (clock.phase == Phase.BREAK) {

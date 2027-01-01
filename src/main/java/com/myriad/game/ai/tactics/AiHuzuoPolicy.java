@@ -1,5 +1,7 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
@@ -7,7 +9,6 @@ import com.myriad.character.skills.huzuo.TwinControls;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.game.ai.engine.AiObservation;
@@ -47,7 +48,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         invited = null;
     }
 
-    @Override boolean needsFountain(AiHeroPlayer player, AiObservation obs) {
+    @Override boolean needsFountain(ServerPlayer player, AiObservation obs) {
         var t = TwinControls.read(player);
         // Forced takeover can leave the healthy body back near spawn, far from the mask.
         // The normal recovery route walks the final stretch or channels a safe recall.

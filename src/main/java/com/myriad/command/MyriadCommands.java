@@ -50,6 +50,7 @@ public final class MyriadCommands {
                 .then(MatchAdminCommands.buildTeamCommand())
                 .then(MatchAdminCommands.buildLobbyCommand())
                 .then(MatchAdminCommands.buildAiCommand())
+                .then(MatchAdminCommands.buildRoomCommand())
                 // 玩家与训练操作类
                 .then(PlayerActionCommands.buildJiarenCommand())
                 .then(PlayerActionCommands.buildCharCommand())

@@ -1,5 +1,9 @@
 package com.myriad.game.duel;
 
+import com.myriad.game.match.MatchRoomChecks;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.myriad.Myriad;
 import com.myriad.combat.CombatImpactFeedback;
 import com.myriad.combat.effect.ControlStatusSystem;
@@ -96,8 +100,7 @@ public final class DuelPursuitChecks {
     private void play() {
         send("refresh");
         suite.check(view != null && view.phase().equals("LOBBY"), "duel entry available");
-        send("ai:fenjue:1:100:100");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.duel(suite,human,null,"fenjue",false);
         match = Duels.matchId();
         suite.check(match != null && view.phase().equals("PICK") && view.rival().hero().isEmpty(),
                 "named challenge starts only after arbitration with private locks");
@@ -157,8 +160,7 @@ public final class DuelPursuitChecks {
         DuelReport.ack(human, match.toString());
         report = null;
         send("refresh");
-        send("ai:yunsheng:1:100:100");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.duel(suite,human,null,"yunsheng",false);
         match = Duels.matchId();
         suite.check(match != null, "Yunsheng duel starts");
         var ai = AiMatchRuntime.aiPlayers().getFirst();

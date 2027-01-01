@@ -106,9 +106,18 @@ public final class AbilityRuntime {
     }
     private static final class Source {
         final String skill;final boolean direct;final int cast;boolean confirmed;
-        Source(String skill,boolean direct,int cast){this.skill=skill;this.direct=direct;this.cast=cast;}
+        final UUID actor;
+        final boolean takeover;
+        Source(String skill,boolean direct,int cast,UUID actor,boolean takeover){
+            this.actor=actor;
+            this.takeover=takeover;
+            this.skill=skill;this.direct=direct;this.cast=cast;}
     }
     private static final ThreadLocal<Source> SOURCE=new ThreadLocal<>();
+    public static boolean sourceController(ServerPlayer actor,boolean fallback) {
+        var source=SOURCE.get();
+        return source!=null && source.actor.equals(actor.getUUID())?source.takeover:fallback;
+    }
     public static String sourceSkill(){var s=SOURCE.get();return s==null?"":s.skill;}
     public static boolean sourceDirect(){var s=SOURCE.get();return s==null||s.direct;}
     public static int sourceCast(){var s=SOURCE.get();return s==null?0:s.cast;}
@@ -853,6 +862,7 @@ public final class AbilityRuntime {
     public static final class Cast {
         public ServerPlayer player;public final PlayerData data;public final AbilitySkill skill;public final int rank;
         public final float totalPhysicalAttack, totalSpellPower, bonusPhysicalAttack, purchasedSpellPower;
+        private final boolean takeover;
         private final Owner owner;private int castToken;public Vec3 point;
         private float windupProgress;
         private Phase phase=Phase.REQUESTED;private boolean accepted,committed,parallel;private int windupToken;
@@ -911,6 +921,7 @@ public final class AbilityRuntime {
                 data.setBuff("g1_channel",0);SkillChargeSystem.clear(player);}
         }
         private Cast(ServerPlayer p,PlayerData data,AbilitySkill skill,Owner owner){this.player=p;this.data=data;this.skill=skill;this.owner=owner;
+            takeover=com.myriad.game.ai.MatchControl.driving(p);
             if (owner.liveCasts != null) owner.liveCasts.add(this);
             rank=Math.clamp(Math.max(1,data.skillLevel(skill.getId())),1,skill.maxRank());
             totalPhysicalAttack=(float)p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
@@ -967,7 +978,7 @@ public final class AbilityRuntime {
         }
         private boolean damage(LivingEntity target,float amount,DamageCalc.Kind kind,boolean direct,boolean rapid){
             if(amount<=0||!target.isAlive()||!SkillTargets.enemy(player,target))return false;
-            Source old=SOURCE.get(),receipt=new Source(skill.getId(),direct,castToken);SOURCE.set(receipt);
+            Source old=SOURCE.get(),receipt=new Source(skill.getId(),direct,castToken,player.getUUID(),takeover);SOURCE.set(receipt);
             try{if(rapid)DamageCalc.dealUncriticalSkillDamage(player,target,amount,kind,skill.slot()<0?4:skill.slot());
                 else DamageCalc.dealSkillDamage(player,target,amount,kind,skill.slot());
                 return receipt.confirmed;

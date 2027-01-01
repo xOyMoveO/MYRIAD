@@ -26,7 +26,7 @@ public final class PartyLobby {
     private record Invitation(UUID leader, long token, long expiry) {}
     private static final class Party {
         final LinkedHashSet<UUID> members = new LinkedHashSet<>();
-        final Set<UUID> ready = new HashSet<>();
+
         UUID leader;
         Party(UUID leader) { this.leader = leader; members.add(leader); }
     }
@@ -87,7 +87,7 @@ public final class PartyLobby {
         for (var member : party.members) {
             var player = server.getPlayerList().getPlayer(member);
             if (player != null) rows.add(new Member(member, player.getGameProfile().name(),
-                    displays.getOrDefault(member, ""), party.leader.equals(member), party.ready.contains(member)));
+                    displays.getOrDefault(member, ""), party.leader.equals(member), false));
         }
         return List.copyOf(rows);
     }
@@ -103,7 +103,7 @@ public final class PartyLobby {
         var party = parties.remove(id);
         if (party != null) {
             party.members.remove(id);
-            party.ready.remove(id);
+
             if (party.members.size() < 2) party.members.forEach(parties::remove);
             else if (party.leader.equals(id)) party.leader = party.members.getFirst();
             changed(party);
@@ -114,9 +114,7 @@ public final class PartyLobby {
 
     private static boolean eligible(ServerPlayer p) {
         return p != null && ModState.isActiveFor(p) && !(p instanceof com.myriad.game.ai.AiHeroPlayer)
-                && !GameManager.get().isParticipant(p.getUUID()) && !QueueLobby.queued(p.getUUID())
-                && !DuelLobby.reserved(p.getUUID())
-                && !AiLobbyManager.isInActiveInvite(p.getUUID());
+                && !GameManager.get().isParticipant(p.getUUID());
     }
     static LobbyPeople page(ServerPlayer viewer, long request, int page) {
         var id=viewer.getUUID();
@@ -192,15 +190,10 @@ public final class PartyLobby {
                 cooldowns.remove(new Pair(from,id));
                 joined.members.add(id);
                 if (joined.members.size()>=capacity) invitations.values().removeIf(i->i.leader.equals(from));
-                joined.ready.clear();
+
                 parties.put(from, joined);
                 parties.put(id, joined);
                 changed(joined);
-            }
-            case "party_ready" -> {
-                if (group == null || leader) return false;
-                if ("on".equals(value)) group.ready.add(id); else group.ready.remove(id);
-                changed(group);
             }
             case "party_disband" -> {
                 if (group==null || !leader) return false;
@@ -216,7 +209,7 @@ public final class PartyLobby {
                 if ("party_kick".equals(request.action())) leave(to);
                 else {
                     group.leader = to;
-                    group.ready.clear();
+
                     invitations.values().removeIf(i -> i.leader.equals(id));
                     changed(group);
                 }
@@ -227,29 +220,13 @@ public final class PartyLobby {
         return true;
     }
 
-    static List<ServerPlayer> submission(ServerPlayer actor) {
-        var id = actor.getUUID();
-        var party = parties.get(id);
-        if (party == null) return List.of(actor);
-        var server = actor.level().getServer();
-        if (!party.leader.equals(id) || party.members.size() > MatchArena.active().teamSize) return List.of();
-        var players = new ArrayList<ServerPlayer>();
-        for (var member : party.members) {
-            var player = server.getPlayerList().getPlayer(member);
-            if (!eligible(player) || !member.equals(id) && !party.ready.contains(member)) return List.of();
-            players.add(player);
-        }
-        return players;
+    static List<UUID> team(UUID leader) {
+        Party group = parties.get(leader);
+        return group == null ? List.of(leader) : leader.equals(group.leader) ? List.copyOf(group.members) : List.of();
     }
 
-    static void admitted(UUID id) {
-        var party = parties.get(id);
-        if (party != null) party.ready.clear();
-    }
-
-    static void enrolled(UUID id) {
-        invitations.remove(id);
-        invitations.values().removeIf(i -> i.leader.equals(id));
+    static boolean together(UUID a, UUID b) {
+        return a != null && b != null && parties.containsKey(a) && parties.get(a) == parties.get(b);
     }
 
     /**
