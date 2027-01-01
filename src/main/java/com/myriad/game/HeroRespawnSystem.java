@@ -243,6 +243,7 @@ public final class HeroRespawnSystem {
             player.resetFallDistance();
             data.setMana((float) player.getAttributeValue(ModAttributes.MAX_MANA));
             data.setBuff("hero_respawn", 0);
+            if(active)com.myriad.character.skills.keheng.KehengVisuals.transition(player,true);
         } else {
             data.setBuff("hero_respawn", (int) remaining);
             data.tickCooldowns();

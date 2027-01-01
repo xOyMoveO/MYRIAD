@@ -60,6 +60,7 @@ final class CombatHudRoleStatus {
 
     /** Role skill-slot overlays ordered alphabetically by character ID to minimize merge conflicts. */
     private static final Map<String, SlotOverlayDrawer> SLOT_OVERLAYS = Map.ofEntries(
+            Map.entry("keheng", CombatHudRoleStatus::kehengSlot),
             Map.entry("cendu", CombatHudRoleStatus::cenduSlot),
             Map.entry("fenjue", CombatHudRoleStatus::fenjueSlot),
             Map.entry("jie", CombatHudRoleStatus::jieSlot),
@@ -75,6 +76,20 @@ final class CombatHudRoleStatus {
     static void drawSlotOverlay(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
         var drawer = SLOT_OVERLAYS.get(ClientDataHolder.characterId());
         if (drawer != null) drawer.draw(gui, slot, x, y, size);
+    }
+
+    private static void kehengSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
+        if (slot.rank() <= 0 || !"keheng_cuopaibu".equals(slot.skill().getId())) return;
+        int charges = ClientDataHolder.syncedCounter("g1_keheng_charges");
+        int period = Math.max(1, ClientDataHolder.syncedCounter("g1_keheng_period"));
+        float progress = 1 - Math.clamp(ClientDataHolder.buffTicks("g1_keheng_recharge") / (float) period, 0, 1);
+        int width = (size - 5) / 2;
+        for (int i = 0; i < 2; i++) {
+            int left = x + 2 + i * (width + 1);
+            gui.fill(left, y + 2, left + width, y + 5, 0xEE102D38);
+            int pixels = i < charges ? width : i == charges ? Math.round(width * progress) : 0;
+            if (pixels > 0) gui.fill(left, y + 2, left + pixels, y + 5, i < charges ? CYAN : AMBER);
+        }
     }
 
     private static void cenduSlot(GuiGraphicsExtractor gui, CombatHudState.Slot slot, int x, int y, int size) {
@@ -625,14 +640,17 @@ final class CombatHudRoleStatus {
 
     private static List<Row> keheng(CombatHudState.Snapshot state) {
         var data = ClientDataHolder.get();
-        var buffs = ClientDataHolder.buffs();
         var rows = new ArrayList<Row>();
         int charges = ClientDataHolder.syncedCounter("g1_keheng_charges");
         int heal = ClientDataHolder.syncedCounter("g1_keheng_heal");
         if (data.skillLevels().getOrDefault("keheng_cuopaibu", 0) > 0)
             rows.add(new Row(label("keheng_charges", charges), CYAN, charges / 2F));
         if (heal > 0) rows.add(new Row(label("keheng_heal", heal), AMBER));
-        int field = buffs.getOrDefault("g1_keheng_field", 0);
+        int echo = ClientDataHolder.buffTicks("g1_keheng_echo");
+        int preview = ClientDataHolder.buffTicks("g1_keheng_foresight_cd");
+        if (echo > 0) rows.add(new Row(label("keheng_echo", secondsWithUnit(echo)), CYAN, echo / 12F));
+        if (preview > 0) rows.add(new Row(label("keheng_preview", secondsWithUnit(preview)), AMBER));
+        int field = ClientDataHolder.buffTicks("g1_keheng_field");
         if (field > 0) rows.add(new Row(label("keheng_field", secondsWithUnit(field)), AMBER, field / 40F));
         return rows;
     }

@@ -103,9 +103,13 @@ final class KehengVfxCapture {
             client.waitTicks(1);
             captureFrame(client, "fp-left-lunge", completed, frames);
 
-            client.waitTicks(20);
+            client.waitTicks(76);
             client.runOnClient(mc -> KehengView.inspect());
             client.waitTicks(43);
+            client.runOnClient(mc -> {
+                double phase=KehengView.inspectProgress(mc.player.tickCount);
+                if(phase<.45||phase>.65)throw new AssertionError("Inspect missed reconstruction "+phase);
+            });
             captureFrame(client,"fp-left-inspect",completed,frames);
             client.waitTicks(40);
             // Third-person spell geometry.
@@ -194,9 +198,9 @@ final class KehengVfxCapture {
                 p.connection.teleport(HOME.x, HOME.y, HOME.z, 0, 0);
                 SkillSystem.cast(p, 3);
             });
-            client.waitTicks(8);
+            client.waitTicks(5);
             captureThirdPerson(client, HOME.add(5.5, 4.0, -2.0), HOME.add(0, 1.2, 6.5), "tp-rb-start", completed, frames);
-            client.waitTicks(9);
+            client.waitTicks(11);
             captureThirdPerson(client, HOME.add(5.5, 4.0, -2.0), HOME.add(0, 1.2, 6.5), "tp-rb-field", completed, frames);
 
             int expected = frames.size();

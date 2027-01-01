@@ -5,7 +5,6 @@ import com.myriad.game.training.TrainingMode;
 import com.myriad.game.GameTestTicks;
 import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.*;
 import com.myriad.character.skills.keheng.*;
 import com.myriad.combat.*;
 import com.myriad.player.*;
@@ -87,7 +86,6 @@ public final class KehengChecks {
             GameTestTicks.addListener(listener);
         }catch(Throwable failure){cleanup.run();throw new IllegalStateException(failure);}
     }
-    /** The two new roles share actual field geometry and runtime consumers; no private Yike→Keheng coupling. */
 
     private static String order(int index){
         return new String[]{"RQEA","RQAE","RAQE","RWQEA","QEA","QAE","AQE","WQEA"}[index/2];
@@ -113,16 +111,7 @@ public final class KehengChecks {
     private static void hp(GameTestHelper h,Fixture f,float hp,String why){h.assertTrue(Math.abs(f.t.getHealth()-hp)<.12,why+"; actual="+f.t.getHealth()+" expected="+hp);}
     static void learn(Fixture f,int index,int rank){PlayerDataProvider.get(f.p).setSkillLevel(FirstGroupSkills.node("keheng",index).getId(),rank);}
     private static void point(Fixture f,double forward){f.p.setYRot(0);f.p.setXRot((float)Math.toDegrees(Math.atan2(f.p.getEyeHeight(),forward)));}
-    private static void wall(Fixture f,GameTestHelper h,int x,int y,int z){var pos=BlockPos.containing(f.origin).offset(x,y-1,z);f.blocks.putIfAbsent(pos,h.getLevel().getBlockState(pos));h.getLevel().setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());}
-    private static void cover(Fixture f,GameTestHelper h,net.minecraft.world.level.block.Block block){
-        var base=BlockPos.containing(f.origin).offset(0,0,4);
-        for(int x=-2;x<=2;x++)for(int y=0;y<3;y++){
-            var at=base.offset(x,y,0);f.blocks.putIfAbsent(at,h.getLevel().getBlockState(at));h.getLevel().setBlockAndUpdate(at,block.defaultBlockState());
-        }
-        double rear=h.getLevel().getBlockState(base).getCollisionShape(h.getLevel(),base).bounds().maxZ;
-        f.t.setPos(f.origin.x,f.origin.y,base.getZ()+rear+.01+f.t.getBbWidth()/2);
-        h.assertTrue(f.t.getBoundingBox().minZ>base.getZ()+rear,"Cover fixture target is wholly behind the collision shape");
-    }
+    static void wall(Fixture f,GameTestHelper h,int x,int y,int z){var pos=BlockPos.containing(f.origin).offset(x,y-1,z);f.blocks.putIfAbsent(pos,h.getLevel().getBlockState(pos));h.getLevel().setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());}
     static Fixture fixture(GameTestHelper h,int i){
         var f=new Fixture();var floor=h.absolutePos(new BlockPos(-36+i%5*18,80,-36+i/5*24));
         for(int x=-5;x<=5;x++)for(int z=-5;z<=14;z++)for(int y=0;y<=6;y++){

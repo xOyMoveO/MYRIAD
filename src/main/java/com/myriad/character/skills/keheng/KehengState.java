@@ -26,6 +26,7 @@ public final class KehengState {
     ActionTime.Progress attack;
     final Deque<BeyondOneSecondSkill.Sample> history = new ArrayDeque<>();
     Runnable interrupt;
+    final List<EngravedEchoSkill.Forecast> echoes=new ArrayList<>();
 
     static KehengState of(ServerPlayer p) {
         return STATES.computeIfAbsent(p.getUUID(), k -> new KehengState());
@@ -83,12 +84,13 @@ public final class KehengState {
         if (input.index==-1) BasicAttackSystem.tryAttack(p,-1);
         else SkillSystem.cast(p,FirstGroupSkills.node("keheng",input.index).slot());
     }
-    public static void clear(ServerPlayer p) {
+    public static void clear(ServerPlayer p) { clear(p,false); }
+    public static void clear(ServerPlayer p, boolean died) {
         var s=STATES.remove(p.getUUID());
         if (s==null) return;
-        if (s.interrupt!=null) s.interrupt.run();
+        if (died && s.interrupt!=null) s.interrupt.run();
         var data=PlayerDataProvider.get(p);
-        for(String id:List.of("charges","vanish","heal","field","echo","preview","rewind","recharge"))
+        for(String id:List.of("period","charges","vanish","heal","field","echo","preview","rewind","recharge"))
             data.setBuff("g1_keheng_"+id,0);
     }
     static void clearAll(){STATES.clear();}

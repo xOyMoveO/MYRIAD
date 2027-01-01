@@ -32,6 +32,7 @@ final class AiKehengPolicy extends AiHeroPolicy {
                 default -> -1;
             };
             if(hp<=0)value-=20;
+            else if(hp*e.lastKnownMaxHp<=EngravedEchoSkill.forecast(c.player(),e.id,e.lastKnownPos))value-=3;
             else if(hp<.3)value+=4;
             value+= (nearby(c,e.lastKnownPos,5)==1?1:0) - hp*3 - distance*.16 + (e==current?.6:0);
             if(value>high){high=value;best=e;}
@@ -79,6 +80,8 @@ final class AiKehengPolicy extends AiHeroPolicy {
         double range=c.distance();
         double remaining=foe.lastKnownHp+foe.lastKnownShield-KehengTimeFields.pending(p,foe.id);
         if(remaining<=0)return track(0);
+        if(remaining<=EngravedEchoSkill.forecast(p,foe.id,foe.lastKnownPos))
+            return KehengState.busy(p,-1)?track(0):basic(0);
         boolean burst=c.ready(2)&&c.ready(0);
         boolean group=nearby(c,foe.lastKnownPos,3)>1;
         if(c.ultimateB()&&c.ready(3)&&range<=6.3&&burst&&d.getMana()>=320

@@ -168,6 +168,8 @@ public final class BattleSnapshots {
         }
         var buffs = data.getBuffs();
         if ("keheng".equals(data.getCharacterId())) {
+            if (data.getCooldown("keheng_hengbu") > 0)
+                buffs.put("g1_keheng_foresight_cd", data.getCooldown("keheng_hengbu"));
             if (!watching) com.myriad.character.skills.keheng.KehengTimeFields.appendPreview(player,buffs);
             else buffs.remove("g1_keheng_heal");
         }

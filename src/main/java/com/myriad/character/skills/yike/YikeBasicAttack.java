@@ -20,7 +20,7 @@ public final class YikeBasicAttack {
     public static final double RANGE = 10;
     public static final double FLIGHT_SPEED = 1.3 * HeroProjectileTuning.SPEED;
     public static final double MUZZLE_OFFSET = .4;
-    private static final int MAX_FLIGHT_TICKS = (int) Math.ceil(RANGE / (FLIGHT_SPEED * .05)) + 2;
+    private static final int MAX_FLIGHT_TICKS = HeroProjectileTuning.timeout(RANGE / FLIGHT_SPEED);
     private static final double HIT_RADIUS = .12 * HeroProjectileTuning.ENTITY_PADDING;
     private static final class Recovery {ActionTime.Progress progress;int total;long tick;}
     private static final Map<UUID,Recovery> RECOVERY=new HashMap<>();

@@ -11,6 +11,16 @@ import static com.myriad.character.skills.keheng.KehengVfx.*;
 /** Real event stages and bounded refresh TTLs; no damage or action timing lives here. */
 public final class KehengVisuals {
     private KehengVisuals(){}
+    public static void transition(net.minecraft.server.level.ServerPlayer player, boolean returning) {
+        if(!"keheng".equals(com.myriad.player.PlayerDataProvider.get(player).getCharacterId()))return;
+        var c=AbilityRuntime.context(player,com.myriad.character.FirstGroupSkills.node("keheng",1));
+        var forward=Vec3.directionFromRotation(0,player.getYRot());
+        for(int i=0;i<3;i++){
+            var at=player.position().subtract(forward.scale(.48*i));
+            send(c,recipe(c,TRAIL,at,at.add(forward),2.2,returning?89:88,14-i*3,-1,0));
+        }
+        pulse(c,player.position(),1.1);
+    }
     public static void cut(AbilityRuntime.Cast c,Vec3 at,Vec3 facing,int i,boolean echo){
         Vec3 side=facing.cross(new Vec3(0,1,0)).normalize();
         double angle=Math.toRadians(new int[]{-45,225,0,90,180,-90}[i]);

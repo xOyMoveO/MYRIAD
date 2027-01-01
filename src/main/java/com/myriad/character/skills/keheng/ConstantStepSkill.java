@@ -27,6 +27,9 @@ public final class ConstantStepSkill extends KehengSkill {
         var c=AbilityRuntime.context(p,FirstGroupSkills.node("keheng",1));
         d.setCooldown(c.skill.getId(),AbilityRuntime.effectiveCooldownTicks(p,d,c.skill.getCooldownTicks(rank)));
         c.buff("g1_keheng_preview",7);
+        WeaponPosePayload.play(p,WeaponPosePayload.Move.FIELD_SHIELD,7);
+        var forward=Vec3.directionFromRotation(0,p.getYRot());
+        KehengVisuals.send(c,KehengVisuals.recipe(c,AbilityVfxGeometry.TRAIL,p.position(),p.position().add(forward),2.2,90,7,-1,0));
         KehengState.vanish(c,7);
         KehengVisuals.impact(c,p.getEyePosition());
         KehengAudio.play(p,"break");

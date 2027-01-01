@@ -72,6 +72,12 @@ def specification():
     disc("lid", 6, 3.07, .32, 1)
     ring("lid", 5.37, 24, 3.44, .66, 2)
     ring("lid", 3.54, 12, 3.5, .46, 4)
+    disc("lid", 5, 2.81, .14, 0)
+    ring("lid", 5.34, 24, 2.69, .64, 2)
+    ring("lid", 4.2, 12, 2.62, .49, 3)
+    ring("lid", 2.5, 10, 2.59, .5, 2)
+    cube("lid",0,0,2.52,1.5,1.5,.4,4)
+    cube("lid",0,1.7,2.28,.3,3.6,.19,3)
     return dict(meta=dict(name="keheng_watch", schema_version=1), target="item",
                 atlas=dict(width=64,height=64,regions=regions),parts=parts)
 

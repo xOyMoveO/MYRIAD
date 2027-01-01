@@ -130,6 +130,8 @@ python tools/mcpfabric/dev-session.py capture-scene --file case.json
 
 | 预设 | 可用场景 | 距离（格） |
 | --- | --- | --- |
+| `keheng-q` | `hit` 扇面命中、`miss` 侧向挥空 | 2–7 |
+| `keheng-time` | `burst` 独立时间内接时间剥离和千瞬，检查结算前后目标生命及两端公共事件 | 3–5 |
 | `chixiao-q` | `hit` 命中、`miss` 朝侧面挥空 | 2–5 |
 | `chixiao-wave` | `hit` 刀罡直击、`blocked` 同坐标素岚风墙拦截 | 6–12 |
 | `chixiao-locked` | `locked` 一级按 R，检查没有施放、扣蓝、冷却或伤害 | 2–5 |

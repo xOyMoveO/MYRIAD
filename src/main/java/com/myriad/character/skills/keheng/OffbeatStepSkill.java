@@ -35,6 +35,7 @@ public final class OffbeatStepSkill extends KehengSkill {
             if(s.charges<2)s.nextCharge=now+period(p);
             data.setCooldown("keheng_cuopaibu",0);
             data.setBuff("g1_keheng_recharge",s.charges==2?0:period(p));
+            data.setBuff("g1_keheng_period",s.charges==2?0:period(p));
             data.setBuff("g1_keheng_charges",s.charges);
             PlayerDataProvider.syncToClient(p);
         }
@@ -117,6 +118,7 @@ public final class OffbeatStepSkill extends KehengSkill {
             if(s.charges--==2){
                 s.nextCharge=c.now()+period(p);
                 c.buff("g1_keheng_recharge",period(p));
+                c.buff("g1_keheng_period",period(p));
             }
             c.buff("g1_keheng_charges",s.charges);
             c.data.setCooldown(getId(),s.charges==0?(int)(s.nextCharge-c.now()):8);
@@ -129,7 +131,6 @@ public final class OffbeatStepSkill extends KehengSkill {
                 KehengTimeFields.slow(c,t,.4,12);
         }
         KehengAudio.play(p,"blink",.52f,1.3f);
-        KehengState.vanish(c,3);
         if(landing.focus==null)WeaponPosePayload.play(p,Move.STEP,4);
         AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,from,to,.6,0,6,false);
         p.teleportTo(to.x,to.y,to.z);
@@ -140,6 +141,7 @@ public final class OffbeatStepSkill extends KehengSkill {
             WeaponPosePayload.aimed(p,Move.PURSUE,3,diff);
             if(p instanceof com.myriad.game.ai.AiHeroPlayer)p.setYRot(yaw);
         }
+        KehengState.vanish(c,3);
         c.later(3,false,()->KehengVisuals.pulse(c,to,.8));
     }
 }

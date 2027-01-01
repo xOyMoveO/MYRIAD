@@ -166,7 +166,7 @@ public final class PaperCraneSkill extends AbilitySkill {
             AbilityVisuals.finishFlight(c, visual);
         };
         double duration = flightWork();
-        int timeout = (int) Math.ceil(4 * duration);
+        int timeout = HeroProjectileTuning.timeout(duration);
         c.whileActive(timeout, age -> {
             if (!target.isAlive() || target.level() != c.player.level()
                     || checkLineOfSight && !com.myriad.combat.SkillTargets.enemy(c.player,target)

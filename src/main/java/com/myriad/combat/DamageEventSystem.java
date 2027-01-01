@@ -201,8 +201,13 @@ public final class DamageEventSystem {
     private static final ScopedValue<DamageContext> DEFERRED = ScopedValue.newInstance();
 
     private static void replay(DamageContext original) {
+        var kind = original.attack == null ? DamageCalc.Kind.MAGIC : switch (original.attack.type()) {
+            case DamageFloater.TYPE_PHYSICAL -> DamageCalc.Kind.PHYSICAL;
+            case DamageFloater.TYPE_TRUE -> DamageCalc.Kind.TRUE;
+            default -> DamageCalc.Kind.MAGIC;
+        };
         ScopedValue.where(DEFERRED,original).run(()->DeathRecaps.typedHurt(original.getEntity(),
-                original.getSource(),original.getAmount(),DamageCalc.Kind.MAGIC));
+                original.getSource(),original.getAmount(),kind));
     }
 
     public static void onIncomingDamage(DamageContext event) {
@@ -478,7 +483,8 @@ public final class DamageEventSystem {
                 event.setAmount(assisted);
             }
         }
-        if(event.getAmount()>0 && event.getSource().getEntity() instanceof ServerPlayer player){
+        if(event.getAmount()>0 && com.myriad.character.skills.keheng.KehengTimeFields.active()
+                && event.getSource().getEntity() instanceof ServerPlayer player){
             float amount=com.myriad.character.skills.keheng.KehengTimeFields.record(player,entity,event.getAmount(),
                     AbilityRuntime.attributed(()->replay(event)));
             if(amount==0){event.setCanceled(true);return;}

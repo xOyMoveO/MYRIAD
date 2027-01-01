@@ -565,10 +565,10 @@ public final class YikeRefractionPrismChecks {
                 }
                 tempWalls.clear();
 
-                // Cast Keheng time field over (6, 0, 10)
+                // Keep the caster outside the 45 degree auto-aim cone. The field clips the refracted leg.
                 var kd = PlayerDataProvider.get(keheng);
                 kd.setSkillLevel(FirstGroupSkills.node("keheng", 7).getId(), 3);
-                keheng.setPos(origin.add(6, 0, 10));
+                keheng.setPos(origin.add(3, 0, 4.5));
                 SkillSystem.cast(keheng,3);
 
                 enemy.setPos(origin.add(12, 0, 10));

@@ -33,7 +33,7 @@ public final class KehengTimeFields {
         final boolean independent;
         final int visual;
         final List<Entry> hits=new ArrayList<>();
-        long lastTick=Long.MIN_VALUE;
+        long lastTick=Long.MIN_VALUE, lastChime=Long.MIN_VALUE;
         Field(AbilityRuntime.Cast c,Vec3 center,double radius,int delay,int duration,double actors,double flights,boolean independent){
             cast=c;this.center=center;this.radius=radius;actorRate=actors;flightRate=flights;
             begins=c.now()+delay;ends=begins+duration;this.independent=independent;visual=c.newVisualInstance();
@@ -90,12 +90,17 @@ public final class KehengTimeFields {
                     && com.myriad.game.lane.VisionSystem.canSee(p,hit.target))sum+=hit.amount;
         return sum;
     }
+    public static boolean active(){return !FIELDS.isEmpty();}
     public static float record(ServerPlayer source,LivingEntity target,float damage,Runnable settle){
         boolean ally=false;
         for(var f:FIELDS){
             if(!f.independent||!f.affects(target))continue;
             if(f.cast.player==source){
                 f.hits.add(new Entry(target,damage,settle));
+                if(f.cast.now()>=f.lastChime+4){
+                    f.lastChime=f.cast.now();
+                    KehengAudio.receipt(source);
+                }
                 return 0;
             }
             ally|=SkillTargets.sameTeam(f.cast.player,source);

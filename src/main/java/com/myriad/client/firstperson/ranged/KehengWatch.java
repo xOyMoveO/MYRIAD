@@ -42,6 +42,13 @@ final class KehengWatch {
         layer(actor,stack,out,stopped?0xf000f0:light,ModItems.WATCH_SECOND.get(),new Matrix4f().rotateZ(stopped?0:(float)-turn));
         for(int i=0;i<charges;i++)layer(actor,stack,out,0xf000f0,ModItems.WATCH_GEM.get(),
                 new Matrix4f().translate((i==0?-1:1)*1.66f/16,0,0));
+        if(local && charges<2){
+            float period=Math.max(1,ClientDataHolder.syncedCounter("g1_keheng_period"));
+            float progress=1-Math.clamp(ClientDataHolder.buffTicks("g1_keheng_recharge")/period,0,1);
+            if(progress>.03f)layer(actor,stack,out,light,ModItems.WATCH_GEM.get(),new Matrix4f()
+                    .translate((charges==0?-1:1)*1.66f/16,0,0).scale(progress));
+        }
+        if(local && ClientDataHolder.buffTicks("g1_keheng_foresight_cd")>0)open=0;
         float hinge=6f/16;
         layer(actor,stack,out,light,ModItems.WATCH_LID.get(),new Matrix4f()
                 .translate(0,-hinge,.19f).rotateX(1.8f+open*.65f).translate(0,hinge,-.19f));

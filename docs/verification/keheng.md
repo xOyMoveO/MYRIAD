@@ -14,7 +14,7 @@
 | E-A · 千瞬 | `chijie` | 第 0、2、4、6、8、15 行动刻切割。超过 8 格、失去视线或受到硬控中止本体。可接 W 或逆时归零 |
 | E-B · 时隙 | `suixing` | 10 格选点，三道长 6 格宽 1.2 格的裂缝在第 8、12、16 刻分别命中。离开交点可以躲开 |
 | R-A · 逆时归零 | `yimiao` | 需要完整 60 刻历史。同维度回退 8 刻，按净损失恢复 50% / 60% / 70%。旧落点不可用时在附近寻找合法点 |
-| R-B · 独立时间 | `zhongke` | 启动 8 刻，半径 7 格，持续 40 真实刻。眩晕、沉默或击退可打断启动。进入后适用敌人和独立弹体剩余 5% 速度 |
+| R-B · 独立时间 | `zhongke` | 启动 8 刻，半径 7 格，持续 40 真实刻。眩晕、沉默或击退可打断启动。区域内受影响敌人和独立弹体仅保留 5% 速度 |
 
 服务端读取[技能配置](../../src/main/resources/data/myriad/role_rework/keheng.json)和[角色实现](../../src/main/java/com/myriad/character/skills/keheng)。技能卡与导出使用同一份分段公式。每段伤害乘以 1 + min(20%, 本人最强缓时的减速比例 × 25%)。开局 Q 不自增伤。净化立即解除并提供 15 刻免疫。多位刻衡重叠时各自记录本人的命中，队友半伤只生效一次。
 
@@ -44,9 +44,11 @@ python tools/fabric/run-ci-gametests.py --offline --hero keheng
 python tools/fabric/run-ci-gametests.py --offline world_time hero_action_time damage_growth cherry_hero_damage balance_damage_support training_ui yike_refraction_prisms ai_foundation
 bash ./gradlew --offline exportBalanceSnapshot build
 MYRIAD_KEHENG_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke
+python tools/mcpfabric/dev-session.py capture-scene keheng-time --case burst
+python tools/mcpfabric/dev-session.py capture-scene keheng-q
 ```
 
-- `keheng_time_theft` 保留历史过滤名，现核对八套技能、成长和法强系数。`keheng_acceptance` 检查充能、预输入、受控、回响、启动退款、回溯、预计伤害、后加盾、离场、净化和死亡清理。
+- `keheng_time_theft` 保留历史过滤名，现核对八套技能、成长和法强系数。`keheng_acceptance` 检查充能、一至三格墙体、预输入、受控、回响、启动退款、回溯、预计伤害、后加盾、离场、净化、重叠区域各自结算、队友半伤和死亡清理。
 - `keheng_duel` 在星穹斗场以同档困难 AI、15 级、6500 金及无数值辅助，分别对落霞、焚诀和寒泽打三局两胜。每小局交换出生侧。查看日志中的 `[K-DUEL]`，伤害为系列累计，双方生命为该小局结束时比例。
 - [3v3 整局](../../tools/balance/replay/AI_MATCHES.md)使用 `--panel single --heroes keheng,rivet,luoxia,yingxiao,cendu,yike --seed 610 --builds AAAAAA --blue hard --red hard`，再用不同输出目录加 `--swap`。合成战场只用于比较指定阵容。
 - [怀表源与预览](../../art_source/keheng/watch/)由 `python tools/assets/models/build_keheng_watch.py` 生成。修改衡刻后重新导出检视分件。八个图标的[母图](../../art_source/keheng/skills-v2.png)按被动 A、被动 B、Q、W、E-A、E-B、R-A、R-B 逐行排列。

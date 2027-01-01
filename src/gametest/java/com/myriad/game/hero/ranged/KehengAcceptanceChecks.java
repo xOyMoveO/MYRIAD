@@ -6,6 +6,8 @@ import com.myriad.character.skills.keheng.*;
 import com.myriad.client.firstperson.KehengViewChecks;
 import com.myriad.combat.*;
 import com.myriad.game.ModState;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.player.*;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -18,6 +20,9 @@ public final class KehengAcceptanceChecks {
         KehengVisualChecks.verify(h);
         boolean mod=ModState.isEnabled(),training=TrainingMode.isEnabled(),mana=TrainingMode.isNoMana(),cd=TrainingMode.isNoCooldown();
         ModState.setEnabled(true);TrainingMode.setEnabled(true);TrainingMode.setNoMana(false);TrainingMode.setNoCooldown(false);
+        var savedGame=GameManager.snapshot();
+        GameManager.create();
+        GameManager.get().setServer(h.getLevel().getServer());
         var fs=new java.util.ArrayList<Fixture>();
         Runnable clean=()->{
             for(var f:fs){
@@ -28,13 +33,26 @@ public final class KehengAcceptanceChecks {
                 }
                 f.blocks.forEach((pos,state)->h.getLevel().setBlockAndUpdate(pos,state));
             }
+            GameManager.restore(savedGame,h.getLevel().getServer());
             ModState.setEnabled(mod);TrainingMode.setEnabled(training);TrainingMode.setNoMana(mana);TrainingMode.setNoCooldown(cd);
         };
         try{
-            for(int i=0;i<15;i++){
+            for(int i=0;i<21;i++){
                 var f=fixture(h,i);fs.add(f);
                 learn(f,2,5);learn(f,3,5);learn(f,i==3?6:7,3);
-                if(i<3||i==6||i==8||i==9||i==10)SkillSystem.cast(f.p,3);
+                PlayerDataProvider.get(f.p).setFaction(Faction.GUARDIAN);
+                PlayerDataProvider.get(f.t).setFaction(Faction.DESTRUCTION);
+                if(i==16||i==17)f.p.setPos(fs.get(15).origin.add(i-15,0,0));
+                if(i>=18){
+                    f.p.setShiftKeyDown(true);
+                    for(int z=1;z<=i-17;z++)for(int y=1;y<=3;y++)wall(f,h,0,y,z);
+                    SkillSystem.cast(f.p,1);
+                    boolean blocked=i==20;
+                    h.assertTrue(KehengState.charges(f.p)==(blocked?2:1)
+                            && (!blocked || PlayerDataProvider.get(f.p).getMana()==700)
+                            && f.p.position().distanceTo(f.origin)==(blocked?0:6),"Wall depth "+(i-17));
+                }
+                if(i==15||i==16||i<3||i==6||i==8||i==9||i==10)SkillSystem.cast(f.p,3);
                 if(i==11||i==12){
                     learn(f,4,7);learn(f,0,5);
                     SkillSystem.cast(f.p,2);
@@ -86,6 +104,16 @@ public final class KehengAcceptanceChecks {
                                 DamageCalc.dealUncriticalSkillDamage(f.p,f.t,700,DamageCalc.Kind.MAGIC,0);
                                 h.assertTrue(f.t.getHealth()==10000,"Damage remains pending");
                             }
+                            var shared=fs.get(15);
+                            var second=fs.get(16).p;
+                            var ally=fs.get(17).p;
+                            DamageCalc.dealUncriticalSkillDamage(shared.p,shared.t,200,DamageCalc.Kind.MAGIC,0);
+                            DamageCalc.dealUncriticalSkillDamage(second,shared.t,300,DamageCalc.Kind.MAGIC,0);
+                            DamageCalc.dealUncriticalSkillDamage(ally,shared.t,100,DamageCalc.Kind.MAGIC,0);
+                            h.assertTrue(shared.t.getHealth()==9950
+                                    && KehengTimeFields.pending(shared.p,shared.t.getUUID())==200
+                                    && KehengTimeFields.pending(second,shared.t.getUUID())==300,
+                                    "Overlapping fields keep independent owners and halve allied damage just once");
                             var due=new java.util.HashMap<String,Integer>();
                             var leaving=fs.get(8);
                             KehengTimeFields.appendPreview(leaving.p,due);
@@ -117,6 +145,7 @@ public final class KehengAcceptanceChecks {
                             h.assertTrue(KehengState.charges(blink.p)==0,"Second independent use");
                         }
                         if(age==49){
+                            h.assertTrue(fs.get(15).t.getHealth()==9450,"Overlapping fields settle each hit exactly once");
                             h.assertTrue(fs.get(8).t.getHealth()==9200,"Exit preserves earlier receipts");
                             h.assertTrue(fs.get(9).t.getHealth()==10000,"Old receipts cannot hit a new life");
                             h.assertTrue(fs.get(10).t.getHealth()==100&&KehengState.hidden(fs.get(10).t),"Ordered settlement triggers preview once after 700");

@@ -155,7 +155,7 @@ public final class HeroProgression {
                 default -> throw new IllegalArgumentException("Unknown style " + style);
             };
             case "keheng" -> switch (style) {
-                case 0 -> duel ? recipe(1, 4, "1111 4444 5 2222 3333", "11423", "01101")
+                case 0 -> duel ? recipe(1, 4, "1111 4444 5 2222 3333 1111", "11423", "01101")
                         : recipe(1, 4, "1111 4444 55 1111 2222 3333", "11423", "01101");
                 case 1 -> duel ? recipe(1, 4, "1111 4444 5 3333 1111", "11453", "01001")
                         : recipe(1, 4, "1111 4444 55 3333 1111", "11453", "01001");

@@ -31,7 +31,8 @@ public final class DelayedNeedleSkill extends KehengSkill {
             var dir=c.forward(1);
             WeaponPosePayload.play(c.player,Move.NEEDLE,6);
             sweep(c,eye,dir,1);
-            EngravedEchoSkill.repeat(c,eye,m->sweep(c,eye,dir,m));
+            EngravedEchoSkill.repeat(c,eye,DAMAGE.value(c),(id,pos)->inside(c,eye,dir,pos.add(0,.9,0)),
+                    m->sweep(c,eye,dir,m));
         });
     }
     private static boolean inside(Cast c,Vec3 eye,Vec3 dir,Vec3 at) {

@@ -265,7 +265,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.fenjue.vfx.FlameHitVisuals.clear(p);
         SkillChargeSystem.clear(p);
         com.myriad.character.skills.keheng.KehengTimeFields.clear(p);
-        com.myriad.character.skills.keheng.KehengState.clear(p);
+        com.myriad.character.skills.keheng.KehengState.clear(p,died);
         ActionTime.clearOwner(p.getUUID());
         OWNERS.remove(p.getUUID());
         if(old!=null){if(old.preparing!=null)old.preparing.cancelCast();
@@ -459,10 +459,8 @@ public final class AbilityRuntime {
             InputFailure.LINK.send(p);return null;
         }
         if(skill.recastAvailable(c)&&(!SkillChargeSystem.active(p)||skill.recastDuringChannel())){
-            {
-                if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
-                if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
-            }
+            if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
+            if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
             ShuoCombat.discardInput(p);
             com.myriad.game.arena.CloudforgeEvents.interrupt(p);
             skill.recast(c);SkillPresentation.cast(p,skill);PlayerDataProvider.syncToClient(p);return null;}
@@ -1230,7 +1228,7 @@ public final class AbilityRuntime {
                 long lastTick=now();double flightAge;
                 public void cancel(){if(actionId!=null)ActionTime.clearTarget(actionId);}
                 void shatterDestroy(){if(!ended){ended=true;owner.tasks.remove(this);cancel();AbilityVisuals.finishFlight(Cast.this,visual);}}
-                final int safetyTicks=20*(returning?160:Math.min(160,Math.max(1,(int)Math.ceil(range/velocity))));
+                final int safetyTicks=com.myriad.combat.HeroProjectileTuning.timeout(returning?160:Math.min(160,Math.max(1,(int)Math.ceil(range/velocity))));
                 boolean finish(boolean dissipate){if(!ended){ended=true;cancel();AbilityVisuals.finishFlight(Cast.this,visual);if(dissipate)AbilityVisuals.dissipate(Cast.this,pos);if(onEnd!=null)onEnd.accept(pos);}return false;}
                 public boolean tick(long now){
                     if(ended)return false;

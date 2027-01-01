@@ -88,6 +88,7 @@ public final class KehengRapierPoseTracker {
         boolean hasYaw = false;
         int basicPhase=2;
         long lastBasic=Long.MIN_VALUE;
+        long hiddenUntil=Long.MIN_VALUE;
         long latestCueTick = Long.MIN_VALUE;
 
         Action previousAction = Action.NONE;
@@ -137,6 +138,10 @@ public final class KehengRapierPoseTracker {
     }
 
     /** Receives a public server {@link WeaponPosePayload} for any visible Keheng player. */
+    public static boolean vanished(net.minecraft.world.entity.Entity actor){
+        var t=TRACKS.get(actor.getId());
+        return t!=null && t.entity==actor && actor.level().getGameTime()<t.hiddenUntil;
+    }
     static int phase(LivingEntity actor){
         var t=TRACKS.get(actor.getId());
         return t==null?2:t.basicPhase;
@@ -153,6 +158,9 @@ public final class KehengRapierPoseTracker {
         t.latestCueTick = p.started();
 
         Move move = p.move();
+        if(actor.getMainHandItem().is(com.myriad.registry.ModItems.HENGKE.get())
+                && (move==Move.STEP || move==Move.PURSUE || move==Move.FIELD_SHIELD))
+            t.hiddenUntil=p.started()+(move==Move.FIELD_SHIELD?7:3);
         if(move==Move.RAPIER && p.started()>t.lastBasic){
             t.basicPhase=(t.basicPhase+1)%3;
             t.lastBasic=p.started();
@@ -390,6 +398,9 @@ public final class KehengRapierPoseTracker {
         t.actionInitialProgress = 0f;
         t.actionYaw = 0f;
         t.hasYaw = false;
+        t.hiddenUntil = Long.MIN_VALUE;
+        t.basicPhase = 2;
+        t.lastBasic = Long.MIN_VALUE;
         t.latestCueTick = Long.MIN_VALUE;
         t.previousAction = Action.NONE;
         t.previousProgress = 1.0;

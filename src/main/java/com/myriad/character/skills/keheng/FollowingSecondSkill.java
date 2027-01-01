@@ -29,7 +29,8 @@ public final class FollowingSecondSkill extends KehengSkill {
         var side=new Vec3(-dir.z,0,dir.x);
         WeaponPosePayload.play(c.player,Move.CLOSE_FIELD,8);
         place(c,center,side,1);
-        EngravedEchoSkill.repeat(c,c.player.position(),m->place(c,center,side,m));
+        EngravedEchoSkill.repeat(c,c.player.position(),SLIT.value(c),
+                (id,pos)->center.distanceToSqr(pos)<.81,m->place(c,center,side,m));
     }
     private static void place(Cast c,Vec3 center,Vec3 side,float scale){
         int delay=8;

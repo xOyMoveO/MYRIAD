@@ -28,7 +28,8 @@ public final class DelayedBoundarySkill extends KehengSkill {
         WeaponPosePayload.play(c.player,Move.FOLLOW,16);
         KehengState.of(c.player).cutting=true;
         sequence(c,target,eye,1);
-        EngravedEchoSkill.repeat(c,eye,m->sequence(c,target,eye,m));
+        EngravedEchoSkill.repeat(c,eye,5*CUT.value(c)+LAST.value(c),
+                (id,pos)->id.equals(target.getUUID())&&eye.distanceToSqr(pos)<49,m->sequence(c,target,eye,m));
     }
     private static void sequence(Cast c,LivingEntity t,Vec3 origin,float scale){
         boolean body=scale==1;

@@ -209,6 +209,7 @@ public class HudOverlay implements HudElement {
                 return;
             }
             renderBasicCrosshairCue(gui);
+            renderIndependentTime(gui);
             renderPlacementHint(gui, font);
             renderSulanCrosshairCue(gui, font);
             renderQingluoCrosshairCue(gui, font);
@@ -621,6 +622,20 @@ public class HudOverlay implements HudElement {
     }
 
     /** 准星命中态提示：目标处于普攻有效射程与容错锥内时，在准星四角显示细微就绪/冷却提示。 */
+    private static void renderIndependentTime(GuiGraphicsExtractor gui) {
+        if (!"keheng".equals(ClientDataHolder.characterId())) return;
+        int ticks = ClientDataHolder.buffTicks("g1_keheng_field");
+        if (ticks <= 0) return;
+        var window = Minecraft.getInstance().getWindow();
+        for (int i = 0; i < 40; i++) {
+            double angle = i * Math.PI / 20;
+            int x = window.getGuiScaledWidth() / 2 + (int) Math.round(18 * Math.sin(angle));
+            int y = window.getGuiScaledHeight() / 2 - (int) Math.round(18 * Math.cos(angle));
+            int color = i >= ticks ? 0x66435D63 : ticks <= 10 ? 0xFFEAC577 : 0xDF72CFC4;
+            gui.fill(x - 1, y - 1, x + 1, y + 1, color);
+        }
+    }
+
     private void renderBasicCrosshairCue(GuiGraphicsExtractor gui) {
         Minecraft mc = Minecraft.getInstance();
         var player = mc.player;

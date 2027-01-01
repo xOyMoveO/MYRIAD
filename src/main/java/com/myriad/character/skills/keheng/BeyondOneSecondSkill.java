@@ -28,7 +28,11 @@ public final class BeyondOneSecondSkill extends KehengSkill {
             var at=s.history.getFirst().pos;
             if(p.position().distanceToSqr(at)>.4){
                 var c=AbilityRuntime.context(p,FirstGroupSkills.node("keheng",6));
-                AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,at.add(0,.08,0),at.add(0,1,0),.68,0,3,true);
+                if(p.position().distanceToSqr(at)>16){
+                    var heading=Vec3.directionFromRotation(0,s.history.getFirst().yaw);
+                    AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,at,at.add(heading),2.2,
+                            restore(s.history.getFirst().health,p.getHealth(),rank)>p.getMaxHealth()*.25?87:86,3,true);
+                }else AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,at.add(0,.08,0),at.add(0,1,0),.68,0,3,true);
             }
         }
         data.setBuff("g1_keheng_heal",ready?Math.round(restore(s.history.getFirst().health,p.getHealth(),rank)):0);
@@ -51,9 +55,9 @@ public final class BeyondOneSecondSkill extends KehengSkill {
         KehengAudio.play(p,"reverse",.48f,1.25f);
         KehengAudio.play(p,"rewind",.85f,1);
         state.cutting=false;
-        KehengState.vanish(c,8);
         AbilityRuntime.cleanseSlows(p);
         WeaponPosePayload.play(p,Move.DOME,8);
+        KehengState.vanish(c,8);
         c.repeat(8,1,i->{
             var sample=path.get((path.size()-1)*(8-i)/8);
             var to=i==8?end:sample.pos;
