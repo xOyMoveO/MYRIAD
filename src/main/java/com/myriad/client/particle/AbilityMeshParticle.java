@@ -63,7 +63,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     private final net.minecraft.world.phys.Vec3 anchorOrigin;
     private AbilityMeshParticle(ClientLevel level,AbilityVfxPayload recipe) {
         super(level,recipe.from().x,recipe.from().y,recipe.from().z,sprites.first());
-        this.recipe=recipe;var anchor=level.getEntity(recipe.anchor());anchorOrigin=com.myriad.character.skills.fenjue.vfx.FlameStepVfx.anchorOrigin(recipe,anchor==null?recipe.from():anchor.position());
+        this.recipe=recipe;var anchor=level.getEntity(recipe.anchor());anchorOrigin=AbilityVisualLifetime.rangeRing(recipe) ? recipe.from().add(0,-.055,0)
+                : com.myriad.character.skills.fenjue.vfx.FlameStepVfx.anchorOrigin(recipe,anchor==null?recipe.from():anchor.position());
         generation = LIFETIME.begin(recipe);
         lifetime=recipe.life();
         // One-tick volley and shadow-dagger bodies interpolate from receipt, so a delayed fresh
@@ -337,6 +338,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(!(state instanceof AbilityMeshState mesh)||!ClientDataHolder.modEnabled())return;
         if(!isAlive()||!LIFETIME.alive(generation, recipe, level.getGameTime()))return;
         var mc=Minecraft.getInstance();if(mc.player==null)return;
+        if (AbilityVisualLifetime.selecting(recipe) && ClientDataHolder.placementType() != 100 + recipe.variant()) return;
         if (!visibleToObserver(level, recipe, mc.player.getId())) return;
         // The local bow's serving already signals a full draw. Keep the remote/world flash for other cameras.
         if (recipe.theme() == 14 && mc.player != null
@@ -541,6 +543,15 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             if(!(particle instanceof AbilityMeshParticle))return false;
             var incoming=(AbilityMeshParticle)particle;
             if (!LIFETIME.alive(incoming.generation, incoming.recipe, incoming.level.getGameTime())) return false;
+            if (AbilityVisualLifetime.warningRim(incoming.recipe)) {
+                if (particles.stream().anyMatch(old -> AbilityVisualLifetime.sameWarningRim(incoming.recipe, old.recipe)
+                        && old.recipe.started() >= incoming.recipe.started())) return false;
+                particles.removeIf(old -> {
+                    if (!AbilityVisualLifetime.sameWarningRim(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+            }
             // Admit just one visible model per owner and side, including transitions.
             if (OrbitPose.drone(incoming.recipe)) {
                 for (var old:particles) {
@@ -672,8 +683,17 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                         &&!HerbVfxGeometry.persistent(old.recipe)
                         &&old.recipe.variant()==incoming.recipe.variant()&&old.recipe.kind()==incoming.recipe.kind();
                     if(same)old.remove();return same;});
-            if(incoming.recipe.personal()&&incoming.recipe.kind()!=AbilityVfxGeometry.CANCEL)
-                particles.removeIf(old->{boolean same=old.recipe.personal()&&old.recipe.owner()==incoming.recipe.owner()
+            if (AbilityVisualLifetime.selecting(incoming.recipe)) {
+                if (particles.stream().anyMatch(old -> AbilityVisualLifetime.selecting(old.recipe)
+                        && old.recipe.owner() == incoming.recipe.owner()
+                        && old.recipe.started() > incoming.recipe.started())) return false;
+                particles.removeIf(old -> {
+                    if (!AbilityVisualLifetime.replacesSelection(incoming.recipe, old.recipe)) return false;
+                    old.remove();
+                    return true;
+                });
+            } else if(incoming.recipe.personal()&&incoming.recipe.kind()!=AbilityVfxGeometry.CANCEL)
+                particles.removeIf(old->{boolean same=old.recipe.personal()&&!AbilityVisualLifetime.selecting(old.recipe)&&old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.variant()==incoming.recipe.variant()
                         &&(old.recipe.kind()==incoming.recipe.kind()
                         ||((old.recipe.kind()==AbilityVfxGeometry.RETICLE||old.recipe.kind()==AbilityVfxGeometry.INVALID)

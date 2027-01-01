@@ -15,7 +15,10 @@ public final class FlameMajorVfx {
     private final List<Quad> out=new ArrayList<>();
     private FlameMajorVfx(AbilityVfxPayload p,double age,boolean low){this.p=p;this.age=age;this.low=low;
         t=Math.clamp(age/p.life(),0,1);time=p.started()+age;
-        fade=Math.min(1,(age+1)/2)*Math.min(1,(p.life()-age)/Math.min(8,p.life()*.35));}
+        // A refreshed shield has already ignited. Only its final tick fades.
+        boolean armor = p.variant()==7 && p.kind()==SHIELD && p.anchor()==p.owner();
+        fade=com.myriad.character.ability.AbilityVisualLifetime.selecting(p) ? 1 :
+                armor ? Math.min(1,p.life()-age) : Math.min(1,(age+1)/2)*Math.min(1,(p.life()-age)/Math.min(8,p.life()*.35));}
     // Molten Cleave uses the slash slot as its visual host, with the standard radial burst angle.
     private static boolean cleave(AbilityVfxPayload p){
         return p.variant()==2 && p.kind()==BURST && p.angle()==360;

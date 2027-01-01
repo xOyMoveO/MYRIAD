@@ -68,6 +68,7 @@ COLUMNS = [
     "yaw",
     "sprint",
     "camera",
+    "personal", "radius", "alpha", "anchorOffset", "firstVertexRadius",
 ]
 
 
@@ -301,6 +302,66 @@ def timing_run(hero, fps, view, motion, slot):
             command("effect clear MyriadPilot minecraft:" + motion)
 
 
+def ground_timing(hero, view, motion, fps):
+    """Separate the private aiming loop from the committed R-A and field lifetime."""
+    skill = "g1_fenjue_ua" if hero == "fenjue" else f"g2_{hero}_ua"
+    scene.prepare(p, hero, [skill], command, dev["click_lobby_action"])
+    camera(view)
+    pose(11, 19)
+    scene.native(p, kind="look", dx=0, dy=0)
+    path = out / f"{hero}-ground-{view.lower()}-{motion}-{fps}"
+    path.mkdir()
+    report = dict(source=source, columns=COLUMNS, cap=fps, before=compact(p.state()))
+    clients = (p, o)
+    for client in clients:
+        sample(client, fps=fps, start=1)
+    key("myriad.skill_r")
+    scene.wait_state(p, lambda s: s["placementType"] == 106, "R-A aiming")
+    time.sleep(1.2)
+    for client in clients:
+        report[client.role] = {"aim": sample(client, start=1)}
+    scene.native(p, kind="mouse", button=0)
+    scene.wait_state(p, lambda s: s["cooldowns"][3] > 0, "R-A confirmed")
+    if hero == "fenjue":
+        time.sleep(1.05)  # 18-tick leap. Select the field by kind and life, not elapsed wall time.
+    captures = {c: capture(c, 30, 2) for c in clients}
+    time.sleep(.18)
+    if motion == "turn":
+        for _ in range(8):
+            scene.native(p, kind="look", dx=40, dy=0)
+            time.sleep(.12)
+    elif motion in ("walk", "sprint"):
+        for _ in range(2):
+            key("forward" if motion == "sprint" else "right", 19)
+            if motion == "sprint":
+                key("sprint", 18)
+            scene.wait_state(p, lambda s: not s["heldInputs"], "movement key released", 3)
+    for c in clients:
+        report[c.role]["frames"] = export(c, captures[c], path / c.role)
+    for c in clients:
+        report[c.role]["rows"] = sample(c)
+    (path / "samples.json").write_text(json.dumps(report))
+    if hero == "fenjue":
+        for c in clients:
+            rows = [r for r in report[c.role]["rows"] if r[5:8] == [2, 6, 2] and r[3] == 80]
+            assert len(rows) >= 2 and len({r[2] for r in rows}) == 1, "Missing or restarted fire field"
+            assert all(int(r[13]*4) + int(r[14]*2)*4 == int((r[2]+r[10])//2)%8 for r in rows)
+    print(path.name, flush=True)
+
+
+def ground_timings():
+    try:
+        for view, motion, fps in (("FIRST_PERSON", "still", 30), ("FIRST_PERSON", "walk", 30),
+                                  ("THIRD_PERSON_BACK", "sprint", 60), ("THIRD_PERSON_BACK", "turn", 60)):
+            ground_timing("fenjue", view, motion, fps)
+        for hero in ("hanze", "yunsheng"):
+            ground_timing(hero, "FIRST_PERSON", "still", 60)
+    finally:
+        for c in (p, o):
+            c.release_inputs()
+            sample(c, fps=60)
+
+
 def timings(hero):
     for fps in (30, 60):
         for c in (p, o):
@@ -420,7 +481,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", help="New directory under outputs/vfx533")
     parser.add_argument(
-        "jobs", nargs="+", choices=ROSTER + ["all", "wheel", "pairs", "time-yunsheng", "time-fenjue"]
+        "jobs", nargs="+", choices=ROSTER + ["all", "wheel", "pairs", "time-yunsheng", "time-fenjue", "time-ground"]
     )
     args = parser.parse_args()
     connect(args.run)
@@ -432,6 +493,8 @@ def main():
                 controls()
             elif hero == "pairs":
                 motion_pairs()
+            elif hero == "time-ground":
+                ground_timings()
             elif hero.startswith("time-"):
                 timings(hero[5:])
             else:

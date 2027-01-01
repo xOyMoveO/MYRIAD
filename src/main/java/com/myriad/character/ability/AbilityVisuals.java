@@ -125,6 +125,22 @@ public final class AbilityVisuals {
         }
     }
     private static Vec3 facing(Cast c,Vec3 at){return at.add(c.forward(1));}
+    /** A private selection is renewed in place. Its lease never defines cast progress. */
+    static void selection(Cast c, Vec3 point, double range, double radius) {
+        int life = AbilityVisualLifetime.SELECTION_LIFE;
+        int signal = AbilityVisualLifetime.SELECTION;
+        Vec3 feet = c.player.position();
+        send(c, SEAL, feet.add(0,.055,0), facing(c,feet), range, signal, life, true, c.player.getId());
+        if (point != null) {
+            emit(c, SEAL, point.add(0,.055,0), facing(c,point), radius, signal, life, true);
+            emit(c, RETICLE, point.add(0,.045,0), facing(c,point), radius, signal, life, true);
+        } else {
+            Vec3 candidate = AbilityTargeting.ground(c.player, range, false);
+            if (candidate != null)
+                emit(c, INVALID, candidate.add(0,.05,0), facing(c,candidate), .5, signal, life, true);
+        }
+    }
+
     public static void reticle(Cast c,Vec3 at,double radius){emit(c,RETICLE,at.add(0,.045,0),facing(c,at),radius,360,2,true);}
     public static void invalidReticle(Cast c,Vec3 at){emit(c,INVALID,at.add(0,.05,0),facing(c,at),.5,360,2,true);}
     public static void seal(Cast c,Vec3 at,double radius,boolean personal){emit(c,SEAL,at.add(0,.055,0),facing(c,at),radius,360,personal?2:5,personal);}

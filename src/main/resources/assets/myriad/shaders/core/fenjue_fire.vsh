@@ -35,6 +35,8 @@ void main() {
 
     // Modulo-64 world coordinates stay high-precision anywhere in the world and lock turbulence to world space.
     ivec3 camMod = CameraBlockPos - (CameraBlockPos / 64) * 64;
-    worldPosMod = vec3(camMod) + CameraOffset + Position;
+    // 26.3 GlobalSettingsUniform writes CameraOffset = floor(camera) - camera.
+    // Position is already camera-relative. Recover the world point once.
+    worldPosMod = vec3(camMod) - CameraOffset + Position;
     viewDistance = length(Position);
 }

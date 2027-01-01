@@ -20,8 +20,9 @@ public final class AbilityMeshBuilder {
     public AbilityMeshBuilder(AbilityVfxPayload p,float age,boolean reduced,int limit){
         this.limit=limit;
         this.clock=p.started()+(double)age;
-        this.age=age;this.progress=Math.clamp(age/p.life(),0,1);this.reduced=reduced;
-        this.fade=(float)Math.min(1,(p.life()-age)/Math.max(1,p.life()*.25));
+        boolean selection = AbilityVisualLifetime.selecting(p);
+        this.age=age;this.progress=selection ? 1 : Math.clamp(age/p.life(),0,1);this.reduced=reduced;
+        this.fade=selection ? 1 : (float)Math.min(1,(p.life()-age)/Math.max(1,p.life()*.25));
     }
     public List<Quad> result(){return List.copyOf(out);}
     public static Vec3 direction(Vec3 from,Vec3 to){Vec3 d=to.subtract(from);return d.lengthSqr()<1E-8?Z:d.normalize();}

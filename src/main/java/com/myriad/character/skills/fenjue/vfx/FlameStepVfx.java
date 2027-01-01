@@ -17,7 +17,8 @@ public final class FlameStepVfx {
     public static boolean finish(AbilityVfxPayload p){return p.valid()&&p.theme()==2&&p.variant()==3&&p.kind()==ARC&&p.angle()==1;}
     public static boolean owns(AbilityVfxPayload p){return sides(p)||finish(p);}
     /** An attached dash accent follows the rendered body, not the body's stale position at receipt. */
-    public static Vec3 anchorOrigin(AbilityVfxPayload p,Vec3 ordinary){return sides(p)?p.from():ordinary;}
+    public static Vec3 anchorOrigin(AbilityVfxPayload p,Vec3 ordinary){return sides(p) || (p.theme()==2 && p.variant()==7 && p.kind()==SHIELD && p.anchor()==p.owner())
+            ? p.from() : ordinary;}
     public static void follow(Cast c,int stage){AbilityVisuals.following(c,SHIELD,c.player,.8,stage,3);}
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean low){
         if(!owns(p)||!Float.isFinite(age)||age<0||age>=p.life())return List.of();

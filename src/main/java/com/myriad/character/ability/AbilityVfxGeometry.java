@@ -41,13 +41,18 @@ public final class AbilityVfxGeometry {
         // Hold the body at full intensity. Quadratic fading made frequently renewed
         // 2-5 tick previews/projectiles almost invisible after their first tick.
         time=age;
-        fade=Math.min(1,(age+1)/1.5f)*Math.min(1,(p.life()-age)/Math.max(1,p.life()*.3f));
+        fade=AbilityVisualLifetime.selecting(p)?1:Math.min(1,(age+1)/1.5f)*Math.min(1,(p.life()-age)/Math.max(1,p.life()*.3f));
     }
     public static boolean useReducedDetail(boolean allParticles, double distance, boolean reducedMotion) {
         return !allParticles || distance > 32 || reducedMotion;
     }
     public static List<Quad> build(AbilityVfxPayload p,float age,boolean reduced) {
         if(!p.valid()||age<0||age>=p.life())return List.of();
+        if (AbilityVisualLifetime.rangeRing(p)) {
+            var g = new AbilityVfxGeometry(p, age);
+            g.ring(p.from(), p.radius(), 0, 2*Math.PI, .045, g.color, reduced ? 32 : 64, .60f);
+            return List.copyOf(g.quads);
+        }
         if(com.myriad.character.skills.xuanchen.InkCastAnimation.cue(p)
                 ||com.myriad.character.skills.xuanchen.InkCastAnimation.firstPersonCue(p))return List.of();
         if(com.myriad.character.skills.sulan.WindCastAnimation.cue(p))return List.of();
