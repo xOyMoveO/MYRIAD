@@ -199,6 +199,29 @@ public final class OperaHeldView {
         return cur;
     }
 
+    /** Each phase starts on a server beat. Brace for the partner, then cross the two sleeves. */
+    private static RigPose duet(Action act,double p,boolean wei) {
+        float snap=(float)OperaKinematics.smooth((p-.06)/.32);
+        float sign=act==Action.R1_PHASE_2 ? -1 : 1;
+        boolean cross=act==Action.R1_FINALE;
+        float sweep=(1-2*snap)*sign;
+        return new RigPose(.61f*sweep, .11f+.17f*snap, -.10f*sweep,
+                -1.72f+.42f*snap, .72f*sweep, .32f+.27f*snap,
+                cross ? -1.42f : -.63f+.21f*sweep, -.72f*sweep, -.48f,
+                .41f+.38f*snap, 1.25f+.51f*snap, .18f*sweep,.61f*sweep,
+                wei ? 1.48f+.24f*snap : 0, -.26f*sweep,-.52f*sweep,0);
+    }
+
+    private static RigPose scatter(double p,boolean wei) {
+        float close=(float)OperaKinematics.smooth((p-.26)/.46);
+        float spread=.98f-1.38f*close;
+        return new RigPose(.26f-.52f*close, -.07f+.27f*close, .06f,
+                -1.57f+.62f*close,spread,.75f-.5f*close,
+                -1.62f+.44f*close,-spread,-.76f+.56f*close,
+                .56f,1.16f+.55f*close,.25f*spread,.55f*spread,
+                wei ? 1.7f : 0,-.24f*spread,-.46f*spread,0);
+    }
+
     private static RigPose sampleZuoMove(Action act, double p) {
         float swing = (float) OperaKinematics.smooth(Math.clamp((p - 0.15) / 0.30, 0, 1));
         return switch (act) {
@@ -230,7 +253,7 @@ public final class OperaHeldView {
             }
             case Q_CAST -> new RigPose(
                     Mth.lerp(swing, 0.42f, -0.38f), 0.16f, 0f,
-                    Mth.lerp(swing, -1.15f, -1.46f), Mth.lerp(swing, 0.36f, -0.08f), 0.14f,
+                    Mth.lerp(swing, -1.15f, -1.67f), Mth.lerp(swing, 0.36f, -0.08f), 0.14f,
                     -0.52f, -0.28f, -0.28f,
                     0.46f,
                     Mth.lerp(swing, 0.92f, 1.66f), 0.06f, 0.12f,
@@ -249,6 +272,13 @@ public final class OperaHeldView {
                     0.26f,
                     0.96f, 0.22f, 0.36f,
                     0f, 0f, 0f, 0f);
+            case W_LAND -> {
+                float spring=(float)OperaKinematics.smooth((p-.19)/.43);
+                yield new RigPose(.42f-.68f*spring,.43f-.39f*spring,.12f-.18f*spring,
+                        -.32f-.94f*spring,.48f-.64f*spring,.54f,
+                        -1.33f+.60f*spring,-.55f,.11f,
+                        .94f-.65f*spring,1.75f-.86f*spring,.12f,.68f-.66f*spring,0,0,0,0);
+            }
             case W_SWAP -> new RigPose(
                     0.34f, 0.14f, 0.08f,
                     -0.42f, 0.46f, 0.46f,
@@ -257,16 +287,16 @@ public final class OperaHeldView {
                     1.34f, 0.18f, 0.44f,
                     0f, 0f, 0f, 0f);
             case E1_DASH -> new RigPose(
-                    -0.24f, 0.36f, -0.08f,
-                    -1.64f, -0.06f, 0.14f,
+                    -.38f+.54f*swing, .38f-.13f*swing, -.11f,
+                    -1.68f+.56f*swing, -.06f+.45f*swing, .14f,
                     0.46f, -0.28f, -0.34f,
                     0.54f,
                     1.62f, 0.05f, 0.16f,
                     0f, 0f, 0f, 0f);
             case E2_MASK -> new RigPose(
-                    -0.22f, 0.04f, 0f,
-                    -0.46f, 0.30f, 0.32f,
-                    -1.46f, 0.42f, -0.08f,
+                    .28f-.54f*swing, .08f+.11f*swing, -.07f,
+                    -1.10f-.48f*swing, .58f-1.04f*swing, .30f,
+                    -1.64f, -.52f+.98f*swing, -.19f,
                     0.18f,
                     1.08f, 0.24f, 0.32f,
                     0f, 0f, 0f, 0.95f);
@@ -277,9 +307,7 @@ public final class OperaHeldView {
                     0.34f,
                     0.78f, 0.20f, 0.30f,
                     0f, 0f, 0f, 0f);
-            case R1_PHASE_1 -> sampleZuoMove(Action.BASIC_1, p);
-            case R1_PHASE_2 -> sampleZuoMove(Action.BASIC_2, p);
-            case R1_FINALE -> sampleZuoMove(Action.BASIC_3, p);
+            case R1_PHASE_1, R1_PHASE_2, R1_FINALE -> duet(act,p,false);
             case R2_TOSS -> new RigPose(
                     -0.18f, -0.10f, 0f,
                     -0.66f, 0.34f, 0.32f,
@@ -287,7 +315,8 @@ public final class OperaHeldView {
                     0.22f,
                     0.96f, 0.18f, 0.24f,
                     0f, 0f, 0f, 1.0f);
-            case R2_SCATTER, SOLO_CURTAIN -> new RigPose(
+            case R2_SCATTER -> scatter(p,false);
+            case SOLO_CURTAIN -> new RigPose(
                     -0.36f, 0.14f, 0f,
                     -1.12f, 0.64f, 0.56f,
                     -1.14f, -0.56f, -0.52f,
@@ -371,9 +400,7 @@ public final class OperaHeldView {
                     0.40f,
                     0.96f, 0.24f, 0.32f,
                     1.14f, -0.24f, -0.32f, 0f);
-            case R1_PHASE_1 -> sampleWeiMove(Action.BASIC_1, p);
-            case R1_PHASE_2 -> sampleWeiMove(Action.BASIC_2, p);
-            case R1_FINALE -> sampleWeiMove(Action.BASIC_3, p);
+            case R1_PHASE_1, R1_PHASE_2, R1_FINALE -> duet(act,p,true);
             case R2_TOSS -> new RigPose(
                     -0.14f, -0.06f, 0f,
                     -0.52f, 0.42f, 0.42f,
@@ -381,7 +408,8 @@ public final class OperaHeldView {
                     0.24f,
                     1.44f, 0.16f, 0.24f,
                     2.20f, -0.20f, -0.24f, 1.0f);
-            case R2_SCATTER, W_SWAP, SOLO_CURTAIN -> new RigPose(
+            case R2_SCATTER -> scatter(p,true);
+            case W_LAND, W_SWAP, SOLO_CURTAIN -> new RigPose(
                     -0.18f, 0.16f, 0f,
                     -1.08f, 0.68f, 0.62f,
                     -1.04f, -0.66f, -0.60f,

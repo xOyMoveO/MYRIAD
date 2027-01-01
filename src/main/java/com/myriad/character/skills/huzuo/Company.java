@@ -14,7 +14,7 @@ final class Company {
     record Paper(ActorEntity actor,Kind kind,boolean wei,Vec3 velocity,long end) {}
     final List<Paper> papers=new ArrayList<>();
     final TwinState s;
-    long until;
+    long until, stageUntil;
     int swaps,range;
     Company(TwinState s) { this.s=s; }
     void add(Vec3 at,boolean wei,Kind kind,int ticks,Vec3 velocity) {
@@ -38,7 +38,12 @@ final class Company {
         a.discard();
         papers.removeIf(p->p.actor==a);
     }
-    void cancelSwaps() { swaps=0; until=0; }
+    void cancelSwaps() {
+        if (stageUntil>s.now()) AbilityVisuals.cancelSkill(s.context(7));
+        stageUntil=0;
+        swaps=0;
+        until=0;
+    }
     void clear() {
         papers.forEach(p->p.actor.discard());
         papers.clear();
@@ -58,7 +63,7 @@ final class Company {
         s.reveal();
         s.move(p.actor.position(),s.p.getYRot(),s.p.getXRot());
         p.actor.setPos(at);
-        WeaponPosePayload.play(s.p, Move.STEP, 10);
+        WeaponPosePayload.play(s.p, ult ? Move.STEP : Move.DROP_FIELD, 10);
         if (ult) swaps--;
         else { papers.remove(p); p.actor.discard(); }
         s.cue("swap_paper",at,ult?.66f:.60f,ult?1.04f:1f);

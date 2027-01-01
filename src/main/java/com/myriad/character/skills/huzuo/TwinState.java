@@ -42,7 +42,7 @@ public final class TwinState {
     boolean wei,close,enhanced,inherit,buffer;
     long sequence=++epoch, ready, ban, arrival, trickReady, hasteUntil, bridgeHaste, rollUntil,
             veilUntil, disguise, ambush, ropeUntil, lineUntil, alarm, warning, busy, last=-1;
-    long pressed=-1, toggle, lastInput, launch;
+    long pressed=-1, toggle, lastInput, launch, partnerStrikeUntil;
     int lesson, swapDuration;
     double work;
     TwinRules.Switch transition;
@@ -343,10 +343,17 @@ public final class TwinState {
         work=transition.ticks();
         launch=now();
         buffer=false;
-        if (transition.lockUltimate()) {
-            AbilityVisuals.pillar(context(0),actor.position(),1.9);
-            cue("mask_swap",actor.position(),.52f,.95f);
-        }
+        if (!transition.close()) transferCue();
+        if (transition.lockUltimate()) cue("mask_swap",actor.position(),.52f,.95f);
+    }
+    // Renew against actual action progress. Never publish the path between the bodies.
+    private void transferCue() {
+        var c=context(0);
+        int progress=(int)Math.round(99*(1-work/transition.ticks()));
+        int life=Math.clamp((int)Math.ceil(work),1,3);
+        AbilityVisuals.following(c,AbilityVfxGeometry.CHARGE,p,.55,progress,life);
+        if (transition.lockUltimate())
+            AbilityVisuals.following(c,AbilityVfxGeometry.PILLAR,actor,new Vec3(0,1.9,0),.75,2+progress,life);
     }
     void swap(boolean forced) {
         var from=p.position();
@@ -381,6 +388,8 @@ public final class TwinState {
             ready=now()+swapDuration;
             close=transition.close();
             if (transition.lockUltimate()) ban=now()+40;
+            if (!close) AbilityVisuals.emit(context(0),AbilityVfxGeometry.BURST,to,to.add(forward()),
+                    .65,OperaCues.ARRIVE,8,false);
             arrival=close?now()+40:0;
             enhanced=close && chain.enhanced;
             if (close) chain.enhanced=false;
@@ -401,7 +410,7 @@ public final class TwinState {
         if (s==null || amount<=0 || !(source instanceof ServerPlayer) || source==p) return;
         s.reveal();
         s.solo.interrupt();
-        if (s.transition!=null && !s.transition.close()) s.transition=null;
+        if (s.transition!=null && !s.transition.close()) s.interruptTransfer();
     }
     public static float hurtActor(ActorEntity a, Entity source,float amount) {
         var s=a.state;
@@ -415,15 +424,24 @@ public final class TwinState {
         if (s.reserve<=0) s.solo.down(false,source);
         return dealt;
     }
+    void interruptTransfer() {
+        if (transition!=null && !transition.close()) {
+            var c=context(0);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.BURST,p.position(),p.position().add(forward()),
+                    .52,OperaCues.SHATTER,6,true);
+        }
+        transition=null;
+        buffer=false;
+    }
     void update() {
         long now=now();
         if (solo.pending()) return;
         if (pressed>=0 && now-pressed>200) pressed=-1;
         if (transition!=null) {
-            if (controlled() || !partnerAlive()) { transition=null; buffer=false; }
+            if (controlled() || !partnerAlive()) interruptTransfer();
             else if (now>launch && (work-=ActionTime.multiplier(p.getUUID(),now))<=0) {
-                if (legal(actor.position()) && actor.level()==level) swap(false); else transition=null;
-            }
+                if (legal(actor.position()) && actor.level()==level) swap(false); else interruptTransfer();
+            } else if (!transition.close() && now>launch && (now-launch)%3==0) transferCue();
         }
         if (actor!=null && reserve>0) {
             partner.tick();
@@ -436,7 +454,11 @@ public final class TwinState {
             }
         }
         if (show!=null) show.tick();
-        if (ropeUntil>now && !Invitation.linked(this)) ropeUntil=0;
+        if (ropeUntil>now) {
+            if (!Invitation.linked(this)) ropeUntil=0;
+            else if ((ropeUntil-now)%4==TwinRules.ROPE_WINDOW_TICKS%4 && ropeUntil-now<TwinRules.ROPE_WINDOW_TICKS)
+                OperaCues.accent(this,rope,OperaCues.THREAD_LOCK,(int)Math.min(4,ropeUntil-now));
+        }
         if (lineUntil>now) Tightrope.trip(this);
         if (veilUntil>now) {
             boolean seen=!context(3).enemies(p.position(),3).stream().filter(t->t instanceof ServerPlayer).toList().isEmpty();
@@ -509,7 +531,7 @@ public final class TwinState {
         actor.setHealth(Math.max(1,1000*reserve/max));
         actor.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)+(wei?-TwinRules.WEI_DEFENSE_BONUS:TwinRules.WEI_DEFENSE_BONUS));
         actor.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE));
-        actor.look(!wei,disguise>now(),partner.walking,show!=null);
+        actor.look(!wei,disguise>now(),partner.walking,now()<partnerStrikeUntil);
     }
     private void modifiers(boolean live) {
         modify(p.getAttribute(ModAttributes.PHYSICAL_ATTACK),live&&wei?TwinRules.WEI_ATTACK_BONUS:0,false);

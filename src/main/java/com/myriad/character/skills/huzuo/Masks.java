@@ -1,6 +1,7 @@
 package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.effect.DeathRecaps;
@@ -23,7 +24,9 @@ final class Masks extends HuzuoRework.Art {
         if (!s.wei) {
             c.offensiveAction();
             if (s.partnerAlive() && s.p.distanceToSqr(s.actor)<=625) s.disguise=s.now()+30+10*c.rank;
-            AbilityVisuals.seal(c,s.p.position(),TwinRules.MASK_RADIUS,false);
+            var foot=s.p.position().add(0,.055,0);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,foot,foot.add(s.forward()),
+                    TwinRules.MASK_RADIUS,OperaCues.HUSH,8,false);
             int duration=TwinRules.silence(c.rank);
             float hit=(float)TwinRules.maskHit(c.rank,s.ad(false));
             for (var target:c.enemies(s.p.position(),TwinRules.MASK_RADIUS)) {
@@ -31,6 +34,7 @@ final class Masks extends HuzuoRework.Art {
                         || !(c.hero(target) || TwinState.isPartner(target))
                         || SilenceSystem.remaining(target)>=duration) continue;
                 SilenceSystem.apply(target,duration);
+                if (SilenceSystem.remaining(target)>0) OperaCues.accent(s,target,OperaCues.SILENCE,10);
                 MatchAssists.controlled(s.p,target);
                 if (target instanceof ServerPlayer hero)
                     DeathRecaps.control(s.p,hero,getId(),6,s.now(),duration);

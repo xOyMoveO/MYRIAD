@@ -23,7 +23,7 @@ final class Curtain extends HuzuoRework.Art {
         s.busy=Long.MAX_VALUE;
         OperaCues.costume(c,from,OperaCues.PAPER,false);
         s.cue("paper",from,.54f,.95f);
-        WeaponPosePayload.play(s.p, Move.RECAST_LIFT, 9);
+        WeaponPosePayload.play(s.p, Move.RECAST_LIFT, 7);
         c.actionLater(7,()->{
             s.busy=0;
             if (!s.partnerAlive() || s.controlled() || s.solo.pending()) return;
@@ -54,8 +54,9 @@ final class Curtain extends HuzuoRework.Art {
     private static void stage(TwinState s,Cast c,Vec3 from) {
         c.offensiveAction();
         var floor=from.add(0,.055,0);
+        s.company.stageUntil=s.now()+TwinRules.STAGE_TICKS;
         AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,floor,floor.add(s.forward()),TwinRules.STAGE_RADIUS,
-                360,TwinRules.STAGE_TICKS,false);
+                OperaCues.STAGE,TwinRules.STAGE_TICKS,false);
         var caught=new HashSet<UUID>();
         for (var target:c.enemies(from,TwinRules.STAGE_RADIUS)) {
             if (!s.clear(from.add(0,1,0),target.getEyePosition())) continue;
@@ -64,10 +65,13 @@ final class Curtain extends HuzuoRework.Art {
         }
         c.later(TwinRules.STAGE_TICKS,false,()->{
             if (!s.partnerAlive() || s.solo.pending() || s.solo() || s.company.until<=s.now()) return;
-            AbilityVisuals.burst(c,from,TwinRules.STAGE_RADIUS);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.BURST,floor,floor.add(s.forward()),
+                    TwinRules.STAGE_RADIUS,OperaCues.CLOSE,7,false);
             for (var target:c.enemies(from,TwinRules.STAGE_RADIUS)) {
-                if (caught.contains(target.getUUID()) && s.clear(from.add(0,1,0),target.getEyePosition()))
+                if (caught.contains(target.getUUID()) && s.clear(from.add(0,1,0),target.getEyePosition())) {
                     c.root(target,TwinRules.stageRoot(c.rank),false);
+                    OperaCues.accent(s,target,OperaCues.BIND,11);
+                }
             }
         });
     }

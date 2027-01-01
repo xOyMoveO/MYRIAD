@@ -23,14 +23,19 @@ final class Tightrope extends HuzuoRework.Art {
         s.lineB=s.p.position().add(0,.12,0);
         s.lineCaught.clear();
         s.lineUntil=s.now()+TwinRules.LINE_TICKS;
+        if (s.clear(s.lineA,s.lineB)) showLine(s,s.context(4));
+    }
+
+    private static void showLine(TwinState s,Cast c) {
+        AbilityVisuals.emit(c,AbilityVfxGeometry.BEAM,s.lineA,s.lineB,.065,OperaCues.TRIP_LINE,3,false);
     }
 
     /** Use the path actually traversed. A swap cannot refresh the same trap. */
     static void trip(TwinState s) {
         var c=s.context(4);
         if (!s.clear(s.lineA,s.lineB)) { s.lineUntil=0; return; }
-        if (s.now()%3==0)
-            AbilityVisuals.emit(c,AbilityVfxGeometry.BEAM,s.lineA,s.lineB,.065,0,3,false);
+        long left=s.lineUntil-s.now();
+        if (left<TwinRules.LINE_TICKS && left%3==0) showLine(s,c);
         var center=s.lineA.lerp(s.lineB,.5);
         for (var target:c.enemies(center,s.lineA.distanceTo(s.lineB)*.5+2)) {
             if (s.lineCaught.contains(target.getUUID())) continue;
@@ -38,7 +43,7 @@ final class Tightrope extends HuzuoRework.Art {
             if (!box.contains(s.lineA) && box.clip(s.lineA,s.lineB).isEmpty()) continue;
             s.lineCaught.add(target.getUUID());
             c.root(target,TwinRules.snare(c.rank),false);
-            OperaCues.contact(s,target,OperaCues.PULL);
+            OperaCues.accent(s,target,OperaCues.TRIP,9);
         }
     }
 

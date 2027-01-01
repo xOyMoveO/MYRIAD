@@ -89,10 +89,12 @@ final class Invitation extends HuzuoRework.Art {
                     s.chain.contact(s,t,false,true,true,false);
                     s.rope=t;
                     s.ropeUntil=s.now()+TwinRules.ROPE_WINDOW_TICKS;
+                    OperaCues.accent(s,t,OperaCues.THREAD_LOCK,4);
                 }
                 void hit(LivingEntity t,boolean back) {
-                    if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)
-                            || linked || !t.isAlive()) return;
+                    if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)) return;
+                    OperaCues.contact(s,t,OperaCues.PIERCE);
+                    if (linked || !t.isAlive()) return;
                     if (c.hero(t) || TwinState.isPartner(t)) attach(t);
                     else if (first==null) first=t;
                 }

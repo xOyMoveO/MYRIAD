@@ -1,6 +1,7 @@
 package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.character.ability.AbilityVfxGeometry;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.combat.DamageCalc;
 import com.myriad.network.payload.WeaponPosePayload;
@@ -18,8 +19,9 @@ final class StandIn extends HuzuoRework.Art {
         // Only the real body lands a hit. A destroyed or obstructed paper cannot detonate.
         c.offensiveAction();
         var at=s.p.position();
-        AbilityVisuals.seal(c,at,TwinRules.PAPER_RADIUS,false);
-        AbilityVisuals.burst(c,at,TwinRules.PAPER_RADIUS);
+        var foot=at.add(0,.055,0);
+        AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,foot,foot.add(s.forward()),
+                TwinRules.PAPER_RADIUS,OperaCues.LAND,10,false);
         float hit=(float)TwinRules.paperHit(c.rank,s.ad(false));
         for (var target:c.enemies(at,TwinRules.PAPER_RADIUS)) {
             if (c.damageRapid(target,hit,DamageCalc.Kind.PHYSICAL))

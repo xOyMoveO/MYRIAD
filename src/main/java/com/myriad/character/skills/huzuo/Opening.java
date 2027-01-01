@@ -44,7 +44,7 @@ final class Opening extends HuzuoRework.Art {
             back=Vec3.directionFromRotation(0,t.getYRot()).scale(-1);
             amount=(float)TwinRules.ultimate(c.rank,s.bonusAd());
             s.cue("drum",origin,.76f,1f);
-            WeaponPosePayload.play(s.p, Move.LINE_READY, 12);
+            WeaponPosePayload.play(s.p, Move.LINE_READY, TwinRules.OPENING_BEAT);
 
             var foot = origin.add(0,.056,0);
             AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,foot,foot.add(back),3,360,120,false);
@@ -52,6 +52,7 @@ final class Opening extends HuzuoRework.Art {
         void finish() {
             // Only the stage uses this skill's epoch. Hit and duet accents have their own lifetime.
             AbilityVisuals.cancelSkill(c);
+            if (phase<3) WeaponPosePayload.play(s.p,Move.RELAX,1);
             s.show=null;
         }
         void tick() {
@@ -77,7 +78,11 @@ final class Opening extends HuzuoRework.Art {
             if (phase==0) { s.cue(s.wei?"cross":"rope_pull",target.position(),.64f,1f); WeaponPosePayload.play(s.p, Move.THIRD, 11); }
             else if (phase==1) { s.cue(s.wei?"blade":"dart",target.position(),.62f,1.05f); WeaponPosePayload.play(s.p, Move.CLEAVE, 11); }
             else { s.cue("applause",target.position(),.84f,.98f); WeaponPosePayload.play(s.p, Move.IAI_WIN, 14); }
-            if (phase==0 && hit) c.root(target,TwinRules.stun(c.rank),true);
+            if (phase==0 && hit) {
+                c.root(target,TwinRules.stun(c.rank),true);
+                OperaCues.accent(s,target,OperaCues.STUN,10);
+            }
+            if (phase>0) s.partnerStrikeUntil=s.now()+6;
             if (hit) OperaCues.contact(s,target,phase==2 ? OperaCues.FINALE
                     : s.wei == (phase==0) ? OperaCues.CUT : OperaCues.DART);
             if (++phase==3) finish();

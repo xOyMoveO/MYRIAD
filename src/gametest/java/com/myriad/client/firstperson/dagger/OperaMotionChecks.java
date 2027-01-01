@@ -14,7 +14,7 @@ import org.joml.Vector3f;
  * Quantitative ADR 0009 motion checks for Huzuo & Huwei (诡戏双生·胡作、胡为) at 30 / 60 / 120 fps:
  * finiteness, near-plane safety, exact sagittal left-hand mirroring, crosshair clearance across
  * idle/sprint/inspect, single-frame idempotence, stale-receipt hit-stop fencing, micro-motion
- * attenuation, and third-person rig distinctness across both twins and all 18 actions.
+ * attenuation, and third-person rig distinctness across both twins and all actions.
  */
 public final class OperaMotionChecks {
     private OperaMotionChecks() {}
@@ -26,6 +26,33 @@ public final class OperaMotionChecks {
         verifyHitStopAndStaleFence(a);
         verifyIdempotenceAndMicroAttenuation(a);
         verifyThirdPersonRig(a);
+        verifyControlBeats(a);
+    }
+
+    private static void verifyControlBeats(ClientAssertions a) {
+        for (boolean wei:new boolean[]{false,true}) {
+            for (var act:new Action[]{Action.W_LAND,Action.E1_DASH,Action.E2_MASK,
+                    Action.R1_PHASE_1,Action.R1_PHASE_2,Action.R1_FINALE,Action.R2_SCATTER}) {
+                if (wei && (act==Action.W_LAND || act==Action.E1_DASH || act==Action.E2_MASK)) continue;
+                for (double phase:new double[]{.18,.38,.66,.85}) {
+                    Snapshot snap=new Snapshot(wei,false,act,phase,1,-1,0,0,0,0,.19,10);
+                    var pose=OperaKinematics.sample(snap,false,false,0f);
+                    if (pose.mask().visible()) checkCrosshairClear(a,pose.mask(),act+" mask");
+                    checkRigFinite(a,OperaHeldView.sampleRig(snap,false),act+" stage pose");
+                }
+            }
+            for (Action[] pair:new Action[][]{{Action.W_LAND,Action.W_SWAP},
+                    {Action.R1_PHASE_1,Action.BASIC_1},{Action.R1_PHASE_2,Action.BASIC_2},
+                    {Action.R1_FINALE,Action.BASIC_3},{Action.R2_SCATTER,Action.SOLO_CURTAIN}}) {
+                if (wei && pair[0]==Action.W_LAND) continue;
+                var first=new Snapshot(wei,false,pair[0],.31,1,-1,0,0,0,0,.19,10);
+                var second=new Snapshot(wei,false,pair[1],.31,1,-1,0,0,0,0,.19,10);
+                a.assertTrue(!OperaHeldView.sampleRig(first,false).equals(OperaHeldView.sampleRig(second,false)),
+                        "Distinct third-person beat "+pair[0]);
+                a.assertTrue(!OperaKinematics.sample(first,false,false,0).mainWeapon().equals(
+                        OperaKinematics.sample(second,false,false,0).mainWeapon()),"Distinct FP beat "+pair[0]);
+            }
+        }
     }
 
     private static void verifyMoveMapping(ClientAssertions a) {
@@ -35,6 +62,7 @@ public final class OperaMotionChecks {
         a.assertTrue(OperaPoseTracker.mapMove(Move.NEEDLE) == Action.Q_CAST, "NEEDLE maps to Q_CAST");
         a.assertTrue(OperaPoseTracker.mapMove(Move.CLOSE_FIELD) == Action.Q_RECAST, "CLOSE_FIELD maps to Q_RECAST");
         a.assertTrue(OperaPoseTracker.mapMove(Move.IAI_SPAWN) == Action.W_CAST, "IAI_SPAWN maps to W_CAST");
+        a.assertTrue(OperaPoseTracker.mapMove(Move.DROP_FIELD) == Action.W_LAND, "Paper landing has its own motion");
         a.assertTrue(OperaPoseTracker.mapMove(Move.STEP) == Action.W_SWAP, "STEP maps to W_SWAP");
         a.assertTrue(OperaPoseTracker.mapMove(Move.PURSUE) == Action.E1_DASH, "PURSUE maps to E1_DASH");
         a.assertTrue(OperaPoseTracker.mapMove(Move.IAI_WATCH) == Action.E2_MASK, "IAI_WATCH maps to E2_MASK");
@@ -206,7 +234,7 @@ public final class OperaMotionChecks {
         a.assertTrue(Math.abs(rWeiIdle.oWPitch() - rWeiIdle.mWPitch()) > 0.6f,
                 "TP wei idle has distinct reverse-guard off-hand wrist angle");
 
-        // All 18 actions finite and visibly distinct from idle on both twins.
+        // All actions finite and visibly distinct from idle on both twins.
         for (boolean wei : new boolean[]{false, true}) {
             var base = wei ? rWeiIdle : rZuoIdle;
             for (Action act : Action.values()) {

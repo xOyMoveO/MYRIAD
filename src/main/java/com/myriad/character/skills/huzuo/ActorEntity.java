@@ -14,6 +14,7 @@ public final class ActorEntity extends PathfinderMob {
     TwinState state;
     boolean paper;
     long root, stun;
+    private int swingStart=-100;
     public ActorEntity(EntityType<? extends ActorEntity> type, Level level) {
         super(type,level);
         setNoAi(true);
@@ -38,6 +39,16 @@ public final class ActorEntity extends PathfinderMob {
     public int look() { return entityData.get(LOOK); }
     public int ownerId() { return entityData.get(OWNER); }
     public boolean paper() { return paper; }
+    /** Start the arm motion on the rising edge of the public swing flag, independent of entity age. */
+    public float swingWeight(float partial) {
+        if ((look()&16)==0) return 0;
+        float t=Math.clamp((tickCount-swingStart+partial)/6f,0f,1f);
+        return (float)Math.sin(Math.PI*t);
+    }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key==LOOK && (look()&16)!=0 && tickCount-swingStart>=6) swingStart=tickCount;
+    }
     @Override public void tick() {
         if (!level().isClientSide() && (state==null || TwinState.ACTIVE.get(state.p.getUUID())!=state)) {
             discard();
