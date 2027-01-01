@@ -12,6 +12,7 @@ import com.myriad.game.ai.engine.AiObservation.CampView;
 import com.myriad.game.ai.engine.AiObservation.SelfState;
 import com.myriad.game.ai.engine.AiTerritorySafety;
 import com.myriad.game.ai.macro.JointPlanner;
+import com.myriad.game.ai.macro.ObjectiveTiming;
 import com.myriad.game.ai.macro.JointPlanner.Bid;
 import com.myriad.game.ai.macro.JointPlanner.Job;
 import com.myriad.game.arena.CloudforgeEvents;
@@ -42,9 +43,14 @@ final class AiAllocation {
     AiAllocation(JointPlanner.Value value) { this.value = value; }
 
     void reset() {
+        jungle.reset();
+        releaseRoster();
+    }
+
+    void releaseRoster() {
         previous = Map.of();
         memory.clear();
-        jungle.reset();
+        jungle.clearContacts();
         outer = null;
         damageUntil = 0;
     }
@@ -72,7 +78,7 @@ final class AiAllocation {
         boolean economic = published && !obs.scouting().brushes().isEmpty()
                 && tier != AiDifficulty.EASY && !obs.arena().neutral().isEmpty();
         boolean convert = economic && !defense && !pressure && structure != null
-                && AiCampPressure.convert(obs, team, structure, escorted);
+                && AiCampPressure.convert(obs, team, structure, escorted, tactic.teamPowerAdvantage());
         if (convert && !push) {
             push = true;
             tactic = withSite(tactic, structure.isCrystal() ? PlayCall.WIN_SIEGE_CRYSTAL
@@ -156,8 +162,16 @@ final class AiAllocation {
         var rescue = team.stream().filter(x -> x.critical() || x.immobilized() || x.hpRatio() < .55)
                 .filter(x -> countNearbyActiveEnemies(obs, x.pos(), 15) > 0)
                 .min(java.util.Comparator.comparingDouble(TeamMember::hpRatio)).orElse(null);
+        // The wave and the immediate fight are separate obligations. A
+        // surviving ally may be able to collect the wave after disengaging.
+        var engagement = economic && tier == AiDifficulty.HARD && !opening && !defense && !pressure
+                && tactic.call() != PlayCall.WIN_SIEGE_CRYSTAL
+                ? AiEngagement.assess(obs, team, members, tiers, active, lane) : null;
+        if (engagement != null && rescue != null && engagement.holder().id().equals(rescue.id()))
+            rescue = null;
         var window = new JointPlanner.Window(contact, period, share, lane.lastHitGold(), consequence,
-                humans, rescue != null ? 530 : 0, siege, required, tactic.shouldPlaySafeBehind() ? .45 : .25);
+                humans, rescue != null ? 530 : 0, siege, required, tactic.shouldPlaySafeBehind() ? .45 : .25,
+                engagement == null ? null : engagement.window());
         var candidates = new ArrayList<List<Bid>>(members.size());
         Map<UUID, AiInterception.Route> intercepts = survey ? new HashMap<>(4) : Map.of();
         int[] anchors = {-1, -1, -1};
@@ -205,6 +219,7 @@ final class AiAllocation {
             String target = responds ? "outer" : "front";
             menu.add(new Bid(main, target, toLine, 0, 0, 0, responds ? rescueWindow : 5000,
                     0, 0, force, same(old, main, target)));
+            if (engagement != null) engagement.offer(candidates.size() - 1, m, menu, old);
             if (m.critical() || m.immobilized() || self.inOwnFountain() && m.hpRatio() < .85) continue;
             if (rescue != null && !m.id().equals(rescue.id()) && !defense && !push
                     && !AiTerritorySafety.isInEnemyDefenseDanger(obs, rescue.pos())) {
@@ -300,12 +315,11 @@ final class AiAllocation {
                         addCrab(menu, personal, c, now, tiers.get(m.id()), old, pressure, wave != null);
                     continue;
                 }
-                if (rotate && !battle && !pressure && jungle.exchangeWindow(now, old != null && old.bid().job() == EXCHANGE)
-                        && tiers.get(m.id()) == AiDifficulty.HARD
-                        && now >= availability.farmAfter() && AiInvasion.enemySide(obs, c.marker())) {
-                    var counter = jungle.exchange(personal, c, m, team, now,
-                            same(old, EXCHANGE, c.spawnPointId()) ? old.since() : -1,
-                            tripBack(obs, c.marker()), Math.max(0, missing));
+                if (rotate && !battle && !pressure && tiers.get(m.id()) == AiDifficulty.HARD
+                        && now >= availability.farmAfter() && AiCampPressure.eligible(c) && AiInvasion.enemySide(obs, c.marker())) {
+                    long started = exchangeStart(old, c, sites, now);
+                    var counter = jungle.exchange(personal, c, m, team, now, started,
+                            tripBack(obs, c.marker()), unaccounted(obs, c.marker(), missing));
                     if (counter != null) {
                         JungleLedger.count(m.id(), "exchange");
                         menu.add(counter);
@@ -332,7 +346,9 @@ final class AiAllocation {
                 if (m.role() == Role.SUPPORT && (opening || team.stream().anyMatch(x -> !x.id().equals(m.id())
                         && (x.hpRatio() < .8 || x.role().isDamageCarry())))) continue;
                 if (team.stream().anyMatch(x -> !x.id().equals(m.id()) && x.pos().distanceToSqr(c.marker()) < 13 * 13
-                        && AiWingRotation.onWing(obs, x.pos()))) continue;
+                        && AiWingRotation.onWing(obs, x.pos())
+                        && !(opening && same(old, CAMP, c.spawnPointId()) && active.containsKey(x.id())
+                             && previous.containsKey(x.id()) && previous.get(x.id()).bid().onLine()))) continue;
                 var b = trip(personal, c, m.pos(), m.level(), now, opening, old, Math.max(0, missing),
                         rotate && !battle, sites, contact, period);
                 JungleLedger.count(m.id(), b != null ? "bid" : "risk_or_distance");
@@ -404,7 +420,14 @@ final class AiAllocation {
                 JungleLedger.count(id, "lost_to_" + b.job().name());
                 break;
             }
+            Vec3 support = switch (b.job()) {
+                case COVER -> engagement.holder().pos();
+                case FALL_BACK -> engagement.exit();
+                case HELP -> rescue.pos();
+                default -> null;
+            };
             TeamPlan accepted = switch (b.job()) {
+                case COVER, FALL_BACK -> withSite(tactic, PlayCall.STANDARD_LANE, support, null, null, "local_contact");
                 case SECURE -> {
                     var c = obs.camps().stream().filter(v -> b.site().equals(v.spawnPointId())).findFirst().orElseThrow();
                     var foe = jungle.threat(b.site());
@@ -427,7 +450,7 @@ final class AiAllocation {
             }
             var old = previous.get(id);
             orders.put(id, new Order(accepted, b, contact - b.back(), b.retained() && old != null ? old.since() : now,
-                    b.job() == HELP && rescue != null ? rescue.pos() : null, id.equals(cutter) ? cross : null));
+                    support, id.equals(cutter) ? cross : null));
         }
         if (scout != null && (push || wave != null && countNearbyActiveEnemies(obs, shared.primaryObjective(), 19) == 0))
             shared = tactic;
@@ -536,9 +559,50 @@ final class AiAllocation {
                 c.marker(), false, 0, 0, at == 0 ? -1 : at);
     }
 
+    // Keep one deadline for the whole trip, even when the first pickup
+    // disappears. Never switch to its partner while the first is available.
+    static long exchangeStart(Order old, CampView c, Map<String, CampView> sites, long now) {
+        if (old == null || old.bid().job() != EXCHANGE) return -1;
+        if (old.bid().site().equals(c.spawnPointId())) return old.since();
+        var previous = sites.get(old.bid().site());
+        return c.spawnPointId().equals(old.bid().neighbour())
+                && (previous == null || previous.respawnAtTick() > now) ? old.since() : -1;
+    }
+
+    private int unaccounted(AiObservation obs, Vec3 site, int missing) {
+        if (missing <= 1 || obs.arena().aliveEnemyHeroCount() != 3) return Math.max(0, missing);
+        // Bound a missing opponent's reach from their last team sighting.
+        // Do not carry this discount through a death or grant a target.
+        for (var entry : memory.entrySet()) {
+            if (obs.cueFor(entry.getKey()) != null) continue;
+            var last = entry.getValue();
+            long age = obs.tick() - last.tick();
+            if (age >= 0 && age <= 80 && last.at().distanceTo(site) > 15 + .48 * (age + 130)) missing--;
+        }
+        return Math.max(1, missing);
+    }
+
     private static int tripBack(AiObservation obs, Vec3 site) {
         return (int) Math.min(5000, Math.ceil(Math.max(0, AiRouteEstimate.returnToLane(obs, site)
                 - (LaneSystem.MINION_REWARD_RADIUS - 6)) / .27));
+    }
+
+    static CampView openingPartner(AiObservation obs, CampView site, Iterable<CampView> sites,
+                                   long now, int level, int journey, int contact) {
+        if (AiInvasion.enemySide(obs, site.marker()) || countNearbyActiveEnemies(obs, site.marker(), 19) > 0)
+            return null;
+        for (var next : sites) {
+            if (site.spawnPointId().equals(next.spawnPointId()) || next.spawnPointId() == null
+                    || site.marker().distanceToSqr(next.marker()) > 13 * 13
+                    || AiInvasion.enemySide(obs, next.marker())) continue;
+            var type = MonsterType.byId(next.typeId());
+            if (type == null || !type.isSmallMonster() || next.respawnAtTick() > now + journey
+                    || countNearbyActiveEnemies(obs, next.marker(), 19) > 0) continue;
+            double walk = AiRouteEstimate.distance(obs, site.marker(), next.marker(), 2);
+            if (journey + walk / .27 + AiWingRotation.clearTicks(obs, next, type, level) <= contact)
+                return next;
+        }
+        return null;
     }
 
     private Bid trip(AiObservation obs, CampView c, Vec3 from, int level, long now, boolean opening, Order old,
@@ -566,12 +630,11 @@ final class AiAllocation {
                 && !obs.arena().neutral().containsKey(c.spawnPointId())) return null;
         int walk = (int) Math.ceil(Math.max(0, distance - (c.alive() ? role.isRanged() ? 8 : 2 : 0)) / .27);
         int wait = (int) Math.clamp(c.respawnAtTick() - now, 0, 5000);
-        if (!opening && wait > walk + (local ? keep ? 115 : 76 : 40)) return null;
+        // Get to repeatedly lost resources before the next likely sweep.
+        int lead = local ? (keep ? 115 : 76) + (int) (70 * jungle.exposure(c.spawnPointId())) : 40;
+        if (!opening && wait > walk + lead) return null;
         int back = tripBack(obs, at);
-        int clear = (int) Math.ceil(AiWingRotation.clearTicks(obs, c, type, level)
-                * (obs.self().skillReady(0) && obs.self().manaRatio() >= .35 ? .88 : 1));
-        if (local && level >= 6 && obs.self().skillReady(0))
-            clear = Math.max(20, (int) Math.ceil(clear * (heavy ? .82 : .62)));
+        int clear = AiWingRotation.harvestTicks(obs, c, type, level, local);
         int journey = Math.max(walk, wait) + clear + back;
         if (journey > waveTicks * 1.45 && !opening || opening && journey > waveContact(obs, null) + 180) return null;
         double reward = AiLaneEconomy.campGold(obs, type)
@@ -598,6 +661,17 @@ final class AiAllocation {
         if (!obs.self().escapeReady() && walk > 120) danger += 8;
         if (obs.self().manaRatio() < .25 && heavy) danger += 18;
         String neighbour = null;
+        // If one trip can collect a pack before first contact, reserve both
+        // markers before leaving spawn. A pressured race can still split them.
+        if (opening && type.isSmallMonster() && !obs.scouting().brushes().isEmpty()) {
+            var twin = openingPartner(obs, c, sites.values(), now, level, journey, contact);
+            if (twin != null) {
+                neighbour = twin.spawnPointId();
+                var second = MonsterType.byId(twin.typeId());
+                reward += .8 * (AiLaneEconomy.campGold(obs, second) + .22 * AiLaneEconomy.campXp(obs, second));
+            }
+            if (keep) reward += Math.min(45, .35 * reward);
+        }
         if (local) {
             double pressure = jungle.exposure(c.spawnPointId());
             // Count the next nearby clear only if it fits the return horizon. It
@@ -612,26 +686,23 @@ final class AiAllocation {
                 double extra = at.distanceTo(n.marker()) / .27 + AiWingRotation.clearTicks(obs, n, next, level);
                 if (journey + extra > contact + waveTicks * .87) continue;
                 double gain = AiLaneEconomy.campGold(obs, next) + (level >= 20 ? 0 : .22 * AiLaneEconomy.campXp(obs, next));
-                double option = gain / (1 + extra / 135);
+                double option = gain * jungle.raceValue(n.spawnPointId(),
+                        (int) (Math.max(walk, wait) + clear + extra)) / (1 + extra / 135);
                 if (option > follow && !AiRouteEstimate.disconnected(at, n.marker())
                         && !AiTerritorySafety.isInsideEnemyDefenseRange(obs, n.marker(), 2)) {
                     follow = option;
                     neighbour = n.spawnPointId();
                 }
             }
-            double denied = pressure * .95;
+            double race = jungle.raceValue(c.spawnPointId(), Math.max(walk, wait) + clear);
             // Faster harvest starts the next spawn earlier. Limit the credit when
             // walking or clearing consumes most of a wave.
-            double turnover = .36 * Math.max(0, 1 - journey / (double) waveTicks);
-            // An uncontested clear before the opponent arrives earns the camp
-            // while removing their likely route. Nearby packs compete on yield per time.
-            double quick = Math.max(0, 1 - (Math.max(walk, wait) + clear) / 390.0);
-            reward = reward * (1 + denied + turnover + quick * .58) + follow;
+            double turnover = ObjectiveTiming.turnover(Math.max(walk, wait) + clear, back, waveTicks);
+            reward = reward * turnover * race + follow * Math.min(1, race);
             if (keep) reward += Math.min(90, reward * .48);
             if (old != null && old.bid().job() == CAMP && walk < 110 && !keep)
                 reward += Math.min(42, reward * .3);
             danger *= .48 + .32 * pressure;
-            if (jungle.invaded() && pressure == 0) reward += Math.min(50, reward * .30);
             // Once experience is worthless, a surplus of unspent gold or an
             // advancing wave sharply reduces the value of another lap.
             if (level >= 20) {

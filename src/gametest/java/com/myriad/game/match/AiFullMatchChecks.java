@@ -31,7 +31,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.GameType;
 
-/** Six production controllers, natural world ticks. No grants, forced damage, clock skips or scripted win. */
+/** Natural world ticks. Fixed-level experiments report a separate checkpoint, never a win. */
 public final class AiFullMatchChecks {
     private static final List<String> HEROES = List.of("chixiao", "hanze", "qingluo", "fenjue", "luoxia", "tianxing");
 
@@ -144,6 +144,9 @@ public final class AiFullMatchChecks {
         int hero = heroKey(seat.lockedCharacterId());
         var paired = new MatchSeat(new UUID(0, seed), hero, seat.type(), seat.playerId(), seat.profileName(),
                 seat.displayName(), seat.faction(), seat.lockedCharacterId(), seat.difficulty(), seat.statAssist());
+        if (AiMirrorFixture.active()) return AiMirrorFixture.raids(seat.seatIndex())
+                ? com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed, false)
+                : AiBrainFactory.createWithBuild(paired, false);
         if (seat.lockedCharacterId().equals(System.getProperty("myriad.aiRaider"))) {
             return com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed,
                     builds != null && builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
@@ -156,7 +159,7 @@ public final class AiFullMatchChecks {
         var server = helper.getLevel().getServer();
         var suite = new ArenaFixtureChecks.Suite(server);
         var mixed = new AiMixedFixture(Integer.getInteger("myriad.aiMixedSeats", 0));
-        int playLimit = playLimitTicks();
+        int playLimit = System.getProperty("myriad.aiMirror") == null ? playLimitTicks() : AiMirrorFixture.LIMIT + 1;
         long seed = Long.getLong("myriad.aiSeed", 371L);
         boolean swap = Boolean.getBoolean("myriad.aiSwap");
         String builds = forcedBuilds();
@@ -204,6 +207,7 @@ public final class AiFullMatchChecks {
             AiSchedulerBudget.resetTelemetry();
             AiMatchTelemetry.setFileExportEnabled(true);
             var gm = GameManager.get();
+            AiMirrorFixture.begin(mapRun, builds, specs);
             var callers = mixed.install(suite, specs);
             suite.check(gm.startSeatedMatch(server, callers, specs), "six-seat match starts");
             AiMatchTelemetry.labelExperiment(scenario, seed, System.getProperty("myriad.aiSourceId"));
@@ -211,7 +215,7 @@ public final class AiFullMatchChecks {
                 String raider = System.getProperty("myriad.aiRaider", "");
                 suite.check(mapRun != null && mixed.aiCount() == 6 && (raider.isEmpty() || draft.contains(raider)),
                         "economic audit requires an imported six-seat match and a valid opponent");
-                com.myriad.game.ai.JungleLedger.start(raider);
+                com.myriad.game.ai.JungleLedger.start(AiMirrorFixture.active() ? AiMirrorFixture.opponent() : raider);
             }
             var budget = new BudgetExperiment();
             budget.label();
@@ -223,6 +227,7 @@ public final class AiFullMatchChecks {
                 long tick = helper.getTick();
                 long now = server.overworld().getGameTime();
                 long elapsed = gm.getMatchElapsedTicks(now);
+                AiMirrorFixture.tick(gm);
                 mixed.tick(gm, draft, elapsed);
                 var phase = gm.getPhase();
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0) {
@@ -255,9 +260,16 @@ public final class AiFullMatchChecks {
                     var phase = gm.getPhase();
                     if (phase == GameManager.Phase.PLAYING) {
                         suite.check(GameManager.combatTempo() == tempo, "active arena tempo " + tempo);
+                        if (AiMirrorFixture.active() && elapsed == playLimit) {
+                            AiMirrorFixture.verify();
+                            AiMatchTelemetry.finishMatch(server, gm, null, "mirror_window", now);
+                            helper.succeed();
+                            return;
+                        }
                         String reason = elapsed >= playLimit ? "play_time_limit" : "test_watchdog";
                         throw new AssertionError(unfinished(suite, gm, now, elapsed, playLimit, reason));
                     }
+                    suite.check(!AiMirrorFixture.active(), "mirror ended before its observation window");
                     suite.check(phase == GameManager.Phase.WAITING,
                             "GameTest phase timeout " + phase + " tick=" + helper.getTick());
                     suite.check(!AiMatchRuntime.hasSeats() && AiMatchRuntime.aiPlayers().isEmpty(), "natural teardown");
@@ -356,6 +368,7 @@ public final class AiFullMatchChecks {
     }
 
     private static void cleanup(ArenaFixtureChecks.Suite suite) {
+        AiMirrorFixture.clear();
         AiMatchRuntime.setDefaultControllerFactory(null);
         com.myriad.game.ai.JungleLedger.stop();
         AiMatchTelemetry.setFileExportEnabled(false);

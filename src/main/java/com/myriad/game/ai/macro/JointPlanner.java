@@ -13,7 +13,13 @@ import java.util.Objects;
 public final class JointPlanner {
     private JointPlanner() {}
 
-    public enum Job { LINE, CAMP, SECURE, EXCHANGE, RAID, CRAB, DEFEND, PUSH, HELP, AMBUSH, INTERCEPT, SUPPLY, RECOVER }
+    public enum Job {
+        LINE, CAMP, SECURE, EXCHANGE, RAID, CRAB, DEFEND, PUSH, HELP, AMBUSH, INTERCEPT, SUPPLY, RECOVER, FALL_BACK, COVER;
+
+        public boolean timeSensitive() {
+            return this == CAMP || this == SECURE || this == EXCHANGE || this == FALL_BACK || this == COVER;
+        }
+    }
 
     public record Bid(Job job, String site, int travel, int ready, int work, int back, int cutoff,
                       double reward, double risk, double contribution, boolean retained, double share, String neighbour) {
@@ -34,7 +40,7 @@ public final class JointPlanner {
         public Bid {
             Objects.requireNonNull(job);
             Objects.requireNonNull(site);
-            if (neighbour != null && (site.equals(neighbour) || job != Job.CAMP))
+            if (neighbour != null && (site.equals(neighbour) || job != Job.CAMP && job != Job.EXCHANGE))
                 throw new IllegalArgumentException("invalid follow-up camp");
             if (travel < 0 || ready < 0 || work < 0 || back < 0 || share < 0 || share > 1
                     || !Double.isFinite(reward + risk + contribution + share))
@@ -46,9 +52,39 @@ public final class JointPlanner {
         public boolean feasible() { return finish(1) < cutoff; }
     }
 
+    /** A separate, shorter horizon for a local fight. The threatened seat
+     * and the list of potential arrivals use the order of this team's menus.
+     * Only physically close teammates who stay on this front, or explicit
+     * cover orders completing in time, can reduce the exposure. */
+    public record Engagement(int seat, int deadline, int needed, double loss, List<Integer> onFront) {
+        public Engagement {
+            onFront = List.copyOf(onFront);
+            if (seat < 0 || seat >= onFront.size() || deadline < 1 || needed < 1
+                    || loss < 0 || !Double.isFinite(loss)) throw new IllegalArgumentException("bad engagement");
+        }
+
+        double exposure(List<Bid> orders, double pace) {
+            if (orders.get(seat).job == Job.FALL_BACK) return loss * .12;
+            int arrived = 0;
+            for (int i = 0; i < orders.size(); i++) {
+                if (i == seat) continue;
+                var b = orders.get(i);
+                if (b.job == Job.COVER && b.finish(pace) < deadline
+                        || b.onLine() && onFront.get(i) * pace < deadline) arrived++;
+            }
+            return loss * Math.max(0, needed - arrived) / needed;
+        }
+    }
+
     /** First and following wave, marginal share, loss from an uncovered front and common objectives. */
     public record Window(int contact, int period, double share, double capture, double incoming,
-                         double externalCover, double fight, double siege, double contest, double riskWeight) {
+                         double externalCover, double fight, double siege, double contest, double riskWeight,
+                         Engagement engagement) {
+        public Window(int contact, int period, double share, double capture, double incoming,
+                      double externalCover, double fight, double siege, double contest, double riskWeight) {
+            this(contact, period, share, capture, incoming, externalCover, fight, siege, contest, riskWeight, null);
+        }
+
         public Window {
             if (period <= 0 || contact < 0) throw new IllegalArgumentException("invalid wave clock");
         }
@@ -85,6 +121,8 @@ public final class JointPlanner {
         if (anchors.length < menus.size()) throw new IllegalArgumentException("missing anchor slots");
         if (menus.isEmpty() || menus.size() > 3 || samples < 1 || samples > 12)
             throw new IllegalArgumentException("one to three seats, one to twelve scenarios");
+        if (w.engagement != null && w.engagement.onFront.size() != menus.size())
+            throw new IllegalArgumentException("missing contact arrival");
         var bounded = new ArrayList<List<Bid>>(menus.size());
         for (var menu : menus) {
             if (menu.size() == 1 && menu.getFirst().feasible()) {
@@ -95,7 +133,7 @@ public final class JointPlanner {
                     .comparingDouble((Bid b) -> quick(w, b)).reversed()
                     .thenComparing(Bid::job).thenComparing(Bid::site)).toList();
             var keep = new ArrayList<Bid>(MAX_BIDS);
-            for (var b : ranked) if (b.onLine() || b.retained || b.job == Job.RECOVER || b.job == Job.HELP || b.job == Job.SECURE || b.job == Job.AMBUSH || b.job == Job.INTERCEPT || b.job == Job.RAID)
+            for (var b : ranked) if (b.onLine() || b.retained || b.job == Job.FALL_BACK || b.job == Job.COVER || b.job == Job.RECOVER || b.job == Job.HELP || b.job == Job.SECURE || b.job == Job.AMBUSH || b.job == Job.INTERCEPT || b.job == Job.RAID)
                 add(keep, b);
             // Preserve the best one-seat replacement even behind several cooperative combat bids.
             for (var b : ranked) if (!b.onLine() && b.job != Job.CRAB) { add(keep, b); break; }
@@ -248,6 +286,9 @@ public final class JointPlanner {
         }
         // A guard only mitigates the approach risk of a concurrent raid. No reward for standing in brush.
         risk -= raidExposure * Math.min(.75, screen);
+        // Returning in time for the wave is not the same as arriving before
+        // an ally falls. Each alternative pays for the missing bodies once.
+        if (w.engagement != null) risk += w.engagement.exposure(orders, pace);
         double unsecured = Math.max(0, 1 - cover);
         double exposed = w.capture * unsecured + w.incoming * Math.max(0, w.contest - cover);
         double neutral = crabPrize * Math.min(1, crab / Math.max(.65, w.contest * .72));

@@ -104,6 +104,11 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
         return lastPlan.origin() == Origin.MAP_ORDER && mapOrders.coming(serial) && lastPlan.goal() != null
                 && position.distanceToSqr(lastPlan.goal()) <= 8 * 8;
     }
+    boolean contestingLastHit() {
+        return assignment != null && assignment.bid().job() == Job.SECURE
+                && lastPlan.directive() == Directive.CLEAR_WING_CAMP;
+    }
+
     public String assignedJob() { return assignment == null ? "" : assignment.bid().job().name(); }
     public long returnSlack(long now) {
         return assignment == null ? -1 : assignment.returnBy() - (now - adopted.sourceTick());
@@ -187,6 +192,13 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 && AiTeamCoordinator.pendingCover(publisher, obs, now)) return true;
         if (box >= 0 && (obs.arena().banks() == null || !obs.arena().banks().offers(box)
                 || obs.arena().banks().round() != boxRound)) return true;
+        if (publisher != null && lastPlan.origin() == Origin.AUTONOMOUS
+                && !recoveringToFountain && !disengaging && !invading()
+                && (lastPlan.directive() == Directive.HOLD_MID_LANE
+                    || assignment != null && assignment.bid().job().timeSensitive())
+                && !AiSchedulerBudget.isOverBudget(publisher.seatIndex(), now)
+                && AiTeamCoordinator.changedRoute(publisher, obs, now, adopted.plan().computedTick(), assignment))
+            return true;
         if (mapOrders.changed(lastPlan.origin() == Origin.MAP_ORDER, now)) return true;
         if (intercept.interrupt(obs, now)) return true;
         if (ambush.active() && ambush.interrupt(obs, now)) return true;
@@ -507,6 +519,12 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             clearCommitment();
             return new Plan(Directive.SCREEN_ALLY, assignment.support(), "intercept_pursuit");
         }
+        if ((job == Job.FALL_BACK || job == Job.COVER) && assignment.support() != null) {
+            clearCommitment();
+            disengaging = job == Job.FALL_BACK;
+            return new Plan(disengaging ? Directive.HOLD_MID_LANE : Directive.SCREEN_ALLY,
+                    assignment.support(), disengaging ? "wait_for_cover" : "join_contact");
+        }
         if (job == Job.SUPPLY && obs.arena().banks() != null) {
             int index = assignment.bid().site().charAt(3) - '0';
             var banks = obs.arena().banks();
@@ -518,7 +536,7 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                         Vec3.atBottomCenterOf(CloudforgeLayout.SUPPLY.get(index)), "supply_window");
             }
         }
-        if (job == Job.EXCHANGE && gameTime - assignment.since() < 280 && self.hpRatio() > .57
+        if (job == Job.EXCHANGE && gameTime - assignment.since() < AiCampPressure.EXCHANGE_TICKS && self.hpRatio() > .57
                 && !AiTeamCoordinator.isOwnOuterPressured(obs, myFaction)) {
             var point = teamPlan.junglerCampPos();
             var camp = findTrackedCamp(obs, teamPlan.junglerCampId(), point);
