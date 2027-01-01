@@ -43,7 +43,7 @@ final class RealmDuoChecks {
     private int round;
     private boolean finished, dropped, resumed, gates, entered;
     private UUID lockedMatch;
-    private boolean ferry;
+    private boolean ferry,chart;
     private SkyCity city;
     private final double[] drift=new double[2];
     private int samples;
@@ -94,7 +94,8 @@ final class RealmDuoChecks {
         try (var in=Files.newInputStream(root.resolve("server.properties"))) { settings.load(in); }
         check("127.0.0.1".equals(settings.getProperty("server-ip")) && server.getPlayerCount()==2
                 && server.isDedicatedServer(),"loopback pair only");
-        ferry=signal("shuttle");
+        chart=signal("chart");
+        ferry=signal("shuttle") || chart;
         var hash=ferry ? SkyApproach.CF1 : SkyGarden.FRONTLINE;
         var tempo=AiMapFixture.verifyDuo(suite,run,"imported-3v3-"+hash.substring(0,16));
         check(tempo==(ferry?MatchTempo.CLOUDFORGE_V1:MatchTempo.CHERRY_V3),"wrong imported arena");
@@ -109,6 +110,9 @@ final class RealmDuoChecks {
                 MatchSeat.Spec.human(humans.get(1).getUUID(),"MyriadObserver",east),
                 MatchSeat.Spec.ai(east,AiDifficulty.NORMAL,AiStatAssist.NONE,"rivet"),
                 MatchSeat.Spec.ai(east,AiDifficulty.NORMAL,AiStatAssist.NONE,"tianxing"));
+        if (chart) specs=List.of(specs.get(0),MatchSeat.Spec.human(humans.getLast().getUUID(),"MyriadObserver",west),
+                specs.get(2),MatchSeat.Spec.ai(east,AiDifficulty.NORMAL,AiStatAssist.NONE,"chixiao"),
+                specs.get(4),specs.get(5));
         check(gm.startSeatedMatch(server,humans,specs),"start six seats");
         var ids=List.of("qingluo","hanze","luoxia","chixiao","rivet","tianxing");
         for(int i=0;i<6;i++) {
@@ -218,7 +222,7 @@ final class RealmDuoChecks {
         var ship=city.ferries().getFirst();
         var o=humans.getLast();
         if (!dropped && signal("disconnect")) {
-            check(ship.riding(o) && ship.tick()>160 && ship.tick()<330,"disconnect in motion");
+            check(ship.riding(o) && ship.tick()>160 && (chart || ship.tick()<330),"disconnect in motion");
             dropped=true;
             Myriad.LOGGER.info("[realm-duo] disconnecting tick={} feet={}",ship.tick(),o.position());
             o.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall ferry test"));
@@ -235,6 +239,7 @@ final class RealmDuoChecks {
             }
         }
         if (ship.tick()<100) return;
+        if (chart && !signal("finish")) return;
         for (int i=0;i<2;i++) {
             if (i==1 && dropped && !resumed) continue;
             var p=humans.get(i);
@@ -245,8 +250,9 @@ final class RealmDuoChecks {
             samples++;
         }
         if (signal("finish")) {
-            check(resumed && ship.tick()>=415 && samples>=500,"rejoin and full outward leg");
-            Myriad.LOGGER.info("[realm-duo] dock tick={} samples={} drift={} / {} falls=0",ship.tick(),samples,drift[0],drift[1]);
+            check(resumed && (chart || ship.tick()>=415 && samples>=500),"rejoin and full outward leg");
+            if (chart) Myriad.LOGGER.info("[realm-duo] chart reconnected, restored two teammates");
+            else Myriad.LOGGER.info("[realm-duo] dock tick={} samples={} drift={} / {} falls=0",ship.tick(),samples,drift[0],drift[1]);
             gm.resetToLobby(server,true);
             check(GameManager.skyBattle()==null && city.cleanup() && server.saveEverything(true,true,true),
                     "recover active ferry");

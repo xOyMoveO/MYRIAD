@@ -33,21 +33,44 @@ public final class RealmMapLayer {
         map=RealmProjection.of(sky,hint,transit);
     }
 
-    private static Floor floor() {
+    public static java.util.List<RealmProjection.Pin> visiblePins() {
+        if (map==null || !SkyBattleView.visible()) return java.util.List.of();
+        var selected=floor();
+        return map.pins().stream().filter(p->p.floor()==selected).toList();
+    }
+
+    private static Floor autoFloor() {
+        return Minecraft.getInstance().player.getY()>=89 ? Floor.SKY : Floor.GROUND;
+    }
+
+    public static Floor floor() {
         if (SkyBattleView.current()==null) return Floor.SKY;
         if (override!=null && TacticalMapInput.isOpen()) return override;
-        return Minecraft.getInstance().player.getY()>=89 ? Floor.SKY : Floor.GROUND;
+        return autoFloor();
     }
 
     public static boolean cycle() {
         if (SkyBattleView.current()==null || CloudforgeOverlay.conflict(Minecraft.getInstance())) return false;
-        override=override==null ? Floor.SKY : override==Floor.SKY ? Floor.GROUND : null;
+        var current=autoFloor();
+        if (override==null) override=current==Floor.SKY ? Floor.GROUND : Floor.SKY;
+        else override=override==current ? null : current;
         return true;
     }
 
     public static void follow() { override=null; }
 
-    /** Snap only blank-space commands. Never reinterpret a protected contact, facility, reply or ally. */
+    public static int distanceSquared(MinimapOverlay.Area area,MinimapViewport.Point point) {
+        var hit=select(area,point);
+        if (hit==null) return Integer.MAX_VALUE;
+        var world=hit.pin.point();
+        var view=area.view();
+        var anchor=view.project(area.projection(),world.x,world.z);
+        if (anchor==null) return Integer.MAX_VALUE;
+        int dx=anchor.x(view)-point.x(view),dy=anchor.y(view)-point.y(view);
+        return dx*dx+dy*dy;
+    }
+
+    /** Snap only blank-space commands. Never reinterpret a protected contact, reply or ally. */
     public static Selection select(MinimapOverlay.Area area,MinimapViewport.Point point) {
         if (map==null || !SkyBattleView.visible()) return null;
         var pin=map.nearest(area.projection(),point.u(),point.v(),floor());
@@ -55,9 +78,10 @@ public final class RealmMapLayer {
     }
 
     public static MinimapViewport.Point resolve(MinimapOverlay.Area area,Selection target) {
-        if (map==null || !SkyBattleView.visible() || generation!=target.generation || target.pin.floor()!=floor()
-                || target.pin.mark()==Mark.BLOCKED || !map.pins().contains(target.pin)) return null;
-        var at=target.pin.point();
+        if (map==null || !SkyBattleView.visible() || generation!=target.generation) return null;
+        var pin=map.resolve(target.pin,floor());
+        if (pin==null) return null;
+        var at=pin.point();
         return area.view().project(area.projection(),at.x,at.z);
     }
 

@@ -128,6 +128,13 @@ public final class RealmWireChecks {
         check(before.nearest(map,uv[0],uv[1],Floor.GROUND).mark()==Mark.ENTRY
                 && after.nearest(map,uv[0],uv[1],Floor.GROUND).equals(blocked)
                 && after.nearest(map,uv[0],uv[1],Floor.SKY)==null,"floor-specific revocation");
+        check(after.resolve(blocked,Floor.GROUND)==null && after.resolve(
+                before.nearest(map,uv[0],uv[1],Floor.GROUND),Floor.GROUND)==null,"closing ramp during press");
+        for (var old:before.pins()) if (old.mark()==Mark.PLATFORM) {
+            var moved=after.resolve(old,Floor.SKY);
+            check(moved!=null && moved.point().z==old.point().z && !moved.equals(old)
+                    && after.resolve(old,Floor.GROUND)==null,"moving release follows the same lane");
+        }
         for (var pin:after.pins()) if (pin.mark()==Mark.PLATFORM) {
             uv=map.project(pin.point().x,pin.point().z);
             check(!before.pins().contains(pin) && after.nearest(map,uv[0],uv[1],Floor.GROUND)==null,"moved ferry");

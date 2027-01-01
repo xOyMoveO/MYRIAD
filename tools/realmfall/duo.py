@@ -107,7 +107,7 @@ class LocalDelay:
             writer.close()
 
 
-def trial(run,delay,out,sid,gates,shuttle):
+def trial(run,delay,out,sid,gates,shuttle,chart):
     dev=CONTEXT
     ports=dev['require_session'](sid)
     check(ports.get('mode')=='duo' and ports['hidden'],'hidden pair required')
@@ -164,6 +164,8 @@ def trial(run,delay,out,sid,gates,shuttle):
             dev['wait_for']('bounded key release',lambda: c.state().get('heldInputs')==0,
                             timeout=3,interval=.04)
 
+    if chart:
+        signal('chart')
     if shuttle:
         signal('shuttle')
     if gates:
@@ -186,6 +188,86 @@ def trial(run,delay,out,sid,gates,shuttle):
         observer.rpc('session.join',{})
         dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
 
+    if chart:
+        c=clients['pilot']
+        peer=clients['observer']
+        def release():
+            c.ensure_active()
+            c.rpc('myriad.release',{})
+        def open_map(ground):
+            opened=scene_setup.native(c,kind='key',key='key.myriad.tactical_map',holdTicks=20)
+            check(opened.get('realmFloor')=='SKY',f"auto floor {opened.get('realmFloor')} open={opened.get('tacticalMapOpen')}")
+            if ground:
+                scene_setup.native(c,kind='key',key='key.myriad.battlefield',holdTicks=2)
+            time.sleep(.22)
+            s=c.state()
+            check(s.get('realmFloor')==('GROUND' if ground else 'SKY'),'wrong floor after cycle')
+            return s
+        def pins(scale,moving):
+            for endpoint in clients.values():
+                endpoint.ensure_active()
+                endpoint.rpc('myriad.meshSamples',dict(scale=scale))
+            time.sleep(.28)
+            frame=open_map(not moving)
+            save('pilot',f"scale-{scale}-"+('deck' if moving else 'ground'))
+            release()
+            old=max((x['serial'] for x in c.state()['mapSignals']),default=0)
+            frame=open_map(not moving)
+            targets=frame['realmPins']
+            if moving:
+                pin=next(s for s in targets if s['type']=='PLATFORM' and s['z']<0)
+            else:
+                entries=[s for s in targets if s['type']=='ENTRY' and abs(s['x'])>30]
+                check(len(entries)==4,'missing four outer ramps')
+                pin=entries[scale-1]
+            # Vanilla may discard the first delta after a GUI resize. Feed a neutral event,
+            # then read back the real HUD pointer before sending a button event.
+            scene_setup.native(c,kind='map_move',x=frame['tacticalMapX'],y=frame['tacticalMapY'])
+            moved=scene_setup.native(c,kind='map_move',x=pin['px'],y=pin['py'])
+            cursor=(moved.get('tacticalMapX',-1),moved.get('tacticalMapY',-1))
+            print('cursor',cursor,pin,frame.get('logicalMouseGrab'),flush=True)
+            check(abs(cursor[0]-pin['px'])<=1 and abs(cursor[1]-pin['py'])<=1,'native cursor outside marker')
+            pressed=scene_setup.native(c,kind='mouse',button=0,holdTicks=3)
+            def received():
+                s=c.state()
+                theirs=peer.state()['mapSignals']
+                shared=next((x for x in s['mapSignals'] if x['serial']>old and any(
+                    x['serial']==y['serial'] and x['x']==y['x'] and x['z']==y['z'] for y in theirs)),None)
+                return (shared,s) if shared else None
+            try:
+                point,after=dev['wait_for']('same mark received on both clients',received,timeout=3,interval=.05)
+            finally:
+                release()
+            record=dict(scale=scale,gui=[frame['guiWidth'],frame['guiHeight']],view=frame['tacticalMapView'],
+                        floor=frame['realmFloor'],pin=pin,click=[pressed['tacticalMapX'],pressed['tacticalMapY']],
+                        pressDeck=pressed['northDeck'],receivedDeck=after['northDeck'],
+                        received={k:point[k] for k in ('serial','kind','x','z')})
+            print('chart',record,flush=True)
+            check(abs(pin['z']-point['z'])<1e-5,'wrong lane or ramp')
+            if moving:
+                check(pressed['northDeck']+.1<point['x']<=after['northDeck']+.0001,'stale moving target')
+            else:
+                check(abs(pin['x']-point['x'])<1e-5,'wrong fixed point')
+            report.append(record)
+            (out/'chart.json').write_text(json.dumps(report,indent=2)+'\n')
+            save('observer',f"scale-{scale}-received-"+('deck' if moving else 'ground'))
+        until('initial ferry',lambda s:s.get('northDeck') is not None and s['y']==99)
+        initial={r:c.state()['guiWidth'] for r,c in clients.items()}
+        try:
+            pins(1,False)
+            pins(2,False)
+            until('ferry in motion',lambda s:s['northDeck']>=-22)
+            pins(3,True)
+            reconnect()
+            until('chart rejoined',lambda s:s.get('northDeck') is not None and s['y']==99,12)
+            for scale in (3,4):
+                pins(scale,False)
+            check(len({e['gui'][0] for e in report})==4,'GUI scales not distinct')
+        finally:
+            for r,c in clients.items():
+                c.ensure_active()
+                c.rpc('myriad.meshSamples',dict(scale=3))
+                check(c.state()['guiWidth']==initial[r],'restore managed default scale')
     if shuttle:
         def on_deck(s):
             return (s.get('northDeck') is not None and abs(s['x']-s['northDeck'])<1
@@ -254,7 +336,7 @@ def trial(run,delay,out,sid,gates,shuttle):
         (out/'portal.json').write_text(json.dumps(dict(before=before,crossed=crossed,outside=outside,
                                                      inside=inside,rejoined=rejoined),indent=2)+'\n')
 
-    for n,rtt in enumerate(() if gates or shuttle else (0,80,150,250),1):
+    for n,rtt in enumerate(() if gates or shuttle or chart else (0,80,150,250),1):
         delay.roundtrip=rtt
         signal('round-'+str(n))
         def usable(state,key):
@@ -291,7 +373,7 @@ def trial(run,delay,out,sid,gates,shuttle):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
-    expected=0 if shuttle else 3 if gates else 16
+    expected=0 if shuttle or chart else 3 if gates else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
@@ -308,7 +390,7 @@ async def run(args):
     out=args.output.resolve()
     out.mkdir(parents=True)
     args.port=CONTEXT['session_capacity'].select_ports({},args.port)['server']
-    meta=prepare(args.shuttle)
+    meta=prepare(args.shuttle or args.chart)
     (out/'input.json').write_text(json.dumps(meta,indent=2)+'\n')
     link=LocalDelay(args.port)
     async with await asyncio.start_server(link.accept,'127.0.0.1',0) as proxy:
@@ -320,7 +402,7 @@ async def run(args):
         try:
             await asyncio.to_thread(session,'up','--mode','duo','--arena','3v3','--port',str(args.port),'--bridge-jar',str(bridge))
             sid=CONTEXT['load_state']()['sessionId']
-            await asyncio.to_thread(trial,meta['runId'],link,out,sid,args.gates,args.shuttle)
+            await asyncio.to_thread(trial,meta['runId'],link,out,sid,args.gates,args.shuttle,args.chart)
         finally:
             if sid and CONTEXT['load_state']().get('sessionId')==sid:
                 await asyncio.to_thread(session,'down')
@@ -332,6 +414,7 @@ if __name__=='__main__':
     parser.add_argument('--output',type=Path,required=True)
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--shuttle',action='store_true',help='Track CF-1 ferry travel and reconnect on a moving deck')
+    mode.add_argument('--chart',action='store_true',help='CF-1 teammate signals with floor selection and reconnect')
     mode.add_argument('--gates',action='store_true',help='Test simultaneous portal transit and hall disconnect')
     parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')
     parser.add_argument('--port',type=int,default=25763)

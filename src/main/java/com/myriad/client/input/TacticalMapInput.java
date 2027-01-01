@@ -61,6 +61,7 @@ public final class TacticalMapInput {
         this.version = data.mapVersion();
         this.layout = layout;
         this.gesture = new TacticalMapGesture(layout.area().view(), mc.player.getUUID(), data.expanded(), net.minecraft.util.Util::getMillis);
+        gesture.terrainDistance(point -> RealmMapLayer.distanceSquared(layout.area(),point));
         refresh(data);
     }
 

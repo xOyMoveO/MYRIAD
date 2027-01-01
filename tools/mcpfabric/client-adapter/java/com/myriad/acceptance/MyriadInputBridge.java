@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.TeamSignalClient;
 import com.myriad.client.input.TacticalMapInput;
+import com.myriad.client.render.RealmMapLayer;
 import com.myriad.client.state.MinimapClientState;
 import dev.mcpfabric.McpFabric;
 import dev.mcpfabric.bridge.RpcContext;
@@ -354,6 +355,24 @@ public final class MyriadInputBridge implements ClientModInitializer {
             o.addProperty("tacticalMapTargetSerial", TacticalMapInput.targetSerial());
             o.addProperty("tacticalMapX", TacticalMapInput.cursorX());
             o.addProperty("tacticalMapY", TacticalMapInput.cursorY());
+            var area=TacticalMapInput.area();
+            var visible=new JsonArray();
+            for (var pin:RealmMapLayer.visiblePins()) {
+                var at=pin.point();
+                var uv=area.view().project(area.projection(),at.x,at.z);
+                if (uv==null) continue;
+                var entry=new JsonObject();
+                entry.addProperty("type",pin.mark().name());
+                entry.addProperty("x",at.x);
+                entry.addProperty("z",at.z);
+                entry.addProperty("px",uv.x(area.view()));
+                entry.addProperty("py",uv.y(area.view()));
+                visible.add(entry);
+            }
+            if (!visible.isEmpty()) {
+                o.add("realmPins",visible);
+                o.addProperty("realmFloor",RealmMapLayer.floor().name());
+            }
         }
         o.addProperty("reducedMotion", com.myriad.client.LobbyClient.reducedMotion());
         o.addProperty("menuAnimations", com.myriad.client.hud.HudLayoutConfig.menuAnimations());

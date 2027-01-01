@@ -59,6 +59,7 @@ public final class SkyBattleView {
         if (result==RealmReceiver.Result.STALE) return;
         if (!next.scope().equals(previous)) RealmMapLayer.reset();
         if (result==RealmReceiver.Result.NEED_FULL) {
+            RealmMapLayer.reset();
             if (now-requested>=4 || requested>now) {
                 requested=now;
                 Packets.sendToServer(new RealmFramePayload.Sync(next.scope().session(),next.scope().view()));

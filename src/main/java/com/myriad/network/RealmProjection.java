@@ -80,6 +80,16 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
         return new RealmProjection(pins,spans);
     }
 
+    /** A ferry may travel between press and release. Its lane, not the old X coordinate,
+     * identifies it within one uninterrupted sky view. All other points must still exist. */
+    public Pin resolve(Pin pressed,Floor floor) {
+        if (pressed==null || pressed.floor()!=floor || pressed.mark()==Mark.BLOCKED) return null;
+        if (pressed.mark()!=Mark.PLATFORM) return pins.contains(pressed) ? pressed : null;
+        for (var current:pins) if (current.mark()==Mark.PLATFORM && current.floor()==floor
+                && current.point().z==pressed.point().z && current.point().y==pressed.point().y) return current;
+        return null;
+    }
+
     /** Locate an actual point on the selected floor. A collapsed route remains explicitly unselectable. */
     public Pin nearest(MinimapProjection projection,double u,double v,Floor floor) {
         var at=projection.unproject(u,v);
