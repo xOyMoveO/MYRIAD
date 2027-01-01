@@ -378,6 +378,12 @@ final class RealmHeroChecks {
         cast(enemy,2);
         advance(9);
         check(!YikeStance.active(enemy) && AbilityRuntime.winding(enemy)!=null,"deployment slowed");
+        // Fixed artillery requires the whole deployment at the original position.
+        advance(13);
+        check(!YikeStance.active(enemy) && AbilityRuntime.winding(enemy)!=null,"8.8 work ticks");
+        advance(1);
+        check(YikeStance.active(enemy) && rate(enemy)==needle,
+                "stationary deployment after 9 action ticks, rate="+rate(enemy));
         // An explicit fixture source tests priority without attributing a removed field to E.
         var source=AbilityRuntime.context(actor,FirstGroupSkills.node("keheng",7));
         KehengTimeFields.ground(source,center,3.5,1,6,.25,0,0);
@@ -386,8 +392,8 @@ final class RealmHeroChecks {
         enemy.setPos(center.add(5,0,0));
         advance(1);
         check(rate(enemy)==needle,"needle remains outside");
-        advance(18);
-        check(YikeStance.active(enemy) && rate(enemy)==needle,"local deployment and final slow tick");
+        advance(4);
+        check(rate(enemy)==needle,"final tick outside, rate="+rate(enemy));
         advance(1);
         check(rate(enemy)==1,"time strip expires on the world clock");
     }

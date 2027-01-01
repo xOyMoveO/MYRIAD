@@ -67,8 +67,12 @@ final class RealmCrossingChecks {
             double min=Double.POSITIVE_INFINITY,max=0,largest=0;
             while (scene.phase(one.id())!=CITY && travel++<1200) {
                 var prev=a.position();
-                if (travel%16==1) level.getChunkAt(a.blockPosition());
-                level.getChunkAt(BlockPos.containing(prev.add(-1,0,1)));
+                // Embedded seats have no live client chunk tickets. Load each possible
+                // single-axis neighbour separately, including at a double chunk boundary.
+                level.getChunkAt(a.blockPosition());
+                level.getChunkAt(BlockPos.containing(prev.add(-1,0,0)));
+                level.getChunkAt(BlockPos.containing(prev.add(1,0,0)));
+                level.getChunkAt(BlockPos.containing(prev.add(0,0,1)));
                 boolean ascend=supported==85;
                 scene.tick(new Frame(site,++tick,both,ascend?Set.of(one.id()):Set.of()));
                 s.check(scene.phase(one.id())!=null,"detached at "+tick+" "+prev);

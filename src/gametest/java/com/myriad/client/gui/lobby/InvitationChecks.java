@@ -27,9 +27,19 @@ public final class InvitationChecks {
     public static void verify(ClientAssertions h) {
         var prompt=new Prompt(15,"MOVE","Pilot",0,1,25);
         var view=sample(true,List.of(prompt));
+        var host=new com.mojang.authlib.GameProfile(view.owner(),"Pilot");
+        var one=new com.mojang.authlib.GameProfile(new UUID(0,22),"Alpha");
+        var two=new com.mojang.authlib.GameProfile(new UUID(0,23),"CallAlpha");
+        var online=List.of(host,two,one);
+        h.assertTrue(RoomPlayerPicker.matches(online,view,false," AlP ").equals(List.of(one,two)),
+                "case-independent search ranks prefixes above substrings");
+        h.assertTrue(RoomPlayerPicker.matches(online,view,false,"").equals(List.of(one,two))
+                && RoomPlayerPicker.matches(online,view,true,"pil").equals(List.of(host)),
+                "admin can target owner, invites exclude room members");
+        h.assertTrue(RoomPlayerPicker.matches(online,view,true,"none").isEmpty(),"no unrelated completions");
         var buf=new FriendlyByteBuf(Unpooled.buffer());
         try {
-            for (var op:List.of(Op.ACCEPT,Op.DECLINE,Op.WITHDRAW)) {
+            for (var op:List.of(Op.ACCEPT,Op.DECLINE,Op.WITHDRAW,Op.INVITE_ALL)) {
                 var action=new RoomRequest(17,view.room(),view.revision(),op,0,1,"15");
                 RoomRequest.CODEC.encode(buf,action);
                 h.assertTrue(RoomRequest.CODEC.decode(buf).equals(action) && !buf.isReadable(),"preserve request token "+op);

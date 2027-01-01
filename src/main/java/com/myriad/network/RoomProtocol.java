@@ -20,7 +20,7 @@ public final class RoomProtocol {
     public enum Op {
         REFRESH, CREATE, CREATE_TEAM, HOST, JOIN, TEAM, LEAVE, READY, START, MAP, SIZE,
         AI, REMOVE, FILL, UNIFY, TAKEOVER, MOVE, REPLACE, ACCEPT, DECLINE, WITHDRAW, TRANSFER,
-        INVITE, KICK, PREVIEW, SHUFFLE, WATCH, PRESET, REMATCH, ADMIN, INPUT, WAKE, LOADED
+        INVITE, KICK, PREVIEW, SHUFFLE, WATCH, PRESET, REMATCH, ADMIN, INPUT, WAKE, LOADED, INVITE_ALL
     }
     public record RoomRequest(long id, long room, long revision, Op op, int from, int to, String value)
             implements CustomPacketPayload {

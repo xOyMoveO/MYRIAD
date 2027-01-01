@@ -117,18 +117,17 @@ final class GateStationChecks {
                 var id=active.get().getFirst().flightId();
                 if (run==0) check(AbilityRuntime.shatterProjectile(id),"shatter before contact");
                 if (run==1) target.setInvisible(true);
-                if (run==2) place(b,6,2);
-                if (run==3) {
-                    place(b,6,2);
-                    check(AbilityRuntime.markProjectileGrazed(id,b.id()),"first graze");
-                }
+                if (run==2 || run==3) place(b,6,2);
                 for (int step=2;step<=28;step++) {
                     depot.tick(new Frame(site,t+step,pair,Set.of()));
                     if (run==3 && step==24) {
                         var track=active.get().getFirst();
                         check(track.prevPosition().distanceTo(track.position())<=.81
                                 && track.position().x-site.center().x>8
-                                && !AbilityRuntime.markProjectileGrazed(id,b.id()),"discontinuous sweep / repeated graze");
+                                && active.get().size()==1 && id.equals(track.flightId()),
+                                "crossing retains one flight and resets the swept segment");
+                        check(AbilityRuntime.shatterProjectile(id) && !AbilityRuntime.shatterProjectile(id),
+                                "one shatter after second crossing");
                     }
                     if (run!=4 || step<5) check(target.getHealth()==hp,"early or unauthorized contact");
                 }
