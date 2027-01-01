@@ -207,6 +207,7 @@ public final class MinimapOverlay {
             gui.pose().popMatrix();
         }
         CloudforgeOverlay.map(gui,area,layout,compact);
+        SkyView.map(gui,area,layout);
         if (data.sightSession() > 0) MapDetails.layers(gui, font, data, area, layout, intel, labels, camps);
         else if (!compact) for (var marker : data.markers()) {
             if (marker.kind() > 1) continue;

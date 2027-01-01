@@ -1,5 +1,7 @@
 # 万象（MYRIAD）
 
+- **诸界降临**：先读 [myriad-realmfall](.agents/skills/myriad-realmfall/SKILL.md)，按[设计入口](docs/design/realmfall/README.md)的任务、决策和验收边界执行。
+
 - 对外名「万象 / MYRIAD」，新角色题材不限于修仙；模组身份、20 角色 ID 对照、旧版《仙凡劫》/ NeoForge 隔离与开发边界见 `docs/协作开发与内部命名.md`。
 
 ## 分支、PR 与文档同步

@@ -2,6 +2,15 @@ package com.myriad.client.gui.astral;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.render.SkyView;
+import com.myriad.client.render.SkyBattleView;
+import com.myriad.game.realm.SkyEncounter;
+import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.RealmTerrain;
+import com.myriad.game.realm.TerrainPatch;
+import com.myriad.network.payload.SkyBattlePayload.Action;
+import com.myriad.client.state.MinimapClientState;
+import com.myriad.network.MinimapProjection;
 import com.myriad.client.gui.MatchResultsScreen;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.state.MatchResultsStore;
@@ -52,7 +61,8 @@ public final class AiEncounterCapture {
     public static void record(ClientGameTestContext client) {
         client.waitForScreen(TitleScreen.class);
         client.getInput().resizeWindow(1280, 800);
-        if ("1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
+        boolean garden="cherry".equals(System.getenv("MYRIAD_REALMFALL"));
+        if (garden || "1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
             var refresh=client.computeOnClient(mc->{
                 mc.getLanguageManager().setSelected("zh_cn");
                 return mc.reloadResourcePacks();
@@ -89,6 +99,10 @@ public final class AiEncounterCapture {
                 var source = server.createCommandSourceStack().withSuppressedOutput();
                 for (var command : List.of("time set noon", "weather clear")) server.getCommands().performPrefixedCommand(source, command);
             });
+            if (garden) {
+                skyGarden(client,server,host);
+                return;
+            }
             if ("1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
                 cloudforge(client,server,host);
                 return;
@@ -168,6 +182,381 @@ public final class AiEncounterCapture {
         client.waitTicks(6);
     }
 
+    /** Opt-in combined fixture only, inside the freshly created bundled world. */
+    private static void skyGarden(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        client.waitTicks(15);
+        execute(client,server,()->draft(server,host,GROUPS.getFirst()));
+        // Resolving the dual-map arena can load chunks. Never do this from the test thread.
+        var selected=server.submit(()->MatchArena.arenaLevel(server));
+        client.waitFor(mc->selected.isDone() && ClientDataHolder.phase()==GameManager.Phase.PLAYING
+                && mc.level.dimension()==selected.join().dimension(),850);
+        client.runOnClient(mc->mc.gui.setScreen(null));
+        client.waitTicks(32);
+        var arena=selected.join();
+        var root=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        var garden=new SkyGarden();
+        var patch=new RealmTerrain(root.resolve("sky-garden.json"),arena,UUID.randomUUID(),
+                SkyGarden.FRONTLINE,garden.cells(),SkyGarden::authorized);
+        execute(client,server,()->{
+            System.out.println("[realmfall-client] Cherry arena "+arena.dimension());
+            if (arena!=server.overworld() || GameManager.combatTempo()!=MatchTempo.CHERRY_V3 || VisionSystem.brushInfos().size()!=8
+                    || AiMatchRuntime.aiPlayers().size()!=5) throw new AssertionError("Invalid garden match");
+            for (var c:garden.cells()) arena.getChunkAt(c.pos());
+            try {
+                if (patch.install()!=TerrainPatch.Result.APPLIED) throw new AssertionError("Garden occupied");
+            } catch (IOException e) { throw new AssertionError(e); }
+        });
+        try {
+            client.runOnClient(mc->SkyView.showGarden());
+            for (int side:new int[]{-1,1}) {
+                var path=SkyGarden.route(side);
+                var first=path.getFirst();
+                execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                        first.x,first.y,first.z,Set.of(),-90*side,-24,true));
+                client.waitFor(mc->mc.player.position().distanceToSqr(first)<.5
+                        && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(first.add(side,0,0)))
+                        .is(net.minecraft.world.level.block.Blocks.QUARTZ_STAIRS),200);
+                client.waitTicks(10);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-entry-"+side));
+                var forward=com.mojang.blaze3d.platform.InputConstants.KEY_W;
+                client.getInput().holdKey(forward);
+                try {
+                    client.waitFor(mc->mc.player.getY()>=94.99 && (mc.player.getX()-.5)*side>28,240);
+                } finally {
+                    client.getInput().releaseKey(forward);
+                }
+                client.waitTicks(10);
+                execute(client,server,()->{
+                    var p=server.getPlayerList().getPlayer(host);
+                    if (!p.onGround() || p.position().distanceToSqr(path.get(1))>9)
+                        throw new AssertionError("Missed garden "+p.position());
+                    System.out.println("[realmfall-client] garden landing "+p.position());
+                });
+            }
+            int fov=client.computeOnClient(mc->mc.options.fov().get());
+            boolean hide=client.computeOnClient(mc->!mc.gui.hud.isHidden());
+            if (hide) client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
+            try {
+                client.waitFor(mc->mc.gui.hud.isHidden(),40);
+                // Fixed viewpoints are for occlusion and proportion, not route or jump acceptance.
+                for (var name:List.of("west","east","altar","plan")) {
+                    execute(client,server,()->{
+                        var p=server.getPlayerList().getPlayer(host);
+                        switch (name) {
+                            case "west" -> p.teleportTo(arena,-7.5,103,39.5,Set.of(),-73,8,true);
+                            case "east" -> p.teleportTo(arena,37.5,103,29.5,Set.of(),26,9,true);
+                            case "altar" -> p.teleportTo(arena,16.5,103,46.5,Set.of(),-90,-12,true);
+                            case "plan" -> {
+                                p.setGameMode(GameType.SPECTATOR);
+                                p.teleportTo(arena,3.5,157,19.5,Set.of(),180,90,true);
+                            }
+                        }
+                    });
+                    if (name.equals("plan")) client.runOnClient(mc->mc.options.fov().set(92));
+                    client.waitTicks(25);
+                    if (name.equals("altar")) client.runOnClient(mc->{
+                        if (!SkyView.stoneRendered()) throw new AssertionError("Missing starstone");
+                    });
+                    System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-"+name));
+                }
+            } finally {
+                client.runOnClient(mc->mc.options.fov().set(fov));
+                if (hide) client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
+            }
+        } finally {
+            client.runOnClient(mc->SkyView.clear());
+            execute(client,server,()->{
+                GameManager.get().resetToLobby(server,true);
+                if (server.getPlayerList().getPlayer(host).level()==arena)
+                    throw new AssertionError("Garden still occupied");
+                try {
+                    if (patch.restore()!=TerrainPatch.Result.CLEAN || !server.saveEverything(true,true,true))
+                        throw new AssertionError("Failed garden restore");
+                    patch.releaseAfterSave();
+                } catch (IOException e) { throw new AssertionError(e); }
+            });
+        }
+        client.waitFor(mc->ClientDataHolder.phase()==GameManager.Phase.WAITING,240);
+        System.out.println("[realmfall-client] PASS both garden stairs, return, restore and save");
+    }
+
+    private static void fly(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var arena=MatchArena.arenaLevel(server);
+        var pad=com.myriad.game.realm.SkyWind.STATIONS.getFirst();
+        execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                pad.x,pad.y,pad.z,Set.of(),0,18,true));
+        client.waitFor(mc->mc.player.onGround() && mc.player.position().distanceToSqr(pad)<.1
+                && SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.RISE,80);
+        client.waitTicks(4);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitTicks(6);
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            System.out.println("[realmfall-client] lift "+p.position()+" grounded="+p.onGround()
+                    +" offer="+GameManager.skyBattle().frame(host));
+        });
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.GLIDE
+                && mc.player.getY()>pad.y+5.5,60);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.FOLD,60);
+        client.waitTicks(18);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-wing"));
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            System.out.println("[realmfall-client] wind "+pad+" -> "+p.position()+" airborne="+!p.onGround());
+            if (p.onGround() || p.getZ()-pad.z<5 || p.getZ()-pad.z>14 || Math.abs(p.getX()-pad.x)>1.5)
+                throw new AssertionError("Server wind trajectory "+p.position());
+        });
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.NONE,60);
+        client.waitFor(mc->mc.player.onGround(),80);
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            if (!p.onGround() || p.getY()<98 || p.getY()>103)
+                throw new AssertionError("Off deck "+p.position());
+            System.out.println("[realmfall-client] folded and landed "+p.position());
+        });
+    }
+
+    /** One staged entrant, no further steering. Keep the other four AI on their normal controller. */
+    private static void templePilot(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var chosen=server.submit(()->{
+            var gm=GameManager.get();
+            var observer=server.getPlayerList().getPlayer(host);
+            var entrant=AiMatchRuntime.aiPlayers().stream()
+                    .filter(a->gm.factionOf(a)==gm.factionOf(observer))
+                    .filter(com.myriad.game.arena.CloudforgeEvents::canAct)
+                    .max(java.util.Comparator.comparingDouble(a->a.getHealth()/a.getMaxHealth())).orElseThrow();
+            gm.startSkyTrial();
+            observer.teleportTo(entrant.level(),-11.5,103,.5,Set.of(),-90,6,true);
+            entrant.setPos(-4.5,103,.5);
+            entrant.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            entrant.setOnGround(true);
+            return entrant.getUUID();
+        });
+        client.waitFor(mc->chosen.isDone(),100);
+        UUID bot=chosen.join();
+        client.runOnClient(mc->{
+            SkyView.show(new com.myriad.game.realm.SkyApproach(true,true),2,false,0,true);
+            SkyView.awaken();
+        });
+        for (int pass=0;pass<24;pass++) {
+            client.waitTicks(40);
+            var observed=server.submit(()->{
+                var encounter=GameManager.skyBattle().snapshot();
+                var player=GameManager.get().participantPlayer(bot);
+                System.out.println("[realmfall-client] temple AI "+encounter.phase()+" rings="+encounter.rings()
+                        +" shell="+encounter.health()+" channel="+encounter.progress()+" feet="+player.position());
+                return encounter;
+            });
+            client.waitFor(mc->observed.isDone(),80);
+            var state=observed.join();
+            if (pass==5) System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-ai"));
+            if (state.phase()==SkyEncounter.Phase.HELD) {
+                if (!bot.equals(state.owner())) throw new AssertionError("Unexpected claimant");
+                System.out.println("[realmfall-client] PASS AI broke rings and shell, claimed core");
+                return;
+            }
+        }
+        throw new AssertionError("Temple AI failed to claim");
+    }
+
+    private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var arena=MatchArena.arenaLevel(server);
+        execute(client,server,()->GameManager.get().startSkyTrial());
+        fly(client,server,host);
+        for (int i=0;i<3;i++) {
+            var target=SkyEncounter.ANCHORS.get(i);
+            var action=new Action[]{Action.WEST,Action.EAST,Action.NORTH}[i];
+            execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                    target.x, target.y, target.z+2,Set.of(),180,28,true));
+            for (int j=0;j<3;j++) {
+                client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==action,100);
+                if (i==0 && j==0) {
+                    client.waitTicks(5);
+                    System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-rings"));
+                }
+                client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+                client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()!=action,60);
+                System.out.println("[realmfall-client] confirmed K "+action+" "+(j+1));
+            }
+        }
+        execute(client,server,()->{
+            if (GameManager.skyBattle().snapshot().phase()!=SkyEncounter.Phase.WARDEN)
+                throw new AssertionError("Server still shielded");
+            server.getPlayerList().getPlayer(host).teleportTo(arena,-6.5,103,.5,Set.of(),-90,15,true);
+        });
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().attack()==0,40);
+        client.waitTicks(20);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-sweep"));
+        execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                .5,103,-1.5,Set.of(),0,20,true));
+        for (int i=24;i>0;i--) {
+            int expected=i-1;
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.WARDEN
+                    && (SkyBattleView.current().impact()<0 || SkyBattleView.current().impact()>6),80);
+            client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().health()==expected,60);
+        }
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.CLAIM,80);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().progress()>20,60);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-core"));
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.HELD,80);
+        execute(client,server,()->{
+            if (!host.equals(GameManager.skyBattle().snapshot().owner())) throw new AssertionError("Wrong holder");
+            server.getPlayerList().getPlayer(host).teleportTo(arena,.5,81,.5,Set.of(),0,5,true);
+        });
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.MID,80);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.WARNING,80);
+        client.waitTicks(8);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-deploy"));
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.FORTRESS,100);
+        execute(client,server,()->{
+            var objective=GameManager.skyBattle().snapshot();
+            if (objective.site()!=SkyEncounter.Site.MID || objective.phase()!=SkyEncounter.Phase.FORTRESS)
+                throw new AssertionError("Wrong fortress");
+            System.out.println("[realmfall-client] PASS 24 shell hits, claim and deployment");
+            GameManager.get().stopSkyTrial();
+        });
+        client.waitFor(mc->SkyBattleView.current()==null,30);
+    }
+
+    private static void skyApproach(ClientGameTestContext client, MinecraftServer server, UUID host) {
+        var route = new com.myriad.game.realm.SkyApproach(true, true);
+        var arena = MatchArena.arenaLevel(server);
+        var root = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        var patch = new com.myriad.game.realm.SkyCity(root,arena,UUID.randomUUID());
+        var start = route.ground(com.myriad.game.realm.SkyApproach.Entry.INNER);
+        // A spectator position in open air can be reset by the active match before the screenshot.
+        var floor = new com.myriad.game.realm.RealmTerrain.Cell(-23,94,-26,
+                com.myriad.game.realm.RealmTerrain.Tile.MARBLE);
+        var camera = new com.myriad.game.realm.RealmTerrain(root.resolve("sky-camera.json"),arena,UUID.randomUUID(),
+                com.myriad.game.realm.SkyApproach.CF1,List.of(floor),floor.pos()::equals);
+        execute(client,server,()->{
+            for (var cell : patch.cells()) arena.getChunkAt(cell.pos());
+            server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-38,true);
+        });
+        client.waitFor(mc -> mc.player.position().distanceToSqr(start)<1,200);
+        client.runOnClient(mc -> SkyView.show(route,0,true,60,false));
+        client.waitTicks(20);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-warning"));
+        client.waitTicks(40);
+        execute(client,server,()->{
+            try {
+                if (!patch.install())
+                    throw new AssertionError("Blocked sky approach");
+            } catch (IOException e) { throw new AssertionError(e); }
+            server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-28,true);
+        });
+        try {
+            client.waitFor(mc -> mc.player.position().distanceToSqr(start)<1
+                    && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(start.add(-1,0,0)))
+                    .is(net.minecraft.world.level.block.Blocks.QUARTZ_STAIRS),200);
+            for (int quality=0; quality<4; quality++) {
+                final int detail=quality;
+                client.runOnClient(mc -> {
+                    SkyView.show(route,detail,detail==0,0,true);
+                    var map=MinimapProjection.of(MinimapClientState.snapshot());
+                    if (map==null) throw new AssertionError("No CF-1 calibration");
+                    for (var layer : SkyView.Layer.values()) {
+                        var pos=layer==SkyView.Layer.GROUND ? start : route.landing();
+                        var uv=map.project(pos.x,pos.z);
+                        if (!pos.equals(SkyView.target(map,uv[0],uv[1],layer))
+                                || SkyView.target(map,uv[0],uv[1],layer==SkyView.Layer.GROUND
+                                ? SkyView.Layer.SKY : SkyView.Layer.GROUND)!=null)
+                            throw new AssertionError("Incorrect tactical floor");
+                    }
+                });
+                client.waitTicks(16);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-detail-"+detail));
+            }
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-approach"));
+            var forward = com.mojang.blaze3d.platform.InputConstants.KEY_W;
+            client.getInput().holdKey(forward);
+            try {
+                client.waitFor(mc -> mc.player.getY()>=94.99 && mc.player.getX() < -28, 240);
+            } finally {
+                client.getInput().releaseKey(forward);
+            }
+            client.waitTicks(10);
+            execute(client,server,()->{
+                var p = server.getPlayerList().getPlayer(host);
+                if (!p.onGround() || p.position().distanceToSqr(route.landing())>9)
+                    throw new AssertionError("Server did not confirm landing " + p.position());
+                System.out.println("[realmfall-client] server landing "+p.position());
+                p.teleportTo(arena,p.getX(),p.getY(),p.getZ(),Set.of(),-90,38,true);
+            });
+            client.waitTicks(15);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
+            client.runOnClient(mc -> SkyView.awaken());
+            skyRings(client,server,host);
+            client.runOnClient(mc -> {
+                SkyView.show(route,2,false,0,true);
+                SkyView.awaken();
+            });
+            // Fixed inspection points after the input check. These are not traversal evidence.
+            for (var name : List.of("dock","temple","strike","east","overlook")) {
+                execute(client,server,()->{
+                    var p=server.getPlayerList().getPlayer(host);
+                    if (name.equals("overlook")) p.setGameMode(GameType.SPECTATOR);
+                    switch (name) {
+                        case "dock" -> p.teleportTo(arena,-29.5,99,-17.5,Set.of(),-56,9,true);
+                        case "temple", "strike" -> p.teleportTo(arena,-22.5,103,.5,Set.of(),-90,-18,true);
+                        case "east" -> p.teleportTo(arena,23.5,103,.5,Set.of(),90,-18,true);
+                        case "overlook" -> p.teleportTo(arena,-37,139,41,Set.of(),-137,25,true);
+                    }
+                });
+                client.waitTicks(name.equals("strike") ? 44 : 28);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+name));
+            }
+            var lookout = net.minecraft.world.phys.Vec3.atBottomCenterOf(floor.pos().above());
+            execute(client,server,()->{
+                try {
+                    if (camera.install()!=com.myriad.game.realm.TerrainPatch.Result.APPLIED)
+                        throw new AssertionError("Occupied capture position");
+                } catch (IOException e) { throw new AssertionError(e); }
+                var p=server.getPlayerList().getPlayer(host);
+                p.setGameMode(GameType.ADVENTURE);
+                p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                p.teleportTo(arena,lookout.x,lookout.y,lookout.z,Set.of(),106,0,true);
+            });
+            client.waitFor(mc -> mc.player.position().distanceToSqr(lookout)<.04 && mc.player.onGround(),120);
+            for (var form : com.myriad.game.realm.SkyCamps.Form.values()) {
+                client.runOnClient(mc -> {
+                    SkyView.show(route,2,false,0,true);
+                    SkyView.specimen(form);
+                });
+                client.waitTicks(20);
+                client.runOnClient(mc -> {
+                    if (mc.player.position().distanceToSqr(lookout)>.04 || !SkyView.rendered(form))
+                        throw new AssertionError("Missed specimen "+form+" from "+mc.player.position());
+                });
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+form.model));
+            }
+            templePilot(client,server,host);
+        } finally {
+            client.runOnClient(mc -> SkyView.clear());
+            execute(client,server,()->{
+                GameManager.get().resetToLobby(server,true);
+                if (server.getPlayerList().getPlayer(host).level() == arena)
+                    throw new AssertionError("Player still in arena before removal");
+                try {
+                    if (camera.restore()!=com.myriad.game.realm.TerrainPatch.Result.CLEAN)
+                        throw new AssertionError("Unclean capture position");
+                    if (!patch.cleanup())
+                        throw new AssertionError("Unclean sky approach");
+                    if (!server.saveEverything(true,true,true)) throw new AssertionError("Save failed");
+                    if (java.nio.file.Files.exists(root.resolve("sky-camera.json"))) camera.releaseAfterSave();
+                    patch.releaseAfterSave();
+                } catch (IOException e) { throw new AssertionError(e); }
+            });
+        }
+        client.waitFor(mc -> ClientDataHolder.phase()==GameManager.Phase.WAITING,240);
+        System.out.println("[realmfall-client] PASS entry, ascent, server landing, return and cleanup");
+    }
+
     private static void cloudforge(ClientGameTestContext client, MinecraftServer server, UUID host) {
         client.waitFor(mc -> com.myriad.client.LobbyClient.snapshot()!=null && com.myriad.client.LobbyClient.snapshot().switchable(),200);
         // Both maps have eight zones. Count alone cannot detect a stale map after switching.
@@ -197,6 +586,10 @@ public final class AiEncounterCapture {
                     || QueueLobby.snapshot(p).switchable() || AiMatchRuntime.aiPlayers().size()!=5)
                 throw new AssertionError("Incorrect battle entry "+p.position());
         });
+        if ("1".equals(System.getenv("MYRIAD_REALMFALL"))) {
+            skyApproach(client,server,host);
+            return;
+        }
         System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-spawn"));
         execute(client,server,()->{
             var p=server.getPlayerList().getPlayer(host);

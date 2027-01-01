@@ -1,0 +1,447 @@
+编号	世界	内容	类型	品质	设计动作与用途	参考与制作	建议源目录	目标入口	设计尺寸与LOD	挂点与碰撞	状态源
+SKY-ARCH-001	倒悬天都	中央神殿	ARCH	B	结构前后态、裂纹、通行与复原	realms/01-skycity/README.md · 天律	art_source/realms/skycity/arch/sky-arch-001	myriad:realm/sky-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-ARCH-002	倒悬天都	流云栈桥	ARCH	B	结构前后态、裂纹、通行与复原	realms/01-skycity/README.md · 天律	art_source/realms/skycity/arch/sky-arch-002	myriad:realm/sky-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-ARCH-003	倒悬天都	天衡神环	ARCH	B	结构前后态、裂纹、通行与复原	realms/01-skycity/README.md · 天律	art_source/realms/skycity/arch/sky-arch-003	myriad:realm/sky-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-ARCH-004	倒悬天都	浮星石	ARCH	B	结构前后态、裂纹、通行与复原	realms/01-skycity/README.md · 天律	art_source/realms/skycity/arch/sky-arch-004	myriad:realm/sky-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-ARCH-005	倒悬天都	巡天岛	ARCH	B	结构前后态、裂纹、通行与复原	realms/01-skycity/README.md · 天律	art_source/realms/skycity/arch/sky-arch-005	myriad:realm/sky-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-MOV-001	倒悬天都	升天井	MOV	A	停靠、启程、抵达、打断、回收	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mov/sky-mov-001	myriad:realm/sky-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+SKY-MOV-002	倒悬天都	风跃台	MOV	A	停靠、启程、抵达、打断、回收	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mov/sky-mov-002	myriad:realm/sky-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+SKY-MOV-003	倒悬天都	流风之翼	MOV	A	停靠、启程、抵达、打断、回收	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mov/sky-mov-003	myriad:realm/sky-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+SKY-CR-001	倒悬天都	浮光灵	CR	B	待机、行走、起手、命中、退场	realms/01-skycity/README.md · 天律	art_source/realms/skycity/cr/sky-cr-001	myriad:realm/sky-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-CR-002	倒悬天都	云翼隼	CR	B	待机、行走、起手、命中、退场	realms/01-skycity/README.md · 天律	art_source/realms/skycity/cr/sky-cr-002	myriad:realm/sky-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-CR-003	倒悬天都	天衡卫士	CR	B	待机、行走、起手、命中、退场	realms/01-skycity/README.md · 天律	art_source/realms/skycity/cr/sky-cr-003	myriad:realm/sky-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-CR-004	倒悬天都	浮星巨像	CR	B	待机、行走、起手、命中、退场	realms/01-skycity/README.md · 天律	art_source/realms/skycity/cr/sky-cr-004	myriad:realm/sky-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-CR-005	倒悬天都	巡天龙	CR	B	待机、行走、起手、命中、退场	realms/01-skycity/README.md · 天律	art_source/realms/skycity/cr/sky-cr-005	myriad:realm/sky-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+SKY-BOSS-001	倒悬天都	天穹守望者	BOSS	S	多阶段、弱点、受击、退场	realms/01-skycity/README.md · 天律	art_source/realms/skycity/boss/sky-boss-001	myriad:realm/sky-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+SKY-STR-001	倒悬天都	天穹坠临	STR	S	范围、反制锚点、释放与消散	realms/01-skycity/README.md · 天律	art_source/realms/skycity/str/sky-str-001	myriad:realm/sky-str-001	纯表现	无独立碰撞	production/status.tsv
+SKY-VFX-001	倒悬天都	石板逆升拼桥	VFX	A	亮度与范围对应正式时刻	realms/01-skycity/README.md · 天律	art_source/realms/skycity/vfx/sky-vfx-001	myriad:realm/sky-vfx-001	纯表现	无独立碰撞	production/status.tsv
+SKY-VFX-002	倒悬天都	双岸连通	VFX	A	亮度与范围对应正式时刻	realms/01-skycity/README.md · 天律	art_source/realms/skycity/vfx/sky-vfx-002	myriad:realm/sky-vfx-002	纯表现	无独立碰撞	production/status.tsv
+SKY-VFX-003	倒悬天都	六翼展开	VFX	A	亮度与范围对应正式时刻	realms/01-skycity/README.md · 天律	art_source/realms/skycity/vfx/sky-vfx-003	myriad:realm/sky-vfx-003	纯表现	无独立碰撞	production/status.tsv
+SKY-VFX-004	倒悬天都	万家灯火	VFX	A	亮度与范围对应正式时刻	realms/01-skycity/README.md · 天律	art_source/realms/skycity/vfx/sky-vfx-004	myriad:realm/sky-vfx-004	纯表现	无独立碰撞	production/status.tsv
+SKY-SKY-001	倒悬天都	倒悬天都天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/01-skycity/README.md · 天律	art_source/realms/skycity/sky/sky-sky-001	myriad:realm/sky-sky-001	纯表现	无独立碰撞	production/status.tsv
+SKY-UI-001	倒悬天都	倒悬天都图标	UI	C	选中、禁用、剩余时间	realms/01-skycity/README.md · 天律	art_source/realms/skycity/ui/sky-ui-001	myriad:realm/sky-ui-001	纯表现	无独立碰撞	production/status.tsv
+SKY-UI-002	倒悬天都	天穹坠临图标	UI	C	选中、禁用、剩余时间	realms/01-skycity/README.md · 天律	art_source/realms/skycity/ui/sky-ui-002	myriad:realm/sky-ui-002	纯表现	无独立碰撞	production/status.tsv
+SKY-PET-001	倒悬天都	小型浮光灵	PET	B	跟随、驻足、互动	realms/01-skycity/README.md · 天律	art_source/realms/skycity/pet/sky-pet-001	myriad:realm/sky-pet-001	纯表现	无独立碰撞	production/status.tsv
+SKY-COL-001	倒悬天都	天衡神环	COL	B	天城复苏	realms/01-skycity/README.md · 天律	art_source/realms/skycity/col/sky-col-001	myriad:realm/sky-col-001	纯表现	无独立碰撞	production/status.tsv
+SKY-VO-001	倒悬天都	天律	VO	A	双语台词，竞技提示优先	realms/01-skycity/README.md · 天律	art_source/realms/skycity/vo/sky-vo-001	myriad:realm/sky-vo-001	纯表现	无独立碰撞	production/status.tsv
+SKY-SFX-001	倒悬天都	界兆	SFX	B	近远衰减、遮挡、字幕	realms/01-skycity/README.md · 天律	art_source/realms/skycity/sfx/sky-sfx-001	myriad:realm/sky-sfx-001	纯表现	无独立碰撞	production/status.tsv
+SKY-SFX-002	倒悬天都	地形	SFX	B	近远衰减、遮挡、字幕	realms/01-skycity/README.md · 天律	art_source/realms/skycity/sfx/sky-sfx-002	myriad:realm/sky-sfx-002	纯表现	无独立碰撞	production/status.tsv
+SKY-SFX-003	倒悬天都	交通	SFX	B	近远衰减、遮挡、字幕	realms/01-skycity/README.md · 天律	art_source/realms/skycity/sfx/sky-sfx-003	myriad:realm/sky-sfx-003	纯表现	无独立碰撞	production/status.tsv
+SKY-SFX-004	倒悬天都	攻击	SFX	B	近远衰减、遮挡、字幕	realms/01-skycity/README.md · 天律	art_source/realms/skycity/sfx/sky-sfx-004	myriad:realm/sky-sfx-004	纯表现	无独立碰撞	production/status.tsv
+SKY-SFX-005	倒悬天都	战略	SFX	B	近远衰减、遮挡、字幕	realms/01-skycity/README.md · 天律	art_source/realms/skycity/sfx/sky-sfx-005	myriad:realm/sky-sfx-005	纯表现	无独立碰撞	production/status.tsv
+SKY-SFX-006	倒悬天都	奇观	SFX	B	近远衰减、遮挡、字幕	realms/01-skycity/README.md · 天律	art_source/realms/skycity/sfx/sky-sfx-006	myriad:realm/sky-sfx-006	纯表现	无独立碰撞	production/status.tsv
+SKY-MUS-001	倒悬天都	主题	MUS	A	原创分轨，过门、循环与收束	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mus/sky-mus-001	myriad:realm/sky-mus-001	纯表现	无独立碰撞	production/status.tsv
+SKY-MUS-002	倒悬天都	环境	MUS	A	原创分轨，过门、循环与收束	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mus/sky-mus-002	myriad:realm/sky-mus-002	纯表现	无独立碰撞	production/status.tsv
+SKY-MUS-003	倒悬天都	战斗	MUS	A	原创分轨，过门、循环与收束	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mus/sky-mus-003	myriad:realm/sky-mus-003	纯表现	无独立碰撞	production/status.tsv
+SKY-MUS-004	倒悬天都	首领	MUS	A	原创分轨，过门、循环与收束	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mus/sky-mus-004	myriad:realm/sky-mus-004	纯表现	无独立碰撞	production/status.tsv
+SKY-MUS-005	倒悬天都	奇观	MUS	A	原创分轨，过门、循环与收束	realms/01-skycity/README.md · 天律	art_source/realms/skycity/mus/sky-mus-005	myriad:realm/sky-mus-005	纯表现	无独立碰撞	production/status.tsv
+WHL-ARCH-001	鲸落海	断裂巨舰	ARCH	B	结构前后态、裂纹、通行与复原	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/arch/whl-arch-001	myriad:realm/whl-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-ARCH-002	鲸落海	沉没王殿	ARCH	B	结构前后态、裂纹、通行与复原	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/arch/whl-arch-002	myriad:realm/whl-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-ARCH-003	鲸落海	神鲸头骨	ARCH	B	结构前后态、裂纹、通行与复原	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/arch/whl-arch-003	myriad:realm/whl-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-ARCH-004	鲸落海	肋骨	ARCH	B	结构前后态、裂纹、通行与复原	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/arch/whl-arch-004	myriad:realm/whl-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-ARCH-005	鲸落海	脊骨	ARCH	B	结构前后态、裂纹、通行与复原	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/arch/whl-arch-005	myriad:realm/whl-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-ARCH-006	鲸落海	碎骨	ARCH	B	结构前后态、裂纹、通行与复原	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/arch/whl-arch-006	myriad:realm/whl-arch-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-MOV-001	鲸落海	鲸骨阶梯	MOV	A	停靠、启程、抵达、打断、回收	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mov/whl-mov-001	myriad:realm/whl-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WHL-MOV-002	鲸落海	喷涌水柱	MOV	A	停靠、启程、抵达、打断、回收	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mov/whl-mov-002	myriad:realm/whl-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WHL-MOV-003	鲸落海	归墟暗流	MOV	A	停靠、启程、抵达、打断、回收	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mov/whl-mov-003	myriad:realm/whl-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WHL-MOV-004	鲸落海	沉船洞口	MOV	A	停靠、启程、抵达、打断、回收	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mov/whl-mov-004	myriad:realm/whl-mov-004	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WHL-MOV-005	鲸落海	深海旋涡	MOV	A	停靠、启程、抵达、打断、回收	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mov/whl-mov-005	myriad:realm/whl-mov-005	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WHL-CR-001	鲸落海	荧光鱼群	CR	B	待机、行走、起手、命中、退场	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/cr/whl-cr-001	myriad:realm/whl-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-CR-002	鲸落海	晶壳潮蟹	CR	B	待机、行走、起手、命中、退场	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/cr/whl-cr-002	myriad:realm/whl-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-CR-003	鲸落海	猎潮鳐	CR	B	待机、行走、起手、命中、退场	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/cr/whl-cr-003	myriad:realm/whl-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-CR-004	鲸落海	深渊灯鱼	CR	B	待机、行走、起手、命中、退场	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/cr/whl-cr-004	myriad:realm/whl-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-CR-005	鲸落海	澜庭守卫	CR	B	待机、行走、起手、命中、退场	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/cr/whl-cr-005	myriad:realm/whl-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WHL-CR-006	鲸落海	巡海长鲸	CR	S	待机、行走、起手、命中、退场	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/cr/whl-cr-006	myriad:realm/whl-cr-006	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+WHL-BOSS-001	鲸落海	深渊噬鲸者	BOSS	S	多阶段、弱点、受击、退场	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/boss/whl-boss-001	myriad:realm/whl-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+WHL-STR-001	鲸落海	深海葬歌	STR	S	范围、反制锚点、释放与消散	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/str/whl-str-001	myriad:realm/whl-str-001	纯表现	无独立碰撞	production/status.tsv
+WHL-VFX-001	鲸落海	水面投影	VFX	A	亮度与范围对应正式时刻	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/vfx/whl-vfx-001	myriad:realm/whl-vfx-001	纯表现	无独立碰撞	production/status.tsv
+WHL-VFX-002	鲸落海	鲸骨隆起	VFX	A	亮度与范围对应正式时刻	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/vfx/whl-vfx-002	myriad:realm/whl-vfx-002	纯表现	无独立碰撞	production/status.tsv
+WHL-VFX-003	鲸落海	尾浪退潮	VFX	A	亮度与范围对应正式时刻	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/vfx/whl-vfx-003	myriad:realm/whl-vfx-003	纯表现	无独立碰撞	production/status.tsv
+WHL-VFX-004	鲸落海	渊洄苏醒	VFX	A	亮度与范围对应正式时刻	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/vfx/whl-vfx-004	myriad:realm/whl-vfx-004	纯表现	无独立碰撞	production/status.tsv
+WHL-SKY-001	鲸落海	鲸落海天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/sky/whl-sky-001	myriad:realm/whl-sky-001	纯表现	无独立碰撞	production/status.tsv
+WHL-UI-001	鲸落海	鲸落海图标	UI	C	选中、禁用、剩余时间	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/ui/whl-ui-001	myriad:realm/whl-ui-001	纯表现	无独立碰撞	production/status.tsv
+WHL-UI-002	鲸落海	深海葬歌图标	UI	C	选中、禁用、剩余时间	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/ui/whl-ui-002	myriad:realm/whl-ui-002	纯表现	无独立碰撞	production/status.tsv
+WHL-PET-001	鲸落海	口袋鲸	PET	B	跟随、驻足、互动	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/pet/whl-pet-001	myriad:realm/whl-pet-001	纯表现	无独立碰撞	production/status.tsv
+WHL-COL-001	鲸落海	鲸魂水晶	COL	B	鲸歌万里	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/col/whl-col-001	myriad:realm/whl-col-001	纯表现	无独立碰撞	production/status.tsv
+WHL-VO-001	鲸落海	潮母	VO	A	双语台词，竞技提示优先	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/vo/whl-vo-001	myriad:realm/whl-vo-001	纯表现	无独立碰撞	production/status.tsv
+WHL-SFX-001	鲸落海	界兆	SFX	B	近远衰减、遮挡、字幕	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/sfx/whl-sfx-001	myriad:realm/whl-sfx-001	纯表现	无独立碰撞	production/status.tsv
+WHL-SFX-002	鲸落海	地形	SFX	B	近远衰减、遮挡、字幕	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/sfx/whl-sfx-002	myriad:realm/whl-sfx-002	纯表现	无独立碰撞	production/status.tsv
+WHL-SFX-003	鲸落海	交通	SFX	B	近远衰减、遮挡、字幕	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/sfx/whl-sfx-003	myriad:realm/whl-sfx-003	纯表现	无独立碰撞	production/status.tsv
+WHL-SFX-004	鲸落海	攻击	SFX	B	近远衰减、遮挡、字幕	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/sfx/whl-sfx-004	myriad:realm/whl-sfx-004	纯表现	无独立碰撞	production/status.tsv
+WHL-SFX-005	鲸落海	战略	SFX	B	近远衰减、遮挡、字幕	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/sfx/whl-sfx-005	myriad:realm/whl-sfx-005	纯表现	无独立碰撞	production/status.tsv
+WHL-SFX-006	鲸落海	奇观	SFX	B	近远衰减、遮挡、字幕	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/sfx/whl-sfx-006	myriad:realm/whl-sfx-006	纯表现	无独立碰撞	production/status.tsv
+WHL-MUS-001	鲸落海	主题	MUS	A	原创分轨，过门、循环与收束	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mus/whl-mus-001	myriad:realm/whl-mus-001	纯表现	无独立碰撞	production/status.tsv
+WHL-MUS-002	鲸落海	环境	MUS	A	原创分轨，过门、循环与收束	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mus/whl-mus-002	myriad:realm/whl-mus-002	纯表现	无独立碰撞	production/status.tsv
+WHL-MUS-003	鲸落海	战斗	MUS	A	原创分轨，过门、循环与收束	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mus/whl-mus-003	myriad:realm/whl-mus-003	纯表现	无独立碰撞	production/status.tsv
+WHL-MUS-004	鲸落海	首领	MUS	A	原创分轨，过门、循环与收束	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mus/whl-mus-004	myriad:realm/whl-mus-004	纯表现	无独立碰撞	production/status.tsv
+WHL-MUS-005	鲸落海	奇观	MUS	A	原创分轨，过门、循环与收束	realms/02-whale-sea/README.md · 潮律	art_source/realms/whale-sea/mus/whl-mus-005	myriad:realm/whl-mus-005	纯表现	无独立碰撞	production/status.tsv
+GAT-ARCH-001	万门驿	万界总站	ARCH	B	结构前后态、裂纹、通行与复原	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/arch/gat-arch-001	myriad:realm/gat-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-ARCH-002	万门驿	驿门	ARCH	B	结构前后态、裂纹、通行与复原	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/arch/gat-arch-002	myriad:realm/gat-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-ARCH-003	万门驿	天枢门	ARCH	B	结构前后态、裂纹、通行与复原	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/arch/gat-arch-003	myriad:realm/gat-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-ARCH-004	万门驿	零号站台	ARCH	B	结构前后态、裂纹、通行与复原	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/arch/gat-arch-004	myriad:realm/gat-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-ARCH-005	万门驿	阳枢	ARCH	B	结构前后态、裂纹、通行与复原	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/arch/gat-arch-005	myriad:realm/gat-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-ARCH-006	万门驿	阴枢	ARCH	B	结构前后态、裂纹、通行与复原	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/arch/gat-arch-006	myriad:realm/gat-arch-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-MOV-001	万门驿	渡界列车	MOV	S	停靠、启程、抵达、打断、回收	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/mov/gat-mov-001	myriad:realm/gat-mov-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+GAT-MOV-002	万门驿	镜里界入口	MOV	A	停靠、启程、抵达、打断、回收	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/mov/gat-mov-002	myriad:realm/gat-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+GAT-CR-001	万门驿	界砂灵	CR	B	待机、行走、起手、命中、退场	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/cr/gat-cr-001	myriad:realm/gat-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-CR-002	万门驿	迷途旅客	CR	B	待机、行走、起手、命中、退场	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/cr/gat-cr-002	myriad:realm/gat-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-CR-003	万门驿	驿站巡卫	CR	B	待机、行走、起手、命中、退场	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/cr/gat-cr-003	myriad:realm/gat-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-CR-004	万门驿	裂隙猎犬	CR	B	待机、行走、起手、命中、退场	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/cr/gat-cr-004	myriad:realm/gat-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-CR-005	万门驿	折界行者	CR	B	待机、行走、起手、命中、退场	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/cr/gat-cr-005	myriad:realm/gat-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-CR-006	万门驿	万界商人	CR	B	待机、行走、起手、命中、退场	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/cr/gat-cr-006	myriad:realm/gat-cr-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GAT-BOSS-001	万门驿	千面守门人	BOSS	S	多阶段、弱点、受击、退场	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/boss/gat-boss-001	myriad:realm/gat-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+GAT-STR-001	万门驿	万象通途	STR	S	范围、反制锚点、释放与消散	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/str/gat-str-001	myriad:realm/gat-str-001	纯表现	无独立碰撞	production/status.tsv
+GAT-VFX-001	万门驿	门框竖起	VFX	A	亮度与范围对应正式时刻	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/vfx/gat-vfx-001	myriad:realm/gat-vfx-001	纯表现	无独立碰撞	production/status.tsv
+GAT-VFX-002	万门驿	列车跨界	VFX	A	亮度与范围对应正式时刻	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/vfx/gat-vfx-002	myriad:realm/gat-vfx-002	纯表现	无独立碰撞	production/status.tsv
+GAT-VFX-003	万门驿	百门开	VFX	A	亮度与范围对应正式时刻	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/vfx/gat-vfx-003	myriad:realm/gat-vfx-003	纯表现	无独立碰撞	production/status.tsv
+GAT-VFX-004	万门驿	归乡	VFX	A	亮度与范围对应正式时刻	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/vfx/gat-vfx-004	myriad:realm/gat-vfx-004	纯表现	无独立碰撞	production/status.tsv
+GAT-SKY-001	万门驿	万门驿天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/sky/gat-sky-001	myriad:realm/gat-sky-001	纯表现	无独立碰撞	production/status.tsv
+GAT-UI-001	万门驿	万门驿图标	UI	C	选中、禁用、剩余时间	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/ui/gat-ui-001	myriad:realm/gat-ui-001	纯表现	无独立碰撞	production/status.tsv
+GAT-UI-002	万门驿	万象通途图标	UI	C	选中、禁用、剩余时间	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/ui/gat-ui-002	myriad:realm/gat-ui-002	纯表现	无独立碰撞	production/status.tsv
+GAT-PET-001	万门驿	迷途驿灵	PET	B	跟随、驻足、互动	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/pet/gat-pet-001	myriad:realm/gat-pet-001	纯表现	无独立碰撞	production/status.tsv
+GAT-COL-001	万门驿	万界车票	COL	B	万界同归	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/col/gat-col-001	myriad:realm/gat-col-001	纯表现	无独立碰撞	production/status.tsv
+GAT-VO-001	万门驿	司途	VO	A	双语台词，竞技提示优先	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/vo/gat-vo-001	myriad:realm/gat-vo-001	纯表现	无独立碰撞	production/status.tsv
+GAT-SFX-001	万门驿	界兆	SFX	B	近远衰减、遮挡、字幕	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/sfx/gat-sfx-001	myriad:realm/gat-sfx-001	纯表现	无独立碰撞	production/status.tsv
+GAT-SFX-002	万门驿	地形	SFX	B	近远衰减、遮挡、字幕	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/sfx/gat-sfx-002	myriad:realm/gat-sfx-002	纯表现	无独立碰撞	production/status.tsv
+GAT-SFX-003	万门驿	交通	SFX	B	近远衰减、遮挡、字幕	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/sfx/gat-sfx-003	myriad:realm/gat-sfx-003	纯表现	无独立碰撞	production/status.tsv
+GAT-SFX-004	万门驿	攻击	SFX	B	近远衰减、遮挡、字幕	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/sfx/gat-sfx-004	myriad:realm/gat-sfx-004	纯表现	无独立碰撞	production/status.tsv
+GAT-SFX-005	万门驿	战略	SFX	B	近远衰减、遮挡、字幕	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/sfx/gat-sfx-005	myriad:realm/gat-sfx-005	纯表现	无独立碰撞	production/status.tsv
+GAT-SFX-006	万门驿	奇观	SFX	B	近远衰减、遮挡、字幕	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/sfx/gat-sfx-006	myriad:realm/gat-sfx-006	纯表现	无独立碰撞	production/status.tsv
+GAT-MUS-001	万门驿	主题	MUS	A	原创分轨，过门、循环与收束	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/mus/gat-mus-001	myriad:realm/gat-mus-001	纯表现	无独立碰撞	production/status.tsv
+GAT-MUS-002	万门驿	环境	MUS	A	原创分轨，过门、循环与收束	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/mus/gat-mus-002	myriad:realm/gat-mus-002	纯表现	无独立碰撞	production/status.tsv
+GAT-MUS-003	万门驿	战斗	MUS	A	原创分轨，过门、循环与收束	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/mus/gat-mus-003	myriad:realm/gat-mus-003	纯表现	无独立碰撞	production/status.tsv
+GAT-MUS-004	万门驿	首领	MUS	A	原创分轨，过门、循环与收束	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/mus/gat-mus-004	myriad:realm/gat-mus-004	纯表现	无独立碰撞	production/status.tsv
+GAT-MUS-005	万门驿	奇观	MUS	A	原创分轨，过门、循环与收束	realms/03-gate-station/README.md · 界律	art_source/realms/gate-station/mus/gat-mus-005	myriad:realm/gat-mus-005	纯表现	无独立碰撞	production/status.tsv
+MCH-ARCH-001	千机城	百炼工坊	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-001	myriad:realm/mch-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-002	千机城	万机炉心	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-002	myriad:realm/mch-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-003	千机城	轨道扳道器	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-003	myriad:realm/mch-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-004	千机城	机械闸门	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-004	myriad:realm/mch-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-005	千机城	起重机	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-005	myriad:realm/mch-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-006	千机城	冲压机	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-006	myriad:realm/mch-arch-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-007	千机城	重炮塔	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-007	myriad:realm/mch-arch-007	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-008	千机城	连射炮塔	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-008	myriad:realm/mch-arch-008	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-ARCH-009	千机城	护盾炮塔	ARCH	B	结构前后态、裂纹、通行与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/arch/mch-arch-009	myriad:realm/mch-arch-009	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-MOV-001	千机城	疾虎机	MOV	A	停靠、启程、抵达、打断、回收	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mov/mch-mov-001	myriad:realm/mch-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+MCH-MOV-002	千机城	磐虎机	MOV	A	停靠、启程、抵达、打断、回收	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mov/mch-mov-002	myriad:realm/mch-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+MCH-MOV-003	千机城	天隼机	MOV	A	停靠、启程、抵达、打断、回收	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mov/mch-mov-003	myriad:realm/mch-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+MCH-MOV-004	千机城	镇疆机甲	MOV	A	停靠、启程、抵达、打断、回收	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mov/mch-mov-004	myriad:realm/mch-mov-004	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+MCH-MOV-005	千机城	撼地号	MOV	S	停靠、启程、抵达、打断、回收	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mov/mch-mov-005	myriad:realm/mch-mov-005	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+MCH-MOV-006	千机城	天工武神	MOV	S	停靠、启程、抵达、打断、回收	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mov/mch-mov-006	myriad:realm/mch-mov-006	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+MCH-MOV-007	千机城	云轨飞艇	MOV	A	停靠、启程、抵达、打断、回收	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mov/mch-mov-007	myriad:realm/mch-mov-007	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+MCH-CR-001	千机城	铸铁兵	CR	B	待机、行走、起手、命中、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/cr/mch-cr-001	myriad:realm/mch-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-CR-002	千机城	连弩机兵	CR	B	待机、行走、起手、命中、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/cr/mch-cr-002	myriad:realm/mch-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-CR-003	千机城	盾卫机兵	CR	B	待机、行走、起手、命中、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/cr/mch-cr-003	myriad:realm/mch-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-CR-004	千机城	修补机	CR	B	待机、行走、起手、命中、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/cr/mch-cr-004	myriad:realm/mch-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-CR-005	千机城	爆破傀儡	CR	B	待机、行走、起手、命中、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/cr/mch-cr-005	myriad:realm/mch-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-CR-006	千机城	重型炮车	CR	B	待机、行走、起手、命中、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/cr/mch-cr-006	myriad:realm/mch-cr-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-CR-007	千机城	破城巨械	CR	B	待机、行走、起手、命中、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/cr/mch-cr-007	myriad:realm/mch-cr-007	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+MCH-BOSS-001	千机城	万机之主	BOSS	S	多阶段、弱点、受击、退场	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/boss/mch-boss-001	myriad:realm/mch-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+MCH-STR-001	千机城	战争协议	STR	S	范围、反制锚点、释放与消散	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/str/mch-str-001	myriad:realm/mch-str-001	纯表现	无独立碰撞	production/status.tsv
+MCH-VFX-001	千机城	甲板打开	VFX	A	亮度与范围对应正式时刻	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/vfx/mch-vfx-001	myriad:realm/mch-vfx-001	纯表现	无独立碰撞	production/status.tsv
+MCH-VFX-002	千机城	铺轨	VFX	A	亮度与范围对应正式时刻	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/vfx/mch-vfx-002	myriad:realm/mch-vfx-002	纯表现	无独立碰撞	production/status.tsv
+MCH-VFX-003	千机城	兵工厂站起	VFX	A	亮度与范围对应正式时刻	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/vfx/mch-vfx-003	myriad:realm/mch-vfx-003	纯表现	无独立碰撞	production/status.tsv
+MCH-VFX-004	千机城	熔炉熄灭	VFX	A	亮度与范围对应正式时刻	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/vfx/mch-vfx-004	myriad:realm/mch-vfx-004	纯表现	无独立碰撞	production/status.tsv
+MCH-SKY-001	千机城	千机城天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/sky/mch-sky-001	myriad:realm/mch-sky-001	纯表现	无独立碰撞	production/status.tsv
+MCH-UI-001	千机城	千机城图标	UI	C	选中、禁用、剩余时间	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/ui/mch-ui-001	myriad:realm/mch-ui-001	纯表现	无独立碰撞	production/status.tsv
+MCH-UI-002	千机城	战争协议图标	UI	C	选中、禁用、剩余时间	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/ui/mch-ui-002	myriad:realm/mch-ui-002	纯表现	无独立碰撞	production/status.tsv
+MCH-PET-001	千机城	发条小虎机	PET	B	跟随、驻足、互动	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/pet/mch-pet-001	myriad:realm/mch-pet-001	纯表现	无独立碰撞	production/status.tsv
+MCH-COL-001	千机城	千机齿轮	COL	B	停战之日	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/col/mch-col-001	myriad:realm/mch-col-001	纯表现	无独立碰撞	production/status.tsv
+MCH-VO-001	千机城	天工主脑	VO	A	双语台词，竞技提示优先	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/vo/mch-vo-001	myriad:realm/mch-vo-001	纯表现	无独立碰撞	production/status.tsv
+MCH-SFX-001	千机城	界兆	SFX	B	近远衰减、遮挡、字幕	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/sfx/mch-sfx-001	myriad:realm/mch-sfx-001	纯表现	无独立碰撞	production/status.tsv
+MCH-SFX-002	千机城	地形	SFX	B	近远衰减、遮挡、字幕	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/sfx/mch-sfx-002	myriad:realm/mch-sfx-002	纯表现	无独立碰撞	production/status.tsv
+MCH-SFX-003	千机城	交通	SFX	B	近远衰减、遮挡、字幕	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/sfx/mch-sfx-003	myriad:realm/mch-sfx-003	纯表现	无独立碰撞	production/status.tsv
+MCH-SFX-004	千机城	攻击	SFX	B	近远衰减、遮挡、字幕	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/sfx/mch-sfx-004	myriad:realm/mch-sfx-004	纯表现	无独立碰撞	production/status.tsv
+MCH-SFX-005	千机城	战略	SFX	B	近远衰减、遮挡、字幕	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/sfx/mch-sfx-005	myriad:realm/mch-sfx-005	纯表现	无独立碰撞	production/status.tsv
+MCH-SFX-006	千机城	奇观	SFX	B	近远衰减、遮挡、字幕	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/sfx/mch-sfx-006	myriad:realm/mch-sfx-006	纯表现	无独立碰撞	production/status.tsv
+MCH-MUS-001	千机城	主题	MUS	A	原创分轨，过门、循环与收束	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mus/mch-mus-001	myriad:realm/mch-mus-001	纯表现	无独立碰撞	production/status.tsv
+MCH-MUS-002	千机城	环境	MUS	A	原创分轨，过门、循环与收束	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mus/mch-mus-002	myriad:realm/mch-mus-002	纯表现	无独立碰撞	production/status.tsv
+MCH-MUS-003	千机城	战斗	MUS	A	原创分轨，过门、循环与收束	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mus/mch-mus-003	myriad:realm/mch-mus-003	纯表现	无独立碰撞	production/status.tsv
+MCH-MUS-004	千机城	首领	MUS	A	原创分轨，过门、循环与收束	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mus/mch-mus-004	myriad:realm/mch-mus-004	纯表现	无独立碰撞	production/status.tsv
+MCH-MUS-005	千机城	奇观	MUS	A	原创分轨，过门、循环与收束	realms/04-machine-city/README.md · 造律	art_source/realms/machine-city/mus/mch-mus-005	myriad:realm/mch-mus-005	纯表现	无独立碰撞	production/status.tsv
+GST-ARCH-001	永夜鬼市	灯楼	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-001	myriad:realm/gst-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-002	永夜鬼市	鬼门关	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-002	myriad:realm/gst-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-003	永夜鬼市	画皮铺	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-003	myriad:realm/gst-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-004	永夜鬼市	扎彩铺	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-004	myriad:realm/gst-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-005	永夜鬼市	灯笼铺	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-005	myriad:realm/gst-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-006	永夜鬼市	药引堂	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-006	myriad:realm/gst-arch-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-007	永夜鬼市	无归客栈	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-007	myriad:realm/gst-arch-007	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-008	永夜鬼市	千面戏楼	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-008	myriad:realm/gst-arch-008	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-009	永夜鬼市	忘川渡口	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-009	myriad:realm/gst-arch-009	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-ARCH-010	永夜鬼市	十三号当铺	ARCH	B	结构前后态、裂纹、通行与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/arch/gst-arch-010	myriad:realm/gst-arch-010	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-MOV-001	永夜鬼市	幽冥灯车	MOV	A	停靠、启程、抵达、打断、回收	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mov/gst-mov-001	myriad:realm/gst-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+GST-MOV-002	永夜鬼市	鬼轿	MOV	A	停靠、启程、抵达、打断、回收	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mov/gst-mov-002	myriad:realm/gst-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+GST-MOV-003	永夜鬼市	忘川渡	MOV	A	停靠、启程、抵达、打断、回收	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mov/gst-mov-003	myriad:realm/gst-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+GST-CR-001	永夜鬼市	纸人	CR	B	待机、行走、起手、命中、退场	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/cr/gst-cr-001	myriad:realm/gst-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-CR-002	永夜鬼市	提灯童子	CR	B	待机、行走、起手、命中、退场	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/cr/gst-cr-002	myriad:realm/gst-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-CR-003	永夜鬼市	阴兵	CR	B	待机、行走、起手、命中、退场	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/cr/gst-cr-003	myriad:realm/gst-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-CR-004	永夜鬼市	鬼面舞者	CR	B	待机、行走、起手、命中、退场	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/cr/gst-cr-004	myriad:realm/gst-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-CR-005	永夜鬼市	巨型鬼神	CR	B	待机、行走、起手、命中、退场	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/cr/gst-cr-005	myriad:realm/gst-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-CR-006	永夜鬼市	无面旅客	CR	B	待机、行走、起手、命中、退场	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/cr/gst-cr-006	myriad:realm/gst-cr-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+GST-BOSS-001	永夜鬼市	无相城隍	BOSS	S	多阶段、弱点、受击、退场	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/boss/gst-boss-001	myriad:realm/gst-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+GST-STR-001	永夜鬼市	冥夜封城	STR	S	范围、反制锚点、释放与消散	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/str/gst-str-001	myriad:realm/gst-str-001	纯表现	无独立碰撞	production/status.tsv
+GST-VFX-001	永夜鬼市	灯街亮起	VFX	A	亮度与范围对应正式时刻	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/vfx/gst-vfx-001	myriad:realm/gst-vfx-001	纯表现	无独立碰撞	production/status.tsv
+GST-VFX-002	永夜鬼市	巡游过境	VFX	A	亮度与范围对应正式时刻	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/vfx/gst-vfx-002	myriad:realm/gst-vfx-002	纯表现	无独立碰撞	production/status.tsv
+GST-VFX-003	永夜鬼市	城隍降临	VFX	A	亮度与范围对应正式时刻	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/vfx/gst-vfx-003	myriad:realm/gst-vfx-003	纯表现	无独立碰撞	production/status.tsv
+GST-VFX-004	永夜鬼市	晨光散魂	VFX	A	亮度与范围对应正式时刻	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/vfx/gst-vfx-004	myriad:realm/gst-vfx-004	纯表现	无独立碰撞	production/status.tsv
+GST-SKY-001	永夜鬼市	永夜鬼市天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/sky/gst-sky-001	myriad:realm/gst-sky-001	纯表现	无独立碰撞	production/status.tsv
+GST-UI-001	永夜鬼市	永夜鬼市图标	UI	C	选中、禁用、剩余时间	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/ui/gst-ui-001	myriad:realm/gst-ui-001	纯表现	无独立碰撞	production/status.tsv
+GST-UI-002	永夜鬼市	冥夜封城图标	UI	C	选中、禁用、剩余时间	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/ui/gst-ui-002	myriad:realm/gst-ui-002	纯表现	无独立碰撞	production/status.tsv
+GST-PET-001	永夜鬼市	提灯纸人	PET	B	跟随、驻足、互动	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/pet/gst-pet-001	myriad:realm/gst-pet-001	纯表现	无独立碰撞	production/status.tsv
+GST-COL-001	永夜鬼市	长明灯笼	COL	B	天亮了	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/col/gst-col-001	myriad:realm/gst-col-001	纯表现	无独立碰撞	production/status.tsv
+GST-VO-001	永夜鬼市	掌灯人	VO	A	双语台词，竞技提示优先	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/vo/gst-vo-001	myriad:realm/gst-vo-001	纯表现	无独立碰撞	production/status.tsv
+GST-SFX-001	永夜鬼市	界兆	SFX	B	近远衰减、遮挡、字幕	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/sfx/gst-sfx-001	myriad:realm/gst-sfx-001	纯表现	无独立碰撞	production/status.tsv
+GST-SFX-002	永夜鬼市	地形	SFX	B	近远衰减、遮挡、字幕	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/sfx/gst-sfx-002	myriad:realm/gst-sfx-002	纯表现	无独立碰撞	production/status.tsv
+GST-SFX-003	永夜鬼市	交通	SFX	B	近远衰减、遮挡、字幕	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/sfx/gst-sfx-003	myriad:realm/gst-sfx-003	纯表现	无独立碰撞	production/status.tsv
+GST-SFX-004	永夜鬼市	攻击	SFX	B	近远衰减、遮挡、字幕	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/sfx/gst-sfx-004	myriad:realm/gst-sfx-004	纯表现	无独立碰撞	production/status.tsv
+GST-SFX-005	永夜鬼市	战略	SFX	B	近远衰减、遮挡、字幕	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/sfx/gst-sfx-005	myriad:realm/gst-sfx-005	纯表现	无独立碰撞	production/status.tsv
+GST-SFX-006	永夜鬼市	奇观	SFX	B	近远衰减、遮挡、字幕	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/sfx/gst-sfx-006	myriad:realm/gst-sfx-006	纯表现	无独立碰撞	production/status.tsv
+GST-MUS-001	永夜鬼市	主题	MUS	A	原创分轨，过门、循环与收束	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mus/gst-mus-001	myriad:realm/gst-mus-001	纯表现	无独立碰撞	production/status.tsv
+GST-MUS-002	永夜鬼市	环境	MUS	A	原创分轨，过门、循环与收束	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mus/gst-mus-002	myriad:realm/gst-mus-002	纯表现	无独立碰撞	production/status.tsv
+GST-MUS-003	永夜鬼市	战斗	MUS	A	原创分轨，过门、循环与收束	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mus/gst-mus-003	myriad:realm/gst-mus-003	纯表现	无独立碰撞	production/status.tsv
+GST-MUS-004	永夜鬼市	首领	MUS	A	原创分轨，过门、循环与收束	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mus/gst-mus-004	myriad:realm/gst-mus-004	纯表现	无独立碰撞	production/status.tsv
+GST-MUS-005	永夜鬼市	奇观	MUS	A	原创分轨，过门、循环与收束	realms/05-ghost-market/README.md · 魂律	art_source/realms/ghost-market/mus/gst-mus-005	myriad:realm/gst-mus-005	纯表现	无独立碰撞	production/status.tsv
+TIM-ARCH-001	逆时废都	永恒时计	ARCH	B	结构前后态、裂纹、通行与复原	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/arch/tim-arch-001	myriad:realm/tim-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-ARCH-002	逆时废都	起始之钟	ARCH	B	结构前后态、裂纹、通行与复原	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/arch/tim-arch-002	myriad:realm/tim-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-ARCH-003	逆时废都	终末之钟	ARCH	B	结构前后态、裂纹、通行与复原	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/arch/tim-arch-003	myriad:realm/tim-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-ARCH-004	逆时废都	王宫	ARCH	B	结构前后态、裂纹、通行与复原	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/arch/tim-arch-004	myriad:realm/tim-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-ARCH-005	逆时废都	时间长廊	ARCH	B	结构前后态、裂纹、通行与复原	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/arch/tim-arch-005	myriad:realm/tim-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-MOV-001	逆时废都	逆流瀑布	MOV	A	停靠、启程、抵达、打断、回收	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mov/tim-mov-001	myriad:realm/tim-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+TIM-MOV-002	逆时废都	巨型钟摆	MOV	A	停靠、启程、抵达、打断、回收	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mov/tim-mov-002	myriad:realm/tim-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+TIM-MOV-003	逆时废都	时间阶梯	MOV	A	停靠、启程、抵达、打断、回收	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mov/tim-mov-003	myriad:realm/tim-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+TIM-MOV-004	逆时废都	昨日之门	MOV	A	停靠、启程、抵达、打断、回收	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mov/tim-mov-004	myriad:realm/tim-mov-004	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+TIM-MOV-005	逆时废都	回程刻印	MOV	A	停靠、启程、抵达、打断、回收	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mov/tim-mov-005	myriad:realm/tim-mov-005	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+TIM-CR-001	逆时废都	时砂灵	CR	B	待机、行走、起手、命中、退场	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/cr/tim-cr-001	myriad:realm/tim-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-CR-002	逆时废都	岁月鹿	CR	B	待机、行走、起手、命中、退场	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/cr/tim-cr-002	myriad:realm/tim-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-CR-003	逆时废都	守时卫兵	CR	B	待机、行走、起手、命中、退场	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/cr/tim-cr-003	myriad:realm/tim-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-CR-004	逆时废都	日晷巨像	CR	B	待机、行走、起手、命中、退场	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/cr/tim-cr-004	myriad:realm/tim-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-CR-005	逆时废都	时隙猎手	CR	B	待机、行走、起手、命中、退场	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/cr/tim-cr-005	myriad:realm/tim-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+TIM-BOSS-001	逆时废都	末代守时者	BOSS	S	多阶段、弱点、受击、退场	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/boss/tim-boss-001	myriad:realm/tim-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+TIM-STR-001	逆时废都	时序重构	STR	S	范围、反制锚点、释放与消散	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/str/tim-str-001	myriad:realm/tim-str-001	纯表现	无独立碰撞	production/status.tsv
+TIM-VFX-001	逆时废都	碎片倒放	VFX	A	亮度与范围对应正式时刻	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/vfx/tim-vfx-001	myriad:realm/tim-vfx-001	纯表现	无独立碰撞	production/status.tsv
+TIM-VFX-002	逆时废都	双钟激活	VFX	A	亮度与范围对应正式时刻	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/vfx/tim-vfx-002	myriad:realm/tim-vfx-002	纯表现	无独立碰撞	production/status.tsv
+TIM-VFX-003	逆时废都	时针逆行	VFX	A	亮度与范围对应正式时刻	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/vfx/tim-vfx-003	myriad:realm/tim-vfx-003	纯表现	无独立碰撞	production/status.tsv
+TIM-VFX-004	逆时废都	十二点十三分	VFX	A	亮度与范围对应正式时刻	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/vfx/tim-vfx-004	myriad:realm/tim-vfx-004	纯表现	无独立碰撞	production/status.tsv
+TIM-SKY-001	逆时废都	逆时废都天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/sky/tim-sky-001	myriad:realm/tim-sky-001	纯表现	无独立碰撞	production/status.tsv
+TIM-UI-001	逆时废都	逆时废都图标	UI	C	选中、禁用、剩余时间	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/ui/tim-ui-001	myriad:realm/tim-ui-001	纯表现	无独立碰撞	production/status.tsv
+TIM-UI-002	逆时废都	时序重构图标	UI	C	选中、禁用、剩余时间	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/ui/tim-ui-002	myriad:realm/tim-ui-002	纯表现	无独立碰撞	production/status.tsv
+TIM-PET-001	逆时废都	时砂幼鹿	PET	B	跟随、驻足、互动	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/pet/tim-pet-001	myriad:realm/tim-pet-001	纯表现	无独立碰撞	production/status.tsv
+TIM-COL-001	逆时废都	纪念怀表	COL	B	明日终于到来	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/col/tim-col-001	myriad:realm/tim-col-001	纯表现	无独立碰撞	production/status.tsv
+TIM-VO-001	逆时废都	司岁	VO	A	双语台词，竞技提示优先	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/vo/tim-vo-001	myriad:realm/tim-vo-001	纯表现	无独立碰撞	production/status.tsv
+TIM-SFX-001	逆时废都	界兆	SFX	B	近远衰减、遮挡、字幕	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/sfx/tim-sfx-001	myriad:realm/tim-sfx-001	纯表现	无独立碰撞	production/status.tsv
+TIM-SFX-002	逆时废都	地形	SFX	B	近远衰减、遮挡、字幕	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/sfx/tim-sfx-002	myriad:realm/tim-sfx-002	纯表现	无独立碰撞	production/status.tsv
+TIM-SFX-003	逆时废都	交通	SFX	B	近远衰减、遮挡、字幕	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/sfx/tim-sfx-003	myriad:realm/tim-sfx-003	纯表现	无独立碰撞	production/status.tsv
+TIM-SFX-004	逆时废都	攻击	SFX	B	近远衰减、遮挡、字幕	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/sfx/tim-sfx-004	myriad:realm/tim-sfx-004	纯表现	无独立碰撞	production/status.tsv
+TIM-SFX-005	逆时废都	战略	SFX	B	近远衰减、遮挡、字幕	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/sfx/tim-sfx-005	myriad:realm/tim-sfx-005	纯表现	无独立碰撞	production/status.tsv
+TIM-SFX-006	逆时废都	奇观	SFX	B	近远衰减、遮挡、字幕	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/sfx/tim-sfx-006	myriad:realm/tim-sfx-006	纯表现	无独立碰撞	production/status.tsv
+TIM-MUS-001	逆时废都	主题	MUS	A	原创分轨，过门、循环与收束	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mus/tim-mus-001	myriad:realm/tim-mus-001	纯表现	无独立碰撞	production/status.tsv
+TIM-MUS-002	逆时废都	环境	MUS	A	原创分轨，过门、循环与收束	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mus/tim-mus-002	myriad:realm/tim-mus-002	纯表现	无独立碰撞	production/status.tsv
+TIM-MUS-003	逆时废都	战斗	MUS	A	原创分轨，过门、循环与收束	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mus/tim-mus-003	myriad:realm/tim-mus-003	纯表现	无独立碰撞	production/status.tsv
+TIM-MUS-004	逆时废都	首领	MUS	A	原创分轨，过门、循环与收束	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mus/tim-mus-004	myriad:realm/tim-mus-004	纯表现	无独立碰撞	production/status.tsv
+TIM-MUS-005	逆时废都	奇观	MUS	A	原创分轨，过门、循环与收束	realms/06-time-ruins/README.md · 时律	art_source/realms/time-ruins/mus/tim-mus-005	myriad:realm/tim-mus-005	纯表现	无独立碰撞	production/status.tsv
+LIF-ARCH-001	万生母巢	千叶藤	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-001	myriad:realm/lif-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-002	万生母巢	铁心木	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-002	myriad:realm/lif-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-003	万生母巢	观星花	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-003	myriad:realm/lif-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-004	万生母巢	回生莲	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-004	myriad:realm/lif-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-005	万生母巢	捕风草	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-005	myriad:realm/lif-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-006	万生母巢	迷梦花	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-006	myriad:realm/lif-arch-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-007	万生母巢	缠足荆	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-007	myriad:realm/lif-arch-007	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-008	万生母巢	归根藤	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-008	myriad:realm/lif-arch-008	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-ARCH-009	万生母巢	阵营守护树	ARCH	B	结构前后态、裂纹、通行与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/arch/lif-arch-009	myriad:realm/lif-arch-009	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-MOV-001	万生母巢	摇光藤	MOV	A	停靠、启程、抵达、打断、回收	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mov/lif-mov-001	myriad:realm/lif-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+LIF-MOV-002	万生母巢	翻叶木	MOV	A	停靠、启程、抵达、打断、回收	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mov/lif-mov-002	myriad:realm/lif-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+LIF-MOV-003	万生母巢	沉眠巨莲	MOV	A	停靠、启程、抵达、打断、回收	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mov/lif-mov-003	myriad:realm/lif-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+LIF-MOV-004	万生母巢	灵露暗河	MOV	A	停靠、启程、抵达、打断、回收	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mov/lif-mov-004	myriad:realm/lif-mov-004	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-001	万生母巢	星角鹿	CR	B	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-001	myriad:realm/lif-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-002	万生母巢	云叶鳐	CR	B	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-002	myriad:realm/lif-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-003	万生母巢	岩甲兽	CR	B	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-003	myriad:realm/lif-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-004	万生母巢	逐光狐	CR	B	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-004	myriad:realm/lif-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-005	万生母巢	花冠灵	CR	B	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-005	myriad:realm/lif-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-006	万生母巢	巨根穿行兽	CR	B	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-006	myriad:realm/lif-cr-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-007	万生母巢	驮林巨兽	CR	S	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-007	myriad:realm/lif-cr-007	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-008	万生母巢	吞星蝶	CR	B	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-008	myriad:realm/lif-cr-008	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+LIF-CR-009	万生母巢	森海长蛇	CR	S	待机、行走、起手、命中、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/cr/lif-cr-009	myriad:realm/lif-cr-009	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+LIF-BOSS-001	万生母巢	荒古树神	BOSS	S	多阶段、弱点、受击、退场	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/boss/lif-boss-001	myriad:realm/lif-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+LIF-STR-001	万生母巢	森罗降诞	STR	S	范围、反制锚点、释放与消散	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/str/lif-str-001	myriad:realm/lif-str-001	纯表现	无独立碰撞	production/status.tsv
+LIF-VFX-001	万生母巢	嫩芽破土	VFX	A	亮度与范围对应正式时刻	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/vfx/lif-vfx-001	myriad:realm/lif-vfx-001	纯表现	无独立碰撞	production/status.tsv
+LIF-VFX-002	万生母巢	根系扩张	VFX	A	亮度与范围对应正式时刻	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/vfx/lif-vfx-002	myriad:realm/lif-vfx-002	纯表现	无独立碰撞	production/status.tsv
+LIF-VFX-003	万生母巢	树冠开路	VFX	A	亮度与范围对应正式时刻	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/vfx/lif-vfx-003	myriad:realm/lif-vfx-003	纯表现	无独立碰撞	production/status.tsv
+LIF-VFX-004	万生母巢	种子穿界	VFX	A	亮度与范围对应正式时刻	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/vfx/lif-vfx-004	myriad:realm/lif-vfx-004	纯表现	无独立碰撞	production/status.tsv
+LIF-SKY-001	万生母巢	万生母巢天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/sky/lif-sky-001	myriad:realm/lif-sky-001	纯表现	无独立碰撞	production/status.tsv
+LIF-UI-001	万生母巢	万生母巢图标	UI	C	选中、禁用、剩余时间	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/ui/lif-ui-001	myriad:realm/lif-ui-001	纯表现	无独立碰撞	production/status.tsv
+LIF-UI-002	万生母巢	森罗降诞图标	UI	C	选中、禁用、剩余时间	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/ui/lif-ui-002	myriad:realm/lif-ui-002	纯表现	无独立碰撞	production/status.tsv
+LIF-PET-001	万生母巢	逐光幼狐	PET	B	跟随、驻足、互动	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/pet/lif-pet-001	myriad:realm/lif-pet-001	纯表现	无独立碰撞	production/status.tsv
+LIF-COL-001	万生母巢	太初之种	COL	B	世界开花	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/col/lif-col-001	myriad:realm/lif-col-001	纯表现	无独立碰撞	production/status.tsv
+LIF-VO-001	万生母巢	万生	VO	A	双语台词，竞技提示优先	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/vo/lif-vo-001	myriad:realm/lif-vo-001	纯表现	无独立碰撞	production/status.tsv
+LIF-SFX-001	万生母巢	界兆	SFX	B	近远衰减、遮挡、字幕	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/sfx/lif-sfx-001	myriad:realm/lif-sfx-001	纯表现	无独立碰撞	production/status.tsv
+LIF-SFX-002	万生母巢	地形	SFX	B	近远衰减、遮挡、字幕	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/sfx/lif-sfx-002	myriad:realm/lif-sfx-002	纯表现	无独立碰撞	production/status.tsv
+LIF-SFX-003	万生母巢	交通	SFX	B	近远衰减、遮挡、字幕	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/sfx/lif-sfx-003	myriad:realm/lif-sfx-003	纯表现	无独立碰撞	production/status.tsv
+LIF-SFX-004	万生母巢	攻击	SFX	B	近远衰减、遮挡、字幕	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/sfx/lif-sfx-004	myriad:realm/lif-sfx-004	纯表现	无独立碰撞	production/status.tsv
+LIF-SFX-005	万生母巢	战略	SFX	B	近远衰减、遮挡、字幕	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/sfx/lif-sfx-005	myriad:realm/lif-sfx-005	纯表现	无独立碰撞	production/status.tsv
+LIF-SFX-006	万生母巢	奇观	SFX	B	近远衰减、遮挡、字幕	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/sfx/lif-sfx-006	myriad:realm/lif-sfx-006	纯表现	无独立碰撞	production/status.tsv
+LIF-MUS-001	万生母巢	主题	MUS	A	原创分轨，过门、循环与收束	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mus/lif-mus-001	myriad:realm/lif-mus-001	纯表现	无独立碰撞	production/status.tsv
+LIF-MUS-002	万生母巢	环境	MUS	A	原创分轨，过门、循环与收束	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mus/lif-mus-002	myriad:realm/lif-mus-002	纯表现	无独立碰撞	production/status.tsv
+LIF-MUS-003	万生母巢	战斗	MUS	A	原创分轨，过门、循环与收束	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mus/lif-mus-003	myriad:realm/lif-mus-003	纯表现	无独立碰撞	production/status.tsv
+LIF-MUS-004	万生母巢	首领	MUS	A	原创分轨，过门、循环与收束	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mus/lif-mus-004	myriad:realm/lif-mus-004	纯表现	无独立碰撞	production/status.tsv
+LIF-MUS-005	万生母巢	奇观	MUS	A	原创分轨，过门、循环与收束	realms/07-mother-tree/README.md · 生律	art_source/realms/mother-tree/mus/lif-mus-005	myriad:realm/lif-mus-005	纯表现	无独立碰撞	production/status.tsv
+STR-ARCH-001	星陨荒原	归星引擎	ARCH	B	结构前后态、裂纹、通行与复原	realms/08-starfall/README.md · 星律	art_source/realms/starfall/arch/str-arch-001	myriad:realm/str-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-ARCH-002	星陨荒原	天轨阵列	ARCH	B	结构前后态、裂纹、通行与复原	realms/08-starfall/README.md · 星律	art_source/realms/starfall/arch/str-arch-002	myriad:realm/str-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-ARCH-003	星陨荒原	陨星	ARCH	B	结构前后态、裂纹、通行与复原	realms/08-starfall/README.md · 星律	art_source/realms/starfall/arch/str-arch-003	myriad:realm/str-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-ARCH-004	星陨荒原	观星台	ARCH	B	结构前后态、裂纹、通行与复原	realms/08-starfall/README.md · 星律	art_source/realms/starfall/arch/str-arch-004	myriad:realm/str-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-ARCH-005	星陨荒原	环星碎片带	ARCH	B	结构前后态、裂纹、通行与复原	realms/08-starfall/README.md · 星律	art_source/realms/starfall/arch/str-arch-005	myriad:realm/str-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-MOV-001	星陨荒原	引力弹弓	MOV	A	停靠、启程、抵达、打断、回收	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mov/str-mov-001	myriad:realm/str-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+STR-MOV-002	星陨荒原	星轨滑道	MOV	A	停靠、启程、抵达、打断、回收	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mov/str-mov-002	myriad:realm/str-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+STR-MOV-003	星陨荒原	斥力跳台	MOV	A	停靠、启程、抵达、打断、回收	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mov/str-mov-003	myriad:realm/str-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+STR-MOV-004	星陨荒原	引力锚点	MOV	A	停靠、启程、抵达、打断、回收	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mov/str-mov-004	myriad:realm/str-mov-004	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+STR-MOV-005	星陨荒原	陨星升降台	MOV	A	停靠、启程、抵达、打断、回收	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mov/str-mov-005	myriad:realm/str-mov-005	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+STR-CR-001	星陨荒原	星尘灵	CR	B	待机、行走、起手、命中、退场	realms/08-starfall/README.md · 星律	art_source/realms/starfall/cr/str-cr-001	myriad:realm/str-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-CR-002	星陨荒原	岩甲虫	CR	B	待机、行走、起手、命中、退场	realms/08-starfall/README.md · 星律	art_source/realms/starfall/cr/str-cr-002	myriad:realm/str-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-CR-003	星陨荒原	碎星兽	CR	B	待机、行走、起手、命中、退场	realms/08-starfall/README.md · 星律	art_source/realms/starfall/cr/str-cr-003	myriad:realm/str-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-CR-004	星陨荒原	引力水母	CR	B	待机、行走、起手、命中、退场	realms/08-starfall/README.md · 星律	art_source/realms/starfall/cr/str-cr-004	myriad:realm/str-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-CR-005	星陨荒原	星环守卫	CR	B	待机、行走、起手、命中、退场	realms/08-starfall/README.md · 星律	art_source/realms/starfall/cr/str-cr-005	myriad:realm/str-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-CR-006	星陨荒原	虚空游鲸	CR	B	待机、行走、起手、命中、退场	realms/08-starfall/README.md · 星律	art_source/realms/starfall/cr/str-cr-006	myriad:realm/str-cr-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+STR-BOSS-001	星陨荒原	吞星巨兽	BOSS	S	多阶段、弱点、受击、退场	realms/08-starfall/README.md · 星律	art_source/realms/starfall/boss/str-boss-001	myriad:realm/str-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+STR-STR-001	星陨荒原	天体裁决	STR	S	范围、反制锚点、释放与消散	realms/08-starfall/README.md · 星律	art_source/realms/starfall/str/str-str-001	myriad:realm/str-str-001	纯表现	无独立碰撞	production/status.tsv
+STR-VFX-001	星陨荒原	流星前锋	VFX	A	亮度与范围对应正式时刻	realms/08-starfall/README.md · 星律	art_source/realms/starfall/vfx/str-vfx-001	myriad:realm/str-vfx-001	纯表现	无独立碰撞	production/status.tsv
+STR-VFX-002	星陨荒原	主星撞击	VFX	A	亮度与范围对应正式时刻	realms/08-starfall/README.md · 星律	art_source/realms/starfall/vfx/str-vfx-002	myriad:realm/str-vfx-002	纯表现	无独立碰撞	production/status.tsv
+STR-VFX-003	星陨荒原	星核冷却	VFX	A	亮度与范围对应正式时刻	realms/08-starfall/README.md · 星律	art_source/realms/starfall/vfx/str-vfx-003	myriad:realm/str-vfx-003	纯表现	无独立碰撞	production/status.tsv
+STR-VFX-004	星陨荒原	苍曜重聚	VFX	A	亮度与范围对应正式时刻	realms/08-starfall/README.md · 星律	art_source/realms/starfall/vfx/str-vfx-004	myriad:realm/str-vfx-004	纯表现	无独立碰撞	production/status.tsv
+STR-SKY-001	星陨荒原	星陨荒原天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/08-starfall/README.md · 星律	art_source/realms/starfall/sky/str-sky-001	myriad:realm/str-sky-001	纯表现	无独立碰撞	production/status.tsv
+STR-UI-001	星陨荒原	星陨荒原图标	UI	C	选中、禁用、剩余时间	realms/08-starfall/README.md · 星律	art_source/realms/starfall/ui/str-ui-001	myriad:realm/str-ui-001	纯表现	无独立碰撞	production/status.tsv
+STR-UI-002	星陨荒原	天体裁决图标	UI	C	选中、禁用、剩余时间	realms/08-starfall/README.md · 星律	art_source/realms/starfall/ui/str-ui-002	myriad:realm/str-ui-002	纯表现	无独立碰撞	production/status.tsv
+STR-PET-001	星陨荒原	星尘团子	PET	B	跟随、驻足、互动	realms/08-starfall/README.md · 星律	art_source/realms/starfall/pet/str-pet-001	myriad:realm/str-pet-001	纯表现	无独立碰撞	production/status.tsv
+STR-COL-001	星陨荒原	苍曜星	COL	B	再造星辰	realms/08-starfall/README.md · 星律	art_source/realms/starfall/col/str-col-001	myriad:realm/str-col-001	纯表现	无独立碰撞	production/status.tsv
+STR-VO-001	星陨荒原	星轨	VO	A	双语台词，竞技提示优先	realms/08-starfall/README.md · 星律	art_source/realms/starfall/vo/str-vo-001	myriad:realm/str-vo-001	纯表现	无独立碰撞	production/status.tsv
+STR-SFX-001	星陨荒原	界兆	SFX	B	近远衰减、遮挡、字幕	realms/08-starfall/README.md · 星律	art_source/realms/starfall/sfx/str-sfx-001	myriad:realm/str-sfx-001	纯表现	无独立碰撞	production/status.tsv
+STR-SFX-002	星陨荒原	地形	SFX	B	近远衰减、遮挡、字幕	realms/08-starfall/README.md · 星律	art_source/realms/starfall/sfx/str-sfx-002	myriad:realm/str-sfx-002	纯表现	无独立碰撞	production/status.tsv
+STR-SFX-003	星陨荒原	交通	SFX	B	近远衰减、遮挡、字幕	realms/08-starfall/README.md · 星律	art_source/realms/starfall/sfx/str-sfx-003	myriad:realm/str-sfx-003	纯表现	无独立碰撞	production/status.tsv
+STR-SFX-004	星陨荒原	攻击	SFX	B	近远衰减、遮挡、字幕	realms/08-starfall/README.md · 星律	art_source/realms/starfall/sfx/str-sfx-004	myriad:realm/str-sfx-004	纯表现	无独立碰撞	production/status.tsv
+STR-SFX-005	星陨荒原	战略	SFX	B	近远衰减、遮挡、字幕	realms/08-starfall/README.md · 星律	art_source/realms/starfall/sfx/str-sfx-005	myriad:realm/str-sfx-005	纯表现	无独立碰撞	production/status.tsv
+STR-SFX-006	星陨荒原	奇观	SFX	B	近远衰减、遮挡、字幕	realms/08-starfall/README.md · 星律	art_source/realms/starfall/sfx/str-sfx-006	myriad:realm/str-sfx-006	纯表现	无独立碰撞	production/status.tsv
+STR-MUS-001	星陨荒原	主题	MUS	A	原创分轨，过门、循环与收束	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mus/str-mus-001	myriad:realm/str-mus-001	纯表现	无独立碰撞	production/status.tsv
+STR-MUS-002	星陨荒原	环境	MUS	A	原创分轨，过门、循环与收束	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mus/str-mus-002	myriad:realm/str-mus-002	纯表现	无独立碰撞	production/status.tsv
+STR-MUS-003	星陨荒原	战斗	MUS	A	原创分轨，过门、循环与收束	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mus/str-mus-003	myriad:realm/str-mus-003	纯表现	无独立碰撞	production/status.tsv
+STR-MUS-004	星陨荒原	首领	MUS	A	原创分轨，过门、循环与收束	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mus/str-mus-004	myriad:realm/str-mus-004	纯表现	无独立碰撞	production/status.tsv
+STR-MUS-005	星陨荒原	奇观	MUS	A	原创分轨，过门、循环与收束	realms/08-starfall/README.md · 星律	art_source/realms/starfall/mus/str-mus-005	myriad:realm/str-mus-005	纯表现	无独立碰撞	production/status.tsv
+INV-ARCH-001	天地倾覆	两仪天衡	ARCH	B	结构前后态、裂纹、通行与复原	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/arch/inv-arch-001	myriad:realm/inv-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-ARCH-002	天地倾覆	翻界锚	ARCH	B	结构前后态、裂纹、通行与复原	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/arch/inv-arch-002	myriad:realm/inv-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-ARCH-003	天地倾覆	翻转神殿	ARCH	B	结构前后态、裂纹、通行与复原	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/arch/inv-arch-003	myriad:realm/inv-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-ARCH-004	天地倾覆	四方钟塔	ARCH	B	结构前后态、裂纹、通行与复原	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/arch/inv-arch-004	myriad:realm/inv-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-ARCH-005	天地倾覆	双生楼阁	ARCH	B	结构前后态、裂纹、通行与复原	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/arch/inv-arch-005	myriad:realm/inv-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-ARCH-006	天地倾覆	悬空宫殿	ARCH	B	结构前后态、裂纹、通行与复原	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/arch/inv-arch-006	myriad:realm/inv-arch-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-MOV-001	天地倾覆	通天之柱	MOV	A	停靠、启程、抵达、打断、回收	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mov/inv-mov-001	myriad:realm/inv-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+INV-MOV-002	天地倾覆	双界瀑布	MOV	A	停靠、启程、抵达、打断、回收	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mov/inv-mov-002	myriad:realm/inv-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+INV-MOV-003	天地倾覆	翻转长桥	MOV	A	停靠、启程、抵达、打断、回收	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mov/inv-mov-003	myriad:realm/inv-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+INV-MOV-004	天地倾覆	天锁	MOV	A	停靠、启程、抵达、打断、回收	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mov/inv-mov-004	myriad:realm/inv-mov-004	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+INV-MOV-005	天地倾覆	无重浮舟	MOV	A	停靠、启程、抵达、打断、回收	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mov/inv-mov-005	myriad:realm/inv-mov-005	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+INV-MOV-006	天地倾覆	阴阳轮盘	MOV	A	停靠、启程、抵达、打断、回收	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mov/inv-mov-006	myriad:realm/inv-mov-006	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-001	天地倾覆	负山兽	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-001	myriad:realm/inv-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-002	天地倾覆	浮云兽	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-002	myriad:realm/inv-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-003	天地倾覆	岩甲卫士	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-003	myriad:realm/inv-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-004	天地倾覆	风翼卫士	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-004	myriad:realm/inv-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-005	天地倾覆	地脉灵	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-005	myriad:realm/inv-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-006	天地倾覆	天穹灵	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-006	myriad:realm/inv-cr-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-007	天地倾覆	玄岩巨人	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-007	myriad:realm/inv-cr-007	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-008	天地倾覆	白玉巨人	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-008	myriad:realm/inv-cr-008	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-009	天地倾覆	地龙	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-009	myriad:realm/inv-cr-009	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-010	天地倾覆	天龙	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-010	myriad:realm/inv-cr-010	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-011	天地倾覆	镇地玄武	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-011	myriad:realm/inv-cr-011	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-012	天地倾覆	巡天灵鸟	CR	B	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-012	myriad:realm/inv-cr-012	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+INV-CR-013	天地倾覆	衔界龙	CR	S	待机、行走、起手、命中、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/cr/inv-cr-013	myriad:realm/inv-cr-013	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+INV-BOSS-001	天地倾覆	两仪镇界神	BOSS	S	多阶段、弱点、受击、退场	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/boss/inv-boss-001	myriad:realm/inv-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+INV-STR-001	天地倾覆	天地易位	STR	S	范围、反制锚点、释放与消散	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/str/inv-str-001	myriad:realm/inv-str-001	纯表现	无独立碰撞	production/status.tsv
+INV-VFX-001	天地倾覆	上下断环	VFX	A	亮度与范围对应正式时刻	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/vfx/inv-vfx-001	myriad:realm/inv-vfx-001	纯表现	无独立碰撞	production/status.tsv
+INV-VFX-002	天地倾覆	万物失重	VFX	A	亮度与范围对应正式时刻	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/vfx/inv-vfx-002	myriad:realm/inv-vfx-002	纯表现	无独立碰撞	production/status.tsv
+INV-VFX-003	天地倾覆	双陆易位	VFX	A	亮度与范围对应正式时刻	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/vfx/inv-vfx-003	myriad:realm/inv-vfx-003	纯表现	无独立碰撞	production/status.tsv
+INV-VFX-004	天地倾覆	并肩成桥	VFX	A	亮度与范围对应正式时刻	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/vfx/inv-vfx-004	myriad:realm/inv-vfx-004	纯表现	无独立碰撞	production/status.tsv
+INV-SKY-001	天地倾覆	天地倾覆天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/sky/inv-sky-001	myriad:realm/inv-sky-001	纯表现	无独立碰撞	production/status.tsv
+INV-UI-001	天地倾覆	天地倾覆图标	UI	C	选中、禁用、剩余时间	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/ui/inv-ui-001	myriad:realm/inv-ui-001	纯表现	无独立碰撞	production/status.tsv
+INV-UI-002	天地倾覆	天地易位图标	UI	C	选中、禁用、剩余时间	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/ui/inv-ui-002	myriad:realm/inv-ui-002	纯表现	无独立碰撞	production/status.tsv
+INV-PET-001	天地倾覆	迷你衔界龙	PET	B	跟随、驻足、互动	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/pet/inv-pet-001	myriad:realm/inv-pet-001	纯表现	无独立碰撞	production/status.tsv
+INV-COL-001	天地倾覆	两仪星环	COL	B	天地相见	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/col/inv-col-001	myriad:realm/inv-col-001	纯表现	无独立碰撞	production/status.tsv
+INV-VO-001	天地倾覆	乾与坤	VO	A	双语台词，竞技提示优先	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/vo/inv-vo-001	myriad:realm/inv-vo-001	纯表现	无独立碰撞	production/status.tsv
+INV-SFX-001	天地倾覆	界兆	SFX	B	近远衰减、遮挡、字幕	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/sfx/inv-sfx-001	myriad:realm/inv-sfx-001	纯表现	无独立碰撞	production/status.tsv
+INV-SFX-002	天地倾覆	地形	SFX	B	近远衰减、遮挡、字幕	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/sfx/inv-sfx-002	myriad:realm/inv-sfx-002	纯表现	无独立碰撞	production/status.tsv
+INV-SFX-003	天地倾覆	交通	SFX	B	近远衰减、遮挡、字幕	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/sfx/inv-sfx-003	myriad:realm/inv-sfx-003	纯表现	无独立碰撞	production/status.tsv
+INV-SFX-004	天地倾覆	攻击	SFX	B	近远衰减、遮挡、字幕	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/sfx/inv-sfx-004	myriad:realm/inv-sfx-004	纯表现	无独立碰撞	production/status.tsv
+INV-SFX-005	天地倾覆	战略	SFX	B	近远衰减、遮挡、字幕	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/sfx/inv-sfx-005	myriad:realm/inv-sfx-005	纯表现	无独立碰撞	production/status.tsv
+INV-SFX-006	天地倾覆	奇观	SFX	B	近远衰减、遮挡、字幕	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/sfx/inv-sfx-006	myriad:realm/inv-sfx-006	纯表现	无独立碰撞	production/status.tsv
+INV-MUS-001	天地倾覆	主题	MUS	A	原创分轨，过门、循环与收束	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mus/inv-mus-001	myriad:realm/inv-mus-001	纯表现	无独立碰撞	production/status.tsv
+INV-MUS-002	天地倾覆	环境	MUS	A	原创分轨，过门、循环与收束	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mus/inv-mus-002	myriad:realm/inv-mus-002	纯表现	无独立碰撞	production/status.tsv
+INV-MUS-003	天地倾覆	战斗	MUS	A	原创分轨，过门、循环与收束	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mus/inv-mus-003	myriad:realm/inv-mus-003	纯表现	无独立碰撞	production/status.tsv
+INV-MUS-004	天地倾覆	首领	MUS	A	原创分轨，过门、循环与收束	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mus/inv-mus-004	myriad:realm/inv-mus-004	纯表现	无独立碰撞	production/status.tsv
+INV-MUS-005	天地倾覆	奇观	MUS	A	原创分轨，过门、循环与收束	realms/09-inversion/README.md · 衡律	art_source/realms/inversion/mus/inv-mus-005	myriad:realm/inv-mus-005	纯表现	无独立碰撞	production/status.tsv
+WBR-ARCH-001	荒神过境	祭祀神殿	ARCH	B	结构前后态、裂纹、通行与复原	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/arch/wbr-arch-001	myriad:realm/wbr-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-ARCH-002	荒神过境	行山古国	ARCH	B	结构前后态、裂纹、通行与复原	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/arch/wbr-arch-002	myriad:realm/wbr-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-ARCH-003	荒神过境	望天峰	ARCH	B	结构前后态、裂纹、通行与复原	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/arch/wbr-arch-003	myriad:realm/wbr-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-ARCH-004	荒神过境	天脊湖	ARCH	B	结构前后态、裂纹、通行与复原	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/arch/wbr-arch-004	myriad:realm/wbr-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-ARCH-005	荒神过境	唤山角	ARCH	B	结构前后态、裂纹、通行与复原	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/arch/wbr-arch-005	myriad:realm/wbr-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-ARCH-006	荒神过境	镇界祭坛	ARCH	B	结构前后态、裂纹、通行与复原	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/arch/wbr-arch-006	myriad:realm/wbr-arch-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-MOV-001	荒神过境	古代锁链	MOV	A	停靠、启程、抵达、打断、回收	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mov/wbr-mov-001	myriad:realm/wbr-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WBR-MOV-002	荒神过境	升降笼	MOV	A	停靠、启程、抵达、打断、回收	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mov/wbr-mov-002	myriad:realm/wbr-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WBR-MOV-003	荒神过境	鳞甲山道	MOV	A	停靠、启程、抵达、打断、回收	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mov/wbr-mov-003	myriad:realm/wbr-mov-003	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WBR-MOV-004	荒神过境	神息升流	MOV	A	停靠、启程、抵达、打断、回收	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mov/wbr-mov-004	myriad:realm/wbr-mov-004	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WBR-MOV-005	荒神过境	荒神瀑布	MOV	A	停靠、启程、抵达、打断、回收	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mov/wbr-mov-005	myriad:realm/wbr-mov-005	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-001	荒神过境	负界者·苍夔	CR	S	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-001	myriad:realm/wbr-cr-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-002	荒神过境	鳞光灵	CR	B	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-002	myriad:realm/wbr-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-003	荒神过境	云须鸟	CR	B	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-003	myriad:realm/wbr-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-004	荒神过境	石背鹿	CR	B	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-004	myriad:realm/wbr-cr-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-005	荒神过境	攀山兽	CR	B	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-005	myriad:realm/wbr-cr-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-006	荒神过境	吞甲虫	CR	B	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-006	myriad:realm/wbr-cr-006	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-007	荒神过境	蚀界藤	CR	B	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-007	myriad:realm/wbr-cr-007	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-CR-008	荒神过境	寄生巨兽	CR	B	待机、行走、起手、命中、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/cr/wbr-cr-008	myriad:realm/wbr-cr-008	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+WBR-BOSS-001	荒神过境	蚀界魔	BOSS	S	多阶段、弱点、受击、退场	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/boss/wbr-boss-001	myriad:realm/wbr-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+WBR-STR-001	荒神过境	号令荒神	STR	S	范围、反制锚点、释放与消散	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/str/wbr-str-001	myriad:realm/wbr-str-001	纯表现	无独立碰撞	production/status.tsv
+WBR-VFX-001	荒神过境	山移	VFX	A	亮度与范围对应正式时刻	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/vfx/wbr-vfx-001	myriad:realm/wbr-vfx-001	纯表现	无独立碰撞	production/status.tsv
+WBR-VFX-002	荒神过境	神足	VFX	A	亮度与范围对应正式时刻	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/vfx/wbr-vfx-002	myriad:realm/wbr-vfx-002	纯表现	无独立碰撞	production/status.tsv
+WBR-VFX-003	荒神过境	背城	VFX	A	亮度与范围对应正式时刻	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/vfx/wbr-vfx-003	myriad:realm/wbr-vfx-003	纯表现	无独立碰撞	production/status.tsv
+WBR-VFX-004	荒神过境	古国灯火与回眸	VFX	A	亮度与范围对应正式时刻	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/vfx/wbr-vfx-004	myriad:realm/wbr-vfx-004	纯表现	无独立碰撞	production/status.tsv
+WBR-SKY-001	荒神过境	荒神过境天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/sky/wbr-sky-001	myriad:realm/wbr-sky-001	纯表现	无独立碰撞	production/status.tsv
+WBR-UI-001	荒神过境	荒神过境图标	UI	C	选中、禁用、剩余时间	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/ui/wbr-ui-001	myriad:realm/wbr-ui-001	纯表现	无独立碰撞	production/status.tsv
+WBR-UI-002	荒神过境	号令荒神图标	UI	C	选中、禁用、剩余时间	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/ui/wbr-ui-002	myriad:realm/wbr-ui-002	纯表现	无独立碰撞	production/status.tsv
+WBR-PET-001	荒神过境	苍夔幼影	PET	B	跟随、驻足、互动	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/pet/wbr-pet-001	myriad:realm/wbr-pet-001	纯表现	无独立碰撞	production/status.tsv
+WBR-COL-001	荒神过境	苍夔之鳞	COL	B	神明回首	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/col/wbr-col-001	myriad:realm/wbr-col-001	纯表现	无独立碰撞	production/status.tsv
+WBR-VO-001	荒神过境	守山人	VO	A	双语台词，竞技提示优先	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/vo/wbr-vo-001	myriad:realm/wbr-vo-001	纯表现	无独立碰撞	production/status.tsv
+WBR-SFX-001	荒神过境	界兆	SFX	B	近远衰减、遮挡、字幕	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/sfx/wbr-sfx-001	myriad:realm/wbr-sfx-001	纯表现	无独立碰撞	production/status.tsv
+WBR-SFX-002	荒神过境	地形	SFX	B	近远衰减、遮挡、字幕	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/sfx/wbr-sfx-002	myriad:realm/wbr-sfx-002	纯表现	无独立碰撞	production/status.tsv
+WBR-SFX-003	荒神过境	交通	SFX	B	近远衰减、遮挡、字幕	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/sfx/wbr-sfx-003	myriad:realm/wbr-sfx-003	纯表现	无独立碰撞	production/status.tsv
+WBR-SFX-004	荒神过境	攻击	SFX	B	近远衰减、遮挡、字幕	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/sfx/wbr-sfx-004	myriad:realm/wbr-sfx-004	纯表现	无独立碰撞	production/status.tsv
+WBR-SFX-005	荒神过境	战略	SFX	B	近远衰减、遮挡、字幕	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/sfx/wbr-sfx-005	myriad:realm/wbr-sfx-005	纯表现	无独立碰撞	production/status.tsv
+WBR-SFX-006	荒神过境	奇观	SFX	B	近远衰减、遮挡、字幕	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/sfx/wbr-sfx-006	myriad:realm/wbr-sfx-006	纯表现	无独立碰撞	production/status.tsv
+WBR-MUS-001	荒神过境	主题	MUS	A	原创分轨，过门、循环与收束	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mus/wbr-mus-001	myriad:realm/wbr-mus-001	纯表现	无独立碰撞	production/status.tsv
+WBR-MUS-002	荒神过境	环境	MUS	A	原创分轨，过门、循环与收束	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mus/wbr-mus-002	myriad:realm/wbr-mus-002	纯表现	无独立碰撞	production/status.tsv
+WBR-MUS-003	荒神过境	战斗	MUS	A	原创分轨，过门、循环与收束	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mus/wbr-mus-003	myriad:realm/wbr-mus-003	纯表现	无独立碰撞	production/status.tsv
+WBR-MUS-004	荒神过境	首领	MUS	A	原创分轨，过门、循环与收束	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mus/wbr-mus-004	myriad:realm/wbr-mus-004	纯表现	无独立碰撞	production/status.tsv
+WBR-MUS-005	荒神过境	奇观	MUS	A	原创分轨，过门、循环与收束	realms/10-worldbearer/README.md · 行律	art_source/realms/worldbearer/mus/wbr-mus-005	myriad:realm/wbr-mus-005	纯表现	无独立碰撞	production/status.tsv
+END-ARCH-001	万界归墟	万象天枢	ARCH	B	结构前后态、裂纹、通行与复原	realms/11-convergence/README.md · 十律	art_source/realms/convergence/arch/end-arch-001	myriad:realm/end-arch-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-ARCH-002	万界归墟	终焉之庭	ARCH	B	结构前后态、裂纹、通行与复原	realms/11-convergence/README.md · 十律	art_source/realms/convergence/arch/end-arch-002	myriad:realm/end-arch-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-ARCH-003	万界归墟	守护大陆	ARCH	B	结构前后态、裂纹、通行与复原	realms/11-convergence/README.md · 十律	art_source/realms/convergence/arch/end-arch-003	myriad:realm/end-arch-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-ARCH-004	万界归墟	毁灭大陆	ARCH	B	结构前后态、裂纹、通行与复原	realms/11-convergence/README.md · 十律	art_source/realms/convergence/arch/end-arch-004	myriad:realm/end-arch-004	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-ARCH-005	万界归墟	重构锚点	ARCH	B	结构前后态、裂纹、通行与复原	realms/11-convergence/README.md · 十律	art_source/realms/convergence/arch/end-arch-005	myriad:realm/end-arch-005	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-MOV-001	万界归墟	世界桥	MOV	A	停靠、启程、抵达、打断、回收	realms/11-convergence/README.md · 十律	art_source/realms/convergence/mov/end-mov-001	myriad:realm/end-mov-001	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+END-MOV-002	万界归墟	空中世界残片	MOV	A	停靠、启程、抵达、打断、回收	realms/11-convergence/README.md · 十律	art_source/realms/convergence/mov/end-mov-002	myriad:realm/end-mov-002	详规 §18 / A	脚面、交互点与受击盒分列	production/status.tsv
+END-CR-001	万界归墟	无相	CR	B	待机、行走、起手、命中、退场	realms/11-convergence/README.md · 十律	art_source/realms/convergence/cr/end-cr-001	myriad:realm/end-cr-001	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-CR-002	万界归墟	万相	CR	B	待机、行走、起手、命中、退场	realms/11-convergence/README.md · 十律	art_source/realms/convergence/cr/end-cr-002	myriad:realm/end-cr-002	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-CR-003	万界归墟	最初之人	CR	B	待机、行走、起手、命中、退场	realms/11-convergence/README.md · 十律	art_source/realms/convergence/cr/end-cr-003	myriad:realm/end-cr-003	详规 §18 / B	脚面、交互点与受击盒分列	production/status.tsv
+END-BOSS-001	万界归墟	归墟之主	BOSS	S	多阶段、弱点、受击、退场	realms/11-convergence/README.md · 十律	art_source/realms/convergence/boss/end-boss-001	myriad:realm/end-boss-001	详规 §18 / S	脚面、交互点与受击盒分列	production/status.tsv
+END-STR-001	万界归墟	万象重构	STR	S	范围、反制锚点、释放与消散	realms/11-convergence/README.md · 十律	art_source/realms/convergence/str/end-str-001	myriad:realm/end-str-001	纯表现	无独立碰撞	production/status.tsv
+END-VFX-001	万界归墟	双界错误播报	VFX	A	亮度与范围对应正式时刻	realms/11-convergence/README.md · 十律	art_source/realms/convergence/vfx/end-vfx-001	myriad:realm/end-vfx-001	纯表现	无独立碰撞	production/status.tsv
+END-VFX-002	万界归墟	坠入归墟	VFX	A	亮度与范围对应正式时刻	realms/11-convergence/README.md · 十律	art_source/realms/convergence/vfx/end-vfx-002	myriad:realm/end-vfx-002	纯表现	无独立碰撞	production/status.tsv
+END-VFX-003	万界归墟	十界回应	VFX	A	亮度与范围对应正式时刻	realms/11-convergence/README.md · 十律	art_source/realms/convergence/vfx/end-vfx-003	myriad:realm/end-vfx-003	纯表现	无独立碰撞	production/status.tsv
+END-VFX-004	万界归墟	初庭	VFX	A	亮度与范围对应正式时刻	realms/11-convergence/README.md · 十律	art_source/realms/convergence/vfx/end-vfx-004	myriad:realm/end-vfx-004	纯表现	无独立碰撞	production/status.tsv
+END-SKY-001	万界归墟	万界归墟天幕	SKY	S	界兆、初临、深侵、完全与复原	realms/11-convergence/README.md · 十律	art_source/realms/convergence/sky/end-sky-001	myriad:realm/end-sky-001	纯表现	无独立碰撞	production/status.tsv
+END-UI-001	万界归墟	万界归墟图标	UI	C	选中、禁用、剩余时间	realms/11-convergence/README.md · 十律	art_source/realms/convergence/ui/end-ui-001	myriad:realm/end-ui-001	纯表现	无独立碰撞	production/status.tsv
+END-UI-002	万界归墟	万象重构图标	UI	C	选中、禁用、剩余时间	realms/11-convergence/README.md · 十律	art_source/realms/convergence/ui/end-ui-002	myriad:realm/end-ui-002	纯表现	无独立碰撞	production/status.tsv
+END-PET-001	万界归墟	初始之灵	PET	B	跟随、驻足、互动	realms/11-convergence/README.md · 十律	art_source/realms/convergence/pet/end-pet-001	myriad:realm/end-pet-001	纯表现	无独立碰撞	production/status.tsv
+END-COL-001	万界归墟	万象之心	COL	B	万象新生	realms/11-convergence/README.md · 十律	art_source/realms/convergence/col/end-col-001	myriad:realm/end-col-001	纯表现	无独立碰撞	production/status.tsv
+END-VO-001	万界归墟	归一	VO	A	双语台词，竞技提示优先	realms/11-convergence/README.md · 十律	art_source/realms/convergence/vo/end-vo-001	myriad:realm/end-vo-001	纯表现	无独立碰撞	production/status.tsv
+END-SFX-001	万界归墟	界兆	SFX	B	近远衰减、遮挡、字幕	realms/11-convergence/README.md · 十律	art_source/realms/convergence/sfx/end-sfx-001	myriad:realm/end-sfx-001	纯表现	无独立碰撞	production/status.tsv
+END-SFX-002	万界归墟	地形	SFX	B	近远衰减、遮挡、字幕	realms/11-convergence/README.md · 十律	art_source/realms/convergence/sfx/end-sfx-002	myriad:realm/end-sfx-002	纯表现	无独立碰撞	production/status.tsv
+END-SFX-003	万界归墟	交通	SFX	B	近远衰减、遮挡、字幕	realms/11-convergence/README.md · 十律	art_source/realms/convergence/sfx/end-sfx-003	myriad:realm/end-sfx-003	纯表现	无独立碰撞	production/status.tsv
+END-SFX-004	万界归墟	攻击	SFX	B	近远衰减、遮挡、字幕	realms/11-convergence/README.md · 十律	art_source/realms/convergence/sfx/end-sfx-004	myriad:realm/end-sfx-004	纯表现	无独立碰撞	production/status.tsv
+END-SFX-005	万界归墟	战略	SFX	B	近远衰减、遮挡、字幕	realms/11-convergence/README.md · 十律	art_source/realms/convergence/sfx/end-sfx-005	myriad:realm/end-sfx-005	纯表现	无独立碰撞	production/status.tsv
+END-SFX-006	万界归墟	奇观	SFX	B	近远衰减、遮挡、字幕	realms/11-convergence/README.md · 十律	art_source/realms/convergence/sfx/end-sfx-006	myriad:realm/end-sfx-006	纯表现	无独立碰撞	production/status.tsv
+END-MUS-001	万界归墟	主题	MUS	A	原创分轨，过门、循环与收束	realms/11-convergence/README.md · 十律	art_source/realms/convergence/mus/end-mus-001	myriad:realm/end-mus-001	纯表现	无独立碰撞	production/status.tsv
+END-MUS-002	万界归墟	环境	MUS	A	原创分轨，过门、循环与收束	realms/11-convergence/README.md · 十律	art_source/realms/convergence/mus/end-mus-002	myriad:realm/end-mus-002	纯表现	无独立碰撞	production/status.tsv
+END-MUS-003	万界归墟	战斗	MUS	A	原创分轨，过门、循环与收束	realms/11-convergence/README.md · 十律	art_source/realms/convergence/mus/end-mus-003	myriad:realm/end-mus-003	纯表现	无独立碰撞	production/status.tsv
+END-MUS-004	万界归墟	首领	MUS	A	原创分轨，过门、循环与收束	realms/11-convergence/README.md · 十律	art_source/realms/convergence/mus/end-mus-004	myriad:realm/end-mus-004	纯表现	无独立碰撞	production/status.tsv
+END-MUS-005	万界归墟	奇观	MUS	A	原创分轨，过门、循环与收束	realms/11-convergence/README.md · 十律	art_source/realms/convergence/mus/end-mus-005	myriad:realm/end-mus-005	纯表现	无独立碰撞	production/status.tsv

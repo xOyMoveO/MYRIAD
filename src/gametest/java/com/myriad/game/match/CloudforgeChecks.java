@@ -185,7 +185,7 @@ public final class CloudforgeChecks {
     }
 
     /** Exercise the shared, incremental graph without replacing it by a synchronous test bake. */
-    private static void checkRoutes(ArenaFixtureChecks.Suite s,int mask,long now) {
+    static void checkRoutes(ArenaFixtureChecks.Suite s,int mask,long now) {
         var level=s.server.overworld();
         var before=AiArenaNavGrid.active();
         for (int i=0;i<360 && AiArenaNavGrid.active()==before;i++) AiArenaNavGrid.prewarm(level,now+i);
