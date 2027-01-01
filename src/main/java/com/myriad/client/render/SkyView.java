@@ -120,7 +120,58 @@ public final class SkyView {
         if (level != null) current = new SkyView(level,ramp,quality,reduced,warningTicks,committed);
     }
 
-    public static void clear() { current = null; }
+    private static Garden garden;
+
+    public static void showGarden() {
+        var mc=Minecraft.getInstance();
+        var stone=CherryRiftAnimation.load(mc.getResourceManager(),"cloudforge_sky_stone");
+        if (stone==null) throw new IllegalStateException("Missing floating starstone");
+        garden=new Garden(mc.level,stone);
+    }
+
+    public static boolean stoneRendered() {
+        return garden!=null && garden.lastFrame>=garden.level.getGameTime()-2;
+    }
+
+    private static final class Garden {
+        final ClientLevel level;
+        final CherryRiftAnimation stone;
+        final long start;
+        long lastFrame=-1;
+        ItemStackRenderState[] parts=new ItemStackRenderState[0];
+
+        Garden(ClientLevel level,CherryRiftAnimation stone) {
+            this.level=level;
+            this.stone=stone;
+            start=level.getGameTime();
+        }
+
+        void submit(LevelRenderContext context) {
+            var mc=Minecraft.getInstance();
+            if (level!=mc.level || mc.player==null || level.getGameTime()-start>800) {
+                garden=null;
+                return;
+            }
+            var camera=context.levelState().cameraRenderState.pos;
+            if (camera==null) return;
+            var center=com.myriad.game.realm.SkyGarden.ALTAR.add(0,4.9,0).subtract(camera);
+            if (center.lengthSqr()>72*72) return;
+            var pose=context.poseStack();
+            pose.pushPose();
+            try {
+                pose.translate(center.x,center.y,center.z);
+                pose.rotate(com.mojang.math.Axis.YP,(float)(-Math.PI/2));
+                pose.scale(3.4f,3.4f,3.4f);
+                parts=stone.prepare(mc.getItemModelResolver(),mc.player,parts);
+                float age=level.getGameTime()-start+context.levelState().worldPartialTicks;
+                stone.submit(stone.idle,age%stone.idle.duration(),parts,pose,context.submitNodeCollector(),
+                        0x00f000f0,OverlayTexture.NO_OVERLAY,0);
+                lastFrame=level.getGameTime();
+            } finally { pose.popPose(); }
+        }
+    }
+
+    public static void clear() { current = null; garden=null; }
 
     private static SkyView active() {
         if (current==null) return null;
@@ -131,6 +182,7 @@ public final class SkyView {
 
     /** A single submission per visible anchor. The draw callback uses only its captured pose and time. */
     public static void collect(LevelRenderContext context) {
+        if (garden!=null) garden.submit(context);
         var sky = active();
         if (sky==null) return;
         var camera = context.levelState().cameraRenderState.pos;

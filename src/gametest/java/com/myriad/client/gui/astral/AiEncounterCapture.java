@@ -186,12 +186,13 @@ public final class AiEncounterCapture {
     private static void skyGarden(ClientGameTestContext client,MinecraftServer server,UUID host) {
         client.waitTicks(15);
         execute(client,server,()->draft(server,host,GROUPS.getFirst()));
-        var arenaKey=server.submit(()->MatchArena.arenaLevel(server).dimension());
-        client.waitFor(mc->arenaKey.isDone() && ClientDataHolder.phase()==GameManager.Phase.PLAYING
-                && mc.level.dimension()==arenaKey.join(),850);
+        // Resolving the dual-map arena can load chunks. Never do this from the test thread.
+        var selected=server.submit(()->MatchArena.arenaLevel(server));
+        client.waitFor(mc->selected.isDone() && ClientDataHolder.phase()==GameManager.Phase.PLAYING
+                && mc.level.dimension()==selected.join().dimension(),850);
         client.runOnClient(mc->mc.gui.setScreen(null));
         client.waitTicks(32);
-        var arena=MatchArena.arenaLevel(server);
+        var arena=selected.join();
         var root=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
         var garden=new SkyGarden();
         var patch=new RealmTerrain(root.resolve("sky-garden.json"),arena,UUID.randomUUID(),
@@ -206,6 +207,7 @@ public final class AiEncounterCapture {
             } catch (IOException e) { throw new AssertionError(e); }
         });
         try {
+            client.runOnClient(mc->SkyView.showGarden());
             for (int side:new int[]{-1,1}) {
                 var path=SkyGarden.route(side);
                 var first=path.getFirst();
@@ -238,7 +240,7 @@ public final class AiEncounterCapture {
                     switch (name) {
                         case "west" -> p.teleportTo(arena,-7.5,103,39.5,Set.of(),-73,8,true);
                         case "east" -> p.teleportTo(arena,37.5,103,29.5,Set.of(),26,9,true);
-                        case "altar" -> p.teleportTo(arena,16.5,103,46.5,Set.of(),-90,4,true);
+                        case "altar" -> p.teleportTo(arena,16.5,103,46.5,Set.of(),-90,-12,true);
                         case "plan" -> {
                             p.setGameMode(GameType.SPECTATOR);
                             p.teleportTo(arena,3.5,165,20.5,Set.of(),180,90,true);
@@ -246,9 +248,13 @@ public final class AiEncounterCapture {
                     }
                 });
                 client.waitTicks(25);
+                if (name.equals("altar")) client.runOnClient(mc->{
+                    if (!SkyView.stoneRendered()) throw new AssertionError("Missing starstone");
+                });
                 System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-"+name));
             }
         } finally {
+            client.runOnClient(mc->SkyView.clear());
             execute(client,server,()->{
                 GameManager.get().resetToLobby(server,true);
                 if (server.getPlayerList().getPlayer(host).level()==arena)
