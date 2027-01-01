@@ -36,6 +36,9 @@ public final class RealmfallChecks {
             RealmRunChecks.run();
             travel();
             failurePaths();
+            RealmSpaceChecks.gates();
+            RealmControlChecks.run();
+            RealmTransitChecks.run();
             String run=System.getProperty("myriad.aiMapRun");
             if (run!=null) island(h,run);
             Myriad.LOGGER.info("[realmfall] plans, restore, movement math, failure paths passed. import={}",run);
@@ -177,6 +180,7 @@ public final class RealmfallChecks {
             SkyApproachChecks.run(s);
             SkyShuttleChecks.run(s);
             SkyWindChecks.run(s);
+            RealmSpaceChecks.gravity(s);
             for (int first : new int[]{1,2}) {
                 // Restore a known gate order rather than waiting for two independent random openings.
                 var state=MatchProgress.JSON.toJsonTree(GameManager.cloudforgeEvents()).getAsJsonObject();
