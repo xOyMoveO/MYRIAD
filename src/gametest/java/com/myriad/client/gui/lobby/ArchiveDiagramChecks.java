@@ -23,6 +23,9 @@ public final class ArchiveDiagramChecks {
         var wei = q.getLast().text().getString();
         if (!zuo.contains("35") || !zuo.contains("8") || !wei.contains("40") || !wei.contains("9"))
             throw new AssertionError("Translated Q costs: " + zuo + " / " + wei);
+        var terms = com.myriad.client.hud.TermHints.matchedTerms("灵契·云笙与灵契同舟；灵契玉铃；灵契暂时失效");
+        if (!terms.equals(List.of("灵契")))
+            throw new AssertionError("Localized title and mechanic separation: " + terms);
     }
 
     public static void verify(ClientAssertions h) {
@@ -42,6 +45,15 @@ public final class ArchiveDiagramChecks {
             h.assertTrue(codec.decode(packet).equals(result)&&!packet.isReadable(),"Private practice report round trip");
         }finally{packet.release();}
         for(var hero:CharacterType.playableValues()){
+            var tooltip = HeroArchiveScreen.roleTooltip(hero, true,
+                    net.minecraft.network.chat.Component.literal("History"));
+            var colors = new java.util.HashSet<Integer>();
+            tooltip.getVisualOrderText().accept((index, style, cp) -> {
+                if (style.getColor() != null) colors.add(style.getColor().getValue());
+                return true;
+            });
+            h.assertTrue(tooltip.getString().contains("★") && tooltip.getString().contains("\n\n")
+                    && colors.size() >= 4, "Role hover has distinct title, metadata, history and advice " + hero);
             String role=hero.getId();
             var routes=HeroPlans.guide(role).routes().split(" ");
             h.assertTrue(routes.length==3,"Three practice routes per hero");
@@ -83,6 +95,22 @@ public final class ArchiveDiagramChecks {
             try (var reader = new InputStreamReader(Objects.requireNonNull(
                     ArchiveDiagramChecks.class.getResourceAsStream(file)), StandardCharsets.UTF_8)) {
                 var entries = JsonParser.parseReader(reader).getAsJsonObject();
+                var fullNames = entries.entrySet().stream()
+                        .filter(entry -> entry.getKey().matches("(character|skill|item)\\.myriad\\.[^.]+(\\.name)?"))
+                        .map(entry -> entry.getValue().getAsString()).toList();
+                for (String name : fullNames) {
+                    var matches = com.myriad.client.hud.TermHints.matchedTerms(name, fullNames);
+                    h.assertTrue(matches.isEmpty() || matches.equals(List.of(name)),
+                            "No incidental term inside localized title " + locale + " " + name);
+                }
+                String nameAndMechanic = locale.equals("zh_cn")
+                        ? "灵契·云笙与灵契同舟；灵契玉铃；灵契暂时失效"
+                        : "Verdant Dew and Night Backstab; the dew grants a shield";
+                var expectedTerms = locale.equals("zh_cn") ? List.of("灵契") : List.of("dew", "shield");
+                h.assertTrue(com.myriad.client.hud.TermHints.matchedTerms(nameAndMechanic, fullNames).equals(expectedTerms),
+                        "Complete names do not hide real mechanics in " + locale);
+                for (String key : List.of("archive.myriad.hoverDamage", "archive.myriad.hoverTip"))
+                    h.assertTrue(entries.has(key), "Hover section localization " + locale + " " + key);
                 for (String axis : HeroCatalog.AXES)
                     h.assertTrue(!entries.get("myriad.archive."+axis).getAsString().isBlank(), "Named axis " + locale + axis);
                 for (String state : List.of("demoPlaying","demoPaused","demoDone","demoStatic"))

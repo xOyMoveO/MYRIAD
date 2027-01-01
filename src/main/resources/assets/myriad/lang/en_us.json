@@ -3512,6 +3512,8 @@
   "archive.myriad.error": "Save failed. See log.",
   "archive.myriad.blank": "Enter a build name",
   "archive.myriad.plan": "Q and W can both be learned. Click Passive, E or R to switch branches. Switching builds is free. Use Apply build in a 3v3 match to learn and buy.",
+  "archive.myriad.hoverDamage": "Damage type · %s",
+  "archive.myriad.hoverTip": "Getting started",
   "archive.myriad.role": "Role · %s     Difficulty · %s",
   "archive.myriad.stats": "Level %s · Base HP %s · Mana %s",
   "archive.myriad.skill": "%s · %s     Rank %s / %s",
