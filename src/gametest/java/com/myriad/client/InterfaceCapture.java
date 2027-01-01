@@ -80,6 +80,7 @@ final class InterfaceCapture {
                     Arrays.stream(elapsed,0,samples).average().orElse(-1));
             press(title, "myriad.ui.archive");
         }
+        if (n == 277) press(mc.gui.screen(), "character.myriad.tianxing");
         if (n == 279) press(mc.gui.screen(),"archive.myriad.model");
         if (n == 286) shot(mc,"cold-model");
         if (n == 289) {
@@ -107,6 +108,7 @@ final class InterfaceCapture {
         if (n == 395) mc.gui.setScreen(new TitleScreen(false));
         if (n == 400) press(mc.gui.screen(),"myriad.ui.archive");
         if (n == 413) shot(mc,"archive");
+        if (n == 416) press(mc.gui.screen(), "character.myriad.tianxing");
         if (n == 420) press(mc.gui.screen(),"archive.myriad.skills");
         if (n == 426) mc.mouseHandler.onMove(mc.getWindow().handle(),4,4,0,0);
         if (n == 435) shot(mc,"skills");
@@ -264,7 +266,9 @@ final class InterfaceCapture {
                     if(child instanceof net.minecraft.client.gui.components.FittingMultiLineTextWidget reason)
                         scroll=reason.showingScrollBar();
                 }
-                if(buttons!=2 || !scroll) throw new AssertionError("Long reason displaced recovery actions");
+                if (buttons != 3 || !scroll || screen.children().stream().noneMatch(c -> c instanceof Button b
+                        && b.active && b.getMessage().getString().equals(Component.translatable("myriad.ui.detail_copy").getString())))
+                    throw new AssertionError("Long reason displaced recovery actions or copy details");
                 shot(mc,"long-error");
             }
             if(t==132) mc.gui.setScreen(ResultArchiveChecks.celebration());
