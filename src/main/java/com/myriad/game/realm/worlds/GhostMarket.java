@@ -271,7 +271,10 @@ public final class GhostMarket implements RealmScene {
                 cart.choose(Math.abs(z) < 1 ? 0 : z < 0 ? 1 : 2);
             }
         }
-        for (Member m : members) if (frame.pressed(m)) act(m, option(m));
+        for (Member m : members) if (frame.pressed(m)) {
+            var task = option(m);
+            if (task != null && frame.matches(m, "market." + task.key)) act(m,task);
+        }
         if (now >= ARRIVAL) cart.step(now, members, members.stream().filter(this::escort).toList(), skip);
         sight.seal(cart.sealed(now));
         patrol();

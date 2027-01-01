@@ -37,6 +37,12 @@ public final class Convergence implements RealmScene {
     private Boolean winner;
     private Power power;
     private boolean closed;
+    private final boolean reducedEffects;
+
+    public Convergence() { this(false); }
+
+    /** Visual budget of the isolated scene. Never passed to a rule or a deadline. */
+    public Convergence(boolean reducedEffects) { this.reducedEffects=reducedEffects; }
 
     @Override public List<Cell> layout(Site site) { return ConvergenceCourt.bridges(site); }
     @Override public Hint hint(Member m) { return hints.get(m.id()); }
@@ -52,7 +58,7 @@ public final class Convergence implements RealmScene {
         site = s;
         clock = new RealmClock(s.session(), s.cherry() ? "cherry" : "cloudforge", RealmPlan.trialFusion(s.seed()));
         court = new ConvergenceCourt(site);
-        weave = new ConvergenceWeave(site, court);
+        weave = new ConvergenceWeave(site, court, reducedEffects);
     }
 
     private Vec3 point(int x, int z) { return site.center().add(x, 0, z); }
@@ -105,6 +111,10 @@ public final class Convergence implements RealmScene {
     private Hint guide(Member m) {
         if (tick < 1800) return null;
         if (tick < SECOND) {
+            // A first-world wind or vine can already put the player on the upper deck.
+            // A generic return must not reveal the second world or unlock the finale journal.
+            if (tick >= FIRST && court.inside(m) && m.feet().y >= site.center().y + 3.8)
+                return hint(m, "arrival.return", m.feet(), 0, true);
             String key = "arrival." + revealed.getFirst().name().toLowerCase(Locale.ROOT);
             long at = Math.max(FIRST, ready(m.id(), true));
             return hint(m, key, point(m.guardian() ? -4 : 4, 0), at, tick >= at);
@@ -170,7 +180,7 @@ public final class Convergence implements RealmScene {
             }
             weave.step(tick, frame.members(), revealed.get(2), power != null || court.next() - tick < 400, null);
         }
-        if (tick == 5400) site.level().sendParticles(ParticleTypes.END_ROD, site.center().x, site.center().y + 5,
+        if (tick == 5400 && !reducedEffects) site.level().sendParticles(ParticleTypes.END_ROD, site.center().x, site.center().y + 5,
                 site.center().z, 10, 2, .4, 2, 0);
         var press = new ArrayList<Member>();
         var selected = new HashSet<Power>();
@@ -178,9 +188,9 @@ public final class Convergence implements RealmScene {
         for (var m : frame.members()) {
             if (transfer || !seen.add(m.id()) || !frame.pressed(m) || !ready(m)) continue;
             var hint = guide(m);
-            if (hint == null || !hint.actionable()) continue;
+            if (hint == null || !hint.actionable() || !frame.matches(m,hint.key())) continue;
             switch (hint.key()) {
-                case "convergence.return" -> court.returnToLane(m);
+                case "arrival.return", "convergence.return" -> court.returnToLane(m);
                 case "convergence.break" -> {
                     strikes.put(m.id(), tick + 10);
                     if (--core == 0) power = null;

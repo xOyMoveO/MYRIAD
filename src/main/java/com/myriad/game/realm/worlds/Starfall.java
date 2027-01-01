@@ -530,7 +530,7 @@ public final class Starfall extends TimeStarScene {
             var old=offers.get(m.id());
             var fresh=option(m);
             if (old!=null && old.actionable() && fresh!=null && fresh.actionable()
-                    && old.key().equals(fresh.key()) && old.point().equals(fresh.point())) press(m,fresh);
+                    && f.matches(m,fresh.key()) && old.key().equals(fresh.key()) && old.point().equals(fresh.point())) press(m,fresh);
         }
         offers.clear();
         revisions.clear();

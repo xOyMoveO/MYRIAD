@@ -162,7 +162,7 @@ public final class Inversion implements RealmScene {
             seat.update(m, tick);
             if (!frame.pressed(m) || !seat.inside(m.player())) continue;
             var choice = guide(m);
-            if (choice.actionable()) actions.add(new Attempt(m, choice.key().substring("inversion.".length()), choice.point()));
+            if (choice.actionable() && frame.matches(m,choice.key())) actions.add(new Attempt(m, choice.key().substring("inversion.".length()), choice.point()));
         }
         seats.forEach((id, seat) -> { if (!live.contains(id)) seat.detach(); });
         for (var a : actions) {

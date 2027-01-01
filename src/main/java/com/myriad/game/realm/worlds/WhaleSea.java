@@ -154,7 +154,7 @@ public final class WhaleSea implements RealmScene {
         var taps = new java.util.LinkedHashMap<Member,Hint>();
         for (var m:f.members()) if (f.pressed(m)) {
             var h=hint(m);
-            if (h!=null && h.actionable()) taps.put(m,h);
+            if (h!=null && h.actionable() && f.matches(m,h.key())) taps.put(m,h);
         }
         for (var entry:taps.entrySet()) {
             var m=entry.getKey();

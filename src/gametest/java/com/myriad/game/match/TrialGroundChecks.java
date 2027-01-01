@@ -317,6 +317,9 @@ final class TrialGroundChecks {
             trial.tick(level, start + 2);
             trial.tick(level, start + 2);
             s.check(input.count == 2 && input.frame.presses().size() == 2, "same-tick ownership and deduplication");
+            s.check(input.frame.matches(pair.getFirst(),first.hint().key())
+                    && !input.frame.matches(pair.getFirst(),other.hint().key())
+                    && input.frame.matches(pair.getLast(),other.hint().key()), "preserve the offered verb per recipient");
             for (int i = 3; i <= 4; i++) trial.tick(level, start + i);
             s.receive(a, press(packets.get(a.getUUID())));
             trial.tick(level, start + 5);

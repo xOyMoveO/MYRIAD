@@ -141,7 +141,7 @@ public final class RealmTrial {
         if (now != tick + 1) viewers.values().forEach(Viewer::revoke);
         tick = now;
         var members = new ArrayList<Member>();
-        var presses = new HashSet<UUID>();
+        var presses = new HashMap<UUID,String>();
         for (var seat : roster.entrySet()) {
             var id = seat.getKey();
             var player = GameManager.get().participantPlayer(id);
@@ -159,13 +159,13 @@ public final class RealmTrial {
             members.add(member);
             if (member.canAct() && !hit && view.pending != null) {
                 var current = scene.hint(member);
-                if (usable(current) && view.pending.equals(current.key())) presses.add(id);
+                if (usable(current) && view.pending.equals(current.key())) presses.put(id, view.pending);
             }
             view.pending = null;
         }
         interrupted.clear();
         intents += presses.size();
-        scene.tick(new Frame(site, now, members, presses));
+        scene.tick(Frame.live(site, now, members, presses));
         if (closed || GameManager.realmTrial() != this) return;
         for (var member : members) {
             var player = member.player();

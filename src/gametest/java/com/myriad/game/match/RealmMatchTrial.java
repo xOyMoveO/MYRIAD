@@ -39,6 +39,7 @@ public final class RealmMatchTrial {
     private SkyEncounter.Phase observed;
     private boolean installed;
     private int refused;
+    private boolean declared;
     private Throwable failure;
 
     public static RealmScene scene(String key) {
@@ -52,7 +53,7 @@ public final class RealmMatchTrial {
             case "starfall" -> new Starfall();
             case "inversion" -> new Inversion();
             case "colossus" -> new Colossus();
-            case "convergence" -> new Convergence();
+            case "convergence" -> new Convergence("1".equals(System.getenv("MYRIAD_REALMFALL_REDUCED")));
             default -> throw new IllegalArgumentException("Unknown isolated scene: " + key);
         };
     }
@@ -151,6 +152,11 @@ public final class RealmMatchTrial {
                 if (ai.position().distanceToSqr(center) <= 42.25 && entered.add(id))
                     Myriad.LOGGER.info("[realm-match] arrival seat={} tick={} team={}",ai.seatIndex(),elapsed,gm.factionOf(ai));
                 if (entered.contains(id) && ai.getY() < 86 && ai.onGround()) returned.add(id);
+            }
+            if (!declared && scene instanceof Convergence fusion && fusion.winner()!=null) {
+                declared = true;
+                Myriad.LOGGER.info("[realm-match] fusion winner={} tick={} stage={}",
+                        fusion.winner() ? "guardian" : "destruction",elapsed,fusion.stage());
             }
             var battle = GameManager.skyBattle();
             if (battle != null) {

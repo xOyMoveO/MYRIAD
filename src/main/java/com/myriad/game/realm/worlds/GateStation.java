@@ -269,7 +269,10 @@ public final class GateStation implements RealmScene {
             if (c != null && (c.key.equals("sun") || c.key.equals("moon") || c.key.equals("counter"))) charge(m);
         }
         for (Member m : members) charge(m);
-        for (Member m : members) if (frame.pressed(m)) act(m, option(m));
+        for (Member m : members) if (frame.pressed(m)) {
+            var task = option(m);
+            if (task != null && frame.matches(m, "gate." + task.key)) act(m,task);
+        }
         if (now % 10 == 0) for (Member m : members) {
             if (mirror.inside(m)) {
                 FoldedHall.mark(m, ParticleTypes.END_ROD, desk());

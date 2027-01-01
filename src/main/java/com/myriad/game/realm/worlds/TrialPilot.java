@@ -75,6 +75,12 @@ final class TrialPilot {
             boolean aboard=trial.seated(hero.getUUID());
             var key=hint==null ? "" : hint.key();
             boolean lane=returnToLane(feet,deck,aboard,key,now) || policy.withdraw();
+            // A first-world preview is public well before the movement becomes usable. Keep
+            // two seats in lane and let one scout start at most one approach duration early.
+            if (key.startsWith("arrival.") && !key.equals("arrival.return")
+                    && (hint.remaining() > (site.cherry()?720:400) || policy.slot()>0)) lane=true;
+            // Home is a direction to resume the lane, not a new objective at the court centre.
+            if (key.equals("convergence.home")) lane=true;
             // The normal A* return assumes there is a floor beneath the actor. On a
             // reversed surface use the same crouch + interaction and swept transfer as a player.
             if (lane && deck && key.startsWith("inversion.") && hero.isNoGravity()) {
@@ -113,7 +119,7 @@ final class TrialPilot {
             // Do not undo the outgoing team's own work or disembark a moving service on
             // its first frame. Remain available to contest the exit after the warning.
             if (lane && hint!=null && hint.actionable() && now>=nextPress
-                    && (key.equals("convergence.return") || key.equals("gate.return") || key.equals("market.return"))) {
+                    && (key.equals("arrival.return") || key.equals("convergence.return") || key.equals("gate.return") || key.equals("market.return"))) {
                 RealmTrial.request(hero,site.session(),trial.tick());
                 nextPress=now+8;
                 return true;

@@ -134,7 +134,7 @@ public final class MachineCity implements RealmScene {
             var request = option(m);
             var prior = hints.get(m.id());
             if (!frame.pressed(m) || !allowed(m, request) || prior == null || !prior.actionable()
-                    || !prior.key().equals(key(request))) continue;
+                    || !frame.matches(m,prior.key()) || !prior.key().equals(key(request))) continue;
             intents.put(m.id(), request);
             if (boarding(request.order)) boarding |= faction(m);
         }

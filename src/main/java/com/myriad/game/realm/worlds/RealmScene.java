@@ -2,6 +2,7 @@ package com.myriad.game.realm.worlds;
 
 import com.myriad.game.realm.RealmTerrain;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
@@ -17,13 +18,30 @@ public interface RealmScene {
         public Vec3 feet() { return player.position(); }
     }
 
-    record Frame(Site site, long tick, List<Member> members, Set<UUID> presses) {
+    record Frame(Site site, long tick, List<Member> members, Set<UUID> presses, Map<UUID,String> issued) {
         public Frame {
             members = List.copyOf(members);
             presses = Set.copyOf(presses);
+            issued = Map.copyOf(issued);
+            if (!issued.isEmpty() && !issued.keySet().equals(presses))
+                throw new IllegalArgumentException("Each live press requires one issued action");
+        }
+
+        /** Direct fixture actions have no earlier network frame. */
+        public Frame(Site site, long tick, List<Member> members, Set<UUID> presses) {
+            this(site,tick,members,presses,Map.of());
+        }
+
+        /** Only the server supplies action keys, based on the last offer authorizing the input. */
+        public static Frame live(Site site, long tick, List<Member> members, Map<UUID,String> commands) {
+            return new Frame(site,tick,members,commands.keySet(),commands);
         }
 
         public boolean pressed(Member member) { return member.canAct() && presses.contains(member.id()); }
+
+        public boolean matches(Member member,String action) {
+            return pressed(member) && (issued.isEmpty() || action.equals(issued.get(member.id())));
+        }
     }
 
     /** Only public or personally visible points. A missing hint revokes the previous offer. */

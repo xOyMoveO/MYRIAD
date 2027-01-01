@@ -26,7 +26,10 @@ final class ConvergenceWeave {
     private long cycle = -1;
     private long phase;
 
-    ConvergenceWeave(Site site, ConvergenceCourt court) {
+    private final int points;
+
+    ConvergenceWeave(Site site, ConvergenceCourt court, boolean reducedEffects) {
+        points = reducedEffects ? 6 : 12;
         this.site = site;
         this.court = court;
     }
@@ -105,8 +108,8 @@ final class ConvergenceWeave {
     }
 
     void paint(Vec3 at, double radius, boolean danger) {
-        for (int i = 0; i < 12; i++) {
-            double a = i * Math.PI / 6;
+        for (int i = 0; i < points; i++) {
+            double a = i * Math.PI * 2 / points;
             site.level().sendParticles(danger ? ParticleTypes.FLAME : ParticleTypes.END_ROD,
                     at.x + Math.cos(a) * radius, at.y + .18, at.z + Math.sin(a) * radius, 1, 0, 0, 0, 0);
         }

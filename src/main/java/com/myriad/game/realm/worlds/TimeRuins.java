@@ -264,7 +264,7 @@ public final class TimeRuins extends TimeStarScene {
         for (var m : members) if (f.pressed(m) && ready(m)) {
             Hint old=offers.get(m.id()), h=option(m);
             if (old!=null && old.actionable() && h!=null && h.actionable()
-                    && old.key().equals(h.key()) && old.point().equals(h.point())) press(m,h);
+                    && f.matches(m,h.key()) && old.key().equals(h.key()) && old.point().equals(h.point())) press(m,h);
         }
         offers.clear();
         if (!closed) for (var m : members) offers.put(m.id(),option(m));

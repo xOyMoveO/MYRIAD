@@ -193,7 +193,7 @@ public final class MotherTree implements RealmScene {
         var presses=new java.util.LinkedHashMap<Member,Hint>();
         for (var m:f.members()) if (f.pressed(m)) {
             var h=hint(m);
-            if (h.actionable()) presses.put(m,h);
+            if (h.actionable() && f.matches(m,h.key())) presses.put(m,h);
         }
         for (var entry:presses.entrySet()) {
             var m=entry.getKey();

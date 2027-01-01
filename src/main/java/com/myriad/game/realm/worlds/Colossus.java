@@ -87,6 +87,7 @@ public final class Colossus implements RealmScene {
             var old=offers.get(m.id());
             var fresh=choice(m);
             if (old==null || old.action!=fresh.action || !hints.get(m.id()).actionable()
+                    || !frame.matches(m,hints.get(m.id()).key())
                     || old.pos.distanceToSqr(fresh.pos)>1 || !allowed(m,fresh)) continue;
             presses.put(m.id(),fresh);
             if (fresh.action==Action.WEST) hornVotes|=1;
