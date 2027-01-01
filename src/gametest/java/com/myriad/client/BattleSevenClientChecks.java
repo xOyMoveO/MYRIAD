@@ -22,6 +22,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -50,22 +51,35 @@ public final class BattleSevenClientChecks implements FabricClientGameTest {
             client.getInput().releaseKey(options -> options.keyPlayerList);
             client.getInput().resizeWindow(854, 480);
 
-            server.runOnServer(mc -> setHealth(mc, 200));
-            client.waitFor(mc -> ClientDataHolder.get() != null && ClientDataHolder.get().health() == 200);
-            client.takeScreenshot("battle-seven-health-20");
-            if (CAPTURE_LAYOUT) captureLayout(client, server);
-            HudCostCapture.record(client);
-            if (HudCostCapture.ENABLED) {
-                client.runOnClient(mc -> mc.gui.setScreen(new com.myriad.client.gui.lobby.HeroArchiveScreen(null)));
-                client.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
-                client.waitTicks(5);
-                client.takeScreenshot("hud-battle-archive");
-                client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
-                client.waitFor(mc -> mc.gui.screen()==null, 60);
+            // A natural food pulse between two frames can replace the exact 200 or 50 HP snapshot.
+            // Limit the freeze to the two HUD captures in this disposable world.
+            var regeneration = server.computeOnServer(mc -> {
+                var rules = mc.overworld().getGameRules();
+                boolean prior = rules.get(GameRules.NATURAL_HEALTH_REGENERATION);
+                rules.set(GameRules.NATURAL_HEALTH_REGENERATION, false, mc);
+                return prior;
+            });
+            try {
+                server.runOnServer(mc -> setHealth(mc, 200));
+                client.waitFor(mc -> ClientDataHolder.get() != null && ClientDataHolder.get().health() == 200);
+                client.takeScreenshot("battle-seven-health-20");
+                if (CAPTURE_LAYOUT) captureLayout(client, server);
+                HudCostCapture.record(client);
+                if (HudCostCapture.ENABLED) {
+                    client.runOnClient(mc -> mc.gui.setScreen(new com.myriad.client.gui.lobby.HeroArchiveScreen(null)));
+                    client.waitForScreen(com.myriad.client.gui.lobby.HeroArchiveScreen.class);
+                    client.waitTicks(5);
+                    client.takeScreenshot("hud-battle-archive");
+                    client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+                    client.waitFor(mc -> mc.gui.screen()==null, 60);
+                }
+                server.runOnServer(mc -> setHealth(mc, 50));
+                client.waitFor(mc -> ClientDataHolder.get() != null && ClientDataHolder.get().health() == 50);
+                client.takeScreenshot("battle-seven-health-5");
+            } finally {
+                server.runOnServer(mc -> mc.overworld().getGameRules().set(
+                        GameRules.NATURAL_HEALTH_REGENERATION, regeneration, mc));
             }
-            server.runOnServer(mc -> setHealth(mc, 50));
-            client.waitFor(mc -> ClientDataHolder.get() != null && ClientDataHolder.get().health() == 50);
-            client.takeScreenshot("battle-seven-health-5");
 
             leap(client, server, origin, "fenjue", origin.add(0, 0, 14), false);
             leap(client, server, origin, "fenjue", origin.add(0, 0, 3), true);
