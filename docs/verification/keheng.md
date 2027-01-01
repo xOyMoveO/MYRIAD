@@ -28,6 +28,8 @@
 - 时隙每道裂缝的两端亮点向中间靠拢，抵达时沿全长裂开。走出裂缝仍能看到地面开裂，只有命中目标才出现竖直斩痕。
 - 在 `build/keheng-frames/` 对照 `tp-ea-front`、`tp-ea-side`、`tp-ea-cuts`、`tp-ea-finale` 和 `tp-ea-low`。低粒子保留斩线、侧弧和终击表盘。用下方双端场景查看受击者近镜头，核对 `report.json` 的 `cutsByView` 与动态画面。
 
+[旧版实机](../../art_source/keheng/client/cuts-before.png)和[终击表盘](../../art_source/keheng/client/cuts-finale.png)取自同一双端训练预设，均为本体第六击后三刻的施法者视角。两次输入节奏有差异，以千瞬自身的时刻对齐。
+
 ## 连招对照
 
 在同一服务端运行 `keheng`。固定 20 级、400 总法强、昨日回响满阶、无额外专精、目标初始 10000 生命且零双抗、距离 4 格、静止。A 表示一次碎刻，R 表示独立时间。比较第 65 刻的实际生命差，以下结果四舍五入到 0.1。每套只输入一次普攻。
