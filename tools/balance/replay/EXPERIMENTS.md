@@ -52,3 +52,36 @@ python tools/balance/replay/experiments.py --plan build/exp/plan.json --output b
 | 焚诀受压时敌方受控刻数 | 36 | 39 |
 
 在固定靶和横移靶窗口中，主流保留更多伤害且其他筛选指标不差。受压时新手血量回升更多，协作时控制更长，两套都保留。相同主流构筑切到消耗姿态后，四类场景的扣血量均未变化。这里只改变战斗姿态，短距离、受控转向和单一种子限制了可观察差异。这组样本用于复核筛选流程，不能据此修改默认推荐。
+
+## 星穹斗场
+
+```sh
+python tools/balance/replay/experiments.py --generate duel --hero chixiao --opponent hanze --plan build/exp/duel.json
+python tools/balance/replay/experiments.py --plan build/exp/duel.json --output build/exp/duel
+python tools/balance/replay/experiments.py --generate roster --plan build/exp/roster.json
+```
+
+最后一条只预览全角色配对。20 人组成 190 对，各交换一次起始出生侧，共 380 场三局两胜，镜像另计。小批次 `duel` 生成 12 场，分别比较主流、另一套构筑、消耗策略和自主选择，并加入简单对普通、普通对困难两组同角色镜像。可以按需编辑两席及种子。固定单挑路线时采用 starter、main、signature 或自定义逐点计划，A/B 保留 AI 的对手适配。单挑的自动选择会按正式规则在局间调整。
+
+按 `seats` 顺序设置两席，`swap` 交换起始出生侧。服务端房间使用授权观战席发起双 AI 展示，盲选后整场锁角。每回合记录实际出生侧、预算、购点、补给、技能、上一回合带来的调整线索和正式结算。原始胜者序号按交换后的席位，报告中的整场比分按输入顺序。平局重赛占单独一行。只统计实际完赛，超时、断线、测试终止、重复场次均不得追加胜负。
+
+## 双地图六席
+
+先按[正式地图说明](AI_MATCHES.md#使用指定地图)准备隔离场地。每批只用一张图，每局重新导入。更换地图时指定新的计划和输出目录。场景 ID、地图摘要、节奏和区块数来自导入器，正式世界路径只传给本机导入器。
+
+```sh
+python tools/balance/replay/experiments.py --generate team --world "$MYRIAD_WORLD" --plan build/exp/team.json
+python tools/balance/replay/experiments.py --plan build/exp/team.json --world "$MYRIAD_WORLD" --output build/exp/team
+```
+
+`--lineup` 接受六个互不重复的角色 ID，以英文逗号分隔。输入第一人是比较对象，前三人与后三人各一队。默认主流路线作为基线，只换第一席构筑、只换第一席打法、第一席自主选择，各在原边和整队换边各打一场。其余五席采用固定主流路线。同队使用同一难度，双方可不同，换边时难度跟队。数值辅助全为 100%。
+
+两种模式使用相同的试验策略。policy 让角色照常决定动作。poke 只在原本打算主动接战时，给该角色的瞄准和战斗操作传入消耗意图并禁止该意图越塔，保留其视野、走位决策、撤退、保护和反应延迟。engageCalls、changedCalls 是两个阶段的调用计数，一刻可能有两次。查看发生过策略替换的机会，再对照伤害、承伤、保护、经济和目标结果。
+
+```sh
+python tools/balance/replay/check_experiments.py build/exp/team --team-review build/exp/team/comparison.md
+```
+
+对照表以首席为观察对象。不同版本、规则、地形和阵营的记录不能相减。另五席要求路线、实际分支和共同到达的专精一致，记录终局投入差异。每人每 10 刻采样学习、属性和专精变动，查看 milestones 的时刻，实际终局等级、技能和属性以 summary.json 为准。未达购买项列剩余计划以及循环的首个缺口。下一点报价只解释预算约束，余额足够时仍需复查永久上限与购买时机。
+
+战报中的治疗、吸盾、控制和建筑伤害来自正式结算。受威胁机会按存活期生命低于 30% 计一次，回升至 50% 以上记录一次脱险。死亡使当前机会结束。此读数含自行恢复和回泉，缺少按施救者归因的反事实，不能直接当作某名队友的救援次数。AI 耗时看全局控制器分位数，整服看开局与稳态两段，单位换算后再比较。单局结果只描述这一局。

@@ -24,7 +24,24 @@ public final class Experiment {
 
     public static JsonObject input() {
         try {
-            return JSON.fromJson(Files.readString(Path.of(System.getProperty("myriad.aiExperiment"))), JsonObject.class);
+            String file = System.getProperty("myriad.aiExperiment");
+            if (file != null) return JSON.fromJson(Files.readString(Path.of(file)), JsonObject.class);
+            // Standalone GameTest filters have no external manifest and must still run a real smoke case.
+            var a = new Plan("chixiao","hard","main","policy",null,null,null);
+            var b = new Plan("hanze","hard","auto","policy",null,null,null);
+            var config = new JsonObject();
+            config.addProperty("caseId","standalone");
+            config.addProperty("seed",371);
+            config.addProperty("swap",false);
+            config.add("seats", JSON.toJsonTree(List.of(a,b)));
+            config.add("actor", JSON.toJsonTree(a));
+            config.addProperty("opponent",b.hero());
+            config.addProperty("scene","moving");
+            config.addProperty("level",12);
+            config.addProperty("gold",5200);
+            config.addProperty("distance",3.5);
+            config.addProperty("ticks",80);
+            return config;
         } catch (Exception e) { throw new IllegalArgumentException("Missing experiment input", e); }
     }
 

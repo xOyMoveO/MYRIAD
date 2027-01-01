@@ -133,6 +133,7 @@ public final class CombatRegressionTests {
         register("ai_blade_policies", com.myriad.game.match.AiPolicyFixture::blades);
         register("ai_front_policies", com.myriad.game.match.AiPolicyFixture::fronts);
         register("ai_candidates", com.myriad.game.match.CandidateChecks::run);
+        register("ai_duel_experiment", com.myriad.game.duel.DuelExperiment::run);
         register("ai_twin_rotation", com.myriad.game.match.AiPolicyFixture::twinRotation);
         register("ai_special_policies", com.myriad.game.match.AiPolicyFixture::special);
         register("ai_strategy", com.myriad.game.match.AiStrategyChecks::run);

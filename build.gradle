@@ -32,7 +32,11 @@ def clientChecksOnly = providers.gradleProperty('myriadClientChecksOnly').isPres
 // The original arena path never reaches Loom. Only a freshly prepared run can select a new test directory.
 def aiMapRun = providers.gradleProperty('aiMapRun').orNull
 def aiScenario = providers.gradleProperty('aiScenario').orNull
+// The exhibition installs a persistent court. Other GameTests assert that no court is installed.
 def gameTestDir = 'run-fabric-gametest'
+if (providers.gradleProperty('gameTestFilter').orNull == 'myriad:ai_duel_experiment') {
+    gameTestDir += '/duel-experiment'
+}
 if (aiMapRun != null) {
     if (!(aiMapRun ==~ /[0-9a-f]{12}/) || !(aiScenario ==~ /imported-3v3-[0-9a-f]{16}/) ||
             !providers.gradleProperty('myriadGameTests').isPresent() ||

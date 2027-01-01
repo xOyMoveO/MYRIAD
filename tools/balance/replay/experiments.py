@@ -9,13 +9,19 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 if __package__:
+    from . import arena_experiments as arena
     from . import run_ai_matches as runner
 else:
+    import arena_experiments as arena
     import run_ai_matches as runner
 
 ROOT = runner.ROOT
 require = runner.stats.require
-TESTS = {"window": "ai_candidates"}
+TESTS = {
+    "window": "ai_candidates",
+    "duel": "ai_duel_experiment",
+    "team": "ai_full_match",
+}
 
 
 def digest(data):
@@ -43,7 +49,17 @@ def source():
         "commit": git("rev-parse", "HEAD"),
         "dirty": bool(git("status", "--porcelain")),
         "fingerprint": runner.fingerprint(),
-        "driver": digest(Path(__file__).read_bytes()),
+        "driver": key(
+            [
+                digest(Path(f).read_bytes())
+                for f in (
+                    __file__,
+                    arena.__file__,
+                    runner.__file__,
+                    runner.stats.__file__,
+                )
+            ]
+        ),
     }
 
 
@@ -108,6 +124,10 @@ def validate(plan):
         "duplicate cases: vary seed or explicit repeat",
     )
     for c in cases:
+        if plan["kind"] != "window":
+            arena.validate_case(plan["kind"], c)
+        if plan["kind"] == "team":
+            require(c["terrain"] == cases[0]["terrain"], "one map per batch")
         require(
             type(c["seed"]) is int
             and -(2**63) <= c["seed"] < 2**63
@@ -152,10 +172,15 @@ def verify(directory, test, case_id):
     return records[0]["result"], binding
 
 
-def execute(kind, case, directory, timeout):
+def execute(kind, case, directory, timeout, world):
     test = TESTS[kind]
     request = directory / "case.json"
     write(request, case)
+    if kind == "team":
+        arena.run_team(case, directory, timeout, world)
+        result, binding = verify(directory, test, case["caseId"])
+        arena.team_details(directory, case, result)
+        return result, binding
     cmd = runner.command(
         runner.Case("012345", case["seed"], "hard", "hard", False),
         "fixture-v1",
@@ -168,7 +193,10 @@ def execute(kind, case, directory, timeout):
         runner.launch(cmd, directory / "game.log", timeout) == 0,
         "GameTest failed, see game.log",
     )
-    return verify(directory, test, case["caseId"])
+    result, binding = verify(directory, test, case["caseId"])
+    if kind == "duel":
+        arena.validate_duel(case, result)
+    return result, binding
 
 
 def window_report(rows):
@@ -259,7 +287,13 @@ def report(out, manifest):
             if t["status"] != "valid":
                 lines.append(f"- {t['dir']} · {t['status']} · {t.get('reason', '')}")
     if rows:
-        lines.extend(window_report(rows))
+        kind = plan["kind"]
+        if kind == "window":
+            lines.extend(window_report(rows))
+        elif kind == "duel":
+            lines.extend(arena.duel_report(rows))
+        else:
+            lines.extend(arena.team_report(rows, out, records))
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -267,9 +301,18 @@ def files(path):
     return {p.name: digest(p.read_bytes()) for p in path.iterdir() if p.is_file()}
 
 
-def run(plan, out, timeout, limit=None):
+def run(plan, out, timeout, limit=None, world=None):
     validate(plan)
     out = out.resolve()
+    if plan["kind"] == "team":
+        require(
+            world and not out.is_relative_to(world.resolve()),
+            "supply --world; output must be outside the world",
+        )
+        require(
+            runner.prepare_map(world, inspect=True) == plan["cases"][0]["terrain"],
+            "map mismatch",
+        )
     out.mkdir(parents=True, exist_ok=True)
     ledger = out / "manifest.json"
     stamp = source()
@@ -307,6 +350,10 @@ def run(plan, out, timeout, limit=None):
         "python tools/balance/replay/experiments.py --plan plan.json --output NEW_DIRECTORY"
     )
 
+    if plan["kind"] == "team":
+        m["replay"] += " --world SAME_MAP"
+    seen = set()
+
     def save():
         write(ledger, m)
         report(out, m)
@@ -320,6 +367,9 @@ def run(plan, out, timeout, limit=None):
             "manifest drift",
         )
         if row["status"] == "valid":
+            uid = row["result"].get("matchId", row["id"])
+            require(uid not in seen, "duplicate match")
+            seen.add(uid)
             last = row["attempts"][-1]
             require(
                 last["files"] == files(out / last["dir"])
@@ -343,12 +393,19 @@ def run(plan, out, timeout, limit=None):
         start = time.monotonic()
         try:
             result, binding = execute(
-                plan["kind"], dict(row["case"], caseId=row["id"]), directory, timeout
+                plan["kind"],
+                dict(row["case"], caseId=row["id"]),
+                directory,
+                timeout,
+                world,
             )
             require(source() == stamp, "source changed during trial")
             require(
                 m.setdefault("snapshot", binding) == binding, "rule binding changed"
             )
+            uid = result.get("matchId", row["id"])
+            require(uid not in seen, "duplicate match")
+            seen.add(uid)
             row.update(status="valid", result=result)
             trial.update(status="valid", files=files(directory), resultHash=key(result))
         except (Exception, KeyboardInterrupt) as exc:
@@ -360,7 +417,12 @@ def run(plan, out, timeout, limit=None):
                 else "failed"
             )
             row["status"] = state
-            trial.update(status=state, reason=str(exc))
+            reason = (
+                f"超过 {timeout} 秒，未计入有效场次"
+                if state == "timeout"
+                else str(exc) or "运行中断"
+            )
+            trial.update(status=state, reason=reason)
             raise
         finally:
             trial["seconds"] = round(time.monotonic() - start, 3)
@@ -372,7 +434,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--plan", type=Path, required=True)
     p.add_argument("--output", type=Path)
-    p.add_argument("--generate", choices=["smoke", "screen"])
+    p.add_argument("--generate", choices=["smoke", "screen", "duel", "roster", "team"])
+    p.add_argument("--world", type=Path)
+    p.add_argument("--lineup", default="chixiao,luoxia,qingluo,hanze,fenjue,yingxiao")
     p.add_argument("--hero", default="qingluo")
     p.add_argument("--opponent", default="chixiao")
     p.add_argument("--seed", type=int, default=371)
@@ -385,7 +449,14 @@ def main():
         a.plan.parent.mkdir(parents=True, exist_ok=True)
         if a.plan.exists():
             p.error("choose a new plan file")
-        plan = windows(a.hero, a.opponent, a.seed, a.generate == "screen")
+        if a.generate in ("duel", "roster"):
+            plan = arena.duels(seat, a.hero, a.opponent, a.seed, a.generate == "roster")
+        elif a.generate == "team":
+            if not a.world:
+                p.error("team requires --world")
+            plan = arena.team(seat, a.lineup, a.seed, a.world)
+        else:
+            plan = windows(a.hero, a.opponent, a.seed, a.generate == "screen")
         validate(plan)
         write(a.plan, plan)
     else:
@@ -394,7 +465,7 @@ def main():
     print(plan["kind"], len(plan["cases"]), flush=True)
     if a.output:
         with runner.session_capacity.batch(ROOT, "ai-experiments"):
-            run(plan, a.output, a.timeout, a.limit)
+            run(plan, a.output, a.timeout, a.limit, a.world)
 
 
 if __name__ == "__main__":
