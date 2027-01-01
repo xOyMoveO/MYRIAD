@@ -76,6 +76,25 @@ final class AiSpecialPolicyChecks {
         f.check(!mask.wei() && mask.canAttack(), "Hu Zuo holds the ranged weapon");
         play(f, Stance.POKE);
         f.check(!mask.canAttack(), "Hu Zuo can send a dart just past the ordinary five-block reach");
+
+        // Keep the original aim. Only the edge of the shifted target is within the swept width.
+        for (double distance : new double[]{6.1, 6.4}) {
+            var zuo = f.setup("huzuo", false, distance);
+            f.advance(1);
+            f.target().setPos(zuo.position().add(distance, 0, .59));
+            float hp = f.target().getHealth();
+            f.check(AiActionGateway.INSTANCE.twinInput(zuo, 5), "Launch Hu Zuo's basic dart");
+            f.advance(5);
+            f.check((f.target().getHealth() < hp) == (distance < 6.3),
+                    "Wider dart reaches six blocks in five ticks without extending the range, distance=" + distance);
+        }
+
+        var zuo = f.setup("huzuo", false, 10.5);
+        f.advance(1);
+        f.target().setPos(zuo.position().add(10.5, 0, .67));
+        AiActionGateway.INSTANCE.twinInput(zuo, 0);
+        f.advance(8);
+        f.check(TwinControls.read(zuo).secondQ(), "Three-tick windup and five flight ticks reach a grazing Q target");
     }
 
     private static void play(AiPolicyFixture f, Stance stance) {

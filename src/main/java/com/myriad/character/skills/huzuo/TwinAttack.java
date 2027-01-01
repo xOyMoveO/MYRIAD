@@ -135,7 +135,7 @@ final class TwinAttack {
         }
         boolean step() {
             if (dead) return false;
-            double step=Math.min(left,.86*AbilityRuntime.projectileRate(s.p,id,at,s.now()));
+            double step=Math.min(left,TwinRules.DART_SPEED*AbilityRuntime.projectileRate(s.p,id,at,s.now()));
             if (back) {
                 var owner=s.body(false);
                 if (owner==null) return false;
@@ -146,8 +146,8 @@ final class TwinAttack {
             }
             var seg=ProjectileBasicAttack.clip(s.p,at,at.add(dir.scale(step)));
             var hits=new ArrayList<ProjectileBasicAttack.Hit>();
-            for (var t:seg.candidates(.21,t->!seen.contains(t.getUUID())))
-                seg.contact(t.getBoundingBox(),.21,left).ifPresent(point->hits.add(new ProjectileBasicAttack.Hit(t,point)));
+            for (var t:seg.candidates(TwinRules.DART_PADDING,t->!seen.contains(t.getUUID())))
+                seg.contact(t.getBoundingBox(),TwinRules.DART_PADDING,left).ifPresent(point->hits.add(new ProjectileBasicAttack.Hit(t,point)));
             hits.sort(Comparator.comparingDouble(h->h.point().distanceToSqr(at)));
             Vec3 end=seg.end();
             for (var hit:hits) {

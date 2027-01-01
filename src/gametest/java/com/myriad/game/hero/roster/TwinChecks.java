@@ -2,6 +2,8 @@ package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.*;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.AbilityVfxMaterials;
 import com.myriad.game.GameTestArena;
 import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
@@ -168,7 +170,32 @@ public final class TwinChecks {
             }
         });
     }
+    private static double dartLength(AbilityVfxPayload flight, boolean low) {
+        var z = AbilityVfxGeometry.build(flight,.5f,low).stream()
+                .filter(face -> face.material()==AbilityVfxMaterials.OPERA_STEEL)
+                .flatMap(face -> java.util.stream.Stream.of(face.a(),face.b(),face.c(),face.d()))
+                .mapToDouble(pos -> pos.z).summaryStatistics();
+        return z.getMax()-z.getMin();
+    }
+    private static void dartVisuals(GameTestHelper h) {
+        var tip = new Vec3(0,0,2.34);
+        var basic = new AbilityVfxPayload(1,-1,19,2,AbilityVfxGeometry.FLIGHT,Vec3.ZERO,tip,.12f,0,4,20,false);
+        var shot = new AbilityVfxPayload(1,-1,19,2,AbilityVfxGeometry.FLIGHT,Vec3.ZERO,tip,.22f,0,3,20,false,7);
+        var rope = OperaGeometry.ropeTrail(shot,null,false);
+        h.assertTrue(OperaGeometry.ropeTrail(basic,null,false)==null && rope!=null && rope.instance()==0
+                && rope.valid() && rope.from().equals(shot.from()) && rope.to().equals(shot.to()),
+                "Only Q leaves an independent, clipped rope segment");
+        for (boolean low : new boolean[]{false,true}) {
+            double length = dartLength(basic,low);
+            h.assertTrue(length>0 && Math.abs(dartLength(shot,low)-2*length)<1e-6,"Double only Q's dart model");
+            var mesh = AbilityVfxGeometry.build(rope,5,low);
+            h.assertTrue(!mesh.isEmpty() && mesh.size()<=32 && mesh.stream().allMatch(face ->
+                    face.a().z>=0 && face.a().z<=tip.z) && AbilityVfxGeometry.build(rope,rope.life(),low).isEmpty(),
+                    "Rope persists behind the clipped dart then expires, low="+low);
+        }
+    }
     public static void relay(GameTestHelper h) {
+        dartVisuals(h);
         follow(h);
         run(h, s -> {
             int[] order = {6,8,9,TwinRules.STOP,7};

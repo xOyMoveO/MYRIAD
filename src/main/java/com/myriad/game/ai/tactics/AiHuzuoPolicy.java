@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 /** Hu Zuo sets up a mark and pulls. Hu Wei takes the relay only with a viable entry and exit. */
 final class AiHuzuoPolicy extends AiHeroPolicy {
     private static final int Q = 0, W = 1, E = 2, R = 3, SWAP = 4, HIT = 5, FOLLOW = 6, RELAY = 7;
-    private static final double DART = .86 / HeroProjectileTuning.SPEED;
+    private static final double DART = TwinRules.DART_SPEED / HeroProjectileTuning.SPEED;
     private static final MoveInput CROUCH = new MoveInput(0, 0, false, false, true);
     private long nextSkill, nextSwap, nextFollow, invitationUntil;
     private long lastQPress = -1;
@@ -126,7 +126,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         var t = TwinControls.read(c.player());
         var self = c.obs().self();
         if (t == null || self.stunned() || self.dashing() || AbilityRuntime.moving(c.player())) return idle();
-        if (self.casting() || AbilityRuntime.winding(c.player()) != null) return c.enemy() ? track(t.wei() ? 0 : 1.2) : idle();
+        if (self.casting() || AbilityRuntime.winding(c.player()) != null) return c.enemy() ? track(t.wei() ? 0 : TwinRules.ROPE_SPEED) : idle();
         if (!t.free()) return idle().move(MoveInput.NONE);
         if (t.solo() && t.mask() != null && !c.enemy() && !c.incoming() && c.safe(t.mask())) {
             double distance = self.pos().distanceTo(t.mask());
@@ -193,7 +193,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         boolean marked = enemy.id.equals(invited) && invitationUntil > c.now();
         Vec3 toward = enemy.lastKnownPos.subtract(self.pos()).multiply(1, 0, 1).normalize();
         if (!t.wei() && skill) {
-            if (c.ready(Q) && d < 10.7) return customShot(Q, 1.2);
+            if (c.ready(Q) && d < 10.7) return customShot(Q, TwinRules.ROPE_SPEED);
             if (second && marked && fight && d > 4.1) return custom(Q, null);
         }
         if (!t.wei() && swap && fight && t.reserve() > .48 && t.partner().distanceTo(enemy.lastKnownPos) < 6.2

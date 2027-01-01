@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilitySkill;
 import com.myriad.character.skills.huzuo.TwinRules;
+import com.myriad.combat.HeroProjectileTuning;
 import java.util.*;
 import static com.myriad.character.skills.huzuo.TwinRules.*;
 
@@ -26,7 +27,9 @@ final class TwinSkillEffects {
             Map<String,Object> effects=switch(i) {
                 case 0 -> Map.of("relayBonus",duet(r),"refund",2*r,"chainTicks",160,"mark",100,"interval",50,"relay",List.of(20,3,.65));
                 case 1 -> Map.of("speed",speed(r),"shield",trickShield(r),"shieldDuration",TRICK_SHIELD_TICKS,"fastRange",11+r,"duration",30,"interval",80);
-                case 2 -> Map.of("zuo",List.of(q(false,r,0),.65),"wei",List.of(q(true,r,0),.80),"range",List.of(11,(int)WEI_Q_DASH_RANGE),"recast",ROPE_WINDOW_TICKS,"pullStop",ROPE_STOP_DISTANCE,"back",.25);
+                case 2 -> Map.of("zuo",List.of(q(false,r,0),.65),"wei",List.of(q(true,r,0),.80),"range",List.of(11,(int)WEI_Q_DASH_RANGE),"recast",ROPE_WINDOW_TICKS,"pullStop",ROPE_STOP_DISTANCE,"back",.25,
+                        "ropeBlocksPerTick",ROPE_SPEED*HeroProjectileTuning.SPEED,
+                        "ropePadding",ROPE_PADDING*HeroProjectileTuning.ENTITY_PADDING);
                 case 3 -> Map.of("speed",2.5+.5*r,"ambush",35+5*r,"haste",.175+.025*r,"bonus",first(r));
                 case 4 -> Map.of("range",9,"line",60,"roll",roll(r),"haste",.06+.02*r);
                 case 5 -> Map.of("disguise",30+10*r,"hide",6+2*r,"range",25);

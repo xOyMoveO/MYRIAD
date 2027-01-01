@@ -15,6 +15,8 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 /** Embroidered lines for Hu Zuo, crossing knife cuts for Hu Wei. Only the stage is an area warning. */
 public final class OperaGeometry {
     private static final RosterProjectileModels MODELS = RosterProjectileModels.load("opera_mesh.json");
+    private static final double DART_LENGTH = .51;
+    private static final int ROPE_TRAIL = 359;
     private static final int RED=0xFF4328, JADE=0x39E6CC, GOLD=0xFFCB58, IVORY=0xFFF4D1;
     private final AbilityMeshBuilder mesh;
     private final AbilityVfxPayload p;
@@ -44,6 +46,29 @@ public final class OperaGeometry {
         return g.compose(age);
     }
 
+    // Basic darts use the same skill slot, but only the Q projectile has a flight instance.
+    public static boolean ropeDart(AbilityVfxPayload p) {
+        return p.theme()==AbilityVfxPayload.HUZUO_THEME && p.variant()==2 && p.kind()==FLIGHT && p.instance()>0;
+    }
+
+    public static boolean ropeSegment(AbilityVfxPayload p) {
+        return p.theme()==AbilityVfxPayload.HUZUO_THEME && p.variant()==2 && p.kind()==TRAIL && p.angle()==ROPE_TRAIL;
+    }
+
+    /** Keep the authorized segment after the next sample replaces the moving dart. */
+    public static AbilityVfxPayload ropeTrail(AbilityVfxPayload flight, Vec3 localEye, boolean leftHand) {
+        if (!ropeDart(flight) || flight.from().distanceToSqr(flight.to())<1e-8) return null;
+        Vec3 start = flight.from();
+        // Offset the near end towards the throwing hand so it does not cover the crosshair.
+        if (localEye!=null && start.distanceToSqr(localEye)<.81) {
+            Vec3 forward = direction(start,flight.to());
+            Vec3 right = side(forward);
+            start = start.add(right.scale(leftHand ? -.31 : .31)).subtract(right.cross(forward).scale(.32));
+        }
+        return new AbilityVfxPayload(flight.owner(),-1,flight.theme(),flight.variant(),TRAIL,
+                start,flight.to(),.021f,ROPE_TRAIL,8,flight.started(),flight.personal());
+    }
+
     private List<Quad> compose(float age) {
         switch (p.kind()) {
             case FLIGHT -> {
@@ -54,13 +79,22 @@ public final class OperaGeometry {
                 if (!low) silk(tail.add(up.scale(.055)),tip,up,r*.72,GOLD,.88);
                 if (age<1) {
                     var body = new ArrayList<Quad>();
-                    MODELS.append(body,"red_thread",tip,f,.51,OPERA_STEEL,1);
+                    MODELS.append(body,"red_thread",tip,f,ropeDart(p) ? 2*DART_LENGTH : DART_LENGTH,OPERA_STEEL,1);
                     body.addAll(mesh.result());
                     return body;
                 }
             }
             case BEAM, WALL -> thread();
             case TRAIL -> {
+                if (ropeSegment(p)) {
+                    Vec3 end = a.lerp(b,Math.min(1,age));
+                    mesh.rod(a,end,r,0xFF8960,RED,0x9D1422,.96);
+                    if (!low) {
+                        silk(a,end,up,r*1.65,RED,.78);
+                        mesh.rod(a.lerp(end,.46),a.lerp(end,.51),r*1.22,IVORY,GOLD,0xC65D25,1);
+                    }
+                    break;
+                }
                 // Each sample covers only the actual swept step. Do not predict through a wall.
                 boolean rope = p.variant()==4;
                 int color = rope ? RED : JADE;

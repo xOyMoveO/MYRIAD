@@ -7,6 +7,7 @@ import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.skills.qingluo.HerbVfxGeometry;
 import com.myriad.character.ability.StaffHandCues;
 import com.myriad.character.skills.cendu.CenduGeometry;
+import com.myriad.character.skills.huzuo.OperaGeometry;
 import com.myriad.character.skills.chixiao.WarVfxGeometry;
 import com.myriad.character.skills.tianxing.ThunderVfxGeometry;
 import com.myriad.character.skills.cendu.CenduVfx;
@@ -77,7 +78,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||com.myriad.character.skills.yike.YikeVfxGeometry.movingBody(recipe))
                 ||recipe.theme()==16&&(recipe.kind()==AbilityVfxGeometry.TRAIL
                     ||recipe.kind()==AbilityVfxGeometry.PILLAR&&recipe.angle()>0);
-        age=movingBody?0:(int)Math.clamp(level.getGameTime()-recipe.started(),0,lifetime);
+        age=movingBody || (recipe.theme()==AbilityVfxPayload.HUZUO_THEME && OperaGeometry.ropeSegment(recipe))
+                ? 0 : (int)Math.clamp(level.getGameTime()-recipe.started(),0,lifetime);
         hasPhysics=false;gravity=0;xd=yd=zd=0;
         setBoundingBox(com.myriad.character.skills.fenjue.vfx.FlameStepVfx.sides(recipe)&&anchor!=null
                 ?visualBounds(recipe).move(anchor.position().subtract(anchorOrigin)):visualBounds(recipe));
@@ -275,6 +277,13 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(p.theme()==12&&(p.angle()==com.myriad.character.skills.yike.YikeVfx.MUZZLE
                 ||p.angle()==com.myriad.character.skills.yike.YikeVfx.LAST_MUZZLE))
             com.myriad.client.state.YikeClientState.onMuzzle(p.owner(),p.started());
+        // The rope is continuous even at low effect density. Only Q's body is retired on impact.
+        if (p.theme()==AbilityVfxPayload.HUZUO_THEME && p.kind()==AbilityVfxGeometry.FLIGHT) {
+            boolean local = mc.player.getId()==p.owner();
+            var rope = OperaGeometry.ropeTrail(p,
+                    local ? mc.player.getEyePosition() : null, mc.player.getMainArm()==net.minecraft.world.entity.HumanoidArm.LEFT);
+            if (rope!=null) mc.particleEngine.add(new AbilityMeshParticle(mc.level,rope));
+        }
         // Thin only supplementary wakes. Primary telegraphs, projectiles and status cues are unconditional.
         int density = com.myriad.client.state.ClientPreferences.Option.EFFECTS.value();
         int percentage=switch(density){case 0->10;case 1->35;case 2->70;default->100;};
@@ -465,6 +474,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         boolean recall=SwordVfxGeometry.recallSample(recipe);
         float visualAge=drone ? Math.clamp(level.getGameTime()-recipe.started()+partial,0f,recipe.life()-.001f)
                 : recall ? partial : AbilityVisualLifetime.visualAge(recipe,level.getGameTime(),partial,age);
+        // Interpolate the tip and its rope on the same receipt tick. Hold the last
+        // confirmed tip until replaced or cancelled, never project it past a wall.
+        if (recipe.theme()==AbilityVfxPayload.HUZUO_THEME && OperaGeometry.ropeDart(recipe))
+            visualAge = Math.min(Math.nextDown(1f),age+partial);
         if (visualAge < 0) return;
         var rivetLod = displayed.theme()==com.myriad.character.skills.rivet.RivetVfx.THEME
                 ? com.myriad.character.skills.rivet.RivetVfx.lodTier(distance,
