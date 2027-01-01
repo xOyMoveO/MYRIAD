@@ -21,6 +21,7 @@ public final class BuildStepsChecks {
                     h.assertTrue(plan.advanced() != null && plan.advanced().valid(), "Explicit twenty point order");
                     for (int level = 1; level <= 20; level++) {
                         var partial = BuildSteps.quote(plan, level, level, level * 500, Map.of(), Map.of(), access, false, .0025);
+                        h.assertTrue(partial.pointsLeft(level, false) == 0, "Passive is free and planned levels spend available points");
                         h.assertTrue(partial.cost() <= level * 500 && partial.actions().subList(0, level + 1).stream()
                                 .map(BuildSteps.Step::id).toList().equals(plan.route().subList(0, level + 1)),
                                 "Legal prefix at level " + level + " " + plan.role());

@@ -95,6 +95,8 @@ public final class ControlStatusOverlay {
 
     private static String seconds(int ticks) { return String.format(Locale.ROOT, "%.1f", ticks / 20d); }
     /** Screen-space footprint for this frame, so a projected tower cannot obscure the lock warning. */
+    public static HudGeometry.Box drawnBounds() { return footprint; }
+
     public static HudGeometry.Box footprint() {
         // The tactical map draws controls after the world plates, so never reuse the previous frame.
         if (com.myriad.client.input.TacticalMapInput.isOpen()

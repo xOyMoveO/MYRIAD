@@ -67,7 +67,7 @@ final class DraftSkillPreview {
         }
         entries.addAll(SkillTooltipDescriptions.previewMetricLines(skill, rank));
         String limit = SkillTooltipDescriptions.previewLimit(skill, rank);
-        var detail = new SkillHoverDetails(name, group, rank + "/" + skill.maxRank(), false, summary, costs,
+        var detail = new SkillHoverDetails(name, group, rank + "/" + skill.maxRank(), false, summary, costs, "",
                 entries.stream().map(SkillTooltipDescriptions.MetricLine::plainText).toList(), List.copyOf(entries),
                 !skill.damageFormulas().isEmpty(), limit, "");
         body = new StructuredDetailView(font, Math.max(48, inner - 4));

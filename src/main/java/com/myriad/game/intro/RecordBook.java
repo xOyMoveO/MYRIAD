@@ -1,13 +1,14 @@
 package com.myriad.game.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import java.time.LocalDate;
 import java.util.*;
 
 /** Local only. Standard, challenge, guided and assisted attempts never share a record key. */
 public final class RecordBook {
-    public static final List<String> REWARDS=List.of("初入万象 · 初境纪念徽章","三色星辉头像框","星途行者",
-            "银色试炼徽章","金色试炼徽章","星轨头像框","万象试炼者 · 动态纪念徽章");
-    public static final List<String> RULES=List.of("完成天刑首课","完成三人课程","八章通过","首次 S","首次 SSS","八专项全 S","八专项全 SSS");
+    public static final List<String> REWARDS=List.of("first_realm_medal","tricolor_frame","starwalker",
+            "silver_trial_medal","gold_trial_medal","star_trail_frame","myriad_challenger_animated_medal");
+    public static final List<String> RULES=List.of("finish_tianxing_s_lesson","finish_three_hero_courses","pass_eight_chapters","first_s","first_sss","s_in_all_eight_challenges","sss_in_all_eight_challenges");
     /** Serials identify three different authorized commands. Times are local active lesson ticks. */
     public record CooperationFacts(long rally, int arrived, long help, int replied, long retreat, int reunited) {
         int score(int ticks) {
@@ -42,6 +43,9 @@ public final class RecordBook {
     public Map<String,History> records=new TreeMap<>();
     public Set<Integer> badges=new TreeSet<>();
 
+    public static String displayGrade(int score) {
+        return score < 60 ? intro("not_passed") : grade(score);
+    }
     public static String grade(int score) {
         return score<60?"未通过":score<70?"C":score<80?"B":score<90?"A":score<95?"S":score<100?"SS":"SSS";
     }

@@ -149,13 +149,9 @@ public final class TeamSignalWheel {
         }
         String center = Component.translatable(
                 selected < 0 ? "signal.myriad.cancel" : SignalChoice.get(selected).key() + ".short").getString();
-        gui.text(font, center, cx - font.width(center) / 2, cy - 4, 0xFFFFFFFF);
+        gui.text(font, center, cx - font.width(center) / 2, selected < 0 ? cy + 7 : cy - 4, 0xFFFFFFFF);
         int accent = selected >= 0 ? (0xFF000000 | (SignalChoice.get(selected).color() & 0x00FFFFFF)) : 0xFFE3EDF5;
         TacticalSupplyWheel.drawVirtualCursor(gui, cx, cy, cursorX, cursorY, accent);
-        int hintY = cy + outer + 8;
-        for (var line : font.split(Component.translatable("signal.myriad.hold_hint"), Math.max(80, width - 12))) {
-            gui.text(font, line, cx - font.width(line) / 2, hintY, 0xFFE3EDF5);
-            hintY += 10;
-        }
+        TacticalSupplyWheel.hint(gui, font, Component.translatable("signal.myriad.hold_hint"), cx, cy - outer);
     }
 }

@@ -206,6 +206,10 @@ final class SkillHoverCard {
             int costTop = y - 1;
             int costTextY = append(lines, font, SkillTextFormatter.formatCostLine(info.costs()),
                     pad + 5, y + 1, Math.max(20, inner - 7), 1);
+            if (!info.timer().isEmpty()) {
+                lines.add(new Line(pad + 5, costTextY, SkillTextFormatter.formatCostLine(info.timer()).getVisualOrderText()));
+                costTextY += font.lineHeight + 1;
+            }
             int costH = costTextY - costTop + 1;
             bars.add(new Bar(pad, costTop, inner, costH, COST_BG));
             bars.add(new Bar(pad, costTop, 2, costH, SkillTextFormatter.MANA));

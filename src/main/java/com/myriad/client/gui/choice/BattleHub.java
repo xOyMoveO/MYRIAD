@@ -63,6 +63,22 @@ final class BattleHub {
     private String focused = "", hovered = "", lastClick = "", role = "", detailId = "";
     private NexusLayout layout;
     private PlayerDataPayload data;
+    private PlayerDataPayload quotedData;
+    private HeroJournal.BattlePlan quotedPlan;
+    private com.myriad.network.payload.UiFeedbackPayload.ShopAccess quotedAccess;
+    private BuildSteps quote;
+
+    private BuildSteps preview() {
+        var plan = BuildPanel.current(role);
+        var access = com.myriad.client.UiFeedback.shopAccess();
+        if (data != quotedData || plan != quotedPlan || !access.equals(quotedAccess)) {
+            quotedData = data;
+            quotedPlan = plan;
+            quotedAccess = access;
+            quote = BuildPanel.preview(data);
+        }
+        return quote;
+    }
     private Font font;
 
     private record Target(String id, Box box) {}
@@ -387,6 +403,12 @@ final class BattleHub {
         if (screen.application.visible()) {
             line(g, screen.application.amount().getString(), 19, 239, 148, JADE);
             line(g, screen.application.status().getString(), 19, 253, 148, GOLD);
+        } else if (BuildPanel.available(data) && hint == null) {
+            var quote = preview();
+            line(g, text("myriad.ui.quote", quote.actions().size(), quote.cost(),
+                    quote.pointsLeft(data.skillPoints(), data.buffs().containsKey("g1_legacy_skill_budget"))), 19, 239, 148, JADE);
+            var next = quote.obstacle();
+            line(g, next == null ? label("tap") : next.getString(), 19, 253, 148, next == null ? MUTED : GOLD);
         } else line(g, hint == null ? label("tap") : text(hint), 19, 247, 148, hint == null ? MUTED : GOLD);
         action(g, "full", new Box(175, 239, 94, 25), label("full"), true, false);
         action(g, "close", new Box(276, 239, 100, 25), label("done"), true, true);
@@ -487,6 +509,13 @@ final class BattleHub {
         String prefix = compact ? text("screen.myriad.g1.status_compact", data.level(),
                 data.skillPoints(), data.gold()) + "   " : "";
         String tips = text("myriad.order." + (compact ? "short_" : "") + (page == 1 ? "bulk_help" : "help"));
+        if (builds && ("apply".equals(hovered) || "apply".equals(focused))) {
+            var next = preview();
+            var obstacle = next.obstacle();
+            tips = text("myriad.ui.quote", next.actions().size(), next.cost(),
+                    next.pointsLeft(data.skillPoints(), data.buffs().containsKey("g1_legacy_skill_budget")))
+                    + (obstacle == null ? "" : " · " + obstacle.getString());
+        }
         String status = receipt != null ? receipt.getString() : response != null ? text(response) : prefix + tips;
         int color = receipt != null ? HubOrder.statusColor() : response == null ? MUTED : JADE;
         if (screen.application.visible()) {
@@ -691,14 +720,15 @@ final class BattleHub {
         String reason = FirstGroupScreen.error(id);
         var doc = new StructuredDetailView(font, inner.w() - 5);
         String name, subtitle = "", button;
-        int bottom = inner.bottom() - 48;
+        int bottom = inner.bottom() - ("message.myriad.g1.branch_locked".equals(reason) ? 29 : 48);
         if (skill != null) {
             g.fill(inner.x() - 1, inner.y() - 1, inner.x() + 33, inner.y() + 33, 0xCC061322);
             g.outline(inner.x() - 1, inner.y() - 1, 34, 34, 0xAAC6A268);
             SkillIcon.drawArtwork(g, font, inner.x(), inner.y(), 32, skill);
             var info = SkillHoverDetails.describe(skill, data);
             name = info.name();
-            subtitle = info.group();
+            // Live numbers share the fixed icon header. Changing digit count must never reflow the document.
+            subtitle = info.timer().isEmpty() ? info.group() : info.timer();
             int rank = data.skillLevels().getOrDefault(id, 0);
             boolean passive = skill.isPassive() && !data.buffs().containsKey("g1_legacy_skill_budget");
             String nextHead = null;
@@ -819,11 +849,13 @@ final class BattleHub {
             line(g, subtitle, inner.x() + 39, inner.y() + 18, inner.w() - 39, JADE);
         }
         LobbyTheme.divider(g, inner.x(), inner.y() + 36, inner.w());
-        maxOffset = doc.render(g, inner.x(), inner.y() + 42, inner.w(), Math.max(24, bottom - (inner.y() + 44)), Math.round(smoothOffset));
+        maxOffset = doc.render(g, inner.x(), inner.y() + 42, inner.w(), Math.max(1, bottom - (inner.y() + 44)), Math.round(smoothOffset));
         offset = Math.min(offset, maxOffset);
         smoothOffset = Math.min(smoothOffset, maxOffset);
-        if (reason != null) {
-            var rows = font.split(Component.translatable(reason), inner.w());
+        if ("message.myriad.g1.branch_locked".equals(reason)) {
+            button = text("myriad.ui.preview_only");
+        } else if (reason != null) {
+            var rows = SkillTextFormatter.wrapFormatted(font, text(reason), inner.w(), SkillTextFormatter.CAUTION);
             for (int i = 0; i < Math.min(2, rows.size()); i++)
                 g.text(font, rows.get(i), inner.x(), inner.bottom() - 47 + 10 * i, SkillTextFormatter.CAUTION);
         }

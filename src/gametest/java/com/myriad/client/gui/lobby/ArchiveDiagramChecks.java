@@ -23,8 +23,11 @@ public final class ArchiveDiagramChecks {
         var wei = q.getLast().text().getString();
         if (!zuo.contains("35") || !zuo.contains("8") || !wei.contains("40") || !wei.contains("9"))
             throw new AssertionError("Translated Q costs: " + zuo + " / " + wei);
-        var terms = com.myriad.client.hud.TermHints.matchedTerms("灵契·云笙与灵契同舟；灵契玉铃；灵契暂时失效");
-        if (!terms.equals(List.of("灵契")))
+        boolean chinese = Minecraft.getInstance().getLanguageManager().getSelected().equals("zh_cn");
+        var terms = com.myriad.client.hud.TermHints.matchedTerms(chinese
+                ? "灵契·云笙与灵契同舟；灵契玉铃；灵契暂时失效"
+                : "Verdant Dew and Night Backstab; the dew grants a shield");
+        if (!terms.equals(chinese ? List.of("灵契") : List.of("dew", "shield")))
             throw new AssertionError("Localized title and mechanic separation: " + terms);
     }
 

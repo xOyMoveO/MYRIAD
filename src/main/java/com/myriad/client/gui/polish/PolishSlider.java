@@ -26,7 +26,12 @@ public final class PolishSlider extends AbstractWidget {
     private final int min, max, step;
     private final IntFunction<Component> format;
     private final IntConsumer changed;
-    private final int valueWidth;
+    private int valueWidth;
+
+    public PolishSlider valueColumn(int pixels) {
+        valueWidth = Math.max(valueWidth, pixels);
+        return this;
+    }
     private int value;
     private Component display;
     private boolean dragging;

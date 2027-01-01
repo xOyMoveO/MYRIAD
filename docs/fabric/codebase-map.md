@@ -49,7 +49,7 @@
 | `client/overlay/` | 战术地图 `TacticalMapOverlay`、信号 `SignalGuidance`、击杀播报 `KillAnnouncementOverlay` 与战绩 `MatchTabOverlay` |
 | `client/gui/` | 训练、补给、个人设置 `ClientOptionsScreen`、地图设置 `MapOptionsScreen` 与赛后结算 `MatchResultsScreen` |
 | `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown`。单人存档与内置地图创建查 `WorldBrowser`、`WorldPresets` 和 `BundledWorld` |
-| `client/gui/polish/` | 万象面板 `PanelScreen`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |
+| `client/gui/polish/` | 万象面板 `PanelScreen`、确认层 `ActionReview`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。战术腰带与双生轮盘见 `TacticalSupplyWheel` 和 `TwinWheel`。查 组队 `PartyScreen`、房间 `RoomScreen`、席位图标 `SeatMarks`、逐席配置 `RoomEditor`、个人方案 `RoomPresets`、回执与唤醒 `RoomClient`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，逐笔执行见 `BuildApplication`，单按打开与双击直接应用见 `HubBinding` |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
@@ -80,7 +80,7 @@
 | `game/balance/` | 伤害、成长、经济与阵容受压。查 `RosterPressureChecks`、`PressureTrial`、`PressureRotation` |
 | `game/hero/fenjue/`、`shuo/`、`tianxing/`、`yingxiao/` | 测试文件 ≥5 个的角色独立专项目录 |
 | `game/hero/casters/`、`ranged/`、`vanguard/`、`roster/` | 按定位或批次归组的专项与阵容回归。`casters/QingluoPressureChecks` 在 `qingluo_zone_ult` 内比较持续集火和借命透支，`game/balance/QingluoPressure` 比较 12、20 级同预算的 40 组受压场景 |
-| `client/` | 客户端检查与渲染烟测。全员跑姿与对空攻击采样查 `RosterMotionCapture`。另查 `MyriadClientChecks`、`BattleSevenClientChecks`、`TowerHudCapture`、`InteractionCapture` 和各角色 `*VfxCapture` |
+| `client/` | 客户端检查与渲染烟测。界面分行、输入校验及布局文件见 `gui/UiReviewChecks`，合成训练交互见 `gui/lobby/UiReviewCapture`，动态冷却见 `FullHubCapture`。全员跑姿与对空攻击采样查 `RosterMotionCapture`。另查 `MyriadClientChecks`、`BattleSevenClientChecks`、`TowerHudCapture`、`InteractionCapture` 和各角色 `*VfxCapture` |
 | `client/gui/polish/` | 面板、主题与异步操作检查。控件样张见上级目录 `PanelGallery` |
 | `client/gui/lobby/` | AI 席位编辑与图鉴检查，查 `AiEditorCapture`、`ArchiveDiagramChecks`。大厅展示首帧与换角见 `LobbyModelChecks` |
 | `client/hud/` | `XpArcChecks` 核对经验弧批处理的顶点、颜色和绘制次序 |

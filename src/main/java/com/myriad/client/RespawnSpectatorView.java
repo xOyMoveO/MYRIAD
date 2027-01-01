@@ -133,17 +133,32 @@ public final class RespawnSpectatorView {
         summary = null;
     }
 
-    public static void renderCompact(GuiGraphicsExtractor gui, Font font) {
-        if (!active || summaryVisible(Util.getMillis()) || ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()) == null) return;
+    public static com.myriad.client.hud.CombatHudLayout.Bounds occupied(int width, int height) {
+        if (!active || ClientDataHolder.buffTicks("hero_respawn") <= 0) return null;
+        if (summaryVisible(Util.getMillis())) {
+            var e = com.myriad.client.hud.HudLayoutConfig.Element.PROMPTS;
+            var state = com.myriad.client.hud.HudLayoutConfig.state(e);
+            if (!state.visible()) return null;
+            var box = com.myriad.client.hud.HudGeometry.at(e, state, width, height);
+            return new com.myriad.client.hud.CombatHudLayout.Bounds(box.x(), box.y(), box.w(), box.h());
+        }
+        int w = Math.min(272, width - 8);
+        return new com.myriad.client.hud.CombatHudLayout.Bounds((width-w)/2, 31, w, 16);
+    }
+
+    public static int renderCompact(GuiGraphicsExtractor gui, Font font, int minimumTop) {
+        if (!active || summaryVisible(Util.getMillis()) || ClientDataHolder.currentPlayerSnapshot(Minecraft.getInstance()) == null) return 0;
         int ticks = ClientDataHolder.buffTicks("hero_respawn");
-        if (ticks <= 0) return;
+        if (ticks <= 0) return 0;
         var line = Component.translatable("hud.myriad.hero_respawn", Math.ceilDiv(ticks, 20))
                 .append("  ·  ").append(targetName.isBlank() ? Component.translatable("hud.myriad.spectating_none")
                         : Component.translatable("hud.myriad.respawn.follow", fitName(font, targetName, 90)));
         int x = gui.guiWidth() / 2;
-        int w = Math.min(gui.guiWidth() - 8, font.width(line) + 16);
-        CombatHudOverlay.plate(gui, x - w / 2, 31, w, 16);
-        Astral.label(gui, line, x, 39, w - 8, 1, Astral.GOLD);
+        int w = Math.min(272, Math.min(gui.guiWidth() - 8, font.width(line) + 16));
+        int top = Math.max(31, minimumTop);
+        CombatHudOverlay.plate(gui, x - w / 2, top, w, 16);
+        Astral.label(gui, line, x, top + 8, w - 8, 1, Astral.GOLD);
+        return top + 19;
     }
 
     /** Called inside the movable 174 × 97 PROMPTS group. Leave its centre open for the ally's view. */
@@ -166,7 +181,7 @@ public final class RespawnSpectatorView {
             Astral.label(gui, countdown, x, y - 22, 162, 1, 0xFFFFD782);
             gui.fill(x - 87, y + 11, x + 87, y + 27, 0xB8101722);
             Astral.label(gui, target, x, y + 19, 162, 1, 0xFFB9DFFF);
-            if (recap != null) Astral.label(gui, Component.translatable("recap.myriad.hint", key.getTranslatedKeyMessage()),
+            if (recap != null) Astral.label(gui, Component.translatable("recap.myriad.hint", binding),
                     x, y + 35, 162, 1, 0xFFFFD48B);
             return;
         }

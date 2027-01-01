@@ -184,7 +184,29 @@ public final class HudEditorScreen extends PanelScreen {
     Path backup() { return minecraft.gameDirectory.toPath().resolve("config/myriad-hud-previous.json"); }
     void restoreLayout(Map<Element,State> layout) { session.restore(layout); refresh(); }
 
+    private Component warning() {
+        var preview = session.preview();
+        for (var e : ELEMENTS) {
+            if (!session.state(e).visible() || session.state(e).equals(HudLayoutConfig.state(e))) continue;
+            var b = preview.box(e);
+            if (preview.clamped(e) || b.w() == 0 || b.h() == 0) return Component.translatable("myriad.ui.edge", label(e));
+            if (!preview.shown(e, session.focus())) continue;
+            for (var other : ELEMENTS) {
+                if (preview.shown(other, session.focus()) && preview.overlap(e, other))
+                    return Component.translatable("myriad.ui.hud_overlap", label(e), label(other));
+            }
+        }
+        return null;
+    }
+
     private void save() {
+        var warning = warning();
+        if (warning != null) minecraft.gui.setScreen(new com.myriad.client.gui.polish.ActionReview(
+                this, title, warning, t("apply"), this::applyDraft));
+        else applyDraft();
+    }
+
+    private void applyDraft() {
         if (!session.apply(ClientPreferences.get(), backup())) {
             failure = t("failed");
             sound(Cue.FAILURE);

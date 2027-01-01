@@ -31,6 +31,16 @@ public final class MapFacilityEditorScreen extends Screen {
     private Tab tab = Tab.MAP;
     private int scroll;
     private EditBox nameBox;
+    private final List<Button> creates = new ArrayList<>();
+
+    public static boolean validId(String id) { return id.matches("[A-Za-z0-9_-]{1,32}"); }
+
+    private void validateId(String value) {
+        draftName = value;
+        boolean valid = validId(value);
+        for (var b : creates) b.active = valid && !selectingArena;
+        nameBox.setTextColor(valid || value.isEmpty() ? 0xFFE3F0ED : 0xFFFF967D);
+    }
     private String draftName = "";
     private int monsterTypeIndex;
     private int panelX;
@@ -63,7 +73,10 @@ public final class MapFacilityEditorScreen extends Screen {
     @Override
     protected void init() {
         panelW = Math.min(680, Math.max(296, width - 24));
-        panelH = Math.min(380, Math.max(220, height - 20));
+        creates.clear();
+        boolean hasForm = tab == Tab.BRUSHES || tab == Tab.MONSTERS;
+        int listStart = hasForm ? 130 : 86;
+        panelH = Math.min(Math.min(380, height - 10), listStart + 46 + Math.max(1, tabEntries().size()) * ROW_H);
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
 
@@ -88,10 +101,10 @@ public final class MapFacilityEditorScreen extends Screen {
             tabX += tabW + tabGap;
         }
 
-        boolean hasForm = tab == Tab.BRUSHES || tab == Tab.MONSTERS;
-        listTop = panelY + (hasForm ? 118 : 86);
+        listTop = panelY + listStart;
         visibleRows = Math.max(1, (panelY + panelH - 42 - listTop) / ROW_H);
-        if (hasForm) buildCreateForm();
+        scroll = Math.min(scroll, maxScroll());
+        if (hasForm) { buildCreateForm(); validateId(draftName); nameBox.setResponder(this::validateId); }
         buildRowButtons();
 
         addRenderableWidget(LobbyTheme.button(panelX + panelW - 170, panelY + panelH - 27, 76, 19,
@@ -106,23 +119,23 @@ public final class MapFacilityEditorScreen extends Screen {
         int inputW = Math.min(150, Math.max(90, panelW / 4));
         nameBox = new EditBox(font, x, y, inputW, 18,
                 Component.translatable("screen.myriad.map_editor.name"));
-        nameBox.setMaxLength(32);
+        nameBox.setMaxLength(128);
         nameBox.setValue(draftName);
         addRenderableWidget(nameBox);
         if (tab == Tab.BRUSHES) {
-            addRenderableWidget(LobbyTheme.button(x + inputW + 6, y, 76, 18,
+            creates.add(addRenderableWidget(LobbyTheme.button(x + inputW + 6, y, 76, 18,
                     Component.translatable("screen.myriad.map_editor.corner1"),
-                    button -> sendNew("brush", "", "corner1")));
-            addRenderableWidget(LobbyTheme.button(x + inputW + 86, y, 76, 18,
+                    button -> sendNew("brush", "", "corner1"))));
+            creates.add(addRenderableWidget(LobbyTheme.button(x + inputW + 86, y, 76, 18,
                     Component.translatable("screen.myriad.map_editor.corner2"),
-                    button -> sendNew("brush", "", "corner2")));
+                    button -> sendNew("brush", "", "corner2"))));
         } else {
             addRenderableWidget(Dropdown.panelButton(x + inputW + 6, y, Math.min(170, panelW - inputW - 114), 18,
                     monsterTypeLabel(), MONSTER_TYPES.size(), monsterTypeIndex, i -> typeLabel(MONSTER_TYPES.get(i)),
                     i -> { monsterTypeIndex = i; rebuild(); }));
-            addRenderableWidget(LobbyTheme.primaryButton(panelX + panelW - 92, y, 82, 18,
+            creates.add(addRenderableWidget(LobbyTheme.primaryButton(panelX + panelW - 92, y, 82, 18,
                     Component.translatable("screen.myriad.map_editor.add_here"),
-                    button -> sendNew("monster", MONSTER_TYPES.get(monsterTypeIndex), "set")));
+                    button -> sendNew("monster", MONSTER_TYPES.get(monsterTypeIndex), "set"))));
         }
     }
 
@@ -134,19 +147,19 @@ public final class MapFacilityEditorScreen extends Screen {
             int y = listTop + i * ROW_H + 5;
             if (tab == Tab.BRUSHES) {
                 addRenderableWidget(actionButton(Component.translatable("screen.myriad.map_editor.corner1"),
-                        right - 160, y, 50, entry, "corner1"));
+                        right - 169, y, 50, entry, "corner1"));
                 addRenderableWidget(actionButton(Component.translatable("screen.myriad.map_editor.corner2"),
-                        right - 106, y, 50, entry, "corner2"));
+                        right - 115, y, 50, entry, "corner2"));
                 addRenderableWidget(actionButton(Component.translatable("screen.myriad.map_editor.delete"),
                         right - 52, y, 52, entry, "remove"));
             } else if (tab == Tab.MONSTERS) {
                 addRenderableWidget(actionButton(Component.translatable("screen.myriad.map_editor.move_here"),
-                        right - 134, y, 78, entry, "set"));
+                        right - 143, y, 78, entry, "set"));
                 addRenderableWidget(actionButton(Component.translatable("screen.myriad.map_editor.delete"),
                         right - 52, y, 52, entry, "remove"));
             } else {
                 addRenderableWidget(actionButton(Component.translatable("screen.myriad.map_editor.set_here"),
-                        right - 134, y, 78, entry, "set"));
+                        right - 143, y, 78, entry, "set"));
                 addRenderableWidget(actionButton(Component.translatable("screen.myriad.map_editor.clear"),
                         right - 52, y, 52, entry, "clear"));
             }
@@ -155,7 +168,27 @@ public final class MapFacilityEditorScreen extends Screen {
 
     private Button actionButton(Component label, int x, int y, int w,
             NetworkSetup.MapFacilityEntry entry, String action) {
-        return LobbyTheme.button(x, y, w, 18, label, button -> send(entry.category(), entry.id(), entry.meta(), action));
+        boolean destructive = action.equals("clear") || action.equals("remove");
+        Button.OnPress press = button -> {
+            if (selectingArena) return;
+            if (!destructive) {
+                send(entry.category(), entry.id(), entry.meta(), action);
+                return;
+            }
+            rememberInput();
+            String arena = arenaId();
+            var title = Component.translatable("myriad.ui.clear", label, Component.translatable("arena.myriad." + arena));
+            var detail = rowTitle(entry).copy().append("\n").append(rowPosition(entry));
+            minecraft.gui.setScreen(new com.myriad.client.gui.polish.ActionReview(this, title, detail, label, () -> {
+                if (arena.equals(arenaId()) && entries.contains(entry)) send(entry.category(), entry.id(), entry.meta(), action);
+            }));
+        };
+        Button control = destructive
+                ? new com.myriad.client.gui.astral.AstralButton(x,y,w,18,label,false,null,press)
+                        .material(com.myriad.client.gui.polish.ButtonSkin.Face.DANGER)
+                : LobbyTheme.button(x, y, w, 18, label, press);
+        control.active = !selectingArena && (!action.equals("clear") || entry.firstSet());
+        return control;
     }
 
     private void switchTab(Tab next) {
@@ -167,7 +200,7 @@ public final class MapFacilityEditorScreen extends Screen {
 
     private void sendNew(String category, String meta, String action) {
         rememberInput();
-        if (draftName.matches("[A-Za-z0-9_-]{1,32}")) send(category, draftName, meta, action);
+        if (validId(draftName)) send(category, draftName, meta, action);
     }
 
     private void send(String category, String id, String meta, String action) {
@@ -244,7 +277,7 @@ public final class MapFacilityEditorScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float partialTick) {
         LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, panelX, panelY, panelW, panelH);
-        Component arenaTitle = Component.translatable("screen.myriad.map_editor.arena_title",
+        Component arenaTitle = Component.translatable("myriad.ui.config",
                 Component.translatable("arena.myriad." + arenaId()));
         LobbyTheme.header(gui, font, panelX, panelY, panelW, arenaTitle, summary(), LobbyTheme.GOLD);
         BlockPos here = Minecraft.getInstance().player == null ? BlockPos.ZERO
@@ -253,8 +286,11 @@ public final class MapFacilityEditorScreen extends Screen {
                 here.getX(), here.getY(), here.getZ());
         gui.text(font, current, panelX + 12, panelY + 29, LobbyTheme.MUTED);
         if (tab == Tab.BRUSHES || tab == Tab.MONSTERS) {
-            gui.text(font, Component.translatable("screen.myriad.map_editor.name"),
-                    panelX + 12, panelY + 84, LobbyTheme.MUTED);
+            boolean bad = !draftName.isEmpty() && !validId(draftName);
+            com.myriad.client.gui.astral.Astral.label(gui, Component.translatable(bad ? "myriad.ui.invalid"
+                    : tab == Tab.BRUSHES ? "myriad.ui.create_brush" : "myriad.ui.create_monster"),
+                    width / 2, panelY + 88, panelW - 24, 1, bad ? 0xFFFF967D : LobbyTheme.JADE);
+            gui.text(font, Component.translatable("myriad.ui.existing"), panelX + 12, panelY + 117, LobbyTheme.GOLD);
         }
         List<NetworkSetup.MapFacilityEntry> shown = visibleEntries();
         int rowW = panelW - (maxScroll() > 0 ? 25 : 20);
@@ -267,8 +303,10 @@ public final class MapFacilityEditorScreen extends Screen {
                 MenuMotion.drawRowHoverGlow(gui, panelX + 10, y, rowW, ROW_H - 3, LobbyTheme.GOLD);
             }
             NetworkSetup.MapFacilityEntry entry = shown.get(i);
-            gui.text(font, rowTitle(entry), panelX + 16, y + 4, LobbyTheme.GOLD);
-            gui.text(font, rowPosition(entry), panelX + 16, y + 16,
+            int space = rowW - (tab == Tab.BRUSHES ? 187 : 161);
+            int center = panelX + 16 + space / 2;
+            com.myriad.client.gui.astral.Astral.label(gui, rowTitle(entry), center, y + 8, space, 1, LobbyTheme.GOLD);
+            com.myriad.client.gui.astral.Astral.label(gui, rowPosition(entry), center, y + 20, space, 1,
                     entry.firstSet() ? LobbyTheme.JADE : 0xFFFF9D6A);
         }
         int listH = Math.max(1, visibleRows * ROW_H - 3);
@@ -280,8 +318,8 @@ public final class MapFacilityEditorScreen extends Screen {
                     scroll + 1, tabEntries().size());
             gui.text(font, page, panelX + 12, panelY + panelH - 22, LobbyTheme.MUTED);
         }
-        gui.text(font, Component.translatable("screen.myriad.map_editor.hint"),
-                panelX + 12, panelY + panelH - 42, 0xFF7D939C);
+        com.myriad.client.gui.astral.Astral.label(gui, Component.translatable("myriad.ui.facility"),
+                width / 2, panelY + panelH - 38, panelW - 20, 1, 0xFFADBCC4);
         LobbyTheme.endFloating(gui);
     }
 
@@ -348,9 +386,8 @@ public final class MapFacilityEditorScreen extends Screen {
     }
 
     private Component rowPosition(NetworkSetup.MapFacilityEntry entry) {
-        if (!entry.firstSet()) return Component.translatable("screen.myriad.map_editor.unset");
-        Component first = Component.translatable("screen.myriad.map_editor.position",
-                entry.x(), entry.y(), entry.z());
+        Component first = entry.firstSet() ? Component.translatable("screen.myriad.map_editor.position",
+                entry.x(), entry.y(), entry.z()) : Component.translatable("screen.myriad.map_editor.unset");
         if (!entry.category().equals("brush")) return first;
         Component second = entry.secondSet()
                 ? Component.translatable("screen.myriad.map_editor.position", entry.x2(), entry.y2(), entry.z2())

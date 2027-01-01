@@ -15,7 +15,7 @@ public final class InputFeedback {
     private static LocalPlayer owner;
     private static InputFailure.Window window;
     private static Component reminder;
-    private static int reminderUntil;
+    private static int reminderUntil, actionUntil;
     private InputFeedback() {}
 
     private static boolean allow(InputFailure reason) {
@@ -35,17 +35,31 @@ public final class InputFeedback {
     }
 
     public static boolean allowMessage(Component message, boolean overlay) {
-        if (!overlay || !(message.getContents() instanceof TranslatableContents text)) return true;
+        if (!overlay) return true;
+        String key = message.getContents() instanceof TranslatableContents text ? text.getKey() : "";
         // Vanilla positions its action bar on top of the classic hero resource row.
         var player = Minecraft.getInstance().player;
-        if (text.getKey().startsWith("message.myriad.reminder.") && player != null
+        if (key.startsWith("message.myriad.reminder.") && player != null
                 && ClientDataHolder.modEnabled() && HudLayoutConfig.state(HudLayoutConfig.Element.COMBAT).visible()) {
             reminder = message;
             reminderUntil = player.tickCount + 60;
             return false;
         }
-        var reason = InputFailure.forKey(text.getKey());
-        return reason == null || allow(reason);
+        var reason = InputFailure.forKey(key);
+        if (reason != null && !allow(reason)) return false;
+        if (player != null) actionUntil = player.tickCount + 60;
+        return true;
+    }
+
+    /** Vanilla draws its overlay at height - 68. Place it just clear of the actual resource rows. */
+    public static int actionOffset(int width, int height) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || player.tickCount >= actionUntil || player.tickCount < actionUntil - 60) return 0;
+        var panel = com.myriad.client.hud.CombatHudOverlay.activeBounds(width, height);
+        int baseline = height - 68;
+        if (panel == null || baseline + 8 < panel.y() || baseline - 8 > panel.bottom()) return 0;
+        int target = panel.y() >= height / 2 + 28 ? panel.y() - 10 : Math.min(height - 10, panel.bottom() + 10);
+        return target - baseline;
     }
 
     public static void drawReminder(GuiGraphicsExtractor gui, Font font, CombatHudLayout.Layout panel) {
@@ -56,7 +70,9 @@ public final class InputFeedback {
             reminder = null;
             return;
         }
-        if (Minecraft.getInstance().gui.screen() != null) return;
+        if (Minecraft.getInstance().gui.screen() != null
+                || (player.tickCount < actionUntil && player.tickCount >= actionUntil - 60)
+                || ClientDataHolder.buffTicks("recall") > 0) return;
         int width = font.width(reminder);
         float scale = Math.min(1F, (gui.guiWidth() - 16F) / Math.max(1, width));
         int y = gui.guiHeight() - 68;
@@ -71,5 +87,5 @@ public final class InputFeedback {
         gui.pose().popMatrix();
     }
 
-    public static void clear() { owner = null; window = null; reminder = null; }
+    public static void clear() { owner = null; window = null; reminder = null; actionUntil = 0; }
 }

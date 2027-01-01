@@ -653,6 +653,19 @@ public final class NetworkSetup {
         }
     }
 
+    /** Private reply to a defense edit or an owned-dummy count request. */
+    public record DummyReply(long request, boolean edit, boolean ok, int count) implements CustomPacketPayload {
+        public static final Type<DummyReply> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "dummy_reply"));
+        public static final StreamCodec<FriendlyByteBuf, DummyReply> CODEC = StreamCodec.ofMember(
+                (reply, buf) -> {
+                    buf.writeLong(reply.request);
+                    buf.writeBoolean(reply.edit);
+                    buf.writeBoolean(reply.ok);
+                    buf.writeVarInt(reply.count);
+                }, buf -> new DummyReply(buf.readLong(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt()));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /** 右键训练假人后打开双防设置界面。 */
     public record OpenJiarenSettingsPayload(int entityId, float physicalDefense, float magicDefense)
             implements CustomPacketPayload {
@@ -670,17 +683,19 @@ public final class NetworkSetup {
     }
 
     /** 客户端提交训练假人双防；服务端重新验证实体、距离与数值范围。 */
-    public record SetJiarenDefensesPayload(int entityId, float physicalDefense, float magicDefense)
+    public record SetJiarenDefensesPayload(int entityId, float physicalDefense, float magicDefense, long request)
             implements CustomPacketPayload {
         public static final Type<SetJiarenDefensesPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "set_jiaren_defenses"));
         public static final StreamCodec<FriendlyByteBuf, SetJiarenDefensesPayload> STREAM_CODEC =
                 StreamCodec.ofMember(SetJiarenDefensesPayload::write, SetJiarenDefensesPayload::decode);
         private static void write(SetJiarenDefensesPayload payload, FriendlyByteBuf buf) {
+            buf.writeLong(payload.request());
             buf.writeInt(payload.entityId()); buf.writeFloat(payload.physicalDefense()); buf.writeFloat(payload.magicDefense());
         }
         private static SetJiarenDefensesPayload decode(FriendlyByteBuf buf) {
-            return new SetJiarenDefensesPayload(buf.readInt(), buf.readFloat(), buf.readFloat());
+            long id = buf.readLong();
+            return new SetJiarenDefensesPayload(buf.readInt(), buf.readFloat(), buf.readFloat(), id);
         }
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
@@ -1482,6 +1497,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(CombatTelemetryPayload.TYPE, CombatTelemetryPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MatchResultsPayload.TYPE, MatchResultsPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenPickScreenPayload.TYPE, OpenPickScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DummyReply.TYPE, DummyReply.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenJiarenSettingsPayload.TYPE, OpenJiarenSettingsPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SetJiarenDefensesPayload.TYPE, SetJiarenDefensesPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PickStatePayload.TYPE, PickStatePayload.STREAM_CODEC);
@@ -1588,10 +1604,10 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(SetJiarenDefensesPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            if (!Float.isFinite(payload.physicalDefense())
-                    || !Float.isFinite(payload.magicDefense())) return;
-            net.minecraft.world.entity.Entity entity = player.level().getEntity(payload.entityId());
-            if (entity instanceof net.minecraft.world.entity.LivingEntity living
+            var entity = player.level().getEntity(payload.entityId());
+            float physical = payload.physicalDefense(), magic = payload.magicDefense();
+            if (physical >= 0 && physical <= 1000 && magic >= 0 && magic <= 1000
+                    && entity instanceof net.minecraft.world.entity.LivingEntity living
                     && com.myriad.game.arena.JiarenManager.mayEdit(player, living)
                     && player.distanceToSqr(living) <= 36.0) {
                 com.myriad.game.arena.JiarenManager.setDefenses(living,
@@ -1600,6 +1616,9 @@ public final class NetworkSetup {
                         "message.myriad.jiaren_defenses_set",
                         Math.round(com.myriad.game.arena.JiarenManager.physicalDefense(living)),
                         Math.round(com.myriad.game.arena.JiarenManager.magicDefense(living))));
+                Packets.sendToPlayer(player, new DummyReply(payload.request(), true, true, 0));
+            } else {
+                Packets.sendToPlayer(player, new DummyReply(payload.request(), true, false, 0));
             }
         });
         registerPlayerInput(ConfirmPlacementPayload.TYPE,

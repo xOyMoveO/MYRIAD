@@ -213,6 +213,12 @@ final class NetworkClientSetup {
                         new com.myriad.client.gui.lobby.PickScreen());
             }
         });
+        ClientPlayNetworking.registerGlobalReceiver(DummyReply.TYPE, (payload, context) -> {
+            if (payload.edit()) {
+                if (context.client().gui.screen() instanceof com.myriad.client.gui.JiarenSettingsScreen screen)
+                    screen.reply(payload.request(), payload.ok());
+            } else com.myriad.client.gui.lobby.TrainingConsole.reply(payload.request(), payload.count());
+        });
         ClientPlayNetworking.registerGlobalReceiver(OpenJiarenSettingsPayload.TYPE,
                 (payload, context) -> net.minecraft.client.Minecraft.getInstance().setScreenAndShow(
                 new com.myriad.client.gui.JiarenSettingsScreen(payload.entityId(),

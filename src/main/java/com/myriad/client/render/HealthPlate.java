@@ -236,10 +236,11 @@ final class HealthPlate {
         if (!number.isEmpty()) g.centeredText(font,number,0,boss ? 1 : -12,white);
         if (!name.isEmpty()) {
             int ty=number.isEmpty() || boss?-12:-22;
-            boolean automated=com.myriad.client.gui.lobby.SeatMarks.automated(e.playerId());
+            var controller = com.myriad.client.gui.lobby.SeatMarks.controller(e.playerId());
+            boolean automated = controller != null;
             if (automated) {
                 name=com.myriad.client.gui.lobby.SeatMarks.display(name);
-                com.myriad.client.gui.lobby.SeatMarks.BOT.draw(g,font.width(name)/2-3,ty);
+                controller.draw(g, font.width(name)/2-3, ty, alpha);
             }
             g.centeredText(font,name,automated?-6:0,ty,white);
         }

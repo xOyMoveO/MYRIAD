@@ -1,5 +1,6 @@
 package com.myriad.game.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.player.PlayerHealthSystem;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.combat.DamageCalc;
@@ -50,16 +51,16 @@ final class Challenge extends ExerciseRun {
     }
     @Override String hint() {
         String task=switch(card.id()) {
-            case "s1" -> "补刀，倒计时 "+Math.max(0,(limit(100)-age+19)/20)+" 秒";
-            case "s2" -> "留在演武台，避开脚下光圈";
-            case "s3" -> "命中近靶，甜区再加一项";
-            case "s4" -> (node%2==0?"普攻命中人偶":"成功施放主动技能")+" · "+(node+1)+"/4";
-            case "s5" -> "治疗受伤的守星者并保持存活";
-            case "s6" -> "躲开落点，保持距离后反杀";
-            case "s7" -> "等兵进圈，避开塔伤并拆塔";
-            default -> destination!=null?"跟随队友走到落点":new String[]{"集合","进攻","撤退","求助","目标"}[Math.min(4,round)]+" · 对准青旗发信号";
+            case "s1" -> intro("last_hit")+Math.max(0,(limit(100)-age+19)/20)+intro("s");
+            case "s2" -> intro("stay_on_the_platform_and_dodge_the");
+            case "s3" -> intro("hit_the_near_target_sweet_spot_earns");
+            case "s4" -> (node%2==0?intro("hit_the_dummy_with_a_basic_attack"):intro("cast_an_active_skill"))+" · "+(node+1)+"/4";
+            case "s5" -> intro("heal_the_wounded_warden_and_survive");
+            case "s6" -> intro("dodge_keep_distance_and_counterattack");
+            case "s7" -> intro("wait_for_minions_take_the_tower_without");
+            default -> destination!=null?intro("follow_your_ally_to_the_marker"):new String[]{intro("rally"),intro("attack_short"),intro("retreat"),intro("help"),intro("objective")}[Math.min(4,round)]+intro("ping_the_blue_flag");
         };
-        return "第"+(round+1)+"轮 · "+points+"/20  "+task;
+        return intro("round")+(round+1)+intro("separator")+points+"/20  "+task;
     }
     private int limit(int base) {
         return assisted || mode==Exercise.Mode.GUIDED ? base*3/2 : mode==Exercise.Mode.CHALLENGE ? base*4/5 : base;
@@ -170,7 +171,7 @@ final class Challenge extends ExerciseRun {
             clean=message.position().distanceToSqr(at(2,FLAG))<=25;
             eligible=message.kind()==QUESTIONS[round].ordinal();
             destination=at(round%2==0?-1:1,FLAG);
-            if (clean && eligible) note("守星者 · 已收到，跟我到旗点");
+            if (clean && eligible) note(intro("warden_on_it_follow_me_to_the"));
             else { mark(clean); mark(eligible); mark(false); mark(false); destination=null; round(5,true); }
             age=0;
             return;
@@ -183,7 +184,7 @@ final class Challenge extends ExerciseRun {
             team.ally.snapTo(-4,Y,16,0,0);
             round(5,true);
         } else if (!arrived && age>180) {
-            note("路线受阻，本题重试");
+            note(intro("path_blocked_try_again"));
             destination=null;
             team.ally.snapTo(-4,Y,16,0,0);
         }

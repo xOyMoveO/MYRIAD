@@ -1,5 +1,6 @@
 package com.myriad.client.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.game.intro.Trial;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,7 +23,7 @@ final class DemoScreen extends Screen {
     private Vec3 start,forward;
     private String note;
 
-    DemoScreen(Screen parent) { super(Component.literal("操作示范")); this.parent=parent; }
+    DemoScreen(Screen parent) { super(Component.literal(intro("demo"))); this.parent=parent; }
     @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float delta) {}
     @Override protected void init() {
         if (actor!=null) return;
@@ -35,19 +36,19 @@ final class DemoScreen extends Screen {
         switch (Trial.view().step()) {
             case NEAR,FAR,SWEET,TRACK,KILL -> {
                 actor.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.BOW));
-                note="稳住准星   →   蓄力   →   刻度亮起时松弦";
+                note=intro("aim_steadily_charge_release_when_the_gauge");
             }
             case HEAL,BLOOM,RESCUE,PROTECT -> {
                 actor.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.AMETHYST_SHARD));
-                note="找出失血队友   →   瞄准身体直疗，点花心绽放";
+                note=intro("find_an_injured_ally_aim_at_them");
             }
-            case CORE,TOWER -> note="跟兵进圈   →   普攻   →   被锁定就后退";
-            default -> note="接近   →   瞄准   →   出手   →   拉开距离";
+            case CORE,TOWER -> note=intro("follow_the_wave_attack_retreat_when_marked");
+            default -> note=intro("approach_aim_attack_back_away");
         }
     }
     @Override public void tick() {
         if (paused || actor==null) return;
-        frame=(frame+(slow?.5:1))%100;
+        frame=com.myriad.client.gui.astral.Astral.motion() ? (frame+(slow?.5:1))%100 : 45;
         double advance=Math.clamp(Math.min(frame,100-frame)/30,0,1);
         actor.snapTo(start.add(forward.scale(advance*2)),minecraft.player.getYRot(),0);
         actor.setRightArmPose(new Rotations(frame<30?-15:frame<58?-95:frame<66?-40:0,0,0));
@@ -68,7 +69,7 @@ final class DemoScreen extends Screen {
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt) {
         g.fill(0,height-44,width,height,0xe207172c);
-        g.centeredText(font,note,width/2,height-36,0xffffdfa1);
-        g.centeredText(font,"空格 暂停  ·  S "+(slow?"常速":"慢放")+"  ·  R 重播  ·  Esc 接管",width/2,height-20,0xffbcfafa);
+        com.myriad.client.gui.astral.Astral.label(g, Component.literal(note), width/2, height-32, width-12, 1, 0xffffdfa1);
+        g.centeredText(font,intro("space_pause_s")+(slow?intro("normal_speed"):intro("slow_motion"))+intro("r_replay_esc_start_practice"),width/2,height-20,0xffbcfafa);
     }
 }

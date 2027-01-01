@@ -32,7 +32,7 @@ public final class RealmLocationHud {
     }
 
     static boolean visible() {
-        if (!enabled()) return false;
+        if (!enabled() || com.myriad.client.render.CloudforgeOverlay.interacting()) return false;
         Minecraft mc = Minecraft.getInstance();
         return mc.gui.screen() == null && !mc.gui.hud.isHidden();
     }

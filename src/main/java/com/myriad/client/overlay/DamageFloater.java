@@ -128,7 +128,7 @@ public final class DamageFloater {
             };
             int color = (alpha << 24) | rgb;
             int x = e.screenX();
-            int y = e.screenY() - 16 - (int) (age * 1.6f) - e.stackY();
+            int y = e.screenY() - 16 - (com.myriad.client.gui.astral.Astral.motion() ? (int) (age * 1.6f) : 0) - e.stackY();
             // 限制在屏幕范围内，避免攻速过快时飘字飞离屏幕
             y = Math.max(6, y);
             y = Math.min(mc.getWindow().getGuiScaledHeight() - 8, y);

@@ -881,6 +881,16 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                     com.myriad.client.render.CloudforgeOverlay.hud(g);
                     com.myriad.client.render.SkyView.hud(g);
                 });
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.replaceElement(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.OVERLAY_MESSAGE, original -> (gui, delta) -> {
+                    int offset = com.myriad.client.input.InputFeedback.actionOffset(gui.guiWidth(), gui.guiHeight());
+                    if (offset == 0) original.extractRenderState(gui, delta);
+                    else {
+                        gui.pose().pushMatrix().translate(0, offset);
+                        original.extractRenderState(gui, delta);
+                        gui.pose().popMatrix();
+                    }
+                });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.HEALTH_BAR);

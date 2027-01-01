@@ -185,6 +185,7 @@ public final class KeyHintOverlay {
             gui.pose().pushMatrix();
             gui.pose().translate(right, top);
             gui.pose().scale(scale);
+            gui.fill(-width - 3, -2, 2, rise - 1, 0xC0091520);
             for (int line = 0; line < count; line++) {
                 Line label = lines.get(line);
                 gui.text(font, label.text(), -font.width(label.text()), line * lineHeight, label.color());
@@ -207,6 +208,7 @@ public final class KeyHintOverlay {
         boolean unbound = hint.binding.isUnbound();
         gui.fill(left, top, right, top + CAP_HEIGHT, unbound ? 0xAA776A50 : 0xD0A38354);
         gui.fill(left + 1, top + 1, right - 1, top + CAP_HEIGHT - 1, 0xE2263437);
+        gui.fill(left - GAP - font.width(action) - 3, top, left, top + CAP_HEIGHT, 0xC0091520);
         gui.text(font, action, left - GAP - font.width(action), baseline, LABEL_COLOR);
         gui.text(font, key, left + CAP_PADDING, baseline, unbound ? DIM_COLOR : LABEL_COLOR);
     }

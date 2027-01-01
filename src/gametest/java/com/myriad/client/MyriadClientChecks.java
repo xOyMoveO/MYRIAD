@@ -17,6 +17,7 @@ public final class MyriadClientChecks implements ClientModInitializer {
     }
     private static void run() {
         var checks = new LinkedHashMap<String, java.util.function.Consumer<ClientAssertions>>();
+        checks.put("ui_review", com.myriad.client.gui.UiReviewChecks::verify);
         checks.put("kill_feed", KillFeedClientChecks::verify);
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);
         checks.put("hit_feedback", HitFeedbackClientChecks::verify);

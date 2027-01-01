@@ -82,7 +82,7 @@ public final class LobbyNotices extends PanelScreen {
         if(next.offer()!=0 && next.offer()!=old.offer())
             record(Level.URGENT,"match:"+next.offer(),HeroArchiveScreen.label("match"));
         if(next.invitation()==0){
-            if(active(old))record(Level.INFO,"party:"+old.invitation(),t("ended"));
+            if(old.invitation()!=0 && old.invitation()!=hidden) record(Level.INFO,"party:"+old.invitation(),t("ended"));
             return next;
         }
         if(next.invitation()!=last){
