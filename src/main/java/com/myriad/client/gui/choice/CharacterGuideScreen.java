@@ -1,5 +1,6 @@
 package com.myriad.client.gui.choice;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.Skill;
@@ -400,7 +401,8 @@ public final class CharacterGuideScreen extends Screen {
         int pad = 8;
         int innerX = x + pad;
         int innerW = Math.max(28, w - pad * 2);
-        String prefix = slot < 0 ? "被动" : String.valueOf("QWERF".charAt(slot));
+        String prefix = slot == 4 ? com.myriad.client.overlay.KeyHintOverlay.keyName(com.myriad.MyriadClient.KEY_SKILL_F).getString()
+                : skillCap(slot);
         String name = Component.translatable(skill.nameKey()).getString();
         String desc = SkillTooltipDescriptions.describe(skill, 1);
         var clauses = SkillTextFormatter.splitGuideClauses(desc);

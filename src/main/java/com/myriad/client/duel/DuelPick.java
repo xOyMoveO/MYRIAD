@@ -4,6 +4,7 @@ import static com.myriad.client.duel.DuelClient.*;
 import com.myriad.character.CharacterType;
 import com.myriad.client.audio.PanelAudio;
 import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.gui.lobby.HeroArchiveScreen;
 import com.myriad.client.gui.polish.PageArt;
 import com.myriad.client.gui.polish.PanelScreen;
 import com.myriad.client.gui.polish.PolishButton;
@@ -79,7 +80,7 @@ final class DuelPick extends PanelScreen {
         Role(CharacterType role,int x,int y,int w,int h) {
             super(x,y,w,h,hero(role.getId()),button->choose(role),DEFAULT_NARRATION);
             type=role;
-            setTooltip(Tooltip.create(getMessage()));
+            setTooltip(Tooltip.create(HeroArchiveScreen.pickTooltip(role)));
         }
 
         @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {

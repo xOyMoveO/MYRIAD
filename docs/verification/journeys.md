@@ -77,6 +77,7 @@ MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1 python tools/mcpfabric/dev-ses
 | `myriad:duel_journey` | AI 控制器、预算、超时、换边、平局重赛、战报与再战。以注入正式阵亡控制赛果 |
 | `myriad:ai_foundation`、`myriad:ai_lobby_arbitration` | 三档 AI、全角色构筑与多名单开局优先级 |
 | `MYRIAD_LOBBY_MODELS=1 python tools/mcpfabric/dev-session.py smoke` | 合成大厅中按 H，切换两种皮肤与全部角色，点击模型后重新打开菜单。逐角色画面仍需人工核对 |
+| `MYRIAD_DUEL_CAPTURE=tips python tools/mcpfabric/dev-session.py smoke` | 合成 1v1 房间，悬停凌渊头像和归剑化甲，核对盲选、构筑和准备状态未被悬停改变。查看 `duel-role-hover` 和 `duel-skill-hover` 截图。 |
 | `MYRIAD_DUEL_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` | 合成世界的真实客户端入口、备战、遮挡与恢复、战斗及赛后界面。约战接收方为模拟连接 |
 | `MYRIAD_DUEL_PHASES=1 python tools/mcpfabric/dev-session.py smoke` | 约战镜像对手，按正常战斗时间检查缩圈、扣血、回合结算与换边。使用专用测试相机采集全景 |
 | `uv run --offline tools/arena-check/test_package_duel.py -v` | 原图和双图包离线回读、错误配置与次元之界目录布局 |

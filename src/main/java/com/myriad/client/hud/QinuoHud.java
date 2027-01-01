@@ -1,5 +1,6 @@
 package com.myriad.client.hud;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.character.skills.qinuo.OrbitRules;
 import com.myriad.client.hud.CombatHudRoleStatus.Row;
 import com.myriad.client.state.QinuoClient;
@@ -20,7 +21,7 @@ final class QinuoHud {
         var rows=new ArrayList<Row>();
         if (v.mode()==3) rows.add(new Row(text("armor",(v.timer()+19)/20,v.boost()),BLUE,v.timer()/240f));
         else if (v.core()>0) rows.add(new Row(text("fort",v.core(),v.wall(),(v.timer()+19)/20),ORANGE));
-        else if (v.remote()) rows.add(new Row(text("link",(int)state.health(),(v.timer()+19)/20),ORANGE));
+        else if (v.remote()) rows.add(new Row(text("link",(int)state.health(),(v.timer()+19)/20,skillCap(2)),ORANGE));
         else rows.add(new Row(text("energy",v.energy(),v.capacity(),v.charges()),BLUE));
         rows.add(new Row(text("guns",v.selected()==0?"▶":"",text("status."+v.left()/10),v.left()%10,
                 v.selected()==1?"▶":"",text("status."+v.right()/10),v.right()%10),BLUE));
@@ -31,7 +32,7 @@ final class QinuoHud {
         if (v==null) return;
         int x=gui.guiWidth()/2, y=gui.guiHeight()/2;
         var gun=OrbitRules.Gun.values()[v.gun()];
-        var title=v.mode()==0?text("gun."+v.gun()).copy().append("  "+v.ammo()+"/"+gun.capacity):text("mode."+v.mode());
+        var title=v.mode()==0?text("gun."+v.gun()).copy().append("  "+v.ammo()+"/"+gun.capacity):text("mode."+v.mode(),skillCap(0),skillCap(1));
         gui.centeredText(font,title,x,y+24,0xFFE6F6FF);
         int gap=7+v.spread()+v.recoil();
         for (int sign:new int[]{-1,1}) {

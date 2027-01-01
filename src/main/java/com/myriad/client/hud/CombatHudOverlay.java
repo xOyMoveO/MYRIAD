@@ -227,7 +227,7 @@ public final class CombatHudOverlay {
         if(linked>0 && linked==stage)for(int i=0;i<linked;i++)gui.fill(x-5+i*4,y-1,x-3+i*4,y+2,0xFFFFF7DC);
         if(stage>0||counter>0||moon>0){
             boolean empowered=ClientDataHolder.buffTicks("g1_shuo_moon_gold")>0;
-            String window=counter>0?"W "+seconds(counter):"R "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");
+            String window=counter>0?skillCap(1)+" "+seconds(counter):skillCap(3)+" "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");
             int half=font.width(window)/2+4;
             gui.fill(x-half,y+10,x+half,y+22,0xA0101322);
             if(empowered)gui.outline(x-half,y+10,half*2,12,0xFFFFE7AB);
@@ -881,6 +881,14 @@ public final class CombatHudOverlay {
         int cw = font.width(ch);
         gui.fill(x + size - cw - 3, y + 1, x + size - 1, y + 9, 0xCC081218);
         gui.text(font, ch, x + size - cw - 2, y + 1, slot.charges() > 0 ? WHITE : TEXT_DIM, false);
+    }
+
+    /** Read the live binding at display time. Unassigned slots remain distinct in compact lists. */
+    public static String skillCap(int slot) {
+        if (slot < 0) return Component.translatable("hud.myriad.combat.tag_passive").getString();
+        var binding = com.myriad.client.overlay.KeyHintOverlay.skills().get(slot).binding();
+        if (binding.isUnbound()) return Component.translatable("hud.myriad.combat.slot", slot + 1).getString();
+        return keyCap(Minecraft.getInstance().font, binding.getTranslatedKeyMessage(), 24);
     }
 
     static String keyCap(Font font, Component binding, int size) {

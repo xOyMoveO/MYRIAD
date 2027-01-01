@@ -1,5 +1,6 @@
 package com.myriad.client.gui.choice;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.CharacterType;
@@ -447,7 +448,7 @@ final class BattleHub {
         String name = SkillTooltipDescriptions.abilityName(skill);
         int color = active || rank > 0 ? WHITE : MUTED;
         if (compact) {
-            String slot = index == 2 ? "Q" : index == 3 ? "W" : index == 4 ? "E A" : "E B";
+            String slot = skillCap(skill.slot()) + (index < 4 ? "" : index == 4 ? "·A" : "·B");
             line(g, slot, tx, box.y() + 9, available, suggested ? JADE : GOLD);
             center(g, name, box.x() + 2, box.bottom() - 13, box.w() - 4, color);
         } else {

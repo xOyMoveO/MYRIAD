@@ -1,5 +1,6 @@
 package com.myriad.client.hud;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.character.skills.fenjue.BurningLastStandSkill;
 import com.myriad.character.skills.fenjue.EmberBurnSkill;
@@ -1100,10 +1101,10 @@ final class CombatHudRoleStatus {
             int r = ClientDataHolder.syncedCounter(ShadowClones.RETURN_R);
             var text = Component.empty();
             boolean pair = mbRecast > 0 && uaRecast > 0;
-            if (mbRecast > 0) text.append(returnText("E", e, mbRecast, pair));
+            if (mbRecast > 0) text.append(returnText(skillCap(2), e, mbRecast, pair));
             if (uaRecast > 0) {
                 if (mbRecast > 0) text.append("  ");
-                text.append(returnText("R", r, uaRecast, pair));
+                text.append(returnText(skillCap(3), r, uaRecast, pair));
             }
             rows.add(new Row(text, (e | r) != 0 ? 0xFFFF9286 : AMBER));
         }
@@ -1242,10 +1243,10 @@ final class CombatHudRoleStatus {
         // Keep YinZhe HUD to a single crisp pill row so it never clips into chat above or hotbar below.
         if (layers > 0) {
             int wMode = aim & 7;
-            String hint = wMode == 3 ? Component.translatable("hud.myriad.yinzhe.act.transfer").getString()
-                    : wMode == 4 ? Component.translatable("hud.myriad.yinzhe.act.inspect").getString()
-                    : wMode == 2 ? Component.translatable("hud.myriad.yinzhe.act.hook").getString()
-                    : wMode == 1 ? Component.translatable("hud.myriad.yinzhe.act.drain").getString() : "";
+            String hint = wMode == 3 ? Component.translatable("hud.myriad.yinzhe.act.transfer", skillCap(1)).getString()
+                    : wMode == 4 ? Component.translatable("hud.myriad.yinzhe.act.inspect", skillCap(1)).getString()
+                    : wMode == 2 ? Component.translatable("hud.myriad.yinzhe.act.hook", skillCap(1)).getString()
+                    : wMode == 1 ? Component.translatable("hud.myriad.yinzhe.act.drain", skillCap(1)).getString() : "";
             String target = layers == 15 && mother > 0
                     ? "✦15(" + secondsWithUnit(mother) + ")" + (hint.isEmpty() ? "" : " " + hint)
                     : layers + "/15" + (hint.isEmpty() ? "" : " " + hint);
