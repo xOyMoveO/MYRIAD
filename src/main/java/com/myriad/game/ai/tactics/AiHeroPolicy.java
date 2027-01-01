@@ -14,6 +14,7 @@ import com.myriad.game.ai.engine.AiReactionBuffer.TrackedEnemy;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.IntPredicate;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -83,6 +84,35 @@ abstract class AiHeroPolicy {
             if (goal == null && focus != null) goal = from.subtract(focus.lastKnownPos).add(from);
             return goal == null ? Vec3.ZERO : goal.subtract(from).multiply(1, 0, 1).normalize();
         }
+    }
+
+    static boolean firstInLine(Context c) {
+        Vec3 from = c.obs().self().pos();
+        Vec3 line = c.focus().lastKnownPos.subtract(from).multiply(1, 0, 1);
+        double length = line.length();
+        Vec3 direction = line.normalize();
+        for (var body : c.obs().visibleEnemies()) {
+            if (!body.id().equals(c.focus().id) && body.lineOfSight()
+                    && inFront(from, direction, length, body.pos())) return false;
+        }
+        for (var unit : c.obs().objectives()) {
+            if (unit.isMinion() && unit.health() > 0 && unit.faction() != c.obs().self().faction()
+                    && inFront(from, direction, length, unit.pos())) return false;
+        }
+        return true;
+    }
+
+    private static boolean inFront(Vec3 from, Vec3 direction, double length, Vec3 body) {
+        var offset = body.subtract(from);
+        double along = offset.dot(direction);
+        return along > 0 && along < length - .3 && Math.abs(offset.y) < 1.8
+                && Math.abs(offset.x * direction.z - offset.z * direction.x) < .9;
+    }
+
+    static boolean insideTarget(Context c) {
+        // Cast.target needs an entering face. Estimate the standing hitbox from released sight only.
+        var center = c.focus().lastKnownPos.add(0, .9, 0);
+        return AABB.ofSize(center, .6, 1.8, .6).inflate(.65).contains(c.obs().self().eyePos());
     }
 
     static final int BASIC = -1, CUSTOM = -2, IDLE = -3;

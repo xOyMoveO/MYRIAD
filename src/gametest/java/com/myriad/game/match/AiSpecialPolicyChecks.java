@@ -334,6 +334,7 @@ final class AiSpecialPolicyChecks {
         movingOrder(f);
         hardRelay(f);
         twinTiers(f);
+        openingLane(f);
         rescue(f);
         for (boolean alternate : new boolean[]{false, true}) {
             p = f.setup("huzuo", alternate, 4.5);
@@ -608,6 +609,24 @@ final class AiSpecialPolicyChecks {
             boolean decoy = p.position().distanceTo(from) > 2.5;
             f.check(decoy == (tier == AiDifficulty.HARD),
                     tier + " retreat uses an escape-side decoy only on hard, offset=" + p.position().subtract(from));
+        }
+    }
+
+    private static void openingLane(AiPolicyFixture f) {
+        for (boolean inside : new boolean[]{true, false}) {
+            var p = f.setup("huzuo", false, inside ? .7 : 4.5);
+            var data = PlayerDataProvider.get(p);
+            for (int slot : new int[]{2, 3, 4}) data.setCooldown(FirstGroupSkills.node("huzuo", slot).getId(), 120);
+            if (!inside) {
+                var blocker = f.target() == f.hero("chixiao") ? f.hero("hanze") : f.hero("chixiao");
+                blocker.setPos(p.position().add(2, 0, 0));
+            }
+            f.advance(1);
+            f.prime(AiDifficulty.HARD);
+            play(f, Stance.PEEL_ALLY);
+            f.check(!TwinControls.read(p).canAttack()
+                            && data.getCooldown(FirstGroupSkills.node("huzuo", 6).getId()) == 0,
+                    "Use an ordinary dart when Opening has no clear entry face, inside=" + inside);
         }
     }
 

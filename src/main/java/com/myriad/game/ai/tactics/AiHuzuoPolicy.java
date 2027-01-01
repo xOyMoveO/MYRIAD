@@ -21,7 +21,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     private static final int Q = 0, W = 1, E = 2, R = 3, SWAP = 4, HIT = 5, FOLLOW = 6;
     private static final double DART = .86 / HeroProjectileTuning.SPEED;
     private static final MoveInput CROUCH = new MoveInput(0, 0, false, false, true);
-    private long nextSkill, nextSwap, nextFollow, invitationUntil;
+    private long nextSkill, nextSwap, nextFollow, nextOpening, invitationUntil;
     private long lastQPress = -1;
     private final AiTwinOrders orders = new AiTwinOrders();
     private long lastWeiQ = -1;
@@ -39,7 +39,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     }
 
     @Override void reset() {
-        nextSkill = nextSwap = nextFollow = invitationUntil = 0;
+        nextSkill = nextSwap = nextFollow = nextOpening = invitationUntil = 0;
         lastQPress = lastWeiQ = -1;
         orders.reset();
         invited = bladeTarget = null;
@@ -173,9 +173,11 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (!skill) return null;
         if (!t.solo() && t.partner() != null && t.canUlt() && c.ready(R) && self.skillReady(R) && fight) {
             int rank = self.skillLevels()[R];
-            if (!c.ultimateB() && !self.rooted() && d <= 7 + rank - .1 && t.reserve() > .28 && c.safe(enemy.lastKnownPos)
-                    && t.partner().distanceTo(enemy.lastKnownPos) <= 14 + 2 * rank - .2 && (enemy.crowdControlled
-                    || marked || peel || d < 4 || easy)) return customShot(R, 0);
+            if (!c.ultimateB() && !self.rooted() && c.now() >= nextOpening && t.canPosition()
+                    && d <= 7 + rank - .1 && t.reserve() > .28 && c.safe(enemy.lastKnownPos)
+                    && t.partner().distanceTo(enemy.lastKnownPos) <= 14 + 2 * rank - .2
+                    && (enemy.crowdControlled || marked || peel || d < 4 || easy)
+                    && !insideTarget(c) && firstInLine(c)) return customShot(R, 0);
             if (c.ultimateB() && self.pos().distanceToSqr(t.partner()) <= 400 && d < 6
                     && (c.incoming() || self.hpRatio() < .72 || c.obs().visibleEnemies().size() > 1)) {
                 return custom(R, null);
@@ -257,6 +259,9 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     @Override boolean custom(Context c, AiActionGateway actions, int code) {
         if (code >= AiTwinOrders.PRESS) return orders.act(c, actions, code);
         boolean ok = actions.twinInput(c.player(), code == FOLLOW ? SWAP : code);
+        // The server can still reject a moved target or a blocked partner. Allow a new angle
+        // before trying the same ultimate again, without holding back the other buttons.
+        if (!ok && code == R && !c.ultimateB()) nextOpening = c.now() + 14;
         if (code == SWAP) nextSwap = c.now() + 10;
         if (ok && code == SWAP) {
             // After a body change, wait for the new HUD before interpreting Q as a second press.
