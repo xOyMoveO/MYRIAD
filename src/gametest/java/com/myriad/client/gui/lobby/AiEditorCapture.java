@@ -49,6 +49,9 @@ public final class AiEditorCapture {
         ctx.waitFor(mc -> RoomClient.snapshot()!=null && find(mc.gui.screen(),"room.myriad.create")!=null,100);
         shot("entry");
         click("room.myriad.create");
+        // A fresh profile may have no skill keys. Continue through the same guide as a player.
+        if (ctx.computeOnClient(mc -> mc.gui.screen() instanceof com.myriad.client.gui.SkillKeyScreen))
+            click("myriad.skill_keys.later");
         ctx.waitForScreen(RoomScreen.class);
         if (ctx.computeOnClient(mc->find(mc.gui.screen(),"room.myriad.participate")!=null)) click("room.myriad.participate");
         ctx.waitFor(mc -> RoomClient.member(),100);
