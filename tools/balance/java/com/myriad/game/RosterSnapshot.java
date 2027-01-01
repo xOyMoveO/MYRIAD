@@ -128,7 +128,7 @@ final class RosterSnapshot {
             var rule=source(com.myriad.character.skills.huzuo.TwinRules.class,"dart");
             result.addProperty("id","opera_twins");
             result.add("rawDamage",field(physical*.8,"hp",rule,"胡作常规首击","命中",NO_CLOCK));
-            result.add("range",field(5,"blocks",rule,"牵红直线","出手",ACTION));
+            result.add("range",field(com.myriad.character.skills.huzuo.TwinRules.DART_RANGE,"blocks",rule,"牵红直线","出手",ACTION));
             result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"双体独立","出手",ACTION));
             result.add("forms",field(TwinSkillEffects.forms(),"rule_set",rule,"双体与独演","命中",ACTION));
         } else if (role == CharacterType.QINUO) {

@@ -21,6 +21,9 @@ public final class TwinRules {
     }
 
     public static final int SOLO=300, FATIGUE=600;
+    public static final int TRICK_SHIELD_TICKS=60, ROPE_WINDOW_TICKS=70;
+    public static final double ROPE_STOP_DISTANCE=4.0, WEI_Q_DASH_RANGE=6.0;
+    public static final double DART_RANGE=5.5, BLADE_RANGE=3.3;
     public static final int WEI_ATTACK_BONUS=6, WEI_DEFENSE_BONUS=2;
     public static final double PURCHASE_HP=.68;
     public record Switch(int ticks,int cooldown,boolean close,boolean lockUltimate) {}
@@ -52,6 +55,7 @@ public final class TwinRules {
     }
     public static double duet(int rank) { return .02+.03*rank; }
     public static double speed(int rank) { return .07+.03*rank; }
+    public static double trickShield(int rank) { return .08+.02*rank; }
     public static double relay(int level,double bonus) { return 20+3*level+.65*bonus; }
     public static double q(boolean wei,int rank,double ad) { return (wei?20+.80*ad:10+.65*ad)+15*rank; }
     public static double ultimate(int rank,double bonus) { return 80+80*rank+1.5*bonus; }

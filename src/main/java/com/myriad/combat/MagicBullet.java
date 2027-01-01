@@ -29,7 +29,7 @@ import com.myriad.registry.ModAttributes;
 /**
  * 法师普攻魔法弹：手持初始武器右键发射。
  * 发射时快照法术伤害：保留零购买基线，额外法强按角色系数成长（寒泽 60%，其余 50%）。
- * 射程 15 格、飞行速度 39 格/秒，
+ * 射程 12 格、飞行速度 39 格/秒，
  * 发射间隔 = 1 / 攻速 秒（攻速 1.0 → 每秒 1 发，攻速 0.5 → 每 2 秒 1 发）。
  * 每个法师角色的魔法弹特效不同：墨尘 = 黑白粒子螺旋向前。
  */
@@ -39,7 +39,7 @@ public final class MagicBullet {
 
     public static double speedBlocksPerActionTick() { return SPEED; }
     /** 射程（格） */
-    public static final double MAX_RANGE = 15.0;
+    public static final double MAX_RANGE = 12.0;
     /** 命中判定半径（格） */
     private static final double BASE_HIT_RADIUS = 1.05;
     private static final double HIT_RADIUS = BASE_HIT_RADIUS * HeroProjectileTuning.ENTITY_PADDING;

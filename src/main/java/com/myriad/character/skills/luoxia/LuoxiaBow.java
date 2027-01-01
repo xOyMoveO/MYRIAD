@@ -30,7 +30,7 @@ public final class LuoxiaBow {
     public static final int PRESS = -120, RELEASE = -121, CANCEL = -122;
     public static final float NORMAL_DAMAGE_MULTIPLIER = .30f;
     public static final int NORMAL_WORK = 11;
-    public static final double NORMAL_RANGE = 18;
+    public static final double NORMAL_RANGE = 15;
     public static final double NORMAL_ARROW_SPEED = 2.25;
     public static final double FULL_DRAW_ARROW_SPEED = 3.25;
     public static final double BASIC_MAGNETISM_DEGREES = 3.0;

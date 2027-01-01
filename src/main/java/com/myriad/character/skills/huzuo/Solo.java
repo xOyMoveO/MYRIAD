@@ -65,7 +65,7 @@ public final class Solo {
             deadline=now+TwinRules.SOLO;
             s.sequence=TwinState.newEpoch();
             s.disguise=s.arrival=s.lineUntil=s.busy=s.rollUntil=0;
-            if (s.wei) s.ropeUntil=0; else s.leap=0;
+            if (s.wei) s.ropeUntil=0;
             s.chain.enhanced=false;
             s.chain.count=0;
             s.company.cancelSwaps();

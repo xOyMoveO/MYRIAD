@@ -170,8 +170,9 @@ public final class JieArtsChecks {
             h.assertTrue(asMod!=null && Math.abs(asMod.amount()-0.45)<1e-6,
                     "RiftBarrier rank 7 grants +45% attack speed (15% + 5%/rank)");
         }
+        if(i==3 && tick==38)h.assertTrue(!target.isAlive() || target.getHealth()<=0,"FoldHeavens 0.3s faster windup kills target by tick 38, hp="+target.getHealth());
         if(i==3 && tick==44)h.assertTrue(!target.isAlive() || target.getHealth()<=0,"E wave and R resonance kill stationary target, hp="+target.getHealth());
-        if(i==4 && tick==99)loss(h,lane,409.44);
+        if(i==4 && tick==99)loss(h,lane,493.44);
         if(i==5 && tick==22) {
             loss(h,lane,207.6);
             h.assertTrue(!JieState.outside(p) && d.getBuff("jie_crescent")>0,"E departure rewards on return");

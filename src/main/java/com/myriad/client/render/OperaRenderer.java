@@ -66,6 +66,9 @@ public final class OperaRenderer extends EntityRenderer<ActorEntity, OperaRender
 
         s.wei = costume.wei();
         s.friendly = costume.friendlyPaper();
+        if (mc.player != null && entity.ownerId() == mc.player.getId() && !s.friendly) {
+            s.outlineColor = s.wei ? 0xFF64F4FF : 0xFFFFB64A;
+        }
         s.yaw = entity.getYRot(partial);
         float age = entity.tickCount + partial;
         s.age = age;

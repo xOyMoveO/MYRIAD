@@ -224,10 +224,10 @@ final class SkillEffects {
                 values.put("cooldown_ticks", skill.definition().cooldowns());
                 switch (skill.index()) {
                     case 0 -> { values.put("kill_refund", .90); values.put("mana_refund", .10); values.put("threshold", .35); }
-                    case 1 -> { values.put("radius", 2.8); values.put("true_hp_per_second", .01); values.put("pulses", 3); }
-                    case 2 -> { values.put("range", 4.5); values.put("tip", 1.2); }
+                    case 1 -> { values.put("radius", 3.5); values.put("duration_ticks", 50); values.put("true_hp_per_second", new double[]{.01,.017,.024,.031,.038}); values.put("pulses", 3); }
+                    case 2 -> { values.put("range", 6.5); values.put("pull_to", 3.5); values.put("tip", 1.2); }
                     case 3 -> { values.put("duration_ticks", new int[]{80,110,140,170,200}); values.put("exit_ticks", 8); }
-                    case 4 -> { values.put("execute", new double[]{.05,.055,.06,.065,.07,.075,.08}); values.put("distance", 3); }
+                    case 4 -> { values.put("execute", new double[]{.05,.055,.06,.065,.07,.075,.08}); values.put("distance", 7); }
                     case 5 -> { values.put("duration_ticks", 100); values.put("wave_range", 11); values.put("wave_width", 2.8); }
                     case 6 -> { values.put("isolation_ticks", new int[]{80,100,120}); values.put("radius",10); }
                     case 7 -> { values.put("reach", 9); values.put("pull",4); values.put("strike_width",3); }

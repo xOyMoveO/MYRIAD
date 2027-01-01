@@ -8,6 +8,7 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.skills.qingluo.BorrowedLife;
 import com.myriad.combat.DamageCalc;
+import com.myriad.game.lane.LaneMinionEntity;
 import com.myriad.game.training.TrainingMode;
 import com.myriad.player.PlayerDataProvider;
 import java.util.HashSet;
@@ -18,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 final class MoonHunt extends JieRework.Art {
+    static final double DASH_DISTANCE = 7.0;
     static final AbilityDamageFormula CUT = AbilityDamageFormula.bonusPhysical(180, 60, .5f).segment("skill.myriad.damage.jie_cut",1);
     static final AbilityDamageFormula TEAR = AbilityDamageFormula.bonusPhysical(90, 36, .25f).segment("skill.myriad.damage.jie_tear",1);
     MoonHunt(Definition def) { super(def); }
@@ -100,34 +102,49 @@ final class MoonHunt extends JieRework.Art {
             if (step != 1 && step != 2 || c.now() < ready || c.now() > until) return;
             Vec3 from = c.player.position();
             boolean dash = step == 1;
-            Vec3 end = dash && c.data.getBuff("g1_root") <= 0 ? destination() : from;
+            Vec3 end = dash && c.data.getBuff("g1_root") <= 0 ? destination(true) : from;
             var look = c.forward(1);
             double yaw = (Math.toDegrees(Math.atan2(-look.x, look.z)) + 360) % 360;
             JieState.preview(c, from, end, dash ? 3.2 : 3.8, yaw);
         }
 
         private void stepThrough() {
-            var end = destination();
+            var end = destination(false);
             c.player.teleportTo(end.x, end.y, end.z);
         }
 
-        private Vec3 destination() {
+        private Vec3 destination(boolean preview) {
             var p = c.player;
-            Vec3 from = p.position(), dir = JieCombat.input(c), before = from, end = from.add(dir.scale(3));
-            double solid = 0;
-            boolean crossed = false;
-            for (int i=1; i<=60; i++) {
-                var at = from.add(dir.scale(i / 20.0));
-                if (!SolitarySky.inside(p, at) || RiftWalk.forbidden(p, at)) { end = before; break; }
-                if (!RiftWalk.legal(p, at)) crossed = true;
-                if (!crossed) before = at;
-                // Measure the wall itself, excluding the player width on either side.
-                var column = new net.minecraft.world.phys.AABB(at.x-.001,at.y+.01,at.z-.001,
-                        at.x+.001,at.y+p.getBbHeight()-.01,at.z+.001);
-                if (p.level().getBlockCollisions(p,column).iterator().hasNext()) solid += .05;
+            Vec3 from = p.position(), dir = JieCombat.input(c);
+            double maxDist = DASH_DISTANCE;
+            for (var t : c.enemies(from.add(dir.scale(DASH_DISTANCE * .5)), DASH_DISTANCE * .5 + 2.0)) {
+                if (t instanceof LaneMinionEntity || JieState.hiddenFromLock(t)) continue;
+                if (preview && !c.canAcquire(t)) continue;
+                if (Math.abs(t.getY() - from.y) > 1.8) continue;
+                Vec3 rel = t.position().subtract(from).multiply(1, 0, 1);
+                double proj = rel.dot(dir);
+                if (proj <= .05 || proj > DASH_DISTANCE + t.getBbWidth() * .5) continue;
+                double lat = Math.abs(rel.x * -dir.z + rel.z * dir.x);
+                if (lat > (p.getBbWidth() + t.getBbWidth()) * .5 + .45) continue;
+                double standoff = Math.max(.9, (p.getBbWidth() + t.getBbWidth()) * .5 + .3);
+                maxDist = Math.min(maxDist, Math.max(0.0, proj - standoff));
             }
-            if (solid > 2.051 || !RiftWalk.legal(p, end)) end = before;
-            return end;
+            Vec3 lastLegal = from;
+            double solid = 0;
+            int steps = (int) Math.round(maxDist * 20.0);
+            for (int i = 1; i <= steps; i++) {
+                var at = from.add(dir.scale(i / 20.0));
+                if (!SolitarySky.inside(p, at) || RiftWalk.forbidden(p, at)) break;
+                // Measure the wall itself, excluding the player width on either side.
+                var column = new net.minecraft.world.phys.AABB(at.x - .001, at.y + .01, at.z - .001,
+                        at.x + .001, at.y + p.getBbHeight() - .01, at.z + .001);
+                if (p.level().getBlockCollisions(p, column).iterator().hasNext()) {
+                    solid += .05;
+                    if (solid > 2.051) break;
+                }
+                if (RiftWalk.legal(p, at)) lastLegal = at;
+            }
+            return lastLegal;
         }
 
         void resolve(JieState state, boolean strike) {

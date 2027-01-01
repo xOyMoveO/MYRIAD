@@ -4,6 +4,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
@@ -36,7 +37,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
 
     @Override double basicRange(Context c) {
         var t = TwinControls.read(c.player());
-        return t != null && t.wei() ? 3.15 : 5;
+        return t != null && t.wei() ? TwinRules.BLADE_RANGE : TwinRules.DART_RANGE;
     }
 
     @Override void reset() {
@@ -158,7 +159,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             if (duel != null) return duel;
         }
         // The farm selector accounts for the outer surface of large camps and structures.
-        if (t.canAttack() && (c.farm() != null || c.distance() <= (t.wei() ? 3.15 : 5))) {
+        if (t.canAttack() && (c.farm() != null || c.distance() <= (t.wei() ? TwinRules.BLADE_RANGE : TwinRules.DART_RANGE))) {
             return customShot(HIT, t.wei() ? 0 : DART);
         }
         if (follow && c.enemy() && !threat && self.pos().distanceToSqr(t.partner()) > 25) return follow(c);
@@ -186,17 +187,17 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         boolean fight = c.commit() || peel;
         double d = c.distance();
         // The recast icon is target-dependent. Never reuse it across a swap or a newer Q press.
-        boolean second = c.obs().tick() > lastQPress && !self.skillReady(Q) && !self.rooted()
-                && c.obs().ownerHints().twinQ() == (t.wei() ? TwinQ.LEAP : TwinQ.PULL);
-        if (!t.wei() && second && enemy.id.equals(invited)) invitationUntil = c.now() + 45;
+        boolean second = !t.wei() && c.obs().tick() > lastQPress && !self.skillReady(Q) && !self.rooted()
+                && c.obs().ownerHints().twinQ() == TwinQ.PULL;
+        if (!t.wei() && second && enemy.id.equals(invited)) invitationUntil = c.now() + 70;
         boolean marked = enemy.id.equals(invited) && invitationUntil > c.now();
         Vec3 toward = enemy.lastKnownPos.subtract(self.pos()).multiply(1, 0, 1).normalize();
         if (!t.wei() && skill) {
             if (c.ready(Q) && d < 10.7) return customShot(Q, 1.2);
-            if (second && marked && fight && d > 3.2) return custom(Q, null);
+            if (second && marked && fight && d > 4.1) return custom(Q, null);
         }
-        if (!t.wei() && swap && fight && t.reserve() > .48 && t.partner().distanceTo(enemy.lastKnownPos) < 5.7
-                && (marked && !second || d < 3.2 && !t.canAttack()) && c.safe(t.partner())) {
+        if (!t.wei() && swap && fight && t.reserve() > .48 && t.partner().distanceTo(enemy.lastKnownPos) < 6.2
+                && (marked && (!second || d <= 4.1) || d < 3.2 && !t.canAttack()) && c.safe(t.partner())) {
             return custom(SWAP, null).move(MoveInput.NONE);
         }
         if (t.wei() && marked && t.arriving() && fight && d < 5 && t.canAttack()
@@ -213,9 +214,8 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         }
         if (t.wei()) {
             if (t.canAttack() && d < 3 && (t.third() || t.veiled())) return customShot(HIT, 0);
-            double dash = second ? 3 : 4;
-            if (fight && d <= dash + .25 && (c.ready(Q) || second) && !self.rooted()
-                    && c.safe(self.pos().add(toward.scale(dash)))) return customShot(Q, 0);
+            if (fight && d <= TwinRules.WEI_Q_DASH_RANGE + .25 && c.ready(Q) && !self.rooted()
+                    && c.safe(self.pos().add(toward.scale(TwinRules.WEI_Q_DASH_RANGE)))) return customShot(Q, 0);
             if (fight && c.ready(W) && d > 3.4 && d < 7 && !t.veiled()) return custom(W, null);
             if (!c.majorB() && fight && c.ready(E) && !self.rooted() && d > 5 && d < 7.6
                     && !easy && t.bridgeEnd() == null && c.safe(self.pos().add(toward.scale(5)))) return customShot(E, 0);

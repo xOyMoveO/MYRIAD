@@ -339,6 +339,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(!isAlive()||!LIFETIME.alive(generation, recipe, level.getGameTime()))return;
         var mc=Minecraft.getInstance();if(mc.player==null)return;
         if (AbilityVisualLifetime.selecting(recipe) && ClientDataHolder.placementType() != 100 + recipe.variant()) return;
+        if (recipe.theme() == 16 && recipe.variant() == 0 && recipe.kind() == AbilityVfxGeometry.SEAL
+                && recipe.personal() && !com.myriad.client.state.JieHearing.active()) return;
         if (!visibleToObserver(level, recipe, mc.player.getId())) return;
         // The local bow's serving already signals a full draw. Keep the remote/world flash for other cameras.
         if (recipe.theme() == 14 && mc.player != null
@@ -693,8 +695,12 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                     return true;
                 });
             } else if(incoming.recipe.personal()&&incoming.recipe.kind()!=AbilityVfxGeometry.CANCEL)
-                particles.removeIf(old->{boolean same=old.recipe.personal()&&!AbilityVisualLifetime.selecting(old.recipe)&&old.recipe.owner()==incoming.recipe.owner()
+                particles.removeIf(old->{
+                    boolean boneRipple = incoming.recipe.theme()==16 && incoming.recipe.variant()==0
+                            && incoming.recipe.kind()==AbilityVfxGeometry.SEAL;
+                    boolean same=old.recipe.personal()&&!AbilityVisualLifetime.selecting(old.recipe)&&old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.variant()==incoming.recipe.variant()
+                        &&(!boneRipple || old.recipe.instance()==incoming.recipe.instance())
                         &&(old.recipe.kind()==incoming.recipe.kind()
                         ||((old.recipe.kind()==AbilityVfxGeometry.RETICLE||old.recipe.kind()==AbilityVfxGeometry.INVALID)
                         &&(incoming.recipe.kind()==AbilityVfxGeometry.RETICLE||incoming.recipe.kind()==AbilityVfxGeometry.INVALID)));

@@ -252,27 +252,44 @@ final class AiSpecialPolicyChecks {
     }
 
     private static void twins(AiPolicyFixture f) {
-        var p = f.setup("huzuo", false, 3.9);
+        var p = f.setup("huzuo", false, 6.2);
         f.advance(1);
         f.prime();
         var t = TwinControls.read(p);
         play(f, Stance.PEEL_ALLY);
-        f.advance(9);
+        f.advance(10);
         f.check(t.secondQ(), "Hu Zuo creates a live pull window");
         f.check(f.memory().latestAvailable().ownerHints().twinQ() == TwinQ.NONE
                         && f.think(Stance.PEEL_ALLY).aimPoint() != null,
                 "Hu Zuo cannot read the live pull window through the delayed frame");
-        f.advance(7);
+        // Confirm the 3.5 s (70-tick) window stays alive past the old 1.5 s (30-tick) window.
+        f.advance(35);
+        f.check(t.secondQ(), "Hu Zuo pull window persists past 1.5 s under the 3.5 s duration");
         play(f, Stance.PEEL_ALLY);
         f.check(!t.secondQ(), "Hu Zuo spends the pull before relaying");
         // Wait for the four-tick pull and this seat's delayed observation of its endpoint.
         f.advance(14);
-        f.check(f.target().distanceTo(p) < 3 && t.canSwap(), "The pull closes the gap to a live partner");
+        double pulled = f.target().position().subtract(p.position()).horizontalDistance();
+        f.check(Math.abs(pulled - TwinRules.ROPE_STOP_DISTANCE) < .35 && t.canSwap(),
+                "The pull drags the enemy to 4 blocks in front of Hu Zuo, distance=" + pulled);
         play(f, Stance.ENGAGE);
         f.advance(4);
         f.check(t.wei() && t.arriving(), "Short F swaps control to nearby Hu Wei. Partner " + t.partner()
                 + ", focus " + f.memory().trackedEnemy(f.target().getUUID()).lastKnownPos
                 + ", casting " + AbilityRuntime.preparingSkill(p) + ", free " + t.free());
+        // Hu Wei at ~6 blocks uses the 6-block Q lunge, relays the laugh mark, and refreshes Q cooldown.
+        var qId = FirstGroupSkills.node("huzuo", 2).getId();
+        PlayerDataProvider.get(p).setCooldown(FirstGroupSkills.node("huzuo", 6).getId(), 200);
+        float hpBeforeQ = f.target().getHealth();
+        play(f, Stance.ENGAGE);
+        f.drive(12);
+        f.check(f.target().getHealth() < hpBeforeQ
+                        && PlayerDataProvider.get(p).getCooldown(qId) == 0
+                        && !t.secondQ() && f.target().distanceTo(p) < 3,
+                "Hu Wei 6-block Q relays and immediately refreshes Q cooldown without a follow-up recast, cd="
+                        + PlayerDataProvider.get(p).getCooldown(qId) + " dist=" + f.target().distanceTo(p)
+                        + " dmg=" + (hpBeforeQ - f.target().getHealth()));
+        f.prime();
         play(f, Stance.ENGAGE);
         f.check(!t.canAttack() && !AiActionGateway.INSTANCE.twinInput(p, 5),
                 "Arrival strike consumes the correct body's attack clock exactly once");
@@ -286,6 +303,20 @@ final class AiSpecialPolicyChecks {
         play(f, Stance.RETREAT);
         f.check(t.following() && t.wei(), "Shift+F resumes following without another body exchange");
         f.drive(1);
+
+        // Enemy already within 4 blocks is not moved by Hu Zuo Q2 recast.
+        p = f.setup("huzuo", false, 3.0);
+        f.advance(1);
+        f.prime();
+        t = TwinControls.read(p);
+        var beforeClosePull = f.target().position();
+        play(f, Stance.PEEL_ALLY);
+        f.advance(8);
+        f.check(t.secondQ(), "Close Hu Zuo Q still opens the rope window");
+        AiActionGateway.INSTANCE.twinInput(p, 0);
+        f.advance(6);
+        f.check(!t.secondQ() && f.target().position().distanceTo(beforeClosePull) < .01,
+                "Pulling a target already within 4 blocks does not push or move them");
 
         p = f.setup("huzuo", true, 4.5);
         f.advance(1);

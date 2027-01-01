@@ -78,8 +78,8 @@ final class TwinAttack {
         if (!s.wei || s.data.getBuff("g1_stun")>0) return;
         var c=s.context(3);
         var from=s.p.getEyePosition();
-        var path=ProjectileBasicAttack.clip(s.p,from,from.add(s.p.getLookAngle().scale(3)));
-        var hit=ProjectileBasicAttack.firstAssistedHit(path,path.candidates(.45,t->true),.45,3);
+        var path=ProjectileBasicAttack.clip(s.p,from,from.add(s.p.getLookAngle().scale(TwinRules.BLADE_RANGE)));
+        var hit=ProjectileBasicAttack.firstAssistedHit(path,path.candidates(.45,t->true),.45,TwinRules.BLADE_RANGE);
         if (hit==null) return;
         if (!dashed) present(wei);
         AbilityVisuals.emit(c,AbilityVfxGeometry.ARC,from,hit.point(),.66,third?125:80,8,false);
@@ -124,7 +124,7 @@ final class TwinAttack {
         Vec3 at=s.p.getEyePosition(),dir=s.p.getLookAngle();
         final Set<UUID> seen=new HashSet<>();
         boolean back,dead,marked,advanced;
-        double left=5;
+        double left=TwinRules.DART_RANGE;
         Dart(boolean third) {
             this.third=third;
             AbilityRuntime.registerProjectile(id,s.p,s.level,at,()->dead=true);

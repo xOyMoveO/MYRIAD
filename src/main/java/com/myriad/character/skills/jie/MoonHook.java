@@ -135,20 +135,21 @@ final class MoonHook extends JieRework.Art {
             return;
         }
 
-        if (distance <= 2.5) return;
+        if (distance <= 3.5) return;
         if (t instanceof ServerPlayer target) {
             var data = PlayerDataProvider.get(target);
             if (data.getBuff("g1_unstoppable") > 0 || data.getBuff("g1_control_immune") > 0) return;
         }
         if (!KnockbackBuffer.allow(t)) return;
         var room = SolitarySky.layer(p);
-        var step = delta.normalize().scale(Math.min(1.5, distance - 2.5) / 4);
+        var step = delta.normalize().scale((distance - 3.5) / 4);
         c.repeat(4, 1, tick -> {
-            if (SolitarySky.layer(p) != room || !t.isAlive() || !c.enemy(t)
-                    || !SolitarySky.inside(t, t.position().add(step))) return;
-            var next = t.position().add(step);
-            if (t.level().noCollision(t, t.getBoundingBox().move(step)))
-                t.teleportTo(next.x, next.y, next.z);
+            if (SolitarySky.layer(p) != room || !t.isAlive() || !c.enemy(t)) return;
+            int pieces = Math.max(1, (int) Math.ceil(step.length() * 5));
+            Vec3 sub = step.scale(1.0 / pieces);
+            for (int i = 0; i < pieces; i++) {
+                if (!JieCombat.move(t, sub)) break;
+            }
         });
     }
 
