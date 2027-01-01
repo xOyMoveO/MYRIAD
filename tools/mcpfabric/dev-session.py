@@ -1176,7 +1176,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_scene = sub.add_parser("capture-scene", help="Record a two-client scenario in outputs/scenes")
     selector = p_scene.add_mutually_exclusive_group(required=True)
-    selector.add_argument("preset", nargs="?", help="chixiao-q, chixiao-wave, chixiao-locked or lingyuan-fusion")
+    selector.add_argument("preset", nargs="?", help="keheng-q, keheng-time, chixiao-q, chixiao-wave, chixiao-locked or lingyuan-fusion")
     selector.add_argument("--file", type=Path, help="Short JSON preset configuration")
     p_scene.add_argument("--case", help="Run one case only, e.g. blocked")
     p_scene.add_argument("--performance", action="store_true", help="Separate frame time sampling, no PNG/MP4")

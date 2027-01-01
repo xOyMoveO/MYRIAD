@@ -33,6 +33,16 @@ public final class KehengVfx {
     public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==FLIGHT||p.kind()==BEAM&&p.angle()!=BASIC||p.kind()==CHARGE&&p.angle()==NEEDLE_TIP);}
     public static int modelFaces(boolean low){return Mesh.MODELS.faces(low?"needle_lod":"needle");}
     public static int modelParts(boolean low){return Mesh.MODELS.parts(low?"needle_lod":"needle");}
+    /** A caster standing still shares the echo's head position. Fade the body in camera space
+     * without suppressing the sector, cuts, ground warning or the illusion on another camera. */
+    public static float silhouetteOpacity(AbilityVfxPayload p, Vec3 eye) {
+        if (p.theme() != THEME || p.kind() != TRAIL || p.angle() < 85 || p.angle() > 90) return 1;
+        var offset = eye.subtract(p.from());
+        double height = Math.clamp(offset.y, 0, 2);
+        double distance = offset.subtract(0, height, 0).length();
+        return (float) Math.clamp((distance - .55) / .65, 0, 1);
+    }
+
     public static AABB bounds(AbilityVfxPayload p){
         double extent=p.kind()==FLIGHT?1.02*RosterVfxTuning.PROJECTILE_SCALE:p.radius()+.6;
         // Frustum bounds include the full rotating sprite canvas, including its transparent corners.
