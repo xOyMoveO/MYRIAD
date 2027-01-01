@@ -23,6 +23,19 @@ import net.minecraft.world.phys.Vec3;
 public final class TwinChecks {
     private TwinChecks() {}
 
+    /** Read-only scorekeeping for the match fixture. Each victim's lockout exceeds the sample interval. */
+    public static int newRelays(ServerPlayer player, Map<Object, Long> sampled) {
+        var s = TwinState.ACTIVE.get(player.getUUID());
+        if (s == null) return 0;
+        int count = 0;
+        for (var mark : s.chain.marks.values()) {
+            if (mark.last < 0 || sampled.getOrDefault(mark, -1L) == mark.last) continue;
+            sampled.put(mark, mark.last);
+            count++;
+        }
+        return count;
+    }
+
     /** Drive the active body through the same generation and serial checks as a client. */
     public static boolean pressureInput(ServerPlayer player, int key) {
         var state = TwinState.of(player);

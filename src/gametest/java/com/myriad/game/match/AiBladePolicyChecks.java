@@ -198,6 +198,7 @@ final class AiBladePolicyChecks {
     private static void crescent(AiPolicyFixture f) {
         var p = f.setup("jie", false, 6);
         var start = p.position();
+        f.target().setYRot(-90); // Behind the pulled target is exactly two blocks from the caster.
         f.prime();
         play(f, Stance.POKE);
         f.advance(10);
@@ -206,8 +207,12 @@ final class AiBladePolicyChecks {
                 "Jie hooks without blinking in poke stance");
         f.advance(2);
         play(f, Stance.ENGAGE);
-        f.check(PlayerDataProvider.get(p).getBuff("jie_hook_recast") == 0 && p.position().distanceTo(start) > 2,
-                "Jie commits the marked backstab");
+        var back = f.target().position().subtract(Vec3.directionFromRotation(0, f.target().getYRot()).scale(1.5));
+        f.check(PlayerDataProvider.get(p).getBuff("jie_hook_recast") == 0
+                        && Math.abs(f.target().position().distanceTo(start) - 3.5) < .05
+                        && p.position().distanceTo(back) < .05,
+                "Jie commits the marked backstab after a 3.5-block pull: actor=" + p.position().subtract(start)
+                        + " expected=" + back.subtract(start) + " hook=" + PlayerDataProvider.get(p).getBuff("jie_hook_recast"));
         f.advance(8);
         play(f, Stance.RETREAT);
         f.advance(14);

@@ -219,16 +219,35 @@ public final class AiFullMatchChecks {
         private UUID owner;
         private int paired, near, assigned, arrived, swaps;
         private boolean tracking, wei, moving;
+        private final java.util.Map<Object,Long> sampled = new java.util.IdentityHashMap<>();
+        private int relays, visible, marked, ready, inReach;
 
         void sample(com.myriad.game.ai.AiHeroPlayer ai) {
             if (owner != null && !owner.equals(ai.getUUID())) return;
             var t = TwinControls.read(ai);
+            if (t != null) {
+                relays += com.myriad.character.skills.huzuo.TwinChecks.newRelays(ai, sampled);
+            }
             if (t == null || t.solo() || t.partner() == null || !ai.isAlive()) {
                 tracking = moving = false;
                 return;
             }
             owner = ai.getUUID();
             ++paired;
+            if (AiMatchRuntime.controller(owner) instanceof com.myriad.game.ai.engine.AiTacticalBrain brain) {
+                var intent = brain.lastMicroDecision();
+                var enemy = intent == null ? null : brain.reactionBuffer().trackedEnemy(intent.focusEnemyId());
+                if (enemy != null && enemy.isCurrentlyVisible() && enemy.hasLineOfSight) {
+                    ++visible;
+                    if (t.prompts().markTicks() > 0) {
+                        ++marked;
+                        if (t.canSwap() && ai.onGround()) {
+                            ++ready;
+                            if (t.partner().distanceTo(enemy.lastKnownPos) <= (t.wei() ? 5.5 : 6)) ++inReach;
+                        }
+                    }
+                }
+            }
             if (ai.position().distanceToSqr(t.partner()) <= 100) ++near;
             if (tracking && wei != t.wei()) ++swaps;
             if (!moving && t.positioning()) ++assigned;
@@ -239,6 +258,8 @@ public final class AiFullMatchChecks {
         }
 
         void report() {
+            if (paired > 0) Myriad.LOGGER.info("[twin-contact] relays={} focusTicks={} markTicks={} readyTicks={} inReachTicks={}",
+                    relays, visible, marked, ready, inReach);
             if (paired > 0) Myriad.LOGGER.info("[twin-travel] pairedTicks={} nearTicks={} orders={} arrivals={} swaps={}",
                     paired, near, assigned, arrived, swaps);
         }
