@@ -29,6 +29,17 @@ public final class Inversion implements RealmScene {
     private final Map<UUID, Hint> hints = new HashMap<>();
     private final Set<UUID> forced = new HashSet<>();
     private Site site;
+    private CarrierDeck tread;
+
+    // The ceiling remains the contact surface. The tread has no independent client collision.
+    private Vec3 tread(long time) {
+        long phase=Math.floorMod(time-OPEN,120);
+        return site.center().add(3-Math.abs(60-phase)*.1, HEIGHT, site.cherry()?-2:2);
+    }
+    private static boolean running(long time) {
+        return time>=OPEN && time<RETURN && (time<FLIP || time>=FLIP+100);
+    }
+
     private long tick = -1, started, expires, armed, ends;
     private int stage, core;
     private UUID channel;
@@ -140,6 +151,10 @@ public final class Inversion implements RealmScene {
         return point(m, "mirror", goal, 0, false);
     }
 
+    @Override public Direction localUp(net.minecraft.server.level.ServerPlayer viewer) {
+        return up(viewer.getUUID());
+    }
+
     @Override public Hint hint(Member m) { return hints.get(m.id()); }
 
     @Override public void tick(Frame frame) {
@@ -152,6 +167,11 @@ public final class Inversion implements RealmScene {
         var live = new HashSet<UUID>();
         var actions = new ArrayList<Attempt>();
         if (power != null && tick >= ends) clearField();
+        if (running(tick)) {
+            if (tread==null) tread=new CarrierDeck(site);
+            tread.mark("inverted",tread(tick).add(0,-.065,0),
+                    net.minecraft.world.item.Items.GOLD_BLOCK,2.5f,.11f,1.8f);
+        } else if (tread!=null) tread.remove("inverted");
         for (var m : frame.members()) {
             if (!live.add(m.id())) continue;
             var seat = seats.computeIfAbsent(m.id(), id -> new InversionGravity(site));
@@ -159,6 +179,8 @@ public final class Inversion implements RealmScene {
                 if (last < RETURN && tick >= RETURN) seat.cross(m.player(), UP, RETURN);
                 else if (last < FLIP && tick >= FLIP) seat.cross(m.player(), DOWN, FLIP);
             }
+            if (last+1==tick && running(last) && running(tick) && seat.inside(m.player()) && !m.player().isPassenger())
+                seat.carry(m.player(),tread(last),tread(tick));
             seat.update(m, tick);
             if (!frame.pressed(m) || !seat.inside(m.player())) continue;
             var choice = guide(m);
@@ -244,9 +266,15 @@ public final class Inversion implements RealmScene {
         power = null;
     }
 
+    @Override public void disconnect(net.minecraft.server.level.ServerPlayer player) {
+        var seat=seats.get(player.getUUID());
+        if (seat!=null) seat.disconnect(player);
+    }
+
     @Override public void close(Site owner) {
         if (site != null && !site.equals(owner)) return;
         closed = true;
+        if (tread!=null) tread.clear();
         seats.values().forEach(InversionGravity::release);
         seats.clear();
         hints.clear();

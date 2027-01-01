@@ -62,19 +62,22 @@ final class RealmSeatChecks {
     }
 
     static void run(ArenaFixtureChecks.Suite s,boolean cherry) throws Exception {
-        new RealmSeatChecks(s).exercise(cherry,false);
+        new RealmSeatChecks(s).exercise(cherry,"machinecity");
     }
 
     static void passage(ArenaFixtureChecks.Suite s,boolean cherry) throws Exception {
-        new RealmSeatChecks(s).exercise(cherry,true);
+        new RealmSeatChecks(s).exercise(cherry,"gatestation");
     }
 
-    private void exercise(boolean cherry,boolean hall) throws Exception {
+    static void gravity(ArenaFixtureChecks.Suite s,boolean cherry) throws Exception {
+        new RealmSeatChecks(s).exercise(cherry,"inversion");
+    }
+
+    private void exercise(boolean cherry,String key) throws Exception {
         var level=s.server.overworld();
         var gm=GameManager.get();
         var saved=s.onSend;
         var site=TrialGround.site(level,UUID.randomUUID(),cherry,false,562);
-        String key=hall ? "gatestation" : "machinecity";
         var scene=RealmMatchTrial.scene(key);
         var ground=new TrialGround(s.world,site,scene);
         boolean installed=false;
@@ -113,7 +116,8 @@ final class RealmSeatChecks {
             trial=new RealmTrial(key,scene,site,4200,gm.trialSeats());
             gm.attachRealmTrial(trial);
             now=4199;
-            if (hall) visit(site);
+            if (scene instanceof com.myriad.game.realm.worlds.Inversion gravity) faces(site,gravity);
+            else if (key.equals("gatestation")) visit(site);
             else ride(site,(MachineCity)scene);
         } finally {
             gm.attachRealmTrial(null);
@@ -127,6 +131,55 @@ final class RealmSeatChecks {
                 ground.releaseAfterSave();
             }
         }
+    }
+
+    private void faces(RealmScene.Site site,com.myriad.game.realm.worlds.Inversion scene) {
+        var all=new ArrayList<ServerPlayer>(s.players);
+        all.addAll(AiMatchRuntime.aiPlayers());
+        s.check(all.size()==6,"gravity participants");
+        var c=site.center();
+        var start=List.of(c.add(1,0,0),c.add(0,0,3),c.add(0,0,-3),c.add(-2,0,0),
+                c.add(3,0,1),c.add(-3,0,-1));
+        var axes=List.of(net.minecraft.core.Direction.DOWN,net.minecraft.core.Direction.EAST,
+                net.minecraft.core.Direction.WEST,net.minecraft.core.Direction.UP,
+                net.minecraft.core.Direction.NORTH,net.minecraft.core.Direction.SOUTH);
+        var participants=new ArrayList<RealmScene.Member>();
+        var pressed=new java.util.HashSet<UUID>();
+        for(int i=0;i<6;i++) {
+            var p=all.get(i);
+            // Embedded connections may arrive suspended by the arena fixture. Leave the
+            // ground control suspended and verify the original flag survives on each seat.
+            p.setNoGravity(i==3 || i==4);
+            place(p,start.get(i));
+            p.setYRot(switch(axes.get(i)) { case EAST -> 90; case WEST -> -90; case SOUTH -> 180; default -> 0; });
+            p.setXRot(i==0?-90:0);
+            p.setLastClientInput(net.minecraft.world.entity.player.Input.EMPTY);
+            participants.add(new RealmScene.Member(p,i<3,true,false));
+            if (i!=3) pressed.add(p.getUUID());
+        }
+        scene.tick(new RealmScene.Frame(site,0,participants,pressed));
+        for(int tick=12;tick<=32;tick++) {
+            scene.tick(new RealmScene.Frame(site,tick,participants,java.util.Set.of()));
+            for(int i=0;i<6;i++) {
+                var p=all.get(i);
+                s.check(scene.localUp(p)==axes.get(i) && p.level().noCollision(p,p.getBoundingBox())
+                        && p.isNoGravity(),"simultaneous support "+axes.get(i)+" at "+tick+" "+p.position()
+                        +" up="+scene.localUp(p)+" noGravity="+p.isNoGravity()+" contacts="
+                        +p.level().getEntities(p,p.getBoundingBox()).stream().map(e->e.getType().toString()).toList());
+            }
+        }
+        var a=all.getFirst();
+        var b=all.get(3);
+        s.check(a.hasLineOfSight(b) && b.hasLineOfSight(a) && com.myriad.combat.SkillTargets.enemy(a,b)
+                && com.myriad.combat.SkillTargets.enemy(b,a),"opposed faces see one another");
+        float first=a.getHealth(),second=b.getHealth();
+        com.myriad.combat.DamageCalc.dealSkillDamage(a,b,50,com.myriad.combat.DamageCalc.Kind.MAGIC,2);
+        com.myriad.combat.DamageCalc.dealSkillDamage(b,a,50,com.myriad.combat.DamageCalc.Kind.PHYSICAL,2);
+        s.check(a.getHealth()<first && b.getHealth()<second && scene.localUp(a)==axes.getFirst()
+                && b.isNoGravity(),"cross-face exchange "+a.getHealth()+"/"+first+" "+b.getHealth()+"/"+second);
+        scene.close(site);
+        for(int i=0;i<6;i++) s.check(all.get(i).isNoGravity()==(i==3 || i==4),"six-way release "+i);
+        com.myriad.Myriad.LOGGER.info("[realmfall] gravity: 6 concurrent normals, 21 contact samples each, damage both ways, release");
     }
 
     private void visit(RealmScene.Site site) {

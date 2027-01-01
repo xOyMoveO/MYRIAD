@@ -128,7 +128,7 @@ def trial(run,delay,out,sid,mode):
         c.ensure_active()
         s=c.state()
         check(s.get('sessionId')==sid and s.get('heldInputs')==0,'unexpected session or held input')
-        return {k:s.get(k) for k in ('realmHint','northDeck','southDeck','tide','worldTick','clientTick','screen','phase','x','y','z',
+        return {k:s.get(k) for k in ('realmHint','localUp','cameraSupport','horizon','aimDot','localRoll','northDeck','southDeck','tide','worldTick','clientTick','screen','phase','x','y','z',
                 'dimension','character','fps','nativeKeyEvents','heldInputs')}
 
     def until(goal,criterion,seconds=25):
@@ -222,6 +222,9 @@ def trial(run,delay,out,sid,mode):
     if mode=='aperture':
         import aperture
         aperture.observe(dev,clients,out,save,reconnect,signal)
+    if mode in ('gravity','gravity_cf'):
+        import gravity
+        gravity.observe(dev,clients,out,save,reconnect,signal,until,press,delay,mode=='gravity_cf')
     if mode=='dive':
         import dive
         dive.observe(dev,clients,out,save,reconnect,signal,until)
@@ -414,7 +417,7 @@ def trial(run,delay,out,sid,mode):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
-    expected=1 if mode=='control' else 3 if gates or mode=='aperture' else 0 if mode else 16
+    expected=2 if mode in ('gravity','gravity_cf') else 1 if mode=='control' else 3 if gates or mode=='aperture' else 0 if mode else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
@@ -432,7 +435,7 @@ async def run(args):
     out=args.output.resolve()
     out.mkdir(parents=True)
     args.port=CONTEXT['session_capacity'].select_ports({},args.port)['server']
-    meta=prepare(args.mode in ('shuttle','chart','skyline'))
+    meta=prepare(args.mode in ('shuttle','chart','skyline','gravity_cf'))
     (out/'input.json').write_text(json.dumps(meta,indent=2)+'\n')
     link=LocalDelay(args.port)
     async with await asyncio.start_server(link.accept,'127.0.0.1',0) as proxy:
@@ -460,6 +463,8 @@ if __name__=='__main__':
     mode.add_argument('--skyline',dest='mode',action='store_const',const='skyline',help='Compare live sky warnings, motion settings and frame intervals')
     mode.add_argument('--dive',dest='mode',action='store_const',const='dive',help='Test submerged disconnect and decompression in Cherry')
     mode.add_argument('--aperture',dest='mode',action='store_const',const='aperture',help='Test sight revocation and cross-gate beams')
+    mode.add_argument('--gravity-cloudforge',dest='mode',action='store_const',const='gravity_cf',help='Cloudforge opposite wall at 250 ms RTT')
+    mode.add_argument('--gravity',dest='mode',action='store_const',const='gravity',help='Inverted and wall contact with camera and input checks')
     mode.add_argument('--control',dest='mode',action='store_const',const='control',help='Check room takeover, wake and fresh trial actions')
     mode.add_argument('--gates',dest='mode',action='store_const',const='gates',help='Test simultaneous portal transit and hall disconnect')
     parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')

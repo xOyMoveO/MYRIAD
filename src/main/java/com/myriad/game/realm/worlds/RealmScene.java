@@ -55,8 +55,11 @@ public interface RealmScene {
     Hint hint(Member viewer);
     default boolean allows(ServerPlayer viewer, ServerPlayer target) { return true; }
     default boolean allowsBody(ServerPlayer viewer, net.minecraft.world.entity.Entity body) { return true; }
+    default net.minecraft.core.Direction localUp(ServerPlayer viewer) { return null; }
     default com.myriad.game.realm.RealmGate.Window window(ServerPlayer viewer) { return null; }
     default com.myriad.game.realm.TideBasin.View water(ServerPlayer viewer) { return null; }
     default boolean seated(UUID actor) { return false; }
+    /** Restore temporary player flags before vanilla saves a departing player. */
+    default void disconnect(ServerPlayer player) {}
     default void close(Site site) {}
 }

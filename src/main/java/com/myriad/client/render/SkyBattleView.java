@@ -35,6 +35,7 @@ public final class SkyBattleView {
         RealmMapLayer.reset();
         RealmJournalClient.clear();
         SkyView.clear();
+        InversionView.clear();
         GateWindow.clear();
     }
 
@@ -103,6 +104,8 @@ public final class SkyBattleView {
                 || stream.scope().version()!=version() || !stream.fresh(level.getGameTime())) return false;
         return mc.getCameraEntity()==mc.player && mc.player.isAlive() && !mc.player.isSpectator();
     }
+
+    public static net.minecraft.core.Direction localUp() { return visible()?stream.up():null; }
 
     public static com.myriad.game.realm.TideBasin.View water() { return visible()?stream.water():null; }
 
@@ -182,12 +185,19 @@ public final class SkyBattleView {
         if (h.actionable()) line=key(line).copy();
         else if (!easing && d.lengthSqr()>1) {
             double yaw=Math.atan2(-d.x,d.z)-Math.toRadians(mc.player.getYRot());
+            if (stream.up()!=null && stream.up()!=net.minecraft.core.Direction.UP) {
+                var normal=stream.up().getUnitVec3();
+                var heading=com.myriad.game.realm.RealmFrame.heading(stream.up(),mc.player.getLookAngle());
+                d=new Vec3(d.dot(heading.cross(normal)),d.dot(normal),d.dot(heading));
+                yaw=Math.atan2(d.x,d.z);
+            }
             int sector=Math.floorMod((int)Math.round(yaw*4/Math.PI),8);
             String arrow="↑↗→↘↓↙←↖".substring(sector,sector+1);
             if (d.horizontalDistanceSqr()<1) arrow="";
             String elevation=d.y>2 ? " +" + Math.round(d.y) : d.y < -2 ? " "+Math.round(d.y) : "";
             line.append("  "+arrow+" "+Math.round(d.length())+"m"+elevation);
         }
+        if (stream.up()!=null) line.append("   ").append(Component.translatable("myriad.inversion.up."+stream.up().getName()));
         if (water!=null) line.append("   ").append(TideView.caption(g,water));
         if (window!=null) line.append("   ").append(Component.translatable(
                 window.height()==0?"myriad.gate.empty":"myriad.gate.sighted",window.hops()));

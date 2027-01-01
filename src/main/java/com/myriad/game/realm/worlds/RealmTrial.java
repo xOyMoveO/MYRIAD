@@ -35,6 +35,7 @@ public final class RealmTrial {
         final ArrayDeque<Long> tickets = new ArrayDeque<>();
         Hint hint;
         com.myriad.game.realm.RealmGate.Window window;
+        net.minecraft.core.Direction up;
         String pending;
 
         Viewer(ServerPlayer player) { this.player = player; }
@@ -43,6 +44,7 @@ public final class RealmTrial {
             tickets.clear();
             hint = null;
             window = null;
+            up = null;
             pending = null;
         }
     }
@@ -163,6 +165,7 @@ public final class RealmTrial {
         var id = player.getUUID();
         var view = viewers.get(id);
         if (view == null || view.player != player) return;
+        scene.disconnect(player);
         departed.add(id);
         view.revoke();
         viewers.remove(id);
@@ -237,11 +240,17 @@ public final class RealmTrial {
         if (changed || prior!=null && next!=null && next.key().equals("gate.beam") && !prior.point().equals(next.point()))
             view.tickets.clear();
         changed|=!java.util.Objects.equals(view.window,window);
+        var up=human && next!=null ? scene.localUp(view.player) : null;
+        if (view.up!=up) {
+            view.tickets.clear();
+            view.up=up;
+            changed=true;
+        }
         view.window=window;
         view.hint = next;
         boolean send=changed || tick % (window==null?FRAME_INTERVAL:2) == 0;
         if (human && !send && !com.myriad.game.ai.MatchControl.driving(view.player)) return;
-        if (human && send) RealmWire.publish(view.player,site.session(),tick,next,scene.water(view.player),window);
+        if (human && send) RealmWire.publish(view.player,site.session(),tick,next,scene.water(view.player),window,up);
         if (usable(next)) {
             while (!view.tickets.isEmpty() && view.tickets.getFirst() < tick - MAX_AGE) view.tickets.removeFirst();
             view.tickets.addLast(tick);

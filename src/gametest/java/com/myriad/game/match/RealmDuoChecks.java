@@ -17,6 +17,7 @@ import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.worlds.Convergence;
 import com.myriad.game.realm.worlds.GateStation;
 import com.myriad.game.realm.worlds.WhaleSea;
+import com.myriad.game.realm.worlds.Inversion;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.realm.worlds.RealmScene;
 import com.myriad.game.realm.worlds.RealmTrial;
@@ -51,6 +52,9 @@ final class RealmDuoChecks {
     private int controlledTicks,controlledActions;
     private SkyCity city;
     private WhaleSea sea;
+    private Inversion gravity;
+    private boolean gravityCf;
+    private Vec3 inverted,wall;
     private int pressure;
     private final double[] drift=new double[2];
     private int samples;
@@ -66,7 +70,8 @@ final class RealmDuoChecks {
     }
 
     private final class Probe implements RealmScene {
-        final RealmScene scene=sea!=null ? sea : gates || aperture ? new GateStation() : new Convergence();
+        final RealmScene scene=gravity!=null ? gravity : sea!=null ? sea : gates || aperture ? new GateStation() : new Convergence();
+        @Override public net.minecraft.core.Direction localUp(ServerPlayer p) { return scene.localUp(p); }
         @Override public com.myriad.game.realm.RealmGate.Window window(ServerPlayer viewer) {
             return scene.window(viewer);
         }
@@ -82,7 +87,7 @@ final class RealmDuoChecks {
                 com.myriad.game.realm.RealmTerrain.Tile base) { return scene.floor(site,x,z,base); }
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site site) { return scene.layout(site); }
         @Override public void tick(Frame frame) {
-            scene.tick(new Frame(frame.site(),frame.tick()+(sea!=null ? 5900 : aperture ? 6000 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
+            scene.tick(new Frame(frame.site(),frame.tick()+(gravity!=null ? 0 : sea!=null ? 5900 : aperture ? 6000 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
             for (var p:humans) if (frame.presses().contains(p.getUUID())) {
                 if (control && MatchControl.taken(p.getUUID())) {
                     controlledActions++;
@@ -96,6 +101,7 @@ final class RealmDuoChecks {
         @Override public Hint hint(Member m) {
             return m.player() instanceof AiHeroPlayer ? null : scene.hint(m);
         }
+        @Override public void disconnect(ServerPlayer player) { scene.disconnect(player); }
         @Override public void close(Site site) { scene.close(site); }
     }
 
@@ -117,9 +123,10 @@ final class RealmDuoChecks {
         chart=signal("chart");
         skyline=signal("skyline");
         ferry=signal("shuttle") || chart || skyline;
-        var hash=ferry ? SkyApproach.CF1 : SkyGarden.FRONTLINE;
+        gravityCf=signal("gravity_cf");
+        var hash=ferry || gravityCf ? SkyApproach.CF1 : SkyGarden.FRONTLINE;
         var tempo=AiMapFixture.verifyDuo(suite,run,"imported-3v3-"+hash.substring(0,16));
-        check(tempo==(ferry?MatchTempo.CLOUDFORGE_V1:MatchTempo.CHERRY_V3),"wrong imported arena");
+        check(tempo==(ferry || gravityCf?MatchTempo.CLOUDFORGE_V1:MatchTempo.CHERRY_V3),"wrong imported arena");
         var list=server.getPlayerList();
         humans=List.of(list.getPlayerByName("MyriadPilot"),list.getPlayerByName("MyriadObserver"));
         var west=Faction.GUARDIAN;
@@ -166,17 +173,22 @@ final class RealmDuoChecks {
                 gates=signal("gates");
                 aperture=signal("aperture");
                 if (signal("dive")) sea=new WhaleSea();
-                var site=TrialGround.site(level,UUID.randomUUID(),true,false,gates || aperture || sea!=null ? 562 : 451);
+                if (gravityCf || signal("gravity")) gravity=new Inversion();
+                var site=TrialGround.site(level,UUID.randomUUID(),!gravityCf,false,gates || aperture || sea!=null || gravity!=null ? 562 : 451);
                 var scene=new Probe();
                 ground=new TrialGround(root.resolve("world"),site,scene);
                 for (var c:ground.cells()) level.getChunkAt(c.pos());
                 check(ground.install(),"unobstructed site");
-                trial=new RealmTrial(sea!=null?"whalesea":gates || aperture?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
+                trial=new RealmTrial(gravity!=null?"inversion":sea!=null?"whalesea":gates || aperture?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
                 gm.attachRealmTrial(trial);
                 Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
             }
             if (control) {
                 handoff(server);
+                return;
+            }
+            if (gravity!=null) {
+                invertedWalk(server);
                 return;
             }
             if (sea!=null) {
@@ -455,6 +467,54 @@ final class RealmDuoChecks {
             ground.releaseAfterSave();
             finished=true;
             Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=0 participants=6 restored and saved",run);
+        }
+    }
+
+    private void invertedWalk(MinecraftServer server) throws Exception {
+        var gm=GameManager.get();
+        var p=humans.getFirst();
+        var o=humans.getLast();
+        var center=trial.site().center();
+        if (round==0) {
+            var start=center.add(-2,0,0);
+            p.teleportTo(p.level(),start.x,start.y,start.z,java.util.Set.of(),0,-90,true);
+            p.setDeltaMovement(Vec3.ZERO);
+            place(o,center.add(0,0,3),gravityCf?-90:90);
+            round++;
+        } else if (round==1 && signal("level")) {
+            check(gravity.localUp(p)==net.minecraft.core.Direction.DOWN
+                    && gravity.localUp(o)==(gravityCf?net.minecraft.core.Direction.WEST:net.minecraft.core.Direction.EAST),"two supporting faces");
+            place(p,inverted=p.position(),0);
+            place(o,wall=o.position(),0);
+            Myriad.LOGGER.info("[realm-duo] mounted tick={} inverted={} wall={}",trial.tick(),inverted,wall);
+            round++;
+        } else if (round==2 && !dropped) {
+            check(p.isNoGravity() && o.isNoGravity() && p.level().noCollision(p,p.getBoundingBox())
+                    && o.level().noCollision(o,o.getBoundingBox()),"lost support");
+            check(Math.abs(p.getY()-inverted.y)<.01 && Math.abs(o.getX()-wall.x)<.01,"contact drift");
+            samples++;
+            if (!signal("disconnect")) return;
+            check(samples>=10 && inputs.values().stream().mapToInt(Integer::intValue).sum()==2
+                    && p.getZ()>inverted.z+.5 && o.getY()>wall.y+.5,"independent local travel");
+            Myriad.LOGGER.info("[realm-duo] moved tick={} samples={} inverted={} wall={}",trial.tick(),samples,p.position(),o.position());
+            dropped=true;
+            o.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall gravity test"));
+        } else if (dropped && !resumed) {
+            var next=server.getPlayerList().getPlayer(o.getUUID());
+            if (next==null || next==o || gravity.localUp(next)!=net.minecraft.core.Direction.UP) return;
+            check(gm.hasCurrentQueueSeat(next) && gm.seat(next.getUUID()).matchId().equals(lockedMatch)
+                    && gravity.charges(next.getUUID())==1 && !next.isNoGravity(),"return with prior charge="+gravity.charges(next.getUUID())+" noGravity="+next.isNoGravity()+" seat="+gm.hasCurrentQueueSeat(next));
+            humans=List.of(p,next);
+            resumed=true;
+            Myriad.LOGGER.info("[realm-duo] resumed tick={} feet={} charges=1",trial.tick(),next.position());
+        } else if (resumed && signal("finish")) {
+            check(gravity.localUp(p)==net.minecraft.core.Direction.DOWN,"other seat remained attached");
+            gm.resetToLobby(server,true);
+            check(GameManager.realmTrial()==null && humans.stream().noneMatch(ServerPlayer::isNoGravity)
+                    && ground.restore() && server.saveEverything(true,true,true),"gravity release");
+            ground.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=2 participants=6 restored and saved",run);
         }
     }
 

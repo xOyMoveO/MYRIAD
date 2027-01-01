@@ -79,6 +79,18 @@ public final class RealmWireChecks {
                 "immediate withdrawal and stale gate image");
         var renewed=scope.update(4,null,beam,null,null,window);
         check(apply(lens,renewed,4)==APPLIED && lens.fresh(9) && lens.window()==null,"window expires before hint");
+        var gravity=new Sender(SCOPE);
+        var rider=new RealmReceiver();
+        var surface=new Hint("inversion.turn",Vec3.ZERO,5,false);
+        int step=0;
+        for (var axis:net.minecraft.core.Direction.values()) {
+            var frame=gravity.update(step,null,surface,null,null,null,axis);
+            check(roundTrip(RealmFramePayload.CODEC,frame)<128 && apply(rider,frame,step)==APPLIED
+                    && rider.up()==axis, "local up "+axis);
+            step+=2;
+        }
+        rider.hide();
+        check(rider.up()==null,"leaked gravity after leaving");
         var waves=new Sender(SCOPE);
         var diver=new RealmReceiver();
         var exposed=new TideBasin.View(false,true,TideBasin.Phase.HIGH,4,14,0,124,910);

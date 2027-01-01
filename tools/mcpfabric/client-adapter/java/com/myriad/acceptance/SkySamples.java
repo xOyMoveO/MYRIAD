@@ -15,7 +15,7 @@ public final class SkySamples {
     private static long start,previous;
     private static int dropped;
     private static Settings saved;
-    private record Settings(int quality,int flash,int animations,double volume) {}
+    private record Settings(int quality,int flash,int animations,int roll,double volume) {}
 
     public static void frame(SkyBattlePayload sky,int quality,boolean reduced) {
         if (start==0) return;
@@ -57,16 +57,18 @@ public final class SkySamples {
             Option.EFFECTS.set(saved.quality);
             Option.FLASH_LIMIT.set(saved.flash);
             Option.ANIMATIONS.set(saved.animations);
+            Option.REALM_ROLL.set(saved.roll);
             volume.set(saved.volume);
             saved=null;
         } else if (!restore && quality>=0 && quality<=3 && (reduced==0 || reduced==1)
-                && SkyBattleView.current()!=null) {
+                && (SkyBattleView.current()!=null || SkyBattleView.localUp()!=null)) {
             if (saved==null) saved=new Settings(Option.EFFECTS.value(),Option.FLASH_LIMIT.value(),
-                    Option.ANIMATIONS.value(),volume.get());
+                    Option.ANIMATIONS.value(),Option.REALM_ROLL.value(),volume.get());
             volume.set(0d);
             Option.EFFECTS.set(quality);
             Option.FLASH_LIMIT.set(reduced);
             Option.ANIMATIONS.set(1-reduced);
+            if (SkyBattleView.localUp()!=null) Option.REALM_ROLL.set(quality);
             start=System.nanoTime();
         }
         result.addProperty("active",start!=0);

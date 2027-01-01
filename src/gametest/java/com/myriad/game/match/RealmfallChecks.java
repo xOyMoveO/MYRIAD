@@ -190,6 +190,7 @@ public final class RealmfallChecks {
                         }
                     }
                 }
+                case "gravity" -> RealmSeatChecks.gravity(s,cherry);
                 case "passage" -> RealmSeatChecks.passage(s,cherry);
                 case "crew" -> RealmSeatChecks.run(s,cherry);
                 case "fall" -> SkyDropChecks.run(s,cherry);
@@ -213,6 +214,7 @@ public final class RealmfallChecks {
         SkyDropChecks.run(s,cherry);
         RealmSeatChecks.run(s,cherry);
         RealmSeatChecks.passage(s,cherry);
+        RealmSeatChecks.gravity(s,cherry);
     }
 
     private static void cloudforge(ArenaFixtureChecks.Suite s, boolean recoveryOnly) throws Exception {

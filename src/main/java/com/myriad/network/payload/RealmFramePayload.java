@@ -4,6 +4,7 @@ import com.myriad.game.realm.TideBasin;
 import com.myriad.game.realm.RealmGate;
 import com.myriad.game.realm.worlds.RealmScene.Hint;
 import java.util.UUID;
+import net.minecraft.core.Direction;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.regex.Pattern;
 import net.minecraft.network.FriendlyByteBuf;
@@ -15,10 +16,10 @@ import net.minecraft.world.phys.Vec3;
 /** A per-seat view. Deltas only replace clock fields and current transport positions. */
 public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind, SkyBattlePayload sky,
         Hint hint, Transit transit, int progress, int impact, int remaining,TideBasin.View water,
-        RealmGate.Window window) implements CustomPacketPayload {
+        RealmGate.Window window, Direction up) implements CustomPacketPayload {
     public RealmFramePayload(Scope scope,long sequence,long tick,Kind kind,SkyBattlePayload sky,Hint hint,
                              Transit transit,int progress,int impact,int remaining) {
-        this(scope,sequence,tick,kind,sky,hint,transit,progress,impact,remaining,null,null);
+        this(scope,sequence,tick,kind,sky,hint,transit,progress,impact,remaining,null,null,null);
     }
     public record Scope(UUID session, UUID viewer, long view, String dimension, long version) {}
     public enum Kind { SKY, HINT, CLOCK, HIDE, CLEAR }
@@ -41,6 +42,8 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
                         || hint!=null && !hint.key().startsWith("whale."))
                 || window!=null && (transit!=null || water!=null || kind!=Kind.HINT && kind!=Kind.CLOCK
                         || hint!=null && !hint.key().equals("gate.beam"))
+                || up!=null && (transit!=null || water!=null || window!=null || kind!=Kind.HINT && kind!=Kind.CLOCK
+                        || hint!=null && !hint.key().startsWith("inversion."))
                 || remaining<0 || progress<0 || progress>60 || impact < -1 || impact>127)
             throw new IllegalArgumentException("Invalid realm frame");
         if (hint!=null && (hint.key().length()>96 || !KEY.matcher(hint.key()).matches()
@@ -48,7 +51,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             throw new IllegalArgumentException("Invalid realm hint");
     }
 
-    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v3"));
+    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v4"));
     public static final StreamCodec<FriendlyByteBuf,RealmFramePayload> CODEC=
             StreamCodec.ofMember(RealmFramePayload::write,RealmFramePayload::read);
     @Override public Type<RealmFramePayload> type() { return TYPE; }
@@ -78,7 +81,8 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             }
             default -> {}
         }
-        b.writeByte(transit!=null?1:water!=null?2:window!=null?3:0);
+        b.writeByte(transit!=null?1:water!=null?2:window!=null?3:up!=null?4:0);
+        if (up!=null) b.writeEnum(up);
         if (window!=null) {
             b.writeBoolean(window.cherry());
             b.writeByte(window.entry()).writeByte(window.exit()).writeByte(window.hops());
@@ -109,7 +113,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             default -> {}
         }
         int layer=b.readUnsignedByte();
-        if (layer>3) throw new IllegalArgumentException("Unknown realm overlay");
+        if (layer>4) throw new IllegalArgumentException("Unknown realm overlay");
         var ferry=layer==1 ? new Transit(b.readUnsignedByte(),b.readFloat(),b.readFloat()) : null;
         TideBasin.View water=null;
         if (layer==2) {
@@ -120,7 +124,8 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
         }
         var window=layer==3 ? new RealmGate.Window(b.readBoolean(),b.readUnsignedByte(),b.readUnsignedByte(),
                 b.readUnsignedByte(),b.readByte(),b.readByte(),b.readUnsignedByte()) : null;
-        return new RealmFramePayload(scope,sequence,tick,kind,sky,hint,ferry,progress,impact,remaining,water,window);
+        return new RealmFramePayload(scope,sequence,tick,kind,sky,hint,ferry,progress,impact,remaining,water,window,
+                layer==4 ? b.readEnum(Direction.class) : null);
     }
 
     /** No client coordinates, target, hint key or nominated recipient. */

@@ -23,6 +23,17 @@ public abstract class MyriadMouseMixin {
     @Shadow private SmoothDouble smoothTurnX;
     @Shadow private SmoothDouble smoothTurnY;
 
+    @org.spongepowered.asm.mixin.injection.ModifyArgs(method="turnPlayer",at=@At(value="INVOKE",
+            target="Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
+    private void myriad$turnAlongSurface(org.spongepowered.asm.mixin.injection.invoke.arg.Args args) {
+        float angle=com.myriad.client.render.InversionView.inputRoll();
+        if (angle==0) return;
+        double dx=args.get(0),dy=args.get(1);
+        double c=Math.cos(angle),s=Math.sin(angle);
+        args.set(0,dx*c+dy*s);
+        args.set(1,dy*c-dx*s);
+    }
+
     @Inject(method="onMove",at=@At("HEAD"),cancellable=true)
     private void myriad$wakeMouse(long handle,double x,double y,double dx,double dy,CallbackInfo ci) {
         var mc=Minecraft.getInstance();

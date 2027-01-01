@@ -456,6 +456,21 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("heldInputs", held.size());
         o.addProperty("clientTick", tick);
         SkySamples.describe(o);
+        if (ACCEPTANCE) {
+            var normal=com.myriad.client.render.SkyBattleView.localUp();
+            if (normal!=null) {
+                o.addProperty("localUp",normal.getName());
+                var camera=mc.gameRenderer.mainCamera();
+                var top=camera.rotation().transform(new org.joml.Vector3f(0,1,0));
+                o.addProperty("cameraSupport",top.dot(normal.getStepX(),normal.getStepY(),normal.getStepZ()));
+                o.addProperty("horizon",top.y);
+                if (mc.player!=null) {
+                    var ray=mc.player.getLookAngle();
+                    o.addProperty("aimDot",camera.forwardVector().dot((float)ray.x,(float)ray.y,(float)ray.z));
+                }
+            }
+            o.addProperty("localRoll",com.myriad.client.render.InversionView.inputRoll());
+        }
         var window=com.myriad.client.render.SkyBattleView.window();
         if (window!=null) o.add("gateWindow",json.toJsonTree(window));
         var water=com.myriad.client.render.SkyBattleView.water();

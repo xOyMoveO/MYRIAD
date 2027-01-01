@@ -52,7 +52,19 @@ final class InversionChecks {
         var saved = members.stream().map(Saved::new).toList();
         try {
             for (int i = 0; i < members.size(); i++) place(members.get(i), site.center().add(i - 3, 0, 9));
-            for (var direction : List.of(DOWN, NORTH, SOUTH, EAST, WEST)) face(site, a, direction);
+            var hand=a.player().getMainArm();
+            try {
+                for (var arm:net.minecraft.world.entity.HumanoidArm.values()) {
+                    a.player().setMainArm(arm);
+                    for (var direction : List.of(DOWN, NORTH, SOUTH, EAST, WEST)) {
+                        face(site,a,direction);
+                        check(a.player().getMainArm()==arm,"hand changed during flip");
+                    }
+                }
+            } finally {
+                a.player().setMainArm(hand);
+            }
+            moving(site, a);
             exit(site, a);
             mirror(site, a);
             stones(site, a, b);
@@ -87,6 +99,35 @@ final class InversionChecks {
         } finally {
             scene.close(site);
             check(p.isNoGravity() == initial, "gravity not restored");
+        }
+    }
+
+    private static void moving(Site site, Member a) {
+        var scene=new Inversion();
+        var crew=List.of(a);
+        var p=a.player();
+        boolean prior=p.isNoGravity();
+        p.setNoGravity(false);
+        place(a,site.center().add(-1.8,0,site.cherry()?-2:2));
+        p.setXRot(-90);
+        try {
+            scene.tick(new Frame(site,3000,crew,Set.of(a.id())));
+            scene.tick(new Frame(site,3012,crew,Set.of()));
+            check(scene.up(a.id())==DOWN,"tread arrival");
+            var origin=p.position();
+            for (int i=1;i<=12;i++) {
+                scene.tick(new Frame(site,3012+i,crew,Set.of()));
+                check(p.position().distanceToSqr(origin.add(i*.1,0,0))<1e-6,"tread drift "+i);
+            }
+            p.setLastClientInput(new Input(false,false,false,false,true,false,false));
+            scene.tick(new Frame(site,3025,crew,Set.of()));
+            check(p.getY()<origin.y-.35 && Math.abs(p.getX()-origin.x-1.2)<.001,"jump not towed");
+            scene.disconnect(p);
+            check(!p.isNoGravity() && Math.abs(p.getY()-site.center().y)<.001 && scene.charges(a.id())==1,
+                    "disconnect before save");
+        } finally {
+            scene.close(site);
+            p.setNoGravity(prior);
         }
     }
 

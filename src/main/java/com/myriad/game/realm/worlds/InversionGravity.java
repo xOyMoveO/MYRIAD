@@ -192,14 +192,25 @@ final class InversionGravity {
 
     private static Vec3 input(ServerPlayer p, Direction normal) {
         var keys = p.getLastClientInput();
-        Vec3 look = p.getLookAngle();
         Vec3 vertical = normal.getUnitVec3();
-        Vec3 forward = look.subtract(vertical.scale(look.dot(vertical)));
-        if (forward.lengthSqr() < 1e-5) forward = axes(normal).forward().getUnitVec3();
-        forward = forward.normalize();
+        Vec3 forward = RealmFrame.heading(normal,p.getLookAngle());
         var right = forward.cross(vertical);
         return forward.scale((keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0))
                 .add(right.scale((keys.right() ? 1 : 0) - (keys.left() ? 1 : 0))).normalize();
+    }
+
+    /** A moving tread runs flush against the solid ceiling. It carries neither a jump nor
+     * a body whose swept path is blocked, even for one partial block. */
+    void carry(ServerPlayer p,Vec3 from,Vec3 to) {
+        if (rider!=p || up!=Direction.DOWN || busy() || p.getLastClientInput().jump()
+                || p.getDeltaMovement().y<-.05 || velocity.y<-.05) return;
+        var centre=pivot(p);
+        var contact=centre.add(0,p.getBbHeight()/2,0);
+        var delta=to.subtract(from);
+        if (Math.abs(contact.y-from.y)>.01 || Math.abs(contact.z-from.z)>.9
+                || Math.abs(contact.x-from.x)>1.25 || delta.lengthSqr()>.011) return;
+        var dest=centre.add(delta);
+        if (clearPath(p,dest) && vacant(p,dest,up)) move(p,dest);
     }
 
     private void travel(ServerPlayer p, boolean canAct) {
@@ -255,6 +266,16 @@ final class InversionGravity {
         if (rider != null && rider.isAlive() && !rider.isRemoved() && !rider.isPassenger()
                 && canReach(rider, Direction.UP)) {
             move(rider, landing(rider, Direction.UP));
+        }
+        detach();
+    }
+
+    void disconnect(ServerPlayer player) {
+        if (rider!=player) return;
+        if (inside(player) && !player.isPassenger() && canReach(player,Direction.UP)) {
+            player.setPos(landing(player,Direction.UP).add(0,-player.getBbHeight()/2,0));
+            player.setDeltaMovement(Vec3.ZERO);
+            player.fallDistance=0;
         }
         detach();
     }
