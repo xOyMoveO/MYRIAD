@@ -132,6 +132,13 @@ public final class MotherTree implements RealmScene {
         var ride=travel.hint(m,tick);
         if (travel.swinging(m.id())) return ride;
         var goal=objective(m);
+        // On the upper deck, keep the objective in sight after arriving in the lift.
+        // Crouching prioritizes the return even if a flower is within reach.
+        if (ride!=null && ride.key().equals("tree.lower")) {
+            if (m.player().isShiftKeyDown()) return ride;
+            if (goal!=null && (goal.key().equals("tree.pierce") || goal.key().equals("tree.flower_crown")))
+                return goal;
+        }
         if (goal!=null && (goal.actionable() || confirming.containsKey(m.id()))) return goal;
         var plot=plots.hint(m,tick,false);
         if (plot!=null) return plot;

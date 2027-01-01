@@ -38,6 +38,24 @@ final class SkyPilotChecks {
         return MatchSeat.Spec.ai(team,AiDifficulty.HARD,AiStatAssist.NONE,id);
     }
 
+    static long draft(ArenaFixtureChecks.Suite s) {
+        var gm=GameManager.get();
+        var level=s.server.overworld();
+        var west=Faction.GUARDIAN;
+        var east=Faction.DESTRUCTION;
+        s.check(gm.startSeatedMatch(s.server,List.of(),List.of(
+                bot(west,"qingluo"),bot(west,"chixiao"),bot(west,"hanze"),
+                bot(east,"fenjue"),bot(east,"luoxia"),bot(east,"tianxing"))),"sky AI draft");
+        long now=level.getGameTime();
+        for (int i=0;i<800 && gm.getPhase()!=GameManager.Phase.PLAYING;i++) {
+            s.clock(++now);
+            gm.tick(s.server,now);
+            AiMatchRuntime.tickServer(s.server,now);
+        }
+        s.check(gm.getPhase()==GameManager.Phase.PLAYING,"sky AI live roster");
+        return now;
+    }
+
     private static void exercise(ArenaFixtureChecks.Suite s,boolean cherry) throws Exception {
         var gm=GameManager.get();
         var level=s.server.overworld();
@@ -49,17 +67,7 @@ final class SkyPilotChecks {
         boolean installed=false;
         try {
             var west=Faction.GUARDIAN;
-            var east=Faction.DESTRUCTION;
-            s.check(gm.startSeatedMatch(s.server,List.of(),List.of(
-                    bot(west,"qingluo"),bot(west,"chixiao"),bot(west,"hanze"),
-                    bot(east,"fenjue"),bot(east,"luoxia"),bot(east,"tianxing"))),"sky AI draft");
-            long now=level.getGameTime();
-            for (int i=0;i<800 && gm.getPhase()!=GameManager.Phase.PLAYING;i++) {
-                s.clock(++now);
-                gm.tick(s.server,now);
-                AiMatchRuntime.tickServer(s.server,now);
-            }
-            s.check(gm.getPhase()==GameManager.Phase.PLAYING,"sky AI live roster");
+            long now=draft(s);
             for (var cell:cells) level.getChunkAt(cell.pos());
             installed=cherry ? garden.install()==TerrainPatch.Result.APPLIED : city.install();
             s.check(installed,"pilot terrain install");

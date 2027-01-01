@@ -53,6 +53,7 @@ final class TrialPilot {
     private boolean heroOnGroundRoute() { return route==null || !route.onSpan(); }
 
     boolean tick(AiHeroPlayer hero,RealmTrial trial,long now) {
+        if (trial.site().cherry() && route!=null && route.clearStairFoot(hero,now)) return true;
         var hint=trial.hint(hero.getUUID());
         if (hint==null && hero.getY()<86 && (route==null || !route.onSpan())) return false;
         long started=System.nanoTime();
@@ -84,8 +85,39 @@ final class TrialPilot {
                 }
                 return true;
             }
+            if (deck && key.startsWith("tree.") && feet.y>=center.y+3.6
+                    && Math.abs(feet.z-center.z+6)<=1.8 && !aboard) {
+                // Navigation projected on X/Z alone cannot tell the two decks from the floor.
+                // Follow the public lift posts on our current level and descend before retreat.
+                boolean crown=feet.y>=center.y+9.4;
+                var station=center.add(feet.x<center.x ? -7 : 7,crown ? 10 : 4,-6);
+                if (crown && !lane && (key.equals("tree.pierce") || key.equals("tree.flower_crown"))
+                        && !hint.actionable()) {
+                    SkyRouteAI.steer(hero,hint.point(),now);
+                    return true;
+                }
+                if (lane || key.equals("tree.lower") || key.equals("tree.lift") || hint.point().y<feet.y-2) {
+                    if (station.distanceToSqr(feet)>1) {
+                        SkyRouteAI.steer(hero,station,now);
+                    } else {
+                        hero.motion().submitMove(new MoveInput(0,0,false,false,lane),now);
+                        if (hint.actionable() && now>=nextPress
+                                && (key.equals("tree.lower") || key.equals("tree.lift"))) {
+                            RealmTrial.request(hero,site.session(),trial.tick());
+                            nextPress=now+10;
+                        }
+                    }
+                    return true;
+                }
+            }
             // Do not undo the outgoing team's own work or disembark a moving service on
             // its first frame. Remain available to contest the exit after the warning.
+            if (lane && hint!=null && hint.actionable() && now>=nextPress
+                    && (key.equals("convergence.return") || key.equals("gate.return") || key.equals("market.return"))) {
+                RealmTrial.request(hero,site.session(),trial.tick());
+                nextPress=now+8;
+                return true;
+            }
             boolean hold = key.equals("inversion.flip") || key.equals("whale.brace") || key.equals("gate.detrain") && !policy.withdraw();
             if (!hold && hint!=null && hint.actionable() && now>=nextPress && (!lane || aboard)) {
                 RealmTrial.request(hero,site.session(),trial.tick());
@@ -163,7 +195,13 @@ final class TrialPilot {
             refresh=now;
             return true;
         }
-        SkyRouteAI.steer(hero,step,now);
+        var delta=step.subtract(feet);
+        if (hero.onGround() && delta.y > .52 && delta.y <= 1.15 && delta.horizontalDistanceSqr() <= 2.25
+                && hero.level().noBlockCollision(hero,hero.getBoundingBox().move(0,1.0,0),true)
+                && hero.level().noBlockCollision(hero,hero.getBoundingBox().move(delta),true)) {
+            var yaw=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
+            hero.motion().submitNavigation(new MoveInput(1,0,true,false,false),yaw,now);
+        } else SkyRouteAI.steer(hero,step,now);
         return true;
     }
 }

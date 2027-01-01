@@ -28,15 +28,15 @@ PANEL = ([(key, False) for key in SCENES] + [(key, True) for key in BASE]
 MAPS = {'cloudforge': prepare_cloudforge, 'cherry': prepare_cherry}
 
 
-def select(index, swap):
-    key, strong = PANEL[index]
+def select(index, swap, classic=False):
+    key, strong = ('classic', False) if classic else PANEL[index]
     roster = ('012345', *replay.ROSTER)[index % 5]
     tier = ('normal', 'hard', 'easy')[index % 3]
     return key, strong, replay.Case(roster, 427+index, tier, tier, swap)
 
 
-def run(directory, arena, index, swap, source):
-    key, strong, case = select(index, swap)
+def run(directory, arena, index, swap, source, classic):
+    key, strong, case = select(index, swap, classic)
     run_id = f"{arena}-{index:02d}-{'b' if swap else 'a'}"
     out = directory / run_id
     out.mkdir()
@@ -86,20 +86,22 @@ def main():
     parser.add_argument('--output',type=Path, required=True,help='New output directory')
     parser.add_argument('--arena',choices=(*MAPS, 'both'),default='both')
     parser.add_argument('--pairs',type=int,nargs='+',choices=range(len(PANEL)),default=[0])
+    parser.add_argument('--classic', action='store_true',
+                        help='Omit the scene only, with the same seed, roster and difficulty')
     parser.add_argument('--list',action='store_true')
     args = parser.parse_args()
     if len(set(args.pairs))!=len(args.pairs):
         parser.error('Pair indices must be unique')
     if args.list:
         for i in args.pairs:
-            print(i,select(i, False))
+            print(i,select(i, False, args.classic))
         return
     out = args.output.resolve()
     out.mkdir(parents=True)
     source = replay.fingerprint()
     manifest = dict(source=source, commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                     dirty=bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT)),pairs=args.pairs,
-                    arena=args.arena)
+                    arena=args.arena,classic=args.classic)
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
     for index in args.pairs:
         for arena in MAPS if args.arena=='both' else (args.arena,):
@@ -107,7 +109,7 @@ def main():
                 with replay.session_capacity.batch(ROOT,'realmfall-match'):
                     if replay.fingerprint()!=source:
                         raise RuntimeError('Source changed; start a separate batch')
-                    run(out,arena,index,swap,source)
+                    run(out,arena,index,swap,source,args.classic)
 
 
 if __name__ == '__main__':

@@ -95,6 +95,52 @@ public final class SkyRouteAI {
     private boolean onSpan;
     private long retryAt;
     private Boolean blockedDirection;
+    private long stillSince;
+    private Vec3 nearEntry;
+    private Vec3 detour;
+    private long detourUntil;
+
+    /** On Cherry a raised stair and a walkable ground cell share an X/Z column. A hero
+     * retreating underneath the stair must step sideways before rejoining lane navigation. */
+    public boolean clearStairFoot(AiHeroPlayer hero,long now) {
+        var feet=hero.position();
+        if (detour!=null && detourUntil>=now && detour.distanceToSqr(feet)>.4 && feet.y<82) {
+            steer(hero,detour,now);
+            return true;
+        }
+        detour=null;
+        double side=feet.x<.5?-1:1;
+        double along=(feet.x-.5)*side;
+        double lateral=(feet.z-.5)*side-12;
+        if (feet.y<80.7 || feet.y>81.3 || along<13 || along>18 || Math.abs(lateral)>1.85) {
+            nearEntry=null;
+            return false;
+        }
+        if (nearEntry==null || nearEntry.distanceToSqr(feet)>.16) {
+            nearEntry=feet;
+            stillSince=now;
+            return false;
+        }
+        if (now-stillSince<40) return false;
+        stillSince=now;
+        for (int sign:new int[]{-1,1}) {
+            var target=new Vec3(feet.x,feet.y,.5+side*(12+sign*3));
+            var below=BlockPos.containing(target).below();
+            if (!hero.level().isLoaded(below)
+                    || hero.level().getBlockState(below).getCollisionShape(hero.level(),below).isEmpty()
+                    || !hero.level().noBlockCollision(hero,hero.getBoundingBox().expandTowards(target.subtract(feet)),true))
+                continue;
+            detour=target;
+            detourUntil=now+35;
+            nearEntry=null;
+            path=null;
+            onSpan=false;
+            ground.reset();
+            steer(hero,target,now);
+            return true;
+        }
+        return false;
+    }
     private final List<Path> trialPaths;
 
     public SkyRouteAI() { trialPaths=null; }

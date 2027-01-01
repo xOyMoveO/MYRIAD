@@ -34,6 +34,9 @@ def validate(folder, seen):
     arena, index, variant = match.groups()
     case = row['case']
     require(int(index) in manifest['pairs'] and variant == ('b' if case['swap'] else 'a'), 'unplanned case')
+    require(manifest['arena'] in ('both', arena), 'wrong map for manifest')
+    if manifest.get('classic'):
+        require(row['scene']=='classic' and not row['strong'], 'control included a scene')
     terrain = row['terrain']
     require(actual['scenarioId'] == terrain['scenarioId'] and actual['tempo'] == terrain['tempo']
             and terrain['tempo'] == {'cloudforge':'CLOUDFORGE_V1','cherry':'CHERRY_V3'}[arena], 'arena mismatch')
@@ -88,7 +91,7 @@ def validate(folder, seen):
     peak_idle=max(s['stationaryNoCombatTicks']/max(1,s['aliveTicks']) for s in seats)
     seen.update((row['match'], terrain['runId']))
     return dict(arena=arena,index=int(index),variant=variant,runId=terrain['runId'],source=row['source'],
-                rules=binding['rulesSha256'],seed=case['seed'],lineup=lineup,blue=case['blue'],red=case['red'],
+                rules=binding['rulesSha256'],mapSha256=terrain['mapSha256'],seed=case['seed'],lineup=lineup,blue=case['blue'],red=case['red'],
                 scene=row['scene'],strong=row['strong'],early=row['early'],winner=row['winner'],
                 tower=row['firstTower'],crystal=row['crystal'],minutes=round(row['crystal']/1200,3),
                 intents=int(events[0]) if events else None,
@@ -132,9 +135,55 @@ def summary(rows):
     return out
 
 
+def complete_panel(rows, report):
+    # An inactive control substituted for an original case must not count as coverage.
+    scenes = ('sky', 'whalesea', 'gatestation', 'machinecity', 'ghostmarket', 'timeruins', 'mothertree',
+              'starfall', 'inversion', 'colossus', 'convergence')
+    schedule = scenes + scenes[:8] + ('classic', 'sky', 'whalesea', 'gatestation', 'inversion', 'convergence')
+    require(set(report)=={'cloudforge','cherry'} and
+            all(g['paired']==25 and g['games']==50 for g in report.values()),'incomplete panel')
+    for row in rows:
+        i = row['index']
+        require(0 <= i < len(schedule) and row['scene']==schedule[i] and row['strong']==(11<=i<=18)
+                and row['seed']==427+i and row['blue']==row['red']==('normal', 'hard', 'easy')[i%3],
+                'incorrect panel scenario')
+    for i in range(25):
+        require(len({r['lineup'] for r in rows if r['index']==i})==1, 'roster differs between maps')
+
+
+def compare(rows, batches, seen):
+    control = {}
+    for folder in batches:
+        for record in sorted(folder.glob('*/verified.json')):
+            r = validate(record.parent, seen)
+            key = r['arena'], r['index'], r['variant']
+            require(key not in control and r['scene']=='classic' and not r['strong'], 'invalid control')
+            control[key] = r
+    result = []
+    for row in rows:
+        key = row['arena'], row['index'], row['variant']
+        if key not in control:
+            continue
+        c = control.pop(key)
+        require(row['scene']!='classic' and not row['early'] and
+                all(row[k]==c[k] for k in ('source','seed','lineup','blue','red','rules','mapSha256')),
+                'different source, map or matchup')
+        result.append(dict(arena=row['arena'],index=row['index'],variant=row['variant'],
+                           scene=row['scene'],runId=row['runId'],controlId=c['runId'],
+                           winner=row['winner'],controlWinner=c['winner'],
+                           crystalDeltaTicks=row['crystal']-c['crystal'],towerDeltaTicks=row['tower']-c['tower'],
+                           p95DeltaMs=round(row['p95ms']-c['p95ms'],6),
+                           maxIdleDeltaTicks=row['longestIdleTicks']-c['longestIdleTicks']))
+    require(result and not control and all(sum(1 for r in result if
+            (r['arena'],r['index'])==(a['arena'],a['index']))==2 for a in result),
+            'control requires matching runs in both directions')
+    return result
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('batches',type=Path,nargs='+')
+    parser.add_argument('--control', type=Path, action='append', help='Matched classic batch, repeatable')
     parser.add_argument('--csv',type=Path)
     parser.add_argument('--complete',action='store_true',help='Require exactly 25 matched pairs on each map')
     args=parser.parse_args()
@@ -148,10 +197,11 @@ def main():
                 raise ValueError(f'{record.parent}: {error}') from error
     require(rows and len({r['source'] for r in rows})==1,'missing runs or changed sources')
     report=summary(rows)
-    print(json.dumps(report,ensure_ascii=False,indent=2))
     if args.complete:
-        require(set(report)=={'cloudforge','cherry'} and
-                all(g['paired']==25 and g['games']==50 for g in report.values()),'incomplete panel')
+        complete_panel(rows, report)
+    if args.control:
+        report['comparison'] = compare(rows, args.control, seen)
+    print(json.dumps(report,ensure_ascii=False,indent=2))
     if args.csv:
         with args.csv.open('x',encoding='utf-8',newline='') as f:
             writer=csv.DictWriter(f,fieldnames=list(rows[0]))

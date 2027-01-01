@@ -28,6 +28,8 @@ public final class RealmMatchTrial {
     private final ServerLevel level;
     private final UUID session = UUID.randomUUID();
     private final Set<UUID> elevated = new HashSet<>(), entered = new HashSet<>(), returned = new HashSet<>();
+    private final net.minecraft.world.phys.Vec3[] lastFeet = new net.minecraft.world.phys.Vec3[6];
+    private final long[] since = new long[6];
     private TrialGround ground;
     private SkyCity city;
     private SkyAwakening awakening;
@@ -135,6 +137,16 @@ public final class RealmMatchTrial {
             for (var ai : AiMatchRuntime.aiPlayers()) {
                 if (!ai.isAlive() || ai.isSpectator()) continue;
                 var id = ai.getUUID();
+                if (elapsed % 20 == 0) {
+                    int i = ai.seatIndex();
+                    if (lastFeet[i] == null || ai.position().distanceToSqr(lastFeet[i]) > .16) {
+                        lastFeet[i] = ai.position();
+                        since[i] = elapsed;
+                    } else if (elapsed - since[i] == 400 || (elapsed - since[i]) % 2400 == 0) {
+                        Myriad.LOGGER.info("[realm-match] stationary seat={} tick={} since={} feet={} supported={} prompt={}",
+                                i, elapsed, since[i], ai.position(), ai.onGround(), trial == null ? null : trial.hint(id));
+                    }
+                }
                 if (ai.getY() >= 94 && ai.onGround()) elevated.add(id);
                 if (ai.position().distanceToSqr(center) <= 42.25 && entered.add(id))
                     Myriad.LOGGER.info("[realm-match] arrival seat={} tick={} team={}",ai.seatIndex(),elapsed,gm.factionOf(ai));
