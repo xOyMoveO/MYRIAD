@@ -86,6 +86,8 @@ public final class DuelPursuitChecks {
                     Duels.abort(server);
                     exercise.brush();
                     Duels.abort(server);
+                    exercise.soloHunt();
+                    Duels.abort(server);
                     exercise.coverPartner();
                     Duels.abort(server);
                     exercise.twinPressure(false);
@@ -226,6 +228,24 @@ public final class DuelPursuitChecks {
         suite.check(Duels.fighting() && AiMatchRuntime.seat(ai.getUUID()).difficulty() == AiDifficulty.HARD
                         && view.rival().hero().equals(hero), hero + " reaches combat on hard");
         return ai;
+    }
+
+    /** Only a real solo takeover can turn Opening into a hunt. */
+    private void soloHunt() {
+        var ai = challenge("huzuo", "shuo");
+        var center = DuelArena.center();
+        ai.setPos(center);
+        human.setPos(center.add(5, 0, 0));
+        TwinState.actors(ai).getFirst().setPos(center.add(0, 0, 1));
+        var t = TwinControls.read(ai);
+        var data = PlayerDataProvider.get(ai);
+        String ult = com.myriad.character.FirstGroupSkills.node("huzuo", 6).getId();
+        suite.check(data.getCooldown(ult) == 0 && com.myriad.character.skills.huzuo.Solo.intercept(ai, human),
+                "Hu Zuo goes down with the ultimate available");
+        TwinState.finishDuelTick(ai);
+        suite.check(t.wei() && t.solo(), "Hu Wei takes over");
+        for (int i = 0; i < 20 && data.getCooldown(ult) == 0; i++) step(ai);
+        suite.check(data.getCooldown(ult) > 0, "Hu Wei hunts his visible opponent before the solo deadline");
     }
 
     /** Disable the opener so a dart and a hit on the other body are the only new cues. */

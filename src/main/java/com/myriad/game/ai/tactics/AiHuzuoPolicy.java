@@ -165,6 +165,10 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         var self = c.obs().self();
         var enemy = c.focus();
         boolean chase = hardDuel && enemy.role.isRanged();
+        // In Solo the ultimate has a different target rule and no partner requirement.
+        if (hardDuel && t.solo() && t.wei() && skill && t.canUlt() && c.ready(R)
+                && !self.rooted() && c.distance() <= TwinRules.WEI_Q_DASH_RANGE + TwinRules.BLADE_RANGE
+                && c.safe(enemy.lastKnownPos)) return custom(R, null);
         boolean easy = c.difficulty() == AiDifficulty.EASY;
         boolean peel = c.micro() != null && c.micro().stance() == Stance.PEEL_ALLY;
         boolean fight = c.commit() || peel;
@@ -206,11 +210,10 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                     || d < TwinRules.BLADE_RANGE && !t.canAttack() && (!weave || AiHeroCombatRouter.effectiveLife(enemy) < .3)) && c.safe(t.partner())) {
             return custom(SWAP, null).move(MoveInput.NONE);
         }
-        // A retreating carry can leave both weapons behind. Take over a staged partner
-        // with a clear approach even when the first dart missed.
+        // Even a trailing partner can close with the five-block roll after a missed dart.
         if (chase && !t.wei() && swap && fight && !second && !c.ready(Q) && d > TwinRules.DART_RANGE
-                && t.reserve() > .48 && t.partner().distanceTo(enemy.lastKnownPos) < Math.min(d - 1, 8)
-                && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
+                && t.reserve() > .48 && t.partner().distanceTo(enemy.lastKnownPos) < Math.min(d + 2.5, 10)
+                && !c.majorB() && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         // On a laugh mark, spend the lunge first so that the relay immediately refunds it.
         // Take the landing basic between lunges, then put a cry mark on the same opponent.
         boolean lunge = t.wei() && skill && fight && d <= TwinRules.WEI_Q_DASH_RANGE + 1e-6 && c.ready(Q)
@@ -257,9 +260,11 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (t.wei()) {
             if (t.canAttack() && d <= TwinRules.BLADE_RANGE && (t.third() || t.veiled())) return customShot(HIT, 0);
             if (lunge) return customShot(Q, 0);
-            if (fight && c.ready(W) && d > 3.4 && d < (chase ? 11 : 7) && !t.veiled()) return custom(W, null);
+            boolean veil = fight && c.ready(W) && d > 3.4 && d < (chase ? 11 : 7) && !t.veiled();
+            if (!chase && veil) return custom(W, null);
             if (!c.majorB() && fight && c.ready(E) && !self.rooted() && d > 5 && d < (chase ? 10 : 7.6)
                     && !easy && t.bridgeEnd() == null && c.safe(self.pos().add(toward.scale(5)))) return customShot(E, 0);
+            if (veil) return custom(W, null);
             if (swap && t.reserve() > .4 && d > 4.4 && !t.veiled() && !c.ready(Q)
                     && t.partner().distanceTo(enemy.lastKnownPos) < 8 && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         } else {

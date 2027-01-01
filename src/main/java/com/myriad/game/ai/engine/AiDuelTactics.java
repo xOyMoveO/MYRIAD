@@ -154,7 +154,10 @@ public final class AiDuelTactics {
             withdrawUntil = 0;
         }
         if (!urgent && !protectLead && pressured && now >= nextWithdrawal && elapsed < 1480) {
-            withdrawUntil = now + (self.hasHealingPill() ? 128 : 45);
+            // A short break can dodge the volley. A full potion retreat gives a ranged
+            // opponent free shots and consumes much of Solo's fifteen-second deadline.
+            boolean reset = hardTwins && (twins.solo() || enemy.role().isRanged());
+            withdrawUntil = now + (reset ? 22 : self.hasHealingPill() ? 128 : 45);
             nextWithdrawal = withdrawUntil + 90;
         }
         Vec3 away = here.subtract(enemy.pos()).multiply(1, 0, 1).normalize();
@@ -181,7 +184,7 @@ public final class AiDuelTactics {
         };
         if (hardTwins && enemy.role().isRanged()) {
             // Close through the dart's outer edge before the target's next strafe.
-            spacing = twins.wei() ? 1.6 : 2.8;
+            spacing = twins.wei() ? 1.4 : 2.25;
         } else if (hardTwins && enemy.role().isFrontline() && enemy.shield() > 0) {
             spacing = twins.wei() ? TwinRules.BLADE_RANGE : TwinRules.DART_RANGE;
         }
@@ -191,7 +194,7 @@ public final class AiDuelTactics {
         Vec3 goal = enemy.pos().add(away.scale(spacing));
         if (hardTwins && enemy.role().isRanged() && !enemy.crowdControlled() && distance > spacing + 1) {
             var track = memory.trackedEnemy(enemy.id());
-            if (track != null && track.isCurrentlyVisible()) goal = goal.add(track.lead(6, 2, difficulty));
+            if (track != null && track.isCurrentlyVisible()) goal = goal.add(track.lead(8, 2.5, difficulty));
         } else if (difficulty != AiDifficulty.EASY && !urgent && distance <= spacing + 4) {
             goal = goal.add(side.scale(ranged ? 2.6 : 1.05));
         }
