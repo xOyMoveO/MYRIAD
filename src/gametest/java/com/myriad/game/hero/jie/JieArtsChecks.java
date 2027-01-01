@@ -50,9 +50,14 @@ public final class JieArtsChecks {
             var whiff = lanes.getFirst().p;
             whiff.setYRot(180);
             JieBlade.swing(whiff);
-            h.assertTrue(!whiff.isSwinging() && JieBlade.remaining(whiff) == JieBlade.total(whiff),
-                    "An empty scythe arc spends its full recovery without broadcasting a swing");
+            h.assertTrue(!whiff.isSwinging() && JieBlade.remaining(whiff) == 0,
+                    "An empty scythe arc neither swings nor starts recovery");
             whiff.setYRot(0);
+            JieBlade.swing(whiff);
+            h.assertTrue(lanes.getFirst().dummy.getHealth() < 1000 && JieBlade.remaining(whiff) == JieBlade.total(whiff)
+                    && PlayerDataProvider.get(whiff).getBuff("jie_third") == 0,
+                    "Immediately turning back lands the first cut, not the second");
+            lanes.getFirst().dummy.setHealth(1000);
             boolean[] done={false};
             for(int n=1;n<=100;n++) {
                 int tick=n;
