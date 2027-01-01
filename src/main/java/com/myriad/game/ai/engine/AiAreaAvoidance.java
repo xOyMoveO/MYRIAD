@@ -60,7 +60,6 @@ final class AiAreaAvoidance {
             var dir = DIRECTIONS[i];
             var near = pos.add(dir.scale(.55));
             var end = pos.add(dir.scale(1.15));
-            if (crossesRing(obs, pos, end)) continue;
             double first = clearance(obs, near);
             double second = clearance(obs, end);
             double floor = Math.min(current, margin);
@@ -92,11 +91,6 @@ final class AiAreaAvoidance {
             if (obs.nearDanger(pos.add(dir.scale(length * i / 4)), margin)) return false;
         }
         return true;
-    }
-
-    private static boolean crossesRing(AiObservation obs, Vec3 pos, Vec3 end) {
-        for (var zone : obs.dangerZones()) if (zone.crossesRing(pos, end)) return true;
-        return false;
     }
 
     private static double clearance(AiObservation obs, Vec3 pos) {

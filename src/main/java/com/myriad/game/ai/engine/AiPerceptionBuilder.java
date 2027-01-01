@@ -255,6 +255,10 @@ public final class AiPerceptionBuilder {
 
     private static OwnerHints ownerHints(ServerPlayer p, PlayerData data) {
         if (data == null) return OwnerHints.NONE;
+        if ("jie".equals(data.getCharacterId())) {
+            var cue = JieState.riftCue(p);
+            return cue == null ? OwnerHints.NONE : new OwnerHints(0, 0, false, TwinQ.NONE, false, false, null, cue);
+        }
         if ("luoxia".equals(data.getCharacterId()) && data.skillLevel("luoxia_steady_dusk") > 0)
             return OwnerHints.ARCHER;
         if ("yinzhe".equals(data.getCharacterId())) {
@@ -266,7 +270,7 @@ public final class AiPerceptionBuilder {
             var twin = TwinControls.read(p);
             if (twin != null) {
                 var prompts = twin.prompts();
-                return new OwnerHints(0, 0, false, prompts.pull() ? TwinQ.PULL : TwinQ.NONE, false, false, prompts);
+                return new OwnerHints(0, 0, false, prompts.pull() ? TwinQ.PULL : TwinQ.NONE, false, false, prompts, null);
             }
         }
         return OwnerHints.NONE;

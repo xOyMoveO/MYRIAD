@@ -129,6 +129,10 @@ public final class DuelBots {
         boolean defensive = tactics.holdCenter() || tactics.rangedPressure() || adapt && AiHeroPool.roleOf(opponent).isDamageCarry();
         int primary = defensive ? 3 : damage;
         int secondary = defensive ? damage : 3;
+        if (hero == CharacterType.JIE && !defensive) {
+            secondary = plan.secondary();
+            flex = secondary == 3 ? 4 : 3;
+        }
         // Secure two specializations, then vary the fifth/sixth purchases by matchup.
         for (int index : new int[]{primary, secondary, flex}) {
             int count = index == flex ? 2 : 4;
